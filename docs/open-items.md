@@ -645,6 +645,14 @@ Dan, 2026-12-21 08:38 and 08:52: the lead's recommendation on each question of `
   - **A live session refuses a line that names another Browser or App,** since it is one browser or one app and would do it in its own.
   - **An `else` ends what the first branch opened:** in `if …, in the 2nd Row, …, else …` (or a loop, or `try:`) the `else` answers the `if`, as the grammar explains the word, and its steps look where the `if` stood, not in that row.
 
+Judgment calls in step 5m (the rest of what pass 5c found), on lines, for review:
+
+- **Under a `verify`, the word nearest to a check answers for it:** `try`, `or`, `if able to`, `works()` and `attempt()` hear of a check that fails in them, and nothing is noted as a soft failure. What runs in the background from inside a `verify` fails softly, as any step there does.
+- **A name tells why, after soft failures too:** `{{n.$error.message}}` is the first one's words and how many more there were (`… (and 2 more soft failures)`), on a `verify`, a named step, a log block and a flow alike. A step that passes the next time says nothing of the time before.
+- **A saved Dropdown gives what is chosen,** as a Textbox gives what is typed in it, so `ensure the "Colour" Dropdown is "{{c}}"` holds after `save the "Colour" Dropdown as "c"`.
+- **An option is chosen by the letters a person reads:** where a style draws RED, `select "red"` is refused, with the options there are.
+- **`wait for 1 second` is a wait of the runner's,** not of the page: a tab that closes meanwhile does not fail it, and neither does the pause between phrases.
+
 ### A failed run, as an agent reaches it
 
 Judgment calls in step 3d, for review:
@@ -700,6 +708,14 @@ Judgment calls in step 5h (what a failed run keeps), for review:
 - **A page with no control says what there is to ask for:** its tables and lists of more than one, three at most, the longest first (`n20 table "Orders" of 500 rows (find 'the Row containing "…"')`); with none, how many lines of text it has. Told when the glance is asked for and on a page not seen before, not again after each step.
 - **A parameter says when a call reads files alone** (`files` in its spec: `glance --run`, `perf.insights --file`). Such a call starts no session host; where one runs already it is asked, since it answers in 90 ms and a fresh process in 700.
 
+Judgment calls in step 5m, for review:
+
+- **A name only a screen reader hears is marked, not left out:** `button "×" (named "Close" under the hood)`, and `textbox "Quantity" (under the hood)` where nothing is read. It says what the thing is for, and that no step takes it; a refusal by such a name says so too and what the control shows. About five tokens each. It covers an `aria-label`, a label out of sight and words in a button out of sight. With full access it is a name like any other.
+- **A part that is called something says its own loose words after it** (`dialog "Sure" says "Really delete it?"`), and an alert is called by its words, as a status is.
+- **A call on a page just opened is told against that page as the call met it,** and its answer is waited for. What stood on the page all along is told once, as `! there …`; so is a banner or a dialog a page opens under when a glance is asked first, which costs 27 tokens on the page of `docs/regression/agent-tasks-baseline.json` that has one.
+- **A button whose words became a drawn ring is under way,** as one that is off is.
+- **A snapshot pointer that finds nothing gives pointers that do,** also for a step the run does not have, and says whether something else acted after the step or the steps after it only looked.
+
 ### How a page is read
 
 Judgment calls in step 3v, for review:
@@ -732,6 +748,16 @@ Judgment calls in step 5f, for review:
 - **What a frame has scrolled away is there, and reached by scrolling the frame;** where the frame does not scroll (`scrolling="no"`, or its page's style hides what overflows) it is not there.
 - **`scroll to` turns the wheel over the box that keeps the thing out of view,** the page first, then the list or the frame; with `autoScroll` off, what a list or a frame has scrolled away is not visible yet.
 - **A submit or reset button with no value is called what the browser draws on it, in its own language** (`Senden` in a German Chrome): Chrome is asked, once for each such button. Where it cannot be asked it is `Submit` or `Reset`.
+
+Judgment calls in step 5m, for review:
+
+- **A control the page draws itself is what its drawing is.** The step went past Material UI's slider to its cause: a checkbox, a switch, a radio button or a slider whose own input a style hides (Material UI, Ant Design, Bootstrap, `sr-only`) was found by no step. Now it is as visible as what is drawn for it, stands where that stands and is pressed, hovered and dragged there (`src/snapshot/faces.ts`). An input that lies see-through over its drawing takes the pointer itself.
+- **What counts as its drawing:** something with no words, at most 100 by 64 pixels, beside the input or beside what holds it alone, three elements up at most; the thumb round a slider's input; else the input's label. An input with `display: none` needs a drawing of its own, since a label alone is as often a menu's button. One with `aria-hidden`, and one for which nothing is drawn, is not there.
+- **A press goes to the drawing, not to the middle of the label,** where a link in its words may stand.
+- **A slider that has not moved after a key is looked at for a quarter of a second more** before the step says that its keys do not move it.
+- **A date field's parts are compared with what was typed.** One that the page wrote over is emptied and typed again, three times at most, and then the step says what it holds. A page that changes the whole field once it has taken the value is left alone.
+- **A placeholder's own style is read off the page's sheets** and matched by the browser, in the top document; in a frame or a shadow root it reads in its field's letters. Nothing is asked where no sheet has such a rule.
+- **A label that says whose it is names no other field,** unless its own is out of sight (a native list behind a drawn one).
 
 ### What a step costs
 
@@ -851,7 +877,11 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by step 5b:
   - Step 6a.2's: `the "Color" Dropdown options count is 2` fails, and a dropdown's options cannot be compared with another dropdown's (refused: they compare with texts or with a list a step kept); `is none of ("a" and "b")` and `is any of (…)` of an element do not read, where `is one of (…)` and `contains none of (…)` do.
 
-- Found by pass 5c of 3t-2, 3x and 4b (`docs/review/2026-12-22-5c-second-passes.md`): finding 4, step 5l's, urgent (what is left of a secret in `ax.json` and the log); findings 3 and 5 to 9, step 5m's.
+- Found by pass 5c of 3t-2, 3x and 4b (`docs/review/2026-12-22-5c-second-passes.md`): finding 4, step 5l's, urgent (what is left of a secret in `ax.json` and the log).
+- Found by step 5m, in no step:
+  - A date field a page draws itself in parts (Material UI's and React Aria's: a group of editable parts, `role="spinbutton"`, one each for the month, the day and the year) is no Date Box: `enter "2027-03-14" into the "Start" Date Box` finds nothing. Its parts say their numbers (`aria-valuemin`, `aria-valuemax`, `aria-valuenow`), so it could be typed as the browser's own is (`src/driver-browser/dateparts.ts`).
+  - A style's `::first-line` in capitals reads as the markup has it, in both readers: a rule of a sheet would have to be matched, as a placeholder's is (`placeholderRulesIn` in `src/driver-browser/domsnap.ts`), and the first line told by the boxes of its text.
+  - A mode word with a name keeps no reason on a live session (`{{login.$error.message}}` after `try as "login": …` over `npx playblocks step`); the reply says it, under `noted`.
 - Found by step 5d, step 5g's:
   - A check that fails for something outside the Main Area says `it may not be on the page`; an action says where it looked and how to look on the whole page.
   - `click the "Delete" Button in the 1st Row as "r"` fails once the click has deleted the row (`the 1st Row was not found, so there is nothing to name`), though the click is done: the row the button stood in was there when the step found it.
@@ -871,6 +901,8 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
   - `login` steps and `check` of an app, and a reused step's `check`, run a plan's top actions one by one (`runAction` and `testPlan` in `src/steps/run.ts`), so a line of theirs with an opener or a condition in front (`in the "Sign in" Form, click …`) is refused: `"group" has no way to run here`.
 
 ## Second pass (a chat that did not build it)
+
+- Step 5m, the rest of what pass 5c of 3t-2, 3x and 4b found. Gone: `outcome().soft` as a count, the entities' own way to leave out a run that two indexes have (`once` in `src/dashboard/entities.ts`; `mergeSources` in `site/app.js` does it for all as they load), the second wording of a name under the hood in `src/steps/run.ts` and `checks.ts`. The guards: `node --test src/snapshot/hoodname.test.ts src/agent/glance.test.ts src/record-tools/pages.test.ts scripts/checks.test.ts`, and on Chrome `src/steps/drawnanew.e2e.ts`, `lineend.e2e.ts`, `fieldkinds.e2e.ts`, `capitals.e2e.ts`, `src/agent/glance.e2e.ts`, `src/driver-browser/outside.e2e.ts` and `src/dashboard/dashboard.e2e.ts`. To prove: (1) they pass, and on a scratch copy they fail where `throwing` in `src/steps/outcome.ts` runs its steps in the zone around it, where `faceOf` gives nothing, where `sessionGlance` takes the page last shown as the one before, and where `mergeSources` is not called. (2) By running, on pages with real component libraries (Material UI, Ant Design, Bootstrap, Radix, Headless UI): every checkbox, switch, radio button and slider is found by its name, checked, set and pressed, in a test and on a session, on a table of 500 rows too; one that is truly hidden (`display: none` with no drawing, a honeypot, one behind `aria-hidden`) is not there; nothing that is no control becomes one. (3) Under `verify`, in every nesting two and three deep: a check that fails is a soft failure only where no `try`, `or`, `if able to` or `works()` stands nearer. (4) Every name `snap` gives with no mark is taken by a step on that page, and every marked one is refused, on ten real sites kept as frames. (5) Over MCP, the first call after `open`, `navigate to` and a link to another page: the answer comes with it, and what stood there is told once. (6) A date and a time typed 50 times into a field a script writes back 0 to 40 ms after each key, in four languages: the value given, or a refusal, never another value.
 
 - Step 5f, covered and not found on ordinary pages. Gone: the page's order as what lies over what (`topAt` in `src/driver-browser/domsnap.ts` asks `PaintOrder`), the frame as a box that cuts off, scrolling a thing just to the window's edge. The guards: `node --test src/driver-browser/paint.test.ts src/snapshot/snapshot.test.ts`, and on Chrome `src/driver-browser/outside.e2e.ts` and `src/steps/ordinarypages.e2e.ts`. To prove: (1) they pass, and on a scratch copy they fail where `compare` in `paint.ts` goes by the page's order alone, where `TABLE_PART` is not asked, where `cutOf` in `src/snapshot/snapshot.ts` says `hidden` for every frame, where `#clearOf` gives nothing, and where `words()` is not called in `fieldsTold`. (2) By running, on pages of this chat's own made as real sites are (a shop's list with floated prices, Bootstrap's panels and stretched links, a grid with a sticky head and a sticky first column, a cookie bar and a fixed header, a chat button in a corner, a modal with its sheet, an app in a frame with a list in it): each button a person sees is found and clicked at the first try, in a test and on a live session, and each one really covered is refused. (3) Both readers (`base: 'walker'`) call the same things covered on those pages. (4) `scroll to` a thing in a list in a frame brings it into view in both, and on a Windows app's list (attended) it goes to the middle. (5) A page of 3,000 rows is read, written and made a tree in the time it takes at `7f7df6c6`, run side by side. (6) A frame that is read while it is empty and then gets a page of another site, goes on to a third, and comes back to its page's own (a payment, a sign-in): its buttons are found and clicked each time, in a test and on a live session, and a masked value typed there stands in no picture and no file; `src/driver-browser/oopif.e2e.ts` fails where `outside` keeps a frame's first answer.
 
