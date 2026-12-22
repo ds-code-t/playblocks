@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 3x of docs/plan.md: the rest of what 3s found (findings 6 to 14: words in capitals, the glance, the PLAYBLOCKS_RUN_KEY warning, fp, a step a run lacks, guards, small points), to completion
 started: 2026-12-22T04:43:24Z
-last seen: 2026-12-22T07:10:32Z
+last seen: 2026-12-22T07:10:36Z
 inbox mark: 2026-12-22T07:10:11Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-22T07:10:11Z
 - 2026-12-22T05:54:39Z Built, checked and rebased on 3y; waiting for 4a, 5b, 3r and 3v to push first
 - 2026-12-22T06:18:05Z Rebased on 5b; next after 3r and 3v
 - 2026-12-22T06:47:05Z Rebased on 3r, its touched tests rerun; waiting for 3v
+- 2026-12-22T07:10:36Z released step-3x: Findings 6 to 14 of the 3s pass are built and on main (f74a230d); its calls are in docs/open-items.md, its second pass is in 5c

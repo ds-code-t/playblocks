@@ -1,3 +1,0 @@
-chat: build-3x-1221
-since: 2026-12-22T04:43:26Z
-touches: src/driver-browser/domsnap.ts (the text and names it writes: as drawn), src/driver/capture.ts (the same), src/snapshot/roles.ts (nameOf), fp.ts, diff.ts (colours), clickable.ts, snapshot/ops.ts (a run step's page that is not there); src/steps/named.ts (a kept element's text), src/steps/maskshot.ts (one hook), src/watch/observer.ts (note's text only); src/agent/sessionglance.ts, glance.ts, pageattention.ts, pagebaseline.ts; src/record-tools/pages.ts, baseline.ts; src/settings/settings.ts (known variables); src/mcp (EPIPE); defs.copy; the words that shout; a new file's masked contents; src/steps/latesecret.e2e.ts; their tests; docs/plan.md and docs/open-items.md (3x's lines)
