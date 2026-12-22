@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Board</title>
+<style>
+body { font: 16px sans-serif; margin: 0; padding: 16px; width: 2600px; }
+table { border-collapse: collapse; } td, th { border: 1px solid #bbb; padding: 2px 8px; }
+#cover { position: absolute; left: 300px; top: 20px; width: 120px; height: 40px; background: #ffd; }
+#pay { position: absolute; left: 380px; top: 40px; }
+#far { position: absolute; left: 2400px; top: 200px; }
+#menu { position: relative; display: inline-block; }
+</style></head><body>
+<header>Shop</header>
+<p id="out">idle</p>
+<div id="cover" class="card">Today only</div><button type="button" id="pay">Pay</button>
+<table aria-label="Team"><tbody>
+<tr><td><input type="checkbox" aria-label="Pick" checked></td><td>Ada</td><td><button type="button">View</button></td></tr>
+<tr><td><input type="checkbox" aria-label="Pick"></td><td>Bo</td><td><button type="button">View</button></td></tr>
+<tr><td><input type="checkbox" aria-label="Pick" checked></td><td>Cy</td><td><button type="button">View</button></td></tr>
+</tbody></table>
+<ul id="letters" aria-label="Letters"><li>A and B</li><li>A only</li><li><b>C</b></li></ul>
+<form aria-label="Order">
+  <label>Phone <input id="phone"></label>
+  <label>Code <input id="code" required value="A-1"></label>
+  <label>Number <input id="number" readonly value="77"></label>
+  <label>Email <input id="email" aria-invalid="true" value="ada@"></label>
+  <label>Speed <select id="speed"><option selected>Standard</option><option>Express</option></select></label>
+  <input type="hidden" id="token" name="token" value="abc">
+</form>
+<div id="wait" aria-busy="true" role="region" aria-label="News">Loading the news</div>
+<div inert role="region" aria-label="Behind"><button type="button">Under the dialog</button></div>
+<div role="status" class="loading" hidden>Working</div>
+<a href="#docs" id="docs">Docs</a>
+<button type="button" id="far">Far away</button>
+<button type="button" id="plus" onclick="this.dataset.n = 1 + Number(this.dataset.n || 0); out.textContent = 'added ' + this.dataset.n">Add</button>
+<footer>Contact us</footer>
+<script>
+const out = document.getElementById('out');
+for (const b of document.querySelectorAll('table button')) b.onclick = () => (out.textContent = 'viewed ' + b.closest('tr').cells[1].textContent);
+document.getElementById('docs').addEventListener('click', (e) => { e.preventDefault(); out.textContent = 'docs' + (e.altKey ? ' with Alt' : '') + (e.metaKey ? ' with Meta' : ''); });
+</script></body></html>

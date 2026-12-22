@@ -1,0 +1,81 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Element types</title>
+<style>
+body { font: 16px sans-serif; margin: 16px; }
+[role=row] > [role] { display: inline-block; width: 80px; }
+.banner { padding: 8px; margin: 4px 0; border: 1px solid #999; }
+.toast { position: fixed; right: 16px; bottom: 16px; padding: 8px; background: #222; color: #fff; }
+.card { border: 1px solid #999; padding: 8px; margin: 4px 0; width: 200px; }
+.track { width: 200px; height: 16px; background: #ccc; }
+</style></head><body>
+<header>Shop of Ada</header>
+<nav aria-label="Main"><a href="#home">Home page</a> <a href="#orders">Orders</a></nav>
+<h1>Element types</h1>
+<p id="out">idle</p>
+<form id="delivery" aria-label="Delivery">
+  <label>Notes <textarea id="notes"></textarea></label>
+  <label>Find <input type="search" id="find"></label>
+  <label>Secret <input type="password" id="secret"></label>
+  <label>Delivery <input type="date" id="when"></label>
+  <label>Volume <input type="range" id="volume" min="0" max="100" value="20"></label>
+  <label><input type="checkbox" role="switch" id="dark"> Dark mode</label>
+  <label for="mail">Email address</label> <input id="mail" type="email" aria-invalid="true"> <span class="field-error">Email is required</span>
+  <label for="pin">New password</label> <input id="pin"> <span class="hint">Use 8 characters</span>
+  <button type="submit">Send order</button>
+</form>
+<div class="terms"><span>Offer</span> <span class="card-warning">This price expires soon</span></div>
+<div role="toolbar" aria-label="Text">
+  <button type="button" id="bold" aria-pressed="false">Bold</button>
+  <button type="button" aria-pressed="false">Italic</button>
+</div>
+<div role="tablist" aria-label="Plan"><button role="tab" id="t1" aria-selected="true" aria-controls="p1">Billing</button> <button role="tab" id="t2" aria-selected="false" aria-controls="p2">Usage</button></div>
+<div role="tabpanel" id="p1" aria-labelledby="t1">Invoices are here</div>
+<div role="menu" aria-label="File"><div role="menuitem" tabindex="-1" id="open">Open</div><div role="menuitem" tabindex="-1">Print</div></div>
+<ul role="tree" aria-label="Folders"><li role="treeitem" id="docs" aria-expanded="false">Documents</li><li role="treeitem">Pictures</li></ul>
+<table role="grid" aria-label="Prices">
+  <thead><tr><th scope="col">Quarter <input id="filter" aria-label="Only"></th><th scope="col" aria-sort="none"><button type="button" id="sort">Price</button></th></tr></thead>
+  <tbody><tr><th scope="row">Q1</th><td>10</td></tr><tr><th scope="row">Q2</th><td>20</td></tr></tbody>
+</table>
+<div role="table" aria-label="Months">
+  <div role="row"><span role="columnheader">Month</span> <span role="columnheader">Days</span></div>
+  <div role="row"><span role="rowheader">May</span> <span role="cell">31</span></div>
+  <div role="row"><span role="rowheader">April</span> <span role="cell">30</span></div>
+</div>
+<nav class="pagination" aria-label="Pages"><a href="#1" aria-current="page">1</a> <a href="#2">2</a> <a href="#next">Next</a></nav>
+<details id="returns"><summary>Returns</summary>Within 30 days</details>
+<button type="button" id="more" aria-expanded="false">Details</button>
+<div role="progressbar" aria-label="Upload" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100" class="track"></div>
+<div role="progressbar" aria-label="Backup" aria-valuenow="40" class="track">40%</div>
+<div class="card"><h2>Red Shoes</h2><button type="button" data-says="added shoes">Buy</button></div>
+<div class="card"><h2>Blue Hat</h2><button type="button" data-says="added hat">Buy</button></div>
+<img alt="Logo" width="40" height="40" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='teal'/></svg>">
+<div class="banner error" role="status">Payment declined</div>
+<div class="banner warning" role="status">Card expires soon</div>
+<div class="banner info" role="status">Planned maintenance on Sunday</div>
+<div class="banner success" role="status">Saved your address</div>
+<div role="alert">Session ends in 1 minute</div>
+<button type="button" id="vat">VAT</button> <span role="tooltip" id="tip" hidden>VAT included</span>
+<button type="button" id="copy">Copy the code</button>
+<button type="button" id="ask">Ask me</button>
+<div class="record" role="group" aria-label="Order"><b>Order</b> <address>12 Main Street</address> <span class="price">$40</span> <span class="status">Shipped</span></div>
+<ul aria-label="Basket"><li>Bread</li><li>Milk</li><li>Eggs</li></ul>
+<footer>Contact us</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const say = (words) => ($('out').textContent = words);
+const flip = (el, name) => el.setAttribute(name, String(el.getAttribute(name) !== 'true'));
+$('delivery').addEventListener('submit', (e) => (e.preventDefault(), say('order sent')));
+$('bold').onclick = () => flip($('bold'), 'aria-pressed');
+$('open').onclick = () => say('file opened');
+$('docs').onclick = () => flip($('docs'), 'aria-expanded');
+$('sort').onclick = () => say('sorted by price');
+document.querySelector('.record').onclick = () => say('order opened');
+$('more').onclick = () => flip($('more'), 'aria-expanded');
+$('vat').onmouseenter = () => ($('tip').hidden = false);
+$('copy').onclick = () => document.body.insertAdjacentHTML('beforeend', '<div class="toast">Copied</div>');
+$('ask').onclick = () => {
+  document.body.insertAdjacentHTML('beforeend', '<div role="dialog" aria-label="Confirm" class="card"><p>Delete the order?</p><button type="button" id="no" aria-label="Close">×</button></div>');
+  $('no').onclick = () => $('no').parentNode.remove();
+};
+for (const b of document.querySelectorAll('[data-says]')) b.onclick = () => say(b.dataset.says);
+</script>
+</body></html>

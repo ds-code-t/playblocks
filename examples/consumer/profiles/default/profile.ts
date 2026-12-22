@@ -8,6 +8,10 @@ import { data, profile } from 'playblocks';
 export default profile(
   {
     dialogWait: 3000,
+    // Words on a page worth flagging, wherever they show; a whenever line can wait for one.
+    signals: {
+      'sold-out': { about: 'The shop ran out', level: 'warn', on: { text: ['"Sold out"'] } },
+    },
   },
   async ({ system }) => {
     // Desktop apps on Windows answer dialogs more slowly on CI's runner.

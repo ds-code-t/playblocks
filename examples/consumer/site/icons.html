@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Icons</title>
+<style>
+body { font: 16px sans-serif; margin: 16px; }
+.material-icons { font-family: monospace; }
+i { display: inline-block; width: 16px; height: 16px; background: #456; }
+</style></head><body>
+<h1>Buttons with a picture</h1><p id="out">idle</p>
+<p id="bar"></p>
+<p><button type="button" aria-label="Panel" data-icon-is="panel"><svg width="16" height="16"><circle cx="8" cy="8" r="8"/></svg></button>
+<button type="button" data-icon-is="truck"><i class="bi bi-truck"></i></button></p>
+<table aria-label="Files">
+  <tr><td>Invoice</td><td><button type="button" data-icon-is="more of Invoice"><span class="material-icons">more_vert</span></button></td></tr>
+  <tr><td>Receipt</td><td><button type="button" data-icon-is="more of Receipt"><span class="material-icons">more_vert</span></button></td></tr>
+</table>
+<ul aria-label="States">
+  <li><span>Stock</span> <i class="icon-warning"></i></li>
+  <li><span>Card</span> <i class="icon-error"></i></li>
+  <li><span>Address</span> <i class="icon-success"></i></li>
+  <li><span>Delivery</span> <i class="icon-info"></i></li>
+  <li><span>Tax</span> <i class="icon-question" id="tax"></i></li>
+</ul>
+<ul aria-label="Library">
+  <li><span>Bill</span> <i class="bi bi-exclamation-triangle"></i></li>
+</ul>
+<img class="avatar" alt="Ada" width="24" height="24" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><circle cx='12' cy='12' r='12' fill='teal'/></svg>">
+<script>
+// Each button is named by nothing but its icon's word, as an icon font writes it.
+const icons = {
+  menu: 'menu', back: 'arrow_back', add: 'add', remove: 'remove', edit: 'edit', delete: 'delete', search: 'search',
+  filter: 'filter_list', sort: 'sort', settings: 'settings', refresh: 'refresh', download: 'download', upload: 'upload',
+  share: 'share', print: 'print', copy: 'content_copy', info: 'info', help: 'help', bell: 'notifications', user: 'person',
+  home: 'home', calendar: 'calendar_today', eye: 'visibility', star: 'star', heart: 'favorite', play: 'play_arrow',
+  pause: 'pause', stop: 'stop', maximize: 'fullscreen', minimize: 'minimize', dismiss: 'dismiss',
+};
+const out = document.getElementById('out');
+for (const [is, icon] of Object.entries(icons))
+  document.getElementById('bar').insertAdjacentHTML('beforeend', `<button type="button" data-icon-is="${is}"><span class="material-icons">${icon}</span></button> `);
+for (const b of document.querySelectorAll('[data-icon-is]')) b.onclick = () => (out.textContent = `pressed ${b.dataset.iconIs}`);
+document.getElementById('tax').onmouseenter = () => (out.textContent = 'tax help');
+</script></body></html>

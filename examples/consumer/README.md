@@ -4,9 +4,12 @@ A small project that uses PlayBlocks the way any project would: only through the
 package. Each demo test in `tests/` reads as a project writes its tests: step sentences, no code
 lines. The files in `tests/playblocks-self-tests/` (`S1`, `S2`, …) test PlayBlocks itself: their
 checks look inside PlayBlocks with code lines (`expect(...)`), more than steps a project would
-write. The Workbench lists that folder last. All of it runs green in PlayBlocks' own end-to-end
-tests (`src/config/consumer.e2e.ts`). `tests/flows.spec.ts` is the file PlayBlocks writes so that
-flows marked `{ test: true }` also run as tests.
+write. The Workbench lists that folder last. Its folder `every-word/` uses each word and template no
+other test does, and marks a line that does something else than it says as expected to fail
+(`test.fail`), with the reason. All of it runs green in PlayBlocks' own end-to-end tests
+(`src/config/consumer.e2e.ts`, and `src/config/consumer-words.e2e.ts` for `every-word/`).
+`tests/flows.spec.ts` is the file PlayBlocks writes so that flows marked `{ test: true }` also run as
+tests.
 
 | File | What it shows |
 | --- | --- |

@@ -14,3 +14,11 @@ Passkeys:
   url: 'http://localhost:{{env:PLAYBLOCKS_DEMO_PORT}}/passkey.html'
 Closed:
   url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/closed.html'
+Element types:
+  url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/types.html'
+Icons:
+  url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/icons.html'
+Values:
+  url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/values.html'
+Board:
+  url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/board.html'

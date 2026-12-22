@@ -1,7 +1,7 @@
 // The demo consumer project (examples/consumer) runs green using PlayBlocks only through its public
 // package: one self-explaining test for each piece of the language and the data model. Its suites
-// run in consumer-suites.e2e.ts (on Windows the two files together come near the per-file time
-// limit; each Playwright start there costs 6 to 13 s).
+// run in consumer-suites.e2e.ts and its tests of every word in consumer-words.e2e.ts (on Windows the
+// files together pass the per-file time limit; each Playwright start there costs 6 to 13 s).
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,7 +32,9 @@ test('the demo consumer project passes, through the public package only', async 
             m[1].startsWith('.'),
           `${name} imports ${m[1]}`,
         );
-  const dir = freshProject(t, all);
+  // The tests of every word run in consumer-words.e2e.ts.
+  const here = Object.fromEntries(Object.entries(all).filter(([name]) => !name.includes('/every-word/')));
+  const dir = freshProject(t, here);
   const port = String(await freePort());
   const t0 = Date.now();
   const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_DEMO_PORT: port }).catch((e) => {
