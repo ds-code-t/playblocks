@@ -1,0 +1,3 @@
+chat: build-5s-1222
+since: 2026-12-22T13:24:06Z
+touches: src/driver-browser/showing.ts and domsnap.ts (the cover in a scaled or turned frame, an option's label, a soft hyphen), src/template/resolve.ts (secretNumbers), src/steps/fixture.ts (Playwright's own screenshot alone, after 5t), typing of a plain value into a secret field (src/steps/input.ts, pageadapter.ts), an app's window after a secret is typed (src/steps/driveradapter.ts); src/data/runstore.ts or resolve.ts (the save seal); the small points of 5i's finding 7; tests, guide; docs/plan.md, docs/open-items.md (5s's lines); refined with touches
