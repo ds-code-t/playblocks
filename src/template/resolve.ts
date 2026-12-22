@@ -1488,6 +1488,29 @@ export function resolveReference(
   }
 }
 
+/**
+ * Look whether a reference finds something now, and what. One who waits looks again and again, so a look
+ * that finds nothing is told to nobody and leaves nothing unfilled; the one that finds it is told as any is,
+ * unless the look is only to know whether there is something (`tell` false).
+ */
+export function lookFor(raw: string, tell = true): Promise<{ value: unknown; missing: boolean }> {
+  return settling(() =>
+    apart(() => {
+      const told = resolveListeners.splice(0);
+      const heard: ResolveEvent[] = [];
+      resolveListeners.push((e) => heard.push(e));
+      let got: ReturnType<typeof resolveReference>;
+      try {
+        got = resolveReference(raw);
+      } finally {
+        resolveListeners.splice(0, resolveListeners.length, ...told);
+      }
+      if (tell && !got.missing) for (const e of heard) for (const fn of told) fn(e);
+      return got;
+    }),
+  );
+}
+
 /** Tell the fill listeners about a text filled outside resolve() (the template forms of a step). */
 export function emitFill(e: FillEvent): void {
   for (const fn of fillListeners) fn(e);

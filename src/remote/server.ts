@@ -408,6 +408,14 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
   >();
   const mapLocks = new Map<string, { token: string; at: number }>();
   const mapFile = (run: string) => join(dir, 'maps', `${run.replace(/[^\w.-]/g, '_')}.json`);
+  /** A run's map kept here: which writing of it stands (every one goes through this server), and who waits for the next. */
+  const mapWrites = new Map<string, { at: string; waiting: Set<() => void> }>();
+  const writesOf = (run: string) => {
+    const had = mapWrites.get(run);
+    const w = had ?? { at: randomUUID(), waiting: new Set<() => void>() };
+    if (!had) mapWrites.set(run, w);
+    return w;
+  };
   const mapLocal = (body: Record<string, unknown>): unknown => {
     const run = String(body.run ?? '');
     const op = String(body.op);
@@ -433,7 +441,25 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
       mkdirSync(join(dir, 'maps'), { recursive: true });
       writeFileSync(`${f}.tmp`, JSON.stringify(body.data));
       renameSync(`${f}.tmp`, f);
+      const w = writesOf(run);
+      w.at = randomUUID();
+      for (const tell of [...w.waiting]) tell();
       return { ok: true };
+    }
+    // Answered once the map is another than the one the caller has seen, or as it is after a while.
+    if (op === 'wait') {
+      const w = writesOf(run);
+      if (w.at !== body.since) return { at: w.at };
+      return new Promise((done) => {
+        const tell = () => {
+          clearTimeout(t);
+          w.waiting.delete(tell);
+          done({ at: w.at });
+        };
+        const t = setTimeout(tell, 20_000);
+        t.unref();
+        w.waiting.add(tell);
+      });
     }
     if (op === 'unlock') {
       if (mapLocks.get(run)?.token === body.token) mapLocks.delete(run);

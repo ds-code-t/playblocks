@@ -161,6 +161,7 @@ import './page.ts';
 import './fields.ts';
 import { runKeyed } from './flow.ts';
 import { collect } from './values.ts';
+import { lengthSaid, refuseUnsaved, waitForValue } from './valuewait.ts';
 import type { Surface } from './surface.ts';
 import { checkPage, keepFrame, keepStepFrame } from './frames.ts';
 import {
@@ -245,6 +246,7 @@ import {
   parseSentence,
   readClaim,
   typesText,
+  waitsForValue,
   word,
   type StepAction,
   said,
@@ -1295,7 +1297,7 @@ async function runClock(a: StepAction, ctx: RunCtx): Promise<void> {
     }
     case 'forward':
       await install();
-      return page.clock.fastForward(a.ms!);
+      return page.clock.fastForward(lengthSaid(a)!);
     default:
       await install();
       return page.clock.resume();
@@ -3167,15 +3169,18 @@ const lastShot = new WeakMap<object, string>();
  * with what was read; the plan keeps the references, which each pass of a loop reads anew.
  */
 let preN = 0;
-/** The sources that run something or read the page, filled before the phrase runs. */
-const RUNS = new Set(['key', 'step', 'page']);
 async function preResolve(a: StepAction, ctx: RunCtx): Promise<StepAction> {
   const fields = ['value', 'input', 'subject'] as const;
   const read: Partial<Record<(typeof fields)[number], string>> = {};
   for (const f of fields) {
     const v = a[f];
     const heads = typeof v === 'string' ? scanTemplate(v) : [];
-    if (!heads.some((p) => p.kind === 'ref' && RUNS.has(reference.readHead(p.raw).source ?? ''))) continue;
+    if (
+      !heads.some(
+        (p) => p.kind === 'ref' && reference.STEP_SOURCES.has(reference.readHead(p.raw).source ?? ''),
+      )
+    )
+      continue;
     let out = '';
     for (const p of heads) {
       if (p.kind === 'text') {
@@ -3183,7 +3188,7 @@ async function preResolve(a: StepAction, ctx: RunCtx): Promise<StepAction> {
         continue;
       }
       const h = reference.readHead(p.raw);
-      if (!RUNS.has(h.source ?? '')) {
+      if (!reference.STEP_SOURCES.has(h.source ?? '')) {
         out += `{{${p.raw}}}`;
         continue;
       }
@@ -3714,7 +3719,8 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     // step's status, a value check and closing an app, or a browser or a tab it names, need no page.
     !['open', 'switch to'].includes(a.word) &&
     !(a.word === 'in' && (a.kind === 'browser' || (inTab(a) && ctx.session))) &&
-    !(a.word === 'wait for' && a.ms !== undefined && !a.target) &&
+    !(a.word === 'wait for' && (a.ms ?? a.msOf) !== undefined && !a.target) &&
+    !waitsForValue(a) &&
     !(a.word === 'wait for' && a.stepState) &&
     !(isCheck(a) && a.expect === 'compare') &&
     !(a.word === 'close' && (a.kind === 'app' || closesNamed(a, ctx)))
@@ -3849,7 +3855,12 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'wait for':
       if (a.stepState)
         return waitForState(writtenText(a, a.value), a.stepState, a.timeout ?? timeout ?? 30_000);
-      if (a.ms !== undefined) return new Promise((r) => setTimeout(r, a.ms));
+      if (waitsForValue(a)) return waitForValue(a, timeout ?? 30_000);
+      {
+        const ms = lengthSaid(a);
+        if (ms !== undefined) return new Promise((r) => setTimeout(r, ms));
+      }
+      await refuseUnsaved(a);
       return waitForThings(a, listsOn(ctx), timeout ?? 30_000);
     case 'take a screenshot': {
       // Always taken, whatever the hooks say: it was asked for.

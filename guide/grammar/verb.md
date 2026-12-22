@@ -96,4 +96,4 @@ Brings a thing to a state, however its type gets there.
 - `select`: Chooses a written value from a list or a dropdown. `select "Blue" from the "Colour" Dropdown`
 - `set`: Brings it to a value, however its type is set. `set the "Volume" Slider to "80"`
 - `switch to`: Makes it the current one: a tab, a browser, a window, a frame. `switch to the new Tab`
-- `wait for`: Waits until it is there, or until a time has passed. `wait for the "Saved" Toast`
+- `wait for`: Waits until it is there, a thing on the page or a value nothing has saved yet, or until a time has passed. `wait for the "Saved" Toast`

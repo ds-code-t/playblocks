@@ -32,7 +32,7 @@ const GAP = 100;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Look until a test gives something or the time runs out. */
-async function until<T>(timeout: number, look: () => Promise<T | undefined>): Promise<T | undefined> {
+export async function until<T>(timeout: number, look: () => Promise<T | undefined>): Promise<T | undefined> {
   const end = Date.now() + timeout;
   for (;;) {
     const got = await look();

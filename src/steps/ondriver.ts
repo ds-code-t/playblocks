@@ -50,6 +50,7 @@ import {
   type Target,
   targetLabel,
   underTheHood,
+  waitsForValue,
   word,
 } from './grammar.ts';
 import { givenDefinition, namesRead, workOutGiven } from './givenline.ts';
@@ -93,6 +94,7 @@ import { maskLine, maskUnread } from './readas.ts';
 import { outsideOf } from './outside.ts';
 import { copyOf } from './seen.ts';
 import { readStep, slotKit } from './slots.ts';
+import { lengthSaid, refuseUnsaved, waitForValue } from './valuewait.ts';
 import './input.ts';
 import './page.ts';
 import './fields.ts';
@@ -893,10 +895,13 @@ function onDriver(
         }
         break;
       case 'wait for': {
-        if (a.ms !== undefined) {
-          await sleep(a.ms);
+        if (waitsForValue(a)) return waitForValue(a, timeout);
+        const ms = lengthSaid(a);
+        if (ms !== undefined) {
+          await sleep(ms);
           break;
         }
+        await refuseUnsaved(a);
         return waitForThings(a, lists, timeout);
       }
       case 'take a screenshot': {

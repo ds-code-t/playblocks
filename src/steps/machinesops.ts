@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
-import { runMapToSend, runStoreFile } from '../data/index.ts';
+import { runMapChanged, runMapToSend, runStoreFile } from '../data/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import {
   MachineClient,
@@ -293,10 +293,12 @@ const machinesPick = defineOp({
 export function answerMap(
   body: Record<string, unknown>,
   locks: Map<string, { token: string; at: number }>,
+  asked: () => boolean = () => true,
 ): unknown {
   const op = String(body.op);
   const run = String(body.run);
   if (op === 'read') return runMapToSend();
+  if (op === 'wait') return runMapChanged(body.since, asked);
   if (op === 'lock') {
     const l = locks.get(run);
     if (l && Date.now() - l.at < 10_000) return { locked: false };
@@ -332,6 +334,49 @@ export function answerMap(
   throw new PbError('E_INPUT', `unknown map operation ${op}`);
 }
 
+/**
+ * Hold the run's map for a machine for as long as `going` says: its requests are answered from this
+ * computer's own map. Gives how many there were.
+ */
+export async function holdRunMap(
+  c: Pick<MachineClient, 'call'>,
+  run: string,
+  going: () => Promise<boolean>,
+): Promise<number> {
+  const locks = new Map<string, { token: string; at: number }>();
+  let served = 0;
+  let holding = true;
+  const answer = async (req: { id: string } & Record<string, unknown>): Promise<void> => {
+    try {
+      const result = await answerMap(req, locks, () => holding);
+      if (holding) await c.call('map.answer', { id: req.id, result });
+    } catch (e) {
+      await c.call('map.answer', { id: req.id, error: (e as Error).message }).catch(() => undefined);
+    }
+  };
+  while (await going()) {
+    const got = await c
+      .call<{ requests: ({ id: string } & Record<string, unknown>)[] }>(
+        'map.serve',
+        { run, ms: 10_000 },
+        40_000,
+      )
+      .catch(async () => {
+        // One that cannot be reached is not asked again at once.
+        await new Promise((r) => setTimeout(r, 500));
+        return { requests: [] };
+      });
+    for (const req of got.requests) {
+      served++;
+      // One that waits for a change keeps no other waiting.
+      if (req.op === 'wait') void answer(req);
+      else await answer(req);
+    }
+  }
+  holding = false;
+  return served;
+}
+
 /** The repository from the git remote (owner/repo). */
 function repoOf(cwd: string): string {
   try {
@@ -360,34 +405,20 @@ const machinesRun = defineOp({
     const c = client(i.machine, ctx.cwd);
     (c.o as { run: string }).run = run;
     await c.connect();
-    const locks = new Map<string, { token: string; at: number }>();
     let served = 0;
-    let st: { state: string; step: string; code?: number; error?: string; tail?: string[] };
+    let st: { state: string; step: string; code?: number; error?: string; tail?: string[] } | undefined;
     try {
       st = await c.call('run.start', { repo, ref: i.ref, run, ...(i.grep ? { grep: i.grep } : {}) });
       let stopped = false;
       process.once('SIGINT', () => {
         stopped = true;
       });
-      // Hold the run map for it: answer the machine's requests until the run ends.
-      while (!stopped && (st.state === 'preparing' || st.state === 'running')) {
-        const got = await c
-          .call<{ requests: ({ id: string } & Record<string, unknown>)[] }>(
-            'map.serve',
-            { run, ms: 10_000 },
-            40_000,
-          )
-          .catch(() => ({ requests: [] }));
-        for (const req of got.requests) {
-          served++;
-          try {
-            await c.call('map.answer', { id: req.id, result: answerMap(req, locks) });
-          } catch (e) {
-            await c.call('map.answer', { id: req.id, error: (e as Error).message }).catch(() => undefined);
-          }
-        }
-        st = await c.call('run.status', { run });
-      }
+      let asked = false;
+      served = await holdRunMap(c, run, async () => {
+        if (asked) st = await c.call('run.status', { run });
+        asked = true;
+        return !stopped && (st?.state === 'preparing' || st?.state === 'running');
+      });
     } finally {
       await c.close();
     }

@@ -22,11 +22,12 @@ test('the name is there for the rest of the line', () => {
   assert.equal(p.actions[1].nameAs, undefined);
 });
 
-test('save and a loop keep their own as; a get names what it read, and keeps nothing', () => {
+test('save and a loop keep their own as; a get and a wait for a value name what they read', () => {
   assert.equal(first('save the 2nd Row as "r"').nameAs, undefined);
   assert.equal(first('save the 2nd Row as "r"').saveAs, 'r');
   assert.equal(first('get the 2nd Row as "r"').nameAs?.name, 'r');
   assert.equal(first('get the 2nd Row as "r"').saveAs, undefined);
   assert.equal(parseSentence('get the 2nd Row as "r":').colon, true);
+  assert.equal(parseSentence('wait for "{{run: token}}" as "t":').actions[0].nameAs?.name, 't');
   assert.equal(first('for every Row as "r":').nameAs, undefined);
 });

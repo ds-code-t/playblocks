@@ -305,7 +305,7 @@ both('what a line cannot mean is refused as it is read, saying how it is written
     ['replace every Row in "{{t}}" with "x"', /what is replaced is found in a value/],
     ['enter 5 within 2 into the "Count" Textbox', /a margin says how near a value has to be/],
     ['enter "a" and "b" into the "Count" Textbox', /one value stands here/],
-    ['wait for 3 seconds plus 2 seconds', /a wait is for a thing, or for a length of time written whole/],
+    ['wait for 3 seconds plus 2 seconds', /a wait is for a thing, .* a length of time written whole/],
     ['wait for an email in the "Contact" Section', /a wait is for a thing/],
     ['ensure the first email in "{{t}}" is visible', /needs the tag placed/],
   ];

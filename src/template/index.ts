@@ -1,6 +1,6 @@
 // Templating: {{path}}, source prefixes, nesting, filters, defaults, and masking.
 export { checkTemplate, ops, unreadReferences } from './ops.ts';
-export { hasNoValue, hasValue, truthy } from './reading.ts';
+export { hasNoValue, hasValue, isExpression, truthy } from './reading.ts';
 export { rewriteOperators } from './exprpre.ts';
 export {
   dropMaskStore,
@@ -50,6 +50,7 @@ export {
   registerFunction,
   onBeginnings,
   onSecret,
+  lookFor,
   type ResolveOptions,
   readSecret,
   registerSecretProvider,

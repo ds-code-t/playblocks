@@ -261,7 +261,9 @@ export const TRUTH_READS = [
 // biome-ignore lint/suspicious/noExplicitAny: the parts are a loose record the editor fills in.
 export type Parts = Record<string, any>;
 
-export const SOURCES = new Set<string>(['file', 'key', 'step', 'page']);
+/** The sources a step fills once, before its phrase, by running or reading what they name. */
+export const STEP_SOURCES: ReadonlySet<string> = new Set(['key', 'step', 'page']);
+export const SOURCES = new Set<string>(['file', ...STEP_SOURCES]);
 /**
  * The kinds of reference a value slot's text reads as (what `parse` gives as `kind`), each with
  * its label in the pill editor's menu and what it is. `offered` is false for a kind the text only

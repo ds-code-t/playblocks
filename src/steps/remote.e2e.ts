@@ -10,7 +10,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { freePort, freshProject, REPO, tempDir } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
+import { saveToRun } from '../data/index.ts';
 import { fingerprintOf, MachineClient, startMachineServer } from '../remote/index.ts';
+import { holdRunMap } from './machinesops.ts';
 
 const BIN = join(REPO, 'src', 'cli', 'bin.ts');
 const FIXTURE = join(REPO, 'src', 'driver-windows', 'fixtures', 'notepad.uia.json');
@@ -181,4 +183,109 @@ test('the guards: version mismatch, allowlist, a changed certificate, driver com
     ).connect(),
     /bad key|not reachable|closed/,
   );
+});
+
+test("a value is waited for in a run's map another machine holds, by one request left open there", async (t) => {
+  const state = tempDir(t, 'pb-map-');
+  const port = await freePort();
+  await cli(
+    t,
+    [
+      'machine.serve',
+      '--port',
+      String(port),
+      '--host',
+      '127.0.0.1',
+      '--allow',
+      '127.0.0.1',
+      '--name',
+      'map-vdi',
+      '--state-dir',
+      state,
+    ],
+    {},
+  );
+  const fingerprint = fingerprintOf(readFileSync(join(state, 'cert.pem'), 'utf8'));
+  const WAIT = `import { expect } from '@playwright/test';
+import { pb, test } from 'playblocks';
+test('waits', async () => {
+  const from = Date.now();
+  expect(await pb('wait for "{{run: token}}"')).toBe('T-1');
+  expect(Date.now() - from).toBeGreaterThan(1000);
+  expect(Date.now() - from).toBeLessThan(15_000);
+  expect(await pb('wait for "{{run: token}}" or 1 second')).toBe('T-1');
+  expect(await pb('wait for "{{run: never}}" or 1 second')).toBe(false);
+});
+`;
+  const env = (run: string) => ({
+    ...process.env,
+    PLAYBLOCKS_RESULTS_DIR: undefined,
+    PLAYBLOCKS_RUN_MAP: `https://127.0.0.1:${port}`,
+    PLAYBLOCKS_RUN_MAP_KEY: readFileSync(join(state, 'local.key'), 'utf8').trim(),
+    PLAYBLOCKS_RUN_MAP_FP: fingerprint,
+    PLAYBLOCKS_RUN_MAP_RUN: run,
+  });
+  const files = {
+    'package.json': '{ "type": "module" }\n',
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 2 });\n",
+    'waits.spec.ts': WAIT,
+  };
+  // Held by the machine's own server, where the run's own tests save to it.
+  const own = freshProject(t, {
+    ...files,
+    'saves.spec.ts': `import { pb, test } from 'playblocks';
+test('saves', async () => {
+  await pb('wait for 3 seconds, then save "T-1" to the run as "token"');
+});
+`,
+  });
+  assert.equal((await runTests(own, {}, env('own'))).failed, 0);
+
+  // Held by the computer that started the run, where another of its tests saves to it.
+  const before = process.env.PLAYBLOCKS_RESULTS_DIR;
+  process.env.PLAYBLOCKS_RESULTS_DIR = join(tempDir(t, 'pb-initiator-'), 'results');
+  t.after(() => {
+    if (before === undefined) delete process.env.PLAYBLOCKS_RESULTS_DIR;
+    else process.env.PLAYBLOCKS_RESULTS_DIR = before;
+  });
+  const c = new MachineClient(
+    { name: 'map-vdi', address: '127.0.0.1', port, fingerprint },
+    { run: 'held', knownFile: join(state, 'known.json') },
+  );
+  await c.connect();
+  t.after(() => c.close());
+  // Which requests came for the map. The value is saved here once another test there has saved one of its
+  // own, which it can only while the open request keeps no other waiting.
+  const asked: string[] = [];
+  const seen: Pick<MachineClient, 'call'> = {
+    async call<T>(op: string, args?: Record<string, unknown>, ms?: number): Promise<T> {
+      const r = await c.call<T>(op, args, ms);
+      for (const q of (r as { requests?: { op: string }[] } | null)?.requests ?? []) {
+        if (q.op === 'write') setTimeout(() => saveToRun('token', 'T-1'), 1000);
+        asked.push(q.op);
+      }
+      return r;
+    },
+  };
+  let going = true;
+  t.after(() => {
+    going = false;
+  });
+  const held = holdRunMap(seen, 'held', async () => going);
+  const there = freshProject(t, {
+    ...files,
+    'other.spec.ts': `import { pb, test } from 'playblocks';
+test('another', async () => {
+  await pb('wait for 2 seconds, then save "x" to the run as "other"');
+});
+`,
+  });
+  const s = await runTests(there, {}, env('held'));
+  going = false;
+  assert.equal(s.failed, 0);
+  await held;
+  // It looked ten times a second for three seconds, and read the map only as it began and as it changed.
+  const reads = asked.filter((op) => op === 'read').length;
+  assert.ok(reads < 10, `${reads} reads: ${asked.join(' ')}`);
 });

@@ -34,6 +34,22 @@ test('a run in the background with no key is asked about by the name of what run
   expect(resolve('{{result}}')).toBe('done');
 });
 
+test('a value is waited for until something saves it', async () => {
+  const issue = flow('Issue a token', async () => {
+    await new Promise((r) => setTimeout(r, 500));
+    await pb('save "T-7" to the run as "issued token"');
+    return 'issued';
+  });
+  void issue;
+  await pb('run "Issue a token" in the background as "issue"');
+  await pb('wait for "{{run: issued token}}", then save it as "mine"');
+  expect(resolve('{{mine}}')).toBe('T-7');
+  await pb('wait for "{{issue.$RETURN}}", then ensure it is "issued"');
+  // With a time beside it, it goes on either way: false says that nothing came.
+  expect(await pb('wait for "{{run: no such token}}" or 1 second')).toBe(false);
+  await pb('save "300 milliseconds" as "pause", then wait for {{pause}} duration');
+});
+
 test('a background failure shows when something waits on it', async () => {
   inBackground('Broken', async () => {
     throw new Error('the upload broke');

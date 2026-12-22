@@ -1,0 +1,92 @@
+// The wait for a value by itself, with no browser: when it ends, what it gives, and that its looking is
+// told to nobody. In real runs, with workers and background runs: `waitvalue.e2e.ts`; with a run's map
+// another machine holds: `remote.e2e.ts`.
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
+import { data, defineValue, saveToRun, withScope } from '../data/index.ts';
+import { onResolve } from '../template/index.ts';
+import { bindLine } from './bind.ts';
+import { stepEngine } from './core.ts';
+import { inItsTime } from './lists.ts';
+import { lengthSaid, refuseUnsaved, waitForValue } from './valuewait.ts';
+
+const phrase = (line: string) => bindLine(line, stepEngine()).actions[0];
+const waits = (line: string, timeout: number) => {
+  const a = phrase(line);
+  return inItsTime(a, () => waitForValue(a, timeout));
+};
+const later = (ms: number, fn: () => unknown) => setTimeout(fn, ms);
+
+const told: { ref: string; missing?: boolean }[] = [];
+onResolve((e) => told.push({ ref: e.ref, ...(e.missing ? { missing: true } : {}) }));
+
+function ownRun(t: { after(fn: () => void): void }): void {
+  const before = process.env.PLAYBLOCKS_RESULTS_DIR;
+  process.env.PLAYBLOCKS_RESULTS_DIR = join(tempDir(t, 'pb-wait-'), 'results');
+  t.after(() => {
+    if (before === undefined) delete process.env.PLAYBLOCKS_RESULTS_DIR;
+    else process.env.PLAYBLOCKS_RESULTS_DIR = before;
+  });
+}
+
+test('it ends as the value comes, gives it, and tells of the look that found it alone', async (t) => {
+  ownRun(t);
+  await withScope('test', 'a test', async () => {
+    const scope = data.scope;
+    later(250, () => saveToRun('token', 'T-1'));
+    told.length = 0;
+    assert.equal(await waits('wait for "{{run: token}}"', 5000), 'T-1');
+    assert.deepEqual(told, [{ ref: 'run: token' }]);
+    // With a time beside it, what came is given all the same.
+    assert.equal(await waits('wait for "{{run: token}}" or 1 second', 5000), 'T-1');
+    // Any other value is waited for alike, an empty one too, and one a definition makes is made once.
+    later(150, () => scope.set('empty', ''));
+    assert.equal(await waits('wait for "{{empty}}"', 5000), '');
+    let made = 0;
+    later(150, () => defineValue('ticket', () => `V-${++made}`));
+    assert.equal(await waits('wait for "{{ticket}}"', 5000), 'V-1');
+    assert.equal(made, 1);
+    later(150, () => saveToRun('due', '2026-03-07'));
+    const due = (await waits('wait for "{{run: due}}" date', 5000)) as { month: number };
+    assert.equal(due.month, 3);
+  });
+});
+
+test('its time running out fails, or with a time beside it says that nothing came', async (t) => {
+  ownRun(t);
+  await withScope('test', 'a test', async () => {
+    told.length = 0;
+    await assert.rejects(waits('wait for "{{run: never}}"', 300), {
+      code: 'E_TIMEOUT',
+      message: '{{run: never}} has no value yet: timed out after 300 ms',
+    });
+    const from = Date.now();
+    assert.equal(await waits('wait for "{{run: never}}" or 300 milliseconds', 5000), false);
+    assert.ok(Date.now() - from < 2000);
+    assert.deepEqual(told, []);
+    // A reference that cannot be read is no matter of time.
+    await assert.rejects(waits('wait for "{{a | b}}"', 5000), /a function goes around the name/);
+  });
+});
+
+test('a length of time a value holds, and a bare name that holds nothing', async () => {
+  await withScope('test', 'a test', async () => {
+    const long = (v: unknown) => {
+      data.scope.set('pause', v);
+      return lengthSaid(phrase('wait for {{pause}} duration'));
+    };
+    assert.equal(long('1.5 minutes'), 90_000);
+    assert.throws(() => long('5'), /no length of time/);
+    assert.throws(() => long(5), /no length of time/);
+    assert.throws(() => long('soon'), /holds "soon", which is no length of time/);
+    data.scope.set('n', 5);
+    assert.equal(lengthSaid(phrase('wait for "{{n}} seconds" duration')), 5000);
+    assert.equal(lengthSaid(phrase('wait for 2 seconds')), 2000);
+    assert.throws(() => lengthSaid(phrase('wait for {{nothing}} duration')), /found nothing/);
+    await assert.rejects(refuseUnsaved(phrase('wait for {{nothing}}')), /names no thing to wait for/);
+    await refuseUnsaved(phrase('wait for {{n}}'));
+    await refuseUnsaved(phrase('wait for the "{{nothing}}" Text'));
+  });
+});

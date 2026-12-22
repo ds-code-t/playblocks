@@ -86,12 +86,20 @@ import {
   type WheneverRow,
   isCheck,
   leads,
+  waitsForValue,
   word,
   wordRead,
 } from './grammar.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import { IT, readName } from './itvalue.ts';
-import { hasReference, isReference, onlyReference, quotedWords } from '../template/index.ts';
+import {
+  hasReference,
+  isExpression,
+  isReference,
+  onlyReference,
+  quotedWords,
+  reference,
+} from '../template/index.ts';
 
 // ---------- the reading tree ----------
 
@@ -2168,20 +2176,27 @@ const NAMED_ALONE = new Set(['Download', 'Request', 'Step']);
 
 /** What a line waits for: a length of time, a thing or several, or what comes to the page or the test under a name. */
 function waitFor(r: Reading, v: VerbInput): Unworded {
+  const value = valueAwaited(r, v);
+  if (value) return value;
   const ms = lengthOf(r, v);
   if (ms !== undefined) return { ms };
   // `… or 20 seconds`: what stands before it, waited for at most that long, quietly.
   if (isNode(r) && idOf(r) === 'anys' && r.join === 'or') {
     const items = r.items as Reading[];
     const rest = items.slice(0, -1);
-    const time = lengthOf(items.at(-1)!, v);
-    if (time !== undefined && rest.every((x) => lengthOf(x, v) === undefined))
+    const last = items.at(-1)!;
+    const time = savedText(last) === undefined ? lengthOf(last, v) : undefined;
+    const noTime = (x: Reading) =>
+      savedText(x) === undefined ? lengthOf(x, v) === undefined : !saysLength(x);
+    if (time !== undefined && rest.every(noTime))
       return {
         ...waitFor(rest.length > 1 ? { ...r, items: rest } : rest[0]!, v),
         timeout: time,
         orTime: true,
       };
   }
+  if (isNode(r) && idOf(r) === 'anys' && many(r.items).some((x) => savedText(x) !== undefined))
+    throw oneValueAtATime(r, v);
   if (isNode(r) && idOf(r) === 'noun.group' && !many(r.filters).length) return waitFor(r.group as Reading, v);
   const t = typeOf(r);
   if (t && NAMED_ALONE.has(t)) return waitForNamed(r as N, t, v);
@@ -2190,7 +2205,7 @@ function waitFor(r: Reading, v: VerbInput): Unworded {
     throw cannot(
       isNode(r) ? r : v.node,
       v.ctx.line,
-      'a wait is for a thing, or for a length of time written whole (5 seconds)',
+      'a wait is for a thing, for what a name holds ("{{token}}"), or for a length of time written whole (5 seconds)',
       'this may be because a value on the page is meant: a check waits for one too (ensure at least 1 email in the "Contact" Section)',
     );
   const alone = typesIn(o).find((x) => NAMED_ALONE.has(x));
@@ -2477,20 +2492,75 @@ function lengthOf(r: Reading, v: VerbInput): number | undefined {
       : o.quote === 'number' || isBareNumber(o.text)
         ? `its unit is missing (${o.text} seconds)`
         : hasReference(o.text) || o.quote === 'template'
-          ? UNIT_AFTER
+          ? LENGTH_SAVED
           : /^\s*-\s*\d/.test(o.text)
             ? 'time runs on, never back'
             : `a thing is named with its kind (the ${typeof r === 'string' ? r : JSON.stringify(o.text)} Text)`;
   throw cannot(v.node, v.ctx.line, 'this is no length of time', `this may be because ${why}`);
 }
+/**
+ * The one reference a wait for a value is for (`"{{run: token}}"`), or how long to wait, for a saved length
+ * of time (`{{pause}} duration`). Undefined where a line waits for a thing, or for a time written out.
+ */
+function valueAwaited(r: Reading, v: VerbInput): Unworded | undefined {
+  const written = savedText(r);
+  if (written === undefined) return undefined;
+  if (saysLength(r)) return { msOf: written };
+  const no = (what: string, why: string) =>
+    cannot(isNode(r) ? r : v.node, v.ctx.line, what, `this may be because ${why}`);
+  const ref = onlyReference(written);
+  if (ref === undefined)
+    throw no(
+      'this is not one value to wait for',
+      `${LENGTH_SAVED}, and a thing is named with its kind (the ${JSON.stringify(written)} Text)`,
+    );
+  const { source, rest } = reference.readHead(ref);
+  if (source && reference.STEP_SOURCES.has(source))
+    throw no(
+      `{{${source}: …}} is read once, so there is nothing to wait for`,
+      source === 'page'
+        ? 'a thing on the page is waited for by its name and its kind (the "Done" Text)'
+        : 'what it runs has given its value by the time the phrase has it',
+    );
+  if (isExpression(rest))
+    throw no(
+      'an expression is worked out at once, so there is nothing to wait for',
+      `it is meant to come true: a loop asks it again (until ${JSON.stringify(written)}, wait for 1 second)`,
+    );
+  return { value: written };
+}
+
+/** The refusal of a list with a value in it: a wait is for one. */
+const oneValueAtATime = (list: N, v: VerbInput) =>
+  cannot(
+    list,
+    v.ctx.line,
+    'a wait is for one value',
+    list.join === 'or'
+      ? 'this may be because either will do: a loop asks for both (until "{{a}}" is resolved, or "{{b}}" is resolved, wait for 1 second)'
+      : 'this may be because both are needed: each has a wait of its own (wait for "{{a}}", then wait for "{{b}}")',
+  );
+
+/** Whether a saved value is said to be a length of time (`{{pause}} duration`). */
+const saysLength = (r: Reading): boolean => isNode(r) && typesOf(r).at(-1) === 'duration';
+
+/** A value written with a reference in it, as text; undefined for a thing, and for a value written out. */
+function savedText(r: Reading): string | undefined {
+  if (typeof r === 'string' ? isReference(r) || slotWritten(r) : !VALUE_NODES.has(idOf(r))) return undefined;
+  const text = slotText(r);
+  return hasReference(text) ? text : undefined;
+}
+
 /** How a value with a kind or a unit is read. */
 const VALUE_NODES = new Set(['lit.typed', 'ref.typed', 'lit.measure']);
-const UNIT_AFTER = 'a saved number takes its unit after it ({{x}} seconds)';
+const LENGTH_SAVED = 'a saved length of time is said to be one ({{pause}} duration)';
 
 defineBinder('advance', (v) => {
-  const ms = lengthOf(need(v.b, v, 'how far'), v);
+  const b = need(v.b, v, 'how far');
+  if (savedText(b) !== undefined && saysLength(b)) return { clock: 'forward', msOf: savedText(b) };
+  const ms = lengthOf(b, v);
   if (ms === undefined)
-    throw cannot(v.node, v.ctx.line, 'this is no length of time', `this may be because ${UNIT_AFTER}`);
+    throw cannot(v.node, v.ctx.line, 'this is no length of time', `this may be because ${LENGTH_SAVED}`);
   return { clock: 'forward', ms };
 });
 // The browser's own are its Passkeys; a type of the project's that can be used has its own way.
@@ -2672,13 +2742,13 @@ function orElse(xs: StepAction[]): StepAction {
 }
 
 /**
- * `as "name"`: a save key for save and a stored browser value; for a get, the name of what it read; the key
- * of what a step runs; a found thing's name otherwise, refused when the step names no thing, before
- * anything runs.
+ * `as "name"`: a save key for save and a stored browser value; for a get and a wait for a value, the name
+ * of what it read; the key of what a step runs; a found thing's name otherwise, refused when the step names
+ * no thing, before anything runs.
  */
 function keepName(s: StepAction, name: string, step: N, c: BindCtx, whole?: boolean): void {
   if (s.word === 'save' || s.word === 'replace') s.saveAs = name;
-  else if (s.word === 'get') s.nameAs = { name, whole: true };
+  else if (s.word === 'get' || waitsForValue(s)) s.nameAs = { name, whole: true };
   else if (wordsTagged(c.engine.defs, 'keyed').includes(s.word)) s.as = name;
   // A Browser opened `as "Tokyo"` is known by that name.
   else if (s.word === 'open' && s.kind === 'browser') s.value = name;

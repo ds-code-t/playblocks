@@ -60,6 +60,10 @@ export function word(key: string): Word {
  */
 export const isCheck = (a: { word: Word }): boolean => a.word === 'ensure';
 
+/** Whether a phrase waits for a value (`wait for "{{run: token}}"`), and not for a thing, a time or what comes under a name. */
+export const waitsForValue = (a: StepAction): boolean =>
+  a.word === 'wait for' && a.value !== undefined && !a.download && !a.stepState && !a.net;
+
 const LEADING: ReadonlySet<string> = new Set(['in', 'opener.hood', 'repeat', 'group', 'if', 'else']);
 
 /** Is this what leads to the rest of a line: where it runs, how often and whether? */
@@ -278,6 +282,8 @@ export interface StepAction {
    */
   keysBySystem?: KeysBySystem;
   ms?: number;
+  /** wait for {{pause}} duration: how long is what this value holds, read when the phrase runs. */
+  msOf?: string;
   /** wait up to N for ...: the time limit. */
   timeout?: number;
   /** An adverb of timing (`immediately`): the phrase looks once, now, and waits for nothing. */

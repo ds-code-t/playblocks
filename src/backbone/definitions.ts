@@ -2635,10 +2635,13 @@ export const WORDS: WordDef[] = [
     gives: element('value'),
   }),
   verb('wait for', [does('Any')], 'outcome', {
-    about: 'Waits until it is there, or until a time has passed.',
+    about:
+      'Waits until it is there, a thing on the page or a value nothing has saved yet, or until a time has passed.',
     example: 'wait for the "Saved" Toast',
     tags: ['quiet'],
-    gives: { shape: 'nothing: it waits' },
+    gives: {
+      shape: 'what came, where that is a value, a file or an answer; false when the time beside it ran out',
+    },
   }),
   verb(
     'save',

@@ -201,8 +201,55 @@ test('a time that is waited is read before the test runs, and what is no time is
   assert.match(why('advance the Clock by 500'), /its unit is missing/);
   assert.match(why('wait for "Done"'), /named with its kind \(the "Done" Text\)/);
   assert.match(why('wait for "-5 seconds"'), /never back/);
-  assert.match(why('wait for "{{n}} seconds"'), /takes its unit after it/);
-  assert.match(why('advance the Clock by {{n}}'), /takes its unit after it/);
+  assert.match(why('wait for "{{n}} seconds"'), /said to be one \({{pause}} duration\)/);
+  assert.match(why('advance the Clock by {{n}}'), /said to be one \({{pause}} duration\)/);
+});
+
+test('a wait for a value is for one reference, and what is none says what to write instead', () => {
+  const e = stepEngine();
+  const one = (l: string) => bindLine(l, e).actions[0];
+  const said = ({ value, msOf, timeout, orTime, target }: ReturnType<typeof one>) => ({
+    ...(value !== undefined ? { value } : {}),
+    ...(msOf !== undefined ? { msOf } : {}),
+    ...(orTime ? { timeout } : {}),
+    ...(target ? { thing: true } : {}),
+  });
+  assert.deepEqual(said(one('wait for "{{run: token}}"')), { value: '{{run: token}}' });
+  assert.deepEqual(said(one('wait for "{{token}}" or 2 minutes')), { value: '{{token}}', timeout: 120_000 });
+  assert.deepEqual(said(one('wait for "{{upload.$RETURN}}"')), { value: '{{upload.$RETURN}}' });
+  assert.deepEqual(one('wait for "{{run: due}}" date').readAs, [
+    { written: '{{run: due}}', types: ['date'] },
+  ]);
+  // Said to be a length of time, it is how long; with no quotes, it names a thing.
+  assert.deepEqual(said(one('wait for {{pause}} duration')), { msOf: '{{pause}}' });
+  assert.deepEqual(said(one('wait for "{{n}} seconds" duration')), { msOf: '{{n}} seconds' });
+  assert.deepEqual(said(one('advance the Clock by {{pause}} duration')), { msOf: '{{pause}}' });
+  assert.deepEqual(said(one('wait for {{row}}')), { thing: true });
+  const refused = (l: string) => {
+    try {
+      bindLine(l, e);
+    } catch (x) {
+      const { message, possibleCause } = x as { message: string; possibleCause: string };
+      return { message, advice: /\(((?:until|wait) .*)\)$/.exec(possibleCause)?.[1] };
+    }
+    throw new Error(`${l} reads`);
+  };
+  for (const [line, message] of [
+    ['wait for "{{a}}" or "{{b}}"', /a wait is for one value/],
+    ['wait for "{{a}}" and "{{b}}"', /a wait is for one value/],
+    ['wait for ("{{a}}" or "{{b}}") or 2 seconds', /a wait is for one value/],
+    ['wait for the "Done" Text or "{{a}}" or 1 second', /a wait is for one value/],
+    ['wait for "{{(count > 3)}}"', /an expression is worked out at once/],
+    ['wait for "{{run: $exists(token)}}"', /an expression is worked out at once/],
+  ] as const) {
+    const r = refused(line);
+    assert.match(r.message, message);
+    // The line it advises is one the grammar reads.
+    assert.ok(bindLine(r.advice!, e).actions.length, r.advice);
+  }
+  assert.match(refused('wait for "Order {{id}}"').message, /this is not one value to wait for/);
+  assert.match(refused('wait for "{{page: title}}"').message, /\{\{page: …\}\} is read once/);
+  assert.match(refused('wait for "{{key: createOrder}}"').message, /\{\{key: …\}\} is read once/);
 });
 
 test('what the grammar means: margins, value lists, option modes, browsers, colons', () => {

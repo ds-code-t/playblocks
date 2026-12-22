@@ -113,6 +113,11 @@ test('unknown-key: a key nothing saves or checks gets a hint; saved, checked or 
     ids(['save "x" as "y"', 'enter "{{$default(nick, \\"Guest\\")}}" into the "Name" Textbox']),
     [],
   );
+  assert.deepEqual(
+    ids(['save "x" as "y"', 'wait for "{{token}}", then enter "{{token}}" into the "Code" Textbox']),
+    [],
+    'waited for',
+  );
   // A list that saves nothing may read what its caller saved: no hint.
   assert.deepEqual(ids(['enter "{{name}}" into the "Name" Textbox']), []);
 });

@@ -91,6 +91,20 @@ export function inBackground(
   t.set(name, entry);
 }
 
+/** The failure of a background run, told by whoever waits on it now; none where it goes on, or did not fail. */
+function takeFailure(name: string): Error | undefined {
+  const p = table().get(name);
+  if (p?.error) p.reported = true;
+  return p?.error;
+}
+
+/** How a background run ended, with the failure that whoever waits on it tells; undefined while it goes on, and for a name none has. */
+export function backgroundEnd(name: string): { status: string; tell(): Error | undefined } | undefined {
+  if (!table().has(name)) return undefined;
+  const status = stepStatus(name);
+  return STEP_STATES.finished(status) ? { status, tell: () => takeFailure(name) } : undefined;
+}
+
 /** Wait for a background run to finish; gives back what it returned, or throws its failure. */
 export async function waitFor(name: string, opts: { timeout?: number } = {}): Promise<unknown> {
   const p = table().get(name);
@@ -114,10 +128,8 @@ export async function waitFor(name: string, opts: { timeout?: number } = {}): Pr
         ),
       ])
     : p.promise);
-  if (p.error) {
-    p.reported = true;
-    throw p.error;
-  }
+  const failure = takeFailure(name);
+  if (failure) throw failure;
   return value;
 }
 
@@ -146,11 +158,8 @@ export async function waitForState(name: string, state: StepState, timeout = 30_
     const done = STEP_STATES.finished(s);
     if (STEP_STATES[state](s)) {
       // A background failure surfaces when something waits on it.
-      const p = table().get(name);
-      if (p?.error && state !== 'failed') {
-        p.reported = true;
-        throw p.error;
-      }
+      const failure = state === 'failed' ? undefined : takeFailure(name);
+      if (failure) throw failure;
       return s;
     }
     if (state !== 'running' && done && state !== 'finished')

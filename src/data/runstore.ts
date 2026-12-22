@@ -19,7 +19,7 @@ import { runFolder } from './large.ts';
 import { ValueMap, type WrittenMap } from './map.ts';
 import { type SaveOptions, saveValue } from './save.ts';
 import { Scope } from './scope.ts';
-import { syncPost } from './syncpost.ts';
+import { openPost, syncPost } from './syncpost.ts';
 import { writeKept } from './written.ts';
 
 /**
@@ -40,15 +40,21 @@ function remoteMap(): { url: string; key: string; fp?: string; run: string } | u
   };
 }
 
-function mapCall(r: NonNullable<ReturnType<typeof remoteMap>>, body: Record<string, unknown>): any {
-  const a = syncPost(
+type RemoteMap = NonNullable<ReturnType<typeof remoteMap>>;
+
+const mapPost = (r: RemoteMap, body: Record<string, unknown>) =>
+  [
     r.url,
     { ...body, run: r.run },
     { headers: { 'x-pb-local-key': r.key }, ...(r.fp ? { fingerprint: r.fp } : {}) },
-  );
+  ] as const;
+
+function resultOf(a: { status: number; json: any }): any {
   if (!a.json?.ok) throw new PbError('E_STATE', `the run map: ${a.json?.err?.msg ?? `HTTP ${a.status}`}`);
   return a.json.result;
 }
+
+const mapCall = (r: RemoteMap, body: Record<string, unknown>): any => resultOf(syncPost(...mapPost(r, body)));
 
 let remoteCache: { at: number; map: ValueMap } | undefined;
 
@@ -81,7 +87,16 @@ const secretsBeside = (d: RunFile, put: unknown[]): Pick<RunFile, 'secrets'> => 
 /** Where the run's map is kept: the run's folder in the results (PLAYBLOCKS_RESULTS_DIR), or the live sessions' own. */
 export const runStoreFile = (): string => join(runFolder(), 'store.json');
 
-let cache: { file: string; mtime: number; map: ValueMap } | undefined;
+let cache: { file: string; stamp: string; map: ValueMap } | undefined;
+
+/**
+ * Another text each time a file is written anew, and none while it is not there. Two writes in one
+ * moment have one time, and each is a file of its own.
+ */
+function stampOf(file: string): string {
+  const s = statSync(file, { throwIfNoEntry: false });
+  return s ? `${s.mtimeMs} ${s.ino} ${s.size}` : '';
+}
 
 const readFile = (file: string): RunFile =>
   existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as RunFile) : {};
@@ -94,16 +109,77 @@ const readFile = (file: string): RunFile =>
 export function runMap(): ValueMap {
   const r = remoteMap();
   if (r) {
-    // Reads are kept a quarter second (a step reads many names at once); own writes drop the copy.
-    if (remoteCache && Date.now() - remoteCache.at < 250) return remoteCache.map;
+    // Reads are kept a quarter second (a step reads many names at once), and for as long as a request
+    // left open there says that nothing changed; own writes drop the copy.
+    if (remoteCache && (followed?.stands || Date.now() - remoteCache.at < 250)) return remoteCache.map;
     const map = known((mapCall(r, { op: 'read' }) ?? {}) as RunFile);
     remoteCache = { at: Date.now(), map };
     return map;
   }
   const file = runStoreFile();
-  const mtime = existsSync(file) ? statSync(file).mtimeMs : 0;
-  if (cache?.file !== file || cache.mtime !== mtime) cache = { file, mtime, map: known(readFile(file)) };
+  const stamp = stampOf(file);
+  if (cache?.file !== file || cache.stamp !== stamp) cache = { file, stamp, map: known(readFile(file)) };
   return cache.map;
+}
+
+/** How long a request that waits for a change stays open before it is answered with none. */
+const OPEN_MS = 20_000;
+
+/**
+ * This computer's file of the run's map, once it is another than at `since`; as it is after a while, or
+ * once nobody asks any more.
+ */
+export async function runMapChanged(since: unknown, asked: () => boolean): Promise<{ at: string }> {
+  for (const end = Date.now() + OPEN_MS; ; await new Promise((r) => setTimeout(r, 100))) {
+    const at = stampOf(runStoreFile());
+    if (at !== since || Date.now() > end || !asked()) return { at };
+  }
+}
+
+/** The run's map held by another machine, followed: by how many, and whether what was read of it stands. */
+let followed: { by: number; stands: boolean; stop?: () => void } | undefined;
+
+/**
+ * Follow the run's map until told to stop. One this computer holds is a file that each read looks at, so
+ * there is nothing to do; where another machine holds it, one request stays open there until the map
+ * changes, and what was read of it stands meanwhile, so looking again and again asks nothing.
+ */
+export function followRunMap(): () => void {
+  const r = remoteMap();
+  if (!r) return () => {};
+  if (!followed) void follow(r, (followed = { by: 0, stands: false }));
+  const mine = followed;
+  mine.by++;
+  let stopped = false;
+  return () => {
+    if (stopped) return;
+    stopped = true;
+    if (--mine.by) return;
+    if (followed === mine) followed = undefined;
+    mine.stop?.();
+  };
+}
+
+async function follow(r: RemoteMap, f: NonNullable<typeof followed>): Promise<void> {
+  let at: string | undefined;
+  // It starts once the one who asked is counted.
+  await Promise.resolve();
+  while (f.by) {
+    const open = openPost(...mapPost(r, { op: 'wait', since: at }));
+    f.stop = open.stop;
+    try {
+      const now = (resultOf(await open.answer) as { at: string }).at;
+      // What was read before the first answer, or before a change, stands no longer.
+      if (now !== at) remoteCache = undefined;
+      at = now;
+      f.stands = true;
+    } catch {
+      // Nothing is told of it now: reads ask for themselves until it can be followed again.
+      at = undefined;
+      f.stands = false;
+      if (f.by) await new Promise((r) => setTimeout(r, 1000).unref());
+    }
+  }
 }
 
 /** The run's map for another machine, which holds none of this one's files: every value as it is. */

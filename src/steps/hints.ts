@@ -8,7 +8,7 @@ import { isCount } from '../lexicon/index.ts';
 import { type Engine, read, type ReadingNode, unknownNames, writeReading } from '../backbone/index.ts';
 import { checkItReach } from './itreach.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
-import { parseSentence, type StepAction } from './grammar.ts';
+import { parseSentence, type StepAction, waitsForValue } from './grammar.ts';
 import { allActions } from './bind.ts';
 import { carriesTag, stepEngine } from './core.ts';
 
@@ -70,6 +70,8 @@ function valueChecked(actions: StepAction[]): string[] {
     if (c?.claim.kind === 'valued' && c.subject.kind === 'value') out.push(c.subject.text);
     if (a.expect === 'resolved' && a.subject !== undefined) out.push(a.subject);
     if (a.truth && a.truth !== 'true' && a.truth !== 'false' && a.value !== undefined) out.push(a.value);
+    // One that is waited for comes from somewhere else: another test, or a run in the background.
+    if (waitsForValue(a)) out.push(a.value!);
   }
   return out;
 }

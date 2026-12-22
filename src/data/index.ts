@@ -91,7 +91,9 @@ export {
   writeMatches,
 } from './save.ts';
 export {
+  followRunMap,
   runMap,
+  runMapChanged,
   runMapToSend,
   runStoreFile,
   saveToRun,
