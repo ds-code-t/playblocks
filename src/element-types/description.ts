@@ -57,6 +57,8 @@ export interface Description {
    * one if there is one), "no" (none), or exactly a number.
    */
   quantity?: 'any' | 'no' | number;
+  /** How far off that number may be (`exactly 3 Rows within 1`). */
+  within?: number;
   /** Written as a plural ("the Buttons"): more than one, as in plain English. */
   plural?: boolean;
   /** 1-based; -1 is last. */

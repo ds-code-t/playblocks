@@ -141,9 +141,11 @@ test('how many times a loop has gone round', async () => {
   await expect(pb('log the Step round')).rejects.toThrow(/loop/);
 });
 
-// Fails today: the line is refused as soon as there are two Cells (docs/open-items.md, "Bugs").
-test.fail('a save of several things named in the plural keeps each of them', async ({ page }) => {
-  await page.setContent('<table><tr><td>Ada</td><td>Bo</td></tr></table>');
-  await pb('save the Cells keeping text only as "names"', { timeout: 1000 });
-  expect(resolve('{{$all(names)}}')).toEqual(['Ada', 'Bo']);
+test('a save of several things keeps each of them', async ({ page }) => {
+  await page.setContent('<table><tr><td>Ada</td><td>Bo</td><td>Cy</td></tr></table>');
+  await pb('save the Cells keeping text only as "names"');
+  expect(resolve('{{$all(names)}}')).toEqual(['Ada', 'Bo', 'Cy']);
+  await pb('save every Cell as "each", then save 2 Cells as "two"');
+  expect(resolve('{{$all(each)}}')).toEqual(['Ada', 'Bo', 'Cy']);
+  expect(resolve('{{$all(two)}}')).toEqual(['Ada', 'Bo']);
 });

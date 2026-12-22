@@ -137,13 +137,38 @@ const QUANTITY: readonly Quantity[] = [
 export const quantityOf = (word: string | undefined): Quantity | undefined =>
   word === undefined ? undefined : QUANTITY.find((q) => q.word === word);
 
+/** A how-many word as a thing carries it: its row, and a count's number and how far off it may be. */
+interface HowMany {
+  row: Quantity;
+  n?: unknown;
+  within?: number;
+}
+
 /** The how-many word a thing carries: its wrapping word, else its count; undefined for a plain thing. */
 export function quantityIn(th: {
   quant?: string;
-  count?: { word: string; n: unknown };
-}): { row: Quantity; n?: unknown } | undefined {
+  count?: { word: string; n: unknown; within?: number };
+}): HowMany | undefined {
   const wrap = quantityOf(th.quant);
   if (wrap) return { row: wrap };
   const count = th.count ? quantityOf(th.count.word) : undefined;
-  return count ? { row: count, n: th.count!.n } : undefined;
+  return count ? { row: count, n: th.count!.n, within: th.count!.within } : undefined;
+}
+
+/** Does a how-many word hold, its number (`n`) off by no more than its margin (`exactly 3 Rows within 1`)? */
+export function howManyHolds(how: HowMany, passed: number, members: number, n: number): boolean {
+  if (!how.within) return how.row.holds(passed, members, n);
+  for (let k = n - how.within; k <= n + how.within; k++) if (how.row.holds(passed, members, k)) return true;
+  return false;
+}
+
+/** What a how-many word takes where it acts: a margin lets there be that many fewer, or more where more would fail. */
+export function howManyTaken(how: HowMany, n: number): ReturnType<Quantity['take']> {
+  const take = how.row.take(n);
+  const off = how.within ?? 0;
+  return {
+    ...take,
+    atLeast: Math.max(0, take.atLeast - off),
+    ...(take.noMore && take.atMost !== undefined ? { atMost: take.atMost + off } : {}),
+  };
 }

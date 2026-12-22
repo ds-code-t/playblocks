@@ -4,6 +4,7 @@
 import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { buttonGesture, type Gesture, gestureKind, styledLetters } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
+import { inParts, type OutsideNode, typeInParts } from './dateparts.ts';
 import { engineIn, withEngines, worldEngine } from './engines.ts';
 import { kept } from './session.ts';
 import { giveUntold } from './untold.ts';
@@ -89,12 +90,16 @@ async function takesText(at: Locator): Promise<boolean> {
   return !(await at.locator(`xpath=self::input[contains("${kinds}", concat("|", @type, "|"))]`).count());
 }
 
-/** Give one gesture at an element (a locator, or a handle after a read in the page), or at the page itself. */
+/**
+ * Give one gesture at an element (a locator, or a handle after a read in the page), or at the page
+ * itself. `node` tells the element as DevTools knows it, for a field whose parts are read from outside.
+ */
 export async function giveGesture(
   page: Page,
   el: ElementHandle | Locator | undefined,
   g: Gesture,
   timeout?: number,
+  node?: () => Promise<OutsideNode | undefined>,
 ): Promise<void> {
   // A handle and a locator take the same calls.
   const at = el as Locator | undefined;
@@ -178,6 +183,13 @@ export async function giveGesture(
       await at.fill('', { timeout });
       await at.focus({ timeout });
       return paste(g.text);
+    }
+    const kind = await at.getAttribute('type', { timeout });
+    if (inParts(kind)) {
+      const outer = await node?.();
+      // A browser with no DevTools does not tell the parts it draws.
+      if (!outer) return at.fill(g.text, { timeout });
+      return typeInParts(page, at, kind, g.text, outer, (digits) => type(digits, g.signal), timeout);
     }
     await at.click({ timeout });
     if (g.how === 'replace') {

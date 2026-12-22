@@ -357,10 +357,26 @@ export async function works(fn: () => Promise<unknown>): Promise<boolean> {
   return (await guarded('ignore', fn)).ok;
 }
 
-/** End the test here, as passed: the later PlayBlocks steps are skipped and recorded so. */
-export function endTest(why = ''): void {
-  outcome().ended = why;
+/**
+ * End the test here, as passed: the later PlayBlocks steps are skipped and recorded so. A test that
+ * failed softly before ends failed all the same, unless it passes `anyway`: its soft failures stay in
+ * its record, and no longer decide how it ends.
+ */
+export function endTest(why = '', anyway = false): void {
+  const o = outcome();
+  o.ended = why;
   recordEvent({ type: 'log', msg: `the test ends here${why ? `: ${why}` : ''}`, level: 'info' });
+  const ti = info();
+  if (!anyway || !ti?.errors.length) return;
+  const n = ti.errors.length;
+  recordEvent({
+    type: 'log',
+    msg: `passed anyway, after ${n} soft failure${n > 1 ? 's' : ''}`,
+    level: 'info',
+  });
+  o.soft = 0;
+  ti.errors.length = 0;
+  ti.status = 'passed';
 }
 
 /**

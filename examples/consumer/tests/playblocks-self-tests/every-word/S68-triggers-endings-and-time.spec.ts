@@ -151,21 +151,27 @@ test('a named step is running, then passed', async ({ page }) => {
   await pb('ensure the "Slow count" Step is passed', { timeout: 1000 });
 });
 
-// Each of these fails today (docs/open-items.md, "Bugs"): the word is read and then not heeded.
-test.fail('pass the test anyway: passed, though a check failed softly before', async () => {
+test('pass the test anyway: passed, though a check failed softly before', async () => {
   await verify('Nice to have', () => pb('ensure "a" is "b"'));
   await pb('pass the test anyway');
 });
 
-test.fail('the other tab: from the first of two to the second', async ({ page, context }) => {
+test('the other tab: from the first of two to the second', async ({ page, context }) => {
   await page.goto('data:text/html,<title>First</title><p>one</p>');
   const second = await context.newPage();
   await second.goto('data:text/html,<title>Second</title><p>two</p>');
   await pb('switch to the 1st Tab, then switch to the other Tab');
-  await pb('ensure the title is "Second"', { timeout: 1000 });
+  await pb('ensure the title is "Second"');
+  // It is closed from the first tab, which stays.
+  await pb('switch to the 1st Tab, then close the other Tab, then ensure the title is "First"');
+  expect(context.pages()).toHaveLength(1);
 });
 
-test.fail('the name after a mode word tells how the line went', async () => {
+test('the name after a mode word tells how the line went, and how the steps under it went', async () => {
   await pb('try as "trying": ensure "a" is "b"');
   expect(resolve('{{trying}}')).toBe(false);
+  await pb('try as "trying":', async () => {
+    await pb('ensure "a" is "a"');
+  });
+  expect(resolve('{{trying}}')).toBe(true);
 });

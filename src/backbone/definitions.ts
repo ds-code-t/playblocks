@@ -992,7 +992,7 @@ export const TEMPLATES: TemplateDef[] = [
     boundTo: 'claimverb',
     pattern: 'Not? <ing>',
     about: 'A claim verb with no object, as a filter.',
-    example: 'the Rows not existing',
+    example: 'the Rows existing',
   },
   {
     id: 'order.claim',

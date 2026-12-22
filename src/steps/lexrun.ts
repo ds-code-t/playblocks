@@ -358,7 +358,9 @@ async function lexRead(a: StepAction, q: Operand, p: LexPlace, end: number): Pro
   const many =
     (q.kind === 'of' && !q.first) ||
     (q.kind === 'thing' && q.vtype !== 'count' && (q.plural || q.quant === 'every'));
-  let items = await p.ev.set(q);
+  // So many of a set (`save 2 Rows`): as many as an action takes.
+  const counted = q.kind === 'thing' && !!q.count;
+  let items = counted ? (await p.ev.targets(q)).items : await p.ev.set(q);
   if (q.kind === 'thing' && !many && !q.quant && !q.count) {
     while (!items.length && Date.now() < end) {
       await pause();

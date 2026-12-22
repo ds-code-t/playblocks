@@ -6,6 +6,7 @@ import { customCategory, type Description, getCategory } from '../element-types/
 import { PbError } from '../registry/index.ts';
 import { defineDoer, type DoKit, testSide } from './doers.ts';
 import { listOf, type StepAction, type Target } from './grammar.ts';
+import { asHeld } from './datefields.ts';
 import { parseKeys } from './keys.ts';
 import { resolveKeys } from '../driver/index.ts';
 
@@ -100,27 +101,36 @@ defineDoer('press', async (a, k) => {
 /**
  * Text goes in after what a field holds: the field is pressed, the caret goes to the end, and the
  * text is typed (pasted at once with `paste`, and in full access). Full access sets a named field's
- * value straight to what it held and the text.
+ * value straight to what it held and the text. A field drawn in parts (a date, a time) holds one
+ * value and no text, so what goes in is that value whole.
  */
 async function textIn(a: StepAction, k: DoKit, how: 'type' | 'paste'): Promise<void> {
   const typed = k.text(a.value, 'typed');
-  const into = async (hit: unknown) => {
+  const straight = k.mode === 'full';
+  /** Into a field: true when that was all of it, false when the text is still to be typed there. */
+  const into = async (hit: unknown): Promise<boolean> => {
+    const look = await k.surface.look(hit);
+    if (look.inParts) {
+      const text = asHeld(typed, look.inParts);
+      await k.surface.input(hit, { text, how: straight ? 'set' : 'replace' });
+      return true;
+    }
+    if (straight && how === 'type' && a.target) {
+      await k.surface.input(hit, { text: (look.value ?? '') + typed, how: 'set' });
+      return true;
+    }
     await k.surface.input(hit, { pointer: 'press' });
     await k.surface.input(undefined, { keys: 'End' });
+    return false;
   };
   if (!a.target) {
     // Into the element the context gives, else wherever the focus is.
     const here = await k.surface.here();
-    if (here) await into(here);
-    return k.surface.input(undefined, { text: typed, how: k.mode === 'full' ? 'paste' : how });
+    if (here && (await into(here))) return;
+    return k.surface.input(undefined, { text: typed, how: straight ? 'paste' : how });
   }
   await k.surface.each(a, a.target, async (hit) => {
-    if (k.mode === 'full' && how === 'type') {
-      const held = (await k.surface.look(hit)).value ?? '';
-      return k.surface.input(hit, { text: held + typed, how: 'set' });
-    }
-    await into(hit);
-    await k.surface.input(undefined, { text: typed, how });
+    if (!(await into(hit))) await k.surface.input(undefined, { text: typed, how });
   });
 }
 defineDoer('enter', (a, k) => textIn(a, k, 'type'));

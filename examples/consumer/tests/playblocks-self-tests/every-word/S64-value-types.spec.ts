@@ -221,20 +221,20 @@ test('how two texts are compared: tidily, as nothing more is said', async () => 
   await expect(pb('ensure "02134" tidily equals "2134"')).rejects.toThrow();
 });
 
-// Each of these fails today (docs/open-items.md, "Bugs"); a name in front is the step of docs/plan.md that
-// settles it.
-test.fail('step 6a.2: the words that describe a thing', async () => {
-  await pb('save the "Notes" Textarea query as "described"');
-  expect(data.get('described')).toContain('Textarea');
-});
-
-test.fail('the key a value was saved under', async () => {
+test('the key a value was saved under', async () => {
   data.set('saved', '7');
   await pb('save "8" as "other", then save the "saved" key as "its key"');
   expect(data.get('its key')).toBe('saved');
 });
 
-test.fail('the data kept under a name', async () => {
+test('the data kept under a name', async () => {
   await pb('save the "users" data as "people"');
   expect(data.get('people')).toHaveProperty('alice');
+  await pb('ensure the "users" data contains "alice"');
+});
+
+// Fails today (docs/open-items.md, "Bugs"); the name in front is the step of docs/plan.md that settles it.
+test.fail('step 6a.2: the words that describe a thing', async () => {
+  await pb('save the "Notes" Textarea query as "described"');
+  expect(data.get('described')).toContain('Textarea');
 });

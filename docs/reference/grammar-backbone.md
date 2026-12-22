@@ -133,7 +133,7 @@ A kind is a category of words: the forms each word has, and what each must be ab
 | claimverb.filter | Filter | `Not? <ing> {Obj/1}` | A claim verb as a filter: its -ing form right after the noun. (family claimverb) | `the Row containing "Dan"` | claimverb: contains, equals, starts with, ends with, overlaps, with, where |
 | alone.claim | ClaimCore@ | `[now] <one> \| [now] <many> \| [not] Dont:tense <many> \| [past] <past>` | A claim verb that takes no object. (family alone) | `exists` | claimverb: exists |
 | alone.claim.where | ClaimCores | `[now] <one> Filter:where \| [now] <many> Filter:where \| [not] Dont:tense <many> Filter:where \| [past] <past> Filter:where` | A claim verb with no object, and where or when. (family alone) | `exists in the Table` | claimverb: exists |
-| alone.filter | Filter | `Not? <ing>` | A claim verb with no object, as a filter. (family alone) | `the Rows not existing` | claimverb: exists |
+| alone.filter | Filter | `Not? <ing>` | A claim verb with no object, as a filter. (family alone) | `the Rows existing` | claimverb: exists |
 | order.claim | ClaimCore@ | `Is:tense Not? Adverb? <word> Value@:obj` | An ordering as a claim about a value. (family order) | `is greater than 5` | order: greater than, less than, at least, at most, longer than, shorter than |
 | order.count | Det | `<count> NUMBER:count` | An ordering as a how-many: in front of a number of things. (family order) | `at least 3 Rows` | order: greater than, less than, at least, at most, exactly |
 | order.of | QuantOf | `<count> COUNTOF:count` | An ordering as a how-many of a set. (family order) | `at least 2 of the Rows` | order: greater than, less than, at least, at most, exactly |

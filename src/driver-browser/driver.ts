@@ -8,9 +8,10 @@ import { engineIn, withEngines, type WorldEngine } from './engines.ts';
 import { handOver } from './held.ts';
 import { type Image, decodePng } from '../select/index.ts';
 import type { DrawnParts } from './frame.ts';
-import { outside, screenScale } from './session.ts';
+import { kept, outside, screenScale } from './session.ts';
 import { shot } from './shot.ts';
 import { giveGesture } from './gesture.ts';
+import type { OutsideNode } from './dateparts.ts';
 import {
   averageColour,
   type CanvasNotes,
@@ -779,7 +780,19 @@ export class BrowserDriver implements Driver {
   }
 
   async act(ref: string, g: Gesture): Promise<void> {
-    return giveGesture(this.page, ref === 'page' ? undefined : await this.#at(ref), g, this.timeout);
+    const at = ref === 'page' ? undefined : await this.#at(ref);
+    return giveGesture(this.page, at, g, this.timeout, () => this.outsideNode(ref));
+  }
+
+  /** The element of a ref as DevTools knows it; undefined after a read in the page, whose refs only the page has. */
+  async outsideNode(ref: string): Promise<OutsideNode | undefined> {
+    const backendNodeId = this.#refs ? backendOf(ref) : undefined;
+    if (backendNodeId === undefined) return undefined;
+    const cdp = await kept(
+      processOf(ref, this.#frames, this.page.mainFrame()),
+      'reading the parts of a field',
+    );
+    return { cdp, backendNodeId };
   }
 
   /** Drag an element onto another one, or by an offset in pixels, with the real mouse. */

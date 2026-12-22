@@ -154,13 +154,17 @@ test("a project's own types: a Header, a Footer, a Record, an Address, a Price, 
   await pb('click the "Order" Record, then ensure the "order opened" Text is visible');
 });
 
-// Each of these fails today: the line does not do what it says (docs/open-items.md, "Bugs").
-test.fail('a date entered into a Date Box is the date it holds', async ({ page }) => {
+test('a date entered into a Date Box is the date it holds, however it is written', async ({ page }) => {
   await pb('enter "2026-12-24" into the "Delivery" Date Box');
   expect(await page.locator('#when').inputValue()).toBe('2026-12-24');
+  await pb('set the "Delivery" Date Box to "13/01/2027", then ensure the "Delivery" Date Box is "2027-01-13"');
+  await pb('clear the "Delivery" Date Box');
+  expect(await page.locator('#when').inputValue()).toBe('');
+  await expect(pb('enter "next week" into the "Delivery" Date Box')).rejects.toThrow(/cannot be read as date/);
 });
 
-test.fail('a Slider is set to a number', async ({ page }) => {
+test('a Slider is set to a number', async ({ page }) => {
   await pb('set the "Volume" Slider to "80"');
   expect(await page.locator('#volume').inputValue()).toBe('80');
+  await expect(pb('set the "Volume" Slider to "500"')).rejects.toThrow(/the slider/);
 });

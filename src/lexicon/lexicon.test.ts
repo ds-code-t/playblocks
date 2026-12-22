@@ -298,6 +298,13 @@ describe('quantifiers: the worked table', () => {
     );
     assert.equal((await check(boxes, 'the only 2 checked Checkboxes are checked')).pass, true);
     assert.equal((await check(boxes, 'the only 2 Checkboxes are checked')).pass, false, 'there are 3, not 2');
+    // A margin: the number may be off by that much, either way.
+    assert.equal((await check(boxes, 'exactly 3 Checkboxes within 1 are checked')).pass, true);
+    assert.equal((await check(boxes, 'exactly 4 Checkboxes within 1 are checked')).pass, false);
+    assert.equal((await check(boxes, 'exactly 3 of the Checkboxes within 1 are checked')).pass, true);
+    assert.equal((await check(boxes, 'at least 3 Checkboxes within 1 are checked')).pass, true);
+    assert.equal((await check(boxes, 'at most 1 Checkbox within 1 is checked')).pass, true);
+    assert.equal((await check(boxes, 'the only 3 checked Checkboxes within 1 are checked')).pass, true);
   });
   test('one table: a count where a word acts says how many to take', async () => {
     const boxes = tree({
@@ -328,6 +335,10 @@ describe('quantifiers: the worked table', () => {
     assert.deepEqual(await take(counted('the only', 3)), ['a', 'b', 'c']);
     await assert.rejects(take(counted('the only', 2)), /"the only" says there are exactly 2/);
     assert.deepEqual(await take(counted('the only', 1, { name: V('a'), plural: false })), ['a']);
+    // A margin lets there be that many fewer; it takes no more than it says.
+    assert.deepEqual(await take('4 Checkboxes within 1'), ['a', 'b', 'c']);
+    assert.deepEqual(await take('2 Checkboxes within 1'), ['a', 'b']);
+    await assert.rejects(take('5 Checkboxes within 1'), /3 found, and it needs 4/);
     assert.deepEqual(await ev.targets(counted('at most', 2, { states: [{ state: 'disabled' }] })), {
       items: [],
       noAction: 'empty',
@@ -338,6 +349,7 @@ describe('quantifiers: the worked table', () => {
     assert.equal((await find(all, 'Row with exactly 3 Cells')).length, 1);
     assert.equal((await find(all, 'Row with at least 1 Cell')).length, 2);
     assert.equal((await find(all, 'Row with the only 1 Cell')).length, 1);
+    assert.equal((await find(all, 'Row with exactly 2 Cells within 1')).length, 2);
     assert.equal((await find(all, 'Row with some checked Cells')).length, 1);
   });
   test('one table: a how-many word in front of a list (none of, 2 of, at least 2 of)', async () => {

@@ -13,6 +13,7 @@ import {
   tickedPartly,
 } from '../snapshot/index.ts';
 import { currentSettings } from '../settings/index.ts';
+import { inParts } from '../driver-browser/index.ts';
 import { type Look, PARTLY, type Seen } from './surface.ts';
 
 /** The roles of an element a person types in. */
@@ -116,10 +117,12 @@ export function lookOf(n: SNode, value = n.value): Look {
   const states = [...n.states];
   if (field && !states.includes('editable')) states.push('editable');
   if (tickedPartly(n.el)) states.push(PARTLY);
+  const type = n.tag === 'input' ? n.el.getAttribute('type') : null;
   return {
     role: n.role,
     states,
     ...(value !== undefined ? { value } : {}),
+    ...(inParts(type) ? { inParts: type } : {}),
     // What a person reads: a field's value, a bar's words or its number, a label's caption (a
     // WinForms label named "Status" shows "Ready"), else the element's name, else its text.
     text: (field

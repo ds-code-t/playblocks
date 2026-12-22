@@ -21,6 +21,7 @@ import type { StepState } from './background.ts';
 import type { Tense } from './tense.ts';
 import { afterFailureSlot, bindLine, describeText, wheneverReading } from './bind.ts';
 import { stepEngine, verbRead } from './core.ts';
+import type { FromHere } from './session.ts';
 import type { Check as LexCheck, LoopHead, Operand, ValueList } from '../lexicon/index.ts';
 
 /** The mark of a word key the grammar has: only `word` and the binder give one. */
@@ -405,11 +406,11 @@ export interface StepAction {
   loading?: boolean;
   /** wait for the Download: the next file the page downloads, saved with the run. */
   download?: boolean;
-  /** switch to: new, previous, or a titled Tab/Window (in target). */
-  tab?: 'new' | 'next' | 'previous';
+  /** switch to, close: the Tab or Browser opened last, or the one at a place told from the one in use. */
+  tab?: 'new' | FromHere;
   /** What switch/close acts on. */
   kind?: 'tab' | 'window' | 'app' | 'browser' | 'element';
-  /** switch to the 2nd Browser: its place in the order browsers were opened (1-based). */
+  /** The 2nd Browser, the last Tab: its place in the order they were opened (1-based, or -1 for the last). */
   index?: number;
   /** A user's browser: the one that user opened ("switch to Alice's Browser"). */
   owner?: string;
@@ -481,11 +482,6 @@ export interface Plan {
    * found is the element context of the steps nested under it.
    */
   colon?: boolean;
-  /**
-   * The colon ends a line whose last phrase an inline if guards (`if X then save Y:`): the nested
-   * steps stand under the same condition, so they run only when that phrase ran.
-   */
-  colonGuard?: boolean;
   /** The failure-mode slot in front of the step (failureSlot): verify is soft, try is ignore. */
   ifItFails?: 'soft' | 'ignore';
 }

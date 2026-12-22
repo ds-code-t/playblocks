@@ -58,7 +58,7 @@ export interface Thing {
   nth?: Position;
   /** An ordinal or a range wrapping everything after it. */
   position?: Position;
-  /** A count before the type: exactly (unwritten), more than, fewer than, at least, at most. */
+  /** A count before the type: exactly (unwritten), more than, fewer than, at least, at most; and how far off it may be. */
   count?: { word: CountWord; n: number | Value; within?: number };
   /** States in front (filters before any pick). */
   states: { state: string; not?: boolean }[];

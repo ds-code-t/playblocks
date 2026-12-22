@@ -4,18 +4,26 @@
 // page and on a driver; where a value is kept, and how it is read, is the kit's.
 import { valuesIn } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
-import { runQuery } from '../template/index.ts';
+import { isKey, runQuery } from '../template/index.ts';
 import { defineDoer, type DoKit } from './doers.ts';
 import type { StepAction } from './grammar.ts';
+import { isMany, notSeveral } from './tally.ts';
 import { track } from './tracked.ts';
 
-/** What a person reads of the element a phrase names (a field's value, else its text). */
-async function readOf(a: StepAction, k: DoKit): Promise<string> {
-  let v = '';
-  await k.surface.each(a, a.target!, async (hit) => {
-    v = (await k.surface.look(hit)).text ?? '';
+/**
+ * What a person reads of the element a phrase names (a field's value, else its text), or of each one
+ * where it names several, in a list. A plural is each one here, as a check reads it: nothing is acted
+ * on, so none has to be the one meant.
+ */
+async function readOf(a: StepAction, k: DoKit): Promise<string | string[]> {
+  const t = a.target!;
+  const many = !('it' in t) && isMany(t);
+  const read: string[] = [];
+  await k.surface.each(a, many && t.quantity !== 'any' ? { ...t, every: true } : t, async (hit) => {
+    read.push((await k.surface.look(hit)).text ?? '');
   });
-  return v;
+  if (many && t.plural && !t.every && read.length < 2) throw notSeveral(t, read.length);
+  return many || read.length > 1 ? read : (read[0] ?? '');
 }
 
 /** Keep a value by the phrase's saving rules: what the phrase before gave, a count, an element's text, or a value. */
@@ -33,7 +41,8 @@ async function keepValue(a: StepAction, k: DoKit): Promise<unknown> {
       });
   } else if (a.target) v = await readOf(a, k);
   else v = k.value(a.value ?? '');
-  k.keep(a, v);
+  // A key is kept as the name it is; what the phrase gives stays a key, which `it` passes over.
+  k.keep(a, isKey(v) ? v.name : v);
   return v;
 }
 for (const w of ['save', 'insert']) defineDoer(w, keepValue);

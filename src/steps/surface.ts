@@ -21,6 +21,8 @@ export interface Look {
   states: readonly string[];
   value?: string;
   text?: string;
+  /** For a field drawn in parts, what they make: a `date`, a `time`, a `month`, a `week`, a `datetime-local`. */
+  inParts?: string;
 }
 
 /**

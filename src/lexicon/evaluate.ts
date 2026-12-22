@@ -15,7 +15,7 @@ import { between, compare, type CompareOptions, kindsHeld, ORDER_WORDS } from '.
 import { convert, handedOff, isOf, valuesIn } from './reading.ts';
 import { isBlankValue, isNotComparable, valueTypeDef } from './valuetypes.ts';
 import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './tree.ts';
-import { quantityIn, quantityOf } from './quantity.ts';
+import { howManyHolds, howManyTaken, quantityIn, quantityOf } from './quantity.ts';
 import { isPlural } from './tree.ts';
 import { definitionOf } from './definitions.ts';
 import { asksTruth, countsAs, DataNode, isAnyThing, isDataType } from './data.ts';
@@ -669,7 +669,7 @@ export class Evaluator<N> {
       let passed = 0;
       for (const m of inner) if (await passes(m)) passed++;
       // every on nothing: a Row with no Cells drops out, as the table's row says.
-      return how.row.holds(passed, inner.length, this.countNumber(how.n));
+      return howManyHolds(how, passed, inner.length, this.countNumber(how.n));
     }
     // A relation to things found on their own (in, of, near, before, after, between...).
     const others =
@@ -697,7 +697,7 @@ export class Evaluator<N> {
     }
     let related = 0;
     for (const o of others) if (await rel(o)) related++;
-    return how.row.holds(related, others.length, this.countNumber(how.n));
+    return howManyHolds(how, related, others.length, this.countNumber(how.n));
   }
 
   /** Does one member pass a claim? */
@@ -821,12 +821,7 @@ export class Evaluator<N> {
       empty = onNone;
       pass = onNone !== 'fail';
       if (onNone === 'warn') this.warn(`every ${(subject as Thing).type ?? 'element'}: none was found`);
-    } else if (how && (subject as Thing).count?.within !== undefined && how.row.shape === 'count') {
-      // A count with a margin (`exactly 3 Rows within 1`): the number may be off by that much.
-      const want = this.countNumber(how.n);
-      const by = (subject as Thing).count!.within!;
-      pass = [...Array(2 * by + 1).keys()].some((k) => how.row.holds(passed, n, want - by + k));
-    } else if (how) pass = how.row.holds(passed, n, this.countNumber(how.n));
+    } else if (how) pass = howManyHolds(how, passed, n, this.countNumber(how.n));
     else if (isPlural(subject)) pass = n > 0 && passed === n;
     else pass = passed > 0;
     return { pass, members: n, passed, held, ...(empty ? { empty } : {}) };
@@ -855,7 +850,7 @@ export class Evaluator<N> {
         possibleCause: `this may be because ${how.row.word} is a word for checks (at least one passes); an action takes "any" (each one that exists) or "every"`,
       });
     const want = this.countNumber(how.n);
-    const take = how.row.take(want);
+    const take = howManyTaken(how, want);
     if (take.none) return { items: [], noAction: 'no' };
     const items = await this.set({ ...th, quant: undefined, count: undefined }, scope);
     if (how.row.word === 'every') {
@@ -871,7 +866,7 @@ export class Evaluator<N> {
     if (take.noMore && take.atMost !== undefined && items.length > take.atMost)
       throw new PbError(
         'E_INPUT',
-        `${said}: ${items.length} found, and "the only" says there are exactly ${take.atMost}`,
+        `${said}: ${items.length} found, and "the only" says there are ${how.within ? 'at most' : 'exactly'} ${take.atMost}`,
         {
           possibleCause: 'this may be because more matched than expected; a bare count takes the first ones',
         },

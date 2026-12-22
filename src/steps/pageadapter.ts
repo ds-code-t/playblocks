@@ -103,9 +103,13 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
         await el.dispatchEvent('click');
         return el.dispose();
       }
+    const node = async () => {
+      const found = at && (await nodeNow(at));
+      return found?.driver.outsideNode(found.node.ref);
+    };
     await ('text' in g
-      ? feedOf(page).whileTyping(g.text, (untold) => giveGesture(page, at, { ...g, untold }, timeout))
-      : giveGesture(page, at, g, timeout));
+      ? feedOf(page).whileTyping(g.text, (untold) => giveGesture(page, at, { ...g, untold }, timeout, node))
+      : giveGesture(page, at, g, timeout, node));
     // Where the mouse ends up, for a mouse path that starts here.
     if (at && 'pointer' in g) mouseAt.set(page, at);
   };

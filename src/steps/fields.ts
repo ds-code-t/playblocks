@@ -1,9 +1,11 @@
 // The doer of `set`: a name ends holding a value (kept by the saving rules, as `save` keeps one), or
 // a field ends holding exactly the value given, each kind of field reaching it its own way: a list
-// is chosen from, a box that is checked or not is pressed until it is as said, and a text field is
-// emptied and typed into (filled straight in full access).
+// is chosen from, a box that is checked or not is pressed until it is as said, a slider is moved by
+// its keys, and a text field is emptied and typed into (filled straight in full access).
 import { PbError } from '../registry/index.ts';
-import { defineDoer } from './doers.ts';
+import { plainOf } from '../lexicon/index.ts';
+import { asHeld } from './datefields.ts';
+import { defineDoer, type DoKit } from './doers.ts';
 import { PARTLY } from './surface.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -43,6 +45,68 @@ defineDoer('set', async (a, k) => {
         if ((await now.state(on ? 'unchecked' : 'checked')) || Date.now() > end) return press();
       }
     }
-    return k.surface.input(hit, { text: want, how: k.mode === 'full' ? 'set' : 'replace' });
+    if (look.role === 'slider') return slideTo(hit, Number(plainOf(want.trim(), 'number')), k);
+    const text = look.inParts ? asHeld(want, look.inParts) : want;
+    return k.surface.input(hit, { text, how: k.mode === 'full' ? 'set' : 'replace' });
   });
 });
+
+/** Keys that go straight to a slider's number; past that many, the larger jumps go first. */
+const STRAIGHT = 20;
+
+/**
+ * Move a slider to a number with the keys, as a person does with the focus on it. How far a key moves
+ * it, and which way, is the slider's own, so it is read off the first press; a far number is come near
+ * to by the larger jumps (Page Up, Page Down) where the slider has them.
+ */
+async function slideTo(hit: unknown, want: number, k: DoKit): Promise<void> {
+  const read = async () => {
+    const { value, states } = await k.surface.look(hit);
+    const n = Number(value);
+    if (value === undefined || value === '' || Number.isNaN(n))
+      throw new PbError('E_STATE', 'the slider does not say which number it stands at');
+    if (states.includes('disabled')) throw new PbError('E_STATE', 'it is disabled now');
+    return n;
+  };
+  let now = await read();
+  const there = () => Math.abs(want - now) <= 1e-9 * Math.max(1, Math.abs(want));
+  if (there()) return;
+  await k.surface.input(hit, { focus: true });
+  /** Press a key of a pair towards the number, `times` over; how far it moved. */
+  const press = async ([up, down]: readonly [string, string], times = 1) => {
+    const [from, more] = [now, want > now];
+    for (let i = 0; i < times; i++) await k.surface.input(undefined, { keys: more ? up : down });
+    now = await read();
+    return more ? now - from : from - now;
+  };
+  let step: readonly [string, string] = ['ArrowUp', 'ArrowDown'];
+  let jump: readonly [string, string] = ['PageUp', 'PageDown'];
+  const from = now;
+  let by = await press(step);
+  if (by < 0) {
+    // This slider's keys go the other way.
+    step = ['ArrowDown', 'ArrowUp'];
+    jump = ['PageDown', 'PageUp'];
+    by = -by;
+  }
+  if (!by)
+    throw new PbError('E_STATE', `the slider stays at ${from}: its keys do not move it towards ${want}`, {
+      possibleCause: `this may be because ${from} is as far as it goes, or it is moved only by dragging`,
+    });
+  const left = () => Math.floor(Math.abs(want - now) / by + 1e-6);
+  if (left() > STRAIGHT) {
+    const far = Math.abs(await press(jump));
+    if (far > by && !there()) {
+      const jumps = Math.floor(Math.abs(want - now) / far + 1e-6);
+      if (jumps) await press(jump, jumps);
+    }
+  }
+  if (!there() && left()) await press(step, left());
+  if (there()) return;
+  const before = now;
+  await press(step);
+  if (there()) return;
+  throw new PbError('E_STATE', `the slider never stands at ${want}: from ${before} it goes to ${now}`, {
+    possibleCause: `this may be because it moves ${by} at a time, or ${before} is as far as it goes`,
+  });
+}

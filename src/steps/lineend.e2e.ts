@@ -1,0 +1,160 @@
+// The steps nested under a line that ends with a colon run where the line ends: in the place its
+// openers have led to, once in each pass of its loops, only where its condition holds, and covered by
+// its mode word, whose name tells how they went. And the tab and the browser a line names by their
+// place, a test passed anyway.
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { freshProject, REPO } from '../../scripts/testkit.ts';
+import { runTests } from '../config/index.ts';
+
+const SPEC = `import { expect } from '@playwright/test';
+import { pb, resolve, test, verify } from 'playblocks';
+
+test('where nested steps run', async ({ page }) => {
+  await page.setContent(\`<table><tr><td>Ada</td><td>x</td></tr><tr><td>Bo</td><td>y</td></tr></table>\`);
+  for (const [line, seen] of [
+    ['for every Row:', 'Ada Bo'],
+    ['in the 2nd Row:', 'Bo'],
+    ['in every Row:', 'Ada Bo'],
+    ['in the 2nd Row, 2 times:', 'Bo Bo'],
+    ['2 times, in the 2nd Row:', 'Bo Bo'],
+    ['for every Row, if the 1st Cell is "Bo":', 'Bo'],
+    ['if the 1st Cell is "Ada", in the 2nd Row:', 'Bo'],
+    ['if the 1st Cell is "Bo", in the 2nd Row:', ''],
+    ['if the 1st Cell is "Ada":', 'Ada'],
+    ['in the 2nd Row, try:', 'Bo'],
+    ['try: in the 2nd Row:', 'Bo'],
+    ['for every Row, try:', 'Ada Bo'],
+    ['try: for every Row:', 'Ada Bo'],
+  ]) {
+    const found: string[] = [];
+    await pb(line, async () => {
+      await pb('save the 1st Cell as "cell"');
+      found.push(resolve('{{cell}}') as string);
+    });
+    expect(found.join(' '), line).toBe(seen);
+  }
+  let passes = 0;
+  await pb('for every Row, for every Cell in it:', async () => {
+    passes++;
+  });
+  expect(passes).toBe(4);
+});
+
+test('the same in a window of a desktop app, the browser in focus', async ({ page }) => {
+  await page.setContent('<table><tr><td>Web</td></tr></table>');
+  await pb('open the "Orders" App, then switch to the 1st Browser');
+  for (const [line, seen] of [
+    ['in the "Orders" App:', 'Bread'],
+    ['in the "Orders" App, in the 2nd Row, 2 times:', 'Milk Milk'],
+    ['try: in the "Orders" App, in the 2nd Row:', 'Milk'],
+    ['in the "Orders" App, for every Row, if the 1st Cell is "Milk":', 'Milk'],
+    ['2 times:', 'Web Web'],
+  ]) {
+    const found: string[] = [];
+    await pb(line, async () => {
+      await pb('save the 1st Cell as "cell"');
+      found.push(resolve('{{cell}}') as string);
+    });
+    expect(found.join(' '), line).toBe(seen);
+  }
+});
+
+test('an else on a line of its own, and a condition asked once', async ({ page }) => {
+  const ran: string[] = [];
+  const lines = async (...all: string[]) => {
+    ran.length = 0;
+    for (const line of all) await pb(line, async () => void ran.push(line));
+    return ran;
+  };
+  expect(await lines('if "1" is "1":', 'else if "1" is "1":', 'else:')).toEqual(['if "1" is "1":']);
+  expect(await lines('if "1" is "2":', 'else if "1" is "1":', 'else:')).toEqual(['else if "1" is "1":']);
+  expect(await lines('if "1" is "2":', 'else if "1" is "3":', 'else:')).toEqual(['else:']);
+  await pb('if "1" is "1":', async () => {});
+  await pb('else fail the test');
+  await page.setContent('<button onclick="this.textContent = Number(this.textContent) + 1">0</button>');
+  await pb('if click the Button:', async () => {});
+  await pb('ensure the Button is "1"');
+});
+
+test('a mode word covers the steps under it, and its name tells how they went', async () => {
+  const after: string[] = [];
+  const failing = async () => {
+    await pb('ensure "a" is "b"');
+    after.push('never');
+  };
+  await pb('try as "login":', failing);
+  expect(resolve('{{login}}')).toBe(false);
+  expect(resolve('{{login.$error.message}}')).toBe('"a" is "b"');
+  await pb('ensure the "login" Step is failed');
+  await pb('try as "login":', async () => void after.push('now'));
+  expect(resolve('{{login}}')).toBe(true);
+  expect(resolve('{{login.$error}}')).toBeFalsy();
+  await pb('try as "line": ensure "a" is "b", then save "x" to the test as "x"');
+  expect(resolve('{{line}}')).toBe(false);
+  await expect(pb('ensure as "sure":', failing)).rejects.toThrow(/"a" is "b"/);
+  expect(resolve('{{sure}}')).toBe(false);
+  expect(after).toEqual(['now']);
+});
+
+test('a tab by its place', async ({ page, context }) => {
+  const title = (t: string) => pb(\`ensure the title is "\${t}"\`);
+  const open = async (t: string) => {
+    const p = await context.newPage();
+    await p.goto(\`data:text/html,<title>\${t}</title>\`);
+  };
+  await page.goto('data:text/html,<title>One</title><a href="data:,x" target="_blank">x</a>');
+  await expect(pb('switch to the other Tab', { timeout: 300 })).rejects.toThrow(/there is no other Tab/);
+  // One that opens a moment later is waited for.
+  setTimeout(() => void open('Two'), 300);
+  await pb('switch to the other Tab');
+  await title('Two');
+  await pb('switch to the other Tab');
+  await title('One');
+  await open('Three');
+  await open('Two again');
+  await expect(pb('switch to the other Tab')).rejects.toThrow(/could be any of 3/);
+  await pb('switch to the last Tab');
+  await title('Two again');
+  await pb('switch to the 2nd from last Tab');
+  await title('Three');
+  await pb('switch to the 2nd "Two" Tab');
+  await title('Two again');
+  await pb('switch to the previous "Two" Tab');
+  await title('Two');
+  // Closed by its place, from another tab that stays.
+  await pb('close the last Tab, then close the 1st Tab');
+  await title('Two');
+  await pb('switch to the other Tab');
+  await title('Three');
+  expect(context.pages()).toHaveLength(2);
+});
+
+test('a browser closed by its name or its place is that one', async ({ page }) => {
+  await page.goto('data:text/html,<title>Mine</title>');
+  await pb('open a new Browser as "Admin", then navigate to "data:text/html,<title>Admin page</title>"');
+  await pb('open a new Browser as "Guest", then navigate to "data:text/html,<title>Guest page</title>"');
+  await pb('close the "Admin" Browser, then ensure the title is "Guest page"');
+  await pb('switch to the other Browser, then ensure the title is "Mine"');
+  await pb('close the other Browser, then ensure the title is "Mine"');
+  await expect(pb('switch to the other Browser')).rejects.toThrow(/there is no other Browser/);
+});
+
+test('passed anyway, its soft failure before it kept', async () => {
+  await verify('Nice to have', () => pb('ensure "a" is "b"'));
+  await pb('pass the test anyway');
+});
+`;
+
+test('a line leads its nested steps to where it ends', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'tests/lineend.spec.ts': SPEC,
+  });
+  // The app is a recorded window (a tree of UI Automation), so this runs on every machine.
+  const window = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
+  const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_UIA_FIXTURE: window });
+  assert.deepEqual([s.passed, s.failed, s.flaky], [7, 0, 0], JSON.stringify(s.failures, null, 1));
+});

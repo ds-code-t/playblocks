@@ -1,6 +1,6 @@
 // Running reusable steps on a Playwright page. pb() is an ordinary function call that
 // wraps the plan in test.step, so reports show the sentence.
-import { expect, type Locator, type Page, type TestInfo, test as base } from '@playwright/test';
+import { type Locator, type Page, type TestInfo, test as base } from '@playwright/test';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { loadBlocks } from './blocks.ts';
 import {
@@ -237,7 +237,7 @@ import {
   type NamedTarget,
   typeNamed,
 } from './named.ts';
-import { isMany } from './tally.ts';
+import { isMany, notSeveral } from './tally.ts';
 
 import {
   type StepMode,
@@ -255,6 +255,8 @@ import {
   openBrowser,
   switchBrowser,
   closeBrowser,
+  findBrowser,
+  fromHere,
   type BrowserPick,
   userInfo,
   reuseFile,
@@ -775,8 +777,6 @@ async function forEachItem(
 
 interface RunCtx {
   page: Page;
-  /** The last phrase of the line was skipped by an inline if that did not hold. */
-  skippedLast?: boolean;
   mode: StepMode;
   timeout?: number;
   /** The phrase looks once (`immediately`): it waits for nothing. */
@@ -802,8 +802,8 @@ interface RunCtx {
   acted?: Locator;
   /** The note of the page kept before this phrase: it says which element the phrase acted on. */
   kept?: { acted?: string };
-  /** Steps nested under a loop that ends the sentence with a colon: run once per pass. */
-  nested?: () => unknown | Promise<unknown>;
+  /** The steps nested under the line's colon, given what the phrase before them gave. */
+  nested?: (value: unknown) => unknown;
 }
 
 function deepEntry(kind: string, msg: string, d?: unknown): void {
@@ -1891,19 +1891,20 @@ function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   return holds(a, PAGE_SIDE, ctx);
 }
 
-/** For a line ending `if …:` or `else …:`: whether a branch of that if was taken, by the scope its lines are in. */
+/** Whether a branch of the last `if` was taken, by the scope its lines are in: what an `else` on a line after asks. */
 const ifTaken = new WeakMap<object, boolean>();
+const linesScope = (): object => data.scope.parent ?? data.scope;
 
 /** Each phrase's place in its sentence (from 1), for hooks: conditions (if, else) are not phrases. */
 const phrasePos = new WeakMap<StepAction, { index: number; count: number }>();
 
-async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> {
+async function runActions(actions: StepAction[], ctx: RunCtx, nested = false): Promise<unknown> {
   applyUser(ctx);
   if (actions[0] && !phrasePos.has(actions[0])) {
     const real = actions.filter((x) => x.word !== 'if' && x.word !== 'else');
     for (const [i, x] of real.entries()) phrasePos.set(x, { index: i + 1, count: real.length });
   }
-  return runPlan(actions, PAGE_SIDE, ctx);
+  return runPlan(actions, PAGE_SIDE, ctx, nested);
 }
 
 /** What a place gives the phrases of a line that look in it: where they look, and `it`, its element. */
@@ -1985,25 +1986,28 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       value: holds,
     });
   },
-  passedOver(_a, ctx, yes) {
-    ctx.skippedLast = yes;
-  },
+  // An `else` on a line of its own runs only after an `if` none of whose branches was taken.
+  taken: () => ifTaken.get(linesScope()) !== false,
+  branched: (taken) => void ifTaken.set(linesScope(), taken),
   enter: (ctx) => ({
     ...ctx,
     ...(ctx.appAt ? { appAt: { ...ctx.appAt, state: { ...ctx.appAt.state } } } : {}),
   }),
   leave(ctx, inner) {
-    ctx.skippedLast = inner.skippedLast;
     // What the group changed beyond its own context stays: a tab switched to, an app left.
     ctx.page = inner.page;
     ctx.session = inner.session;
     if (!inner.app) ctx.app = undefined;
   },
-  keep: (name, v) => data.set(name, v),
-  async guard(how, fn) {
-    const g = await guarded(how, fn);
-    return { ok: g.ok, value: g.value };
-  },
+  // Its record, as a named block's: its name gives true or false, and the rest is read off it.
+  went: (name, g) =>
+    finishStep(name, {
+      $RETURN: g.ok,
+      $status: g.status,
+      $passed: g.status === 'passed',
+      $error: g.error,
+    }),
+  guard: guarded,
   async eachContext(many, ctx, rest) {
     await forEachItem(
       many,
@@ -2042,17 +2046,27 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       { need: e.need, context: e.context || !!e.as, shown: e.what },
       async (item, at, k) => {
         if (e.as) await nameMember(e.as, item, e.what, at, set && { of: set, k }, ctx);
-        return body?.(ctx);
+        return body(ctx);
       },
       ctx,
     );
   },
   pass: (k) => data.set('$loop', k),
-  inBody: (ctx) => {
-    const r = insideOf.getStore();
-    return { ...ctx, nested: undefined, prev: undefined, ...(r ? inside(ctx, r) : {}) };
+  inBody: (ctx, over) => {
+    const r = over === 'things' ? insideOf.getStore() : undefined;
+    return { ...ctx, prev: undefined, ...(r ? inside(ctx, r) : {}) };
   },
-  nested: (ctx) => (ctx.nested ? () => Promise.resolve(ctx.nested!()) : undefined),
+  async under(ctx, last, value) {
+    const { nested } = ctx;
+    if (!nested) return;
+    // A loop's pass, or a mode word with nothing after it, gives no value of its own.
+    if (last) {
+      setIt(value);
+      if (value !== undefined) data.set('$RETURN', value);
+    }
+    const place = await colonPlace(ctx, last);
+    await (place ? inPlace(place, () => nested(value)) : nested(value));
+  },
   async ahead(a, next, ctx) {
     // "click X, then wait for the download / the request to ...": start waiting before the click.
     if (!(a.download || a.net === 'await') && (next.download || next.net === 'await'))
@@ -3179,7 +3193,8 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       const t = a.target as Description;
       if (t.category && /^(tab|window)s?$/i.test(t.category.trim()) && t.text !== undefined) {
-        await switchTab(ctx, text(t.text));
+        ctx.page = await tabOf({ word: a.word, value: t.text }, ctx);
+        ctx.root = undefined;
         return;
       }
       if (t.category && /^browsers?$/i.test(t.category.trim()) && t.text !== undefined) {
@@ -3208,47 +3223,14 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
         focusCtx(ctx);
         return;
       }
-      if (a.tab || a.index !== undefined) {
-        const s = ctx.session;
-        if (!s) throw new PbError('E_STATE', "switching tabs needs PlayBlocks' test (or usePage)");
-        if (a.index !== undefined) {
-          // The Nth tab, in the order they opened (pickleball's Index Window).
-          const t = s.pages.at(a.index > 0 ? a.index - 1 : a.index);
-          if (!t) throw new PbError('E_NOT_FOUND', `there is no tab ${a.index} (${s.pages.length} open)`);
-          s.current = t;
-        } else if (a.tab === 'new') {
-          const others = s.pages.filter((p) => p !== s.current);
-          let target = others.at(-1);
-          if (!target) target = await s.context.waitForEvent('page', { timeout: timeout ?? 5000 });
-          await target.waitForLoadState();
-          s.current = target;
-        } else {
-          // A position from the current tab: the one to its right (next) or to its left (previous),
-          // in the order the tabs opened.
-          const at = s.pages.indexOf(s.current);
-          const t = s.pages[a.tab === 'next' ? at + 1 : at - 1];
-          if (at < 0 || !t)
-            throw new PbError(
-              'E_NOT_FOUND',
-              `there is no tab ${a.tab === 'next' ? 'after' : 'before'} this one`,
-              {
-                possibleCause: `this may be because the tabs are in the order they opened (${s.pages.length} open)`,
-              },
-            );
-          s.current = t;
-        }
-        s.history.push(s.current);
-        await s.current.bringToFront();
-        ctx.page = s.current;
-        ctx.root = undefined;
-        return;
-      }
-      await switchTab(ctx, text(a.value), true);
+      goToTab(ctx, await tabOf(a, ctx));
+      await ctx.page.bringToFront();
       return;
     case 'close':
     case 'dismiss': {
       if (a.kind === 'browser') {
-        await closeBrowser(ctx.ti);
+        const named = a.value !== undefined || a.tab || a.index !== undefined || a.owner;
+        await closeBrowser(ctx.ti, named ? await findBrowser(ctx.ti, browserPick(a)) : undefined);
         ctx.session = undefined;
         focusCtx(ctx);
         return;
@@ -3261,9 +3243,8 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
         leaveApp(ctx);
         return;
       }
-      if (a.value !== undefined) await switchTab(ctx, text(a.value));
-      const p = ctx.page;
-      await p.close();
+      const named = a.value !== undefined || a.tab || a.index !== undefined;
+      await (named ? await tabOf(a, ctx) : ctx.page).close();
       if (s) {
         ctx.page = s.current;
         await s.current.bringToFront().catch(() => {});
@@ -3493,28 +3474,15 @@ async function eachOnPage(
           'this may be because the page must be scrolled to it first (scroll to it), or auto-scroll is meant to be on',
       });
   }
-  if (
-    !('it' in thing) &&
-    isMany(d) &&
-    d.quantity !== 'any' &&
-    (typeof d.quantity === 'number' || (d.plural && !d.every))
-  ) {
-    // How many there are is part of what it says: wait a little for the first, then count.
+  if (!('it' in thing) && d.plural && !d.every && d.quantity !== 'any') {
+    // More than one is part of what it says: wait a little for the first, then count.
     const end = Date.now() + (ctx.timeout ?? currentSettings().waitTime ?? 5000);
     let n = await find.count(a, own);
     while (!n && Date.now() < end) {
       await sleep(200);
       n = await find.count(a, own);
     }
-    if (typeof d.quantity === 'number' && n !== d.quantity)
-      throw new PbError('E_ASSERT', `exactly ${d.quantity} expected, ${n} found: ${label}`);
-    // A plural means more than one, as in plain English.
-    if (d.plural && !d.every && n < 2)
-      throw new PbError('E_NOT_FOUND', `"${d.category}" means more than one; ${n} found: ${label}`, {
-        possibleCause: n
-          ? `this may be because a plural asks for more than one, and only one is here (the ${categoryWord(d.category!)?.singular ?? 'element'}, or any ${categoryWord(d.category!)?.singular ?? 'element'}, takes one)`
-          : undefined,
-      });
+    if (n < 2) throw notSeveral(d, n);
   }
   try {
     await notFoundSaid(a, ctx, () => find.each(a, own, async (n) => asAPerson(await held(n), n, host.last!)));
@@ -3529,32 +3497,60 @@ async function eachOnPage(
   }
 }
 
-async function switchTab(ctx: RunCtx, title: string, stay = false): Promise<void> {
+/**
+ * The tab a phrase names: by its title or address, by its place in the order the tabs opened, or by
+ * both (`the 2nd "Orders" Tab`). Looked for until the phrase's time is up, since a page a click asks
+ * for opens a moment later.
+ */
+async function tabOf(a: StepAction, ctx: RunCtx): Promise<Page> {
   const s = ctx.session;
   if (!s) throw new PbError('E_STATE', "switching tabs needs PlayBlocks' test (or usePage)");
-  const want = title.toLowerCase();
-  let found: Page | undefined;
-  await expect
-    .poll(
-      async () => {
-        // By title, or by address (pickleball's Url Window).
-        for (const p of s.pages)
-          if (
-            (await p.title().catch(() => '')).toLowerCase().includes(want) ||
-            p.url().toLowerCase().includes(want)
-          )
-            return (found = p) && true;
-        return false;
-      },
-      { timeout: ctx.timeout ?? 5000, message: `a tab titled "${title}" or at an address with it` },
-    )
-    .toBe(true);
-  if (stay) {
-    s.current = found!;
-    s.history.push(found!);
-    await found!.bringToFront();
+  const title = a.value !== undefined ? text(a.value) : undefined;
+  const none = (what: string) =>
+    new PbError('E_NOT_FOUND', what, {
+      possibleCause: `this may be because it has not opened, or has another title (${s.pages.length} open)`,
+    });
+  const pick = async (): Promise<Page> => {
+    const want = title?.toLowerCase();
+    const named: Page[] = [];
+    for (const p of s.pages)
+      if (
+        want === undefined ||
+        (await p.title().catch(() => '')).toLowerCase().includes(want) ||
+        p.url().toLowerCase().includes(want)
+      )
+        named.push(p);
+    if (title !== undefined && !named.length) throw none(`no tab titled "${title}" or at an address with it`);
+    if (a.index !== undefined) {
+      const t = named.at(a.index > 0 ? a.index - 1 : a.index);
+      if (!t) throw none(`there is no tab ${a.index}`);
+      return t;
+    }
+    if (a.tab === 'new') {
+      const t = named.findLast((p) => p !== s.current);
+      if (!t) throw none('no tab has opened');
+      return t;
+    }
+    return a.tab ? fromHere(s.pages, s.current, a.tab, 'Tab', named) : named[0];
+  };
+  const end = Date.now() + (ctx.timeout ?? currentSettings().waitTime ?? 5000);
+  for (;;) {
+    try {
+      const t = await pick();
+      if (a.tab === 'new' || a.tab === 'other') await t.waitForLoadState();
+      return t;
+    } catch (e) {
+      if ((e as PbError).code !== 'E_NOT_FOUND' || Date.now() >= end) throw e;
+    }
+    await sleep(100);
   }
-  ctx.page = found!;
+}
+
+/** Go to a tab: the steps after are in it. */
+function goToTab(ctx: RunCtx, tab: Page): void {
+  ctx.session!.current = tab;
+  ctx.session!.history.push(tab);
+  ctx.page = tab;
   ctx.root = undefined;
 }
 
@@ -3878,12 +3874,11 @@ export async function pb(
             if (ti) await healthForStep(ti, ctx);
             const t0 = Date.now();
             let r: unknown;
-            // A loop ending the sentence with a colon runs the nested steps on each pass.
-            const lastAction = allActions(plan.actions).at(-1);
-            const loopBody = !!then && !!plan.colon && lastAction?.word === 'repeat';
-            if (loopBody) ctx.nested = () => then!(undefined);
+            // Steps nested under a colon run where the line ends (`runPlan`).
+            const under = !!then && !!plan.colon;
+            if (under) ctx.nested = then;
             try {
-              r = await runActions(plan.actions, ctx);
+              r = await runActions(plan.actions, ctx, under);
             } catch (e) {
               if (!(e instanceof EndSignal))
                 await runHooks(
@@ -3922,33 +3917,11 @@ export async function pb(
               stepKit,
             );
             await fireTriggers('step', stepKit);
-            // A condition ending with a colon (`if X:`, `else if X:`, `else:`): the nested steps run
-            // only on its branch; the line after a taken branch skips its else.
-            const branch =
-              then && plan.colon && lastAction
-                ? lastAction.word === 'else' &&
-                  (lastAction.cond || lastAction.works || lastAction.truth || lastAction.chain)
-                  ? 'else if'
-                  : lastAction.word
-                : undefined;
-            // A colon after a phrase an inline if guards: the nested steps run when that phrase did.
-            let skipNested = !!(plan.colonGuard && ctx.skippedLast);
-            if (branch === 'if' || branch === 'else if' || branch === 'else') {
-              const parentScope = data.scope.parent ?? data.scope;
-              const before = ifTaken.get(parentScope);
-              const open = branch === 'if' ? true : before === false;
-              const holds = open && (branch === 'else' ? true : await conditionHolds(lastAction!, ctx));
-              ifTaken.set(parentScope, branch === 'if' ? holds : (before ?? false) || holds);
-              skipNested = !holds;
-            }
-            if (then && !loopBody && !skipNested) {
+            // Steps nested under a line with no colon follow it.
+            if (then && !under) {
               setIt(r);
               if (r !== undefined) data.set('$RETURN', r);
-              // A colon at the end: what the last phrase found is the nested steps'
-              // element context, as the repeat's colon does for its rows.
-              const place = plan.colon ? await colonPlace(ctx, lastAction) : undefined;
-              if (place) await inPlace(place, () => then(r));
-              else await then(r);
+              await then(r);
             }
             return r;
           }),
@@ -4028,12 +4001,14 @@ export async function pb(
 
 /**
  * What a line ending with a colon gives the steps nested in it: the app it names, and in it or on the
- * page the place its last phrase set.
+ * page the place its last phrase set. Nothing where they are in that place already (a loop's item).
  */
 async function colonPlace(ctx: RunCtx, last: StepAction | undefined): Promise<Place | undefined> {
-  const app = last && (last.app || runsInApp(last, ctx)) ? appInFocus(ctx) : undefined;
+  const app = !last ? ctx.app : last.app || runsInApp(last, ctx) ? appInFocus(ctx) : undefined;
   if (app) return { app, state: { ...placeIn(app, ctx) } };
-  return ctx.root && placeOnPage(ctx.page, ctx.root);
+  const now = insideOf.getStore();
+  if (!ctx.root || (now && 'loc' in now && now.loc === ctx.root)) return undefined;
+  return placeOnPage(ctx.page, ctx.root);
 }
 
 /**

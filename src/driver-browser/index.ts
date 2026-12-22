@@ -4,6 +4,7 @@ export { useMaskedWords } from './domsnap.ts';
 export { engineIn, type WorldEngine, worldEngine } from './engines.ts';
 export { giveGesture } from './gesture.ts';
 export { goInHistory } from './history.ts';
+export { inParts } from './dateparts.ts';
 export { openCopy } from './copy.ts';
 export {
   livePicture,

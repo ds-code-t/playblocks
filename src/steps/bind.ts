@@ -59,7 +59,7 @@ import {
   wordRead,
 } from './grammar.ts';
 import { WHENEVER_ON } from './whenon.ts';
-import { isReference, onlyReference, quotedWords } from '../template/index.ts';
+import { hasReference, isReference, onlyReference, quotedWords } from '../template/index.ts';
 
 // ---------- the reading tree ----------
 
@@ -359,6 +359,19 @@ function filtersOfClaim(cl: Claim, at: N, c: BindCtx): Filter[] {
   }
 }
 
+/** What is kept under the name a line writes (`the "users" data`): the reference that name makes. */
+function keptUnder(r: N, c: BindCtx): Value {
+  const name = textOf(r.name as string);
+  if (hasReference(name))
+    throw cannot(
+      r,
+      c.line,
+      'the name of what is kept is written as it is',
+      `this may be because the name comes from a reference; a reference reads what is kept itself ({{users}})`,
+    );
+  return { kind: 'value', quote: 'template', text: name };
+}
+
 /** A noun or a value as the evaluator's operand. */
 function operand(r: Reading, c: BindCtx): Operand {
   if (typeof r === 'string') return litValue(r);
@@ -369,8 +382,14 @@ function operand(r: Reading, c: BindCtx): Operand {
       // A named selector from the selectors file (under the hood).
       return { kind: 'thing', states: [], filters: [], article: 'the', query: String(r.selector) };
     case 'noun.of': {
-      const inner = operand(r.of as Reading, c);
       const det = r.det as Reading;
+      // `exactly 4 of the Rows within 1`: the margin stands after the noun, and is the count's.
+      const of = r.of as Reading;
+      const counted = isNode(det) && (idOf(det) === 'order.of' || idOf(det) === 'of.number');
+      const margin = counted && isNode(of) && of.det === 'the' && isNode(of.within) ? of.within : undefined;
+      const within = margin ? { within: Number(margin.by) } : {};
+      const { within: _, ...plain } = (margin ? of : {}) as N;
+      const inner = operand(margin ? (plain as N) : of, c);
       // So many of a list of values: `none of ("Save" and "Delete")`.
       if (inner.kind === 'list' || inner.kind === 'value') {
         const items = inner.kind === 'list' ? inner.items : [inner];
@@ -403,10 +422,10 @@ function operand(r: Reading, c: BindCtx): Operand {
       if (isNode(det) && idOf(det) === 'order.of')
         return {
           ...base,
-          count: { word: det.word as never, n: Number.parseInt(String(det.count), 10) },
+          count: { word: det.word as never, n: Number.parseInt(String(det.count), 10), ...within },
         };
       if (isNode(det) && idOf(det) === 'of.number')
-        return { ...base, count: { word: 'exactly', n: Number.parseInt(String(det.count), 10) } };
+        return { ...base, count: { word: 'exactly', n: Number.parseInt(String(det.count), 10), ...within } };
       throw cannot(r, c.line, 'this how-many word cannot be read');
     }
     case 'noun.part': {
@@ -427,6 +446,8 @@ function operand(r: Reading, c: BindCtx): Operand {
       if (r.name === undefined)
         return { kind: 'value', quote: 'kind', text: type, ...(that ? { that } : {}) };
       if (that) throw cannot(r, c.line, `a ${type} named by its value says all there is to say of it`);
+      // `the "users" data`: what is kept under that name, as `{{users}}` gives it.
+      if (type === 'data') return keptUnder(r, c);
       return { ...litValue(r.name as string), vtype: type };
     }
     case 'noun.ref': {
@@ -558,7 +579,16 @@ function thingOf(r: N, c: BindCtx): Operand {
   const type = str(r.type);
   if (type) t.type = type;
   if (r.pick !== undefined) Object.assign(t, pickOf(String(r.pick)));
-  if (r.by !== undefined && t.count) t.count.within = Number(r.by);
+  if (isNode(r.within)) {
+    if (!t.count)
+      throw cannot(
+        r.within,
+        c.line,
+        '`within` says how far off a count may be, and nothing is counted here',
+        'this may be because the count stands before the type (exactly 3 Rows within 1, at least 2 Buttons within 1)',
+      );
+    t.count.within = Number(r.within.by);
+  }
   const filters = many(r.filters).flatMap((f) => filterOf(f, c));
   t.filters = [
     ...t.filters,
@@ -867,6 +897,7 @@ function describeThing(o: Operand): Description | undefined {
   if (o.count) {
     if (o.count.word !== 'exactly' || typeof o.count.n !== 'number') return undefined;
     d.quantity = o.count.n;
+    if (o.count.within !== undefined) d.within = o.count.within;
   }
   if (o.plural) d.plural = true;
   if (o.position) {
@@ -1579,21 +1610,18 @@ function place(r: Reading | undefined, v: VerbInput): Unworded | undefined {
   switch (t) {
     case 'Tab':
     case 'Window':
-    case 'Browser':
+    case 'Browser': {
+      const nth = isNode(r) && isNode(r.position) ? positionOf(r.position, v.ctx.line) : undefined;
+      if (nth?.to) throw cannot(r as N, v.ctx.line, `a step takes one ${t}, not several`);
       return {
         kind: t === 'Tab' ? 'tab' : t === 'Window' ? 'window' : 'browser',
-        // `the new Tab` is the one just opened; `next` and `previous` are positions from the current
-        // one: the tab to its right, the tab to its left.
-        ...(pos === 'new'
-          ? { tab: 'new' as const }
-          : pos === 'next' || pos === 'previous'
-            ? { tab: pos }
-            : {}),
+        // `the new Tab` is the one just opened; `next`, `previous` and `other` are places from the
+        // current one: the tab to its right, the tab to its left, the one there is besides it.
+        ...(pos === 'new' || pos === 'next' || pos === 'previous' || pos === 'other' ? { tab: pos } : {}),
         ...(name !== undefined ? { value: name } : {}),
-        ...(isNode(r) && isNode(r.position) && idOf(r.position) === 'position.nth'
-          ? { index: ORDINAL(str(r.position.nth) ?? '') }
-          : {}),
+        ...(nth ? { index: nth.fromEnd ? -nth.n : nth.n } : {}),
       };
+    }
     case 'App':
       return { kind: 'app', ...(name !== undefined ? { value: name } : {}) };
     case 'Root Context':
@@ -1604,7 +1632,12 @@ function place(r: Reading | undefined, v: VerbInput): Unworded | undefined {
   }
 }
 for (const k of ['switch to', 'close'])
-  defineBinder(k, (v) => place(v.a, v) ?? { kind: 'element', ...el(v.a, v.ctx) });
+  defineBinder(k, (v) => {
+    const p = place(v.a, v);
+    if (p?.kind === 'browser' && p.value !== undefined && (p.tab || p.index !== undefined))
+      throw cannot(v.node, v.ctx.line, 'a Browser is told by its name or by its place, not by both');
+    return p ?? { kind: 'element', ...el(v.a, v.ctx) };
+  });
 defineBinder('open', (v) => {
   const p = place(v.a, v);
   if (p?.kind === 'browser') {
@@ -1752,7 +1785,8 @@ function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
   if (isNode(r) && (idOf(r) === 'lit.typed' || idOf(r) === 'ref.typed')) return { value: slotText(r) };
   const o = operand(r, v.ctx);
   if (o.kind === 'value' && o.quote === 'template' && !o.vtype) return { value: valueText(o) };
-  const d = describeThing(o);
+  // So many of a set (`save 2 Rows as "two"`) are the evaluator's to take, as an action takes them.
+  const d = o.kind === 'thing' && o.count ? undefined : describeThing(o);
   if (d) return { target: d };
   return { lex: { query: o } };
 }
@@ -2845,16 +2879,15 @@ export function bindLine(line: string, engine: Engine): Plan {
   // A colon opens a block for the step before it: only a phrase that finds something, a context,
   // a loop or a wrapper can hold one.
   const last = allActions(actions).at(-1);
-  let colonGuard = false;
   if (colon && last?.endsColon && !last.nameAs) {
     if (engine.defs.words.some((w) => w.kind === 'verb' && w.key === last.word && w.tags?.includes('runs')))
       throw new PbError('E_INPUT', `"${line.trim()}" a step that runs a flow takes no colon`, {
         possibleCause:
           'this may be because a flow is sealed and gets only its map, so it cannot be a context; steps nested under it are ordinary follow-ups',
       });
-    // On a line with an inline if, the colon stretches the condition over the nested steps.
-    if (allActions(actions).some((a) => a.word === 'if')) colonGuard = true;
-    else if (!['in', 'opener.hood', 'repeat', 'group', 'if', 'else'].includes(last.word))
+    // On a line with an inline if, any phrase may hold them: the condition reaches over the nested steps.
+    const holds = ['in', 'opener.hood', 'repeat', 'group', 'if', 'else'].includes(last.word);
+    if (!holds && !allActions(actions).some((a) => a.word === 'if'))
       throw new PbError('E_INPUT', `"${line.trim()}" a colon goes after a phrase that finds something`, {
         possibleCause:
           'this may be because only a phrase that finds something can be the context of nested steps (in the "Orders" Table:)',
@@ -2866,7 +2899,6 @@ export function bindLine(line: string, engine: Engine): Plan {
     reading: r.reading,
     actions,
     ...(colon ? { colon: true } : {}),
-    ...(colonGuard ? { colonGuard: true } : {}),
     ...(ifItFails ? { ifItFails } : {}),
   };
   // The one place a plan is made: the binding of the reading above.

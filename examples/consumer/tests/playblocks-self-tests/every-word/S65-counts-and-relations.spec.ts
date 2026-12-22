@@ -148,7 +148,7 @@ test('the Default Context is where the line started: the whole page again', asyn
   });
 });
 
-// Fails today: the margin is read and then not heeded (docs/open-items.md, "Bugs").
-test.fail('a margin on a count: three rows are four within one', async () => {
-  await pb('ensure exactly 4 Rows within 1 are visible', { timeout: 1000 });
+test('a margin on a count: three rows are four within one', async () => {
+  await pb('ensure exactly 4 Rows within 1 are visible');
+  await expect(pb('ensure exactly 5 Rows within 1 are visible', { timeout: 500 })).rejects.toThrow(/3 of 3/);
 });

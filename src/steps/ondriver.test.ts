@@ -696,3 +696,56 @@ test('a phrase that says `immediately` looks once on a driver too, and the next 
   assert.ok((await run('immediately click the "Nobody" Button')) < 400);
   assert.ok((await run('try immediately click the "Nobody" Button, then click the "Nobody" Button')) >= 600);
 });
+
+test('the tabs of an app: the other one, and one by its place, clicked as a person does', async () => {
+  const did: string[] = [];
+  const window = (names: string[], at: number) => ({
+    v: 1,
+    kind: 'desktop',
+    viewport: { width: 400, height: 300 },
+    html: `<pb-window data-pb-id="n0" aria-label="App" data-pb-box="0,0,400,300">${names
+      .map(
+        (name, i) =>
+          `<div role="tab" data-pb-id="t${i + 1}" aria-label="${name}" aria-selected="${i === at}" data-pb-box="${10 + 80 * i},10,70,20" data-pb-hit="5"></div>`,
+      )
+      .join('')}</pb-window>`,
+  });
+  const app = (names: string[], at: number) =>
+    driverHost(
+      {
+        kind: 'desktop',
+        snapshot: async () => window(names, at),
+        reveal: async () => {},
+        act: async (ref: string, g: { keys?: string }) => void did.push(g.keys ?? ref),
+      } as unknown as Driver,
+      process.cwd(),
+    );
+  await runOnDriver(app(['One', 'Two'], 1), 'switch to the other Tab');
+  await runOnDriver(app(['One', 'Two', 'Three'], 0), 'switch to the last Tab, then switch to the 2nd Tab');
+  await runOnDriver(app(['One', 'Two'], 0), 'close the other Tab');
+  assert.deepEqual(did, ['t1', 't3', 't2', 't2', 'Control+W']);
+  await assert.rejects(
+    runOnDriver(app(['One', 'Two', 'Three'], 0), 'switch to the other Tab'),
+    /could be any of 2/,
+  );
+});
+
+test('a mode word with a name says how its phrases went, on a live session too', async () => {
+  const app = driverHost(
+    {
+      kind: 'desktop',
+      snapshot: async () => ({
+        v: 1,
+        kind: 'desktop',
+        viewport: { width: 400, height: 300 },
+        html: '<pb-window data-pb-id="n0" aria-label="App" data-pb-box="0,0,400,300"><button data-pb-id="n1" aria-label="OK" data-pb-box="10,10,60,20" data-pb-hit="5"></button></pb-window>',
+      }),
+      reveal: async () => {},
+      act: async () => {},
+    } as unknown as Driver,
+    process.cwd(),
+  );
+  const went = async (thing: string) =>
+    (await runOnDriver(app, `try as "there": click the "${thing}" Button`, { timeout: 200 })).saved.there;
+  assert.deepEqual([await went('Nope'), await went('OK')], ['false', 'true']);
+});

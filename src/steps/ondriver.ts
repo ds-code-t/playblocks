@@ -42,6 +42,7 @@ import {
   storedItems,
   switchedOn,
 } from './loop.ts';
+import { fromHere } from './session.ts';
 import type { IfItFails } from './modes.ts';
 import { keptWindow } from './maskshot.ts';
 import { nameFound } from './nameas.ts';
@@ -208,6 +209,9 @@ interface LineSoFar {
   saved: Record<string, string>;
   it?: unknown;
 }
+
+/** Whether a phrase says which tab: by its words, or by its place. */
+const saysTab = (a: StepAction): boolean => a.value !== undefined || !!a.tab || a.index !== undefined;
 
 /** The driver's side of the one loop: its phrases, its conditions and what it keeps as it goes. */
 function onDriver(
@@ -407,14 +411,14 @@ function onDriver(
       recordEvent({ type: 'condition', text: said, holds: held });
       done.push(`${said}:${held ? 'held' : 'not held'}`);
     },
-    passedOver(a, _c, yes) {
-      if (yes) done.push(`skipped ${a.word}`);
+    passedOver(a) {
+      done.push(`skipped ${a.word}`);
     },
     enter: (c) => ({ ...c }),
     leave() {},
-    keep(name, v) {
-      data.set(name, v);
-      noteSaved(name, v);
+    went(name, g) {
+      data.set(name, g.ok);
+      noteSaved(name, g.ok);
     },
     guard,
     async eachContext(many, c, rest) {
@@ -458,7 +462,7 @@ function onDriver(
         startPass(copyOf(n.snap, n.node), k + 1, false);
         if (e.as) nameNode(e.as, h, n, e.what, await keepAppPlace(h, c, { of: a.lex!.query!, k }));
         const ref = refOf(n.node);
-        await body?.(e.context || e.as ? { ...c, scope: ref, prev: ref } : { ...c, prev: ref });
+        await body(e.context || e.as ? { ...c, scope: ref, prev: ref } : { ...c, prev: ref });
       });
     },
     pass: (k) => data.set('$loop', k),
@@ -537,6 +541,27 @@ function onDriver(
     }
   }
 
+  /**
+   * Go to the tab of an app that a phrase names (Notepad's tabs on Windows 11): one told by its words
+   * or by its place among the tabs is clicked, as a person does; the next and the previous are a key
+   * away.
+   */
+  async function toTab(a: StepAction): Promise<void> {
+    if (a.value !== undefined && !a.tab && a.index === undefined)
+      return surface.input(await target(tabNamed(T(a.value))), { pointer: 'press' });
+    if (a.tab === 'next' || a.tab === 'previous')
+      return key(a.tab === 'next' ? 'Control+Tab' : 'Control+Shift+Tab');
+    if (h.kind !== 'desktop')
+      throw new PbError('E_UNSUPPORTED', `"${a.word}" a tab of the browser runs in a test`);
+    const text = a.value !== undefined ? { text: T(a.value) } : {};
+    const tabs = await surface.now(a, { exact: true, states: [], context: [], category: 'Tab', ...text });
+    const here = tabs.find((x) => x.states.includes('selected'));
+    const i = a.index ?? -1;
+    const n = a.tab === 'other' ? fromHere(tabs, here, 'other', 'Tab') : tabs.at(i > 0 ? i - 1 : i);
+    if (!n) throw new PbError('E_NOT_FOUND', `there is no such tab (${tabs.length} here)`);
+    return surface.input(n, { pointer: 'press' });
+  }
+
   /** A phrase the driver does its own way (contexts, switching, a Dialog, waits). */
   async function own(a: StepAction): Promise<unknown> {
     const doing = a.dialog ? 'answer' : a.word;
@@ -555,14 +580,8 @@ function onDriver(
         break;
       }
       case 'switch to':
-        // Tabs inside an app (Notepad's tabs on Windows 11): click the tab, as a person does.
-        if (a.kind === 'tab' && a.value !== undefined) {
-          const n = await target(tabNamed(T(a.value)));
-          await surface.input(n, { pointer: 'press' });
-          break;
-        }
-        if (a.kind === 'tab' && a.tab) {
-          await key(a.tab === 'previous' ? 'Control+Shift+Tab' : 'Control+Tab');
+        if (a.kind === 'tab' && saysTab(a)) {
+          await toTab(a);
           break;
         }
         throw new PbError(
@@ -591,10 +610,7 @@ function onDriver(
           break;
         }
         if (a.kind === 'tab') {
-          if (a.value !== undefined) {
-            const n = await target(tabNamed(T(a.value)));
-            await surface.input(n, { pointer: 'press' });
-          }
+          if (saysTab(a)) await toTab(a);
           await key(resolveKeys('Close tab') ?? 'Control+W');
           break;
         }

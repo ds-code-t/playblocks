@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import { bindLine } from './bind.ts';
 import { dialogAnswerOf } from './blocked.ts';
 import { stepEngine } from './core.ts';
+import { fromHere } from './session.ts';
+import type { Description } from '../element-types/index.ts';
 
 /** What a line's plan does: its actions, without the reading each was bound from. */
 const plan = (line: string) =>
@@ -33,6 +35,49 @@ test('next and previous tabs are positions from the current tab', () => {
   assert.deepEqual(plan('switch to the next Tab'), [{ word: 'switch to', kind: 'tab', tab: 'next' }]);
   assert.deepEqual(plan('switch to the previous Tab'), [{ word: 'switch to', kind: 'tab', tab: 'previous' }]);
   assert.deepEqual(plan('switch to the new Tab'), [{ word: 'switch to', kind: 'tab', tab: 'new' }]);
+  assert.deepEqual(plan('close the other Tab'), [{ word: 'close', kind: 'tab', tab: 'other' }]);
+});
+
+test('a tab and a browser are told by their place in the order they opened, from either end', () => {
+  const at = (line: string) => {
+    const [{ kind, index, value }] = plan(line);
+    return [kind, index, value];
+  };
+  assert.deepEqual(at('switch to the 2nd Tab'), ['tab', 2, undefined]);
+  assert.deepEqual(at('switch to the first Tab'), ['tab', 1, undefined]);
+  assert.deepEqual(at('close the last Tab'), ['tab', -1, undefined]);
+  assert.deepEqual(at('switch to the 2nd from last Browser'), ['browser', -2, undefined]);
+  assert.deepEqual(at('switch to the 2nd "Orders" Tab'), ['tab', 2, 'Orders']);
+  assert.throws(() => plan('switch to the last 2 Tabs'), /one Tab, not several/);
+  assert.throws(() => plan('close the 2nd "Admin" Browser'), /by its name or by its place, not by both/);
+});
+
+test('next, previous and other are told from the one in use', () => {
+  const all = ['a', 'b', 'c'];
+  assert.equal(fromHere(all, 'b', 'next', 'Tab'), 'c');
+  assert.equal(fromHere(all, 'b', 'previous', 'Tab'), 'a');
+  assert.equal(fromHere(['a', 'b'], 'b', 'other', 'Tab'), 'a');
+  // Among those a name leaves, still by the order of them all.
+  assert.equal(fromHere(all, 'b', 'other', 'Tab', ['c']), 'c');
+  assert.throws(() => fromHere(all, 'c', 'next', 'Tab'), /there is no Tab after this one/);
+  assert.throws(() => fromHere(['a'], 'a', 'other', 'Browser'), /there is no other Browser/);
+  assert.throws(() => fromHere(all, 'b', 'other', 'Tab'), /"the other Tab" could be any of 2/);
+});
+
+test("a margin is a count's: it is planned with it, and refused where nothing is counted", () => {
+  const { quantity, within } = plan('ensure exactly 4 Rows within 1 are visible')[0].target as Description;
+  assert.deepEqual([quantity, within], [4, 1]);
+  for (const line of ['ensure the Rows within 1 are visible', 'click the 2nd Button within 1'])
+    assert.throws(() => plan(line), /how far off a count may be, and nothing is counted here/, line);
+});
+
+test('the data of a name is what is kept under it; the key is the name', () => {
+  assert.equal(plan('save the "users" data as "all"')[0].value, '{{users}}');
+  assert.match(JSON.stringify(plan('save the "users" key as "k"')[0].lex), /"text":"users","vtype":"key"/);
+  assert.throws(
+    () => plan('save the "{{which}}" data as "all"'),
+    /the name of what is kept is written as it is/,
+  );
 });
 
 test('a dialog step answers now; a Dialog has no position', () => {

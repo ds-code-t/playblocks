@@ -51,10 +51,12 @@ export function noneForEvery(what: string): void {
   if (how === 'warn') recordEvent({ type: 'log', level: 'warn', msg: `every ${what}: none was found` });
 }
 
-/** What a failure slot gives: whether the phrase worked, and its value. */
+/** What a failure slot gives: whether what it guards worked, its value, and what went wrong. */
 export interface Kept {
   ok: boolean;
   value?: unknown;
+  error?: { message: string; code?: string };
+  status?: 'passed' | 'soft-failed' | 'failed';
 }
 
 /** What the loop needs of where it runs. `C` is the side's own place: what a phrase runs in. */
@@ -71,26 +73,30 @@ export interface LoopSide<C> {
   reading?(a: StepAction, c: C): void;
   /** A condition was decided: the run log says so. */
   decided(a: StepAction, holds: boolean, ms: number, c: C): void;
-  /** Whether the last phrase of the line was passed over by a condition that did not hold. */
-  passedOver?(a: StepAction, c: C, yes: boolean): void;
+  /** A phrase passed over by a condition that did not hold. */
+  passedOver?(a: StepAction, c: C): void;
+  /** For a line that starts with `else`: whether a branch of the `if` before it was taken. */
+  taken?(c: C): boolean;
+  /** The conditions of a list are over: whether a branch was taken, for an `else` on a line after. */
+  branched?(taken: boolean, c: C): void;
   /** A group's own place: its context ends with it. */
   enter(c: C): C;
   /** What a group changed beyond its own context (a tab switched to, an app) carries back out. */
   leave(c: C, inner: C): void;
-  /** A group's value kept under a name (`… as "x"`). */
-  keep(name: string, v: unknown, c: C): void;
+  /** How the steps of a mode word went, kept under its name (`try as "login": …`). */
+  went(name: string, g: Kept, c: C): void;
   /** Run a phrase with a failure slot (`ensure`, `verify`, `try`). */
   guard(how: IfItFails, fn: () => Promise<unknown>): Promise<Kept>;
   /** The rest of the line once in each element a context names (`in every Row, …`), described or as the evaluator reads it. */
   eachContext(many: Description | Operand, c: C, rest: (c: C) => Promise<unknown>): Promise<void>;
-  /** A `repeat` over each item a thing or a value names; the body is the rest of the line or the steps nested under it. */
-  repeatEach(a: StepAction, c: C, body: ((c: C) => Promise<unknown>) | undefined): Promise<void>;
+  /** A `repeat` over each item a thing or a value names; the body is the rest of the line, and the steps nested under it. */
+  repeatEach(a: StepAction, c: C, body: (c: C) => Promise<unknown>): Promise<void>;
   /** A loop's pass begins (from 1): `{{$loop}}`. */
   pass(k: number): void;
-  /** A loop's body place, taken at each pass (an item's element is its context and `it`). */
-  inBody(c: C): C;
-  /** Steps nested under a loop that ends the line with a colon, when it covers no rest of the line. */
-  nested?(c: C): ((c: C) => Promise<unknown>) | undefined;
+  /** A loop's body place, taken at each pass; over things, the item's element is its context and `it`. */
+  inBody(c: C, over: 'things' | 'times'): C;
+  /** Run the steps nested under the line's colon, in the place the line has led to by its last phrase. */
+  under?(c: C, last: StepAction | undefined, value: unknown): Promise<void>;
   /** Before a phrase, set up what the next phrase answers (a Dialog, a wait); true when the next is done by it. */
   ahead?(a: StepAction, next: StepAction, c: C): Promise<boolean>;
   /** Phrases joined by `->`: one gesture, nothing between them. */
@@ -131,9 +137,21 @@ function manyContext(a: StepAction): Description | Operand | undefined {
   return d.every || d.plural ? d : undefined;
 }
 
-/** Run a plan's actions in order; the value is the last phrase's (or what `return` gave). */
-export async function runPlan<C>(actions: StepAction[], side: LoopSide<C>, c: C): Promise<unknown> {
+/**
+ * Run a plan's actions in order; the value is the last phrase's (or what `return` gave). With
+ * `nested`, they reach the end of a line that holds steps nested under its colon: those run there,
+ * as if they stood on the line. So they look in the place the line has led to, run once in each
+ * pass of a loop, only where a condition holds, and a mode word covers them.
+ */
+export async function runPlan<C>(
+  actions: StepAction[],
+  side: LoopSide<C>,
+  c: C,
+  nested = false,
+): Promise<unknown> {
   let result: unknown;
+  /** The last action ran the nested steps itself, at its own end. */
+  let ran = false;
   // A condition covers the rest of the line, split by `else if` and `else`; phrases before it always run.
   let inIf = false;
   let active = true;
@@ -143,6 +161,11 @@ export async function runPlan<C>(actions: StepAction[], side: LoopSide<C>, c: C)
     if (a.word === 'if' || a.word === 'else') {
       const elseIf = a.word === 'else' && !!(a.cond || a.works || a.truth || a.chain);
       const t0 = Date.now();
+      if (a.word === 'else' && !inIf) {
+        // The `if` it answers is on a line before.
+        inIf = true;
+        taken = side.taken?.(c) ?? false;
+      }
       if (a.word === 'if' || elseIf) side.reading?.(a, c);
       if (a.word === 'if') {
         inIf = true;
@@ -154,20 +177,16 @@ export async function runPlan<C>(actions: StepAction[], side: LoopSide<C>, c: C)
       continue;
     }
     if (inIf && !active) {
-      side.passedOver?.(a, c, true);
+      side.passedOver?.(a, c);
       continue;
     }
-    side.passedOver?.(a, c, false);
     // A group runs what an opener, a condition or a sentence covers; its context ends with it. A
     // mode word with a colon guards the group.
     if (a.word === 'group') {
       const inner = side.enter(c);
-      const run = () => runPlan(a.group ?? [], side, inner);
-      if (a.wrap?.ifItFails) {
-        const g = await side.guard(a.wrap.ifItFails, run);
-        result = a.wrap.ifItFails === 'ignore' ? g.ok : g.value;
-      } else result = await run();
-      if (a.wrap?.as) side.keep(a.wrap.as, result, c);
+      ran = nested && i === actions.length - 1;
+      const run = () => runPlan(a.group ?? [], side, inner, ran);
+      result = a.wrap ? await guardGroup(a.wrap, run, side, c) : await run();
       side.leave(c, inner);
       continue;
     }
@@ -196,13 +215,14 @@ export async function runPlan<C>(actions: StepAction[], side: LoopSide<C>, c: C)
     const many = manyContext(a);
     if (many) {
       const rest = actions.slice(i + 1);
-      await side.eachContext(many, c, (inner) => runPlan(rest, side, inner));
+      await side.eachContext(many, c, (inner) => runPlan(rest, side, inner, nested));
       return result;
     }
-    // A loop covers the rest of the line, or the steps nested under its colon.
+    // A loop covers the rest of the line, and the steps nested under its colon.
     if (a.word === 'repeat') {
       const rest = actions.slice(i + 1);
-      const body = rest.length ? (inner: C) => runPlan(rest, side, side.inBody(inner)) : side.nested?.(c);
+      const over = a.loop ? 'times' : 'things';
+      const body = (inner: C) => runPlan(rest, side, side.inBody(inner, over), nested);
       if (a.loop) return loopPasses(a, side, c, body);
       await side.repeatEach(a, c, body);
       return result;
@@ -233,7 +253,29 @@ export async function runPlan<C>(actions: StepAction[], side: LoopSide<C>, c: C)
     } else result = await side.phrase(a, c);
     await side.after?.(a, next, c);
   }
+  if (inIf) side.branched?.(taken, c);
+  if (nested && !ran && (active || !inIf)) await side.under?.(c, actions.at(-1), result);
   return result;
+}
+
+/** Run what a mode word with a colon covers: its failure counts the word's way, and its name keeps how it went. */
+async function guardGroup<C>(
+  wrap: NonNullable<StepAction['wrap']>,
+  run: () => Promise<unknown>,
+  side: LoopSide<C>,
+  c: C,
+): Promise<unknown> {
+  const how = wrap.ifItFails ?? 'stop';
+  let g: Kept;
+  try {
+    g = await side.guard(how, run);
+  } catch (e) {
+    if (wrap.as && !(e instanceof EndSignal))
+      side.went(wrap.as, { ok: false, status: 'failed', error: { message: (e as Error).message } }, c);
+    throw e;
+  }
+  if (wrap.as) side.went(wrap.as, g, c);
+  return how === 'ignore' ? g.ok : g.value;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -247,7 +289,7 @@ async function loopPasses<C>(
   a: StepAction,
   side: LoopSide<C>,
   c: C,
-  body: ((c: C) => Promise<unknown>) | undefined,
+  body: (c: C) => Promise<unknown>,
 ): Promise<unknown> {
   const h = a.loop!;
   if (h.kind === 'times') {
@@ -255,7 +297,7 @@ async function loopPasses<C>(
     for (let k = 1; k <= n; k++) {
       side.pass(k);
       side.stop?.();
-      await body?.(c);
+      await body(c);
     }
     return n;
   }
@@ -267,7 +309,7 @@ async function loopPasses<C>(
     side.stop?.();
     // The claim is checked before each pass.
     if (a.untilAction && (await holds(a.untilAction, side, c))) return true;
-    await body?.(c);
+    await body(c);
     if (pass >= maxPasses || Date.now() > end) {
       if (limited) return false;
       throw new PbError('E_TIMEOUT', `${said(a)}: ran out (${pass} passes) before the claim came true`, {

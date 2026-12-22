@@ -352,17 +352,60 @@ export async function openBrowser(
   return s;
 }
 
-/** Which browser: by name or title, by order, the new or previous one, or the one a user opened. */
+/** Which browser: by name or title, by order, by its place from the one in use, or the one a user opened. */
 export interface BrowserPick {
   /** The browser's own key (main, b2, ...). */
   key?: string;
   name?: string;
   index?: number;
-  which?: 'new' | 'next' | 'previous';
+  which?: 'new' | FromHere;
   user?: string;
 }
 
-export async function switchBrowser(info: TestInfo | undefined, pick: BrowserPick): Promise<Session> {
+/** A place told from the tab or the browser in use. */
+export type FromHere = 'next' | 'previous' | 'other';
+
+/**
+ * The tab or the browser at a place told from the one in use, in the order they opened: the one after
+ * it, the one before it, or the one there is besides it. `named` is those its name leaves.
+ */
+export function fromHere<T>(
+  all: readonly T[],
+  here: T | undefined,
+  where: FromHere,
+  kind: string,
+  named: readonly T[] = all,
+): T {
+  const at = here === undefined ? -1 : all.indexOf(here);
+  if (where !== 'other') {
+    const t =
+      at < 0
+        ? undefined
+        : where === 'next'
+          ? named.find((x) => all.indexOf(x) > at)
+          : named.findLast((x) => all.indexOf(x) < at);
+    if (t !== undefined) return t;
+    throw new PbError(
+      'E_NOT_FOUND',
+      `there is no ${kind} ${where === 'next' ? 'after' : 'before'} this one`,
+      {
+        possibleCause: `this may be because each ${kind} stands in the order it opened (${all.length} open)`,
+      },
+    );
+  }
+  const others = named.filter((x) => x !== here);
+  if (others.length === 1) return others[0];
+  if (!others.length)
+    throw new PbError('E_NOT_FOUND', `there is no other ${kind} (${all.length} open)`, {
+      possibleCause: `this may be because the step that opens it has not run, or it is closed`,
+    });
+  throw new PbError('E_AMBIGUOUS', `"the other ${kind}" could be any of ${others.length}`, {
+    possibleCause: `this may be because "other" means the one there is besides this one, and ${all.length} are open; its place or its name says which`,
+  });
+}
+
+/** The browser a step names, among the open ones. */
+export async function findBrowser(info: TestInfo | undefined, pick: BrowserPick): Promise<Session> {
   const st = stateOf(info);
   const all = st.browsers;
   if (!all.length)
@@ -371,21 +414,10 @@ export async function switchBrowser(info: TestInfo | undefined, pick: BrowserPic
     });
   let s: Session | undefined;
   if (pick.key !== undefined) s = all.find((b) => b.key === pick.key);
-  else if (pick.index !== undefined) s = all[pick.index - 1];
+  else if (pick.index !== undefined) s = all.at(pick.index > 0 ? pick.index - 1 : pick.index);
   else if (pick.which === 'new') s = all.at(-1);
-  else if (pick.which === 'next' || pick.which === 'previous') {
-    // A position from the browser in use: the one opened after it, or before.
-    const at = st.focus ? all.indexOf(st.focus) : -1;
-    s = all[pick.which === 'next' ? at + 1 : at - 1];
-    if (at < 0 || !s)
-      throw new PbError(
-        'E_NOT_FOUND',
-        `there is no browser ${pick.which === 'next' ? 'after' : 'before'} this one`,
-        {
-          possibleCause: `this may be because browsers are in the order they opened (${all.length} open)`,
-        },
-      );
-  } else if (pick.user) s = [...all].reverse().find((b) => b.openedBy === pick.user);
+  else if (pick.which) s = fromHere(all, st.focus, pick.which, 'Browser');
+  else if (pick.user) s = [...all].reverse().find((b) => b.openedBy === pick.user);
   else if (pick.name !== undefined) {
     const want = pick.name.toLowerCase();
     s = all.find((b) => b.name?.toLowerCase() === want);
@@ -409,15 +441,23 @@ export async function switchBrowser(info: TestInfo | undefined, pick: BrowserPic
       possibleCause: `this may be because no open browser has that name; the open ones are ${names.join('; ')}`,
     });
   }
-  focus(st, s);
+  return s;
+}
+
+/** Go to the browser a step names. */
+export async function switchBrowser(info: TestInfo | undefined, pick: BrowserPick): Promise<Session> {
+  const s = await findBrowser(info, pick);
+  focus(stateOf(info), s);
   await s.current.bringToFront().catch(() => {});
   return s;
 }
 
-/** Close the browser in focus (not the test's own), and focus the one before it. */
-export async function closeBrowser(info: TestInfo | undefined): Promise<Session | undefined> {
+/** Close the browser given, else the one in focus (not the test's own); closing that one goes to the one before it. */
+export async function closeBrowser(
+  info: TestInfo | undefined,
+  s = stateOf(info).focus,
+): Promise<Session | undefined> {
   const st = stateOf(info);
-  const s = st.focus;
   if (!s) throw new PbError('E_STATE', 'no browser is open');
   if (s.key === 'main')
     throw new PbError('E_INPUT', "the test's own browser is closed by Playwright", {
@@ -427,7 +467,7 @@ export async function closeBrowser(info: TestInfo | undefined): Promise<Session 
   await s.context.close().catch(() => {});
   st.browsers = st.browsers.filter((b) => b !== s);
   st.focused = st.focused.filter((b) => b !== s);
-  st.focus = st.focused.at(-1) ?? st.browsers.at(-1);
+  if (st.focus === s) st.focus = st.focused.at(-1) ?? st.browsers.at(-1);
   return st.focus;
 }
 

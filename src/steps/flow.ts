@@ -211,7 +211,7 @@ function end(a: StepAction, k: DoKit): unknown {
   if (a.noCleanup) skipCleanups();
   if (a.outcome === 'fail') throw new PbError('E_ASSERT', why || 'the test failed on purpose');
   if (a.outcome === 'soft') softFail(new Error(why || 'the test ended as soft failed'));
-  endTest(why);
+  endTest(why, a.force);
   return value;
 }
 for (const w of [
