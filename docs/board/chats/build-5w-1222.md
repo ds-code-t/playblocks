@@ -1,9 +1,9 @@
 # Chat "build-5w-1222"
 
-status: active
+status: ended
 purpose: Take step 5w of docs/plan.md, urgent: a check of the past looks in frames, and a frame on another site is listened to every time (src/watch), to completion
 started: 2026-12-22T12:36:59Z
-last seen: 2026-12-22T14:50:55Z
+last seen: 2026-12-22T14:50:58Z
 inbox mark: 2026-12-22T14:37:52Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-22T14:37:52Z
 - 2026-12-22T13:42:58Z 5w: built; each document tells its frames' turns, a page that goes sends its log; measuring its cost, then the checks
 - 2026-12-22T14:27:23Z 5w is green on 6a.2 and waits for 5r; on main about eight minutes after it
 - 2026-12-22T14:50:51Z released step-5w: done, 9b45e30c: a check of the past asks every document the page showed, those gone since too; a frame that comes to another site again is taken again (keptSessions in src/own)
+- 2026-12-22T14:50:58Z ended: Step 5w done and on main (9b45e30c); three finds about checks of the past left under Bugs for the lead
