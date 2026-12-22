@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 3b of docs/plan.md: phase 7a, Outline, Changes and the glance, to completion
 started: 2026-12-22T00:09:23Z
-last seen: 2026-12-22T01:11:16Z
+last seen: 2026-12-22T01:17:58Z
 inbox mark: 2026-12-22T00:10:13Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-22T00:10:13Z
 - 2026-12-22T00:54:44Z pushed: the outline's one slice, a run's pages by pointer, the clickable line, lean gone; the baseline and the glance are being written
 - 2026-12-22T01:06:55Z the glance works on live pages and on a run's steps; its tests, the guide and the removals are next
 - 2026-12-22T01:11:16Z glance: unit tests pass; the guide, docs and e2e are next
+- 2026-12-22T01:17:58Z glance e2e passes in Chrome; mending the dialog replies
