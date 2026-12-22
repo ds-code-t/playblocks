@@ -199,14 +199,23 @@ export default class PlayBlocksReporter implements Reporter {
     return false;
   }
 
-  /** A text with known secrets masked, and any word whose hash a worker reported. */
+  /**
+   * A text with known secrets masked: those this process knows itself first, whole, since a worker may
+   * have told how one begins; then each value a worker told of, wherever it stands (`Your code is
+   * Kv7-abc.`, `CodeKv7-abc`), and each word of one that stands by itself (an address told without its
+   * `https://`), or as a part of an address (`?token=…&page=2`), as it was before it was written into one.
+   */
   readonly #maskWords = (text: string): string => {
     const secrets = this.#secrets;
     const s = maskText(text);
     if (!secrets.size) return s;
     const known = (word: string) => secrets.has(word) || secrets.has(decoded(word));
-    // A word, or a part of an address in it (`?token=…&page=2`).
-    return s.replace(WORD, (word) =>
+    const whole = secrets.replaceIn(s, MASK).replace(/\S*%\S*/g, (address) => {
+      const plain = decoded(address);
+      const out = secrets.replaceIn(plain, MASK);
+      return out === plain ? address : out;
+    });
+    return whole.replace(WORD, (word) =>
       known(word)
         ? MASK
         : /[&?#/:@]/.test(word)
@@ -221,31 +230,19 @@ export default class PlayBlocksReporter implements Reporter {
   }
 
   /**
-   * A text of the runner's own, which no worker masked: its secrets are looked for wherever they stand
-   * in it (`Your code is Kv7-abc.`), an address as it was before it was written into one.
-   */
-  #maskParts(text: string): string {
-    // Those this process knows itself go first, whole: a worker may have told how one begins.
-    const out = this.#secrets.replaceIn(maskText(text), MASK);
-    const plain = decoded(out);
-    const read = plain === out ? out : this.#secrets.replaceIn(plain, MASK);
-    return this.#mask(read === plain ? out : read);
-  }
-
-  /**
    * A step as every report shows it, without its secrets: Playwright titles its own calls with what
    * they were given (an address, an option's name), and its errors quote it.
    */
   #maskStep(step: TestStep): void {
     // The reports read these from the one step object; Playwright's types name only some of them.
     const told = step as { title: string; subtitle?: string; params?: Record<string, unknown> };
-    told.title = this.#maskParts(told.title);
-    if (told.subtitle) told.subtitle = this.#maskParts(told.subtitle);
+    told.title = this.#maskWords(told.title);
+    if (told.subtitle) told.subtitle = this.#maskWords(told.subtitle);
     if (told.params)
       told.params = Object.fromEntries(
         Object.entries(told.params).map(([k, v]) => [
           k,
-          typeof v === 'string' ? this.#maskParts(v) : this.#mask(v),
+          typeof v === 'string' ? this.#maskWords(v) : this.#mask(v),
         ]),
       );
     if (step.error) step.error = this.#mask(step.error);
@@ -293,7 +290,8 @@ export default class PlayBlocksReporter implements Reporter {
   /** A text file without its secrets, by its kind; the runner's own page of a failure was masked by nobody yet. */
   #maskFile(text: string, kind: { json?: boolean; name?: string }): string {
     if (kind.json) return maskedJson(text, this.#maskWords);
-    return kind.name === 'error-context' ? this.#maskParts(text) : this.#mask(text);
+    // The runner's own page of a failure names nothing of PlayBlocks'.
+    return kind.name === 'error-context' ? this.#maskWords(text) : this.#mask(text);
   }
 
   /** A file's own name without the secrets in it: the name it is kept under, and the record tells. */

@@ -226,3 +226,29 @@ test('drawn', async ({ page }) => {
     String(kept.map(([p]) => p)),
   );
 });
+
+test('a value found to be a secret after the page wrote it right beside another word is in none of its words', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    't.spec.ts': `${HEAD(FIELDS)}
+test('masked late', async ({ page }) => {
+  await page.setContent('<label>Code <input id="c"></label><button>Pay</button>');
+  await page.evaluate((v) => {
+    document.querySelector('button').onclick = () => {
+      document.getElementById('c').value = v;
+      document.body.insertAdjacentHTML('beforeend', '<p>Paid with' + v + 'today</p>');
+    };
+  }, s('late'));
+  await pb('click the "Pay" Button');
+  await page.waitForTimeout(700);
+  await pb('save the "Code" Textbox mask as "k"');
+});
+`,
+  });
+  await runTests(dir, {});
+  // What was pictured, kept or told to a report before the value was known to be one is not masked again.
+  const words = left(dir).filter((x) =>
+    /in \S*(?:log\.jsonl|record\.json|\.ndjson|playblocks-events)/.test(x),
+  );
+  assert.deepEqual(words, []);
+});

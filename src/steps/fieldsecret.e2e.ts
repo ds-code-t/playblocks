@@ -38,7 +38,8 @@ const FIELDS = `<label>Pass <input type="password" value="kestrel-moon"></label>
 <label>Card number <input autocomplete="cc-number" value="4111 1111 1111 1234"></label>
 <label>Code <input autocomplete="one-time-code" value="482915"></label>
 <label>Security code <input autocomplete="cc-csc" value="907"></label>`;
-const HELD = /kestrel|4111 1111|482915/g;
+// A trace counts microseconds, whose digits hold any six now and then.
+const HELD = /kestrel|4111 1111|(?<!\d)482915(?!\d)/g;
 
 test('what a password, card or one-time code field holds is in no file, whoever wrote it there', async (t) => {
   const dir = freshProject(t, {

@@ -40,6 +40,8 @@ export function sumOf(value: string): [length: number, sum: number] {
 export class ToldSecrets {
   readonly #hashes = new Set<string>();
   readonly #sums = new Map<number, Set<number>>();
+  /** The lengths told of, the longest first, with what a letter counts for as it leaves a stretch of that length. */
+  #lengths?: { by: number; all: [length: number, leaves: number, sums: Set<number>][] };
 
   get size(): number {
     return this.#hashes.size;
@@ -48,6 +50,7 @@ export class ToldSecrets {
   clear(): void {
     this.#hashes.clear();
     this.#sums.clear();
+    this.#lengths = undefined;
   }
 
   add(hashes: string[] = [], sums: [length: number, sum: number][] = []): void {
@@ -55,7 +58,10 @@ export class ToldSecrets {
     for (const [n, sum] of sums) {
       const of = this.#sums.get(n);
       if (of) of.add(sum);
-      else this.#sums.set(n, new Set([sum]));
+      else {
+        this.#sums.set(n, new Set([sum]));
+        this.#lengths = undefined;
+      }
     }
   }
 
@@ -63,15 +69,27 @@ export class ToldSecrets {
     return this.#hashes.has(hashSecret(value));
   }
 
+  #byLength(by: number): [length: number, leaves: number, sums: Set<number>][] {
+    if (this.#lengths?.by !== by) {
+      const all = [...this.#sums].sort((a, b) => b[0] - a[0]);
+      this.#lengths = {
+        by,
+        all: all.map(([n, sums]) => {
+          let leaves = 1;
+          for (let i = 1; i < n; i++) leaves = Math.imul(leaves, by);
+          return [n, leaves, sums];
+        }),
+      };
+    }
+    return this.#lengths.all;
+  }
+
   /** A text with each of the values in it replaced, the longest first, whatever stands beside it. */
   replaceIn(text: string, as: string): string {
     const by = factorNow();
     const found: [from: number, to: number][] = [];
-    for (const [n, sums] of [...this.#sums].sort((a, b) => b[0] - a[0])) {
+    for (const [n, leaves, sums] of this.#byLength(by)) {
       if (n > text.length) continue;
-      // What a letter counts for as it leaves the stretch of `n`.
-      let leaves = 1;
-      for (let i = 1; i < n; i++) leaves = Math.imul(leaves, by);
       let [, sum] = sumOf(text.slice(0, n));
       for (let at = 0; ; at++) {
         const end = at + n;
@@ -86,6 +104,7 @@ export class ToldSecrets {
         sum = (Math.imul(sum, by) + text.charCodeAt(end)) | 0;
       }
     }
+    if (!found.length) return text;
     let out = '';
     let from = 0;
     for (const [at, end] of found.sort((a, b) => a[0] - b[0])) {
