@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5ah of docs/plan.md, urgent: a control its own ::before or ::after covers, to completion
 started: 2026-12-22T15:55:35Z
-last seen: 2026-12-22T15:56:00Z
+last seen: 2026-12-22T15:56:03Z
 inbox mark: 2026-12-22T15:55:35Z
 
 ## Log
 - 2026-12-22T15:55:35Z started: Take step 5ah of docs/plan.md, urgent: a control its own ::before or ::after covers, to completion
 - 2026-12-22T15:55:37Z claimed step-5ah
+- 2026-12-22T15:56:03Z changed what step-5ah touches
