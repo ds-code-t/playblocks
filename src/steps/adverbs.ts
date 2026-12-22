@@ -13,8 +13,12 @@ import { stepDefinitions } from './core.ts';
  * (meaning.ts).
  */
 export function modifierOf(adverb: string | undefined, defs: Definitions): string | undefined {
-  return adverb && !wordsTagged(defs, 'timing').includes(adverb) ? adverb : undefined;
+  return adverb && !saysWhen(adverb, defs) ? adverb : undefined;
 }
+
+/** Whether an adverb says when a step looks (tagged `timing`: `immediately`): once, now, without waiting. */
+export const saysWhen = (adverb: string, defs: Definitions): boolean =>
+  wordsTagged(defs, 'timing').includes(adverb);
 
 /**
  * The compare menu: the comparing adverbs in force, each stored as itself; `(no adverb)` is the

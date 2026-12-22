@@ -11,6 +11,7 @@ import { mayRun, PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
 import { pageFrame } from './capture.ts';
 import { isStandIn } from './canvasfind.ts';
+import { usesEnabled } from './finder.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { nodeNow } from './pagefind.ts';
 import { inWindow, lookOf, seenOf, takesTyping } from './seen.ts';
@@ -77,12 +78,16 @@ interface PageSide {
   root(): Locator | undefined;
   mode: 'human' | 'full';
   timeout?: number;
+  /** The phrase looks once: a disabled element is not waited for until it is enabled. */
+  once?: boolean;
 }
 
 /** The page's surface. */
 export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   const { mode, timeout } = side;
   const giveInput: Surface<Locator>['input'] = async (at, g) => {
+    if (at && side.once && usesEnabled(g) && !(await at.first().isEnabled({ timeout })))
+      throw new PbError('E_STATE', 'it is disabled now');
     if ('pointer' in g && g.pointer === 'move' && g.by) {
       const from = (await mousePoint(page)) ?? { x: 0, y: 0 };
       return moveAlong(page, { x: from.x + g.by.x, y: from.y + g.by.y }, 'straight');

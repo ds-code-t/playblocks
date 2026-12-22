@@ -276,6 +276,8 @@ export interface StepAction {
   ms?: number;
   /** wait up to N for ...: the time limit. */
   timeout?: number;
+  /** An adverb of timing (`immediately`): the phrase looks once, now, and waits for nothing. */
+  once?: true;
   gone?: boolean;
   /**
    * wait for... or 20 seconds: the wait ends when either happens and

@@ -670,3 +670,21 @@ test('a name kept on a live session is the same element later, in the line and a
   assert.deepEqual(await press('click the "Open" Button in {{m}}'), [OPEN[1]]);
   assert.deepEqual(await press('for every Row as "r", click the "Open" Button in {{r}}'), OPEN);
 });
+
+test('a phrase that says `immediately` looks once on a driver too, and the next one has its time again', async () => {
+  const driver = {
+    kind: 'browser',
+    snapshot: async () => SHOP,
+    reveal: async () => {},
+    act: async () => {},
+  } as unknown as Driver;
+  const run = async (line: string) => {
+    const t0 = Date.now();
+    await assert.rejects(
+      runOnDriver(driverHost(driver, process.cwd()), line, { mode: 'full', timeout: 600 }),
+    );
+    return Date.now() - t0;
+  };
+  assert.ok((await run('immediately click the "Nobody" Button')) < 400);
+  assert.ok((await run('try immediately click the "Nobody" Button, then click the "Nobody" Button')) >= 600);
+});

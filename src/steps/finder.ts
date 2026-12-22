@@ -429,7 +429,7 @@ export function revealWords(snap: Snapshot, s: RevealAction): string {
 }
 
 /** Whether a disabled element refuses this gesture (it waits to be enabled): all but moving over, focusing and scrolling. */
-const usesEnabled = (g: Gesture) =>
+export const usesEnabled = (g: Gesture): boolean =>
   !('focus' in g || 'scroll' in g || ('pointer' in g && g.pointer === 'move'));
 
 /** What covers a node, when all that stands between a person and it is a cover a step may not close. */

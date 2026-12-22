@@ -309,8 +309,8 @@ function onDriver(
     return line.it;
   };
   /** The same place for a quick look, not a wait: a condition's. */
-  const quick = (so?: LineSoFar) =>
-    onDriver(h, { ...opts, timeout: currentSettings().conditionLook }, so).side;
+  const quick = (a: StepAction, so?: LineSoFar) =>
+    onDriver(h, { ...opts, timeout: a.once ? 0 : currentSettings().conditionLook }, so).side;
   /** A failure slot on a live session: a soft failure is a line in the run log, a try gives false. */
   const guard = async (how: IfItFails, fn: () => Promise<unknown>): Promise<Kept> => {
     try {
@@ -325,19 +325,21 @@ function onDriver(
   };
   const side: LoopSide<DriverState> = {
     phrase: (a, c) => {
+      // One that says `immediately` waits for nothing.
+      if (a.once && timeout) return onDriver(h, { ...opts, timeout: 0 }, line).side.phrase(a, c);
       st = c;
       return phrase(a);
     },
     async check(cond, c) {
       try {
-        await quick().phrase({ ...cond, word: word('ensure'), ifItFails: undefined }, c);
+        await quick(cond).phrase({ ...cond, word: word('ensure'), ifItFails: undefined }, c);
         return true;
       } catch (e) {
         if (doesNotHold(cond, e)) return false;
         throw e;
       }
     },
-    attempt: (a, c, look) => (look ? quick(line) : side).phrase(a, c),
+    attempt: (a, c, look) => (look ? quick(a, line) : side).phrase(a, c),
     truth: (a) => {
       const v = T(a.value);
       if (a.truth === 'value' || a.truth === 'resolved') return v !== '';

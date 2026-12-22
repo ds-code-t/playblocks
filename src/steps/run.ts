@@ -804,6 +804,8 @@ interface RunCtx {
   skippedLast?: boolean;
   mode: StepMode;
   timeout?: number;
+  /** The phrase looks once (`immediately`): it waits for nothing. */
+  once?: boolean;
   caller: Scope;
   prev?: Locator;
   /** The element a leading context phrase scoped the following phrases to. */
@@ -2107,6 +2109,28 @@ function inside(ctx: RunCtx, r: Place): Partial<RunCtx> {
   };
 }
 
+/** How long a phrase that looks once waits: no time at all, where 0 would be no limit to Playwright. */
+const ONCE_MS = 1;
+
+/** Run a phrase; one that says `immediately` waits for nothing, and the one after it has its time again. */
+async function waiting<T>(a: StepAction, ctx: RunCtx, run: () => Promise<T>): Promise<T> {
+  if (!a.once) return run();
+  const { timeout, once } = ctx;
+  Object.assign(ctx, { timeout: ONCE_MS, once: true });
+  try {
+    return await run();
+  } finally {
+    Object.assign(ctx, { timeout, once });
+  }
+}
+
+/** A condition's look: the time the setting gives it, or once where it says `immediately`. */
+const quickLook = (a: StepAction, ctx: RunCtx): RunCtx => ({
+  ...ctx,
+  timeout: a.once ? ONCE_MS : currentSettings().conditionLook,
+  once: a.once,
+});
+
 /** The page's side of the one loop (`loop.ts`): how a phrase, a condition and a set are done here. */
 const PAGE_SIDE: LoopSide<RunCtx> = {
   async phrase(a, ctx) {
@@ -2116,7 +2140,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       setIt(r);
       return r;
     }
-    return runPhrase(a, ctx, () => inHumanMode(a, ctx));
+    return waiting(a, ctx, () => runPhrase(a, ctx, () => inHumanMode(a, ctx)));
   },
   reading(a, ctx) {
     // A condition reads like any phrase, at the level in force for steps.
@@ -2126,7 +2150,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   async check(cond, ctx) {
     // A quick look, not a wait: the "condition look" setting (250 ms by default). `it` and `them`
     // after `then` are what the condition found, so what the check found stays on this context.
-    const look: RunCtx = { ...ctx, timeout: currentSettings().conditionLook };
+    const look = quickLook(cond, ctx);
     try {
       await runAction({ ...cond, word: word('ensure'), ifItFails: undefined }, look);
     } catch (e) {
@@ -2138,7 +2162,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     return true;
   },
   attempt: (a, ctx, quick) =>
-    runPhrase(a, ctx, () => runAction(a, quick ? { ...ctx, timeout: currentSettings().conditionLook } : ctx)),
+    waiting(a, ctx, () => runPhrase(a, ctx, () => runAction(a, quick ? quickLook(a, ctx) : ctx))),
   truth(a) {
     const v = resolve(a.value ?? '');
     const unfilled = takeHoles();
@@ -2264,7 +2288,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     gestureText.set(a, group.map((x) => phraseText(x)).join(' -> '));
     const r = await runPhrase(a, ctx, async () => {
       let v: unknown;
-      for (const x of group) v = await inHumanMode(x, ctx);
+      for (const x of group) v = await waiting(x, ctx, () => inHumanMode(x, ctx));
       return v;
     });
     recordEvent({ type: 'gesture', phrases: group.length, text: gestureText.get(a) });
@@ -3576,7 +3600,9 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
     dialog: () => ctx.session?.lastDialog,
     root: () => ctx.root,
     mode: ctx.mode,
-    timeout: ctx.timeout,
+    // What a phrase that looks once found takes the time its input needs.
+    timeout: ctx.once ? currentSettings().waitTime : ctx.timeout,
+    once: ctx.once,
   });
 }
 
@@ -3823,7 +3849,7 @@ async function testPlan(
       }
       await runAction(
         { ...a, word: word('ensure'), ifItFails: undefined },
-        { ...ctx, timeout: ctx.timeout ?? timeout },
+        a.once ? quickLook(a, ctx) : { ...ctx, timeout: ctx.timeout ?? timeout },
       );
     } catch (e) {
       if (e instanceof PbError && (e.code === 'E_INPUT' || e.code === 'E_UNSUPPORTED')) throw e;

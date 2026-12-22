@@ -34,7 +34,7 @@ function failureBy(mode: string | undefined, c: BindCtx): 'soft' | 'ignore' | un
     });
   return how === 'stop' ? undefined : how;
 }
-import { modifierOf } from './adverbs.ts';
+import { modifierOf, saysWhen } from './adverbs.ts';
 import type { Description } from '../element-types/index.ts';
 import { getCategory, categoryWord, stateAskedOf } from '../element-types/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';
@@ -143,6 +143,16 @@ function readAs(r: Reading): Pick<StepAction, 'readAs'> {
   };
   look(r);
   return found.length ? { readAs: found } : {};
+}
+
+/** `immediately`, wherever it stands in a phrase: the phrase looks once, now, and waits for nothing. */
+function looksOnce(r: Reading, c: BindCtx): Pick<StepAction, 'once'> {
+  const says = (x: unknown): boolean =>
+    Array.isArray(x)
+      ? x.some(says)
+      : isNode(x) &&
+        ((typeof x.adverb === 'string' && saysWhen(x.adverb, c.engine.defs)) || Object.values(x).some(says));
+  return says(r) ? { once: true } : {};
 }
 
 /** A piece of the line as it was written (`2 megabytes`). */
@@ -984,7 +994,7 @@ function bareCheck(subject: Operand): Check | undefined {
 }
 
 function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx, actor?: Reading): StepAction {
-  const a = { ...assertOf0(check, mode, c), ...readAs(check) };
+  const a = { ...assertOf0(check, mode, c), ...readAs(check), ...looksOnce(check, c) };
   // A check's reading is the step it is, with its mode word: `ensure the Row is checked`.
   a.reading ??= {
     is: 'step.check',
@@ -1977,7 +1987,7 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
         possibleCause: `this may be because the grammar in force adds the verb \`${w}\` and nothing says what it does; a project's own code is a code line in its test`,
       });
     // The plan keeps the word the grammar read: what it does and what it needs are that word's.
-    const s: StepAction = { ...b(input), ...readAs(n), word: wordRead(w) };
+    const s: StepAction = { ...b(input), ...readAs(n), ...looksOnce(n, c), word: wordRead(w) };
     // A path adverb is the mouse path, kept as the word read.
     const adv = str(n.adverb);
     if (adv && wordsTagged(c.engine.defs, 'path').includes(adv)) s.path = adv;

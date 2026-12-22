@@ -40,6 +40,12 @@ const GOOD = [
   'ensure the "Save" Button is before the "Cancel" Button',
   'ensure the "Edit" Button is in the "Lines" Group',
   'ensure the "Name" Textbox is above the "Save" Button',
+  // A kind of value with something said of it, and what a thing holds.
+  'ensure exactly 1 Cell with a number that is greater than 9 exists',
+  'ensure the "Name" Textbox contains no number',
+  'click the "Open" Button in the Row with a Cell with a number that is less than 4',
+  // A word that says when.
+  'immediately click the "Save" Button, then ensure the "Name" Textbox immediately contains "Ada"',
   // Lists of things.
   'ensure any of (the "Nope" Button or the "Save" Button) is visible',
   'ensure none of (the "Nope" Button and the "Elsewhere" Button) are visible',
@@ -92,6 +98,8 @@ const BAD = [
   'ensure any of (the "Nope" Button or the "Elsewhere" Button) is visible',
   'click the Button with an identifier containing "Else"',
   'click the "Elsewhere" Button',
+  'ensure the Cells contain no number',
+  'immediately click the "Elsewhere" Button',
   'save the "Nope" Textbox value as "x"',
   'log the "Nope" Textbox value',
   'not in the "Lines" Group, click the "Edit" Button',

@@ -98,8 +98,7 @@ test.fail('a Dropdown Selection is named by its dropdown', async () => {
   await pb('ensure the "Speed" Dropdown Selection is "Standard"', { timeout: 1000 });
 });
 
-// Fails today: the word is read and then not heeded, so the step waits (docs/open-items.md, "Bugs").
-test.fail('immediately looks once and does not wait', async ({ page }) => {
+test('immediately looks once and does not wait', async ({ page }) => {
   await page.evaluate(() => {
     setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<button>Late</button>'), 1500);
   });
