@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5f of docs/plan.md: covered and not found on ordinary pages (a button floated beside a heading, a cell over several rows, a frame that scrolls, a submit button with no value), to completion
 started: 2026-12-22T08:18:49Z
 last seen: 2026-12-22T08:58:57Z
-inbox mark: 2026-12-22T08:36:25Z
+inbox mark: 2026-12-22T08:57:31Z
 
 ## Log
 - 2026-12-22T08:18:49Z started: Take step 5f of docs/plan.md: covered and not found on ordinary pages (a button floated beside a heading, a cell over several rows, a frame that scrolls, a submit button with no value), to completion
