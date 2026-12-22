@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5a of docs/plan.md: what an agent pays for a whole task, with the glance: the glance as a third way of seeing, the baseline in docs/regression, a check that fails when a task gets noticeably dearer; to completion
 started: 2026-12-22T02:49:00Z
-last seen: 2026-12-22T02:53:36Z
+last seen: 2026-12-22T03:21:00Z
 inbox mark: 2026-12-22T03:11:11Z
 
 ## Log
