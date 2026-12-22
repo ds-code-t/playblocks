@@ -173,7 +173,8 @@ const look: Record<Way, Call> = {
   screenshots: picture(['screenshot']),
   outline: call(['snap']),
 };
-const start = (url: string): Call => call(['session', 'start', url]);
+/** With no glance on the replies: each of these ways sees the page by its own look alone. */
+const start = (url: string): Call => call(['session', 'start', url, '--profile', '{"glance":"off"}']);
 /** The same steps for every way, with the way's look before and after. */
 const around = (url: string, steps: Call[]) =>
   Object.fromEntries(WAYS.map((w) => [w, [start(url), look[w], ...steps, look[w]]])) as Record<Way, Call[]>;

@@ -430,7 +430,7 @@ Judgment calls in step 3d, for review:
 
 Judgment calls in building `scripts/agent-tasks.ts`, for review:
 
-- **Two ways of seeing now:** screenshots and the full outline (`snap`); the glance joins as the third with step 5a.
+- **Two ways of seeing now:** screenshots and the full outline (`snap`); the glance joins as the third with step 5a. Both switch the glance off for their session, so each sees the page by its own look alone.
 - **A picture's tokens are its pixels / 750**, after scaling to at most 1568 pixels on the long side and about 1.15 megapixels, as a vision model reads it, never its bytes / 4; the reply that names it costs its bytes / 4 like any reply. A 1280 by 720 screen is 1,229 tokens.
 - **A way's sequence is what an agent seeing that way would do:** the same steps for every way, with the way's own look before and after; where a look leaves nothing to act on, the sequence stops and the task is missed.
 - **The answer is read from the replies by one rule per task**, checked by `scripts/agent-tasks.test.ts`: the words "Email is invalid"; Subscribe's line saying it is covered (`~dismiss`, or an error naming the cover) and "You are subscribed" at the end; 1042 and "On hold" in one row (one line, or a cell and the next few lines); "Quarterly report deleted" after acting on a control with no name inside that draft, never in the next one; "Card declined" for the record.
