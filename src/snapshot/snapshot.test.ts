@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import {
+  parseMarkup,
   agentFacts,
   contrastRatio,
   identityOf,
@@ -164,8 +165,10 @@ test('element descriptions: ordinals and context', () => {
 
 test('sections and colors', () => {
   assert.deepEqual(
-    shop.sections.map((s) => s.title),
-    ['banner', 'Main', 'Checkout', 'Billing', 'Promo'],
+    ['banner', 'Main', 'Checkout', 'Billing', 'Promo'].filter(
+      (s) => !shop.nodes.some((n) => n.section === s),
+    ),
+    [],
   );
   assert.equal(queryOne(shop, 'the "Email" Textbox').role, 'textbox');
   assert.equal(shop.byRef.get(queryOne(shop, 'the "Email" Textbox').ref)!.section, 'Billing');
@@ -296,7 +299,7 @@ test('desktop markup: same roles, queries, levels, and identity by AutomationId'
   assert.equal(notepad.node(editor.ref).value, 'hello');
   assert.equal(queryOne(notepad, 'the "Close" Button').level, 'visible');
   assert.equal(query(notepad, 'css=[automationid="15"]').length, 1);
-  assert.equal(notepad.sections[0].title, 'Untitled - Notepad');
+  assert.equal(notepad.node(editor.ref).section, 'Untitled - Notepad');
   const id = identityOf(notepad, editor.ref);
   assert.deepEqual(id.strategies[0], { kind: 'attr', css: '[automationid="15"]' });
   assert.ok(id.strategies.some((s) => s.kind === 'native'));
@@ -523,4 +526,45 @@ test('a missing control always has a possible cause: what the page has of that t
     () => queryOne(behind, 'the "Missing" Link'),
     (e: { possibleCause: string }) => /a dialog "Sign in" is open/.test(e.possibleCause),
   );
+});
+
+test('a tree parsed for a snapshot keeps no listeners; what is made after it does', () => {
+  const doc = parseMarkup('<html><body><p id="a">x</p></body></html>');
+  const p = doc.querySelector('p')!;
+  assert.throws(() => p.addEventListener('click', () => {}), 'the parsed paragraph has no map of listeners');
+  let heard = 0;
+  const made = doc.createElement('p');
+  made.addEventListener('ping', () => heard++);
+  made.dispatchEvent(new (doc.defaultView as unknown as { Event: typeof Event }).Event('ping'));
+  assert.equal(heard, 1);
+  assert.equal(p.textContent, 'x');
+});
+
+test('a page of thousands of fields is built in proportion to its size', () => {
+  let id = 0;
+  const n = () => ` data-pb-id="n${++id}"`;
+  const page = (rows: number) => {
+    id = 0;
+    const lines = Array.from({ length: rows }, (_, i) => {
+      const box = (x: number, w: number) => ` data-pb-box="${x},${i * 24},${w},20"`;
+      return `<div${n()}${box(0, 600)}><label${n()}${box(0, 100)} for="i${i}">Field ${i}</label><input${n()}${box(110, 200)} id="i${i}"><span${n()}${box(320, 100)}>Note ${i}:</span><input${n()}${box(430, 100)} type="checkbox"></div>`;
+    }).join('');
+    return `<html${n()} data-pb-page-scroll="0,0,1280,${rows * 24},1265,720"><body${n()} data-pb-box="0,0,1265,${rows * 24}">${lines}</body></html>`;
+  };
+  const build = (html: string) => {
+    const t0 = performance.now();
+    const snap = new Snapshot({ v: 1, kind: 'browser', viewport: { width: 1280, height: 720 }, html });
+    return { snap, ms: performance.now() - t0 };
+  };
+  const few = page(100);
+  const many = page(1600);
+  for (let i = 0; i < 3; i++) build(few);
+  const small = Math.min(...[1, 2, 3].map(() => build(few).ms));
+  const { snap, ms } = build(many);
+  // Sixteen times the fields: about sixteen times the work, where a search of the page for each
+  // field would take over two hundred.
+  assert.ok(ms < small * 80, `100 rows ${small.toFixed(1)} ms, 1600 rows ${ms.toFixed(1)} ms`);
+  const last = snap.nodes.filter((x) => x.role === 'checkbox').at(-1)!;
+  assert.equal(last.label?.text, 'Note 1599');
+  assert.equal(snap.nodes.filter((x) => x.role === 'textbox').at(-1)!.name, 'Field 1599');
 });

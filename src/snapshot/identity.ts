@@ -5,6 +5,7 @@
 import { PbError } from '../registry/index.ts';
 import { ATTR, type Box, type SNode } from './model.ts';
 import {
+  type BookConfig,
   CONTAINER_SEL,
   type GroupKey,
   ID_ATTRS,
@@ -137,7 +138,7 @@ export function identityOf(
     s[0]?.kind === 'attr'
       ? undefined
       : "no trusted attribute: found again by its member's attributes and text";
-  const { groupEl: _live, ...taken } = bookOf(order, opts).take(el);
+  const { groupEl: _live, ...taken } = bookOf(snap, order, opts).take(el);
   return {
     ref,
     strategies: s,
@@ -164,25 +165,44 @@ export function identityOf(
 
 /**
  * After a step on it, its identity is taken again where it is now (a drag to another list): its
- * member's keys and its group there.
+ * member's keys and its group there, and the live element it is.
  */
-export function reanchor(snap: Snapshot, id: Identity, ref: string): Identity {
+export function reanchor(snap: Snapshot, id: Identity, ref: string, live?: string): Identity {
   const n = snap.node(ref);
   const f = id.fingerprint;
   const { group: _group, ...rest } = f;
-  const { groupEl: _live, ...taken } = bookOf(f.order).take(n.el);
-  return { ...id, ref, fingerprint: { ...rest, ...taken } };
+  const { groupEl: _live, ...taken } = bookOf(snap, f.order).take(n.el);
+  return { ...id, ref, fingerprint: { ...rest, ...taken, ...(live !== undefined ? { live } : {}) } };
 }
 
-/** The key book over a snapshot's document, with the trusted list in force and the limits. */
-function bookOf(order: string[] = IDENTITY_KEYS, o: { rows?: number; spots?: number } = {}) {
-  return keyBook({
-    member: MEMBER_SEL,
-    container: CONTAINER_SEL,
-    order,
-    groupMax: o.rows ?? KEY_GROUP_MAX,
-    spotMax: o.spots ?? KEY_SPOTS_MAX,
-  });
+/** What a key book is made with: the trusted list in force, and the limits. */
+const bookUnder = (
+  order: string[] = IDENTITY_KEYS,
+  o: { rows?: number; spots?: number } = {},
+): BookConfig => ({
+  member: MEMBER_SEL,
+  container: CONTAINER_SEL,
+  order,
+  groupMax: o.rows ?? KEY_GROUP_MAX,
+  spotMax: o.spots ?? KEY_SPOTS_MAX,
+});
+
+/** A key book over kept pages: a document of theirs does not change, so what it reads of one stands. */
+const keptBook = (cfg: BookConfig): ReturnType<typeof keyBook> => keyBook(cfg, () => 'as it was');
+
+const books = new WeakMap<Document, { under: string; book: ReturnType<typeof keyBook> }>();
+
+/** The key book over a snapshot's document: one for every element taken from it. */
+function bookOf(
+  snap: Snapshot,
+  order?: string[],
+  o?: { rows?: number; spots?: number },
+): ReturnType<typeof keyBook> {
+  const cfg = bookUnder(order, o);
+  const under = JSON.stringify(cfg);
+  let had = books.get(snap.doc);
+  if (had?.under !== under) books.set(snap.doc, (had = { under, book: keptBook(cfg) }));
+  return had.book;
 }
 
 /** What a person reads, which another run may word otherwise (a date, a count): no key between runs. */
@@ -194,7 +214,7 @@ const READ_KEYS = new Set(['text', 'title', 'aria-label']);
  * share a key. One that nothing identifies has none.
  */
 export function keysAcrossRuns(nodes: SNode[], order: string[] = IDENTITY_KEYS): Map<SNode, string[]> {
-  const book = bookOf(order.filter((e) => !READ_KEYS.has(e)));
+  const book = keptBook(bookUnder(order.filter((e) => !READ_KEYS.has(e))));
   return new Map(
     nodes.map((n) => {
       const { keys, kind, at, group } = book.take(n.el);
@@ -327,6 +347,12 @@ export function replay(
 ): ReplayResult {
   const f = id.fingerprint;
   const want = wantOf(id);
+  // The same live element still there, its member's key agreeing, answers before anything is looked for.
+  const here = snap.byRef.get(id.ref);
+  if (here && want.live !== undefined && opts.liveOf?.(here.ref) === want.live) {
+    const live = sameOf(want, [factsOf(here, opts.liveOf)], f.order);
+    if ('at' in live) return { ref: here.ref, by: live.by, state: 'tracking' };
+  }
   // The candidates: the element's own tag, and its live element.
   const nodes = snap.nodes.filter(
     (n) => n.tag === f.tag || (want.live !== undefined && opts.liveOf?.(n.ref) === want.live),
@@ -334,7 +360,7 @@ export function replay(
   const facts = nodes.map((n) => factsOf(n, opts.liveOf));
   if (f.keys.length) {
     // Which member holds each key now; each candidate says its member and its place in it.
-    const book = bookOf(f.order, opts);
+    const book = bookOf(snap, f.order, opts);
     const held = book.holders(snap.doc, f.keys, f.kind, book.groupBy(snap.doc, f.group));
     const members = new Map<Element, number>();
     nodes.forEach((n, i) => {

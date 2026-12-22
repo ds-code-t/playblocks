@@ -186,7 +186,7 @@ interface KeysTaken {
 }
 
 /** What the key book needs: the member and container selectors, the trusted list, and the limits. */
-interface BookConfig {
+export interface BookConfig {
   member: string;
   container: string;
   order: string[];

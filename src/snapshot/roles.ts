@@ -1,6 +1,6 @@
 // Implicit ARIA roles, accessible names, values, and states for canonical markup.
 import { rolesOfTypes } from '../element-types/index.ts';
-import { byIdFrom, naming } from './ids.ts';
+import { IdBook } from './ids.ts';
 import { ATTR } from './model.ts';
 
 export const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -165,46 +165,48 @@ const SPACED =
   /^(address|article|aside|blockquote|br|caption|dd|details|dialog|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|li|main|nav|ol|option|p|pre|section|summary|table|tbody|td|tfoot|th|thead|tr|ul|pb-[\w-]+)$/;
 
 /**
+ * What is worked out once for a tree that is not changed meanwhile: each element's words (a row's
+ * are its cells', and the table's are its rows'), and which element an id or a label names.
+ */
+export class Known extends IdBook {
+  readonly words = new Map<Element, string>();
+}
+
+/** An element's words as they stand, its block parts kept apart. */
+function wordsIn(el: Element, known?: Known): string {
+  let out = known?.words.get(el);
+  if (out !== undefined) return out;
+  out = '';
+  for (let c = el.firstChild; c; c = c.nextSibling) {
+    if (c.nodeType === 3) out += (c as Text).data;
+    else if (c.nodeType === 1) {
+      const t = wordsIn(c as Element, known);
+      out += SPACED.test((c as Element).localName.toLowerCase()) ? ` ${t} ` : t;
+    }
+  }
+  known?.words.set(el, out);
+  return out;
+}
+
+/**
  * The text a person reads in an element: like `textContent`, but block parts and cells are kept
  * apart ("Ann Delete" for a table row, not "AnnDelete"), as a browser's name from content does.
  */
-export function contentText(el: Element): string {
-  let out = '';
-  const walk = (node: Node) => {
-    if (node.nodeType === 3) {
-      out += (node as Text).data;
-      return;
-    }
-    if (node.nodeType !== 1) return;
-    const spaced = SPACED.test((node as Element).tagName.toLowerCase());
-    if (spaced) out += ' ';
-    for (const c of node.childNodes) walk(c);
-    if (spaced) out += ' ';
-  };
-  for (const c of el.childNodes) walk(c);
-  return norm(out);
-}
+export const contentText = (el: Element, known?: Known): string => norm(wordsIn(el, known));
 
-function textOf(el: Element): string {
-  return contentText(el);
-}
-
-function byIds(from: Element, ids: string): string {
+function byIds(from: Element, ids: string, known: Known): string {
   return ids
     .split(/\s+/)
-    .map((id) => byIdFrom(from, id))
-    .filter((e): e is HTMLElement => !!e)
-    .map((e) => textOf(e))
+    .map((id) => known.byId(from, id))
+    .filter((e): e is Element => !!e)
+    .map((e) => contentText(e, known))
     .join(' ');
 }
 
 /** Text of a <label> associated with a form control. */
-export function explicitLabel(el: Element): string {
-  const id = el.getAttribute('id');
-  if (id) {
-    const l = naming(el, 'for').find((x) => x.tagName === 'LABEL');
-    if (l) return textOf(l);
-  }
+export function explicitLabel(el: Element, known: Known): string {
+  const l = known.labelsOf(el)[0];
+  if (l) return contentText(l, known);
   const wrap = el.closest('label');
   if (wrap) {
     // Text of the wrapping label without the control's own text.
@@ -218,10 +220,10 @@ export function explicitLabel(el: Element): string {
   return '';
 }
 
-export function nameOf(el: Element, role: string): string {
+export function nameOf(el: Element, role: string, known: Known): string {
   const lb = el.getAttribute('aria-labelledby');
   if (lb) {
-    const t = byIds(el, lb);
+    const t = byIds(el, lb, known);
     if (t) return t;
   }
   const al = norm(el.getAttribute('aria-label'));
@@ -231,20 +233,20 @@ export function nameOf(el: Element, role: string): string {
     const type = (el.getAttribute('type') ?? '').toLowerCase();
     if (['submit', 'button', 'reset'].includes(type))
       return norm(el.getAttribute('value')) || (type === 'submit' ? 'Submit' : '');
-    const l = explicitLabel(el);
+    const l = explicitLabel(el, known);
     if (l) return l;
     return norm(el.getAttribute('title') || el.getAttribute('placeholder'));
   }
   if (tag === 'img') return norm(el.getAttribute('alt') || el.getAttribute('title'));
   if (tag === 'table') {
     const cap = el.querySelector('caption');
-    if (cap) return textOf(cap);
+    if (cap) return contentText(cap, known);
   }
   if (tag === 'fieldset') {
     const lg = el.querySelector('legend');
-    if (lg) return textOf(lg);
+    if (lg) return contentText(lg, known);
   }
-  if (NAME_FROM_CONTENT.has(role)) return textOf(el).slice(0, 200);
+  if (NAME_FROM_CONTENT.has(role)) return contentText(el, known).slice(0, 200);
   return norm(el.getAttribute('title'));
 }
 
@@ -270,27 +272,38 @@ export function controlValue(el: Element): string | undefined {
 }
 
 /** A label of a field draws a lone "*" before or after it, or in a part of it: the field is required. */
-function starredLabel(el: Element): boolean {
-  if (!/^(input|select|textarea)$/i.test(el.tagName)) return false;
-  const id = el.getAttribute('id');
-  const labels = [
-    ...(id ? [...el.ownerDocument.querySelectorAll(`label[for="${CSS_ESCAPE(id)}"]`)] : []),
-    ...(el.closest('label') ? [el.closest('label') as Element] : []),
-  ];
+function starredLabel(el: Element, known: Known): boolean {
+  if (!/^(input|select|textarea)$/i.test(el.localName)) return false;
+  const around = el.closest('label');
+  const labels = [...known.labelsOf(el), ...(around ? [around] : [])];
   const star = (x: Element) =>
     /^\s*\*\s*$/.test(x.getAttribute('data-pb-before') ?? '') ||
     /^\s*\*\s*$/.test(x.getAttribute('data-pb-after') ?? '');
   return labels.some((l) => [l, ...l.querySelectorAll('span, abbr, b')].some(star));
 }
 
-/** An id written into a CSS selector. */
-const CSS_ESCAPE = (s: string) => s.replace(/["\\]/g, '\\$&');
+/** What an element is in because of itself or an element around it: switched off, inert, busy. */
+export interface InStates {
+  off: boolean;
+  inert: boolean;
+  busy: boolean;
+}
+
+/** An element's, from its parent's (worked out from the elements around it when not handed in). */
+export function inStatesOf(el: Element, around?: InStates): InStates {
+  const up = around ?? (el.parentElement ? inStatesOf(el.parentElement) : undefined);
+  return {
+    off: !!up?.off || (el.localName.toLowerCase() === 'fieldset' && el.hasAttribute('disabled')),
+    inert: !!up?.inert || el.hasAttribute('inert'),
+    busy: !!up?.busy || el.getAttribute('aria-busy') === 'true',
+  };
+}
 
 /**
  * What the markup says of a node's states, noted as the snapshot is taken, each by its word in the
  * grammar: the state table's snapshot rules read them (src/element-types/states.ts).
  */
-export function statesOf(el: Element, role: string): string[] {
+export function statesOf(el: Element, role: string, within: InStates, known: Known): string[] {
   const s: string[] = [];
   const attr = (n: string) => el.getAttribute(n);
   const checked =
@@ -306,19 +319,19 @@ export function statesOf(el: Element, role: string): string[] {
     (el.hasAttribute('aria-checked') || rolesOfTypes('value:checked').has(role))
   )
     s.push('unchecked');
-  if (el.hasAttribute('disabled') || attr('aria-disabled') === 'true' || el.closest('fieldset[disabled]'))
-    s.push('disabled');
+  if (el.hasAttribute('disabled') || attr('aria-disabled') === 'true' || within.off) s.push('disabled');
   if (el.hasAttribute('selected') || attr('aria-selected') === 'true') s.push('selected');
   const exp = attr('aria-expanded');
   if (exp === 'true' || (el.tagName.toLowerCase() === 'details' && el.hasAttribute('open')))
     s.push('expanded');
   else if (exp === 'false' || el.tagName.toLowerCase() === 'details') s.push('collapsed');
-  if (el.hasAttribute('required') || attr('aria-required') === 'true' || starredLabel(el)) s.push('required');
+  if (el.hasAttribute('required') || attr('aria-required') === 'true' || starredLabel(el, known))
+    s.push('required');
   if (el.hasAttribute('readonly') || attr('aria-readonly') === 'true') s.push('read-only');
   // The states of src/element-types/states.ts, the same on every surface's markup.
-  if (el.closest('[inert]')) s.push('inert');
+  if (within.inert) s.push('inert');
   if (attr('aria-invalid') === 'true' || el.hasAttribute(ATTR.userInvalid)) s.push('invalid');
-  if (el.closest('[aria-busy="true"]')) s.push('busy');
+  if (within.busy) s.push('busy');
   if (attr('aria-pressed') === 'true') s.push('pressed');
   else if (attr('aria-pressed') === 'false') s.push('unpressed');
   const cur = attr('aria-current');

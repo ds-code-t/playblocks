@@ -719,12 +719,14 @@ export function query(snap: Snapshot, q: Query, opts: QueryOptions = {}): Match[
   if (rm) {
     const [, role, star, name] = rm;
     return keep(
-      (snap.index.role.get(role) ?? []).filter((n) =>
-        name === undefined
-          ? true
-          : star
-            ? normText(n.name).includes(normText(name))
-            : normText(n.name) === normText(name),
+      snap.nodes.filter((n) =>
+        n.role.toLowerCase() !== role
+          ? false
+          : name === undefined
+            ? true
+            : star
+              ? normText(n.name).includes(normText(name))
+              : normText(n.name) === normText(name),
       ),
     );
   }

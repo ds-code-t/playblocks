@@ -1,5 +1,5 @@
 // The Snapshot: canonical tree plus its pure projections (node list, levels,
-// sections, labels, colors, indexes). Same input, same output.
+// sections, labels, colors). Same input, same output.
 import type * as Linkedom from 'linkedom';
 import { lazyModule, PbError } from '../registry/index.ts';
 import { heldRead } from './held.ts';
@@ -19,7 +19,10 @@ import {
   contentText,
   controlValue,
   explicitLabel,
+  type InStates,
+  inStatesOf,
   INTERACTIVE,
+  Known,
   LANDMARKS,
   nameOf,
   norm,
@@ -30,7 +33,6 @@ import {
 // Loaded on first use: importing PlayBlocks stays light.
 const linkedom = lazyModule<typeof Linkedom>('linkedom');
 
-/** The snapshot engine's DOM parser, for drivers that match selectors on captured markup. */
 /**
  * The form of an element's ref, unanchored: `n12` (the page's own or a desktop window's), each frame
  * level a capture from outside goes through before it (`f812n35`, `f812f40n50`), and a grafted web
@@ -38,8 +40,29 @@ const linkedom = lazyModule<typeof Linkedom>('linkedom');
  */
 export const REF_FORM = /(?:w\d+)?(?:f\d+)*n\d+/;
 
+/**
+ * The class of linkedom's that keeps a map of event listeners for every node and attribute it makes:
+ * half the time a big page's tree took to build, and most of the memory a collection walks. Nothing
+ * listens to a snapshot's elements, so a tree parsed here is made without them.
+ */
+let listening: { node: object; events: object } | undefined;
+class NoListeners {}
+
+/** The snapshot engine's DOM parser, for drivers that match selectors on captured markup. */
 export function parseMarkup(html: string): Document {
-  return linkedom.parseHTML(html).document as unknown as Document;
+  if (!listening) {
+    let node: object = linkedom.parseHTML('<p></p>').document.createElement('p').constructor;
+    const events = linkedom.EventTarget as unknown as object;
+    while (Object.getPrototypeOf(node) !== events && Object.getPrototypeOf(node))
+      node = Object.getPrototypeOf(node);
+    listening = { node, events: Object.getPrototypeOf(node) };
+  }
+  Object.setPrototypeOf(listening.node, NoListeners);
+  try {
+    return linkedom.parseHTML(html).document as unknown as Document;
+  } finally {
+    Object.setPrototypeOf(listening.node, listening.events);
+  }
 }
 
 /** Provenance written by the merge engine and cut marks written by drivers. */
@@ -89,6 +112,8 @@ export function addClaim(el: Element, field: string, source: string, value: unkn
   el.setAttribute(ATTR.claims, JSON.stringify(all));
 }
 
+/** Elements whose whole content never shows, whatever is in it. */
+const HOLDS_NOTHING_SHOWN = new Set(['head', 'pb-head', 'script', 'style', 'template', 'noscript']);
 const NEVER_SHOWN = new Set([
   'head',
   'pb-head',
@@ -101,6 +126,47 @@ const NEVER_SHOWN = new Set([
   'title',
   'base',
 ]);
+
+/**
+ * What an element is in: said by the elements around it and handed down as the tree is walked, so
+ * no element climbs its ancestors to ask. The first group counts the element itself in.
+ */
+interface Within extends InStates {
+  /** In an element whose content never shows (head, script, template). */
+  never: boolean;
+  /** Something here is hidden or closed, so what it takes to show it is worked out. */
+  folded: boolean;
+  /** Hidden by computed visibility: the nearest marker decides, "0" shows again. */
+  unseen: boolean;
+  /** Opacity multiplied down from the ancestors. */
+  opacity: number;
+  clipped: boolean;
+  /** The app's window of its own it is in. */
+  own?: Box;
+  // From here on, only what is around the element.
+  frame?: SNode;
+  /** The boxes that scroll or clip what is in them, the nearest first. */
+  cuts?: Cut;
+  landmark?: SNode;
+}
+
+/** A box that scrolls or clips what is in it, and the next one around it. */
+interface Cut {
+  node: SNode;
+  how: string;
+  out?: Cut;
+}
+
+const NOTHING_AROUND: Within = {
+  off: false,
+  inert: false,
+  busy: false,
+  never: false,
+  folded: false,
+  unseen: false,
+  opacity: 1,
+  clipped: false,
+};
 
 export function parseBox(s: string | null): Box | undefined {
   if (!s) return undefined;
@@ -159,6 +225,39 @@ export function scrollDelta(
   return Math.round(d);
 }
 
+/** How far from a control the text that labels it may be (CSS pixels). */
+const LABEL_REACH = 250;
+/** How many elements before a control the text that labels it may be, where they have no boxes. */
+const LABEL_GAP = 6;
+
+/** Nodes by where they are from top to bottom, so what is near a place is found without asking every one. */
+class Bands {
+  static readonly TALL = 100;
+  readonly #by = new Map<number, SNode[]>();
+
+  constructor(nodes: SNode[]) {
+    for (const n of nodes) {
+      if (!n.box) continue;
+      for (let k = Bands.#of(n.box.y); k <= Bands.#of(n.box.y + n.box.h); k++) {
+        const list = this.#by.get(k);
+        if (list) list.push(n);
+        else this.#by.set(k, [n]);
+      }
+    }
+  }
+
+  static #of(y: number): number {
+    return Math.floor(y / Bands.TALL);
+  }
+
+  /** The nodes that may reach into this stretch, each once or more. */
+  at(top: number, bottom: number): SNode[] {
+    const out: SNode[] = [];
+    for (let k = Bands.#of(top); k <= Bands.#of(bottom); k++) out.push(...(this.#by.get(k) ?? []));
+    return out;
+  }
+}
+
 export class Snapshot {
   readonly file: SnapshotFile;
   readonly doc: Document;
@@ -167,20 +266,14 @@ export class Snapshot {
   readonly byEl = new Map<Element, SNode>();
   readonly hasGeometry: boolean;
   readonly viewport: Box;
-  readonly index = {
-    role: new Map<string, SNode[]>(),
-    name: new Map<string, SNode[]>(),
-    text: new Map<string, SNode[]>(),
-    id: new Map<string, SNode[]>(),
-    section: new Map<string, SNode[]>(),
-  };
-  readonly sections: { ref: string; role: string; title: string }[] = [];
 
   /** Lays the definitions layer on the facts (set by overrides.ts, so the engine needs no import cycle). */
   static layer?: (file: SnapshotFile) => string;
 
   /** The visibility cut-offs this snapshot's levels use (the file's, else the defaults). */
   readonly #cut: Thresholds;
+  /** How far the page has scrolled, its whole size, and the window's without its scrollbars. */
+  readonly #pageScroll: number[];
 
   constructor(file: SnapshotFile) {
     if (!file || typeof file.html !== 'string') {
@@ -199,9 +292,14 @@ export class Snapshot {
     // The definitions layer on top of the facts (overrides.ts sets the hook); file.html stays raw.
     const facts = file.layer?.overrides?.length && Snapshot.layer ? Snapshot.layer(file) : file.html;
     const html = /<html[\s>]/i.test(facts) ? facts : `<html><body>${facts}</body></html>`;
-    this.doc = linkedom.parseHTML(html).document as unknown as Document;
+    this.doc = parseMarkup(html);
     this.viewport = { x: 0, y: 0, w: file.viewport?.width ?? 1280, h: file.viewport?.height ?? 720 };
     this.hasGeometry = !!this.doc.querySelector(`[${ATTR.box}]`);
+    this.#pageScroll = (
+      this.root.getAttribute(ATTR.pageScroll) ?? `0,0,${this.viewport.w},${this.viewport.h}`
+    )
+      .split(',')
+      .map(Number);
     this.#build();
   }
 
@@ -359,29 +457,33 @@ export class Snapshot {
     const held = heldRead(this.file);
     let i = 0;
     // Refs written by the capture win; generated ones never collide with them.
-    const used = new Set<string>();
-    const given = new Set(
-      [...this.doc.querySelectorAll(`[${ATTR.id}]`)].map((e) => e.getAttribute(ATTR.id)!),
-    );
-    const walk = (el: Element, parent: SNode | undefined, depth: number) => {
+    let given: Set<string> | undefined;
+    const taken = (ref: string) => {
+      given ??= new Set([...this.doc.querySelectorAll(`[${ATTR.id}]`)].map((e) => e.getAttribute(ATTR.id)!));
+      return this.byRef.has(ref) || given.has(ref);
+    };
+    // The document stays as it is while its nodes are made.
+    const known = new Known(this.doc);
+    const within: Within[] = [];
+    const walk = (el: Element, parent: SNode | undefined, depth: number, around: Within) => {
       let ref = el.getAttribute(ATTR.id);
-      if (!ref || used.has(ref)) {
+      if (!ref || this.byRef.has(ref)) {
         ref = `n${i}`;
-        while (used.has(ref) || given.has(ref)) ref = `n${++i}`;
+        while (taken(ref)) ref = `n${++i}`;
         el.setAttribute(ATTR.id, ref);
       }
-      used.add(ref);
       const role = roleOf(el);
+      const at = this.#withinOf(el, around);
       const n: SNode = {
         ref,
         el,
-        tag: el.tagName.toLowerCase(),
+        tag: el.localName.toLowerCase(),
         role,
-        name: nameOf(el, role),
+        name: nameOf(el, role, known),
         // A read held in memory gives the text as drawn (`heldValue` gives its values in full).
-        text: (held?.drawn.get(ref) || contentText(el)).slice(0, held ? undefined : 200),
+        text: (held?.drawn.get(ref) || contentText(el, known)).slice(0, held ? undefined : 200),
         value: controlValue(el),
-        states: statesOf(el, role),
+        states: statesOf(el, role, at, known),
         level: 'visible',
         box: parseBox(el.getAttribute(ATTR.box)),
         fg: parseRgb(el.getAttribute(ATTR.fg)),
@@ -395,16 +497,50 @@ export class Snapshot {
       this.nodes.push(n);
       this.byRef.set(ref, n);
       this.byEl.set(el, n);
-      for (const c of el.children) walk(c, n, depth + 1);
+      if (n.box && el.hasAttribute(ATTR.ownWindow)) at.own = n.box;
+      within.push(at);
+      if (!el.firstElementChild) return;
+      const inside: Within = { ...at };
+      if (n.tag === 'iframe' || n.tag === 'frame') inside.frame = n;
+      if (LANDMARKS.has(role)) inside.landmark = n;
+      const how = n.box && el.getAttribute(ATTR.overflow);
+      if (how) inside.cuts = { node: n, how, out: at.cuts };
+      for (let c: Element | null = el.firstElementChild; c; c = c.nextElementSibling)
+        walk(c, n, depth + 1, inside);
     };
-    walk(this.root, undefined, 0);
-    for (const n of this.nodes) this.#level(n);
-    this.#frameLevels();
+    walk(this.root, undefined, 0, NOTHING_AROUND);
+    this.nodes.forEach((n, k) => {
+      this.#level(n, within[k]!);
+    });
+    this.#frameLevels(within);
     this.#chainReveals();
     this.#modalLevels();
-    this.#sections();
-    this.#labels();
-    this.#indexes();
+    this.#sections(within);
+    this.#labels(known);
+  }
+
+  /** What an element is in, from what its parent is in and what it says itself. */
+  #withinOf(el: Element, around: Within): Within {
+    const tag = el.localName.toLowerCase();
+    const mark = el.getAttribute(ATTR.hidden);
+    const fades = el.getAttribute(ATTR.opacity);
+    const parent = el.parentElement;
+    return {
+      ...around,
+      ...inStatesOf(el, around),
+      never: around.never || HOLDS_NOTHING_SHOWN.has(tag),
+      folded:
+        around.folded ||
+        mark === '1' ||
+        tag === 'option' ||
+        (tag !== 'summary' &&
+          parent?.localName.toLowerCase() === 'details' &&
+          !parent.hasAttribute('open')) ||
+        this.#displayNone(el),
+      unseen: mark === null ? around.unseen : mark !== '0',
+      opacity: fades === null ? around.opacity : around.opacity * Number(fades),
+      clipped: around.clipped || el.hasAttribute(ATTR.clipped),
+    };
   }
 
   // ---------- levels ----------
@@ -470,16 +606,6 @@ export class Snapshot {
     return !p || !this.#visHidden(p);
   }
 
-  /** Opacity multiplied down from the ancestors. */
-  #opacity(el: Element): number {
-    let o = 1;
-    for (let e: Element | null = el; e; e = e.parentElement) {
-      const v = e.getAttribute(ATTR.opacity);
-      if (v !== null) o *= Number(v);
-    }
-    return o;
-  }
-
   /**
    * What a person does to show a hidden container (multi-step reveals): the control that names it (aria-controls on an expand button or a
    * tab), a :hover rule, a tab panel's tab by order, or an expand button just before it.
@@ -543,9 +669,9 @@ export class Snapshot {
     return undefined;
   }
 
-  #level(n: SNode): void {
+  #level(n: SNode, at: Within): void {
     const el = n.el;
-    if (NEVER_SHOWN.has(n.tag) || el.closest('head, pb-head, script, style, template, noscript')) {
+    if (NEVER_SHOWN.has(n.tag) || at.never) {
       n.level = 'hidden';
       return;
     }
@@ -553,7 +679,7 @@ export class Snapshot {
       n.level = 'hidden';
       return;
     }
-    const collapsed = this.#collapsedReveal(n);
+    const collapsed = at.folded ? this.#collapsedReveal(n) : { actions: [], blocked: false };
     const hide = (why: string) => {
       n.level = 'hidden';
       n.why = why;
@@ -563,11 +689,11 @@ export class Snapshot {
       hide(none ? 'display none' : 'visibility hidden');
       return;
     }
-    if (!collapsed.actions.length && this.#visHidden(el)) {
+    if (!collapsed.actions.length && at.unseen) {
       hide('visibility hidden');
       return;
     }
-    if (this.#opacity(el) < this.#cut.opacity) {
+    if (at.opacity < this.#cut.opacity) {
       // Faded out until the mouse is over its area (`.help:hover .tip { opacity: 1 }`): a hover
       // shows it.
       const faded = [n, ...this.ancestors(n)].find(
@@ -582,7 +708,7 @@ export class Snapshot {
       n.reveal = [{ action: 'hover', target: faded.el.getAttribute(ATTR.hoverBy)! }];
       return;
     }
-    if (el.closest(`[${ATTR.clipped}]`)) {
+    if (at.clipped) {
       hide('clipped to nothing');
       return;
     }
@@ -606,9 +732,9 @@ export class Snapshot {
       // Scroll containers from the inside out, then the page.
       let cur: Box = { ...b };
       let opened = false;
-      for (const a of this.ancestors(n)) {
-        const ov = a.el.getAttribute(ATTR.overflow);
-        if (!ov || !a.box) continue;
+      for (let c = at.cuts; c; c = c.out) {
+        const a = c.node as SNode & { box: Box };
+        const ov = c.how;
         if (intersect(cur, a.box)) continue;
         if (ov === 'hidden' || ov === 'clip') {
           // A collapsed panel (zero or small height, clipped) that an expand control opens.
@@ -635,16 +761,12 @@ export class Snapshot {
       }
       // A window of its own the app owns is placed by Windows on the screen: what is inside it is
       // judged against that window, not the app's (a message box centred on the monitor is seen).
-      const own = [n, ...this.ancestors(n)].find((a) => a.el.hasAttribute(ATTR.ownWindow) && a.box)?.box;
+      const own = at.own;
       // A sliver at the edge (under 8 px and under half the element) counts as off screen.
       const seen = intersect(cur, own ?? this.viewport);
       const sl = this.#cut.sliver;
       const sliver = seen && ((seen.h < sl && seen.h < cur.h / 2) || (seen.w < sl && seen.w < cur.w / 2));
-      const [sx, sy, sw, sh, pcw, pch] = (
-        this.root.getAttribute(ATTR.pageScroll) ?? `0,0,${this.viewport.w},${this.viewport.h}`
-      )
-        .split(',')
-        .map(Number);
+      const [sx, sy, sw, sh, pcw, pch] = this.#pageScroll;
       // Above or left of the page's start: no scroll or resize can bring it in.
       if (!opened && !(own && seen) && (cur.x + sx + cur.w <= 0 || cur.y + sy + cur.h <= 0)) {
         // An off-canvas panel slid out of the page: an expand control that names it brings it in.
@@ -681,7 +803,7 @@ export class Snapshot {
           const cover = el.getAttribute(ATTR.cover);
           const c = cover ? this.byRef.get(cover) : undefined;
           // Inert content is seen but takes no clicks: the hit test finds what is behind it.
-          if (el.closest('[inert]') && (!c || c.el.contains(el))) {
+          if (at.inert && (!c || c.el.contains(el))) {
             // visible, not interactive
           } else if (!cover) {
             hide('covered');
@@ -699,10 +821,10 @@ export class Snapshot {
    * dialog, a cover or a scroll in the page around it. Content of a hidden frame is hidden; content
    * of a frame that must be revealed first needs the frame's reveal steps before its own.
    */
-  #frameLevels(): void {
-    for (const n of this.nodes) {
+  #frameLevels(within: Within[]): void {
+    for (const [k, n] of this.nodes.entries()) {
+      const { frame } = within[k]!;
       if (n.level === 'hidden') continue;
-      const frame = this.ancestors(n).find((a) => a.tag === 'iframe' || a.tag === 'frame');
       if (!frame || frame.level === 'visible') continue;
       if (frame.level === 'hidden') {
         n.level = 'hidden';
@@ -755,36 +877,31 @@ export class Snapshot {
 
   // ---------- pre-map: sections ----------
 
-  #sections(): void {
+  #sections(within: Within[]): void {
     let lastHeading = '';
-    for (const n of this.nodes) {
+    const titles = new Map<SNode, string>();
+    const titleOf = (a: SNode): string => {
+      let t = titles.get(a);
+      if (t === undefined)
+        titles.set(
+          a,
+          (t = a.name || norm(a.el.querySelector('h1,h2,h3,h4,h5,h6,legend,caption')?.textContent) || a.role),
+        );
+      return t;
+    };
+    for (const [k, n] of this.nodes.entries()) {
       if (n.role === 'heading' && n.level !== 'hidden') lastHeading = n.name;
-      let title: string | undefined;
-      for (const a of [n, ...this.ancestors(n)]) {
-        if (LANDMARKS.has(a.role) && a !== n) {
-          title =
-            a.name || norm(a.el.querySelector('h1,h2,h3,h4,h5,h6,legend,caption')?.textContent) || a.role;
-          break;
-        }
-      }
-      n.section = title ?? (lastHeading || undefined);
-      if (LANDMARKS.has(n.role)) {
-        const t =
-          n.name || norm(n.el.querySelector('h1,h2,h3,h4,h5,h6,legend,caption')?.textContent) || n.role;
-        this.sections.push({ ref: n.ref, role: n.role, title: t });
-      }
+      const { landmark } = within[k]!;
+      n.section = landmark ? titleOf(landmark) : lastHeading || undefined;
     }
   }
 
   // ---------- pre-map: labels ----------
 
   #ownText(n: SNode): string {
-    return norm(
-      [...n.el.childNodes]
-        .filter((c) => c.nodeType === 3)
-        .map((c) => c.textContent)
-        .join(' '),
-    );
+    const parts: string[] = [];
+    for (let c = n.el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) parts.push((c as Text).data);
+    return parts.length ? norm(parts.join(' ')) : '';
   }
 
   /** Score how likely `cand` labels control `c` (0..1). */
@@ -806,43 +923,51 @@ export class Snapshot {
       const above = cand.box.y + cand.box.h <= c.box.y + 2 && Math.abs(cand.box.x - c.box.x) <= 16;
       const dist = sameRow ? c.box.x - (cand.box.x + cand.box.w) : c.box.y - (cand.box.y + cand.box.h);
       if (!(sameRow && leftOf) && !above) return 0;
-      if (dist > 250 || dist < -2) return 0;
-      score += 0.3 * (1 - dist / 250) + 0.2;
+      if (dist > LABEL_REACH || dist < -2) return 0;
+      score += 0.3 * (1 - dist / LABEL_REACH) + 0.2;
       // A label on the same row, to the left, is the common form layout; it wins over a text
       // above a control further down (the Test App's "Colour" names its combo box, not the slider).
       if (sameRow && leftOf) score += 0.1;
     } else {
       // Without geometry: the nearest text before the control in document order.
       const gap = c.order - cand.order;
-      if (gap <= 0 || gap > 6) return 0;
+      if (gap <= 0 || gap > LABEL_GAP) return 0;
       score += 0.4 - gap * 0.05;
     }
     // 1 is kept for explicit labels; a label found by position scores below it.
     return Math.min(0.99, Math.round(score * 100) / 100);
   }
 
-  #labels(): void {
+  #labels(known: Known): void {
+    const unlabelled: [number, SNode][] = [];
+    for (const [k, c] of this.nodes.entries()) {
+      if (!CONTROLS.has(c.role)) continue;
+      const explicit = explicitLabel(c.el, known);
+      if (explicit) {
+        const labelEl = c.el.closest('label') ?? known.labelsOf(c.el)[0];
+        c.label = { ref: labelEl ? this.byEl.get(labelEl)!.ref : c.ref, score: 1, text: explicit };
+      } else if (!c.el.hasAttribute('aria-label') && !c.el.hasAttribute('aria-labelledby'))
+        unlabelled.push([k, c]);
+    }
+    if (!unlabelled.length) return;
     // Text found only in pixels (OCR) never names a tree control: a menu word read above an editor
     // is not its label.
     const texts = this.nodes.filter(
       (n) =>
         n.level !== 'hidden' && !CONTROLS.has(n.role) && n.role !== 'button' && !n.src && this.#ownText(n),
     );
+    const near = new Bands(texts);
+    const between = new Bands(this.nodes.filter((o) => CONTROLS.has(o.role) || o.role === 'button'));
     const pairs: { c: SNode; t: SNode; s: number }[] = [];
-    for (const c of this.nodes) {
-      if (!CONTROLS.has(c.role)) continue;
-      const explicit = explicitLabel(c.el);
-      if (explicit) {
-        const labelEl =
-          c.el.closest('label') ?? this.doc.querySelector(`label[for="${c.el.getAttribute('id')}"]`);
-        c.label = { ref: labelEl ? this.byEl.get(labelEl)!.ref : c.ref, score: 1, text: explicit };
-        continue;
-      }
-      if (c.el.hasAttribute('aria-label') || c.el.hasAttribute('aria-labelledby')) continue;
-      for (const t of texts) {
+    const isText = new Set(texts);
+    for (const [k, c] of unlabelled) {
+      // Only a text up to LABEL_REACH above it, or the few before it where either has no box, can score.
+      const beside = c.box ? near.at(c.box.y - LABEL_REACH, c.box.y + c.box.h) : [];
+      const before = this.nodes.slice(Math.max(0, k - LABEL_GAP), k).filter((t) => isText.has(t));
+      for (const t of [...new Set([...beside, ...before])].sort((a, b) => a.order - b.order)) {
         if (t.el.contains(c.el)) continue;
         const sc = this.labelScore(c, t);
-        if (sc >= 0.5 && !this.#controlBetween(c, t)) pairs.push({ c, t, s: sc });
+        if (sc >= 0.5 && !this.#controlBetween(c, t, between)) pairs.push({ c, t, s: sc });
       }
     }
     // One label, one control (a classifier run once): the strongest pairs win, so a text that
@@ -860,40 +985,22 @@ export class Snapshot {
   }
 
   /** Another control sits between a label and the control it would name (geometry only). */
-  #controlBetween(c: SNode, t: SNode): boolean {
+  #controlBetween(c: SNode, t: SNode, controls: Bands): boolean {
     if (!c.box || !t.box) return false;
     const top = t.box.y + t.box.h;
     const bottom = c.box.y;
     if (bottom <= top) return false; // same row: nothing between vertically
-    return this.nodes.some(
-      (o) =>
-        o !== c &&
-        o.box &&
-        (CONTROLS.has(o.role) || o.role === 'button') &&
-        o.box.y >= top - 1 &&
-        o.box.y + o.box.h <= bottom + 1 &&
-        o.box.x < c.box!.x + c.box!.w &&
-        o.box.x + o.box.w > c.box!.x - 16,
-    );
-  }
-
-  // ---------- indexes ----------
-
-  #indexes(): void {
-    const add = (m: Map<string, SNode[]>, k: string | undefined, n: SNode) => {
-      if (!k) return;
-      const key = k.toLowerCase();
-      const list = m.get(key);
-      if (list) list.push(n);
-      else m.set(key, [n]);
-    };
-    for (const n of this.nodes) {
-      add(this.index.role, n.role, n);
-      add(this.index.name, n.name, n);
-      add(this.index.text, this.#ownText(n), n);
-      add(this.index.id, n.el.getAttribute('id') ?? undefined, n);
-      add(this.index.section, n.section, n);
-    }
+    return controls
+      .at(top - 1, bottom + 1)
+      .some(
+        (o) =>
+          o !== c &&
+          o.box &&
+          o.box.y >= top - 1 &&
+          o.box.y + o.box.h <= bottom + 1 &&
+          o.box.x < c.box!.x + c.box!.w &&
+          o.box.x + o.box.w > c.box!.x - 16,
+      );
   }
 
   /** Nodes at or above a level: human mode sees visible + reachable. */
