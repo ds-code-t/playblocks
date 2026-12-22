@@ -112,7 +112,9 @@ export function driverSurface(h: DriverSide, finding: Finding, timeout: number):
       // A press on a control the page draws itself goes to its drawing.
       const spot = (x: SNode) => ('pointer' in g && x.press) || x.ref;
       const give = (more?: { untold: boolean }) =>
-        giving([n], spot, ([ref]) => h.driver.act(ref, { ...aimed(g, h.last?.byRef.get(ref)?.spot), ...more }));
+        giving([n], spot, ([ref]) =>
+          h.driver.act(ref, { ...aimed(g, h.last?.byRef.get(ref)?.spot), ...more }),
+        );
       const where = page ? { page } : { app: { key: appOf(h), read: () => h.snap() } };
       wentTo(page ?? appOf(h), n);
       if ('text' in g) await giveText(g.text, { ...where, to: n }, (untold) => give({ untold }));

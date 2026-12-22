@@ -787,8 +787,7 @@ export async function giveGesture(
     const gesture = gestureOf(name, fields, is);
     if (!gesture) return;
     const at = () => ('pointer' in gesture && to.node.press) || to.node.ref;
-    const act = () =>
-      give(m, s, at(), aimed(gesture, to.snap.byRef.get(at())?.spot), to.node, o.signal);
+    const act = () => give(m, s, at(), aimed(gesture, to.snap.byRef.get(at())?.spot), to.node, o.signal);
     try {
       await act();
     } catch (e) {
