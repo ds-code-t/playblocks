@@ -51,6 +51,24 @@ test('every tag a word needs or carries is in the tag library, with words saying
   }
 });
 
+test('only what the browser uses for the person can be added to it or used: a Passkey, or a type that says so', () => {
+  assert.equal(parseSentence('use the "{{keys}}" Passkeys').actions[0].passkey, 'use');
+  assert.equal(parseSentence('add a Passkey to the Browser').actions[0].passkey, 'add');
+  for (const line of ['use the "Ada" Row', 'use the "Pega" Profile', 'add a Button to the Browser'])
+    assert.match(refusal(line)?.message ?? '', /needs the tag usable/, line);
+  // What a reference holds is known only when the step runs, so the type is written.
+  assert.throws(() => parseSentence('use {{keys}}'), /what a step uses is named by its type/);
+  registerCategory('Voucher', { query: 'css=.voucher', tags: ['usable'] } as never);
+  try {
+    // One of the project's own is used its type's way, never as a passkey.
+    const [a] = parseSentence('use the "V1" Voucher').actions;
+    assert.equal(a.passkey, undefined);
+    assert.equal((a.target as { category?: string }).category, 'Voucher');
+  } finally {
+    unregisterCategory('Voucher');
+  }
+});
+
 test('a type carries the tags of the type it is a kind of, and a variant those of its type; each may add', () => {
   registerCategory('Kanban Card', {
     query: 'css=.kcard',

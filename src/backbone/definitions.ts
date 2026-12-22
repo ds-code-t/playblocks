@@ -2402,10 +2402,12 @@ export const WORDS: WordDef[] = [
   verb('add', [puts('ActThing', 'to', 'Thing')], 'flow', {
     about: 'Adds something to a thing, such as a Passkey to the Browser.',
     example: 'add a Passkey to the Browser',
+    needs: 'usable',
   }),
   verb('use', [does('ActThing')], 'flow', {
     about: 'Uses something kept, such as saved Passkeys.',
     example: 'use the "{{keys}}" Passkeys',
+    needs: 'usable',
     tags: ['quiet'],
   }),
   verb(
@@ -2972,7 +2974,7 @@ export const WORDS: WordDef[] = [
         'A file, by its name.',
         'attach a new "notes.txt" File containing "{{notes}}" to the File Upload',
       ],
-      Passkey: ['A passkey of the browser.', 'add a Passkey to the Browser'],
+      Passkey: ['A passkey of the browser.', 'add a Passkey to the Browser', { tags: ['usable'] }],
       Clip: [
         'A picture of part of the page, kept to compare with later.',
         'ensure the "Checkout" Clip is alike',
@@ -3115,6 +3117,7 @@ const TAGS: Definitions['tags'] = {
     about: 'It is a window, or has one: it can be as big as the screen or put away to the taskbar.',
   },
   runnable: { about: 'It runs and comes to an end, well or not (a step, a flow).' },
+  usable: { about: 'It is given to the browser, which uses it for the person (a passkey).' },
   pictured: { about: 'It is kept as a picture or a copy of the page, to compare the page with later.' },
   // ----- what can be asked of a value: a value type carries these
   orderable: {

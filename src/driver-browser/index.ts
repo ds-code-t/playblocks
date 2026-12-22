@@ -13,7 +13,7 @@ export {
 export { PictureBell } from './small.ts';
 export { boxesShowing } from './showing.ts';
 export { inMiddleOf } from './middle.ts';
-export { backendOf } from './refs.ts';
+export { backendOf, documentOf } from './refs.ts';
 export { backendOfFound } from './held.ts';
 export { kept, outside, windowOf } from './session.ts';
 export { paintedOver, type PictureBox, setPictureCover, shot } from './shot.ts';

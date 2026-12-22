@@ -16,8 +16,10 @@
 // the test goes on.
 import type { Page, TestInfo } from '@playwright/test';
 import { currentScope, type Scope } from '../data/index.ts';
+import { documentOf, outside } from '../driver-browser/index.ts';
 import { effectiveSignals, recordEvent, textMatcher } from '../records/index.ts';
 import type { TriggerItem, Triggers } from '../settings/index.ts';
+import { pageFrame } from './capture.ts';
 
 interface State {
   fired: number;
@@ -28,7 +30,7 @@ interface State {
   /** The page loads counted when it last looked (noticed at once, acted on at a safe point). */
   loads?: number;
   url?: string;
-  doc?: number;
+  doc?: string;
   print?: string;
 }
 
@@ -52,17 +54,18 @@ export function triggerTestEnd(ti: TestInfo): void {
 // What the page was when the current phrase began: a trigger first checked at the end of
 // that phrase takes its baseline from here, so the load or URL change the phrase itself caused
 // counts (the first navigation fires a page-load trigger).
-const phraseStart = new WeakMap<object, { doc?: number; url?: string; noPage?: boolean }>();
+const phraseStart = new WeakMap<object, { doc?: string; url?: string; noPage?: boolean }>();
 
-/** Which document a page shows: a new one after every load (its time origin). */
-const docOf = (page: Page | undefined): Promise<number | undefined> =>
-  page && !page.isClosed()
-    ? page.evaluate(() => performance.timeOrigin).catch(() => undefined)
-    : Promise.resolve(undefined);
+/** Which document a page shows, asked from outside: a new one after every load. */
+async function docOf(page: Page | undefined): Promise<string | undefined> {
+  if (!page || page.isClosed()) return undefined;
+  const cdp = await outside(page);
+  return cdp && documentOf(cdp);
+}
 
 /**
  * A phrase begins: note the page's address, and which document it shows when a page-load trigger
- * is in force (one quick page call then; none otherwise).
+ * is in force (one quick call to the browser then; none otherwise).
  */
 export async function notePhraseStart(
   ti: TestInfo | undefined,
@@ -73,7 +76,7 @@ export async function notePhraseStart(
   phraseStart.set(ti, {
     url: page && !page.isClosed() ? page.url() : undefined,
     // No page yet: the first page this phrase opens and loads is a load (and a URL change).
-    ...(!page ? { noPage: true, doc: 0, url: '' } : {}),
+    ...(!page ? { noPage: true, doc: '', url: '' } : {}),
     ...(loads && page ? { doc: await docOf(page) } : {}),
   });
 }
@@ -114,13 +117,21 @@ interface TriggerKit {
   fire: (name: string, item: TriggerItem) => Promise<void>;
 }
 
-const pageFingerprint = (page: Page): Promise<string> =>
-  page
-    .evaluate(() => {
-      const b = document.body;
-      return b ? `${document.title}|${b.innerText.length}|${b.getElementsByTagName('*').length}` : '';
-    })
-    .catch(() => '');
+/**
+ * What the page says and how much is on it, from the frame the steps read (the next phrase finds in
+ * the same one while nothing changed), so a trigger puts nothing into the page. Undefined when the
+ * page cannot be read now.
+ */
+async function pageNow(page: Page | undefined): Promise<{ text: string; print: string } | undefined> {
+  if (!page || page.isClosed()) return undefined;
+  try {
+    const { snap } = await pageFrame(page);
+    const text = snap.nodes.find((n) => n.tag === 'body')?.text ?? '';
+    return { text, print: `${snap.file.meta?.title ?? ''}|${snap.nodes.length}|${text}` };
+  } catch {
+    return undefined;
+  }
+}
 
 /** At a safe point (after a phrase or a step): fire every trigger whose condition holds now. */
 export async function fireTriggersAt(
@@ -167,7 +178,7 @@ export async function fireTriggersAt(
       }
       case 'page load': {
         // Noticed at once (the load event), and read from the page too: Playwright's event can
-        // arrive after the navigation returns, while a new document (its time origin) is there at once.
+        // arrive after the navigation returns, while a new document is there at once.
         const d = await docOf(kit.page);
         const loads = kit.page ? (loadCounts.get(kit.page) ?? 0) : 0;
         holds =
@@ -178,9 +189,10 @@ export async function fireTriggersAt(
         break;
       }
       case 'page change': {
-        const p = kit.page && !kit.page.isClosed() ? await pageFingerprint(kit.page) : '';
-        holds = s.print !== undefined && p !== s.print;
-        s.print = p;
+        const shown = await pageNow(kit.page);
+        if (!shown) break;
+        holds = s.print !== undefined && shown.print !== s.print;
+        s.print = shown.print;
         break;
       }
       case 'every':
@@ -188,14 +200,12 @@ export async function fireTriggersAt(
         s.due = false;
         break;
       case 'signal': {
-        if (point !== 'step' || !item.signal || !kit.page || kit.page.isClosed()) break;
+        if (point !== 'step' || !item.signal) break;
         const { currentSettings } = await import('../settings/index.ts');
         const def = effectiveSignals(currentSettings().signals)[item.signal];
         const pats = def?.on.text ?? [];
         if (!pats.length) break;
-        const text = (await kit.page
-          .evaluate(() => document.body?.innerText ?? '')
-          .catch(() => '')) as string;
+        const text = (await pageNow(kit.page))?.text ?? '';
         holds = pats.some((p) => !!textMatcher(p)(text));
         if (holds)
           recordEvent({

@@ -1892,8 +1892,20 @@ defineBinder('advance', (v) => {
   const b = need(v.b, v, 'how far');
   return { clock: 'forward', ms: isNode(b) ? msOf(b) : Number(slotText(b)) };
 });
-defineBinder('add', () => ({ passkey: 'add' }));
-defineBinder('use', (v) => ({ passkey: 'use', value: nameOf(v.a) }));
+// The browser's own are its Passkeys; a type of the project's that can be used has its own way.
+defineBinder('add', (v) => (typeOf(v.a) === 'Passkey' ? { passkey: 'add' } : el(v.a, v.ctx)));
+defineBinder('use', (v) => {
+  if (typeOf(v.a) === 'Passkey') return { passkey: 'use', value: nameOf(v.a) };
+  const ref = onlyReference(slotText(v.a));
+  if (ref !== undefined)
+    throw cannot(
+      v.node,
+      v.ctx.line,
+      'what a step uses is named by its type',
+      `this may be because it says what was kept and not what it is: use the "{{${ref}}}" Passkeys`,
+    );
+  return el(v.a, v.ctx);
+});
 /** The end step: what ends, how, a reason, what it gives back. */
 function endStep(v: VerbInput, outcome: 'pass' | 'fail' | 'soft', target?: string): Unworded {
   const out: Unworded = { outcome, ...(target ? { endTarget: target } : {}) };

@@ -506,8 +506,8 @@ the step does something
 | `answer` | base: `answer`, s: `answers`° |  | action.put (A=Text, B=Value, link="with"); action.put (A=Text, B=ActThing, link="to") | flow | Answers the page's calls to an address with a value or a status, or answers a prompt. |
 | `stop answering` | base: `stop answering`, s: `stops answering`° |  | action.do (Obj=Text) | flow | Stops answering the page's calls to an address. |
 | `advance` | base: `advance`, s: `advances`° |  | action.put (A=ActThing, B=Value, link="by") | flow | Moves the Clock on by an amount of time. |
-| `add` | base: `add`, s: `adds`° |  | action.put (A=ActThing, B=ActThing, link="to") | flow | Adds something to a thing, such as a Passkey to the Browser. |
-| `use` | base: `use`, s: `uses`° |  | action.do (Obj=ActThing) | flow, quiet | Uses something kept, such as saved Passkeys. |
+| `add` | base: `add`, s: `adds`° |  | action.put (A=ActThing, B=ActThing, link="to") | flow | Adds something to a thing, such as a Passkey to the Browser. Needs the tag usable of what it is said of. |
+| `use` | base: `use`, s: `uses`° |  | action.do (Obj=ActThing) | flow, quiet | Uses something kept, such as saved Passkeys. Needs the tag usable of what it is said of. |
 | `pass the test` | base: `pass the test`, s: `passes the test`° |  | action.put.optional (A=nothing, B=Text, link="with"); action.options (A=nothing, O=EndOpts); action.options.after (A=nothing, B=Text, O=EndOpts, link="with") | flow, quiet | fixed: ends the run Ends the test here, passed: every later step is skipped. A reason goes after `with`. |
 | `soft-fail the test` | base: `soft-fail the test`, s: `soft-fails the test`° |  | action.put.optional (A=nothing, B=Text, link="with"); action.options (A=nothing, O=EndOpts); action.options.after (A=nothing, B=Text, O=EndOpts, link="with") | flow, quiet | fixed: ends the run Ends the test here, failed softly: the run goes on to the next test. |
 | `leave this flow` | base: `leave this flow`, s: `leaves this flow`° |  | action.put.optional (A=nothing, B=Text, link="with"); action.options (A=nothing, O=EndOpts); action.options.after (A=nothing, B=Text, O=EndOpts, link="with") | flow, quiet | fixed: ends the run Ends this flow here, passed, and goes back to what ran it; outside a flow it ends the test. |
@@ -794,7 +794,7 @@ a kind of thing on the page, or in the data
 | `Step` | one: `Step`, many: `Steps`° |  |  | outside, runnable | A named step of the test. |
 | `Service` | one: `Service`, many: `Services`° |  |  | outside | A service call the project defines. |
 | `File` | one: `File`, many: `Files`° |  |  | outside | A file, by its name. |
-| `Passkey` | one: `Passkey`, many: `Passkeys`° |  |  | outside | A passkey of the browser. |
+| `Passkey` | one: `Passkey`, many: `Passkeys`° |  |  | outside, usable | A passkey of the browser. |
 | `Clip` | one: `Clip`, many: `Clips`° |  |  | outside, pictured | A picture of part of the page, kept to compare with later. |
 | `Frozen Page` | one: `Frozen Page`, many: `Frozen Pages`° |  |  | outside, pictured | A copy of the page kept at a moment, to compare with later. |
 | `Record` | one: `Record`, many: `Records`° |  |  | examples, placed | A project's own element type, used by the example sentences. |

@@ -85,7 +85,7 @@ A desktop program by name, with where it is on each system.
 | `textedit` | darwin TextEdit | `open the "textedit" App` |
 | `wordpad` | win32 write.exe | `open the "wordpad" App` |
 
-## Word tags (49)
+## Word tags (50)
 
 A word tag: what the words carrying it have in common, and whether the step menus offer them.
 
@@ -136,6 +136,7 @@ A word tag: what the words carrying it have in common, and whether the step menu
 | `stored` | Found in a value or in stored data, never on a screen. | `npx playblocks grammar.tags` |
 | `timing` | Says when a step acts or checks. | `npx playblocks grammar.tags` |
 | `typeable` | Text can be typed into it, pasted into it and cleared from it (a text box). | `npx playblocks grammar.tags` |
+| `usable` | It is given to the browser, which uses it for the person (a passkey). | `npx playblocks grammar.tags` |
 | `value` | A state of a value on its own, with nothing to compare it with. | `npx playblocks grammar.tags` |
 | `view` | Read off a thing or a value when the step runs (its text, its label, its value, its plain form): what kind of value comes back is known only then. | `npx playblocks grammar.tags` |
 | `where` | Says how long a saved value lasts: where it is kept. | `npx playblocks grammar.tags` |
