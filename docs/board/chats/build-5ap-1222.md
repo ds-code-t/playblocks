@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ap of docs/plan.md: the rest of what pass 5ae found, to completion
 started: 2026-12-22T18:43:47Z
-last seen: 2026-12-22T19:35:18Z
+last seen: 2026-12-22T20:13:39Z
 inbox mark: 2026-12-22T18:43:47Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-22T18:43:47Z
 - 2026-12-22T18:43:52Z claimed step-5ap
 - 2026-12-22T18:56:38Z reading and measuring: the real libraries (Material UI 9.6, Element Plus 2.14, Vuetify 3 and 4, Angular Material 22, Ant Design 6, react-select, PrimeReact 10) bundled and asked 24 lines each, both ways
 - 2026-12-22T19:35:18Z frames in frames done; drop-downs: Vuetify 3 and 4, Element Plus, Material UI, Angular Material, react-select (a press on it had stopped working on main) right in every line asked; next Ant Design with a search, then two of one type, then the tools and a named profile's types
+- 2026-12-22T20:13:39Z drop-downs of the other libraries built, with a guard of eleven shapes; one point left there (a long list chosen from upwards), then two of one type, then the tools and a named profile's types
