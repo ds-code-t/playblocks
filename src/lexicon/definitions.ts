@@ -3,10 +3,10 @@
 // exceptions. Kinds:
 //
 // - comparison modifiers, keyed by the adverb a step writes: small flows returning true or false,
-//   chosen per comparison (`loosely contains "x"`); the default (`numerically`) is
-//   whitespace-normalised and case-sensitive, with numbers compared as numbers; PlayBlocks ships
-//   `loosely` (case not counted) and `precisely` and `literally` (no clean-up of spacing); a profile
-//   can define more or change one;
+//   chosen per comparison (`loosely contains "x"`); the default (`tidily`) is
+//   whitespace-normalised and case-sensitive; PlayBlocks ships `numerically` (both sides read as
+//   numbers), `loosely` (case not counted) and `precisely` and `literally` (no clean-up of spacing);
+//   a profile can define more or change one;
 // - coupling words over values (`containing`, `equaling`, `starting with`, ...), definable per what
 //   they hold (text, a number, a regex), per type, variant and profile;
 // - quantifiers (`every`, `any`, `no`): how the members tally in a check, and what an action acts on;

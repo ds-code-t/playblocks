@@ -1,13 +1,14 @@
 // How a comparing adverb sees text, and the one way text is matched with it: checks of values,
 // page elements, desktop labels and dropdown options all ask here. The adverb in force decides
-// (the default, `numerically`, when none is written); each shipped adverb says how it sees text on
+// (the default, `tidily`, when none is written); each shipped adverb says how it sees text on
 // its definition (`sees`, src/lexicon/definitions.ts):
-//   numerically       whitespace tidied, case kept
+//   tidily            whitespace tidied, case kept
+//   numerically       as tidily; two values the same are the same number
 //   loosely           whitespace tidied, any case
 //   precisely         the text exactly as written
 //   literally         the text exactly as written
 //   alphanumerically  letters and digits only, any case
-//   alphabetically    as numerically, and ordered by its letters
+//   alphabetically    as tidily, and ordered by its letters
 // Whitespace tidied: every run of spaces, tabs, line breaks and unusual spaces becomes one plain
 // space, and the ends are trimmed. The line-break rule: when the expected text has a line break,
 // line breaks are real and must line up (the spaces around them are still tidied); when it has
