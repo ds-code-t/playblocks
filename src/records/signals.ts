@@ -8,6 +8,7 @@
 // a trigger may react to a signal, a signal alone never acts.
 //
 // Pure matching here; the reporter scans and writes `signals.jsonl` (records/evidence.ts).
+import { findInImage } from '../search-core/index.ts';
 import { climbOf, costText, type Heap, type PhraseCost } from '../own/index.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -491,85 +492,6 @@ export function builtinIcon(name: string): Pic | undefined {
   return undefined;
 }
 
-function crop(p: Pic, a: [number, number, number, number]): Pic {
-  const x0 = Math.max(0, Math.floor(a[0]));
-  const y0 = Math.max(0, Math.floor(a[1]));
-  const w = Math.max(1, Math.min(p.width - x0, Math.ceil(a[2])));
-  const h = Math.max(1, Math.min(p.height - y0, Math.ceil(a[3])));
-  const data = new Uint8Array(w * h * 4);
-  for (let r = 0; r < h; r++)
-    data.set(p.data.subarray(((y0 + r) * p.width + x0) * 4, ((y0 + r) * p.width + x0 + w) * 4), r * w * 4);
-  return { width: w, height: h, data };
-}
-
-/** Grey levels of a picture region, scaled to w by h (for correlation). */
-function greyScaled(
-  p: Pic,
-  x: number,
-  y: number,
-  rw: number,
-  rh: number,
-  w: number,
-  h: number,
-): Float64Array {
-  const out = new Float64Array(w * h);
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++) {
-      const sx = Math.min(p.width - 1, Math.floor(x + (i * rw) / w));
-      const sy = Math.min(p.height - 1, Math.floor(y + (j * rh) / h));
-      const k = (sy * p.width + sx) * 4;
-      out[j * w + i] = 0.299 * p.data[k] + 0.587 * p.data[k + 1] + 0.114 * p.data[k + 2];
-    }
-  return out;
-}
-
-/**
- * Find a template in a picture (a patch, usually): normalized correlation at the template's own
- * size over a stride of a quarter of it. Returns the best place when it is at least the likeness.
- */
-function findTemplate(
-  p: Pic,
-  t: Pic,
-  likeness = 0.8,
-): { box: [number, number, number, number]; score: number } | undefined {
-  if (p.width < t.width || p.height < t.height) return undefined;
-  const tg = greyScaled(t, 0, 0, t.width, t.height, t.width, t.height);
-  let tm = 0;
-  for (const v of tg) tm += v;
-  tm /= tg.length;
-  let tv = 0;
-  for (let i = 0; i < tg.length; i++) {
-    tg[i] -= tm;
-    tv += tg[i] * tg[i];
-  }
-  if (!tv) return undefined;
-  const pg = greyScaled(p, 0, 0, p.width, p.height, p.width, p.height);
-  const step = Math.max(1, Math.floor(Math.min(t.width, t.height) / 4));
-  let best: { box: [number, number, number, number]; score: number } | undefined;
-  for (let y = 0; y + t.height <= p.height; y += step)
-    for (let x = 0; x + t.width <= p.width; x += step) {
-      let m = 0;
-      for (let j = 0; j < t.height; j++) {
-        const o = (y + j) * p.width + x;
-        for (let i = 0; i < t.width; i++) m += pg[o + i];
-      }
-      m /= tg.length;
-      let num = 0;
-      let pv = 0;
-      for (let j = 0; j < t.height; j++) {
-        const o = (y + j) * p.width + x;
-        for (let i = 0; i < t.width; i++) {
-          const d = pg[o + i] - m;
-          num += d * tg[j * t.width + i];
-          pv += d * d;
-        }
-      }
-      const sc = pv ? num / Math.sqrt(pv * tv) : 0;
-      if (!best || sc > best.score) best = { box: [x, y, t.width, t.height], score: sc };
-    }
-  return best && best.score >= likeness ? best : undefined;
-}
-
 /** A picture a signal names by its file, from the project's folder. */
 function pictureIn(file: string): Pic | undefined {
   try {
@@ -626,15 +548,14 @@ export function scanPictures(
           ? r.boxes.map((b) => [Math.max(0, b[0] - 16), Math.max(0, b[1] - 16), b[2] + 32, b[3] + 32])
           : [[0, 0, p.width, p.height]];
       for (const a of areas) {
-        const part = a[0] === 0 && a[1] === 0 && a[2] >= p.width && a[3] >= p.height ? p : crop(p, a);
-        const hit = findTemplate(part, t, im.likeness ?? 0.8);
+        const hit = findInImage(p, t, [a], im.likeness ?? 0.8);
         if (hit) {
           out.push({
             sig: name,
             src: 'image',
             st: r.st,
             img: `img:${r.img}`,
-            box: [hit.box[0] + a[0], hit.box[1] + a[1], hit.box[2], hit.box[3]],
+            box: hit.box,
             m: `${im.builtin ?? im.file} (${Math.round(hit.score * 100)}%)`,
             scan,
           });

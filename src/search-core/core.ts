@@ -181,17 +181,104 @@ export function cropImg(p: Img, b: Box): Img {
   return { width: w, height: h, data };
 }
 
-function grey(p: Img): Float64Array {
-  const out = new Float64Array(p.width * p.height);
-  for (let i = 0; i < out.length; i++)
-    out[i] = 0.299 * p.data[i * 4] + 0.587 * p.data[i * 4 + 1] + 0.114 * p.data[i * 4 + 2];
-  return out;
+/** One value a dot: its grey level, or one colour of it. */
+interface Plane {
+  width: number;
+  height: number;
+  v: Float64Array;
+}
+
+function grey(p: Img): Plane {
+  const v = new Float64Array(p.width * p.height);
+  for (let i = 0; i < v.length; i++)
+    v[i] = 0.299 * p.data[i * 4] + 0.587 * p.data[i * 4 + 1] + 0.114 * p.data[i * 4 + 2];
+  return { width: p.width, height: p.height, v };
+}
+
+/** A plane k times smaller each way, each dot the mean of those it stands for. */
+function shrunk(p: Plane, k: number): Plane {
+  if (k === 1) return p;
+  const width = Math.floor(p.width / k);
+  const height = Math.floor(p.height / k);
+  const v = new Float64Array(width * height);
+  for (let y = 0; y < height * k; y++)
+    for (let x = 0; x < width * k; x++)
+      v[Math.floor(y / k) * width + Math.floor(x / k)] += p.v[y * p.width + x] / (k * k);
+  return { width, height, v };
+}
+
+/** The sums over every box from the top left corner, of the values and of their squares. */
+function sumsOf(p: Plane): { at: (y: number, x: number, h: number, w: number) => [number, number] } {
+  const row = p.width + 1;
+  const one = new Float64Array(row * (p.height + 1));
+  const two = new Float64Array(one.length);
+  for (let y = 0; y < p.height; y++) {
+    let a = 0;
+    let b = 0;
+    for (let x = 0; x < p.width; x++) {
+      const d = p.v[y * p.width + x];
+      a += d;
+      b += d * d;
+      one[(y + 1) * row + x + 1] = one[y * row + x + 1] + a;
+      two[(y + 1) * row + x + 1] = two[y * row + x + 1] + b;
+    }
+  }
+  const box = (s: Float64Array, y: number, x: number, h: number, w: number) =>
+    s[(y + h) * row + x + w] - s[y * row + x + w] - s[(y + h) * row + x] + s[y * row + x];
+  return { at: (y, x, h, w) => [box(one, y, x, h, w), box(two, y, x, h, w)] };
+}
+
+/** How alike a template and a place of a plane are, by normalised correlation; a place all of one shade is not. */
+function likenessIn(p: Plane, t: Plane): (x: number, y: number) => number {
+  const n = t.v.length;
+  let mean = 0;
+  for (const d of t.v) mean += d / n;
+  const own = t.v.map((d) => d - mean);
+  let tv = 0;
+  for (const d of own) tv += d * d;
+  const sums = sumsOf(p);
+  return (x, y) => {
+    const [one, two] = sums.at(y, x, t.height, t.width);
+    const pv = two - (one * one) / n;
+    // Under one shade of 256 from its mean, a place shows nothing (and is most of a page).
+    if (pv <= n || !tv) return 0;
+    let num = 0;
+    for (let j = 0; j < t.height; j++) {
+      const o = (y + j) * p.width + x;
+      const r = j * t.width;
+      for (let i = 0; i < t.width; i++) num += p.v[o + i] * own[r + i];
+    }
+    return num / Math.sqrt(pv * tv);
+  };
 }
 
 /**
- * Tier 3 over an image: a template found by normalised correlation, only inside the given regions
- * (never a whole screen unless asked: with no regions, the whole image). Box in the image's pixels.
+ * How alike a template's colours are to a place's, whatever their shade: a red sign is not its grey twin.
+ * A template with no colour asks for none.
  */
+function colourLikeness(img: Img, t: Img, x: number, y: number): number {
+  let own = 0;
+  let there = 0;
+  let both = 0;
+  for (let j = 0; j < t.height; j++)
+    for (let i = 0; i < t.width; i++) {
+      const a = ((y + j) * img.width + x + i) * 4;
+      const b = (j * t.width + i) * 4;
+      // What red and blue have over green: nothing of a grey.
+      for (const c of [0, 2]) {
+        const p = img.data[a + c] - img.data[a + 1];
+        const q = t.data[b + c] - t.data[b + 1];
+        there += p * p;
+        own += q * q;
+        both += p * q;
+      }
+    }
+  const n = t.width * t.height;
+  if (own <= n) return 1;
+  return there <= own / 100 ? 0 : both / Math.sqrt(own * there);
+}
+
+/** The share of two boxes that both cover. */
 function overlap(a: Box, b: Box): number {
   const x = Math.max(a[0], b[0]);
   const y = Math.max(a[1], b[1]);
@@ -202,9 +289,21 @@ function overlap(a: Box, b: Box): number {
   return union > 0 ? inter / union : 0;
 }
 
+/** Hits best first; of those that lie over each other, the best alone. */
+function apart<T extends { box: Box; score: number }>(hits: T[]): T[] {
+  const kept: T[] = [];
+  for (const hit of hits.sort((a, b) => b.score - a.score))
+    if (!kept.some((k) => overlap(k.box, hit.box) > 0.5)) kept.push(hit);
+  return kept;
+}
+
+/** What is looked for first: the template and the picture shrunk so that its short side is 8, by 4 at most. */
+const COARSE = { side: 8, by: 4 };
+
 /**
- * Every place the template matches, best score first. Overlapping hits keep the stronger one.
- * Boxes and scores only.
+ * Every place the template matches, best score first: by its shades and by its colours, the lower of the
+ * two. Every dot is a place it may start at: it is looked for in a shrunk picture first, then beside
+ * each place that may be it. Overlapping hits keep the stronger one. Boxes and scores only.
  */
 export function matchesInImage(
   img: Img,
@@ -212,48 +311,39 @@ export function matchesInImage(
   regions?: Box[],
   likeness = 0.8,
 ): { box: Box; score: number }[] {
+  const { width, height } = template;
   const t = grey(template);
-  let tm = 0;
-  for (const v of t) tm += v;
-  tm /= t.length;
-  let tv = 0;
-  for (let i = 0; i < t.length; i++) {
-    t[i] -= tm;
-    tv += t[i] * t[i];
-  }
-  if (!tv) return [];
+  const k = Math.max(1, Math.min(COARSE.by, Math.floor(Math.min(width, height) / COARSE.side)));
   const found: { box: Box; score: number }[] = [];
   for (const r of regions ?? [[0, 0, img.width, img.height] as Box]) {
     const part = cropImg(img, r);
-    if (part.width < template.width || part.height < template.height) continue;
+    if (part.width < width || part.height < height) continue;
     const g = grey(part);
-    const step = Math.max(1, Math.floor(Math.min(template.width, template.height) / 4));
-    for (let y = 0; y + template.height <= part.height; y += step)
-      for (let x = 0; x + template.width <= part.width; x += step) {
-        let m = 0;
-        for (let j = 0; j < template.height; j++)
-          for (let i = 0; i < template.width; i++) m += g[(y + j) * part.width + x + i];
-        m /= t.length;
-        let num = 0;
-        let pv = 0;
-        for (let j = 0; j < template.height; j++)
-          for (let i = 0; i < template.width; i++) {
-            const d = g[(y + j) * part.width + x + i] - m;
-            num += d * t[j * template.width + i];
-            pv += d * d;
-          }
-        const sc = pv ? num / Math.sqrt(pv * tv) : 0;
-        if (sc >= likeness)
-          found.push({
-            box: [x + Math.max(0, r[0]), y + Math.max(0, r[1]), template.width, template.height],
-            score: sc,
-          });
-      }
+    const alike = likenessIn(g, t);
+    const take = (x: number, y: number) => {
+      const shade = alike(x, y);
+      if (shade < likeness) return;
+      const score = Math.min(shade, colourLikeness(part, template, x, y));
+      if (score >= likeness)
+        found.push({ box: [x + Math.max(0, r[0]), y + Math.max(0, r[1]), width, height], score });
+    };
+    const small = shrunk(g, k);
+    const sign = shrunk(t, k);
+    const near = likenessIn(small, sign);
+    const maybe: { box: Box; score: number }[] = [];
+    for (let y = 0; y + sign.height <= small.height; y++)
+      for (let x = 0; x + sign.width <= small.width; x++)
+        if (k === 1) take(x, y);
+        else {
+          // Half a dot of the shrunk picture off, the same thing is somewhat less like itself.
+          const score = near(x, y);
+          if (score >= likeness - 0.3) maybe.push({ box: [x * k, y * k, width, height], score });
+        }
+    for (const { box } of apart(maybe))
+      for (let y = Math.max(0, box[1] - k); y <= Math.min(part.height - height, box[1] + k); y++)
+        for (let x = Math.max(0, box[0] - k); x <= Math.min(part.width - width, box[0] + k); x++) take(x, y);
   }
-  found.sort((a, b) => b.score - a.score);
-  const kept: { box: Box; score: number }[] = [];
-  for (const hit of found) if (!kept.some((k) => overlap(k.box, hit.box) > 0.5)) kept.push(hit);
-  return kept;
+  return apart(found);
 }
 
 /**

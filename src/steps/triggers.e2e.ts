@@ -29,15 +29,28 @@ Element.prototype.getElementsByTagName = function (n) { window.__reads.push('get
 /** A page that logs, asks a server that fails, draws an icon, says a word and goes blank, each at a button. */
 const SHOP = `<!doctype html><html><body><main><button>Nothing</button>
 <button onclick="console.log('price')">Log</button><button onclick="fetch('/stock').catch(() => 0)">Ask</button>
-<button onclick="p.innerHTML = '<svg width=16 height=16><circle cx=8 cy=8 r=8 fill=#d32f2f /><path d='M4 4L12 12M12 4L4 12' stroke=white stroke-width=2 /></svg>'">Cross</button>
+<button onclick="p.innerHTML = '<svg width=16 height=16><circle cx=8 cy=8 r=8 fill=#d32f2f /><path d=M4,4L12,12M12,4L4,12 stroke=white stroke-width=2 /></svg>'">Cross</button>
 <button onclick="p.textContent = 'Stock is low'">Low</button>
 <button onclick="document.body.innerHTML = ''">Empty</button><p id="p"></p></main></body></html>`;
 
+/** One signal of each kind, and three of the same text that differ in where they count. */
+const SIGNALS = {
+  'new-price': { about: 'x', on: { log: { source: 'console', text: '"price"' } } },
+  refused: { about: 'x', on: { log: { source: 'net', status: '>=500' } } },
+  told: { about: 'x', on: { log: { kind: 'log', text: '"told"' } } },
+  empty: { about: 'x', on: { blank: 0.99995 } },
+  cross: { about: 'x', on: { image: { builtin: 'red-cross' } } },
+  'low-here': { about: 'x', on: { text: ["'stock is low'"] }, where: { url: '/basket' } },
+  'low-there': { about: 'x', on: { text: ["'stock is low'"] }, where: { url: '/orders' } },
+  'low-now': { about: 'x', on: { text: ["'stock is low'"] }, where: { step: '"Low"' } },
+};
+
 const SPEC = `import { writeFileSync } from 'node:fs';
-import { pb, profile, test, trackedValues } from 'playblocks';
+import { pb, test, trackedValues } from 'playblocks';
 
 const PAGE = ${JSON.stringify(PAGE)};
 const SHOP = ${JSON.stringify(SHOP)};
+const SIGNALS = ${JSON.stringify(Object.keys(SIGNALS))};
 const count = (key) => trackedValues(key).length;
 
 test('triggers', async ({ page }) => {
@@ -62,28 +75,16 @@ test('triggers', async ({ page }) => {
   writeFileSync('seen.json', JSON.stringify(seen));
 });
 
-const SIGNALS = {
-  'new-price': { about: 'x', on: { log: { source: 'console', text: '"price"' } } },
-  refused: { about: 'x', on: { log: { source: 'net', status: '>=500' } } },
-  told: { about: 'x', on: { log: { kind: 'log', text: '"told"' } } },
-  empty: { about: 'x', on: { blank: 0.99995 } },
-  cross: { about: 'x', on: { image: { builtin: 'red-cross' } } },
-  'low-here': { about: 'x', on: { text: ["'low'"] }, where: { url: '/basket' } },
-  'low-there': { about: 'x', on: { text: ["'low'"] }, where: { url: '/orders' } },
-  'low-now': { about: 'x', on: { text: ["'low'"] }, where: { step: '"Low"' } },
-};
-
 test('signals', async ({ page }) => {
   await page.route('https://basket.test/**', (r) =>
     r.fulfill(r.request().url().endsWith('/stock') ? { status: 503 } : { contentType: 'text/html', body: SHOP }));
-  const names = Object.keys(SIGNALS);
+  const names = SIGNALS;
   const seen = {};
   const step = async (line) => {
     const before = names.map(count);
     await pb(line);
     seen[line] = names.filter((n, i) => count(n) > before[i]);
   };
-  profile({ signals: SIGNALS });
   for (const n of names) await pb('whenever the "' + n + '" signal shows, track "x" under "' + n + '"');
   await pb('whenever the "nobody-knows" signal shows, track "x" under "nobody"', async () => {
     for (const line of [
@@ -111,6 +112,7 @@ test('a page load, a page change, a signal and each phrase fire their rows, and 
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'profiles/default/profile.ts': `import { profile } from 'playblocks';\nexport default profile({ signals: ${JSON.stringify(SIGNALS)} });\n`,
     'triggers.spec.ts': SPEC,
   });
   await runTests(dir, {});
@@ -124,4 +126,18 @@ test('a page load, a page change, a signal and each phrase fire their rows, and 
   const phrases = JSON.parse(readFileSync(join(dir, 'phrases.json'), 'utf8'));
   const each = ['1 of 2: click the "Nothing" Button', '2 of 2: click the "Add" Button'];
   assert.deepEqual(phrases, { starts: each, ends: each });
+  // Every kind a signal is told by: a log's line (once for each), a text where it counts, a picture, a blank screen.
+  const signals = JSON.parse(readFileSync(join(dir, 'signals.json'), 'utf8')) as Record<string, string[]>;
+  assert.deepEqual(Object.values(signals), [
+    [],
+    [],
+    ['new-price'],
+    [],
+    ['refused'],
+    ['told'],
+    ['cross'],
+    ['low-here', 'low-now'],
+    ['low-here'],
+    ['empty'],
+  ]);
 });

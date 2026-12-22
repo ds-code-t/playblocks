@@ -89,3 +89,37 @@ test('a closer template scores higher, and a miss is absent', () => {
   assert.ok(hits[0]!.score > hits[1]!.score);
   assert.equal(findInImage(img, exact, [[0, 0, 4, 4]]), undefined);
 });
+
+test('a template is found wherever it stands, a large one too, and not where its colour is another', () => {
+  const canvas = () => ({ width: 200, height: 120, data: new Uint8Array(200 * 120 * 4).fill(255) });
+  /** A disc with a white bar across it, `size` dots wide. */
+  const sign = (size: number, colour: number[]) => {
+    const p = { width: size, height: size, data: new Uint8Array(size * size * 4).fill(255) };
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++)
+        if (Math.hypot(x - size / 2, y - size / 2) < size / 2 && Math.abs(y - size / 2) > size / 8)
+          p.data.set(colour, (y * size + x) * 4);
+    return p;
+  };
+  const put = (on: ReturnType<typeof canvas>, p: ReturnType<typeof sign>, ox: number, oy: number) => {
+    for (let y = 0; y < p.height; y++)
+      on.data.set(p.data.subarray(y * p.width * 4, (y + 1) * p.width * 4), ((y + oy) * on.width + ox) * 4);
+    return on;
+  };
+  const red = [211, 47, 47];
+  for (const size of [16, 50])
+    for (const [x, y] of [
+      [0, 0],
+      [33, 21],
+      [91, 47],
+      [150, 70],
+    ])
+      assert.deepEqual(
+        findInImage(put(canvas(), sign(size, red), x, y), sign(size, red))?.box,
+        [x, y, size, size],
+        `${size} at ${x},${y}`,
+      );
+  // Of the same shade of grey: 0.299 of 211 and the rest of 47.
+  const twin = put(canvas(), sign(16, [96, 96, 96]), 33, 21);
+  assert.equal(findInImage(twin, sign(16, red)), undefined);
+});

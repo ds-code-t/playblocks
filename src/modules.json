@@ -91,7 +91,7 @@
   },
   "records": {
     "side": "library",
-    "deps": ["registry", "data", "template", "select", "paths", "snapshot", "own", "lexicon"],
+    "deps": ["search-core", "registry", "data", "template", "select", "paths", "snapshot", "own", "lexicon"],
     "shared": {
       "about": "A run record: how it is written and read, the run a reference leads to (`runOf`), the name that leads to a run (`ptrOf`), the words a person read on its pages (`readScreen`), and its short name, `r` and four characters (`runPointer`). They come from the end of Playwright's test id: its start is the file's, the same for every test in it.",
       "copies": ["test.id.slice(0,", "test_id.slice(0,", "testId.slice(0,", "test?.id ?? '').slice(0,"]
