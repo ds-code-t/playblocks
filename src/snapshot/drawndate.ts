@@ -31,7 +31,7 @@ export function partKinds(parts: readonly NumberPart[]): string[] | undefined {
 }
 
 /** A field drawn in parts, as the browser's own kinds of input tell theirs. */
-export interface DrawnDate {
+interface DrawnDate {
   kind: 'date' | 'datetime-local' | 'month' | 'time';
   /** What it holds, as such an input does (`2026-12-24T09:30`): '' while a part is empty. None where it holds two dates. */
   value?: string;
