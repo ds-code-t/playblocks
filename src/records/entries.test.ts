@@ -147,3 +147,61 @@ test('the page and the picture at the failure are of the step that stopped the t
   );
   assert.deepEqual(failure([]), [undefined, undefined, undefined]);
 });
+
+test('what a step did is under that step: of two written alike the one that ran then, and a step of a hook too', () => {
+  const pay = 'click the "Pay" Button';
+  const hook = 'Before Hooks > beforeEach hook';
+  const steps = [
+    { title: pay, path: `${hook} > ${pay}`, start: 1010 },
+    { title: pay, path: pay, start: 1200 },
+    { title: 'twice', path: 'twice', start: 1400 },
+    { title: pay, path: `twice > ${pay}`, start: 1410 },
+    { title: pay, path: `twice > ${pay}`, start: 1600 },
+    { title: pay, path: pay, start: 1800 },
+  ].map((s) => ({ ...s, ms: 100, ok: true }));
+  const did = (step: string, at: number) => ({ type: 'phrase', step, at, phrase: 'x' });
+  const { entries } = buildEntries(
+    {
+      title: 'pays',
+      status: 'passed',
+      startedAt: 1000,
+      ms: 900,
+      steps,
+      errors: [],
+      events: [
+        // The worker's path of a hook's step leaves the hook out.
+        ...[did(pay, 1050), did(pay, 1250), did(`twice > ${pay}`, 1450), did(`twice > ${pay}`, 1650)],
+        // What comes after a step's end is still its own, until the next one written alike starts.
+        ...[did(pay, 1390), did(pay, 1850), did('twice', 1590), did(`${pay} > a part`, 1860)],
+        ...[did(hook, 1005), did('', 1950)],
+      ],
+    },
+    new Templates(),
+  );
+  const under = entries.filter((e) => e.k === 'phrase').sort((a, b) => a.t - b.t);
+  assert.deepEqual(
+    under.map((e) => [e.t, e.st]),
+    [
+      ...[
+        [5, undefined],
+        [50, 1],
+        [250, 2],
+        [390, 2],
+        [450, 4],
+        [590, 3],
+        [650, 5],
+      ],
+      ...[
+        [850, 6],
+        [860, 6],
+        [950, undefined],
+      ],
+    ],
+  );
+  // The steps under another stand under it.
+  const outer = entries.find((e) => e.st === 3)!.id;
+  assert.deepEqual(
+    entries.filter((e) => e.k === 'step' && e.p === outer).map((e) => e.st),
+    [4, 5],
+  );
+});

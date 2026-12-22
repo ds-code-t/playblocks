@@ -203,6 +203,46 @@ interface BuildInput {
 }
 
 /**
+ * The step a recorded path names. Several steps may be written alike (a line twice, a loop): the path is
+ * of the last of them that had started by then. The path of what a step of a hook or a fixture did
+ * leaves the hook out, and the step's own does not, so such a step goes by every end of its path.
+ */
+function stepFinder() {
+  const named = new Map<string, Entry[]>();
+  const alone: [path: string, step: Entry][] = [];
+  const startedBy = (steps: Entry[], t: number) => steps.findLast((e) => e.t <= t) ?? steps[0];
+  return {
+    /** The steps come in the order they started. */
+    add(path: string, step: Entry): void {
+      alone.push([path, step]);
+      let name = path;
+      for (;;) {
+        const list = named.get(name);
+        if (list) list.push(step);
+        else named.set(name, [step]);
+        const k = /^(Before|After) Hooks > /.test(path) ? name.indexOf(' > ') : -1;
+        if (k < 0) return;
+        name = name.slice(k + 3);
+      }
+    },
+    /** The step itself, else the innermost around what is told. */
+    at(path: string | undefined, t: number): Entry | undefined {
+      if (!path) return undefined;
+      for (let p = path; p; p = p.slice(0, Math.max(0, p.lastIndexOf(' > ')))) {
+        const steps = named.get(p);
+        if (steps) return startedBy(steps, t);
+      }
+      const within = alone.filter(([p]) => path.endsWith(p));
+      const longest = Math.max(...within.map(([p]) => p.length));
+      return startedBy(
+        within.filter(([p]) => p.length === longest).map(([, e]) => e),
+        t,
+      );
+    },
+  };
+}
+
+/**
  * Build one attempt's entries from what the worker recorded: the test, its steps (blocks and
  * flows are steps too), and inside them phrases, saves, calls, logs, shots, errors and the
  * browser's own events (with src), in time order.
@@ -240,23 +280,12 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
   };
   entries.push(test);
   // Steps: nested by their title path (a > b > c); the index counts top-level and nested alike.
-  const byPath = new Map<string, Entry>();
-  const stepOf = (path: string | undefined): Entry | undefined => {
-    if (!path) return undefined;
-    let best: Entry | undefined;
-    let len = -1;
-    for (const [p, e] of byPath)
-      if ((path === p || path.endsWith(p) || path.startsWith(`${p} > `)) && p.length > len) {
-        best = e;
-        len = p.length;
-      }
-    return best;
-  };
+  const stepOf = stepFinder();
   const sorted = [...b.steps].sort((x, y) => x.start - y.start);
   let st = 0;
   for (const s of sorted) {
     const parentPath = s.path.includes(' > ') ? s.path.slice(0, s.path.lastIndexOf(' > ')) : undefined;
-    const parent = stepOf(parentPath) ?? test;
+    const parent = stepOf.at(parentPath, s.start - t0) ?? test;
     const e: Entry = {
       id: ++id,
       t: Math.max(0, s.start - t0),
@@ -269,7 +298,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
       ...(s.id ? { key: s.id } : {}),
     };
     entries.push(e);
-    byPath.set(s.path, e);
+    stepOf.add(s.path, e);
   }
   // The step that stopped the test: the last to start, when it failed. What is kept once the body has
   // ended is of it; where a hook's step ran after it, it is of no step.
@@ -279,7 +308,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
   for (const ev of b.events) {
     const at = typeof ev.at === 'number' ? ev.at : t0;
     const atFailure = !ev.step && AT_FAILURE.test(String(ev.name ?? '')) ? stopped : undefined;
-    const parent = stepOf(ev.step as string | undefined) ?? atFailure ?? test;
+    const parent = stepOf.at(ev.step as string | undefined, at - t0) ?? atFailure ?? test;
     const base = { t: Math.max(0, at - t0), p: parent.id, ...(parent.st ? { st: parent.st } : {}) };
     const type = String(ev.type);
     if (type === 'deep') {
@@ -498,7 +527,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
     const kind = String(w.kind ?? w.type ?? 'event');
     // The input track: the pointer's path, presses, the wheel, clicks and keys, with their times.
     if (kind === 'input') {
-      const parent = stepOf(w.step as string | undefined) ?? test;
+      const parent = stepOf.at(w.step as string | undefined, at - t0) ?? test;
       const pts = Array.isArray(w.pts) ? (w.pts as [number, number, number][]) : undefined;
       const sub = String(w.sub ?? 'input');
       rows.push({
@@ -532,7 +561,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           : /ws|socket/.test(kind)
             ? 'ws'
             : 'dom';
-    const parent = stepOf(w.step as string | undefined) ?? test;
+    const parent = stepOf.at(w.step as string | undefined, at - t0) ?? test;
     // A request's links: the element that named its address, at every density; who started it
     // (its async stack: the step's input, or the background), at the density dense.
     const link = src === 'net' && w.sub === 'request' && w.url ? b.linkOf?.(String(w.url), at) : undefined;
