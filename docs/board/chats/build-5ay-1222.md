@@ -1,0 +1,10 @@
+# Chat "build-5ay-1222"
+
+status: active
+purpose: Take step 5ay of docs/plan.md, urgent: both sides of a check, and what follows a browser, in their own place, to completion
+started: 2026-12-22T21:26:19Z
+last seen: 2026-12-22T21:26:19Z
+inbox mark: 2026-12-22T21:26:19Z
+
+## Log
+- 2026-12-22T21:26:19Z started: Take step 5ay of docs/plan.md, urgent: both sides of a check, and what follows a browser, in their own place, to completion
