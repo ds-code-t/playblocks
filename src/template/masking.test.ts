@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { maskBegun, maskWhole } from './masking.ts';
+import { holdsValue, maskAll, maskBegun, maskWhole } from './masking.ts';
 
 const HARD = `P&s"7<w 0>r'd\\é/€`;
 const html = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -46,4 +46,46 @@ test('how a value begins is masked, as many of its letters as stand there', () =
   const t0 = performance.now();
   assert.equal(begun(`${'word '.repeat(50_000)}${token.slice(0, 9000)} end`, token).slice(-10), '****** end');
   assert.ok(performance.now() - t0 < 1000);
+});
+
+test('white space in a value is any white space, as a page shows it and a file writes it', () => {
+  const value = 'two  spaces\tand a line\nbreak';
+  for (const text of [
+    value,
+    'two spaces and a line break',
+    'two\u00a0 spaces and a line break',
+    'two&nbsp; spaces and a line&#10;break',
+    'two%20%20spaces%09and%20a%20line%0Abreak',
+    'two++spaces+and+a+line+break',
+    JSON.stringify(value).slice(1, -1),
+    JSON.stringify(JSON.stringify(value)).slice(3, -3),
+  ]) {
+    assert.equal(maskWhole(`a ${text} b`, { value, anyCase: false }), 'a ****** b', text);
+    assert.ok(holdsValue(text, { value, anyCase: false }), text);
+  }
+  assert.equal(maskWhole('twospaces', { value: 'two spaces', anyCase: false }), 'twospaces');
+  assert.equal(maskBegun('for two spa!', { value, anyCase: false, least: 3 }), 'for ******!');
+});
+
+test('a value a tag cuts in two is masked, and the tag stays', () => {
+  const m = { value: 'Sekret-W9x', anyCase: false };
+  assert.equal(maskWhole('<p>Sek<b class="x">ret</b>-W9x!</p>', m), '<p>******<b class="x"></b>!</p>');
+  assert.equal(maskWhole('<p>Sek<b>rat</b>-W9x</p>', m), '<p>Sek<b>rat</b>-W9x</p>');
+  assert.equal(maskWhole('a < b Sekret-W9x > c', m), 'a < b ****** > c');
+  assert.equal(
+    maskWhole('<i>P&amp;s<b>"7&lt;w</b> 0&gt;r\'d\\é/€</i>', { value: HARD, anyCase: false }),
+    '<i>******<b></b></i>',
+  );
+  assert.equal(maskBegun('<li><b>Sek</b>r</li>', { ...m, least: 3 }), '<li><b>******</b></li>');
+  assert.equal(maskBegun('<li>S<b>ek</b>r</li>', { ...m, least: 3 }), '<li>******<b></b></li>');
+  assert.equal(
+    maskAll('<i>Sek<b>ret-W9x</b></i> <i>Sek</i> Sekret-W9x', [m], [{ ...m, least: 3 }]),
+    '<i>******<b></b></i> <i>******</i> ******',
+  );
+  // A page of some megabytes costs little, whatever is masked in it.
+  const page = '<li class="row"><span>Some words of a row</span></li>\n'.repeat(40_000);
+  const values = Array.from({ length: 20 }, (_, i) => ({ value: `Secret-${i}-value`, anyCase: false }));
+  const t0 = performance.now();
+  assert.equal(maskAll(page, values, []), page);
+  assert.ok(performance.now() - t0 < 1000, `${performance.now() - t0} ms`);
 });

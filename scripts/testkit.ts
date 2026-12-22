@@ -21,7 +21,9 @@ import { createHash } from 'node:crypto';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { readHost, stopHost } from '../src/agent/client.ts';
+import { unzipEntries } from '../src/records/tracelog.ts';
 
 export const REPO = resolve(import.meta.dirname, '..');
 
@@ -256,6 +258,31 @@ export function buildTestApps(dir: string): string[] {
     built.push(exe);
   }
   return built;
+}
+
+/**
+ * Every file a run left in a project, by its path, with its text: what is packed is opened (a `.gz`,
+ * each entry of a zip, the data inside Playwright's HTML report). A picture has only its name, and the
+ * specs themselves are left out.
+ */
+export function filesLeft(dir: string, root = dir): [string, string][] {
+  const packed = (name: string, zip: Buffer) =>
+    [...unzipEntries(zip, () => true)].map(([entry, data]): [string, string] => [
+      `${name}!${entry}`,
+      data.toString('utf8'),
+    ]);
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e): [string, string][] => {
+    const p = join(dir, e.name);
+    const name = relative(root, p).replaceAll('\\', '/');
+    if (e.name === 'node_modules' || e.name.endsWith('.spec.ts')) return [];
+    if (e.isDirectory()) return filesLeft(p, root);
+    if (/\.(png|jpe?g|webm)$/.test(e.name)) return [[name, '']];
+    const bytes = readFileSync(p);
+    if (e.name.endsWith('.zip')) return [[name, ''], ...packed(name, bytes)];
+    const text = (e.name.endsWith('.gz') ? gunzipSync(bytes) : bytes).toString('utf8');
+    const data = /data:application\/zip;base64,([\w+/=]+)/.exec(text)?.[1];
+    return [[name, text], ...(data ? packed(name, Buffer.from(data, 'base64')) : [])];
+  });
 }
 
 /** A folder's text files by relative path (with /), leaving out dependencies, results and dot files. */

@@ -145,6 +145,29 @@ function readAs(r: Reading): Pick<StepAction, 'readAs'> {
   return found.length ? { readAs: found } : {};
 }
 
+/**
+ * The values a line itself says are secrets, wherever one may stand in it (a description, a context, a
+ * loop, a condition, a whenever line's step): what it reads through `mask`, and what it keeps secret.
+ */
+export function secretsSaid(reading: Reading): string[] {
+  const found: string[] = [];
+  const say = (r: Reading | undefined) => {
+    const text = slotText(r);
+    if (text) found.push(text);
+  };
+  const look = (x: unknown): void => {
+    if (Array.isArray(x)) x.forEach(look);
+    if (!isNode(x)) return;
+    if (typesOf(x).includes('mask')) say(x.of as Reading | undefined);
+    // A name written in front of the type (`the Link "href" mask attribute`) is masked with it.
+    if (idOf(x) === 'part' && str(x.type) === 'mask') say(x.name as Reading | undefined);
+    if (many(x.options).includes('kept secret')) say(x.a as Reading | undefined);
+    Object.values(x).forEach(look);
+  };
+  look(reading);
+  return found;
+}
+
 /** `immediately`, wherever it stands in a phrase: the phrase looks once, now, and waits for nothing. */
 function looksOnce(r: Reading, c: BindCtx): Pick<StepAction, 'once'> {
   const says = (x: unknown): boolean =>

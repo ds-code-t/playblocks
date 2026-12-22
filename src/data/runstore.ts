@@ -58,6 +58,29 @@ interface RunStoreData {
   meta?: Record<string, ValueMeta>;
   /** Ordered linked maps' entry keys, aligned with their history. */
   linked?: Record<string, string[]>;
+  /** The secrets in what is saved: a worker that reads the store knows them for what they are. */
+  secrets?: string[];
+}
+
+// Which secrets a value holds, and being told of one: the template module hands both in, which data
+// cannot import.
+let secretsIn: (value: unknown) => string[] = () => [];
+let tellSecret: (value: string) => void = () => {};
+export function useStoredSecrets(inside: typeof secretsIn, tell: typeof tellSecret): void {
+  secretsIn = inside;
+  tellSecret = tell;
+}
+
+/** Note the secrets in what goes into the run store beside it. */
+export function noteStoredSecrets(d: RunStoreData, value: unknown): void {
+  const found = secretsIn(value);
+  if (found.length) d.secrets = [...new Set([...(d.secrets ?? []), ...found])];
+}
+
+/** What a worker just read of the run store: its secrets are secrets here too. */
+function known(d: RunStoreData): RunStoreData {
+  for (const s of d.secrets ?? []) tellSecret(s);
+  return d;
 }
 
 /** Where the run store lives: the results folder (PLAYBLOCKS_RESULTS_DIR), in .run-store. */
@@ -94,7 +117,7 @@ export function readRunStore(): RunStoreData {
   if (r) {
     // Reads are kept a quarter second (a step reads many names at once); own writes drop the copy.
     if (remoteCache && Date.now() - remoteCache.at < 250) return remoteCache.data;
-    const data = (mapCall(r, { op: 'read' }) ?? { values: {}, history: {} }) as RunStoreData;
+    const data = known((mapCall(r, { op: 'read' }) ?? { values: {}, history: {} }) as RunStoreData);
     remoteCache = { at: Date.now(), data };
     return data;
   }
@@ -102,7 +125,7 @@ export function readRunStore(): RunStoreData {
   if (!existsSync(file)) return { values: {}, history: {} };
   const mtime = statSync(file).mtimeMs;
   if (cache && cache.file === file && cache.mtime === mtime) return cache.data;
-  const data = unpack(JSON.parse(readFileSync(file, 'utf8')) as RunStoreData);
+  const data = known(unpack(JSON.parse(readFileSync(file, 'utf8')) as RunStoreData));
   cache = { file, mtime, data };
   return data;
 }
@@ -188,6 +211,7 @@ export function saveToRun(path: string, value: unknown, opts: SaveOptions = {}):
     d.history = Object.fromEntries(s.history);
     d.meta = Object.fromEntries(s.meta);
     if (s.linked.size) d.linked = Object.fromEntries(s.linked);
+    noteStoredSecrets(d, kept);
     if (opts.mark) d.marks = { ...(d.marks ?? {}), [path]: { ...(d.marks?.[path] ?? {}), ...opts.mark } };
   });
   return kept;

@@ -101,7 +101,7 @@ useHandingOn({
     if (typeof used !== 'string' || typeof out !== 'string') return out;
     const tagged = typeof v === 'string' && taggedSpans(v).some((s) => s.tag === 'mask');
     // A secret filled in before it is read has no tag any more; the mask map knows it.
-    if (!tagged && (out === used || maskText(used) !== '******')) return out;
+    if (!tagged && (out === used || maskText(used).trim() !== '******')) return out;
     const sealed = convertDataType(out, 'mask');
     return tagged ? sealed : out;
   },

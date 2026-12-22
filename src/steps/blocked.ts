@@ -16,10 +16,11 @@ export function dialogAnswerOf(
   const sentence = (item as { step?: string }).step;
   if (typeof sentence !== 'string') return undefined;
   try {
-    const actions = parseSentence(sentence).actions;
+    const plan = parseSentence(sentence);
+    const { actions } = plan;
     const a = actions.length === 1 ? actions[0] : undefined;
     if (!a?.dialog) return undefined;
-    maskLine(sentence, a);
+    maskLine(sentence, plan);
     return {
       action: a.dialog,
       ...(a.value !== undefined ? { text: textReadAs(a, a.value, String(resolve(a.value))) } : {}),

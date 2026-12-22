@@ -3,14 +3,18 @@ import { traceWaitLogs } from './tracelog.ts';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
+  closeSync,
   copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { hostname, platform, release, userInfo } from 'node:os';
@@ -116,6 +120,17 @@ interface AttemptState {
   steps: StepRecord[];
   /** Every Playwright call (pw:api steps), plain code included. */
   pw?: { at: number; title: string; ms: number; loc?: string; err?: string; step?: string }[];
+  /** How much of its worker's events was read for secrets while it runs. */
+  read?: number;
+}
+
+/** A word of an address as it was before it was written into one. */
+function decoded(word: string): string {
+  try {
+    return word.includes('%') ? decodeURIComponent(word) : word;
+  } catch {
+    return word;
+  }
 }
 
 /** Playwright calls that act on the page, kept wherever they happen. */
@@ -128,6 +143,7 @@ export default class PlayBlocksReporter implements Reporter {
   #launch!: LaunchRecord;
   #dir = '';
   #root = '';
+  #shared: string[] = [];
   readonly #specText = new Map<string, string>();
   readonly #attempts = new Map<TestResult, AttemptState>();
   readonly #secretHashes = new Set<string>();
@@ -168,11 +184,17 @@ export default class PlayBlocksReporter implements Reporter {
     const hashes = this.#secretHashes;
     const walk = (v: unknown): unknown => {
       if (typeof v === 'string') {
-        let s = maskText(v);
-        if (hashes.size) {
-          s = s.replace(WORD, (tok) => (hashes.has(hashSecret(tok)) ? '******' : tok));
-        }
-        return s;
+        const s = maskText(v);
+        if (!hashes.size) return s;
+        const known = (word: string) => hashes.has(hashSecret(word)) || hashes.has(hashSecret(decoded(word)));
+        // A word, or a part of an address in it (`?token=…&page=2`).
+        return s.replace(WORD, (word) =>
+          known(word)
+            ? '******'
+            : /[&?#/:@]/.test(word)
+              ? word.replace(/[^&?#/:@]{3,}/g, (part) => (known(part) ? '******' : part))
+              : word,
+        );
       }
       if (Array.isArray(v)) return v.map(walk);
       if (v && typeof v === 'object')
@@ -180,6 +202,47 @@ export default class PlayBlocksReporter implements Reporter {
       return v;
     };
     return walk(value) as T;
+  }
+
+  /**
+   * A step as every report shows it, without its secrets: Playwright titles its own calls with what
+   * they were given (an address, an option's name), and its errors quote it.
+   */
+  #maskStep(step: TestStep): void {
+    // The reports read these from the one step object; Playwright's types name only some of them.
+    const told = step as { title: string; subtitle?: string; params?: unknown };
+    told.title = this.#mask(told.title);
+    if (told.subtitle) told.subtitle = this.#mask(told.subtitle);
+    if (told.params) told.params = this.#mask(told.params);
+    if (step.error) step.error = this.#mask(step.error);
+  }
+
+  /** What the test's worker has told of secrets since it was last asked: a value is told before it is used. */
+  #learnSoFar(test: TestCase, result: TestResult): void {
+    const st = this.#attempts.get(result);
+    const outDir = test.parent.project()?.outputDir;
+    if (!st || !outDir) return;
+    const file = eventsFile(outDir, test.id, result.retry);
+    const size = statSync(file, { throwIfNoEntry: false })?.size ?? 0;
+    const from = st.read ?? 0;
+    if (size <= from) return;
+    const bytes = Buffer.alloc(size - from);
+    const fd = openSync(file, 'r');
+    try {
+      readSync(fd, bytes, 0, bytes.length, from);
+    } finally {
+      closeSync(fd);
+    }
+    // A row still being written is read the next time.
+    const whole = bytes.lastIndexOf(10) + 1;
+    st.read = from + whole;
+    for (const line of bytes.subarray(0, whole).toString('utf8').split('\n'))
+      if (line.startsWith('{"type":"secrets"')) this.#learn(JSON.parse(line) as StampedEvent);
+  }
+
+  onStepBegin(test: TestCase, result: TestResult, step: TestStep): void {
+    this.#learnSoFar(test, result);
+    this.#maskStep(step);
   }
 
   /** The runner's view of a page without what its secret fields held: a field's line loses its whole value. */
@@ -226,8 +289,8 @@ export default class PlayBlocksReporter implements Reporter {
     process.env[RUN_KEY] = randomBytes(32).toString('hex');
     process.env.PLAYBLOCKS_RUN_TESTS = String(suite.allTests().length);
     // Every test starts clean: nothing a run kept for reuse carries to the next run.
-    rmSync(join(resolve(this.#root, out), '.reuse'), { recursive: true, force: true });
-    rmSync(join(resolve(this.#root, out), '.run-store'), { recursive: true, force: true });
+    this.#shared = ['.reuse', '.run-store'].map((d) => join(resolve(this.#root, out), d));
+    this.#dropShared();
     this.#dir = join(resolve(this.#root, out), id);
     mkdirSync(this.#dir, { recursive: true });
     const gitAt = Date.now();
@@ -305,9 +368,13 @@ export default class PlayBlocksReporter implements Reporter {
     this.#attempts.set(result, { steps: [] });
   }
 
-  onStepEnd(_test: TestCase, result: TestResult, step: TestStep): void {
+  onStepEnd(test: TestCase, result: TestResult, step: TestStep): void {
     const st = this.#attempts.get(result);
     if (!st) return;
+    if (step.error) {
+      this.#learnSoFar(test, result);
+      this.#maskStep(step);
+    }
     if (step.category === 'pw:api') {
       // Every Playwright call through the reporter's public steps: its title, source line,
       // time and error; the call's waiting log is added from a trace when the project keeps one.
@@ -387,6 +454,19 @@ export default class PlayBlocksReporter implements Reporter {
     if (outcome === 'flaky' && result.status === 'passed') this.#counts.flaky++;
 
     const events = this.#readEvents(test, result);
+    // What was told of a secret only after a step that named it.
+    if (this.#secretHashes.size) {
+      const each = (steps: TestStep[]): void => {
+        for (const s of steps) {
+          this.#maskStep(s);
+          each(s.steps);
+        }
+      };
+      each(result.steps);
+      result.errors.forEach((e, i) => {
+        result.errors[i] = this.#mask(e);
+      });
+    }
     // Playwright's calls join the events as pw entries, with the waiting log from a trace if any.
     if (st.pw?.length) {
       const trace = result.attachments.find((a) => a.name === 'trace' && a.path)?.path;
@@ -661,7 +741,14 @@ export default class PlayBlocksReporter implements Reporter {
     }
   }
 
+  /** What the run's tests hand each other through files: values and logins as they are, secrets too. */
+  #dropShared(): void {
+    for (const d of this.#shared) rmSync(d, { recursive: true, force: true });
+  }
+
   async onEnd(result: FullResult): Promise<void> {
+    // Its last test is over, so nobody reads it again.
+    this.#dropShared();
     this.#launch.endedAt = new Date().toISOString();
     this.#launch.status = result.status;
     this.#launch.counts = this.#counts;

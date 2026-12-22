@@ -10,7 +10,7 @@ import { inflateRawSync } from 'node:zlib';
 const KNOWN = new Set([7, 8, 9, 10]);
 
 /** The files in a zip, by name (stored or deflated entries; enough for Playwright's traces). */
-function unzipEntries(buf: Buffer, want: (name: string) => boolean): Map<string, Buffer> {
+export function unzipEntries(buf: Buffer, want: (name: string) => boolean): Map<string, Buffer> {
   const out = new Map<string, Buffer>();
   // The end of central directory record.
   let e = buf.length - 22;

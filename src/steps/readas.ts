@@ -5,8 +5,17 @@
 // it themselves.
 import { getTestScope } from '../data/index.ts';
 import { convert } from '../lexicon/index.ts';
-import { addSecret, forUse, hasReference, isKey, isReference, maskWritten } from '../template/index.ts';
-import type { StepAction } from './grammar.ts';
+import {
+  addSecret,
+  forUse,
+  hasReference,
+  isKey,
+  isReference,
+  maskWritten,
+  quotedWords,
+} from '../template/index.ts';
+import { secretsSaid } from './bind.ts';
+import type { Plan, StepAction } from './grammar.ts';
 
 /** The types a slot is written with, by its text in the plan. */
 const typesOf = (a: StepAction, written: string | undefined): string[] =>
@@ -28,20 +37,20 @@ export function textReadAs(a: StepAction, written: string | undefined, got: stri
 
 /**
  * The values a line itself says are secret (`"hunter2" mask`, `save "hunter2" kept secret as "pin"`,
- * `{{$mask("hunter2")}}`) are secrets before it runs, for as long as the test does.
+ * `{{$mask("hunter2")}}`) are secrets before it runs, for as long as the test does. They are asked of
+ * the line's reading, where each is one kind of piece wherever it stands.
  */
-export function maskLine(line: string, plan: unknown): void {
+export function maskLine(line: string, plan: Plan): void {
   maskWritten(line);
   const owner = getTestScope();
-  const secret = (written: string | undefined) => {
-    if (written && !hasReference(written)) addSecret(written, owner ? { owner } : {});
-  };
-  const look = (x: unknown): void => {
-    if (!x || typeof x !== 'object') return;
-    const a = x as StepAction;
-    for (const r of a.readAs ?? []) if (r.types.includes('mask')) secret(r.written);
-    if (a.saveHow?.secret) secret(a.value);
-    for (const [k, v] of Object.entries(x)) if (k !== 'reading' && k !== 'readAs') look(v);
-  };
-  look(plan);
+  for (const written of secretsSaid(plan.reading))
+    if (!hasReference(written)) addSecret(written, owner ? { owner } : {});
+}
+
+/** The same for a line nothing can read: it says a secret only by its form. */
+export function maskUnread(line: string): void {
+  maskWritten(line);
+  const owner = getTestScope();
+  for (const [, written] of line.matchAll(/"((?:\\.|[^"\\])*)"\s+(?:mask|kept secret)\b/g))
+    if (!hasReference(written)) addSecret(quotedWords(written), owner ? { owner } : {});
 }

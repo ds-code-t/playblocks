@@ -5,6 +5,7 @@ import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { buttonGesture, type Gesture, gestureKind } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import { kept } from './session.ts';
+import { giveUntold } from './untold.ts';
 
 const CANONICAL_KEYS = [
   'CapsLock',
@@ -58,6 +59,13 @@ async function extraFunctionKey(page: Page, chord: string): Promise<void> {
   await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
 }
 
+/** Whether a locator's field takes a text letter by letter, not a value of its own kind (a date, a colour). */
+async function takesText(at: Locator): Promise<boolean> {
+  if (!('locator' in at)) return false;
+  const kinds = '|color|date|datetime-local|month|range|time|week|';
+  return !(await at.locator(`xpath=self::input[contains("${kinds}", concat("|", @type, "|"))]`).count());
+}
+
 /** Give one gesture at an element (a locator, or a handle after a walker capture), or at the page itself. */
 export async function giveGesture(
   page: Page,
@@ -67,6 +75,7 @@ export async function giveGesture(
 ): Promise<void> {
   // A handle and a locator take the same calls.
   const at = el as Locator | undefined;
+  const untold = 'text' in g && g.untold;
   // An unknown key name is the caller's mistake (E_INPUT), as on the desktop, not an internal error.
   const press = async (raw: string) => {
     const key = browserKey(raw);
@@ -83,11 +92,16 @@ export async function giveGesture(
   };
   // Long text goes in pieces, so a caller that has gone away stops it between them.
   const type = async (text: string, signal?: AbortSignal) => {
+    if (untold && (await giveUntold(page, text, 'type', signal))) return;
     const chars = Array.from(text);
     for (let i = 0; i < chars.length; i += 256) {
       if (signal?.aborted) throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
       await page.keyboard.type(chars.slice(i, i + 256).join(''));
     }
+  };
+  // A person's paste: the text arrives at once, as one input event, where the caret is.
+  const paste = async (text: string) => {
+    if (!untold || !(await giveUntold(page, text, 'paste'))) await page.keyboard.insertText(text);
   };
   // Holding a key down or letting it go, wherever the focus is.
   if ('keys' in g && g.hold) {
@@ -111,7 +125,7 @@ export async function giveGesture(
       return;
     }
     if ('text' in g && g.how === 'type') return type(g.text, g.signal);
-    if ('text' in g && g.how === 'paste') return page.keyboard.insertText(g.text);
+    if ('text' in g && g.how === 'paste') return paste(g.text);
     // A point on the page, as a person's pointer goes there.
     if ('pointer' in g && g.at) {
       const [x, y] = g.at;
@@ -134,14 +148,20 @@ export async function giveGesture(
     return press(g.keys);
   }
   if ('text' in g) {
-    if (g.how === 'set') return at.fill(g.text, { timeout });
+    if (g.how === 'set') {
+      // What Playwright does for a field that takes text, in steps: the text goes in untold. A field
+      // of another kind (a date, a colour) takes its value in one call, whose title is masked later.
+      if (!untold || !(await takesText(at))) return at.fill(g.text, { timeout });
+      await at.fill('', { timeout });
+      await at.focus({ timeout });
+      return paste(g.text);
+    }
     await at.click({ timeout });
     if (g.how === 'replace') {
       await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
       await page.keyboard.press('Backspace');
     }
-    // A person's paste: the text arrives at once, as one input event, where the caret is.
-    if (g.how === 'paste') return page.keyboard.insertText(g.text);
+    if (g.how === 'paste') return paste(g.text);
     return type(g.text, g.signal);
   }
   if ('choose' in g) {

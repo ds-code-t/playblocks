@@ -81,9 +81,9 @@ interface ChangeFeed {
   /**
    * Type a text into the page. Where it holds a known secret, nothing the page shows of how it
    * begins is kept: the log notes what changed once the text is whole, and no text that tells while
-   * the page still answers what it asked meanwhile.
+   * the page still answers what it asked meanwhile. `type` is told whether the text holds one.
    */
-  whileTyping<T>(text: string, type: () => Promise<T>): Promise<T>;
+  whileTyping<T>(text: string, type: (secret: boolean) => Promise<T>): Promise<T>;
   /** Whether a text tells how a known secret typed into the page begins, however long ago. */
   tells(text: string): boolean;
 }
@@ -329,14 +329,14 @@ class PageFeed implements ChangeFeed {
     return this.#typings.some((t) => t.tells(text));
   }
 
-  whileTyping<T>(text: string, type: () => Promise<T>): Promise<T> {
+  whileTyping<T>(text: string, type: (secret: boolean) => Promise<T>): Promise<T> {
     return masker.typed(text, async (typing) => {
-      if (!typing) return type();
+      if (!typing) return type(false);
       const asks = followAsks(this.#page, typing.tells, typing.asked);
       const number = this.#typings.push(typing) - 1;
       await this.#tell('typing', `${number}, ${JSON.stringify(typing.secrets)}`);
       try {
-        return await type();
+        return await type(true);
       } finally {
         await this.#tell('typed');
         void this.#untilAnswered(typing, asks);

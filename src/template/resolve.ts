@@ -33,12 +33,13 @@ import {
   useDefinition,
   useSaveSeal,
   walk,
+  useStoredSecrets,
 } from '../data/index.ts';
 import { isOf, plainOf } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
 import { PbError } from '../registry/index.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
-import { MASK, maskBegun, maskWhole } from './masking.ts';
+import { holdsValue, MASK, maskAll } from './masking.ts';
 import { KeyName } from './valuetypes.ts';
 
 import {
@@ -162,7 +163,13 @@ export function addSecret(value: unknown, o: MaskOptions = {}): void {
     for (const v of Object.values(value)) addSecret(v, o);
     return;
   }
-  if (typeof value !== 'string' || !value.length) return;
+  if (typeof value !== 'string') return;
+  addText(value.trim(), o);
+}
+
+/** One value: white space at its ends (a line break `echo` writes after it) is no part of the secret. */
+function addText(value: string, o: MaskOptions): void {
+  if (!value) return;
   if (value.length < 3 && !warnedShort && !maskShort()) {
     // Say so once instead of staying silent.
     warnedShort = true;
@@ -224,7 +231,7 @@ useMaskAdd((v) => addSecret(v, { fromTag: true }));
 // A masked text belongs to the test running when it was masked.
 useMaskOwner(() => getTestScope());
 useMaskDrop((v) => {
-  if (tagMasked.delete(v)) masks.delete(v);
+  if (tagMasked.delete(v.trim())) masks.delete(v.trim());
 });
 
 type BeginListener = (value: string, least: number, beginnings: string[]) => void;
@@ -293,6 +300,22 @@ export function dropMasks(owner: object): void {
 // as the key's scope lives.
 onSecretValue((v: unknown, owner?: object) => addSecret(v, owner ? { owner } : {}));
 
+// A value saved to the run may be read in another worker, which has to know what of it is a secret.
+useStoredSecrets(
+  (value) => {
+    const texts: string[] = [];
+    const walk = (v: unknown): void => {
+      if (v && typeof v === 'object') Object.values(v).forEach(walk);
+      else if (v !== null && v !== undefined) texts.push(String(v));
+    };
+    walk(value);
+    return maskedValues()
+      .filter((m) => texts.some((t) => holdsValue(t, m)))
+      .map((m) => m.value);
+  },
+  (value) => addSecret(value),
+);
+
 /** Every value masked in free text now, the longest first. */
 export function maskedValues(): { value: string; anyCase: boolean }[] {
   const short = maskShort();
@@ -304,10 +327,11 @@ export function maskedValues(): { value: string; anyCase: boolean }[] {
 /** Replace every masked value in text with ******. */
 export function maskText(text: string): string {
   // A tagged span shows as its tag says: raw as written, mask only its key or dots.
-  let out = displayTagged(text);
-  for (const m of maskedValues()) out = maskWhole(out, m);
-  for (const m of masks.values()) if (m.begun) out = maskBegun(out, { ...m, least: m.begun.least });
-  return out;
+  return maskAll(
+    displayTagged(text),
+    maskedValues(),
+    [...masks.values()].flatMap((m) => (m.begun ? [{ ...m, least: m.begun.least }] : [])),
+  );
 }
 
 /** Mask secrets anywhere inside a JSON-like value. */

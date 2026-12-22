@@ -4,13 +4,10 @@
 // address). Every file of the run is read, the library and the names of the files too.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join, relative } from 'node:path';
 import { type TestContext, test } from 'node:test';
-import { gunzipSync } from 'node:zlib';
-import { freshProject } from '../../scripts/testkit.ts';
+import { filesLeft, freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
 const CONFIG = "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n";
@@ -53,18 +50,6 @@ async function serve(
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-}
-
-/** Every file a run left, by its path, with its text (a zipped one's too); a picture has only its name. */
-function filesOf(dir: string, root = dir): [string, string][] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e): [string, string][] => {
-    const p = join(dir, e.name);
-    if (e.name === 'node_modules' || e.name.endsWith('.spec.ts')) return [];
-    if (e.isDirectory()) return filesOf(p, root);
-    if (/\.(png|jpe?g|webm)$/.test(e.name)) return [[relative(root, p), '']];
-    const bytes = readFileSync(p);
-    return [[relative(root, p), (e.name.endsWith('.gz') ? gunzipSync(bytes) : bytes).toString('utf8')]];
-  });
 }
 
 const SECRET = 'ZQ7x-Vault9';
@@ -115,7 +100,7 @@ ${spec('fifth', GONE)}
 `,
   });
   await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: SECRET }), /Gone/);
-  const files = filesOf(dir);
+  const files = filesLeft(dir);
   // Three letters or more stand nowhere. Fewer tell next to nothing and are masked by no value, so a
   // page kept as it shows them keeps them; what the run notes of the page holds none of those either.
   const noted = /(?:log\.jsonl|record\.json|\.ndjson|perf-trace\.json\.gz)$/;
@@ -178,8 +163,47 @@ test('written', async ({ page }) => {
   await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: HARD }), /Gone/);
   // As it is, in markup, in JSON and in an address: each way starts with one of these, and a text over
   // two lines holds the first of them on its first line.
-  const told = filesOf(dir).flatMap(([p, text]) =>
+  const told = filesLeft(dir).flatMap(([p, text]) =>
     [...text.matchAll(/P(?:&|&amp;|%26|\\u0026)s.{0,12}/g)].map((m) => `${p}: ${m[0]}`),
+  );
+  assert.deepEqual([...new Set(told)].slice(0, 20), []);
+});
+
+test('a secret with white space at its ends or inside is masked as a page shows it', async (t) => {
+  const url = await serve(
+    t,
+    `<!doctype html><title>Shop</title><body><label>Secret <input id="c"></label><button id="b">Pay</button>
+<p id="p"></p><script>
+document.getElementById('b').onclick = () => {
+  const v = document.getElementById('c').value;
+  document.getElementById('p').textContent = v;
+  document.getElementById('p').title = v;
+  console.log('whole ' + v);
+  history.replaceState(null, '', '?' + new URLSearchParams({ q: v }));
+};
+</script></body>`,
+    () => 0,
+  );
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    't.spec.ts': `import { pb, test } from 'playblocks';
+for (const name of ['LINE', 'INSIDE'])
+  test(name, async ({ page }) => {
+    await page.goto('${url}/');
+    await pb('enter "{{secret:' + name + '}}" into the "Secret" Textbox');
+    await pb('click the "Pay" Button');
+    await pb('ensure the "Secret" Textbox is "other"', { timeout: 300 });
+  });
+`,
+  });
+  // As `echo` writes one, with a line break after it; and with two spaces and a tab inside.
+  const env = { PLAYBLOCKS_SECRET_LINE: 'Kv4-tail-x\n', PLAYBLOCKS_SECRET_INSIDE: ' Kv4  spaced\tword ' };
+  await assert.rejects(runTests(dir, {}, { ...process.env, ...env }), (e: Error) => {
+    assert.doesNotMatch(e.message, /Kv4/);
+    return true;
+  });
+  const told = filesLeft(dir).flatMap(([p, text]) =>
+    [...text.matchAll(/Kv4.{0,12}/g)].map((m) => `${p}: ${m[0]}`),
   );
   assert.deepEqual([...new Set(told)].slice(0, 20), []);
 });

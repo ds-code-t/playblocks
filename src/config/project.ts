@@ -84,14 +84,14 @@ export function buildConfig(project: unknown, opts: BuildOptions): Plain {
       ...(p.outputDir ? { outputDir: abs(p.outputDir) } : {}),
     }));
   }
-  const reporters = (Array.isArray(merged.reporter) ? merged.reporter : [[merged.reporter]]).map(
-    (r: unknown) => {
+  const own = (entry: unknown[]) => entry[0] === REPORTER_PATH || entry[0] === 'playblocks/reporter';
+  const reporters = (Array.isArray(merged.reporter) ? merged.reporter : [[merged.reporter]])
+    .map((r: unknown) => {
       const entry = Array.isArray(r) ? r : [r];
-      return entry[0] === REPORTER_PATH
-        ? [REPORTER_PATH, { rootDir: opts.rootDir, ...(entry[1] ?? {}) }]
-        : entry;
-    },
-  );
+      return own(entry) ? [REPORTER_PATH, { rootDir: opts.rootDir, ...(entry[1] ?? {}) }] : entry;
+    })
+    // PlayBlocks' own first: it masks what each step says before any other reporter is told of it.
+    .sort((a: unknown[], b: unknown[]) => Number(own(b)) - Number(own(a)));
   if (opts.summaryFile) reporters.push(['json', { outputFile: opts.summaryFile }]);
   // A run started from inside another run keeps its own output folder and reuses the outer run's
   // web servers, which are already up.

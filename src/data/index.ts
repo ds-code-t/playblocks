@@ -76,7 +76,14 @@ export {
   linkedEntries,
   writeMatches,
 } from './save.ts';
-export { readRunStore, runStoreFile, saveToRun, updateRunStore } from './runstore.ts';
+export {
+  noteStoredSecrets,
+  readRunStore,
+  runStoreFile,
+  saveToRun,
+  updateRunStore,
+  useStoredSecrets,
+} from './runstore.ts';
 export {
   type LongTextOptions,
   longText,

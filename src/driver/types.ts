@@ -38,7 +38,13 @@ export type Gesture =
   | { pointer: 'down' | 'up' }
   | { focus: true }
   | { keys: string; hold?: 'down' | 'up' }
-  | { text: string; how: 'type' | 'paste' | 'replace' | 'set'; signal?: AbortSignal }
+  | {
+      text: string;
+      how: 'type' | 'paste' | 'replace' | 'set';
+      signal?: AbortSignal;
+      /** It holds a masked value: nothing that tells of the gesture (a title in a report) may say it. */
+      untold?: boolean;
+    }
   | { choose: string[] }
   | { scroll: { dx: number; dy: number } }
   | { files: string[] };

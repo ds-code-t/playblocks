@@ -4,7 +4,7 @@
 // the dashboard links runs through it (the same ID seen in two runs or two scripts). A step can say
 // the role outright (created, reused, modified, closed); without one, the dashboard can tell an ID
 // seen for the first time from one seen before.
-import { readRunStore, updateRunStore } from '../data/index.ts';
+import { noteStoredSecrets, readRunStore, updateRunStore } from '../data/index.ts';
 import { entity } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 
@@ -39,6 +39,7 @@ export function track(kind: string, value: string | number, role?: TrackRole, te
       at: new Date().toISOString(),
     });
     d.values[KEY] = list;
+    noteStoredSecrets(d, [kind, v]);
   });
 }
 

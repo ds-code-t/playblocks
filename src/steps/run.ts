@@ -92,7 +92,6 @@ import {
   refreshReserved,
   staleReserved,
   maskText,
-  maskWritten,
   takeHoles,
   forUse,
   fillWildcards,
@@ -179,7 +178,7 @@ import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondrive
 import { doesNotHold, holds, type LoopSide, runPlan } from './loop.ts';
 import { keptWindow, maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
-import { maskLine, textReadAs, valueReadAs } from './readas.ts';
+import { maskLine, maskUnread, textReadAs, valueReadAs } from './readas.ts';
 import { tagWay } from './tags.ts';
 import { carriesTag, profilesInForce, verbRead } from './core.ts';
 import { changesSince, entryMatches, lastBlockStart, noteBlockStart, recordChanges } from './tense.ts';
@@ -3949,7 +3948,7 @@ export async function runSentence(
     return slot.ifItFails === 'ignore' ? r.ok : r.value;
   }
   const plan = readStep(sentence);
-  maskLine(sentence, plan.actions);
+  maskLine(sentence, plan);
   registerTestSession(undefined, page);
   const ctx: RunCtx = { page, mode: opts.mode ?? 'human', timeout: opts.timeout, caller: data.scope, at: {} };
   // The browser in focus is this page's: a loop's member and context stay put between phrases.
@@ -3961,10 +3960,9 @@ export async function runSentence(
 /** A line after a hard failure (`walk`) does not run: the log lists it, without the secrets it writes. */
 function passOver(sentence: string, name?: string): undefined {
   try {
-    maskLine(sentence, parseSentence(sentence).actions);
+    maskLine(sentence, parseSentence(sentence));
   } catch {
-    // A line nothing can read says a secret only by its form.
-    maskWritten(sentence);
+    maskUnread(sentence);
   }
   recordEvent({ type: 'skipped', sentence });
   if (name) finishStep(name, { $status: 'skipped' });
@@ -4053,13 +4051,13 @@ export async function pb(
     plan = readStep(opts.dynamic ? String(resolve(sentence)) : sentence);
   } catch (e) {
     // A line that is refused is a step that failed, in the report and the record as any other.
-    maskWritten(sentence);
+    maskUnread(sentence);
     return step(maskText(sentence), () => {
       throw e;
     });
   }
   // Known before the line runs: Playwright's own reports, and the watch, show it without its secrets.
-  maskLine(sentence, plan.actions);
+  maskLine(sentence, plan);
   const told = maskText(sentence);
   // A given line runs nothing; the next ordinary step takes the waiting ones.
   if (plan.actions.length === 1 && plan.actions[0].define) return addFused(plan.actions[0], sentence);

@@ -3,11 +3,9 @@
 // none of its beginnings, and still says what the page showed in the end and what came after. And a
 // secret a line marks itself, or an error names: no file a run leaves holds it, Playwright's included.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { gunzipSync } from 'node:zlib';
-import { freshProject } from '../../scripts/testkit.ts';
+import { filesLeft, freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
 const SECRET = 'ZQ7x-Vault9';
@@ -62,18 +60,6 @@ test('typed', async ({ page }) => {
 });
 `;
 
-/** Every file a run left, its text (a zipped page's too). */
-function filesOf(dir: string): [string, string][] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e): [string, string][] => {
-    const p = join(dir, e.name);
-    if (e.name === 'node_modules' || e.name.endsWith('spec.ts')) return [];
-    if (e.isDirectory()) return filesOf(p);
-    if (/\.(png|jpe?g|webm)$/.test(e.name)) return [];
-    const bytes = readFileSync(p);
-    return [[p, (e.name.endsWith('.gz') ? gunzipSync(bytes) : bytes).toString('utf8')]];
-  });
-}
-
 test('a run keeps no beginning of a secret the page repeats as it is typed', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
@@ -82,7 +68,7 @@ test('a run keeps no beginning of a secret the page repeats as it is typed', asy
   });
   // It fails at its end, so what a failure keeps is there too.
   await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: SECRET }), /Gone/);
-  const files = filesOf(dir);
+  const files = filesLeft(dir);
   const record = files.find(([p]) => p.endsWith('record.json'))![1];
   const log = files.find(([p]) => p.endsWith('log.jsonl'))![1];
   const rows = files.find(([p]) => /watch.*\.ndjson$/.test(p) && p.includes('playblocks-results'))![1];
@@ -93,7 +79,7 @@ test('a run keeps no beginning of a secret the page repeats as it is typed', asy
       ? /(typed |then |late |for |Find |q=)ZQ?(?![\w])|ZQ7/g
       : /(typed |then |late |for |Find |q=|"|as|made|>)ZQ?(?![\w])|ZQ7/g;
     for (const m of text.matchAll(begins))
-      told.push(`${relative(dir, p)}: ${text.slice(Math.max(0, m.index - 40), m.index + 30)}`);
+      told.push(`${p}: ${text.slice(Math.max(0, m.index - 40), m.index + 30)}`);
   }
   assert.deepEqual(told, []);
   // What the page showed once the secret was whole is there, masked, and what it showed after.
@@ -172,10 +158,10 @@ test("what a run leaves, Playwright's own report too, holds no secret a line mar
     't.spec.ts': MARKED,
   });
   await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: SECRET }), /6 failed/);
-  const files = filesOf(dir);
+  const files = filesLeft(dir);
   assert.deepEqual(
     files.flatMap(([p, text]) =>
-      [...new Set(text.match(/hunter2-\w*|ZQ7x\S*|4815162342/g))].map((s) => `${relative(dir, p)}: ${s}`),
+      [...new Set(text.match(/hunter2-\w*|ZQ7x\S*|4815162342/g))].map((s) => `${p}: ${s}`),
     ),
     [],
   );

@@ -1,0 +1,149 @@
+// A secret wherever a line may hold one, and wherever a run may tell it: in no file a run leaves,
+// Playwright's own HTML, JSON and blob reports opened. Each secret is one of its own, so what is left
+// says where it stood.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { filesLeft, freshProject } from '../../scripts/testkit.ts';
+import { runTests } from '../config/index.ts';
+
+const CONFIG = `import { defineConfig } from 'playblocks';
+export default defineConfig({
+  workers: 1,
+  reporter: [['html', { open: 'never' }], ['playblocks/reporter'], ['json', { outputFile: 'own.json' }], ['blob', { outputDir: 'blob' }]],
+});
+`;
+
+/** Every secret of a spec left in clear, with the file it stands in. */
+const left = (dir: string): string[] => [
+  ...new Set(
+    filesLeft(dir).flatMap(([p, text]) =>
+      [...`${p}\n${text}`.matchAll(/hunter2-[a-z]+/g)].map(
+        (m) => `${m[0]} in ${p}: ${`${p}\n${text}`.slice(Math.max(0, m.index - 60), m.index + 30)}`,
+      ),
+    ),
+  ),
+];
+
+/** The page and the helper every spec here starts with: its secrets are put together where they are used. */
+const HEAD = (page: string) => `import { pb, profile, test, walk } from 'playblocks';
+const s = (n) => ['hun', 'ter2-', n].join('');
+test.beforeEach(async ({ page }) => {
+  await page.route('https://shop.test/**', (r) => r.fulfill({ contentType: 'text/html', body: ${JSON.stringify(page)} }));
+  await page.goto('https://shop.test/');
+});
+`;
+
+const FIELDS = `<title>Shop</title><label>Pin <input id="p"></label><label>Note <textarea></textarea></label>
+<label>Day <input type="date"></label><label>Size <select><option>Small</option><option>Large</option></select></label>
+<ul><li>Ada <button>Buy</button></li></ul>`;
+
+test("a secret a step gives to a page is in no title of Playwright's own steps", async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    'data/users/ada.yaml': 'name: Ada\npassword: "{{secret:USER}}"\n',
+    't.spec.ts': `${HEAD(FIELDS)}
+test('typed', async ({ page }) => {
+  await pb('enter "{{secret:CARD}}" into the "Pin" Textbox');
+  await pb('enter "' + s('typed') + '" mask into the "Pin" Textbox');
+  await pb('paste "' + s('pasted') + '" mask into the "Note" Textbox');
+  await pb('set the "Note" Textbox to "' + s('set') + '" mask');
+  await pb('save "' + s('kept') + '" kept secret as "k", then enter "{{k}}" into the "Note" Textbox');
+  await pb('enter "{{users.ada.password}}" into the "Note" Textbox');
+  await pb('ensure the "Note" Textbox is "' + s('set') + s('kept') + '{{users.ada.password}}"');
+  await pb('select "' + s('large') + '" mask from the "Size" Dropdown', { timeout: 300, ifItFails: 'ignore' });
+  await pb('navigate to "https://shop.test/?token=' + s('address') + '&x=1" mask');
+});
+test('typed in full access', async ({ page }) => {
+  await pb('enter "' + s('full') + '" mask into the "Pin" Textbox', { mode: 'full' });
+  await pb('ensure the "Pin" Textbox is "' + s('full') + '" mask');
+});
+`,
+  });
+  await runTests(
+    dir,
+    {},
+    { ...process.env, PLAYBLOCKS_SECRET_CARD: 'hunter2-card', PLAYBLOCKS_SECRET_USER: 'hunter2-user' },
+  );
+  assert.deepEqual(
+    left(dir).filter((x) => !x.includes('ada.yaml')),
+    [],
+  );
+});
+
+/** Each line runs (or fails), stands in a branch that is not taken, or comes after a hard failure in `walk`. */
+const PLACES = `
+test('contexts and loops', async () => {
+  await pb('in the List Item containing "' + s('context') + '" mask, click the "Buy" Button', { timeout: 200, ifItFails: 'ignore' });
+  await pb('for every List Item containing "' + s('loop') + '" mask, click the "Buy" Button in it', { timeout: 200, ifItFails: 'ignore' });
+  await pb('ensure exactly 0 List Items containing "' + s('count') + '" mask are visible');
+  await pb('click the "' + s('name') + '" mask Button', { timeout: 200, ifItFails: 'ignore' }).catch(() => {});
+});
+test('conditions', async () => {
+  await pb('if "' + s('resolved') + '" mask is resolved then log "yes"');
+  await pb('if the "Buy" Button is visible, and "' + s('both') + '" mask is false then log "yes"');
+  await pb('if the "Gone" Button is visible then log "' + s('branch') + '" mask');
+  await pb('until the "Note" Textbox is not "' + s('until') + '" mask, log "again"');
+});
+test('matches and data', async () => {
+  await pb('save every /R-[0-9]+/ Match in "R-1 ' + s('match') + '" mask as "ref"');
+  await pb('save the first Match of /R-[0-9]+/ in "R-1 ' + s('first') + '" mask as "one"').catch(() => {});
+  await pb('given "g" is "' + s('given') + '" mask');
+  await pb('log "{{g}}"');
+});
+test('whenever', async () => {
+  await pb('whenever the page loads, log "' + s('whenever') + '" mask');
+  await pb('whenever every 1 second, track "O-1" under "' + s('timer') + '" mask');
+  await pb('wait for 2 seconds');
+});
+test('tracked and kept for the run', async () => {
+  await pb('track "O-1" under "' + s('under') + '" mask');
+  await pb('track "' + s('tracked') + '" mask under "order"');
+  await pb('save "' + s('run') + '" kept secret to the run as "r"');
+  await pb('save "' + s('runmask') + '" mask to the run as "rm"');
+  await pb('ensure "{{r}}" is "' + s('run') + '" mask');
+});
+test('a setting', async () => {
+  await pb('open a new Browser having "Time zone" set to "' + s('zone') + '" mask');
+});
+test('a hard failure', async () => {
+  await walk(async () => {
+    await pb('ensure the "Pin" Textbox is "' + s('hard') + '" mask', { timeout: 200 });
+    await pb('in the List Item containing "' + s('after') + '" mask, click the "Buy" Button');
+    await pb('for every List Item containing "' + s('afterloop') + '" mask, click it');
+  });
+});
+`;
+
+test('a masked value stands in clear in no file, wherever it stands in its line', async (t) => {
+  const dir = freshProject(t, { 'playwright.config.ts': CONFIG, 't.spec.ts': HEAD(FIELDS) + PLACES });
+  await assert.rejects(runTests(dir, {}), (e: Error) => {
+    assert.doesNotMatch(e.message, /hunter2/);
+    return true;
+  });
+  assert.deepEqual(left(dir), []);
+});
+
+test('a secret saved to the run is one in another worker too', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    't.spec.ts': `${HEAD(FIELDS)}
+test('saves', async () => {
+  await pb('save "' + s('shared') + '" kept secret to the run as "k"');
+  await pb('track "' + s('followed') + '" mask under "order"');
+  await pb('fail the test with "a new worker comes after this"');
+});
+test('reads', async () => {
+  await pb('log "{{k}}"');
+  const { trackedValues } = await import('playblocks');
+  await pb('log "' + trackedValues('order')[0].value + '"');
+  await pb('ensure "{{k}}" is "x"', { timeout: 200 });
+});
+`,
+  });
+  await assert.rejects(runTests(dir, {}), (e: Error) => {
+    assert.match(e.message, /2 failed/);
+    assert.doesNotMatch(e.message, /hunter2/);
+    return true;
+  });
+  assert.deepEqual(left(dir), []);
+});
