@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import { bindLine, readCheck, readQuery, stepEngine } from '../steps/index.ts';
 import {
   convert,
-  holdsKind,
+  kindsHeld,
   isOf,
   plainOf,
   defineDefinition,
@@ -448,8 +448,41 @@ describe('quantifiers: the worked table', () => {
     assert.equal(isOf('12/10/2026', 'date'), true);
     assert.equal(isOf('#ff0000', 'color'), true);
     assert.equal(isOf('5 seconds', 'duration'), true);
-    assert.equal(holdsKind('contains', 'wait 5 seconds then retry', 'duration'), true);
+    assert.deepEqual(kindsHeld('contains', 'wait 5 seconds then retry', 'duration'), ['5 seconds']);
     assert.throws(() => isOf('x', 'label'), /cannot be asked/);
+  });
+  test('what is said of a kind of value is asked of each value found', async () => {
+    const page = tree({
+      type: 'Page',
+      kids: [
+        { type: 'Cell', text: 'Total 5 items' },
+        { type: 'Cell', text: 'from 3 to 12, due 2026-05-01' },
+        { type: 'Cell', text: '3 hours' },
+        { type: 'Cell', text: 'none' },
+      ],
+    });
+    const all: [string, string[]][] = [
+      ['Cell with a number that is greater than 4', ['Total 5 items', 'from 3 to 12, due 2026-05-01']],
+      ['Cell with a number that is greater than 9', ['from 3 to 12, due 2026-05-01']],
+      ['Cell with a number equaling 5', ['Total 5 items']],
+      ['Cell containing a duration that is less than 2 hours', []],
+      ['Cell containing a duration that is less than 4 hours', ['3 hours']],
+      ['Cell containing a date that is before "2026-06-01"', ['from 3 to 12, due 2026-05-01']],
+      ['Cell containing a date that is before "2026-04-01"', []],
+      // Both of one value: 3 is one, 12 the other.
+      ['Cell with a number that is greater than 5 and that is less than 9', []],
+      ['Cell containing no duration', ['Total 5 items', 'from 3 to 12, due 2026-05-01', 'none']],
+      ['Cell containing no number that is greater than 9', ['Total 5 items', '3 hours', 'none']],
+    ];
+    for (const [src, texts] of all) assert.deepEqual(await find(page, src), texts, src);
+    const holds = async (src: string) => (await check(page, src)).pass;
+    assert.equal(await holds('the 1st Cell contains a number that is greater than 9'), false);
+    assert.equal(await holds('the 1st Cell contains a number that is greater than 4'), true);
+    assert.equal(await holds('the 1st Cell contains no number'), false);
+    assert.equal(await holds('the 4th Cell contains no number'), true);
+    assert.equal(await holds('"12" is a number that is greater than 9'), true);
+    assert.equal(await holds('"12" is a number that is greater than 15'), false);
+    assert.equal(await holds('"soon" is a number that is greater than 15'), false);
   });
   test('a unit after a number: the units of a duration are its variants', async () => {
     const page = tree({

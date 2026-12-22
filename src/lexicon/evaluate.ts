@@ -11,7 +11,7 @@
 //   filters;
 // - as a check the two questions come in order: is the set empty, then how do the members tally.
 import { PbError } from '../registry/index.ts';
-import { between, compare, type CompareOptions, holdsKind, ORDER_WORDS } from './compare.ts';
+import { between, compare, type CompareOptions, kindsHeld, ORDER_WORDS } from './compare.ts';
 import { convert, handedOff, isOf, valuesIn } from './reading.ts';
 import { isBlankValue, isNotComparable, valueTypeDef } from './valuetypes.ts';
 import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './tree.ts';
@@ -423,14 +423,29 @@ export class Evaluator<N> {
     return 'node' in it && !!(await this.a.isType?.(it.node, type));
   }
 
-  /** One answer per item of an object that names a kind of value (a number); other items compare as usual. */
-  kindResults(word: string, have: unknown, object: Value | ValueList, how: CompareOptions): boolean[] {
+  /**
+   * One answer per item of an object that names a kind of value (`a number`, `a number that is
+   * greater than 9`): one of that kind stands there and is as the line says. Other items compare
+   * as usual.
+   */
+  async kindResults(
+    word: string,
+    have: unknown,
+    object: Value | ValueList,
+    how: CompareOptions,
+  ): Promise<boolean[]> {
+    const holds = async (x: Operand): Promise<boolean> => {
+      if (x.kind !== 'value') return false;
+      if (x.quote !== 'kind') return compare(word, have, plainValue(x, this.a, word), how);
+      const found = kindsHeld(word, have, x.text);
+      if (!x.that) return found.length > 0;
+      // What is compared with it is read as it is.
+      const said = typedAs(x.that, x.text);
+      for (const v of found) if (await this.claim({ value: readAs(v, x.text) }, said)) return true;
+      return false;
+    };
     const items = object.kind === 'value' ? [object] : object.items;
-    return items.map((x) =>
-      x.kind === 'value' && x.quote === 'kind'
-        ? holdsKind(word, have, x.text)
-        : x.kind === 'value' && compare(word, have, plainValue(x, this.a, word), how),
-    );
+    return Promise.all(items.map(holds));
   }
 
   /** What a comparing word is held against: the values its object gives, a written one never nothing. */
@@ -571,7 +586,7 @@ export class Evaluator<N> {
       const how = this.compareOpts(object, type);
       return this.listHolds(
         object,
-        this.kindResults(word === 'with' ? 'contains' : word, await this.a.text(n), object, how),
+        await this.kindResults(word === 'with' ? 'contains' : word, await this.a.text(n), object, how),
       );
     }
     if (word === 'between' && object.kind === 'value' && and?.kind === 'value')
@@ -649,12 +664,15 @@ export class Evaluator<N> {
     let r: boolean;
     switch (c.kind) {
       case 'all':
-      case 'any': {
-        const each: boolean[] = [];
-        for (const x of c.items) each.push(await this.claim(it, x, scope, type));
-        r = c.kind === 'all' ? each.every(Boolean) : each.some(Boolean);
+      case 'any':
+        // Left to right, and no further than the answer: a claim not reached is not asked.
+        r = c.kind === 'all';
+        for (const x of c.items)
+          if ((await this.claim(it, x, scope, type)) !== r) {
+            r = !r;
+            break;
+          }
         break;
-      }
       case 'exists':
         r = true;
         break;
@@ -684,7 +702,12 @@ export class Evaluator<N> {
         else if ((c.object.kind === 'value' || c.object.kind === 'list') && hasKind(c.object)) {
           r = this.listHolds(
             c.object,
-            this.kindResults(c.is ? 'is' : c.word, it.value, c.object, this.compareOpts(c.object, type)),
+            await this.kindResults(
+              c.is ? 'is' : c.word,
+              it.value,
+              c.object,
+              this.compareOpts(c.object, type),
+            ),
           );
         } else {
           const by = c.is ? 'is' : c.word;

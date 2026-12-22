@@ -264,19 +264,19 @@ function matches(word: string, have: unknown, want: unknown, o: CompareOptions):
 }
 
 /**
- * Does a value hold a value of a type, the way a comparing word asks? `is` and `equals`: the whole
- * of it is one; `contains`: some part of it is; `starts with` and `ends with`: its first or last
- * part is.
+ * The values of a type that stand in a value where a comparing word asks for one. `is` and
+ * `equals`: the whole of it; `contains`: any part of it; `starts with` and `ends with`: its first
+ * or last part.
  */
-export function holdsKind(word: string, have: unknown, type: string): boolean {
-  if (word === 'equals' || word === 'is') return isOf(have, type);
+export function kindsHeld(word: string, have: unknown, type: string): unknown[] {
+  if (word === 'equals' || word === 'is') return isOf(have, type) ? [have] : [];
   // The signs and marks around a text are no part of its first or last word (`"ends with 5."`).
   const text = textOf(have).trim();
   const bare = text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
-  const some = (f: (v: string) => boolean) => valuesIn(text, type).some(f);
-  if (word === 'contains' || word === 'with') return some(() => true);
-  if (word === 'starts with') return some((v) => text.startsWith(v) || bare.startsWith(v));
-  if (word === 'ends with') return some((v) => text.endsWith(v) || bare.endsWith(v));
+  const found = valuesIn(text, type);
+  if (word === 'contains' || word === 'with') return found;
+  if (word === 'starts with') return found.filter((v) => text.startsWith(v) || bare.startsWith(v));
+  if (word === 'ends with') return found.filter((v) => text.endsWith(v) || bare.endsWith(v));
   throw new PbError('E_INPUT', `"${word}" does not take a kind of value (a ${type})`, {
     possibleCause:
       'this may be because a kind of value goes after equals, contains, starting with or ending with',

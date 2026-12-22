@@ -17,6 +17,8 @@ export interface Value {
    * the object of a comparison word.
    */
   quote: 'double' | 'number' | 'template' | 'slot' | 'regex' | 'kind';
+  /** A kind of value (`quote: 'kind'`): what is said of it (`a number that is greater than 9`). */
+  that?: Claim;
   /** A value type after it: "5" number, {{x}} number. */
   vtype?: string;
   /** Value types it is read as first, in order, before `vtype` (`"{{x}}" date text`: date). */

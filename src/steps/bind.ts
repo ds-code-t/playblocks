@@ -217,15 +217,9 @@ function filterOf(r: Reading, c: BindCtx): Filter[] {
       ];
     case 'claimverb.filter': {
       const part = r.word === 'with' ? partOf(r.obj as Reading, c) : undefined;
-      if (part) return [r.not ? ({ ...part, not: !part.not } as Filter) : part];
-      return [
-        {
-          kind: 'couple',
-          word: r.word as string,
-          object: operand(r.obj as Reading, c),
-          ...(r.not ? { not: true } : {}),
-        },
-      ];
+      if (part) return filtersOfClaim(not(part, r.not), r, c);
+      const { object, none } = against(r.obj as Reading, c);
+      return [{ kind: 'couple', word: r.word as string, object, ...(none !== !!r.not ? { not: true } : {}) }];
     }
     case 'alone.filter':
       // `existing`: everything found exists; `not existing` finds nothing.
@@ -242,62 +236,64 @@ function filterOf(r: Reading, c: BindCtx): Filter[] {
   }
 }
 
+/** Whether a value type names something read off a thing (its label, its value) and no kind of value found in a text. */
+const readOff = (type: string, c: BindCtx): boolean => wordsTagged(c.engine.defs, 'view').includes(type);
+
+/** What is said of a value after its name, as claims about it: `that is greater than 9`, `containing "a"`. */
+function conditionOf(r: N, c: BindCtx): Claim | undefined {
+  const asClaim = (f: Filter): Claim =>
+    f.kind === 'any' ? { ...f, items: f.items.map(asClaim) } : (f as Claim);
+  const items = many(r.filters)
+    .flatMap((f) => filterOf(f, c))
+    .map(asClaim);
+  return items.length > 1 ? { kind: r.join === 'or' ? 'any' : 'all', items } : items[0];
+}
+
 /**
- * `with a "Name" label`, `with an identifier containing "Case"`, `with a value`: a part of the thing
- * compared (`with` takes parts).
+ * `with a "Name" label`, `with an identifier containing "Case"`, `with a label that is not "Zip"`,
+ * `with a value`: what a thing holds under that name, compared as the line says (`with` takes
+ * parts). A kind of value (`a number`) is none: it is looked for in the thing's text.
  */
-function partOf(r: Reading, c: BindCtx): Filter | undefined {
+function partOf(r: Reading, c: BindCtx): Claim | undefined {
   if (!isNode(r) || idOf(r) !== 'noun.value') return undefined;
   const part = str(r.type) ?? '';
-  const none = r.det === 'no';
-  if (part === 'value' && r.name === undefined && !r.filters)
-    return { kind: 'valued', ...(none ? { not: true } : {}) };
-  const fs = many(r.filters);
-  // `with an identifier that loosely equals "save"`: a part compared with an adverb (a filter
-  // takes the adverb as `that …`).
-  if (fs.length === 1 && isNode(fs[0]) && idOf(fs[0] as N) === 'that') {
-    const cl = (fs[0] as N).claim as N;
-    if (isNode(cl) && idOf(cl) === 'claimverb.claim' && cl.obj !== undefined) {
-      const o = operand(cl.obj as Reading, c);
-      const m = modifierOf(str(cl.adverb), c.engine.defs);
-      return {
-        kind: 'part',
-        part,
-        ...(part === 'attribute' && r.name !== undefined ? { attr: textOf(r.name as string) } : {}),
-        word: cl.word as string,
-        object: (m && o.kind === 'value' ? { ...o, modifier: m } : o) as Value,
-        ...(none !== (tagOf(cl) === 'not') ? { not: true } : {}),
-      };
-    }
-  }
-  const compared = fs.length === 1 && isNode(fs[0]) && idOf(fs[0] as N) === 'claimverb.filter';
-  // `with an "href" attribute containing "/help"`: a named attribute, compared.
-  if (part === 'attribute' && r.name !== undefined && compared) {
-    const f = fs[0] as N;
+  if (!readOff(part, c)) return undefined;
+  const said = conditionOf(r, c);
+  const attr = part === 'attribute' && r.name !== undefined ? textOf(r.name as string) : undefined;
+  /** Each comparison of the condition, made with the part. */
+  const compared = (cl: Claim): Claim => {
+    if (cl.kind === 'all' || cl.kind === 'any') return { ...cl, items: cl.items.map(compared) };
+    if (cl.kind !== 'couple' || cl.and || (cl.object.kind !== 'value' && cl.object.kind !== 'list'))
+      throw cannot(r, c.line, `what a thing holds (its ${part}) is compared with a value`);
+    const { word, object, not: no } = cl;
     return {
       kind: 'part',
       part,
-      attr: textOf(r.name as string),
-      word: f.word as string,
-      object: operand(f.obj as Reading, c) as Value,
-      ...(none !== !!f.not ? { not: true } : {}),
+      ...(attr !== undefined ? { attr } : {}),
+      word,
+      object,
+      ...(no ? { not: true } : {}),
     };
+  };
+  const named: Claim[] =
+    r.name !== undefined && attr === undefined
+      ? [{ kind: 'part', part, object: litValue(r.name as string) }]
+      : [];
+  const items = said ? [...named, compared(said)] : named;
+  if (!items.length) {
+    if (part !== 'value') return undefined;
+    items.push({ kind: 'valued' });
   }
-  if (r.name !== undefined) {
-    if (part === 'attribute') return undefined;
-    return { kind: 'part', part, object: litValue(r.name as string), ...(none ? { not: true } : {}) };
-  }
-  if (compared) {
-    const f = fs[0] as N;
-    return {
-      kind: 'part',
-      part,
-      word: f.word as string,
-      object: operand(f.obj as Reading, c) as Value,
-      ...(none !== !!f.not ? { not: true } : {}),
-    };
-  }
-  return undefined;
+  return not(items.length > 1 ? { kind: 'all', items } : items[0], r.det === 'no');
+}
+
+/**
+ * What a comparing word is held against, and whether it says there is none (`contains no number`
+ * holds where `contains a number` does not).
+ */
+function against(r: Reading, c: BindCtx): { object: Operand; none: boolean } {
+  const none = isNode(r) && idOf(r) === 'noun.value' && r.det === 'no';
+  return { object: operand(none ? ({ ...(r as N), det: 'a' } as N) : r, c), none };
 }
 
 function filtersOfClaim(cl: Claim, at: N, c: BindCtx): Filter[] {
@@ -386,8 +382,18 @@ function operand(r: Reading, c: BindCtx): Operand {
     case 'noun.value': {
       // `a number`, `an "is required" error`: a kind of value, as the object of a comparison.
       const type = str(r.type) ?? '';
-      if (r.name !== undefined) return { ...litValue(r.name as string), vtype: type };
-      return { kind: 'value', quote: 'kind', text: type };
+      if (r.det === 'no')
+        throw cannot(
+          r,
+          c.line,
+          `"no ${type}" stands alone after its comparing word, not in a list`,
+          `this may be because the whole list is denied (does not contain a ${type} or …)`,
+        );
+      const that = conditionOf(r, c);
+      if (r.name === undefined)
+        return { kind: 'value', quote: 'kind', text: type, ...(that ? { that } : {}) };
+      if (that) throw cannot(r, c.line, `a ${type} named by its value says all there is to say of it`);
+      return { ...litValue(r.name as string), vtype: type };
     }
     case 'noun.ref': {
       const w = str(r.word);
@@ -634,6 +640,12 @@ function claimOf(r: Reading, c: BindCtx): Bound {
         const type = str(what.type) ?? str(what.kind);
         if (type && what.name === undefined && !what.filters)
           return { claim: not({ kind: 'type', type }, r.not), past };
+        // `is a number that is greater than 9`: of that kind, and as the condition says. (An element
+        // type has a capital, a value type none: a rule of the grammar.)
+        if (type && what.name === undefined && /^[a-z]/.test(type)) {
+          const that = conditionOf(what, c) as Claim;
+          return { claim: not({ kind: 'all', items: [{ kind: 'type', type }, that] }, r.not), past };
+        }
         return {
           claim: not({ kind: 'same', object: thingOf({ ...what, is: 'noun.thing', det: 'the' }, c) }, r.not),
           past,
@@ -682,12 +694,9 @@ function claimOf(r: Reading, c: BindCtx): Bound {
       const neg = tagOf(r) === 'not';
       const obj = r.obj as Reading;
       // `has an "is required" error`: what the page shows beside a field.
-      if (word === 'with' && isNode(obj) && idOf(obj) === 'noun.value') {
+      if (word === 'with' && isNode(obj) && idOf(obj) === 'noun.value' && !obj.filters) {
         const type = str(obj.type) ?? '';
-        const noneOf = obj.det === 'no';
-        // `has a value`, `has no value`.
-        if (type === 'value' && obj.name === undefined)
-          return { claim: { kind: 'valued', ...(neg !== noneOf ? { not: true } : {}) }, past };
+        const no = neg !== (obj.det === 'no') ? { not: true } : {};
         if (type === 'error' || type === 'warning' || type === 'info')
           return {
             claim: { kind: 'exists' },
@@ -696,32 +705,22 @@ function claimOf(r: Reading, c: BindCtx): Bound {
               expect: 'marker',
               marker: type,
               ...(obj.name !== undefined ? { value: textOf(obj.name as string) } : {}),
-              ...(neg !== noneOf ? { not: true } : {}),
+              ...no,
             },
           };
         if (type === 'attribute' && obj.name !== undefined)
           return {
             claim: { kind: 'exists' },
             past,
-            special: {
-              expect: 'attribute',
-              attr: textOf(obj.name as string),
-              ...(neg !== noneOf ? { not: true } : {}),
-            },
-          };
-        const pf = partOf(obj, c);
-        if (pf && pf.kind === 'part' && obj.name === undefined) return { claim: not(pf as Claim, neg), past };
-        if (obj.name !== undefined)
-          return {
-            claim: not(
-              { kind: 'part', part: type, object: litValue(obj.name as string) } as Claim,
-              neg !== noneOf,
-            ),
-            past,
+            special: { expect: 'attribute', attr: textOf(obj.name as string), ...no },
           };
       }
+      // `has a value`, `has a label that is not "Zip"`.
+      const part = word === 'with' ? partOf(obj, c) : undefined;
+      if (part) return { claim: not(part, neg), past };
+      const { object, none } = against(obj, c);
       return {
-        claim: not({ kind: 'couple', word, object: mod(operand(obj, c)) }, neg),
+        claim: not({ kind: 'couple', word, object: mod(object) }, neg !== none),
         past,
         ...marginOf(obj),
       };
