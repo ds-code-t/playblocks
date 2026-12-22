@@ -5,8 +5,8 @@
 // in the browser (`src/views/lib.ts` serves this file), so it uses nothing of Node and imports nothing.
 //
 // Whoever asks gives `ask`, one question of the index. A page may have several indexes loaded, whose
-// rows come one index after the other, each row with its index (`_src`): what is counted here is
-// counted by the run, so a run that is in two of them counts once.
+// rows come one index after the other, each row with its index (`_src`); a run is in one of them (the
+// page gives it to the first that has it).
 
 type Cell = string | number | null;
 type Row = Record<string, any>;
@@ -52,13 +52,6 @@ const isOne = ({ kind, id }: EntityName): { sql: string; args: Cell[] } =>
 
 const marks = (list: readonly unknown[]) => list.map(() => '?').join(', ');
 
-/** Rows of runs, each run's from the first index that has it. */
-function once(rows: Row[]): Row[] {
-  const from = new Map<string, unknown>();
-  for (const r of rows) if (!from.has(r.run)) from.set(r.run, r._src);
-  return rows.filter((r) => from.get(r.run) === r._src);
-}
-
 /** A list's groups by a key, in the order they are first met. */
 function groups<T>(list: readonly T[], key: (x: T) => string): T[][] {
   const by = new Map<string, T[]>();
@@ -85,7 +78,7 @@ export function entityUses(ask: Ask, of: { run: string } | EntityName): EntityUs
        FROM (SELECT * FROM entities WHERE ${which.sql}) e JOIN runs r ON r.id = e.run`,
     which.args,
   );
-  return once(rows)
+  return rows
     .map((r) => ({
       run: r.run,
       kind: r.kind,
@@ -139,12 +132,10 @@ export function entityLinks(ask: Ask, of: EntityName): Row | undefined {
   const used = `SELECT run FROM entities WHERE ${one.sql}`;
   const uses = entityUses(ask, of);
   if (!uses.length) return undefined;
-  const runs = once(
-    ask(
-      `SELECT id AS run, title, file, status, ok, started_at AS startedAt, start_ms, launch
+  const runs = ask(
+    `SELECT id AS run, title, file, status, ok, started_at AS startedAt, start_ms, launch
          FROM runs WHERE id IN (${used}) ORDER BY start_ms DESC`,
-      one.args,
-    ),
+    one.args,
   ).sort((a, b) => b.start_ms - a.start_ms);
   const tests = groups(runs, (r) => `${r.title}\n${r.file}`)
     .map((g) => ({
@@ -171,13 +162,11 @@ export function entityLinks(ask: Ask, of: EntityName): Row | undefined {
     .sort((a, b) => b.together - a.together)
     .slice(0, 20);
   const calls = groups(
-    once(
-      ask(
-        `SELECT run, name, protocol, count(*) AS calls,
+    ask(
+      `SELECT run, name, protocol, count(*) AS calls,
                 sum(CASE WHEN status >= 400 OR status = 0 THEN 1 ELSE 0 END) AS failed
            FROM calls WHERE run IN (${used}) GROUP BY run, name, protocol`,
-        one.args,
-      ),
+      one.args,
     ),
     (r) => `${r.name}\n${r.protocol}`,
   )
@@ -190,7 +179,7 @@ export function entityLinks(ask: Ask, of: EntityName): Row | undefined {
     .sort((a, b) => b.calls - a.calls)
     .slice(0, 20);
   const errors = groups(
-    once(ask(`SELECT run, scope, msg FROM errors WHERE run IN (${used})`, one.args)).map((r) => ({
+    ask(`SELECT run, scope, msg FROM errors WHERE run IN (${used})`, one.args).map((r) => ({
       scope: r.scope,
       msg: String(r.msg ?? '')
         .split('\n')[0]
@@ -224,7 +213,7 @@ export function entityCounts(ask: Ask, runs: readonly string[]): Map<string, num
   const rows = ask(`SELECT run, count(*) AS n FROM entities WHERE run IN (${marks(runs)}) GROUP BY run`, [
     ...runs,
   ]);
-  return new Map(once(rows).map((r) => [r.run, r.n]));
+  return new Map(rows.map((r) => [r.run, r.n]));
 }
 
 /** The uses of entities in these runs up to a time, as marks on a timeline; the latest `max` first, when given. */

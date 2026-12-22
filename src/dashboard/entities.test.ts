@@ -76,7 +76,7 @@ test('an entity is written kind=id, or its id alone', () => {
   assert.deepEqual(entityOf('token=a=b'), { kind: 'token', id: 'a=b' });
 });
 
-test('asked of several indexes at once, a run that is in two of them counts once', async (t) => {
+test('asked of several indexes at once, the answer is of them all, and each use says which it is from', async (t) => {
   const { DatabaseSync } = await import('node:sqlite');
   const base = tempDir(t, 'pb-entities-two-');
   const pay = { title: 'pay', status: 'failed', error: ['test', 'card declined'] as [string, string] };
@@ -86,12 +86,7 @@ test('asked of several indexes at once, a run that is in two of them counts once
     { ...pay, entity: used, also: [['order', '77']] },
     { title: 'browse', status: 'passed', entity: ['account', 'ACC-1', 'write'] },
   ]);
-  // The shared one holds the same launch, and one of another machine.
   const shared = join(base, 'shared');
-  writeLaunch(shared, 'L1', Date.parse('2026-12-01T10:00:00Z'), [
-    { ...pay, entity: used, also: [['order', '77']] },
-    { title: 'browse', status: 'passed', entity: ['account', 'ACC-1', 'write'] },
-  ]);
   writeLaunch(shared, 'L2', Date.parse('2026-12-02T10:00:00Z'), [
     { ...pay, entity: used, also: [['order', '78']] },
     { title: 'look', status: 'passed', entity: ['case', 'CASE-1'] },
@@ -156,7 +151,7 @@ test('asked of several indexes at once, a run that is in two of them counts once
   const until = Date.parse('2026-12-01T10:00:00Z') + 55;
   assert.deepEqual(
     entityMarks(ask, ['L1/pay-0-r0'], until, 1).map((m) => m.label),
-    ['account=ACC-1', 'account=ACC-1'],
+    ['account=ACC-1'],
   );
 });
 

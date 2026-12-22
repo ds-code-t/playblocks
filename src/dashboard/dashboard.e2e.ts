@@ -20,7 +20,7 @@ test('the built static site: list, filters, detail, timeline, extra source, live
   const base = tempDir(t, 'pb-dash-');
   const local = join(base, 'local');
   const t0 = Date.UTC(2026, 11, 1, 10);
-  writeLaunch(local, '20261201-100000-aaaa', t0, [
+  const mine: Parameters<typeof writeLaunch>[3] = [
     { title: 'checkout', status: 'passed', entity: ['account', 'ACC-1'], tag: '@smoke', ms: 4000 },
     {
       title: 'refund',
@@ -30,8 +30,11 @@ test('the built static site: list, filters, detail, timeline, extra source, live
       ms: 2000,
     },
     { title: 'search', status: 'passed', error: ['environmental', 'net::ERR_CONNECTION_REFUSED'], ms: 1000 },
-  ]);
+  ];
+  writeLaunch(local, '20261201-100000-aaaa', t0, mine);
+  // The shared one has the same launch, published, and one of another machine.
   const shared = join(base, 'shared');
+  writeLaunch(shared, '20261201-100000-aaaa', t0, mine);
   writeLaunch(
     shared,
     '20261130-090000-cccc',
@@ -137,8 +140,15 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     const merged = await browser.newPage();
     await merged.goto(`${a.url}?src=${encodeURIComponent(`${b.url}index.db`)}`);
     await merged.waitForSelector('body[data-ready]');
+    // A run that both have is there once, with its own steps and errors once.
     assert.equal(await rows(merged), 4);
+    assert.equal(await merged.locator('#count').innerText(), '4 runs');
     assert.match(await merged.locator('#sources').innerText(), /2 sources/);
+    const alone = await browser.newPage();
+    await alone.goto(a.url);
+    for (const p of [alone, merged]) await p.locator('#runs tbody tr', { hasText: 'refund' }).click();
+    const detail = (p: Page) => p.locator('#detail').innerText();
+    assert.equal(await detail(merged), await detail(alone));
     // A use in another dashboard's run opens its flip book there.
     await merged.click('#view-entities');
     await merged.locator('#entities-view .en-rows button', { hasText: 'user=u1' }).click();

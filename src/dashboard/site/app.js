@@ -127,6 +127,40 @@ import './lib/views/entries.js';
     ).then(() => render());
   }
 
+  /** The tables of an index that have a column. */
+  const tablesWith = (db, column) =>
+    db
+      .exec(`SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c
+              WHERE m.type = 'table' AND c.name = '${column}'`)
+      .flatMap((r) => r.values.map(([name]) => name));
+
+  /**
+   * What two sources both have, a launch or a run, is the first one's: the later one gives up its rows
+   * of it, so the list, the counts and every other view have it once.
+   */
+  function mergeSources(loaded) {
+    for (const [table, column] of [
+      ['launches', 'launch'],
+      ['runs', 'run'],
+    ]) {
+      const had = new Set();
+      for (const { db } of loaded) {
+        const ids = db.exec(`SELECT id FROM ${table}`).flatMap((r) => r.values.map(([id]) => id));
+        const twice = ids.filter((id) => had.has(id));
+        for (const id of ids) had.add(id);
+        if (!twice.length) continue;
+        db.run('CREATE TEMP TABLE twice (id TEXT PRIMARY KEY)');
+        const put = db.prepare('INSERT INTO twice VALUES (?)');
+        for (const id of twice) put.run([id]);
+        put.free();
+        db.run(`DELETE FROM ${table} WHERE id IN (SELECT id FROM twice)`);
+        for (const t of tablesWith(db, column))
+          if (t !== 'runs') db.run(`DELETE FROM "${t}" WHERE ${column} IN (SELECT id FROM twice)`);
+        db.run('DROP TABLE twice');
+      }
+    }
+  }
+
   async function load() {
     SQL = SQL || (await initSqlJs({ locateFile: (f) => f }));
     const loaded = [];
@@ -141,6 +175,7 @@ import './lib/views/entries.js';
         failed.push(`${src} (${e.message})`);
       }
     }
+    mergeSources(loaded);
     for (const d of dbs) d.db.close();
     dbs = loaded;
     entities.renew();
