@@ -11,7 +11,7 @@ import { lineOf, listed, saidOfNode, type Slice } from './outline.ts';
 import type { Snapshot } from './snapshot.ts';
 
 /** One element that differs: `was` is the element as it was, in the earlier snapshot. */
-type Change =
+export type Change =
   | { kind: 'added'; n: SNode }
   | { kind: 'changed' | 'moved'; n: SNode; was: SNode }
   | { kind: 'gone'; was: SNode };
@@ -39,7 +39,7 @@ function byRef(snap: Snapshot, slice: Slice, earlier: boolean): Map<string, SNod
 }
 
 /** The elements of a slice that differ from `earlier` to `later`, in the later one's order, then those gone. */
-function changesBetween(earlier: Snapshot, later: Snapshot, slice: Slice = {}): Change[] {
+export function changesBetween(earlier: Snapshot, later: Snapshot, slice: Slice = {}): Change[] {
   const a = byRef(earlier, slice, true);
   const b = byRef(later, slice, false);
   const bare = { ...slice, fp: false };

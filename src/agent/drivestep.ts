@@ -3,10 +3,17 @@
 // pb() sentences run on desktop targets, where there are no Playwright locators.
 import type { Driver, Gesture } from '../driver/index.ts';
 import { defineOp, type OpContext, PbError, raceSignal } from '../registry/index.ts';
-import { outline, type SNode, type Snapshot, snapshotChanges } from '../snapshot/index.ts';
 import { type DriverHost, parseSentence, runOnDriver as runOnHost } from '../steps/index.ts';
 import { captureStepCounters } from './counters.ts';
 import { sessionsOf } from './ops.ts';
+import {
+  type Doings,
+  failedWithGlance,
+  noteActed,
+  noteDoings,
+  notePage,
+  replyGlance,
+} from './sessionglance.ts';
 import {
   blockedBy,
   dialogLine,
@@ -17,56 +24,29 @@ import {
 } from './sessions.ts';
 import type { SettingsPatch } from '../settings/index.ts';
 
-interface StepReceipt {
-  ref?: string;
-  box?: string;
-  changed: boolean;
-  /** A page dialog the step answered with the armed answer. */
-  dialog?: string;
-}
-
-function boxText(n: SNode | undefined): string | undefined {
-  const b = n?.box;
-  if (!b) return undefined;
-  return [b.x, b.y, b.w, b.h].map((x) => Math.round(x)).join(',');
+interface Ran {
+  done: string[];
+  saved: Record<string, string>;
+  /** Page dialogs the step answered with an armed answer. */
+  dialogs?: string[];
 }
 
 /**
- * Run one sentence and, when a receipt is asked for, note the last element the step acted on
- * and whether the outline changed after that action. The extra snapshot runs only when the
- * step acted on an element.
+ * Run one sentence, noting for the glance the element it last acted on and the pages it read.
  */
-async function runWithReceipt(
+async function runNoted(
   m: SessionManager,
   s: Session,
   sentence: string,
-  opts: { mode?: 'human' | 'full'; timeout?: number; receipt: boolean; diff?: number },
-): Promise<{
-  done: string[];
-  saved: Record<string, string>;
-  receipt?: StepReceipt;
-  stoppedAt?: string;
-  diff?: string[];
-  dialogs?: string[];
-}> {
+  opts: { mode?: 'human' | 'full'; timeout?: number },
+  doings?: Doings,
+): Promise<Ran> {
   const base = sessionHost(m, s);
-  const mode = opts.mode ?? 'human';
-  let acted: { ref: string; box?: string } | undefined;
-  let before = '';
-  let beforeSnap: Snapshot | undefined;
   // A page dialog stops the step (G-1): the click that opened it does not return until the dialog
   // is answered, so the step replies with the blocking state, and anything the unfinished run
   // tries afterwards fails instead of running on quietly once the dialog is answered.
   const stop = { on: false };
   const raw = base.driver;
-  const note = (ref: string) => {
-    if (!opts.receipt && !opts.diff) return;
-    const n = base.last?.byRef.get(ref);
-    const box = boxText(n);
-    acted = { ref, ...(box ? { box } : {}) };
-    before = base.last ? outline(base.last, { mode }) : before;
-    beforeSnap = base.last ?? beforeSnap;
-  };
   const stopped = () => {
     if (stop.on)
       throw new PbError('E_STATE', 'the step stopped at a page dialog', {
@@ -78,13 +58,13 @@ async function runWithReceipt(
       if (prop === 'act')
         return (ref: string, gesture: Gesture) => {
           stopped();
-          note(ref);
+          if (doings) noteActed(doings, ref, base.last);
           return target.act(ref, gesture);
         };
       if (prop === 'drag' && typeof target.drag === 'function')
         return (ref: string, to: { ref?: string; dx?: number; dy?: number }) => {
           stopped();
-          note(ref);
+          if (doings) noteActed(doings, ref, base.last);
           return target.drag!(ref, to);
         };
       const v = Reflect.get(target, prop, receiver);
@@ -104,11 +84,16 @@ async function runWithReceipt(
     get last() {
       return base.last;
     },
-    snap: () => {
+    async snap() {
       stopped();
-      return base.snap();
+      const page = await base.snap();
+      if (doings) notePage(doings, page);
+      return page;
     },
-    input: (fn) => base.input(fn),
+    input(fn) {
+      if (doings) doings.input = true;
+      return base.input(fn);
+    },
     get armed() {
       return base.armed;
     },
@@ -156,45 +141,10 @@ async function runWithReceipt(
     stop.on = true;
     // The unfinished run ends with E_STATE once the dialog is answered; nobody waits for it.
     run.catch(() => undefined);
-    const stoppedAt = dialogLine(s) ?? 'a page dialog';
-    return {
-      done: [],
-      saved: {},
-      stoppedAt,
-      ...(opts.receipt ? { receipt: { ref: acted?.ref, box: acted?.box, changed: true } } : {}),
-    };
+    if (doings) doings.input = true;
+    return { done: [], saved: {} };
   }
-  const ran: { done: string[]; saved: Record<string, string>; dialogs?: string[] } = {
-    ...result,
-    ...(answered.length ? { dialogs: answered } : {}),
-  };
-  if (!opts.receipt && !opts.diff) return ran;
-  let changed = false;
-  let diff: string[] | undefined;
-  // A dialog the step opened at its very end blocks the page: that is the change, and the page is not read.
-  if (acted && dialogLine(s)) changed = true;
-  else if (acted) {
-    const afterSnap = await host.snap();
-    const after = outline(afterSnap, { mode });
-    changed = after !== before;
-    // --diff: the outline lines the step's last action changed, as snap.diff gives them (one call).
-    if (opts.diff)
-      diff =
-        changed && beforeSnap
-          ? snapshotChanges(beforeSnap, afterSnap, { mode }, opts.diff).lines
-          : ['no changes'];
-  } else if (opts.diff) diff = ['no element was acted on'];
-  if (!opts.receipt) return { ...ran, ...(diff ? { diff } : {}) };
-  return {
-    ...ran,
-    ...(diff ? { diff } : {}),
-    receipt: {
-      ref: acted?.ref,
-      box: acted?.box,
-      changed,
-      ...(answered.length ? { dialog: answered.join('; ') } : {}),
-    },
-  };
+  return { ...result, ...(answered.length ? { dialogs: answered } : {}) };
 }
 
 /** A Workbench session as a driver host: its snapshots are saved, its input goes through the gate. */
@@ -253,35 +203,25 @@ export const stepOp = defineOp({
   guide: {
     layer: 'isolate',
     rank: 2,
-    next: '`snap_diff --since <id>` when `--diff` is not enough (each `snap` reply gives its `id`)',
+    next: '`find` or `act` on a ref of its glance; `snap` for the whole outline',
   },
   listed: {
     on: 'core',
     rank: 5,
-    says: 'runs a whole sentence on the live session (--diff adds what changed)',
+    says: 'runs a whole sentence on the live session',
   },
   summary:
-    'Run a reusable step sentence on the session (browser or desktop) through its driver, e.g. click the "Save" Button, then ensure the "Saved" Text is visible. The session stays open; the receipt names the ref acted on and whether the outline changed, and --diff adds the changed lines',
+    'Run a reusable step sentence on the session (browser or desktop) through its driver, e.g. click the "Save" Button, then ensure the "Saved" Text is visible. The session stays open; the reply ends with the page at a glance: what shouts, what changed and the controls',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   host: 'session',
   params: {
     sentence: { type: 'string', required: true, pos: 0 },
     timeout: { type: 'number', default: 5000, desc: 'ms for waits and checks' },
     session: { type: 'string', desc: 'session id (default: current)' },
-    receipt: {
-      type: 'boolean',
-      default: true,
-      desc: 'add one line: the ref acted on, its box, whether the outline changed, and any network rules',
-    },
     counters: {
       type: 'string',
-      desc: 'the change in nodes, listeners and heap across the step (browser sessions): short (default, one token on the receipt, such as counters=nodes+3), full or true (the object), or false',
+      desc: 'the change in nodes, listeners and heap across the step (browser sessions): short (default, one token, such as nodes+3), full or true (the object), or false',
     },
-    diff: {
-      type: 'boolean',
-      desc: 'also return the outline lines the step changed (what snap.diff would give), in the same call',
-    },
-    max: { type: 'number', default: 20, desc: 'with --diff: at most this many lines' },
     profile: PROFILE_PARAM,
   },
   async run(
@@ -289,10 +229,7 @@ export const stepOp = defineOp({
       sentence: string;
       timeout: number;
       session?: string;
-      receipt?: boolean;
       counters?: string | boolean;
-      diff?: boolean;
-      max?: number;
       profile?: SettingsPatch;
     },
     ctx,
@@ -311,10 +248,8 @@ async function stepOn(
   i: {
     sentence: string;
     timeout: number;
-    receipt?: boolean;
     counters?: string | boolean;
-    diff?: boolean;
-    max?: number;
+    profile?: SettingsPatch;
   },
   ctx: OpContext,
 ) {
@@ -337,45 +272,34 @@ async function stepOn(
   const countMode = c === 'false' ? 'off' : c === 'full' || c === 'true' ? 'full' : 'short';
   ctx.progress?.({ progress: 1, message: 'step' });
   const cap = countMode !== 'off' && s.page ? await captureStepCounters(s).catch(() => undefined) : undefined;
+  const doings = noteDoings(s, ctx, { call: i.profile, sentence: i.sentence });
   try {
     const result = await raceSignal(
-      runWithReceipt(m, s, i.sentence, {
-        mode: ctx.mode ?? 'human',
-        timeout: i.timeout,
-        receipt: i.receipt !== false,
-        ...(i.diff ? { diff: i.max ?? 20 } : {}),
-      }),
+      runNoted(m, s, i.sentence, { mode: ctx.mode ?? 'human', timeout: i.timeout }, doings),
       ctx.signal,
     );
     // A dialog the step opened is the step's result state: the page waits, and is not read.
     const blocked = dialogLine(s);
     const counters = blocked ? undefined : await cap?.finish().catch(() => undefined);
-    const short = counters ? shortCounters(counters as Record<string, unknown>) : undefined;
     const dialogs = [...(early ? [early] : []), ...(result.dialogs ?? [])];
+    const lines = await replyGlance(m, s, ctx, doings);
+    s.said = [...(s.said ?? []), i.sentence];
+    // Loaded here so this file and the route table do not import each other at startup.
+    const routes = s.page && !blocked ? (await import('./livepage.ts')).ruleNote(s.page) : '';
     const body = {
       done: result.done,
       saved: result.saved,
-      // Short counters ride on the receipt line; with no receipt, or --counters full, they are here.
-      ...(counters && (countMode === 'full' || !result.receipt)
-        ? { counters: countMode === 'full' ? counters : short }
+      ...(counters
+        ? { counters: countMode === 'full' ? counters : shortCounters(counters as Record<string, unknown>) }
         : {}),
+      ...(routes ? { routes } : {}),
       ...(blocked ? { blocked } : {}),
       ...(dialogs.length ? { dialogs } : {}),
     };
-    const diffLines = result.diff ?? [];
-    if (!result.receipt) return diffLines.length ? [body, ...diffLines] : body;
-    const r = result.receipt;
-    // Loaded here so this file and the route table do not import each other at startup.
-    const routes = s.page && !blocked ? (await import('./livepage.ts')).ruleNote(s.page) : '';
-    const parts = [
-      `receipt ref=${r.ref ?? '-'} box=${r.box ?? '-'} changed=${r.changed}`,
-      ...(routes ? [`routes=${routes}`] : []),
-      ...(countMode === 'short' && short ? [`counters=${short}`] : []),
-    ];
-    return [body, parts.join(' '), ...diffLines];
+    return lines.length ? [body, ...lines] : body;
   } catch (e) {
     await cap?.finish().catch(() => {});
-    throw e;
+    throw await failedWithGlance(m, s, ctx, doings, e);
   }
 }
 
@@ -411,9 +335,10 @@ export const dialogOp = defineOp({
   params: {
     answer: { type: 'string', required: true, pos: 0, desc: 'accept or dismiss' },
     text: { type: 'string', desc: 'what to type into a prompt before accepting' },
+    profile: PROFILE_PARAM,
     session: { type: 'string', desc: 'session id (default: current)' },
   },
-  async run(i: { answer: string; text?: string; session?: string }, ctx) {
+  async run(i: { answer: string; text?: string; session?: string; profile?: SettingsPatch }, ctx) {
     if (i.answer !== 'accept' && i.answer !== 'dismiss')
       throw new PbError('E_INPUT', `answer must be accept or dismiss, not "${i.answer}"`);
     const m = sessionsOf(ctx);
@@ -426,6 +351,7 @@ export const dialogOp = defineOp({
         possibleCause:
           'it may have been answered already, or the page has not opened it yet (watch --kinds dialog)',
       });
+    const doings = noteDoings(s, ctx, { call: i.profile });
     s.watch!.openDialog = undefined;
     if (i.answer === 'accept') await open.answer.accept(i.text);
     else await open.answer.dismiss();
@@ -433,6 +359,9 @@ export const dialogOp = defineOp({
     await (ctx.services.collab as { push?(s?: unknown): Promise<void> } | undefined)
       ?.push?.(s)
       .catch(() => {});
-    return { answered: i.answer, was: line };
+    const body = { answered: i.answer, was: line };
+    if (!doings) return body;
+    doings.input = true;
+    return [body, ...(await replyGlance(m, s, ctx, doings))];
   },
 });

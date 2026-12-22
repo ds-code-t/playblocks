@@ -198,6 +198,8 @@ type TimelineParts = {
 };
 type Timeline = TimelineParts & { density: Density };
 type TimelinePatch = Density | ({ density?: Density } & Partial<TimelineParts>);
+/** What an agent sees of a page after each step. */
+const GLANCE = parts({ lines: num({ label: 'Lines in all', default: 40, min: 5, wholeNumber: true }) });
 /** When a remote machine is benched. */
 const BENCH = parts({
   after: num({ label: 'Bench a machine after this many problems in a row', default: 3, min: 0 }),
@@ -426,6 +428,16 @@ export const SETTINGS = {
           "The Workbench's and agents' operations, each with its own level (ops lists them): anything by default.",
         example: "intrusiveness: { agents: 'page' }",
       }),
+    }),
+  },
+  glance: {
+    about: `The glance: what an agent (over MCP or the command line) sees of the page with the reply of each step that changed it, as a person sees it at a glance: where it is, what shouts, what came or went, and the controls it can act on. { lines: ${GLANCE.default.lines} } is how many lines at most, or off. --profile '{"glance":"off"}' on a call and session.profile set it for that call or that session. A plain run reads nothing for it: the operation glance works it out for any step of a run from the pages the run kept.`,
+    example: 'glance: { lines: 20 }',
+    group: 'Intrusiveness and diagnosis',
+    value: either([choice(['off']), GLANCE], {
+      label: 'What an agent sees of the page after a step (lines at most, or off)',
+      default: GLANCE.default,
+      says: 'off or { lines }',
     }),
   },
   canvasText: {

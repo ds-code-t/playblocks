@@ -298,23 +298,34 @@ The code of an error in a reply: what went wrong, and whether trying again may w
 | `E_UNSUPPORTED` | Not supported here. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_UNSUPPORTED","msg":"not supported here","retry":false}}` |
 | `E_VERSION` | Versions differ. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_VERSION","msg":"versions differ","retry":false}}` |
 
-## Attention rules (14)
+## Attention rules (25)
 
-A rule for what a reply points out since the last call: the row of the event stream it names, and why.
+A rule for what calls for attention, in the glance and in a reply: a row of the event stream (`when`) or something on the page (`page`: its role, its words, its colour, what lies over the page), why, and how it ranks.
 
 | Name | What it is | Example |
 | --- | --- | --- |
-| `bfcache` | The back-forward cache was not used. | `{"id":"bfcache","on":true,"when":{"kind":"log","sub":"bfcache"},"reason":"the back-forward cache was not used"}` |
-| `cert` | A certificate error. | `{"id":"cert","on":true,"when":{"kind":"net","sub":"failed","codePrefix":"ERR_CERT_"},"reason":"a certificate error"}` |
-| `cookie` | A cookie was blocked. | `{"id":"cookie","on":true,"when":{"kind":"log","sub":"issue","code":"Cookie"},"reason":"a cookie was blocked"}` |
-| `cors` | A request was blocked (CORS). | `{"id":"cors","on":true,"when":{"kind":"log","sub":"issue","code":"Cors"},"reason":"a request was blocked (CORS)"}` |
-| `crash` | The page crashed. | `{"id":"crash","on":true,"when":{"kind":"log","sub":"crash"},"reason":"the page crashed"}` |
-| `dialog` | A dialog opened. | `{"id":"dialog","on":true,"when":{"kind":"dialog"},"reason":"a dialog opened"}` |
-| `failed-request` | A request failed. | `{"id":"failed-request","on":true,"when":{"kind":"net","sub":"failed"},"reason":"a request failed"}` |
-| `http-error` | A request returned an error. | `{"id":"http-error","on":true,"when":{"kind":"net","sub":"response","level":"warn"},"reason":"a request returned an error"}` |
-| `mixed` | The page loaded mixed content. | `{"id":"mixed","on":true,"when":{"kind":"log","sub":"issue","code":"MixedContent"},"reason":"the page loaded mixed content"}` |
-| `navigation` | The page navigated. | `{"id":"navigation","on":true,"when":{"kind":"nav","sub":"committed"},"reason":"the page navigated"}` |
-| `page-error` | The page threw. | `{"id":"page-error","on":true,"when":{"kind":"error"},"reason":"the page threw"}` |
-| `popup` | A new window opened. | `{"id":"popup","on":true,"when":{"kind":"popup"},"reason":"a new window opened"}` |
-| `preload` | A preload failed. Shipped off: a project switches it on. | `{"id":"preload","on":false,"when":{"kind":"log","sub":"issue","code":"Preload"},"reason":"a preload failed"}` |
-| `violation` | A long task or a violation. Shipped off: a project switches it on. | `{"id":"violation","on":false,"when":{"kind":"log","sub":"violation"},"reason":"a long task or a violation"}` |
+| `bfcache` | The back-forward cache was not used. | `{"id":"bfcache","on":true,"when":{"kind":"log","sub":"bfcache"},"rank":"info","reason":"the back-forward cache was not used"}` |
+| `cert` | A certificate error. | `{"id":"cert","on":true,"when":{"kind":"net","sub":"failed","codePrefix":"ERR_CERT_"},"rank":"error","reason":"a certificate error"}` |
+| `cookie` | A cookie was blocked. | `{"id":"cookie","on":true,"when":{"kind":"log","sub":"issue","code":"Cookie"},"rank":"warning","reason":"a cookie was blocked"}` |
+| `cors` | A request was blocked (CORS). | `{"id":"cors","on":true,"when":{"kind":"log","sub":"issue","code":"Cors"},"rank":"error","reason":"a request was blocked (CORS)"}` |
+| `crash` | The page crashed. | `{"id":"crash","on":true,"when":{"kind":"log","sub":"crash"},"rank":"error","reason":"the page crashed"}` |
+| `dialog` | A dialog opened. | `{"id":"dialog","on":true,"when":{"kind":"dialog"},"rank":"warning","reason":"a dialog opened"}` |
+| `error-words` | A text that says something failed. | `{"id":"error-words","on":true,"page":{"words":["error","errors","failed","failure","invalid","declined","denied","rejected","refused","incorrect","expired","forbidden","unauthorized","unavailable","unable to","not found","went wrong","could not","couldn't","cannot","can't","is required","try again"]},"rank":"error","reason":"a text that says something failed"}` |
+| `failed-request` | A request failed. | `{"id":"failed-request","on":true,"when":{"kind":"net","sub":"failed"},"rank":"error","reason":"a request failed"}` |
+| `http-error` | A request returned an error. | `{"id":"http-error","on":true,"when":{"kind":"net","sub":"response","level":"warn"},"rank":"warning","reason":"a request returned an error"}` |
+| `loading` | The page is busy. | `{"id":"loading","on":true,"page":{"thing":"every Loading"},"rank":"info","reason":"the page is busy","gone":"page ready"}` |
+| `menu` | A menu, a list or a tip opened. | `{"id":"menu","on":true,"page":{"roles":["menu","listbox","tooltip"]},"rank":"info","reason":"a menu, a list or a tip opened"}` |
+| `message` | A message. | `{"id":"message","on":true,"page":{"roles":["alert","alertdialog","status"]},"reason":"a message"}` |
+| `mixed` | The page loaded mixed content. | `{"id":"mixed","on":true,"when":{"kind":"log","sub":"issue","code":"MixedContent"},"rank":"warning","reason":"the page loaded mixed content"}` |
+| `navigation` | The page navigated. | `{"id":"navigation","on":true,"when":{"kind":"nav","sub":"committed"},"rank":"info","reason":"the page navigated"}` |
+| `overlay` | Something lies over the page. | `{"id":"overlay","on":true,"page":{"over":true},"rank":"warning","reason":"something lies over the page"}` |
+| `page-error` | The page threw. | `{"id":"page-error","on":true,"when":{"kind":"error"},"rank":"error","reason":"the page threw"}` |
+| `popup` | A new window opened. | `{"id":"popup","on":true,"when":{"kind":"popup"},"rank":"info","reason":"a new window opened"}` |
+| `preload` | A preload failed. Shipped off: a project switches it on. | `{"id":"preload","on":false,"when":{"kind":"log","sub":"issue","code":"Preload"},"rank":"warning","reason":"a preload failed"}` |
+| `server-error` | The server failed a request. | `{"id":"server-error","on":true,"when":{"kind":"net","sub":"response","level":"error"},"rank":"error","reason":"the server failed a request"}` |
+| `success-words` | A text that confirms. | `{"id":"success-words","on":true,"page":{"words":["success","successful","successfully","succeeded","saved","submitted","confirmed","completed","approved","placed","sent","created","updated","added","deleted","removed","subscribed","thank you","thanks","welcome","done"]},"rank":"success","reason":"a text that confirms"}` |
+| `turned-green` | A text turned green. | `{"id":"turned-green","on":true,"page":{"turned":"green"},"rank":"info","reason":"a text turned green"}` |
+| `turned-red` | A text turned red. | `{"id":"turned-red","on":true,"page":{"turned":"red"},"rank":"warning","reason":"a text turned red"}` |
+| `violation` | A long task or a violation. Shipped off: a project switches it on. | `{"id":"violation","on":false,"when":{"kind":"log","sub":"violation"},"rank":"info","reason":"a long task or a violation"}` |
+| `wait-words` | A text that says to wait. | `{"id":"wait-words","on":true,"page":{"words":["loading","please wait","processing","in progress"]},"rank":"info","reason":"a text that says to wait","gone":"page ready"}` |
+| `warning-words` | A text that warns. | `{"id":"warning-words","on":true,"page":{"words":["warning","caution","attention","are you sure","unsaved"]},"rank":"warning","reason":"a text that warns"}` |

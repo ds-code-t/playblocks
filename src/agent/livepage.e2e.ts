@@ -77,8 +77,7 @@ test('net.mock, a step route, eval --pure, a logpoint and a heap summary', {
   assert.ok(timed.ok && waited >= 500, JSON.stringify(timed));
   const step = await cli('step', 'click the "Go" Button', '--timeout', '8000');
   assert.ok(step.ok, JSON.stringify(step.err));
-  const receipt = (step.items ?? []).find((x) => typeof x === 'string' && String(x).startsWith('receipt '));
-  assert.match(String(receipt), /routes=mock:\*\*\/api,throttle:\*\*\/slow/);
+  assert.equal((step.items?.[0] as { routes?: string } | undefined)?.routes, 'mock:**/api,throttle:**/slow');
   const cleared = await cli('net', 'clear');
   assert.ok(cleared.ok, JSON.stringify(cleared.err));
   const restored = await cli('eval', "fetch('/api').then(r => r.status)");

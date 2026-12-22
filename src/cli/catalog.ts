@@ -118,6 +118,7 @@ export const PREFIX_OWNER: Record<string, string | string[]> = {
   logs: 'agent',
   host: 'agent',
   step: 'agent',
+  glance: 'agent',
   page: 'agent',
   mcp: 'mcp',
   dashboard: 'dashboard',

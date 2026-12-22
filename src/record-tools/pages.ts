@@ -75,6 +75,26 @@ export function pageBefore(r: RunPages, st: number): (KeptPage & { st?: number }
   return page && { ...page, ...(page.entry.st ? { st: page.entry.st } : {}) };
 }
 
+/**
+ * The texts that appeared or changed from a step's start until something else acted on the page, from
+ * the log's list of what changed: what is left to go by where no page was kept after the step.
+ */
+export function appearedAfter(r: RunPages, st: number): string[] {
+  const step = r.steps.get(st);
+  if (!step) return [];
+  const next = r.entries.find((e) => acts(e) && e.st !== st && e.t > endOf(step))?.t ?? Infinity;
+  const changes = r.entries
+    .filter((e) => e.k === 'delta')
+    .flatMap((e) => (e.d as { changes?: { t: number; text?: string; kind: string }[] })?.changes ?? []);
+  return [
+    ...new Set(
+      changes
+        .filter((c) => c.kind !== 'hide' && c.text && c.t >= step.t && c.t < next)
+        .map((c) => c.text!.trim()),
+    ),
+  ];
+}
+
 /** The file behind a snapshot pointer's key into a run: `r1a2b.failure`, `r1a2b.st4`. */
 function runSnapshot(key: string, cwd: string): string | undefined {
   const m = /^(.+)\.(failure|st(\d+))$/.exec(key);

@@ -103,12 +103,13 @@ export function medianMad(xs: number[]): { median: number; mad: number } {
 
 /**
  * Spans of agreement between two step sequences (a longest common subsequence on step key plus
- * its set of templates): "steps 1 to 8 agree; step 9 diverges; 10 to 12 only here".
+ * its set of templates): "steps 1 to 8 agree; step 9 diverges; 10 to 12 only here". `pairs` holds
+ * each step that has a counterpart, with it.
  */
 export function spans(
   a: { key: string; tpls: string[] }[],
   b: { key: string; tpls: string[] }[],
-): { agree: [number, number][]; differ: number[]; onlyHere: number[] } {
+): { agree: [number, number][]; differ: number[]; onlyHere: number[]; pairs: [number, number][] } {
   const sig = (x: { key: string; tpls: string[] }) => `${x.key}|${[...x.tpls].sort().join(',')}`;
   const sameKey = (i: number, j: number) => a[i].key === b[j].key;
   const n = a.length;
@@ -120,11 +121,13 @@ export function spans(
   const agree: [number, number][] = [];
   const differ: number[] = [];
   const onlyHere: number[] = [];
+  const pairs: [number, number][] = [];
   let i = 0;
   let j = 0;
   let run: [number, number] | undefined;
   while (i < n) {
     if (j < m && sameKey(i, j)) {
+      pairs.push([i + 1, j + 1]);
       if (sig(a[i]) === sig(b[j])) {
         if (run && run[1] === i) run[1] = i + 1;
         else agree.push((run = [i + 1, i + 1]));
@@ -141,7 +144,7 @@ export function spans(
       i++;
     }
   }
-  return { agree, differ, onlyHere };
+  return { agree, differ, onlyHere, pairs };
 }
 
 /** Write a deep log as gzip members of 256 entries, so one member is read at a time. */

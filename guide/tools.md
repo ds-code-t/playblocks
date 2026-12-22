@@ -17,7 +17,7 @@ Start at the top layer that can answer. Each line is one tool, what it returns, 
 ## Isolate
 
 - `session_start`: Start a browser session (optionally open a URL), or a desktop session with --app or --window. Next: `step` one sentence on it, and the same sentence again after you change it.
-- `step`: Run a reusable step sentence on the session (browser or desktop) through its driver, e.g. click the "Save" Button, then ensure the "Saved" Text is visible. The session stays open; the receipt names the ref acted on and whether the outline changed, and --diff adds the changed lines. Next: `snap_diff --since <id>` when `--diff` is not enough (each `snap` reply gives its `id`).
+- `step`: Run a reusable step sentence on the session (browser or desktop) through its driver, e.g. click the "Save" Button, then ensure the "Saved" Text is visible. The session stays open; the reply ends with the page at a glance: what shouts, what changed and the controls. Next: `find` or `act` on a ref of its glance; `snap` for the whole outline.
 - `runs_cause`: Why a run failed, in one small reply: the first failing step, the earlier step where it diverged from the last pass, and the first signal. Next: `runs_window <run> --at failure --back`.
 - `runs_window`: One window on the timeline around a failure (its step from start to error), a pointer or a time: logs, calls, signals, pictures and steps, in order. --back moves the window to where the run diverged from the last pass. Next: `state_digest` or `signals_first` when the question is what an earlier step left behind.
 - `snap_diff`: Lines that appeared, changed or vanished between two snapshots (a live session, or stored pointers snap:<id>). --since compares one snapshot with the latest. Next: `find` or `act` on a ref from those lines.
@@ -26,6 +26,7 @@ Start at the top layer that can answer. Each line is one tool, what it returns, 
 
 ## See
 
+- `glance`: The page at a glance, as the reply of a step carries it: where it is, what shouts (a message, an error, something laid over the page, a request that failed), what came, went or changed since the last step and against the last passes, and the controls to act on. On the session, or with --run at any step of a finished run (the one that failed unless --step says). Next: `snap --under <ref>` or `screenshot --of <ref>` on a line.
 - `screenshot_diff`: How the live screen differs from a stored picture: the percent changed, whether it is a shift or a new region, and the boxes. No picture is returned. With no picture named, the screen now against the session's last screenshot (the unmarked one, when --marks drew on it). Next: `shots_text` when the question is the words.
 - `shots_text`: Words read from a picture by the Windows OCR engine (another platform says it cannot), with their boxes. A path, an img: id, or the live session when neither is given. Next: `find` the control those words name.
 - `screenshot`: Save a screenshot of what is on screen (--full for the whole page; --of <element> for part of it, --around <px> to grow it; --marks numbers the controls). Next: `find` or `act` on a control of the `--marks` list, by its name.
@@ -44,7 +45,7 @@ Start at the top layer that can answer. Each line is one tool, what it returns, 
 - `batch`: Run an ordered list of operations on the same session and return one result per entry. Stops on the first error unless --onError continue. A nested batch is refused. Next: the `attention` pointers on the reply, if any (a pointer is not an instruction).
 - `query_view`: Draw what a query means on the page: a labelled border for each place it looks in or by (in, with, near …), outermost first, the element it picks lit, and the claim on it last; misses are reported. A click on a query block in the Workbench does the same. Next: `guide_clear`.
 - `wb_mark`: Mark a Workbench component by its name (block:<id>, palette:<type>, row:<path>, tab:<file>, button:<command>, … as wb.state --markable and wb.snap list them) with a style and a word, and an optional note shown in it; never changes the test. Next: `wb_unmark <id>`, or `wb_unmark --all`.
-- `attention_rules`: The attention rules in force (shipped defaults plus attention.json, which overrides a shipped rule's fields, adds a rule or removes one) and any problem with that file (a set where two rules could name the same row is refused).
+- `attention_rules`: The attention rules in force, for what shouts in the glance and for a reply's pointers (shipped defaults plus attention.json, which overrides a shipped rule's fields, adds a rule or removes one), and any problem with that file (a set where two rules could name the same row is refused).
 - A listen request on MCP is the stream `events_wait` reads, pushed.
 - `guide_place`, `ask --near` and `point --in workbench` take `wb:` targets in the Workbench window.
 

@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operations (389)
+## Operations (390)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -16,7 +16,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `analyze.run` | The analysis after a test (classic, no neural net): template changes by the three rules (new template, count above the baseline, unseen pair), slow steps, failure group, visual changes; information, never an alert | `npx playblocks analyze.run <run>` |
 | `analyze.structure` | Across earlier snapshots of an app: its repeating structures (groups, items, sections) and which attributes are stable or not, from the profile builder's structure code; information only | `npx playblocks analyze.structure` |
 | `ask` | Ask the person a question (choices, a text answer, or a file); returns its id at once (the answer comes as an event), or the answer with --wait | `npx playblocks ask <text>` |
-| `attention.rules` | The attention rules in force (shipped defaults plus attention.json, which overrides a shipped rule's fields, adds a rule or removes one) and any problem with that file (a set where two rules could name the same row is refused) | `npx playblocks attention.rules` |
+| `attention.rules` | The attention rules in force, for what shouts in the glance and for a reply's pointers (shipped defaults plus attention.json, which overrides a shipped rule's fields, adds a rule or removes one), and any problem with that file (a set where two rules could name the same row is refused) | `npx playblocks attention.rules` |
 | `audit` | A Lighthouse audit of the session's page: scores, the main metrics, what to fix first (with the flagged node's selector), and the full report. file: and about:blank use snapshot mode. Takes 10 to 30 s; Workbench and agents only, never part of a saved test | `npx playblocks audit` |
 | `audit.forms` | Chrome's form check on the live page (a field without a label, a bad autocomplete, duplicate ids): one short line each | `npx playblocks audit.forms` |
 | `audit.report` | The full Lighthouse report of an audit, as HTML (the report path that audit returned) | `npx playblocks audit.report <file>` |
@@ -103,6 +103,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `frozen.accept` | Accept the page a run saw as a Frozen Page check's new saved page (after the check failed) | `npx playblocks frozen.accept --check <check> --launch <launch> --frame <frame>` |
 | `gallery.list` | The examples gallery: for each block a step's reading draws, a handful of the grammar's sentence forms whose example it draws a part of (the line, what the form is), from the grammar in force; no op writes one | `npx playblocks gallery.list` |
 | `gallery.open` | Open the examples gallery in the Workbench window (in the scratch area, never in the project): a block type's examples, or one example by id, and play it with --run on the page open in the session | `npx playblocks gallery.open` |
+| `glance` | The page at a glance, as the reply of a step carries it: where it is, what shouts (a message, an error, something laid over the page, a request that failed), what came, went or changed since the last step and against the last passes, and the controls to act on. On the session, or with --run at any step of a finished run (the one that failed unless --step says) | `npx playblocks glance --run r1a2b --step 4` |
 | `grammar.card` | The whole step language in a few KB, from the registry of definitions in force (shipped, project and profile words): the step shapes with an example each, every word kind with its words, how many of each other kind there are, and a version code. Read it once and keep it; read it again only when the version code changes | `npx playblocks grammar.card --since 3f2a9c1b7d4e` |
 | `grammar.explain` | Each word of a line with what it is and an example, from the registry of definitions in force: what Block info and a block's hover show. It looks the words up and never reads or runs the step | `npx playblocks grammar.explain 'verify the "Total" Text loosely contains "40"'` |
 | `grammar.keep` | Prove a project's own definitions on top of the shipped ones and, when they pass, keep the proof beside the file (name.proof.json), so that later runs answer from it until a definition changes | `npx playblocks grammar.keep <definitions>` |
@@ -181,7 +182,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `net.get` | One finished request: redacted headers, timing, and a pointer plus the size of its body. The body stays on the computer | `npx playblocks net.get <id>` |
 | `net.mock` | Answer a matching request with a status and a body. The rule stays on this session | `npx playblocks net.mock <url>` |
 | `net.resend` | Send a request the page made again, with the session's cookies: status, time and size, not the body. A request with a body needs --body | `npx playblocks net.resend <id>` |
-| `net.rules` | The route rules on this session. A step receipt also names them | `npx playblocks net.rules` |
+| `net.rules` | The route rules on this session. The reply of a step also names them | `npx playblocks net.rules` |
 | `net.search` | Which stored responses contain this text: at most eight lines, each a pointer and a few words, not the body | `npx playblocks net.search <q>` |
 | `net.throttle` | Delay a matching request, then let the next route or the network answer it | `npx playblocks net.throttle <url>` |
 | `net.trust` | Trust a certificate a site serves, for this project: the person's own action in the Workbench, never an agent's; it is recorded (who, when, which) in .playblocks/certs and written to a bundle for NODE_EXTRA_CA_CERTS | `npx playblocks net.trust <address> --fingerprint <fingerprint>` |
@@ -334,7 +335,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `state.clear` | Clear the session's cookies and the page origin's storage (local, session, IndexedDB, caches, service workers); names what was removed | `npx playblocks state.clear` |
 | `state.diff` | What changed since a state.digest, in the kinds both hold. With no baseline, against an empty page: anything present is new. Names only | `npx playblocks state.diff` |
 | `state.digest` | Names, sizes and hashes, no values. Human mode: what a person sees (the page's address, title and text, each field's value). Full mode adds cookies, storage, IndexedDB, caches and service workers | `npx playblocks state.digest` |
-| `step` | Run a reusable step sentence on the session (browser or desktop) through its driver, e.g. click the "Save" Button, then ensure the "Saved" Text is visible. The session stays open; the receipt names the ref acted on and whether the outline changed, and --diff adds the changed lines | `npx playblocks step <sentence>` |
+| `step` | Run a reusable step sentence on the session (browser or desktop) through its driver, e.g. click the "Save" Button, then ensure the "Saved" Text is visible. The session stays open; the reply ends with the page at a glance: what shouts, what changed and the controls | `npx playblocks step <sentence>` |
 | `styles` | The matched CSS rules of one element: the winning declaration, the ones it overrides, and a custom property resolved. Under 2 KB | `npx playblocks styles <ref>` |
 | `suite.list` | The suites in the data tree (data/suites/) | `npx playblocks suite.list` |
 | `suite.run` | Run a suite (data/suites/<name>.yaml): each test on its own, grouped under one launch | `npx playblocks suite.run <name>` |

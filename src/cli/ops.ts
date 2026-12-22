@@ -128,7 +128,7 @@ export const batch = defineOp({
       type: 'json',
       required: true,
       pos: 0,
-      desc: 'ordered list of {op, input}, or of CLI word lists such as ["step", "click the \\"Save\\" Button", "--diff"]',
+      desc: 'ordered list of {op, input}, or of CLI word lists such as ["step", "click the \\"Save\\" Button", "--timeout", "8000"]',
     },
     onError: {
       type: 'string',
@@ -200,6 +200,7 @@ export const batch = defineOp({
         signal: ctx.signal,
         actor: ctx.actor,
         progress: ctx.progress,
+        more: ctx.more || n < list.length - 1,
       });
       out.push({
         op: env.op,

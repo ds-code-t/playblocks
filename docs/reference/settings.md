@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every setting PlayBlocks has, and the signals, triggers, service blocks and secret-field definitions it ships. A block sets any of them, and the blocks below inherit it. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Settings (79)
+## Settings (80)
 
 A setting on a block, inherited below it and overridden at any level.
 
@@ -35,6 +35,7 @@ A setting on a block, inherited below it and overridden at any level.
 | `focus` | When each joiner drops focus between phrases: never, only after text fields and text areas (text), or after any page interaction (any). | `focus: { normal: 'any' }` |
 | `focus.chained` | When the chained joiner drops focus: never (default), text, or any. | `focus: { chained: 'text' }` |
 | `focus.normal` | When the normal joiner drops focus between phrases: never, after text fields (text), or after any interaction (any). | `focus: { normal: 'any' }` |
+| `glance` | The glance: what an agent (over MCP or the command line) sees of the page with the reply of each step that changed it, as a person sees it at a glance: where it is, what shouts, what came or went, and the controls it can act on. { lines: 40 } is how many lines at most, or off. --profile '{"glance":"off"}' on a call and session.profile set it for that call or that session. A plain run reads nothing for it: the operation glance works it out for any step of a run from the pages the run kept. | `glance: { lines: 20 }` |
 | `grammar` | Only on a block's own unnamed profile: words it adds, takes out or gives a meaning to for the steps inside it, in the shape of a grammar.json ({ words, remove, meanings, templates, kinds }). The grammar is proved with the profiles in force before a step inside reads (a change that makes a line read two ways fails at once), and the spec check reads each step with the blocks around it. A named profile's words live in its grammar.json, the project's in grammar.json at its root. | `grammar: { words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] }` |
 | `health` | Health checks by name: { check: network \| browsers \| versions \| machines } (built in), { url, status }, { call: a service call }, or { step: a sentence } (below the master block); onFail: warn (default) or stop; at: start, launch (default), end (the master block only); ifSignals: { signal: count } (end checks run only when the run saw that many); about. Name: off switches an inherited one off. On the master block checks run before anything resolves (start), after the launch settings apply (launch) and when the run ends (end); on a test, flow or step, before its first step, once per test. | `health: { api: { url: 'https://api.example.com/health', status: 200 } }` |
 | `heapValve` | The heap safety valve: how full the memory may get, as a share of its limit (0.85 by default), before the largest saved values (64 KB and up) move to disk in the run folder; a step reads them back as they were, and the run log notes what moved. off keeps every value in memory. | `heapValve: 0.75` |

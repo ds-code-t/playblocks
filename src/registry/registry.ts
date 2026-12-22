@@ -61,6 +61,8 @@ export interface OpContext {
    * person's input as the person's own: not marked as agent input, never refused by shared control.
    */
   actor?: 'agent' | 'person';
+  /** Another call of the same batch comes after this one, so its reply may leave out what that one repeats. */
+  more?: boolean;
 }
 
 export interface OpDef<I = any> {
@@ -252,6 +254,8 @@ export interface InvokeOptions extends ReadOptions {
   progress?: (note: ProgressNote) => void;
   /** Who the call acts for: the agent (default) or the person (human-mode surfaces only). */
   actor?: 'agent' | 'person';
+  /** Passed to the op as ctx.more (a batch's calls before its last). */
+  more?: boolean;
 }
 
 function getPath(obj: unknown, path: string): unknown {
@@ -377,6 +381,7 @@ export async function invoke(
       services: opts.services ?? {},
       signal: opts.signal,
       progress: opts.progress,
+      ...(opts.more ? { more: true } : {}),
     };
     const reach = op.tags.level === 'outside' ? undefined : levelGate?.(ctx);
     if (reach) mayRun(`"${name}"`, op.tags.level, reach);

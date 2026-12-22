@@ -99,11 +99,12 @@ async function pageSession(cwd: string, url: string) {
   await measure(A, 'snap --roles button', 3, () => cli('snap', '--roles', 'button'));
   await measure(A, 'find the "Save" Button', 5, () => cli('find', 'the "Save" Button'));
   await measure(A, 'step click', 5, () => cli('step', 'click the "Help" Link'));
-  await measure(A, 'step --receipt false', 5, () =>
-    cli('step', 'click the "Help" Link', '--receipt', 'false'),
+  await measure(A, 'step with the glance off', 5, () =>
+    cli('step', 'click the "Help" Link', '--profile', '{"glance":"off"}'),
   );
   await measure(A, 'step enter text', 3, () => cli('step', 'enter "Ada" into the "Name" Textbox'));
-  await measure(A, 'step --diff (one change)', 3, () => cli('step', 'click the "Save" Button', '--diff'));
+  await measure(A, 'step click (one change)', 3, () => cli('step', 'click the "Save" Button'));
+  await measure(A, 'glance', 3, () => cli('glance'));
   await measure(A, 'watch --since 0', 3, () => cli('watch', '--since', '0'));
   await measure(A, 'state.digest', 3, () => cli('state.digest'));
   await measure(A, 'screenshot --marks', 1, () => cli('screenshot', '--marks'));
@@ -159,7 +160,7 @@ async function task(cwd: string, url: string) {
     ['snap'],
     ['state.digest'],
   ]);
-  await run('batch and --diff', [
+  await run('batch, the glance for a look', [
     ['session', 'start', url],
     ['snap', '--max', '15'],
     [
@@ -167,10 +168,10 @@ async function task(cwd: string, url: string) {
       JSON.stringify([
         ['step', 'enter "Ada" into the "Name" Textbox'],
         ['step', 'enter "ada@x.io" into the "Email" Textbox'],
-        ['step', 'click the "Save" Button', '--diff'],
+        ['step', 'click the "Save" Button'],
       ]),
     ],
-    ['step', 'click the last "Delete" Button, then dismiss the Dialog', '--diff'],
+    ['step', 'click the last "Delete" Button, then dismiss the Dialog'],
     ['state.digest'],
   ]);
 }

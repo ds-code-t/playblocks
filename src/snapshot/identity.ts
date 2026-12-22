@@ -13,6 +13,7 @@ import {
   KEY_GROUP_MAX,
   KEY_SPOTS_MAX,
   keyBook,
+  keyEntry,
   MEMBER_SEL,
   type SameFacts,
   sameOf,
@@ -182,6 +183,28 @@ function bookOf(order: string[] = IDENTITY_KEYS, o: { rows?: number; spots?: num
     groupMax: o.rows ?? KEY_GROUP_MAX,
     spotMax: o.spots ?? KEY_SPOTS_MAX,
   });
+}
+
+/** What a person reads, which another run may word otherwise (a date, a count): no key between runs. */
+const READ_KEYS = new Set(['text', 'title', 'aria-label']);
+
+/**
+ * What says which element each of these is, on the page of any run: its keys on the trusted list,
+ * highest first, less those a person reads. Two elements of two pages are the same one when they
+ * share a key. One that nothing identifies has none.
+ */
+export function keysAcrossRuns(nodes: SNode[], order: string[] = IDENTITY_KEYS): Map<SNode, string[]> {
+  const book = bookOf(order.filter((e) => !READ_KEYS.has(e)));
+  return new Map(
+    nodes.map((n) => {
+      const { keys, kind, at, group } = book.take(n.el);
+      const own = keys.flatMap((k) =>
+        k.startsWith('p|') ? [k] : (group?.keys ?? []).map((g) => `${k} in ${group!.tag} ${g} ${group!.at}`),
+      );
+      const rank = (k: string) => order.indexOf(keyEntry(k));
+      return [n, own.sort((a, b) => rank(a) - rank(b)).map((k) => `${kind} ${at} ${k}`)];
+    }),
+  );
 }
 
 /** Its member's own key: the member's row key, or its id when the member is not the element. */

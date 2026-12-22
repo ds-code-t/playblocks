@@ -157,7 +157,8 @@ function partOf(snap: Snapshot, under: string, mode: 'human' | 'full'): SNode {
 }
 
 /** What a person acts on: a control by its role, or by the click handler on it. */
-const isControl = (snap: Snapshot, n: SNode): boolean => INTERACTIVE.has(n.role) || isClickable(snap, n);
+export const isControl = (snap: Snapshot, n: SNode): boolean =>
+  INTERACTIVE.has(n.role) || isClickable(snap, n);
 
 /** The whole of a clickable's words fit in its line. */
 const named = (n: SNode): boolean => contentText(n.el).length <= NAME_LENGTH;

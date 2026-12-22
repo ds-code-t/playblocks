@@ -22,7 +22,7 @@ export {
   storeFrame,
 } from './frames.ts';
 export { graftHost, graftPage } from './graft.ts';
-export { type Identity, identityOf, reanchor, replay } from './identity.ts';
+export { type Identity, identityOf, keysAcrossRuns, reanchor, replay } from './identity.ts';
 export {
   CONTAINER_SEL,
   IDENTITY_KEYS,
@@ -62,13 +62,18 @@ export { resolve } from './policy.ts';
 export { independent, pickSources, sourceLevel } from './sources.ts';
 export {
   agentFacts,
+  isControl,
+  lineOf,
+  listed,
   outline,
   outlineLines,
   revealText,
+  saidOfNode,
   type Slice,
 } from './outline.ts';
+export { NAME_LENGTH } from './clickable.ts';
 export { nodeFp } from './fp.ts';
-export { snapshotChanges } from './diff.ts';
+export { type Change, changesBetween, snapshotChanges } from './diff.ts';
 export { type Query, query, queryOne, stateOk, stateWay, thingQuery, useNameLists } from './query.ts';
 export { INTERACTIVE } from './roles.ts';
 export { byIdFrom, ID_SCOPED, SCOPE_ATTR } from './ids.ts';

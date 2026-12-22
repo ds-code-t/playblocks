@@ -52,7 +52,7 @@ test('an open page dialog is a blocking state: snap names it, a step fails at on
     () => dialogOp.run({ answer: 'later' }, ctx) as Promise<unknown>,
     (e: { code: string }) => e.code === 'E_INPUT',
   );
-  const done = (await dialogOp.run({ answer: 'dismiss' }, ctx)) as { answered: string; was: string };
+  const [done] = (await dialogOp.run({ answer: 'dismiss' }, ctx)) as [{ answered: string }];
   assert.equal(done.answered, 'dismiss');
   assert.deepEqual(answered, ['dismiss']);
   assert.doesNotThrow(() => blockedBy(s as never));
@@ -115,9 +115,9 @@ test('a step whose click opens a dialog replies at once with the blocking line, 
   )) as [{ blocked?: string }, string];
   assert.ok(Date.now() - t0 < 2000, `took ${Date.now() - t0} ms`);
   assert.equal(reply[0].blocked, 'dialog confirm "Delete it?" [blocking] watch:3');
-  assert.match(reply[1], /changed=true/);
+  assert.match(reply[1], /^page: untitled, step 1, acted on n\d+ \[.*\]: a dialog waits for its answer$/);
   // Answering the dialog lets the click return; the rest of the sentence does not run.
-  const done = (await dialogOp.run({ answer: 'dismiss' }, ctx)) as { answered: string };
+  const [done] = (await dialogOp.run({ answer: 'dismiss' }, ctx)) as [{ answered: string }];
   assert.equal(done.answered, 'dismiss');
   await new Promise((r) => setTimeout(r, 100));
   assert.equal(acts.length, 1, `acted on ${acts.join(', ')}`);

@@ -6,7 +6,15 @@ import { type TestContext, test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import type { Entry } from '../records/index.ts';
 import { frameOf, loadSnapshot, outline, packFrame, storeFrame } from '../snapshot/index.ts';
-import { pageAfter, pageBefore, pagesOf, resultsDir, runOf } from './index.ts';
+import {
+  baselineOfSentences,
+  baselineOfStep,
+  pageAfter,
+  pageBefore,
+  pagesOf,
+  resultsDir,
+  runOf,
+} from './index.ts';
 
 const page = (words: string) =>
   frameOf({
@@ -16,31 +24,39 @@ const page = (words: string) =>
     html: `<html data-pb-id="n1" data-pb-box="0,0,800,600"><body data-pb-id="n2" data-pb-box="0,0,800,600"><p data-pb-id="n3" data-pb-box="0,0,200,20">${words}</p></body></html>`,
   });
 
-/** A run of a project with these log entries; a `frame` entry names its page by the words on it. */
-function project(t: TestContext, entries: (Partial<Entry> & { t: number; k: string; page?: string })[]) {
-  const cwd = tempDir(t, 'pb-pages-');
-  const launch = join(resultsDir(cwd), '20261221-100000-ab12');
-  const run = join(launch, 'pay-64e7b26f-r0');
-  mkdirSync(run, { recursive: true });
-  const at = '2026-12-21T10:00:00.000Z';
+type Line = Partial<Entry> & { t: number; k: string; page?: string };
+/** Keep a run of a test with these log entries; a `frame` entry names its page by the words on it. */
+function keep(
+  cwd: string,
+  entries: Line[],
+  o: { day?: number; status?: string; tags?: string[]; test?: string } = {},
+) {
+  const test = o.test ?? 'pay';
+  const id = `2025122${o.day ?? 1}-100000-ab12`;
+  const launch = join(resultsDir(cwd), id);
+  const run = `${test}-64e7b26f-r0`;
+  mkdirSync(join(launch, run), { recursive: true });
+  const at = `2025-12-2${o.day ?? 1}T10:00:00.000Z`;
+  writeFileSync(join(launch, 'launch.json'), JSON.stringify({ v: 1, id, startedAt: at }));
+  const steps = entries.filter((e) => e.k === 'step').map((e) => ({ title: e.msg }));
+  const record = { v: 1, id: `${id}/${run}`, launch: id, retry: 0, startedAt: at, steps, tags: o.tags ?? [] };
   writeFileSync(
-    join(launch, 'launch.json'),
-    JSON.stringify({ v: 1, id: '20261221-100000-ab12', startedAt: at }),
-  );
-  const record = { v: 1, id: '20261221-100000-ab12/pay-64e7b26f-r0', launch: '20261221-100000-ab12' };
-  writeFileSync(
-    join(run, 'record.json'),
-    JSON.stringify({ ...record, test: { id: '64e7b26f', title: 'pay' }, retry: 0, startedAt: at, steps: [] }),
+    join(launch, run, 'record.json'),
+    JSON.stringify({ ...record, test: { id: `64e7b26f${test}`, title: test }, status: o.status ?? 'passed' }),
   );
   const lines = entries.map(({ page: words, ...e }, i) => {
     const ref = words && [`frame:${storeFrame(launch, packFrame(page(words)).bytes)}`];
     return JSON.stringify({ id: i + 1, msg: '', ...e, ...(ref ? { ref } : {}) });
   });
-  writeFileSync(join(run, 'log.jsonl'), lines.join('\n'));
-  const results = resultsDir(cwd);
-  return { cwd, pages: pagesOf(results, runOf(results, 'pay-64e7b26f')) };
+  writeFileSync(join(launch, run, 'log.jsonl'), lines.join('\n'));
+  return runOf(resultsDir(cwd), `${id}/${run}`);
 }
-const step = (st: number, t: number, ms: number) => ({ t, k: 'step', st, ms });
+function project(t: TestContext, entries: Line[]) {
+  const cwd = tempDir(t, 'pb-pages-');
+  const run = keep(cwd, entries);
+  return { cwd, pages: pagesOf(resultsDir(cwd), run) };
+}
+const step = (st: number, t: number, ms: number, msg = '') => ({ t, k: 'step', st, ms, msg });
 const kept = (t: number, st: number, words: string) => ({
   t,
   k: 'frame',
@@ -88,4 +104,78 @@ test('a page kept after something else acted is not the page a step left', (t) =
   assert.match(words(pageAfter(pages, 1))!, /"a toast"/);
   assert.match(words(pageAfter(pages, 2))!, /"another page"/);
   assert.equal(pageAfter(pages, 3), undefined);
+});
+
+const TYPE = 'enter "4242" into the "Card number" Textbox';
+const PAY = 'click the "Pay" Button';
+const OK = 'ensure the "Order placed" Text is visible';
+/** A run of the test: it types, pays and checks; `extra` is a step that only this one has, before them. */
+const paid = (left: string, extra?: string): Line[] => {
+  const from = extra ? 1 : 0;
+  return [
+    ...(extra ? [step(1, 0, 10, extra), kept(5, 1, 'signed out')] : []),
+    step(from + 1, 100, 50, TYPE),
+    kept(110, from + 1, 'empty'),
+    step(from + 2, 200, 50, PAY),
+    kept(210, from + 2, 'typed'),
+    step(from + 3, 300, 1000, OK),
+    { t: 1400, k: 'frame', page: left },
+  ];
+};
+const seen = (b: ReturnType<typeof baselineOfStep>) =>
+  b && [
+    b.said,
+    ...b.pages.map((p) => /"(.*)"/.exec(p.page ? words({ file: p.page })! : '')?.[1] ?? p.texts.join('|')),
+  ];
+
+test('a step is lined up by its sentence with the last passes, and with the golden run where one is marked', (t) => {
+  const cwd = tempDir(t, 'pb-baseline-');
+  const results = resultsDir(cwd);
+  for (const day of [1, 2, 3, 4]) keep(cwd, paid(`placed ${day}`), { day });
+  keep(cwd, paid('declined'), { day: 5, status: 'failed' });
+  // This run has a step the others do not: its fourth step is their third.
+  const run = keep(cwd, paid('declined', 'click the "Sign in" Button'), { day: 6, status: 'failed' });
+  assert.deepEqual(seen(baselineOfStep(results, run, 4)), [
+    'the last 3 passes',
+    'placed 4',
+    'placed 3',
+    'placed 2',
+  ]);
+  assert.deepEqual(seen(baselineOfStep(results, run, 2)), ['the last 3 passes', 'typed', 'typed', 'typed']);
+  assert.equal(baselineOfStep(results, run, 1), undefined);
+  keep(cwd, paid('placed for good'), { day: 1, tags: ['golden'] });
+  assert.deepEqual(seen(baselineOfStep(results, run, 4)), ['the golden run', 'placed for good']);
+});
+
+test('where a passing run kept no page after a step, the words that came up are what is left of it', (t) => {
+  const cwd = tempDir(t, 'pb-baseline-');
+  const changes = (t: number, ...texts: string[]) => ({
+    t,
+    k: 'delta',
+    d: { changes: texts.map((text) => ({ t, text, kind: 'change' })) },
+  });
+  keep(cwd, [
+    step(1, 100, 50, TYPE),
+    changes(120, 'a hint'),
+    kept(110, 1, 'empty'),
+    step(2, 200, 50, PAY),
+    kept(210, 2, 'typed'),
+    changes(400, 'Order placed'),
+  ]);
+  const run = keep(cwd, paid('declined'), { day: 2, status: 'failed' });
+  assert.deepEqual(seen(baselineOfStep(resultsDir(cwd), run, 2)), ['the last pass', 'Order placed']);
+});
+
+test("a live session's sentences find the test that holds the last one and lines up with the most", (t) => {
+  const cwd = tempDir(t, 'pb-baseline-');
+  const results = resultsDir(cwd);
+  assert.equal(baselineOfSentences(results, [PAY]), undefined);
+  keep(cwd, paid('placed'), { day: 1 });
+  keep(cwd, [step(1, 0, 10, PAY), kept(5, 1, 'a'), step(2, 20, 10, 'go back'), kept(25, 2, 'b')], {
+    day: 2,
+    test: 'other',
+  });
+  assert.deepEqual(seen(baselineOfSentences(results, [PAY])), ['the last pass', 'b']);
+  assert.deepEqual(seen(baselineOfSentences(results, [TYPE, PAY])), ['the last pass', 'placed']);
+  assert.equal(baselineOfSentences(results, [TYPE, 'click the "Cancel" Button']), undefined);
 });

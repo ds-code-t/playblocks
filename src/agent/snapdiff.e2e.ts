@@ -28,8 +28,11 @@ test('snap, step, snap.diff shows the change the step made', async (t) => {
   assert.ok(key, JSON.stringify(snap.items?.[0]));
   const step = await cli('step', 'click the "Go" Button', '--timeout', '8000');
   assert.ok(step.ok, JSON.stringify(step.err));
-  const receipt = (step.items ?? []).find((x) => typeof x === 'string' && x.startsWith('receipt '));
-  assert.match(String(receipt), /changed=(true|false)/);
+  // The reply says the change itself.
+  assert.ok(
+    (step.items ?? []).some((l) => /^~ changed n\d+ button "Clicked" since last step/.test(String(l))),
+    JSON.stringify(step.items),
+  );
   const diff = await cli('snap.diff', '--since', key!);
   assert.ok(diff.ok, JSON.stringify(diff.err));
   const lines = (diff.items ?? []).map(String);

@@ -203,13 +203,13 @@ try {
     };
   });
 
-  await hcr('PB-HCR-74', 'Direct control in human mode: batch and --diff on the form', async () => {
+  await hcr('PB-HCR-74', 'Direct control in human mode: batch and the glance on the form', async () => {
     await A('open', `${BASE}/hcr.html`);
     const batch = await A(
       'batch',
       JSON.stringify([
         ['step', 'enter "ada@x.io" into the "Email" Textbox'],
-        ['step', 'click the "Go" Button', '--diff'],
+        ['step', 'click the "Go" Button'],
       ]),
     );
     const went = await readPage("document.querySelector('#went').textContent");
@@ -220,7 +220,8 @@ try {
       .sort()
       .join(',');
     const digestOk = digest.ok && kinds === 'fields,page' && !seen.includes('ada@x.io');
-    const pass = batch.ok && went === 'Went: ada@x.io' && digestOk;
+    const glanced = /page: /.test(JSON.stringify(batch.items));
+    const pass = batch.ok && glanced && went === 'Went: ada@x.io' && digestOk;
     return {
       result: pass ? 'pass' : 'fail',
       evidence: `batch ${batch.ok ? 'ok' : `${batch.err?.code} ${batch.err?.msg}`} ${JSON.stringify(batch.items).slice(0, 200)}; page says "${went}"; state.digest in human mode: ${digest.ok ? kinds : digest.err?.code}`,

@@ -497,9 +497,9 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 
 Cases 74 to 76 run on their own with `node scripts/hcr-run.ts` (below, "Run by the agent alone"); 77 to 84 are covered by the e2e files named, and P's eyes on them are a headed check.
 
-**PB-HCR-74 Direct control in human mode: batch and --diff on the form (A)** — new
-- Steps: A: `open <hcr.html>`, `batch '[["step","enter \"ada@x.io\" into the \"Email\" Textbox"],["step","click the \"Go\" Button","--diff"]]'`, `state.digest`. P reads `#went`.
-- Pass: the batch is `ok` with both steps' receipts and the click's diff; P sees `Went: ada@x.io`; `state.digest` in human mode holds only `page` (url, title, text) and `fields` (the Email textbox), never the typed value, and no storage.
+**PB-HCR-74 Direct control in human mode: batch and the glance on the form (A)** — new
+- Steps: A: `open <hcr.html>`, `batch '[["step","enter \"ada@x.io\" into the \"Email\" Textbox"],["step","click the \"Go\" Button"]]'`, `state.digest`. P reads `#went`.
+- Pass: the batch is `ok`, and both steps' replies end with the page at a glance, the click's with what it changed; P sees `Went: ada@x.io`; `state.digest` in human mode holds only `page` (url, title, text) and `fields` (the Email textbox), never the typed value, and no storage.
 
 **PB-HCR-75 The panel is not recorded: typing in the chat during a recording (A, P)** — new (section 5's "own UI is not recorded")
 - Steps: A: `record start`. P clicks Email, types `ada@x.io`, clicks the panel's composer, types a note, clicks `#pb-send`, clicks Go. A runs `record stop` at once, with no wait.

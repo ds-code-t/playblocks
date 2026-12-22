@@ -69,7 +69,16 @@ export function stepsFrom(r: RunRecord, entries?: Entry[]): DiffStep[] {
 
 /** last-pass, golden, or rolling:N (the Nth earlier pass, 1 being the last). */
 export function pickBaseline(results: string, r: RunRecord, kind: string): RunRecord | undefined {
-  const all = listRecords(results).filter((x) => x.test.id === r.test.id && x.id !== r.id);
+  return chooseBaseline(listRecords(results), r, kind);
+}
+
+/** The same, from records read already. */
+export function chooseBaseline(
+  records: RunRecord[],
+  r: Pick<RunRecord, 'id' | 'test' | 'startedAt'>,
+  kind: string,
+): RunRecord | undefined {
+  const all = records.filter((x) => x.test.id === r.test.id && x.id !== r.id);
   if (kind === 'golden') {
     const gold = all
       .filter((x) => (x.tags ?? []).includes('golden'))

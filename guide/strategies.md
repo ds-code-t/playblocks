@@ -19,7 +19,8 @@ The map is the `tools` chapter. Start at the cheapest layer that can answer, and
 | --- | --- | --- |
 | What operations exist | `ops` | one index of about 2 KB. Next is one group, still one short reply |
 | Where did these words appear | `search_find` | one search. Next is `search_narrow` on one pointer, not the raw log |
-| Did this step change the page | `step` (the receipt) | one call. The receipt is smaller than a second snap. `snap_diff` only for the lines |
+| Did this step change the page | `step` (the glance its reply ends with) | one call, 40 lines at most. `snap_diff` for every line |
+| What did the page show at a step of a finished run | `glance --run <run> --step 4` | one call, from the pages the run kept |
 | Why did a finished run fail | `runs_cause` | one call, instead of the summary, the diff and the first signal as three |
 | What was on screen around the failure | `runs_window` | one window. `--back` is the divergence, still one call |
 | What changed in a picture | `screenshot_diff` or `shots_text` | a result, not the picture. OCR costs about a second on the computer |

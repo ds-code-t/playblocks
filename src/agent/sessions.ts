@@ -81,6 +81,12 @@ export interface Session {
   shownFlags?: Set<string>;
   /** The last watch seq breadcrumbs were taken from. */
   attentionAt?: number;
+  /** The page as the agent last saw it whole (`snap`, a glance): what the next glance tells changes from. */
+  shown?: Snapshot;
+  /** The sentences run on it, in order: they line the session up with a saved test. */
+  said?: string[];
+  /** The reply being made tells the page's glance, so it carries no breadcrumbs. */
+  glanced?: boolean;
   /** What emulate last set, so the next call can say what it replaced. */
   emulation?: Record<string, string>;
   /** The performance trace perf.trace last wrote. */

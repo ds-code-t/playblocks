@@ -34,6 +34,8 @@ export interface ErrorInfo {
    */
   cause?: string;
   candidates?: string[];
+  /** The page at a glance when a call on a session failed (`glance` in the agent module). */
+  glance?: string[];
 }
 
 export class PbError extends Error {
@@ -64,6 +66,11 @@ export class PbError extends Error {
 }
 
 export function toErrorInfo(e: unknown): ErrorInfo {
+  const glance = (e as { glance?: string[] } | undefined)?.glance;
+  return { ...infoOf(e), ...(glance?.length ? { glance } : {}) };
+}
+
+function infoOf(e: unknown): ErrorInfo {
   if (e instanceof PbError) return e.toInfo();
   const err = e as { name?: string; message?: string };
   if (err?.name === 'TimeoutError') return { code: 'E_TIMEOUT', msg: String(err.message), retry: true };

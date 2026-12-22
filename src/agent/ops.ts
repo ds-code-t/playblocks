@@ -1,6 +1,14 @@
 // Agent operations over live sessions. Each is defined once and tagged; surfaces filter.
 import { hasPicture, locateOn, revealOn } from '../steps/index.ts';
 import { sessionHost } from './drivestep.ts';
+import {
+  type Doings,
+  failedWithGlance,
+  noteActed,
+  noteDoings,
+  notePage,
+  replyGlance,
+} from './sessionglance.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { humanGesture } from '../driver/index.ts';
@@ -361,6 +369,8 @@ export const snap = defineOp({
       ...sliceOf(i, ctx.mode),
       ...(i.view ? { view: descriptionOf(viewSentence(s, i.view)) } : {}),
     };
+    // The page seen whole: what the next glance tells changes from.
+    if (sn === full && !slice.under && !slice.roles?.length && !slice.view) s.shown = full;
     if (!i.since) return [head, ...outlineLines(sn, slice)];
     const diff = snapshotChanges(loadSnapshot(i.since, ctx.cwd), sn, slice, i.max);
     return [
@@ -646,10 +656,14 @@ const act = defineOp({
 
 /** One act call, under its own profile where it gives one. */
 async function actOn(
-  i: { action: ActName; target: string; session?: string; x?: number; y?: number } & Omit<
-    ActFields,
-    'at' | 'signal'
-  >,
+  i: {
+    action: ActName;
+    target: string;
+    session?: string;
+    x?: number;
+    y?: number;
+    profile?: SettingsPatch;
+  } & Omit<ActFields, 'at' | 'signal'>,
   ctx: OpContext,
 ) {
   const fields: ActFields = {
@@ -667,6 +681,9 @@ async function actOn(
   }
   const m = sessionsOf(ctx);
   const s = m.get(i.session);
+  const doings = noteDoings(s, ctx, { call: i.profile });
+  const told = async (body: object) =>
+    doings ? [body, ...(await replyGlance(m, s, ctx, { ...doings, input: true }))] : body;
   if (i.target === 'page') {
     if (fields.at && !(probe && 'pointer' in probe))
       throw new PbError(
@@ -676,11 +693,32 @@ async function actOn(
     if (!probe) throw new PbError('E_INPUT', `${i.action} needs an element`);
     m.gate?.(s, 'agent');
     await m.input(s, () => s.driver.act('page', probe), ctx.signal);
-    return { target: 'page', action: i.action, ...(fields.at ? { at: fields.at } : {}) };
+    return told({ target: 'page', action: i.action, ...(fields.at ? { at: fields.at } : {}) });
   }
   m.gate?.(s, 'agent');
+  try {
+    return await told(await actOnElement(m, s, i, ctx, fields, doings));
+  } catch (e) {
+    throw await failedWithGlance(m, s, ctx, doings, e);
+  }
+}
+
+/** Find the element, bring it into view and give it the input. */
+async function actOnElement(
+  m: SessionManager,
+  s: Session,
+  i: { action: ActName; target: string },
+  ctx: OpContext,
+  fields: ActFields,
+  doings?: Doings,
+) {
   const loc = await locate(m, s, i.target, ctx.mode);
+  if (doings) notePage(doings, loc.snap);
   const r = await revealNode(m, s, loc.snap, loc.node);
+  if (doings) {
+    notePage(doings, r.snap);
+    noteActed(doings, r.node.ref, r.snap);
+  }
   const gesture = gestureOf(i.action, fields, r.node.states);
   if (gesture)
     try {

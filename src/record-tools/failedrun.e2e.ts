@@ -1,7 +1,8 @@
 // A failed run, as an agent reaches it: a card the bank declines 300 ms after the click, and a check
 // for the order that never comes. The record keeps what the click started, in words and in a
-// picture, and every next call a reply names can be made as it is written. A second test of the same
-// title in the file keeps a record of its own, and each run's pointer leads to that run.
+// picture, the glance tells the page it left, and every next call a reply names can be made as it is
+// written. A second test of the same title in the file keeps a record of its own, and each run's
+// pointer leads to that run.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -58,6 +59,19 @@ test('an agent reaches what a failed run saw from its pointer, by the calls the 
     const [file] = (await cli('shots', 'get', ref, '--as', 'file')) as string[];
     assert.ok(existsSync(file), file);
   }
+
+  // The page it left, at a glance: at the step that failed, and at the click before it.
+  const glance = (await cli('glance', '--run', run)) as string[];
+  assert.match(glance[0]!, /^page: Checkout, step 3 ensure the "Order placed" Text is visible$/);
+  assert.ok(
+    glance.some((l) => /^! new n\d+ text "Card declined" turned red \(error\) since step 2 began$/.test(l)),
+    glance.join('\n'),
+  );
+  const click = (await cli('glance', '--run', run, '--step', '2')) as string[];
+  assert.ok(
+    click.some((l) => /"Card declined" turned red \(error\) since last step$/.test(l)),
+    click.join('\n'),
+  );
 
   // The record opens by the same pointer.
   const [record] = (await cli('records', 'open', run)) as { status: string; diagnosis: { text: string } }[];

@@ -575,6 +575,7 @@ export class Watch {
         ...(res.status() >= 400 ? { level: res.status() >= 500 ? 'error' : 'warn' } : {}),
         ms: m ? Date.now() - m.t0 : undefined,
         mime: res.headers()['content-type']?.split(';')[0],
+        ...causeOf(r),
         url: m ? undefined : redactUrl(r.url(), new Set()),
       });
     });
@@ -589,6 +590,11 @@ export class Watch {
         cause?: 'step' | 'background';
       }
     >();
+    /** Who started it, where its async stack was kept: said with its answer and its failure too. */
+    const causeOf = (r: Request) => {
+      const cause = netMeta.get(r.url())?.cause;
+      return cause ? { cause } : {};
+    };
     const chainOf = (r: Request): string[] => {
       const chain: string[] = [];
       let cur = r.redirectedFrom();
@@ -638,6 +644,7 @@ export class Watch {
         method: r.method(),
         url: redactUrl(r.url(), new Set()),
         text: r.failure()?.errorText,
+        ...causeOf(r),
         ...(codeOf(r.failure()?.errorText) ? { code: codeOf(r.failure()?.errorText) } : {}),
       });
     });

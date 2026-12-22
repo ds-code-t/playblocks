@@ -158,12 +158,12 @@ function bucket(page: object): { n: number; rules: Rule[] } {
   return b;
 }
 
-/** One receipt token per rule. A comma in the pattern is escaped so the list stays one field. */
+/** One token per rule. A comma in the pattern is escaped so the list stays one field. */
 export function formatRules(rules: { kind: string; url: string }[]): string {
   return rules.map((r) => `${r.kind}:${r.url.split(',').join('%2C')}`).join(',');
 }
 
-/** Active route rules for the step receipt. Empty when this page has none. */
+/** Active route rules, for a step's reply. Empty when this page has none. */
 export function ruleNote(page: object | undefined): string {
   if (!page) return '';
   return formatRules(byPage.get(page)?.rules ?? []);
@@ -705,7 +705,7 @@ const netThrottle = defineOp({
 const netRules = defineOp({
   name: 'net.rules',
   group: 'devtools',
-  summary: 'The route rules on this session. A step receipt also names them',
+  summary: 'The route rules on this session. The reply of a step also names them',
   tags: READ,
   host: 'session',
   params: { ...sessionParam },
