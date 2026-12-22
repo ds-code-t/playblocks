@@ -12,20 +12,38 @@ import {
   setOverride,
   withScope,
 } from '../data/index.ts';
-import { formatExpr, parseExpr, resolve } from './index.ts';
+import { checkTemplate, resolve } from './index.ts';
 
-test('the expression grammar: values, lists, objects, functions, escapes', () => {
-  const round = (s: string) => formatExpr(parseExpr(s));
-  assert.equal(round('firstNonEmpty(user.name, "Guest")'), 'firstNonEmpty(user.name, "Guest")');
-  assert.equal(round('run,data:users.admin.name'), 'run,data:users.admin.name');
-  assert.equal(round('[1, "two", true, null, {a: 1}]'), '[1, "two", true, null, {a: 1}]');
-  assert.equal(round('a\\|b'), 'a\\|b', 'an escaped pipe stays in the key');
-  assert.equal(round('"say \\"hi\\""'), '"say \\"hi\\""');
-  assert.deepEqual(parseExpr('\'say "hi"\''), { t: 'lit', v: 'say "hi"' });
-  assert.throws(() => parseExpr('a | all'), /unexpected|\|/);
-  assert.throws(() => parseExpr('"open'), /closing/);
-  assert.throws(() => parseExpr('a\\'), /after the backslash/);
-  assert.throws(() => parseExpr('nope,file:x'), /known layers/);
+test('the name after a source is read whole, and a | after it is refused with what to write', () => {
+  process.env.PB_EXPR_NAME = 'home';
+  process.env['PB,EXPR|(NAME)'] = 'odd';
+  try {
+    assert.equal(resolve('{{env:PB_EXPR_NAME}}'), 'home');
+    assert.equal(resolve('{{env:PB,EXPR\\|(NAME)}}'), 'odd', 'a backslash makes the next character plain');
+    assert.equal(resolve('{{env:$uppercase(PB_EXPR_NAME)}}'), 'HOME');
+    for (const [text, says, write] of [
+      [
+        '{{env:PB_EXPR_NAME | upper}}',
+        /"\|" in the name "PB_EXPR_NAME \| upper"/,
+        '{{env:$uppercase(PB_EXPR_NAME)}}',
+      ],
+      ['{{secret:api-token | upper}}', /"\|" in the name/, '{{secret:$uppercase(`api-token`)}}'],
+      ['{{run,test:user.name | upper}}', /"\|" in the name "name \| upper"/, '{{$uppercase(user.name)}}'],
+      ['{{user.name | upper}}', /"\|" in the name "name \| upper"/, '{{$uppercase(user.name)}}'],
+      ['{{file:apps/crm.yaml#url | upper}}', /nothing follows a file's path; save what the file holds/, ''],
+    ] as const) {
+      const [problem] = checkTemplate(text);
+      assert.match(problem ?? '', says, text);
+      assert.throws(() => resolve(text), { message: problem }, 'the same words when it runs');
+      assert.ok(problem!.includes(write), problem);
+      if (write) assert.deepEqual(checkTemplate(write), [], `what it says to write reads: ${write}`);
+    }
+    assert.throws(() => resolve('{{env:}}'), /a name is missing after "env:"/);
+    assert.throws(() => resolve('{{nope,file:x}}'), /known layers/);
+  } finally {
+    delete process.env.PB_EXPR_NAME;
+    delete process.env['PB,EXPR|(NAME)'];
+  }
 });
 
 test('typed values: quoted numbers stay text, bare numbers are numbers', () => {

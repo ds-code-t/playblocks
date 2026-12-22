@@ -87,20 +87,13 @@
     get LAYERS() {
       return R().LAYERS;
     },
-    get PICKS() {
-      return R().ONE_VALUE_PICKS;
-    },
     parse,
     write: (p) => R().write(p),
     changes: (p) => R().changes(p),
-    look: (t) => R().look(t),
     positionIndex: (x) => R().positionIndex(x),
-    positionSpec: (x) => R().positionSpec(x),
-    pathName: (x) => R().pathName(x),
     joinPath: (x) => R().joinPath(x),
     listItems: (x) => R().listItems(x),
     splitArgs: (x) => R().splitArgs(x),
-    taggedSpans: (x) => R().taggedSpans(x),
     spacedJson: (x) => R().spacedJson(x),
   };
   globalThis.pbPills = api;

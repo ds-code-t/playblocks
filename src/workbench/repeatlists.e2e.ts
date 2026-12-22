@@ -64,7 +64,7 @@ test('repeat over a list, its pills, and a named table shown read-only', async (
     `const [a, b] = ${repeats};
      return { a: [a.getFieldValue('MODE'), a.getFieldValue('VALUE'), a.getField('CONTEXT')?.getValueBoolean()],
        b: [b.getFieldValue('MODE'), b.getFieldValue('VALUE'), b.getField('REFLABEL')?.getValue()],
-       pills: [window.pbPills.look('{{$current.id}}').label, window.pbPills.look('{{$loop}}').label] };`,
+       pills: ['{{$current.id}}', '{{$loop}}'].map((t) => window.pbPills.parse(t)) };`,
   )) as Record<string, unknown[]>;
   assert.deepEqual(opened.a, ['any', "'{{orders}}'", true]);
   assert.deepEqual(opened.b, [
@@ -72,7 +72,10 @@ test('repeat over a list, its pills, and a named table shown read-only', async (
     "'shoppers'",
     '▦ shoppers (read-only, from this file): name, plan · 2 rows',
   ]);
-  assert.deepEqual(opened.pills, ['current item.id', 'loop count']);
+  assert.deepEqual(opened.pills, [
+    { kind: 'current', path: 'id' },
+    { kind: 'loop', path: '' },
+  ]);
 
   // The table's view is not editable, with a warning; a local copy makes it the block's own table.
   await run(page, `const [, b] = ${repeats}; window.pbEditTable(b, 'table');`);

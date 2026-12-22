@@ -60,6 +60,39 @@ export function nameForQuery(name: string): string {
   return `\`${name}\``;
 }
 
+/** What to write in place of a `|` after a name: a function goes around the name. */
+const around = (name: string, source = ''): string =>
+  `a function goes around the name, as in {{${source}$uppercase(${pathToQuery(name) || 'name'})}}`;
+
+/**
+ * The name a source is asked for: what stands after its colon, whole (`env:HOME`, `file:apps/crm.yaml#prod.url`).
+ * A backslash makes the next character plain, but in a file's path, where it is a folder separator. A
+ * `|` stands in no such name: nothing follows it, and a function goes around it.
+ */
+export function sourceName(source: string, rest: string): string {
+  // The page is asked with a query and a step is a sentence: each is read by its own reader.
+  if (source === 'page' || source === 'step') return rest;
+  const refuse = (why: string): never => {
+    throw new PbError('E_TEMPLATE', `in {{${source}:${rest}}}: "|" in ${why}`);
+  };
+  if (source === 'file') {
+    if (rest.includes('|'))
+      refuse(
+        `the path "${rest}": nothing follows a file's path; save what the file holds, and a function goes around the saved name`,
+      );
+    return rest;
+  }
+  const name = rest.replace(/\\(.)|\|/gs, (_, plain: string | undefined, at: number) =>
+    plain === undefined
+      ? refuse(
+          `the name "${rest}": ${around(rest.slice(0, at), `${source}:`)}; a name with that character is written \\|`,
+        )
+      : plain,
+  );
+  if (!name) throw new PbError('E_TEMPLATE', `in {{${source}:}}: a name is missing after "${source}:"`);
+  return name;
+}
+
 /**
  * Turn a path into the JSONata that reads it: every bare name backticked when it needs it,
  * filters and groups kept as written. users.order-items[0].(a - b) -> users.`order-items`[0].(a - b)
@@ -123,7 +156,11 @@ function pathToQuery(src: string): string {
         const op = /[|=<>&!?;,"'*+/~:^]/.exec(name);
         if (op)
           fail(
-            `"${op[0]}" in the name "${name}": an expression goes inside parentheses, (${name}); a name with that character goes in backticks`,
+            `"${op[0]}" in the name "${name}": ${
+              op[0] === '|'
+                ? around(s.slice(0, i + op.index))
+                : `an expression goes inside parentheses, (${name})`
+            }; a name with that character goes in backticks`,
           );
         out += nameForQuery(name);
         i = j;

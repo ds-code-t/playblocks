@@ -28,7 +28,6 @@ import {
 } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { deltaOps } from './deltaops.ts';
-import { parseExpr } from './expr.ts';
 import { rootNames } from './query.ts';
 import { toQuery } from './reading.ts';
 import { readHead, scan } from './reference.ts';
@@ -71,10 +70,8 @@ function refHeads(line: string): string[] {
       try {
         const h = readHead(raw);
         if (h.layers) out.push(...rootNames(toQuery(h.rest)).map((r) => r.name));
-        else if (h.source || h.bad) {
-          const e = parseExpr(raw);
-          if (e.t === 'ref' && e.source === 'file') out.push(e.key.split('.')[0]);
-        } else out.push(...rootNames(toQuery(raw)).map((r) => r.name));
+        else if (h.source === 'file') out.push(h.rest.split('.')[0]);
+        else if (!h.source && !h.bad) out.push(...rootNames(toQuery(raw)).map((r) => r.name));
       } catch {
         // a bad reference is reported by check, not here
       }

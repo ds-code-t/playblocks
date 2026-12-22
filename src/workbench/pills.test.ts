@@ -16,11 +16,9 @@ const P = (
       parse(t: string): Parts;
       write(p: Parts): string;
       changes(p: Parts): string[];
-      look(t: string): { family: string; label: string; changed: boolean };
       switchOf(t: string): { on: boolean; flipped: string } | undefined;
       maskOf(t: string, quoted?: boolean): { on: boolean; text: string; quoted: boolean } | undefined;
       positionIndex(s: string): string;
-      positionSpec(s: string): string | undefined;
       joinPath(s: string[]): string;
       listItems(s: string): string[];
     };
@@ -54,9 +52,9 @@ test('every pill form reads back as written', () => {
     assert.equal(P.write(P.parse(t)), t, t);
 });
 
-test('grey pills, values with types', () => {
-  assert.equal(P.look('Save').family, 'grey');
-  assert.equal(P.look('{{"Save"}}').family, 'text');
+test('plain text, and values with types', () => {
+  assert.equal(P.parse('Save').kind, 'plain');
+  assert.equal(P.parse('{{"Save"}}').type, 'text');
   assert.deepEqual(P.parse('{{42}}'), { kind: 'value', type: 'number', value: '42' });
   assert.deepEqual(P.parse("{{'a b'}}"), { kind: 'value', type: 'text', value: 'a b' });
   assert.equal(P.write({ kind: 'value', type: 'text', value: 'say "hi"' }), '{{"say \\"hi\\""}}');
@@ -77,7 +75,7 @@ test('positions count from one and write the zero-based form around the whole qu
   assert.equal(P.positionIndex('2'), '[1]');
   assert.equal(P.positionIndex('1,3-7'), '[[0,2..6]]');
   assert.equal(P.positionIndex('-1'), '[-1]');
-  assert.equal(P.positionSpec('[[0,2..6]]'), '1,3-7');
+  assert.equal(reference.positionSpec('[[0,2..6]]'), '1,3-7');
   assert.throws(() => P.positionIndex('0'));
   const t = P.write({ kind: 'ref', layers: null, base: 'nums', wraps: [{ pos: '1,3-4' }] });
   assert.equal(t, '{{(nums)[[0,2..3]]}}');
@@ -107,8 +105,6 @@ test('a changed lookup carries a marker with the difference', () => {
   assert.match(P.changes(P.parse('{{test,run:x}}')).join(), /skips/);
   assert.match(P.changes(P.parse('{{data:x}}')).join(), /pinned/);
   assert.match(P.changes(P.parse('{{$default(x, "a")}}')).join(), /default/);
-  assert.ok(P.look('{{run,test:x}}').changed);
-  assert.ok(P.look('{{run,test:x}}').label.startsWith('•'));
 });
 
 test('defaults, picks and required are $ wrappers that resolve', () => {
@@ -121,7 +117,6 @@ test('defaults, picks and required are $ wrappers that resolve', () => {
   assert.equal(P.parse('{{(price * qty)}}').kind, 'expr');
   assert.equal(P.write({ kind: 'expr', base: 'price * qty' }), '{{(price * qty)}}');
   assert.equal(P.write({ kind: 'expr', base: '$sum(rows.total)' }), '{{$sum(rows.total)}}');
-  assert.equal(P.look('{{(price * qty)}}').family, 'function');
   const t = P.write({ kind: 'ref', layers: null, base: 'nick', wraps: [], def: 'Guest', ifEmpty: 'none' });
   assert.equal(resolve(t, { values: {} }), 'Guest');
   assert.equal(resolve(t, { values: { nick: '' } }), 'none');
@@ -167,16 +162,15 @@ test('"as JSON text" is the outermost wrapper of a pill', () => {
 });
 
 test('reserved objects are their own pills, written back unchanged', () => {
-  for (const [text, label] of [
-    ['{{$INITIATOR.os.version}}', 'INITIATOR › os.version'],
-    ['{{$BROWSERS[owner = "alice"].tab.title}}', 'BROWSERS › [owner = "alice"].t…'],
-    ['{{$BUILD}}', 'BUILD'],
+  for (const [text, name, path] of [
+    ['{{$INITIATOR.os.version}}', 'INITIATOR', 'os.version'],
+    ['{{$BROWSERS[owner = "alice"].tab.title}}', 'BROWSERS', '[owner = "alice"].tab.title'],
+    ['{{$BUILD}}', 'BUILD', ''],
   ]) {
     const p = P.parse(text);
     assert.equal(p.kind, 'reserved');
     assert.equal(P.write(p), text);
-    assert.equal(P.look(text).family, 'reserved');
-    assert.equal(P.look(text).label, label);
+    assert.deepEqual([p.name, p.path], [name, path]);
   }
   // Lowercase $ names stay record fields and functions.
   assert.notEqual(P.parse('{{$status}}').kind, 'reserved');
@@ -273,14 +267,4 @@ test('only a real template is a pill: whitespace just inside a brace or a line b
   assert.equal(P.parse('{{price * 2}}').kind !== 'plain' && P.parse('{{price * 2}}').kind !== 'mixed', true);
   for (const t of ['{{ price }}', '{{price }}', '{{ price}}', '{{pri\nce}}'])
     assert.notEqual(P.parse(t).kind, 'ref', t);
-});
-
-test('tagged literals show as pills labelled with their tag; a mask never shows its text', () => {
-  const L = (globalThis as unknown as { pbPills: { look(t: string): { family: string; label: string } } })
-    .pbPills;
-  assert.deepEqual([L.look('[~raw: {{x}}~]').family, L.look('[~raw: {{x}}~]').label], ['raw', 'raw: {{x}}']);
-  assert.equal(L.look('[~mask: pbm-lq3x9k-4f8a2c1d~]').label, 'mask: pbm-lq3x9k-4f8a2c1d');
-  assert.equal(L.look('[~mask: hunter2~]').label, 'mask: ••••••');
-  assert.equal(L.look('[~~raw: a~]b~~]').label, 'raw: a~]b');
-  assert.equal(L.look('C:\\[~raw: {{dir}}~]').family, 'tagged');
 });

@@ -41,7 +41,7 @@ test('approval', async () => {
   if (await pb.test('the "Cookie" Button is visible')) await pb('click it');
   await pb('try click the "Dismiss" Button');                                            // true or false, never fails
   await pb('save every /Case (\\d+)/ Match in "{{email.body}}" as "caseId"');            // a pattern's matches
-  await pb('save "{{$default(nickname, \'Guest\')}}" as "shown"');                       // $ functions, no pipes
+  await pb('save "{{$default(nickname, \'Guest\')}}" as "shown"');                       // a function goes around a name
 });
 ```
 

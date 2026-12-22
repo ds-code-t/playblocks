@@ -6,7 +6,7 @@
 // and nothing outside the template module looks for the braces itself. Every form it writes is
 // ordinary template text. It runs in Node and, served by the Workbench
 // (/lib/template/reference.js), in the page: the pills draw what it reads. Its words are the
-// template module's own: the layers (expr.ts), the history picks and the true-or-false readings
+// template module's own: the layers (below), the history picks and the true-or-false readings
 // below (resolve.ts evaluates them), and the sources (structural ones here, the registered ones
 // added by registerSource).
 //
@@ -681,7 +681,6 @@ export function changes(p: any) {
   return out;
 }
 
-/** Colour family and short label for a pill. */
 /** One tagged span inside a string. */
 export interface TaggedSpan {
   /** The tag (raw, mask, or a project's own). */
@@ -742,92 +741,6 @@ function closeOf(src: string, from: number, tildes: number): number {
       continue;
     }
     return k;
-  }
-}
-
-/** A span as its pill shows it: raw as written, a mask only its key (never the text), others by tag. */
-export function taggedLabel(s: any) {
-  if (s.tag === 'mask') return `mask: ${/^pbm-[a-z0-9]+-[a-f0-9]{8}$/.test(s.text) ? s.text : '••••••'}`;
-  return `${s.tag}: ${s.text}`;
-}
-
-export function look(text: any): { family: string; label: string; changed: boolean; parts: Parts } {
-  const short = (s: any) => (s.length > 32 ? `${s.slice(0, 30)}…` : s);
-  // A tagged literal is a small pill labelled with its tag.
-  const spans = typeof text === 'string' && text.includes('[~') ? taggedSpans(text.trim()) : [];
-  if (spans.length === 1 && spans[0].start === 0 && spans[0].end === text.trim().length) {
-    const family = spans[0].tag === 'raw' || spans[0].tag === 'mask' ? spans[0].tag : 'tagged';
-    return {
-      family,
-      label: short(taggedLabel(spans[0])),
-      changed: false,
-      parts: { kind: 'tagged', ...spans[0] },
-    };
-  }
-  if (spans.length) {
-    let label = '';
-    let at = 0;
-    const t = text.trim();
-    for (const sp of spans) {
-      label += `${t.slice(at, sp.start)}⟨${taggedLabel(sp)}⟩`;
-      at = sp.end;
-    }
-    label += t.slice(at);
-    return { family: 'tagged', label: short(label), changed: false, parts: { kind: 'tagged', spans } };
-  }
-  const p = parse(text);
-  const changed = changes(p).length > 0;
-  switch (p.kind) {
-    case 'plain':
-      return { family: 'grey', label: short(`"${p.value}"`), changed: false, parts: p };
-    case 'value':
-      return {
-        family: (
-          {
-            text: 'text',
-            number: 'number',
-            bool: 'bool',
-            null: 'empty',
-            list: 'list',
-            object: 'object',
-          } as Record<string, string>
-        )[p.type],
-        label: short(p.type === 'text' ? `"${p.value}"` : String(p.value)),
-        changed: false,
-        parts: p,
-      };
-    case 'mixed':
-      return { family: 'text', label: short(p.value), changed: false, parts: p };
-    case 'current':
-      return {
-        family: 'reference',
-        label: short(`current item${p.path ? `.${p.path}` : ''}`),
-        changed: false,
-        parts: p,
-      };
-    case 'loop':
-      return { family: 'number', label: 'loop count', changed: false, parts: p };
-    case 'reserved':
-      return {
-        family: 'reserved',
-        label: short(`${p.name}${p.path ? ` › ${p.path.replace(/^\[/, '[')}` : ''}`),
-        changed: false,
-        parts: p,
-      };
-    default: {
-      const inner = /^\{\{([\s\S]*)\}\}$/.exec(text.trim())?.[1].trim() ?? text;
-      const family =
-        p.kind === 'ref'
-          ? p.layers
-            ? 'pinned'
-            : p.query || p.raw || p.pick
-              ? 'function'
-              : 'reference'
-          : p.kind === 'file' || p.kind === 'key'
-            ? 'pinned'
-            : 'function';
-      return { family, label: `${changed ? '• ' : ''}${short(inner)}`, changed, parts: p };
-    }
   }
 }
 

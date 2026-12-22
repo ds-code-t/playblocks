@@ -8,8 +8,8 @@ import { pageModule, rewriteImports, TEMPLATE_DIR } from './libserve.ts';
 
 test('imports point at the served names', () => {
   assert.equal(
-    rewriteImports(`import { b } from './tagged.ts';\nexport { a } from './expr.ts';`),
-    `import { b } from './tagged.js';\nexport { a } from './expr.js';`,
+    rewriteImports(`import { b } from './tagged.ts';\nexport { a } from './query.ts';`),
+    `import { b } from './tagged.js';\nexport { a } from './query.js';`,
   );
   assert.equal(rewriteImports(`import x from 'node:fs'`), `import x from 'node:fs'`);
 });

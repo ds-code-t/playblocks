@@ -50,7 +50,7 @@ test('nested references', () => {
   assert.equal(r('{{orders[{{index}}].id}}'), 'B2');
 });
 
-test("functions: PlayBlocks' own $ functions and JSONata's; the old pipes are an error that says what to write", () => {
+test("functions: PlayBlocks' own $ functions and JSONata's; a | after a name is refused", () => {
   assert.equal(r('{{$string(customer)}}'), '{"name":"Ava","address":{"city":"Tucson"}}');
   assert.equal(r('{{$string(count)}}'), '3');
   assert.equal(r("{{$default(nickname, 'Guest')}}"), 'Guest');

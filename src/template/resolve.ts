@@ -36,7 +36,6 @@ import {
 } from '../data/index.ts';
 import { local as localPath } from '../paths/index.ts';
 import { PbError } from '../registry/index.ts';
-import { type Expr, formatExpr, parseExpr } from './expr.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
 import { MASK, maskBegun, maskWhole } from './masking.ts';
 import { KeyName } from './valuetypes.ts';
@@ -59,7 +58,7 @@ import {
   rootNames,
   runQuery,
 } from './query.ts';
-import { hasValue, isExpression, toQuery, truthy } from './reading.ts';
+import { hasValue, isExpression, sourceName, toQuery, truthy } from './reading.ts';
 import { addSource, HISTORY_PICKS, LAYERS, type Layer, readHead, SOURCES, scan } from './reference.ts';
 
 export interface ResolveOptions {
@@ -526,8 +525,16 @@ export function onResolve(fn: (e: ResolveEvent) => void): void {
 
 const MISSING = Symbol('missing');
 
-/** Look a reference up through the layers, or only the layers it names. */
-function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = false): Found | typeof MISSING {
+/** A name to look up: in every layer, in the layers it names, or in the one source it reads from. */
+interface Lookup {
+  layers?: string[];
+  source?: string;
+  key: string;
+  path: (string | number)[];
+}
+
+/** Look a name up through the layers, or only the layers it names. */
+function lookupRef(e: Lookup, o: ResolveOptions, raw = false): Found | typeof MISSING {
   const key = e.key;
   if (e.source) {
     const fn = sources.get(e.source);
@@ -697,15 +704,6 @@ interface Val {
   layers: string[];
 }
 
-const one = (v: unknown, from: Val[]): Val => ({
-  value: v,
-  secret: from.some((a) => a.secret),
-  layers: from.flatMap((a) => a.layers),
-});
-// Nothing found is null (the pill's default), so functions see null rather than failing; a step
-// that needs a value says so when it runs.
-const need = (a: Val | undefined, _fn: string): unknown => (!a || a.missing !== undefined ? null : a.value);
-
 /**
  * PlayBlocks' own $ functions. They cover what JSONata
  * lacks; everything else is JSONata's own ($uppercase, $trim, $string, $number, $count, ...).
@@ -807,39 +805,13 @@ export function registerFunction(fname: string, fn: (...values: unknown[]) => un
   registerQueryFunction(fname, { fn });
 }
 
-function evaluate(e: Expr, o: ResolveOptions, src: string): Val {
-  switch (e.t) {
-    case 'lit':
-      return { value: e.v, secret: false, layers: [] };
-    case 'list': {
-      const items = e.items.map((x) => evaluate(x, o, src));
-      return one(
-        items.map((x) => need(x, 'a list')),
-        items,
-      );
-    }
-    case 'obj': {
-      const vals = e.entries.map(([k, x]) => [k, evaluate(x, o, src)] as const);
-      return one(
-        Object.fromEntries(vals.map(([k, v]) => [k, need(v, 'an object')])),
-        vals.map(([, v]) => v),
-      );
-    }
-    case 'call':
-      throw new PbError(
-        'E_TEMPLATE',
-        `in {{${src}}}: functions start with $ and are written as an expression`,
-        {
-          possibleCause: `this may be because a function is called with $ and parentheses ({{$${e.name}(...)}})`,
-        },
-      );
-    case 'ref': {
-      const f = lookupRef(e, o);
-      if (f === MISSING) return { value: undefined, missing: formatExpr(e), secret: false, layers: [] };
-      if (f.secret) addSecret(f.value);
-      return { value: f.value, entries: f.entries, secret: !!f.secret, layers: [f.layer] };
-    }
-  }
+/** What a source gives for the name after it (`env:HOME`). */
+function readSource(source: string, rest: string, o: ResolveOptions): Val {
+  const key = sourceName(source, rest);
+  const f = lookupRef({ source, key, path: [] }, o);
+  if (f === MISSING) return { value: undefined, missing: `${source}:${key}`, secret: false, layers: [] };
+  if (f.secret) addSecret(f.value);
+  return { value: f.value, entries: f.entries, secret: !!f.secret, layers: [f.layer] };
 }
 
 /** Text with its quoted parts blanked out (so characters inside strings are not read as syntax). */
@@ -909,7 +881,6 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
     const alias = histories.get(name);
     const f = lookupRef(
       {
-        t: 'ref',
         key: alias ?? name,
         path: [],
         ...(layers ? { layers } : {}),
@@ -1097,6 +1068,10 @@ const JSONATA_FUNCTIONS = new Set(
   ).split(' '),
 );
 
+/** What is said of a list before a colon that names something other than layers. */
+const badHead = (inner: string, known: string): string =>
+  `in {{${inner}}}: expected ${known} before the colon`;
+
 /**
  * What is wrong with a reference, without running it. `known` adds the project's own functions
  * (read from its source by the Workbench, which never runs it).
@@ -1116,14 +1091,14 @@ export function templateProblem(
   }
   try {
     const h = readHead(head);
-    if (h.bad) parseExpr(head);
-    else if (h.source === 'page') {
+    if (h.bad) return badHead(raw, h.bad);
+    if (h.source === 'page') {
       if (h.rest) compileQuery(h.rest);
     } else if (h.source === 'step') {
       // A sentence: the grammar checks it when the step runs.
     } else if (h.layers) compileQuery(toQuery(h.rest));
     else if (h.source && /^[($]/.test(h.rest)) compileQuery(h.rest);
-    else if (h.source) parseExpr(head);
+    else if (h.source) sourceName(h.source, h.rest);
     else compileQuery(toQuery(head));
   } catch (e) {
     return (e as Error).message;
@@ -1259,14 +1234,15 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
   lastInputs = [];
   let v: Val;
   const h = readHead(inner);
+  if (h.bad) throw new PbError('E_TEMPLATE', badHead(inner, h.bad));
   v = h.layers
     ? evaluateQuery(toQuery(h.rest), o, h.layers)
     : // A source with an expression after it reads every name from that source:
       // {{key:$default(appSettings.nickname, "Guest")}}.
       h.source && /^[($]/.test(h.rest)
       ? evaluateQuery(h.rest, o, undefined, h.source)
-      : h.source || h.bad
-        ? evaluate(parseExpr(inner), o, inner)
+      : h.source
+        ? readSource(h.source, h.rest, o)
         : evaluateQuery(toQuery(treeSpelling(inner, o)), o);
   // {{order}} alone gives the named element's default value; its parts by path.
   const value = v.missing !== undefined ? null : v.value instanceof NamedElement ? v.value.value : v.value;

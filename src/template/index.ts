@@ -1,5 +1,4 @@
 // Templating: {{path}}, source prefixes, nesting, filters, defaults, and masking.
-export { formatExpr, parseExpr } from './expr.ts';
 export { checkTemplate, ops } from './ops.ts';
 export { hasNoValue, hasValue, nameForQuery, truthy } from './reading.ts';
 export { rewriteOperators } from './exprpre.ts';
