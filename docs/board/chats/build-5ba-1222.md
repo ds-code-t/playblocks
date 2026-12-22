@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ba of docs/plan.md, urgent: lines side by side inside a step, and a place that has closed, to completion
 started: 2026-12-22T22:56:27Z
-last seen: 2026-12-22T23:14:44Z
+last seen: 2026-12-22T23:28:50Z
 inbox mark: 2026-12-22T23:09:09Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-22T23:09:09Z
 - 2026-12-22T23:05:11Z changed what step-5ba touches
 - 2026-12-22T23:14:27Z changed what step-5ba touches
 - 2026-12-22T23:14:44Z 5ba built on 6a.4 (focus.ts keeps every place the next line could be in): unit tests green, browser tests being written and run
+- 2026-12-22T23:28:50Z 5ba rebased on 5ay (86e3741d); the whole check is green, its browser files run now
