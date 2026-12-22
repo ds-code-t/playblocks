@@ -84,3 +84,72 @@ test('a value read through a type is typed, saved, logged and compared as the ty
     assert.equal(maskText('null {{nobody}}'), 'null {{nobody}}');
   });
 });
+
+test('a check against a number or a named type on a page: none of it is no, two readings stop, a row that cannot be told is left out', async (t: TestContext) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const row = (name: string, price: string) =>
+    `<tr><td>${name}</td><td>${price}</td><td><button>Pick ${name}</button></td></tr>`;
+  await page.setContent(`
+    <label>Note <input value="hello"></label><label>Memo <input></label>
+    <label>Fee <input value="$5.00"></label><label>Either <input value="1,234"></label>
+    <label>Order <input value="90071992547409931"></label><label>Due <input value="2026-02-30"></label>
+    <label>Preis <input value="1.234,50 €"></label>
+    <button onclick="this.textContent = 'saved'">save me</button>
+    <table aria-label="Prices"><tr><th>Name</th><th>Price</th><th>Pick</th></tr>
+      ${row('Ada', '$40')}${row('Bo', 'call us')}${row('Cy', '$1,234.50')}</table>
+    <p id="log"></p>
+    <script>document.querySelector('table').onclick = (e) => {
+      if (e.target.tagName === 'BUTTON') document.querySelector('#log').textContent += e.target.textContent + ';';
+    }</script>`);
+  const run = (s: string) => runSentence(page, s, { timeout: 400 });
+  const stops = (s: string, why: RegExp) => assert.rejects(run(s), why, s);
+  await withScope('test', 'none of it', async () => {
+    // The runner's own check of a field, and the evaluator's of a type named after it.
+    for (const s of [
+      'ensure the "Note" Textbox is not 5',
+      'ensure the "Memo" Textbox is not 5',
+      'ensure the "Fee" Textbox is 5',
+      'ensure the "Note" Textbox money is not "$5"',
+      'ensure the "Due" Textbox date is not "2026-03-02"',
+      'ensure no Cell is 5',
+      'ensure no Row with a Cell that is 41 is visible',
+      'ensure the "Preis" Textbox money is "1234.5"',
+      'ensure the "Preis" Textbox is greater than 1000',
+      'ensure the "Order" Textbox is not "90071992547409930"',
+    ])
+      await run(s);
+    await stops('ensure the "Note" Textbox is 5', /is "hello", not "5"/);
+    await stops('ensure the "Memo" Textbox is 5', /is "", not "5"/);
+    await stops('ensure the "Fee" Textbox is not 5', /is "\$5\.00"/);
+    await stops(
+      'ensure the "Note" Textbox money is "$5"',
+      /holds for 0 of 1 \("hello" cannot be read as money\)/,
+    );
+    await stops('ensure the "Due" Textbox date is "2026-03-02"', /no calendar has month 2, day 30/);
+    for (const s of ['is 1234', 'is not 1234'])
+      await stops(`ensure the "Either" Textbox ${s}`, /it could be 1234 or 1\.234/);
+    await stops('ensure the "Order" Textbox is 5', /more digits than a number holds/);
+    await stops('ensure the "Note" Textbox is greater than 5', /"hello" has none/);
+    await stops('ensure the "Note" Textbox is a number', /no thing is a number/);
+    // An `if` takes its else, and stops on what could be two.
+    await run('if the "Memo" Textbox is 5 then save "yes" as "took", else save "no" as "took"');
+    assert.equal(data.get('took'), 'no');
+    await stops('if the "Either" Textbox is 1234 then save "yes" as "took"', /it could be 1234 or 1\.234/);
+    // One row that cannot be compared stops no search of the others.
+    await run('click the "Pick Cy" Button in the Row with a "Price" Cell that is greater than "$50"');
+    assert.equal(await page.locator('#log').textContent(), 'Pick Cy;');
+    await stops(
+      'ensure the Row with a "Name" Cell that is greater than "$50" is visible',
+      /none of the \d could be compared/,
+    );
+    // A type after a filter's value reads that value.
+    await run('click the Button containing "SAVE ME" lowercase');
+    await run('ensure the "saved" Button is visible');
+    await stops('ensure the Cell containing "soon" date is visible', /"soon" cannot be read as date/);
+  });
+});

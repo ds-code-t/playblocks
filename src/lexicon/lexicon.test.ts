@@ -809,8 +809,12 @@ test('a row none of whose cells could be compared is left out, and the search go
   );
   const c = parseCheck('no Row with a Cell that is greater than "$2,000.00" is present', P);
   assert.equal((await ev().check(c.subject, c.claim)).pass, true);
-  // Where no row at all could be compared, the search itself cannot be told.
-  const none = tree({ type: 'Page', kids: [row('Ada', 'free'), row('Bo', 'call us')] });
+  // Where no row at all could be compared, the search itself cannot be told; a row with no Cell to
+  // compare (the header) is no answer.
+  const none = tree({
+    type: 'Page',
+    kids: [{ type: 'Row', text: 'Name' }, row('Ada', 'free'), row('Bo', 'call us')],
+  });
   await assert.rejects(
     find(none, 'the Rows with a Cell that is greater than "$50"'),
     /^PbError: none of the 2 could be compared: "greater than" compares values .*"Ada" has none$/,

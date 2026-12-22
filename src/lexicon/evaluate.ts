@@ -269,6 +269,15 @@ export class Evaluator<N> {
     this.opts.warn?.(m);
   }
 
+  /** How many comparisons have been answered, whatever the answer. */
+  #answered = 0;
+  /** A comparison made: one that cannot be is no answer, and says why. */
+  answer<T>(made: () => T): T {
+    const r = made();
+    this.#answered++;
+    return r;
+  }
+
   /** Why the first member asked whether it is the same as a value is none of that value's type. */
   #because: (() => string) | undefined;
 
@@ -517,16 +526,20 @@ export class Evaluator<N> {
 
   /**
    * The members a test keeps. A member whose comparison cannot be made is left out: a blank one
-   * (N/A, null, empty) quietly, any other with a warning in the run log. When no member at all
-   * could be compared, the set itself cannot be told: the step fails saying so, since a search never
-   * finds nothing by misreading, and where the set is what one member of another holds (the Cells of
-   * a Row), that member is the one left out.
+   * (N/A, null, empty) quietly, any other with a warning in the run log. When not one could be
+   * compared (one with nothing to compare, as a header Row has no Cell, is no answer), the set itself
+   * cannot be told: the step fails saying so, since a search never finds nothing by misreading, and
+   * where the set is what one member of another holds (the Cells of a Row), that member is the one
+   * left out.
    */
   async keep(set: N[], test: (n: N) => Promise<boolean>): Promise<N[]> {
     const out: N[] = [];
     const off: PbError[] = [];
+    let told = false;
     for (const n of set) {
+      const before = this.#answered;
       const r = await this.tryHolds(n, test);
+      if (typeof r === 'boolean' && this.#answered > before) told = true;
       if (r === true) out.push(n);
       else if (r !== false) {
         off.push(r);
@@ -534,7 +547,7 @@ export class Evaluator<N> {
         if (!isBlankValue(r) && !(r instanceof NoneCompared)) this.warn(`left out: ${r.message}`);
       }
     }
-    if (set.length && off.length === set.length) throw new NoneCompared(off);
+    if (off.length && !out.length && !told) throw new NoneCompared(off);
     return out;
   }
 
@@ -564,8 +577,8 @@ export class Evaluator<N> {
   ): Promise<boolean[]> {
     const holds = async (x: Operand): Promise<boolean> => {
       if (x.kind !== 'value') return false;
-      if (x.quote !== 'kind') return compare(word, have, plainValue(x, this.a, word), how);
-      const found = kindsHeld(word, have, x.text);
+      if (x.quote !== 'kind') return this.answer(() => compare(word, have, plainValue(x, this.a, word), how));
+      const found = this.answer(() => kindsHeld(word, have, x.text));
       if (!x.that) return found.length > 0;
       // What is compared with it is read as it is.
       const said = typedAs(x.that, x.text);
@@ -642,7 +655,8 @@ export class Evaluator<N> {
     const have = await this.read({ node: n }, f.attr !== undefined ? `attribute:${f.attr}` : f.part, type);
     const how = this.compareOpts(f.object, type);
     const word = f.word ?? 'equals';
-    for (const w of await this.wants(word, f.object, scope)) res.push(compare(word, have, w, how));
+    for (const w of await this.wants(word, f.object, scope))
+      res.push(this.answer(() => compare(word, have, w, how)));
     return listHolds(f.object, res);
   }
 
@@ -699,7 +713,7 @@ export class Evaluator<N> {
   /** Is what was read between two written values, the ends included? */
   within(have: unknown, from: Value, to: Value, type?: string): boolean {
     const [low, high] = [plainValue(from, this.a, 'between'), plainValue(to, this.a, 'between')];
-    return between(have, low, high, this.compareOpts(from, type));
+    return this.answer(() => between(have, low, high, this.compareOpts(from, type)));
   }
 
   async couple(
@@ -730,7 +744,7 @@ export class Evaluator<N> {
       const wants = await this.wants(by, object, scope);
       const have = await this.a.text(n);
       const how = this.compareOpts(object, type);
-      const res = wants.map((w) => compare(by, have, w, how));
+      const res = wants.map((w) => this.answer(() => compare(by, have, w, how)));
       return listHolds(object, res);
     }
     if (word === 'with' || word === 'contains') {
@@ -796,7 +810,7 @@ export class Evaluator<N> {
     if (none && !['all', 'any', 'type', 'exists'].includes(c.kind)) {
       if (c.kind !== 'couple' || !(c.is || c.word === 'equals')) throw none;
       this.#because ??= () => none.message;
-      return !!c.not;
+      return this.answer(() => !!c.not);
     }
     switch (c.kind) {
       case 'all':
@@ -855,7 +869,7 @@ export class Evaluator<N> {
           const wants = await this.wants(by, c.object, scope);
           r = listHolds(
             c.object,
-            wants.map((w) => compare(by, it.value, w, how)),
+            wants.map((w) => this.answer(() => compare(by, it.value, w, how))),
           );
         }
         break;

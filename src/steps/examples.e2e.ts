@@ -1,13 +1,15 @@
-// The grammar's own examples of what reads and compares a value, run and not only read: every value
-// type of the lexicon, every unit and measure, every order word and comparing adverb. A shipped word
-// whose example fails is a failing test.
+// The grammar's own examples of what reads and compares a value, run and not only read. A step for
+// each word whose example is one (the units and measures, the order words, the comparing adverbs, some
+// value types); and for every value type of the lexicon, by its word, each writing its definition says
+// it reads, saved from the page as what it says that becomes, and each it says it refuses, stopping
+// the step at the type it names. A reading that is broken fails here.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
 import { DEFINITIONS } from '../backbone/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { currentScope, data } from '../data/index.ts';
-import { valueTypeDef } from '../lexicon/index.ts';
+import { plainOf, readValue, valueTypeDef, valueTypeNames } from '../lexicon/index.ts';
 import { setSettings } from '../settings/index.ts';
 import { runSentence } from './run.ts';
 
@@ -111,5 +113,69 @@ test('the example of every word that reads or compares a value holds when it is 
   );
   assert.equal(failed.length, OPEN.length, 'an example that holds now leaves OPEN');
   assert.ok(ran > 45, `${ran} examples ran`);
+  await page.close();
+});
+
+test('every value type reads from the page what it says it reads, and refuses what it says it refuses', async () => {
+  const page = await browser.newPage();
+  setSettings(currentScope(), { level: 'isolated' });
+  const words = new Set(
+    DEFINITIONS.words
+      .filter((w) => w.kind === 'valuetype' && valueTypeDef(w.key)?.writings && !valueTypeDef(w.key)?.hands)
+      .map((w) => w.key),
+  );
+  // A unit is written after an amount and no type by itself in a step; a variant with no writings is
+  // read by its parent.
+  const types = valueTypeNames().filter(
+    (n) =>
+      words.has(n) ||
+      (valueTypeDef(n)?.of && DEFINITIONS.words.some((w) => w.kind === 'valuetype' && w.key === n)),
+  );
+  const failed: string[] = [];
+  const read = new Set<string>();
+  /** What a text says once read, written the type's way: the value kept, or read again from what was. */
+  const says = (kept: unknown, name: string): string => {
+    const write = [name, valueTypeDef(name)?.of].map((n) => n && valueTypeDef(n)?.write).find(Boolean);
+    const plain = plainOf(kept, name);
+    if (write) return write(plain);
+    if (plain instanceof RegExp) return plain.source;
+    return typeof plain === 'object' ? JSON.stringify(plain) : String(plain);
+  };
+  for (const name of types) {
+    const { reads = {}, refuses = {} } = valueTypeDef(name)!;
+    for (const [text, becomes] of [
+      ...Object.entries(reads),
+      ...Object.keys(refuses).map((t) => [t, undefined]),
+    ]) {
+      await page.setContent('<label>Value <textarea></textarea></label>');
+      await page.locator('textarea').fill(text!);
+      data.set('kept', 'nothing');
+      data.set('text', text);
+      // The count of a thing is how many there are: a text is read as one by itself.
+      const from = name === 'count' ? '"{{text}}"' : 'the "Value" Textarea';
+      let kept: unknown;
+      let why: string | undefined;
+      try {
+        await runSentence(page, `save ${from} ${name} kept whole as "kept"`, { timeout: 300 });
+        kept = data.get('kept');
+      } catch (e) {
+        why = (e as Error).message.split('\n')[0];
+      }
+      if (becomes === undefined) {
+        const level = (readValue(text, name) as { level?: string }).level;
+        if (!why?.includes('cannot be read as')) failed.push(`${name}: ${text} is read as ${String(kept)}`);
+        else if (level !== refuses[text!]) failed.push(`${name}: ${text} is refused by ${level}`);
+      } else if (why !== undefined) failed.push(`${name}: ${text}: ${why}`);
+      else if (says(kept, name) !== becomes) failed.push(`${name}: ${text} is kept as ${says(kept, name)}`);
+      else read.add(name);
+    }
+  }
+  assert.deepEqual(failed, []);
+  assert.deepEqual(
+    types.filter((n) => !read.has(n)),
+    [],
+    'every one of them is read',
+  );
+  assert.ok(types.length > 40, `${types.length} value types`);
   await page.close();
 });
