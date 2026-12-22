@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5am of docs/plan.md, urgent: what narrows it or a group, and given beyond a browser, to completion
 started: 2026-12-22T17:45:21Z
-last seen: 2026-12-22T17:45:33Z
+last seen: 2026-12-22T17:49:35Z
 inbox mark: 2026-12-22T17:45:21Z
 
 ## Log
 - 2026-12-22T17:45:21Z started: Take step 5am of docs/plan.md, urgent: what narrows it or a group, and given beyond a browser, to completion
 - 2026-12-22T17:45:24Z claimed step-5am
+- 2026-12-22T17:49:35Z changed what step-5am touches
