@@ -14,8 +14,8 @@
 // `{ usual: 'checkbox' }` is "do the usual", carrying every setting of the referenced definition;
 // a variant with `when` (or `unless`) is a conditional: use it only when that query holds on the
 // page.
-import type { SEVERITIES, WAIT_FOR, WHERE } from './typeparts.ts';
-import { definitionOf, formByRule, pluralOf, profilesInForce, TEXT_WORDS } from '../lexicon/index.ts';
+import { type SEVERITIES, type WAIT_FOR, type WHERE, WORD_SLOTS } from './typeparts.ts';
+import { definitionOf, formByRule, pluralOf, profilesInForce } from '../lexicon/index.ts';
 import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
 import { CATALOG } from './catalog.ts';
@@ -49,11 +49,6 @@ export type Route = (typeof ROUTES)[number];
 const RELATION_SLOTS = ['in', 'near'] as const;
 type RelationSlot = (typeof RELATION_SLOTS)[number];
 
-/**
- * The comparison words a type can route itself: the lexicon's words that compare text, by their keys,
- * and `pattern` for a written pattern (`/…/`), which no word names.
- */
-const WORD_SLOTS: readonly string[] = [...Object.keys(TEXT_WORDS).filter((w) => w !== 'with'), 'pattern'];
 type WordSlot = string;
 
 /** One way a type matches: a reference to a built-in definition, or a query of its own. */

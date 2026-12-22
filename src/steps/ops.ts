@@ -1336,7 +1336,7 @@ export const categoriesSetOp = defineOp({
     routes: { type: 'strings', desc: 'how quoted words reach it, in order (on it, linked, shared box, ...)' },
     words: {
       type: 'json',
-      desc: 'a query per comparison word ({ is, contains, starts, ends, matches }), $words for the words',
+      desc: `a query per comparison word (${TYPE_PARTS.find((p) => p.key === 'words')?.keys?.join(', ')}), $words for the words`,
     },
     profile: {
       type: 'string',

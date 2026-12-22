@@ -101,3 +101,35 @@ test('wrapped', async ({ page }) => {
   });
   await runTests(dir, {});
 });
+
+const NARROW = `<style>table { font: 16px monospace } td { width: 62px } .drop::first-letter { font-size: 40px }</style>
+<table><tr><th>Id</th><th>Due</th><th>City</th></tr>
+<tr><td>R-1042-77-ABCD</td><td>2026-12-10</td><td>New York City</td></tr></table>
+<p class="drop">Once upon a time</p>
+<button style="width: 70px; font: 16px monospace">Save<wbr>AndClose</button>`;
+
+test('a date, a code and a word that wrap are checked, compared and saved as they are written', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts': "import { defineConfig } from 'playblocks';\nexport default defineConfig({});\n",
+    'narrow.spec.ts': `import assert from 'node:assert/strict';
+import { pb, test } from 'playblocks';
+test('narrow', async ({ page }) => {
+  await page.setContent(${JSON.stringify(NARROW)});
+  const lines = await page.locator('td').evaluateAll((tds) => tds.map((td) => {
+    const r = document.createRange();
+    r.selectNodeContents(td);
+    return new Set([...r.getClientRects()].map((b) => b.y)).size;
+  }));
+  assert.ok(lines.every((n) => n > 1), 'each cell wraps');
+  await pb('ensure the 1st Cell in the Row containing "2026-12-10" is "R-1042-77-ABCD"');
+  await pb('ensure the "Due" Cell in the Row containing "R-1042-77" is "2026-12-10"');
+  await pb('ensure the "City" Cell in the Row containing "R-1042-77" is "New York City"');
+  await pb('save the "Due" Cell in the Row containing "R-1042-77" as "due"');
+  await pb('ensure "{{due}}" equals "2026-12-10"');
+  await pb('ensure the "Once upon a time" Text is visible');
+  await pb('ensure the "SaveAndClose" Button text is "SaveAndClose"');
+});
+`,
+  });
+  await runTests(dir, {});
+});

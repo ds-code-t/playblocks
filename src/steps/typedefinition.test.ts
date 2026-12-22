@@ -322,3 +322,13 @@ test('a type that does not load is refused however it is given, in the project a
     assert.ok((await call('parse', 'click the Button')).ok);
   }
 });
+
+test('every comparison word a type is offered is one it can route', async (t) => {
+  const { call } = project(t);
+  const { TYPE_PARTS } = await import('../element-types/index.ts');
+  const offered = TYPE_PARTS.find((p) => p.key === 'words')?.keys ?? [];
+  assert.ok(offered.includes('equals') && offered.includes('starts with'));
+  const words = Object.fromEntries(offered.map((w) => [w, 'css=.w']));
+  const set = await call('categories.set', 'Word Card', 'css=.b', '--words', JSON.stringify(words));
+  assert.ok(set.ok, JSON.stringify(set));
+});

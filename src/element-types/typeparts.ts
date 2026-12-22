@@ -8,6 +8,7 @@
 // kind: text (one value), list (each value its own block), csv (a list in one field), query (query
 // blocks), map-query (a key and a query per block), map-choice, choice, number, fixed (present or
 // not), flag (true when present), verb (a verb and its lines). on: type, variant or both.
+import { TEXT_WORDS } from '../lexicon/index.ts';
 
 interface TypePart {
   id: string;
@@ -51,8 +52,14 @@ export const WHERE = ['here', 'anywhere'] as const;
 export const WAIT_FOR = ['appears', 'gone'] as const;
 /** What a type may stand for. */
 export const SEVERITIES = ['error', 'warning', 'info', 'success'] as const;
-/** How quoted words find an element of a type. */
-const WORD_MATCHES = ['is', 'contains', 'starts', 'ends', 'matches'] as const;
+/**
+ * The comparison words a type can route itself: the lexicon's words that compare text, by their keys,
+ * and `pattern` for a written pattern (`/…/`), which no word names.
+ */
+export const WORD_SLOTS: readonly string[] = [
+  ...Object.keys(TEXT_WORDS).filter((w) => w !== 'with'),
+  'pattern',
+];
 
 export const TYPE_PARTS: TypePart[] = [
   { id: 'about', label: 'what it is', kind: 'text', key: 'about', on: 'type' },
@@ -104,7 +111,7 @@ export const TYPE_PARTS: TypePart[] = [
     label: 'quoted words it',
     kind: 'map-query',
     key: 'words',
-    keys: WORD_MATCHES,
+    keys: WORD_SLOTS,
     after: 'are found by',
     on: 'both',
   },
