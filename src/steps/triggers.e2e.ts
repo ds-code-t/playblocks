@@ -34,6 +34,15 @@ const SHOP = `<!doctype html><html><body><main><button>Nothing</button>
 <button onclick="const f = document.createElement('iframe'); p.after(f); f.contentDocument.body.textContent = 'Sold out'">Frame</button>
 <button onclick="document.body.innerHTML = ''">Empty</button><p id="p"></p></main></body></html>`;
 
+/** A page of the test's own browser and of another: one word more, a line in its console, a change. */
+const place = (name: string) =>
+  `data:text/html,${encodeURIComponent(`<title>${name}</title><p id="n">3 items</p>
+<button onclick="n.textContent = '4 items'">Add</button><button onclick="this.after('Page not found')">Break</button>
+<button onclick="console.log('price')">Log</button><button onclick="this.textContent = 'Went'">Go</button>`).replaceAll(
+    "'",
+    '%27',
+  )}`;
+
 /** One signal of each kind, and three of the same text that differ in where they count. */
 const SIGNALS = {
   'new-price': { about: 'x', on: { log: { source: 'console', text: '"price"' } } },
@@ -99,6 +108,42 @@ test('signals', async ({ page }) => {
   writeFileSync('signals.json', JSON.stringify(seen));
 });
 
+test('there', async ({ page }) => {
+  await page.goto(${JSON.stringify(place('Main'))});
+  await pb('open a new Browser as "Alice", then navigate to "${place('Alice')}", then switch to the 1st Browser');
+  const told = {};
+  const all = (key) => trackedValues(key).map((t) => t.value);
+  await pb('whenever the "new-price" signal shows, track the title under "price"');
+  await pb('whenever the page changes, track the title under "changed"');
+  await pb('whenever the "page-not-found" signal shows, track the title under "lost"', async () => {
+    await pb('click the "Log" Button in the "Alice" Browser');
+    told.price = all('price');
+    await pb('click the "Log" Button, then click the "Log" Button in the "Alice" Browser');
+    told.prices = all('price').slice(1);
+    // The first thing done on a page, and what it changes there.
+    await pb('in the "Alice" Browser, click the "Add" Button');
+    told.changed = all('changed').at(-1);
+    await pb('click the "Go" Button');
+    told.quiet = all('lost');
+    await pb('in the "Alice" Browser, click the "Break" Button');
+    told.lost = all('lost');
+    await pb('ensure the "Went" Button is visible, then ensure the "Go" Button in the "Alice" Browser is visible');
+    told.again = all('lost').slice(1);
+    await pb('click the "Break" Button, then ensure the "Go" Button in the "Alice" Browser is visible');
+    told.both = all('lost').slice(2);
+  });
+  writeFileSync('there.json', JSON.stringify(told));
+});
+
+test('first change', async ({ page }) => {
+  await page.goto(${JSON.stringify(place('Main'))});
+  await pb('whenever the page changes, track the title under "first"', async () => {
+    await pb('click the "Add" Button');
+    await pb('ensure the "Add" Button is visible');
+  });
+  writeFileSync('first.json', JSON.stringify(trackedValues('first').map((t) => t.value)));
+});
+
 test('phrases', async ({ page }) => {
   await page.setContent(PAGE);
   const told = '{{$HOOK.index}} of {{$HOOK.count}}: {{$HOOK.phrase}}';
@@ -129,6 +174,18 @@ test('a page load, a page change, a signal and each phrase fire their rows, and 
   const phrases = JSON.parse(readFileSync(join(dir, 'phrases.json'), 'utf8'));
   const each = ['1 of 2: click the "Nothing" Button', '2 of 2: click the "Add" Button'];
   assert.deepEqual(phrases, { starts: each, ends: each });
+  // A step's end looks at each page its phrases were on, and what fires acts on the page it fired on.
+  const there = JSON.parse(readFileSync(join(dir, 'there.json'), 'utf8'));
+  assert.deepEqual(there, {
+    price: ['Alice'],
+    prices: ['Main', 'Alice'],
+    changed: 'Alice',
+    quiet: [],
+    lost: ['Alice'],
+    again: ['Alice'],
+    both: ['Main', 'Alice'],
+  });
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'first.json'), 'utf8')), ['Main'], 'the first change');
   // Every kind a signal is told by: a log's line (once for each), a text where it counts, a picture, a blank screen.
   const signals = JSON.parse(readFileSync(join(dir, 'signals.json'), 'utf8')) as Record<string, string[]>;
   assert.deepEqual(Object.values(signals), [

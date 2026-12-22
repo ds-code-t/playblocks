@@ -226,15 +226,18 @@ function orderedAs(word: string, have: unknown, want: unknown): string {
   );
 }
 
-/** A length word: text by its characters or a list by its items, against a number or the other's length. */
+/**
+ * A length word: text by its characters or a list by its items, against a number or the other's length. A
+ * text that looks like a number is a text.
+ */
 function byLength(word: string, have: unknown, want: unknown): boolean {
   const length = (v: unknown) =>
     Array.isArray(v) ? v.length : typeof v === 'string' || readAsOf(v) ? [...textOf(v)].length : undefined;
   const h = length(have);
   if (h === undefined)
     throw notComparable(`"${word}" compares values with a length (text, a list): ${shown(have)} has none`);
-  const n = readValue(want, 'integer');
-  const w = n.ok && (n.plain as number) >= 0 ? (n.plain as number) : length(want);
+  const n = typeOf(want) ? readValue(want, 'integer') : undefined;
+  const w = n?.ok && (n.plain as number) >= 0 ? (n.plain as number) : length(want);
   if (w === undefined)
     throw notComparable(
       `"${word}" compares with a number or a value with a length: ${shown(want)} is neither`,

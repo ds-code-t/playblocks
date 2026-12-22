@@ -1052,6 +1052,17 @@ function claimsOf(subject: Operand, r: Reading, c: BindCtx): Bound {
 }
 
 function claimOf(r: Reading, c: BindCtx): Bound {
+  const b = saidOf(r, c);
+  if (isNode(r) && r.adverb && (b.claim.kind === 'same' || b.claim.kind === 'type'))
+    throw cannot(
+      r,
+      c.line,
+      `\`${str(r.adverb)}\` says how two values are compared, and this asks what the thing itself is`,
+    );
+  return b;
+}
+
+function saidOf(r: Reading, c: BindCtx): Bound {
   if (!isNode(r)) throw cannot(undefined, c.line, 'a claim that cannot be read');
   const timed = timeOfClaim(r);
   if (timed) {
@@ -1061,11 +1072,13 @@ function claimOf(r: Reading, c: BindCtx): Bound {
   const id = idOf(r);
   const past = pastOf(r.tense as Reading) || tagOf(r) === 'past';
   const mod = (o: Operand): Operand =>
-    r.adverb && (o.kind === 'value' || o.kind === 'sum')
-      ? { ...o, modifier: modifierOf(str(r.adverb), c.engine.defs) }
-      : r.adverb && o.kind === 'list'
+    !r.adverb
+      ? o
+      : o.kind === 'list'
         ? { ...o, items: o.items.map(mod) }
-        : o;
+        : o.kind === 'it' || o.kind === 'words'
+          ? o
+          : { ...o, modifier: modifierOf(str(r.adverb), c.engine.defs) };
   const where = (b: Bound): Bound => {
     if (r.where === undefined) return b;
     const w = r.where as N;

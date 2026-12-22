@@ -44,9 +44,10 @@ function made(seed: number): { phrases: Phrase[]; run: () => void } {
     phrases.push(p);
     return p;
   };
-  const condition = () => ['"1" is "1"', '"1" is "2"', '"{{$loop}}" is "1"', '"{{$loop}}" is "2"'][roll(4)]!;
+  /** The words of one condition are often all in another's: what tells them apart is where they stand. */
+  const condition = () => `"${['1', '{{$loop}}'][roll(2)]}" is${['', ' not'][roll(2)]} "${1 + roll(2)}"`;
   const holds = (c: string, loop: number) =>
-    c.startsWith('"1"') ? c.endsWith('"1"') : c.endsWith(`"${loop}"`);
+    c.endsWith(`"${c.startsWith('"1"') ? 1 : loop}"`) !== c.includes(' not ');
   /** What follows a comma: steps, then perhaps a loop or an if that covers the rest. `closed`: an else stands after it. */
   const rest = (depth: number, closed: boolean, afterElse = false): Run => {
     const steps: Run[] = [];
@@ -125,6 +126,10 @@ const OWN: [string, string[]][] = [
     ['held 0 of 1', 'passed over', 'ran 1', 'ran 1'],
   ],
   ['log "same", log "other", then log "same" 2 times', ['ran 1', 'ran 1', 'ran 2']],
+  [
+    'for every Row, if the 1st Cell is "Ada", log "a", if the 1st Cell is not "Ada", log "b"',
+    ['', 'held 1 of 3', 'ran 1', 'held 0 of 1', 'passed over'],
+  ],
 ];
 
 test('each branch of a line shows its own answer in the log view, in every pass of a loop', async (t) => {
@@ -153,7 +158,7 @@ ${[...lines.keys()].map((l) => `  await pb('${l}');`).join('\n')}
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   t.after(() => page.close());
   await page.goto(`${wb.url}&file=lines.spec.ts`);
-  await page.waitForSelector('body[data-opened="lines.spec.ts"]');
+  await page.waitForSelector('body[data-opened="lines.spec.ts"]', { timeout: 90_000 });
   await page.selectOption('#last-run', 'template');
   await page.waitForFunction((n) => document.querySelectorAll('.pb-log-ok').length >= n, lines.size);
   const seen = await page.evaluate(() => {

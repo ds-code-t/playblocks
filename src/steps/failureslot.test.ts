@@ -85,4 +85,10 @@ test('a claim asked past an opener is the line as written, and says its own mode
     /: "the" cannot stand here/,
   );
   assert.throws(() => readClaim('the "Save" Button is vissible'), /"vissible"/);
+  // A line that reads as written is refused for what it says.
+  assert.throws(
+    () =>
+      readClaim('in the 2nd Tab, ensure the 1st Cell text in the "Alice" Browser equals the 1st Cell text'),
+    /^PbError: (?!cannot read)/,
+  );
 });

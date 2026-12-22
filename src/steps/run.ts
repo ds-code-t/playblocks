@@ -176,6 +176,7 @@ import {
 } from './pictured.ts';
 import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
+import { nthOf, numberPhrases } from './nth.ts';
 import './convert.ts';
 import { readStep, saveIt, type SavePlaces, slotKit, text, written, writtenText } from './slots.ts';
 import { watchDensity, watchPage } from './watching.ts';
@@ -871,9 +872,13 @@ interface RunCtx {
   /** Where the steps were as the phrases last looked. */
   focus?: Focus;
   ti?: TestInfo;
+  /** The pages the phrases of the line were on, in turn: its end looks at each of them. */
+  been: Set<Page>;
   /** A drag's destination found by the lexicon, when both sides are locked-grammar queries. */
   /** "in the \"Calculator\" App," / "in the Root Context,": the app for the rest of this sentence. */
   app?: App;
+  /** The line itself says that its phrases are in another browser, tab or app. */
+  led?: boolean;
   /** Where the line started, wherever its contexts and loops have led it: its Default Context. */
   started?: { focus: Focus; inside?: Place };
   /** Where the line is, while a phrase is where its own thing says: a place its other things name is told from there. */
@@ -1579,7 +1584,35 @@ function homeOf(a: StepAction, ctx: RunCtx): Home | undefined {
   const home = homeOfAll(keptIn(a, comparedValues(a)), a, ctx);
   // `it`: where the phrase before found it.
   const page = !home && a.target && 'it' in a.target && ctx.prev ? pageOfHeld(ctx.prev) : undefined;
-  return home ?? (page && !page.isClosed() && page !== ctx.page && !ctx.app ? { page } : undefined);
+  if (home) return home;
+  if (page && !page.isClosed() && page !== ctx.page && !ctx.app) return { page };
+  return mouseHome(a, ctx);
+}
+
+const NO_TEST = {};
+/** Where each test holds the mouse down, the latest last. */
+const mouseDown = new WeakMap<object, Home[]>();
+const sameHome = (a: Home, b: Home): boolean =>
+  'app' in a ? 'app' in b && a.app === b.app : 'page' in b && a.page === b.page;
+const mouseHeld = (ctx: RunCtx): Home[] =>
+  (mouseDown.get(ctx.ti ?? NO_TEST) ?? []).filter((h) => ('app' in h ? !h.app.closed : !h.page.isClosed()));
+
+/**
+ * Where the mouse is held down, for a phrase that lets go of it or moves it and says no place of its own:
+ * it is one mouse, and is held where it was pressed.
+ */
+function mouseHome(a: StepAction, ctx: RunCtx): Home | undefined {
+  if ((a.mouse !== 'up' && a.mouse !== 'move') || ctx.led) return undefined;
+  const held = mouseHeld(ctx);
+  const app = appInFocus(ctx);
+  return held.some((h) => sameHome(h, app ? { app } : { page: ctx.page })) ? undefined : held.at(-1);
+}
+
+/** What a phrase did to the mouse's button in the place it was done: pressed it, let go, or clicked with it. */
+function noteMouse(a: StepAction, at: Home, ctx: RunCtx): void {
+  if (a.mouse === 'move' || !carriesTag('verb', a.word, 'mouse')) return;
+  const held = mouseHeld(ctx).filter((h) => !sameHome(h, at));
+  mouseDown.set(ctx.ti ?? NO_TEST, a.mouse === 'down' ? [...held, at] : held);
 }
 
 /** The one place these are kept in; undefined with none. */
@@ -1812,11 +1845,14 @@ function flagNetworkCause(e: Error, ctx: RunCtx): void {
     addToError(e, `(earlier in this test: ${earlier})`);
 }
 
-/** The text of a gesture (phrases joined by ->), kept on its first phrase. */
-const gestureText = new WeakMap<StepAction, string>();
+/** The text of a gesture (phrases joined by ->) and the phrases it is, kept on its first. */
+const gestures = new WeakMap<StepAction, { text: string; group: StepAction[] }>();
+
+/** The numbers of a phrase in its line: those of all its phrases, for a gesture. */
+const numbersOf = (a: StepAction): number[] => nthOf(...(gestures.get(a)?.group ?? [a]));
 
 function phraseText(a: StepAction): string {
-  const g = gestureText.get(a);
+  const g = gestures.get(a)?.text;
   if (g) return g;
   try {
     return said(a);
@@ -1938,12 +1974,14 @@ async function runPhraseCounted(
   noteCoreOverrides();
   openedNow = [];
   watchLoads(ctx.page);
-  newMoment(pageOfPhrase(a, ctx));
+  const page = pageOfPhrase(a, ctx);
+  if (page) ctx.been.add(page);
+  newMoment(page);
   if (!inTrigger.getStore()) {
     const { triggers } = triggersInForce();
-    const items = Object.values(triggers).filter((t) => t !== 'off');
     // Before its first phrase a step has no page of its own yet: the test's page is the one.
-    if (items.length) await notePhraseStart(ctx.ti, ctx.page ?? currentPage(), items as TriggerItem[]);
+    if (Object.values(triggers).some((t) => t !== 'off'))
+      await notePhraseStart(ctx.ti, ctx.page ?? currentPage(), triggers);
   }
   // Live reserved objects the step reads are worked out again (within their cache) before each phrase.
   if (ctx.sentence && /\$[A-Z]/.test(ctx.sentence))
@@ -2016,6 +2054,7 @@ async function runPhraseCounted(
       recordEvent({
         type: 'phrase',
         phrase: phraseText(a),
+        nth: numbersOf(a),
         tab: tabOfPhrase(a, ctx),
         status: 'failed',
         level: level.reach.level,
@@ -2109,7 +2148,7 @@ async function runPhraseCounted(
     kit,
   );
   // Triggers whose condition holds now fire here, a safe point after the phrase.
-  await fireTriggers('phrase', kit);
+  await fireTriggers('phrase', a, ctx);
   await keys;
   const gave = gaveOn(a, r, ctx);
   if (r === undefined && actsOnElement(a) && a.target && ctx.prev && !runsInApp(a, ctx))
@@ -2119,6 +2158,7 @@ async function runPhraseCounted(
   recordEvent({
     type: 'phrase',
     phrase: phraseText(a),
+    nth: numbersOf(a),
     tab: tabOfPhrase(a, ctx),
     status,
     level: level.reach.level,
@@ -2267,6 +2307,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     recordEvent({
       type: 'phrase',
       phrase: said(a),
+      nth: nthOf(a),
       tab: tabOfPhrase(a, ctx),
       status: 'passed',
       level: level.reach.level,
@@ -2402,13 +2443,14 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       });
     const a = group[0];
     // One unit in the run log, with the snapshot before and after it.
-    gestureText.set(a, group.map((x) => phraseText(x)).join(' -> '));
+    const text = group.map((x) => phraseText(x)).join(' -> ');
+    gestures.set(a, { text, group });
     const r = await runPhrase(a, ctx, async () => {
       let v: unknown;
       for (const x of group) v = await waiting(x, ctx, () => inHumanMode(x, ctx));
       return v;
     });
-    recordEvent({ type: 'gesture', phrases: group.length, text: gestureText.get(a) });
+    recordEvent({ type: 'gesture', phrases: group.length, text });
     return r;
   },
   async after(a, next, ctx) {
@@ -2837,16 +2879,18 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
 const inTrigger = new AsyncLocalStorage<true>();
 
 /** Fire the triggers in force here whose condition holds (not from inside a trigger's own action). */
-async function fireTriggers(point: 'phrase' | 'step', kit: HookKit): Promise<void> {
+async function fireTriggers(point: 'phrase' | 'step', a: StepAction, ctx: RunCtx): Promise<void> {
   if (inTrigger.getStore()) return;
   const { triggers, definedAt } = triggersInForce();
   const list = triggersHere(triggers, definedAt);
   if (!list.length) return;
-  watchLoads(kit.page);
+  watchLoads(ctx.page);
   await fireTriggersAt(point, list, {
-    ti: kit.ti,
-    page: kit.page,
-    fire: (name, item) => inTrigger.run(true, () => runTriggerItem(name, item, kit)),
+    ti: ctx.ti,
+    page: ctx.page,
+    ...(point === 'step' ? { others: [...ctx.been].filter((p) => p !== ctx.page) } : {}),
+    fire: (name, item, page) =>
+      inTrigger.run(true, () => runTriggerItem(name, item, phraseKit(a, page ? { ...ctx, page } : ctx))),
   });
 }
 
@@ -3482,7 +3526,7 @@ async function away<T>(
   fn: (there: RunCtx) => Promise<T>,
   inside?: Place,
 ): Promise<T> {
-  const there = PAGE_SIDE.enter(ctx);
+  const there = { ...PAGE_SIDE.enter(ctx), led: true };
   try {
     return await ownStrand(ctx.ti, async () => {
       await go(there);
@@ -3493,6 +3537,7 @@ async function away<T>(
     noteFailedPage(ctx.ti, e, there.page);
     throw e;
   } finally {
+    if (there.page) ctx.been.add(there.page);
     await backAt(ctx, there.page);
   }
 }
@@ -3646,8 +3691,12 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   a = comparedWhereKept(a, ctx);
   const app = appFor(a, ctx);
   const here = async () => {
-    if (!app) return onItsPage(a, ctx);
-    return runInApp(await preResolve(a, ctx), app, ctx, placeIn(app, ctx));
+    const at = homeOf(a, ctx) ?? (app ? { app } : { page: ctx.page });
+    const r = await (app
+      ? runInApp(await preResolve(a, ctx), app, ctx, placeIn(app, ctx))
+      : onItsPage(a, ctx));
+    noteMouse(a, at, ctx);
+    return r;
   };
   // What is left for the test's end runs where the test is by then.
   return RUN_WORDS.has(a.word) && !a.atEnd ? runInPlace(ctx, here) : here();
@@ -4259,7 +4308,7 @@ async function newCtx(
   // Steps act in the browser in focus: the test's own page, or one a step opened. A sentence may
   // open its first browser itself.
   const page = currentPage() as Page;
-  const ctx: RunCtx = { page, mode, timeout: opts.timeout, caller: data.scope, ti, at: {} };
+  const ctx: RunCtx = { page, mode, timeout: opts.timeout, caller: data.scope, ti, at: {}, been: new Set() };
   focusCtx(ctx);
   useInside(ctx);
   ctx.started = { focus: focusHere(ti), inside: insideOf.getStore() };
@@ -4288,7 +4337,14 @@ export async function runSentence(
   maskLine(sentence, plan);
   registerTestSession(undefined, page);
   const at = pagePlace(undefined, page);
-  const ctx: RunCtx = { page, mode: opts.mode ?? 'human', timeout: opts.timeout, caller: data.scope, at: {} };
+  const ctx: RunCtx = {
+    page,
+    mode: opts.mode ?? 'human',
+    timeout: opts.timeout,
+    caller: data.scope,
+    at: {},
+    been: new Set(),
+  };
   Object.assign(ctx, {
     session: browserOf(at),
     focus: at,
@@ -4562,13 +4618,15 @@ async function lineStep(
               sentence,
               ...(opts.name ? { name: opts.name } : {}),
             };
-            const stepKit = phraseKit(allActions(plan.actions)[0] ?? { verb: 'group' }, ctx);
+            const first = allActions(plan.actions)[0] ?? { verb: 'group' };
+            const stepKit = phraseKit(first, ctx);
             stepKit.kinds.clear();
             await runHooks('beforeStep', stepInfo, stepKit);
             // Health checks a test, flow or step attaches: once per test, before its first step.
             if (ti) await healthForStep(ti, ctx);
             const t0 = Date.now();
             let r: unknown;
+            numberPhrases(plan);
             // Steps nested under a colon run where the line ends (`runPlan`).
             const atEnd = !!under && !!plan.colon;
             if (atEnd) ctx.nested = under;
@@ -4611,7 +4669,7 @@ async function lineStep(
               },
               stepKit,
             );
-            await fireTriggers('step', stepKit);
+            await fireTriggers('step', first, ctx);
             // Steps nested under a line with no colon follow it.
             if (under && !atEnd) {
               if (r !== undefined) data.scope.set('$RETURN', r);

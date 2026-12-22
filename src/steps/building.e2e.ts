@@ -224,7 +224,7 @@ both('a given line keeps a value that is made or found, worked out when a step u
   await run('ensure {{price}} plus (the 3rd Cell money in the Row containing "Ada") is "$42.50"');
   await fails(
     'ensure {{price}} plus the 3rd Cell money in the Row containing "Ada" is "$42.50"',
-    /"in" cannot stand here/,
+    /"Row" cannot stand here/,
   );
   await run('given "price" is the 2nd Cell money in the Row containing "Ada"');
   await run('ensure {{price}} is "$40"');

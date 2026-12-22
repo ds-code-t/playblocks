@@ -144,6 +144,11 @@ type Item<N> =
   | { node: N }
   | { value: unknown; none?: PbError; doubt?: PbError; as?: string; several?: true; at?: Place };
 
+/** Told of the thing that a comparison is held against when it is not there. */
+interface Lost {
+  thing?: string;
+}
+
 interface Fixed<N> {
   kind: 'fixed';
   nodes: N[];
@@ -275,6 +280,14 @@ function typedAs(c: Claim, vtype: string): Claim {
 /** Whether a claim compares two values by what they are, not a text by what it holds. */
 const comparesAmounts = (c: Extract<Claim, { kind: 'couple' }>): boolean =>
   !!c.is || c.word === 'equals' || c.word === 'between' || !!ORDER_WORDS[c.word];
+
+/** What a comparison is held against, as a check says that it is not there. */
+const heldName = (o: Operand | undefined): string =>
+  o?.kind === 'found'
+    ? `the ${foundName(o)} it is held against`
+    : o?.kind === 'thing' && o.type
+      ? `the ${o.name ? `"${o.name.text}" ` : ''}${o.type} it is held against`
+      : 'what it is held against';
 
 /** How the finder matches a name: `is` and `equals` are its exact match (no mode). */
 function nameHow(word: string | undefined): string | undefined {
@@ -1017,8 +1030,11 @@ export class Evaluator<N> {
     return Promise.all(items.map(holds));
   }
 
-  /** What a comparing word is held against: the values its object gives, a written one never nothing. */
-  async wants(word: string, given: Operand | Fixed<N>, scope?: N): Promise<unknown[]> {
+  /**
+   * What a comparing word is held against: the values its object gives, a written one never nothing. A
+   * thing that is not there gives none, which `lost` hears.
+   */
+  async wants(word: string, given: Operand | Fixed<N>, scope?: N, lost?: Lost): Promise<unknown[]> {
     const object = await this.filled(given);
     if (object.kind === 'value') {
       const kept = await this.offKept(object, async (read) => ({ value: await read() }));
@@ -1027,11 +1043,15 @@ export class Evaluator<N> {
     }
     if (object.kind === 'list') {
       const out: unknown[] = [];
-      for (const x of object.items) out.push(...(await this.wants(word, x, scope)));
+      for (const x of object.items) out.push(...(await this.wants(word, x, scope, lost)));
       return out;
     }
     const found = await this.set(object, scope);
-    if (object.kind === 'found' && !found.length) this.#because ??= () => `no ${foundName(object)} was found`;
+    // One said with a how-many word, or with `a`, may be none.
+    const said = object.kind === 'fixed' ? object.by : object;
+    const may =
+      (said?.kind === 'thing' || said?.kind === 'found') && (quantityIn(said) || said.article === 'a');
+    if (!found.length && lost && !may) lost.thing ??= heldName(said);
     // Held against `a zip-code in …`, any of them will do.
     const any = object.kind === 'fixed' || (object.kind === 'found' && object.article === 'a');
     return (any ? found : this.meant(object, found)).map((x) => ('value' in x ? x.value : undefined));
@@ -1109,6 +1129,7 @@ export class Evaluator<N> {
     c: Extract<Claim, { kind: 'couple' }>,
     scope?: N,
     type?: string,
+    lost?: Lost,
   ): Promise<boolean> {
     const word = c.is ? 'equals' : c.word;
     if (word !== 'equals' && word !== 'contains')
@@ -1126,7 +1147,7 @@ export class Evaluator<N> {
         const of = have.filter((x) => kindsHeld('equals', x, o.text).length > 0);
         return whole ? have.length > 0 && of.length === have.length : of.length > 0;
       }
-      const wants = (await this.wants(word, o, scope)).flat();
+      const wants = (await this.wants(word, o, scope, lost)).flat();
       if (whole) return wants.length === have.length && wants.every((w, i) => same(have[i], w));
       return wants.length > 0 && wants.every((w) => have.some((x) => same(x, w)));
     };
@@ -1152,17 +1173,21 @@ export class Evaluator<N> {
     if (f.kind === 'type') return (await this.ofType({ node: n }, f.type)) !== !!f.not;
     if (f.kind === 'valued') return (await this.valued({ node: n })) !== !!f.not;
     if (f.kind === 'part') return (await this.partHolds({ node: n }, f, scope, type)) !== !!f.not;
-    return (await this.couple(n, f.word, f.object, f.and, scope, type)) !== !!f.not;
+    const lost: Lost = {};
+    const r = await this.couple(n, f.word, f.object, f.and, scope, type, lost);
+    return lost.thing && !r ? false : r !== !!f.not;
   }
 
   /** How a comparison against this object is made: its modifier, the type and the profiles. */
   compareOpts(object: Operand | Fixed<N>, type?: string): CompareOptions {
-    const mod =
-      object.kind === 'value' || object.kind === 'sum'
-        ? object.modifier
-        : object.kind === 'list'
-          ? object.items.map((x) => (x.kind === 'value' ? x.modifier : undefined)).find(Boolean)
-          : undefined;
+    const adverb = (o: Operand): string | undefined =>
+      o.kind === 'list'
+        ? o.items.map(adverb).find(Boolean)
+        : o.kind === 'it' || o.kind === 'words'
+          ? undefined
+          : o.modifier;
+    const by = object.kind === 'fixed' ? object.by : object;
+    const mod = by && adverb(by);
     const first =
       object.kind === 'value'
         ? object
@@ -1192,10 +1217,11 @@ export class Evaluator<N> {
     scope?: N,
     type?: string,
     as?: string,
+    lost?: Lost,
   ): Promise<boolean> {
     const [[low], [high]] = [
-      await this.wants('between', from, scope),
-      await this.wants('between', to, scope),
+      await this.wants('between', from, scope, lost),
+      await this.wants('between', to, scope, lost),
     ];
     const how = { ...(as ? { as } : {}), ...this.compareOpts(from, type) };
     return this.answer(() => low !== undefined && high !== undefined && between(have, low, high, how));
@@ -1208,10 +1234,11 @@ export class Evaluator<N> {
     and: Operand | undefined,
     scope?: N,
     type?: string,
+    lost?: Lost,
   ): Promise<boolean> {
     if (object.kind === 'list' && object.items.some((x) => x.kind !== 'value')) {
       const parts = await Promise.all(
-        object.items.map((x) => this.couple(n, word, x, undefined, scope, type)),
+        object.items.map((x) => this.couple(n, word, x, undefined, scope, type, lost)),
       );
       return listHolds(object, parts);
     }
@@ -1223,13 +1250,11 @@ export class Evaluator<N> {
       );
     }
     if (word === 'between' && object.kind !== 'fixed' && isValue(object) && and && isValue(and))
-      return this.within(await this.a.text(n), object, and, scope, type);
-    // A value read off a thing of another page is a text to hold against: that thing is inside nothing here.
-    const apart = object.kind === 'thing' && !!object.elsewhere && !!object.vtype;
-    const value = object.kind !== 'fixed' && object.kind !== 'thing' && isValue(object);
-    if (object.kind === 'list' || value || apart) {
+      return this.within(await this.a.text(n), object, and, scope, type, undefined, lost);
+    // A value read off a thing is a text to hold against, and no thing to look for in this one.
+    if (object.kind === 'list' || (object.kind !== 'fixed' && isValue(object))) {
       const by = word === 'with' ? 'contains' : word;
-      const wants = await this.wants(by, object, scope);
+      const wants = await this.wants(by, object, scope, lost);
       const have = await this.a.text(n);
       const how = this.compareOpts(object, type);
       const res = wants.map((w) => this.answer(() => compare(by, have, w, how)));
@@ -1306,6 +1331,7 @@ export class Evaluator<N> {
     // It could be two of the type it is read as: only a comparison of its value can be the same for both.
     const doubt = 'doubt' in it ? it.doubt : undefined;
     const typed = 'as' in it && it.as ? { as: it.as } : {};
+    const lost: Lost = {};
     if (doubt && !['all', 'any'].includes(c.kind)) {
       const as = c.kind === 'couple' && comparesAmounts(c) ? this.compareOpts(c.object, type) : undefined;
       if (!as || (as.as && as.as !== typed.as)) throw doubt;
@@ -1367,10 +1393,11 @@ export class Evaluator<N> {
         break;
       }
       case 'couple':
-        if ('node' in it) r = await this.couple(it.node, c.is ? 'is' : c.word, c.object, c.and, scope, type);
-        else if (it.several && Array.isArray(it.value)) r = await this.listed(it.value, c, scope, type);
+        if ('node' in it)
+          r = await this.couple(it.node, c.is ? 'is' : c.word, c.object, c.and, scope, type, lost);
+        else if (it.several && Array.isArray(it.value)) r = await this.listed(it.value, c, scope, type, lost);
         else if (c.word === 'between' && isValue(c.object) && c.and && isValue(c.and))
-          r = await this.within(it.value, c.object, c.and, scope, type, it.as);
+          r = await this.within(it.value, c.object, c.and, scope, type, it.as, lost);
         else if ((c.object.kind === 'value' || c.object.kind === 'list') && hasKind(c.object)) {
           r = listHolds(
             c.object,
@@ -1384,13 +1411,18 @@ export class Evaluator<N> {
         } else {
           const by = c.is ? 'is' : c.word;
           const how = { ...typed, ...this.compareOpts(c.object, type) };
-          const wants = await this.wants(by, c.object, scope);
+          const wants = await this.wants(by, c.object, scope, lost);
           r = this.objectHolds(
             c.object,
             wants.map((w) => this.answer(() => compare(by, it.value, w, how))),
           );
         }
         break;
+    }
+    // Held against what is not there, it is neither like it nor unlike it.
+    if (lost.thing && !r) {
+      this.#because ??= () => `${lost.thing} is not there`;
+      return false;
     }
     return r !== !!c.not;
   }

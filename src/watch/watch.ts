@@ -361,6 +361,8 @@ export class Watch {
   #waiters = new Set<Waiter>();
   #stepOf: (page: Page) => WatchStep | undefined;
   #pages = new WeakSet<Page>();
+  /** The page each row comes from. */
+  #from = new WeakMap<WatchRow, Page>();
   #bodies = new Map<string, NetBody & { pending?: Promise<void> }>();
   #bodyDir?: string;
   #bodyCap: number;
@@ -464,8 +466,13 @@ export class Watch {
     this.push({ kind: 'step', sub: 'start', title });
   }
 
-  /** Add a row, of the step given: of none without one. */
-  push(r: WatchInput, step?: Pick<WatchStep, 'title' | 'ref'>): WatchRow | undefined {
+  /** The page a row comes from; none for one that no page brought. */
+  pageOf(row: WatchRow): Page | undefined {
+    return this.#from.get(row);
+  }
+
+  /** Add a row, of the step given (of none without one), from a page that brought it. */
+  push(r: WatchInput, step?: Pick<WatchStep, 'title' | 'ref'>, from?: Page): WatchRow | undefined {
     if (this.#kinds && !this.#kinds.has(r.kind)) return undefined;
     const row: WatchRow = {
       seq: ++this.#seq,
@@ -475,6 +482,7 @@ export class Watch {
     } as WatchRow;
     for (const [k, v] of Object.entries(row)) if (v === undefined || v === '') delete row[k];
     for (const k of WORDS) if (row[k] !== undefined) row[k] = words(row[k]);
+    if (from) this.#from.set(row, from);
     this.rows.push(row);
     if (this.rows.length > this.#ring) this.rows.splice(0, this.rows.length - this.#ring);
     if (this.#file) {
@@ -560,10 +568,10 @@ export class Watch {
     this.#pages.add(page);
     const req = new WeakMap<Request, { id: number; t0: number; step?: WatchStep }>();
     let ids = 0;
-    const push = (r: WatchInput) => this.push(r, this.#stepOf(page));
+    const push = (r: WatchInput) => this.push(r, this.#stepOf(page), page);
     const pushNet = (r: Request, row: WatchInput) => {
       const sent = req.get(r);
-      return this.push(row, sent ? sent.step : this.#stepOf(page));
+      return this.push(row, sent ? sent.step : this.#stepOf(page), page);
     };
     page.on('console', (m) => {
       const hit = new Set<string>();
@@ -605,7 +613,7 @@ export class Watch {
         const mapped = first ? await mappedFrame(first).catch(() => undefined) : undefined;
         const stack = mapped ? [mapped, ...said.slice(1)] : said;
         const row = { sub: 'exception', level: 'error', text, ...(stack.length ? { stack } : {}) };
-        this.push({ kind: 'error', ...row }, step);
+        this.push({ kind: 'error', ...row }, step, page);
       })();
     });
     page.on('request', (r) => {

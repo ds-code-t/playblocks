@@ -356,14 +356,16 @@ export function registerTestSession(info: TestInfo | undefined, page: Page, brow
 /**
  * The browser a page is in, for a call that was given the page: the one it is a tab of, or, for a page of
  * a context the test made itself, one beside those that are open. What is in focus stays in focus. In a
- * test that has none yet, it is the test's own.
+ * test that has none yet, it is the test's own. One that is closed already makes no browser of the test.
  */
 function sessionWith(info: TestInfo | undefined, page: Page): Session {
   const st = stateOf(info);
-  if (!st.browsers.length) registerTestSession(info, page);
+  const gone = page.isClosed?.();
+  if (!st.browsers.length && !gone) registerTestSession(info, page);
   const context = page.context();
   const there = st.browsers.find((b) => b.context === context);
   if (there) return there;
+  if (gone) return makeSession('closed', context, page, st.user, { given: true, closed: true });
   const s = makeSession(`b${++st.opened}`, context, page, st.user, { given: true });
   st.browsers.push(s);
   // With its last page it is gone, whoever closes that.
@@ -458,6 +460,8 @@ export async function openBrowser(
     ...(opts.props ? { props: opts.props, fixed: Object.keys(opts.props) } : {}),
   });
   st.browsers.push(s);
+  // Whoever closes it: a step, or the test's own code.
+  context.on('close', () => leave(st, s));
   goTo(info, withBrowser(focusHere(info), s));
   return s;
 }

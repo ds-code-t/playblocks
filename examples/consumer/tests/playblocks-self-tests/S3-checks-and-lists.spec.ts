@@ -29,7 +29,7 @@ test('a value read as a type is compared and converted as one, or refused', asyn
   await pb('ensure "$1,234.50" is greater than 10');
   // Converting writes the value the type's own way.
   await pb('save "rgb(250, 2, 2)" color-name as "paint"');
-  expect(resolve('{{paint}}')).toBe('red');
+  expect(String(resolve('{{paint}}'))).toBe('red');
   // A value that is not of the type stops the step, saying why.
   await expect(pb('save "2026-02-30" date as "never"')).rejects.toThrow(/no calendar has month 2, day 30/);
   await expect(pb('save "12 items" number as "never"')).rejects.toThrow(/cannot be read as number/);

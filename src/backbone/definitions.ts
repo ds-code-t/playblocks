@@ -432,7 +432,7 @@ export const TEMPLATES: TemplateDef[] = [
     pattern:
       "[pageloads] 'the' 'page' 'loads' | [pagechanges] 'the' 'page' 'changes' | [addresschanges] 'the' 'address' 'changes' | [pageblocked] 'the' 'page' 'is' 'blocked'",
     about:
-      'The page loads a new document, its content changes, its address changes, or a dialog blocks it (a blocked page is answered at once, by the step: accept, dismiss or answer the Dialog).',
+      'The page loads a new document, its content changes, its address changes, or a dialog blocks it (a blocked page is answered at once, by the step: accept, dismiss or answer the Dialog). The page is the one the phrase is on.',
     example: 'whenever the page is blocked, dismiss the Dialog',
   },
   {
@@ -447,7 +447,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'When',
     pattern: "'the' TEXT:signal 'signal' 'shows'",
     about:
-      "A signal shows, checked live after each step: its words or its picture are on the page, the screen is blank, a line of the log is new since the step before (the page's console, its errors and requests too), or PlayBlocks' own cost went past its number.",
+      "A signal shows, checked live after each step on each page the step was on: its words or its picture are on the page, the screen is blank, a line of the log is new since the step before (the page's console, its errors and requests too), or PlayBlocks' own cost went past its number.",
     example: 'whenever the "out-of-stock" signal shows, fail the test with "no stock"',
   },
   {

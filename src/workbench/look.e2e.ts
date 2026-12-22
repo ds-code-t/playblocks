@@ -133,8 +133,8 @@ test('Blocks and Reading, roles and regions, reference chips, run marks', async 
     2,
   );
 
-  // A run's marks: the run's own words for each phrase ("wait 1 second") find their phrase; a slow
-  // one is warm with its time; an if that did not hold fades what it guards and says so.
+  // A run's marks: each phrase by its number in the line; a slow one is warm with its time; an if that
+  // did not hold fades what it guards and says so.
   const marks = await page.evaluate(() => {
     const ws = (window as any).pbWorkspace;
     const look = (window as any).pbLook;
@@ -144,14 +144,14 @@ test('Blocks and Reading, roles and regions, reference chips, run marks', async 
     look.markRun(waits, {
       ms: 4100,
       phrases: [
-        { phrase: 'wait 1 second', status: 'passed', ms: 1000, warn: [] },
-        { phrase: 'wait 3 seconds', status: 'passed', ms: 3050, warn: ['slow'] },
+        { nth: [1], status: 'passed', ms: 1000, warn: [] },
+        { nth: [2], status: 'passed', ms: 3050, warn: ['slow'] },
       ],
     });
     const iff = lineOf(/^if/);
     look.markRun(iff, {
       ms: 20,
-      phrases: [{ phrase: 'if the "Extra" Text is visible', branch: 'if', held: false, ms: 20 }],
+      phrases: [{ nth: [1], branch: 'if', held: false, ms: 20 }],
     });
     const phrases = (l: any) => [0, 1].map((k) => l.getInputTargetBlock(`P${k}`).runMark_);
     return { waits: phrases(waits), iff: phrases(iff) };

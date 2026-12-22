@@ -551,12 +551,13 @@ export function readClaim(sentence: string): Plan {
   try {
     return parseSentence(sentence, engine);
   } catch (e) {
-    // A bare claim reads only with its mode word. Where neither reads, the refusal is the one that got
-    // further into the line: past an opener, a check says its own mode word.
+    // A bare claim reads only with its mode word. A line that reads as written is refused for what it says.
+    // Where neither reads, the refusal is the one that got further into the line: past an opener, a check
+    // says its own mode word.
     const claim = `${modeWordFor('stop', engine)} ${sentence}`;
     const [written, asked] = [read(engine, sentence), read(engine, claim)];
     const added = claim.length - sentence.length;
-    if (!written.ok && !asked.ok && written.at > asked.at - added) throw e;
+    if (written.ok || (!asked.ok && written.at > asked.at - added)) throw e;
     return parseSentence(claim, engine);
   }
 }

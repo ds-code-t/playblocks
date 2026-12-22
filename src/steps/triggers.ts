@@ -37,7 +37,7 @@ import type { HookItem, TriggerItem, Triggers } from '../settings/index.ts';
 import { pageWords } from '../snapshot/index.ts';
 import { pageFrame } from './capture.ts';
 import { tabOpenedAt } from './session.ts';
-import { watchRows } from './watching.ts';
+import { pageOfRow, watchRows } from './watching.ts';
 import { later } from '../registry/index.ts';
 
 interface State {
@@ -121,6 +121,7 @@ interface PhraseStart {
   page?: Page;
   doc?: string;
   url?: string;
+  print?: string;
   read?: Read;
 }
 
@@ -132,24 +133,29 @@ async function docOf(page: Page | undefined): Promise<string | undefined> {
 }
 
 /**
- * A phrase begins: note the page's address, which document it shows when a page-load trigger is in force
- * (one quick call to the browser then; none otherwise), and how far the log goes when one waits for a signal.
+ * A phrase begins: note the page's address, how far the log goes when a trigger in force waits for a signal,
+ * and, for one that has not looked at this page yet, which document it shows (a load) or what is on it (a
+ * change). Each is read only where such a trigger is in force.
  */
 export async function notePhraseStart(
   ti: TestInfo | undefined,
   page: Page | undefined,
-  inForce: TriggerItem[],
+  inForce: Triggers,
 ): Promise<void> {
   if (!ti) return;
-  const loads = inForce.some((t) => t.on === 'page load');
+  const on = (kind: TriggerItem['on'], more = (_name: string, _item: TriggerItem) => true) =>
+    Object.entries(inForce).some(([name, t]) => t !== 'off' && t.on === kind && more(name, t));
+  const looksFirst = (name: string, item: TriggerItem) =>
+    !!page && mayFire(ti, name, { ...item, gap: undefined }) && !states.get(ti)?.get(name)?.pages.has(page);
   phraseStart.set(ti, {
     at: Date.now(),
     page,
-    ...(inForce.some((t) => t.on === 'signal') ? { read: readTo(ti) } : {}),
+    ...(on('signal') ? { read: readTo(ti) } : {}),
     url: page && !page.isClosed() ? page.url() : undefined,
-    // No page yet: the first page this phrase opens and loads is a load (and a URL change).
-    ...(!page ? { doc: '', url: '' } : {}),
-    ...(loads && page ? { doc: await docOf(page) } : {}),
+    // No page yet: the first page this phrase opens and loads is a load, and a change of its address and content.
+    ...(!page ? { doc: '', url: '', print: '' } : {}),
+    ...(on('page load', looksFirst) ? { doc: await docOf(page) } : {}),
+    ...(on('page change', looksFirst) ? { print: (await pageNow(page))?.print } : {}),
   });
 }
 
@@ -180,8 +186,12 @@ function seenPage(s: State, page: Page, base: PhraseStart | undefined): SeenPage
   if (!seen) {
     const opened = tabOpenedAt(page) > s.since && page.url() !== 'about:blank';
     const from =
-      base && (!base.page || base.page === page) ? base : opened ? { doc: '', url: '' } : undefined;
-    seen = { doc: from?.doc, url: from?.url, loads: loadCounts.get(page) ?? 0 };
+      base && (!base.page || base.page === page)
+        ? base
+        : opened
+          ? { doc: '', url: '', print: '' }
+          : undefined;
+    seen = { doc: from?.doc, url: from?.url, print: from?.print, loads: loadCounts.get(page) ?? 0 };
     s.pages.set(page, seen);
   }
   return seen;
@@ -200,9 +210,12 @@ export function triggersHere(effective: Triggers, definedAt: Record<string, Scop
 
 interface TriggerKit {
   ti?: TestInfo;
+  /** The page the steps are on. */
   page?: Page;
-  /** Run a trigger's action (its sentence, flow or built-in item) as a step titled "trigger: name". */
-  fire: (name: string, item: TriggerItem) => Promise<void>;
+  /** At a step's end, the other pages its phrases were on, in turn. */
+  others?: Page[];
+  /** Run a trigger's action (its sentence, flow or built-in item) on a page, as a step titled "trigger: name". */
+  fire: (name: string, item: TriggerItem, page: Page | undefined) => Promise<void>;
 }
 
 /**
@@ -231,6 +244,11 @@ export async function fireTriggersAt(
   if (!ti) return;
   const st = states.get(ti) ?? new Map<string, State>();
   states.set(ti, st);
+  const fire = async (name: string, item: TriggerItem, page: Page | undefined) => {
+    if (!mayFire(ti, name, item)) return;
+    recordEvent({ type: 'trigger', name, on: item.on, fired: fires(ti, name) });
+    await kit.fire(name, item, page);
+  };
   for (const { name, item } of list) {
     if (['step time', 'test time', 'loop', 'page blocked'].includes(item.on)) continue;
     let s = st.get(name);
@@ -298,24 +316,23 @@ export async function fireTriggersAt(
           unknown.add(s);
           break;
         }
-        const said = await signalSeen(item.signal, def, s, ti, kit.page);
-        holds = said !== undefined;
-        if (holds)
+        for await (const { page, said } of signalSeen(item.signal, def, s, ti, [
+          kit.page,
+          ...(kit.others ?? []),
+        ])) {
           recordEvent({
             type: 'log',
             level: 'warn',
             msg: `signal ${item.signal} seen live (trigger ${name}): ${said}`,
           });
+          await fire(name, item, page);
+        }
         // What this line writes and does is no sign of the signal itself.
         s.read = readTo(ti);
         break;
       }
     }
-    if (!holds) continue;
-    if (!mayFire(ti, name, item)) continue;
-    recordEvent({ type: 'trigger', name, on: item.on, fired: fires(ti, name) });
-    await kit.fire(name, item);
-    if (s.read) s.read = readTo(ti);
+    if (holds) await fire(name, item, kit.page);
   }
 }
 
@@ -323,54 +340,74 @@ export async function fireTriggersAt(
 const unknown = new WeakSet<State>();
 
 /**
- * What says that a signal shows now, or undefined: PlayBlocks' own cost since the last look, a line logged
- * since then (PlayBlocks' log, the page's console, errors and requests), words on the page, or the screen
- * itself (a picture on it, or nothing). Each is asked as the signals of a run are after it, and only
- * what the signal is on is read.
+ * The pages a signal shows on now, one after the other, each with what says so: PlayBlocks' own cost since
+ * the last look, a line logged since then (PlayBlocks' log, the page's console, errors and requests), words
+ * on the page, or the screen itself (a picture on it, or nothing). Each is asked as the signals of a run are
+ * after it, and only what the signal is on is read. What no page of these logged is told once, on the first
+ * where the signal is looked for.
  */
-async function signalSeen(
+async function* signalSeen(
   name: string,
   def: SignalDef,
   s: State,
   ti: TestInfo,
-  page: Page | undefined,
-): Promise<string | undefined> {
+  pages: (Page | undefined)[],
+): AsyncGenerator<{ page?: Page; said: string }> {
   const { on } = def;
   const one = { [name]: { ...def, where: undefined } };
-  let seen: string | undefined;
+  let ofNone: string | undefined;
   if (on.own) {
     // The numbers are at hand: nothing is read from the page.
     const hits = scanOwn(one, costsNow(), 'live');
-    if (hits.length > (s.rung ?? 0)) seen = hits.at(-1)?.m;
+    if (hits.length > (s.rung ?? 0)) ofNone = hits.at(-1)?.m;
     s.rung = hits.length;
   }
-  if (on.log) {
-    const { mark, row } = s.read ?? readTo(ti);
-    seen ??= scanLog(one, liveEntries(eventsAfter(mark).events, watchRows(ti, row)), 'live')[0]?.m;
+  const { mark, row } = s.read ?? readTo(ti);
+  const rows = on.log ? watchRows(ti, row) : [];
+  const logged = (of: (page: Page | undefined) => boolean, events: Record<string, unknown>[] = []) =>
+    scanLog(
+      one,
+      liveEntries(
+        events,
+        rows.filter((r) => of(pageOfRow(ti, r))),
+      ),
+      'live',
+    )[0]?.m;
+  if (on.log) ofNone ??= logged((p) => !p || !pages.includes(p), eventsAfter(mark).events);
+  for (const page of pages) {
+    const open = page && !page.isClosed() ? page : undefined;
+    const at = { ...(open ? { url: open.url() } : {}) };
+    if (!lookedForAt(def, at, () => ({ ...at, steps: currentStepPath().split(' > ') }))) continue;
+    const said = ofNone ?? (page && logged((p) => p === page)) ?? (open && (await shownOn(open, one, on)));
+    ofNone = undefined;
+    if (said !== undefined) yield { page: open, said };
   }
-  const open = page && !page.isClosed() ? page : undefined;
-  const at = { ...(open ? { url: open.url() } : {}) };
-  if (!lookedForAt(def, at, () => ({ ...at, steps: currentStepPath().split(' > ') }))) return undefined;
-  if (seen !== undefined || !open) return seen;
+}
+
+/** What on a page says that a signal shows there: its words, or the screen itself. */
+async function shownOn(
+  page: Page,
+  one: Record<string, SignalDef>,
+  on: SignalDef['on'],
+): Promise<string | undefined> {
   if (on.text?.length) {
     // What a person reads on the whole page, its frames too, as a run's kept pages are asked after it.
-    const words = await pageFrame(open).then(
+    const words = await pageFrame(page).then(
       ({ snap }) => pageWords(snap),
       () => undefined,
     );
-    seen = words && scanText(one, [words], 'live')[0]?.m;
+    const said = words && scanText(one, [words], 'live')[0]?.m;
+    if (said !== undefined) return said;
   }
   // A page no step has opened yet shows nothing, and is no blank screen.
-  if (seen === undefined && (on.image || (on.blank && open.url() !== 'about:blank'))) {
-    const png = await shot(open, { measured: true, scale: 'css' }).catch(() => undefined);
-    const now = png && decodePicture(png);
-    const shown = [
-      { img: 'before', chg: 0, same: true },
-      { img: 'now', chg: 1 },
-    ];
-    if (now) seen = scanPictures(one, shown, () => now, 'live').hits[0]?.m;
-  }
-  return seen;
+  if (!on.image && !(on.blank && page.url() !== 'about:blank')) return undefined;
+  const png = await shot(page, { measured: true, scale: 'css' }).catch(() => undefined);
+  const now = png && decodePicture(png);
+  const shown = [
+    { img: 'before', chg: 0, same: true },
+    { img: 'now', chg: 1 },
+  ];
+  return now ? scanPictures(one, shown, () => now, 'live').hits[0]?.m : undefined;
 }
 
 // ---------- running alongside: the watchdogs ----------

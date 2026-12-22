@@ -4,7 +4,7 @@
 import { getWorkerScope, Scope } from '../data/index.ts';
 import type { Driver, Gesture } from '../driver/index.ts';
 import { defineOp, type OpContext, PbError, raceSignal } from '../registry/index.ts';
-import { type DriverHost, parseSentence, runOnDriver as runOnHost } from '../steps/index.ts';
+import { type DriverHost, parseSentence, type PhraseRan, runOnDriver as runOnHost } from '../steps/index.ts';
 import { captureStepCounters } from './counters.ts';
 import { sessionsOf } from './ops.ts';
 import {
@@ -27,6 +27,8 @@ import type { SettingsPatch } from '../settings/index.ts';
 
 interface Ran {
   done: string[];
+  /** The phrases of the line that ran, by their numbers. */
+  ran: PhraseRan[];
   saved: Record<string, string>;
   /** What the line let pass: a soft failure, a step tried that did not work, a reference with no value. */
   noted: string[];
@@ -116,7 +118,13 @@ async function runNoted(
   // The session's lines share one test's values: what one saves, the next reads.
   s.values ??= new Scope('test', s.id, getWorkerScope());
   const noted: string[] = [];
-  const run = runOnHost(host, sentence, { ...opts, scope: s.values, noted: (m) => noted.push(m) });
+  const ran: PhraseRan[] = [];
+  const run = runOnHost(host, sentence, {
+    ...opts,
+    scope: s.values,
+    noted: (m) => noted.push(m),
+    ran: (p) => ran.push(p),
+  });
   let timer: ReturnType<typeof setInterval> | undefined;
   const answered: string[] = [];
   let answering = false;
@@ -138,7 +146,7 @@ async function runNoted(
       resolve('dialog');
     }, 25);
   });
-  let result: { done: string[]; saved: Record<string, string> } | 'dialog';
+  let result: Awaited<typeof run> | 'dialog';
   try {
     result = await Promise.race([run, dialog]);
   } finally {
@@ -149,9 +157,9 @@ async function runNoted(
     // The unfinished run ends with E_STATE once the dialog is answered; nobody waits for it.
     run.catch(() => undefined);
     if (doings) doings.input = true;
-    return { done: [], saved: {}, noted };
+    return { done: [], ran, saved: {}, noted };
   }
-  return { ...result, noted, ...(answered.length ? { dialogs: answered } : {}) };
+  return { ...result, ran, noted, ...(answered.length ? { dialogs: answered } : {}) };
 }
 
 /** A Workbench session as a driver host: its snapshots are saved, its input goes through the gate. */
@@ -296,6 +304,8 @@ async function stepOn(
     const routes = s.page && !blocked ? (await import('./livepage.ts')).ruleNote(s.page) : '';
     const body = {
       done: result.done,
+      // The window paints them over the line's blocks.
+      ...(ctx.surface?.startsWith('gui') ? { ran: result.ran } : {}),
       saved: result.saved,
       ...(result.noted.length ? { noted: result.noted } : {}),
       ...(counters

@@ -38,7 +38,9 @@ test('about a value goes by the type both are written as, dates and times too', 
 
 test('the length words: text by its characters, a list by its items', () => {
   assert.equal(compare('longer than', 'Robert', 'Bob'), true);
-  assert.equal(compare('shorter than', 'Bob', '4'), true);
+  assert.equal(compare('shorter than', 'Bob', 4), true);
+  // A text that looks like a number is a text, two characters long.
+  assert.equal(compare('shorter than', 'Bob', '10'), false);
   assert.equal(compare('longer than', ['a', 'b'], 1), true);
   assert.throws(() => compare('longer than', 5, 3), /has none/);
 });

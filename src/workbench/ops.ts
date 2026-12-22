@@ -870,6 +870,7 @@ const runsLog = defineOp({
               step: e.step,
               at: e.at,
               phrase: e.phrase,
+              nth: e.nth,
               status: e.status,
               ms: e.ms,
               ...(e.branch ? { branch: e.branch, held: e.value } : {}),

@@ -63,7 +63,6 @@ import {
   read as readLine,
   readPieces,
   TEMPLATES,
-  WORDS,
   wordsOffMenus,
 } from '../backbone/index.ts';
 import { OPERANDS } from '../select/index.ts';
@@ -298,19 +297,6 @@ const schemaOp = defineOp({
       optionKinds: Object.entries(KIND_LABELS).flatMap(([k, v]) => (v.option ? [[k, v.option]] : [])),
       // The quotes the grammar reads: a text in the first, any other value in the second.
       quotes: [QUOTES.text, QUOTES.value],
-      // The grammar's small words: its articles, context words, `is` and `does`, its joiners and the
-      // words between steps (the run's phrase is matched to its block by the other words).
-      smallWords: [
-        ...new Set(
-          [
-            ...WORDS.filter((w) => ['article', 'relation', 'be', 'do'].includes(w.kind)).map((w) => w.key),
-            ...DEFINITIONS.joiners,
-            ...[...(TEMPLATES.find((t) => t.id === 'mark.step')?.pattern.matchAll(/'([a-z]+)'/g) ?? [])].map(
-              (m) => m[1],
-            ),
-          ].flatMap((x) => x.toLowerCase().split(/\s+/)),
-        ),
-      ],
       // How two phrases of a line may be joined, as written: every way the grammar's step and
       // condition marks allow (a colon opens a block, so it joins nothing), its joiners in front of a
       // verb, and no mark at all.

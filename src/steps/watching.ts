@@ -69,6 +69,9 @@ export async function watchPage(ti: TestInfo | undefined, page: Page | undefined
 export const watchRows = (ti: TestInfo, after = 0): WatchRow[] =>
   watches.get(ti)?.rows.filter((r) => r.seq > after) ?? [];
 
+/** The page a row of the test's pages comes from. */
+export const pageOfRow = (ti: TestInfo, row: WatchRow): Page | undefined => watches.get(ti)?.pageOf(row);
+
 /** The last row that has to do with each test's failure. */
 const upTo = new WeakMap<TestInfo, number>();
 

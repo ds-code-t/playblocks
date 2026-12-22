@@ -220,5 +220,8 @@ test("a phrase dropped from the profile's tree becomes a step; the gallery plays
     log.join('\n'),
   );
   assert.ok(!log.some((l) => /failed/.test(l)), log.join('\n'));
+  // The blocks show it: the if's own answer, and what it passed over is faded.
+  await page.waitForSelector('.sb-badge-not', { state: 'attached', timeout: 5000 });
+  assert.equal(await page.locator('g.sb-ph-skipped').count(), 1);
   assert.ok(!readFileSync(join(dir, 'tests/a.spec.ts'), 'utf8').includes('"Save" Button is visible'));
 });

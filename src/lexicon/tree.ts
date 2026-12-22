@@ -93,6 +93,8 @@ export interface Thing {
   pick?: number;
   /** What it is read as: a value type (`Price number`), or a member read off it (`the Cells' count`, `memberRead`). */
   vtype?: string;
+  /** A comparison modifier, by its adverb: how the value read off it is compared (`loosely equals the 1st Cell text`). */
+  modifier?: string;
   /** `(the Cells containing "5")'s count`: the count of the whole description, written after it. */
   countAfter?: true;
   /** An in-chain quantifier's own test (`Row with every Cell checked`: checked). */
@@ -154,6 +156,8 @@ export interface PartFilter {
 interface OfWrapper {
   kind: 'of';
   vtype: string;
+  /** A comparison modifier, by its adverb, as a thing's. */
+  modifier?: string;
   inside: Operand;
 }
 
@@ -171,6 +175,8 @@ export interface FoundValue
   inside: Operand;
   /** What is said of each one found (`every number in "{{t}}" that is greater than 9`). */
   that?: Claim;
+  /** A comparison modifier, by its adverb, as a thing's. */
+  modifier?: string;
 }
 
 /**

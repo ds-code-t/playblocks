@@ -73,6 +73,7 @@ import type { IfItFails } from './modes.ts';
 import { windowHolds } from './given.ts';
 import { ofWindow, somewhereIn } from './pictured.ts';
 import { keptWindow } from './maskshot.ts';
+import { nthOf, numberPhrases } from './nth.ts';
 import { keepNamed, type NamePlace, namesPlace, type ToName, toName, wordsAfter } from './nameas.ts';
 import {
   atKept,
@@ -122,6 +123,8 @@ interface DriverRunOptions {
   scope?: Scope;
   /** Hears what the line let pass: a soft failure, a step tried that did not work, a reference with no value. */
   noted?: (message: string) => void;
+  /** Hears each phrase of the line that ran, in turn. */
+  ran?: (phrase: PhraseRan) => void;
   state?: DriverState;
   /** What a test gives its phrases in an app, as on its page. */
   kit?: TestKit;
@@ -227,6 +230,13 @@ export async function chooseOn(h: DriverHost, n: SNode, values: string[]): Promi
   await chooseIn(n, values, { surface: surfaceOn(h, find, {}, timeout), timeout });
 }
 
+/** A phrase of a line that ran, by its number in the line; an if or an else, and whether it held. */
+export interface PhraseRan {
+  nth: number[];
+  branch?: 'if' | 'else';
+  held?: boolean;
+}
+
 /** Run one sentence (or parsed phrases) on a driver, by the one loop. Returns the words done and the values saved. */
 export async function runOnDriver(
   h: DriverHost,
@@ -240,6 +250,7 @@ export async function runOnDriver(
     const run = onDriver(h, { ...opts, scope });
     try {
       const plan = typeof sentence === 'string' ? masked(sentence) : { actions: sentence };
+      if ('reading' in plan) numberPhrases(plan);
       const all = () => runPlan(plan.actions, run.side, opts.state ?? {});
       // The mode word in front of the line (`try click …`) says what its failure does.
       if ('ifItFails' in plan && plan.ifItFails) await run.side.guard(plan.ifItFails, all);
@@ -559,6 +570,7 @@ function onDriver(
     // What the line gives back is told with it.
     else if (a.word === 'return') done.push(`return: ${maskText(read())}`);
     else done.push(a.define ? 'given' : a.word);
+    opts.ran?.({ nth: nthOf(a) });
     return it;
   };
   /** The same place for a quick look, not a wait: a condition's. */
@@ -614,6 +626,7 @@ function onDriver(
       const said = a.word === 'else' && (a.cond || a.works || a.truth || a.chain) ? 'else if' : a.word;
       recordEvent({ type: 'condition', text: said, holds: held });
       done.push(`${said}:${held ? 'held' : 'not held'}`);
+      opts.ran?.({ nth: nthOf(a), branch: a.word === 'if' ? 'if' : 'else', held });
     },
     passedOver(a) {
       done.push(`skipped ${a.word}`);
@@ -835,10 +848,7 @@ function onDriver(
           await toTab(a);
           break;
         }
-        throw new PbError(
-          'E_UNSUPPORTED',
-          `"${a.word}" to a ${a.kind ?? 'window'} is not a step inside an app`,
-        );
+        throw oneBrowser(`"${said(a)}"`);
       case 'close':
       case 'dismiss':
         // An app's own window by its name: its Close button, as a person closes it.
@@ -865,7 +875,10 @@ function onDriver(
           await key(resolveKeys('Close tab') ?? 'Control+W');
           break;
         }
-        throw new PbError('E_UNSUPPORTED', `closing a ${a.kind ?? 'window'} is not a step inside an app`);
+        if (a.kind !== 'window' || h.kind !== 'desktop') throw oneBrowser(`"${said(a)}"`);
+        throw new PbError('E_UNSUPPORTED', `"${said(a)}" does not say which window`, {
+          possibleCause: 'this may be because an app closes a window by its name (close the "Orders" Window)',
+        });
       case 'answer':
         // A browser's own dialogs: a saved test's page handler answers them (pb()). On a live session
         // the answer is armed on the host, and the agent's step answers the next page dialog the

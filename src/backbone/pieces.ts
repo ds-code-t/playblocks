@@ -106,6 +106,13 @@ function flatten(n: Reading, out: N[], marks: N[]): void {
   if (base(n) === 'else' && n.then) flatten(n.then as Reading, out, marks);
 }
 
+/** Where each phrase of a line begins, in order: the phrases its blocks show. */
+export function phraseStarts(reading: Reading): number[] {
+  const flat: N[] = [];
+  flatten(reading, flat, []);
+  return flat.map((n) => n.at);
+}
+
 type Span = { at: number; end: number; piece: Piece };
 
 /** The pieces a node's own children make, between `from` and `to` (text not covered becomes words). */

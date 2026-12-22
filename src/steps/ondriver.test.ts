@@ -659,6 +659,9 @@ test('contexts: several at once, left out, by its place in the order, and one th
     'ensure the 1st Row text equals the 1st Row text in the "Alice" Browser',
     'ensure the 1st Row text does not equal the 1st Row text in the "Orders" App',
     'ensure the "Save" Button is not in the "Alice" Browser',
+    'switch to the "Alice" Browser',
+    'close the Browser',
+    'switch to the "Orders" App',
   ])
     await assert.rejects(run(line), /a session is one browser or app/, line);
   // The place the line started in is this one: at the end of a thing, in a loop and in a comparison.
