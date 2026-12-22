@@ -63,9 +63,9 @@ import {
   type SessionManager,
   withCallProfile,
 } from './sessions.ts';
-import { checkSettings, runReachOf, type SettingsPatch } from '../settings/index.ts';
+import { checkSettings, FROM_OUTSIDE, runReachOf, type SettingsPatch } from '../settings/index.ts';
 
-// Every call of an agent or the Workbench runs at the level in force for agents (intrusiveness.agents).
+// Every call of an agent or the Workbench runs at the level in force for agents (level.agents).
 gateLevels((ctx) => (ctx.surface === 'library' ? undefined : runReachOf('agents', ctx.cwd)));
 
 const HUMAN_READ: OpTags = {
@@ -245,7 +245,7 @@ const sessionProfile = defineOp({
   },
   async run(i: { profile?: SettingsPatch; session?: string }, ctx) {
     const s = sessionsOf(ctx).get(i.session);
-    if (i.profile !== undefined) s.profile = checkSettings(i.profile, 'the session');
+    if (i.profile !== undefined) s.profile = checkSettings(i.profile, 'the session', FROM_OUTSIDE);
     const timeline = await keepTimeline(s, ctx.cwd);
     return { session: s.id, profile: s.profile ?? {}, timeline };
   },

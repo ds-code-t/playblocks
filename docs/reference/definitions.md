@@ -227,7 +227,7 @@ A function a template may call, as $name(...), beside JSONata's own.
 | `$xmlToData` | XML text as data ("@name" attributes, "#text" text, repeated elements as lists). | `$xmlToData(text)` |
 | `$yamlToData` | YAML text as data. | `$yamlToData(text)` |
 
-## Sources (7)
+## Sources (8)
 
 Where a template reads a value from by a prefix: {{env: HOME}}.
 
@@ -239,6 +239,7 @@ Where a template reads a value from by a prefix: {{env: HOME}}.
 | `key:` | A key a file declares for itself with $key, found anywhere in the project. | `{{key: createOrder}}` |
 | `parent:` | Inside a flow: a value of the test or flow that called it, read only on purpose. | `{{parent: orderId}}` |
 | `secret:` | A secret by name, from a secret provider or the environment; masked in logs and records. | `{{secret: apiToken}}` |
+| `settings:` | A setting in force where the line stands, nearest block first; a part by its path (visibility.opacity). A setting nothing sets has no value: $default gives one. | `{{settings: waitTime}}` |
 | `suite:` | In an ordered suite, the suite map: each test with its status, and the counts. | `{{suite: tests.Login.status}}` |
 
 ## Kinds of hint (9)

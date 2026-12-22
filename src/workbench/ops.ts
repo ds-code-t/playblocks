@@ -192,7 +192,7 @@ import {
 } from './wbguide.ts';
 import { makeCall, makeFlow, makeTest, type SeenRequest, type StepValue, stepValues } from './makeinto.ts';
 import { relativePosix, toPosix } from '../paths/index.ts';
-import { checkSettings, LAUNCH_ENV, launchRows, currentSettings } from '../settings/index.ts';
+import { checkSettings, FROM_OUTSIDE, LAUNCH_ENV, launchRows, currentSettings } from '../settings/index.ts';
 
 const SPEC_READ: OpTags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' };
 const SPEC_WRITE: OpTags = { ...SPEC_READ, effect: 'write' };
@@ -857,7 +857,7 @@ const launchSet = defineOp({
   },
   run(i: WorkbenchLaunch, ctx) {
     const next = { ...workbenchLaunch(ctx.cwd), ...i };
-    if (next.settings) checkSettings(next.settings, 'your Workbench choices');
+    if (next.settings) checkSettings(next.settings, 'your Workbench choices', FROM_OUTSIDE);
     return setWorkbenchLaunch(ctx.cwd, next);
   },
 });

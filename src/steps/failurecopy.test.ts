@@ -54,7 +54,7 @@ test('diagnosis below the level page reads the composite from outside only: a pa
   } as unknown as Page;
   await assert.rejects(
     compositeAt(page, { level: 'outside', part: 'softFailure', from: 'default' }),
-    /^PbError: reading this page in the page \(no DevTools in this browser\) needs the level page, and the level in force here is outside \(intrusiveness.softFailure, from default\)$/,
+    /^PbError: reading this page in the page \(no DevTools in this browser\) needs the level page, and the level in force here is outside \(level.softFailure, from default\)$/,
   );
   assert.deepEqual(inPage, [], 'below page the reader in the page is never asked');
   // At page: the reader in the page is used.

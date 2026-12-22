@@ -1847,9 +1847,11 @@
   // the program's, from the schema. Its row shows and sets that part; its other parts join it.
   const SETTING_WORDS = () => window.pbSchema?.settingWords ?? {};
   const getPath = (o, k) => {
-    const v = k.split('.').reduce((x, p) => (x == null ? undefined : x[p]), o);
-    const w = SETTING_WORDS()[k];
-    return w && v && typeof v === 'object' ? v[w] : v;
+    const [a, ...path] = k.split('.');
+    const w = SETTING_WORDS()[a];
+    const top = w && typeof o?.[a] === 'string' ? { [w]: o[a] } : o?.[a];
+    const v = path.reduce((x, p) => (x == null ? undefined : x[p]), top);
+    return w && !path.length && v && typeof v === 'object' ? v[w] : v;
   };
   function setPath(o, k, v) {
     const [a, b] = k.split('.');
@@ -1864,6 +1866,8 @@
     if (v === undefined) delete o[a][b];
     else o[a][b] = v;
     if (!Object.keys(o[a]).length) delete o[a];
+    // The part a word alone stands for, alone, is written as the word (level: 'page').
+    else if (w && Object.keys(o[a]).join() === w) o[a] = o[a][w];
   }
   function blockTitle(b) {
     if (b.type === 'pb_log') return `${b.getFieldValue('TYPE')} "${b.getFieldValue('MESSAGE')}"`;
@@ -1947,6 +1951,22 @@
       : `The master block's settings (${info.file})`;
     // A nested key (visual.bigChange) shares its group's help (visual) unless it has its own.
     const help = (k) => info.help[k] ?? info.help[k.split('.')[0]] ?? '';
+    // The rows a person gives by a reference, while its text is not one yet.
+    const byReference = new Set();
+    /** A row's value as a reference: its text, set once it is one (the program checks what it gives). */
+    const referenceField = (k, mine) =>
+      html`<input type="text" data-setting=${k} data-by-reference placeholder="{{shop.value}}" .value=${live(
+        window.pbRef.hasReference(mine) ? mine : '',
+      )} @input=${(e) => setPath(own, k, window.pbRef.hasReference(e.target.value) ? e.target.value.trim() : undefined)}>`;
+    const referenceSwitch = (k, given) =>
+      html` <button type="button" class="by-reference" data-reference-switch=${k} aria-pressed=${given ? 'true' : 'false'} title=${
+        given ? 'Write the value itself' : 'Give it by a reference, filled when this block starts'
+      } @click=${() => {
+        if (given) byReference.delete(k);
+        else byReference.add(k);
+        setPath(own, k, undefined);
+        redraw();
+      }}>{{ }}</button>`;
     const rowOf = ([k, label, kind]) => {
       const raw = getPath(own, k);
       const mine =
@@ -1960,6 +1980,9 @@
                 : raw.level
           : raw;
       const faint = values[k] === undefined ? 'unset' : `${values[k]} (${from[k]})`;
+      const given = window.pbRef.hasReference(mine) || byReference.has(k);
+      const mayRefer =
+        kind !== 'secret' && kind !== 'text' && !(info.noReference ?? []).includes(k.split('.')[0]);
       // A reveal switch the shipped defaults leave off, turned on: steps open things by themselves.
       // A warning on the settings block, never a quiet switch.
       const opening =
@@ -1971,31 +1994,33 @@
       }</th><td>${
         kind === 'secret'
           ? html`<span class="muted">from the environment only, never written in a file; masked</span>`
-          : kind === 'boolean'
-            ? html`<select data-setting=${k} @change=${(e) => {
-                setPath(own, k, e.target.value === '' ? undefined : e.target.value === 'on');
-                redraw();
-              }}><option value="" ?selected=${mine === undefined}>inherit: ${values[k] === undefined ? 'unset' : `${values[k] ? 'on' : 'off'} (${from[k]})`}</option>${[
-                'on',
-                'off',
-              ].map(
-                (o) => html`<option value=${o} ?selected=${mine === (o === 'on')}>${o}</option>`,
-              )}</select>`
-            : Array.isArray(kind)
+          : given && mayRefer
+            ? referenceField(k, mine)
+            : kind === 'boolean'
               ? html`<select data-setting=${k} @change=${(e) => {
-                  setPath(own, k, e.target.value || undefined);
+                  setPath(own, k, e.target.value === '' ? undefined : e.target.value === 'on');
                   redraw();
-                }}><option value="" ?selected=${mine === undefined}>inherit: ${faint}</option>${kind.map(
-                  (o) => html`<option value=${o} ?selected=${mine === o}>${o}</option>`,
+                }}><option value="" ?selected=${mine === undefined}>inherit: ${values[k] === undefined ? 'unset' : `${values[k] ? 'on' : 'off'} (${from[k]})`}</option>${[
+                  'on',
+                  'off',
+                ].map(
+                  (o) => html`<option value=${o} ?selected=${mine === (o === 'on')}>${o}</option>`,
                 )}</select>`
-              : kind === 'text'
-                ? html`<input type="text" data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
-                    e,
-                  ) => setPath(own, k, e.target.value.trim() === '' ? undefined : e.target.value.trim())}>`
-                : html`<input type="number" min="0" step=${kind === 'decimal' ? 'any' : '1'} data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
-                    e,
-                  ) => setPath(own, k, e.target.value === '' ? undefined : Number(e.target.value))}>`
-      }</td><td class="muted">${
+              : Array.isArray(kind)
+                ? html`<select data-setting=${k} @change=${(e) => {
+                    setPath(own, k, e.target.value || undefined);
+                    redraw();
+                  }}><option value="" ?selected=${mine === undefined}>inherit: ${faint}</option>${kind.map(
+                    (o) => html`<option value=${o} ?selected=${mine === o}>${o}</option>`,
+                  )}</select>`
+                : kind === 'text'
+                  ? html`<input type="text" data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
+                      e,
+                    ) => setPath(own, k, e.target.value.trim() === '' ? undefined : e.target.value.trim())}>`
+                  : html`<input type="number" min="0" step=${kind === 'decimal' ? 'any' : '1'} data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
+                      e,
+                    ) => setPath(own, k, e.target.value === '' ? undefined : Number(e.target.value))}>`
+      }${mayRefer ? referenceSwitch(k, given) : ''}</td><td class="muted">${
         mine === undefined
           ? html`inherited from ${from[k] ?? 'nowhere'}${
               values[k] !== undefined && block

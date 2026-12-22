@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 
 test('answer the page with a value or a status; stop answering; block', async () => {
   // An answer made up changes what the app gets: the level anything, which a test says it may reach.
-  profile({ intrusiveness: { steps: 'anything' } });
+  profile({ level: 'anything' });
   // (A list saved with "save" goes in as one entry per item; $all reads them all back.)
   await pb('save {{[{"id": 1}, {"id": 2}]}} as "orders"');
   await pb('answer "/api/orders" with "{{$all(orders)}}"');
@@ -29,7 +29,7 @@ test('answer the page with a value or a status; stop answering; block', async ()
 });
 
 test('wait for a request the phrase before makes, and keep its response', async () => {
-  profile({ intrusiveness: { steps: 'anything' } });
+  profile({ level: 'anything' });
   await pb('answer "/api/orders" with {{[{"id": 7}]}}');
   await pb('click the "Load" Button, then wait for the "/api/orders" Request, then save it as "resp"');
   expect(resolve('{{resp.status}}')).toBe(200);
@@ -43,7 +43,7 @@ test('go offline and online', async () => {
 
 test("the page's clock: set, pause, move forward", async () => {
   // The page's clock is a script in the page's own world: this test says it may go that far.
-  profile({ intrusiveness: { steps: 'page' } });
+  profile({ level: 'page' });
   await pb('set the Clock to "2026-01-01T09:00:00Z"');
   await pb('click the "Now" Button, then ensure the "2026-01-01T09:00" Text is visible');
   await pb('advance the Clock by 2 hours');

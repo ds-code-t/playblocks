@@ -1031,7 +1031,7 @@ Templates tested: 148 of 149. Words tested: 442 of 443. Operations tested: 387 o
 | `hooks` |  |  | 2 |  |
 | `humanMode` | 1 | 1 |  |  |
 | `identity` |  |  | 2 |  |
-| `intrusiveness` | 3 |  | 6 |  |
+| `level` | 3 |  | 6 |  |
 | `liveCache` | 1 |  |  |  |
 | `liveReport` |  |  | 2 |  |
 | `localDashboard` |  |  | 1 |  |

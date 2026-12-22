@@ -39,7 +39,7 @@ import { runAfterTest } from './pacing.ts';
 import { finishWatch, watchPage } from './watching.ts';
 import { finishRecording } from './recording.ts';
 import { finishAudits } from './auditblock.ts';
-import { runMasterBody } from '../settings/index.ts';
+import { runMasterBody, startSettings } from '../settings/index.ts';
 import { releaseTestLocks } from './lock.ts';
 import { dropNewFiles } from './newfile.ts';
 import { currentSettings, timelineOf, triggersInForce } from '../settings/index.ts';
@@ -169,6 +169,8 @@ export const test: TestType<
       lowestHeap();
       registerBrowser(info, browser);
       warnIfNoRecords(info);
+      // The root profile's settings given by references are filled for this test, or it does not start.
+      await startSettings(getTestScope(info)!);
       // The master block's body runs first, inside the master block: every test runs nested in it.
       await runMasterBody(info);
       // Which proxy and certificates this test uses, and where they came from.

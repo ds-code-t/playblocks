@@ -301,7 +301,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           msg: clip(String(ev.phrase ?? '')),
           ...(typeof ev.ms === 'number' ? { ms: ev.ms } : {}),
           ...(ev.status === 'failed' ? { ok: false as const } : {}),
-          // The level the phrase ran at and the level it needed (intrusiveness.steps), and what
+          // The level the phrase ran at and the level it needed (level.steps), and what
           // PlayBlocks' own work in it came to.
           ...(ev.level || ev.counters || ev.own
             ? {

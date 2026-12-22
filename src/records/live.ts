@@ -4,6 +4,7 @@
 // a server that cannot be reached is noted once and never slows or fails the run. Nothing is sent
 // unless a block's `liveReport` setting names a server: there is never a default.
 import { hostname } from 'node:os';
+import { maskText } from '../template/index.ts';
 
 /** Where live events go: the server's address, and the environment variable that holds its token. */
 export interface LiveTarget {
@@ -79,7 +80,9 @@ export async function flushLive(post: typeof fetch = fetch): Promise<number> {
       if (!noted.has(key)) {
         noted.add(key);
         process.stderr.write(
-          `PlayBlocks live reporting to ${q.target.url} failed (the run goes on; nothing more is said about it): ${(e as Error).message}\n`,
+          maskText(
+            `PlayBlocks live reporting to ${q.target.url} failed (the run goes on; nothing more is said about it): ${(e as Error).message}\n`,
+          ),
         );
       }
     }

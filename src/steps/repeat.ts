@@ -14,7 +14,7 @@ import { hasReference, isReference, resolve, truthy } from '../template/index.ts
 import { startPass, switchedOn } from './loop.ts';
 import { inPlace, itemsOf, pb } from './run.ts';
 import { readQuery } from './bind.ts';
-import { currentSettings, rowsInForce, type SettingsPatch, useProfile } from '../settings/index.ts';
+import { currentSettings, rowsInForce, type SettingsPatch, startProfile } from '../settings/index.ts';
 import { currentScope, markLoop, setLoopPass } from '../data/index.ts';
 
 /** A condition: a function (its value read by the false-values rule), a value ({{x}}), or a check phrase. */
@@ -191,7 +191,7 @@ export async function repeat(
   return step(title, async () => {
     // "Remember within the loop" finds this scope.
     markLoop(currentScope());
-    if (o.profile) useProfile(currentScope(), o.profile);
+    if (o.profile) await startProfile(currentScope(), o.profile);
     let pass = 0;
     const started = Date.now();
     for (;;) {

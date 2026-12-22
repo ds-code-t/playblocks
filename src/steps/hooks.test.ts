@@ -123,7 +123,7 @@ test('hooks and triggers are not settings: a whenever line is', () => {
     assert.throws(() => profile({ triggers: {} } as never), /"triggers" .* is not a setting/);
     assert.throws(
       () => profile({ whenever: { screenshot: 'maybe' } } as never),
-      /"whenever.screenshot" in a step is on or off/,
+      /"whenever.screenshot" in the test "t4" is on or off/,
     );
   });
 });

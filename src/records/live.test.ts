@@ -1,6 +1,7 @@
 // Live reporting's sending end: batches, the token, and a server that cannot be reached.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { addSecret } from '../template/index.ts';
 import { flushLive, sendLive } from './live.ts';
 
 const entry = (n: number) => ({
@@ -51,4 +52,10 @@ test('a live server that cannot be reached is said once, and nothing fails', asy
     assert.equal(await flushLive(down), 0);
   }
   assert.equal(said.filter((s) => s.includes('down.test')).length, 1);
+  // An address a secret gives the setting is said without it.
+  addSecret('tok-hunter2secret');
+  sendLive(entry(3), { url: 'http://down.test/tok-hunter2secret' });
+  await flushLive(down);
+  assert.match(said.join(''), /reporting to http:\/\/down\.test\/\*+ failed/);
+  assert.doesNotMatch(said.join(''), /hunter2/);
 });

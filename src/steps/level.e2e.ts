@@ -1,4 +1,4 @@
-// The level (intrusiveness): after a soft failure the test carries on and the page is kept as it was
+// The level: after a soft failure the test carries on and the page is kept as it was
 // then, as a frame of the run record (digging happens on that frame, never live); diagnosis at the
 // level outside keeps only what is read from outside (the frame and the composite, which DevTools
 // reads from outside), and nothing is marked in the page. A step that needs more than the level in force fails and says so, and each
@@ -37,7 +37,7 @@ test('soft copy', async ({ page }) => {
   await pb('ensure the "Orders" Heading is visible');
 });
 test('outside', async ({ page }) => {
-  profile({ intrusiveness: { hardFailure: 'outside', softFailure: 'outside' } });
+  profile({ level: { hardFailure: 'outside', softFailure: 'outside' } });
   await pb('verify the "3 orders" Text is "4 orders"');
   await pb('click the "Go" Button', { timeout: 800 }).catch(() => {});
   // Nothing was marked in the page while diagnosing the click.
@@ -84,7 +84,7 @@ test('a step that needs more than the level in force fails and says so; each phr
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
     'l.spec.ts': `import { pb, profile, test } from 'playblocks';
 test('locked', async ({ page }) => {
-  profile({ intrusiveness: { steps: 'outside' } });
+  profile({ level: 'outside' });
   await page.setContent('<button>Go</button>');
   await pb('log "nothing in the page"');
   await pb('click the "Go" Button');
@@ -115,11 +115,84 @@ test('free', async ({ page }) => {
   const record = readFileSync(join(recs.get('locked')!, 'record.json'), 'utf8');
   assert.match(
     record,
-    /needs the level isolated, and the level in force here is outside \(intrusiveness\.steps, from test \\"locked\\"\)/,
+    /needs the level isolated, and the level in force here is outside \(level\.steps, from test \\"locked\\"\)/,
   );
   assert.deepEqual(
     phrases('free').map((e) => [e.status, e.level, e.needs]),
     [['passed', 'isolated', 'isolated']],
+  );
+});
+
+test('a setting given by a reference: a level from a data file, the root profile filled for each test, a group, a step and a flow', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1, retries: 0 });\n",
+    'data/shop.yaml': 'level: outside\nwait: 700 ms\nwrong: pgae\n',
+    // The tests' own address says which one runs: filled in each test's reach, at its start.
+    'profiles/default/profile.ts':
+      "export default profile({ stepPause: '{{pauses.short}}', phrasePause: '{{settings: (phrasePause / 2)}}' });\n",
+    'data/pauses.yaml': 'short: "{{env: PB_SHORT}}"\n',
+    'g.spec.ts': `import { flow, log, pb, profile, settingsWithSources, test, expect } from 'playblocks';
+const inFlow = flow('Count', async () => {
+  expect(settingsWithSources().settings.checkGap).toBe(33);
+  expect(settingsWithSources().sources.checkGap).toBe('step "Count" ({{gap}})');
+}, { defaults: { gap: 33 }, profile: { checkGap: '{{gap}}' } });
+test('locked by a file', async ({ page }) => {
+  profile({ level: '{{shop.level}}' });
+  await page.setContent('<button>Go</button>');
+  await pb('click the "Go" Button');
+});
+test('filled', async ({ page }) => {
+  await page.setContent('<h1>Hi</h1><label>Pause <input></label>');
+  expect(settingsWithSources().settings.stepPause).toBe(7);
+  expect(settingsWithSources().settings.phrasePause).toBe(25);
+  await pb('enter "{{settings: stepPause}}" into the "Pause" Textbox');
+  await pb('ensure the "Pause" Textbox value is "7"');
+  await log('group', async () => {
+    expect(settingsWithSources().settings.waitTime).toBe(700);
+    const t0 = Date.now();
+    await expect(pb('ensure the "Nope" Heading is visible')).rejects.toThrow(/Nope/);
+    expect(Date.now() - t0).toBeLessThan(4000);
+  }, { type: 'container', profile: { waitTime: '{{shop.wait}}' } });
+  await pb('save "12" as "gap"');
+  await pb('ensure the "Hi" Heading is visible', { profile: { checkGap: '{{gap}}' } });
+  await inFlow({});
+});
+test('does not start', async ({ page }) => {
+  await log('group', async () => { throw new Error('its steps ran'); }, { type: 'container', profile: { level: '{{shop.wrong}}' } });
+});
+`,
+  });
+  const before = process.env.PB_SHORT;
+  process.env.PB_SHORT = '7';
+  t.after(() => {
+    if (before === undefined) delete process.env.PB_SHORT;
+    else process.env.PB_SHORT = before;
+  });
+  await assert.rejects(runTests(dir, {}), /2 failed/);
+  const recs = recordDirs(dir);
+  const record = (title: string) =>
+    JSON.parse(readFileSync(join(recs.get(title)!, 'record.json'), 'utf8')) as {
+      test: { status?: string };
+      status?: string;
+    };
+  assert.match(
+    JSON.stringify(record('locked by a file')),
+    /in force here is outside \(level\.steps, from test \\"locked by a file\\" \(\{\{shop\.level\}\}\)\)/,
+  );
+  const wrong = JSON.stringify(record('does not start'));
+  assert.match(
+    wrong,
+    /setting \\"level\\" in the step \\"group\\" is outside, isolated, page or anything .*; \{\{shop\.wrong\}\} gave \\"pgae\\"/,
+  );
+  assert.doesNotMatch(wrong, /its steps ran/);
+  // A root profile whose reference finds nothing: no test starts, and each says which file and setting.
+  delete process.env.PB_SHORT;
+  await assert.rejects(runTests(dir, { grep: 'filled' } as never), /1 failed/);
+  const again = recordDirs(dir).get('filled')!;
+  assert.match(
+    readFileSync(join(again, 'record.json'), 'utf8'),
+    /setting \\"stepPause\\" in profiles\/default\/profile\.ts: \{\{pauses\.short\}\} finds nothing/,
   );
 });
 

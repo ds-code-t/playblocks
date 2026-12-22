@@ -11,6 +11,7 @@ import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   checkSettings,
+  FROM_OUTSIDE,
   type Density,
   joinSettings,
   runReachOf,
@@ -284,7 +285,7 @@ export class SessionManager {
     await this.#canvasText(page);
     const s = this.adopt(new BrowserDriver(page), { page, context, browser });
     if (debugPort) s.debugPort = debugPort;
-    if (o.profile) s.profile = checkSettings(o.profile, 'the session');
+    if (o.profile) s.profile = checkSettings(o.profile, 'the session', FROM_OUTSIDE);
     s.watch = new Watch({
       file: join(this.cwd, '.playblocks', 'watch', `${s.id}-${Date.now()}.ndjson`),
       bodyDir: join(this.cwd, '.playblocks', 'bodies'),
@@ -530,7 +531,7 @@ export async function withCallProfile<T>(
   fn: () => Promise<T>,
 ): Promise<T> {
   if (!profile) return fn();
-  checkSettings(profile, 'the call');
+  checkSettings(profile, 'the call', FROM_OUTSIDE);
   await keepTimeline(s, cwd, profile);
   try {
     return await fn();

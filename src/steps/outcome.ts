@@ -22,7 +22,7 @@ import {
   useTable,
   maskError,
 } from '../data/index.ts';
-import { type SettingsPatch, useProfile } from '../settings/index.ts';
+import { type SettingsPatch, startProfile } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { isKey, maskValue, registerName } from '../template/index.ts';
@@ -291,7 +291,7 @@ export async function log(
     await step(
       message,
       async () => {
-        if (opts.profile) useProfile(currentScope(), opts.profile);
+        if (opts.profile) await startProfile(currentScope(), opts.profile);
         if (opts.table) useTable(opts.table, currentScope());
         if (!container) recordEvent({ type: 'log', msg: message, level });
         if (opts.screenshot) await captioned(message, opts.screenshot);

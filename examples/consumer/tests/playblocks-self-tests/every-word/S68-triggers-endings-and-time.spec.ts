@@ -100,7 +100,7 @@ test.describe.serial('the end of a test and its cleanup', () => {
 
 test("the page's clock: a minute, a day, paused and running again", async ({ page }) => {
   // The page's clock is a script in the page's own world: this test says it may go that far.
-  profile({ intrusiveness: { steps: 'page' } });
+  profile({ level: 'page' });
   await page.setContent(
     '<button onclick="out.textContent = new Date().toISOString().slice(0, 16)">Now</button><p id="out"></p>',
   );

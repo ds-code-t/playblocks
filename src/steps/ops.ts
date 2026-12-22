@@ -64,13 +64,14 @@ import {
   DEFAULT_ROWS,
   SETTINGS_DEFAULTS,
   AUDIT_CATEGORIES,
-  runWide,
+  refused,
   settingEntries,
   panelRows,
   settingWords,
   type SettingsPatch,
   checkSettings,
   PROFILE_PARTS,
+  runSettings,
   splitProfile,
   writeMasterSettings,
 } from '../settings/index.ts';
@@ -387,7 +388,9 @@ const settingsShowOp = defineOp({
     launch: launchRows(ctx.cwd),
     help: Object.fromEntries(settingEntries().map((e) => [e.key, e.about])),
     // Run-wide settings: the root profile and the launch block only, never a block.
-    runWide: runWide(),
+    runWide: refused('block'),
+    // The settings whose value is never a reference.
+    noReference: refused('reference'),
     // Settings blocks of the project's own, and the built-in ones.
     blocks: (() => {
       try {
@@ -420,13 +423,7 @@ const settingsNetworkOp = defineOp({
     reach: { type: 'boolean', desc: 'reach out: try the proxy and each target (off: only local checks)' },
   },
   async run(i: { targets?: string[]; reach?: boolean }, ctx) {
-    const project = masterSettings(ctx.cwd) as SettingsPatch;
-    const st = {
-      ...SETTINGS_DEFAULTS.network,
-      ...(project.network ?? {}),
-      proxies: { ...SETTINGS_DEFAULTS.network.proxies, ...(project.network?.proxies ?? {}) },
-      certificates: { ...SETTINGS_DEFAULTS.network.certificates, ...(project.network?.certificates ?? {}) },
-    };
+    const st = runSettings(ctx.cwd).network;
     const lines = await networkDoctor(st, { cwd: ctx.cwd, targets: i.targets, reach: i.reach });
     return { ok: !lines.some((l) => l.level === 'error'), lines };
   },
@@ -1197,7 +1194,7 @@ const settingsSetOp = defineOp({
     settings: { type: 'json', pos: 0, desc: 'the whole map of settings' },
     key: {
       type: 'string',
-      desc: 'one setting instead, dotted for a nested one (focus.normal, intrusiveness.hardFailure)',
+      desc: 'one setting instead, dotted for a nested one (focus.normal, level.hardFailure)',
     },
     entry: { type: 'string', desc: 'with --key: one entry of a map setting (a signal, a trigger)' },
     append: { type: 'boolean', desc: 'with --key: add the value to the end of a list setting' },

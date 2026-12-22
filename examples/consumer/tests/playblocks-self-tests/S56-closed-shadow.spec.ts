@@ -18,7 +18,7 @@ test('text drawn on a canvas: found, read and clicked where it is drawn', async 
   test.skip(browserName !== 'chromium', 'the same notes work elsewhere, but this demo runs in Chromium');
   // Canvas text is off by default: this test says it may note what the page draws, which takes a
   // script in the page's own world (the level page).
-  profile({ canvasText: true, intrusiveness: { steps: 'page' } });
+  profile({ canvasText: true, level: 'page' });
   await pb('navigate to the "Closed" Page');
   await pb('ensure the "Total 42" Text is visible');
   await pb('click the "Refresh" Text');

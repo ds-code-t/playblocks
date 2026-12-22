@@ -27,7 +27,7 @@ test('below the level page the reader in the page is refused; at page it is used
     await assert.rejects(
       d.snapshot(walker, { reach: at(level) }),
       new RegExp(
-        `reading this page in the page \\(the recipe asks for the walker\\) needs the level page, and the level in force here is ${level} \\(intrusiveness.steps, from master\\)`,
+        `reading this page in the page \\(the recipe asks for the walker\\) needs the level page, and the level in force here is ${level} \\(level.steps, from master\\)`,
       ),
     );
   // From outside it still reads.

@@ -8,11 +8,14 @@ import {
   joinSettings,
   panelRows,
   piecesOf,
-  runWide,
+  refusal,
+  refused,
   SETTINGS,
   SETTINGS_DEFAULTS,
+  type SettingsPatch,
   settingEntries,
   settingVariables,
+  valueAt,
   workbenchDefaults,
 } from './table.ts';
 
@@ -135,7 +138,8 @@ test("a variable's text is read by its row's kind, and no setting's variable is 
   assert.equal(read('timeline', 'dense'), 'dense');
   assert.equal(read('timeline.diagnosis', 'full'), 'full');
   assert.deepEqual(read('pin', '["timeline"]'), ['timeline']);
-  assert.equal(read('intrusiveness.steps', 'isolated'), 'isolated');
+  assert.equal(read('level', 'isolated'), 'isolated');
+  assert.equal(read('level.softFailure', 'page'), 'page');
   assert.equal(read('reportPortal.project', 'true'), 'true');
   assert.deepEqual(read('focus', '{"normal":"any"}'), { normal: 'any' });
   // Every setting variable is known to the typo check, and only as a setting.
@@ -144,7 +148,7 @@ test("a variable's text is read by its row's kind, and no setting's variable is 
   assert.equal(new Set(settingVariables().map((v) => v.name)).size, settingVariables().length);
 });
 
-test('the panel draws a row for each setting or part that is one field, in its group; run-wide rows say so', () => {
+test('the panel draws a row for each setting or part that is one field, in its group', () => {
   const rows = panelRows();
   const of = (key: string) => rows.find((r) => r[0] === key);
   assert.deepEqual(of('focus.normal')?.slice(2), [['never', 'text', 'any'], 'Joiners and pauses']);
@@ -155,6 +159,146 @@ test('the panel draws a row for each setting or part that is one field, in its g
   ]);
   assert.equal(of('bench.after')?.[2], 'number');
   for (const [key, label, field] of rows) assert.ok(key && label && field, key);
-  for (const key of runWide()) assert.ok(key in SETTINGS, key);
-  assert.ok(runWide().includes('publish'));
+});
+
+/** The settings by when their rows say they are read. */
+const readAt = (when: string) =>
+  Object.entries(SETTINGS as Record<string, { when?: string; rows?: number }>)
+    .filter(([, r]) => !r.rows && (r.when ?? 'needed') === when)
+    .map(([k]) => k)
+    .sort();
+
+test('a setting is given only in the ways its row allows, by when it is read: one rule for every setting', () => {
+  // On a block, by a line, by a reference: what each time a setting is read allows.
+  const ways: Record<string, [boolean, boolean, boolean]> = {
+    needed: [true, true, true],
+    start: [true, false, true],
+    end: [true, false, true],
+    block: [true, false, true],
+    reading: [true, false, false],
+    run: [false, false, false],
+    workbench: [true, false, true],
+  };
+  for (const [when, may] of Object.entries(ways)) {
+    assert.ok(readAt(when).length, `a setting is read at ${when}`);
+    for (const k of readAt(when))
+      assert.deepEqual(
+        (['block', 'line', 'reference'] as const).map((way) => !refusal(k, way)),
+        // A pin names settings: it is the one that says so for itself.
+        k === 'pin' ? [true, false, false] : may,
+        k,
+      );
+  }
+  assert.deepEqual(
+    refused('block'),
+    Object.keys(SETTINGS).filter((k) => readAt('run').includes(k)),
+  );
+  assert.deepEqual(readAt('start'), ['desktop', 'desktopLease', 'exclusive', 'network', 'priority', 'runOn']);
+  assert.deepEqual(readAt('end'), ['reportPortal', 'signalScan', 'signals', 'visual']);
+  assert.deepEqual(readAt('reading'), ['grammar', 'profile']);
+  // A part may be read at another time than its setting is.
+  assert.equal(refusal('visual.score', 'line'), undefined);
+  assert.match(refusal('visual.bigChange', 'line') ?? '', /set it on the test's own block/);
+  assert.match(refusal('level.agents', 'line') ?? '', /no step of a test reads it/);
+  assert.equal(refusal('level.steps', 'line'), undefined);
+  assert.match(refusal('runOn', 'line') ?? '', /the block that opens the browser or the app/);
+  assert.match(refusal('nope', 'line') ?? '', /unknown setting "nope"/);
+  assert.match(refusal('hooks', 'line') ?? '', /unknown setting "hooks"/, 'whenever rows are no setting');
+});
+
+test('a setting whose value a Workbench run changes by itself is never read by a step', () => {
+  const kept = Object.keys(SETTINGS).filter((k) => refusal(k, 'read') && !['hooks', 'triggers'].includes(k));
+  assert.deepEqual(kept.sort(), ['localDashboard', 'timeline']);
+  assert.deepEqual(Object.keys(workbenchDefaults({ tests: 1, sandbox: false })).sort(), kept);
+  assert.ok(refusal('timeline.density', 'read'), 'nor a part of it');
+});
+
+test('a setting with no default says what holds while nothing sets it; its explanation ends with when it is read', () => {
+  const said = Object.fromEntries(settingEntries().map((e) => [e.key, e.about]));
+  for (const [k, row] of Object.entries(SETTINGS as Record<string, { unset?: string; rows?: number }>))
+    if (!row.rows)
+      assert.equal(k in SETTINGS_DEFAULTS, !row.unset, `${k}: a default, or what holds while unset`);
+  assert.match(said.waitTime!, /Unset, Playwright's own wait applies\.$/);
+  assert.match(said.publish!, /Run-wide: the whole run has one value, set on the root profile/);
+  assert.match(said.runOn!, /Read once, as a test, a browser or an app starts\./);
+  assert.match(said['level.agents']!, /Read by agents and the Workbench only\.$/);
+});
+
+test('a reference is taken where one value stands, and refused where the row says so, before anything is filled', () => {
+  const takes = (p: Record<string, unknown>) => assert.deepEqual(checkSettings(p, 'a test'), p);
+  takes({ waitTime: '{{slow}}', level: '{{shop.level}}', humanMode: '{{how}}', canvasText: '{{on}}' });
+  takes({ level: { softFailure: '{{shop.level}}' }, visibility: { opacity: '{{x}}' } });
+  takes({ blanks: ['N/A', '{{shop.blank}}'], whenever: { screenshot: '{{x}}' }, heapValve: '{{x}}' });
+  takes({ liveReport: 'https://{{host}}/live' });
+  takes({ network: { proxies: { office: { url: 'http://{{env: PROXY}}' } }, strict: '{{x}}' } });
+  // A whole map, or a list, is no one value.
+  assert.throws(
+    () => checkSettings({ visibility: '{{x}}' }, 'a test'),
+    /"visibility" in a test is \{ opacity/,
+  );
+  assert.throws(() => checkSettings({ blanks: '{{x}}' }, 'a test'), /"blanks" in a test is a list of texts/);
+  // What reads as text but is no reference is text.
+  assert.throws(
+    () => checkSettings({ waitTime: '{{ slow }}' }, 'a test'),
+    /"waitTime" in a test is a number of ms/,
+  );
+  assert.throws(
+    () => checkSettings({ profile: '{{app}}' }, 'a test'),
+    /"profile" in a test takes no reference: it decides/,
+  );
+  assert.throws(
+    () => checkSettings({ pin: '{{x}}' }, 'a test'),
+    /"pin" in a test takes no reference: it names settings/,
+  );
+  assert.throws(
+    () => checkSettings({ health: { api: { url: 'https://{{env: HOST}}' } } }, 'the root'),
+    /"health.api.url" in the root takes no reference: the whole run has one value/,
+  );
+  // A definition, and a sentence with references of its own, stay as they are written.
+  takes({ health: { mine: { step: 'click the "{{x}}" Button' } } });
+  takes({ signals: { raw: { on: { text: ['"{{name}}"'] } } } });
+  takes({ grammar: { words: [{ key: 'archived', kind: 'state', about: 'As {{x}} says.' }] } });
+  // Where a value is given from outside already, no setting takes one.
+  assert.throws(
+    () => checkSettings({ waitTime: '{{slow}}' }, 'PLAYBLOCKS_WAIT_TIME', { refused: 'write it' }),
+    /takes no reference: write it/,
+  );
+});
+
+test('the types take a reference where the setting does, and no other text', () => {
+  const taken: SettingsPatch[] = [
+    { waitTime: '{{slow}}', level: '{{shop.level}}', canvasText: '{{on}}' },
+    { level: { softFailure: '{{x}}' }, focus: { normal: '{{x}}' }, network: { strict: '{{x}}' } },
+    { timeline: { logDepth: '{{x}}' }, whenever: { screenshot: '{{x}}' } },
+    // @ts-expect-error a text is no number of ms
+    { waitTime: 'slow' },
+    // @ts-expect-error nor a level
+    { level: 'pgae' },
+    // @ts-expect-error a run-wide setting takes no reference
+    { localDashboard: '{{x}}' },
+  ];
+  assert.equal(taken.length, 6);
+});
+
+test('a setting read by a reference: a part by its path, and what no step reads is refused', () => {
+  const s = joinSettings(SETTINGS_DEFAULTS, { level: { softFailure: 'page' }, waitTime: 5 });
+  assert.deepEqual(valueAt(s, 'level'), s.level, 'whole: the reference reads the part its word stands for');
+  assert.equal(valueAt(s, 'level.softFailure'), 'page');
+  assert.equal(valueAt(s, 'visibility.opacity'), 0.05);
+  assert.equal(valueAt(s, 'waitTime'), 5);
+  assert.equal(valueAt(SETTINGS_DEFAULTS, 'waitTime'), undefined);
+  assert.throws(
+    () => valueAt(s, 'timeline'),
+    /"timeline" is not read by a step: it changes only what is kept/,
+  );
+  assert.throws(
+    () => valueAt(s, 'waitTme'),
+    (e: { message: string; candidates?: string[] }) =>
+      /unknown setting "waitTme"; did you mean "waitTime"\?$/.test(e.message) &&
+      !!e.candidates?.includes('waitTime'),
+  );
+  assert.throws(
+    () => valueAt(s, 'level.step'),
+    (e: { candidates?: string[] }) => !!e.candidates?.includes('level.steps'),
+  );
 });

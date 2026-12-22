@@ -76,7 +76,7 @@ const words = DEFINITIONS.words.filter(
 
 test('the example of every word that reads or compares a value holds when it is run', async () => {
   const page = await browser.newPage();
-  setSettings(currentScope(), { intrusiveness: { steps: 'page' } });
+  setSettings(currentScope(), { level: 'page' });
   const failed: string[] = [];
   let ran = 0;
   for (const w of words) {

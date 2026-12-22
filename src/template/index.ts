@@ -27,6 +27,7 @@ export {
 } from './reference.ts';
 export {
   addSecret,
+  apart,
   dropMasks,
   maskBeginnings,
   maskedValues,
@@ -55,6 +56,7 @@ export {
   resolveDeep,
   resolveRaw,
   resolveAsync,
+  settling,
   onFill,
   setResolveDepthLimit,
   t,

@@ -78,10 +78,22 @@ export interface ResolveOptions {
 
 /** A source returns the value for a key, or undefined when it has none. */
 type Source = (key: string, opts: ResolveOptions) => unknown;
+/** What a source is, and a reference that reads from it. */
+interface SourceSaid {
+  about: string;
+  example: string;
+  /**
+   * What a reference to a key with no value fails with; none: it is unfilled, as any reference is. An
+   * expression may still give a value for that case ($default).
+   */
+  unset?: (key: string) => string;
+  /** The part of its value a key alone stands for ({{settings: level}} is level.steps), where there is one. */
+  part?: (key: string) => string | undefined;
+}
 
 const sources = new Map<string, Source>();
-/** What each source is, and a reference that reads from it. */
-const sourcesSaid = new Map<string, { about: string; example: string }>();
+/** What each source says of itself. */
+const sourcesSaid = new Map<string, SourceSaid>();
 const secretProviders: ((name: string) => string | undefined)[] = [];
 
 /** Names answered before any layer ({{it}}: the phrase just before); undefined means none now. */
@@ -91,7 +103,7 @@ export function registerName(name: string, fn: () => unknown): void {
 }
 
 /** Add a source, read as {{prefix: key}}, with what it is and a reference that reads from it. */
-export function registerSource(prefix: string, said: { about: string; example: string }, fn: Source): void {
+export function registerSource(prefix: string, said: SourceSaid, fn: Source): void {
   if (!/^[a-z][a-z0-9-]*$/.test(prefix)) throw new PbError('E_INPUT', `bad source prefix "${prefix}"`);
   sources.set(prefix, fn);
   sourcesSaid.set(prefix, said);
@@ -525,7 +537,7 @@ registerSource(
 
 /** Every source, with what it is and a reference that reads from it. */
 export function sourceEntries(): { key: string; about: string; example: string }[] {
-  return [...sourcesSaid].map(([key, said]) => ({ key: `${key}:`, ...said }));
+  return [...sourcesSaid].map(([key, { about, example }]) => ({ key: `${key}:`, about, example }));
 }
 
 interface Resolved {
@@ -858,9 +870,16 @@ export function registerFunction(fname: string, fn: (...values: unknown[]) => un
 
 /** What a source gives for the name after it (`env:HOME`). */
 function readSource(source: string, rest: string, o: ResolveOptions): Val {
-  const key = sourceName(source, rest);
+  const said = sourcesSaid.get(source);
+  const name = sourceName(source, rest);
+  const part = said?.part?.(name);
+  const key = part ? `${name}.${part}` : name;
   const f = lookupRef({ source, key, path: [] }, o);
-  if (f === MISSING) return { value: undefined, missing: `${source}:${key}`, secret: false, layers: [] };
+  if (f === MISSING) {
+    const unset = said?.unset?.(key);
+    if (unset) throw new PbError('E_TEMPLATE', `{{${source}: ${key}}}: ${unset}`);
+    return { value: undefined, missing: `${source}:${key}`, secret: false, layers: [] };
+  }
   if (f.secret) addSecret(f.value);
   return { value: f.value, entries: f.entries, secret: !!f.secret, layers: [f.layer] };
 }
@@ -900,6 +919,18 @@ function substituteNested(raw: string, o: ResolveOptions): string {
   return out;
 }
 
+/** An expression over a source, each key that stands for one part of its value written with that part. */
+function partsWritten(text: string, part: SourceSaid['part']): string {
+  if (!part) return text;
+  const at = rootNames(text).flatMap((r) => {
+    const p = part(r.name);
+    return p ? r.alone.map((end) => [end, p] as const) : [];
+  });
+  return at
+    .sort((a, b) => b[0] - a[0])
+    .reduce((t, [end, p]) => `${t.slice(0, end)}.${p}${t.slice(end)}`, text);
+}
+
 /** Evaluate a JSONata expression, its root names looked up through the layers. */
 function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source?: string): Val {
   let text = src;
@@ -923,6 +954,7 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
   text = withRequiredNames(text);
   // Lazy: a root name is looked up only when JSONata reaches it, through a proxy
   // over the names the expression starts from, so a branch never reached is never looked up.
+  if (source) text = partsWritten(text, sourcesSaid.get(source)?.part);
   const roots = new Map(rootNames(text).map((r) => [r.name, r.indexed] as const));
   const used: string[] = [];
   const inputs: { name: string; value: unknown; layer: string }[] = [];
@@ -1483,6 +1515,22 @@ interface FillEvent {
   unfilled?: string[];
 }
 
+/**
+ * Do what reads templates apart from the resolve in progress, if there is one: a setting filled while
+ * a line is resolved is no part of that line's chain of references, its unfilled ones or its trace.
+ */
+export function apart<T>(fn: () => T): T {
+  const had = { resolving: resolving.splice(0), opts: optsStack.splice(0), order, holes, holeDepth, lost };
+  [order, holes, holeDepth, lost] = [[], [], 0, 0];
+  try {
+    return fn();
+  } finally {
+    resolving.splice(0, resolving.length, ...had.resolving);
+    optsStack.splice(0, optsStack.length, ...had.opts);
+    ({ order, holes, holeDepth, lost } = had);
+  }
+}
+
 const fillListeners: ((e: FillEvent) => void)[] = [];
 /** Be told about every top-level template filled (the run log's before and after). */
 export function onFill(fn: (e: FillEvent) => void): void {
@@ -1537,11 +1585,16 @@ export function resolveRaw<T>(value: T, opts: ResolveOptions = {}): T {
  * is read again, every definition value already made handed back as it was (nothing runs twice).
  */
 export async function resolveAsync<T = unknown>(template: unknown, opts: ResolveOptions = {}): Promise<T> {
+  return settling(() => resolve<T>(template, opts));
+}
+
+/** Do what reads templates, again each time an async definition it reached has been worked out. */
+export async function settling<T>(read: () => T): Promise<T> {
   for (let i = 0; i < 100; i++) {
     const log = beginDefinitionAttempt();
     let retry = false;
     try {
-      return resolve<T>(template, opts);
+      return read();
     } catch (e) {
       if (!(e instanceof AsyncDefinitionNeeded)) throw e;
       retry = true;

@@ -52,7 +52,7 @@ export const TAG_AXES = {
   },
   level: {
     about:
-      'how far it reaches into the app, least first: what it needs runs only where the level in force (the setting intrusiveness) reaches it, and a part that needs more than that fails and says so; the level is never raised quietly',
+      'how far it reaches into the app, least first: what it needs runs only where the level in force (the setting level) reaches it, and a part that needs more than that fails and says so; the level is never raised quietly',
     values: {
       outside:
         "from outside only: DevTools' reads and pictures, the desktop's accessibility, input a person could give; the app's own world sees nothing",
@@ -110,9 +110,9 @@ export function mayRun(what: string, needs: Level, reach: Reach): void {
   if (reaches(reach.level, needs)) return;
   throw new PbError(
     'E_LEVEL',
-    `${what} needs the level ${needs}, and the level in force here is ${reach.level} (intrusiveness.${reach.part}, from ${reach.from})`,
+    `${what} needs the level ${needs}, and the level in force here is ${reach.level} (level.${reach.part}, from ${reach.from})`,
     {
-      possibleCause: `this may be because intrusiveness.${reach.part} is ${reach.level} here; a block that may go as far says so: intrusiveness: { ${reach.part}: '${needs}' }`,
+      possibleCause: `this may be because level.${reach.part} is ${reach.level} here; a block that may go as far says so: level: ${reach.part === 'steps' ? `'${needs}'` : `{ ${reach.part}: '${needs}' }`}`,
     },
   );
 }

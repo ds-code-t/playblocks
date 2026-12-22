@@ -494,7 +494,8 @@ function fileKey(file: string): string {
   return process.platform === 'win32' ? f.toLowerCase() : f;
 }
 const flowInputs = new AsyncLocalStorage<{ page?: unknown; parent: Scope }>();
-const flowHooks: ((input: FlowInput, scope: Scope, opts: FlowOptions) => void)[] = [];
+type FlowHook = (input: FlowInput, scope: Scope, opts: FlowOptions) => void | Promise<void>;
+const flowHooks: FlowHook[] = [];
 const flowFailHooks: ((name: string, opts: FlowOptions, error: unknown) => void)[] = [];
 
 /** Called when a flow fails, before the error goes on to its caller (the ledger's "record it"). */
@@ -503,7 +504,7 @@ export function onFlowFail(fn: (name: string, opts: FlowOptions, error: unknown)
 }
 
 /** For the step library: be told when a flow starts, with its input and its sealed scope. */
-export function onFlowStart(fn: (input: FlowInput, scope: Scope, opts: FlowOptions) => void): void {
+export function onFlowStart(fn: FlowHook): void {
   flowHooks.push(fn);
 }
 
@@ -596,17 +597,13 @@ export function flow<R>(
     return flowInputs.run({ page: input.page, parent: caller }, () =>
       step(
         name,
-        () => {
-          for (const h of flowHooks) h(input, sealed, opts);
-          const failed = (e: unknown) => {
+        async () => {
+          for (const h of flowHooks) await h(input, sealed, opts);
+          try {
+            return await fn({ ...values, ...(input.page ? { page: input.page } : {}), parent });
+          } catch (e) {
             for (const h of flowFailHooks) h(name, opts, e);
             throw e;
-          };
-          try {
-            const r = fn({ ...values, ...(input.page ? { page: input.page } : {}), parent });
-            return r instanceof Promise ? r.catch(failed) : r;
-          } catch (e) {
-            return failed(e);
           }
         },
         stepOpts,

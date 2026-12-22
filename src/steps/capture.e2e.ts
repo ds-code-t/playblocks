@@ -30,7 +30,7 @@ test('a capture is reused until the page changes or it is asked for under other 
     newMoment();
     assert.equal((await pageRead(page)).reused, true, 'a new phrase finds the page as it was');
     await withScope('step', 'from outside', async () => {
-      profile({ intrusiveness: { steps: 'outside' } });
+      profile({ level: 'outside' });
       assert.equal((await pageRead(page)).reused, false, 'another level reads the page its own way');
     });
     await withScope('step', 'larger text only', async () => {

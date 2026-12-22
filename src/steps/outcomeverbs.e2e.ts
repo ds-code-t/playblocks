@@ -53,7 +53,7 @@ test('outcome verbs: a disclosure, a dialog, a window, and a clear failure', asy
   await assert.rejects(run('open the "Help" Dialog'), /not shown, so in human mode it is not there/);
   // A dialog's own show() and close() are scripts in the page's own world: the level page.
   await withScope('test', 'dialog-own-way', async () => {
-    setSettings(currentScope(), { intrusiveness: { steps: 'page' } });
+    setSettings(currentScope(), { level: 'page' });
     await runSentence(page, 'open the "Help" Dialog', { timeout: 1500, mode: 'full' });
     assert.equal(await page.locator('dialog').evaluate((d) => (d as HTMLDialogElement).open), true);
     await run('close the "Help" Dialog');

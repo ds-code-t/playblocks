@@ -3,11 +3,19 @@
 import { join } from 'node:path';
 import { setCallNetwork } from '../calls/index.ts';
 import { callProxy, chooseCertificate, playwrightProxy } from '../config/index.ts';
-import { currentScope, onHeapRelief, readBlockFile, type Scope, useHeapValve } from '../data/index.ts';
+import {
+  AsyncDefinitionNeeded,
+  currentScope,
+  onHeapRelief,
+  readBlockFile,
+  runInScope,
+  type Scope,
+  useHeapValve,
+} from '../data/index.ts';
 import { PACKS, readInclude } from '../element-types/index.ts';
 import { editDistance, PbError, type Reach } from '../registry/index.ts';
 import { type LiveTarget, recordEvent, useLiveTarget } from '../records/index.ts';
-import { useMaskShort } from '../template/index.ts';
+import { refreshReserved, registerSource, settling, useMaskShort } from '../template/index.ts';
 import {
   MASTER_FILE,
   MASTER_NAME,
@@ -19,20 +27,32 @@ import {
   wantProfileBody,
   writeMasterHeader,
 } from './master.ts';
+import { holdsReference } from './kinds.ts';
 import {
   checkSettings,
+  fillSettings,
   joinSettings,
   piecesOf,
-  runWide,
+  refusal,
   type Settings,
   SETTINGS_DEFAULTS,
   type SettingsPatch,
+  settingKeys,
   settingVariables,
+  settingWords,
+  unsetSays,
+  valueAt,
   workbenchDefaults,
 } from './table.ts';
 import { HOOK_MOMENTS, type HookItem, type Hooks, type HooksPatch, type Triggers } from './whenever.ts';
 
 const marks = new WeakMap<Scope, SettingsPatch>();
+/** How many times what a block sets has changed, for what is asked too often to look at every layer. */
+let changes = 0;
+function setMarks(scope: Scope, patch: SettingsPatch): void {
+  marks.set(scope, patch);
+  changes++;
+}
 
 /**
  * The launch block: it always sits between the
@@ -44,6 +64,11 @@ const marks = new WeakMap<Scope, SettingsPatch>();
  */
 export const LAUNCH_ENV = 'PLAYBLOCKS_LAUNCH';
 
+/** A variable, and a run's own choices, give a value from outside already: they hold no reference. */
+export const FROM_OUTSIDE = {
+  refused: 'it is given from outside the run already, so write the value itself',
+};
+
 /** The environment's layer: each setting's PLAYBLOCKS_ variable, with the variable it came from. */
 export function envLayer(env: NodeJS.ProcessEnv = process.env): {
   patch: SettingsPatch;
@@ -53,7 +78,7 @@ export function envLayer(env: NodeJS.ProcessEnv = process.env): {
   const from: Record<string, string> = {};
   if (env === process.env) warnUnknownEnv(env);
   // A setting's own variable first, then one part of it at a time
-  // (PLAYBLOCKS_INTRUSIVENESS_STEPS=isolated for a run on a live site).
+  // (PLAYBLOCKS_LEVEL_SOFT_FAILURE=isolated).
   for (const v of settingVariables()) {
     const raw = env[v.name];
     if (raw === undefined || raw === '') continue;
@@ -73,7 +98,7 @@ export function envLayer(env: NodeJS.ProcessEnv = process.env): {
   for (const [key, name] of Object.entries(from))
     try {
       const top = key.split('.')[0]!;
-      checkSettings({ [top]: patch[top] }, name);
+      checkSettings({ [top]: patch[top] }, name, FROM_OUTSIDE);
     } catch (e) {
       throw new PbError('E_CONFIG', `${name}: ${(e as Error).message}`, {
         possibleCause: `${name} may hold a value of the wrong kind`,
@@ -143,7 +168,7 @@ function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPatch {
       : {};
   if (!raw) return base;
   try {
-    return { ...base, ...checkSettings(JSON.parse(raw), 'the Workbench (your own choices)') };
+    return { ...base, ...checkSettings(JSON.parse(raw), 'the Workbench (your own choices)', FROM_OUTSIDE) };
   } catch (e) {
     throw new PbError('E_CONFIG', `${LAUNCH_ENV}: ${(e as Error).message}`);
   }
@@ -167,19 +192,15 @@ export const PROFILE_PARTS = [
   'secretFields',
 ];
 
-// Run-wide settings (the table's rows say which): the whole run has one value, so they are set only
-// on the root profile (profiles/default/profile.ts) and the launch block beneath it.
+/** A run-wide setting is set only on the root profile and the launch block beneath it, by its row. */
 function refuseRunWide(p: Record<string, unknown>, where: string): void {
-  for (const k of Object.keys(p))
-    if (runWide().includes(k))
-      throw new PbError(
-        'E_INPUT',
-        `${where}: ${k} is run-wide: it is set on the root profile (${MASTER_FILE}) or the launch block`,
-        {
-          possibleCause:
-            'this may be because a setting for the whole run is set on a block or a named profile',
-        },
-      );
+  for (const k of Object.keys(p)) {
+    const no = settingKeys().includes(k) ? refusal(k, 'block') : undefined;
+    if (no)
+      throw new PbError('E_INPUT', `${where}: ${k} is run-wide: ${no}`, {
+        possibleCause: 'this may be because a setting for the whole run is set on a block or a named profile',
+      });
+  }
 }
 
 /** A profile's map split: its settings, and how it is made. */
@@ -235,9 +256,31 @@ export function ownSettings(scope: Scope): SettingsPatch | undefined {
   return marks.get(scope);
 }
 
-/** Set settings on a scope (a test, a flow, a block or a step); they apply to everything inside it. */
-export function setSettings(scope: Scope, patch: SettingsPatch): void {
-  putOnScope(scope, checkSettings(patch, 'a step'));
+/** What gave each piece of a block's own settings, where a reference did (`level.steps`: `{{shop.level}}`). */
+const givenBy = new WeakMap<Scope, Record<string, string>>();
+
+/** A block, as a failure names it. */
+const blockName = (sc: Scope): string =>
+  sc.name === MASTER_NAME
+    ? `the ${MASTER_NAME}`
+    : sc.kind === 'run' || sc.kind === 'worker'
+      ? 'a block outside every test'
+      : `the ${sc.kind} "${sc.name}"`;
+
+/**
+ * Set settings on a scope (a test, a flow, a block or a step); they apply to everything inside it. A
+ * value given by a reference is filled here, once, with the reach of a step in that place: what is
+ * above is in force for it, the block's own new value not yet.
+ */
+export function setSettings(scope: Scope, patch: SettingsPatch, where = blockName(scope)): void {
+  const own = checkSettings(patch, where);
+  if (!holdsReference(own)) {
+    putOnScope(scope, own);
+    return;
+  }
+  const { patch: filled, by, problems } = runInScope(scope, () => fillSettings(own, where));
+  if (problems.length) throw problems[0]!.error;
+  putOnScope(scope, filled, by);
 }
 
 /** Put whenever rows on a scope: its hooks and triggers (the rows of a whenever block), checked by the grammar. */
@@ -259,12 +302,22 @@ export function takeRows(scope: Scope, names: string[]): void {
         Object.fromEntries(Object.entries(items ?? {}).filter(([n]) => !names.includes(n))),
       ]),
     ) as HooksPatch;
-  marks.set(scope, next);
+  setMarks(scope, next);
 }
 
-function putOnScope(scope: Scope, patch: SettingsPatch): void {
+/** What a patch sets, without the settings a pin above it holds. */
+const unheld = (p: SettingsPatch, held: readonly string[]): SettingsPatch =>
+  held.length ? Object.fromEntries(Object.entries(p).filter(([k]) => !held.includes(k))) : p;
+
+function putOnScope(scope: Scope, patch: SettingsPatch, by: Record<string, string> = {}): void {
   const had = marks.get(scope);
-  const { hooks, ...rest } = patch;
+  // A pin holds on its own block too, from the call that sets it.
+  const { hooks, ...rest } = unheld(patch, (had as Settings | undefined)?.pin ?? []);
+  const given = { ...givenBy.get(scope) };
+  for (const [path] of Object.entries(rest).flatMap(([k, v]) => piecesOf(k, v)))
+    for (const g of Object.keys(given)) if (g === path || g.startsWith(`${path}.`)) delete given[g];
+  for (const [path, text] of Object.entries(by)) if (path.split('.')[0]! in rest) given[path] = text;
+  givenBy.set(scope, given);
   const merged = joinSettings({ ...(had as Settings) } as Settings, rest, false) as SettingsPatch;
   // Two patches on one scope: hooks patches combine by name, keeping "inherit: false".
   const hp: HooksPatch = { ...(had?.hooks ?? {}) };
@@ -280,7 +333,7 @@ function putOnScope(scope: Scope, patch: SettingsPatch): void {
   }
   if (Object.keys(hp).length) merged.hooks = hp;
   else delete merged.hooks;
-  marks.set(scope, merged);
+  setMarks(scope, merged);
 }
 
 /**
@@ -288,7 +341,7 @@ function putOnScope(scope: Scope, patch: SettingsPatch): void {
  * name). Checked here: a block's unnamed profile holds settings only, and a named profile is switched
  * on by its name, never by a key.
  */
-function blockProfile(p: string | Record<string, unknown>, where = 'a step'): SettingsPatch {
+function blockProfile(p: string | Record<string, unknown>, where: string): SettingsPatch {
   if (typeof p === 'string') {
     if (!p.trim()) throw new PbError('E_INPUT', `${where}: a profile's name is not empty`);
     return { profile: p.trim() };
@@ -319,7 +372,7 @@ function blockProfile(p: string | Record<string, unknown>, where = 'a step'): Se
         'E_INPUT',
         `${where}: the signal "${n}" is defined in a profile (its profile.ts); a block only switches one off ('off')`,
       );
-  return checkSettings(p, where);
+  return p as SettingsPatch;
 }
 
 const profileListeners: ((scope: Scope) => void)[] = [];
@@ -330,11 +383,47 @@ export function onBlockProfile(fn: (scope: Scope) => void): void {
 }
 
 /** Put a block's own profile on a scope: everything inside it inherits it. */
-export function useProfile(scope: Scope, p: string | Record<string, unknown>, where = 'a step'): void {
-  setSettings(scope, blockProfile(p, where));
+function useProfile(scope: Scope, p: string | Record<string, unknown>): void {
+  const where = blockName(scope);
+  setSettings(scope, blockProfile(p, where), where);
+  // A named profile's own settings are filled here too, where it is switched on.
+  if (typeof p === 'string') filledOrStop(scope);
   for (const fn of profileListeners) fn(scope);
   // A named profile's body (its standalone whenever lines) runs in this block before its next step.
   if (typeof p === 'string') wantProfileBody(scope, p.trim());
+}
+
+/**
+ * A step, a group or a flow starts with a profile of its own: as `useProfile`, waiting for what a
+ * reference needs worked out first (a definition worked out by async code, `{{$BROWSER.url}}`).
+ */
+export async function startProfile(scope: Scope, p: string | Record<string, unknown>): Promise<void> {
+  const root = process.cwd();
+  await waitedFor(
+    typeof p === 'string'
+      ? namedLevels(p).map((n) => headerOf(profileFile(root, n), `profiles/${n}/profile.ts`))
+      : p,
+    () => useProfile(scope, p),
+  );
+}
+
+/** A test starts: the settings of the root profile, and of the one it switches on, are filled for it. */
+export async function startSettings(scope: Scope): Promise<void> {
+  const files = [...layersOf(chainOf(scope), process.cwd(), 'launch', [])].map((l) => l.file?.header);
+  await waitedFor(files, () => filledOrStop(scope));
+}
+
+/** Fill what holds references, once what they read has been worked out. */
+async function waitedFor(texts: unknown, fill: () => void): Promise<void> {
+  if (!holdsReference(texts)) return fill();
+  await refreshReserved(JSON.stringify(texts));
+  await settling(fill);
+}
+
+/** The settings in force here are all filled, or the first that could not be says why. */
+function filledOrStop(scope: Scope): void {
+  const [first] = joinedFor(scope).problems;
+  if (first) throw first.error;
 }
 
 /**
@@ -352,14 +441,19 @@ export function profile(
   p: string | Record<string, unknown>,
   body?: (input: ProfileBodyInput) => unknown,
 ): ProfileBlock | undefined {
-  if (typeof p === 'string') {
-    useProfile(currentScope(), p);
-    return undefined;
-  }
   // A map with a body is the root profile's file; a named profile's file is read, never run. Any
   // other call is the current block's own profile.
-  if (!body) useProfile(currentScope(), p);
-  return profileBlock(p as Record<string, unknown>, body);
+  if (!body)
+    try {
+      useProfile(currentScope(), p);
+    } catch (e) {
+      if (!(e instanceof AsyncDefinitionNeeded)) throw e;
+      throw new PbError('E_TEMPLATE', `a setting in ${blockName(currentScope())}: ${e.message}`, {
+        possibleCause:
+          'profile(…) does not wait: a setting may read what async code works out only on a step, a group or a flow, in its options ({ profile: { … } })',
+      });
+    }
+  return typeof p === 'string' ? undefined : profileBlock(p, body);
 }
 
 /** The levels of a named profile, outermost first: Pega/Claims is Pega, then Pega/Claims. */
@@ -406,15 +500,59 @@ export function settingsWithSources(
   scope: Scope = currentScope(),
   _driver: 'browser' | 'windows' = 'browser',
 ): { settings: Settings; sources: Record<string, string> } {
-  let j = joined.get(scope);
-  if (!j || !stands(j, scope)) joined.set(scope, (j = joinLayers(scope)));
+  return joinedFor(scope);
+}
+
+function joinedFor(scope: Scope): Joined {
+  const had = joined.get(scope);
+  if (had && !filling.size && Date.now() < had.until && stands(had, scope)) return had;
+  const j = joinLayers(scope);
+  if (!filling.size) joined.set(scope, j);
+  return heard(j);
+}
+
+const warnedSettings = new Set<string>();
+/**
+ * Outside every test (an agent, the Workbench, a run's own process) a reference in the root profile
+ * may have nothing to read: the value above it holds, and it is said once. In a test it stops the test.
+ */
+function heard(j: Joined): Joined {
+  if (process.env.TEST_WORKER_INDEX !== undefined) return j;
+  for (const { error } of j.problems) {
+    const said = `${(error as Error).message} here, outside every test, so the value above it holds`;
+    if (!warnedSettings.has(said)) process.emitWarning(said, { code: 'PLAYBLOCKS_SETTING' });
+    warnedSettings.add(said);
+  }
   return j;
+}
+
+/**
+ * One setting where a value left out would act wrongly in silence (the machine browsers run on): the
+ * value in force, or the reason its reference could not be filled. `root`: the run's, outside any test.
+ */
+export function neededSetting<K extends keyof Settings>(key: K, root?: string): Settings[K] {
+  const j = root === undefined ? joinLayers(currentScope()) : joinLayers(undefined, root);
+  const problem = j.problems.find((p) => p.key === key);
+  if (problem) throw problem.error;
+  return j.settings[key];
+}
+
+/** A setting left at the value above it, since the reference that gives it cannot be filled. */
+interface Problem {
+  key: string;
+  error: unknown;
 }
 
 /** The settings joined for a scope, and the layers they were joined from. */
 interface Joined {
   settings: Settings;
   sources: Record<string, string>;
+  problems: Problem[];
+  /**
+   * Until when it holds while no layer changes: a file filled outside every test is filled again after
+   * a second, since what it read may have changed, and one filled in part, before its test starts, at once.
+   */
+  until: number;
   /** Every block from the scope out, and what each set itself. */
   chain: Scope[];
   own: (SettingsPatch | undefined)[];
@@ -450,95 +588,172 @@ function stands(j: Joined, scope: Scope): boolean {
   return envNow().every((v, k) => v === j.env[k]);
 }
 
-/** The settings' layers joined, outermost first. */
-function joinLayers(scope: Scope): Joined {
+/** The blocks a scope is in, outermost first: a flow run with "bring my settings" is in its caller's. */
+function chainOf(scope: Scope | undefined): Scope[] {
   const chain: Scope[] = [];
-  for (let s: Scope | undefined = scope; s; s = s.settingsParent ?? s.parent) chain.unshift(s);
-  const from: Pick<Joined, 'chain' | 'own' | 'root' | 'env'> = {
-    chain: [...chain].reverse(),
-    own: [...chain].reverse().map((s) => marks.get(s)),
-    root: process.cwd(),
-    env: envNow(),
-  };
-  const sources: Record<string, string> = {};
-  // A setting says the last layer that set any of it, and each piece set by itself (a part, an
-  // entry, a row: as the table's row joins) says its own.
-  const note = (p: SettingsPatch | undefined, from: string) => {
-    for (const [k, v] of Object.entries(p ?? {})) {
-      if (v === undefined) continue;
-      for (const [path] of piecesOf(k, v)) {
-        // A piece set whole again ('off' over a map) leaves nothing of the ones inside it.
-        for (const old of Object.keys(sources)) if (old.startsWith(`${path}.`)) delete sources[old];
-        sources[path] = from;
-      }
-      sources[k] = from;
+  for (let s = scope; s; s = s.settingsParent ?? s.parent) chain.unshift(s);
+  return chain;
+}
+
+/** One layer of the settings in force. */
+interface Layer {
+  patch: SettingsPatch | undefined;
+  from: string;
+  /** What gave each piece of a block's own settings, where a reference did. */
+  by?: Record<string, string>;
+  /** The environment's: the variable each setting, or part of one, came from. */
+  vars?: Record<string, string>;
+  /** A profile's file, whose references are filled where it is switched on (`at`; none: outside every test). */
+  file?: { header: object; where: string; at?: Scope };
+}
+
+/** The profiles' files being filled now: a setting read meanwhile sees what is above them. */
+const filling = new Set<object>();
+/** A profile's file as it was filled, once for each block it is in force from (a test, for the root profile). */
+const filledFiles = new WeakMap<Scope, WeakMap<object, ReturnType<typeof fillSettings>>>();
+
+/** A profile's settings with their references filled, in the reach of the block it is in force from. */
+function fillFile(patch: SettingsPatch, file: NonNullable<Layer['file']>, reach: Scope, root: string) {
+  const had = file.at && filledFiles.get(file.at)?.get(file.header);
+  if (had) return had;
+  filling.add(file.header);
+  try {
+    const filled = runInScope(reach, () => fillSettings(patch, file.where, root));
+    // What could not be filled is tried again: the test may start only later.
+    if (file.at && !filled.problems.length) {
+      const at = filledFiles.get(file.at) ?? new WeakMap();
+      filledFiles.set(file.at, at.set(file.header, filled));
+      changes++;
     }
-  };
-  note(SETTINGS_DEFAULTS as SettingsPatch, 'default');
-  let s = joinSettings(structuredClone(SETTINGS_DEFAULTS), undefined);
-  // One layer joined: a setting pinned above keeps its value and where it came from.
-  const take = (p: SettingsPatch | undefined, from: string) => {
-    const held = s.pin;
-    s = joinSettings(s, p);
-    if (p)
-      note(Object.fromEntries(Object.entries(p).filter(([k]) => !held.includes(k))) as SettingsPatch, from);
-  };
-  // A named profile switched on brings its own settings in at that point, each level once, under
-  // what the block that switched it on sets itself.
-  const root = process.cwd();
-  const applied = new Set<string>();
-  const withNamed = (p: SettingsPatch | undefined) => {
-    if (typeof p?.profile !== 'string') return;
-    for (const n of namedLevels(p.profile)) {
-      if (applied.has(n)) continue;
-      applied.add(n);
-      const loc = namedProfileLocale(root, n);
-      take(loc, `the locale of profile ${n}`);
-      const own = namedProfileSettings(root, n);
-      take(own, `profile ${n}`);
-    }
-  };
-  const header = masterSettings();
-  withNamed(header);
-  // The locale profile the master block includes comes in under its own settings.
-  const masterLocale = localeOf(readMaster(root).header);
-  take(masterLocale, "the master block's locale");
-  take(header, 'master');
+    return filled;
+  } finally {
+    filling.delete(file.header);
+  }
+}
+
+/**
+ * Every layer of the settings, outermost first: PlayBlocks' defaults, the root profile (its locale
+ * under it), the launch block (the environment, then the Workbench), then each block's own. A named
+ * profile comes in where it is switched on, each level once, under what the block that switched it on
+ * sets itself. `start`: before the launch block applies.
+ */
+function* layersOf(
+  chain: Scope[],
+  root: string,
+  moment: 'start' | 'launch',
+  names: string[],
+): Generator<Layer> {
   // The run, the worker and the master block's body come before the launch block; the test and
   // its steps after it.
   const before = chain.filter((sc) => sc.kind === 'run' || sc.kind === 'worker' || sc.name === MASTER_NAME);
   const after = chain.filter((sc) => !before.includes(sc));
-  const fromScope = (sc: Scope) => (sc.name === MASTER_NAME ? 'master' : `${sc.kind} "${sc.name}"`);
-  for (const sc of before) {
-    const p = marks.get(sc);
-    withNamed(p);
-    take(p, fromScope(sc));
+  // The root profile is filled for each test: its master block's scope, or its own.
+  const test = chain.find((sc) => sc.name === MASTER_NAME) ?? chain.find((sc) => sc.kind === 'test');
+  function* named(p: SettingsPatch | undefined, at = test): Generator<Layer> {
+    if (typeof p?.profile !== 'string') return;
+    for (const n of namedLevels(p.profile)) {
+      if (names.includes(n)) continue;
+      names.push(n);
+      const where = `profiles/${n}/profile.ts`;
+      yield { patch: namedProfileLocale(root, n), from: `the locale of profile ${n}` };
+      const header = headerOf(profileFile(root, n), where);
+      if (header)
+        yield { patch: namedProfileSettings(root, n), from: `profile ${n}`, file: { header, where, at } };
+    }
   }
+  const { header } = readMaster(root);
+  const master = masterSettings(root);
+  yield* named(master);
+  yield { patch: localeOf(header), from: "the master block's locale" };
+  yield { patch: master, from: 'master', file: { header, where: MASTER_FILE, at: test } };
+  function* blocks(scopes: Scope[]): Generator<Layer> {
+    for (const sc of scopes) {
+      const patch = marks.get(sc);
+      yield* named(patch, sc);
+      const from = sc.name === MASTER_NAME ? 'master' : `${sc.kind} "${sc.name}"`;
+      yield { patch, from, by: givenBy.get(sc) };
+    }
+  }
+  yield* blocks(before);
+  if (moment === 'start') return;
   const env = envLayer();
-  withNamed(env.patch);
-  const held = s.pin;
-  s = joinSettings(s, env.patch);
-  // A setting's own variable, then those of its parts.
-  for (const [k, name] of Object.entries(env.from)) {
-    const [top, part] = k.split('.') as [keyof SettingsPatch, string?];
-    if (held.includes(top)) continue;
-    const from = `environment (${name})`;
-    if (part) sources[k] = sources[top] = from;
-    else note({ [top]: env.patch[top] }, from);
-  }
-  const wb = workbenchLayer();
-  take(wb, 'Workbench');
-  for (const sc of after) {
-    const p = marks.get(sc);
-    withNamed(p);
-    take(p, fromScope(sc));
+  yield* named(env.patch);
+  yield { patch: env.patch, from: 'environment', vars: env.from };
+  yield { patch: workbenchLayer(), from: 'Workbench' };
+  yield* blocks(after);
+}
+
+/** The settings' layers joined, for a block or (no scope) for the run as a whole, outside any test. */
+function joinLayers(
+  scope: Scope | undefined,
+  root = process.cwd(),
+  moment: 'start' | 'launch' = 'launch',
+): Joined {
+  const chain = chainOf(scope);
+  const from: Pick<Joined, 'chain' | 'own' | 'root' | 'env'> = {
+    chain: [...chain].reverse(),
+    own: [...chain].reverse().map((s) => marks.get(s)),
+    root,
+    env: envNow(),
+  };
+  const sources: Record<string, string> = {};
+  // A setting says the last layer that set any of it, and each piece set by itself (a part, an
+  // entry, a row: as the table's row joins) says its own, with the reference that gave it.
+  const note = (p: SettingsPatch | undefined, from: string, by: Record<string, string> = {}) => {
+    for (const [k, v] of Object.entries(p ?? {})) {
+      if (v === undefined) continue;
+      sources[k] = from;
+      for (const [path] of piecesOf(k, v)) {
+        // A piece set whole again ('off' over a map) leaves nothing of the ones inside it.
+        for (const old of Object.keys(sources)) if (old.startsWith(`${path}.`)) delete sources[old];
+        sources[path] = by[path] ? `${from} (${by[path]})` : from;
+      }
+    }
+  };
+  note(SETTINGS_DEFAULTS as SettingsPatch, 'default');
+  let s = joinSettings(structuredClone(SETTINGS_DEFAULTS), undefined);
+  const problems: Problem[] = [];
+  const names: string[] = [];
+  let until = Number.POSITIVE_INFINITY;
+  for (const layer of layersOf(chain, root, moment, names)) {
+    let { patch, by } = layer;
+    if (!patch) continue;
+    if (layer.file && holdsReference(patch)) {
+      // While a file is filled, what is in force is what is above it.
+      if (filling.has(layer.file.header)) break;
+      const { at } = layer.file;
+      const filled = fillFile(
+        patch,
+        layer.file,
+        // The root profile is filled in the reach of the test, which hangs from the master block.
+        at?.name === MASTER_NAME
+          ? (chain.find((sc) => sc.kind === 'test') ?? at)
+          : (at ?? scope ?? currentScope()),
+        root,
+      );
+      ({ patch, by } = filled);
+      if (!at) until = Math.min(until, Date.now() + 1000);
+      else if (filled.problems.length) until = 0;
+      problems.push(...filled.problems);
+    }
+    // A setting pinned above keeps its value and where it came from.
+    const own = unheld(patch, s.pin);
+    s = joinSettings(s, own);
+    if (!layer.vars) note(own, layer.from, by);
+    // A setting's own variable, then those of its parts.
+    for (const [k, name] of Object.entries(layer.vars ?? {})) {
+      const [top, part] = k.split('.') as [keyof SettingsPatch, string?];
+      if (!(top in own)) continue;
+      if (part) sources[k] = sources[top] = `environment (${name})`;
+      else note({ [top]: own[top] }, `environment (${name})`);
+    }
   }
   const files = [
     { file: masterPath(root), rel: MASTER_FILE },
-    ...[...applied].map((n) => ({ file: profileFile(root, n), rel: `profiles/${n}/profile.ts` })),
+    ...names.map((n) => ({ file: profileFile(root, n), rel: `profiles/${n}/profile.ts` })),
   ].map((f) => ({ ...f, header: headerOf(f.file, f.rel) }));
   // Shared by every read until a layer changes: nothing writes into it.
-  return { settings: Object.freeze(s), sources: Object.freeze(sources), ...from, files };
+  return { settings: Object.freeze(s), sources: Object.freeze(sources), problems, until, ...from, files };
 }
 
 /**
@@ -599,20 +814,20 @@ export function currentSettings(scope?: Scope, driver?: 'browser' | 'windows'): 
   return settingsWithSources(scope, driver).settings;
 }
 
-// The short-value rule follows the settings where the masking happens (cached per scope).
-const shortByScope = new WeakMap<Scope, boolean>();
+// The short-value rule follows the settings where the masking happens. It is asked for every text, so
+// it is read again only when a block has set something since.
+const shortSeen = new WeakMap<Scope, { at: number; on: boolean }>();
 useMaskShort(() => {
-  const sc = currentScope();
-  let v = shortByScope.get(sc);
-  if (v === undefined) {
-    try {
-      v = currentSettings(sc).maskShortValues;
-    } catch {
-      v = false;
-    }
-    shortByScope.set(sc, v);
-  }
-  return v;
+  const scope = currentScope();
+  const had = shortSeen.get(scope);
+  if (had?.at === changes) return had.on;
+  let on = false;
+  try {
+    on = currentSettings(scope).maskShortValues;
+  } catch {}
+  // While a profile is filled, what is in force is only what is above it.
+  if (!filling.size) shortSeen.set(scope, { at: changes, on });
+  return on;
 });
 
 /**
@@ -623,8 +838,7 @@ export function triggersInForce(scope: Scope = currentScope()): {
   triggers: Triggers;
   definedAt: Record<string, Scope | undefined>;
 } {
-  const chain: Scope[] = [];
-  for (let s: Scope | undefined = scope; s; s = s.settingsParent ?? s.parent) chain.unshift(s);
+  const chain = chainOf(scope);
   const definedAt: Record<string, Scope | undefined> = {};
   for (const sc of chain)
     for (const n of Object.keys(marks.get(sc)?.triggers ?? {}))
@@ -632,32 +846,40 @@ export function triggersInForce(scope: Scope = currentScope()): {
   return { triggers: rowsInForce(currentSettings(scope)).triggers, definedAt };
 }
 
-/** The moments the level is set for: the parts of the setting intrusiveness. */
-type LevelPart = 'steps' | 'hardFailure' | 'softFailure' | 'agents';
+/** The moments the level is set for: the parts of the setting level. */
+type LevelPart = keyof Settings['level'];
 
 /**
- * The level in force for a moment here, and where it was set: the one reading of the setting
- * intrusiveness. What may run there is decided by `mayRun` with it.
+ * The level in force for a moment here, and where it was set: the one reading of the setting level.
+ * What may run there is decided by `mayRun` with it.
  */
-export function reachOf(part: LevelPart, scope?: Scope): Reach {
-  const { settings, sources } = settingsWithSources(scope);
-  return { level: settings.intrusiveness[part], part, from: sources[`intrusiveness.${part}`] ?? 'default' };
+export function reachOf(part: LevelPart, scope: Scope = currentScope()): Reach {
+  return reachIn(joinedFor(scope), part);
 }
 
 /** The same for the run as a whole, outside any test (agents and the Workbench). */
 export function runReachOf(part: LevelPart, root = process.cwd()): Reach {
-  const s = runSettings(root);
-  const env = envLayer().from;
-  const name = env[`intrusiveness.${part}`] ?? env.intrusiveness;
-  const from = workbenchLayer().intrusiveness?.[part]
-    ? 'Workbench'
-    : name
-      ? `environment (${name})`
-      : masterSettings(root).intrusiveness?.[part]
-        ? 'master'
-        : 'default';
-  return { level: s.intrusiveness[part], part, from };
+  return reachIn(heard(joinLayers(undefined, root)), part);
 }
+
+const reachIn = ({ settings, sources }: Joined, part: LevelPart): Reach => ({
+  level: settings.level[part],
+  part,
+  from: sources[`level.${part}`] ?? 'default',
+});
+
+// A setting in force, read by a reference: {{settings: waitTime}}, {{settings: visibility.opacity}}.
+registerSource(
+  'settings',
+  {
+    about:
+      'A setting in force where the line stands, nearest block first; a part by its path (visibility.opacity). A setting nothing sets has no value: $default gives one.',
+    example: '{{settings: waitTime}}',
+    unset: unsetSays,
+    part: (key) => settingWords()[key],
+  },
+  (key) => valueAt(currentSettings(), key),
+);
 
 // Service calls use the network map's chosen entries: the proxy, and a named certificate trusted on
 // top of the machine's own ("system": nothing added).
@@ -675,14 +897,12 @@ setCallNetwork(() => {
 
 /**
  * The settings for the run as a whole, outside any test (health checks, the launch name, the
- * ledger, publishing): the master block's header, then (from the launch moment on) the
- * environment's PLAYBLOCKS_ variables and the Workbench's layer. The master block's body is code
+ * ledger, publishing): the root profile's header, then (from the launch moment on) the
+ * environment's PLAYBLOCKS_ variables and the Workbench's layer. The root profile's body is code
  * that runs inside each test, so it is not read here.
  */
 export function runSettings(root = process.cwd(), moment: 'start' | 'launch' = 'launch'): Settings {
-  let s = joinSettings(SETTINGS_DEFAULTS, masterSettings(root));
-  if (moment === 'launch') s = joinSettings(joinSettings(s, envLayer().patch), workbenchLayer());
-  return s;
+  return heard(joinLayers(undefined, root, moment)).settings;
 }
 
 /** The run's name: the setting, else the project's folder name. */
@@ -706,14 +926,15 @@ onHeapRelief((moved, use) =>
   }),
 );
 
-// Live reporting reads the setting of the block in force, at most once a second per block.
-const liveSeen = new WeakMap<Scope, { at: number; to: LiveTarget | undefined }>();
+// Live reporting reads the setting of the block in force, at most once a second while no block sets
+// anything.
+const liveSeen = new WeakMap<Scope, { at: number; changes: number; to: LiveTarget | undefined }>();
 useLiveTarget(() => {
   const scope = currentScope();
   const had = liveSeen.get(scope);
-  if (had && Date.now() - had.at < 1000) return had.to;
+  if (had && had.changes === changes && Date.now() - had.at < 1000) return had.to;
   const v = currentSettings(scope).liveReport;
   const to = v === 'off' || !v ? undefined : typeof v === 'string' ? { url: v } : v;
-  liveSeen.set(scope, { at: Date.now(), to });
+  if (!filling.size) liveSeen.set(scope, { at: Date.now(), changes, to });
   return to;
 });

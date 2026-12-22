@@ -21,6 +21,8 @@ type Jsonata = (src: string) => {
 
 interface Node {
   type: string;
+  /** Where it ends in the text. */
+  position?: number;
   keepArray?: boolean;
   value?: unknown;
   steps?: Node[];
@@ -105,8 +107,14 @@ export function compiledCount(): number {
  * The names an expression starts from at its top level (users in users[role="admin"].email,
  * a and b in a + b). Names inside filters and later path steps are relative to what came before.
  */
-export function rootNames(src: string): { name: string; indexed: boolean }[] {
+export function rootNames(src: string): { name: string; indexed: boolean; alone: number[] }[] {
   const out = new Map<string, boolean>();
+  /** Where each name ends that no path goes on from (the first `level` in level = level.steps). */
+  const alone = new Map<string, number[]>();
+  const stands = (n: Node | undefined, root: boolean): void => {
+    if (!root || n?.type !== 'name' || n.position === undefined) return;
+    alone.set(String(n.value), [...(alone.get(String(n.value)) ?? []), n.position]);
+  };
   const visit = (n: Node | undefined, root: boolean): void => {
     if (!n || typeof n !== 'object') return;
     switch (n.type) {
@@ -120,6 +128,7 @@ export function rootNames(src: string): { name: string; indexed: boolean }[] {
         return;
       case 'path':
         visit(n.steps?.[0], root);
+        if (n.steps?.length === 1) stands(n.steps[0], root);
         // Later steps are relative; their predicates too. A block or function in a later step
         // can still start from root names.
         for (const s of n.steps?.slice(1) ?? []) if (s.type !== 'name') visit(s, true);
@@ -168,7 +177,7 @@ export function rootNames(src: string): { name: string; indexed: boolean }[] {
     }
   };
   visit(compileQuery(src).ast(), true);
-  return [...out].map(([name, indexed]) => ({ name, indexed }));
+  return [...out].map(([name, indexed]) => ({ name, indexed, alone: alone.get(name) ?? [] }));
 }
 
 /**

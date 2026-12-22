@@ -36,7 +36,7 @@ test('off', async ({ page }) => {
 });
 
 test('on', async ({ page }) => {
-  profile({ canvasText: true, intrusiveness: { steps: 'page' } });
+  profile({ canvasText: true, level: 'page' });
   await page.route('https://chart.test/', (r) => r.fulfill({ contentType: 'text/html', body: CHART }));
   await pb('log "canvas text from here"');
   await page.goto('https://chart.test/');
@@ -49,7 +49,7 @@ test('on', async ({ page }) => {
 });
 
 test('below page', async ({ page }) => {
-  profile({ canvasText: true, intrusiveness: { steps: 'isolated' } });
+  profile({ canvasText: true, level: 'isolated' });
   await page.route('https://chart.test/', (r) => r.fulfill({ contentType: 'text/html', body: CHART }));
   await page.goto('https://chart.test/');
   await pb('log "nothing"').catch((e) => { seen.belowError = e.message; });
@@ -78,7 +78,7 @@ test('canvas text: nothing in the page when off, the wrap only where it is switc
   assert.deepEqual(seen.on.symbols, ['Symbol(playblocks.canvas)']);
   assert.match(
     seen.belowError,
-    /needs the level page, and the level in force here is isolated \(intrusiveness\.steps, from test "below page"\)/,
+    /needs the level page, and the level in force here is isolated \(level\.steps, from test "below page"\)/,
   );
   assert.deepEqual(seen.below, { wrapped: [], symbols: [] }, 'refused: nothing entered the page');
 });

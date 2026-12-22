@@ -2,7 +2,17 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { getTestScope, Scope, withScope } from '../data/index.ts';
+import {
+  currentScope,
+  data,
+  defineValue,
+  flow,
+  getTestScope,
+  Scope,
+  undefineValue,
+  withScope,
+} from '../data/index.ts';
+import { registerSource, resolve, takeHoles } from '../template/index.ts';
 import { MASTER_FILE, masterPath, readMaster } from './master.ts';
 import {
   envLayer,
@@ -12,7 +22,12 @@ import {
   profile,
   reachOf,
   rowsInForce,
+  neededSetting,
+  runReachOf,
+  runSettings,
   settingsWithSources,
+  startProfile,
+  startSettings,
   writeMasterSettings,
 } from './settings.ts';
 import { checkSettings, SETTINGS_DEFAULTS, settingEnvName, timelineOf } from './table.ts';
@@ -154,8 +169,7 @@ test("a named profile's settings come in where it is switched on, each level onc
     });
     writeFileSync(join(dir, 'profiles', 'Pega', 'profile.ts'), 'export default profile({ machines: {} });\n');
     withScope('test', 'bad', () => {
-      profile('Pega');
-      assert.throws(() => settingsWithSources(), /profiles\/Pega\/profile\.ts: machines is run-wide/);
+      assert.throws(() => profile('Pega'), /profiles\/Pega\/profile\.ts: machines is run-wide/);
     });
   });
 });
@@ -235,20 +249,20 @@ test('dialogWait is an ordinary setting: 3 s by default, set on a scope, a numbe
     const { settings: s, sources } = settingsWithSources();
     assert.equal(s.dialogWait, 8000);
     assert.equal(sources.dialogWait, 'test "slow app"');
-    assert.throws(() => profile({ dialogWait: 'long' as never }), /"dialogWait" in a step is a number of ms/);
+    assert.throws(
+      () => profile({ dialogWait: 'long' as never }),
+      /"dialogWait" in the test "slow app" is a number of ms/,
+    );
   });
 });
 
 test('a flow with "bring my settings" takes its caller\'s settings; its values stay sealed', async () => {
-  const { flow } = await import('../data/index.ts');
   let seen: { pause?: number; caller?: unknown } = {};
   const f = flow('Peek settings', async () => {
-    const { data } = await import('../data/index.ts');
     seen = { pause: settingsWithSources().settings.stepPause, caller: data.get('callerOnly') };
   });
   await withScope('test', 'caller', async () => {
     profile({ stepPause: 77 });
-    const { data } = await import('../data/index.ts');
     data.set('callerOnly', 'x');
     await f({});
     assert.equal(seen.pause, 77);
@@ -275,6 +289,9 @@ test('masking settings: maskScreenshots on by default; maskShortValues masks sho
       assert.equal(settingsWithSources().settings.maskScreenshots, false);
     });
     assert.throws(() => profile({ maskScreenshots: 'yes' as never }), /true or false/);
+    // The rule follows what the block sets, also after it has been asked there.
+    profile({ maskShortValues: true });
+    assert.equal(maskText('pin k9'), 'pin ******');
   });
 });
 
@@ -320,11 +337,11 @@ test('every PLAYBLOCKS_ variable the program names is known, and every one liste
   );
 });
 
-test('intrusiveness and network: groups inherited one part at a time; the level in force says where it was set', (t) => {
+test('level and network: groups inherited one part at a time; the level in force says where it was set', (t) => {
   inProject(t, () => {
     writeMasterSettings({
       network: { proxies: { qa: { url: 'http://qa:3128' } }, proxy: 'qa' },
-      intrusiveness: { softFailure: 'isolated' },
+      level: { softFailure: 'isolated' },
     });
     withScope('test', 't', () => {
       assert.deepEqual(reachOf('hardFailure'), { level: 'anything', part: 'hardFailure', from: 'default' });
@@ -337,19 +354,19 @@ test('intrusiveness and network: groups inherited one part at a time; the level 
       assert.deepEqual(Object.keys(s.network.proxies).sort(), ['environment', 'qa', 'system']);
       assert.equal(s.network.certificate, 'corp');
       withScope('step', 'production', () => {
-        profile({ intrusiveness: { steps: 'outside' } });
+        profile({ level: 'outside' });
         assert.deepEqual(reachOf('steps'), { level: 'outside', part: 'steps', from: 'step "production"' });
-        assert.equal(settingsWithSources().settings.intrusiveness.softFailure, 'isolated');
+        assert.equal(settingsWithSources().settings.level.softFailure, 'isolated');
       });
     });
     assert.throws(
-      () => profile({ intrusiveness: { hardFailure: 'live' as 'page' } }),
-      /"intrusiveness.hardFailure" in a step is outside, isolated, page or anything/,
+      () => profile({ level: { hardFailure: 'live' as 'page' } }),
+      /"level.hardFailure" in a block outside every test is outside, isolated, page or anything/,
     );
     assert.throws(() => profile({ network: { proxy: 3 as unknown as string } }), /network\.proxy.*is a name/);
     // One part from the environment, for a run on a live site.
-    const env = envLayer({ PLAYBLOCKS_INTRUSIVENESS_STEPS: 'isolated' });
-    assert.deepEqual(env.patch.intrusiveness, { steps: 'isolated' });
+    const env = envLayer({ PLAYBLOCKS_LEVEL: 'isolated' });
+    assert.deepEqual(env.patch.level, 'isolated');
   });
 });
 
@@ -370,6 +387,9 @@ test('liveReport: a block names the server its events go to; off sends nothing',
   const { liveTargetNow } = await import('../records/index.ts');
   withScope('test', 'live', () => {
     assert.equal(liveTargetNow(), undefined, 'off by default');
+    // A block that has been asked already follows what it sets next, at once.
+    profile({ liveReport: 'https://dash.example.com' });
+    assert.deepEqual(liveTargetNow(), { url: 'https://dash.example.com' });
   });
   withScope('test', 'live-on', () => {
     profile({ liveReport: 'https://dashboard.example.com' });
@@ -499,6 +519,18 @@ test('pin: a setting pinned on the launch block holds a whole run, whatever a bl
           assert.equal(settingsWithSources().settings.stepPause, 20);
         });
       });
+      // It holds on its own block too, from the call that sets it: the value given beside it, or the
+      // one from above.
+      withScope('test', 'own block', () => {
+        profile({ waitTime: 1200, pin: 'waitTime' });
+        profile({ waitTime: 300, stepPause: 3 });
+        profile({ pin: 'stepPause' });
+        profile({ stepPause: 9, pin: 'dialogWait' });
+        const { settings: s, sources } = settingsWithSources();
+        assert.deepEqual([s.waitTime, s.stepPause], [1200, 3]);
+        assert.deepEqual(s.pin, ['waitTime', 'stepPause', 'dialogWait']);
+        assert.equal(sources.waitTime, 'test "own block"');
+      });
       assert.throws(() => checkSettings({ pin: ['launchName'] }, 'a test'), /no setting a block can pin/);
       assert.throws(() => checkSettings({ pin: 'nothing' }, 'a test'), /no setting a block can pin/);
     } finally {
@@ -542,4 +574,280 @@ test('the settings are joined once for a block and again when a layer changes: a
       now().settings.phrasePause = 1;
     }, /read only/);
   });
+});
+
+/** Files of a project: each path with its text. */
+function files(dir: string, all: Record<string, string>): void {
+  for (const [path, text] of Object.entries(all)) {
+    mkdirSync(join(dir, path, '..'), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+}
+
+test('a value given by a reference is filled once, when its block starts, and read as the kind its setting takes', (t) => {
+  inProject(t, (dir) => {
+    files(dir, {
+      'data/shop.yaml': 'level: page\nslow: 10 seconds\nhost: dash.example.com\nshare: "0.75"\n',
+    });
+    withScope('test', 'checkout', () => {
+      data.set('pause', '250');
+      data.set('on', 'true');
+      profile({
+        waitTime: '{{shop.slow}}',
+        phrasePause: '{{pause}}',
+        level: '{{shop.level}}',
+        canvasText: '{{on}}',
+        heapValve: '{{shop.share}}',
+        visibility: { opacity: '{{(0.05 * 2)}}' },
+        liveReport: 'https://{{shop.host}}/live',
+        blanks: ['', '{{shop.host}}'],
+        whenever: { screenshot: '{{(on = "true" ? "off" : "on")}}' },
+      });
+      const { settings: s, sources } = settingsWithSources();
+      assert.deepEqual(
+        [s.waitTime, s.phrasePause, s.level.steps, s.level.softFailure, s.canvasText, s.heapValve],
+        [10_000, 250, 'page', 'outside', true, 0.75],
+      );
+      assert.deepEqual([s.visibility.opacity, s.visibility.size], [0.1, 1]);
+      assert.equal(s.liveReport, 'https://dash.example.com/live');
+      assert.deepEqual(s.blanks, ['', 'dash.example.com']);
+      assert.deepEqual(s.whenever, { screenshot: 'off' });
+      // Where each came from says both the block and what gave it.
+      assert.equal(sources.waitTime, 'test "checkout" ({{shop.slow}})');
+      assert.equal(reachOf('steps').from, 'test "checkout" ({{shop.level}})');
+      assert.equal(sources['visibility.opacity'], 'test "checkout" ({{(0.05 * 2)}})');
+      assert.equal(sources.liveReport, 'test "checkout" (https://{{shop.host}}/live)');
+      // Filled once: what is saved after changes nothing, until the block is given it again.
+      data.set('pause', '9');
+      assert.equal(settingsWithSources().settings.phrasePause, 250);
+      profile({ phrasePause: 40 });
+      assert.equal(settingsWithSources().settings.phrasePause, 40);
+      assert.equal(settingsWithSources().sources.phrasePause, 'test "checkout"', 'no reference gives it now');
+    });
+  });
+});
+
+test('a value that does not fit, or a reference that finds nothing, stops the block, naming the setting and what it takes', (t) => {
+  inProject(t, (dir) => {
+    files(dir, { 'data/shop.yaml': 'level: pgae\nwait: soon\namount: "1,234"\nmany: { a: 1 }\n' });
+    withScope('test', 'checkout', () => {
+      const says = (p: Parameters<typeof profile>[0], text: string) =>
+        assert.throws(
+          () => profile(p as string),
+          (e: Error) => {
+            assert.equal(e.message, text);
+            return true;
+          },
+        );
+      says(
+        { level: { softFailure: '{{shop.level}}' } },
+        'setting "level.softFailure" in the test "checkout" is outside, isolated, page or anything; {{shop.level}} gave "pgae"',
+      );
+      says(
+        { waitTime: '{{shop.wait}}' },
+        'setting "waitTime" in the test "checkout" is a number of ms; {{shop.wait}} gave "soon"',
+      );
+      says(
+        { waitTime: '{{(0 - 5)}}' },
+        'setting "waitTime" in the test "checkout" is a number of ms; {{(0 - 5)}} gave -5',
+      );
+      says(
+        { visibility: { size: '{{shop.many}}' } },
+        'setting "visibility.size" in the test "checkout" is a number of 0 or more; {{shop.many}} gave {"a":1}',
+      );
+      assert.throws(
+        () => profile({ visibility: { size: '{{shop.amount}}' } }),
+        (e: { possibleCause?: string }) => /locale/.test(e.possibleCause ?? ''),
+        'a number that reads two ways says so',
+      );
+      // Whatever unresolved says: a block cannot start with a setting it does not know.
+      profile({ unresolved: 'off' });
+      says({ waitTime: '{{slow}}' }, 'setting "waitTime" in the test "checkout": {{slow}} finds nothing');
+      says(
+        { liveReport: 'https://{{host}}' },
+        'setting "liveReport" in the test "checkout": {{host}} finds nothing',
+      );
+      assert.equal(settingsWithSources().settings.waitTime, undefined, 'nothing of it was set');
+    });
+  });
+});
+
+test("the root profile's references are filled for each test, in the test's reach; a setting read meanwhile is the one above", async (t) => {
+  const dir = tempDir(t, 'pb-settings-');
+  const cwd = process.cwd();
+  process.chdir(dir);
+  try {
+    files(dir, {
+      'data/shop.yaml': 'slow: 2000\n',
+      'profiles/default/profile.ts':
+        "export default profile({ includes: ['builtin:uk'], dialogWait: '{{shop.slow}}', stepPause: '{{pause}}', phrasePause: '{{settings: (phrasePause * 2)}}', maskShortValues: true });\n",
+      'profiles/Pega/profile.ts': "export default profile({ stepPause: '{{settings: (stepPause + 1)}}' });\n",
+    });
+    // As the fixture does: a test starts, and its settings are filled then.
+    const start = (name: string, pause: number, body: () => void | Promise<void>) =>
+      withScope('test', name, async () => {
+        data.set('pause', pause);
+        await startSettings(currentScope());
+        await body();
+      });
+    await start('one', 5, () => {
+      const { settings: s, sources } = settingsWithSources();
+      assert.deepEqual([s.dialogWait, s.stepPause, s.phrasePause], [2000, 5, 100]);
+      assert.equal(sources.stepPause, 'master ({{pause}})');
+      // Once for the test.
+      data.set('pause', 70);
+      withScope('step', 'inner', () => {
+        assert.equal(settingsWithSources().settings.stepPause, 5);
+        // A named profile is filled where it is switched on, over what is in force there.
+        profile('Pega');
+        const inner = settingsWithSources();
+        assert.equal(inner.settings.stepPause, 6);
+        assert.equal(inner.sources.stepPause, 'profile Pega ({{settings: (stepPause + 1)}})');
+      });
+    });
+    // Another test, a retry included, fills them again.
+    await start('two', 8, () => assert.equal(settingsWithSources().settings.stepPause, 8));
+    // One that cannot be filled does not start, and says which file.
+    await withScope('test', 'three', () =>
+      assert.rejects(
+        startSettings(currentScope()),
+        /^PbError: setting "stepPause" in profiles\/default\/profile\.ts: \{\{pause\}\} finds nothing$/,
+      ),
+    );
+  } finally {
+    process.chdir(cwd);
+  }
+});
+
+test('outside every test a reference that finds nothing leaves the value above it, but where that would act wrongly in silence', (t) => {
+  inProject(t, (dir) => {
+    files(dir, {
+      'data/shop.yaml': 'level: isolated\n',
+      'profiles/default/profile.ts':
+        "export default profile({ dialogWait: '{{pause}}', level: { agents: '{{shop.level}}' }, runOn: '{{machine}}' });\n",
+    });
+    const said: string[] = [];
+    const warn = process.emitWarning;
+    process.emitWarning = ((m: string) => void said.push(m)) as typeof process.emitWarning;
+    try {
+      assert.equal(runSettings(dir).dialogWait, SETTINGS_DEFAULTS.dialogWait);
+      assert.deepEqual(runReachOf('agents', dir), {
+        level: 'isolated',
+        part: 'agents',
+        from: 'master ({{shop.level}})',
+      });
+      assert.throws(() => neededSetting('runOn', dir), /"runOn" .*\{\{machine\}\} finds nothing/);
+      // A line that reads what the root profile reads too is no loop, and what the profile lacks is
+      // not what the line lacks.
+      assert.equal(resolve('{{shop.level}} {{nope}}'), 'isolated {{nope}}');
+      assert.deepEqual(takeHoles(), ['{{nope}}']);
+      // Another project's profile reads that project's files, whatever folder this process is in.
+      const other = tempDir(t, 'pb-settings-');
+      files(other, {
+        'data/shop.yaml': 'level: page\n',
+        'profiles/default/profile.ts': "export default profile({ level: { agents: '{{shop.level}}' } });\n",
+      });
+      assert.equal(runReachOf('agents', other).level, 'page');
+    } finally {
+      process.emitWarning = warn;
+    }
+    // Said once each, however often they are read.
+    assert.deepEqual(
+      said.map((m) => /setting "(\w+)"/.exec(m)?.[1] ?? m),
+      ['dialogWait', 'runOn'],
+    );
+  });
+});
+
+test('a setting filled while a line is resolved is no part of that line', () => {
+  let paused: unknown;
+  registerSource('pausing', { about: 'x', example: '{{pausing: a}}' }, () => {
+    // As a source that asks for a setting, or runs a block of its own, does.
+    withScope('step', 'inside', () => {
+      assert.throws(() => profile({ stepPause: '{{nothing}}' }), /\{\{nothing\}\} finds nothing$/);
+      profile({ stepPause: '{{pace}}' });
+      paused = settingsWithSources().settings.stepPause;
+    });
+    return resolve('{{pace}}');
+  });
+  withScope('test', 'apart', () => {
+    data.set('pace', '{{(3 * 4)}}');
+    assert.equal(resolve('{{missing}} {{pausing: a}}'), '{{missing}} 12');
+    assert.deepEqual(takeHoles(), ['{{missing}}']);
+    assert.equal(paused, 12);
+  });
+});
+
+test('{{settings: …}} reads the setting in force where the line stands; a plain name is always data', () => {
+  withScope('test', 'reads', () => {
+    data.set('level', 'the third floor');
+    profile({ level: 'page', stepPause: 20 });
+    withScope('step', 'inner', () => {
+      profile({ level: 'anything' });
+      assert.equal(resolve('{{settings: level}}'), 'anything');
+      assert.equal(resolve('{{settings: level.softFailure}}'), 'outside');
+      assert.equal(
+        resolve('{{settings: (level = "anything" ? level.steps : level.softFailure)}}'),
+        'anything',
+      );
+      assert.equal(resolve('{{settings: (stepPause * 2)}}'), 40);
+      assert.equal(resolve('{{level}}'), 'the third floor');
+      // A setting's new value is not in force while it is filled.
+      profile({ stepPause: '{{settings: (stepPause * 2)}}' });
+      profile({ stepPause: '{{settings: (stepPause * 2)}}' });
+      assert.equal(resolve('{{settings: stepPause}}'), 80);
+    });
+    assert.equal(resolve('{{settings: level}}'), 'page');
+    assert.throws(
+      () => resolve('{{settings: waitTime}}'),
+      /the setting "waitTime" is not set here, so Playwright's own wait applies/,
+    );
+    assert.equal(resolve('{{settings: $default(waitTime, 5000)}}'), 5000);
+    assert.throws(() => resolve('{{settings: timeline}}'), /not read by a step/);
+    assert.throws(() => resolve('{{settings: (stepPaus * 2)}}'), /unknown setting "stepPaus"/);
+    // A setting that is not set, given to another one, says so with the setting it was for.
+    assert.throws(
+      () => profile({ dialogWait: '{{settings: waitTime}}' }),
+      /setting "dialogWait" in the test "reads": .*"waitTime" is not set here/,
+    );
+  });
+});
+
+test('what a secret gives a setting is masked where the failure shows it', () => {
+  process.env.PLAYBLOCKS_SECRET_PACE = 'hunter2-pace';
+  try {
+    withScope('test', 'secret', () =>
+      assert.throws(
+        () => profile({ stepPause: '{{secret: pace}}' }),
+        (e: Error) => /gave "\*+"$/.test(e.message) && !e.message.includes('hunter2'),
+      ),
+    );
+  } finally {
+    delete process.env.PLAYBLOCKS_SECRET_PACE;
+  }
+});
+
+test('a step, a group and a flow wait for what async code works out; profile(…) says that it does not', async () => {
+  defineValue('pace', async () => 30);
+  try {
+    await withScope('test', 'waits', async () => {
+      assert.throws(
+        () => profile({ stepPause: '{{pace}}' }),
+        /a setting in the test "waits": \{\{pace\}\} is worked out by an async definition/,
+      );
+      await withScope('step', 'group', async () => {
+        await startProfile(currentScope(), { stepPause: '{{pace}}' });
+        assert.equal(settingsWithSources().settings.stepPause, 30);
+      });
+    });
+  } finally {
+    undefineValue('pace');
+  }
+});
+
+test("a variable, and a run's own choices, hold no reference: they give the value from outside already", () => {
+  assert.throws(
+    () => envLayer({ PLAYBLOCKS_WAIT_TIME: '{{slow}}' }),
+    /PLAYBLOCKS_WAIT_TIME takes no reference: it is given from outside the run already/,
+  );
 });

@@ -100,7 +100,7 @@ import {
   setRows,
   takeRows,
   timelineOf,
-  useProfile,
+  startProfile,
   triggersInForce,
 } from '../settings/index.ts';
 import { runProfileBodies } from '../settings/index.ts';
@@ -355,9 +355,9 @@ registerSource(
   },
 );
 // A flow given a user on purpose acts as that user (otherwise the test's user).
-onFlowStart((input, scope, opts) => {
+onFlowStart(async (input, scope, opts) => {
   if (typeof input.user === 'string' && input.user) setActor(info(), keyOf(input.user), scope);
-  if (opts.profile) useProfile(scope, opts.profile as string | SettingsPatch);
+  if (opts.profile) await startProfile(scope, opts.profile as string | SettingsPatch);
 });
 
 function currentPage(): Page | undefined {
@@ -1642,7 +1642,7 @@ function treePlaceOf(ctx: RunCtx): void {
 }
 
 /**
- * The level in force for a phrase here (intrusiveness.steps) and the level it needs: its driver's
+ * The level in force for a phrase here (level.steps) and the level it needs: its driver's
  * from outside in a desktop app, else its way in a browser page (src/steps/levels.ts).
  */
 function phraseLevel(a: StepAction, ctx: RunCtx): { reach: ReturnType<typeof reachOf>; needs: Level } {
@@ -3857,7 +3857,7 @@ export async function pb(
               const dogs = triggersHere(triggers, definedAt).filter((x) => x.item.on === 'step time');
               if (dogs.length) watchTriggers(data.scope, dogs, ti);
             }
-            if (opts.profile) useProfile(data.scope, opts.profile);
+            if (opts.profile) await startProfile(data.scope, opts.profile);
             await watchDensity(ti);
             // A block or step may raise the failure recording for itself, and the audit
             // follows the block the step is in.

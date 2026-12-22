@@ -1,7 +1,7 @@
 // The settings table: one row per setting, and nothing about a setting is said anywhere else. A row
 // holds its key, what it does, how it is written, the kind of value it takes (with each part's
-// label, default and choices), its group in the panel, whether it is run-wide, and how a block's
-// value joins the one above. The settings type, the defaults, the check, the join, the
+// label, default and choices), its group in the panel, when it is read (and so who may set it, and
+// how), and how a block's value joins the one above. The settings type, the defaults, the check, the join, the
 // environment's variable names, the panel's rows and the registry's entries are read from the rows.
 import { PROJECT_PARTS, projectProblem } from '../backbone/index.ts';
 import { NETWORK_DEFAULTS, type NetworkSettings } from '../config/index.ts';
@@ -14,7 +14,7 @@ import {
   VISUAL_DEFAULTS,
   type VisualSettings,
 } from '../records/index.ts';
-import { LEVELS, PbError, TAG_AXES } from '../registry/index.ts';
+import { editDistance, type Level, LEVELS, PbError, TAG_AXES } from '../registry/index.ts';
 import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
 import {
   any,
@@ -27,6 +27,7 @@ import {
   fieldOf,
   flag,
   fromEnv,
+  holdsReference,
   joinValue,
   type Kind,
   layers,
@@ -36,12 +37,17 @@ import {
   num,
   type PatchOf,
   parts,
+  type Ref,
+  type References,
   piecesOf as piecesOfKind,
   shaped,
   text,
   unset,
   type ValueOf,
+  type When,
 } from './kinds.ts';
+import { fillValue } from './fill.ts';
+import { MASTER_FILE } from './master.ts';
 import {
   DEFAULT_HOOKS,
   DEFAULT_TRIGGERS,
@@ -68,8 +74,14 @@ interface Row {
   example: string;
   /** Its group in the settings panel; none: a headline setting. */
   group?: string;
-  /** The whole run has one value: set only on the root profile and the launch block. */
-  runWide?: true;
+  /** When it is read (`WHEN` says what each means); none: each time it is needed. */
+  when?: When;
+  /** It changes only what is kept for after the run, so no step reads it: a test never depends on it. */
+  keepsOnly?: true;
+  /** Why its value is never a reference, where when it is read does not say. */
+  noReference?: string;
+  /** What holds while nothing sets it, for a setting with no default ("Playwright's own wait applies"). */
+  unset?: string;
   /**
    * Filled by whenever lines, never written as a setting: how deep its rows are named (1: by their
    * name; 2: by their moment, then their name).
@@ -82,6 +94,50 @@ interface Row {
   /** How a block's value joins the one above, where the kind cannot say it. */
   joinWith?: (above: never, own: never) => unknown;
 }
+
+/** What each time a setting is read means: said of the setting, and why it is not given in a way. */
+const WHEN: Record<
+  When,
+  {
+    /** The sentence the setting's explanation ends with. */
+    says?: string;
+    /** Why a block below the root profile does not set it. */
+    block?: string;
+    /** Why a line does not change it, and where it is set. */
+    line?: string;
+    /** Why its value is never a reference. */
+    reference?: string;
+  }
+> = {
+  needed: {},
+  start: {
+    says: 'Read once, as a test, a browser or an app starts.',
+    line: 'it is read once, as a test, a browser or an app starts: set it on the block that opens the browser or the app',
+  },
+  end: {
+    says: 'Read once from the test, as it ends.',
+    line: "it is read once from the test, as it ends: set it on the test's own block",
+  },
+  block: {
+    says: 'About a whole block, from its start.',
+    line: 'it is about a whole block: use the settings block',
+  },
+  reading: {
+    says: 'It decides which words exist, so it is read before the lines are.',
+    line: 'it decides which words exist, so a line cannot change it: set it on a block',
+    reference: 'it decides which words exist, and lines are read without running anything',
+  },
+  run: {
+    says: `Run-wide: the whole run has one value, set on the root profile (${MASTER_FILE}) or the launch block.`,
+    block: `it is set on the root profile (${MASTER_FILE}) or the launch block`,
+    line: 'the whole run has one value: set it on the root profile or the launch block',
+    reference: 'the whole run has one value, read outside every test; its variable gives it from outside',
+  },
+  workbench: {
+    says: 'Read by agents and the Workbench only.',
+    line: 'no step of a test reads it',
+  },
+};
 
 const DIAGNOSIS_LEVELS = ['off', 'light', 'full'] as const;
 /** How much a run keeps for after it: the words of the setting timeline. */
@@ -188,7 +244,48 @@ type TimelineParts = {
   -readonly [K in keyof typeof TIMELINE_PARTS]: ValueOf<(typeof TIMELINE_PARTS)[K]>;
 };
 type Timeline = TimelineParts & { density: Density };
-type TimelinePatch = Density | ({ density?: Density } & Partial<TimelineParts>);
+type TimelinePatch =
+  | Density
+  | Ref
+  | ({ density?: Density | Ref } & {
+      -readonly [K in keyof typeof TIMELINE_PARTS]?: PatchOf<(typeof TIMELINE_PARTS)[K]>;
+    });
+/** The setting level's parts: a level for each moment. */
+const LEVEL_PARTS = parts(
+  {
+    steps: choice(LEVELS, {
+      label: 'The steps of a test may reach',
+      default: 'isolated',
+      about:
+        "The steps of a test. A browser step finds and reads in the frame, which is read from outside, and acts through Playwright, whose checks before input run in its isolated world, so browser steps need isolated, and below it each one fails, saying so; a step that runs a script in the page's own world (a dialog's own show or close, canvas text) needs page; a step of a desktop app needs outside.",
+      example: "level: 'page'",
+    }),
+    hardFailure: choice(LEVELS, {
+      label: 'After a hard failure, diagnosis may reach',
+      default: 'anything',
+      about:
+        "Diagnosis after a hard failure (the test has stopped): anything by default; the page kept as a frame and the composite are read from outside, the failing element's listeners need anything.",
+      example: "level: { hardFailure: 'outside' }",
+    }),
+    softFailure: choice(LEVELS, {
+      label: 'After a soft failure, diagnosis may reach',
+      default: 'outside',
+      about:
+        'Diagnosis after a soft failure (the test carries on, and the digging happens on the page kept at that moment): outside by default.',
+      example: "level: { softFailure: 'outside' }",
+    }),
+    agents: choice(LEVELS, {
+      label: 'The Workbench and agents may reach',
+      default: 'anything',
+      about:
+        "The Workbench's and agents' operations, each with its own level (ops lists them): anything by default.",
+      example: "level: { agents: 'page' }",
+      when: 'workbench',
+    }),
+  },
+  { env: true },
+);
+type LevelParts = ValueOf<typeof LEVEL_PARTS>;
 /** What an agent sees of a page after each step. */
 const GLANCE = parts({ lines: num({ label: 'Lines in all', default: 40, min: 5, wholeNumber: true }) });
 /** When a remote machine is benched. */
@@ -254,9 +351,10 @@ export function onCheckServices(fn: (v: unknown, where: string) => void): void {
 export const SETTINGS = {
   launchName: {
     about:
-      "The run's name, recorded on the launch, every run record, the ledger, the dashboard and ReportPortal. Default: the project's folder name. One run: PLAYBLOCKS_LAUNCH_NAME.",
+      "The run's name, recorded on the launch, every run record, the ledger, the dashboard and ReportPortal. One run: PLAYBLOCKS_LAUNCH_NAME.",
     example: "launchName: 'nightly'",
-    runWide: true,
+    when: 'run',
+    unset: "the project's folder name is the run's",
     value: text({
       label: "The run's name (on every record, the ledger and the dashboard)",
       filled: true,
@@ -270,8 +368,9 @@ export const SETTINGS = {
     value: ms({ label: 'Pause between phrases (normal joiner), ms', default: 50 }),
   },
   waitTime: {
-    about: "How long a step waits for an element or a check before it fails (ms). Unset: Playwright's own.",
+    about: 'How long a step waits for an element or a check before it fails (ms).',
     example: 'waitTime: 10000',
+    unset: "Playwright's own wait applies",
     value: ms({ label: 'Wait time for elements and checks, ms' }),
   },
   humanMode: {
@@ -290,6 +389,7 @@ export const SETTINGS = {
     group: 'Logs and pictures',
     // One test keeps everything as it comes; several are light, as a regression is.
     workbench: (run) => (run.tests > 1 ? 'light' : 'dense'),
+    keepsOnly: true,
     value: shaped<{ density: Density } & Partial<TimelineParts>, TimelinePatch>()(
       either(
         [
@@ -312,6 +412,8 @@ export const SETTINGS = {
     about:
       'Settings held from this block down: a setting named here keeps the value it has here, whatever a block, a step or a layer below sets. Pins add up and are never taken off below. On the launch block (PLAYBLOCKS_PIN=timeline, or a JSON list) it holds a whole run, CI included. Run-wide settings and whenever rows are never pinned.',
     example: "pin: ['timeline']",
+    when: 'block',
+    noReference: 'it names settings, which are known before anything is filled',
     joinWith: (above: string[] | undefined, own: string | string[]) => [
       ...new Set([...(above ?? []), ...(Array.isArray(own) ? own : [own])]),
     ],
@@ -322,13 +424,13 @@ export const SETTINGS = {
         check: (v: string | string[], name: string, where: string) => {
           for (const k of Array.isArray(v) ? v : [v]) {
             const row = ROWS[k];
-            if (!row || row.rows || row.runWide || k === 'pin')
+            if (!row || row.rows || row.when === 'run' || k === 'pin')
               throw new PbError(
                 'E_INPUT',
                 `setting "${name}" in ${where} names "${k}", which is no setting a block can pin`,
                 {
                   candidates: Object.keys(ROWS).filter(
-                    (x) => !ROWS[x]!.rows && !ROWS[x]!.runWide && x !== 'pin',
+                    (x) => !ROWS[x]!.rows && ROWS[x]!.when !== 'run' && x !== 'pin',
                   ),
                 },
               );
@@ -383,45 +485,23 @@ export const SETTINGS = {
     group: 'Joiners and pauses',
     value: ms({ label: 'How long "accept the Dialog" waits for a desktop dialog, ms', default: 3000 }),
   },
-  intrusiveness: {
-    about: `How far PlayBlocks may reach into the app: the level, ${LEVELS.join(', ')} (least first). ${LEVELS.map((l) => `${l}: ${TAG_AXES.level.values[l]}`).join('; ')}. Every part of PlayBlocks says the level it needs; a part that needs more than the level in force fails and says so, and the level is never raised quietly. Set for four moments: the steps of a test, diagnosis after a hard failure, diagnosis after a soft failure (whose failures are noted, never failing the test), and agents and the Workbench. A run locked to the least level sets it on the master block. Each step's entry in the run record says the level it ran at.`,
-    example: "intrusiveness: { steps: 'isolated', softFailure: 'outside' }",
-    group: 'Intrusiveness and diagnosis',
-    value: parts({
-      steps: choice(LEVELS, {
-        label: 'The steps of a test may reach',
-        default: 'isolated',
-        about:
-          "The steps of a test. A browser step finds and reads in the frame, which is read from outside, and acts through Playwright, whose checks before input run in its isolated world, so browser steps need isolated, and below it each one fails, saying so; a step that runs a script in the page's own world (a dialog's own show or close, canvas text) needs page; a step of a desktop app needs outside.",
-        example: "intrusiveness: { steps: 'page' }",
+  level: {
+    about: `How far PlayBlocks may reach into the app: ${LEVELS.join(', ')} (least first). ${LEVELS.map((l) => `${l}: ${TAG_AXES.level.values[l]}`).join('; ')}. Every part of PlayBlocks says the level it needs; a part that needs more than the level in force fails and says so, and the level is never raised quietly. The word alone is what the steps of a test may reach. Or { steps, hardFailure, softFailure, agents }, a level for each of four moments: the steps of a test, diagnosis after a hard failure, diagnosis after a soft failure (whose failures are noted, never failing the test), and agents and the Workbench. A run on a live site that must stay outside everywhere writes level: { steps: 'outside', hardFailure: 'outside' } with pin: 'level' on the master block. Each step's entry in the run record says the level it ran at.`,
+    example: "level: 'page'",
+    group: 'Level and diagnosis',
+    value: shaped<LevelParts, Level | Ref | { [K in keyof LevelParts]?: LevelParts[K] | Ref }>()(
+      either([choice(LEVELS), LEVEL_PARTS], {
+        word: 'steps',
+        default: LEVEL_PARTS.default,
+        says: `${LEVELS.slice(0, -1).join(', ')} or ${LEVELS.at(-1)} (or { ${Object.keys(LEVEL_PARTS.parts!).join(', ')} })`,
       }),
-      hardFailure: choice(LEVELS, {
-        label: 'After a hard failure, diagnosis may reach',
-        default: 'anything',
-        about:
-          "Diagnosis after a hard failure (the test has stopped): anything by default; the page kept as a frame and the composite are read from outside, the failing element's listeners need anything.",
-        example: "intrusiveness: { hardFailure: 'outside' }",
-      }),
-      softFailure: choice(LEVELS, {
-        label: 'After a soft failure, diagnosis may reach',
-        default: 'outside',
-        about:
-          'Diagnosis after a soft failure (the test carries on, and the digging happens on the page kept at that moment): outside by default.',
-        example: "intrusiveness: { softFailure: 'outside' }",
-      }),
-      agents: choice(LEVELS, {
-        label: 'The Workbench and agents may reach',
-        default: 'anything',
-        about:
-          "The Workbench's and agents' operations, each with its own level (ops lists them): anything by default.",
-        example: "intrusiveness: { agents: 'page' }",
-      }),
-    }),
+    ),
   },
   glance: {
     about: `The glance: what an agent (over MCP or the command line) sees of the page with the reply of each step that changed it, as a person sees it at a glance: where it is, what shouts, what came or went, and the controls it can act on. { lines: ${GLANCE.default.lines} } is how many lines at most, or off. --profile '{"glance":"off"}' on a call and session.profile set it for that call or that session. A plain run reads nothing for it: the operation glance works it out for any step of a run from the pages the run kept.`,
     example: 'glance: { lines: 20 }',
-    group: 'Intrusiveness and diagnosis',
+    group: 'Level and diagnosis',
+    when: 'workbench',
     value: either([choice(['off']), GLANCE], {
       label: 'What an agent sees of the page after a step (lines at most, or off)',
       default: GLANCE.default,
@@ -430,9 +510,9 @@ export const SETTINGS = {
   },
   canvasText: {
     about:
-      "Find text a page draws on a canvas (a label on a chart): off by default. On, PlayBlocks notes each piece of text as the page draws it (it wraps the canvas's fillText, strokeText and clearRect in the page's own world, which the page can notice), from the block it is set on; the capture then shows each piece where it is drawn, so a step can find, read and click it. Text drawn before it was on is not known. It needs the level page (intrusiveness.steps) and is refused below it. Off, nothing of it enters the page.",
+      "Find text a page draws on a canvas (a label on a chart): off by default. On, PlayBlocks notes each piece of text as the page draws it (it wraps the canvas's fillText, strokeText and clearRect in the page's own world, which the page can notice), from the block it is set on; the capture then shows each piece where it is drawn, so a step can find, read and click it. Text drawn before it was on is not known. It needs the level page (level.steps) and is refused below it. Off, nothing of it enters the page.",
     example: 'canvasText: true',
-    group: 'Intrusiveness and diagnosis',
+    group: 'Level and diagnosis',
     value: flag({
       label: 'Find text drawn on a canvas (wraps the drawing calls in the page)',
       default: false,
@@ -442,7 +522,7 @@ export const SETTINGS = {
     about:
       "Hide the values of secret-looking fields in the runner's files about a failure (its error-context.md): off by default; the pages PlayBlocks keeps, and the record's copy of that file, never hold a password, card number or one-time code. Which fields count is defined in profiles: a profile's secretFields list ({ type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }) on top of PlayBlocks' own (password, card, one-time code, named secret). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden.",
     example: 'hideSecrets: true',
-    group: 'Intrusiveness and diagnosis',
+    group: 'Level and diagnosis',
     value: flag({
       label: 'Hide secret-looking fields (passwords, card numbers, codes) in failure files',
       default: false,
@@ -452,7 +532,8 @@ export const SETTINGS = {
     about:
       'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
     example: "audit: { categories: ['accessibility'] }",
-    group: 'Intrusiveness and diagnosis',
+    group: 'Level and diagnosis',
+    when: 'block',
     value: either(
       [
         choice(['on', 'off']),
@@ -519,7 +600,8 @@ export const SETTINGS = {
       'Proxies and certificates: { proxies: { name: { url, noProxy, username, passwordVar } | "system" }, certificates: { name: { file } | { subject } | { fingerprint } | "system" }, proxy: name, certificate: name, strict, downloadHost }. "system" (the machine\'s own settings) is the default entry of each map; strict uses only named entries. PlayBlocks passes the chosen entries to programs it starts (HTTPS_PROXY, NO_PROXY, NODE_EXTRA_CA_CERTS, PLAYWRIGHT_DOWNLOAD_HOST). `playblocks network doctor` checks them.',
     example: "network: { proxies: { office: { url: 'http://proxy.example.com:8080' } }, proxy: 'office' }",
     group: 'Network and certificates',
-    value: shaped<NetworkSettings, Partial<NetworkSettings>>()(
+    when: 'start',
+    value: shaped<NetworkSettings, Partial<Omit<NetworkSettings, 'strict'>> & { strict?: boolean | Ref }>()(
       parts(
         {
           proxies: named(any<unknown>('a proxy entry')()),
@@ -556,7 +638,7 @@ export const SETTINGS = {
       'Health checks by name: { check: network | browsers | versions | machines } (built in), { url, status }, { call: a service call }, or { step: a sentence } (below the master block); onFail: warn (default) or stop; at: start, launch (default), end (the master block only); ifSignals: { signal: count } (end checks run only when the run saw that many); about. Name: off switches an inherited one off. On the master block checks run before anything resolves (start), after the launch settings apply (launch) and when the run ends (end); on a test, flow or step, before its first step, once per test.',
     example: "health: { api: { url: 'https://api.example.com/health', status: 200 } }",
     group: 'Health checks',
-    runWide: true,
+    when: 'run',
     value: named(
       parts(
         {
@@ -564,11 +646,11 @@ export const SETTINGS = {
           url: text(),
           status: num(),
           call: text(),
-          step: text(),
+          step: text({ asWritten: true }),
           onFail: choice(['warn', 'stop'], { label: 'on failure' }),
           at: list(choice(['start', 'launch', 'end'])),
           ifSignals: unset(named(num(), { whole: true })),
-          about: text(),
+          about: text({ asWritten: true }),
         },
         { check: oneHealthKind },
       ),
@@ -586,9 +668,11 @@ export const SETTINGS = {
   },
   runOn: {
     about:
-      'Where browsers and apps under this block run: a machine\'s name, or a requirement such as "Windows 11 with Edge" or "tag:finance" (the least busy matching machine); "here" or unset: this computer. Browsers take the value in force when a worker starts (master block, launch, PLAYBLOCKS_RUN_ON); apps, the value when they open.',
+      'Where browsers and apps under this block run: a machine\'s name, or a requirement such as "Windows 11 with Edge" or "tag:finance" (the least busy matching machine); "here": this computer. Browsers take the value in force when a worker starts (master block, launch, PLAYBLOCKS_RUN_ON); apps, the value when they open.',
     example: "runOn: 'Windows 11 with Edge'",
     group: 'Remote machines',
+    when: 'start',
+    unset: 'browsers and apps run on this computer',
     value: text({
       label: 'Run browsers and apps on (a machine, or "Windows 11 with Edge")',
       says: 'a machine\'s name or a requirement ("Windows 11 with Edge")',
@@ -599,6 +683,7 @@ export const SETTINGS = {
       "This test or flow controls a machine's desktop: its lease is taken when the test starts. Tests whose own steps open or use an app are marked by the scan without it; a desktop step reached on a machine with nothing reserved fails at once and says to set this.",
     example: 'desktop: true',
     group: 'Remote machines',
+    when: 'start',
     value: flag({ label: "This block controls a machine's desktop (reserve it)", default: false }),
   },
   priority: {
@@ -606,6 +691,7 @@ export const SETTINGS = {
       "A number on a test's top block, inherited: among tests waiting for a machine's slot or desktop, higher starts first (0 by default; a test can also say test('...', { annotation: { type: 'priority', description: '5' } }, ...)).",
     example: 'priority: 5',
     group: 'Remote machines',
+    when: 'start',
     value: num({
       label: 'Priority among tests waiting for a machine (higher first)',
       default: 0,
@@ -616,6 +702,7 @@ export const SETTINGS = {
     about: 'Take every slot of the machine for this test (nothing else runs there meanwhile).',
     example: 'exclusive: true',
     group: 'Remote machines',
+    when: 'start',
     value: flag({ label: 'Take every slot of the machine', default: false }),
   },
   desktopLease: {
@@ -623,6 +710,7 @@ export const SETTINGS = {
       'The desktop lease on a machine: { expires: 3600000 (ms without a desktop step before it lapses), maxWait: 600000 (ms a conflict waits, with a warning, before it fails naming the holder), mode: auto | force (take it over) | ignore (do not ask) }.',
     example: 'desktopLease: { maxWait: 120000 }',
     group: 'Remote machines',
+    when: 'start',
     value: parts({
       mode: choice(['auto', 'force', 'ignore'], {
         label: 'Desktop lease',
@@ -651,7 +739,7 @@ export const SETTINGS = {
     about: `Benching: { after: ${BENCH.default.after} (machine problems in a row: failed connections, browsers that do not start, hung desktop steps; not ordinary test failures), timeoutsAcross: ${BENCH.default.timeoutsAcross} (plain timeouts count only when that many different tests time out in a row there) } or off. A benched machine takes no new tests until put back on the Machines page.`,
     example: 'bench: { after: 5 }',
     group: 'Remote machines',
-    runWide: true,
+    when: 'run',
     value: either([choice(['off']), BENCH], {
       default: BENCH.default,
       says: 'off or { after, timeoutsAcross }',
@@ -705,6 +793,7 @@ export const SETTINGS = {
       'How the Workbench guides a person on a desktop app: chat window (default: the separate chat window) or overlay (highlights, arrows, labels and question cards drawn over the app in a see-through, always-on-top window that lets clicks through and never takes the focus; best on a still window, since a moving app can leave it lagging, and an app running as administrator may sit above it). An agent may choose per session (guide.mode).',
     example: "desktopGuide: 'overlay'",
     group: 'Advanced',
+    when: 'workbench',
     value: choice(['chat window', 'overlay'], {
       label: 'How a person is guided on a desktop app',
       default: 'chat window',
@@ -714,6 +803,7 @@ export const SETTINGS = {
     about: `{ passed: later (passed tests are scanned by \`playblocks signals scan\`) | end (${SIGNAL_SCAN_DEFAULTS.passed} by default), budgetMs: ${SIGNAL_SCAN_DEFAULTS.budgetMs} (per failed test; past it, what was not checked is said) }.`,
     example: "signalScan: { passed: 'end', budgetMs: 5000 }",
     group: 'Logs and pictures',
+    when: 'end',
     value: parts({
       passed: choice(['later', 'end'], {
         label: 'Scan passed tests for signals',
@@ -730,6 +820,7 @@ export const SETTINGS = {
       "The profile in force: a folder under profiles/ (its element types, verbs by variant, flows and settings), with the folders and built-in profiles it includes (its settings block profiles/<Name>/profile.ts: includes, ordered, winners). The order: PlayBlocks' default profile, the project's default profile (profiles/default/), the loaded profile (built-in profiles too), profiles nested in it, the project's edits; two includes defining one type fail until the profile's settings block settles it. Empty: none.",
     example: "profile: 'Pega/Claims'",
     group: 'Element types',
+    when: 'reading',
     value: text({
       label: 'The profile in force (a folder under profiles/)',
       default: '',
@@ -750,10 +841,12 @@ export const SETTINGS = {
     about: `Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: ${VISUAL_DEFAULTS.noiseCells} (changed groups of at most this many touching cells dropped as noise; 0: none), cellBrightness: ${VISUAL_DEFAULTS.cellBrightness} and cellColour: ${VISUAL_DEFAULTS.cellColour} (how different a cell must be to count as changed), score: ${VISUAL_DEFAULTS.score} (score each step picture; with timeline.keepPictures off, each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.`,
     example: 'visual: { bigChange: 0.3, ignore: [[0, 0, 200, 40]] }',
     group: 'Logs and pictures',
+    when: 'end',
     value: parts({
       score: flag({
         label: 'Score each step picture (how much changed, where, its hash)',
         default: VISUAL_DEFAULTS.score,
+        when: 'needed',
       }),
       noiseCells: num({
         label: 'Ignore changes of at most this many cells (0: none)',
@@ -802,10 +895,10 @@ export const SETTINGS = {
   },
   publish: {
     about:
-      'Run-wide (the root profile or the launch block only): when the run ends, its results are added to a shared dashboard: pages:owner/repo (GitHub Pages) or folder:path. Or { to, token }: token names the environment variable holding the GitHub token (GITHUB_TOKEN in GitHub Actions). Off by default, never a default target; each publish adds to what is there and never replaces it.',
+      'When the run ends, its results are added to a shared dashboard: pages:owner/repo (GitHub Pages) or folder:path. Or { to, token }: token names the environment variable holding the GitHub token (GITHUB_TOKEN in GitHub Actions). Off by default, never a default target; each publish adds to what is there and never replaces it.',
     example: "publish: 'pages:acme/test-results'",
     group: 'Results',
-    runWide: true,
+    when: 'run',
     value: either(
       [
         choice(['off']),
@@ -824,11 +917,12 @@ export const SETTINGS = {
   },
   localDashboard: {
     about:
-      'Run-wide (the root profile or the launch block only). Rebuild the local dashboard from the run records when the run ends. On for runs started from the Workbench (not in a sandbox); a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. The records themselves are always kept.',
+      'Rebuild the local dashboard from the run records when the run ends. On for runs started from the Workbench (not in a sandbox); a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. The records themselves are always kept.',
     example: 'localDashboard: true',
     group: 'Results',
-    runWide: true,
     workbench: (run) => (run.sandbox ? undefined : true),
+    when: 'run',
+    keepsOnly: true,
     value: flag({ label: 'Rebuild the local dashboard when the run ends', default: false }),
   },
   composite: {
@@ -855,7 +949,7 @@ export const SETTINGS = {
       'Steps scroll what they act on and check into view (on, the default). Off: acting on something out of view fails, and "visible" means in the viewport now ("displayed" still means rendered).',
     example: 'autoScroll: false',
     group: 'Reveal',
-    value: flag({ label: 'Steps scroll what they act on into view' }),
+    value: flag({ label: 'Steps scroll what they act on into view', default: true }),
   },
   whenever: {
     about:
@@ -877,9 +971,10 @@ export const SETTINGS = {
   },
   cleanUp: {
     about:
-      'Run-wide (the root profile only): keeping runs. Local run records older than days go, oldest first, and past size together the oldest go first; on lists the moments that clean (run, workbench, dashboard, ledger; all four by default). Pinned runs, the newest launch and the running one are always kept; 3 days and 2GB by default.',
+      'Keeping runs: local run records older than days go, oldest first, and past size together the oldest go first; on lists the moments that clean (run, workbench, dashboard, ledger; all four by default). Pinned runs, the newest launch and the running one are always kept.',
     example: "cleanUp: { days: 30, size: '5GB', on: ['run', 'workbench'] }",
-    runWide: true,
+    when: 'run',
+    unset: 'runs older than 3 days go, and the oldest past 2GB',
     value: unset(parts({ days: num(), size: either([text(), num()]), on: list(text()) }, { open: true })),
   },
   signals: {
@@ -887,11 +982,12 @@ export const SETTINGS = {
       "Signals to flag, by name: { about, level: info | warn | error, on: { text: ['\"Exact\"', \"'any case'\", '/regex/'], image: { builtin | file, likeness }, blank: 0.99995, log: { source, level, status: '>=500', text } }, where }. PlayBlocks' own are on (page-not-found, something-went-wrong, server-5xx, ...). What a signal is is defined in a profile (the root profile or a named one); any block switches one off for itself with name: 'off'. Signals never change what a test does.",
     example:
       "signals: { 'out-of-stock': { about: 'The shop ran out', level: 'warn', on: { text: ['\"Out of stock\"'] } } }",
+    when: 'end',
     value: named(
       shaped<SignalDef>()(
         parts(
           { on: any<SignalDef['on']>('{ text | image | blank | log }')({ check: signalOn, required: true }) },
-          { open: true },
+          { open: true, asWritten: true },
         ),
       ),
       { off: true },
@@ -901,6 +997,7 @@ export const SETTINGS = {
     about:
       "Stream results live to ReportPortal (the official agent, @reportportal/agent-js-playwright, installed by the project): off (default) or { endpoint, project, apiKeySecret (the name of the secret holding the API key, default reportPortalApiKey; the key itself is never written in settings), launch (default: launchName), pictures: failure (default: the failure's picture, and the step before it when the two differ) | failureOnly | every | none, includeTestSteps (default true), and any other agent option (attributes, description, mode, rerun, rerunOf, ...) }. Each distinct picture is sent once per launch; a repeat is a line saying which step showed it first. One part at a time from the environment: PLAYBLOCKS_REPORT_PORTAL_ENDPOINT, ..._PROJECT, ..._PICTURES.",
     example: "reportPortal: { endpoint: 'https://rp.example.com/api/v1', project: 'shop' }",
+    when: 'end',
     value: either(
       [
         choice(['off']),
@@ -947,8 +1044,12 @@ export const SETTINGS = {
     about:
       "Only on a block's own unnamed profile: words it adds, takes out or gives a meaning to for the steps inside it, in the shape of a grammar.json ({ words, remove, meanings, templates, kinds }). The grammar is proved with the profiles in force before a step inside reads (a change that makes a line read two ways fails at once), and the spec check reads each step with the blocks around it. A named profile's words live in its grammar.json, the project's in grammar.json at its root.",
     example: "grammar: { words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] }",
+    when: 'reading',
     value: layers(
-      any<Record<string, unknown>>(`a grammar: { ${PROJECT_PARTS.join(', ')} }`)({ check: grammarParts }),
+      any<Record<string, unknown>>(`a grammar: { ${PROJECT_PARTS.join(', ')} }`)({
+        check: grammarParts,
+        asWritten: true,
+      }),
     ),
   },
   serviceValues: {
@@ -970,16 +1071,18 @@ export const SETTINGS = {
   },
   dateOrder: {
     about:
-      'How a date written with the day and month either way round reads (03/04/2026): month-first or day-first. Unset, such a date is not read (a date whose day is over 12, 25/12/2026, and "2026-03-04" always read). A locale profile sets it.',
+      'How a date written with the day and month either way round reads (03/04/2026): month-first or day-first. A date whose day is over 12 (25/12/2026) and "2026-03-04" always read. A locale profile sets it.',
     example: "dateOrder: 'day-first'",
     group: 'Masking and values',
+    unset: 'a date with the day and month either way round is not read',
     value: choice(['month-first', 'day-first'], { label: 'How 03/04/2026 reads' }),
   },
   decimalMark: {
     about:
-      "The decimal mark numbers and money are written with: '.' (1,234.50) or ',' (1.234,50). Unset, a number with both marks or one mark used twice still reads, and 1,234 alone is not read. A locale profile sets it.",
+      "The decimal mark numbers and money are written with: '.' (1,234.50) or ',' (1.234,50). A number with both marks or one mark used twice reads without it. A locale profile sets it.",
     example: "decimalMark: ','",
     group: 'Masking and values',
+    unset: 'a number that reads two ways (1,234) is not read',
     value: choice(['.', ','], { label: 'The decimal mark numbers are written with' }),
   },
   currencySigns: {
@@ -1021,7 +1124,7 @@ export const SETTINGS = {
     about:
       'Remote machines by name: { address, port (4460), fingerprint (the machine\'s certificate, pinned), tls: system (an organisation certificate), relay (host:port when the machine dials out), tags, min (its least share of tests), proxy, notes, off }. A block adds or replaces entries by name; "off" removes one. Edited on the Machines page.',
     example: "machines: { lab1: { address: 'lab1.example.com', tags: ['windows'] } }",
-    runWide: true,
+    when: 'run',
     value: named(
       parts({
         address: text(),
@@ -1066,8 +1169,12 @@ export type Settings = Flat<
     -readonly [K in keyof Table as Set<K> extends true ? never : K]?: ValueOf<Table[K]['value']>;
   }
 >;
-/** Part of the settings, as a project, test, flow, block or step sets them. */
-export type SettingsPatch = { -readonly [K in keyof Table]?: PatchOf<Table[K]['value']> };
+/** Why a row's value is never a reference, as the row says it: its type takes none then. */
+type Takes<R, P> = R extends { when: 'run' | 'reading' } | { noReference: string } ? Written<P> : P;
+/** A value without the references its kind would take. */
+type Written<P> = P extends Ref ? never : P extends object ? { [K in keyof P]: Written<P[K]> } : P;
+/** Part of the settings, as a project, test, flow, block or step sets them: a value may be a reference. */
+export type SettingsPatch = { -readonly [K in keyof Table]?: Takes<Table[K], PatchOf<Table[K]['value']>> };
 
 /** The shapes other modules name, each read from its row. */
 export type HealthItem = Exclude<Settings['health'][string], 'off'>;
@@ -1102,11 +1209,63 @@ export function workbenchDefaults(run: WorkbenchRun): SettingsPatch {
   );
 }
 
-/** The run-wide settings' keys. */
-export const runWide = (): string[] => Object.keys(ROWS).filter((k) => ROWS[k]!.runWide);
+/** The part of a setting a dotted key names (`visibility.opacity`), its row and the kind of its value. */
+function rowAt(key: string): { row: Row; kind: Kind; when: When } | undefined {
+  const [top, ...path] = key.split('.');
+  const row = ROWS[top!];
+  if (!row || row.rows) return undefined;
+  let kind = row.value;
+  let when = row.when ?? 'needed';
+  for (const p of path) {
+    // What only its own check knows holds what it holds.
+    const inner: Kind | undefined = kind.kind === 'any' ? kind : (kind.of ?? partsOf(kind)[p]);
+    if (!inner) return undefined;
+    kind = inner;
+    when = kind.when ?? when;
+  }
+  return { row, kind, when };
+}
 
-/** Check a settings map: known keys, each value of its row's kind. */
-export function checkSettings(p: unknown, where: string): SettingsPatch {
+/** Every setting's key (the whenever rows a block carries beside its settings are none). */
+export const settingKeys = (): string[] => Object.keys(ROWS).filter((k) => !ROWS[k]!.rows);
+
+/** An unknown setting: the name closest to it, and the names it could have been. */
+function unknownSetting(key: string, where?: string): PbError {
+  const above = key.split('.').slice(0, -1).join('.');
+  const at = above ? rowAt(above) : undefined;
+  const names = at ? Object.keys(partsOf(at.kind)).map((p) => `${above}.${p}`) : settingKeys();
+  const close = names.map((n) => ({ n, d: editDistance(key, n) })).sort((x, y) => x.d - y.d)[0];
+  const meant = close && close.d <= 2 ? `; did you mean "${close.n}"?` : '';
+  return new PbError('E_INPUT', `unknown setting "${key}"${where ? ` in ${where}` : ''}${meant}`, {
+    candidates: names,
+  });
+}
+
+/**
+ * Why a setting, or a part of one (`level.agents`), is not given in a way: on a `block` below the root
+ * profile, changed by a `line`, given by a `reference`, or read by a step (`read`). Undefined: it may
+ * be. The one rule, over when the row says it is read; whoever offers or takes a setting asks it.
+ */
+export function refusal(key: string, way: 'block' | 'line' | 'reference' | 'read'): string | undefined {
+  const at = rowAt(key);
+  if (!at) return unknownSetting(key).message;
+  if (way === 'read')
+    return at.row.keepsOnly
+      ? 'it changes only what is kept for after the run, so a test never depends on it'
+      : undefined;
+  if (way === 'reference' && at.row.noReference) return at.row.noReference;
+  return WHEN[at.when][way];
+}
+
+/** The settings not given in a way (`refusal`). */
+export const refused = (way: 'block' | 'line' | 'reference' | 'read'): string[] =>
+  settingKeys().filter((k) => refusal(k, way));
+
+/**
+ * Check a settings map: known keys, each value of its row's kind. A reference is taken where the
+ * setting takes one, unless the map holds none at all (`refs`: why, or that they are filled).
+ */
+export function checkSettings(p: unknown, where: string, refs: References = {}): SettingsPatch {
   if (p === null || typeof p !== 'object' || Array.isArray(p))
     throw new PbError('E_INPUT', `settings in ${where} must be a map`);
   for (const [k, v] of Object.entries(p)) {
@@ -1120,13 +1279,42 @@ export function checkSettings(p: unknown, where: string): SettingsPatch {
             "this may be because a hook or trigger is written as a setting: write a whenever line (whenever a phrase ends, take a screenshot), or switch a named one off with whenever: { screenshot: 'off' }",
         },
       );
-    if (!row)
-      throw new PbError('E_INPUT', `unknown setting "${k}" in ${where}`, {
-        candidates: Object.keys(ROWS).filter((x) => !ROWS[x]!.rows),
-      });
-    checkValue(row.value, v, k, where);
+    if (!row) throw unknownSetting(k, where);
+    checkValue(
+      row.value,
+      v,
+      k,
+      where,
+      refs.filled ? refs : { refused: refs.refused ?? refusal(k, 'reference') },
+    );
   }
   return p as SettingsPatch;
+}
+
+/** Fill the references in a settings map, and say what each piece was given by, under its path. */
+export function fillSettings(
+  p: SettingsPatch,
+  where: string,
+  cwd?: string,
+): { patch: SettingsPatch; by: Record<string, string>; problems: { key: string; error: unknown }[] } {
+  const patch: Record<string, unknown> = {};
+  const by: Record<string, string> = {};
+  const problems: { key: string; error: unknown }[] = [];
+  for (const [k, v] of Object.entries(p)) {
+    const row = ROWS[k];
+    if (!row || row.rows || !holdsReference(v)) {
+      patch[k] = v;
+      continue;
+    }
+    try {
+      const filled = fillValue(row.value, v, k, where, cwd);
+      patch[k] = filled.value;
+      Object.assign(by, filled.by);
+    } catch (error) {
+      problems.push({ key: k, error });
+    }
+  }
+  return { patch: patch as SettingsPatch, by, problems };
 }
 
 /**
@@ -1215,7 +1403,9 @@ export function panelRows(): [string, string, Field, string?][] {
   };
   for (const [k, row] of Object.entries(ROWS)) {
     add(k, row.value, row.value.label, row.group);
-    for (const [j, part] of Object.entries(partsOf(row.value))) add(`${k}.${j}`, part, part.label, row.group);
+    // The part a word alone stands for is the setting's own row, where it has one.
+    for (const [j, part] of Object.entries(partsOf(row.value)))
+      if (j !== row.value.word || !row.value.label) add(`${k}.${j}`, part, part.label, row.group);
     // The entries PlayBlocks ships, each drawn part by part.
     if (row.value.kind === 'named' && row.value.shipped && row.value.of?.kind === 'parts')
       for (const [name, label] of Object.entries(row.value.shipped))
@@ -1225,16 +1415,43 @@ export function panelRows(): [string, string, Field, string?][] {
   return out;
 }
 
+/** What a setting does, then what its row says of when it is read and of what holds while it is unset. */
+const saidOf = (about: string, when: When | undefined, unset?: string): string =>
+  [about, WHEN[when ?? 'needed'].says, unset && `Unset, ${unset}.`].filter(Boolean).join(' ');
+
 /** Every setting as the registry of definitions lists it, and each part that explains itself. */
 export function settingEntries(): { key: string; about: string; example: string }[] {
   const out: { key: string; about: string; example: string }[] = [];
   for (const [k, row] of Object.entries(ROWS)) {
     if (row.rows) continue;
-    out.push({ key: k, about: row.about, example: row.example });
+    out.push({ key: k, about: saidOf(row.about, row.when, row.unset), example: row.example });
     for (const [j, part] of Object.entries(partsOf(row.value)))
-      if (part.about) out.push({ key: `${k}.${j}`, about: part.about, example: part.example! });
+      if (part.about)
+        out.push({ key: `${k}.${j}`, about: saidOf(part.about, part.when), example: part.example! });
   }
   return out;
+}
+
+/**
+ * A setting's value as `{{settings: <key>}}` reads it, a part by its path. It throws for a name no
+ * setting has and for one no step reads; undefined: nothing sets it.
+ */
+export function valueAt(s: Settings, key: string): unknown {
+  if (!rowAt(key)) throw unknownSetting(key);
+  const no = refusal(key, 'read');
+  if (no) throw new PbError('E_INPUT', `the setting "${key}" is not read by a step: ${no}`);
+  return key
+    .split('.')
+    .reduce<unknown>(
+      (v, p) => (v !== null && typeof v === 'object' ? (v as Record<string, unknown>)[p] : undefined),
+      s,
+    );
+}
+
+/** What holds while nothing sets a setting, for a reference that reads it then. */
+export function unsetSays(key: string): string {
+  const unset = key.includes('.') ? undefined : ROWS[key]?.unset;
+  return `the setting "${key}" is not set here${unset ? `, so ${unset}` : ''}`;
 }
 
 /** The settings whose word alone stands for one part of their map (timeline: 'dense' is its density). */

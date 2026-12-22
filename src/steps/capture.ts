@@ -77,8 +77,8 @@ export function pageStamp(page: Page): Promise<FeedStamp | undefined> {
 
 /** What decides how a page is read, by the settings in force: a read under others is another one. */
 function readUnder(): string {
-  const { composite, visibility, canvasText, profile, intrusiveness } = currentSettings();
-  return JSON.stringify([composite, visibility, canvasText, profile, intrusiveness.steps]);
+  const { composite, visibility, canvasText, profile, level } = currentSettings();
+  return JSON.stringify([composite, visibility, canvasText, profile, level.steps]);
 }
 
 /** Pages whose feed already counts for their reads, or cannot at the level in force. */

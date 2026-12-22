@@ -205,8 +205,8 @@ test('one rule for every level: a part that needs more than the level in force i
     (e: PbError) =>
       e.code === 'E_LEVEL' &&
       e.message ===
-        '"click the "Go" Button" needs the level page, and the level in force here is isolated (intrusiveness.steps, from master)' &&
-      /intrusiveness: \{ steps: 'page' \}/.test(e.possibleCause ?? ''),
+        '"click the "Go" Button" needs the level page, and the level in force here is isolated (level.steps, from master)' &&
+      /says so: level: 'page'$/.test(e.possibleCause ?? ''),
   );
   // Agents: the calls of a process run at the level its gate gives.
   const r = new Registry().add(
@@ -225,7 +225,7 @@ test('one rule for every level: a part that needs more than the level in force i
     assert.equal(env.err?.code, 'E_LEVEL');
     assert.match(
       env.err!.msg,
-      /"live\.poke" needs the level anything, and the level in force here is page \(intrusiveness\.agents/,
+      /"live\.poke" needs the level anything, and the level in force here is page \(level\.agents/,
     );
   } finally {
     gateLevels(() => undefined);

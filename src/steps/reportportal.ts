@@ -29,7 +29,7 @@ import {
 import { addSecret, readSecret } from '../template/index.ts';
 import { RP_PICTURES_ANNOTATION } from './rpannotation.ts';
 import { rootOf } from './runsetup.ts';
-import { launchNameOf, type ReportPortalSetting, runSettings } from '../settings/index.ts';
+import { launchNameOf, neededSetting, type ReportPortalSetting, runSettings } from '../settings/index.ts';
 
 const RP_AGENT = '@reportportal/agent-js-playwright';
 const RP_KEY_SECRET = 'reportPortalApiKey';
@@ -122,9 +122,10 @@ export default class ReportPortalBlock implements Reporter {
     let rp: ReportPortalSetting;
     let launchName: string;
     try {
-      const s = runSettings(root, 'launch');
-      if (s.reportPortal === 'off') return;
-      rp = s.reportPortal;
+      const set = neededSetting('reportPortal', root);
+      if (set === 'off') return;
+      rp = set;
+      const s = runSettings(root);
       launchName = process.env.PLAYBLOCKS_LAUNCH_NAME ?? launchNameOf(root, s);
       this.#policy = new PicturePolicy(rp.pictures ?? 'failure', s.visual);
     } catch (e) {

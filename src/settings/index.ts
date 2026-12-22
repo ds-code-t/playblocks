@@ -14,10 +14,12 @@ export {
 export {
   currentSettings,
   envLayer,
+  FROM_OUTSIDE,
   LAUNCH_ENV,
   launchNameOf,
   launchRows,
   masterSettings,
+  neededSetting,
   ownSettings,
   PROFILE_PARTS,
   profile,
@@ -30,9 +32,10 @@ export {
   onBlockProfile,
   settingsWithSources,
   splitProfile,
+  startProfile,
+  startSettings,
   takeRows,
   triggersInForce,
-  useProfile,
   writeMasterSettings,
 } from './settings.ts';
 export {
@@ -49,7 +52,7 @@ export {
   type PublishSetting,
   panelRows,
   type ReportPortalSetting,
-  runWide,
+  refused,
   SETTINGS_DEFAULTS,
   type Settings,
   type SettingsPatch,

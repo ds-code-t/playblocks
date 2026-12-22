@@ -6,7 +6,7 @@ export const ERROR_CODES = {
   E_AMBIGUOUS: { retry: false, msg: 'more than one match' },
   E_STALE_REF: { retry: true, msg: 'reference is stale; take a new snapshot' },
   E_TIER: { retry: false, msg: 'operation or mode not allowed on this surface' },
-  // A part needs more than the level in force (the setting intrusiveness): never raised quietly.
+  // A part needs more than the level in force (the setting level): never raised quietly.
   E_LEVEL: { retry: false, msg: 'needs a higher level than the one in force' },
   E_TIMEOUT: { retry: true, msg: 'timed out' },
   E_STATE: { retry: false, msg: 'not valid in the current state' },

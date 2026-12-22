@@ -1326,7 +1326,9 @@ window.pbBlocks = (() => {
       const row = this.getInput('ROW');
       const set = (v) => (onSet?.(key, v), v);
       let f;
-      if (typeof value === 'boolean' || kind === 'boolean')
+      // A value given by a reference is its text, whatever the setting takes.
+      if (window.pbRef?.hasReference(value)) f = new B.FieldTextInput(value, (x) => (set(x), x));
+      else if (typeof value === 'boolean' || kind === 'boolean')
         f = new B.FieldCheckbox(value ? 'TRUE' : 'FALSE', (x) => (set(x === 'TRUE'), x));
       else if (typeof value === 'number' || kind === 'number')
         f = new B.FieldNumber(

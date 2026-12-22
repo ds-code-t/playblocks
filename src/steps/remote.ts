@@ -39,7 +39,7 @@ import {
   fingerprintOf,
 } from '../remote/index.ts';
 import { defineBuiltIn } from '../template/index.ts';
-import { currentSettings, type MachineSetting, runSettings } from '../settings/index.ts';
+import { currentSettings, type MachineSetting, neededSetting, runSettings } from '../settings/index.ts';
 import { registerHealthCheck } from './health.ts';
 import { playblocksVersion } from '../remote/index.ts';
 
@@ -314,8 +314,9 @@ export async function remoteConnectOptions(
   launchOptions: Record<string, unknown>,
   browserType: { connect(ws: string, o: Record<string, unknown>): Promise<{ close(): Promise<void> }> },
 ): Promise<{ wsEndpoint: string; exposeNetwork: string; headers?: Record<string, string> } | undefined> {
-  // A worker starts outside any test: the master block and the launch say where its browsers run.
-  const entry = await chooseMachine(currentSettings().runOn ?? runSettings().runOn);
+  // A worker starts outside any test: the master block and the launch say where its browsers run. One
+  // whose reference cannot be filled stops it: the browser would open here, and nothing would say so.
+  const entry = await chooseMachine(neededSetting('runOn'));
   if (!entry || localEntry()) return undefined;
   const c = await clientFor(entry);
   const port = await c.tunnel('playwright');

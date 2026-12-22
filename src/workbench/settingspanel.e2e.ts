@@ -143,7 +143,7 @@ test('the settings panel: project and block settings, inherited values and their
   assert.match(logRow, /timeline\.logDepth/);
   assert.match(logRow, /normal, deep/);
   await page.$eval(
-    'details[data-group="Intrusiveness and diagnosis"]',
+    'details[data-group="Level and diagnosis"]',
     (d) => ((d as HTMLDetailsElement).open = true),
   );
   await page.selectOption('[data-setting="audit"]', 'on');
@@ -165,6 +165,71 @@ test('the settings panel: project and block settings, inherited values and their
     out2,
     /profile: \{ stepPause: 20, audit: \{ categories: \['performance', 'accessibility', 'best-practices'\], snapshot: false \}, timeline: \{ density: 'onFailure', diagnosis: 'full' \} \}/,
   );
+});
+
+test('a setting given by a reference: any row that takes one, shown as it is written; the level alone is a word', async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'p.spec.ts': SPEC.replace('stepPause: 20', "stepPause: '{{pace}}', canvasText: '{{shop.canvas}}'"),
+    'profiles/default/profile.ts': "export default profile({ dialogWait: '{{shop.slow}}' });\n",
+  });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="p.spec.ts"]');
+  await page.waitForSelector('body[data-opened="p.spec.ts"]');
+  const open = async () => {
+    await run(page, `window.pbEditSettings(${first('pb_log')});`);
+    await page.waitForSelector('#settings-dialog[open]');
+    await page.$$eval('#settings-body details', (all) =>
+      all.forEach((d) => {
+        (d as HTMLDetailsElement).open = true;
+      }),
+    );
+  };
+  const shut = async () => {
+    await page.click('#settings-ok');
+    await page.waitForFunction(() => !document.querySelector('#settings-dialog')!.hasAttribute('open'));
+  };
+  await open();
+  // A number's row and a switch's show the reference they hold.
+  assert.equal(await page.inputValue('[data-setting="stepPause"]'), '{{pace}}');
+  assert.equal(await page.inputValue('[data-setting="canvasText"]'), '{{shop.canvas}}');
+  assert.equal(
+    await page.getAttribute('[data-setting="dialogWait"]', 'placeholder'),
+    '{{shop.slow}} (master)',
+  );
+  // Any row that takes one is given by a reference, and by its value again.
+  await page.click('[data-reference-switch="waitTime"]');
+  await page.fill('[data-setting="waitTime"]', '{{shop.wait}}');
+  await page.click('[data-reference-switch="canvasText"]');
+  await page.selectOption('[data-setting="canvasText"]', 'on');
+  await page.selectOption('[data-setting="level.steps"]', 'page');
+  // What decides how lines read takes none.
+  assert.equal(await page.locator('[data-reference-switch="timeline"]').count(), 1);
+  assert.equal(await page.locator('[data-reference-switch^="pin"]').count(), 0);
+  await shut();
+  await page.click('#save');
+  await page.waitForFunction(() =>
+    /^Saved p\.spec\.ts/.test(document.querySelector('#status')!.textContent ?? ''),
+  );
+  assert.match(
+    readFileSync(join(dir, 'p.spec.ts'), 'utf8'),
+    /profile: \{ stepPause: '\{\{pace\}\}', waitTime: '\{\{shop\.wait\}\}', canvasText: true, level: 'page' \}/,
+  );
+  await open();
+  assert.equal(await page.inputValue('[data-setting="level.steps"]'), 'page');
+  assert.equal(await page.inputValue('[data-setting="waitTime"]'), '{{shop.wait}}');
+  await shut();
+  // The project's: a run-wide setting takes none, since the run reads it outside every test.
+  await clickMoved(page, '#settings');
+  await page.waitForSelector('#settings-dialog[open]');
+  assert.equal(await page.inputValue('[data-setting="dialogWait"]'), '{{shop.slow}}');
+  assert.equal(await page.locator('[data-reference-switch="localDashboard"]').count(), 0);
+  assert.equal(await page.locator('[data-setting="localDashboard"]').count(), 1);
 });
 
 test("run-wide settings are the project's only: a block's settings do not offer them", async (t) => {

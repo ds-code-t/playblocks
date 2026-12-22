@@ -2,6 +2,10 @@
 // value as one of these kinds; the settings type, the default, the check, how a block's value joins
 // the one above, the environment's reading of a variable and the panel's field are all read from it.
 import { PbError } from '../registry/index.ts';
+import { hasReference } from '../template/index.ts';
+
+/** A value given by a reference, as a block writes it: `'{{slow}}'` where a number stands. */
+export type Ref = `{{${string}}}`;
 
 /**
  * How a block's value joins the one above it: `replace` (the block's value stands alone), `parts`
@@ -30,7 +34,17 @@ interface Facts<T> {
   required?: true;
   /** A further check of a value of the right kind: it throws what is wrong. */
   check?: (v: never, name: string, where: string) => void;
+  /** A part read at another time than its setting is (the row's `when`). */
+  when?: When;
+  /**
+   * What is in it stays as it is written: a definition, or a line that fills its own references when
+   * it runs. A reference anywhere else in a setting is filled when the setting's block starts.
+   */
+  asWritten?: true;
 }
+
+/** When a setting is read; none given: each time it is needed. What each means is in the table. */
+export type When = 'needed' | 'start' | 'end' | 'block' | 'reading' | 'run' | 'workbench';
 
 /**
  * One kind of value. `T` is the value in force and `P` the value as a block writes it (a part of
@@ -46,6 +60,8 @@ export interface Kind<T = unknown, P = T> extends Facts<T> {
   above?: number;
   below?: number;
   decimal?: true;
+  /** number: the kind of value a reference's text is read as; none: a number (`10 seconds` is a duration). */
+  reads?: 'duration';
   /** text: what it must match; `filled`: never empty. */
   match?: RegExp;
   filled?: true;
@@ -101,12 +117,13 @@ export function num<
       : o?.wholeNumber
         ? `a whole number${o.min !== undefined ? ` of ${o.min} or more` : ''}`
         : `a number${o?.min !== undefined ? ` of ${o.min} or more` : ''}`;
-  return make<number, number, O>({ kind: 'number', says }, o, 'replace');
+  return make<number, number | Ref, O>({ kind: 'number', says }, o, 'replace');
 }
 
-/** A number of milliseconds, 0 or more. */
+/** A number of milliseconds, 0 or more; a reference may give it in words (`10 seconds`). */
 export function ms<O extends Opts<number, Pick<Kind, 'above'>>>(o?: O) {
-  return num({ ...(o?.above === undefined ? { min: 0 } : {}), says: 'a number of ms', ...o } as O);
+  const own = { ...(o?.above === undefined ? { min: 0 } : {}), says: 'a number of ms', reads: 'duration' };
+  return num({ ...own, ...o } as unknown as O);
 }
 
 /** Text. */
@@ -116,7 +133,7 @@ export function text<O extends Opts<string, Pick<Kind, 'match' | 'filled'>>>(o?:
 
 /** True or false. */
 export function flag<O extends Opts<boolean>>(o?: O) {
-  return make<boolean, boolean, O>({ kind: 'boolean', says: 'true or false' }, o, 'replace');
+  return make<boolean, boolean | Ref, O>({ kind: 'boolean', says: 'true or false' }, o, 'replace');
 }
 
 /** One of a few written values. */
@@ -124,7 +141,7 @@ export function choice<const C extends string, O extends Opts<NoInfer<C>> = Opts
   choices: readonly C[],
   o?: O,
 ) {
-  return make<C, C, O>({ kind: 'choice', choices, says: orList(choices) }, o, 'replace');
+  return make<C, C | Ref, O>({ kind: 'choice', choices, says: orList(choices) }, o, 'replace');
 }
 
 /** A map with named parts, joined part by part. */
@@ -162,7 +179,7 @@ export function named<K extends Kind, const O extends Opts<unknown, Pick<Kind, '
 
 /** A list, replaced whole. */
 export function list<K extends Kind, O extends Opts<unknown>>(of: K, o?: O) {
-  return make<ValueOf<K>[], ValueOf<K>[], O>(
+  return make<ValueOf<K>[], PatchOf<K>[], O>(
     { kind: 'list', of, says: `a list of ${of.says}` },
     o,
     'replace',
@@ -221,7 +238,7 @@ export function asMap(k: Kind, v: unknown): unknown {
 }
 
 /** Whether a value has the kind's own shape (not yet its parts' or its entries'). */
-function fits(k: Kind, v: unknown): boolean {
+export function fits(k: Kind, v: unknown): boolean {
   switch (k.kind) {
     case 'number':
       return (
@@ -252,17 +269,49 @@ function fits(k: Kind, v: unknown): boolean {
   }
 }
 
+/** The kinds that are one value: a number, a text, true or false, a choice, or what only its own check knows. */
+const ONE = new Set<Kind['kind']>(['number', 'text', 'boolean', 'choice', 'any']);
+/** Whether a kind is one value, or may be: a reference gives one value, never a map of parts or a list. */
+export const isOne = (k: Kind): boolean => ONE.has(k.kind) || !!k.forms?.some(isOne);
+
+/** Whether a value holds a reference anywhere in it. */
+export const holdsReference = (v: unknown): boolean =>
+  typeof v === 'string'
+    ? hasReference(v)
+    : !!v && typeof v === 'object' && Object.values(v).some(holdsReference);
+
+/** How a check takes a reference: why the setting takes none, or that every one is filled already. */
+export interface References {
+  refused?: string;
+  filled?: true;
+}
+
 /**
  * Check a value against its kind: it throws naming the setting (and the part inside it), where it
- * was written and what the kind takes.
+ * was written and what the kind takes. A reference standing for one value is checked once it is
+ * filled (`fill.ts`), or refused here where the setting takes none.
  */
-export function checkValue(k: Kind, v: unknown, name: string, where: string): void {
-  if (!fits(k, v)) throw new PbError('E_INPUT', `setting "${name}" in ${where} is ${k.says}`);
+export function checkValue(k: Kind, v: unknown, name: string, where: string, refs: References = {}): void {
+  if (k.asWritten) refs = { filled: true };
+  if (!refs.filled && (typeof v === 'string' || k.kind === 'any') && holdsReference(v)) {
+    if (refs.refused)
+      throw new PbError('E_INPUT', `setting "${name}" in ${where} takes no reference: ${refs.refused}`);
+    if (isOne(k)) return;
+  }
+  if (!fits(k, v))
+    throw new PbError('E_INPUT', `setting "${name}" in ${where} is ${k.says}`, {
+      ...(typeof v === 'string' && hasReference(v) && !refs.filled
+        ? {
+            possibleCause:
+              'a reference may stand for the whole map or list, where it gives one value: write one for each part',
+          }
+        : {}),
+    });
   if (k.kind === 'parts') {
     const map = v as Record<string, unknown>;
     for (const [j, x] of Object.entries(map)) {
       const part = k.parts![j];
-      if (part) checkValue(part, x, `${name}.${j}`, where);
+      if (part) checkValue(part, x, `${name}.${j}`, where, refs);
       else if (!k.open)
         throw new PbError('E_INPUT', `setting "${name}.${j}" in ${where} is unknown`, {
           candidates: Object.keys(k.parts!),
@@ -273,14 +322,14 @@ export function checkValue(k: Kind, v: unknown, name: string, where: string): vo
         throw new PbError('E_INPUT', `setting "${name}" in ${where} needs ${j}: ${part.says}`);
   } else if (k.kind === 'named') {
     for (const [j, x] of Object.entries(v as object))
-      if (!(k.off && x === 'off')) checkValue(k.of!, x, `${name}.${j}`, where);
+      if (!(k.off && x === 'off')) checkValue(k.of!, x, `${name}.${j}`, where, refs);
   } else if (k.kind === 'list') {
-    for (const x of v as unknown[]) checkValue(k.of!, x, name, where);
+    for (const x of v as unknown[]) checkValue(k.of!, x, name, where, refs);
   } else if (k.kind === 'layers') {
-    for (const x of Array.isArray(v) ? v : [v]) checkValue(k.of!, x, name, where);
+    for (const x of Array.isArray(v) ? v : [v]) checkValue(k.of!, x, name, where, refs);
   } else if (k.kind === 'either') {
     // The form the value has the shape of says what is wrong inside it.
-    checkValue(k.forms!.find((f) => fits(f, v))!, v, name, where);
+    checkValue(k.forms!.find((f) => fits(f, v))!, v, name, where, refs);
   }
   (k.check as ((v: unknown, name: string, where: string) => void) | undefined)?.(v, name, where);
 }
