@@ -49,6 +49,7 @@ import {
   maskDeep,
   maskStamp,
   maskText,
+  pageSays,
   screenMasks,
 } from '../template/index.ts';
 import type { FeedStamp } from '../watch/index.ts';
@@ -85,10 +86,11 @@ const fieldTexts = (html: string): string[] =>
 /**
  * A page as it is kept: known secrets masked in its markup, its address and its title. A field that
  * says a typed secret another way (in a closed shadow root, say, where nothing else sees it) makes that
- * text one first.
+ * text one first, and so does any text of the page for a long one.
  */
 export function maskedFile(file: SnapshotFile): SnapshotFile {
   fieldsHold(() => fieldTexts(file.html));
+  pageSays(() => file.html.replace(/<[^<>]*>/g, '').replace(/&nbsp;/g, ' '));
   return {
     ...file,
     html: withWords(file.html, maskText),

@@ -75,7 +75,7 @@ const given = new WeakMap<object, Map<string, Given>>();
 
 /**
  * An app's window as it was read just now: what stands in a field a secret was typed into is that
- * secret however the app writes it, until the field is emptied, and so is what another field holds
+ * secret however the app writes it, until no letter or digit is left there, and so is what another field holds
  * that says all of its letters.
  */
 export function windowHolds(key: object, snap: Snapshot): void {
@@ -85,7 +85,7 @@ export function windowHolds(key: object, snap: Snapshot): void {
     const node = snap.byRef.get(ref);
     if (!node) continue;
     const text = snap.heldValue(node) ?? '';
-    if (!text.trim()) fields.delete(ref);
+    if (!/[\p{L}\p{N}]/u.test(text)) fields.delete(ref);
     else if (text !== g.told) g.holds(text, g.all);
     g.told = text;
   }

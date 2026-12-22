@@ -186,10 +186,13 @@ export function feedObserver(
   const lettersOf = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   /**
    * What a secret was typed into, or says the letters of one: it holds that secret from then on, however
-   * the page's own script writes it, until it is emptied. `all`: nothing else was typed there. `told`:
+   * the page's own script writes it, until it is emptied: no letter or digit is left there (a mask keeps
+   * its signs, `__.__.____`), or what stood there before (`$0.00`). `all`: nothing else was typed there. `told`:
    * what it held when that was last told.
    */
   const given = new Map<Element, { typing: number; all: boolean; told: string }>();
+  /** The field a secret goes into, and what stood there before its first letter, unless that said the secret. */
+  let before: { el: Element; value: string } | undefined;
   const heldBy = (el: Element) =>
     typeof (el as HTMLInputElement).value === 'string'
       ? (el as HTMLInputElement).value
@@ -199,7 +202,8 @@ export function feedObserver(
     if (holding) return;
     for (const [el, got] of given) {
       const value = heldBy(el);
-      if (!value.trim() || !el.isConnected) given.delete(el);
+      const emptied = !lettersOf(value) || (el === before?.el && value === before.value);
+      if (emptied || !el.isConnected) given.delete(el);
       else if (value !== got.told) send({ kind: 'holds', typing: got.typing, all: got.all, text: value });
       got.told = value;
     }
@@ -1013,6 +1017,13 @@ export function feedObserver(
         followed.push({ typing, secret, seen: new Map() });
         own.push(lettersIn(markup, secret));
       }
+      let el = document.activeElement;
+      while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+      const value = el && heldBy(el);
+      before =
+        el && value && !typedHere.some((t) => t.letters && lettersOf(value).includes(t.letters))
+          ? { el, value }
+          : undefined;
       holding = true;
       stood?.holds();
       typingNow = typing;

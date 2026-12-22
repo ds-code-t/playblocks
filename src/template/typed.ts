@@ -13,7 +13,9 @@
 //
 // And a page may write a secret its own way in the very field it is typed into: in capitals, in groups
 // of four (a licence key, a voucher, an IBAN), cut short. What that field holds is the secret all the
-// same, so the text it was made into is masked by value too, there and wherever else it stands.
+// same, so the text it was made into is masked by value too, there and wherever else it stands. A long
+// one with a digit in it (`LONG`) is known by its letters and digits in any text: a page that takes a
+// card or a key says it again in groups or in capitals, whatever its field did with it.
 import { getTestScope } from '../data/index.ts';
 import { type Begun, holdsValue, type Masked, maskAll } from './masking.ts';
 import { maskAs, maskBeginnings, maskedBeginnings, maskedValues } from './resolve.ts';
@@ -116,6 +118,29 @@ export function fieldsHold(texts: () => string[]): void {
   if (!typedSecrets.size) return;
   for (const text of texts())
     for (const m of typedSecrets.values()) if (!holdsValue(text, m)) held(text, false, [m], m.owner);
+}
+
+/**
+ * From so many letters and digits on, one of them a digit, a secret is told by them alone in any text of
+ * the page: fewer, or a word, are in other words too.
+ */
+const LONG = 8;
+/** What may stand between two of them where a page writes them in groups. */
+const APART = '[^\\p{L}\\p{N}<>]{0,3}';
+
+/** What a page says: each other way it writes a long secret the test typed is that secret from now on. */
+export function pageSays(text: () => string): void {
+  const long = [...typedSecrets.values()].flatMap((m) => {
+    const letters = lettersOf(m.value).map((l) => l.c);
+    return letters.length >= LONG && letters.some((c) => /\p{N}/u.test(c)) ? [{ ...m, letters }] : [];
+  });
+  if (!long.length) return;
+  const said = text();
+  const bare = said.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
+  for (const { value, owner, letters } of long)
+    if (bare.includes(letters.join('')))
+      for (const [as] of said.matchAll(new RegExp(letters.join(APART), 'giu')))
+        if (as !== value) maskAs(value, as, owner);
 }
 
 /** Give a text to a page by typing it: `type` is told of the masked values in it, if any. */
@@ -276,6 +301,7 @@ export function withoutBeginnings(text: string, tells: (text: string) => boolean
 
 /** A page's words (a text, a list, a map) as they may be kept: while a secret is typed, not how it begins. */
 export function withoutTyped<T>(value: T): T {
+  if (typeof value === 'string') pageSays(() => value);
   if (!followed.size && !secretTyped()) return value;
   if (typeof value === 'string') {
     follow(value);

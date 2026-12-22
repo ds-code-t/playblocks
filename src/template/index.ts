@@ -71,6 +71,7 @@ export { cutWords, maskedStretches, maskPieces, withoutWords, WORD } from './pie
 export {
   begins,
   fieldsHold,
+  pageSays,
   halfTyped,
   maskName,
   maskSaid,
