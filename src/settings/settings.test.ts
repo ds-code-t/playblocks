@@ -482,3 +482,39 @@ test('pin: a setting pinned on the launch block holds a whole run, whatever a bl
     }
   });
 });
+
+test('the settings are joined once for a block and again when a layer changes: a block, the file, a variable', (t) => {
+  inProject(t, () => {
+    const now = () => settingsWithSources();
+    withScope('test', 't', () => {
+      withScope('step', 'inner', () => {
+        const first = now();
+        for (let i = 0; i < 60; i++) assert.equal(now(), first, 'the same settings, not joined again');
+        profile({ phrasePause: 5 });
+        const set = now();
+        assert.notEqual(set, first);
+        assert.equal(set.settings.phrasePause, 5);
+        assert.equal(now(), set);
+      });
+      const outer = now();
+      withScope('step', 'beside', () => profile({ phrasePause: 9 }));
+      assert.equal(now(), outer, 'a block beside it changes nothing here');
+      withScope('step', 'inside', () => {
+        const before = now();
+        writeMasterSettings({ stepPause: 40 });
+        assert.equal(now().settings.stepPause, 40, 'the root profile was written');
+        assert.notEqual(now(), before);
+        process.env.PLAYBLOCKS_STEP_PAUSE = '70';
+        try {
+          assert.equal(now().settings.stepPause, 70, 'a variable was set');
+        } finally {
+          delete process.env.PLAYBLOCKS_STEP_PAUSE;
+        }
+        assert.equal(now().settings.stepPause, 40, 'and unset');
+      });
+    });
+    assert.throws(() => {
+      now().settings.phrasePause = 1;
+    }, /read only/);
+  });
+});

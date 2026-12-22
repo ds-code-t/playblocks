@@ -11,6 +11,7 @@ import { useMaskShort } from '../template/index.ts';
 import {
   MASTER_FILE,
   MASTER_NAME,
+  masterPath,
   type ProfileBlock,
   type ProfileBodyInput,
   profileBlock,
@@ -364,25 +365,25 @@ const namedLevels = (name: string): string[] => {
   return parts.map((_, i) => parts.slice(0, i + 1).join('/')).filter((n) => n.toLowerCase() !== 'default');
 };
 
+/** The file a named profile's settings block is in. */
+const profileFile = (root: string, name: string): string =>
+  join(root, 'profiles', ...name.split('/'), 'profile.ts');
+
+/** The locale a named profile includes, as settings. */
+function namedProfileLocale(root: string, name: string): SettingsPatch | undefined {
+  const header = headerOf(profileFile(root, name), `profiles/${name}/profile.ts`);
+  return header && localeOf(header);
+}
+
 /**
  * A named profile's own settings (its settings block, profiles/<name>/profile.ts, without how it
  * is made), checked: a named profile holds no run-wide setting and switches no other profile on.
  */
-/** The locale a named profile includes, as settings. */
-function namedProfileLocale(root: string, name: string): SettingsPatch | undefined {
-  const b = readBlockFile(
-    join(root, 'profiles', ...name.split('/'), 'profile.ts'),
-    'profile',
-    `profiles/${name}/profile.ts`,
-  );
-  return b ? localeOf(b.header) : undefined;
-}
-
 function namedProfileSettings(root: string, name: string): SettingsPatch {
   const rel = `profiles/${name}/profile.ts`;
-  const b = readBlockFile(join(root, 'profiles', ...name.split('/'), 'profile.ts'), 'profile', rel);
-  if (!b) return {};
-  const { settings } = splitProfile(b.header);
+  const header = headerOf(profileFile(root, name), rel);
+  if (!header) return {};
+  const { settings } = splitProfile(header);
   if ('profile' in settings)
     throw new PbError(
       'E_INPUT',
@@ -402,8 +403,60 @@ export function settingsWithSources(
   scope: Scope = currentScope(),
   _driver: 'browser' | 'windows' = 'browser',
 ): { settings: Settings; sources: Record<string, string> } {
+  let j = joined.get(scope);
+  if (!j || !stands(j, scope)) joined.set(scope, (j = joinLayers(scope)));
+  return j;
+}
+
+/** The settings joined for a scope, and the layers they were joined from. */
+interface Joined {
+  settings: Settings;
+  sources: Record<string, string>;
+  /** Every block from the scope out, and what each set itself. */
+  chain: Scope[];
+  own: (SettingsPatch | undefined)[];
+  root: string;
+  /** The profiles' files read, each as its header was. */
+  files: { file: string; rel: string; header?: Record<string, unknown> }[];
+  /** The environment's variables that say a setting. */
+  env: (string | undefined)[];
+}
+const joined = new WeakMap<Scope, Joined>();
+
+const headerOf = (file: string, rel: string) => readBlockFile(file, 'profile', rel)?.header;
+
+let layerVariables: string[] | undefined;
+/** What each variable the environment's and the Workbench's layers read says now. */
+const envNow = (): (string | undefined)[] =>
+  (layerVariables ??= [
+    ...settingVariables().map((v) => v.name),
+    LAUNCH_ENV,
+    'PLAYBLOCKS_RUN_KIND',
+    'PLAYBLOCKS_RUN_TESTS',
+    'PLAYBLOCKS_SANDBOX',
+  ]).map((n) => process.env[n]);
+
+/** Whether every layer is as it was when they were joined: no block, file or variable changed. */
+function stands(j: Joined, scope: Scope): boolean {
+  let i = 0;
+  for (let s: Scope | undefined = scope; s; s = s.settingsParent ?? s.parent, i++)
+    if (j.chain[i] !== s || j.own[i] !== marks.get(s)) return false;
+  if (i !== j.chain.length || j.root !== process.cwd()) return false;
+  // A file's header is the same object while the file is as it was (`readBlockFile`).
+  if (j.files.some((f) => headerOf(f.file, f.rel) !== f.header)) return false;
+  return envNow().every((v, k) => v === j.env[k]);
+}
+
+/** The settings' layers joined, outermost first. */
+function joinLayers(scope: Scope): Joined {
   const chain: Scope[] = [];
   for (let s: Scope | undefined = scope; s; s = s.settingsParent ?? s.parent) chain.unshift(s);
+  const from: Pick<Joined, 'chain' | 'own' | 'root' | 'env'> = {
+    chain: [...chain].reverse(),
+    own: [...chain].reverse().map((s) => marks.get(s)),
+    root: process.cwd(),
+    env: envNow(),
+  };
   const sources: Record<string, string> = {};
   // A setting says the last layer that set any of it, and each piece set by itself (a part, an
   // entry, a row: as the table's row joins) says its own.
@@ -477,7 +530,12 @@ export function settingsWithSources(
     withNamed(p);
     take(p, fromScope(sc));
   }
-  return { settings: s, sources };
+  const files = [
+    { file: masterPath(root), rel: MASTER_FILE },
+    ...[...applied].map((n) => ({ file: profileFile(root, n), rel: `profiles/${n}/profile.ts` })),
+  ].map((f) => ({ ...f, header: headerOf(f.file, f.rel) }));
+  // Shared by every read until a layer changes: nothing writes into it.
+  return { settings: Object.freeze(s), sources: Object.freeze(sources), ...from, files };
 }
 
 /**
