@@ -12,7 +12,7 @@ import {
   setOverride,
   withScope,
 } from '../data/index.ts';
-import { checkTemplate, resolve } from './index.ts';
+import { checkTemplate, resolve, takeHoles } from './index.ts';
 
 test('the name after a source is read whole, and a | after it is refused with what to write', () => {
   process.env.PB_EXPR_NAME = 'home';
@@ -53,6 +53,21 @@ test('typed values: quoted numbers stay text, bare numbers are numbers', () => {
   assert.equal(resolve('{{$number("42")}}'), 42);
   assert.throws(() => resolve('{{$number("abc")}}'));
   assert.throws(() => resolve('{{$nope(x)}}'), /nope/);
+});
+
+test('a string of an expression is filled when it is reached, and what finds nothing stays as written', () => {
+  const values = { who: 'Ada', n: 5, no: false, order: { lines: 3 }, part: 'lines' };
+  const filled = (t: string) => [resolve(t, { values }), takeHoles()];
+  assert.deepEqual(filled('{{$uppercase("Hi {{who}}, {{n}}")}}'), ['HI ADA, 5', []]);
+  assert.deepEqual(filled('{{$trim(" a {{nope}} b ")}}'), ['a {{nope}} b', ['{{nope}}']]);
+  assert.deepEqual(filled('x {{$trim(" {{nope}} b")}}'), ['x {{nope}} b', ['{{nope}}']]);
+  // A string that is nothing but that reference has no value: a default stands in, else it is the hole.
+  assert.deepEqual(filled('{{$default("{{nope}}", "Guest")}}'), ['Guest', []]);
+  assert.deepEqual(filled('{{$trim("{{nope}}")}}'), [null, ['{{$trim("{{nope}}")}}']]);
+  // A branch not taken is never looked up.
+  assert.deepEqual(filled('{{(no ? "Hi {{nope}}" : "none")}}'), ['none', []]);
+  // A string that names a step of a path is that name.
+  assert.deepEqual(filled('{{$merge([order])."{{part}}"}}'), [3, []]);
 });
 
 test('history: saves keep every entry; reads give the latest; picks reach the rest', () => {

@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { clearLooseFlags, flagsNow } from '../records/index.ts';
+import { data } from '../data/index.ts';
+import { setSettings } from '../settings/index.ts';
 import { runSentence } from './run.ts';
 
 async function launch(): Promise<Browser> {
@@ -33,6 +35,53 @@ test('a typed value still holding {{...}} goes on, is flagged, and a later failu
     () => runSentence(page, 'click the "Pay" Button', { timeout: 500 }),
     /Possible cause: the value typed still held \{\{customer\.id\}\}/,
   );
+});
+
+test('a reference inside a function stays as written too, and masking a value changes nothing of it', async (t) => {
+  const browser = await launch();
+  t.after(async () => {
+    clearLooseFlags();
+    setSettings(data.scope, { unresolved: 'warn' });
+    await browser.close();
+  });
+  const page = await browser.newPage();
+  await page.setContent('<label>Id <input id="id"></label>');
+  const typed = async (line: string) => {
+    clearLooseFlags();
+    await page.locator('#id').fill('');
+    await runSentence(page, line, { timeout: 2000 });
+    return [await page.locator('#id').inputValue(), String(flagsNow()[0]?.detail)];
+  };
+  // A password with braces in it, as it is and as `Mask this value` writes it.
+  const [plain, told] = await typed(String.raw`enter 'Pq7\z{{memo}}x!' into the "Id" Textbox`);
+  assert.deepEqual([plain, /\{\{memo\}\}/.test(told)], [String.raw`Pq7\z{{memo}}x!`, true]);
+  const masked = String.raw`{{$mask("Pq7\\z{{memo}}x!")}}`;
+  assert.deepEqual(await typed(`enter ${masked} into the "Id" Textbox`), [plain, told]);
+  for (const line of [`'a {{$uppercase("b {{memo}}")}}'`, '{{$mask("a {{memo}} b")}}', '{{$mask("{{memo}}")}}']) {
+    const [text, why] = await typed(`enter ${line} into the "Id" Textbox`);
+    assert.match(text, /\{\{/, line);
+    assert.match(why, /still held/, line);
+    setSettings(data.scope, { unresolved: 'error' });
+    await assert.rejects(typed(`enter ${line} into the "Id" Textbox`), /not filled|found nothing/, line);
+    setSettings(data.scope, { unresolved: 'warn' });
+  }
+});
+
+test('a reference that cannot be read stops every step that uses it: nothing types its braces', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent('<label>Id <input id="id"></label>');
+  for (const ref of ['{{a.b | upper}}', '{{env:HOME | upper}}', '{{secret:CARD | upper}}', '{{a[}}', 'Hi {{a.b | upper}}'])
+    for (const line of [
+      `enter "${ref}" into the "Id" Textbox`,
+      `set the "Id" Textbox to "${ref}"`,
+      `paste "${ref}" into the "Id" Textbox`,
+      `navigate to "${ref}"`,
+      `log "${ref}"`,
+    ])
+      await assert.rejects(runSentence(page, line, { timeout: 300 }), /in \{\{.*(goes around the name|not closed)/, line);
+  assert.equal(await page.locator('#id').inputValue(), '');
 });
 
 test('a name nothing has saved is an answer to a check and a condition, in the run too', async (t) => {

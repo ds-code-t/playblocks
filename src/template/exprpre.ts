@@ -9,7 +9,9 @@
 //      hold), always one operand, and a filled value can never add operators. A bare `{{x}}` is
 //      spliced in as text (the wildcard rule): it may supply an operator or any piece of syntax, but
 //      the splice must be self-contained (its own delimiters paired), so it fills only its own spot.
-//      A reference inside a double-quoted string fills the string (escaped as text).
+//      A string with references among its words becomes a call too, `$__pbtext("Hi ", "name", "!")`,
+//      filled only when JSONata reaches it, so a branch not taken is never looked up. A string that
+//      names a step of a path (`order."{{part}}"`) has to be written out, so it is filled at once.
 //   2. Familiar operators. ` && ` and ` || ` (spaces around) become `and` and `or`; `a ?? b` becomes
 //      `$default(a, b)`, which evaluates its left side once. Quoted text is never touched.
 //
@@ -19,7 +21,7 @@ import { PbError } from '../registry/index.ts';
 interface PrepareHooks {
   /** The text a bare `{{raw}}` splices in. */
   bare(raw: string): string;
-  /** The text a reference inside a quoted string becomes (already escaped for that quote). */
+  /** The text a reference inside a quoted name of a path becomes (already escaped for that quote). */
   inString(raw: string, quote: string): string;
 }
 
@@ -82,20 +84,20 @@ export function prepareReferences(src: string, hooks: PrepareHooks): string {
       } else if (c === '`' || !body.includes('{{')) {
         out += src.slice(i, end + 1);
       } else {
-        let filled = '';
+        // Its words and its references in turn: words first, and last.
+        const parts = [''];
         let j = 0;
         while (j < body.length) {
-          if (body.startsWith('{{', j) && !/\s/.test(body[j + 2] ?? ' ')) {
-            const e = refEnd(body, j);
-            if (e > 0) {
-              filled += hooks.inString(body.slice(j + 2, e - 2), c);
-              j = e;
-              continue;
-            }
-          }
-          filled += body[j++];
+          const e = body.startsWith('{{', j) && !/\s/.test(body[j + 2] ?? ' ') ? refEnd(body, j) : -1;
+          if (e > 0) {
+            parts.push(body.slice(j + 2, e - 2), '');
+            j = e;
+          } else parts[parts.length - 1] += body[j++];
         }
-        out += c + filled + c;
+        const isStep = /\.\s*$/.test(out) || /^\s*\./.test(src.slice(end + 1));
+        if (isStep) out += c + parts.map((p, k) => (k % 2 ? hooks.inString(p, c) : p)).join('') + c;
+        else if (parts.length === 1) out += c + body + c;
+        else out += `$__pbtext(${parts.map((p, k) => (k % 2 ? JSON.stringify(p) : c + p + c)).join(', ')})`;
       }
       i = end + 1;
       continue;

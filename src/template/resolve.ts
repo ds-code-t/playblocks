@@ -785,6 +785,8 @@ export const FUNCTION_HELP: Record<string, string> = {
   regex: '$regex(text): stored text as a regular expression, for $match, $contains, $replace.',
   __pbref:
     '$__pbref("x"): what a sealed \'{{x}}\' operand in an expression becomes; written by PlayBlocks, not by hand.',
+  __pbtext:
+    '$__pbtext("Hi ", "name", "!"): what a string with references in it ("Hi {{name}}!") becomes in an expression; written by PlayBlocks, not by hand.',
   key: '$key(object, "Name"): the value under a key whatever its letter case (two keys differing only by case are an error).',
 };
 
@@ -1227,6 +1229,33 @@ registerQueryFunction('__pbref', {
       return undefined;
     }
     return r.value;
+  },
+});
+
+// A string of an expression with references among its words ("Order {{id}}"): filled when JSONata
+// reaches it, as any text is. A reference that finds nothing stays as written and is noted, so it is
+// told where the text leaves PlayBlocks; a string that is nothing but that reference has no value.
+registerQueryFunction('__pbtext', {
+  fn: (...parts: unknown[]) => {
+    const o = { ...(optsStack.at(-1) ?? {}), display: false };
+    let text = '';
+    for (const [i, p] of parts.entries()) {
+      const raw = String(p);
+      if (i % 2 === 0) {
+        text += raw;
+        continue;
+      }
+      const r = found(raw, o);
+      if (!r.missing) text += toText(r.value);
+      else if (parts.length === 3 && !parts[0] && !parts[2]) {
+        templateNote('unresolved', `"{{${raw}}}" has no value`, { ref: raw });
+        return undefined;
+      } else {
+        text += `{{${raw}}}`;
+        holes.push(`{{${raw.trim()}}}`);
+      }
+    }
+    return text;
   },
 });
 

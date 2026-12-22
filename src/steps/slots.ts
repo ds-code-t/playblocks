@@ -35,27 +35,36 @@ function oneLazy(src: string): ReturnType<typeof lazyValue> | undefined {
   }
 }
 
-/**
- * A slot's value when the step runs: templates resolve. A value
- * that is one template finding nothing is an error here, because the step needs a value (a blank
- * template next to other text leaves a blank, and never changes how the sentence was read).
- */
-export const text = (v?: string): string => {
-  const src = v ?? '';
+/** A slot filled, as text; undefined when it is one template and that found nothing. */
+function filledText(src: string): string | undefined {
   // An action uses the value: tagged literals come off. A value that is one
   // reference is the data side's lazy value, resolved here where the phrase uses it.
   const one = isReference(src);
   const lazy = one ? oneLazy(src.trim()) : undefined;
   const got = lazy?.get();
   const r = forUse(got ? (got.missing ? undefined : got.value) : resolve(src));
-  if ((r === null || r === undefined) && one)
-    throw new PbError('E_TEMPLATE', `the step needs a value, and ${src.trim()} found nothing`, {
-      possibleCause:
-        reference.readHead(onlyReference(src.trim()) ?? '').layers?.join() === 'run'
-          ? "this may be because the test that saves it ran in another worker, and workers run in no fixed order (a step with reuse: 'run' is shared)"
-          : 'this may be because nothing saved that value before this step, and it has no default ({{$default(x, "...")}})',
-    });
-  return r === null || r === undefined ? '' : typeof r === 'object' ? JSON.stringify(r) : String(r);
+  if (r === null || r === undefined) return one ? undefined : '';
+  return typeof r === 'object' ? JSON.stringify(r) : String(r);
+}
+
+/** The refusal of a slot whose one template found nothing. */
+const foundNothing = (src: string): PbError =>
+  new PbError('E_TEMPLATE', `the step needs a value, and ${src.trim()} found nothing`, {
+    possibleCause:
+      reference.readHead(onlyReference(src.trim()) ?? '').layers?.join() === 'run'
+        ? "this may be because the test that saves it ran in another worker, and workers run in no fixed order (a step with reuse: 'run' is shared)"
+        : 'this may be because nothing saved that value before this step, and it has no default ({{$default(x, "...")}})',
+  });
+
+/**
+ * A slot's value when the step runs: templates resolve. A value
+ * that is one template finding nothing is an error here, because the step needs a value (a blank
+ * template next to other text leaves a blank, and never changes how the sentence was read).
+ */
+export const text = (v?: string): string => {
+  const filled = filledText(v ?? '');
+  if (filled === undefined) throw foundNothing(v!);
+  return filled;
 };
 
 /** A slot of the runner's own phrases (the network, the Clock, the Browser): what it holds, as the phrase uses it. */
@@ -72,21 +81,17 @@ const flagUnfilled = (how: string, unfilled: string[]): void => {
  * A value that leaves PlayBlocks (typed, selected, navigated to): templates still unfilled in it
  * are a warning and a flag on the step by default, and a later failure names the step; the block's
  * `unresolved` setting makes them an error (`error`) or sends them as written with no flag (`off`).
- * Only templates from the step's own parse count, never braces that came inside a value.
+ * Only templates from the step's own parse count, never braces that came inside a value. A template
+ * that cannot be read, or that says itself that it fails, stops the step at every setting: the data
+ * is not at fault, the line is.
  */
 const textOut = (v?: string, how = 'used', tell = flagUnfilled): string => {
   const mode = unresolvedMode(currentSettings().unresolved);
-  let out: string;
-  const holes: string[] = [];
-  try {
-    out = text(v);
-  } catch (e) {
-    // A value that is one reference finding nothing: under warn and off it is used as written.
-    if (mode === 'error' || !(e instanceof PbError) || e.code !== 'E_TEMPLATE') throw e;
-    out = (v ?? '').trim();
-    takeHoles();
-    holes.push(out);
-  }
+  const filled = filledText(v ?? '');
+  if (filled === undefined && mode === 'error') throw foundNothing(v!);
+  // One reference finding nothing: under warn and off it is used as written.
+  const out = filled ?? v!.trim();
+  const holes = filled === undefined ? [out] : [];
   const unfilled = [...new Set([...holes, ...takeHoles()])];
   if (!unfilled.length) return out;
   if (mode === 'error')
