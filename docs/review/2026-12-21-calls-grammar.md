@@ -39,7 +39,7 @@ Which step takes them: 1 to 4 step 6a.1; 14 and 15 step 3l; 17 step 3m; 19 steps
 
 ## Overtaken once their step is built
 
-- **When their step is built:** `identifier` read as an id and matched as a name (step 3g; step 6a.2 puts `name` in its place), the value types that read something off a thing (phase 1; step 6a.2 makes them members), `has an "…" error` (step 3g; step 6a.2), `as "name"` (20; step 6b-2), `{{step: …}}` never pins the step layer (phase 3c; step 6b-1 changes what the layers are).
+- **When their step is built:** `as "name"` (20; step 6b-2), `{{step: …}}` never pins the step layer (phase 3c; step 6b-1 changes what the layers are).
 
 ## Holds as written
 

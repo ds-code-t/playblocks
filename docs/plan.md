@@ -33,6 +33,8 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 
 ### Free now
 
+- **6a.3 Values kept (L).** Waits on: nothing. First in the order: phase 6's path runs through it. Section 6: a saved value keeps its type and its original, in expressions, across workers and in the record; a kept element points to its frame.
+- **6a.5 Slots (M to L).** Waits on: nothing. First in the order: phase 6's path runs through it. Sections 8 and 9: a slot's kinds and when each is filled, and what a definition gives back; the kinds of a project function's parameters (`PARAM_TYPES` in `src/steps/blocks.ts`) in the same notation.
 - **5r. The rest of what the pass of 5d found (M).** Waits on: nothing. `docs/review/2026-12-22-5d-second-pass.md`, findings 4 to 8: an Ant Design drop-down is taken for its hidden text box (not visible, its value empty, `select` fails); a platform's markup counts what is not of the type (Material UI's empty cell, AG Grid's filter cells, a plain SAP list as a Table), and a section round a section is dropped; another name of a project's own Row or Dropdown carries no tags (`src/steps/core.ts`); a click that closes its tab fails when more stands on its line (`betweenPhrases`); the small points.
 - **5s. The rest of what pass 5i found (S to M).** Waits on: nothing. `docs/review/2026-12-22-5i-second-passes.md`, findings 5 to 7: a secret seen in a frame that is scaled or turned, in an option's label, or in Playwright's own screenshot; a masked reply of 400 rows runs a test past its time (`secretNumbers` in `src/template/resolve.ts`); the small points. And `docs/review/2026-12-22-5u-second-passes.md`, finding 3, urgent: a password typed from a plain value stands in `log.jsonl` and `record.json` as Playwright's own `Type "…"`. And, found by step 5l: what a desktop app's window makes of a secret typed into it (in capitals, in groups) is not looked for.
 - **5w. A check of the past looks in frames (S to M), urgent.** Waits on: nothing. `docs/review/2026-12-22-5q-second-pass.md`, findings 1 and 2: a check of the past never looks in a frame, so `was not visible` passes over an alert the log tells; a frame on another site for the second time is not listened to in a test (`src/watch`).
@@ -48,9 +50,7 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 
 Each is built from its design page (above), like any step, its calls listed for review.
 
-- **6a.3 Values kept (L).** Waits on: nothing. Section 6: a saved value keeps its type and its original, in expressions, across workers and in the record; a kept element points to its frame.
 - **6a.4 Building and finding values (M).** Waits on: 6a.3. Section 7: `plus` and `minus`, a place in front of a value type, `replace`.
-- **6a.5 Slots (M to L).** Waits on: nothing. Sections 8 and 9: a slot's kinds and when each is filled, and what a definition gives back; the kinds of a project function's parameters (`PARAM_TYPES` in `src/steps/blocks.ts`) in the same notation.
 - **6a passes: 6a.2 to 6a.5.** Waits on: 6a.3, 6a.4, 6a.5.
 - **6b-1. One kind of map, and where a save goes (L).** Waits on: 6a.3. As `docs/review/2026-12-21-6b-design.md` says (section 13, parts 1 and 2). The 6b steps that run at once meet in `src/backbone/definitions.ts`, `src/steps/run.ts` and `bind.ts`: the second to push keeps both sides.
 - **6b-2. A flow's key, isolation and declared inputs (L).** Waits on: 6b-1, 6a.5 (an input's kind is written as 6a.5 writes a slot's). The same page, part 3.
