@@ -1,9 +1,9 @@
 # Chat "build-5am2-1222"
 
-status: active
+status: ended
 purpose: Take step 5am of docs/plan.md, urgent: what narrows it or a group, and given beyond a browser, to completion
 started: 2026-12-22T17:45:21Z
-last seen: 2026-12-22T19:53:24Z
+last seen: 2026-12-22T19:53:26Z
 inbox mark: 2026-12-22T19:52:12Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-22T19:52:12Z
 - 2026-12-22T19:17:14Z rebased on 5ag; the past of it built and tested; waiting for 5ak to land, then the last check and the push
 - 2026-12-22T19:28:21Z rebased on 5ak, the full check runs through on it; waiting for 5z
 - 2026-12-22T19:53:24Z released step-5am: on main (95777f44): what narrows it, a group and of; a given line in an app and on a session; the guard on hand-written readers
+- 2026-12-22T19:53:26Z ended: 5am done; its judgment calls and its second pass line are in docs/open-items.md
