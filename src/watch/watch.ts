@@ -536,7 +536,7 @@ export class Watch {
       const row = this.push({
         kind: 'console',
         sub: m.type(),
-        level: levelOf(m.type()),
+        level: siteIcon(loc?.url) ? 'info' : levelOf(m.type()),
         text: cap(redactText(m.text(), hit)),
         ...(loc?.url ? { where: `${loc.url}:${loc.lineNumber + 1}` } : {}),
         ...(hit.size ? { redacted: [...hit] } : {}),
@@ -946,6 +946,12 @@ interface WatchQuery {
 }
 
 const LEVELS = ['debug', 'info', 'warn', 'error'];
+/**
+ * The site's icon, which the browser asks for by itself: a site that has none is no error of the page.
+ * Playwright tells no request for it, and the console's line of it says where it was asked.
+ */
+const siteIcon = (url: string | undefined): boolean => /\/favicon\.ico(\?|$)/.test(url ?? '');
+
 function levelOf(t: string): string {
   if (/err|assert|severe/i.test(t)) return 'error';
   if (/warn/i.test(t)) return 'warn';
@@ -995,28 +1001,11 @@ export function diagnose(
   const reqs = new Map<number, WatchRow>();
   for (const r of rows) if (r.kind === 'net' && r.sub === 'request') reqs.set(r.id as number, r);
   const errors = rows.filter((r) => r.kind === 'error');
-  // A missing favicon is the browser asking on its own, never the page's fault (left in, it shows
-  // in every diagnosis).
-  const favicon = (r: WatchRow) =>
-    /\/favicon\.ico(\?|$)/.test(String(reqs.get(r.id as number)?.url ?? r.url ?? ''));
   const badNet = rows.filter(
-    (r) =>
-      r.kind === 'net' &&
-      (r.sub === 'failed' || (r.sub === 'response' && Number(r.status) >= 400)) &&
-      !favicon(r),
-  );
-  const faviconGone = rows.some(
-    (r) => r.kind === 'net' && r.sub === 'response' && Number(r.status) === 404 && favicon(r),
+    (r) => r.kind === 'net' && (r.sub === 'failed' || (r.sub === 'response' && Number(r.status) >= 400)),
   );
   const consoleBad = rows.filter(
-    (r) =>
-      (r.kind === 'console' || r.kind === 'log') &&
-      (r.level === 'error' || r.level === 'warn') &&
-      !(
-        faviconGone &&
-        /Failed to load resource: .*404/.test(String(r.text)) &&
-        badNet.every((n) => Number(n.status) !== 404)
-      ),
+    (r) => (r.kind === 'console' || r.kind === 'log') && (r.level === 'error' || r.level === 'warn'),
   );
   const input = rows.filter((r) => r.kind === 'input' && r.person).slice(-3);
   const steps = rows.filter((r) => r.kind === 'step').slice(-3);

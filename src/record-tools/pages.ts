@@ -10,7 +10,15 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { type Entry, readLog, type RunRecord } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { frameFile, useRunSnapshots } from '../snapshot/index.ts';
+import {
+  changesBetween,
+  frameFile,
+  loadSnapshot,
+  sameDocument,
+  severityOf,
+  type SNode,
+  useRunSnapshots,
+} from '../snapshot/index.ts';
 import { nameOf, resultsDir, runOf } from './store.ts';
 
 /** A page a run kept: the file of its frame, and the entry that names it. */
@@ -127,6 +135,53 @@ export function appearedAfter(r: RunPages, st: number): string[] {
         .map((c) => c.text!.trim()),
     ),
   ];
+}
+
+/** At most this many texts, each at most this long. */
+const TOLD = 4;
+const TEXT_LENGTH = 100;
+const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+const ownText = (n: SNode): string =>
+  squash([...n.el.childNodes].map((c) => (c.nodeType === 3 ? c.textContent : ' ')).join(''));
+
+/**
+ * What a person would say of the page a run's step left: the words that are new on it since the last
+ * page kept before (`new on the page since step 2: "Card declined"`), those that look like an error
+ * first. Undefined where the run kept no page to go by.
+ */
+export function newOnPage(r: RunPages, st: number, cwd: string): string | undefined {
+  const after = pageAfter(r, st);
+  const before = pageBefore(r, st);
+  const since = before?.st ?? st;
+  const tell = (texts: string[]) => {
+    const told = texts.slice(0, TOLD).map((t) => JSON.stringify(t.slice(0, TEXT_LENGTH)));
+    const more = texts.length > TOLD ? ` and ${texts.length - TOLD} more` : '';
+    return `new on the page since step ${since}: ${told.length ? `${told.join(', ')}${more}` : 'nothing'}`;
+  };
+  if (!after) {
+    const heard = appearedAfter(r, st);
+    return heard.length ? tell(heard) : undefined;
+  }
+  if (!before || before.file === after.file) return undefined;
+  const [was, now] = [loadSnapshot(before.file, cwd), loadSnapshot(after.file, cwd)];
+  if (!sameDocument(was, now))
+    return `another page since step ${since}: ${JSON.stringify(squash(now.file.meta?.title || now.file.meta?.url || 'untitled'))}`;
+  const texts = changesBetween(was, now, { fp: false }).flatMap((c) => {
+    if (c.kind === 'gone' || c.kind === 'moved' || c.n.level === 'hidden') return [];
+    const text = ownText(c.n);
+    return text && (c.kind === 'added' || text !== ownText(c.was)) ? [{ text, n: c.n }] : [];
+  });
+  const wrong = (n: SNode) => n.role === 'alert' || severityOf(n.el) === 'error';
+  const [bad, rest] = [texts.filter((t) => wrong(t.n)), texts.filter((t) => !wrong(t.n))];
+  return tell([...new Set([...bad, ...rest].map((t) => t.text))]);
+}
+
+/** The calls that look at the page a failed run left, where it kept it. */
+export function looksAtFailure(results: string, run: RunRecord): string[] {
+  const name = nameOf(results, run);
+  return existsSync(join(results, run.id, 'diagnosis', 'snapshot.json'))
+    ? [`glance --run ${name}`, `snapshot.outline snap:${name}.failure`]
+    : [];
 }
 
 /**

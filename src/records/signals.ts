@@ -22,7 +22,7 @@ export interface SignalDef {
     text?: string[];
     /** A picture: a built-in name (red-cross, warning-triangle, broken-image) or a file, with a likeness. */
     image?: { builtin?: string; file?: string; likeness?: number };
-    /** A blank screen: one colour over this share of the picture (not the first step). */
+    /** A blank screen: one colour over this share of the picture (not the first step). A page with a heading and a button is over 0.99 white. */
     blank?: number;
     /** Log matches: source, level, status (">=500"), text (quote styles or /regex/). */
     log?: { source?: string; level?: string; status?: string; text?: string; kind?: string };
@@ -94,9 +94,11 @@ export const DEFAULT_SIGNALS: Record<string, SignalDef> = {
   },
   'blank-screen': {
     example: 'After a click the screen stays plain white.',
-    about: 'The screen was blank (one colour almost everywhere) after the first step: the page did not draw.',
+    about:
+      'The screen was blank (one colour, with nothing on it) after the first step: the page did not draw.',
     level: 'warn',
-    on: { blank: 0.98 },
+    // Less than a word of two letters in a small window.
+    on: { blank: 0.99995 },
   },
   'page-error': {
     example: 'The page throws "TypeError: cart is undefined" and nothing catches it.',
@@ -282,11 +284,11 @@ export function scanText(
   return out;
 }
 
-/** The share of a picture in its most common colour (coarse: 32 levels per channel). */
+/** The share of a picture in its most common colour, every dot counted (coarse: 32 levels per channel). */
 function blankShare(p: Pic): number {
   const counts = new Map<number, number>();
   let n = 0;
-  for (let i = 0; i < p.data.length; i += 4 * 7) {
+  for (let i = 0; i < p.data.length; i += 4) {
     const k = ((p.data[i] >> 3) << 10) | ((p.data[i + 1] >> 3) << 5) | (p.data[i + 2] >> 3);
     counts.set(k, (counts.get(k) ?? 0) + 1);
     n++;

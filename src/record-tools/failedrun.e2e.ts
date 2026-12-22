@@ -44,7 +44,21 @@ test('an agent reaches what a failed run saw from its pointer, by the calls the 
   // Both tests kept a record, and the failed one's pointer leads to it.
   const records = (await cli('records', 'list')) as { id: string; status: string }[];
   assert.deepEqual(records.map((r) => r.status).sort(), ['failed', 'passed'], JSON.stringify(records));
-  const run = /FAIL (r[0-9a-f]{4}) /.exec((await cli('runs', 'summary')).join('\n'))![1];
+  const launch = (await cli('runs', 'summary')).join('\n');
+  const run = /FAIL (r[0-9a-f]{4}) /.exec(launch)![1];
+  // It names the calls that say why, and the page the run left.
+  assert.ok(
+    launch.includes(`next: runs.cause ${run} | glance --run ${run} | snapshot.outline snap:${run}.failure`),
+    launch,
+  );
+  // The run's own account says what the page said, and flags nothing that is not wrong: the site has no
+  // icon, which the browser asks for by itself, and a page of one field and one button is no blank screen.
+  const told = [await cli('runs', 'summary', '--run', run), await cli('runs', 'cause', run)].map((l) =>
+    l.join('\n'),
+  );
+  for (const said of told) assert.match(said, /new on the page since step 2: "Card declined"/);
+  assert.match(told[1], /^signal: none$/m);
+  assert.doesNotMatch(launch + told[0], /signals:|first sign:/);
 
   // What the click started is in the window at the failure: the picture kept as it appeared, by name.
   const window = (await cli('runs', 'window', run, '--at', 'failure')) as string[];

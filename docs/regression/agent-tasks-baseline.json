@@ -56,7 +56,7 @@
    },
    "glance": {
     "answer": "held",
-    "tokens": 260,
+    "tokens": 259,
     "calls": [
      [
       "session start form.html",
@@ -72,7 +72,7 @@
      ],
      [
       "step 'click the \"Sign up\" Button'",
-      89
+      88
      ]
     ]
    }
@@ -132,7 +132,7 @@
    },
    "glance": {
     "answer": "held",
-    "tokens": 235,
+    "tokens": 234,
     "calls": [
      [
       "session start banner.html",
@@ -148,7 +148,7 @@
      ],
      [
       "step 'click the \"Subscribe\" Button'",
-      69
+      68
      ]
     ]
    }
@@ -192,7 +192,7 @@
    },
    "glance": {
     "answer": "held",
-    "tokens": 86,
+    "tokens": 100,
     "calls": [
      [
       "session start orders.html",
@@ -200,7 +200,7 @@
      ],
      [
       "glance",
-      15
+      29
      ],
      [
       "find 'the Row containing \"1042\"'",
@@ -234,7 +234,7 @@
    },
    "outline": {
     "answer": "held",
-    "tokens": 319,
+    "tokens": 318,
     "calls": [
      [
       "session start drafts.html --profile '{\"glance\":\"off\"}'",
@@ -250,7 +250,7 @@
      ],
      [
       "snap",
-      113
+      112
      ]
     ]
    },
@@ -276,29 +276,25 @@
   "why a failed run failed": {
    "screenshots": {
     "answer": "costed",
-    "tokens": 1684,
+    "tokens": 1378,
     "calls": [
      [
       "runs.summary",
-      121
+      112
      ],
      [
-      "runs.window <run> --at failure",
-      302
-     ],
-     [
-      "shots get img:<last> --as file",
-      1261
+      "shots get snap:<run>.failure --as file",
+      1266
      ]
     ]
    },
    "outline": {
     "answer": "held",
-    "tokens": 206,
+    "tokens": 197,
     "calls": [
      [
       "runs.summary",
-      121
+      112
      ],
      [
       "snapshot.outline snap:<run>.failure",
@@ -308,15 +304,33 @@
    },
    "glance": {
     "answer": "held",
-    "tokens": 183,
+    "tokens": 174,
     "calls": [
      [
       "runs.summary",
-      121
+      112
      ],
      [
       "glance --run <run>",
       62
+     ]
+    ]
+   },
+   "account": {
+    "answer": "held",
+    "tokens": 301,
+    "calls": [
+     [
+      "runs.summary",
+      112
+     ],
+     [
+      "runs.summary --run <run>",
+      121
+     ],
+     [
+      "runs.cause <run>",
+      68
      ]
     ]
    }

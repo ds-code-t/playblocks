@@ -49,8 +49,9 @@ import {
   stepsFrom,
 } from './trend.ts';
 import { matcherOf } from '../search-core/index.ts';
+import { looksAtFailure, newOnPage, pagesOf } from './pages.ts';
 import { categoryTokens, entryInCategory, stepIndexes } from './sentence.ts';
-import { listLaunches, listRecords, ptrOf, RUN_REF, resultsDir, runOf } from './store.ts';
+import { listLaunches, listRecords, nameOf, ptrOf, RUN_REF, resultsDir, runOf } from './store.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 
@@ -149,9 +150,11 @@ const runsSummary = defineOp({
           i.tok,
           `log.find ${ptrOf(r)}`,
         );
+      const page = newAtFailure(ctx.cwd, results, r);
       const lines = [
         `${String(s.status).toUpperCase()} ${r.test.title}  ${(r.ms / 1000).toFixed(1)}s  ${ptrOf(r)}`,
         `  ${s.line}`,
+        ...(page ? [`  ${page}`] : []),
       ];
       for (const f of (s.first as { sig: string; step?: unknown; at?: string; img?: string }[]) ?? [])
         lines.push(
@@ -161,7 +164,8 @@ const runsSummary = defineOp({
         if (s[k]) lines.push(`  ${k === 'visual' ? 'visual: ' : ''}${s[k]}`);
       if ((s.notChecked as string[])?.length)
         lines.push(`  not checked: ${(s.notChecked as string[]).join(', ')}`);
-      return reply(lines, i.tok, ((s.more as string[]) ?? []).slice(0, 3).join(' | '));
+      const more = [...looksAtFailure(results, r).slice(0, 1), ...((s.more as string[]) ?? [])];
+      return reply(lines, i.tok, more.slice(0, 4).join(' | '));
     }
     const l = launchOf(results, i.launch);
     const launch = JSON.parse(readFileSync(join(results, l.id, 'launch.json'), 'utf8'));
@@ -181,7 +185,9 @@ const runsSummary = defineOp({
       lines.push(`  group sig:${g.sig}: ${g.tests} test${g.tests > 1 ? 's' : ''}, ${g.msg}`);
     const sig = Object.entries(launch.overview?.signals ?? {});
     if (sig.length) lines.push(`  signals: ${sig.map(([k, v]) => `${k} ×${v}`).join(', ')}`);
-    return reply(lines, i.tok, failed[0] ? `runs.summary --run ${ptrOf(failed[0])}` : undefined);
+    // Why the first one failed, and the page it left.
+    const next = failed[0] && [`runs.cause ${nameOf(results, failed[0])}`, ...looksAtFailure(results, failed[0])];
+    return reply(lines, i.tok, next?.join(' | '));
   },
 });
 
@@ -1462,12 +1468,20 @@ const logCut = defineOp({
   },
 });
 
+/** What is new on the page a failed run left, by its failing step (`newOnPage`). */
+function newAtFailure(cwd: string, results: string, r: RunRecord): string | undefined {
+  if (r.status === 'passed' || r.status === 'skipped') return undefined;
+  const pages = pagesOf(results, r);
+  const st = pages.entries.find((e) => e.k === 'step' && e.ok === false)?.st;
+  return st === undefined ? undefined : newOnPage(pages, st, cwd);
+}
+
 export const runsCause = defineOp({
   name: 'runs.cause',
   group: 'records',
   guide: { layer: 'isolate', rank: 3, next: '`runs_window <run> --at failure --back`' },
   summary:
-    'Why a run failed, in one small reply: the first failing step, the earlier step where it diverged from the last pass, and the first signal',
+    'Why a run failed, in one small reply: the first failing step, what is new on the page it left, the earlier step where it diverged from the last pass, and the first signal',
   tags,
   params: {
     run: { type: 'string', required: true, pos: 0, desc: RUN_REF },
@@ -1514,16 +1528,18 @@ export const runsCause = defineOp({
       ? `${hit.sig} at step ${Array.isArray(hit.st) ? hit.st.join(' to ') : (hit.st ?? '?')}: ${hit.m}`
       : first
         ? `${first.sig} at step ${Array.isArray(first.step) ? first.step.join(' to ') : (first.step ?? '?')}`
-        : 'no signal';
+        : 'none';
+    const page = newAtFailure(ctx.cwd, results, r);
     const next = divergeStep
       ? `log.find --run ${ptr} --step ${divergeStep}`
       : hit?.at
         ? `log.get ${ptr}/${hit.at} --around 2`
-        : `runs.summary --run ${ptr}`;
+        : (looksAtFailure(results, r)[0] ?? `runs.summary --run ${ptr}`);
     return reply(
       [
         `${ptr} ${r.status} ${r.test.title}`,
         `failing: ${failing}`,
+        ...(page ? [page] : []),
         `diverged: ${diverged}`,
         `signal: ${signal}`,
       ],

@@ -185,9 +185,9 @@ test('the icon with no name: a control with no name in its draft, never one in t
   assert.equal(namelessControlOf(['n37 button'], 'Quarterly report'), undefined);
   // Each way that reads acts on that ref; without one, its sequence stops and the task is missed.
   const t = named('an icon');
-  const glance = t.ways.glance[2].argv as (rs: Reply[]) => string[] | undefined;
+  const glance = t.ways.glance![2].argv as (rs: Reply[]) => string[] | undefined;
   assert.deepEqual(glance([reply(['glance'], glanced)]), ['act', 'click', 'n27']);
-  const act = t.ways.outline[2].argv as (rs: Reply[]) => string[] | undefined;
+  const act = t.ways.outline![2].argv as (rs: Reply[]) => string[] | undefined;
   assert.deepEqual(act([reply(['snap'], lines)]), ['act', 'click', 'n27']);
   assert.equal(act([reply(['snap'], ['n25 text "Quarterly report"', 'n35 text "Team picnic"'])]), undefined);
   const stopped = tally(t, 'outline', [reply(['snap'], ['n25 text "Quarterly report"'])], 'after 1 call');
@@ -205,21 +205,32 @@ test('the failed run is held when a reply says what the page said', () => {
   const page = reply(['snapshot.outline', 'f'], ['# Checkout\nn24 button "Pay"\nn26 text "Card declined"']);
   assert.equal(tally(t, 'outline', [summary, page]).score, 'held');
   // The page kept at the failure is read by the pointer the summary gives.
-  const outline = t.ways.outline[1].argv as (rs: Reply[]) => string[] | undefined;
+  const outline = t.ways.outline![1].argv as (rs: Reply[]) => string[] | undefined;
   assert.deepEqual(outline([summary]), ['snapshot.outline', 'snap:r64e7.failure']);
   assert.equal(outline([]), undefined);
-  const glance = t.ways.glance[1].argv as (rs: Reply[]) => string[] | undefined;
+  const glance = t.ways.glance![1].argv as (rs: Reply[]) => string[] | undefined;
   assert.deepEqual(glance([summary]), ['glance', '--run', 'r64e7']);
   assert.equal(glance([]), undefined);
+  // The run's own account: the two calls the guide names first, and nothing looked at.
+  assert.deepEqual(
+    t.ways.account!.slice(1).map((c) => (c.argv as (rs: Reply[]) => string[] | undefined)([summary])),
+    [
+      ['runs.summary', '--run', 'r64e7'],
+      ['runs.cause', 'r64e7'],
+    ],
+  );
 });
 
-test('every task gives every way a sequence, and every page task starts a session', () => {
-  for (const t of all)
+test('every task gives every look a sequence, a run its own account too, and every page task starts a session', () => {
+  for (const t of all) {
+    const looks = ['screenshots', 'outline', 'glance'];
+    assert.deepEqual(Object.keys(t.ways), t.on === 'page' ? looks : [...looks, 'account'], t.name);
     for (const [way, calls] of Object.entries(t.ways)) {
       assert.ok(calls.length > 0, `${t.name}, ${way}`);
       const first = calls[0].argv;
       if (t.on === 'page') assert.deepEqual(Array.isArray(first) && first.slice(0, 2), ['session', 'start']);
     }
+  }
 });
 
 test('the glance is on only for the way that sees by it, and nothing looks again after its steps', () => {
@@ -280,7 +291,7 @@ test('the baseline has every task and every way, each judged way with its answer
     assert.deepEqual(Object.keys(base[t.name]), Object.keys(t.ways), t.name);
     for (const [way, paid] of Object.entries(base[t.name])) {
       assert.equal(paid.answer, way === 'screenshots' ? 'costed' : 'held', `${t.name}, ${way}`);
-      assert.equal(paid.calls.length, t.ways[way as keyof typeof t.ways].length, `${t.name}, ${way}`);
+      assert.equal(paid.calls.length, t.ways[way as keyof typeof t.ways]!.length, `${t.name}, ${way}`);
     }
   }
 });

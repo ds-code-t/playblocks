@@ -2,8 +2,9 @@
 // on a small page of its own (scripts/agent-tasks/) or in a failed run's record, and for each way of
 // seeing a fixed sequence of calls through the CLI, the calls an agent seeing that way would make.
 // It sums the tokens an agent reads (a reply's bytes / 4, a picture by its pixels), the calls and the
-// time. A way of seeing scores only when its replies held the task's answer; screenshots are costed,
-// not judged. scripts/agent-metrics.ts measures single calls; this measures tasks.
+// time. A failed run is also asked for its own account, the calls the guide names first. A way of
+// seeing scores only when its replies held the task's answer; screenshots are costed, not judged.
+// scripts/agent-metrics.ts measures single calls; this measures tasks.
 // The baseline lives in docs/regression/agent-tasks-baseline.json; src/agent/taskcost.e2e.ts fails
 // when a later change makes a task noticeably dearer or loses its answer, and so does this script.
 // Run after `npm run build` (the record's test runs with the built package):
@@ -12,9 +13,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 
-/** How an agent looks at the page. Each task gives every way its own sequence of calls. */
-type Way = 'screenshots' | 'outline' | 'glance';
-const WAYS: readonly Way[] = ['screenshots', 'outline', 'glance'];
+/**
+ * How an agent looks at the page, or, for a run that is over, takes the run's own account of it (what
+ * the guide says to call first). Each task gives each way that it has its own sequence of calls.
+ */
+type Way = 'screenshots' | 'outline' | 'glance' | 'account';
+const LOOKS = ['screenshots', 'outline', 'glance'] as const;
+const WAYS: readonly Way[] = [...LOOKS, 'account'];
 
 /** One call's reply, as the agent reads it. */
 export interface Reply {
@@ -45,7 +50,7 @@ export interface Task {
   on: 'page' | 'record';
   /** Whether the replies held the answer. */
   held: (replies: Reply[]) => boolean;
-  ways: Record<Way, Call[]>;
+  ways: Partial<Record<Way, Call[]>>;
 }
 
 /** A way's sequence on one task: what it cost and whether it scored. */
@@ -240,7 +245,8 @@ export function worse(now: Tally[], base: Baseline): string[] {
 
 const call = (argv: Argv): Call => ({ argv });
 const picture = (argv: Argv): Call => ({ argv, picture: true });
-const look: Record<Way, Call> = {
+type Look = (typeof LOOKS)[number];
+const look: Record<Look, Call> = {
   screenshots: picture(['screenshot']),
   outline: call(['snap']),
   glance: call(['glance']),
@@ -249,14 +255,14 @@ const look: Record<Way, Call> = {
  * The page opened for a way of seeing. The glance's way has the settings as they ship; the others have
  * no glance on the replies, so that each sees the page by its own look alone.
  */
-const start = (way: Way, url: string): Call =>
+const start = (way: Look, url: string): Call =>
   call(['session', 'start', url, ...(way === 'glance' ? [] : ['--profile', '{"glance":"off"}'])]);
 /** A way's look after a step: the glance is in the step's own reply, so nothing more is called. */
-const after = (way: Way): Call[] => (way === 'glance' ? [] : [look[way]]);
+const after = (way: Look): Call[] => (way === 'glance' ? [] : [look[way]]);
 /** The same steps for every way, with the way's look before and after. */
 const around = (url: string, steps: Call[]) =>
-  Object.fromEntries(WAYS.map((w) => [w, [start(w, url), look[w], ...steps, ...after(w)]])) as Record<
-    Way,
+  Object.fromEntries(LOOKS.map((w) => [w, [start(w, url), look[w], ...steps, ...after(w)]])) as Record<
+    Look,
     Call[]
   >;
 
@@ -288,7 +294,13 @@ export function tasks(page: (file: string) => string): Task[] {
     return ref ? ['act', 'click', ref] : undefined;
   });
   const record = (rest: Call[]): Call[] => [call(['runs.summary']), ...rest];
-  const run = (rs: Reply[]) => pick(rs, /FAIL (r[0-9a-f]+) /);
+  /** A call on the failed run, by the pointer the launch's summary gives. */
+  const onRun =
+    (argv: (run: string) => string[]): Argv =>
+    (rs) => {
+      const run = pick(rs, /FAIL (r[0-9a-f]+) /);
+      return run ? argv(run) : undefined;
+    };
   return [
     {
       name: 'an error that is only red text',
@@ -361,28 +373,13 @@ export function tasks(page: (file: string) => string): Task[] {
       on: 'record',
       held: (rs) => has(rs, /Card declined/),
       ways: {
-        screenshots: record([
-          call((rs) => {
-            const r = run(rs);
-            return r ? ['runs.window', r, '--at', 'failure'] : undefined;
-          }),
-          picture((rs) => {
-            const img = pick(rs, /(img:[0-9a-f]+)/);
-            return img ? ['shots', 'get', img, '--as', 'file'] : undefined;
-          }),
-        ]),
-        // The pointer of the run names the page it keeps at the failure.
-        outline: record([
-          call((rs) => {
-            const r = run(rs);
-            return r ? ['snapshot.outline', `snap:${r}.failure`] : undefined;
-          }),
-        ]),
-        glance: record([
-          call((rs) => {
-            const r = run(rs);
-            return r ? ['glance', '--run', r] : undefined;
-          }),
+        // The summary names the page the run left: its picture, its outline, and a glance at it.
+        screenshots: record([picture(onRun((r) => ['shots', 'get', `snap:${r}.failure`, '--as', 'file']))]),
+        outline: record([call(onRun((r) => ['snapshot.outline', `snap:${r}.failure`]))]),
+        glance: record([call(onRun((r) => ['glance', '--run', r]))]),
+        account: record([
+          call(onRun((r) => ['runs.summary', '--run', r])),
+          call(onRun((r) => ['runs.cause', r])),
         ]),
       },
     },
@@ -403,7 +400,7 @@ type Cli = (argv: string[], cwd: string) => Promise<unknown>;
 async function runWay(cli: Cli, task: Task, way: Way, cwd: string): Promise<Tally> {
   const replies: Reply[] = [];
   let stopped: string | undefined;
-  for (const c of task.ways[way]) {
+  for (const c of task.ways[way] ?? []) {
     const argv = typeof c.argv === 'function' ? c.argv(replies) : c.argv;
     if (!argv) {
       stopped = `after ${replies.length} calls: the replies gave nothing to act on`;
@@ -447,7 +444,8 @@ function markdown(ts: Tally[]): string {
     (t) =>
       `| ${t.task} | ${t.way} | ${t.calls} | ${t.tokens} | ${t.pictureTokens || ''} | ${t.ms} | ${t.score}${t.stopped ? ` (stopped ${t.stopped})` : ''}${t.errors.length ? `; errors: ${t.errors.join('; ').slice(0, 160)}` : ''} |`,
   );
-  const sums = WAYS.map((way) => {
+  // The looks alone are asked of every task, so only theirs can be told as one sum.
+  const sums = LOOKS.map((way) => {
     const all = ts.filter((t) => t.way === way);
     const sum = (of: (t: Tally) => number) => all.reduce((n, t) => n + of(t), 0);
     const held = all.filter((t) => t.score === 'held').length;
@@ -508,7 +506,7 @@ export async function measure(): Promise<Tally[]> {
       await cli(['session', 'stop', '--all'], cwd);
     }
     for (const task of tasks((f) => `${base}/${f}`))
-      for (const way of WAYS)
+      for (const way of WAYS.filter((w) => task.ways[w]))
         results.push(await runWay(cli, task, way, task.on === 'page' ? pageDir : project));
   } finally {
     for (const cwd of [pageDir, project]) {

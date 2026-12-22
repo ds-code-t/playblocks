@@ -257,7 +257,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `runs.attachment` | A screenshot kept with a run record, as a data URL (for the replay bar) | `npx playblocks runs.attachment --launch <launch> --dir <dir> --file <file>` |
 | `runs.baseline` | Mark a run as the golden baseline, or clear that mark. The mark is a tag on the record | `npx playblocks runs.baseline <run> <action>` |
 | `runs.beside` | The other runs of a run's test that it is compared with: the latest, the last pass before it and the golden run, each by its id | `npx playblocks runs.beside <run>` |
-| `runs.cause` | Why a run failed, in one small reply: the first failing step, the earlier step where it diverged from the last pass, and the first signal | `npx playblocks runs.cause <run>` |
+| `runs.cause` | Why a run failed, in one small reply: the first failing step, what is new on the page it left, the earlier step where it diverged from the last pass, and the first signal | `npx playblocks runs.cause <run>` |
 | `runs.diff` | Two runs side by side (last pass, or --baseline last-pass\|golden\|rolling:N): where the script and the steps diverge. A line that says the baseline is of another definition means the sentences changed | `npx playblocks runs.diff r42` |
 | `runs.flip` | A run's moments, worked out from its log: its steps, pictures, kept pages, what happened between them and the pointer's path, all on one clock | `npx playblocks runs.flip --launch <launch> --dir <dir>` |
 | `runs.log` | The latest run of each test in a spec, for the log view: steps with status, each phrase as it ran (time and outcome), the warnings, every resolved value (with its layer), and every save (with its step); live events while a run is going | `npx playblocks runs.log <file>` |
