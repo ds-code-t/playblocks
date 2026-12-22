@@ -101,17 +101,16 @@ test('a claim turned round, states in a group, one more thing said of the same n
   await pb('ensure the Item that contains "A" and that contains "B" is the 1st Item');
 });
 
-// Each of these fails today: it does or finds something else than it says (docs/open-items.md, "Bugs"); a name
-// in front is the step of docs/plan.md that settles it.
-test.fail('step 3h: the next thing is one thing, not every one after it', async () => {
+test('the next thing is one thing, not every one after it', async () => {
   await pb('click the 1st "View" Button, then click the next "View" Button');
   await pb('ensure the "viewed Bo" Text is visible', { timeout: 1000 });
 });
 
-test.fail('step 3m: before means earlier on the page, wherever the two stand', async () => {
+test('before means earlier on the page, wherever the two stand', async () => {
   await pb('ensure the "Ada" Text is before the "Bo" Text', { timeout: 1000 });
 });
 
+// Each of these fails today: it does or finds something else than it says (docs/open-items.md, "Bugs").
 test.fail('left of a text is on its own row, not on the one below too', async () => {
   await pb('click the Checkbox left of the "Bo" Text', { timeout: 1000 });
 });

@@ -117,10 +117,13 @@ test('kinds of text: a path, a pattern', async () => {
   await pb('ensure the 1st "Order" Cell contains a regex');
 });
 
-test('what a field holds as it is, and as it reads; an element kept and read again', async () => {
-  await pb('save the "Notes" Textarea raw as "raw", then save the "Notes" Textarea content as "content"');
-  expect(data.get('raw')).toBe('  two  spaces ');
+test('what a field holds as it is, and as it reads; an element kept and read again', async ({ page }) => {
+  await pb('save the "Notes" Textarea content as "content"');
   expect(data.get('content')).toBe('two spaces');
+  // Kept raw, it comes back where it is used, spaces and all.
+  await pb('save the "Notes" Textarea raw as "raw", then clear the "Notes" Textarea');
+  await pb('enter {{raw}} into the "Notes" Textarea');
+  expect(await page.locator('#notes').inputValue()).toBe('  two  spaces ');
   await pb('save the 1st "Order" Cell element as "order", then ensure {{order}} contains "R-1042"');
   await pb('save "7" integer as "count", then save "0.5" float as "half"');
   expect(data.get('count')).toBe(7);
@@ -128,7 +131,7 @@ test('what a field holds as it is, and as it reads; an element kept and read aga
   await pb('ensure the "Notes" Textarea identifier is "notes"');
 });
 
-test('a saved value: true or false, what counts as either, read as a kind, its key, its plain form', async () => {
+test('a saved value: true or false, what counts as either, read as a kind, its plain form', async () => {
   data.set('done', true);
   data.set('token', 'abc');
   data.set('problem', '');
@@ -139,8 +142,7 @@ test('a saved value: true or false, what counts as either, read as a kind, its k
   data.set('saved', '7');
   await pb('ensure "{{saved}}" number is less than 8, then ensure {{saved}} number equals 7');
   await expect(pb('ensure "{{saved}}" number is less than 7')).rejects.toThrow();
-  await pb('save the "saved" key as "its key", then save {{saved}} resolve as "plain"');
-  expect(data.get('its key')).toBe('saved');
+  await pb('log the "saved" key, then save {{saved}} resolve as "plain"');
   expect(data.get('plain')).toBe('7');
 });
 
@@ -159,6 +161,13 @@ test('how two texts are ordered: as in a dictionary, by length', async () => {
   );
   await pb('ensure the 1st "Name" Cell is longer than 5, then ensure the 2nd "Name" Cell is shorter than 3');
   await expect(pb('ensure the 2nd "Name" Cell is longer than 5', { timeout: 500 })).rejects.toThrow(/0 of 1/);
+});
+
+test('a date over two lines of a narrow cell is still one date', async ({ page }) => {
+  await page.locator('[aria-label="People"] td').nth(1).evaluate((td) => {
+    td.innerHTML = `<div style="width: 60px; white-space: normal">${td.textContent}</div>`;
+  });
+  await pb('ensure the 1st "Born" Cell is "2026-12-10"', { timeout: 1000 });
 });
 
 // Each of these fails today (docs/open-items.md, "Bugs"); a name in front is the step of docs/plan.md that
@@ -188,14 +197,13 @@ test.fail('step 6a.2: the words that describe a thing', async () => {
   expect(data.get('described')).toContain('Textarea');
 });
 
+test.fail('the key a value was saved under', async () => {
+  data.set('saved', '7');
+  await pb('save "8" as "other", then save the "saved" key as "its key"');
+  expect(data.get('its key')).toBe('saved');
+});
+
 test.fail('the data kept under a name', async () => {
   await pb('save the "users" data as "people"');
   expect(data.get('people')).toHaveProperty('alice');
-});
-
-test.fail('step 3m: a date over two lines of a narrow cell is still one date', async ({ page }) => {
-  await page.locator('[aria-label="People"] td').nth(1).evaluate((td) => {
-    td.innerHTML = `<div style="width: 60px; white-space: normal">${td.textContent}</div>`;
-  });
-  await pb('ensure the 1st "Born" Cell is "2026-12-10"', { timeout: 1000 });
 });

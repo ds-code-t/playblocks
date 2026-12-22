@@ -139,6 +139,18 @@ test('a picture with room around it, and a page like the one kept', async ({ pag
   await expect(pb('ensure the "Total 68" Frozen Page is alike')).rejects.toThrow();
 });
 
+const count = flow('Slow count', async () => {
+  await new Promise((r) => setTimeout(r, 500));
+});
+test('a named step is running, then passed', async ({ page }) => {
+  void page;
+  void count;
+  await pb('run "Slow count" in the background');
+  await pb('ensure the "Slow count" Step is running', { timeout: 200 });
+  await pb('wait for the "Slow count" Step that is finished');
+  await pb('ensure the "Slow count" Step is passed', { timeout: 1000 });
+});
+
 // Each of these fails today (docs/open-items.md, "Bugs"): the word is read and then not heeded.
 test.fail('pass the test anyway: passed, though a check failed softly before', async () => {
   await verify('Nice to have', () => pb('ensure "a" is "b"'));
@@ -156,17 +168,4 @@ test.fail('the other tab: from the first of two to the second', async ({ page, c
 test.fail('the name after a mode word tells how the line went', async () => {
   await pb('try as "trying": ensure "a" is "b"');
   expect(resolve('{{trying}}')).toBe(false);
-});
-
-// Fails today: a check on a named step looks for it on the page.
-const count = flow('Slow count', async () => {
-  await new Promise((r) => setTimeout(r, 500));
-});
-test.fail('step 3h: a named step is running, then passed', async ({ page }) => {
-  void page;
-  void count;
-  await pb('run "Slow count" in the background');
-  await pb('ensure the "Slow count" Step is running', { timeout: 200 });
-  await pb('wait for the "Slow count" Step that is finished');
-  await pb('ensure the "Slow count" Step is passed', { timeout: 1000 });
 });
