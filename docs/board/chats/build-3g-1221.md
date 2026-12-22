@@ -4,7 +4,7 @@ status: active
 purpose: Take step 3g of docs/plan.md: a double-quoted reference read through a value type, to completion
 started: 2026-12-21T23:25:51Z
 last seen: 2026-12-22T00:06:30Z
-inbox mark: 2026-12-21T23:48:51Z
+inbox mark: 2026-12-22T00:20:47Z
 
 ## Log
 - 2026-12-21T23:25:51Z started: Take step 3g of docs/plan.md: a double-quoted reference read through a value type, to completion
