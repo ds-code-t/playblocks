@@ -15,8 +15,8 @@ import {
   SERVICES_FILE,
   type Service,
 } from '../calls/index.ts';
-import { listRecords, resultsDir } from '../record-tools/index.ts';
 import { defineOp, type OpDef, PbError, lazyModule } from '../registry/index.ts';
+import { listRecords, resultsDir } from '../records/index.ts';
 
 // Loaded on first use: importing PlayBlocks stays light.
 const YAML = lazyModule<typeof YAMLTypes>('yaml');

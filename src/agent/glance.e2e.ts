@@ -9,9 +9,9 @@ import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { runTests } from '../config/index.ts';
-import { listRecords, resultsDir } from '../record-tools/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { readHost } from './client.ts';
+import { listRecords, resultsDir } from '../records/index.ts';
 
 const PAGES = join(import.meta.dirname, '../../scripts/agent-tasks');
 

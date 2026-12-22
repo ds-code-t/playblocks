@@ -13,8 +13,7 @@ import {
 import { dirname, join } from 'node:path';
 import type { Description } from '../element-types/index.ts';
 import { middle, runCost } from '../own/index.ts';
-import { readLog, scriptVersion } from '../records/index.ts';
-import { listLaunches, listRecords } from '../record-tools/index.ts';
+import { listLaunches, listRecords, readLog, scriptVersion } from '../records/index.ts';
 
 export const SCHEMA_VERSION = '12';
 

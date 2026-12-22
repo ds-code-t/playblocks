@@ -25,6 +25,13 @@ test('a still page rings nothing', () => {
   assert.deepEqual(bell.look(blank()), []);
 });
 
+test('one small grey word rings, and a caret that blinks does not', () => {
+  const bell = new PictureBell();
+  bell.look(blank());
+  assert.equal(bell.look(paint(blank(), 40, 40, 2, 1, 200)).length, 1);
+  assert.deepEqual(bell.look(paint(paint(blank(), 40, 40, 2, 1, 200), 80, 40, 1, 2, 220)), []);
+});
+
 test('a toast that newly shows rings with its box', () => {
   const bell = new PictureBell();
   bell.look(blank());

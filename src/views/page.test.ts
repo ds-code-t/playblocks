@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SnapshotFile } from '../snapshot/index.ts';
 import { seen } from './index.ts';
+// @ts-expect-error a page's own script, which has no types
+import { pageMarks, pictureMarks } from './site/marks.js';
 
 const page = (body: string, more: Partial<SnapshotFile> = {}): SnapshotFile => ({
   v: 1,
@@ -26,6 +28,8 @@ test('a page gives its elements, its copy, and what changed since the one before
     [
       ['n2', 'button', 'Saved', true, [110, 60, 80, 30]],
       ['n4', 'heading', 'Orders', undefined, [10, 10, 200, 30]],
+      // Below the window: the page is drawn whole, and a scroll brings it.
+      ['n5', 'button', 'Below', true, [10, 900, 80, 30]],
     ],
   );
   assert.deepEqual([p.frame, p.w, p.h, p.scroll], ['abc', 400, 300, { x: 0, y: 0 }]);
@@ -52,4 +56,27 @@ test("an app's window has no copy, and its elements stand where its picture show
   assert.equal(p.html, undefined);
   assert.deepEqual(p.elements[0]!.box, [110, 60, 80, 30]);
   assert.deepEqual([p.elements[0]!.shut, p.elements[1]!.shut], [undefined, true]);
+});
+
+test('the marks: a press the picture shows, and every element, those in the window first when they are too many', () => {
+  const press = (t: number, msg: string) => ({ k: 'input', t, msg, x: 5, y: 5 });
+  const moment = {
+    picture: {},
+    marks: [press(1, 'first'), press(3, 'wheel'), press(4, 'later')],
+    pointer: [4, 5, 5],
+  };
+  const labels = (m: object) => pictureMarks({ ...moment, ...m }).map((x: { label: string }) => x.label);
+  assert.deepEqual(labels({}), ['first', 'wheel', 'later', 'the pointer']);
+  assert.deepEqual(labels({ scrolled: 3 }), ['first', 'wheel']);
+  const row = (i: number) => ({
+    ref: `n${i}`,
+    role: 'row',
+    name: '',
+    level: 'visible',
+    box: [0, 5000 - i, 10, 1],
+  });
+  const all = { w: 400, h: 300, elements: Array.from({ length: 5000 }, (_, i) => row(i)) };
+  const boxes = pageMarks({ pages: [] }, {}, all, { boxes: true });
+  assert.equal(boxes.length, 3000);
+  assert.deepEqual([boxes[0].ref, boxes[299].ref], ['n4701', 'n0']);
 });

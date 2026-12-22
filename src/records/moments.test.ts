@@ -213,3 +213,23 @@ test("a run reaches to its last entry, whatever the test's own length says", () 
   assert.equal(m.ms, 1050);
   assert.equal(momentAt(m, m.ms).page?.st, 1);
 });
+
+test('what was pressed after a scroll is told apart from what the picture shows', () => {
+  const at = (id: number, t: number, sub: string) =>
+    entry({ id, t, k: 'input', st: 2, msg: `${sub} at 5,5`, d: { sub, x: 5, y: 5 } });
+  const shot = (id: number, t: number) =>
+    entry({ id, t, k: 'shot', msg: 'after: click', ref: [`img:aaaaaaaaaaa${id}`] });
+  const m = momentsOf([
+    shot(1, 100),
+    at(2, 150, 'down'),
+    at(3, 200, 'wheel'),
+    at(4, 250, 'down'),
+    shot(5, 300),
+  ]);
+  assert.equal(momentAt(m, 100).scrolled, 200);
+  assert.deepEqual(
+    momentAt(m, 100).marks.map((x) => x.sub),
+    ['down', 'wheel', 'down'],
+  );
+  assert.equal(momentAt(m, 300).scrolled, undefined);
+});

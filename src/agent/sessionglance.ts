@@ -1,7 +1,7 @@
 // The glance of a live session (`glance.ts` words it): with the reply of a call that gave input, with a
 // check where something came up while it waited, with a step that failed, and when asked for. After
 // input the page is read once more; a check and a failure are told from the pages they read themselves.
-import { baselineOfSentences, resultsDir, type StepBaseline } from '../record-tools/index.ts';
+import { baselineOfSentences, type StepBaseline } from '../record-tools/index.ts';
 import type { OpContext } from '../registry/index.ts';
 import { joinSettings, runSettings, type SettingsPatch } from '../settings/index.ts';
 import { loadSnapshot, type Snapshot } from '../snapshot/index.ts';
@@ -11,6 +11,7 @@ import { toldPage } from '../steps/index.ts';
 import { feedOf } from '../watch/index.ts';
 import { type BaselineSide, samePage } from './pagebaseline.ts';
 import { dialogLine, type Session, type SessionManager } from './sessions.ts';
+import { resultsDir } from '../records/index.ts';
 
 /** What a call did and saw on the page, noted while it ran. */
 export interface Doings {

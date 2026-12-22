@@ -4,18 +4,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import type { Entry } from '../records/index.ts';
+import { type Entry, resultsDir, runOf } from '../records/index.ts';
 import type { PbError } from '../registry/index.ts';
 import { frameOf, loadSnapshot, outline, packFrame, storeFrame } from '../snapshot/index.ts';
-import {
-  baselineOfSentences,
-  baselineOfStep,
-  pageAfter,
-  pageBefore,
-  pagesOf,
-  resultsDir,
-  runOf,
-} from './index.ts';
+import { baselineOfSentences, baselineOfStep, pageAfter, pageBefore, pagesOf } from './index.ts';
 import { appearedAfter } from './pages.ts';
 
 const page = (words: string) =>

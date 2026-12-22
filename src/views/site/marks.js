@@ -2,10 +2,14 @@
  * with what it is of, worked out from the moment (`momentAt`) and the kept page. Their colours are the
  * role sheet's (`views.css`), by the mark's kind. */
 
-/** What a picture shows was changed, given and pointed at, on the picture's own scale. */
+/**
+ * What a picture shows was changed, given and pointed at, on the picture's own scale. Once the page was
+ * scrolled, what was pressed stands elsewhere than the picture shows it: the kept page numbers it.
+ */
 export function pictureMarks(moment) {
   const p = moment.picture;
   if (!p) return [];
+  const standing = (t) => moment.scrolled === undefined || t <= moment.scrolled;
   return [
     ...(p.boxes ?? []).map((box) => ({
       kind: 'pixels',
@@ -13,10 +17,10 @@ export function pictureMarks(moment) {
       label: 'changed on the screen since the picture before (pixels)',
     })),
     ...moment.marks
-      .filter((m) => m.k === 'input' && m.x !== undefined)
+      .filter((m) => m.k === 'input' && m.x !== undefined && standing(m.t))
       .slice(0, 20)
       .map((m) => ({ kind: 'press', at: [m.x, m.y], label: m.msg })),
-    ...(moment.pointer
+    ...(moment.pointer && standing(moment.pointer[0])
       ? [{ kind: 'pointer', at: [moment.pointer[1], moment.pointer[2]], label: 'the pointer' }]
       : []),
   ];
@@ -37,6 +41,18 @@ export function stepsOnPage(moments, page) {
   return all.slice(a, b + 1).filter((p) => p.st !== undefined && p.sentence);
 }
 
+/** More marks than a person can tell apart, and more than a page draws quickly. */
+const MOST = 3000;
+
+/** The elements to mark, each: of too many, those in the window first. */
+function marked({ elements, w, h }) {
+  if (elements.length <= MOST) return elements;
+  const inWindow = ({ box: [x, y, bw, bh] }) => x < w && y < h && x + bw > 0 && y + bh > 0;
+  const first = elements.filter(inWindow);
+  const seen = new Set(first);
+  return [...first, ...elements.filter((e) => !seen.has(e))].slice(0, MOST);
+}
+
 /** The marks of a kept page: the step's element, the other steps' on it, what changed, every element. */
 export function pageMarks(moments, page, seen, show) {
   const byRef = new Map(seen.elements.map((e) => [e.ref, e]));
@@ -48,7 +64,7 @@ export function pageMarks(moments, page, seen, show) {
   });
   return [
     ...(show.boxes
-      ? seen.elements.map((e) => ({
+      ? marked(seen).map((e) => ({
           kind: e.act ? 'act' : 'element',
           box: e.box,
           ref: e.ref,

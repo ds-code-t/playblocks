@@ -54,6 +54,7 @@ import {
   Snapshot,
   type SnapshotFile,
   snapshotData,
+  pageWords,
   query,
   sourceLevel,
   thingQuery,
@@ -1501,9 +1502,11 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
           () => undefined,
         ));
       if (snap)
-        await keepFrame(ti, { frame: keptFrame(snap.file), assets: new Map(), ms: 0 }, { name: what }).catch(
-          () => undefined,
-        );
+        await keepFrame(
+          ti,
+          { frame: keptFrame(snap.file), words: () => pageWords(snap), assets: new Map(), ms: 0 },
+          { name: what },
+        ).catch(() => undefined);
       if (png) await attachPicture(`failed: ${what}`, png, ti).catch(() => {});
     }
     throw e;

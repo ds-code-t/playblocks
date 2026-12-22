@@ -8,7 +8,7 @@
 // at the failure, and `snap:<run>.st4`, the page after step 4.
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { type Entry, readLog, type RunRecord } from '../records/index.ts';
+import { type Entry, readLog, type RunRecord, resultsDir, runOf, ptrOf } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   changesBetween,
@@ -19,7 +19,6 @@ import {
   type SNode,
   useRunSnapshots,
 } from '../snapshot/index.ts';
-import { nameOf, resultsDir, runOf } from './store.ts';
 
 /** A page a run kept: the file of its frame, and the entry that names it. */
 export interface KeptPage {
@@ -178,7 +177,7 @@ export function newOnPage(r: RunPages, st: number, cwd: string): string | undefi
 
 /** The calls that look at the page a failed run left, where it kept it. */
 export function looksAtFailure(results: string, run: RunRecord): string[] {
-  const name = nameOf(results, run);
+  const name = ptrOf(run);
   return existsSync(join(results, run.id, 'diagnosis', 'snapshot.json'))
     ? [`glance --run ${name}`, `snapshot.outline snap:${name}.failure`]
     : [];
@@ -194,7 +193,7 @@ function runSnapshot(key: string, cwd: string): string | undefined {
   const results = resultsDir(cwd);
   const ref = m[1]!;
   const run = runOf(results, ref);
-  const name = nameOf(results, run);
+  const name = ptrOf(run);
   const r = pagesOf(results, run);
   const failure = join(results, run.id, 'diagnosis', 'snapshot.json');
   const none = (what: string, why: string): never => {

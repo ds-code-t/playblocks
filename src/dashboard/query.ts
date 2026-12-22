@@ -3,13 +3,13 @@
 // (runs that ran at the same time and failed the same way).
 import { join } from 'node:path';
 import { thingReader } from '../element-types/index.ts';
-import { resultsDir } from '../record-tools/index.ts';
 import { defineOp, type OpContext, PbError } from '../registry/index.ts';
 
 /** Make text literal inside a LIKE pattern (used with ESCAPE '\\'). */
 const likeEsc = (s: string) => s.replace(/[\\%_]/g, '\\$&');
 import { updateIndex } from './indexer.ts';
 import { parseSearch, search, searchWhere } from './search.ts';
+import { resultsDir } from '../records/index.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 

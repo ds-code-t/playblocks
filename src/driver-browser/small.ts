@@ -11,8 +11,11 @@ import type { PictureBox } from './shot.ts';
 
 /** The side of a cell, in the small picture's pixels. */
 const CELL = 8;
-/** How different a cell's pixels must be on average (0 to 255 a channel) to count as changed. */
-const CELL_CHANGE = 6;
+/**
+ * How different a cell's pixels must be on average (0 to 255 a channel) to count as changed: a grey
+ * word of 10 pixels changes its cell by 1.7, a caret that blinks by 1.1, a still page by nothing.
+ */
+const CELL_CHANGE = 1.5;
 /** How many comparisons a changed cell is remembered for. */
 const MEMORY = 4;
 /** A gap between two pictures longer than this (ms) starts the memory of what moves afresh. */

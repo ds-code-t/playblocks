@@ -4,7 +4,6 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { join } from 'node:path';
 import { type Envelope, invoke, type Registry, SURFACES, type Surface } from '../registry/index.ts';
 import { dashboardMount } from '../dashboard/index.ts';
-import { resultsDir } from '../record-tools/index.ts';
 import { frozenStore } from '../steps/index.ts';
 import {
   connectionRefused,
@@ -24,6 +23,7 @@ import { Hub, PAGE_FORBIDDEN_TOPICS } from './hub.ts';
 import { attachAttention } from './attention.ts';
 import { SessionManager } from './sessions.ts';
 import { told } from './told.ts';
+import { resultsDir } from '../records/index.ts';
 
 async function body(req: IncomingMessage): Promise<string> {
   let s = '';

@@ -1,11 +1,20 @@
 // One window on the timeline: logs, calls, signals, pictures, snapshots and steps, ordered by time.
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { ENTRY_GROUPS, type Entry, entryRows, readLog, signalRows, spans } from '../records/index.ts';
+import {
+  ENTRY_GROUPS,
+  type Entry,
+  entryRows,
+  readLog,
+  signalRows,
+  spans,
+  resultsDir,
+  runOf,
+  ptrOf,
+} from '../records/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
 import { failureComposite, lastPass, reply } from './logtools.ts';
 import { categoryTokens, entryInCategory, stepIndexes } from './sentence.ts';
-import { nameOf, resultsDir, runOf } from './store.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 
@@ -105,7 +114,7 @@ export const runsWindow = defineOp({
     const results = resultsDir(ctx.cwd);
     const r = runOf(results, i.run);
     const dir = join(results, r.id);
-    const name = nameOf(results, r);
+    const name = ptrOf(r);
     let entries = readLog(dir);
     if (i.sentence) {
       const steps = stepIndexes(entries, i.sentence);

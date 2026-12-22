@@ -5,11 +5,7 @@ import {
   pageAfter,
   pageBefore,
   pagesOf,
-  ptrOf,
-  RUN_REF,
   type RunPages,
-  resultsDir,
-  runOf,
   stepOf,
 } from '../record-tools/index.ts';
 import { defineOp, type OpContext, PbError } from '../registry/index.ts';
@@ -20,6 +16,7 @@ import { type AttentionFlag, collectFlags, type FlagRule, rulesHere } from './at
 import { flagLine, glance } from './glance.ts';
 import { sessionsOf } from './ops.ts';
 import { sessionGlance, sideOf } from './sessionglance.ts';
+import { ptrOf, RUN_REF, resultsDir, runOf } from '../records/index.ts';
 
 /** What the log of a run says went wrong during a step, as the rules read the event stream. */
 function flagsOf(r: RunPages, st: number, rules: FlagRule[]): AttentionFlag[] {

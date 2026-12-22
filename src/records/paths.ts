@@ -17,7 +17,10 @@ export function testKey(testId: string): string {
   return testId.slice(testId.lastIndexOf('-') + 1);
 }
 
-/** A run's short pointer: `r` and the first 4 characters of its test's key, with `.1` for its first retry. */
-export function runPointer(testId: string, retry = 0): string {
+/**
+ * A run's short pointer: `r` and the first 4 characters of its test's key, with `.1` for its first
+ * retry. It leads to the newest run under it: a run that is kept is named by `ptrOf` (`store.ts`).
+ */
+export function runPointer(testId: string, retry: number): string {
   return `r${testKey(testId).slice(0, 4)}${retry ? `.${retry}` : ''}`;
 }

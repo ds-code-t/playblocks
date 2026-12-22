@@ -15,6 +15,12 @@ import type { Hit } from './signals.ts';
  */
 export const TIMELINE_PICTURE = /^(after|appeared|failed): /;
 
+/**
+ * The page and the picture kept where a test failed: taken once its body has ended, so they are of the
+ * step that stopped it, where no other ran after that one.
+ */
+export const AT_FAILURE = /(^|: )the page at the failure$/;
+
 /** Those a step's change is scored by: each against the one before it. */
 export const STEP_PICTURE = /^(after|appeared): /;
 
@@ -62,6 +68,8 @@ interface RunMark {
   e: number;
   t: number;
   k: 'delta' | 'appeared' | 'input';
+  /** What kind of input it was: `down`, `click`, `key`, `wheel` ... */
+  sub?: string;
   msg: string;
   x?: number;
   y?: number;
@@ -167,6 +175,7 @@ export function momentsOf(entries: Entry[]): Moments {
         e: e.id,
         t: e.t,
         k: e.k === 'dom' ? 'appeared' : (e.k as 'delta' | 'input'),
+        ...(typeof d.sub === 'string' ? { sub: d.sub } : {}),
         msg: e.msg,
         ...(typeof d.x === 'number' ? { x: d.x, y: d.y } : {}),
       });
@@ -203,6 +212,8 @@ interface Moment {
   marks: RunMark[];
   /** Where the pointer last was by then: [ms, x, y]. */
   pointer?: [number, number, number];
+  /** When the page was first scrolled after the picture: what was given later stands elsewhere on it. */
+  scrolled?: number;
 }
 
 /**
@@ -225,14 +236,17 @@ export function momentAt(m: Moments, t: number): Moment {
   const from = picture?.t ?? 0;
   const to = m.pictures.find((p) => p.t > from)?.t ?? Number.POSITIVE_INFINITY;
   const pointer = [...m.pointer].reverse().find((p) => p[0] < to);
+  const marks = m.marks.filter((x) => x.t >= from && x.t < to);
+  const scrolled = picture && marks.find((x) => x.sub === 'wheel')?.t;
   return {
     t,
     ...(step ? { step } : {}),
     ...(picture ? { picture } : {}),
     ...(page ? { page } : {}),
     ...(before ? { before } : {}),
-    marks: m.marks.filter((x) => x.t >= from && x.t < to),
+    marks,
     ...(pointer ? { pointer } : {}),
+    ...(scrolled === undefined ? {} : { scrolled }),
   };
 }
 

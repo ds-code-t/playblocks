@@ -2,14 +2,15 @@
 // moment and the playhead that moves them all; a failure opens with every element's box, and a click
 // tells what one is; the run page links it, and each entity the run worked with opens it where it was
 // used. Built for a site with no hub, the pictures and the log are there and a page says where it can
-// be drawn.
+// be drawn. The step that failed shows the page it left, an element below the window is numbered where
+// it stands, and what was pressed after a scroll is on no picture from before it.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium, type Page } from '@playwright/test';
 import { freshProject, tempDir } from '../../scripts/testkit.ts';
-import { loadRegistry } from '../cli/index.ts';
+import { loadRegistry, main } from '../cli/index.ts';
 import { detectBrowsers, runTests } from '../config/index.ts';
 import { startWorkbench } from '../workbench/index.ts';
 import { buildSite, staticServer } from './site.ts';
@@ -155,4 +156,80 @@ test("a run's flip book, with a hub and without one", async (t) => {
   await hosted.waitForFunction(() =>
     /where a hub answers/.test(document.querySelector('.fb-sides')!.textContent ?? ''),
   );
+});
+
+const LONG = `import { pb, test } from 'playblocks';
+test('a long page', async ({ page }) => {
+  await page.setContent('<!doctype html><h1>Orders</h1><button>Refresh</button><dialog id="d"><p>Remove all orders?</p><button>Keep</button></dialog><p style="margin-top: 900px">The end</p><button onclick="document.getElementById(\\'d\\').showModal()">Remove all</button>');
+  await pb('click the "Refresh" Button');
+  await pb('click the "Remove all" Button');
+  await pb('ensure the "Shipped" Text is visible');
+});
+`;
+
+test('the page a failed step left, and an element below the window', async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1, expect: { timeout: 1000 } });\n",
+    'long.spec.ts': LONG,
+  });
+  await assert.rejects(runTests(dir, {}), /1 failed/);
+  const cli = async (...argv: string[]) =>
+    ((await main(argv, { out: () => {}, cwd: dir, env: {} })).items ?? []) as { id: string }[];
+  const [{ id }] = await cli('records', 'list');
+  const hub = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => hub.stop());
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
+  await page.goto(
+    `${new URL(hub.url).origin}/dashboard/flip.html?t=${hub.token}&run=${encodeURIComponent(id)}`,
+  );
+  await page.waitForSelector('body[data-ready]');
+  const step = (text: string) => page.locator('.fb-steps button', { hasText: text }).click();
+  const caption = () => page.textContent('[data-side="this"] .fb-caption');
+  const copy = page.frameLocator('.fb-copy iframe');
+
+  // The picture Refresh left: the press on Remove all came after a scroll, so it is not on it.
+  await step('click the "Refresh" Button');
+  await page.waitForFunction(
+    () => (document.querySelector('.fb-picture img') as HTMLImageElement)?.naturalWidth > 0,
+  );
+  const presses = await page
+    .locator('.fb-press')
+    .evaluateAll((all) => all.map((m) => m.getAttribute('title')));
+  assert.ok(
+    presses.some((m) => /^wheel /.test(m ?? '')) && !presses.some((m) => /Remove all/.test(m ?? '')),
+    presses.join(),
+  );
+
+  // The button below the window has its number, which comes with it when the page is scrolled to it.
+  await page.click('[data-view="page"]');
+  await step('click the "Remove all" Button');
+  const number = page.locator('.fb-step[title=\'click the "Remove all" Button\']');
+  const button = copy.getByRole('button', { name: 'Remove all' });
+  await button.scrollIntoViewIfNeeded();
+  assert.equal(await number.textContent(), '2');
+  const off = async () => {
+    const [mark, drawn] = [(await number.boundingBox())!, (await button.boundingBox())!];
+    return Math.max(Math.abs(mark.x - drawn.x), Math.abs(mark.y - drawn.y));
+  };
+  for (let i = 0; i < 40 && (await off()) >= 4; i++) await page.waitForTimeout(50);
+  assert.ok((await off()) < 4, `the number stands ${await off()} pixels off its button`);
+
+  // The step that failed shows the page kept at its failure, with the dialog that was open.
+  await step('ensure the "Shipped" Text is visible');
+  assert.match(
+    (await caption()) ?? '',
+    /^The page at the failure, step 3, kept at .* steps 1 to 2 already done here$/,
+  );
+  await copy.getByText('Remove all orders?').waitFor();
+  // So do the words an agent is given for that step, and those of the page in its picture.
+  const [picture, words] = (await cli('shots', 'at', id, '--step', '3')) as unknown as string[];
+  assert.match(picture!, /^img:\w+ from step 3 /);
+  assert.match(words!, /^text on the page kept at \d+ ms: Remove all orders\? Keep$/);
 });

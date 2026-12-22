@@ -73,7 +73,7 @@ The cause: `appearedIn` (`src/steps/bell.ts`) calls an element new when its ref 
 ### 6. A pointer that leads to another run
 
 - **A clip of the wrong attempt.** On a test that fails and passes on its retry, `clip.make r82af` (the failed attempt) and `clip.make r82af.1` make the same clip, of the retry, and the first says it is of `r82af`. `findRun` in `src/steps/clips.ts` is a second reader of a run's pointer beside `runOf`: it drops the retry and takes the newest, and of two tests that share a pointer it takes one without a word.
-- **An older launch.** `runs summary --launch <older>` lists `FAIL r82af`, and `runs summary --run r82af` answers `PASSED`: the pointer leads to the newest run of the test. `nameOf` (`src/record-tools/store.ts`) gives a name that leads to that very run, and only `runs window` uses it.
+- **An older launch.** `runs summary --launch <older>` lists `FAIL r82af`, and `runs summary --run r82af` answers `PASSED`: the pointer leads to the newest run of the test. `nameOf` gives a name that leads to that very run, and only `runs window` uses it.
 - **Read, not run:** `src/steps/reportportal.ts` and `src/dashboard/similar.ts` name a retried run without its retry.
 - **The guard** finds the text `test_id.slice(0,` and its three siblings. `test_id.substring(0, 4)`, or the id handed on under another name, passes `npm run check:boundaries`.
 

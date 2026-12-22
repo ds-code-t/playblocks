@@ -1,5 +1,6 @@
 // A run's log as it is written: PlayBlocks' own cost (on each phrase, what came after its entry
-// included, and on the test for the rest), and which entries are folded into a count.
+// included, and on the test for the rest), which entries are folded into a count, and the step the
+// page of a failure is of.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildEntries, Templates } from './entries.ts';
@@ -107,4 +108,42 @@ test('a line repeated is folded into a count, and one that shares no word with i
     ],
   );
   assert.deepEqual([...tpl.ids.keys()], ['paid order <n>', 'cart <*>', 'order sent']);
+});
+
+test('the page and the picture at the failure are of the step that stopped the test', () => {
+  const failure = (steps: [title: string, start: number, ok: boolean][]) =>
+    buildEntries(
+      {
+        title: 'pays',
+        status: 'failed',
+        startedAt: 1000,
+        ms: 900,
+        steps: steps.map(([title, start, ok]) => ({ title, path: title, start, ms: 100, ok })),
+        errors: [],
+        events: [
+          { type: 'frame', step: '', at: 1800, name: 'the page at the failure', frame: 'aa' },
+          { type: 'shot', step: '', at: 1810, name: 'failed: the page at the failure', img: 'bb' },
+          { type: 'shot', step: '', at: 1820, name: 'screenshot: at the end', img: 'cc' },
+        ],
+      },
+      new Templates(),
+    )
+      .entries.filter((e) => e.k === 'frame' || e.k === 'shot')
+      .map((e) => e.st);
+  assert.deepEqual(
+    failure([
+      ['open', 1010, true],
+      ['check', 1200, false],
+    ]),
+    [2, 2, undefined],
+  );
+  // A step of a hook ran after it, or the failure was in no step: the page is of none.
+  assert.deepEqual(
+    failure([
+      ['check', 1010, false],
+      ['clean up', 1200, true],
+    ]),
+    [undefined, undefined, undefined],
+  );
+  assert.deepEqual(failure([]), [undefined, undefined, undefined]);
 });

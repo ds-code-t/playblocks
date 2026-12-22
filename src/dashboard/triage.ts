@@ -9,9 +9,9 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { listLaunches, listRecords, resultsDir } from '../record-tools/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
 import { failureKey } from './query.ts';
+import { listLaunches, listRecords, resultsDir } from '../records/index.ts';
 
 /** The source of one test (from its `test('title'` to its closing bracket), or undefined. */
 export function testSource(spec: string, title: string): string | undefined {

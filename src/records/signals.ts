@@ -10,6 +10,7 @@
 // Pure matching here; the reporter scans and writes `signals.jsonl` (records/evidence.ts).
 import { climbOf, costText, type Heap, type PhraseCost } from '../own/index.ts';
 import type { Entry } from './entries.ts';
+import { saidOn, type ScreenWords } from './screen.ts';
 import type { Pic, ShotRow } from './shots.ts';
 
 export interface SignalDef {
@@ -247,6 +248,8 @@ export interface Hit {
   box?: [number, number, number, number];
   /** What matched. */
   m: string;
+  /** The words stood out of the window: a person had to scroll to them. */
+  beyond?: true;
   t?: number;
   /** When it was found: end (the attempt ended), later (a later scan), live (a trigger). */
   scan: 'end' | 'later' | 'live';
@@ -343,27 +346,23 @@ export function ownMatchProblem(own: unknown): string | undefined {
   return "own is { ms: a number, or 'budget' } or { climbs: MB, stretches: a number }";
 }
 
-/** Text matches over the text a person saw at each step (from the pages kept before steps, or OCR of patches). */
-export function scanText(
-  signals: Record<string, SignalDef>,
-  texts: { st?: number; at?: string; img?: string; text: string; t?: number }[],
-  scan: Hit['scan'],
-): Hit[] {
+/** Text matches over what a person read on each page the run kept. */
+export function scanText(signals: Record<string, SignalDef>, pages: ScreenWords[], scan: Hit['scan']): Hit[] {
   const out: Hit[] = [];
   for (const [name, s] of Object.entries(signals)) {
     if (!s.on.text?.length) continue;
     const ms = s.on.text.map(textMatcher);
-    for (const t of texts) {
-      const m = ms.map((f) => f(t.text)).find(Boolean);
-      if (!m) continue;
+    for (const p of pages) {
+      const said = saidOn(p, (s) => ms.map((f) => f(s)).find(Boolean));
+      if (!said) continue;
       out.push({
         sig: name,
         src: 'text',
-        ...(t.st ? { st: t.st } : {}),
-        ...(t.at ? { at: t.at } : {}),
-        ...(t.img ? { img: t.img } : {}),
-        m,
-        ...(t.t !== undefined ? { t: t.t } : {}),
+        ...(p.st ? { st: p.st } : {}),
+        ...(p.at ? { at: p.at } : {}),
+        m: said.m,
+        ...(said.beyond ? { beyond: true as const } : {}),
+        ...(p.t !== undefined ? { t: p.t } : {}),
         scan,
       });
       break;

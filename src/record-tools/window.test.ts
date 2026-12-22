@@ -188,18 +188,48 @@ test('the window at a failure covers its step from start to error, and a signal 
   assert.doesNotMatch(text, /an old complaint/);
 });
 
-test('the words shots.at gives are those of a page kept by then, never of a later one', async (t) => {
+test('the words shots.at gives are those of the page the step left, never of one a later step made', async (t) => {
+  const page = (id: number, at: number, st: number, frame: string, sentence?: string) => ({
+    ...{ id, t: at, k: 'frame', p: 2, st, msg: sentence ?? 'the page at the failure' },
+    ref: [`frame:${frame.repeat(12)}`],
+    d: { ...(sentence ? { sentence } : {}) },
+  });
+  const step = (id: number, at: number, st: number, ms: number) => ({
+    id,
+    t: at,
+    k: 'step',
+    st,
+    msg: 'x',
+    ms,
+  });
+  const shot = (id: number, at: number, st: number, name: string) => ({
+    ...{ id, t: at, k: 'shot', p: 2, st, msg: name, d: { chg: 0 } },
+    ref: [`img:${String(id).repeat(12)}`],
+  });
   const { cwd, dir } = oneRun(t, [
     { id: 1, t: 0, k: 'test', msg: 'pay' },
-    { id: 2, t: 100, k: 'step', st: 1, msg: 'click', ms: 200 },
-    { id: 3, t: 290, k: 'shot', p: 2, st: 1, msg: 'after: click', ref: ['img:0123456789ab'], d: { chg: 0 } },
+    ...[
+      step(2, 100, 1, 200),
+      page(3, 110, 1, 'a', 'click the "Open" Button'),
+      shot(4, 290, 1, 'after: open'),
+    ],
+    ...[step(5, 400, 2, 200), page(6, 410, 2, 'b', 'click the "Pay" Button'), shot(7, 590, 2, 'after: pay')],
+    ...[step(8, 700, 3, 5000), page(9, 6000, 3, 'c'), shot(9, 6100, 3, 'failed: the page at the failure')],
   ]);
-  writeFileSync(
-    join(dir, 'screen.jsonl'),
-    `${JSON.stringify({ st: 1, t: 110, text: 'Pay' })}\n${JSON.stringify({ t: 6000, text: 'Pay Card declined' })}\n`,
-  );
+  mkdirSync(join(dir, '..', 'frames'));
+  for (const id of 'abc') writeFileSync(join(dir, '..', 'frames', `${id.repeat(12)}.json.gz`), '');
+  const rows = [
+    { at: 'e3', st: 1, t: 110, text: 'Shop' },
+    { at: 'e6', st: 2, t: 410, text: 'Pay', beyond: 'Terms' },
+    { at: 'e9', st: 3, t: 6000, text: 'Card declined' },
+  ];
+  writeFileSync(join(dir, 'screen.jsonl'), rows.map((r) => `${JSON.stringify(r)}\n`).join(''));
   const ctx = { cwd, mode: 'full', surface: 'agent', verbose: false, services: {} } as OpContext;
   const at = async (i: object) => ((await shotsAt.run({ run: 'rt0ab', tok: 500, ...i }, ctx)) as string[])[1];
-  assert.equal(await at({ step: 1 }), 'text on the page kept at 110 ms: Pay');
-  assert.equal(await at({ t: 6100 }), 'text on the page kept at 6000 ms: Pay Card declined');
+  // The first step opened what the second one met, not the shop it was given in.
+  assert.equal(await at({ step: 1 }), 'text on the page kept at 410 ms: Pay');
+  assert.equal(await at({ step: 3 }), 'text on the page kept at 6000 ms: Card declined');
+  // At a time, the page in force then; the picture of the failure has the page kept with it.
+  assert.equal(await at({ t: 300 }), 'text on the page kept at 110 ms: Shop');
+  assert.equal(await at({ t: 6200 }), 'text on the page kept at 6000 ms: Card declined');
 });

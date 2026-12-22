@@ -11,7 +11,6 @@ import {
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import { dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
-import { listRecords } from '../record-tools/index.ts';
 import { PbError } from '../registry/index.ts';
 import { copyBrowserFiles } from '../views/index.ts';
 import { LEDGER_LOCAL, writeLedgerJson } from './admin.ts';
@@ -19,6 +18,7 @@ import { buildIndex, type IndexStats, lightenIndex } from './indexer.ts';
 import { handleLive } from './live.ts';
 import { writeServicesJson } from './services.ts';
 import { writeTrialsJson } from './trials.ts';
+import { listRecords } from '../records/index.ts';
 
 export const SITE_DIR = join(dirname(import.meta.filename), 'site');
 const SITE_FILES = [

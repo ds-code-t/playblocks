@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import type { Envelope, PbError } from '../registry/index.ts';
-import { nameOf, runOf } from './store.ts';
+import { listRecords, ptrOf, runOf } from './store.ts';
 
 /** A results folder with one launch and one record. */
 function writeRecord(results: string): string {
@@ -102,8 +102,19 @@ test('a pointer is of one test, the newest run of it; one that two tests share i
     (e: PbError) => e.code === 'E_AMBIGUOUS' && e.candidates!.join() === 'L1/d-0,L1/c-0',
   );
   // The shortest name that leads to a run: its pointer, or its id where the pointer leads elsewhere.
-  const name = (id: string) => nameOf(cwd, runOf(cwd, id));
+  const name = (id: string) => ptrOf(runOf(cwd, id));
   assert.deepEqual(['L1/a-1', 'L1/a-0', 'L1/c-0'].map(name), ['raaaa', 'L1/a-0', 'L1/c-0']);
+  // Read by itself, an older launch names its runs by what leads to them once a newer one ran the test.
+  const newer = { ...runs[2]!, id: 'L2/b-1', launch: 'L2', startedAt: at(9) };
+  mkdirSync(join(cwd, newer.id), { recursive: true });
+  writeFileSync(join(cwd, newer.id, 'record.json'), JSON.stringify(newer));
+  writeFileSync(join(cwd, 'L2', 'launch.json'), JSON.stringify({ id: 'L2', startedAt: at(8) }));
+  const names = (launch: string) => listRecords(cwd, launch).map(ptrOf);
+  assert.deepEqual(
+    [...names('L2'), ...names('L1')],
+    ['rbbbb', 'L1/d-0', 'L1/b-0', 'raaaa', 'L1/c-0', 'L1/a-0'],
+  );
+  for (const r of listRecords(cwd)) assert.equal(runOf(cwd, ptrOf(r)).id, r.id);
 });
 
 test("records pin keeps a launch from pruning; records clean uses the root profile's cleanUp setting (3 days and 2GB by default)", async (t) => {
@@ -118,7 +129,7 @@ test("records pin keeps a launch from pruning; records clean uses the root profi
   await cli('records', 'pin', id, '--off');
   assert.ok(!existsSync(join(results, id, 'pinned')));
   // The defaults: 3 days and 2GB; records clean runs them now.
-  const { readCleanUp } = await import('../records/index.ts');
+  const { readCleanUp } = await import('./index.ts');
   assert.deepEqual(readCleanUp(cwd).cleanUp, {
     days: 3,
     size: '2GB',

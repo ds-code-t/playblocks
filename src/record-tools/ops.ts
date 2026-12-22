@@ -3,10 +3,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, join, relative, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { runTests } from '../config/index.ts';
-import { git, pinLaunch, slug, zip, type ZipEntry } from '../records/index.ts';
-import { defineOp, type OpDef, PbError } from '../registry/index.ts';
-import { recordHtml } from './html.ts';
 import {
+  git,
+  pinLaunch,
+  slug,
+  zip,
+  type ZipEntry,
   brief,
   findLaunch,
   listLaunches,
@@ -15,7 +17,9 @@ import {
   recordDir,
   resultsDir,
   runOf,
-} from './store.ts';
+} from '../records/index.ts';
+import { defineOp, type OpDef, PbError } from '../registry/index.ts';
+import { recordHtml } from './html.ts';
 import { libraryOps } from './library-ops.ts';
 import {
   discardRerunPath,

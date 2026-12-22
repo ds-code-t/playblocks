@@ -23,8 +23,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { type Entry, readLog, type RunRecord } from '../records/index.ts';
-import { listLaunches, listRecords, ptrOf, resultsDir } from '../record-tools/index.ts';
+import {
+  type Entry,
+  readLog,
+  type RunRecord,
+  listLaunches,
+  listRecords,
+  ptrOf,
+  resultsDir,
+  readScreen,
+} from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { decodePicture, sha12 } from '../records/index.ts';
 import { loadSnapshot, REF_FORM, type Snapshot, sessionSnapshots, type SNode } from '../snapshot/index.ts';
@@ -49,20 +57,6 @@ interface Line {
   t?: number;
   id?: number;
   node?: string;
-}
-
-function jsonl<T>(file: string): T[] {
-  if (!existsSync(file)) return [];
-  return readFileSync(file, 'utf8')
-    .split('\n')
-    .filter((l) => l.trim())
-    .flatMap((l) => {
-      try {
-        return [JSON.parse(l) as T];
-      } catch {
-        return [];
-      }
-    });
 }
 
 /** The OCR words of a kept picture, from the cache (filled after a run, or by search.exact). */
@@ -103,11 +97,11 @@ function runLines(cwd: string, results: string, r: RunRecord): Line[] {
         t: e.t,
       });
     }
-  for (const s of jsonl<{ st?: number; text: string; t?: number; at?: string }>(join(d, 'screen.jsonl')))
+  for (const s of readScreen(d))
     out.push({
       ptr: `${p}/st${s.st ?? 0}`,
       src: 'screen',
-      text: s.text,
+      text: s.beyond ? `${s.text}\n${s.beyond}` : s.text,
       run: p,
       ...(s.st ? { st: s.st } : {}),
       ...(s.t !== undefined ? { t: s.t } : {}),

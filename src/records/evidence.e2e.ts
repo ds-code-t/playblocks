@@ -101,7 +101,7 @@ test('logs, pictures, signals, analysis and the search tools over a real run', a
   assert.match(record.summary.line, /^FAIL at step \d+\/\d+ \(e\d+\)/);
   assert.equal(record.summary.first?.[0]?.sig, 'something-went-wrong', JSON.stringify(record.summary));
   assert.match(record.summary.baseline ?? '', /vs last pass/);
-  const ptr = runPointer(record.test.id);
+  const ptr = runPointer(record.test.id, record.retry);
   // The tools: start with runs.summary and follow the pointers.
   const summary = await cli('runs', 'summary', '--run', ptr);
   assert.match(summary[0], /^FAILED checkout pays by card/);

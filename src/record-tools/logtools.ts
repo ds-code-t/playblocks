@@ -34,6 +34,16 @@ import {
   spans,
   STEP_PICTURE,
   VISUAL_DEFAULTS,
+  listLaunches,
+  listRecords,
+  ptrOf,
+  RUN_REF,
+  resultsDir,
+  runOf,
+  readScreen,
+  type Said,
+  saidOn,
+  type ScreenWords,
 } from '../records/index.ts';
 import { runCost } from '../own/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
@@ -52,9 +62,8 @@ import {
 } from './trend.ts';
 import { matcherOf } from '../search-core/index.ts';
 import { runsOwn } from './owncost.ts';
-import { looksAtFailure, newOnPage, pagesOf } from './pages.ts';
+import { looksAtFailure, newOnPage, pageAfter, pagesOf } from './pages.ts';
 import { categoryTokens, entryInCategory, stepIndexes } from './sentence.ts';
-import { listLaunches, listRecords, nameOf, ptrOf, RUN_REF, resultsDir, runOf } from './store.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 
@@ -189,10 +198,7 @@ const runsSummary = defineOp({
     const sig = Object.entries(launch.overview?.signals ?? {});
     if (sig.length) lines.push(`  signals: ${sig.map(([k, v]) => `${k} ×${v}`).join(', ')}`);
     // Why the first one failed, and the page it left.
-    const next = failed[0] && [
-      `runs.cause ${nameOf(results, failed[0])}`,
-      ...looksAtFailure(results, failed[0]),
-    ];
+    const next = failed[0] && [`runs.cause ${ptrOf(failed[0])}`, ...looksAtFailure(results, failed[0])];
     return reply(lines, i.tok, next?.join(' | '));
   },
 });
@@ -440,15 +446,21 @@ const logFiles = defineOp({
 });
 
 /** Text scan over a launch's logs and what a person saw on screen, in time order. */
-function scanRuns(
-  results: string,
-  runs: RunRecord[],
-  q: string,
-  inWhat: string[],
-): { r: RunRecord; e?: Entry; screen?: { st?: number; text: string; at?: string }; m: string }[] {
+/** Where a text was found: an entry of a run's log, or a page the run kept. */
+interface Found {
+  r: RunRecord;
+  m: string;
+  e?: Entry;
+  page?: ScreenWords;
+  said?: Said;
+}
+
+/** Where a person read words: in the window, or further on the page. */
+const onScreen = (beyond?: boolean) => (beyond ? 'on the page, out of the window,' : 'on screen');
+
+function scanRuns(results: string, runs: RunRecord[], q: string, inWhat: string[]): Found[] {
   const m = matcherOf(q);
-  const out: { r: RunRecord; e?: Entry; screen?: { st?: number; text: string; at?: string }; m: string }[] =
-    [];
+  const out: Found[] = [];
   for (const r of runs) {
     const d = dirOf(results, r);
     if (inWhat.includes('log'))
@@ -457,11 +469,9 @@ function scanRuns(
         if (hit) out.push({ r, e, m: hit });
       }
     if (inWhat.includes('screen'))
-      for (const s of jsonl<{ st?: number; text: string; at?: string; t?: number }>(
-        join(d, 'screen.jsonl'),
-      )) {
-        const hit = m(s.text);
-        if (hit) out.push({ r, screen: s, m: hit });
+      for (const page of readScreen(d)) {
+        const said = saidOn(page, m);
+        if (said) out.push({ r, page, said, m: said.m });
       }
   }
   return out;
@@ -490,7 +500,7 @@ const findText = defineOp({
       .map((h) =>
         h.e
           ? `${entryLine(h.e, ptrOf(h.r))}  [${h.m}]`
-          : `${ptrOf(h.r)} on screen at step ${h.screen?.st ?? '?'} (${h.screen?.at ?? ''}): …${snippet(h.screen!.text, h.m)}…`,
+          : `${ptrOf(h.r)} ${onScreen(h.said!.beyond)} at step ${h.page!.st ?? '?'} (${h.page!.at ?? ''}): …${snippet(h.said!.text, h.m)}…`,
       );
     return reply(
       hits.length
@@ -530,13 +540,13 @@ const findFirst = defineOp({
       const k = h.e ? (h.e.src ?? 'log') : 'screen';
       if (!bySrc.has(k)) bySrc.set(k, h);
     }
-    const t = (h: (typeof hits)[number]) => h.e?.t ?? (h.screen as { t?: number })?.t ?? 0;
+    const t = (h: Found) => h.e?.t ?? h.page?.t ?? 0;
     const lines = [...bySrc]
       .sort((a, b) => t(a[1]) - t(b[1]))
       .map(([k, h]) =>
         h.e
           ? `${k}: step ${h.e.st ?? '?'} ${ptrOf(r)}/e${h.e.id} at ${h.e.t} ms: ${h.e.msg}`
-          : `on screen: step ${h.screen?.st ?? '?'} (${h.screen?.at ?? ''}) at ${t(h)} ms`,
+          : `${onScreen(h.said!.beyond)}: step ${h.page!.st ?? '?'} (${h.page!.at ?? ''}) at ${t(h)} ms`,
       );
     return reply(lines.length ? lines : [`"${i.q}" does not appear in ${ptrOf(r)}`], i.tok);
   },
@@ -856,26 +866,26 @@ export const shotsAt = defineOp({
   async run(i: { run: string; step?: number; t?: number; tok: number }, ctx) {
     const results = resultsDir(ctx.cwd);
     const r = runOf(results, i.run);
-    const m = momentsOf(readLog(dirOf(results, r)));
+    const kept = pagesOf(results, r);
+    const m = momentsOf(kept.entries);
     const f = i.step !== undefined ? pictureOfStep(m, i.step) : momentAt(m, i.t ?? 0).picture;
     if (!f)
       return reply(
         [`no picture ${i.step !== undefined ? `by step ${i.step}` : `by ${i.t} ms`} in ${ptrOf(r)}`],
         i.tok,
       );
-    // The words are those of the newest page kept by then (the end of the step asked for, or the time):
-    // never a later page's.
-    const step = readLog(dirOf(results, r)).find((e) => e.k === 'step' && e.st === i.step);
-    const by = i.t ?? (step ? step.t + (step.ms ?? 0) : f.t);
-    const page = jsonl<{ t: number; text: string }>(join(dirOf(results, r), 'screen.jsonl'))
-      .filter((x) => x.t <= by)
-      .at(-1);
+    // The words are those of the page the step left, else of the last one kept by then.
+    const after = i.step === undefined ? undefined : pageAfter(kept, i.step)?.entry.id;
+    const e = after ?? momentAt(m, i.t ?? f.t).page?.e;
+    const page = readScreen(dirOf(results, r)).find((x) => x.at === `e${e}`);
+    const which = i.step !== undefined && after === undefined ? 'last page kept by then, ' : 'page kept ';
     return reply(
       [
         `img:${f.img} from step ${f.st ?? '?'} at ${f.t} ms for ${f.dur} ms; changed ${pct(f.chg)}${f.boxes ? ` at ${JSON.stringify(f.boxes)}` : ''}`,
         page
-          ? `text on the page kept at ${page.t} ms: ${page.text.slice(0, 600)}`
+          ? `text on the ${which}at ${page.t} ms: ${page.text.slice(0, 600)}`
           : 'text on screen: no page kept by then',
+        ...(page?.beyond ? [`out of the window, by scrolling: ${page.beyond.slice(0, 200)}`] : []),
       ],
       i.tok,
       `shots.get img:${f.img} --as file`,
@@ -898,13 +908,16 @@ const shotsFind = defineOp({
     const results = resultsDir(ctx.cwd);
     const r = runOf(results, i.run);
     const m = matcherOf(i.q);
-    const hit = jsonl<{ st?: number; text: string; at?: string }>(
-      join(dirOf(results, r), 'screen.jsonl'),
-    ).find((s) => m(s.text));
+    const hits = readScreen(dirOf(results, r)).flatMap((page) => {
+      const said = saidOn(page, m);
+      return said ? [{ page, said }] : [];
+    });
+    // Seen in the window comes before words a person would have had to scroll to.
+    const hit = hits.find((h) => !h.said.beyond) ?? hits[0];
     return reply(
       [
         hit
-          ? `first on screen at step ${hit.st ?? '?'} (${hit.at ?? ''}): …${snippet(hit.text, m(hit.text)!)}…`
+          ? `first ${onScreen(hit.said.beyond)} at step ${hit.page.st ?? '?'} (${hit.page.at ?? ''}): …${snippet(hit.said.text, hit.said.m)}…`
           : `"${i.q}" was not seen on screen in ${ptrOf(r)} (what was kept: pages before element actions, the failure copy)`,
       ],
       i.tok,
@@ -1137,7 +1150,7 @@ const signalsFirst = defineOp({
     const hits = hitsOf(results, r);
     const lines = hits.map((h) => {
       const f = s?.first?.find((x) => x.sig === h.sig);
-      return `${h.id} ${h.sig} (${h.src}) first at step ${Array.isArray(h.st) ? h.st.join(' to ') : (h.st ?? '?')} ${[h.at, h.img, h.box ? `@${h.box.join(',')}` : ''].filter(Boolean).join(' ')}: "${h.m}"${f?.stillThere === false ? ', gone by the failure' : f?.stillThere ? ', still there at the failure' : ''}`;
+      return `${h.id} ${h.sig} (${h.src}) first at step ${Array.isArray(h.st) ? h.st.join(' to ') : (h.st ?? '?')} ${[h.at, h.img, h.box ? `@${h.box.join(',')}` : ''].filter(Boolean).join(' ')}: "${h.m}"${h.beyond ? ', out of the window' : ''}${f?.stillThere === false ? ', gone by the failure' : f?.stillThere ? ', still there at the failure' : ''}`;
     });
     return reply(
       lines.length ? lines : [`no signals in ${ptrOf(r)}`],
@@ -1249,11 +1262,7 @@ const signalsScan = defineOp({
       const fresh = [
         ...scanLog(signals, log, 'later'),
         ...scanOwn(signals, runCost(log), 'later'),
-        ...scanText(
-          signals,
-          jsonl<{ st?: number; text: string; at?: string }>(join(d, 'screen.jsonl')),
-          'later',
-        ),
+        ...scanText(signals, readScreen(d), 'later'),
       ].filter((h) => !known.some((k) => k.sig === h.sig));
       if (!fresh.length) continue;
       const all = [...known, ...fresh.map((h, k) => ({ ...h, id: `g${known.length + k + 1}` }))];
@@ -1296,7 +1305,7 @@ const signalsTry = defineOp({
       for (const h of [
         ...scanLog({ trial: def }, log, 'later'),
         ...scanOwn({ trial: def }, runCost(log), 'later'),
-        ...scanText({ trial: def }, jsonl(join(d, 'screen.jsonl')), 'later'),
+        ...scanText({ trial: def }, readScreen(d), 'later'),
       ])
         lines.push(`${ptrOf(r)} step ${h.st ?? '?'} ${h.at ?? ''}: "${h.m}"`);
     }

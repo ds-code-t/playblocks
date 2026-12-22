@@ -64,7 +64,7 @@ const TYPED_ROLES = /^(textbox|searchbox|combobox|spinbutton)$/;
  * Drawn for a person to see, as the frame has it: in the window, or out of it with only scrolling
  * between (with auto-scroll off a check asks that it is in the window too).
  */
-const drawn = (n: StoredNode): boolean =>
+export const drawn = (n: Pick<StoredNode, 'level' | 'reveal'>): boolean =>
   n.level === 'visible' ||
   (n.level === 'reachable' && !!n.reveal?.length && n.reveal.every((r) => r.action === 'scroll'));
 

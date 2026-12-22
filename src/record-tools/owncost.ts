@@ -1,9 +1,8 @@
 // What PlayBlocks itself cost a run, step by step, from the run's own log.
 import { join } from 'node:path';
 import { partsText, runCost, runCostText, timeText } from '../own/index.ts';
-import { readLog } from '../records/index.ts';
+import { readLog, ptrOf, resultsDir, runOf } from '../records/index.ts';
 import { defineOp } from '../registry/index.ts';
-import { ptrOf, resultsDir, runOf } from './store.ts';
 
 export const runsOwn = defineOp({
   name: 'runs.own',

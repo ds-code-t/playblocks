@@ -242,7 +242,7 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
 const snapshots = new WeakMap<StepRead, Snapshot>();
 
 /** A read's snapshot, built the first time it is asked for. */
-function snapshotOf(read: StepRead): Snapshot {
+export function snapshotOf(read: StepRead): Snapshot {
   let snap = snapshots.get(read);
   if (!snap) snapshots.set(read, (snap = own('tree', () => new Snapshot(read.file()))));
   return snap;

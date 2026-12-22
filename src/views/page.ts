@@ -54,21 +54,20 @@ export interface PageSeen {
   changes?: { kind: Change['kind']; ref: string; name: string; box?: BoxOf }[];
 }
 
-/** More marks than a person can tell apart, and more than a page draws quickly. */
-const MOST = 3000;
-
 const boxOf = (n: SNode): BoxOf | undefined =>
   n.box && n.box.w >= 1 && n.box.h >= 1 ? [n.box.x, n.box.y, n.box.w, n.box.h] : undefined;
 
+/** The elements a person can tell apart: a page is drawn whole, and an app's picture is its window alone. */
 function elementsOf(snap: Snapshot): ElementSeen[] {
   const { width, height } = snap.file.viewport;
+  const whole = snap.file.kind === 'browser';
   const { origin, screen } = snap.file.frame ?? {};
   const out: ElementSeen[] = [];
   for (const n of snap.nodes) {
     const box = boxOf(n);
     if (!box || n.level === 'hidden' || !n.role || /^(generic|none|presentation)$/.test(n.role)) continue;
     const [x, y, w, h] = box;
-    if (x >= width || y >= height || x + w <= 0 || y + h <= 0) continue;
+    if (!whole && (x >= width || y >= height || x + w <= 0 || y + h <= 0)) continue;
     const off =
       !!origin &&
       !!screen &&
@@ -89,7 +88,6 @@ function elementsOf(snap: Snapshot): ElementSeen[] {
       ...(off ? { off: true as const } : {}),
       ...(n.role === 'tab' && n.el.getAttribute('aria-selected') === 'false' ? { shut: true as const } : {}),
     });
-    if (out.length === MOST) break;
   }
   return out;
 }

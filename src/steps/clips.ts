@@ -5,18 +5,10 @@
 // page and picture by the one comparison (`howAlike`), and says how alike, in parts. The clip keeps the run's
 // last page within the stretch as a frame (a store of its own, clips/<name>/page/), and what was
 // entered and what changed on the way, to show how the screen was reached.
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { shot } from '../driver-browser/index.ts';
-import { momentsOf, readLog, runPointer } from '../records/index.ts';
+import { momentsOf, readLog, recordDir, resultsDir, runOf } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { log, type LogOptions } from './outcome.ts';
 import {
@@ -35,8 +27,8 @@ const CLIPS_DIR = 'clips';
 
 interface Clip {
   name: string;
-  /** Where it was taken from: the run, its test, the steps; PlayBlocks' version; when. */
-  from: { run: string; test: string; steps: [number, number]; launch: string };
+  /** Where it was taken from: the run (its record's id), its test, the steps; PlayBlocks' version; when. */
+  from: { run: string; test: string; steps: [number, number] };
   version: string;
   made: string;
   /** Default closeness for the check (0 to 1). */
@@ -64,46 +56,22 @@ function readClip(name: string, cwd = process.cwd()): Clip {
   return JSON.parse(readFileSync(f, 'utf8')) as Clip;
 }
 
-function resultsDir(cwd: string): string {
-  return process.env.PLAYBLOCKS_RESULTS_DIR ?? join(cwd, 'playblocks-results');
-}
-
-/** A run's folder by its pointer (the newest of that test) or record id. */
-function findRun(cwd: string, ref: string): { dir: string; launch: string; record: Record<string, any> } {
-  const res = resultsDir(cwd);
-  const found: { dir: string; launch: string; record: Record<string, any>; at: number }[] = [];
-  for (const l of existsSync(res) ? readdirSync(res) : []) {
-    const ld = join(res, l);
-    if (!existsSync(join(ld, 'launch.json'))) continue;
-    for (const d of readdirSync(ld)) {
-      const f = join(ld, d, 'record.json');
-      if (!existsSync(f)) continue;
-      const r = JSON.parse(readFileSync(f, 'utf8'));
-      const ptr = runPointer(String(r.test?.id ?? ''));
-      if (r.id === ref || ptr === ref.split('.')[0])
-        found.push({ dir: join(ld, d), launch: l, record: r, at: statSync(f).mtimeMs });
-    }
-  }
-  found.sort((a, b) => b.at - a.at);
-  if (!found[0]) throw new PbError('E_NOT_FOUND', `no run ${ref} in ${res}`);
-  return found[0];
-}
-
 /** Make a clip from steps `from` to `to` of a run (both included). */
 export function makeClip(
   cwd: string,
   ref: string,
   o: { name: string; from?: number; to?: number; closeness?: number; version?: string },
 ): { dir: string; frames: number; page: boolean; marks: number } {
-  const { dir, launch, record } = findRun(cwd, ref);
+  const results = resultsDir(cwd);
+  const record = runOf(results, ref);
+  const dir = recordDir(results, record);
   const { pictures, pages, marks: seen } = momentsOf(readLog(dir));
   if (!pictures.length)
     throw new PbError('E_NOT_FOUND', 'this run kept no step pictures', {
       possibleCause: 'this may be because step pictures were off for that run',
     });
-  const steps = (record.steps ?? []) as { title: string }[];
   const from = o.from ?? 1;
-  const to = o.to ?? steps.length;
+  const to = o.to ?? record.steps.length;
   const frames = pictures.filter((f) => f.st === undefined || (f.st >= from && f.st <= to));
   if (!frames.length) throw new PbError('E_NOT_FOUND', `no pictures from step ${from} to ${to}`);
   const out = clipDir(o.name, cwd);
@@ -134,7 +102,7 @@ export function makeClip(
     .map((m) => ({ t: m.t - t0, k: m.k, msg: m.msg }));
   const clip: Clip = {
     name: o.name,
-    from: { run: ref, test: String(record.test?.title ?? ''), steps: [from, to], launch },
+    from: { run: record.id, test: record.test.title, steps: [from, to] },
     version: o.version ?? 'unknown',
     made: new Date().toISOString(),
     closeness: o.closeness ?? 0.8,

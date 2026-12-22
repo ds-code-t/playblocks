@@ -27,6 +27,8 @@ import {
   likenessChanges,
   likenessLine,
   packFrame,
+  pageWords,
+  type PageWords,
   recipeOf,
   saveFrame,
   savedFrame,
@@ -36,12 +38,14 @@ import {
 } from '../snapshot/index.ts';
 import { maskDeep, maskStamp, maskText } from '../template/index.ts';
 import type { FeedStamp } from '../watch/index.ts';
-import { handOn, pageRead, pageStamp, readBefore, type StepRead } from './capture.ts';
+import { handOn, pageRead, pageStamp, readBefore, snapshotOf, type StepRead } from './capture.ts';
 import { log, type LogOptions } from './outcome.ts';
 
 /** A frame just taken, with the bytes of the assets its drawing names. */
 interface Taken {
   frame: SnapshotFile;
+  /** The words a person read on it, from the snapshot its reader has already. */
+  words(): PageWords;
   assets: Map<string, Buffer>;
   /** How long it took (ms). */
   ms: number;
@@ -50,6 +54,7 @@ interface Taken {
 /** A page read now, its frame made when wanted (`frame()`, once). */
 interface Held {
   frame(): SnapshotFile;
+  words(): PageWords;
   assets: Map<string, Buffer>;
   /** How long the read took (ms), the markup left out. */
   ms: number;
@@ -109,6 +114,7 @@ async function readFrame(page: Page, given?: StepRead): Promise<Held> {
   return {
     // Values saved under secret keys (and secret sources) never reach a kept page.
     frame: () => (frame ??= keptFrame(read.file(), drawing)),
+    words: () => pageWords(snapshotOf(read)),
     assets,
     ms: read.ms + Math.round(performance.now() - t0),
     elements: read.elements,
@@ -118,7 +124,7 @@ async function readFrame(page: Page, given?: StepRead): Promise<Held> {
 /** The frame of the page now, made at once. */
 export async function takeFrame(page: Page): Promise<Taken> {
   const held = await readFrame(page);
-  return { frame: held.frame(), assets: held.assets, ms: held.ms };
+  return { frame: held.frame(), words: held.words, assets: held.assets, ms: held.ms };
 }
 
 // What this worker has attached already: a frame or an asset goes to the reporter once.
@@ -174,7 +180,8 @@ export async function writeHeldFrames(ti: TestInfo, hold?: number): Promise<void
     } catch {
       continue;
     }
-    await keepOne(ti, { frame, assets: w.held.assets, ms: w.held.ms }, w.note, w.when).catch(() => undefined);
+    const { words, assets, ms } = w.held;
+    await keepOne(ti, { frame, words, assets, ms }, w.note, w.when).catch(() => undefined);
   }
 }
 
@@ -207,7 +214,17 @@ async function keepFrameNow(
     await ti.attach(`frame: ${id}`, { body: bytes, contentType: 'application/gzip' });
     sentDepth.set(id, depth);
   }
-  recordEvent({ type: 'frame', frame: id, bytes: bytes.length, ...note, url: taken.frame.meta?.url }, when);
+  recordEvent(
+    {
+      type: 'frame',
+      frame: id,
+      bytes: bytes.length,
+      ...note,
+      url: taken.frame.meta?.url,
+      words: maskDeep(taken.words()),
+    },
+    when,
+  );
   return id;
 }
 

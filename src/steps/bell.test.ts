@@ -57,3 +57,47 @@ test('what a scroll brings into the window was there before', () => {
   assert.equal(at(300).node('n2').level, 'visible');
   assert.equal(appearedIn(at(300), { x: 0, y: 256, width: 320, height: 128 }, at(900)), undefined);
 });
+
+/** A form with a line for its message (`line`), and a paragraph under it that starts at `top`. */
+const form = (line: string, top = 210) =>
+  new Snapshot({
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 1280, height: 720 },
+    html: `<html><body data-pb-id="n1" data-pb-box="0,0,1280,720">
+      <button data-pb-id="n4" data-pb-box="24,155,39,21" data-pb-hit="5" data-pb-focused="1">Pay</button>
+      ${line}<p data-pb-id="n6" data-pb-box="24,${top},1232,18" data-pb-hit="5">We take every card.</p>
+      <p data-pb-id="n7" data-pb-box="24,${top + 34},1232,18" data-pb-hit="5">Call us.</p></body></html>`,
+  });
+const says = (words: string, role = '') =>
+  form(`<div data-pb-id="n5"${role} data-pb-box="24,186,1232,20" data-pb-hit="5">${words}</div>`);
+
+test('new words in a line that was there are what appeared, and a number that goes on is not', () => {
+  const box = { x: 0, y: 128, width: 192, height: 64 };
+  const named = (now: string, was: string, role = '') => appearedIn(says(now, role), box, says(was, role));
+  // A line kept free, blank or with a space that holds it open; and one text in place of another.
+  for (const was of ['', '&nbsp;', 'Checking your card'])
+    assert.deepEqual(named('Card declined', was), { role: 'generic', name: '"Card declined"' }, was);
+  assert.equal(named('Card declined', 'Card declined'), undefined);
+  assert.equal(named('Checking, 11 s', 'Checking, 9 s'), undefined);
+  // The message as a whole says it, whatever in it holds the words.
+  const alert = ' role="alert"';
+  const span = (words: string) =>
+    `<span data-pb-id="n8" data-pb-box="24,186,90,18" data-pb-hit="5">${words}</span>`;
+  assert.deepEqual(named(span('Card declined'), span(''), alert), { role: 'alert', name: '"Card declined"' });
+  // Words that went away are nothing that appeared.
+  assert.equal(named('', 'Card declined'), undefined);
+});
+
+test('a text too small for the picture is found by what it pushed away', () => {
+  const note = (words: string) =>
+    `<div data-pb-id="n5" data-pb-box="24,176,1232,${words ? 14 : 0}"${words ? ' data-pb-hit="5"' : ''}>${words}</div>`;
+  const box = { x: 0, y: 192, width: 192, height: 64 };
+  assert.deepEqual(appearedIn(form(note('Card declined'), 210), box, form(note(''), 196)), {
+    role: 'generic',
+    name: '"Card declined"',
+    box: { x: 24, y: 176, width: 1232, height: 14 },
+  });
+  // Nothing moved there: what is new elsewhere is told by the box it changed.
+  assert.equal(appearedIn(form(note('Card declined')), box, form(note(''))), undefined);
+});

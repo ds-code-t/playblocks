@@ -373,11 +373,12 @@ class FlipBook extends LitElement {
   /** What a side shows, and when it was taken. */
   #saidOf(m) {
     if (this.view === 'page' && m.page) {
-      const st = m.page.st;
+      const { st, sentence, name } = m.page;
       const first = stepsOnPage(this.run.moments, m.page)[0]?.st;
       const before = first === st - 1 ? `step ${first}` : `steps ${first} to ${st - 1}`;
       const done = first !== undefined && first < st ? ` · ${before} already done here` : '';
-      const what = st === undefined ? m.page.name : `The page before step ${st}`;
+      const of = st === undefined ? '' : `, step ${st}`;
+      const what = sentence ? `The page before step ${st}` : `${name[0].toUpperCase()}${name.slice(1)}${of}`;
       return `${what}, kept at ${secs(m.page.t)}${done}`;
     }
     if (this.view === 'page') return 'No page was kept by then.';

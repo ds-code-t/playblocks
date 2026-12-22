@@ -5,8 +5,17 @@
 // or theme, and never replaces the step-by-step change score.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { listLaunches, reply, resultsDir } from '../record-tools/index.ts';
-import { cropPic, decodePicture, hamming, paletteCloseness, runPointer, shotFile } from '../records/index.ts';
+import { reply } from '../record-tools/index.ts';
+import {
+  cropPic,
+  decodePicture,
+  hamming,
+  paletteCloseness,
+  shotFile,
+  listLaunches,
+  resultsDir,
+  pointersOf,
+} from '../records/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
 import { matchesInImage } from '../search-core/index.ts';
 import { updateIndex } from './indexer.ts';
@@ -23,13 +32,10 @@ interface PicRow {
   img: string | null;
   ph: string;
   pal: string | null;
-  test_id: string;
   title: string;
   started_at: string;
   status: string;
 }
-
-const ptr = (r: { test_id: string }) => runPointer(r.test_id);
 
 /** The pictures like a given one: alike by hash, and by colours only. */
 function likePictures(all: PicRow[], target: PicRow): { alike: PicRow[]; colours: PicRow[] } {
@@ -43,8 +49,8 @@ function likePictures(all: PicRow[], target: PicRow): { alike: PicRow[]; colours
   return { alike, colours };
 }
 
-function where(p: PicRow): string {
-  return `${ptr(p)} step ${p.st ?? '?'} (${p.title}, ${p.started_at.slice(0, 10)}, ${p.status})`;
+function where(p: PicRow, names: Map<string, string>): string {
+  return `${names.get(p.run) ?? p.run} step ${p.st ?? '?'} (${p.title}, ${p.started_at.slice(0, 10)}, ${p.status})`;
 }
 
 function pictureFile(cwd: string, ref: string): string {
@@ -121,13 +127,21 @@ export const similarOp = defineOp({
     try {
       const all = db
         .prepare(
-          'SELECT p.run, p.st, p.at, p.img, p.ph, p.pal, r.test_id, r.title, r.started_at, r.status FROM pictures p JOIN runs r ON r.id = p.run ORDER BY r.started_at DESC',
+          'SELECT p.run, p.st, p.at, p.img, p.ph, p.pal, r.title, r.started_at, r.status FROM pictures p JOIN runs r ON r.id = p.run ORDER BY r.started_at DESC',
         )
         .all() as unknown as PicRow[];
+      const names = pointersOf(
+        db
+          .prepare('SELECT id, test_id AS test, retry FROM runs ORDER BY started_at DESC')
+          .all() as unknown as { id: string; test: string; retry: number }[],
+      );
       const img = i.ref.replace(/^img:/, '');
       const target = i.ref.startsWith('img:')
         ? all.find((p) => p.img === img)
-        : all.find((p) => ptr(p) === i.ref.split('.')[0] && (i.step === undefined || p.st === i.step));
+        : all.find(
+            (p) =>
+              (p.run === i.ref || names.get(p.run) === i.ref) && (i.step === undefined || p.st === i.step),
+          );
       if (!target)
         return reply(
           [`no step picture ${i.ref}${i.step ? ` step ${i.step}` : ''} in the index`],
@@ -137,23 +151,19 @@ export const similarOp = defineOp({
       const { alike, colours } = likePictures(all, target);
       const runs = new Set(alike.map((p) => p.run)).size;
       const lines = [
-        `${where(target)}: a screen like it in ${alike.length} other picture${alike.length === 1 ? '' : 's'} of ${runs} run${runs === 1 ? '' : 's'}`,
+        `${where(target, names)}: a screen like it in ${alike.length} other picture${alike.length === 1 ? '' : 's'} of ${runs} run${runs === 1 ? '' : 's'}`,
         ...alike.slice(0, i.max).map((p) => {
           const close = Math.round((1 - hamming(p.ph, target.ph) / 64) * 1000) / 1000;
-          return `  looks alike: ${where(p)} closeness ${close}${p.img ? ` img:${p.img}` : ''}`;
+          return `  looks alike: ${where(p, names)} closeness ${close}${p.img ? ` img:${p.img}` : ''}`;
         }),
         colours.length
           ? `only the colours match (the same app or theme, another screen) in ${colours.length}: ${colours
               .slice(0, 4)
-              .map(where)
+              .map((p) => where(p, names))
               .join('; ')}`
           : 'no other screen with the same colours',
       ];
-      const style = db
-        .prepare(
-          'SELECT s.fp, r.test_id, r.title, r.started_at, r.status FROM styles s JOIN runs r ON r.id = s.run',
-        )
-        .all() as { fp: string; test_id: string; title: string; started_at: string; status: string }[];
+      const style = db.prepare('SELECT fp FROM styles').all() as { fp: string }[];
       const mine = (
         db.prepare('SELECT fp FROM styles WHERE run = ?').get(target.run) as { fp: string } | undefined
       )?.fp;

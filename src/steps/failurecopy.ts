@@ -24,6 +24,7 @@ import {
   evidenceLine,
   focusOf,
   query,
+  pageWords,
   RECIPES,
   Snapshot,
   type SnapshotFile,
@@ -81,11 +82,13 @@ async function keepFailureFrame(
   page: Page,
   at: { file: SnapshotFile; sheets: string[]; drawn: DrawnParts },
   name: string,
+  snap?: Snapshot,
 ): Promise<{ id: string; frame: SnapshotFile; assets: Map<string, Buffer> }> {
   const t0 = performance.now();
   const { drawing, assets } = await frameDrawing(page, at.drawn, at.sheets);
   const frame = keptFrame(at.file, drawing);
-  const id = await keepFrame(ti, { frame, assets, ms: Math.round(performance.now() - t0) }, { name });
+  const words = () => pageWords(snap ?? new Snapshot(at.file));
+  const id = await keepFrame(ti, { frame, words, assets, ms: Math.round(performance.now() - t0) }, { name });
   return { id, frame, assets };
 }
 
@@ -121,10 +124,11 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
     );
     // Masked before anything is taken from it: a name made of a part of a masked value says that part.
     const file = maskedFile(at.file);
+    const snap = new Snapshot(file);
     // The page as a frame of the run record, and its Drawable copy checked against the window.
     let drawn: string | undefined;
     try {
-      const fr = await keepFailureFrame(ti, page, at, 'the page at the failure');
+      const fr = await keepFailureFrame(ti, page, at, 'the page at the failure', snap);
       drawn = drawFrame(fr.frame, (n) => fr.assets.get(n));
       out.push(
         `- The page at the failure, kept as frame ${fr.id} of the run record (its tree, style sheets and pictures; no scripts): \`playblocks frames.page --launch <launch> --frame ${fr.id}\` draws it`,
@@ -156,7 +160,6 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
       '- Its picture with every element to click, at the failure: the flip book of this run (`playblocks dashboard`, the run, "at the failure"; or Runs in the Workbench)',
     );
     // The elements the failure names: their evidence in one line each.
-    const snap = new Snapshot(file);
     // The page's style fingerprint: the colours of its common controls.
     recordEvent({ type: 'style', ...styleFingerprint(snap.nodes) });
     const msg = ti.errors.map((e) => e.message ?? '').join('\n');

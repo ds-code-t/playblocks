@@ -13,12 +13,15 @@
 //
 // A ring reads the page from outside (the steps' own read, while nothing changed since, and the next
 // step takes the bell's) and names what newly shows where the picture changed: what a person sees
-// there that was not shown before (by its ref, the live element's). A spinner that was
-// already turning, a toast going away and the step's own typing ring nothing. While a secret is typed
+// there that was not shown before (by its ref, the live element's), or says something else now (a line
+// kept free for a message). A text too small for the picture is found by what it pushed away. A
+// spinner that was already turning, a clock that ticks, a toast going away and the step's own typing
+// ring nothing. While a secret is typed
 // no picture is looked at: the page shows how it begins, and only the whole of it can be masked.
 import { type Page, type TestInfo, test } from '@playwright/test';
 import type { PictureBox, SmallPicture } from '../driver-browser/index.ts';
 import { PictureBell } from '../driver-browser/index.ts';
+import { drawn } from '../element-types/index.ts';
 import { own } from '../own/index.ts';
 import { currentSettings, timelineOf } from '../settings/index.ts';
 import type { SNode, Snapshot } from '../snapshot/index.ts';
@@ -238,7 +241,7 @@ async function captureAppeared(
   const t = Date.now();
   const before = newer(compare ?? b.known, b.seen);
   const { frameDrawing } = await import('../driver-browser/index.ts');
-  const { styleFingerprint } = await import('../snapshot/index.ts');
+  const { pageWords, styleFingerprint } = await import('../snapshot/index.ts');
   // Read from outside, within the level in force for steps: never taken in the page quietly.
   const { snap, read } = await frameForBell(page);
   if (secretTyped()) return;
@@ -248,7 +251,7 @@ async function captureAppeared(
   if (!before) return;
   const shown = boxes.flatMap((box) => {
     const what = appearedIn(snap, box, before);
-    return what ? [{ ...what, box }] : [];
+    return what ? [{ box, ...what }] : [];
   });
   if (!shown.length) return;
   b.rung = t;
@@ -270,60 +273,117 @@ async function captureAppeared(
   const frame = keptFrame(file, drawing);
   await keepFrame(
     ti,
-    { frame, assets, ms: Date.now() - t },
+    { frame, words: () => pageWords(snap), assets, ms: Date.now() - t },
     { name: `when ${label} appeared`.slice(0, 160) },
   );
 }
 
-/** Whether a person could see an element, in the window or by scrolling to it. */
-const wasThere = (n: SNode): boolean =>
-  n.level === 'visible' || (n.level === 'reachable' && !!n.reveal?.every((r) => r.action === 'scroll'));
-
 /** Roles that say nothing of what an element is: the bell names the nearest element with another. */
 const PLAIN_ROLES = new Set(['generic', 'none', 'presentation', 'text', 'paragraph', 'group', 'img', '']);
+
+/** How many new elements are asked, the likeliest first, whether a person sees them where they stand. */
+const TRIES = 20;
+
+/** Roles that are a message as a whole: new words anywhere in one are the message's. */
+const MESSAGES = new Set(['alert', 'status', 'log', 'alertdialog', 'tooltip']);
+
+/** What an element says itself, its numbers aside: a clock or a counter that goes on says nothing new. */
+function saying(n: SNode): string {
+  const words = MESSAGES.has(n.role)
+    ? n.text
+    : [...n.el.childNodes].map((c) => (c.nodeType === 3 ? c.textContent : ' ')).join('');
+  return words.replace(/\d+/g, '0').replace(/\s+/g, ' ').trim();
+}
 
 /**
  * What appeared in a box of the window, read from the frame: of the elements a person sees at its
  * middle, those that were not there, or not shown, before (by their ref: the live element's; one that
- * only had to be scrolled to was), named
- * by the nearest that says what it is (a status, a dialog, a menu), else the innermost. A box is made
- * of the small picture's cells, far coarser than a line of text, so where nothing at its middle is
- * new, the new element that fills most of it is what appeared. Nothing when every one was there
- * before (a toast going away, a spinner turning) or where the keyboard's focus is (the step typing or
- * pressing).
+ * only had to be scrolled to was), or that say something else now, named by the nearest that says what
+ * it is (a status, a dialog, a menu), else the innermost. A box is made of the small picture's cells,
+ * far coarser than a line of text, so where nothing at its middle is new, the new element that fills
+ * most of it is what appeared. Where nothing in it is new and what stands there stood elsewhere before,
+ * a text too small for the picture pushed it: the new element nearest to it, with the box it is in.
+ * Nothing when every one was there before (a toast going away, a spinner turning) or where the
+ * keyboard's focus is (the step typing or pressing).
  */
 export function appearedIn(
   snap: Snapshot,
   box: PictureBox,
   before: Snapshot,
-): { role: string; name: string } | undefined {
+): { role: string; name: string; box?: PictureBox } | undefined {
   const inFocus = (n: SNode) => !!n.el.closest?.('[data-pb-focused="1"]');
-  const shownBefore = new Set(before.nodes.filter(wasThere).map((n) => n.ref));
-  const isNew = (n: SNode) => !shownBefore.has(n.ref);
+  const known = new Map<SNode, boolean>();
+  const isNew = (n: SNode): boolean => {
+    let is = known.get(n);
+    if (is === undefined) {
+      const was = before.byRef.get(n.ref);
+      const says = saying(n);
+      known.set(n, (is = !was || !drawn(was) || (!!says && says !== saying(was))));
+    }
+    return is;
+  };
   const newAt = (x: number, y: number) => {
     const hits = snap.at(x, y);
     return hits.some(inFocus) ? [] : hits.filter(isNew);
   };
+  /** What is new at the middle of the part of an element that a box shows. */
+  const newOf = (n: SNode, within: PictureBox) => {
+    const [x0, y0, x1, y1] = sharedBy(n, within);
+    return x1 > x0 && y1 > y0 ? newAt((x0 + x1) / 2, (y0 + y1) / 2) : [];
+  };
   let fresh = newAt(box.x + box.width / 2, box.y + box.height / 2);
+  let own: PictureBox | undefined;
   if (!fresh.length) {
-    let most = 0;
-    for (const n of snap.nodes) {
-      if (!n.box || n.level !== 'visible' || !isNew(n) || inFocus(n)) continue;
-      const x0 = Math.max(box.x, n.box.x);
-      const y0 = Math.max(box.y, n.box.y);
-      const w = Math.min(box.x + box.width, n.box.x + n.box.w) - x0;
-      const h = Math.min(box.y + box.height, n.box.y + n.box.h) - y0;
-      if (w <= 0 || h <= 0 || w * h <= most) continue;
-      const there = newAt(x0 + w / 2, y0 + h / 2);
-      if (!there.length) continue;
-      most = w * h;
-      fresh = there;
+    const shown = snap.nodes.filter((n) => n.box && n.level === 'visible' && isNew(n) && !inFocus(n));
+    const area = (n: SNode) => {
+      const [x0, y0, x1, y1] = sharedBy(n, box);
+      return x1 > x0 && y1 > y0 ? (x1 - x0) * (y1 - y0) : 0;
+    };
+    for (const n of shown
+      .filter(area)
+      .sort((p, q) => area(q) - area(p))
+      .slice(0, TRIES))
+      if ((fresh = newOf(n, box)).length) break;
+    if (!fresh.length && shown.length && movedIn(snap, box, before)) {
+      const { width, height } = snap.file.viewport;
+      const away = (n: SNode) => {
+        const [x0, y0, x1, y1] = sharedBy(n, box);
+        return Math.hypot(Math.max(0, x0 - x1), Math.max(0, y0 - y1));
+      };
+      for (const n of shown.sort((p, q) => away(p) - away(q)).slice(0, TRIES)) {
+        fresh = newOf(n, { x: 0, y: 0, width, height });
+        if (!fresh.length) continue;
+        own = { x: n.box!.x, y: n.box!.y, width: n.box!.w, height: n.box!.h };
+        break;
+      }
     }
   }
   const named = fresh.find((n) => !PLAIN_ROLES.has(n.role)) ?? fresh[0];
   if (!named) return undefined;
   const words = (named.name || named.text || '').replace(/\s+/g, ' ').trim().slice(0, 60);
-  return { role: named.role || named.tag, name: words ? JSON.stringify(words) : '' };
+  return {
+    role: named.role || named.tag,
+    name: words ? JSON.stringify(words) : '',
+    ...(own ? { box: own } : {}),
+  };
+}
+
+/** The part of an element that a box shows: its left, top, right and bottom, the wrong way round where it shows none. */
+const sharedBy = (n: SNode, box: PictureBox): [number, number, number, number] => [
+  Math.max(box.x, n.box!.x),
+  Math.max(box.y, n.box!.y),
+  Math.min(box.x + box.width, n.box!.x + n.box!.w),
+  Math.min(box.y + box.height, n.box!.y + n.box!.h),
+];
+
+/** Whether something a person sees in a box stood elsewhere in the window before. */
+function movedIn(snap: Snapshot, box: PictureBox, before: Snapshot): boolean {
+  return snap.nodes.some((n) => {
+    if (!n.box || n.level !== 'visible') return false;
+    const [x0, y0, x1, y1] = sharedBy(n, box);
+    const was = before.byRef.get(n.ref)?.box;
+    return x1 > x0 && y1 > y0 && !!was && (Math.abs(was.x - n.box.x) >= 1 || Math.abs(was.y - n.box.y) >= 1);
+  });
 }
 
 /** Start the bell of a page the test watches (safe to call again); it listens only when a step marks it. */

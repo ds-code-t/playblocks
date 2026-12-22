@@ -174,7 +174,7 @@ export function roleOf(el: Element): string {
 }
 
 /** Elements whose text stands apart from its neighbours (a browser puts a space around it). */
-const SPACED =
+export const SPACED =
   /^(address|article|aside|blockquote|br|caption|dd|details|dialog|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|li|main|nav|ol|option|p|pre|section|summary|table|tbody|td|tfoot|th|thead|tr|ul|pb-[\w-]+)$/;
 
 /**

@@ -4,7 +4,7 @@
 import type { RequestLink } from './links.ts';
 import { createHash } from 'node:crypto';
 import type { Cost, TestCost } from '../own/index.ts';
-import { entityText } from './moments.ts';
+import { AT_FAILURE, entityText } from './moments.ts';
 
 /** One log entry (one line of log.jsonl). Defaults are left out. */
 export interface Entry {
@@ -271,10 +271,15 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
     entries.push(e);
     byPath.set(s.path, e);
   }
+  // The step that stopped the test: the last to start, when it failed. What is kept once the body has
+  // ended is of it; where a hook's step ran after it, it is of no step.
+  const last = entries.findLast((e) => e.k === 'step');
+  const stopped = last?.ok === false ? last : undefined;
   const rows: Entry[] = [];
   for (const ev of b.events) {
     const at = typeof ev.at === 'number' ? ev.at : t0;
-    const parent = stepOf(ev.step as string | undefined) ?? test;
+    const atFailure = !ev.step && AT_FAILURE.test(String(ev.name ?? '')) ? stopped : undefined;
+    const parent = stepOf(ev.step as string | undefined) ?? atFailure ?? test;
     const base = { t: Math.max(0, at - t0), p: parent.id, ...(parent.st ? { st: parent.st } : {}) };
     const type = String(ev.type);
     if (type === 'deep') {

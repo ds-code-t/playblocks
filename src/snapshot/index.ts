@@ -105,6 +105,7 @@ export { xpath } from './xpath.ts';
 export { learnStructure, mergeFindings } from './structure.ts';
 export { focusOf } from './focus.ts';
 export { parseMarkup } from './snapshot.ts';
+export { type PageWords, pageWords } from './shown.ts';
 export { styleFingerprint } from './style.ts';
 export { ICON_REFS } from './iconrefs.ts';
 export { cleanAttributeName, NAME_NOISE, severityOf } from './wordsfirst.ts';

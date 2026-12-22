@@ -670,7 +670,10 @@ export default class PlayBlocksReporter implements Reporter {
       logs: events
         .filter((e) => e.type === 'log')
         .map((e) => ({ at: e.at, msg: String(e.msg), level: e.level as string, step: e.step })),
-      events: events.filter((e) => !['entity', 'log', 'error'].includes(e.type)),
+      // The words of each kept page stand beside the record (`screen.jsonl`), not in it.
+      events: events
+        .filter((e) => !['entity', 'log', 'error'].includes(e.type))
+        .map((e) => (e.type === 'frame' ? { ...e, words: undefined } : e)),
       attachments,
       trace,
       parent,

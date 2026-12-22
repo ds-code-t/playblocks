@@ -23,7 +23,7 @@ export {
   unresolvedMode,
 } from './flags.ts';
 export { git } from './git.ts';
-export type { LaunchRecord, RunRecord } from './model.ts';
+export type { RunRecord } from './model.ts';
 export {
   branchFrom,
   history,
@@ -39,6 +39,19 @@ export { harOf, otelOf, perfettoOf, type HarRow } from './export.ts';
 export { pinLaunch, pruneOnce, pruneRecords } from './prune.ts';
 export { cleanUp, localResults, readCleanUp } from './cleanup.ts';
 export { runPointer } from './paths.ts';
+export { readScreen, type Said, saidOn, type ScreenWords } from './screen.ts';
+export {
+  brief,
+  findLaunch,
+  listLaunches,
+  listRecords,
+  pointersOf,
+  ptrOf,
+  recordDir,
+  resultsDir,
+  RUN_REF,
+  runOf,
+} from './store.ts';
 export { classifyError, default as PlayBlocksReporter, newLaunchId, slug } from './reporter.ts';
 export { type ZipEntry, zip } from './zip.ts';
 

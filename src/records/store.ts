@@ -1,9 +1,10 @@
-// Read side of run records: scanning the results folder. Everything here can be
-// rebuilt from the record files.
+// Read side of run records: scanning the results folder, the run a reference leads to (`runOf`) and
+// the name that leads to a run (`ptrOf`). Everything here can be rebuilt from the record files.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { type LaunchRecord, RESULTS_DIR, type RunRecord, runPointer } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
+import { type LaunchRecord, RESULTS_DIR, type RunRecord } from './model.ts';
+import { runPointer } from './paths.ts';
 
 export function resultsDir(cwd: string, env = process.env): string {
   return resolve(cwd, env.PLAYBLOCKS_RESULTS_DIR ?? RESULTS_DIR);
@@ -25,6 +26,15 @@ export function listLaunches(dir: string): LaunchRecord[] {
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
 
+/** Records read together, and what each is called: worked out when the first of them is named. */
+interface ReadWith {
+  dir: string;
+  /** Every record of the folder, when all were read. */
+  all?: RunRecord[];
+  names?: Map<string, string>;
+}
+const readWith = new WeakMap<RunRecord, ReadWith>();
+
 export function listRecords(dir: string, launch?: string): RunRecord[] {
   const out: RunRecord[] = [];
   for (const l of listLaunches(dir)) {
@@ -37,11 +47,54 @@ export function listRecords(dir: string, launch?: string): RunRecord[] {
       if (r) out.push(r);
     }
   }
-  return out.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  out.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  const together: ReadWith = { dir, ...(launch ? {} : { all: out }) };
+  for (const r of out) readWith.set(r, together);
+  return out;
 }
 
-/** A run's short pointer (r1a2b, r1a2b.1 for a retry). */
-export const ptrOf = (r: RunRecord): string => runPointer(r.test.id, r.retry);
+const pointerOf = (r: RunRecord): string => runPointer(r.test.id, r.retry);
+
+/** What names a run: its record's id, its test's id and which retry it is. */
+interface Named {
+  id: string;
+  test: string;
+  retry: number;
+}
+
+/**
+ * The name of each run a pointer leads to, by its record's id: the newest under a pointer that no
+ * other test shares. Any other run is named by its id. The runs come newest first.
+ */
+export function pointersOf(runs: Named[]): Map<string, string> {
+  const under = new Map<string, Named[]>();
+  for (const r of runs) {
+    const ptr = runPointer(r.test, r.retry);
+    const list = under.get(ptr);
+    if (list) list.push(r);
+    else under.set(ptr, [r]);
+  }
+  return new Map(
+    [...under].flatMap(([ptr, list]) =>
+      list.every((r) => r.test === list[0]!.test) ? [[list[0]!.id, ptr] as const] : [],
+    ),
+  );
+}
+
+/**
+ * The shortest name that leads to this very run: its pointer (`r1a2b`, `r1a2b.1` for a retry) while it
+ * is the newest under it and no other test shares it, else its record id.
+ */
+export function ptrOf(r: RunRecord): string {
+  const read = readWith.get(r);
+  if (!read) return pointerOf(r);
+  if (!read.names) {
+    const all = read.all ?? listRecords(read.dir);
+    read.names = pointersOf(all.map((x) => ({ id: x.id, test: x.test.id, retry: x.retry })));
+    read.all = undefined;
+  }
+  return read.names.get(r.id) ?? r.id;
+}
 
 /** What a run's reference may be, for the operations that take one. */
 export const RUN_REF = 'a run pointer (r1a2b), a record id or a unique part of one';
@@ -52,7 +105,7 @@ export const RUN_REF = 'a run pointer (r1a2b), a record id or a unique part of o
  */
 export function runOf(dir: string, ref: string): RunRecord {
   const all = listRecords(dir);
-  const named = all.filter((r) => ptrOf(r) === ref);
+  const named = all.filter((r) => pointerOf(r) === ref);
   const newest = named.filter((r, i) => named.findIndex((x) => x.test.id === r.test.id) === i);
   if (newest.length > 1)
     throw new PbError('E_AMBIGUOUS', `"${ref}" is the pointer of ${newest.length} tests`, {
@@ -75,12 +128,6 @@ export function runOf(dir: string, ref: string): RunRecord {
     });
   }
   return hits[0];
-}
-
-/** The shortest name that leads to this very run: its pointer while it is the newest under it, else its id. */
-export function nameOf(dir: string, r: RunRecord): string {
-  const same = listRecords(dir).filter((x) => ptrOf(x) === ptrOf(r));
-  return same[0]?.id === r.id && same.every((x) => x.test.id === r.test.id) ? ptrOf(r) : r.id;
 }
 
 export function findLaunch(dir: string, ref: string): LaunchRecord {

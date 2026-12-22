@@ -10,6 +10,7 @@ import { gzipSync } from 'node:zlib';
 import { buildEntries, type Entry, entryLine, type Templates, templateOf } from './entries.ts';
 import type { History, HistoryRun } from './logindex.ts';
 import { STEP_PICTURE } from './moments.ts';
+import { saidOn, screenWords, writeScreen } from './screen.ts';
 import {
   decodePicture,
   hamming,
@@ -30,8 +31,8 @@ import {
   scanOwn,
   scanPictures,
   scanText,
+  textMatcher,
 } from './signals.ts';
-import { frameFile, readFrame } from '../snapshot/index.ts';
 
 interface EvidenceInput {
   launchDir: string;
@@ -79,19 +80,6 @@ interface EvidenceOutput {
   shots: ShotRow[];
   hits: Hit[];
 }
-
-const textOfHtml = (html: string) =>
-  html
-    .replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
 
 /** Median and median absolute deviation. */
 function medianMad(xs: number[]): { median: number; mad: number } {
@@ -282,20 +270,8 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     if (size) e.d = { ...(e.d as object), ...size };
   }
   files.log = writeLog(join(inp.runDir, 'log.jsonl'), entries);
-  // 3. Text a person saw: the pages the run kept (before element actions, at a failure).
-  const texts: { st?: number; at?: string; img?: string; text: string; t?: number }[] = [];
-  for (const e of entries) {
-    if (e.k !== 'frame' || !e.ref?.[0]) continue;
-    try {
-      const f = readFrame(frameFile(inp.launchDir, String(e.ref[0]).slice(6)));
-      texts.push({
-        ...(e.st ? { st: e.st } : {}),
-        at: `e${e.id}`,
-        t: e.t,
-        text: textOfHtml(f.html).slice(0, 50000),
-      });
-    } catch {}
-  }
+  // 3. What a person read on the pages the run kept (before element actions, at a failure).
+  const texts = screenWords(entries, inp.events);
   // 4. Signals, for failed tests (always) and passed ones when signalScan.passed is end.
   const scan = settings.signalScan ?? SIGNAL_SCAN_DEFAULTS;
   const signals = effectiveSignals(settings.signals);
@@ -430,8 +406,8 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
   const first: NonNullable<Summary['first']> = [];
   for (const h of hits) {
     if (h.src === 'own') continue;
-    const stillThere =
-      h.src === 'text' ? texts.at(-1)?.text.toLowerCase().includes(h.m.toLowerCase()) : undefined;
+    const last = texts.at(-1);
+    const stillThere = h.src === 'text' && last ? !!saidOn(last, textMatcher(`'${h.m}'`)) : undefined;
     first.push({
       sig: h.sig,
       ...(h.st !== undefined ? { step: h.st } : {}),
@@ -467,9 +443,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
   const lines = summaryLines(inp, summary, entries);
   // 7. Index rows and history.
   const machine = inp.machine;
-  // What a person saw, by step: the text tools (shots.at, search.first) read it here.
-  if (texts.length)
-    writeFileSync(join(inp.runDir, 'screen.jsonl'), `${texts.map((t) => JSON.stringify(t)).join('\n')}\n`);
+  writeScreen(inp.runDir, texts);
   history?.add({
     run: inp.runId,
     launch: inp.launch,

@@ -204,10 +204,11 @@ export default class ReportPortalBlock implements Reporter {
     ];
     // ReportPortal gets nothing special: ordinary
     // pictures, and on a failure a pointer back to the whole run in PlayBlocks.
+    const run = runPointer(test.id, result.retry);
     if (failed)
       agent.sendTestItemLog?.(
         {
-          message: `PlayBlocks: the whole run (flipbook, timeline, log) is run ${runPointer(test.id)} in the PlayBlocks dashboard; agents: playblocks runs summary --run ${runPointer(test.id)}`,
+          message: `PlayBlocks: the whole run (flipbook, timeline, log) is run ${run} in the PlayBlocks dashboard; agents: playblocks runs summary --run ${run}`,
         },
         test,
       );

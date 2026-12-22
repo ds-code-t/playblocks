@@ -2,13 +2,13 @@ import { type Ask, entityLinks, entityList, entityOf } from './entities.ts';
 import { servicesOps } from './services.ts';
 import { triageOp } from './triage.ts';
 import { join, relative, resolve } from 'node:path';
-import { resultsDir } from '../record-tools/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { openIndex, overlapOp, queryOp, stepsOp, xrefOp } from './query.ts';
 import { deletionPrUrl, readRetention, RETENTION_FILE, writeRequest } from './admin.ts';
 import { applyPublished, publishRecords } from './publish.ts';
 import { buildSite, serveDashboard } from './site.ts';
 import { similarOp } from './similar.ts';
+import { resultsDir } from '../records/index.ts';
 
 /** Where the static dashboard is built and served from, inside the project. */
 export const DASHBOARD_DIR = '.playblocks/dashboard';

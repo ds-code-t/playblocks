@@ -2,10 +2,9 @@
 // marked, else in the last passes. The step is found there by its sentence, the two runs lined up as
 // `runs.cause` lines them up; the pages are those those runs kept.
 import { existsSync, statSync } from 'node:fs';
-import { type RunRecord, spans } from '../records/index.ts';
+import { type RunRecord, spans, listRecords } from '../records/index.ts';
 import { appearedAfter, pageAfter, pageBefore, pagesOf } from './pages.ts';
 import { sentenceHashes } from './sentence.ts';
-import { listRecords } from './store.ts';
 import { chooseBaseline } from './trend.ts';
 
 /** How many of the last passes are asked: what only some of them showed is no news when it is missing. */

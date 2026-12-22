@@ -11,10 +11,10 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry, main } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { writeLaunch } from './fakerecords.ts';
-import { resultsDir } from '../record-tools/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { startWorkbench } from '../workbench/index.ts';
 import { readHost } from '../agent/index.ts';
+import { resultsDir } from '../records/index.ts';
 
 const BIN = join(import.meta.dirname, '..', 'cli', 'bin.ts');
 

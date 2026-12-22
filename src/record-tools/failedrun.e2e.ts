@@ -12,7 +12,12 @@ import { main } from '../cli/index.ts';
 import { runTests } from '../config/index.ts';
 import type { Envelope } from '../registry/index.ts';
 
-const PAGE = readFileSync(join(import.meta.dirname, '../../scripts/agent-tasks/checkout.html'), 'utf8');
+// A closed dialog holds the texts most apps keep in their pages: nobody saw them, and no sign is made of them.
+const PAGE = readFileSync(
+  join(import.meta.dirname, '../../scripts/agent-tasks/checkout.html'),
+  'utf8',
+).replace('</main>', '<dialog><h2>Internal Server Error</h2><p>Page not found</p></dialog></main>');
+assert.match(PAGE, /<dialog>/);
 
 const SPEC = `import { pb, test } from 'playblocks';
 
@@ -59,6 +64,11 @@ test('an agent reaches what a failed run saw from its pointer, by the calls the 
   for (const said of told) assert.match(said, /new on the page since step 2: "Card declined"/);
   assert.match(told[1], /^signal: none$/m);
   assert.doesNotMatch(launch + told[0], /signals:|first sign:/);
+
+  // What was on screen is what a person saw: not the words of the closed dialog.
+  const seen = async (q: string) => ((await cli('shots', 'find', run, '--q', q)) as string[])[0]!;
+  assert.match(await seen('Card declined'), /^first on screen at step 3 /);
+  assert.match(await seen('Internal Server Error'), /was not seen on screen/);
 
   // What the click started is in the window at the failure: the picture kept as it appeared, by name.
   const window = (await cli('runs', 'window', run, '--at', 'failure')) as string[];
