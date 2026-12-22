@@ -96,7 +96,7 @@ test('keys, check, and bookmark through the CLI', async (t) => {
   assert.ok(((await cli('keys.list')).items as { key: string }[]).some((k) => k.key === 'cfg'));
 });
 
-test('the spec list is in natural order: 2 before 10 (R8-19e)', async () => {
+test('the spec list is in natural order: 2 before 10', async () => {
   const { mkdirSync, writeFileSync } = await import('node:fs');
   const { join } = await import('node:path');
   const { tmpdir } = await import('node:os');

@@ -25,7 +25,7 @@ test('the same role and name in a different place, or with a test id, is a diffe
   assert.notEqual(nodeFp(s, one!), nodeFp(s, two!));
 });
 
-test('text nodes with different words under the same tags have different fingerprints (G-8)', async () => {
+test('text nodes with different words under the same tags have different fingerprints', async () => {
   const { Snapshot } = await import('./index.ts');
   const { nodeFp } = await import('./fp.ts');
   const snap = new Snapshot({

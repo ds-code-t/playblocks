@@ -62,7 +62,7 @@ test('an open page dialog is a blocking state: snap names it, a step fails at on
   );
 });
 
-test('a step whose click opens a dialog replies at once with the blocking line, and its run stops (G-1)', async () => {
+test('a step whose click opens a dialog replies at once with the blocking line, and its run stops', async () => {
   const { Snapshot } = await import('../snapshot/index.ts');
   const page = new Snapshot({
     v: 1,
@@ -179,9 +179,9 @@ test('"click …, then dismiss the Dialog" answers the confirm the click opens a
   assert.deepEqual(reply[0].dialogs, ['dismissed confirm "Delete it?"']);
 });
 
-// HCR-40 and HCR-35, run by the agent: a closed page is named as such, not
-// in the driver's own words ("Target page, context or browser has been closed"), and `session list` shows a
-// closed page and a waiting dialog the way a person would see them.
+// A closed page is named as such, not in the driver's own words ("Target page, context or browser
+// has been closed"), and `session list` shows a closed page and a waiting dialog the way a person
+// would see them.
 test('a closed page is named at once; session list marks closed and blocked sessions', async () => {
   const { SessionManager } = await import('./sessions.ts');
   const closedPage = { isClosed: () => true, url: () => 'http://x/' };

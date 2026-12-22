@@ -2577,7 +2577,7 @@
     },
     0,
   );
-  // ---- the project's own code (new call 2): open the real TypeScript, save it to the file ----
+  // ---- the project's own code: open the real TypeScript, save it to the file ----
   async function openDefinition(name) {
     try {
       const [d] = await call('code.definition', { name });

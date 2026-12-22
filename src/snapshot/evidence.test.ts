@@ -120,7 +120,7 @@ test('visibility cut-offs come from the file (setting "visibility"), defaults ot
   assert.equal(loose.node('n6').level, 'visible');
 });
 
-test('the viewer: the picture with the boxes, as a still page (snapshot viewer, call 12)', async (t) => {
+test('the viewer: the picture with the boxes, as a still page (the snapshot viewer)', async (t) => {
   const { tempDir } = await import('../../scripts/testkit.ts');
   const { readFileSync, writeFileSync } = await import('node:fs');
   const { join } = await import('node:path');

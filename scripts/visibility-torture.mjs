@@ -113,7 +113,7 @@ try {
         why: n?.why ?? (n?.reveal ? JSON.stringify(n.reveal) : ''),
       };
     });
-  // Live state (call 19): the snapshot reads the value and ticks a person sees now, and keeps the
+  // Live state: the snapshot reads the value and ticks a person sees now, and keeps the
   // HTML attributes (the starting values) as they were.
   const live = await page.evaluate(() =>
     [...document.querySelectorAll('[data-live]')].map((e) => ({

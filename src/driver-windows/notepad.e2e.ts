@@ -27,7 +27,7 @@ async function notepadTitle(): Promise<string> {
     [
       '-NoProfile',
       '-Command',
-      // No Notepad process makes PowerShell exit 1 (G-4): a clean machine is "no window", not an error.
+      // No Notepad process makes PowerShell exit 1: a clean machine is "no window", not an error.
       'Get-Process -Name Notepad -ErrorAction SilentlyContinue | ForEach-Object { $_.MainWindowTitle }; exit 0',
     ],
     { encoding: 'utf8' },
@@ -51,7 +51,7 @@ async function startNotepad(
 ): Promise<{ launched: boolean } | undefined> {
   if (await notepadTitle()) {
     t.skip(
-      'a Notepad window is already open: this test needs its own window and never touches another (G207)',
+      'a Notepad window is already open: this test needs its own window and never touches another',
     );
     return undefined;
   }

@@ -92,7 +92,7 @@ test('a five-step guided flow takes 3 agent calls and under 1.5 KB of replies', 
     { target: 'the "Agree" Checkbox', text: 'Agree to the terms', action: 'check' },
     { target: 'the "Submit" Button', text: 'Submit' },
   ];
-  // Call 1: start the walkthrough; it returns at once.
+  // The first call starts the walkthrough; it returns at once.
   const { id } = await agent('guide', 'walkthrough', '--steps', JSON.stringify(steps));
   assert.match(id, /^g\d+$/);
   // The person follows the guide (clicking elsewhere does not advance a typing step).
@@ -108,7 +108,7 @@ test('a five-step guided flow takes 3 agent calls and under 1.5 KB of replies', 
   await page.check('#agree');
   await comment(page, 'Submit');
   await page.click('#submit');
-  // Call 2: everything the person did, up to the end of the guide.
+  // The second gives everything the person did, up to the end of the guide.
   const r = await agent('events', 'wait', '--until', 'guide.done', '--id', id, '--timeout', '20000');
   const types = r.events.map((e: { type: string }) => e.type);
   assert.deepEqual(types, [
@@ -120,7 +120,7 @@ test('a five-step guided flow takes 3 agent calls and under 1.5 KB of replies', 
     'guide.done',
   ]);
   assert.equal(r.events.at(-1).steps, 5);
-  // Call 3: thank the person.
+  // The third thanks the person.
   await agent('chat', 'send', 'Thanks, all done.');
   const u = used();
   assert.equal(u.calls, 3);

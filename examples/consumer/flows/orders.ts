@@ -1,7 +1,7 @@
 // Flows for the Orders table and the details panel on the Kitchen page.
 import { flow, pb } from 'playblocks';
 
-/** View one order by its id (A-1, A-2 …) and check the page says which. */
+/** View one order by its id (`A-1`, `A-2` …) and check the page says which. */
 export const viewOrder = flow('View an order', async ({ order }) => {
   await pb('click the "View" Button near the "{{order}}" Element');
   await pb('ensure the "viewing {{order}}" Text is visible');

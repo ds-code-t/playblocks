@@ -15,7 +15,7 @@ const MAP = JSON.stringify({
   mappings: 'AAAA',
 });
 
-const PAGE = `<!doctype html><title>P67</title>
+const PAGE = `<!doctype html><title>State digest</title>
 <button id="go">Go</button><button id="other">Other</button>
 <p><label>Nick <input id="nick"></label> <label>Password <input type="password" id="pw"></label></p>
 <script src="/boom.js"></script>

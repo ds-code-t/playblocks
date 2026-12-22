@@ -198,7 +198,7 @@ test('a comment lets clicks through and says what it covers; shadow and frame ta
   }
 });
 
-test('an open panel dragged far off screen comes back whole (R8-19b)', async (t) => {
+test('an open panel dragged far off screen comes back whole', async (t) => {
   const url = await serve(t);
   const { page } = await overlayPage(url);
   try {
@@ -338,7 +338,7 @@ test('questions and placements across reloads and pages; recording from the pane
   }
 });
 
-test('the magnifier follows a fast drag to its end (R8-19c)', async (t) => {
+test('the magnifier follows a fast drag to its end', async (t) => {
   const url = await serve(t);
   const { page } = await overlayPage(url);
   try {

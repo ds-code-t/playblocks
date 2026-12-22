@@ -198,7 +198,7 @@ export class SessionManager {
   input<T>(s: Session, fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
     const run = async (): Promise<T> => {
       if (signal?.aborted) throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
-      // Input rows the page reports while this runs are the agent's, not the person's (I-1).
+      // Input rows the page reports while this runs are the agent's, not the person's.
       s.watch?.ownInputStart();
       try {
         return await (this.wrapInput ? this.wrapInput(s, fn) : fn());

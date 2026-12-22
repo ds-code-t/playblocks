@@ -806,7 +806,7 @@ test('a document with children keeps its own text as its value (children after i
   assert.ok(snap.nodes.some((n) => n.name === 'Horizontal Scroll Bar'));
 });
 
-test('the helper: one front method (j2), a safe main window, a Store app already in front', () => {
+test('the helper: one front method, a safe main window, a Store app already in front', () => {
   // Own zero-distance mouse move, then SetForegroundWindow, then a check.
   assert.match(SOURCE, /i\.u\.mi\.dwFlags = 0x0001;\s*SendInput\(1, new INPUT\[\] \{ i \}/);
   // The earlier tiers stay only as the fallback when that check fails.

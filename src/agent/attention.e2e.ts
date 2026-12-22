@@ -1,5 +1,5 @@
 // Attention rules as definitions, on a live Chrome session. One test per behaviour, so one failure
-// cannot hide another (G-5): a certificate failure is the `cert` rule (narrower than
+// cannot hide another: a certificate failure is the `cert` rule (narrower than
 // failed-request) with a project's reason from attention.json; a step that opens a confirm replies
 // with the blocking state and `dialog` answers it; a dialog already open is answered by a separate
 // `accept the Dialog` step; a crash is flagged; and a history navigation
@@ -132,7 +132,7 @@ test('a dialog already open is answered by a separate step', { timeout: 90_000 }
 test('a crash is flagged', { timeout: 90_000 }, async (t) => {
   const { cli, seen, until } = await live(t, 'pb-attn-crash-');
   const crashed = await cli('cdp', 'Page.crash', '--mode', 'full');
-  // Chrome sends no answer to Page.crash: the call returns because the page crashed (B-2).
+  // Chrome sends no answer to Page.crash: the call returns because the page crashed.
   assert.ok(crashed.ok, JSON.stringify(crashed.err));
   assert.equal((crashed.items?.[0] as { page?: string } | undefined)?.page, 'crashed');
   seen.push(...(crashed.attention ?? []));

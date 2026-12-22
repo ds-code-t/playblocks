@@ -242,7 +242,7 @@ test('MCP: same flow; human-mode server lists and runs only human tools', async 
   }
 });
 
-test('agents: resize, device modes and the page variants read from its style sheets (call 14)', async (t) => {
+test('agents: resize, device modes and the page variants read from its style sheets', async (t) => {
   const cwd = tempDir(t, 'pb-agent-');
   const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
   const page = `<!doctype html><style>

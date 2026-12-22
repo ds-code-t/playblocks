@@ -42,7 +42,7 @@ async function runNoted(
   doings?: Doings,
 ): Promise<Ran> {
   const base = sessionHost(m, s);
-  // A page dialog stops the step (G-1): the click that opened it does not return until the dialog
+  // A page dialog stops the step: the click that opened it does not return until the dialog
   // is answered, so the step replies with the blocking state, and anything the unfinished run
   // tries afterwards fails instead of running on quietly once the dialog is answered.
   const stop = { on: false };

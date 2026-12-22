@@ -55,7 +55,7 @@ test('markers: errors, warnings and info attached to a field', async () => {
   }
 });
 
-test('live state versus attributes: plain words read what a person sees now (call 19)', async () => {
+test('live state versus attributes: plain words read what a person sees now', async () => {
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
@@ -99,7 +99,7 @@ test('live state versus attributes: plain words read what a person sees now (cal
   }
 });
 
-test('hints name the project type (call 20); slide-out menus follow the expandable rule (call 16)', async () => {
+test('hints name the project type; slide-out menus follow the expandable rule', async () => {
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,

@@ -50,6 +50,49 @@ test('a comment with a date, a build number, an id or a credit is reported, wher
   ]);
 });
 
+test('a call by its number, and an id with a hyphen, a letter after it or in small letters', () => {
+  const text = [
+    '// Live state (call 19): what a person sees now.',
+    "// ---- the project's own code (new call 2) ----",
+    '// The dialog stops the step (Z-1).',
+    '// HCR-40: a closed page is named as such.',
+    "test('a panel dragged far comes back (Z8-19b)', () => {});",
+    "test('one front method (j2), a safe window', () => {});",
+    "const says = 'an outline with refs (n12), in UTF-8';",
+    '// A key on `P-256`, an order `A-1`, the call that comes 3 rows later, refs n1 and n2.',
+  ].join('\n');
+  assert.deepEqual(labelsIn('src/a.ts', text), [
+    "1: a build's number: // Live state (call 19): what a person sees now.",
+    "2: a build's number: // ---- the project's own code (new call 2) ----",
+    "3: a decision's id: // The dialog stops the step (Z-1).",
+    "4: a build's number: // HCR-40: a closed page is named as such.",
+    "5: a decision's id: a panel dragged far comes back (Z8-19b)",
+    "6: a decision's id: one front method (j2), a safe window",
+  ]);
+});
+
+test('what a skipped test says, and the title of a page a test makes, are read', () => {
+  const text = [
+    "test.skip(open(), 'a window is open already (Z207)');",
+    "t.skip('needs a desktop (batch 4)');",
+    "test('a list is split', { skip: !windows && 'Windows only (Z12)' }, () => {",
+    "  assert.equal(name, 'Z13 of the sample');",
+    '});',
+    'const PAGE = `<!doctype html><title>Z67</title><p>Z68</p>`;',
+  ].join('\n');
+  assert.deepEqual(labelsIn('a.test.ts', text).sort(), [
+    "1: a decision's id: a window is open already (Z207)",
+    "2: a build's number: needs a desktop (batch 4)",
+    "3: a decision's id: Windows only (Z12)",
+    "6: a decision's id: Z67",
+  ]);
+  const page = '<title>Phase 2</title>\n<button>Found by Dan</button><td>A-1</td>';
+  assert.deepEqual(labelsIn('scripts/fixtures/a.html', page), [
+    "1: a build's number: Phase 2",
+    '2: who asked for it or found it: Found by Dan',
+  ]);
+});
+
 test('a comment or a test name that says what was there before is reported; a string is not', () => {
   const text = [
     '// Read as the older reader read it.',

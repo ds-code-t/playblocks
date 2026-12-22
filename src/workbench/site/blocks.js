@@ -25,7 +25,7 @@ window.pbBlocks = (() => {
   /** A part's own choices as a menu's rows. */
   const choicesAt = (type, field) => partAt(type, field).choices.map((c) => [c.label, c.value]);
   /**
-   * A block's title is never blank (new call 2): the comment above the code, else the function's
+   * A block's title is never blank: the comment above the code, else the function's
    * name, else a short summary of the code.
    */
   const titleOf = (code) => {
@@ -524,7 +524,7 @@ window.pbBlocks = (() => {
     return out;
   }
 
-  // ---- calls to the project's own functions (new call 2) ----
+  // ---- calls to the project's own functions ----
   // A plain block titled with the function name; its parameters, read from the definition's
   // source, are argument fields. A function the Workbench can't find keeps one arguments field.
   // ---- the screen block: steps written against a picture of the page ----

@@ -9,7 +9,7 @@ import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
 
-const PAGE = `<!doctype html><html><head><title>P68</title>
+const PAGE = `<!doctype html><html><head><title>Page tools</title>
 <meta name="viewport" content="width=device-width">
 <style>
 :root { --ink: #112233; }

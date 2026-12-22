@@ -20,7 +20,7 @@ function fail() {
 }
 `;
 
-const PAGE = `<!doctype html><html><head><title>P70</title></head><body>
+const PAGE = `<!doctype html><html><head><title>Live page</title></head><body>
 <button id="go" onclick="this.textContent='Clicked'">Go</button>
 <button id="ok" onclick="this.textContent='Ok'">Ok</button>
 <button id="bad" onclick="fail()">Bad</button>
@@ -83,12 +83,12 @@ test('net.mock, a step route, eval --pure, a logpoint and a heap summary', {
   const restored = await cli('eval', "fetch('/api').then(r => r.status)");
   assert.equal((restored.items?.[0] as { value?: number })?.value, 200, JSON.stringify(restored));
   const title = await cli('eval', 'document.title', '--pure');
-  assert.equal((title.items?.[0] as { value?: string })?.value, 'P70', JSON.stringify(title));
+  assert.equal((title.items?.[0] as { value?: string })?.value, 'Live page', JSON.stringify(title));
   const refused = await cli('eval', 'document.title = "x"', '--pure');
   assert.equal(refused.ok, false);
   assert.equal(refused.err?.code, 'E_STATE');
   const kept = await cli('eval', 'document.title', '--pure');
-  assert.equal((kept.items?.[0] as { value?: string })?.value, 'P70', JSON.stringify(kept));
+  assert.equal((kept.items?.[0] as { value?: string })?.value, 'Live page', JSON.stringify(kept));
   const script = `${url}app.js`;
   const set = await cli('logpoint', 'set', script, '4', 'secret');
   assert.ok(set.ok, JSON.stringify(set.err));

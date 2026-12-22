@@ -35,7 +35,7 @@ function notepadOpen(): boolean {
 test('Notepad: open it, find its menu, read $APP, close it', async () => {
   // This test needs a Notepad window of its own. Windows 11 Notepad puts a new start into a window
   // that is already open, which the test must never touch, focus or close: skip, and say why.
-  test.skip(notepadOpen(), 'a Notepad window is already open: this test opens and closes its own (G207)');
+  test.skip(notepadOpen(), 'a Notepad window is already open: this test opens and closes its own');
   await pb('open the "Notepad" App');
   await pb('ensure "{{$APP.program}}" is "notepad.exe", then ensure "{{$APP.launched}}" is "true"');
   await pb('ensure "{{$APP.title}}" contains "Notepad"');

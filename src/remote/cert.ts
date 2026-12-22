@@ -2,7 +2,7 @@
 // certificate from the organisation gets a self-signed one on first start, written beside its
 // state; initiators pin its SHA-256 fingerprint (from the machines list, or trusted on first use and
 // remembered). Built here with node:crypto alone (no OpenSSL on the machine, no dependency): an
-// EC P-256 key and a minimal X.509 v3 certificate.
+// EC `P-256` key and a minimal X.509 v3 certificate.
 import { createHash, generateKeyPairSync, randomBytes, sign, X509Certificate } from 'node:crypto';
 import { isIP } from 'node:net';
 

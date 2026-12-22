@@ -988,7 +988,7 @@ const cdp = defineOp({
         possibleCause: `the shell may have dropped the inner quotes (PowerShell 5.1 needs them escaped: --params '{"text":"hi"}')`,
       });
     // A command that ends the page (Page.crash, Page.close) gets no answer from Chrome: the call
-    // returns when the page crashes or closes instead of waiting forever (B-2).
+    // returns when the page crashes or closes instead of waiting forever.
     const page = s.page;
     let off = () => {};
     const ended = new Promise<{ method: string; page: 'crashed' | 'closed' }>((res) => {
