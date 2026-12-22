@@ -5,7 +5,9 @@ import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { withScope } from '../data/index.ts';
 import { profile } from '../settings/index.ts';
+import { BrowserDriver } from '../driver-browser/index.ts';
 import { newMoment, pageRead } from './capture.ts';
+import { runSentence } from './run.ts';
 
 test('a capture is reused until the page changes or it is asked for under other settings', async () => {
   const ch = detectBrowsers()[0];
@@ -281,4 +283,55 @@ test('a value that comes while the page is being read, typed or set by a script,
     }
     assert.deepEqual(missed, [], how);
   }
+});
+
+test('a click that scrolls to its element reads the page once, unless the scroll put something over it', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(`<button onclick="document.title += 'here;'">Here</button>
+<p style="height:3000px">Long</p><button id="far" onclick="document.title += 'far;'">Far</button>
+<p style="height:3000px">Longer</p><button onclick="document.title += 'last;'">Last</button>
+<p style="height:2000px"></p>`);
+  // Each read of the page before the click arrives.
+  const real = BrowserDriver.prototype.read;
+  let reads = 0;
+  BrowserDriver.prototype.read = function (...a) {
+    reads++;
+    return real.apply(this, a);
+  };
+  t.after(() => {
+    BrowserDriver.prototype.read = real;
+  });
+  let before = 0;
+  await page.exposeFunction('clicked', () => {
+    before = reads;
+  });
+  await page.evaluate(() =>
+    addEventListener('click', () => (window as unknown as { clicked(): void }).clicked(), true),
+  );
+  const readsFor = async (line: string) => {
+    await page.evaluate(() => scrollTo(0, 0));
+    reads = 0;
+    await runSentence(page, line, { timeout: 3000 });
+    return before;
+  };
+  assert.equal(await readsFor('click the "Here" Button'), 1);
+  assert.equal(await readsFor('click the "Far" Button'), 1, 'the scroll is no reason to read it again');
+  assert.equal(await page.title(), 'here;far;');
+  // What a scroll brings over the element is looked at.
+  await page.evaluate(() =>
+    addEventListener('scroll', () => {
+      if (document.querySelector('#over')) return;
+      const over = document.body.appendChild(document.createElement('div'));
+      over.id = 'over';
+      over.style.cssText = 'position:fixed;inset:0;background:white';
+    }),
+  );
+  await assert.rejects(readsFor('click the "Last" Button'), /a person would first close/);
+  assert.ok(reads > 1);
+  assert.equal(await page.title(), 'here;far;');
 });

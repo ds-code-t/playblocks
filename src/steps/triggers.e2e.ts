@@ -53,9 +53,20 @@ test('triggers', async ({ page }) => {
   });
   writeFileSync('seen.json', JSON.stringify(seen));
 });
+
+test('phrases', async ({ page }) => {
+  await page.setContent(PAGE);
+  const told = '{{$HOOK.index}} of {{$HOOK.count}}: {{$HOOK.phrase}}';
+  await pb('whenever a phrase starts, track "' + told + '" under "starts"');
+  await pb('whenever a phrase ends, track "' + told + '" under "ends"', async () => {
+    await pb('click the "Nothing" Button and click the "Add" Button');
+  });
+  const all = (key) => trackedValues(key).map((t) => t.value);
+  writeFileSync('phrases.json', JSON.stringify({ starts: all('starts'), ends: all('ends') }));
+});
 `;
 
-test('a page load, a page change and a signal fire their rows, and the page sees no read', async (t) => {
+test('a page load, a page change, a signal and each phrase fire their rows, and the page sees no read', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
@@ -69,4 +80,7 @@ test('a page load, a page change and a signal fire their rows, and the page sees
   assert.deepEqual(broken, [1, changed[1] + 1, 1], 'the signal is seen');
   assert.equal(seen.reloaded, 2);
   assert.deepEqual(seen.reads, [], 'nothing was read in the page');
+  const phrases = JSON.parse(readFileSync(join(dir, 'phrases.json'), 'utf8'));
+  const each = ['1 of 2: click the "Nothing" Button', '2 of 2: click the "Add" Button'];
+  assert.deepEqual(phrases, { starts: each, ends: each });
 });
