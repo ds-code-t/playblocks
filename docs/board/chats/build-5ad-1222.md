@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5ad of docs/plan.md: what a test leaves for its end finds its page open (runAfterTest in src/steps/fixture.ts), and a flow as the body of a plain test.step, to completion
 started: 2026-12-22T14:23:49Z
 last seen: 2026-12-22T14:36:43Z
-inbox mark: 2026-12-22T14:37:52Z
+inbox mark: 2026-12-22T14:50:55Z
 
 ## Log
 - 2026-12-22T14:23:49Z started: Take step 5ad of docs/plan.md: what a test leaves for its end finds its page open (runAfterTest in src/steps/fixture.ts), and a flow as the body of a plain test.step, to completion
