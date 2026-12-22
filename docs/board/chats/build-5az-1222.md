@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5az of docs/plan.md: the rest of what pass 5an found (findings 4 to 6), to completion
 started: 2026-12-22T21:27:00Z
 last seen: 2026-12-22T22:11:43Z
-inbox mark: 2026-12-22T22:08:26Z
+inbox mark: 2026-12-22T22:21:11Z
 
 ## Log
 - 2026-12-22T21:27:00Z started: Take step 5az of docs/plan.md: the rest of what pass 5an found (findings 4 to 6), to completion
