@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 5g of docs/plan.md: lines 5c found that find, name or act wrongly (findings 3, 4, 7, 9, 10, 13 and 14 of docs/review/2026-12-21-5c-second-passes.md, and its lines under Bugs), to completion
 started: 2026-12-22T08:57:36Z
-last seen: 2026-12-22T09:05:12Z
+last seen: 2026-12-22T09:36:05Z
 inbox mark: 2026-12-22T09:02:46Z
 
 ## Log
 - 2026-12-22T08:57:36Z started: Take step 5g of docs/plan.md: lines 5c found that find, name or act wrongly (findings 3, 4, 7, 9, 10, 13 and 14 of docs/review/2026-12-21-5c-second-passes.md, and its lines under Bugs), to completion
 - 2026-12-22T08:57:39Z claimed step-5g
 - 2026-12-22T09:05:10Z changed what step-5g touches
+- 2026-12-22T09:36:05Z 5g: findings 3, 4, 7, 9, 10 and 13 built here, tests running; the signals, the failure messages and the small points next
