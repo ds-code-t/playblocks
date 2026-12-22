@@ -336,6 +336,11 @@ function shownOk(snap: Snapshot, n: SNode, d: Description, cat: Category | undef
     .some((p) => textMatches(p, d.text!, d.adverb, nameWord(d)));
 }
 
+/**
+ * What a description matches in a pool. What it is placed by (`in the 2nd Row`, `below the "Total" Text`)
+ * is looked for in the place the description is (`place`: a context, the Main Area), so that its order counts
+ * there, and where that holds none, among all (`ctxPool`).
+ */
 export function matchDescription(
   snap: Snapshot,
   d: Description,
@@ -343,6 +348,7 @@ export function matchDescription(
   ctxPool: SNode[] = pool,
   human = false,
   rowBand?: Description,
+  place?: SNode[],
 ): SNode[] {
   if (d.held) {
     const there = new Set(d.held.in(snap));
@@ -355,8 +361,16 @@ export function matchDescription(
     });
   if (d.item) {
     // The item of a match: its highest wrapper holding no other match.
-    const all = matchDescription(snap, { ...d, item: undefined, ordinal: undefined }, pool, ctxPool, human);
-    const picked = matchDescription(snap, { ...d, item: undefined }, pool, ctxPool, human);
+    const all = matchDescription(
+      snap,
+      { ...d, item: undefined, ordinal: undefined },
+      pool,
+      ctxPool,
+      human,
+      undefined,
+      place,
+    );
+    const picked = matchDescription(snap, { ...d, item: undefined }, pool, ctxPool, human, undefined, place);
     return picked.map((n) => {
       let top = n.el;
       for (
@@ -403,6 +417,7 @@ export function matchDescription(
         ctxPool,
         human,
         rowCtx.target,
+        place,
       );
   }
   const names = namesNow();
@@ -508,10 +523,7 @@ export function matchDescription(
       // With no words a type is told by its look, but where its own CSS says what it is (an Expander).
       const byLook = !!cat.look && d.text === undefined && !(cat.css && !cat.roles.length);
       const all =
-        byLook ||
-        cat.columnOnly ||
-        rowBand ||
-        (ownOnlyBare && d.text !== undefined)
+        byLook || cat.columnOnly || rowBand || (ownOnlyBare && d.text !== undefined)
           ? got
           : [...new Set([...list, ...got])];
       list = all.sort((a, b) => a.order - b.order);
@@ -560,7 +572,8 @@ export function matchDescription(
       });
       continue;
     }
-    const targets = matchDescription(snap, c.target, ctxPool);
+    const there = place && matchDescription(snap, c.target, place, ctxPool, false, undefined, place);
+    const targets = there?.length ? there : matchDescription(snap, c.target, ctxPool);
     if (!targets.length) return [];
     // The one answer to where a thing stands (`places.ts`), which a check asks too.
     const { category: other, plural: several } = c.target;

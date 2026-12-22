@@ -6,7 +6,7 @@
 import type { Page } from '@playwright/test';
 import type { Driver, Gesture } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
-import { type Description, getCategory, typeTags } from '../element-types/index.ts';
+import { type Description, getCategory } from '../element-types/index.ts';
 import {
   evidence,
   evidenceLine,
@@ -31,6 +31,7 @@ import { currentSettings, timelineOf } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { frameOn, heldBy, heldGroup, HeldNode, heldQuery, limits, noted, trusted, wordsOn } from './held.ts';
+import { asNode, inHeld, looksAnywhere, mainAreaOf, saysWhere, within } from './lookin.ts';
 import { typeOf } from './naming.ts';
 import { profilesOn } from './packs.ts';
 import { hasPicture } from './pagequery.ts';
@@ -78,14 +79,6 @@ export interface DriverState {
   from?: DriverState;
 }
 
-/** A query as a tree: one given as text is read as text. */
-const asNode = (q: Query): Node => (typeof q === 'string' ? parseQuery(q) : q);
-/** A query inside another (`>>`). */
-export const within = (scope: Query, inner: Query): Query => ({
-  op: 'within',
-  scope: asNode(scope),
-  inner: asNode(inner),
-});
 /** A query in a message: its text, or the labels of its operands. */
 const saidOf = (q: Query): string => (typeof q === 'string' ? q : formatQuery(q));
 /** Whether a query has a picture operand (image=, paint~): those are scored on the window's picture. */
@@ -117,16 +110,16 @@ const unplaced = new WeakSet<object>();
 /** The queries whose Main Area the deep log told. */
 const told = new WeakSet<object>();
 
-/** The Main Area of a frame, where the project, a profile or a built-in profile its page switches on defines one and it shows. */
-function mainAreaOf(snap: Snapshot): SNode | undefined {
-  if (!getCategory('Main Area') && !profilesOn(snap).mainArea) return undefined;
-  const area = thingQuery({ category: 'Main Area', exact: true, states: [], context: [] });
-  const hit = query(snap, area, { mode: 'human' })[0];
-  return hit && snap.node(hit.ref);
-}
-
-/** A query as a frame is asked it: in the Main Area there, where nothing says where to look. */
+/** A query as a frame is asked it: in the Main Area there, where nothing says where to look (so with the place a phrase looks in). */
 function asked(snap: Snapshot, q: Query): Query {
+  if (typeof q === 'object' && q.op === 'within') {
+    const scope = asked(snap, q.scope);
+    return scope === q.scope ? q : { ...q, scope: asNode(scope) };
+  }
+  if (typeof q === 'object' && (q.op === 'and' || q.op === 'or') && !unplaced.has(q)) {
+    const args = q.args.map((x) => asNode(asked(snap, x)));
+    return args.some((x, i) => x !== q.args[i]) ? { ...q, args } : q;
+  }
   const main = typeof q === 'object' && unplaced.has(q) ? mainAreaOf(snap) : undefined;
   if (!main) return q;
   if (!told.has(q as object) && timelineOf(currentSettings()).logDepth !== 'normal')
@@ -157,28 +150,13 @@ function lookedIn(
 
 /** Nothing found in the Main Area: the failure says that is where the step looked, and what stands outside it. */
 function notInMain(snap: Snapshot, q: Query, mode: 'human' | 'full', e: unknown): unknown {
+  if (!(e instanceof PbError) || e.code !== 'E_NOT_FOUND') return e;
   const at = lookedIn(snap, q, mode);
-  if (!at || !(e instanceof PbError) || e.code !== 'E_NOT_FOUND') return e;
-  return new PbError('E_NOT_FOUND', `nothing matches ${saidOf(q)} ${at.place}`, {
-    possibleCause: at.outside ?? e.possibleCause,
+  return new PbError('E_NOT_FOUND', `nothing matches ${saidOf(q)}${at ? ` ${at.place}` : ''}`, {
+    possibleCause: at?.outside ?? e.possibleCause,
     candidates: e.candidates,
   });
 }
-
-/** Whether a thing is looked for in an element held (`the "OK" Button in {{order}}`). */
-const inHeld = (t: Description): boolean => t.context.some((c) => c.rel === 'in' && !!c.target.held);
-
-/** Whether a thing says itself where it is looked for: a type that looks anywhere, the Main Area, a place that is the whole page. */
-const saysWhere = (t: Description): boolean =>
-  !!t.held ||
-  inHeld(t) ||
-  looksAnywhere(t) ||
-  /^main area$/i.test(t.category ?? '') ||
-  t.context.some((c) => c.rel === 'in' && typeTags(c.target.category).includes('context'));
-
-/** A type that looks anywhere (Loading, dialogs, pop-ups): no context narrows it. */
-const looksAnywhere = (t: Description): boolean =>
-  !!t.category && getCategory(t.category)?.where === 'anywhere';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

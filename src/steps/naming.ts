@@ -18,6 +18,7 @@ import {
   categoryList,
   type Description,
   getCategory,
+  thingReader,
   typeTags,
 } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -34,9 +35,9 @@ import {
 import { hasReference } from '../template/index.ts';
 import { stepDefinitions } from './core.ts';
 import { leadsAway } from './bind.ts';
-import { within } from './finder.ts';
 import { parseSentence } from './grammar.ts';
 import { trusted } from './held.ts';
+import { mainAreaOf, saysWhere, within } from './lookin.ts';
 import { profilesOn } from './packs.ts';
 import { hasPicture } from './pagequery.ts';
 
@@ -168,6 +169,8 @@ class Naming {
   readonly snap: Snapshot;
   readonly mode: 'human' | 'full';
   readonly scope?: Query;
+  /** The page's Main Area, where a step that gives no place looks. */
+  readonly main?: SNode;
   readonly #found = new Map<string, string[]>();
   readonly #kinds = new Map<string, TypeInForce[]>();
 
@@ -175,14 +178,16 @@ class Naming {
     this.snap = snap;
     this.mode = o.mode ?? 'human';
     if (o.scope) this.scope = `ref=${o.scope.ref}`;
+    else this.main = mainAreaOf(snap);
   }
 
-  /** The elements a thing finds, read by the grammar as a step reads it, in the step's place. */
+  /** The elements a thing finds, read by the grammar as a step reads it, where the step looks. */
   finds(thing: string): string[] {
     let refs = this.#found.get(thing);
     if (!refs) {
       try {
-        refs = this.#ask(this.scope ? within(this.scope, thing) : thing);
+        const place = this.scope ?? (this.main && !saysWhere(thingReader()(thing)) && `ref=${this.main.ref}`);
+        refs = this.#ask(place ? within(place, thing) : thing);
       } catch (e) {
         // Words the grammar reads another way, or not at all, name nothing.
         if (!(e instanceof PbError)) throw e;
@@ -305,9 +310,22 @@ function neighbours(o: Naming, n: SNode, scope?: SNode): { word: string; thing: 
   });
 }
 
-/** Name an element of a frame as a step would, in the place the step stands in. */
+/**
+ * Name an element of a frame as a step would, in the place the step stands in. One outside the page's
+ * Main Area, where a step that says no place does not look, is named on the whole page, and says so.
+ */
 export function nameElement(snap: Snapshot, n: SNode, opts: NamingOptions = {}): NamedElement {
   const o = new Naming(snap, opts);
+  const all = o.main && !o.main.el.contains(n.el) ? snap.nodes.find((x) => x.tag === 'body') : undefined;
+  if (!all) return nameBy(o, n, opts.scope);
+  const at = nameBy(o, n);
+  if (at.thing) return at;
+  const whole = nameBy(new Naming(snap, { ...opts, scope: all }), n);
+  return { ...whole, ...(whole.thing ? { thing: `${whole.thing} in the Default Context` } : {}) };
+}
+
+function nameBy(o: Naming, n: SNode, scope?: SNode): NamedElement {
+  const { snap } = o;
   const calls = o.calls(n);
   const done = (thing: string, type: string, by: NamedElement['by']): NamedElement => ({
     thing,
@@ -328,13 +346,13 @@ export function nameElement(snap: Snapshot, n: SNode, opts: NamingOptions = {}):
   const some = [...calls, ...keys, ...(calls.length ? [] : bare)].filter((c) =>
     o.finds(c.thing).includes(n.ref),
   );
-  for (const box of around(snap, n, opts.scope)) {
+  for (const box of around(snap, n, scope)) {
     const place = o.plainly(box, containerNames(snap, box));
     if (!place) continue;
     for (const c of some.slice(0, 4))
       if (o.is(`${c.thing} in ${place}`, n)) return done(`${c.thing} in ${place}`, c.type, 'container');
   }
-  for (const by of neighbours(o, n, opts.scope))
+  for (const by of neighbours(o, n, scope))
     for (const c of some.slice(0, 2)) {
       const thing = `${c.thing} ${by.word} ${by.thing}`;
       if (o.is(thing, n)) return done(thing, c.type, 'neighbour');

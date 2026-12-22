@@ -26,7 +26,8 @@ export interface Backend<N> {
   operand(
     src: string,
     scope: N[],
-    hints?: { threshold?: number },
+    /** The threshold of a picture; what stands in the place the operand is looked for in (`a >> b`), when there is one. */
+    hints?: { threshold?: number; place?: N[] },
     /** The thing itself, when the operand holds one rather than text (its `src` is then a label). */
     thing?: unknown,
   ): { nodes: N[]; reasons?: Map<N, string>; engine?: string; scores?: Map<N, number> };
@@ -153,6 +154,7 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
   const wide = opts.wideLimit ?? 50;
   const stack: string[] = [];
   const thresholds: number[] = [];
+  let place: N[] | undefined;
 
   const costOf = (n: Node): number => {
     if (n.op === 'operand') {
@@ -194,7 +196,7 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
         }
         // A thing is read as it is: its label is for a message, and worked out for one.
         const src = n.thing === undefined ? n.src : '';
-        const r = backend.operand(src, scope, { threshold: thresholds.at(-1) }, n.thing);
+        const r = backend.operand(src, scope, { threshold: thresholds.at(-1), place }, n.thing);
         out = r.nodes;
         engine = r.engine;
         if (r.scores?.size)
@@ -235,11 +237,14 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
         const outer = run(n.scope, scope, false);
         const inner = backend.inside(outer);
         const allowed = new Set(scope);
+        const around = place;
+        place = inner;
         out = run(
           n.inner,
           inner.filter((x) => allowed.has(x)),
           false,
         );
+        place = around;
         break;
       }
     }

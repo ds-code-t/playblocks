@@ -227,7 +227,15 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
       // A description the grammar read, held as it is.
       if (thing !== undefined)
         return {
-          nodes: matchDescription(snap, thing as Description, scope, all, mode === 'human'),
+          nodes: matchDescription(
+            snap,
+            thing as Description,
+            scope,
+            all,
+            mode === 'human',
+            undefined,
+            hints?.place,
+          ),
           engine: 'description',
         };
       const s = src.trim();
@@ -382,7 +390,15 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
       if (kind !== 'desc')
         throw new PbError('E_INPUT', `a ${operandKind(s).label} operand does not run on a snapshot: ${s}`);
       return {
-        nodes: matchDescription(snap, thingReader()(s), scope, all, mode === 'human'),
+        nodes: matchDescription(
+          snap,
+          thingReader()(s),
+          scope,
+          all,
+          mode === 'human',
+          undefined,
+          hints?.place,
+        ),
         engine: 'description',
       };
     },
