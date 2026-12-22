@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5aq of docs/plan.md, urgent: a place in front of a line, and what a press was on, to completion
 started: 2026-12-22T18:44:02Z
-last seen: 2026-12-22T21:51:28Z
+last seen: 2026-12-22T21:51:30Z
 inbox mark: 2026-12-22T21:48:46Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-22T21:48:46Z
 - 2026-12-22T20:49:12Z Rebased on 6b-1, 50 browser files passed; the whole check runs; next in the row after 5as and 5ao's part 1
 - 2026-12-22T21:15:26Z Rebased on 5ao; waits for 6b-3a, then goes
 - 2026-12-22T21:41:20Z Green on 6b-3a; the last whole check runs on what is pushed; on main in about ten minutes
+- 2026-12-22T21:51:30Z released step-5aq: On main (37a186cd): findings 1, 3, 4 and 6 of pass 5ab. A place in front of a line is the element it led to, it and a name on a session are what was pressed, a set only read is read from one frame, a kept element drawn again as it is pressed is looked for again
