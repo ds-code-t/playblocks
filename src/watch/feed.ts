@@ -19,7 +19,7 @@
 import { randomBytes } from 'node:crypto';
 import type { CDPSession, Frame, Page } from '@playwright/test';
 import { isSecretField } from '../driver/index.ts';
-import { openSession, own } from '../own/index.ts';
+import { keptSessions, own } from '../own/index.ts';
 import { pickSources } from '../snapshot/index.ts';
 import { countSent, followAsks } from './asks.ts';
 import { masked, masker, type Typing } from './masker.ts';
@@ -27,11 +27,16 @@ import {
   type ChangeEntry,
   type FeedParts,
   feedObserver,
+  type HolderName,
   type KeptEntry,
+  type KeptLog,
+  type LeftLog,
   type ObserverApi,
   type ObserverConfig,
+  type TurnRow,
 } from './observer.ts';
-import { IsolatedWorld } from './world.ts';
+import { ALWAYS, seenIn, type Spans, spansOf, type Turn } from './onshow.ts';
+import { IsolatedWorld, type WorldAt } from './world.ts';
 
 /** What "is it as it was?" compares: two equal stamps of one page, nothing changed between them. */
 export interface FeedStamp {
@@ -101,6 +106,11 @@ const sourceOf = (parts: FeedParts): string => {
   return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()})`;
 };
 const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.${call}(${arg})`;
+/** Asked of the element that holds a frame, by the observer of the document it stands in. */
+const HOLDER = `function (el) { return ${ask('holder', 'el ?? this')}; }`;
+
+/** One document with an observer: the page's own first, then each frame's. */
+type Doc = WorldAt | Frame;
 
 /**
  * For a script in another isolated world of the same tab (the selector engine): the source of a
@@ -132,32 +142,32 @@ class PageFeed implements ChangeFeed {
   readonly #page: Page;
   readonly #parts: FeedParts = {};
   readonly #rows = new Set<(row: FeedRow) => void>();
-  /** Chrome's own session for the counters; null where the browser has no DevTools. */
-  #outside?: Promise<CDPSession | null>;
+  /** Chrome's own session for the counters; nothing where the browser has no DevTools. */
+  #outside?: Promise<CDPSession | undefined>;
   /**
-   * A frame from another site runs in a process of its own, with counters of its own: its own
-   * session, by frame; null for a frame in the page's process, which the page's counters cover.
+   * The counters' sessions: the page's, and one of each frame from another site, which runs in a
+   * process of its own with counters of its own; the page's cover a frame in the page's process.
    */
-  readonly #frameCounters = new Map<Frame, Promise<CDPSession | null>>();
+  readonly #counting = keptSessions((cdp) => cdp.send('Performance.enable'));
   /** The observer's world (Chrome), or 'page' where it runs in the page. */
   #world?: IsolatedWorld | 'page';
   #queue: Promise<void> = Promise.resolve();
   #navs = 0;
   /** Each text with a known secret typed into the page. */
   readonly #typings: Typing[] = [];
+  /** What documents that have gone kept, by their names. */
+  readonly #left = new Map<string, LeftLog>();
+  /** The element that holds each frame's document, by the document's name, and when each such element was on show. */
+  readonly #holders = new Map<string, Promise<HolderName | undefined>>();
+  readonly #turns = new Map<string, Turn[]>();
   /** How many of them the page may still answer. */
   #unanswered = 0;
-  /** The log has been looked through for known secrets up to this moment of the page's clock. */
-  #scanned = 0;
 
   constructor(page: Page) {
     this.#page = page;
     page.on('framenavigated', (f) => {
       if (f === page.mainFrame()) this.#navs++;
-      // A frame that navigates may move to a process of its own, or back.
-      else this.#frameCounters.delete(f);
     });
-    page.on('framedetached', (f) => this.#frameCounters.delete(f));
     countSent(page);
   }
 
@@ -165,36 +175,16 @@ class PageFeed implements ChangeFeed {
     return this.#page.context().browser()?.browserType().name();
   }
 
-  #counters(): Promise<CDPSession | null> {
+  #counters(): Promise<CDPSession | undefined> {
     this.#outside ??= (async () => {
-      if (
-        !pickSources(['changed'], { surface: 'browser', engine: this.#engine(), level: 'outside' }).use.length
-      )
-        return null;
-      try {
-        const cdp = await openSession(this.#page);
-        await cdp.send('Performance.enable');
-        return cdp;
-      } catch {
-        return null;
-      }
+      const { use } = pickSources(['changed'], {
+        surface: 'browser',
+        engine: this.#engine(),
+        level: 'outside',
+      });
+      return use.length ? this.#counting(this.#page) : undefined;
     })();
     return this.#outside;
-  }
-
-  /** The counters' session of a frame from another site; null for a frame in the page's process. */
-  #countersOf(f: Frame): Promise<CDPSession | null> {
-    let got = this.#frameCounters.get(f);
-    if (!got) {
-      got = openSession(f)
-        .then(async (cdp) => {
-          await cdp.send('Performance.enable');
-          return cdp;
-        })
-        .catch(() => null);
-      this.#frameCounters.set(f, got);
-    }
-    return got;
   }
 
   /** Each frame from another site's counters, in the frames' order: what the page's counters miss. */
@@ -202,7 +192,7 @@ class PageFeed implements ChangeFeed {
     const main = this.#page.mainFrame();
     const frames = this.#page.frames().filter((f) => f !== main && !f.isDetached());
     if (!frames.length) return '';
-    const sessions = await Promise.all(frames.map((f) => this.#countersOf(f)));
+    const sessions = await Promise.all(frames.map((f) => this.#counting(f)));
     const each = await Promise.all(
       sessions.map((cdp) =>
         cdp
@@ -228,13 +218,7 @@ class PageFeed implements ChangeFeed {
       const [metrics, seen, frames, layout] = await Promise.all([
         cdp.send('Performance.getMetrics'),
         // The observer of every frame's document, the top one first.
-        top
-          ? Promise.all(
-              [top, ...world!.worlds().filter((w) => w.cdp !== top.cdp || w.frameId !== top.frameId)].map(
-                (w) => world!.evaluate(w, ask('at')),
-              ),
-            )
-          : undefined,
+        top ? Promise.all(world!.worlds().map((w) => world!.evaluate(w, ask('at')))) : undefined,
         this.#framesDrawn(),
         top ? undefined : cdp.send('Page.getLayoutMetrics'),
       ]);
@@ -275,51 +259,68 @@ class PageFeed implements ChangeFeed {
     const source = sourceOf(this.#parts);
     if (this.#world instanceof IsolatedWorld) return this.#world.replace(source);
     const page = this.#page;
-    const onCall = (payload: string) => this.#row(payload);
+    const onCall = (payload: string, from: Doc) => this.#row(payload, from);
     if (!this.#world) {
       // Where the observer may run here: an isolated script, or (a browser without DevTools) the page.
       const { use } = pickSources(['past'], { surface: 'browser', engine: this.#engine() });
       if (use[0]?.level === 'isolated') {
         const world = new IsolatedWorld(page, { name: WORLD, binding: SEND, onCall });
+        this.#world = world;
         try {
           await world.start(source);
-          this.#world = world;
           return;
         } catch {
           // No DevTools after all: the page's own world is the only place left.
         }
       }
       this.#world = 'page';
-      await page.exposeBinding(SEND, (_source, payload: string) => onCall(payload)).catch(() => undefined);
+      await page
+        .exposeBinding(SEND, ({ frame }, payload: string) => onCall(payload, frame))
+        .catch(() => undefined);
     }
     await page.addInitScript({ content: source }).catch(() => undefined);
     await Promise.all(page.frames().map((f) => f.evaluate(source).catch(() => undefined)));
   }
 
-  /** Ask the observer of the top frame. */
-  async #ask(call: keyof ObserverApi, arg = ''): Promise<unknown> {
-    if (this.#page.isClosed()) return undefined;
-    await this.#queue;
-    if (this.#world instanceof IsolatedWorld) {
-      const top = this.#world.top();
-      return top ? this.#world.evaluate(top, ask(call, arg)) : undefined;
-    }
-    if (this.#world === 'page') return this.#page.evaluate(ask(call, arg)).catch(() => undefined);
-    return undefined;
-  }
-
-  /** Tell the observer of every frame; what each answers. */
-  async #tell(call: keyof ObserverApi, arg = ''): Promise<unknown[]> {
+  /** Each document with an observer, the page's own first, once every frame that came has one. */
+  async #docs(): Promise<Doc[]> {
     if (this.#page.isClosed()) return [];
     await this.#queue;
     const world = this.#world;
-    if (world instanceof IsolatedWorld)
-      return Promise.all(world.worlds().map((w) => world.evaluate(w, ask(call, arg))));
-    if (world === 'page')
-      return Promise.all(
-        this.#page.frames().map((f) => f.evaluate(ask(call, arg)).catch((): unknown => undefined)),
-      );
-    return [];
+    if (world === 'page') return this.#page.frames();
+    await world?.settled();
+    return world?.worlds() ?? [];
+  }
+
+  /** Ask the observer of one document. */
+  async #ask(doc: Doc, call: keyof ObserverApi, arg = ''): Promise<unknown> {
+    if ('cdp' in doc) return (this.#world as IsolatedWorld).evaluate(doc, ask(call, arg));
+    return doc.evaluate(ask(call, arg)).catch(() => undefined);
+  }
+
+  /** The element that holds a frame, as the observer of the document around it names it; nothing where it cannot be told. */
+  async #holderOf(doc: Doc): Promise<HolderName | undefined> {
+    try {
+      const said =
+        'cdp' in doc
+          ? await (this.#world as IsolatedWorld).askHolder(doc, HOLDER)
+          : await (await doc.frameElement()).evaluate(`(${HOLDER})`);
+      return JSON.parse(String(said)) as HolderName;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** When a document was on show, by its name: a frame's in the page and every frame around it. */
+  async #onShow(doc: string): Promise<Spans> {
+    const holder = await this.#holders.get(doc);
+    if (!holder) return ALWAYS;
+    return spansOf(this.#turns.get(`${holder.doc} ${holder.el}`) ?? [], await this.#onShow(holder.doc));
+  }
+
+  /** Tell the observer of every document; what each answers. */
+  async #tell(call: keyof ObserverApi, arg = ''): Promise<unknown[]> {
+    return Promise.all((await this.#docs()).map((d) => this.#ask(d, call, arg)));
   }
 
   newRoots(): Promise<boolean> {
@@ -354,9 +355,25 @@ class PageFeed implements ChangeFeed {
     if (!--this.#unanswered) await this.#tell('answered');
   }
 
-  #row(payload: string): void {
+  /** A document goes, and sends what it kept; the oldest such documents make room. */
+  #leaves(row: LeftLog): void {
+    const had = this.#left.get(row.doc)?.entries.filter((e) => e.t < row.from) ?? [];
+    this.#left.delete(row.doc);
+    this.#left.set(row.doc, { ...row, entries: [...had, ...row.entries] });
+    let kept = 0;
+    for (const [doc, { entries }] of [...this.#left].reverse())
+      if ((kept += entries.length) > LEFT_MAX) {
+        this.#left.delete(doc);
+        this.#holders.delete(doc);
+      }
+  }
+
+  #row(payload: string, from: Doc): void {
     let row:
       | FeedRow
+      | LeftLog
+      | TurnRow
+      | { kind: 'frame'; doc: string }
       | { kind: 'repeats'; typing: number }
       | { kind: 'holds'; typing: number; text: string; all: boolean };
     try {
@@ -365,6 +382,13 @@ class PageFeed implements ChangeFeed {
       return;
     }
     if (row.kind === 'repeats') this.#typings[row.typing]?.repeats();
+    if (row.kind === 'left') this.#leaves(row);
+    // A frame's log begins: the element that holds it is found now, while both are there.
+    if (row.kind === 'frame') this.#holders.set(row.doc, this.#holderOf(from));
+    if (row.kind === 'turn') {
+      const key = `${row.doc} ${row.el}`;
+      this.#turns.set(key, [...(this.#turns.get(key) ?? []), { t: row.t, on: row.on }]);
+    }
     if (row.kind === 'holds') this.#typings[row.typing]?.holds(row.text, row.all);
     if (row.kind !== 'input' && row.kind !== 'dom') return;
     for (const fn of this.#rows) fn(row);
@@ -380,42 +404,74 @@ class PageFeed implements ChangeFeed {
   }
 
   async #changes(since: number): Promise<ChangeEntry[]> {
-    // Every entry is looked at once for a known secret, whatever moment this read asks from.
-    const from = Math.min(Number(since), this.#scanned);
-    let kept: KeptEntry[] = [];
+    const docs = await this.#docs();
+    const logs = await Promise.all(docs.map((d) => this.#log(d, since)));
+    const here = docs.map(async (d, i) => {
+      const log = logs[i];
+      if (!log) return [];
+      const spans = await this.#onShow(log.doc);
+      // A frame that came on show since brought what stood in it already.
+      const brought = spans.some(([from]) => from >= since);
+      return seenIn((brought ? await this.#log(d, 0) : log)?.entries ?? [], spans);
+    });
+    const left = [...this.#left.values()]
+      .filter((l) => !logs.some((log) => log?.doc === l.doc))
+      .map(async ({ doc, entries, t }) =>
+        seenIn(maskedLog(entries.map((e) => ({ ...e, gone: e.gone ?? t }))).entries, await this.#onShow(doc)),
+      );
+    return (await Promise.all([...left, ...here]))
+      .flat()
+      .filter((e) => e.t >= since)
+      .sort((a, b) => a.t - b.t)
+      .map(({ el, beside, written, gone, ...e }) => e);
+  }
+
+  /** What one document's observer kept since a moment, with what was not looked through yet, masked. */
+  async #log(doc: Doc, since: number): Promise<KeptLog | undefined> {
+    let kept: KeptLog;
     try {
-      kept = JSON.parse(String((await this.#ask('log', String(from))) ?? '[]'));
-    } catch {}
+      kept = JSON.parse(String(await this.#ask(doc, 'log', String(Number(since))))) as KeptLog;
+    } catch {
+      return undefined;
+    }
+    const { entries, secret } = maskedLog(kept.entries);
     // A field that held a known secret is a secret field from now on: what the log kept of it is
     // redacted there too, whatever was typed on the way to the secret.
-    const secret = new Set(
-      kept.filter((e) => e.value !== undefined && masked(e.value) !== e.value).map((e) => e.el),
-    );
-    if (secret.size) await this.#ask('secret', JSON.stringify([...secret]));
-    if (kept.length) this.#scanned = Math.max(this.#scanned, kept[kept.length - 1].t);
-    // A known secret is masked wherever else it shows (an element's text, say).
-    return kept
-      .filter((e) => e.t >= since)
-      .map(({ el, beside, written, ...e }) => {
-        // Where a style draws other letters, the mask looks for what the page wrote.
-        const wrote = written ?? e.text;
-        const left = masked(beside ? masker.pieces([beside[0], wrote, beside[1]])[1] : wrote);
-        return {
-          ...e,
-          text: left !== wrote ? left : masked(e.text),
-          name: masked(e.name),
-          ...(e.value !== undefined ? { value: secret.has(el) ? '[redacted]' : masked(e.value) } : {}),
-        };
-      });
+    if (secret.size) await this.#ask(doc, 'secret', JSON.stringify([...secret]));
+    return { ...kept, entries };
   }
 
   async perf(): Promise<FeedPerfEntry[]> {
     try {
-      return JSON.parse(String((await this.#ask('perf')) ?? '[]')) as FeedPerfEntry[];
+      const [top] = await this.#docs();
+      return top ? (JSON.parse(String(await this.#ask(top, 'perf'))) as FeedPerfEntry[]) : [];
     } catch {
       return [];
     }
   }
+}
+
+/** At most this many entries are kept of documents that have gone, the newest documents' first. */
+const LEFT_MAX = 5000;
+
+/** What a document kept, with every known secret masked, and the elements that held one, by number. */
+function maskedLog(kept: KeptEntry[]): { entries: KeptEntry[]; secret: Set<number> } {
+  const secret = new Set(
+    kept.filter((e) => e.value !== undefined && masked(e.value) !== e.value).map((e) => e.el),
+  );
+  // A known secret is masked wherever else it shows (an element's text, say).
+  const entries = kept.map((e) => {
+    // Where a style draws other letters, the mask looks for what the page wrote.
+    const wrote = e.written ?? e.text;
+    const left = masked(e.beside ? masker.pieces([e.beside[0], wrote, e.beside[1]])[1] : wrote);
+    return {
+      ...e,
+      text: left !== wrote ? left : masked(e.text),
+      name: masked(e.name),
+      ...(e.value !== undefined ? { value: secret.has(e.el) ? '[redacted]' : masked(e.value) } : {}),
+    };
+  });
+  return { entries, secret };
 }
 
 /** What an observer says of its document's changes alone (`ObserverApi.at`): its count and its start. */

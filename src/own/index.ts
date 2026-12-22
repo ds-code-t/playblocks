@@ -14,5 +14,5 @@ export {
   runCostText,
   timeText,
 } from './cost.ts';
-export { openSession } from './session.ts';
+export { type KeptSessions, keptSessions, openSession } from './session.ts';
 export { profileEnds, profileStarts } from './profile.ts';

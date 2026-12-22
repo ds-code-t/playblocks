@@ -6,8 +6,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { test } from 'node:test';
 
-/** The one place a session of PlayBlocks' own reading is opened. */
-const OPENS = 'src/driver-browser/session.ts';
 /** A session closed. */
 const CLOSE = /\.detach\s*\(/;
 /** A session opened (`npm run check:boundaries` refuses `newCDPSession` outside src/own/session.ts). */
@@ -42,7 +40,7 @@ function stray(file: string, text: string, opens: boolean): string[] {
   return out;
 }
 
-test('no code closes a DevTools session, and the browser driver opens one only as the kept session', () => {
+test('no code closes a DevTools session, and the browser driver opens none by hand', () => {
   const root = join(import.meta.dirname, '..', '..');
   const modules = JSON.parse(readFileSync(join(root, 'src', 'modules.json'), 'utf8')) as Record<
     string,
@@ -54,7 +52,7 @@ test('no code closes a DevTools session, and the browser driver opens one only a
     if (name.startsWith('$')) continue;
     for (const p of sourceFiles(join(root, 'src', name))) {
       const file = relative(root, p).split(sep).join('/');
-      const lines = stray(file, readFileSync(p, 'utf8'), name === 'driver-browser' && file !== OPENS);
+      const lines = stray(file, readFileSync(p, 'utf8'), name === 'driver-browser');
       if (file in CLOSE_LEFT) {
         if (lines.length) left.add(file);
       } else found.push(...lines);

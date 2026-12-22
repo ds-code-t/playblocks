@@ -27,8 +27,15 @@
     "side": "library",
     "deps": ["paths"],
     "shared": {
-      "about": "What PlayBlocks itself costs a test: its own work is timed where it is done (`own`, by part: `OWN_PARTS`) and goes on the phrase that caused it (`counted`) or on the test, with the DevTools calls it made. `runCost` sums a run's log up, and `costText` says a cost in a line. Every DevTools session is opened here (`openSession`), so every call is counted.",
-      "copies": ["newCDPSession", "newBrowserCDPSession"]
+      "about": "What PlayBlocks itself costs a test: its own work is timed where it is done (`own`, by part: `OWN_PARTS`) and goes on the phrase that caused it (`counted`) or on the test, with the DevTools calls it made. `runCost` sums a run's log up, and `costText` says a cost in a line. Every DevTools session is opened here (`openSession`), so every call is counted. A frame's own ends when the frame leaves its process, so whoever keeps one asks `keptSessions`, which takes it again as the frame goes on.",
+      "copies": [
+        "newCDPSession",
+        "newBrowserCDPSession",
+        {
+          "is": "a frame's DevTools session opened by hand (`openSession(frame)`)",
+          "pattern": "openSession\\((?!(?:s\\.)?page\\))"
+        }
+      ]
     }
   },
   "win-helper": {

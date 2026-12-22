@@ -37,6 +37,38 @@ export interface KeptEntry extends ChangeEntry {
   beside?: [before: string, after: string];
   /** The text as the page wrote it, where a style draws other letters: a mask looks for what was written. */
   written?: string;
+  /** When its element was taken out of the document, where it was. */
+  gone?: number;
+}
+
+/** What the change log answers. */
+export interface KeptLog {
+  /** The document whose log it is: a name of its own. */
+  doc: string;
+  entries: KeptEntry[];
+}
+
+/** A document that goes sends its log up: what it kept from a moment on, in place of what it sent of that before. */
+export interface LeftLog {
+  kind: 'left';
+  doc: string;
+  from: number;
+  /** When it was sent. */
+  t: number;
+  entries: KeptEntry[];
+}
+
+/** An element that holds a frame: its document's name, and its number there. */
+export interface HolderName {
+  doc: string;
+  el: number;
+}
+
+/** A frame's element came on show, or went: sent up as it does; the first says how it was when first looked at. */
+export interface TurnRow extends HolderName {
+  kind: 'turn';
+  t: number;
+  on: boolean;
 }
 
 export interface ObserverConfig {
@@ -57,8 +89,13 @@ export interface ObserverApi {
   at(): string;
   /** Count the open shadow roots given to elements that stood there already; whether there was one. */
   roots(): boolean;
-  /** The change log from a moment on, as JSON; each entry names its element by number (`el`). */
+  /**
+   * The change log from a moment on, with what was never told before, as JSON (`KeptLog`): each entry
+   * is told once at least, so each is looked through for a known secret whatever moment is asked from.
+   */
   log(since: number): string;
+  /** What the turns of an element that holds a frame are told by, as JSON (`HolderName`). */
+  holder(el: Element): string;
   /** These elements (by number) hold a secret: what the log kept of them is redacted, and what it keeps from now on. */
   secret(els: number[]): void;
   /**
@@ -512,6 +549,43 @@ export function feedObserver(
     lastEl = el;
     if (log.length > 2000) log.splice(0, log.length - 2000);
   };
+  const doc = `${performance.timeOrigin}.${Math.random()}`;
+  // When each frame's element was on show (`onshow.ts`): looked at with every change of the page and at
+  // each read, while a secret is typed too, since it holds no text.
+  const onShow = new WeakMap<Element, boolean>();
+  const noteFrames = () => {
+    if (!window.length) return;
+    for (const tag of ['iframe', 'frame'])
+      for (const el of Array.from(document.getElementsByTagName(tag))) {
+        const on = visible(el);
+        if (onShow.get(el) === on) continue;
+        onShow.set(el, on);
+        send({ kind: 'turn', doc, el: numberOf(el), t: Date.now(), on });
+      }
+  };
+  let told = 0;
+  const keptFrom = (from: number) =>
+    log.filter((e) => e.t >= from).map((e) => ({ ...e, gone: goneAt(elOf.get(e)) }));
+  // A document that goes (a page or a frame that goes on, a frame taken out) sends its log up as it
+  // leaves, and what it notes until it is gone at once. One that stays after all (a download) sends no
+  // more after a while.
+  let leaving = false;
+  let sent = 0;
+  const sendLog = () => {
+    // What the page made of a secret typed into a field is told first: the log is masked by it.
+    lookAtFields();
+    const entries = keptFrom(sent);
+    if (!entries.length) return;
+    send({ kind: 'left', doc, from: sent, t: Date.now(), entries });
+    sent = entries[entries.length - 1].t;
+  };
+  const leave = () => {
+    upToDate();
+    if (queued) flush();
+    if (!leaving) setTimeout(() => (leaving = false), 10_000);
+    leaving = true;
+    sendLog();
+  };
   const sweep = (root: Element) => {
     note(root);
     const all = root.querySelectorAll('*');
@@ -521,6 +595,7 @@ export function feedObserver(
   let queued = false;
   const flush = () => {
     queued = false;
+    noteFrames();
     if (holding) return;
     // At most 200 changed elements per batch: the log stays cheap on big pages.
     const els = [...pending].slice(0, 200);
@@ -530,6 +605,7 @@ export function feedObserver(
       // An element's text changed: its ancestors' text did too (a Text element around it).
       for (let p = el.parentElement, n = 0; p && n < 3; p = p.parentElement, n++) note(p);
     }
+    if (leaving) sendLog();
   };
   const later = () => {
     if (queued) return;
@@ -538,8 +614,13 @@ export function feedObserver(
   };
   // The attributes that can show, hide or change what an element holds.
   const LOGGED = new Set(['style', 'class', 'hidden', 'open', 'aria-hidden', 'value', 'disabled']);
+  /** When an element was taken out of the document, with all it holds. */
+  const taken = new WeakMap<Node, number>();
+  const goneAt = (el: Element | undefined) =>
+    !el || el.isConnected ? undefined : taken.get(el.getRootNode());
   const logChanges = (list: MutationRecord[]) => {
     for (const m of list) {
+      for (const n of m.removedNodes) taken.set(n, Date.now());
       if (m.type === 'attributes' && !LOGGED.has(m.attributeName ?? '')) continue;
       const el = m.target.nodeType === 1 ? (m.target as Element) : m.target.parentElement;
       if (el) pending.add(el);
@@ -547,12 +628,27 @@ export function feedObserver(
     }
     if (pending.size) later();
   };
+  const sweepAll = () => {
+    if (!document.body) return;
+    noteFrames();
+    sweep(document.body);
+  };
   hear(document, 'DOMContentLoaded', () => {
     ready = true;
-    if (parts.log && document.body) sweep(document.body);
+    if (parts.log) sweepAll();
   });
   const startLog = () => {
-    if (ready && document.body) sweep(document.body);
+    if (window !== window.top) send({ kind: 'frame', doc });
+    if (ready) sweepAll();
+    // What no mutation tells: something faded in, or a frame's own window came on show or went.
+    const redrawn = (e: Event) => {
+      const el = e.target === window ? document.body : e.target;
+      if (el instanceof Element) pending.add(el);
+      later();
+    };
+    for (const type of ['transitionend', 'animationend']) hear(document, type, redrawn, { passive: true });
+    hear(window, 'resize', redrawn, { passive: true });
+    for (const type of ['beforeunload', 'pagehide']) hear(window, type, leave);
     hear(document, 'input', (e: Event) => {
       if (e.target instanceof Element) {
         pending.add(e.target);
@@ -799,7 +895,13 @@ export function feedObserver(
       upToDate();
       lookAtFields();
       if (queued) flush();
-      return JSON.stringify(log.filter((e) => e.t >= since));
+      noteFrames();
+      const from = Math.min(since, told);
+      told = Math.max(told, log[log.length - 1]?.t ?? 0);
+      return JSON.stringify({ doc, entries: keptFrom(from) });
+    },
+    holder(el) {
+      return JSON.stringify({ doc, el: numberOf(el) });
     },
     secret(els) {
       for (const e of log)

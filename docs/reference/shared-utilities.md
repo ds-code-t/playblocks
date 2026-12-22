@@ -36,11 +36,11 @@ Never by hand: a pattern of the units of time, a table of the units of time, a t
 
 ## `own` (`src/own/index.ts`)
 
-What PlayBlocks itself costs a test: its own work is timed where it is done (`own`, by part: `OWN_PARTS`) and goes on the phrase that caused it (`counted`) or on the test, with the DevTools calls it made. `runCost` sums a run's log up, and `costText` says a cost in a line. Every DevTools session is opened here (`openSession`), so every call is counted.
+What PlayBlocks itself costs a test: its own work is timed where it is done (`own`, by part: `OWN_PARTS`) and goes on the phrase that caused it (`counted`) or on the test, with the DevTools calls it made. `runCost` sums a run's log up, and `costText` says a cost in a line. Every DevTools session is opened here (`openSession`), so every call is counted. A frame's own ends when the frame leaves its process, so whoever keeps one asks `keptSessions`, which takes it again as the frame goes on.
 
-Public names: `Account`, `beginTest`, `climbOf`, `Cost`, `costsNow`, `costText`, `counted`, `endTest`, `Heap`, `middle`, `openSession`, `own`, `partsText`, `PhraseCost`, `profileEnds`, `profileStarts`, `runCost`, `runCostText`, `TestCost`, `timeText`.
+Public names: `Account`, `beginTest`, `climbOf`, `Cost`, `costsNow`, `costText`, `counted`, `endTest`, `Heap`, `keptSessions`, `KeptSessions`, `middle`, `openSession`, `own`, `partsText`, `PhraseCost`, `profileEnds`, `profileStarts`, `runCost`, `runCostText`, `TestCost`, `timeText`.
 
-Never by hand: `newCDPSession`, `newBrowserCDPSession`.
+Never by hand: `newCDPSession`, `newBrowserCDPSession`, a frame's DevTools session opened by hand (`openSession(frame)`).
 
 ## `paths` (`src/paths/index.ts`)
 

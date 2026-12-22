@@ -324,11 +324,45 @@ test('a document written in place keeps its feed: the log, the input and the sta
     rows.some((r) => r.kind === 'input' && r.sub === 'click'),
     JSON.stringify(rows),
   );
-  // A new document starts a log of its own, and the stamp tells the two apart.
+  // The stamp tells a new document apart; what the one before kept is told still.
   const before = await feed.stamp();
   await page.goto('data:text/html,<p>second</p>');
   assert.notEqual((await feed.stamp())?.any, before?.any);
-  assert.ok((await feed.changes(start)).every((e) => e.text !== 'Saved'));
+  assert.ok((await feed.changes(start)).some((e) => e.text === 'Saved'));
+  assert.ok((await feed.changes(Date.now() - 60_000)).every((e) => !JSON.stringify(e).includes('4321')));
+});
+
+test('a frame that comes to another site again is counted exactly, its scroll too', async (t) => {
+  const server = createServer((req, res) => {
+    res.setHeader('content-type', 'text/html');
+    res.end(req.url === '/' ? '<iframe></iframe>' : '<p>words</p><div style="height:3000px"></div>');
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address() as AddressInfo;
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(async () => {
+    await browser.close();
+    server.close();
+  });
+  const page = await browser.newPage();
+  await page.goto(`http://127.0.0.1:${port}/`);
+  const feed = feedOf(page);
+  await feed.keep('count');
+  for (const [i, host] of ['localhost', '127.0.0.1', 'localhost', 'other.localhost'].entries()) {
+    await page.locator('iframe').evaluate((f, src) => {
+      (f as HTMLIFrameElement).src = src;
+    }, `http://${host}:${port}/${i}`);
+    await page.frameLocator('iframe').getByText('words').waitFor();
+    await page.waitForTimeout(300);
+    const before = await feed.stamp();
+    assert.equal(before?.exact, true, `${host}, ${i}`);
+    await page.frames()[1].evaluate(() => scrollTo(0, 500));
+    await page.waitForTimeout(100);
+    assert.notEqual((await feed.stamp())?.any, before?.any, `a scroll on ${host}, ${i}`);
+  }
 });
 
 test('a change inside a cross-site frame moves the stamp, from outside and with the observer', async (t) => {
@@ -417,6 +451,82 @@ test('a page that shows a typed secret long after its last letter is seen to rep
     texts.filter((text) => /ZQ7/.test(text)),
     [],
   );
+});
+
+test('what fades in, and what a frame that fades in tells, is in the log though nothing asked meanwhile', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(`<style>
+      @keyframes in { from { opacity: 0 } } .toast { animation: in .1s }
+      #popup { opacity: 0; transition: opacity .1s } #popup.open { opacity: 1 }
+    </style>
+    <div id="popup"><iframe srcdoc="<p>Waiting</p>"></iframe></div>`);
+  const feed = feedOf(page);
+  await feed.keep('log');
+  await page.waitForTimeout(200);
+  const from = Date.now();
+  await page.evaluate(async () => {
+    const tell = (doc: Document, text: string) => {
+      const p = doc.createElement('p');
+      p.className = 'toast';
+      p.textContent = text;
+      doc.body.append(p);
+      return p;
+    };
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const frame = document.querySelector('iframe')!.contentDocument!;
+    const popup = document.getElementById('popup')!;
+    tell(document, 'Saved');
+    const unseen = tell(frame, 'Out of sight');
+    await wait(300);
+    document.querySelector('.toast')!.remove();
+    unseen.remove();
+    popup.className = 'open';
+    await wait(200);
+    const told = tell(frame, 'Hello');
+    await wait(200);
+    told.remove();
+    popup.remove();
+  });
+  const texts = (await feed.changes(from)).map((e) => e.text);
+  for (const text of ['Saved', 'Hello', 'Waiting']) assert.ok(texts.includes(text), `${text}: ${texts}`);
+  assert.ok(!texts.includes('Out of sight'), String(texts));
+});
+
+test('a page that writes a typed secret another way and goes at once tells what it made of it first', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route('https://desk.test/**', (r) =>
+    r.fulfill({ contentType: 'text/html', body: '<input><p>nothing</p>' }),
+  );
+  await page.goto('https://desk.test/');
+  const feed = feedOf(page);
+  await feed.keep('log');
+  const owner = {};
+  addSecret('ZQ7x-Vault9', { owner });
+  t.after(() => dropMasks(owner));
+  await page.locator('input').focus();
+  await feed.whileTyping('ZQ7x-Vault9', () => page.keyboard.type('ZQ7x-Vault9'));
+  await page.waitForTimeout(1500);
+  const from = Date.now();
+  await page.evaluate(() => {
+    const field = document.querySelector('input')!;
+    field.value = field.value.toUpperCase();
+    document.querySelector('p')!.textContent = `Paid with ${field.value}`;
+    location.href = '/gone';
+  });
+  await page.waitForURL('**/gone');
+  const texts = (await feed.changes(from)).map((e) => e.text);
+  assert.ok(texts.includes('Paid with ******'), JSON.stringify(texts));
+  assert.ok(!/ZQ7/i.test(JSON.stringify(texts)), JSON.stringify(texts));
 });
 
 test('a kept answer of a server that repeats a typed secret holds none of it, whole or begun', async (t) => {

@@ -5,9 +5,9 @@
 //
 // Messages go up through a binding only that world has (Runtime.addBinding with the world's name)
 // and come down by evaluating in the world's context. A frame from another site has a target of
-// its own; it gets a DevTools session of its own (`openSession` on the frame).
+// its own; it gets a DevTools session of its own, another one each time it comes to such a site.
 import type { CDPSession, Frame, Page } from '@playwright/test';
-import { openSession } from '../own/index.ts';
+import { keptSessions } from '../own/index.ts';
 
 /** One frame's world: its session, its context and its frame. */
 export interface WorldAt {
@@ -42,8 +42,13 @@ interface Session {
 export class IsolatedWorld {
   readonly #page: Page;
   readonly #o: WorldOptions;
-  readonly #sessions: Session[] = [];
-  readonly #tried = new WeakSet<Frame>();
+  readonly #session = keptSessions();
+  /** The page's own session. */
+  #top?: Session;
+  /** The session of each frame in a process of its own. */
+  readonly #own = new Map<Frame, Session>();
+  /** The frames on their way to a session. */
+  readonly #coming = new Set<Promise<void>>();
   #source = '';
 
   constructor(page: Page, o: WorldOptions) {
@@ -58,38 +63,57 @@ export class IsolatedWorld {
    */
   async start(source: string): Promise<void> {
     this.#source = source;
-    await this.#setup(await openSession(this.#page));
-    const each = (f: Frame) => void this.#tryOwn(f).catch(() => {});
-    this.#page.on('frameattached', each);
-    this.#page.on('framenavigated', each);
-    for (const f of this.#page.frames())
-      if (f !== this.#page.mainFrame()) await this.#tryOwn(f).catch(() => {});
+    const page = this.#page;
+    const cdp = await this.#session(page);
+    if (!cdp) throw new Error('this browser has no DevTools');
+    await this.#setup(cdp, (s) => (this.#top = s));
+    page.on('frameattached', (f) => this.#follow(f));
+    page.on('framenavigated', (f) => this.#follow(f));
+    page.on('framedetached', (f) => this.#own.delete(f));
+    for (const f of page.frames()) this.#follow(f);
+    await this.settled();
   }
 
   /** Another source from now on: in every new document, and once in each world open now. */
   async replace(source: string): Promise<void> {
     this.#source = source;
-    await Promise.all(this.#sessions.map((s) => this.#install(s).catch(() => {})));
+    await this.settled();
+    await Promise.all(this.#sessions().map((s) => this.#install(s).catch(() => {})));
   }
 
-  /** A frame with a target of its own (another site) takes a session of its own; others fail here. */
-  async #tryOwn(f: Frame): Promise<void> {
-    if (f === this.#page.mainFrame() || this.#tried.has(f) || f.isDetached()) return;
-    let cdp: CDPSession;
-    try {
-      cdp = await openSession(f);
-    } catch {
-      // In the page's own process: the page's session covers it. It may move to a process of its
-      // own when it navigates, so it is tried again then.
-      return;
-    }
-    this.#tried.add(f);
-    await this.#setup(cdp);
+  /** Every frame that came or went on until now has its world. */
+  async settled(): Promise<void> {
+    await Promise.all(this.#coming);
   }
 
-  async #setup(cdp: CDPSession): Promise<void> {
+  #sessions(): Session[] {
+    return this.#top ? [this.#top, ...this.#own.values()] : [];
+  }
+
+  #follow(f: Frame): void {
+    if (f === this.#page.mainFrame()) return;
+    const coming: Promise<void> = this.#takeOwn(f)
+      .catch(() => {})
+      .finally(() => this.#coming.delete(coming));
+    this.#coming.add(coming);
+  }
+
+  /**
+   * A frame with a target of its own (another site) has a session of its own, which ends when the
+   * frame leaves that process; the page's session covers a frame in the page's.
+   */
+  async #takeOwn(f: Frame): Promise<void> {
+    // Once whoever counts the frame's documents has heard of this one too.
+    await null;
+    const cdp = await this.#session(f);
+    if (this.#own.get(f)?.cdp === cdp) return;
+    this.#own.delete(f);
+    if (cdp && !f.isDetached()) await this.#setup(cdp, (s) => this.#own.set(f, s));
+  }
+
+  async #setup(cdp: CDPSession, keep: (s: Session) => unknown): Promise<void> {
     const s: Session = { cdp, contexts: new Map(), top: '' };
-    this.#sessions.push(s);
+    keep(s);
     cdp.on('Runtime.executionContextCreated', (e) => {
       const aux = (e.context.auxData ?? {}) as { frameId?: string; isDefault?: boolean };
       s.contexts.set(e.context.id, {
@@ -129,7 +153,7 @@ export class IsolatedWorld {
     // Frames already loaded: their world now.
     const tree = (await cdp.send('Page.getFrameTree')) as { frameTree: FrameTree };
     s.top = tree.frameTree.frame.id;
-    for (const id of frameIds(tree.frameTree)) {
+    for (const { id } of framesOf(tree.frameTree)) {
       try {
         const w = (await cdp.send('Page.createIsolatedWorld', { frameId: id, worldName: this.#o.name })) as {
           executionContextId: number;
@@ -141,18 +165,20 @@ export class IsolatedWorld {
     }
   }
 
-  /** Every frame's world that is open now. */
+  /** Every frame's world that is open now, the page's top frame first. */
   worlds(): WorldAt[] {
-    const out: WorldAt[] = [];
-    for (const { cdp, contexts } of this.#sessions)
+    const top = this.top();
+    const out: WorldAt[] = top ? [top] : [];
+    for (const { cdp, contexts } of this.#sessions())
       for (const [contextId, c] of contexts)
-        if (c.name === this.#o.name) out.push({ cdp, contextId, frameId: c.frameId });
+        if (c.name === this.#o.name && (cdp !== top?.cdp || c.frameId !== top.frameId))
+          out.push({ cdp, contextId, frameId: c.frameId });
     return out;
   }
 
   /** The world of the page's top frame, once its document has one. */
   top(): WorldAt | undefined {
-    const s = this.#sessions[0];
+    const s = this.#top;
     if (!s) return undefined;
     let found: WorldAt | undefined;
     // The newest context wins: a new document's world is made before the one it follows is gone.
@@ -164,8 +190,36 @@ export class IsolatedWorld {
 
   /** The context of the page's own scripts in the same frame as a world. */
   pageContextOf(at: WorldAt): number | undefined {
-    const s = this.#sessions.find((x) => x.cdp === at.cdp);
+    const s = this.#sessions().find((x) => x.cdp === at.cdp);
     return [...(s?.contexts ?? [])].find(([, c]) => c.isDefault && c.frameId === at.frameId)?.[0];
+  }
+
+  /**
+   * What a function answers of the element that holds a frame's document (its iframe), called on that
+   * element in the world of the document it stands in, whichever process runs that. It fails for the
+   * page's own document, and where the element cannot be told.
+   */
+  async askHolder(at: WorldAt, fn: string): Promise<unknown> {
+    const { frameTree } = (await at.cdp.send('Page.getFrameTree')) as { frameTree: FrameTree };
+    // A frame of another process says whose it is too.
+    const parent = framesOf(frameTree).find((f) => f.id === at.frameId)?.parentId;
+    const [around] = this.worlds()
+      .filter((w) => parent && w.frameId === parent)
+      .sort((a, b) => b.contextId - a.contextId);
+    if (!around) throw new Error('no document around it');
+    const { backendNodeId } = (await around.cdp.send('DOM.getFrameOwner', { frameId: at.frameId })) as {
+      backendNodeId: number;
+    };
+    const { object } = await around.cdp.send('DOM.resolveNode', {
+      backendNodeId,
+      executionContextId: around.contextId,
+    });
+    const r = (await around.cdp.send('Runtime.callFunctionOn', {
+      objectId: object.objectId,
+      functionDeclaration: fn,
+      returnByValue: true,
+    })) as { result: { value?: unknown } };
+    return r.result.value;
   }
 
   /** The value of an expression in one world (undefined when the world is gone or it throws). */
@@ -181,6 +235,6 @@ interface FrameTree {
   frame: { id: string; parentId?: string };
   childFrames?: FrameTree[];
 }
-function frameIds(t: FrameTree): string[] {
-  return [t.frame.id, ...(t.childFrames ?? []).flatMap(frameIds)];
+function framesOf(t: FrameTree): FrameTree['frame'][] {
+  return [t.frame, ...(t.childFrames ?? []).flatMap(framesOf)];
 }

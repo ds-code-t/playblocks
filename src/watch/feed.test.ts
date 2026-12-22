@@ -122,7 +122,7 @@ function plainPage(): {
     evaluate,
   };
   const frame = { evaluate };
-  const tell = (row: object) => up(undefined, JSON.stringify(row));
+  const tell = (row: object) => up({ frame }, JSON.stringify(row));
   return { page: page as unknown as Page, did, answers, tell };
 }
 
@@ -143,7 +143,7 @@ test('a consumer can only ask the feed, and say what it types', () => {
 });
 
 test('where a browser has no DevTools the one observer runs in the page, and no stamp is given', async () => {
-  const { page, did, answers } = plainPage();
+  const { page, did, answers, tell } = plainPage();
   const feed = feedOf(page);
   assert.equal(feedOf(page), feed, 'one feed per page');
   assert.equal(await feed.stamp(), undefined, 'nothing tells from outside here: no reuse');
@@ -157,15 +157,38 @@ test('where a browser has no DevTools the one observer runs in the page, and no 
   assert.equal(did.filter((d) => d.startsWith('binding')).length, 1, 'one way up, whatever the parts');
   answers.set(
     '.log(',
-    JSON.stringify([
-      { t: 5, el: 1, kind: 'appear', text: 'Saved', name: '', role: 'generic' },
-      { t: 6, el: 2, kind: 'change', text: '', name: 'Code', role: 'textbox', value: 'hun' },
-    ]),
+    JSON.stringify({
+      doc: 'top',
+      entries: [
+        { t: 5, el: 1, kind: 'appear', text: 'Saved', name: '', role: 'generic' },
+        { t: 6, el: 2, kind: 'change', text: '', name: 'Code', role: 'textbox', value: 'hun' },
+      ],
+    }),
   );
   assert.deepEqual(await feed.changes(0), [
     { t: 5, kind: 'appear', text: 'Saved', name: '', role: 'generic' },
     { t: 6, kind: 'change', text: '', name: 'Code', role: 'textbox', value: 'hun' },
   ]);
+  // A document that goes sends what it kept, and what comes of it until it is gone in place of the rest.
+  const left = (from: number, ...entries: object[]) =>
+    tell({ kind: 'left', doc: 'before', from, t: 9, entries });
+  left(0, { t: 1, el: 1, kind: 'appear', text: 'Hello', name: '', role: 'generic' });
+  left(1, { t: 1, el: 1, kind: 'appear', text: 'Hello Ann', name: '', role: 'generic' });
+  left(1, { t: 2, el: 2, kind: 'appear', text: 'Goodbye', name: '', role: 'generic' });
+  const texts = async (since: number) => (await feed.changes(since)).map((e) => e.text || e.name);
+  assert.deepEqual(await texts(0), ['Goodbye', 'Saved', 'Code']);
+  left(2, { t: 3, el: 2, kind: 'change', text: 'Bye', name: '', role: 'generic' });
+  assert.deepEqual(await texts(0), ['Bye', 'Saved', 'Code']);
+  assert.deepEqual(await texts(4), ['Saved', 'Code']);
+  // One that stays after all answers for itself.
+  tell({
+    kind: 'left',
+    doc: 'top',
+    from: 0,
+    t: 9,
+    entries: [{ t: 5, el: 1, text: 'Saved', name: '', kind: 'appear' }],
+  });
+  assert.deepEqual(await texts(4), ['Saved', 'Code']);
 });
 
 test('the observer is told when a secret is typed, when it is whole and when the page has answered', async (t) => {

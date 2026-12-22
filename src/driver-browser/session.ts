@@ -4,41 +4,11 @@
 // runs in the tab, and it holds no emulation of its own, so what it reads is the page as the screen
 // shows it.
 import type { CDPSession, Frame, Page } from '@playwright/test';
-import { openSession } from '../own/index.ts';
+import { type KeptSessions, keptSessions } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 
-interface Kept {
-  session: Promise<CDPSession | undefined>;
-  /** How many documents the frame had gone through when it was asked for. */
-  turn: number;
-}
-const sessions = new WeakMap<Page | Frame, Map<string, Kept>>();
-
-const open = (target: Page | Frame) => openSession(target).catch(() => undefined);
-
-const turns = new WeakMap<Frame, number>();
-const followed = new WeakSet<Page>();
-/** How many documents a frame has gone through; a page's own session goes with it, whatever it shows. */
-function turnOf(target: Page | Frame): number {
-  if ('context' in target) return 0;
-  const page = target.page();
-  if (!followed.has(page)) {
-    followed.add(page);
-    page.on('framenavigated', (f) => turns.set(f, (turns.get(f) ?? 0) + 1));
-  }
-  return turns.get(target) ?? 0;
-}
-
-/**
- * The session of a frame that has gone to another document. It may have moved to a process of its own
- * (another site: an empty frame that gets its page later, a payment or a sign-in), or back to its
- * page's: its session lives while it keeps a process of its own.
- */
-async function again(target: Page | Frame, old: Kept['session']): Kept['session'] {
-  const cdp = await old;
-  const lives = await cdp?.send('Target.getTargetInfo').catch(() => undefined);
-  return lives ? cdp : open(target);
-}
+type Lane = 'reads' | 'screencast' | 'bell' | 'screen' | 'worlds';
+const lanes = new Map<Lane, KeptSessions>();
 
 /**
  * The DevTools session of a page, or of a frame in a process of its own; undefined in a browser that
@@ -48,19 +18,10 @@ async function again(target: Page | Frame, old: Kept['session']): Kept['session'
  * recording's screen) and the list of the page's script worlds (`held.ts`). It is kept and never
  * closed either.
  */
-export function outside(
-  target: Page | Frame,
-  lane: 'reads' | 'screencast' | 'bell' | 'screen' | 'worlds' = 'reads',
-): Promise<CDPSession | undefined> {
-  let lanes = sessions.get(target);
-  if (!lanes) sessions.set(target, (lanes = new Map()));
-  const turn = turnOf(target);
-  let got = lanes.get(lane);
-  if (got?.turn !== turn) {
-    got = { session: got ? again(target, got.session) : open(target), turn };
-    lanes.set(lane, got);
-  }
-  return got.session;
+export function outside(target: Page | Frame, lane: Lane = 'reads'): Promise<CDPSession | undefined> {
+  let sessions = lanes.get(lane);
+  if (!sessions) lanes.set(lane, (sessions = keptSessions()));
+  return sessions(target);
 }
 
 /**
