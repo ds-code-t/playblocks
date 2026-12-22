@@ -650,8 +650,8 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
   - `log the 1st Data Row in {{orders}}` does not read, where `save the 1st Data Row in {{orders}} as "row"` does.
 
 - Found by step 5b:
-  - In no step: a built-in profile that switches itself on by what the page shows (`builtInProfiles: auto`: AG Grid, Bootstrap, Pega …) never does, in a test or a session: nothing but tests calls `ensurePacks` (`src/steps/packs.ts`). It also looks in the page's own world, which a step at the level `isolated` may not; the frame holds what it asks.
-  - In no step: a name given to an element on a page (`click the "Go" Button as "go"`) reads the element in the page's own world (`readElement` in `src/steps/named.ts`), where the frame a step read a moment before says the same.
+  - Step 5d's: a built-in profile that switches itself on by what the page shows (`builtInProfiles: auto`: AG Grid, Bootstrap, Pega …) never does, in a test or a session: nothing but tests calls `ensurePacks` (`src/steps/packs.ts`). It also looks in the page's own world, which a step at the level `isolated` may not; the frame holds what it asks.
+  - Step 5d's: a name given to an element on a page (`click the "Go" Button as "go"`) reads the element in the page's own world (`readElement` in `src/steps/named.ts`), where the frame a step read a moment before says the same.
   - Step 6a.2's: `the "Color" Dropdown options count is 2` fails, and a dropdown's options cannot be compared with another dropdown's (refused: they compare with texts or with a list a step kept); `is none of ("a" and "b")` and `is any of (…)` of an element do not read, where `is one of (…)` and `contains none of (…)` do.
 
 - Found by pass 3s (`docs/review/2026-12-21-3s-second-passes.md`), step 3w's, urgent: a page's error, and a timer later than a second, tell how a secret begins; a picture shows a secret that moves, or that a tag cuts in two.
