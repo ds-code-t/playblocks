@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 3h of docs/plan.md: secrets kept and typed, a named selector that is no picture, to completion
 started: 2026-12-22T00:08:51Z
-last seen: 2026-12-22T01:36:34Z
+last seen: 2026-12-22T01:36:36Z
 inbox mark: 2026-12-22T01:22:10Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-22T01:22:10Z
 - 2026-12-22T00:31:03Z ledger masked, typed values read in every slot, named selector, run reference, resolved, step checks: written; proving on Chrome
 - 2026-12-22T00:39:42Z claimed step-3h-order
 - 2026-12-22T00:51:35Z all of 3h written, its new e2e files pass; neighbours' e2e next, then the push
+- 2026-12-22T01:36:36Z released step-3h-order: before, after, next and previous go by the page's order (src/snapshot/order.ts), ff34091
