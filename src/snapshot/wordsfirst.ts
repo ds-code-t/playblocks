@@ -3,8 +3,9 @@
 // The quoted words are found first (text nodes and names held in attributes, in the page, open
 // shadow roots and same-origin frames), then each hit takes the type's routes to an element of the
 // type: on it, linked (label for, wrapping label, aria-labelledby), shared box (the nearest box
-// holding exactly one), flat run (labels and controls in one box paired by order; the drawn boxes
-// win when order and boxes disagree), column band (the cells under a column header), row label (a
+// holding exactly one) and flat run (labels and controls in one box, taking turns), both told in
+// `besides.ts` and never of a control with a label of its own, but for a column's title, which
+// names the controls under it; column band (the cells under a column header), row label (a
 // row named by its label cell, only when a clue marks a label column), value beside (a read-only
 // value right of its label, else just below), linked name (a container named from elsewhere: a
 // tab, aria-controls, aria-labelledby, a heading at its top or just before it), attributes (names
@@ -27,6 +28,7 @@ import {
   SEVERITY_SHAPES,
   withoutLibrary,
 } from '../element-types/index.ts';
+import { besides } from './besides.ts';
 import type { Drawn } from './drawing.ts';
 import { byIdFrom, naming } from './ids.ts';
 import { ATTR } from './model.ts';
@@ -83,6 +85,8 @@ export interface WordsEnv {
   isType?: (el: Element) => boolean;
   /** The computed style values the label-column clue compares (optional). */
   style?: (el: Element) => string;
+  /** What a control is called where its name is what a person knows it by: in an app's window (optional). */
+  called?: (el: Element) => string | undefined;
   /** What an SVG icon's drawing shows, told from every meaning's icons (optional). */
   drawnAs?: (svg: Element) => Drawn | undefined;
 }
@@ -143,12 +147,19 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     if (!q.roles.length) return !q.css;
     return q.roles.includes(env.roleOf(el));
   };
+  // Each box is searched once: many words may stand in one.
+  const searched = new Map<Element | Document | ShadowRoot, Element[]>();
   const allOfType = (scope: Element | Document | ShadowRoot): Element[] => {
-    try {
-      return [...scope.querySelectorAll(q.sel)].filter(isType);
-    } catch {
-      return [...scope.querySelectorAll('*')].filter(isType);
+    let all = searched.get(scope);
+    if (!all) {
+      try {
+        all = [...scope.querySelectorAll(q.sel)].filter(isType);
+      } catch {
+        all = [...scope.querySelectorAll('*')].filter(isType);
+      }
+      searched.set(scope, all);
     }
+    return all;
   };
   const ownWords = (el: Element) => norm(el.textContent);
   // A drawn "*" marks a required control and is left out of the words used for matching.
@@ -197,14 +208,18 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
 
   // ---- 1. the words first ----
   const HIDDEN_ATTRS = ['aria-label', 'title', 'alt'];
-  const hitsFor = (): { el: Element; how: string }[] => {
-    const out: { el: Element; how: string }[] = [];
-    const seen = new Set<Element>();
-    const add = (el: Element, how: string) => {
-      if (!seen.has(el)) {
-        seen.add(el);
-        out.push({ el, how });
-      }
+  /** Words found: the element that holds them, how, and each text of it that is them. */
+  interface Hit {
+    el: Element;
+    how: string;
+    texts: Text[];
+  }
+  const hitsFor = (): Hit[] => {
+    const out = new Map<Element, Hit>();
+    const add = (el: Element, how: string, text?: Text) => {
+      const had = out.get(el) ?? { el, how, texts: [] };
+      if (text) had.texts.push(text);
+      out.set(el, had);
     };
     for (const r of roots) {
       const doc = (r as Document).body ? (r as Document) : (r as ShadowRoot).ownerDocument;
@@ -213,7 +228,8 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       for (let n = w.nextNode(); n; n = w.nextNode()) {
         const p = (n as Text).parentElement;
         if (!p || !(n as Text).data.trim() || ligature(p)) continue;
-        if (same((n as Text).data) && (!q.human || !env.inked || env.inked(n as Text))) add(p, 'text');
+        if (same((n as Text).data) && (!q.human || !env.inked || env.inked(n as Text)))
+          add(p, 'text', n as Text);
       }
       for (const el of r.querySelectorAll('[placeholder]'))
         if (same(el.getAttribute(ATTR.words) ?? el.getAttribute('placeholder'))) add(el, 'placeholder');
@@ -224,7 +240,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     }
     // Words split over inline pieces ("Sub" + "scribe"): whole texts of the type's elements and of
     // short boxes compared instead.
-    if (!out.length)
+    if (!out.size)
       for (const r of roots)
         for (const el of allOfType(r)) {
           if (!same(ownWords(el))) continue;
@@ -239,7 +255,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
         }
     // Words drawn by::before or::after: a label from attr(), a unit, a badge count, an
     // icon's alt text; read with the element's own text in drawn order.
-    if (!out.length)
+    if (!out.size)
       for (const r of roots)
         for (const el of r.querySelectorAll('[data-pb-before],[data-pb-after]')) {
           if (el.children.length > 3) continue;
@@ -255,7 +271,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
             add(el, `drawn by ${[b ? '::before' : '', a ? '::after' : ''].filter(Boolean).join(' and ')}`);
           else if (d.name && same(d.name)) add(el, 'drawn glyph alt text');
         }
-    return out;
+    return [...out.values()];
   };
 
   // ---- human checks ----
@@ -297,52 +313,10 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     }
     return [undefined, ''];
   };
-  const climb = (hit: Element, maxUp: number, flat: boolean): [Element | undefined, string] => {
-    for (let a = parentOf(hit), up = 1; a && up <= maxUp; a = parentOf(a), up++) {
-      if (a.tagName === 'HTML') break;
-      const inside = allOfType(a);
-      if (inside.length === 1) return [inside[0], `shared box, ${up} up`];
-      if (inside.length > 1) {
-        if (!flat) return [undefined, ''];
-        const kids = [...a.children];
-        const at = kids.findIndex((k) => contains(k, hit));
-        if (at < 0) return [undefined, ''];
-        const isCtl = (k: Element) => isType(k) || allOfType(k).length > 0;
-        const ctlIn = (k: Element) => (isType(k) ? k : allOfType(k)[0]);
-        // Several labels in one box: pair by order (label first: the control after it; control
-        // first: the one before it). The drawn boxes win when they disagree: a control on the
-        // label's own line, right after it, beats the one order picks.
-        const firstFilled = kids.find((k) => isCtl(k) || norm(k.textContent));
-        const labelFirst = !!firstFilled && !isCtl(firstFilled);
-        const byOrder = labelFirst ? kids.slice(at + 1).find(isCtl) : kids.slice(0, at).reverse().find(isCtl);
-        let pick = byOrder && ctlIn(byOrder);
-        let how = `flat run (${labelFirst ? 'label' : 'control'} first), ${up} up`;
-        const hb = B(hit);
-        if (hb && pick) {
-          const pb = B(pick);
-          const line = (e: Element) => {
-            const b = B(e);
-            return !!b && Math.abs(cy(b) - cy(hb)) < Math.max(hb.height, b.height) / 2 + 2;
-          };
-          if (pb && !line(pick)) {
-            const onLine = inside
-              .filter((c) => line(c))
-              .map((c) => ({ c, d: (B(c)?.left ?? 0) - hb.right }))
-              .filter((x) => x.d >= -2)
-              .sort((x, y) => x.d - y.d)[0];
-            if (onLine) {
-              pick = onLine.c;
-              how = `flat run, drawn boxes (beside on its line), ${up} up`;
-            }
-          }
-        }
-        return pick ? [pick, how] : [undefined, ''];
-      }
-    }
-    return [undefined, ''];
-  };
+  const near = besides(env, { allOfType, parentOf, ligature, same });
 
   // ---- tables by boxes ----
+  const TITLE = 'th, [role=columnheader]';
   const TABLE = 'table, [role=table], [role=grid], [role=treegrid]';
   const leafCells = (scope: Element) =>
     [...scope.querySelectorAll('*')].filter(
@@ -411,6 +385,29 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     if (cells.length) return cells;
     // Cells with no roles (div grids, custom tags): the leaf texts under the header.
     return leafCells(t).filter((e) => inBand(e) && !contains(h, e) && B(e)!.top >= hb.bottom - 2);
+  };
+  /**
+   * The title cell of a table's column that words stand in: it names what stands under it, and nothing
+   * beside the table or in another column. Not one with a field of the type on its own line, as a form
+   * laid out in a table has, nor one that holds such a field itself.
+   */
+  const columnTitle = (h: Element): Element | undefined => {
+    const cell = h.closest(TITLE);
+    if (!cell || env.roleOf(cell) !== 'columnheader' || !B(cell) || allOfType(cell).length) return undefined;
+    const row = cell.closest(ROWSEL);
+    return row && allOfType(row).some((c) => !c.closest(TITLE)) ? undefined : cell;
+  };
+  /** The fields of the type under a column's title, as far as the next title there. */
+  const fieldsUnder = (title: Element): Element[] => {
+    const tb = B(title)!;
+    const next = [...(tableOf(title)?.querySelectorAll(TITLE) ?? [])].flatMap((e) => {
+      const b = B(e);
+      const under = b && b.top >= tb.bottom - 2 && cx(b) >= tb.left - 2 && cx(b) <= tb.right + 2;
+      return under && norm(e.textContent) ? [b.top] : [];
+    });
+    return underHeader(title).filter(
+      (c) => isType(c) && B(c)!.top < Math.min(...next) && !near.labelled(c, title),
+    );
   };
   /** Whether a cell sits under a column header of its table: it is then called by the header. */
   const headed = (c: Element): boolean => {
@@ -798,7 +795,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
   if (q.words !== undefined && !q.columnOnly) {
     const hits = hitsFor();
     route.push(`words "${q.words}": ${hits.length} hit${hits.length === 1 ? '' : 's'}`);
-    for (const { el: h, how: by } of hits) {
+    for (const { el: h, how: by, texts } of hits) {
       if (q.human && by === 'text' && !env.shown(h)) continue;
       const tag = by === 'text' || by === 'whole text' ? '' : ` (by ${by})`;
       if (has('on it') || has('on it without a header')) {
@@ -891,11 +888,20 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       if (namesAnotherControl(h)) continue;
       if (has('shared box') || has('flat run')) {
         if (has('value beside') && isHeaderish(h)) continue;
-        const [c, how] = climb(h, has('value beside') ? 3 : 6, has('flat run'));
-        if (c) {
-          push(c, how);
+        const title = columnTitle(h);
+        if (title) {
+          for (const c of fieldsUnder(title)) push(c, `under its column's title "${q.words}"`);
           continue;
         }
+        // Words that stand in one element more than once are each tried where they stand.
+        const places = texts.length
+          ? texts.map((text) => ({ el: h, text }))
+          : [{ el: h, behind: /::after$/.test(by) }];
+        const met = places
+          .map((p) => near.beside(p, has('value beside') ? 3 : 6, has('flat run')))
+          .filter(([c]) => c);
+        for (const [c, how] of met) push(c, how);
+        if (met.length) continue;
       }
       if (has('value beside') && !isHeaderish(h)) {
         const [c, how] = valueBeside(h);

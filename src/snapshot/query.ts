@@ -945,6 +945,7 @@ export function snapshotWordsEnv(snap: Snapshot, typeSet?: Set<SNode>): WordsEnv
     inked,
     roleOf: (el) => snap.byEl.get(el)?.role ?? roleOf(el),
     drawnAs,
+    ...(snap.file.kind === 'browser' ? {} : { called: (el: Element) => snap.byEl.get(el)?.name }),
     ...(typeSet
       ? {
           isType: (el: Element) => {
