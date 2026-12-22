@@ -75,6 +75,22 @@ test('steps one after the other are where the one before went', async () => {
   assert.equal(at(ti), 'Own');
 });
 
+test('a tab that closes leaves the one gone to before it in front, the first of its browser too', async () => {
+  const { ti, own, line } = begin();
+  let open = true;
+  const third = { isClosed: () => !open } as unknown as Page;
+  own.pages.push(third);
+  const to = (p: Page) => ownStrand(ti, async () => goTo(ti, withTab(focusHere(ti), own, p)));
+  // The first tab gone to by its name is where the steps are already.
+  await to(own.pages[0]);
+  await to(third);
+  assert.equal(at(ti), 'Own 3');
+  open = false;
+  own.pages.pop();
+  assert.equal(at(ti), 'Own');
+  assert.equal(await line(), 'Own');
+});
+
 test('steps that run at once each keep the place they began in, and move by their own words', async () => {
   const { ti, own, alice, line } = begin();
   const seen: Record<string, string[]> = { a: [], b: [], c: [] };

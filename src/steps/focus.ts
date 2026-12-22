@@ -213,7 +213,7 @@ export function withTab(f: Focus, s: Session, tab: Page): Focus {
   const unsure = new Map(f.either?.tabs);
   unsure.delete(s);
   const either = f.either?.front || unsure.size ? { ...f.either, tabs: unsure } : undefined;
-  const gone = (f.tabs.get(s) ?? []).filter((p) => p !== tab && !p.isClosed());
+  const gone = (f.tabs.get(s) ?? [s.first]).filter((p) => p !== tab && !p.isClosed());
   return { ...f, tabs: new Map(f.tabs).set(s, [...gone, tab]), either };
 }
 
