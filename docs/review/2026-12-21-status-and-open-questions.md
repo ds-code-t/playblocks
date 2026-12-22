@@ -4,11 +4,11 @@ Chat `lead-1221`, 2026-12-21. A review of everything planned and not done, check
 
 ## Where things stand
 
-As of 2026-12-21 18:15 Pacific.
+As of 2026-12-21 18:40 Pacific.
 
 - **Done:** roadmap phases 0 to 6 and 8; frame reads; the setting `timeline`. Wave 1, all of it: 1a (the grammar), 1b (flows, the demo, the Workbench), 1c (the light and heavy bell, the failure recording's small pictures, plain runs `onFailure`), 1d (what an agent pays), 1e (phase 7's design) and 1f (second passes: 29 lines clean and struck; phases 1, 2a, 3b and 6a not clean).
-- **Running:** builds 3e, 3j, 3l, 3o, 3q, 4c, 6a.1. Done since 17:05: 3b (phase 7a: the outline cut by one slice, a clickable control with no name, the glance on every reply that changed the page), 3h, 3m (wrapped text read whole, a cover told by its words, an element type written and copied whole), 3n, 3p, and six research chats.
-- **Next:** free now: 4a (phase 7b, the flip book), 5a (what an agent pays, with the glance), 3s (passes of 3b, 3h and 3m). 3r waits on 3q; 5b on 3e.
+- **Running:** builds 3e, 3j, 3l, 3o, 3q, 6a.1. Done since 17:05: 3b, 3h, 3m, 3n, 3p, 4c (every template and word has a test; 34 lines found that do something else than they say, each a test marked to fail), and six research chats. Dan, 18:24: targeted tests only until the implementation is done.
+- **Next:** free now: 3s (passes of 3b, 3h, 3m), 3t-1 (lines that find or read the wrong thing), 4a (phase 7b), 5a (what an agent pays, with the glance). 3r waits on 3q; 3t-2 on 3e and 3l; 5b on 3e.
 - **Stale on the board:** `review-pass-1219` (since 2026-12-19; its claim is taken over by 2a) and `playblocks-bot` (since 2026-12-15), both holding nothing.
 - **Decided:** Dan took every recommendation below (2026-12-21 08:38), and no chat stops for his input (08:52): calls are listed for his review in `docs/open-items.md`. Worth his look first: 6b's calls 2 and 3, which go against `AGENTS.md` principle 15 and the principle that a flow is sealed (step 6b-3 waits on his answer).
 - **Waiting on Dan:** nothing that blocks a step now. Before step 6b-3: whether a flow may read what its test saved, and whether the ledger may outlive a run (`AGENTS.md` principle 15). When he wants it: a full e2e run (about 45 minutes; 81 of 182 e2e files are in no pass since phase 0). Deleting the branches named under "The board".
