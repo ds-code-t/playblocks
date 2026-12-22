@@ -41,7 +41,7 @@ How it touches ours:
 | `src/select/pixels.ts` (323 lines) | PNG decoding, crop, scale, SSIM, colour share | `pngjs`, `ssim.js`, `pixelmatch` | No for now. Small, tested, and principle "small hand-written parts beat heavy libraries" covers it. |
 | `deltaE` (CIEDE2000) | colour distance | `culori`, `colorjs.io` | No. A few dozen lines of a fixed formula. |
 | `src/driver-browser/domsnap.ts` (1,286 lines) | DevTools' DOMSnapshot turned into the canonical markup, hit tests from paint order | none: Playwright's own snapshotter is internal, rrweb-snapshot runs in the page | Keep. DevTools does the capture; this is the translation into our one shape. |
-| `src/driver/capture.ts` (614 lines) | the same walk in the page, for a browser without DevTools | rrweb-snapshot does this walk in the page | Look at it when Firefox comes (tech debt). |
+| The reader in the page (614 lines) | the same walk in the page, for a browser without DevTools | rrweb-snapshot does this walk in the page | Look at it when Firefox comes (tech debt). |
 | `same.ts`, `identity.ts`, `merge.ts`, `policy.ts`, `wordsfirst.ts`, `structure.ts` | is it the same element, merging sources, finding by words, learning an app | none in JavaScript (Similo and Healenium are ideas or Java) | Keep: this is the product. |
 | `src/win-helper` | UI Automation through the COM interfaces | FlaUI (.NET) wraps the same interfaces | No: one more layer over what the helper calls directly. |
 

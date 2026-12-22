@@ -1,39 +1,22 @@
 // Playwright browser driver. Actions with human input use real mouse and keyboard input.
 import type { CDPSession, ElementHandle, Frame, Locator, Page } from '@playwright/test';
-import {
-  type CaptureOptions,
-  type CaptureResult,
-  capturePage,
-  DROPPED_ATTRIBUTE,
-  WHOLE_ATTRIBUTE,
-  imageBackdrops,
-  type Driver,
-  type Gesture,
-  type WaitCondition,
-} from '../driver/index.ts';
+import type { Driver, Gesture, WaitCondition } from '../driver/index.ts';
 import { mayRun, PbError, type Reach } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
-import {
-  backendOf,
-  documentOf,
-  framePrefix,
-  iframeOf,
-  ownerOf,
-  processOf,
-  publishRefs,
-  refOf,
-} from './refs.ts';
+import { backendOf, documentOf, framePrefix, iframeOf, ownerOf, processOf, publishRefs } from './refs.ts';
 import { engineIn, withEngines, type WorldEngine } from './engines.ts';
 import { handOver } from './held.ts';
 import { type Image, decodePng } from '../select/index.ts';
-import { type DrawnParts, drawnPartsOf } from './frame.ts';
+import type { DrawnParts } from './frame.ts';
 import { outside, screenScale } from './session.ts';
 import { shot } from './shot.ts';
 import { giveGesture } from './gesture.ts';
 import {
   averageColour,
+  type CanvasNotes,
   captureDomSnapshot,
   type DomTree,
+  type DsReply,
   domRoot,
   fieldsTold,
   focusedNode,
@@ -43,9 +26,11 @@ import {
   imageColourOf,
   imagesBehindText,
   readDomTree,
+  STYLES,
   topLayerOf,
   useParser,
 } from './domsnap.ts';
+import { type InPageReply, metInPage, readInPage } from './inpage.ts';
 import {
   type HeldRead,
   holdRead,
@@ -68,8 +53,8 @@ interface PageRead {
   sheets: string[];
   /** How many elements it holds (what holding it unwritten costs). */
   elements: number;
-  /** Whether anything stands in an open shadow root, and in a closed one; not told by the reader in the page. */
-  shadow?: DomTree['shadow'];
+  /** Whether anything stands in an open shadow root, and in a closed one. */
+  shadow: DomTree['shadow'];
   /** The snapshot; its markup is written the first time it is asked for. */
   file(): SnapshotFile;
 }
@@ -78,6 +63,35 @@ interface PageRead {
 interface BaseChoice {
   base: 'domsnapshot' | 'walker';
   why: string;
+}
+
+/** A document of a page, read: its tree, the <iframe> it is laid in, and what the page said its hit tests meet. */
+interface Laid {
+  tree: DomTree;
+  owner?: string;
+  met?: (string | undefined)[];
+}
+
+/** What a read gathered, whichever reader gave it: all the one writer needs. */
+interface Gathered {
+  top: Laid;
+  /** The documents that are not in the top one's reply, each after the one that holds it. */
+  others: Laid[];
+  frames: NestedFrame[];
+  /** The style sheets the top document applies, as text, in order. */
+  sheets: string[];
+  /** The names Chrome gives controls the markup names nothing, by ref, and the time that took. */
+  named: Record<string, string>;
+  axMs: number;
+  /** What was drawn on each canvas, as markup, by its ref. */
+  canvasMarks: Map<string, string>;
+  scale: number;
+  /** The document read, where DevTools names it. */
+  document?: string;
+  source: 'domsnapshot' | 'dom';
+  note: string;
+  /** When the read began. */
+  since: number;
 }
 
 const REFS = 'playblocks.refs';
@@ -109,9 +123,6 @@ async function alone<T>(page: Page, fn: () => Promise<T>): Promise<T> {
     done();
   }
 }
-/** The attributes the markup keeps, handed to the reader in the page by their source. */
-const ATTRIBUTES = { dropped: DROPPED_ATTRIBUTE, whole: WHOLE_ATTRIBUTE };
-
 /** A picture as a data URL, by what its bytes are (a picture that was resized is a PNG). */
 const pictureUrl = (b: Buffer): string =>
   `data:image/${b[0] === 0x89 ? 'png' : 'jpeg'};base64,${b.toString('base64')}`;
@@ -135,8 +146,8 @@ export class BrowserDriver implements Driver {
   readonly kind = 'browser' as const;
   readonly page: Page;
   /**
-   * The frame of each prefix: after a walker capture, every frame it read; after a DOMSnapshot one,
-   * the top page ('') and each out-of-process frame (`refs.ts`, `processOf`).
+   * The frame of each prefix: after a read in the page, every frame it read; after a DOMSnapshot
+   * one, the top page ('') and each out-of-process frame (`refs.ts`, `processOf`).
    */
   #frames = new Map<string, Frame>();
   /** The refs of the last capture, when it was built from DOMSnapshot (each names its live element). */
@@ -159,9 +170,9 @@ export class BrowserDriver implements Driver {
 
   /**
    * The page's composite. DevTools' DOMSnapshot builds it from outside the page, whatever the page's
-   * size. The reader in the page (src/driver/capture.ts) builds it where the recipe pins it (print
-   * emulation), in a browser without DevTools (Firefox, WebKit) and when DOMSnapshot fails; `lastBase`
-   * says which and why. The reader in the page needs the level page: with `reach`, the level in
+   * size. The reader in the page (inpage.ts) gives the same reply in a browser without DevTools
+   * (Firefox, WebKit), when DOMSnapshot fails, and where the recipe pins it; `lastBase` says which
+   * and why. The reader in the page needs the level page: with `reach`, the level in
    * force where the capture is asked for, a capture below it is refused by the one rule, never
    * taken in the page quietly. `canvasText` reads the notes of text drawn on each canvas (the
    * setting canvasText); without it nothing is asked of the page about canvases.
@@ -178,7 +189,7 @@ export class BrowserDriver implements Driver {
    * is wanted (`file()`, once): read from outside, the step reads DevTools' reply and what only the
    * live page can say (the names Chrome gives unnamed controls, the text on canvases, the frames of
    * other processes, the window's picture) and what a frame's drawing needs; writing the markup, its
-   * hit tests, colours and hover marks waits. The walker's read is whole at once.
+   * hit tests, colours and hover marks waits.
    */
   async read(
     recipe: Recipe = RECIPES.step,
@@ -203,13 +214,7 @@ export class BrowserDriver implements Driver {
     }
     this.lastBase = { base: 'walker', why };
     if (opts.reach) mayRun(`reading this page in the page (${why})`, sourceLevel('dom'), opts.reach);
-    const file = await this.#fromWalker(recipe);
-    return {
-      drawn: drawnPartsOf(file, this.page),
-      sheets: this.lastSheets,
-      elements: file.html.split(' data-pb-id="').length - 1,
-      file: () => file,
-    };
+    return this.#fromPage(recipe, why, !!opts.canvasText);
   }
 
   /**
@@ -224,11 +229,9 @@ export class BrowserDriver implements Driver {
   ): Promise<PageRead> {
     const page = this.page;
     const main = page.mainFrame();
-    const t0 = performance.now();
+    const since = performance.now();
     let top: DomTree;
     const refs = new Set<string>();
-    let screenshot: string | undefined;
-    let picMs = 0;
     let named: Record<string, string> = {};
     let axMs = 0;
     let scale = 1;
@@ -264,35 +267,7 @@ export class BrowserDriver implements Driver {
       const hoverRules = hoverRulesOfSheets(sheetTexts);
       sheets = documentSheets(reply, sheetTexts);
       this.lastSheets = sheets;
-      // Background images behind text: the average colour of what DevTools paints there, from one
-      // picture of the window taken from outside, within a short budget. Off screen: not known.
-      const imageBg = new Map<number, string>();
-      const imgAt = performance.now();
-      let win: Image | undefined;
-      for (const im of imagesBehindText(reply)) {
-        if (performance.now() - imgAt > 300) break;
-        const b = im.box;
-        try {
-          win ??= decodePng(await shot(page, { timeout: 3000, measured: true }));
-          if (
-            b.w < 1 ||
-            b.h < 1 ||
-            b.x + b.w <= 0 ||
-            b.y + b.h <= 0 ||
-            b.x >= win.width ||
-            b.y >= win.height
-          ) {
-            const known = imageColourOf(im.css);
-            if (known) imageBg.set(im.backend, known);
-            continue;
-          }
-          // The picture and the reply's boxes are both in the screen's pixels.
-          const avg = averageColour(win, b);
-          if (avg) imageBg.set(im.backend, avg);
-        } catch {
-          // Not readable: the colour under the image stands.
-        }
-      }
+      const imageBg = await this.#behindText(reply);
       top = readDomTree(reply, {
         maxHits: recipe.hits,
         closedRoots: recipe.closedRoots,
@@ -317,28 +292,9 @@ export class BrowserDriver implements Driver {
               const m = this.ownerDocument.defaultView[Symbol.for('playblocks.canvas')];
               return { notes: (m && m.get(this)) || [], w: this.width, h: this.height };
             }`,
-          })) as {
-            result: {
-              value?: {
-                notes: { text: string; x: number; y: number; w: number; h: number }[];
-                w: number;
-                h: number;
-              };
-            };
-          };
+          })) as { result: { value?: CanvasNotes } };
           const v = got.result.value;
-          if (!v?.notes.length) continue;
-          const sx = v.w ? c.box.w / v.w : 1;
-          const sy = v.h ? c.box.h / v.h : 1;
-          canvasMarks.set(
-            c.ref,
-            v.notes
-              .map(
-                (t, i) =>
-                  `<pb-canvas-text data-pb-id="${c.ref}c${i}" data-pb-canvas="${c.ref}" data-pb-box="${r1(c.box.x + t.x * sx)},${r1(c.box.y + t.y * sy)},${r1(t.w * sx)},${r1(t.h * sy)}">${escText(t.text)}</pb-canvas-text>`,
-              )
-              .join(''),
-          );
+          if (v?.notes.length) canvasMarks.set(c.ref, canvasMark(c, v));
         } catch {
           // A canvas that went away.
         }
@@ -346,7 +302,9 @@ export class BrowserDriver implements Driver {
       // Controls the markup gives no name: Chromium's accessibility tree, per candidate.
       const axAt = performance.now();
       if (recipe.axNames && top.noName.length) {
-        named = await axNamesBy(cdp, top.noName).catch(() => ({}));
+        named = await axNames(cdp, top.noName, async (ref) => ({ backendNodeId: backendOf(ref) })).catch(
+          () => ({}),
+        );
       }
       axMs = Math.round(performance.now() - axAt);
     } finally {
@@ -354,12 +312,8 @@ export class BrowserDriver implements Driver {
     }
     // Out-of-process frames: their own DevTools session, the same reader, each laid in at its
     // <iframe>. All are asked at once.
-    const others: { tree: DomTree; owner: string }[] = [];
+    const others: Laid[] = [];
     const frames: NestedFrame[] = [...top.frames];
-    const addresses = [top.addresses];
-    const undrawable = [...top.undrawable];
-    const shadow = { ...top.shadow };
-    let nodes = top.count;
     this.#frames = new Map([['', main]]);
     const read = async (frame: Frame) => {
       const fcdp = await outside(frame);
@@ -403,12 +357,7 @@ export class BrowserDriver implements Driver {
         });
         for (const ref of sub.refs) refs.add(ref);
         this.#frames.set(prefix, frame);
-        nodes += sub.count;
         others.push({ tree: sub, owner: owner.ref });
-        addresses.push(sub.addresses);
-        undrawable.push(...sub.undrawable);
-        shadow.open ||= sub.shadow.open;
-        shadow.closed ||= sub.shadow.closed;
         frames.push(
           { prefix, ref: owner.ref, offset: { x: owner.inner.x, y: owner.inner.y }, scale: 1 },
           ...sub.frames,
@@ -419,36 +368,186 @@ export class BrowserDriver implements Driver {
     }
     this.#refs = refs;
     this.#document = shown;
+    return this.#gathered(recipe, {
+      top: { tree: top },
+      others,
+      frames,
+      sheets,
+      named,
+      axMs,
+      canvasMarks,
+      scale,
+      ...(shown ? { document: shown } : {}),
+      source: 'domsnapshot',
+      note: `base: ${choice.why}${others.length ? `; ${others.length} out-of-process frame(s) read in their own session` : ''}`,
+      since,
+    });
+  }
+
+  /**
+   * The page read in the page (inpage.ts), frame by frame, in DevTools' own shape: a browser without
+   * DevTools, and a DOMSnapshot that failed. Its hit tests are asked of the page once its tree says
+   * at which points.
+   */
+  async #fromPage(recipe: Recipe, why: string, canvasText: boolean): Promise<PageRead> {
+    this.#refs = undefined;
+    this.#document = undefined;
+    const page = this.page;
+    const main = page.mainFrame();
+    const since = performance.now();
+    this.#frames = new Map([['', main]]);
+    const { closedRoots } = recipe;
+    // Closed shadow roots and what sits in them, through DevTools where there are any.
+    if (closedRoots) await exposeClosedRoots(page).catch(() => 0);
+    const canvasMarks = new Map<string, string>();
+    const read = async (frame: Frame, prefix: string, maxHits: number, offset?: { x: number; y: number }) => {
+      const got: InPageReply = JSON.parse(
+        await frame.evaluate(readInPage, { prefix, styles: [...STYLES], canvasText, closedRoots }),
+      );
+      const tree = readDomTree(got.reply, {
+        maxHits,
+        closedRoots,
+        viewport: got.viewport,
+        px: 1,
+        topLayer: new Set(got.topLayer),
+        focused: got.focused,
+        fields: { invalid: new Set(got.invalid), partly: new Set(got.partly) },
+        hoverRules: hoverRulesOfSheets(got.sheets),
+        ...(frame === main ? { imageBg: await this.#behindText(got.reply, 'css') } : {}),
+        prefix,
+        ...(offset ? { offset } : {}),
+      });
+      const points = tree.points();
+      const met = points.length ? await frame.evaluate(metInPage, { points, closedRoots }) : [];
+      const notes = new Map(got.canvases);
+      for (const c of tree.canvases) {
+        const n = notes.get(c.ref);
+        if (n?.notes.length) canvasMarks.set(c.ref, canvasMark(c, n));
+      }
+      return { got, tree, met };
+    };
+    const { got, ...top } = await read(main, '', recipe.hits);
+    this.lastSheets = documentSheets(got.reply, got.sheets);
+    // Controls the markup gives no name (icon buttons): Chromium's accessibility tree names them.
+    const axAt = performance.now();
+    const cdp = recipe.axNames && top.tree.noName.length ? await outside(page) : undefined;
+    const held = async (ref: string) => {
+      const { result } = await cdp!.send('Runtime.evaluate', {
+        expression: `window[Symbol.for(${JSON.stringify(REFS)})]?.byRef.get(${JSON.stringify(ref)})`,
+      });
+      return { objectId: result.objectId };
+    };
+    const named = cdp ? await axNames(cdp, top.tree.noName, held).catch(() => ({})) : {};
+    const axMs = Math.round(performance.now() - axAt);
+    const others: Laid[] = [];
+    const frames: NestedFrame[] = [];
+    /** The frames each document read so far holds, by the ref of the <iframe>. */
+    const places = new Map(top.tree.outOfProcess.map((o) => [o.ref, o]));
+    for (const frame of page.frames()) {
+      if (frame === main || frame.isDetached()) continue;
+      try {
+        const ref = await (await frame.frameElement()).evaluate(
+          (el, key) => (window as any)[Symbol.for(key)]?.byEl.get(el) as string | undefined,
+          REFS,
+        );
+        const owner = ref === undefined ? undefined : places.get(ref);
+        if (!owner) continue;
+        const prefix = framePrefix(owner.ref.replace(/n\d+$/, ''), backendOf(owner.ref)!);
+        const offset = { x: owner.inner.x, y: owner.inner.y };
+        const { got: _got, ...sub } = await read(frame, prefix, 500, offset);
+        this.#frames.set(prefix, frame);
+        others.push({ ...sub, owner: owner.ref });
+        frames.push({ prefix, ref: owner.ref, offset, scale: 1 });
+        for (const o of sub.tree.outOfProcess) places.set(o.ref, o);
+      } catch {
+        // A frame that navigated or closed during capture is skipped.
+      }
+    }
+    return this.#gathered(recipe, {
+      top,
+      others,
+      frames,
+      sheets: this.lastSheets,
+      named,
+      axMs,
+      canvasMarks,
+      scale: got.scale,
+      source: 'dom',
+      note: `base: walker, ${why}`,
+      since,
+    });
+  }
+
+  /**
+   * Background images behind text, by the number of the element they are behind: the average colour
+   * of what is painted there, from one picture of the window, within a short budget. Off screen: not
+   * known. `css`: the reply's boxes are in CSS pixels, not in the screen's.
+   */
+  async #behindText(reply: DsReply, css?: 'css'): Promise<Map<number, string>> {
+    const out = new Map<number, string>();
+    const at = performance.now();
+    let win: Image | undefined;
+    for (const im of imagesBehindText(reply)) {
+      if (performance.now() - at > 300) break;
+      const b = im.box;
+      try {
+        // The picture and the reply's boxes are in the same pixels.
+        win ??= decodePng(
+          await shot(this.page, { timeout: 3000, measured: true, ...(css ? { scale: css } : {}) }),
+        );
+        if (b.w < 1 || b.h < 1 || b.x + b.w <= 0 || b.y + b.h <= 0 || b.x >= win.width || b.y >= win.height) {
+          const known = imageColourOf(im.css);
+          if (known) out.set(im.backend, known);
+          continue;
+        }
+        const avg = averageColour(win, b);
+        if (avg) out.set(im.backend, avg);
+      } catch {
+        // Not readable: the colour under the image stands.
+      }
+    }
+    return out;
+  }
+
+  /** A read as its caller gets it: the picture taken now, where the recipe wants one, the markup written when wanted. */
+  async #gathered(recipe: Recipe, g: Gathered): Promise<PageRead> {
+    const top = g.top.tree;
+    const trees = [top, ...g.others.map((o) => o.tree)];
+    const nodes = trees.reduce((n, t) => n + t.count, 0);
+    let screenshot: string | undefined;
+    let picMs = 0;
     if (recipe.picture) {
       const t = performance.now();
-      screenshot = await shot(page, { scale: 'css', ...pictureAs(recipe), timeout: 3000 })
+      screenshot = await shot(this.page, { scale: 'css', ...pictureAs(recipe), timeout: 3000 })
         .then(pictureUrl)
         .catch(() => undefined);
       picMs = Math.round(performance.now() - t);
     }
-    const readMs = performance.now() - t0;
+    const readMs = performance.now() - g.since;
     const capturedAt = new Date().toISOString();
     const treeAt = Date.now();
-    const url = top.url || page.url();
+    const url = top.url || this.page.url();
     let file: SnapshotFile | undefined;
-    /** The markup, written once: the top page's, its canvases' text and names, each frame of another process laid in. */
+    /** The markup, written once: the top page's, its canvases' text and names, each other document laid in. */
     const write = (): SnapshotFile => {
       const w0 = performance.now();
-      const own = top.write();
       // What only the step's read holds, of every document read here.
-      const held: HeldRead = { values: new Map(own.held.values), drawn: new Map(own.held.drawn) };
-      let html = withNames(
-        own.html.replace(/\u0002([^\u0002]+)\u0002/g, (_m, ref: string) => canvasMarks.get(ref) ?? ''),
-        named,
-      );
-      for (const { tree, owner } of others) {
-        const marker = new RegExp(`(<iframe\\b[^>]*data-pb-frame="${owner}"[^>]*>)`);
-        html = html.replace(marker, (m) => {
-          const sub = tree.write();
-          for (const [ref, v] of sub.held.values) held.values.set(ref, v);
-          for (const [ref, t] of sub.held.drawn) held.drawn.set(ref, t);
-          return `${m}${frameMarkup(sub.html.replace(/\u0002[^\u0002]+\u0002/g, ''))}`;
-        });
+      const held: HeldRead = { values: new Map(), drawn: new Map() };
+      let skipped = 0;
+      const markupOf = (l: Laid): string => {
+        const own = l.tree.write(l.met);
+        for (const [ref, v] of own.held.values) held.values.set(ref, v);
+        for (const [ref, t] of own.held.drawn) held.drawn.set(ref, t);
+        skipped += own.skippedHits;
+        return own.html.replace(
+          /\u0002([^\u0002]+)\u0002/g,
+          (_m, ref: string) => g.canvasMarks.get(ref) ?? '',
+        );
+      };
+      let html = withNames(markupOf(g.top), g.named);
+      for (const o of g.others) {
+        const marker = new RegExp(`(<iframe\\b[^>]*data-pb-frame="${o.owner}"[^>]*>)`);
+        html = html.replace(marker, (m) => `${m}${frameMarkup(markupOf(o))}`);
       }
       const ms = Math.round(readMs + performance.now() - w0);
       return holdRead(
@@ -458,164 +557,44 @@ export class BrowserDriver implements Driver {
           viewport: top.viewport,
           html,
           ...(screenshot ? { screenshot } : {}),
-          meta: { url, title: top.title, capturedAt, ...(shown ? { document: shown } : {}) },
-          frame: { scroll: top.scroll, scale, treeAt },
+          meta: { url, title: top.title, capturedAt, ...(g.document ? { document: g.document } : {}) },
+          frame: { scroll: top.scroll, scale: g.scale, treeAt },
           sources: [
             {
-              name: 'domsnapshot',
+              name: g.source,
               ms,
               nodes,
-              note: `base: ${choice.why}${others.length ? `; ${others.length} out-of-process frame(s) read in their own session` : ''}`,
-              ...(own.skippedHits ? { cut: 'maxNodes' as const, limit: recipe.hits } : {}),
+              note: `${g.note}${skipped ? `; ${skipped} elements in view without a hit test` : ''}`,
+              ...(skipped ? { cut: 'maxNodes' as const, limit: recipe.hits } : {}),
             },
             ...(screenshot ? [{ name: 'pixels', ms: picMs, nodes: 0, note: `recipe ${recipe.name}` }] : []),
             ...(recipe.axNames && top.noName.length
               ? [
                   {
                     name: 'ax-browser',
-                    ms: axMs,
-                    nodes: Object.keys(named).length,
+                    ms: g.axMs,
+                    nodes: Object.keys(g.named).length,
                     note: `${top.noName.length} unnamed controls asked`,
                   },
                 ]
               : []),
           ],
-          ...(frames.length ? { frames } : {}),
+          ...(g.frames.length ? { frames: g.frames } : {}),
         },
         held,
       );
     };
     return {
-      drawn: { url, viewport: top.viewport, addresses: addresses.flat(), undrawable },
-      sheets,
+      drawn: {
+        url,
+        viewport: top.viewport,
+        addresses: trees.flatMap((t) => t.addresses),
+        undrawable: trees.flatMap((t) => t.undrawable),
+      },
+      sheets: g.sheets,
       elements: nodes,
-      shadow,
+      shadow: { open: trees.some((t) => t.shadow.open), closed: trees.some((t) => t.shadow.closed) },
       file: () => (file ??= write()),
-    };
-  }
-
-  /** The in-page walker (src/driver/capture.ts): print emulation, and browsers without DevTools. */
-  async #fromWalker(recipe: Recipe): Promise<SnapshotFile> {
-    this.#refs = undefined;
-    this.#document = undefined;
-    const page = this.page;
-    const main = page.mainFrame();
-    this.#frames = new Map([['', main]]);
-    const opts: CaptureOptions = {
-      prefix: '',
-      offsetX: 0,
-      offsetY: 0,
-      maxHits: recipe.hits,
-      attributes: ATTRIBUTES,
-    };
-    // Closed shadow roots and what sits in them, through DevTools (Chromium).
-    if (recipe.closedRoots) await exposeClosedRoots(page).catch(() => 0);
-    const t0 = performance.now();
-    // Background images behind text: their colours, for the text's ink (read only, short budget).
-    await main.evaluate(imageBackdrops, 300).catch(() => 0);
-    const top = (await main.evaluate(capturePage, opts)) as CaptureResult;
-    let nodes = top.count;
-    let skipped = top.skippedHits;
-    let html = top.html;
-    // Controls the markup gives no name (icon buttons): Chromium's accessibility tree names them,
-    // one candidate at a time, marked as named by that source.
-    const axAt = performance.now();
-    const named: Record<string, string> =
-      recipe.axNames && top.noName?.length ? await axNames(page, top.noName).catch(() => ({})) : {};
-    for (const [ref, name] of Object.entries(named))
-      html = html.replace(
-        new RegExp(`(<[a-z][\\w-]*\\s+data-pb-id="${ref}")`),
-        `$1 aria-label="${escAttr(name)}" data-pb-from="name=ax-browser" data-pb-claims="${escAttr(
-          JSON.stringify({
-            name: [
-              { s: 'dom', v: '' },
-              { s: 'ax-browser', v: name },
-            ],
-          }),
-        )}"`,
-      );
-    const axMs = Math.round(performance.now() - axAt);
-    const frames: NestedFrame[] = [];
-    let k = 1;
-    for (const frame of page.frames()) {
-      if (frame === main || frame.isDetached()) continue;
-      try {
-        const fe = await frame.frameElement();
-        const box = await fe.boundingBox();
-        // The frame's ref in its parent, and its border: its document starts inside the border.
-        const [parentRef, left, top] = await fe.evaluate(
-          (el, key) =>
-            [
-              (window as any)[Symbol.for(key)]?.byEl.get(el) as string | undefined,
-              (el as Element).clientLeft,
-              (el as Element).clientTop,
-            ] as const,
-          REFS,
-        );
-        if (!box || !parentRef) continue;
-        const prefix = `f${k++}`;
-        const sub = (await frame.evaluate(capturePage, {
-          prefix,
-          offsetX: box.x + left,
-          offsetY: box.y + top,
-          maxHits: 500,
-          attributes: ATTRIBUTES,
-        })) as CaptureResult;
-        this.#frames.set(prefix, frame);
-        nodes += sub.count;
-        skipped += sub.skippedHits;
-        frames.push({ prefix, ref: parentRef, offset: { x: box.x + left, y: box.y + top }, scale: 1 });
-        const marker = new RegExp(`(<iframe\\b[^>]*data-pb-frame="${parentRef}"[^>]*>)`);
-        html = html.replace(marker, (m) => `${m}${frameMarkup(sub.html)}`);
-      } catch {
-        // A frame that navigated or closed during capture is skipped.
-      }
-    }
-    // The picture, when the recipe asks for it: "is it drawn" can then be answered.
-    let screenshot: string | undefined;
-    let picMs = 0;
-    if (recipe.picture) {
-      const t = performance.now();
-      screenshot = await shot(page, { scale: 'css', ...pictureAs(recipe), timeout: 3000 })
-        .then(pictureUrl)
-        .catch(() => undefined);
-      picMs = Math.round(performance.now() - t);
-    }
-    return {
-      v: 1,
-      kind: 'browser',
-      viewport: top.viewport,
-      html,
-      ...(screenshot ? { screenshot } : {}),
-      meta: { url: top.url, title: top.title, capturedAt: new Date().toISOString() },
-      frame: { scroll: top.scroll, scale: top.dpr, treeAt: top.at },
-      sources: [
-        {
-          name: 'dom',
-          ms: Math.round(performance.now() - t0),
-          nodes,
-          ...(this.lastBase ? { note: `base: walker, ${this.lastBase.why}` } : {}),
-          ...(skipped
-            ? {
-                cut: 'maxNodes' as const,
-                limit: opts.maxHits,
-                note: `${skipped} elements in view without a hit test`,
-              }
-            : {}),
-        },
-        ...(screenshot ? [{ name: 'pixels', ms: picMs, nodes: 0, note: `recipe ${recipe.name}` }] : []),
-        ...(recipe.axNames && top.noName?.length
-          ? [
-              {
-                name: 'ax-browser',
-                ms: axMs,
-                nodes: Object.keys(named).length,
-                note: `${top.noName.length} unnamed controls asked`,
-              },
-            ]
-          : []),
-      ],
-      ...(frames.length ? { frames } : {}),
     };
   }
 
@@ -661,7 +640,7 @@ export class BrowserDriver implements Driver {
       if (!el) throw gone(ref);
       return el as ElementHandle<Element>;
     }
-    const m = /^(f\d+)?n\d+$/.exec(ref);
+    const m = /^((?:f\d+)*)n\d+$/.exec(ref);
     const frame = this.#frames.get(m?.[1] ?? '');
     if (!m || !frame) throw unknownRef(ref);
     const h = await frame
@@ -756,18 +735,6 @@ export class BrowserDriver implements Driver {
   }
 
   /**
-   * The ref the last snapshot gave the element a handle points at: from the page's ref map after a
-   * walker capture, or by its backend id through DevTools after a DOMSnapshot one (nothing written).
-   */
-  async refOf(handle: ElementHandle): Promise<string | undefined> {
-    if (this.#refs)
-      return refOf(this.page, handle, await this.#liveRefs(), this.#frames).catch(() => undefined);
-    return handle
-      .evaluate((e, key) => (window as any)[Symbol.for(key)]?.byEl.get(e) as string | undefined, REFS)
-      .catch(() => undefined);
-  }
-
-  /**
    * The last DOMSnapshot capture's refs while the page still shows the document it read; none once
    * it shows another (read from outside, one call), so an old ref never names an element of the new
    * page.
@@ -794,7 +761,7 @@ export class BrowserDriver implements Driver {
 
   /**
    * Hand the last DOMSnapshot capture's refs to the page, for the Workbench's in-page tools (the
-   * overlay, pointing, recording), as a walker capture leaves them. Only while one is open there.
+   * overlay, pointing, recording), as a read in the page leaves them. Only while one is open there.
    */
   async publishRefs(): Promise<number> {
     return this.#refs ? publishRefs(this.page, await this.#liveRefs(), this.#frames) : 0;
@@ -802,8 +769,8 @@ export class BrowserDriver implements Driver {
 
   /**
    * The live element of a ref as input is given to it: a locator that holds it in Playwright's
-   * isolated world (nothing of the gesture runs in the page's own), or its handle after a walker
-   * capture, which only the page's world has.
+   * isolated world (nothing of the gesture runs in the page's own), or its handle after a read in the
+   * page, which only the page's world has.
    */
   async #at(ref: string): Promise<Locator | ElementHandle<Element>> {
     if (!this.#refs) return this.handle(ref);
@@ -897,6 +864,18 @@ const escAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const escText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** The text drawn on a canvas, as markup: each piece an element of its own, where it is on the page. */
+function canvasMark(c: DomTree['canvases'][number], v: CanvasNotes): string {
+  const sx = v.w ? c.box.w / v.w : 1;
+  const sy = v.h ? c.box.h / v.h : 1;
+  return v.notes
+    .map(
+      (t, i) =>
+        `<pb-canvas-text data-pb-id="${c.ref}c${i}" data-pb-canvas="${c.ref}" data-pb-box="${r1(c.box.x + t.x * sx)},${r1(c.box.y + t.y * sy)},${r1(t.w * sx)},${r1(t.h * sy)}">${escText(t.text)}</pb-canvas-text>`,
+    )
+    .join('');
+}
+
 /** Lay names from the accessibility tree onto the markup, marked with their source. */
 function withNames(html: string, named: Record<string, string>): string {
   for (const [ref, name] of Object.entries(named))
@@ -914,45 +893,26 @@ function withNames(html: string, named: Record<string, string>): string {
   return html;
 }
 
-/** Accessibility names for refs of a DOMSnapshot capture, asked by the backend id each is made from. */
-async function axNamesBy(cdp: CDPSession, refs: string[]): Promise<Record<string, string>> {
+/**
+ * The names Chromium's accessibility tree gives these refs, one candidate at a time; `node` says which
+ * element of the page each one is.
+ */
+async function axNames(
+  cdp: CDPSession,
+  refs: string[],
+  node: (ref: string) => Promise<{ backendNodeId?: number; objectId?: string }>,
+): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const ref of refs) {
+    const at = await node(ref);
     const ax = (await cdp
-      .send('Accessibility.getPartialAXTree', { backendNodeId: backendOf(ref), fetchRelatives: false })
+      .send('Accessibility.getPartialAXTree', { ...at, fetchRelatives: false })
       .catch(() => ({}))) as {
       nodes?: { ignored?: boolean; name?: { value?: unknown } }[];
     };
     const name = ax.nodes?.find((n) => !n.ignored)?.name?.value;
     if (typeof name === 'string' && name.trim()) out[ref] = name.trim().slice(0, 200);
-  }
-  await cdp.send('Accessibility.disable').catch(() => {});
-  return out;
-}
-
-/** Names Chromium's accessibility tree computes for these refs (Chromium only; others: none). */
-async function axNames(
-  page: import('@playwright/test').Page,
-  refs: string[],
-): Promise<Record<string, string>> {
-  const cdp = await outside(page);
-  const out: Record<string, string> = {};
-  if (!cdp) return out;
-  for (const ref of refs) {
-    const r = (await cdp.send('Runtime.evaluate', {
-      expression: `window[Symbol.for('playblocks.refs')]?.byRef.get(${JSON.stringify(ref)})`,
-    })) as { result: { objectId?: string } };
-    const id = r.result.objectId;
-    if (!id) continue;
-    const ax = (await cdp.send('Accessibility.getPartialAXTree', {
-      objectId: id,
-      fetchRelatives: false,
-    })) as {
-      nodes?: { ignored?: boolean; name?: { value?: unknown } }[];
-    };
-    const name = ax.nodes?.find((n) => !n.ignored)?.name?.value;
-    if (typeof name === 'string' && name.trim()) out[ref] = name.trim().slice(0, 200);
-    await cdp.send('Runtime.releaseObject', { objectId: id }).catch(() => {});
+    if (at.objectId) void cdp.send('Runtime.releaseObject', { objectId: at.objectId }).catch(() => {});
   }
   await cdp.send('Accessibility.disable').catch(() => {});
   return out;

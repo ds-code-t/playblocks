@@ -7,6 +7,7 @@ import { attachAttention } from '../agent/index.ts';
 import {
   asLines,
   type Envelope,
+  inHost,
   invoke,
   noteTrialCall,
   type OpDef,
@@ -347,7 +348,7 @@ export async function serveMcp(o: McpOptions): Promise<void> {
           let env: Envelope;
           try {
             env = op
-              ? o.forward && o.registry.get(op).host === 'session'
+              ? o.forward && inHost(o.registry.get(op), args)
                 ? await o.forward(
                     op,
                     args,
@@ -389,7 +390,7 @@ export async function serveMcp(o: McpOptions): Promise<void> {
             env = { ok: false, op: op ?? name, ms: 0, err: toErrorInfo(e) };
           }
           // The host attaches breadcrumbs when the call was forwarded. A local session call does it here.
-          if (op && o.services && !(o.forward && o.registry.get(op).host === 'session'))
+          if (op && o.services && !(o.forward && inHost(o.registry.get(op), args)))
             attachAttention(env, o.services, { ...readOpts, cwd: o.cwd }, args);
           // A cancelled request gets no response (the notification already stopped it).
           if (flight.done || ac.signal.aborted) return;

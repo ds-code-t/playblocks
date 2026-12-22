@@ -246,12 +246,11 @@ const perfInsights = defineOp({
   tags: READ,
   host: 'session',
   params: {
-    file: { type: 'string', desc: 'a trace from perf.trace (default: the one just recorded)' },
+    file: { type: 'string', desc: 'a trace from perf.trace (default: the one just recorded)', files: true },
     ...sessionParam,
   },
   async run(i: { file?: string; session?: string }, ctx) {
-    const s = sessionsOf(ctx).get(i.session);
-    const file = i.file ? join(ctx.cwd, i.file) : s.lastTrace;
+    const file = i.file ? join(ctx.cwd, i.file) : sessionsOf(ctx).get(i.session).lastTrace;
     if (!file)
       throw new PbError('E_INPUT', 'perf.insights needs a trace file', {
         possibleCause: 'perf.trace stop may not have been called yet (--file names a saved trace)',

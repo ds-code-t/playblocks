@@ -3434,7 +3434,7 @@ async function eachOnPage(
   const acts = operates(a.word);
   const label = 'it' in thing ? 'it' : targetLabel(thing);
   /** As a person would before input: a node a person cannot work is refused at once. */
-  const asAPerson = async (loc: Locator, n?: SNode) => {
+  const asAPerson = async (loc: Locator, n?: SNode, found?: Snapshot) => {
     if (n && acts && ctx.mode === 'human' && n.states.includes('inert'))
       throw new PbError(
         'E_STATE',
@@ -3452,7 +3452,7 @@ async function eachOnPage(
         msg: `full mode: ${a.word} on ${label}, which a person cannot see`,
       });
     // Inside a screen block, the element is checked against (or recorded for) the screen's picture.
-    if (inScreen() && !('it' in thing)) await screenElement(label, loc);
+    if (n && found && inScreen()) await screenElement(label, { snap: found, node: n });
     ctx.prev = loc;
     ctx.acted = loc;
     if (n && ctx.kept) ctx.kept.acted ??= n.ref;
@@ -3523,7 +3523,7 @@ async function eachOnPage(
       });
   }
   try {
-    await notFoundSaid(a, ctx, () => find.each(a, own, async (n) => asAPerson(await held(n), n)));
+    await notFoundSaid(a, ctx, () => find.each(a, own, async (n) => asAPerson(await held(n), n, host.last!)));
   } catch (e) {
     // every / all with nothing to act on is an error, as with "repeat for every" (the same word
     // means the same thing).

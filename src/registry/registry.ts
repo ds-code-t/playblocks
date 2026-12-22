@@ -86,7 +86,7 @@ export interface OpDef<I = any> {
   /** Its tags; a registered operation always has its level. */
   tags: OpTags & { level: Level };
   params?: Params;
-  /** Where the op must run. "session" ops run in the process that holds live sessions. */
+  /** Where the op must run. "session" ops run in the process that holds live sessions (`inHost`). */
   host?: 'session';
   run(input: I, ctx: OpContext): unknown;
 }
@@ -109,6 +109,17 @@ function levelOf(def: OpInput<unknown>): Level {
 export function defineOp<I = any>(def: OpInput<I>): OpDef<I> {
   if (!/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/.test(def.name)) throw new Error(`bad op name ${def.name}`);
   return { ...def, tags: { ...def.tags, level: def.tags.level ?? levelOf(def) } };
+}
+
+/**
+ * Whether a call runs in the process that holds the live sessions (`host: 'session'`): not where a
+ * parameter it gives makes it read files alone.
+ */
+export function inHost(op: { host?: string; params?: Params }, input: Record<string, unknown>): boolean {
+  return (
+    op.host === 'session' &&
+    !Object.entries(op.params ?? {}).some(([name, spec]) => spec.files && input[name] !== undefined)
+  );
 }
 
 /** True when the op may run in human mode (allowed for human input and human view). */

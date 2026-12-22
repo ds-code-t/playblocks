@@ -23,6 +23,11 @@ export interface ParamSpec {
    * kept). One value is one item; several come as a JSON list or by repeating the flag.
    */
   items?: 'sentences';
+  /**
+   * Given, the call reads files alone and no live session, so it runs where it is called, whatever the
+   * operation's other calls need (`inHost`).
+   */
+  files?: boolean;
 }
 
 export type Params = Record<string, ParamSpec>;

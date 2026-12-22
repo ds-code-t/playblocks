@@ -4,6 +4,7 @@ export { editDistance } from './distance.ts';
 export { ERROR_CODES, missingPlaywright, PbError, toErrorInfo } from './errors.ts';
 export {
   defineOp,
+  inHost,
   type Envelope,
   gateLevels,
   type InvokeOptions,

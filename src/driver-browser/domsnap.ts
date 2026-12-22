@@ -1,8 +1,10 @@
 // The browser snapshot's base:
 // DevTools' DOMSnapshot, read from outside the page. One call gives the flat tree (open and closed
 // shadow roots, slots resolved), every same-process frame, layout boxes, paint order, computed
-// styles and live form values. This file turns that reply into the same canonical markup the
-// in-page walker (src/driver/capture.ts) writes, so the snapshot engine reads both alike.
+// styles and live form values. This file turns that reply into the canonical markup the snapshot
+// engine reads. Where DevTools cannot read the page, the reader in the page (inpage.ts) gives a
+// reply of the same shape, and this file writes that one too: a page is read in two ways and
+// written in one.
 //
 // Reading and writing are apart: `readDomTree` takes the reply apart and walks it for what must be
 // read from the live page while the step lasts (the controls the markup names nothing, the canvases
@@ -11,9 +13,8 @@
 // colours and hover marks included, when the snapshot is wanted.
 //
 // Nothing here runs in the page or writes into it: hit tests come from paint order and boxes,
-// hover rules from the style sheets DevTools hands over, focus and the top layer from DevTools.
-// The driver (src/driver-browser/driver.ts, `snapshot`) uses the walker only where DevTools cannot
-// read the page: a browser without them, print emulation, a reply that failed.
+// hover rules from the style sheets DevTools hands over, focus and the top layer from DevTools. The
+// reader in the page knows no paint order: its hit tests are asked of the page instead (`points`).
 import type { CDPSession } from '@playwright/test';
 import { DROPPED_ATTRIBUTE, isSecretField, WHOLE_ATTRIBUTE } from '../driver/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
@@ -22,7 +23,7 @@ import { ADDRESS_ATTRIBUTE, type DrawnPart, UNDRAWABLE } from './frame.ts';
 import { framePrefix, refFor } from './refs.ts';
 
 /** Styles read for every laid-out node, in this order. */
-const STYLES = [
+export const STYLES = [
   'display',
   'visibility',
   'opacity',
@@ -84,6 +85,11 @@ interface DsDoc {
     clientRects?: number[][];
     /** Each layout object's text, pseudo-elements' drawn content included. */
     text?: number[];
+    /**
+     * Only the reader in the page: the boxes of each element that is drawn in several. DevTools gives
+     * the one rectangle round them.
+     */
+    parts?: { index: number[]; value: number[][][] };
   };
   /** The pieces each layout text is drawn in: a line's run each, with its box. */
   textBoxes?: { layoutIndex: number[]; bounds: number[][]; start: number[]; length: number[] };
@@ -92,7 +98,7 @@ interface DsDoc {
   contentWidth?: number;
   contentHeight?: number;
 }
-interface DsReply {
+export interface DsReply {
   documents: DsDoc[];
   strings: string[];
 }
@@ -103,6 +109,13 @@ interface FieldsTold {
   invalid: Set<number>;
   /** Checkboxes the page ticks partly (`:indeterminate`): a dash, neither ticked nor not. */
   partly: Set<number>;
+}
+
+/** What a page drew on a canvas (src/steps/canvastext.ts keeps the notes), and the canvas's own size. */
+export interface CanvasNotes {
+  notes: { text: string; x: number; y: number; w: number; h: number }[];
+  w: number;
+  h: number;
 }
 
 interface DomSnapOptions {
@@ -164,15 +177,18 @@ export interface DomTree {
   scroll: { x: number; y: number };
   viewport: { width: number; height: number };
   /**
-   * The markup, written once when first asked for; `skippedHits` elements in view went untested;
-   * `held` is what only the step's read holds (never written).
+   * The points of the window its hit tests look at, for a reply that knows no paint order: who read it
+   * asks the page what stands there and hands the answers to `write`.
    */
-  write(): { html: string; skippedHits: number; held: HeldRead };
+  points(): [number, number][];
+  /**
+   * The markup, written once when first asked for; `skippedHits` elements in view went untested;
+   * `held` is what only the step's read holds (never written). `met`: the ref on top at each of `points`.
+   */
+  write(met?: (string | undefined)[]): { html: string; skippedHits: number; held: HeldRead };
 }
 
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'LINK', 'META', 'BASE']);
-const DROPPED = new RegExp(DROPPED_ATTRIBUTE, 'i');
-const WHOLE = new RegExp(WHOLE_ATTRIBUTE, 'i');
 /** Elements a person clicks whatever handlers they have: their tag says so, no mark is written. */
 const CLICKED = /^(a|area|button|input|label|option|select|summary|textarea|html|body)$/;
 const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/;
@@ -274,6 +290,8 @@ interface Nd {
   box?: Box;
   /** Where a pointer lands on it: its box, or its box on each line it runs over (hit tests). */
   area?: Box[];
+  /** The boxes it is drawn in where the reader tells them, none when it has just the one. */
+  told?: Box[];
   paint?: number;
   offsetW?: number;
   offsetH?: number;
@@ -476,10 +494,10 @@ export async function fieldsTold(
   return told;
 }
 
-/** A style sheet DevTools lists: its text, and where it comes from. */
-interface SheetText {
+/** A style sheet of the page: its text, and where it comes from. */
+export interface SheetText {
   text: string;
-  /** The element that holds it (a <style> or a <link>), by DevTools' backend id. */
+  /** The element that holds it (a <style> or a <link>), by its backend id in the reply. */
   owner?: number;
   /** Its address (a linked sheet), against which its own addresses are read. */
   url?: string;
@@ -678,6 +696,15 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       if (L.clientRects?.[li]?.length) n.clientR = L.clientRects[li];
       const t = L.text?.[li];
       if (t !== undefined && t >= 0 && S[t]) n.ltext = (n.ltext ?? '') + S[t];
+      if (L.parts) n.told = [];
+    });
+    L.parts?.index.forEach((li, k) => {
+      list[L.nodeIndex[li]].told = L.parts!.value[k].map(([x, y, w, h]) => ({
+        x: x / scale - sx,
+        y: y / scale - sy,
+        w: w / scale,
+        h: h / scale,
+      }));
     });
     // Each text's runs as drawn: the layout text (the page's case) cut where each line's run is.
     // Chrome lists them as they stand on the line, which is not how right-to-left text reads.
@@ -702,9 +729,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         const next = ks[i + 1];
         const run = text.substr(at, T.length[k]);
         const b = T.bounds[k];
-        if (run)
+        // Drawn at no size (`scale(0)`, `font-size: 0`), it is nothing a person reads.
+        if (run && b[2] > 0 && b[3] > 0)
           (n.runs ??= []).push({
-            t: run,
+            // A piece stands on one line: a line break of the page's source in it is drawn as a blank.
+            t: run.replace(/[\n\r\f]/g, ' '),
             at,
             x: b[0] / scale - sx,
             y: b[1] / scale - sy,
@@ -715,6 +744,18 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           at +=
             run.length + Math.max(0, blanksAfter(own.slice(T.start[k], T.start[next])) - blanksAfter(run));
       });
+    }
+    // What the browser does not paint (a closed <details>, what stands under content-visibility:
+    // hidden) has no layout until a script of the page measures it: it is read the same after that.
+    const bare = (n: Nd) => {
+      n.box = n.style = n.paint = n.ltext = n.runs = n.told = undefined;
+      n.kids.forEach(bare);
+    };
+    for (const n of list) {
+      const shut = n.name === 'DETAILS' && !n.attrs.some(([k]) => k === 'open');
+      if (!shut && n.style?.['content-visibility'] !== 'hidden') continue;
+      const title = shut ? n.kids.find((k) => k.name === 'SUMMARY') : undefined;
+      for (const k of n.kids) if (k !== title && !k.pseudo) bare(k);
     }
     docs.push(list);
   });
@@ -826,7 +867,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     if (!box.w || !box.h) return '';
     const out: string[] = [];
     const walk = (m: Nd) => {
-      // Pseudo-elements' drawn text is part of their owner's words, in order.
+      // Content the style draws is part of its owner's words.
       if (m.pseudo) {
         if (m.pseudoKind === 'before' || m.pseudoKind === 'after') {
           const t = pseudoDrawn(m).trim();
@@ -849,7 +890,10 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           out.push(m.value);
         return;
       }
-      for (const k of m.kids) walk(k);
+      // DevTools lists what is drawn after an element before what stands in it.
+      const last = (k: Nd) => k.pseudoKind === 'after';
+      for (const k of m.kids) if (!last(k)) walk(k);
+      for (const k of m.kids) if (last(k)) walk(k);
     };
     walk(n);
     return out.join(' ');
@@ -943,7 +987,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const joinOf = (a: Drawn, b: Drawn): string => {
     const spaced = /\s$/.test(a.run.t) || /^\s/.test(b.run.t);
     const below = b.run.y >= a.run.y + a.run.h * 0.5;
-    const text = a.node === b.node || below ? wrapped(a, b) : undefined;
+    // A blank that fell away with the next run no lower: the line broke at the end of a column.
+    const fell = !spaced && (b.run.at > 0 || a.run.at + a.run.t.length < (a.node.ltext?.length ?? 0));
+    const text = a.node === b.node || below || fell ? wrapped(a, b) : undefined;
     if (text !== undefined) return spaced ? '' : text;
     if (below) return '\n';
     return !spaced && b.run.x - (a.run.x + a.run.w) > 1 ? ' ' : '';
@@ -1046,6 +1092,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     return partsMemo.get(n);
   };
   const readParts = (n: Nd, own: Box): Box[] | undefined => {
+    if (n.told) return n.told.length ? n.told : undefined;
     // An inline box has no client size of its own; an image, a field, an inline block has.
     const [, , width = 0, height = 0] = n.clientR ?? [];
     // Wider over all its columns than one of them, by more than any border and scrollbar.
@@ -1100,9 +1147,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const hitTests = () => {
     // Overflow clips from ancestors, per document, for the hit tests (top-down).
     const clipFor = (n: Nd, inherited: Box | undefined) => {
+      const st = n.style;
+      // Cut away by its own clip, it is where no pointer lands, and so is what stands in it.
+      if (st && clipsAll(st.clip, st['clip-path'])) inherited = { x: 0, y: 0, w: 0, h: 0 };
       n.clipTo = inherited;
       let next = inherited;
-      const st = n.style;
       if (st?.position === 'fixed') next = undefined;
       if (n.type === 1 && n.box && st && (st['overflow-x'] !== 'visible' || st['overflow-y'] !== 'visible')) {
         const tag = n.name;
@@ -1180,11 +1229,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const vh = opts.viewport.height;
   /** An attribute's value as the markup writes it, or undefined where it is left out. */
   const written = (el: Nd, k: string, v0: string): string | undefined => {
-    if (DROPPED.test(k)) return undefined;
+    if (DROPPED_ATTRIBUTE.test(k)) return undefined;
     let v = v0;
     if (k === 'value' && v && secret(el)) v = '******';
     if (k === 'src' && v.startsWith('data:')) v = 'data:…';
-    return WHOLE.test(k) ? v : v.slice(0, 500);
+    return WHOLE_ATTRIBUTE.test(k) ? v : v.slice(0, 500);
   };
 
   // One walk for both: reading (`write` false) gathers the lists, writing gives the markup.
@@ -1237,7 +1286,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       if (attr(el, 'data-pb-overlay') !== null) return;
       if (el.shadow === 'user-agent') return;
       if (el.shadow === 'closed' && !opts.closedRoots) return;
-      // A slot is replaced by what it shows, as the walker does.
+      // A slot is replaced by what it shows.
       if (el.name === 'SLOT') {
         for (const k of el.kids) serNode(k, hiddenAncestor, unpaintedAncestor);
         return;
@@ -1456,9 +1505,35 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const origin = opts.offset ?? { x: 0, y: 0 };
   serDoc(0, prefix0, origin, false);
   let markup: { html: string; skippedHits: number; held: HeldRead } | undefined;
-  const writeMarkup = () => {
-    topAt = hitTests();
-    const html0 = serDoc(0, prefix0, origin, true);
+  /** The markup with these hit tests, each element's cover still to be named. */
+  const serWith = (at: typeof topAt): string => {
+    topAt = at;
+    hits = 0;
+    skipped = 0;
+    covers.clear();
+    return serDoc(0, prefix0, origin, true);
+  };
+  const place = (x: number, y: number) => `${x},${y}`;
+  let asked: Map<string, [number, number]> | undefined;
+  const points = (): [number, number][] => {
+    if (!asked) {
+      const at = new Map<string, [number, number]>();
+      serWith((_di, x, y) => {
+        at.set(place(x, y), [x, y]);
+        return undefined;
+      });
+      asked = at;
+    }
+    return [...asked.values()];
+  };
+  /** What the page said is on top at each of the points. */
+  const answered = (met: (string | undefined)[]): typeof topAt => {
+    const byRef = new Map(docs[0].flatMap((n) => (n.ref ? [[n.ref, n] as const] : [])));
+    const at = new Map([...(asked?.keys() ?? [])].map((k, i) => [k, byRef.get(met[i] ?? '')]));
+    return (_di, x, y) => at.get(place(x, y));
+  };
+  const writeMarkup = (met?: (string | undefined)[]) => {
+    const html0 = serWith(met ? answered(met) : hitTests());
     // Name the element covering each covered element, now that every element has a ref.
     let html = html0.replace(/\u0001([^\u0001]+)\u0001/g, (_m, ref: string) => {
       let c: Nd | undefined = covers.get(ref);
@@ -1473,7 +1548,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const d0 = reply.documents[0];
   const inShadow = (kind: string) => docs.some((nodes) => nodes.some((n) => n.shadow === kind));
   return {
-    write: () => (markup ??= writeMarkup()),
+    points,
+    write: (met) => (markup ??= writeMarkup(met)),
     count,
     noName,
     refs,

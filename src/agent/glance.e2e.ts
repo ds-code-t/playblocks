@@ -10,6 +10,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { runTests } from '../config/index.ts';
 import type { Envelope } from '../registry/index.ts';
+import { readHost } from './client.ts';
 
 const PAGES = join(import.meta.dirname, '../../scripts/agent-tasks');
 
@@ -47,7 +48,16 @@ test('pay for the order', async ({ page }) => {
   await runTests(cwd, {});
   declines = true;
 
+  // A finished run is read where it is asked: its files say all of it, so no session host is started.
+  const { id } = (await cli('records', 'list')).items![0] as { id: string };
+  const ofRun = async () => (await cli('glance', '--run', id, '--step', '1')).items?.map(String) ?? [];
+  const first = await ofRun();
+  // A passing run keeps a page after this step only where the bank's answer came while it lasted.
+  assert.match(first[0]!, /^(page: Checkout, )?step 1 click the "Pay" Button/);
+  assert.equal(readHost(cwd), undefined);
+
   assert.ok((await cli('session', 'start', `${base}/checkout.html`)).ok);
+  assert.deepEqual(await ofRun(), first, 'the same beside a live session');
   const paid = lines(await cli('step', 'click the "Pay" Button'));
   assert.match(paid[0]!, /^page: Checkout, step 1, acted on n\d+ \[\d+,\d+,\d+,\d+\]$/);
   assert.match(paid[1]!, /^! new n\d+ text "Card declined" turned red \(error\) since last step$/);
@@ -80,4 +90,16 @@ test('pay for the order', async ({ page }) => {
     gone.some((l) => /^- gone n\d+ text "Quarterly report" since last step$/.test(l)),
     gone.join('\n'),
   );
+
+  // A page with nothing to act on says what there is to ask for, and asking so finds it.
+  assert.ok((await cli('open', `${base}/orders.html`)).ok);
+  const orders = (await cli('glance')).items?.map(String) ?? [];
+  const table = orders.find((l) => / table /.test(l));
+  assert.match(
+    table ?? '',
+    /^n\d+ table .*of \d+ rows \(find 'the Row containing "…"'\)$/,
+    orders.join('\n'),
+  );
+  const found = await cli('find', /'(.*)'/.exec(table!)![1]!.replace('…', '1042'));
+  assert.equal(found.items?.length, 1, JSON.stringify(found));
 });

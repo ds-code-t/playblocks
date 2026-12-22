@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import {
   defineOp,
+  inHost,
   editDistance,
   ERROR_CODES,
   gateLevels,
@@ -180,6 +181,17 @@ test('every operation has a level: its own, or one worked out in one place; one 
   // An operation made without defineOp has no level, and the registry refuses it.
   const bare = { name: 'bare.op', summary: 'x', group: 'dashboard', tags, run } as unknown as OpDef;
   assert.throws(() => new Registry().add(bare), /op bare\.op has no level/);
+});
+
+test('a call of a session operation that reads files alone needs no session host', () => {
+  const op = {
+    host: 'session',
+    params: { run: { type: 'string', files: true }, step: { type: 'number' } },
+  } as const;
+  assert.equal(inHost(op, {}), true);
+  assert.equal(inHost(op, { step: 4 }), true);
+  assert.equal(inHost(op, { run: 'r1a2b', step: 4 }), false);
+  assert.equal(inHost({ params: op.params }, {}), false);
 });
 
 test('one rule for every level: a part that needs more than the level in force is refused, saying where it is set', async () => {

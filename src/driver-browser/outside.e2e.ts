@@ -242,34 +242,146 @@ test('a bordered frame: both readers lay its document inside the border and mark
   assert.deepEqual(inPage, outsideRead);
 });
 
-test("both readers write the colour of a left border, so a message is told by its accent bar in either's read", async (t) => {
+/** The markup of a read, a line for each tag, its refs numbered as they come: two reads of one page compare. */
+function markupOf(html: string): string[] {
+  const seen = new Map<string, string>();
+  for (const m of html.matchAll(/ data-pb-id="([^"]+)"/g)) seen.set(m[1], `#${seen.size}`);
+  return html
+    .replace(
+      / (data-pb-(?:id|cover|frame|hover-by|canvas|scope))="([^"]+)"/g,
+      (_m, a, ref) => ` ${a}="${seen.get(ref) ?? ref}"`,
+    )
+    .split(/(?=<)/);
+}
+
+test('both readers give the same markup, the same text as drawn and the same levels', async (t) => {
   const browser = await launch();
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  const driver = new BrowserDriver(page);
+  const read = async (recipe: Recipe) => {
+    const file = await driver.snapshot(recipe);
+    const snap = new Snapshot(file);
+    return {
+      markup: markupOf(file.html),
+      nodes: snap.nodes.map((n) => [n.tag, n.name, n.text, n.level, snap.heldValue(n)]),
+      sheets: driver.lastSheets.length,
+      frames: file.frames?.map((f) => [Math.round(f.offset.x), Math.round(f.offset.y)]),
+    };
+  };
+  const both = async (what: string) => {
+    const outside = await read(RECIPES.step);
+    assert.equal(driver.lastBase?.base, 'domsnapshot');
+    const inPage = await read({ ...RECIPES.step, base: 'walker' });
+    assert.equal(driver.lastBase?.base, 'walker');
+    assert.deepEqual(inPage, outside, what);
+    return outside;
+  };
+  // The kept page: labels, shadow roots open and closed, a frame, covers, a hover rule, the top layer,
+  // links over two lines, a mark and a star the style draws, a secret, the focus in a shadow root.
   await page.goto(pathToFileURL(join(import.meta.dirname, 'fixtures', 'reader.html')).href);
   await page.waitForSelector('html[data-ready]');
+  await both('the kept page');
+
+  // What it has not: lists, case, columns, a picture behind a text, blends, a frame in a frame.
+  await page.setContent(`<title>More</title><style>
+      .kg::after { content: " " attr(data-unit) } .icon::before { content: "\\2605" / "Star" }
+      .up { text-transform: uppercase } .narrow { width: 90px } .two { columns: 2; width: 300px }
+      .dark { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23224466'/%3E%3C/svg%3E"); color: #fff }
+      .blend { mix-blend-mode: multiply; background: #ff0; color: #808 }
+    </style>
+    <ul><li>Apple</li><li style="list-style:square">Pear</li></ul>
+    <ol start="4"><li>Four</li><li value="9">Nine</li></ol><ol reversed><li>Two</li><li>One</li></ol>
+    <p class="up">pay now stra&szlig;e</p><p class="narrow">hello wide  world
+      of <a href="#a">things that wrap</a></p>
+    <div class="two">Lorem ipsum <a href="#b">dolor sit amet consectetur adipiscing elit sed</a> eiusmod tempor incididunt ut labore</div>
+    <p><span class="icon">Fav</span> <span class="kg" data-unit="kg">12</span></p>
+    <p class="dark">On a picture</p><p class="blend">Blend</p><p style="border-left:4px solid #c81e1e">Could not save</p>
+    <pre>a
+  b</pre><p style="transform:scale(.5);transform-origin:0 0">Small print</p>
+    <div style="display:contents">Loose <b>words</b></div><div style="visibility:hidden">gone <b style="visibility:visible">back</b></div>
+    <details open><summary>Open</summary>Inside</details><div style="content-visibility:hidden"><p>Never</p></div>
+    <select multiple size="2"><option selected>C</option><option selected>D</option></select><input type="password" value="hunter22">
+    <input type="checkbox" id="partly" aria-label="All">
+    <iframe style="width:320px;height:130px;border:7px solid #999" srcdoc="<p>In a frame</p><iframe srcdoc='<button>Deep</button>' style='width:200px;height:50px;border:0'></iframe>"></iframe>
+    <dialog><p>Sure?</p><button>Yes</button></dialog>`);
+  await page.frameLocator('iframe').frameLocator('iframe').locator('button').waitFor();
+  await page.locator('#partly').evaluate((e) => ((e as HTMLInputElement).indeterminate = true));
+  const { markup, frames } = await both('the page with the rest');
+  assert.equal(frames?.length, 2);
+  assert.ok(markup.some((l) => l.includes('data-pb-border="200,30,30"')));
+  assert.ok(markup.some((l) => l.includes('data-pb-marker="9. "')));
+  assert.ok(markup.some((l) => l.includes('data-pb-checked="mixed"')));
+  // A ref of a frame in a frame names its element there.
+  const deep = new Snapshot(await driver.snapshot({ ...RECIPES.step, base: 'walker' }));
+  const ref = queryOne(deep, 'the "Deep" Button').ref;
+  assert.match(ref, /^f\d+f\d+n\d+$/);
+  assert.equal(await (await driver.handle(ref)).textContent(), 'Deep');
+
+  // Text drawn on a canvas is read only where it is asked for.
+  await page.setContent('<canvas width="200" height="40" style="width:100px"></canvas>');
   await page.evaluate(() => {
-    const note = document.createElement('p');
-    note.style.borderLeft = '4px solid rgb(200, 30, 30)';
-    note.textContent = 'Could not save';
-    document.body.append(note);
+    const note = { text: 'Total 12', x: 20, y: 10, w: 60, h: 12 };
+    Object.defineProperty(window, Symbol.for('playblocks.canvas'), {
+      value: new WeakMap([[document.querySelector('canvas')!, [note]]]),
+    });
   });
+  for (const canvasText of [false, true]) {
+    const [outside, inPage] = [
+      await driver.snapshot(RECIPES.step, { canvasText }),
+      await driver.snapshot({ ...RECIPES.step, base: 'walker' }, { canvasText }),
+    ].map((f) => markupOf(f.html.replace(/data-pb-id="[^"]*c0"/, '')));
+    assert.deepEqual(inPage, outside);
+    assert.equal(outside.join('').includes('Total 12'), canvasText);
+  }
+});
+
+test('what a closed details holds stays out of sight after a script of the page measured it, and no read measures it', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(`<details><summary>History</summary><p>Since <button>Undo</button></p>loose words</details>
+    <div style="content-visibility:hidden"><p>Kept for later</p></div><p>After</p>`);
   const driver = new BrowserDriver(page);
-  /** Each element with a border, in the page's order (the page cannot reach into a closed root). */
-  const read = async (recipe: Recipe) =>
-    [...(await driver.snapshot(recipe)).html.matchAll(/<([a-z][\w-]*)\s([^>]*)>/g)]
-      .filter((m) => !m[2].includes('data-pb-closed='))
-      .flatMap((m) => {
-        const colour = /data-pb-border="([^"]*)"/.exec(m[2])?.[1];
-        return colour ? [`${m[1]} ${colour}`] : [];
-      });
-  const outside = await read(RECIPES.step);
-  assert.equal(driver.lastBase?.base, 'domsnapshot');
-  const inPage = await read({ ...RECIPES.step, base: 'walker' });
-  assert.equal(driver.lastBase?.base, 'walker');
-  assert.ok(outside.length > 10, outside.join());
-  assert.equal(outside.at(-1), 'p 200,30,30');
-  assert.deepEqual(inPage, outside);
+  const read = async (recipe: Recipe = RECIPES.step) => {
+    const file = await driver.snapshot(recipe);
+    const nodes = new Snapshot(file).nodes.map((n) => [n.tag, n.text, n.level]);
+    return { nodes, markup: markupOf(file.html) };
+  };
+  const first = await read();
+  assert.deepEqual(
+    first.nodes.filter(([tag]) => tag === 'button').map(([, , level]) => level),
+    ['reachable'],
+  );
+  assert.deepEqual(await read({ ...RECIPES.step, base: 'walker' }), first);
+  assert.deepEqual(await read(), first, 'the read in the page measured nothing there');
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll('p, button')) el.getBoundingClientRect();
+  });
+  assert.deepEqual(await read(), first);
+  assert.deepEqual(await read({ ...RECIPES.step, base: 'walker' }), first);
+});
+
+test('a page under print emulation is read from outside, as it would be printed', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(`<style>.paper { display: none }
+      @media print { .paper { display: block } .screen { display: none } button { width: 333px } }</style>
+    <p class="paper">Printed by Ada</p><p class="screen">Menu</p><button>Go</button>`);
+  const driver = new BrowserDriver(page);
+  const read = async () => {
+    const snap = new Snapshot(await driver.snapshot());
+    assert.equal(driver.lastBase?.base, 'domsnapshot');
+    const shown = snap.nodes.filter((n) => n.tag === 'p' && n.level === 'visible').map((n) => n.text);
+    return { shown, wide: Math.round(queryOne(snap, 'the "Go" Button').box!.w) };
+  };
+  const { wide } = await read();
+  assert.ok(wide < 100);
+  await page.emulateMedia({ media: 'print' });
+  assert.deepEqual(await read(), { shown: ['Printed by Ada'], wide: 333 });
+  await page.emulateMedia({ media: null });
+  assert.deepEqual(await read(), { shown: ['Menu'], wide });
 });
 
 test('every option chosen in a list that takes several is kept, as the page reads them', async (t) => {
@@ -313,6 +425,7 @@ test('the read holds the text as drawn and every value in full; the kept frame m
     <div id="inline"><b>a</b><b>b</b></div>
     <div id="flex" style="display:flex;gap:10px"><span>left</span><span>right</span></div>
     <div id="part">Shown <span style="display:none">hidden</span><span style="visibility:hidden">unseen</span></div>
+    <div id="size">Read <span style="display:inline-block;transform:scale(0)">flat</span> <span style="font-size:0">tiny</span></div>
     <label>Password <input id="pw" type="password"></label>
     <textarea id="long"></textarea>`);
   await page.fill('#pw', 's3cret-word');
@@ -334,6 +447,7 @@ test('the read holds the text as drawn and every value in full; the kept frame m
   assert.equal(byId('inline').text, await innerText('inline'));
   assert.equal(byId('flex').text, 'left right');
   assert.equal(byId('part').text, 'Shown');
+  assert.equal(byId('size').text, 'Read');
   // The markup keeps the page's own words.
   assert.match(file.html, />Save {3}now</);
   // A password's value: held for the step, masked in the kept frame, nowhere in what is written.
@@ -371,10 +485,9 @@ test('text that wraps reads as it is written: no space inside a word, a date or 
     breaks: '<b>one</b><br><b>two</b>',
     blocks: 'one<div></div>two<div>three</div>',
     button: '<button style="width:58px">Save-and-close</button>',
-    // A letter drawn as two, a first letter drawn apart, and text that is drawn from the right.
-    capitals: '<span style="text-transform:uppercase">stra&szlig;e-stra&szlig;e &szlig; x</span>',
-    letter: '<style>#letter::first-letter { font-size: 30px }</style>Hello there',
-    right: '<div dir="rtl">אבג abc דהו 123 זחט</div>',
+    // A line break of the page's source is a blank, on one line and at the end of a column.
+    source: '<div style="width:500px">One\n   two   three\n   <b>four</b>\n   <i>five</i></div>',
+    columns: '<div style="columns:2;column-gap:10px;width:200px;height:20px"><b>alphabet</b> betas</div>',
   };
   await page.setContent(
     `<style>.narrow { width: 60px; font: 16px monospace; margin: 4px }</style>${Object.entries(cases)

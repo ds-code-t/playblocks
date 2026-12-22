@@ -46,8 +46,9 @@ export interface GlanceFacts {
   baseline?: BaselineSide;
   /** What it is compared with, as a line says it (`since last step`). */
   since?: string;
-  /** The operation that gives what does not fit (`snap`). */
+  /** The operation that gives what does not fit (`snap`), and the one that finds one thing (`find`). */
   rest?: string;
+  find?: string;
   /** The controls: listed though nothing changed (asked for), or left out (another step follows at once). */
   controls?: 'always' | 'never';
 }
@@ -187,14 +188,62 @@ function changeLines(f: GlanceFacts, all: Change[], told: Set<SNode>): Told[] {
   return lines;
 }
 
+/** The parts that hold many of a kind, by role: what one of them is to a step, and what a line counts. */
+const ROWS = { thing: 'Row', counted: 'rows' };
+const HOLDERS: Record<string, { thing: string; counted: string }> = {
+  table: ROWS,
+  grid: ROWS,
+  treegrid: ROWS,
+  list: { thing: 'List Item', counted: 'items' },
+};
+/** The parts a page with no control names, at most. */
+const PARTS = 3;
+
 /**
- * The controls, in the page's order. While something modal lies over the page, or covers most of its
- * controls, only its own; while something covers a part of it, its own first. What only a script
- * could reach is counted.
+ * What a page with no control has to ask for instead: its tables and lists, the longest first, each
+ * with how one thing in it is found; else how much text there is.
+ */
+function heldLines(f: GlanceFacts): string[] {
+  const { now } = f;
+  const seen = now.inView('human');
+  const held = new Map<SNode, Set<SNode>>();
+  for (const n of seen) {
+    // A row counts by its cells, so a row of titles does not.
+    const row = /^(cell|gridcell|rowheader)$/.test(n.role);
+    if (!row && n.role !== 'listitem') continue;
+    const above = now.ancestors(n);
+    const one = row ? above.find((a) => a.role === 'row') : n;
+    const part = above.find((a) => HOLDERS[a.role] && (a.role === 'list') !== row);
+    if (!one || !part) continue;
+    const all = held.get(part);
+    if (all) all.add(one);
+    else held.set(part, new Set([one]));
+  }
+  const parts = [...held].filter(([, all]) => all.size > 1).sort((a, b) => b[1].size - a[1].size);
+  if (parts.length)
+    return parts.slice(0, PARTS).map(([part, all]) => {
+      const { thing, counted } = HOLDERS[part.role]!;
+      return `${lineOf(now, part, bare)} of ${all.size} ${counted} (${f.find ?? 'find'} 'the ${thing} containing "…"')`;
+    });
+  const texts = listed(now, { mode: 'human' }).length;
+  return [
+    texts
+      ? `no controls, ${texts} line${texts > 1 ? 's' : ''} of text (${f.rest ?? 'snap'})`
+      : 'nothing on it that a person can see',
+  ];
+}
+
+/**
+ * The controls, in the page's order; for a page that has none, what it holds instead. While something
+ * modal lies over the page, or covers most of its controls, only its own; while something covers a part
+ * of it, its own first. What only a script could reach is counted.
  */
 function controlLines(f: GlanceFacts, shown: Set<SNode | undefined>, max: number): string[] {
   const { now } = f;
   const all = listed(now, { mode: 'human' }).filter((n) => isControl(now, n));
+  // Told once: when it is asked for, and on a page not seen before.
+  const first = f.controls === 'always' || !f.before || !sameDocument(f.before, now);
+  const only = all.length || !first ? [] : heldLines(f);
   const overlays = overlaysOf(now);
   const on = (n: SNode) => overlays.some((o) => o === n || o.el.contains(n.el));
   const own = all.filter(on);
@@ -204,7 +253,7 @@ function controlLines(f: GlanceFacts, shown: Set<SNode | undefined>, max: number
   const tell = (closed ? own : [...own, ...rest]).filter((n) => !shown.has(n));
   const scripts = now.nodes.filter((n) => n.level === 'hidden' && isControl(now, n)).length;
   const tail = [
-    ...(closed && rest.length ? [`${rest.length} more controls behind it`] : []),
+    ...(closed && rest.length ? [`${rest.length} more control${rest.length > 1 ? 's' : ''} behind it`] : []),
     ...(scripts ? [`${scripts} control${scripts > 1 ? 's' : ''} only a script can reach`] : []),
   ];
   const room = max - (tail.length ? 1 : 0);
@@ -214,6 +263,7 @@ function controlLines(f: GlanceFacts, shown: Set<SNode | undefined>, max: number
       ? [...tell.filter((n) => n.level === 'visible'), ...tell.filter((n) => n.level !== 'visible')]
       : tell;
   return [
+    ...only.slice(0, Math.max(0, room)),
     ...cut(
       ordered.map((n) => ({ line: lineOf(now, n, bare) })),
       room,

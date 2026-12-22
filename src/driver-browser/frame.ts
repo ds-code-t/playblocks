@@ -6,7 +6,7 @@
 // window. Nothing here runs in the page, writes into it, scrolls it or asks its server.
 import type { CDPSession, Page } from '@playwright/test';
 import { crop, decodePng, encodePng, type Image } from '../select/index.ts';
-import { assetName, type Drawing, type SnapshotFile } from '../snapshot/index.ts';
+import { assetName, type Drawing } from '../snapshot/index.ts';
 import { outside } from './session.ts';
 import { shot } from './shot.ts';
 
@@ -27,8 +27,7 @@ export interface DrawnPart {
 /**
  * What a drawing needs of a capture beside its sheets: the page's address and window, the
  * attributes that may name an address (as the markup writes them) and the elements it cannot draw
- * with their boxes. A capture read from outside gives them from its tree before its markup is
- * written (`PageRead.drawn`); `drawnPartsOf` reads them from a snapshot's markup.
+ * with their boxes. A read gives them from its tree before its markup is written (`PageRead.drawn`).
  */
 export interface DrawnParts {
   url: string;
@@ -46,12 +45,6 @@ interface FrameDrawing {
 /** Assets read from a page's cache, by address, while the page lives: a page that shows them again costs nothing. */
 const read = new WeakMap<Page, Map<string, { name: string; bytes: Buffer } | null>>();
 
-const unescapeAttr = (v: string) =>
-  v
-    .replace(/&quot;/g, '"')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&');
 const CSS_URL = /url\(\s*(['"]?)([^'")]+)\1\s*\)/g;
 
 /** Every address the tree's attributes and the sheets name, made whole against the page's address. */
@@ -86,22 +79,6 @@ async function loaded(cdp: CDPSession): Promise<{ frameId: string; urls: Map<str
     frameTree: { frame: { id: string }; resources: { url: string; mimeType: string }[] };
   };
   return { frameId: frameTree.frame.id, urls: new Map(frameTree.resources.map((r) => [r.url, r.mimeType])) };
-}
-
-/** What a drawing needs of a snapshot, read from its markup. */
-export function drawnPartsOf(file: SnapshotFile, page?: Page): DrawnParts {
-  const addresses: [string, string][] = [];
-  const undrawable: DrawnPart[] = [];
-  for (const m of file.html.matchAll(/<([a-z][\w-]*) data-pb-id="([^"]+)"([^>]*)>/g)) {
-    for (const a of m[3].matchAll(/\s([\w:-]+)="([^"]*)"/g))
-      if (ADDRESS_ATTRIBUTE.test(a[1])) addresses.push([a[1], unescapeAttr(a[2])]);
-    const box = UNDRAWABLE.test(m[1]) ? /\sdata-pb-box="([^"]+)"/.exec(m[3]) : null;
-    if (box) {
-      const [x, y, w, h] = box[1].split(',').map(Number);
-      undrawable.push({ ref: m[2], x, y, w, h });
-    }
-  }
-  return { url: file.meta?.url ?? page?.url() ?? '', viewport: file.viewport, addresses, undrawable };
 }
 
 /** The parts a drawing cannot draw that show in the window. */

@@ -12,7 +12,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { shot } from '../driver-browser/index.ts';
 import { PbError, type Reach } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
@@ -60,31 +60,18 @@ export function screenDir(name: string, cwd = process.cwd()): string {
   return join(cwd, 'screens', slug(name));
 }
 
-/** The node a step's element is in the page's capture now, with the capture. */
-async function nodeNow(loc: Locator): Promise<{ snap: Snapshot; node: SNode } | undefined> {
-  const { pageFrame } = await import('./capture.ts');
-  const { snap, driver } = await pageFrame(loc.page());
-  const handle = await loc
-    .first()
-    .elementHandle({ timeout: 500 })
-    .catch(() => null);
-  const ref = handle ? await driver.refOf(handle) : undefined;
-  return ref && snap.byRef.has(ref) ? { snap, node: snap.node(ref) } : undefined;
-}
-
 /** How a message names an element: its tag, its id, and what it reads as. */
 const said = (tag: string, id: string | null | undefined, name: string) =>
   `<${tag}${id ? ` #${id}` : ''}> "${name}"`;
 
 /**
  * Called by the step runner for each element a step inside a screen acts on (keyed by how the step
- * describes it): records it, or checks it against the screen's record.
+ * describes it), as the node the step found in the frame it found it in: records it, or checks it
+ * against the screen's record. Nothing is asked of the page.
  */
-export async function screenElement(key: string, loc: Locator): Promise<void> {
+export async function screenElement(key: string, now: { snap: Snapshot; node: SNode }): Promise<void> {
   const st = active.getStore();
   if (!st || st.look === 'none') return;
-  const now = await nodeNow(loc).catch(() => undefined);
-  if (!now) return;
   const { trusted } = await import('./finder.ts');
   const opts = trusted();
   const was = st.elements[key];

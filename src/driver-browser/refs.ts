@@ -3,11 +3,10 @@
 // (`n812`, `f812n35`), so the same element has the same ref in every capture while it lives. A
 // frame's prefix is `f` and its <iframe> element's own number, after the prefix of the process that
 // holds the <iframe>; an out-of-process frame's prefix also names its process, whose ids repeat the
-// top page's. The walker numbers its refs in the page and keeps them there. A capture's refs hold
+// top page's. The reader in the page numbers its refs there and keeps them there. A capture's refs hold
 // in the main frame's document it read (`documentOf`): once the page shows another document, they
 // name nothing.
 //
-// - refOf: the ref of an element a step holds, read without writing anything into the page.
 // - publishRefs: the Workbench's in-page tools (overlay placements, pointing, recording) look refs
 //   up in the page; this hands them over, in one call per frame. Only while such a tool is open in
 //   the page (src/agent/sessions.ts, `handRefs`): a snap alone writes nothing.
@@ -164,47 +163,8 @@ export function processOf(ref: string, outOfProcess: Map<string, Frame>, main: F
 }
 
 /**
- * The ref a DOMSnapshot capture gave the element a handle points at, if that ref was in it: the
- * element's backend id read through DevTools by its path, in the session of each process the path
- * goes through.
- */
-export async function refOf(
-  page: Page,
-  handle: ElementHandle,
-  refs: Set<string>,
-  outOfProcess: Map<string, Frame> = new Map(),
-): Promise<string | undefined> {
-  const path = await pathOf(handle);
-  const top = await outside(page);
-  if (!top) return undefined;
-  let n: CdpNode | undefined = await tree(top);
-  let process = '';
-  let prefix = '';
-  // The document's first element child is <html>: paths start at the document.
-  for (let i = 0; i < path.length && n; i++) {
-    const s = path[i];
-    if (s === 's') n = els(ownRoot(n))[path[++i] as number];
-    else if (s === 'f') {
-      prefix = framePrefix(process, n.backendNodeId);
-      if (n.contentDocument) n = n.contentDocument;
-      else {
-        // Another process: its own kept session, its own ids.
-        const frame = outOfProcess.get(prefix);
-        const cdp = frame ? await outside(frame) : undefined;
-        if (!cdp) return undefined;
-        n = await tree(cdp);
-        process = prefix;
-      }
-    } else n = els(n)[s];
-  }
-  if (!n) return undefined;
-  const ref = refFor(prefix, n.backendNodeId);
-  return refs.has(ref) ? ref : undefined;
-}
-
-/**
  * Hand a DOMSnapshot capture's refs to the page, so in-page tools find elements by ref as they do
- * after a walker capture. One call per frame; closed shadow roots through the map DevTools hands
+ * after a read in the page. One call per frame; closed shadow roots through the map DevTools hands
  * over. It writes a ref map into the page's window, so it is called only while an in-page tool of
  * the Workbench is open there.
  */

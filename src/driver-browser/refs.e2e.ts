@@ -58,14 +58,13 @@ test('a row added at the top and a scroll leave every untouched element its ref;
   assert.ok(!before.byRef.has(byText(after, 'li', 'New row').ref), 'the new row has a ref of its own');
   assert.notEqual(byText(after, 'li', 'Row 20').box!.y, row.box!.y, 'the row did move');
 
-  // The ref from the first capture still acts on the same element, and reads back from it.
+  // The ref from the first capture still names the same element.
   const live = d.liveOf()!;
   assert.match(live(row.ref)!, new RegExp(`^${row.ref}@.`), 'the element, in the document the capture read');
   assert.equal(live(doomed.ref), undefined);
   const h = await d.handle(row.ref);
   assert.equal(await h.textContent(), 'Row 20');
-  assert.equal(await d.refOf(h), row.ref);
-  assert.equal(await d.refOf(await d.handle(framed.ref)), framed.ref);
+  assert.equal(await (await d.handle(framed.ref)).textContent(), 'In frame');
   await assert.rejects(d.handle(doomed.ref), /unknown ref/);
 });
 
@@ -109,10 +108,9 @@ test('a frame of another site keeps its refs, named by its <iframe>, and its ids
   assert.equal(byText(after, 'button', 'Inside').ref, inside.ref);
   assert.equal(byText(after, 'button', 'Top').ref, byText(before, 'button', 'Top').ref);
 
-  // Acting and reading back go to the frame's own process.
+  // Acting goes to the frame's own process.
   const h = await d.handle(inside.ref);
   assert.equal(await h.textContent(), 'Inside');
-  assert.equal(await d.refOf(h), inside.ref);
   assert.ok((await d.publishRefs()) > 0);
   const frame = page.frames().find((f) => f.url().endsWith('/inner'))!;
   assert.equal(
@@ -158,7 +156,6 @@ test('a ref names nothing once the page shows another document; a change of addr
   const live = d.liveOf()!;
   for (const n of second.nodes) assert.notEqual(live(n.ref), was, `${n.ref} is not the first page's button`);
   assert.equal(await (await d.handle(byText(second, 'button', 'There').ref)).textContent(), 'There');
-  assert.equal(await d.refOf((await page.$('button'))!), byText(second, 'button', 'There').ref);
 });
 
 test('input given by ref enters nothing into the page: no name on its window, no call or listener in its world, in a closed shadow root and a frame inside it too', async (t) => {

@@ -101,8 +101,38 @@ test('while something modal lies over the page, the controls are its own; what a
   });
   assert.equal(lines[1], '! new n50 dialog "Cookies" (warning) since last step');
   assert.equal(lines[2], 'n51 button "Accept"');
-  assert.match(lines[3]!, /^1 more controls behind it/);
+  assert.match(lines[3]!, /^1 more control behind it/);
   assert.equal(lines.length, 4);
+});
+
+test('a page with no control says what there is to ask for: its table and its list, else its text', () => {
+  const rows = Array.from(
+    { length: 12 },
+    (_, i) =>
+      `<tr @0,${40 + i * 20},400,20><td @0,${40 + i * 20},100,20>${1040 + i}</td><td @100,${40 + i * 20},100,20>Sent</td></tr>`,
+  ).join('');
+  const table = `<table #n20 aria-label="Orders" @0,20,400,260><tr @0,20,400,20><th @0,20,100,20>Order</th><th @100,20,100,20>State</th></tr>${rows}</table>`;
+  const list = '<ul #n40 @0,300,300,60><li @0,300,300,20>Bread</li><li @0,320,300,20>Milk</li></ul>';
+  const asked = (body: string, more: Partial<GlanceFacts> = {}) =>
+    told({ now: page(body), controls: 'always', ...more }).slice(1);
+  assert.deepEqual(asked(list + table), [
+    `n20 table "Orders" of 12 rows (find 'the Row containing "…"')`,
+    `n40 list of 2 items (find 'the List Item containing "…"')`,
+  ]);
+  // Of a finished run's page, in the operation that reads it.
+  assert.deepEqual(asked(table, { find: 'snapshot.query snap:r1.st4' }), [
+    `n20 table "Orders" of 12 rows (snapshot.query snap:r1.st4 'the Row containing "…"')`,
+  ]);
+  assert.deepEqual(asked('<h1 @0,0,300,30>Thanks</h1><p @0,40,300,20>See you soon</p>'), [
+    'no controls, 2 lines of text (snap)',
+  ]);
+  assert.deepEqual(asked(''), ['nothing on it that a person can see']);
+  // Told on a page not seen before, not again after each step on it.
+  const orders = page(table);
+  assert.equal(told({ now: orders }).length, 2);
+  assert.equal(told({ before: page(table), now: page(table + MSG('Sent')) }).length, 2);
+  // With a control on it, the controls are what it tells.
+  assert.deepEqual(asked(table + PAY), ['n7 button "Pay"']);
 });
 
 test('on another page the first line says so, and a word shouts only where its look agrees', () => {

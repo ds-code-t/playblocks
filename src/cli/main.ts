@@ -1,6 +1,7 @@
 import {
   asLines,
   type Envelope,
+  inHost,
   invoke,
   PbError,
   type Registry,
@@ -102,14 +103,16 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
     // The longest op name that matches wins ("dashboard query" is dashboard.query, not "dashboard" with
     // an argument); only a session op takes the fast path.
     const longest = man ? matchOp(words, (n) => man.has(n)) : null;
-    // `ops` is answered by a host already running here (from source or the built package): it
-    // has every module loaded, so the index costs a forward, not a registry load. No host is
-    // started for it.
-    if (longest?.name === 'ops' && !running && man && !registry && !io.env.PLAYBLOCKS_IN_HOST) {
+    // A call that needs no live session is answered by a host already running here (from source or the
+    // built package): it has every module loaded, so the call costs a forward, not a registry load. No
+    // host is started for it.
+    const findRunning = async () => {
+      if (running || !man || registry || io.env.PLAYBLOCKS_IN_HOST) return;
       const { readHost, probeHost } = await import('../agent/client.ts');
       const recorded = readHost(io.cwd);
       if (recorded && (await probeHost(recorded)) === 'ours') running = recorded;
-    }
+    };
+    if (longest?.name === 'ops') await findRunning();
     const forwardable = (name: string) => man!.get(name)?.host === 'session' || (name === 'ops' && !!running);
     const fast = longest && forwardable(longest.name) ? longest : null;
     const reg = fast ? undefined : (registry ?? (await loadRegistry(pre.words)));
@@ -151,23 +154,27 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
           else process.stderr.write(`${line}\n`);
         }
       : undefined;
-    if ((op.host === 'session' || (fast && opName === 'ops')) && !io.env.PLAYBLOCKS_IN_HOST) {
-      // Sessions live in the local session host; forward the call there (`ops` only to the one
-      // already running).
+    const live = inHost(op, input);
+    if (fast && !live) await findRunning();
+    if ((live || (fast && running)) && !io.env.PLAYBLOCKS_IN_HOST) {
+      // Sessions live in the local session host; forward the call there (one that needs no session only
+      // to the one already running).
       const bin = join(dirname(import.meta.filename), `bin${import.meta.filename.slice(-3)}`);
       const { ensureHost, forward } = await import('../agent/client.ts');
-      const host = op.host === 'session' ? await ensureHost(io.cwd, bin) : running!;
+      const host = live ? await ensureHost(io.cwd, bin) : running!;
       env = await forward(
         host,
         { op: m!.name, input, opts: { ...readOpts, surface: s.name } },
         { onProgress },
       );
     } else {
-      env = await invoke(reg!, m!.name, input, {
+      // With no host running, a session op's call that reads files alone runs here.
+      const here = reg ?? (await loadRegistry(pre.words));
+      env = await invoke(here, m!.name, input, {
         ...readOpts,
         surface: s,
         cwd: io.cwd,
-        services: { registry: reg!, surface: s, io, loadRegistry: () => loadRegistry() },
+        services: { registry: here, surface: s, io, loadRegistry: () => loadRegistry() },
         progress: onProgress,
       });
     }

@@ -24,9 +24,8 @@ export interface Recipe {
    */
   budgetMs?: number;
   /**
-   * What builds the browser tree: DevTools' DOMSnapshot, read from outside the page, unless
-   * `walker` pins the reader that runs in the page (print emulation, where DOMSnapshot still reads
-   * the screen's layout). Browsers without DevTools always use the walker.
+   * What reads a browser page: DevTools' DOMSnapshot, from outside the page, unless `walker` pins the
+   * reader that runs in the page, which a browser without DevTools always uses.
    */
   base?: 'walker';
 }

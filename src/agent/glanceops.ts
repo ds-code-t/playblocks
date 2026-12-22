@@ -94,6 +94,7 @@ function runGlance(cwd: string, ref: string, step: number | undefined, lines: nu
     flags,
     controls: 'always',
     rest: `snapshot.outline snap:${ptrOf(run)}.st${st}`,
+    find: `snapshot.query snap:${ptrOf(run)}.st${st}`,
     ...(baseline ? { baseline } : {}),
   });
 }
@@ -123,7 +124,7 @@ export const glanceOp = defineOp({
   host: 'session',
   params: {
     session: { type: 'string', desc: 'session id (default: current)' },
-    run: { type: 'string', desc: `a finished run instead of the session: ${RUN_REF}` },
+    run: { type: 'string', desc: `a finished run instead of the session: ${RUN_REF}`, files: true },
     step: {
       type: 'number',
       desc: "with --run: the step's number (default: the one that failed, else the last)",

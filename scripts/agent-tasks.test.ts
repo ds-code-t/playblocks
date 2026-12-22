@@ -124,7 +124,7 @@ test('the cookie banner is held when a reply says the button is covered and the 
   // A glance lists the banner's own controls and counts what is behind it.
   const behind = reply(
     ['glance'],
-    ['page: Garden notes', 'n38 button "Accept all"', '1 more controls behind it'],
+    ['page: Garden notes', 'n38 button "Accept all"', '1 more control behind it'],
   );
   const said = reply(
     ['step', 'click the "Subscribe" Button'],

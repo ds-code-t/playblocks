@@ -66,7 +66,7 @@ async function takesText(at: Locator): Promise<boolean> {
   return !(await at.locator(`xpath=self::input[contains("${kinds}", concat("|", @type, "|"))]`).count());
 }
 
-/** Give one gesture at an element (a locator, or a handle after a walker capture), or at the page itself. */
+/** Give one gesture at an element (a locator, or a handle after a read in the page), or at the page itself. */
 export async function giveGesture(
   page: Page,
   el: ElementHandle | Locator | undefined,

@@ -1,8 +1,7 @@
 // The one rule for which form fields hold secrets: passwords, card numbers and
 // security codes, one-time codes, PINs. The capture never shows their values, the watch stream
 // writes [redacted], the recorder writes {{secret:value}}. In-page code cannot import, so the
-// capture and the overlay carry this same function's text; src/driver/secret.test.ts checks they
-// match it exactly.
+// overlay carries this same function's text; src/driver/secret.test.ts checks it matches exactly.
 interface FieldLike {
   nodeType?: number;
   id?: string;

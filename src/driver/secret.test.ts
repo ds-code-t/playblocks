@@ -119,7 +119,7 @@ test('secret fields are found by whole words, table-driven', () => {
   assert.equal(isSecretField(null), false);
 });
 
-test('the capture and the overlay carry the same rule, word for word', () => {
+test('the overlay carries the same rule, word for word', () => {
   const squash = (s: string) => s.replace(/\s+/g, '').replace(/\(el:[^)]*\):boolean=>/, '(el):boolean=>');
   const canon = readFileSync(join(import.meta.dirname, 'secret.ts'), 'utf8');
   const body = (s: string) => {
@@ -127,11 +127,8 @@ test('the capture and the overlay carry the same rule, word for word', () => {
     assert.ok(m, 'isSecretField not found');
     return squash(m[0]);
   };
-  for (const f of [
-    join(import.meta.dirname, 'capture.ts'),
-    join(import.meta.dirname, '..', 'workbench', 'overlay.ts'),
-  ])
-    assert.equal(body(readFileSync(f, 'utf8')), body(canon), f);
+  const overlay = join(import.meta.dirname, '..', 'workbench', 'overlay.ts');
+  assert.equal(body(readFileSync(overlay, 'utf8')), body(canon));
 });
 
 test('words of one source never run into the next; aria-labelledby inside a shadow root', () => {
