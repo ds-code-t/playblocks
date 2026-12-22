@@ -33,7 +33,6 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 
 ### Free now
 
-- **5aj. A date whose last part ends in 0 is left empty (S), urgent.** Waits on: nothing. Found by pass 5ai, brought by step 5aa (`954699a`): on a page that writes a field back a moment after each key, `enter "2030-03-14" into the "Day" Date Box` (also 2000, 2020, a month and a week of 2030, a day 10 where the day comes last) leaves the field empty and the step passes, 39 of 42 tries. `beforeLast` in `src/driver-browser/dateparts.ts` waits for the field to hold still before a last 0, and a 0 typed alone into a part the page just wrote empties it; `wrong` takes the empty field for one the page has taken. Typing a last part that ends in 0 at once with its 0 mends most; an empty field counts as taken only where the field was seen to hold the whole value. A test with the page's write-back at 1 to 190 ms.
 - **6a.4 Building and finding values (M).** Waits on: nothing. Section 7: `plus` and `minus`, a place in front of a value type, `replace`.
 - **6b-1. One kind of map, and where a save goes (L).** Waits on: nothing. As `docs/review/2026-12-21-6b-design.md` says (section 13, parts 1 and 2). The 6b steps that run at once meet in `src/backbone/definitions.ts`, `src/steps/run.ts` and `bind.ts`: the second to push keeps both sides.
 - **6b-3a. `get` reads and `it` as a value (S).** Waits on: nothing. The same page, part 4. It runs beside 6b-1.

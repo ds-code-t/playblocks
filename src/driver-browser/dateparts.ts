@@ -109,6 +109,38 @@ async function pressPart(at: Locator | ElementHandle, i: number, timeout?: numbe
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
+ * Follow the numbers of a field's parts, as DevTools tells each change of one in its order, from
+ * outside: what a page undoes in the same go is told too. `whole` says whether the last number
+ * written made them all `want`, whatever was emptied since.
+ */
+async function follow({ cdp }: OutsideNode, parts: Part[], want: (number | undefined)[]) {
+  await cdp.send('DOM.enable');
+  await cdp.send('DOM.getDocument', { depth: 0 });
+  const { nodeIds } = await cdp.send('DOM.pushNodesByBackendIdsToFrontend', {
+    backendNodeIds: parts.map((p) => p.id),
+  });
+  const now = parts.map((p) => p.now);
+  const isWhole = () => now.every((n, i) => n === want[i]);
+  let whole = isWhole();
+  const changed = (e: { nodeId: number; name: string; value?: string }) => {
+    const i = e.name === 'aria-valuenow' ? nodeIds.indexOf(e.nodeId) : -1;
+    if (i < 0) return;
+    now[i] = e.value ? Number(e.value) : undefined;
+    if (e.value) whole = isWhole();
+  };
+  cdp.on('DOM.attributeModified', changed);
+  cdp.on('DOM.attributeRemoved', changed);
+  return {
+    whole: () => whole,
+    stop: () => {
+      cdp.off('DOM.attributeModified', changed);
+      cdp.off('DOM.attributeRemoved', changed);
+      void cdp.send('DOM.disable').catch(() => {});
+    },
+  };
+}
+
+/**
  * Type a value into a field made of parts, or empty it (`''`): the field is clicked, then each part
  * is typed where the keys are, moved to with Tab; of one the page draws (no `type`), each part is
  * clicked. `value` is written as the field holds it. What the
@@ -188,17 +220,8 @@ export async function typeInParts(
     }
     return now;
   };
-  /** Whether the page had written over what was typed when the last key was given. */
-  let undone = false;
-  /** Before the last key, `key`, goes into a part that has been given `typed`. */
-  const beforeLast = async (i: number, typed: string, key: string) => {
-    // A 0 empties a part the page has just written: nothing is on its way when it is typed.
-    const now = await (key === '0' && parts[i]!.min > 0 ? settled() : look());
-    undone = !!now?.some((p, k) => (k === i ? typed && p.now !== Number(typed) : p.now !== want[k]));
-  };
   /** Type a part, or empty it, waiting `pause` after each key. */
   const fill = async (i: number, pause: number) => {
-    const last = i === inOrder.at(-1);
     await goTo(i);
     if (!value) {
       // The browser's own part is emptied at once, a page's may lose a digit at a time.
@@ -210,7 +233,6 @@ export async function typeInParts(
       return;
     }
     if (parts[i]!.kind === 'ampm') {
-      await beforeLast(i, '', '');
       // Its words are the language's: a key goes through them until it is the half meant.
       for (let k = 0; k < 3 && (await partsOf(node, !type))[i]?.now !== want[i]; k++) {
         await page.keyboard.press('ArrowUp');
@@ -220,32 +242,36 @@ export async function typeInParts(
     }
     // With no zero in front: a day of 0 is none, and the page would be told that the field is empty.
     const digits = String(want[i]);
-    const end = digits.length - 1;
-    for (const keys of pause ? digits.slice(0, end) : [digits.slice(0, end)]) {
-      if (keys) await typeDigits(keys);
+    // One right after the other: a page that writes the part in between makes the next digit its
+    // first, and a 0 there empties it.
+    for (const keys of pause ? digits : [digits]) {
+      await typeDigits(keys);
       await sleep(pause);
     }
-    if (last) await beforeLast(i, digits.slice(0, end), digits[end]!);
-    await typeDigits(digits[end]!);
-    await sleep(pause);
   };
   /** The first part that holds something else than was typed into it, and what it holds. */
   const wrong = async () => {
     const after = await settled();
+    if (!after) return undefined;
     // A page that had the value whole and takes the field away, or empties it, has taken it.
-    if (!after || (!undone && after.every((p) => p.now === undefined))) return undefined;
+    if (followed?.whole() && after.every((p) => p.now === undefined)) return undefined;
     return after.find((p, k) => p.now !== want[k]);
   };
-  for (const i of inOrder) await fill(i, 0);
-  if (!(await wrong())) return;
-  // The page undid it: once more, as a person types who sees that.
-  await (at as Locator).click({ timeout });
-  for (const i of inOrder) await fill(i, SETTLES);
-  const left = await wrong();
-  if (left)
-    throw new PbError(
-      'E_STATE',
-      `the field ${value ? `did not take "${value}"` : 'was not emptied'}: its ${left.kind} is ${left.now ?? 'empty'}`,
-      { possibleCause: 'this may be because the page changes the field while it is typed' },
-    );
+  const followed = value ? await follow(node, parts, want) : undefined;
+  try {
+    for (const i of inOrder) await fill(i, 0);
+    if (!(await wrong())) return;
+    // The page undid it: once more, as a person types who sees that.
+    await (at as Locator).click({ timeout });
+    for (const i of inOrder) await fill(i, SETTLES);
+    const left = await wrong();
+    if (left)
+      throw new PbError(
+        'E_STATE',
+        `the field ${value ? `did not take "${value}"` : 'was not emptied'}: its ${left.kind} is ${left.now ?? 'empty'}`,
+        { possibleCause: 'this may be because the page changes the field while it is typed' },
+      );
+  } finally {
+    followed?.stop();
+  }
 }

@@ -12,13 +12,31 @@ import { runSentence } from './run.ts';
 const PAGE = `<!doctype html><style>[role=group] { display: inline-flex; border: 1px solid; padding: 4px }</style>
 <h1>Trip</h1><div id="fields"></div><p id="said"></p><script>
 const PARTS = { month: [1, 12, 'MM'], day: [1, 31, 'DD'], year: [0, 9999, 'YYYY'], yy: [0, 99, 'YY'], hour: [1, 12, 'hh'], minute: [0, 59, 'mm'], half: [0, 1, 'aa'] };
-const told = {};
-function field(label, kinds, { off, keeps } = {}) {
+const told = {}, taken = [];
+function field(label, kinds, { off, keeps, late, takes, slips } = {}) {
   const group = document.createElement('div');
   group.setAttribute('role', 'group');
   group.setAttribute('aria-labelledby', 'l-' + label);
+  // One that keeps the date as one value, none while a part is missing, and writes it back \`late\` ms after each key.
+  let whole = false;
+  const store = () => {
+    const held = drawn.map((p) => p.getAttribute('aria-valuenow'));
+    const [was, now] = [whole, held.every(Boolean)];
+    whole = now;
+    if (was || now) setTimeout(() => drawn.forEach((p, i) => p.write(now ? held[i] : null)), late);
+  };
+  // One that puts a whole date on a list and empties itself, in one go or \`takes\` ms later.
+  const list = () => {
+    const held = drawn.map((p) => p.getAttribute('aria-valuenow'));
+    if (!held.every(Boolean) || held[2] < 1000) return;
+    taken.push(held.join(' '));
+    const empty = () => drawn.forEach((p) => p.write(null));
+    if (takes) setTimeout(empty, takes);
+    else empty();
+  };
   const drawn = kinds.map((kind, i) => {
-    const [min, max, empty] = PARTS[kind];
+    const [least, max, empty] = PARTS[kind];
+    const min = late ? 1 : least;
     const part = document.createElement('span');
     const say = (n) => {
       if (n === undefined) part.removeAttribute('aria-valuenow');
@@ -31,6 +49,11 @@ function field(label, kinds, { off, keeps } = {}) {
       part.setAttribute(k, v);
     part.textContent = empty;
     let typed = '';
+    part.write = (n) => {
+      if (part.getAttribute('aria-valuenow') === n) return;
+      typed = '';
+      say(n ?? undefined);
+    };
     part.onfocus = () => { typed = ''; };
     part.onkeydown = (e) => {
       const now = part.getAttribute('aria-valuenow');
@@ -43,6 +66,14 @@ function field(label, kinds, { off, keeps } = {}) {
       if (!/^\\d$/.test(e.key) || kind === 'half') return;
       typed = +(typed + e.key) > max ? e.key : typed + e.key;
       if (+typed >= min) say(keeps === kind ? 1 : +typed);
+      else if (late) say();
+      if (late) store();
+      // The part forgets once what was typed into it, so that the next digit is its first.
+      if (slips && typed === '203') {
+        slips = false;
+        typed = '';
+      }
+      if (takes !== undefined) list();
       if (typed.length === String(max).length || typed * 10 > max) drawn[i + 1]?.focus();
     };
     return part;
@@ -58,6 +89,9 @@ field('Geburt', ['day', 'month', 'year']);
 field('Card', ['month', 'yy']);
 field('Alarm', ['hour', 'minute', 'half']);
 field('Meeting', ['month', 'day', 'year', 'hour', 'minute', 'half']);
+for (const late of [1, 3, 8, 45, 190]) field('Back ' + late, ['month', 'day', 'year'], { late });
+field('Slips', ['month', 'day', 'year'], { late: 5, slips: true });
+for (const takes of [0, 60]) field('List ' + takes, ['month', 'day', 'year'], { takes });
 field('Locked', ['month', 'day', 'year'], { off: true });
 field('Fixed', ['month', 'day', 'year'], { keeps: 'day' });
 field('Stay', ['month', 'day', 'year', 'month', 'day', 'year']);
@@ -93,6 +127,25 @@ for (const how of ['page', 'session'] as const)
     ] as const) {
       await run(line);
       assert.equal(await told(label), held, line);
+    }
+    // Written back a moment after each key: a 0 typed alone empties its part, and the page then the rest.
+    for (const late of [1, 3, 8, 45, 190])
+      for (const [date, held] of [
+        ['2030-10-20', '10 20 2030'],
+        ['2000-03-10', '3 10 2000'],
+      ]) {
+        await run(`enter "${date}" into the "Back ${late}" Date Box`);
+        await page.waitForTimeout(300);
+        assert.equal(await told(`Back ${late}`), held, `${date}, written back after ${late} ms`);
+      }
+    // Emptied by the page while the year was not whole: that is no taking, so it is typed again.
+    await run('enter "2030-10-20" into the "Slips" Date Box');
+    assert.equal(await told('Slips'), '10 20 2030');
+    // Taken, and typed once.
+    for (const takes of [0, 60]) {
+      await run(`enter "2027-03-14" into the "List ${takes}" Date Box`);
+      assert.equal(await told(`List ${takes}`), '- - -');
+      assert.deepEqual(await page.evaluate('taken.splice(0)'), ['3 14 2027'], `emptied after ${takes} ms`);
     }
     await run('ensure the "Start" Date Box is "2028-10-20"');
     await run('ensure the "Alarm" Textbox is "21:30"');

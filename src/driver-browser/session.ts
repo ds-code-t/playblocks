@@ -7,7 +7,7 @@ import type { CDPSession, Frame, Page } from '@playwright/test';
 import { type KeptSessions, keptSessions } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 
-type Lane = 'reads' | 'screencast' | 'bell' | 'screen' | 'worlds';
+type Lane = 'reads' | 'screencast' | 'bell' | 'screen' | 'worlds' | 'parts';
 const lanes = new Map<Lane, KeptSessions>();
 
 /**
@@ -15,8 +15,8 @@ const lanes = new Map<Lane, KeptSessions>();
  * has none (Firefox, WebKit) and for a frame in its page's process (the page's session reads it).
  * `lane` keeps another session for what must not share one with the reads, which leave nothing
  * switched on: a stream (the live picture's screencast, the bell's small pictures, the failure
- * recording's screen) and the list of the page's script worlds (`held.ts`). It is kept and never
- * closed either.
+ * recording's screen), the list of the page's script worlds (`held.ts`) and the numbers of a date
+ * field's parts while it is typed into (`dateparts.ts`). It is kept and never closed either.
  */
 export function outside(target: Page | Frame, lane: Lane = 'reads'): Promise<CDPSession | undefined> {
   let sessions = lanes.get(lane);
@@ -28,9 +28,9 @@ export function outside(target: Page | Frame, lane: Lane = 'reads'): Promise<CDP
  * The kept session of a page, or of a frame of another process (the page's own where the frame
  * shares its process), for a read or an input that needs DevTools; refused where a browser has none.
  */
-export async function kept(target: Page | Frame, what: string): Promise<CDPSession> {
+export async function kept(target: Page | Frame, what: string, lane?: Lane): Promise<CDPSession> {
   const page = 'context' in target ? target : target.page();
-  const s = (target !== page ? await outside(target) : undefined) ?? (await outside(page));
+  const s = (target !== page ? await outside(target, lane) : undefined) ?? (await outside(page, lane));
   if (!s) throw new PbError('E_UNSUPPORTED', `${what} needs a Chromium browser`);
   return s;
 }

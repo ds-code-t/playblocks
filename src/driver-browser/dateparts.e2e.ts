@@ -2,8 +2,10 @@
 // order the browser's language gives the parts, by ref as an agent acts and by locator as a step does;
 // and what holds on a page that writes such a field itself.
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
+import { filesLeft, tempDir } from '../../scripts/testkit.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { BrowserDriver } from './index.ts';
 
@@ -75,10 +77,10 @@ test('what a page writes into a field while its value is typed is not taken for 
   });
   t.after(() => browser.close());
   /** Type into a field the page handles as `js` says; `held` is what it holds a while after. */
-  const on = async (js: string, value = '2025-06-07') => {
+  const on = async (js: string, value = '2025-06-07', type = 'date') => {
     const page = await browser.newPage();
     t.after(() => page.close());
-    await page.setContent(`<label>Day <input id="day" type="date" value="${value}"></label>
+    await page.setContent(`<label>Day <input id="day" type="${type}" value="${value}"></label>
       <script>const taken = []; ${js}</script>`);
     const driver = new BrowserDriver(page);
     const ref = /<input[^>]*data-pb-id="([^"]*)"/.exec((await driver.snapshot()).html)?.[1] ?? '';
@@ -110,6 +112,36 @@ test('what a page writes into a field while its value is typed is not taken for 
       assert.equal(await slow.held(), day, `written back after ${late} ms`);
     }
   }
+
+  // A last part that ends in 0: typed alone into a part the page has just written, the 0 empties it,
+  // and the page writes the empty field back.
+  const store = (late: number) => `day.oninput = () => {
+    const was = day.value; setTimeout(() => { day.value = was; }, ${late});
+  };`;
+  for (const [type, had, value] of [
+    ['date', '2025-06-07', '2030-03-14'],
+    ['month', '2025-06', '2030-10'],
+    ['week', '2025-W06', '2020-W20'],
+  ] as const)
+    for (const late of [1, 8, 45, 190])
+      for (const from of ['', had]) {
+        const back = await on(store(late), from, type);
+        await back.type(value);
+        assert.equal(await back.held(), value, `over "${from}", written back after ${late} ms`);
+        await back.page.close();
+      }
+
+  // One that goes on to the next field once the date is whole: every digit is in by then.
+  const next = await on(`const next = document.body.appendChild(document.createElement('input'));
+    day.oninput = () => { if (day.value > '1900') setTimeout(() => next.focus(), 80); };`);
+  await next.type('2030-03-14');
+  assert.equal(await next.held(), '2030-03-14');
+  assert.equal(await next.page.evaluate('next.value'), '');
+
+  // The year typed over makes the 29th of February no day, so the page empties the field: that it was
+  // whole before the last keys is not that the page took it.
+  const leap = await on(store(3));
+  await assert.rejects(leap.type('2000-02-29'), /did not take "2000-02-29": its month is empty/);
 
   // One that writes over the year before its last 0, which then empties it, and empties the rest.
   const wiped = await on(`let once = true; day.oninput = () => {
@@ -151,4 +183,28 @@ test('what a page writes into a field while its value is typed is not taken for 
     await gone.type('2027-03-14');
     assert.equal(await gone.page.locator('#day').count(), 0, js);
   }
+});
+
+test('a masked date is told in no call of Playwright', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  // Taken and emptied, so that the field is asked what the last key left in it too.
+  await page.setContent(`<label>Born <input id="day" type="date"></label>
+    <script>day.oninput = () => { if (day.value > '1900') day.value = ''; };</script>`);
+  const driver = new BrowserDriver(page);
+  const ref = /<input[^>]*data-pb-id="([^"]*)"/.exec((await driver.snapshot()).html)?.[1] ?? '';
+  const dir = tempDir(t, 'pb-dateparts-');
+  await context.tracing.start();
+  await driver.act(ref, { text: '1987-03-10', how: 'replace', untold: true });
+  await context.tracing.stop({ path: join(dir, 'trace.zip') });
+  const told = filesLeft(dir)
+    .map(([, text]) => text)
+    .join('\n');
+  assert.match(told, /isEditable/, 'the trace tells the calls');
+  assert.doesNotMatch(told, /1987/);
 });

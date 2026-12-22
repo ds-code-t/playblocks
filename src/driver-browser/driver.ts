@@ -827,6 +827,7 @@ export class BrowserDriver implements Driver {
     const cdp = await kept(
       processOf(ref, this.#frames, this.page.mainFrame()),
       'reading the parts of a field',
+      'parts',
     );
     return { cdp, backendNodeId };
   }
