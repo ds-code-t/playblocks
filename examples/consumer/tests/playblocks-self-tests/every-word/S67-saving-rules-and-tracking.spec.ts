@@ -114,14 +114,7 @@ test('the levels of those lines are in the record', async () => {
   expect(lines().some((l) => l.includes('the smallest detail') && l.includes('"trace"'))).toBe(true);
 });
 
-// Each of these fails today: it does nothing and passes, or finds nothing (docs/open-items.md, "Bugs").
-test.fail('a save of several things named in the plural keeps each of them', async ({ page }) => {
-  await page.setContent('<table><tr><td>Ada</td><td>Bo</td></tr></table>');
-  await pb('save the Cells keeping text only as "names"', { timeout: 1000 });
-  expect(resolve('{{$all(names)}}')).toEqual(['Ada', 'Bo']);
-});
-
-test.fail('for every Data Row: the steps run once for each', async ({ page }) => {
+test('for every Data Row: the steps run once for each', async ({ page }) => {
   void page;
   data.set('orders', [{ id: 'O-1' }, { id: 'O-2' }]);
   let passes = 0;
@@ -129,6 +122,13 @@ test.fail('for every Data Row: the steps run once for each', async ({ page }) =>
     passes++;
   });
   expect(passes).toBe(2);
+});
+
+// Each of these fails today: it does nothing and passes, or finds nothing (docs/open-items.md, "Bugs").
+test.fail('a save of several things named in the plural keeps each of them', async ({ page }) => {
+  await page.setContent('<table><tr><td>Ada</td><td>Bo</td></tr></table>');
+  await pb('save the Cells keeping text only as "names"', { timeout: 1000 });
+  expect(resolve('{{$all(names)}}')).toEqual(['Ada', 'Bo']);
 });
 
 test.fail('every Thing in a list handed to the step', async ({ page }) => {

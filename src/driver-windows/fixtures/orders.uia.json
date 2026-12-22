@@ -1,0 +1,324 @@
+{
+ "type": "Window",
+ "runtimeId": "7.27",
+ "name": "Orders",
+ "rect": [
+  0,
+  0,
+  800,
+  600
+ ],
+ "children": [
+  {
+   "type": "TitleBar",
+   "runtimeId": "7.2",
+   "name": "Orders",
+   "rect": [
+    0,
+    0,
+    800,
+    30
+   ],
+   "children": [
+    {
+     "type": "Button",
+     "runtimeId": "7.1",
+     "name": "Close",
+     "rect": [
+      770,
+      0,
+      30,
+      30
+     ],
+     "automationId": "Close"
+    }
+   ]
+  },
+  {
+   "type": "Edit",
+   "runtimeId": "7.3",
+   "name": "Name",
+   "rect": [
+    20,
+    40,
+    200,
+    24
+   ],
+   "value": "Ada",
+   "automationId": "NameBox"
+  },
+  {
+   "type": "Edit",
+   "runtimeId": "7.4",
+   "name": "Due",
+   "rect": [
+    20,
+    70,
+    200,
+    24
+   ],
+   "value": "2026-03-01",
+   "automationId": "DueBox"
+  },
+  {
+   "type": "Edit",
+   "runtimeId": "7.5",
+   "name": "Note",
+   "rect": [
+    20,
+    100,
+    200,
+    24
+   ],
+   "value": "",
+   "automationId": "NoteBox"
+  },
+  {
+   "type": "CheckBox",
+   "runtimeId": "7.6",
+   "name": "Paid",
+   "rect": [
+    20,
+    130,
+    100,
+    20
+   ],
+   "toggle": "On",
+   "automationId": "PaidBox"
+  },
+  {
+   "type": "CheckBox",
+   "runtimeId": "7.7",
+   "name": "Sent",
+   "rect": [
+    130,
+    130,
+    100,
+    20
+   ],
+   "toggle": "Off",
+   "automationId": "SentBox"
+  },
+  {
+   "type": "Button",
+   "runtimeId": "7.8",
+   "name": "Save",
+   "rect": [
+    20,
+    160,
+    80,
+    24
+   ],
+   "automationId": "btnSaveOrder"
+  },
+  {
+   "type": "Button",
+   "runtimeId": "7.9",
+   "name": "Cancel",
+   "rect": [
+    110,
+    160,
+    80,
+    24
+   ],
+   "automationId": "btnCancel"
+  },
+  {
+   "type": "Text",
+   "runtimeId": "7.10",
+   "name": "Total 12.50",
+   "rect": [
+    20,
+    200,
+    120,
+    20
+   ]
+  },
+  {
+   "type": "Group",
+   "runtimeId": "7.13",
+   "name": "Lines",
+   "rect": [
+    20,
+    240,
+    400,
+    100
+   ],
+   "children": [
+    {
+     "type": "Button",
+     "runtimeId": "7.11",
+     "name": "Edit",
+     "rect": [
+      30,
+      250,
+      60,
+      24
+     ]
+    },
+    {
+     "type": "Button",
+     "runtimeId": "7.12",
+     "name": "Remove",
+     "rect": [
+      100,
+      250,
+      60,
+      24
+     ]
+    }
+   ]
+  },
+  {
+   "type": "Table",
+   "runtimeId": "7.26",
+   "name": "Orders",
+   "rect": [
+    20,
+    360,
+    500,
+    120
+   ],
+   "children": [
+    {
+     "type": "Row",
+     "runtimeId": "7.17",
+     "name": "Row 1",
+     "rect": [
+      20,
+      360,
+      500,
+      30
+     ],
+     "children": [
+      {
+       "type": "Cell",
+       "runtimeId": "7.14",
+       "name": "Bread",
+       "rect": [
+        20,
+        360,
+        100,
+        30
+       ]
+      },
+      {
+       "type": "Cell",
+       "runtimeId": "7.15",
+       "name": "3",
+       "rect": [
+        120,
+        360,
+        100,
+        30
+       ]
+      },
+      {
+       "type": "Button",
+       "runtimeId": "7.16",
+       "name": "Open",
+       "rect": [
+        240,
+        360,
+        60,
+        24
+       ]
+      }
+     ]
+    },
+    {
+     "type": "Row",
+     "runtimeId": "7.21",
+     "name": "Row 2",
+     "rect": [
+      20,
+      390,
+      500,
+      30
+     ],
+     "children": [
+      {
+       "type": "Cell",
+       "runtimeId": "7.18",
+       "name": "Milk",
+       "rect": [
+        20,
+        390,
+        100,
+        30
+       ]
+      },
+      {
+       "type": "Cell",
+       "runtimeId": "7.19",
+       "name": "5",
+       "rect": [
+        120,
+        390,
+        100,
+        30
+       ]
+      },
+      {
+       "type": "Button",
+       "runtimeId": "7.20",
+       "name": "Open",
+       "rect": [
+        240,
+        390,
+        60,
+        24
+       ]
+      }
+     ]
+    },
+    {
+     "type": "Row",
+     "runtimeId": "7.25",
+     "name": "Row 3",
+     "rect": [
+      20,
+      420,
+      500,
+      30
+     ],
+     "children": [
+      {
+       "type": "Cell",
+       "runtimeId": "7.22",
+       "name": "Eggs",
+       "rect": [
+        20,
+        420,
+        100,
+        30
+       ]
+      },
+      {
+       "type": "Cell",
+       "runtimeId": "7.23",
+       "name": "12",
+       "rect": [
+        120,
+        420,
+        100,
+        30
+       ]
+      },
+      {
+       "type": "Button",
+       "runtimeId": "7.24",
+       "name": "Open",
+       "rect": [
+        240,
+        420,
+        60,
+        24
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

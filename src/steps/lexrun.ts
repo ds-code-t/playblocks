@@ -11,6 +11,7 @@ import {
   Evaluator,
   foundNothing,
   isNotComparable,
+  type Operand,
   type Value,
   withData,
 } from '../lexicon/index.ts';
@@ -21,9 +22,10 @@ import { currentSettings } from '../settings/index.ts';
 import { byIdFrom, type Query, query, type Snapshot, type SNode, thingQuery } from '../snapshot/index.ts';
 import { hasReference, isReference, lazyValue, resolve, truthy } from '../template/index.ts';
 import { profilesInForce } from './core.ts';
+import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { said, type StepAction } from './grammar.ts';
-import { seenOf } from './seen.ts';
+import { lookOf, seenOf } from './seen.ts';
 
 /** An element of the page, as the frame it was found in has it. */
 export interface PageNode {
@@ -346,7 +348,7 @@ export function stepEvaluator(
  * A check in the grammar's words, asked again until it holds or the time is up: the elements it found
  * holding, or its failure.
  */
-export async function lexCheck(
+async function lexCheck(
   a: StepAction,
   ev: Evaluator<PageNode | DataNode>,
   end: number,
@@ -389,5 +391,146 @@ export async function lexCheck(
           }
         : undefined,
     ),
+  };
+}
+
+/** What a line the evaluator reads needs of where it runs: a page or an app. */
+export interface LexPlace {
+  ev: Evaluator<PageNode | DataNode>;
+  /** How a value is kept and said there, and how long a phrase waits. */
+  kit: DoKit;
+  /** Run the phrase on one element found, as `it`; after it, `it` is that element. */
+  on(a: StepAction, found: PageNode): Promise<unknown>;
+  /** Drag one element found to another. */
+  drag(a: StepAction, from: PageNode, to: PageNode): Promise<unknown>;
+  /** What a check found holding: `it` and `them` for the phrase after. */
+  them(found: PageNode[]): unknown;
+  /** The phrase names nothing to act on (`click no Button`): nothing is done, and the log says so. */
+  idle(why: 'no' | 'not' | 'empty'): void;
+}
+
+/** The words whose value the evaluator reads: a save, a log at any level, a get, a return. */
+const readsValue = (a: StepAction): boolean =>
+  a.level !== undefined || a.word === 'save' || a.word === 'get' || a.word === 'return';
+
+const pause = () => new Promise((ok) => setTimeout(ok, 200));
+
+/**
+ * What an operand reads to: one value, or a list where it names several. An element read as itself
+ * gives what a person reads of it. One thing it names that is not there is waited for, then the
+ * phrase fails: nothing is never kept or said as if it had been read.
+ */
+async function lexRead(a: StepAction, q: Operand, p: LexPlace, end: number): Promise<unknown> {
+  // How many there are is one value, of a set too.
+  const many =
+    (q.kind === 'of' && !q.first) ||
+    (q.kind === 'thing' && q.vtype !== 'count' && (q.plural || q.quant === 'every'));
+  let items = await p.ev.set(q);
+  if (q.kind === 'thing' && !many && !q.quant && !q.count) {
+    while (!items.length && Date.now() < end) {
+      await pause();
+      items = await p.ev.set(q);
+    }
+    if (!items.length) throw nothingFound(a);
+  }
+  const values = items.map((x) =>
+    'value' in x ? x.value : x.node instanceof DataNode ? x.node.value : lookOf(x.node.node).text,
+  );
+  return many ? values : values[0];
+}
+
+/** Nothing a phrase names is there. */
+function nothingFound(a: StepAction, what = 'nothing was found'): PbError {
+  return new PbError('E_NOT_FOUND', `${said(a)}: ${what}`, {
+    possibleCause: 'this may be because nothing there matches the description yet',
+  });
+}
+
+/**
+ * A phrase the evaluator reads, run one way on a page and in an app: a check tallies its members
+ * (every, any, no, the empty set), looked at again until it holds or the time is up; a save, a log,
+ * a get or a return reads its value; an action finds its members and runs on each, as `it`.
+ */
+export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
+  const lx = a.lex!;
+  const end = Date.now() + p.kit.timeout;
+  if (lx.check) {
+    const r = await lexCheck(a, p.ev, end).catch((e) => {
+      // A value that is not of the type it is compared as fails the check, as its mode word says.
+      if (isNotComparable(e)) return { found: [], failed: e as PbError };
+      throw e;
+    });
+    if (r.failed) {
+      if (p.kit.failSoftly(a, r.failed)) return false;
+      throw r.failed;
+    }
+    if (r.found.length) await p.them(r.found);
+    return true;
+  }
+  if (readsValue(a)) {
+    const v = await lexRead(a, lx.query!, p, end);
+    if (a.word === 'save') {
+      // Kept as the phrase before's value is: the save's own rules (its name, its place, its marks).
+      const kit: DoKit = Object.create(p.kit, { it: { value: () => v } });
+      return doerOf(a)!({ ...a, lex: undefined, fromIt: true }, kit);
+    }
+    if (a.level !== undefined) {
+      const msg = typeof v === 'string' ? v : JSON.stringify(v);
+      p.kit.say(a.level, msg);
+      if (a.level === 'error') throw new PbError('E_ASSERT', msg);
+    }
+    return v;
+  }
+  // An action waits for its members to appear, as Playwright's actions do.
+  const members = async (q: Operand) => {
+    let t = await p.ev.targets(q);
+    while (!t.items.length && !t.noAction && Date.now() < end) {
+      await pause();
+      t = await p.ev.targets(q);
+    }
+    return t;
+  };
+  const elements = (items: Awaited<ReturnType<typeof members>>['items']): PageNode[] =>
+    items.map((x) => {
+      if (!('node' in x) || x.node instanceof DataNode)
+        throw new PbError('E_INPUT', `${said(a)}: a value cannot be acted on`);
+      return x.node as PageNode;
+    });
+  const from = await members(lx.query!);
+  const to = lx.to && (await members(lx.to));
+  const none = from.noAction ?? to?.noAction;
+  if (none) return void p.idle(none);
+  if (!from.items.length) throw nothingFound(a, to ? 'nothing to drag was found' : undefined);
+  if (to && !to.items.length) throw nothingFound(a, 'no destination was found');
+  let r: unknown;
+  if (to) {
+    // Each member of the object is dragged to the destination; a quantified destination (`to every
+    // Panel`) takes each one in turn (the one quantified slot rule keeps the other side to one
+    // element), a plain one its first match.
+    const each = lx.to!.kind === 'thing' && lx.to!.quant !== undefined;
+    for (const s of elements(from.items))
+      for (const d of elements(each ? to.items : to.items.slice(0, 1))) await p.drag(a, s, d);
+    return undefined;
+  }
+  for (const n of elements(from.items)) r = await p.on({ ...a, lex: undefined, target: { it: true } }, n);
+  return r;
+}
+
+/**
+ * The members of a set a loop goes through, as the evaluator reads them for an action: elements,
+ * or values read out of data. A count in the set says how many the loop takes; a wrapping word
+ * (every, any, no) is the loop's own word, and the loop handles it.
+ */
+export async function lexMembers(
+  q: Operand,
+  ev: Evaluator<PageNode | DataNode>,
+): Promise<{ values: unknown[] } | { nodes: PageNode[] } | undefined> {
+  if (q.kind !== 'thing') return undefined;
+  const all = { ...q, quant: undefined };
+  const found = q.count ? (await ev.targets(all)).items : await ev.set(all);
+  if (found.some((x) => 'node' in x && x.node instanceof DataNode))
+    return { values: found.map((x) => ('node' in x ? (x.node as DataNode).value : x.value)) };
+  return {
+    nodes: found.flatMap((x) => ('node' in x && !(x.node instanceof DataNode) ? [x.node as PageNode] : [])),
   };
 }

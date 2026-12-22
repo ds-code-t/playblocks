@@ -110,3 +110,18 @@ export function lookOf(n: SNode, value = n.value): Look {
     text: (field ? (value ?? '') : n.role === 'text' ? n.text || n.name : n.name || n.text).trim(),
   };
 }
+
+/** What an element shows now, kept as a plain copy: its tag, text, value, whether it is ticked, and its attributes. */
+export function copyOf(snap: Snapshot, n: SNode): Record<string, unknown> {
+  const attributes: Record<string, string> = {};
+  for (const at of [...n.el.attributes]) if (!at.name.startsWith('data-pb-')) attributes[at.name] = at.value;
+  const holds = n.el.matches('input, textarea, select, button, option, output, data');
+  const ticks = /^(checkbox|radio)$/.test(n.el.getAttribute('type') ?? '') && n.tag === 'input';
+  return {
+    tag: n.tag,
+    text: seenOf(snap, n).text,
+    ...(holds ? { value: snap.heldValue(n) ?? n.el.getAttribute('value') ?? '' } : {}),
+    ...(ticks ? { checked: n.states.includes('checked') } : {}),
+    attributes,
+  };
+}

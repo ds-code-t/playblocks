@@ -35,7 +35,6 @@ import {
   step,
   writeMatches,
   EndSignal,
-  namedElement,
   holdDefinitions,
   scopeDefinition,
   runInScope,
@@ -49,7 +48,6 @@ import {
   variantName,
   categoryWord,
   setActiveBranch,
-  thingReader,
   treeList,
   treeValue,
 } from '../element-types/index.ts';
@@ -78,7 +76,6 @@ import {
   NAME_NOISE,
   useNameLists,
 } from '../snapshot/index.ts';
-import { writeNode } from '../backbone/index.ts';
 import { type Account, counted, openSession, own } from '../own/index.ts';
 import { editDistance, highest, type Level, mayRun, PbError, reaches } from '../registry/index.ts';
 import { APP_NEEDS, browserNeeds } from './levels.ts';
@@ -141,7 +138,7 @@ import {
 import { inScreen, screenElement } from './screen.ts';
 import { newMoment, pageFrame } from './capture.ts';
 import { pageSurface } from './pageadapter.ts';
-import { inWindow, seenOf } from './seen.ts';
+import { copyOf, inWindow } from './seen.ts';
 import { type DoKit, doerOf, type TestSide } from './doers.ts';
 import './checks.ts';
 import './outcomeverbs.ts';
@@ -172,20 +169,19 @@ import {
   closeApp,
   findApp,
   focusedApp,
-  newAppState,
   openApp,
   switchApp,
   unfocusApps,
 } from './apps.ts';
 import { type BrowserDriver, engineIn, shot, windowOf } from '../driver-browser/index.ts';
-import type { DriverHost, DriverState } from './finder.ts';
-import { phraseOnDriver } from './ondriver.ts';
-import { holds, type LoopSide, runPlan } from './loop.ts';
-import { maskCover } from './maskshot.ts';
+import { type DriverHost, type DriverState, HeldNode, looksAnywhere } from './finder.ts';
+import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondriver.ts';
+import { doesNotHold, holds, type LoopSide, runPlan } from './loop.ts';
+import { keptWindow, maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { maskLine, textReadAs, valueReadAs } from './readas.ts';
 import { tagWay } from './tags.ts';
-import { carriesTag, profilesInForce, stepEngine, verbRead } from './core.ts';
+import { carriesTag, profilesInForce, verbRead } from './core.ts';
 import { changesSince, entryMatches, lastBlockStart, noteBlockStart, recordChanges } from './tense.ts';
 import { type ChangeEntry, IsolatedWorld } from '../watch/index.ts';
 import {
@@ -219,25 +215,33 @@ import {
   type WheneverRow,
 } from './grammar.ts';
 import { WHENEVER_ON } from './whenon.ts';
-import { allActions, namedThing, readQuery, readsDataValues } from './bind.ts';
+import { allActions, readQuery, readsDataValues } from './bind.ts';
 import {
   convert,
   coreOverrides,
-  DataNode,
   dateOf,
   plainOf,
   type Operand as LexOperand,
-  type Thing as LexThing,
   compare,
-  isNotComparable,
   BLANKS,
   useBlanks,
   useLocale,
   useProfilesInForce,
 } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
-import { lexCheck, type PageNode, stepEvaluator } from './lexrun.ts';
-import { findNamedLocator, nameLocator } from './named.ts';
+import { contextsOf } from './contexts.ts';
+import { lexMembers, lexPhrase, type LexPlace, type PageNode, stepEvaluator } from './lexrun.ts';
+import { type ListPlace, overList, waitedFor, waitShown } from './lists.ts';
+import { actedOnWords, nameFound } from './nameas.ts';
+import {
+  findNamedLocator,
+  namedInApp,
+  namedTarget,
+  nameLocator,
+  nameNode,
+  readTarget,
+  typeNamed,
+} from './named.ts';
 import { isMany } from './tally.ts';
 
 import {
@@ -443,7 +447,8 @@ async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<voi
   if (!/Timeout \d+ms exceeded|timed out/i.test(e.message) || /The composite:/.test(e.message)) return;
   const t = a.target;
   const page = ctx.page ?? currentPage();
-  if (!t || 'it' in t || listOf(t) || !page || typeof page.evaluate !== 'function') return;
+  if (runsInApp(a, ctx) || !t || 'it' in t || listOf(t) || !page || typeof page.evaluate !== 'function')
+    return;
   try {
     const { snap } = await pageFrame(page);
     const hit = query(snap, thingQuery(t as Description), { mode: 'full' })[0];
@@ -539,12 +544,30 @@ async function runPasskey(a: StepAction, ctx: RunCtx): Promise<unknown> {
 
 // ---------- repeat for every / any ----------
 
-/** The element the current item of a "repeat for ...:" with a colon scopes element queries to. */
-const eachRoot = new AsyncLocalStorage<{ page: Page; loc: Locator; scope?: Query } | undefined>();
+/**
+ * The place a loop's member, or what a line ending with a colon found, gives the steps nested in it:
+ * an element of a page, or an app and where in it the phrases look.
+ */
+type Place = { page: Page; loc: Locator; scope?: Query } | InApp;
 
-function useEachRoot(ctx: RunCtx): void {
-  const r = eachRoot.getStore();
-  if (r && r.page === ctx.page) {
+interface InApp {
+  app: App;
+  state: DriverState;
+  /** A loop's member itself, for its name. */
+  node?: PageNode;
+  /** A step inside moved to another app or browser: the steps after it are there. */
+  left?: boolean;
+}
+const insideOf = new AsyncLocalStorage<Place | undefined>();
+
+function useInside(ctx: RunCtx): void {
+  const r = insideOf.getStore();
+  if (!r) return;
+  if ('app' in r) {
+    if (r.left || ctx.pinnedFocus !== undefined) return;
+    ctx.app = r.app;
+    ctx.appAt = { app: r.app, state: { ...r.state } };
+  } else if (r.page === ctx.page) {
     ctx.root = r.loc;
     ctx.at = { ...ctx.at, scope: r.scope };
     // "it" in steps nested under a colon with a subject is that subject.
@@ -560,42 +583,16 @@ function useEachRoot(ctx: RunCtx): void {
 type NamedElementStore = (
   name: string,
   item: unknown,
-  found: { what: string; loc?: Locator },
+  found: { what: string; at?: Place },
 ) => void | Promise<void>;
 const namedStore: NamedElementStore = async (name, item, found) => {
   // An element: the data side's named element (description, trusted key, snapshot; .live, .query).
-  if (found.loc) {
-    // Its type, as the grammar reads the description.
-    let type: string | undefined;
-    try {
-      type = thingReader()(found.what).category;
-    } catch {
-      type = undefined;
-    }
-    const one = type ? (categoryWord(type)?.singular ?? type) : 'Element';
-    await nameLocator(name, found.loc, {
-      type: one[0].toUpperCase() + one.slice(1),
-      description: found.what,
-    });
-    return;
-  }
-  data.set(name, item);
+  const at = found.at;
+  if (!at) data.set(name, item);
+  else if ('loc' in at)
+    await nameLocator(name, at.loc, { type: typeNamed(found.what), description: found.what });
+  else if (at.node) nameNode(name, at.app.host, at.node, found.what);
 };
-
-/** A target that is only a named element's reference: {{order}}, {{order.live}}, {{order.query}}. */
-function namedTarget(t?: Target): { $named: string; via: 'live' | 'query' } | undefined {
-  if (!t || 'it' in t) return undefined;
-  const d = t as Description;
-  if (d.category || d.text === undefined || d.context.length) return undefined;
-  const m = /^([A-Za-z_$][\w$-]*)(?:\.(live|query))?$/.exec(onlyReference(d.text) ?? '');
-  if (!m || !namedElement(m[1])) return undefined;
-  return { $named: m[1], via: (m[2] as 'live' | 'query' | undefined) ?? 'live' };
-}
-
-/** A description read back from its text (a named element's stored description), as a step reads it. */
-function readTarget(desc: string): Target {
-  return thingReader()(desc);
-}
 
 /** The short "no action" label: the step ran on nothing, so nothing was done. */
 function noActionLabel(a: StepAction, why: 'no' | 'not' | 'empty'): void {
@@ -611,10 +608,15 @@ function emptyEveryAllows(what: string): boolean {
   return true;
 }
 
-/** Run fn with element queries scoped to loc (the current item of a repeat with context). */
-export async function eachScoped<T>(page: Page, loc: Locator, fn: () => T | Promise<T>): Promise<T> {
+/** Run fn with the phrases in it looking in a place (the current item of a repeat with context). */
+export function inPlace<T>(place: Place, fn: () => T | Promise<T>): Promise<T> {
+  return insideOf.run(place, async () => fn());
+}
+
+/** An element of the page as a place: found in the frame now. */
+async function placeOnPage(page: Page, loc: Locator): Promise<Place> {
   const now = await nodeNow(loc);
-  return eachRoot.run({ page, loc, ...(now ? { scope: `ref=${now.node.ref}` } : {}) }, async () => fn());
+  return { page, loc, ...(now ? { scope: `ref=${now.node.ref}` } : {}) };
 }
 
 interface EachOptions {
@@ -638,17 +640,16 @@ const toList = (v: unknown): unknown[] => (v === null || v === undefined ? [] : 
  * frozen copies, each with the live element it was copied from. The list is taken once, at the start.
  */
 export async function itemsOf(
-  what: string | unknown[] | LexOperand,
+  what: string | unknown[] | LexOperand | Description,
   ctxIn?: RunCtx,
-): Promise<{
-  items: unknown[];
-  locs?: Locator[];
-  /** The live element of item k now, or undefined when it is gone. */
-  locAt?: (k: number) => Promise<Locator | undefined>;
-  page?: Page;
-}> {
+): Promise<Items> {
   if (Array.isArray(what)) return { items: what };
   if (typeof what !== 'string') {
+    if (!('kind' in what)) {
+      const ctx = ctxIn ?? (await newCtx({}, info()));
+      const all: Description = { ...what, every: true, plural: false, ordinal: undefined };
+      return elementItems((await nodesNow(all, ctx)).nodes, ctx);
+    }
     const set = await lexItems(what, ctxIn);
     if (set) return set;
     throw new PbError('E_INPUT', 'cannot repeat for what it names: it is not a set of elements');
@@ -667,8 +668,8 @@ export async function itemsOf(
     const { stepEngine } = await import('./core.ts');
     q = readQuery(src, stepEngine());
   } catch {}
-  const lexed = q && !readsDataValues(q) ? await lexItems(q, ctxIn) : undefined;
-  if (lexed) return lexed;
+  const read = q && !readsDataValues(q) ? await lexItems(q, ctxIn) : undefined;
+  if (read) return read;
   const plan = parseSentence(`get ${src}`);
   const a = plan.actions[0];
   if (plan.actions.length !== 1 || !a.get)
@@ -680,53 +681,58 @@ export async function itemsOf(
   const g = a.get;
   if (g.from?.target && !g.items.length) {
     const t = g.from.target;
-    if (!ctx.page) throw new PbError('E_STATE', 'repeating over elements needs a page');
-    // Each element is held by its pin (nothing is written into the page): a pass finds it by the
-    // identity check, the same element or, redrawn, by its ids and its row's text keys; gone, it
-    // is skipped.
-    const set = await foundSet('it' in t ? t : { ...t, every: true, ordinal: undefined }, ctx);
-    return {
-      items: frozenCopies(set.snap, set.nodes),
-      page: ctx.page,
-      locs: set.locs,
-      locAt: heldAt(set.locs),
-    };
+    const all: Target = 'it' in t ? t : { ...t, every: true, ordinal: undefined };
+    return elementItems((await nodesNow(all, ctx)).nodes, ctx);
   }
   return { items: await getValues({ ...a, saveAs: '\u0000each' }, kitOf(ctx), false) };
 }
 
-/** The members of a set of elements, or undefined when the description is not one. */
-async function lexItems(
-  q: LexOperand,
-  ctxIn?: RunCtx,
-): Promise<
-  | { items: unknown[]; locs: Locator[]; page: Page; locAt: (k: number) => Promise<Locator | undefined> }
-  | undefined
-> {
+/** What a repeat goes through; `at` gives an element's place at its turn, undefined when it is gone. */
+interface Items {
+  items: unknown[];
+  at?: (k: number) => Promise<Place | undefined>;
+}
+
+/** The members of a set of elements or of data, or undefined when the description is not one. */
+async function lexItems(q: LexOperand, ctxIn?: RunCtx): Promise<Items | undefined> {
   if (q.kind !== 'thing') return undefined;
   const ctx = ctxIn ?? (await newCtx({}, info()));
-  if (!ctx.page) return undefined;
-  const ev = lexEvaluator(ctx);
-  // A count in the set says how many the loop takes, as in an action (quantity.ts): the evaluator's
-  // own reading for an action, so a loop and an action can never differ. A wrapping word (every,
-  // any, no) is the loop's own word and is handled by the loop.
-  const found = q.count
-    ? (await ev.targets({ ...q, quant: undefined })).items
-    : await ev.set({ ...q, quant: undefined });
+  const found = await lexMembers(q, lexEvaluator(ctx));
   // Data elements go through as their values: `for every Data Row in {{orders}}:`.
-  if (found.some((x) => 'node' in x && x.node instanceof DataNode))
+  return found && ('values' in found ? { items: found.values } : elementItems(found.nodes, ctx));
+}
+
+/**
+ * Elements as a repeat's items: what each shows, as a plain copy, and the element itself held by its
+ * identity (nothing is written into the app). A pass finds the same element, or, redrawn, the one
+ * its ids and its row's text keys point to; gone, it is skipped.
+ */
+async function elementItems(nodes: PageNode[], ctx: RunCtx): Promise<Items> {
+  const items = nodes.map((n) => copyOf(n.snap, n.node));
+  const app = appInFocus(ctx);
+  if (app) {
+    const held = nodes.map((n) => new HeldNode(app.host, n.snap, n.node));
     return {
-      items: found.map((x) => ('node' in x ? (x.node as DataNode).value : x.value)),
-      locs: [],
-      page: ctx.page,
-      locAt: async () => undefined,
+      items,
+      async at(k) {
+        const node = await held[k].now(app.host);
+        const ref = node && `ref=${node.node.ref}`;
+        return node && { app, node, state: { scope: ref, prev: ref } };
+      },
     };
-  const nodes = found.flatMap((x) =>
-    'node' in x && !(x.node instanceof DataNode) ? [x.node as PageNode] : [],
-  );
-  const items = nodes.map((n) => frozenCopies(n.snap, [n.node])[0] ?? {});
+  }
   const locs = await Promise.all(nodes.map((n) => holdFound(ctx, n)));
-  return { items, locs, page: ctx.page, locAt: heldAt(locs) };
+  return {
+    items,
+    at: async (k) => ((await nodeNow(locs[k])) ? placeOnPage(ctx.page, locs[k]) : undefined),
+  };
+}
+
+/** The elements a thing names now where the phrases are, on the page or in the app in focus. */
+async function nodesNow(t: Target, ctx: RunCtx): Promise<{ snap: Snapshot; nodes: PageNode[] }> {
+  const app = appInFocus(ctx);
+  const got = app ? await lookInApp(app, ctx).every(t) : await foundSet(t, ctx);
+  return { snap: got.snap, nodes: got.nodes.map((node) => ({ snap: got.snap, node })) };
 }
 
 /** The elements a thing names now, in one frame, each held for input. */
@@ -745,47 +751,28 @@ async function foundSet(
   return { snap: host.last!, nodes, locs: await holdAll(ctx, host, nodes) };
 }
 
-/** A loop's item k now: its held element, or undefined when the identity check finds none. */
-function heldAt(locs: Locator[]): (k: number) => Promise<Locator | undefined> {
-  return async (k) => {
-    const l = locs[k];
-    return l && (await nodeNow(l)) ? l : undefined;
-  };
-}
-
-/** What elements show now, kept as plain copies: their tag, text, value, whether ticked, and attributes. */
-function frozenCopies(snap: Snapshot, nodes: SNode[]): Record<string, unknown>[] {
-  return nodes.map((n) => {
-    const attributes: Record<string, string> = {};
-    for (const at of [...n.el.attributes])
-      if (!at.name.startsWith('data-pb-')) attributes[at.name] = at.value;
-    const holds = n.el.matches('input, textarea, select, button, option, output, data');
-    const ticks = /^(checkbox|radio)$/.test(n.el.getAttribute('type') ?? '') && n.tag === 'input';
-    return {
-      tag: n.tag,
-      text: seenOf(snap, n).text,
-      ...(holds ? { value: snap.heldValue(n) ?? n.el.getAttribute('value') ?? '' } : {}),
-      ...(ticks ? { checked: n.states.includes('checked') } : {}),
-      attributes,
-    };
-  });
-}
-
 /**
  * Run body once per item, in order. Each pass saves the item as
  * {{$current}} and its place as {{$loop}} (from 1). With context, a map's properties are also saved
  * by name, and an element's queries search inside it. Gives back how many passes ran.
  */
 async function forEachItem(
-  what: string | unknown[] | LexOperand,
+  what: string | unknown[] | LexOperand | Description,
   o: EachOptions,
-  body: (item: unknown, loop: number) => unknown | Promise<unknown>,
+  body: (item: unknown, at?: Place) => unknown | Promise<unknown>,
   ctx?: RunCtx,
 ): Promise<number> {
-  const got = await itemsOf(what, ctx);
-  const { locs, page } = got;
+  let got = await itemsOf(what, ctx);
+  // "every" needs one: the first is waited for, as a step waits for its thing.
+  const end = Date.now() + (ctx?.timeout ?? currentSettings().waitTime ?? 5000);
+  const needed = o.need === 'every' && (currentSettings().emptyEvery ?? 'fail') === 'fail';
+  while (needed && got.at && !got.items.length && Date.now() < end) {
+    await sleep(200);
+    got = await itemsOf(what, ctx);
+  }
+  const { at } = got;
   // Rows switched off are skipped.
-  const items = locs
+  const items = at
     ? got.items
     : got.items.filter((x) => !(x && typeof x === 'object' && (x as { $skip?: unknown }).$skip));
   const shown =
@@ -798,17 +785,13 @@ async function forEachItem(
     const item = items[k];
     data.set('$current', item);
     data.set('$loop', k + 1);
-    if (o.context && !locs && item && typeof item === 'object' && !Array.isArray(item))
+    if (o.context && !at && item && typeof item === 'object' && !Array.isArray(item))
       useRow(item as Record<string, unknown>);
-    const go = () => body(item, k + 1);
-    if (o.context && locs && page) {
-      const here = got.locAt ? await got.locAt(k) : locs[k];
-      if (!here) {
-        recordEvent({ type: 'log', level: 'warn', msg: `repeat: item ${k + 1} is gone; skipped` });
-        continue;
-      }
-      await eachScoped(page, here, go);
-    } else await go();
+    if (o.context && at) {
+      const here = await at(k);
+      if (here) await inPlace(here, () => body(item, here));
+      else recordEvent({ type: 'log', level: 'warn', msg: `repeat: item ${k + 1} is gone; skipped` });
+    } else await body(item);
   }
   return items.length;
 }
@@ -836,10 +819,10 @@ interface RunCtx {
   /** A drag's destination found by the lexicon, when both sides are locked-grammar queries. */
   /** "in the \"Calculator\" App," / "in the Root Context,": the app for the rest of this sentence. */
   app?: App;
+  /** Where the phrases run in an app are: what a context there scoped ("in the X Table," inside it), what "it" is. */
+  appAt?: { app: App; state: DriverState };
   /** The element the phrase in progress found and is acting on (for the failure recording). */
   acted?: Locator;
-  /** What carries over between phrases run in an app ("in the X Table," inside it, "it"). */
-  appState?: DriverState;
   /** Steps nested under a loop that ends the sentence with a colon: run once per pass. */
   nested?: () => unknown | Promise<unknown>;
 }
@@ -925,11 +908,6 @@ function deepEntry(kind: string, msg: string, d?: unknown): void {
   recordEvent({ type: 'deep', kind, msg, ...(d !== undefined ? { d } : {}) });
 }
 
-/** A category that looks anywhere on the page: Loading, dialogs, pop-ups. */
-function looksAnywhere(t: Description): boolean {
-  return !!t.category && getCategory(t.category)?.where === 'anywhere';
-}
-
 /** A phrase standing for a thing alone, to find it by. */
 const finding = (t: Target): StepAction => ({ word: 'find', target: t }) as StepAction;
 
@@ -939,7 +917,7 @@ const finding = (t: Target): StepAction => ({ word: 'find', target: t }) as Step
  */
 async function meantElement(a: StepAction, ctx: RunCtx): Promise<Locator | undefined> {
   const t = a.target;
-  if (!ctx.page || !t || 'it' in t || listOf(t) || !actsOnElement(a)) return undefined;
+  if (runsInApp(a, ctx) || !ctx.page || !t || 'it' in t || listOf(t) || !actsOnElement(a)) return undefined;
   const { find, host, t: own } = await finderFor(ctx, t, 'full');
   const [n] = await find.now(finding(own), own, 'full');
   return n && hold(ctx.page, host.last!, host.driver as BrowserDriver, n);
@@ -963,8 +941,7 @@ async function mainAreaOf(ctx: RunCtx, t: Target): Promise<Query | undefined> {
 
 /**
  * The frame finder on this page for one thing, in the place the context gives: what a context
- * scoped (else the Main Area where one is defined), what it placed and left out, and `it`. A type
- * that looks anywhere (Loading, dialogs) is looked for on the whole page.
+ * scoped (else the Main Area where one is defined), what it placed and left out, and `it`.
  */
 async function finderFor<T extends Target>(
   ctx: RunCtx,
@@ -972,23 +949,14 @@ async function finderFor<T extends Target>(
   mode: StepMode = ctx.mode,
   reveal?: RevealAllow,
 ) {
+  if (!ctx.page) throw noBrowser();
   // A named element as the place to look in (`click the "OK" Button in {{d}}`): that same element,
   // found the way a named target is, is the scope.
   const { t, named } = await namedPlace(ctx, t0);
   const main = named ? undefined : await mainAreaOf(ctx, t);
-  const anywhere = !('it' in t) && looksAnywhere(t);
   const state: DriverState = {
     get scope(): Query | undefined {
-      if (anywhere) return undefined;
-      const outer = ctx.at.scope ?? main;
-      if (!named) return outer;
-      return outer
-        ? {
-            op: 'within',
-            scope: typeof outer === 'string' ? parseQuery(outer) : outer,
-            inner: parseQuery(named),
-          }
-        : named;
+      return named ?? ctx.at.scope ?? main;
     },
     get prev() {
       return ctx.at.prev;
@@ -996,8 +964,8 @@ async function finderFor<T extends Target>(
     set prev(q) {
       ctx.at.prev = q;
     },
-    with: anywhere ? undefined : ctx.at.with,
-    apart: anywhere ? undefined : ctx.at.apart,
+    with: ctx.at.with,
+    apart: ctx.at.apart,
   };
   return {
     ...pageFinder(ctx.page, {
@@ -1014,14 +982,21 @@ async function finderFor<T extends Target>(
   };
 }
 
-/** A named element by its trusted key: the one element the frame has for it, in the place the step looks. */
+/** A named element by its trusted key: the one element the frame has for it, in the place the step looks or that place itself. */
 function namedByKey(ctx: RunCtx): (css: string) => Promise<Locator | undefined> {
   return async (css) => {
     const { snap, driver } = await pageFrame(ctx.page);
     const own = parseQuery(`css=${css}`);
     const scope = ctx.at.scope;
-    const q: Query = scope
-      ? { op: 'within', scope: typeof scope === 'string' ? parseQuery(scope) : scope, inner: own }
+    const place = typeof scope === 'string' ? parseQuery(scope) : scope;
+    const q: Query = place
+      ? {
+          op: 'or',
+          args: [
+            { op: 'within', scope: place, inner: own },
+            { op: 'and', args: [place, own] },
+          ],
+        }
       : own;
     const hits = query(snap, q, { mode: 'full' });
     return hits.length === 1 ? hold(ctx.page, snap, driver, snap.node(hits[0].ref)) : undefined;
@@ -1045,6 +1020,7 @@ async function namedPlace<T extends Target>(ctx: RunCtx, t: T): Promise<{ t: T; 
     });
   return { t: { ...d, context: d.context.filter((x) => x !== c) } as T, named: `ref=${now.node.ref}` };
 }
+
 type RevealAllow = () => Partial<Record<RevealAction['action'], boolean>>;
 
 /** Each node of a frame, held for input. */
@@ -1138,39 +1114,41 @@ async function notFoundSaid<T>(a: StepAction, ctx: RunCtx, fn: () => Promise<T>)
   }
 }
 
-/**
- * Wait in the frame until one of these things shows to a person, the first by its place in the
- * list, held; gone, until one of them shows nowhere. Time running out fails, naming what it waited for.
- */
-async function waitShown(
-  ts: Target[],
-  ctx: RunCtx,
-  gone: boolean,
-  timeout = currentSettings().waitTime ?? 5000,
-): Promise<{ i: number; loc?: Locator }> {
-  const end = Date.now() + timeout;
-  for (;;) {
-    for (const [i, t] of ts.entries()) {
-      if ('it' in t) {
-        const now = ctx.prev ? await nodeNow(ctx.prev) : undefined;
-        const shows = !!now && now.node.level === 'visible';
-        if (shows !== gone) return { i, ...(shows ? { loc: ctx.prev } : {}) };
-        continue;
+/** How a list of things, and a wait for one of several, are looked for on this page. */
+function listsOn(ctx: RunCtx): ListPlace {
+  return {
+    timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
+    one: (a) => runAction(a, ctx),
+    async holds(a) {
+      // One look; `it` after it is the thing it holds for.
+      const look: RunCtx = { ...ctx, timeout: 0 };
+      try {
+        await runAction(a, look);
+      } catch (e) {
+        if (doesNotHold(a, e)) return false;
+        throw e;
       }
-      const { find, host, t: own } = await finderFor(ctx, t, 'human');
-      const snap = await host.snap();
-      const nodes = await find.matchAll(snap, find.words(own), 'human');
-      if (!gone && nodes.length)
-        return { i, loc: await hold(ctx.page, snap, host.driver as BrowserDriver, nodes[0]) };
-      if (gone && !nodes.length) return { i };
-    }
-    if (Date.now() >= end)
-      throw new PbError(
-        'E_TIMEOUT',
-        `${ts.map((t) => targetLabel(t)).join(' or ')} ${gone ? 'is still there' : 'did not appear'}: timed out after ${timeout} ms`,
-      );
-    await sleep(100);
-  }
+      if (look.prev) ctx.prev = look.prev;
+      return true;
+    },
+    async first(ts, gone) {
+      for (const [i, t] of ts.entries()) {
+        if ('it' in t) {
+          const now = ctx.prev ? await nodeNow(ctx.prev) : undefined;
+          if ((now?.node.level === 'visible') !== gone) return i;
+          continue;
+        }
+        const { find, host, t: own } = await finderFor(ctx, t, 'human');
+        const snap = await host.snap();
+        const nodes = await find.matchAll(snap, find.words(own), 'human');
+        if (gone === !!nodes.length) continue;
+        if (!gone) setPrev(ctx, await hold(ctx.page, snap, host.driver as BrowserDriver, nodes[0]));
+        return i;
+      }
+      return undefined;
+    },
+    failSoftly: (a, err) => kitOf(ctx).failSoftly(a, err),
+  };
 }
 
 /** An element the lexicon found, held for input in the frame now. */
@@ -1580,6 +1558,7 @@ function appOpts(ctx: RunCtx): { by: string; step?: string; cwd: string } {
  */
 async function canvasCause(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
   const t = a.target;
+  if (runsInApp(a, ctx)) return;
   if (!t || 'it' in t || t.category !== 'Text' || !ctx.page || ctx.page.isClosed() || canvasTextOn()) return;
   if (!/not found|nothing matches|is called|to be visible|not visible|Timeout|exceeded/i.test(e.message))
     return;
@@ -1596,16 +1575,19 @@ const NAMED_ROLES =
   /^(button|link|heading|tab|option|menuitem\w*|checkbox|radio|switch|textbox|searchbox|combobox|listbox|cell|columnheader|rowheader|treeitem|row|dialog|region|img)$/;
 const NAMED_TAGS = /^(button|a|label|h[1-4]|input|select|textarea|summary|legend|th|option)$/;
 
-/** Close names on the page for a description that matched nothing, added to the error. */
+/** Close names, on the page or in the app the phrase ran in, for a description that matched nothing, added to the error. */
 async function suggestNames(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
   const t = a.target;
-  if (!t || 'it' in t || !t.text || !ctx.page || ctx.page.isClosed()) return;
+  const app = appFor(a, ctx);
+  if (!t || 'it' in t || !t.text || a.inApp) return;
+  if (!app && (!ctx.page || ctx.page.isClosed())) return;
   if (!/element\(s\) not found|not found|nothing matches|to be visible|Timeout|is called/i.test(e.message))
     return;
   if (/did you mean/.test(e.message)) return;
   const want = t.text.toLowerCase();
-  // The names a person reads on the page now, from the frame.
-  const { snap } = await pageFrame(ctx.page);
+  // The names a person reads there now, from the frame.
+  const snap = app ? app.host.last : (await pageFrame(ctx.page)).snap;
+  if (!snap) return;
   const out = new Set<string>();
   const add = (v0: string | null | undefined) => {
     const v = (v0 ?? '').replace(/\s+/g, ' ').trim();
@@ -1632,7 +1614,7 @@ async function suggestNames(e: Error, a: StepAction, ctx: RunCtx): Promise<void>
     .slice(0, 3)
     .map(({ n }) => `"${n}"`);
   if (close.length)
-    e.message = `${e.message}\nDid you mean ${close.join(' or ')}? Nothing on the page is named "${t.text}".`;
+    e.message = `${e.message}\nDid you mean ${close.join(' or ')}? Nothing ${app ? `in the "${app.name}" App` : 'on the page'} is named "${t.text}".`;
 }
 
 /** The desktop app a phrase with no context of its own acts in: the sentence's app, else the focused one. */
@@ -1640,69 +1622,62 @@ function appInFocus(ctx: RunCtx): App | undefined {
   return ctx.app ?? (ctx.pinnedFocus === undefined ? focusedApp(ctx.ti) : undefined);
 }
 
-/** Whether a phrase runs in a desktop app (runAction's rule): named with `in`, or an app is in focus. */
-function runsInApp(a: StepAction, ctx: RunCtx): boolean {
-  if (a.inApp) return true;
-  return !a.inBrowser && !!appInFocus(ctx) && actsInApp(a);
+/**
+ * The open app a phrase runs in: the app in focus, when it does the phrase. A named element
+ * ({{order}}) is acted on where it is: in the app it was named in, else on the page.
+ */
+function appFor(a: StepAction, ctx: RunCtx): App | undefined {
+  const named = namedTarget(a.target);
+  if (named) {
+    const held = namedInApp(named);
+    return held && allApps(ctx.ti).apps.find((x) => held.isIn(x.host));
+  }
+  return a.inBrowser || !doneInApp(a) ? undefined : appInFocus(ctx);
 }
 
-/** Verbs a phrase can do inside a desktop app (anything else goes to the browser, or is an error). */
-function actsInApp(a: StepAction): boolean {
-  if (a.dialog) return true;
-  switch (a.word) {
-    case 'click':
-    case 'middle-click':
-    case 'shift-click':
-    case 'control-click':
-    case 'alt-click':
-    case 'meta-click':
-    case 'accept':
-    case 'double-click':
-    case 'right-click':
-    case 'hover over':
-    case 'clear':
-    case 'enter':
-    case 'paste':
-    case 'select':
-    case 'press':
-    case 'scroll':
-    case 'scroll up':
-    case 'scroll down':
-    case 'scroll left':
-    case 'scroll right':
-    case 'drag':
-    case 'navigate to':
-    case 'go back':
-    case 'go forward':
-    case 'reload the page':
-      return !a.browserOp;
-    case 'set':
-      return !!a.target && a.saveAs === undefined && !a.browserOp && !a.clock;
-    case 'in':
-      return !!a.target && !a.contexts;
-    case 'wait for':
-      return !a.stepState && !a.download && !a.net;
-    case 'ensure':
-      return a.expect !== 'compare' && !a.kept;
-    case 'save':
-      return !!a.target && !a.passkey && !a.browserOp && !a.get;
-    case 'switch to':
-    case 'close':
-      return a.kind === 'tab';
-    default:
-      return false;
-  }
+/** Whether a phrase runs in a desktop app: the one it names with `in`, or an open one. */
+const runsInApp = (a: StepAction, ctx: RunCtx): boolean => !!a.inApp || !!appFor(a, ctx);
+
+/** Where the phrases of this sentence look in an app: what a context there scoped, what `it` is. */
+function placeIn(app: App, ctx: RunCtx): DriverState {
+  if (ctx.appAt?.app !== app) ctx.appAt = { app, state: {} };
+  return ctx.appAt.state;
 }
+
+/** What the runner hands a phrase in an app: the test's own values, waits and marks. */
+const inAppOptions = (ctx: RunCtx, state: DriverState) => ({
+  mode: ctx.mode,
+  timeout: ctx.timeout,
+  dialogWait: currentSettings().dialogWait,
+  kit: testKit(ctx),
+  state,
+});
+
+/** What finds and names things in an app where the phrases of this sentence look. */
+const lookInApp = (app: App, ctx: RunCtx) => lookOnDriver(app.host, inAppOptions(ctx, placeIn(app, ctx)));
+
+/** A step moves to another app or browser: a context that named an app ends, for the steps nested in it too. */
+function leaveApp(ctx: RunCtx): void {
+  ctx.app = undefined;
+  const r = insideOf.getStore();
+  if (r && 'app' in r) r.left = true;
+}
+
+/** Failures whose app has been kept already, by a step nested in the one that failed. */
+const keptApps = new WeakSet<object>();
 
 /** Run one phrase in a desktop app, through its driver (src/steps/ondriver.ts). */
 async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState): Promise<unknown> {
-  let savedValue: unknown;
+  const before = app.host.last;
   try {
-    await runAppPhrase();
+    return await phraseOnDriver(app.host, a, inAppOptions(ctx, state));
   } catch (e) {
-    // What the app looked like when the phrase failed: its accessibility outline and its window.
+    // What the app looked like when a phrase that looked at it failed: its accessibility outline and
+    // its window.
     const ti = ctx.ti;
-    if (ti) {
+    const looked = !!a.target || !!a.lex || app.host.last !== before;
+    if (ti && looked && !keptApps.has(e as object)) {
+      keptApps.add(e as object);
       // An app with embedded web content: its pages are grafted into the failure's capture, so the
       // capture waits briefly for them.
       await (app.driver as { settleGraft?: (ms: number) => Promise<boolean> })
@@ -1716,7 +1691,12 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
             contentType: 'text/plain',
           })
           .catch(() => {});
-      const png = await app.driver.screenshot().catch(() => undefined);
+      const png =
+        snap &&
+        (await app.driver.screenshot().then(
+          (p) => keptWindow(p, snap),
+          () => undefined,
+        ));
       if (png) await ti.attach(`app: ${app.name}`, { body: png, contentType: 'image/png' }).catch(() => {});
       // The viewer: the window's picture with its accessibility tree drawn over it.
       if (snap && timelineOf(currentSettings()).viewer !== 'off') {
@@ -1733,21 +1713,6 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
       }
     }
     throw e;
-  }
-  return savedValue;
-
-  function runAppPhrase() {
-    return phraseOnDriver(app.host, a, {
-      mode: ctx.mode === 'human' ? 'human' : 'full',
-      timeout: ctx.timeout,
-      dialogWait: currentSettings().dialogWait,
-      text: (v) => text(v),
-      save: (_name, v, act) => {
-        savedValue = v;
-        saveIt(ctx, act, v);
-      },
-      state,
-    });
   }
 }
 
@@ -1842,7 +1807,7 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
  */
 function treePlaceOf(ctx: RunCtx): void {
   try {
-    if (ctx.app) setActiveBranch({ kind: 'desktop', os: process.platform });
+    if (appInFocus(ctx)) setActiveBranch({ kind: 'desktop', os: process.platform });
     else if (ctx.page) {
       const name = ctx.page.context?.().browser?.()?.browserType?.().name?.();
       setActiveBranch({ kind: 'browser', ...(name ? { browser: name } : {}) });
@@ -2072,7 +2037,7 @@ async function runPhraseCounted(
   // Triggers whose condition holds now fire here, a safe point after the phrase.
   await fireTriggers('phrase', kit);
   await keys;
-  if (r === undefined && actsOnElement(a) && a.target && ctx.prev)
+  if (r === undefined && actsOnElement(a) && a.target && ctx.prev && !runsInApp(a, ctx))
     r = { element: actedOnWords(a), locator: String(ctx.prev) };
   setIt(r);
   const value = lightValue(r);
@@ -2092,66 +2057,24 @@ async function runPhraseCounted(
 
 /** Run every action of a plan in order; dialog phrases are armed before the actions they follow. */
 
-/**
- * Context phrases in a list (in A, and not in B; under the "Total" Text): where the phrases after
- * them look. An area is a scope of the frame finder (several joined by and: any of them; by or:
- * the first that is there); a place (under, above, near) is a relation each description gets; an
- * area or a place with not is a relation no match may have. Nothing is written into the page.
- */
+/** Where the phrases after a line's contexts look on this page (`contexts.ts`). */
 async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: RunCtx): Promise<void> {
-  const areas: { q: Query; loc: Locator }[] = [];
-  const placed: Description['context'] = [];
-  const apart: Description['context'] = [];
-  let by = list.by;
-  for (const item of list.items) {
-    const l = listOf(item.target);
-    const targets = l ? l.items : [item.target!];
-    if (l && list.items.length === 1) by = l.joined === 'or' || l.quantifier === 'any' ? 'or' : 'and';
-    for (const x of targets) {
-      // The anchor is there (waited for as any step waits), or the context fails here. A place is
-      // only where to look: what covers it does not matter.
-      const loc = await findPlace(x, ctx);
-      const d: Description | undefined = 'it' in x ? undefined : (x as Description);
-      if (item.relation) {
-        if (!d) throw new PbError('E_INPUT', `"${item.relation} it" needs a description of what it is`);
-        const c = { rel: item.relation === 'under' ? ('below' as const) : item.relation, target: d };
-        (item.not ? apart : placed).push(c);
-        continue;
+  const lists = listsOn(ctx);
+  const { state, area } = await contextsOf(list, ctx.at, {
+    async at(t) {
+      const loc = await findPlace(t, ctx);
+      if ('it' in t) {
+        const now = await nodeNow(loc);
+        return { q: `ref=${now?.node.ref}`, held: loc };
       }
-      if (item.not) {
-        if (!d) throw new PbError('E_INPUT', '"not in it" needs a description of what it is');
-        apart.push({ rel: 'in', target: d });
-        continue;
-      }
-      const now = await nodeNow(loc);
-      const { find, t: own } = await finderFor(ctx, x);
-      areas.push({ q: d ? find.words(own) : `ref=${now?.node.ref}`, loc });
-    }
-  }
+      const { find, t: own } = await finderFor(ctx, t);
+      return { q: find.words(own), held: loc };
+    },
+    first: (ts) => waitShown(ts, lists, false, lists.timeout),
+  });
   ctx.prev = undefined;
-  ctx.at = {
-    ...ctx.at,
-    prev: undefined,
-    with: [...(ctx.at.with ?? []), ...placed],
-    apart: [...(ctx.at.apart ?? []), ...apart],
-  };
-  if (!areas.length) return;
-  const one = by === 'or' ? areas[0] : areas.length === 1 ? areas[0] : undefined;
-  ctx.root = (one ?? areas[0]).loc;
-  ctx.at.scope = one
-    ? one.q
-    : { op: 'or', args: areas.map((x) => (typeof x.q === 'string' ? parseQuery(x.q) : x.q)) };
-}
-
-/** A check run by its doer on this page (`checks.ts`), as a step that is a check runs it. */
-function checked(a: StepAction, ctx: RunCtx): Promise<unknown> {
-  return doerOf(a)!(a, kitOf(ctx));
-}
-
-/** A check that did not hold (it failed, or what it names is not there), not a broken one. */
-function failedCheck(e: unknown): boolean {
-  const code = (e as PbError).code;
-  return code === 'E_ASSERT' || code === 'E_TIMEOUT' || code === 'E_NOT_FOUND' || code === 'E_STALE_REF';
+  ctx.at = state;
+  if (area) ctx.root = area;
 }
 
 /** Does a condition hold now, on a page (the one rule, `holds` in `loop.ts`). */
@@ -2174,6 +2097,16 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
   return runPlan(actions, PAGE_SIDE, ctx);
 }
 
+/** What a place gives the phrases of a line that look in it: where they look, and `it`, its element. */
+function inside(ctx: RunCtx, r: Place): Partial<RunCtx> {
+  if ('app' in r) return { app: r.app, appAt: { app: r.app, state: { ...r.state } } };
+  return {
+    root: r.loc,
+    prev: r.loc,
+    at: { ...ctx.at, ...(r.scope ? { scope: r.scope, prev: r.scope } : {}) },
+  };
+}
+
 /** The page's side of the one loop (`loop.ts`): how a phrase, a condition and a set are done here. */
 const PAGE_SIDE: LoopSide<RunCtx> = {
   async phrase(a, ctx) {
@@ -2191,33 +2124,18 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     mayRun(`"${said(a)}"`, level.needs, level.reach);
   },
   async check(cond, ctx) {
-    // A lexicon check (`"A-1" is not blank`) is that check. It does not hold is false; a broken
-    // check (an unknown state) is still an error.
-    if (cond.lex?.check) {
-      try {
-        const look: RunCtx = { ...ctx, timeout: currentSettings().conditionLook };
-        await runAction({ ...cond, word: word('ensure') }, look);
-        // `them` after `then` is what the condition found.
-        if (look.prev) ctx.prev = look.prev;
-        return true;
-      } catch (e) {
-        if (e instanceof PbError && e.code === 'E_ASSERT') return false;
-        throw e;
-      }
-    }
-    await preResolve(cond, ctx);
+    // A quick look, not a wait: the "condition look" setting (250 ms by default). `it` and `them`
+    // after `then` are what the condition found, so what the check found stays on this context.
+    const look: RunCtx = { ...ctx, timeout: currentSettings().conditionLook };
     try {
-      // A quick look, not a wait: the "condition look" setting (250 ms by default). `it` after
-      // `then` is the condition's thing, so what the check found stays on this context.
-      const look: RunCtx = { ...ctx, timeout: currentSettings().conditionLook };
-      await checked({ ...cond, word: word('ensure') }, look);
-      if (look.prev) ctx.prev = look.prev;
-      return true;
+      await runAction({ ...cond, word: word('ensure'), ifItFails: undefined }, look);
     } catch (e) {
-      // A failed check is a false condition; a broken one (an unknown category, a bad value) is an error.
-      if (failedCheck(e)) return false;
+      if (doesNotHold(cond, e)) return false;
       throw e;
     }
+    if (look.prev) ctx.prev = look.prev;
+    ctx.appAt = look.appAt;
+    return true;
   },
   attempt: (a, ctx, quick) =>
     runPhrase(a, ctx, () => runAction(a, quick ? { ...ctx, timeout: currentSettings().conditionLook } : ctx)),
@@ -2254,13 +2172,16 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   passedOver(_a, ctx, yes) {
     ctx.skippedLast = yes;
   },
-  enter: (ctx) => ({ ...ctx }),
+  enter: (ctx) => ({
+    ...ctx,
+    ...(ctx.appAt ? { appAt: { ...ctx.appAt, state: { ...ctx.appAt.state } } } : {}),
+  }),
   leave(ctx, inner) {
     ctx.skippedLast = inner.skippedLast;
-    // What the group changed beyond its own context (a tab switched to, an app) stays.
+    // What the group changed beyond its own context stays: a tab switched to, an app left.
     ctx.page = inner.page;
     ctx.session = inner.session;
-    ctx.app = inner.app;
+    if (!inner.app) ctx.app = undefined;
   },
   keep: (name, v) => data.set(name, v),
   async guard(how, fn) {
@@ -2269,16 +2190,18 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   },
   async eachContext(many, ctx, rest) {
     await forEachItem(
-      targetLabel({ ...many, every: true, plural: false }),
-      { need: 'any', context: true },
-      () => {
-        const r = eachRoot.getStore();
-        return rest({
-          ...ctx,
-          prev: undefined,
-          root: r?.loc ?? ctx.root,
-          at: { ...ctx.at, prev: undefined, ...(r?.scope ? { scope: r.scope } : {}) },
-        });
+      many,
+      {
+        need: 'every',
+        context: true,
+        shown: 'kind' in many ? undefined : targetLabel({ ...many, every: false, plural: false }),
+      },
+      (_item, at) => {
+        // A context is where to look, not `it`.
+        const c: RunCtx = { ...ctx, ...(at ? inside(ctx, at) : {}), prev: undefined };
+        c.at = { ...c.at, prev: undefined };
+        if (at && c.appAt) c.appAt.state.prev = undefined;
+        return rest(c);
       },
       ctx,
     );
@@ -2290,11 +2213,18 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       noActionLabel(a, 'no');
       return;
     }
+    if (a.inBrowser)
+      return inItsBrowser(a, ctx, () => PAGE_SIDE.repeatEach({ ...a, inBrowser: undefined }, ctx, body));
+    if (a.inApp) {
+      const app = await findApp(ctx.ti, a.inApp, appOpts(ctx));
+      const there = { ...a, inApp: undefined };
+      return PAGE_SIDE.repeatEach(there, { ...ctx, app, appAt: undefined }, body);
+    }
     await forEachItem(
       a.lex?.query?.kind === 'thing' ? a.lex.query : e.what,
       { need: e.need, context: e.context || !!e.as, shown: e.what },
-      async (item) => {
-        if (e.as) await namedStore(e.as, item, { what: e.what, loc: eachRoot.getStore()?.loc });
+      async (item, at) => {
+        if (e.as) await namedStore(e.as, item, { what: e.what, at });
         return body?.(ctx);
       },
       ctx,
@@ -2302,14 +2232,8 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   },
   pass: (k) => data.set('$loop', k),
   inBody: (ctx) => {
-    const r = eachRoot.getStore();
-    return {
-      ...ctx,
-      nested: undefined,
-      prev: r?.loc,
-      root: r?.loc ?? ctx.root,
-      at: { ...ctx.at, ...(r?.scope ? { scope: r.scope, prev: r.scope } : {}) },
-    };
+    const r = insideOf.getStore();
+    return { ...ctx, nested: undefined, prev: undefined, ...(r ? inside(ctx, r) : {}) };
   },
   nested: (ctx) => (ctx.nested ? () => Promise.resolve(ctx.nested!()) : undefined),
   async ahead(a, next, ctx) {
@@ -2347,7 +2271,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     return r;
   },
   async after(a, next, ctx) {
-    if (a.nameAs) await nameFound(a, ctx);
+    if (a.nameAs) await nameHere(a, ctx);
     await betweenPhrases(a, next, ctx);
   },
   times: (t) => convert(resolveTimes(t), 'count') as number,
@@ -2554,8 +2478,13 @@ function resolveTimes(t: string): unknown {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** The lexicon's evaluator over this phrase's context. */
-const lexEvaluator = (ctx: RunCtx) =>
+/** The lexicon's evaluator over this phrase's context, on the page or in the app in focus. */
+const lexEvaluator = (ctx: RunCtx) => {
+  const app = appInFocus(ctx);
+  return app ? lookInApp(app, ctx).ev : pageEvaluator(ctx);
+};
+
+const pageEvaluator = (ctx: RunCtx) =>
   stepEvaluator(
     (d) => finderFor(ctx, d),
     async () => (ctx.prev ? nodeNow(ctx.prev) : undefined),
@@ -2588,119 +2517,25 @@ useBlanks(() => {
 });
 
 /** Whether a check word is soft (verify) or hard (ensure): its definition, which a profile can override. */
-/**
- * `as "d"` at the end of a phrase: the thing the phrase found goes into the
- * step's map under the name, the way a loop's `as` stores its member. It is the nearest thing before
- * the name: the last thing a relation leads to (`click the Link in the Row as "r"`: the Row the Link
- * is in), or the phrase's own thing when there is no relation or the thing was in parentheses.
- */
-async function nameFound(a: StepAction, ctx: RunCtx): Promise<void> {
-  const { name, whole } = a.nameAs!;
-  const none = (what: string) =>
-    new PbError(
-      'E_NOT_FOUND',
-      `as ${JSON.stringify(name)}: ${what} was not found, so there is nothing to name`,
-    );
-  if (a.lex) {
-    const top = a.lex.check ? a.lex.check.subject : a.lex.query;
-    if (!top || top.kind !== 'thing')
-      throw new PbError('E_INPUT', `as ${JSON.stringify(name)} names a thing, and "${said(a)}" has none`);
-    const ev = lexEvaluator(ctx);
-    const plain = (t: LexThing): LexThing => ({ ...t, quant: undefined, count: undefined, test: undefined });
-    let thing = top as LexThing;
-    let node = (await ev.nodes(plain(thing)))[0];
-    if (!node) throw none(said(a));
-    while (!whole) {
-      // The last relation of the thing, when it leads to another thing: that one is nearer.
-      const f = thing.filters[thing.filters.length - 1];
-      if (!f || f.kind !== 'couple' || f.object.kind !== 'thing' || f.not) break;
-      const inner = f.object;
-      let hit: typeof node | undefined;
-      for (const m of await ev.nodes(plain(inner)))
-        if (await ev.couple(node, f.word, { kind: 'fixed', nodes: [m] }, undefined)) {
-          hit = m;
-          break;
-        }
-      if (!hit) throw none(namedWords(a));
-      node = hit;
-      thing = inner;
-    }
-    if (node instanceof DataNode) {
-      data.set(name, node.value);
-      return;
-    }
-    await namedStore(name, node, {
-      what: namedWords(a),
-      loc: await holdFound(ctx, node as PageNode),
-    });
-    return;
+/** Keep what a phrase found under the name it gives (`nameas.ts`), where the phrase ran. */
+async function nameHere(a: StepAction, ctx: RunCtx): Promise<void> {
+  if (runsInApp(a, ctx)) {
+    const app = a.inApp ? await findApp(ctx.ti, a.inApp, appOpts(ctx)) : appFor(a, ctx)!;
+    return lookInApp(app, ctx).name(a, placeIn(app, ctx));
   }
-  const t = a.target;
-  if (!t || 'it' in t || listOf(t))
-    throw new PbError('E_INPUT', `as ${JSON.stringify(name)} names a thing, and "${said(a)}" has none`);
-  const d = t as Description;
-  // A context phrase made its thing the place the next phrases look in; anything else left it in prev.
-  const own = a.word === 'in' ? ctx.root : (ctx.prev ?? (await findOne(d, ctx)));
-  if (!own) throw none(namedWords(a));
-  const last = d.context[d.context.length - 1];
-  if (whole || !last || a.word === 'in') {
-    await namedStore(name, own, { what: namedWords(a), loc: own });
-    return;
-  }
-  if (last.rel !== 'in' && last.rel !== 'contains')
-    throw new PbError(
-      'E_UNSUPPORTED',
-      `as ${JSON.stringify(name)} after "${last.rel} ..." cannot name what it finds`,
-      {
-        possibleCause: `this may be because the name goes to the nearest thing, the one after "${last.rel}"; parentheses round the first thing name that one (click (the Link ${last.rel} the Row) as "${name}"), and a line of its own names the other`,
-      },
-    );
-  // The thing the description placed it by: the one that holds it (in), or that it holds (contains).
-  const at = await nodeNow(own);
-  const set = await foundSet({ ...(last.target as Description), every: true } as Description, {
-    ...ctx,
-    prev: undefined,
+  return nameFound<Locator>(a, {
+    ev: pageEvaluator(ctx),
+    async own(x) {
+      // A context phrase made its thing the place the next phrases look in; anything else left it in prev.
+      const loc = x.word === 'in' ? ctx.root : (ctx.prev ?? (await findOne(x.target!, ctx)));
+      return loc && { held: loc, now: () => nodeNow(loc) };
+    },
+    every: (t) => foundSet({ ...t, every: true }, { ...ctx, prev: undefined }),
+    hold: (n) => holdFound(ctx, n),
+    async store(name, loc, what) {
+      await namedStore(name, loc, { what, at: { page: ctx.page, loc } });
+    },
   });
-  const mine = at && set.snap.byRef.get(at.node.ref);
-  for (const [k, n] of set.nodes.entries()) {
-    const joined =
-      !!mine && n !== mine && (last.rel === 'in' ? n.el.contains(mine.el) : mine.el.contains(n.el));
-    if (joined) {
-      await namedStore(name, set.locs[k], { what: namedWords(a), loc: set.locs[k] });
-      return;
-    }
-  }
-  throw none(namedWords(a));
-}
-
-/**
- * The words of what `as "name"` names, written by the grammar from the step's reading: what the
- * named element's description is, read again by `.query`.
- */
-function namedWords(a: StepAction): string {
-  const node = namedThing(a, stepEngine());
-  if (!node)
-    throw new PbError(
-      'E_INPUT',
-      `as ${JSON.stringify(a.nameAs?.name)} names a thing, and "${said(a)}" has none`,
-    );
-  return writeNode(stepEngine(), node);
-}
-
-/**
- * The words of the element a step acted on, as the grammar writes the step's object (`the Logged
- * Button`); a thing the step names otherwise, by its label.
- */
-function actedOnWords(a: StepAction): string {
-  const act = a.reading?.action as { obj?: unknown } | undefined;
-  const obj = act && typeof act === 'object' ? act.obj : undefined;
-  if (!obj || typeof obj !== 'object' || !('is' in obj)) return targetLabel(a.target);
-  try {
-    return writeNode(stepEngine(), obj as Parameters<typeof writeNode>[1]);
-  } catch {
-    // A piece the grammar has no wording for alone: the thing's label.
-    return targetLabel(a.target);
-  }
 }
 
 const notedOverrides = new Set<string>();
@@ -2713,127 +2548,24 @@ function noteCoreOverrides(): void {
     }
 }
 
-/** The verbs whose slot is a value to read, not an element to act on. */
-/** The words whose value the evaluator reads (a save, a log at any level, a get, a return). */
-const readsValue = (a: StepAction): boolean =>
-  a.level !== undefined || a.word === 'save' || a.word === 'get' || a.word === 'return';
-
-/** What an evaluator operand reads to: one value, a list of values, the elements found, or a count. */
-async function runLexOperand(q: import('../lexicon/index.ts').Operand, ctx: RunCtx): Promise<unknown> {
-  const items = await lexEvaluator(ctx).set(q);
-  const values = items.flatMap((x) => ('value' in x ? [x.value] : []));
-  if (!values.length && items.length)
-    return items.map((x) => ('node' in x ? (x.node as { loc?: unknown }).loc : undefined));
-  if (values.length !== items.length) return items.length;
-  const many = (q.kind === 'of' && !q.first) || (q.kind === 'thing' && (q.plural || q.quant === 'every'));
-  return many ? values : values[0];
-}
-
-/**
- * A phrase in the locked grammar, run by the lexicon's evaluator: a check tallies
- * its members (every, any, no, the empty set), again and again until it passes or the wait time is
- * up; an action finds its members and runs on each, as "it".
- */
-async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
-  const lx = a.lex!;
-  const ev = lexEvaluator(ctx);
-  const end = Date.now() + (ctx.timeout ?? currentSettings().waitTime ?? 5000);
-  if (isCheck(a) && lx.check) {
-    const r = await lexCheck(a, ev, end).catch((e) => {
-      // A value that is not of the type it is compared as fails the check, as its mode word says.
-      if (a.ifItFails === 'soft' && isNotComparable(e)) return { found: [], failed: e as PbError };
-      throw e;
-    });
-    if (r.failed) {
-      if (a.ifItFails !== 'soft') throw r.failed;
-      softFail(r.failed);
-      return false;
-    }
-    // What it found holding is `it` and `them` for the phrase after.
-    if (r.found.length) setThem(ctx, await Promise.all(r.found.map((n) => holdFound(ctx, n))));
-    return true;
-  }
-  if (a.word === 'drag' && lx.to) return runLexDrag(a, ctx, ev, end);
-  const q = lx.query!;
-  let t = await ev.targets(q);
-  // An action waits for its members to appear, as Playwright's actions do.
-  while (!t.items.length && !t.noAction && Date.now() < end) {
-    await sleep(200);
-    t = await ev.targets(q);
-  }
-  if (t.noAction) {
-    noActionLabel(a, t.noAction);
-    return undefined;
-  }
-  if (!t.items.length)
-    throw new PbError('E_NOT_FOUND', `${said(a)}: nothing was found`, {
-      possibleCause: 'this may be because nothing on the page matches the description yet',
-    });
-  let r: unknown;
-  for (const it of t.items) {
-    if (!('node' in it) || it.node instanceof DataNode)
-      throw new PbError('E_INPUT', `${said(a)}: a value cannot be acted on`);
-    r = await runAction(
-      { ...a, lex: undefined, target: { it: true } },
-      { ...ctx, prev: await holdFound(ctx, it.node as PageNode) },
-    );
-  }
-  return r;
-}
-
-/**
- * drag with locked-grammar queries on both sides: each member of the object is
- * dragged to the destination; a quantified destination (`to every Panel`) takes each one in turn
- * (the one quantified slot rule keeps the other side to one element), a plain one its first match.
- */
-async function runLexDrag(
-  a: StepAction,
-  ctx: RunCtx,
-  ev: ReturnType<typeof lexEvaluator>,
-  end: number,
-): Promise<unknown> {
-  const lx = a.lex!;
-  const settle = async (q: NonNullable<typeof lx.query>) => {
-    let t = await ev.targets(q);
-    while (!t.items.length && !t.noAction && Date.now() < end) {
-      await sleep(200);
-      t = await ev.targets(q);
-    }
-    return t;
+/** How the evaluator's lines run on this page (`lexPhrase`). */
+function lexOn(a: StepAction, ctx: RunCtx): LexPlace {
+  return {
+    ev: pageEvaluator(ctx),
+    kit: kitOf(ctx),
+    async on(b, n) {
+      ctx.prev = await holdFound(ctx, n);
+      return onPage(b, ctx);
+    },
+    async drag(b, from, to) {
+      ctx.prev = await holdFound(ctx, from);
+      const at = await holdFound(ctx, to);
+      const surface = surfaceOf(ctx);
+      await surface.each(b, { it: true }, (hit) => surface.drag(hit, at, pathOf(b)));
+    },
+    them: async (found) => setThem(ctx, await Promise.all(found.map((n) => holdFound(ctx, n)))),
+    idle: (why) => noActionLabel(a, why),
   };
-  const from = await settle(lx.query!);
-  const to = await settle(lx.to!);
-  if (from.noAction || to.noAction) {
-    noActionLabel(a, (from.noAction ?? to.noAction)!);
-    return undefined;
-  }
-  if (!from.items.length || !to.items.length)
-    throw new PbError(
-      'E_NOT_FOUND',
-      `${said(a)}: ${from.items.length ? 'no destination' : 'nothing to drag'} was found`,
-      {
-        possibleCause: 'this may be because nothing on the page matches the description yet',
-      },
-    );
-  const each = lx.to!.kind === 'thing' && lx.to!.quant !== undefined;
-  const dests = each ? to.items : to.items.slice(0, 1);
-  const nodes = (xs: typeof from.items) =>
-    Promise.all(
-      xs.map((x) => {
-        if (!('node' in x) || x.node instanceof DataNode)
-          throw new PbError('E_INPUT', `${said(a)}: a value cannot be dragged`);
-        return holdFound(ctx, x.node as PageNode);
-      }),
-    );
-  const srcs = await nodes(from.items);
-  const tos = await nodes(dests);
-  for (const s of srcs)
-    for (const d of tos) {
-      const here = { ...ctx, prev: s };
-      const surface = surfaceOf(here);
-      await surface.each(a, { it: true }, (from) => surface.drag(from, d, pathOf(a)));
-    }
-  return undefined;
 }
 
 /**
@@ -3492,6 +3224,21 @@ function noBrowser(): PbError {
   });
 }
 
+/** "... in Alice's Browser": that browser for this phrase, then back to the one in focus. */
+async function inItsBrowser<T>(a: StepAction, ctx: RunCtx, fn: () => Promise<T>): Promise<T> {
+  const before = focusedBrowser(ctx.ti);
+  const { owner, name } = a.inBrowser!;
+  await switchBrowser(ctx.ti, owner ? { user: keyOf(owner) } : { name: text(name) });
+  try {
+    focusCtx(ctx);
+    return await fn();
+  } finally {
+    if (before) await switchBrowser(ctx.ti, { key: before.key });
+    focusCtx(ctx);
+  }
+}
+
+/** Run one phrase where it belongs: in the browser or app it names, the app in focus, or the page. */
 async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // no and not with actions do nothing: the short no-action label.
   if (a.noAction) {
@@ -3499,118 +3246,19 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     return undefined;
   }
   await pageForActor(a, ctx);
-  // A named element as the target: {{order}} or {{order.live}} by identity,
-  // {{order.query}} by its description again (the data side's findNamedLocator).
-  const named = namedTarget(a.target);
-  if (named) {
-    const got = await findNamedLocator(named, namedByKey(ctx), (desc) =>
-      findOne(readTarget(desc), ctx).catch(() => undefined),
-    );
-    if (got.warning) recordEvent({ type: 'log', level: 'warn', msg: got.warning });
-    if (!got.found) throw new PbError('E_NOT_FOUND', `${said(a)}: the named element was not found`);
-    return runAction({ ...a, target: { it: true } }, { ...ctx, prev: got.found });
-  }
-  // A value read by the evaluator: what a save, a log, a get or a return reads.
-  if (a.lex?.query && !a.lex.check && readsValue(a)) {
-    const v = await runLexOperand(a.lex.query, ctx);
-    if (a.word === 'save') {
-      setIt(v);
-      return runAction({ ...a, lex: undefined, fromIt: true }, ctx);
-    }
-    if (a.level !== undefined) {
-      const level = a.level ?? 'info';
-      const msg = typeof v === 'string' ? v : JSON.stringify(v);
-      recordEvent({ type: 'log', level, msg });
-      if (level === 'error') throw new PbError('E_ASSERT', msg);
-      return v;
-    }
-    setIt(v);
-    return v;
-  }
-  if (a.lex) return runLex(a, ctx);
-  await preResolve(a, ctx);
-  const list = listOf(a.target);
-  if (list) {
-    // An explicit list: "all of (...)" applies to every item; "any of (...)" passes on one.
-    const one = (t: Target): StepAction => ({ ...a, target: t });
-    if (list.quantifier === 'all') {
-      let r: unknown;
-      for (const t of list.items) r = await runAction(one(t), ctx);
-      return r;
-    }
-    // None of: a check holds when it holds for no item; an action cannot do "none".
-    if (list.quantifier === 'none') {
-      if (!isCheck(a))
-        throw new PbError('E_INPUT', `"none of (...)" goes with a check, not with ${a.word}`, {
-          possibleCause:
-            'this may be because "none of" is for checks (ensure none of (the "A" Link, the "B" Button) are visible); an action needs something to act on',
-        });
-      const passed: string[] = [];
-      for (const t of list.items)
-        if (await testPlan([{ ...a, target: t, word: word('ensure') }], ctx, 300))
-          passed.push(targetLabel(t));
-      if (passed.length) {
-        const err = new PbError('E_ASSERT', `${said(a)}: it holds for ${passed.join(', ')}`);
-        if (a.ifItFails === 'soft') softFail(err);
-        else throw err;
-      }
-      return;
-    }
-    // Any (or): every item is watched at once; the first one ready is used.
-    const n = list.items.length;
-    const fail = () =>
-      new PbError(isCheck(a) ? 'E_ASSERT' : 'E_NOT_FOUND', `none of the ${n} items passed: ${said(a)}`);
-    if (isCheck(a)) {
-      try {
-        await Promise.any(list.items.map((t) => checked({ ...a, target: t, word: word('ensure') }, ctx)));
-      } catch {
-        throw fail();
-      }
-      return;
-    }
-    const waits = a.word === 'wait for';
-    const wait = waits ? (a.timeout ?? ctx.timeout) : ctx.timeout;
-    let first: { i: number; loc?: Locator };
-    try {
-      first = await waitShown(list.items, ctx, waits && !!a.gone, wait);
-    } catch (e) {
-      if (waits && a.orTime) {
-        setIt(false);
-        return false;
-      }
-      throw Object.assign(fail(), { cause: e });
-    }
-    if (waits) {
-      if (first.loc) setPrev(ctx, first.loc);
-      return a.orTime ? true : undefined;
-    }
-    const i = first.i;
-    return runAction(one(list.items[i]), ctx);
-  }
-  if (a.inBrowser) {
-    // "... in Alice's Browser": that browser for this phrase, then back to the one in focus.
-    const before = focusedBrowser(ctx.ti);
-    await switchBrowser(
-      ctx.ti,
-      a.inBrowser.owner ? { user: keyOf(a.inBrowser.owner) } : { name: text(a.inBrowser.name) },
-    );
-    const { inBrowser: _i, ...rest } = a;
-    try {
-      return await runAction(rest, ctx);
-    } finally {
-      if (before) await switchBrowser(ctx.ti, { key: before.key });
-      focusCtx(ctx);
-    }
-  }
+  if (a.inBrowser) return inItsBrowser(a, ctx, () => onPage({ ...a, inBrowser: undefined }, ctx));
   // Desktop apps are contexts like browsers.
   if (a.inApp) {
     const app = await findApp(ctx.ti, a.inApp, appOpts(ctx));
-    const { inApp: _a, ...rest } = a;
-    return runInApp(rest, app, ctx, newAppState());
+    const rest = { ...a, inApp: undefined };
+    await preResolve(rest, ctx);
+    // A context phrase, and one that names what it found, leave the phrases after it their place.
+    if (a.word === 'in') ctx.app = app;
+    return runInApp(rest, app, ctx, a.word === 'in' || a.nameAs ? placeIn(app, ctx) : {});
   }
   if (a.word === 'in' && a.app) {
     ctx.app = await findApp(ctx.ti, a.app, appOpts(ctx));
-    ctx.appState = newAppState();
+    ctx.appAt = undefined;
     return;
   }
   // `under the hood, …`: one phrase steps out of human mode and may use
@@ -3625,16 +3273,31 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     ctx.mode = 'full';
     return;
   }
-  {
-    const app = appInFocus(ctx);
-    if (app && actsInApp(a)) {
-      if (ctx.app !== app || !ctx.appState) {
-        ctx.app = app;
-        ctx.appState = newAppState();
-      }
-      return runInApp(a, app, ctx, ctx.appState);
-    }
+  const app = appFor(a, ctx);
+  if (!app) return onPage(a, ctx);
+  await preResolve(a, ctx);
+  return runInApp(a, app, ctx, placeIn(app, ctx));
+}
+
+/** Run one phrase on the page, or by the test itself (opening, switching, values). */
+async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  // A named element as the target: {{order}} or {{order.live}} by identity,
+  // {{order.query}} by its description again (the data side's findNamedLocator).
+  const named = namedTarget(a.target);
+  if (named && namedInApp(named))
+    throw new PbError('E_NOT_FOUND', `${said(a)}: the app it was named in is closed`);
+  if (named) {
+    const got = await findNamedLocator(named, namedByKey(ctx), (desc) =>
+      findOne(readTarget(desc), ctx).catch(() => undefined),
+    );
+    if (got.warning) recordEvent({ type: 'log', level: 'warn', msg: got.warning });
+    if (!got.found) throw new PbError('E_NOT_FOUND', `${said(a)}: the named element was not found`);
+    ctx.prev = got.found;
+    return onPage({ ...a, target: { it: true } }, ctx);
   }
+  if (a.lex) return lexPhrase(a, lexOn(a, ctx));
+  await preResolve(a, ctx);
+  if (listOf(a.target) && a.word !== 'in' && a.word !== 'wait for') return overList(a, listsOn(ctx));
   // A step that says where to go opens a browser when none is open:
   // it knows the destination. Any other step with no browser fails with a clear error.
   if (!ctx.page && (a.word === 'navigate to' || a.word === 'log in')) {
@@ -3712,7 +3375,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       if (a.kind === 'browser') {
         const props = (a.props ?? []).map(([k, v]) => [text(k), text(v)] as [string, string]);
         unfocusApps(ctx.ti);
-        ctx.app = undefined;
+        leaveApp(ctx);
         await openBrowser(ctx.ti, {
           name: a.value !== undefined ? text(a.value) : undefined,
           step: data.scope.name,
@@ -3727,7 +3390,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       {
         const name = text(a.value);
         const d = desktopDef(name, ctx);
-        ctx.app = undefined;
+        leaveApp(ctx);
         await openApp(ctx.ti, {
           name,
           program: d.program,
@@ -3752,18 +3415,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         focusCtx(ctx);
         return;
       }
-      if (!a.not && !a.relation && !listOf(a.target)) {
-        // The place the phrases after look in: found again each time by what it is (a frame means
-        // its inside, which the frame holds under it). What covers it does not matter.
-        const loc = await findPlace(a.target!, ctx);
-        const { find, t: own } = await finderFor(ctx, a.target!);
-        const scope =
-          'it' in a.target! ? await nodeNow(loc).then((n) => n && `ref=${n.node.ref}`) : find.words(own);
-        ctx.root = loc;
-        ctx.prev = undefined;
-        ctx.at = { ...ctx.at, scope, prev: undefined };
-        return;
-      }
       await applyContexts({ by: 'and', items: [a] }, ctx);
       return;
     }
@@ -3774,12 +3425,12 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           window: a.value !== undefined ? desktopDef(text(a.value), ctx).window : undefined,
         });
         switchApp(ctx.ti, app);
-        ctx.app = undefined;
+        leaveApp(ctx);
         return;
       }
       if (a.kind === 'browser') {
         unfocusApps(ctx.ti);
-        ctx.app = undefined;
+        leaveApp(ctx);
         await switchBrowser(ctx.ti, browserPick(a));
         focusCtx(ctx);
         return;
@@ -3834,7 +3485,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         const app =
           a.value !== undefined ? await findApp(ctx.ti, { name: text(a.value) }, appOpts(ctx)) : undefined;
         await closeApp(ctx.ti, app ?? ctx.app);
-        ctx.app = undefined;
+        leaveApp(ctx);
         return;
       }
       if (a.value !== undefined) await switchTab(ctx, text(a.value));
@@ -3851,34 +3502,19 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       if (a.stepState) return waitForState(text(a.value), a.stepState, a.timeout ?? timeout ?? 30_000);
       if (a.ms !== undefined)
         return page ? page.waitForTimeout(a.ms) : new Promise((r) => setTimeout(r, a.ms));
-      if (a.loading) {
-        // The Loading category (editable in the project), looked for wherever it is set to look.
-        try {
-          await waitShown(
-            [{ category: 'Loading', exact: false, every: true, states: [], context: [] } as Description],
-            ctx,
-            true,
-            a.timeout ?? timeout ?? 30_000,
-          );
-        } catch (e) {
-          if (a.orTime) return false;
-          throw e;
-        }
-        // The wait's result is `it` for the phrase after it (`wait for the Loading, then save it`).
-        return true;
-      }
       {
+        // Its thing, one of several, or the Loading (editable in the project).
+        const { things, gone } = waitedFor(a);
         try {
-          const got = await waitShown([a.target!], ctx, !!a.gone, a.timeout ?? timeout ?? 30_000);
-          if (got.loc) setPrev(ctx, got.loc);
+          await waitShown(things, listsOn(ctx), gone, a.timeout ?? timeout ?? 30_000);
         } catch (e) {
           // "or 20 seconds": the time running out is an answer, not a failure.
           if (a.orTime) return false;
           throw e;
         }
-        if (a.orTime) return true;
+        // The wait's result is `it` for the phrase after it (`wait for the Loading, then save it`).
+        return a.orTime || a.loading ? true : undefined;
       }
-      return;
     case 'take a screenshot': {
       // Always taken, whatever the hooks say: it was asked for.
       if (a.target) {
@@ -3946,12 +3582,13 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
 
 /** What only a test reaches, for what a key names. */
 function testOf(ctx: RunCtx): TestSide {
-  return kitOf(ctx).test!;
+  return testKit(ctx).test!;
 }
 
 /** What a word's doer is given on a page. */
 function kitOf(ctx: RunCtx): DoKit {
   return {
+    ...testKit(ctx),
     // A doer that reaches for the page where none is open is refused.
     get surface() {
       if (!ctx.page) throw noBrowser();
@@ -3959,6 +3596,17 @@ function kitOf(ctx: RunCtx): DoKit {
     },
     mode: ctx.mode,
     timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
+    past: (a) => runTensedCheck(a, ctx),
+    async copies(thing) {
+      const set = await foundSet(thing, ctx);
+      return set.nodes.map((n) => copyOf(set.snap, n));
+    },
+  };
+}
+
+/** How a test's phrases read, keep and say values, on its page and in an app, and what only a test reaches. */
+function testKit(ctx: RunCtx): TestKit {
+  return {
     failSoftly(a, err) {
       if (a.ifItFails !== 'soft') return false;
       softFail(err);
@@ -3969,7 +3617,6 @@ function kitOf(ctx: RunCtx): DoKit {
       resolve(v);
       return [...new Set(takeHoles())];
     },
-    past: (a) => runTensedCheck(a, ctx),
     text: (v, how) => (how ? textOut(v, how) : text(v)),
     value: (v) => resolve(v),
     path: (p) => localPath(p),
@@ -3983,10 +3630,6 @@ function kitOf(ctx: RunCtx): DoKit {
     },
     forget: (name) => data.forget(name),
     say: (level, msg) => recordEvent({ type: 'log', level: level as 'info', msg }),
-    async copies(thing) {
-      const set = await foundSet(thing, ctx);
-      return frozenCopies(set.snap, set.nodes);
-    },
     test: {
       parent: () => parentMap(ctx.caller),
       named(name) {
@@ -3995,6 +3638,7 @@ function kitOf(ctx: RunCtx): DoKit {
       },
       namedKeys: () => [...namedSentences.keys()],
       title: () => info()?.title,
+      picture: attachPicture,
       async place(kind, name) {
         const p = placeOf(kind, name, ctx);
         return {
@@ -4052,9 +3696,8 @@ async function eachOnPage(
     ctx.acted = loc;
     await visit(loc);
   };
-  // `it`: the element the step before acted on, held by its identity (a description with `it` in
-  // it, `the Button after it`, is found by the finder from the query `it` was found by).
-  if ('it' in thing && !(a.lex?.query && JSON.stringify(a.lex.query).includes('"kind":"it"'))) {
+  // `it`: the element the step before acted on, held by its identity.
+  if ('it' in thing) {
     const all = itNow(ctx);
     if (!all.length) throw new PbError('E_INPUT', '"it" has nothing to refer to');
     // One element, or each of the group a check found; after it, `it` is the same again.
@@ -4178,7 +3821,10 @@ async function testPlan(
         await runAction(a, ctx);
         continue;
       }
-      await checked({ ...a, word: word('ensure') }, { ...ctx, timeout: ctx.timeout ?? timeout });
+      await runAction(
+        { ...a, word: word('ensure'), ifItFails: undefined },
+        { ...ctx, timeout: ctx.timeout ?? timeout },
+      );
     } catch (e) {
       if (e instanceof PbError && (e.code === 'E_INPUT' || e.code === 'E_UNSUPPORTED')) throw e;
       return false;
@@ -4243,13 +3889,13 @@ async function newCtx(
     registerTestSession(ti, opts.page);
     // A page passed on purpose stays the page; only a switch made in this sentence moves it.
     ctx.pinnedFocus = focusedBrowser(ti) ?? null;
-    useEachRoot(ctx);
+    useInside(ctx);
     return ctx;
   }
   // Steps act in the browser in focus: the test's own page, or one a step opened. A sentence may
   // open its first browser itself.
   focusCtx(ctx);
-  useEachRoot(ctx);
+  useInside(ctx);
   await watchPage(ti, ctx.page);
   void first; // a step with no browser either opens one (navigate, log in) or says so when it runs
   return ctx;
@@ -4564,7 +4210,8 @@ export async function pb(
               if (r !== undefined) data.set('$RETURN', r);
               // A colon at the end: what the last phrase found is the nested steps'
               // element context, as the repeat's colon does for its rows.
-              if (plan.colon && ctx.root) await eachScoped(ctx.page, ctx.root, () => then(r));
+              const place = plan.colon ? await colonPlace(ctx, lastAction) : undefined;
+              if (place) await inPlace(place, () => then(r));
               else await then(r);
             }
             return r;
@@ -4641,6 +4288,16 @@ export async function pb(
   }
   if (opts.id) finishStep(`#${opts.id}`, done);
   return result;
+}
+
+/**
+ * What a line ending with a colon gives the steps nested in it: the app it names, and in it or on the
+ * page the place its last phrase set.
+ */
+async function colonPlace(ctx: RunCtx, last: StepAction | undefined): Promise<Place | undefined> {
+  const app = last && (last.app || runsInApp(last, ctx)) ? appInFocus(ctx) : undefined;
+  if (app) return { app, state: { ...placeIn(app, ctx) } };
+  return ctx.root && placeOnPage(ctx.page, ctx.root);
 }
 
 /**

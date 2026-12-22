@@ -540,3 +540,133 @@ test('a message box Windows centres on the monitor, outside its app, is visible:
   await runOnDriver(h, 'ensure the "OK" Button is visible', { mode: 'human', timeout: 300 });
   await runOnDriver(h, 'ensure no Dialog is not visible', { mode: 'human', timeout: 300 });
 });
+
+/** The recorded form named Orders, and what a line did in it. */
+async function orders() {
+  const { RecordedUiaBackend, WindowsDriver } = await import('../driver-windows/index.ts');
+  const file = join(import.meta.dirname, '..', 'driver-windows', 'fixtures', 'orders.uia.json');
+  const backend = RecordedUiaBackend.fromFile(file);
+  const driver = await new WindowsDriver(backend, { app: 'orders.exe' }).attach();
+  const h = driverHost(driver);
+  const logs: string[] = [];
+  return {
+    logs,
+    /** Run a line; what it saved, and each press by its place in the window. */
+    async run(line: string) {
+      const before = backend.calls.length;
+      const { saved, done } = await runOnDriver(h, line, { timeout: 400, log: (m) => logs.push(m) });
+      const pressed = backend.calls
+        .slice(before)
+        .filter((c) => c.fn === 'click' || c.fn === 'drag')
+        .map((c) => c.args.filter((x) => typeof x === 'number').join(','));
+      return { saved, done, pressed };
+    },
+  };
+}
+const SAVE = '60,172';
+const CANCEL = '150,172';
+const EDIT = '60,262';
+const OPEN = ['270,372', '270,402', '270,432'];
+
+test('a value the evaluator reads is saved, logged and given back, never an empty text', async () => {
+  const { run, logs } = await orders();
+  assert.deepEqual((await run('save "2026-03-01" date as "s"')).saved, { s: '2026-03-01' });
+  assert.deepEqual((await run('save the "Name" Textbox value as "n"')).saved, { n: 'Ada' });
+  assert.deepEqual((await run('save the Rows count as "c"')).saved, { c: '3' });
+  assert.deepEqual((await run('save the Button with an identifier containing "Sav" as "b"')).saved, {
+    b: 'Save',
+  });
+  assert.deepEqual((await run('log the "Name" Textbox value')).done, ['log: Ada']);
+  assert.deepEqual(logs, ['Ada']);
+  assert.deepEqual((await run('get the Rows as "rows"')).saved.rows.match(/"tag"/g)?.length, 3);
+  // What is not there is said, not kept as nothing.
+  await assert.rejects(run('save the "Nope" Textbox value as "x"'), /nothing was found/);
+  await assert.rejects(run('log the "Nope" Textbox value'), /nothing was found/);
+});
+
+test('an element only the evaluator finds is acted on, and is `it` after', async () => {
+  const { run } = await orders();
+  const press = async (line: string) => (await run(line)).pressed;
+  assert.deepEqual(await press('click the Button with an identifier containing "Sav"'), [SAVE]);
+  assert.deepEqual(await press('click the Button with an identifier containing "Sav", then click it'), [
+    SAVE,
+    SAVE,
+  ]);
+  assert.deepEqual(await press('click the 2nd "Open" Button, then click it'), [OPEN[1], OPEN[1]]);
+  assert.deepEqual(await press('click the 2nd "Open" Button, then click the next Button'), [
+    OPEN[1],
+    OPEN[2],
+  ]);
+  assert.deepEqual(await press('drag the Row with an identifier containing "Row 1" to the "Row 2" Row'), [
+    '270,375,270,405',
+  ]);
+  assert.deepEqual((await run('click no Button')).pressed, []);
+});
+
+test('a list of things: each, the first that is ready, one that holds, none that does', async () => {
+  const { run } = await orders();
+  assert.deepEqual((await run('click the "Cancel" Button and the "Save" Button')).pressed, [CANCEL, SAVE]);
+  assert.deepEqual((await run('click the "Nope" Button or the "Save" Button')).pressed, [SAVE]);
+  assert.deepEqual((await run('wait for the "Nope" Button or the "Save" Button, then click it')).pressed, [
+    SAVE,
+  ]);
+  await run('ensure any of (the "Nope" Button or the "Save" Button) is visible');
+  await run('ensure none of (the "Nope" Button and the "Gone" Button) are visible');
+  await assert.rejects(
+    run('ensure none of (the "Nope" Button and the "Save" Button) are visible'),
+    /it holds for Button "Save"/,
+  );
+  await assert.rejects(run('click the "Nope" Button or the "Gone" Button'), /none of the 2 items passed/);
+});
+
+test('a wait with a time beside it ends either way, and one with none fails naming its thing', async () => {
+  const { run } = await orders();
+  await run('wait for the "Nope" Button or 1 second');
+  await assert.rejects(run('wait for the "Nope" Button'), /Button "Nope" did not appear/);
+  await run('wait for the Loading');
+});
+
+test('contexts: several at once, left out, by its place in the order, and one that is not there', async () => {
+  const { run } = await orders();
+  const press = async (line: string) => (await run(line)).pressed;
+  assert.deepEqual(await press('in the "Lines" Group and below the "Save" Button, click the "Edit" Button'), [
+    EDIT,
+  ]);
+  await assert.rejects(run('not in the "Lines" Group, click the "Edit" Button'), /nothing matches/);
+  assert.deepEqual(await press('in the 2nd Row, click the "Open" Button'), [OPEN[1]]);
+  assert.deepEqual(
+    await press('in the 1st Row with an identifier containing "Row 3", click the "Open" Button'),
+    [OPEN[2]],
+  );
+  await assert.rejects(run('in the "Nope" Group, ensure no Button is visible'), /Group "Nope"/);
+});
+
+test('conditions look once, and what they found is `it`; loops go through what the evaluator finds', async () => {
+  const { run } = await orders();
+  const press = async (line: string) => (await run(line)).pressed;
+  assert.deepEqual(await press('if the "Nope" Button or the "Save" Button is visible then click it'), [SAVE]);
+  assert.deepEqual(await press('if the "Save" Button is before the "Cancel" Button then click it'), [SAVE]);
+  assert.deepEqual(
+    await press('for every Row with an identifier containing "Row", click the "Open" Button'),
+    OPEN,
+  );
+  assert.deepEqual(await press('in every Row containing "Milk", click the "Open" Button'), [OPEN[1]]);
+  await assert.rejects(run('for every "Nope" Row, click the "Open" Button'), /nothing to repeat for/);
+});
+
+test('a name kept on a live session is the same element later, in the line and as a place', async () => {
+  const { run } = await orders();
+  // A driver points back to itself, and what walks a saved value never follows it there.
+  const { namedElement } = await import('../data/index.ts');
+  const press = async (line: string) => (await run(line)).pressed;
+  assert.deepEqual(await press('click the "Save" Button as "s", then click the "Cancel" Button'), [
+    SAVE,
+    CANCEL,
+  ]);
+  assert.deepEqual(await press('click {{s}}'), [SAVE]);
+  assert.deepEqual(Object.keys(namedElement('s')?.key as object), []);
+  // `as` after a relation names the nearest thing: the Row.
+  await run('click the "Open" Button in the Row containing "Milk" as "m"');
+  assert.deepEqual(await press('click the "Open" Button in {{m}}'), [OPEN[1]]);
+  assert.deepEqual(await press('for every Row as "r", click the "Open" Button in {{r}}'), OPEN);
+});

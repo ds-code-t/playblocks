@@ -24,8 +24,9 @@ import { PbError } from '../registry/index.ts';
 import { applyOverrides, type SNode, Snapshot } from '../snapshot/index.ts';
 import { maskText } from '../template/index.ts';
 import type { AppRef } from './grammar.ts';
-import type { DriverHost, DriverState } from './ondriver.ts';
+import type { DriverHost } from './finder.ts';
 import { graftPlan } from './graft.ts';
+import { keptWindow } from './maskshot.ts';
 import { acquire, holdForTest, machineName, useMachineNow } from './lock.ts';
 import {
   appMachine,
@@ -301,7 +302,8 @@ async function noteDesktopChanges(prev: Snapshot, now: Snapshot, driver: App['dr
   const shown = changes.find((c) => c.kind === 'appear' && NOTABLE_DESKTOP.has(c.role));
   if (shown) {
     const { attachPicture } = await import('./run.ts');
-    await attachPicture(`appeared: ${shown.role} ${shown.name}`.slice(0, 160), await driver.screenshot());
+    const png = keptWindow(await driver.screenshot(), now);
+    await attachPicture(`appeared: ${shown.role} ${shown.name}`.slice(0, 160), png);
   }
 }
 
@@ -492,8 +494,3 @@ useMachineNow(() => {
   const local = localMachineName();
   return local ? { name: local } : undefined;
 });
-
-/** The per-sentence carry-over for phrases run in an app ("in the X Table, ..." inside the app). */
-export function newAppState(): DriverState {
-  return {};
-}

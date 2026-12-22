@@ -70,6 +70,11 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
       'ensure the title starts with "Agent", then ensure the "Deep" Button exists, then ensure the Buttons count is at least 1, then ensure "3" is greater than 2, then ensure the "Nope" Button does not exist',
     );
     assert.ok(steps.ok, JSON.stringify(steps.err));
+    // A name one step gives is known to the next, and a log line answers with what it says.
+    assert.ok((await cli('step', 'click the "Deep" Button as "d"')).ok);
+    const again = await cli('step', 'click {{d}}, then log the title');
+    assert.ok(again.ok, JSON.stringify(again.err));
+    assert.match(JSON.stringify(again.items![0]), /"done":\["click","log: /);
     const bad = await cli('step', 'ensure the title is "Other"', '--timeout', '300');
     assert.equal(bad.err?.code, 'E_ASSERT');
     const ex = await cli('find.explain', 'role=button AND NOT text=Nope');

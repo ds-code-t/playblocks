@@ -6,7 +6,8 @@
 //
 // Every picture that is kept is taken with this cover (`setPictureCover`): a step's, the one of a
 // failure, a kept page's pictures of its frames, a screen block's. What Chrome sends by itself as the
-// page changes (the failure recording) is painted here (`keptSmall`), or taken anew.
+// page changes (the failure recording) is painted here (`keptSmall`), or taken anew. A desktop app's
+// window is painted by its accessibility tree (`keptWindow`).
 import type { Page } from '@playwright/test';
 import {
   boxesShowing,
@@ -15,7 +16,9 @@ import {
   setPictureCover,
   type SmallPicture,
 } from '../driver-browser/index.ts';
+import { decodePng } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
+import type { Snapshot } from '../snapshot/index.ts';
 import { halfTyped, screenMasks } from '../template/index.ts';
 import { pageStamp } from './capture.ts';
 
@@ -24,19 +27,40 @@ import { pageStamp } from './capture.ts';
  * setting is off or no value is masked.
  */
 async function maskedBoxes(page: Page, on: boolean): Promise<PictureBox[]> {
-  const masks = on ? screenMasks().filter((m) => m.value) : [];
-  if (!masks.length) return [];
+  const holds = on && holdsMasked();
+  return holds ? boxesShowing(page, holds) : [];
+}
+
+/** Whether a text shows a masked value; nothing to ask when no value is masked. */
+function holdsMasked(): ((text: string | undefined) => boolean) | undefined {
+  const masks = screenMasks().filter((m) => m.value);
+  if (!masks.length) return undefined;
   const exact = masks.filter((m) => !m.anyCase).map((m) => m.value);
   const anyCase = masks.filter((m) => m.anyCase).map((m) => m.value.toLowerCase());
   // A secret typed as the picture is taken: the letters that stand there so far.
   const half = halfTyped();
-  return boxesShowing(page, (text) => {
+  return (text) => {
     if (!text) return false;
     if (exact.some((v) => text.includes(v)) || half(text)) return true;
     if (!anyCase.length) return false;
     const lower = text.toLowerCase();
     return anyCase.some((v) => lower.includes(v));
-  });
+  };
+}
+
+/**
+ * A picture of an app's window as it may be kept: painted over where the app's tree, read beside it,
+ * shows a masked value (the innermost elements that do; the boxes are the picture's own pixels).
+ */
+export function keptWindow(png: Buffer, snap: Snapshot): Buffer {
+  const holds = masking() && holdsMasked();
+  if (!holds) return png;
+  const all = snap.nodes.filter((n) => holds(n.name) || holds(n.text) || holds(snap.heldValue(n)));
+  const outer = new Set(all.flatMap((n) => snap.ancestors(n)));
+  const boxes = all.flatMap((n) =>
+    n.box && !outer.has(n) ? [{ x: n.box.x, y: n.box.y, width: n.box.w, height: n.box.h }] : [],
+  );
+  return boxes.length ? paintedOver(decodePng(png), boxes, 1) : png;
 }
 
 /**

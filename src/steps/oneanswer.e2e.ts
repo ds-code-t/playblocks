@@ -1,0 +1,255 @@
+// One line gives one answer wherever it runs: on a web page, in a desktop app in focus while a page
+// with other values is open, nested under `in the "Orders" App:`, and with no browser at all. The app
+// is a recorded window (a tree of UI Automation), so this runs on every machine.
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { freshProject, REPO } from '../../scripts/testkit.ts';
+import { runTests } from '../config/index.ts';
+
+/** The app: a form named Orders, as Windows' accessibility tree has it. */
+const WINDOW = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
+const env = { ...process.env, PLAYBLOCKS_UIA_FIXTURE: WINDOW };
+
+/** The same form as the app's window, as a page. */
+const row = (n: number, what: string, count: string) =>
+  `<tr id="r${n}" aria-label="Row ${n}" draggable="true"><td>${what}</td><td>${count}</td><td><button>Open</button></td></tr>`;
+const SAME = `<title>Orders</title><h1>Orders</h1>
+  <p><label>Name <input id="NameBox" value="Ada"></label></p>
+  <p><label>Due <input id="DueBox" value="2026-03-01"></label></p>
+  <p><label>Note <input id="NoteBox"></label></p>
+  <p><label><input type="checkbox" checked>Paid</label> <label><input type="checkbox">Sent</label></p>
+  <p><button>Save</button> <button>Cancel</button></p>
+  <div role="group" aria-labelledby="g"><span id="g">Lines</span><button>Edit</button><button>Remove</button></div>
+  <table>${row(1, 'Bread', '3')}${row(2, 'Milk', '5')}${row(3, 'Eggs', '12')}</table>`;
+/** A page whose every answer differs from the app's. */
+const OTHER = `<title>Web</title><h1>Web</h1>
+  <label>Name <input value="Bo"></label><label>Due <input value="2020-01-01"></label>
+  <label><input type="checkbox">Paid</label><label><input type="checkbox" checked>Sent</label>
+  <button>Elsewhere</button><table><tr><td>Web</td></tr></table>`;
+
+/** Lines that hold or work on the form; each fails or answers otherwise on the other page. */
+const GOOD = [
+  // Checks the evaluator reads, and checks it does not.
+  'ensure the "Name" Textbox value is "Ada"',
+  'ensure the "Name" Textbox is "Ada"',
+  'ensure the "Due" Textbox date is "2026-03-01"',
+  'ensure the "Name" Textbox contains any of ("Ada" or "Zed")',
+  'ensure the Rows count is 3',
+  'ensure the "Save" Button is before the "Cancel" Button',
+  'ensure the "Edit" Button is in the "Lines" Group',
+  'ensure the "Name" Textbox is above the "Save" Button',
+  // Lists of things.
+  'ensure any of (the "Nope" Button or the "Save" Button) is visible',
+  'ensure none of (the "Nope" Button and the "Elsewhere" Button) are visible',
+  'click the "Nope" Button or the "Save" Button',
+  'click the "Cancel" Button and the "Save" Button',
+  'wait for the "Nope" Button or the "Save" Button, then click it',
+  'wait for the "Elsewhere" Button or 1 second',
+  // Values read, kept and said.
+  'save the "Name" Textbox value as "a", then ensure "{{a}}" is "Ada"',
+  'save the "Due" Textbox date as "b", then ensure "{{b}}" starts with "2026-03-01"',
+  'save "2026-03-01" date as "c", then ensure "{{c}}" starts with "2026-03-01"',
+  'save the Rows count as "d", then ensure "{{d}}" is "3"',
+  'save the Button with an identifier containing "Sav" as "e", then ensure "{{e}}" is "Save"',
+  'get the Rows as "f", then ensure "{{$count(f)}}" is "3"',
+  // Actions on what the evaluator finds, and `it` after them.
+  'click the Button with an identifier containing "Sav", then ensure it is visible',
+  'click the "Save" Button, then click the next Button',
+  'click the 2nd "Open" Button, then click it',
+  'ensure every "Open" Button is visible, then click them',
+  'enter "x" into the Textbox with an identifier containing "Not"',
+  'drag the Row with an identifier containing "Row 1" to the "Row 2" Row',
+  // Conditions.
+  'if the "Name" Textbox is "Ada" then log "y", else fail the test with "the page"',
+  'if the "Name" Textbox value is "Ada" then log "y", else fail the test with "the page"',
+  'if the "Nope" Button or the "Save" Button is visible then click it, else fail the test with "neither"',
+  'if the "Elsewhere" Button is visible then fail the test with "the page"',
+  'if able to click the "Save" Button then log "y", else fail the test with "the page"',
+  'until the "Name" Textbox value is "Ada": fail the test with "the page"',
+  // Contexts and loops.
+  'in the "Lines" Group, ensure the Buttons count is 2',
+  'in the "Lines" Group and below the "Save" Button, click the "Edit" Button',
+  'in (the "Nope" Group or the "Lines" Group), click the "Edit" Button',
+  'in the 2nd Row, ensure the "Open" Button is visible, then ensure the "Milk" Cell is visible',
+  'in the 1st Row with an identifier containing "Row 2", ensure the "Milk" Cell is visible',
+  'in the "Lines" Group, click the "Edit" Button. click the "Save" Button.',
+  'in every Row, click the "Open" Button',
+  'in every Row containing "Milk", ensure the "5" Cell is visible',
+  'for every Row with an identifier containing "Row", click the "Open" Button',
+  'for every Row as "r", click the "Open" Button in {{r}}',
+  // Names.
+  'click the "Save" Button as "s", then click the "Cancel" Button, then click {{s}}',
+  'click the "Open" Button in the Row containing "Milk" as "m", then ensure "{{m}}" contains "Milk"',
+];
+
+/** Lines that must fail on the form; each holds or works on the other page. */
+const BAD = [
+  'ensure the "Name" Textbox value is "Bo"',
+  'ensure the "Name" Textbox is "Bo"',
+  'ensure the "Sent" Checkbox is checked',
+  'ensure any of (the "Nope" Button or the "Elsewhere" Button) is visible',
+  'click the Button with an identifier containing "Else"',
+  'click the "Elsewhere" Button',
+  'save the "Nope" Textbox value as "x"',
+  'log the "Nope" Textbox value',
+  'not in the "Lines" Group, click the "Edit" Button',
+  'in the "Nope" Group, ensure no Button is visible',
+  'in every "Nope" Row, click the "Open" Button',
+];
+
+const SPEC = `import { writeFileSync } from 'node:fs';
+import { pb, test } from 'playblocks';
+const GOOD = ${JSON.stringify(GOOD)};
+const BAD = ${JSON.stringify(BAD)};
+test.setTimeout(240_000);
+async function all(where, run) {
+  const wrong = [];
+  for (const line of GOOD)
+    await run(line).catch((e) => wrong.push(line + ' failed: ' + e.message.split('\\n')[0]));
+  for (const line of BAD) {
+    const ok = await run(line).then(() => true, () => false);
+    if (ok) wrong.push(line + ' did not fail');
+  }
+  writeFileSync(where + '.json', JSON.stringify(wrong));
+}
+const say = (line) => pb(line, { timeout: 700 });
+test('a page', async ({ page }) => {
+  await page.setContent(${JSON.stringify(SAME)});
+  await all('page', say);
+});
+test('an app in focus', async ({ page }) => {
+  await page.setContent(${JSON.stringify(OTHER)});
+  await pb('open the "Orders" App');
+  await all('app', say);
+});
+test('steps nested under an app', async ({ page }) => {
+  await page.setContent(${JSON.stringify(OTHER)});
+  await pb('open the "Orders" App');
+  await pb('switch to the 1st Browser');
+  await all('nested', (line) => pb('in the "Orders" App:', {}, () => say(line)));
+  // The browser is still the one in focus after them.
+  await pb('ensure the "Name" Textbox value is "Bo"');
+});
+test('no browser at all', async () => {
+  await pb('open the "Orders" App');
+  await all('alone', say);
+});
+`;
+
+function filesOf(dir: string, out: string[] = []): string[] {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) filesOf(p, out);
+    else out.push(p);
+  }
+  return out;
+}
+
+/** Where a test pressed in the app's window, in order, from its run's log. */
+function pressed(dir: string, title: string): string[] {
+  const folder = filesOf(join(dir, 'playblocks-results'))
+    .filter((p) => p.endsWith('record.json'))
+    .find((p) => readFileSync(p, 'utf8').includes(`"title": "${title}`));
+  assert.ok(folder, `no record for ${title}`);
+  return readFileSync(join(dirname(folder), 'log.jsonl'), 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map(
+      (l) => JSON.parse(l) as { k: string; d?: { desktop?: boolean; sub?: string; x?: number; y?: number } },
+    )
+    .filter((e) => e.k === 'input' && e.d?.desktop && e.d.sub === 'press')
+    .map((e) => `${e.d!.x},${e.d!.y}`);
+}
+
+const CONFIG = {
+  'playwright.config.ts':
+    "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+};
+
+test('a line gives the same answer on a page, in an app in focus, nested under one, and with no browser', async (t) => {
+  const dir = freshProject(t, { ...CONFIG, 't.spec.ts': SPEC });
+  const s = await runTests(dir, {}, env);
+  assert.equal(s.failed, 0);
+  for (const where of ['page', 'app', 'nested', 'alone'])
+    assert.deepEqual(JSON.parse(readFileSync(join(dir, `${where}.json`), 'utf8')), [], where);
+});
+
+test('an app named in a line, moving between an app and a browser, and what a failure in an app says', async (t) => {
+  const dir = freshProject(t, {
+    ...CONFIG,
+    't.spec.ts': `import { expect } from '@playwright/test';
+import { pb, test } from 'playblocks';
+const say = (line) => pb(line, { timeout: 700 });
+test.beforeEach(async ({ page }) => {
+  await page.setContent(${JSON.stringify(OTHER)});
+  await pb('open the "Orders" App');
+});
+test('the app a line names, with the browser in focus', async () => {
+  await pb('switch to the 1st Browser');
+  await say('ensure the "Name" Textbox in the "Orders" App is "Ada"');
+  await say('ensure the "Name" Textbox value in the "Orders" App is "Ada"');
+  await say('save the "Name" Textbox value in the "Orders" App as "x", then ensure "{{x}}" is "Ada"');
+  await say('if the "Name" Textbox in the "Orders" App is "Bo" then fail the test with "the page"');
+  await say('for every Row in the "Orders" App, click the "Open" Button');
+  await say('in the "Lines" Group in the "Orders" App, click the "Edit" Button');
+  await say('click the "Open" Button in the 2nd Row in the "Orders" App');
+  await say('ensure the "Name" Textbox is "Bo"');
+});
+test('a context that names an app ends with its line, and with a move to a browser', async () => {
+  await pb('switch to the 1st Browser');
+  await say('in the "Orders" App, click the "Save" Button. click the "Elsewhere" Button.');
+  await pb('in the "Orders" App:', {}, async () => {
+    await say('click the "Save" Button');
+    await pb('switch to the 1st Browser');
+    await say('click the "Elsewhere" Button');
+  });
+});
+test('an element is acted on where it was named', async () => {
+  await pb('click the "Save" Button as "s":', {}, async () => {
+    await pb('switch to the 1st Browser');
+    await pb('click the "Elsewhere" Button as "w":', {}, async () => {
+      await say('click {{s}}');
+      await pb('switch to the "Orders" App');
+      await say('click {{w}}');
+      await say('click {{s}}, then ensure it is visible');
+    });
+  });
+});
+test('pb.test asks the app', async () => {
+  expect(await pb.test('the "Name" Textbox value is "Ada"')).toBe(true);
+  expect(await pb.test('the "Name" Textbox is "Bo"')).toBe(false);
+});
+test('a picture is of the app', async ({}, info) => {
+  await say('take a screenshot of the "Lines" Group');
+  await say('take a screenshot as "window"');
+  expect(info.attachments.map((a) => a.name)).toEqual(
+    expect.arrayContaining(['screenshot: Group "Lines"', 'screenshot: window']),
+  );
+});
+test('a failure in an app names what the app has, never the page', async ({}, info) => {
+  const e = await say('click the "Sve" Button').catch((x) => x);
+  expect(e.message).toContain('Nothing in the "Orders" App is named "Sve".');
+  const kept = () => info.attachments.filter((a) => a.name === 'app: Orders (outline)').length;
+  expect(kept()).toBe(1);
+  // A phrase that never looks at the app keeps nothing of it.
+  await expect(pb('fail the step "over"')).rejects.toThrow('over');
+  expect(kept()).toBe(1);
+});
+test('a value keeps what it is while an app is in focus', async () => {
+  await say('save "{{[1, 2]}}" as "m", then ensure "{{$count(m)}}" is "2"');
+});
+`,
+  });
+  const s = await runTests(dir, {}, env);
+  assert.equal(s.failed, 0);
+  assert.equal(s.passed, 7);
+  // What was pressed in the window, by its place in it: what the line named, and nothing else.
+  const SAVE = '60,172';
+  const OPEN = ['270,372', '270,402', '270,432'];
+  const EDIT = '60,262';
+  assert.deepEqual(pressed(dir, 'the app a line names'), [...OPEN, EDIT, OPEN[1]]);
+  assert.deepEqual(pressed(dir, 'a context that names an app'), [SAVE, SAVE]);
+  assert.deepEqual(pressed(dir, 'an element is acted on where'), [SAVE, SAVE, SAVE]);
+});

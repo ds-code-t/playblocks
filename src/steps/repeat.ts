@@ -11,7 +11,7 @@ import { data, step } from '../data/index.ts';
 import { durationMs } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { hasReference, isReference, resolve, truthy } from '../template/index.ts';
-import { eachScoped, itemsOf, pb } from './run.ts';
+import { inPlace, itemsOf, pb } from './run.ts';
 import { readQuery } from './bind.ts';
 import { currentSettings, rowsInForce, type SettingsPatch, useProfile } from '../settings/index.ts';
 import { currentScope, markLoop, setLoopPass, useRow } from '../data/index.ts';
@@ -138,7 +138,7 @@ export async function repeat(
   const over = o.forEvery ?? o.forAny;
   if (over !== undefined) {
     list = await itemsOf(over);
-    if (!list.locs)
+    if (!list.at)
       list.items = list.items.filter(
         (x) => !(x && typeof x === 'object' && (x as { $skip?: unknown }).$skip),
       );
@@ -234,11 +234,11 @@ export async function repeat(
         const item = list.items[pass - 1];
         data.set('$current', item);
         data.set('$loop', pass);
-        if (o.context && !list.locs && item && typeof item === 'object' && !Array.isArray(item))
+        if (o.context && !list.at && item && typeof item === 'object' && !Array.isArray(item))
           useRow(item as Record<string, unknown>, currentScope());
-        if (o.context && list.locs && list.page) {
-          const here = list.locAt ? await list.locAt(pass - 1) : list.locs[pass - 1];
-          if (here) await eachScoped(list.page, here, () => fn({ pass, item }));
+        if (o.context && list.at) {
+          const here = await list.at(pass - 1);
+          if (here) await inPlace(here, () => fn({ pass, item }));
           if (bottom && !(await go())) break;
           continue;
         }

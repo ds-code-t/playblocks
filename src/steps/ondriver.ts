@@ -7,20 +7,37 @@ import type { Page } from '@playwright/test';
 import { type Driver, resolveKeys } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
-import { applyOverrides, query, Snapshot, thingQuery } from '../snapshot/index.ts';
+import type { Operand } from '../lexicon/index.ts';
+import { currentSettings } from '../settings/index.ts';
+import { applyOverrides, type Query, query, type SNode, Snapshot } from '../snapshot/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { data } from '../data/index.ts';
 import { references } from '../template/index.ts';
-import { describeOperand } from './bind.ts';
 import { withThresholds } from './capture.ts';
+import { contextsOf } from './contexts.ts';
 import { driverSurface } from './driveradapter.ts';
-import { type DoKit, doerOf } from './doers.ts';
-import { type DriverHost, type DriverState, finder, saidOf, tabNamed, within } from './finder.ts';
-import { lexCheck, stepEvaluator } from './lexrun.ts';
-import { isCheck, parseSentence, type StepAction, underTheHood, word } from './grammar.ts';
-import { holds, type Kept, type LoopSide, runPlan } from './loop.ts';
+import { type DoKit, doerOf, testSide } from './doers.ts';
+import { type DriverHost, type DriverState, finder, HeldNode, picked, tabNamed } from './finder.ts';
+import { lexMembers, lexPhrase, type LexPlace, type PageNode, stepEvaluator } from './lexrun.ts';
+import {
+  listOf,
+  parseSentence,
+  said,
+  type StepAction,
+  type Target,
+  targetLabel,
+  underTheHood,
+  word,
+} from './grammar.ts';
+import { pathOf } from './input.ts';
+import { type ListPlace, overList, waitedFor, waitShown } from './lists.ts';
+import { doesNotHold, holds, type Kept, type LoopSide, runPlan } from './loop.ts';
 import type { IfItFails } from './modes.ts';
+import { keptWindow } from './maskshot.ts';
+import { nameFound } from './nameas.ts';
+import { findNamedNode, namedTarget, type NamedTarget, nameNode } from './named.ts';
 import { warnIfDistrusted } from './profiles.ts';
+import { copyOf } from './seen.ts';
 import './input.ts';
 import './page.ts';
 import './fields.ts';
@@ -29,9 +46,12 @@ import './values.ts';
 import './checks.ts';
 import './outcomeverbs.ts';
 
-export type { DriverHost, DriverState } from './finder.ts';
+export type { DriverHost } from './finder.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A phrase standing for a thing alone, to find it by. */
+const finding = (t: Target): StepAction => ({ word: 'find', target: t }) as StepAction;
 
 interface DriverRunOptions {
   mode?: 'human' | 'full';
@@ -46,7 +66,12 @@ interface DriverRunOptions {
   /** Where a "log ..." phrase's message goes (the step's reply lists them). */
   log?: (message: string) => void;
   state?: DriverState;
+  /** What a test gives its phrases in an app, as on its page. */
+  kit?: TestKit;
 }
+
+/** How a test's phrases read, keep and say values, and what only a test reaches: the same on its page and in an app. */
+export type TestKit = Omit<DoKit, 'surface' | 'mode' | 'timeout' | 'copies' | 'past'>;
 
 /** A host over a bare driver (tests, scripts): snapshots kept in memory, input given straight away. */
 export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): DriverHost {
@@ -64,6 +89,38 @@ export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): Dr
   return h;
 }
 
+/** The part of an app's picture an element is in, with room around it, kept inside the picture. */
+async function partOf(png: Buffer, b: NonNullable<SNode['box']>, around: number): Promise<Buffer> {
+  const { crop, decodePng, encodePng } = await import('../select/index.ts');
+  const img = decodePng(png);
+  const x = Math.min(Math.max(0, Math.round(b.x - around)), img.width - 1);
+  const y = Math.min(Math.max(0, Math.round(b.y - around)), img.height - 1);
+  const w = Math.max(1, Math.min(Math.round(b.w + 2 * around), img.width - x));
+  const h = Math.max(1, Math.min(Math.round(b.h + 2 * around), img.height - y));
+  return encodePng(crop(img, x, y, w, h));
+}
+
+/** What only a browser has: the network, the clock, passkeys, its storage, downloads and kept pictures. */
+const browserOnly = (a: StepAction): boolean =>
+  !!(a.net || a.clock || a.passkey || a.browserOp || a.download || a.kept);
+
+/** The words that have no doer and a driver does itself, each with what of the word it does. */
+const OWN = new Map<string, (a: StepAction) => boolean>([
+  [word('in'), (a) => !a.app],
+  [word('switch to'), (a) => a.kind === 'tab'],
+  [word('close'), (a) => a.kind === 'tab' || a.kind === 'window'],
+  [word('dismiss'), (a) => a.kind === 'tab' || a.kind === 'window'],
+  [word('wait for'), (a) => !a.stepState],
+  [word('take a screenshot'), () => true],
+]);
+
+/**
+ * Whether a phrase is done in the app in focus, when one is: its word has a doer, or the driver does
+ * it itself. What only a browser has, and moving to another browser or app, is the test's own.
+ */
+export const doneInApp = (a: StepAction): boolean =>
+  !browserOnly(a) && (!!a.dialog || !!doerOf(a) || !!OWN.get(a.word)?.(a));
+
 /** Run one sentence (or parsed phrases) on a driver, by the one loop. Returns the words done and the values saved. */
 export async function runOnDriver(
   h: DriverHost,
@@ -71,7 +128,7 @@ export async function runOnDriver(
   opts: DriverRunOptions = {},
 ): Promise<{ done: string[]; saved: Record<string, string> }> {
   const plan = typeof sentence === 'string' ? parseSentence(sentence) : { actions: sentence };
-  const run = await onDriver(h, opts);
+  const run = onDriver(h, opts);
   const all = () => runPlan(plan.actions, run.side, opts.state ?? {});
   // The mode word in front of the line (`try click …`) says what its failure does.
   if ('ifItFails' in plan && plan.ifItFails) await run.side.guard(plan.ifItFails, all);
@@ -80,33 +137,54 @@ export async function runOnDriver(
 }
 
 /** One phrase on a driver, in a line the page's loop runs (a desktop app in a test). */
-export async function phraseOnDriver(
+export function phraseOnDriver(h: DriverHost, a: StepAction, opts: DriverRunOptions = {}): Promise<unknown> {
+  return onDriver(h, opts).side.phrase(a, opts.state ?? {});
+}
+
+/** What the evaluator reads in an app, and how what a phrase found there is named, for the page's loop. */
+export function lookOnDriver(
   h: DriverHost,
-  a: StepAction,
   opts: DriverRunOptions = {},
-): Promise<unknown> {
-  return (await onDriver(h, opts)).side.phrase(a, opts.state ?? {});
+): Pick<OnDriver, 'ev' | 'every' | 'name'> {
+  return onDriver(h, opts);
+}
+
+interface OnDriver {
+  side: LoopSide<DriverState>;
+  /** The evaluator over what the finder finds, in the place the options' state gives. */
+  ev: ReturnType<typeof stepEvaluator>;
+  /** Every element a thing names now, in one frame. */
+  every(t: Target): Promise<{ snap: Snapshot; nodes: SNode[] }>;
+  /** Keep what a phrase found under the name it gives (`… as "b"`). */
+  name(a: StepAction, c: DriverState): Promise<void>;
+  done: string[];
+  saved: Record<string, string>;
+}
+
+/** What a line did so far: the words done, the values saved, and what the phrase before gave (`it`). */
+interface LineSoFar {
+  done: string[];
+  saved: Record<string, string>;
+  it?: unknown;
 }
 
 /** The driver's side of the one loop: its phrases, its conditions and what it keeps as it goes. */
-async function onDriver(
+function onDriver(
   h: DriverHost,
   opts: DriverRunOptions,
-): Promise<{ side: LoopSide<DriverState>; done: string[]; saved: Record<string, string> }> {
+  line: LineSoFar = { done: [], saved: {} },
+): OnDriver {
   const mode = opts.mode ?? 'human';
   const timeout = opts.timeout ?? 5000;
-  const T = (v: string | undefined) => (v === undefined ? '' : opts.text ? opts.text(v) : v);
   /** The place the phrase in progress runs in: what a context scoped, what `it` is. */
   let st: DriverState = opts.state ?? {};
-  const done: string[] = [];
-  const saved: Record<string, string> = {};
+  const { done, saved } = line;
+  const T = (v: string | undefined): string =>
+    opts.kit?.text ? opts.kit.text(v) : v === undefined ? '' : opts.text ? opts.text(v) : v;
   const find = finder(h, { mode, timeout, state: () => st, fill: T });
-  const { words, desc, matchAll, target, each } = find;
+  const { words, matchAll, target, each } = find;
   const surface = driverSurface(h, find);
-  /** What the phrase before gave (`it`). */
-  let it: unknown;
   const kit: DoKit = {
-    surface,
     mode,
     timeout,
     failSoftly(a, err) {
@@ -120,7 +198,7 @@ async function onDriver(
     text: T,
     value: T,
     path: (p) => resolve(h.cwd, p),
-    it: () => it,
+    it: () => line.it,
     keep(a, v) {
       const kept = typeof v === 'string' ? v : JSON.stringify(v);
       saved[a.saveAs!] = kept;
@@ -133,22 +211,89 @@ async function onDriver(
       recordEvent({ type: 'log', level: level as 'info', msg });
       opts.log?.(msg);
     },
+    ...opts.kit,
+    surface,
+    async copies(thing) {
+      const nodes = await find.now(finding(thing), thing);
+      return nodes.map((n) => copyOf(h.last!, n));
+    },
   };
   const key = (k: string) => {
     return surface.input(undefined, { keys: k });
   };
+  /** An element as a query: what `it`, or a scope, is after the evaluator or a name found it. */
+  const refOf = (n: SNode): Query => `ref=${n.ref}`;
   /** The lexicon's evaluator over what this session's finder finds. */
-  const evaluator = () =>
-    stepEvaluator(
-      async () => ({ find, host: h }),
-      async () => {
-        if (!st.prev) return undefined;
-        const snap = await h.snap();
-        const [node] = await matchAll(snap, st.prev);
-        return node && { snap, node };
-      },
-    );
-  /** A phrase of the driver's own: a doer, or one the driver does its own way. */
+  const ev = stepEvaluator(async () => ({ find, host: h }), find.it);
+  /** How the evaluator's lines run here. */
+  const lexed = (a: StepAction): LexPlace => ({
+    ev,
+    kit,
+    on(b, n) {
+      st.prev = refOf(n.node);
+      return does(b);
+    },
+    drag(b, from, to) {
+      st.prev = refOf(from.node);
+      return surface.each(b, { it: true }, (hit) => surface.drag(hit, to.node, pathOf(b)));
+    },
+    them: (found) => find.them(found.map((n) => n.node)),
+    idle: (why) => recordEvent({ type: 'noAction', text: said(a), why }),
+  });
+  /** How a list of things, and a wait for one of several, are looked for here. */
+  const lists: ListPlace = {
+    timeout,
+    one: (a) => does(a),
+    holds: (a) => side.check(a, st),
+    async first(ts, gone) {
+      const snap = await h.snap();
+      for (const [i, t] of ts.entries()) {
+        const q = words(t);
+        // What shows to a person, whatever the mode.
+        const hits = picked(q, await matchAll(snap, q, 'human'));
+        if (gone === !!hits.length) continue;
+        if (!gone) st.prev = q;
+        return i;
+      }
+      return undefined;
+    },
+    failSoftly: (a, err) => kit.failSoftly(a, err),
+  };
+  /** The element a name stands for, found again. */
+  const named = (ref: NamedTarget): Promise<PageNode> =>
+    findNamedNode(ref, h, async (t) => {
+      const node = (await find.now(finding(t), t))[0];
+      return node && { snap: h.last!, node };
+    });
+  /** A phrase, wherever its thing is named: a list, a named element, what the evaluator reads, or plain words. */
+  async function does(a: StepAction): Promise<unknown> {
+    if (a.noAction) return recordEvent({ type: 'noAction', text: said(a), why: a.noAction });
+    if (browserOnly(a)) throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
+    if (listOf(a.target) && a.word !== 'in' && a.word !== 'wait for') return overList(a, lists);
+    // A named element as the target ({{order}}): that same element.
+    const ref = namedTarget(a.target);
+    if (ref) {
+      st.prev = refOf((await named(ref)).node);
+      return does({ ...a, target: { it: true } });
+    }
+    // One as the place to look in (`click the "OK" Button in {{d}}`), for this phrase.
+    const d = a.target && !('it' in a.target) ? (a.target as Description) : undefined;
+    const place = d?.context.find((x) => x.rel === 'in' && namedTarget(x.target));
+    if (d && place) {
+      const outer = st.scope;
+      st.scope = refOf((await named(namedTarget(place.target)!)).node);
+      try {
+        return await does({ ...a, target: { ...d, context: d.context.filter((x) => x !== place) } });
+      } finally {
+        st.scope = outer;
+      }
+    }
+    if (a.lex) return lexPhrase(a, lexed(a));
+    // Accepting, dismissing and answering a Dialog are its answers, done one way.
+    const doer = a.dialog ? undefined : doerOf(a);
+    return doer ? doer(a, kit) : own(a);
+  }
+  /** One phrase of a line: done, said to be, and what it gave kept as `it`. */
   const phrase = async (a: StepAction): Promise<unknown> => {
     // Named under the hood: allowed in human mode, and noted in the run log.
     const hood = mode === 'human' ? underTheHood(a) : undefined;
@@ -156,32 +301,16 @@ async function onDriver(
       recordEvent({ type: 'log', level: 'info', msg: `under the hood: names ${hood}` });
       warnIfDistrusted(hood);
     }
-    // The network, the clock, passkeys, the Browser's storage, downloads and kept pictures are the
-    // browser runner's.
-    if (a.net || a.clock || a.passkey || a.browserOp || a.download || a.kept)
-      throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
-    // A check in the grammar's words (a value, a count, one thing against another), on the frame.
-    if (a.lex?.check && isCheck(a)) {
-      const r = await lexCheck(a, evaluator(), Date.now() + timeout);
-      if (r.failed) {
-        if (kit.failSoftly(a, r.failed)) return false;
-        throw r.failed;
-      }
-      if (r.found.length) find.them(r.found.map((n) => n.node));
-      done.push(a.word);
-      return undefined;
-    }
-    // Accepting, dismissing and answering a Dialog are its answers, done one way.
-    const doer = a.dialog ? undefined : doerOf(a);
-    if (doer) {
-      it = await doer(a, kit);
-      done.push(a.level !== undefined ? `log: ${T(a.value)}` : a.word);
-      return it;
-    }
-    await own(a);
-    done.push(a.word);
-    return undefined;
+    line.it = await does(a);
+    // A line of the log says what it says, a value the evaluator read too.
+    const { it } = line;
+    const said = a.lex ? (typeof it === 'string' ? it : JSON.stringify(it)) : T(a.value);
+    done.push(a.level !== undefined ? `log: ${said}` : a.word);
+    return line.it;
   };
+  /** The same place for a quick look, not a wait: a condition's. */
+  const quick = (so?: LineSoFar) =>
+    onDriver(h, { ...opts, timeout: currentSettings().conditionLook }, so).side;
   /** A failure slot on a live session: a soft failure is a line in the run log, a try gives false. */
   const guard = async (how: IfItFails, fn: () => Promise<unknown>): Promise<Kept> => {
     try {
@@ -200,21 +329,15 @@ async function onDriver(
       return phrase(a);
     },
     async check(cond, c) {
-      st = c;
-      if (cond.lex?.check) return !(await lexCheck(cond, evaluator(), 0)).failed;
       try {
-        await doerOf({ ...cond, word: word('ensure') })!(
-          { ...cond, word: word('ensure') },
-          { ...kit, timeout: 0 },
-        );
+        await quick().phrase({ ...cond, word: word('ensure'), ifItFails: undefined }, c);
         return true;
       } catch (e) {
-        const code = (e as PbError).code;
-        if (code === 'E_ASSERT' || code === 'E_TIMEOUT' || code === 'E_NOT_FOUND') return false;
+        if (doesNotHold(cond, e)) return false;
         throw e;
       }
     },
-    attempt: (a, c) => side.phrase(a, c),
+    attempt: (a, c, look) => (look ? quick(line) : side).phrase(a, c),
     truth: (a) => {
       const v = T(a.value);
       if (a.truth === 'value' || a.truth === 'resolved') return v !== '';
@@ -240,9 +363,14 @@ async function onDriver(
     guard,
     async eachContext(many, c, rest) {
       st = c;
+      if ('kind' in many) {
+        const nodes = await members(many, true);
+        if (!nodes?.length) throw nothingToGoThrough(many);
+        return eachMember(nodes, (n) => rest({ ...c, scope: refOf(n.node), prev: undefined }));
+      }
       const each1 = { word: 'in', target: many } as StepAction;
       await each(each1, { ...many, every: true, plural: false }, (n) =>
-        rest({ ...c, scope: `ref=${n.ref}`, prev: undefined }),
+        rest({ ...c, scope: refOf(n), prev: undefined }),
       );
     },
     async repeatEach(a, c, body) {
@@ -252,27 +380,22 @@ async function onDriver(
         recordEvent({ type: 'log', level: 'info', msg: `${e.what}: no ${e.what} runs nothing` });
         return;
       }
-      const d = a.lex?.query?.kind === 'thing' ? describeOperand(a.lex.query) : undefined;
-      if (d === undefined)
+      const nodes = a.lex?.query && (await members(a.lex.query, e.need === 'every'));
+      if (!nodes)
         throw new PbError('E_UNSUPPORTED', `repeating for each ${e.what} runs in a test`, {
-          possibleCause:
-            'this may be because the members are values, which a live session does not hold, or are found by the lexicon',
+          possibleCause: 'this may be because the members are values, which a live session does not hold',
         });
-      const q = thingQuery(d);
-      const scoped = st.scope ? within(st.scope, q) : q;
-      const nodes = await matchAll(await h.snap(), scoped);
       if (!nodes.length && e.need === 'every')
         throw new PbError('E_NOT_FOUND', `for every ${e.what}: there is nothing to repeat for`, {
           possibleCause: `this may be because "every" needs at least one; "for any ${e.what}" is the form that allows none`,
         });
-      for (const [k, n] of nodes.entries()) {
-        side.pass(k + 1);
-        await body?.(
-          e.context || e.as
-            ? { ...c, scope: `ref=${n.ref}`, prev: `ref=${n.ref}` }
-            : { ...c, prev: `ref=${n.ref}` },
-        );
-      }
+      let k = 0;
+      await eachMember(nodes, async (n) => {
+        side.pass(++k);
+        if (e.as) nameNode(e.as, h, n, e.what);
+        const ref = refOf(n.node);
+        await body?.(e.context || e.as ? { ...c, scope: ref, prev: ref } : { ...c, prev: ref });
+      });
     },
     pass: (k) => data.set('$loop', k),
     inBody: (c) => c,
@@ -285,8 +408,9 @@ async function onDriver(
       }
       return false;
     },
-    async after(a) {
+    async after(a, _next, c) {
       if (h.armed && !a.dialog) await answerDialog();
+      if (a.nameAs) await name(a, c);
     },
     times(t) {
       const n = Number(T(t));
@@ -294,17 +418,77 @@ async function onDriver(
       return n;
     },
   };
-  return { side, done, saved };
+  const name = (a: StepAction, c: DriverState): Promise<void> => {
+    st = c;
+    const now = async (q: Query) => {
+      const snap = await h.snap();
+      const node = picked(q, await matchAll(snap, q, 'full'))[0];
+      return node && { snap, node };
+    };
+    return nameFound<PageNode>(a, {
+      ev,
+      async own(x) {
+        // A context made its thing the place the next phrases look in; anything else left it as `it`.
+        const held =
+          x.word === 'in'
+            ? await now(st.scope ?? words(x.target!))
+            : ((await find.it()) ?? (await now(words(x.target!))));
+        return held && { held, now: async () => held };
+      },
+      every: (t) => every({ ...t, every: true }),
+      hold: async (n) => n,
+      store: async (as, n, what) => void nameNode(as, h, n, what),
+    });
+  };
+  const every = async (t: Target) => {
+    // Looking round changes nothing of what `it` is.
+    const { prev } = st;
+    const nodes = await find.now(finding(t), t);
+    st.prev = prev;
+    return { snap: h.last!, nodes };
+  };
+  return { side, ev, every, name, done, saved };
 
-  /** A phrase the driver does its own way (contexts, switching, outcome verbs, a Dialog, waits, checks). */
-  async function own(a: StepAction): Promise<void> {
+  /** The elements a loop goes through, the first waited for where it needs one; undefined when they are values, or no set. */
+  async function members(q: Operand, need: boolean): Promise<PageNode[] | undefined> {
+    const end = Date.now() + timeout;
+    for (;;) {
+      const got = await lexMembers(q, ev);
+      const nodes = got && 'nodes' in got ? got.nodes : undefined;
+      if (!nodes || nodes.length || !need || Date.now() >= end) return nodes;
+      await sleep(200);
+    }
+  }
+
+  function nothingToGoThrough(q: Operand): PbError {
+    return new PbError('E_NOT_FOUND', `in every ${'type' in q ? q.type : 'element'}: nothing was found`, {
+      possibleCause: 'this may be because "every" needs at least one',
+    });
+  }
+
+  /** Each member in turn, held from the start by its identity; one that is gone by its turn is skipped. */
+  async function eachMember(nodes: PageNode[], visit: (n: PageNode) => Promise<unknown>): Promise<void> {
+    const held = nodes.map((n) => new HeldNode(h, n.snap, n.node));
+    for (const [i, x] of held.entries()) {
+      const now = await x.now(h);
+      if (now) await visit(now);
+      else recordEvent({ type: 'log', level: 'warn', msg: `repeat: item ${i + 1} is gone; skipped` });
+    }
+  }
+
+  /** A phrase the driver does its own way (contexts, switching, a Dialog, waits). */
+  async function own(a: StepAction): Promise<unknown> {
     const doing = a.dialog ? 'answer' : a.word;
     switch (doing) {
-      case 'in':
-        if (a.contexts) throw new PbError('E_UNSUPPORTED', 'a list of contexts runs only in a browser');
-        st.scope = words(a.target!);
-        st.prev = undefined;
+      case 'in': {
+        // The anchor is there (waited for as any step waits), or the context fails here.
+        const { state } = await contextsOf(a.contexts ?? { by: 'and', items: [a] }, st, {
+          at: async (t) => ({ q: await find.scope(words(t)), held: undefined }),
+          first: (ts) => waitShown(ts, lists, false, timeout),
+        });
+        Object.assign(st, state);
         break;
+      }
       case 'switch to':
         // Tabs inside an app (Notepad's tabs on Windows 11): click the tab, as a person does.
         if (a.kind === 'tab' && a.value !== undefined) {
@@ -324,7 +508,7 @@ async function onDriver(
       case 'dismiss':
         // An app's own window by its name: its Close button, as a person closes it.
         if (a.kind === 'window' && a.value !== undefined && h.kind === 'desktop') {
-          await phrase({
+          await does({
             ...a,
             kind: 'element',
             value: undefined,
@@ -394,23 +578,35 @@ async function onDriver(
           await sleep(a.ms);
           break;
         }
-        const d = a.loading ? 'css=[aria-busy="true"], [role="progressbar"], .loading, .spinner' : desc(a);
-        const gone = a.loading || a.gone;
-        const end = Date.now() + (a.timeout ?? timeout);
-        for (;;) {
-          const hits = query(await h.snap(), d, { mode });
-          if (gone ? hits.length === 0 : hits.length > 0) break;
-          if (Date.now() > end)
-            throw new PbError('E_TIMEOUT', `"${saidOf(d)}" did not ${gone ? 'disappear' : 'appear'}`);
-          await sleep(200);
+        const { things, gone } = waitedFor(a);
+        try {
+          await waitShown(things, lists, gone, a.timeout ?? timeout);
+        } catch (e) {
+          // "or 20 seconds": the time running out is an answer, not a failure.
+          if (a.orTime) return false;
+          throw e;
         }
-        break;
+        return a.orTime || a.loading ? true : undefined;
+      }
+      case 'take a screenshot': {
+        const { picture } = testSide(kit, a.word, 'kept with the run');
+        const caption = a.value !== undefined ? T(a.value) : a.target ? targetLabel(a.target) : 'screenshot';
+        let box: SNode['box'];
+        if (a.target)
+          await surface.each(a, a.target, async (hit) => {
+            box = hit.box;
+          });
+        const snap = h.last && a.target ? h.last : await h.snap();
+        const png = keptWindow(await h.driver.screenshot(), snap);
+        await picture(`screenshot: ${caption}`, box ? await partOf(png, box, a.around ?? 0) : png);
+        return caption;
       }
       case 'open':
         throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in tests (pb())`);
       default:
         throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
     }
+    return undefined;
   }
 
   /**

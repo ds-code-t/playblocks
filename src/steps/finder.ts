@@ -30,8 +30,7 @@ import { hasReference } from '../template/index.ts';
 import { own } from '../own/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { describeOperand } from './bind.ts';
-import { said, type StepAction, type Target } from './grammar.ts';
+import type { StepAction, Target } from './grammar.ts';
 import { hasPicture } from './pagequery.ts';
 import { identityFallback, trustedKeys } from './profiles.ts';
 import { loadSelectorFiles } from './session.ts';
@@ -56,6 +55,8 @@ export const trusted = () => {
 export interface DriverHost {
   driver: Driver;
   kind: 'browser' | 'desktop';
+  /** The live session it stands for, whose steps each have a host of their own. */
+  session?: object;
   /** The project folder (selector files, picture operands). */
   cwd: string;
   page?: Page;
@@ -91,15 +92,13 @@ export interface DriverState {
 /** A query as a tree: one given as text is read as text. */
 const asNode = (q: Query): Node => (typeof q === 'string' ? parseQuery(q) : q);
 /** A query inside another (`>>`). */
-export const within = (scope: Query, inner: Query): Query => ({
+const within = (scope: Query, inner: Query): Query => ({
   op: 'within',
   scope: asNode(scope),
   inner: asNode(inner),
 });
 /** A query in a message: its text, or the labels of its operands. */
-export const saidOf = (q: Query): string => (typeof q === 'string' ? q : formatQuery(q));
-/** A query as a key, to know it again. */
-const keyOf = (q: Query): string => (typeof q === 'string' ? q : JSON.stringify(q));
+const saidOf = (q: Query): string => (typeof q === 'string' ? q : formatQuery(q));
 /** Whether a query has a picture operand (image=, paint~): those are scored on the window's picture. */
 const pictured = (q: Query): boolean => {
   if (typeof q === 'string') return hasPicture(q);
@@ -108,15 +107,25 @@ const pictured = (q: Query): boolean => {
   if (q.op === 'within') return pictured(q.scope) || pictured(q.inner);
   return q.args.some(pictured);
 };
-/** The description a query holds, when it names one thing: what `it` is, after a step that found it. */
-const thingOf = (q: Query | undefined): Description | undefined =>
-  !q || typeof q === 'string'
-    ? undefined
-    : q.op === 'operand'
-      ? (q.thing as Description | undefined)
-      : q.op === 'within'
-        ? thingOf(q.inner)
-        : undefined;
+/**
+ * The pick of a query whose ordinal is kept apart from it (the 2nd of the matches, in reading
+ * order), and the groups checks found (`it` holds a query for them, and a phrase on `them` visits
+ * each): kept with the query, so what a phrase found is the same for the phrase after it.
+ */
+const picks = new WeakMap<object, number>();
+const groups = new WeakSet<object>();
+const pickOf = (q: Query): number | undefined => (typeof q === 'object' ? picks.get(q) : undefined);
+/** The matches a query names: all of them, or the one at its place. */
+export const picked = (q: Query, all: SNode[]): SNode[] => {
+  const o = pickOf(q);
+  if (o === undefined) return all;
+  const n = o === -1 ? all.at(-1) : all[o - 1];
+  return n ? [n] : [];
+};
+
+/** A type that looks anywhere (Loading, dialogs, pop-ups): no context narrows it. */
+export const looksAnywhere = (t: Description): boolean =>
+  !!t.category && getCategory(t.category)?.where === 'anywhere';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -466,6 +475,10 @@ export interface Finder {
   target(q: Query): Promise<SNode>;
   /** The one element a place names (`in the "Payment" Frame, …`): waited for, never revealed or waited out from under a cover. */
   place(q: Query): Promise<SNode>;
+  /** A place as the scope of what follows, once it is there: its query, or the element at its place in the order (`in the 2nd Row, …`). */
+  scope(q: Query): Promise<Query>;
+  /** What `it` is now, in the frame it is in; undefined when nothing is, or it is gone. */
+  it(): Promise<{ snap: Snapshot; node: SNode } | undefined>;
   /** The element a thing names, or each one of a set (each found again by its identity before its turn). */
   each(a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>): Promise<void>;
   /** What a check found, as `it` and `them` for the phrase after: one element, a group, or none. */
@@ -489,13 +502,13 @@ export interface Finder {
 /** The one way an element is found in the frame, for any host. */
 export function finder(h: DriverHost, o: FinderOptions): Finder {
   const { mode, timeout } = o;
-  const ordinals = new Map<string, number>();
   const words = (t: Target): Query => {
-    const st = o.state();
+    const at = o.state();
     if ('it' in t) {
-      if (!st.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
-      return st.prev;
+      if (!at.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
+      return at.prev;
     }
+    const st: DriverState = looksAnywhere(t as Description) ? {} : at;
     // The description itself, its references filled, placed where a context put it, in what a
     // context scoped; the snapshot query reads it. What a context left out is no match.
     const t1 = o.fill ? filledThing(t as Description, o.fill) : t;
@@ -509,7 +522,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       }),
     );
     const q: Query = out.length ? { op: 'and', args: [asNode(inScope), ...out] } : inScope;
-    if (ordinal !== undefined) ordinals.set(keyOf(q), ordinal);
+    if (ordinal !== undefined && typeof q === 'object') picks.set(q, ordinal);
     return q;
   };
   const matchAll = (snap: Snapshot, q: Query, m: 'human' | 'full' = mode): Promise<SNode[]> =>
@@ -525,29 +538,6 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
   const desc = (a: StepAction, t = a.target): Query => {
     const st = o.state();
     if (!t) throw new PbError('E_INPUT', `"${a.word}" needs an element`);
-    // A description the locked grammar reads with "it" in it (`the Button after it`, and `the next
-    // Button`, which is the same): "it" is the element the step before found.
-    if ('it' in t && t === a.target && a.lex?.query && hasIt(a.lex.query)) {
-      if (!st.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
-      const before = thingOf(st.prev);
-      if (!before)
-        throw new PbError(
-          'E_UNSUPPORTED',
-          `"${said(a)}" needs the step before to describe its element, not a ref`,
-          {
-            possibleCause:
-              'the step before may have acted on a ref (n12): describe that element in words instead',
-          },
-        );
-      const d = describeOperand(a.lex.query, before);
-      if (!d)
-        throw new PbError('E_UNSUPPORTED', `"${said(a)}" runs in a test`, {
-          possibleCause:
-            'this may be because what it names is found by the lexicon, which a live session does not run',
-        });
-      st.prev = thingQuery(d);
-      return st.prev;
-    }
     st.prev = words(t);
     return st.prev;
   };
@@ -559,7 +549,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     const isRef = typeof q === 'string' && /^(w\d+)?(f\d+)*n\d+$/.test(q);
     for (;;) {
       try {
-        return await own('find', () => locateOn(h, q, mode, ordinals.get(keyOf(q))));
+        return await own('find', () => locateOn(h, q, mode, pickOf(q)));
       } catch (e) {
         // A slow snapshot must not end the wait while time remains (the step looks until its timeout).
         if ((e as PbError).code !== 'E_NOT_FOUND' || isRef || Date.now() >= end) throw e;
@@ -575,7 +565,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       // named one thing and found exactly one: a pick by position is never run again.
       let once: boolean | undefined;
       const asWritten = async (s: Snapshot): Promise<SNode[] | undefined> => {
-        once ??= ordinals.get(keyOf(q)) === undefined && (await matchAll(loc.snap, q, mode)).length === 1;
+        once ??= pickOf(q) === undefined && (await matchAll(loc.snap, q, mode)).length === 1;
         return once ? matchAll(s, q, 'full') : undefined;
       };
       const allow = o.reveal?.() ?? currentSettings().reveal;
@@ -598,8 +588,6 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
   };
   /** What each element was found by (its description and place among the matches), to find it again. */
   const foundBy = new WeakMap<SNode, { q: Query; i: number }>();
-  /** The groups checks found, by the query `it` holds for them: a phrase on `them` visits each. */
-  const groups = new WeakSet<object>();
   const them = (nodes: SNode[]) => {
     const st = o.state();
     const one = (n: SNode) => parseQuery(`ref=${n.ref}`);
@@ -626,17 +614,11 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       // page that redraws as it goes acts on each original element once. `any` acts on each one
       // there is, or the one at its place, and on none without failing.
       let first = await h.snap();
-      const pickOf = (all: SNode[]) => {
-        const o = ordinals.get(keyOf(q));
-        if (o === undefined) return all;
-        const n = o === -1 ? all.at(-1) : all[o - 1];
-        return n ? [n] : [];
-      };
-      let nodes = pickOf(await matchAll(first, q));
+      let nodes = picked(q, await matchAll(first, q));
       for (const end = Date.now() + timeout; !nodes.length && !any && Date.now() < end; ) {
         await sleep(Math.min(250, end - Date.now()));
         first = await h.snap();
-        nodes = pickOf(await matchAll(first, q));
+        nodes = picked(q, await matchAll(first, q));
       }
       if (!nodes.length && any) return;
       if (!nodes.length)
@@ -701,16 +683,25 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     matchAll,
     target,
     place: async (q) => (await findWaiting(q)).node,
+    async scope(q) {
+      const { node } = await findWaiting(q);
+      return pickOf(q) === undefined ? q : `ref=${node.ref}`;
+    },
+    async it() {
+      const q = o.state().prev;
+      if (!q) return undefined;
+      const snap = await h.snap();
+      const node = picked(q, await matchAll(snap, q, 'full'))[0];
+      return node && { snap, node };
+    },
     each,
     them,
     count: async (a, thing) => query(await h.snap(), desc(a, thing), { mode }).length,
     async now(a, thing, m = mode) {
       const q = desc(a, thing);
       const all = await matchAll(await h.snap(), q, m);
-      const o = ordinals.get(keyOf(q));
-      const nodes =
-        o === undefined ? all : [o === -1 ? all.at(-1) : all[o - 1]].filter((n): n is SNode => !!n);
-      for (const [i, n] of nodes.entries()) foundBy.set(n, { q, i: o === undefined ? i : all.indexOf(n) });
+      const nodes = picked(q, all);
+      for (const n of nodes) foundBy.set(n, { q, i: all.indexOf(n) });
       return nodes;
     },
     async again(n) {
@@ -746,10 +737,35 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
   };
 }
 
-/** Whether a locked-grammar operand refers to "it" anywhere (a relation's other side). */
-function hasIt(q: unknown): boolean {
-  if (!q || typeof q !== 'object') return false;
-  const o = q as { kind?: string; word?: string };
-  if (o.kind === 'it' && o.word !== 'them') return true;
-  return Object.values(q).some((v) => (Array.isArray(v) ? v.some(hasIt) : typeof v === 'object' && hasIt(v)));
+/** The app or session a host stands for, the same from one step to the next. */
+const appOf = (h: DriverHost): object => h.session ?? h.driver;
+
+/**
+ * An element held by its identity in the app it is in, as a page's is by its locator. It shows
+ * nothing of itself to what walks a saved value (the log, the masks): a driver is no value.
+ */
+export class HeldNode {
+  readonly #app: object;
+  readonly #id: ReturnType<typeof identityOf>;
+
+  constructor(h: DriverHost, snap: Snapshot, n: SNode) {
+    this.#app = appOf(h);
+    this.#id = identityOf(snap, n.ref, { ...trusted(), live: h.driver.liveOf?.()?.(n.ref) });
+  }
+
+  /** Whether it is in this app. */
+  isIn(h: DriverHost): boolean {
+    return this.#app === appOf(h);
+  }
+
+  /** The same element in the app's frame now; undefined when it is gone or cannot be told from others. */
+  async now(h: DriverHost): Promise<{ snap: Snapshot; node: SNode } | undefined> {
+    const snap = await h.snap();
+    try {
+      const { ref } = noted(replay(snap, this.#id, { ...limits(), liveOf: h.driver.liveOf?.() }));
+      return { snap, node: snap.node(ref) };
+    } catch {
+      return undefined;
+    }
+  }
 }

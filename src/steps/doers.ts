@@ -59,6 +59,8 @@ export interface TestSide {
   namedKeys(): string[];
   /** The running test's title. */
   title(): string | undefined;
+  /** Keep a picture with the run, under its caption. */
+  picture(name: string, png: Buffer): Promise<void>;
 }
 
 /** The test side of a kit, or the word's clear refusal where the phrase runs in none. */

@@ -8,6 +8,7 @@ import { EndSignal } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
+import type { Operand } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { truthy } from '../template/index.ts';
 import { listOf, said, type StepAction } from './grammar.ts';
@@ -45,8 +46,8 @@ export interface LoopSide<C> {
   keep(name: string, v: unknown, c: C): void;
   /** Run a phrase with a failure slot (`ensure`, `verify`, `try`). */
   guard(how: IfItFails, fn: () => Promise<unknown>): Promise<Kept>;
-  /** The rest of the line once in each element a context names (`in every Row, …`). */
-  eachContext(many: Description, c: C, rest: (c: C) => Promise<unknown>): Promise<void>;
+  /** The rest of the line once in each element a context names (`in every Row, …`), described or as the evaluator reads it. */
+  eachContext(many: Description | Operand, c: C, rest: (c: C) => Promise<unknown>): Promise<void>;
   /** A `repeat` over each item a thing or a value names; the body is the rest of the line or the steps nested under it. */
   repeatEach(a: StepAction, c: C, body: ((c: C) => Promise<unknown>) | undefined): Promise<void>;
   /** A loop's pass begins (from 1): `{{$loop}}`. */
@@ -75,10 +76,22 @@ function passable(e: unknown): boolean {
   );
 }
 
+/**
+ * Whether what a condition's claim threw means that it does not hold (it failed, or what it names is
+ * not there), not that it is broken (an unknown type, a bad value).
+ */
+export function doesNotHold(claim: StepAction, e: unknown): boolean {
+  const code = (e as PbError).code;
+  if (claim.lex?.check) return code === 'E_ASSERT';
+  return code === 'E_ASSERT' || code === 'E_TIMEOUT' || code === 'E_NOT_FOUND' || code === 'E_STALE_REF';
+}
+
 /** The context over a set that a context phrase names, when it names more than one (`in every Row`). */
-function manyContext(a: StepAction): Description | undefined {
+function manyContext(a: StepAction): Description | Operand | undefined {
   if (a.word !== 'in') return undefined;
   const only = a.contexts ? (a.contexts.items.length === 1 ? a.contexts.items[0] : undefined) : a;
+  const q = only?.lex?.query;
+  if (q?.kind === 'thing' && !only?.relation && (q.quant === 'every' || q.plural)) return q;
   const t = only?.target;
   if (!only || !t || 'it' in t || listOf(t) || only.relation || only.not) return undefined;
   const d = t as Description;

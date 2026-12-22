@@ -78,6 +78,7 @@ async function runNoted(
   }) as Driver;
   const host: DriverHost = {
     driver,
+    session: base.session,
     kind: base.kind,
     cwd: base.cwd,
     page: base.page,
@@ -151,6 +152,7 @@ async function runNoted(
 export function sessionHost(m: SessionManager, s: Session): DriverHost {
   return {
     driver: s.driver,
+    session: s,
     kind: s.kind,
     cwd: m.cwd,
     page: s.page,

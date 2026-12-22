@@ -758,16 +758,8 @@ function claimOf(r: Reading, c: BindCtx): Bound {
   }
 }
 
-/** A simple thing as the runner's description, for the steps the runner runs on its own. */
-/**
- * A lexicon thing as the runner's description, where one says it all; `it` in it, when given, is
- * the element the step before found (`the Button after it`).
- */
-export function describeOperand(o: Operand, it?: Description): Description | undefined {
-  return describeThing(o, it);
-}
-
-function describeThing(o: Operand, it?: Description): Description | undefined {
+/** A lexicon thing as the runner's description, where one says it all. */
+function describeThing(o: Operand): Description | undefined {
   if (o.kind !== 'thing' || o.vtype || o.nth || o.test || o.countAfter) return undefined;
   // A comparison modifier is the lexicon's: such a thing is found by the lexicon.
   if (JSON.stringify(o).includes('"modifier"')) return undefined;
@@ -777,7 +769,7 @@ function describeThing(o: Operand, it?: Description): Description | undefined {
   if ((o.type === 'Item' || o.type === 'Parent') && o.filters.length === 1 && !o.name && !o.states.length) {
     const f = o.filters[0];
     if (f.kind === 'couple' && f.word === 'of' && !f.not && !f.and) {
-      const inner = describeThing(f.object, it);
+      const inner = describeThing(f.object);
       if (!inner) return undefined;
       if (o.type === 'Item') return inner.item ? undefined : { ...inner, item: true };
       if (inner.group !== undefined)
@@ -841,13 +833,13 @@ function describeThing(o: Operand, it?: Description): Description | undefined {
         });
         continue;
       }
-      const t = f.object.kind === 'it' && it ? it : describeThing(f.object, it);
+      const t = describeThing(f.object);
       // A how-many word in a place (`in every Row`) works per member: the lexicon's reading.
       if (!t || t.every || t.quantity !== undefined) return undefined;
       d.context.push({ rel: f.word as never, target: t });
     } else if (f.word === 'between' && f.object.kind === 'thing' && f.and?.kind === 'thing') {
-      const from = describeThing(f.object, it);
-      const to = describeThing(f.and, it);
+      const from = describeThing(f.object);
+      const to = describeThing(f.and);
       if (!from || !to) return undefined;
       d.context.push({ rel: 'after', target: from, between: true }, { rel: 'before', target: to });
     } else if (
@@ -862,7 +854,7 @@ function describeThing(o: Operand, it?: Description): Description | undefined {
       if (f.word !== 'contains') d.match = f.word;
     } else if ((f.word === 'contains' || f.word === 'with') && f.object.kind === 'thing') {
       // A thing inside it: the runner's own `contains` place (`the Dropdown with the "France" Selection`).
-      const t = describeThing(f.object, it);
+      const t = describeThing(f.object);
       if (!t || t.every || t.quantity !== undefined) return undefined;
       d.context.push({ rel: 'contains', target: t });
     } else return undefined;
@@ -915,7 +907,7 @@ function descriptionList(o: Operand): StepAction['target'] | undefined {
 }
 
 /** An element slot: the runner's description where one says it all, the evaluator's query otherwise. */
-function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'inApp' | 'noAction'> {
+function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'noAction'> {
   if (o.kind === 'it') return { target: { it: true } };
   const listed = descriptionList(o);
   if (listed) return { target: listed };
@@ -933,12 +925,6 @@ function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'inApp' | 'noA
       lex: { query: o },
       ...(o.kind === 'thing' && o.quant === 'no' ? { noAction: 'no' as const } : {}),
     };
-  // `in the "Calculator" App` on an element says which app it is in (the runner's own field).
-  const app = d.context.findIndex((x) => x.rel === 'in' && x.target.category === 'App' && x.target.text);
-  if (app >= 0) {
-    const name = d.context[app].target.text as string;
-    return { target: { ...d, context: d.context.filter((_, i) => i !== app) }, inApp: { name } };
-  }
   // `click no Button` does nothing: said so in the run log.
   return d.quantity === 'no' ? { target: d, noAction: 'no' } : { target: d };
 }
@@ -2793,7 +2779,7 @@ export function bindLine(line: string, engine: Engine): Plan {
           'this may be because only a phrase that finds something can be the context of nested steps (in the "Orders" Table:)',
       });
   }
-  for (const a of allActions(actions)) inBrowserOf(a);
+  for (const a of allActions(actions)) placedIn(a);
   const plan: PlanParts = {
     sentence: line,
     reading: r.reading,
@@ -2857,17 +2843,50 @@ function browserOpeners(actions: StepAction[]): void {
   }
 }
 
-function inBrowserOf(a: StepAction): void {
-  for (const k of ['target', 'cond'] as const) {
-    const x = k === 'cond' ? a.cond : a;
-    const t = x?.target as Description | undefined;
-    if (t && 'it' in t) continue;
-    const at = t?.context?.findIndex((r) => r.rel === 'in' && r.target?.category === 'Browser');
-    if (!t || at === undefined || at < 0) continue;
-    const b = t.context![at].target!;
-    t.context!.splice(at, 1);
-    if (b.text !== undefined) x!.inBrowser = { name: b.text };
+/**
+ * The browser or the desktop app a phrase says its thing is in (`the "Name" Textbox in the "Orders"
+ * App`): the phrase's own place, taken out of what the thing is found by. A condition's claim and
+ * each of a chain say their own.
+ */
+function placedIn(a: StepAction): void {
+  const { check, query, to } = a.lex ?? {};
+  for (const top of [a.target, check?.subject, query, a.to, to]) {
+    const place = top && takePlace(top as Description | Thing);
+    if (!place) continue;
+    const had = a.inApp ?? a.inBrowser;
+    if (had && (had.name !== place.name || !!a.inApp !== (place.type === 'App')))
+      throw new PbError('E_INPUT', `"${a.word}" names two places: "${had.name}" and "${place.name}"`, {
+        possibleCause: 'this may be because one phrase runs in one app or browser, both its things too',
+      });
+    if (place.type === 'App') a.inApp = { name: place.name };
+    else a.inBrowser = { name: place.name };
   }
+  for (const x of [a.cond, a.works, a.untilAction, ...(a.chain?.items ?? [])])
+    if (x) placedIn(x as StepAction);
+}
+
+/** The browser or app at the end of a thing's `in` places, taken out of it. */
+function takePlace(t: Description | Thing): { type: 'App' | 'Browser'; name: string } | undefined {
+  const isPlace = (type?: string, name?: string): type is 'App' | 'Browser' =>
+    (type === 'App' || type === 'Browser') && name !== undefined;
+  if ('filters' in t) {
+    for (const [i, f] of t.filters.entries()) {
+      if (f.kind !== 'couple' || f.word !== 'in' || f.not || f.object.kind !== 'thing') continue;
+      const { type, name } = f.object;
+      const deeper = isPlace(type, name?.text) ? { type, name: name!.text } : takePlace(f.object);
+      if (deeper && isPlace(type, name?.text)) t.filters.splice(i, 1);
+      if (deeper) return deeper;
+    }
+    return undefined;
+  }
+  for (const [i, c] of (t.context ?? []).entries()) {
+    if (c.rel !== 'in') continue;
+    const { category, text } = c.target;
+    const deeper = isPlace(category, text) ? { type: category, name: text! } : takePlace(c.target);
+    if (deeper && isPlace(category, text)) t.context.splice(i, 1);
+    if (deeper) return deeper;
+  }
+  return undefined;
 }
 
 export function allActions(actions: StepAction[]): StepAction[] {
