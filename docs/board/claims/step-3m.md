@@ -1,3 +1,3 @@
 chat: build-3m-1221
-since: 2026-12-22T00:49:39Z
-touches: src/driver-browser/domsnap.ts (only the joining of Chrome's text runs, beside 3b's isClickable); src/steps/ops.ts (categories.set, defs.add, defs.copy); src/steps/kinds.ts (only the parts a type's write keeps, beside 6a.1); src/steps/hints.ts; where a covered element's error is worded; their tests; docs/plan.md and docs/open-items.md (3m's lines). Page order (before, after) is 3h's
+since: 2026-12-22T01:03:52Z
+touches: src/driver-browser/domsnap.ts (only the joining of Chrome's text runs, beside 3b's isClickable); src/steps/ops.ts (categories.set, categories.show and their helpers); src/steps/kinds.ts (only the element type's kind, beside 6a.1); src/steps/profiles.ts (a profile put in force for a look); src/element-types/categories.ts (typeSources and beside it); src/registry/definitions.ts (KindDef); src/workbench/defsops.ts (defs.copy under a new key); src/workbench/ops.ts (checkSpecText); src/data/path.ts (pathHead); src/steps/hints.ts; src/steps/finder.ts and run.ts (only the words that name a cover); their tests; docs/plan.md and docs/open-items.md (3m's lines). Page order is 3h's
