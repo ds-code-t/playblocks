@@ -1,9 +1,12 @@
 // The surface given by a driver acting by ref, from outside: desktops, remote machines and the
 // Workbench's `step`. Input goes to the driver as gestures, in the host's turn (the desktop lock).
+import type { Page } from '@playwright/test';
 import { type Driver, type Gesture, gestureKind } from '../driver/index.ts';
+import { goInHistory } from '../driver-browser/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Snapshot, SNode } from '../snapshot/index.ts';
+import { feedOf } from '../watch/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { lookOf, seenOf, takesTyping } from './seen.ts';
 import type { PageControls, Surface } from './surface.ts';
@@ -12,12 +15,7 @@ import type { PageControls, Surface } from './surface.ts';
 interface DriverSide {
   driver: Driver;
   kind: 'browser' | 'desktop';
-  page?: {
-    goto(u: string): Promise<unknown>;
-    goBack(): Promise<unknown>;
-    goForward(): Promise<unknown>;
-    reload(): Promise<unknown>;
-  };
+  page?: Page;
   snap(): Promise<Snapshot>;
   input<T>(fn: () => Promise<T>): Promise<T>;
 }
@@ -48,8 +46,8 @@ export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
   const page = h.page;
   const controls: PageControls | undefined = page && {
     goto: (u) => page.goto(u),
-    back: () => page.goBack(),
-    forward: () => page.goForward(),
+    back: () => goInHistory(page, 'back'),
+    forward: () => goInHistory(page, 'forward'),
     reload: () => page.reload(),
   };
   return {
@@ -75,7 +73,12 @@ export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
       // than a press reported that did nothing (the form behind an open message box is disabled).
       const n = at && (await finding.ready(at, g));
       noteInput(h.kind, g, n?.box);
-      await h.input(() => h.driver.act(n?.ref ?? 'page', g));
+      const ref = n?.ref ?? 'page';
+      await h.input(() =>
+        page && 'text' in g
+          ? feedOf(page).whileTyping(g.text, (untold) => h.driver.act(ref, { ...g, untold }))
+          : h.driver.act(ref, g),
+      );
     },
     async drag(from, to, path) {
       const drag = h.driver.drag?.bind(h.driver);

@@ -11,10 +11,11 @@ import { data, step } from '../data/index.ts';
 import { durationMs } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { hasReference, isReference, resolve, truthy } from '../template/index.ts';
+import { startPass, switchedOn } from './loop.ts';
 import { inPlace, itemsOf, pb } from './run.ts';
 import { readQuery } from './bind.ts';
 import { currentSettings, rowsInForce, type SettingsPatch, useProfile } from '../settings/index.ts';
-import { currentScope, markLoop, setLoopPass, useRow } from '../data/index.ts';
+import { currentScope, markLoop, setLoopPass } from '../data/index.ts';
 
 /** A condition: a function (its value read by the false-values rule), a value ({{x}}), or a check phrase. */
 type RepeatCondition = string | (() => unknown | Promise<unknown>);
@@ -131,17 +132,13 @@ export async function repeat(
             "this may be because forEveryRow is given something other than a table or a table's key (table([...]), 'buyers')",
         },
       );
-    // Rows switched off are skipped.
-    rows = (r as Record<string, unknown>[]).filter((x) => !x?.$skip);
+    rows = (r as Record<string, unknown>[]).filter(switchedOn);
   }
   let list: Awaited<ReturnType<typeof itemsOf>> | undefined;
   const over = o.forEvery ?? o.forAny;
   if (over !== undefined) {
     list = await itemsOf(over);
-    if (!list.at)
-      list.items = list.items.filter(
-        (x) => !(x && typeof x === 'object' && (x as { $skip?: unknown }).$skip),
-      );
+    if (!list.at) list.items = list.items.filter(switchedOn);
     if (o.forEvery !== undefined && !list.items.length)
       throw new PbError('E_NOT_FOUND', `${await slotText(o)}: there is nothing to repeat for`, {
         possibleCause: 'this may be because forEvery needs at least one (forAny allows none)',
@@ -226,15 +223,10 @@ export async function repeat(
       // and by the condition; nothing leaks out to the caller once the repeat ends.
       data.set(counter, pass);
       data.set('$loop', pass);
-      if (rows) {
-        data.set('$current', rows[pass - 1]);
-        useRow(rows[pass - 1] ?? {}, currentScope());
-      }
+      if (rows) startPass(rows[pass - 1], pass, true);
       if (list) {
         const item = list.items[pass - 1];
-        data.set('$current', item);
-        if (o.context && !list.at && item && typeof item === 'object' && !Array.isArray(item))
-          useRow(item as Record<string, unknown>, currentScope());
+        startPass(item, pass, !!o.context && !list.at);
         if (o.context && list.at) {
           const here = await list.at(pass - 1);
           if (here) await inPlace(here, () => fn({ pass, item }));

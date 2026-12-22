@@ -6,7 +6,7 @@
 // kept here, for a mouse path that starts where the last gesture left it.
 import type { Locator, Page } from '@playwright/test';
 import type { MousePath } from '../driver/index.ts';
-import { giveGesture } from '../driver-browser/index.ts';
+import { giveGesture, goInHistory } from '../driver-browser/index.ts';
 import { mayRun, PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
 import { pageFrame } from './capture.ts';
@@ -185,8 +185,8 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     },
     page: {
       goto: (u) => page.goto(u),
-      back: () => page.goBack(),
-      forward: () => page.goForward(),
+      back: () => goInHistory(page, 'back'),
+      forward: () => goInHistory(page, 'forward'),
       reload: () => page.reload(),
       dialog: () => side.dialog(),
     },

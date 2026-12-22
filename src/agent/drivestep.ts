@@ -1,6 +1,7 @@
 // Reusable step sentences run on any driver (browser or desktop) through the snapshot
 // engine: each phrase finds its element in a fresh snapshot and acts by ref. This is how
 // pb() sentences run on desktop targets, where there are no Playwright locators.
+import { getWorkerScope, Scope } from '../data/index.ts';
 import type { Driver, Gesture } from '../driver/index.ts';
 import { defineOp, type OpContext, PbError, raceSignal } from '../registry/index.ts';
 import { type DriverHost, parseSentence, runOnDriver as runOnHost } from '../steps/index.ts';
@@ -27,6 +28,8 @@ import type { SettingsPatch } from '../settings/index.ts';
 interface Ran {
   done: string[];
   saved: Record<string, string>;
+  /** What the line let pass: a soft failure, a step tried that did not work, a reference with no value. */
+  noted: string[];
   /** Page dialogs the step answered with an armed answer. */
   dialogs?: string[];
 }
@@ -110,7 +113,10 @@ async function runNoted(
       base.answeredEarly = v;
     },
   };
-  const run = runOnHost(host, sentence, opts);
+  // The session's lines share one test's values: what one saves, the next reads.
+  s.values ??= new Scope('test', s.id, getWorkerScope());
+  const noted: string[] = [];
+  const run = runOnHost(host, sentence, { ...opts, scope: s.values, noted: (m) => noted.push(m) });
   let timer: ReturnType<typeof setInterval> | undefined;
   const answered: string[] = [];
   let answering = false;
@@ -143,9 +149,9 @@ async function runNoted(
     // The unfinished run ends with E_STATE once the dialog is answered; nobody waits for it.
     run.catch(() => undefined);
     if (doings) doings.input = true;
-    return { done: [], saved: {} };
+    return { done: [], saved: {}, noted };
   }
-  return { ...result, ...(answered.length ? { dialogs: answered } : {}) };
+  return { ...result, noted, ...(answered.length ? { dialogs: answered } : {}) };
 }
 
 /** A Workbench session as a driver host: its snapshots are saved, its input goes through the gate. */
@@ -291,6 +297,7 @@ async function stepOn(
     const body = {
       done: result.done,
       saved: result.saved,
+      ...(result.noted.length ? { noted: result.noted } : {}),
       ...(counters
         ? { counters: countMode === 'full' ? counters : shortCounters(counters as Record<string, unknown>) }
         : {}),

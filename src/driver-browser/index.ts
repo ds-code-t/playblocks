@@ -2,6 +2,7 @@
 export { BrowserDriver } from './driver.ts';
 export { engineIn, type WorldEngine, worldEngine } from './engines.ts';
 export { giveGesture } from './gesture.ts';
+export { goInHistory } from './history.ts';
 export { openCopy } from './copy.ts';
 export {
   livePicture,

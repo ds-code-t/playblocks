@@ -10,9 +10,9 @@ import type { Description } from '../element-types/index.ts';
 import type { Operand } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { applyOverrides, type Query, query, type SNode, Snapshot } from '../snapshot/index.ts';
-import { recordEvent } from '../records/index.ts';
-import { data } from '../data/index.ts';
-import { references } from '../template/index.ts';
+import { recordEvent, unfilledDetail } from '../records/index.ts';
+import { currentScope, data, maskError, runInScope, type Scope } from '../data/index.ts';
+import { maskText, maskValue } from '../template/index.ts';
 import { withThresholds } from './capture.ts';
 import { contextsOf } from './contexts.ts';
 import { driverSurface } from './driveradapter.ts';
@@ -21,7 +21,7 @@ import { type DriverHost, type DriverState, finder, HeldNode, picked, tabNamed }
 import { lexMembers, lexPhrase, type LexPlace, type PageNode, stepEvaluator } from './lexrun.ts';
 import {
   listOf,
-  parseSentence,
+  type Plan,
   said,
   type StepAction,
   type Target,
@@ -31,13 +31,25 @@ import {
 } from './grammar.ts';
 import { pathOf } from './input.ts';
 import { type ListPlace, overList, waitedFor, waitShown } from './lists.ts';
-import { doesNotHold, holds, type Kept, type LoopSide, runPlan } from './loop.ts';
+import {
+  doesNotHold,
+  holds,
+  type Kept,
+  type LoopSide,
+  noneForEvery,
+  runPlan,
+  startPass,
+  storedItems,
+  switchedOn,
+} from './loop.ts';
 import type { IfItFails } from './modes.ts';
 import { keptWindow } from './maskshot.ts';
 import { nameFound } from './nameas.ts';
 import { findNamedNode, namedTarget, type NamedTarget, nameNode } from './named.ts';
 import { warnIfDistrusted } from './profiles.ts';
+import { maskLine, maskUnread } from './readas.ts';
 import { copyOf } from './seen.ts';
+import { readStep, slotKit } from './slots.ts';
 import './input.ts';
 import './page.ts';
 import './fields.ts';
@@ -59,12 +71,10 @@ interface DriverRunOptions {
   timeout?: number;
   /** ms a dialog phrase waits for a desktop dialog (the dialogWait setting; 3000). */
   dialogWait?: number;
-  /** Resolve a value as written ({{templates}}); the Workbench passes values through as they are. */
-  text?: (v: string) => string;
-  /** Where a "save ... as" phrase keeps its value. */
-  save?: (name: string, value: string, a: StepAction) => void;
-  /** Where a "log ..." phrase's message goes (the step's reply lists them). */
-  log?: (message: string) => void;
+  /** The scope that runs the line: its saves go there and its references are read from there (the one in force when not given). */
+  scope?: Scope;
+  /** Hears what the line let pass: a soft failure, a step tried that did not work, a reference with no value. */
+  noted?: (message: string) => void;
   state?: DriverState;
   /** What a test gives its phrases in an app, as on its page. */
   kit?: TestKit;
@@ -121,19 +131,42 @@ const OWN = new Map<string, (a: StepAction) => boolean>([
 export const doneInApp = (a: StepAction): boolean =>
   !browserOnly(a) && (!!a.dialog || !!doerOf(a) || !!OWN.get(a.word)?.(a));
 
+/** A line read, what it says itself is a secret known as one before it runs, as in a test. */
+function masked(sentence: string): Plan {
+  let plan: Plan;
+  try {
+    plan = readStep(sentence);
+  } catch (e) {
+    maskUnread(sentence);
+    throw e;
+  }
+  maskLine(sentence, plan);
+  return plan;
+}
+
 /** Run one sentence (or parsed phrases) on a driver, by the one loop. Returns the words done and the values saved. */
 export async function runOnDriver(
   h: DriverHost,
   sentence: string | StepAction[],
   opts: DriverRunOptions = {},
 ): Promise<{ done: string[]; saved: Record<string, string> }> {
-  const plan = typeof sentence === 'string' ? parseSentence(sentence) : { actions: sentence };
-  const run = onDriver(h, opts);
-  const all = () => runPlan(plan.actions, run.side, opts.state ?? {});
-  // The mode word in front of the line (`try click …`) says what its failure does.
-  if ('ifItFails' in plan && plan.ifItFails) await run.side.guard(plan.ifItFails, all);
-  else await all();
-  return { done: run.done, saved: run.saved };
+  const scope = opts.scope ?? currentScope();
+  // It runs in that scope itself, with no step of its own: a session has nothing nested under a line,
+  // so what one line names, the next may use.
+  return runInScope(scope, async () => {
+    const run = onDriver(h, { ...opts, scope });
+    try {
+      const plan = typeof sentence === 'string' ? masked(sentence) : { actions: sentence };
+      const all = () => runPlan(plan.actions, run.side, opts.state ?? {});
+      // The mode word in front of the line (`try click …`) says what its failure does.
+      if ('ifItFails' in plan && plan.ifItFails) await run.side.guard(plan.ifItFails, all);
+      else await all();
+      return { done: run.done, saved: run.saved };
+    } catch (e) {
+      maskError(e);
+      throw e;
+    }
+  });
 }
 
 /** One phrase on a driver, in a line the page's loop runs (a desktop app in a test). */
@@ -179,10 +212,17 @@ function onDriver(
   /** The place the phrase in progress runs in: what a context scoped, what `it` is. */
   let st: DriverState = opts.state ?? {};
   const { done, saved } = line;
-  const T = (v: string | undefined): string =>
-    opts.kit?.text ? opts.kit.text(v) : v === undefined ? '' : opts.text ? opts.text(v) : v;
   /** The place the line starts in: the Default Context. */
   const started: DriverState = { scope: st.scope, with: st.with, apart: st.apart };
+  const tell = (message: string) => opts.noted?.(maskText(message));
+  const softly = (err: Error) => {
+    recordEvent({ type: 'soft-failure', message: err.message });
+    tell(`soft failure: ${err.message}`);
+  };
+  const slots = slotKit(opts.scope ?? currentScope(), (how, unfilled) =>
+    tell(`unfilled: ${unfilledDetail(how, unfilled)}`),
+  );
+  const T = opts.kit?.text ?? slots.text;
   const find = finder(h, { mode, timeout, state: () => st, fill: T });
   const { words, matchAll, target, each } = find;
   const surface = driverSurface(h, find);
@@ -191,34 +231,33 @@ function onDriver(
     timeout,
     failSoftly(a, err) {
       if (a.ifItFails !== 'soft') return false;
-      recordEvent({ type: 'soft-failure', message: err.message });
-      opts.log?.(`soft failure: ${err.message}`);
+      softly(err);
       return true;
     },
     holds: (a) => holds(a, side, st),
-    unfilled: (v) => references(T(v)).map((r) => `{{${r.raw}}}`),
-    text: T,
-    value: T,
+    ...slots,
     path: (p) => resolve(h.cwd, p),
     it: () => line.it,
     keep(a, v) {
-      const kept = typeof v === 'string' ? v : JSON.stringify(v);
-      saved[a.saveAs!] = kept;
-      opts.save?.(a.saveAs!, kept, a);
+      slots.keep(a, v);
+      noteSaved(a.saveAs!, v);
     },
     forget(name) {
+      slots.forget(name);
       delete saved[name];
     },
-    say(level, msg) {
-      recordEvent({ type: 'log', level: level as 'info', msg });
-      opts.log?.(msg);
-    },
+    say: (level, msg) => recordEvent({ type: 'log', level: level as 'info', msg }),
     ...opts.kit,
     surface,
     async copies(thing) {
       const nodes = await find.now(finding(thing), thing);
       return nodes.map((n) => copyOf(h.last!, n));
     },
+  };
+  /** The reply shows what was kept; a secret as it is masked everywhere. */
+  const noteSaved = (name: string, v: unknown) => {
+    const shown = maskValue(v);
+    saved[name] = typeof shown === 'string' ? shown : (JSON.stringify(shown) ?? '');
   };
   const key = (k: string) => {
     return surface.input(undefined, { keys: k });
@@ -305,23 +344,28 @@ function onDriver(
     }
     line.it = await does(a);
     // A line of the log says what it says, a value the evaluator read too.
-    const { it } = line;
-    const said = a.lex ? (typeof it === 'string' ? it : JSON.stringify(it)) : T(a.value);
-    done.push(a.level !== undefined ? `log: ${said}` : a.word);
+    if (a.level === undefined) done.push(a.word);
+    else {
+      const { it } = line;
+      done.push(`log: ${maskText(a.lex ? (typeof it === 'string' ? it : JSON.stringify(it)) : T(a.value))}`);
+    }
     return line.it;
   };
   /** The same place for a quick look, not a wait: a condition's. */
   const quick = (a: StepAction, so?: LineSoFar) =>
     onDriver(h, { ...opts, timeout: a.once ? 0 : currentSettings().conditionLook }, so).side;
-  /** A failure slot on a live session: a soft failure is a line in the run log, a try gives false. */
+  /** A failure slot on a live session: a soft failure is told and the line goes on, a try gives false. */
   const guard = async (how: IfItFails, fn: () => Promise<unknown>): Promise<Kept> => {
     try {
       return { ok: true, value: await fn() };
     } catch (e) {
       if (how === 'stop') throw e;
-      const { message } = e as Error;
-      recordEvent({ type: how === 'soft' ? 'soft-failure' : 'attempt-failed', message });
-      opts.log?.(`${how === 'soft' ? 'soft failure' : 'did not work'}: ${message}`);
+      if (how === 'soft') softly(e as Error);
+      else {
+        const { message } = e as Error;
+        recordEvent({ type: 'attempt-failed', message });
+        tell(`did not work: ${message}`);
+      }
       return { ok: false };
     }
   };
@@ -342,14 +386,7 @@ function onDriver(
       }
     },
     attempt: (a, c, look) => (look ? quick(a, line) : side).phrase(a, c),
-    truth: (a) => {
-      const v = T(a.value);
-      if (a.truth === 'value' || a.truth === 'resolved') return v !== '';
-      if (a.truth === 'novalue') return v === '';
-      const t = !/^(|false|no|0)$/i.test(v.trim());
-      return a.truth === 'false' ? !t : t;
-    },
-    soft: (err) => recordEvent({ type: 'soft-failure', message: err.message }),
+    soft: softly,
     decided(a, held) {
       const said = a.word === 'else' && (a.cond || a.works || a.truth || a.chain) ? 'else if' : a.word;
       recordEvent({ type: 'condition', text: said, holds: held });
@@ -361,15 +398,16 @@ function onDriver(
     enter: (c) => ({ ...c }),
     leave() {},
     keep(name, v) {
-      saved[name] = typeof v === 'string' ? v : JSON.stringify(v);
-      opts.save?.(name, saved[name], { word: 'save', saveAs: name } as StepAction);
+      data.set(name, v);
+      noteSaved(name, v);
     },
     guard,
     async eachContext(many, c, rest) {
       st = c;
       if ('kind' in many) {
-        const nodes = await members(many, true);
-        if (!nodes?.length) throw nothingToGoThrough(many);
+        const got = await members(many, true);
+        const nodes = got && 'nodes' in got ? got.nodes : [];
+        if (!nodes.length) throw nothingToGoThrough(many);
         return eachMember(nodes, (n) => rest({ ...c, scope: refOf(n.node), prev: undefined }));
       }
       const each1 = { word: 'in', target: many } as StepAction;
@@ -384,18 +422,26 @@ function onDriver(
         recordEvent({ type: 'log', level: 'info', msg: `${e.what}: no ${e.what} runs nothing` });
         return;
       }
-      const nodes = a.lex?.query && (await members(a.lex.query, e.need === 'every'));
-      if (!nodes)
-        throw new PbError('E_UNSUPPORTED', `repeating for each ${e.what} runs in a test`, {
-          possibleCause: 'this may be because the members are values, which a live session does not hold',
+      const stored = a.lex?.query ? undefined : storedItems(e.what.trim());
+      const got = stored
+        ? { values: stored }
+        : a.lex?.query && (await members(a.lex.query, e.need === 'every'));
+      if (!got)
+        throw new PbError('E_UNSUPPORTED', `repeating for each ${e.what} runs in a test (pb())`, {
+          possibleCause:
+            'this may be because it names neither elements nor the members of a list a step saved (for every Data Row in {{orders}})',
         });
-      if (!nodes.length && e.need === 'every')
-        throw new PbError('E_NOT_FOUND', `for every ${e.what}: there is nothing to repeat for`, {
-          possibleCause: `this may be because "every" needs at least one; "for any ${e.what}" is the form that allows none`,
-        });
+      const nodes = 'nodes' in got ? got.nodes : [];
+      const values = 'values' in got ? got.values.filter(switchedOn) : [];
+      if (e.need === 'every' && !nodes.length && !values.length) noneForEvery(e.what);
+      for (const [i, item] of values.entries()) {
+        startPass(item, i + 1, e.context || !!e.as);
+        if (e.as) data.set(e.as, item);
+        await body?.(c);
+      }
       let k = 0;
       await eachMember(nodes, async (n) => {
-        side.pass(++k);
+        startPass(copyOf(n.snap, n.node), ++k, false);
         if (e.as) nameNode(e.as, h, n, e.what);
         const ref = refOf(n.node);
         await body?.(e.context || e.as ? { ...c, scope: ref, prev: ref } : { ...c, prev: ref });
@@ -415,11 +461,6 @@ function onDriver(
     async after(a, _next, c) {
       if (h.armed && !a.dialog) await answerDialog();
       if (a.nameAs) await name(a, c);
-    },
-    times(t) {
-      const n = Number(T(t));
-      if (!Number.isInteger(n) || n < 0) throw new PbError('E_INPUT', `"${t}" is not a number of times`);
-      return n;
     },
   };
   const name = (a: StepAction, c: DriverState): Promise<void> => {
@@ -453,13 +494,12 @@ function onDriver(
   };
   return { side, ev, every, name, done, saved };
 
-  /** The elements a loop goes through, the first waited for where it needs one; undefined when they are values, or no set. */
-  async function members(q: Operand, need: boolean): Promise<PageNode[] | undefined> {
+  /** What a loop goes through: elements, the first waited for where it needs one, or values; undefined when it is no set. */
+  async function members(q: Operand, need: boolean): ReturnType<typeof lexMembers> {
     const end = Date.now() + timeout;
     for (;;) {
       const got = await lexMembers(q, ev);
-      const nodes = got && 'nodes' in got ? got.nodes : undefined;
-      if (!nodes || nodes.length || !need || Date.now() >= end) return nodes;
+      if (!got || 'values' in got || got.nodes.length || !need || Date.now() >= end) return got;
       await sleep(200);
     }
   }
@@ -609,10 +649,11 @@ function onDriver(
         await picture(`screenshot: ${caption}`, box ? await partOf(png, box, a.around ?? 0) : png);
         return caption;
       }
-      case 'open':
-        throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in tests (pb())`);
       default:
-        throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
+        // What an app has not, a browser does; what a browser's session has not, a test does.
+        throw h.kind === 'desktop'
+          ? new PbError('E_UNSUPPORTED', `"${said(a)}" runs only in a browser`)
+          : new PbError('E_UNSUPPORTED', `"${said(a)}" runs in a test (pb()), not on a live session`);
     }
     return undefined;
   }

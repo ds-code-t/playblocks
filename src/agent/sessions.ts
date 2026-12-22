@@ -4,6 +4,7 @@ import { rmSync } from 'node:fs';
 import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from '@playwright/test';
+import type { Scope } from '../data/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import type { Driver } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
@@ -86,6 +87,8 @@ export interface Session {
   shown?: Snapshot;
   /** The sentences run on it, in order: they line the session up with a saved test. */
   said?: string[];
+  /** What its sentences save and name, a test's values: they last while the session does. */
+  values?: Scope;
   /** The reply being made tells the page's glance, so it carries no breadcrumbs. */
   glanced?: boolean;
   /** What emulate last set, so the next call can say what it replaced. */

@@ -75,6 +75,14 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     const again = await cli('step', 'click {{d}}, then log the title');
     assert.ok(again.ok, JSON.stringify(again.err));
     assert.match(JSON.stringify(again.items![0]), /"done":\["click","log: /);
+    // What one step saves the next reads, and a failure a line lets pass is told in its reply.
+    assert.ok((await cli('step', 'save the "Agent test" Heading as "h"')).ok);
+    const reply = async (line: string) => JSON.stringify((await cli('step', line, '--timeout', '300')).items);
+    const typed = 'enter "{{h}}" into the "Name" Textbox, then log the "Name" Textbox value, then clear it';
+    const kept = await reply(typed);
+    assert.match(kept, /"done":\["enter","log: Agent test","clear"\]/);
+    assert.doesNotMatch(kept, /noted/);
+    assert.match(await reply('verify click the "Missing" Button'), /"noted":\["soft failure: [^\]]*Missing/);
     const bad = await cli('step', 'ensure the title is "Other"', '--timeout', '300');
     assert.equal(bad.err?.code, 'E_ASSERT');
     const ex = await cli('find.explain', 'role=button AND NOT text=Nope');

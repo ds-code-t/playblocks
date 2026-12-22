@@ -21,7 +21,6 @@ import {
   flowPage,
   flowParent,
   useTable,
-  useRow,
   parentMap,
   onFlowStart,
   data,
@@ -30,10 +29,7 @@ import {
   onSave,
   registerFileShape,
   type Scope,
-  saveToRun,
-  saveValue,
   step,
-  writeMatches,
   EndSignal,
   holdDefinitions,
   scopeDefinition,
@@ -52,14 +48,7 @@ import {
   treeValue,
 } from '../element-types/index.ts';
 import { networkRootCause } from '../config/index.ts';
-import {
-  currentStepPath,
-  flagStep,
-  flagsNow,
-  recordEvent,
-  unfilledDetail,
-  unresolvedMode,
-} from '../records/index.ts';
+import { flagsNow, recordEvent } from '../records/index.ts';
 import {
   isSnapshotFile,
   Snapshot,
@@ -79,12 +68,9 @@ import { type Account, counted, openSession, own } from '../own/index.ts';
 import { editDistance, highest, type Level, mayRun, PbError, reaches } from '../registry/index.ts';
 import { APP_NEEDS, browserNeeds } from './levels.ts';
 import {
-  hasValue,
   registerSource,
-  truthy,
   resolve,
   resolveDeep,
-  rootNames,
   runQuery,
   scan as scanTemplate,
   defineBuiltIn,
@@ -92,13 +78,7 @@ import {
   staleReserved,
   maskText,
   maskValue,
-  takeHoles,
-  forUse,
-  fillWildcards,
-  lazyValue,
   hasReference,
-  isReference,
-  onlyReference,
   mapReferences,
   reference,
   referenceRoots,
@@ -151,6 +131,7 @@ import { checkPage, keepFrame, keepStepFrame, maskedFile } from './frames.ts';
 import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
 import './convert.ts';
+import { readStep, saveIt, slotKit, text, written, writtenText } from './slots.ts';
 import { watchDensity, watchPage, watchStep } from './watching.ts';
 import { noteFailingElement, recordPage } from './recording.ts';
 import { syncAudit } from './auditblock.ts';
@@ -175,10 +156,19 @@ import {
 import { type BrowserDriver, engineIn, shot, windowOf } from '../driver-browser/index.ts';
 import { type DriverHost, type DriverState, HeldNode, looksAnywhere } from './finder.ts';
 import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondriver.ts';
-import { doesNotHold, holds, type LoopSide, runPlan } from './loop.ts';
+import {
+  doesNotHold,
+  holds,
+  type LoopSide,
+  noneForEvery,
+  runPlan,
+  startPass,
+  storedItems,
+  switchedOn,
+} from './loop.ts';
 import { keptWindow, maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
-import { maskLine, maskUnread, textReadAs, valueReadAs } from './readas.ts';
+import { maskLine, maskUnread, valueReadAs } from './readas.ts';
 import { tagWay } from './tags.ts';
 import { carriesTag, profilesInForce, verbRead } from './core.ts';
 import { changesSince, entryMatches, lastBlockStart, noteBlockStart, recordChanges } from './tense.ts';
@@ -216,7 +206,6 @@ import {
 import { WHENEVER_ON } from './whenon.ts';
 import { allActions, readQuery, readsDataValues } from './bind.ts';
 import {
-  convert,
   coreOverrides,
   dateOf,
   plainOf,
@@ -519,7 +508,7 @@ async function runPasskey(a: StepAction, ctx: RunCtx): Promise<unknown> {
   if (a.passkey === 'save') {
     const { credentials } = await d.cdp.send('WebAuthn.getCredentials', { authenticatorId: d.id });
     // The passkeys are one value: a list kept whole.
-    saveIt(ctx, { ...a, saveHow: { ...(a.saveHow ?? {}), oneEntry: true } }, credentials);
+    saveIt(ctx.caller, { ...a, saveHow: { ...(a.saveHow ?? {}), oneEntry: true } }, credentials);
     return credentials;
   }
   const v = resolve(a.value ?? '');
@@ -599,14 +588,6 @@ function noActionLabel(a: StepAction, why: 'no' | 'not' | 'empty'): void {
   info()?.annotations.push({ type: 'no action', description: said(a) });
 }
 
-/** The empty-set setting for every: fail (default), warn or silent. */
-function emptyEveryAllows(what: string): boolean {
-  const how = currentSettings().emptyEvery ?? 'fail';
-  if (how === 'fail') return false;
-  if (how === 'warn') recordEvent({ type: 'log', level: 'warn', msg: `every ${what}: none was found` });
-  return true;
-}
-
 /** Run fn with the phrases in it looking in a place (the current item of a repeat with context). */
 export function inPlace<T>(place: Place, fn: () => T | Promise<T>): Promise<T> {
   return insideOf.run(place, async () => fn());
@@ -630,8 +611,6 @@ interface EachOptions {
   shown?: string;
 }
 
-const toList = (v: unknown): unknown[] => (v === null || v === undefined ? [] : Array.isArray(v) ? v : [v]);
-
 /**
  * The items a repeat goes through: a list as it is; a {{reference}}; a key or path of saved data
  * ('buyers', 'order.lines'); or anything a get reads ("the "Order" Rows", "the "id" property from
@@ -654,12 +633,8 @@ export async function itemsOf(
     throw new PbError('E_INPUT', 'cannot repeat for what it names: it is not a set of elements');
   }
   const src = what.trim();
-  if (isReference(src)) return { items: toList(resolve(src)) };
-  // A key or a path of saved data: a name with no quotes or spaces.
-  if (/^[A-Za-z_$][\w$.-]*(?:\[[^\]]*\])*(?:\.[\w$-]+)*$/.test(src)) {
-    const v = resolve(`{{${src}}}`);
-    if (v !== null && v !== undefined) return { items: toList(v) };
-  }
+  const stored = storedItems(src);
+  if (stored) return { items: stored };
   // Elements: the description read by the grammar, found by the evaluator, each held as its own
   // element. Values read out of data are the runner's get, as the grammar binds `get`.
   let q: LexOperand | undefined;
@@ -751,9 +726,8 @@ async function foundSet(
 }
 
 /**
- * Run body once per item, in order. Each pass saves the item as
- * {{$current}} and its place as {{$loop}} (from 1). With context, a map's properties are also saved
- * by name, and an element's queries search inside it. Gives back how many passes ran.
+ * Run body once per item, in order (`startPass` saves what a pass gives its steps). With context, an
+ * element's queries search inside it. Gives back how many passes ran.
  */
 async function forEachItem(
   what: string | unknown[] | LexOperand | Description,
@@ -770,22 +744,13 @@ async function forEachItem(
     got = await itemsOf(what, ctx);
   }
   const { at } = got;
-  // Rows switched off are skipped.
-  const items = at
-    ? got.items
-    : got.items.filter((x) => !(x && typeof x === 'object' && (x as { $skip?: unknown }).$skip));
+  const items = at ? got.items : got.items.filter(switchedOn);
   const shown =
     o.shown ?? (typeof what === 'string' ? what : Array.isArray(what) ? 'the list' : 'what it names');
-  if (o.need === 'every' && !items.length && !emptyEveryAllows(shown))
-    throw new PbError('E_NOT_FOUND', `for every ${shown}: there is nothing to repeat for`, {
-      possibleCause: `this may be because "every" needs at least one; "for any ${shown}" is the form that allows none`,
-    });
+  if (o.need === 'every' && !items.length) noneForEvery(shown);
   for (let k = 0; k < items.length; k++) {
     const item = items[k];
-    data.set('$current', item);
-    data.set('$loop', k + 1);
-    if (o.context && !at && item && typeof item === 'object' && !Array.isArray(item))
-      useRow(item as Record<string, unknown>);
+    startPass(item, k + 1, !!o.context && !at);
     if (o.context && at) {
       const here = await at(k);
       if (here) await inPlace(here, () => body(item, here));
@@ -829,78 +794,6 @@ interface RunCtx {
   /** Steps nested under a loop that ends the sentence with a colon: run once per pass. */
   nested?: () => unknown | Promise<unknown>;
 }
-
-/** A value that is one bare reference as the data side's lazy value (undefined when it is not one form). */
-function oneLazy(src: string): ReturnType<typeof lazyValue> | undefined {
-  try {
-    const l = lazyValue(src);
-    return l.form === 'bare' ? l : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * A slot's value when the step runs: templates resolve. A value
- * that is one template finding nothing is an error here, because the step needs a value (a blank
- * template next to other text leaves a blank, and never changes how the sentence was read).
- */
-const text = (v?: string) => {
-  const src = v ?? '';
-  // An action uses the value: tagged literals come off. A value that is one
-  // reference is the data side's lazy value, resolved here where the phrase uses it.
-  const one = isReference(src);
-  const lazy = one ? oneLazy(src.trim()) : undefined;
-  const got = lazy?.get();
-  const r = forUse(got ? (got.missing ? undefined : got.value) : resolve(src));
-  if ((r === null || r === undefined) && one)
-    throw new PbError('E_TEMPLATE', `the step needs a value, and ${src.trim()} found nothing`, {
-      possibleCause:
-        reference.readHead(onlyReference(src.trim()) ?? '').layers?.join() === 'run'
-          ? "this may be because the test that saves it ran in another worker, and workers run in no fixed order (a step with reuse: 'run' is shared)"
-          : 'this may be because nothing saved that value before this step, and it has no default ({{$default(x, "...")}})',
-    });
-  return r === null || r === undefined ? '' : typeof r === 'object' ? JSON.stringify(r) : String(r);
-};
-
-/** A slot of the runner's own phrases (the network, the Clock, the Browser): what it holds, as the phrase uses it. */
-const written = (a: StepAction, v = a.value ?? ''): unknown => forUse(valueReadAs(a, v, resolve(v)));
-/** The same as text. */
-const writtenText = (a: StepAction, v = a.value ?? ''): string => textReadAs(a, v, text(v));
-
-/**
- * A value that leaves PlayBlocks (typed, selected, navigated to): templates still unfilled in it
- * are a warning and a flag on the step by default, and a later failure names the step; the block's
- * `unresolved` setting makes them an error (`error`) or sends them as written with no flag (`off`).
- * Only templates from the step's own parse count, never braces that came inside a value.
- */
-const textOut = (v?: string, how = 'used') => {
-  const mode = unresolvedMode(currentSettings().unresolved);
-  let out: string;
-  const holes: string[] = [];
-  try {
-    out = text(v);
-  } catch (e) {
-    // A value that is one reference finding nothing: under warn and off it is used as written.
-    if (mode === 'error' || !(e instanceof PbError) || e.code !== 'E_TEMPLATE') throw e;
-    out = (v ?? '').trim();
-    takeHoles();
-    holes.push(out);
-  }
-  const unfilled = [...new Set([...holes, ...takeHoles()])];
-  if (!unfilled.length) return out;
-  if (mode === 'error')
-    throw new PbError(
-      'E_TEMPLATE',
-      `${unfilled.join(', ')} ${unfilled.length > 1 ? 'are' : 'is'} not filled`,
-      {
-        possibleCause:
-          'nothing may have saved these values before this step, and they have no default ({{$default(x, "...")}}); a block that means to send them as written sets unresolved: off',
-      },
-    );
-  if (mode === 'warn') flagStep('unfilled', unfilledDetail(how, unfilled, currentStepPath() || undefined));
-  return out;
-};
 
 function deepEntry(kind: string, msg: string, d?: unknown): void {
   try {
@@ -1337,86 +1230,6 @@ async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
   });
   for (const r of results)
     recordEvent({ type: 'log', level: r.level === 'pass' ? 'info' : 'warn', msg: `health ${healthLine(r)}` });
-}
-
-/** Save by the saving rules: to the run store, or to a scope; with the sentence's marks. */
-function saveIt(ctx: RunCtx, a: StepAction, v: unknown): void {
-  const h = a.saveHow ?? {};
-  const mark =
-    h.single ||
-    h.constant ||
-    h.rules?.length ||
-    h.ignore?.length ||
-    h.keep !== undefined ||
-    h.secret ||
-    h.linked
-      ? {
-          single: h.single,
-          constant: h.constant,
-          linked: h.linked,
-          rules: h.rules,
-          ignore: h.ignore,
-          keep: h.keep,
-          whenFull: h.whenFull,
-          secret: h.secret,
-        }
-      : undefined;
-  const opts = {
-    oneEntry: h.oneEntry,
-    ...(h.as ? { as: h.as } : {}),
-    how:
-      h.mode === 'insert' ? ('insert' as const) : h.mode === 'overwrite' ? ('overwrite' as const) : undefined,
-    mark,
-  };
-  if ((a.saveTo ?? 'step') === 'run') saveToRun(a.saveAs!, v, opts);
-  else saveValue(saveScope(ctx, a.saveTo), a.saveAs!, v, opts);
-}
-
-/** set "users[role='admin'].status" to "x": write into every match (all or nothing). */
-function writeInto(ctx: RunCtx, a: StepAction, v: unknown): void {
-  const path = a.saveAs!;
-  const dot = lastTopDot(path);
-  if (dot < 0) {
-    saveIt(ctx, { ...a, saveHow: { mode: 'overwrite' } }, v);
-    return;
-  }
-  const scope = saveScope(ctx, a.saveTo);
-  writeMatches(scope, path.slice(0, dot), path.slice(dot + 1).replace(/^`|`$/g, ''), v, runQuery, (q) =>
-    rootNames(q).map((r) => r.name),
-  );
-}
-
-function lastTopDot(p: string): number {
-  let depth = 0;
-  let quote = '';
-  let last = -1;
-  for (let i = 0; i < p.length; i++) {
-    const c = p[i];
-    if (quote) {
-      if (c === '\\') i++;
-      else if (c === quote) quote = '';
-    } else if (c === '"' || c === "'" || c === '`') quote = c;
-    else if (c === '[' || c === '(') depth++;
-    else if (c === ']' || c === ')') depth--;
-    else if (c === '.' && depth === 0) last = i;
-  }
-  return last;
-}
-
-/** The scope a save goes to. */
-function saveScope(ctx: RunCtx, to: StepAction['saveTo']): Scope {
-  const c = ctx.caller;
-  switch (to ?? 'step') {
-    case 'step':
-      return c;
-    case 'parent':
-      return c.kind === 'step' && c.parent ? c.parent : c;
-    case 'test':
-      return c.find('test') ?? c;
-    case 'run':
-      // Saves to the run go to the run store (saveIt); this is only reached for marks.
-      return c.find('worker') ?? c.find('test') ?? c;
-  }
 }
 
 /**
@@ -2149,21 +1962,6 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   },
   attempt: (a, ctx, quick) =>
     waiting(a, ctx, () => runPhrase(a, ctx, () => runAction(a, quick ? quickLook(a, ctx) : ctx))),
-  truth(a) {
-    const v = resolve(a.value ?? '');
-    const unfilled = takeHoles();
-    if (a.truth === 'resolved') return !unfilled.length;
-    switch (a.truth ?? 'true') {
-      case 'false':
-        return !truthy(v);
-      case 'value':
-        return hasValue(v);
-      case 'novalue':
-        return !hasValue(v);
-      default:
-        return truthy(v);
-    }
-  },
   soft: (err) => softFail(err),
   decided(a, holds, ms, ctx) {
     recordEvent({ type: 'condition', text: said(a), holds });
@@ -2284,16 +2082,9 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     if (a.nameAs) await nameHere(a, ctx);
     await betweenPhrases(a, next, ctx);
   },
-  times: (t) => convert(resolveTimes(t), 'count') as number,
   stop: stopIfTold,
 };
 
-/**
- * Read a step (the bare template form): as written first, where a bare {{x}} stands as a
- * value; when that does not read, the bare forms are filled in (the data side's fillWildcards) and
- * the step is read from the filled text, so a bare {{x}} can stand for a word (`click {{which}}
- * Button`, `is {{not}} checked`). Filled when the step runs, never at a save check.
- */
 /**
  * Given lines: `given "x" is <thing>` runs nothing. It waits here, per scope, for the next ordinary
  * step in the same scope, which takes it into its own definitions (its `defines`), worked out lazily
@@ -2460,30 +2251,6 @@ async function workOutFused(names: string[], ctx: RunCtx): Promise<void> {
       break;
     }
   }
-}
-
-function readStep(sentence: string): ReturnType<typeof parseSentence> {
-  try {
-    return parseSentence(sentence);
-  } catch (e) {
-    if (!hasReference(sentence)) throw e;
-    const f = fillWildcards(sentence);
-    if (!f.filled.length || f.text === sentence) throw e;
-    recordEvent({ type: 'deep', kind: 'fill', msg: `${sentence} -> ${f.text}` });
-    // When the filled text does not read either, the step's own reading error is the one to show.
-    try {
-      return parseSentence(f.text);
-    } catch {
-      throw e;
-    }
-  }
-}
-
-/** A number of times: a number, {{n}}, or a count ("Rows count"). */
-function resolveTimes(t: string): unknown {
-  const s = t.trim();
-  if (/^\d+$/.test(s)) return Number(s);
-  return resolve(hasReference(s) ? s : `{{${s}}}`);
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -3174,7 +2941,7 @@ async function browserStep(a: StepAction, ctx: RunCtx): Promise<unknown> {
   if (a.browserOp === 'save') {
     const v = await getStored(s, a.store!, text(a.prop!), site);
     if (v === undefined) return undefined; // nothing found: nothing saved
-    saveIt(ctx, a, v);
+    saveIt(ctx.caller, a, v);
     return v;
   }
   if (a.store) {
@@ -3615,22 +3382,9 @@ function testKit(ctx: RunCtx): TestKit {
       return true;
     },
     holds: (a) => conditionHolds(a, ctx),
-    unfilled(v) {
-      resolve(v);
-      return [...new Set(takeHoles())];
-    },
-    text: (v, how) => (how ? textOut(v, how) : text(v)),
-    value: (v) => resolve(v),
+    ...slotKit(ctx.caller),
     path: (p) => localPath(p),
     it: () => currentIt(),
-    keep(a, v) {
-      // Text saved with templates still unfilled keeps them, to fill when it is read later.
-      const holes = takeHoles();
-      if (a.saveHow?.mode === 'set') return writeInto(ctx, a, v);
-      saveIt(ctx, a, v);
-      if (a.saveAs && typeof v === 'string') data.scope.owner(a.saveAs)?.markHoles(a.saveAs, holes);
-    },
-    forget: (name) => data.forget(name),
     say: (level, msg) => recordEvent({ type: 'log', level: level as 'info', msg }),
     test: {
       parent: () => parentMap(ctx.caller),

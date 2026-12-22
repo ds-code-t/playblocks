@@ -126,6 +126,7 @@
     "entries": ["client.ts"],
     "deps": [
       "registry",
+      "data",
       "config",
       "driver",
       "driver-browser",

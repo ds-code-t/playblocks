@@ -4,15 +4,52 @@
 // times) and hands every phrase to its side: the page's (`run.ts`, a test's `pb()` and
 // `runSentence`) or the driver's (`ondriver.ts`, desktops, remote machines and the Workbench's
 // `step`). A side gives mechanics and its own way of doing a phrase; it never runs a structure.
-import { EndSignal } from '../data/index.ts';
+import { data, EndSignal, useRow } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
 import type { Operand } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { truthy } from '../template/index.ts';
+import { isReference, resolve, truthy } from '../template/index.ts';
 import { listOf, said, type StepAction } from './grammar.ts';
 import type { IfItFails } from './modes.ts';
+import { timesOf, truthOf } from './slots.ts';
+
+/**
+ * What a pass of a loop saves for its steps: the item as {{$current}}, its place as {{$loop}} (from 1),
+ * and, where `named` says so, a map's properties by their names.
+ */
+export function startPass(item: unknown, pass: number, named: boolean): void {
+  data.set('$current', item);
+  data.set('$loop', pass);
+  if (named && item && typeof item === 'object' && !Array.isArray(item))
+    useRow(item as Record<string, unknown>);
+}
+
+const toList = (v: unknown): unknown[] => (v === null || v === undefined ? [] : Array.isArray(v) ? v : [v]);
+
+/** The members of a stored list a loop names: a {{reference}}, or the key or path of saved data; undefined for anything else. */
+export function storedItems(what: string): unknown[] | undefined {
+  if (isReference(what)) return toList(resolve(what));
+  // A key or a path of saved data: a name with no quotes or spaces.
+  if (!/^[A-Za-z_$][\w$.-]*(?:\[[^\]]*\])*(?:\.[\w$-]+)*$/.test(what)) return undefined;
+  const v = resolve(`{{${what}}}`);
+  return v === null || v === undefined ? undefined : toList(v);
+}
+
+/** Whether an item of a list is gone through: a row marked `$skip` is switched off. */
+export const switchedOn = (item: unknown): boolean =>
+  !(item && typeof item === 'object' && (item as { $skip?: unknown }).$skip);
+
+/** `for every …` with nothing to go through: it fails, or runs nothing where the setting lets it (`emptyEvery`). */
+export function noneForEvery(what: string): void {
+  const how = currentSettings().emptyEvery ?? 'fail';
+  if (how === 'fail')
+    throw new PbError('E_NOT_FOUND', `for every ${what}: there is nothing to repeat for`, {
+      possibleCause: `this may be because "every" needs at least one; "for any ${what}" is the form that allows none`,
+    });
+  if (how === 'warn') recordEvent({ type: 'log', level: 'warn', msg: `every ${what}: none was found` });
+}
 
 /** What a failure slot gives: whether the phrase worked, and its value. */
 export interface Kept {
@@ -28,8 +65,6 @@ export interface LoopSide<C> {
   check(claim: StepAction, c: C): Promise<boolean>;
   /** `if <step>`: the step run for real, or only tried (`if able to`, a quick look). */
   attempt(a: StepAction, c: C, quick: boolean): Promise<unknown>;
-  /** `if "{{x}}"`, `if "{{x}}" has a value` …: a value's truth, by the condition's word. */
-  truth(a: StepAction): boolean;
   /** A failure kept softly (`if verified`): recorded, and the steps go on. */
   soft(err: Error): void;
   /** Before a condition is read (the level it needs). */
@@ -62,8 +97,6 @@ export interface LoopSide<C> {
   gesture?(group: StepAction[], c: C): Promise<unknown>;
   /** After a phrase, before the next (a name kept, focus dropped, a pause). */
   after?(a: StepAction, next: StepAction | undefined, c: C): Promise<void>;
-  /** A number of times as written (`3`, `{{n}}`). */
-  times(t: string): number;
   /** Stop before the next phrase when a trigger said so (never mid-phrase). */
   stop?(): void;
 }
@@ -194,7 +227,7 @@ export async function runPlan<C>(actions: StepAction[], side: LoopSide<C>, c: C)
     }
     if (a.repeatTimes !== undefined) {
       // `click the Button 3 times`: only this phrase repeats.
-      const n = side.times(a.repeatTimes);
+      const n = timesOf(a.repeatTimes);
       const once = { ...a, repeatTimes: undefined };
       for (let k = 0; k < n; k++) result = await side.phrase(once, c);
     } else result = await side.phrase(a, c);
@@ -218,7 +251,7 @@ async function loopPasses<C>(
 ): Promise<unknown> {
   const h = a.loop!;
   if (h.kind === 'times') {
-    const n = side.times(h.times);
+    const n = timesOf(h.times);
     for (let k = 1; k <= n; k++) {
       side.pass(k);
       side.stop?.();
@@ -288,6 +321,6 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
       return false;
     }
   }
-  if (!a.cond) return side.truth(a);
+  if (!a.cond) return truthOf(a);
   return side.check(a.cond, c);
 }

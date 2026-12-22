@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { Scope } from '../data/index.ts';
 import { RecordedUiaBackend, WindowsDriver } from '../driver-windows/index.ts';
 import {
   allApps,
@@ -39,14 +40,13 @@ test('the Library runner: a sentence on a recorded Notepad acts by real input at
   );
   assert.deepEqual(r.done, ['enter', 'ensure']);
   assert.deepEqual(b.calls.at(-1), { fn: 'type', args: ['hello'] });
-  // Values pass through the caller's resolver ({{templates}} in tests).
-  await runOnDriver(h, 'click the "File" Menu Item, then ensure the "Exit" Menu Item is visible', {
-    text: (v) => v.replace('{{x}}', 'Exit'),
-  });
-  const saved: Record<string, string> = {};
-  const s = await runOnDriver(h, 'save the "File" Menu Item as "menu"', { save: (n, v) => (saved[n] = v) });
+  // A reference reads what the scope holds, and what a line saves goes there.
+  const scope = new Scope('test', 'a session');
+  scope.set('x', 'Exit');
+  await runOnDriver(h, 'click the "File" Menu Item, then ensure the "{{x}}" Menu Item is visible', { scope });
+  const s = await runOnDriver(h, 'save the "File" Menu Item as "menu"', { scope });
   assert.equal(s.saved.menu, 'File');
-  assert.equal(saved.menu, 'File');
+  assert.equal(String(scope.get('menu')), 'File');
   await assert.rejects(runOnDriver(h, 'navigate to "https://example.com"'), /needs a browser/);
 });
 

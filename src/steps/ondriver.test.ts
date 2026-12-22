@@ -548,13 +548,11 @@ async function orders() {
   const backend = RecordedUiaBackend.fromFile(file);
   const driver = await new WindowsDriver(backend, { app: 'orders.exe' }).attach();
   const h = driverHost(driver);
-  const logs: string[] = [];
   return {
-    logs,
     /** Run a line; what it saved, and each press by its place in the window. */
     async run(line: string) {
       const before = backend.calls.length;
-      const { saved, done } = await runOnDriver(h, line, { timeout: 400, log: (m) => logs.push(m) });
+      const { saved, done } = await runOnDriver(h, line, { timeout: 400 });
       const pressed = backend.calls
         .slice(before)
         .filter((c) => c.fn === 'click' || c.fn === 'drag')
@@ -569,7 +567,7 @@ const EDIT = '60,262';
 const OPEN = ['270,372', '270,402', '270,432'];
 
 test('a value the evaluator reads is saved, logged and given back, never an empty text', async () => {
-  const { run, logs } = await orders();
+  const { run } = await orders();
   assert.deepEqual((await run('save "2026-03-01" date as "s"')).saved, { s: '2026-03-01' });
   assert.deepEqual((await run('save the "Name" Textbox value as "n"')).saved, { n: 'Ada' });
   assert.deepEqual((await run('save the Rows count as "c"')).saved, { c: '3' });
@@ -577,7 +575,6 @@ test('a value the evaluator reads is saved, logged and given back, never an empt
     b: 'Save',
   });
   assert.deepEqual((await run('log the "Name" Textbox value')).done, ['log: Ada']);
-  assert.deepEqual(logs, ['Ada']);
   assert.deepEqual((await run('get the Rows as "rows"')).saved.rows.match(/"tag"/g)?.length, 3);
   // What is not there is said, not kept as nothing.
   await assert.rejects(run('save the "Nope" Textbox value as "x"'), /nothing was found/);
