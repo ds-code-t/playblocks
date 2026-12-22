@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5au of docs/plan.md: a check box drawn over, words a style draws, an emptied date's log line, a time after a value in quotes, and the board's guard, to completion
 started: 2026-12-22T19:34:15Z
-last seen: 2026-12-22T21:25:14Z
+last seen: 2026-12-22T21:52:28Z
 inbox mark: 2026-12-22T21:51:28Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-22T21:51:28Z
 - 2026-12-22T20:09:52Z checkbox, date line and drawn words built here (tests under way); next a time after a value
 - 2026-12-22T20:38:08Z all five parts built here; now the wider browser tests and the costs
 - 2026-12-22T21:23:49Z 5au: whole check passes on 5ao; waiting for a gap after 6b-3a
+- 2026-12-22T21:52:28Z 5au: rebased on 5aq (37a186cd), checks run; I go after 5ar, or in a gap
