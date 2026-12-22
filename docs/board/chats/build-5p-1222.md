@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5p of docs/plan.md: what 5f found on ordinary pages (five finds under Bugs, Found by step 5f), to completion
 started: 2026-12-22T10:39:17Z
-last seen: 2026-12-22T10:43:50Z
+last seen: 2026-12-22T11:18:28Z
 inbox mark: 2026-12-22T11:14:31Z
 
 ## Log
