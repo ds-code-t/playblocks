@@ -31,13 +31,6 @@ Each call gets one line: **questionable**, with the change to make; **overtaken*
 10. **5a "Every element step keeps its page", its test: `src/steps/keptframes.e2e.ts` fails on main six times in nine.** The page kept when something appears (`when generic "Saved abc" appeared`) comes in as a fourth frame when the bell catches it. It began with `664111a3`, when the bell began to hear a line beside what a step used: before it, none of eight runs fails. The behaviour is right. **Change:** the test counts only frames that name a sentence. Step 3h lists the failure in `docs/open-items.md`; this is its cause.
 11. **5b "How alike", the weights: seven tenths meaning, three tenths picture, fixed in code** (`MEANING_WEIGHT`, `src/snapshot/alike.ts`). Against principle 22 (a default can always be overridden). The rest of the call holds. **Change:** a part of the setting `visual`, 0.7 by default. Small.
 
-## Overtaken once their step is built, or code no caller reaches
-
-| Call | What | By |
-| --- | --- | --- |
-| 4a "The whole page" | The refusal inside `shot` (its option `reach` with `fullPage`) | Reached by no caller: only `screenshot --full` takes the whole page. Delete it with step 3e or 3t-1 |
-| 5a "Names" | `frames.steps`, the Run view's pair of pages | Phase 7's design; delete with step 4a. `frames.page`, `frozen.accept`, and a clip's page hold |
-
 ## Holds as written
 
 "Ran": this chat's own probe. A file name: that test passed here. "By reading": the code says it, and it was not run.
