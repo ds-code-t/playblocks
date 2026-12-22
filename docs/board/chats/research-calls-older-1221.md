@@ -3,7 +3,7 @@
 status: active
 purpose: Research: reviews the older judgment calls in docs/open-items.md (before the roadmap's phases); changes only docs/review/2026-12-21-calls-older.md
 started: 2026-12-22T01:15:54Z
-last seen: 2026-12-22T01:37:33Z
+last seen: 2026-12-22T01:41:16Z
 inbox mark: 2026-12-22T01:15:54Z
 
 ## Log
