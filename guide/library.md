@@ -17,7 +17,7 @@ The chapter `writing` says how a step sentence is put together and lists the gra
 ## Saving and records
 
 - Saving: `save "{{x}}" as "k"`; a name keeps a history, and a list saved under it adds each item as an entry of its own, so `{{k}}` is the last item and `{{$all(k)}}` all of them (`kept whole` keeps a list as one value), and so does a save of several things (`save every Cell as "names"`, `save the Cells as "names"`, `save 2 Rows as "two"`); options go before the name: `save "{{x}}" kept single as "k"`, `kept constant`, `kept secret`, `keeping the last 3`, `requiring non-blank`, `to the test`. Logging: `log "x"`, `warn "x"`, `debug "x"`, `trace "x"`, `fail the step with "x"`.
-- Named steps (`pb(sentence, { name: 'Pay' })`) have a record: `{{Pay.$status}}`, `$passed`, `$RETURN`, `$error.kind`.
+- Named steps (`pb(sentence, { name: 'Pay' })`) have a record: `{{Pay.$status}}`, `$passed`, `$RETURN`, `$error.kind`, and `$error.message`, why it failed (after soft failures the first one's words, and how many more there were).
 
 ## Blocks that hold steps
 
