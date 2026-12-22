@@ -35,7 +35,10 @@ export interface StoodRules {
   dropped: string;
   scoped: string;
   /** PlayBlocks' own marks in the markup, by what each says (`ATTR`), and the one of a shadow root's ids. */
-  marks: Record<'display' | 'hidden' | 'opacity' | 'value' | 'secret' | 'checked' | 'modal', string>;
+  marks: Record<
+    'display' | 'hidden' | 'opacity' | 'value' | 'secret' | 'checked' | 'modal' | 'before' | 'after',
+    string
+  >;
   scope: string;
 }
 
@@ -63,6 +66,7 @@ export function stoodKeeper(
   isSecret: (el: Element) => boolean,
   styledLetters: (text: string, transform: string) => string,
   roots: () => ShadowRoot[],
+  contentWords: (el: Element, content: string) => string | undefined,
 ): StoodKeeper {
   const DROPPED = new RegExp(rules.dropped, 'i');
   const SCOPED = new RegExp(rules.scoped, 'i');
@@ -117,13 +121,27 @@ export function stoodKeeper(
     const up = around(el);
     return (up && keptOf(up)) || OPEN;
   };
-  /** How an element shows, by the styles, in what it stands in. */
+  /** The words its style draws before and after what stands in an element, where they show. */
+  const drawn = (el: Element): string => {
+    let out = '';
+    for (const at of ['before', 'after'] as const) {
+      const css = getComputedStyle(el, `::${at}`);
+      const { content } = css;
+      if (content === 'none' || content === 'normal' || content === '""') continue;
+      if (css.display === 'none' || css.visibility !== 'visible' || Number(css.opacity) === 0) continue;
+      const words = css.fontSize === '0px' ? undefined : contentWords(el, content);
+      if (words?.trim())
+        out += ` ${marks[at]}="${safe(styledLetters(words, css.textTransform).slice(0, 200))}"`;
+    }
+    return out;
+  };
+  /** How an element shows, by the styles, in what it stands in, and what they draw in it. */
   const showing = (el: Element, up: Around): Around & { says: string } => {
     if (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true)
-      return { on: true, unseen: false, says: up.unseen ? ` ${marks.hidden}="0"` : '' };
+      return { on: true, unseen: false, says: (up.unseen ? ` ${marks.hidden}="0"` : '') + drawn(el) };
     if (!up.on) return { ...up, says: '' };
     const style = getComputedStyle(el);
-    if (style.display === 'contents') return { ...up, says: '' };
+    if (style.display === 'contents') return { ...up, says: up.unseen ? '' : drawn(el) };
     if (style.display !== 'none') {
       if (style.visibility !== 'visible')
         return { on: true, unseen: true, says: up.unseen ? '' : ` ${marks.hidden}="1"` };

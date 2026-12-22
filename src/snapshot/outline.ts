@@ -16,6 +16,7 @@ import type { RevealAction, SNode } from './model.ts';
 import { query, queryOne } from './query.ts';
 import { contentText, INTERACTIVE, tickedPartly } from './roles.ts';
 import { REF_FORM, type Snapshot } from './snapshot.ts';
+import { wordsOn } from './stylewords.ts';
 
 /** What of a page its outline lists, and how each line is written. */
 export interface Slice {
@@ -107,14 +108,8 @@ function parkedWindow(snap: Snapshot): SNode | undefined {
   return root?.states.some((s) => s === 'minimized' || s === 'maximized') ? root : undefined;
 }
 
-function ownText(n: SNode): string {
-  return [...n.el.childNodes]
-    .filter((c) => c.nodeType === 3)
-    .map((c) => c.textContent)
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+/** The words right on it, those its style draws beside them too. */
+const ownText = (n: SNode): string => wordsOn(n.el);
 
 /**
  * The elements that have a line in a slice, in the order their lines come. A window that is not in

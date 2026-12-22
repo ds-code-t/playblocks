@@ -28,6 +28,7 @@ import {
   contrastRatio,
   type HeldRead,
   ID_SCOPED,
+  saysWords,
   SCOPE_ATTR,
   THRESHOLDS,
   UNNAMED_BUTTON,
@@ -1272,6 +1273,13 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       }
     return out;
   };
+  /** Where an element is: one of no size that holds nothing is where its style draws its words (a count at a corner). */
+  const placeOf = (n: Nd): Box | undefined => {
+    if (n.box && n.box.w >= 1 && n.box.h >= 1) return n.box;
+    if (n.kids.some((k) => !k.pseudo && (k.type !== 3 || k.value.trim()))) return n.box;
+    const drawn = n.kids.find((k) => k.box && /before|after/.test(k.pseudoKind ?? ''));
+    return drawn && saysWords(pseudoDrawn(drawn)) ? drawn.box : n.box;
+  };
   /** Text drawn inside an element's box, in visible ink. */
   const inkText = (n: Nd): string => {
     const box = n.box;
@@ -2030,7 +2038,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       const unpaintedHere = unpaintedAncestor;
       const cvHidden = st?.['content-visibility'] === 'hidden';
       const hidden = hiddenAncestor || displayNone || unpaintedHere || kind === 'unpainted';
-      const b = el.box;
+      const b = placeOf(el);
       const clipsOverflow = !!st && (st['overflow-x'] !== 'visible' || st['overflow-y'] !== 'visible');
       const boxed =
         !hidden && !!b && (b.w > 0 || b.h > 0 || (clipsOverflow && el.kids.some((k) => k.type === 1)));
@@ -2057,8 +2065,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         if (host && el.attrs.some(([k]) => ID_SCOPED.test(k)))
           parts.push(` ${SCOPE_ATTR}="${refFor(prefix, host.backend)}"`);
         // Drawn pseudo content, on the owner: words, glyphs, required marks, units, counts.
-        for (const [k, v] of Object.entries(pseudoOf(el)))
-          parts.push(` data-pb-${k}="${escA(cutAt(v, 200))}"`);
+        const styled = pseudoOf(el);
+        for (const [k, v] of Object.entries(styled)) parts.push(` data-pb-${k}="${escA(cutAt(v, 200))}"`);
+        const styleSays = saysWords(`${styled.before ?? ''}${styled.after ?? ''}`);
         for (const [k, v0] of el.attrs) {
           // An option says whether it is chosen now, not whether the markup chose it.
           if (tag === 'option' && k.toLowerCase() === 'selected') continue;
@@ -2130,7 +2139,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             }
           }
           const inView = b.x + b.w > 0 && b.y + b.h > 0 && b.x < dvw && b.y < dvh;
-          const interesting = ownText || INTERESTING.test(tag) || attr(el, 'role') !== null;
+          const interesting = ownText || styleSays || INTERESTING.test(tag) || attr(el, 'role') !== null;
           if (inView && interesting && hits >= opts.maxHits && b.w >= 1 && b.h >= 1) {
             skipped++;
             parts.push(' data-pb-cut="hit"');

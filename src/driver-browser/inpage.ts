@@ -142,8 +142,8 @@ export function readInPage(opts: InPageOptions): string {
     return layout.nodeIndex.push(i) - 1;
   };
 
-  /** The words a style sheet's `content` draws; undefined where a script cannot tell them (a counter). */
-  const contentText = (el: Element, content: string): string | undefined => {
+  // The words a style's `content` draws: the same function as src/driver/letters.ts, whose test compares the two.
+  const contentWords = (el: Element, content: string): string | undefined => {
     let out = '';
     const re = /"((?:[^"\\]|\\.)*)"|(url|image-set)\([^)]*\)|attr\(\s*([\w-]+)[^)]*\)|(\/)|\s+/gy;
     while (re.lastIndex < content.length) {
@@ -201,7 +201,7 @@ export function readInPage(opts: InPageOptions): string {
     }
     if (css.listStyleImage !== 'none') return '';
     const type = css.listStyleType;
-    if (/^".*"$/.test(type)) return contentText(el, type) ?? '';
+    if (/^".*"$/.test(type)) return contentWords(el, type) ?? '';
     const closedMark = css.direction === 'rtl' ? '◂ ' : '▸ ';
     const usual: Record<string, string> = {
       disc: '• ',
@@ -363,7 +363,7 @@ export function readInPage(opts: InPageOptions): string {
       for (const kind of ['before', 'after'] as const) {
         const p = getComputedStyle(el, `::${kind}`);
         if (p.content === 'none' || p.content === 'normal' || p.display === 'none') continue;
-        const text = contentText(el, p.content) ?? '';
+        const text = styledLetters(contentWords(el, p.content) ?? '', p.textTransform);
         // One with no words is a sheet laid over the element, where it is placed so.
         if (text || p.position === 'absolute') pseudo(i, el, kind, text, bounds);
       }

@@ -5,6 +5,7 @@ import { lazyModule, PbError } from '../registry/index.ts';
 import { drawnDate } from './drawndate.ts';
 import { drawnList } from './drawnlist.ts';
 import { faceOf } from './faces.ts';
+import { onlyStyleWords } from './stylewords.ts';
 import { heldRead } from './held.ts';
 import { keepsItsWords, nearWords } from './nearwords.ts';
 import {
@@ -537,10 +538,10 @@ export class Snapshot {
         role,
         name: nameOf(el, role, known),
         // A read held in memory gives the text as drawn (`heldValue` gives its values in full).
-        text: (buttonWords(el) ?? (held?.drawn.get(ref) || contentText(el, known))).slice(
-          0,
-          held ? undefined : 200,
-        ),
+        text: (
+          buttonWords(el) ??
+          (held?.drawn.get(ref) || contentText(el, known) || onlyStyleWords(el))
+        ).slice(0, held ? undefined : 200),
         value: controlValue(el),
         ...(el.hasAttribute(ATTR.secret) ? { secret: true } : {}),
         states: statesOf(el, role, at, known),

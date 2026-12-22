@@ -32,6 +32,7 @@ import { nearestFirst, placedBy } from './places.ts';
 import { markedBy, type Pins, platformsOf } from './platforms.ts';
 import { hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
+import { drawnInto, readings } from './shown.ts';
 import { frameCss, snapshotBackend, XPATH3_RE, xpathEngine } from './select.ts';
 import { formatQuery, type Node, select, tokenize as tokenizeQuery } from '../select/index.ts';
 
@@ -309,22 +310,6 @@ function reachableNamed(n: SNode, d: Description): boolean {
   return [n.text, n.label?.text ?? '', n.name].some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)));
 }
 
-/** The words a person can read in an element: its text, less what sits in parts no one can see. */
-function readable(snap: Snapshot, el: Element): string {
-  const out: string[] = [];
-  const walk = (e: Element, hidden: boolean) => {
-    const own = snap.byEl.get(e);
-    const h = own ? own.level === 'hidden' : hidden;
-    for (const c of e.childNodes) {
-      if (c.nodeType === 3) {
-        if (!h) out.push(c.textContent ?? '');
-      } else if (c.nodeType === 1) walk(c as Element, h);
-    }
-  };
-  walk(el, false);
-  return out.join(' ').replace(/\s+/g, ' ').trim();
-}
-
 /**
  * Human mode names only what a person sees: a control captured with
  * the words it shows (data-pb-shown) matches only those; a name the project wrote (an override) and
@@ -346,10 +331,14 @@ function shownOk(snap: Snapshot, n: SNode, d: Description, cat: Category | undef
     [n.list.chosen, n.list.prompt ?? ''].some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)))
   )
     return true;
-  if (shown === null && byText)
-    return [readable(snap, n.el), snap.heldValue(n) ?? n.value ?? ''].some((f) =>
-      textMatches(f, d.text!, d.adverb, nameWord(d)),
-    );
+  if (byText) {
+    // Of a control, what its words show, a part of them too: `7 new`, drawn after a button's own.
+    const inked = shown?.replace(/\s+/g, ' ');
+    const read = readings(snap, n.el).filter((f) => inked === undefined || inked.includes(f));
+    const says = [...read, ...(shown?.split(' | ') ?? []), snap.heldValue(n) ?? n.value ?? ''];
+    if (says.some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)))) return true;
+    if (shown === null) return false;
+  }
   if (shown === null) {
     // Named by its text alone: only the words a person can read in it count, never words held by
     // a part of it no one can see (too small, transparent, clipped).
@@ -357,7 +346,7 @@ function shownOk(snap: Snapshot, n: SNode, d: Description, cat: Category | undef
       return true;
     return (
       !textMatches(n.text, d.text, d.adverb, nameWord(d)) ||
-      textMatches(readable(snap, n.el), d.text, d.adverb, nameWord(d))
+      readings(snap, n.el).some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)))
     );
   }
   return shown
@@ -509,10 +498,15 @@ export function matchDescription(
   /** What the platform's markup adds: the elements it says are of the type, and those round one. */
   const marked = platformCss ? markedBy(snap, platformCss) : undefined;
   const boxes = here?.boxes[kind] ? markedBy(snap, here.boxes[kind]) : undefined;
+  // A Text is called by the words its styles draw in it too.
+  const withDrawn = cat?.textOnly && d.text !== undefined ? drawnInto(snap) : undefined;
+  const drawnSo = (n: SNode): boolean =>
+    !!withDrawn?.has(n.el) &&
+    readings(snap, n.el).some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)));
   let list = pool.filter((n) => {
     if (n.tag === 'html' || n.tag === 'head' || (n.tag === 'body' && !page)) return false;
     if (!marked?.has(n) && !byItself(n)) return false;
-    if (d.text !== undefined && !nodeTextMatches(n, d.text, d, snap, readsHeld)) return false;
+    if (d.text !== undefined && !nodeTextMatches(n, d.text, d, snap, readsHeld) && !drawnSo(n)) return false;
     // What a field holds is what a person sees in it.
     if (human && !readsHeld && !shownOk(snap, n, d, cat)) return false;
     return d.states.every(has(n));

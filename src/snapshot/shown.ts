@@ -1,11 +1,14 @@
 // The words a person reads on a page as it was kept: those of what is drawn (`drawn`, the rule a check
 // asks), never its markup's: a closed dialog, a closed list's options and what only a screen reader
 // says are in the page and nobody saw them. What a field holds, its placeholder and a button's label
-// are read too. The run record keeps them with each page it keeps (`src/records/screen.ts`).
+// are read too, and so is what a style draws beside them (`stylewords.ts`). The run record keeps them with
+// each page it keeps (`src/records/screen.ts`). And the words a person reads in one element, each way a
+// step may write them, which a Text is called by.
 import { drawn } from '../element-types/index.ts';
 import type { SNode } from './model.ts';
 import { INTERACTIVE, norm, SPACED } from './roles.ts';
 import type { Snapshot } from './snapshot.ts';
+import { STYLED, styleWords } from './stylewords.ts';
 
 /** What a person reads on a page. */
 export interface PageWords {
@@ -55,6 +58,8 @@ export function pageWords(snap: Snapshot): PageWords {
     const spaced = SPACED.test(n.tag);
     if (spaced) apart();
     const field = shows ? fieldWords(n) : undefined;
+    const style = shows ? styleWords(el) : undefined;
+    if (style) add(n, style.before);
     if (field !== undefined) add(n, ` ${field} `);
     // An app's control says its name where it holds no text; a page's label for a screen reader is not seen.
     else if (shows && snap.file.kind === 'desktop' && !norm(el.textContent)) add(n, ` ${n.name} `);
@@ -66,9 +71,81 @@ export function pageWords(snap: Snapshot): PageWords {
           walk(c as Element);
         } else if (c.nodeType === 3 && shows && n.tag !== 'select') add(n, (c as Text).data);
       }
+    if (style) add(n, style.after);
     if (spaced) apart();
   };
   walk(snap.root);
   const [text, beyond] = [norm(said.text), norm(said.beyond)];
   return { text, ...(beyond ? { beyond } : {}) };
+}
+
+const INTO = new WeakMap<Snapshot, Set<Element>>();
+
+/** The elements whose styles draw words in them or in what they hold, up to the page's body. */
+export function drawnInto(snap: Snapshot): Set<Element> {
+  let into = INTO.get(snap);
+  if (into) return into;
+  into = new Set();
+  INTO.set(snap, into);
+  for (const el of snap.doc.querySelectorAll(STYLED)) {
+    const { before, after } = styleWords(el);
+    if (!before && !after) continue;
+    for (let e: Element | null = el; e && e.localName !== 'body' && !into.has(e); e = e.parentElement)
+      into.add(e);
+  }
+  return into;
+}
+
+const READ = new WeakMap<Snapshot, Map<Element, string[]>>();
+
+/**
+ * What a person reads in an element, less what stands in parts no one can see, each way a step may write
+ * it: its pieces apart, or those that touch as one word (`Sek<b>ret</b>`); with the words its styles draw
+ * in it and without them (`City *` and `City`); and what its own style draws, alone (`3 new`).
+ */
+export function readings(snap: Snapshot, el: Element): string[] {
+  const known = READ.get(snap) ?? new Map<Element, string[]>();
+  READ.set(snap, known);
+  let read = known.get(el);
+  if (read) return read;
+  /** Each piece of text, with whether it stands apart from the one before it, and whether a style draws it. */
+  const pieces: { words: string; apart: boolean; drawn: boolean }[] = [];
+  let apart = false;
+  const add = (words: string, drawn: boolean) => {
+    if (!words) return;
+    pieces.push({ words, apart, drawn });
+    apart = false;
+  };
+  const walk = (e: Element, around: boolean) => {
+    const own = snap.byEl.get(e);
+    const hidden = own ? own.level === 'hidden' : around;
+    const style = hidden ? undefined : styleWords(e);
+    add(style?.before ?? '', true);
+    for (let c = e.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 3 && !hidden) add((c as Text).data, false);
+      if (c.nodeType !== 1) continue;
+      const before = c.previousSibling?.nodeType === 1 ? (c.previousSibling as Element) : undefined;
+      const spaced = SPACED.test((c as Element).localName);
+      apart ||= spaced || (!!before && readApart(snap.byEl.get(before), snap.byEl.get(c as Element)));
+      walk(c as Element, hidden);
+      apart ||= spaced;
+    }
+    add(style?.after ?? '', true);
+  };
+  walk(el, false);
+  const own = pieces.filter((p) => !p.drawn);
+  const ways = own.length < pieces.length ? [own, pieces] : [own];
+  const { before, after } =
+    snap.byEl.get(el)?.level === 'hidden' ? { before: '', after: '' } : styleWords(el);
+  const said = [
+    ...ways.flatMap((all) => [
+      all.map((p) => p.words).join(' '),
+      all.map((p, i) => (i && p.apart ? ' ' : '') + p.words).join(''),
+    ]),
+    before,
+    after,
+  ];
+  read = [...new Set(said.map(norm))].filter((f, i) => f || !i);
+  known.set(el, read);
+  return read;
 }

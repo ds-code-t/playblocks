@@ -18,7 +18,7 @@
 // A desktop feeds the same interface from its accessibility service's change events.
 import { randomBytes } from 'node:crypto';
 import type { CDPSession, Frame, Page } from '@playwright/test';
-import { DROPPED_ATTRIBUTE, isSecretField, secretFields } from '../driver/index.ts';
+import { contentWords, DROPPED_ATTRIBUTE, isSecretField, secretFields } from '../driver/index.ts';
 import { keptSessions, own } from '../own/index.ts';
 import { ATTR, ID_SCOPED, pickSources, SCOPE_ATTR } from '../snapshot/index.ts';
 import { countSent, followAsks } from './asks.ts';
@@ -127,7 +127,7 @@ const sourceOf = (parts: FeedParts): string => {
     },
     parts,
   };
-  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, ${stoodKeeper.toString()})`;
+  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}))`;
 };
 const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.${call}(${arg})`;
 /** Asked of the element that holds a frame, by the observer of the document it stands in. */

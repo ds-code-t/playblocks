@@ -210,6 +210,9 @@ export const ATTR = {
   away: 'data-pb-away',
   /** Hidden content shown by hovering this ref (a :hover style rule). */
   hoverBy: 'data-pb-hover-by',
+  /** The words its style draws before what stands in it, and after (`::before`, `::after`). */
+  before: 'data-pb-before',
+  after: 'data-pb-after',
   /** The size text is drawn at (px), when under 8. */
   font: 'data-pb-font',
   /** The text's background colour came from a background image's average colour. */

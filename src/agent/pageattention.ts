@@ -12,6 +12,7 @@ import {
   type SNode,
   type Snapshot,
   shortened,
+  wordsOn,
 } from '../snapshot/index.ts';
 import type { FlagRule, Rank } from './attention.ts';
 import { RANKS } from './attention.ts';
@@ -311,11 +312,7 @@ function shoutsFrom(
   return out;
 }
 
-const ownText = (n: SNode): string =>
-  [...n.el.childNodes]
-    .filter((c) => c.nodeType === 3)
-    .map((c) => c.textContent)
-    .join(' ');
+const ownText = (n: SNode): string => wordsOn(n.el);
 
 /** Whether an element's words say to wait: a rule's words for it, or a text that is not finished (`Paying...`). */
 export function saysWait(rules: FlagRule[], n: SNode): boolean {

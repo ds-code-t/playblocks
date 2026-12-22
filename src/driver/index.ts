@@ -1,6 +1,6 @@
 // The driver interface shared by every target, and the rules every reader of a page keeps.
 export { DROPPED_ATTRIBUTE, WHOLE_ATTRIBUTE } from './attributes.ts';
-export { styledLetters } from './letters.ts';
+export { contentWords, styledLetters } from './letters.ts';
 export {
   aimed,
   buttonGesture,

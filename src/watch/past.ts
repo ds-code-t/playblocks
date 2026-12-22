@@ -54,6 +54,8 @@ const unescaped = (s: string): string =>
 const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/;
 /** An element that shows nothing of what is in it. */
 const UNSEEN = new RegExp(` (?:${ATTR.display}="none"|${ATTR.hidden}="1"|${ATTR.opacity}="0")`);
+/** The words its style draws before and after what stands in it, as markup. */
+const [BEFORE, AFTER] = [ATTR.before, ATTR.after].map((mark) => new RegExp(` ${mark}="([^"]*)"`));
 const CONTROL =
   /^<(?:input|select|textarea|button|summary|a|option)\b| (?:role|contenteditable|aria-[a-z]+)="/;
 /** Named by the words on it, which a person must be able to read. */
@@ -204,12 +206,19 @@ export class PastPage {
 
   #written(i: number, s: Stood, parts: (string | Built)[], inside: Built[]): Built {
     const content = parts.map((p) => (typeof p === 'string' ? p : p.html)).join('');
+    const [before, after] = [BEFORE!, AFTER!].map((drawn) => drawn.exec(s.is)?.[1] ?? '');
     const words = (which: 'all' | 'shown') =>
-      parts.map((p) => (typeof p === 'string' ? lettersOf(unescaped(p)) : p[which])).join('');
+      [before!, ...parts, after!]
+        .map((p) => (typeof p === 'string' ? lettersOf(unescaped(p)) : p[which]))
+        .join('');
     const seen = !UNSEEN.test(s.is);
     const all = words('all');
     const shown = seen ? words('shown') : '';
-    const read = seen ? parts.map((p) => (typeof p === 'string' ? p : p.read)).join('') : ' ';
+    const read = seen
+      ? [before && `${before} `, ...parts, after && ` ${after}`]
+          .map((p) => (typeof p === 'string' ? p : p!.read))
+          .join('')
+      : ' ';
     // A slot shows what is in it, and is nothing of its own.
     if (!s.is) return { ...this.#joined(inside), html: content, all, shown, read };
     const tag = /^<([^\s]+)/.exec(s.is)![1]!;
