@@ -4,7 +4,7 @@ status: active
 purpose: Take step 3v of docs/plan.md: what 3e, 3j and 5a found that no step held (a screen block's ref in the page's own world, the reader in the page against the outside one, glance --run starting the session host), to completion
 started: 2026-12-22T04:43:41Z
 last seen: 2026-12-22T05:48:02Z
-inbox mark: 2026-12-22T05:51:38Z
+inbox mark: 2026-12-22T06:00:37Z
 
 ## Log
 - 2026-12-22T04:43:41Z started: Take step 3v of docs/plan.md: what 3e, 3j and 5a found that no step held (a screen block's ref in the page's own world, the reader in the page against the outside one, glance --run starting the session host), to completion
