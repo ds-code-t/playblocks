@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 3l of docs/plan.md: a word nothing gives meaning is refused when read, and the two wrong passes the lead added, to completion
 started: 2026-12-22T01:50:33Z
-last seen: 2026-12-22T01:59:37Z
+last seen: 2026-12-22T02:22:23Z
 inbox mark: 2026-12-22T01:50:33Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-22T01:50:33Z
 - 2026-12-22T01:50:35Z claimed step-3l
 - 2026-12-22T01:56:56Z seen by running: adverbs, states and place words of a project with no meaning pass; the shipped immediately does nothing either
 - 2026-12-22T01:59:35Z changed what step-3l touches
+- 2026-12-22T02:22:23Z written, on this chat's branch: a word with no meaning refused by the reader, the background run's lookup, the malformed grammar named; left: a condition on a kind of value and immediately, after 6a.1 and 3q
