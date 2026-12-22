@@ -228,9 +228,9 @@ export async function writeHeldFrames(ti: TestInfo, hold?: number): Promise<void
 }
 
 /** Keep a frame in the run record: the one way a page enters it. Gives the frame's id. */
-export async function keepFrame(ti: TestInfo, taken: Taken, note: FrameNote): Promise<string> {
+export async function keepFrame(ti: TestInfo, taken: Taken, note: FrameNote, when?: When): Promise<string> {
   await writeHeldFrames(ti);
-  return keepOne(ti, taken, note);
+  return keepOne(ti, taken, note, when);
 }
 
 const keepOne: typeof keepFrameNow = (ti, taken, note, when) =>

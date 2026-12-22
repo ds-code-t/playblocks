@@ -17,7 +17,7 @@ interface AxNode {
   backendDOMNodeId?: number;
 }
 
-interface AxTreeFile {
+export interface AxTreeFile {
   v: 1;
   nodes: { id: string; role: string; name?: string; parent?: string; dom?: number }[];
   ignored: number;
@@ -122,20 +122,29 @@ function withoutHeld({ ax, parents }: AxTree, secrets: HeldSecret[]): void {
 }
 
 /**
- * The page's full accessibility tree as it is written to a file, its text with each known secret masked
- * and without what the page's secret fields hold, and the words the page cut a masked value into.
- * Undefined where the browser has no DevTools; an error where the secret fields could not be read.
+ * The page's full accessibility tree without what its secret fields hold, in memory. Undefined where
+ * the browser has no DevTools; an error where the secret fields could not be read.
  */
-export async function keptAxTree(
-  page: Page,
-): Promise<{ text: string; nodes: number; cut?: number; words: string[] } | undefined> {
+export async function readAxTree(page: Page): Promise<AxTreeFile | undefined> {
   const tree = await fullAxTree(page);
   if (!tree) return undefined;
-  const { ax } = tree;
   // Asked after the tree, so a value that came meanwhile is known too.
   const secrets = await heldSecrets(page);
   if (!secrets) throw new Error("the page's secret fields could not be read, so its tree is not written");
   withoutHeld(tree, secrets);
+  return tree.ax;
+}
+
+/**
+ * A tree as it is written to a file: its text with each secret known by now masked, and the words the
+ * page cut a masked value into.
+ */
+export function writtenAxTree(ax: AxTreeFile): {
+  text: string;
+  nodes: number;
+  cut?: number;
+  words: string[];
+} {
   const words = maskAxPieces(ax);
   for (const n of ax.nodes) if (n.name) n.name = maskDrawn(n.name);
   return {

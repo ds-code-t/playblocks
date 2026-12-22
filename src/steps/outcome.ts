@@ -109,6 +109,9 @@ export function throwing<T>(fn: () => Promise<T>): Promise<T> {
   return softZone.run(false, fn);
 }
 
+/** Whether a word around what runs answers for a failure in it (`try`, `or`, `if able to`). */
+export const answered = (): boolean => softZone.getStore() === false;
+
 /** Record a failed check without stopping the test. */
 export function softFail(err: Error): void {
   maskError(err);

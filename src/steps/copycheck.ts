@@ -3,8 +3,8 @@
 // threshold the drawing is unreliable for positions and pictures, and the diagnosis says so, so
 // whoever reads it (a person, an agent) knows its boxes and pictures may not be what was on screen.
 // Everything is read from outside the live page: its picture and its scroll come from the browser.
-import type { Page } from '@playwright/test';
-import { openCopy, shot, windowOf } from '../driver-browser/index.ts';
+import type { Browser } from '@playwright/test';
+import { openCopy, shot } from '../driver-browser/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
 
 /** Past this share of differing pixels, the drawing is unreliable for positions and pictures. */
@@ -41,22 +41,21 @@ function differingShare(a: Image, b: Image): number {
 }
 
 /**
- * Compare a drawing of the page (`drawFrame`) with the live window: the check, or nothing when the
- * page cannot be compared here.
+ * Compare a drawing of a page (`drawFrame`) with the picture its read took of the window: the check, or
+ * nothing when it cannot be drawn here.
  */
 export async function checkCopy(
-  page: Page,
+  browser: Browser | null,
   html: string,
+  at: { png: Buffer; viewport: { width: number; height: number }; scroll?: { x: number; y: number } },
   threshold = COPY_CHECK_THRESHOLD,
 ): Promise<CopyCheck | undefined> {
-  const browser = page.context().browser();
-  const size = page.viewportSize();
-  if (!browser || !size || browser.browserType().name() !== 'chromium') return undefined;
-  const live = decodePng(await shot(page, { scale: 'css', measured: true }));
-  const { scroll } = await windowOf(page);
-  const opened = await openCopy(html, { browser, viewport: size });
+  if (!browser || browser.browserType().name() !== 'chromium') return undefined;
+  const live = decodePng(at.png);
+  const { x, y } = at.scroll ?? { x: 0, y: 0 };
+  const opened = await openCopy(html, { browser, viewport: at.viewport });
   try {
-    await opened.page.evaluate(([x, y]) => window.scrollTo(x, y), [scroll.x, scroll.y] as const);
+    await opened.page.evaluate(([x, y]) => window.scrollTo(x, y), [x, y] as const);
     const copy = decodePng(await shot(opened.page, { scale: 'css', measured: true }));
     const differs = Math.round(differingShare(live, copy) * 1000) / 1000;
     return { differs, reliable: differs <= threshold };

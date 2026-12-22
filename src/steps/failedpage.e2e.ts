@@ -1,6 +1,7 @@
 // A failed test keeps the page its failure was on: the browser and the tab the failing step was in,
-// also where the line that led there has gone back since, and in a test that opened its own browser. A
-// failure that was tried and passed over names no page; one outside every step is on the page in focus.
+// also where the line that led there has gone back since, and in a test that opened its own browser, as
+// it was then, whatever `afterEach` did to it since. A failure that was tried and passed over names no
+// page; one outside every step is on the page in focus.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -89,7 +90,7 @@ test('Second: a flow that goes there itself', async ({ page }) => {
   await three();
   await pb('run "Look there"');
 });
-test('Second: a soft failure on the way to a hard one', async ({ page }) => {
+test('Own: a soft failure first, and the one that stopped the test', async ({ page }) => {
   void page;
   await three();
   await pb('verify the "Nope" Button is visible', { timeout: 300 });
@@ -103,11 +104,36 @@ test.describe('a clean-up that goes elsewhere', () => {
     await pb('switch to the "Alice" Browser, then click the "Nope" Button', { timeout: 300 });
   });
 });
-test('Own: the tab it failed in is closed', async ({ page, context }) => {
+test('Gone: the tab it failed in, closed since', async ({ page, context }) => {
   await page.goto(\`\${process.env.PAGES}/Own\`);
   const other = await context.newPage();
   await other.goto(\`\${process.env.PAGES}/Gone\`);
   await pb('click the "Nope" Button', { page: other, timeout: 300 }).finally(() => other.close());
+});
+test('Own: a failure caught in code names no page', async ({ page }) => {
+  await page.goto(\`\${process.env.PAGES}/First\`);
+  await pb('click the "Nope" Button', { timeout: 300 }).catch(() => {});
+  await page.goto(\`\${process.env.PAGES}/Own\`);
+  await pb('ensure the "Never" Button is visible', { timeout: 300 });
+});
+test.describe('a clean-up in plain code that goes on', () => {
+  test.afterEach(async ({ page }) => void (await page.goto(\`\${process.env.PAGES}/Gone\`)));
+  test('Own: the page as it failed', async ({ page }) => {
+    await page.goto(\`\${process.env.PAGES}/Own\`);
+    await pb('ensure the "Nope" Button is visible', { timeout: 300 });
+  });
+  test('Own: the page as it failed softly', async ({ page }) => {
+    await page.goto(\`\${process.env.PAGES}/Own\`);
+    await pb('verify the "Nope" Button is visible', { timeout: 300 });
+    await pb(at('Second'));
+  });
+});
+test.describe('a clean-up in steps that goes on', () => {
+  test.afterEach(async () => void (await pb(at('Gone'))));
+  test('Own: the page as it failed, before a step', async ({ page }) => {
+    await page.goto(\`\${process.env.PAGES}/Own\`);
+    await pb('ensure the "Nope" Button is visible', { timeout: 300 });
+  });
 });
 test('First: a test that opens its own browser', async () => {
   await pb(at('First'));
@@ -159,6 +185,21 @@ test('a failed test keeps the page its failure was on', async (t) => {
       ? /"(Own|First|Second|Gone)"/.exec(readFileSync(snap, 'utf8'))?.[1]
       : 'no page';
     if (kept !== title.split(':')[0]) wrong.push(`${title}: kept ${kept}`);
+    // The page and its picture stand in the log at the failing step, a hook's steps or none after it.
+    const log = readFileSync(join(res, launch, d, 'log.jsonl'), 'utf8')
+      .trim()
+      .split('\n');
+    // Where a check failed softly first, the page the test was stopped on is kept too.
+    const stopped = log.filter((l) => l.includes('the page the test was stopped on'));
+    if (stopped.length !== (/stopped the test/.test(title) ? 1 : 0))
+      wrong.push(`${title}: ${stopped.length} pages it was stopped on`);
+    const rows = log.map(
+      (l) => JSON.parse(l) as { k: string; msg: string; st?: number; d?: { failed?: number } },
+    );
+    const { failed } = rows[0]!.d ?? {};
+    if (stopped.some((l) => !l.includes('/Second'))) wrong.push(`${title}: ${stopped}`);
+    for (const at of rows.filter((r) => /the page at the failure$/.test(r.msg)))
+      if (at.st !== failed) wrong.push(`${title}: its ${at.k} is of step ${at.st}, it failed at ${failed}`);
   }
   assert.equal(seen, SPEC.match(/^ *test\('/gm)!.length);
   assert.deepEqual(wrong, []);

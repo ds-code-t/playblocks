@@ -747,8 +747,8 @@ Judgment calls in step 5m (the rest of what pass 5c found), on lines, for review
 ### A failed run, as an agent reaches it
 
 - Judgment calls in step 5t (the page a failed test keeps), for review:
-  - **It is the page of the first hard error,** or, where every failure was soft, of the first of them. A failure that was tried and passed over names no page.
-  - **An error outside every step** (Playwright's own `expect`) is taken to be on the page in focus; so is one whose tab has closed since.
+  - **It is the page of the test's first error,** the one whose step the log says the run failed at. Where that was a `verify`, the page of the check that stopped the test is kept too, by its own step ("the page the test was stopped on"). A failure that was tried and passed over names no page.
+  - **An error outside every step** (Playwright's own `expect`) is taken to be on the page in focus.
   - **A test that asks for no `page`** and opens its own browsers keeps its page, its recording and its audits as any test does.
 
 Judgment calls in step 3d, for review:

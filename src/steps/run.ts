@@ -51,7 +51,7 @@ import {
   treeValue,
 } from '../element-types/index.ts';
 import { networkRootCause } from '../config/index.ts';
-import { flagsNow, recordEvent } from '../records/index.ts';
+import { flagsNow, recordEvent, type When } from '../records/index.ts';
 import {
   isSnapshotFile,
   Snapshot,
@@ -118,7 +118,7 @@ import {
 } from '../settings/index.ts';
 import { runProfileBodies } from '../settings/index.ts';
 import { answerWhileBlock } from './blocked.ts';
-import { noteFailedPage } from './failedpage.ts';
+import { holdFailedPage, holdRead, noteFailedPage } from './failedpage.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
 import { markRunning, waitForState } from './background.ts';
 import { clearStored, openOptions, setBrowserProp, setStored, storedFacts } from './browserprops.ts';
@@ -1804,14 +1804,9 @@ async function runPhraseCounted(
     }
     // A check that failed softly: the test carries on, so the page is kept as it is now.
     if (isCheck(a) && ctx.ti && outcome().softs.length > softBefore) {
-      noteFailedPage(ctx.ti, outcome().softs.at(-1), ctx.page);
-      const kept = await keepSoftCopy(ctx.ti, ctx.page);
-      if (kept)
-        recordEvent({
-          type: 'log',
-          level: 'info',
-          msg: `soft failure: the page at that moment is kept as frame ${kept} of the run record`,
-        });
+      const soft = outcome().softs.at(-1);
+      noteFailedPage(ctx.ti, soft, ctx.page);
+      holdRead(ctx.ti, soft, await keepSoftCopy(ctx.ti, ctx.page));
     }
     // What the browsers look like may have changed: $BROWSERS and $BROWSER are read afresh next time.
     staleReserved(['BROWSERS', 'BROWSER', 'APPS', 'APP']);
@@ -1827,13 +1822,7 @@ async function runPhraseCounted(
     if (isCheck(a) && isSoft()) {
       softFail(e as Error);
       // The test carries on: the page is kept as it is now, and any digging happens on that frame.
-      const kept = await keepSoftCopy(ctx.ti, ctx.page);
-      if (kept)
-        recordEvent({
-          type: 'log',
-          level: 'info',
-          msg: `soft failure: the page at that moment is kept as frame ${kept} of the run record`,
-        });
+      if (ctx.ti) holdRead(ctx.ti, e, await keepSoftCopy(ctx.ti, ctx.page));
       r = false;
       status = 'soft-failed';
     } else {
@@ -1893,6 +1882,8 @@ async function runPhraseCounted(
         const acted = ctx.acted ?? (await meantElement(a, ctx).catch(() => undefined));
         if (acted) await noteFailingElement(ctx.ti, ctx.page, acted);
       }
+      // The page as it failed, before anything after the step changes it.
+      await holdFailedPage(ctx.ti, e);
       // Nothing matched the description: name what is there with a close name (a misspelt
       // "Archived" would otherwise fail only as "toBeDisabled() failed").
       await suggestNames(e as Error, a, ctx).catch(() => {});
@@ -2799,13 +2790,13 @@ async function attachPartScreenshot(
 }
 
 /** A picture already taken (a desktop window's, the one a failure's composite holds): stored and logged like a step's. */
-export async function attachPicture(name: string, png: Buffer, ti = info()): Promise<void> {
+export async function attachPicture(name: string, png: Buffer, ti = info(), when?: When): Promise<void> {
   if (!ti) return;
   const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.png`);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, png);
   const hash = createHash('sha256').update(png).digest('hex').slice(0, 12);
-  recordEvent({ type: 'shot', name, img: hash });
+  recordEvent({ type: 'shot', name, img: hash }, when);
   await ti.attach(name, { path: file, contentType: 'image/png' });
 }
 

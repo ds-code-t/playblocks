@@ -1,15 +1,20 @@
 // The page a test's failure was on. A line may lead into another browser or tab and be back where it
-// was once it has failed, so the page is noted as the failure happens, with its error; at the test's end
-// the error the test failed with says which of them it was. A failure that was tried and passed over is
-// none of the test's errors, so its page is not asked for.
+// was once it has failed, and what runs after a failure (`afterEach`) may change the page, so the page is
+// noted and read as the failure happens, with its error; at the test's end the error the test failed with
+// says which of them it was. A failure that was tried and passed over is none of the test's errors, so its
+// page is not asked for.
 import type { Page, TestInfo } from '@playwright/test';
-import { outcome } from './outcome.ts';
+import { own } from '../own/index.ts';
+import type { FailureRead } from './failurecopy.ts';
+import { answered, outcome } from './outcome.ts';
 import { focusedBrowser } from './session.ts';
 
 interface Failed {
   /** What was thrown, asked for its message at the end: causes are added and secrets masked on its way out. */
   error: { message: string };
   page: Page;
+  /** The page as it was read then. */
+  read?: FailureRead;
 }
 const failures = new WeakMap<TestInfo, Failed[]>();
 /** A loop that tries again and again fails as often: only the latest are asked for. */
@@ -23,17 +28,69 @@ export function noteFailedPage(ti: TestInfo | undefined, error: unknown, page: P
   failures.set(ti, [...was, { error: error as Failed['error'], page }].slice(-KEPT));
 }
 
-const firstLine = (s: string): string => s.replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0];
+/** Pages held as they were read, of the latest failures: a page of 5,000 elements is some 15 MB. */
+const HELD = 2;
+/** Failures of a test whose page is read whatever it costs, and the share of its time the others may take. */
+const ALWAYS = 3;
+const SHARE = 0.1;
+const spent = new WeakMap<TestInfo, { since: number; reads: number; ms: number }>();
 
 /**
- * The page a failed test's files are about: the one its error was on, the first hard one before a soft
- * one; for an error outside every step the page in focus, else the test's own.
+ * Read the page of a failure as it stands, once for each error, and hold it for the test's end. Not
+ * where a word around it answers for the failure (`try`, `or`), nor for a test that goes on failing:
+ * after a few, only as long as their reads stay a small share of its time.
  */
-export function failedPage(ti: TestInfo, own: Page | undefined): Page | undefined {
+export async function holdFailedPage(ti: TestInfo | undefined, error: unknown): Promise<void> {
+  const at = ti && failures.get(ti)?.find((f) => f.error === error);
+  if (!at || at.read || answered()) return;
+  const cost = spent.get(ti) ?? { since: Date.now(), reads: 0, ms: 0 };
+  spent.set(ti, cost);
+  if (cost.reads >= ALWAYS && cost.ms > SHARE * (Date.now() - cost.since)) return;
+  const t0 = Date.now();
+  const { readFailure } = await import('./failurecopy.ts');
+  const read = await own('keep', () => readFailure(ti, at.page, 'hardFailure')).catch(() => undefined);
+  cost.reads++;
+  cost.ms += Date.now() - t0;
+  holdRead(ti, error, read);
+}
+
+/** What was read of the page of a failure, held for the test's end. */
+export function holdRead(ti: TestInfo, error: unknown, read: FailureRead | undefined): void {
+  const all = failures.get(ti) ?? [];
+  const at = read && all.find((f) => f.error === error);
+  if (!at) return;
+  at.read = read;
+  // The first soft failure is what the test failed by where no harder one comes.
+  const soft = all.find((f) => f.read?.soft);
+  for (const f of all.filter((x) => x.read && x !== soft).slice(0, -HELD)) f.read = undefined;
+}
+
+const firstLine = (s: string): string => s.replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0];
+
+/** What a failed test's files are about. */
+interface FailedPages {
+  /** The page its first error was on; for an error outside every step the page in focus, else the test's own. */
+  page?: Page;
+  /** What was read of it then. */
+  read?: FailureRead;
+  /** Where a check failed softly first: the page the test was stopped on. */
+  stopped?: FailureRead;
+}
+
+/** The pages a failed test's files are about, by the errors the test failed with. */
+export function failedPages(ti: TestInfo, own: Page | undefined): FailedPages {
   const softs = outcome(ti).softs.map((s) => firstLine(s.message));
   const errors = ti.errors.map((e) => firstLine(e.message ?? e.value ?? ''));
-  const about = errors.find((e) => !softs.some((s) => e.includes(s))) ?? errors[0];
-  const noted = (failures.get(ti) ?? []).findLast((f) => about?.includes(firstLine(f.error.message)));
+  const all = failures.get(ti) ?? [];
   failures.delete(ti);
-  return [noted?.page, focusedBrowser(ti)?.current, own].find((p) => p && !p.isClosed());
+  const noted = (error?: string) =>
+    error === undefined ? undefined : all.findLast((f) => error.includes(firstLine(f.error.message)));
+  const first = noted(errors[0]);
+  const hard = noted(errors.find((e) => !softs.some((s) => e.includes(s))));
+  return {
+    page:
+      first?.read?.page ?? [first?.page, focusedBrowser(ti)?.current, own].find((p) => p && !p.isClosed()),
+    ...(first?.read ? { read: first.read } : {}),
+    ...(hard?.read && hard !== first ? { stopped: hard.read } : {}),
+  };
 }

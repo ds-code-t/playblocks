@@ -125,14 +125,15 @@ function pruneOldRecords(info: TestInfo): void {
 
 /**
  * What a failed test keeps of its pages: its audits are finished, the page its failure was on is kept as
- * a frame and the composite, before anything else touches it, and the failure recording is saved.
+ * a frame and the composite, as it was read when it failed, and the failure recording is saved.
  */
 async function keepFailure(info: TestInfo, own?: Page): Promise<void> {
   await finishAudits(info).catch(() => undefined);
-  const page = failedPage(info, own);
+  const { page, read, stopped } = failedPages(info, own);
   // Secrets typed into the pages' fields are masked in every file about the failure.
   for (const p of new Set([own, page])) await maskFieldSecrets(p, info).catch(() => 0);
-  await keepFailureCopy(info, page).catch(() => undefined);
+  await keepFailureCopy(info, page, read).catch(() => undefined);
+  if (stopped) await keepStoppedAt(info, stopped).catch(() => undefined);
   await finishRecording(info).catch(() => undefined);
 }
 
@@ -357,8 +358,8 @@ export { expect };
 import { cleanUp, recordEvent, REPORTER_PATH, RESULTS_DIR } from '../records/index.ts';
 import { canvasTextHere } from './canvastext.ts';
 import { RP_PICTURES_ANNOTATION } from './rpannotation.ts';
-import { failedPage } from './failedpage.ts';
-import { keepFailureCopy, maskFieldSecrets } from './failurecopy.ts';
+import { failedPages } from './failedpage.ts';
+import { keepFailureCopy, keepStoppedAt, maskFieldSecrets } from './failurecopy.ts';
 import { stateAtEnd, stateAtStart } from './teststate.ts';
 import { notePublishAtTestEnd } from './publishblock.ts';
 import { recordChanges } from './tense.ts';

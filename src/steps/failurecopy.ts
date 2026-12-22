@@ -1,10 +1,13 @@
-// Explaining a failure from the page at that moment: when a test fails, while its page is still
-// open, PlayBlocks keeps the page as a frame of the run record (its tree and what a drawing of it
-// needs, the one way a page is stored) and the composite snapshot read for it, with every node's
-// level and the reason, in the test's diagnosis. On by default (`timeline.failureDiagnosis`). Both
-// come from one read from outside (principle 19) wherever DevTools can read the page; values in
-// secret fields and masked values never leave. The Drawable copy of the frame (a view) is checked
-// against the window's picture, and opened at other window sizes for an element that is not seen.
+// Explaining a failure from the page at that moment: as a step fails, the page is read
+// (`readFailure`) and held in memory; when that failure is the test's, it is kept at the test's end
+// (`keepFailureCopy`) as a frame of the run record (its tree and what a drawing of it needs, the one
+// way a page is stored) and the composite snapshot read for it, with every node's level and the
+// reason, in the test's diagnosis. So neither shows what `afterEach` did to the page since. For a
+// failure outside every step, which nothing tells of as it happens, the page is read at the end. On
+// by default (`timeline.failureDiagnosis`). Both come from one read from outside (principle 19)
+// wherever DevTools can read the page; values in secret fields and masked values never leave. The
+// Drawable copy of the frame (a view) is checked against the window's picture, and opened at other
+// window sizes for an element that is not seen.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
@@ -29,10 +32,17 @@ import {
   styleFingerprint,
 } from '../snapshot/index.ts';
 import type { Reach } from '../registry/index.ts';
-import { onCutSecrets, onHeldSecrets, onSecretValues, recordEvent } from '../records/index.ts';
+import {
+  onCutSecrets,
+  onHeldSecrets,
+  onSecretValues,
+  recordEvent,
+  type When,
+  whenNow,
+} from '../records/index.ts';
 import { getTestScope } from '../data/index.ts';
 import { currentSettings, reachOf, timelineOf } from '../settings/index.ts';
-import { keptAxTree } from './axtree.ts';
+import { type AxTreeFile, readAxTree, writtenAxTree } from './axtree.ts';
 import { checkCopy } from './copycheck.ts';
 import { cutShown, heldSecrets, told } from './heldsecrets.ts';
 import { keepFrame, keptFrame, maskedFile } from './frames.ts';
@@ -74,37 +84,91 @@ export async function compositeAt(
   return { file: read.file(), sheets: read.sheets, drawn: read.drawn };
 }
 
+/** A page as it stood at a failure, read then and held until it is known whether the test failed there. */
+export interface FailureRead {
+  page: Page;
+  when: When;
+  file: SnapshotFile;
+  /** What a drawing of it needs, or why there is none. */
+  drawing: Awaited<ReturnType<typeof frameDrawing>> | Error;
+  /** Its full accessibility tree, where the browser gives one. */
+  ax?: AxTreeFile;
+  /** The test carried on after it. */
+  soft?: true;
+  ms: number;
+}
+
+/**
+ * Read a page as it stands at a failure: its composite, what a drawing of it needs and its
+ * accessibility tree, within the level in force for that kind of failure (`scope`'s, else that of the
+ * moment). What its secret-looking fields hold now is told, so that whatever is written of it masks
+ * them. An error where the composite cannot be read; nothing where failures are not explained.
+ */
+export async function readFailure(
+  ti: TestInfo,
+  page: Page | undefined,
+  kind: 'hardFailure' | 'softFailure',
+  scope?: ReturnType<typeof getTestScope>,
+): Promise<FailureRead | undefined> {
+  if (!page || page.isClosed?.() || typeof page.evaluate !== 'function') return undefined;
+  const set = currentSettings(scope);
+  if (!diagnosisOn(timelineOf(set).failureDiagnosis)) return undefined;
+  const t0 = performance.now();
+  const when = whenNow();
+  await maskFieldSecrets(page, ti).catch(() => 0);
+  const { file, drawn, sheets } = await compositeAt(page, reachOf(kind, scope), set.canvasText);
+  const drawing = await frameDrawing(page, drawn, sheets).catch((e: Error) => e);
+  // Read by DevTools from outside.
+  const ax = await readAxTree(page).catch(() => undefined);
+  return {
+    page,
+    when,
+    file,
+    drawing,
+    ...(ax ? { ax } : {}),
+    ...(kind === 'softFailure' ? { soft: true } : {}),
+    ms: Math.round(performance.now() - t0),
+  };
+}
+
 /** The page at a failure as a frame of the run record: kept, and given back to be drawn. */
 async function keepFailureFrame(
   ti: TestInfo,
-  page: Page,
-  at: { file: SnapshotFile; sheets: string[]; drawn: DrawnParts },
+  { file, drawing, when, ms }: FailureRead,
   name: string,
   snap?: Snapshot,
 ): Promise<{ id: string; frame: SnapshotFile; assets: Map<string, Buffer> }> {
-  const t0 = performance.now();
-  const drawn = await frameDrawing(page, at.drawn, at.sheets);
-  const { assets } = drawn;
-  const frame = keptFrame(at.file, drawn);
-  const words = () => pageWords(snap ?? new Snapshot(at.file));
-  const id = await keepFrame(ti, { frame, words, assets, ms: Math.round(performance.now() - t0) }, { name });
+  if (drawing instanceof Error) throw drawing;
+  const { assets } = drawing;
+  const frame = keptFrame(file, drawing);
+  const words = () => pageWords(snap ?? new Snapshot(file));
+  const id = await keepFrame(ti, { frame, words, assets, ms }, { name }, when);
   return { id, frame, assets };
 }
 
-/** At the end of a failed test, while the page is open: its frame and its composite. Never throws. */
-export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Promise<void> {
-  if (ti.status === ti.expectedStatus || !page || page.isClosed?.()) return;
+/**
+ * At the end of a failed test: the frame and the composite of the page its failure was on, as it was
+ * read then (`held`), else as it is now. Never throws.
+ */
+export async function keepFailureCopy(
+  ti: TestInfo,
+  page: Page | undefined,
+  held?: FailureRead,
+): Promise<void> {
+  if (ti.status === ti.expectedStatus || (!held && (!page || page.isClosed?.()))) return;
   if (!diagnosisOn(timelineOf(currentSettings(getTestScope(ti))).failureDiagnosis)) return;
   const out: string[] = [];
   const kept = { evidence: [] as Evidence[], files: [] as string[] };
   found.set(ti, kept);
   const dir = ti.outputPath('diagnosis');
   mkdirSync(dir, { recursive: true });
-  // The full accessibility tree, read by DevTools from outside.
+  // The level of the test that failed (this runs after its body, outside its scope).
   try {
-    const ax = await keptAxTree(page);
+    const at = held ?? (await readFailure(ti, page, 'hardFailure', getTestScope(ti)));
+    if (!at) return;
+    const ax = at.ax && writtenAxTree(at.ax);
     if (ax) {
-      cutShown.set(page, ax.words);
+      cutShown.set(at.page, ax.words);
       onCutSecrets(ax.words);
       const f = join(dir, 'ax.json');
       writeFileSync(f, ax.text);
@@ -113,26 +177,26 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
         `- The full accessibility tree (${ax.nodes} nodes, roles and names, from DevTools${ax.cut ? `; ${ax.cut} more cut` : ''}): \`diagnosis/ax.json\``,
       );
     }
-  } catch {}
-  // The level of the test that failed (this runs after its body, outside its scope).
-  try {
-    const at = await compositeAt(
-      page,
-      reachOf('hardFailure', getTestScope(ti)),
-      currentSettings(getTestScope(ti)).canvasText,
-    );
     // Masked before anything is taken from it: a name made of a part of a masked value says that part.
     const file = maskedFile(at.file);
     const snap = new Snapshot(file);
     // The page as a frame of the run record, and its Drawable copy checked against the window.
     let drawn: string | undefined;
+    const picture = /^data:image\/png;base64,(.+)$/s.exec(file.screenshot ?? '');
+    const png = picture && Buffer.from(picture[1], 'base64');
     try {
-      const fr = await keepFailureFrame(ti, page, at, 'the page at the failure', snap);
+      const fr = await keepFailureFrame(ti, at, 'the page at the failure', snap);
       drawn = drawFrame(fr.frame, (n) => fr.assets.get(n));
       out.push(
         `- The page at the failure, kept as frame ${fr.id} of the run record (its tree, style sheets and pictures; no scripts): \`playblocks frames.page --launch <launch> --frame ${fr.id}\` draws it`,
       );
-      const check = await checkCopy(page, drawn).catch(() => undefined);
+      const check = png
+        ? await checkCopy(at.page.context().browser(), drawn, {
+            png,
+            viewport: file.viewport,
+            scroll: file.frame?.scroll,
+          }).catch(() => undefined)
+        : undefined;
       if (check && !check.reliable)
         out.push(
           `- Its drawing differs from what was on screen in ${Math.round(check.differs * 100)}% of the window: its positions and pictures are not reliable (the composite's are)`,
@@ -150,10 +214,9 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
       '- The composite at the failure, every element with its level and why: `diagnosis/snapshot.json` (`playblocks snapshot evidence diagnosis/snapshot.json <ref>` for one element)',
     );
     // Its picture, one of the run's pictures.
-    const picture = /^data:image\/png;base64,(.+)$/s.exec(file.screenshot ?? '');
-    if (picture) {
+    if (png) {
       const { attachPicture } = await import('./run.ts');
-      await attachPicture(FAILED_PICTURE, Buffer.from(picture[1], 'base64'), ti).catch(() => undefined);
+      await attachPicture(FAILED_PICTURE, png, ti, at.when).catch(() => undefined);
     }
     out.push(
       '- Its picture with every element to click, at the failure: the flip book of this run (`playblocks dashboard`, the run, "at the failure"; or Runs in the Workbench)',
@@ -201,7 +264,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
         /@media[^{]*\b(?:min|max)-width|\bwidth\s*[<>]/.test(drawn)
       ) {
         sized = true;
-        const browser = page.context().browser() ?? undefined;
+        const browser = at.page.context().browser() ?? undefined;
         const q = `role=${ev.role}[name="${ev.name.replace(/"/g, '')}"]`;
         const views = await Promise.race([
           otherSizes(drawn, q, { browser }).then((x) => x.views),
@@ -216,6 +279,11 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
   lines.set(ti, out);
 }
 
+/** The page a test was stopped on, where a check had failed softly before: a frame of the run record too. */
+export async function keepStoppedAt(ti: TestInfo, read: FailureRead): Promise<void> {
+  await keepFailureFrame(ti, read, 'the page the test was stopped on');
+}
+
 /** The lines the page at the failure adds to diagnosis.md. */
 export function failureCopyLines(ti: TestInfo): string[] {
   const l = lines.get(ti);
@@ -228,20 +296,22 @@ const softCount = new WeakMap<TestInfo, number>();
  * A soft failure (the test carries on): any digging happens on the page as it was at that moment,
  * never live. The page is kept as a frame of the run record, within the level in force after a soft
  * failure; where the page cannot be read at that level the run log says why there is none. Gives
- * the frame's id. Never throws.
+ * what was read of it, for a test with no harder failure. Never throws.
  */
-export async function keepSoftCopy(
-  ti: TestInfo | undefined,
-  page: Page | undefined,
-): Promise<string | undefined> {
-  if (!ti || !page || page.isClosed?.() || typeof page.evaluate !== 'function') return undefined;
-  if (!diagnosisOn(timelineOf(currentSettings()).failureDiagnosis)) return undefined;
+export async function keepSoftCopy(ti: TestInfo, page: Page | undefined): Promise<FailureRead | undefined> {
   const n = (softCount.get(ti) ?? 0) + 1;
   softCount.set(ti, n);
   if (n > 5) return undefined;
   try {
-    const at = await compositeAt(page, reachOf('softFailure'), currentSettings().canvasText);
-    return (await keepFailureFrame(ti, page, at, `the page at soft failure ${n}`)).id;
+    const at = await readFailure(ti, page, 'softFailure');
+    if (!at) return undefined;
+    const { id } = await keepFailureFrame(ti, at, `the page at soft failure ${n}`);
+    recordEvent({
+      type: 'log',
+      level: 'info',
+      msg: `soft failure: the page at that moment is kept as frame ${id} of the run record`,
+    });
+    return at;
   } catch (e) {
     recordEvent({
       type: 'log',

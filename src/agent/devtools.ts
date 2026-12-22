@@ -8,7 +8,7 @@ import { BrowserDriver } from '../driver-browser/index.ts';
 import { defineOp, type OpContext, type OpDef, PbError } from '../registry/index.ts';
 import { searchText } from '../search-core/index.ts';
 import { nodeFp, resolve as resolveField, type Snapshot } from '../snapshot/index.ts';
-import { keptAxTree, keptTrace } from '../steps/index.ts';
+import { keptTrace, readAxTree, writtenAxTree } from '../steps/index.ts';
 import type { Session, SessionManager } from './sessions.ts';
 import { sessionCdp } from './cdpsession.ts';
 import { insightLines } from './trace.ts';
@@ -599,7 +599,8 @@ const axQuery = defineOp({
     const cdp = await sessionCdp(s);
     await send(cdp, 'Accessibility.enable').catch(() => undefined);
     if (i.full) {
-      const tree = await keptAxTree(page);
+      const read = await readAxTree(page);
+      const tree = read && writtenAxTree(read);
       const dir = join(ctx.cwd, '.playblocks', 'ax');
       mkdirSync(dir, { recursive: true });
       const file = join(dir, `${s.id}.json`);

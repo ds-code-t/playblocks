@@ -26,7 +26,7 @@ export { parked } from './parked.ts';
 export { fileDefines, flowFiles, flowTests, flowTestsFile } from './flows.ts';
 export { checkPage, frozenStore, keptFrame, maskedFile, toldPage } from './frames.ts';
 export { giveText, wentTo, windowHolds } from './given.ts';
-export { keptAxTree } from './axtree.ts';
+export { readAxTree, writtenAxTree } from './axtree.ts';
 export { keptTrace } from './recording.ts';
 export { keptWindow } from './maskshot.ts';
 export { serviceSettings } from './settingsblocks.ts';
