@@ -1,0 +1,10 @@
+# Chat "research-calls-grammar-1221"
+
+status: active
+purpose: Research: review the judgment calls in open-items 'The logic and the grammar engine' for phases 1, 3a-3e, 6a, 6c, steps 1a and 3g; writes only docs/review/2026-12-21-calls-grammar.md
+started: 2026-12-22T01:15:21Z
+last seen: 2026-12-22T01:15:21Z
+inbox mark: 2026-12-22T01:15:21Z
+
+## Log
+- 2026-12-22T01:15:21Z started: Research: review the judgment calls in open-items 'The logic and the grammar engine' for phases 1, 3a-3e, 6a, 6c, steps 1a and 3g; writes only docs/review/2026-12-21-calls-grammar.md
