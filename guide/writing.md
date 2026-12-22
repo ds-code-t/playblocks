@@ -30,7 +30,7 @@ test('checkout', async ({ page }) => {
 
 - `grammar card`: every step shape and word kind with its words, a few KB, with a version code (keep it; `--since <code>` says whether it changed).
 - `phrases`: every sentence form with its own example. `grammar suggest "double click"` turns rough words into the exact ones; `grammar read "<line>"` and `parse "<sentence>"` read a line without running it.
-- `check`: every sentence and template of the project (`check <file>` for one spec); `hints`: the hints the Workbench shows on steps in order.
+- `check`: every sentence and template of the project (`check <file>` for one spec), and a question (`hint`) about a type's name that looks misspelt; `hints`: the hints the Workbench shows on steps in order.
 - `grammar.lookup <word>`: one word in full, its forms, tags and what it needs; `grammar.words --here`: every definition in force for a profile, the project's own words included; `grammar.tags`: the tag library.
 - The grammar is the project's own: `grammar.json` at the project root, or a block's unnamed profile (`profile({ grammar: { … } })`), adds or takes out words and templates, proved like the shipped ones (`npx playblocks grammar.prove --definitions grammar.json`).
 
