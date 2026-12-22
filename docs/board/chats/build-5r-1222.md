@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5r of docs/plan.md: the rest of what the pass of 5d found (findings 4 to 8 of docs/review/2026-12-22-5d-second-pass.md), to completion
 started: 2026-12-22T11:52:48Z
 last seen: 2026-12-22T13:57:36Z
-inbox mark: 2026-12-22T14:04:04Z
+inbox mark: 2026-12-22T14:08:24Z
 
 ## Log
 - 2026-12-22T11:52:48Z started: Take step 5r of docs/plan.md: the rest of what the pass of 5d found (findings 4 to 8 of docs/review/2026-12-22-5d-second-pass.md), to completion
