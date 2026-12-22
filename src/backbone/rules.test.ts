@@ -139,6 +139,60 @@ test('a time window is a noun, and one filter may follow a claim that takes no o
   refused('ensure the Row exists in the Table above the Footer');
 });
 
+test('a time ends a claim that looks back, whatever the claim ends with, and stands nowhere else', () => {
+  const window = 'noun.window(det=the position=position.end(word=last count=5) unit=second)';
+  assert.equal(
+    reading('ensure the "State" Cell was "Saving" in the last 5 seconds'),
+    `step.check(mode=ensure checks=check(subject=noun.thing(det=the name="State" type=Cell) claims=claim.is(tense=is/past what=value.when(head="Saving" when=${window}))))`,
+  );
+  for (const line of [
+    'ensure the Cell was not {{state}} in the last minute',
+    'ensure the Cell was "Saving" or "Saved" in the last 5 seconds',
+    'ensure the Cell contained "Sav" in the last 5 seconds',
+    'ensure the Cell did not contain "Sav" in the last 5 seconds',
+    'ensure the Cell was greater than 5 in the last 5 seconds',
+    'ensure the Row contained a Cell in the last 5 seconds',
+    'ensure the Checkbox was in the "A" Row in the last 5 seconds',
+    'ensure the Cell was between 3 and 5 in the last 5 seconds',
+    'ensure the Row was not between the 1st Row and the 3rd Row in the last 5 seconds',
+    'ensure the Cell was greater than {{x}} plus 5 in the last 5 seconds',
+    'ensure the "Due" Cell date was the "Start" Cell date plus 3 days in the last 5 seconds',
+    'if the Cell was "Saving" in the last 5 seconds, click it',
+    'in the last 5 seconds, if the Cell was "Saving", click it',
+    'in the last 5 seconds:',
+    'whenever the page is blocked, dismiss the Dialog',
+  ])
+    reading(line);
+  const why = (text: string): string => {
+    const r = read(engine, text);
+    assert.equal(r.ok, false, `${text} should not read`);
+    return r.ok ? '' : `${r.message} at ${r.at}`;
+  };
+  assert.match(why('ensure the Cell is "Saving" in the last 5 seconds'), /a claim about now .* at 31/);
+  assert.match(why('ensure the Row is visible in the last 5 seconds'), /a claim about now/);
+  assert.match(why('ensure the Cell is between 3 and 5 in the last 5 seconds'), /a claim about now/);
+  for (const line of [
+    'enter "Ada" in the last 5 seconds',
+    'click the Row in the last 5 seconds',
+    'ensure the Cell was ("5" in the last 5 seconds) plus 3',
+    'ensure "{{x}}" in the last 5 seconds was "y"',
+    'click the Row that was visible in the last 5 seconds',
+    'in the last 5 seconds, click the Row',
+    'in the last 5 seconds, ensure the Row is visible',
+  ])
+    assert.match(why(line), /nothing here looks back over it/, line);
+  // A length of time is no place that something stands in, so a check of one never passes unasked.
+  for (const line of [
+    'ensure the "Never" Button is not visible for 3 seconds',
+    'ensure the Heading is visible in 5 seconds',
+    'ensure the Row is in 5 seconds',
+    'click the "Save" Button for 3 seconds',
+  ])
+    assert.match(why(line), /nothing stands in a length of time/, line);
+  for (const line of ['wait for 3 seconds', 'ensure "{{due}}" date is after "{{sent}}" date plus 3 days'])
+    reading(line);
+});
+
 test('a name for what a step found, `then` between steps, and a step that opens a block', () => {
   assert.match(
     reading('click the "Save" Button as "save"'),

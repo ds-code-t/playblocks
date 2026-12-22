@@ -184,6 +184,9 @@ export const EXAMPLES: Example[] = [
     'ensure they are disabled',
     'ensure the Row is visible in the Table',
     'ensure the Toast was displayed in the last 5 seconds',
+    'ensure the "State" Cell was "Saving" or "Saved" in the last 5 seconds',
+    'ensure the "Total" Cell was greater than 40 in the last minute',
+    'ensure the Row did not contain "Late" in the last 2 minutes',
     'ensure the Row exists in the Table',
     'ensure the Row is in the Root Context',
     'ensure the Cell contains a number or a date',
@@ -349,6 +352,14 @@ export const EXAMPLES: Example[] = [
 /** Sentences that must not read, each with the rule that refuses it. */
 export const REFUSED: { text: string; why: string }[] = [
   { text: 'the Row is checked', why: 'A check needs its mode word in front: `ensure`, `verify` or `try`.' },
+  {
+    text: 'ensure the Toast is displayed in the last 5 seconds',
+    why: 'A claim about now looks back over no time: `was displayed` does.',
+  },
+  {
+    text: 'enter "Ada" in the last 5 seconds',
+    why: 'A time ends a claim that looks back, or stands in front of a line that has one.',
+  },
   { text: 'click the Table Row', why: 'Two type names never stand side by side.' },
   {
     text: 'loosely click the "Save" Button',

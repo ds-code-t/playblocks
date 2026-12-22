@@ -60,4 +60,5 @@ export {
   takes,
   wordsFor,
 } from './slots.ts';
+export { timeOfClaim } from './times.ts';
 export { readingEnd, type Source, writeNode, writeReading } from './write.ts';

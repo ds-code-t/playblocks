@@ -16,6 +16,7 @@ import { opensReference, referenceEnd } from '../template/index.ts';
 import { type Compiled, compile, hashDefinitions, type Problem } from './compile.ts';
 import { ADVERB_SITES, type AdverbSite, type Definitions, type TemplateDef } from './language.ts';
 import { type Asked, type Misfit, misfits, type Unmeant, unmeant } from './fits.ts';
+import { idleTime } from './times.ts';
 import { buildTables, type Node, parse, type Tables, type Token } from './lr.ts';
 import {
   beforeReading,
@@ -1114,6 +1115,8 @@ export function read(engine: Engine, text: string, opts: ReadOptions = {}): Read
     };
   });
   if (misplaced) return { ok: false, ...misplaced };
+  const idle = idleTime(reading);
+  if (idle) return { ok: false, ...idle };
   // A word fits only what carries the tag it needs: a line that pairs one with a thing or a value
   // that lacks it is no line of the grammar, whoever wrote it.
   const misfit = opts.fits === false ? undefined : misfits(engine, reading)[0];

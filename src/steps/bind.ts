@@ -18,6 +18,7 @@ import {
   readThing,
   slotTakes,
   slotWritten,
+  timeOfClaim,
   wordsTagged,
 } from '../backbone/index.ts';
 import { failureOf } from './modes.ts';
@@ -187,6 +188,13 @@ function spanOf(count: number, unit: Reading | undefined): number {
     throw new PbError('E_INPUT', `nothing says how long ${str(unit)} is, as a unit of time`);
   return count * ms;
 }
+
+/** How long a stretch of time named like a noun is, in milliseconds (`the last 5 seconds`, `the last minute`). */
+const windowOf = (n: N): number =>
+  spanOf(
+    isNode(n.position) && n.position.count !== undefined ? Number(n.position.count) : 1,
+    n.unit as Reading,
+  );
 
 /** An amount of time in milliseconds (`2 minutes`). */
 const msOf = (n: N): number | undefined =>
@@ -1045,6 +1053,11 @@ function claimsOf(subject: Operand, r: Reading, c: BindCtx): Bound {
 
 function claimOf(r: Reading, c: BindCtx): Bound {
   if (!isNode(r)) throw cannot(undefined, c.line, 'a claim that cannot be read');
+  const timed = timeOfClaim(r);
+  if (timed) {
+    for (const f of timed.read) take(f);
+    return { ...claimOf(timed.rest, c), within: windowOf(timed.time as N) };
+  }
   const id = idOf(r);
   const past = pastOf(r.tense as Reading) || tagOf(r) === 'past';
   const mod = (o: Operand): Operand =>
@@ -1056,11 +1069,6 @@ function claimOf(r: Reading, c: BindCtx): Bound {
   const where = (b: Bound): Bound => {
     if (r.where === undefined) return b;
     const w = r.where as N;
-    if (idOf(w) === 'relation.filter' && isNode(w.obj) && idOf(w.obj as N) === 'noun.window') {
-      const win = w.obj as N;
-      const k = isNode(win.position) && win.position.count !== undefined ? Number(win.position.count) : 1;
-      return { ...b, within: spanOf(k, win.unit as Reading) };
-    }
     if (c.leads && saysPlace(w))
       return {
         ...b,
@@ -3204,6 +3212,9 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
           for (const x of xs) {
             if (isCheck(x) && x.within === undefined) x.within = within;
             if (x.group) mark(x.group);
+            // What a line asks before it goes on looks back over it too.
+            if (x.cond) mark([x.cond]);
+            if (x.chain) mark(x.chain.items.flatMap(({ cond }) => cond ?? []));
           }
         };
         mark(then.actions);
@@ -3271,9 +3282,7 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
   if (isNode(f0) && f0.word === 'in' && isNode(f0.obj) && idOf(f0.obj as N) === 'noun.window') {
     take(f0);
     // `in the last 5 seconds, …`: the window the checks after it look back over.
-    const win = f0.obj as N;
-    const k = isNode(win.position) && win.position.count !== undefined ? Number(win.position.count) : 1;
-    return { word: word('group'), group: [], window: spanOf(k, win.unit as Reading) };
+    return { word: word('group'), group: [], window: windowOf(f0.obj as N) };
   }
   const filters = many(head.filters);
   const name = isNode(o.naming) ? textOf(o.naming.name as string) : undefined;

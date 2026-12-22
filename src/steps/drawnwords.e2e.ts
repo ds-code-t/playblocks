@@ -77,7 +77,7 @@ test('a Text is called by the words its styles draw, with its own words and alon
     assert.match(lines, new RegExp(said), lines);
   assert.match(lines, /text "9 new" ~dismiss/, 'one under a sheet says so');
   assert.doesNotMatch(lines, /8 new|\uf00d/);
-  assert.equal(await runSentence(page, 'save the "3 new" Text as "n"'), '3 new');
+  assert.equal(String(await runSentence(page, 'save the "3 new" Text as "n"')), '3 new');
 });
 
 test('the words a style drew are told in a check of the past', async (t) => {

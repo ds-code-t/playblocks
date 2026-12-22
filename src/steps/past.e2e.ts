@@ -20,7 +20,7 @@ const SHOP = `<!doctype html><title>Shop</title><style>
 <section aria-labelledby="ct"><h2 id="ct">Cart</h2><p id="total">Total 40</p><button onclick="note('cart')">Save cart</button><div id="cart"></div></section>
 <section aria-label="Wishes"><button onclick="note('wishes')">Save wishes</button><div id="wishes"></div></section>
 <button onclick="busy.remove()">Load</button>
-<button onclick="total.innerHTML = 'Total <b>55</b>'">Add</button>
+<button onclick="total.innerHTML = 'Total <b>55</b>'; units.textContent = 7">Add</button><section aria-label="Units" id="units">12</section>
 <button onclick="one.classList.remove('open'); two.classList.add('open')">Second</button>
 <div id="one" class="panel open"><p>First panel</p></div><div id="two" class="panel"><p>Second panel</p></div>
 <button onclick="edit.show(); setTimeout(() => { state.textContent = 'Saving' }, 100); setTimeout(() => edit.remove(), 500)">Edit</button>
@@ -143,6 +143,25 @@ test('said something else', async ({ page }) => {
   await was('the "Total 55" Text');
   await was('the Text containing "Total"', '"Total 40"');
   await wasNot('the Text containing "Total"', '"Total 41"');
+});
+test('a time after what it is said to be, and one for all the line asks', async ({ page }) => {
+  await press('Add');
+  await page.waitForTimeout(100);
+  await pb('ensure the Text containing "Total" was "Total 40" in the last 5 seconds');
+  await pb('ensure the Text containing "Total" was not "Total 41" in the last 5 seconds');
+  await pb('ensure the "Cart" Section contained the "Total 40" Text in the last 5 seconds');
+  await pb('ensure the "Units" Section number was between 10 and 14 in the last 5 seconds');
+  await pb('ensure the "Units" Section number was not between 20 and 30 in the last 5 seconds');
+  await expect(pb('ensure the "Units" Section number was between 20 and 30 in the last 5 seconds')).rejects.toThrow(/: no \\(looked/);
+  await pb('ensure the "Units" Section number was 7 plus 5 in the last 5 seconds');
+  await pb('ensure the "Units" Section number was not the "Units" Section number plus 1 in the last 5 seconds');
+  await expect(pb('ensure the Text containing "Total" was "Total 41" in the last 5 seconds')).rejects.toThrow(/: no \\(looked/);
+  await expect(pb('ensure the Text containing "Total" is "Total 40" in the last 5 seconds')).rejects.toThrow(/a claim about now/);
+  await page.waitForTimeout(1500);
+  await pb('ensure the Text containing "Total" was not "Total 40" in the last second');
+  await pb('wait for 1 second');
+  await pb('in the last minute, if the "Total 40" Text was visible, click the "Restock" Button');
+  await pb('ensure the "SOLD OUT" Text is not visible');
 });
 test('hidden by a style, shown by one', async ({ page }) => {
   await press('Second');

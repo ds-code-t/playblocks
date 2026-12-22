@@ -504,6 +504,7 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
         visit(c.obj);
         return;
       case 'span.claim':
+      case 'span.when':
       case 'span.filter':
         ask('relation', c.word, c.at, of, { holds: holdsOf(engine, c.from, c.to), bare: true });
         against('relation', c.word, c.at, [c.from, c.to], { bare: true });
