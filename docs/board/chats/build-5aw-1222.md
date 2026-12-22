@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5aw of docs/plan.md: a name in a wait for a download or a loading mark, and a grammar.read that never ended, to completion
 started: 2026-12-22T20:17:26Z
 last seen: 2026-12-22T21:37:35Z
-inbox mark: 2026-12-22T21:38:43Z
+inbox mark: 2026-12-22T21:48:46Z
 
 ## Log
 - 2026-12-22T20:17:26Z started: Take step 5aw of docs/plan.md: a name in a wait for a download or a loading mark, and a grammar.read that never ended, to completion
