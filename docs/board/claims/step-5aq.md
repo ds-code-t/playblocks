@@ -1,3 +1,3 @@
 chat: build-5aq-1222
 since: 2026-12-22T18:44:04Z
-touches: src/steps: run.ts (applyContexts, what a press was on), finder.ts (scope), held.ts; sessions' side of the same; tests, a new e2e; guide; docs/plan.md, docs/open-items.md (5aq's lines). Narrowed once read
+touches: src/steps: contexts.ts, held.ts (HeldNode keeps the words a place is found by until its first phrase is over), finder.ts (place and scope one, each, now, words with what a place leaves out), pagefind.ts (KeptOnPage.now, ready), pageadapter.ts and driveradapter.ts and surface.ts (one new way to read a set from one frame), checks.ts (tally, one), ondriver.ts (the case in, a phrase's end, the name found before a press), named.ts (keepPlace); run.ts (applyContexts and findPlace, a phrase's end in PAGE_SIDE, inside of surfaceOf); their tests, a new placeheld.e2e.ts; guide; docs/plan.md, docs/open-items.md (5aq's lines)
