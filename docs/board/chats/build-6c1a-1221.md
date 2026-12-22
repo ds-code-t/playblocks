@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 6c-1a of docs/plan.md: profiles, the shape and the grammar (docs/review/2026-12-21-6c-design.md, sections 2, 6 and 7, parts 1 and 2 of 6c-1), to completion
 started: 2026-12-22T05:44:08Z
-last seen: 2026-12-22T05:47:54Z
+last seen: 2026-12-22T06:27:26Z
 inbox mark: 2026-12-22T06:00:37Z
 
 ## Log
 - 2026-12-22T05:44:08Z started: Take step 6c-1a of docs/plan.md: profiles, the shape and the grammar (docs/review/2026-12-21-6c-design.md, sections 2, 6 and 7, parts 1 and 2 of 6c-1), to completion
 - 2026-12-22T05:44:11Z claimed step-6c-1a
 - 2026-12-22T05:47:54Z changed what step-6c-1a touches
+- 2026-12-22T06:27:26Z 6c-1a: demo passes in Chrome, e2e files running; docs, guards and plan next. Pushes after the queue.
