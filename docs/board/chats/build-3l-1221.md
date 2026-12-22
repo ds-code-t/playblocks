@@ -1,9 +1,9 @@
 # Chat "build-3l-1221"
 
-status: active
+status: ended
 purpose: Take step 3l of docs/plan.md: a word nothing gives meaning is refused when read, and the two wrong passes the lead added, to completion
 started: 2026-12-22T01:50:33Z
-last seen: 2026-12-22T04:24:18Z
+last seen: 2026-12-22T04:24:20Z
 inbox mark: 2026-12-22T04:04:40Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-22T04:04:40Z
 - 2026-12-22T03:10:44Z on main: words with no meaning refused, background lookup, malformed grammar.json; left: immediately (after 3q), a condition on a kind of value (after 6a.1)
 - 2026-12-22T03:36:19Z changed what step-3l touches
 - 2026-12-22T04:24:18Z released step-3l: done: words with no meaning refused, conditions on a kind of value, immediately, the background lookup, the malformed grammar (06fb1b78)
+- 2026-12-22T04:24:20Z ended: Step 3l done and on main; its calls and second pass are in docs/open-items.md
