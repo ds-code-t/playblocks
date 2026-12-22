@@ -6,7 +6,7 @@ import { after, test } from 'node:test';
 import { read } from '../backbone/index.ts';
 import { resetValueTypes, valueTypeDef } from '../lexicon/index.ts';
 import { stepEngine } from './core.ts';
-import { loadSelectorFiles } from './session.ts';
+import { loadSelectorFiles, valueTypeFromFile } from './session.ts';
 
 // A profile's own value types are loaded (the catalog leaves profile folders alone), and a
 // project's value types are words of the grammar.
@@ -54,4 +54,67 @@ test('valuetypes.try reads the files and the profile in force', async () => {
   assert.equal((pega.items as { whole: boolean }[])[0].whole, true);
   assert.equal((await run('valuetypes.try', 'ticket-id', 'TK-1234')).ok, true);
   assert.equal((await run('valuetypes.try', 'order-id', 'PEGA-123456')).ok, false, 'not without the profile');
+});
+
+test('the tools say of a type what a run would: a wrong example, a part it does not take, why a text is none', async (t) => {
+  const { main } = await import('../cli/index.ts');
+  const own = mkdtempSync(join(tmpdir(), 'pb-vttools-'));
+  t.after(() => {
+    rmSync(own, { recursive: true, force: true });
+    resetValueTypes();
+  });
+  const run = async (...a: string[]) => {
+    const r = await main(a, { out: () => {}, cwd: own, env: {} });
+    return r as unknown as { items: Record<string, unknown>[]; err?: { msg: string } };
+  };
+  const write = (text: string) => writeFileSync(join(own, 'valuetypes.selectors.yaml'), text);
+  write(`valueTypes:
+  order-id:
+    writings: ['ORD-\\d{4}']
+    reads: { ORD-12345: ORD-12345 }
+  rush-id: { of: order-id, writings: ['ORD-9\\d{3}'] }
+  part-id: { writings: ['P\\d'], pattern: 'P' }
+  item-id: { writings: ['I-\\d{3}'], reads: { I-123: I-123 } }
+`);
+  const wrong = /does not do what its examples say: "ORD-12345" cannot be read as order-id/;
+  for (const line of [
+    ['valuetypes.try', 'order-id', 'ORD-1234'],
+    ['valuetypes.try', 'rush-id', 'ORD-9234'],
+    ['valuetypes.generate', 'order-id'],
+  ])
+    assert.match((await run(...line)).err?.msg ?? '', wrong, line.join(' '));
+  assert.match(
+    (await run('valuetypes.try', 'part-id', 'P1')).err?.msg ?? '',
+    /has pattern, which a value type/,
+  );
+  // One refused stops no other, and each stands in the list with why.
+  assert.equal((await run('valuetypes.try', 'item-id', 'I-456')).items[0].whole, true);
+  const made = await run('valuetypes.generate', 'item-id');
+  assert.equal(made.items[0].value, 'I-123');
+  const listed = Object.fromEntries((await run('valuetypes.list')).items.map((x) => [String(x.name), x]));
+  assert.match(String(listed['order-id'].refused), wrong);
+  assert.match(
+    String(listed['part-id'].refused),
+    /has pattern, which a value type does not take \(about, of, /,
+  );
+  assert.equal(listed['part-id'].from, 'valuetypes.selectors.yaml');
+  assert.equal(listed['item-id'].refused, undefined);
+  // Why a text is none of the type, in the words a step stops with.
+  const why = async (type: string, text: string) => (await run('valuetypes.try', type, text)).items[0].why;
+  assert.match(String(await why('number', '12 items')), /^"12 items" cannot be read as number$/);
+  assert.match(String(await why('number', '$40')), /cannot be read as number: it is written as money/);
+  assert.match(String(await why('item-id', 'X')), /"X" cannot be read as item-id/);
+  assert.match(String(await why('zip-code', '99999')), /no place has that ZIP code/);
+  assert.equal(await why('item-id', 'I-456'), undefined);
+});
+
+test('a type written as its name and a pattern alone is told each part it may have, once', () => {
+  assert.throws(
+    () => valueTypeFromFile('f.yaml', 'order-id', 'ORD-\\d{4}'),
+    (e: Error) => {
+      assert.match(e.message, /value type "order-id": is \{ about, of, writings, members, .*\}/);
+      assert.equal(e.message.match(/\bnear\b/g)?.length, 1);
+      return true;
+    },
+  );
 });

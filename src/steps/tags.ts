@@ -43,6 +43,8 @@ export function tagWay(
 export interface RefusedType {
   kind: 'type' | 'valuetype';
   name: string;
+  /** The file it is written in. */
+  file: string;
   error: PbError;
 }
 

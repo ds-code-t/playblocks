@@ -603,10 +603,9 @@ const WHAT_PART: Record<string, string> = {
  */
 export function valueTypeFromFile(file: string, name: string, d: unknown): ValueTypeDef {
   const bad = (what: string) => new PbError('E_INPUT', `${file}: value type "${name}": ${what}`);
-  if (!d || typeof d !== 'object' || Array.isArray(d))
-    throw bad(`is { ${VALUE_PARTS.map((p) => p.key.split('.')[0]).join(', ')} }`);
-  const def = d as Record<string, unknown>;
   const known = new Set(VALUE_PARTS.map((p) => p.key.split('.')[0]));
+  if (!d || typeof d !== 'object' || Array.isArray(d)) throw bad(`is { ${[...known].join(', ')} }`);
+  const def = d as Record<string, unknown>;
   const extra = Object.keys(def).filter((k) => !known.has(k));
   if (extra.length)
     throw bad(`has ${extra.join(', ')}, which a value type does not take (${[...known].join(', ')})`);
@@ -664,15 +663,14 @@ export function valueTypeFromFile(file: string, name: string, d: unknown): Value
 /** Take in a type; one that is refused is told of, and the others are taken in all the same. */
 async function takeIn(
   refused: RefusedType[],
-  kind: RefusedType['kind'],
-  name: string,
+  { kind, name, file }: Pick<RefusedType, 'kind' | 'name' | 'file'>,
   take: () => void | Promise<void>,
 ): Promise<void> {
   try {
     await take();
   } catch (e) {
     if (!(e instanceof PbError)) throw e;
-    refused.push({ kind, name, error: e });
+    refused.push({ kind, name, file, error: e });
   }
 }
 
@@ -720,8 +718,9 @@ async function defineValueTypesFrom(
       );
     defineValueType(def, profile && profile !== 'default' ? { profile } : {});
   };
+  const kind = 'valuetype' as const;
   for (const [name, d] of Object.entries(valueTypes as Record<string, unknown>))
-    await takeIn(refused, 'valuetype', name, () => define(name, d));
+    await takeIn(refused, { kind, name, file }, () => define(name, d));
   // Its examples hold, once every type of the file is there (a variant may stand before its parent).
   const checked = (name: string) => {
     const wrong = withProfiles(chain?.slice(1) ?? [], () => wrongExamples(name));
@@ -737,8 +736,8 @@ async function defineValueTypesFrom(
       );
   };
   for (const name of Object.keys(valueTypes as object))
-    if (!refused.some((r) => r.kind === 'valuetype' && r.name === name))
-      await takeIn(refused, 'valuetype', name, () => checked(name));
+    if (!refused.some((r) => r.kind === kind && r.name === name && r.file === file))
+      await takeIn(refused, { kind, name, file }, () => checked(name));
 }
 
 /** Load the project's selector files, types and value types, as a run does: one that is refused stops it. */
@@ -849,7 +848,7 @@ export async function loadTypes(root: string): Promise<RefusedType[]> {
       fileCategories.add(name);
     };
     for (const [name, q] of Object.entries((v.categories ?? {}) as Record<string, unknown>))
-      await takeIn(refused, 'type', name, () => take(name, q));
+      await takeIn(refused, { kind: 'type', name, file: e.file }, () => take(name, q));
   }
   setOverrides(overrides);
   selectorsFrom = root;

@@ -433,6 +433,39 @@ const CODE_ONLY = Object.keys(VALUE_CODE_PARTS).filter(
   (k) => !VALUE_PARTS.some((p) => p.key.split('.')[0] === k),
 );
 
+/** A profile and those it is in, outermost first (`Pega/Claims`: `Pega`, then itself). */
+const profilesTo = (profile?: string): string[] => {
+  const segs = (profile ?? '').split('/').filter(Boolean);
+  return segs.map((_, k) => segs.slice(0, k + 1).join('/'));
+};
+
+/** The project's value types, read from its files: those refused where these profiles are in force, each with why. */
+async function refusedTypes(cwd: string, chain: string[]) {
+  const { loadTypes } = await import('../steps/index.ts');
+  return (await loadTypes(cwd)).filter((r) => {
+    const [top, ...rest] = relativePosix(cwd, r.file).split('/');
+    const own = top === 'profiles' ? rest.slice(0, -1).join('/') : '';
+    return r.kind === 'valuetype' && (!own || own === 'default' || chain.includes(own));
+  });
+}
+
+/** A value type in force as a tool uses it: one a run would stop at is refused here with the same words. */
+async function typeInForce(cwd: string, name: string, profile?: string) {
+  const { profileChain } = await import('../steps/index.ts');
+  const { valueTypeDef } = await import('../lexicon/index.ts');
+  const chain = profile ? profilesTo(profile) : profileChain().filter((p) => p !== 'default');
+  const refused = await refusedTypes(cwd, chain);
+  const def = valueTypeDef(name, chain);
+  // A variant is read by the types it is a variant of.
+  const line = new Set<string>();
+  for (let n: string | undefined = name; n && !line.has(n); n = valueTypeDef(n, chain)?.of) line.add(n);
+  const why = refused.find((r) => line.has(r.name));
+  if (why) throw why.error;
+  if (!def)
+    throw new PbError('E_NOT_FOUND', `no value type "${name}"${chain.length ? ` in ${chain.at(-1)}` : ''}`);
+  return { def, chain };
+}
+
 /** The file a project's own value types are written to (a selectors file, read with the types). */
 const VALUE_TYPES_FILE = 'valuetypes.selectors.yaml';
 
@@ -440,18 +473,29 @@ export const valueTypesList = defineOp({
   name: 'valuetypes.list',
   group: 'data',
   summary:
-    'Every value type in force (in a profile with --profile): the ways it is written, its members, the type it is a variant of, what it reads and refuses, whether it can make one up, and where it was defined',
+    'Every value type in force (in a profile with --profile): the ways it is written, its members, the type it is a variant of, what it reads and refuses, whether it can make one up, and where it was defined; one a file defines and a run would stop at says why (refused)',
   tags: READ,
   params: {
     profile: { type: 'string', desc: 'the value types in force in this profile (nested: Pega/Claims)' },
   },
   async run(i: { profile?: string }, ctx) {
-    const { loadTypes } = await import('../steps/index.ts');
-    await loadTypes(ctx.cwd).catch(() => {});
+    const chain = profilesTo(i.profile);
+    const refused = await refusedTypes(ctx.cwd, chain);
     const { valueTypeDef, valueTypeNames, valueTypeProfiles } = await import('../lexicon/index.ts');
-    const segs = (i.profile ?? '').split('/').filter(Boolean);
-    const chain = segs.map((_, k) => segs.slice(0, k + 1).join('/'));
-    return valueTypeNames().flatMap((n) => {
+    // One that is refused stands in the list with why: a run stops at it.
+    const none = refused
+      .filter((r) => !valueTypeDef(r.name, chain))
+      .map((r) => ({
+        name: r.name,
+        writings: [],
+        reads: {},
+        refuses: {},
+        generates: false,
+        code: [],
+        from: relativePosix(ctx.cwd, r.file),
+        refused: r.error.message,
+      }));
+    const known = valueTypeNames().flatMap((n) => {
       const d = valueTypeDef(n, chain);
       if (!d) return [];
       const by = valueTypeProfiles(n).filter((p) => chain.includes(p));
@@ -483,9 +527,13 @@ export const valueTypesList = defineOp({
               !(k === 'generate' && d.from && d.reads),
           ),
           from: d.from ? relativePosix(ctx.cwd, d.from) : 'PlayBlocks',
+          ...((why) => (why ? { refused: why } : {}))(
+            refused.find((r) => r.name === n && r.file === d.from)?.error.message,
+          ),
         },
       ];
     });
+    return [...known, ...none];
   },
 });
 
@@ -510,25 +558,14 @@ export const valueTypesTry = defineOp({
     profile: { type: 'string', desc: 'as in this profile (default: the profile setting in force)' },
   },
   async run(i: { name: string; text: string; profile?: string }, ctx) {
-    // The project's and the profiles' value type files, read first.
-    const { loadTypes, profileChain } = await import('../steps/index.ts');
-    await loadTypes(ctx.cwd).catch(() => {});
-    const { lookIn, membersOf, readValue, valueTypeDef, withProfiles } = await import('../lexicon/index.ts');
-    const segs = (i.profile ?? '').split('/').filter(Boolean);
-    const chain = i.profile
-      ? segs.map((_, k) => segs.slice(0, k + 1).join('/'))
-      : profileChain().filter((p) => p !== 'default');
+    const { chain } = await typeInForce(ctx.cwd, i.name, i.profile);
+    const { lookIn, membersOf, whyNot, withProfiles } = await import('../lexicon/index.ts');
     return withProfiles(chain, () => {
-      if (!valueTypeDef(i.name))
-        throw new PbError(
-          'E_NOT_FOUND',
-          `no value type "${i.name}"${chain.length ? ` in ${chain.at(-1)}` : ''}`,
-        );
-      const whole = readValue(i.text, i.name);
+      const why = whyNot(i.text, i.name);
       const { kept, dropped } = lookIn(i.text, i.name);
       return {
-        whole: whole.ok,
-        ...(whole.ok || !whole.why ? {} : { why: `${whole.level}: ${whole.why}` }),
+        whole: !why,
+        ...(why ? { why: why.message } : {}),
         found: kept.map((v) => ({ value: v, members: membersOf(v, i.name) })),
         dropped,
       };
@@ -544,20 +581,23 @@ export const valueTypesGenerate = defineOp({
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the value type' },
     count: { type: 'number', desc: 'how many (default 3)' },
+    profile: { type: 'string', desc: 'as in this profile (default: the profile setting in force)' },
   },
-  async run(i: { name: string; count?: number }) {
-    const { membersOf, valueTypeDef } = await import('../lexicon/index.ts');
-    const d = valueTypeDef(i.name);
-    if (!d) throw new PbError('E_NOT_FOUND', `no value type "${i.name}"`);
-    if (!d.generate)
+  async run(i: { name: string; count?: number; profile?: string }, ctx) {
+    const { def, chain } = await typeInForce(ctx.cwd, i.name, i.profile);
+    const { membersOf, withProfiles } = await import('../lexicon/index.ts');
+    const make = def.generate;
+    if (!make)
       throw new PbError('E_INPUT', `the value type "${i.name}" cannot make values up`, {
         possibleCause:
           'this may be because its definition has no generator (what it reads shows what one looks like)',
       });
-    return Array.from({ length: Math.max(1, Math.min(i.count ?? 3, 50)) }, () => {
-      const v = d.generate!();
-      return { value: v, members: membersOf(v, i.name) };
-    });
+    return withProfiles(chain, () =>
+      Array.from({ length: Math.max(1, Math.min(i.count ?? 3, 50)) }, () => {
+        const v = make();
+        return { value: v, members: membersOf(v, i.name) };
+      }),
+    );
   },
 });
 

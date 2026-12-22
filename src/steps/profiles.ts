@@ -422,7 +422,7 @@ function putInForce(name: string | undefined, cwd: string): string | undefined {
       return true;
     } catch (e) {
       if (!(e instanceof PbError)) throw e;
-      refused.push({ kind: 'type', name: t.name, error: e });
+      refused.push({ kind: 'type', name: t.name, file: t.from ?? 'a profile', error: e });
       return false;
     }
   };
