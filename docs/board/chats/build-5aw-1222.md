@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5aw of docs/plan.md: a name in a wait for a download or a loading mark, and a grammar.read that never ended, to completion
 started: 2026-12-22T20:17:26Z
-last seen: 2026-12-22T21:19:29Z
+last seen: 2026-12-22T21:37:35Z
 inbox mark: 2026-12-22T21:25:14Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-22T21:25:14Z
 - 2026-12-22T20:17:28Z claimed step-5aw
 - 2026-12-22T20:24:46Z changed what step-5aw touches
 - 2026-12-22T21:19:29Z built, whole check green on 5ao; waiting for 6b-3a and 5at to land, then rebase and push
+- 2026-12-22T21:37:35Z green on 6b-3a (whole check, browser files, the demo's specs); waiting for 5aq and 5at
