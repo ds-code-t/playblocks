@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ao of docs/plan.md: the rest of what pass 5ac found (findings 4 to 7 and 9), to completion
 started: 2026-12-22T18:43:31Z
-last seen: 2026-12-22T19:04:02Z
+last seen: 2026-12-22T19:26:33Z
 inbox mark: 2026-12-22T18:55:12Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-22T18:55:12Z
 - 2026-12-22T18:43:31Z started: Take step 5ao of docs/plan.md: the rest of what pass 5ac found (findings 4 to 7 and 9), to completion
 - 2026-12-22T18:43:58Z claimed step-5ao
 - 2026-12-22T18:44:43Z changed what step-5ao touches
+- 2026-12-22T19:26:33Z Built: the step a failure names, by its place in the code (Playwright's reports show the spec's line again); a cell's column told by the table; a cell wider than what a stuck column leaves free. Tests run; then findings 6 and 9
