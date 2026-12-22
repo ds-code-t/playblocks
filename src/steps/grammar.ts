@@ -109,11 +109,11 @@ export const wordRead = (key: string): Word => key as Word;
 
 export type Target = Description | { it: true };
 
-/** What a get or a save collects out of text or data: matches of a pattern or of a value type, or what a query finds. */
+/** What a get or a save reads out of data: what a query finds. */
 interface GetSpec {
-  item: { pattern: string } | { type: string } | { query: string };
-  /** Where from: a value (text or data), or the things on the page whose text is searched; none means `it`. */
-  from?: { value?: string; target?: Target };
+  query: string;
+  /** The data it is read out of; none means `it`. */
+  from?: string;
 }
 
 import { modeWordFor } from './modes.ts';
@@ -324,7 +324,14 @@ export interface StepAction {
    * What the runner's description cannot hold (in-chain quantifiers, counts, #n picks, ranges,
    * every Nth, value types, of): run by the lexicon's evaluator. query: an action's object; check: a check's subject and claim.
    */
-  lex?: { query?: Operand; check?: LexCheck; to?: Operand };
+  lex?: {
+    query?: Operand;
+    check?: LexCheck;
+    to?: Operand;
+    /** `replace`: what stands in the place of what is found, a value, or the kind each one is read as. */
+    by?: Operand;
+    as?: string;
+  };
   /** The sentence ends with a colon after this phrase (a header of nested steps): written back with it. */
   endsColon?: boolean;
   /** no and not with actions: nothing is done; the report carries a short "no action" label. */
@@ -354,7 +361,11 @@ export interface StepAction {
    * `"{{d}}" date text`) or stand in a slot (`'number: {{x}}'`): each as the plan holds it, with its
    * types in turn and the slot whose kinds it is asked for first.
    */
-  readAs?: { written: string; types: string[]; slot?: Slot }[];
+  readAs?: {
+    written: string;
+    types: string[];
+    slot?: Slot;
+  }[];
   /** Keys held during a click (shift-click, click ... holding "Control"). */
   modifiers?: string[];
   /** The mouse button of a click, when not the left one. */

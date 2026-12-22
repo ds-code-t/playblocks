@@ -21,7 +21,9 @@ import {
   DEFAULT_MODIFIER,
   Evaluator,
   fillsSlot,
+  foundName,
   foundNothing,
+  isNotThere,
   isCount,
   isNotComparable,
   eachNamed,
@@ -329,7 +331,7 @@ const sawSaid = (saw: unknown[] = []): string => {
 /** The failure of a check of a thing that is not there, saying so as every check does; undefined for what is no thing of the page. */
 async function notThere(a: StepAction, kit: DoKit): Promise<PbError | undefined> {
   let on = a.lex!.check!.subject;
-  while (on.kind === 'of') on = on.inside;
+  while (on.kind === 'of' || on.kind === 'sum') on = on.kind === 'sum' ? on.of : on.inside;
   if (on.kind !== 'thing' || !on.type) return undefined;
   // A plain name is looked for once more, also where no person can see it; anything more said of the thing is not.
   if (!on.name || on.name.quote === 'regex' || on.filters.length)
@@ -350,6 +352,13 @@ async function notThere(a: StepAction, kit: DoKit): Promise<PbError | undefined>
 }
 
 /**
+ * Whether a line reads anything that may still change: a thing of the page, or what the phrase before
+ * found. Written and saved values stay what they are, so they are not waited for.
+ */
+const isLive = (...read: unknown[]): boolean =>
+  /"kind":"(?:thing|it)"|"things":\[/.test(JSON.stringify(read));
+
+/**
  * A check in the grammar's words, asked again until it holds or the time is up: the elements it found
  * holding, or its failure.
  */
@@ -361,12 +370,12 @@ async function lexCheck(
   const { ev } = p;
   const { subject, claim } = a.lex!.check!;
   // What a page shows may not be a value of the type yet (a total still loading), or may hold two of
-  // what the claim is about while it changes: it is looked at again until the time is up. Written and
-  // saved values stay what they are, so they are not.
-  const live = /"kind":"(?:thing|it)"|"things":\[/.test(JSON.stringify([subject, claim]));
+  // what the claim is about while it changes: it is looked at again until the time is up.
+  const live = isLive(subject, claim);
   const look = () =>
     ev.check(subject, claim).catch((e) => {
-      if (live && (isNotComparable(e) || e.code === 'E_AMBIGUOUS') && Date.now() < end) return undefined;
+      const maySettle = isNotComparable(e) || isNotThere(e) || e.code === 'E_AMBIGUOUS';
+      if (live && maySettle && Date.now() < end) return undefined;
       throw e;
     });
   let r = await look();
@@ -428,9 +437,9 @@ export interface LexPlace {
   idle(why: 'no' | 'not' | 'empty'): void;
 }
 
-/** The words whose value the evaluator reads: a save, a log at any level, a get, a return. */
+/** The words whose value the evaluator reads: a save, a log at any level, a get, a return, a replace. */
 export const readsValue = (a: StepAction): boolean =>
-  a.level !== undefined || a.word === 'save' || a.word === 'get' || a.word === 'return';
+  a.level !== undefined || ['save', 'get', 'return', 'replace'].includes(a.word);
 
 const pause = () => new Promise((ok) => setTimeout(ok, 200));
 
@@ -449,10 +458,9 @@ async function lexRead(
   const end = Date.now() + p.kit.timeout;
   const byIt = toldByIt(what);
   const q = withGiven(what, p.kit.gave());
+  if (q.kind === 'found' || q.kind === 'sum') return madeRead(q, p, end);
   // How many there are is one value, of a set too.
-  const many =
-    (q.kind === 'of' && q.vtype === 'matches' ? !q.first : isPlural(q)) ||
-    (q.kind === 'thing' && !isCount(q.vtype) && (q.plural || q.quant === 'every'));
+  const many = isPlural(q) || (q.kind === 'thing' && !isCount(q.vtype) && (q.plural || q.quant === 'every'));
   // So many of a set (`save 2 Rows`): as many as an action takes.
   const counted = q.kind === 'thing' && !!q.count;
   let items = counted ? (await p.ev.targets(q)).items : p.ev.meant(q, await p.ev.set(q));
@@ -536,6 +544,40 @@ function withGiven<T>(tree: T, gave: Gave | undefined): T {
     );
   };
   return swap(tree, false, false) as T;
+}
+
+/** Asked again while a thing it reads is not there yet, or not all of it, and there is time. */
+async function whileComing<T>(live: boolean, end: number, look: () => Promise<T>): Promise<T> {
+  for (;;)
+    try {
+      return await look();
+    } catch (e) {
+      if (!live || (e as PbError).code !== 'E_NOT_FOUND' || Date.now() >= end) throw e;
+      await pause();
+    }
+}
+
+/** What is found in a text, or made of a value: one, or a list where it names several. */
+async function madeRead(q: Extract<Operand, { kind: 'found' | 'sum' }>, p: LexPlace, end: number) {
+  const items = await whileComing(isLive(q), end, async () => {
+    const got = (await p.ev.targets(q)).items;
+    // A plural names several, and any other noun one, unless it says how many.
+    const least = q.kind === 'found' && (q.quant || q.count) ? 0 : isPlural(q) ? 2 : 1;
+    if (got.length >= least) return got;
+    const what = q.kind === 'found' ? foundName(q) : 'nothing';
+    throw new PbError(
+      'E_NOT_FOUND',
+      got.length ? `several of ${what} are named, and ${got.length} was found` : `no ${what} was found`,
+      {
+        possibleCause: got.length
+          ? `this may be because only one is there ("every ${what}" and "any ${what}" take one too)`
+          : 'this may be because the text it is looked for in holds none, or holds it written another way',
+      },
+    );
+  });
+  const values = items.map((x) => ('value' in x ? x.value : undefined));
+  const many = isPlural(q) || (q.kind === 'found' && (!!q.quant || !!q.nth || !!q.position?.to));
+  return many ? values : values[0];
 }
 
 /** Nothing a phrase names is there. */
@@ -653,14 +695,20 @@ export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
     return true;
   }
   if (readsValue(a)) {
-    const kept = a.word === 'save' || a.word === 'get';
-    const v = await lexRead(
-      a,
-      a.lex!.query!,
-      p,
-      kept ? (many) => (many ? memberWords(a) : () => actedOnWords(a)) : undefined,
-    );
-    if (a.word === 'save') {
+    const { query, by, as } = lx;
+    const keeps = a.word === 'save' || a.word === 'get';
+    const v =
+      query?.kind === 'found' && a.word === 'replace'
+        ? await whileComing(isLive(query, by), end, () =>
+            p.ev.replaced(query, by ? { value: by } : { as: as! }),
+          )
+        : await lexRead(
+            a,
+            a.lex!.query!,
+            p,
+            keeps ? (many) => (many ? memberWords(a) : () => actedOnWords(a)) : undefined,
+          );
+    if (a.word === 'save' || a.saveAs !== undefined) {
       if (v === undefined)
         throw nothingFound(
           a,
@@ -669,7 +717,8 @@ export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
         );
       // Kept as the phrase before's value is: the save's own rules (its name, its place, its marks).
       const kit: DoKit = Object.create(p.kit, { it: { value: () => v } });
-      return doerOf(a)!({ ...a, lex: undefined, fromIt: true }, kit);
+      const kept: StepAction = { ...a, word: word('save'), lex: undefined, fromIt: true };
+      return doerOf(kept)!(kept, kit);
     }
     if (a.level !== undefined) {
       const msg = v === undefined ? 'nothing' : textOf(v);
@@ -708,6 +757,10 @@ export async function lexMembers(
   q: Operand,
   ev: Evaluator<PageNode | DataNode>,
 ): Promise<{ values: unknown[] } | { nodes: PageNode[] } | undefined> {
+  if (q.kind === 'found') {
+    const { items } = await ev.targets({ ...q, quant: q.quant && 'any' });
+    return { values: items.map((x) => ('value' in x ? x.value : undefined)) };
+  }
   if (q.kind !== 'thing') return undefined;
   const all = { ...q, quant: undefined };
   const found = q.count ? (await ev.targets(all)).items : await ev.set(all);

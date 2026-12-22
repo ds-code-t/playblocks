@@ -175,4 +175,4 @@ A line can name it, and it is no part of what the screen shows (an app, a browse
 Found in a value or in stored data, never on a screen.
 
 - `Data`: What a query finds in stored data. `for every Data in {{orders}}:`
-- `Match`: What a pattern or a value type finds in a text. `for every date Match in "{{email}}":`
+- `Match`: What a pattern or a text matches in a text; a kind of value is found by its own name. `for every /R-\d+/ Match in "{{email}}":`

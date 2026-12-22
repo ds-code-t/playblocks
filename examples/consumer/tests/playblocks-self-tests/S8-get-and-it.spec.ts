@@ -2,14 +2,14 @@
 import { expect } from '@playwright/test';
 import { data, pb, resolve, test } from 'playblocks';
 
-test('every match in a text, saved under a name', async () => {
+test('what a pattern matches and the values of a kind, out of a text', async () => {
   data.set('email', 'Your cases: Case 12-34 and Case 56-78. Ref R-9.');
   // A typed pattern (one group gives that group) and the project's own value type (valuetypes.selectors.yaml).
-  // One kind of thing per step: each list is saved by a step of its own.
   await pb('save every /R-(\\d+)/ Match in "{{email}}" as "ref"');
-  await pb('save every case-id Match in "{{email}}" as "caseId"');
+  await pb('save every case-id in "{{email}}" as "caseId"');
+  await pb('ensure the last 2 case-ids in "{{email}}" start with "Case"');
   expect(resolve('{{ref}}')).toBe('9');
-  expect(resolve('{{$all(caseId)}}')).toEqual(['Case 12-34', 'Case 56-78']);
+  expect((resolve('{{$all(caseId)}}') as unknown[]).map(String)).toEqual(['Case 12-34', 'Case 56-78']);
 });
 
 test('what a query finds in data, wherever it is nested', async () => {

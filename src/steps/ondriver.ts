@@ -519,7 +519,7 @@ function onDriver(
         const from: DriverState = { ...started };
         const there = onDriver(h, { ...opts, state: from });
         await there.side.phrase(x, from);
-        await there.name(x, from);
+        if (x.nameAs) await there.name(x, from);
       });
     const it = await inItsTime(a, () => does(a));
     if ((!opts.kit || st.gave) && !onlyPlaces(a)) {

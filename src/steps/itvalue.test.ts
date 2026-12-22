@@ -75,7 +75,7 @@ test('what names no value is refused as the line is read', () => {
   const refused = (line: string, why: RegExp) => assert.throws(() => parseSentence(line), why, line);
   refused('log anything', /cannot read/);
   refused('enter anything into the "Amount" Textbox', /cannot read/);
-  refused('enter a number into the "Amount" Textbox', /kind of value/);
+  refused('enter a number into the "Amount" Textbox', /nothing says where the number is/);
   refused('insert "5" into it', /needs the name of what is saved/);
   refused('click the "Rename" Button, then answer it to the Dialog', /answered as it opens/);
   // An offset and a length of time are written out.

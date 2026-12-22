@@ -14,12 +14,36 @@ import { PbError, withArticle } from '../registry/index.ts';
 import { between, compare, type CompareOptions, kindsHeld, ORDER_WORDS } from './compare.ts';
 import { type MemberDef, memberRead, readsMember } from './members.ts';
 import { standsFor } from './kept.ts';
-import { handedOff, inDoubt, isBareNumber, isOf, plainOf, readAs, readThrough, valuesIn } from './reading.ts';
+import { plus } from './adding.ts';
+import { findIn, type Place, putIn, type Sought } from './finding.ts';
+import {
+  asSecretAs,
+  convert,
+  handedOff,
+  inDoubt,
+  isBareNumber,
+  isOf,
+  plainOf,
+  readAs,
+  readThrough,
+  textOf,
+} from './reading.ts';
 import { isBlankValue, isNoneOfIt, isNotComparable, partOf, valueTypeDef } from './valuetypes.ts';
-import type { Claim, Filter, Operand, PartFilter, Position, Thing, Value, ValueList } from './tree.ts';
+import type {
+  Claim,
+  Filter,
+  FoundValue,
+  Operand,
+  PartFilter,
+  Position,
+  Sum,
+  Thing,
+  Value,
+  ValueList,
+} from './tree.ts';
 import { howManyHolds, howManyTaken, quantityIn, quantityOf } from './quantity.ts';
 import { asksThing, isKindOfValue, ofValues, placesThing } from './stands.ts';
-import { eachNamed, isCount, isPlural, meansOne } from './tree.ts';
+import { eachNamed, isCount, isPlural, isValue, meansOne } from './tree.ts';
 import { definitionOf } from './definitions.ts';
 import { fillsSlot, noneOfSlot } from './slot.ts';
 import { asksTruth, countsAs, DataNode, isAnyThing, isDataType } from './data.ts';
@@ -112,9 +136,11 @@ interface EvalOptions {
  * is read as, and this is why; a check of whether it is the same as one of the type answers no.
  * `doubt`: it could be two of the type it is read `as`, and this says so; it is as it was written, and
  * a comparison answers where the answer is the same for both. `several`: a member that is a list by
- * itself (a Dropdown's options), compared item by item.
+ * itself (a Dropdown's options), compared item by item. `at`: where in a text it was found.
  */
-type Item<N> = { node: N } | { value: unknown; none?: PbError; doubt?: PbError; as?: string; several?: true };
+type Item<N> =
+  | { node: N }
+  | { value: unknown; none?: PbError; doubt?: PbError; as?: string; several?: true; at?: Place };
 
 interface Fixed<N> {
   kind: 'fixed';
@@ -141,6 +167,30 @@ export function foundNothing(v: Value, what: string): PbError {
   });
 }
 
+/** Something a value is made of is not there (yet): what is added, what is looked in, what is looked for. */
+class NotThere extends PbError {
+  readonly notThere = true;
+  constructor(what: string, cause = 'nothing there matches the description yet') {
+    super('E_NOT_FOUND', what, { possibleCause: `this may be because ${cause}` });
+  }
+}
+/** Whether an error says that something a value is made of is not there: on a page it may come. */
+export const isNotThere = (e: unknown): boolean => e instanceof NotThere;
+
+/** What is looked for, as a failure names it: the kind of value, the pattern or the text. */
+export const foundName = (o: FoundValue): string =>
+  o.what.quote === 'kind'
+    ? o.what.text
+    : o.what.quote === 'regex'
+      ? `/${o.what.text}/${o.what.flags ?? ''} Match`
+      : `${JSON.stringify(o.what.quote === 'template' ? `{{${o.what.text}}}` : o.what.text)} Match`;
+
+/** A noun says how many of a set are meant, and which: of things on a page, or of what is found in a text. */
+const isNoun = (o: Operand | Fixed<unknown>): o is Thing | FoundValue =>
+  o.kind === 'thing' || o.kind === 'found';
+const nounName = (o: Thing | FoundValue): string =>
+  o.kind === 'found' ? foundName(o) : (o.type ?? 'element');
+
 /**
  * What a written value is, read as its types. `against` is the comparing word it is held against: a
  * reference that finds nothing is refused there, since every text contains an empty one, and a masked
@@ -148,7 +198,7 @@ export function foundNothing(v: Value, what: string): PbError {
  */
 function plainValue<N>(v: Value, a: Adapter<N>, against?: string): unknown {
   // A pattern is a RegExp, compared by is (whole), contains, starts with, ends with.
-  if (v.quote === 'regex') return new RegExp(v.text);
+  if (v.quote === 'regex') return new RegExp(v.text, v.flags);
   let x: unknown = v.filled
     ? v.filled.value
     : v.quote === 'number'
@@ -208,7 +258,9 @@ function typedAs(c: Claim, vtype: string): Claim {
       ? { ...o, vtype, held: true }
       : o.kind === 'list'
         ? { ...o, items: o.items.map(value) }
-        : o;
+        : o.kind === 'sum'
+          ? { ...o, of: value(o.of) }
+          : o;
   if (c.kind === 'couple')
     return comparesAmounts(c)
       ? { ...c, object: value(c.object), ...(c.and ? { and: value(c.and) } : {}) }
@@ -337,8 +389,12 @@ export class Evaluator<N> {
    */
   meant<T>(o: Operand, found: T[]): T[] {
     if (found.length < 2 || !meansOne(o)) return found;
-    if (o.article === 'a' || o.filters.some((f) => f.kind === 'couple' && f.word === 'near' && !f.not))
-      return found.slice(0, 1);
+    if (o.article === 'a') return found.slice(0, 1);
+    if (o.kind === 'found')
+      throw new PbError('E_AMBIGUOUS', `${found.length} were found, and "the ${foundName(o)}" names one`, {
+        possibleCause: `this may be because nothing says which is meant: a place does (the first ${foundName(o)} in …), "a" takes the first, and "every" all of them`,
+      });
+    if (o.filters.some((f) => f.kind === 'couple' && f.word === 'near' && !f.not)) return found.slice(0, 1);
     throw severalFit(found.length, `the ${o.type ?? 'element'} it names`);
   }
 
@@ -413,34 +469,25 @@ export class Evaluator<N> {
       case 'of': {
         const found = await this.set(o.inside, scope);
         const inside = this.meant(o.inside, found);
-        if (o.vtype === 'matches') {
-          const out: Item<N>[] = [];
-          // A value type in the pattern's place (`the phone matches in the Address`): its pattern
-          // finds the candidates, its check keeps them.
-          if (o.extra!.quote === 'kind') {
-            for (const it of inside) {
-              const t = 'node' in it ? await this.a.text(it.node) : String(it.value ?? '');
-              const found = valuesIn(t, o.extra!.text);
-              for (const v of o.first ? found.slice(0, 1) : found) out.push({ value: v });
-            }
-            return out;
-          }
-          const pv = plainValue(o.extra!, this.a);
-          const re = new RegExp(pv instanceof RegExp ? pv.source : String(pv), 'g');
-          for (const it of inside) {
-            const t = 'node' in it ? await this.a.text(it.node) : String(it.value ?? '');
-            for (const m of t.matchAll(re)) {
-              out.push({ value: m[0] });
-              if (o.first) break;
-            }
-          }
-          return out;
-        }
         const at = this.kindOf(o.inside);
         const type = o.inside.kind === 'thing' ? o.inside.type : undefined;
         // How many of a set: of the things found, or of what one value of them holds.
-        if (isCount(o.vtype) && (found.length !== 1 || 'node' in found[0])) return [{ value: found.length }];
+        if (isCount(o.vtype) && (found.length !== 1 || 'node' in found[0] || o.inside.kind === 'found'))
+          return [{ value: found.length }];
         return Promise.all(inside.map((it) => this.readItem(it, o.vtype, type, member, at)));
+      }
+      case 'sum':
+        return this.added(o, scope, asked);
+      case 'found': {
+        const type = o.what.quote === 'kind' ? o.what.text : undefined;
+        const found = await this.foundIn(o, scope);
+        return Promise.all(
+          found.map(async ({ whole, at }) => ({
+            // What is found in a masked text is masked too.
+            ...(await member(() => asSecretAs(whole, () => (type ? convert(at.text, type) : at.text)))),
+            at,
+          })),
+        );
       }
       case 'thing': {
         // What says it is on another surface is found, and read, there.
@@ -459,6 +506,112 @@ export class Evaluator<N> {
     }
   }
 
+  /**
+   * A value with its amounts added and taken away, left to right, by its own kind (`plus`). Each is one
+   * value: one that is not there yet, or that a name holds nothing for, stops the sum.
+   */
+  async added(o: Sum, scope: N | undefined, asked: boolean): Promise<Item<N>[]> {
+    const of = this.meant(o.of, await this.set(o.of, scope, asked));
+    const amounts: { by: unknown; sign: 1 | -1 }[] = [];
+    for (const x of of.length ? o.adds : [])
+      amounts.push({ by: await this.one(x.by, x.minus ? 'minus' : 'plus', scope), sign: x.minus ? -1 : 1 });
+    return of.map((it) => {
+      // None of the kind it is read as stays none of it; which one it is of two is not to be guessed.
+      if ('none' in it && it.none) return it;
+      if ('doubt' in it && it.doubt) throw it.doubt;
+      const left = this.valueIn(it, o.of, o.adds[0].minus ? 'minus' : 'plus');
+      // What is made of a secret is one, on either side.
+      const sum = (v: unknown, by: unknown, sign: 1 | -1): unknown =>
+        asSecretAs(v, (x) => asSecretAs(by, (y) => plus(x, y, sign)));
+      return { value: amounts.reduce((v, { by, sign }) => sum(v, by, sign), left) };
+    });
+  }
+
+  /** The one value an operand gives, for a word that takes one. */
+  async one(o: Operand, word: string, scope?: N): Promise<unknown> {
+    const found = this.meant(o, await this.set(o, scope));
+    if (!found.length) throw new NotThere(`nothing was found for "${word}"`);
+    if (found.length > 1)
+      throw new PbError('E_AMBIGUOUS', `"${word}" takes one value, and ${found.length} were found`);
+    return this.valueIn(found[0], o, word);
+  }
+
+  /** What a member of a set is worth as a value; nothing at all is said to be missing. */
+  valueIn(it: Item<N>, o: Operand, word: string): unknown {
+    if ('node' in it)
+      throw new PbError('E_INPUT', `"${word}" takes a value, and this is a thing`, {
+        possibleCause:
+          'this may be because what it holds is meant: a kind of value goes right after it (the "Total" Cell money)',
+      });
+    if (it.value !== undefined && it.value !== null) return it.value;
+    throw o.kind === 'value' ? foundNothing(o, `"${word}"`) : new NotThere(`nothing was found for "${word}"`);
+  }
+
+  /** What is looked for in a text: a kind of value, a pattern, or the words themselves. */
+  sought(o: FoundValue): Sought {
+    if (o.what.quote === 'kind') return { type: o.what.text };
+    const what = plainValue(o.what, this.a);
+    if (what === undefined || what === null || what === '')
+      throw foundNothing(o.what, 'what is looked for in a text');
+    return what instanceof RegExp ? what : textOf(handedOff(what));
+  }
+
+  /** The values an operand gives to be looked in: a thing's words, or a value as it is. */
+  async lookedIn(o: Operand, scope?: N): Promise<unknown[]> {
+    const out: unknown[] = [];
+    for (const it of this.meant(o, await this.set(o, scope))) {
+      const v = 'node' in it ? await this.a.text(it.node) : it.value;
+      if (v === undefined && o.kind === 'value') throw foundNothing(o, '"in"');
+      out.push(v);
+    }
+    return out;
+  }
+
+  /**
+   * What is found in a text, in the order it stands there: those of which what is said holds, and of
+   * them the ones in the places named. `whole` is the value one was found in.
+   */
+  async foundIn(o: FoundValue, scope?: N): Promise<{ whole: unknown; at: Place }[]> {
+    const what = this.sought(o);
+    let set = (await this.lookedIn(o.inside, scope)).flatMap((whole) =>
+      findIn(handedOff(whole), what).map((at) => ({ whole, at })),
+    );
+    if (o.that) {
+      const type = o.what.quote === 'kind' ? o.what.text : undefined;
+      const that = type ? typedAs(o.that, type) : o.that;
+      set = await this.keep(set, async ({ at }) =>
+        this.claim(type ? await orNone(() => convert(at.text, type)) : { value: at.text }, that, scope),
+      );
+    }
+    if (o.nth) return everyNth(set, o.nth);
+    return o.position ? pickPosition(set, o.position, (m) => this.warn(m)) : set;
+  }
+
+  /**
+   * A value with something else in the place of what is found in it: a value, or each one found read as
+   * another kind (`as`). How many are taken, and which, is said as it is for an action. The value it
+   * looks in stays as it is.
+   */
+  async replaced(o: FoundValue, by: { value: Operand } | { as: string }, scope?: N): Promise<unknown> {
+    const [whole, ...more] = await this.lookedIn(o.inside, scope);
+    if (whole === undefined) throw new NotThere('there is nothing to replace in');
+    if (more.length)
+      throw new PbError('E_AMBIGUOUS', `one value is made anew at a time, and ${more.length + 1} were found`);
+    // Looked at once: what is found stands in that very value.
+    const inside: Value = { kind: 'value', quote: 'template', text: '', filled: { value: whole } };
+    const { items } = await this.targets({ ...o, inside }, scope, true);
+    if (!items.length && !o.quant && !o.count)
+      throw new NotThere(`no ${foundName(o)} was found`, 'the text holds none');
+    const put = 'as' in by ? undefined : await this.one(by.value, 'with', scope);
+    const puts = items.flatMap((it) =>
+      'at' in it && it.at
+        ? [{ at: it.at, text: textOf('as' in by ? convert(it.at.text, by.as) : handedOff(put)) }]
+        : [],
+    );
+    const made = asSecretAs(whole, (bare) => putIn(bare, puts));
+    return puts.length ? asSecretAs(put, () => made) : made;
+  }
+
   /** The evaluator where a thing says it is. */
   async over(o: Thing): Promise<Evaluator<N>> {
     if (this.a.elsewhere) return this.a.elsewhere(o.elsewhere!);
@@ -467,6 +620,8 @@ export class Evaluator<N> {
 
   /** The kind of value an operand is read as, when the line says one: its value type, or its member's kind. */
   kindOf(o: Operand): string | undefined {
+    if (o.kind === 'sum') return this.kindOf(o.of);
+    if (o.kind === 'found') return o.what.quote === 'kind' ? o.what.text : undefined;
     if (o.kind !== 'thing' && o.kind !== 'value' && o.kind !== 'of') return undefined;
     const m = readsMember(o.vtype);
     if (!m) return o.vtype && valueTypeDef(o.vtype) && !valueTypeDef(o.vtype)?.hands ? o.vtype : undefined;
@@ -639,7 +794,7 @@ export class Evaluator<N> {
         const f = th.filters[k] as Extract<Filter, { kind: 'couple' }>;
         const obj = f.object as Thing;
         const members = await this.nodes({ ...obj, quant: undefined, test: undefined }, scope);
-        if (obj.quant === 'every' && !members.length) this.emptyEvery(obj);
+        if (obj.quant === 'every' && !members.length) this.emptyEvery(nounName(obj));
         const out: N[] = [];
         for (const m of members) {
           const filters = th.filters.map((x, j) =>
@@ -789,8 +944,8 @@ export class Evaluator<N> {
    * where the set is what one member of another holds (the Cells of a Row), that member is the one
    * left out.
    */
-  async keep(set: N[], test: (n: N) => Promise<boolean>): Promise<N[]> {
-    const out: N[] = [];
+  async keep<T>(set: T[], test: (n: T) => Promise<boolean>): Promise<T[]> {
+    const out: T[] = [];
     const off: PbError[] = [];
     let told = false;
     for (const n of set) {
@@ -860,9 +1015,10 @@ export class Evaluator<N> {
       return out;
     }
     const found = await this.set(object, scope);
-    return (object.kind === 'fixed' ? found : this.meant(object, found)).map((x) =>
-      'value' in x ? x.value : undefined,
-    );
+    if (object.kind === 'found' && !found.length) this.#because ??= () => `no ${foundName(object)} was found`;
+    // Held against `a zip-code in …`, any of them will do.
+    const any = object.kind === 'fixed' || (object.kind === 'found' && object.article === 'a');
+    return (any ? found : this.meant(object, found)).map((x) => ('value' in x ? x.value : undefined));
   }
 
   /** The number a count names: written, or a template filled in now. */
@@ -871,12 +1027,21 @@ export class Evaluator<N> {
     return typeof n === 'number' ? n : Number(plainValue(n as Value, this.a));
   }
 
-  emptyEvery(th: Thing): void {
+  /** Whether a claim holds, by what each value its object gives came to. */
+  objectHolds(o: Operand | Fixed<N>, results: boolean[]): boolean {
+    if (o.kind !== 'found') return listHolds(o, results);
+    const how = quantityIn(o);
+    const passed = results.filter(Boolean).length;
+    if (how) return howManyHolds(how, passed, results.length, this.countNumber(how.n));
+    return passed > 0 && (!o.plural || passed === results.length);
+  }
+
+  emptyEvery(name: string): void {
     const how = this.opts.emptyEvery ?? 'fail';
-    const msg = `every ${th.type ?? 'element'}: none was found, and every needs at least one`;
+    const msg = `every ${name}: none was found, and every needs at least one`;
     if (how === 'fail')
       throw new PbError('E_NOT_FOUND', msg, {
-        possibleCause: `this may be because nothing matched yet; "any ${th.type ?? 'element'}" is the form that allows none (the empty-set setting can lower this)`,
+        possibleCause: `this may be because nothing matched yet; "any ${name}" is the form that allows none (the empty-set setting can lower this)`,
       });
     if (how === 'warn') this.warn(msg);
   }
@@ -977,7 +1142,7 @@ export class Evaluator<N> {
   /** How a comparison against this object is made: its modifier, the type and the profiles. */
   compareOpts(object: Operand | Fixed<N>, type?: string): CompareOptions {
     const mod =
-      object.kind === 'value'
+      object.kind === 'value' || object.kind === 'sum'
         ? object.modifier
         : object.kind === 'list'
           ? object.items.map((x) => (x.kind === 'value' ? x.modifier : undefined)).find(Boolean)
@@ -988,24 +1153,36 @@ export class Evaluator<N> {
         : object.kind === 'list'
           ? (object.items.find((x) => x.kind === 'value') as Value | undefined)
           : undefined;
+    const said = object.kind === 'sum' ? object : first;
     return {
       ...(mod || this.opts.modifier ? { adverb: mod ?? this.opts.modifier } : {}),
       at: { ...(type ? { type } : {}), ...(this.opts.profiles ? { profiles: this.opts.profiles } : {}) },
       ...(first?.vtype && valueTypeDef(first.vtype) && !valueTypeDef(first.vtype)?.hands
         ? { as: first.vtype }
         : {}),
-      ...(first?.margin !== undefined ? { margin: first.margin } : {}),
-      ...(first?.about ? { about: true } : {}),
+      ...(said?.margin !== undefined ? { margin: said.margin } : {}),
+      ...(said?.about ? { about: true } : {}),
       because: (why) => {
         this.#because ??= why;
       },
     };
   }
 
-  /** Is what was read between two written values, the ends included? */
-  within(have: unknown, from: Value, to: Value, type?: string): boolean {
-    const [low, high] = [plainValue(from, this.a, 'between'), plainValue(to, this.a, 'between')];
-    return this.answer(() => between(have, low, high, this.compareOpts(from, type)));
+  /** Is what was read between two values, the ends included? One end that is not there answers no. */
+  async within(
+    have: unknown,
+    from: Operand,
+    to: Operand,
+    scope?: N,
+    type?: string,
+    as?: string,
+  ): Promise<boolean> {
+    const [[low], [high]] = [
+      await this.wants('between', from, scope),
+      await this.wants('between', to, scope),
+    ];
+    const how = { ...(as ? { as } : {}), ...this.compareOpts(from, type) };
+    return this.answer(() => low !== undefined && high !== undefined && between(have, low, high, how));
   }
 
   async couple(
@@ -1029,17 +1206,18 @@ export class Evaluator<N> {
         await this.kindResults(word === 'with' ? 'contains' : word, await this.a.text(n), object, how),
       );
     }
-    if (word === 'between' && object.kind === 'value' && and?.kind === 'value')
-      return this.within(await this.a.text(n), object, and, type);
+    if (word === 'between' && object.kind !== 'fixed' && isValue(object) && and && isValue(and))
+      return this.within(await this.a.text(n), object, and, scope, type);
     // A value read off a thing of another page is a text to hold against: that thing is inside nothing here.
     const apart = object.kind === 'thing' && !!object.elsewhere && !!object.vtype;
-    if (object.kind === 'value' || object.kind === 'list' || object.kind === 'of' || apart) {
+    const value = object.kind !== 'fixed' && object.kind !== 'thing' && isValue(object);
+    if (object.kind === 'list' || value || apart) {
       const by = word === 'with' ? 'contains' : word;
       const wants = await this.wants(by, object, scope);
       const have = await this.a.text(n);
       const how = this.compareOpts(object, type);
       const res = wants.map((w) => this.answer(() => compare(by, have, w, how)));
-      return listHolds(object, res);
+      return this.objectHolds(object, res);
     }
     if (word === 'with' || word === 'contains') {
       // Looking inside the candidate: the quantifier or a count says how many must pass.
@@ -1173,8 +1351,8 @@ export class Evaluator<N> {
       case 'couple':
         if ('node' in it) r = await this.couple(it.node, c.is ? 'is' : c.word, c.object, c.and, scope, type);
         else if (it.several && Array.isArray(it.value)) r = await this.listed(it.value, c, scope, type);
-        else if (c.word === 'between' && c.object.kind === 'value' && c.and?.kind === 'value')
-          r = this.within(it.value, { vtype: it.as, ...c.object }, c.and, type);
+        else if (c.word === 'between' && isValue(c.object) && c.and && isValue(c.and))
+          r = await this.within(it.value, c.object, c.and, scope, type, it.as);
         else if ((c.object.kind === 'value' || c.object.kind === 'list') && hasKind(c.object)) {
           r = listHolds(
             c.object,
@@ -1189,7 +1367,7 @@ export class Evaluator<N> {
           const by = c.is ? 'is' : c.word;
           const how = { ...typed, ...this.compareOpts(c.object, type) };
           const wants = await this.wants(by, c.object, scope);
-          r = listHolds(
+          r = this.objectHolds(
             c.object,
             wants.map((w) => this.answer(() => compare(by, it.value, w, how))),
           );
@@ -1206,6 +1384,22 @@ export class Evaluator<N> {
    * a count passes when all do. That `the X` is not there, or does not show, holds when no X does.
    */
   async check(asked: Operand, said: Claim, scope?: N): Promise<CheckResult<N>> {
+    // In a list, each that says how many of its own are meant is asked by itself (`no "Error" Text and no Warning`).
+    if (asked.kind === 'list' && asked.items.some((x) => isNoun(x) && quantityIn(x))) {
+      const each: CheckResult<N>[] = [];
+      for (const x of asked.items) each.push(await this.check(x, said, scope));
+      const because = each.find((r) => !r.pass && r.because)?.because;
+      return {
+        pass: listHolds(
+          asked,
+          each.map((r) => r.pass),
+        ),
+        members: each.length,
+        passed: each.filter((r) => r.pass).length,
+        held: each.flatMap((r) => r.held),
+        ...(because ? { because } : {}),
+      };
+    }
     // A claim only a thing answers is made of the element a reference names; that it is not there, or
     // does not show, of that very element.
     const about = asksThing(said)
@@ -1224,10 +1418,9 @@ export class Evaluator<N> {
     const claim = sv ? typedAs(given, sv) : given;
     // The subject's how-many word (quantity.ts): a wrapping word or a count. It is taken off before
     // the members are found, and then says how many of them must pass.
-    const how = subject.kind === 'thing' ? quantityIn(subject) : undefined;
-    const quant = how?.row.shape === 'wrap' ? (subject as Thing).quant : undefined;
-    const inner =
-      subject.kind === 'thing' && how ? { ...subject, quant: undefined, count: undefined } : subject;
+    const how = isNoun(subject) ? quantityIn(subject) : undefined;
+    const quant = how?.row.shape === 'wrap' ? (subject as Thing | FoundValue).quant : undefined;
+    const inner = isNoun(subject) && how ? { ...subject, quant: undefined, count: undefined } : subject;
     // A type word says how the thing is read where a value is compared. A state only elements have
     // (visible, checked), and `is the …`, are asked of the elements themselves:
     // `the Textbox label matching /Name|Email/ is visible`.
@@ -1285,7 +1478,7 @@ export class Evaluator<N> {
       const onNone = this.opts.emptyEvery ?? 'fail';
       empty = onNone;
       pass = onNone !== 'fail';
-      if (onNone === 'warn') this.warn(`every ${(subject as Thing).type ?? 'element'}: none was found`);
+      if (onNone === 'warn') this.warn(`every ${nounName(subject as Thing | FoundValue)}: none was found`);
     } else {
       pass = tally(passed);
       // A check stops only where what cannot be compared would decide it.
@@ -1308,27 +1501,32 @@ export class Evaluator<N> {
 
   /**
    * What an action acts on: every and any act on each member; on an empty set every
-   * fails (the setting), any does nothing; no acts on nothing (the "no action" label).
+   * fails (the setting), any does nothing; no acts on nothing (the "no action" label). `asked`: as for `set`.
    */
-  async targets(given: Operand, scope?: N): Promise<{ items: Item<N>[]; noAction?: 'no' | 'empty' }> {
+  async targets(
+    given: Operand,
+    scope?: N,
+    asked = false,
+  ): Promise<{ items: Item<N>[]; noAction?: 'no' | 'empty' }> {
     const o = await this.thingOf(given);
-    const quant = o.kind === 'thing' ? o.quant : undefined;
+    const quant = isNoun(o) ? o.quant : undefined;
     const own = quant ? this.quantifier(quant, o.kind === 'thing' ? o.type : undefined) : undefined;
     if (own?.act) {
-      const inner = o.kind === 'thing' ? { ...o, quant: undefined } : o;
-      const items = own.act(await this.set(inner, scope));
+      const inner = isNoun(o) ? { ...o, quant: undefined } : o;
+      const items = own.act(await this.set(inner, scope, asked));
       return items.length ? { items } : { items, noAction: quant === 'no' ? 'no' : 'empty' };
     }
     // The how-many word says what an action takes (quantity.ts): how many there must be at least,
     // how many are taken at most, in page order. A loop takes the same (for 3 Buttons).
-    const how = o.kind === 'thing' ? quantityIn(o) : undefined;
+    const how = isNoun(o) ? quantityIn(o) : undefined;
     if (!how) {
-      const items = this.meant(o, await this.set(o, scope));
+      const items = this.meant(o, await this.set(o, scope, asked));
       // Of a group joined by `or`, the first that is as said.
       const one = o.kind === 'thing' && !!o.among && !eachNamed(o);
       return { items: one ? items.slice(0, 1) : items };
     }
-    const th = o as Thing;
+    const th = o as Thing | FoundValue;
+    const name = nounName(th);
     // A word the table does not offer where a word acts (some): "at least one of them" names none.
     if (!how.row.act)
       throw new PbError('E_INPUT', `"${how.row.word}" does not say which to act on`, {
@@ -1337,12 +1535,12 @@ export class Evaluator<N> {
     const want = this.countNumber(how.n);
     const take = howManyTaken(how, want);
     if (take.none) return { items: [], noAction: 'no' };
-    const items = await this.set({ ...th, quant: undefined, count: undefined }, scope);
+    const items = await this.set({ ...th, quant: undefined, count: undefined }, scope, asked);
     if (how.row.word === 'every') {
-      if (!items.length) this.emptyEvery(th);
+      if (!items.length) this.emptyEvery(name);
       return { items };
     }
-    const said = `${how.row.shape === 'count' ? `${how.row.word === 'exactly' ? '' : `${how.row.word} `}${want} ` : `${how.row.word} `}${th.type ?? 'element'}`;
+    const said = `${how.row.shape === 'count' ? `${how.row.word === 'exactly' ? '' : `${how.row.word} `}${want} ` : `${how.row.word} `}${name}`;
     if (items.length < take.atLeast)
       throw new PbError('E_NOT_FOUND', `${said}: ${items.length} found, and it needs ${take.atLeast}`, {
         possibleCause:

@@ -3,6 +3,7 @@
 // and in an app alike. In a test the name is that of the next step and of what is nested under it; on a
 // live session, where nothing is nested, it is there for the lines after it until it is given anew.
 import { data, runInScope, type Scope, scopeDefinition } from '../data/index.ts';
+import { isValue } from '../lexicon/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { referenceRoots, resolve } from '../template/index.ts';
@@ -32,7 +33,13 @@ export function givenDefinition(a: StepAction): () => unknown {
     });
   };
   // Found as a place is found: nothing is done to it. What the evaluator reads is not the `it` beside it.
-  finds.set(fn, { ...a, ...(a.lex ? { target: undefined } : {}), word: word('in'), define: undefined });
+  // A value that is made, found or read off a thing is read then, and kept under the name.
+  finds.set(
+    fn,
+    a.lex?.query && isValue(a.lex.query)
+      ? { word: word('save'), lex: a.lex, saveAs: d.name }
+      : { ...a, ...(a.lex ? { target: undefined } : {}), word: word('in'), define: undefined },
+  );
   return fn;
 }
 
@@ -57,7 +64,7 @@ export async function workOutGiven(
       if (!f || working.has(n)) break;
       working.add(n);
       try {
-        await runInScope(s, () => find({ ...f, nameAs: { name: n } }));
+        await runInScope(s, () => find(f.saveAs ? f : { ...f, nameAs: { name: n } }));
         recordEvent({ type: 'definition', name: n, worked: true });
       } finally {
         working.delete(n);

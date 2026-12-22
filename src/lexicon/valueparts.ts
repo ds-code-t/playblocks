@@ -63,6 +63,15 @@ export const VALUE_PARTS: ValuePart[] = [
     on: 'value',
   },
   {
+    id: 'plural',
+    about:
+      'what several of it are called in a step (`the last 2 case-ids in …`); with none, a step names one',
+    label: 'more than one is called',
+    kind: 'text',
+    key: 'plural',
+    on: 'value',
+  },
+  {
     id: 'reads',
     about:
       'writings it reads: { writing: what it becomes }, each checked when the type is loaded or saved (with no generator, it makes one up from these)',

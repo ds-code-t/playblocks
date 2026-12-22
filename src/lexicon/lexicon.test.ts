@@ -727,17 +727,8 @@ describe('values, value types and relations', () => {
   test('count and matches', async () => {
     assert.deepEqual(await find(page, `Cells' count`), [2]);
     assert.deepEqual(await find(page, `(the Cells containing "5")'s count`), [1]);
-    // `matches in` has no wording yet: the trees are written out.
-    const digits = (first?: true): Operand => ({
-      kind: 'of',
-      vtype: 'matches',
-      article: 'the',
-      extra: { kind: 'value', quote: 'regex', text: '\\d' },
-      inside: V('order 123'),
-      ...(first ? { first } : {}),
-    });
-    assert.deepEqual(await find(page, digits()), ['1', '2', '3']);
-    assert.deepEqual(await find(page, digits(true)), ['1']);
+    assert.deepEqual(await find(page, 'every /\\d/ Match in "order 123"'), ['1', '2', '3']);
+    assert.deepEqual(await find(page, 'the first /\\d/ Match in "order 123"'), ['1']);
     assert.equal((await check(page, `Cells' count equals 2`)).pass, true);
     assert.equal((await check(page, 'the 2nd Cell number is greater than 6')).pass, true);
   });
@@ -876,7 +867,7 @@ test('a type after a filter`s value belongs to that value, and a thing is in a t
   });
   for (const line of [
     'save every Cell number in the "Orders" Table as "m"',
-    'save every email Match in the "Contact" Cell text as "m"',
+    'save every email in the "Contact" Cell text as "m"',
     'ensure the "Due" Text date is after the "Start" Text date',
   ])
     bindLine(line, engine);

@@ -502,14 +502,17 @@ function projectTypeWords(own: Set<string>, chain: string[] = []): (WordDef & { 
       ...(w.aliases ?? []).map((a) => a.text),
     ]),
   );
-  for (const k of valueTypeNames())
-    if (!spelled.has(k) && !own.has(k) && !out.some((t) => t.key === k) && valueTypeDef(k, chain)?.from)
+  for (const k of valueTypeNames()) {
+    const def = valueTypeDef(k, chain);
+    if (!spelled.has(k) && !own.has(k) && !out.some((t) => t.key === k) && def?.from)
       out.push({
         key: k,
         kind: 'valuetype',
+        ...(def.plural ? { forms: { many: def.plural } } : {}),
         carries: valueTypeTags(k, chain),
         has: kindsOf(valueMembers(k, chain)),
       });
+  }
   return out;
 }
 

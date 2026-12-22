@@ -16,6 +16,8 @@ export interface Value {
   kind: 'value';
   /** The text inside its delimiters. */
   text: string;
+  /** What stands after a pattern's closing slash (`/abc/i`). */
+  flags?: string;
   /**
    * double: a string; single: a value in single quotes, as it is written; number: a plain number;
    * template: {{x}}; regex: /.../;
@@ -111,7 +113,7 @@ export interface Thing {
    */
   words?: string;
   /**
-   * Found by a named selector from the project's selectors file rather than by its type (under
+   * FoundValue by a named selector from the project's selectors file rather than by its type (under
    * the hood): `the @ui.nameBox`, written `@ui.nameBox` here. A query written in the step went
    *: a query belongs in a type's definition.
    */
@@ -148,17 +150,37 @@ export interface PartFilter {
   not?: boolean;
 }
 
-/** What is read off what is inside: a member (`memberRead`) or a value type, or the matches of a pattern in it. */
+/** What is read off what is inside: a member (`memberRead`) or a value type. */
 interface OfWrapper {
   kind: 'of';
   vtype: string;
-  /** `the /x/ match in …`: the first match only. */
-  first?: true;
-  /** The article as typed. */
-  article?: string;
-  /** An extra input (the pattern of `matches of`). */
-  extra?: Value;
   inside: Operand;
+}
+
+/**
+ * What is found in a text: the values of a kind written in it (`every zip-code in "{{address}}"`), or
+ * what a pattern or a text matches (`the first /R-\d+/ Match in …`). How many of them, and which, is
+ * said as it is of things.
+ */
+export interface FoundValue
+  extends Pick<Thing, 'quant' | 'nth' | 'position' | 'count' | 'plural' | 'article'> {
+  kind: 'found';
+  /** What is looked for: a kind of value (`quote: 'kind'`), a pattern, or a text. */
+  what: Value;
+  /** The text it is looked for in: a value, or what a thing shows. */
+  inside: Operand;
+  /** What is said of each one found (`every number in "{{t}}" that is greater than 9`). */
+  that?: Claim;
+}
+
+/**
+ * A value with amounts added to it and taken from it, left to right (`"{{shipped}}" date plus 3 days
+ * minus 2 hours`): it is of its left side's kind.
+ */
+export interface Sum extends Pick<Value, 'modifier' | 'margin' | 'about'> {
+  kind: 'sum';
+  of: Operand;
+  adds: { by: Operand; minus?: true }[];
 }
 
 interface ItRef {
@@ -175,7 +197,7 @@ interface Words {
   text: string;
 }
 
-export type Operand = Thing | Value | ValueList | OfWrapper | ItRef | Words;
+export type Operand = Thing | FoundValue | Value | Sum | ValueList | OfWrapper | ItRef | Words;
 
 export type Claim =
   | { kind: 'exists'; not?: boolean }
@@ -205,20 +227,22 @@ export interface Check {
   popped?: 'filter' | 'exists';
 }
 
+/** Is the operand a value, however it is come by, and no thing on a page? */
+export const isValue = (o: Operand): boolean =>
+  o.kind === 'thing' ? !!o.vtype : ['value', 'sum', 'found', 'of'].includes(o.kind);
+
 /**
  * Does the operand mean one thing (`the Cell`, `a Cell`)? A singular with no word that says how many,
  * and no place that says which.
  */
-export const meansOne = (o: Operand): o is Thing =>
-  o.kind === 'thing' &&
+export const meansOne = (o: Operand): o is Thing | FoundValue =>
+  (o.kind === 'thing' || o.kind === 'found') &&
   !o.quant &&
   !o.count &&
   !o.plural &&
   !o.nth &&
   !o.position &&
-  o.pick === undefined &&
-  !o.among &&
-  !isCount(o.vtype);
+  (o.kind === 'found' || (o.pick === undefined && !o.among && !isCount(o.vtype)));
 
 /** A thing taken from what is named already, all of which it means: each of `them`, or, of a group joined by `or`, one. */
 export const eachNamed = (o: Operand): boolean =>
@@ -233,8 +257,13 @@ export function isPlural(o: Operand): boolean {
     if (o.among && !o.count) return !isCount(o.vtype) && isPlural(o.among);
     return !isCount(o.vtype) && (!!o.plural || (o.count !== undefined && o.count.n !== 1));
   }
+  if (o.kind === 'found') {
+    if (o.quant) return quantityOf(o.quant)?.noun === 'many';
+    return !!o.plural || (o.count !== undefined && o.count.n !== 1);
+  }
   if (o.kind === 'list') return o.by === 'and';
   // What is read off several is several (`the Rows' prices`), but for how many there are.
-  if (o.kind === 'of' && o.vtype !== 'matches') return !isCount(o.vtype) && isPlural(o.inside);
+  if (o.kind === 'of') return !isCount(o.vtype) && isPlural(o.inside);
+  if (o.kind === 'sum') return isPlural(o.of);
   return o.kind === 'it' && o.word === 'them';
 }

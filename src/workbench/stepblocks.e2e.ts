@@ -203,4 +203,12 @@ test('Workbench blocks: if it fails, the log container, true when, tables, get, 
     ['to the test', 'to the test'],
   );
   assert.equal(await save(page, dir), text);
+
+  // A pattern written in a step is handed to a new value type as the way it is written.
+  await run(page, menu('pb_pattern_add', `${phrases}.find((x) => /^save every/.test(x.sentence_()))`));
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#def-title')?.textContent === 'New value type' &&
+      [...document.querySelectorAll('.blocklyText')].some((x) => x.textContent === 'R-(\\d+)'),
+  );
 });

@@ -762,7 +762,7 @@ interface Items {
 
 /** The members of a set of elements or of data, or undefined when the description is not one. */
 async function lexItems(q: LexOperand, ctxIn?: RunCtx): Promise<Items | undefined> {
-  if (q.kind !== 'thing') return undefined;
+  if (q.kind !== 'thing' && q.kind !== 'found') return undefined;
   const ctx = ctxIn ?? (await newCtx({}, info()));
   const found = await lexMembers(q, lexEvaluator(ctx));
   // Data elements go through as their values: `for every Data Row in {{orders}}:`.
@@ -1856,7 +1856,14 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
   if (names.length)
     await workOutGiven(names, (x) => {
       // Looked for where the line starts, whatever place the phrase that names it is in.
-      const from: RunCtx = { ...ctx, root: undefined, prev: undefined, appAt: undefined, at: {} };
+      const from: RunCtx = {
+        ...ctx,
+        root: undefined,
+        prev: undefined,
+        appAt: undefined,
+        at: {},
+        caller: data.scope,
+      };
       useInside(from);
       return runActions([x], from);
     });
@@ -2343,7 +2350,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       return;
     }
     const { query } = comparedWhereKept(a, ctx).lex ?? {};
-    const set = query?.kind === 'thing' ? query : undefined;
+    const set = query?.kind === 'thing' || query?.kind === 'found' ? query : undefined;
     await forEachItem(
       set ?? e.what,
       { need: e.need, context: e.context || !!e.as, shown: e.what },
@@ -2383,11 +2390,12 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     if (!next.dialog || a.dialog || runsInApp(a, ctx)) return false;
     await pageForActor(next.actor ? next : a, ctx);
     const { session } = there;
-    if (session)
-      session.armed = {
-        action: next.dialog,
-        text: next.value !== undefined ? writtenText(next) : undefined,
-      };
+    if (session) {
+      const answer = () => (next.value === undefined ? undefined : writtenText(next));
+      const asking = askingOn(next, ctx.gave, () => lexOn(next, there));
+      const text = asksValues(next) ? await withValues(next, asking, async () => answer()) : answer();
+      session.armed = { action: next.dialog, text };
+    }
     return true;
   },
   async gesture(group, ctx) {

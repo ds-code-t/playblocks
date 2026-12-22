@@ -37,9 +37,17 @@ export type SaidOf =
   /**
    * A value: its value type when one is named, its writing when it is written out, the member it is
    * and what has that (`the "Email" Textbox's label`; nothing said: the one type it is of when it
-   * stands alone), and the thing it is read off (`owner`).
+   * stands alone), and the thing it is read off (`owner`). `several`: the noun names several of them.
    */
-  | { is: 'value'; type?: string; written?: string; member?: string; holder?: SaidOf; owner?: SaidOf }
+  | {
+      is: 'value';
+      type?: string;
+      written?: string;
+      member?: string;
+      holder?: SaidOf;
+      owner?: SaidOf;
+      several?: true;
+    }
   /** What fills a slot: something of one of its kinds. */
   | { is: 'slot'; slot: Slot }
   /** A word (an adverb's verb). */
@@ -122,8 +130,12 @@ function membersOf(engine: Engine, of: SaidOf | undefined): Record<string, strin
     // What it reads is told only when the step runs (its value, a raw text).
     if (w.tags?.some((t) => defs.tags?.[t]?.open)) return undefined;
   }
-  return out;
+  // Several values together are a list, and have what a list has: how many they are.
+  return said.several ? { ...membersOf(engine, { is: 'value', type: LIST }), ...out } : out;
 }
+
+/** The value type of keys, values and lists. */
+const LIST = 'structure';
 
 /** The value type a value is said to be: the one named, or its member's kind; undefined for any value at all. */
 function kindSaid(engine: Engine, said: SaidOf): string | undefined {
@@ -272,8 +284,11 @@ export function saidOf(r: unknown): SaidOf[] {
       return [lastRead({ is: 'value', member: String(r.member), holder: { is: 'unknown' } }, r.parts ?? [])];
     case 'noun.member':
       return [{ is: 'value', member: String(r.member) }];
-    case 'noun.value':
-      return typeof r.type === 'string' ? [{ is: 'value', type: r.type }] : [{ is: 'unknown' }];
+    case 'noun.value': {
+      if (typeof r.type !== 'string') return [{ is: 'unknown' }];
+      const one = r.is === base(r) && (r.det === 'the' || r.det === 'a');
+      return [{ is: 'value', type: r.type, ...(one ? {} : { several: true as const }) }];
+    }
     case 'noun.group':
       return saidOf(r.group);
     case 'noun.of':
@@ -281,6 +296,9 @@ export function saidOf(r: unknown): SaidOf[] {
     case 'lit.within':
     case 'lit.about':
       return saidOf(r.value);
+    // A sum is of the kind of its left side, and is no part of the thing that is read off.
+    case 'sum':
+      return saidOf(r.of).map((x) => (x.is === 'value' ? { ...x, owner: undefined } : x));
     default:
       return [{ is: 'unknown' }];
   }
@@ -678,12 +696,46 @@ function misplaced(engine: Engine, reading: Reading | Reading[]): Misfit[] {
 }
 
 /**
+ * What is looked for in a text and is nothing that is found in one: a kind of value in front of a Match
+ * (a kind is looked for by its own name), and a thing where a verb takes what it finds in a value.
+ */
+function neverSought(reading: Reading | Reading[]): Misfit[] {
+  const out: Misfit[] = [];
+  const no = (n: N, word: string, kind: string, of: string, message: string): void =>
+    void out.push({ at: n.at, word, kind, tag: '', of, message });
+  const visit = (n: unknown): void => {
+    if (Array.isArray(n)) for (const x of n) visit(x);
+    if (!isNode(n)) return;
+    if (n.type === 'Match' && typeof n.kind === 'string')
+      no(
+        n,
+        n.kind,
+        'valuetype',
+        'the Match type',
+        `a kind of value is looked for by its own name, with no Match after it (every ${n.kind} in …)`,
+      );
+    const sought = base(n) === 'sought' ? n.what : undefined;
+    if (isNode(sought) && base(sought) === 'noun.thing' && sought.type !== 'Match')
+      no(
+        sought,
+        String(sought.type),
+        'type',
+        `the ${sought.type} type`,
+        `what is replaced is found in a value: a kind of value (every date in …), or a Match of a pattern or a text (every "Save" Match in …), never ${withArticle(String(sought.type))}`,
+      );
+    for (const [k, v] of Object.entries(n)) if (k !== 'is' && k !== 'at') visit(v);
+  };
+  visit(reading);
+  return out;
+}
+
+/**
  * Every word of a reading that does not fit what it is said of, in the order written. An empty list
  * is the grammar's yes: nothing here is refused later.
  */
 export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] {
   const { defs } = engine;
-  const out: Misfit[] = misplaced(engine, reading);
+  const out: Misfit[] = [...misplaced(engine, reading), ...neverSought(reading)];
   for (const q of asked(engine, reading)) {
     const { at, kind, key, of, holds, adverb, bare, right } = q;
     const word = wordOf(defs, kind, key);

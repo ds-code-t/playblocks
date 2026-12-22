@@ -89,7 +89,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `List Item` | One item of a list. | `ensure the 3rd List Item contains "Eggs"` | src/element-types/catalog.ts |
 | `Listbox` | A list of options shown open, one or several chosen. | `select "Large" from the "Size" Listbox` | src/element-types/catalog.ts |
 | `Loading` | What the page shows while it is busy: a spinner, a busy mark, a progress bar. | `wait for the Loading` | src/element-types/catalog.ts |
-| `Match` | What a pattern or a value type finds in a text. | `for every date Match in "{{email}}":` | src/backbone/definitions.ts |
+| `Match` | What a pattern or a text matches in a text; a kind of value is found by its own name. | `for every /R-\d+/ Match in "{{email}}":` | src/backbone/definitions.ts |
 | `Maximize Button` | The button that makes a window as big as the screen. | `click the Maximize Button` | src/element-types/catalog.ts |
 | `Menu` | A list of commands that opens from a button or sits in a bar. | `in the "File" Menu, click the "Open" Menu Item` | src/element-types/catalog.ts |
 | `Menu Item` | One choice in a menu. | `click the "Rename" Menu Item` | src/element-types/catalog.ts |

@@ -29,7 +29,7 @@ test('checkout', async ({ page }) => {
 test('approval', async () => {
   await pb('User "Alice" logs in to the "Shop" App');                                     // data/users, data/apps
   await pb('User "Alice" clicks every "Approve" Button');
-  await pb('in the "Orders" Table, ensure the number of Rows is at least 2');
+  await pb(`in the "Orders" Table, ensure the Rows' count is at least 2`);
   await pb('click the "Delete" Button that is enabled');                                // states narrow what is found
   await pb(`ensure the "Email" Textbox's error is "is required"`);                     // markers next to a field
   await pb('click the last "Open" Button in the 2nd Section');                           // Sections, Rows, items

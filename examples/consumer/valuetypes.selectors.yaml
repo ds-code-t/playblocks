@@ -2,6 +2,7 @@
 valueTypes:
   case-id:
     about: A case's number as the letters write it.
+    plural: case-ids
     writings:
       - 'Case (?<office>\d+)-(?<number>\d+)'
     members:

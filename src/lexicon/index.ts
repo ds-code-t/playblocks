@@ -9,14 +9,16 @@ export type {
   Claim,
   CountWord,
   Filter,
+  FoundValue,
   Operand,
   PartFilter,
   Position,
+  Sum,
   Thing,
   Value,
   ValueList,
 } from './tree.ts';
-export { eachNamed, isCount, isPlural } from './tree.ts';
+export { eachNamed, isCount, isPlural, isValue } from './tree.ts';
 export { asKind, cameSaid, fillsSlot, notFilled, type OfKind, type Slot } from './slot.ts';
 export {
   coreOverrides,
@@ -37,13 +39,16 @@ export {
   type Adapter,
   Evaluator,
   everyNth,
+  foundName,
   foundNothing,
+  isNotThere,
   listHolds,
   pickPosition,
   severalFit,
   thingIsNoValue,
 } from './evaluate.ts';
-export { plus } from './adding.ts';
+export { notAdded, plus } from './adding.ts';
+export { neverFound } from './finding.ts';
 export { compare, comparesValues, kindsHeld, ORDER_WORDS } from './compare.ts';
 export { asksThing, isKindOfValue, placesThing, referencesToThings } from './stands.ts';
 export { countWordOf } from './quantity.ts';

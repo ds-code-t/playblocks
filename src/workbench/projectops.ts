@@ -506,6 +506,7 @@ export const valueTypesList = defineOp({
           writings: (d.writings ?? []).map(String),
           ...(d.of ? { of: d.of } : {}),
           ...(d.about ? { about: d.about } : {}),
+          ...(d.plural ? { plural: d.plural } : {}),
           ...(d.members
             ? { members: Object.fromEntries(Object.entries(d.members).map(([k, m]) => [k, m.kind])) }
             : {}),
@@ -563,8 +564,8 @@ export const valueTypesTry = defineOp({
       return {
         whole: !why,
         ...(why ? { why: why.message } : {}),
-        found: kept.map((v) => ({ value: v, members: membersOf(v, i.name) })),
-        dropped,
+        found: kept.map(({ text }) => ({ value: text, members: membersOf(text, i.name) })),
+        dropped: dropped.map(({ text }) => text),
       };
     });
   },

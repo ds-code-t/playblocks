@@ -4,7 +4,13 @@
 // It fails softly where the mode word's meaning says so.
 import { runNames } from '../data/index.ts';
 import { type Description, categoryWord, seeksUnseen } from '../element-types/index.ts';
-import { compare as compareValues, isNotComparable, listHolds, severalFit } from '../lexicon/index.ts';
+import {
+  compare as compareValues,
+  isNotComparable,
+  listHolds,
+  severalFit,
+  TypedValue,
+} from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { HOOD_NAME } from '../snapshot/index.ts';
 import { forUse } from '../template/index.ts';
@@ -221,10 +227,12 @@ function comparedBy(a: StepAction): string | undefined {
 
 /** Two values compared (`"{{total}}" is greater than 5`), or one with a list of them. */
 function compare(a: StepAction, k: DoKit, given?: { value: unknown }): void {
-  const left = forUse(given ? given.value : k.value(a.subject ?? ''));
-  const right = forUse(k.value(a.value ?? ''));
+  // One kept with its kind is compared by it (`ensure {{due}} is "Dec 4, 2026"`).
+  const side = (v: unknown): unknown => (v instanceof TypedValue ? v : forUse(v));
+  const left = side(given ? given.value : k.value(a.subject ?? ''));
+  const right = side(k.value(a.value ?? ''));
   // A list of values (5 is greater than (6, 5, or 4)): each compared, joined by and or or.
-  const rights = a.valueList ? a.valueList.values.map((x) => forUse(k.value(x))) : [right];
+  const rights = a.valueList ? a.valueList.values.map((x) => side(k.value(x))) : [right];
   let because: (() => string) | undefined;
   const each = rights.map((r) =>
     compareValues(a.op ?? 'is', written(a, 'subject', left), written(a, 'value', r), {

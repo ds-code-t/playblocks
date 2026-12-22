@@ -260,10 +260,7 @@ test("`save` is a verb like any other: the name is the step's own `as`, and may 
   );
   // The same `as` as after any other step (with or without `save`).
   assert.match(reading('click the Row as "r"'), /\) naming=naming\(name="r"\)\)$/);
-  assert.match(
-    reading('save every phone Match in the Address as "phones"'),
-    /naming=naming\(name="phones"\)/,
-  );
+  assert.match(reading('save every phone in the Address as "phones"'), /naming=naming\(name="phones"\)/);
   assert.match(reading('save "abc"'), /action\.do\(word=save obj="abc"\)/);
   // What is saved is written: `it`, not nothing.
   refused('save as "total"');

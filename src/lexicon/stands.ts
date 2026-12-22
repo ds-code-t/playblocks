@@ -63,7 +63,11 @@ export function referencesToThings(line: {
       if (asThing && o.quote === 'template' && !o.vtype) out.push(o);
     } else if (o?.kind === 'list') for (const x of o.items) operand(x, asThing);
     else if (o?.kind === 'of') operand(o.inside, false);
-    else if (o?.kind === 'thing') {
+    else if (o?.kind === 'sum') for (const x of [o.of, ...o.adds.map((a) => a.by)]) operand(x, false);
+    else if (o?.kind === 'found') {
+      operand(o.inside, false);
+      if (o.that) said(o.that, false);
+    } else if (o?.kind === 'thing') {
       for (const f of o.filters) said(f, true);
       if (o.test) said(o.test, false);
     }

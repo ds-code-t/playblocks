@@ -691,7 +691,7 @@ const WHAT_PART: Record<string, string> = {
 };
 
 /**
- * A file's value types: valueTypes: { order-id: { writings, members, of, about, reads, refuses,
+ * A file's value types: valueTypes: { order-id: { writings, members, of, about, plural, reads, refuses,
  * currency, tolerance, near, step, unit, units } }. A file in a profile folder gives that profile's
  * own (profiles/default: the project's). What a file can say is data, and nothing else is taken: a
  * spelling of a type is a variant of it, read by its parent (a money sign's variant says which
@@ -741,6 +741,8 @@ export function valueTypeFromFile(file: string, name: string, d: unknown): Value
         `near is { ${subs.join(', ')} } (what "about" allows: a fraction of the value, and at least by)`,
       );
   }
+  if (out.plural !== undefined && !/^[a-z][\w-]*$/.test(String(out.plural)))
+    throw bad('plural is one word in lowercase (case-ids), as its name is');
   if (out.currency !== undefined && (typeof out.currency !== 'string' || !/^[A-Z]{3}$/.test(out.currency)))
     throw bad('currency is a three-letter currency code (USD, CAD …): the currency a sign stands for');
   const made = Object.keys((out.reads as object | undefined) ?? {});
@@ -782,7 +784,9 @@ async function defineValueTypesFrom(
   const chain = profile && profile !== 'default' ? chainTo(root, profile) : undefined;
   const engine = chain ? stepEngine(root, chain) : stepEngine(root);
   const define = (name: string, d: unknown) => {
-    const clash = engine.compiled.forms.find((f) => f.text === name.toLowerCase() && f.kind !== 'valuetype');
+    const { plural } = (d ?? {}) as { plural?: unknown };
+    const spelt = [name, ...(typeof plural === 'string' ? [plural] : [])].map((x) => x.toLowerCase());
+    const clash = engine.compiled.forms.find((f) => spelt.includes(f.text) && f.kind !== 'valuetype');
     if (clash)
       throw new PbError(
         'E_CONFIG',

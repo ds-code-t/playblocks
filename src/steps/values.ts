@@ -1,8 +1,8 @@
-// The doers of values: `save`, `insert` and `set` of a name keep a value; `get` reads one and keeps
-// nothing; `log` and its levels write a line; `return` gives a value back; `forget` lets saved values
-// go; `track` notes a business entity. Each is done the same way on a
+// The doers of values: `save`, `insert` and `set` of a name keep a value, and `replace` the new one it
+// makes; `get` reads one and keeps nothing; `log` and its levels write a line; `return` gives a value back;
+// `forget` lets saved values go; `track` notes a business entity. Each is done the same way on a
 // page and on a driver; where a value is kept, and how it is read, is the kit's.
-import { standsFor, textOf, valuesIn } from '../lexicon/index.ts';
+import { standsFor, textOf } from '../lexicon/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { NamedElement, thingKept } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
@@ -48,7 +48,7 @@ async function valueRead(a: StepAction, k: DoKit): Promise<unknown> {
 }
 
 /** Keep a value by the phrase's saving rules. */
-for (const w of ['save', 'insert'])
+for (const w of ['save', 'insert', 'replace'])
   defineDoer(w, async (a, k) => {
     const v = await valueRead(a, k);
     // A key is kept as the name it is; what the phrase gives stays a key, which `it` passes over.
@@ -58,35 +58,11 @@ for (const w of ['save', 'insert'])
 // A get keeps nothing: what it read is what the phrase gives, and its `as` names that for the line.
 defineDoer('get', valueRead);
 
-/** Every text leaf in a value, wherever it is nested (a value that is not text becomes text). */
-function leaves(given: unknown, out: string[] = []): string[] {
-  const v = standsFor(given);
-  if (v === null || v === undefined) return out;
-  if (Array.isArray(v)) for (const x of v) leaves(x, out);
-  else if (typeof v === 'object') for (const x of Object.values(v)) leaves(x, out);
-  else out.push(String(v));
-  return out;
-}
-
-/**
- * Every match of a pattern or of a value type in a text, in data or in what elements say, or what a query
- * finds in data, as one flat list. It is given no way to keep anything.
- */
-export async function collect(a: StepAction, k: Pick<DoKit, 'value' | 'it' | 'surface'>): Promise<unknown[]> {
-  const { item, from } = a.get!;
-  const source = from?.target
-    ? await thingOf({ ...a, target: from.target }, k)
-    : from?.value === undefined
-      ? k.it()
-      : k.value(from.value);
-  if ('query' in item) {
-    const r = runQuery(item.query, source as Record<string, unknown>);
-    return r === undefined ? [] : Array.isArray(r) ? r : [r];
-  }
-  if ('type' in item) return leaves(source).flatMap((t) => valuesIn(t, item.type));
-  // One capturing group gives that group; otherwise the whole match.
-  const re = new RegExp(item.pattern, 'g');
-  return leaves(source).flatMap((t) => [...t.matchAll(re)].map((m) => (m.length === 2 ? m[1] : m[0])));
+/** What a query finds in data, as one flat list. It is given no way to keep anything. */
+export async function collect(a: StepAction, k: Pick<DoKit, 'value' | 'it'>): Promise<unknown[]> {
+  const { query, from } = a.get!;
+  const r = runQuery(query, (from === undefined ? k.it() : k.value(from)) as Record<string, unknown>);
+  return r === undefined ? [] : Array.isArray(r) ? r : [r];
 }
 
 // A line in the run log; at the error level it also fails the step with its message.

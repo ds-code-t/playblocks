@@ -355,6 +355,8 @@ export function useHandingOn(h: HandingOn): void {
 }
 /** Whether a value holds a secret: a failure never shows it. */
 export const holdsSecret = (v: unknown): boolean => handing.masked(v);
+/** What is made of a value: of a secret, a secret too. `make` is given it with nothing put round it. */
+export const asSecretAs = (v: unknown, make: (bare: unknown) => unknown): unknown => handing.through(v, make);
 /** A value without what `mask` or `raw` put round it, for a comparison. */
 export const handedOff = (v: unknown): unknown => handing.off(v);
 
@@ -486,27 +488,37 @@ export function writtenAs(text: string): string[] {
   });
 }
 
-/**
- * Every value of a type in a text, in order, as written: its own writings (its parent's when it has
- * none) are looked for as one, the longest first where two start together, and what reads is kept.
- */
-export function valuesIn(text: string, name: string): string[] {
-  return lookIn(text, name).kept;
+/** A piece of a text: where it stands, and its words. */
+export interface Span {
+  at: number;
+  end: number;
+  text: string;
 }
 
-/** The values of a type in a text, and what is only written like one. */
-export function lookIn(text: string, name: string): { kept: string[]; dropped: string[] } {
+/** Every value of a type in a text, in order, as written. */
+export const valuesIn = (text: string, name: string): string[] => lookIn(text, name).kept.map((s) => s.text);
+
+/**
+ * The values of a type in a text, in order, and what is only written like one: its own writings (its
+ * parent's when it has none) are looked for as one, the longest first where two start together, and what
+ * reads is kept.
+ */
+export function lookIn(text: string, name: string): { kept: Span[]; dropped: Span[] } {
   const line = lineOf(name);
   if (!line.length) throw new PbError('E_INPUT', `no value type "${name}"`);
   const by = line.find((d) => d.writings);
   const spans = (by ? patternsOf(by) : [])
     .flatMap((p) =>
-      [...text.matchAll(p.find)].map((m) => ({ at: m.index, end: m.index + m[0].length, text: m[0].trim() })),
+      [...text.matchAll(p.find)].map((m): Span => {
+        const own = m[0].trim();
+        const at = m.index + m[0].indexOf(own);
+        return { at, end: at + own.length, text: own };
+      }),
     )
     .filter((s) => s.text)
     .sort((a, b) => a.at - b.at || b.end - a.end);
-  const kept: { at: number; end: number; text: string }[] = [];
-  const dropped: typeof kept = [];
+  const kept: Span[] = [];
+  const dropped: Span[] = [];
   for (const s of spans) {
     if (kept.some((k) => s.at < k.end && k.at < s.end)) continue;
     const r = readValue(s.text, name);
@@ -515,7 +527,7 @@ export function lookIn(text: string, name: string): { kept: string[]; dropped: s
   const apart = dropped.filter(
     (s, i) => ![...kept, ...dropped.slice(0, i)].some((k) => s.at < k.end && k.at < s.end),
   );
-  return { kept: kept.map((s) => s.text), dropped: apart.map((s) => s.text) };
+  return { kept, dropped: apart };
 }
 
 /** A value's members, by name; one it does not have is left out. */

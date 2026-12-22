@@ -217,7 +217,7 @@ export const KINDS: KindDef[] = [
     about: 'a kind of value: says what a value is, or converts what stands before it',
     roles: [
       { id: 'one', what: 'everywhere', make: 'key' },
-      { id: 'many', what: 'after a number above 1', optional: true },
+      { id: 'many', what: 'several', optional: true },
     ],
   },
   {
@@ -530,7 +530,7 @@ export const TEMPLATES: TemplateDef[] = [
     adverbOn: 'action',
     makes: 'Action',
     boundTo: 'verb',
-    choices: { A: ACT, B: ACT.slice(0, 4) },
+    choices: { A: [...ACT, 'Sought'], B: [...ACT.slice(0, 4), 'Anew'] },
     pattern: 'Adverb? <base>~Phrase {A/s} <link> {B/s} | Adverb? <s>~Phrase {A/s} <link> {B/s}',
     about: 'A verb with two slots and its own fixed word between them.',
     example: 'enter "Dan" into the "Name" Textbox',
@@ -577,6 +577,31 @@ export const TEMPLATES: TemplateDef[] = [
       'Adverb? <base>~Phrase {A/s} <link> {B/s} {O:options} | Adverb? <s>~Phrase {A/s} <link> {B/s} {O:options}',
     about: "A verb with two slots, and options of the verb's own kind after the second.",
     example: 'track "{{orderId}}" under "order" that was created',
+  },
+  {
+    id: 'sought',
+    makes: 'Soughts',
+    pattern: "ActNounV:what 'in' Whole:in | ActNounT:what 'in' Whole:in",
+    about:
+      'What a verb takes out of a value: a kind of value, or what a pattern or a text matches, and the value it is found in.',
+    example: 'replace the first "a" Match in "{{note}}" with "b"',
+  },
+  {
+    id: 'anew',
+    makes: 'Anews',
+    pass: true,
+    pattern: 'Value | ValueType',
+    about: 'What stands in the place of what is found: a value, or the kind of value each one is read as.',
+    example: 'replace every date in "{{note}}" with iso-date as "sorted"',
+  },
+  {
+    id: 'whole',
+    makes: 'Whole',
+    pass: true,
+    pattern: 'Lit0 | Ref | ActNounP | Group | BackValue',
+    about:
+      'The value something is looked for in: written, stored, read off a thing, or what the phrase before gave, never the thing itself.',
+    example: 'replace every date in the "Notes" Textarea text with "soon"',
   },
   {
     id: 'saveopts',
@@ -830,7 +855,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'same.noun',
     makes: 'SameN',
     pass: true,
-    pattern: 'Group | Pronoun | NounOf | NounA',
+    pattern: 'Group | Pronoun | NounOf | NounA | NounAP',
     about: 'A noun a thing can be said to be.',
     example: 'ensure the Active Element is the "Email" Textbox',
   },
@@ -838,7 +863,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'same.one',
     makes: 'Same1',
     pass: true,
-    pattern: 'SameN | Lit | Ref',
+    pattern: 'SameN | Lit | Ref | SameSum',
     about: 'What a thing can be said to be: one, bare.',
     example: 'ensure the "Total" Text is "$40"',
   },
@@ -862,9 +887,18 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'noun.a',
     makes: 'NounA',
     opens: true,
-    pattern: 'Article:det Core | Article:det Core Parts:parts | Article:det ValueType:type',
+    pattern:
+      'Article:det Core | Article:det Position? ValueType:type | [many] Article:det Position? ValueType.many:type',
     about: 'A noun with the plain how-many in front: the only kind `is` takes.',
     example: 'is the 2nd checked Row',
+  },
+  {
+    id: 'noun.a.part',
+    makes: 'NounAP',
+    opens: true,
+    pattern: 'Article:det Core Parts:parts',
+    about: 'What is read off a thing, after `is`: what its value is compared with.',
+    example: `is the 2nd Row's label`,
   },
   {
     id: 'states',
@@ -1151,7 +1185,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'value.one',
     makes: 'Value1',
     pass: true,
-    pattern: 'ValueN | Lit | Ref | NounW | BackValue',
+    pattern: 'ValueN | Lit | Ref | NounW | NounSum | BackValue',
     about: 'One value, bare.',
     example: 'enter "Ada" into the "Name" Textbox',
   },
@@ -1168,7 +1202,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: '@Any1',
     shapes: ['', 'Act'],
     pass: true,
-    pattern: '@AnyN | Lit | Ref | @NounW',
+    pattern: '@AnyN | Lit | Ref | @NounW | @NounSum',
     about: 'One thing or value, bare.',
     example: 'ensure "{{total}}" equals "$40"',
   },
@@ -1301,9 +1335,11 @@ export const TEMPLATES: TemplateDef[] = [
     makes: '@NounV',
     shapes: ['', 'Act'],
     opens: true,
-    pattern: '@Det:det ValueType:type | @Det:det ValueType.many:type | @Det:det Name ValueType:type',
-    about: 'A value named by its kind, with its name in front when it has one.',
-    example: 'a number',
+    pattern:
+      '@Det:det Position? ValueType:type | [many] @Det:det Position? ValueType.many:type | @Det:det Name ValueType:type',
+    about:
+      'A value named by its kind, with its name in front when it has one; with a place or several, those found in what follows `in`.',
+    example: 'save the first zip-code in "{{address}}" as "zip"',
   },
   {
     id: 'noun.window',
@@ -1484,15 +1520,15 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'lit',
     makes: 'Lit',
     pass: true,
-    pattern: 'Lit0',
-    about: 'A written value, as it is.',
+    pattern: 'Lit0 | LitSum',
+    about: 'A written value, as it is, or with an amount added to it.',
     example: 'ensure the "Total" Text equals "$40"',
   },
   {
     id: 'lit.within',
     makes: 'Lit',
     pattern:
-      "Lit0:value 'within' Lit0:by | Ref:value 'within' Lit0:by | Lit0:value 'within' SLOT:by | Ref:value 'within' SLOT:by",
+      "Lit0:value 'within' Lit0:by | Ref:value 'within' Lit0:by | LitSum:value 'within' Lit0:by | Lit0:value 'within' SLOT:by | Ref:value 'within' SLOT:by | LitSum:value 'within' SLOT:by",
     about:
       'A value with a margin: how far off what is compared with it may be. The margin stands right after the value.',
     example: 'equals 5 within 1',
@@ -1521,10 +1557,69 @@ export const TEMPLATES: TemplateDef[] = [
   {
     id: 'lit.about',
     makes: 'Lit',
-    pattern: "'about' Lit0:value | 'about' Ref:value",
+    pattern: "'about' Lit0:value | 'about' Ref:value | 'about' LitSum:value",
     about:
       'A value compared loosely by its kind: as near to it as the kind allows (5% of a number, five minutes of a time).',
     example: 'is about 10',
+  },
+  {
+    id: 'sum',
+    makes: '@Sum',
+    shapes: ['Lit', 'Noun', 'ActNoun', 'Same'],
+    pattern: '@Whole:of Adds:adds',
+    about:
+      'A value with amounts added to it and taken from it, left to right: written, stored or read off a thing, never the thing itself. What comes of it is of its kind.',
+    example: 'set "deadline" to "{{shipped}}" date plus 3 days',
+  },
+  {
+    id: 'sum.lit',
+    makes: 'LitWhole',
+    pass: true,
+    pattern: 'Lit0 | Ref',
+    about: 'What an amount is added to: a written or a stored value.',
+    example: 'ensure "{{shipped}}" date plus 3 days is before "{{due}}" date',
+  },
+  {
+    id: 'sum.noun',
+    makes: '@NounWhole',
+    shapes: ['', 'Act'],
+    pass: true,
+    pattern: '@NounP | Group | Pronoun',
+    about:
+      'What an amount is added to: what is read off a thing, what stands in parentheses, or what the phrase before gave.',
+    example: 'ensure the "Due" Cell date plus 3 days is after "{{today}}" date',
+  },
+  {
+    id: 'sum.same',
+    makes: 'SameWhole',
+    pass: true,
+    pattern: 'NounAP | Group',
+    about: 'The same, after `is`.',
+    example: 'ensure the "Due" Cell date is the "Start" Cell date plus 3 days',
+  },
+  {
+    id: 'adds',
+    makes: 'Adds',
+    seq: true,
+    pattern: 'Add | Adds Add',
+    about: 'What is added and taken away, in order.',
+    example: 'log "{{shipped}}" date plus 3 days minus 2 hours',
+  },
+  {
+    id: 'add',
+    makes: 'Add',
+    pattern: "[plus] 'plus' Amount:by | [minus] 'minus' Amount:by",
+    about: 'One amount added, or taken away.',
+    example: 'log "{{total}}" money minus 5 dollars',
+  },
+  {
+    id: 'amount',
+    makes: 'Amount',
+    pass: true,
+    pattern: 'Lit0 | Ref | NounP | Group | Pronoun',
+    about:
+      'What is added or taken away: a written or a stored value, what is read off a thing, what stands in parentheses, or what the phrase before gave.',
+    example: 'ensure the "Total" Cell money is the "Price" Cell money plus the "Tax" Cell money',
   },
   {
     id: 'ref',
@@ -1632,9 +1727,9 @@ const VALUE_WORDS: Record<string, Partial<WordDef>> = {
   resolve: { example: 'log "{{price}}" resolve' },
   unmask: { example: 'enter "{{token}}" unmask into the "Token" Textbox' },
 };
-/** The value types with a plural in use (`every email Match`, `the Rows' numbers`), by the usual rules. */
+/** The value types with a plural in use (`the last 2 emails in …`, `the Rows' numbers`), by the usual rules. */
 const COUNTED = new Set(
-  'number, integer, date, iso-date, minute-time, color-name, percentage, size, length, email, url, path, phone, address, loose-address, calendar-span'.split(
+  'number, integer, date, iso-date, minute-time, color-name, percentage, size, length, email, url, path, phone, address, loose-address, calendar-span, zip-code, uuid, color, duration'.split(
     ', ',
   ),
 );
@@ -2542,6 +2637,13 @@ export const WORDS: WordDef[] = [
     tags: ['quiet'],
     gives: { shape: 'what it read' },
   }),
+  verb('replace', [puts('Sought', 'with', 'Anew')], 'data', {
+    about:
+      'Makes a new value of one it looks in, with something else where it finds a kind of value, a pattern or a text. The value it looks in is not changed, and neither is the page.',
+    example: 'replace every zip-code in "{{note}}" with "XXXXX" as "masked"',
+    tags: ['quiet'],
+    gives: { shape: 'the new value' },
+  }),
   verb('insert', [puts('Value', 'into', 'Value')], 'data', {
     about: 'Puts a value into a saved list or map.',
     example: 'insert "{{item}}" into "{{basket}}"',
@@ -3037,9 +3139,9 @@ export const WORDS: WordDef[] = [
   // ----- types: the ones the grammar itself relies on, the catalog PlayBlocks ships, the things steps
   // act on outside the page, and a few of a project's own for the examples
   word('type', 'Match', {
-    about: 'What a pattern or a value type finds in a text.',
-    example: 'for every date Match in "{{email}}":',
-    fixed: 'what a pattern or a value type finds in a text',
+    about: 'What a pattern or a text matches in a text; a kind of value is found by its own name.',
+    example: 'for every /R-\\d+/ Match in "{{email}}":',
+    fixed: 'what a pattern or a text matches in a text',
     tags: ['stored'],
   }),
   word('type', 'Data', {

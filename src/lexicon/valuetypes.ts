@@ -48,6 +48,8 @@ export interface ValueTypeDef {
   of?: string;
   /** One line on what it is. */
   about?: string;
+  /** What several of it are called (`case-ids`), for a project's own type; a step names one where it says none. */
+  plural?: string;
   /** Its tags, from the tag library in force; a variant keeps its parent's and may add, never remove. */
   tags?: string[];
   /**

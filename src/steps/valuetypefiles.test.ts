@@ -40,7 +40,7 @@ test("value types load from the project's file and from profile folders, each sc
 
 test('those value types are words of the grammar where they are in force', async () => {
   await loadSelectorFiles(dir);
-  const line = (t: string) => `save every ${t} Match in the Text containing "Order" as "ids"`;
+  const line = (t: string) => `save every ${t} in the Text containing "Order" as "ids"`;
   assert.ok(read(stepEngine(dir, ['default']), line('ticket-id')).ok, 'a project value type is a word');
   assert.ok(
     read(stepEngine(dir, ['default', 'Pega']), line('order-id')).ok,

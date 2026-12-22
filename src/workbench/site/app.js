@@ -1813,9 +1813,16 @@
     ['pb_line'],
     async (b) => {
       const [plan] = await call('parse', { sentence: b.sentence_() }).catch(() => [{ actions: [] }]);
-      const items = plan.actions.map((a) => a.get?.item).filter((x) => x?.pattern);
-      if (!items.length) return status('This step has no pattern written in it', true);
-      await window.pbDefEditor.openValueType(null, { writings: items.map((x) => x.pattern) });
+      // Wherever in the step one stands, with its flags as a writing carries them.
+      const patterns = (x) =>
+        !x || typeof x !== 'object'
+          ? []
+          : x.quote === 'regex'
+            ? [x.flags ? `/${x.text}/${x.flags}` : x.text]
+            : Object.values(x).flatMap(patterns);
+      const writings = [...new Set(patterns(plan.actions))];
+      if (!writings.length) return status('This step has no pattern written in it', true);
+      await window.pbDefEditor.openValueType(null, { writings });
     },
     3,
   );

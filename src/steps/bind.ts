@@ -40,14 +40,27 @@ import { modifierOf, saysWhen } from './adverbs.ts';
 import type { Description } from '../element-types/index.ts';
 import { getCategory, stateAskedOf } from '../element-types/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';
-import type { Check, Claim, Filter, Operand, Position, Thing, Value, ValueList } from '../lexicon/index.ts';
+import type {
+  Check,
+  Claim,
+  Filter,
+  FoundValue,
+  Operand,
+  Position,
+  Sum,
+  Thing,
+  Value,
+  ValueList,
+} from '../lexicon/index.ts';
 import {
   type Slot,
   readsMember,
   checkQuantifiedSlots,
   countWordOf,
   DURATION_UNITS,
+  foundName,
   comparesValues,
+  convert,
   isBareNumber,
   ORDER_WORDS,
   isDataType,
@@ -55,6 +68,9 @@ import {
   memberRead,
   readValue,
   saidRead,
+  isValue,
+  neverFound,
+  notAdded,
   spanUnit,
   thingIsNoValue,
   unitFamily,
@@ -126,7 +142,11 @@ function litValue(tok: string, c?: BindCtx): Value {
     return { kind: 'value', quote: 'template', text: slot.ref, ...(c ? { slot: slotIn(tok, c) } : {}) };
   const fence = /^('+)([\s\S]*)\1$/.exec(tok);
   if (fence) return { kind: 'value', quote: 'single', text: fence[2] };
-  if (tok.startsWith('/')) return { kind: 'value', quote: 'regex', text: tok.slice(1, tok.lastIndexOf('/')) };
+  if (tok.startsWith('/')) {
+    const end = tok.lastIndexOf('/');
+    const flags = tok.slice(end + 1);
+    return { kind: 'value', quote: 'regex', text: tok.slice(1, end), ...(flags ? { flags } : {}) };
+  }
   const ref = onlyReference(tok);
   if (ref !== undefined) return { kind: 'value', quote: 'template', text: ref };
   if (/^-?\d/.test(tok)) return { kind: 'value', quote: 'number', text: tok };
@@ -164,13 +184,24 @@ function spanOf(count: number, unit: Reading | undefined): number {
 const msOf = (n: N): number | undefined =>
   idOf(n) === 'lit.amount' ? spanOf(Number(n.count), n.unit as Reading) : undefined;
 
-/** A value slot of a verb as text: a written value, a reference, a number, an amount of time. */
+/** A written value as the runner's text slot holds it: quotes off, references kept as written. */
 function slotText(r: Reading | undefined): string | undefined {
   if (r === undefined) return undefined;
   if (typeof r === 'string') return textOf(r);
   if (idOf(r) === 'lit.amount') return `${r.count} ${r.unit}${Number(r.count) === 1 ? '' : 's'}`;
   if (idOf(r) === 'lit.typed' || idOf(r) === 'ref.typed') return slotText(r.of as Reading);
   return undefined;
+}
+
+/** Refuses a kind of value that stands where a value does (`save every zip-code as "z"`): nothing says where one is looked for. */
+function noKind(o: Operand, at: Reading, c: BindCtx): void {
+  if (o.kind !== 'value' || o.quote !== 'kind') return;
+  throw cannot(
+    isNode(at) ? at : undefined,
+    c.line,
+    `nothing says where the ${o.text} is`,
+    `this may be because it is looked for in a text (the first ${o.text} in "{{x}}"), or a thing or a value is read as one (the "…" Text ${o.text})`,
+  );
 }
 
 /** What one part reads what stands before it as: a member of it (`memberRead`), or a value type. */
@@ -186,6 +217,9 @@ const typesOf = (r: N): string[] =>
     return as ? [as] : [];
   });
 
+/** What a value is made of or found in is the evaluator's to read, piece by piece. */
+const MADE = new Set(['sum', 'noun.value']);
+
 /** The written values under a reading that are read through value types, or stand in a slot, as the plan says them. */
 function readAs(r: Reading, c: BindCtx): Pick<StepAction, 'readAs'> {
   const found: NonNullable<StepAction['readAs']> = [];
@@ -194,7 +228,7 @@ function readAs(r: Reading, c: BindCtx): Pick<StepAction, 'readAs'> {
     else if (typeof x === 'string') {
       const slot = slotIn(x, c);
       if (slot) found.push({ written: textOf(x), types: [], slot });
-    } else if (isNode(x)) {
+    } else if (isNode(x) && !MADE.has(idOf(x))) {
       if (idOf(x) === 'lit.typed' || idOf(x) === 'ref.typed') {
         const slot = typeof x.of === 'string' ? slotIn(x.of, c) : undefined;
         found.push({ written: slotText(x) ?? '', types: typesOf(x), ...(slot ? { slot } : {}) });
@@ -292,14 +326,19 @@ interface BindCtx {
 }
 
 /**
- * What a relation is to, for something of type `self`. A value may stand after `in` (`in {{orders}}`),
- * and a Match is found in one; a thing on the screen is in no value read off another, where the type
- * written there would say nothing.
+ * What a relation is to. A value may stand after `in` (`in {{orders}}`); a thing on the screen is in no
+ * value read off another, where the type written there would say nothing.
  */
-function placed(r: N, word: string, c: BindCtx, self?: string): Operand {
+function placed(r: N, word: string, c: BindCtx): Operand {
   const o = operand(r.obj as Reading, c);
+  if (word === 'in' && (o.kind === 'sum' || o.kind === 'found'))
+    throw cannot(
+      r,
+      c.line,
+      'a thing is in another thing or in stored data, never in a value that is made or found',
+    );
   const type = word === 'in' && (o.kind === 'thing' || o.kind === 'of') ? o.vtype : undefined;
-  if (type && type !== 'matches' && self !== 'Match')
+  if (type)
     throw cannot(
       r,
       c.line,
@@ -337,13 +376,13 @@ function everythingRead(r: Reading, line: string): void {
   look(r);
 }
 
-function filterOf(r: Reading, c: BindCtx, self?: string): Filter[] {
+function filterOf(r: Reading, c: BindCtx): Filter[] {
   if (!isNode(r)) throw cannot(undefined, c.line, 'a description that cannot be read');
   take(r);
   switch (idOf(r)) {
     case 'relation.filter': {
       const word = REL[str(r.word) ?? ''] ?? (r.word as string);
-      return [{ kind: 'couple', word, object: placed(r, word, c, self), ...(r.not ? { not: true } : {}) }];
+      return [{ kind: 'couple', word, object: placed(r, word, c), ...(r.not ? { not: true } : {}) }];
     }
     case 'span.filter':
       return [
@@ -415,8 +454,20 @@ function valueHeld(r: Reading, c: BindCtx): Claim | undefined {
  */
 function against(r: Reading, c: BindCtx): { object: Operand; none: boolean } {
   const none = isNode(r) && idOf(r) === 'noun.value' && r.det === 'no';
-  return { object: operand(none ? ({ ...(r as N), det: 'a' } as N) : r, c), none };
+  const object = operand(none ? ({ ...(r as N), det: 'a' } as N) : r, c);
+  const no = object.kind === 'list' && object.items.find((x) => x.kind === 'found' && x.quant === 'no');
+  if (no) throw notInList(foundName(no as FoundValue), r as N, c);
+  return { object, none };
 }
+
+/** The refusal of `no email` among other things a comparing word is held against. */
+const notInList = (name: string, at: N, c: BindCtx): PbError =>
+  cannot(
+    at,
+    c.line,
+    `"no ${name}" stands alone after its comparing word, not in a list`,
+    `this may be because the whole list is denied (does not contain ${withArticle(name)} or …)`,
+  );
 
 function filtersOfClaim(cl: Claim, at: N, c: BindCtx): Filter[] {
   switch (cl.kind) {
@@ -534,31 +585,28 @@ function operand(r: Reading, c: BindCtx): Operand {
     case 'noun.value': {
       // `a number`: a kind of value, as the object of a comparison.
       const type = str(r.type) ?? '';
-      if (r.det === 'no')
-        throw cannot(
-          r,
-          c.line,
-          `"no ${type}" stands alone after its comparing word, not in a list`,
-          `this may be because the whole list is denied (does not contain ${withArticle(type)} or …)`,
-        );
-      const placed = !!c.leads && many(r.filters).every((f) => isNode(f) && !!placeIn(f));
-      // A kind of value that is spelt like a member of its own thing: `the url` is the Page's.
-      if (
-        r.det === 'the' &&
-        r.name === undefined &&
-        (placed || !many(r.filters).length) &&
-        c.engine.defs.members?.some((w) => w.key === type && w.held?.alone)
-      )
-        return ofItsOwn(r, c, type);
+      if (namesOwn(r, type, c)) return ofItsOwn(r, c, type);
+      if (many(r.filters).some(looksIn)) return foundOf(r, c);
+      if (r.det === 'no') throw notInList(type, r, c);
       const that = conditionOf(r, c);
-      if (r.name === undefined)
+      if (r.name === undefined) {
+        // `at least 2 numbers`, `the first date`, `every email`: which of those in a text.
+        if (r.position !== undefined || tagOf(r) === 'many' || typeof r.det !== 'string' || r.det === 'every')
+          throw nowhere(type, r, c);
         return { kind: 'value', quote: 'kind', text: type, ...(that ? { that } : {}) };
+      }
       if (that)
         throw cannot(r, c.line, `${withArticle(type)} named by its value says all there is to say of it`);
       // `the "users" data`: what is kept under that name, as `{{users}}` gives it.
       if (type === 'data') return keptUnder(r, c);
       return { ...litValue(r.name as string, c), vtype: type };
     }
+    case 'noun.a.part': {
+      const { parts, ...thing } = r;
+      return partsOn(thingOf({ ...thing, is: 'noun.thing' } as N, c), parts as Reading, r, c);
+    }
+    case 'sum':
+      return sumOf(r, c);
     case 'noun.ref': {
       const w = str(r.word);
       if (w === 'anything') return described({ kind: 'thing', states: [], filters: [] }, r, c);
@@ -635,6 +683,142 @@ function narrowed(among: Operand, r: N, c: BindCtx): Operand {
   return t;
 }
 
+/** The one filter that says what a value is looked for in: `in "{{address}}"`, `in the "Contact" Section`. */
+const looksIn = (f: Reading): boolean =>
+  isNode(f) && idOf(f) === 'relation.filter' && !f.not && (REL[str(f.word) ?? ''] ?? f.word) === 'in';
+
+/** A kind of value that is spelt like a member of its own thing: `the url` is the Page's, `the url in the "Alice" Browser` that of the Page there. */
+const namesOwn = (r: N, type: string, c: BindCtx): boolean => {
+  const said = many(r.filters);
+  return (
+    r.det === 'the' &&
+    r.name === undefined &&
+    r.position === undefined &&
+    (!!c.leads || !said.length) &&
+    said.every((f) => isNode(f) && !!placeIn(f)) &&
+    !!c.engine.defs.members?.some((w) => w.key === type && w.held?.alone)
+  );
+};
+
+/** The refusal of a kind of value with nothing to look for it in. */
+const nowhere = (name: string, r: N, c: BindCtx): PbError =>
+  cannot(
+    r,
+    c.line,
+    `nothing says what the ${name} is looked for in`,
+    `this may be because the text goes after \`in\` (the first ${name} in "{{x}}", every ${name} in the "Contact" Section)`,
+  );
+
+/**
+ * What a noun finds in a text: the values of a kind (`the first zip-code in "{{address}}"`), or what a
+ * pattern or a text matches (`every /R-\d+/ Match in …`). `inside` says what it is looked for in where
+ * the noun does not (`replace every zip-code in …`).
+ */
+function foundOf(r: N, c: BindCtx, inside?: Operand): FoundValue {
+  const type = str(r.type) ?? '';
+  const isMatch = type === 'Match';
+  const name = isMatch ? 'Match' : type;
+  if (isMatch && r.name === undefined)
+    throw cannot(
+      r,
+      c.line,
+      'a Match is of a pattern or a text',
+      'this may be because it goes in front (every /R-\\d+/ Match, the first "R-1" Match)',
+    );
+  if (!isMatch) {
+    const never = neverFound(type);
+    if (never) throw cannot(r, c.line, never);
+  }
+  if (r.states !== undefined || r.pick !== undefined || r.within !== undefined)
+    throw cannot(
+      r,
+      c.line,
+      `what is found in a text has no state and no number of its own (the 2nd ${name})`,
+    );
+  const said = many(r.filters);
+  const places = said.filter(looksIn) as N[];
+  if (inside ? places.length : places.length !== 1) {
+    if (!places.length) throw nowhere(name, r, c);
+    throw cannot(r, c.line, `the ${name} is looked for in one text`);
+  }
+  if (r.join === 'or' && said.length > 1)
+    throw cannot(r, c.line, `what a ${name} is looked for in is said of it, never one of two things said`);
+  const [place] = places.map(take);
+  if (place && c.leads && placeIn(place))
+    throw cannot(
+      place,
+      c.line,
+      `a ${name} is looked for in a text, and a Browser, a Tab or an App is none`,
+      `this may be because the thing whose text it is comes first (every ${name} in the "Contact" Section in the "Alice" Browser)`,
+    );
+  const whole = inside ?? operand(place.obj as Reading, c);
+  if (whole.kind === 'sum')
+    throw cannot(
+      place,
+      c.line,
+      `the ${name} is looked for in what an amount is added to`,
+      `this may be because the amount is added to the ${name}: what is found goes in parentheses ((the first ${name} in …) plus …)`,
+    );
+  noKind(whole, place?.obj as Reading, c);
+  const that = conditionOf({ ...r, filters: said.filter((f) => f !== place) } as N, c);
+  return {
+    kind: 'found',
+    what: isMatch ? litValue(r.name as string, c) : { kind: 'value', quote: 'kind', text: type },
+    inside: whole,
+    ...whichOf(r, c),
+    ...(that ? { that } : {}),
+  };
+}
+
+/** A value with amounts added and taken away. What its kind takes, where the line says both, is checked as it is read. */
+function sumOf(r: N, c: BindCtx): Sum {
+  const of = operand(r.of as Reading, c);
+  if (!isValue(of) && of.kind !== 'it')
+    throw cannot(
+      r,
+      c.line,
+      'an amount is added to a value, never to a thing',
+      'this may be because what it holds is meant: a kind of value goes right after it (the "Due" Cell date plus 3 days)',
+    );
+  noKind(of, r.of as Reading, c);
+  const adds = many(r.adds).map((x) => {
+    const n = x as N;
+    const by = operand(n.by as Reading, c);
+    if (!isValue(by) && by.kind !== 'it') throw cannot(n, c.line, 'what is added is a value, never a thing');
+    noKind(by, n.by as Reading, c);
+    return { by, ...(tagOf(n) === 'minus' ? { minus: true as const } : {}) };
+  });
+  // One known only as the step runs (a reference, a member) is asked then.
+  const type = writtenType(of);
+  for (const { by, minus } of type === undefined ? [] : adds) {
+    const said = isNode(r.of) ? writtenText(r.of, c) : String(r.of);
+    const never = notAdded(said, type === 'text' ? undefined : type, minus ? -1 : 1, writtenAmount(by));
+    if (never) throw cannot(r, c.line, never.message, never.possibleCause);
+  }
+  return { kind: 'sum', of, adds };
+}
+
+/** An amount a line writes out, as the value it is; undefined for one known only as the step runs. */
+function writtenAmount(o: Operand): { value: unknown } | undefined {
+  if (o.kind !== 'value' || o.quote === 'template' || hasReference(o.text)) return undefined;
+  if (o.quote === 'number') return { value: Number(o.text) };
+  if (!o.vtype) return { value: o.text };
+  // One that is none of its kind says so as the step reads it.
+  return valueTypeDef(o.vtype) && !whyNot(o.text, o.vtype) ? { value: convert(o.text, o.vtype) } : undefined;
+}
+
+/** The kind of value the line itself says something is: `text` for words with none; undefined where only the step's run tells. */
+function writtenType(o: Operand): string | undefined {
+  if (o.kind === 'sum') return writtenType(o.of);
+  if (o.kind === 'found') return o.what.quote === 'kind' ? o.what.text : 'text';
+  if (o.kind !== 'value' && o.kind !== 'thing' && o.kind !== 'of') return undefined;
+  const type = o.vtype && valueTypeDef(o.vtype);
+  if (type) return type.hands || type.name === 'value' || type.name === 'data' ? undefined : type.name;
+  if (o.kind !== 'value' || o.vtype) return undefined;
+  if (o.quote === 'number') return 'number';
+  return o.quote === 'template' || hasReference(o.text) ? undefined : 'text';
+}
+
 /** `the Step`, with nothing said of it: the one the line is in. */
 const isPlainStep = (o: Operand): boolean =>
   o.kind === 'thing' && o.type === 'Step' && !o.vtype && !o.name && !o.states.length && !o.filters.length;
@@ -705,7 +889,7 @@ function described(t: Thing, r: N, c: BindCtx, type?: string): Thing {
   // The Default Context also says that the thing is looked for all over the place it leads to.
   const filters = said
     .filter((f) => f !== away[0] || typeOf(place!.obj as Reading) === START)
-    .flatMap((f) => filterOf(f, c, type));
+    .flatMap((f) => filterOf(f, c));
   saidOfThing(type, filters);
   t.filters = [
     ...t.filters,
@@ -714,8 +898,12 @@ function described(t: Thing, r: N, c: BindCtx, type?: string): Thing {
   return t;
 }
 
-function thingOf(r: N, c: BindCtx): Operand {
-  const t: Thing = { kind: 'thing', states: [], filters: [] };
+/** How many a noun names, and which of them: its how-many word, its place, one or several. */
+function whichOf(
+  r: N,
+  c: BindCtx,
+): Pick<Thing, 'article' | 'quant' | 'count' | 'plural' | 'position' | 'nth'> {
+  const t: ReturnType<typeof whichOf> = {};
   const det = r.det as Reading | undefined;
   if (typeof det === 'string') {
     if (det === 'the' || det === 'a') t.article = det;
@@ -726,29 +914,38 @@ function thingOf(r: N, c: BindCtx): Operand {
       t.count = { word: 'the only', n: det.count !== undefined ? Number(det.count) : 1 };
     else if (idOf(det) === 'order.count') t.count = orderedCount(det, c);
   }
-  if (r.number === 'many') t.plural = true;
-  // `next` and `previous` are positions from "it":
-  // `the next Button` is the first Button after it, `the previous 2 Buttons` the last two before it.
-  const word = isNode(r.position) && idOf(r.position) === 'position.end' ? str(r.position.word) : undefined;
-  if (isNode(r.position) && (word === 'next' || word === 'previous')) {
-    t.filters.push({
-      kind: 'couple',
-      word: word === 'next' ? 'after' : 'before',
-      object: { kind: 'it', word: 'it' },
-    });
-    t.position = positionOf({ ...r.position, word: word === 'next' ? 'first' : 'last' }, c.line);
-  } else if (isNode(r.position)) {
+  if (r.number === 'many' || tagOf(r) === 'many') t.plural = true;
+  if (isNode(r.position)) {
     const pos = positionOf(r.position, c.line);
     if (!pos)
       throw cannot(r, c.line, `"${r.position.word}" says which one only for a Tab, a Window or a Browser`);
     if (t.quant === 'every' && !pos.to) t.nth = pos;
     else t.position = pos;
   }
+  return t;
+}
+
+function thingOf(r: N, c: BindCtx): Operand {
+  if (r.type === 'Match') return foundOf(r, c);
+  const t: Thing = { kind: 'thing', states: [], filters: [] };
+  // `next` and `previous` are positions from "it":
+  // `the next Button` is the first Button after it, `the previous 2 Buttons` the last two before it.
+  const word = isNode(r.position) && idOf(r.position) === 'position.end' ? str(r.position.word) : undefined;
+  const beside = word === 'next' || word === 'previous';
+  Object.assign(t, whichOf((beside ? { ...r, position: undefined } : r) as N, c));
+  if (beside) {
+    t.filters.push({
+      kind: 'couple',
+      word: word === 'next' ? 'after' : 'before',
+      object: { kind: 'it', word: 'it' },
+    });
+    t.position = positionOf({ ...(r.position as N), word: word === 'next' ? 'first' : 'last' }, c.line);
+  }
   for (const s of many(r.states)) if (typeof s === 'string') t.states.push({ state: s });
   if (r.name !== undefined) {
     const nv = litValue(r.name as string, c);
     // A pattern in front of a type is its name's: `the /^Na/ Textbox`.
-    if (nv.quote === 'regex' && str(r.type) !== 'Match')
+    if (nv.quote === 'regex')
       t.filters.push({
         kind: 'part',
         read: [memberRead('name')],
@@ -771,31 +968,8 @@ function thingOf(r: N, c: BindCtx): Operand {
     t.count.within = Number(r.within.by);
   }
   described(t, r, c, type);
-  // A value type in front (`the phone Match in the Address`, `the number Cell`).
+  // A value type in front (`the number Cell`).
   const kind = str(r.kind);
-  if (kind && type === 'Match') {
-    // What a value type finds in a text.
-    const inside = t.filters.find((f) => f.kind === 'couple' && f.word === 'in');
-    if (!inside || inside.kind !== 'couple') throw cannot(r, c.line, 'a Match is found in something: `in …`');
-    return {
-      kind: 'of',
-      vtype: 'matches',
-      extra: { kind: 'value', quote: 'kind', text: kind },
-      inside: inside.object,
-      ...(t.quant === 'every' || t.plural ? {} : { first: true }),
-    };
-  }
-  if (type === 'Match' && t.name?.quote === 'regex') {
-    const inside = t.filters.find((f) => f.kind === 'couple' && f.word === 'in');
-    if (!inside || inside.kind !== 'couple') throw cannot(r, c.line, 'a Match is found in something: `in …`');
-    return {
-      kind: 'of',
-      vtype: 'matches',
-      extra: t.name,
-      inside: inside.object,
-      ...(t.quant === 'every' || t.plural ? {} : { first: true }),
-    };
-  }
   if (kind)
     t.filters.unshift({
       kind: 'couple',
@@ -836,9 +1010,8 @@ function stateClaim(r: Reading, c: BindCtx): Claim {
   throw cannot(r, c.line, 'this state cannot be read');
 }
 
-/** A written value, or several joined by a word. */
-const onlyValues = (o: Operand): o is Value | ValueList =>
-  o.kind === 'value' || (o.kind === 'list' && o.items.every(onlyValues));
+/** A value, or several joined by a word. */
+const onlyValues = (o: Operand): boolean => isValue(o) || (o.kind === 'list' && o.items.every(onlyValues));
 
 const pastOf = (tense: Reading | undefined): boolean => isNode(tense) && tagOf(tense) === 'past';
 
@@ -848,8 +1021,8 @@ const marginOf = (x: Reading): { margin?: number } =>
 
 /** `is a date` said of a thing named here is refused as it is read: no thing is a date, whatever it holds. */
 function saidOfThing(type: string | undefined, said: (Claim | Filter)[]): void {
-  // A data element is a value; a Match is the text it found; a Thing may be either.
-  if (!type || isDataType(type) || type === 'Match' || type === 'Thing') return;
+  // A data element is a value; a Thing may be either.
+  if (!type || isDataType(type) || type === 'Thing') return;
   for (const x of said)
     if (x.kind === 'all' || x.kind === 'any') saidOfThing(type, x.items);
     else if (x.kind === 'type' && isKindOfValue(x.type)) throw thingIsNoValue(x.type);
@@ -867,7 +1040,7 @@ function claimOf(r: Reading, c: BindCtx): Bound {
   const id = idOf(r);
   const past = pastOf(r.tense as Reading) || tagOf(r) === 'past';
   const mod = (o: Operand): Operand =>
-    r.adverb && o.kind === 'value'
+    r.adverb && (o.kind === 'value' || o.kind === 'sum')
       ? { ...o, modifier: modifierOf(str(r.adverb), c.engine.defs) }
       : r.adverb && o.kind === 'list'
         ? { ...o, items: o.items.map(mod) }
@@ -908,15 +1081,15 @@ function claimOf(r: Reading, c: BindCtx): Bound {
         };
       if (wid === 'noun.a') {
         const det = str(what.det);
-        // `is the "Total" Cell value`, `is the 2nd Row's label`: compared with what is read off it.
-        if (what.parts !== undefined) {
-          const { parts, ...thing } = what;
-          const object = partsOn(thingOf({ ...thing, is: 'noun.thing' } as N, c), parts as Reading, what, c);
+        // `is the first zip-code in "{{address}}"`: compared with what is found there.
+        if (
+          what.type === 'Match' ||
+          (/^[a-z]/.test(str(what.type) ?? '') && (what.position || many(what.filters).some(looksIn)))
+        )
           return {
-            claim: not({ kind: 'couple', word: 'equals', is: true, object: mod(object) }, r.not),
+            claim: not({ kind: 'couple', word: 'equals', is: true, object: foundOf(what, c) }, r.not),
             past,
           };
-        }
         if (det === 'the')
           return {
             claim: not({ kind: 'same', object: thingOf({ ...what, is: 'noun.thing' }, c) }, r.not),
@@ -941,7 +1114,10 @@ function claimOf(r: Reading, c: BindCtx): Bound {
         wid === 'ref.typed' ||
         wid === 'lit.amount' ||
         wid === 'lit.measure' ||
-        wid === 'lit.about'
+        wid === 'lit.about' ||
+        wid === 'sum' ||
+        // `is the "Total" Cell value`, `is the 2nd Row's label`: compared with what is read off it.
+        wid === 'noun.a.part'
       )
         return {
           claim: not({ kind: 'couple', word: 'equals', is: true, object: mod(operand(what, c)) }, r.not),
@@ -1238,6 +1414,10 @@ function typedCompare(subject: Operand, b: Bound): boolean {
   // What fills a slot is asked for its kind by the evaluator; what looks back or in a place says so itself.
   if (hasKinds(subject) && !b.past && !b.where?.length && b.within === undefined) return true;
   if (b.claim.kind !== 'couple' || b.past) return false;
+  // What is made of values, or found in a text, is worked out by the evaluator.
+  const made = (o: Operand): boolean =>
+    o.kind === 'sum' || o.kind === 'found' || (o.kind === 'list' && o.items.some(made));
+  if (made(subject) || made(b.claim.object) || (b.claim.and && made(b.claim.and))) return true;
   const typed = (o: Operand) => o.kind === 'value' && isType(o.vtype) && o.quote !== 'kind';
   const objects = b.claim.object.kind === 'list' ? b.claim.object.items : [b.claim.object];
   if (objects.some((o) => o.kind === 'value' && (o.about || hasKinds(o)))) return true;
@@ -1301,8 +1481,11 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
       return { ...base, lex: { check: { subject, claim } } };
     }
     // A value on its own is judged by its truth (the false-values rule).
+    noKind(subject, r.subject as Reading, c);
     if (subject.kind === 'value')
       return { ...base, expect: 'compare', subject: valueText(subject), truth: 'true' };
+    if (subject.kind === 'sum')
+      return { ...base, lex: { check: { subject, claim: { kind: 'state', state: 'truthy' } } } };
     const popped = bareCheck(subject);
     if (popped) return { ...base, lex: { check: popped } };
     const d = describeThing(subject);
@@ -1312,6 +1495,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
   }
   if (idOf(r) !== 'check') throw cannot(r, c.line, 'this check cannot be read');
   const subjR = r.subject as Reading;
+  noKind(operand(subjR, c), subjR, c);
   const b = claimsOf(operand(subjR, c), r.claims as Reading, c);
   // A comparison modifier the runner does not store is the lexicon's.
   // Ignoring case and as written are the runner's compare, so a margin stays with them.
@@ -1563,7 +1747,7 @@ function numbersIn(subject: Operand, object: Operand): Pick<StepAction, 'numbers
 function valueText(o: Operand): string {
   if (o.kind !== 'value') throw new PbError('E_INPUT', 'a value is compared with a value');
   if (o.quote === 'template') return `{{${o.text}}}`;
-  if (o.quote === 'regex') return `/${o.text}/`;
+  if (o.quote === 'regex') return `/${o.text}/${o.flags ?? ''}`;
   return o.text;
 }
 
@@ -1629,6 +1813,8 @@ interface VerbInput {
   ctx: BindCtx;
   /** What its value slots name, read by the evaluator before the word is done (`valueSlot`). */
   reads: NonNullable<StepAction['reads']>;
+  /** What its value slots hold as a kind of value that no word there says (`keptSlot`). */
+  typed: NonNullable<StepAction['readAs']>;
 }
 
 /** Whether a slot holds a word that points back (`it`, `them`) with nothing said after it. */
@@ -1648,15 +1834,37 @@ function valueSlot(r: Reading | undefined, v: VerbInput): string | undefined {
   if (text !== undefined) return text;
   const query = operand(r, v.ctx);
   const at = isNode(r) ? r : v.node;
-  if (query.kind === 'value' && query.quote === 'kind')
+  noKind(query, r, v.ctx);
+  if (query.kind === 'list')
     throw cannot(
       at,
       v.ctx.line,
-      `${query.text} is a kind of value, and this step needs a value of it`,
-      `this may be because the value is written with its kind ("5" number), or read off a thing (the "Total" Text ${query.text})`,
+      'one value stands here, and this is a list',
+      'this may be because a step of its own is meant for each',
+    );
+  if ('margin' in query || 'about' in query)
+    throw cannot(
+      at,
+      v.ctx.line,
+      'a margin says how near a value has to be, so it stands where two are compared',
     );
   v.reads.push({ query, reading: at });
   return `{{${readName(v.reads.length - 1)}}}`;
+}
+
+/**
+ * A number written without quotes is kept as the number it is. One that a number does not hold as it is
+ * written (`007`, an account of 20 digits) is kept as written.
+ */
+const asNumber = (tok: Reading | undefined): NonNullable<StepAction['readAs']> =>
+  typeof tok === 'string' && litValue(tok).quote === 'number' && String(Number(tok)) === tok
+    ? [{ written: tok, types: ['number'] }]
+    : [];
+
+/** A value slot whose value is kept. */
+function keptSlot(r: Reading | undefined, v: VerbInput): string | undefined {
+  v.typed.push(...asNumber(r));
+  return valueSlot(r, v);
 }
 
 /** A slot that holds the name of something saved (`insert "x" into "basket"`), as written. */
@@ -1924,7 +2132,7 @@ defineBinder('set', (v) => {
     // A saved name, written clean: its history goes. A query into stored
     // data (`set "users[role='admin'].status" to "active"`) sets every match.
     return {
-      value: valueSlot(v.b, v),
+      value: keptSlot(v.b, v),
       saveAs: textOf(v.a),
       saveHow: { mode: 'set' },
     };
@@ -1978,6 +2186,13 @@ function waitFor(r: Reading, v: VerbInput): Unworded {
   const t = typeOf(r);
   if (t && NAMED_ALONE.has(t)) return waitForNamed(r as N, t, v);
   const o = operand(r, v.ctx);
+  if ((o.kind === 'list' ? o.items : [o]).some((x) => x.kind === 'found' || x.kind === 'sum'))
+    throw cannot(
+      isNode(r) ? r : v.node,
+      v.ctx.line,
+      'a wait is for a thing, or for a length of time written whole (5 seconds)',
+      'this may be because a value on the page is meant: a check waits for one too (ensure at least 1 email in the "Contact" Section)',
+    );
   const alone = typesIn(o).find((x) => NAMED_ALONE.has(x));
   if (alone) throw oneAtATime(r, alone, v);
   // `no "Saving" Toast`: until none shows.
@@ -2040,9 +2255,10 @@ function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
   if (typeof r === 'string') {
     // What fills a slot for a thing is read as the thing it is.
     const slot = litValue(r, v.ctx);
-    return slot.slot?.things ? { lex: { query: slot } } : { value: textOf(r) };
+    return slot.slot?.things ? { lex: { query: slot } } : { value: keptSlot(r, v) };
   }
   const o = operand(r, v.ctx);
+  noKind(o, r, v.ctx);
   if (isNode(r) && (idOf(r) === 'lit.typed' || idOf(r) === 'ref.typed') && !ofKept(o))
     return { value: slotText(r) };
   if (o.kind === 'value' && o.quote === 'template' && !o.vtype) return { value: valueText(o) };
@@ -2096,35 +2312,42 @@ function applySaveOption(out: Unworded, o: Reading, v: VerbInput): void {
  */
 export const readsDataValues = (o: Operand): o is Thing => o.kind === 'thing' && o.type === 'Data';
 
-/**
- * What a save or a get collects out of text or data: every match of a pattern or of a value type, or what
- * a query finds. Undefined for anything else, which is read as the thing or the value it is.
- */
+/** What a save or a get reads out of data by a query; undefined for anything else, which is read as the thing or the value it is. */
 function collected(o: Operand): Pick<StepAction, 'get' | 'fromIt'> | undefined {
-  if (readsDataValues(o)) {
-    const item = { query: o.name?.kind === 'value' ? o.name.text : '$' };
-    const root = o.filters.find((f) => f.kind === 'couple' && f.word === 'in');
-    return root?.kind === 'couple' && root.object.kind === 'value'
-      ? { get: { item, from: { value: valueText(root.object) } } }
-      : { get: { item }, fromIt: true };
-  }
-  if (o.kind !== 'of' || o.vtype !== 'matches' || !o.extra || o.first) return undefined;
-  const target = o.inside.kind === 'value' ? undefined : describeThing(o.inside);
-  if (o.inside.kind !== 'value' && !target) return undefined;
-  return {
-    get: {
-      item: o.extra.quote === 'regex' ? { pattern: o.extra.text } : { type: o.extra.text },
-      from: o.inside.kind === 'value' ? { value: valueText(o.inside) } : { target },
-    },
-  };
+  if (!readsDataValues(o)) return undefined;
+  const query = o.name?.kind === 'value' ? o.name.text : '$';
+  const root = o.filters.find((f) => f.kind === 'couple' && f.word === 'in');
+  return root?.kind === 'couple' && root.object.kind === 'value'
+    ? { get: { query, from: valueText(root.object) } }
+    : { get: { query }, fromIt: true };
 }
 
 defineBinder('get', (v) => {
   const a = need(v.a, v, 'what it gets');
   return collected(operand(a, v.ctx)) ?? readSlot(a, v);
 });
+// `replace every zip-code in "{{note}}" with "XXXXX"`: a new value, made of the one it looks in.
+defineBinder('replace', (v) => {
+  const { what, in: inside } = need(v.a, v, 'what it replaces') as N;
+  const whole = operand(inside as Reading, v.ctx);
+  if (!isValue(whole) && whole.kind !== 'it')
+    throw cannot(
+      v.node,
+      v.ctx.line,
+      'something is replaced in a value, never on the page',
+      'this may be because what the thing holds is meant: a kind of value goes right after it (in the "Notes" Textarea text)',
+    );
+  const query = foundOf(what as N, v.ctx, whole);
+  // A kind of value, written as its word alone: each one found is read as it.
+  if (typeof v.b === 'string' && valueTypeDef(v.b)) return { lex: { query, as: v.b } };
+  const by = operand(need(v.b, v, 'what it puts there'), v.ctx);
+  noKind(by, v.b as Reading, v.ctx);
+  if (!isValue(by) && by.kind !== 'it')
+    throw cannot(v.node, v.ctx.line, 'a value stands in the place of another, never a thing');
+  return { lex: { query, by } };
+});
 defineBinder('insert', (v) => ({
-  value: valueSlot(v.a, v),
+  value: keptSlot(v.a, v),
   saveAs: savedName(v.b, v),
   saveHow: { mode: 'insert' },
 }));
@@ -2388,6 +2611,7 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
       ...(typeof n.adverb === 'string' ? { adverb: n.adverb } : {}),
       ctx: c,
       reads: [],
+      typed: [],
     };
     // One quantified slot per step: `drag every Card to every Region` says neither each
     // to each nor paired in order.
@@ -2408,6 +2632,7 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
       ...looksOnce(n, c),
       word: wordRead(w),
     };
+    if (input.typed.length) s.readAs = [...(s.readAs ?? []), ...input.typed];
     // A path adverb is the mouse path, kept as the word read.
     const adv = str(n.adverb);
     if (adv && wordsTagged(c.engine.defs, 'path').includes(adv)) s.path = adv;
@@ -2429,7 +2654,7 @@ function orElse(xs: StepAction[]): StepAction {
  * before anything runs.
  */
 function keepName(s: StepAction, name: string, step: N, c: BindCtx, whole?: boolean): void {
-  if (s.word === 'save') s.saveAs = name;
+  if (s.word === 'save' || s.word === 'replace') s.saveAs = name;
   else if (s.word === 'get') s.nameAs = { name, whole: true };
   // A Browser opened `as "Tokyo"` is known by that name.
   else if (s.word === 'open' && s.kind === 'browser') s.value = name;
@@ -2499,9 +2724,17 @@ function bindStep(n: N, c: BindCtx): Built {
     const v = n.value as Reading;
     const text = isNode(v) ? c.line.slice(v.at, readingEnd(v) ?? c.line.length).trim() : String(v);
     const value = slotText(v);
+    const number = asNumber(v);
     if (o.kind === 'value' && o.quote !== 'regex' && o.quote !== 'kind' && value !== undefined)
       return {
-        actions: [{ word: word('step.define'), ...readAs(n, c), define: { name, text, value }, reading: n }],
+        actions: [
+          {
+            word: word('step.define'),
+            ...(number.length ? { readAs: number } : readAs(n, c)),
+            define: { name, text, value },
+            reading: n,
+          },
+        ],
       };
     return { actions: [{ word: word('step.define'), ...element(o), define: { name, text }, reading: n }] };
   }
@@ -3376,7 +3609,18 @@ function afterMode(r: Reading): number | undefined {
 type Placed = { elsewhere?: readonly object[] };
 
 /** Whether what a comparing word is held against is a value read off a thing. */
-const readOffThing = (o: Operand): boolean => o.kind === 'of' || (o.kind === 'thing' && !!o.vtype);
+const readOffThing = (o: Operand): boolean =>
+  o.kind === 'of' || o.kind === 'sum' || o.kind === 'found' || (o.kind === 'thing' && !!o.vtype);
+
+/** What a value that is made, found or read off something is made of. */
+const partsOfValue = (o: Operand): Operand[] =>
+  o.kind === 'sum'
+    ? [o.of, ...o.adds.map((x) => x.by)]
+    : o.kind === 'of' || o.kind === 'found'
+      ? [o.inside]
+      : o.kind === 'list'
+        ? o.items
+        : [];
 
 /**
  * The things among these that stand on one page with each other, each that says where that is: what a
@@ -3393,9 +3637,7 @@ function onOnePage(o: Operand | Description, apart: (value: Operand) => void): P
       ),
     ];
   }
-  if (o.kind === 'list') return o.items.flatMap((x) => onOnePage(x, apart));
-  if (o.kind === 'of') return onOnePage(o.inside, apart);
-  if (o.kind !== 'thing') return [];
+  if (o.kind !== 'thing') return partsOfValue(o).flatMap((x) => onOnePage(x, apart));
   return [
     ...(o.elsewhere ? [o] : []),
     ...(o.among ? onOnePage(o.among, apart) : []),
@@ -3519,19 +3761,21 @@ export const asksWhichOne = (c: Claim): boolean =>
 
 /** Have a value read where the thing it is read off says it is. */
 function readThere(o: Operand, at: StepAction[]): void {
-  if (o.kind === 'of') readThere(o.inside, at);
-  else if (o.kind === 'thing') o.elsewhere = at;
+  if (o.kind === 'thing') o.elsewhere = at;
+  else for (const x of partsOfValue(o)) readThere(x, at);
 }
 
 /** The same value, read where a step knows its thing to be. */
 export function readAt(o: Operand, at: readonly object[]): Operand {
-  if (o.kind === 'of') return { ...o, inside: readAt(o.inside, at) };
-  return o.kind === 'thing' ? { ...o, elsewhere: at } : o;
+  if (o.kind === 'thing') return { ...o, elsewhere: at };
+  if (o.kind === 'of' || o.kind === 'found') return { ...o, inside: readAt(o.inside, at) };
+  if (o.kind !== 'sum') return o;
+  return { ...o, of: readAt(o.of, at), adds: o.adds.map((x) => ({ ...x, by: readAt(x.by, at) })) };
 }
 
 /** Whether a value is read off something on a page, none that a step kept, with no word of which page. */
 export const readsPage = (o: Operand): boolean =>
-  o.kind === 'of' ? readsPage(o.inside) : o.kind === 'thing' && !o.elsewhere;
+  o.kind === 'thing' ? !o.elsewhere : partsOfValue(o).some(readsPage);
 
 /** Every action of a plan, groups opened, in order (for tools that look at what a line does). */
 export function allActions(actions: StepAction[]): StepAction[] {

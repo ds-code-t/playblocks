@@ -238,11 +238,12 @@ export function readStep(line: string): Plan {
     return parseSentence(sentence);
   } catch (e) {
     if (!hasReference(sentence)) throw e;
-    const f = fillWildcards(sentence, {}, quotedIn(sentence));
-    if (!f.filled.length || f.text === sentence) throw e;
-    recordEvent({ type: 'deep', kind: 'fill', msg: `${sentence} -> ${f.text}` });
-    // When the filled text does not read either, the step's own reading error is the one to show.
+    // When it cannot be filled, or the filled text does not read either, the step's own reading error is
+    // the one to show.
     try {
+      const f = fillWildcards(sentence, {}, quotedIn(sentence));
+      if (!f.filled.length || f.text === sentence) throw e;
+      recordEvent({ type: 'deep', kind: 'fill', msg: `${sentence} -> ${f.text}` });
       return parseSentence(f.text);
     } catch {
       throw e;
