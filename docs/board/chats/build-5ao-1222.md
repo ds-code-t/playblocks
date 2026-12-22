@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ao of docs/plan.md: the rest of what pass 5ac found (findings 4 to 7 and 9), to completion
 started: 2026-12-22T18:43:31Z
-last seen: 2026-12-22T23:32:47Z
+last seen: 2026-12-22T23:39:55Z
 inbox mark: 2026-12-22T23:27:56Z
 
 ## Log
@@ -21,3 +21,4 @@ inbox mark: 2026-12-22T23:27:56Z
 - 2026-12-22T21:05:07Z released step-5ax: a page given that closes leaves the steps nowhere, until their own words lead elsewhere
 - 2026-12-22T21:26:12Z parts 1, 2 and 5ax are on main; part 3 (what a worker keeps of its tests, a line of 45 files, made by a script) is built and being checked; it goes last in the row, after 5ap
 - 2026-12-22T22:37:56Z part 3 is ready and green on 5aw; it waits for 6a.4 and 5ay
+- 2026-12-22T23:39:55Z released step-5ao: all of pass 5ac's findings 4, 6, 7 and 9, in three parts; judgment calls and second-pass lines in docs/open-items.md
