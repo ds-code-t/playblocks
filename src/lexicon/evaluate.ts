@@ -19,7 +19,7 @@ import { isBlankValue, isNoneOfIt, isNotComparable, partOf, valueTypeDef } from 
 import type { Claim, Filter, Operand, PartFilter, Position, Thing, Value, ValueList } from './tree.ts';
 import { howManyHolds, howManyTaken, quantityIn, quantityOf } from './quantity.ts';
 import { asksThing, isKindOfValue, ofValues, placesThing } from './stands.ts';
-import { isCount, isPlural, meansOne } from './tree.ts';
+import { eachNamed, isCount, isPlural, meansOne } from './tree.ts';
 import { definitionOf } from './definitions.ts';
 import { fillsSlot, noneOfSlot } from './slot.ts';
 import { asksTruth, countsAs, DataNode, isAnyThing, isDataType } from './data.ts';
@@ -340,6 +340,36 @@ export class Evaluator<N> {
     if (o.article === 'a' || o.filters.some((f) => f.kind === 'couple' && f.word === 'near' && !f.not))
       return found.slice(0, 1);
     throw severalFit(found.length, `the ${o.type ?? 'element'} it names`);
+  }
+
+  /**
+   * The elements of what is named already (`it`, a group), each found as its own article and how-many word
+   * mean it, before anything said after them is asked.
+   */
+  async named(o: Operand, scope?: N): Promise<N[]> {
+    const out: N[] = [];
+    const add = async (nodes: N[]): Promise<void> => {
+      for (const n of nodes) {
+        let seen = false;
+        for (const x of out) seen ||= await this.a.same(x, n);
+        if (!seen) out.push(n);
+      }
+    };
+    if (o.kind === 'list') {
+      for (const x of o.items) await add(await this.named(x, scope));
+      return out;
+    }
+    const { items } = await this.targets(o, scope);
+    await add(
+      items.map((x) => {
+        if ('node' in x) return x.node;
+        throw new PbError('E_INPUT', 'what is said after a value describes nothing', {
+          possibleCause:
+            'this may be because `it` is a value here (what a save or a get gave), and `in …` or `containing …` after it describes a thing on the page',
+        });
+      }),
+    );
+    return out;
   }
 
   /** Whether a claim asks whether the thing is there, or says that it does not show. */
@@ -663,7 +693,8 @@ export class Evaluator<N> {
       // finder's own name match in that mode.
       let name = th.name;
       let how: string | undefined;
-      if (!name) {
+      // What is named already is searched for no more: each is asked what it is called.
+      if (!name && !th.among) {
         const k = filters.findIndex(
           (f) => f.kind === 'part' && !f.not && !f.claim.not && saysName(f)?.object.kind === 'value',
         );
@@ -681,7 +712,7 @@ export class Evaluator<N> {
           ...(th.query ? { query: th.query } : {}),
           ...(scope !== undefined ? { within: scope } : {}),
         });
-      set = await find(th.oneOf ? th.oneOf[0] : th.type);
+      set = th.among ? await this.named(th.among, scope) : await find(th.oneOf ? th.oneOf[0] : th.type);
       // One of several types: what two of them find alike is found once.
       for (const type of th.oneOf?.slice(1) ?? [])
         for (const n of await find(type)) {
@@ -1210,7 +1241,8 @@ export class Evaluator<N> {
       ? (await this.nodes(inner as Thing, scope)).map((node) => ({ node }))
       : await this.set(kept ?? inner, scope, true);
     this.#because = undefined;
-    const absent = meansOne(subject) && this.ofAbsence(claim);
+    const each = eachNamed(subject);
+    const absent = (meansOne(subject) || (each && !isPlural(subject))) && this.ofAbsence(claim);
     // `a` in a check is any one that is as the check says.
     const members =
       absent || (meansOne(subject) && subject.article === 'a') ? found : this.meant(subject, found);
@@ -1245,7 +1277,7 @@ export class Evaluator<N> {
         ? own.check(passed, n)
         : how
           ? howManyHolds(how, passed, n, this.countNumber(how.n))
-          : absent || isPlural(subject)
+          : absent || each || isPlural(subject)
             ? (absent || n > 0) && passed === n
             : passed > 0;
     let pass: boolean;
@@ -1291,7 +1323,12 @@ export class Evaluator<N> {
     // The how-many word says what an action takes (quantity.ts): how many there must be at least,
     // how many are taken at most, in page order. A loop takes the same (for 3 Buttons).
     const how = o.kind === 'thing' ? quantityIn(o) : undefined;
-    if (!how) return { items: this.meant(o, await this.set(o, scope)) };
+    if (!how) {
+      const items = this.meant(o, await this.set(o, scope));
+      // Of a group joined by `or`, the first that is as said.
+      const one = o.kind === 'thing' && !!o.among && !eachNamed(o);
+      return { items: one ? items.slice(0, 1) : items };
+    }
     const th = o as Thing;
     // A word the table does not offer where a word acts (some): "at least one of them" names none.
     if (!how.row.act)

@@ -22,6 +22,7 @@ import {
   foundNothing,
   isCount,
   isNotComparable,
+  eachNamed,
   isPlural,
   readsMember,
   type Operand,
@@ -50,7 +51,7 @@ import { missing } from './checks.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { said, type StepAction } from './grammar.ts';
-import { actedOnWords, memberWords } from './nameas.ts';
+import { actedOnWords, memberWords, toldByIt } from './nameas.ts';
 import type { Member } from './named.ts';
 import { nameElement } from './naming.ts';
 import { readOn, seenOf } from './seen.ts';
@@ -411,8 +412,11 @@ export interface LexPlace {
   drag(a: StepAction, from: PageNode, to: PageNode): Promise<unknown>;
   /** What a check found holding: `it` and `them` for the phrase after. */
   them(found: PageNode[]): unknown;
-  /** An element found, kept as it is now, with the words that find it again and its place among those the query names. */
-  kept(n: PageNode, words: string, member: Member, type?: string): Promise<NamedElement>;
+  /**
+   * An element found, kept as it is now, with the words that find it again and its place among those the
+   * query names, where the query names them later too.
+   */
+  kept(n: PageNode, words: string, member: Member | undefined, type?: string): Promise<NamedElement>;
   /** The phrase names nothing to act on (`click no Button`): nothing is done, and the log says so. */
   idle(why: 'no' | 'not' | 'empty'): void;
 }
@@ -449,23 +453,36 @@ async function lexRead(a: StepAction, q: Operand, p: LexPlace, end: number): Pro
   for (const [k, x] of items.entries()) {
     if ('value' in x) values.push(x.value);
     else if (x.node instanceof DataNode) values.push(x.node.value);
+    else if (a.word === 'save' && q.kind === 'thing' && toldByIt(q))
+      values.push(
+        await p.kept(
+          x.node,
+          nameElement(x.node.snap, x.node.node).thing ?? actedOnWords(a),
+          undefined,
+          q.type,
+        ),
+      );
     else if (a.word === 'save' && q.kind === 'thing') {
       words ??= many ? memberWords(a) : () => actedOnWords(a);
       values.push(await p.kept(x.node, words(k), { of: q, k }, q.type));
     } else
       values.push(readOn(x.node.snap, x.node.node, undefined, q.kind === 'thing' ? q.type : undefined).value);
   }
-  return many ? values : values[0];
+  // `them containing "A"` is as many as are so.
+  return many || (eachNamed(q) && values.length > 1) ? values : values[0];
 }
 
 /** Nothing a phrase names is there. */
 function nothingFound(
   a: StepAction,
   what = 'nothing was found',
-  cause = 'nothing there matches the description yet',
+  cause = a.lex?.query && toldByIt(a.lex.query) ? IT_NOT_SO : 'nothing there matches the description yet',
 ): PbError {
   return new PbError('E_NOT_FOUND', `${said(a)}: ${what}`, { possibleCause: `this may be because ${cause}` });
 }
+
+const IT_NOT_SO =
+  '`it` is what the step before found, and what the line says of it does not hold (what stands after `it` narrows it)';
 
 /** The members of what the evaluator reads, waited for as an action waits for its thing. */
 async function waitedTargets(

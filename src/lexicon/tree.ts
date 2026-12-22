@@ -80,6 +80,11 @@ export interface Thing {
   type?: string;
   /** Any of these types, where a slot takes several (`'Button/Link: {{x}}'`). */
   oneOf?: string[];
+  /**
+   * What it is taken from, found first: `it` (`it in the 2nd Row`), or a group in parentheses (`(the 2nd
+   * Row) containing "A"`). It has no type or name of its own, and its filters are asked of these alone.
+   */
+  among?: Operand;
   /** Written as a plural (the whole set). */
   plural?: boolean;
   /** `Cell #2`: picks first. */
@@ -212,7 +217,12 @@ export const meansOne = (o: Operand): o is Thing =>
   !o.nth &&
   !o.position &&
   o.pick === undefined &&
+  !o.among &&
   !isCount(o.vtype);
+
+/** A thing taken from what is named already, all of which it means: each of `them`, or, of a group joined by `or`, one. */
+export const eachNamed = (o: Operand): boolean =>
+  o.kind === 'thing' && !!o.among && !(o.among.kind === 'list' && o.among.by === 'or' && !o.among.how);
 
 /** Is the operand several things (the claim agrees with it)? */
 export function isPlural(o: Operand): boolean {
@@ -220,6 +230,7 @@ export function isPlural(o: Operand): boolean {
   if (o.kind === 'thing') {
     // A how-many word sets the number by its own row (quantity.ts): some Rows are, every Row is.
     if (o.quant) return quantityOf(o.quant)?.noun === 'many';
+    if (o.among && !o.count) return !isCount(o.vtype) && isPlural(o.among);
     return !isCount(o.vtype) && (!!o.plural || (o.count !== undefined && o.count.n !== 1));
   }
   if (o.kind === 'list') return o.by === 'and';

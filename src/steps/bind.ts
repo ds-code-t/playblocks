@@ -308,8 +308,37 @@ function placed(r: N, word: string, c: BindCtx, self?: string): Operand {
   return o;
 }
 
+/** What is said after the nouns of a line, each once something has read it (`everythingRead`). */
+const taken = new WeakSet<N>();
+const take = <R extends Reading>(r: R): R => {
+  if (isNode(r)) taken.add(r);
+  return r;
+};
+
+/**
+ * Refuse a line that says something of a thing that nothing has read: a step would act on what the line
+ * rules out. What a `whenever` line runs is read when it runs.
+ */
+function everythingRead(r: Reading, line: string): void {
+  const look = (x: unknown): void => {
+    if (Array.isArray(x)) x.forEach(look);
+    if (!isNode(x)) return;
+    const left = many(x.filters).find((f) => isNode(f) && !taken.has(f)) as N | undefined;
+    if (left)
+      throw cannot(
+        left,
+        line,
+        'nothing reads what is said here',
+        'this may be because what it stands after is taken by its name or its kind alone, whatever else is said of it',
+      );
+    for (const [k, v] of Object.entries(x)) if (!(k === 'step' && idOf(x) === 'step.whenever')) look(v);
+  };
+  look(r);
+}
+
 function filterOf(r: Reading, c: BindCtx, self?: string): Filter[] {
   if (!isNode(r)) throw cannot(undefined, c.line, 'a description that cannot be read');
+  take(r);
   switch (idOf(r)) {
     case 'relation.filter': {
       const word = REL[str(r.word) ?? ''] ?? (r.word as string);
@@ -441,13 +470,23 @@ function operand(r: Reading, c: BindCtx): Operand {
       return { kind: 'thing', states: [], filters: [], article: 'the', query: String(r.selector) };
     case 'noun.of': {
       const det = r.det as Reading;
+      if (!isNode(r.of) && many(r.filters).length)
+        throw cannot(
+          r,
+          c.line,
+          'what is kept under a name is not narrowed here',
+          'this may be because the things are described where they are found (save every Row containing "Ada" as "rows"), or the items of data are (every Data Row in {{rows}} …)',
+        );
+      // What is said after the set describes the set: `all of the Rows containing "Ada"`.
+      const of = isNode(r.of) ? setOf(r) : (r.of as Reading);
       // `exactly 4 of the Rows within 1`: the margin stands after the noun, and is the count's.
-      const of = r.of as Reading;
       const counted = isNode(det) && (idOf(det) === 'order.of' || idOf(det) === 'of.number');
       const margin = counted && isNode(of) && of.det === 'the' && isNode(of.within) ? of.within : undefined;
       const within = margin ? { within: Number(margin.by) } : {};
       const { within: _, ...plain } = (margin ? of : {}) as N;
-      const inner = operand(margin ? (plain as N) : of, c);
+      const named = operand(margin ? (plain as N) : of, c);
+      const inner: Operand =
+        named.kind === 'it' ? { kind: 'thing', states: [], filters: [], among: named } : named;
       // So many of a list of values: `none of ("Save" and "Delete")`.
       if (inner.kind === 'list' || inner.kind === 'value') {
         const items = inner.kind === 'list' ? inner.items : [inner];
@@ -520,12 +559,11 @@ function operand(r: Reading, c: BindCtx): Operand {
     }
     case 'noun.ref': {
       const w = str(r.word);
-      if (w === 'anything')
-        return { kind: 'thing', states: [], filters: many(r.filters).flatMap((f) => filterOf(f, c)) };
-      return { kind: 'it', word: w === 'them' || w === 'they' ? 'them' : 'it' };
+      if (w === 'anything') return described({ kind: 'thing', states: [], filters: [] }, r, c);
+      return narrowed({ kind: 'it', word: w === 'them' || w === 'they' ? 'them' : 'it' }, r, c);
     }
     case 'noun.group':
-      return operand(r.group as Reading, c);
+      return narrowed(operand(r.group as Reading, c), r, c);
     case 'things':
     case 'anys':
     case 'values':
@@ -560,6 +598,37 @@ function operand(r: Reading, c: BindCtx): Operand {
     default:
       throw cannot(r, c.line, 'this cannot be read as a thing or a value');
   }
+}
+
+/**
+ * `it` or a group with something said after it (`it in the 2nd Row`, `(the 2nd Row) containing "A"`): what
+ * it names is found first, and of that, what is as said. With nothing said, it is what it is.
+ */
+function narrowed(among: Operand, r: N, c: BindCtx): Operand {
+  if (!many(r.filters).length) return among;
+  const said = (what: string, cause: string) => cannot(r, c.line, what, `this may be because ${cause}`);
+  const names = (o: Operand): boolean =>
+    o.kind === 'it' || (o.kind === 'thing' ? !o.vtype : o.kind === 'list' && !o.how && o.items.every(names));
+  if (!names(among))
+    throw said(
+      'what is said here describes a thing, and this is a value',
+      'a value is compared, never looked for: what it has to be goes in a check (ensure … contains …)',
+    );
+  const none = (among.kind === 'list' ? among.items : [among]).find(
+    (o) => o.kind === 'thing' && (o.quant === 'no' || o.quant === 'some'),
+  );
+  if (none)
+    throw said(
+      `"${(none as Thing).quant}" does not say which things are meant here`,
+      'the how-many word goes in front of the whole (none of (the Rows) containing "Ada")',
+    );
+  const t = described({ kind: 'thing', states: [], filters: [], among }, r, c);
+  if (among.kind === 'it' && t.elsewhere)
+    throw said(
+      '`it` is where it was found',
+      'a Browser, a Tab, an App or the Default Context says where to look: it goes with the thing by its own name, or in front of the line',
+    );
+  return t;
 }
 
 /** `the Step`, with nothing said of it: the one the line is in. */
@@ -621,6 +690,26 @@ function orderedCount(det: N, c: BindCtx): NonNullable<Thing['count']> & { n: nu
   return { word, n: Number.parseInt(String(det.count), 10) };
 }
 
+/** A thing with what is said after it: where it is, when that is another Browser, Tab or App, and its filters. */
+function described(t: Thing, r: N, c: BindCtx, type?: string): Thing {
+  const said = many(r.filters);
+  const away = said.filter((f): f is N => !!c.leads && isNode(f) && !!placeIn(f));
+  if (away.length > 1 || (away.length && r.join === 'or' && said.length > 1))
+    throw cannot(r, c.line, 'a thing is in one Browser, Tab or App');
+  const place = away.length ? placeIn(take(away[0]))! : undefined;
+  if (place) t.elsewhere = leadsOf(place, c);
+  // The Default Context also says that the thing is looked for all over the place it leads to.
+  const filters = said
+    .filter((f) => f !== away[0] || typeOf(place!.obj as Reading) === START)
+    .flatMap((f) => filterOf(f, c, type));
+  saidOfThing(type, filters);
+  t.filters = [
+    ...t.filters,
+    ...(r.join === 'or' && filters.length > 1 ? [{ kind: 'any' as const, items: filters }] : filters),
+  ];
+  return t;
+}
+
 function thingOf(r: N, c: BindCtx): Operand {
   const t: Thing = { kind: 'thing', states: [], filters: [] };
   const det = r.det as Reading | undefined;
@@ -677,21 +766,7 @@ function thingOf(r: N, c: BindCtx): Operand {
       );
     t.count.within = Number(r.within.by);
   }
-  const said = many(r.filters);
-  const away = said.filter((f): f is N => !!c.leads && isNode(f) && !!placeIn(f));
-  if (away.length > 1 || (away.length && r.join === 'or' && said.length > 1))
-    throw cannot(r, c.line, 'a thing is in one Browser, Tab or App');
-  const place = away.length ? placeIn(away[0])! : undefined;
-  if (place) t.elsewhere = leadsOf(place, c);
-  // The Default Context also says that the thing is looked for all over the place it leads to.
-  const filters = said
-    .filter((f) => f !== away[0] || typeOf(place!.obj as Reading) === START)
-    .flatMap((f) => filterOf(f, c, type));
-  saidOfThing(type, filters);
-  t.filters = [
-    ...t.filters,
-    ...(r.join === 'or' && filters.length > 1 ? [{ kind: 'any' as const, items: filters }] : filters),
-  ];
+  described(t, r, c, type);
   // A value type in front (`the phone Match in the Address`, `the number Cell`).
   const kind = str(r.kind);
   if (kind && type === 'Match') {
@@ -949,7 +1024,7 @@ function claimOf(r: Reading, c: BindCtx): Bound {
 
 /** A lexicon thing as the runner's description, where one says it all. */
 export function describeThing(o: Operand): Description | undefined {
-  if (o.kind !== 'thing' || o.vtype || o.nth || o.test || o.countAfter) return undefined;
+  if (o.kind !== 'thing' || o.vtype || o.nth || o.test || o.countAfter || o.among) return undefined;
   // A comparison modifier is the lexicon's: such a thing is found by the lexicon.
   if (JSON.stringify(o).includes('"modifier"')) return undefined;
   // Data elements (row 16) are found in stored data by the lexicon, never on the page.
@@ -1825,7 +1900,7 @@ defineBinder('attach', (v) => {
     return {
       ...(positionWord(a) === 'new' ? { newFile: true } : {}),
       value: nameOf(a),
-      ...(content ? { input: slotText(content.obj as Reading) } : {}),
+      ...(content ? { input: slotText(take(content).obj as Reading) } : {}),
       ...el(v.b, v.ctx),
     };
   }
@@ -1838,15 +1913,22 @@ defineBinder('wait for', (v) => {
   const t = typeOf(a);
   if (t === 'Loading') return { loading: true };
   if (t === 'Download') return { download: true };
-  if (t === 'Request') return { net: 'await', value: nameOf(a) };
+  if (t === 'Request') {
+    // Its name is what its address holds, so `a Request containing "/api/orders"` says the same.
+    const [f] = many((a as N).filters).filter(isNode);
+    const held = f && f.word === 'contains' && !f.not ? slotText(f.obj as Reading) : undefined;
+    const name = nameOf(a);
+    if (name !== undefined || held === undefined) return { net: 'await', value: name };
+    take(f);
+    return { net: 'await', value: held };
+  }
   if (t === 'Step') {
     const n = a as N;
-    const st = [
-      ...many(n.states),
-      ...many(n.filters).flatMap((f) => (isNode(f) && isNode(f.claim) ? many(f.claim.states) : [])),
-    ]
-      .map((x) => str(x))
-      .find((x) => !!x && stateAskedOf(x).includes('step'));
+    const asked = (x: Reading): boolean => typeof x === 'string' && stateAskedOf(x).includes('step');
+    const said = many(n.filters).find(
+      (f): f is N => isNode(f) && isNode(f.claim) && !f.claim.not && many(f.claim.states).some(asked),
+    );
+    const st = [...many(n.states), ...(said ? many((take(said).claim as N).states) : [])].find(asked);
     return { value: nameOf(a), stepState: (st ?? 'finished') as StepAction['stepState'] };
   }
   // `wait for the "Done" Text or 20 seconds`: a thing, waited for at most that long, quietly.
@@ -1866,9 +1948,13 @@ defineBinder('wait for', (v) => {
   return { ...target, gone };
 });
 
+/** `it` or `them` with nothing said after it. */
+const isBareIt = (r: Reading): boolean =>
+  isNode(r) && idOf(r) === 'noun.ref' && r.word !== 'anything' && !many(r.filters).length;
+
 /** What a save, a get or a log reads: a thing, a part, a value, `it`. */
 function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
-  if (isNode(r) && idOf(r) === 'noun.ref' && (r.word === 'it' || r.word === 'them')) return { fromIt: true };
+  if (isBareIt(r)) return { fromIt: true };
   if (typeof r === 'string') {
     // What fills a slot for a thing is read as the thing it is.
     const slot = litValue(r, v.ctx);
@@ -2141,7 +2227,7 @@ defineBinder('take a screenshot', (v) => ({
 defineBinder('track', (v) => {
   const a = need(v.a, v, 'what it tracks');
   const out: Unworded = {
-    ...(isNode(a) && idOf(a) === 'noun.ref' ? { fromIt: true } : { value: slotText(a) }),
+    ...(isBareIt(a) ? { fromIt: true } : { value: slotText(a) }),
     trackKind: slotText(v.b),
   };
   const what = str(v.node.options);
@@ -2424,8 +2510,17 @@ function nearestThing(step: N, whole: boolean, engine: Engine): N | undefined {
   walk(obj);
   const near = nouns.sort((p, q) => p.at - q.at).at(-1);
   if (!near) return undefined;
-  const det = near.det;
-  return typeof det === 'string' && ['the', 'a'].includes(det) ? near : ({ ...near, det: 'the' } as N);
+  const set = setOf(near);
+  const { det } = set;
+  // `it` and a group say no how-many.
+  return det === undefined || ['the', 'a'].includes(det as string) ? set : ({ ...set, det: 'the' } as N);
+}
+
+/** The set a noun is so many of, with what is said after it (`all of the Rows containing "Ada"`); any other noun is itself. */
+export function setOf(r: N): N {
+  if (idOf(r) !== 'noun.of' || !isNode(r.of)) return r;
+  const said = [...many(r.of.filters), ...many(r.filters)];
+  return { ...r.of, ...(said.length ? { filters: said } : {}), ...(r.join ? { join: r.join } : {}) } as N;
 }
 
 /** A span of time as the reading of `5 seconds`: the largest unit it is a whole number of. */
@@ -2781,6 +2876,7 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
   const head = o.head as N;
   const f0 = many(head.filters)[0];
   if (isNode(f0) && f0.word === 'in' && isNode(f0.obj) && idOf(f0.obj as N) === 'noun.window') {
+    take(f0);
     // `in the last 5 seconds, …`: the window the checks after it look back over.
     const win = f0.obj as N;
     const k = isNode(win.position) && win.position.count !== undefined ? Number(win.position.count) : 1;
@@ -2791,7 +2887,7 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
   const colon = isNode(chain.mark) ? tagOf(chain.mark as N) === 'colon' : tagOf(chain) === 'block';
   // `for every Row`: once for each one, which is `it` there.
   if (filters.length === 1 && isNode(filters[0]) && filters[0].word === 'for') {
-    const obj = filters[0].obj as N;
+    const obj = take(filters[0]).obj as N;
     // `for all of {{orders}}`: once for each item of a stored list, saved as {{$current}}.
     if (idOf(obj) === 'noun.of' && typeof obj.of === 'string' && isReference(obj.of) && isNode(obj.det)) {
       const w = str((obj.det as N).word);
@@ -2903,14 +2999,14 @@ function leadsToTab(f: N): boolean {
 
 /** The contexts that lead where a filter says a thing is, as they stand in front of a line. */
 function leadsOf(f: N, c: BindCtx): StepAction[] {
-  const { filters, ...obj } = f.obj as N;
+  const { filters, ...obj } = take(f).obj as N;
   const word = REL[str(f.word) ?? ''] ?? f.word;
   const to = { ...contextAction({ ...f, word, obj } as N, c), reading: f };
   return [...many(filters).flatMap((x) => leadsOf(x as N, c)), to];
 }
 
 function contextAction(f: N, c: BindCtx): StepAction {
-  const away = typeOf(f.obj as Reading);
+  const away = typeOf(take(f).obj as Reading);
   if (away === 'Browser' || away === 'App' || away === 'Root Context') {
     // It is gone to: there is nothing near it, and nothing outside it to look in.
     if (f.word !== 'in' || f.not)
@@ -3046,7 +3142,9 @@ export function readQuery(text: string, engine: Engine): Operand {
   const line = text.trim();
   const r = readThing(engine, line);
   if (!r.ok) throw new PbError('E_INPUT', `cannot read "${line}": ${r.message}`);
-  return operand(r.reading, { line, engine });
+  const o = operand(r.reading, { line, engine });
+  everythingRead(r.reading, line);
+  return o;
 }
 
 /**
@@ -3061,6 +3159,7 @@ export function describeText(text: string, engine: Engine): Description {
   const r = readThing(engine, line);
   if (!r.ok) throw new PbError('E_INPUT', `cannot read "${line}": ${r.message}`);
   const o = operand(r.reading, { line, engine });
+  everythingRead(r.reading, line);
   if (o.kind !== 'thing')
     throw new PbError('E_INPUT', `"${line}" names no thing`, {
       possibleCause:
@@ -3093,9 +3192,12 @@ export function readCheck(text: string, engine: Engine): Check {
   const n = find(r.reading);
   if (!n) throw cannot(undefined, line, 'this is not one check');
   const subject = operand(n.subject as Reading, c);
-  if (idOf(n) === 'check.bare')
-    return bareCheck(subject) ?? { subject, claim: { kind: 'exists' }, popped: 'exists' };
-  return { subject, claim: claimsOf(subject, n.claims as Reading, c).claim };
+  const check =
+    idOf(n) === 'check.bare'
+      ? (bareCheck(subject) ?? { subject, claim: { kind: 'exists' as const }, popped: 'exists' as const })
+      : { subject, claim: claimsOf(subject, n.claims as Reading, c).claim };
+  everythingRead(n, line);
+  return check;
 }
 
 export function bindLine(line: string, engine: Engine): Plan {
@@ -3158,6 +3260,7 @@ export function bindLine(line: string, engine: Engine): Plan {
           'this may be because only a phrase that finds something can be the context of nested steps (in the "Orders" Table:)',
       });
   }
+  everythingRead(r.reading, line);
   for (const a of allActions(actions)) settlePlaces(a, c);
   const plan: PlanParts = {
     sentence: line,
@@ -3229,6 +3332,7 @@ function onOnePage(o: Operand | Description, apart: (value: Operand) => void): P
   if (o.kind !== 'thing') return [];
   return [
     ...(o.elsewhere ? [o] : []),
+    ...(o.among ? onOnePage(o.among, apart) : []),
     ...[...o.filters, ...(o.test ? [o.test] : [])].flatMap((f) => sidesOf(f, apart)),
   ];
 }

@@ -16,7 +16,7 @@ export type {
   Value,
   ValueList,
 } from './tree.ts';
-export { isCount, isPlural } from './tree.ts';
+export { eachNamed, isCount, isPlural } from './tree.ts';
 export { asKind, cameSaid, fillsSlot, notFilled, type OfKind, type Slot } from './slot.ts';
 export {
   coreOverrides,

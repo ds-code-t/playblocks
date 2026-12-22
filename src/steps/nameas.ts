@@ -6,14 +6,14 @@
 import { type Reading, type ReadingNode, writeNode } from '../backbone/index.ts';
 import { data } from '../data/index.ts';
 import type { Description } from '../element-types/index.ts';
-import { DataNode, type Evaluator, type Thing } from '../lexicon/index.ts';
+import { DataNode, type Evaluator, type Operand, type Thing } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { SNode, Snapshot } from '../snapshot/index.ts';
-import { namedThing } from './bind.ts';
+import { namedThing, setOf } from './bind.ts';
 import { stepEngine } from './core.ts';
 import { listOf, said, type StepAction, targetLabel } from './grammar.ts';
 import type { PageNode } from './lexrun.ts';
-import { nth } from './naming.ts';
+import { nameElement, nth } from './naming.ts';
 
 /** What naming needs of where the phrase ran. `H` is how an element is kept hold of there. */
 export interface NamePlace<H> {
@@ -73,7 +73,9 @@ export async function toName<H>(a: StepAction, p: NamePlace<H>): Promise<ToName<
       thing = inner;
     }
     if (node instanceof DataNode) return { value: node.value };
-    return { held: await p.hold(node as PageNode), what: namedWords(a) };
+    const at = node as PageNode;
+    const own = toldByIt(top) ? nameElement(at.snap, at.node).thing : undefined;
+    return { held: await p.hold(at), what: own ?? namedWords(a) };
   }
   const t = a.target;
   if (!t || 'it' in t || listOf(t))
@@ -102,6 +104,9 @@ export async function toName<H>(a: StepAction, p: NamePlace<H>): Promise<ToName<
   if (!joined) throw none(namedWords(a));
   return { held: await p.hold({ snap: set.snap, node: joined }), what: namedWords(a) };
 }
+
+/** Whether a thing is told by what `it` is as the line runs: said later, the same words name another. */
+export const toldByIt = (q: Operand): boolean => /"kind":"it"/.test(JSON.stringify(q));
 
 /** Whether a phrase's name goes to another thing than the one it acts on, which its action may take away with it. */
 export function namesPlace(a: StepAction): boolean {
@@ -135,7 +140,8 @@ function objectRead(a: StepAction): ReadingNode | undefined {
  * of a set that is itself told by places (`every 2nd Row`), the words of the set.
  */
 export function memberWords(a: StepAction): (k: number) => string {
-  const set = objectRead(a);
+  const read = objectRead(a);
+  const set = read && setOf(read);
   if (!set || !('det' in set) || set.position) {
     const all = actedOnWords(a);
     return () => all;
