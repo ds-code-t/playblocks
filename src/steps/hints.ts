@@ -98,6 +98,15 @@ export function hintKinds(): { id: string; about: string }[] {
   return [...rules.values()].map((r) => ({ id: r.id, about: r.about }));
 }
 
+/** One rule's hint for one step. A rule that fails says so there, and every other hint still shows. */
+function asked(r: HintRule, steps: StepInfo[], i: number): Omit<Hint, 'id' | 'step'> | undefined {
+  try {
+    return r.check(steps, i);
+  } catch (e) {
+    return { message: `The hint about ${r.about} could not be worked out here: ${(e as Error).message}` };
+  }
+}
+
 /** The hints for a list of steps in order (one test, flow or block body), read with a project's grammar. */
 export function hintsFor(sentences: string[], off: string[] = [], engine: Engine = stepEngine()): Hint[] {
   const steps: StepInfo[] = sentences.map((sentence) => {
@@ -111,7 +120,7 @@ export function hintsFor(sentences: string[], off: string[] = [], engine: Engine
   for (const r of rules.values()) {
     if (off.includes(r.id)) continue;
     steps.forEach((_, i) => {
-      const h = r.check(steps, i);
+      const h = asked(r, steps, i);
       if (h) out.push({ id: r.id, step: i, ...h });
     });
   }
@@ -130,22 +139,32 @@ defineHint({
   },
 });
 
-// A type's name nothing defines reads as a type of its own, since a project's type may be known only
-// when its tests run. Spelt nearly like one there is, it is more likely a slip: the hint asks.
+/**
+ * What a line's type names ask. A type's name nothing defines reads as a type of its own, since a
+ * project's type may be known only when its tests run. Spelt nearly like one there is, it is more
+ * likely a slip: the hint asks, and so does the check of a project's specs.
+ */
+export function typeSlips(
+  sentence: string,
+  engine: Engine = stepEngine(),
+): (Omit<Hint, 'step'> & { id: 'unknown-type' }) | undefined {
+  const slips = unknownNames(engine, sentence).filter((n) => n.near.length);
+  if (!slips.length) return undefined;
+  const [first] = slips;
+  const says = slips.map((n) => `"${n.name}" (is it ${n.near.map((x) => `"${x.word}"`).join(' or ')}?)`);
+  return {
+    id: 'unknown-type',
+    message: `no type is called ${says.join(' or ')}: it is looked for on the page as a type of its own`,
+    fix: { label: `Write ${first.near[0].word}`, replace: true, sentence: first.near[0].line },
+  };
+}
+
 defineHint({
   id: 'unknown-type',
   about: "a type's name nothing defines, spelt nearly like one there is",
   check(steps, i) {
     const s = steps[i]!;
-    if (s.error) return undefined;
-    const slips = unknownNames(s.engine, s.sentence).filter((n) => n.near.length);
-    if (!slips.length) return undefined;
-    const [first] = slips;
-    const says = slips.map((n) => `"${n.name}" (is it ${n.near.map((x) => `"${x.word}"`).join(' or ')}?)`);
-    return {
-      message: `no type is called ${says.join(' or ')}: it is looked for on the page as a type of its own`,
-      fix: { label: `Write ${first.near[0].word}`, replace: true, sentence: first.near[0].line },
-    };
+    return s.error ? undefined : typeSlips(s.sentence, s.engine);
   },
 });
 

@@ -48,6 +48,8 @@ test('one path selector: indexes, quoted names, and tree names matched as the tr
   assert.equal(selectPath({ 'a.b': { c: 3 } }, '["a.b"].c'), 3);
   assert.equal(selectPath({ a: 1 }, 'a.b'), undefined);
   assert.equal(pathHead('orders[0].id'), 'orders');
+  assert.equal(pathHead('people[role="admin"].status'), 'people');
+  assert.equal(pathHead('["a.b"].c'), 'a.b');
   const dir = tempDir(t, 'pb-names-');
   mkdirSync(join(dir, 'data', 'Order Items'), { recursive: true });
   writeFileSync(join(dir, 'data', 'Order Items', 'alice-smith.yaml'), 'Role: admin\nlist: [1, 2]\n');

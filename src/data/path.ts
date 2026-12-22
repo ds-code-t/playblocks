@@ -54,7 +54,8 @@ export function selectPath(value: unknown, path: string | PathPart[]): unknown {
   return isMissing(v) ? undefined : v;
 }
 
-/** The first name of a path (orders[0].id -> orders), by the same parser. */
+/** The first name of a path (orders[0].id -> orders), whatever follows it: an index, a filter (people[role="admin"]). */
 export function pathHead(path: string): string {
-  return String(parsePath(path)[0]);
+  const end = path.search(/[.[]/);
+  return end > 0 ? path.slice(0, end).trim() : String(parsePath(path)[0]);
 }

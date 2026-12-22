@@ -126,3 +126,21 @@ test('hints: steps that can never run are shaded', () => {
   assert.match(dead(['if "1" is "2" then log "a"'])[0]?.message ?? '', /never holds/);
   assert.equal(dead(['if "{{x}}" is "1" then log "a"']).length, 0);
 });
+
+test('a step that saves to a path with a filter leaves every other hint of its test in place', () => {
+  const steps = [
+    'save "Ada" as "people"',
+    `set 'people[role="admin"].status' to "active"`,
+    'click the "Go" Chekbox',
+    'enter "{{people.name}} {{peple}}" into the "Name" Textbox',
+  ];
+  const h = hintsFor(steps);
+  assert.ok(h.some((x) => x.id === 'unknown-type' && x.step === 2));
+  const unknown = h.filter((x) => x.id === 'unknown-key');
+  assert.deepEqual(
+    unknown.map((x) => x.step),
+    [3],
+  );
+  assert.match(unknown[0].message, /^\{\{peple\}\} is not saved/);
+  assert.ok(!h.some((x) => /could not be worked out/.test(x.message)));
+});

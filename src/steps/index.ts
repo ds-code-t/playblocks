@@ -83,5 +83,6 @@ export { readPieces } from '../backbone/index.ts';
 // plan written back as a line of the grammar.
 export { bindLine, describeText, readCheck, readQuery } from './bind.ts';
 export { profileChain, savePlaces, stepEngine, verbRead, withBlockGrammar } from './core.ts';
+export { typeSlips } from './hints.ts';
 export { IF_FORMS, LOG_TYPES, REPEAT_SLOTS } from './modes.ts';
 export { compareWords, pathWords } from './adverbs.ts';

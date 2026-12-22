@@ -52,6 +52,7 @@ import {
   ERROR_KINDS,
   parseSentence,
   readClaim,
+  typeSlips,
   tagFits,
   withBlockGrammar,
   RECORD_BASE,
@@ -493,9 +494,17 @@ function projectFunctions(cwd?: string): string[] {
   }
 }
 
+interface SpecProblem {
+  line: number;
+  problem: string;
+  sentence?: string;
+  /** The kind of hint, when the step reads and the check only asks about it. */
+  hint?: string;
+}
+
 /** Every step sentence and {{ }} template in a spec, checked; problems with their line. */
-function checkSpecText(text: string, cwd?: string): { line: number; problem: string; sentence?: string }[] {
-  const out: { line: number; problem: string; sentence?: string }[] = [];
+function checkSpecText(text: string, cwd?: string): SpecProblem[] {
+  const out: SpecProblem[] = [];
   const known = projectFunctions(cwd);
   const calls = stepCalls(text, {
     unread: (at) => out.push({ line: at.line, problem: `the file is not read as TypeScript: ${at.why}` }),
@@ -506,9 +515,12 @@ function checkSpecText(text: string, cwd?: string): { line: number; problem: str
     const sentence = c.sentence;
     try {
       // Each step is read with the grammar the blocks around it give.
-      withBlockGrammar(c.grammar as never, () =>
-        c.how === 'test' ? readClaim(sentence) : parseSentence(sentence),
-      );
+      const slip = withBlockGrammar(c.grammar as never, () => {
+        if (c.how === 'test') readClaim(sentence);
+        else parseSentence(sentence);
+        return typeSlips(sentence);
+      });
+      if (slip) out.push({ line: c.line, problem: slip.message, sentence, hint: slip.id });
     } catch (e) {
       out.push({ line: c.line, problem: (e as Error).message, sentence });
     }
@@ -523,7 +535,7 @@ const checkOp = defineOp({
   name: 'check',
   group: 'sentences',
   summary:
-    'Check every spec: pb() sentences the grammar does not read, and {{ }} templates with bad syntax or unknown functions',
+    "Check every spec: pb() sentences the grammar does not read, {{ }} templates with bad syntax or unknown functions, and a type's name spelt nearly like one there is (with `hint`: the step reads, and the check asks)",
   tags: SPEC_READ,
   params: { file: { type: 'string', pos: 0, desc: 'one spec (default: all)' } },
   async run(i: { file?: string }, ctx) {

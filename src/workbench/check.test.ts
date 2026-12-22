@@ -157,3 +157,34 @@ test("check reads each step with the grammar of the blocks around it: a block's 
     /^a block's own profile's grammar does not load: "click" is already a word/,
   );
 });
+
+test("check asks about a type's name spelt nearly like one there is, and says it is a question", async (t) => {
+  const cwd = tempDir(t, 'pb-slip-');
+  writeFileSync(join(cwd, 'package.json'), '{"name":"x"}');
+  writeFileSync(join(cwd, 'my.selectors.yaml'), 'categories:\n  Promo Card: css=.promo\n');
+  writeFileSync(
+    join(cwd, 'a.spec.ts'),
+    [
+      "import { test, pb } from 'playblocks';",
+      "test('t', async () => {",
+      `  await pb('click the "Go" Chekbox');`,
+      `  await pb('click the "Go" Checkbox');`,
+      `  await pb('click the "Spring" Promo Card, then click the "Mine" Octopus');`,
+      `  if (await pb.test('the "Go" Buton is visible')) await pb('click the "Go" Button');`,
+      '});',
+      '',
+    ].join('\n'),
+  );
+  const items = (await main(['check'], { out: () => {}, cwd, env: {} })).items as {
+    line: number;
+    problem: string;
+    hint?: string;
+  }[];
+  assert.deepEqual(
+    items.map((p) => [p.line, p.hint, /\(is it (.*?)\?\)/.exec(p.problem)?.[1]]),
+    [
+      [3, 'unknown-type', '"Checkbox"'],
+      [6, 'unknown-type', '"Button"'],
+    ],
+  );
+});
