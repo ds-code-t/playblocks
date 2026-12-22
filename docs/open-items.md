@@ -39,6 +39,7 @@ Dan, 2026-12-21 08:38 and 08:52: the lead's recommendation on each question of `
 - **The unreproduced save error** is struck until it comes back with its steps.
 - **A custom step** is written as held call 87 says (step 6c).
 
+- **A secret the page writes another way is still the secret** (pass 5c of 3t-2, 3x and 4b, finding 4, against step 2f's call): what a field holds that a secret was typed into is that secret, however the page's own script rewrites it (in capitals, in groups of four: licence keys, vouchers, IBANs, plates), and it is masked there and wherever it stands, since `AGENTS.md` says a secret is never stored in clear. Built in step 5l.
 - **`HISTORY_WORDS`** stays the one list of banned words: a check on documents, not on the step language.
 - **A misspelt type name gets a hint** (step 1f, finding 6): when a capitalised name is no type of the project but is close to one, `hints` (and with it `check` and the Workbench) asks "is this `Checkbox`?"; a hint, not a refusal, so a type registered when the test runs still reads (step 2e).
 
@@ -805,7 +806,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by step 5b:
   - Step 6a.2's: `the "Color" Dropdown options count is 2` fails, and a dropdown's options cannot be compared with another dropdown's (refused: they compare with texts or with a list a step kept); `is none of ("a" and "b")` and `is any of (…)` of an element do not read, where `is one of (…)` and `contains none of (…)` do.
 
-- Found by pass 5c of 3t-2, 3x and 4b, step 5k's, urgent: steps under a colon run in the browser or app in focus, not where their line says (`colonPlace` in `src/steps/run.ts` asks the line's last phrase alone).
+- Found by pass 5c of 3t-2, 3x and 4b (`docs/review/2026-12-22-5c-second-passes.md`): findings 1 and 2, step 5k's, urgent (steps under a colon, and a condition, run in the browser or app in focus, not where their line says: `inBrowser` and `colonPlace` in `src/steps/run.ts`); finding 4, step 5l's, urgent (what is left of a secret in `ax.json` and the log); findings 3 and 5 to 9, step 5m's.
 - Found by step 5d, step 5g's:
   - A check that fails for something outside the Main Area says `it may not be on the page`; an action says where it looked and how to look on the whole page.
   - `click the "Delete" Button in the 1st Row as "r"` fails once the click has deleted the row (`the 1st Row was not found, so there is nothing to name`), though the click is done: the row the button stood in was there when the step found it.
