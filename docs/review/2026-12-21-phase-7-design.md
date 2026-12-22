@@ -4,10 +4,10 @@ Research for step 1e of `docs/plan.md`, chat `research-1e-1221`, 2026-12-21. Not
 
 How it was checked: main at `f01a3ca`. I read these and compared them with the locked text in `docs/open-items.md` ("The run timeline", "The agent's glance"):
 
-- picture mode and the Run view (`src/workbench/site/picture.js`);
+- picture mode and the Run view (`picture.js`);
 - the Workbench's flip book (`openFlipbook` in `src/workbench/site/app.js`) and the dashboard's (`src/dashboard/site/flip.js`);
 - `flip.json`'s writer (`src/records/evidence.ts`) and every reader;
-- the viewer (`src/snapshot/viewer.ts`) and its writers;
+- the viewer (`viewer.ts`) and its writers;
 - the Page tab and its Pick (`wb.mirror` in `src/workbench/ops.ts`), and `describeAction` (`src/workbench/collab.ts`);
 - `snap` and lean sessions (`src/agent/ops.ts`), and a step's reply (`src/agent/drivestep.ts`);
 - the frame store and its changes (`src/snapshot/frames.ts`, `src/snapshot/changes.ts`, `src/snapshot/diff.ts`);
@@ -56,9 +56,9 @@ How it was checked: main at `f01a3ca`. I read these and compared them with the l
 | --- | --- | --- |
 | The dashboard's flip book | `src/dashboard/site/flip.js`, reading `flip.json` | a player, a marks list, change boxes, the pointer |
 | The Workbench's flip book | `openFlipbook` in `src/workbench/site/app.js`, a dialog, reading `flip.json` through `runs.flip` | a second player, marks, boxes and pointer; inserting a typed step |
-| Picture mode | `src/workbench/site/picture.js`, through `frames.steps` and `frames.page` | its own naming (`nameOf`), its own role-to-type table (`CONTROLS`, `categoryOf`), finding by text (`findTarget`), a sentence writer (`sentenceFor`), markers written into the drawn page with colours of their own, a third flip book (a timer over the steps), `STEP_TYPES` |
-| The Run view | `src/workbench/site/picture.js`, through `runs.log` | finds a step's page by looking for the phrase's name in the step's title (`keptOf`) |
-| The viewer | `src/snapshot/viewer.ts`. It is written by `src/steps/failurecopy.ts` at a page's failure, by `src/steps/run.ts` after each page interaction (`timeline.viewer: 'steps'`) and at a desktop app's failure, and by `snapshot.viewer` | a self-contained HTML file with its own copy of the picture and the tree, and its own list of roles a person can act on |
+| Picture mode | `picture.js`, through `frames.steps` and `frames.page` | its own naming (`nameOf`), its own role-to-type table (`CONTROLS`, `categoryOf`), finding by text (`findTarget`), a sentence writer (`sentenceFor`), markers written into the drawn page with colours of their own, a third flip book (a timer over the steps), `STEP_TYPES` |
+| The Run view | `picture.js`, through `runs.log` | finds a step's page by looking for the phrase's name in the step's title (`keptOf`) |
+| The viewer | `viewer.ts`. It is written by `src/steps/failurecopy.ts` at a page's failure, by `src/steps/run.ts` after each page interaction (`timeline.viewer: 'steps'`) and at a desktop app's failure, and by `snapshot.viewer` | a self-contained HTML file with its own copy of the picture and the tree, and its own list of roles a person can act on |
 | A desktop app at a failure | `src/steps/run.ts` | an outline text file, a picture and a viewer, attached; no frame |
 | The Page tab | `wb.mirror` and the outline in `src/workbench/site/app.js` | its Pick names through `describeAction` |
 | The recorder, the palette, `point` | `describeAction` and `ROLE_CATEGORY` in `src/workbench/collab.ts` | a second role-to-type table and a second sentence writer |
@@ -78,7 +78,7 @@ How it was checked: main at `f01a3ca`. I read these and compared them with the l
 
 The one missing fact is the picture's size. `flip.json` is read by both flip books, `shots.at` and `visual.compare` (`src/record-tools/logtools.ts`), and `clip.make` (`src/steps/clips.ts`).
 
-The two Lit files (`src/dashboard/site/vendor/lit.js` and `src/workbench/site/vendor/lit.js`) are the same file, byte for byte.
+The two Lit files (`the dashboard's lit.js` and `the Workbench's lit.js`) are the same file, byte for byte.
 
 ## 2. The input: a moment
 
@@ -281,7 +281,7 @@ How the glance is built:
   - `snapshot`: the Outline's one slice, Changes, `snapshot.at` and `drawFrame`.
   - `steps`: the naming engine.
   - `agent`: the glance, where replies are shaped.
-- **The drawn components** are Lit components shared by the dashboard and the Workbench. They live in a new module, `views` (workbench side). It also takes over the server of browser modules: today `src/workbench/libserve.ts` serves only the template module's reader, and it widens to a list of browser-safe files. The hub then serves both sites the same files, and the dashboard's build copies them for a hosted dashboard.
+- **The drawn components** are Lit components shared by the dashboard and the Workbench. They live in a new module, `views` (workbench side). It also takes over the server of browser modules: today `libserve.ts` serves only the template module's reader, and it widens to a list of browser-safe files. The hub then serves both sites the same files, and the dashboard's build copies them for a hosted dashboard.
 - **Each component takes a source.** The hub's source asks operations, so every view works. The files' source reads the record directly; it is what a hosted dashboard has, and it gives the Playhead, the Picture, Marks of pixels and input, and Entries. There, the views that need a frame say to open the run where a hub answers (a local dashboard or the Workbench).
 - **One Lit.** The module `views` holds the one copy both sites load.
 
@@ -296,9 +296,9 @@ Each removal carries its guard in the same commit, and the builder adds a "Secon
 | The step reply's receipt line and `--diff` | 3b | structure: the reply's shape is the glance or the plain result |
 | `flip.json`: its writer in `src/records/evidence.ts`, and its readers in `src/dashboard/site/flip.js`, `runs.flip` (`src/workbench/ops.ts`), `flipOf` (`src/record-tools/logtools.ts`) and `src/steps/clips.ts` | 4a | check: a test lists a run folder's files and fails on one the reporter does not name |
 | The Workbench's flip dialog (`openFlipbook`, `#flip-dialog` in `src/workbench/site/index.html`) and picture mode's timer | 4a | structure: one player component |
-| Picture mode's `nameOf`, `CONTROLS`, `categoryOf`, `findTarget`, `sentenceFor`, its markers and colours, `STEP_TYPES` and `frames.steps` | 4a | check: `src/workbench/site/picture.js` leaves `COLOURS_TO_MOVE` and `BLOCK_LISTS_TO_MOVE` in `scripts/check-page-words.ts`, and the page-words check refuses a page script that maps roles to type names |
+| Picture mode's `nameOf`, `CONTROLS`, `categoryOf`, `findTarget`, `sentenceFor`, its markers and colours, `STEP_TYPES` and `frames.steps` | 4a | check: `picture.js` leaves `COLOURS_TO_MOVE` and `BLOCK_LISTS_TO_MOVE` in `scripts/check-page-words.ts`, and the page-words check refuses a page script that maps roles to type names |
 | `describeAction` and `ROLE_CATEGORY` (`src/workbench/collab.ts`) | 4a | structure: only `steps` exports a function that names an element, and the module boundary check refuses another, as 3a and 3b refuse a second reader |
-| The viewer: `src/snapshot/viewer.ts` with its list of roles; `snapshot.viewer`; the step viewer, the app failure's viewer and outline file (both in `src/steps/run.ts`); the viewer in `src/steps/failurecopy.ts`; and the part `viewer` of `timeline` in `src/settings/table.ts` | 4a | check: the reporter refuses an HTML attachment from a step (a view stored in a record), with a test |
+| The viewer: `viewer.ts` with its list of roles; `snapshot.viewer`; the step viewer, the app failure's viewer and outline file (both in `src/steps/run.ts`); the viewer in `src/steps/failurecopy.ts`; and the part `viewer` of `timeline` in `src/settings/table.ts` | 4a | check: the reporter refuses an HTML attachment from a step (a view stored in a record), with a test |
 | The second Lit | 4a | check: the package check refuses two copies of one vendored file |
 | The second copy of the entity questions | 4b | check: the page-words check refuses a page script that holds SQL the served questions hold |
 
@@ -334,17 +334,17 @@ Tests:
 2. **The moments of a run, worked out from its log.** `runs.flip` (it keeps its name), `shots.at`, `visual.compare` and `clip.make` read them, and `flip.json` goes.
 3. **The naming engine and Pick.** `describeAction` and `ROLE_CATEGORY` go, and the recorder, the palette, `point` and the Page tab call the engine.
 4. **The module `views`:** the components (Entries among them, since the player needs it), the browser modules it serves, and one Lit.
-5. **The flip book** in the Workbench and the dashboard. Picture mode, the Run view and "Flipbook of the last run" fold into it, and `src/workbench/site/picture.js` leaves both lists of the page-words check.
+5. **The flip book** in the Workbench and the dashboard. Picture mode, the Run view and "Flipbook of the last run" fold into it, and `picture.js` leaves both lists of the page-words check.
 6. **The viewer** as the flip book at a moment. The viewer file, `snapshot.viewer` and `timeline.viewer` go, and the guide says how to open a failure: `guide/running.md`, `guide/workbench.md` and the blocks chapter in `src/cli/blocksguide.ts`.
 
 Files:
 
 - records: `src/records/entries.ts`, `src/records/evidence.ts`, a new file of `records`;
 - steps: `src/steps/frames.ts`, `src/steps/run.ts`, `src/steps/failurecopy.ts`, `src/steps/clips.ts`, a new file of `steps`;
-- snapshot: `src/snapshot/viewer.ts`, `src/snapshot/ops.ts`;
+- snapshot: `viewer.ts`, `src/snapshot/ops.ts`;
 - settings: `src/settings/table.ts`;
-- Workbench: `src/workbench/collab.ts`, `src/workbench/ops.ts`, `src/workbench/libserve.ts`, `src/workbench/site/picture.js`, `src/workbench/site/app.js`, `src/workbench/site/index.html`, `src/workbench/site/vendor/lit.js`;
-- dashboard: `src/dashboard/site/flip.js`, `src/dashboard/site/flip.html`, `src/dashboard/site.ts`, `src/dashboard/site/vendor/lit.js`;
+- Workbench: `src/workbench/collab.ts`, `src/workbench/ops.ts`, `libserve.ts`, `picture.js`, `src/workbench/site/app.js`, `src/workbench/site/index.html`, `the Workbench's lit.js`;
+- dashboard: `src/dashboard/site/flip.js`, `src/dashboard/site/flip.html`, `src/dashboard/site.ts`, `the dashboard's lit.js`;
 - record tools: `src/record-tools/logtools.ts`;
 - the rest: `scripts/check-page-words.ts`, `src/modules.json`, the guide pages above, and the new module `views`.
 

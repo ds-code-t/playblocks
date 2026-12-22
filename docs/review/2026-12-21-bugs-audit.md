@@ -93,7 +93,7 @@ The first tree under test was main at `6824b5d` (17:04). Step 3h landed while th
 | Pages that say what the program does not do | `src/steps/README.md` (Alice's own browser context, `.auth`, JPEG, the pill editor), `docs/reference/grammar-backbone-math.md`, `src/backbone/README.md`; two broken comments (`src/backbone/definitions.ts` 2 and 4, `src/records/shots.ts` 345) | 3j (the user lines also 6c-2) |
 | The reader in the page leaves out `data-pb-border` | in `src/driver-browser/domsnap.ts`, not in `src/driver/capture.ts` | 3j |
 | `look` in `src/template/reference.ts` | only `src/workbench/pills.test.ts` and `repeatlists.e2e.ts` read it, through `pills.js` 96 | 3j |
-| `src/workbench/site/picture.js`: a sentence composed by hand (224), `STEP_TYPES` (33), colours (327 to 329, 582, 590) | the check still lists it in `COLOURS_TO_MOVE` and `BLOCK_LISTS_TO_MOVE` | 4a |
+| `picture.js`: a sentence composed by hand (224), `STEP_TYPES` (33), colours (327 to 329, 582, 590) | the check still lists it in `COLOURS_TO_MOVE` and `BLOCK_LISTS_TO_MOVE` | 4a |
 | Files that are no more are still looked for: `profile.yaml` in `src/steps/profiles.ts` (352), `catalog-map.yaml` in `src/steps/upgrade.ts` (223) and in `profile.map`'s summary | read | 6c-1 |
 | `.auth` cleared by `src/records/reporter.ts` (190); `ACTOR_KEYWORD` in `src/steps/grammar.ts` (566) | read | 6c-2 |
 | The guide's loop example types the current user's name | `guide/blocks.md` 372, `for (const user of users)`: with `user` saved as `{ name: 'Zoe' }`, `enter "{{user.name}}" into …` types `I` | 6c-2 |

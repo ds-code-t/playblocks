@@ -153,6 +153,32 @@ export const runsBaseline = defineOp({
   },
 });
 
+export const runsBeside = defineOp({
+  name: 'runs.beside',
+  group: 'records',
+  guide: { layer: 'compare', rank: 4, next: '`runs_diff` with the one to compare with' },
+  summary:
+    "The other runs of a run's test that it is compared with: the latest, the last pass before it and the golden run, each by its id",
+  tags,
+  params: { run: { type: 'string', required: true, pos: 0 } },
+  async run(i: { run: string }, ctx) {
+    const results = resultsDir(ctx.cwd);
+    const r = runOf(results, i.run);
+    const all = listRecords(results);
+    const latest = all
+      .filter((x) => x.test.id === r.test.id && x.id !== r.id)
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
+    const pass = chooseBaseline(all, r, 'last-pass');
+    const golden = chooseBaseline(all, r, 'golden');
+    return {
+      run: r.id,
+      ...(latest ? { latest: latest.id } : {}),
+      ...(pass ? { pass: pass.id } : {}),
+      ...(golden ? { golden: golden.id } : {}),
+    };
+  },
+});
+
 export const runsTrend = defineOp({
   name: 'runs.trend',
   group: 'records',

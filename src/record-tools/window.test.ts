@@ -3,63 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import type { Entry } from '../records/index.ts';
 import type { OpContext } from '../registry/index.ts';
 import { logFind, shotsAt, shotsGet } from './logtools.ts';
-import { divergeAt, mergeWindow, runsWindow } from './window.ts';
-
-function entry(partial: Partial<Entry> & Pick<Entry, 'id' | 't' | 'k' | 'msg'>): Entry {
-  return partial as Entry;
-}
-
-test('a window keeps the span, in time order, and only the kinds asked for', () => {
-  const entries = [
-    entry({ id: 1, t: 0, k: 'step', msg: 'open' }),
-    entry({ id: 2, t: 50, k: 'net', msg: 'GET /x' }),
-    entry({ id: 3, t: 200, k: 'error', msg: 'boom' }),
-    entry({ id: 4, t: 55, k: 'shot', msg: 'img:abc' }),
-  ];
-  const rows = mergeWindow(entries, [{ t: 60, ptr: 'r1/signal', text: 'sig: failed' }], {
-    from: 10,
-    to: 70,
-    kinds: ['logs', 'calls', 'signals', 'pictures', 'steps'],
-    run: 'r1',
-  });
-  assert.deepEqual(
-    rows.map((r) => r.kind),
-    ['calls', 'pictures', 'signals'],
-  );
-  assert.deepEqual(
-    rows.map((r) => r.t),
-    [50, 55, 60],
-  );
-  const calls = mergeWindow(entries, [], {
-    from: -50,
-    to: 250,
-    kinds: ['calls'],
-    run: 'r1',
-  });
-  assert.deepEqual(
-    calls.map((r) => r.ptr),
-    ['r1/e2'],
-  );
-});
-
-test('a picture row points at img: when the entry recorded one', () => {
-  const rows = mergeWindow(
-    [entry({ id: 4, t: 10, k: 'shot', msg: 'saved', ref: ['img:abcdef123456'] })],
-    [],
-    { from: 5, to: 15, kinds: ['pictures'], run: 'r1' },
-  );
-  assert.equal(rows[0]?.ptr, 'img:abcdef123456');
-  const plain = mergeWindow([entry({ id: 4, t: 10, k: 'shot', msg: 'img:abc' })], [], {
-    from: 5,
-    to: 15,
-    kinds: ['pictures'],
-    run: 'r1',
-  });
-  assert.equal(plain[0]?.ptr, 'r1/e4');
-});
+import { divergeAt, runsWindow } from './window.ts';
 
 test('the walk back names the first step whose key differs', () => {
   const n = divergeAt(
@@ -246,11 +192,8 @@ test('the words shots.at gives are those of a page kept by then, never of a late
   const { cwd, dir } = oneRun(t, [
     { id: 1, t: 0, k: 'test', msg: 'pay' },
     { id: 2, t: 100, k: 'step', st: 1, msg: 'click', ms: 200 },
+    { id: 3, t: 290, k: 'shot', p: 2, st: 1, msg: 'after: click', ref: ['img:0123456789ab'], d: { chg: 0 } },
   ]);
-  writeFileSync(
-    join(dir, 'flip.json'),
-    JSON.stringify({ frames: [{ img: '0123456789ab', st: 1, t: 290, dur: 5000, chg: 0 }] }),
-  );
   writeFileSync(
     join(dir, 'screen.jsonl'),
     `${JSON.stringify({ st: 1, t: 110, text: 'Pay' })}\n${JSON.stringify({ t: 6000, text: 'Pay Card declined' })}\n`,

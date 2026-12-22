@@ -31,7 +31,6 @@ test('soft failures keep the page at that moment; diagnosis at outside keeps wha
     'i.spec.ts': `import { pb, profile, test } from 'playblocks';
 test.beforeEach(async ({ page }) => { await page.setContent(${JSON.stringify(PAGE)}); });
 test('soft copy', async ({ page }) => {
-  profile({ timeline: { viewer: 'steps' } });
   await page.evaluate(() => document.querySelector('div')?.remove());
   await pb('click the "Go" Button');
   await pb('verify the "3 orders" Text is "4 orders"');
@@ -60,12 +59,6 @@ test('outside', async ({ page }) => {
   };
   const kept = softFrame(recs.get('soft copy')!);
   assert.ok(kept && existsSync(kept), 'the page at the soft failure');
-  // The viewer after each page interaction (timeline.viewer: steps).
-  const atts = readdirSync(join(recs.get('soft copy')!, 'attachments'));
-  assert.ok(
-    atts.some((f) => /viewer-click/.test(f)),
-    atts.join(', '),
-  );
   const never = recs.get('outside')!;
   // At outside the page is kept too: it is read from outside (the reader in the page is refused there).
   const outsideFrame = softFrame(never);
@@ -149,11 +142,4 @@ test('hidden here', async ({ page }) => {
     .find((f) => f.endsWith('diagnosis.md'))!;
   const text = readFileSync(join(dir, 'test-results', md), 'utf8');
   assert.match(text, /at other sizes, on its drawing: .*visible at 768x1024, 390x844/);
-  // The viewer: the picture with the boxes, a still page.
-  const viewer = readFileSync(
-    join(dir, 'test-results', md.replace(/diagnosis\.md$/, ''), 'diagnosis', 'viewer.html'),
-    'utf8',
-  );
-  assert.match(viewer, /<img alt="screenshot" src="data:image\/jpeg;base64,/);
-  assert.match(viewer, /class="b/);
 });

@@ -75,14 +75,22 @@ export {
 export { NAME_LENGTH } from './clickable.ts';
 export { nodeFp } from './fp.ts';
 export { type Change, changesBetween, sameDocument, snapshotChanges } from './diff.ts';
-export { type Query, query, queryOne, stateOk, stateWay, thingQuery, useNameLists } from './query.ts';
+export {
+  matchDescription,
+  type Query,
+  query,
+  queryOne,
+  stateOk,
+  stateWay,
+  thingQuery,
+  useNameLists,
+} from './query.ts';
 export { INTERACTIVE } from './roles.ts';
 export { belongsTo, labelTied, standsIn } from './belongs.ts';
 export { ID_SCOPED, SCOPE_ATTR } from './ids.ts';
 export { contrastRatio, parseBox, REF_FORM, Snapshot } from './snapshot.ts';
 export { deltaE, parseColor, snapshotBackend, xpathEngine } from './select.ts';
 export { xpath } from './xpath.ts';
-export { viewerHtml } from './viewer.ts';
 export { learnStructure, mergeFindings } from './structure.ts';
 export { focusOf } from './focus.ts';
 export { parseMarkup } from './snapshot.ts';

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { viewerHtml } from '../snapshot/index.ts';
+import { frameOf } from '../snapshot/index.ts';
+import { seen } from '../views/index.ts';
 import type { WindowInfo } from './backend.ts';
 import { REPLACED_NOTE, scaleFacts } from './driver.ts';
 import { RecordedUiaBackend, type UiaNode, WindowsDriver } from './index.ts';
@@ -159,19 +160,16 @@ test('a minimized window is clicked where the control is after it is restored, n
   assert.deepEqual(click?.args.slice(0, 2), [873, 115]);
 });
 
-test('boxes past the screen edge are marked off screen in the viewer', async () => {
+test('elements past the screen edge are told apart in the views of a kept window', async () => {
   const b = new Replacing([notepad]);
   // The window sits at 100,50 (800 x 600); the screen ends at y 500, so its lower part is off screen.
   b.info = { dpi: 96, aware: 0, screen: [0, 0, 1920, 500] };
   const d = new WindowsDriver(b, { app: 'notepad.exe' });
   d.root = '42.1';
-  const html = viewerHtml(await d.snapshot());
-  assert.match(html, /class="b[^"]* off"/);
-  assert.match(html, /off screen/);
-  // The boxes on the screen (the title bar) are not marked.
-  const all = html.match(/<div class="b[ "]/g)?.length ?? 0;
-  const off = html.match(/<div class="b[^"]* off"/g)?.length ?? 0;
-  assert.ok(off > 0 && off < all, `${off} of ${all} boxes off screen`);
+  const { elements } = seen(frameOf(await d.snapshot()), '', '');
+  // Those on the screen (the title bar) are not marked.
+  const off = elements.filter((e) => e.off).length;
+  assert.ok(off > 0 && off < elements.length, `${off} of ${elements.length} off screen`);
 });
 
 test('the helper has the window commands: main window, window facts, PrintWindow with full content', () => {

@@ -6,12 +6,13 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="roles.css">
+<link rel="stylesheet" href="lib/views/views.css">
 <link rel="stylesheet" href="shell.css">
 <link rel="stylesheet" href="tutorial.css">
 <!--config-->
 <script src="vendor/blockly/blockly_compressed.js"></script>
 <script src="vendor/blockly/msg/en.js"></script>
-<!-- The reference reader, the template module itself, served as ES modules (libserve.ts). -->
+<!-- The reference reader, the template module itself, served as an ES module (src/views/lib.ts). -->
 <script>window.pbRefReady = import('/lib/template/reference.js').then((m) => (window.pbRef = m), (e) => console.warn('the reference reader did not load:', e));</script>
 </head>
 <body>
@@ -34,7 +35,7 @@
         <button id="map" type="button" role="menuitem" title="The project as a map of tests and flows">Map of tests and flows</button>
         <button type="button" role="menuitem" data-command="view.page">Page and Record</button>
         <button id="query" type="button" role="menuitem">Query builder</button>
-        <button id="runs" type="button" role="menuitem" title="One run, view only: each step passed or failed, and the page it saw beside the saved one">Runs</button>
+        <button id="runs" type="button" role="menuitem" title="A run in the flip book, at its failure, with another run beside it">Runs</button>
         <a id="dashboard" href="/dashboard/" target="_blank" rel="noopener" role="menuitem">Dashboard ↗</a>
         <button id="master" type="button" role="menuitem" title="The whole project as blocks: the root profile with Playwright's config, PlayBlocks' defaults above it, every test inside it">Project overview</button>
         <button id="project" type="button" role="menuitem" title="The whole project on one zoomable map: profiles, files and folders, value types">Project map</button>
@@ -54,7 +55,7 @@
       <div class="menu-list" role="menu" aria-labelledby="menu-run" hidden>
         <button type="button" role="menuitem" data-command="run.test">Run test <kbd>Ctrl+Enter</kbd></button>
         <label class="menu-field">Rows to run <input id="run-rows" type="text" size="9" placeholder="all rows" aria-label="Rows to run" title="Rows to run of table-driven tests, counted from 1: 1 2 5 7-11 (empty: all)"></label>
-        <label class="menu-field" title="What a Workbench run keeps for after it (the setting timeline). Dense keeps everything as it comes (the deep log, the viewer after each page interaction, each request's async stack); light keeps the log, a picture after each step and the page before each phrase. By default a run of one test is dense and a run of several tests light. It never changes what a step sees, waits on or decides.">Timeline <select id="run-timeline" aria-label="Timeline of Workbench runs"><option value="">dense for one test, light for several</option><option value="dense">dense</option><option value="light">light</option></select></label>
+        <label class="menu-field" title="What a Workbench run keeps for after it (the setting timeline). Dense keeps everything as it comes (the deep log, each request's async stack); light keeps the log, a picture after each step and the page before each phrase. By default a run of one test is dense and a run of several tests light. It never changes what a step sees, waits on or decides.">Timeline <select id="run-timeline" aria-label="Timeline of Workbench runs"><option value="">dense for one test, light for several</option><option value="dense">dense</option><option value="light">light</option></select></label>
         <button id="profiles" type="button" role="menuitem" title="The project's Playwright projects, and your own preferences for Workbench runs">Run configurations</button>
         <button id="machines" type="button" role="menuitem" title="Machines: the remote machines tests run on, their state, failure stats and settings">Machines</button>
       </div></div>
@@ -86,7 +87,7 @@
   <button id="question-chip" type="button" class="chip warn" hidden title="The agent is waiting for an answer">1 question waiting</button>
   <span class="run-split"><button id="run" type="button" disabled>▶ Run test</button><button id="run-more" type="button" class="menu-btn" aria-haspopup="menu" aria-label="More run choices" data-opens="menu-run">▾</button></span>
 </header>
-<div id="pic-menu" role="menu" hidden><button type="button" role="menuitem" id="pic-required">Mark as required</button><button type="button" role="menuitem" id="pic-checkpage">Check this page here</button></div>
+<div id="flip-menu" role="menu" hidden><button type="button" role="menuitem" id="flip-required">Mark as required</button><button type="button" role="menuitem" id="flip-checkpage">Check this page here</button><button type="button" role="menuitem" id="flip-define">Define a type for it…</button></div>
 <dialog id="run-target" class="picker"></dialog>
 <div id="play-bar" role="toolbar" aria-label="Play" hidden><button type="button" id="play-from" title="Play from this step (the playhead)">▶ Play from here</button> <button type="button" id="play-sel" title="Play only the selected steps, then stop">▶ Play selection</button> <button type="button" id="play-pause" title="Pause the run before its next step">⏸ Pause</button> <button type="button" id="play-stop" title="Stop the run">■ Stop</button> <span id="run-headless" class="run-mark" hidden title="This run's browser has no window (headless): nothing shows on the screen. Run ▸ Run configurations ▸ Show the browser to see it.">headless</span></div>
 <div id="pause-bar" role="status" hidden><span id="pause-where"></span> <button type="button" id="pause-continue">Continue</button> <button type="button" id="pause-step">Step</button> <button type="button" id="pause-stop">Stop</button><details id="pause-values"><summary>Values</summary><table id="pause-table"></table></details></div>
@@ -115,7 +116,7 @@
     <details id="test-uses" hidden><summary title="The values and data the open test uses: click one to see where it comes from">What this test uses</summary><div id="pills"></div></details>
     <div id="canvas-bar" role="toolbar" aria-label="Canvas">
       <span id="file-name" class="muted">no file open</span>
-      <div id="views" class="subtabs" role="tablist" aria-label="View of the open test"><button id="look-blocks" type="button" role="tab" aria-selected="true" title="Blocks: every step as its blocks">Blocks</button><button id="look-reading" type="button" role="tab" aria-selected="false" title="Reading: the blocks are faint, so the steps read like text; a step shows its blocks while you edit it">Reading</button><button id="mode-picture" type="button" role="tab" aria-selected="false" title="Picture: the page each step acted on, saved by the last run">Picture</button><button id="code" type="button" role="tab" aria-selected="false" disabled title="Code: the file as it is written">Code</button></div>
+      <div id="views" class="subtabs" role="tablist" aria-label="View of the open test"><button id="look-blocks" type="button" role="tab" aria-selected="true" title="Blocks: every step as its blocks">Blocks</button><button id="look-reading" type="button" role="tab" aria-selected="false" title="Reading: the blocks are faint, so the steps read like text; a step shows its blocks while you edit it">Reading</button><button id="mode-picture" type="button" role="tab" aria-selected="false" title="Picture: the flip book of the last run, at the page the selected step met; click an element on it to add a step">Picture</button><button id="code" type="button" role="tab" aria-selected="false" disabled title="Code: the file as it is written">Code</button></div>
       <label class="last-run" title="Lay the last run over the steps: off, the templates each step ran, or the values it used">Last run <select id="last-run" disabled><option value="off">off</option><option value="template">templates</option><option value="resolved">values</option></select></label>
       <select id="log-run" hidden title="The run the log view shows"></select>
       <select id="log-compare" hidden title="Compare with another run: what changed is marked"></select>
@@ -138,24 +139,13 @@
     <aside id="dash-panel" hidden><h3>Dashboard <button type="button" id="dash-open" title="Open in its own tab">↗</button> <button type="button" id="dash-close" title="Close">×</button></h3><iframe id="dash-frame" title="Dashboard"></iframe></aside>
     <div id="blockly"></div>
     <div id="start-hint" class="start-hint"><p>Open a test on the left, or</p><button type="button" id="start-new-test">＋ New test</button><p class="muted">Then drag the <b>step</b> block from the top of <b>Blocks</b> in the profile on the right into it, or press <kbd>/</kbd> and type a sentence.</p></div>
-    <section id="picture" hidden aria-label="Picture mode">
-      <div id="pic-side"><h3>Steps on this page</h3><ol id="pic-steps"></ol>
-        <p class="muted">Click a field or a button on the page to add a step for it, after the step shown. Right-click anything: Mark as required adds an ensure step.</p></div>
-      <div id="pic-stage"><div id="pic-bar"><span id="pic-caption"></span> <span id="pic-where" class="muted"></span></div>
-        <span data-frame-slot="pic-frame" data-title="The page before the step" hidden></span></div>
-      <div id="pic-strip"><select id="pic-test" aria-label="Test"></select><button id="pic-flip" type="button">▶ Flip-book</button><ol id="pic-all"></ol></div>
-    </section>
-    <section id="runview" hidden data-layout="side" aria-label="Run view">
-      <div id="run-banner"><span id="run-banner-text"></span> <select id="run-test" aria-label="Test"></select>
-        <span id="run-layout" class="segmented"><button type="button" data-layout="side" aria-pressed="true">Side by side</button><button type="button" data-layout="live" aria-pressed="false">Live only</button></span>
-        <button id="run-diagnosis" type="button" hidden title="What the run recorded about its failure">Diagnosis</button>
-        <button id="run-back" type="button">Back to the steps</button></div>
-      <ol id="run-steps"></ol>
-      <div id="run-pages">
-        <figure><figcaption>Latest run, or the check's saved page</figcaption><span data-frame-slot="run-saved" data-title="The latest run's page" hidden></span></figure>
-        <figure><figcaption>Live · this run</figcaption><span data-frame-slot="run-live" data-title="The page this run saw" hidden></span></figure>
-      </div>
-      <div id="run-foot"><span id="run-verdict"></span> <button id="run-accept" type="button" hidden>Accept as the new saved page</button></div>
+    <section id="flipbook" class="doc-view" aria-label="Flip book">
+      <div class="row"><b id="flip-title"></b> <select id="flip-test" aria-label="Test"></select>
+        <button id="flip-accept" type="button" hidden>Accept as the new saved page</button>
+        <button id="flip-diagnosis" type="button" hidden title="What the run recorded about its failure">Diagnosis</button></div>
+      <pb-flip-book id="flip-book" pick></pb-flip-book>
+      <div class="row"><input id="flip-sentence" aria-label="A step to add" placeholder='A step to add after the one shown: click the "OK" Button'> <button id="flip-insert" type="button">Insert after this step</button>
+        <span class="muted">Click anything on the page to add a step for it; right-click for a check.</span></div>
     </section>
     <section id="page-tool" class="doc-view" aria-label="Page and Record">
       <h2>Page</h2>
@@ -232,23 +222,16 @@
 <dialog id="profile-view-dialog" data-tab-label="Effective view" class="wide"><form method="dialog"><h3 id="profile-view-title">Profile</h3>
   <div id="profile-view-body"></div>
   <menu><button type="submit" value="ok">Close</button></menu></form></dialog>
-<dialog id="pic-options-dialog"><form method="dialog"><h3 id="pic-options-title">Required options</h3>
+<dialog id="flip-options-dialog"><form method="dialog"><h3 id="flip-options-title">Required options</h3>
   <p class="muted">Tick the options this dropdown must have. By default it must have at least these, in any order.</p>
-  <ul id="pic-options-list"></ul>
-  <label><input type="checkbox" id="pic-options-exact"> Exactly these, in this order</label>
-  <label><input type="checkbox" id="pic-options-case"> Any case ('single quotes')</label>
-  <p><code id="pic-options-preview"></code></p>
-  <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="pic-options-ok">Add the check</button></menu></form></dialog>
+  <ul id="flip-options-list"></ul>
+  <label><input type="checkbox" id="flip-options-exact"> Exactly these, in this order</label>
+  <label><input type="checkbox" id="flip-options-case"> Any case ('single quotes')</label>
+  <p><code id="flip-options-preview"></code></p>
+  <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="flip-options-ok">Add the check</button></menu></form></dialog>
 <dialog id="audit-dialog" data-tab-label="Audit"><form method="dialog"><h3>Lighthouse audit</h3>
   <div id="audit-body"></div>
   <menu><button type="button" id="audit-report">Open the full report</button><button type="submit" value="ok">Close</button></menu></form></dialog>
-<dialog id="flip-dialog" data-tab-label="Flip-book" class="wide"><form method="dialog"><h3 id="flip-title">Flipbook</h3>
-<p><button type="button" id="flip-prev">◀</button> <input id="flip-head" type="range" min="0" value="0" style="width:50%"> <button type="button" id="flip-next">▶</button> <span id="flip-where"></span>
-<label title="The picture exactly as it was taken, with nothing drawn on it"><input id="flip-raw" type="checkbox"> Raw</label></p>
-<div id="flip-stage" style="position:relative;display:inline-block;max-width:100%"><img id="flip-pic" alt="the screen at this frame" style="max-width:min(80vw,1000px);display:block;border:1px solid #888"></div>
-<ul id="flip-marks" class="muted" style="max-height:8em;overflow:auto"></ul>
-<p><input id="flip-sentence" placeholder='a step to add after this one, e.g. click the "OK" Button' style="width:60%"> <button type="button" id="flip-insert">Insert after this step</button></p>
-<button type="submit" value="close">Close</button></form></dialog>
 <dialog id="make-dialog"><form method="dialog"><h3>Make into…</h3>
   <div id="make-body"></div>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="make-ok">Make it</button></menu></form></dialog>
@@ -279,7 +262,8 @@
   <button type="button" id="data-rename-open">Rename everywhere…</button>
   <button type="submit" value="cancel">Close</button><button type="submit" id="data-save" value="save" hidden>Save to the file</button></menu></form></dialog>
 <script src="vendor/codemirror.js"></script>
-<script src="vendor/lit.js"></script>
+<script src="lib/views/vendor/lit.js"></script>
+<script>window.pbViews = { ready: Promise.all([import('/lib/views/flipbook.js'), import('/lib/views/source.js')]).then(([, m]) => (window.pbViews.recordSource = m.recordSource)) };</script>
 <script src="tables.js"></script>
 <script src="roles.js"></script>
 <script src="api.js"></script>
@@ -313,7 +297,7 @@
 <script src="wbguide.js"></script>
 <script src="chatfloat.js"></script>
 <script src="projectview.js"></script>
-<script src="picture.js"></script>
+<script src="runview.js"></script>
 <script src="scratch.js"></script>
 <script src="tutorial.js"></script>
 </body>

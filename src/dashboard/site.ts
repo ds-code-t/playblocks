@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import { dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
 import { listRecords } from '../record-tools/index.ts';
 import { PbError } from '../registry/index.ts';
+import { copyBrowserFiles } from '../views/index.ts';
 import { LEDGER_LOCAL, writeLedgerJson } from './admin.ts';
 import { buildIndex, type IndexStats, lightenIndex } from './indexer.ts';
 import { handleLive } from './live.ts';
@@ -36,8 +37,8 @@ const SITE_FILES = [
   'live.js',
   'flip.html',
   'flip.js',
+  'pbtag.js',
   'style.css',
-  'vendor/lit.js',
 ];
 
 function sqljsDir(): string {
@@ -73,6 +74,7 @@ export async function buildSite(
     mkdirSync(dirname(join(outDir, f)), { recursive: true });
     copyFileSync(join(SITE_DIR, f), join(outDir, f));
   }
+  await copyBrowserFiles(join(outDir, 'lib'));
   const sq = sqljsDir();
   for (const f of ['sql-wasm.js', 'sql-wasm.wasm']) copyFileSync(join(sq, f), join(outDir, f));
   const stats = await buildIndex(resultsDir, join(outDir, 'index.db'));
@@ -98,12 +100,14 @@ export async function buildSite(
   );
   // Screenshots travel with a static site, so run details can show them anywhere.
   for (const r of listRecords(resultsDir)) {
-    // The flipbook's manifest, beside the record (the pictures come with the attachments below).
-    const flip = join(resultsDir, r.id, 'flip.json');
-    if (existsSync(flip)) {
-      const to = join(outDir, 'records', r.id, 'flip.json');
+    // The run's log and signals, which its moments are worked out from (the pictures come with the
+    // attachments below).
+    for (const f of ['log.jsonl', 'signals.jsonl']) {
+      const from = join(resultsDir, r.id, f);
+      if (!existsSync(from)) continue;
+      const to = join(outDir, 'records', r.id, f);
       mkdirSync(dirname(to), { recursive: true });
-      copyFileSync(flip, to);
+      copyFileSync(from, to);
     }
     for (const a of r.attachments ?? []) {
       if (!a.file || !a.type.startsWith('image/')) continue;

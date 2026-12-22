@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type { Entry } from './entries.ts';
+import { entriesOf } from './moments.ts';
 
 // biome-ignore lint/suspicious/noExplicitAny: node:sqlite's DatabaseSync, loaded lazily.
 type Db = any;
@@ -154,10 +155,7 @@ function parseRun(r: Record<string, string>): HistoryRun {
 export function readLog(runDir: string): Entry[] {
   const f = join(runDir, 'log.jsonl');
   if (!existsSync(f)) return [];
-  return readFileSync(f, 'utf8')
-    .split('\n')
-    .filter((l) => l.trim())
-    .map((l) => JSON.parse(l) as Entry);
+  return entriesOf(readFileSync(f, 'utf8'));
 }
 
 export function openHistory(root: string): History {

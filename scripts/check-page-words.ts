@@ -38,12 +38,17 @@
 // where it is given, whatever it goes through: a hue, a name, a variable and a table of a script's
 // own fail there.
 //
+// What a step calls an element is the program's to say (`frames.pick`): a page script that turns roles
+// into element types, in an object (`{ button: 'Button', link: 'Link' }`) or in a function that gives
+// two or more types' names, names elements by itself, and fails.
+//
 // Usage: node scripts/check-page-words.ts [root]. Exits non-zero and lists each copy it found.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import { categoryList, getCategory } from '../src/element-types/index.ts';
 import { REPEAT_SLOTS, stepEngine, WHENEVER_ON } from '../src/steps/index.ts';
 import { pageTables } from '../src/workbench/tables.ts';
 
@@ -228,7 +233,7 @@ interface Found {
  * docs/open-items.md ("Bugs"). The check fails when one of them holds no colour any more, so this
  * list only shrinks.
  */
-const COLOURS_TO_MOVE = ['src/workbench/site/picture.js'];
+const COLOURS_TO_MOVE: string[] = [];
 
 /** A hex colour: six or eight digits, or three or four that are not a word (`#fff`, `#0af`, not `#add`). */
 const HEX = /#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/gi;
@@ -454,14 +459,68 @@ export function servedCopiesIn(file: string, text: string, served: ServedTables)
   return out;
 }
 
+/** Every element type's written name, and every role one is found by. */
+function namesOfTypes(): { types: Set<string>; roles: Set<string> } {
+  const forms = stepEngine(join(import.meta.dirname, '..'), ['default']).compiled.forms;
+  return {
+    types: new Set(forms.filter((f) => f.kind === 'type').map((f) => f.text)),
+    roles: new Set(categoryList().flatMap((c) => getCategory(c.name)?.roles ?? [])),
+  };
+}
+
+/** Where a page script names elements by their roles, or gives types' names, instead of asking. */
+export function namersIn(file: string, text: string, known = namesOfTypes()): Found[] {
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const out: Found[] = [];
+  const say = (at: ts.Node, what: string) =>
+    out.push({ file, line: sf.getLineAndCharacterOfPosition(at.getStart(sf)).line + 1, what });
+  const typeIn = (n: ts.Node | undefined): string[] => {
+    if (!n) return [];
+    if (ts.isParenthesizedExpression(n)) return typeIn(n.expression);
+    if (ts.isConditionalExpression(n)) return [...typeIn(n.whenTrue), ...typeIn(n.whenFalse)];
+    const t = textOf(n);
+    return t !== undefined && known.types.has(t) ? [t] : [];
+  };
+  /** The types' names a function gives back, those of the functions in it left out. */
+  const given = (n: ts.Node, body: ts.Node): string[] => {
+    if (n !== body && ts.isFunctionLike(n)) return [];
+    const own = ts.isReturnStatement(n) ? typeIn(n.expression) : [];
+    const inside: string[] = [];
+    ts.forEachChild(n, (c) => {
+      inside.push(...given(c, body));
+    });
+    return [...own, ...inside];
+  };
+  const visit = (n: ts.Node) => {
+    if (ts.isObjectLiteralExpression(n)) {
+      const pairs = n.properties.filter(
+        (p) =>
+          ts.isPropertyAssignment(p) &&
+          (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) &&
+          known.roles.has(p.name.text) &&
+          typeIn(p.initializer).length,
+      );
+      if (pairs.length > 1)
+        say(n, `roles as element types (${pairs.map((p) => p.name!.getText(sf)).join(', ')})`);
+    } else if (ts.isFunctionLike(n) && 'body' in n && n.body) {
+      const body = n.body as ts.Node;
+      const names = new Set(ts.isBlock(body) ? given(body, body) : typeIn(body));
+      if (names.size > 1) say(n, `a function that gives element types' names (${[...names].join(', ')})`);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return out;
+}
+
 /** What a list of blocks of the table of structures is called in a finding. */
 const BLOCK_LIST = 'blocks of the structures';
 
 /**
- * The page scripts that still list blocks of the structures by their types, each an open item:
- * `picture.js` (the step blocks). The list only shrinks.
+ * The page scripts that still list blocks of the structures by their types, each an open item. The
+ * list only shrinks.
  */
-const BLOCK_LISTS_TO_MOVE = ['src/workbench/site/picture.js'];
+const BLOCK_LISTS_TO_MOVE: string[] = [];
 
 /** Every colour value and every copy of a served table in the page scripts under root. */
 export function pageCopies(
@@ -471,8 +530,10 @@ export function pageCopies(
   listsToMove = BLOCK_LISTS_TO_MOVE,
 ): Found[] {
   const out: Found[] = [];
+  const known = namesOfTypes();
   for (const f of pageScripts(root)) {
     const text = readFileSync(join(root, f), 'utf8');
+    out.push(...namersIn(f, text, known));
     const copies = servedCopiesIn(f, text, served);
     const lists = copies.filter((c) => c.what.includes(BLOCK_LIST));
     out.push(...copies.filter((c) => !listsToMove.includes(f) || !lists.includes(c)));

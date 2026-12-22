@@ -12,8 +12,11 @@ export interface Recipe {
   axNames: boolean;
   /** Hand closed shadow roots to the capture through DevTools. */
   closedRoots: boolean;
-  /** Keep a picture with the snapshot, so "is it drawn" can be answered. */
-  picture: boolean;
+  /**
+   * Keep a picture with the snapshot, so "is it drawn" can be answered; `png` where it is one of the
+   * run's pictures too, which are compared pixel by pixel.
+   */
+  picture: boolean | 'png';
   /**
    * The time a capture or a find may take: rich within this budget.
    * Going over it is said once per page in the run log; nothing steps down to a lighter recipe
@@ -38,7 +41,7 @@ export interface Recipe {
 export function sourcesFor(
   recipe: Recipe,
   place: Place,
-): { use: string[]; missing: Fact[]; parts: { axNames: boolean; closedRoots: boolean; picture: boolean } } {
+): { use: string[]; missing: Fact[]; parts: Pick<Recipe, 'axNames' | 'closedRoots' | 'picture'> } {
   const base = pickSources(['structure', 'role', 'name', 'text', 'value', 'states', 'box', 'hit'], place);
   const use = new Set(base.use.map((s) => s.name));
   const can = (name: string) =>
@@ -51,7 +54,7 @@ export function sourcesFor(
   const parts = {
     axNames: recipe.axNames && can('ax-browser'),
     closedRoots: recipe.closedRoots && can('devtools-closed'),
-    picture: recipe.picture && can('pixels'),
+    picture: can('pixels') && recipe.picture,
   };
   if (parts.axNames) use.add('ax-browser');
   if (parts.closedRoots) use.add('devtools-closed');
@@ -76,7 +79,7 @@ export const RECIPES: Record<string, Recipe> = {
   // Agents and the Workbench look at the page: the picture too.
   agent: { name: 'agent', hits: 4000, axNames: true, closedRoots: true, picture: true },
   // When a test fails: everything a person needs to see why (the page kept as a frame comes on top).
-  failure: { name: 'failure', hits: 4000, axNames: true, closedRoots: true, picture: true },
+  failure: { name: 'failure', hits: 4000, axNames: true, closedRoots: true, picture: 'png' },
 };
 
 export type RecipeSetting = string | ({ recipe?: string } & Partial<Omit<Recipe, 'name'>>);

@@ -6,6 +6,9 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { PbError } from '../registry/index.ts';
+import { savedFrame } from '../snapshot/index.ts';
+import { type PageSeen, pageSeen, seen } from '../views/index.ts';
 import { updateIndex } from './indexer.ts';
 import { writeServicesJson } from './services.ts';
 import { writeTrialsJson } from './trials.ts';
@@ -19,6 +22,8 @@ interface DashboardMountOptions {
   publish: (type: string, data: Record<string, unknown>) => void;
   /** How often to look for new records once the dashboard has been opened (ms). */
   every?: number;
+  /** The store of the page saved under a Frozen Page check's name. */
+  frozen?: (name: string) => string;
   /** Open a trace file in Playwright's trace viewer (tests replace it). */
   openTrace?: (file: string) => void;
 }
@@ -39,6 +44,24 @@ const readBody = (req: IncomingMessage) =>
     req.on('end', () => ok(b));
     req.on('error', bad);
   });
+
+/** The kept page a view asks for: `check`, or `launch` with `frame` (and `against`, an earlier one). */
+function keptPage(o: DashboardMountOptions, ask: URLSearchParams): PageSeen {
+  const check = ask.get('check');
+  if (check !== null) {
+    const store = o.frozen?.(check);
+    const f = store && savedFrame(store);
+    if (!f)
+      throw new PbError(
+        'E_NOT_FOUND',
+        `no saved page for the Frozen Page "${check}" yet: run its check once`,
+      );
+    return seen(f, store, '');
+  }
+  const launch = ask.get('launch') ?? '';
+  if (!/^[\w.-]+$/.test(launch) || /^\.+$/.test(launch)) throw new PbError('E_INPUT', `no run "${launch}"`);
+  return pageSeen(join(o.resultsDir, launch), ask.get('frame') ?? '', ask.get('against') ?? undefined);
+}
 
 /** A hub mount (the shape of agent's Mount) serving the dashboard under /dashboard/. */
 export function dashboardMount(o: DashboardMountOptions) {
@@ -104,6 +127,20 @@ export function dashboardMount(o: DashboardMountOptions) {
       }
       if (url.pathname === '/dashboard') {
         res.writeHead(302, { location: `/dashboard/${url.search}` }).end();
+        return true;
+      }
+      // A kept page, for the views: a run's by its frame, or the one saved under a name.
+      if (url.pathname === '/dashboard/frame') {
+        try {
+          const page = keptPage(o, url.searchParams);
+          res
+            .writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+            .end(JSON.stringify(page));
+        } catch (e) {
+          res
+            .writeHead(404, { 'content-type': 'application/json' })
+            .end(JSON.stringify({ error: (e as Error).message }));
+        }
         return true;
       }
       await start();

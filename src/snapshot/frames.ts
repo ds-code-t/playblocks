@@ -101,6 +101,10 @@ export function frameOf(file: SnapshotFile, drawing?: Drawing): SnapshotFile {
       scroll: file.frame.scroll,
       treeAt: 0,
       ...(file.frame.scale ? { scale: file.frame.scale } : {}),
+      // Where an app's window sits on its screen: what of it is past the screen's edge nobody sees.
+      ...(file.kind === 'desktop' && file.frame.origin && file.frame.screen
+        ? { origin: file.frame.origin, screen: file.frame.screen }
+        : {}),
     };
   if (file.frames?.length) out.frames = file.frames;
   if (file.thresholds) out.thresholds = file.thresholds;

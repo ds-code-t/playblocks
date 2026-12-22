@@ -93,6 +93,8 @@ interface FrameNote {
   name: string;
   sentence?: string;
   target?: string;
+  /** The element the phrase acted on (the first, of several), by its ref in this frame. */
+  acted?: string;
   /** A Frozen Page check's name, for a page a failed check saw. */
   check?: string;
 }
@@ -123,7 +125,9 @@ export async function writeHeldFrames(ti: TestInfo, hold?: number): Promise<void
   const list = waiting.get(ti);
   // A read held twice (the page unchanged) counts once.
   const held = () => [...new Set(list?.map((w) => w.held))].reduce((n, h) => n + h.elements, 0);
-  while (list?.length && (hold === undefined || held() > hold)) {
+  // The newest waits even on a page past that size: the phrase it was kept before is still to say
+  // which element it acted on.
+  while (list?.length && (hold === undefined || (list.length > 1 && held() > hold))) {
     const w = list.shift()!;
     let frame: SnapshotFile;
     try {
@@ -176,7 +180,8 @@ const tooBig = new WeakSet<Page>();
  * Keep the page an element action is about to act on, for picture mode and the Run view. The last
  * frame is kept again while the page's change feed says nothing changed. A page whose read takes
  * longer than the step recipe's budget keeps this frame and, for the rest of the test, its pictures
- * and changes only; the run log says so once.
+ * and changes only; the run log says so once. Gives the frame's note, where the phrase says which
+ * element it acted on.
  */
 export async function keepStepFrame(
   page: Page,
@@ -184,8 +189,8 @@ export async function keepStepFrame(
   sentence: string,
   phrase: string,
   target: string | undefined,
-): Promise<void> {
-  if (tooBig.has(page)) return;
+): Promise<FrameNote | undefined> {
+  if (tooBig.has(page)) return undefined;
   const stamp = await pageStamp(page);
   const last = lastTaken.get(page);
   const when = { at: Date.now(), step: currentStepPath() };
@@ -200,7 +205,7 @@ export async function keepStepFrame(
       after = now.after;
       held = await readFrame(page, now.read);
     } catch {
-      return;
+      return undefined;
     }
     const budget = recipeOf(currentSettings().composite).budgetMs;
     if (budget && held.ms > budget) {
@@ -218,8 +223,10 @@ export async function keepStepFrame(
   }
   let list = waiting.get(ti);
   if (!list) waiting.set(ti, (list = []));
-  list.push({ held, note: { name: phrase, sentence, ...(target ? { target } : {}) }, when });
+  const note: FrameNote = { name: phrase, sentence, ...(target ? { target } : {}) };
+  list.push({ held, note, when });
   await writeHeldFrames(ti, HOLD_ELEMENTS);
+  return note;
 }
 
 // ---------- the Frozen Page check ----------

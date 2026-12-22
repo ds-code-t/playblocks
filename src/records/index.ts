@@ -45,6 +45,15 @@ export { type ZipEntry, zip } from './zip.ts';
 export const REPORTER_PATH = join(dirname(import.meta.filename), `reporter${import.meta.filename.slice(-3)}`);
 export { type Entry, entryLine } from './entries.ts';
 export {
+  ENTRY_GROUPS,
+  entryRows,
+  momentAt,
+  momentsOf,
+  pictureOfStep,
+  signalRows,
+  STEP_PICTURE,
+} from './moments.ts';
+export {
   compareGrids,
   cropPic,
   decodePicture,
@@ -70,6 +79,6 @@ export {
   textMatcher,
 } from './signals.ts';
 export { type HistoryRun, openHistory, readLog } from './logindex.ts';
-export { medianMad, shotFile, spans } from './evidence.ts';
+export { shotFile, spans } from './evidence.ts';
 export { type PictureIn, type PictureMode, type PictureOut, PicturePolicy } from './rppictures.ts';
 export { streamFiles } from './streamback.ts';

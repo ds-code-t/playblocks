@@ -31,12 +31,14 @@ Start at the top layer that can answer. Each line is one tool, what it returns, 
 - `shots_text`: Words read from a picture by the Windows OCR engine (another platform says it cannot), with their boxes. A path, an img: id, or the live session when neither is given. Next: `find` the control those words name.
 - `screenshot`: Save a screenshot of what is on screen (--full for the whole page; --of <element> for part of it, --around <px> to grow it; --marks numbers the controls). Next: `find` or `act` on a control of the `--marks` list, by its name.
 - `shots_diff`: How two pictures differ: the share changed and up to 4 boxes (no image). Next: `screenshot_diff` on the live page when the session is still open.
+- `frames_pick`: An element of a kept page (by its ref, or the point it is at) as a step names it: the thing that finds it and nothing else there, the step a person would do with it and the check that it is there; inside the contexts given, relative to them. Next: `step` with the thing it gives.
 
 ## Compare
 
 - `runs_diff`: Two runs side by side (last pass, or --baseline last-pass|golden|rolling:N): where the script and the steps diverge. A line that says the baseline is of another definition means the sentences changed. Next: `runs_window --back` on that step.
 - `runs_baseline`: Mark a run as the golden baseline, or clear that mark. The mark is a tag on the record. Next: `runs_diff --baseline golden`.
 - `runs_trend`: One test over its last runs: result, duration, script version, commit, and where it diverged. Next: `runs_diff` on the first fail in that table.
+- `runs_beside`: The other runs of a run's test that it is compared with: the latest, the last pass before it and the golden run, each by its id. Next: `runs_diff` with the one to compare with.
 
 ## Control
 

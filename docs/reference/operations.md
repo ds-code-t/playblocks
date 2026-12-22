@@ -99,7 +99,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `flows.map` | The project as a graph of tests, flows and run steps, with a Mermaid version for docs | `npx playblocks flows.map` |
 | `flows.tests` | Write the spec file that runs flows marked `test: true` as top-level tests (tests/flows.spec.ts) | `npx playblocks flows.tests` |
 | `frames.page` | One kept page drawn as HTML with its pictures and styles inlined (the Drawable copy): a run's frame (launch and frame), or a Frozen Page check's saved page (check) | `npx playblocks frames.page` |
-| `frames.steps` | The page each page step of each test in a spec acted on, in the spec's latest run (picture mode): each step's frame in the run records | `npx playblocks frames.steps <file>` |
+| `frames.pick` | An element of a kept page (by its ref, or the point it is at) as a step names it: the thing that finds it and nothing else there, the step a person would do with it and the check that it is there; inside the contexts given, relative to them | `npx playblocks frames.pick --launch <launch> --frame <frame>` |
 | `frozen.accept` | Accept the page a run saw as a Frozen Page check's new saved page (after the check failed) | `npx playblocks frozen.accept --check <check> --launch <launch> --frame <frame>` |
 | `gallery.list` | The examples gallery: for each block a step's reading draws, a handful of the grammar's sentence forms whose example it draws a part of (the line, what the form is), from the grammar in force; no op writes one | `npx playblocks gallery.list` |
 | `gallery.open` | Open the examples gallery in the Workbench window (in the scratch area, never in the project): a block type's examples, or one example by id, and play it with --run on the page open in the session | `npx playblocks gallery.open` |
@@ -256,9 +256,10 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `run` | Run an operation by name with JSON input | `npx playblocks run <op>` |
 | `runs.attachment` | A screenshot kept with a run record, as a data URL (for the replay bar) | `npx playblocks runs.attachment --launch <launch> --dir <dir> --file <file>` |
 | `runs.baseline` | Mark a run as the golden baseline, or clear that mark. The mark is a tag on the record | `npx playblocks runs.baseline <run> <action>` |
+| `runs.beside` | The other runs of a run's test that it is compared with: the latest, the last pass before it and the golden run, each by its id | `npx playblocks runs.beside <run>` |
 | `runs.cause` | Why a run failed, in one small reply: the first failing step, the earlier step where it diverged from the last pass, and the first signal | `npx playblocks runs.cause <run>` |
 | `runs.diff` | Two runs side by side (last pass, or --baseline last-pass\|golden\|rolling:N): where the script and the steps diverge. A line that says the baseline is of another definition means the sentences changed | `npx playblocks runs.diff r42` |
-| `runs.flip` | A run's timeline for the flipbook: its frames (step pictures), marks and the pointer's path | `npx playblocks runs.flip --launch <launch> --dir <dir>` |
+| `runs.flip` | A run's moments, worked out from its log: its steps, pictures, kept pages, what happened between them and the pointer's path, all on one clock | `npx playblocks runs.flip --launch <launch> --dir <dir>` |
 | `runs.log` | The latest run of each test in a spec, for the log view: steps with status, each phrase as it ran (time and outcome), the warnings, every resolved value (with its layer), and every save (with its step); live events while a run is going | `npx playblocks runs.log <file>` |
 | `runs.summary` | Start here: a launch in a few lines (failed tests, failure groups, signals), or one test with its failing step, first signs, baseline differences and next calls | `npx playblocks runs.summary --run r42` |
 | `runs.trend` | One test over its last runs: result, duration, script version, commit, and where it diverged | `npx playblocks runs.trend <test>` |
@@ -323,7 +324,6 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `snapshot.outline` | Compact outline of a saved snapshot: a file, or a pointer (a session's s1-3, the page a run kept at its failure, snap:r1a2b.failure) | `npx playblocks snapshot.outline snap:r1a2b.failure --roles button,textbox` |
 | `snapshot.query` | Query a saved snapshot (CSS, XPath, role=, text=, ref, or an element description) | `npx playblocks snapshot.query <file> <q>` |
 | `snapshot.replay` | Find a node of one snapshot in another (reports the strategy that matched) | `npx playblocks snapshot.replay <from> <ref> <to>` |
-| `snapshot.viewer` | Write the viewer for a stored snapshot: its picture with every element drawn over it as a box to click (a still page; it never touches the app or page) | `npx playblocks snapshot.viewer <file>` |
 | `spec.emit` | Turn blocks into spec text without saving | `npx playblocks spec.emit --model <model>` |
 | `spec.list` | List spec files in the project | `npx playblocks spec.list` |
 | `spec.new` | A new test file with one test (tests/<name>.spec.ts), or --flow a flow file (flows/<name>.ts) | `npx playblocks spec.new "Checkout with a coupon"` |

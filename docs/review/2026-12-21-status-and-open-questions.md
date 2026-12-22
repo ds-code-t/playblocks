@@ -35,7 +35,7 @@ The roadmap is `docs/review/2026-12-18-build-roadmap.md`.
 | 5a to 5c One stored tree | Built | `src/snapshot/frames.ts`, `alike.ts`, `changes.ts` | Second passes (5c has four) |
 | 6a to 6c One runner | Built | `src/steps/doers.ts`, `loop.ts`, `finder.ts`, `src/backbone/write.ts` | Second passes; the mode words are a table beside the grammar (C19, call 18) |
 | 6d Browser from outside only | Not started, by design | | Only if a real site needs it (roadmap call 11) |
-| 7 Views as components | Not started | `flip.json` still read in `src/records/evidence.ts` and `src/dashboard/site/flip.js`; picture mode names elements in `src/workbench/site/picture.js` | All of it; the glance (plan step 3) and the flip book reading frames wait on it, and no step of the plan schedules it (C22) |
+| 7 Views as components | Not started | `flip.json` still read in `src/records/evidence.ts` and `src/dashboard/site/flip.js`; picture mode names elements in `picture.js` | All of it; the glance (plan step 3) and the flip book reading frames wait on it, and no step of the plan schedules it (C22) |
 | 8 Writing the program can write | Built | `src/registry/groups.ts`, `src/cli/toolsguide.ts`, `src/cli/grammarguide.ts`, `src/workbench/gallery.ts` | Second passes; the gallery's look is Dan's |
 
 ## 2. Status by plan step

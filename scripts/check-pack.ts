@@ -5,9 +5,11 @@
 //     scripts/ file.
 //  2. No file the build compiles (tsconfig.build.json), and no file in dist/ when it is built,
 //     imports scripts/ (the test kit), a test, an e2e test or examples/.
-//  3. No unit test (`*.test.ts`) stands a project up with the built package (`freshProject`): a
+//  3. No vendored file (`site/vendor/`) is there twice: the pages that need one load the same file.
+//  4. No unit test (`*.test.ts`) stands a project up with the built package (`freshProject`): a
 //     test that needs it is an e2e test (`*.e2e.ts`), so `npm run check` passes with nothing built.
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +45,25 @@ export function testOnlyImports(file: string, text: string, repo = REPO): string
   }
   return out;
 }
+
+/** The vendored files among these that hold the same bytes, each pair as one line. */
+export function vendoredTwice(files: string[], read = (f: string): Buffer => readFileSync(f)): string[] {
+  const first = new Map<string, string>();
+  const out: string[] = [];
+  for (const f of files.filter((x) => /\/vendor\//.test(x.split(sep).join('/')))) {
+    const hash = createHash('sha256').update(read(f)).digest('hex');
+    const had = first.get(hash);
+    if (had) out.push(`${f} is a second copy of ${had}: load the one`);
+    else first.set(hash, f);
+  }
+  return out;
+}
+
+/** Every file under a folder. */
+const filesUnder = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? filesUnder(join(dir, e.name)) : [join(dir, e.name)],
+  );
 
 function npm(args: string[]): string {
   // npm is a .cmd on Windows, which runs only through a shell; the arguments are fixed words.
@@ -106,6 +127,7 @@ function checkPack(): string[] {
     const why = testOnlyFile(path);
     if (why) problems.push(`the package holds ${path} (${why})`);
   }
+  problems.push(...vendoredTwice(filesUnder(join(REPO, 'src')).map((f) => relative(REPO, f))));
   const sources = builtSources();
   // Nothing listed would make the import rule pass without looking.
   if (!sources.length) problems.push('tsc lists no file under src/ for tsconfig.build.json');

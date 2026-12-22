@@ -64,6 +64,17 @@ export {
 export { auditPage } from './audit.ts';
 export { type DriverHost, runOnDriver } from './ondriver.ts';
 export { locateOn, revealOn } from './finder.ts';
+export {
+  contextIn,
+  likelyAct,
+  likenessStep,
+  nameElement,
+  nameOfGone,
+  optionsStep,
+  type PickedAct,
+  pickedNode,
+  stepSaying,
+} from './naming.ts';
 export { makeDriver as desktopDriver, notePersonInput } from './apps.ts';
 export { defineShortcut, type KeysBySystem, shortcutList } from '../driver/index.ts';
 export { type ValueEntry, valueMap } from './valuemap.ts';

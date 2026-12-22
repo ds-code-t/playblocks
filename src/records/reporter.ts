@@ -45,6 +45,7 @@ import { addRun, type Library, openLibrary, snapshotLaunch } from './library.ts'
 import { Templates } from './entries.ts';
 import { writeEvidence } from './evidence.ts';
 import { type History, openHistory } from './logindex.ts';
+import { TIMELINE_PICTURE } from './moments.ts';
 import { storePicture } from './shots.ts';
 import { storeAsset, storeFrame } from '../snapshot/index.ts';
 import { RESULTS_DIR } from './model.ts';
@@ -541,7 +542,7 @@ export default class PlayBlocksReporter implements Reporter {
       if (
         a.path &&
         existsSync(a.path) &&
-        (a.name.startsWith('after: ') || a.name.startsWith('appeared: ')) &&
+        TIMELINE_PICTURE.test(a.name) &&
         /^image\/(png|jpeg)$/.test(a.contentType)
       ) {
         const ext = a.contentType === 'image/png' ? 'png' : 'jpg';

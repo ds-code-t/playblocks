@@ -25,7 +25,7 @@
       {
         "title": "The canvas",
         "show": ["#tabs"],
-        "text": "The middle is the canvas. Everything you open there is a tab above it: a test, a flow, a data branch, this scratch area (a dot means unsaved edits; ✕ closes it). An open test has four views above it, one at a time: Blocks, Reading (the blocks faint, so the steps read like text), Picture (the page each step acted on in the last run) and Code.",
+        "text": "The middle is the canvas. Everything you open there is a tab above it: a test, a flow, a data branch, this scratch area (a dot means unsaved edits; ✕ closes it). An open test has four views above it, one at a time: Blocks, Reading (the blocks faint, so the steps read like text), Picture (the flip book of the last run, in a tab of its own, at the page the selected step met) and Code.",
         "target": "#scratch-panel"
       },
       {

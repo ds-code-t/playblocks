@@ -159,7 +159,16 @@
   },
   "dashboard": {
     "side": "workbench",
-    "deps": ["registry", "records", "record-tools", "element-types", "calls", "search-core"]
+    "deps": [
+      "registry",
+      "records",
+      "record-tools",
+      "element-types",
+      "calls",
+      "search-core",
+      "snapshot",
+      "views"
+    ]
   },
   "workbench": {
     "side": "workbench",
@@ -179,8 +188,13 @@
       "paths",
       "backbone",
       "watch",
-      "spec-steps"
+      "spec-steps",
+      "views"
     ]
+  },
+  "views": {
+    "side": "workbench",
+    "deps": ["registry", "snapshot"]
   },
   "settings": {
     "side": "library",
@@ -223,7 +237,11 @@
       "settings",
       "spec-steps",
       "own"
-    ]
+    ],
+    "shared": {
+      "about": "How a step names an element (`nameElement` in `naming.ts`): the words that, read by the grammar, find exactly that element on its frame. Whatever turns an element into a step asks here, the page scripts through `frames.pick`: a name written from an element's role is a second namer, which drifts from what a step finds.",
+      "copies": ["`the ${q(", "`the ${quote(", "`the ${JSON.stringify("]
+    }
   },
   "search-core": {
     "side": "library",

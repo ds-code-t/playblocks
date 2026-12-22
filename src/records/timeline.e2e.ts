@@ -1,13 +1,14 @@
 // The one timeline per test: a toast that shows for about
 // a second is caught as a picture and a composite while it shows; the page's changes between pictures
 // are kept as deltas; the input track has the pointer's path and presses with their times; the
-// flipbook carries them as layers (marks, pointer), all on one clock.
+// run's moments carry them (marks, pointer), all on one clock.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
+import { momentsOf } from './moments.ts';
 
 const PAGE = `<!doctype html><body style="margin:0;font:16px sans-serif">
 <button id="b" style="margin:40px">Save</button>
@@ -86,10 +87,9 @@ test('a brief toast, the deltas and the input track on one timeline', async (t) 
   );
   // One clock: entries are in time order.
   for (let i = 1; i < log.length; i++) if (log[i].k !== 'error') assert.ok(log[i].t >= 0);
-  // The flipbook carries the layers.
-  const flip = JSON.parse(readFileSync(join(recDir, 'flip.json'), 'utf8'));
-  assert.equal(flip.v, 2);
-  assert.ok(flip.frames.length >= 2);
-  assert.ok(flip.marks.some((m: { k: string }) => m.k === 'appeared' || m.k === 'delta'));
-  assert.ok(flip.pointer.length >= 3);
+  // The run's moments carry them, worked out from the log.
+  const m = momentsOf(log);
+  assert.ok(m.pictures.length >= 2);
+  assert.ok(m.marks.some((x) => x.k === 'appeared' || x.k === 'delta'));
+  assert.ok(m.pointer.length >= 3);
 });

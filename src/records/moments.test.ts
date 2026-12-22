@@ -1,0 +1,193 @@
+// A run's moments, worked out from its log: what was in force at a time is the latest at or before
+// it, a picture that looks as the one before it adds none, and the log's rows come by their groups.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Entry } from './entries.ts';
+import { entriesOf, entryRows, momentAt, momentsOf, pictureOfStep } from './moments.ts';
+
+function entry(partial: Partial<Entry> & Pick<Entry, 'id' | 't' | 'k' | 'msg'>): Entry {
+  return partial as Entry;
+}
+
+const RUN: Entry[] = [
+  entry({ id: 1, t: 0, k: 'test', msg: 'order', ms: 1000 }),
+  entry({ id: 2, t: 0, k: 'step', p: 1, st: 1, msg: 'fill it in', ms: 500 }),
+  entry({ id: 3, t: 100, k: 'step', p: 2, st: 2, msg: 'enter "Ada"', ms: 200 }),
+  entry({ id: 4, t: 600, k: 'step', p: 1, st: 3, msg: 'ensure "Done"', ms: 400, ok: false }),
+  entry({
+    id: 5,
+    t: 110,
+    k: 'frame',
+    p: 3,
+    st: 2,
+    msg: 'enter "Ada"',
+    ref: ['frame:0123456789ab'],
+    d: { sentence: 'enter "Ada" into the "Name" Textbox', target: 'the "Name" Textbox', acted: 'n7' },
+  }),
+  entry({ id: 6, t: 120, k: 'input', p: 3, st: 2, msg: 'click at 10,20', d: { sub: 'click', x: 10, y: 20 } }),
+  entry({
+    id: 7,
+    t: 125,
+    k: 'input',
+    p: 3,
+    st: 2,
+    msg: 'pointer moved',
+    d: {
+      sub: 'path',
+      pts: [
+        [90, 1, 2],
+        [125, 10, 20],
+      ],
+    },
+  }),
+  entry({
+    id: 8,
+    t: 200,
+    k: 'shot',
+    p: 3,
+    st: 2,
+    msg: 'after: enter "Ada"',
+    ref: ['img:aaaaaaaaaaaa'],
+    d: { chg: 1, w: 800, h: 600 },
+  }),
+  entry({
+    id: 9,
+    t: 300,
+    k: 'shot',
+    p: 3,
+    st: 2,
+    msg: 'after: press',
+    ref: ['img:aaaaaaaaaaaa'],
+    d: { chg: 0, same: true },
+  }),
+  entry({ id: 10, t: 350, k: 'shot', p: 3, st: 2, msg: 'screenshot: a caption', ref: ['img:cccccccccccc'] }),
+  entry({ id: 11, t: 700, k: 'dom', p: 4, st: 3, msg: 'appeared: alert Card declined' }),
+  entry({ id: 12, t: 950, k: 'frame', p: 1, msg: 'the page at the failure', ref: ['frame:ba9876543210'] }),
+  entry({
+    id: 13,
+    t: 960,
+    k: 'shot',
+    p: 1,
+    msg: 'failed: the page at the failure',
+    ref: ['img:bbbbbbbbbbbb'],
+    d: { w: 800, h: 600 },
+  }),
+];
+
+test('the pictures, the pages and the steps of a run come from its log', () => {
+  const m = momentsOf(entriesOf(`${RUN.map((e) => JSON.stringify(e)).join('\n')}\n`));
+  assert.equal(m.ms, 1000);
+  assert.deepEqual(
+    m.pictures.map((p) => [p.file, p.t, p.dur]),
+    [
+      ['shots/aaaaaaaaaaaa.png', 200, 760],
+      ['shots/bbbbbbbbbbbb.png', 960, 40],
+    ],
+  );
+  assert.deepEqual(
+    m.pages.map((p) => [p.frame, p.acted]),
+    [
+      ['0123456789ab', 'n7'],
+      ['ba9876543210', undefined],
+    ],
+  );
+  assert.deepEqual(
+    m.steps.map((s) => [s.st, s.in, s.ok]),
+    [
+      [1, undefined, true],
+      [2, 1, true],
+      [3, undefined, false],
+    ],
+  );
+  // The pointer's way is no mark, and is in time order.
+  assert.deepEqual(
+    m.marks.map((x) => x.k),
+    ['input', 'appeared'],
+  );
+  assert.deepEqual(
+    m.pointer.map((p) => p[0]),
+    [90, 120, 125],
+  );
+});
+
+test('what was in force at a time is the latest at or before it, never a later one', () => {
+  const m = momentsOf(RUN);
+  const early = momentAt(m, 105);
+  assert.deepEqual([early.picture, early.page, early.step?.st], [undefined, undefined, 2]);
+  const mid = momentAt(m, 400);
+  assert.equal(mid.picture?.img, 'aaaaaaaaaaaa');
+  assert.equal(mid.page?.frame, '0123456789ab');
+  // The nested step ended at 300: the one around it is still running.
+  assert.equal(mid.step?.st, 1);
+  assert.deepEqual(
+    mid.marks.map((x) => x.msg),
+    ['appeared: alert Card declined'],
+  );
+  const end = momentAt(m, 1000);
+  assert.equal(end.page?.frame, 'ba9876543210');
+  assert.equal(end.before?.frame, '0123456789ab');
+  assert.equal(pictureOfStep(m, 3)?.img, 'bbbbbbbbbbbb');
+  // A step's picture is what it left on screen, its nested steps' among them.
+  assert.equal(pictureOfStep(m, 1)?.img, 'aaaaaaaaaaaa');
+  assert.equal(pictureOfStep(m, 9), undefined);
+});
+
+test('a window keeps the span, in time order, and only the kinds asked for', () => {
+  const entries = [
+    entry({ id: 1, t: 0, k: 'step', msg: 'open' }),
+    entry({ id: 2, t: 50, k: 'net', msg: 'GET /x' }),
+    entry({ id: 3, t: 200, k: 'error', msg: 'boom' }),
+    entry({ id: 4, t: 55, k: 'shot', msg: 'img:abc' }),
+  ];
+  const rows = entryRows(entries, [{ t: 60, ptr: 'r1/signal', text: 'sig: failed' }], {
+    from: 10,
+    to: 70,
+    kinds: ['logs', 'calls', 'signals', 'pictures', 'steps'],
+    run: 'r1',
+  });
+  assert.deepEqual(
+    rows.map((r) => r.kind),
+    ['calls', 'pictures', 'signals'],
+  );
+  assert.deepEqual(
+    rows.map((r) => r.t),
+    [50, 55, 60],
+  );
+  const calls = entryRows(entries, [], {
+    from: -50,
+    to: 250,
+    kinds: ['calls'],
+    run: 'r1',
+  });
+  assert.deepEqual(
+    calls.map((r) => r.ptr),
+    ['r1/e2'],
+  );
+});
+
+test('a picture row points at img: when the entry recorded one', () => {
+  const rows = entryRows([entry({ id: 4, t: 10, k: 'shot', msg: 'saved', ref: ['img:abcdef123456'] })], [], {
+    from: 5,
+    to: 15,
+    kinds: ['pictures'],
+    run: 'r1',
+  });
+  assert.equal(rows[0]?.ptr, 'img:abcdef123456');
+  const plain = entryRows([entry({ id: 4, t: 10, k: 'shot', msg: 'img:abc' })], [], {
+    from: 5,
+    to: 15,
+    kinds: ['pictures'],
+    run: 'r1',
+  });
+  assert.equal(plain[0]?.ptr, 'r1/e4');
+});
+
+test("a run reaches to its last entry, whatever the test's own length says", () => {
+  const m = momentsOf([
+    entry({ id: 1, t: 0, k: 'test', msg: 'order', ms: 900 }),
+    entry({ id: 2, t: 850, k: 'step', p: 1, st: 1, msg: 'click', ms: 200 }),
+    entry({ id: 3, t: 950, k: 'frame', p: 2, st: 1, msg: 'click', ref: ['frame:0123456789ab'] }),
+  ]);
+  assert.equal(m.ms, 1050);
+  assert.equal(momentAt(m, m.ms).page?.st, 1);
+});

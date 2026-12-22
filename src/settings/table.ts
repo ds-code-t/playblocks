@@ -132,12 +132,6 @@ const TIMELINE_PARTS = {
     about: 'Deep log entries are kept onFailure (only for a test, or a block, that failed) or always.',
     example: "timeline: { keepDeep: 'always' }",
   }),
-  viewer: choice(['failures', 'steps', 'off'], {
-    label: 'The viewer in reports (the picture with the tree over it)',
-    about:
-      'The viewer in reports: the screenshot with the captured tree drawn over it as removable boxes (click one for its name, role, states, level and why). failures: kept in the diagnosis of every failure, browser pages and desktop apps; steps: also after each page interaction; off.',
-    example: "timeline: { viewer: 'off' }",
-  }),
   pictureReach: choice(['page', 'window', 'screen'], {
     label: 'How much a step picture covers',
     about:
@@ -169,7 +163,6 @@ const LIGHT = {
   diagnosis: 'off',
   logDepth: 'normal',
   keepDeep: 'onFailure',
-  viewer: 'failures',
   pictureReach: 'page',
   keepPictures: true,
   bell: 'light',
@@ -180,15 +173,13 @@ const DENSITY_PARTS = {
   // Light, plus a dense ring in memory written only when the test or the block fails: the failure
   // recording (the bell's small pictures, Chrome's trace) and the deep log.
   onFailure: { ...LIGHT, diagnosis: 'full', logDepth: 'deep' },
-  // Everything written as it comes: the deep log of a passing test too, the viewer after each page
-  // interaction, and (read where requests are watched) each request's async stack; and the failure
-  // recording keeps the screen at full size too.
+  // Everything written as it comes: the deep log of a passing test too, and (read where requests are
+  // watched) each request's async stack; and the failure recording keeps the screen at full size too.
   dense: {
     ...LIGHT,
     diagnosis: { level: 'full', screen: true },
     logDepth: 'deep',
     keepDeep: 'always',
-    viewer: 'steps',
   },
 } as const satisfies Record<Density, unknown>;
 
@@ -294,7 +285,7 @@ export const SETTINGS = {
   },
   timeline: {
     about:
-      "How much a run keeps for after it: light (the log, a picture after each step, the page kept before each phrase, and a failure explained), onFailure (plain runs: light, plus a dense ring in memory written only when the test or the block fails, so a flaky failure keeps its full record from the run that broke: the failure recording's small pictures of the window and Chrome's trace, and the deep log), or dense (everything written as it comes: the deep log of passing tests too, the viewer after each page interaction, each request's async stack, and the failure recording's screen at full size; a Workbench run of one test, a switch in the Run menu, while a Workbench run of several tests is light). Or { density, and any of its parts }: a part set on a block wins over its density's. It never changes what a step sees, waits on or decides; every run record states it, and a difference between runs of different densities is flagged. PLAYBLOCKS_TIMELINE=dense for one run (each part has its variable too, PLAYBLOCKS_TIMELINE_DIAGNOSIS=full); pin: ['timeline'] on the launch block (PLAYBLOCKS_PIN=timeline) holds a whole run to it.",
+      "How much a run keeps for after it: light (the log, a picture after each step, the page kept before each phrase, and a failure explained), onFailure (plain runs: light, plus a dense ring in memory written only when the test or the block fails, so a flaky failure keeps its full record from the run that broke: the failure recording's small pictures of the window and Chrome's trace, and the deep log), or dense (everything written as it comes: the deep log of passing tests too, each request's async stack, and the failure recording's screen at full size; a Workbench run of one test, a switch in the Run menu, while a Workbench run of several tests is light). Or { density, and any of its parts }: a part set on a block wins over its density's. It never changes what a step sees, waits on or decides; every run record states it, and a difference between runs of different densities is flagged. PLAYBLOCKS_TIMELINE=dense for one run (each part has its variable too, PLAYBLOCKS_TIMELINE_DIAGNOSIS=full); pin: ['timeline'] on the launch block (PLAYBLOCKS_PIN=timeline) holds a whole run to it.",
     example: "timeline: 'dense'",
     group: 'Logs and pictures',
     // One test keeps everything as it comes; several are light, as a regression is.

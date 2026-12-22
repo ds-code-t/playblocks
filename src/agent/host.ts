@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { type Envelope, invoke, type Registry, SURFACES, type Surface } from '../registry/index.ts';
 import { dashboardMount } from '../dashboard/index.ts';
 import { resultsDir } from '../record-tools/index.ts';
+import { frozenStore } from '../steps/index.ts';
 import {
   connectionRefused,
   ensureHost,
@@ -266,6 +267,7 @@ export function hubMounts(cwd: string, hub: Hub): Mount[] {
       resultsDir: resultsDir(cwd),
       outDir: join(cwd, '.playblocks', 'dashboard'),
       publish: (type, data) => hub.publish('records', type, data),
+      frozen: (name) => frozenStore(name, cwd),
     }),
   ];
 }

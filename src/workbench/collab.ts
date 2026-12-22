@@ -7,8 +7,8 @@ import { basename, dirname, join } from 'node:path';
 import { Hub, type HubEvent, type Session, type SessionManager } from '../agent/index.ts';
 import { shot } from '../driver-browser/index.ts';
 import { invokeActor, invokeSurface, PbError } from '../registry/index.ts';
-import { notePersonInput } from '../steps/index.ts';
-import { type Identity, identityOf, query, replay, type Snapshot, type SNode } from '../snapshot/index.ts';
+import { nameElement, nameOfGone, notePersonInput, type PickedAct, stepSaying } from '../steps/index.ts';
+import { type Identity, identityOf, replay, type Snapshot, type SNode } from '../snapshot/index.ts';
 import { type FrameAt, FrameWorlds } from './frameworld.ts';
 import { installOverlay } from './overlay.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -157,96 +157,28 @@ interface RecordedStep {
   code: string;
 }
 
-const ROLE_CATEGORY: Record<string, string> = {
-  button: 'Button',
-  link: 'Link',
-  textbox: 'Textbox',
-  searchbox: 'Textbox',
-  checkbox: 'Checkbox',
-  radio: 'Radio',
-  combobox: 'Dropdown',
-  listbox: 'Listbox',
-  option: 'Option',
-  tab: 'Tab',
-  menuitem: 'Menu Item',
-  heading: 'Heading',
-  img: 'Image',
-  cell: 'Cell',
-  switch: 'Switch',
-  treeitem: 'Tree Item',
-  slider: 'Slider',
-};
-
 const q = (s: string) => JSON.stringify(s);
 
-/** A person's action as a reusable step sentence when the grammar can say it, else Playwright code. */
-export function describeAction(
-  snap: Snapshot,
-  n: SNode,
-  action: string,
-  value?: string,
-  key?: string,
-): RecordedStep {
-  const cat = ROLE_CATEGORY[n.role];
-  let target: string | undefined;
-  // Human mode names only what a person sees: when the element's name is one only
-  // a screen reader hears, record the words it shows, or else its place among its kind.
-  const shownAttr = n.el?.getAttribute?.('data-pb-shown');
-  const shownParts = shownAttr ? shownAttr.split(' | ').filter(Boolean) : [];
-  const hiddenName =
-    shownAttr !== null &&
-    shownAttr !== undefined &&
-    !!n.name &&
-    !shownParts.some((p) => p.replace(/\s+/g, ' ').trim() === n.name.replace(/\s+/g, ' ').trim());
-  const name = hiddenName ? (shownParts[0]?.replace(/\s+/g, ' ').trim() ?? '') : n.name;
-  if (cat && !name && hiddenName) {
-    const same = query(snap, `role=${n.role}`);
-    const i = same.findIndex((m) => m.ref === n.ref);
-    if (i >= 0)
-      target = `the ${i === same.length - 1 && i > 0 ? 'last' : `${i + 1}${['st', 'nd', 'rd'][i] ?? 'th'}`} ${cat}`;
-  }
-  if (cat && name) {
-    const base = `the ${q(name)} ${cat}`;
-    const all = query(snap, base, { mode: 'full' });
-    // One match, or none (an element that left the page with its action): its plain description.
-    if (all.length <= 1) target = base;
-    else {
-      const i = all.findIndex((m) => m.ref === n.ref);
-      if (i >= 0)
-        target = `the ${i === all.length - 1 ? 'last' : `${i + 1}${['st', 'nd', 'rd'][i] ?? 'th'}`} ${q(name)} ${cat}`;
-    }
-  }
-  const roleLoc =
+/**
+ * A person's act as Playwright code, for what no step can say: the element by its role and name, its
+ * text or its tag.
+ */
+function codeOf(n: SNode, act: PickedAct, value = '', key = 'Enter'): string {
+  const loc =
     n.name && n.role !== 'generic'
       ? `page.getByRole(${q(n.role)}, { name: ${q(n.name)}, exact: true })`
-      : undefined;
-  const textLoc = n.text ? `page.getByText(${q(n.text.slice(0, 60))}, { exact: true })` : undefined;
-  const loc = roleLoc ?? textLoc ?? `page.locator(${q(n.tag)})`;
-  switch (action) {
-    case 'click':
-      return { sentence: target && `click ${target}`, code: `await ${loc}.click();` };
+      : n.text
+        ? `page.getByText(${q(n.text.slice(0, 60))}, { exact: true })`
+        : `page.locator(${q(n.tag)})`;
+  switch (act) {
     case 'fill':
-      return {
-        sentence: target && `enter ${q(value ?? '')} into ${target}`,
-        code: `await ${loc}.fill(${q(value ?? '')});`,
-      };
+      return `await ${loc}.fill(${q(value)});`;
     case 'select':
-      return {
-        sentence: target && `select ${q(value ?? '')} from ${target}`,
-        code: `await ${loc}.selectOption({ label: ${q(value ?? '')} });`,
-      };
-    // check and uncheck are not verbs: the box was clicked.
-    case 'check':
-      return { sentence: target && `click ${target}`, code: `await ${loc}.check();` };
-    case 'uncheck':
-      return { sentence: target && `click ${target}`, code: `await ${loc}.uncheck();` };
+      return `await ${loc}.selectOption({ label: ${q(value)} });`;
     case 'press':
-      return {
-        sentence: `press ${q(key ?? 'Enter')}`,
-        code: `await page.keyboard.press(${q(key ?? 'Enter')});`,
-      };
+      return `await page.keyboard.press(${q(key)});`;
     default:
-      return { code: `// ${action}` };
+      return `await ${loc}.${act}();`;
   }
 }
 
@@ -978,17 +910,21 @@ export class Collab extends EventEmitter {
     if (!hit) return;
     // The name the element had when the person acted: the snapshot is taken after the page's own
     // handler ran, and a button that renames itself ("Save" to "Saved") would be recorded by its
-    // new name.
-    if (hint?.name && hit.node.name !== hint.name && hit.node.role === hint.role)
-      // The words it showed when clicked are the ones a person read: no shown-name check after it changed.
-      hit = { snap: hit.snap, node: { ...hit.node, name: hint.name, el: undefined as unknown as Element } };
-    const step = describeAction(
-      hit.snap,
-      hit.node,
-      String(msg.action),
-      msg.value as string,
-      msg.key as string,
-    );
+    // new name. As with one that is gone, the name it was clicked by cannot be tried on the page now.
+    const renamed = !!hint?.name && hit.node.name !== hint.name && hit.node.role === hint.role;
+    const node = renamed ? { ...hit.node, name: hint!.name } : hit.node;
+    const thing = renamed || !node.ref ? nameOfGone(node.role, node.name) : nameElement(hit.snap, node).thing;
+    const act = String(msg.action) as PickedAct;
+    const value = msg.value as string | undefined;
+    const key = msg.key as string | undefined;
+    const step: RecordedStep = {
+      ...(act === 'press'
+        ? { sentence: stepSaying(act, '', key) }
+        : thing
+          ? { sentence: stepSaying(act, thing, value) }
+          : {}),
+      code: codeOf(node, act, value, key),
+    };
     this.recorded.push(step);
     this.log('recorded', { ...step });
     this.emit('event', { type: 'recorded', step });
@@ -1022,10 +958,9 @@ export class Collab extends EventEmitter {
         const node = hit?.node;
         const role = node?.role ?? hint?.role ?? 'generic';
         const name = node?.name ?? hint?.name ?? '';
-        const sentence = hit ? describeAction(hit.snap, hit.node, 'click').sentence : undefined;
+        const named = hit && nameElement(hit.snap, hit.node);
         await this.addToPalette({
-          ...(sentence ? { phrase: sentence.replace(/^click /, '') } : {}),
-          ...(ROLE_CATEGORY[role] ? { category: ROLE_CATEGORY[role] } : {}),
+          ...(named?.thing ? { phrase: named.thing, category: named.type } : {}),
           role,
           name,
           attrs,
@@ -1077,11 +1012,13 @@ export class Collab extends EventEmitter {
         break;
       case 'point': {
         const hit = await this.nodeOf(s, Number(msg.el));
+        const thing = hit && nameElement(hit.snap, hit.node).thing;
         const info = hit
           ? {
               ref: hit.node.ref,
               role: hit.node.role,
               name: hit.node.name,
+              ...(thing ? { thing } : {}),
               identity: identityOf(hit.snap, hit.node.ref).strategies,
             }
           : { ref: null };

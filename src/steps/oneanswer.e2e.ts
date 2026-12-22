@@ -249,7 +249,7 @@ test('a picture is of the app', async ({}, info) => {
 test('a failure in an app names what the app has, never the page', async ({}, info) => {
   const e = await say('click the "Sve" Button').catch((x) => x);
   expect(e.message).toContain('Nothing in the "Orders" App is named "Sve".');
-  const kept = () => info.attachments.filter((a) => a.name === 'app: Orders (outline)').length;
+  const kept = () => info.attachments.filter((a) => a.name === 'failed: Orders: the window at the failure').length;
   expect(kept()).toBe(1);
   // A phrase that never looks at the app keeps nothing of it.
   await expect(pb('fail the step "over"')).rejects.toThrow('over');

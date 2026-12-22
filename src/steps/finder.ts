@@ -92,7 +92,7 @@ export interface DriverState {
 /** A query as a tree: one given as text is read as text. */
 const asNode = (q: Query): Node => (typeof q === 'string' ? parseQuery(q) : q);
 /** A query inside another (`>>`). */
-const within = (scope: Query, inner: Query): Query => ({
+export const within = (scope: Query, inner: Query): Query => ({
   op: 'within',
   scope: asNode(scope),
   inner: asNode(inner),

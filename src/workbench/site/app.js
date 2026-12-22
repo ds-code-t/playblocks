@@ -91,7 +91,6 @@
     for (const [id, v] of [
       ['#look-blocks', 'blocks'],
       ['#look-reading', 'reading'],
-      ['#mode-picture', 'picture'],
       ['#code', 'code'],
     ])
       $(id)?.setAttribute('aria-selected', String(subTab === v));
@@ -107,13 +106,11 @@
       $('#code-view').hidden = true;
       $('#blockly').hidden = false;
     }
-    if (v !== 'picture') window.pbPicture?.setMode('steps');
     subTab = v;
     if (v === 'reading' || v === 'blocks') {
       window.pbLook.setView(v);
       Blockly.svgResize(ws);
-    } else if (v === 'picture') await window.pbPicture?.open();
-    else if (v === 'code') {
+    } else if (v === 'code') {
       const [{ text }] = await call('spec.emit', { model: currentModel() });
       setText('#code-text', text);
       $('#code-view').hidden = false;
@@ -124,15 +121,6 @@
   }
   $('#look-reading')?.addEventListener('click', () => setSubTab('reading'));
   $('#look-blocks')?.addEventListener('click', () => setSubTab('blocks'));
-  $('#mode-picture')?.addEventListener('click', () =>
-    setSubTab('picture').catch((e) => status(e.message, true)),
-  );
-  /** Picture mode left on its own (a run opened, a step clicked): the steps' look shows again. */
-  function pictureShown(on) {
-    if (!on && subTab === 'picture') subTab = window.pbLook.view;
-    if (on) subTab = 'picture';
-    showSubTabs();
-  }
   $('#undo')?.addEventListener('click', () => ws.undo(false));
   $('#redo')?.addEventListener('click', () => ws.undo(true));
   window.pbBlocks.watchRoot(ws, { note: (m) => status(m) });
@@ -2646,134 +2634,6 @@
   }
   window.pbToggleText = toggleText;
 
-  // ---- the flipbook block: a test's last run as an
-  // interactive video, frame by frame, each frame labelled with its step and what happened; a step
-  // can be inserted after the step a frame belongs to. A view only: the spec keeps ordinary steps.
-  async function openFlipbook(testBlock) {
-    const title = testBlock.getFieldValue('TITLE');
-    const [log] = await call('runs.log', { file: state.file });
-    const t = (log.tests ?? []).find((x) => x.title === title);
-    if (!t) return status(`No run of "${title}" yet: run it first`, true);
-    let flip;
-    try {
-      [flip] = await call('runs.flip', { launch: t.launch, dir: t.dir });
-    } catch (e) {
-      return status(e.message, true);
-    }
-    const frames = flip.frames ?? [];
-    if (!frames.length) return status('No pictures were kept for this run', true);
-    const stepAt = (ms) => {
-      let k = -1;
-      t.steps.forEach((s, i) => {
-        if (typeof s.start === 'number' && s.start <= ms) k = i;
-      });
-      return k;
-    };
-    let i = 0;
-    const show = async () => {
-      // A picture already loading must not paint boxes after this frame, or after Raw is turned on.
-      $('#flip-pic').onload = null;
-      for (const x of $('#flip-stage').querySelectorAll('.flip-layer')) x.remove();
-      const f = frames[i];
-      $('#flip-head').max = String(frames.length - 1);
-      $('#flip-head').value = String(i);
-      const k = f.st ? f.st - 1 : stepAt(f.t);
-      const step = t.steps[k];
-      $('#flip-where').textContent =
-        `frame ${i + 1} of ${frames.length} · ${(f.t / 1000).toFixed(1)} s · step ${k + 1}: ${step?.title ?? '?'}`;
-      $('#flip-title').textContent = `Flipbook: ${title}`;
-      const [r] = await call('runs.attachment', {
-        launch: t.launch,
-        dir: t.dir,
-        file: `../shots/${f.img}.png`,
-      });
-      $('#flip-pic').src = r.url;
-      const t1 = frames[i + 1]?.t ?? Number.POSITIVE_INFINITY;
-      const marks = (flip.marks ?? []).filter((m) => m.t >= f.t && m.t < t1).slice(0, 100);
-      draw(
-        html`${marks.map((m) => html`<li>${(m.t / 1000).toFixed(2)} s · ${m.msg}</li>`)}`,
-        $('#flip-marks'),
-      );
-      for (const x of $('#flip-stage').querySelectorAll('.flip-layer')) x.remove();
-      if (!$('#flip-raw').checked) {
-        const k2 = () => $('#flip-pic').clientWidth / (flip.w || $('#flip-pic').naturalWidth || 1);
-        const layer = (x, y, cls, tip) => {
-          const d = document.createElement('div');
-          d.className = `flip-layer ${cls}`;
-          d.title = tip ?? '';
-          Object.assign(d.style, { position: 'absolute', left: `${x * k2()}px`, top: `${y * k2()}px` });
-          $('#flip-stage').append(d);
-        };
-        $('#flip-pic').onload = () => {
-          if ($('#flip-raw').checked) return;
-          for (const b of f.boxes ?? []) {
-            const d = document.createElement('div');
-            d.className = 'flip-layer flip-box';
-            const k = k2();
-            Object.assign(d.style, {
-              position: 'absolute',
-              left: `${b[0] * k}px`,
-              top: `${b[1] * k}px`,
-              width: `${b[2] * k}px`,
-              height: `${b[3] * k}px`,
-            });
-            $('#flip-stage').append(d);
-          }
-          for (const m of marks.filter((x) => typeof x.x === 'number')) layer(m.x, m.y, 'flip-press', m.msg);
-          const at = [...(flip.pointer ?? [])].reverse().find((p) => p[0] < t1);
-          if (at) layer(at[1], at[2], 'flip-cursor', 'the pointer');
-        };
-      }
-    };
-    $('#flip-prev').onclick = () => {
-      i = Math.max(0, i - 1);
-      show();
-    };
-    $('#flip-next').onclick = () => {
-      i = Math.min(frames.length - 1, i + 1);
-      show();
-    };
-    $('#flip-head').oninput = () => {
-      i = Number($('#flip-head').value);
-      show();
-    };
-    $('#flip-raw').onchange = () => show();
-    $('#flip-insert').onclick = () => {
-      const sentence = $('#flip-sentence').value.trim();
-      if (!sentence) return status('Type the step to add first', true);
-      const f = frames[i];
-      const k = f.st ? f.st - 1 : stepAt(f.t);
-      const step = t.steps[k];
-      // The block that ran this frame's step: the same sentence, counted in order within the test.
-      const same = t.steps.slice(0, k + 1).filter((s) => s.title === step?.title).length;
-      const target = logView
-        .stepBlocks()
-        .filter(({ b, test }) => test === title && logView.sentenceOf(b) === step?.title)[same - 1]?.b;
-      if (!target) return status(`Could not find the block of step ${k + 1} in the editor`, true);
-      const b = ws.newBlock('pb_step');
-      b.setFieldValue(sentence, 'SENTENCE');
-      for (const d of b.getDescendants(false)) d.initSvg();
-      b.render();
-      const next = target.nextConnection?.targetBlock();
-      if (next) next.previousConnection.disconnect();
-      target.nextConnection.connect(b.previousConnection);
-      if (next && b.nextConnection) b.nextConnection.connect(next.previousConnection);
-      $('#flip-sentence').value = '';
-      status(`Added after step ${k + 1}: ${sentence}`);
-    };
-    await show();
-    $('#flip-dialog').showModal();
-  }
-  window.pbOpenFlipbook = openFlipbook;
-  Blockly.ContextMenuRegistry.registry.register({
-    id: 'pb_flipbook',
-    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
-    displayText: 'Flipbook of the last run',
-    preconditionFn: (sc) => (sc.block?.type === 'pb_test' ? 'enabled' : 'hidden'),
-    callback: (sc) => openFlipbook(sc.block),
-    weight: 210,
-  });
-
   // ---- the builder: a new function's name, typed parameters with help, its code and what it
   // returns; saving writes an ordinary defineFunction into blocks/.
   function openBuilder() {
@@ -5176,7 +5036,17 @@
   $('#snap').addEventListener('click', async () => {
     try {
       const items = await call('snap', { max: 80 });
-      $('#outline').textContent = items.slice(1).join('\n');
+      // Each line leads to its element: a click marks it on the page, and so on the picture above.
+      draw(
+        html`${items.slice(1).map((line) => {
+          const ref = /(?:^|\s)((?:w\d+)?(?:f\d+)*n\d+)\b/.exec(line)?.[1];
+          return html`<button type="button" class="outline-line" data-ref=${ref ?? ''} ?disabled=${!ref} @click=${() =>
+            call('guide.place', { items: [{ kind: 'highlight', target: ref }], replace: true }).catch((e) =>
+              status(e.message, true),
+            )}>${line}</button>`;
+        })}`,
+        $('#outline'),
+      );
     } catch (e) {
       status(e.message, true);
     }
@@ -5945,7 +5815,6 @@
     showMasterPanel,
     editCategory,
     setSubTab,
-    pictureShown,
     addLine,
     addCodeAtTop,
     mainWs: () => ws,

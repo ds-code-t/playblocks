@@ -421,7 +421,11 @@ ${String(e.msg)
       </section>
       <section data-group="artifacts"><h3>Artifacts</h3>
         ${shots.map((a) => html`<a href=${url(a.file)} target="_blank"><img class="shot" alt=${a.name} src=${url(a.file)}></a>`)}
-        <ul>${files
+        <ul>${
+          r._src
+            ? nothing
+            : html`<li><a href=${`flip.html?run=${encodeURIComponent(r.id)}`}>Flip book</a>${r.status === 'passed' ? nothing : html` · <a href=${`flip.html?run=${encodeURIComponent(r.id)}&at=failure`}>at the failure</a>`}</li>`
+        }${files
           .filter((a) => !shots.includes(a))
           .map(
             (a) =>

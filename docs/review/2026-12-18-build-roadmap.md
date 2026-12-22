@@ -131,7 +131,7 @@ Today the Playwright runner and the driver runner each know what `click`, `enter
 
 ### Phase 7. Views as components (L; after 5; beside 6)
 
-Picture, Outline, Marks, Drawable copy, Changes, Entries, Playhead and Pick. The flip book, the viewer, the Page tab, picture mode and the Run view are built from them, and agents get the same views as text. Goes: picture mode's own naming and finding in `src/workbench/site/picture.js`, the viewer file that carries its own copy of the picture and the tree, and `flip.json` as a format of its own.
+Picture, Outline, Marks, Drawable copy, Changes, Entries, Playhead and Pick. The flip book, the viewer, the Page tab, picture mode and the Run view are built from them, and agents get the same views as text. Goes: picture mode's own naming and finding in `picture.js`, the viewer file that carries its own copy of the picture and the tree, and `flip.json` as a format of its own.
 
 ### Phase 8. Writing the program can write (M; lane C; after 1 and 2; calls 19 and 20)
 

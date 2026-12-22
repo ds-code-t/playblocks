@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { buildEntries, type Entry, entryLine, type Templates, templateOf } from './entries.ts';
 import type { History, HistoryRun } from './logindex.ts';
+import { STEP_PICTURE } from './moments.ts';
 import {
   decodePicture,
   hamming,
@@ -28,7 +29,6 @@ import {
   scanPictures,
   scanText,
 } from './signals.ts';
-import { relativePosix } from '../paths/index.ts';
 import { frameFile, readFrame } from '../snapshot/index.ts';
 
 interface EvidenceInput {
@@ -92,7 +92,7 @@ const textOfHtml = (html: string) =>
     .trim();
 
 /** Median and median absolute deviation. */
-export function medianMad(xs: number[]): { median: number; mad: number } {
+function medianMad(xs: number[]): { median: number; mad: number } {
   if (!xs.length) return { median: 0, mad: 0 };
   const s = [...xs].sort((a, b) => a - b);
   const med = (a: number[]) =>
@@ -229,7 +229,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
   // Only the step pictures (after: ...) make the timeline; a captioned picture or a picture of part
   // of the screen is an extra and is never compared.
   const stepShots = entries
-    .filter((e) => e.k === 'shot' && /^(after|appeared): /.test(String(e.msg)))
+    .filter((e) => e.k === 'shot' && STEP_PICTURE.test(e.msg))
     .map((e) => {
       const id = (e.ref?.[0] ?? '').replace(/^img:/, '');
       const d = (e.d ?? {}) as { file?: string; keep?: boolean };
@@ -273,63 +273,13 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     };
     e.ref = s.img ? [`img:${s.img}`] : [];
   });
-  files.log = writeLog(join(inp.runDir, 'log.jsonl'), entries);
-  // The flipbook: a manifest over the pictures already kept, played by the
-  // still viewer with a playhead. Each frame shows from its own time until the next one's.
-  if (shots.length) {
-    const frames = shots
-      .filter((r, i) => r.img && (i === 0 || !r.same))
-      .map((r, i, all) => ({
-        img: r.img,
-        ...(r.st !== undefined ? { st: r.st } : {}),
-        t: r.at ?? 0,
-        dur: Math.max(0, (all[i + 1]?.at ?? inp.ms) - (r.at ?? 0)),
-        chg: Math.round(r.chg * 1000) / 1000,
-        ...(r.boxes?.length ? { boxes: r.boxes } : {}),
-      }));
-    writeFileSync(
-      join(inp.runDir, 'flip.json'),
-      JSON.stringify({
-        v: 2,
-        ...(stepShots.some((x) => (x.e.d as { masked?: boolean } | undefined)?.masked)
-          ? { masked: true }
-          : {}),
-        w: shots[0].w,
-        h: shots[0].h,
-        frames,
-        // The one timeline: what happened between pictures, on the same clock:
-        // changes on the page, what appeared, and the input track; the player draws them as layers.
-        marks: entries
-          .filter((e) => e.k === 'delta' || e.k === 'input' || (e.k === 'dom' && /^appeared:/.test(e.msg)))
-          .filter((e) => !(e.k === 'input' && (e.d as { sub?: string })?.sub === 'path'))
-          .slice(0, 2000)
-          .map((e) => ({
-            t: e.t,
-            k: e.k === 'dom' ? 'appeared' : e.k,
-            msg: e.msg,
-            ...(typeof (e.d as { x?: number })?.x === 'number'
-              ? { x: (e.d as { x: number }).x, y: (e.d as { y: number }).y }
-              : {}),
-          })),
-        // The frames of the run record: the page before each element step, by its time.
-        pages: entries
-          .filter((e) => e.k === 'frame' && e.ref?.[0])
-          .map((e) => ({
-            t: e.t,
-            ...(e.st !== undefined ? { st: e.st } : {}),
-            file: relativePosix(inp.runDir, frameFile(inp.launchDir, String(e.ref![0]).slice(6))),
-          })),
-        pointer: entries
-          .filter((e) => e.k === 'input')
-          .flatMap((e) => {
-            const d = (e.d ?? {}) as { pts?: [number, number, number][]; x?: number; y?: number };
-            return d.pts ?? (typeof d.x === 'number' ? [[e.t, d.x, d.y as number]] : []);
-          })
-          .slice(0, 20000),
-      }),
-    );
-    files.flip = 'flip.json';
+  // Each kept picture's entry says its size, so what is drawn over it lands where it belongs.
+  for (const e of entries) {
+    const file = e.k === 'shot' && e.ref?.[0] && shotFile(inp.launchDir, e.ref[0].slice('img:'.length));
+    const size = file && sizeOf(file);
+    if (size) e.d = { ...(e.d as object), ...size };
   }
+  files.log = writeLog(join(inp.runDir, 'log.jsonl'), entries);
   // 3. Text a person saw: the pages the run kept (before element actions, at a failure).
   const texts: { st?: number; at?: string; img?: string; text: string; t?: number }[] = [];
   for (const e of entries) {
@@ -589,6 +539,14 @@ function readWatch(file: string | undefined): Record<string, unknown>[] | undefi
 }
 
 /** A stored picture's file in the launch's shots folder (PNG, or JPEG from older runs). */
+/** A stored picture's size, from its file's header. */
+function sizeOf(file: string): { w: number; h: number } | undefined {
+  const b = readFileSync(file);
+  return b.length > 24 && b.toString('latin1', 1, 4) === 'PNG'
+    ? { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }
+    : undefined;
+}
+
 export function shotFile(launchDir: string, id: string): string | undefined {
   for (const ext of ['png', 'jpg']) {
     const f = join(launchDir, 'shots', `${id}.${ext}`);

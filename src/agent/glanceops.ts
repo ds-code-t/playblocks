@@ -70,9 +70,21 @@ function runGlance(cwd: string, ref: string, step: number | undefined, lines: nu
   }
   const before = pageBefore(r, st);
   const baseline = sideOf(baselineOfStep(results, run, st), cwd);
+  const was = before && loadSnapshot(before.file, cwd);
+  // What the step acted on, as the page kept before it says.
+  const acted = before?.st === st ? (before.entry.d as { acted?: string } | undefined)?.acted : undefined;
+  const box = acted && was?.byRef.get(acted)?.box;
   return glance({
     now: loadSnapshot(after.file, cwd),
-    ...(before ? { before: loadSnapshot(before.file, cwd) } : {}),
+    ...(was ? { before: was } : {}),
+    ...(acted
+      ? {
+          acted: {
+            ref: acted,
+            ...(box ? { box: [box.x, box.y, box.w, box.h].map(Math.round).join(',') } : {}),
+          },
+        }
+      : {}),
     // A step that acts on nothing (a check) is told from the page an earlier step met.
     ...(before?.st && before.st !== st ? { since: `since step ${before.st} began` } : {}),
     step: st,

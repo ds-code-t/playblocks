@@ -19,16 +19,19 @@ import {
   regionDiff,
   type Hit,
   type HistoryRun,
-  medianMad,
   openHistory,
   readLog,
   type RunRecord,
+  momentAt,
+  momentsOf,
   pct,
+  pictureOfStep,
   scanLog,
   scanText,
   shotFile,
   type SignalDef,
   spans,
+  STEP_PICTURE,
   VISUAL_DEFAULTS,
 } from '../records/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
@@ -41,6 +44,7 @@ import {
   loggedSteps,
   pickBaseline,
   runsBaseline,
+  runsBeside,
   runsTrend,
   stepsFrom,
 } from './trend.ts';
@@ -783,20 +787,6 @@ const failuresGroups = defineOp({
   },
 });
 
-interface FlipFrame {
-  img: string;
-  st?: number;
-  t: number;
-  dur: number;
-  chg: number;
-  boxes?: [number, number, number, number][];
-}
-
-function flipOf(results: string, r: RunRecord): FlipFrame[] {
-  const f = join(dirOf(results, r), 'flip.json');
-  return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')).frames as FlipFrame[]) : [];
-}
-
 const shotsTimeline = defineOp({
   name: 'shots.timeline',
   group: 'look',
@@ -854,11 +844,8 @@ export const shotsAt = defineOp({
   async run(i: { run: string; step?: number; t?: number; tok: number }, ctx) {
     const results = resultsDir(ctx.cwd);
     const r = runOf(results, i.run);
-    const frames = flipOf(results, r);
-    const f =
-      i.step !== undefined
-        ? [...frames].reverse().find((x) => (x.st ?? 0) <= i.step!)
-        : [...frames].reverse().find((x) => x.t <= (i.t ?? 0));
+    const m = momentsOf(readLog(dirOf(results, r)));
+    const f = i.step !== undefined ? pictureOfStep(m, i.step) : momentAt(m, i.t ?? 0).picture;
     if (!f)
       return reply(
         [`no picture ${i.step !== undefined ? `by step ${i.step}` : `by ${i.t} ms`} in ${ptrOf(r)}`],
@@ -1304,8 +1291,11 @@ const visualCompare = defineOp({
       (x) => x.test.id === r.test.id && x.status === 'passed' && x.startedAt < r.startedAt,
     );
     if (!prev) return reply([`no earlier pass of "${r.test.title}"`], i.tok);
-    const fa = flipOf(results, r);
-    const fb = flipOf(results, prev);
+    // The step pictures alone: a pass has none of a failure.
+    const pictures = (x: RunRecord) =>
+      momentsOf(readLog(dirOf(results, x))).pictures.filter((p) => STEP_PICTURE.test(p.name));
+    const fa = pictures(r);
+    const fb = pictures(prev);
     const lines: string[] = [`${ptrOf(r)} vs ${ptrOf(prev)}`];
     for (const f of fa) {
       const g = fb.find((x) => x.st === f.st);
@@ -1320,8 +1310,6 @@ const visualCompare = defineOp({
           );
       } catch {}
     }
-    const { median } = medianMad(fb.map((x) => x.chg));
-    void median;
     return reply(lines.length > 1 ? lines : [...lines, '  every step looks the same'], i.tok);
   },
 });
@@ -1561,6 +1549,7 @@ export const logOps = [
   findSimilar,
   runsDiff,
   runsBaseline,
+  runsBeside,
   runsTrend,
   exportHar,
   exportOtel,

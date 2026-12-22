@@ -62,11 +62,10 @@ import {
 } from '../records/index.ts';
 import {
   isSnapshotFile,
-  outline,
   Snapshot,
   type SnapshotFile,
   snapshotData,
-  viewerHtml,
+  frameOf,
   query,
   sourceLevel,
   thingQuery,
@@ -148,7 +147,7 @@ import './fields.ts';
 import { runKeyed } from './flow.ts';
 import { getValues } from './values.ts';
 import type { Surface } from './surface.ts';
-import { checkPage, keepStepFrame } from './frames.ts';
+import { checkPage, keepFrame, keepStepFrame, maskedFile } from './frames.ts';
 import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
 import './convert.ts';
@@ -825,6 +824,8 @@ interface RunCtx {
   appAt?: { app: App; state: DriverState };
   /** The element the phrase in progress found and is acting on (for the failure recording). */
   acted?: Locator;
+  /** The note of the page kept before this phrase: it says which element the phrase acted on. */
+  kept?: { acted?: string };
   /** Steps nested under a loop that ends the sentence with a colon: run once per pass. */
   nested?: () => unknown | Promise<unknown>;
 }
@@ -1674,45 +1675,33 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
   try {
     return await phraseOnDriver(app.host, a, inAppOptions(ctx, state));
   } catch (e) {
-    // What the app looked like when a phrase that looked at it failed: its accessibility outline and
-    // its window.
+    // What the app looked like when a phrase that looked at it failed: its window as a frame of the
+    // run record, as a page's is, and its picture.
     const ti = ctx.ti;
     const looked = !!a.target || !!a.lex || app.host.last !== before;
-    if (ti && looked && !keptApps.has(e as object)) {
+    const wanted = timelineOf(currentSettings()).failureDiagnosis !== 'off';
+    if (ti && wanted && looked && !keptApps.has(e as object)) {
       keptApps.add(e as object);
       // An app with embedded web content: its pages are grafted into the failure's capture, so the
       // capture waits briefly for them.
       await (app.driver as { settleGraft?: (ms: number) => Promise<boolean> })
         .settleGraft?.(5000)
         .catch(() => false);
+      const what = `${app.name}: the window at the failure`;
       const snap = await app.host.snap().catch(() => undefined);
-      if (snap)
-        await ti
-          .attach(`app: ${app.name} (outline)`, {
-            body: outline(snap, { max: 400, mode: 'full' }),
-            contentType: 'text/plain',
-          })
-          .catch(() => {});
       const png =
         snap &&
         (await app.driver.screenshot().then(
           (p) => keptWindow(p, snap),
           () => undefined,
         ));
-      if (png) await ti.attach(`app: ${app.name}`, { body: png, contentType: 'image/png' }).catch(() => {});
-      // The viewer: the window's picture with its accessibility tree drawn over it.
-      if (snap && timelineOf(currentSettings()).viewer !== 'off') {
-        const file = ti.outputPath('diagnosis', `viewer-${app.name.replace(/[^\w-]+/g, '_')}.html`);
-        mkdirSync(dirname(file), { recursive: true });
-        const picture = png ? `data:image/png;base64,${Buffer.from(png).toString('base64')}` : undefined;
-        writeFileSync(
-          file,
-          maskText(viewerHtml(snap.file, { title: `${app.name}: the window at the failure`, picture })),
-        );
-        await ti
-          .attach(`diagnosis: viewer (${app.name})`, { path: file, contentType: 'text/html' })
-          .catch(() => {});
-      }
+      if (snap)
+        await keepFrame(
+          ti,
+          { frame: frameOf(maskedFile(snap.file)), assets: new Map(), ms: 0 },
+          { name: what },
+        ).catch(() => undefined);
+      if (png) await attachPicture(`failed: ${what}`, png, ti).catch(() => {});
     }
     throw e;
   }
@@ -2019,9 +2008,6 @@ async function runPhraseCounted(
     }
   }
   if (isCheck(a) && status === 'passed') r = true;
-  // The viewer after each page interaction, when the block asks for it (timeline.viewer: steps).
-  if (timelineOf(currentSettings()).viewer === 'steps' && ctx.ti && ctx.page && movesOnPage(a))
-    await attachStepViewer(ctx.ti, ctx.page, phraseText(a));
   const counters = countersNow();
   // Hooks after the phrase: by default, a screenshot after each page interaction.
   await runHooks(
@@ -2749,22 +2735,6 @@ async function dropFocus(page: Page): Promise<void> {
   if (world && top) await world.evaluate(top, 'document.activeElement?.blur?.()');
 }
 
-/** A viewer of the page as it is now (the picture and its boxes), attached to the report. */
-async function attachStepViewer(ti: TestInfo, page: Page, phrase: string): Promise<void> {
-  if (typeof page.evaluate !== 'function' || page.isClosed?.()) return;
-  try {
-    const { BrowserDriver } = await import('../driver-browser/index.ts');
-    const { RECIPES } = await import('../snapshot/index.ts');
-    const file = await new BrowserDriver(page).snapshot(RECIPES.agent);
-    await ti.attach(`viewer: ${phrase}`, {
-      body: maskText(viewerHtml(file, { title: phrase })),
-      contentType: 'text/html',
-    });
-  } catch {
-    // A page that closed or navigated away: no viewer for this phrase.
-  }
-}
-
 /** What hooks around one phrase work with. */
 function phraseKit(a: StepAction, ctx: RunCtx): HookKit {
   const kinds = new Set<'page' | 'element' | 'check' | 'wait'>();
@@ -2772,6 +2742,7 @@ function phraseKit(a: StepAction, ctx: RunCtx): HookKit {
   if (actsOnElement(a)) kinds.add('element');
   if (isCheck(a)) kinds.add('check');
   if (a.word === 'wait for' && !a.download && !a.net) kinds.add('wait');
+  ctx.kept = undefined;
   return {
     // The phrase may open the page (navigate, log in): read it when used.
     get page() {
@@ -2782,7 +2753,7 @@ function phraseKit(a: StepAction, ctx: RunCtx): HookKit {
     screenshot: (caption) => attachScreenshot(ctx.page, caption),
     keepPage: async () => {
       if (!ctx.page || !ctx.ti || typeof ctx.page.evaluate !== 'function' || ctx.page.isClosed?.()) return;
-      await keepStepFrame(
+      ctx.kept = await keepStepFrame(
         ctx.page,
         ctx.ti,
         ctx.sentence ?? phraseText(a),
@@ -2879,9 +2850,8 @@ async function attachPartScreenshot(
   await ti.attach(name, { path: file, contentType: 'image/png' });
 }
 
-/** A picture taken by a driver (a desktop window): stored and logged like a page's. */
-export async function attachPicture(name: string, png: Buffer): Promise<void> {
-  const ti = info();
+/** A picture already taken (a desktop window's, the one a failure's composite holds): stored and logged like a step's. */
+export async function attachPicture(name: string, png: Buffer, ti = info()): Promise<void> {
   if (!ti) return;
   const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.png`);
   mkdirSync(dirname(file), { recursive: true });
@@ -3726,6 +3696,7 @@ async function eachOnPage(
     if (inScreen() && !('it' in thing)) await screenElement(label, loc);
     ctx.prev = loc;
     ctx.acted = loc;
+    if (n && ctx.kept) ctx.kept.acted ??= n.ref;
     await visit(loc);
   };
   // `it`: the element the step before acted on, held by its identity.

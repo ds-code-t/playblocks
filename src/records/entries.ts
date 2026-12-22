@@ -372,6 +372,8 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           d: {
             ...(ev.sentence ? { sentence: String(ev.sentence) } : {}),
             ...(ev.target ? { target: String(ev.target) } : {}),
+            ...(ev.acted ? { acted: String(ev.acted) } : {}),
+            ...(ev.check ? { check: String(ev.check) } : {}),
             ...(ev.url ? { url: String(ev.url) } : {}),
             ...(ev.bytes ? { bytes: ev.bytes } : {}),
           },

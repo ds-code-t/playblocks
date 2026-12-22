@@ -105,7 +105,6 @@ test('no picture of a failed run shows a masked value, whoever took it', async (
   // Each way of keeping a picture is there, showing the page, the secret's places painted over.
   for (const kind of [
     /shots\//,
-    /diagnosis\/viewer\.html$/,
     /diagnosis\/snapshot\.json$/,
     /diagnosis\/screen\//,
     /diagnosis\/pictures\//,

@@ -68,6 +68,8 @@ test('an agent reaches what a failed run saw from its pointer, by the calls the 
     glance.join('\n'),
   );
   const click = (await cli('glance', '--run', run, '--step', '2')) as string[];
+  // The element the click acted on, as the page kept before it holds it.
+  assert.match(click[0]!, /, step 2 click .*, acted on n\d+ \[\d+,\d+,\d+,\d+\]$/);
   assert.ok(
     click.some((l) => /"Card declined" turned red \(error\) since last step$/.test(l)),
     click.join('\n'),
@@ -77,6 +79,18 @@ test('an agent reaches what a failed run saw from its pointer, by the calls the 
   const [record] = (await cli('records', 'open', run)) as { status: string; diagnosis: { text: string } }[];
   assert.equal(record.status, 'failed');
   assert.match(record.diagnosis.text, /Order placed/);
+
+  // Its moments, and the page at the failure drawn as it was: what the person's flip book shows.
+  const { id } = records.find((r) => r.status === 'failed')!;
+  const at = id.indexOf('/');
+  const [moments] = (await cli('runs.flip', '--launch', id.slice(0, at), '--dir', id.slice(at + 1))) as {
+    pages: { frame: string; name?: string }[];
+  }[];
+  const last = moments.pages.at(-1)!;
+  const [drawn] = (await cli('frames.page', '--launch', id.slice(0, at), '--frame', last.frame)) as {
+    html: string;
+  }[];
+  assert.match(drawn.html, /Card declined/);
 
   // Every next call named on the way can be made as written; one with a <blank> is a form to fill in.
   const made = new Set<string>();

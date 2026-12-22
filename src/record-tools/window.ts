@@ -1,7 +1,7 @@
 // One window on the timeline: logs, calls, signals, pictures, snapshots and steps, ordered by time.
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Entry, type Hit, readLog, spans } from '../records/index.ts';
+import { ENTRY_GROUPS, type Entry, entryRows, readLog, signalRows, spans } from '../records/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
 import { failureComposite, lastPass, reply } from './logtools.ts';
 import { categoryTokens, entryInCategory, stepIndexes } from './sentence.ts';
@@ -9,57 +9,8 @@ import { nameOf, resultsDir, runOf } from './store.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 
-interface WindowRow {
-  t: number;
-  kind: string;
-  ptr: string;
-  text: string;
-}
-
-const KIND_OF: Record<string, string> = {
-  log: 'logs',
-  error: 'logs',
-  console: 'logs',
-  pageerror: 'logs',
-  note: 'logs',
-  call: 'calls',
-  net: 'calls',
-  step: 'steps',
-  shot: 'pictures',
-  signal: 'signals',
-};
-
-interface SignalRow {
-  t: number;
-  ptr: string;
-  text: string;
-}
-
-/** Rows inside `[from, to]`, ordered by time. Kinds limit which sources are kept. */
-export function mergeWindow(
-  entries: Entry[],
-  signals: SignalRow[],
-  opts: { from: number; to: number; kinds: string[]; run: string },
-): WindowRow[] {
-  const want = new Set(opts.kinds);
-  const { from, to } = opts;
-  const rows: WindowRow[] = [];
-  for (const e of entries) {
-    const kind = KIND_OF[e.k];
-    if (!kind || !want.has(kind)) continue;
-    if (e.t < from || e.t > to) continue;
-    const ptr = e.k === 'shot' && e.ref?.[0]?.startsWith('img:') ? e.ref[0] : `${opts.run}/e${e.id}`;
-    rows.push({ t: e.t, kind, ptr, text: e.msg });
-  }
-  if (want.has('signals')) {
-    for (const s of signals) {
-      if (s.t < from || s.t > to) continue;
-      rows.push({ t: s.t, kind: 'signals', ptr: s.ptr, text: s.text });
-    }
-  }
-  rows.sort((a, b) => a.t - b.t || a.ptr.localeCompare(b.ptr));
-  return rows;
-}
+/** The groups a window shows unless asked for others. */
+const SHOWN = ['logs', 'calls', 'signals', 'pictures', 'snapshots', 'steps'];
 
 /** The 1-based step where this run first differs from the last pass. A different key is only here. */
 export function divergeAt(
@@ -73,29 +24,10 @@ export function divergeAt(
 /** When an entry ended: a step or a call covers the time it took. */
 const endOf = (e: Entry): number => e.t + (e.ms ?? 0);
 
-/**
- * The run's signals as rows, each at the time of what it was seen in and pointing at it: its log
- * entry, else its picture, else the run (`signals.first`).
- */
-function signalsOf(dir: string, run: string, entries: Entry[]): SignalRow[] {
+/** The run's signals as rows (`signals.jsonl`). */
+function signalsOf(dir: string, run: string, entries: Entry[]) {
   const file = join(dir, 'signals.jsonl');
-  if (!existsSync(file)) return [];
-  const out: SignalRow[] = [];
-  for (const line of readFileSync(file, 'utf8').split('\n')) {
-    if (!line.trim()) continue;
-    const h = JSON.parse(line) as Hit;
-    const st = Array.isArray(h.st) ? h.st[0] : h.st;
-    const seenIn =
-      entries.find((e) => h.at === `e${e.id}`) ??
-      entries.find((e) => h.img && e.k === 'shot' && e.ref?.includes(h.img)) ??
-      entries.find((e) => e.k === 'step' && e.st === st);
-    out.push({
-      t: h.t ?? seenIn?.t ?? 0,
-      ptr: h.at ? `${run}/${h.at}` : (h.img ?? run),
-      text: `${h.sig}${h.m ? `: ${h.m}` : ''}`,
-    });
-  }
-  return out;
+  return existsSync(file) ? signalRows(readFileSync(file, 'utf8'), entries, run) : [];
 }
 
 /** What a window is around: a stretch of time, and the entry it is told by. */
@@ -150,7 +82,7 @@ export const runsWindow = defineOp({
     at: { type: 'string', required: true, desc: 'failure, a pointer (e12 or r1/e12), or milliseconds' },
     before: { type: 'number', default: 2000, desc: 'ms before the anchor' },
     after: { type: 'number', default: 500, desc: 'ms after the anchor' },
-    kinds: { type: 'strings', desc: 'logs, calls, signals, pictures, snapshots, steps (default: all)' },
+    kinds: { type: 'strings', desc: `${ENTRY_GROUPS.join(', ')}, snapshots (default: ${SHOWN.join(', ')})` },
     back: { type: 'boolean', desc: 'anchor on the step that diverged from the last pass' },
     sentence: { type: 'string', desc: 'only entries of the step this sentence reads as' },
     category: { type: 'string', desc: 'error, network, console, signal, call or pw' },
@@ -198,10 +130,10 @@ export const runsWindow = defineOp({
         if (step) anchor = around(step);
       }
     }
-    const kinds = i.kinds?.length ? i.kinds : ['logs', 'calls', 'signals', 'pictures', 'snapshots', 'steps'];
+    const kinds = i.kinds?.length ? i.kinds : SHOWN;
     const from = anchor.from - i.before;
     const to = anchor.to + i.after;
-    const rows = mergeWindow(entries, signalsOf(dir, name, full), { from, to, kinds, run: name });
+    const rows = entryRows(entries, signalsOf(dir, name, full), { from, to, kinds, run: name });
     const comp =
       kinds.includes('pictures') || kinds.includes('snapshots')
         ? await failureComposite(dir, name)

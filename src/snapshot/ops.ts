@@ -19,7 +19,6 @@ import {
   select,
 } from '../select/index.ts';
 import { parseBox, REF_FORM, Snapshot } from './snapshot.ts';
-import { viewerHtml } from './viewer.ts';
 
 /** The file of a snapshot a run's record keeps, by its pointer's key (`r1a2b.failure`): the record tools give it. */
 let runSnapshot: ((key: string, cwd: string) => string | undefined) | undefined;
@@ -283,24 +282,6 @@ const evidenceOp = defineOp({
   },
 });
 
-const viewerOp = defineOp({
-  name: 'snapshot.viewer',
-  group: 'snapshots',
-  summary:
-    'Write the viewer for a stored snapshot: its picture with every element drawn over it as a box to click (a still page; it never touches the app or page)',
-  tags: { ...READ, effect: 'write' },
-  params: {
-    file: FILE,
-    out: { type: 'string', desc: 'where to write it (default: next to the snapshot, viewer.html)' },
-  },
-  run(i: { file: string; out?: string }, ctx) {
-    const snap = loadSnapshot(i.file, ctx.cwd);
-    const out = resolve(ctx.cwd, i.out ?? join(dirname(snapshotFile(i.file, ctx.cwd)!.file), 'viewer.html'));
-    writeFileSync(out, viewerHtml(snap.file));
-    return { file: out, picture: !!snap.file.screenshot };
-  },
-});
-
 export const focusOp = defineOp({
   name: 'snapshot.focus',
   group: 'snapshots',
@@ -341,7 +322,6 @@ export const focusOp = defineOp({
 
 export const ops: OpDef[] = [
   focusOp,
-  viewerOp,
   queryOp,
   selectOp,
   selectParse,

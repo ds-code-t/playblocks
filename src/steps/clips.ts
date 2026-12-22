@@ -14,9 +14,9 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { shot } from '../driver-browser/index.ts';
-import { runPointer } from '../records/index.ts';
+import { momentsOf, readLog, runPointer } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { log, type LogOptions } from './outcome.ts';
 import {
@@ -96,53 +96,42 @@ export function makeClip(
   o: { name: string; from?: number; to?: number; closeness?: number; version?: string },
 ): { dir: string; frames: number; page: boolean; marks: number } {
   const { dir, launch, record } = findRun(cwd, ref);
-  const flipFile = join(dir, 'flip.json');
-  if (!existsSync(flipFile))
+  const { pictures, pages, marks: seen } = momentsOf(readLog(dir));
+  if (!pictures.length)
     throw new PbError('E_NOT_FOUND', 'this run kept no step pictures', {
       possibleCause: 'this may be because step pictures were off for that run',
     });
-  const flip = JSON.parse(readFileSync(flipFile, 'utf8'));
   const steps = (record.steps ?? []) as { title: string }[];
   const from = o.from ?? 1;
   const to = o.to ?? steps.length;
-  const log = readFileSync(join(dir, 'log.jsonl'), 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((l) => JSON.parse(l));
-  const frames = (flip.frames as { img: string; st?: number; t: number }[]).filter(
-    (f) => f.st === undefined || (f.st >= from && f.st <= to),
-  );
+  const frames = pictures.filter((f) => f.st === undefined || (f.st >= from && f.st <= to));
   if (!frames.length) throw new PbError('E_NOT_FOUND', `no pictures from step ${from} to ${to}`);
   const out = clipDir(o.name, cwd);
   mkdirSync(join(out, 'frames'), { recursive: true });
   const t0 = frames[0]!.t;
   const t1 = frames.at(-1)!.t;
   const clipFrames = frames.map((f) => {
-    const src = join(dir, '..', 'shots', `${f.img}.png`);
-    if (existsSync(src)) copyFileSync(src, join(out, 'frames', `${f.img}.png`));
+    const src = join(dir, '..', f.file);
+    if (existsSync(src)) copyFileSync(src, join(out, 'frames', basename(f.file)));
     return {
       t: f.t - t0,
       ...(f.st !== undefined ? { st: f.st } : {}),
-      file: `frames/${f.img}.png`,
+      file: `frames/${basename(f.file)}`,
     };
   });
   // The page at the clip's end: the last frame the run kept within the stretch, saved with the clip.
-  const lastFrame = [...log]
-    .reverse()
-    .find((e) => e.k === 'frame' && e.st !== undefined && e.st >= from && e.st <= to && e.ref?.[0]);
+  const lastFrame = [...pages].reverse().find((p) => p.st !== undefined && p.st >= from && p.st <= to);
   let page = false;
   if (lastFrame) {
     const store = join(dir, '..');
-    const id = String(lastFrame.ref[0]).replace(/^frame:/, '');
     try {
-      saveFrame(join(out, 'page'), readFrame(frameFile(store, id)), (n) => assetIn(store, n));
+      saveFrame(join(out, 'page'), readFrame(frameFile(store, lastFrame.frame)), (n) => assetIn(store, n));
       page = true;
     } catch {}
   }
-  const marks = log
-    .filter((e) => (e.k === 'input' && e.d?.sub !== 'path') || e.k === 'delta')
-    .filter((e) => e.t >= t0 && e.t <= t1 + 2000)
-    .map((e) => ({ t: e.t - t0, k: e.k, msg: e.msg }));
+  const marks = seen
+    .filter((m) => m.k !== 'appeared' && m.t >= t0 && m.t <= t1 + 2000)
+    .map((m) => ({ t: m.t - t0, k: m.k, msg: m.msg }));
   const clip: Clip = {
     name: o.name,
     from: { run: ref, test: String(record.test?.title ?? ''), steps: [from, to], launch },

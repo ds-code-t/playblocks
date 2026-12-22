@@ -34,7 +34,6 @@ import {
   Snapshot,
   type SnapshotFile,
   styleFingerprint,
-  viewerHtml,
 } from '../snapshot/index.ts';
 import { mayRun, type Reach } from '../registry/index.ts';
 import { recordEvent } from '../records/index.ts';
@@ -59,6 +58,9 @@ const found = new WeakMap<TestInfo, { evidence: Evidence[]; files: string[] }>()
 export function failureEvidence(ti: TestInfo): { evidence: Evidence[]; files: string[] } {
   return found.get(ti) ?? { evidence: [], files: [] };
 }
+
+/** The name of the picture of the page at a test's failure. */
+const FAILED_PICTURE = 'failed: the page at the failure';
 
 /** Whether a failure is explained (timeline.failureDiagnosis). */
 function diagnosisOn(v: unknown): boolean {
@@ -148,16 +150,15 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
     out.push(
       '- The composite at the failure, every element with its level and why: `diagnosis/snapshot.json` (`playblocks snapshot evidence diagnosis/snapshot.json <ref>` for one element)',
     );
-    // The viewer: the picture with the captured tree drawn over it, a still page.
-    if (timelineOf(currentSettings(getTestScope(ti))).viewer !== 'off') {
-      const v = join(dir, 'viewer.html');
-      writeFileSync(v, maskText(viewerHtml(file, { title: `${ti.title}: the page at the failure` })));
-      kept.files.push('diagnosis/viewer.html');
-      await ti.attach('diagnosis: viewer', { path: v, contentType: 'text/html' }).catch(() => undefined);
-      out.push(
-        '- The viewer: the screenshot with every element drawn over it as a box to click: `diagnosis/viewer.html`',
-      );
+    // Its picture, one of the run's pictures.
+    const picture = /^data:image\/png;base64,(.+)$/s.exec(file.screenshot ?? '');
+    if (picture) {
+      const { attachPicture } = await import('./run.ts');
+      await attachPicture(FAILED_PICTURE, Buffer.from(picture[1], 'base64'), ti).catch(() => undefined);
     }
+    out.push(
+      '- Its picture with every element to click, at the failure: the flip book of this run (`playblocks dashboard`, the run, "at the failure"; or Runs in the Workbench)',
+    );
     // The elements the failure names: their evidence in one line each.
     const snap = new Snapshot(file);
     // The page's style fingerprint: the colours of its common controls.

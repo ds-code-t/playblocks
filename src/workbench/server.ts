@@ -12,7 +12,7 @@ import { parseSentence, runSentence } from '../steps/index.ts';
 import { openWindow } from './window.ts';
 import { Collab } from './collab.ts';
 import { isInside } from './ops.ts';
-import { pageModule } from './libserve.ts';
+import { browserFile } from '../views/index.ts';
 import { pageTables } from './tables.ts';
 
 const SITE = join(dirname(import.meta.filename), 'site');
@@ -132,13 +132,12 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
       res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-cache' }).end(pageTables());
       return true;
     }
-    // The reference reader as browser modules: the pills use the template module itself (libserve.ts).
-    const lib = /^\/lib\/template\/([\w-]+)\.js$/.exec(url.pathname);
-    if (lib) {
-      void pageModule(lib[1]).then(
-        (code) => {
-          if (code === undefined) res.writeHead(404).end();
-          else res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-cache' }).end(code);
+    // The program's own files a page loads: the drawn views, and the reader of a reference.
+    if (url.pathname.startsWith('/lib/')) {
+      void browserFile(url.pathname.slice('/lib/'.length)).then(
+        (f) => {
+          if (!f) res.writeHead(404).end();
+          else res.writeHead(200, { 'content-type': f.type, 'cache-control': 'no-cache' }).end(f.text);
         },
         (e: Error) => res.writeHead(500, { 'content-type': 'text/plain' }).end(e.message),
       );

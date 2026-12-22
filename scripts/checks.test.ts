@@ -10,12 +10,13 @@ import { checkLicenses, licenseAllowed } from './check-licenses.ts';
 import {
   colourValuesIn,
   grammarWordKinds,
+  namersIn,
   pageCopies,
   pageWordLists,
   servedCopiesIn,
   servedTables,
 } from './check-page-words.ts';
-import { testOnlyFile, testOnlyImports, unitTestsNeedingTheBuild } from './check-pack.ts';
+import { testOnlyFile, testOnlyImports, unitTestsNeedingTheBuild, vendoredTwice } from './check-pack.ts';
 import { stepEngine } from '../src/steps/index.ts';
 import { tempDir } from './testkit.ts';
 
@@ -283,6 +284,32 @@ test('page-words check: the page scripts under the repository hold no colour and
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('page-words check: a page script asks the program what an element is called', () => {
+  const found = (text: string) => namersIn('src/demo/site/names.js', text).map((f) => `${f.line}: ${f.what}`);
+  assert.deepEqual(found("const BY = { button: 'Button', link: 'Link', other: 'x' };"), [
+    '1: roles as element types (button, link)',
+  ]);
+  assert.deepEqual(
+    found(
+      "function kindOf(el) {\n  if (el.matches('a')) return 'Link';\n  return el.big ? 'Button' : 'Text';\n}",
+    ),
+    ["1: a function that gives element types' names (Link, Button, Text)"],
+  );
+  // One type named alone, and a label beside a role that is no type's, are the script's own.
+  assert.deepEqual(found("const a = { button: 'Button', link: 'https://x' }; const f = () => 'Button';"), []);
+});
+
+test('package check: a vendored file is there once', () => {
+  const bytes = (f: string) => Buffer.from(f.endsWith('lit.js') ? 'lit' : f);
+  assert.deepEqual(
+    vendoredTwice(
+      ['src/a/site/vendor/lit.js', 'src/b/site/vendor/lit.js', 'src/b/site/lit.js', 'src/b/site/vendor/x.js'],
+      bytes,
+    ),
+    ['src/b/site/vendor/lit.js is a second copy of src/a/site/vendor/lit.js: load the one'],
+  );
 });
 
 test('license expressions', () => {

@@ -1,0 +1,285 @@
+/* The views of a run (src/views), in either site. Each mark's colour is a role of its own here: what
+   changed on the screen, what was given and pointed at, the step's element and the others', what
+   changed on the page, what a person can act on, and what was picked. */
+pb-flip-book {
+  --mark-pixels: #e8590c;
+  --mark-input: #c2255c;
+  --mark-step: #f5a524;
+  --mark-step-ink: #1b1303;
+  --mark-other: #2a3140;
+  --mark-other-ink: #f5c66b;
+  --mark-changed: #0d9488;
+  --mark-gone: #a55b5b;
+  --mark-act: #2e7d32;
+  --mark-element: #5b67a5;
+  --mark-picked: #2563eb;
+  --mark-outside: rgb(0 0 0 / 0.55);
+  --mark-paper: #fff;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 0.5rem;
+  container-type: inline-size;
+}
+.fb-bar,
+.fb-head,
+.fb-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.fb-views button[aria-pressed="true"],
+.fb-filters button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.fb-filters button {
+  font-size: 0.75rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+}
+.fb-body {
+  display: grid;
+  grid-template-columns: minmax(10rem, 16rem) 1fr minmax(12rem, 20rem);
+  gap: 0.6rem;
+  flex: 1;
+  min-height: 0;
+}
+/* In a narrow place the log goes under the picture. */
+@container (max-width: 1100px) {
+  .fb-body {
+    grid-template-columns: minmax(8rem, 13rem) 1fr;
+    grid-template-rows: 1fr minmax(6rem, 11rem);
+  }
+  .fb-entries {
+    grid-column: 1 / 3;
+  }
+}
+.fb-steps,
+.fb-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+}
+.fb-steps button,
+.fb-rows button {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--ink);
+  padding: 0.25rem 0.4rem;
+  font: inherit;
+}
+.fb-steps button {
+  padding-left: calc(0.4rem + var(--fb-depth, 0) * 0.8rem);
+}
+.fb-steps li.on button {
+  background: var(--raised);
+  border-color: var(--accent);
+}
+.fb-steps b {
+  color: var(--ok, var(--good));
+}
+.fb-steps .bad b,
+.fb-steps .bad span,
+.fb-rows .bad button {
+  color: var(--bad);
+}
+.fb-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-height: 0;
+}
+.fb-entries input[type="search"] {
+  flex: 1;
+  min-width: 6rem;
+}
+.fb-rows button {
+  display: block;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.fb-rows li:not(.past) {
+  opacity: 0.6;
+}
+.fb-rows i,
+.fb-rows em,
+.fb-address,
+.fb-none {
+  color: var(--muted);
+  font-style: normal;
+}
+.fb-sides {
+  display: flex;
+  gap: 0.6rem;
+  min-width: 0;
+  overflow: auto;
+}
+.fb-side {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+.fb-side figcaption {
+  font-size: 0.85rem;
+  margin-bottom: 0.4rem;
+}
+.fb-caption {
+  color: var(--accent);
+  font-weight: 600;
+}
+.fb-picture,
+.fb-copy {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--mark-paper);
+}
+.fb-picture {
+  width: fit-content;
+  max-width: 100%;
+}
+.fb-picture img {
+  display: block;
+  max-width: 100%;
+}
+.fb-copy > div {
+  position: relative;
+  transform-origin: 0 0;
+  transform: scale(var(--fb-scale, 1));
+}
+.fb-copy iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+pb-flip-book[pick] .fb-picture,
+pb-flip-book[pick] .fb-copy {
+  cursor: crosshair;
+}
+.fb-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.fb-mark,
+.fb-scope {
+  position: absolute;
+  box-sizing: border-box;
+}
+.fb-mark {
+  border: 2px solid var(--mark-element);
+}
+.fb-pixels {
+  border-color: var(--mark-pixels);
+}
+.fb-element {
+  border-width: 1px;
+}
+.fb-act {
+  border-color: var(--mark-act);
+}
+.fb-reach {
+  border-style: dashed;
+}
+.fb-off {
+  border: 2px dashed var(--muted);
+}
+.fb-changed {
+  border-color: var(--mark-changed);
+}
+.fb-gone {
+  border: 2px dotted var(--mark-gone);
+}
+.fb-step {
+  border: 3px solid var(--mark-step);
+  border-radius: 6px;
+}
+.fb-other {
+  border: 0;
+}
+.fb-mark b {
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  translate: -4px -50%;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font:
+    700 11px / 18px system-ui,
+    sans-serif;
+  text-align: center;
+  background: var(--mark-step);
+  color: var(--mark-step-ink);
+}
+.fb-other b {
+  background: var(--mark-other);
+  color: var(--mark-other-ink);
+}
+.fb-picked {
+  border: 3px solid var(--mark-picked);
+}
+.fb-scope {
+  box-shadow: 0 0 0 9999px var(--mark-outside);
+}
+.fb-point {
+  position: absolute;
+  translate: -50% -50%;
+  border: 2px solid var(--mark-input);
+  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+}
+.fb-press {
+  width: 22px;
+  height: 22px;
+}
+.fb-about {
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  background: var(--raised);
+  white-space: pre-wrap;
+  font-size: 0.8rem;
+}
+.fb-track {
+  position: relative;
+  flex: 1;
+  min-width: 12rem;
+  padding-top: 26px;
+}
+.fb-bars,
+.fb-ticks {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 24px;
+}
+.fb-bars i,
+.fb-ticks i {
+  position: absolute;
+  bottom: 0;
+  width: 4px;
+  background: var(--link, var(--accent));
+}
+.fb-ticks i {
+  width: 1px;
+  height: 6px;
+  bottom: -4px;
+  background: var(--muted);
+}
+.fb-ticks i.bad {
+  background: var(--bad);
+  width: 3px;
+}
+.fb-slider {
+  width: 100%;
+  margin: 0;
+}

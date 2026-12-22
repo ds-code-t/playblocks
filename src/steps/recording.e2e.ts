@@ -88,11 +88,7 @@ test('the failure recording: off, light, full, the screen, and raised by one ste
     const recs = records(dir);
     assert.ok(!existsSync(join(recs.find((r) => r.title === 'passes')!.dir, 'diagnosis')));
     const failed = recs.find((r) => r.title === 'fails')!;
-    assert.deepEqual(readdirSync(join(failed.dir, 'diagnosis')).sort(), [
-      'ax.json',
-      'snapshot.json',
-      'viewer.html',
-    ]);
+    assert.deepEqual(readdirSync(join(failed.dir, 'diagnosis')).sort(), ['ax.json', 'snapshot.json']);
     const att = (failed.record.attachments as { name: string; file: string }[]).find(
       (a) => a.name === 'diagnosis.md',
     )!;
@@ -124,7 +120,6 @@ test('the failure recording: off, light, full, the screen, and raised by one ste
       'pictures.html',
       'slow-work.json',
       'snapshot.json',
-      'viewer.html',
     ]);
     // The small pictures: PNGs at most 160 wide, taken as the page changed while the steps acted.
     const small = readdirSync(join(failed.dir, 'diagnosis', 'pictures'));

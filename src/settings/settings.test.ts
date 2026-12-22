@@ -397,8 +397,8 @@ test('timeline: one setting, a word or its parts; each density fills the parts a
       // Plain runs are onFailure: the failure recording and the deep log, kept when a test fails.
       const plain = timelineOf(settingsWithSources(new Scope('worker', 'w')).settings);
       assert.deepEqual(
-        [plain.density, plain.diagnosis, plain.logDepth, plain.keepDeep, plain.viewer, plain.bell],
-        ['onFailure', 'full', 'deep', 'onFailure', 'failures', 'light'],
+        [plain.density, plain.diagnosis, plain.logDepth, plain.keepDeep, plain.bell],
+        ['onFailure', 'full', 'deep', 'onFailure', 'light'],
       );
       withScope('test', 'parts', () => {
         profile({ timeline: { logDepth: 'trace' } });
@@ -407,9 +407,9 @@ test('timeline: one setting, a word or its parts; each density fills the parts a
           profile({ timeline: 'dense' });
           const tl = timelineOf(settingsWithSources().settings);
           assert.deepEqual(
-            [tl.density, tl.logDepth, tl.keepDeep, tl.viewer, tl.diagnosis],
+            [tl.density, tl.logDepth, tl.keepDeep, tl.diagnosis],
             // Dense keeps the screen at full size in the failure recording too.
-            ['dense', 'trace', 'always', 'steps', { level: 'full', screen: true }],
+            ['dense', 'trace', 'always', { level: 'full', screen: true }],
           );
         });
         const tl = timelineOf(settingsWithSources().settings);
@@ -438,9 +438,9 @@ test('timeline: one setting, a word or its parts; each density fills the parts a
       delete process.env.PLAYBLOCKS_RUN_TESTS;
       // A density and one of its parts from the environment join.
       process.env.PLAYBLOCKS_TIMELINE = 'onFailure';
-      process.env.PLAYBLOCKS_TIMELINE_VIEWER = 'off';
+      process.env.PLAYBLOCKS_TIMELINE_BELL = 'heavy';
       const env = timelineOf(settingsWithSources(new Scope('worker', 'w')).settings);
-      assert.deepEqual([env.density, env.viewer, env.diagnosis], ['onFailure', 'off', 'full']);
+      assert.deepEqual([env.density, env.bell, env.diagnosis], ['onFailure', 'heavy', 'full']);
       assert.throws(() => checkSettings({ timeline: 'heavy' }, 'a test'), /light, onFailure or dense/);
     } finally {
       for (const k of Object.keys(process.env)) if (!(k in keep)) delete process.env[k];

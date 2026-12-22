@@ -217,7 +217,7 @@ With `profile({ timeline: 'dense' })` in the test's body and `page.goto` right a
 
 ### Phase 5a, one stored tree
 
-- (1) `items` and `copy` let into a frame, and markup without refs let in, each fail `frames.test.ts`. (2) With `keep page` on and off the page's counts of its own calls are the same (none), and the server is asked the same: each picture once, the style sheet twice (the second is DevTools' style agent, as the judgment call says). The launch folder holds `frames/` and `assets/`; the project gets `frozen/` only from a Frozen Page check. (3) `frames.page` draws a kept page and asks the server for nothing; `frozen.accept` takes the page a failed check saw. `src/workbench/picture.e2e.ts` passes; the Run view was not opened. (4) `diagnosis.md` names its frame and how to draw it; there is no `copy.html`. (5) Nothing.
+- (1) `items` and `copy` let into a frame, and markup without refs let in, each fail `frames.test.ts`. (2) With `keep page` on and off the page's counts of its own calls are the same (none), and the server is asked the same: each picture once, the style sheet twice (the second is DevTools' style agent, as the judgment call says). The launch folder holds `frames/` and `assets/`; the project gets `frozen/` only from a Frozen Page check. (3) `frames.page` draws a kept page and asks the server for nothing; `frozen.accept` takes the page a failed check saw. `picture.e2e.ts` passes; the Run view was not opened. (4) `diagnosis.md` names its frame and how to draw it; there is no `copy.html`. (5) Nothing.
 
 ### Phase 4a, the one pixel source
 

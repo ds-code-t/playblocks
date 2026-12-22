@@ -23,8 +23,9 @@ import {
   readFrame,
   saveFrame,
   savedFrame,
+  lineOf,
+  Snapshot,
   type SNode,
-  type Snapshot,
   type SnapshotFile,
 } from '../snapshot/index.ts';
 import YAML from 'yaml';
@@ -39,13 +40,20 @@ import {
 } from '../registry/index.ts';
 import { readingEnd, type ReadingNode, readThing } from '../backbone/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
-import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
+import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedFlows, parseSpec, quote, type SpecModel, stepLists } from './spec.ts';
 import { blockCatalog, styleDictionary, windowValues } from './tables.ts';
 import {
   blocksDir,
   flowFiles,
+  contextIn,
   frozenStore,
+  likelyAct,
+  likenessStep,
+  nameElement,
+  optionsStep,
+  pickedNode,
+  stepSaying,
   flowTestsFile,
   loadActorFiles,
   loadSelectorFiles,
@@ -71,7 +79,7 @@ import {
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { builtInReserved, checkTemplate, hasReference, templateForms } from '../template/index.ts';
 import { categoryNames, guessPlural, typeDefinition } from '../element-types/index.ts';
-import { RESULTS_DIR, type RunRecord } from '../records/index.ts';
+import { momentsOf, readLog, RESULTS_DIR, type RunRecord } from '../records/index.ts';
 
 type Blocks = SpecModel['blocks'];
 const eachStep = (bs: Blocks, fn: (b: Extract<Blocks[number], { kind: 'step' }>) => void) => {
@@ -790,14 +798,11 @@ const runsAttachment = defineOp({
   },
 });
 
-/**
- * The flipbook block's data: a run's timeline, frame by frame,
- * with the marks (changes, what appeared, input) and the pointer, for the Workbench player.
- */
 const runsFlip = defineOp({
   name: 'runs.flip',
   group: 'records',
-  summary: "A run's timeline for the flipbook: its frames (step pictures), marks and the pointer's path",
+  summary:
+    "A run's moments, worked out from its log: its steps, pictures, kept pages, what happened between them and the pointer's path, all on one clock",
   tags: SPEC_READ,
   params: {
     launch: { type: 'string', required: true },
@@ -805,13 +810,10 @@ const runsFlip = defineOp({
   },
   run(i: { launch: string; dir: string }, ctx) {
     const results = process.env.PLAYBLOCKS_RESULTS_DIR ?? join(ctx.cwd, RESULTS_DIR);
-    const p = resolve(results, i.launch, i.dir, 'flip.json');
-    if (!isInside(results, p) || !existsSync(p))
-      throw new PbError('E_NOT_FOUND', 'no pictures were kept for this run', {
-        possibleCause:
-          'this may be because step pictures are on by default; a run with timeline.keepPictures off keeps none',
-      });
-    return JSON.parse(readFileSync(p, 'utf8'));
+    const p = resolve(results, i.launch, i.dir);
+    if (!isInside(results, p) || !existsSync(join(p, 'log.jsonl')))
+      throw new PbError('E_NOT_FOUND', `no run ${i.launch}/${i.dir} in the run records`);
+    return momentsOf(readLog(p));
   },
 });
 
@@ -1031,52 +1033,6 @@ function drawn(f: SnapshotFile, id: string, store: string) {
   };
 }
 
-const framesSteps = defineOp({
-  name: 'frames.steps',
-  group: 'snapshots',
-  summary:
-    "The page each page step of each test in a spec acted on, in the spec's latest run (picture mode): each step's frame in the run records",
-  tags: SPEC_READ,
-  params: { file: { type: 'string', required: true, pos: 0 } },
-  async run(i: { file: string }, ctx) {
-    const log = (await runsLog.run({ file: i.file }, ctx)) as {
-      tests: {
-        id: string;
-        title: string;
-        launch: string;
-        frames: {
-          name: string;
-          frame: string;
-          check?: string;
-          sentence?: string;
-          target?: string;
-          url?: string;
-        }[];
-      }[];
-    };
-    return {
-      tests: log.tests
-        .map((t) => ({
-          test: t.id,
-          title: t.title,
-          path: [t.title],
-          launch: t.launch,
-          steps: t.frames
-            .filter((f) => !f.check)
-            .map((f, k) => ({
-              n: k + 1,
-              sentence: f.sentence ?? f.name,
-              phrase: f.name,
-              ...(f.target ? { target: f.target } : {}),
-              url: f.url,
-              frame: f.frame,
-            })),
-        }))
-        .filter((t) => t.steps.length),
-    };
-  },
-});
-
 const framesPage = defineOp({
   name: 'frames.page',
   group: 'snapshots',
@@ -1085,7 +1041,7 @@ const framesPage = defineOp({
   tags: SPEC_READ,
   params: {
     launch: { type: 'string', desc: 'a run (with frame)' },
-    frame: { type: 'string', desc: "the frame's id, from frames.steps or runs.log" },
+    frame: { type: 'string', desc: "the frame's id, from runs.log or runs.flip" },
     check: { type: 'string', desc: 'the name of a Frozen Page check' },
   },
   run(i: { launch?: string; frame?: string; check?: string }, ctx) {
@@ -1106,6 +1062,117 @@ const framesPage = defineOp({
     return drawn(readFrame(file), i.frame, store);
   },
 });
+
+const framesPick = defineOp({
+  name: 'frames.pick',
+  group: 'snapshots',
+  guide: { layer: 'see', rank: 5, next: '`step` with the thing it gives' },
+  summary:
+    'An element of a kept page (by its ref, or the point it is at) as a step names it: the thing that finds it and nothing else there, the step a person would do with it and the check that it is there; inside the contexts given, relative to them',
+  tags: SPEC_READ,
+  params: {
+    launch: { type: 'string', required: true, desc: 'the run' },
+    frame: { type: 'string', required: true, desc: "the page's id, from runs.flip or runs.log" },
+    ref: { type: 'string', desc: 'the element, by its ref on that page' },
+    x: { type: 'number', desc: 'or the point it is at, in the window' },
+    y: { type: 'number' },
+    contexts: {
+      type: 'strings',
+      desc: 'the contexts the step stands in, outermost first: in the "Orders" Table:',
+    },
+    options: {
+      type: 'strings',
+      desc: "for a list: the options it must have (a check of the list's options)",
+    },
+    exactly: { type: 'boolean', desc: 'with options: these and no others, in this order' },
+    'any-case': { type: 'boolean', desc: 'with options: in any letter case' },
+  },
+  run(
+    i: {
+      launch: string;
+      frame: string;
+      ref?: string;
+      x?: number;
+      y?: number;
+      contexts?: string[];
+      options?: string[];
+      exactly?: boolean;
+      'any-case'?: boolean;
+    },
+    ctx,
+  ) {
+    const store = launchStore(ctx.cwd, i.launch);
+    const file = frameFile(store, i.frame);
+    if (!existsSync(file)) throw new PbError('E_NOT_FOUND', 'no such page in the run records');
+    const snap = new Snapshot(readFrame(file));
+    const title = snap.file.meta?.title || '';
+    const box = (n: SNode) => n.box && [n.box.x, n.box.y, n.box.w, n.box.h];
+    const place = contextIn(snap, i.contexts ?? []);
+    if ('problem' in place) return { problem: place.problem };
+    const scope = place.scope && { scope: { text: place.in, box: box(place.scope) } };
+    // The page as a whole: the check that asks for its likeness.
+    const page = likenessStep(title || pathOf(snap.file.meta?.url));
+    const at =
+      i.ref !== undefined
+        ? { ref: i.ref }
+        : i.x !== undefined && i.y !== undefined
+          ? { x: i.x, y: i.y }
+          : undefined;
+    if (!at) return { ...scope, page };
+    const n = pickedNode(snap, at);
+    if (!n) return { ...scope, page, problem: 'nothing is there to pick' };
+    if (place.scope && n !== place.scope && !place.scope.el.contains(n.el))
+      return { ...scope, page, problem: `outside the context: ${place.in}` };
+    const named = nameElement(snap, n, { scope: place.scope });
+    const about = { ref: n.ref, line: lineOf(snap, n), box: box(n) };
+    if (!named.thing)
+      return {
+        ...scope,
+        page,
+        ...about,
+        problem: `nothing names it alone: ${named.tried.length} ways were tried (a type of the project's own would)`,
+        tried: named.tried,
+        find: `css=${cssOf(n.el)}`,
+      };
+    const act = likelyAct(n, named.type);
+    const options = act === 'select' ? optionsOf(n) : [];
+    return {
+      ...scope,
+      page,
+      ...about,
+      thing: named.thing,
+      type: named.type,
+      step: stepSaying(act, named.thing, n.value ?? ''),
+      require: i.options?.length
+        ? optionsStep(named.thing, i.options, !!i.exactly, !!i['any-case'])
+        : stepSaying('require', named.thing),
+      ...(options.length ? { options } : {}),
+    };
+  },
+});
+
+/** What the page says of an element, as a selector a type of the project's own can start from. */
+function cssOf(el: Element): string {
+  const own = (a: string) => el.getAttribute(a);
+  const id = own('id');
+  const classes = (own('class') ?? '').split(/\s+/).filter((c) => /^[A-Za-z][\w-]*$/.test(c));
+  return `${el.tagName.toLowerCase()}${id && /^[A-Za-z][\w-]*$/.test(id) ? `#${id}` : classes.map((c) => `.${c}`).join('')}`;
+}
+
+/** What a list offers, as a person reads it. */
+const optionsOf = (n: SNode): string[] =>
+  Array.from(n.el.querySelectorAll('option, [role="option"]'))
+    .map((o) => (o.textContent ?? '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+
+/** Where an address leads, as a page with no title is called. */
+function pathOf(url = ''): string {
+  try {
+    return new URL(url).pathname || 'page';
+  } catch {
+    return 'page';
+  }
+}
 
 const frozenAccept = defineOp({
   name: 'frozen.accept',
@@ -1600,7 +1667,7 @@ const paletteList = defineOp({
 
 /** An element found in a snapshot, put on the palette (palette.add, and a pick on the page's mirror). */
 async function paletteOf(s: Session, c: Collab, snap: Snapshot, node: SNode) {
-  const sentence = describeAction(snap, node, 'click').sentence;
+  const named = nameElement(snap, node);
   // The live element, by its ref, as an action reaches it (no overlay needs to be open).
   const live = s.driver as {
     handle?: (ref: string) => Promise<import('@playwright/test').ElementHandle<Element>>;
@@ -1621,7 +1688,7 @@ async function paletteOf(s: Session, c: Collab, snap: Snapshot, node: SNode) {
         .catch(() => ({}))
     : {};
   return c.addToPalette({
-    ...(sentence ? { phrase: sentence.replace(/^click /, '') } : {}),
+    ...(named.thing ? { phrase: named.thing, category: named.type } : {}),
     role: node.role,
     name: node.name ?? '',
     attrs,
@@ -1720,16 +1787,11 @@ const wbMirror = defineOp({
         await p.bringToFront();
         return { done: 'front' };
       default: {
-        // pick: the smallest element at the point that has a role or a name.
         const { x, y } = at();
         const snap = await m.snap(s);
-        const inside = (n: SNode) =>
-          !!n.box && x >= n.box.x && y >= n.box.y && x <= n.box.x + n.box.w && y <= n.box.y + n.box.h;
-        const hits = snap.nodes
-          .filter((n) => inside(n) && (n.role || n.name))
-          .sort((a, b) => a.box!.w * a.box!.h - b.box!.w * b.box!.h);
-        if (!hits.length) throw new PbError('E_NOT_FOUND', `nothing to pick at ${x}, ${y}`);
-        return paletteOf(s, collabOf(ctx), snap, hits[0]!);
+        const n = pickedNode(snap, { x, y });
+        if (!n) throw new PbError('E_NOT_FOUND', `nothing to pick at ${x}, ${y}`);
+        return paletteOf(s, collabOf(ctx), snap, n);
       }
     }
   },
@@ -3197,7 +3259,7 @@ export const ops: OpDef[] = [
   launchSet,
   wbStyles,
   pauseValues,
-  framesSteps,
+  framesPick,
   framesPage,
   frozenAccept,
   makeInto,

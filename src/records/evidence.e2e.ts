@@ -11,6 +11,19 @@ import { runTests } from '../config/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { runPointer } from './paths.ts';
 
+/** Every file and folder a failed run's folder holds. */
+const RUN_FILES = [
+  'analysis.json',
+  'attachments',
+  'deep.jsonl.gz',
+  'diagnosis',
+  'log.jsonl',
+  'record.json',
+  'screen.jsonl',
+  'signals.jsonl',
+  'spec.ts',
+];
+
 const SPEC = (broken: boolean) => `import { pb, profile, test } from 'playblocks';
 test('checkout pays by card', async ({ page }) => {
   profile({ timeline: { logDepth: 'deep', keepDeep: 'onFailure' }, signals: { 'client-4xx': 'off' }, signalScan: { budgetMs: 3000 }, visual: { bigChange: 0.5 } });
@@ -56,9 +69,22 @@ test('logs, pictures, signals, analysis and the search tools over a real run', a
   // Pictures: PNG, stored once per launch by their bytes. The second click changed only a little (a
   // focus ring): a tiny change gets a tiny share with its box, never "unchanged"; only the same
   // bytes are "no change".
-  const shots = log.filter((e) => e.k === 'shot');
+  const all = log.filter((e) => e.k === 'shot');
+  const shots = all.filter((e) => !e.msg.startsWith('failed: '));
   assert.ok(shots.length >= 2);
-  assert.ok(readdirSync(join(last, 'shots')).every((f) => f.endsWith('.png')));
+  assert.ok(
+    shots.every((e) => existsSync(join(last, 'shots', `${e.ref[0].slice(4)}.png`))),
+    JSON.stringify(shots),
+  );
+  // The picture at the failure is one of the run's too, and each says its size.
+  assert.deepEqual(
+    all.slice(shots.length).map((e) => e.msg),
+    ['failed: the page at the failure'],
+  );
+  assert.ok(
+    all.every((e) => e.d?.w > 0 && e.d?.h > 0),
+    JSON.stringify(all),
+  );
   assert.ok(
     shots.slice(1).some((e) => e.d?.same || (e.d?.chg > 0 && e.d?.chg < 0.01 && e.d?.boxes?.length)),
     JSON.stringify({ files: record.files, shots, dir: readdirSync(join(last, 'shots')) }),
@@ -68,8 +94,10 @@ test('logs, pictures, signals, analysis and the search tools over a real run', a
     shots.every((e) => e.d?.same || typeof e.d?.ph === 'string'),
     JSON.stringify(shots),
   );
-  // The flipbook manifest and the summary with the first sign and the baseline.
-  assert.ok(JSON.parse(readFileSync(join(runDir, 'flip.json'), 'utf8')).frames.length >= 1);
+  // A run's folder holds the record and what it was made from, and no view of them: a view is worked
+  // out when it is looked at.
+  assert.deepEqual(readdirSync(runDir).sort(), RUN_FILES);
+  // The summary with the first sign and the baseline.
   assert.match(record.summary.line, /^FAIL at step \d+\/\d+ \(e\d+\)/);
   assert.equal(record.summary.first?.[0]?.sig, 'something-went-wrong', JSON.stringify(record.summary));
   assert.match(record.summary.baseline ?? '', /vs last pass/);

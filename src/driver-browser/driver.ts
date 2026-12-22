@@ -127,6 +127,10 @@ function frameMarkup(html: string): string {
     .replace(/<\/body>(?![\s\S]*<\/body>)/, '</pb-body>');
 }
 
+/** How a snapshot's picture is taken: every pixel where the run keeps it as one of its pictures, else small. */
+const pictureAs = (recipe: Recipe) =>
+  recipe.picture === 'png' ? ({ type: 'png' } as const) : ({ type: 'jpeg', quality: 70 } as const);
+
 export class BrowserDriver implements Driver {
   readonly kind = 'browser' as const;
   readonly page: Page;
@@ -417,7 +421,7 @@ export class BrowserDriver implements Driver {
     this.#document = shown;
     if (recipe.picture) {
       const t = performance.now();
-      screenshot = await shot(page, { scale: 'css', type: 'jpeg', quality: 70, timeout: 3000 })
+      screenshot = await shot(page, { scale: 'css', ...pictureAs(recipe), timeout: 3000 })
         .then(pictureUrl)
         .catch(() => undefined);
       picMs = Math.round(performance.now() - t);
@@ -572,7 +576,7 @@ export class BrowserDriver implements Driver {
     let picMs = 0;
     if (recipe.picture) {
       const t = performance.now();
-      screenshot = await shot(page, { scale: 'css', type: 'jpeg', quality: 70, timeout: 3000 })
+      screenshot = await shot(page, { scale: 'css', ...pictureAs(recipe), timeout: 3000 })
         .then(pictureUrl)
         .catch(() => undefined);
       picMs = Math.round(performance.now() - t);

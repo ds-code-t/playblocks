@@ -42,10 +42,10 @@ test('a web app is navigated to; opening it as a desktop app says so', async () 
   await expect(pb('open the "Shop" App')).rejects.toThrow(/web app/);
 });
 
-test('a phrase that fails in an app attaches what the app looked like', async ({}, testInfo) => {
+test('a phrase that fails in an app keeps its window, as a frame and a picture', async ({}, testInfo) => {
   await pb('open the "Notepad" App');
   await expect(pb('click the "Nope" Button')).rejects.toThrow(/Nope/);
   const names = testInfo.attachments.map((a) => a.name);
-  expect(names).toContain('app: Notepad (outline)');
-  expect(names).toContain('app: Notepad');
+  expect(names).toContain('failed: Notepad: the window at the failure');
+  expect(names.some((n) => n.startsWith('frame: '))).toBe(true);
 });
