@@ -87,32 +87,75 @@ test('an element with a role of its own is what that role says, whatever its cla
 
 test('one of a type in another is a second one: only a box round a thing is that thing', (t) => {
   t.after(() => setProfileTypes([]));
-  // By the profile itself, and with its types in a profile that includes it.
-  for (const included of [[], [PACKS.pega, PACKS.mui, PACKS.sap]]) {
-    setProfileTypes(
-      included.flatMap((p) => Object.entries(p.types!).map(([name, def]) => ({ name, def, from: 'it' }))),
-    );
-    nested();
+  t.after(() => {
+    pins = {};
+  });
+  // By the profile itself, and with its types in a profile that includes it, the profile on or pinned off.
+  for (const [included, off] of [[false], [true], [true, true]]) {
+    pins = off ? { pega: 'off', mui: 'off', sap: 'off', kendo: 'off' } : {};
+    // One profile's at a time: two that define one type are for the project to settle.
+    for (const name of ['pega', 'mui', 'sap', 'kendo'] as const) {
+      setProfileTypes(
+        included
+          ? Object.entries(PACKS[name].types!).map(([type, def]) => ({ name: type, def, from: 'it' }))
+          : [],
+      );
+      NESTED[name]!();
+    }
   }
 });
 
-function nested(): void {
-  const pega = frame(`<p data-node-id="a" class="pzX"></p><div class="layout" aria-label="Order" id="out">
-    <div class="layout" aria-label="Lines" id="in">x</div></div>
-    <div class="layout" aria-label="Terms" id="round"><div class="layout-body" aria-label="Terms" data-node-id="b" id="body">y</div></div>`);
-  assert.deepEqual(ids(pega, 'Section'), ['out', 'in', 'round']);
-  const mui =
-    frame(`<div class="MuiDataGrid-root" id="t"><div class="MuiDataGrid-row" id="r1"><div class="MuiDataGrid-cell" id="c">
-    <div class="MuiDataGrid-row" id="r2">Ada</div></div></div></div>`);
-  assert.deepEqual(ids(mui, 'Row'), ['r1', 'r2']);
-  const sap = (inner: string) =>
-    ids(
-      frame(`<p data-sap-ui="x" class="sapUiX"></p><div class="sapMList" id="list">${inner}</div>`),
-      'Table',
+test("each element a project's own rule finds is one, also in another; a rule that guesses says so", () => {
+  const panels = frame(
+    '<div class="panel" id="out"><h2>Orders</h2><div class="panel" id="in">Lines</div></div>',
+  );
+  const toast = frame('<div class="toast" id="round"><b class="toast-body" id="body">Saved</b></div>');
+  try {
+    registerCategory('Section', { css: '.panel' });
+    assert.deepEqual(ids(panels, 'Section'), ['out', 'in']);
+    registerCategory('Section', { query: 'css=.panel', innermost: true });
+    assert.deepEqual(ids(panels, 'Section'), ['in']);
+    // Shipped: a piece of a class finds the parts of a thing too.
+    assert.deepEqual(ids(toast, 'Toast'), ['body']);
+    assert.deepEqual(
+      ids(frame('<div class="card" id="a">Two<div class="card" id="b">One</div></div>'), 'Card'),
+      ['a', 'b'],
     );
-  assert.deepEqual(sap('<ul><li>Ada</li></ul>'), []);
-  assert.deepEqual(sap('<table id="t"><tr><td>Ada</td></tr></table>'), ['t']);
-}
+  } finally {
+    unregisterCategory('Section');
+  }
+});
+
+/** One of a type in another, as each profile's own markup has it. */
+const NESTED: Record<string, () => void> = {
+  pega() {
+    const pega = frame(`<p data-node-id="a" class="pzX"></p><div class="layout" aria-label="Order" id="out">
+      <div class="layout" aria-label="Lines" id="in">x</div></div>
+      <div class="layout" aria-label="Terms" id="round"><div class="layout-body" aria-label="Terms" data-node-id="b" id="body">y</div></div>`);
+    assert.deepEqual(ids(pega, 'Section'), ['out', 'in', 'round']);
+  },
+  mui() {
+    const mui =
+      frame(`<div class="MuiDataGrid-root" id="t"><div class="MuiDataGrid-row" id="r1"><div class="MuiDataGrid-cell" id="c">
+      <div class="MuiDataGrid-row" id="r2">Ada</div></div></div></div>`);
+    assert.deepEqual(ids(mui, 'Row'), ['r1', 'r2']);
+  },
+  sap() {
+    const sap = (inner: string) =>
+      ids(
+        frame(`<p data-sap-ui="x" class="sapUiX"></p><div class="sapMList" id="list">${inner}</div>`),
+        'Table',
+      );
+    assert.deepEqual(sap('<ul><li>Ada</li></ul>'), []);
+    assert.deepEqual(sap('<table id="t"><tr><td>Ada</td></tr></table>'), ['t']);
+  },
+  kendo() {
+    const grid =
+      frame(`<div class="k-grid k-widget" id="grid"><table role="grid" id="own"><tr class="k-master-row"><td>Lima
+      <table id="lines"><tr><td>Ada</td></tr></table></td></tr></table></div>`);
+    assert.deepEqual(ids(grid, 'Table'), ['own', 'lines']);
+  },
+};
 
 /** An element a simple selector names, in what its parent is (`.dx-header-row > td`). */
 function made(css: string): string {

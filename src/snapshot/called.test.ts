@@ -137,6 +137,36 @@ test('cells over several columns and rows, and a grid that numbers its columns, 
   assert.deepEqual(under(grid, 'Age'), ['a1', 'a2']);
 });
 
+test("a table in another's cell keeps its own columns, and titles in a table of their own are over the one with the rows", () => {
+  const at = (tag: string, id: string, x: number, y: number, holds = id) =>
+    `<${tag} id="${id}" data-pb-box="${x},${y},80,20">${holds}</${tag}>`;
+  const inner = `<table><tr>${at('th', 'Item', 80, 20)}${at('th', 'Qty', 160, 20)}</tr><tr>${at('td', 'i0', 80, 40)}${at('td', 'q0', 160, 40)}</tr></table>`;
+  const nested = page(
+    `<table><tr>${at('th', 'Order', 0, 0)}${at('th', 'Lines', 80, 0)}</tr><tr>${at('td', 'o0', 0, 20)}${at('td', 'l0', 80, 20, inner)}</tr></table>`,
+  );
+  assert.deepEqual(ids(nested, 'every "Order" Cell'), ['o0']);
+  assert.deepEqual(ids(nested, 'every "Lines" Cell'), ['l0']);
+  assert.deepEqual(ids(nested, 'every "Item" Cell'), ['i0']);
+  assert.deepEqual(ids(nested, 'every "Qty" Cell'), ['q0']);
+  // The rows scrolled down under the titles, which stay: the first is behind them now.
+  const row = (tag: string, ids: string[], y: number) =>
+    `<tr data-pb-box="0,${y},160,20">${ids.map((id, i) => at(tag, id, i * 80, y)).join('')}</tr>`;
+  const rows = (more = '') =>
+    `<div><table><tbody>${row('td', ['i1', 'q1'], 0)}${row('td', ['i2', 'q2'], 20)}${row('td', ['i3', 'q3'], 40)}</tbody></table></div>${more}`;
+  const head = `<div><table><thead>${row('th', ['Item', 'Qty'], 20)}</thead></table></div>`;
+  const apart = page(`<div>${head}${rows()}</div>`);
+  assert.deepEqual(ids(apart, 'every "Item" Cell'), ['i1', 'i2', 'i3']);
+  assert.deepEqual(ids(apart, 'the 1st "Qty" Cell'), ['q1']);
+  assert.deepEqual(ids(apart, 'every "i2" Cell'), [], 'called by its title, as any cell under one');
+  // Not where another table stands there too, or the columns are not as many.
+  const other = '<table><tr><td>x</td><td>y</td></tr></table>';
+  assert.deepEqual(ids(page(`<div>${head}${rows(other)}</div>`), 'the 1st "Qty" Cell'), []);
+  assert.deepEqual(
+    ids(page(`<div>${head}${rows()}</div>`.replaceAll(/<td id="q.*?<\/td>/g, '')), 'every "Item" Cell'),
+    [],
+  );
+});
+
 test('a Header Row is one that holds a title of a column, not one whose title is its own', () => {
   const rows = (html: string) => ids(page(`<table>${html}</table>`), 'every Header Row');
   const body = '<tr id="b"><th>North</th><td>1</td><td>2</td></tr>';

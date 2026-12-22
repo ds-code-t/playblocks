@@ -73,13 +73,31 @@ export function useGrammar(defs: ProjectDefinitions | undefined): void {
   given = defs;
 }
 
+/** The named profile a check reads a file's steps with, in place of the one the settings in force name. */
+let readingNamed: string | undefined;
+
+/** Run fn reading steps with a named profile's definitions, as a step it is switched on for reads them. */
+export function withNamedProfile<T>(name: string, fn: () => T): T {
+  const was = readingNamed;
+  readingNamed = name;
+  try {
+    return fn();
+  } finally {
+    readingNamed = was;
+  }
+}
+
+/** The levels of the named profile in force, outermost first. */
+const namedNow = (): string[] =>
+  String(readingNamed ?? currentSettings().profile ?? '')
+    .split(/[\\/]/)
+    .filter(Boolean);
+
 /** The profiles in force, outermost first: the project's default profile, then the setting's chain. */
 export function profileChain(): string[] {
   let p: string[] = [];
   try {
-    p = String(currentSettings().profile ?? '')
-      .split(/[\\/]/)
-      .filter(Boolean);
+    p = namedNow();
   } catch {}
   return [...new Set(['default', ...p.map((_, i) => p.slice(0, i + 1).join('/'))])];
 }
@@ -93,12 +111,8 @@ export function profilesInForce(): string[] {
   let p: string[] = [];
   let blocks = readingWith;
   try {
-    // Asked at each comparison, so the settings are joined once for both.
-    const now = currentSettings();
-    p = String(now.profile ?? '')
-      .split(/[\\/]/)
-      .filter(Boolean);
-    blocks ??= now.grammar as ProjectDefinitions[] | undefined;
+    p = namedNow();
+    blocks ??= currentSettings().grammar as ProjectDefinitions[] | undefined;
   } catch {}
   return [
     ...activeBranch(),
@@ -250,36 +264,48 @@ const kindSaid = (id: string): string => kinds().find((k) => k.id === id)?.said 
 const namedBy = (layers: DefinitionLayer[], subjects: readonly string[]): HeldDefinition[] =>
   innermost(layers).filter((h) => subjects.some((s) => sameKey(s, h.key)));
 
-/** What a command reads a project's grammar with: the chain of the profile named or in force, and one definition to try on top. */
-async function asked(cwd: string, whose: { profile?: string; try?: string }) {
+/**
+ * What a command reads a project's grammar with: the chain of the profile named or in force, its element
+ * types in force while `make` puts it together, and one definition to try on top.
+ */
+async function asked<T>(
+  cwd: string,
+  whose: { profile?: string; try?: string },
+  make: (chain: string[], held: DefinitionLayer[], under: <R>(f: () => R) => R) => T,
+): Promise<T> {
   if (whose.profile) needProfile(cwd, whose.profile);
   const { loadSelectorFiles } = await later(() => import('./session.ts'));
+  const { underProfile } = await later(() => import('./profiles.ts'));
   await loadSelectorFiles(cwd);
   const path = whose.try && (isAbsolute(whose.try) ? whose.try : join(cwd, whose.try));
-  return {
-    chain: whose.profile ? chainTo(cwd, whose.profile) : profileChain(),
-    tried: path ? triedDefinition(path, whose.try!) : undefined,
-  };
+  const tried = path ? triedDefinition(path, whose.try!) : undefined;
+  const chain = whose.profile ? chainTo(cwd, whose.profile) : profileChain();
+  const last = chain.at(-1);
+  const under = <R>(f: () => R): R =>
+    last === undefined || last === ROOT_PROFILE ? f() : underProfile(cwd, last, f);
+  return under(() => make(chain, layersOf(cwd, chain, tried), under));
 }
 
 // The backbone's commands read a project's own definitions through this (the one in force, `--profile`, `--try`).
 onProjectGrammar({
-  async layers(cwd, whose) {
-    const { chain, tried } = await asked(cwd, whose);
-    // A type of PlayBlocks' that the project calls by more names is given again with them.
-    const called = DEFINITIONS.words.flatMap((w) => {
-      const more = w.kind === 'type' && !w.fixed ? otherNames(new Set()).get(w.key) : undefined;
-      return more ? [{ ...w, aliases: [...(w.aliases ?? []), ...more] }] : [];
-    });
-    const words = [...called, ...projectTypeWords(new Set(), chain).map(({ carries: _c, ...w }) => w)];
-    const types: ProjectDefinitions = words.length ? { remove: called.map((w) => w.key), words } : {};
-    const { defs } = withProject(DEFINITIONS, types);
-    return [types, grammarOf(layersOf(cwd, chain, tried), defs)];
-  },
-  async engine(cwd, whose) {
-    const { chain, tried } = await asked(cwd, whose);
-    return engineOver(cwd, chain, layersOf(cwd, chain, tried), []);
-  },
+  layers: (cwd, whose) =>
+    asked(cwd, whose, (chain, held) => {
+      // A type of PlayBlocks' that the project calls by more names is given again with them.
+      const called = DEFINITIONS.words.flatMap((w) => {
+        const more = w.kind === 'type' && !w.fixed ? otherNames(new Set()).get(w.key) : undefined;
+        return more ? [{ ...w, aliases: [...(w.aliases ?? []), ...more] }] : [];
+      });
+      const words = [...called, ...projectTypeWords(new Set(), chain).map(({ carries: _c, ...w }) => w)];
+      const types: ProjectDefinitions = words.length ? { remove: called.map((w) => w.key), words } : {};
+      const { defs } = withProject(DEFINITIONS, types);
+      return [types, grammarOf(held, defs)];
+    }),
+  engine: (cwd, whose) =>
+    asked(cwd, whose, (chain, held, under) => {
+      const e = engineOver(cwd, chain, held, []);
+      // What a word means is asked as a line is read, when the profile's types are in force no more.
+      return { ...e, meansNothing: (word) => under(() => e.meansNothing?.(word)) };
+    }),
 });
 
 function triedDefinition(path: string, file: string) {

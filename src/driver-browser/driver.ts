@@ -345,63 +345,85 @@ export class BrowserDriver implements Driver {
       void cdp.send('DOM.disable').catch(() => {});
     }
     // Out-of-process frames: their own DevTools session, the same reader, each laid in at its
-    // <iframe>. All are asked at once.
+    // <iframe>, which stands in the tree of the process around it: read from the outside in, those
+    // of one process at once.
     const others: Laid[] = [];
     const frames: NestedFrame[] = [...top.frames];
     this.#frames = new Map([['', main]]);
-    const read = async (frame: Frame) => {
-      const fcdp = await outside(frame);
-      if (!fcdp) return undefined; // Same process: already in the reply.
-      try {
-        const at = await ownerOf(frame);
-        const owner =
-          at.cdp === cdp ? top.outOfProcess.find((o) => backendOf(o.ref) === at.backend) : undefined;
-        if (!owner) return undefined;
-        const replied = captureDomSnapshot(fcdp);
-        const froot = domRoot(fcdp);
-        const [reply, focused, fields, framed] = await Promise.all([
-          replied,
-          focusedNode(fcdp, replied, recipe.closedRoots, froot),
-          fieldsTold(fcdp, replied, recipe.closedRoots, froot),
-          replied.then((r) => framesTold(fcdp, r)),
-        ]);
-        return { frame, owner, reply, focused, fields, framed };
-      } catch {
-        // A frame that navigated or closed during capture is skipped.
-        return undefined;
-      } finally {
-        void fcdp.send('DOM.disable').catch(() => {});
-      }
+    const apart = await Promise.all(
+      page
+        .frames()
+        .filter((f) => f !== main && !f.isDetached())
+        .map(async (frame) => {
+          const own = await outside(frame);
+          // Same process: already in the reply of the process around it.
+          const at = own && (await ownerOf(frame).catch(() => undefined));
+          return own && at ? { frame, own, at } : undefined;
+        }),
+    );
+    /** A frame read with every frame in it. */
+    interface Read {
+      frame: Frame;
+      prefix: string;
+      owner: DomTree['outOfProcess'][number];
+      tree: DomTree;
+      reply: DsReply;
+      inner: Read[];
+    }
+    const readIn = async (around: CDPSession, process: string, tree: DomTree): Promise<Read[]> => {
+      const read = await Promise.all(
+        apart.map(async (f) => {
+          const owner =
+            f?.at.cdp === around
+              ? tree.outOfProcess.find((o) => backendOf(o.ref) === f.at.backend)
+              : undefined;
+          if (!f || !owner) return undefined;
+          const { frame, own } = f;
+          const prefix = framePrefix(process, f.at.backend);
+          try {
+            const replied = captureDomSnapshot(own);
+            const root = domRoot(own);
+            const [reply, focused, fields, framed] = await Promise.all([
+              replied,
+              focusedNode(own, replied, recipe.closedRoots, root),
+              fieldsTold(own, replied, recipe.closedRoots, root),
+              replied.then((r) => framesTold(own, r)),
+            ]);
+            const sub = readDomTree(reply, {
+              maxHits: 500,
+              closedRoots: recipe.closedRoots,
+              viewport: { width: owner.inner.w, height: owner.inner.h },
+              px: scale,
+              focused,
+              fields,
+              framed,
+              prefix,
+              offset: { x: owner.inner.x, y: owner.inner.y },
+            });
+            return { frame, prefix, owner, tree: sub, reply, inner: await readIn(own, prefix, sub) };
+          } catch {
+            // A frame that navigated or closed during capture is skipped, and so is one whose reply cannot be read.
+            return undefined;
+          } finally {
+            void own.send('DOM.disable').catch(() => {});
+          }
+        }),
+      );
+      return read.filter((r) => r !== undefined);
     };
-    const nested = page.frames().filter((f) => f !== main && !f.isDetached());
-    for (const got of await Promise.all(nested.map(read))) {
-      if (!got) continue;
-      const { frame, owner, reply, focused, fields, framed } = got;
-      try {
-        // Its prefix is made from its <iframe> element, in the top page's process.
-        const prefix = framePrefix('', backendOf(owner.ref)!);
-        const sub = readDomTree(reply, {
-          maxHits: 500,
-          closedRoots: recipe.closedRoots,
-          viewport: { width: owner.inner.w, height: owner.inner.h },
-          px: scale,
-          focused,
-          fields,
-          framed,
-          prefix,
-          offset: { x: owner.inner.x, y: owner.inner.y },
-        });
-        for (const ref of sub.refs) refs.add(ref);
+    const layIn = (read: Read[]): void => {
+      for (const { frame, prefix, owner, tree, reply, inner } of read) {
+        for (const ref of tree.refs) refs.add(ref);
         this.#frames.set(prefix, frame);
-        others.push({ tree: sub, owner: owner.ref, reply, px: scale, within: windowBox(owner.box) });
+        others.push({ tree, owner: owner.ref, reply, px: scale, within: windowBox(owner.box) });
         frames.push(
           { prefix, ref: owner.ref, offset: { x: owner.inner.x, y: owner.inner.y }, scale: 1 },
-          ...sub.frames,
+          ...tree.frames,
         );
-      } catch {
-        // A reply that cannot be read leaves its frame out.
+        layIn(inner);
       }
-    }
+    };
+    layIn(await readIn(cdp, '', top));
     this.#refs = refs;
     this.#through = undefined;
     this.#document = shown;

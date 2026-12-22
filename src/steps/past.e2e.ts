@@ -33,6 +33,7 @@ const SHOP = `<!doctype html><title>Shop</title><style>
 <button onclick="setTimeout(() => veil.classList.add('on'), 50); setTimeout(() => veil.classList.remove('on'), 2500)">Veil</button>
 <p id="shout">sold out</p><button onclick="shout.remove()">Restock</button>
 <button onclick="location = '/next'">Leave</button>
+<button onclick="location = '/slow'; setTimeout(() => { busy.textContent = 'On the way' }, 200)">Go on</button>
 <x-bar id="bar"></x-bar><x-card id="card"><span id="light">In the light</span></x-card>
 <button onclick="bar.tell('Copied')">Copy</button><button onclick="light.remove()">Dim</button>
 <iframe title="Bank" srcdoc="<p id=b>Card needed</p><button onclick='b.remove()'>Give</button>" width="300" height="80"></iframe>
@@ -65,7 +66,11 @@ const DESK = `<!doctype html><meta charset="utf-8"><title>Desk</title><style>
 .flash { opacity: 0; animation: flash 1s 1 } .never { opacity: 0 } #pop { margin: 0 }
 #chat { height: 0; overflow: hidden }
 .help .tip { display: none } .help:hover .tip { display: inline }
+@keyframes away { from, to { opacity: 0 } } .last { animation: away 600ms 1 }
+.small { display: none } @media (max-width: 700px) { .small { display: block } }
 </style>
+<p class="small">Small screen</p>
+<button onclick="const d = document.createElement('p'); d.className = 'last'; d.textContent = 'At last'; document.body.append(d); setTimeout(() => d.style.display = 'none', 1000)">Last</button>
 <button onclick="const d = document.createElement('div'); d.className = 'flash'; d.textContent = 'Keyframed'; document.body.append(d)">Key</button>
 <p id="w" class="never">Animated</p><button onclick="w.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], 600)">Animate</button>
 <div id="lamp"><template shadowrootmode="open"><p style="opacity: 0">Lamp glows</p></template></div>
@@ -91,10 +96,13 @@ const DESK = `<!doctype html><meta charset="utf-8"><title>Desk</title><style>
 const HEAD = `import { expect } from '@playwright/test';
 import { pb, test } from 'playblocks';
 
-const PAGES = ${JSON.stringify({ '/': SHOP, '/desk': DESK, '/next': '<p>Next page</p>' })};
+const PAGES = ${JSON.stringify({ '/': SHOP, '/desk': DESK, '/next': '<p>Next page</p>', '/slow': '<p>Next page</p>' })};
 test.beforeEach(async ({ page }) => {
-  await page.route('https://shop.test/**', (r) =>
-    r.fulfill({ contentType: 'text/html', body: PAGES[new URL(r.request().url()).pathname] }));
+  await page.route('https://shop.test/**', async (r) => {
+    const { pathname } = new URL(r.request().url());
+    if (pathname === '/slow') await new Promise((done) => setTimeout(done, 700));
+    await r.fulfill({ contentType: 'text/html', body: PAGES[pathname] });
+  });
   await page.goto('https://shop.test/');
   await page.waitForTimeout(300);
 });
@@ -177,6 +185,11 @@ test('gone with its page', async ({ page }) => {
   await was('the "Order 350" Cell');
   await was('the "Total 40" Text in the "Cart" Section');
   await was('the "Card needed" Text in the "Bank" Iframe');
+});
+test('said while the next page was on its way', async () => {
+  await press('Go on');
+  await pb('ensure the "Next page" Text is visible');
+  await was('the "On the way" Text');
 });
 test('as its style draws it', async ({ page }) => {
   await press('Restock');
@@ -280,6 +293,16 @@ test('an animation, a popover, a sheet of styles, a panel that opens', async ({ 
     await page.waitForTimeout(1500);
     await was('the "' + text + '" Text');
   }
+  // One shows once its animation is over, one at another size of the window.
+  await press('Last');
+  await page.waitForTimeout(1300);
+  await was('the "At last" Text');
+  await wasNot('the "Small screen" Text');
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width: 600, height });
+  await page.waitForTimeout(300);
+  await page.setViewportSize({ width, height });
+  await was('the "Small screen" Text');
   await wasNot('the "A hint" Text');
   await pb('hover over the "Help" Text');
   await page.waitForTimeout(100);

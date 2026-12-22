@@ -118,6 +118,16 @@ const drawn = (el: Element): { before: string; after: string; name: string } => 
   name: el.getAttribute('data-pb-glyph-name') ?? '',
 });
 
+/** What stands in a line of words as a part of it: a link or a mark, with nothing in it but words. */
+const PIECE =
+  ':is(a, abbr, b, code, em, i, mark, small, span, strong, sub, sup, u):not(:has(input, select, textarea, button))';
+
+/** The texts in a part of the page, in its order. */
+function* textsIn(n: Node): Generator<Text> {
+  if (n.nodeType === 3) yield n as Text;
+  else for (const c of n.childNodes) yield* textsIn(c);
+}
+
 /** Find elements of a type by the quoted words, words first. */
 export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
   const route: string[] = [];
@@ -209,6 +219,29 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     how: string;
     texts: Text[];
   }
+  /** The words beside fields of the type that stand in several pieces of one line: texts, links and marks one after the other. */
+  function* runsBeside(
+    root: Document | ShadowRoot | Element,
+  ): Generator<{ el: Element; words: string; texts: Text[] }> {
+    const seen = new Set<Element>();
+    for (const c of allOfType(root))
+      for (let el = parentOf(c), up = 0; el && up < 3 && !seen.has(el); el = parentOf(el), up++) {
+        seen.add(el);
+        let run: Node[] = [];
+        const said = () => {
+          const texts = run.flatMap((n) => [...textsIn(n)]);
+          return { el: el!, words: norm(texts.map((t) => t.data).join('')), texts };
+        };
+        for (const n of [...el.childNodes, undefined]) {
+          if (n && (n.nodeType === 3 || (n.nodeType === 1 && (n as Element).matches(PIECE)))) {
+            run.push(n);
+            continue;
+          }
+          if (run.length > 1) yield said();
+          run = [];
+        }
+      }
+  }
   const hitsFor = (): Hit[] => {
     const out = new Map<Element, Hit>();
     const labels = new Map<Element, Hit>();
@@ -251,6 +284,13 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
             if (!drawn) continue;
           }
           add(el, 'whole text');
+        }
+    // A field's words cut in pieces by a link or a mark among them ("I agree to the" + "Terms").
+    if (!out.size && q.routes.includes('shared box'))
+      for (const run of roots.flatMap((r) => [...runsBeside(r)]))
+        if (same(run.words) || same(calledBy(run.words))) {
+          if (!q.human || !env.inked || run.texts.every(env.inked))
+            add(run.el, 'words in pieces', run.texts[0]);
         }
     // Words drawn by::before or::after: a label from attr(), a unit, a badge count, an
     // icon's alt text; read with the element's own text in drawn order.
@@ -347,10 +387,10 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     }
     return false;
   };
-  const under = columns(env.box);
+  const { under, tableUnder, headed: underTitle } = columns(env.box);
   const underHeader = (h: Element): Element[] => {
     if (!B(h)) return [];
-    const t = tableOf(h);
+    const t = tableUnder(h);
     const inColumn = (e: Element) => under(h, e);
     const typedIn = allOfType(t).filter(inColumn);
     if (typedIn.length) return typedIn;
@@ -366,10 +406,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     return leafCells(t).filter(inColumn);
   };
   /** Whether a cell sits under a column header of its table: it is then called by the header. */
-  const headed = (c: Element): boolean =>
-    [...tableOf(c).querySelectorAll('th, [role=columnheader]')].some(
-      (h) => env.roleOf(h) === 'columnheader' && under(h, c),
-    );
+  const headed = (c: Element): boolean => underTitle(c, (h) => env.roleOf(h) === 'columnheader');
   const valueBeside = (label: Element): [Element | undefined, string] => {
     const lb = B(label);
     if (!lb) return [undefined, ''];
@@ -745,9 +782,12 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       const tag = by === 'text' || by === 'whole text' ? '' : ` (by ${by})`;
       if (has('on it') || has('on it without a header')) {
         const on = typed(h);
+        // Words of a table in it are that table's, a column's title among them.
+        const table = has('on it') ? null : h.closest(TABLE);
+        const inOther = !!on && !!table && on !== table && contains(on, table);
         // Under a column header the element is called by the header, never by its own words.
-        if (on && !has('on it') && headed(on)) continue;
-        if (on) {
+        if (on && !inOther && !has('on it') && headed(on)) continue;
+        if (on && !inOther) {
           push(on, `on it${tag}`);
           continue;
         }

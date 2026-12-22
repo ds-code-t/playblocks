@@ -241,6 +241,24 @@ const LAYOUTS: Record<string, [string, Record<string, string>]> = {
       'the "First name" Textbox': 'first',
     },
   ],
+  'words cut in pieces by a link or a mark': [
+    `<div><input type="checkbox" id="terms"> I agree to the <a href="#t">Terms</a> and the <b>Rules</b></div>
+     <div><input type="checkbox" id="news"> Send me news</div><div>Your <i>full</i> name: <input id="full"></div>`,
+    {
+      'the "I agree to the Terms and the Rules" Checkbox': 'terms',
+      'the "I agree to the" Checkbox': 'terms',
+      'the "Send me news" Checkbox': 'news',
+      'the "Your full name" Textbox': 'full',
+    },
+  ],
+  'a page of words with one field in its foot': [
+    `<main>${Array.from({ length: 9 }, (_, i) => `<p>Paragraph ${i + 1}</p>`).join('')}<p>Your mail</p><small>We send no more than one a week</small><br><input id="mail"></main>`,
+    {
+      'the "Your mail" Textbox': 'mail',
+      'the "Paragraph 8" Textbox': 'none',
+      'the "Paragraph 1" Textbox': 'none',
+    },
+  ],
   'a card and its picture': [
     `<div style="display: flex"><div><input type="radio" id="basic"><div style="height: 300px"></div><p>Basic</p><p>5 a month</p></div>
      <div><input type="radio" id="pro"><div style="height: 300px"></div><p>Pro</p><p>9 a month</p></div></div>`,

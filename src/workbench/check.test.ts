@@ -269,6 +269,60 @@ test("another name of a project's own Row or Dropdown reads as the type, tags an
   );
 });
 
+test("check, grammar.lookup and grammar.read know a named profile's own types where it is switched on", async (t) => {
+  const cwd = tempDir(t, 'pb-namedtypes-');
+  const cli = async (...a: string[]) => main(a, { out: () => {}, cwd, env: {} });
+  writeFileSync(join(cwd, 'package.json'), '{"name":"x"}');
+  mkdirSync(join(cwd, 'profiles', 'Shop'), { recursive: true });
+  writeFileSync(
+    join(cwd, 'profiles', 'Shop', 'profile.ts'),
+    "import { profile } from 'playblocks';\nexport default profile({});\n",
+  );
+  writeFileSync(
+    join(cwd, 'profiles', 'Shop', 'shop.selectors.yaml'),
+    [
+      'categories:',
+      '  Dropdown: { css: .pick, aliases: [Chooser], tags: [choosable] }',
+      '  Promo Card: { css: .promo, tags: [draggable] }',
+      '',
+    ].join('\n'),
+  );
+  const line = 'select "A" from the "Size" Chooser';
+  writeFileSync(
+    join(cwd, 'a.spec.ts'),
+    [
+      "import { test, pb, profile } from 'playblocks';",
+      "test('shop', async () => {",
+      "  profile('Shop');",
+      `  await pb('${line}');`,
+      `  await pb('drag the 1st Promo Card to the "Size" Chooser');`,
+      `  await pb('select "A" from the 1st Promo Card');`,
+      '});',
+      "test('none', async () => {",
+      `  await pb('${line}');`,
+      `  await pb('${line}', { profile: 'Shop' });`,
+      '});',
+      "test('lost', async () => {",
+      "  profile('Shpo');",
+      `  await pb('${line}');`,
+      '});',
+      '',
+    ].join('\n'),
+  );
+  const problems = (await cli('check')).items as { line: number; problem: string }[];
+  assert.deepEqual(
+    problems.map((p) => p.line),
+    [6, 9, 14],
+  );
+  assert.match(problems[0]!.problem, /"select" needs the tag choosable, which the Promo Card type/);
+  assert.match(problems[2]!.problem, /no profile "Shpo"/);
+  const said = async (...a: string[]) => JSON.stringify((await cli(...a)).items);
+  assert.match(await said('grammar.lookup', 'Chooser', '--profile', 'Shop'), /"key":"Dropdown"/);
+  assert.match(await said('grammar.lookup', 'Chooser'), /"found":0/);
+  for (const read of [line, 'click the 1st Promo Card'])
+    assert.match(await said('grammar.read', read, '--profile', 'Shop'), /^\[\{"ok":true/, read);
+});
+
 test('check tells each mistake of a definition once, whatever steps the project has, and those no step waits on', async (t) => {
   const cwd = tempDir(t, 'pb-defs-');
   const put = (file: string, text: string) => {

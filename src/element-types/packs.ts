@@ -328,12 +328,14 @@ export const PACKS: Record<string, PlatformPack> = {
 /** A platform's markup for a type, as it counts: an element with a role of its own is what that says. */
 export const markup = (css: string): string => `:is(${css}):not([role])`;
 
-/** The shipped type with a platform's markup joined to what it finds. */
-function withMarkup(type: string, css: string): Partial<Category> {
+/** The shipped type with a platform's markup joined to what it finds: what is one, and what stands round one. */
+function withMarkup(type: string, one?: string, round?: string): Partial<Category> {
+  const css = [one, round].filter((x) => x !== undefined).join(', ');
   const { roles: _roles, css: _css, ...parts } = CATALOG[type];
   return {
     ...parts,
     query: `(${categoryQuery(CATALOG[type])}) OR (css=${markup(css)})`,
+    ...(round ? { round: markup(round) } : {}),
     // What its roles say of it, which a query does not.
     ...(holdsValue(CATALOG[type]) ? { value: parts.value ?? 'field' } : {}),
   };
@@ -341,12 +343,7 @@ function withMarkup(type: string, css: string): Partial<Category> {
 for (const p of Object.values(PACKS)) {
   const types = new Set([...Object.keys(p.marks ?? {}), ...Object.keys(p.boxes ?? {})]);
   if (types.size)
-    p.types = Object.fromEntries(
-      [...types].map((t) => [
-        t,
-        withMarkup(t, [p.marks?.[t], p.boxes?.[t]].filter((css) => css !== undefined).join(', ')),
-      ]),
-    );
+    p.types = Object.fromEntries([...types].map((t) => [t, withMarkup(t, p.marks?.[t], p.boxes?.[t])]));
 }
 
 /** How often each marker of each built-in profile stands somewhere, by the profile and the marker. */

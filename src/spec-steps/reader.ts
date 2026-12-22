@@ -11,6 +11,8 @@ const HOLDERS: Record<string, 'step' | 'test'> = { pb: 'step', 'pb.test': 'test'
 const CHECK_OPTION = 'check';
 /** The call that sets a profile for the statements after it, and the option that sets one on a block. */
 const PROFILE = 'profile';
+/** The hook that runs in each test's own scope, so what it sets holds for the test. */
+const BEFORE_EACH = new Set(['test.beforeEach', 'beforeEach']);
 
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const HOLDER_HEAD = new RegExp(`^(?:${Object.keys(HOLDERS).map(escaped).join('|')})\\s*\\(`);
@@ -41,6 +43,8 @@ export interface StepCall {
   body?: { start: number; end: number };
   /** The grammar the blocks around it give, outermost first (a block's own profile, a profile set earlier in a body). */
   grammar: Record<string, unknown>[];
+  /** The named profile in force around it, where the file switches one on (`profile('Pega')`, `{ profile: 'Pega' }`). */
+  profile?: string;
   /** The call is written inside a string of the file (read only when asked for): its place is the string's. */
   quoted?: true;
 }
@@ -152,25 +156,50 @@ function calleeName(n: Node): string | undefined {
   return undefined;
 }
 
-/** The grammar a call's own profile gives: `profile: { grammar: { ... } }` in an options object among its arguments. */
-function ownGrammar(call: Node): Record<string, unknown> | undefined {
+/** What the blocks around a step give it: the grammar of their own profiles, and the named profile switched on. */
+type Around = Pick<StepCall, 'grammar' | 'profile'>;
+
+/** What a profile gives the steps under it: a name switches one on, a map may give a grammar. */
+function under(around: Around, profile: unknown): Around {
+  if (typeof profile === 'string') return { ...around, profile };
+  if (!isObject(profile)) return around;
+  const { grammar, profile: named } = profile;
+  return {
+    ...around,
+    ...(typeof named === 'string' ? { profile: named } : {}),
+    ...(isObject(grammar) ? { grammar: [...around.grammar, grammar] } : {}),
+  };
+}
+
+/** The profile a call sets for what is in it: `profile` in an options object among its arguments. */
+function ownProfile(call: Node): unknown {
   for (const a of call.arguments as Node[]) {
     if (a.type !== 'ObjectExpression') continue;
     const profile = plainValues(a)?.[PROFILE];
-    if (isObject(profile) && isObject(profile.grammar)) return profile.grammar;
+    if (profile !== undefined) return profile;
   }
   return undefined;
 }
 
-/** The grammar a statement sets for the ones after it in its body: `profile({ grammar: { ... } })`. */
-function statedGrammar(stmt: Node): Record<string, unknown> | undefined {
-  if (stmt.type !== 'ExpressionStatement') return undefined;
-  let e = stmt.expression as Node;
-  if (e.type === 'AwaitExpression') e = e.argument as Node;
+/** The profile a call of `profile` sets for the statements after it: `profile('Pega')`, `profile({ grammar: { ... } })`. */
+function statedBy(e: Node): unknown {
+  if (e.type === 'AwaitExpression') return statedBy(e.argument as Node);
   if (e.type !== 'CallExpression' || calleeName(e) !== PROFILE) return undefined;
   const args = e.arguments as Node[];
   const v = args.length === 1 ? dataOf(args[0]) : NOT_DATA;
-  return isObject(v) && isObject(v.grammar) ? v.grammar : undefined;
+  return v === NOT_DATA ? undefined : v;
+}
+const statedProfile = (stmt: Node): unknown =>
+  stmt.type === 'ExpressionStatement' ? statedBy(stmt.expression as Node) : undefined;
+
+/** The profiles a hook sets for each test beside it: `test.beforeEach(() => { profile('Pega'); })`. */
+function hookedProfiles(stmt: Node): unknown[] {
+  const e = stmt.type === 'ExpressionStatement' ? (stmt.expression as Node) : undefined;
+  if (e?.type !== 'CallExpression' || !BEFORE_EACH.has(calleeName(e) ?? '')) return [];
+  const body = (e.arguments as Node[]).at(-1)?.body as Node | undefined;
+  if (!body) return [];
+  const stated = body.type === 'BlockStatement' ? (body.body as Node[]).map(statedProfile) : [statedBy(body)];
+  return stated.filter((v) => v !== undefined);
 }
 
 const PARSER = {
@@ -202,12 +231,7 @@ export function stepCalls(text: string, opts: Options = {}): StepCall[] {
   const out: StepCall[] = [];
   const lineOf = (n: Node) => n.loc.start.line;
 
-  const sentenceAt = (
-    how: StepCall['how'],
-    holder: Node,
-    at: Node,
-    grammar: Record<string, unknown>[],
-  ): StepCall | undefined => {
+  const sentenceAt = (how: StepCall['how'], holder: Node, at: Node, around: Around): StepCall | undefined => {
     const w = written(at);
     if (w.sentence === undefined && !w.pieces && how === 'check') return undefined;
     return {
@@ -219,16 +243,16 @@ export function stepCalls(text: string, opts: Options = {}): StepCall[] {
       end: holder.end,
       text: { start: at.start, end: at.end },
       args: 0,
-      grammar,
+      ...around,
     };
   };
 
-  const call = (n: Node, grammar: Record<string, unknown>[]) => {
+  const call = (n: Node, around: Around) => {
     const name = calleeName(n);
     const how = name !== undefined && Object.hasOwn(HOLDERS, name) ? HOLDERS[name] : undefined;
     const args = n.arguments as Node[];
     if (!how || !args.length) return;
-    const step = sentenceAt(how, n, args[0], grammar)!;
+    const step = sentenceAt(how, n, args[0], around)!;
     step.args = args.length;
     const o = args[1];
     if (o?.type === 'ObjectExpression') {
@@ -245,12 +269,12 @@ export function stepCalls(text: string, opts: Options = {}): StepCall[] {
         const k = p.key as Node | undefined;
         if (p.type !== 'ObjectProperty' || p.computed || k?.type !== 'Identifier' || k.name !== CHECK_OPTION)
           continue;
-        const check = sentenceAt('check', p.value as Node, p.value as Node, grammar);
+        const check = sentenceAt('check', p.value as Node, p.value as Node, around);
         if (check) out.push(check);
       }
   };
 
-  const quoted = (n: Node, grammar: Record<string, unknown>[]) => {
+  const quoted = (n: Node, around: Around) => {
     // The string's own text; what a template works out stays as it is written (`${name}`).
     const holes = n.type === 'TemplateLiteral' ? (n.expressions as Node[]) : [];
     const inner =
@@ -264,33 +288,34 @@ export function stepCalls(text: string, opts: Options = {}): StepCall[] {
     for (const c of stepCalls(inner, { quoted: true })) {
       const { options: _o, body: _b, ...rest } = c;
       out.push({
+        ...around,
         ...rest,
         line: lineOf(n) + c.line - 1,
         start: n.start,
         end: n.end,
         text: { start: n.start, end: n.end },
-        grammar: [...grammar, ...c.grammar],
+        grammar: [...around.grammar, ...c.grammar],
         quoted: true,
       });
     }
   };
 
-  const visit = (n: Node, grammar: Record<string, unknown>[]) => {
-    let inner = grammar;
+  const visit = (n: Node, around: Around) => {
+    let inner = around;
     if (n.type === 'CallExpression') {
-      const own = ownGrammar(n);
-      if (own) inner = [...grammar, own];
+      inner = under(around, ownProfile(n));
       call(n, inner);
     } else if (opts.quoted && (n.type === 'StringLiteral' || n.type === 'TemplateLiteral')) {
-      quoted(n, grammar);
+      quoted(n, around);
     }
     // A body's statements in order: a profile set by one holds for the ones after it.
     const statements = n.type === 'Program' || n.type === 'BlockStatement' ? (n.body as Node[]) : undefined;
     if (statements) {
+      for (const p of statements.flatMap(hookedProfiles)) inner = under(inner, p);
       for (const s of statements) {
-        const g = statedGrammar(s);
-        if (g) inner = [...inner, g];
-        else visit(s, inner);
+        const stated = statedProfile(s);
+        if (stated === undefined) visit(s, inner);
+        else inner = under(inner, stated);
       }
       return;
     }
@@ -301,7 +326,7 @@ export function stepCalls(text: string, opts: Options = {}): StepCall[] {
       } else if (isNode(v)) visit(v, inner);
     }
   };
-  visit(program, []);
+  visit(program, { grammar: [] });
   return out.sort((a, b) => a.start - b.start || a.text.start - b.text.start);
 }
 

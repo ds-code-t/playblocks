@@ -1,8 +1,9 @@
 // Which column of a table a thing stands in, and under which title. A table that tells its cells says it
 // itself: by a cell's place in its row, the cells before it that take several columns or rows counted, or
 // by the number a grid gives its columns. So a column that stays where it is while the others scroll away
-// under it keeps what is its own, and so do the rows that went behind a head that stays. Only a list with
-// no cells to ask is told by where its words are drawn.
+// under it keeps what is its own, and so do the rows that went behind a head that stays. Titles in a table
+// of their own, which stays while the one with the rows scrolls (Ant Design, Kendo), are that one's. Only a
+// list with no cells to ask is told by where its words are drawn.
 
 export const TABLE = 'table, [role=table], [role=grid], [role=treegrid]';
 export const ROW = 'tr, [role=row]';
@@ -24,6 +25,10 @@ export function tableOf(h: Element): Element {
   }
   return a;
 }
+
+const TITLES = 'th, [role=columnheader]';
+/** How far up from a table of titles alone the table of its rows is looked for. */
+const APART = 4;
 
 /** Where a cell stands: its row, and its columns, `from` one to before another. */
 interface Place {
@@ -81,6 +86,31 @@ function placesIn(table: Element): Map<Element, Place> {
   return places;
 }
 
+/**
+ * The table with the rows of one that holds titles alone: the one other table beside it, after it, with as
+ * many columns and no titles of its own; undefined for every other table.
+ */
+function rowsOf(titles: Element, placesOf: (table: Element) => Map<Element, Place>): Element | undefined {
+  const across = (table: Element) => Math.max(0, ...[...placesOf(table).values()].map((p) => p.to));
+  const own = [...placesOf(titles).keys()];
+  if (!own.length || !own.every((c) => c.matches(TITLES))) return undefined;
+  for (let a = parentOf(titles), up = 0; a && up < APART; a = parentOf(a), up++) {
+    const [first, rows, ...more] = beside(a);
+    if (!rows) continue;
+    return first === titles && !more.length && !rows.querySelector(TITLES) && across(rows) === across(titles)
+      ? rows
+      : undefined;
+  }
+  return undefined;
+}
+
+/** The tables in an element, in the order of the page, but those in a cell of another there. */
+const beside = (a: Element): Element[] =>
+  [...a.querySelectorAll(TABLE)].filter((t) => {
+    const cell = t.parentElement?.closest(CELL);
+    return !cell || !a.contains(cell);
+  });
+
 interface Drawn {
   left: number;
   top: number;
@@ -91,9 +121,20 @@ interface Drawn {
 /** What stands under a column's title, asked of many elements of a page: each table is read once. */
 export function columns(box: (e: Element) => Drawn | undefined) {
   const tables = new Map<Element, Map<Element, Place>>();
-  const placeIn = (table: Element, e: Element): Place | undefined => {
+  const placesOf = (table: Element): Map<Element, Place> => {
     let places = tables.get(table);
     if (!places) tables.set(table, (places = placesIn(table)));
+    return places;
+  };
+  const apart = new Map<Element, Element | undefined>();
+  /** The table whose columns a title is one of: its own, or the one with the rows where the titles stand apart. */
+  const tableUnder = (title: Element): Element => {
+    const table = title.matches(TABLE) ? title : tableOf(title);
+    if (!apart.has(table)) apart.set(table, table.matches(TABLE) ? rowsOf(table, placesOf) : undefined);
+    return apart.get(table) ?? table;
+  };
+  const placeIn = (table: Element, e: Element): Place | undefined => {
+    const places = placesOf(table);
     for (let x: Element | null = e; x && x !== table; x = x.parentElement)
       if (places.has(x)) return places.get(x);
     return undefined;
@@ -102,19 +143,40 @@ export function columns(box: (e: Element) => Drawn | undefined) {
   const told = (title: Element, e: Element): boolean | undefined => {
     const table = title.closest(TABLE);
     const t = table && placeIn(table, title);
-    const c = table && placeIn(table, e);
+    const rows = table && tableUnder(title);
+    const c = rows && placeIn(rows, e);
     if (!t || !c || t.by !== c.by) return undefined;
+    // A cell of a table in one of its cells is that table's.
+    if (e.matches(CELL) && !placesOf(rows).has(e)) return false;
     // A cell over two columns stands under both, one over more under the title in its middle.
     const middle = (c.from + c.to - 1) / 2;
-    return c.row > t.row && middle >= t.from - 0.5 && middle <= t.to - 0.5;
+    return (rows !== table || c.row > t.row) && middle >= t.from - 0.5 && middle <= t.to - 0.5;
   };
   const drawnUnder = (title: Drawn, e: Drawn): boolean => {
     const middle = e.left + e.width / 2;
     return middle >= title.left - 2 && middle <= title.right + 2 && e.top >= title.top - 2;
   };
   /** Whether an element that is drawn stands in the column of a title, under it. */
-  return (title: Element, e: Element): boolean => {
+  const under = (title: Element, e: Element): boolean => {
     const [t, b] = [box(title), box(e)];
     return !!t && !!b && !title.contains(e) && !e.contains(title) && (told(title, e) ?? drawnUnder(t, b));
   };
+  const heads = new Map<Element, Element[]>();
+  /** The titles over a table's columns: its own, and those of one of titles alone that stands over it. */
+  const titlesOver = (table: Element): Element[] => {
+    let titles = heads.get(table);
+    if (titles) return titles;
+    titles = [...table.querySelectorAll(TITLES)];
+    for (let a = parentOf(table), up = 0; !titles.length && table.matches(TABLE) && a && up < APART; up++) {
+      const over = beside(a).find((t) => t !== table && tableUnder(t) === table);
+      if (over) titles = [...over.querySelectorAll(TITLES)];
+      a = parentOf(a);
+    }
+    heads.set(table, titles);
+    return titles;
+  };
+  /** Whether a cell stands under a column's title. */
+  const headed = (cell: Element, isTitle: (e: Element) => boolean): boolean =>
+    titlesOver(tableOf(cell)).some((h) => isTitle(h) && under(h, cell));
+  return { under, tableUnder, headed };
 }

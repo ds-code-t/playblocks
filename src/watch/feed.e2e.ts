@@ -453,6 +453,37 @@ test('a page that shows a typed secret long after its last letter is seen to rep
   );
 });
 
+test('what shows once its animation is over, or at another size of the window, is in the log', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(`<style>
+      @keyframes away { from, to { opacity: 0 } } .last { animation: away .3s }
+      .small { display: none } @media (max-width: 700px) { .small { display: block } }
+    </style><h1>Desk</h1><p class="small">Small screen</p>`);
+  const feed = feedOf(page);
+  await feed.keep('log');
+  await page.waitForTimeout(200);
+  const from = Date.now();
+  await page.evaluate(async () => {
+    const p = document.createElement('p');
+    p.className = 'last';
+    p.textContent = 'At last';
+    document.body.append(p);
+    await new Promise((r) => setTimeout(r, 600));
+    p.remove();
+  });
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width: 600, height });
+  await page.waitForTimeout(200);
+  await page.setViewportSize({ width, height });
+  const texts = (await feed.changes(from)).map((e) => e.text);
+  assert.deepEqual([texts.includes('At last'), texts.includes('Small screen')], [true, true], String(texts));
+});
+
 test('what fades in, and what a frame that fades in tells, is in the log though nothing asked meanwhile', async (t) => {
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({

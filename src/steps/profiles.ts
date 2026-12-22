@@ -47,6 +47,7 @@ import {
 } from '../driver/index.ts';
 import { setProfileServices } from '../calls/index.ts';
 import { loadBlocksIn } from './blocks.ts';
+import { withNamedProfile } from './core.ts';
 import { checkType, type RefusedType } from './tags.ts';
 import {
   chainTo,
@@ -340,6 +341,10 @@ export function underProfile<T>(
     putInForce(before === ROOT_PROFILE ? '' : before, cwd);
   }
 }
+
+/** Read steps as a step does that a named profile is switched on for: its element types and its words in force. */
+export const readUnder = <T>(cwd: string, name: string | undefined, read: () => T): T =>
+  name === undefined ? read() : underProfile(cwd, name, () => withNamedProfile(name, read));
 
 /** An element type's definition, beside its own parts how it stands to the one above. */
 interface Standing {

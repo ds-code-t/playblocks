@@ -4,7 +4,10 @@ import { keptShort } from '../registry/index.ts';
 import { IdBook } from './ids.ts';
 import { ATTR } from './model.ts';
 
-export const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
+/** Signs of no width that only say where a line may break, or keep an empty line its height: nobody reads them. */
+const UNSEEN = /[\u200b\u2060\ufeff]/g;
+export const norm = (s: string | null | undefined): string =>
+  (s ?? '').replace(UNSEEN, '').replace(/\s+/g, ' ').trim();
 
 export const INPUT_ROLES: Record<string, string> = {
   text: 'textbox',
@@ -157,6 +160,8 @@ const opensList = (el: Element) => el.hasAttribute('list') || el.getAttribute('a
 
 export function roleOf(el: Element): string {
   const explicit = el.getAttribute('role')?.trim().split(/\s+/)[0];
+  // A drop-down that says so of its text box and of what is drawn round it is the text box (Vuetify).
+  if (explicit === 'combobox' && el.querySelector('[role="combobox"]')) return 'generic';
   if (explicit) return explicit;
   const tag = el.tagName.toLowerCase();
   if (tag === 'a' || tag === 'area') return el.hasAttribute('href') ? 'link' : 'generic';

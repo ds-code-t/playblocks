@@ -93,6 +93,7 @@ export const CATALOG: Record<string, Category> = {
   // A close relative: found as a Checkbox is (the built-in reference),
   // or as a switch or a pressed button.
   toggle: {
+    innermost: true,
     tags: ['settable', 'checkable', 'pressable'],
     about: 'A control that is on or off: a checkbox, a switch or a pressed button.',
     example: 'ensure the "Dark mode" Toggle is checked',
@@ -110,6 +111,7 @@ export const CATALOG: Record<string, Category> = {
     value: 'checked',
   },
   expander: {
+    innermost: true,
     tags: ['expandable'],
     about: 'A control that opens or closes a part of the page, often an arrow.',
     example: 'click the "Details" Expander',
@@ -185,6 +187,7 @@ export const CATALOG: Record<string, Category> = {
     routes: CONTROL,
   },
   'file upload': {
+    innermost: true,
     tags: ['attachable', 'settable'],
     about: 'A place that takes a file: a file input or a drop zone.',
     example: 'attach "report.pdf" to the File Upload',
@@ -284,6 +287,7 @@ export const CATALOG: Record<string, Category> = {
   // Whatever is chosen inside its context: the picked option, the chosen radio, the selected
   // rows or items, the open tab; a multi-select gives several.
   selection: {
+    innermost: true,
     tags: ['momentary'],
     about: 'The options chosen now, in any list.',
     example: 'ensure the Selection contains "Large"',
@@ -296,6 +300,7 @@ export const CATALOG: Record<string, Category> = {
   // A dropdown's chosen value, called by the dropdown: the picked option of a native or ARIA list, or
   // the field of a combobox that shows its value itself.
   'dropdown selection': {
+    innermost: true,
     tags: ['momentary'],
     about: 'The option chosen now in a dropdown.',
     example: 'ensure the "Colour" Dropdown Selection is "Blue"',
@@ -409,6 +414,7 @@ export const CATALOG: Record<string, Category> = {
     of: { 'column header': 'builtin:header' },
   },
   'header filter': {
+    innermost: true,
     tags: ['typeable', 'settable'],
     about: 'A filter box or choice inside a column header.',
     example: 'enter "Ada" into the "Name" Header Filter',
@@ -418,6 +424,7 @@ export const CATALOG: Record<string, Category> = {
     routes: ['in the header', 'column band'],
   },
   'sort control': {
+    innermost: true,
     about: 'What sorts a table by a column.',
     example: 'click the "Price" Sort Control',
     roles: [],
@@ -425,6 +432,7 @@ export const CATALOG: Record<string, Category> = {
     routes: ['in the header', 'column band'],
   },
   pagination: {
+    innermost: true,
     about: 'The page numbers and next and previous controls of a long list.',
     example: 'click the "Next" Link in the Pagination',
     roles: [],
@@ -489,6 +497,7 @@ export const CATALOG: Record<string, Category> = {
     routes: LINKED_NAME,
   },
   'expandable section': {
+    innermost: true,
     tags: ['expandable'],
     about: 'A part of the page that opens and closes under its header, as in an accordion.',
     example: 'expand the "FAQ" Expandable Section',
@@ -498,6 +507,7 @@ export const CATALOG: Record<string, Category> = {
     routes: LINKED_NAME,
   },
   'expandable header': {
+    innermost: true,
     tags: ['expandable'],
     about: 'The header that opens and closes an expandable section.',
     example: 'click the "Returns" Expandable Header',
@@ -598,6 +608,7 @@ export const CATALOG: Record<string, Category> = {
   // ---- 5. Messages and status ----
   // Error, Warning and Info: ordinary element types; PlayBlocks' looks are their default.
   error: {
+    innermost: true,
     about: 'An error message, such as one under a field that is wrong.',
     example: 'ensure the Error near the "Email" Textbox contains "required"',
     roles: [],
@@ -607,6 +618,7 @@ export const CATALOG: Record<string, Category> = {
     severity: 'error',
   },
   warning: {
+    innermost: true,
     about: 'A warning message.',
     example: 'ensure the Warning contains "expires soon"',
     roles: [],
@@ -616,6 +628,7 @@ export const CATALOG: Record<string, Category> = {
     severity: 'warning',
   },
   info: {
+    innermost: true,
     about: 'A hint or an information message.',
     example: 'ensure the Info below the "Password" Textbox contains "8 characters"',
     roles: [],
@@ -625,6 +638,7 @@ export const CATALOG: Record<string, Category> = {
     severity: 'info',
   },
   'error banner': {
+    innermost: true,
     tags: ['dismissible'],
     about: 'A message across the page that says something failed.',
     example: 'ensure the Error Banner contains "Payment declined"',
@@ -635,6 +649,7 @@ export const CATALOG: Record<string, Category> = {
     severity: 'error',
   },
   'warning banner': {
+    innermost: true,
     tags: ['dismissible'],
     about: 'A message across the page that warns.',
     example: 'ensure the Warning Banner exists',
@@ -645,6 +660,7 @@ export const CATALOG: Record<string, Category> = {
     severity: 'warning',
   },
   'info banner': {
+    innermost: true,
     tags: ['dismissible'],
     about: 'A message across the page that informs.',
     example: 'ensure the Info Banner contains "maintenance"',
@@ -655,6 +671,7 @@ export const CATALOG: Record<string, Category> = {
     severity: 'info',
   },
   'success banner': {
+    innermost: true,
     tags: ['dismissible'],
     about: 'A message across the page that says something worked.',
     example: 'ensure the Success Banner contains "Saved"',
@@ -673,6 +690,7 @@ export const CATALOG: Record<string, Category> = {
     routes: OWN,
   },
   toast: {
+    innermost: true,
     tags: ['dismissible'],
     about: 'A short message that appears for a moment, usually in a corner.',
     example: 'ensure the Toast contains "Copied"',
@@ -690,6 +708,7 @@ export const CATALOG: Record<string, Category> = {
     routes: ['on it', 'linked name'],
   },
   badge: {
+    innermost: true,
     about: 'A small label or count on something, such as a chip or a number on an icon.',
     example: 'ensure the Badge in the "Cart" Button is "3"',
     roles: [],
@@ -700,6 +719,7 @@ export const CATALOG: Record<string, Category> = {
   // Loading's defaults: anything marked busy, progress bars, elements
   // flagged as loading, and class names such as spinner and loading. Looked for anywhere.
   loading: {
+    innermost: true,
     about: 'What the page shows while it is busy: a spinner, a busy mark, a progress bar.',
     example: 'wait for the Loading',
     roles: [],
@@ -727,6 +747,7 @@ export const CATALOG: Record<string, Category> = {
     routes: ['on it', 'icon name', 'attributes'],
   },
   icon: {
+    innermost: true,
     about: 'A small picture that stands for something.',
     example: 'click the "Help" Icon',
     roles: [],
@@ -735,6 +756,7 @@ export const CATALOG: Record<string, Category> = {
     routes: ['on it', 'icon name', 'attributes'],
   },
   'error icon': {
+    innermost: true,
     about: 'An icon that shows an error, such as a red cross.',
     example: 'ensure no Error Icon is displayed',
     roles: [],
@@ -745,6 +767,7 @@ export const CATALOG: Record<string, Category> = {
     look: 'error',
   },
   'warning icon': {
+    innermost: true,
     about: 'An icon that shows a warning, such as a triangle.',
     example: 'ensure the Warning Icon near the "Stock" Text exists',
     roles: [],
@@ -755,6 +778,7 @@ export const CATALOG: Record<string, Category> = {
     look: 'warning',
   },
   'info icon': {
+    innermost: true,
     about: 'An icon that shows information, such as an i in a circle.',
     example: 'hover over the Info Icon',
     roles: [],
@@ -765,6 +789,7 @@ export const CATALOG: Record<string, Category> = {
     look: 'info',
   },
   'success icon': {
+    innermost: true,
     about: 'An icon that shows success, such as a green tick.',
     example: 'ensure the Success Icon is displayed',
     roles: [],
@@ -775,6 +800,7 @@ export const CATALOG: Record<string, Category> = {
     look: 'success',
   },
   'help icon': {
+    innermost: true,
     about: 'An icon that offers help, such as a question mark.',
     example: 'click the Help Icon near the "Tax" Field',
     roles: [],
@@ -784,6 +810,7 @@ export const CATALOG: Record<string, Category> = {
     routes: LOOK,
   },
   avatar: {
+    innermost: true,
     about: "A person's picture or initials.",
     example: 'click the Avatar',
     roles: [],
@@ -1093,6 +1120,7 @@ export const CATALOG: Record<string, Category> = {
     example: 'click the Like Button',
   }),
   'drag handle': lookButton('drag', ['grip'], {
+    innermost: true,
     tags: ['draggable'],
     about: 'The grip that drags an item to a new place.',
     example: 'drag the Drag Handle in the Row containing "Ada" to the 1st Row',

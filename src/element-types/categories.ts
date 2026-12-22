@@ -149,6 +149,17 @@ export interface Category {
   /** Match only by text (any element). */
   textOnly?: boolean;
   /**
+   * Of two its rule finds, one in the other, only the inner one is of the type: for a rule that guesses
+   * by a piece of a class, which finds the parts of a thing and what is round it too (`toast`,
+   * `toast-body`). Without it each element the rule finds is one, also in another of its type.
+   */
+  innermost?: boolean;
+  /**
+   * What is drawn round one of the type, as a CSS selector, and is that same one: the inner one is it,
+   * whichever of the two is found (a grid's frame round its table). Round none, it is one itself.
+   */
+  round?: string;
+  /**
    * A query (AND, OR, NOT, >>, colours, named selectors) that finds this kind of element.
    * Set either query or roles/css, not both; roles and css are shorthand for a simple query.
    */

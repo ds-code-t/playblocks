@@ -10,7 +10,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** How long a list takes to draw its next options after the wheel, and between two looks (ms). */
 const SETTLES = 40;
 const GAP = 100;
-/** A list that goes on for ever (it loads more as it is scrolled) is turned this many times at most. */
+/** One that still says it is shut this long after the press is pressed once more: its last list may have been closing (ms). */
+const AGAIN = 600;
+/** A list that goes on for ever (it loads more as it is scrolled) is turned this many times at most, each way. */
 const TURNS = 200;
 
 type Option = ShownList<unknown>['options'][number];
@@ -26,31 +28,54 @@ export async function chooseIn(
   for (const want of values) await chooseShown(hit, want, s, k.timeout);
 }
 
+/** Numbers by what they count, words by the alphabet. */
+const inOrder = new Intl.Collator(undefined, { numeric: true }).compare;
+
+/** Which way to turn a list first: up where it stands in order and the option comes before those that show; both are tried. */
+function firstWay(want: string, shown: Option[]): 'down' | 'up' {
+  const [a, b] = [shown[0]!.words, shown.at(-1)!.words];
+  return inOrder(a, b) * inOrder(want, a) > 0 ? 'up' : 'down';
+}
+
 async function chooseShown(hit: unknown, want: string, s: Surface, timeout: number): Promise<void> {
   let list = await s.list(hit);
   // Where nothing says whose the options that show are, those that showed before it opened are not its own.
   const others = new Set(list && !list.own && !list.open ? list.options.map((o) => o.ref) : []);
   const its = () => (list?.options ?? []).filter((o) => list!.own || !others.has(o.ref));
   /** The option, held; undefined where it does not show, or was drawn again since the look. */
-  const named = async () => held(its().find((o) => textMatches(o.words, want, undefined, 'equals')));
+  const named = async () => held(its().find((o) => textMatches(o.words, want, undefined, 'equals'))?.hit);
   let option = list?.open === false ? undefined : await named();
-  if (!option && !list?.open) await s.input(hit, { pointer: 'press' });
-  let way: 'down' | 'up' = 'down';
+  const open = async () => s.input((await list?.arrow?.()) ?? hit, { pointer: 'press' });
+  if (!option && !list?.open) await open();
+  let again: number | undefined = Date.now() + AGAIN;
+  let way: 'down' | 'up' | undefined;
+  let other = false;
   let turns = 0;
   for (let end = Date.now() + timeout; !option; ) {
     list = await s.list(hit);
     option = await named();
     if (option) break;
-    const [first] = its();
-    if (first && way === 'down' && !list?.down) way = 'up';
-    const by = first && turns < TURNS ? list?.[way] : undefined;
-    const over = by && (await held(first));
+    const shown = its();
+    if (shown.length) way ??= firstWay(want, shown);
+    // At its end, or turned long enough: the other way, once.
+    if (way && !other && (!list?.[way] || turns >= TURNS)) {
+      other = true;
+      way = way === 'down' ? 'up' : 'down';
+      turns = 0;
+    }
+    const by = way && shown.length && turns < TURNS ? list?.[way] : undefined;
+    const over = by && (await held(list?.over));
     if (over) {
       turns++;
       await s.input(over, { scroll: { dx: 0, dy: way === 'down' ? by : -by } });
       await sleep(SETTLES);
       end = Date.now() + timeout;
       continue;
+    }
+    if (again && list?.open) again = undefined;
+    if (again && list?.open === false && Date.now() >= again) {
+      again = undefined;
+      await open();
     }
     if (Date.now() >= end)
       throw noOption(
@@ -63,9 +88,9 @@ async function chooseShown(hit: unknown, want: string, s: Surface, timeout: numb
 }
 
 /** An option held to act on; undefined where the page drew it again since it was read. */
-async function held(o: Option | undefined): Promise<unknown> {
+async function held(hit: Option['hit'] | undefined): Promise<unknown> {
   try {
-    return await o?.hit();
+    return await hit?.();
   } catch (e) {
     if ((e as PbError).code === 'E_STALE_REF') return undefined;
     throw e;

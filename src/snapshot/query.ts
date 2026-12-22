@@ -27,7 +27,7 @@ import { HOOD_NAME, hoodName } from './hoodname.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
-import { opensOf } from './belongs.ts';
+import { isListOf, opensOf } from './belongs.ts';
 import { nearestFirst, placedBy } from './places.ts';
 import { markedBy, type Pins, platformsOf } from './platforms.ts';
 import { hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
@@ -497,7 +497,8 @@ export function matchDescription(
   const platformCss = [here?.marks[kind], here?.boxes[kind]].filter(Boolean).join(', ');
   /** What the platform's markup adds: the elements it says are of the type, and those round one. */
   const marked = platformCss ? markedBy(snap, platformCss) : undefined;
-  const boxes = here?.boxes[kind] ? markedBy(snap, here.boxes[kind]) : undefined;
+  const round = [here?.boxes[kind], cat?.round && frameCss(cat.round)].filter(Boolean).join(', ');
+  const boxes = round ? markedBy(snap, round) : undefined;
   // A Text is called by the words its styles draw in it too.
   const withDrawn = cat?.textOnly && d.text !== undefined ? drawnInto(snap) : undefined;
   const drawnSo = (n: SNode): boolean =>
@@ -511,7 +512,9 @@ export function matchDescription(
     if (human && !readsHeld && !shownOk(snap, n, d, cat)) return false;
     return d.states.every(has(n));
   });
-  if (!cat?.roles.length && !relative) list = innermost(list, marked);
+  // Words found in a thing stand in all that is round it; what a type's own rule finds is each one of it.
+  const guessed = !(cat?.query || cat?.css) || cat.innermost;
+  if (guessed && !cat?.roles.length && !relative) list = innermost(list, marked);
   // Words first: the type's routes from the quoted words join the set, page order (not where the
   // words are compared with what the element holds).
   if (cat && !readsHeld) {
@@ -584,6 +587,11 @@ export function matchDescription(
     list = [...new Set([...list, ...extra])].sort((a, b) => a.order - b.order);
   }
   if (cat?.wordless) list = list.filter((n) => !hasWords(n.el));
+  // The list a drop-down opens is its own, not one more drop-down.
+  if (cat?.roles.includes('combobox') && list.some((n) => n.role === 'listbox')) {
+    const boxes = snap.nodes.filter((n) => n.role === 'combobox' && n.level !== 'hidden');
+    list = list.filter((n) => n.role !== 'listbox' || !boxes.some((o) => isListOf(n, o)));
+  }
   // A Section is found by its label too, unless the project defines it.
   if (d.text !== undefined && kind === 'section' && !hasProjectCategory('section'))
     for (const n of sectionsByLabel(snap, d, pool)) if (!list.includes(n)) list.push(n);

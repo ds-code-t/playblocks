@@ -9,6 +9,8 @@ import { checkItReach, handsDownSubject, type StepNode } from './itreach.ts';
 /** One step of a file: its sentence, line, where its call spans, and the steps inside it. */
 interface SpecStep extends StepNode {
   line: number;
+  /** The named profile its file switches on around it. */
+  profile?: string;
   start: number;
   end: number;
   children: SpecStep[];
@@ -24,6 +26,7 @@ export function specSteps(text: string): SpecStep[] {
     const s: SpecStep = {
       sentence: c.sentence ?? '',
       line: c.line,
+      ...(c.profile !== undefined ? { profile: c.profile } : {}),
       start: c.start,
       end: c.end,
       children: [],
@@ -39,13 +42,17 @@ export function specSteps(text: string): SpecStep[] {
 /**
  * The `it` reach rule over a spec file's real nesting: a nested step's `it` with nothing named
  * before it in its own step needs a parent step whose sentence ends with a colon and has a subject.
- * Top-level steps are left to the runner (their `it` follows the steps before them).
+ * Top-level steps are left to the runner (their `it` follows the steps before them). `of`: the steps
+ * the named profile in force reads (undefined: none is switched on).
  */
-export function itReachProblems(text: string): { line: number; problem: string; sentence: string }[] {
+export function itReachProblems(
+  text: string,
+  of?: { profile: string | undefined },
+): { line: number; problem: string; sentence: string }[] {
   const out: { line: number; problem: string; sentence: string }[] = [];
   const roots = specSteps(text);
   for (const r of roots) {
-    if (!r.children.length || !r.sentence) continue;
+    if (!r.children.length || !r.sentence || (of && r.profile !== of.profile)) continue;
     const parentHasSubject = handsDownSubject(r.sentence);
     const children = r.children.filter((c) => c.sentence);
     for (const bad of checkItReach(children, parentHasSubject)) {

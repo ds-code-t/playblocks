@@ -20,6 +20,7 @@ import {
   stateWay,
   thingQuery,
   tickedPartly,
+  wordsDrawn,
 } from '../snapshot/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { inParts } from '../driver-browser/index.ts';
@@ -93,7 +94,7 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
       return (n.text || (field || BARS.has(n.role) ? (holdsNow(snap, n) ?? '') : '')).trim();
     },
     get held() {
-      return chosen ?? (field ? (holdsNow(snap, n) ?? '') : undefined);
+      return chosen ?? (field || n.list ? (holdsNow(snap, n) ?? '') : undefined);
     },
     get value() {
       return holdsNow(snap, n);
@@ -146,12 +147,29 @@ function ownOptions(snap: Snapshot, n: SNode, all: SNode[]): SNode[] | undefined
     opensOf,
   );
   // Open, what shows some of its options; shut, the list itself.
-  for (const there of [showsNow, () => true])
+  const those = (there: (o: SNode) => boolean) => {
     for (const list of lists)
       for (let e = list as Element | null; e && !e.contains(n.el); e = e.parentElement) {
         const here = within(e);
         if (here.some(there)) return drawn(here);
       }
+    return undefined;
+  };
+  return those(showsNow) ?? linesOf(snap, n, lists) ?? those(() => true);
+}
+
+/** Each line of words shown in what an element has open, where the page says of nothing drawn there that it is an option. */
+function linesOf(snap: Snapshot, n: SNode, lists: Element[]): SNode[] | undefined {
+  if (!n.states.includes('expanded')) return undefined;
+  for (const list of lists) {
+    // A list that says it is one and shows has the options that say so.
+    if (list.getAttribute('role') === 'listbox' && (snap.byEl.get(list)?.level ?? 'hidden') !== 'hidden')
+      continue;
+    for (let e: Element | null = list; e && !e.contains(n.el); e = e.parentElement) {
+      const lines = wordsDrawn(snap, e);
+      if (lines.length) return lines;
+    }
+  }
   return undefined;
 }
 
@@ -173,12 +191,27 @@ export function shownList<H>(
   const own = ownOptions(snap, n, all);
   const options = own ?? all;
   const open = n.states.includes('expanded') ? true : n.states.includes('collapsed') ? false : undefined;
+  const inSight = options.filter((o) => o.level === 'visible');
+  const over = inSight[inSight.length >> 1];
+  const arrow = arrowOf(snap, n);
   return {
     ...(open !== undefined ? { open } : {}),
     own: !!own,
     options: options.map((o) => ({ ref: o.ref, words: wordsOf([o])[0]!, hit: () => hit(o) })),
     ...goesOn(snap, n, options[0]),
+    ...(over ? { over: () => hit(over) } : {}),
+    ...(arrow ? { arrow: () => hit(arrow) } : {}),
   };
+}
+
+/** The arrow beside a text box that is typed in, where it says that it opens the list. */
+function arrowOf(snap: Snapshot, n: SNode): SNode | undefined {
+  if (!lookOf(n).states.includes('editable')) return undefined;
+  const arrows = [...(n.el.parentElement?.children ?? [])].filter(
+    (e) => e.getAttribute('aria-haspopup') === 'listbox' && snap.byEl.get(e)?.role === 'button',
+  );
+  const arrow = arrows.length === 1 ? snap.byEl.get(arrows[0]!) : undefined;
+  return arrow?.level === 'visible' ? arrow : undefined;
 }
 
 /** The kinds of input a person does not type in. */
@@ -368,7 +401,18 @@ const READERS: Record<string, (snap: Snapshot, n: SNode, name?: string) => unkno
   error: (snap, n) => markedWords(snap, n, 'error'),
   warning: (snap, n) => markedWords(snap, n, 'warning'),
   info: (snap, n) => markedWords(snap, n, 'info'),
-  options: (snap, n) => wordsOf(optionsOf(snap, n)),
+  options: (snap, n) => {
+    if (n.tag === 'select' || n.role === 'listbox') return wordsOf(optionsOf(snap, n));
+    const own = ownOptions(snap, n, allOf(snap, 'Option'));
+    // A list it names that shows with nothing in it has none.
+    if (own || opensOf(n).some((l) => (snap.byEl.get(l)?.level ?? 'hidden') !== 'hidden'))
+      return wordsOf(own ?? []);
+    throw cannotSay(
+      'options',
+      n,
+      'the page draws none that it says are its own (it may draw them only while the list is open)',
+    );
+  },
   // One nothing sets is none at all: `exists` tells it from an empty one.
   attribute: (snap, n, name) => attributeOf(snap, n, name ?? ''),
 };

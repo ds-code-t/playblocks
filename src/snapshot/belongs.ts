@@ -35,7 +35,7 @@ const WAYS: Record<string, (of: SNode[]) => Stands> = {
   'builtin:label': (of) => (n) => of.some((o) => labelTied(n.el, o.el)),
   'builtin:header': (of) => {
     const boxes = new Map(of.map((o) => [o.el, o.box]));
-    const under = columns((e) => {
+    const { under } = columns((e) => {
       const b = boxes.get(e);
       return b && { left: b.x, top: b.y, right: b.x + b.w, width: b.w };
     });
@@ -82,6 +82,20 @@ export const opensOf = (n: SNode): Element[] =>
     .filter(Boolean)
     .map((id) => byIdFrom(n.el, id))
     .filter((x): x is Element => !!x);
+
+/**
+ * Whether a list is a drop-down's own: one it opens, or one the page calls by the drop-down's own label
+ * (Material UI's names no list while it closes).
+ */
+export const isListOf = (list: SNode, box: SNode): boolean =>
+  opensOf(box).some((o) => o.contains(list.el)) ||
+  (list.el.getAttribute('aria-labelledby') ?? '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .some((id) => {
+      const label = byIdFrom(list.el, id);
+      return !!label && labelTied(label, box.el);
+    });
 
 /**
  * Whether a thing is in any of these (`in`): inside one, or, where the type of the whole says so

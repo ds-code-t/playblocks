@@ -37,6 +37,10 @@ export interface ShownList<H> {
   /** How far the wheel takes it to its next options (CSS pixels), up and down, where it goes on. */
   up?: number;
   down?: number;
+  /** The option the wheel is turned over: in the middle of those in sight, since a list keeps the one under the mouse whole. */
+  over?(): Promise<H>;
+  /** The arrow that opens it, where a press on what it stands beside is there to type in. */
+  arrow?(): Promise<H>;
 }
 
 /** What was read off an element, and for a value which of the ways to tell one it was read by. */

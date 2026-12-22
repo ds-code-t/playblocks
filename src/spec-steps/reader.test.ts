@@ -116,6 +116,39 @@ test('the scope of a step is the grammar the blocks around it give, outermost fi
   );
 });
 
+test('a step knows the named profile its file switches on around it', () => {
+  const text = [
+    `await pb('click the "None" Button');`,
+    `test('t', async () => {`,
+    `  profile('Pega');`,
+    `  await pb('click the "First" Button');`,
+    `  await log('claims', async () => {`,
+    `    await pb('click the "Second" Button');`,
+    `    await pb('click the "Third" Button', { profile: { clickPause: 5 } });`,
+    `  }, { profile: 'Pega/Claims' });`,
+    `  await pb('click the "Fourth" Button', { profile: 'Shop' });`,
+    `  profile({ profile: 'Bank', grammar: {} });`,
+    `  await pb('click the "Fifth" Button');`,
+    `});`,
+    `test.describe('shop', () => {`,
+    `  test('u', async () => {`,
+    `    await pb('click the "Sixth" Button');`,
+    `  });`,
+    `  test.beforeEach(async () => {`,
+    `    profile('Shop');`,
+    `  });`,
+    `});`,
+    `test('v', async () => {`,
+    `  profile(name);`,
+    `  await pb('click the "Last" Button');`,
+    `});`,
+  ].join('\n');
+  assert.deepEqual(
+    stepCalls(text).map((c) => c.profile),
+    [undefined, 'Pega', 'Pega/Claims', 'Pega/Claims', 'Shop', 'Bank', 'Shop', undefined],
+  );
+});
+
 test('text that is not TypeScript gives no step and says where it stops', () => {
   const stops: { line: number; why: string }[] = [];
   assert.deepEqual(

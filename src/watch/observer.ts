@@ -323,6 +323,13 @@ export function feedObserver(
     if (e.target !== document) scrolls++;
   };
   hear(document, 'scroll', scrolled, { passive: true });
+  // One that fades in or out is drawn by the compositor, which moves no counter: a read made meanwhile
+  // holds it half drawn, and is over once it has come or gone.
+  const FADES = ['transitionend', 'animationend', 'transitioncancel', 'animationcancel'];
+  const faded = () => {
+    any++;
+  };
+  for (const type of FADES) hear(document, type, faded, { passive: true });
   hear(document, 'input', (e: Event) => {
     const el = e.composedPath()[0];
     if (!(el instanceof Element)) return;
@@ -378,6 +385,7 @@ export function feedObserver(
       openRoots.push(new WeakRef(r));
       inRoots.observe(r, every);
       r.addEventListener('scroll', scrolled, { capture: true, passive: true });
+      for (const type of FADES) r.addEventListener(type, faded, { capture: true, passive: true });
       found = true;
       stood?.again(el);
     }

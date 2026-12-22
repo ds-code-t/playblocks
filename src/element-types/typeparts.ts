@@ -247,6 +247,22 @@ export const TYPE_PARTS: TypePart[] = [
     on: 'type',
   },
   {
+    id: 'innermost',
+    menu: 'of two its rule finds, one in the other, the inner one alone is it (a guess by a class also finds the parts of a thing)',
+    label: 'of two, one in the other, only the inner one is it',
+    kind: 'flag',
+    key: 'innermost',
+    on: 'type',
+  },
+  {
+    id: 'round',
+    menu: 'what is drawn round one of it is that same one, by a CSS selector (a list drawn round its text box)',
+    label: 'what is drawn round it, and is it:',
+    kind: 'text',
+    key: 'round',
+    on: 'type',
+  },
+  {
     id: 'columnOnly',
     label: 'named only through a column header',
     kind: 'flag',

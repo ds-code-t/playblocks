@@ -3,7 +3,7 @@
 import type * as Linkedom from 'linkedom';
 import { lazyModule, PbError } from '../registry/index.ts';
 import { drawnDate } from './drawndate.ts';
-import { drawnList } from './drawnlist.ts';
+import { drawnList, pressedThrough } from './drawnlist.ts';
 import { faceOf } from './faces.ts';
 import { onlyStyleWords } from './stylewords.ts';
 import { heldRead } from './held.ts';
@@ -1104,7 +1104,7 @@ export class Snapshot {
     for (const n of this.nodes) {
       const list = drawnList(this, n, known);
       if (list) {
-        const { drawn, chosen, prompt, box, press } = list;
+        const { drawn, chosen, prompt, box, press, open } = list;
         n.level = drawn.level;
         n.reveal = drawn.reveal && [...drawn.reveal];
         n.why = drawn.why;
@@ -1114,9 +1114,12 @@ export class Snapshot {
         n.value = chosen;
         n.list = { chosen, ...(prompt ? { prompt } : {}) };
         if (press) n.press = press.ref;
+        if (open !== undefined) n.states.push(open ? 'expanded' : 'collapsed');
         for (const e of [drawn.el, ...drawn.el.querySelectorAll('*')]) this.#chosen.add(e);
         continue;
       }
+      const through = pressedThrough(this, n);
+      if (through) n.press = through.ref;
       const face = faceOf(this, n, known);
       if (!face) continue;
       const { drawn, at, seen = drawn } = face;

@@ -329,6 +329,8 @@ export function besides(env: WordsEnv, types: Types) {
         if (!close || (first ? /f.*w/.test(between) : !ticks)) return false;
       // In a line any words name its field, but those in front of a field of another type.
       if (line) return ticks || first || !met(kids.slice(here), at, undefined, state, ticked).startsWith('f');
+      // A paragraph further up is no label: a hint or two may stand between, no more.
+      if (first && !close && between.replaceAll('f', '').length > 2) return false;
       const own = calledIn(kids[k], c, round);
       if (ticks) {
         if (close) return true;
@@ -422,7 +424,7 @@ export function besides(env: WordsEnv, types: Types) {
   };
 
   // ---- the title of a column ----
-  const under = columns(env.box);
+  const { under, tableUnder } = columns(env.box);
   /**
    * The title cell of a table's column that words stand in: it names what stands under it, and nothing
    * beside the table or in another column. Not one with a field of the type on its own line, as a form
@@ -444,7 +446,9 @@ export function besides(env: WordsEnv, types: Types) {
     const next = titles.filter(
       (e) => first && e.closest(ROW) === first.closest(ROW) && (e === first || under(title, e)),
     );
-    const there = allOfType(table).filter((c) => under(title, c) && !next.some((t) => under(t, c)));
+    const there = allOfType(tableUnder(title)).filter(
+      (c) => under(title, c) && !next.some((t) => under(t, c)),
+    );
     const free = new Set([...there.filter(bare), ...labelledBy(title)]);
     return there.filter((c) => free.has(c));
   };

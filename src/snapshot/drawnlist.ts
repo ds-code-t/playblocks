@@ -1,7 +1,8 @@
 // A drop-down the page draws round a text box (Ant Design, react-select, PrimeReact): the box is a
 // combobox that shows nothing itself, often see-through or out of sight, and what is chosen is words drawn
 // where the box stands. A person sees one drop-down that says what is chosen, so that is what the text
-// box says and where it is pressed. An ordinary combobox, which shows what is typed in it, is none.
+// box says and where it is pressed. An ordinary combobox, which shows what is typed in it, is none. One
+// with no text box (Angular Material) says what is drawn in it, less its prompt and the list it opens.
 import { ICON_MEANINGS, iconNamesOf } from '../element-types/index.ts';
 import { ATTR, type Box, type SNode } from './model.ts';
 import { CONTROLS, type Known, norm } from './roles.ts';
@@ -32,10 +33,16 @@ interface DrawnList {
   box: Box;
   /** Where a press on it goes, where the text box does not take the pointer itself. */
   press?: SNode;
+  /** Whether it is open, where the arrow drawn in it says so and the text box does not. */
+  open?: boolean;
 }
 
 interface Tree {
   byEl: Map<Element, SNode>;
+}
+
+interface Refs {
+  byRef: Map<string, SNode>;
 }
 
 interface Lists {
@@ -72,6 +79,9 @@ function partsIn(tree: Tree, el: Element): Part[] {
   return out;
 }
 
+/** The elements in one whose own words a person reads, in the page's order. */
+export const wordsDrawn = (tree: Tree, el: Element): SNode[] => partsIn(tree, el).map((p) => p.at);
+
 /** The names and the signs of what takes a thing away again. */
 const TAKES_AWAY = ['close', 'remove', 'delete'];
 const signs = new Set(TAKES_AWAY.flatMap((m) => ICON_MEANINGS[m]!.glyphs).filter((g) => !/\w/.test(g)));
@@ -104,17 +114,43 @@ function tagOf(p: Part, control: Element): Element | undefined {
 
 /** What the markup calls the words that ask for a choice, and those that are one. */
 const PROMPT = /placeholder/i;
-const CHOSEN = /(select(ed|ion)|single|chosen)[-_]*(item|value|text|label)/i;
+const CHOSEN = /(select(ed|ion)|single|chosen)[-_]*(item|value|text|label)|has[-_]?value/i;
+/** What it calls words of either kind while they only ask (Element Plus calls both by both names). */
+const FAINT = /transparent/i;
 
-/** Whether a part of a control is called so by its own markup. */
-function isCalled(as: RegExp, p: Part, control: Element): boolean {
-  for (let e: Element | null = p.at.el; e && e !== control; e = e.parentElement)
-    if (as.test(`${e.getAttribute('class') ?? ''} ${e.getAttribute('id') ?? ''}`)) return true;
-  return false;
+/** What a part of a control is called by its own markup, from the element its words stand in outwards. */
+function* callings(p: Part, control: Element): Generator<string> {
+  let e: Element | null = p.at.el;
+  do yield `${e.getAttribute('class') ?? ''} ${e.getAttribute('id') ?? ''}`;
+  while (e !== control && (e = e.parentElement) && e !== control);
+}
+
+const isChosen = (p: Part, control: Element): boolean =>
+  [...callings(p, control)].some((c) => CHOSEN.test(c));
+
+/** Whether a part only asks for a choice: its markup calls it so, and not a choice as well. */
+const asks = (p: Part, control: Element): boolean =>
+  [...callings(p, control)].some((c) => PROMPT.test(c) && (!CHOSEN.test(c) || FAINT.test(c)));
+
+/** What a drop-down with no text box says; undefined where the words in it are all chosen. */
+function saidIn(tree: Tree, n: SNode): DrawnList | undefined {
+  if (!shown(n) || n.value !== undefined || n.tag === 'select' || n.tag.startsWith('pb-')) return undefined;
+  const lists = [...n.el.querySelectorAll('[role="listbox"]')];
+  const parts = partsIn(tree, n.el).filter((p) => !lists.some((l) => l.contains(p.at.el)));
+  const prompts = parts.filter((p) => asks(p, n.el));
+  if (!lists.length && !prompts.length) return undefined;
+  const words = (some: Part[]) => some.map((p) => p.words).join(' ');
+  return {
+    chosen: words(parts.filter((p) => !prompts.includes(p))),
+    ...(prompts.length ? { prompt: words(prompts) } : {}),
+    drawn: n,
+    box: n.box,
+  };
 }
 
 /** What the page draws for a combobox that shows nothing itself; undefined for any other element. */
 export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undefined {
+  if (n.role === 'combobox' && n.tag !== 'input') return saidIn(tree, n);
   const away = n.level === 'hidden';
   if (n.role !== 'combobox' || n.tag !== 'input' || n.el.hasAttribute('list')) return undefined;
   if ((n.value && !away) || n.el.closest('[aria-hidden="true"]')) return undefined;
@@ -123,7 +159,7 @@ export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undef
   const off = n.why === 'visibility hidden' && n.el.hasAttribute('disabled');
   if (away && !off && (n.why === 'display none' || n.why === 'visibility hidden')) return undefined;
   // One a person sees and types in: words drawn over it are a hint, a unit or a count, unless they are
-  // called chosen.
+  // called chosen or have a cross each.
   const typed = !away && !!n.box && n.box.w >= LEAST.w && !n.el.hasAttribute('readonly');
   const labels = [
     n.el.closest('label'),
@@ -134,7 +170,8 @@ export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undef
   const control = (e: Element | null): Shown | undefined => {
     const at = e ? tree.byEl.get(e) : undefined;
     if (!e || !at || at.role === 'form' || labels.some((l) => e.contains(l))) return undefined;
-    const all = e.querySelectorAll('*');
+    // The options of a hidden list of the browser's own beside it are none of its parts.
+    const all = e.querySelectorAll(':not(option)');
     if (all.length > MANY) return undefined;
     for (const x of all) {
       const o = tree.byEl.get(x);
@@ -164,9 +201,9 @@ export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undef
       if (at.box.w >= LEAST.w && at.box.h >= LEAST.h && at.box.h <= ONE_LINE) bare ??= at;
       continue;
     }
-    const prompts = parts.filter((p) => isCalled(PROMPT, p, e!));
+    const prompts = parts.filter((p) => asks(p, e!));
     const said = parts.filter((p) => !prompts.includes(p));
-    if (typed && !said.every((p) => isCalled(CHOSEN, p, e!))) return undefined;
+    if (typed && !said.every((p) => isChosen(p, e!) || tagOf(p, e!))) return undefined;
     const tags = said.map((p) => tagOf(p, e!)).filter((t): t is Element => !!t);
     // Words that stand where the text box does, or beside it with a cross each, or that it holds, are what
     // is chosen; any others are about something else (what the drop-down is for, a hint).
@@ -183,14 +220,27 @@ export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undef
       whole = round;
     }
     return {
-      chosen: said.map((p) => p.words).join(several ? ', ' : ' '),
+      // The page may draw the comma between two itself.
+      chosen: several
+        ? said.map((p) => p.words.replace(/\s*,$/, '')).join(', ')
+        : said.map((p) => p.words).join(' '),
       ...(prompts.length ? { prompt: prompts.map((p) => p.words).join(' ') } : {}),
       drawn: at,
       box: whole.box,
       ...pressed(tree, n, at, parts),
+      ...opened(n, whole),
     };
   }
-  return away && bare ? { chosen: '', drawn: bare, box: bare.box, ...pressed(tree, n, bare, []) } : undefined;
+  return away && bare
+    ? { chosen: '', drawn: bare, box: bare.box, ...pressed(tree, n, bare, []), ...opened(n, bare) }
+    : undefined;
+}
+
+/** Whether a drop-down is open, as the one arrow drawn in it says where the text box says nothing (PrimeReact). */
+function opened(n: SNode, whole: SNode): { open?: boolean } {
+  if (n.el.hasAttribute('aria-expanded')) return {};
+  const arrows = whole.el.querySelectorAll('[aria-haspopup="listbox"][aria-expanded]');
+  return arrows.length === 1 ? { open: arrows[0]!.getAttribute('aria-expanded') === 'true' } : {};
 }
 
 /**
@@ -202,11 +252,23 @@ function pressed(tree: Tree, n: SNode, at: Shown, parts: Part[]): { press?: SNod
   if (b && n.why !== CLIPPED && b.w >= 4 && b.h >= 4 && meet(b, at.box) && hit !== '0') return {};
   const [x, y] = [at.box.x + at.box.w / 2, at.box.y + at.box.h / 2];
   const wordless = [...at.el.querySelectorAll('*')].some((e) => {
+    // What holds the text box is no sign: it opens the list.
+    if (e.contains(n.el)) return false;
     const o = tree.byEl.get(e);
     const words = norm(e.textContent);
     return shown(o) && (!words || signs.has(words)) && holds(o.box, x, y);
   });
   return { press: (wordless && parts[0]?.at) || at };
+}
+
+/**
+ * What holds a combobox's text box and takes the press a style lets through it (Vuetify), where that is one
+ * control's size: a person presses there. Undefined where the box takes it itself.
+ */
+export function pressedThrough(tree: Tree & Refs, n: SNode): SNode | undefined {
+  if (n.role !== 'combobox' || n.tag !== 'input' || !n.taker) return undefined;
+  const at = tree.byRef.get(n.taker);
+  return shown(at) && at.el.contains(n.el) && at.box.h <= ONE_LINE ? at : undefined;
 }
 
 /** How far the wheel takes the list an option is in, each way it goes on: less than what shows of it. */

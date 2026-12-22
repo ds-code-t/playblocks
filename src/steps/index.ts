@@ -90,7 +90,7 @@ export { canvasTextRecorder, recordCanvasText } from './canvastext.ts';
 export { type LedgerEntry, ledgerQuery, ledgerWrite, recordIfFails } from './ledger.ts';
 import './desktopscan.ts';
 export { registerHealthCheck } from './health.ts';
-export { ensureProfile, profileSettings, underProfile } from './profiles.ts';
+export { ensureProfile, profileSettings, readUnder, underProfile } from './profiles.ts';
 // The profiles of a project and what each defines: one definition to a file, read and written in one way.
 export {
   chainTo,

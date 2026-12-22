@@ -94,3 +94,61 @@ test('a frame is read and acted on wherever it goes: empty, to another site and 
     assert.equal(shows.length, 1, `the words are found on ${host}`);
   }
 });
+
+test('frames in frames are read and pressed whichever sites they are of', async (t) => {
+  const server = createServer((req, res) => {
+    res.setHeader('content-type', 'text/html');
+    // `/a/b/c` is the page `a` with `/b/c` in a frame of the site `b` names.
+    const [name, ...rest] = req.url!.slice(1).split('/');
+    const inner = rest.length
+      ? `<iframe src="http://${SITES[rest[0]]}:${port}/${rest.join('/')}" style="margin:7px 0 0 11px;border:1px solid;width:${rest.length * 90 + 160}px;height:${rest.length * 60 + 60}px"></iframe>`
+      : '';
+    res.end(
+      `<body style="margin:5px"><button onclick="this.textContent = 'Done'">In ${name} ${rest.length}</button><br>${inner}`,
+    );
+  });
+  const SITES: Record<string, string> = { shop: '127.0.0.1', pay: 'localhost', bank: 'bank.localhost' };
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const { port } = server.address() as AddressInfo;
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+    args: ['--site-per-process'],
+  });
+  t.after(() => browser.close());
+  for (const path of ['shop/pay/bank', 'shop/pay/shop', 'shop/pay/pay/bank', 'shop/shop/pay/bank/shop/pay']) {
+    const page = await browser.newPage();
+    await page.goto(`http://127.0.0.1:${port}/${path}`);
+    const names = path.split('/').map((site, i, all) => `In ${site} ${all.length - 1 - i}`);
+    let at = page.frameLocator('iframe');
+    const buttons = names.slice(1).map(() => {
+      const button = at.locator('button');
+      at = at.frameLocator('iframe');
+      return button;
+    });
+    await buttons.at(-1)!.waitFor();
+    const driver = new BrowserDriver(page);
+    const snap = new Snapshot(await driver.snapshot());
+    assert.deepEqual(
+      snap.nodes.filter((n) => n.role === 'button').map((n) => n.name),
+      names,
+      path,
+    );
+    const [first, second] = names.map((name) => queryOne(snap, `the "${name}" Button`).box!);
+    const down = second!.y - first!.y;
+    for (const [i, button] of buttons.entries()) {
+      const n = queryOne(snap, `the "${names[i + 1]}" Button`);
+      // Each frame starts 12 pixels in, its body 5 more, and as far down as the one around it.
+      const [x, y] = [first!.x + 17 * (i + 1), first!.y + down * (i + 1)];
+      assert.deepEqual(
+        [n.box!.x, n.box!.y].map(Math.round),
+        [x, y].map(Math.round),
+        `${path}: where ${names[i + 1]} stands`,
+      );
+      await driver.act(n.ref, { pointer: 'press' });
+      assert.equal(await button.textContent(), 'Done', `${path}: ${names[i + 1]} is pressed`);
+    }
+    await page.close();
+  }
+});

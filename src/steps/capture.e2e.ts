@@ -243,6 +243,38 @@ test('a change that comes while the page is being read is in the next read', asy
   assert.deepEqual(missed, []);
 });
 
+test('what fades in while the page is being read is there in the next read', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const filler = Array.from({ length: 300 }, (_, i) => `<div><button>B${i}</button></div>`).join('');
+  await page.setContent(
+    `<style>@keyframes in { from { opacity: 0 } } .in { animation: in 1s steps(1) }</style><div id="at"></div>${filler}`,
+  );
+  newMoment();
+  const { read } = await pageRead(page);
+  const missed: number[] = [];
+  for (let i = 1; i <= 20; i++) {
+    newMoment();
+    // Its last frame, the one that shows it, comes at another moment of the read each time.
+    await page.evaluate(
+      (ms) => {
+        document.getElementById('at')!.innerHTML =
+          `<p class="in" style="animation-duration: ${ms}ms">Saved</p>`;
+      },
+      20 + (i * read.ms) / 20,
+    );
+    await pageRead(page);
+    await page.waitForTimeout(40 + read.ms);
+    const shows = /<p[^>]*class="in"[^>]*>/.exec((await pageRead(page)).read.file().html)?.[0] ?? '';
+    if (!shows || shows.includes('data-pb-opacity="0"')) missed.push(i);
+  }
+  assert.deepEqual(missed, []);
+});
+
 test('a value that comes while the page is being read, typed or set by a script, is in the next read', async (t) => {
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({

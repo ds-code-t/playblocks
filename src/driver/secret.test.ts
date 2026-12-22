@@ -23,6 +23,8 @@ const TABLE: [Record<string, string>, string, boolean][] = [
   [{ autocomplete: 'cc-number' }, '', true],
   [{ autocomplete: 'cc-exp-month' }, '', true],
   [{ autocomplete: 'new-password' }, '', true],
+  [{ autocomplete: 'new-password', role: 'combobox' }, '', false],
+  [{ autocomplete: 'new-password', role: 'combobox', type: 'password' }, '', true],
   [{ name: 'pin' }, '', true],
   [{ 'aria-label': 'Verification code' }, '', true],
   [{ 'aria-label': 'Passcode' }, '', true],

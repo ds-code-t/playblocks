@@ -2,8 +2,8 @@
 // from its live element: the prefix of the frames it is in, then DevTools' backend node id
 // (`n812`, `f812n35`), so the same element has the same ref in every capture while it lives. A
 // frame's prefix is `f` and its <iframe> element's own number, after the prefix of the process that
-// holds the <iframe>; an out-of-process frame's prefix also names its process, whose ids repeat the
-// top page's. The reader in the page numbers its refs there and keeps them there. A capture's refs hold
+// holds the <iframe>; an out-of-process frame's prefix also names its process, whose ids repeat those
+// of the one around it. The reader in the page numbers its refs there and keeps them there. A capture's refs hold
 // in the main frame's document it read (`documentOf`): once the page shows another document, they
 // name nothing.
 //
@@ -135,13 +135,25 @@ export const refFor = (prefix: string, backend: number): string => `${prefix}n${
 export const framePrefix = (process: string, owner: number): string => `${process}f${owner}`;
 
 /**
+ * The prefix of the process that numbers a ref's element: the longest it starts with that is a frame's of
+ * another process ('' for the top page's).
+ */
+function processPrefix(ref: string, outOfProcess: Map<string, Frame>): string {
+  let [prefix, longest] = ['', ''];
+  for (const [step] of ref.matchAll(/f\d+/g)) {
+    prefix += step;
+    if (outOfProcess.has(prefix)) longest = prefix;
+  }
+  return longest;
+}
+
+/**
  * The backend id of the <iframe> whose document a ref's element is in, in the process that numbers
  * them; undefined for an element of the process's own document.
  */
 export function iframeOf(ref: string, outOfProcess: Map<string, Frame>): number | undefined {
-  const owners = [...ref.matchAll(/f(\d+)/g)];
-  if (owners.length && outOfProcess.has(owners[0][0])) owners.shift();
-  const last = owners.at(-1);
+  const own = ref.slice(processPrefix(ref, outOfProcess).length);
+  const last = [...own.matchAll(/f(\d+)/g)].at(-1);
   return last ? Number(last[1]) : undefined;
 }
 
@@ -153,13 +165,13 @@ export function backendOf(ref: string): number | undefined {
 
 /**
  * The frame whose process a ref's backend id belongs to. Backend node ids are numbered per renderer
- * process: a frame from another site runs in its own process and repeats the top page's ids, so its
- * refs start with its own prefix (`f812n35`), which `outOfProcess` maps to it. Any other ref
- * belongs to the top page's process, its same-process frames included.
+ * process: a frame from another site runs in its own process and repeats the ids of the one around it,
+ * so its refs start with its own prefix (`f812n35`, and `f812f40n50` for one in it from yet another
+ * site), which `outOfProcess` maps to it. Any other ref belongs to the top page's process, its
+ * same-process frames included.
  */
 export function processOf(ref: string, outOfProcess: Map<string, Frame>, main: Frame): Frame {
-  const first = /^f\d+/.exec(ref)?.[0];
-  return (first !== undefined ? outOfProcess.get(first) : undefined) ?? main;
+  return outOfProcess.get(processPrefix(ref, outOfProcess)) ?? main;
 }
 
 /**

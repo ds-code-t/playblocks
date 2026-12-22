@@ -18,6 +18,8 @@ interface StoredNode {
   /** The text it shows. */
   text: string;
   value?: string;
+  /** What it says is chosen, where the page draws a drop-down round it or in it. */
+  list?: { chosen: string };
   /** How far a person is from seeing it. */
   level?: string;
   /** What it takes to show it, when it is reachable. */
@@ -142,7 +144,7 @@ export const STATE_TABLE: Record<string, StateRow> = {
   },
   'read-only': { snapshot: (n) => n.states.includes('read-only') },
   // A value is empty or blank too (`valueState` in src/lexicon/evaluate.ts tells it there).
-  empty: { of: ON_BOTH, snapshot: (n) => !n.value && !n.text.trim() },
+  empty: { of: ON_BOTH, snapshot: (n) => !(n.list ? n.list.chosen : n.value || n.text.trim()) },
   filled: { snapshot: (n) => !!n.value || !!n.text.trim() },
   blank: {
     of: ON_BOTH,

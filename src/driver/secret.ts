@@ -130,7 +130,13 @@ export const isSecretField = (el: FieldLike | null | undefined, defs: SecretFiel
       .replace(/\s+/g, ' ');
   return defs.some((d) => {
     if (d.usual === 'password')
-      return attr('type') === 'password' || /\b(current-password|new-password)\b/.test(ac);
+      // Ant Design asks for a new password on its drop-downs to keep the browser from filling them in:
+      // what is chosen from a list is none.
+      return (
+        attr('type') === 'password' ||
+        /\bcurrent-password\b/.test(ac) ||
+        (/\bnew-password\b/.test(ac) && attr('role') !== 'combobox')
+      );
     // The number, the security code and the expiry; not the card's type or the holder's name.
     if (d.usual === 'card') return /\bcc-(number|csc|exp[a-z-]*)\b/.test(ac);
     if (d.usual === 'one-time code') return /\bone-time-code\b/.test(ac);

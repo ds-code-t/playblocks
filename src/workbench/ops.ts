@@ -83,6 +83,7 @@ import {
   needProfile,
   itReachProblems,
   profileFolders,
+  readUnder,
   underProfile,
   stepDefinitions,
   strayDefinitions,
@@ -573,9 +574,9 @@ function checkSpecText(
   const calls = stepCalls(text, {
     unread: (at) => out.push({ line: at.line, problem: `the file is not read as TypeScript: ${at.why}` }),
   });
-  for (const c of calls) {
+  const checkCall = (c: (typeof calls)[number]) => {
     // A sentence put together when the test runs, or a dynamic step, is known only then.
-    if (c.sentence === undefined || c.dynamic) continue;
+    if (c.sentence === undefined || c.dynamic) return;
     const sentence = c.sentence;
     try {
       // Each step is read with the grammar the blocks around it give.
@@ -592,9 +593,21 @@ function checkSpecText(
       if (problem !== told) out.push({ line: c.line, problem, sentence });
     }
     for (const p of checkTemplate(sentence, known)) out.push({ line: c.line, problem: p, sentence });
+  };
+  // The steps of each named profile the file switches on are read together, under it.
+  for (const profile of new Set(calls.map((c) => c.profile))) {
+    const its = calls.filter((c) => c.profile === profile);
+    try {
+      readUnder(cwd ?? process.cwd(), profile, () => {
+        for (const c of its) checkCall(c);
+        // `it` over the file's real nesting: under a subjectless header it is an error.
+        out.push(...itReachProblems(text, { profile }));
+      });
+    } catch (e) {
+      // No profile goes by the name, or it does not load: said once, where it is first switched on.
+      out.push({ line: its[0]!.line, problem: (e as Error).message });
+    }
   }
-  // `it` over the file's real nesting: under a subjectless header it is an error.
-  out.push(...itReachProblems(text));
   return out.sort((a, b) => a.line - b.line);
 }
 
