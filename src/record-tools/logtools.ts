@@ -22,6 +22,7 @@ import {
   openHistory,
   readLog,
   type RunRecord,
+  callsNow,
   failedStep,
   momentAt,
   momentsOf,
@@ -38,6 +39,7 @@ import {
   VISUAL_DEFAULTS,
   listLaunches,
   listRecords,
+  inRun,
   ptrOf,
   RUN_REF,
   resultsDir,
@@ -88,9 +90,10 @@ export function reply(lines: string[], tok: number, next?: string): string[] {
 
 /** "r1a2b/e212" or "e212" with a run: the run and the entry id. */
 function splitRef(ref: string, run?: string): { run: string; id?: number; deep?: boolean } {
-  const m = /^(?:(.+)\/)?([ed])(\d+)$/.exec(ref);
-  if (m) return { run: m[1] ?? run ?? '', id: Number(m[3]), deep: m[2] === 'd' };
-  return { run: ref };
+  const named = inRun(ref);
+  const m = /^([ed])(\d+)$/.exec(named.at ?? ref);
+  if (!m) return { run: ref };
+  return { run: named.at ? named.run : (run ?? ''), id: Number(m[2]), deep: m[1] === 'd' };
 }
 
 const dirOf = (results: string, r: RunRecord) => join(results, r.id);
@@ -178,7 +181,7 @@ const runsSummary = defineOp({
         if (s[k]) lines.push(`  ${k === 'visual' ? 'visual: ' : ''}${s[k]}`);
       if ((s.notChecked as string[])?.length)
         lines.push(`  not checked: ${(s.notChecked as string[]).join(', ')}`);
-      const more = [...looksAtFailure(results, r).slice(0, 1), ...((s.more as string[]) ?? [])];
+      const more = [...looksAtFailure(results, r).slice(0, 1), ...callsNow(r, (s.more as string[]) ?? [])];
       return reply(lines, i.tok, more.slice(0, 4).join(' | '));
     }
     const l = launchOf(results, i.launch);
@@ -458,7 +461,7 @@ interface Found {
 }
 
 /** Where a person read words: in the window, or further on the page. */
-const onScreen = (beyond?: boolean) => (beyond ? 'on the page, out of the window,' : 'on screen');
+const onScreen = (beyond?: boolean) => (beyond ? 'on the page, out of the window' : 'on screen');
 
 function scanRuns(results: string, runs: RunRecord[], q: string, inWhat: string[]): Found[] {
   const m = matcherOf(q);

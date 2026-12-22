@@ -54,12 +54,15 @@ export interface TextItem {
   text: string;
   /** Free label for grouping hits (where the line came from). */
   kind?: string;
+  /** What to know of the words before they are read (`hidden`): said beside the kind. */
+  note?: string;
 }
 
 /** A hit: the pointer, what kind it is, a few words of context, and how many times in a row. */
 interface Hit {
   ptr: string;
   kind: string;
+  note?: string;
   ctx: string;
   n?: number;
 }
@@ -92,11 +95,11 @@ export function searchText(
     kinds[kind] = (kinds[kind] ?? 0) + 1;
     const ctx = context(it.text, got);
     const prev = hits.at(-1);
-    if (prev && prev.ctx === ctx && prev.kind === kind) {
+    if (prev && prev.ctx === ctx && prev.kind === kind && prev.note === it.note) {
       prev.n = (prev.n ?? 1) + 1;
       continue;
     }
-    hits.push({ ptr: it.ptr, kind, ctx });
+    hits.push({ ptr: it.ptr, kind, ...(it.note ? { note: it.note } : {}), ctx });
   }
   return { hits, scanned: items.length, kinds };
 }
@@ -106,6 +109,8 @@ export interface TreeNode {
   ptr: string;
   text?: string;
   attrs?: Record<string, string>;
+  /** What to know of its words before they are read (`hidden`). */
+  note?: string;
   children?: TreeNode[];
 }
 
@@ -116,7 +121,7 @@ export function treeItems(root: TreeNode, under?: string, kind = 'tree'): TextIt
     const here = inside || !under || n.ptr === under;
     if (here) {
       const text = [n.text ?? '', ...Object.values(n.attrs ?? {})].filter(Boolean).join(' | ');
-      if (text) out.push({ ptr: n.ptr, text, kind });
+      if (text) out.push({ ptr: n.ptr, text, kind, ...(n.note ? { note: n.note } : {}) });
     }
     for (const c of n.children ?? []) walk(c, here);
   };
@@ -135,6 +140,7 @@ export interface SeqItem {
   t: number;
   text: string;
   kind?: string;
+  note?: string;
   /** For ranges by id. */
   id?: number;
 }
@@ -157,7 +163,12 @@ export function searchSequence(
   return searchText(
     range(items, r)
       .sort((a, b) => a.t - b.t)
-      .map((x) => ({ ptr: x.ptr, text: x.text, ...(x.kind ? { kind: x.kind } : {}) })),
+      .map(({ ptr, text, kind, note }) => ({
+        ptr,
+        text,
+        ...(kind ? { kind } : {}),
+        ...(note ? { note } : {}),
+      })),
     q,
   );
 }
@@ -372,6 +383,8 @@ export function hitLines(
     total
       ? `${total} hit${total > 1 ? 's' : ''} for ${q} in ${r.scanned} lines (${by})`
       : `no hit for ${q} in ${r.scanned} lines`,
-    ...r.hits.map((h) => `${h.ptr} ${h.kind}${h.n ? ` ×${h.n}` : ''}: …${h.ctx}…`),
+    ...r.hits.map(
+      (h) => `${h.ptr} ${h.kind}${h.note ? `, ${h.note}` : ''}${h.n ? ` ×${h.n}` : ''}: …${h.ctx}…`,
+    ),
   ];
 }

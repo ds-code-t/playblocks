@@ -49,6 +49,8 @@ export {
   listLaunches,
   listRecords,
   pointersOf,
+  callsNow,
+  inRun,
   ptrOf,
   recordDir,
   resultsDir,

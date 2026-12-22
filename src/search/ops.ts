@@ -12,6 +12,7 @@ import {
   shotFile,
   VISUAL_DEFAULTS,
   listLaunches,
+  inRun,
   ptrOf,
   resultsDir,
   runOf,
@@ -19,7 +20,15 @@ import {
 import { reply } from '../record-tools/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { learnStructure, query, type Snapshot } from '../snapshot/index.ts';
-import { everything, itemsIn, pictureImage, scopeOf, snapshotFiles, snapshotOf } from './adapters.ts';
+import {
+  everything,
+  holderOf,
+  itemsIn,
+  pictureImage,
+  scopeOf,
+  snapshotFiles,
+  snapshotOf,
+} from './adapters.ts';
 import { type Box, cropImg, hitLines, matcherOf, matchesInImage, searchText } from '../search-core/index.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
@@ -56,7 +65,7 @@ const findOp = defineOp({
     return reply(
       hitLines(r, i.q),
       i.tok,
-      first ? `search.narrow ${first.split('/')[0]} --q ${JSON.stringify(i.q)}` : undefined,
+      first ? `search.narrow ${holderOf(first)} --q ${JSON.stringify(i.q)}` : undefined,
     );
   },
 });
@@ -90,15 +99,15 @@ const narrowOp = defineOp({
     ctx,
   ) {
     let ptr = i.ptr;
-    if ((i.from !== undefined || i.to !== undefined) && !/\/t\d/.test(ptr))
-      ptr = `${ptr.split('/')[0]}/t${i.from ?? 0}..${i.to ?? 86_400_000}`;
+    if ((i.from !== undefined || i.to !== undefined) && !/^t\d/.test(inRun(ptr).at ?? ''))
+      ptr = `${inRun(ptr).run}/t${i.from ?? 0}..${i.to ?? 86_400_000}`;
     const s = scopeOf(ctx.cwd, ptr, runOf);
     let items = itemsIn(ctx.cwd, s);
     if (i.sentence || i.category) {
       const { readLog } = await import('../records/index.ts');
       const { categoryTokens, entryInCategory, stepIndexes } = await import('../record-tools/index.ts');
       const results = resultsDir(ctx.cwd);
-      const run = runOf(results, ptr.split('/')[0]);
+      const run = runOf(results, inRun(ptr).run);
       const log = readLog(join(results, run.id));
       const steps = i.sentence ? stepIndexes(log, i.sentence) : undefined;
       const tokens = i.category ? categoryTokens(i.category) : undefined;
@@ -114,7 +123,9 @@ const narrowOp = defineOp({
       return reply(
         [
           `${items.length} lines in ${i.ptr}`,
-          ...items.map((l) => `${l.ptr} ${l.kind ?? ''}: ${l.text.slice(0, 140)}`),
+          ...items.map(
+            (l) => `${l.ptr} ${l.kind ?? ''}${l.note ? `, ${l.note}` : ''}: ${l.text.slice(0, 140)}`,
+          ),
         ],
         i.tok,
         `search.exact ${i.ptr} --q <query>`,

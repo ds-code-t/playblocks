@@ -96,6 +96,29 @@ export function ptrOf(r: RunRecord): string {
   return read.names.get(r.id) ?? r.id;
 }
 
+/**
+ * Calls written as a run ended name it by its pointer, which led to it then; told later, they name it
+ * by what leads to it now.
+ */
+export function callsNow(r: RunRecord, calls: readonly string[]): string[] {
+  const [was, now] = [pointerOf(r), ptrOf(r)];
+  return calls.map((c) =>
+    c
+      .split(' ')
+      .map((word) => (word === was || word.startsWith(`${was}/`) ? now + word.slice(was.length) : word))
+      .join(' '),
+  );
+}
+
+/**
+ * A pointer into a run taken apart: what leads to the run, and what in it (`e212`, `d3`, `st9`,
+ * `e10..e40`, `t1000..5000`). A run named by its record's id has a slash in its name.
+ */
+export function inRun(ptr: string): { run: string; at?: string } {
+  const m = /^(.+)\/((?:e|d|st|t)\d+(?:\.\.e?\d+)?)$/.exec(ptr);
+  return m ? { run: m[1], at: m[2] } : { run: ptr };
+}
+
 /** What a run's reference may be, for the operations that take one. */
 export const RUN_REF = 'a run pointer (r1a2b), a record id or a unique part of one';
 

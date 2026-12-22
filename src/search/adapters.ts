@@ -25,6 +25,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import {
   type Entry,
+  inRun,
   readLog,
   type RunRecord,
   listLaunches,
@@ -51,6 +52,8 @@ interface Line {
   /** Which source: log, deep, screen, snapshot, ocr. */
   src: string;
   text: string;
+  /** What to know of the words before they are read (`hidden`). */
+  note?: string;
   /** For narrowing: the run, the step, the time, the entry id, the snapshot node. */
   run?: string;
   st?: number;
@@ -98,14 +101,17 @@ function runLines(cwd: string, results: string, r: RunRecord): Line[] {
       });
     }
   for (const s of readScreen(d))
-    out.push({
-      ptr: `${p}/st${s.st ?? 0}`,
-      src: 'screen',
-      text: s.beyond ? `${s.text}\n${s.beyond}` : s.text,
-      run: p,
-      ...(s.st ? { st: s.st } : {}),
-      ...(s.t !== undefined ? { t: s.t } : {}),
-    });
+    for (const [text, note] of [[s.text], [s.beyond, 'out of the window']])
+      if (text)
+        out.push({
+          ptr: `${p}/st${s.st ?? 0}`,
+          src: 'screen',
+          text,
+          ...(note ? { note } : {}),
+          run: p,
+          ...(s.st ? { st: s.st } : {}),
+          ...(s.t !== undefined ? { t: s.t } : {}),
+        });
   // OCR text of the kept pictures, where an engine filled the cache.
   for (const e of readLog(d)) {
     if (e.k !== 'shot' || !e.ref?.[0]) continue;
@@ -163,8 +169,17 @@ interface Scope {
   box?: [number, number, number, number];
 }
 
-/** A snapshot's pointer: `snap:<key>`, with an element's ref after a slash (`snap:s1-3/f812f40n50`). */
-const SNAP_POINTER = new RegExp(`^snap:([^/]+)(?:\\/(${REF_FORM.source}))?$`);
+/**
+ * A snapshot's pointer: `snap:<key>`, with an element's ref after a slash (`snap:s1-3/f812f40n50`). The
+ * key of a run named by its record's id has a slash of its own.
+ */
+const SNAP_POINTER = new RegExp(`^snap:(.+?)(?:\\/(${REF_FORM.source}))?$`);
+
+/** What a pointer is in, by a pointer of its own: the run of an entry, the snapshot of an element. */
+export function holderOf(ptr: string): string {
+  const snap = SNAP_POINTER.exec(ptr);
+  return snap ? `snap:${snap[1]}` : ptr.startsWith('img:') ? ptr : inRun(ptr).run;
+}
 
 /** Read a pointer. Unknown forms say which forms there are. */
 export function scopeOf(cwd: string, ptr: string, runOf: (results: string, ref: string) => RunRecord): Scope {
@@ -198,10 +213,8 @@ export function scopeOf(cwd: string, ptr: string, runOf: (results: string, ref: 
           }
         : {}),
     };
-  m = /^([^/]+)(?:\/(.+))?$/.exec(ptr);
-  if (!m) throw badPtr(ptr);
-  const run = runOf(results, m[1]);
-  const rest = m[2];
+  const { run: named, at: rest } = inRun(ptr);
+  const run = runOf(results, named);
   if (!rest) return { kind: 'run', run };
   let x = /^e(\d+)\.\.e(\d+)$/.exec(rest);
   if (x) return { kind: 'span', run, from: Number(x[1]), to: Number(x[2]) };
@@ -221,7 +234,7 @@ function runIfFailure(
   key: string,
   runOf: (results: string, ref: string) => RunRecord,
 ): RunRecord | undefined {
-  const m = /^(r[0-9a-f]{4}(?:\.\d+)?)\.failure$/.exec(key);
+  const m = /^(.+)\.failure$/.exec(key);
   if (!m) return undefined;
   try {
     return runOf(results, m[1]);
@@ -244,9 +257,20 @@ function runSequence(cwd: string, results: string, r: RunRecord): (SeqItem & { s
     text: l.text,
     kind: l.src,
     src: l.src,
+    ...(l.note ? { note: l.note } : {}),
     ...(l.id !== undefined ? { id: l.id } : {}),
     ...(l.st !== undefined ? { st: l.st } : {}),
   }));
+}
+
+/** That a person did not see an element where it stands, and what they would have to do first. */
+function unseen(n: SNode): string | undefined {
+  if (n.level === 'visible') return undefined;
+  return n.level === 'hidden'
+    ? 'hidden'
+    : n.reveal?.every((r) => r.action === 'scroll')
+      ? 'out of the window'
+      : 'not shown yet';
 }
 
 /** A composite snapshot as a tree (the generic input): role, name, own text and naming attributes. */
@@ -267,6 +291,7 @@ function snapshotTree(key: string, snap: Snapshot): TreeNode {
     const t: TreeNode = {
       ptr: `snap:${key}/${n.ref}`,
       text: [n.role !== 'generic' ? n.role : '', n.name, own].filter(Boolean).join(' | '),
+      ...(unseen(n) ? { note: unseen(n) } : {}),
       attrs,
       children: [],
     };
@@ -286,6 +311,14 @@ export function pictureImage(file: string): Img {
   return { width: p.width, height: p.height, data: p.data };
 }
 
+/** An entry of a run's sequence as a text item. */
+const itemOf = (x: { ptr: string; text: string; src: string; note?: string }): TextItem => ({
+  ptr: x.ptr,
+  text: x.text,
+  kind: x.src,
+  ...(x.note ? { note: x.note } : {}),
+});
+
 /** Every source of the newest launch (or one run) as text items: tier 1's input. */
 export function everything(
   cwd: string,
@@ -299,8 +332,7 @@ export function everything(
     !want || want.includes(k) || (want.includes('log') && !['deep', 'screen', 'snapshot', 'ocr'].includes(k));
   if (!want || want.some((w) => w !== 'snapshot'))
     for (const r of runs)
-      for (const x of runSequence(cwd, results, r))
-        if (keep(x.src)) items.push({ ptr: x.ptr, text: x.text, kind: x.src });
+      for (const x of runSequence(cwd, results, r)) if (keep(x.src)) items.push(itemOf(x));
   if (keep('snapshot'))
     for (const f of snapshotFiles(cwd, results, scope.run)) {
       try {
@@ -338,7 +370,7 @@ export function itemsIn(cwd: string, s: Scope): TextItem[] {
       .map((w) => ({ ptr: `img:${s.img}${w.box ? `@${w.box.join(',')}` : ''}`, text: w.text, kind: 'ocr' }));
   }
   const seq = runSequence(cwd, results, s.run!);
-  const as = (xs: typeof seq) => xs.map((x) => ({ ptr: x.ptr, text: x.text, kind: x.src }));
+  const as = (xs: typeof seq) => xs.map(itemOf);
   switch (s.kind) {
     case 'run':
       return as(seq);
