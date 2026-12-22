@@ -1,9 +1,9 @@
 # Chat "build-5m-1222"
 
-status: active
+status: ended
 purpose: Take step 5m of docs/plan.md: the rest of what pass 5c of 3t-2, 3x and 4b found (findings 3 and 5 to 9 of docs/review/2026-12-22-5c-second-passes.md), to completion
 started: 2026-12-22T09:30:13Z
-last seen: 2026-12-22T11:24:46Z
+last seen: 2026-12-22T11:24:48Z
 inbox mark: 2026-12-22T10:56:13Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-22T10:56:13Z
 - 2026-12-22T10:48:11Z 5m is rebased on 5k; its browser tests run again, then it goes on main
 - 2026-12-22T11:07:39Z 5m: browser tests pass after 5k; the checks before the push
 - 2026-12-22T11:24:44Z released step-5m: 5m is on main (1884709e): findings 3 and 5 to 9 of pass 5c
+- 2026-12-22T11:24:48Z ended
