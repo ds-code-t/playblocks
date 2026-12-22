@@ -778,7 +778,6 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 
 - `literally` is explained as "no template is filled", and the template is filled: `ensure the "Help" Text literally contains "{{name}}"` compares with what `name` holds, so the word does what `precisely` does (`OPEN` in `src/steps/examples.e2e.ts` holds its example until it is kept or the word goes).
 - The dashboard's search reads an amount of time by a reader of its own (`spanMs` in `src/dashboard/site/search.js`, which the page is served: `30m`, `2d`, `1w`), where the value type `duration` reads more; the page would have to be served the reading.
-- Found by step 3z: `grammar.lookup` of a project's own value type and `grammar.read` of a line that names one do not know the project's grammar, where `parse`, `check` and `grammar.words --here` do (`engineOf` in `src/backbone/ops.ts`; asked of step 6c-1a, which holds that file).
 - Found by step 6a's design (section 14), each for the part named: `save the … options`, `save the title`, `save the url`, a Checkbox's value, a Section saved without a conversion and an address's `zip-code` save the wrong thing (6a.2); a kept element in an expression writes itself in quote marks (6a.3); `save every zip-code in "{{a}}"` keeps the word `zip-code` (6a.4); a slot's kind is typed into the page and never checked (6a.5).
 
 - Found by step 6d's design, for 6d-1b: a nested block's `signals: { x: 'off' }` does nothing; `ensure the "waitTime" setting equals "waitTime"` passes.
