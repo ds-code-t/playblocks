@@ -35,7 +35,6 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 ### Free now
 
 - **6b-8. The rest of what the pass of 6b-4 found (S to M).** Waits on: nothing. `docs/review/2026-12-22-6b4-second-pass.md`, findings 5 (the block saves names, kinds, defaults and sets that every run refuses, and `check` says nothing of most), 7 (in a run with a key, the tree does not say what the step reads; `src/steps/valuemap.ts`), what is left of 9 (`valuemap.test.ts` stops in no flow with a key) and 10 (small points); and finding 22 of the 6c pass of 6c-3 (`docs/review/2026-12-22-6c-second-passes.md`): a custom step's block becomes a menu of verbs once another test of the file is shown (`sentence.js`, three lines). And found by step 6b-7: with the hints left out, a test of 300 steps still takes 8 to 10 s to open or to switch to in the Workbench, all of it in the page.
-- **5ef. Passes: step 5cq.** Waits on: nothing. Its line under "Second pass".
 - **5ej. Passes: step 5ca.** Waits on: nothing. Its line under "Second pass".
 - **5eu. Passes: step 5eh (secrets in clear).** Waits on: nothing. Its line under "Second pass".
 - **5ev. Passes: step 5dm (a secret in Playwright's trace).** Waits on: nothing. Its line under "Second pass".
