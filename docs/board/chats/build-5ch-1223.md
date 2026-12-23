@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ch of docs/plan.md, urgent: what pass 5by found (findings 1 to 5), to completion
 started: 2026-12-23T08:13:16Z
-last seen: 2026-12-23T12:33:04Z
+last seen: 2026-12-23T12:52:00Z
 inbox mark: 2026-12-23T12:16:18Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-23T12:16:18Z
 - 2026-12-23T09:01:47Z All five findings are built; the guard of finding 3 runs, then the browser files they touch
 - 2026-12-23T09:16:23Z Put-backs of finding 1 all fail as they should; the browser files run (32), then the whole check
 - 2026-12-23T10:43:39Z Green whole on 5cb; the grids are right on a page and a session, 110 random phrases go as a model says; holding src for 6a.7, 5bv, 5cd and 6c-5
+- 2026-12-23T12:52:00Z Holding: after 5bx and 5cw it is my turn; rebased on 6c-7, its browser files green on 6d-5
