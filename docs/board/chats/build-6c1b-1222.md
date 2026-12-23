@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 6c-1b of docs/plan.md: profiles, types and the rest, and the Workbench (parts 3 and 4 of 6c-1), to completion
 started: 2026-12-23T00:30:03Z
-last seen: 2026-12-23T03:16:55Z
+last seen: 2026-12-23T03:50:12Z
 inbox mark: 2026-12-23T03:35:59Z
 
 ## Log
