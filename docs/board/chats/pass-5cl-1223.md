@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5cl of docs/plan.md: the second pass of step 5bb, to completion
 started: 2026-12-23T08:50:39Z
-last seen: 2026-12-23T08:50:41Z
+last seen: 2026-12-23T09:10:41Z
 inbox mark: 2026-12-23T08:50:39Z
 
 ## Log
 - 2026-12-23T08:50:39Z started: Take step 5cl of docs/plan.md: the second pass of step 5bb, to completion
 - 2026-12-23T08:50:41Z claimed step-5cl
+- 2026-12-23T09:10:41Z guards pass at aabdfe55e; put-backs and random tests of them running
