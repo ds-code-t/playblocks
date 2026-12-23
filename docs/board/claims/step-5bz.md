@@ -1,3 +1,3 @@
 chat: build-5bz-1222
 since: 2026-12-23T06:46:54Z
-touches: docs/open-items.md, Found by step 5bo: src/steps/run.ts (phraseKit and what its hooks are given), then the files that lead to it; their tests; docs/plan.md, docs/open-items.md (5bz's lines)
+touches: docs/open-items.md, Found by step 5bo: src/steps: run.ts (phraseKit, hookSentence, fireTriggers, tabOfPhrase, runInApp's kept window, keepSoftCopy's page in runPhraseCounted, takeScreenshot cut in two: how it is taken and how it is kept, attachPicture's tab, one new whereDone), hooks.ts (words alone), triggers.ts (every, and a signal of no page, where the steps are in an app), apps.ts (findApp: knownApp; a picture's tab), ondriver.ts (one option, acts; one line in each); src/settings/whenever.ts (two abouts); a new apphooks.e2e.ts; guide; docs/plan.md, docs/open-items.md (5bz's lines)
