@@ -1,3 +1,3 @@
 chat: build-5bx-1222
 since: 2026-12-23T06:27:31Z
-touches: docs/review/2026-12-22-5bj-second-passes.md findings 25 to 28, and pass-5bq's message on sameOf: src/snapshot/same.ts, guards for drawnlist.ts (opened) and seen.ts (over); exact files follow
+touches: docs/review/2026-12-22-5bj-second-passes.md findings 25 to 28, pass 5bq's sameOf: src/snapshot: same.ts (sameOf, keyBook: what a member and a box are called), identity.ts (asked), query.ts (a box and the one section that fills it: one new filter in matchDescription), their tests (keys.test.ts, called.test.ts, drawnlist's), src/steps: pagequery.ts (the pin), held.ts (what led to a place: #led, #tell; not heldTogether nor a place alone), finder.ts (placeWords, holdOn), a session's press found again (ondriver.ts or its host: one place), held.e2e.ts, guards for opened in drawnlist.ts and over in seen.ts; docs/plan.md, docs/open-items.md (5bx's lines)
