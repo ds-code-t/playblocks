@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5em of docs/plan.md, urgent, to completion
 started: 2026-12-23T18:45:09Z
-last seen: 2026-12-23T20:19:58Z
+last seen: 2026-12-23T20:48:47Z
 inbox mark: 2026-12-23T20:27:49Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T20:27:49Z
 - 2026-12-23T18:45:11Z claimed step-5em
 - 2026-12-23T18:59:21Z changed what step-5em touches
 - 2026-12-23T19:28:21Z built with its unit and browser guards, right in a test and on a session; put-backs, neighbours and docs next
+- 2026-12-23T20:48:47Z green on 5bp's tree with its neighbours; waits for 5dm's line, then rebases, runs the whole check and pushes
