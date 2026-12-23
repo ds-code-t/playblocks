@@ -52,4 +52,20 @@ test('replace gives a new value, and the one it looks in stays as it is', async 
   await pb('replace the first /ship to/i Match in "{{note}}" with "Send to" as "worded"');
   expect(resolve('{{worded}}')).toBe('Send to 85003 by 13/10/2026, not to 10001.');
   expect(resolve('{{note}}')).toContain('Ship to 85003');
+  // What is said of each stands after the text: the others stay.
+  data.set('order', '3 apples, 12 pears and 40 plums');
+  await pb(
+    'replace every number in "{{order}}" that is greater than 9 and that is less than 20 with "a dozen" as "said"',
+  );
+  expect(resolve('{{said}}')).toBe('3 apples, a dozen pears and 40 plums');
+});
+
+test('several values under one name are a list, given or set', async () => {
+  data.set('address', 'Phoenix, AZ 85003, or New York, NY 10001');
+  await pb('set "zips" to every zip-code in "{{address}}"');
+  await pb('insert "60601" into "zips"');
+  expect((resolve('{{zips}}') as unknown[]).map(String)).toEqual(['85003', '10001', '60601']);
+  await pb('given "z" is every zip-code in "{{address}}"');
+  await pb('for all of {{z}} as "one", save {{one}} as "each"');
+  expect((resolve('{{$all(each)}}') as unknown[]).map(String)).toEqual(['85003', '10001']);
 });

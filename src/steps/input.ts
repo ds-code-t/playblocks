@@ -8,7 +8,7 @@ import { PbError, valueShort } from '../registry/index.ts';
 import { defineDoer, type DoKit, testSide } from './doers.ts';
 import { listOf, said, type StepAction, type Target } from './grammar.ts';
 import type { Look } from './surface.ts';
-import { asHeld } from './datefields.ts';
+import { asHeld, asTaken } from './datefields.ts';
 import { chooseIn } from './choose.ts';
 import { parseKeys } from './keys.ts';
 import { resolveKeys } from '../driver/index.ts';
@@ -145,7 +145,7 @@ async function tookIt(hit: unknown, had: Look, text: string, a: StepAction, k: D
  * value and no text, so what goes in is that value whole.
  */
 async function textIn(a: StepAction, k: DoKit, how: 'type' | 'paste'): Promise<void> {
-  const typed = k.text(a.value, 'typed');
+  let typed = k.text(a.value, 'typed');
   const straight = k.mode === 'full';
   /** Into a field, by the way it is drawn. */
   const into = async (hit: unknown): Promise<void> => {
@@ -154,6 +154,7 @@ async function textIn(a: StepAction, k: DoKit, how: 'type' | 'paste'): Promise<v
       const text = asHeld(typed, look.inParts);
       return k.surface.input(hit, { text, how: straight ? 'set' : 'replace' });
     }
+    typed = asTaken(typed, look);
     if (straight && how === 'type' && a.target)
       return k.surface.input(hit, { text: (look.list ? '' : (look.value ?? '')) + typed, how: 'set' });
     await k.surface.input(hit, { pointer: 'press' });

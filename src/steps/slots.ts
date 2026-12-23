@@ -15,7 +15,7 @@ import {
 import { currentStepPath, flagStep, recordEvent, unfilledDetail, unresolvedMode } from '../records/index.ts';
 import { type Engine, quotedIn, wordSlots, wordsFor } from '../backbone/index.ts';
 import { editDistance, PbError } from '../registry/index.ts';
-import { cameSaid, convert, notFilled, type ReadAs, textOf } from '../lexicon/index.ts';
+import { cameSaid, convert, notFilled, type ReadAs } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
   fillWildcards,
@@ -37,7 +37,7 @@ import {
 import { stepEngine } from './core.ts';
 import type { DoKit } from './doers.ts';
 import { type Plan, parseSentence, type StepAction } from './grammar.ts';
-import { textReadAs, valueReadAs } from './readas.ts';
+import { asText, intoField, textReadAs, valueReadAs } from './readas.ts';
 
 /** A value that is one bare reference as the data side's lazy value (undefined when it is not one form). */
 function oneLazy(src: string): ReturnType<typeof lazyValue> | undefined {
@@ -49,8 +49,11 @@ function oneLazy(src: string): ReturnType<typeof lazyValue> | undefined {
   }
 }
 
-/** A slot filled, as text; undefined when it is one template and that found nothing. */
-function filledText(src: string): string | undefined {
+/**
+ * A slot filled, as text; undefined when it is one template and that found nothing. `typed`: it goes into a
+ * field, where a number is written as a person there writes it (`1,5`).
+ */
+function filledText(src: string, typed = false): string | undefined {
   // An action uses the value: tagged literals come off. A value that is one
   // reference is the data side's lazy value, resolved here where the phrase uses it.
   const one = isReference(src);
@@ -58,7 +61,7 @@ function filledText(src: string): string | undefined {
   const got = lazy?.get();
   const r = forUse(got ? (got.missing ? undefined : got.value) : resolve(src));
   if (r === null || r === undefined) return one ? undefined : '';
-  return textOf(r);
+  return asText(r, typed);
 }
 
 /** The names given with `as` in each test: a line's and a loop's own, which are over when it is. */
@@ -185,7 +188,7 @@ const flagUnfilled = (how: string, unfilled: string[]): void => {
  */
 const textOut = (v?: string, how = 'used', tell = flagUnfilled): string => {
   const mode = unresolvedMode(currentSettings().unresolved);
-  const filled = filledText(v ?? '');
+  const filled = filledText(v ?? '', intoField(how));
   if (filled === undefined && mode === 'error') throw foundNothing(v!);
   // One reference finding nothing: under warn and off it is used as written.
   const out = filled ?? v!.trim();

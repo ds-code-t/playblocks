@@ -157,6 +157,11 @@ test('a menu offers the kinds a value may be read as where it stands, and the wo
   assert.ok(verb.words.includes('double-click') && !verb.words.includes('enter'), verb.words.join());
   assert.ok(!verb.words.includes('clicks'), 'a word is offered once');
   assert.ok(wordsThatRead(engine, `click the Row '~claimverb: {{h}}' "A"`)[0].words.includes('containing'));
+  // A Match is one in a text, so it is offered only where one is named.
+  const types = (line: string) => wordsThatRead(engine, line)[0].words;
+  const pressed = types(`click the "Go" '~type: {{t}}'`);
+  assert.ok(pressed.includes('Button') && !pressed.includes('Match'), pressed.join());
+  assert.ok(types(`save the first "Go" '~type: {{t}}' in "{{note}}" as "x"`).includes('Match'));
 });
 
 test('a slot of words is a piece of its line, and stays when the line is written again', () => {

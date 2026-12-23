@@ -22,7 +22,6 @@ import {
   onFlowStart,
   refuseLeftOver,
   data,
-  defines,
   gather,
   mapNamed,
   matching,
@@ -276,7 +275,7 @@ import {
   underTheHood,
   type WheneverRow,
 } from './grammar.ts';
-import { givenDefinition, namesRead, workOutGiven } from './givenline.ts';
+import { givenDefinition, givesName, namesRead, workOutGiven } from './givenline.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import {
   allActions,
@@ -297,6 +296,7 @@ import {
   useBlanks,
   useLocale,
   useProfilesInForce,
+  isValue,
 } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
 import { contextsOf } from './contexts.ts';
@@ -717,6 +717,8 @@ interface EachOptions {
   context?: boolean;
   /** The set as it was written, for messages. */
   shown?: string;
+  /** The whole loop as the line says it. */
+  written?: string;
 }
 
 /**
@@ -780,6 +782,8 @@ export async function itemsOf(
 /** What a repeat goes through; `at` gives an element's place at its turn, undefined when it is gone. */
 interface Items {
   items: unknown[];
+  /** Values of what may still come (a list that loads). */
+  live?: boolean;
   at?: (k: number) => Promise<Place | undefined>;
   /** Each by a reference of its own, where they are kept elements. */
   named?: LexOperand[];
@@ -787,12 +791,12 @@ interface Items {
 
 /** The members of a set of elements or of data, or undefined when the description is not one. */
 async function lexItems(q: LexOperand, ctxIn?: RunCtx): Promise<Items | undefined> {
-  if (q.kind !== 'thing' && q.kind !== 'found' && q.kind !== 'value') return undefined;
+  if (q.kind !== 'thing' && !isValue(q)) return undefined;
   const ctx = ctxIn ?? (await newCtx({}, info()));
   const found = await lexMembers(q, lexEvaluator(ctx));
   // Data elements go through as their values: `for every Data Row in {{orders}}:`.
   if (!found) return undefined;
-  if ('values' in found) return { items: found.values };
+  if ('values' in found) return { items: found.values, live: found.live };
   return { ...(await elementItems(found.nodes, ctx)), ...(found.named ? { named: found.named } : {}) };
 }
 
@@ -864,7 +868,7 @@ async function forEachItem(
   // "every" needs one: the first is waited for, as a step waits for its thing.
   const end = Date.now() + (ctx?.timeout ?? currentSettings().waitTime ?? 5000);
   const needed = o.need === 'every' && (currentSettings().emptyEvery ?? 'fail') === 'fail';
-  while (needed && got.at && !got.items.length && Date.now() < end) {
+  while (needed && (got.at || got.live) && !got.items.length && Date.now() < end) {
     await sleep(200);
     got = await itemsOf(what, ctx);
   }
@@ -872,7 +876,7 @@ async function forEachItem(
   const shown =
     o.shown ?? (typeof what === 'string' ? what : Array.isArray(what) ? 'the list' : 'what it names');
   const items = firstOf(at ? got.items : got.items.filter(switchedOn), o.first, shown);
-  if (o.need === 'every' && !items.length) noneForEvery(shown);
+  if (o.need === 'every' && !items.length) noneForEvery(shown, o.written);
   const from = ctx && at && focusHere(ctx.ti);
   for (let k = 0; k < items.length; k++) {
     const item = items[k];
@@ -1955,20 +1959,6 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
   countArrivals(gestures.get(a)?.group ?? [a], ctx);
   placesStay(ctx.at);
   const names = namesRead(a);
-  if (names.length)
-    await workOutGiven(names, (x) => {
-      // Looked for where the line starts, whatever place the phrase that names it is in.
-      const from: RunCtx = {
-        ...ctx,
-        root: undefined,
-        prev: undefined,
-        appAt: undefined,
-        at: {},
-        caller: data.scope,
-      };
-      useInside(from);
-      return runActions([x], from);
-    });
   const release = names.length ? await holdDefinitions(names) : undefined;
   try {
     return await runPhraseHeld(a, ctx, run);
@@ -2368,6 +2358,28 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     }
     return waiting(a, ctx, () => runPhrase(a, ctx, () => inItsTime(a, (x) => inHumanMode(x, ctx))));
   },
+  given(a, ctx, look) {
+    // Looked for where the line starts, whatever place the phrase that names it is in.
+    const start = (): RunCtx => {
+      const from: RunCtx = {
+        ...(look ? quickLook(a, ctx) : ctx),
+        root: undefined,
+        prev: undefined,
+        appAt: undefined,
+        at: {},
+        caller: data.scope,
+      };
+      useInside(from);
+      return from;
+    };
+    return workOutGiven(a, {
+      find: (x, once) => runActions([x], { ...start(), ...(once ? { timeout: ONCE_MS } : {}) }),
+      start: () => {
+        const from = start();
+        return appInFocus(from) ? placeIn(appInFocus(from)!, from) : from.at;
+      },
+    });
+  },
   reading(a, ctx) {
     // A condition reads like any phrase, at the level in force for steps.
     const level = phraseLevel(a, ctx);
@@ -2492,12 +2504,13 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       return;
     }
     const { query } = comparedWhereKept(a, ctx).lex ?? {};
-    const set = query?.kind === 'thing' || query?.kind === 'found' ? query : undefined;
+    const set = query && (query.kind === 'thing' || isValue(query)) ? query : undefined;
     await forEachItem(
-      query?.kind === 'value' ? query : (set ?? e.what),
-      { need: e.need, first: e.first, context: e.context || !!e.as, shown: e.what },
+      set ?? e.what,
+      { need: e.need, first: e.first, context: e.context || !!e.as, shown: e.what, written: e.written },
       async (item, at, k, named) => {
-        const member = named ? { of: named, k: 0 } : set && { of: set, k };
+        const own = set?.kind === 'value' ? undefined : set;
+        const member = named ? { of: named, k: 0 } : own && { of: own, k };
         if (e.as) await nameMember(e.as, item, e.what, at, member, ctx);
         // An element is the place its pass looks in, and `it`; a value leaves the place as it is.
         return rest({
@@ -3810,7 +3823,7 @@ async function runWhereItIs(a: StepAction, ctx: RunCtx): Promise<unknown> {
     return;
   }
   // A given line with its step on the same line: the name is the step's from here on.
-  if (a.define) return defines({ [a.define.name]: givenDefinition(a) }, data.scope);
+  if (a.define) return givesName(a);
   // `under the hood, …`: one phrase steps out of human mode and may use
   // the unrestricted query (an aria-label, a test id); it runs, and the log notes it.
   if (a.word === 'opener.hood') {

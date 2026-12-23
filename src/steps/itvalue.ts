@@ -86,7 +86,7 @@ export function gaveBy(a: StepAction, value: unknown, check: boolean, thing: () 
 
 /** Whether a phrase only says where to look, or what a name stands for, and gives nothing: `it` is what it was before it. */
 export const onlyPlaces = (a: StepAction): boolean =>
-  a.word === 'in' || a.word === 'opener.hood' || !!a.define;
+  a.word === 'in' || a.word === 'opener.hood' || !!a.define || !!a.given;
 
 /** What a phrase gave, unless it is of a type that `it` passes over: then what was given before it stands. */
 export const gaveOr = (gave: Gave, before: Gave | undefined): Gave =>

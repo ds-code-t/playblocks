@@ -42,6 +42,7 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
       'step-save-unread',
       'dead-code',
       'plural-means-two',
+      'found-in-one',
       'reference-does-not-read',
       'unknown-key',
       'setting-from-here',
@@ -191,4 +192,21 @@ test('a step that saves to a path with a filter leaves every other hint of its t
   );
   assert.match(unknown[0].message, /^\{\{peple\}\} is not saved/);
   assert.ok(!h.some((x) => /could not be worked out/.test(x.message)));
+});
+
+test('the hints of a long test take no longer for each step than those of a short one', () => {
+  const lines = (n: number) =>
+    Array.from({ length: n }, (_, i) =>
+      i % 2 ? `run "Flow ${i}"` : `enter "{{k${i}}}" into the "Name" Textbox`,
+    );
+  hintsFor(lines(4));
+  const t0 = performance.now();
+  const found = hintsFor([...lines(150), 'click Buttons']);
+  const ms = performance.now() - t0;
+  assert.deepEqual(
+    found.map((h) => h.id),
+    ['plural-means-two'],
+  );
+  // Some 0.5 s on two slow cores; asked of the whole grammar for each pair of steps, over half a minute.
+  assert.ok(ms < 10_000, `${Math.round(ms)} ms`);
 });

@@ -18,7 +18,7 @@ export type {
   Value,
   ValueList,
 } from './tree.ts';
-export { eachNamed, isCount, isPlural, isValue } from './tree.ts';
+export { areValues, eachNamed, isCount, isPlural, isValue } from './tree.ts';
 export { asKind, cameSaid, fillsSlot, notFilled, type OfKind, type Slot } from './slot.ts';
 export {
   coreOverrides,
@@ -35,6 +35,7 @@ export {
 } from './definitions.ts';
 // The shipped value types are put in force before anything here reads one.
 import './types/index.ts';
+export { numberTyped } from './types/number.ts';
 export {
   type Adapter,
   Evaluator,

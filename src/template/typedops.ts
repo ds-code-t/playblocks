@@ -49,9 +49,9 @@ export interface Node {
 
 /**
  * What a function is given of a value that is more than its text: the value as it is kept (`kept`), a
- * typed one with no mask round it (`typed`), or what it stands for (`plain`).
+ * typed one, or that and a thing, with no mask round it (`typed`, `thing`), or what it stands for (`plain`).
  */
-export type Takes = 'kept' | 'typed' | 'plain';
+export type Takes = 'kept' | 'typed' | 'thing' | 'plain';
 
 /** JSONata's own functions (version 1.8). */
 export const JSONATA_FUNCTIONS: ReadonlySet<string> = new Set(
@@ -217,7 +217,8 @@ function used(id: number, how: Takes, v: unknown): unknown {
     else if (tags.length) given.raw.add(id);
     return unwrapped(v);
   }
-  return how === 'typed' && v instanceof TypedValue ? v : standsFor(v);
+  const whole = how === 'thing' ? v instanceof Kept : how === 'typed' && v instanceof TypedValue;
+  return whole ? v : standsFor(v);
 }
 
 /** What a function made of what it was given: masked, or kept raw, where one of those was. */

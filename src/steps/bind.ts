@@ -56,6 +56,7 @@ import type {
   ValueList,
 } from '../lexicon/index.ts';
 import {
+  areValues,
   type Slot,
   isCount,
   readsMember,
@@ -480,7 +481,7 @@ function valueHeld(r: Reading, c: BindCtx): Claim | undefined {
       r,
       c.line,
       'a value is compared, not named',
-      'this may be because the text is what it holds (whose value is …, containing "…")',
+      'this may be because the text is what it holds (with a value that is "…", containing "…")',
     );
   const said = conditionOf(r, c);
   const claim: Claim = said ? { kind: 'part', read: ['value'], claim: said } : { kind: 'valued' };
@@ -790,14 +791,18 @@ function foundOf(r: N, c: BindCtx, inside?: Operand): FoundValue {
     if (!places.length) throw nowhere(name, r, c);
     throw cannot(r, c.line, `the ${name} is looked for in one text`);
   }
-  if (r.join === 'or' && said.length > 1)
-    throw cannot(r, c.line, `what a ${name} is looked for in is said of it, never one of two things said`);
+  if (!inside && r.join === 'or' && said.length > 1)
+    throw cannot(
+      r,
+      c.line,
+      `what ${withArticle(name)} is looked for in is said of it, never one of two things said`,
+    );
   const [place] = places.map(take);
   if (place && c.leads && placeIn(place))
     throw cannot(
       place,
       c.line,
-      `a ${name} is looked for in a text, and a Browser, a Tab or an App is none`,
+      `${withArticle(name)} is looked for in a text, and a Browser, a Tab or an App is none`,
       `this may be because the thing whose text it is comes first (every ${name} in the "Contact" Section in the "Alice" Browser)`,
     );
   const whole = inside ?? operand(place.obj as Reading, c);
@@ -1155,6 +1160,43 @@ function claimOf(r: Reading, c: BindCtx): Bound {
   return b;
 }
 
+/** What `is …` claims of what it names: compared with a value, or that very thing, or of that type. */
+function isWhat(what: Reading, mod: (o: Operand) => Operand, c: BindCtx): Claim {
+  const compared = (object: Operand): Claim => ({ kind: 'couple', word: 'equals', is: true, object });
+  const wid = isNode(what) ? idOf(what) : undefined;
+  if (typeof what === 'string' || wid === 'lit.within') return compared(mod(operand(what, c)));
+  if (wid === 'noun.a') return isNoun(what, compared, c);
+  // `is a Cell or a Row`, `is the 1st Cell or "12"`: each is asked as it would be alone.
+  if (wid === 'sames' && many(what.items).some((x) => isNode(x) && idOf(x) === 'noun.a'))
+    return {
+      kind: what.join === 'or' ? 'any' : 'all',
+      items: many(what.items).map((x) => isWhat(x, mod, c)),
+    };
+  const object = operand(what, c);
+  // Values joined by a word (`is "a" or "b"`) are compared each; a thing is the one named or not.
+  return onlyValues(object) ? compared(mod(object)) : { kind: 'same', object };
+}
+
+/** The same of a noun: `is the first zip-code in …`, `is the 2nd Row`, `is a number that is greater than 9`. */
+function isNoun(what: N, compared: (o: Operand) => Claim, c: BindCtx): Claim {
+  const type = str(what.type) ?? str(what.kind);
+  // An element type has a capital, a value type none: a rule of the grammar.
+  const ofValue = /^[a-z]/.test(str(what.type) ?? '');
+  // `is the first zip-code in "{{address}}"`: compared with what is found there.
+  if (what.type === 'Match' || (ofValue && (what.position || many(what.filters).some(looksIn))))
+    return compared(foundOf(what, c));
+  const thing = (det: Reading | undefined): Claim => ({
+    kind: 'same',
+    object: thingOf({ ...what, is: 'noun.thing', ...(det === undefined ? {} : { det }) } as N, c),
+  });
+  if (str(what.det) === 'the') return thing(undefined);
+  if (type && what.name === undefined && !what.filters) return { kind: 'type', type };
+  // Of that kind, and as the condition says.
+  if (type && what.name === undefined && ofValue)
+    return { kind: 'all', items: [{ kind: 'type', type }, conditionOf(what, c) as Claim] };
+  return thing('the');
+}
+
 function saidOf(r: Reading, c: BindCtx): Bound {
   if (!isNode(r)) throw cannot(undefined, c.line, 'a claim that cannot be read');
   const timed = timeOfClaim(r);
@@ -1189,80 +1231,8 @@ function saidOf(r: Reading, c: BindCtx): Bound {
       return where({ claim: not(stateClaim(r.states as Reading, c), r.not), past });
     case 'claim.is': {
       const what = r.what as Reading;
-      if (typeof what === 'string')
-        return {
-          claim: not({ kind: 'couple', word: 'equals', is: true, object: mod(heldValue(what, c)) }, r.not),
-          past,
-        };
-      const wid = idOf(what);
-      // `is a Button or a Link`: each is a claim of its own.
-      const each = (what as N).items as Reading[] | undefined;
-      if (each?.some((x) => isNode(x) && idOf(x) === 'noun.a')) {
-        const { not: _n, ...one } = r;
-        const items = each.map((x) => claimOf({ ...one, what: x } as N, c).claim);
-        return { claim: not({ kind: (what as N).join === 'or' ? 'any' : 'all', items }, r.not), past };
-      }
-      if (wid === 'lit.within')
-        return {
-          claim: not({ kind: 'couple', word: 'equals', is: true, object: mod(operand(what, c)) }, r.not),
-          past,
-          ...marginOf(what),
-        };
-      if (wid === 'noun.a') {
-        const det = str(what.det);
-        // `is the first zip-code in "{{address}}"`: compared with what is found there.
-        if (
-          what.type === 'Match' ||
-          (/^[a-z]/.test(str(what.type) ?? '') && (what.position || many(what.filters).some(looksIn)))
-        )
-          return {
-            claim: not({ kind: 'couple', word: 'equals', is: true, object: foundOf(what, c) }, r.not),
-            past,
-          };
-        if (det === 'the')
-          return {
-            claim: not({ kind: 'same', object: thingOf({ ...what, is: 'noun.thing' }, c) }, r.not),
-            past,
-          };
-        const type = str(what.type) ?? str(what.kind);
-        if (type && what.name === undefined && !what.filters)
-          return { claim: not({ kind: 'type', type }, r.not), past };
-        // `is a number that is greater than 9`: of that kind, and as the condition says. (An element
-        // type has a capital, a value type none: a rule of the grammar.)
-        if (type && what.name === undefined && /^[a-z]/.test(type)) {
-          const that = conditionOf(what, c) as Claim;
-          return { claim: not({ kind: 'all', items: [{ kind: 'type', type }, that] }, r.not), past };
-        }
-        return {
-          claim: not({ kind: 'same', object: thingOf({ ...what, is: 'noun.thing', det: 'the' }, c) }, r.not),
-          past,
-        };
-      }
-      if (
-        wid === 'lit.typed' ||
-        wid === 'ref.typed' ||
-        wid === 'lit.amount' ||
-        wid === 'lit.measure' ||
-        wid === 'lit.about' ||
-        wid === 'sum' ||
-        // `is the "Total" Cell value`, `is the 2nd Row's label`: compared with what is read off it.
-        wid === 'noun.a.part'
-      )
-        return {
-          claim: not({ kind: 'couple', word: 'equals', is: true, object: mod(operand(what, c)) }, r.not),
-          past,
-        };
-      const object = operand(what, c);
-      // Values joined by a word (`is "a" or "b"`) are compared each; a thing is the one named or not.
-      return {
-        claim: not(
-          onlyValues(object)
-            ? { kind: 'couple', word: 'equals', is: true, object: mod(object) }
-            : { kind: 'same', object },
-          r.not,
-        ),
-        past,
-      };
+      const margin = isNode(what) ? marginOf(what) : {};
+      return { claim: not(isWhat(what, mod, c), r.not), past, ...margin };
     }
     case 'relation.claim': {
       // `is in the "Alice" Browser`: such a thing is there.
@@ -1951,9 +1921,10 @@ const pointsBack = (r: Reading | undefined): r is N =>
 /**
  * A value slot of a verb as its doer fills it: the text as written, `{{it}}` where it points back, or a
  * reference to what its phrase reads for it first (`the "Name" Textbox value`, `its label`, `2 megabytes`).
- * Nothing written there is ever dropped: what no phrase can read is refused.
+ * Nothing written there is ever dropped: what no phrase can read is refused. `several`: a list of values
+ * may stand there too.
  */
-function valueSlot(r: Reading | undefined, v: VerbInput): string | undefined {
+function valueSlot(r: Reading | undefined, v: VerbInput, several = false): string | undefined {
   if (r === undefined) return undefined;
   if (pointsBack(r)) return `{{${IT}}}`;
   // What is read off a slot for a thing is that thing's, and what fills it is no value of its own.
@@ -1962,7 +1933,7 @@ function valueSlot(r: Reading | undefined, v: VerbInput): string | undefined {
   const query = operand(r, v.ctx);
   const at = isNode(r) ? r : v.node;
   noKind(query, r, v.ctx);
-  if (query.kind === 'list')
+  if (query.kind === 'list' && !(several && areValues(query)))
     throw cannot(
       at,
       v.ctx.line,
@@ -1993,13 +1964,13 @@ const asNumber = (tok: Reading | undefined): NonNullable<StepAction['readAs']> =
     ? [{ written: tok, types: ['number'] }]
     : [];
 
-/** A value slot whose value is kept. */
-function keptSlot(r: Reading | undefined, v: VerbInput): string | undefined {
+/** A value slot whose value is kept; `several` where a list may be. */
+function keptSlot(r: Reading | undefined, v: VerbInput, several = false): string | undefined {
   // A pattern is kept as one, which its text does not say.
   const pattern = typeof r === 'string' ? litValue(r) : undefined;
   if (pattern?.quote === 'regex') return readFirst(pattern, v.node, v);
   v.typed.push(...asNumber(r));
-  return valueSlot(r, v);
+  return valueSlot(r, v, several);
 }
 
 /**
@@ -2307,7 +2278,7 @@ defineBinder('set', (v) => {
     // A saved name, written clean: its history goes. A query into stored
     // data (`set "users[role='admin'].status" to "active"`) sets every match.
     const name = savedName(v.a, v);
-    const value = keptSlot(v.b, v);
+    const value = keptSlot(v.b, v, true);
     // A bare reference is the thing it holds, where it holds one: told when the phrase runs.
     if (litValue(v.a).quote === 'template') return { value, orSaved: name, ...el(v.a, v.ctx) };
     return { value, saveAs: name, saveHow: { mode: 'set' } };
@@ -2513,7 +2484,13 @@ defineBinder('get', (v) => {
 });
 // `replace every zip-code in "{{note}}" with "XXXXX"`: a new value, made of the one it looks in.
 defineBinder('replace', (v) => {
-  const { what, in: inside } = need(v.a, v, 'what it replaces') as N;
+  const { what: noun, in: inside, that } = need(v.a, v, 'what it replaces') as N;
+  // What is said after the value is said of what is found in it, as it is where a save finds it.
+  const said =
+    isNode(that) && idOf(that) === 'thats'
+      ? { filters: many(that.items), join: that.join }
+      : { filters: many(that) };
+  const what = that === undefined ? noun : ({ ...(noun as N), ...said } as N);
   const whole = operand(inside as Reading, v.ctx);
   if (!isValue(whole) && whole.kind !== 'it')
     throw cannot(
@@ -3081,7 +3058,10 @@ function bindStep(n: N, c: BindCtx): Built {
           },
         ],
       };
-    return { actions: [{ word: word('step.define'), ...element(o), define: { name, text }, reading: n }] };
+    // Several joined by `and` are a list, each read as it would be alone; an action on them takes one after another.
+    const on: ReturnType<typeof element> =
+      o.kind === 'list' && o.by === 'and' ? { target: { it: true }, lex: { query: o } } : element(o);
+    return { actions: [{ word: word('step.define'), ...on, define: { name, text }, reading: n }] };
   }
   if (id === 'step.whenever')
     return { actions: [{ word: word('step.whenever'), whenever: wheneverRow(n, c), reading: n }] };
@@ -3533,6 +3513,7 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
   // `for every Row`: once for each one, which is `it` there.
   if (filters.length === 1 && isNode(filters[0]) && filters[0].word === 'for') {
     const { obj: over } = take(filters[0]);
+    const written = c.line.slice(filters[0].at, readingEnd(filters[0]) ?? c.line.length).trim();
     // `for {{rows}}:`, `for all of {{orders}}:`: once for each item of a stored list, saved as {{$current}},
     // for each of what was saved under the name, or in the one thing it names.
     const { of, det: often } = (typeof over === 'string' ? { of: over } : over) as N;
@@ -3550,6 +3531,7 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
           need: w === 'any' ? 'any' : w === 'none' || w === 'no' ? 'no' : 'every',
           ...(isNode(often) && often.count !== undefined ? { first: Number(often.count) } : {}),
           what: of,
+          written,
           context: true,
           ...(name ? { as: name } : {}),
           ...(colon ? { colon: true } : {}),
@@ -3559,7 +3541,8 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
     }
     const obj = over as N;
     const what = operand(obj, c);
-    const det = obj.det;
+    // What is read off things has the how-many word of the things.
+    const det = (idOf(obj) === 'noun.part' && isNode(obj.of) ? obj.of : obj).det;
     const need: 'every' | 'any' | 'no' | 'count' =
       det === 'every' || det === 'any' || det === 'no'
         ? (det as 'every' | 'any' | 'no')
@@ -3572,6 +3555,7 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
         need,
         // The members as the runner finds them: the noun after its how-many word, which `need` carries.
         what: afterDet(c.line.slice(obj.at, readingEnd(obj) ?? obj.at), det),
+        written,
         context: true,
         ...(name ? { as: name } : {}),
         ...(colon ? { colon: true } : {}),

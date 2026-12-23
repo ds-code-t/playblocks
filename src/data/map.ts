@@ -22,6 +22,8 @@ export interface Entry {
   test?: string;
   /** What is said of it: masked in logs, masked in screenshots. */
   attrs: string[];
+  /** It is a list that was saved as one value: what is inserted under its name goes into it. */
+  list?: true;
   /** Who wrote it, or the key its save gave, where the name is kept per writer. */
   writer?: string;
 }

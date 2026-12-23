@@ -1,7 +1,15 @@
 // Numbers: digits with a sign, a decimal mark and thousands groups as written. The one place a
 // number is read from text; every other type that holds an amount (money, sizes, lengths) reads its
 // digits here.
-import { localeNow, NO_LOCALE, refused, ROUNDING, unsettled, type ValueTypeDef } from '../valuetypes.ts';
+import {
+  localeNow,
+  NO_LOCALE,
+  notComparable,
+  refused,
+  ROUNDING,
+  unsettled,
+  type ValueTypeDef,
+} from '../valuetypes.ts';
 
 /** The digits of a number in a writing, its marks either way round, with no sign. */
 export const DIGITS = String.raw`(?:(?:\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+)(?:[.,]\d+)?|[.,]\d+)`;
@@ -98,8 +106,28 @@ export function amountText(plain: string): string {
   return /^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(plain) ? `${plain}0` : plain;
 }
 
-/** A number as text, with no rounding noise from arithmetic (0.1 + 0.2 is 0.3). */
+/** A number with no rounding noise from arithmetic (0.1 + 0.2 is 0.3). */
+const tidied = (n: number): number => (Number.isInteger(n) ? n : Number(n.toPrecision(15)));
+
+/** A number as text, with no rounding noise from arithmetic. */
 export const numberText = (n: number): string => String(Number(n.toPrecision(15)));
+
+/** A number as a person types it: with the decimal mark of the locale, where one is in force. */
+export const numberTyped = (n: number): string => {
+  const mark = localeNow().decimalMark;
+  return mark ? String(tidied(n)).replace('.', mark) : String(tidied(n));
+};
+
+/** Two numbers added: a whole one of more digits than a number holds would be another than the one meant. */
+function added(a: number, b: number): number {
+  const sum = a + b;
+  if (Number.isInteger(sum) && !Number.isSafeInteger(sum))
+    throw notComparable(
+      `what comes of ${numberTyped(a)} and ${numberTyped(b)} has more digits than a number holds`,
+      'this may be because one of them is the name of something (an order, an account) written in digits',
+    );
+  return tidied(sum);
+}
 
 export const NUMBERS: ValueTypeDef[] = [
   {
@@ -114,7 +142,7 @@ export const NUMBERS: ValueTypeDef[] = [
     reads: { '42': '42', '-3.5': '-3.5', '1,234.50': '1234.5', '1.234,50': '1234.5' },
     refuses: { '12 items': 'number', $40: 'number', '1,234': 'number' },
     generate: () => amountText(String(Math.round(Math.random() * 100000) / 100)),
-    adds: { number: (p, amount, sign) => Number(p) + sign * Number(amount) },
+    adds: { number: (p, amount, sign) => added(Number(p), sign * Number(amount)) },
     tolerance: 0,
     near: { fraction: 0.05 },
   },

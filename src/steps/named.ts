@@ -83,17 +83,18 @@ export const lookedFrom = (a: StepAction, now: DriverState): DriverState =>
 
 /**
  * How a named element is found again: itself, held by its identity, and its description where it was
- * looked for. It shows nothing of itself to what walks a saved value (the log, the masks).
+ * looked for. One that was not there as it was named is held by nothing, and is what its description finds.
+ * It shows nothing of itself to what walks a saved value (the log, the masks).
  */
 class NamedBy<H> {
-  readonly #held: H;
+  readonly #held: H | undefined;
   readonly #from: LookedIn;
 
-  constructor(held: H, from: LookedIn) {
+  constructor(held: H | undefined, from: LookedIn) {
     this.#held = held;
     this.#from = from;
   }
-  get held(): H {
+  get held(): H | undefined {
     return this.#held;
   }
   get from(): LookedIn {
@@ -226,6 +227,16 @@ export function savedOver(name: string): void {
   if (names) undefine(name, names);
 }
 
+/** Give a name to a thing that is not there yet, in its written words: a line that uses the name looks for it anew. */
+export function notThereYet(name: string, words: string, a: StepAction, start: DriverState): void {
+  const what = a.lex?.query ? { of: a.lex.query, k: 0 } : a.target;
+  const key = new NamedBy(undefined, keepPlace(start, what));
+  nameKept(
+    name,
+    new NamedElement({ type: typeNamed(words), description: words, key, value: undefined, parts: {} }),
+  );
+}
+
 /** Give a kept element its name, for the step that found it and the steps inside. */
 export const nameKept = (name: string, el: NamedElement): NamedElement => nameElement(name, el, namesHere());
 
@@ -319,7 +330,7 @@ async function findKept<H, T>(ref: NamedTarget, p: NamedPlace<H, T>, alone?: boo
     });
   // One kept in another worker is found here by its description alone.
   const by = keyOfNamed(ref) as NamedBy<H> | undefined;
-  const byKey = async () => by && p.now(by.held);
+  const byKey = async () => (by?.held === undefined ? undefined : p.now(by.held));
   const words = () => by?.from.what ?? readTarget(thingKept(el).description);
   /** Words that only the evaluator reads find nothing here, whatever they say. */
   const placeAlone = (): boolean => {
@@ -337,10 +348,16 @@ async function findKept<H, T>(ref: NamedTarget, p: NamedPlace<H, T>, alone?: boo
       throw e;
     }
   };
-  if (alone) {
-    const it = await (ref.via === 'live' ? byKey : byDescription)();
-    if (it === undefined) throw new PbError('E_NOT_FOUND', `{{${ref.$named}}} is there no more`);
-    return it;
+  // One that was not there as it was named is what its words find, however it is asked for.
+  const later = !!by && by.held === undefined;
+  if (alone || later) {
+    const it = await (ref.via === 'live' && !later ? byKey : byDescription)();
+    if (it !== undefined) return it;
+    const { description } = thingKept(el);
+    throw new PbError(
+      'E_NOT_FOUND',
+      later ? `{{${ref.$named}}} is not there: ${description}` : `{{${ref.$named}}} is there no more`,
+    );
   }
   if (by && ref.via === 'live') {
     const it = await byKey();
@@ -369,7 +386,7 @@ export function findNamedNode(
   look: NamedPlace<HeldNode, PageNode>['look'],
   alone?: boolean,
 ): Promise<PageNode> {
-  if (keyOfNamed(ref) && !namedInApp(ref)?.isIn(h)) throw elsewhere(ref);
+  if (keyOfNamed(ref)?.held !== undefined && !namedInApp(ref)?.isIn(h)) throw elsewhere(ref);
   return findKept<HeldNode, PageNode>(ref, { now: (held) => held.now(h), look }, alone);
 }
 

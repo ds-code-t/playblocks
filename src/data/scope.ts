@@ -169,7 +169,10 @@ export class Scope {
     refuseRing(key, value);
     const had = entriesFor(this.map, key);
     value = sealed(value, this);
-    const entry = entryNow(this.map, key, value);
+    const entry = {
+      ...entryNow(this.map, key, value),
+      ...(Array.isArray(value) ? { list: true as const } : {}),
+    };
     this.map.keep(key, [...had, entry]);
     notifySave({ key: this.map.address(key), value, map: this.map, name: key, entry });
     // When memory runs low, the largest saved values move to disk (the heap safety valve).

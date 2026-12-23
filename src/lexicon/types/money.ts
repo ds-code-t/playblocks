@@ -137,6 +137,11 @@ export const MONEYS: ValueTypeDef[] = [
         const cur = x.cur ?? y.cur;
         return { n: Number((x.n + sign * y.n).toPrecision(15)), ...(cur ? { cur } : {}) };
       },
+      // So many more of the currency it is in.
+      number: (p, amount, sign) => {
+        const x = p as Money;
+        return { ...x, n: Number((x.n + sign * Number(amount)).toPrecision(15)) };
+      },
     },
     diff: (a, b) => {
       const [x, y] = [a as Money, b as Money];

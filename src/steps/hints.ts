@@ -5,14 +5,27 @@
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
 import { categoryWord } from '../element-types/index.ts';
 import { isCount } from '../lexicon/index.ts';
-import { type Engine, read, type ReadingNode, unknownNames, writeReading } from '../backbone/index.ts';
+import {
+  type Engine,
+  read,
+  type ReadingNode,
+  readingEnd,
+  unknownNames,
+  wordsTagged,
+  writeReading,
+} from '../backbone/index.ts';
 import { checkItReach } from './itreach.ts';
 import { type LineOfSetting, linesOfSettings, type PlacedStep } from './settingplaces.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 import { allActions } from './bind.ts';
 import { namesAsked, namesChecked, namesGiven, saidOver } from './namecheck.ts';
-import { carriesTag, stepEngine } from './core.ts';
+import { stepEngine } from './core.ts';
+import { hasReference, references, unreadReferences } from '../template/index.ts';
+
+/** The template a piece of a reading is of; undefined for a word or a value as written. */
+const base = (n: ReadingNode | undefined): string | undefined =>
+  typeof n === 'object' ? n.is.split('/')[0] : undefined;
 
 /** The check of a count, as the grammar reads it: its subject is the members it counts. */
 const COUNT_CHECK = `ensure the Rows' count is at least 1`;
@@ -25,7 +38,9 @@ const COUNT_CHECK = `ensure the Rows' count is at least 1`;
 function countCheck(rep: StepAction, engine: Engine): string | undefined {
   const opener = rep.reading;
   const head = opener?.head as ReadingNode | undefined;
-  const members = (head?.filters as ReadingNode[] | undefined)?.[0]?.obj as ReadingNode | undefined;
+  const obj = (head?.filters as ReadingNode[] | undefined)?.[0]?.obj as ReadingNode | undefined;
+  // Of what is read off things (`every Button's label`), the things.
+  const members = base(obj) === 'noun.part' ? (obj!.of as ReadingNode) : obj;
   const model = read(engine, COUNT_CHECK);
   if (!members || typeof members !== 'object' || !model.ok) return undefined;
   const step = model.reading as ReadingNode;
@@ -39,7 +54,6 @@ function countCheck(rep: StepAction, engine: Engine): string | undefined {
     return undefined;
   }
 }
-import { hasReference, references, unreadReferences } from '../template/index.ts';
 
 interface Hint {
   /** The kind, for turning a kind off. */
@@ -199,17 +213,16 @@ defineHint({
     if (countsBefore(steps[i - 1]?.actions ?? [])) return undefined;
     // The members' count, written by the grammar (`the Rows' count in the "Orders" Table is at
     // least 1`); data as it is, with its count after it (`{{orders}}'s count`).
+    const { engine } = steps[i]!;
     const sentence =
-      (rep.lex?.query?.kind === 'thing' && countCheck(rep, steps[i]!.engine)) ||
+      (rep.lex?.query?.kind === 'thing' && countCheck(rep, engine)) ||
       `ensure ${rep.each.what.trim()} count is at least 1`;
     return {
       message:
         'An empty set fails `every` by default (the emptyEvery setting can lower it): this loop fails when there is nothing. Write `for any` to allow none, or check the count first to make the minimum explicit.',
-      fix: {
-        label: 'Add the count check before it',
-        insert: 'before',
-        sentence,
-      },
+      ...(read(engine, sentence, { hints: false }).ok
+        ? { fix: { label: 'Add the count check before it', insert: 'before' as const, sentence } }
+        : {}),
     };
   },
 });
@@ -317,6 +330,52 @@ defineHint({
   },
 });
 
+/** Each piece of a reading, whatever it stands in. */
+function* piecesIn(x: unknown): Generator<ReadingNode> {
+  if (Array.isArray(x)) for (const y of x) yield* piecesIn(y);
+  else if (x && typeof x === 'object') {
+    if ('is' in x) yield x as ReadingNode;
+    yield* piecesIn(Object.values(x));
+  }
+}
+
+// `every email in the "A" Section and the "B" Section` is the emails of the one and the other as a whole, as
+// `and` joins any two things; whoever means both sections puts them in parentheses.
+defineHint({
+  id: 'found-in-one',
+  about: 'values looked for in one thing, joined to another thing',
+  check(steps, i) {
+    const { actions, sentence, engine } = steps[i]!;
+    for (const a of allActions(actions)) {
+      const list = [...piecesIn(a.reading)].find((n) => {
+        if (!Array.isArray(n.items) || n.join === undefined) return false;
+        const [one, next] = n.items as ReadingNode[];
+        const finds = base(one) === 'noun.value' || (base(one) === 'noun.thing' && one.type === 'Match');
+        return finds && base(next) === 'noun.thing' && next.type !== 'Match' && !!foundIn(one);
+      });
+      if (!list) continue;
+      const [one, next] = list.items as ReadingNode[];
+      const end = readingEnd(list) ?? sentence.length;
+      const said = (n: ReadingNode, to = readingEnd(n)) => sentence.slice(n.at, to).trim();
+      const inside = foundIn(one)!;
+      const both = `${sentence.slice(0, inside.at)}(${said(inside, end)})${sentence.slice(end)}`;
+      return {
+        message: `${said(next)} is taken whole here, beside what is found in ${said(inside)}: things looked in together go in parentheses`,
+        ...(read(engine, both, { hints: false }).ok
+          ? { fix: { label: 'Look in both', replace: true, sentence: both } }
+          : {}),
+      };
+    }
+    return undefined;
+  },
+});
+/** The thing a kind of value is looked for in; undefined where that is no thing. */
+const foundIn = (n: ReadingNode): ReadingNode | undefined =>
+  ((n.filters ?? []) as ReadingNode[])
+    .filter((f) => f.word === 'in')
+    .map((f) => f.obj as ReadingNode)
+    .find((o) => base(o) === 'noun.thing');
+
 // A reference that cannot be read stops its step when it runs, and Save refuses it: said while it is
 // written, each on the reference it is about.
 defineHint({
@@ -347,6 +406,8 @@ defineHint({
     const over = new Set<string>();
     const checked = new Set<string>();
     const noKey = new Set<string>();
+    // Read once: a hint is asked of every step, and looks through all of them.
+    const keyed = new Set(wordsTagged(s.engine.defs, 'keyed'));
     for (const [k, st] of steps.entries()) {
       const { saves, own } = namesGiven(st.actions);
       // Where nobody says how many steps are nested under it, any after its colon may be.
@@ -355,7 +416,7 @@ defineHint({
       if (k <= i) for (const n of own) (i <= k + nested ? saved : over).add(n);
       for (const a of st.actions) {
         // What a flow saves without a key is read as any other value: only its own name is known to be none.
-        if (k < i && !a.as && carriesTag('verb', a.word, 'keyed') && a.value) noKey.add(a.value);
+        if (k < i && !a.as && keyed.has(a.word) && a.value) noKey.add(a.value);
       }
       for (const n of namesChecked(st.sentence, st.actions)) checked.add(n);
     }

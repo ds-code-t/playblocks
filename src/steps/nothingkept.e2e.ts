@@ -90,7 +90,7 @@ test('a loop over a reference, and a name nothing was saved as', async (t) => {
       await assert.rejects(
         run('for {{none}}, click the 1st "Pick" Button'),
         (e: Error & { possibleCause?: string }) =>
-          /for all of \{\{none\}\}: there is nothing to repeat for/.test(e.message) &&
+          /^for \{\{none\}\}: there is nothing to repeat for/.test(e.message) &&
           /"for any of \{\{none\}\}"/.test(e.possibleCause ?? ''),
         where,
       );

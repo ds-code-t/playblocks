@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
 import { read } from '../backbone/index.ts';
-import { defineValue, undefineValue } from '../data/index.ts';
+import { data, defineValue, NamedElement, undefineValue, withScope } from '../data/index.ts';
 import { resolve, resolveAsync, setProjectFunctions } from '../template/index.ts';
 import { stepEngine } from './core.ts';
 import { type FunctionSays, functionsOf } from './functions.ts';
@@ -66,6 +66,30 @@ test('an input is read as its kind; a value that is none names the input and the
   stops('{{$pbTimes()}}', /the size of \$pbTimes is a number, and this is nothing/);
   stops('{{$pbTimes(5, "sideways")}}', /the how of \$pbTimes is "up" or "down", and this is "sideways"/);
   stops('{{$pbTimes(5, "up", 1, 9)}}', /\$pbTimes takes 3 \(size, how, by\), and this call gives 4/);
+});
+
+test('an input that is a type is given the thing, and one that is a value what the thing holds', async (t) => {
+  functions(t, {
+    pbLabel: { inputs: { row: { kind: 'Row' } }, run: ({ row }) => row.label },
+    pbWords: { inputs: { said: { kind: 'text' } }, run: ({ said }) => `${typeof said} ${said}` },
+    pbAny: { inputs: { of: { kind: 'data' } }, run: ({ of }) => `${typeof of} ${of}` },
+  });
+  const row = (type: string) =>
+    new NamedElement({
+      type,
+      description: `the 1st ${type}`,
+      value: 'Ada $40',
+      parts: { label: () => 'Order of Ada' },
+      is: (x) => x === type,
+    });
+  await withScope('test', 'a thing', () => {
+    data.set('row', row('Row'));
+    data.set('button', row('Button'));
+    assert.equal(resolve('{{$pbLabel(row)}}'), 'Order of Ada');
+    assert.equal(resolve('{{$pbWords(row)}}'), 'string Ada $40');
+    assert.equal(resolve('{{$pbAny(row)}}'), 'string Ada $40');
+    stops('{{$pbLabel(button)}}', /the row of \$pbLabel is a Row, and this is the 1st Button/);
+  });
 });
 
 test('what a function gives is read as its kind, a promise too', async (t) => {

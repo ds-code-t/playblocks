@@ -4,7 +4,7 @@
 // the runner's own phrases (a dialog's answer, the network, the Clock, the Browser's storage) ask for
 // it themselves.
 import { getTestScope } from '../data/index.ts';
-import { fillsSlot, readsMember, readThrough, textOf, valueTypeDef } from '../lexicon/index.ts';
+import { fillsSlot, numberTyped, readsMember, readThrough, textOf, valueTypeDef } from '../lexicon/index.ts';
 import {
   addSecret,
   forUse,
@@ -44,8 +44,17 @@ export function valueReadAs(a: StepAction, written: string | undefined, got: unk
   return readThrough(got, typesOf(a, written, got));
 }
 
-/** A value as the text that leaves PlayBlocks: tagged literals come off, so a masked value is its secret. */
-const asText = (value: unknown): string => textOf(forUse(value));
+/**
+ * A value as the text that leaves PlayBlocks: tagged literals come off, so a masked value is its secret. One
+ * that goes into a field (`typed`) has its number as a person there writes it (`1,5`).
+ */
+export function asText(value: unknown, typed = false): string {
+  const v = forUse(value);
+  return typed && typeof v === 'number' ? numberTyped(v) : textOf(v);
+}
+
+/** Whether what a phrase does with a text puts it into a field, or picks it there. */
+export const intoField = (how: string | undefined): boolean => how === 'typed' || how === 'selected';
 
 /**
  * The same as text. One written in a slot is asked what it is before it is any text (`value`); every
@@ -55,13 +64,14 @@ export function textReadAs(
   a: StepAction,
   written: string | undefined,
   { text, value }: { text: () => string; value: () => unknown },
+  typed = false,
 ): string {
   const how = howWritten(a, written);
-  if (how?.slot) return asText(valueReadAs(a, written, value()));
+  if (how?.slot) return asText(valueReadAs(a, written, value()), typed);
   const got = text();
   // Unfilled and sent as written (`unresolved`): no value to read.
   if (!written || !how || (isReference(written) && got === written.trim())) return got;
-  return asText(valueReadAs(a, written, got));
+  return asText(valueReadAs(a, written, got), typed);
 }
 
 /**

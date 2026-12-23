@@ -8,11 +8,13 @@ import { PbError } from '../registry/index.ts';
 import {
   ATTR,
   byIdFrom,
+  calledWithout,
   goesOn,
   labelTied,
   MARKER_TYPE,
   markersIn,
   memberWay,
+  notDisplayed,
   opensOf,
   query,
   readings,
@@ -24,6 +26,7 @@ import {
   thingQuery,
   tickedPartly,
   wordsDrawn,
+  wordsRead,
 } from '../snapshot/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { inParts } from '../driver-browser/index.ts';
@@ -82,7 +85,10 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
   // A dropdown holds the options chosen, by their words.
   const chosen =
     n.tag === 'select'
-      ? wordsOf(optionsOf(snap, n).filter((o) => o.states.includes('selected'))).join(', ')
+      ? wordsOf(
+          snap,
+          optionsOf(snap, n).filter((o) => o.states.includes('selected')),
+        ).join(', ')
       : undefined;
   const state = (word: string, type?: string): boolean => {
     const is = stateOk(n, word, stateWay(snap, type)(word, n), snap);
@@ -121,8 +127,9 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
   };
 }
 
-/** What each of some options says. */
-const wordsOf = (options: SNode[]): string[] => options.map((o) => (o.name || o.text).trim());
+/** What each of some options says, less what nobody sees in it. */
+const wordsOf = (snap: Snapshot, options: SNode[]): string[] =>
+  options.map((o) => (calledWithout(snap, o) || o.text).trim());
 
 /** Every element of a type in a frame. */
 const allOf = (snap: Snapshot, category: string): SNode[] =>
@@ -180,6 +187,19 @@ const optionsOf = (snap: Snapshot, n: SNode): SNode[] =>
     ? [...n.el.querySelectorAll('option')].flatMap((o) => snap.byEl.get(o) ?? [])
     : (ownOptions(snap, n, allOf(snap, 'Option')) ?? []);
 
+/** Whether an option, or the group it is in, is taken out of its list. */
+const takenOut = ({ el }: SNode): boolean => {
+  const group = el.parentElement;
+  return notDisplayed(el) || (group?.localName === 'optgroup' && notDisplayed(group));
+};
+
+/** Those of a list's options that a person finds in it: of an open one, those that show. */
+function offered(options: SNode[]): SNode[] {
+  const there = options.filter((o) => !takenOut(o));
+  const shown = there.filter(showsNow);
+  return shown.length ? shown : there;
+}
+
 /** The list an element is, or opens, as it shows now, where the page draws it itself. */
 export function shownList<H>(
   snap: Snapshot,
@@ -205,7 +225,7 @@ export function shownList<H>(
     ...(several ? { several } : {}),
     options: options.map((o) => ({
       ref: o.ref,
-      words: wordsOf([o])[0]!,
+      words: wordsOf(snap, [o])[0]!,
       chosen: chosen(o),
       hit: () => hit(o),
     })),
@@ -260,6 +280,7 @@ export function lookOf(n: SNode, snap?: Snapshot): Look {
       return value();
     },
     ...(inParts(type) ? { inParts: type } : {}),
+    ...(type === 'number' ? { number: true as const } : {}),
     ...(n.list ? { list: true } : {}),
   };
 }
@@ -295,7 +316,12 @@ function inField(snap: Snapshot, n: SNode): unknown {
   }
   // A list the page draws itself: the options chosen in it.
   const list = n.role === 'listbox' ? optionsOf(snap, n) : [];
-  return list.length ? wordsOf(list.filter((o) => o.states.includes('selected'))).join(', ') : undefined;
+  return list.length
+    ? wordsOf(
+        snap,
+        list.filter((o) => o.states.includes('selected')),
+      ).join(', ')
+    : undefined;
 }
 
 /** An app's controls that hold the items they open: those items' words are not on the control. */
@@ -339,13 +365,11 @@ function textOn(snap: Snapshot, n: SNode, type?: string): string {
   return own ? String(given(snap, n, own)) : drawnOn(snap, n);
 }
 
-/** The words of a label, without the control it is wrapped round (`<label>Size <select>…</select></label>`). */
-function wordsOfLabel(l: Element): string {
-  const c = l.cloneNode(true) as Element;
-  for (const k of c.querySelectorAll('input, select, textarea, button, [role=combobox], [role=listbox]'))
-    k.remove();
-  return (c.textContent ?? '').replace(/\s+/g, ' ').trim();
-}
+/** What stands in a label and is none of its words: the control it is wrapped round, or beside. */
+const CONTROLS = 'input, select, textarea, button, [role=combobox], [role=listbox]';
+
+/** The words a person reads in a label, without the control it is wrapped round (`<label>Size <select>…</select></label>`). */
+const wordsOfLabel = (snap: Snapshot, l: Element): string => wordsRead(snap, l, CONTROLS);
 
 /** What a dropdown shows while nothing is chosen, when it is none of its options. */
 function promptOf(snap: Snapshot, n: SNode): string | undefined {
@@ -356,7 +380,7 @@ function promptOf(snap: Snapshot, n: SNode): string | undefined {
     return prompt ? (first.textContent ?? '').trim() : undefined;
   }
   if (n.list || !n.text) return n.list?.prompt;
-  const options = wordsOf(optionsOf(snap, n));
+  const options = wordsOf(snap, optionsOf(snap, n));
   if (!options.length)
     throw cannotSay(
       'label',
@@ -367,24 +391,27 @@ function promptOf(snap: Snapshot, n: SNode): string | undefined {
 }
 
 /**
- * The label of an element, by the first that is there: a label tied to it, its name for screen readers,
- * its placeholder. What a dropdown shows is its placeholder only when it is none of its options.
+ * The label of an element, by the first that is there: the words that name it (all of them, where several do:
+ * a cell's row and column), a label tied to it, its name for screen readers, its placeholder. Only what a
+ * person reads in them counts. What a dropdown shows is its placeholder only when it is none of its options.
  */
 function labelOf(snap: Snapshot, n: SNode): string {
   const { el } = n;
   const ids = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
-  const tied = [
-    ...el.ownerDocument.querySelectorAll('label'),
-    ...ids.flatMap((id) => byIdFrom(el, id) ?? []),
-  ];
-  for (const l of tied) {
-    const words = labelTied(l, el) ? wordsOfLabel(l) : '';
+  // What it holds or shows itself names nothing beside it.
+  const naming = ids
+    .flatMap((id) => byIdFrom(el, id) ?? [])
+    .filter((l) => labelTied(l, el) && !el.contains(l));
+  const named = [...new Set(naming)].map((l) => wordsOfLabel(snap, l)).filter(Boolean);
+  if (named.length) return named.join(' ');
+  for (const l of el.ownerDocument.querySelectorAll('label')) {
+    const words = labelTied(l, el) ? wordsOfLabel(snap, l) : '';
     if (words) return words;
   }
   const chosen =
     n.role === 'combobox' || n.role === 'listbox' || el.getAttribute('aria-haspopup') === 'listbox';
   // A dropdown a page draws takes its name from what it shows: that is no label by itself.
-  if (n.name && !(chosen && n.name === n.text)) return n.name;
+  if (n.name && !(chosen && n.name === n.text)) return calledWithout(snap, n);
   const placeholder = el.getAttribute('placeholder') ?? el.getAttribute('aria-placeholder');
   const words = placeholder || (chosen ? promptOf(snap, n) : undefined);
   if (words) return words;
@@ -397,11 +424,12 @@ function labelOf(snap: Snapshot, n: SNode): string {
 
 /** What an element is called: what the words in front of its type are matched with, first its name. */
 function nameOn(snap: Snapshot, n: SNode): string {
-  if (n.name) return n.name;
+  // A field is called by what a person reads as its label.
+  if (n.name && !takesTyping(n) && !/^(?:select|input)$/.test(n.tag)) return calledWithout(snap, n);
   try {
     return labelOf(snap, n);
   } catch {
-    return n.text;
+    return n.name || n.text;
   }
 }
 
@@ -413,11 +441,11 @@ const READERS: Record<string, (snap: Snapshot, n: SNode, name?: string) => unkno
   warning: (snap, n) => markedWords(snap, n, 'warning'),
   info: (snap, n) => markedWords(snap, n, 'info'),
   options: (snap, n) => {
-    if (n.tag === 'select' || n.role === 'listbox') return wordsOf(optionsOf(snap, n));
+    if (n.tag === 'select' || n.role === 'listbox') return wordsOf(snap, offered(optionsOf(snap, n)));
     const own = ownOptions(snap, n, allOf(snap, 'Option'));
     // A list it names that shows with nothing in it has none.
     if (own || opensOf(n).some((l) => (snap.byEl.get(l)?.level ?? 'hidden') !== 'hidden'))
-      return wordsOf(own ?? []);
+      return wordsOf(snap, offered(own ?? []));
     throw cannotSay(
       'options',
       n,

@@ -400,7 +400,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Sentence',
     pattern: "'given' TEXT:name 'is' Any:value",
     about:
-      'A given line gives a name to a thing or a value for the step after it and the steps nested in it. Given lines stack above a step and fuse to each other and to it. It runs nothing by itself.',
+      'A given line gives a name to a thing or a value for the step after it and the steps nested in it. Given lines stack above a step and fuse to each other and to it. It runs nothing by itself: what it names is found, or worked out, when a step first reads the name; several things or values are a list.',
     example: 'given "x" is the Row with a "red" Cell',
   },
   {
@@ -613,10 +613,18 @@ export const TEMPLATES: TemplateDef[] = [
   {
     id: 'sought',
     makes: 'Soughts',
-    pattern: "ActNounV:what 'in' Whole:in | ActNounT:what 'in' Whole:in",
+    pattern: "ActNounV:what 'in' Whole:in Thats:that? | ActNounT:what 'in' Whole:in Thats:that?",
     about:
-      'What a verb takes out of a value: a kind of value, or what a pattern or a text matches, and the value it is found in.',
-    example: 'replace the first "a" Match in "{{note}}" with "b"',
+      'What a verb takes out of a value: a kind of value, or what a pattern or a text matches, the value it is found in, and what each has to be.',
+    example: 'replace every number in "{{note}}" that is greater than 9 with "#"',
+  },
+  {
+    id: 'thats',
+    makes: 'Thats',
+    list: { join: 'That', comma: 'never' },
+    pattern: 'That',
+    about: 'What each of those found in a value has to be, joined by `and` or by `or`.',
+    example: 'replace any number in "{{note}}" that is greater than 9 and that is less than 20 with "#"',
   },
   {
     id: 'anew',
@@ -2730,7 +2738,8 @@ export const WORDS: WordDef[] = [
     gives: { shape: 'the new value' },
   }),
   verb('insert', [puts('Value', 'into', 'Value')], 'data', {
-    about: 'Puts a value into a saved list or map.',
+    about:
+      'Puts a value into a saved list or map. Under a name whose values were saved one by one it is one more of them.',
     example: 'insert "{{item}}" into {{basket}}',
     tags: ['quiet'],
   }),

@@ -5,7 +5,7 @@
 import { PbError } from '../registry/index.ts';
 import { plainOf } from '../lexicon/index.ts';
 import { setIn } from './choose.ts';
-import { asHeld } from './datefields.ts';
+import { asHeld, asTaken } from './datefields.ts';
 import { defineDoer, type DoKit } from './doers.ts';
 import { nameFilled } from './slots.ts';
 import { PARTLY } from './surface.ts';
@@ -48,7 +48,7 @@ defineDoer('set', async (a, k) => {
       }
     }
     if (look.role === 'slider') return slideTo(hit, Number(plainOf(want.trim(), 'number')), k);
-    const text = look.inParts ? asHeld(want, look.inParts) : want;
+    const text = look.inParts ? asHeld(want, look.inParts) : asTaken(want, look);
     return k.surface.input(hit, { text, how: k.mode === 'full' ? 'set' : 'replace' });
   });
 });

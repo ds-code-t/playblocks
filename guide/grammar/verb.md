@@ -8,7 +8,7 @@ Works with values: reads, keeps, tracks or drops them.
 
 - `forget`: Lets a saved value go, with all that was saved under its name. `forget "order"`
 - `get`: Reads what it names and keeps nothing: what it read is `it` for the phrase after, and a name after `as` for the rest of the line and the steps nested under it. `save` keeps a value for later lines. `get the "Total" Text, then enter it into the "Amount" Textbox`
-- `insert`: Puts a value into a saved list or map. `insert "{{item}}" into {{basket}}`
+- `insert`: Puts a value into a saved list or map. Under a name whose values were saved one by one it is one more of them. `insert "{{item}}" into {{basket}}`
 - `replace`: Makes a new value of one it looks in, with something else where it finds a kind of value, a pattern or a text. The value it looks in is not changed, and neither is the page. `replace every zip-code in "{{note}}" with "XXXXX" as "masked"`
 - `save`: Keeps what it names under a name, for later steps: in the test, or in the flow or group with a name of its own that the step is in. `save the "Order" Text as "order"`
 - `track`: Records a business entity the test touched, under a name, with what happened to it. `track "{{orderId}}" under "order" that was created`

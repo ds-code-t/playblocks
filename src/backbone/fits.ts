@@ -702,12 +702,18 @@ function misplaced(engine: Engine, reading: Reading | Reading[]): Misfit[] {
   return out;
 }
 
+/** Whether a filter says what something is looked for in: `in "{{address}}"`, `in the "Contact" Section`. */
+const saysWhere = (f: unknown): boolean =>
+  isNode(f) && /^(?:in|for|from)$/.test(String(f.word)) && f.not === undefined;
+
 /**
  * What is looked for in a text and is nothing that is found in one: a kind of value in front of a Match
- * (a kind is looked for by its own name), and a thing where a verb takes what it finds in a value.
+ * (a kind is looked for by its own name), a Match with nothing to look for it in, and a thing where a verb
+ * takes what it finds in a value.
  */
 function neverSought(reading: Reading | Reading[]): Misfit[] {
   const out: Misfit[] = [];
+  const inside = new Set<N>();
   const no = (n: N, word: string, kind: string, of: string, message: string): void =>
     void out.push({ at: n.at, word, kind, tag: '', of, message });
   const visit = (n: unknown): void => {
@@ -722,6 +728,17 @@ function neverSought(reading: Reading | Reading[]): Misfit[] {
         `a kind of value is looked for by its own name, with no Match after it (every ${n.kind} in …)`,
       );
     const sought = base(n) === 'sought' ? n.what : undefined;
+    // What is replaced has the value it is looked for in beside it.
+    if (isNode(sought)) inside.add(sought);
+    // A Match read by itself, with no line, may be what is replaced.
+    if (n !== reading && n.type === 'Match' && !inside.has(n) && ![n.filters ?? []].flat().some(saysWhere))
+      no(
+        n,
+        'Match',
+        'type',
+        'the Match type',
+        'nothing says what the Match is looked for in: the text goes after `in` (the first "x" Match in "{{x}}", every "x" Match in the "Contact" Section)',
+      );
     if (isNode(sought) && base(sought) === 'noun.thing' && sought.type !== 'Match')
       no(
         sought,

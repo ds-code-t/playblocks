@@ -5,8 +5,9 @@
 // each page it keeps (`src/records/screen.ts`). And the words a person reads in one element, each way a
 // step may write them, which a Text is called by.
 import { drawn } from '../element-types/index.ts';
+import { keptShort } from '../registry/index.ts';
 import { ATTR, type SNode } from './model.ts';
-import { INTERACTIVE, norm, shut, SPACED } from './roles.ts';
+import { contentText, INTERACTIVE, norm, shut, SPACED } from './roles.ts';
 import type { Snapshot } from './snapshot.ts';
 import { styleWords } from './stylewords.ts';
 
@@ -90,21 +91,19 @@ export const behind = (n: SNode): boolean =>
 /** Whether an element shows now, at most further down or under something: nothing need be opened to see it. */
 export const showsNow = (n: SNode): boolean => n.level !== 'hidden' && !behind(n);
 
-const READ = new WeakMap<Snapshot, Map<Element, string[]>>();
+/** A piece of the words in an element, with whether it stands apart from the one before it, and whether a style draws it. */
+interface Piece {
+  words: string;
+  apart: boolean;
+  drawn: boolean;
+}
 
 /**
- * What a person reads in an element, less what stands in parts no one can see (hidden, or, where the element
- * itself shows, in what is still to be opened: the items of a menu), each way a step may write it: its
- * pieces apart, or those that touch as one word (`Sek<b>ret</b>`); with the words its styles draw in it and
- * without them (`City *` and `City`); and what its own style draws, alone (`3 new`).
+ * The words a person reads in an element, piece by piece, less what stands in parts no one can see (hidden, or,
+ * where the element itself shows, in what is still to be opened: the items of a menu), or in one of `without`.
  */
-export function readings(snap: Snapshot, el: Element): string[] {
-  const known = READ.get(snap) ?? new Map<Element, string[]>();
-  READ.set(snap, known);
-  let read = known.get(el);
-  if (read) return read;
-  /** Each piece of text, with whether it stands apart from the one before it, and whether a style draws it. */
-  const pieces: { words: string; apart: boolean; drawn: boolean }[] = [];
+function piecesOf(snap: Snapshot, el: Element, without?: string): Piece[] {
+  const pieces: Piece[] = [];
   let apart = false;
   const add = (words: string, drawn: boolean) => {
     if (!words) return;
@@ -125,23 +124,48 @@ export function readings(snap: Snapshot, el: Element): string[] {
       const before = c.previousSibling?.nodeType === 1 ? (c.previousSibling as Element) : undefined;
       const spaced = SPACED.test((c as Element).localName);
       apart ||= spaced || (!!before && readApart(snap.byEl.get(before), snap.byEl.get(c as Element)));
-      walk(c as Element, hidden);
+      if (without && (c as Element).matches(without)) apart = true;
+      else walk(c as Element, hidden);
       apart ||= spaced;
     }
     add(style?.after ?? '', true);
   };
   walk(el, false);
+  return pieces;
+}
+
+const joined = (pieces: Piece[]): string =>
+  pieces.map((p, i) => (i && p.apart ? ' ' : '') + p.words).join('');
+
+/** The words of its own that a person reads in an element, less those in one of `without` (a field in its label). */
+export const wordsRead = (snap: Snapshot, el: Element, without?: string): string =>
+  norm(joined(piecesOf(snap, el, without).filter((p) => !p.drawn)));
+
+/**
+ * What an element is called, less what stands in its name where nobody sees it: a name made of the words in
+ * it (`Delete`, and `order 5` for a screen reader) is those a person reads there. One nobody reads is its name.
+ */
+export const calledWithout = (snap: Snapshot, n: SNode): string =>
+  (n.name && keptShort(contentText(n.el), 200) === n.name && wordsRead(snap, n.el)) || n.name;
+
+const READ = new WeakMap<Snapshot, Map<Element, string[]>>();
+
+/**
+ * What a person reads in an element, less what stands in parts no one can see (`piecesOf`), each way a step may
+ * write it: its pieces apart, or those that touch as one word (`Sek<b>ret</b>`); with the words its styles draw
+ * in it and without them (`City *` and `City`); and what its own style draws, alone (`3 new`).
+ */
+export function readings(snap: Snapshot, el: Element): string[] {
+  const known = READ.get(snap) ?? new Map<Element, string[]>();
+  READ.set(snap, known);
+  let read = known.get(el);
+  if (read) return read;
+  const pieces = piecesOf(snap, el);
   const own = pieces.filter((p) => !p.drawn);
   const ways = own.length < pieces.length ? [own, pieces] : [own];
-  const { before, after } = itself?.level === 'hidden' ? { before: '', after: '' } : styleWords(el);
-  const said = [
-    ...ways.flatMap((all) => [
-      all.map((p) => p.words).join(' '),
-      all.map((p, i) => (i && p.apart ? ' ' : '') + p.words).join(''),
-    ]),
-    before,
-    after,
-  ];
+  const { before, after } =
+    snap.byEl.get(el)?.level === 'hidden' ? { before: '', after: '' } : styleWords(el);
+  const said = [...ways.flatMap((all) => [all.map((p) => p.words).join(' '), joined(all)]), before, after];
   read = [...new Set(said.map(norm))].filter((f, i) => f || !i);
   known.set(el, read);
   return read;

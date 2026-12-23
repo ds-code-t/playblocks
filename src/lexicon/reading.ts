@@ -442,7 +442,7 @@ function partsOf(
     [...has].map(([k, m]) => [
       k,
       () => {
-        const x = m.from ? m.from(plain) : groups[camel(k)];
+        const x = m.from ? m.from(plain, groups) : groups[camel(k)];
         if (x === undefined || x === '') return undefined;
         const part = typeof x === 'string' && m.kind && valueTypeDef(m.kind) ? convert(x, m.kind) : x;
         return handing.through(whole, () => part);

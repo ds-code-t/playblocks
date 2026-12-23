@@ -343,6 +343,8 @@ export interface StepAction {
     /** So many of a stored list (`for 2 of {{orders}}`): the first ones. */
     first?: number;
     what: string;
+    /** The loop as the line says it (`for every Row`). */
+    written: string;
     context: boolean;
     as?: string;
     colon?: boolean;
@@ -386,6 +388,8 @@ export interface StepAction {
    * `target` is the element it finds then.
    */
   define?: { name: string; text: string; value?: string };
+  /** It reads the value of a given line's name, for the phrase that uses it: it gives that phrase nothing else. */
+  given?: true;
   /**
    * A whenever line: one trigger. Its condition, its one step as written (run each time it fires),
    * its options, and its name (the line as written). It runs nothing when read: the block it fuses

@@ -12,7 +12,7 @@ import { mapReferences } from '../template/index.ts';
 import type { Painted } from './pictured.ts';
 import { verbRead } from './core.ts';
 import { type StepAction, type Target, word } from './grammar.ts';
-import { lastTypeOf, textReadAs, valueReadAs } from './readas.ts';
+import { intoField, lastTypeOf, textReadAs, valueReadAs } from './readas.ts';
 import { changeSetting } from './settingline.ts';
 import type { Gave } from './itvalue.ts';
 import type { Surface } from './surface.ts';
@@ -170,7 +170,7 @@ function readingAs(k: DoKit, a: StepAction): DoKit {
   return Object.create(k, {
     text: {
       value: (v: string | undefined, how?: string) =>
-        textReadAs(a, v, { text: () => k.text(v, how), value: () => k.value(v ?? '') }),
+        textReadAs(a, v, { text: () => k.text(v, how), value: () => k.value(v ?? '') }, intoField(how)),
     },
     value: {
       value(v: string) {

@@ -1,8 +1,8 @@
 // How values are saved. A saved top-level name is one flat list (its history):
 // each save adds to it, saving a list adds its items one by one, and a plain read gives the
-// latest. "as one entry" keeps a list whole; "insert into" adds one item to a list at any path;
-// "overwrite" replaces a name's whole history with one entry. A nested path (order.status) always
-// replaces that one value, so objects are never mangled.
+// latest. "as one entry" keeps a list whole; "insert into" adds one item to a list at any path, and to a
+// name's history where what it holds is no list; "overwrite" replaces a name's whole history with one
+// entry. A nested path (order.status) always replaces that one value, so objects are never mangled.
 //
 // Marks belong to a name (a top-level name or an exact path, never a property name wherever it
 // appears). The saving rules:
@@ -255,6 +255,11 @@ export function saveValue(
     map.keep(name, entries);
     notifySave({ key, value: told, map, name, entry, ...(opts.read ? { read: opts.read } : {}) });
   };
+  /** What is saved now, as an entry; a list saved as one value says so. */
+  const made = (v: unknown, writes?: string): Entry => ({
+    ...entryNow(map, name, v, writes),
+    ...(opts.oneEntry && Array.isArray(v) ? { list: true as const } : {}),
+  });
   let saved = kept;
   if (part.length) {
     // A path changes one value inside the name's latest entry, which is the same entry, saved now again.
@@ -262,9 +267,14 @@ export function saveValue(
     const now = entryNow(map, name, withPart(was, part, kept[0], opts.how === 'insert', path));
     const last = now.value === was ? had.pop() : undefined;
     keep(last ? [...had, Object.assign(last, now)] : [now], kept[0], [map.address(name), ...part].join('.'));
+  } else if (opts.how === 'insert' && had.at(-1)?.list) {
+    // The name holds a list (`set`, `kept whole`): the item goes into it.
+    const last = had.pop()!;
+    const list = [...(map.read(name) as unknown[]), kept[0]];
+    keep([...had, Object.assign(last, entryNow(map, name, list))], kept[0]);
   } else if (opts.how === 'overwrite' || ms.some((m) => m.single || m.constant)) {
     const v = kept[kept.length - 1];
-    keep([entryNow(map, name, constant ? deepFreeze(v) : v)], v);
+    keep([made(constant ? deepFreeze(v) : v)], v);
     saved = [v];
   } else {
     // A name kept per writer has one entry for each, the newest last.
@@ -284,7 +294,7 @@ export function saveValue(
             'this may be because the name keeps a fixed number of values and does not roll (a rolling one drops the oldest)',
         });
       const room = Math.max(0, others.length - most + 1);
-      entries = [...others.slice(room), entryNow(map, name, v, writes)];
+      entries = [...others.slice(room), made(v, writes)];
       keep(entries, v);
       return true;
     });

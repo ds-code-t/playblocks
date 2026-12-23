@@ -1,6 +1,6 @@
 // Dates and times of day, and an amount of calendar time (months and years), whose length depends
 // on the date it is added to. The one place a date or a time is read from text.
-import { localeNow, NO_LOCALE, refused, type ValueTypeDef } from '../valuetypes.ts';
+import { localeNow, NO_LOCALE, notComparable, refused, type ValueTypeDef } from '../valuetypes.ts';
 
 const DAY = 86_400_000;
 
@@ -16,10 +16,34 @@ export const dateOf = (plain: unknown): Date => new Date(Math.round(Number(plain
 /** A JavaScript Date as a date's plain form. */
 const plainDate = (d: Date): number => d.getTime() / DAY;
 
-const isoText = (p: unknown): string => {
+/** The offset from UTC a date is written with (`-08:00`), and how much of a day it is; none for one in UTC. */
+function offsetOf(text = ''): { zone: string; days: number } | undefined {
+  const [, sign, h, m] = /[T ]\d{2}:\d{2}\S*([+-])(\d{2}):?(\d{2})$/.exec(text.trim()) ?? [];
+  if (!sign || (h === '00' && m === '00')) return undefined;
+  const days = ((sign === '-' ? -1 : 1) * (Number(h) * 60 + Number(m))) / 1440;
+  return { zone: `${sign}${h}:${m}`, days };
+}
+
+/** The ISO writing; one made of a date with an offset has that offset too. */
+const isoText = (p: unknown, came?: string): string => {
+  const at = offsetOf(came);
+  if (at)
+    return dateOf(Number(p) + at.days)
+      .toISOString()
+      .replace(/(?:\.000)?Z$/, at.zone);
   const iso = dateOf(p).toISOString();
   return iso.endsWith('T00:00:00.000Z') ? iso.slice(0, 10) : iso.replace('.000Z', 'Z');
 };
+
+/** A date that is worked out: one no four digits write the year of is none. */
+function inCalendar(plain: number): number {
+  const year = dateOf(plain).getUTCFullYear();
+  if (year >= 1 && year <= 9999) return plain;
+  throw notComparable(
+    'what comes of it is no date: its year is not from 1 to 9999',
+    'this may be because the amount is meant in a smaller unit',
+  );
+}
 
 /** A date some months later: the same day of the month, or the last one the month has. */
 function monthsOn(plain: unknown, months: number): number {
@@ -95,25 +119,30 @@ export const DATES: ValueTypeDef[] = [
       year: {
         kind: 'integer',
         about: 'its year',
-        from: (p) => dateOf(p).getUTCFullYear(),
+        // As it is written where it is: at 23:30 with -08:00 on the 31st it is the 31st.
+        from: (p, g) => (g.year === undefined ? dateOf(p).getUTCFullYear() : Number(g.year)),
         example: `ensure "2026-12-24" date's year is 2026`,
       },
       month: {
         kind: 'integer',
         about: 'its month, from 1',
-        from: (p) => dateOf(p).getUTCMonth() + 1,
+        from: (p, g) => (g.month === undefined ? dateOf(p).getUTCMonth() + 1 : Number(g.month)),
         example: `ensure "2026-12-24" date's month is 12`,
       },
       day: {
         kind: 'integer',
         about: 'its day of the month',
-        from: (p) => dateOf(p).getUTCDate(),
+        from: (p, g) => (g.day === undefined ? dateOf(p).getUTCDate() : Number(g.day)),
         example: `ensure "2026-12-24" date's day is 24`,
       },
     },
     adds: {
-      duration: (p, amount, sign) => Number(p) + (sign * Number(amount)) / DAY,
-      'calendar-span': (p, amount, sign) => monthsOn(p, sign * Number(amount)),
+      duration: (p, amount, sign) => inCalendar(Number(p) + (sign * Number(amount)) / DAY),
+      // The month is counted where the date is written.
+      'calendar-span': (p, amount, sign, came) => {
+        const off = offsetOf(came)?.days ?? 0;
+        return inCalendar(monthsOn(Number(p) + off, sign * Number(amount)) - off);
+      },
     },
     ambiguous: NO_LOCALE,
     reads: {

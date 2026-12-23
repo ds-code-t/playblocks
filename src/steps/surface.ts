@@ -23,6 +23,8 @@ export interface Look {
   value?: string;
   /** For a field drawn in parts, what they make: a `date`, a `time`, a `month`, a `week`, a `datetime-local`. */
   inParts?: string;
+  /** It is the browser's own field for a number, which holds one the way a program writes it (`1.5`). */
+  number?: true;
   /** A drop-down the page draws round its text box: its value is what is chosen, not what is typed. */
   list?: true;
 }

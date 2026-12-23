@@ -46,8 +46,8 @@ interface QueryRead {
 
 /**
  * Give a value to what a path or a query names (`set "users[role='admin'].status" to "active"`): a name,
- * in a step's map or not, is changed where a read finds it, clean of its history; a query changes every
- * match in the stored data, all or nothing.
+ * in a step's map or not, is changed where a read finds it, clean of its history, and a list is that name's
+ * one value; a query changes every match in the stored data, all or nothing.
  */
 export function setValue(
   from: Scope,
@@ -62,7 +62,7 @@ export function setValue(
   const here = names.some((n) => holding(n, from));
   const shared = !here && names.some((n) => runMap().has(n));
   if (dot < 0 || inStepsMap(from, path) || !(here || shared)) {
-    changeValue(from, path, value, { ...opts, how: 'overwrite' });
+    changeValue(from, path, value, { ...opts, how: 'overwrite', oneEntry: true });
     return;
   }
   const prop = path.slice(dot + 1).replace(/^`|`$/g, '');

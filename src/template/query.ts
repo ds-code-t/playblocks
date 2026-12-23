@@ -60,7 +60,7 @@ export function setProjectFunctions(of: Record<string, QueryFunction['fn']>): vo
     if (was) functions.set(name, was);
     else functions.delete(name);
   under = new Map(Object.keys(of).map((name) => [name, functions.get(name)]));
-  for (const [name, fn] of Object.entries(of)) functions.set(name, { fn, takes: 'typed' });
+  for (const [name, fn] of Object.entries(of)) functions.set(name, { fn, takes: 'thing' });
   compiled.clear();
 }
 

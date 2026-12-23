@@ -509,6 +509,20 @@ function cut(
       const m = /^[a-z][\w-]*/.exec(rest);
       if (!m) return { ok: false, at: i, message: `"${ch}" cannot stand here` };
       const e = (owned ? members : lexicon).get(m[0]);
+      if (!e && owned && engine.defs.words.some((w) => w.kind === 'valuetype' && w.key === m[0])) {
+        const [before, after] = [text.slice(0, i), text.slice(i + m[0].length)];
+        return {
+          ok: false,
+          at: i,
+          message: `"${m[0]}" is a kind of value, and no member: it goes right after what it is read off, with no possessive`,
+          // What a thing holds is asked of it (`with a value that is …`), and `it` is its own value.
+          instead: [
+            `${before.replace(/whose\s+$/, 'with a ')}${m[0]} that${after}`,
+            `${before.replace(/['’]s?\s+$/, ' ')}${m[0]}${after}`,
+            `${before.replace(/\bits\s+$/, 'it')}${after}`,
+          ],
+        };
+      }
       if (!e && owned)
         return {
           ok: false,

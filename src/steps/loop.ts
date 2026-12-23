@@ -12,6 +12,7 @@ import { type Operand, standsFor } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { forUse, isReference, onlyReference, resolve, truthy } from '../template/index.ts';
 import { listOf, said, type StepAction } from './grammar.ts';
+import { isGone } from './givenline.ts';
 import type { IfItFails } from './modes.ts';
 import { namedTarget } from './named.ts';
 import { timesOf } from './slots.ts';
@@ -74,6 +75,19 @@ export function savedEach(ref: string): unknown[] | undefined {
   return Array.isArray(all) && all.length > 1 ? all : undefined;
 }
 
+/**
+ * How many are saved under a name (`{{rows}}'s count`): each of what a loop over it goes through. Undefined
+ * where it holds nothing, or a list or keys and values, which are counted as they are.
+ */
+export function savedCount(ref: string): number | undefined {
+  const all = savedEach(ref);
+  if (all) return all.length;
+  const v = /^[A-Za-z_][\w -]*$/.test(ref.trim()) ? resolve(`{{${ref}}}`) : undefined;
+  if (v === null || v === undefined) return undefined;
+  // A kept thing or date is one value, which it is where a text is wanted.
+  return typeof v === 'object' && standsFor(v) === v ? undefined : 1;
+}
+
 /** The first so many of what a loop goes through, where it says how many: with fewer there it fails, as a count of things does. */
 export function firstOf<T>(items: T[], first: number | undefined, what: string): T[] {
   if (first === undefined || items.length === first) return items;
@@ -87,19 +101,18 @@ export function firstOf<T>(items: T[], first: number | undefined, what: string):
 export const switchedOn = (item: unknown): boolean =>
   !(item && typeof item === 'object' && (item as { $skip?: unknown }).$skip);
 
-/** `for every …` with nothing to go through: it fails, or runs nothing where the setting lets it (`emptyEvery`). */
-export function noneForEvery(what: string): void {
+/**
+ * A loop with nothing to go through (`what`, as the line says it: `written`): it fails, or runs nothing where
+ * the setting lets it (`emptyEvery`).
+ */
+export function noneForEvery(what: string, written = `for every ${what}`): void {
   const how = currentSettings().emptyEvery ?? 'fail';
   const list = isReference(what);
   if (how === 'fail')
-    throw new PbError(
-      'E_NOT_FOUND',
-      `for ${list ? 'all of' : 'every'} ${what}: there is nothing to repeat for`,
-      {
-        possibleCause: `this may be because ${list ? 'a loop' : '"every"'} needs at least one; "for any ${list ? 'of ' : ''}${what}" is the form that allows none`,
-      },
-    );
-  if (how === 'warn') recordEvent({ type: 'log', level: 'warn', msg: `every ${what}: none was found` });
+    throw new PbError('E_NOT_FOUND', `${written}: there is nothing to repeat for`, {
+      possibleCause: `this may be because a loop needs at least one; "for any ${list ? 'of ' : ''}${what}" is the form that allows none`,
+    });
+  if (how === 'warn') recordEvent({ type: 'log', level: 'warn', msg: `${written}: none was found` });
 }
 
 /** What a failure slot gives: whether what it guards worked, its value, and what went wrong. */
@@ -136,6 +149,11 @@ export interface LoopSide<C> {
   soft(err: Error): void;
   /** Run what the line itself answers for when it fails (`or`, `if able to`): a failure in it is thrown, whatever stands around the line. */
   throwing?<T>(fn: () => Promise<T>): Promise<T>;
+  /**
+   * Work out what given lines named among what a phrase or a condition reads, before anything reads it;
+   * `look`: with the time a condition has.
+   */
+  given?(a: StepAction, c: C, look: boolean): Promise<void>;
   /** Before a condition is read (the level it needs). */
   reading?(a: StepAction, c: C): void;
   /** A condition was decided: the run log says so. */
@@ -251,7 +269,7 @@ export async function runPlan<C>(
     if (inIf) side.branched?.(taken, c);
   };
   for (let i = 0; i < actions.length; i++) {
-    const a = settled(actions[i]);
+    let a = actions[i];
     if (a.word === 'if' || a.word === 'else') {
       const elseIf = a.word === 'else' && !!(a.cond || a.works || a.truth || a.chain);
       const t0 = Date.now();
@@ -286,7 +304,11 @@ export async function runPlan<C>(
     }
     const next = actions[i + 1];
     /** What the phrase after answers is made ready; true where that phrase is done by it. */
-    const readied = async () => !!next && !!(await side.ahead?.(a, next, c));
+    const readied = async () => {
+      // An answer to a dialog is read before the phrase that opens it.
+      if (next?.dialog) await side.given?.(next, c, false);
+      return !!next && !!(await side.ahead?.(a, next, c));
+    };
     // A phrase with its own failure slot on a line of several (`verify`, `try`).
     if (a.ifItFails) {
       const done = await readied();
@@ -314,6 +336,9 @@ export async function runPlan<C>(
       if (done) i++;
       continue;
     }
+    // A loop until a claim holds reads the claim in each pass.
+    if (!a.untilAction) await side.given?.(a, c, false);
+    a = settled(a);
     // `in {{order}}, …`, `for every Cell in {{order}}, …`: the line goes on where the order was kept.
     const kept = a.word === 'in' || a.word === 'repeat' ? side.whereKept?.(a, c) : undefined;
     if (kept) {
@@ -346,7 +371,7 @@ export async function runPlan<C>(
     // Phrases joined by `->` are one gesture: nothing at all runs between them.
     if (next?.gesture && side.gesture) {
       let j = i;
-      while (actions[j + 1]?.gesture) j++;
+      while (actions[j + 1]?.gesture) await side.given?.(actions[++j], c, false);
       result = await side.gesture(actions.slice(i, j + 1).map(settled), c);
       i = j;
       await side.after?.(actions[j], actions[j + 1], c);
@@ -450,6 +475,7 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
   if (a.works && !a.able) {
     // `if <step>`: the step runs for real (its failure fails the test, as anywhere), and the
     // condition is its result: the value it gave, read as true or false, else true.
+    await side.given?.(a.works, c, false);
     const r = await side.attempt(settled(a.works), c, false);
     const h = r === undefined ? true : truthy(r);
     recordEvent({ type: 'condition', text: said(a.works), holds: h });
@@ -458,6 +484,7 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
   if (a.works) {
     // `if able to <step>`: true when it works, its failure kept, never thrown.
     try {
+      await side.given?.(a.works, c, true);
       // A wait whose time runs out did not work: only a wait that is no attempt gives false for it.
       const step = settled(a.works.orTime ? { ...a.works, orTime: undefined } : a.works);
       await heard(side, () => side.attempt(step, c, true));
@@ -472,6 +499,12 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
       return false;
     }
   }
-  if (!a.cond) return side.truth(a, c);
-  return side.check(a.cond, c);
+  try {
+    await side.given?.(a.cond ?? a, c, true);
+  } catch (e) {
+    // What it is about is not there, as where the line names it itself.
+    if (isGone(e)) return false;
+    throw e;
+  }
+  return a.cond ? side.check(a.cond, c) : side.truth(a, c);
 }

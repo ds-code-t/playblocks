@@ -1,6 +1,6 @@
-// What a field that holds a date or a time takes: the text a step gives, read by the value types of
+// What a field that holds a date, a time or a number takes: the text a step gives, read by the value types of
 // the lexicon, and written the way the field holds its value.
-import { convert, dateOf, plainOf } from '../lexicon/index.ts';
+import { convert, dateOf, plainOf, readValue } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 
 const two = (n: number): string => String(n).padStart(2, '0');
@@ -39,4 +39,10 @@ export function asHeld(text: string, kind: string): string {
       possibleCause: 'this may be because the time is written after the date (2026-12-24T09:30)',
     });
   return `${iso.slice(0, 10)}T${time}`;
+}
+
+/** A text as a field takes it: a number the way the browser's own field for one holds it (`1,5` is `1.5`), any other as it is. */
+export function asTaken(text: string, field: { number?: true }): string {
+  const read = field.number ? readValue(text, 'number') : undefined;
+  return read?.ok ? String(read.plain) : text;
 }

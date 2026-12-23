@@ -72,12 +72,18 @@ export interface ValueTypeDef {
   takes?: (value: unknown) => unknown;
   /** A variant: why a value of its parent is not one of it (`it is not whole`), or undefined when it is. */
   narrows?: (plain: unknown) => string | undefined;
-  /** The plain form written as a value of this type (`#ff0000` for hex): what converting to it gives. */
-  write?: (plain: unknown) => string;
+  /**
+   * The plain form written as a value of this type (`#ff0000` for hex): what converting to it gives. `came`:
+   * the text of the value it is made of, where it is a sum (a date keeps its offset from UTC).
+   */
+  write?: (plain: unknown, came?: string) => string;
   /** What two values are told the same by, when it is not the plain form (a phone's digits). */
   compared?: (plain: unknown) => unknown;
-  /** What can be added to a value and taken from it, by kind: the new plain form (sign is 1 or -1). */
-  adds?: Record<string, (plain: unknown, amount: unknown, sign: 1 | -1) => unknown>;
+  /**
+   * What can be added to a value and taken from it, by kind: the new plain form (sign is 1 or -1; `came` is the
+   * value's text). A bare number, which says no unit, is taken only where `number` is one of them.
+   */
+  adds?: Record<string, (plain: unknown, amount: unknown, sign: 1 | -1, came?: string) => unknown>;
   /**
    * It says how a text is written, or takes any text (`lowercase`, `content`), and nothing of what the
    * text is: a value read as it is text like any other, compared as text is.

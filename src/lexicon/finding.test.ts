@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { findIn, putIn, type Sought } from './finding.ts';
-import { convert, neverFound, notAdded, plus, textOf, typeOf } from './index.ts';
+import { compare, convert, neverFound, notAdded, plus, textOf, typeOf } from './index.ts';
+import { memberOf } from './reading.ts';
 
 const words = (value: unknown, what: Sought) => findIn(value, what).map((x) => x.text);
 /** Every one found, put in brackets. */
@@ -74,4 +75,44 @@ test('an amount is added by the kind of its left side, or it is said why not', (
     notAdded('{{e}}', 'email', -1)?.message ?? '',
     /nothing is taken from \{\{e\}\}: an email takes nothing/,
   );
+});
+
+test('an amount with no unit is a number: of what is counted and of money, of nothing else', () => {
+  const sum = (v: unknown, by: unknown, sign: 1 | -1 = 1) => textOf(plus(v, by, sign));
+  assert.equal(sum(5, 3, -1), '2');
+  assert.equal(sum(convert('$40', 'money'), 2.5), '$42.50');
+  for (const [v, kind] of [
+    ['3 days', 'duration'],
+    ['2 MB', 'size'],
+    ['5 cm', 'length'],
+    ['10%', 'percentage'],
+  ])
+    assert.throws(() => sum(convert(v, kind), 2), /"2" is not added to/, kind);
+  assert.equal(sum(convert('10%', 'percentage'), '5%'), '15%');
+  assert.match(
+    notAdded('{{d}}', 'duration', -1, { value: 1 })?.message ?? '',
+    /"1" is not taken from a duration, which takes a duration/,
+  );
+});
+
+test('numbers are added as they are written, and a whole sum that a number cannot hold is refused', () => {
+  assert.equal(plus(0.1, 0.2, 1), 0.3);
+  assert.equal(plus(1.1, 2.2, -1), -1.1);
+  assert.equal(plus(9007199254740000, 991, 1), 9007199254740991);
+  assert.throws(() => plus(9007199254740991, 2, 1), /has more digits than a number holds/);
+  assert.throws(() => plus(1e21, 1, 1), /has more digits than a number holds/);
+});
+
+test('a date with an offset keeps it, and its parts are as it is written', () => {
+  const late = convert('2026-12-31T23:30:00-08:00', 'date');
+  const next = plus(late, '1 day', 1);
+  assert.equal(textOf(next), '2027-01-01T23:30:00-08:00');
+  assert.equal(textOf(plus(late, '2 months', 1)), '2027-02-28T23:30:00-08:00');
+  assert.deepEqual(
+    ['year', 'month', 'day'].map((m) => memberOf(late, m)),
+    [2026, 12, 31],
+  );
+  assert.equal(compare('is', next, '2027-01-02T07:30:00Z'), true);
+  // A day no calendar has is refused.
+  assert.throws(() => plus(convert('2026-12-10', 'date'), '100000000 days', 1), /year/);
 });

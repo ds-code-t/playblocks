@@ -16,15 +16,21 @@ const holding = (line: ValueTypeDef[], plain: unknown): ValueTypeDef =>
 
 /** An amount as the kind a type takes, and how the type adds it; undefined where it takes none like it. */
 function amountOf(type: string, amount: unknown) {
-  const line = lineOf(type);
   for (const [kind, add] of addsOf(type)) {
-    // A bare number says no unit, so added to a value of another kind it could be any (a date, and 3).
-    if (isBareNumber(amount) && !line.some((d) => d.name === kind)) continue;
+    // A bare number says no unit: it is a number, and an amount of time or of data in any unit.
+    if (isBareNumber(amount) && !lineOf(kind).some((d) => d.name === 'number')) continue;
     const read = readValue(amount, kind);
     if (read.ok || read.could) return { kind, add, read };
   }
   return undefined;
 }
+
+/** One of a kind of value, as a sentence says it: money is not counted. */
+const oneOf = (type: string): string => (type === 'money' ? type : withArticle(type));
+
+/** An amount of a kind as a person writes it, with its unit (`90 minutes`). */
+const withUnit = (kind: string): string =>
+  Object.keys(lineOf(kind).find((d) => d.reads)?.reads ?? {})[0] ?? kind;
 
 /**
  * Why nothing is added to a value (`said`, as a failure names it) or taken from it, by its type alone, or
@@ -41,7 +47,7 @@ export function notAdded(
   if (!type || !kinds.length)
     return new PbError(
       'E_INPUT',
-      `nothing is ${word} ${said}: ${type ? `${withArticle(type)} takes nothing` : 'it is text'}`,
+      `nothing is ${word} ${said}: ${type ? `${oneOf(type)} takes nothing` : 'it is text'}`,
       {
         possibleCause: type
           ? 'this may be because another value stands on the left: what is on its right is added to it'
@@ -51,9 +57,9 @@ export function notAdded(
   if (!amount || amountOf(type, amount.value)) return undefined;
   return new PbError(
     'E_INPUT',
-    `${shown(textOf(amount.value))} is not ${word} ${withArticle(type)}, which takes ${kinds.map(withArticle).join(' or ')}`,
+    `${shown(textOf(amount.value))} is not ${word} ${oneOf(type)}, which takes ${kinds.map(oneOf).join(' or ')}`,
     isBareNumber(amount.value)
-      ? { possibleCause: 'this may be because the number says no unit ("3 days" does)' }
+      ? { possibleCause: `this may be because the number says no unit ("${withUnit(kinds[0])}" does)` }
       : {},
   );
 }
@@ -65,8 +71,9 @@ export function plus(v: unknown, amount: unknown, sign: 1 | -1): unknown {
   if (!by) throw notAdded(shown(textOf(v)), type, sign, { value: amount });
   const line = lineOf(type);
   // One that could be two amounts is refused as it is read.
-  const plain = by.add(plainOf(v, type), by.read.ok ? by.read.plain : plainOf(amount, by.kind), sign);
+  const came = textOf(v);
+  const plain = by.add(plainOf(v, type), by.read.ok ? by.read.plain : plainOf(amount, by.kind), sign, came);
   const { name } = holding(line, plain);
   const write = lineOf(name).find((d) => d.write)?.write ?? textOf;
-  return keptAs({ type: name, original: write(plain), plain });
+  return keptAs({ type: name, original: write(plain, came), plain });
 }

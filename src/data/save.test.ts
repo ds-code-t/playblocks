@@ -31,6 +31,24 @@ test('nested paths replace one value; insert adds to a list; overwrite keeps one
   assert.deepEqual(s.map.all('orderId'), ['C']);
 });
 
+test('an item goes into the list a name holds as one value, and else is one more of what it held', () => {
+  const s = new Scope('test', 't');
+  saveValue(s, 'pair', ['x', 'y'], { oneEntry: true });
+  saveValue(s, 'pair', 'z', { how: 'insert' });
+  assert.deepEqual(s.map.all('pair'), [['x', 'y', 'z']]);
+  // One saved behind it is the latest: from then on an item is one more.
+  saveValue(s, 'pair', 'w');
+  saveValue(s, 'pair', 'v', { how: 'insert' });
+  assert.deepEqual(s.map.all('pair'), [['x', 'y', 'z'], 'w', 'v']);
+  saveValue(s, 'rows', ['a', 'b']);
+  saveValue(s, 'rows', 'c', { how: 'insert' });
+  assert.deepEqual(s.map.all('rows'), ['a', 'b', 'c']);
+  // A list that is inserted is an item itself, and so is the next one.
+  saveValue(s, 'grid', [1, 2], { how: 'insert' });
+  saveValue(s, 'grid', [3], { how: 'insert' });
+  assert.deepEqual(s.map.all('grid'), [[1, 2], [3]]);
+});
+
 test('marks: single replaces, a constant never changes, ignored rules skip and say so', () => {
   const s = new Scope('test', 't');
   saveValue(s, 'last', 'a', { mark: { single: true } });

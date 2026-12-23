@@ -241,6 +241,10 @@ export interface Check {
 export const isValue = (o: Operand): boolean =>
   o.kind === 'thing' ? !!o.vtype : ['value', 'sum', 'found', 'of'].includes(o.kind);
 
+/** Is the operand several values, all of which are meant (`("a" and "b")`)? */
+export const areValues = (o: Operand): boolean =>
+  o.kind === 'list' && o.by === 'and' && !o.how && o.items.every(isValue);
+
 /**
  * Does the operand mean one thing (`the Cell`, `a Cell`)? A singular with no word that says how many,
  * and no place that says which.

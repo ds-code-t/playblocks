@@ -27,6 +27,7 @@ import {
   isNotThere,
   isCount,
   isNotComparable,
+  isValue,
   eachNamed,
   isPlural,
   placesThing,
@@ -73,7 +74,7 @@ import { thingSaysWhere } from './lookin.ts';
 import { truthOf } from './slots.ts';
 import { actedOnWords, membersRead, memberWords, toldByIt, wordsRead } from './nameas.ts';
 import type { Member } from './named.ts';
-import { savedEach, storedItems } from './loop.ts';
+import { savedCount, savedEach, storedItems } from './loop.ts';
 import { nameElement, nth } from './naming.ts';
 import { readOn, seenOf } from './seen.ts';
 import { nameAsked, whyNothing } from './slots.ts';
@@ -281,6 +282,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     },
     it: () => deps.it?.(),
     named: async (v, itself) => (v.quote === 'template' ? deps.named?.(v.text, itself) : undefined),
+    saved: savedCount,
     ...(deps.elsewhere ? { elsewhere: deps.elsewhere as Adapter<PageNode>['elsewhere'] } : {}),
   };
 }
@@ -440,6 +442,13 @@ async function lexCheck(
       ),
     };
   const none = r.empty === 'fail';
+  if (r.lacks)
+    return {
+      found: [],
+      failed: new PbError('E_ASSERT', `${said(a)}: it is not there`, {
+        possibleCause: 'this may be because nothing has set it, or it was cleared',
+      }),
+    };
   const gone = !none && !r.members && !r.because && (await notThere(a, p.kit));
   if (gone) return { found: [], failed: gone };
   // Where every one of them was looked for may be gone.
@@ -498,6 +507,13 @@ export const readsValue = (a: StepAction): boolean =>
 
 const pause = () => new Promise((ok) => setTimeout(ok, 200));
 
+/** Whether what an operand reads to is several values: a found value says how many it is by its own words. */
+const namesSeveral = (q: Operand): boolean =>
+  isPlural(q) ||
+  (q.kind === 'found' && (!!q.quant || !!q.nth || !!q.position?.to)) ||
+  // How many there are is one value, of a set too.
+  (q.kind === 'thing' && !isCount(q.vtype) && (!!q.plural || q.quant === 'every'));
+
 /**
  * What an operand reads to: one value, or a list where it names several. An element read as itself is
  * kept where `keep` gives the words that find it again, and gives its value anywhere else. One thing it
@@ -508,7 +524,7 @@ async function lexRead(
   a: StepAction,
   what: Operand,
   p: LexPlace,
-  keep?: (many: boolean) => (k: number) => string,
+  keep?: (many: boolean) => (k: number) => string | undefined,
   nodes: PageNode[] = [],
 ): Promise<unknown> {
   const end = Date.now() + p.kit.timeout;
@@ -524,22 +540,44 @@ async function lexRead(
     return p.kept(n, nameElement(n.snap, n.node).thing ?? said(a), undefined, held.type);
   }
   if (q.kind === 'found' || q.kind === 'sum') return madeRead(q, p, end);
-  // How many there are is one value, of a set too.
-  const many = isPlural(q) || (q.kind === 'thing' && !isCount(q.vtype) && (q.plural || q.quant === 'every'));
+  // Each of a list is read as it would be alone: one that is not there stops the phrase.
+  if (q.kind === 'list' && q.by === 'and' && !q.how) {
+    const all: unknown[] = [];
+    for (const x of q.items) {
+      const v = await lexRead(a, x, p, keep && (() => () => undefined));
+      if (Array.isArray(v) && namesSeveral(x)) all.push(...v);
+      else all.push(v);
+    }
+    return all;
+  }
+  const many = namesSeveral(q);
   // So many of a set (`save 2 Rows`): as many as an action takes.
   const counted = q.kind === 'thing' && !!q.count;
-  let items = counted ? (await p.ev.targets(q)).items : p.ev.meant(q, await p.ev.set(q));
-  if (q.kind === 'thing' && !many && !q.quant && !q.count) {
-    while (!items.length && Date.now() < end) {
-      await pause();
-      items = p.ev.meant(q, await p.ev.set(q));
-    }
-    if (!items.length) throw nothingFound(a, undefined, toldByIt(q) ? IT_NOT_SO : undefined);
+  const look = async () => (counted ? (await p.ev.targets(q)).items : p.ev.meant(q, await p.ev.set(q)));
+  let items = await look();
+  // What the words name is waited for: one, or two where a plural names several. `any` may be none.
+  const each = eachNamed(q);
+  const least =
+    q.kind !== 'thing' || (q.quant && q.quant !== 'every') || counted ? 0 : many && !q.quant && !each ? 2 : 1;
+  while (items.length < least && Date.now() < end) {
+    await pause();
+    items = await look();
+  }
+  if (q.kind === 'thing' && items.length < least) {
+    const type = q.type ?? 'element';
+    if (q.quant === 'every') p.ev.emptyEvery(type);
+    else if (least === 2)
+      throw nothingFound(
+        a,
+        `several are named, and ${items.length ? items.length : 'none'} is there`,
+        `only one is meant, or any that are there ("the ${type}", "any ${type}")`,
+      );
+    else throw nothingFound(a, undefined, toldByIt(q) ? IT_NOT_SO : undefined);
   }
   const values: unknown[] = [];
   // The words are the grammar's, worked out where an element is kept; one told by what `it` is now goes by
   // its own name, since the same words say another thing later.
-  let words: ((k: number) => string) | undefined;
+  let words: ((k: number) => string | undefined) | undefined;
   for (const [k, x] of items.entries()) {
     if ('value' in x) {
       values.push(x.value);
@@ -552,8 +590,9 @@ async function lexRead(
     nodes.push(x.node);
     if (keep && q.kind === 'thing') {
       words ??= keep(many);
-      const own = byIt ? nameElement(x.node.snap, x.node.node).thing : undefined;
-      values.push(await p.kept(x.node, own ?? words(k), byIt ? undefined : { of: q, k }, q.type));
+      const said1 = byIt ? undefined : words(k);
+      const own = said1 ?? nameElement(x.node.snap, x.node.node).thing ?? said(a);
+      values.push(await p.kept(x.node, own, byIt ? undefined : { of: q, k }, q.type));
     } else
       values.push(readOn(x.node.snap, x.node.node, undefined, q.kind === 'thing' ? q.type : undefined).value);
   }
@@ -652,8 +691,7 @@ async function madeRead(q: Extract<Operand, { kind: 'found' | 'sum' }>, p: LexPl
     );
   });
   const values = items.map((x) => ('value' in x ? x.value : undefined));
-  const many = isPlural(q) || (q.kind === 'found' && (!!q.quant || !!q.nth || !!q.position?.to));
-  return many ? values : values[0];
+  return namesSeveral(q) ? values : values[0];
 }
 
 /** Nothing a phrase names is there. */
@@ -876,16 +914,25 @@ async function namedMembers(
 
 /**
  * The members of a set a loop goes through, as the evaluator reads them for an action: elements,
- * or values read out of data. A count in the set says how many the loop takes; a wrapping word
- * (every, any, no) is the loop's own word, and the loop handles it.
+ * or values: read out of data, found in a text, or read off things (their labels, a Dropdown's options),
+ * one by one. A count in the set says how many the loop takes; a wrapping word (every, any, no) is the
+ * loop's own word, and the loop handles it. `live`: what they are read off may still come.
  */
 export async function lexMembers(
   q: Operand,
   ev: Evaluator<PageNode | DataNode>,
-): Promise<{ values: unknown[] } | LoopNodes | undefined> {
+): Promise<{ values: unknown[]; live?: boolean } | LoopNodes | undefined> {
   if (q.kind === 'found') {
     const { items } = await ev.targets({ ...q, quant: q.quant && 'any' });
-    return { values: items.map((x) => ('value' in x ? x.value : undefined)) };
+    return { values: items.map((x) => ('value' in x ? x.value : undefined)), live: isLive(q) };
+  }
+  if (q.kind !== 'value' && isValue(q)) {
+    const values = await ev.readOff(q).catch((e) => {
+      if (isNotThere(e)) return [];
+      throw e;
+    });
+    // What a thing does not have is none to go through.
+    return { values: values.filter((v) => v !== undefined && v !== null), live: isLive(q) };
   }
   if (q.kind === 'value') return namedMembers(q, ev);
   if (q.kind !== 'thing') return undefined;

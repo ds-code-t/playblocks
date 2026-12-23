@@ -312,6 +312,14 @@ const MONITOR = { w: 1920, h: 1080 };
 const textNow = (el: Element, drawn: string | undefined, known: Known): string =>
   drawn || (drawn === '' ? '' : contentText(el, known)) || onlyStyleWords(el);
 
+/** Whether an element is taken off the page (`display: none`, `hidden`): an option of a list is then not offered. */
+export function notDisplayed(el: Element): boolean {
+  if (el.getAttribute(ATTR.display) === 'none') return true;
+  if (el.hasAttribute('hidden') && !el.hasAttribute(ATTR.display)) return true;
+  const style = el.getAttribute('style') ?? '';
+  return /display\s*:\s*none/i.test(style);
+}
+
 export class Snapshot {
   readonly file: SnapshotFile;
   readonly doc: Document;
@@ -643,7 +651,7 @@ export class Snapshot {
         (tag !== 'summary' &&
           parent?.localName.toLowerCase() === 'details' &&
           !parent.hasAttribute('open')) ||
-        this.#displayNone(el),
+        notDisplayed(el),
       unseen: mark === null ? around.unseen : mark !== '0',
       opacity: fades === null ? around.opacity : around.opacity * Number(fades),
       clipped: around.clipped || el.hasAttribute(ATTR.clipped),
@@ -662,13 +670,6 @@ export class Snapshot {
   }
 
   // ---------- levels ----------
-
-  #displayNone(el: Element): boolean {
-    if (el.getAttribute(ATTR.display) === 'none') return true;
-    if (el.hasAttribute('hidden') && !el.hasAttribute(ATTR.display)) return true;
-    const style = el.getAttribute('style') ?? '';
-    return /display\s*:\s*none/i.test(style);
-  }
 
   /** Reveal steps that make a collapsed ancestor show its content, or undefined if none can. */
   #collapsedReveal(n: SNode): { actions: RevealAction[]; blocked: boolean } {
@@ -698,7 +699,7 @@ export class Snapshot {
           continue;
         }
       }
-      const none = this.#displayNone(el);
+      const none = notDisplayed(el);
       // A container hidden by visibility hides its children unless the node itself shows again.
       if (none || (this.#topHidden(el) && this.#visHidden(n.el))) {
         // Hidden twice on one element (display none and visibility hidden): one toggle shows only
@@ -782,7 +783,7 @@ export class Snapshot {
         const r = ref(c);
         return r ? { action: 'expand', target: r } : undefined;
       }
-      if (!this.#displayNone(sib) && sib.getAttribute(ATTR.hidden) !== '1') return undefined;
+      if (!notDisplayed(sib) && sib.getAttribute(ATTR.hidden) !== '1') return undefined;
     }
     return undefined;
   }
@@ -832,7 +833,7 @@ export class Snapshot {
       n.why = why;
     };
     if (collapsed.blocked) {
-      const none = [n, ...this.ancestors(n)].some((a) => this.#displayNone(a.el));
+      const none = [n, ...this.ancestors(n)].some((a) => notDisplayed(a.el));
       hide(none ? 'display none' : 'visibility hidden');
       return;
     }

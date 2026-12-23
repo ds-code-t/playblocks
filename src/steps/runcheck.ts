@@ -1,7 +1,7 @@
 // What a line that runs a flow gets wrong of it, as far as the flow's declaration tells before anything
 // runs: an input it does not take, one that is left out, a value that is not of its kind, a set it has not.
 import { type Inputs, type InputSets, noSet, wrongNames } from '../data/index.ts';
-import { PbError } from '../registry/index.ts';
+import type { PbError } from '../registry/index.ts';
 import { hasReference } from '../template/index.ts';
 import { allActions } from './bind.ts';
 import type { Plan, StepAction } from './grammar.ts';

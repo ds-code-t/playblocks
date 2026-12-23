@@ -123,6 +123,8 @@ export interface Adapter<N> {
   holdsReference?(text: string): boolean;
   /** Why a reference finds nothing, where that can be told. */
   nothing?(ref: string): string | undefined;
+  /** How many are saved under the name a reference is (`{{rows}}'s count`); undefined for any other, and for a list or keys and values. */
+  saved?(ref: string): number | undefined;
   /** What counts as true (`is true`, `is falsy`): the data side's one rule, a condition's too. */
   truth?(v: unknown): boolean;
   /**
@@ -289,7 +291,8 @@ function typedAs(c: Claim, vtype: string): Claim {
       ? { ...o, vtype, held: true }
       : o.kind === 'list'
         ? { ...o, items: o.items.map(value) }
-        : o.kind === 'sum'
+        : // What nothing is added to (a label's text) says nothing of what a sum is of.
+          o.kind === 'sum' && partOf(vtype, 'adds')
           ? { ...o, of: value(o.of) }
           : o;
   if (c.kind === 'couple')
@@ -532,6 +535,8 @@ export class Evaluator<N> {
       case 'value': {
         const f = await this.inSlot(o);
         if (f.kind !== 'value') return this.set(f, scope, asked);
+        const many = isCount(f.vtype) && f.quote === 'template' ? this.a.saved?.(f.text) : undefined;
+        if (many !== undefined) return [{ value: many }];
         return (await this.offKept(f, member)) ?? [await member(() => plainValue(f, this.a))];
       }
       case 'list': {
@@ -787,6 +792,14 @@ export class Evaluator<N> {
     );
   }
 
+  /** What is read off things (`the "Color" Dropdown's options`), or made or found, each value by itself. */
+  async readOff(o: Operand): Promise<unknown[]> {
+    const found =
+      o.kind === 'thing' && o.count ? (await this.targets(o)).items : this.meant(o, await this.set(o));
+    if (!found.length && meansOne(o)) throw new NotThere(`no ${nounName(o)} was found`);
+    return found.flatMap((it) => ('value' in it ? (itemsHeld(it.value) ?? [it.value]) : []));
+  }
+
   /**
    * What the how-many word of a list counts (`none of {{l}}`, `any of ("a" and {{l}})`): a name that holds a
    * list is its items there, as in a loop. With no such word, each of the list is what it is written as.
@@ -796,13 +809,8 @@ export class Evaluator<N> {
     const out: Operand[] = [];
     for (const x of o.items) {
       if (x.kind !== 'value' && isValue(x)) {
-        // What is read off a thing (`any of (the "Color" Dropdown's options)`), each value by itself.
-        const found = this.meant(x, await this.set(x));
-        if (!found.length && meansOne(x)) throw new NotThere(`no ${nounName(x)} was found`);
-        for (const it of found)
-          if ('value' in it)
-            for (const value of itemsHeld(it.value) ?? [it.value])
-              out.push({ kind: 'value', quote: 'template', text: '', filled: { value } });
+        for (const value of await this.readOff(x))
+          out.push({ kind: 'value', quote: 'template', text: '', filled: { value } });
         continue;
       }
       const f = x.kind === 'value' ? await this.inSlot(x) : x;
@@ -1732,7 +1740,14 @@ export class Evaluator<N> {
       const there = members.filter((m) => 'node' in m || !names || m.value !== undefined);
       const pass = there.length > 0 !== !!claim.not;
       const held = claim.not ? [] : there;
-      return { pass, members: there.length, passed: held.length, held };
+      const lacks = !pass && !there.length && members.length > 0;
+      return {
+        pass,
+        members: there.length,
+        passed: held.length,
+        held,
+        ...(lacks ? { lacks: true as const } : {}),
+      };
     }
     const held: Item<N>[] = [];
     const type = subject.kind === 'thing' ? subject.type : undefined;
@@ -1789,9 +1804,11 @@ export class Evaluator<N> {
       this.warn(
         `no ${foundName(subject)} was found because nothing was there to look in: no ${nounName(nowhere)}${nowhere.name ? ` "${nowhere.name.text}"` : ''}`,
       );
+    // Those it does not hold of say why; where fewer would have to hold (`no`, `at most 2`), those it holds of.
+    const tooMany = !pass && passed > 0 && !empty && tally(0);
     const saw = pass
       ? []
-      : members.flatMap((m) => ('value' in m && !m.none && !held.includes(m) ? [m.value] : []));
+      : members.flatMap((m) => ('value' in m && !m.none && held.includes(m) === tooMany ? [m.value] : []));
     return {
       pass,
       members: n,
@@ -1905,6 +1922,8 @@ interface CheckResult<N> {
   because?: string;
   /** It does not hold, and values were compared: what was read, for the failure to say. */
   saw?: unknown[];
+  /** The thing is there, and what is asked of it (an attribute, a cookie) is not. */
+  lacks?: true;
 }
 
 /** The items a value stands for where a word says how many of them: those of a list; undefined for a value by itself. */

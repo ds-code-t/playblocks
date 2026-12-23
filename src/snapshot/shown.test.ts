@@ -2,17 +2,16 @@
 // hold; nothing of a closed dialog, a closed list's options or what only a screen reader says.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pageWords, Snapshot } from './index.ts';
+import { calledWithout, pageWords, type SNode, Snapshot, wordsRead } from './index.ts';
 
-const words = (body: string, kind: 'browser' | 'desktop' = 'browser') =>
-  pageWords(
-    new Snapshot({
-      v: 1,
-      kind,
-      viewport: { width: 800, height: 600 },
-      html: `<html data-pb-page-scroll="0,0,800,2000,800,600"><head><title>Tab</title></head><body data-pb-box="0,0,800,2000">${body}</body></html>`,
-    }),
-  );
+const taken = (body: string, kind: 'browser' | 'desktop' = 'browser') =>
+  new Snapshot({
+    v: 1,
+    kind,
+    viewport: { width: 800, height: 600 },
+    html: `<html data-pb-page-scroll="0,0,800,2000,800,600"><head><title>Tab</title></head><body data-pb-box="0,0,800,2000">${body}</body></html>`,
+  });
+const words = (body: string, kind?: 'browser' | 'desktop') => pageWords(taken(body, kind));
 const box = (y: number, w = 200, h = 20) => `data-pb-box="0,${y},${w},${h}"`;
 
 test('what is drawn is read, in the window and by scrolling', () => {
@@ -75,4 +74,14 @@ test('a page that was stored says of a place what showed in it, and of a shut pa
   assert.equal(text('o'), 'Order More Lit');
   assert.equal(text('d'), 'More');
   assert.equal(text('h'), 'Payment refused');
+});
+
+test('the words of one element are those that are seen, and without a part of it where one is named', () => {
+  const snap = taken(`<label ${box(0)}>Phone<i data-pb-display="none"> hidden help</i>
+    <span data-pb-clipped="1" ${box(0, 1, 1)}> (required)</span><b ${box(0)}> at work</b></label>
+    <button ${box(40)}>Delete<i data-pb-clipped="1" ${box(40, 1, 1)}> order 5</i></button>`);
+  const one = (tag: string) => snap.nodes.find((n) => n.tag === tag) as SNode;
+  assert.equal(wordsRead(snap, one('label').el), 'Phone at work');
+  assert.equal(wordsRead(snap, one('label').el, 'b'), 'Phone');
+  assert.equal(calledWithout(snap, one('button')), 'Delete');
 });

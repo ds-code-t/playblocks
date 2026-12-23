@@ -12,7 +12,7 @@ import { type Operand, textOf } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { applyOverrides, type Query, query, type SNode, Snapshot } from '../snapshot/index.ts';
 import { recordEvent, unfilledDetail } from '../records/index.ts';
-import { currentScope, data, defines, EndSignal, maskError, runInScope, type Scope } from '../data/index.ts';
+import { currentScope, data, EndSignal, maskError, runInScope, type Scope } from '../data/index.ts';
 import { maskText, maskValue } from '../template/index.ts';
 import { stillLooks, withThresholds } from './capture.ts';
 import { chooseIn } from './choose.ts';
@@ -62,7 +62,7 @@ import {
   waitsForValue,
   word,
 } from './grammar.ts';
-import { givenDefinition, namesRead, workOutGiven } from './givenline.ts';
+import { givesName, workOutGiven } from './givenline.ts';
 import { pathOf } from './input.ts';
 import { type ListPlace, overList, together, waitForThings, waitShown } from './lists.ts';
 import {
@@ -531,12 +531,8 @@ function onDriver(
   };
   /** A phrase, wherever its thing is named: a list, a named element, what the evaluator reads, or plain words. */
   async function does(a: StepAction): Promise<unknown> {
-    if (a.define) {
-      // It runs nothing: nothing is looked for yet. Given anew, a name is worked out anew.
-      const names = namesHere();
-      names.map.forget(a.define.name);
-      return defines({ [a.define.name]: givenDefinition(a) }, names);
-    }
+    // It runs nothing: nothing is looked for yet.
+    if (a.define) return givesName(a);
     if (asksValues(a))
       return withValues(
         a,
@@ -593,16 +589,6 @@ function onDriver(
       recordEvent({ type: 'log', level: 'info', msg: `under the hood: names ${hood}` });
       warnIfDistrusted(hood);
     }
-    // In a test the page's loop has worked them out.
-    const names = opts.kit ? [] : namesRead(a);
-    if (names.length)
-      await workOutGiven(names, async (x) => {
-        // Looked for where the line starts, whatever place the phrase that names it is in.
-        const from: DriverState = { ...started };
-        const there = onDriver(h, { ...opts, state: from });
-        await there.side.phrase(x, from);
-        if (x.nameAs) await there.name(x, from);
-      });
     const gave = await inItsTime(a, does).catch((e) => {
       // One that failed gave nothing, a check that it did not hold: what was given before it is no `it`.
       if (!opts.kit)
@@ -665,8 +651,10 @@ function onDriver(
         if (!onThing(cond)) c.gave = gave;
         return true;
       } catch (e) {
-        if (doesNotHold(cond, e)) return false;
-        throw e;
+        if (!doesNotHold(cond, e)) throw e;
+        // One that does not hold found nothing: `it` is what it was.
+        c.gave = gave;
+        return false;
       }
     },
     truth: (a, c) => {
@@ -677,6 +665,17 @@ function onDriver(
       );
     },
     attempt: (a, c, look) => (look ? quick(a, line) : side).phrase(a, c),
+    given: (a, _c, look) =>
+      workOutGiven(a, {
+        find(x, once) {
+          // Looked for where the line starts, whatever place the phrase that names it is in.
+          const from: DriverState = { ...started };
+          const waits = look ? { timeout: a.once ? 0 : currentSettings().conditionLook } : {};
+          const there = onDriver(h, { ...opts, ...waits, ...(once ? { timeout: 0 } : {}), state: from });
+          return runPlan([x], there.side, from);
+        },
+        start: () => ({ ...started }),
+      }),
     soft: softly,
     decided(a, held) {
       const said = a.word === 'else' && (a.cond || a.works || a.truth || a.chain) ? 'else if' : a.word;
@@ -730,7 +729,7 @@ function onDriver(
         });
       const nodes = 'nodes' in got ? firstOf(got.nodes, e.first, e.what) : [];
       const values = 'values' in got ? firstOf(got.values.filter(switchedOn), e.first, e.what) : [];
-      if (e.need === 'every' && !nodes.length && !values.length) noneForEvery(e.what);
+      if (e.need === 'every' && !nodes.length && !values.length) noneForEvery(e.what, e.written);
       for (const [i, item] of values.entries()) {
         startPass(item, i + 1, e.context || !!e.as);
         if (e.as) namesHere().set(e.as, item);
@@ -834,7 +833,8 @@ function onDriver(
     const end = Date.now() + timeout;
     for (;;) {
       const got = await lexMembers(q, ev);
-      if (!got || 'values' in got || got.nodes.length || !need || Date.now() >= end) return got;
+      const some = !got || ('values' in got ? !got.live || got.values.length > 0 : got.nodes.length > 0);
+      if (some || !need || Date.now() >= end) return got;
       await sleep(200);
     }
   }

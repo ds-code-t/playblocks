@@ -21,8 +21,11 @@ export interface MemberDef {
    * `attribute:<name>` for an attribute of its markup; `builtin:<name>` for what PlayBlocks reads.
    */
   read?: string;
-  /** How it is worked out from a value's plain form; with none it is the writing's group of its name. */
-  from?: (plain: unknown) => unknown;
+  /**
+   * How it is worked out from a value's plain form, and the named groups of the writing it came as; with none
+   * it is the writing's group of its name.
+   */
+  from?: (plain: unknown, groups: Record<string, string | undefined>) => unknown;
   /** It takes a name in front, which says which one (`the Browser's "token" cookie`). */
   named?: true;
   /** What a step may do to it beside reading it. */

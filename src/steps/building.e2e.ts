@@ -83,6 +83,11 @@ both('plus and minus: a value and what its kind takes, left to right, in every p
   await run(`set "next" to '{{next}}' plus 3 days`);
   assert.equal(text('next'), '2027-01-15');
   await fails(`set "x" to '{{shipped}}' plus 3 days`, /nothing is added to "2026-12-12": it is text/);
+  // A number with no unit counts for a number and for money, and says too little for the rest.
+  await run('save "3 days" duration plus 2 hours as "wait"');
+  assert.equal(text('wait'), '3 days 2 hours');
+  await fails('save "3 days" duration plus 2 as "x"', /"2" is not added to a duration/);
+  await fails('save "2 MB" size minus 1 as "x"', /"1" is not taken from a size/);
   // A number written without quotes is kept as one, so it counts; one that says more than a number, as written.
   await run('set "k" to 0');
   await run('for every number in "4, 5 and 6", set "k" to {{k}} plus 1');
@@ -147,7 +152,7 @@ both('a part of a thing takes an amount, and is one', async () => {
   );
   await fails(
     'in the Row containing "Ada", log the "Price" Cell money plus the "Start" Cell date',
-    /is not added to a money/,
+    /is not added to money, which takes money or a number/,
   );
 });
 
@@ -268,6 +273,17 @@ both('replace: a new value, and the one it looks in stays as it was', async () =
   data.set('order', { to: 'AZ 85003', n: 2 });
   await run('replace every zip-code in {{order}} with "#" as "o"');
   assert.deepEqual(data.get('o'), { to: 'AZ #', n: 2 });
+  // What is said of each, as where it is saved: the others stay.
+  data.set('t', '3 apples, 12 pears and 40 plums');
+  await run('replace every number in "{{t}}" that is greater than 9 with "#" as "big"');
+  assert.equal(text('big'), '3 apples, # pears and # plums');
+  await run('replace the first number in "{{t}}" that is greater than 9 with "#" as "big"');
+  assert.equal(text('big'), '3 apples, # pears and 40 plums');
+  await run(
+    'replace every number in "{{t}}" that is greater than 9 and that is less than 20 with "#" as "big"',
+  );
+  assert.equal(text('big'), '3 apples, # pears and 40 plums');
+  await fails('replace every number in "{{t}}" that is greater than 99 with "#" as "x"', /none was found/);
 });
 
 both('what is found in a secret, and what is made of one, is one', async () => {
@@ -300,6 +316,8 @@ both('what a line cannot mean is refused as it is read, saying how it is written
     ['save every email Match in "{{t}}" as "x"', /looked for by its own name/],
     ['save every Match in "{{t}}" as "x"', /a Match is of a pattern or a text/],
     ['save every text in "{{t}}" as "x"', /any text is text/],
+    [`save the "Notes" Textarea's value as "x"`, /"value" is a kind of value, and no member/],
+    ['click the Textbox whose value is "a"', /"value" is a kind of value, and no member/],
     ['save every email in the "Alice" Browser as "x"', /a Browser, a Tab or an App is none/],
     ['replace every date in the "Notes" Textarea with "x"', /cannot read/],
     ['replace every Row in "{{t}}" with "x"', /what is replaced is found in a value/],

@@ -28,6 +28,9 @@ test('one line', async ({ page }) => {
   await expect(page.locator('#o')).toHaveText('121');
   await pb('given "v" is "Ada". given "f" is the "Name" Textbox. enter "{{v}}" into {{f}}');
   await pb('ensure the "Name" Textbox is "Ada"');
+  // Given anew on the line, it is the new one from there on.
+  await pb('given "x" is the "Other" Button. click {{x}}. given "x" is the "Load" Button. click {{x}}');
+  await expect(page.locator('#o')).toHaveText('12121');
 });
 test('the line above', async ({ page }) => {
   await pb('given "x" is the "Load" Button');
@@ -47,7 +50,7 @@ test('anything', async () => {
 /** The recorded window of an app (a tree of UI Automation), so an app is there on every machine. */
 const ORDERS = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
 
-test('a given line in an app of a test', async (t) => {
+test('given lines in an app of a test', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
@@ -63,10 +66,29 @@ test('in an app', async () => {
   await pb('given "n" is "5"');
   await pb('ensure "{{n}}" is "5"');
 });
+test('wherever a step of an app reads it', async () => {
+  await pb('open the "Orders" App');
+  const c = 'given "c" is the 1st Cell';
+  await pb(c);
+  await pb('log {{c}}');
+  await pb(c);
+  await pb('if {{c}} is "Bread" then save "yes" as "a", else save "no" as "a"');
+  expect(resolve('{{a}}')).toBe('yes');
+  await pb(c);
+  await pb('if {{c}} is "Milk" then save "yes" as "a", else save "no" as "a"');
+  expect(resolve('{{a}}')).toBe('no');
+  await pb(c);
+  expect(String(await pb('return {{c}}'))).toBe('Bread');
+  await pb('given "n" is the Rows');
+  await pb('for all of {{n}} as "r", save the 1st Cell in {{r}} as "first"');
+  expect((resolve('{{$all(first)}}') as unknown[]).map(String)).toEqual(['Bread', 'Milk', 'Eggs']);
+  await pb('given "z" is the "Nope" Button');
+  await pb('ensure {{z}} does not exist');
+});
 `,
   });
   const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_UIA_FIXTURE: ORDERS });
-  assert.deepEqual([s.passed, s.failed], [1, 0], JSON.stringify(s.failures, null, 1));
+  assert.deepEqual([s.passed, s.failed], [2, 0], JSON.stringify(s.failures, null, 1));
 });
 
 /** Lines one after the other on a live session, and how the last one fails. */
