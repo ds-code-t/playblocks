@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5eg of docs/plan.md, urgent, to completion
 started: 2026-12-23T18:44:49Z
-last seen: 2026-12-23T22:56:49Z
+last seen: 2026-12-23T22:58:07Z
 inbox mark: 2026-12-23T22:45:14Z
 
 ## Log
@@ -19,3 +19,4 @@ inbox mark: 2026-12-23T22:45:14Z
 - 2026-12-23T22:16:57Z rebased on 5dr (a219edcd3); its neighbours run; holds for its turn
 - 2026-12-23T22:38:45Z its browser files are green; the whole check runs on its tree; holds for its turn
 - 2026-12-23T22:56:49Z rebased on 6b-10, the whole check runs on that tree; holds for its turn
+- 2026-12-23T22:58:07Z rebased on 5de (fabc3649d); its guards and the feed's files run on that tree; holds for its turn
