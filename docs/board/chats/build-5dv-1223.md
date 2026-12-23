@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dv of docs/plan.md, urgent: a kept thing taken for what stood beside it, a name that is no plain word, does not contain a kept thing, and two of it, to completion
 started: 2026-12-23T18:44:20Z
-last seen: 2026-12-23T23:03:13Z
+last seen: 2026-12-23T23:05:23Z
 inbox mark: 2026-12-23T22:45:14Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-23T22:45:14Z
 - 2026-12-23T21:54:58Z green on 5em's tree; holding its place in the row
 - 2026-12-23T22:06:39Z green on 5em's tree; holding its place in the row
 - 2026-12-23T22:36:55Z rebased on 5dr, guards green there; holding its place in the row
+- 2026-12-23T23:05:23Z rebased on 5do, its guards run there; holding its place in the row
