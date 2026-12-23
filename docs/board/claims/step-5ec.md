@@ -1,3 +1,3 @@
 chat: build-5ec-1223
 since: 2026-12-23T18:44:42Z
-touches: docs/review/2026-12-23-5ch-second-pass.md findings 4 (src/steps/run.ts, ondriver.ts), 5, 7 and 9; said more exactly once the page is read
+touches: docs/review/2026-12-23-5ch-second-pass.md findings 4, 5, 7, 9: src/lexicon: quantity.ts, tree.ts (CountWord), evaluate.ts (targets: the how-many part alone); src/steps: bind.ts (whichOf, contextAction, place), loop.ts (manyContext, eachContext's call), run.ts and ondriver.ts (eachContext alone), lexrun.ts (lexFound, lexMembers' count); src/snapshot: columns.ts (totals, fields under titles, a cell over all columns: over 5dx), snapshot.ts (short, a box that scrolls by its own script); src/driver-browser/domsnap.ts (what tells such a box); src/records/reporter or steps/run.ts keepSoftPage (finding 9, 1); guards; docs/plan.md, docs/open-items.md (5ec's lines)
