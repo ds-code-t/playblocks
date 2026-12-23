@@ -1,3 +1,0 @@
-chat: build-6c1b-1222
-since: 2026-12-23T00:30:12Z
-touches: src/data (blockfile, catalog, tree), src/registry/definitions.ts, src/steps (kinds, defs, definitionstore, profilefiles, profiles, core, session: what registers types, settingsblocks, blocks, ops, upgrade, reference), src/settings (settings, master), src/lexicon/definitions.ts, src/snapshot/overrides.ts, src/index.ts, src/workbench (defsops, projectops, ops, source, tables, site/defeditor.js, profiles.js, projectview.js, roles.css), scripts/testkit.ts, scripts/check-leftovers.ts, src/modules.json, examples/consumer, guide (library, design, workbench); docs/plan.md, docs/open-items.md (6c-1b's lines)
