@@ -1652,6 +1652,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by the 6d passes (their message to the lead, `docs/board/messages/20261223T074105Z-pass-6d-1222-to-lead-1222.md`): a profile's body never runs in a project that is not a module; a value's check reads no `comparison` setting. Step 6d-3's, urgent.
 - Found by step 6b-7 (`docs/board/messages/20261223T073055Z-build-6b7-1222-to-lead-1222.md`): a test's hints take a time that grows with the square of its steps, and hold the Workbench's server. Step 6a.7's, urgent.
 - Found by pass 5bt (`docs/review/2026-12-22-5bt-second-pass.md`): 1 to 5, step 5cf's, urgent for 1 (a wait for what a new tab asks as it opens misses it in half the runs).
+- Found by the pass of 6b-6 (`docs/review/2026-12-22-6b6-second-pass.md`): 1 to 5, step 6b-10's.
 - Seen by step 6a.7, once in five runs of `src/steps/shownsecret.e2e.ts`: a secret in the pictures of a page that turns (`t-turning`). Step 5ck's, urgent.
 - Found by pass 5bu (`docs/review/2026-12-22-5bu-second-pass.md`): 1 to 6, step 6b-9's, urgent for 1 (after `get A or B`, `click it` presses both).
 - Found by the 6c pass of 6c-2 (`docs/review/2026-12-22-6c-second-passes.md`, findings 12 to 18): step 6c-5's, urgent for 12 and 13 (a line does not hold who acts; after another profile's flow the line is read in that profile).
