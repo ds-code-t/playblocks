@@ -1,9 +1,9 @@
 # Chat "build-5bi-1222"
 
-status: active
+status: ended
 purpose: Take step 5bi of docs/plan.md: the rest of what pass 5bd found (findings 3 to 8), to completion
 started: 2026-12-23T00:59:15Z
-last seen: 2026-12-23T05:43:42Z
+last seen: 2026-12-23T05:43:47Z
 inbox mark: 2026-12-23T05:43:34Z
 
 ## Log
@@ -25,3 +25,4 @@ inbox mark: 2026-12-23T05:43:34Z
 - 2026-12-23T04:35:12Z green on 5bc, the whole check on it is ending; 6a.6 and 6b-4 are before me
 - 2026-12-23T05:04:11Z green on 6a.6; waiting for 6b-4, then I go
 - 2026-12-23T05:43:42Z released step-5bi: on main (42e23fe0)
+- 2026-12-23T05:43:47Z ended: Step 5bi is on main (42e23fe0); its judgment calls are in docs/open-items.md; its second pass is listed there
