@@ -1514,7 +1514,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by the 6b pass of 6b-2 and part 5 (`docs/review/2026-12-22-6b2-second-passes.md`): 7, step 6b-5's; the rest, step 6b-6's, urgent (a flow given a saved Row presses in the wrong browser and passes).
 - Found by the pass of 5ar (`docs/review/2026-12-22-5bj-second-passes.md`): 1 and 3 to 8, step 5bn's.
 - Found by the pass of 5ap (the same page, findings 9 to 12): 9, step 5bm's; 10 and Vuetify's part of 11, step 5bb's; the rest of 11 and 12, step 5bp's.
-- Found by step 5bl, in no step:
+- Found by step 5bl, step 5br's:
   - A picture of a step is attached under the step's own sentence (`after: click the "…" Button`, at `dense`), and Playwright names its copy in the test's output folder by that: where only a later line says that a word of the sentence is a secret, the file's name keeps it (`test-results/…/attachments/after-click-the-Numbat-31-…`), and `last-run.json` names that file. The record's own copy has a name without it.
   - A check of a value that fails says the whole value, however long: `ensure "{{reply}}" is "x"` on a reply of 1 MB gives a message of 1 MB (`compareValues` in `src/steps/checks.ts`), twice that in what `playblocks test` answers, whose line of a failure says `Expected` and `Received` whole too (`failureText` in `src/config/runner.ts`). Such a run takes some 20 s to 40 s to tell it.
   - `src/records/links.e2e.ts` fails on main before this step too (three of three, on two slow cores): the request a page sends 50 ms or so after a click, by a timer, is told as the page's own (`background`) and not as the step's at `dense`.
