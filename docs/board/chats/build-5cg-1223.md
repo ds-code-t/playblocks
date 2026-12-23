@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cg of docs/plan.md: what step 6c-3 found, older than it (going through things kept as one list; the line of a step in a file loaded while a test runs), to completion
 started: 2026-12-23T08:03:30Z
-last seen: 2026-12-23T10:20:23Z
+last seen: 2026-12-23T11:14:05Z
 inbox mark: 2026-12-23T11:04:58Z
 
 ## Log
