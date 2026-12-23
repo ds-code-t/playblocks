@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5bd of docs/plan.md: a second pass over steps 5aq, 5as, 5at and 5aw, by a chat that built none of them; changes docs/review alone
 started: 2026-12-22T22:56:56Z
 last seen: 2026-12-23T00:28:38Z
-inbox mark: 2026-12-23T00:14:41Z
+inbox mark: 2026-12-23T00:39:23Z
 
 ## Log
 - 2026-12-22T22:56:56Z started: Take step 5bd of docs/plan.md: a second pass over steps 5aq, 5as, 5at and 5aw, by a chat that built none of them; changes docs/review alone
