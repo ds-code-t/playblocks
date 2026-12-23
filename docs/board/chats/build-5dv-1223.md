@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dv of docs/plan.md, urgent: a kept thing taken for what stood beside it, a name that is no plain word, does not contain a kept thing, and two of it, to completion
 started: 2026-12-23T18:44:20Z
-last seen: 2026-12-23T21:54:58Z
+last seen: 2026-12-23T22:06:39Z
 inbox mark: 2026-12-23T21:32:59Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-23T21:32:59Z
 - 2026-12-23T19:52:37Z findings 1, 2 and 4, 5ct's 3 and 7 and 5cp's hidden it are built, their guards and 14 neighbouring browser files green; next finding 3 and the rest of the first part
 - 2026-12-23T20:19:07Z changed what step-5dv touches
 - 2026-12-23T21:54:58Z green on 5em's tree; holding its place in the row
+- 2026-12-23T22:06:39Z green on 5em's tree; holding its place in the row
