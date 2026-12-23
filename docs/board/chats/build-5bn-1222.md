@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bn of docs/plan.md: the rest of what the pass of 5ar found (findings 1 and 3 to 8), to completion
 started: 2026-12-23T03:34:56Z
-last seen: 2026-12-23T03:55:45Z
+last seen: 2026-12-23T04:35:30Z
 inbox mark: 2026-12-23T03:53:21Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T03:53:21Z
 - 2026-12-23T03:34:59Z claimed step-5bn
 - 2026-12-23T03:37:59Z changed what step-5bn touches
 - 2026-12-23T03:55:34Z 5bn: findings 7, 4 and 1 mended in my checkout (a place alone finds nothing again, a loop over a saved name, a name that is over; the check of a file's names); next 6, 3, 5, 8
+- 2026-12-23T04:35:30Z 5bn: findings 1, 3, 4, 5, 6, 7 are mended and guarded; the small points of 8 next. Found beside: a thing with no name in a Row that is not there was pressed on the whole page (click the Button in the Row containing ...), mended too
