@@ -301,6 +301,20 @@ test('a failure in an app names what the app has, never the page', async ({}, in
   await expect(pb('fail the step "over"')).rejects.toThrow('over');
   expect(kept()).toBe(1);
 });
+test('a value read in the app for a step on the page keeps the window as well', async ({}, info) => {
+  await pb('switch to the 1st Browser');
+  const kept = () => info.attachments.filter((a) => a.name === 'failed: Orders: the window at the failure').length;
+  for (const [n, line] of [
+    'enter the "Nope" Textbox value in the "Orders" App into the "Name" Textbox',
+    'ensure the "Name" Textbox is the "Name" Textbox value in the "Orders" App',
+  ].entries()) {
+    await expect(say(line)).rejects.toThrow();
+    expect(kept()).toBe(n + 1);
+  }
+  // One that reads nothing there keeps nothing of it.
+  await expect(say('ensure the "Name" Textbox is "Ada"')).rejects.toThrow();
+  expect(kept()).toBe(2);
+});
 test('a value keeps what it is while an app is in focus', async () => {
   await say('save "{{[1, 2]}}" as "m", then ensure "{{$count(m)}}" is "2"');
 });
@@ -308,7 +322,7 @@ test('a value keeps what it is while an app is in focus', async () => {
   });
   const s = await runTests(dir, {}, env);
   assert.equal(s.failed, 0);
-  assert.equal(s.passed, 7);
+  assert.equal(s.passed, 8);
   // What was pressed in the window, by its place in it: what the line named, and nothing else.
   const SAVE = '60,172';
   const OPEN = ['270,372', '270,402', '270,432'];

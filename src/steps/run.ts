@@ -985,6 +985,8 @@ interface RunCtx {
   appAt?: { app: App; state: DriverState };
   /** The element the phrase in progress found and is acting on (for the failure recording). */
   acted?: Locator;
+  /** The apps the phrase in progress read something in for what it does elsewhere (a value, what a check is held against). */
+  readIn?: Set<App>;
   /** What the phrase's name goes to, found before its action, which may take it away. */
   toName?: { by: object; found: Awaited<ReturnType<typeof toName<Locator>>> };
   /** The note of the page kept before this phrase: it says which element the phrase acted on. */
@@ -1978,8 +1980,31 @@ const readWindow = (snap: Snapshot) => ({
   elements: snap.nodes.length,
 });
 
-/** Failures whose app has been kept already, by a step nested in the one that failed. */
-const keptApps = new WeakSet<object>();
+/** The apps kept already for a failure, by a step nested in the one that failed too. */
+const keptApps = new WeakMap<object, Set<App>>();
+
+/** What an app looked like as a phrase failed that looked at it: its window as a frame of the run record, as a page's is, and its picture. */
+async function keepFailedApp(app: App, e: unknown, ti: TestInfo | undefined): Promise<void> {
+  const kept = keptApps.get(e as object) ?? new Set();
+  const wanted = timelineOf(currentSettings()).failureDiagnosis !== 'off';
+  if (!ti || !wanted || kept.has(app)) return;
+  keptApps.set(e as object, kept.add(app));
+  // An app with embedded web content: its pages are grafted into the failure's capture, so the
+  // capture waits briefly for them.
+  await (app.driver as { settleGraft?: (ms: number) => Promise<boolean> })
+    .settleGraft?.(5000)
+    .catch(() => false);
+  const what = `${app.name}: the window at the failure`;
+  const snap = await app.host.snap().catch(() => undefined);
+  const png = snap && (await app.driver.screenshot().catch(() => undefined));
+  if (!snap) return;
+  const tab = app.key;
+  keepFrame(ti, readWindow(snap), { name: what, tab });
+  if (png)
+    await attachPicture(`failed: ${what}`, keptWindow(png, snap), ofWindow(snap), { ti, tab }).catch(
+      () => {},
+    );
+}
 
 /** Run one phrase in a desktop app, through its driver (src/steps/ondriver.ts). */
 async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState): Promise<unknown> {
@@ -1990,30 +2015,7 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
       acts: (found) => ctx.keeps?.(found),
     });
   } catch (e) {
-    // What the app looked like when a phrase that looked at it failed: its window as a frame of the
-    // run record, as a page's is, and its picture.
-    const ti = ctx.ti;
-    const looked = !!a.target || !!a.lex || app.host.last !== before;
-    const wanted = timelineOf(currentSettings()).failureDiagnosis !== 'off';
-    if (ti && wanted && looked && !keptApps.has(e as object)) {
-      keptApps.add(e as object);
-      // An app with embedded web content: its pages are grafted into the failure's capture, so the
-      // capture waits briefly for them.
-      await (app.driver as { settleGraft?: (ms: number) => Promise<boolean> })
-        .settleGraft?.(5000)
-        .catch(() => false);
-      const what = `${app.name}: the window at the failure`;
-      const snap = await app.host.snap().catch(() => undefined);
-      const png = snap && (await app.driver.screenshot().catch(() => undefined));
-      if (snap) {
-        const tab = app.key;
-        keepFrame(ti, readWindow(snap), { name: what, tab });
-        if (png)
-          await attachPicture(`failed: ${what}`, keptWindow(png, snap), ofWindow(snap), { ti, tab }).catch(
-            () => {},
-          );
-      }
-    }
+    if (a.target || a.lex || app.host.last !== before) await keepFailedApp(app, e, ctx.ti);
     throw e;
   }
 }
@@ -2146,6 +2148,7 @@ async function runPhraseCounted(
   watchLoads(ctx.page);
   const page = pageOfPhrase(a, ctx);
   if (page) ctx.been.add(page);
+  ctx.readIn = new Set();
   newMoment(page);
   if (!inTrigger.getStore()) {
     const { triggers } = triggersInForce();
@@ -2205,6 +2208,7 @@ async function runPhraseCounted(
     if (isCheck(a) && ctx.ti && outcome().softs.length > softBefore) {
       const soft = outcome().softs.at(-1);
       noteFailedPage(ctx.ti, soft, ctx.page, appOfPhrase(a, ctx));
+      for (const app of ctx.readIn) await keepFailedApp(app, soft, ctx.ti);
       await keepSoftPage(a, ctx, soft);
     }
     // What the browsers look like may have changed: $BROWSERS and $BROWSER are read afresh next time.
@@ -2215,6 +2219,8 @@ async function runPhraseCounted(
   } catch (e) {
     if (a.word === word('in') && (a.kind === 'browser' || inTab(a))) ledNowhere(e);
     noteFailedPage(ctx.ti, e, ctx.page, appOfPhrase(a, ctx));
+    // What it read in an app may be what failed: the window is kept beside the page it is on.
+    for (const app of ctx.readIn) await keepFailedApp(app, e, ctx.ti);
     // Its text went into no field, which would have told whether it is a secret, and every report quotes it.
     if (typesText(a) && a.value !== undefined) await maskLost(a, ctx).catch(() => undefined);
     // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
@@ -2882,7 +2888,9 @@ const lexEvaluator = (ctx: RunCtx) => {
 async function evaluatorIn(at: StepAction[], ctx: RunCtx): Promise<ReturnType<typeof stepEvaluator>> {
   const from = ctx.from ?? lineOf(ctx);
   const there: RunCtx = { ...(await fromLine(from, () => lookedAt(at, from.ctx))), from };
-  return there.app ? lookInApp(there.app, there).ev : pageEvaluator(there);
+  if (!there.app) return pageEvaluator(there);
+  ctx.readIn?.add(there.app);
+  return lookInApp(there.app, there).ev;
 }
 
 async function lookedAt(at: StepAction[], ctx: RunCtx): Promise<RunCtx> {
