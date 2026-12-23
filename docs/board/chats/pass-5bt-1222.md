@@ -3,7 +3,7 @@
 status: active
 purpose: Dan's further answers to finding 4 of the pass of 5bi: on its page
 started: 2026-12-23T08:30:56Z
-last seen: 2026-12-23T08:30:56Z
+last seen: 2026-12-23T08:30:59Z
 inbox mark: 2026-12-23T08:30:56Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-23T08:30:56Z
 - 2026-12-23T08:22:16Z released 5bt-finding-4: finding 4 is to build, as Dan answered; its table corrected; build-5cf-1223 and the lead are told
 - 2026-12-23T08:22:30Z ended: finding 4 of the pass of 5bi is to build, as Dan answered; step 5cf has it
 - 2026-12-23T08:30:56Z started: Dan's further answers to finding 4 of the pass of 5bi: on its page
+- 2026-12-23T08:30:59Z claimed 5bt-finding-4
