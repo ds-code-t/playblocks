@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5bg of docs/plan.md, urgent: a place that has gone leads on to the next of its kind, to completion
 started: 2026-12-23T00:30:27Z
 last seen: 2026-12-23T02:01:01Z
-inbox mark: 2026-12-23T01:44:42Z
+inbox mark: 2026-12-23T02:03:03Z
 
 ## Log
 - 2026-12-23T00:30:27Z started: Take step 5bg of docs/plan.md, urgent: a place that has gone leads on to the next of its kind, to completion
