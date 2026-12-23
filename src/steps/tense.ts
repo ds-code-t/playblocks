@@ -22,9 +22,9 @@ import {
   thingLabel,
   typeTags,
 } from '../element-types/index.ts';
-import { type ChangeEntry, feedOf, type HolderName, lettersOf } from '../watch/index.ts';
+import { type ChangeEntry, feedOf, type HolderName, lettersOf, type Sought } from '../watch/index.ts';
 import { PbError, reaches } from '../registry/index.ts';
-import { applyOverrides, Snapshot, sourceLevel } from '../snapshot/index.ts';
+import { applyOverrides, Snapshot, type SNode, sourceLevel } from '../snapshot/index.ts';
 import { reachOf } from '../settings/index.ts';
 import { MASK } from '../template/index.ts';
 import { placeWordIn } from './bind.ts';
@@ -35,6 +35,7 @@ import { listOf, said, type StepAction, type Target } from './grammar.ts';
 import { HeldNode, heldThing, heldTogether, placesOf, type PlaceWords } from './held.ts';
 import { passable } from './loop.ts';
 import { phraseOnDriver } from './ondriver.ts';
+import { StoodAs } from './stoodas.ts';
 
 export type Tense = 'past';
 
@@ -156,8 +157,7 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
     });
   const target = a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description) : undefined;
   const things = [...(target ? placedIn(target) : []), ...p.it.map((x) => heldThing(x))];
-  // An element held stands where it stood: found again by its likeness, it could be another there.
-  const held = new Map<HeldNode, string>();
+  const held = new Map<unknown, Stood>();
   for (const d of things) {
     if (!(d.held instanceof HeldNode)) continue;
     const name = await p.nameOf(d.held);
@@ -166,35 +166,50 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
       throw new PbError('E_STATE', `${said(a)}: cannot tell where ${thingLabel(d)} stood`, {
         possibleCause: 'this may be because it is gone from the page, or stands in a frame of another site',
       });
-    held.set(d.held, ref);
+    held.set(d.held, { thing: d.held, ref });
   }
-  const placed: Placed[] = [];
-  for (const [place, open] of p.places) {
-    const name = open ? undefined : await p.nameOf(place);
-    placed.push({ place, open, ref: name && past.refOf(name) });
+  const placed: Stood[] = [];
+  for (const [thing, open] of p.places) {
+    const name = open ? undefined : await p.nameOf(thing);
+    placed.push({ thing, open: open ?? 'gone', ref: name && past.refOf(name) });
   }
-  const words = [
-    ...things.map((d) => (d.text === undefined || d.match === 'regex' ? '' : p.text(d.text))),
+  // An element held is told by itself: what it says now is not what it said then.
+  const sought: Sought[] = [
+    ...things.map((d) => {
+      const ref = held.get(d.held)?.ref;
+      if (ref) return { ref };
+      return d.text === undefined || d.match === 'regex' ? '' : p.text(d.text);
+    }),
     // The first words of a place with no name of its own are not all it says.
-    ...placed.map(({ place: { words: w } }) => (w.endsWith('…') ? '' : w)),
+    ...placed.map(({ thing: { words: w }, ref }) => (ref ? { ref } : w.endsWith('…') ? '' : w)),
   ];
-  const byWords = !!target && hangsOnWords(a, target) && words.every((w) => lettersOf(w));
-  const named = !!target && !!lettersOf(words[0]!) && !seeksUnseen(a.expect ?? '');
+  const says = (x: Sought) => typeof x !== 'string' || !!lettersOf(x);
+  const byWords = !!target && hangsOnWords(a, target) && sought.every(says);
+  const named = !!target && typeof sought[0] === 'string' && says(sought[0]) && !seeksUnseen(a.expect ?? '');
   // Only the words of a text name it: a control may be called by a label that stands elsewhere.
   const ofText = things.every((d) => getCategory(d.category ?? '')?.textOnly);
   // What has stood unchanged up to now is as out of sight as the page shows it now; a cover may have come since.
-  const last = past.like(moments.at(-1)!, words);
+  const last = past.like(moments.at(-1)!, sought);
   const asNow = byWords && aboutPresence(a.expect) && last.found.some(Boolean) && (await p.unseen());
+  const pageAt = (t: number) => asStood(past.at(t), p.page);
+  let latest: Snapshot | undefined;
+  const now = () => (latest ??= pageAt(moments.at(-1)!));
+  const were = new StoodAs(now);
+  const stood = [...held.values(), ...placed];
   const asked = new Set<string>();
+  /** The moments when the claim holds of one that could have been the one that is held. */
+  const unsure: number[] = [];
   let doubt: unknown;
   const end = Date.now() + ASKED_MS;
   for (const t of moments) {
-    const like = past.like(t, words);
+    const like = past.like(t, sought);
     // What the claim names is not on the page at all.
     if (named && !like.found[0]) continue;
     const controls = ofText ? '' : like.controls;
     if (asNow && t >= last.since && like.as === last.as && (ofText || controls === last.controls)) continue;
-    const on = byWords ? [like.as, like.beside, controls].join('\n') : past.at(t);
+    // One the page has drawn anew since is told by whatever stands round it.
+    const there = sought.every((x, k) => typeof x === 'string' || like.found[k]);
+    const on = byWords && there ? [like.as, like.beside, controls].join('\n') : past.at(t);
     if (asked.has(on)) continue;
     asked.add(on);
     if (Date.now() > end) {
@@ -207,8 +222,15 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
         },
       );
     }
+    const snap = t === moments.at(-1) ? now() : pageAt(t);
+    const missing = stood.flatMap((x) => standsThen(x, snap, were) ?? []);
     try {
-      if (await holdsOn(past.at(t), a, p, held, placed)) return true;
+      if (await holdsOn(snap, a, p)) return true;
+      if (
+        missing.length &&
+        (p.place.apart?.length || (await mayHold(a, missing, snap, (x) => holdsOn(snap, x, p))))
+      )
+        unsure.push(t);
     } catch (e) {
       if ((e as PbError).code !== 'E_AMBIGUOUS') throw e;
       // Two that fit both showed: none was seen is not so. Any other claim leaves open which is meant.
@@ -217,6 +239,18 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
     }
   }
   if (doubt) throw doubt;
+  // Where nobody can tell which it was, and the claim holds of one it could have been, nobody can say no.
+  for (const t of unsure) {
+    const snap = t === moments.at(-1) ? now() : pageAt(t);
+    const missing = stood.flatMap((x) => standsThen(x, snap, were) ?? []);
+    const which = await inDoubt(missing, snap, were, end, () => holdsOn(snap, a, p));
+    if (which === 'it') return true;
+    if (which)
+      throw new PbError('E_STATE', `${said(a)}: cannot tell which was ${which} at ${clock(t)}`, {
+        possibleCause:
+          'this may be because the page drew it anew since, with nothing that tells it from others (no id, no row key, no words that stayed as they were)',
+      });
+  }
   if (past.from > since)
     throw new PbError(
       'E_STATE',
@@ -229,28 +263,103 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
   return false;
 }
 
-/** A place the line looks in, on the page as it stood: by its words, or the element by its ref there. */
-interface Placed {
-  place: HeldNode;
-  open?: PlaceWords;
+/** An element held, or a place the line looks in, as the page as it stood knows it. */
+interface Stood {
+  thing: HeldNode;
+  /** Its ref there. */
   ref?: string;
+  /** Of a place: the words that say which it is, or that none do any more. */
+  open?: PlaceWords | 'gone';
 }
 
-/** Whether a claim holds on a page as it stood. */
-async function holdsOn(
-  html: string,
+/** One nothing tells on an earlier page, and the elements there it could have been. */
+interface Missing {
+  thing: HeldNode;
+  ref: string;
+  perhaps: SNode[];
+}
+
+/** Say where one held stood on an earlier page; one that nothing tells, with those it could have been. */
+function standsThen({ thing, ref, open }: Stood, snap: Snapshot, were: StoodAs): Missing | undefined {
+  const { told, perhaps } = ref ? were.on(snap, ref) : { told: undefined, perhaps: [] };
+  if (open) thing.placedIn(snap, told, open === 'gone' ? undefined : open);
+  else thing.standsIn(snap, told ? [told] : []);
+  return ref && perhaps.length && !thing.in(snap).length ? { thing, ref, perhaps } : undefined;
+}
+
+/** Whether a claim holds of any of several, asked in one go. */
+const heldOfAny = (holds: Promise<boolean>): Promise<boolean> =>
+  holds.catch((e) => {
+    if ((e as PbError).code === 'E_AMBIGUOUS') return true;
+    throw e;
+  });
+
+/**
+ * The claim of any thing so described: where that does not hold of several together, no claim of one, of some or
+ * of every one holds of any of them. None where that does not follow.
+ */
+function ofAny(a: StepAction): StepAction | undefined {
+  if (!a.target || 'it' in a.target || listOf(a.target)) return undefined;
+  const d = a.target as Description;
+  const inside = ({ context, group, item }: Description): boolean =>
+    group === undefined &&
+    !item &&
+    context.every((c) => c.rel === 'in' && c.target.ordinal === undefined && inside(c.target));
+  if (d.quantity === 0 || !inside(d)) return undefined;
+  return { ...a, target: { ...d, ordinal: undefined, every: false, quantity: 'any' } };
+}
+
+/** Whether the claim may hold, told of all at once that the ones nothing tells could have been; true where that does not say. */
+async function mayHold(
   a: StepAction,
-  p: AskedOf,
-  held: Map<HeldNode, string>,
-  placed: Placed[],
+  missing: Missing[],
+  snap: Snapshot,
+  holds: (a: StepAction) => Promise<boolean>,
 ): Promise<boolean> {
-  const viewport = p.page.viewportSize() ?? { width: 1280, height: 720 };
-  const snap = new Snapshot(
-    withThresholds(applyOverrides({ v: 1, kind: 'browser', viewport, html, meta: { url: p.page.url() } })),
+  const any = ofAny(a);
+  if (!any) return true;
+  for (const { thing, perhaps } of missing) thing.standsIn(snap, perhaps);
+  return heldOfAny(holds(any));
+}
+
+/**
+ * What one is called of which nobody can say that the claim did not hold, since nothing tells which it was and
+ * the claim holds of one it could have been; `it` where that one turns out to be it.
+ */
+async function inDoubt(
+  missing: Missing[],
+  snap: Snapshot,
+  were: StoodAs,
+  end: number,
+  holds: () => Promise<boolean>,
+): Promise<string | undefined> {
+  const [first, more] = missing;
+  if (!first) return undefined;
+  const { thing, ref, perhaps } = first;
+  const called = thingLabel({ ...heldThing(thing), ...thing.called() });
+  // Which of several stood for which is no question that ends.
+  if (more) return called;
+  let doubt = false;
+  for (const node of perhaps) {
+    if (Date.now() > end) return called;
+    thing.standsIn(snap, [node]);
+    const its = (await heldOfAny(holds())) ? were.became(snap, node, ref) : false;
+    if (its) return 'it';
+    doubt ||= its === undefined;
+  }
+  return doubt ? called : undefined;
+}
+
+/** A page as it stood, as a read of it gives one. */
+const asStood = (html: string, page: Page): Snapshot => {
+  const viewport = page.viewportSize() ?? { width: 1280, height: 720 };
+  return new Snapshot(
+    withThresholds(applyOverrides({ v: 1, kind: 'browser', viewport, html, meta: { url: page.url() } })),
   );
-  for (const [x, ref] of held) x.standsIn(snap, snap.byRef.get(ref));
-  for (const { place, open, ref } of placed)
-    place.placedIn(snap, ref ? snap.byRef.get(ref) : undefined, open);
+};
+
+/** Whether a claim holds on a page as it stood. */
+async function holdsOn(snap: Snapshot, a: StepAction, p: AskedOf): Promise<boolean> {
   const host: DriverHost = {
     // Nothing is done there, and nothing of it is live.
     driver: { kind: 'browser' } as Driver,
@@ -259,6 +368,7 @@ async function holdsOn(
     last: snap,
     snap: async () => snap,
     input: () => Promise.reject(new PbError('E_STATE', 'nothing is done on a page as it stood')),
+    past: true,
   };
   const state: DriverState = { ...p.place, prev: p.it.length ? heldTogether(p.it) : undefined };
   try {

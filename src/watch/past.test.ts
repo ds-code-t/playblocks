@@ -138,6 +138,33 @@ test('a question hangs on where its words stand, what is beside them and the con
   assert.equal(like(18, 'Sent').since, 14);
 });
 
+test('a question of an element held hangs on that element, whatever it says and wherever it stands', () => {
+  const p = new PastPage([
+    page('d', [
+      state(0, 10, '', [1]),
+      state(1, 10, '<ul', [2, 3], 30),
+      state(1, 30, '<ul', [3, 4]),
+      state(2, 10, '<li', ['Ann'], 30),
+      state(3, 10, '<li', ['Bob'], 20),
+      state(3, 20, '<li', ['Bob: Saving'], 25),
+      state(3, 25, '<li', ['Bob']),
+      state(4, 30, '<li', ['Cid']),
+    ]),
+  ]);
+  const ref = (el: number) => ({ ref: p.refOf({ doc: 'd', el })! });
+  const like = (t: number, el: number) => p.like(t, [ref(el)]);
+  assert.deepEqual(
+    [10, 20, 30].map((t) => like(t, 3).found),
+    [[true], [true], [true]],
+  );
+  assert.notEqual(like(10, 3).as, like(20, 3).as, 'it says something else');
+  assert.equal(like(10, 3).as, like(25, 3).as);
+  assert.notEqual(like(25, 3).beside, like(30, 3).beside, 'something else stands beside it');
+  assert.deepEqual([like(25, 4).found, like(30, 4).found], [[false], [true]], 'not there yet');
+  assert.equal(like(30, 4).since, 30);
+  assert.deepEqual(p.like(20, [ref(3), 'Bob']).found, [true, true]);
+});
+
 test('two ways to write a name have their letters in common', () => {
   assert.equal(lettersOf('  Café &  Crème-brûlée No. 7 '), 'cafecremebruleeno7');
 });

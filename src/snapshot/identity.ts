@@ -350,21 +350,24 @@ function said(snap: Snapshot, n: SNode): string {
 }
 
 /**
- * Find an element of an older snapshot in a newer one, by the one identity check. `liveOf` gives a
- * node's live element (DevTools' backend node id) where the capture knows it; `query` is what the
- * step's query as written finds in the newer snapshot, the chain's last link: the caller gives it
- * only where the step named one thing and found exactly one (never a pick by position).
+ * What an element is looked for with: `liveOf` gives a node's live element (DevTools' backend node id)
+ * where the capture knows it; `query` is what the step's query as written finds in the newer snapshot, the
+ * chain's last link: the caller gives it only where the step named one thing and found exactly one (never a
+ * pick by position).
  */
-export function replay(
+interface Looking {
+  liveOf?: (ref: string) => string | undefined;
+  query?: SNode[];
+  rows?: number;
+  spots?: number;
+}
+
+/** What the one identity check answers over a snapshot, and the nodes its answer counts in. */
+function asked(
   snap: Snapshot,
   id: Identity,
-  opts: {
-    liveOf?: (ref: string) => string | undefined;
-    query?: SNode[];
-    rows?: number;
-    spots?: number;
-  } = {},
-): ReplayResult {
+  opts: Looking,
+): { nodes: SNode[]; answer: ReturnType<typeof sameOf> } {
   const f = id.fingerprint;
   const want = wantOf(id);
   const liveOf = ofThisDocument(snap, id) ? opts.liveOf : undefined;
@@ -372,7 +375,7 @@ export function replay(
   const here = snap.byRef.get(id.ref);
   if (here && want.live !== undefined && liveOf?.(here.ref) === want.live) {
     const live = sameOf(want, [factsOf(here, liveOf)], f.order);
-    if ('at' in live) return { ref: here.ref, by: live.by, state: 'tracking' };
+    if ('at' in live) return { nodes: [here], answer: live };
   }
   // The candidates: the element's own tag, and its live element.
   const nodes = snap.nodes.filter(
@@ -406,6 +409,20 @@ export function replay(
     });
     answer = q.length === 1 ? { at: q[0], by: 'query' } : q.length ? { several: q } : { none: true };
   }
+  return { nodes, answer };
+}
+
+/** The elements of a snapshot an identity points to: the one it is, several where it could be any of them, or none. */
+export function pointedTo(snap: Snapshot, id: Identity, opts: Looking = {}): SNode[] {
+  const { nodes, answer } = asked(snap, id, opts);
+  if ('at' in answer) return [nodes[answer.at]!];
+  return 'several' in answer ? answer.several.map((i) => nodes[i]!) : [];
+}
+
+/** Find an element of an older snapshot in a newer one, by the one identity check. */
+export function replay(snap: Snapshot, id: Identity, opts: Looking = {}): ReplayResult {
+  const f = id.fingerprint;
+  const { nodes, answer } = asked(snap, id, opts);
   if ('at' in answer)
     return {
       ref: nodes[answer.at].ref,
@@ -433,5 +450,28 @@ export function replay(
     possibleCause: `the page may have changed since the snapshot, and nothing on it now is that element${
       closest ? ` (the closest now is ${said(snap, closest.n)})` : ''
     }`,
+  });
+}
+
+/**
+ * Those an element could be in a snapshot where the identity check does not say which it is: each of its kind,
+ * at its place in its row, list item or card, and in its group where that is told, but for those of a member
+ * with another key, or of several texts that shares none with its own.
+ */
+export function couldBe(snap: Snapshot, id: Identity, opts: { rows?: number; spots?: number } = {}): SNode[] {
+  const { tag, at, kind, group, order, key, keys } = id.fingerprint;
+  const book = bookOf(snap, order, opts);
+  const box = book.groupBy(snap.doc, group);
+  return snap.nodes.filter((n) => {
+    if (n.tag !== tag) return false;
+    const other = memberKey(n.el).key;
+    if (key && other && other !== key) return false;
+    const its = book.placeOf(n.el);
+    return (
+      its.at === at &&
+      book.kindOf(its.member, its.lone) === kind &&
+      (!box || box.contains(its.member)) &&
+      book.saysOf(its.member, keys)
+    );
   });
 }

@@ -66,6 +66,8 @@ export interface DriverHost {
   last?: Snapshot;
   /** A frame stands until the app changes, so a look reads nothing anew (a test's page). */
   keepsFrames?: true;
+  /** The page as it stood at a moment that is over: what is not in it was not there yet, or no more. */
+  past?: true;
   /** Take a fresh snapshot (and keep it as the latest). */
   snap(): Promise<Snapshot>;
   /**

@@ -308,7 +308,9 @@ export function stoodKeeper(
 
   const large = new Set<Element>();
   let due: ReturnType<typeof setTimeout> | undefined;
+  /** How long the last look at all of them took, and when it was over. */
   let took = 0;
+  let looked = Number.NEGATIVE_INFINITY;
   const lookLarge = () => {
     clearTimeout(due);
     due = undefined;
@@ -317,13 +319,17 @@ export function stoodKeeper(
     now = Date.now();
     for (const el of large) if (el.isConnected) look(numberOf(el), inside(el), Number.POSITIVE_INFINITY);
     large.clear();
-    took = performance.now() - t0;
+    looked = performance.now();
+    took = looked - t0;
+  };
+  /** Look at the large ones soon. A page that moves something large all the time is looked at a twentieth of the time. */
+  const lookSoon = (ms: number) => {
+    due ??= setTimeout(lookLarge, Math.max(ms, looked + took * 20 - performance.now()));
   };
   const shown = (el: Element) => {
     if (look(numberOf(el), inside(el), AT_ONCE) < AT_ONCE) return;
     large.add(el);
-    // A page that moves something large all the time is looked at a twentieth of the time.
-    due ??= setTimeout(lookLarge, Math.max(50, took * 20));
+    lookSoon(50);
   };
   const again = (el: Element) => {
     // A list says what is chosen by its options.
@@ -335,12 +341,51 @@ export function stoodKeeper(
     if (root && !keptOf(root)) write(root, OPEN);
   };
 
-  // An animation shows and hides with nothing written and, where a script runs it, with nothing told: what
-  // moves is looked at a few times a second, and often while it does.
+  /** The page's sheets in force, each with its first rule (one written anew has another) and how many it has. */
+  let sheets = new Map<CSSStyleSheet, { first: CSSRule | undefined; count: number }>();
+  /** How many there are, one that several roots share counted for each. */
+  let given = 0;
+  /** Whether they are others than at the last look: a script writes a rule, or gives the page a sheet, with nothing told. */
+  const newRules = (): boolean => {
+    const were = sheets;
+    const had = given;
+    sheets = new Map();
+    given = 0;
+    let other = false;
+    const add = (sheet: CSSStyleSheet) => {
+      if (sheet.disabled) return;
+      given++;
+      if (sheets.has(sheet)) return;
+      const is = { first: undefined as CSSRule | undefined, count: 0 };
+      try {
+        const { cssRules } = sheet;
+        is.first = cssRules[0];
+        is.count = cssRules.length;
+      } catch {
+        // One of another site tells no rules, and takes none from a script.
+      }
+      sheets.set(sheet, is);
+      const was = were.get(sheet);
+      other ||= was?.first !== is.first || was?.count !== is.count;
+    };
+    for (const root of [document, ...roots()]) {
+      const { styleSheets, adoptedStyleSheets } = root;
+      for (let i = 0; i < styleSheets.length; i++) add(styleSheets[i]!);
+      for (let n = adoptedStyleSheets?.length ?? 0, i = 0; i < n; i++) add(adoptedStyleSheets[i]!);
+    }
+    return other || given !== had;
+  };
+
+  // An animation shows and hides with nothing written and, where a script runs it, with nothing told, and so
+  // does a rule a script writes: what moves is looked at a few times a second, and often while it does.
   const moves = () => {
     let moving = false;
     if (held) return void setTimeout(moves, 50);
     now = Date.now();
+    if (newRules() && document.documentElement) {
+      large.add(document.documentElement);
+      lookSoon(0);
+    }
     const all = [document, ...roots()].flatMap((r) => r.getAnimations?.() ?? []);
     for (const a of all.slice(0, 100)) {
       const el = (a.effect as KeyframeEffect | null)?.target;
@@ -423,6 +468,7 @@ export function stoodKeeper(
     goes() {
       held = false;
       now = Date.now();
+      newRules();
       for (const [k, { el }] of here) if (el && !el.isConnected) leaves(k);
       atRoot();
       if (document.documentElement) write(document.documentElement, OPEN, true);

@@ -5,10 +5,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   CONTAINER_SEL,
+  couldBe,
   IDENTITY_KEYS,
   identityOf,
   keyBook,
   MEMBER_SEL,
+  pointedTo,
   queryOne,
   replay,
   Snapshot,
@@ -192,4 +194,46 @@ test('what the key book read is kept while its root keeps its mark, and read aga
   assert.ok(!name(alone.take(bob).keys), 'the same task: still what was read');
   await new Promise((r) => setTimeout(r, 5));
   assert.ok(name(alone.take(bob).keys));
+});
+
+test('an identity points to one, to several or to none, and then it could be any of its kind there', () => {
+  const said = (nodes: { el: Element }[]) => nodes.map((n) => n.el.closest('tr')!.textContent);
+  const before = page(table([row('Ann', 'Open'), row('Bob', 'Closed')]));
+  const id = identityOf(before, deleteIn(before, 'Bob').ref);
+  const at = (rows: string[], more = '') => page(table(rows) + more);
+  assert.deepEqual(said(pointedTo(at([row('Bob', 'Sent'), row('Ann', 'Open')]), id)), ['BobSentDelete']);
+  const two = at([row('Bob', 'Sent'), row('Ann', 'Closed')]);
+  assert.deepEqual(said(pointedTo(two, id)), ['BobSentDelete', 'AnnClosedDelete'], 'each holds a key of it');
+  // Its words stand in two rows now, so neither is told; a row that shares none of them is another.
+  const others = at(
+    [row('Cid', 'Closed'), row('Dee', 'Closed'), row('Eve', 'Open')],
+    '<button>Delete</button>',
+  );
+  assert.deepEqual(pointedTo(others, id), []);
+  assert.deepEqual(said(couldBe(others, id)), ['CidClosedDelete', 'DeeClosedDelete']);
+  // One that is a single text may have said anything else.
+  const item = page('<ul><li>Bob: Idle</li><li>Ann: Idle</li></ul>');
+  const bob = identityOf(item, item.nodes.find((n) => n.role === 'listitem')!.ref);
+  const later = couldBe(page('<ul><li>Bob: Saving</li><li>Cid: Idle</li></ul>'), bob);
+  assert.deepEqual(
+    later.map((n) => n.text),
+    ['Bob: Saving', 'Cid: Idle'],
+  );
+  assert.deepEqual(couldBe(page('<p>Loading</p>'), id), []);
+});
+
+test('it could be none of another group, where its own is told, nor of a row with another key', () => {
+  const said = (nodes: { el: Element }[]) => nodes.map((n) => n.el.textContent);
+  const twin = row('Same', 'Open');
+  const both = (a: string[], b: string[]) =>
+    page(table(a, ' aria-label="Staff"') + table(b, ' aria-label="Orders"'));
+  const before = both([twin, twin], [twin]);
+  const id = identityOf(before, before.nodes.filter((n) => n.role === 'row')[1]!.ref);
+  assert.deepEqual(id.fingerprint.keys, []);
+  const after = both([row('Same', 'Sent')], [row('Other', 'Sent')]);
+  assert.deepEqual(said(couldBe(after, id)), ['SameSentDelete']);
+  const keyed = page(table([row('Bob', 'Open', ' data-id="7"')]));
+  const seven = identityOf(keyed, keyed.nodes.find((n) => n.role === 'row')!.ref);
+  const eight = page(table([row('Cid', 'Open', ' data-id="8"'), row('Dee', 'Open')]));
+  assert.deepEqual(said(couldBe(eight, seven)), ['DeeOpenDelete']);
 });

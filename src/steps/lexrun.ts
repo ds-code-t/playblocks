@@ -76,8 +76,8 @@ export interface PageNode {
 interface PageDeps {
   /** Every element a description names now, inside `within` when given (else where the step looks). */
   find(d: Description, within?: PageNode): Promise<PageNode[]>;
-  /** What `it` and `them` stand for. */
-  it?(): Promise<PageNode[]>;
+  /** What `it` and `them` stand for; undefined where that is nothing. */
+  it?(): Promise<PageNode[] | undefined>;
   /** The element a reference's words name, there now; none when it is gone, undefined when they name no element. */
   named?(ref: string, itself: boolean): Promise<{ nodes: PageNode[]; type: string } | undefined>;
   /** A member of what stands outside the page (`outside.ts`). */
@@ -256,10 +256,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       const d = th.type === 'Item' ? describeThing({ ...th, vtype: undefined }) : undefined;
       return d?.item ? deps.find({ ...d, every: true }) : undefined;
     },
-    async it() {
-      const all = await deps.it?.();
-      return all?.length ? all : undefined;
-    },
+    it: () => deps.it?.(),
     named: async (v, itself) => (v.quote === 'template' ? deps.named?.(v.text, itself) : undefined),
     ...(deps.elsewhere ? { elsewhere: deps.elsewhere as Adapter<PageNode>['elsewhere'] } : {}),
   };
@@ -276,7 +273,7 @@ const warnedAt = new Map<string, number>();
  */
 export function stepEvaluator(
   on: (d: Description) => Promise<{ find: Finder; host: DriverHost }>,
-  it: () => Promise<PageNode[]>,
+  it: () => Promise<PageNode[] | undefined>,
   named: PageDeps['named'],
   outside?: PageDeps['outside'],
   elsewhere?: PageDeps['elsewhere'],

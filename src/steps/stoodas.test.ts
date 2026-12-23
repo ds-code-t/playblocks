@@ -1,0 +1,76 @@
+// Which element of the page as it stood earlier one of the page now was: the element itself while the page kept
+// it, the one its keys point to where the page drew it anew, and those it could have been where nothing says.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Snapshot, type SNode } from '../snapshot/index.ts';
+import { StoodAs } from './stoodas.ts';
+
+/** A list as it stood, each item by its ref: `n1001 Bob: Idle`. */
+const page = (...items: string[]) =>
+  new Snapshot({
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 800, height: 600 },
+    html: `<main><ul>${items
+      .map((x) => {
+        const [, ref, attrs, text] = /^(n\d+)((?: [\w-]+="[^"]*")*) (.*)$/.exec(x)!;
+        const spans = text!.split(': ').map((s) => `<span>${s}</span>`);
+        return `<li data-pb-id="${ref}"${attrs}>${spans.length > 1 ? spans.join(' ') : text}</li>`;
+      })
+      .join('')}</ul></main>`,
+  });
+const refs = (nodes: SNode[]) => nodes.map((n) => n.ref);
+/** What `n1001` of the page now was on an earlier one. */
+const was = (now: Snapshot, then: Snapshot) => {
+  const { told, perhaps } = new StoodAs(() => now).on(then, 'n1001');
+  return told ? told.ref : refs(perhaps);
+};
+
+test('an element the page kept is that one, whatever it said and wherever it stood', () => {
+  const now = page('n1001 Bob: Idle', 'n1002 Ann: Idle');
+  assert.equal(was(now, page('n1002 Ann: Idle', 'n1001 Robert: Saving')), 'n1001');
+  assert.equal(was(now, page('n1001 Bob: Idle', 'n1002 Bob: Idle')), 'n1001', 'another with its words');
+  assert.equal(was(now, page('n1001 hidden="" Bob: Idle')), 'n1001', 'that it did not show is an answer');
+});
+
+test('one drawn anew since is told by what no other shares', () => {
+  const now = page('n1001 Bob: Idle', 'n1002 Ann: Idle');
+  assert.equal(was(now, page('n1011 Ann: Saving', 'n1012 Bob: Saving')), 'n1012');
+  assert.equal(was(page('n1001 data-id="7" Bob: Idle'), page('n1011 data-id="7" Bobby: Saving')), 'n1011');
+});
+
+test('an element used for another row before is none of it', () => {
+  const now = page('n1001 data-id="7" Bob: Idle');
+  assert.deepEqual(was(now, page('n1001 data-id="6" Ann: Saving')), []);
+  assert.equal(was(now, page('n1001 data-id="6" Ann: Saving', 'n1002 data-id="7" Bob: Saving')), 'n1002');
+});
+
+test('where nothing tells it, it could be each of its kind, or each one its words point to', () => {
+  const now = page('n1001 Bob: Idle', 'n1002 Ann: Sent');
+  assert.deepEqual(was(now, page('n1011 Cid: Saving', 'n1012 Dee: Saving')), [], 'none says a word of it');
+  const one = page('n1001 Bob is idle', 'n1002 Ann is idle');
+  assert.deepEqual(was(one, page('n1011 Bob is saving', 'n1012 Cid is idle')), ['n1011', 'n1012']);
+  assert.deepEqual(was(now, page('n1011 Bob: Saving', 'n1012 Ann: Idle', 'n1013 Cid: Sent')), [
+    'n1011',
+    'n1012',
+  ]);
+  assert.deepEqual(was(now, page()), []);
+});
+
+test('what one of an earlier page is now: it, another, or nobody can tell', () => {
+  const now = page('n1001 Bob: Idle', 'n1002 Ann: Sent', 'n1003 Cid: Failed');
+  const were = new StoodAs(() => now);
+  const became = (then: Snapshot, ref: string) => were.became(then, then.node(ref), 'n1001');
+  const then = page(
+    'n1011 Bob: Saving',
+    'n1012 Ann: Saving',
+    'n1013 Zed: Saving',
+    'n1003 Cid: Saving',
+    'n1014 Ann: Failed',
+  );
+  assert.equal(became(then, 'n1011'), true);
+  assert.equal(became(then, 'n1003'), false, 'it stands there still');
+  assert.equal(became(then, 'n1013'), undefined);
+  assert.equal(became(page('n1012 Ann: Failed'), 'n1012'), false, 'one of two others');
+  assert.equal(became(page('n1012 Bob: Failed'), 'n1012'), undefined, 'it or another');
+});

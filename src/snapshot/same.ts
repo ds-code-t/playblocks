@@ -552,6 +552,7 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
   };
   return {
     placeOf,
+    kindOf,
     hash,
     readsAs,
     /** Use another trusted list or limits (a profile's): what was read is read again. */
@@ -617,6 +618,22 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
         ...(gk ? { group: gk } : {}),
         ...(group ? { groupEl: group } : {}),
       };
+    },
+    /**
+     * Whether a member says any of the words these keys stand for, each at its spot; true where they stand for
+     * no more than the one text it is, which may say anything else at another time.
+     */
+    saysOf(member: Element, keys: string[]): boolean {
+      const texts = keys.filter((k) => k.slice(2).startsWith('t:')).map((k) => k.slice(4));
+      const all = texts.find((t) => t.startsWith('='));
+      const parts = texts.filter((t) => !t.startsWith('=') && t.slice(t.indexOf('=')) !== all);
+      return (
+        !parts.length ||
+        parts.some((t) => {
+          const e = walk(member, t.slice(0, t.indexOf('=')));
+          return !!e && hash(readsAs(e)) === t.slice(t.indexOf('=') + 1);
+        })
+      );
     },
     /** Whether a member is called something else than the one looked for was. */
     isOther(member: Element, called: Called | undefined): boolean {

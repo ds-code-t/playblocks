@@ -2615,7 +2615,10 @@ const fromLine = <T>({ ctx, focus, inside }: LineAt, look: () => Promise<T>): Pr
 const pageEvaluator = (ctx: RunCtx) =>
   stepEvaluator(
     (d) => finderFor(ctx, d),
-    async () => (await Promise.all((await itNow(ctx)).map(nodeNow))).filter((n) => !!n),
+    async () => {
+      const all = (await Promise.all((await itNow(ctx)).map(nodeNow))).filter((n) => !!n);
+      return all.length ? all : undefined;
+    },
     async (words, alone) => {
       const ref = namedIn(words);
       return ref && namedNow(ref, async () => nodeNow(await namedOnPage(ref, ctx, { wait: ONCE_MS, alone })));

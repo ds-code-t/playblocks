@@ -197,16 +197,20 @@ export class HeldNode implements Held {
     return got;
   }
 
-  /** Where it stands in a frame that is no look at the app now (a page as it stood): told, not found again. */
-  standsIn(snap: Snapshot, node: SNode | undefined): void {
-    this.#in.set(snap, node ? [node] : []);
+  /**
+   * Where it stands in a frame that is no look at the app now (a page as it stood): told, not found again.
+   * Several are those it could have been.
+   */
+  standsIn(snap: Snapshot, nodes: readonly SNode[]): void {
+    this.#in.set(snap, [...nodes]);
   }
   /**
    * The same of a place: what its words said then, where they still say which it is, and else the element, which
    * the page may have drawn anew since.
    */
   placedIn(snap: Snapshot, node: SNode | undefined, open: PlaceWords | undefined): void {
-    this.standsIn(snap, open ? open.find(snap) : (node ?? this.#tell(snap)));
+    const at = open ? open.find(snap) : (node ?? this.#tell(snap));
+    this.standsIn(snap, at ? [at] : []);
   }
 
   /** The same element in the app's frame now; undefined when it is gone or cannot be told from others. */

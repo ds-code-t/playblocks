@@ -27,9 +27,11 @@ export {
 export { graftHost, graftPage } from './graft.ts';
 export {
   type Identity,
+  couldBe,
   identityOf,
   keysAcrossRuns,
   ofThisDocument,
+  pointedTo,
   reanchor,
   replay,
 } from './identity.ts';

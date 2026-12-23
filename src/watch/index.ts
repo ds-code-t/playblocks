@@ -13,7 +13,7 @@ export { setWatchMasker } from './masker.ts';
 export { type FeedStamp, feedMarksSource, feedOf } from './feed.ts';
 export type { HolderName } from './observer.ts';
 export type { ChangeEntry } from './observer.ts';
-export { lettersOf } from './past.ts';
+export { lettersOf, type Sought } from './past.ts';
 export { IsolatedWorld, type WorldAt } from './world.ts';
 export { counterDelta, readSample, type StepCounters, watchTimeline } from './counters.ts';
 export {

@@ -414,7 +414,10 @@ function onDriver(
   /** The lexicon's evaluator over what this session's finder finds. */
   const ev = stepEvaluator(
     async () => ({ find, host: h }),
-    find.held,
+    async () => {
+      const all = await find.held();
+      return all.length || h.past ? all : undefined;
+    },
     async (words, alone) => {
       const ref = namedIn(words);
       return ref && namedNow(ref, () => named(ref, { wait: 0, alone }));

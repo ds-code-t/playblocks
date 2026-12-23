@@ -16,6 +16,9 @@ export interface PastDocument extends StoodPage {
   holder?: HolderName;
 }
 
+/** What a question hangs on: words, wherever they stand, or an element by its ref, whatever it says. */
+export type Sought = string | { ref: string };
+
 /** An element and all in it, as put together for a moment. */
 interface Built {
   html: string;
@@ -24,7 +27,7 @@ interface Built {
   shown: string;
   /** The words a person reads on it, as markup. */
   read: string;
-  /** Where each word sought stands: the smallest elements that say it, with what is round them. */
+  /** Where each thing sought stands: the smallest elements that say its words, or the element, with what is round them. */
   hits: Hit[][];
   /** The controls in it, as each stands: a label names one that stands elsewhere. */
   controls: string;
@@ -32,7 +35,7 @@ interface Built {
   newest: number;
 }
 
-/** A place a word stands. */
+/** A place where something sought stands. */
 interface Hit {
   /** What stands there, and in what. */
   as: string;
@@ -65,8 +68,8 @@ export class PastPage {
   readonly #docs: { doc: PastDocument; at: number; states: Map<number, Stood[]> }[];
   /** The documents each frame's element held, by that element; under no name, those nobody can place. */
   readonly #held = new Map<string, number[]>();
-  /** The words sought, and what was put together for them already, by the state it was put together from. */
-  #sought: string[] = [];
+  /** What is sought, and what was put together for it already, by the state it was put together from. */
+  #sought: Sought[] = [];
   #built = new WeakMap<Stood, { from: Built[]; built: Built }>();
 
   constructor(docs: PastDocument[]) {
@@ -128,17 +131,17 @@ export class PastPage {
   }
 
   /**
-   * What questions about these words depend on at a moment: where all of it is the same, so is their answer.
-   * `found`: whether each stands there at all; `as`: what says them, and in what; `beside`: what stands
-   * beside that; `controls`: the controls, which a label may name from elsewhere; `since`: from when on what
-   * says them has stood so.
+   * What questions about these words and elements depend on at a moment: where all of it is the same, so is
+   * their answer. `found`: whether each stands there at all; `as`: what says the words, or the element, and in
+   * what; `beside`: what stands beside that; `controls`: the controls, which a label may name from elsewhere;
+   * `since`: from when on it has stood so.
    */
   like(
     t: number,
-    words: string[],
+    asked: Sought[],
   ): { found: boolean[]; as: string; beside: string; controls: string; since: number } {
-    const sought = words.map(lettersOf);
-    if (sought.join('\0') !== this.#sought.join('\0')) {
+    const sought = asked.map((x) => (typeof x === 'string' ? lettersOf(x) : x));
+    if (JSON.stringify(sought) !== JSON.stringify(this.#sought)) {
       this.#sought = sought;
       this.#built = new WeakMap();
     }
@@ -226,14 +229,18 @@ export class PastPage {
       PRESSED.test(s.is) && !/ aria-labelledby="/.test(s.is)
         ? ` data-pb-shown="${read.replace(/\s+/g, ' ').trim().replace(/"/g, '&quot;')}"`
         : '';
-    const html = `${s.is} ${ATTR.id}="${refOf(i, s.el)}"${reads}>${content}${VOID.test(tag) ? '' : `</${tag}>`}`;
+    const ref = refOf(i, s.el);
+    const html = `${s.is} ${ATTR.id}="${ref}"${reads}>${content}${VOID.test(tag) ? '' : `</${tag}>`}`;
     const said = lettersOf(unescaped(s.is));
     /** Since when all in it has stood as it does. */
     const newest = Math.max(...inside.map((p) => p.newest), -Infinity);
     const hits = this.#sought.map((w, k) => {
       if (!w) return [];
       const under = inside.flatMap((p, j) => (p.hits[k] ?? []).map((h) => ({ h, j })));
-      const here = said.includes(w) || (!under.length && (all.includes(w) || shown.includes(w)));
+      const here =
+        typeof w === 'string'
+          ? said.includes(w) || (!under.length && (all.includes(w) || shown.includes(w)))
+          : w.ref === ref;
       return [
         ...(here ? [{ as: html, since: Math.max(newest, s.t, s.own ?? 0) }] : []),
         ...under.map(({ h, j }) => ({
