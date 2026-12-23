@@ -1734,6 +1734,8 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by the pass of 5bb, its page (`docs/review/2026-12-23-5bb-second-pass.md`): 1 to 3, 7 and the first small point, step 5cp's; 4, step 5cq's; 5, step 5bp's; 6, 8 and the other small points, step 5cu's.
 - Found by the pass of 6d-3, its page (`docs/review/2026-12-23-6d3-second-pass.md`): 1, step 5cp's; 2, step 6d-5's; 4, step 6c-6's; 3 and 5 to 8, step 6d-6's, urgent for 7.
 - Found by the pass of 6b-7 (`docs/board/messages/20261223T103214Z-pass-6b7-1223-to-lead-1222.md`): a step taken from among several under a line is not saved, and one dragged out is saved twice. Step 6b-11's, urgent.
+- Found by pass 5cn (`docs/review/2026-12-23-5bw-second-pass.md`): 1 to 6, step 5cw's, urgent (secrets in clear in an address, with signs, in boxes, at the watch's cut).
+- Found by pass 5cs (`docs/board/messages/20261223T105441Z-pass-5cs-1223-to-lead-1222.md`): a press on a Text goes to the middle of its place; words hidden in a part are said. Step 5cx's, urgent.
 - Found by the pass of 6d-3 (`docs/board/messages/20261223T094830Z-pass-5co-1223-to-lead-1222.md`): a check of `it` or `them` over several passes where one of them is so. Step 5cp's, urgent.
 - Found by the pass of 6d-3 (`docs/board/messages/20261223T100208Z-pass-5co-1223-to-lead-1222.md`): a profile's guards left out, with nothing said, as the launch, a run's options or a folder's spelling choose it. Step 6d-5's, urgent.
 - Found by the pass of 5bn (`docs/board/messages/20261223T100523Z-pass-5cj-1223-to-lead-1222.md`): typing into a field of Inputmask that shows its blanks writes a wrong text; a kept thing of the last row is the next row's once it is gone. Step 5ct's, urgent.
