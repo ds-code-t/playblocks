@@ -103,9 +103,11 @@ import {
   holdInside,
   holdLater,
   holdSame,
+  hides,
   type Named,
   isHeld,
   letGo,
+  type NodeNow,
   nodeNow,
   pageFinder,
   pageOfHeld,
@@ -222,7 +224,7 @@ import {
   switchApp,
 } from './apps.ts';
 import { type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
-import { type DriverHost, type DriverState, noIt } from './finder.ts';
+import { type DriverHost, type DriverState, noIt, picked } from './finder.ts';
 import { HeldNode, heldQuery, heldThing, placesStay } from './held.ts';
 import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondriver.ts';
 import {
@@ -326,7 +328,15 @@ import {
   stepEvaluator,
   truthHere,
 } from './lexrun.ts';
-import { type ItPlace, type ListPlace, overList, together, waitForThings, waitShown } from './lists.ts';
+import {
+  firstShown,
+  type ItPlace,
+  type ListPlace,
+  overList,
+  together,
+  waitForThings,
+  waitShown,
+} from './lists.ts';
 import {
   asksValues,
   currentIt,
@@ -365,6 +375,7 @@ import {
   typeOfNamed,
 } from './named.ts';
 import { nameElement } from './naming.ts';
+import { eachOfThem, itRemoved, type Stands } from './them.ts';
 import { isMany } from './tally.ts';
 
 import {
@@ -1009,7 +1020,7 @@ function itsThing(ctx: RunCtx, words?: Gave['words'], app = appInFocus(ctx)): Ga
   return {
     words,
     async thing() {
-      const all = await itNow({ ...ctx, prev });
+      const all = pinned(await itNow({ ...ctx, prev }));
       const by = words?.(all.length > 1);
       const kept = await Promise.all(all.map((l, k) => keptLocator(l, by?.(k), place)));
       return kept.length > 1 ? kept : kept[0];
@@ -1131,7 +1142,7 @@ const holdAll = (ctx: RunCtx, host: DriverHost, nodes: SNode[]): Promise<Locator
 
 /** The elements a thing names now, each held for input (none is an answer); `it` is the element the step before acted on. */
 async function findNow(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promise<Locator[]> {
-  if ('it' in t) return itNow(ctx);
+  if ('it' in t) return pinned(await itNow(ctx));
   const { find, host, t: own } = await finderFor(ctx, t, mode);
   const [first, ...rest] = await find.now(finding(own), own, mode);
   if (!first) return [];
@@ -1248,27 +1259,26 @@ function listsOn(ctx: RunCtx): ListPlace {
       if (look.prev) ctx.prev = look.prev;
       return true;
     },
-    async first(ts, every) {
-      const them = together(itOn(ctx));
-      for (const [i, { thing, gone }] of ts.entries()) {
-        let shows: boolean;
+    first: (ts, every) =>
+      firstShown(ts, !!every, itOn(ctx), async (thing, keep) => {
         if ('it' in thing) {
-          const now = ctx.prev ? await nodeNow(ctx.prev) : undefined;
-          shows = now?.node.level === 'visible';
-        } else {
-          const { find, host, t: own } = await finderFor(ctx, thing, 'human');
-          const snap = await host.snap();
-          const nodes = await find.matchAll(snap, find.words(own), 'human');
-          shows = !!nodes.length;
-          if (shows && !gone) setPrev(ctx, (await holdOn(ctx, host, nodes[0])).loc);
+          const { there, gone } = await itThereNow(ctx);
+          return !gone && !!there.length && there.every(({ node }) => node.level === 'visible');
         }
-        them.turn();
-        if (shows === gone && every) return undefined;
-        if (shows !== gone && !every) return i;
-      }
-      if (every) them.end();
-      return every ? ts.length - 1 : undefined;
-    },
+        const { find, host, t: own } = await finderFor(ctx, thing, 'human');
+        const snap = await host.snap();
+        const q = find.words(own);
+        const nodes = picked(q, await find.matchAll(snap, q, 'human'));
+        if (keep && nodes.length) {
+          if (isMany(thing))
+            await setFound(
+              ctx,
+              nodes.map((node) => ({ snap, node })),
+            );
+          else setPrev(ctx, (await holdOn(ctx, host, nodes[0])).loc);
+        }
+        return !!nodes.length;
+      }),
     failSoftly: (a, err) => kitOf(ctx).failSoftly(a, err),
   };
 }
@@ -1279,19 +1289,26 @@ async function holdFound(ctx: RunCtx, { snap, node }: PageNode): Promise<Locator
   return (await holdSame(ctx.page, { snap, node, driver }, Date.now() + waitOf(ctx))).loc;
 }
 
+/** One of those `it` stands for: held for input, or, where it was gone when it was to be, by its identity alone. */
+type OfIt = Locator | HeldNode;
+
+/** Those of them that are held for input. */
+const pinned = (all: readonly OfIt[]): Locator[] => all.filter((x): x is Locator => !(x instanceof HeldNode));
+
 /**
  * The groups phrases were on (`ensure every Checkbox is checked, then click them`), by the one of them that
  * `it` holds: a phrase on `it` or `them` visits each. The rest of a group a check found is held only when one
  * asks.
  */
-const groups = new WeakMap<Locator, () => Promise<Locator[]>>();
+const groups = new WeakMap<Locator, () => Promise<OfIt[]>>();
 
 /** What a check found, as `it` and `them` for the phrase after: one element, a group, or none. */
-function setThem(ctx: RunCtx, first: Locator | undefined, rest?: () => Promise<Locator[]>): void {
+function setThem(ctx: RunCtx, first: Locator | undefined, rest?: () => Promise<OfIt[]>): void {
   ctx.prev = first;
-  if (!first || !rest) return;
-  let all: Promise<Locator[]> | undefined;
-  groups.set(first, () => (all ??= rest().then((more) => [first, ...more])));
+  if (!first) return;
+  // By itself it is itself alone, whatever group it was one of.
+  if (rest) groups.set(first, async () => [first, ...(await rest())]);
+  else groups.delete(first);
 }
 
 /** `it` on this page, for a phrase that is on several: after it, it is all of them, and the last where one is meant. */
@@ -1303,39 +1320,56 @@ const itOn = (ctx: RunCtx): ItPlace<Locator> => ({
     ctx.prev = all.at(-1)!;
     groups.set(ctx.prev, async () => (await Promise.all(parts.map((of) => of()))).flat());
   },
+  asNow() {
+    const { prev } = ctx;
+    const q = ctx.at.prev;
+    return () => {
+      ctx.prev = prev;
+      ctx.at.prev = q;
+    };
+  },
 });
 
 /** What `it` holds: the group a phrase was on, or the one element. */
-async function itNow(ctx: RunCtx): Promise<Locator[]> {
+async function itNow(ctx: RunCtx): Promise<OfIt[]> {
   if (!ctx.prev) throw noIt();
   return (await groups.get(ctx.prev)?.()) ?? [ctx.prev];
 }
 
-/** What `it` holds of what is there now, in the frame now: an element named twice is one of them. */
-async function itThereNow(ctx: RunCtx): Promise<PageNode[]> {
-  const there = new Map<string, PageNode>();
-  for (const l of await itNow(ctx)) {
-    const now = await nodeNow(l);
+/** What `it` holds of what is there now, in the frame now, an element named twice once, and how many are not. */
+async function itThereNow(ctx: RunCtx): Promise<{ there: NodeNow[]; gone: number }> {
+  const there = new Map<string, NodeNow>();
+  let gone = 0;
+  for (const x of await itNow(ctx)) {
+    const now = x instanceof HeldNode ? undefined : await nodeNow(x);
     if (now) there.set(now.node.ref, now);
+    else if (x instanceof HeldNode || isHeld(x)) gone++;
   }
-  return [...there.values()];
+  return { there: [...there.values()], gone };
 }
 
-/** What a check found, each held by its identity until a phrase asks for them; those gone by then are none of them. */
+/** What a check found, each held by its identity until a phrase asks for them, and those gone by then when they are back. */
 async function setFound(ctx: RunCtx, found: PageNode[]): Promise<void> {
   const [first, ...more] = found;
   if (!first) return setThem(ctx, undefined);
   const { page } = ctx;
   const { driver } = await pageFrame(page);
   const held = more.map((n) => heldAt({ ...n, driver }));
+  const locs: Locator[] = [];
   setThem(
     ctx,
     await holdFound(ctx, first),
     more.length
       ? async () => {
           const { snap, driver: now } = await pageFrame(page);
-          const there = held.flatMap((x) => x.in(snap).map((node) => ({ snap, node, driver: now })));
-          return Promise.all(there.map(async (n) => (await holdSame(page, n, Date.now() + waitOf(ctx))).loc));
+          return Promise.all(
+            held.map(async (x, k) => {
+              const node = locs[k] ? undefined : x.in(snap)[0];
+              if (node)
+                locs[k] = (await holdSame(page, { snap, node, driver: now }, Date.now() + waitOf(ctx))).loc;
+              return locs[k] ?? x;
+            }),
+          );
         }
       : undefined,
   );
@@ -2858,10 +2892,7 @@ const fromLine = <T>({ ctx, focus, inside }: LineAt, look: () => Promise<T>): Pr
 const pageEvaluator = (ctx: RunCtx) =>
   stepEvaluator(
     (d) => finderFor(ctx, d),
-    async () => {
-      const all = await itThereNow(ctx);
-      return all.length ? all : undefined;
-    },
+    () => itThereNow(ctx),
     async (words, alone) => {
       const ref = namedIn(words);
       return ref && namedNow(ref, async () => nodeNow(await namedOnPage(ref, ctx, { wait: ONCE_MS, alone })));
@@ -3052,8 +3083,8 @@ async function pastThing(a: StepAction, ctx: RunCtx): Promise<Target | undefined
   const { category, text: words } = t as Description;
   if (!category && words && isReference(words)) throw stoodNowhere(a, words);
   if (!('it' in t)) return atKept(t, (ref) => holdNamed(ref, ctx));
-  const [it, more] = await itNow(ctx);
-  const now = it && !more ? await nodeNow(it) : undefined;
+  const { there, gone } = await itThereNow(ctx);
+  const now = there.length === 1 && !gone ? there[0] : undefined;
   if (!now)
     throw new PbError('E_INPUT', `${said(a)}: a past check looks back at one element that is there`, {
       possibleCause:
@@ -3103,8 +3134,8 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     return;
   }
   const t = await pastThing(a, ctx);
-  const it = a.lex?.check && toldByIt(a.lex.check) ? await Promise.all((await itNow(ctx)).map(nodeNow)) : [];
-  if (it.some((n) => !n))
+  const it = a.lex?.check && toldByIt(a.lex.check) ? await itThereNow(ctx) : undefined;
+  if (it && (it.gone || !it.there.length))
     throw new PbError('E_STATE', `${said(a)}: a past check looks back at what is there, and \`it\` is gone`);
   const kept = await keptThings(a, ctx);
   const since = a.within !== undefined ? Date.now() - a.within : lastBlockStart(ctx.ti);
@@ -3124,7 +3155,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     (await heldSince(asked, since, {
       page,
       place: ctx.at,
-      it: it.map((n) => heldAt(n!)),
+      it: it?.there.map(heldAt) ?? [],
       kept,
       places,
       run: { kit: testKit(ctx), mode: ctx.mode, scope: ctx.caller, elsewhere: thenElsewhere(a, ctx) },
@@ -3773,32 +3804,24 @@ const operates = (w: string): boolean => carriesTag('verb', w, 'operates');
 
 /** Wait for the element `it` holds; when it never comes back, fail saying it was removed. */
 async function itThere(loc: Locator, a: StepAction, timeout: number): Promise<void> {
-  const end = Date.now() + timeout;
-  while (!(await nodeNow(loc))) {
-    // "it" is the element the step before acted on: never found again by position or likeness.
-    if (Date.now() >= end)
-      throw new PbError('E_STALE_REF', `${said(a)}: it was removed`, {
-        possibleCause:
-          'this may be because the page removed or redrew it, and neither its ids nor the texts of its row point to an element now; a step that names it again finds it fresh',
-      });
-    await sleep(100);
-  }
+  for (const end = Date.now() + timeout; !(await nodeNow(loc)); await sleep(100))
+    if (Date.now() >= end) throw itRemoved(a);
 }
 
-/**
- * Of several held, each that is there now, once: one that has gone by then is none of them. While none is
- * there, the page may be drawing them again: they are waited for.
- */
-async function stillThere(all: Locator[], a: StepAction, timeout: number): Promise<Locator[]> {
-  for (const end = Date.now() + timeout; ; await sleep(100)) {
-    const there = new Map<string, Locator>();
-    for (const l of all) {
-      const key = isHeld(l) ? (await nodeNow(l))?.node.ref : String(l);
-      if (key !== undefined && !there.has(key)) there.set(key, l);
-    }
-    if (there.size) return [...there.values()];
-    if (Date.now() >= end) await itThere(all[0]!, a, 0);
+/** How one of several `it` stands for is on the page now: an element, held for input. */
+async function standsOn(ctx: RunCtx, x: OfIt): Promise<Stands<{ loc: Locator; node?: SNode }>> {
+  if (x instanceof HeldNode) {
+    const { snap, driver } = await pageFrame(ctx.page);
+    const node = x.in(snap)[0];
+    if (!node) return x.hides(snap) ? 'hidden' : 'gone';
+    const { loc } = await holdSame(ctx.page, { snap, node, driver }, Date.now() + waitOf(ctx));
+    return { at: { loc, node }, key: node.ref };
   }
+  if (!isHeld(x)) return { at: { loc: x }, key: String(x) };
+  const node = (await nodeNow(x))?.node;
+  if (node && (ctx.mode === 'full' || node.level !== 'hidden'))
+    return { at: { loc: x, node }, key: node.ref };
+  return node || (await hides(x)) ? 'hidden' : 'gone';
 }
 
 /** `the "Checkout" Clip is alike`: the screen now against a picture kept before. */
@@ -4320,7 +4343,7 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
   return pageSurface(ctx.page, {
     each: (a, thing, visit) => eachOnPage(a, thing, visit, ctx),
     async count(thing) {
-      if ('it' in thing) return (await itThereNow(ctx)).length;
+      if ('it' in thing) return (await itThereNow(ctx)).there.length;
       const { find, t: own } = await finderFor(ctx, thing);
       return find.count(finding(own), own);
     },
@@ -4339,6 +4362,10 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
         first && (await ready(first)),
         rest.length ? () => Promise.all(rest.map(ready)) : undefined,
       );
+    },
+    async gone() {
+      const all = await itNow(ctx);
+      return all.length - pinned(all).length;
     },
     kept: (l, words, type) => keptLocator(l, words, keepPlace(ctx.at), type),
     inside: (l, q) =>
@@ -4464,12 +4491,26 @@ async function eachOnPage(
   if ('it' in thing) {
     const { prev } = ctx;
     const all = await itNow(ctx);
-    // One element, or each of the group the phrase before was on; after it, `it` is the same again.
-    for (const loc of all.length > 1 ? await stillThere(all, a, waitOf(ctx)) : all) {
-      if (isHeld(loc)) await itThere(loc, a, waitOf(ctx));
-      const now = isHeld(loc) ? await nodeNow(loc) : undefined;
-      await asAPerson(loc, now?.node);
+    if (all.length > 1) {
+      const on: Locator[] = [];
+      const look = async () => {};
+      await eachOfThem(
+        a,
+        all,
+        { timeout: waitOf(ctx), look, stands: (x) => standsOn(ctx, x) },
+        async ({ loc, node }) => {
+          await asAPerson(loc, node);
+          on.push(loc);
+        },
+      );
+      // After it, `it` is what it was on: the same again, but for those left out.
+      ctx.prev = prev;
+      const [first, ...rest] = on;
+      if (on.length < all.length) setThem(ctx, first, rest.length ? () => Promise.resolve(rest) : undefined);
+      return;
     }
+    if (isHeld(prev!)) await itThere(prev!, a, waitOf(ctx));
+    await asAPerson(prev!, (await nodeNow(prev!))?.node);
     ctx.prev = prev;
     return;
   }

@@ -264,6 +264,17 @@ export const meansOne = (o: Operand): o is Thing | FoundValue =>
 export const eachNamed = (o: Operand): boolean =>
   o.kind === 'thing' && !!o.among && !(o.among.kind === 'list' && o.among.by === 'or' && !o.among.how);
 
+/**
+ * Is a claim about the operand one about each `it` stands for: `it` or `them`, some of them (`any of
+ * them`), or what is read off them? What is said after them may leave some out.
+ */
+export function ofIt(o: Operand): boolean {
+  if (o.kind === 'thing')
+    return !!o.among && ofIt(o.among) && !(o.states.length || o.filters.length || o.position || o.nth);
+  if (o.kind === 'of') return !isCount(o.vtype) && ofIt(o.inside);
+  return o.kind === 'sum' ? ofIt(o.of) : o.kind === 'it';
+}
+
 /** Is the operand several things (the claim agrees with it)? */
 export function isPlural(o: Operand): boolean {
   // What is read off things together (`the Rows' count`) is one value.

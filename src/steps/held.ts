@@ -11,6 +11,7 @@ import {
   type Identity,
   IDENTITY_KEYS,
   identityOf,
+  outOfSight,
   type Query,
   replay,
   type SaidOf,
@@ -223,6 +224,11 @@ export class HeldNode implements Held {
       if (node) this.#stands({ snap, node });
     }
     return got;
+  }
+
+  /** Whether it is in a frame still, out of sight there. */
+  hides(snap: Snapshot): boolean {
+    return !this.in(snap).length && outOfSight(snap, this.#who(), { ...limits(), liveOf: live.get(snap) });
   }
 
   /**

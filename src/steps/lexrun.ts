@@ -86,14 +86,20 @@ export interface PageNode {
   node: SNode;
 }
 
+/** What `it` stands for: those that are there now, and how many are `gone`. */
+interface Its {
+  there: PageNode[];
+  gone: number;
+}
+
 interface PageDeps {
   /**
    * Every element a description names now, inside `within` when given (else where the step looks). `so` is
    * asked of each before the innermost of those one in another is taken.
    */
   find(d: Description, within?: PageNode, so?: (n: PageNode) => Promise<boolean>): Promise<PageNode[]>;
-  /** What `it` and `them` stand for; undefined where that is nothing. */
-  it?(): Promise<PageNode[] | undefined>;
+  /** What `it` and `them` stand for of what is there now, and how many of them are not. */
+  it?(): Promise<Its>;
   /** The element a reference's words name, there now; none when it is gone, undefined when they name no element. */
   named?(ref: string, itself: boolean): Promise<{ nodes: PageNode[]; type: string } | undefined>;
   /** A member of what stands outside the page (`outside.ts`). */
@@ -145,6 +151,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     const seen = seenOf(n.snap, n.node);
     return seen.held ?? (n.node.el.matches('input, textarea') ? (seen.value ?? '') : undefined);
   };
+  let gone = 0;
   return {
     nests: (type) => nests(getCategory(type ?? '')),
     words(n, type, now) {
@@ -281,7 +288,12 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       const d = describeThing({ ...th, vtype: undefined, quant: undefined, count: undefined });
       return d && (holds || d.item) ? deps.find({ ...d, every: true }) : undefined;
     },
-    it: () => deps.it?.(),
+    async it() {
+      const its = await deps.it?.();
+      gone = its?.gone ?? 0;
+      return its?.there;
+    },
+    gone: () => gone,
     named: async (v, itself) => (v.quote === 'template' ? deps.named?.(v.text, itself) : undefined),
     saved: savedCount,
     ...(deps.elsewhere ? { elsewhere: deps.elsewhere as Adapter<PageNode>['elsewhere'] } : {}),
@@ -293,13 +305,13 @@ const warnedAt = new Map<string, number>();
 
 /**
  * The lexicon's evaluator over what a finder finds, on a page and a desktop alike: `on` gives the
- * finder for a description (the page it is on), `it` what the phrase before found: one element, or the
- * group a check found (`it` and `them` alike), `named` the element a name was given to, `outside` what
+ * finder for a description (the page it is on), `it` what the phrase before was on: one element, or
+ * each of several (`it` and `them` alike), `named` the element a name was given to, `outside` what
  * stands outside the page, `elsewhere` the evaluator of another place, where a run has one.
  */
 export function stepEvaluator(
   on: (d: Description) => Promise<{ find: Finder; host: DriverHost }>,
-  it: () => Promise<PageNode[] | undefined>,
+  it: () => Promise<Its>,
   named: PageDeps['named'],
   outside?: PageDeps['outside'],
   elsewhere?: PageDeps['elsewhere'],

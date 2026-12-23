@@ -74,6 +74,8 @@ interface PageSide {
   elsewhere(thing: Target): Promise<string | undefined>;
   /** What a check found, as `it` and `them` for the phrase after. */
   them(locs: Locator[]): Promise<void>;
+  /** How many of those `it` stands for no locator holds, since they were gone when it was to. */
+  gone(): Promise<number>;
   /** An element kept with the words that find it again, where the line looks. */
   kept(l: Locator, words: string, type?: string): Promise<NamedElement>;
   /** The first element inside one that a query names. */
@@ -178,6 +180,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     count: (_a, thing) => side.count(thing),
     now: (_a, thing, m) => side.now(thing, m),
     them: (locs) => side.them(locs),
+    gone: () => side.gone(),
     elsewhere: (thing) => side.elsewhere(thing),
     seen: (l) => seenOnPage(l),
     // One of a set is read where it was found until it is acted on, the page's frame being the same for all.

@@ -64,7 +64,8 @@ import {
 } from './grammar.ts';
 import { givesName, workOutGiven } from './givenline.ts';
 import { pathOf } from './input.ts';
-import { type ListPlace, overList, together, waitForThings, waitShown } from './lists.ts';
+import { isMany } from './tally.ts';
+import { firstShown, type ListPlace, overList, waitForThings, waitShown } from './lists.ts';
 import {
   doesNotHold,
   holds,
@@ -464,8 +465,9 @@ function onDriver(
     async () => ({ find, host: h }),
     async () => {
       if (!st.prev && !h.past) throw noIt();
-      const all = await find.held();
-      return all.length || h.past ? all : undefined;
+      const there = await find.held();
+      // Asked of the past, one that was not there yet is none of them.
+      return { there, gone: h.past ? 0 : find.gone(there.map((n) => n.node)) };
     },
     async (words, alone) => {
       const ref = namedIn(words);
@@ -498,7 +500,8 @@ function onDriver(
       st.prev = itself(from);
       return surface.each(b, { it: true }, (hit) => surface.drag(hit, to.node, pathOf(b)));
     },
-    them: (found) => find.them(found.map((n) => n.node)),
+    // Each held by the frame it was found in: the things of a list may be of a look each.
+    them: (found) => itHere.itIs(found.map(itself)),
     ...itHere,
     kept: async (n, words, member, type) => keptNode(h, n, words, keepPlace(st, member), type),
     idle: (why) => recordEvent({ type: 'noAction', text: said(a), why }),
@@ -511,18 +514,14 @@ function onDriver(
     holds: (a) => side.check(a, st),
     async first(ts, every) {
       const snap = await h.snap();
-      const them = together(itHere);
-      for (const [i, { thing, gone }] of ts.entries()) {
+      return firstShown(ts, !!every, itHere, async (thing, keep) => {
         const q = words(thing);
         // What shows to a person, whatever the mode.
-        const node = picked(q, await matchAll(snap, q, 'human'))[0];
-        if (node && !gone && !('it' in thing)) st.prev = itself({ snap, node });
-        them.turn();
-        if (!!node === gone && every) return undefined;
-        if (!!node !== gone && !every) return i;
-      }
-      if (every) them.end();
-      return every ? ts.length - 1 : undefined;
+        const nodes = picked(q, await matchAll(snap, q, 'human'));
+        if ('it' in thing) return !!nodes.length && !find.gone(nodes);
+        if (keep && nodes.length) find.them(isMany(thing) ? nodes : nodes.slice(0, 1));
+        return !!nodes.length;
+      });
     },
     failSoftly: (a, err) => kit.failSoftly(a, err),
   };

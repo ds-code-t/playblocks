@@ -115,6 +115,8 @@ export interface Surface<H = unknown> {
    * (none leaves nothing to refer to).
    */
   them(hits: H[]): Promise<void>;
+  /** How many of those `it` stands for a look at it (`now`), which gave these, did not give: they are not there. */
+  gone(hits: H[]): Promise<number>;
   /** Why a thing not found may stand somewhere else on the page (it is looked for in the Main Area). */
   elsewhere(thing: Target): Promise<string | undefined>;
   /** What a person sees of an element now; undefined when it is gone. */

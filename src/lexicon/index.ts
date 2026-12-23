@@ -42,6 +42,7 @@ export {
   everyNth,
   foundName,
   foundNothing,
+  goneSaid,
   isNotThere,
   itemsHeld,
   listHolds,
@@ -50,6 +51,7 @@ export {
   pickPosition,
   severalFit,
   thingIsNoValue,
+  WHY_GONE,
 } from './evaluate.ts';
 export { notAdded, plus } from './adding.ts';
 export { neverFound } from './finding.ts';

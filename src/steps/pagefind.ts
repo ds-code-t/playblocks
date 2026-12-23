@@ -20,6 +20,7 @@ import {
   type Identity,
   IDENTITY_KEYS,
   ofThisDocument,
+  outOfSight,
   reanchor,
   replay,
   type Snapshot,
@@ -335,7 +336,16 @@ export async function nodeNow(l: Locator): Promise<NodeNow | undefined> {
   return h && nodeOf(l, h);
 }
 
-type NodeNow = { snap: Snapshot; node: SNode; driver: BrowserDriver };
+/** An element in the page's frame now, with the driver that read it. */
+export type NodeNow = { snap: Snapshot; node: SNode; driver: BrowserDriver };
+
+/** Whether a held element that is not there now is on the page still, out of sight. */
+export async function hides(l: Locator): Promise<boolean> {
+  const h = heldOf(l);
+  if (!h) return false;
+  const { snap, driver } = await pageFrame(h.page);
+  return outOfSight(snap, keysOf(h), { ...trusted(), liveOf: driver.liveOf?.() });
+}
 
 /** An element of the page's frame, held by its identity. */
 export const heldAt = ({ snap, node, driver }: NodeNow): HeldNode =>

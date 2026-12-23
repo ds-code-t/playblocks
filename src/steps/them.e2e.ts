@@ -1,5 +1,6 @@
 // What `them` is after a phrase on several things: all of them, whether a list names them, a set or a
-// count, and whatever the phrase did (a check, an action, a wait). On a page and on a live session alike.
+// count, and whatever the phrase did (a check, an action, a wait, a verb of the project's own). And what a
+// phrase on `them` does where some are gone or out of sight. On a page and on a live session alike.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
@@ -7,16 +8,26 @@ import { detectBrowsers } from '../config/index.ts';
 import { withScope } from '../data/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { clearLooseFlags } from '../records/index.ts';
+import { useGrammar } from './core.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
 
 const NAMES = ['Ada', 'Bo', 'Cy'];
-/** Boxes, fields and a table whose rows are drawn anew, with nothing that tells them but their words, after each press. */
+/** A button that says its name when it is pressed, and then does more. */
+const button = (name: string, more = '') => `<button onclick="log.push('${name}'); ${more}">${name}</button>`;
+/**
+ * Boxes, fields, buttons that go, hide or come back, and a table whose rows are drawn anew, with nothing that
+ * tells them but their words, after each press.
+ */
 const HTML = `<script>const log = [];</script>
 ${['Tea', 'Milk'].map((n) => `<label><input type="checkbox" onclick="log.push('${n}')">${n}</label>`).join('')}
 <label>Name <input></label><label>City <input></label>
-<button onclick="log.push('Drop'); this.remove()">Drop</button><button onclick="log.push('Quit'); this.remove()">Quit</button>
-<button onclick="log.push('Stay')">Stay</button>
+${button('Drop', 'this.remove()')}${button('Quit', 'this.remove()')}
+${button('Hide', "this.style.display = 'none'")}
+${button('Back', "this.style.display = 'none'; setTimeout(() => { this.style.display = ''; }, 400)")}
+${button('Rid', "document.getElementById('kin').remove()")}<span id="kin">${button('Kin')}</span>
+${button('Fuse', "setTimeout(() => document.getElementById('kin').remove(), 800)")}
+${button('Stay')}${button('Keep')}<button disabled>Off</button>
 <table id="t"></table><script>
 const draw = () => { t.innerHTML = ${JSON.stringify(NAMES)}.map((n) => '<tr><td>' + n + '</td><td><button onclick="act(\\'' + n + '\\')">Pick</button></td></tr>').join(''); };
 function act(n) { log.push(n); setTimeout(draw, 30); }
@@ -26,6 +37,11 @@ draw();</script>`;
 type Case = [line: string, pressed: string, failed?: RegExp];
 
 const BOTH = 'the "Tea" Checkbox and the "Milk" Checkbox';
+const KS = 'the "Keep" Button and the "Stay" Button';
+const DROP = 'click the "Drop" Button and the "Stay" Button';
+const BACK = 'click the "Back" Button and the "Stay" Button';
+const FUSE =
+  'click the "Fuse" Button, then ensure the "Stay" Button and the "Kin" Button are visible and enabled, then wait for 1 second';
 const CASES: Case[] = [
   // Each way of naming several, under each kind of phrase.
   [`ensure ${BOTH} are visible, then click them`, 'Tea, Milk'],
@@ -59,10 +75,79 @@ const CASES: Case[] = [
   ],
   ['enter "x" into the "Name" Textbox and the "City" Textbox, then ensure their count is 2', ''],
   ['enter "x" into every Textbox, then ensure they are "y"', '', /"x"/],
-  // Those that are gone by then are none of them; where all are, nothing is pressed in their place.
-  ['click the "Drop" Button and the "Stay" Button, then click them', 'Drop, Stay, Stay'],
+  // Of `it` too, whatever is said: a claim with two parts, a word that compares, which one it is.
+  [
+    `click the "Tea" Checkbox, then ensure ${BOTH} are visible, then ensure they are checked and visible`,
+    'Tea',
+    /1 of 2/,
+  ],
+  [`ensure ${KS} are visible, then ensure they start with "K"`, '', /1 of 2/],
+  [`ensure ${KS} are visible, then ensure they are the "Stay" Button`, '', /1 of 2/],
+  [`ensure ${KS} are visible, then if it starts with "K", click the "Kin" Button`, ''],
+  // A verb of the project's own does its way on each alone, and after it `them` is all of them.
+  ['poke every "Pick" Button, then click them', 'Ada, Bo, Cy, Ada, Bo, Cy'],
+  ['poke every Checkbox', 'Tea, Milk'],
+  [`ensure ${BOTH} are visible, then poke them, then click them`, 'Tea, Milk, Tea, Milk'],
+  // A wait for each of a set, by itself, in a list and beside others found in looks of their own.
+  ['wait for every "Pick" Button, then click them', 'Ada, Bo, Cy'],
+  ['wait for the "Stay" Button and every Checkbox, then click them', 'Stay, Tea, Milk'],
+  ['wait for the "Nope" Button or every Checkbox, then click them', 'Tea, Milk'],
+  [
+    'wait for 3 "Pick" Buttons and the "Stay" Button and the "Pick" Button in the Row containing "Bo", then click them',
+    'Ada, Bo, Cy, Stay',
+  ],
+  // Named anywhere in a list, it is what the phrase in front was on.
+  [
+    `click ${KS}, then click the "Kin" Button and them, then click them`,
+    'Keep, Stay, Kin, Keep, Stay, Kin, Keep, Stay',
+  ],
+  ['click the "Stay" Button, then click the "Keep" Button and it', 'Stay, Keep, Stay'],
+  [
+    'click the "Stay" Button, then click the "Keep" Button and no "Nope" Button, then click it',
+    'Stay, Keep, Keep',
+  ],
+  ['drag the 1st Row and the 2nd Row to the "Name" Textbox, then ensure exactly 2 of them are visible', ''],
+  // One that is gone or hidden answers a check as it would alone; one that comes back is waited for.
+  [`${DROP}, then ensure they are visible`, 'Drop, Stay', /1 of them is gone or out of sight/],
+  [`${DROP}, then ensure they are enabled`, 'Drop, Stay', /1 of them is gone or out of sight/],
+  [`${DROP}, then ensure they are enabled and visible`, 'Drop, Stay', /1 of them is gone or out of sight/],
+  [
+    `${DROP}, then if they are visible, click the "Kin" Button, else click the "Keep" Button`,
+    'Drop, Stay, Keep',
+  ],
+  [`${DROP}, then wait for them`, 'Drop, Stay', /did not appear/],
+  [
+    'click the "Hide" Button and the "Stay" Button, then ensure they are visible',
+    'Hide, Stay',
+    /1 of them is gone/,
+  ],
+  ['click the "Drop" Button and the "Quit" Button, then ensure they are not visible', 'Drop, Quit'],
+  ['click the "Drop" Button and the "Quit" Button, then ensure none of them is visible', 'Drop, Quit'],
+  ['click the "Drop" Button, then ensure it is visible and enabled', 'Drop', /it was removed/],
+  [`${BACK}, then ensure they are visible`, 'Back, Stay'],
+  [`${BACK}, then ensure they are visible and enabled`, 'Back, Stay'],
+  [`${BACK}, then wait for them, then click them`, 'Back, Stay, Back, Stay'],
+  // One that a check found, and that went by itself since.
+  [`${FUSE}, then ensure they are visible`, 'Fuse', /1 of them is gone or out of sight/],
+  [`${FUSE}, then click them`, 'Fuse, Stay'],
+  // What acts leaves out those that are gone, at its start or by a turn of its own; where all are, nothing is
+  // pressed in their place. After it, `them` is those it was on.
+  [`${DROP}, then click them`, 'Drop, Stay, Stay'],
   ['click the "Stay" Button and the "Drop" Button, then click them', 'Stay, Drop, Stay'],
-  ['click the "Drop" Button and the "Quit" Button, then click them', 'Drop, Quit', /removed|nothing matches/],
+  [`${DROP}, then click them, then ensure they are visible`, 'Drop, Stay, Stay'],
+  [
+    'ensure the "Rid" Button and the "Kin" Button and the "Stay" Button are visible, then click them',
+    'Rid, Stay',
+  ],
+  ['click the "Drop" Button and the "Quit" Button, then click them', 'Drop, Quit', /it was removed/],
+  // One that is out of sight is waited for, as `it` alone is.
+  [`${BACK}, then click them`, 'Back, Stay, Back, Stay'],
+  [
+    'click the "Hide" Button and the "Stay" Button, then click them',
+    'Hide, Stay',
+    /1 of them is out of sight/,
+  ],
+  ['ensure the "Off" Button and the "Stay" Button are visible, then click them', '', /is disabled|Timeout/],
 ];
 
 for (const how of ['page', 'session'] as const)
@@ -71,7 +156,19 @@ for (const how of ['page', 'session'] as const)
     const browser = await chromium.launch({
       channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
     });
+    useGrammar({
+      words: [
+        {
+          key: 'poke',
+          kind: 'verb',
+          about: 'Presses it and stays on it.',
+          uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
+          way: 'click it, then hover over it',
+        },
+      ],
+    });
     t.after(async () => {
+      useGrammar(undefined);
       clearLooseFlags();
       await browser.close();
     });

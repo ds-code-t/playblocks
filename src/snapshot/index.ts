@@ -33,6 +33,7 @@ export {
   isCalledElse,
   keysAcrossRuns,
   ofThisDocument,
+  outOfSight,
   phraseIn,
   pointedTo,
   reanchor,

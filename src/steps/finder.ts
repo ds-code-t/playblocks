@@ -65,6 +65,7 @@ import { hasPicture } from './pagequery.ts';
 import { identityFallback } from './profiles.ts';
 import { needDefinitions } from './profiles.ts';
 import { isMany, notSeveral } from './tally.ts';
+import { eachOfThem } from './them.ts';
 
 /** What a sentence needs from where it runs: a driver, fresh snapshots, and a way to give input. */
 export interface DriverHost {
@@ -657,6 +658,8 @@ export interface Finder {
   acted(a: StepAction): { snap: Snapshot; node: SNode } | undefined;
   /** What a check found, as `it` and `them` for the phrase after: one element, a group, or none. */
   them(nodes: SNode[]): void;
+  /** How many of those `it` stands for the last look, which gave these, did not give. */
+  gone(nodes: SNode[]): number;
   /** How many elements a thing names now. */
   count(a: StepAction, thing: Target): Promise<number>;
   /** The elements a thing names now, without waiting or revealing. */
@@ -693,10 +696,15 @@ export const itIn = (h: Pick<DriverHost, 'last'>, state: () => DriverState): ItP
   },
   itIs(all) {
     const held = all.flatMap(eachHeld);
-    if (held.length < 2) return;
-    const q = heldTogether(held);
-    groups.add(q);
+    const q = held.length > 1 ? heldTogether(held) : all.at(-1);
+    if (held.length > 1) groups.add(q as object);
     state().prev = q;
+  },
+  asNow() {
+    const { prev } = state();
+    return () => {
+      state().prev = prev;
+    };
   },
 });
 
@@ -841,30 +849,61 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     o.state().prev = held[0];
     if (held[1]) itIn(h, o.state).itIs(held);
   };
+  const gone = (nodes: SNode[]): number =>
+    eachHeld(o.state().prev).filter((x) => !x.in(h.last!).some((n) => nodes.includes(n))).length;
+  /** `them`: each of several held that is there, by its identity; after it `it` is those it was on. */
+  const eachHeldNow = async (a: StepAction, q: Query, visit: (n: SNode) => Promise<unknown>) => {
+    const all = eachHeld(q);
+    let snap: Snapshot | undefined;
+    let shows = new Set<SNode>();
+    let given = 0;
+    const on = await eachOfThem(
+      a,
+      all,
+      {
+        timeout,
+        async look(again) {
+          // What a phrase only reads is told from one frame: nothing was done, and nothing looked at, since it.
+          if (!again && !h.keepsFrames && a.word !== 'in' && h.last === snap && inputsTo(h) === given) return;
+          snap = await look();
+          given = inputsTo(h);
+          shows = new Set(await matchAll(snap, q));
+        },
+        async stands(x) {
+          const n = x.in(snap!)[0];
+          if (n && shows.has(n)) return { at: { x, n }, key: n };
+          return n || x.hides(snap!) ? 'hidden' : 'gone';
+        },
+      },
+      ({ x, n }) => {
+        foundBy.set(n, { held: x, snap: snap!, q: heldQuery(x), i: 0 });
+        if (a.nameAs) actedOn.set(a.nameAs, { snap: snap!, node: n });
+        return visit(n);
+      },
+    );
+    if (on.length === all.length) o.state().prev = q;
+    else itIn(h, o.state).itIs(on.map(heldQuery));
+  };
   const each = async (a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>) => {
     const q = desc(a, thing);
+    if ('it' in thing && typeof q === 'object' && groups.has(q)) return eachHeldNow(a, q, visit);
     const st = o.state();
-    // `them`, a group a check found: each one still there, as `every` visits a set.
-    const group = 'it' in thing && typeof q === 'object' && groups.has(q);
     const seen = (n: SNode, i = placeOf(q)) => {
       const held = foundBy.get(n)?.held ?? holdOn(n, q, i);
       // `it` for the phrase after is this very element, wherever the page takes it: never what its words name then.
-      if (!group) st.prev = heldQuery(held);
+      st.prev = heldQuery(held);
       if (a.nameAs) actedOn.set(a.nameAs, { snap: h.last!, node: n });
       return visit(n);
     };
     const any = !('it' in thing) && thing.quantity === 'any';
-    if (group || (!('it' in thing) && (thing.every || any))) {
+    if (!('it' in thing) && (thing.every || any)) {
       // The set is picked once; each element is found again by its identity before its turn, so a
       // page that redraws as it goes acts on each original element once. `any` acts on each one
       // there is, or the one at its place, and on none without failing.
       const set = async () => {
         const snap = await look();
         const all = await matchAll(snap, q);
-        // A group is visited in the order the phrase before was on them.
-        const turns = group ? eachHeld(q).flatMap((x) => [...x.in(snap)]) : [];
-        const nodes = group ? all.toSorted((x, y) => turns.indexOf(x) - turns.indexOf(y)) : picked(q, all);
-        return { first: snap, all, nodes };
+        return { first: snap, all, nodes: picked(q, all) };
       };
       let { first, all, nodes } = await set();
       for (const end = Date.now() + timeout; !nodes.length && !any && Date.now() < end; ) {
@@ -921,9 +960,8 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
         await seen(now.node(ref), place);
         done.turn();
       }
-      // `it` after a phrase on several is all of them; a group is the group it was.
-      if (group) st.prev = q;
-      else done.end();
+      // `it` after a phrase on several is all of them.
+      done.end();
       return;
     }
     const n = await target(q);
@@ -985,7 +1023,10 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     const q = o.state().prev;
     if (!q) return [];
     const snap = await look();
-    return picked(q, await matchAll(snap, q, 'full')).map((node) => ({ snap, node }));
+    const all = picked(q, await matchAll(snap, q, 'full'));
+    // Several are in the order the phrase before was on them.
+    const turns = [...new Set(eachHeld(q).flatMap((x) => [...x.in(snap)]))];
+    return (turns.length > 1 ? turns.filter((n) => all.includes(n)) : all).map((node) => ({ snap, node }));
   };
   return {
     words,
@@ -1002,6 +1043,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     each,
     acted: (a) => a.nameAs && actedOn.get(a.nameAs),
     them,
+    gone,
     async count(a, thing) {
       const q = desc(a, thing);
       const snap = await look();

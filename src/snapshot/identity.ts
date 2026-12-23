@@ -518,6 +518,12 @@ export function isCalledElse(snap: Snapshot, n: SNode, id: Identity): boolean {
   return book.isOther(book.placeOf(n.el).member, { called, stands: [] });
 }
 
+/** Whether an element the identity check did not give is on the page all the same: hidden or covered since, or just back. */
+export function outOfSight(snap: Snapshot, id: Identity, opts: Looking = {}): boolean {
+  const unseen = { ...id, fingerprint: { ...id.fingerprint, visible: false } };
+  return pointedTo(snap, unseen, opts).length === 1;
+}
+
 /** Find an element of an older snapshot in a newer one, by the one identity check. */
 export function replay(snap: Snapshot, id: Identity, opts: Looking = {}): ReplayResult {
   const f = id.fingerprint;

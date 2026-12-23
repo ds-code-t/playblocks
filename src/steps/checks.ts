@@ -6,12 +6,14 @@ import { runNames } from '../data/index.ts';
 import { type Description, categoryWord, seeksUnseen } from '../element-types/index.ts';
 import {
   compare as compareValues,
+  goneSaid,
   isNotComparable,
   itemsHeld,
   listHolds,
   severalFit,
   textOf,
   TypedValue,
+  WHY_GONE,
 } from '../lexicon/index.ts';
 import { partSaid, PbError, toldShort, valueSaid } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -32,6 +34,7 @@ import { carriesTag, profilesInForce, stepEngine, wordFormsOf } from './core.ts'
 import { saidValue } from './itvalue.ts';
 import type { Seen, Surface } from './surface.ts';
 import { isMany, quantityHolds } from './tally.ts';
+import { itRemoved } from './them.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** How long a check waits between looks. */
@@ -355,6 +358,7 @@ async function one(a: StepAction, t: Target, v: Against | undefined, k: DoKit): 
   let last: Seen | undefined;
   let found = false;
   let several = 0;
+  let gone = 0;
   let dialog: string | undefined;
   const ok = await lookUntil(k, async () => {
     const hits = await s.now(a, t, mode);
@@ -365,20 +369,32 @@ async function one(a: StepAction, t: Target, v: Against | undefined, k: DoKit): 
     // `the` is the one meant, so two that fit answer nothing: they are looked at again, since a page
     // that changes may show both for a moment. That it is not there, or not shown, is so when none is.
     if (several && !absent) return false;
-    // `it` may be a group a check found: the claim is of each of them.
+    gone = 0;
+    let unseen = 0;
+    // `it` is all the phrase before was on: the claim is of each of them.
     for (const hit of several || 'it' in t ? hits : hits.slice(0, 1)) {
       const seen = await s.told(hit);
-      if (!seen) continue;
+      if (!seen) {
+        unseen++;
+        continue;
+      }
       found = true;
       last = seen;
       if ((await holdsOn(seen, a, v, type)) === not) return false;
     }
-    return last !== undefined || absent;
+    if (absent || !last) return absent;
+    // One of them that is gone answers as it would alone: that it is not there, or not shown, and no more.
+    if ('it' in t) gone = unseen + (await s.gone(hits));
+    return !gone;
   });
   if (ok) return;
   if (dialog !== undefined) throw new PbError('E_ASSERT', `the last dialog said ${valueSaid(dialog)}`);
   if (several && !absent) throw severalFit(several, targetLabel(t), `${stepSaid(a)}: `);
-  if (!found && !presence) throw await missing(a, t, s, k);
+  if (gone)
+    throw new PbError(presence ? 'E_ASSERT' : 'E_STALE_REF', `${stepSaid(a)}: ${goneSaid(gone, 2)}`, {
+      possibleCause: WHY_GONE,
+    });
+  if ((!found || (!last && 'it' in t)) && !presence) throw await missing(a, t, s, k);
   const showing = a.expect === 'visible' || a.expect === 'displayed';
   // Not there for a person at all: why, from what is there when hidden things count too.
   if (!found && showing && !not) {
@@ -440,12 +456,7 @@ function failure(
 
 /** Nothing a claim names is there: say so, never with another element's state. */
 export async function missing(a: StepAction, t: Target, s: Surface, k: DoKit): Promise<PbError> {
-  // `it` is the element the step before acted on: never found again by position or likeness.
-  if ('it' in t)
-    return new PbError('E_STALE_REF', `${stepSaid(a)}: it was removed`, {
-      possibleCause:
-        'this may be because the page removed or redrew it, and neither its ids nor the texts of its row point to an element now; a step that names it again finds it fresh',
-    });
+  if ('it' in t) return itRemoved(a);
   const d = t as Description;
   // In human mode, a name only a screen reader hears names nothing.
   const hiddenName = k.mode === 'human' && (await s.now(a, t, 'full').catch(() => [])).length > 0;

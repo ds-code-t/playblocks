@@ -977,3 +977,101 @@ test('a bare number too long to hold is refused as the line is read, and one wit
   assert.deepEqual(below.candidates, ['ensure the "Balance" Text is "-5" number']);
   bindLine(below.candidates[0], engine);
 });
+
+test('a claim about it is asked of each it stands for, and of one that is gone as of a thing that is not there', async () => {
+  const buttons = ['Keep', 'Kin', 'Stay'].map(
+    (text): N => ({ type: 'Button', text, states: ['visible', ...(text === 'Stay' ? [] : ['enabled'])] }),
+  );
+  const all = tree({ type: 'Main', kids: buttons });
+  /** Whether a claim holds with it as the first `n` of the buttons, and so many gone. */
+  const holds = async (src: string, n: number, gone = 0) => {
+    const { subject, claim } = parseCheck(src, P);
+    const on = {
+      ...adapter(all),
+      read: async (x: N) => x.text,
+      it: () => buttons.slice(0, n),
+      gone: () => gone,
+    };
+    const unseen = (state: string) => state === 'hidden' || state === 'not visible';
+    return new Evaluator(on, { unseen }).check(subject, claim);
+  };
+  const EACH = [
+    'they are enabled and visible',
+    'they start with "K"',
+    'it starts with "K"',
+    'it is not "Stay"',
+    'its label starts with "K"',
+    'their labels start with "K"',
+    'all of them start with "K"',
+    'they are not the "Stay" Button',
+  ];
+  for (const src of EACH) {
+    assert.equal((await holds(src, 2)).pass, true, `${src}, of two`);
+    assert.equal((await holds(src, 3)).pass, false, `${src}, with one that is not so`);
+    const one = await holds(src, 2, 1);
+    assert.equal(one.pass, false, `${src}, with one gone`);
+    assert.deepEqual(
+      [one.passed, one.members, one.because],
+      [2, 3, '1 of them is gone or out of sight'],
+      src,
+    );
+    const none = await holds(src, 0, 1);
+    assert.deepEqual([none.pass, none.because], [false, 'it was removed'], `${src}, gone`);
+  }
+  // That it is not there, or does not show, is so of one that is gone, whatever else is said is not.
+  const GONE: [src: string, there: number, gone: number, pass: boolean][] = [
+    ['they are not visible', 0, 2, true],
+    ['they are not visible', 1, 1, false],
+    ['they are hidden and enabled', 0, 1, false],
+    ['they are hidden or enabled', 1, 1, true],
+    ['they are hidden and are not visible', 0, 1, true],
+    ['they are not (visible or enabled)', 0, 1, false],
+    ['they do not exist', 0, 2, true],
+    ['they do not exist', 1, 1, false],
+    ['they exist', 1, 1, false],
+    ['they exist', 2, 0, true],
+    ['none of them is visible', 0, 2, true],
+    ['none of them is visible', 1, 1, false],
+    ['any of them is not visible', 2, 1, true],
+    ['any of them is visible', 1, 1, true],
+    ['exactly 1 of them is not visible', 2, 1, true],
+    ['exactly 2 of them are visible', 2, 1, true],
+    ['exactly 2 of them are visible', 1, 1, false],
+    ['their count is 1', 1, 1, true],
+    ['them containing "K" are visible', 1, 1, true],
+    ['it and the "Stay" Button are visible', 1, 1, false],
+    ['it or the "Stay" Button is visible', 0, 1, true],
+  ];
+  for (const [src, there, gone, pass] of GONE)
+    assert.equal((await holds(src, there, gone)).pass, pass, `${src}, with ${there} there and ${gone} gone`);
+  // Why it does not hold is not that one is gone where the others hold too many times.
+  assert.equal((await holds('none of them is visible', 1, 1)).because, undefined);
+  // Read for something else than a check, one that is gone is told as that.
+  const { subject } = parseCheck('its label is "Keep"', P);
+  const lost = new Evaluator({ ...adapter(all), it: () => [], gone: () => 1 });
+  await assert.rejects(lost.set(subject), /it was removed/);
+});
+
+test('each of a list is asked by itself, so one that is not there is not left out', async () => {
+  const states = ['visible', 'enabled'];
+  const all = tree({
+    type: 'Main',
+    kids: ['Keep', 'Stay', 'Stay'].map((text): N => ({ type: 'Button', text, states })),
+  });
+  const on = new Evaluator(adapter(all), { unseen: (state) => state === 'not visible' });
+  const ask = (src: string) => {
+    const { subject, claim } = parseCheck(src, P);
+    return on.check(subject, claim);
+  };
+  const lost = await ask('the "Keep" Button and the "Nope" Button are enabled and visible');
+  assert.deepEqual([lost.pass, lost.because], [false, 'no Button "Nope" was found']);
+  assert.equal((await ask('the "Keep" Button or the "Nope" Button is enabled and visible')).pass, true);
+  assert.equal((await ask('no "Nope" Button and the "Keep" Button are enabled and visible')).pass, true);
+  assert.equal((await ask('the "Nope" Button and the "Gone" Button are not visible')).pass, true);
+  assert.equal((await ask('the "Keep" Button and the "Nope" Button are not visible')).pass, false);
+  // `the` is one there too.
+  await assert.rejects(
+    ask('the "Keep" Button and the "Stay" Button are enabled and visible'),
+    /2 elements match Button "Stay"/,
+  );
+});

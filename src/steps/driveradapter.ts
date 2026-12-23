@@ -46,6 +46,8 @@ interface Finding {
   elsewhere(thing: Target): Promise<string | undefined>;
   /** What a check found, as `it` and `them` for the phrase after. */
   them(nodes: SNode[]): void;
+  /** How many of those `it` stands for the last look, which gave these, did not give. */
+  gone(nodes: SNode[]): number;
   /** The same element in a fresh snapshot, and that snapshot; undefined when it is gone. */
   again(n: SNode): Promise<{ snap: Snapshot; node: SNode } | undefined>;
   /** The element in the frame it was found in. */
@@ -125,6 +127,7 @@ export function driverSurface(
     count: finding.count,
     now: finding.now,
     them: async (nodes) => finding.them(nodes),
+    gone: async (nodes) => finding.gone(nodes),
     elsewhere: finding.elsewhere,
     async seen(n) {
       const got = await finding.again(n);

@@ -13,13 +13,22 @@ export interface ItPlace<I = unknown> {
   among(it: I): void;
   /** `it` is all of these, in turn. */
   itIs(all: I[]): void;
+  /** What makes `it` again what it is now. */
+  asNow(): () => void;
 }
 
 /** Follows a phrase done on several, one after the other: after it, `it` is all it was done on. */
-export function together<I>(p: ItPlace<I>): { turn(): void; end(): void } {
+export function together<I>(p: ItPlace<I>): { front(): void; turn(): void; end(): void } {
   const all: I[] = [];
   let was = p.it();
+  const before = was;
+  const back = p.asNow();
   return {
+    /** The next begins: `it` in a phrase is what the phrase in front was on, for all it names. */
+    front() {
+      back();
+      was = before;
+    },
     /** One of them is done. One that found nothing left `it` as it was. */
     turn() {
       const now = p.it();
@@ -28,7 +37,7 @@ export function together<I>(p: ItPlace<I>): { turn(): void; end(): void } {
       all.push((was = now));
     },
     end() {
-      if (all.length > 1) p.itIs(all);
+      if (all.length) p.itIs(all);
     },
   };
 }
@@ -42,6 +51,7 @@ export async function onEach<T>(
   const them = together(p);
   let last: unknown;
   for (const x of items) {
+    them.front();
     last = await one(x);
     them.turn();
   }
@@ -65,6 +75,27 @@ export interface ListPlace extends ItPlace {
   first(ts: Awaited[], every?: boolean): Promise<number | undefined>;
   /** Whether a failure of this phrase is soft here, and if so record it. */
   failSoftly(a: StepAction, err: Error): boolean;
+}
+
+/**
+ * One look at the things a wait is for, in turn (`ListPlace.first`): `shows` says whether one shows to a
+ * person now, and with `keep` makes what shows `it`, each of a set it names.
+ */
+export async function firstShown<I>(
+  ts: Awaited[],
+  every: boolean,
+  p: ItPlace<I>,
+  shows: (thing: Target, keep: boolean) => Promise<boolean>,
+): Promise<number | undefined> {
+  const them = together(p);
+  for (const [i, { thing, gone }] of ts.entries()) {
+    const there = await shows(thing, !gone);
+    them.turn();
+    if (there === gone && every) return undefined;
+    if (there !== gone && !every) return i;
+  }
+  if (every) them.end();
+  return every ? ts.length - 1 : undefined;
 }
 
 /** A thing looked for until it shows, or, `gone`, until it shows nowhere. */

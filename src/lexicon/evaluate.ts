@@ -43,7 +43,7 @@ import type {
 } from './tree.ts';
 import { howManyHolds, howManyTaken, quantityIn, quantityOf } from './quantity.ts';
 import { asksThing, isKindOfValue, looksInside, ofValues, placesThing } from './stands.ts';
-import { eachNamed, isCount, isPlural, isValue, meansOne } from './tree.ts';
+import { eachNamed, isCount, isPlural, isValue, meansOne, ofIt } from './tree.ts';
 import { definitionOf } from './definitions.ts';
 import { fillsSlot, noneOfSlot } from './slot.ts';
 import { TEXT_WORDS } from './text.ts';
@@ -136,6 +136,8 @@ export interface Adapter<N> {
   whole?(th: Thing): Promise<N[] | undefined>;
   /** What `it` and `them` stand for here. */
   it?(word: 'it' | 'them'): N[] | unknown | Promise<N[] | unknown>;
+  /** How many of those `it` stands for the last look at it (`it`) did not find there. */
+  gone?(): number;
   /** The evaluator of another surface, the one a thing says it is on. */
   elsewhere?(at: readonly object[]): Promise<Evaluator<N>>;
 }
@@ -419,6 +421,17 @@ function saysName(
   return { word: c.is ? 'is' : c.word, names, object: c.object };
 }
 
+/** Why `it`, or one of `them`, is not there. */
+export const WHY_GONE =
+  'this may be because the page removed, hid or redrew it, and neither its ids nor the texts of its row point to an element now; a step that names it again finds it fresh';
+
+/** What a failure says of those of `it` that are not there, of so many. */
+export const goneSaid = (gone: number, of: number): string =>
+  of === 1 ? 'it was removed' : `${gone} of them ${gone > 1 ? 'are' : 'is'} gone or out of sight`;
+
+/** A thing or a found value that is not there, as a failure says it. */
+const noneSaid = (o: Thing | FoundValue): string => `no ${nounName(o)} was found`;
+
 /** Several fit what `the` says is one: what they fit, and what tells them apart. */
 export const severalFit = (n: number, what: string, before = ''): PbError =>
   new PbError('E_AMBIGUOUS', `${before}${n} elements match ${what}`, {
@@ -540,7 +553,7 @@ export class Evaluator<N> {
       for (const x of o.items) await add(await this.named(x, scope));
       return out;
     }
-    const { items } = await this.targets(o, scope);
+    const { items } = await this.targets(o, scope, true);
     await add(
       items.map((x) => {
         if ('node' in x) return x.node;
@@ -562,6 +575,15 @@ export class Evaluator<N> {
   ofAbsence(c: Claim): boolean {
     if (c.kind === 'exists') return !!c.not;
     return c.kind === 'state' && !!this.opts.unseen?.(c.not ? `not ${c.state}` : c.state);
+  }
+
+  /** Whether a claim holds for a thing that is not there: one that says so, or that it does not show. */
+  ofGone(c: Claim, not = false): boolean {
+    const no = not !== !!c.not;
+    if (c.kind !== 'all' && c.kind !== 'any')
+      return (c.kind === 'exists' || c.kind === 'state') && this.ofAbsence({ ...c, not: no });
+    const each = c.items.map((x) => this.ofGone(x, no));
+    return (c.kind === 'all') !== no ? each.every(Boolean) : each.some(Boolean);
   }
 
   /**
@@ -591,10 +613,13 @@ export class Evaluator<N> {
       case 'it': {
         const r = await this.a.it?.(o.word);
         if (r === undefined) throw new PbError('E_INPUT', `"${o.word}" has nothing to refer to`);
+        // A check counts those that are gone, and what is taken from among them may be none.
+        if (!asked && this.a.gone?.() && Array.isArray(r) && !r.length)
+          throw new PbError('E_STALE_REF', goneSaid(1, 1), { possibleCause: WHY_GONE });
         return Array.isArray(r) ? r.map((node) => ({ node: node as N })) : [{ value: r }];
       }
       case 'of': {
-        const found = await this.set(o.inside, scope);
+        const found = await this.set(o.inside, scope, asked && o.inside.kind === 'it');
         const inside = this.meant(o.inside, found);
         const at = this.kindOf(o.inside);
         const type = o.inside.kind === 'thing' ? o.inside.type : undefined;
@@ -839,8 +864,7 @@ export class Evaluator<N> {
     const found =
       o.kind === 'thing' && o.count ? (await this.targets(o)).items : this.meant(o, await this.set(o));
     if (!found.length && meansOne(o)) {
-      const name = o.kind === 'thing' && o.name ? `"${o.name.text}" ` : '';
-      throw new NotThere(`no ${name}${nounName(o)} was found`);
+      throw new NotThere(noneSaid(o));
     }
     return found.flatMap((it) => ('value' in it ? (itemsHeld(it.value) ?? [it.value]) : []));
   }
@@ -1780,12 +1804,14 @@ export class Evaluator<N> {
     const each: CheckResult<N>[] = [];
     // One that no comparison can be made of may count or not.
     const off: PbError[] = [];
+    let none: string | undefined;
     for (const x of await this.counted(asked)) {
       const r = await this.check(x, said, scope, stood).catch((e) => {
         if (!isNotComparable(e)) throw e;
         off.push(e as PbError);
       });
       if (r) each.push(r);
+      if (r && !r.pass && !r.members && isNoun(x)) none ??= noneSaid(x);
     }
     const tally = (more: number): boolean =>
       listHolds(asked, [...each.map((r) => r.pass), ...off.map((_, k) => k < more)]);
@@ -1793,7 +1819,7 @@ export class Evaluator<N> {
     if (off.some((_, k) => tally(k + 1) !== pass)) throw off[0];
     // Where none may hold, those that did not say nothing of why.
     const not = pass || asked.how?.word === 'no' ? [] : each.filter((r) => !r.pass);
-    const because = not.find((r) => r.because)?.because;
+    const because = not.find((r) => r.because)?.because ?? (not.length ? none : undefined);
     const saw = not.flatMap((r) => r.saw ?? []);
     return {
       pass,
@@ -1813,10 +1839,9 @@ export class Evaluator<N> {
    * Where it asks how what is asked `stood`, a reference is the thing it names.
    */
   async check(asked: Operand, said: Claim, scope?: N, stood?: true): Promise<CheckResult<N>> {
-    // A list with a word that says how many of it (`none of ("a" and "b")`), and one with items that say how
-    // many of their own are meant (`no "Error" Text and no Warning`): each item is asked by itself.
-    if (asked.kind === 'list' && (asked.how || asked.items.some((x) => isNoun(x) && quantityIn(x))))
-      return this.eachAsked(asked, said, scope, stood);
+    // Each of a list is asked by itself: one that is not there is not left out, and one may say how many of its
+    // own are meant (`no "Error" Text and no Warning`).
+    if (asked.kind === 'list') return this.eachAsked(asked, said, scope, stood);
     // A claim only a thing answers is made of the element a reference names; that it is not there, or
     // does not show, of that very element.
     const given = await this.placedAt(said, false);
@@ -1854,6 +1879,10 @@ export class Evaluator<N> {
     /** Where nothing is as described, the thing that the description is held against, which is not there. */
     const lostIn = found.length ? undefined : (this.lostIn as string | undefined);
     this.#because = undefined;
+    // `it` is all the phrase before was on: each is asked, one that is gone as a thing that is not there is.
+    const its = ofIt(subject);
+    const gone = its ? (this.a.gone?.() ?? 0) : 0;
+    const goneSo = this.ofGone(claim) ? gone : 0;
     const each = eachNamed(subject);
     const absent = (meansOne(subject) || (each && !isPlural(subject))) && this.ofAbsence(claim);
     // Of a group (`(the 2nd Row or the 3rd Row) containing "Zed"`), where none is as said, none is there.
@@ -1866,7 +1895,7 @@ export class Evaluator<N> {
       // What is not there reads as nothing: an attribute nothing sets, a cookie never kept, a name nothing was saved as.
       const names = readsMember(readsAs) || (subject.kind === 'value' && subject.quote === 'template');
       const there = members.filter((m) => 'node' in m || !names || m.value !== undefined);
-      const pass = there.length > 0 !== !!claim.not;
+      const pass = claim.not ? !there.length : there.length > 0 && !gone;
       const held = claim.not ? [] : there;
       const lacks = !pass && !there.length && members.length > 0;
       if (pass) this.lookedBy(subject, lostIn);
@@ -1902,8 +1931,8 @@ export class Evaluator<N> {
         if (r === true) held.push(m);
         else if (r) off.push(r);
       }
-    const passed = held.length;
-    const n = members.length;
+    const passed = held.length + goneSo;
+    const n = members.length + gone;
     let empty: CheckResult<N>['empty'];
     // A quantifier a project or profile defines its own way: its tally decides.
     const own = quant ? this.quantifier(quant, type) : undefined;
@@ -1912,7 +1941,7 @@ export class Evaluator<N> {
         ? own.check(passed, n)
         : how
           ? howManyHolds(how, passed, n, this.countNumber(how.n))
-          : absent || each || isPlural(subject)
+          : absent || each || isPlural(subject) || its
             ? (absent || noneSo || n > 0) && passed === n
             : noneSo || passed > 0;
     let pass: boolean;
@@ -1927,7 +1956,10 @@ export class Evaluator<N> {
       // A check stops only where what cannot be compared would decide it.
       if (off.some((_, k) => tally(passed + k + 1) !== pass)) throw off[0];
     }
-    const because = pass ? undefined : (this.#because as (() => string) | undefined)?.();
+    const because = pass
+      ? undefined
+      : ((this.#because as (() => string) | undefined)?.() ??
+        (gone > goneSo && tally(n) ? goneSaid(gone, n) : undefined));
     // `no email in the "Contact" Section` is so of a page with no such Section, and its name may be wrong.
     const nowhere = this.#notThere as Thing | undefined;
     if (pass && subject.kind === 'found' && nowhere)

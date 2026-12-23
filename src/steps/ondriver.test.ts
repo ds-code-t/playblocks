@@ -928,6 +928,41 @@ test("a project's own verb runs its steps on what it acts on, and `it` is that t
   await assert.rejects(run('pay from the "Visa" Button'), /no Button is called "Visa"|nothing/);
 });
 
+test('`them` after a wait for several is each of them, though the page draws them anew between two looks', async () => {
+  const at = (y: number, x = 10) => `data-pb-box="${x},${y},80,20" data-pb-hit="5"`;
+  /** Rows with nothing that tells them but their words, all with other ids from its `k`th read on. */
+  const pressedWhen = async (k: number): Promise<string[]> => {
+    let reads = 0;
+    const pressed: string[] = [];
+    const driver = {
+      kind: 'browser',
+      snapshot: async () => {
+        const id = ++reads < k ? 'was' : 'now';
+        const rows = ['Ada', 'Bo', 'Cy'].map(
+          (n, i) => `<tr data-pb-id="r-${n}-${id}" data-pb-box="0,${40 * i},300,30" data-pb-hit="5">
+            <td data-pb-id="c-${n}-${id}" ${at(40 * i)}>${n}</td><td data-pb-id="d-${n}-${id}" ${at(40 * i, 100)}>
+            <button data-pb-id="${n}-${id}" ${at(40 * i, 110)}>Pick</button></td></tr>`,
+        );
+        return {
+          v: 1,
+          kind: 'browser',
+          viewport: { width: 400, height: 300 },
+          html: `<body data-pb-box="0,0,400,300"><table data-pb-id="t-${id}" data-pb-box="0,0,300,130" data-pb-hit="5">${rows.join('')}</table>
+            <button data-pb-id="Stay-${id}" ${at(200)}>Stay</button></body>`,
+        };
+      },
+      reveal: async () => {},
+      act: async (ref: string) => void pressed.push(ref.split('-')[0]!),
+    } as unknown as Driver;
+    const line =
+      'wait for 3 "Pick" Buttons and the "Stay" Button and the "Pick" Button in the Row containing "Bo", then click them';
+    await runOnDriver(driverHost(driver, process.cwd()), line, { mode: 'full', timeout: 400 });
+    return pressed;
+  };
+  for (const k of [1, 2, 3, 4, 5])
+    assert.deepEqual(await pressedWhen(k), ['Ada', 'Bo', 'Cy', 'Stay'], `drawn anew at read ${k}`);
+});
+
 test('what narrows `anything` narrows it', async () => {
   const { run } = await orders();
   await run('ensure anything containing "Zebra" is hidden');
