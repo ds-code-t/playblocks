@@ -4,9 +4,11 @@
 // line, and with the steps nested under it, so steps that run beside each other each have their own.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { data, flowAround, NamedElement, type Scope } from '../data/index.ts';
+import { writeNode } from '../backbone/index.ts';
 import { type Operand, standsFor } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { hasReference, isKey, referenceRoots, registerName } from '../template/index.ts';
+import { stepEngine } from './core.ts';
 import { said, type StepAction } from './grammar.ts';
 
 /** What a phrase gave the one after it. */
@@ -141,6 +143,13 @@ export function readName(k: number): string {
   }
   return name;
 }
+
+/** A text of a phrase as its line writes it: what a slot reads stands in the line's own words. */
+export const asWritten = (a: StepAction, text: string): string =>
+  (a.reads ?? []).reduce(
+    (t, { reading }, k) => t.replaceAll(`{{${readName(k)}}}`, writeNode(stepEngine(), reading)),
+    text,
+  );
 
 /** Whether an object is only its fields: what a phrase and a file of data are made of, and no thing kept. */
 const isPlain = (x: object): boolean => {

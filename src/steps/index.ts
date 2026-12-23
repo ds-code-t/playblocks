@@ -62,7 +62,7 @@ export {
 } from './run.ts';
 export { unknownActing, unknownUsers } from './users.ts';
 export { auditPage } from './audit.ts';
-export { stillLooks } from './capture.ts';
+export { stillLooks, withThresholds } from './capture.ts';
 export { chooseOn, type DriverHost, type PhraseRan, runOnDriver } from './ondriver.ts';
 export { locateOn, revealOn } from './finder.ts';
 export {

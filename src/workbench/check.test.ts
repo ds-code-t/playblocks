@@ -267,6 +267,21 @@ test("another name of a project's own Row or Dropdown reads as the type, tags an
   );
 });
 
+test('check says of a line it refuses why, as the run does', async (t) => {
+  const cwd = tempDir(t, 'pb-cause-');
+  writeFileSync(
+    join(cwd, 'a.spec.ts'),
+    `import { test, pb } from 'playblocks';\ntest('a', async () => {\n  await pb('set the "priority" setting to "9"');\n});\n`,
+  );
+  const [only, ...more] = (await main(['check'], { out: () => {}, cwd, env: {} })).items as {
+    line: number;
+    problem: string;
+    cause?: string;
+  }[];
+  assert.deepEqual([only!.line, more.length], [3, 0]);
+  assert.match(only!.cause!, /set it on the block that opens the browser or the app/);
+});
+
 test("check, grammar.lookup and grammar.read know a named profile's own types where it is switched on", async (t) => {
   const cwd = tempDir(t, 'pb-namedtypes-');
   const cli = async (...a: string[]) => main(a, { out: () => {}, cwd, env: {} });

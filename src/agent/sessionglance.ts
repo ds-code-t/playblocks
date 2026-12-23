@@ -3,14 +3,14 @@
 // input the page is read once more; a check and a failure are told from the pages they read themselves.
 import { baselineOfSentences, type StepBaseline } from '../record-tools/index.ts';
 import type { OpContext } from '../registry/index.ts';
-import { joinSettings, runSettings, type SettingsPatch } from '../settings/index.ts';
+import { joinSettings, type SettingsPatch } from '../settings/index.ts';
 import { loadSnapshot, sameDocument, type Snapshot } from '../snapshot/index.ts';
 import { type AttentionFlag, collectFlags, type FlagRule, rulesHere } from './attention.ts';
 import { flagLine, type GlanceFacts, glance, headOf, look } from './glance.ts';
 import { toldPage } from '../steps/index.ts';
 import { feedOf } from '../watch/index.ts';
 import { type BaselineSide, samePage } from './pagebaseline.ts';
-import { dialogLine, type Session, type SessionManager } from './sessions.ts';
+import { dialogLine, type Session, type SessionManager, settingsOn } from './sessions.ts';
 import { resultsDir } from '../records/index.ts';
 
 /** What a call did and saw on the page, noted while it ran. */
@@ -45,7 +45,7 @@ export function noteDoings(
   o: { call?: SettingsPatch; sentence?: string } = {},
 ): Doings | undefined {
   if (ctx.surface?.startsWith('gui')) return undefined;
-  const setting = joinSettings(joinSettings(runSettings(ctx.cwd), s.profile), o.call).glance;
+  const setting = joinSettings(settingsOn(s), o.call).glance;
   if (setting === 'off') return undefined;
   return {
     lines: setting.lines,

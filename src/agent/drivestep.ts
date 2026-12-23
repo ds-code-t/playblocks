@@ -1,7 +1,6 @@
 // Reusable step sentences run on any driver (browser or desktop) through the snapshot
 // engine: each phrase finds its element in a fresh snapshot and acts by ref. This is how
 // pb() sentences run on desktop targets, where there are no Playwright locators.
-import { getWorkerScope, Scope } from '../data/index.ts';
 import type { Driver, Gesture } from '../driver/index.ts';
 import { defineOp, type OpContext, PbError, raceSignal } from '../registry/index.ts';
 import {
@@ -25,6 +24,7 @@ import {
 import {
   blockedBy,
   dialogLine,
+  keepTimeline,
   PROFILE_PARAM,
   type Session,
   type SessionManager,
@@ -50,7 +50,12 @@ async function runNoted(
   m: SessionManager,
   s: Session,
   sentence: string,
-  opts: { mode?: 'human' | 'full'; timeout?: number; aside?: <T>(fn: () => Promise<T>) => Promise<T> },
+  opts: {
+    mode?: 'human' | 'full';
+    timeout?: number;
+    settings?: SettingsPatch;
+    aside?: <T>(fn: () => Promise<T>) => Promise<T>;
+  },
   doings?: Doings,
 ): Promise<Ran> {
   const base = sessionHost(m, s);
@@ -119,6 +124,7 @@ async function runNoted(
       if (doings) doings.input = true;
       return base.input(fn);
     },
+    settingChanged: base.settingChanged,
     get armed() {
       return base.armed;
     },
@@ -134,15 +140,15 @@ async function runNoted(
       base.answeredEarly = v;
     },
   };
-  // The session's lines share one test's values: what one saves, the next reads.
-  s.values ??= new Scope('test', s.id, getWorkerScope());
   const noted: string[] = [];
   const ran: PhraseRan[] = [];
-  const { mode, timeout } = opts;
+  const { mode, timeout, settings } = opts;
   const run = runOnHost(host, sentence, {
     mode,
     timeout,
-    scope: s.values,
+    ...(settings ? { settings } : {}),
+    // The session's lines share one test's block: what one saves and sets, the next reads.
+    scope: s.block,
     noted: (m) => noted.push(m),
     ran: (p) => ran.push(p),
   });
@@ -196,6 +202,7 @@ export function sessionHost(m: SessionManager, s: Session): DriverHost {
     },
     snap: () => m.snap(s),
     input: (fn) => m.input(s, fn),
+    settingChanged: () => keepTimeline(s),
     get armed() {
       return s.armed;
     },
@@ -274,7 +281,7 @@ export const stepOp = defineOp({
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
     m.gate?.(s, 'agent');
-    return withCallProfile(s, ctx.cwd, i.profile, () => stepOn(m, s, i, ctx));
+    return withCallProfile(s, i.profile, () => stepOn(m, s, i, ctx));
   },
 });
 
@@ -316,7 +323,7 @@ async function stepOn(
         m,
         s,
         i.sentence,
-        { mode: ctx.mode ?? 'human', timeout: i.timeout, aside: cap?.aside },
+        { mode: ctx.mode ?? 'human', timeout: i.timeout, settings: i.profile, aside: cap?.aside },
         doings,
       ),
       ctx.signal,

@@ -2,6 +2,7 @@
 // is visible` means the same wherever it runs.
 import { categoryWord, type Description } from '../element-types/index.ts';
 import { notSeveral as severalMeant } from '../lexicon/index.ts';
+import { recordEvent } from '../records/index.ts';
 import type { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { targetLabel } from './grammar.ts';
@@ -17,16 +18,23 @@ export function notSeveral(d: Description, n: number): PbError {
   return severalMeant(d.category ?? 'elements', targetLabel(d), n, one);
 }
 
+/** Whether `every` has to find one: with the setting `emptyEvery` otherwise, a step goes on where there is none. */
+export const needsOne = (): boolean => (currentSettings().emptyEvery ?? 'fail') === 'fail';
+
+/** `every` of something there is none of, as the line says it: whether the step goes on, which the log says under `warn`. */
+export function noneWillDo(written: string): boolean {
+  if (currentSettings().emptyEvery === 'warn')
+    recordEvent({ type: 'log', level: 'warn', msg: `${written}: none was found` });
+  return !needsOne();
+}
+
 /**
  * Does a quantified check hold, with `passed` of `found` elements passing the predicate? `every`
  * needs at least one (unless the empty-every setting allows none), `any` one, `no` none, a number
  * exactly that many (give or take its margin), and a plain plural at least two, all passing.
  */
 export function quantityHolds(d: Description, found: number, passed: number): boolean {
-  if (d.every)
-    return (
-      (found > 0 && passed === found) || (found === 0 && (currentSettings().emptyEvery ?? 'fail') !== 'fail')
-    );
+  if (d.every) return found > 0 ? passed === found : !needsOne();
   if (d.quantity === 'any') return passed > 0;
   if (d.quantity === 'no') return passed === 0;
   if (typeof d.quantity === 'number') return Math.abs(passed - d.quantity) <= (d.within ?? 0);

@@ -94,6 +94,41 @@ test('whenever rows: Workbench-only defaults switched on are skipped on plain ru
   });
 });
 
+test('a whenever block takes the options on its line as any block does, and they end with it', async () => {
+  await withScope('test', 'options', async () => {
+    const seen: unknown[] = [];
+    const say = (line: string) => () => pb(line).then((x) => seen.push(x));
+    await pb('given "who" is "Ada"');
+    await pb('whenever a phrase ends, log "above"');
+    await pb(
+      'whenever a step ends, log "x"',
+      {
+        name: 'watched',
+        profile: { dialogWait: 1234 },
+        defines: { twice: 2 },
+        with: { given: 'with' },
+        table: [{ town: 'Rome' }],
+      },
+      async () => {
+        await say('get the "dialogWait" setting')();
+        await say('return "{{who}} {{twice}} {{given}} {{town}}"')();
+        await pb('save "A-1" as "id"');
+        await say('return "{{watched.$status}}"')();
+        await pb('set the "dialogWait" setting to 5');
+      },
+    );
+    await say('get the "dialogWait" setting')();
+    await say('return "{{watched.$status}} {{watched.id}}"')();
+    assert.deepEqual(seen, [1234, 'Ada 2 with Rome', 'running', 3000, 'passed A-1']);
+    await assert.rejects(
+      pb('whenever a step ends, log "y"', { profile: { dialogWait: 1 } }),
+      /with no steps under it holds no settings/,
+    );
+    // The given line above it was the block's, and is no other step's.
+    await assert.rejects(pb('ensure "{{who}}" is "Ada"'));
+  });
+});
+
 test('a whenever row never sets off another while it runs', async () => {
   await withScope('test', 't3', async () => {
     profile({ whenever: { screenshot: 'off' } });

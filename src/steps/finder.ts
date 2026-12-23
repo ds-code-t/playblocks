@@ -66,7 +66,7 @@ import { profilesOn } from './packs.ts';
 import { hasPicture } from './pagequery.ts';
 import { identityFallback } from './profiles.ts';
 import { needDefinitions } from './profiles.ts';
-import { isMany, notSeveral } from './tally.ts';
+import { isMany, needsOne, noneWillDo, notSeveral } from './tally.ts';
 import { eachOfThem } from './them.ts';
 
 /** What a sentence needs from where it runs: a driver, fresh snapshots, and a way to give input. */
@@ -93,6 +93,8 @@ export interface DriverHost {
   scrolledTo?(snap: Snapshot, n: SNode): Promise<boolean>;
   /** Give input: the place to take turns (the desktop lock) or check shared control. */
   input<T>(fn: () => Promise<T>): Promise<T>;
+  /** A phrase changed a setting: what the host itself does by the settings follows. */
+  settingChanged?(): Promise<unknown>;
   /** A dialog phrase on a desktop: the answer for the dialog that opens. */
   armed?: { action: 'accept' | 'dismiss'; text?: string };
   /** A dialog the step's host answered before the sentence ran (it was open already). */
@@ -603,6 +605,8 @@ export interface FinderOptions {
   opened?(said: string): void;
   /** A description's words with their references filled, when the step runs (lazily, as a value is). */
   fill?(text: string): string;
+  /** Told at each look as a person of what it looked for, and whether that is there for full mode alone. */
+  unseen?(what: string, is: boolean): void;
 }
 
 /**
@@ -767,6 +771,11 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       const nodes = pictured(q)
         ? await pictureMatches(h, snap, placed, m)
         : query(snap, placed, { mode: m }).map((x) => snap.node(x.ref));
+      if (m === 'human')
+        o.unseen?.(
+          saidOf(q),
+          !nodes.length && !pictured(q) && !!query(snap, placed, { mode: 'full' }).length,
+        );
       if (nodes.length) wasFound(q);
       else {
         // Of a name an outline cut, nothing is there or not there: the page has the whole one.
@@ -799,7 +808,10 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       } catch (e) {
         // A slow snapshot must not end the wait while time remains (the step looks until its timeout).
         if ((e as PbError).code !== 'E_NOT_FOUND' || isRef) throw e;
-        if (Date.now() >= end) throw goneFrom(h.last, q) ?? e;
+        if (Date.now() >= end) {
+          if (o.unseen && h.last) await matchAll(h.last, q);
+          throw goneFrom(h.last, q) ?? e;
+        }
         await sleep(Math.min(250, end - Date.now()));
       }
     }
@@ -916,18 +928,22 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
         return { first: snap, all, nodes: picked(q, all) };
       };
       let { first, all, nodes } = await set();
-      for (const end = Date.now() + timeout; !nodes.length && !any && Date.now() < end; ) {
+      const waits = !any && needsOne();
+      for (const end = Date.now() + timeout; !nodes.length && waits && Date.now() < end; ) {
         await sleep(Math.min(250, end - Date.now()));
         ({ first, all, nodes } = await set());
       }
       if (!nodes.length && any) return;
-      if (!nodes.length)
+      if (!nodes.length) {
+        const gone = goneFrom(first, q);
+        if (!gone && noneWillDo(`every ${saidOf(q)}`)) return;
         throw (
-          goneFrom(first, q) ??
+          gone ??
           new PbError('E_NOT_FOUND', `nothing matches ${saidOf(q)}`, {
             possibleCause: `none may have appeared within ${timeout} ms (snap shows what is there)`,
           })
         );
+      }
       const live = h.driver.liveOf?.();
       const ids = nodes.map((n) => identityIn(first, n, live, ledOf(n)?.()));
       const places = new Map(all.map((n, i) => [n, i]));

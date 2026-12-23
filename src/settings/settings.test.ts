@@ -811,6 +811,54 @@ test("the root profile's references are filled for each test, in the test's reac
   }
 });
 
+test("a reference of the root profile reads what is above that profile, never the launch's variables, which come after it", (t) => {
+  inProject(t, (dir) => {
+    files(dir, {
+      'profiles/default/profile.ts':
+        "export default profile({ chainedPause: 4, stepPause: '{{settings: (dialogWait + 1)}}' });\n",
+    });
+    process.env.PLAYBLOCKS_DIALOG_WAIT = '70';
+    try {
+      withScope('test', 't', () => {
+        const { stepPause, dialogWait } = settingsWithSources().settings;
+        assert.deepEqual([stepPause, dialogWait], [SETTINGS_DEFAULTS.dialogWait + 1, 70]);
+      });
+    } finally {
+      delete process.env.PLAYBLOCKS_DIALOG_WAIT;
+    }
+  });
+});
+
+test('a signal, a whenever row or a built-in profile nobody has is refused where it is switched', (t) => {
+  inProject(t, (dir) => {
+    files(dir, {
+      'profiles/default/profile.ts':
+        "export default profile({ signals: { 'sold-out': { about: 'x', on: { text: ['Sold out'] } } } });\n",
+    });
+    withScope('test', 't', () => {
+      profile({ signals: { 'page-not-found': 'off', 'sold-out': 'off' }, whenever: { screenshot: 'off' } });
+      profile({ whenever: { 'whenever a step ends, log "x"': 'off' }, builtInProfiles: { pega: 'on' } });
+      assert.throws(
+        () => profile({ signals: { 'page-not-fond': 'off' } }),
+        /"signals.page-not-fond" in the test "t": there is no signal "page-not-fond"; did you mean "page-not-found"\?/,
+      );
+      assert.throws(
+        () => line('signals.sold-oot', 'off'),
+        /there is no signal "sold-oot"; did you mean "sold-out"\?/,
+      );
+      assert.throws(
+        () => line('whenever.screenshoot', 'off'),
+        /no whenever row "screenshoot"; did you mean "screenshot"\?/,
+      );
+      assert.throws(
+        () => profile({ builtInProfiles: { nosuch: 'on' } }),
+        /there is no built-in profile "nosuch"/,
+      );
+      assert.equal(currentSettings().signals['sold-out'], 'off');
+    });
+  });
+});
+
 test('outside every test a reference that finds nothing leaves the value above it, but where that would act wrongly in silence', (t) => {
   inProject(t, (dir) => {
     files(dir, {
@@ -1005,6 +1053,44 @@ test("what a named profile sets where a block switches it on is that block's: a 
         assert.equal(waitNow(), 20);
       });
       assert.equal(waitNow(), undefined);
+    });
+  });
+});
+
+test('a named profile switched on after a line sets again what it says, and leaves the rest of the lines', (t) => {
+  inProject(t, (dir) => {
+    for (const [name, header] of [
+      ['Slow', '{ waitTime: 1900 }'],
+      ['Slow/Night', '{ reveal: { expand: true } }'],
+    ]) {
+      mkdirSync(join(dir, 'profiles', name!), { recursive: true });
+      writeFileSync(
+        join(dir, 'profiles', name!, 'profile.ts'),
+        `import { profile } from 'playblocks';\nexport default profile(${header});\n`,
+      );
+    }
+    const linesThen = (name: string, before?: () => void) =>
+      withScope('test', 't', () => {
+        before?.();
+        line('waitTime', 500);
+        line('reveal.expand', 'false');
+        line('dialogWait', 7);
+        profile(name);
+        const { waitTime, reveal, dialogWait } = currentSettings();
+        return [waitTime, reveal.expand, dialogWait];
+      });
+    assert.deepEqual(linesThen('Slow'), [1900, false, 7]);
+    assert.deepEqual(linesThen('Slow/Night'), [1900, true, 7], 'each of its levels');
+    assert.deepEqual(
+      linesThen('Slow', () => profile({ waitTime: 40 })),
+      [40, false, 7],
+      "over it stands the block's own",
+    );
+    withScope('test', 't', () => {
+      line('waitTime', 500);
+      profile({ pin: 'waitTime' });
+      profile('Slow');
+      assert.equal(waitNow(), 500, 'pinned as the line left it');
     });
   });
 });

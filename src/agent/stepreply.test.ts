@@ -8,6 +8,7 @@ import { invoke, Registry, SURFACES, type Surface } from '../registry/index.ts';
 import type { SettingsPatch } from '../settings/index.ts';
 import type { SnapshotFile } from '../snapshot/index.ts';
 import { ops, SessionManager } from './index.ts';
+import { giveSettings } from './sessions.ts';
 import { attachAttention } from './attention.ts';
 
 const page = (button: string, message = ''): SnapshotFile => ({
@@ -69,7 +70,7 @@ test('a step and an act end with the page at a glance; the page may answer a mom
 test('the setting glance turns it off for a call or a session, and the Workbench page has none', async (t) => {
   const items = async (input: object, o: { surface?: Surface; profile?: SettingsPatch } = {}) => {
     const { call, s } = session(t, page('Pay', 'Card declined'));
-    s.profile = o.profile;
+    if (o.profile) giveSettings(s, o.profile);
     return (await call('step', { ...CLICK, ...input }, o.surface)).items?.length;
   };
   assert.equal(await items({}), 4);

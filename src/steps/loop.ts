@@ -23,6 +23,7 @@ import { listOf, said, type StepAction } from './grammar.ts';
 import type { IfItFails } from './modes.ts';
 import { namedTarget } from './named.ts';
 import { timesOf } from './slots.ts';
+import { noneWillDo } from './tally.ts';
 
 /**
  * What a pass of a loop saves for its steps: the item as {{$current}}, its place as {{$loop}} (from 1),
@@ -126,13 +127,10 @@ export const switchedOn = (item: unknown): boolean =>
  * the setting lets it (`emptyEvery`).
  */
 export function noneForEvery(what: string, written = `for every ${what}`): void {
-  const how = currentSettings().emptyEvery ?? 'fail';
-  const list = isReference(what);
-  if (how === 'fail')
-    throw new PbError('E_NOT_FOUND', `${written}: there is nothing to repeat for`, {
-      possibleCause: `this may be because a loop needs at least one; "for any ${list ? 'of ' : ''}${what}" is the form that allows none`,
-    });
-  if (how === 'warn') recordEvent({ type: 'log', level: 'warn', msg: `${written}: none was found` });
+  if (noneWillDo(written)) return;
+  throw new PbError('E_NOT_FOUND', `${written}: there is nothing to repeat for`, {
+    possibleCause: `this may be because a loop needs at least one; "for any ${isReference(what) ? 'of ' : ''}${what}" is the form that allows none`,
+  });
 }
 
 /** What a failure slot gives: whether what it guards worked, its value, and what went wrong. */

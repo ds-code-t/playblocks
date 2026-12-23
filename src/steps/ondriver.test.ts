@@ -239,7 +239,7 @@ test('a desktop dialog already open is answered by "the Dialog"; with none open 
   assert.deepEqual(keys, ['Escape']);
   assert.equal(h.armed, undefined);
   await assert.rejects(
-    runOnDriver(h, 'accept the Dialog', { mode: 'human', dialogWait: 300 }),
+    runOnDriver(h, 'accept the Dialog', { mode: 'human', settings: { dialogWait: 300 } }),
     /no dialog is open to accept/,
   );
   // No longer than the step's own time.

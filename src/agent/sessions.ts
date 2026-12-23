@@ -5,21 +5,25 @@ import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { ownRunFolder, type Scope } from '../data/index.ts';
+import { currentScope, getWorkerScope, ownRunFolder, Scope } from '../data/index.ts';
 import type { Driver } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   checkSettings,
+  currentSettings,
   FROM_OUTSIDE,
   type Density,
   joinSettings,
+  replaceSettings,
   runReachOf,
   runSettings,
+  type Settings,
   type SettingsPatch,
   timelineOf,
 } from '../settings/index.ts';
 import {
+  applyOverrides,
   type FrameBase,
   frameFile,
   keepSessionAgain,
@@ -30,7 +34,7 @@ import {
   sessionStore,
   storeFrame,
 } from '../snapshot/index.ts';
-import { keptFrame, keptWindow, maskedFile, toldPage, windowHolds } from '../steps/index.ts';
+import { keptFrame, keptWindow, maskedFile, toldPage, windowHolds, withThresholds } from '../steps/index.ts';
 import { halfTyped, maskStamp, onBeginnings } from '../template/index.ts';
 import { Watch } from '../watch/index.ts';
 import { armDenseExceptions } from './livepage.ts';
@@ -93,8 +97,8 @@ export interface Session {
   shown?: Snapshot;
   /** The sentences run on it, in order: they line the session up with a saved test. */
   said?: string[];
-  /** What its sentences save and name, a test's values: they last while the session does. */
-  values?: Scope;
+  /** The block its sentences run in, a test's: what they save, name and set lasts while the session does. */
+  readonly block: Scope;
   /** The reply being made tells the page's glance, so it carries no breadcrumbs. */
   glanced?: boolean;
   /** What emulate last set, so the next call can say what it replaced. */
@@ -104,8 +108,9 @@ export interface Session {
   /** A trace is being recorded on the session's DevTools connection. */
   tracing?: boolean;
   /**
-   * The session's own block (`session.start --profile`, `session.profile`): settings for this
-   * session under the run's (the master block, the environment, the Workbench), such as its timeline.
+   * The settings its block was given (`session.start --profile`, `session.profile`, by `giveSettings`), under
+   * the run's (the master block, the environment, the Workbench): its sentences read them as a test's steps
+   * read the test's.
    */
   profile?: SettingsPatch;
   /**
@@ -263,6 +268,7 @@ export class SessionManager {
       logs: [],
       network: [],
       cdpOpens: 0,
+      block: new Scope('test', id, getWorkerScope()),
       views: new Map(),
       shownFlags: new Set(),
       emulation: {},
@@ -315,7 +321,7 @@ export class SessionManager {
     await this.#canvasText(page);
     const s = this.adopt(new BrowserDriver(page), { page, context, browser });
     if (debugPort) s.debugPort = debugPort;
-    if (o.profile) s.profile = checkSettings(o.profile, 'the session', FROM_OUTSIDE);
+    if (o.profile) giveSettings(s, o.profile);
     s.watch = new Watch({
       file: join(this.cwd, '.playblocks', 'watch', `${s.id}-${Date.now()}.ndjson`),
       bodyDir: join(this.cwd, '.playblocks', 'bodies'),
@@ -324,7 +330,7 @@ export class SessionManager {
     });
     await s.watch.attach(page);
     this.#wire(s, page);
-    await keepTimeline(s, this.cwd);
+    await keepTimeline(s);
     if (o.url) await page.goto(o.url);
     return s;
   }
@@ -458,7 +464,7 @@ export class SessionManager {
       s.driver instanceof BrowserDriver
         ? s.driver.snapshot(undefined, {
             reach: runReachOf('agents', this.cwd),
-            canvasText: runSettings(this.cwd).canvasText,
+            canvasText: settingsOn(s).canvasText,
           })
         : s.driver.snapshot();
     const gone = (e: Error): never => {
@@ -476,6 +482,8 @@ export class SessionManager {
       await new Promise((r) => setTimeout(r, 50));
       file = await read().catch(gone);
     }
+    // What a person sees is told by the cut-offs and the corrections in force, as in a test.
+    file = withThresholds(applyOverrides(file), settingsOn(s).visibility);
     const snap = new Snapshot(file);
     windowHolds(s, snap);
     s.last = snap;
@@ -575,21 +583,23 @@ export function blockedBy(s: Session): void {
   });
 }
 
-/**
- * A session's timeline: the run's settings (the master block, the environment, the Workbench), the
- * session's own block, then one call's profile. A pin above holds as everywhere.
- */
-function sessionDensity(s: Session, cwd: string, call?: SettingsPatch): Density {
-  return timelineOf(joinSettings(joinSettings(runSettings(cwd), s.profile), call)).density;
+/** Give a session's block its settings, in place of those it had. */
+export function giveSettings(s: Session, patch: SettingsPatch): void {
+  replaceSettings(s.block, patch, 'the session');
+  s.profile = patch;
 }
+
+/** The settings in force on a session: the run's, its block's and what its lines set; in a line of it, the line's. */
+export const settingsOn = (s: Session): Settings =>
+  currentSettings(currentScope().find('test') === s.block ? undefined : s.block);
 
 /**
  * Keep what the density in force asks for on a browser session: dense keeps each request's async
  * stack, bodies up to 4 MB, and locals at an uncaught exception. It never changes what a step sees,
  * waits on or decides.
  */
-export async function keepTimeline(s: Session, cwd: string, call?: SettingsPatch): Promise<Density> {
-  const d = sessionDensity(s, cwd, call);
+export async function keepTimeline(s: Session, call?: SettingsPatch): Promise<Density> {
+  const d = timelineOf(joinSettings(settingsOn(s), call)).density;
   s.dense = d === 'dense';
   await s.watch?.keep(s.dense);
   if (s.dense) await armDenseExceptions(s).catch(() => undefined);
@@ -608,16 +618,15 @@ export const PROFILE_PARAM = {
  */
 export async function withCallProfile<T>(
   s: Session,
-  cwd: string,
   profile: SettingsPatch | undefined,
   fn: () => Promise<T>,
 ): Promise<T> {
   if (!profile) return fn();
   checkSettings(profile, 'the call', FROM_OUTSIDE);
-  await keepTimeline(s, cwd, profile);
+  await keepTimeline(s, profile);
   try {
     return await fn();
   } finally {
-    await keepTimeline(s, cwd).catch(() => undefined);
+    await keepTimeline(s).catch(() => undefined);
   }
 }

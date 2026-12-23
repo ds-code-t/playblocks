@@ -1970,6 +1970,7 @@
   function blockTitle(b) {
     if (b.type === 'pb_log') return `${b.getFieldValue('TYPE')} "${b.getFieldValue('MESSAGE')}"`;
     if (b.type === 'pb_repeat') return 'the repeat block';
+    if (b.type === 'pb_using') return `the profile "${b.getFieldValue('NAME')}"`;
     if (b.type === 'pb_test') return 'the test';
     return 'this step';
   }
@@ -2001,32 +2002,48 @@
       ),
   ];
   /**
-   * The steps before a block, in its test or flow, and the block itself last, as the program is asked
-   * about them: each with the one it is nested in and what it sets itself.
+   * Every step of the test or flow a block is in, as the program is asked about them, and the number of each
+   * block among them: each with the one it is nested in, the branch of it, and what it sets itself.
    */
-  function stepsUpTo(block) {
+  function stepsAround(block) {
     const about = (b) => window.pbStructures?.find((x) => x.block === b.type);
     let root = block;
     while (root.getSurroundParent() && about(root)?.group !== 'file') root = root.getSurroundParent();
     const steps = [];
     const at = new Map();
+    const off = new Set();
+    /** The input of its holder a block stands in, at whatever place in the row of blocks there. */
+    const branchOf = (b) => {
+      let first = b;
+      while (first.getPreviousBlock() && first.getPreviousBlock() !== b.getSurroundParent())
+        first = first.getPreviousBlock();
+      return b.getSurroundParent()?.getInputWithBlock(first)?.name;
+    };
     for (const b of root.getDescendants(true)) {
       if (!b.previousConnection || b.isInsertionMarker?.() || about(b)?.group === 'file') continue;
-      const { settings } = window.pbBlocks.getData(b);
+      const { settings, skip } = window.pbBlocks.getData(b);
       const holder = at.get(b.getSurroundParent());
+      const role = about(b)?.role;
+      // A disabled step runs nothing, nor does what is in it.
+      if (skip || off.has(b.getSurroundParent())) off.add(b);
       at.set(b, steps.length);
       steps.push({
-        sentence: logView.sentenceOf(b) ?? '',
+        sentence: off.has(b) ? '' : (logView.sentenceOf(b) ?? ''),
         ...(holder === undefined ? {} : { in: holder }),
-        ...(settings ? { settings } : {}),
-        ...(b.type === 'pb_if' || about(b)?.runsAgain ? { sometimes: true } : {}),
+        ...(role === 'profile'
+          ? { settings: { profile: b.getFieldValue('NAME') } }
+          : settings
+            ? { settings }
+            : {}),
+        ...(role === 'code-if' || role === 'loop' ? { sometimes: true } : {}),
+        ...(role === 'loop' ? { again: true } : {}),
+        ...(holder !== undefined && steps[holder].sometimes ? { branch: branchOf(b) } : {}),
       });
-      if (b === block) break;
       // A whenever block's rows each run a step of their own.
-      for (let i = 0; i < (b.rows_ ?? 0); i++)
+      for (let i = 0; !off.has(b) && i < (b.rows_ ?? 0); i++)
         steps.push({ sentence: b.getFieldValue(`STEP_${i}`) ?? '', in: at.get(b), sometimes: true });
     }
-    return steps;
+    return { steps, at };
   }
   async function inherited(block) {
     const [info] = await call('settings.show');
@@ -2043,44 +2060,40 @@
       if (block && row && (row.from === 'environment' || row.from === 'Workbench'))
         [out[k], from[k]] = [row.value, row.from];
     }
-    const chain = [];
-    for (let x = block?.getSurroundParent(); x; x = x.getSurroundParent()) chain.unshift(x);
     // The named whenever rows' switches inherited by name, each with where it was last set.
-    const sw = { ...(block ? (info.project?.whenever ?? {}) : {}) };
-    const swFrom = Object.fromEntries(Object.keys(sw).map((n) => [n, 'master']));
-    for (const x of chain)
-      for (const [n, v] of Object.entries(window.pbBlocks.getData(x).settings?.whenever ?? {})) {
-        sw[n] = v;
-        swFrom[n] = blockTitle(x);
-      }
-    out.whenever = sw;
-    from.whenever = swFrom;
-    for (const x of chain) {
-      const st = window.pbBlocks.getData(x).settings;
-      if (!st) continue;
-      for (const [k] of rowsOf(info)) {
-        const v = getPath(st, k);
-        if (v !== undefined) [out[k], from[k]] = [v, blockTitle(x)];
-      }
-    }
-    if (block) {
-      const steps = stepsUpTo(block);
-      const [set] = steps.length > 1 ? await call('settings.lines', { steps, at: steps.length - 1 }) : [{}];
+    out.whenever = { ...(block ? (info.project?.whenever ?? {}) : {}) };
+    from.whenever = Object.fromEntries(Object.keys(out.whenever).map((n) => [n, 'master']));
+    const { steps, at } = block ? stepsAround(block) : { at: new Map() };
+    if (at.has(block)) {
+      const [set] = await call('settings.at', { steps, at: at.get(block) });
+      const blocks = [...at.keys()];
       const words = SETTING_WORDS();
+      const line = (l) => `the line "${steps[l.step].sentence}"`;
+      const whence = (there) => {
+        if (there.line) return line(there.line);
+        const b = blocks.find((x) => at.get(x) === there.step);
+        return b && blockTitle(b);
+      };
       for (const [k] of rowsOf(info)) {
-        const last = set[words[k] ? `${k}.${words[k]}` : k];
-        if (!last) continue;
-        const line = (l) => `the line "${steps[l.step].sentence}"`;
-        const perhaps = [];
-        let l = last;
-        for (; l?.sometimes; l = l.else)
-          perhaps.unshift(
-            `; may be ${l.value === undefined ? 'cleared' : `set to ${l.value}`} by ${line(l)}`,
-          );
-        if (l) [out[k], from[k]] = [l.is, line(l)];
-        const shown = l ? l.value : out[k];
-        says[k] = (shown === undefined ? 'unset' : `${shown} (${from[k]})`) + perhaps.join('');
+        const there = set[words[k] ? `${k}.${words[k]}` : k];
+        if (!there) continue;
+        const shown = there.line ? there.line.value : there.is;
+        const by = whence(there);
+        // What the project and the run set stays as it was read above.
+        if (by) [out[k], from[k]] = [there.is, by];
+        const perhaps = (there.may ?? []).map(
+          (l) => `; may be ${l.value === undefined ? 'cleared' : `set to ${l.value}`} by ${line(l)}`,
+        );
+        if (there.line || perhaps.length)
+          says[k] =
+            ((by ? shown : out[k]) === undefined ? 'unset' : `${by ? shown : out[k]} (${from[k]})`) +
+            perhaps.join('');
       }
+      for (const [k, there] of Object.entries(set))
+        if (k.startsWith('whenever.') && there.is !== undefined) {
+          const n = k.slice('whenever.'.length);
+          [out.whenever[n], from.whenever[n]] = [there.is, whence(there) ?? from.whenever[n] ?? 'above'];
+        }
     }
     return { info, values: out, from, says };
   }
@@ -4811,18 +4824,13 @@
       },
     };
   })();
-  /** Where the steps asked about stand: the step each is nested in, past blocks that are no steps, what is set there, and their flow. */
+  /** Where the steps asked about stand: the steps of their test or flow, which of them each is, and their flow. */
   function aroundOf(blocks) {
-    const steps = blocks.map((b) => {
-      let at = -1;
-      const settings = window.pbBlocks.getData(b).settings;
-      for (let x = b.getSurroundParent(); x && at < 0; x = x.getSurroundParent()) at = blocks.indexOf(x);
-      return { ...(at < 0 ? {} : { in: at }), ...(settings ? { settings } : {}) };
-    });
+    const { steps, at } = stepsAround(blocks[0]);
     let flow;
     for (let x = blocks[0]; x; x = x.getSurroundParent())
       if (x.type === 'pb_flow') flow = x.getFieldValue('NAME') ?? '';
-    return { steps, ...(flow === undefined ? {} : { flow }) };
+    return { steps, at: blocks.map((b) => at.get(b)), ...(flow === undefined ? {} : { flow }) };
   }
   const hints = {
     timer: 0,

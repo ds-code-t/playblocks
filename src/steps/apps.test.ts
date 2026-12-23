@@ -67,7 +67,10 @@ test('drag, tabs and dialogs on a desktop app', async () => {
   // the step timeout), and the click was made.
   const t0 = Date.now();
   await assert.rejects(
-    runOnDriver(h, 'click the "File" Menu Item, then accept the Dialog', { timeout: 5000, dialogWait: 300 }),
+    runOnDriver(h, 'click the "File" Menu Item, then accept the Dialog', {
+      timeout: 5000,
+      settings: { dialogWait: 300 },
+    }),
     /no dialog is open to accept/,
   );
   assert.ok(Date.now() - t0 < 2500, `looked ${Date.now() - t0} ms`);

@@ -647,6 +647,8 @@ interface SpecProblem {
   sentence?: string;
   /** The kind of hint, when the step reads and the check only asks about it. */
   hint?: string;
+  /** Why a line may not read, and what would, as the run says it. */
+  cause?: string;
 }
 
 /** A problem with the definition's file it names, or the one given where it names none. */
@@ -702,8 +704,8 @@ function checkSpecText(
       });
       if (slip) out.push({ line: c.line, problem: slip.message, sentence, hint: slip.id });
     } catch (e) {
-      const problem = (e as Error).message;
-      if (problem !== told) out.push({ line: c.line, problem, sentence });
+      const { message: problem, possibleCause: cause } = e as PbError;
+      if (problem !== told) out.push({ line: c.line, problem, sentence, ...(cause ? { cause } : {}) });
     }
     for (const p of checkTemplate(sentence, known)) out.push({ line: c.line, problem: p, sentence });
   };

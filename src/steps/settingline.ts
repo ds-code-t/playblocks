@@ -15,10 +15,14 @@ import {
   type Settings,
   setByLine,
   settingsByBlocks,
+  unreadOnSession,
 } from '../settings/index.ts';
+import { RECIPES } from '../snapshot/index.ts';
 import { apart, forUse, maskText, takeHoles } from '../template/index.ts';
+import { needModifier } from './adverbs.ts';
 import type { DoKit } from './doers.ts';
 import type { StepAction } from './grammar.ts';
+import { asWritten } from './itvalue.ts';
 import { needActing } from './users.ts';
 
 /** A setting's value in the log: a word or a number as it is, a map or a list as it is written. */
@@ -39,7 +43,9 @@ const blockWords = (block: Scope): string =>
 /** One setting that changed. A value that came from a line, a block or outside says so; a default needs no word. */
 const changeWords = ({ key, was, now, wasFrom }: SettingChange): string => {
   const old = shown(was);
-  const source = was !== undefined && wasFrom !== 'default' ? ` (from ${wasFrom})` : '';
+  // A session's own block stands where a test's does.
+  const from = !currentTestInfo() && wasFrom.startsWith('test "') ? 'the session' : wasFrom;
+  const source = was !== undefined && from !== 'default' ? ` (from ${from})` : '';
   return `${key} ${old}${source} → ${shown(now)}`;
 };
 
@@ -86,8 +92,15 @@ function given(a: StepAction, k: DoKit): unknown {
     throw new PbError('E_TEMPLATE', `setting "${a.setting}": ${holes.join(' and ')} finds nothing`, {
       possibleCause: 'nothing may have saved this value before this step',
     });
-  // Who acts is a user there is, said by the line that names one.
+  // Who acts is a user there is, said by the line that names one; a comparison is one the grammar has, and a
+  // recipe one there is.
   if (a.setting === 'user') needActing(String(value));
+  if (a.setting === 'comparison') needModifier(String(value));
+  if (a.setting === 'composite' && !(String(value) in RECIPES))
+    throw new PbError(
+      'E_INPUT',
+      `there is no composite recipe "${value}": ${Object.keys(RECIPES).join(', ')}`,
+    );
   return forUse(value);
 }
 
@@ -113,11 +126,13 @@ export async function changeSetting(a: StepAction, k: DoKit): Promise<unknown> {
   const change =
     a.word === 'clear'
       ? clearByLine(key)
-      : setByLine(key, { given: given(a, k), written: a.value ?? '', from: lineHere() });
+      : setByLine(key, { given: given(a, k), written: asWritten(a, a.value ?? ''), from: lineHere() });
   const said = change.held
     ? `${key} stays ${shown(change.now)}: ${change.held}`
     : lineWords(change, change.block, a.word === 'clear' ? 'clear' : 'set');
   if (change.held) k.say('info', said);
-  k.reply?.(said);
+  // On a session the reply is all that is seen of it, so one no line there reads says so.
+  const unread = unreadOnSession(key);
+  k.reply?.(unread && !change.held ? `${said}; no line of a session reads it: ${unread}` : said);
   return change.now;
 }

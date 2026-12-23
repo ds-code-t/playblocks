@@ -14,7 +14,13 @@ import {
 } from '../data/index.ts';
 import { PACKS, readInclude } from '../element-types/index.ts';
 import { editDistance, PbError, type Reach } from '../registry/index.ts';
-import { type LiveTarget, recordEvent, useKeepDeep, useLiveTarget } from '../records/index.ts';
+import {
+  effectiveSignals,
+  type LiveTarget,
+  recordEvent,
+  useKeepDeep,
+  useLiveTarget,
+} from '../records/index.ts';
 import { refreshReserved, registerSource, settling, useMaskShort } from '../template/index.ts';
 import {
   aboveTests,
@@ -39,6 +45,7 @@ import {
   fillSettings,
   inForceAt,
   joinSettings,
+  nobody,
   overlaps,
   pieceOf,
   piecesOf,
@@ -350,6 +357,15 @@ export function setSettings(scope: Scope, patch: SettingsPatch, where = blockNam
   putOnScope(scope, filled, by);
 }
 
+/**
+ * The settings of a live session's own block, in place of those it had. A line's change since stands where
+ * these do not set it again.
+ */
+export function replaceSettings(scope: Scope, patch: SettingsPatch, where: string): void {
+  checkSettings(patch, where, FROM_OUTSIDE);
+  change(scope, ({ lines }) => withPatch(marksOf({}, lines, {}), patch));
+}
+
 /** Put whenever rows on a scope: its hooks and triggers (the rows of a whenever block), checked by the grammar. */
 export function setRows(scope: Scope, rows: { hooks?: HooksPatch; triggers?: Triggers }): void {
   putOnScope(scope, rows as SettingsPatch);
@@ -388,9 +404,10 @@ function withPatch(
   by: Record<string, string> = {},
 ): Marks {
   // A pin holds on its own block too, from the call that sets it.
-  const { hooks, ...rest } = unheld(patch, (had as Settings).pin ?? []);
+  const held = (had as Settings).pin ?? [];
+  const { hooks, ...rest } = unheld(patch, held);
   const given = { ...gave };
-  for (const [path] of Object.entries(rest).flatMap(([k, v]) => piecesOf(k, v)))
+  for (const path of paths(rest))
     for (const g of Object.keys(given)) if (g === path || g.startsWith(`${path}.`)) delete given[g];
   for (const [path, text] of Object.entries(by)) if (path.split('.')[0]! in rest) given[path] = text;
   const merged = joinSettings({ ...(had as Settings) } as Settings, rest, false) as SettingsPatch;
@@ -408,10 +425,16 @@ function withPatch(
   }
   if (Object.keys(hp).length) merged.hooks = hp;
   else delete merged.hooks;
-  // What the block sets again is the block's from here on.
-  const again = Object.entries(rest).flatMap(([k, v]) => piecesOf(k, v).map(([path]) => path));
+  // What the block sets again is the block's from here on, a named profile it switches on being how it sets it.
+  const again = Object.keys(lines.from).length
+    ? blockLayers(rest, process.cwd()).flatMap((p) => paths(unheld(p, held)))
+    : [];
   return marksOf(merged, withoutPieces(lines, again), given);
 }
+
+/** The pieces a patch sets, by their paths. */
+const paths = (p: SettingsPatch): string[] =>
+  Object.entries(p).flatMap(([k, v]) => piecesOf(k, v).map(([path]) => path));
 
 /**
  * A block's own profile: an unnamed profile (a map of settings) or a named one switched on (its
@@ -450,6 +473,14 @@ function blockProfile(p: string | Record<string, unknown>, where: string): Setti
         `${where}: the signal "${n}" is defined in a profile (its profile.ts); a block only switches one off ('off')`,
       );
   return p as SettingsPatch;
+}
+
+/** A block, or a line, switches off a signal there is where it stands: PlayBlocks' own, or a profile's in force. */
+function refuseUnknownSignals(names: string[], scope: Scope, where: string): void {
+  if (!names.length) return;
+  const there = Object.keys({ ...effectiveSignals(), ...currentSettings(scope).signals });
+  for (const name of names)
+    if (!there.includes(name)) throw nobody('signal', name, `signals.${name}`, where, there);
 }
 
 /** One setting as a block's start or a line changed it: what it was and is, a definition or a map as it is written. */
@@ -494,7 +525,9 @@ export function onBlockProfile(fn: ProfileListener): void {
 function useProfile(scope: Scope, p: string | Record<string, unknown>): void {
   const where = blockName(scope);
   const before = joinedFor(scope);
-  setSettings(scope, blockProfile(p, where), where);
+  const own = blockProfile(p, where);
+  refuseUnknownSignals(Object.keys(own.signals ?? {}), scope, where);
+  setSettings(scope, own, where);
   // A named profile's own settings are filled here too, where it is switched on.
   if (typeof p === 'string') filledOrStop(scope);
   const what = changed(before, joinedFor(scope));
@@ -608,6 +641,33 @@ function namedProfileSettings(root: string, name: string): SettingsPatch {
   return checkSettings(settings, rel);
 }
 
+/** What one level of a named profile sets, its locale under its own settings. */
+const levelPatches = (root: string, level: string): (SettingsPatch | undefined)[] => [
+  namedProfileLocale(root, level),
+  namedProfileSettings(root, level),
+];
+
+/**
+ * What a block that sets `own` sets, layer by layer: each level of the named profile it switches on, but for
+ * those on already around it (`on`, by the profiles' names), then its own settings.
+ */
+export function blockLayers(
+  own: SettingsPatch | undefined,
+  root: string,
+  on: readonly (string | undefined)[] = [],
+): SettingsPatch[] {
+  if (!own) return [];
+  const had = on.flatMap((n) => (n ? namedLevels(root, n) : []));
+  const levels = typeof own.profile === 'string' ? namedLevels(root, own.profile) : [];
+  return [...levels.filter((n) => !had.includes(n)).flatMap((n) => levelPatches(root, n)), own].filter(
+    (p) => p !== undefined,
+  );
+}
+
+/** What stands above every block of a test: what the project and the run set, where each came from, and their profiles. */
+export type RunLayers = Pick<Joined, 'settings' | 'sources' | 'profiles'>;
+export const runLayers = (root: string): RunLayers => heard(joinLayers(undefined, root));
+
 /**
  * Where each value came from: default, the master block (its header, or its body), the
  * environment (the PLAYBLOCKS_ variable), the Workbench (your own choices), or the scope (test,
@@ -665,6 +725,8 @@ interface Joined {
   settings: Settings;
   sources: Record<string, string>;
   problems: Problem[];
+  /** The named profiles in force, each level by its name. */
+  profiles: string[];
   /**
    * Until when it holds while no layer changes: a file filled outside every test is filled again after
    * a second, since what it read may have changed, and one filled in part, before its test starts, at once.
@@ -907,7 +969,15 @@ function joinLayers(
     ...names.map((name) => ({ ...profileFile(root, name), name })),
   ].map((f) => ({ ...f, header: headerOf(f) }));
   // Shared by every read until a layer changes: nothing writes into it.
-  return { settings: Object.freeze(s), sources: Object.freeze(sources), problems, until, ...from, files };
+  return {
+    settings: Object.freeze(s),
+    sources: Object.freeze(sources),
+    problems,
+    profiles: names,
+    until,
+    ...from,
+    files,
+  };
 }
 
 /**
@@ -1086,6 +1156,7 @@ export function setByLine(
 ): LineChange {
   return byALine(scope, key, 'set', (lines, piece) => {
     const patch = settingFrom(piece, given, written, from);
+    refuseUnknownSignals(Object.keys(patch.signals ?? {}), scope, from);
     const kept = withoutPieces(lines, [piece]);
     return { patch: joinSettings(kept.patch, patch, false), from: { ...kept.from, [piece]: from } };
   });

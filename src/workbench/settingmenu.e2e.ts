@@ -39,8 +39,37 @@ test('settings', async () => {
 });
 `;
 
-async function open(t: TestContext): Promise<{ dir: string; page: Page }> {
-  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': SPEC });
+/** Settings held, given by a profile, changed further down a loop, and in one of two branches. */
+const PLACES = `import { log, pb, test } from 'playblocks';
+
+test('places', async () => {
+  await pb('in the "Orders" Section:', { profile: { waitTime: 7000, pin: 'waitTime' } }, async () => {
+    await pb('set the "waitTime" setting to 8000');
+    await pb('click the "Next" Button');
+  });
+  await log('using the "Slow" Profile', async () => {
+    await pb('click the "Next" Button');
+    await pb('set the "waitTime" setting to 5');
+  }, { type: 'container', profile: 'Slow' });
+  for (const plan of ['gold', 'red']) {
+    await pb('click the "Next" Button');
+    await pb('set the "waitTime" setting to 60');
+  }
+  if (plan) {
+    await pb('set the "waitTime" setting to 70');
+  } else {
+    await pb('click the "Next" Button');
+  }
+});
+`;
+const SLOW = "import { profile } from 'playblocks';\n\nexport default profile({ waitTime: 1900 });\n";
+
+async function open(t: TestContext, spec = SPEC): Promise<{ dir: string; page: Page }> {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'p.spec.ts': spec,
+    'profiles/Slow/profile.ts': SLOW,
+  });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
   const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
@@ -145,52 +174,75 @@ test('a setting is picked from a menu of those a line may set, and its value fro
   assert.equal((await lines(page))[2], "ensure the 'phrasePause' setting is 50");
 });
 
-test('a line that sets a setting says until when, and the panel of a step below shows its value', async (t) => {
-  const { dir, page } = await open(t);
-  const hints = () =>
-    page.evaluate(() =>
-      (window as any).pbWorkspace
-        .getAllBlocks(true)
-        .filter((b: any) => b.type === 'pb_line')
-        .map((b: any) =>
-          (b.hints_ ?? []).filter((h: any) => h.id === 'setting-from-here').map((h: any) => h.message),
-        ),
-    );
+/** The hints on the lines that set a setting, line by line. */
+const hints = (page: Page): Promise<string[][]> =>
+  page.evaluate(() =>
+    (window as any).pbWorkspace
+      .getAllBlocks(true)
+      .filter((b: any) => b.type === 'pb_line')
+      .map((b: any) =>
+        (b.hints_ ?? []).filter((h: any) => h.id === 'setting-from-here').map((h: any) => h.message),
+      ),
+  );
+/** What the panel of a line's block shows of two settings while the block sets neither. */
+async function panel(page: Page, line: number): Promise<(string | null)[]> {
+  await page.evaluate((k) => {
+    const all = (window as any).pbWorkspace.getAllBlocks(true).filter((b: any) => b.type === 'pb_line');
+    (window as any).pbEditSettings(all[k]);
+  }, line);
+  await page.waitForSelector('#settings-dialog[open]');
+  const row = (k: string) => page.getAttribute(`#settings-dialog [data-setting="${k}"]`, 'placeholder');
+  return [await row('waitTime'), await row('stepPause')];
+}
+async function close(page: Page): Promise<void> {
+  await page.click('#settings-dialog button[value="cancel"]');
+  await page.waitForFunction(() => !document.querySelector('#settings-dialog')!.hasAttribute('open'));
+}
+
+test('the panel and the hint know a pin, a named profile, the pass before and the other branch', async (t) => {
+  const { page } = await open(t, PLACES);
   await page.waitForFunction(() =>
     (window as any).pbWorkspace.getAllBlocks(false).some((b: any) => b.hints_?.length),
   );
-  const said: string[][] = await hints();
+  const said = await hints(page);
+  assert.deepEqual(said[1], ['waitTime stays as it is: the block "in the "Orders" Section:" pins it.']);
+  assert.match(said[4]![0]!, /^From here on waitTime is 5, to the end of the block around it\./);
+  const shown: (string | null)[] = [];
+  for (const line of [2, 3, 5, 8]) {
+    shown.push((await panel(page, line))[0]!);
+    await close(page);
+  }
+  assert.deepEqual(shown, [
+    '7000 (this step)',
+    '1900 (the profile "Slow")',
+    'unset; may be set to 60 by the line "set the "waitTime" setting to 60"',
+    'unset; may be set to 60 by the line "set the "waitTime" setting to 60"',
+  ]);
+});
+
+test('a line that sets a setting says until when, and the panel of a step below shows its value', async (t) => {
+  const { dir, page } = await open(t);
+  await page.waitForFunction(() =>
+    (window as any).pbWorkspace.getAllBlocks(false).some((b: any) => b.hints_?.length),
+  );
+  const said = await hints(page);
   assert.deepEqual(
     said.map((x) => x.length),
     [1, 1, 0, 0, 0, 0, 1, 0, 0],
   );
   assert.match(said[6]![0]!, /to the end of the block "in the "Orders" Section:"/);
   assert.match(said[0]?.[0], /^From here on waitTime is 10 seconds, to the end of the test\./);
-  /** What the panel of a line's block shows of two settings while the block sets neither. */
-  const panel = async (line: number) => {
-    await page.evaluate((k) => {
-      const all = (window as any).pbWorkspace.getAllBlocks(true).filter((b: any) => b.type === 'pb_line');
-      (window as any).pbEditSettings(all[k]);
-    }, line);
-    await page.waitForSelector('#settings-dialog[open]');
-    const row = (k: string) => page.getAttribute(`#settings-dialog [data-setting="${k}"]`, 'placeholder');
-    return [await row('waitTime'), await row('stepPause')];
-  };
-  const close = async () => {
-    await page.click('#settings-dialog button[value="cancel"]');
-    await page.waitForFunction(() => !document.querySelector('#settings-dialog')!.hasAttribute('open'));
-  };
   // After the loop its line may have run. A line inside a block that sets the setting itself counts there alone.
   for (const after of [5, 8]) {
     assert.equal(
-      (await panel(after))[0],
+      (await panel(page, after))[0],
       '10 seconds (the line "set the "waitTime" setting to "10 seconds""); may be cleared by the line "clear the "waitTime" setting"',
     );
-    await close();
+    await close(page);
   }
-  assert.equal((await panel(7))[0], '8000 (the line "set the "waitTime" setting to 8000")');
-  await close();
-  assert.deepEqual(await panel(3), [
+  assert.equal((await panel(page, 7))[0], '8000 (the line "set the "waitTime" setting to 8000")');
+  await close(page);
+  assert.deepEqual(await panel(page, 3), [
     '10 seconds (the line "set the "waitTime" setting to "10 seconds"")',
     '0 (default); may be set to 40 by the line "if "{{plan}}" is "gold", set the "stepPause" setting to 40"',
   ]);

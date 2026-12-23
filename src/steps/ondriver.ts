@@ -6,15 +6,17 @@ import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { type Driver, resolveKeys } from '../driver/index.ts';
 import type { BrowserDriver } from '../driver-browser/index.ts';
-import { later, PbError } from '../registry/index.ts';
+import { later, mayRun, PbError } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { type Operand, textOf } from '../lexicon/index.ts';
-import { currentSettings } from '../settings/index.ts';
+import { currentSettings, reachOf, runReachOf, setSettings, type SettingsPatch } from '../settings/index.ts';
 import { applyOverrides, type Query, query, type SNode, Snapshot } from '../snapshot/index.ts';
 import { recordEvent, unfilledDetail } from '../records/index.ts';
 import { currentScope, data, EndSignal, maskError, runInScope, type Scope } from '../data/index.ts';
 import { maskText, maskValue } from '../template/index.ts';
+import { betweenPhrases } from './between.ts';
 import { stillLooks, withThresholds } from './capture.ts';
+import { canvasTextOn, recordCanvasText } from './canvastext.ts';
 import { chooseIn } from './choose.ts';
 import { contextsOf } from './contexts.ts';
 import { driverSurface } from './driveradapter.ts';
@@ -23,6 +25,7 @@ import {
   type DriverHost,
   type DriverState,
   type Finder,
+  type FinderOptions,
   finder,
   itIn,
   noIt,
@@ -65,6 +68,7 @@ import {
 } from './grammar.ts';
 import { givesName, workOutGiven } from './givenline.ts';
 import { pathOf } from './input.ts';
+import { browserNeeds } from './levels.ts';
 import { isMany } from './tally.ts';
 import { firstShown, type ListPlace, overList, waitForThings, waitShown } from './lists.ts';
 import {
@@ -111,6 +115,7 @@ import { needDefinitions, warnIfDistrusted } from './profiles.ts';
 import { maskLine, maskUnread } from './readas.ts';
 import { outsideOf } from './outside.ts';
 import { copyOf } from './seen.ts';
+import { refuseOutOfView, staysStill, withoutScroll } from './still.ts';
 import { readStep, slotKit } from './slots.ts';
 import { inItsTime, lengthSaid, refuseUnsaved, waitForValue } from './valuewait.ts';
 import './input.ts';
@@ -135,10 +140,10 @@ interface DriverRunOptions {
   mode?: 'human' | 'full';
   /** ms for waits and checks; none: the setting waitTime, 5000 where nothing sets it. */
   timeout?: number;
-  /** ms a dialog phrase waits for a desktop dialog (the dialogWait setting; 3000). */
-  dialogWait?: number;
   /** The scope that runs the line: its saves go there and its references are read from there (the one in force when not given). */
   scope?: Scope;
+  /** Settings for this line alone, under what is in force where it runs. */
+  settings?: SettingsPatch;
   /** Hears what the line let pass: a soft failure, a step tried that did not work, a reference with no value. */
   noted?: (message: string) => void;
   /** Hears each phrase of the line that ran, in turn. */
@@ -152,6 +157,8 @@ interface DriverRunOptions {
   stood?: ReadonlyMap<string, HeldNode>;
   /** The evaluator of another browser or app of the test, which a session has none of; undefined where the line is there. */
   elsewhere?: (at: readonly object[]) => ReturnType<LookElsewhere> | undefined;
+  /** Told of what a person sees nothing of and full mode finds (`FinderOptions.unseen`). */
+  unseen?: FinderOptions['unseen'];
   /** What a run is passed that is in another browser or app of the test; undefined where it is here. */
   handed?: (from: StepAction) => Promise<unknown> | undefined;
 }
@@ -277,14 +284,21 @@ export async function runOnDriver(
   opts: DriverRunOptions = {},
 ): Promise<{ done: string[]; saved: Record<string, string> }> {
   const scope = opts.scope ?? currentScope();
-  // A line may read what the project defines before anything is looked for on the page.
-  needDefinitions(h.cwd);
+  /** The line's own settings are in force from its reading on: a profile it names says which words there are. */
+  const under = (at: Scope): Scope => {
+    if (opts.settings) setSettings(at, opts.settings, 'the call');
+    return at;
+  };
   return runInScope(scope, async () => {
     try {
-      const plan = typeof sentence === 'string' ? masked(sentence) : { actions: sentence };
+      const plan = runInScope(opts.settings ? under(scope.child('step', 'the call')) : scope, () => {
+        // A line may read what the project defines before anything is looked for on the page.
+        needDefinitions(h.cwd);
+        return typeof sentence === 'string' ? masked(sentence) : { actions: sentence };
+      });
       if ('reading' in plan) numberPhrases(plan);
       // What it saves to the step ends with it, as in a test. What it names stays for the lines after it.
-      const line = lineOnSession(scope, typeof sentence === 'string' ? maskText(sentence) : 'a line');
+      const line = under(lineOnSession(scope, typeof sentence === 'string' ? maskText(sentence) : 'a line'));
       return await runInScope(line, async () => {
         const run = onDriver(h, { ...opts, scope });
         const all = () => runPlan(plan.actions, run.side, opts.state ?? {});
@@ -365,8 +379,21 @@ function onDriver(
   const places = { line: currentScope(), group: opts.scope ?? currentScope() };
   const slots = slotKit(places, (how, unfilled) => tell(`unfilled: ${unfilledDetail(how, unfilled)}`));
   const T = opts.kit?.text ?? slots.text;
-  const find = finder(h, { mode, timeout, state: () => st, fill: T });
-  const { words, matchAll, target, each } = find;
+  /** The phrase in progress. */
+  let doing: StepAction | undefined;
+  const find = finder(h, {
+    mode,
+    timeout,
+    state: () => st,
+    fill: T,
+    reveal: () => (doing && staysStill(doing) ? withoutScroll() : currentSettings().reveal),
+    ...(opts.unseen ? { unseen: opts.unseen } : {}),
+  });
+  const { words, matchAll, target } = find;
+  const each: Finder['each'] = async (a, thing, visit) => {
+    if (staysStill(a)) refuseOutOfView(a, await find.now(a, thing), h);
+    return find.each(a, thing, visit);
+  };
   const surface = surfaceOn(
     h,
     {
@@ -600,9 +627,17 @@ function onDriver(
   }
   /** One phrase of a line: done, said to be, and what it gave kept as `it`. */
   const phrase = async (a: StepAction): Promise<unknown> => {
-    // On a live session a user a line names acts from there on, as in a test, or is refused; and so is one the
-    // project's settings name.
-    if (!opts.kit) a.actor ? actAs(T(a.actor), places.group) : needActing();
+    doing = a;
+    if (!opts.kit) {
+      // On a live session a user a line names acts from there on, as in a test, or is refused; and so is one the
+      // project's settings name.
+      a.actor ? actAs(T(a.actor), places.group) : needActing();
+      // A line means there what it means in a test, so it goes as far as a test's steps may; in full mode the
+      // call goes as far as an agent may.
+      if (h.page && mode === 'human') mayRun(`"${said(a)}"`, browserNeeds(a), reachOf('steps'));
+      // The notes of text drawn on a canvas are the session's own, from its start or from here on.
+      if (canvasTextOn()) await recordCanvasText(h.page, runReachOf('agents', h.cwd));
+    }
     // Named under the hood: allowed in human mode, and noted in the run log.
     const hood = mode === 'human' ? underTheHood(a) : undefined;
     if (hood) {
@@ -615,6 +650,7 @@ function onDriver(
         st.gave = { ...(isCheck(a) ? { value: false, check: true } : { value: undefined }), by: a };
       throw e;
     });
+    if (a.setting !== undefined) await h.settingChanged?.();
     // A check that holds gives true, as in a test.
     const it = gave === undefined && isCheck(a) ? true : gave;
     // The elements a phrase gave that is on none of its own are the thing `it` is, as they are its value.
@@ -635,6 +671,8 @@ function onDriver(
     if (a.level !== undefined) done.push(`log: ${maskText(logged)}`);
     else if (a.word === 'return')
       done.push(`return: ${maskText(it === undefined ? 'nothing' : textOf(maskValue(it)))}`);
+    else if (a.word === 'get' && replied === undefined)
+      done.push(`get: ${maskText(it === undefined ? 'nothing' : textOf(maskValue(it)))}`);
     else done.push(a.define ? 'given' : replied === undefined ? a.word : `${a.word}: ${replied}`);
     replied = undefined;
     opts.ran?.({ nth: nthOf(a) });
@@ -795,8 +833,10 @@ function onDriver(
         },
       };
     },
-    async after(a, _next, c) {
+    async after(a, next, c) {
       if (a.nameAs) await name(a, c);
+      // In a test the page's loop does it.
+      if (!opts.kit) await betweenPhrases(a, next, h.page);
     },
   };
   const name = async (a: StepAction, c: DriverState): Promise<void> => {
@@ -1051,7 +1091,8 @@ function onDriver(
    */
   async function answerDialog(action: 'accept' | 'dismiss', typed: string | undefined): Promise<boolean> {
     // As long as the setting says, and no longer than the step's own time where it gives one.
-    const end = Date.now() + Math.min(opts.dialogWait ?? 3000, opts.timeout ?? Number.POSITIVE_INFINITY);
+    const wait = currentSettings().dialogWait;
+    const end = Date.now() + Math.min(wait, opts.timeout ?? Number.POSITIVE_INFINITY);
     for (;;) {
       if (query(await h.snap(), 'Dialog', { mode }).length) {
         if (typed !== undefined) await surface.input(undefined, { text: typed, how: 'type' });

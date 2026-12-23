@@ -43,7 +43,10 @@ test('score only keeps no picture but keeps the score and the hash; scoring off 
   const dir = tempDir(t, 'pb-shots-');
   const a = pic(dir, 'a.png');
   const b = pic(dir, 'b.png', (x) => (x < 64 ? 0 : 255));
-  const only = processShots(dir, [{ file: a }, { file: b }], { ...VISUAL_DEFAULTS, keepPictures: false });
+  const only = processShots(dir, [
+    { file: a, keep: false },
+    { file: b, keep: false },
+  ]);
   assert.equal(only.rows[1]!.img, '');
   assert.ok(only.rows[1]!.chg > 0.4);
   assert.ok(only.rows[1]!.dhash);
@@ -51,6 +54,28 @@ test('score only keeps no picture but keeps the score and the hash; scoring off 
   const off = processShots(dir, [{ file: a }, { file: b }], { ...VISUAL_DEFAULTS, score: false });
   assert.equal(off.rows[1]!.unscored, true);
   assert.ok(off.rows[1]!.img);
+});
+
+test('a picture that repeats one nobody kept is kept itself, and never told as an older one', (t) => {
+  const dir = tempDir(t, 'pb-shots-');
+  const old = pic(dir, 'old.png', () => 90);
+  const [a, b, c] = ['a.png', 'b.png', 'c.png'].map((name) => pic(dir, name));
+  const { rows } = processShots(dir, [
+    { file: old },
+    { file: a!, keep: false },
+    { file: b!, keep: false },
+    { file: c! },
+  ]);
+  assert.deepEqual(
+    rows.map((r) => [!!r.img, !!r.same]),
+    [
+      [true, false],
+      [false, false],
+      [false, true],
+      [true, true],
+    ],
+  );
+  assert.notEqual(rows[3]!.img, rows[0]!.img);
 });
 
 test('colour fingerprints: the same theme on another screen is close, another theme is not', (t) => {

@@ -162,7 +162,7 @@ import { inScreen, screenElement } from './screen.ts';
 import { newMoment, pageFrame } from './capture.ts';
 import { pageSurface } from './pageadapter.ts';
 import { outsideOf } from './outside.ts';
-import { copyOf, inWindow } from './seen.ts';
+import { copyOf } from './seen.ts';
 import { type DoKit, doerOf, type TestSide, wayLines } from './doers.ts';
 import './checks.ts';
 import './outcomeverbs.ts';
@@ -318,6 +318,7 @@ import {
   isValue,
 } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
+import { betweenPhrases } from './between.ts';
 import { contextsOf } from './contexts.ts';
 import {
   askingOn,
@@ -327,6 +328,7 @@ import {
   lexPhrase,
   type LexPlace,
   type PageNode,
+  readsValue,
   stepEvaluator,
   truthHere,
 } from './lexrun.ts';
@@ -382,8 +384,9 @@ import {
   typeOfNamed,
 } from './named.ts';
 import { nameElement } from './naming.ts';
+import { operates, refuseOutOfView, staysStill, withoutScroll } from './still.ts';
+import { isMany, needsOne } from './tally.ts';
 import { eachOfThem, itRemoved, type Stands } from './them.ts';
-import { isMany } from './tally.ts';
 
 import {
   type StepMode,
@@ -777,7 +780,7 @@ export async function itemsOf(
 ): Promise<Items> {
   if (Array.isArray(what)) return { items: what };
   profileHere();
-  return withWorkedOut(what, () => itemsNow(what, ctxIn));
+  return withWorkedOut(what, () => itemsNow(what, ctxIn && listedIn(ctxIn)));
 }
 
 async function itemsNow(what: string | LexOperand | Description, ctxIn?: RunCtx): Promise<Items> {
@@ -924,7 +927,7 @@ async function forEachItem(
   let got = await itemsOf(what, ctx);
   // "every" needs one: the first is waited for, as a step waits for its thing.
   const end = Date.now() + (ctx?.timeout ?? currentSettings().waitTime ?? 5000);
-  const needed = o.need === 'every' && (currentSettings().emptyEvery ?? 'fail') === 'fail';
+  const needed = o.need === 'every' && needsOne();
   while (needed && (got.at || got.live) && !got.items.length && Date.now() < end) {
     await sleep(200);
     got = await itemsOf(what, ctx);
@@ -1013,6 +1016,8 @@ interface RunCtx {
   gave?: Gave;
   /** What comes to the pages the line works, where a phrase of it waits for some of that. */
   arrivals?: LineArrivals;
+  /** What the phrase in progress looked for that a person sees nothing of and full mode finds (`humanMode: 'fallback'`). */
+  unseen?: Set<string>;
 }
 
 /**
@@ -1121,10 +1126,15 @@ async function finderFor<T extends Target>(
         openedNow.push(said);
       },
       fill: text,
+      ...notesUnseen(ctx),
     }),
     t,
   };
 }
+
+/** What a finder tells a phrase that may go on in full mode: what is there, and a person sees nothing of. */
+const notesUnseen = ({ unseen }: RunCtx) =>
+  unseen && { unseen: (what: string, is: boolean) => void (is ? unseen.add(what) : unseen.delete(what)) };
 
 /** The element a name stands for, on the page in focus: itself, or what its description finds where it was looked for. */
 const namedOnPage = (ref: NamedTarget, ctx: RunCtx, { wait, alone }: FindingNamed = {}): Promise<Locator> =>
@@ -1976,8 +1986,8 @@ const inAppOptions = (app: App, ctx: RunCtx, state: DriverState) => ({
     return from.there || from.inApp || (home && !atHome(home, ctx)) ? runAction(from, ctx) : undefined;
   },
   mode: ctx.mode,
+  ...notesUnseen(ctx),
   timeout: timeOf(ctx),
-  dialogWait: currentSettings().dialogWait,
   kit: testKit(ctx, app.key),
   state,
 });
@@ -2210,7 +2220,7 @@ async function runPhraseCounted(
   const kit = phraseKit(a, ctx);
   // The level the phrase runs at (the setting in force for steps) and the level it needs.
   const level = phraseLevel(a, ctx);
-  const off = signalsOff();
+  let off = signalsOff();
   await runHooks('beforePhrase', hookInfo({}), kit);
   ctx.acted = undefined;
   const softBefore = outcome().softs.length;
@@ -2218,6 +2228,8 @@ async function runPhraseCounted(
   try {
     mayRun(`"${phraseText(a)}"`, level.needs, level.reach);
     r = await run();
+    // What a line switches off is off for the work it brings too.
+    if (a.setting !== undefined) off = signalsOff();
     // After a step on an element, its keys are taken again where it is now, while the phrase ends.
     if (ctx.acted && isHeld(ctx.acted)) {
       const to = (a as { to?: Target }).to;
@@ -2541,7 +2553,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     const look = quickLook(cond, ctx);
     placesStay(ctx.at);
     try {
-      await runAction({ ...cond, word: word('ensure'), ifItFails: undefined, asked: true }, look);
+      await inModeInForce({ ...cond, word: word('ensure'), ifItFails: undefined, asked: true }, look);
     } catch (e) {
       if (doesNotHold(cond, e)) return false;
       throw withItsWhy(e as Error);
@@ -2555,7 +2567,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     withWorkedOut(a, () =>
       truthHere(
         a,
-        askingOn(a, gaveHere(ctx), () => lexOn(a, ctx)),
+        askingOn(a, gaveHere(ctx), () => lexOn(a, listedIn(ctx))),
       ),
     ).catch((e) => {
       throw withItsWhy(e);
@@ -2564,7 +2576,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     a.there
       ? inItsPlace(a, ctx, (own, there) => PAGE_SIDE.attempt(own, there, quick))
       : waiting(a, ctx, () =>
-          runPhrase(a, ctx, () => inItsTime(a, (x) => runAction(x, quick ? quickLook(x, ctx) : ctx))),
+          runPhrase(a, ctx, () => inItsTime(a, (x) => inModeInForce(x, quick ? quickLook(x, ctx) : ctx))),
         ),
   throwing,
   soft: (err) => softFail(err),
@@ -2720,7 +2732,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   },
   async after(a, next, ctx) {
     if (a.nameAs && !a.there) await nameHere(a, ctx);
-    await betweenPhrases(a, next, ctx);
+    await betweenPhrases(a, next, ctx.page);
   },
   stop: stopIfTold,
 };
@@ -2842,12 +2854,18 @@ function rowsOf(
 async function addWhenever(
   row: WheneverRow,
   sentence: string,
+  opts: PbOptions,
   then?: (result: unknown) => unknown | Promise<unknown>,
 ): Promise<unknown> {
   recordEvent({ type: 'whenever', sentence, on: row.on });
   const here = data.scope;
   const above = pendingWhenever.get(here) ?? [];
   if (!then) {
+    if (opts.profile)
+      throw new PbError('E_INPUT', `a whenever line with no steps under it holds no settings: ${sentence}`, {
+        possibleCause:
+          'this may be because they are meant for the steps it watches: nest those under it, or set them on the block around it',
+      });
     setRows(here, rowsOf(row, pendingFused.get(here)));
     pendingWhenever.set(here, [...above, row]);
     return undefined;
@@ -2858,9 +2876,14 @@ async function addWhenever(
     above.map((a) => a.name),
   );
   const n = above.length + 1;
-  const names = takeFused();
-  const watched = async () => {
+  const { name, id, tags, kind, box, table } = opts;
+  // The given lines above it are the block's, as they are any other step's.
+  const defines = { ...takeFused(), ...opts.defines };
+  const inside = async () => {
     const block = data.scope;
+    if (opts.profile) await startProfile(block, opts.profile);
+    if (table) useTable(table, block);
+    for (const [k, v] of Object.entries(opts.with ?? {})) block.set(k, v);
     const all = [...above, row].map((x) => rowsOf(x));
     for (const a of all) setRows(block, a);
     const placed = all.flatMap((a) =>
@@ -2885,7 +2908,7 @@ async function addWhenever(
       unwatchStep(block);
     }
   };
-  return step(`whenever: ${n} trigger${n === 1 ? '' : 's'}`, watched, names ? { defines: names } : {});
+  return step(`whenever: ${n} trigger${n === 1 ? '' : 's'}`, inside, { name, id, tags, kind, box, defines });
 }
 
 /** The given lines waiting for the next ordinary step in the current scope, taken once. */
@@ -3049,13 +3072,7 @@ function lexOn(a: StepAction, ctx: RunCtx): LexPlace {
   };
 }
 
-/**
- * Human mode as a setting. It covers everything that
- * touches the screen: finding, checking and acting on elements. "human, strict" (the default):
- * a step that cannot see its element fails. "human with fallback": that step runs in full mode
- * instead, with a warning in the log. "full": full mode throughout. A project's playblocksMode or
- * a step's own mode still decides when given.
- */
+/** A phrase, in the mode in force for it, with what it names under the hood noted. */
 async function inHumanMode(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // Named under the hood: allowed in human mode, and noted in the run log.
   const hood = ctx.mode === 'human' ? underTheHood(a) : undefined;
@@ -3064,43 +3081,48 @@ async function inHumanMode(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // Leaning on an attribute the profile marks untrustworthy is a warning, in any mode.
   const named = hood ?? underTheHood(a);
   if (named) warnIfDistrusted(named);
+  return inModeInForce(a, ctx);
+}
+
+/**
+ * Human mode as a setting. It covers everything that touches the screen: finding, checking, reading and
+ * acting on elements. `strict` (the default): a step that cannot see its element fails. `fallback`: full mode
+ * takes a phrase that looks for what a person sees nothing of, with a warning in the log; whatever else a
+ * person could not do stays undone. `full`: full mode throughout. A project's playblocksMode or a step's own
+ * mode still decides when given.
+ */
+async function inModeInForce(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const how = currentSettings().humanMode;
-  if (ctx.mode === 'full' || how === 'strict' || (!actsOnElement(a) && !isCheck(a))) return runAction(a, ctx);
-  if (how === 'full') {
-    ctx.mode = 'full';
-    try {
-      return await runAction(a, ctx);
-    } finally {
-      ctx.mode = 'human';
-    }
-  }
-  // Fallback: a person could not see or reach it; full mode can.
+  if (ctx.mode === 'full' || how === 'strict' || !looksFor(a)) return runAction(a, ctx);
+  if (how === 'full') return inFullMode(a, ctx);
+  const unseen = new Set<string>();
+  const around = ctx.unseen;
+  ctx.unseen = unseen;
   try {
     return await runAction(a, ctx);
   } catch (e) {
-    if (!couldNotSee(e as Error)) throw e;
-    ctx.mode = 'full';
-    try {
-      const r = await runAction(a, ctx);
-      const why = (e as Error).message.split('\n')[0];
-      recordEvent({ type: 'humanFallback', phrase: phraseText(a), reason: why });
-      recordEvent({
-        type: 'log',
-        level: 'warn',
-        msg: `full mode: a person could not do "${phraseText(a)}" (${why})`,
-      });
-      return r;
-    } finally {
-      ctx.mode = 'human';
-    }
+    if (!unseen.size) throw e;
+    const r = await inFullMode(a, ctx);
+    const why = (e as Error).message.split('\n')[0];
+    recordEvent({ type: 'humanFallback', phrase: phraseText(a), reason: why });
+    recordEvent({
+      type: 'log',
+      level: 'warn',
+      msg: `full mode: a person could not do "${phraseText(a)}" (${why})`,
+    });
+    return r;
+  } finally {
+    ctx.unseen = around;
   }
 }
 
-/** An error that says a person could not see or reach the element (not a wrong value). */
-function couldNotSee(e: Error): boolean {
-  return /not found|not visible|hidden|not.*reach|covered|intercepts pointer events|outside of the viewport|element is not|resolved to 0 elements|waiting for .* to be visible/i.test(
-    e.message,
-  );
+async function inFullMode(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  ctx.mode = 'full';
+  try {
+    return await runAction(a, ctx);
+  } finally {
+    ctx.mode = 'human';
+  }
 }
 
 /** The refusal of a past check of what is kept under a name and is no element of the page. */
@@ -3122,6 +3144,14 @@ async function keptThings(a: StepAction, ctx: RunCtx): Promise<Map<string, HeldN
   }
   return held;
 }
+
+/** Where things are only listed or asked for a value, nothing falls back: the same place, in full mode under `full`. */
+const listedIn = (ctx: RunCtx): RunCtx =>
+  ctx.mode === 'human' && currentSettings().humanMode === 'full' ? { ...ctx, mode: 'full' } : ctx;
+
+/** Whether a phrase looks for things of the page or the app: to act on them, check or read them, or to go on in them. */
+const looksFor = (a: StepAction): boolean =>
+  actsOnElement(a) || isCheck(a) || readsValue(a) || (!!a.target && a.word === word('in'));
 
 /** What a past check is about: `it` and an element kept under a name are that element, held. */
 async function pastThing(a: StepAction, ctx: RunCtx): Promise<Target | undefined> {
@@ -3246,43 +3276,6 @@ async function fireTriggers(point: 'phrase' | 'step', a: StepAction, ctx: RunCtx
         runTriggerItem(name, item, phraseKit(a, ctx, page ? () => ({ page }) : here)),
       ),
   });
-}
-
-/**
- * The joiner between two phrases: after a page interaction, the normal
- * joiner leaves a short pause for the page to react and may drop focus (by default after text
- * fields); the chained joiner (;) goes straight on and keeps focus. Both are settings.
- */
-async function betweenPhrases(a: StepAction, next: StepAction | undefined, ctx: RunCtx): Promise<void> {
-  if (!next || !ctx.page || !movesOnPage(a)) return;
-  const st = currentSettings();
-  const rule = next.chained ? st.focus.chained : st.focus.normal;
-  // Dropping focus is a script of PlayBlocks' own in its isolated world: it needs the level isolated.
-  if (rule === 'any' || (rule === 'text' && typesText(a))) {
-    mayRun('dropping focus between phrases (the setting focus)', 'isolated', reachOf('steps'));
-    await dropFocus(ctx.page);
-  }
-  const pause = next.chained ? st.chainedPause : st.phrasePause;
-  if (pause > 0) await new Promise((r) => setTimeout(r, pause));
-}
-
-/** Each page's world for PlayBlocks' own scripts that act (dropping focus). */
-const actWorlds = new WeakMap<Page, Promise<IsolatedWorld | undefined>>();
-
-/** The page's focused element lets go of the focus, from PlayBlocks' isolated world. */
-async function dropFocus(page: Page): Promise<void> {
-  let w = actWorlds.get(page);
-  if (!w) {
-    w = (async () => {
-      const world = new IsolatedWorld(page, { name: 'playblocks-act' });
-      await world.start('');
-      return world;
-    })().catch(() => undefined);
-    actWorlds.set(page, w);
-  }
-  const world = await w;
-  const top = world?.top();
-  if (world && top) await world.evaluate(top, 'document.activeElement?.blur?.()');
 }
 
 /**
@@ -3581,15 +3574,6 @@ async function storePicture(
     // entry points at that one. A captioned one asked for is always attached, and the bell's never
     // stands in for the step's own.
     const after = name.startsWith('after: ');
-    const last = lastShot.get(ti);
-    if (after) lastShot.set(ti, hash);
-    if (after && last === hash) {
-      recordEvent({ type: 'shot', name, tab, img: hash, same: true });
-      rmSync(file, { force: true });
-      return true;
-    }
-    // Score only: a step picture is scored by the reporter on this
-    // machine, then dropped; it is never attached, so no report keeps it.
     let keep = true;
     let score = true;
     try {
@@ -3598,7 +3582,21 @@ async function storePicture(
       score = st.visual.score !== false;
     } catch {}
     const step = /^(after|appeared): /.test(name);
-    if (step && !keep && score) {
+    if (step && !keep && !score) {
+      rmSync(file, { force: true });
+      return true;
+    }
+    const last = lastShot.get(ti);
+    if (after) lastShot.set(ti, { hash, kept: keep });
+    // One that was only scored is on no disk, so where pictures are kept again this one is.
+    if (after && last?.hash === hash && (last.kept || !keep)) {
+      recordEvent({ type: 'shot', name, tab, img: hash, same: true });
+      rmSync(file, { force: true });
+      return true;
+    }
+    // Score only: a step picture is scored by the reporter on this
+    // machine, then dropped; it is never attached, so no report keeps it.
+    if (step && !keep) {
       recordEvent({
         type: 'shot',
         name,
@@ -3609,10 +3607,6 @@ async function storePicture(
         file,
       });
       holdPicture(ti, { ...was, ...inFile(file) });
-      return true;
-    }
-    if (step && !keep) {
-      rmSync(file, { force: true });
       return true;
     }
     recordEvent({
@@ -3630,7 +3624,8 @@ async function storePicture(
     return false;
   }
 }
-const lastShot = new WeakMap<object, string>();
+/** The last step's picture of each test, and whether it was kept. */
+const lastShot = new WeakMap<object, { hash: string; kept: boolean }>();
 
 /**
  * {{key:name}} and {{step:sentence}} run something, which takes time, so they are resolved before
@@ -3850,9 +3845,6 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   }
   return { done: true, value };
 }
-
-/** Does a word work the thing it acts on (the tag `operates`), which an inert one refuses? */
-const operates = (w: string): boolean => carriesTag('verb', w, 'operates');
 
 /** Wait for the element `it` holds; when it never comes back, fail saying it was removed. */
 async function itThere(loc: Locator, a: StepAction, timeout: number): Promise<void> {
@@ -4554,11 +4546,17 @@ async function eachOnPage(
     if (n && found) await nameBefore(a, ctx, { loc, snap: found, node: n });
     await visit(loc);
   };
+  const still = staysStill(a);
+  const inView = async (loc: Locator): Promise<void> => {
+    const now = isHeld(loc) ? await nodeNow(loc) : undefined;
+    if (now) refuseOutOfView(a, [now.node], { last: now.snap });
+  };
   // `it`: the element the step before acted on, held by its identity.
   if ('it' in thing) {
     const { prev } = ctx;
     const all = await itNow(ctx);
     if (all.length > 1) {
+      if (still) for (const x of all) if (!(x instanceof HeldNode)) await inView(x);
       const on: Locator[] = [];
       const look = async () => {};
       await eachOfThem(
@@ -4577,6 +4575,7 @@ async function eachOnPage(
       return;
     }
     if (isHeld(prev!)) await itThere(prev!, a, waitOf(ctx));
+    if (still) await inView(prev!);
     await asAPerson(prev!, (await nodeNow(prev!))?.node);
     ctx.prev = prev;
     return;
@@ -4587,27 +4586,8 @@ async function eachOnPage(
       possibleCause:
         'this may be because "no" is for checks (ensure no Buttons are visible); an action needs something to act on',
     });
-  // Auto-scroll off: working something out of view, or moving the mouse to it, fails, and nothing
-  // scrolls on its own.
-  const still = currentSettings().autoScroll === false && (acts || carriesTag('verb', a.word, 'mouse'));
-  const {
-    find,
-    host,
-    t: own,
-  } = await finderFor(
-    ctx,
-    thing,
-    ctx.mode,
-    still ? () => ({ ...currentSettings().reveal, scroll: false }) : undefined,
-  );
-  if (still && !('it' in thing) && !isMany(d)) {
-    const first = (await find.now(a, own))[0];
-    if (first && !inWindow(host.last!, first))
-      throw new PbError('E_STATE', `${said(a)}: it is out of view, and auto-scroll is off`, {
-        possibleCause:
-          'this may be because the page must be scrolled to it first (scroll to it), or auto-scroll is meant to be on',
-      });
-  }
+  const { find, host, t: own } = await finderFor(ctx, thing, ctx.mode, still ? withoutScroll : undefined);
+  if (still) refuseOutOfView(a, await find.now(a, own), host);
   const them = together(itOn(ctx));
   try {
     await notFoundSaid(a, ctx, () =>
@@ -5000,7 +4980,7 @@ async function lineStep(
     return addFused(plan.actions[0], sentence);
   // A whenever line runs nothing by itself either: it puts its trigger where it is watched.
   if (plan.actions.length === 1 && plan.actions[0].whenever)
-    return addWhenever(plan.actions[0].whenever, sentence, then);
+    return addWhenever(plan.actions[0].whenever, sentence, opts, then);
   // Anything else between whenever lines ends their stack: those above stay on their own.
   pendingWhenever.delete(data.scope);
   {

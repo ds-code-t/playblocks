@@ -16,7 +16,8 @@ import {
   type VisualSettings,
   whereProblem,
 } from '../records/index.ts';
-import { editDistance, type Level, LEVELS, PbError, TAG_AXES } from '../registry/index.ts';
+import { PACKS } from '../element-types/index.ts';
+import { editDistance, type Level, LEVELS, nearBy, PbError, TAG_AXES } from '../registry/index.ts';
 import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
 import {
   any,
@@ -91,6 +92,8 @@ interface Row {
    * name; 2: by their moment, then their name).
    */
   rows?: 1 | 2;
+  /** Why no line on a live session reads it, though one may set it there: only a test does. `but`: the part one does read. */
+  session?: { why: string; but?: string };
   /** Its value for a run the Workbench starts, under the person's own choices; none: as any run. */
   workbench?: (run: WorkbenchRun) => unknown;
   /** The kind of value it takes; its default, its label and how it joins are the kind's. */
@@ -359,6 +362,24 @@ function grammarParts(v: Record<string, unknown>, name: string, where: string): 
   if (wrong) throw new PbError('E_INPUT', `setting "${name}" in ${where} is a grammar: ${wrong}`);
 }
 
+/** Checks the names in a map that switches what there is on or off: `also` says of any other that it may be one. */
+const known =
+  (what: string, names: () => string[], also: (name: string) => boolean = () => false) =>
+  (v: Record<string, unknown>, key: string, where: string): void => {
+    for (const name of Object.keys(v))
+      if (!names().includes(name) && !also(name)) throw nobody(what, name, `${key}.${name}`, where, names());
+  };
+
+/** The refusal of a name in a setting that nothing goes by, with the one it may have meant. */
+export function nobody(what: string, name: string, key: string, where: string, names: string[]): PbError {
+  const near = names.find((n) => nearBy(name, n) !== undefined);
+  return new PbError(
+    'E_INPUT',
+    `setting "${key}" in ${where}: there is no ${what} "${name}"${near ? `; did you mean "${near}"?` : ''}`,
+    { candidates: names },
+  );
+}
+
 /** Set by the services' definitions (they are read above this module): checks a services value. */
 let checkServices: ((v: unknown, where: string) => void) | undefined;
 export function onCheckServices(fn: (v: unknown, where: string) => void): void {
@@ -393,8 +414,9 @@ export const SETTINGS = {
   },
   humanMode: {
     about:
-      'Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (that step runs in full mode, with a warning in the log), or full (full mode throughout; the blocks show an outline).',
+      'Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (a step that looks for what a person sees nothing of finds it in full mode, with a warning in the log; whatever a person sees some of is as in strict), or full (full mode throughout; the blocks show an outline).',
     example: "humanMode: 'fallback'",
+    session: { why: 'each call says how it sees (--mode full)' },
     value: choice(['strict', 'fallback', 'full'], {
       label: 'Human mode (when a person could not see the element)',
       default: 'strict',
@@ -410,6 +432,7 @@ export const SETTINGS = {
     about:
       "How much a run keeps for after it: light (the log, a picture after each step, the page kept before each phrase, and a failure explained), onFailure (plain runs: light, plus a dense ring in memory written only when the test or the block fails, so a flaky failure keeps its full record from the run that broke: the failure recording's small pictures of the window and Chrome's trace, and the deep log), or dense (everything written as it comes: the deep log of passing tests too, each request's async stack, and the failure recording's screen at full size; a Workbench run of one test, a switch in the Run menu, while a Workbench run of several tests is light). Or { density, and any of its parts }: a part set on a block wins over its density's. It never changes what a step sees, waits on or decides; every run record states it, and a difference between runs of different densities is flagged. PLAYBLOCKS_TIMELINE=dense for one run (each part has its variable too, PLAYBLOCKS_TIMELINE_DIAGNOSIS=full); pin: ['timeline'] on the launch block (PLAYBLOCKS_PIN=timeline) holds a whole run to it.",
     example: "timeline: 'dense'",
+    session: { why: 'a session keeps no record of its steps', but: 'timeline.density' },
     group: 'Logs and pictures',
     // One test keeps everything as it comes; several are light, as a regression is.
     workbench: (run) => (run.tests > 1 ? 'light' : 'dense'),
@@ -472,6 +495,7 @@ export const SETTINGS = {
   stepPause: {
     about: 'The pause between steps (ms).',
     example: 'stepPause: 250',
+    session: { why: 'its lines come one call at a time' },
     group: 'Joiners and pauses',
     value: ms({ label: 'Pause between steps, ms', default: 0 }),
   },
@@ -512,6 +536,10 @@ export const SETTINGS = {
   level: {
     about: `How far PlayBlocks may reach into the app: ${LEVELS.join(', ')} (least first). ${LEVELS.map((l) => `${l}: ${TAG_AXES.level.values[l]}`).join('; ')}. Every part of PlayBlocks says the level it needs; a part that needs more than the level in force fails and says so, and the level is never raised quietly. The word alone is what the steps of a test may reach. Or { steps, hardFailure, softFailure, agents }, a level for each of four moments: the steps of a test, diagnosis after a hard failure, diagnosis after a soft failure (whose failures are noted, never failing the test), and agents and the Workbench. A run on a live site that must stay outside everywhere writes level: { steps: 'outside', hardFailure: 'outside' } with pin: 'level' on the master block. Each step's entry in the run record says the level it ran at.`,
     example: "level: 'page'",
+    session: {
+      why: "a session explains no failure of a test, and an agent's calls go by the project's own",
+      but: 'level.steps',
+    },
     group: 'Level and diagnosis',
     value: shaped<LevelParts, Level | Ref | { [K in keyof LevelParts]?: LevelParts[K] | Ref }>()(
       either([choice(LEVELS), LEVEL_PARTS], {
@@ -546,6 +574,7 @@ export const SETTINGS = {
     about:
       "Hide what secret-looking fields hold (a password, a card number, a one-time code, what a definition of the kind secret field names) in the runner's own files about a failure, its error-context.md: off by default. What a step or an agent types into such a field is hidden everywhere all the same, and so is every value marked secret ({{secret:...}}, $mask(...), kept secret); the pages PlayBlocks keeps, and the record's copy of that file, never hold what such a field holds. This setting is for what the page itself filled in.",
     example: 'hideSecrets: true',
+    session: { why: 'it is about the files of a test that failed' },
     group: 'Level and diagnosis',
     value: flag({
       label: 'Hide secret-looking fields (passwords, card numbers, codes) in failure files',
@@ -779,6 +808,7 @@ export const SETTINGS = {
     about:
       "Live reporting from this block down: off (the default), or an always-on dashboard server's address (dashboard.serve --live there) that every event of the tests under the block goes to as it happens, masked as in the run record; { url, tokenEnv } names the environment variable with the server's token (PLAYBLOCKS_LIVE_TOKEN unless named). A server that cannot be reached is said once; the run goes on.",
     example: "liveReport: 'https://dashboard.example.com'",
+    session: { why: 'it sends what a run records' },
     group: 'Results',
     value: either(
       [
@@ -822,6 +852,7 @@ export const SETTINGS = {
     about:
       "Whether a flow runs in isolation: its steps read only what it is passed, never what the test saved, and what they save ends with it unless the run has a key. `in isolation` on the line, and { isolated } in a call from code, say it for one run. The run's values, the project's definitions and its data files are read either way.",
     example: 'isolated: true',
+    session: { why: 'flows run in a test' },
     group: 'Masking and values',
     value: flag({ label: 'Flows read only what they are passed, never what the test saved', default: false }),
   },
@@ -868,6 +899,7 @@ export const SETTINGS = {
     about:
       "For vetting a new profile: every identity fallback (an element found again by text, labels or position instead of an attribute the profile trusts) becomes a warning starting 'identity review:' that the dashboard lists, instead of an info line. Off by default.",
     example: 'profileEvaluation: true',
+    session: { why: "it changes a line of a run's log" },
     group: 'Element types',
     value: flag({
       label: 'Vetting a profile: every identity fallback is a warning for review',
@@ -877,6 +909,7 @@ export const SETTINGS = {
   visual: {
     about: `Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: ${VISUAL_DEFAULTS.noiseCells} (changed groups of at most this many touching cells dropped as noise; 0: none), cellBrightness: ${VISUAL_DEFAULTS.cellBrightness} and cellColour: ${VISUAL_DEFAULTS.cellColour} (how different a cell must be to count as changed), score: ${VISUAL_DEFAULTS.score} (score each step picture; with timeline.keepPictures off, each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.`,
     example: 'visual: { bigChange: 0.3, ignore: [[0, 0, 200, 40]] }',
+    session: { why: 'a session keeps no step pictures' },
     group: 'Logs and pictures',
     when: 'end',
     value: parts({
@@ -910,6 +943,7 @@ export const SETTINGS = {
     about:
       "Paint over masked values (secret keys, $mask(...)) on every stored picture of a page (on by default); the page itself is never changed. While one shows, a window or screen picture (pictureReach) is the page's own. Canvas text cannot be found.",
     example: 'maskScreenshots: false',
+    session: { why: 'its lines take no pictures' },
     group: 'Masking and values',
     value: flag({ label: 'Paint over masked values in pictures', default: true }),
   },
@@ -966,6 +1000,7 @@ export const SETTINGS = {
     about:
       "The composite recipe for each step's capture: light, step (the default), big-page, agent or failure, or { recipe, … } to change parts of one.",
     example: "composite: 'light'",
+    session: { why: 'a session reads its page whole at each look' },
     group: 'Advanced',
     value: shaped<RecipeSetting>()(
       either([text(), parts({ recipe: text() }, { open: true, whole: true })], {
@@ -978,6 +1013,7 @@ export const SETTINGS = {
     about:
       'How long a live value ($BROWSERS, $BROWSER, a defineLive of the project) is kept before it is worked out again (ms; 0: always fresh).',
     example: 'liveCache: 0',
+    session: { why: '{{$BROWSER}} and its like are read in a test' },
     group: 'Advanced',
     value: ms({ label: 'Advanced: how long a live value ($BROWSER …) is kept, ms', default: 250 }),
   },
@@ -992,7 +1028,15 @@ export const SETTINGS = {
     about:
       "Switch named whenever rows for this block and what is inside it: name: 'off' switches one off (PlayBlocks' default rows: screenshot after each page interaction, keep page before each element action, loop limit; or a row from above, named by its line), name: 'on' switches on a default that is off by default (accessibility snapshot, audit snapshot, wait for loading, pause). Whenever rows themselves are whenever lines, never settings.",
     example: "whenever: { screenshot: 'off' }",
-    value: named(choice(['on', 'off'])),
+    session: { why: 'whenever rows run in a test' },
+    value: named(choice(['on', 'off']), {
+      // A row of the project's own goes by its line.
+      check: known(
+        'whenever row',
+        () => Object.keys(DEFAULT_ROWS),
+        (name) => /^whenever\s/i.test(name),
+      ),
+    }),
   },
   comparison: {
     about:
@@ -1019,6 +1063,7 @@ export const SETTINGS = {
       "Signals to flag, by name: { about, level: info | warn | error, on: { text: ['\"Exact\"', \"'any case'\", '/regex/'], image: { builtin | file, likeness }, blank: 0.99995, log: { source, level, status: '>=500', text }, own: { ms: 'budget' } | { climbs: 50, stretches: 3 } }, where: { url: words of the page's address, step: words of the step } (only there) }. PlayBlocks' own are on (page-not-found, something-went-wrong, server-5xx, ...; playblocks-slow and playblocks-memory flag PlayBlocks' own cost). What a signal is is defined in a profile (the root profile or a named one); any block switches one off for itself with name: 'off'. Signals never change what a test does.",
     example:
       "signals: { 'out-of-stock': { about: 'The shop ran out', level: 'warn', on: { text: ['\"Out of stock\"'] } } }",
+    session: { why: 'signals are looked for in a run' },
     value: named(
       shaped<SignalDef>()(
         parts(
@@ -1080,7 +1125,9 @@ export const SETTINGS = {
     about:
       "Built-in profiles (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap, Fluent and more): what PlayBlocks knows of one platform's markup, such as what is a Row or a Dropdown there, the prefixes of its names and, for some, the Main Area. A page switches one on by the markers one of its frames shows, counted inside shadow roots too and read off the frame, with nothing asked of the page (auto, the default); or it is pinned by name: { pega: on, bootstrap: off }. A marker that other sites use too needs a second clue. What it adds is found on that page alone, beside what a type finds by its own rule, the project's or the shipped one; no type changes its words or its tags. A profile that ships a Main Area has it on once the profile is on; a project replaces it by defining Main Area itself. The run log names the profiles switched on in each frame.",
     example: "builtInProfiles: { pega: 'on', bootstrap: 'off' }",
-    value: named(choice(['auto', 'on', 'off'])),
+    value: named(choice(['auto', 'on', 'off']), {
+      check: known('built-in profile', () => Object.keys(PACKS)),
+    }),
   },
   grammar: {
     about:
@@ -1350,6 +1397,19 @@ function notOne(key: string, { kind, within }: SettingAt): string | undefined {
   return names.length
     ? `it is a map: set one part of it (${names.map((n) => `${key}.${n}`).join(', ')})`
     : `it holds one for each name: set one by its name (${key}.<name>)`;
+}
+
+/**
+ * Why nothing on a live session reads a setting, or a part of one, that is set there; undefined: a line on a
+ * session reads it as one in a test does.
+ */
+export function unreadOnSession(key: string): string | undefined {
+  const at = rowAt(key);
+  const { session } = at?.row ?? {};
+  if (session) return pieceOf(key) === session.but ? undefined : session.why;
+  return at && ['start', 'end', 'block', 'run'].includes(at.when)
+    ? 'only a run of tests reads it'
+    : undefined;
 }
 
 /** The settings not given in a way (`refusal`). */

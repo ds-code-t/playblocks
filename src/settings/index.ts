@@ -15,6 +15,7 @@ export {
 } from './master.ts';
 export { spelledProfile } from './profilefolder.ts';
 export {
+  blockLayers,
   blockName,
   clearByLine,
   currentSettings,
@@ -33,7 +34,10 @@ export {
   profile,
   reachOf,
   readWithProfile,
+  replaceSettings,
+  type RunLayers,
   rowsInForce,
+  runLayers,
   runReachOf,
   runSettings,
   type SettingChange,
@@ -67,6 +71,7 @@ export {
   type PublishSetting,
   panelRows,
   pieceOf,
+  piecesOf,
   type ReportPortalSetting,
   refusal,
   refused,
@@ -80,6 +85,7 @@ export {
   settingWords,
   timelineOf,
   unknownSetting,
+  unreadOnSession,
 } from './table.ts';
 export {
   DEFAULT_ROWS,

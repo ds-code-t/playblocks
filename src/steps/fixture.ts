@@ -289,7 +289,7 @@ export const test: TestType<
             type: 'signals-settings',
             signals: st.signals,
             signalScan: st.signalScan,
-            visual: { ...st.visual, keepPictures: tl.keepPictures },
+            visual: st.visual,
             timeline: tl,
           });
         } catch {}

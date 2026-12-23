@@ -364,11 +364,15 @@ export function stepEvaluator(
     ...(elsewhere ? { elsewhere } : {}),
     ...(dialog ? { dialog } : {}),
   });
-  const set = currentSettings();
   // Data elements answer beside the page's: a query can mix them.
   return new Evaluator(withData(adapter), {
-    emptyEvery: set.emptyEvery ?? 'fail',
-    modifier: set.comparison ?? DEFAULT_MODIFIER,
+    // The settings as they stand when they are asked for: a phrase before this one may have changed one.
+    get emptyEvery() {
+      return currentSettings().emptyEvery ?? 'fail';
+    },
+    get modifier() {
+      return currentSettings().comparison ?? DEFAULT_MODIFIER;
+    },
     profiles: profilesInForce(),
     unseen: seeksUnseen,
     warn: (msg) => {

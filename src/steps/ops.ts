@@ -102,7 +102,7 @@ import {
 import { MASTER_FILE, readMaster, sourceOf, writeMasterHeader } from '../settings/index.ts';
 import { machinesOps } from './machinesops.ts';
 import { hintKinds, hintsFor } from './hints.ts';
-import { type PlacedStep, settingsBefore } from './settingplaces.ts';
+import { type PlacedStep, settingsAt } from './settingplaces.ts';
 import { appFolders, flowNamesIn, testTitlesIn } from './appfolders.ts';
 import { grammarCardOps } from './grammarcard.ts';
 import { relativePosix } from '../paths/index.ts';
@@ -251,7 +251,7 @@ const hintsOp = defineOp({
     nested: { type: 'json', desc: 'how many steps are nested under each, in the same order ([0, 2, 0, 0])' },
     around: {
       type: 'json',
-      desc: 'where they stand: { flow: the flow they are in, steps: for each { in: the number of the step it is nested in, settings: what its own block sets } }',
+      desc: 'where they stand: { flow: the flow they are in, steps: every step of the test or flow, as settings.at takes them, at: which of those each of these is }',
     },
     off: { type: 'strings', desc: 'kinds of hint turned off' },
     kinds: { type: 'boolean', desc: 'list the kinds instead' },
@@ -271,29 +271,29 @@ const hintsOp = defineOp({
     const odd = (i.off ?? []).find((k) => !kinds.includes(k));
     if (odd) throw new PbError('E_INPUT', `there is no kind of hint "${odd}"`, { candidates: kinds });
     loadDefinitions(ctx.cwd);
-    return hintsFor(i.sentences ?? [], i.off ?? [], stepEngine(ctx.cwd), i.nested, i.around);
+    return hintsFor(i.sentences ?? [], i.off ?? [], stepEngine(ctx.cwd), i.nested, i.around, ctx.cwd);
   },
 });
 
-const settingsLinesOp = defineOp({
-  name: 'settings.lines',
+const settingsAtOp = defineOp({
+  name: 'settings.at',
   group: 'setup',
   summary:
-    'What the lines before a step have set there (`set the "waitTime" setting to 10 seconds`), read off the steps as they are written: for each setting the value, the step that set it, whether that step runs only sometimes, and the one that holds where it did not run',
+    'What the blocks around a step and the lines before it have set there, read off the steps as they are written (`set the "waitTime" setting to 10 seconds`): for each setting the value, the step whose block or line set it, and the lines that may have changed it since',
   example:
-    'npx playblocks settings.lines --steps \'[{"sentence":"set the \\"waitTime\\" setting to 10 seconds"},{"sentence":"click the \\"Save\\" Button"}]\' --at 1',
+    'npx playblocks settings.at --steps \'[{"sentence":"set the \\"waitTime\\" setting to 10 seconds"},{"sentence":"click the \\"Save\\" Button"}]\' --at 1',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {
     steps: {
       type: 'json',
       required: true,
-      desc: 'the steps of one test or flow, in order: { sentence, in: the number of the step it is nested in, settings: what its own block sets, sometimes: its steps may not run }',
+      desc: 'every step of one test or flow, in order: { sentence, in: the number of the step it is nested in, settings: what its own block sets, or { profile } for a named one, sometimes: its steps may not run, again: they run again and again, branch: which branch of an if it is in }',
     },
     at: { type: 'number', required: true, desc: 'the number of the step, from 0' },
   },
   async run(i: { steps: PlacedStep[]; at: number }, ctx) {
     loadDefinitions(ctx.cwd);
-    return settingsBefore(i.steps, i.at, stepEngine(ctx.cwd));
+    return settingsAt(i.steps, i.at, stepEngine(ctx.cwd), ctx.cwd);
   },
 });
 
@@ -1350,7 +1350,7 @@ export const ops: OpDef[] = [
   phrasesOp,
   schemaOp,
   hintsOp,
-  settingsLinesOp,
+  settingsAtOp,
   settingsShowOp,
   settingsSetOp,
   profileRowsOp,

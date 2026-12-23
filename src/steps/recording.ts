@@ -248,8 +248,10 @@ export async function recordPage(ti: TestInfo | undefined, page: Page | undefine
     };
     recs.set(ti, rec);
   } else {
-    if (RANK[want.level] > RANK[rec.raised.level]) rec.raised.level = want.level;
-    rec.raised.screen ||= want.screen;
+    // What is no more than the test's own is no raise: it goes when the test's own does.
+    const { own, raised } = rec;
+    if (RANK[want.level] > Math.max(RANK[own.level], RANK[raised.level])) raised.level = want.level;
+    raised.screen ||= want.screen && !own.screen;
     rec.window = Math.max(rec.window, want.window);
   }
   if (!rec.pages.has(page)) rec.pages.set(page, { small: [], frames: [], painting: new Set() });

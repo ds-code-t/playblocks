@@ -352,7 +352,7 @@ const BLOCK_STYLES: Record<string, BlockStyle> = {
   'full-mode': {
     label: 'Full mode',
     look: 'an amber outline',
-    help: 'This block runs in full mode: it can find and act on elements a person cannot see or reach (hidden, covered). Set by the humanMode setting here or on a block around it; the block info says where.',
+    help: 'This block runs in full mode: it can find and act on elements a person cannot see (hidden, see-through, called so only under the hood). Set by the humanMode setting here or on a block around it; the block info says where.',
   },
   'full-mode-source': {
     label: 'Full mode starts here',

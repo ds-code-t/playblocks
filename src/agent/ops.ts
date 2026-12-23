@@ -61,13 +61,14 @@ import {
 } from '../snapshot/index.ts';
 import {
   dialogLine,
+  giveSettings,
   keepTimeline,
   PROFILE_PARAM,
   type Session,
   type SessionManager,
   withCallProfile,
 } from './sessions.ts';
-import { checkSettings, FROM_OUTSIDE, runReachOf, type SettingsPatch } from '../settings/index.ts';
+import { piecesOf, runReachOf, type SettingsPatch, unreadOnSession } from '../settings/index.ts';
 import { told, toldAnswer, toldValue } from './told.ts';
 
 // Every call of an agent or the Workbench runs at the level in force for agents (level.agents).
@@ -256,9 +257,20 @@ const sessionProfile = defineOp({
   },
   async run(i: { profile?: SettingsPatch; session?: string }, ctx) {
     const s = sessionsOf(ctx).get(i.session);
-    if (i.profile !== undefined) s.profile = checkSettings(i.profile, 'the session', FROM_OUTSIDE);
-    const timeline = await keepTimeline(s, ctx.cwd);
-    return { session: s.id, profile: s.profile ?? {}, timeline };
+    if (i.profile !== undefined) giveSettings(s, i.profile);
+    const timeline = await keepTimeline(s);
+    const unread = Object.entries(s.profile ?? {})
+      .flatMap(([k, v]) => piecesOf(k, v))
+      .flatMap(([key]) => {
+        const why = unreadOnSession(key);
+        return why ? [[key, why]] : [];
+      });
+    return {
+      session: s.id,
+      profile: s.profile ?? {},
+      timeline,
+      ...(unread.length ? { unread: Object.fromEntries(unread) } : {}),
+    };
   },
 });
 
@@ -665,7 +677,7 @@ const act = defineOp({
     ctx,
   ) {
     const s0 = sessionsOf(ctx).get(i.session);
-    return withCallProfile(s0, ctx.cwd, i.profile, () => actOn(i, ctx));
+    return withCallProfile(s0, i.profile, () => actOn(i, ctx));
   },
 });
 

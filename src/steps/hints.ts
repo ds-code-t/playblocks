@@ -94,15 +94,17 @@ interface StepInfo {
   error?: string;
   /** How many steps are nested under it, where that is known. */
   nested?: number;
-  /** The lines of the list that change a setting, each with the block it reaches. */
-  settings: LineOfSetting[];
-  /** The block of code the steps are in: a flow by its name, else a test. */
-  flow?: string;
+  /** Its lines that set a setting, each with the block it reaches, or the one that pins it, in words. */
+  settings: (LineOfSetting & { until: string; held?: string })[];
 }
 
-/** What is known of where the steps stand, beside their order: the step each is nested in, what its block sets, the flow they are in. */
+/** What is known of where the steps stand, beside their order: the steps of their test or flow, and which of those they are. */
 interface Around {
-  steps?: Omit<PlacedStep, 'sentence'>[];
+  /** Every step and block of the test or flow, in order; none: the steps asked about, one after another. */
+  steps?: (Omit<PlacedStep, 'sentence'> & { sentence?: string })[];
+  /** Which of them each of the steps asked about is; none: they are all of them. */
+  at?: number[];
+  /** The flow they are in, by its name; none: a test. */
   flow?: string;
 }
 
@@ -126,9 +128,19 @@ function asked(r: HintRule, steps: StepInfo[], i: number): Omit<Hint, 'id' | 'st
   }
 }
 
+/** The lines that change a setting among some steps; none where a profile they stand in cannot be read, which `check` says. */
+function linesSettingThere(steps: PlacedStep[], engine: Engine, root: string): LineOfSetting[] {
+  try {
+    return linesOfSettings(steps, engine, root);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * The hints for a list of steps in order (one test, flow or block body), read with a project's grammar;
- * `nested` says how many steps are nested under each, and `around` where each stands, where the caller knows.
+ * `nested` says how many steps are nested under each, and `around` where each stands, where the caller knows;
+ * `root` is the project's folder.
  */
 export function hintsFor(
   sentences: string[],
@@ -136,13 +148,29 @@ export function hintsFor(
   engine: Engine = stepEngine(),
   nested: number[] = [],
   around: Around = {},
+  root = process.cwd(),
 ): Hint[] {
-  const settings = linesOfSettings(
-    sentences.map((sentence, i) => ({ ...around.steps?.[i], sentence })),
-    engine,
-  );
+  const placed = (around.steps ?? sentences.map(() => ({}))).map((s, i) => ({
+    sentence: around.at ? '' : (sentences[i] ?? ''),
+    ...s,
+  }));
+  const block = (i: number) =>
+    placed[i]!.sentence ? `the block "${placed[i]!.sentence}"` : 'the block around it';
+  const settings = linesSettingThere(placed, engine, root).map((l) => ({
+    ...l,
+    until:
+      l.block !== undefined
+        ? block(l.block)
+        : around.flow === undefined
+          ? 'the test'
+          : `the flow "${around.flow}"`,
+    ...(l.pinned === undefined
+      ? {}
+      : { held: l.pinned === 'run' ? 'the project or the run' : block(l.pinned) }),
+  }));
   const steps: StepInfo[] = sentences.map((sentence, i) => {
-    const step = { engine, sentence, nested: nested[i], settings, flow: around.flow };
+    const mine = settings.filter((l) => l.step === (around.at?.[i] ?? i));
+    const step = { engine, sentence, nested: nested[i], settings: mine };
     try {
       return { ...step, actions: parseSentence(sentence, engine).actions };
     } catch (e) {
@@ -451,18 +479,19 @@ defineHint({
   id: 'setting-from-here',
   about: 'a setting changed by a line, from there on',
   check(steps, i) {
-    const lines = steps[i]!.settings.filter((l) => l.step === i && l.value !== undefined);
-    if (!lines.length) return undefined;
-    const { block } = lines[0]!;
-    const until =
-      block !== undefined
-        ? `the block "${steps[block]!.sentence}"`
-        : steps[i]!.flow !== undefined
-          ? `the flow "${steps[i]!.flow}"`
-          : 'the test';
-    const says = lines.map((l) => `${l.name} is ${l.value}`).join(' and ');
+    const lines = steps[i]!.settings.filter((l) => l.value !== undefined);
+    const [first] = lines.filter((l) => !l.held);
+    const held = lines.filter((l) => l.held).map((l) => `${l.name} stays as it is: ${l.held} pins it.`);
+    if (!first) return held.length ? { message: held.join(' ') } : undefined;
+    const says = lines
+      .filter((l) => !l.held)
+      .map((l) => `${l.name} is ${l.value}`)
+      .join(' and ');
     return {
-      message: `From here on ${says}, to the end of ${until}. For a stretch only, put a settings block around its steps.`,
+      message: [
+        `From here on ${says}, to the end of ${first.until}. For a stretch only, put a settings block around its steps.`,
+        ...held,
+      ].join(' '),
     };
   },
 });

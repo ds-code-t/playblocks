@@ -116,7 +116,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     // Full access presses what a person cannot see with an event of its own, never silently a
     // press that lands elsewhere.
     if (at && mode === 'full' && 'pointer' in g && g.pointer === 'press' && !g.count && !g.button && !g.hold)
-      if (!(await at.isVisible().catch(() => true))) {
+      if (!(await at.isVisible().catch(() => true)) || (await nodeNow(to!))?.node.why === 'off the page') {
         const el = await at.first().elementHandle({ timeout });
         await el.dispatchEvent('click');
         return el.dispose();

@@ -25,7 +25,7 @@ import {
   processShots,
   type ShotRow,
   VISUAL_DEFAULTS,
-  type ShotSettings,
+  type VisualSettings,
   visualLine,
 } from './shots.ts';
 import {
@@ -226,7 +226,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
   const settings = (inp.events.find((e) => e.type === 'signals-settings') ?? {}) as {
     signals?: SignalMap;
     signalScan?: SignalScan;
-    visual?: ShotSettings;
+    visual?: VisualSettings;
   };
   const failed = inp.status !== 'passed' && inp.status !== 'skipped';
   // 1. Entries.

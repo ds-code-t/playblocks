@@ -4,7 +4,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Driver } from '../driver/index.ts';
 import { data, Scope } from '../data/index.ts';
-import { refused, SETTINGS_DEFAULTS, settingsWithSources } from '../settings/index.ts';
+import {
+  refusal,
+  refused,
+  SETTINGS_DEFAULTS,
+  settingsWithSources,
+  unreadOnSession,
+} from '../settings/index.ts';
 import { parseSentence } from './grammar.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 
@@ -97,4 +103,44 @@ test('a reference that finds nothing stops the line, whatever `unresolved` says,
     /"waitTime" in a line of the session is a number of ms; \{\{x\}\} gave "soon"/,
   );
   assert.equal(settingsWithSources(data.scope).settings.waitTime, undefined);
+});
+
+test('each setting a line may set is read by the lines of a session, or its row says why not', async () => {
+  const may = Object.keys({ ...SETTINGS_DEFAULTS, waitTime: 0, dateOrder: 0, decimalMark: 0 }).filter(
+    (key) => {
+      const no = refusal(key, 'line');
+      return !['hooks', 'triggers'].includes(key) && (!no || /^it (is a map|holds one)/.test(no));
+    },
+  );
+  // A new setting is one or the other: read there (`sessionsettings.e2e.ts` runs those that decide how a line
+  // goes), or its row says so and the reply with it.
+  assert.deepEqual(
+    may.filter((key) => !unreadOnSession(key)).sort(),
+    (
+      'autoScroll builtInProfiles canvasText chainedPause checkGap comparison conditionLook currencySigns dateOrder ' +
+      'decimalMark dialogWait emptyEvery focus heapValve identity level maskShortValues namedFallback names phrasePause ' +
+      'reveal serviceValues timeline unresolved user visibility waitTime'
+    ).split(' '),
+  );
+  assert.deepEqual(
+    ['level', 'level.softFailure', 'timeline', 'timeline.bell', 'visual.score', 'network', 'signals.x'].map(
+      (key) => !!unreadOnSession(key),
+    ),
+    [false, true, false, true, true, true, true],
+  );
+  assert.deepEqual(await onSession(['set the "stepPause" setting to 5']), [
+    'set: stepPause 0 → 5, to the end of the session; no line of a session reads it: its lines come one call at a time',
+  ]);
+});
+
+test('a comparison or a recipe nobody has is refused by the line that names it, and get gives what it reads', async () => {
+  await assert.rejects(
+    onSession(['set the "comparison" setting to "losely"']),
+    /no comparison is called "losely"; did you mean "loosely"\?/,
+  );
+  await assert.rejects(
+    onSession(['set the "composite" setting to "stepp"']),
+    /no composite recipe "stepp": light/,
+  );
+  assert.deepEqual(await onSession(['get the "dialogWait" setting', 'get "a b"']), ['get: 3000', 'get: a b']);
 });

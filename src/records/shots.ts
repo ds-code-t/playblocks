@@ -35,14 +35,6 @@ export interface VisualSettings {
   score: boolean;
 }
 
-/**
- * The visual settings with the timeline's word on the pictures themselves (its part keepPictures):
- * pictures off with scoring on is "score only", each scored on the machine that took it, then dropped.
- */
-export interface ShotSettings extends VisualSettings {
-  keepPictures?: boolean;
-}
-
 export const VISUAL_DEFAULTS: VisualSettings = {
   ignore: [],
   cellBrightness: 24,
@@ -402,12 +394,13 @@ function pixelChange(a: Pic, b: Pic): { share: number; box?: [number, number, nu
 /**
  * Score and store a test's step pictures, in order: exact repeats point at the first; a picture
  * that only looks the same (the grid says so: a caret, a clock tick) points at the earlier one; a
- * changed one is stored once, with its change share and changed boxes.
+ * changed one is stored once, with its change share and changed boxes. Each says itself whether it is
+ * kept (timeline.keepPictures as its step had it); one that is not is scored alone.
  */
 export function processShots(
   launchDir: string,
   pics: { file: string; st?: number; at?: number; keep?: boolean }[],
-  v: ShotSettings = VISUAL_DEFAULTS,
+  v: VisualSettings = VISUAL_DEFAULTS,
 ): { rows: ShotRow[]; volatile: Set<number>; notes: string[] } {
   const rows: ShotRow[] = [];
   const notes: string[] = [];
@@ -442,10 +435,9 @@ export function processShots(
   // Kept by its bytes' hash (an exact repeat once), or not kept at all
   // (score only).
   const put = (i: number, ext: string): string =>
-    pics[i].keep === false || v.keepPictures === false
-      ? ''
-      : storePicture(launchDir, readFileSync(pics[i].file), ext);
-  let shownId = '';
+    pics[i].keep === false ? '' : storePicture(launchDir, readFileSync(pics[i].file), ext);
+  /** The picture before as it is stored; empty where it was not kept. */
+  let stored = '';
   for (let i = 0; i < decoded.length; i++) {
     const d = decoded[i];
     const meta = pics[i];
@@ -460,13 +452,14 @@ export function processShots(
         ext,
         ...(v.score ? {} : { unscored: true }),
       });
-      shownId = id;
+      stored = id;
       continue;
     }
     const prev = i > 0 ? decoded[i - 1] : undefined;
     if (prev && prev.id === d.id) {
-      // The same bytes: the only "no change" there is.
-      rows.push({ st: meta.st, at: meta.at, img: shownId, chg: 0, same: true });
+      // The same bytes: the only "no change" there is. One that was only scored is kept where this one is.
+      stored ||= put(i, ext);
+      rows.push({ st: meta.st, at: meta.at, img: stored, chg: 0, same: true });
       continue;
     }
     const base = {
@@ -487,10 +480,10 @@ export function processShots(
       // never "unchanged".
       const px = pixelChange(prev.pic, d.pic);
       rows.push({ ...base, img: id, chg: px.share, ...(px.box ? { boxes: [px.box] } : {}) });
-      shownId = id || shownId;
+      stored = id;
       continue;
     }
-    shownId = id || shownId;
+    stored = id;
     const chg = c ? c.chg : 1;
     const self = c && cv ? Math.max(0, c.chg - cv.chg) : 0;
     rows.push({
