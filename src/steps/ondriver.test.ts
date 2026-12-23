@@ -801,7 +801,11 @@ test('set, insert and forget on a session work on the name a read finds, and wha
         return [now, await is('x'), await is('$count($all(x))')];
       };
       assert.deepEqual(await after('set "x" to "S"'), ['log: S', 'log: a', 'log: 1'], name);
-      assert.deepEqual(await after('insert "S" into "x"', '$all(x)[0]'), ['log: G', 'log: a', 'log: 1'], name);
+      assert.deepEqual(
+        await after('insert "S" into "x"', '$all(x)[0]'),
+        ['log: G', 'log: a', 'log: 1'],
+        name,
+      );
       assert.deepEqual(await after('forget "x"'), ['log: a', 'log: a', 'log: 1'], name);
     }
     // A save that is refused leaves the name.

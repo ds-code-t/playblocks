@@ -8,7 +8,9 @@ import {
   changeValue,
   currentScope,
   data,
+  gather,
   getWorkerScope,
+  mapNamed,
   onSave,
   resetScopes,
   RUN_DATA_ENV,
@@ -257,6 +259,34 @@ test('what a step with an ID saves is read by the ID too, and goes where it woul
     await step('make', async () => data.set('id', 'A-1'), { id: 's7f3k2' });
     assert.equal(data.get('id'), 'A-1');
     assert.equal(data.get('#s7f3k2.id'), 'A-1');
+  });
+});
+
+test('what a step saved to the run and set again is in its map as it stands', async (t) => {
+  ownRun(t);
+  await inTest(async () => {
+    const own = [mapNamed('let')];
+    gather({ own }, () => {
+      saveToRun('x', '5');
+      changeValue(currentScope(), 'x', '6', { how: 'overwrite' });
+      saveToRun('y', '1');
+      saveToRun('y', '2');
+      saveToRun('z', '1');
+      data.forget('z');
+    });
+    assert.deepEqual([own[0]!.all('x'), own[0]!.all('y'), own[0]!.has('z')], [['6'], ['1', '2'], false]);
+  });
+});
+
+test('a step that is skipped has nothing of what an older run of it gave', async () => {
+  await inTest(async () => {
+    const go = (skip: boolean) => step('pay', async () => data.set('id', 'P-1'), { name: 'pay', skip });
+    await go(false);
+    await go(true);
+    assert.equal(data.get('pay.$status'), 'skipped');
+    assert.equal(data.has('pay.$passed'), false);
+    assert.equal(data.get('pay.$runs'), 1);
+    assert.equal(data.get('pay.id'), 'P-1', 'what it saved then stays saved');
   });
 });
 

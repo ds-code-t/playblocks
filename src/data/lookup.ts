@@ -10,7 +10,7 @@ import { returned, ValueMap } from './map.ts';
 import { isMissing, MISSING, parsePath, type PathPart, walk } from './path.ts';
 import { runMap } from './runstore.ts';
 import { type Scope, type ScopeKind, useLookUp } from './scope.ts';
-import { canonicalTreeNames, strictRoot, treeNames, treeValue } from './tree.ts';
+import { canonicalTreeNames, strictRoot, treeNameKey, treeNames, treeValue } from './tree.ts';
 import { copyKept } from './written.ts';
 
 /** Where a name was found, as a reference pins it: `{{test: total}}`. */
@@ -101,29 +101,41 @@ export function lookUp(name: string, from: Scope = currentScope(), o: LookIn = {
   return undefined;
 }
 
-// What is read may hold a template: the template module hands in what fills it, which data cannot import.
-let fill: (value: unknown, where: string) => unknown = (v) => v;
+// What is read may hold a template: the template module hands in what fills it, which data cannot import. In
+// what was `saved`, `{{it}}` is what it was for the line that saved it, and never the reader's own.
+let fill: (value: unknown, where: string, saved: boolean) => unknown = (v) => v;
 export function useFill(fn: typeof fill): void {
   fill = fn;
 }
 
-/** What a path leads to in what a name is: an index right after a name saved more than once gives an entry of it. */
-function follow(value: unknown, entries: unknown[] | undefined, path: PathPart[], where: string): unknown {
+/**
+ * What a path leads to in what a name is, `kept` by a save or not: an index right after a name saved more than
+ * once gives an entry of it.
+ */
+function follow(
+  value: unknown,
+  entries: unknown[] | undefined,
+  path: PathPart[],
+  where: string,
+  kept: boolean,
+): unknown {
   const [next, ...rest] = path;
   if (typeof next === 'number' && entries && entries.length > 1)
-    return walk(entries, [next]) === MISSING ? MISSING : follow(entries.at(next), undefined, rest, where);
+    return walk(entries, [next]) === MISSING
+      ? MISSING
+      : follow(entries.at(next), undefined, rest, where, kept);
   if (!(value instanceof ValueMap)) {
     const v = walk(value, path);
-    return isMissing(v) ? v : fill(v, where);
+    return isMissing(v) ? v : fill(v, where, kept);
   }
-  if (next === undefined) return returned(value, (v, at) => fill(v, `${where}.${at}`));
+  if (next === undefined) return returned(value, (v, at) => fill(v, `${where}.${at}`, true));
   // One map is a list of one, as any one value is.
   if (typeof next === 'number')
-    return next === 0 || next === -1 ? follow(value, undefined, rest, where) : MISSING;
+    return next === 0 || next === -1 ? follow(value, undefined, rest, where, true) : MISSING;
   const name = String(next);
   if (!value.has(name)) return MISSING;
   const v = value.read(name);
-  return follow(v instanceof ValueMap ? v : copyKept(v), value.all(name), rest, where);
+  return follow(v instanceof ValueMap ? v : copyKept(v), value.all(name), rest, where, true);
 }
 
 /** The names of a path as the data tree spells them, as far as it leads through names. */
@@ -140,7 +152,7 @@ function readFrom(path: string, from: Scope): unknown {
   const [, ...rest] = found.layer === 'data' ? spelled(parts) : parts;
   return found.layer === 'override'
     ? walk(found.value, rest)
-    : follow(found.value, found.entries, rest, path);
+    : follow(found.value, found.entries, rest, path, !!found.entries);
 }
 
 /** The names of all that is saved and seen from a scope, the outermost first: the run's, those around it, the overrides. */
@@ -152,11 +164,14 @@ function savedNames(from: Scope): string[] {
 
 /** Every name the look-up knows from a scope. Nothing is read, and no definition is worked out. */
 export function namesSeen(from: Scope = currentScope(), cwd = process.cwd()): string[] {
-  const files = strictRoot(cwd) ? [] : catalogKeys(cwd).filter((e) => e.kind === 'data');
+  const strict = strictRoot(cwd);
+  const files = strict ? [] : catalogKeys(cwd).filter((e) => e.kind === 'data');
+  // With no data folder the tree is the whole project: of that, what holds a data file.
+  const hold = new Set(files.map((e) => treeNameKey(e.file.split('/')[0])));
   const names = [
     ...savedNames(from),
     ...definitionNames(from),
-    ...treeNames(cwd),
+    ...treeNames(cwd).filter((n) => strict || hold.has(treeNameKey(n))),
     ...files.map((e) => e.key),
   ];
   return [...new Set(names)].filter((k) => !k.startsWith('$'));

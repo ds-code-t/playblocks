@@ -1,7 +1,7 @@
 // Everything that reads a name asks one look-up: `data.get` and a reference give the same for every kind
 // of name, and a name in the map of a step's name has a history as any other has.
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
@@ -21,7 +21,7 @@ import {
   withScope,
 } from '../data/index.ts';
 import { LAYERS } from './reference.ts';
-import { resolve } from './index.ts';
+import { registerName, resolve } from './index.ts';
 
 /** A project of its own, with a data file and a run map. */
 function project(t: { after(fn: () => void): void }): void {
@@ -150,6 +150,63 @@ test('an index takes what is no list as a list of one, by either way of reading'
     data.set('id', 'Bo');
     assert.equal(data.get('id[0]'), 'Ada');
   }));
+
+test('a name asked of a list is asked of each item of it, by either way of reading', () =>
+  withScope('test', 'lists', () => {
+    data.set('x', { rows: [{ a: 1, b: [2, 3] }, { a: { c: 4 } }, 'text', { b: [5] }], one: [{ a: 6 }] });
+    for (const [path, is] of [
+      ['x.rows.a', [1, { c: 4 }]],
+      ['x.rows.b', [2, 3, 5]],
+      ['x.rows.b[0]', [2, 5]],
+      ['x.rows.a.c', 4],
+      ['x.one.a', 6],
+      ['x.rows[1].a.c', 4],
+      ['x.rows.d', null],
+      ['x.one.a.b', null],
+    ] as const) {
+      assert.deepEqual(resolve(`{{${path}}}`), is, `{{${path}}}`);
+      assert.deepEqual(data.get(path) ?? null, is, `data.get('${path}')`);
+    }
+  }));
+
+test("`{{it}}` in what was saved is none of the reader's", (t) =>
+  withScope('test', 'it', async () => {
+    data.set('note', 'total: {{it}}, {{who}}');
+    data.set('who', 'Ada');
+    const pay = flow('Pay', async () => data.set('note', 'paid {{it}}'));
+    await pay({}, { as: 'pay' });
+    registerName('it', () => '9');
+    t.after(() => registerName('it', () => undefined));
+    assert.equal(resolve('{{it}}'), '9');
+    assert.equal(resolve('{{note}}'), 'total: {{it}}, Ada');
+    assert.equal(resolve('{{$last(note)}}'), 'total: {{it}}, Ada');
+    assert.equal(data.get('note'), 'total: {{it}}, Ada');
+    assert.equal(resolve('{{pay.note}}'), 'paid {{it}}');
+    assert.equal(data.get('pay.note'), 'paid {{it}}');
+  }));
+
+test('with no data folder, the names offered are those of what holds data', (t) => {
+  project(t);
+  const dir = process.cwd();
+  rmSync(join(dir, 'data'), { recursive: true });
+  for (const f of ['tests/a.spec.ts', 'playwright.config.ts', 'users/alice.yaml', 'prices.json']) {
+    mkdirSync(join(dir, f, '..'), { recursive: true });
+    writeFileSync(join(dir, f), f.endsWith('yaml') ? 'name: Alice\n' : f.endsWith('json') ? '{}' : '');
+  }
+  resetCatalog();
+  resetTree();
+  withScope('test', 'offered', () => {
+    assert.throws(
+      () => data.require('price'),
+      ({ candidates }: { candidates: string[] }) => {
+        assert.equal(candidates[0], 'prices');
+        for (const name of ['alice', 'users']) assert.ok(candidates.includes(name), name);
+        for (const name of ['tests', 'playwright.config']) assert.ok(!candidates.includes(name), name);
+        return true;
+      },
+    );
+  });
+});
 
 test('an override that holds a template is given as it is written, by each way of reading it', (t) => {
   project(t);

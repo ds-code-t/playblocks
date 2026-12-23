@@ -14,6 +14,7 @@ import {
   refuseLeftOver,
   rootOf,
   type Run,
+  runAround,
   runAs,
   runInScope,
   runOf,
@@ -54,10 +55,18 @@ function table(): Runs {
   return m;
 }
 
-/** The run in the background that a name is told of here; none where what is told of is another run. */
+/**
+ * The run in the background that a name is told of here, one of its own name inside it too; none where what is
+ * told of is another run.
+ */
 function entryOf(name: string): Pending | undefined {
-  const map = keyedOf(runOf(name));
-  return map && [...table()].find((p) => p.run.map === map && p.run.stands());
+  const runs = [...table()];
+  for (let map = keyedOf(runOf(name)); map; map = runAround(map)) {
+    const told = map;
+    const entry = runs.find((p) => p.run.map === told && p.run.stands());
+    if (entry) return entry;
+  }
+  return undefined;
 }
 
 /**

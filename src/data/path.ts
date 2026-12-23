@@ -29,17 +29,29 @@ export const MISSING = Symbol('missing');
 
 /**
  * Walk a value along path parts. Returns MISSING when a part is absent. What is no list is a list of one to
- * an index, as it is in an expression: the first of `Ada` is `Ada`, and no letter of it.
+ * an index, as it is in an expression: the first of `Ada` is `Ada`, and no letter of it. A name asked of a
+ * list, with the indexes right after it, is asked of each item, as it is there.
  */
 export function walk(value: unknown, parts: PathPart[]): unknown {
   let cur: any = value;
-  for (const p of parts) {
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
     if (cur == null) return MISSING;
     if (typeof p === 'number') {
       const list: unknown[] = Array.isArray(cur) ? cur : [cur];
-      const i = p < 0 ? list.length + p : p;
-      if (i < 0 || i >= list.length) return MISSING;
-      cur = list[i];
+      const at = p < 0 ? list.length + p : p;
+      if (at < 0 || at >= list.length) return MISSING;
+      cur = list[at];
+    } else if (Array.isArray(cur) && !(p in cur)) {
+      const next = parts.findIndex((x, k) => k > i && typeof x !== 'number');
+      const asked = parts.slice(i, next < 0 ? undefined : next);
+      const each = cur.flatMap((x) => {
+        const v = walk(x, asked);
+        return v === MISSING ? [] : v;
+      });
+      if (!each.length) return MISSING;
+      cur = each.length === 1 ? each[0] : each;
+      i += asked.length - 1;
     } else {
       if (typeof cur !== 'object' || !(p in cur)) return MISSING;
       cur = cur[p];

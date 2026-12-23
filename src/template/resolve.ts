@@ -101,6 +101,8 @@ export interface ResolveOptions {
   asKept?: boolean;
   /** A reference to a kept element is that element, not the value it holds. */
   whole?: boolean;
+  /** What is filled was saved: `{{it}}` in it is no name, since what it was then went with its line. */
+  saved?: boolean;
 }
 
 /** A source returns the value for a key, or undefined when it has none. */
@@ -703,7 +705,7 @@ function typedData(
 }
 
 // What a saved value or a data file's holds is filled as it is read, by `data.get` as by a reference.
-useFill((v, where) => (holdsTemplate(v) ? resolveData(v, {}, where) : v));
+useFill((v, where, saved) => (holdsTemplate(v) ? resolveData(v, { saved }, where) : v));
 
 /**
  * A secret by name, as `secret:name` reads it: registered providers first, then
@@ -800,7 +802,7 @@ function askSource(source: string, key: string, o: ResolveOptions): Found | unde
 /** What a name of a reference is: what a phrase gave (`it`), what the caller handed in, else what the one look-up finds. */
 function nameOf(name: string, o: ResolveOptions, layers?: string[]): Found | undefined {
   if (layers) return lookUp(name, undefined, { layers, cwd: o.cwd });
-  const given = providedNames.get(name)?.();
+  const given = o.saved ? undefined : providedNames.get(name)?.();
   if (given !== undefined) return { value: given, layer: name };
   // Values passed in by the caller come before what is saved (request bodies, step data).
   if (o.values && name in o.values) {
@@ -1038,7 +1040,10 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
   const asWritten = (f: Found): boolean => f.layer === 'values' || f.layer === 'override';
   /** Everything resolves: a template held in a value resolves when JSONata reads it. */
   const inner = o.asKept ? { ...o, asKept: false } : o;
-  const filled = (v: unknown, where: string) => lazyStored(v, inner, where);
+  const filledAs = (saved: boolean) => (v: unknown, where: string) =>
+    lazyStored(v, { ...inner, saved }, where);
+  /** What a name holds, filled as it is read. */
+  const filledOf = (f: Found) => filledAs(!!f.entries || f.value instanceof ValueMap);
   const lookPicked = ({
     fn,
     path: [name, ...rest],
@@ -1051,7 +1056,7 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
     const f = found(name);
     if (!f) return undefined;
     /** What the caller handed in and an override are taken as they are, as by their name alone. */
-    const read = asWritten(f) ? (v: unknown) => v : filled;
+    const read = asWritten(f) ? (v: unknown) => v : filledOf(f);
     // Down through the maps of steps, to the one the last name is in.
     let { entries, writers } = f;
     let at: unknown = f.value;
@@ -1068,7 +1073,7 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
       return at === undefined ? undefined : evaluateQuery(written, o, layers, source).value;
     if (at === undefined) return undefined;
     // A step's name on its own is what its run gave back.
-    if (at instanceof ValueMap) return returned(at, filled);
+    if (at instanceof ValueMap) return returned(at, filledAs(true));
     const all = entries ?? [at];
     const v =
       fn === 'linked'
@@ -1084,14 +1089,17 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
     if (!f) return undefined;
     const root = roots.get(name);
     if (f.value instanceof ValueMap) {
-      const v = recordOf(f.value, { fill: (x, at) => filled(x, `${name}.${at}`), indexed: root?.under });
+      const v = recordOf(f.value, {
+        fill: (x, at) => filledAs(true)(x, `${name}.${at}`),
+        indexed: root?.under,
+      });
       inputs.push({ name, value: v, layer: f.layer });
       return v;
     }
     // A place right after a name reaches what was saved under it, where it was saved more than once.
     const v = f.entries && (root?.every || (root?.indexed && f.entries.length > 1)) ? f.entries : f.value;
     inputs.push({ name, value: v, layer: f.layer });
-    return asWritten(f) ? v : filled(v, name);
+    return asWritten(f) ? v : filledOf(f)(v, name);
   };
   const input = new Proxy({} as Record<string, unknown>, {
     get(_t, k) {
@@ -1106,7 +1114,11 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
   const got = runQuery(text, input);
   // A step's name on its own gives what it returned ($RETURN); a path reaches what it saved.
   const map = keyedOf(got);
-  const v = map ? returned(map, (x, at) => materialize(filled(x, at))) : o.asKept ? got : materialize(got);
+  const v = map
+    ? returned(map, (x, at) => materialize(filledAs(true)(x, at)))
+    : o.asKept
+      ? got
+      : materialize(got);
   // The number a secret is, read out of it (`$number(pin)`), is one in a text too.
   if (typeof v === 'number' && masks.size && secretNumbers().has(v)) {
     const owner = getTestScope();

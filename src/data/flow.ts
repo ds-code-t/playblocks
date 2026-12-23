@@ -12,7 +12,7 @@ import {
   step,
 } from './context.ts';
 import { checkInputs, filledInputs, type Inputs, type InputSets, noSet } from './inputs.ts';
-import { keyedMap, rootOf, toldOf } from './keyed.ts';
+import { keyedMap, rootOf, runsStepsOf, toldOf } from './keyed.ts';
 import { ValueMap } from './map.ts';
 import { Scope } from './scope.ts';
 
@@ -139,7 +139,10 @@ function placeOfRun(name: string, call: FlowCall): { scope: Scope; told: ValueMa
   scope.settingsParent = call.ownSettings ? master : caller;
   flowScopes.add(scope);
   call.begins?.(scope);
-  return { scope, told: call.as !== undefined ? own! : toldOf(name, caller, own) };
+  if (call.as !== undefined) return { scope, told: own! };
+  const told = toldOf(name, caller, own);
+  runsStepsOf(scope, name, { told, inside: own });
+  return { scope, told };
 }
 
 const notAMap = (name: string): PbError =>

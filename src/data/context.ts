@@ -16,6 +16,7 @@ import {
   runIn,
   runNamed,
   runsAround,
+  sameMap,
   unlink,
 } from './keyed.ts';
 import { recordOf, type ValueMap } from './map.ts';
@@ -275,9 +276,7 @@ onSave((e) => {
 // A value the step itself lets go is nothing it leaves, under its own name either.
 onForget((at, name) => {
   if (staysThere(at)) return;
-  // The run's map is another object each time it is read.
-  const there = (e: Saved): boolean =>
-    e.name === name && (e.map === at || (at.kind === 'run' && e.map.kind === 'run'));
+  const there = (e: Saved): boolean => e.name === name && sameMap(e.map, at);
   for (let g = gathering.getStore(); g; g = g.around) {
     const gone = g.saved.filter(there);
     for (const map of g.own) unlink(map, name, gone);

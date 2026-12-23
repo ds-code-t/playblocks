@@ -173,3 +173,28 @@ test('what fails softly in a run in the background is told of that run, and of w
     assert.deepEqual(told('block').slice(0, 2), ['soft-failed', false]);
     assert.equal((runOf('start')!.Totals as { $status: string }).$status, 'failed');
   }));
+
+test('a flow that runs itself is told of until the outer run is over', () =>
+  withScope('test', 'itself', async () => {
+    for (const how of ['in front', 'in the background'] as const) {
+      const [inner, outer] = [held(), held()];
+      const pay: () => Promise<unknown> = flow('Pay', async () => {
+        if (told('Pay')[4] === 2) return inner.run();
+        await pay();
+        return outer.run();
+      });
+      await withScope('test', how, async () => {
+        const run =
+          how === 'in front' ? pay() : (inBackground('Pay', pay, { ...soft, noKey: true }), waitFor('Pay'));
+        await later();
+        assert.deepEqual(told('Pay').slice(0, 2), ['running', undefined], how);
+        const waits = how === 'in front' ? run : waitFor('Pay');
+        inner.pass('the inner one');
+        await later();
+        assert.deepEqual(told('Pay').slice(0, 3), ['running', undefined, undefined], how);
+        outer.pass('the outer one');
+        assert.deepEqual(await Promise.all([run, waits]), ['the outer one', 'the outer one'], how);
+        assert.deepEqual(told('Pay'), ['passed', true, 'the outer one', undefined, 2], how);
+      });
+    }
+  }));

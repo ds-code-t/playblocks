@@ -53,12 +53,30 @@ interface NoKey {
   told: ValueMap;
   inside?: ValueMap;
 }
-const noKeys = new WeakMap<ValueMap, Map<string, NoKey>>();
+type NoKeys = Map<string, NoKey>;
+const noKeys = new WeakMap<ValueMap, NoKeys>();
+/** The run with no key whose steps a scope runs. */
+const ranBy = new WeakMap<Scope, NoKey & { name: string }>();
+/** A scope runs the steps of a run nobody gave a key. */
+export const runsStepsOf = (scope: Scope, name: string, run: NoKey): unknown =>
+  ranBy.set(scope, { name, ...run });
+
+/** The run of its own name that a run with no key began in (a flow that runs itself), and where both are told of. */
+const beganIn = new WeakMap<ValueMap, { name: string; around: NoKey; runs: NoKeys }>();
+/** What is told of the run of its own name that a run began in; undefined for any other. */
+export const runAround = (told: ValueMap): ValueMap | undefined => beganIn.get(told)?.around.told;
+/** A run is over: the one of its own name that it began in is told of again, while that goes on. */
+function handBack(told: ValueMap): void {
+  const { name, around, runs } = beganIn.get(told) ?? {};
+  if (!around || runs!.get(name!)?.told !== told || around.told.read('$status') !== 'running') return;
+  around.told.put('$runs', told.read('$runs'));
+  runs!.set(name!, around);
+}
 
 /** Where a run nobody gave a key is told of, by the name of what runs: a new record each time, counted on. */
 export function toldOf(name: string, from: Scope, inside?: ValueMap): ValueMap {
   const root = rootOf(from).map;
-  const runs = noKeys.get(root) ?? new Map<string, NoKey>();
+  const runs: NoKeys = noKeys.get(root) ?? new Map();
   noKeys.set(root, runs);
   const known = begunAround((r) => r.noKey?.name === name && r.noKey.root === root);
   if (known) {
@@ -68,6 +86,12 @@ export function toldOf(name: string, from: Scope, inside?: ValueMap): ValueMap {
   const before = runs.get(name)?.told.read('$runs');
   const told = new ValueMap('step');
   if (before !== undefined) told.put('$runs', before);
+  for (let s: Scope | undefined = from; s; s = s.parent) {
+    const around = ranBy.get(s);
+    if (around?.name !== name || rootOf(s).map !== root) continue;
+    beganIn.set(told, { name, around, runs });
+    break;
+  }
   runs.set(name, { told, inside });
   return told;
 }
@@ -75,7 +99,7 @@ export function toldOf(name: string, from: Scope, inside?: ValueMap): ValueMap {
 /**
  * One run of something: a step, a flow, a block, whatever goes on in the background. Its record is told how it
  * stands, what it gave back and why it failed for as long as no other run of that name has begun: what is told
- * is of the latest to begin, whichever ends first.
+ * is of the latest to begin, whichever ends first. One that began inside another of its name is a part of it.
  */
 export interface Run {
   readonly map: ValueMap;
@@ -133,8 +157,11 @@ export function runIn(map: ValueMap): Run {
     stands,
     tell(facts, over = false) {
       if (!stands()) return;
+      // One that is skipped has nothing of what an older one gave.
+      if (facts.$status === 'skipped') for (const k of FACTS) map.forget(k);
       if (facts.$status && facts.$status !== 'running' && !facts.$error) map.forget('$error');
       for (const [k, v] of Object.entries(facts)) map.put(k, v);
+      if (facts.$status && facts.$status !== 'running') handBack(map);
       if (over && map.under) for (const fn of recordListeners) fn(map.under.key, recordOf(map));
     },
   };
@@ -146,6 +173,10 @@ export function runIn(map: ValueMap): Run {
 export const runAs = <T>(runs: readonly Run[], fn: () => T): T =>
   doing.run([...runs, ...(doing.getStore() ?? [])], fn);
 
+/** Whether two maps are one: what is saved to the run is read into another map each time. */
+export const sameMap = (a: ValueMap, b: ValueMap): boolean =>
+  a === b || (a.kind === 'run' && b.kind === 'run');
+
 /**
  * Put a save of a step into its own map too, under the name it was saved by: one entry, read both ways. Where
  * it took the place of what the step had saved there (`set`), it does so here.
@@ -156,7 +187,7 @@ export function link(map: ValueMap, { map: at, name, entry }: Saved, before: rea
     unlink(
       map,
       name,
-      before.filter((e) => e.map === at && e.name === name),
+      before.filter((e) => e.name === name && sameMap(e.map, at)),
     );
   const had = entriesFor(map, name);
   if (!had.includes(entry)) map.keep(name, [...had, entry]);
