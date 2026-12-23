@@ -10,7 +10,7 @@
 //   alphanumerically  letters and digits only, any case
 //   alphabetically    as tidily, and ordered by its letters
 // Whitespace tidied: every run of spaces, tabs, line breaks and unusual spaces becomes one plain
-// space, and the ends are trimmed. The line-break rule: when the expected text has a line break,
+// space, the ends are trimmed, and a soft hyphen is left out. The line-break rule: when the expected text has a line break,
 // line breaks are real and must line up (the spaces around them are still tidied); when it has
 // none, line breaks count as spaces, so text that wraps differently at another screen size still
 // matches. The two Unicode forms of a letter (é) are one, except when the text is taken as written.
@@ -22,6 +22,8 @@ import { PbError } from '../registry/index.ts';
 import { textOf } from './reading.ts';
 import { DEFAULT_MODIFIER, definitionOf, type Modifier, type Sees, type UseContext } from './definitions.ts';
 
+/** Where a word may break at a line's end: nobody reads it. */
+const BREAK = /\u00ad/g;
 const ODD_SPACE = /[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000\ufeff]/g;
 
 /** What each word that compares text does with two texts, by its key in the grammar. */
@@ -65,10 +67,10 @@ function seen(v: unknown, sees: Sees, lines: boolean): string {
     ? u
         .replace(/\r\n?/g, '\n')
         .split(/\n+/)
-        .map((l) => l.replace(ODD_SPACE, ' ').replace(/\s+/g, ' ').trim())
+        .map((l) => l.replace(BREAK, '').replace(ODD_SPACE, ' ').replace(/\s+/g, ' ').trim())
         .filter(Boolean)
         .join('\n')
-    : u.replace(ODD_SPACE, ' ').replace(/\s+/g, ' ').trim();
+    : u.replace(BREAK, '').replace(ODD_SPACE, ' ').replace(/\s+/g, ' ').trim();
   return sees.case === 'any' ? n.toLowerCase() : n;
 }
 

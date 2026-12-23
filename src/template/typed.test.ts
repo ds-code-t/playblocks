@@ -8,6 +8,7 @@ import {
   halfTyped,
   maskText,
   onBeginnings,
+  pageSays,
   repeated,
   screenMasks,
   secretTyped,
@@ -179,6 +180,35 @@ test('a field of the page that says the letters of a typed secret holds it', asy
   await typed('linnet-83', async () => undefined);
   fieldsHold(() => ['', 'Linnets', 'size 83', 'LINNET 83 (new)']);
   assert.equal(maskText('Linnets, size 83, LINNET 83 (new)'), 'Linnets, size 83, ****** (new)');
+});
+
+test('a long secret that a page says again in groups is it in an address too, as that writes a space', async () => {
+  addSecret('tr4vq9zk2mw7');
+  await typed('tr4vq9zk2mw7', async () => undefined);
+  const link = '<a href="#TR4V%20Q9ZK%202MW7">to it</a>, 50% off';
+  assert.equal(maskText(link), link);
+  pageSays(() => link);
+  assert.equal(maskText(link), '<a href="#******">to it</a>, 50% off');
+  // A sign in it that is none of an address leaves the rest as it is.
+  pageSays(() => '%E9 100% TR4V.Q9ZK.2MW7');
+  assert.equal(maskText('for TR4V.Q9ZK.2MW7'), 'for ******');
+});
+
+test('what stands in a row on a page with a group of a long secret in each is that group, a letter or a word alone is not', async () => {
+  addSecret('wd7kq3xp9rb2');
+  await typed('wd7kq3xp9rb2', async () => undefined);
+  const said = 'WD7K, Q3XP and 9RB2 or WD7KQ';
+  pageSays(
+    () => '',
+    () => [['WD7K', 'then', 'Q3XP', '9RB2'], ['WD7K', 'Q3XP'], ['Open']],
+  );
+  assert.equal(maskText(said), said, 'not all of it, or with a word between');
+  pageSays(
+    () => '',
+    () => [['Open', ' WD7K ', 'Q3XP', '', '9RB2', 'Drop']],
+  );
+  assert.equal(maskText(said), '******, ****** and ****** or ******Q');
+  assert.equal(maskText('Open or Drop'), 'Open or Drop');
 });
 
 test('a page may write how a secret begins in another case', () => {

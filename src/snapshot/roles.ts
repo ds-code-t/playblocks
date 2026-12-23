@@ -5,8 +5,8 @@ import { IdBook } from './ids.ts';
 import { ATTR } from './model.ts';
 import { wordsUnseen } from './stylewords.ts';
 
-/** Signs of no width that only say where a line may break, or keep an empty line its height: nobody reads them. */
-const UNSEEN = /[\u200b\u2060\ufeff]/g;
+/** Signs of no width that only say where a line or a word may break, or keep an empty line its height: nobody reads them. */
+const UNSEEN = /[\u00ad\u200b\u2060\ufeff]/g;
 export const norm = (s: string | null | undefined): string =>
   (s ?? '').replace(UNSEEN, '').replace(/\s+/g, ' ').trim();
 

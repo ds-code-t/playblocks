@@ -5,7 +5,7 @@
 // title a report gets before the field is found.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { filesLeft, freshProject, picturesLeft } from '../../scripts/testkit.ts';
@@ -353,11 +353,7 @@ test('another field', async ({ page }) => {
   });
   await assert.rejects(runTests(dir, {}), /6 failed, 5 passed/);
   const files = ran(dir);
-  for (const name of Object.keys(LINES)) {
-    // Only the page tells what a field called "Pw" is, and the blob report was told the line by then.
-    const told = files.filter(([p]) => name !== 'unlike' || !p.endsWith('report.zip!report.jsonl'));
-    assert.deepEqual(holding(told, typed(name)), [], name);
-  }
+  for (const name of Object.keys(LINES)) assert.deepEqual(holding(files, typed(name)), [], name);
   // A text for a field that holds none is told as it is, where its name is misspelt too.
   assert.ok(holding(files, 'plainly').some((p) => p.startsWith('own.json')));
 });
@@ -386,8 +382,7 @@ test('unmet', async ({ page }) => {
 `,
   });
   await assert.rejects(runTests(dir, {}), /1 failed, 1 passed/);
-  // The report that several machines' runs are merged from was told the line by then.
-  const files = ran(dir).filter(([p]) => !p.endsWith('report.zip!report.jsonl'));
+  const files = ran(dir);
   for (const name of ['called', 'unmet']) assert.deepEqual(holding(files, keyOf(name)), [], name);
   // Each is told in the reports by the name it has without the key, and stands where they say.
   const own = files.find(([p]) => p === 'own.json')![1];
@@ -404,8 +399,7 @@ test('unmet', async ({ page }) => {
 test('nor is a secret in the name of a file a test attaches itself, known by then or only later', async (t) => {
   const SIGNS = 'Xumbat+31 dzyngo/58';
   const dir = freshProject(t, {
-    // The report that several machines' runs are merged from is told each file's place as it comes.
-    'playwright.config.ts': CONFIG.replace(", ['blob', { outputDir: 'blob' }]", ''),
+    'playwright.config.ts': CONFIG,
     'note.txt': 'a note',
     't.spec.ts': `${HEAD}
 test('mine', async () => {
@@ -424,6 +418,9 @@ test('mine', async () => {
   const own = files.find(([p]) => p === 'own.json')![1];
   const at = [...own.matchAll(/"path": (".*")/g)].map(([, path]) => JSON.parse(path!) as string);
   assert.ok(at.length === 3 && at.every((path) => readFileSync(path, 'utf8') === 'a note'), at.join('\n'));
+  // The report that several machines' runs are merged from holds each, though it was told its place as it came.
+  const held = files.filter(([p, text]) => p.startsWith('blob/report.zip!resources/') && text === 'a note');
+  assert.equal(held.length, 3);
   for (const name of ['known-', 'late-', 'no-secret-'])
     assert.ok(
       files.some(
@@ -431,4 +428,39 @@ test('mine', async () => {
       ),
       name,
     );
+});
+
+test('files attached under names that differ in a secret alone stay as many, and a long name is no failure', async (t) => {
+  const dir = freshProject(t, {
+    't.spec.ts': `import { writeFileSync } from 'node:fs';
+${HEAD}
+test('codes', async ({}, info) => {
+  const path = info.outputPath('code.txt');
+  const attach = async (name, text) => { writeFileSync(path, text); await info.attach(name, { path }); };
+  await pb('save "' + keyOf('one') + '" kept secret as "one"');
+  await attach('code ' + keyOf('one'), 'first');
+  await attach('code ' + keyOf('two'), 'second');
+  await attach('code ' + keyOf('two'), 'second');
+  await attach('\u6f22'.repeat(70), 'long');
+  await pb('save "' + keyOf('two') + '" kept secret as "two"');
+});
+`,
+  });
+  // With the report that is told where each file is as it comes, and without it.
+  for (const config of [CONFIG, CONFIG.replace(", ['blob', { outputDir: 'blob' }]", '')]) {
+    writeFileSync(join(dir, 'playwright.config.ts'), config);
+    await runTests(dir, {});
+    const files = ran(dir);
+    for (const name of ['one', 'two']) assert.deepEqual(holding(files, keyOf(name)), [], name);
+    const own = files.find(([p]) => p === 'own.json')![1];
+    const at = [...own.matchAll(/"path": (".*")/g)].map(([, path]) => JSON.parse(path!) as string);
+    const want = ['first', 'second', 'second', 'long'];
+    assert.deepEqual(
+      at.map((path) => readFileSync(path, 'utf8')),
+      want,
+    );
+    const [record] = files.filter(([p]) => p.endsWith('/record.json')).at(-1)!;
+    const kept = files.filter(([p]) => p.startsWith(record.replace(/record\.json$/, 'attachments/')));
+    assert.deepEqual(kept.map(([, text]) => text).sort(), [...want].sort());
+  }
 });

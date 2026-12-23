@@ -20,7 +20,7 @@ import type { Page } from '@playwright/test';
 import { currentTestInfo } from '../data/index.ts';
 import { shot } from '../driver-browser/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { later, PbError, type Reach } from '../registry/index.ts';
+import { later, PbError, type Reach, toldShort } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
 import {
   couldBe,
@@ -30,12 +30,13 @@ import {
   identityOf,
   likenessChanges,
   likenessLine,
+  MEMBER_SEL,
   replay,
   type SNode,
   savedFrame,
   type Snapshot,
 } from '../snapshot/index.ts';
-import { MASK, maskStamp, maskText } from '../template/index.ts';
+import { MASK, maskStamp, maskText, readsAs } from '../template/index.ts';
 import { log, type LogOptions } from './outcome.ts';
 
 type ScreenLook = 'elements' | 'layout' | 'looks' | 'none';
@@ -57,6 +58,8 @@ export interface SavedElement
   id?: string;
   box?: Box;
   hidden?: true;
+  /** What its row, list item or card says, where a secret there was all that told it from the others. */
+  among?: string;
 }
 
 interface ScreenState {
@@ -84,22 +87,18 @@ export function screenDir(name: string, cwd = process.cwd()): string {
 const said = (tag: string, id: string | null | undefined, name: string) =>
   `<${tag}${id ? ` #${id}` : ''}> "${name}"`;
 
-/** Whether a text is the one saved, which may have any text where a secret stood. */
-function reads(saved: string, now: string): boolean {
-  const parts = saved.split(MASK);
-  let at = 0;
-  return parts.length === 1
-    ? now === saved
-    : now.startsWith(parts[0]) &&
-        now.endsWith(parts.at(-1)!) &&
-        parts.every((p) => (at = now.indexOf(p, at) + p.length) >= p.length);
-}
-
 type Limits = { trusted?: string[]; rows?: number; spots?: number };
+
+/** What the row, list item or card an element stands in says. */
+const amongOf = (page: Snapshot, n: SNode): string | undefined => {
+  const member = n.el.closest(MEMBER_SEL);
+  return member ? page.byEl.get(member)?.text : undefined;
+};
 
 /**
  * What is saved of an element: of what tells it from the others, what the page says with its secrets
- * masked as well as without. No text of the page is saved but what the element itself is called.
+ * masked as well as without. No text of the page is saved but what the element itself is called, and what
+ * its row says, masked, where a secret in it was all that told which one it is.
  */
 function savedOf(page: Snapshot, told: Snapshot, ref: string, opts: Limits): SavedElement {
   // No live element: a saved screen is read in another run, where DevTools' ids mean nothing.
@@ -111,6 +110,7 @@ function savedOf(page: Snapshot, told: Snapshot, ref: string, opts: Limits): Sav
   // A key within a group is looked for in that group alone.
   const keys = both(is.keys, as.keys).filter((k) => k.startsWith('p|') || group);
   const id = told.node(ref).el.getAttribute('id');
+  const among = is.keys.length && !keys.length ? amongOf(told, told.node(ref)) : undefined;
   return {
     tag: is.tag,
     role: is.role,
@@ -124,6 +124,7 @@ function savedOf(page: Snapshot, told: Snapshot, ref: string, opts: Limits): Sav
     own: both(is.own, keys),
     ...(is.called && JSON.stringify(is.called) === JSON.stringify(as.called) ? { called: is.called } : {}),
     ...(group ? { group } : {}),
+    ...(among ? { among: maskText(among) } : {}),
   };
 }
 
@@ -134,8 +135,11 @@ function wrongWith(
   st: ScreenState,
   opts: Limits,
 ): string | undefined {
-  const wasSaid = `${said(was.tag, was.id, was.name)} the screen was written against`;
-  const { id: _id, hidden, ...rest } = was;
+  /** Which of several like it, where only the words round it say so. */
+  const at = (words: string | undefined) =>
+    was.among && words !== undefined ? ` in "${toldShort(words, 80)}"` : '';
+  const wasSaid = `${said(was.tag, was.id, was.name)}${at(was.among)} the screen was written against`;
+  const { id: _id, hidden, among, ...rest } = was;
   const order = opts.trusted ?? IDENTITY_KEYS;
   const fingerprint = { ...rest, text: '', ids: {}, structure: '', visible: !hidden, order };
   const identity = { ref: 'saved', strategies: [], fingerprint };
@@ -147,9 +151,15 @@ function wrongWith(
     } catch (e) {
       return `: the ${wasSaid} ${(e as Error).message.replace(/^element \S+ /, '')}`;
     }
-  // One that nothing tells from others like it is known by its kind, its place and what it is called alone.
-  else same = couldBe(snap, identity, { rows, spots }).includes(n) && reads(was.name, n.name || n.text);
-  if (!same) return ` now finds ${said(n.tag, n.el.getAttribute('id'), n.name)}, not the ${wasSaid}`;
+  // One that nothing tells from others like it is known by its kind, its place and what it is called alone,
+  // and one that a secret told, by what stands round that too.
+  else
+    same =
+      couldBe(snap, identity, { rows, spots }).includes(n) &&
+      readsAs(was.name, n.name || n.text) &&
+      (among === undefined || readsAs(among, amongOf(snap, n) ?? ''));
+  if (!same)
+    return ` now finds ${said(n.tag, n.el.getAttribute('id'), n.name)}${at(amongOf(snap, n))}, not the ${wasSaid}`;
   if ((st.look !== 'layout' && st.look !== 'looks') || !was.box || !n.box) return undefined;
   const c = (b: Box) => [b.x + b.w / 2, b.y + b.h / 2];
   const [x0, y0] = c(was.box);
@@ -185,7 +195,7 @@ export async function screenElement(label: string, now: { snap: Snapshot; node: 
   const wrong = wrongIn(mine);
   if (wrong) st.problems.push(`${label}${wrong}`);
   // Its words may be a secret this test finds out later, or be new since the screen was saved.
-  const like = mine.length ? [] : saved.filter(([k]) => k.includes(MASK) && reads(k, label));
+  const like = mine.length ? [] : saved.filter(([k]) => k.includes(MASK) && readsAs(k, label));
   if (wrongIn(like))
     recordEvent({
       type: 'log',
@@ -290,6 +300,7 @@ export async function screen(
               frame: await takeFrame(page),
               picture: await shot(page, { type: 'png', scale: 'css', reach }),
             },
+            readsAs,
           );
           if (l.score < likeness)
             throw new PbError(

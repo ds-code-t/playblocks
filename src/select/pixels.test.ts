@@ -4,7 +4,17 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { test } from 'node:test';
 import { pictureTransform, Snapshot, snapshotBackend } from '../snapshot/index.ts';
-import { crop, decodePng, encodePng, type Image, setNamedSelectors, resize, select, ssim } from './index.ts';
+import {
+  COVER,
+  crop,
+  decodePng,
+  encodePng,
+  type Image,
+  setNamedSelectors,
+  resize,
+  select,
+  ssim,
+} from './index.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 
 const blank = (w: number, h: number, rgb = [255, 255, 255]): Image => {
@@ -36,11 +46,39 @@ test('PNG round trip, crop, and SSIM', () => {
   assert.equal(back.width, 40);
   assert.deepEqual([...back.data.subarray(0, 8)], [...a.data.subarray(0, 8)]);
   const t = crop(a, 4, 4, 16, 16);
-  assert.ok(ssim(t, t) > 0.999);
+  assert.ok(ssim(t, t)! > 0.999);
   const b = blank(40, 40);
   icon(b, 0, 0, 2, [20, 20, 20]); // the same icon at twice the size (another DPI)
-  assert.ok(ssim(t, crop(b, 0, 0, 32, 32)) > 0.8, 'scaled copy matches');
-  assert.ok(ssim(t, blank(16, 16)) < 0.2, 'blank does not match');
+  assert.ok(ssim(t, crop(b, 0, 0, 32, 32))! > 0.8, 'scaled copy matches');
+  assert.ok(ssim(t, blank(16, 16))! < 0.2, 'blank does not match');
+});
+
+test('what is covered in one picture is left out of both, and a dark page is no cover', () => {
+  /** A window with words in two places, the first in `rgb`, and a stretch of it painted over. */
+  const page = (rgb: number[], covered?: number[], words = 160) => {
+    const img = blank(400, 200);
+    const fill = (x: number, y: number, w: number, h: number, colour: number[]) => {
+      for (let v = y; v < y + h; v++) for (let u = x; u < x + w; u++) img.data.set(colour, (v * 400 + u) * 4);
+    };
+    for (let x = 0; x < 160; x += 8) fill(20 + x, 20, 4, 14, [...rgb, 255]);
+    for (let x = 0; x < words; x += 8) fill(20 + x, 120, 4, 14, [20, 20, 20, 255]);
+    if (covered) fill(12, 12, 180, 30, covered);
+    return img;
+  };
+  const [shown, other] = [page([20, 20, 20]), page([220, 0, 0])];
+  const saved = page([20, 20, 20], COVER);
+  assert.ok(ssim(saved, shown)! > 0.99, `${ssim(saved, shown)}`);
+  assert.ok(ssim(saved, other)! > 0.99 && ssim(other, saved)! > 0.99, 'whatever stands there now');
+  assert.ok(ssim(saved, page([20, 20, 20], undefined, 40))! < 0.9, 'the rest is compared');
+  // The same grey as the page's own.
+  assert.ok(ssim(page([20, 20, 20], [38, 38, 38, 255]), shown)! < 0.5);
+  // At another size, as a picture of the screen's own pixels is: what is smaller blends at the edges.
+  assert.ok(ssim(resize(page([20, 20, 20], COVER), 200, 100), resize(other, 200, 100))! > 0.97);
+  // A page all of that grey is one to compare; with all of a picture covered there is nothing to say.
+  assert.notEqual(ssim(blank(40, 40, COVER.slice(0, 3)), shown), undefined);
+  const whole = blank(40, 40);
+  for (let i = 0; i < whole.data.length; i += 4) whole.data.set(COVER, i);
+  assert.equal(ssim(decodePng(encodePng(whole)), shown), undefined);
 });
 
 test('image and paint operands on a snapshot with its screenshot', (ctx) => {

@@ -4,36 +4,10 @@
 // It reads only trace.trace from the zip, checks the trace's format version, and matches each log to
 // a call by its start time. An unknown version is skipped with a note; PlayBlocks never needs a trace.
 import { readFileSync } from 'node:fs';
-import { inflateRawSync } from 'node:zlib';
+import { unzipEntries } from './zip.ts';
 
 /** Trace format versions this reader knows (Playwright 1.50 to 1.65 write 7 to 10). */
 const KNOWN = new Set([7, 8, 9, 10]);
-
-/** The files in a zip, by name (stored or deflated entries; enough for Playwright's traces). */
-export function unzipEntries(buf: Buffer, want: (name: string) => boolean): Map<string, Buffer> {
-  const out = new Map<string, Buffer>();
-  // The end of central directory record.
-  let e = buf.length - 22;
-  while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--;
-  if (e < 0) return out;
-  const count = buf.readUInt16LE(e + 10);
-  let p = buf.readUInt32LE(e + 16);
-  for (let i = 0; i < count && buf.readUInt32LE(p) === 0x02014b50; i++) {
-    const method = buf.readUInt16LE(p + 10);
-    const size = buf.readUInt32LE(p + 20);
-    const nameLen = buf.readUInt16LE(p + 28);
-    const extraLen = buf.readUInt16LE(p + 30);
-    const commentLen = buf.readUInt16LE(p + 32);
-    const local = buf.readUInt32LE(p + 42);
-    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
-    p += 46 + nameLen + extraLen + commentLen;
-    if (!want(name)) continue;
-    const lh = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
-    const data = buf.subarray(lh, lh + size);
-    out.set(name, method === 0 ? Buffer.from(data) : method === 8 ? inflateRawSync(data) : Buffer.alloc(0));
-  }
-  return out;
-}
 
 /**
  * Each call's waiting log, by the order of the calls given (their start times, epoch ms). Calls

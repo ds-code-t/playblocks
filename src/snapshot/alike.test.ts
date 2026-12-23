@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { test } from 'node:test';
-import type { Image } from '../select/index.ts';
+import { COVER, type Image } from '../select/index.ts';
 import { howAlike, likenessChanges, likenessLine } from './alike.ts';
 import type { SnapshotFile } from './model.ts';
 
@@ -49,6 +49,31 @@ test('the meaning weighs seven tenths and the picture three; either alone is the
   assert.equal(picture.structure, undefined);
   assert.equal(picture.score, picture.picture);
   assert.equal(howAlike({}, {}).score, 0);
+});
+
+test('a page kept without its secrets is alike to one that shows them, or others, in their place', () => {
+  const form = (key: string, more = '') =>
+    page(
+      `<button data-pb-id="n2" data-pb-box="0,0,80,20">Copy ${key} now, ${'which is long '.repeat(6)}</button><input data-pb-id="n3" aria-label="Token ${key}" data-pb-box="0,30,80,20"><button data-pb-id="n4" data-pb-box="0,60,80,20">Drop${more}</button>`,
+    );
+  const reads = (kept: string, name: string) => {
+    const [before, after] = kept.split('*');
+    return after !== undefined && name.startsWith(before) && name.endsWith(after);
+  };
+  for (const now of [form('Kv7-abc'), form('another-one-9'), form('*')]) {
+    assert.equal(howAlike({ frame: form('*') }, { frame: now }, reads).score, 1);
+    assert.equal(howAlike({ frame: now }, { frame: form('*') }, reads).score, 1);
+  }
+  const other = howAlike({ frame: form('*') }, { frame: form('Kv7-abc', ' it') }, reads);
+  assert.deepEqual([other.missing, other.added], [['button "Drop"'], ['button "Drop it"']]);
+  assert.ok(howAlike({ frame: form('*') }, { frame: form('Kv7-abc') }).score < 0.5);
+  // One covered whole says nothing: the meaning alone tells.
+  const covered: Image = {
+    ...halves(),
+    data: new Uint8Array(16 * 16 * 4).map((_, i) => COVER[i % 4]),
+  };
+  const l = howAlike({ frame: PAY, picture: covered }, { frame: PAY, picture: halves() });
+  assert.deepEqual([l.score, l.picture], [1, undefined]);
 });
 
 // ---------- the guard: one "how alike", one "same element" ----------

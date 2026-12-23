@@ -20,7 +20,7 @@ import {
   type Sought,
 } from '../driver-browser/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { decodePng, encodePng } from '../select/index.ts';
+import { COVER, decodePng, encodePng } from '../select/index.ts';
 import type { Snapshot } from '../snapshot/index.ts';
 import { maskStamp, screenMasks } from '../template/index.ts';
 import type { ChangeEntry, FeedStamp } from '../watch/index.ts';
@@ -246,7 +246,7 @@ const isPng = (bytes: Buffer): boolean => bytes[0] === 0x89;
 
 /** A picture with boxes painted over; one that is no PNG, which nothing here can draw in, is covered whole. */
 function pictureWithout(png: Buffer, boxes: PictureBox[], width?: number): Buffer {
-  if (!isPng(png)) return encodePng({ width: 1, height: 1, data: new Uint8Array([38, 38, 38, 255]) });
+  if (!isPng(png)) return encodePng({ width: 1, height: 1, data: new Uint8Array(COVER) });
   const image = decodePng(png);
   return paintedOver(image, boxes, width ? width / image.width : 1);
 }

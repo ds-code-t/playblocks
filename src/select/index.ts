@@ -15,5 +15,5 @@ export {
 } from './eval.ts';
 export { drawMarks, MARK_TINTS } from './marks.ts';
 export { looksLikeQuery, OPERANDS, operandKind } from './operands.ts';
-export { crop, decodePng, encodePng, type Image, paintShare, resize, spread, ssim } from './pixels.ts';
+export { COVER, crop, decodePng, encodePng, type Image, paintShare, resize, spread, ssim } from './pixels.ts';
 export { formatQuery, type Node, parseQuery, tokenize } from './parse.ts';

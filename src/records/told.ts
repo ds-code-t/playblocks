@@ -147,9 +147,15 @@ export class ToldSecrets {
   readonly #sums = new Sums();
   /** Those with white space in them, each as one space: a page may break one over lines. */
   readonly #spaced = new Sums();
+  #learned = 0;
 
   get size(): number {
     return this.#hashes.size;
+  }
+
+  /** How often something new was told: a text masked since the last of them holds none of it. */
+  get learned(): number {
+    return this.#learned;
   }
 
   clear(): void {
@@ -161,6 +167,8 @@ export class ToldSecrets {
   }
 
   add({ hashes = [], sums = [], spaced = [], beginnings = [] }: Partial<ToldValues>): void {
+    if (hashes.some((h) => !this.#hashes.has(h)) || beginnings.some((h) => !this.#beginnings.has(h)))
+      this.#learned++;
     for (const h of hashes) this.#hashes.add(h);
     for (const h of beginnings) this.#beginnings.add(h);
     if (beginnings.length) this.#first.clear();

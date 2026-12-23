@@ -24,7 +24,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { readHost, stopHost } from '../src/agent/client.ts';
 import { writeDefinitionFile } from '../src/data/index.ts';
-import { unzipEntries } from '../src/records/tracelog.ts';
+import { unzipEntries } from '../src/records/zip.ts';
 
 export const REPO = resolve(import.meta.dirname, '..');
 

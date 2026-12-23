@@ -5,6 +5,8 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
 import { classifyError, newLaunchId, PlayBlocksReporter, recordEvent, slug, zip } from './index.ts';
+import { type BlobRow, maskBlob } from './blob.ts';
+import { unzipEntries } from './zip.ts';
 
 test('error scopes', () => {
   assert.equal(classifyError('page.goto: net::ERR_CONNECTION_REFUSED at http://x', []), 'environmental');
@@ -39,6 +41,49 @@ test('zip round trip', () => {
     const data = inflateRawSync(buf.subarray(off + 30 + nlen, off + 30 + nlen + csize));
     assert.deepEqual(data, f.data);
     off += 30 + nlen + csize;
+  }
+});
+
+test('a blob report is masked in its place, whatever else its zip holds, or is said to be one nobody can read', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pb-blob-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'report.zip');
+  const picture = { name: 'resources/a.png', data: Buffer.from([137, 80, 78, 71, 0, 10, 13]) };
+  // What takes more room than what is left once it is masked: the zip ends sooner.
+  const noise = Array.from({ length: 400 }, (_, i) => (i * 7919).toString(36)).join('');
+  const rows = [
+    { method: 'onConfigure', params: { config: { rootDir: '/pin' } } },
+    { method: 'onStepBegin', params: { testId: 'pin', step: { title: `type pin ${noise} \u00e9` } } },
+    { method: 'onEnd', params: { result: { status: 'passed' } } },
+  ];
+  const written = (all: object[]) => Buffer.from(all.map((r) => `${JSON.stringify(r)}\n`).join(''));
+  const report = { name: 'report.jsonl', data: written(rows) };
+  const mask = ({ params }: BlobRow) => {
+    params!.step!.title = params!.step!.title.replace(`pin ${noise}`, '******');
+  };
+  writeFileSync(file, zip([picture, report]));
+  assert.equal(maskBlob(file, mask), true);
+  const now = unzipEntries(readFileSync(file), () => true);
+  assert.deepEqual(now.get(picture.name), picture.data);
+  assert.equal(
+    now.get(report.name)!.toString(),
+    report.data.toString().replace(`type pin ${noise}`, 'type ******'),
+  );
+  assert.ok(
+    readFileSync(file).length < zip([picture, report]).length,
+    'nothing of what it held stands behind it',
+  );
+  // One with nothing to mask is as it was, to the byte.
+  const had = readFileSync(file);
+  assert.equal(
+    maskBlob(file, () => {}),
+    true,
+  );
+  assert.deepEqual(readFileSync(file), had);
+  for (const other of [zip([report, picture]), zip([]), Buffer.from('no zip'), Buffer.alloc(0)]) {
+    writeFileSync(file, other);
+    assert.equal(maskBlob(file, mask), false);
+    assert.deepEqual(readFileSync(file), other);
   }
 });
 

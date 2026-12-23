@@ -310,7 +310,7 @@ const MONITOR = { w: 1920, h: 1080 };
  * it is out of sight (`''`), only what its style draws there is left.
  */
 const textNow = (el: Element, drawn: string | undefined, known: Known): string =>
-  drawn || (drawn === '' ? '' : contentText(el, known)) || onlyStyleWords(el);
+  norm(drawn) || (drawn === '' ? '' : contentText(el, known)) || onlyStyleWords(el);
 
 /** Whether an element is taken off the page (`display: none`, `hidden`): an option of a list is then not offered. */
 export function notDisplayed(el: Element): boolean {

@@ -79,6 +79,7 @@ export {
   MASK,
   maskCut,
   oneSpaced,
+  readsAs,
   withoutValue,
 } from './masking.ts';
 export {

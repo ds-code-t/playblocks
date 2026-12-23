@@ -15,7 +15,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { CDPSession, Page } from '@playwright/test';
 import { mayRun, PbError, type Reach } from '../registry/index.ts';
-import { crop, decodePng, encodePng, type Image, resize } from '../select/index.ts';
+import { COVER, crop, decodePng, encodePng, type Image, resize } from '../select/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';
 import { ask, outside, screenScale } from './session.ts';
 
@@ -96,9 +96,6 @@ function covered(page: Page, o: ShotOptions): ShotOptions {
     },
   };
 }
-
-/** The colour painted over what must not show. */
-const COVER = [38, 38, 38, 255];
 
 /** How far a letter's ink may stand out of its box (a slanted one, a smoothed edge), in CSS pixels. */
 const INK = 2;

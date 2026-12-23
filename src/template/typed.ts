@@ -17,7 +17,7 @@
 // one with a digit in it (`LONG`) is known by its letters and digits in any text: a page that takes a
 // card or a key says it again in groups or in capitals, whatever its field did with it.
 import { getTestScope } from '../data/index.ts';
-import { type Begun, holdsValue, type Masked, maskAll } from './masking.ts';
+import { type Begun, decoded, holdsValue, type Masked, maskAll } from './masking.ts';
 import { fieldsTogether } from './pieces.ts';
 import { maskAs, maskBeginnings, maskedBeginnings, maskedValues } from './resolve.ts';
 
@@ -153,20 +153,29 @@ const LONG = 8;
 /** What may stand between two of them where a page writes them in groups. */
 const APART = '[^\\p{L}\\p{N}<>]{0,3}';
 
-/** What a page says: each other way it writes a long secret the test typed is that secret from now on. */
-export function pageSays(text: () => string): void {
+/**
+ * What a page says: each other way it writes a long secret the test typed is that secret from now on.
+ * `rows`: what stands in a row there with a part of it in each (buttons, the attributes of one element),
+ * where each group of three letters or more is one by itself, as it is in fields.
+ */
+export function pageSays(text: () => string, rows: () => string[][] = () => []): void {
   const long = [...typedSecrets.values()].flatMap(({ value, owner, kept }) =>
     [...kept]
       .filter((letters) => letters.length >= LONG && /\p{N}/u.test(letters))
       .map((letters) => ({ value, owner, letters })),
   );
   if (!long.length) return;
-  const said = text();
+  // An address writes a space between two groups as `%20`.
+  const said = decoded(text());
   const bare = bareOf(said);
   for (const { value, owner, letters } of long)
     if (bare.includes(letters))
       for (const [as] of said.matchAll(new RegExp([...letters].join(APART), 'giu')))
         if (as !== value) maskAs(value, as, owner);
+  for (const row of rows())
+    for (const { value, owner, letters } of long)
+      for (const i of fieldsTogether(row, [{ value: letters }]).keys())
+        if (row[i].trim().length >= 3) maskAs(value, row[i].trim(), owner);
 }
 
 /** Give a text to a page by typing it: `type` is told of the masked values in it, if any. */

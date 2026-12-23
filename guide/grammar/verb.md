@@ -66,7 +66,7 @@ Gives the page input as a person does: the mouse, the keyboard, the address bar.
 - `middle-click`: Clicks it with the middle mouse button. `middle-click the "Docs" Link`
 - `move the mouse`: Moves the mouse to a thing or by an offset, without clicking. `move the mouse to the "Help" Icon`
 - `navigate to`: Goes to an address, or to a named App or Page. `navigate to "https://shop.example.com"`
-- `paste`: Pastes a value into it, as from the clipboard. `paste "{{address}}" into the "Address" Textarea`
+- `paste`: Pastes a value into it, as from the clipboard: a page that takes a paste itself, or wants none there, is told of it. `paste "{{address}}" into the "Address" Textarea`
 - `press`: Presses keys by their names, optionally on something. `press "Enter" on the "Search" Textbox`
 - `press the mouse on`: Presses the mouse button down on it and holds it. `press the mouse on the "Card" Drag Handle`
 - `release the mouse`: Lets go of the mouse button, optionally over something. `release the mouse on the "Done" List`

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { filesLeft, freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
+import { COVER, decodePng } from '../select/index.ts';
 
 test('a screen block records its picture, then compares how the page looks, writing no style onto its fields', async (t) => {
   const dir = freshProject(t, {
@@ -152,4 +153,80 @@ for (const way of ['known', 'late'])
     /the <button> "Copy" the screen was written against is not on the page/,
   );
   await assert.rejects(swapped('called'), /now finds <button> "Other", not the <button> "Twin" the screen/);
+});
+
+test('a page that shows a secret a later line names is checked by how it looks, on each later run and whatever the secret is', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    's.spec.ts': `import { checkPage, pb, screen, test } from 'playblocks';
+const key = process.env.SHOWN.split('').reverse().join('');
+const style = '<style>body { font: 20px sans-serif } .drop { color: ' + (process.env.CHANGED ? 'red; font-size: 60px' : 'black') + ' }</style>';
+const PAGES = {
+  'a cell': '<table><tr><th>Key</th><td>' + key + '</td></tr></table><h1>Desk</h1><p class="drop">Drop it off here</p><button>Go</button>',
+  'a form': '<label>Token ' + key + ' <input></label><label>Name <input></label><button title="Copy ' + key + '">Copy</button><button>Go</button>' +
+    '<table><tr><th>Key</th><td>' + key + '</td></tr></table><p class="drop">Drop it off here</p>',
+};
+for (const [name, page_] of Object.entries(PAGES))
+  test(name, async ({ page }) => {
+    await page.setContent(style + page_ + (process.env.CHANGED ? '<button>New</button><h2>Also</h2>' : ''));
+    await checkPage(name, { closeness: 0.95 });
+    const ok = await screen(name, async () => { await pb('click the "Go" Button'); }, { look: 'looks', likeness: 0.95 });
+    if (!ok) throw new Error('the screen block did not pass');
+    await pb('save the "Key" Cell kept secret as "key"');
+  });
+`,
+  });
+  const run = (key: string, env: Record<string, string> = {}) =>
+    runTests(dir, {}, { ...process.env, SHOWN: [...key].reverse().join(''), ...env });
+  await run('Quokka-99-wombat-77');
+  const saved = readFileSync(join(dir, 'screens', 'a-cell', 'screen.png'));
+  assert.ok(
+    decodePng(saved).data.some((c, i) => i % 4 === 3 && c === COVER[3]),
+    'the picture is covered',
+  );
+  await run('Quokka-99-wombat-77');
+  await run('Xumbat-31-dzyngo-5');
+  await assert.rejects(
+    run('Quokka-99-wombat-77', { CHANGED: '1' }),
+    /2 failed.*new: button "New", heading "Also"/,
+  );
+  assert.deepEqual(readFileSync(join(dir, 'screens', 'a-cell', 'screen.png')), saved);
+});
+
+test('an element in a list item that a secret told from the others is told by the words beside the secret', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    's.spec.ts': `import { pb, screen, test } from 'playblocks';
+const key = process.env.SHOWN.split('').reverse().join('');
+const says = process.env.HAS.split(',').map((who) => who + ' ' + (who === process.env.KEY ? key : 'has none'));
+const PAGE = '<ul>' + says.map((s) => '<li>' + s + ' <button>Drop</button></li>').join('') + '</ul>';
+for (const way of ['known', 'late'])
+  test(way, async ({ page }) => {
+    await page.setContent(PAGE);
+    const keep = () => pb('save "' + key + '" kept secret as "key"');
+    if (way === 'known') await keep();
+    const ok = await screen(way, async () => {
+      await pb('click the "Drop" Button in the Item containing "' + key + '"');
+    });
+    if (!ok) throw new Error('the screen block did not pass');
+    if (way === 'late') await keep();
+  });
+`,
+  });
+  const run = (key: string, HAS: string, KEY: string) =>
+    runTests(dir, {}, { ...process.env, SHOWN: [...key].reverse().join(''), HAS, KEY });
+  await run('7304-Farnok-dwelm', 'Ada,Bob', 'Ada');
+  const saved = readFileSync(join(dir, 'screens', 'late', 'elements.json'), 'utf8');
+  assert.match(saved, /"among": "Ada \*{6} Drop"/);
+  assert.doesNotMatch(saved, /Farnok|dwelm/);
+  await run('7304-Farnok-dwelm', 'Ada,Bob', 'Ada');
+  // Another secret there, and her place in the list, are no other element; the key in Bob's item is one.
+  await run('9911-Quell-ibex', 'Bob,Ada', 'Ada');
+  // Where the step itself is known to name a secret at the test's end alone, that is a warning.
+  await assert.rejects(
+    run('7304-Farnok-dwelm', 'Ada,Bob', 'Bob'),
+    /1 failed, 1 passed.*known.*now finds <button> "Drop" in "Bob \*{6} Drop", not the <button> "Drop" in "Ada \*{6} Drop" the screen/,
+  );
 });

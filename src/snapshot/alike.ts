@@ -2,8 +2,11 @@
 // clip's, a Frozen Page check's) with the page now. Each side is a frame and, where one was kept, a
 // picture of the window. A page's meaning is what a person sees of its controls and key text, in
 // page order; its picture is compared by structural similarity at a small size. Both together weigh
-// the meaning seven tenths and the picture three tenths; either alone stands for the whole.
+// the meaning seven tenths and the picture three tenths; either alone stands for the whole. A page kept on
+// purpose is kept without its secrets, and which they are is known late on a later run too: what is covered
+// in one picture is left out of both, and a masked name is any name that reads so around the mask.
 // Whether one element is the same one as before is the other question, answered by `same.ts`.
+import { toldShort } from '../registry/index.ts';
 import { decodePng, type Image, ssim } from '../select/index.ts';
 import type { SnapshotFile } from './model.ts';
 import { Snapshot } from './snapshot.ts';
@@ -53,38 +56,54 @@ const MEANING = new Set([
 
 interface Item {
   role: string;
+  /** The whole of its name. */
   name: string;
 }
+
+/** Whether a name kept on one side is that of the other, where they are not written alike: one may be kept masked. */
+type Reads = (kept: string, name: string) => boolean;
 
 /** What a frame means: what a person sees of its controls and key text, in page order. */
 function meaningOf(frame: SnapshotFile): Item[] {
   return new Snapshot(frame).nodes
     .filter((n) => n.level === 'visible' && MEANING.has(n.role))
-    .map((n) => ({ role: n.role, name: n.name.replace(/\s+/g, ' ').trim().slice(0, 80) }));
+    .map((n) => ({ role: n.role, name: n.name.replace(/\s+/g, ' ').trim() }));
 }
 
-const keyOf = (i: Item) => `${i.role}|${i.name.toLowerCase()}`;
+/** An item as it is told: as written on the page. */
+const saidOf = (i: Item) => (i.name ? `${i.role} "${toldShort(i.name, 80)}"` : i.role);
 
 /** By meaning: twice the longest common run of items over both lengths. Class names, ids and other attributes play no part. */
-function byMeaning(a: Item[], b: Item[]): { score: number; missing: string[]; added: string[] } {
+function byMeaning(
+  a: Item[],
+  b: Item[],
+  reads: Reads,
+): { score: number; missing: string[]; added: string[] } {
+  if (!a.length && !b.length) return { score: 1, missing: [], added: [] };
+  const keyOf = (i: Item) => saidOf(i).toLowerCase();
   const x = a.map(keyOf);
   const y = b.map(keyOf);
-  if (!x.length && !y.length) return { score: 1, missing: [], added: [] };
+  const same = (i: number, j: number) =>
+    x[i] === y[j] ||
+    (a[i].role === b[j].role && (reads(a[i].name, b[j].name) || reads(b[j].name, a[i].name)));
   const dp: number[][] = Array.from({ length: x.length + 1 }, () => new Array<number>(y.length + 1).fill(0));
   for (let i = x.length - 1; i >= 0; i--)
     for (let j = y.length - 1; j >= 0; j--)
-      dp[i][j] = x[i] === y[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-  const ys = new Set(y);
-  const xs = new Set(x);
-  // Shown as written on the page, not as compared.
-  const shownAs = new Map<string, string>();
-  for (const i of [...a, ...b])
-    if (!shownAs.has(keyOf(i))) shownAs.set(keyOf(i), i.name ? `${i.role} "${i.name}"` : i.role);
-  const show = (k: string) => shownAs.get(k) ?? k;
+      dp[i][j] = same(i, j) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  /** Those no item of the other side is, each once, as it is written first. */
+  const alone = (items: Item[], isIn: (at: number) => boolean) =>
+    [
+      ...new Map(
+        items
+          .filter((_, i) => !isIn(i))
+          .map((i) => [keyOf(i), saidOf(i)] as const)
+          .toReversed(),
+      ).values(),
+    ].toReversed();
   return {
     score: (2 * dp[0][0]) / (x.length + y.length),
-    missing: [...new Set(x.filter((k) => !ys.has(k)))].map(show),
-    added: [...new Set(y.filter((k) => !xs.has(k)))].map(show),
+    missing: alone(a, (i) => y.some((_, j) => same(i, j))),
+    added: alone(b, (j) => x.some((_, i) => same(i, j))),
   };
 }
 
@@ -97,9 +116,13 @@ const imageOf = (p: Uint8Array | Image): Image | undefined => {
   }
 };
 
-/** How alike page `b` is to page `a`: by meaning where both have a frame, by picture where both have one. */
-export function howAlike(a: PageSide, b: PageSide): Likeness {
-  const m = a.frame && b.frame ? byMeaning(meaningOf(a.frame), meaningOf(b.frame)) : undefined;
+/**
+ * How alike page `b` is to page `a`: by meaning where both have a frame, by picture where both have one,
+ * but for what is covered in either. `reads` says which names that are not written alike are one all the
+ * same.
+ */
+export function howAlike(a: PageSide, b: PageSide, reads: Reads = () => false): Likeness {
+  const m = a.frame && b.frame ? byMeaning(meaningOf(a.frame), meaningOf(b.frame), reads) : undefined;
   const pa = a.picture && imageOf(a.picture);
   const pb = b.picture && imageOf(b.picture);
   const picture = pa && pb ? ssim(pa, pb) : undefined;

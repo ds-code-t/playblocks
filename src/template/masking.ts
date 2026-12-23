@@ -14,6 +14,18 @@
 /** What stands in place of a masked value. */
 export const MASK = '******';
 
+/** Whether a text is the one that was kept masked, which may have any text where a secret stood. */
+export function readsAs(kept: string, text: string): boolean {
+  if (!kept.includes(MASK)) return text === kept;
+  const parts = kept.split(MASK);
+  let at = 0;
+  return (
+    text.startsWith(parts[0]) &&
+    text.endsWith(parts.at(-1)!) &&
+    parts.every((p) => (at = text.indexOf(p, at) + p.length) >= p.length)
+  );
+}
+
 /**
  * A map as it may be told: each value by `value`, and each name by `name`, asked once for one that comes
  * again (a list of rows has the same ones in each). Two names that say the same once they are masked stay
@@ -387,7 +399,9 @@ interface Cut {
  */
 function cutsIn(text: string): Cut[] {
   const cuts: Cut[] = [];
-  const add = (at: number, letters: number) => cuts.push({ at, from: Math.max(0, at - letters) });
+  // No secret begins in front of the `…` before: a text of many of them is looked through once.
+  const add = (at: number, letters: number) =>
+    cuts.push({ at, from: Math.max(0, at - letters, at && text.lastIndexOf('\u2026', at - 1) + 1) });
   for (const m of text.matchAll(/\u2026(?:<\/([^\s<>]+)>|\/?>|$)/g)) {
     const at = m.index;
     // Letters outside the first plane are two each here.

@@ -86,6 +86,37 @@ async function worldsOf(target: Page | Frame): Promise<Worlds | undefined> {
   return got;
 }
 
+/**
+ * Ask a page's documents something of a text, one after the other, each in an isolated world of its own:
+ * the first answer that is one. Undefined where none has any, and in a browser without DevTools.
+ */
+export async function askDocuments<T>(
+  page: Page,
+  ask: (text: string) => T | undefined,
+  text: string,
+): Promise<T | undefined> {
+  const others = page.frames().filter((f) => f !== page.mainFrame());
+  const all = await Promise.all([page, ...others].map((of) => worldsOf(of).catch(() => undefined)));
+  for (const w of all) {
+    const asked = new Set<string>();
+    for (const [executionContextId, frame] of w?.frames ?? [])
+      if (!asked.has(frame))
+        try {
+          const { result } = await w!.cdp.send('Runtime.callFunctionOn', {
+            executionContextId,
+            functionDeclaration: ask.toString(),
+            arguments: [{ value: text }],
+            returnByValue: true,
+          });
+          asked.add(frame);
+          if (result.value !== undefined) return result.value as T;
+        } catch {
+          // A document gone meanwhile.
+        }
+  }
+  return undefined;
+}
+
 /** The world of a frame that holds the engine's store, among those open now. */
 async function storeOf(w: Worlds, frameId: string): Promise<number | undefined> {
   const ids = [...w.frames].filter(([, f]) => f === frameId).map(([id]) => id);

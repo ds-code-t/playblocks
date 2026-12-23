@@ -6,6 +6,7 @@ import { buttonGesture, type Gesture, gestureKind, styledLetters } from '../driv
 import { PbError } from '../registry/index.ts';
 import { inParts, type OutsideNode, typeInParts } from './dateparts.ts';
 import { engineIn, withEngines, worldEngine } from './engines.ts';
+import { tookPaste } from './pasted.ts';
 import { kept } from './session.ts';
 import { giveUntold } from './untold.ts';
 
@@ -135,9 +136,13 @@ export async function giveGesture(
       await page.keyboard.type(chars.slice(i, i + 256).join(''));
     }
   };
-  // A person's paste: the text arrives at once, as one input event, where the caret is.
-  const paste = async (text: string) => {
+  /** The text arrives at once, as one input event, where the caret is. */
+  const insert = async (text: string) => {
     if (!untold || !(await giveUntold(page, text, 'paste'))) await page.keyboard.insertText(text);
+  };
+  // A person's paste, which the page may take itself.
+  const paste = async (text: string) => {
+    if (!(await tookPaste(page, text))) await insert(text);
   };
   // Holding a key down or letting it go, wherever the focus is.
   if ('keys' in g && g.hold) {
@@ -196,7 +201,7 @@ export async function giveGesture(
       if (!untold || !(await takesText(at))) return at.fill(g.text, { timeout });
       await at.fill('', { timeout });
       await at.focus({ timeout });
-      return paste(g.text);
+      return insert(g.text);
     }
     const kind = await at.getAttribute('type', { timeout });
     if (inParts(kind)) {

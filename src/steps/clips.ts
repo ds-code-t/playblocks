@@ -21,6 +21,7 @@ import {
   saveFrame,
   savedFrame,
 } from '../snapshot/index.ts';
+import { readsAs } from '../template/index.ts';
 import { takeFrame } from './frames.ts';
 
 const CLIPS_DIR = 'clips';
@@ -141,6 +142,7 @@ export async function checkClip(
           frame: saved ? await takeFrame(page) : undefined,
           picture: pic ? await shot(page, { type: 'png', timeout: 3000 }) : undefined,
         },
+        readsAs,
       );
       const line = `${likenessLine(l, `the clip "${name}"`)}, made from ${clip.from.test}, steps ${clip.from.steps.join(' to ')}`;
       if (l.score < closeness)

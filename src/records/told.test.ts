@@ -93,7 +93,9 @@ test('a text is masked in a time that goes by its length, one of one long word t
     'a path': 'a/b.c-d/'.repeat(N / 8),
     'an address': '%C3%A9'.repeat(N / 6),
     'a stray sign': 'a%b'.repeat(N / 3),
+    'a sign in front of a token': `50% ${'eyJhbGciOiJIUzI1NiIs'.repeat(N / 20)}`,
     'texts cut short': '…</p>'.repeat(N / 5),
+    'tags cut short': '<b>More…>'.repeat(N / 3),
     dots: '.'.repeat(N),
   };
   for (const [what, word] of Object.entries(words)) {

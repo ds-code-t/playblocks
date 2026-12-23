@@ -10,6 +10,12 @@ export interface Image {
   data: Uint8Array;
 }
 
+/**
+ * What is painted over in a picture where something must not show. It is a step short of opaque, as no
+ * picture of a page or a window is: so a cover is told from a page of the same dark grey.
+ */
+export const COVER = [38, 38, 38, 254];
+
 /** Decode a PNG: 8-bit grey, grey+alpha, RGB, RGBA, or palette; not interlaced. */
 export function decodePng(buf: Uint8Array): Image {
   const sig = [137, 80, 78, 71, 13, 10, 26, 10];
@@ -187,23 +193,51 @@ function channel(img: Image, ch: number, w = img.width, h = img.height): Float64
 }
 
 /**
+ * Which cells of a picture, drawn at w x h, hold any of a cover (`COVER`) or stand right beside one, where
+ * a smaller copy blends the two; none where nothing is covered.
+ */
+function coveredCells(img: Image, w: number, h: number): Uint8Array | undefined {
+  let cells: Uint8Array | undefined;
+  const { data, width, height } = img;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] !== COVER[3] || COVER.some((c, ch) => data[i - 3 + ch] !== c)) continue;
+    cells ??= new Uint8Array(w * h);
+    const x = ((i - 3) / 4) % width;
+    const y = Math.floor((i - 3) / 4 / width);
+    const cell = (at: number, size: number, many: number) =>
+      Math.min(many - 1, Math.max(0, Math.floor((at * many) / size)));
+    for (let r = cell(y - 1, height, h); r <= cell(y + 1, height, h); r++)
+      for (let c = cell(x - 1, width, w); c <= cell(x + 1, width, w); c++) cells[r * w + c] = 1;
+  }
+  return cells;
+}
+
+/**
  * Structural similarity of two images (1 = the same), compared at the template's size in
  * 8x8 windows, per colour channel and averaged, so the same shape in another colour scores
- * lower. The candidate is scaled to the template first.
+ * lower. The candidate is scaled to the template first. What is covered in either is left out;
+ * undefined where nothing else is left.
  */
-export function ssim(template: Image, candidate: Image): number {
+export function ssim(template: Image, candidate: Image): number | undefined {
   if (!candidate.width || !candidate.height) return 0;
   const w = Math.max(8, Math.min(template.width, 64));
   const h = Math.max(8, Math.min(template.height, 64));
+  const covers = [template, candidate].flatMap((img) => coveredCells(img, w, h) ?? []);
+  const left = (i: number) => !covers.some((cells) => cells[i]);
   const ta = [0, 1, 2].map((ch) => channel(template, ch, w, h));
   const ca = [0, 1, 2].map((ch) => channel(candidate, ch, w, h));
   let sum = 0;
-  for (const ch of [0, 1, 2]) sum += ssimPlane(ta[ch], ca[ch], w, h);
+  for (const ch of [0, 1, 2]) {
+    const plane = ssimPlane(ta[ch], ca[ch], w, h, left);
+    if (plane === undefined) return undefined;
+    sum += plane;
+  }
   // Colour: compare the "ink" (pixels that stand out from the template's background).
   const g = grey(template, w, h);
-  const bg = [...g].sort((x, y) => x - y)[Math.floor(g.length / 2)];
+  const bg = [...g].filter((_, i) => left(i)).sort((x, y) => x - y);
+  const middle = bg[Math.floor(bg.length / 2)];
   const ink: number[] = [];
-  for (let i = 0; i < g.length; i++) if (Math.abs(g[i] - bg) > 40) ink.push(i);
+  for (let i = 0; i < g.length; i++) if (left(i) && Math.abs(g[i] - middle) > 40) ink.push(i);
   let colour = 1;
   if (ink.length) {
     const mean = (planes: Float64Array[]) =>
@@ -214,7 +248,14 @@ export function ssim(template: Image, candidate: Image): number {
   return (sum / 3) * colour;
 }
 
-function ssimPlane(a: Float64Array, b: Float64Array, w: number, h: number): number {
+/** One channel's similarity, of the cells that are `left`: each window counts for as many as it has of them. */
+function ssimPlane(
+  a: Float64Array,
+  b: Float64Array,
+  w: number,
+  h: number,
+  left: (i: number) => boolean,
+): number | undefined {
   const C1 = (0.01 * 255) ** 2;
   const C2 = (0.03 * 255) ** 2;
   const win = 8;
@@ -222,34 +263,36 @@ function ssimPlane(a: Float64Array, b: Float64Array, w: number, h: number): numb
   let count = 0;
   for (let y = 0; y + win <= h; y += 4)
     for (let x = 0; x + win <= w; x += 4) {
+      const cells: number[] = [];
+      for (let j = 0; j < win; j++)
+        for (let i = 0; i < win; i++) if (left((y + j) * w + x + i)) cells.push((y + j) * w + x + i);
+      const n = cells.length;
+      if (n < 2) continue;
       let ma = 0;
       let mb = 0;
-      for (let j = 0; j < win; j++)
-        for (let i = 0; i < win; i++) {
-          ma += a[(y + j) * w + x + i];
-          mb += b[(y + j) * w + x + i];
-        }
-      const n = win * win;
+      for (const i of cells) {
+        ma += a[i];
+        mb += b[i];
+      }
       ma /= n;
       mb /= n;
       let va = 0;
       let vb = 0;
       let cov = 0;
-      for (let j = 0; j < win; j++)
-        for (let i = 0; i < win; i++) {
-          const da = a[(y + j) * w + x + i] - ma;
-          const db = b[(y + j) * w + x + i] - mb;
-          va += da * da;
-          vb += db * db;
-          cov += da * db;
-        }
+      for (const i of cells) {
+        const da = a[i] - ma;
+        const db = b[i] - mb;
+        va += da * da;
+        vb += db * db;
+        cov += da * db;
+      }
       va /= n - 1;
       vb /= n - 1;
       cov /= n - 1;
-      total += ((2 * ma * mb + C1) * (2 * cov + C2)) / ((ma * ma + mb * mb + C1) * (va + vb + C2));
-      count++;
+      total += (n * ((2 * ma * mb + C1) * (2 * cov + C2))) / ((ma * ma + mb * mb + C1) * (va + vb + C2));
+      count += n;
     }
-  return count ? total / count : 0;
+  return count ? total / count : undefined;
 }
 
 /** Share (0..1) of a crop's pixels within a colour distance of the wanted colour. */

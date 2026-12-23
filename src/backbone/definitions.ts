@@ -2633,7 +2633,8 @@ export const WORDS: WordDef[] = [
   verb('paste', [maybePuts('Value', 'into', 'Thing')], 'input', {
     tags: ['operates'],
     needs: 'typeable',
-    about: 'Pastes a value into it, as from the clipboard.',
+    about:
+      'Pastes a value into it, as from the clipboard: a page that takes a paste itself, or wants none there, is told of it.',
     example: 'paste "{{address}}" into the "Address" Textarea',
     gives: element('value'),
   }),

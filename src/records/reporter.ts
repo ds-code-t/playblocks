@@ -32,6 +32,7 @@ import type {
 import { isOwnCode, stepRefs, tellsTitles } from '../data/index.ts';
 import { MASK, maskBeginnings, maskDeep, maskedValues, maskText, WORD } from '../template/index.ts';
 import { type ErrorScope, eventsFile, type StampedEvent, shortHash, stepId } from './events.ts';
+import { type BlobRow, blobReports, maskBlob } from './blob.ts';
 import { gitInfo } from './git.ts';
 import type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
 import { addRun, type Library, openLibrary, snapshotLaunch } from './library.ts';
@@ -146,6 +147,13 @@ const newAttempt = (): AttemptState => ({
 /** What a file is called for a text, as Playwright writes it. */
 const inName = (text: string): string => text.replace(/[^-0-9A-Za-z\u0080-\uffff]+/g, '-');
 
+/** The end of a file's name, which says what it is, with room for a number in front: a disk takes 255 bytes. */
+function endOf(name: string): string {
+  const signs = [...name];
+  while (Buffer.byteLength(signs.join('')) > 240) signs.shift();
+  return signs.join('');
+}
+
 /** The kinds of file a text is in. */
 const TEXT_FILE = /^text\/|json|markdown|xml/;
 
@@ -171,8 +179,14 @@ export default class PlayBlocksReporter implements Reporter {
   readonly #called = new WeakMap<TestResult['attachments'][number], string>();
   /** Whether a report that is told of each attached file as it comes reads it only as the run ends. */
   #toldPaths = false;
+  /** The files such a report reads then under the names they had. */
+  readonly #oldNames: string[] = [];
   /** What the secret fields held as the test read last failed, by hash. */
   readonly #held = new ToldSecrets();
+  /** How much was told of secrets as each test first began (`ToldSecrets.learned`). */
+  readonly #knownAt = new Map<string, number>();
+  /** The blob reports this run writes: they are there once every reporter is done. */
+  #blobs = (): string[] => [];
   readonly #counts: Record<string, number> = {
     passed: 0,
     failed: 0,
@@ -220,8 +234,9 @@ export default class PlayBlocksReporter implements Reporter {
    */
   #maskStep(step: TestStep): void {
     // The reports read these from the one step object; Playwright's types name only some of them.
-    const told = step as { title: string; subtitle?: string; params?: Record<string, unknown> };
-    told.title = this.#maskWords(told.title);
+    const told = step as { title?: string; subtitle?: string; params?: Record<string, unknown> };
+    // The blob report has none where a step ends.
+    if (told.title) told.title = this.#maskWords(told.title);
     if (told.subtitle) told.subtitle = this.#maskWords(told.subtitle);
     if (told.params)
       told.params = Object.fromEntries(
@@ -231,6 +246,47 @@ export default class PlayBlocksReporter implements Reporter {
         ]),
       );
     if (step.error) step.error = this.#mask(step.error);
+    this.#maskNotes(step.annotations);
+  }
+
+  /** What a test, or a step of it, notes of itself (why it was skipped). */
+  #maskNotes(annotations: { description?: string }[] = []): void {
+    for (const a of annotations) if (a.description) a.description = this.#maskWords(a.description);
+  }
+
+  /** What a test printed, a text or the bytes of one, each piece as it was written. */
+  #maskPrinted(chunks: (string | Buffer)[]): void {
+    chunks.forEach((chunk, i) => {
+      const text = chunk.toString('utf8');
+      const masked = this.#maskWords(text);
+      if (masked !== text) chunks[i] = typeof chunk === 'string' ? masked : Buffer.from(masked, 'utf8');
+    });
+  }
+
+  /**
+   * A row of the blob report without the secrets, which is told of each step as it ends, and of what is
+   * printed as it is: one of a test that no secret was told of since it began has none but in what it printed.
+   */
+  #maskRow({ method, params = {} }: BlobRow): void {
+    if (method === 'onStdIO') {
+      const { data = '', isBase64 } = params;
+      const printed = [isBase64 ? Buffer.from(data, 'base64') : data];
+      this.#maskPrinted(printed);
+      params.data = printed[0].toString(isBase64 ? 'base64' : 'utf8');
+      return;
+    }
+    if (params.testId && this.#knownAt.get(params.testId) === this.#secrets.learned) return;
+    const { step, result, error, attachments = [] } = params;
+    if (step) this.#maskStep(step);
+    if (error) params.error = this.#mask(error);
+    if (result?.errors) result.errors = this.#mask(result.errors);
+    this.#maskNotes(result?.annotations);
+    for (const a of attachments) {
+      const held = { ...a, body: a.base64 === undefined ? undefined : Buffer.from(a.base64, 'base64') };
+      this.#maskAttached([held]);
+      a.name = held.name;
+      if (held.body) a.base64 = held.body.toString('base64');
+    }
   }
 
   /**
@@ -266,14 +322,23 @@ export default class PlayBlocksReporter implements Reporter {
 
   /** Give each such copy that name: the test is over, and no report has read it yet. */
   #renameCopies(attachments: TestResult['attachments']): void {
-    // The report several machines' runs are merged from was told where each file is, and reads it at the end.
-    if (this.#toldPaths) return;
+    /** One file attached twice under one name is one copy. */
+    const now = new Map<string, string>();
     for (const a of attachments) {
-      const name = a.path && this.#called.has(a) && existsSync(a.path) && this.#copyName(a);
-      if (!name) continue;
-      const to = join(dirname(a.path!), name);
-      renameSync(a.path!, to);
-      a.path = to;
+      const was = a.path;
+      const name = was && this.#called.has(a) && existsSync(was) && this.#copyName(a);
+      if (name && !now.has(was)) {
+        // Two names may differ in their secrets alone.
+        let to = join(dirname(was), endOf(name));
+        for (let n = 2; existsSync(to); n++) to = join(dirname(was), `${n}-${endOf(name)}`);
+        now.set(was, to);
+        // The report several machines' runs are merged from was told where the file is, and reads it at the end.
+        if (this.#toldPaths) {
+          copyFileSync(was, to);
+          this.#oldNames.push(was);
+        } else renameSync(was, to);
+      }
+      if (was) a.path = now.get(was) ?? was;
     }
   }
 
@@ -373,6 +438,8 @@ export default class PlayBlocksReporter implements Reporter {
   }
 
   onBegin(config: FullConfig, suite: Suite): void {
+    const begun = Date.now();
+    this.#blobs = () => blobReports(config, begun);
     this.#root = resolve(
       this.#opts.rootDir ?? (config.configFile ? dirname(config.configFile) : process.cwd()),
     );
@@ -463,8 +530,9 @@ export default class PlayBlocksReporter implements Reporter {
     writeFileSync(join(this.#dir, 'launch.json'), JSON.stringify(this.#mask(this.#launch), null, 1));
   }
 
-  onTestBegin(_test: TestCase, result: TestResult): void {
+  onTestBegin(test: TestCase, result: TestResult): void {
     this.#attempts.set(result, newAttempt());
+    if (!this.#knownAt.has(test.id)) this.#knownAt.set(test.id, this.#secrets.learned);
   }
 
   onStepEnd(test: TestCase, result: TestResult, step: TestStep): void {
@@ -607,8 +675,9 @@ export default class PlayBlocksReporter implements Reporter {
       });
       this.#maskAttached(result.attachments);
       this.#renameCopies(result.attachments);
-      for (const a of [...test.annotations, ...result.annotations])
-        if (a.description) a.description = this.#maskWords(a.description);
+      this.#maskPrinted(result.stdout);
+      this.#maskPrinted(result.stderr);
+      this.#maskNotes([...test.annotations, ...result.annotations]);
       // Playwright's own reports tell the first of them on its own too, with the code around it.
       result.error = result.errors[0];
     }
@@ -721,7 +790,7 @@ export default class PlayBlocksReporter implements Reporter {
       }
       if (a.path && existsSync(a.path) && this.#uncovered(a.path, events)) writeFileSync(a.path, GREY);
       if (a.path && existsSync(a.path)) {
-        const name = `${attachments.length}-${this.#copyName(a) ?? this.#nameOf(basename(a.path))}`;
+        const name = `${attachments.length}-${endOf(this.#nameOf(basename(a.path)))}`;
         mkdirSync(join(dir, 'attachments'), { recursive: true });
         const target = join(dir, 'attachments', name);
         if (TEXT_FILE.test(a.contentType)) {
@@ -969,6 +1038,25 @@ export default class PlayBlocksReporter implements Reporter {
     if (this.#localDashboard) this.#queueCli({ to: 'local dashboard', level: 'run' }, ['dashboard', 'build']);
     await this.#publishing;
     if (this.#launch.publish?.length) this.#writeLaunch();
+  }
+
+  /** Every report is written now, and each secret of the run told. */
+  onExit(): Promise<void> {
+    for (const file of this.#oldNames) rmSync(file, { force: true });
+    if (this.#secrets.size)
+      for (const file of this.#blobs()) {
+        let why = 'it cannot be read';
+        try {
+          if (maskBlob(file, (row) => this.#maskRow(row))) continue;
+        } catch (e) {
+          why = (e as Error).message;
+        }
+        process.emitWarning(
+          `PlayBlocks did not look through ${file} for secrets that a test named only after it used them: ${why}`,
+          { code: 'PLAYBLOCKS_BLOB' },
+        );
+      }
+    return Promise.resolve();
   }
 
   readonly #templates = new Templates();

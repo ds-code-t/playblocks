@@ -359,7 +359,7 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
         const hits: { n: SNode; score: number }[] = [];
         for (const n of near) {
           const b = boxOf(n);
-          const score = ssim(t, crop(shot, b.x, b.y, b.w, b.h));
+          const score = ssim(t, crop(shot, b.x, b.y, b.w, b.h)) ?? 0;
           scores.set(n, score);
           if (score >= threshold) hits.push({ n, score });
           else reasons.set(n, `image ${score.toFixed(2)} < ${threshold}`);

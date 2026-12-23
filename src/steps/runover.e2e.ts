@@ -14,6 +14,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>Words over elements</t
 <style>.kg::after { content: " kg"; } .red { color: rgb(255, 0, 0); }</style>
 <section aria-label="Order"><h2>Your order</h2>
   <p id="total">Total <b>40</b></p><p class="kg" id="weight">42</p><p>Sek<b>ret</b> code</p>
+  <p id="long">Super&shy;cali&shy;fragi<b>lis&shy;tic</b></p>
   <div id="note"><span>Paid by <a href="/ada">Ada <i>Lovelace</i></a></span><p>Sent <b>late</b></p></div>
 </section>
 <section aria-label="Empty"><p>Un<b>paid</b><br>since May</p></section>
@@ -45,7 +46,13 @@ test('a Text whose words run over elements is found by them wherever a line says
       'ensure (the Text containing "Ada") text is "Ada Lovelace"',
       // By every way its words are read: with those its style draws, and pieces that touch as one word.
       'ensure (the Text containing "42 kg")\'s "id" attribute is "weight"',
+      'ensure (the "42 kg" Text)\'s "id" attribute is "weight"',
       'ensure (the Text containing "Sekret") text contains "code"',
+      // Where a word may break nobody reads a sign, whether the line has it or not.
+      'ensure (the Text containing "Supercali")\'s "id" attribute is "long"',
+      'ensure (the "Supercalifragilistic" Text)\'s "id" attribute is "long"',
+      'ensure (the Text containing "Super\u00adcali") text is "Supercalifragilistic"',
+      'ensure (the Text containing "Supercali") text starts with "Super\u00adcali"',
       'ensure the Text containing "Unpaid since" is visible',
       'ensure (the Text containing "Unpaid since") text contains "May"',
       // By two things said of it, a pattern, a list, what another thing holds.
@@ -99,6 +106,7 @@ test('a Text whose words run over elements is found by them wherever a line says
   for (const [line, texts] of [
     ['get (every Text containing "o" in the 1st List) text', ['Two y']],
     ['get (every Text in the 1st List) text', ['x', 'y']],
+    ['get (every Text containing "Supercali") text', ['Supercalifragilistic']],
     ['get (every Text not containing "x" in the 1st List) text', ['y']],
   ] as const)
     assert.deepEqual(await runSentence(page, line), texts, line);

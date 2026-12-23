@@ -51,6 +51,7 @@ import {
   maskStamp,
   maskText,
   pageSays,
+  readsAs,
   screenMasks,
   withoutTogether,
 } from '../template/index.ts';
@@ -112,14 +113,33 @@ function saidOn(html: string): string {
   return parts.map((text) => unwritten(text).replace(/[<>]/g, ' ').replace(/\s+/g, ' ')).join('<>');
 }
 
+/** The attributes of a page's own in a tag, or the words a control shows. */
+const OWN = / (?!data-pb-)[^\s=<>"]+="([^"]+)"/g;
+const SHOWN = / data-pb-shown="([^"]+)"/g;
+
+/**
+ * What stands in a row on a page with a text in each, any of which may be a part of one: its texts, what its
+ * controls show, and the attributes of each element.
+ */
+function rowsOn(html: string): string[][] {
+  const texts = html.split(/<[^<>]*>/).filter((text) => text.trim());
+  const shown = Array.from(html.matchAll(SHOWN), ([, v]) => v);
+  const own = Array.from(html.matchAll(/<[^<>]*>/g), ([tag]) => Array.from(tag.matchAll(OWN), ([, v]) => v));
+  return [texts, shown, ...own.filter((of) => of.length > 1)].map((row) => row.map(unwritten));
+}
+
 /**
  * A page as it is kept: known secrets masked in its markup, its address and its title. A field that
  * says a typed secret another way (in a closed shadow root, say, where nothing else sees it) makes that
- * text one first, and so does any text of the page for a long one, in an attribute or in cells too.
+ * text one first, and so does any text of the page for a long one, in an attribute or in cells too, and what
+ * stands in a row there with a group of it in each.
  */
 export function maskedFile(file: SnapshotFile): SnapshotFile {
   fieldsHold(() => fieldTexts(file.html));
-  pageSays(() => saidOn(file.html));
+  pageSays(
+    () => saidOn(file.html),
+    () => rowsOn(file.html),
+  );
   return {
     ...file,
     html: withWords(withoutBoxes(file.html), maskText),
@@ -551,7 +571,11 @@ export async function checkPage(
       if (!saved) await savePage(ti, page, store);
       else {
         const now = await readFrame(page);
-        const l = howAlike({ frame: saved }, { frame: keptFrame(now.file(), now.drawn, now.masked) });
+        const l = howAlike(
+          { frame: saved },
+          { frame: keptFrame(now.file(), now.drawn, now.masked) },
+          readsAs,
+        );
         if (l.score < closeness) {
           // The run keeps the page it saw, so the Run view can show it beside the saved one and
           // accept it as the new saved page.

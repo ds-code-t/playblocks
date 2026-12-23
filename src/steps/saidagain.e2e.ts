@@ -246,3 +246,35 @@ test('nor is it in fields of its own, one for each group or each letter of it', 
     [],
   );
 });
+
+test('nor where a part of it stands in each of several controls, attributes or lines, in a frame too, or in an address', async (t) => {
+  /** The key in groups as `write` makes markup of them. */
+  const says = (write: string) =>
+    `<label>Key <input id="key"></label><div id="echo">nothing</div><button onclick="
+      const g = key.value.toUpperCase().match(/.{1,4}/g); echo.innerHTML = (${write.replaceAll('"', '&quot;')})(g);">Pay</button>`;
+  const ways = {
+    'a button each': `(g) => g.map((x) => '<button>' + x + '</button>').join(' ')`,
+    'an attribute each': `(g) => '<p data-a="' + g[0] + '" title="' + g[1] + '" data-c="' + g[2] + '">sent</p>'`,
+    'the address of a link': `(g) => '<a href="#' + g.join('%20') + '">to it</a>'`,
+    'lines in a frame': `(g) => '<iframe srcdoc="' + g.map((x) => '<p>' + x + '</p>').join('') + '"></iframe>'`,
+  };
+  const lines = [
+    'enter "{{secret:KEY}}" into the "Key" Textbox',
+    'click the "Pay" Button',
+    'wait for the "nothing" Text to disappear',
+    'click the 1st Text',
+    'ensure the "Key" Textbox is "wrong"',
+  ];
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    't.spec.ts': spec(
+      Object.fromEntries(Object.entries(ways).map(([way, write]) => [way, { page: says(write), lines }])),
+    ),
+  });
+  await assert.rejects(
+    runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_KEY: 'tr4vq9zk2mw7' }),
+    /4 failed/,
+  );
+  const files = filesLeft(dir).filter(written);
+  assert.deepEqual(standsIn(files, /tr4v|q9zk|2mw7/gi), []);
+});
