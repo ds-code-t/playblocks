@@ -54,7 +54,10 @@ type Fingerprint = Identity['fingerprint'];
 type Box = NonNullable<SNode['box']>;
 /** What is saved of an element a step acted on: what says which one it is, and what a person calls it. */
 export interface SavedElement
-  extends Pick<Fingerprint, 'tag' | 'role' | 'name' | 'at' | 'kind' | 'keys' | 'own' | 'called' | 'group'> {
+  extends Pick<
+    Fingerprint,
+    'tag' | 'role' | 'name' | 'at' | 'kind' | 'keys' | 'own' | 'called' | 'stands' | 'group'
+  > {
   id?: string;
   box?: Box;
   hidden?: true;
@@ -105,6 +108,7 @@ function savedOf(page: Snapshot, told: Snapshot, ref: string, opts: Limits): Sav
   const is = identityOf(page, ref, opts).fingerprint;
   const as = told === page ? is : identityOf(told, ref, opts).fingerprint;
   const both = (a: string[], b: string[]) => a.filter((k) => b.includes(k));
+  const alike = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const box = is.group && as.group && { ...is.group, keys: both(is.group.keys, as.group.keys) };
   const group = box?.keys.length ? box : undefined;
   // A key within a group is looked for in that group alone.
@@ -122,7 +126,8 @@ function savedOf(page: Snapshot, told: Snapshot, ref: string, opts: Limits): Sav
     at: is.at,
     keys,
     own: both(is.own, keys),
-    ...(is.called && JSON.stringify(is.called) === JSON.stringify(as.called) ? { called: is.called } : {}),
+    ...(is.called && alike(is.called, as.called) ? { called: is.called } : {}),
+    stands: is.stands.filter((s, i) => alike(s, as.stands[i])),
     ...(group ? { group } : {}),
     ...(among ? { among: maskText(among) } : {}),
   };

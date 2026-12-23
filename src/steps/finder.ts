@@ -10,7 +10,6 @@ import { type Description, getCategory } from '../element-types/index.ts';
 import {
   evidence,
   evidenceLine,
-  identityOf,
   mergeRecords,
   type Query,
   query,
@@ -40,14 +39,15 @@ import {
   HeldNode,
   heldQuery,
   heldTogether,
+  identityIn,
   inputsTo,
   limits,
   noted,
   placesOf,
   type PlaceWords,
-  trusted,
   wordsOn,
 } from './held.ts';
+import { byTypeAlone, ledOf, ledTo, saidBy } from './led.ts';
 import { type ItPlace, together } from './lists.ts';
 import {
   asNode,
@@ -142,6 +142,17 @@ export const picked = (q: Query, all: SNode[]): SNode[] => {
 const unplaced = new WeakSet<object>();
 /** The place each query was made in, for a place to know that something was found in it. */
 const madeIn = new WeakMap<object, DriverState>();
+/** The thing each query names, its references filled. */
+const thingIn = new WeakMap<object, Description>();
+/** Elements a query found: what it said goes with each, to tell it from the next of its kind. */
+function wasLedTo(snap: Snapshot, q: Query, nodes: readonly SNode[]): void {
+  const d = typeof q === 'object' ? thingIn.get(q) : undefined;
+  // What an element held was found by goes with it already.
+  if (!d || d.held) return;
+  const at = madeIn.get(q as object);
+  const places = () => placesOf({ scope: at?.scope }).flatMap((p) => (p.tells ? p.in(snap) : []));
+  for (const n of nodes) ledTo(n, () => saidBy(snap, n, d, places()));
+}
 /** What a query names was found: the places it was looked for in are those very elements once the phrase is over. */
 function wasFound(q: Query): void {
   const at = typeof q === 'object' ? madeIn.get(q) : undefined;
@@ -300,9 +311,11 @@ function placeWords(
   return {
     said: saidOf(q),
     last: lasts(t),
+    bare: byTypeAlone(t as Description),
     find(snap) {
       const all = query(snap, asked(snap, q), { mode }).map((m) => snap.node(m.ref));
       const hits = picked(q, inReadingOrder({ kind }, snap, all));
+      wasLedTo(snap, q, hits);
       return hits.length === 1 ? hits[0] : undefined;
     },
   };
@@ -422,9 +435,7 @@ export async function revealOn(
   for (let round = 0; round < 4; round++) {
     if (cur.node.level === 'visible' || !cur.node.reveal) return { ...cur, did: did.join(', ') };
     const at = cur;
-    const id = own('find', () =>
-      identityOf(at.snap, at.node.ref, { ...trusted(), live: h.driver.liveOf?.()?.(at.node.ref) }),
-    );
+    const id = own('find', () => identityIn(at.snap, at.node, h.driver.liveOf?.(), ledOf(at.node)?.()));
     const steps = cur.node.reveal;
     // What a step may do on its own (setting "reveal"): a reveal that is off is the test's to say.
     const off = allow ? steps.filter((s) => allow[s.action] === false) : [];
@@ -471,6 +482,7 @@ export async function revealOn(
       found = again(asWritten);
     }
     cur = { snap: fresh, node: fresh.node(noted(found).ref) };
+    ledTo(cur.node, () => id);
   }
   if (cur.node.level === 'visible') return { ...cur, did: did.join(', ') };
   // Never suggest what was just tried and failed ("try: dismiss n40" after four dismisses had
@@ -657,6 +669,12 @@ export interface Finder {
   there(n: SNode): { snap: Snapshot; node: SNode } | undefined;
   /** The same element found anew and brought into view: the page drew it again since it was found. */
   same(n: SNode): Promise<SNode>;
+  /**
+   * What the phrase that found an element names now, for one the page drew away before it was given anything, with
+   * nothing that tells it from others: as if the phrase began now. Undefined of `it`, of one kept, of one of a set,
+   * and where the words name none or several.
+   */
+  named(n: SNode): Promise<{ snap: Snapshot; node: SNode } | undefined>;
   /** Whether an element is one of these types (the first that it is). */
   isA(n: SNode, types: readonly string[]): Promise<string | undefined>;
   /** The first element inside one that a query names. */
@@ -720,6 +738,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     );
     const q: Query = out.length ? { op: 'and', args: [asNode(inScope), ...out] } : inScope;
     if (typeof q === 'object') {
+      thingIn.set(q, placed);
       if (ordinal !== undefined) picks.set(q, ordinal);
       if (!st.scope && !saysWhere(t as Description)) unplaced.add(q);
       if (st.scope || st.with?.length || st.apart?.length) madeIn.set(q, { ...st });
@@ -739,6 +758,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
         const cut = cutName(snap, q, true);
         if (cut) throw new PbError('E_INPUT', `${saidOf(q)} says a name cut short`, { possibleCause: cut });
       }
+      wasLedTo(snap, q, nodes);
       return inReadingOrder(h, snap, nodes);
     });
   const desc = (a: StepAction, t = a.target): Query => {
@@ -755,7 +775,9 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     const isRef = typeof q === 'string' && /^(w\d+)?(f\d+)*n\d+$/.test(q);
     for (;;) {
       try {
-        return await own('find', () => locateOn(h, q, mode, pickOf(q)));
+        const found = await own('find', () => locateOn(h, q, mode, pickOf(q)));
+        wasLedTo(found.snap, q, [found.node]);
+        return found;
       } catch (e) {
         // A slow snapshot must not end the wait while time remains (the step looks until its timeout).
         if ((e as PbError).code !== 'E_NOT_FOUND' || isRef) throw e;
@@ -802,6 +824,8 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
    * by (its description and place among the matches).
    */
   const foundBy = new WeakMap<SNode, { held: HeldNode; snap: Snapshot; q: Query; i: number }>();
+  /** What the phrase now on an element names it by, where it names one and no element held. */
+  const namedNow = new WeakMap<SNode, Query>();
   /** The place of the one a query names among its matches, as `at` counts: the last is -1. */
   const placeOf = (q: Query): number => {
     const pick = pickOf(q) ?? 1;
@@ -856,7 +880,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
           })
         );
       const live = h.driver.liveOf?.();
-      const ids = nodes.map((n) => identityOf(first, n.ref, { ...trusted(), live: live?.(n.ref) }));
+      const ids = nodes.map((n) => identityIn(first, n, live, ledOf(n)?.()));
       const places = new Map(all.map((n, i) => [n, i]));
       const given = inputsTo(h);
       const done = together(itIn(h, o.state));
@@ -893,6 +917,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
           });
           continue;
         }
+        ledTo(now.node(ref), () => id);
         await seen(now.node(ref), place);
         done.turn();
       }
@@ -902,6 +927,8 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       return;
     }
     const n = await target(q);
+    if (heldBy(q)) namedNow.delete(n);
+    else namedNow.set(n, q);
     await seen(n);
     // `it` is that very element from here on, whatever the step made of the words it was found by.
     const f = foundBy.get(n);
@@ -934,6 +961,18 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       : snap.byRef.get(n.ref);
     if (f && node) foundBy.set(node, { ...f, snap });
     return node && { snap, node };
+  };
+  const named = async (n: SNode) => {
+    const q = namedNow.get(n);
+    if (!q) return undefined;
+    const snap = await look();
+    const [node, more] = picked(q, await matchAll(snap, q));
+    if (!node || more) return undefined;
+    const held = foundBy.get(n)?.held ?? new HeldNode(h, snap, node);
+    held.isNow(snap, node);
+    for (const x of [n, node]) foundBy.set(x, { held, snap, q, i: placeOf(q) });
+    namedNow.set(node, q);
+    return { snap, node };
   };
   /** The element as it stood in the frame it was found in. */
   const there = (n: SNode) => {
@@ -988,7 +1027,12 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     },
     again,
     there,
-    same: (n) => target(heldQuery(foundBy.get(n)?.held ?? new HeldNode(h, h.last!, n))),
+    async same(n) {
+      const held = foundBy.get(n)?.held ?? new HeldNode(h, h.last!, n);
+      if (!held.in(await look()).length) await named(n);
+      return target(heldQuery(held));
+    },
+    named,
     async isA(n, types) {
       const at = await again(n);
       if (!at) return undefined;

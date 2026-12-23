@@ -103,6 +103,7 @@ import {
   holdInside,
   holdLater,
   holdSame,
+  type Named,
   isHeld,
   letGo,
   nodeNow,
@@ -219,7 +220,7 @@ import {
   openApp,
   switchApp,
 } from './apps.ts';
-import { backendOf, type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
+import { type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
 import { type DriverHost, type DriverState, noIt } from './finder.ts';
 import { HeldNode, heldQuery, heldThing, placesStay } from './held.ts';
 import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondriver.ts';
@@ -1115,11 +1116,12 @@ const waitOf = (ctx: RunCtx): number => timeOf(ctx) ?? 5000;
 type RevealAllow = () => Partial<Record<RevealAction['action'], boolean>>;
 
 /** An element of the host's frame, held for input. */
-const holdOn = (ctx: RunCtx, host: DriverHost, node: SNode) =>
+const holdOn = (ctx: RunCtx, host: DriverHost, node: SNode, named?: (n: SNode) => ReturnType<Named>) =>
   holdSame(
     ctx.page,
     { snap: host.last!, node, driver: host.driver as BrowserDriver },
     Date.now() + waitOf(ctx),
+    named && (() => named(node)),
   );
 
 /** Each node of a frame, held for input. */
@@ -3126,8 +3128,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       async nameOf(held) {
         const { host } = await finderFor(ctx, t ?? heldThing(held));
         const now = await held.now(host);
-        // A frame of another process has numbers of its own.
-        const id = now && /^n\d+$/.test(now.node.ref) ? backendOf(now.node.ref) : undefined;
+        const id = now && (host.driver as BrowserDriver).numberOnPage(now.node.ref);
         return id === undefined ? undefined : feedOf(page).nameOf(id);
       },
       async unseen() {
@@ -4505,7 +4506,7 @@ async function eachOnPage(
   try {
     await notFoundSaid(a, ctx, () =>
       find.each(a, own, async (n) => {
-        const at = await holdOn(ctx, host, n);
+        const at = await holdOn(ctx, host, n, find.named);
         await asAPerson(at.loc, at.node, at.snap);
         them.turn();
       }),

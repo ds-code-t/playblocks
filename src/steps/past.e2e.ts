@@ -328,14 +328,15 @@ test('what shows for a moment with nothing written on the page was seen, and wha
     t,
     `
 test.beforeEach(({ page }) => page.goto('https://shop.test/desk'));
-test('an animation, a popover, a sheet of styles, a panel that opens', async ({ page }) => {
+test('an animation, a popover, a sheet of styles', async ({ page }) => {
   for (const [name, text] of [['Key', 'Keyframed'], ['Animate', 'Animated'], ['Glow', 'Lamp glows'], ['Pop', 'Popped'], ['Sheet', 'By sheet']]) {
     if (/ate$|^Glow/.test(name)) await wasNot('the "' + text + '" Text');
     await press(name);
     await page.waitForTimeout(1500);
     await was('the "' + text + '" Text');
   }
-  // One shows once its animation is over, one at another size of the window.
+});
+test('once an animation is over, at another size of the window, under the mouse, a panel that opens', async ({ page }) => {
   await press('Last');
   await page.waitForTimeout(1300);
   await was('the "At last" Text');

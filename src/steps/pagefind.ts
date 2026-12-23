@@ -16,9 +16,9 @@ import { own } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
+  badgeCss,
   type Identity,
   IDENTITY_KEYS,
-  identityOf,
   ofThisDocument,
   reanchor,
   replay,
@@ -30,7 +30,8 @@ import { onlyScrolled, pageFrame } from './capture.ts';
 import { pinEngine } from './pagequery.ts';
 import { standInFor } from './canvasfind.ts';
 import { type DriverHost, type Finder, type FinderOptions, finder } from './finder.ts';
-import { frameOn, HeldNode, trusted } from './held.ts';
+import { frameOn, HeldNode, identityIn, trusted } from './held.ts';
+import { ledOf, ledTo } from './led.ts';
 import { holdFrame } from './heldframe.ts';
 import { trustedKeys } from './profiles.ts';
 import { elementHeld } from './seen.ts';
@@ -98,14 +99,22 @@ let pinSeq = 0;
 
 /**
  * The engine body that holds the element it is chained on, under the trusted list in force (the
- * profile's order over `IDENTITY_KEYS`) and the identity setting's limits.
+ * profile's order over `IDENTITY_KEYS`) and the identity setting's limits. `anew`, a number higher than any
+ * before, has a pin that is set hold another element.
  */
-function pinSetter(id: string): string {
+function pinSetter(id: string, led?: Identity['fingerprint']['led'], anew = 0): string {
   const set = currentSettings().identity as Partial<{ rows: number; spots: number }> | undefined;
   const lim = { rows: set?.rows ?? 3000, spots: set?.spots ?? 60 };
   return JSON.stringify({
     pinSet: id,
-    cfg: { order: trustedKeys(IDENTITY_KEYS), groupMax: lim.rows, spotMax: lim.spots },
+    cfg: {
+      order: trustedKeys(IDENTITY_KEYS),
+      groupMax: lim.rows,
+      spotMax: lim.spots,
+      badge: badgeCss(),
+    },
+    ...(led ? { led } : {}),
+    ...(anew ? { anew } : {}),
   });
 }
 
@@ -191,7 +200,7 @@ export async function ready(l: Locator): Promise<Locator> {
   const id = pinOf(l)!;
   await heldThrough(
     () => nodeOf(l, h),
-    (at) => own('hold', () => pin(at.driver, at.node.ref, id)),
+    (at) => own('hold', () => pin(at.driver, at.node.ref, keysOf(h), id)),
   );
   keep(id, { ...h, id: keysOf(h), later: undefined });
   LATER.delete(l);
@@ -205,9 +214,10 @@ export async function ready(l: Locator): Promise<Locator> {
 async function pin(
   driver: BrowserDriver,
   ref: string,
+  is: Identity | undefined,
   id = `p${++pinSeq}`,
 ): Promise<{ id: string; frame: Frame; loc: Locator }> {
-  const { frame, count } = await driver.ask(ref, pinEngine(), pinSetter(id));
+  const { frame, count } = await driver.ask(ref, pinEngine(), pinSetter(id, is?.fingerprint.led));
   if (!count)
     throw new PbError('E_STALE_REF', `${ref} is gone`, {
       possibleCause: 'the page may have changed since it was found (it is found again on the next step)',
@@ -216,20 +226,94 @@ async function pin(
 }
 
 /** A session's element, given its input as a test's is: through a pin that follows it when the page draws it again. */
-export async function followed(driver: BrowserDriver, ref: string, timeout: number): Promise<void> {
-  driver.actThrough(ref, (await pin(driver, ref)).loc, timeout);
+export async function followed(
+  driver: BrowserDriver,
+  snap: Snapshot | undefined,
+  ref: string,
+  timeout: number,
+): Promise<Pinned> {
+  const node = snap?.byRef.get(ref);
+  const is = snap && node && identityNow({ snap, driver, node });
+  const at = await pin(driver, ref, is);
+  driver.actThrough(ref, at.loc, timeout);
+  return { ...at, driver: async () => driver };
+}
+
+/** An element of a page, held by a pin. */
+interface Pinned {
+  id: string;
+  loc: Locator;
+  /** The driver that read the frame an element was just found in. */
+  driver(): Promise<BrowserDriver>;
+}
+
+/** The same for an element of a test's page, by what the phrase that found it names. */
+export async function givenHeld<T>(l: Locator, give: () => Promise<T>): Promise<T> {
+  const [id, named] = [pinOf(l), byWords.get(l)];
+  if (id === undefined || !named) return give();
+  const driver = async () => (await pageFrame(l.page())).driver;
+  return givenTo({ id, loc: l, driver }, give, named);
+}
+
+/** How often, in ms, an element that waits for its input is looked for, and how many looks without it say that it is gone. */
+const GONE = { every: 100, looks: 2 };
+
+/**
+ * Give a pinned element its input. One the page draws away while the input waits for it, with nothing that tells
+ * which one it is now, is what the phrase's own words name then (`named`), and its pin holds that one from there
+ * on: nothing was given to the one that is gone.
+ */
+export async function givenTo<T>(at: Pinned, give: () => Promise<T>, named: Named): Promise<T> {
+  let given = false;
+  let wake = () => {};
+  let gone = 0;
+  const watch = async () => {
+    for (;;) {
+      await new Promise<void>((r) => {
+        wake = r;
+        setTimeout(r, GONE.every);
+      });
+      if (given) return;
+      gone = (await at.loc.count()) ? 0 : gone + 1;
+      if (given || gone < GONE.looks) continue;
+      const now = await named();
+      if (given || !now) continue;
+      const driver = await at.driver();
+      const is = identityNow({ ...now, driver });
+      await driver.ask(now.node.ref, pinEngine(), pinSetter(at.id, is.fingerprint.led, ++pinSeq));
+      const kept = HELD.get(at.loc.page())?.get(at.id);
+      if (kept) keep(at.id, { ...kept, ref: now.node.ref, id: is, acted: false });
+      gone = 0;
+    }
+  };
+  // What goes wrong in looking is not the input's: it fails by itself where nothing is found.
+  const watching = watch().catch(() => {});
+  try {
+    return await give();
+  } catch (e) {
+    if (gone < GONE.looks) throw e;
+    throw new PbError('E_STALE_REF', 'it was removed while its input waited for it to be ready', {
+      possibleCause:
+        'this may be because the page removed it, or drew it again with nothing that tells it from others (no id, no row key, no words of its own); a step that names it again finds it fresh',
+    });
+  } finally {
+    given = true;
+    wake();
+    await watching;
+  }
 }
 
 async function holdNode(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
   const standIn = await standInFor(page, driver, n);
   if (standIn) return standIn;
-  const { id, frame, loc } = await pin(driver, n.ref);
-  keep(id, { page, frame, ref: n.ref, id: identityNow({ snap, driver, node: n }) });
+  const is = identityNow({ snap, driver, node: n });
+  const { id, frame, loc } = await pin(driver, n.ref, is);
+  keep(id, { page, frame, ref: n.ref, id: is });
   return loc;
 }
 
 const identityNow = ({ snap, driver, node }: NodeNow): Identity =>
-  identityOf(snap, node.ref, { ...trusted(), live: driver.liveOf?.()?.(node.ref) });
+  identityIn(snap, node, driver.liveOf?.(), ledOf(node)?.());
 
 /** A page that stays open for long keeps the last pins of its steps, not all of them. */
 function keep(id: string, h: Held): void {
@@ -257,27 +341,37 @@ type NodeNow = { snap: Snapshot; node: SNode; driver: BrowserDriver };
 export const heldAt = ({ snap, node, driver }: NodeNow): HeldNode =>
   new HeldNode({ driver, last: snap }, snap, node);
 
+/** What a phrase's own words name now, of an element it found that nothing tells any more. */
+export type Named = () => Promise<Pick<NodeNow, 'snap' | 'node'> | undefined>;
+
+/** The elements a phrase named that its words may name again, while nothing was done to them. */
+const byWords = new WeakMap<Locator, Named>();
+
 /**
  * An element found, held for input: where the page drew it again since its frame was read, the same
- * element is found anew and held, until the time is up.
+ * element is found anew and held, or else what the phrase's words name now, until the time is up.
  */
 export async function holdSame(
   page: Page,
   found: NodeNow,
   until: number,
+  named?: Named,
 ): Promise<NodeNow & { loc: Locator }> {
   const held = heldAt(found);
   let at = found;
   for (let tries = 1; ; tries++) {
     try {
-      return { ...at, loc: await hold(page, at.snap, at.driver, at.node) };
+      const loc = await hold(page, at.snap, at.driver, at.node);
+      if (named) byWords.set(loc, named);
+      return { ...at, loc };
     } catch (e) {
       if ((e as PbError).code !== 'E_STALE_REF' || (tries > 3 && Date.now() >= until)) throw e;
     }
     await new Promise((r) => setTimeout(r, 40));
     const { snap, driver } = await pageFrame(page);
     const node = held.in(frameOn({ driver, last: snap }, snap))[0];
-    if (node) at = { snap, node, driver };
+    const now = node ? { snap, node } : tries > 1 ? await named?.() : undefined;
+    if (now) at = { ...now, driver };
   }
 }
 
@@ -331,10 +425,13 @@ async function replayed(h: Held): Promise<NodeNow | undefined> {
   if (h.later?.snap === snap) return h.later;
   try {
     const live = driver.liveOf?.();
-    const { ref } = own('find', () => replay(snap, keysOf(h), { ...trusted(), liveOf: live }));
-    // Found again: what it is held by follows it.
+    const is = keysOf(h);
+    const { ref } = own('find', () => replay(snap, is, { ...trusted(), liveOf: live }));
+    // Found again: what it is held by follows it, and what led to it.
     h.ref = ref;
-    return { snap, node: snap.node(ref), driver };
+    const node = snap.node(ref);
+    ledTo(node, () => is);
+    return { snap, node, driver };
   } catch {
     return undefined;
   }
@@ -357,7 +454,9 @@ async function follow(l: Locator, h: Held): Promise<NodeNow | undefined> {
   const node = ref === undefined ? undefined : snap.byRef.get(ref);
   if (!node) return undefined;
   h.ref = node.ref;
-  h.id = own('find', () => reanchor(snap, keysOf(h), node.ref, driver.liveOf?.()?.(node.ref)));
+  const is = own('find', () => reanchor(snap, keysOf(h), node.ref, driver.liveOf?.()));
+  h.id = is;
+  ledTo(node, () => is);
   h.acted = false;
   return { snap, node, driver };
 }

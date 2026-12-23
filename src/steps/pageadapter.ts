@@ -18,7 +18,7 @@ import { usesEnabled } from './finder.ts';
 import { maskedFile } from './frames.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
-import { foundNow, holdSame, nodeNow, pressedAt, ready, spotNow } from './pagefind.ts';
+import { foundNow, givenHeld, holdSame, nodeNow, pressedAt, ready, spotNow } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { Seen, Surface } from './surface.ts';
 import { stepInput } from './watching.ts';
@@ -122,15 +122,19 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       const found = at && (await nodeNow(at));
       return found?.driver.outsideNode(found.node.ref);
     };
+    const give = (what: typeof g) => {
+      const giving = () => giveGesture(page, at, what, timeout, node);
+      return at && at === to ? givenHeld(at, giving) : giving();
+    };
     if ('text' in g) {
       const secret = await giveText(
         g.text,
         { page, to: to && g.text ? (await nodeNow(to))?.node : undefined },
-        (untold) => giveGesture(page, at, { ...g, untold, noted: logs }, timeout, node),
+        (untold) => give({ ...g, untold, noted: logs }),
       );
       // Nothing else sees what a field in a closed shadow root makes of a secret.
       if (secret && closedInside(page)) maskedFile((await pageFrame(page)).snap.file);
-    } else await giveGesture(page, at, g, timeout, node);
+    } else await give(g);
     // Where the mouse ends up, for a mouse path that starts here.
     if (at && 'pointer' in g) mouseAt.set(page, at);
   };

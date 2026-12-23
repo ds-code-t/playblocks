@@ -1,5 +1,6 @@
 import { type WorldEngine, worldEngine } from '../driver-browser/index.ts';
 import {
+  badgeCss,
   CONTAINER_SEL,
   IDENTITY_KEYS,
   KEY_ATTRS,
@@ -32,6 +33,7 @@ function engineSource(): string {
     order: IDENTITY_KEYS,
     groupMax: KEY_GROUP_MAX,
     spotMax: KEY_SPOTS_MAX,
+    badge: badgeCss(),
   })};
   // A document's own tree is as it was while the feed's count stands; a shadow root's insides are read
   // again in each task (the count holds no change in a closed root, nor in one made late and not looked for).
@@ -50,29 +52,26 @@ function engineSource(): string {
     }
     return next;
   }
-  function factsOf(el) {
+  function factsOf(el, order) {
     const item = el.closest(MEMBER_SEL);
     let key;
-    if (item) {
-      for (const a of KEY_ATTRS) { const v = item.getAttribute(a); if (v) { key = a + '=' + v; break; } }
-      if (!key && item !== el && item.id) key = 'id=' + item.id;
-    }
+    for (const a of item ? KEY_ATTRS : []) { const v = order.includes(a) && item.getAttribute(a); if (v) { key = a + '=' + v; break; } }
     const f = { tag: el.tagName };
     if (key) f.key = key;
     return f;
   }
-  function take(p, el) {
+  function take(p, el, led) {
     useCfg(p.cfg);
     let e = el;
     for (; e.parentNode && e.parentNode.nodeType === 1; e = e.parentNode);
-    const t = book.take(el);
-    Object.assign(p, { el, tag: el.tagName, top: e, home: el.getRootNode(), kind: t.kind, called: t.called, group: t.group, groupEl: t.groupEl, want: { ...factsOf(el), at: t.at, keys: t.keys, own: t.own } });
+    const t = book.take(el, led);
+    Object.assign(p, { el, tag: el.tagName, top: e, home: el.getRootNode(), was: t, want: { ...factsOf(el, p.order), at: t.at, keys: t.keys, own: t.own } });
   }
-  function pinSet(el, id, cfg) {
+  function pinSet(el, id, cfg, led, anew = 0) {
     // Chained on every match, the first in reading order is held.
-    if (PINS.has(id)) return;
-    const p = { cfg, order: useCfg(cfg).order };
-    take(p, el);
+    if ((PINS.get(id)?.anew ?? -1) >= anew) return;
+    const p = { cfg, anew, order: useCfg(cfg).order };
+    take(p, el, led);
     PINS.set(id, p);
     if (PINS.size > 5000) PINS.delete(PINS.keys().next().value);
   }
@@ -84,18 +83,21 @@ function engineSource(): string {
   function resolvePin(p, inside) {
     const el = p.el;
     // Still in the page, its row's key agreeing: the same element.
-    if (!inside && el.isConnected && 'at' in sameOf({ ...p.want, live: '0' }, [{ ...factsOf(el), live: '0' }], p.order))
+    if (!inside && el.isConnected && 'at' in sameOf({ ...p.want, live: '0' }, [{ ...factsOf(el, p.order), live: '0' }], p.order))
       return el;
     useCfg(p.cfg);
     const top = inside || (p.top && p.top.isConnected ? p.top : document.documentElement);
     const cands = [...top.getElementsByTagName(p.tag)].slice(0, 20000);
-    const facts = cands.map(factsOf);
+    const facts = cands.map((c) => factsOf(c, p.order));
     if (p.want.keys.length) {
       // Which member holds each key now; each candidate says its member and its place in it.
       const home = p.home && (p.home === document || p.home.isConnected !== false) ? p.home : document;
-      const group = p.groupEl && p.groupEl.isConnected ? p.groupEl : book.groupBy(home, p.group);
-      const held = book.holders(home, p.want.keys, p.kind, group, inside);
-      const others = new Set([...held.values()].filter((m) => book.isOther(m, p.called)));
+      const { kind, called, stands, standEls, groupEl } = p.was;
+      const still = (e, s) => e === standEls[stands.indexOf(s)];
+      const groups = groupEl && groupEl.isConnected ? [groupEl] : book.groupsBy(home, p.was, still);
+      const held = book.holders(home, p.want.keys, kind, groups, inside);
+      // Where it was dropped, it stands in another box than it did.
+      const others = new Set([...held.values()].filter((m) => book.isOther(m, { called, stands: inside ? [] : stands }, still)));
       const members = new Map();
       cands.forEach((c, i) => {
         const pl = book.placeOf(c);
@@ -123,14 +125,15 @@ function engineSource(): string {
     // Where it is now: by its identity anywhere, else, chained on where it was dropped, there.
     const el = resolvePin(p) || (root.nodeType === 1 && root !== document.documentElement ? resolvePin(p, root) : null);
     if (!el) return [];
-    take(p, el);
+    const { stands, standEls } = p.was;
+    take(p, el, book.ledNow(el, p.was, (e, s) => e === standEls[stands.indexOf(s)]));
     return [el];
   }
   function queryAll(root, body) {
     const t = JSON.parse(body);
     if (t.pin) return pinGet(root, t.pin);
     if (t.pinRetake) return pinRetake(root, t.pinRetake);
-    if (t.pinSet) { if (root.nodeType === 1) pinSet(root, t.pinSet, t.cfg); return root.nodeType === 1 ? [root] : []; }
+    if (t.pinSet) { if (root.nodeType === 1) pinSet(root, t.pinSet, t.cfg, t.led, t.anew); return root.nodeType === 1 ? [root] : []; }
     return [];
   }
   return {

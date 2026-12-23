@@ -866,6 +866,15 @@ export class BrowserDriver implements Driver {
     return giveGesture(this.page, at, g, timeout, () => this.outsideNode(ref));
   }
 
+  /**
+   * DevTools' number of a ref's element in the page's own process, its frames of the same process included;
+   * undefined for one in a frame of another, which has numbers of its own.
+   */
+  numberOnPage(ref: string): number | undefined {
+    const main = this.page.mainFrame();
+    return this.#refs && processOf(ref, this.#frames, main) === main ? backendOf(ref) : undefined;
+  }
+
   /** The element of a ref as DevTools knows it; undefined after a read in the page, whose refs only the page has. */
   async outsideNode(ref: string): Promise<OutsideNode | undefined> {
     const backendNodeId = this.#refs ? backendOf(ref) : undefined;

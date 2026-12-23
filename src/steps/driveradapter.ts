@@ -10,7 +10,7 @@ import { pressOn, type Snapshot, type SNode } from '../snapshot/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
 import { appOf, inputGiven } from './held.ts';
-import { followed } from './pagefind.ts';
+import { followed, givenTo } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { PageControls, Surface } from './surface.ts';
 
@@ -34,6 +34,8 @@ interface Finding {
   ready(n: SNode, g: Gesture): Promise<SNode>;
   /** The same element found anew: the page drew it again since it was found. */
   same(n: SNode): Promise<SNode>;
+  /** What the phrase that found an element names now, where nothing tells which one it is since. */
+  named(n: SNode): Promise<{ snap: Snapshot; node: SNode } | undefined>;
   /** How many elements a thing names in a fresh snapshot. */
   count(a: StepAction, thing: Target): Promise<number>;
   /** The context's element (`in the "Notes" Textbox, …`), if any. */
@@ -87,11 +89,19 @@ export function driverSurface(
     for (const end = Date.now() + timeout; ; ) {
       try {
         // A page's element is followed while its input waits for it to be ready.
-        if (nodes.length === 1 && nodes[0] && page && 'actThrough' in h.driver)
-          await followed(h.driver as BrowserDriver, where(nodes[0], 0).ref, timeout);
+        const one = nodes.length === 1 ? nodes[0] : undefined;
+        const at =
+          one && page && 'actThrough' in h.driver
+            ? await followed(h.driver as BrowserDriver, h.last, where(one, 0).ref, timeout)
+            : undefined;
         return await h.input(() => {
           inputGiven(h);
-          return give(nodes.map((n, i) => n && where(n, i)));
+          const given = () => give(nodes.map((n, i) => n && where(n, i)));
+          const named = async () => {
+            const now = await finding.named(one!);
+            return now && { snap: now.snap, node: now.snap.node(pressOn(now.snap, now.node).ref) };
+          };
+          return at ? givenTo(at, given, named) : given();
         });
       } catch (e) {
         if ((e as PbError).code !== 'E_STALE_REF' || !nodes.some(Boolean) || Date.now() >= end) throw e;

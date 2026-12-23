@@ -2,6 +2,8 @@
 // same live element, then the trusted list in its order (attributes, then what it shows); keys that
 // disagree are refused, none left is gone. A weighted score (role, tag, name, text, ids, place, size,
 // as the Similo study does) only names the closest element in a failure message.
+import { frameCss } from './framecss.ts';
+import { getCategory } from '../element-types/index.ts';
 import { keptShort, PbError, toldShort } from '../registry/index.ts';
 import { ATTR, type Box, type SNode } from './model.ts';
 import {
@@ -16,8 +18,10 @@ import {
   KEY_SPOTS_MAX,
   keyBook,
   keyEntry,
+  type LedBy,
   MEMBER_SEL,
   type SameFacts,
+  type StandsIn,
   sameOf,
 } from './same.ts';
 import type { Snapshot } from './snapshot.ts';
@@ -56,6 +60,10 @@ interface Fingerprint {
   /** Those that say which it is whatever it is called now, and what it was called. */
   own: string[];
   called?: Called;
+  /** The boxes it stood in that say which it is, and what a line said to find it. */
+  stands: StandsIn[];
+  led?: LedBy;
+  boxed?: number;
   /** Its group, where its box's keys say which it is. */
   group?: GroupKey;
   /** The trusted list it was picked under, in its order. */
@@ -100,10 +108,29 @@ function structuralPath(n: SNode): string {
   return `html > ${parts.join(' > ')}`;
 }
 
+/**
+ * What a line said to find an element, on its page: of the element, and of each box it was looked for in, the
+ * words it was named by (none where the line said only a type, a place or a state; not there where nobody can
+ * tell what in it the line meant).
+ */
+export type SaidOf = { el: Element; words?: string[] }[];
+
+/**
+ * An element's identity. `led` is what a line said to find it, or the identity it was found again by, whose line
+ * is still its own.
+ */
 export function identityOf(
   snap: Snapshot,
   ref: string,
-  opts: { trusted?: string[]; live?: string; rows?: number; spots?: number } = {},
+  opts: {
+    trusted?: string[];
+    live?: string;
+    rows?: number;
+    spots?: number;
+    led?: SaidOf | Identity;
+    /** The live element behind a ref, for the boxes it stands in. */
+    liveOf?: (ref: string) => string | undefined;
+  } = {},
 ): Identity {
   const n = snap.node(ref);
   const s: Strategy[] = [];
@@ -144,7 +171,11 @@ export function identityOf(
     s[0]?.kind === 'attr'
       ? undefined
       : "no trusted attribute: found again by its member's attributes and text";
-  const { groupEl: _live, ...taken } = bookOf(snap, order, opts).take(el);
+  const book = bookOf(snap, order, opts);
+  const led = Array.isArray(opts.led)
+    ? ledBy(book, el, opts.led)
+    : ledStill(snap, book, el, opts.led, opts.liveOf);
+  const taken = takenIn(snap, book, el, led, opts.liveOf);
   return {
     ref,
     strategies: s,
@@ -161,13 +192,64 @@ export function identityOf(
       structure,
       visible: n.level === 'visible',
       ...(hasLookalikes(snap, n) ? { context: contextOf(snap, n) } : {}),
-      ...memberKey(el),
+      ...memberKey(el, order),
       ...taken,
       order,
       ...liveIn(snap, opts.live),
     },
   };
 }
+
+type Book = ReturnType<typeof keyBook>;
+
+/** What a line said, as the key book reads it: each box by how far up it is. */
+const ledBy = (book: Book, el: Element, said: SaidOf): LedBy =>
+  said.flatMap(({ el: box, words }) => {
+    let n = 0;
+    let e: Element | null = el;
+    for (; e && e !== box; e = e.parentElement) n++;
+    return e ? [{ up: n, kind: book.kindOf(e, true), ...(words ? { words } : {}) }] : [];
+  });
+const ledStill = (
+  snap: Snapshot,
+  book: Book,
+  el: Element,
+  id: Identity | undefined,
+  liveOf?: LiveOf,
+): LedBy | undefined => id && book.ledNow(el, id.fingerprint, stillIn(snap, liveOf));
+
+type LiveOf = (ref: string) => string | undefined;
+/** Whether an element of a frame is the live one a box was. */
+const stillIn =
+  (snap: Snapshot, liveOf?: LiveOf) =>
+  (e: Element, s: StandsIn): boolean => {
+    const n = s.live === undefined || !liveOf ? undefined : snap.byEl.get(e);
+    return !!n && liveOf!(n.ref) === s.live;
+  };
+
+/** An element's keys, the boxes it stands in by their live elements where the capture knows them. */
+function takenIn(snap: Snapshot, book: Book, el: Element, led?: LedBy, liveOf?: LiveOf) {
+  const { groupEl: _group, standEls, ...taken } = book.take(el, led);
+  const stands = taken.stands.map((s, i) => {
+    const n = liveOf && snap.byEl.get(standEls[i]!);
+    const live = n && liveOf(n.ref);
+    return live === undefined ? s : { ...s, live };
+  });
+  return { ...taken, stands };
+}
+
+/** What a line said to find an element, said of it in a frame it was found again in. */
+export function saidStill(snap: Snapshot, n: SNode, id: Identity): SaidOf {
+  return (ledStill(snap, bookOf(snap, id.fingerprint.order), n.el, id) ?? []).flatMap(({ up, words }) => {
+    let e: Element | null = n.el;
+    for (let k = up; e && k > 0; k--) e = e.parentElement;
+    return e ? [{ el: e, ...(words ? { words } : {}) }] : [];
+  });
+}
+
+/** Words as an identity keeps them, where they stand in an element of this frame one after the other. */
+export const phraseIn = (snap: Snapshot, n: SNode, text: string): string | undefined =>
+  bookOf(snap).phraseIn(n.el, text);
 
 /** The live element, and the document that number counts in. */
 const liveIn = (snap: Snapshot, live?: string): Pick<Fingerprint, 'live' | 'document'> => {
@@ -186,12 +268,13 @@ export const ofThisDocument = (snap: Snapshot, id: Identity): boolean => {
  * After a step on it, its identity is taken again where it is now (a drag to another list): its
  * member's keys and its group there, and the live element it is.
  */
-export function reanchor(snap: Snapshot, id: Identity, ref: string, live?: string): Identity {
+export function reanchor(snap: Snapshot, id: Identity, ref: string, liveOf?: LiveOf): Identity {
   const n = snap.node(ref);
   const f = id.fingerprint;
-  const { group: _group, called: _called, ...rest } = f;
-  const { groupEl: _live, ...taken } = bookOf(snap, f.order).take(n.el);
-  return { ...id, ref, fingerprint: { ...rest, ...taken, ...liveIn(snap, live) } };
+  const { group: _group, called: _called, led: _led, boxed: _boxed, ...rest } = f;
+  const book = bookOf(snap, f.order);
+  const taken = takenIn(snap, book, n.el, ledStill(snap, book, n.el, id, liveOf), liveOf);
+  return { ...id, ref, fingerprint: { ...rest, ...taken, ...liveIn(snap, liveOf?.(ref)) } };
 }
 
 /** What a key book is made with: the trusted list in force, and the limits. */
@@ -204,19 +287,28 @@ const bookUnder = (
   order,
   groupMax: o.rows ?? KEY_GROUP_MAX,
   spotMax: o.spots ?? KEY_SPOTS_MAX,
+  badge: keptBadge(),
 });
 
-/** A key book over kept pages: a document of theirs does not change, so what it reads of one stands. */
-const keptBook = (cfg: BookConfig): ReturnType<typeof keyBook> => keyBook(cfg, () => 'as it was');
+/** What is a badge, as the type in force says it. */
+export const badgeCss = (): string => getCategory('badge')?.css ?? ':not(*)';
 
-const books = new WeakMap<Document, { under: string; book: ReturnType<typeof keyBook> }>();
+/** The same, asked of a kept page; one that it cannot be asked for (`[onclick]`) names no badge there. */
+const keptBadge = (): string => {
+  try {
+    return frameCss(badgeCss());
+  } catch {
+    return ':not(*)';
+  }
+};
+
+/** A key book over kept pages: a document of theirs does not change, so what it reads of one stands. */
+const keptBook = (cfg: BookConfig): Book => keyBook(cfg, () => 'as it was');
+
+const books = new WeakMap<Document, { under: string; book: Book }>();
 
 /** The key book over a snapshot's document: one for every element taken from it. */
-function bookOf(
-  snap: Snapshot,
-  order?: string[],
-  o?: { rows?: number; spots?: number },
-): ReturnType<typeof keyBook> {
+function bookOf(snap: Snapshot, order?: string[], o?: { rows?: number; spots?: number }): Book {
   const cfg = bookUnder(order, o);
   const under = JSON.stringify(cfg);
   let had = books.get(snap.doc);
@@ -246,15 +338,14 @@ export function keysAcrossRuns(nodes: SNode[], order: string[] = IDENTITY_KEYS):
   );
 }
 
-/** Its member's own key: the member's row key, or its id when the member is not the element. */
-function memberKey(el: Element): Pick<Fingerprint, 'key'> {
+/** Its member's own key: the member's row key, or its id, where the trusted list has it. */
+function memberKey(el: Element, order: string[]): Pick<Fingerprint, 'key'> {
   const m = el.closest(MEMBER_SEL);
-  if (!m) return {};
-  for (const a of KEY_ATTRS) {
-    const v = m.getAttribute(a);
+  for (const a of m ? KEY_ATTRS : []) {
+    const v = order.includes(a) && m!.getAttribute(a);
     if (v) return { key: `${a}=${v}` };
   }
-  return m !== el && m.id ? { key: `id=${m.id}` } : {};
+  return {};
 }
 
 /** Containers that tell repeated lookalikes apart (rows, list items, cards). */
@@ -311,7 +402,7 @@ function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
   if (f.visible && n.level === 'hidden') s -= 2;
   if (f.context) s += 2 * similar(f.context, contextOf(snap, n) ?? '');
   if (f.key) {
-    const k = memberKey(n.el).key;
+    const k = memberKey(n.el, f.order).key;
     if (k === f.key) s += 4;
     else if (k) s -= 2;
   }
@@ -319,11 +410,11 @@ function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
 }
 
 /** A node's identity facts, as the one check (`sameOf`) reads them. */
-function factsOf(n: SNode, liveOf?: (ref: string) => string | undefined): SameFacts {
+function factsOf(n: SNode, order: string[], liveOf?: (ref: string) => string | undefined): SameFacts {
   const live = liveOf?.(n.ref);
   return {
     ...(live !== undefined ? { live } : {}),
-    ...memberKey(n.el),
+    ...memberKey(n.el, order),
     tag: n.tag,
     ...(n.level === 'hidden' ? { hidden: true } : {}),
   };
@@ -374,19 +465,20 @@ function asked(
   // The same live element still there, its member's key agreeing, answers before anything is looked for.
   const here = snap.byRef.get(id.ref);
   if (here && want.live !== undefined && liveOf?.(here.ref) === want.live) {
-    const live = sameOf(want, [factsOf(here, liveOf)], f.order);
+    const live = sameOf(want, [factsOf(here, f.order, liveOf)], f.order);
     if ('at' in live) return { nodes: [here], answer: live };
   }
   // The candidates: the element's own tag, and its live element.
   const nodes = snap.nodes.filter(
     (n) => n.tag === f.tag || (want.live !== undefined && liveOf?.(n.ref) === want.live),
   );
-  const facts = nodes.map((n) => factsOf(n, liveOf));
+  const facts = nodes.map((n) => factsOf(n, f.order, liveOf));
   if (f.keys.length) {
     // Which member holds each key now; each candidate says its member and its place in it.
     const book = bookOf(snap, f.order, opts);
-    const held = book.holders(snap.doc, f.keys, f.kind, book.groupBy(snap.doc, f.group));
-    const others = new Set([...held.values()].filter((m) => book.isOther(m, f.called)));
+    const still = stillIn(snap, liveOf);
+    const held = book.holders(snap.doc, f.keys, f.kind, book.groupsBy(snap.doc, f, still));
+    const others = new Set([...held.values()].filter((m) => book.isOther(m, f, still)));
     const members = new Map<Element, number>();
     nodes.forEach((n, i) => {
       const { member, at } = book.placeOf(n.el);
@@ -417,6 +509,13 @@ export function pointedTo(snap: Snapshot, id: Identity, opts: Looking = {}): SNo
   const { nodes, answer } = asked(snap, id, opts);
   if ('at' in answer) return [nodes[answer.at]!];
   return 'several' in answer ? answer.several.map((i) => nodes[i]!) : [];
+}
+
+/** Whether an element is called something else than one was, by its words or by those a line named it by. */
+export function isCalledElse(snap: Snapshot, n: SNode, id: Identity): boolean {
+  const { order, called } = id.fingerprint;
+  const book = bookOf(snap, order);
+  return book.isOther(book.placeOf(n.el).member, { called, stands: [] });
 }
 
 /** Find an element of an older snapshot in a newer one, by the one identity check. */
@@ -464,7 +563,7 @@ export function couldBe(snap: Snapshot, id: Identity, opts: { rows?: number; spo
   const box = book.groupBy(snap.doc, group);
   return snap.nodes.filter((n) => {
     if (n.tag !== tag) return false;
-    const other = memberKey(n.el).key;
+    const other = memberKey(n.el, order).key;
     if (key && other && other !== key) return false;
     const its = book.placeOf(n.el);
     return (

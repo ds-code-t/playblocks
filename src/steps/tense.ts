@@ -214,7 +214,23 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
   const pageAt = (t: number) => asStood(past.at(t), p.page);
   let latest: Snapshot | undefined;
   const now = () => (latest ??= pageAt(moments.at(-1)!));
-  const were = new StoodAs(now);
+  /** The pages after one of them, up to the last but one, each as it stood: none twice that is alike. */
+  function* between(snap: Snapshot): Iterable<Snapshot> {
+    let was = '';
+    for (const t of moments.slice(moments.indexOf(whenOf.get(snap)!) + 1, -1)) {
+      const html = past!.at(t);
+      if (html !== was) yield asStood(html, p.page);
+      was = html;
+      if (Date.now() > end) return;
+    }
+  }
+  const whenOf = new WeakMap<Snapshot, number>();
+  const standing = (t: number) => {
+    const snap = t === moments.at(-1) ? now() : pageAt(t);
+    whenOf.set(snap, t);
+    return snap;
+  };
+  const were = new StoodAs(now, between);
   const stood = [...held.values(), ...placed];
   const asked = new Set<string>();
   /** The moments when the claim holds of one that could have been the one that is held. */
@@ -242,10 +258,18 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
         },
       );
     }
-    const snap = t === moments.at(-1) ? now() : pageAt(t);
+    const snap = standing(t);
     const missing = stood.flatMap((x) => standsThen(x, snap, were) ?? []);
     try {
-      if (await holdsOn(snap, a, p)) return true;
+      if (await holdsOn(snap, a, p)) {
+        // It holds of the one its words point to then, which may have stood beside it since: that is another.
+        const others = stood.filter(({ thing, ref }) => {
+          const [at] = ref ? thing.in(snap) : [];
+          return !!at && were.isAnother(snap, at, ref!);
+        });
+        for (const { thing } of others) thing.standsIn(snap, []);
+        if (!others.length || (await holdsOn(snap, a, p))) return true;
+      }
       if (
         missing.length &&
         (p.place.apart?.length || (await mayHold(a, missing, snap, (x) => holdsOn(snap, x, p))))
@@ -261,7 +285,7 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
   if (doubt) throw doubt;
   // Where nobody can tell which it was, and the claim holds of one it could have been, nobody can say no.
   for (const t of unsure) {
-    const snap = t === moments.at(-1) ? now() : pageAt(t);
+    const snap = standing(t);
     const missing = stood.flatMap((x) => standsThen(x, snap, were) ?? []);
     const which = await inDoubt(missing, snap, were, end, () => holdsOn(snap, a, p));
     if (which === 'it') return true;
@@ -301,7 +325,7 @@ interface Missing {
 
 /** Say where one held stood on an earlier page; one that nothing tells, with those it could have been. */
 function standsThen({ thing, ref, open }: Stood, snap: Snapshot, were: StoodAs): Missing | undefined {
-  const { told, perhaps } = ref ? were.on(snap, ref) : { told: undefined, perhaps: [] };
+  const { told, perhaps } = ref ? were.on(snap, ref, thing.known) : { told: undefined, perhaps: [] };
   if (open) thing.placedIn(snap, told, open === 'gone' ? undefined : open);
   else thing.standsIn(snap, told ? [told] : []);
   return ref && perhaps.length && !thing.in(snap).length ? { thing, ref, perhaps } : undefined;

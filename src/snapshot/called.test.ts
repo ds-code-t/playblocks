@@ -339,3 +339,48 @@ test('words right on the page are a Text, and a page with none is no Text', () =
   ]);
   assert.deepEqual(ids(page('<p>Two</p><p>parts</p>'), 'the "Two parts" Text'), []);
 });
+
+test('of a box and the one section that fills it, the section is the one found', () => {
+  const section = '<section id="s"><h2>Pears</h2><p>One</p><button>OK</button></section>';
+  const card = '<div id="c"><h2>Pears</h2><button>OK</button></div>';
+  const cases: [html: string, named: string[], holding: string[], all?: string[]][] = [
+    [`<main id="m">${section}</main>`, ['s'], ['s'], ['s']],
+    [`<main id="m"><div id="d">${section}</div></main>`, ['s'], ['s'], ['s']],
+    [`<div id="d">${section}</div>`, ['s'], ['s']],
+    [`<main id="m">${card}</main>`, ['c'], ['c'], ['c']],
+    [`<div id="d">${card}</div>`, ['c'], ['c']],
+    ['<form id="f"><fieldset id="s"><legend>Pears</legend><input></fieldset></form>', ['s'], ['s'], ['s']],
+    // With more than one thing in it the box is a section of its own, and the main part is meant last.
+    [`<main id="m"><p>Hello</p>${section}</main>`, ['s'], ['s'], ['m']],
+    [`<main id="m"><p>Hello</p><form id="f"><h2>Pears</h2><input></form></main>`, ['f'], ['f'], ['f']],
+    ['<main id="m"><h2>Pears</h2><p>One</p><button>OK</button></main>', ['m'], ['m'], ['m']],
+    // One with a label of its own is what the label says.
+    ['<section id="a" aria-label="Pears"><form id="f"><p>One</p><input></form></section>', ['a'], ['a']],
+    // As they stand on the page, whichever way each is told.
+    [`${card}<section id="s" aria-label="Pears"><p>Pears</p></section>`, ['c', 's'], ['c', 's']],
+    // What nobody sees is nothing in it.
+    [`<main id="m">${section}<div hidden>More</div></main>`, ['s'], ['s'], ['s']],
+  ];
+  for (const [html, named, holding, all] of cases) {
+    const s = page(html);
+    assert.deepEqual(ids(s, 'every "Pears" Section'), named, html);
+    assert.deepEqual(ids(s, 'every Section containing "Pears"'), holding, html);
+    if (all) assert.deepEqual(ids(s, 'every Section'), all, html);
+  }
+});
+
+test('a drop-down whose text box says nothing of it is open as the one arrow in it says', () => {
+  const box = (arrow: string, says = '') =>
+    page(`<div data-pb-box="0,0,200,30"><div style="opacity: 0" data-pb-box="0,0,1,1"><input id="x" role="combobox" readonly ${says} aria-label="Fruit" data-pb-box="0,0,0,0"></div>
+      <span data-pb-box="10,5,60,20">Kiwi</span><div role="button" ${arrow} data-pb-box="170,5,20,20"></div></div>`);
+  const states = (s: Snapshot) => {
+    const n = s.nodes.find((x) => x.el.id === 'x')!;
+    assert.equal(n.list?.chosen, 'Kiwi');
+    return n.states.filter((x) => /expanded|collapsed/.test(x));
+  };
+  const arrow = (open: boolean) => `aria-haspopup="listbox" aria-expanded="${open}"`;
+  assert.deepEqual(states(box(arrow(true))), ['expanded']);
+  assert.deepEqual(states(box(arrow(false))), ['collapsed']);
+  assert.deepEqual(states(box('')), [], 'nothing says');
+  assert.deepEqual(states(box(arrow(true), 'aria-expanded="false"')), ['collapsed'], 'the box says itself');
+});

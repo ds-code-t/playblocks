@@ -1,7 +1,7 @@
 // An element a line has found stays that element: a page that draws its list again at each press does
 // not lose it, a press that changes what it was told by leaves the rest of the line where it was, and one
 // kept under a name is a place, a thing and a member of a loop wherever a line may say one, on a page and
-// on a live session alike.
+// on a live session alike. The next one that comes in its place is not it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
@@ -267,6 +267,140 @@ const TAKEN_ON: [html: string, Case][] = [
   [taken([['Ada'], ['Bo']], ['Cy'], true), [TAKE, /removed/]],
 ];
 
+/** One thing alone on its page, and the next in its place: what a line said, or what it stood in, says which it is. */
+const alone = (box: (what: string) => string) =>
+  queue(['Drop', 'Pay'].map((what) => [what, box(what)])).replace("'<h1>Work</h1>' + ", '');
+const WAYS = (place: string) => [
+  twice(`${place} containing "Drop"`),
+  [
+    `save the ${place} containing "Drop" as "d"`,
+    'in {{d}}, click the "OK" Button, then click the "OK" Button',
+  ],
+  [`click the "OK" Button in the ${place} containing "Drop", then click it`],
+  [`in the ${place} containing "Drop", click the "OK" Button, then click it`],
+];
+const heading = (what: string) => `<h2>${what}</h2><p>One of many</p><button>OK</button>`;
+const stock = (what: string) =>
+  `<p>Shop</p><div class="card"><p>In stock</p><b>${what}</b><button>OK</button></div>`;
+const ALONE: [html: string, Case][] = [
+  // A page of a router: its one section, or its one box, in the page's main part.
+  [alone((w) => `<main><section>${heading(w)}</section></main>`), [twice('"Drop" Section'), once('Pay')]],
+  [
+    alone((w) => `<main><p>Shop</p><section>${heading(w)}</section></main>`),
+    [twice('Section containing "Drop"'), once('Pay')],
+  ],
+  [alone((w) => `<div>${heading(w)}</div>`), [twice('"Drop" Section'), once('Pay')]],
+  // A card with no heading, and a row whose first words are its state.
+  ...[...WAYS('Card'), twice('1st Card')].map((lines): [string, Case] => [
+    alone(stock),
+    [lines, once('Pay')],
+  ]),
+  ...[...WAYS('Row').slice(1, 3), twice('1st Row')].map((lines): [string, Case] => [
+    alone((what) => rowOf(['New', what])),
+    [lines, once('Pay')],
+  ]),
+  // One that is scrolled to first.
+  [
+    alone((what) => `<div style="height: 1500px">Shop</div>${stock(what)}`),
+    [['click the "OK" Button in the Card containing "Drop", then click it'], once('Pay')],
+  ],
+  // One kept is told so by the page that drew it anew, and by the one after.
+  [
+    queue(['Drop', 'Drop', 'Pay'].map((what) => [what, stock(what)])),
+    [
+      [
+        'save the Card containing "Drop" as "d"',
+        'click the "OK" Button in {{d}}',
+        'click the "OK" Button in {{d}}',
+        'in {{d}}, click the "OK" Button',
+      ],
+      /found neither/,
+    ],
+  ],
+  // What the line said is said of the next one too, or the page has the same one still.
+  [alone(stock), [twice('Card containing "In stock"'), 'OK Drop, OK Pay']],
+  [
+    queue([
+      ['1', rowOf(['Open', 'Order 1'])],
+      ['2', rowOf(['Closed', 'Order 1'])],
+    ]),
+    [twice('Row containing "Order 1"'), 'OK 1, OK 2'],
+  ],
+];
+
+/** Boards and lists drawn anew at each press, with what is said in a heading, or in front of a row, another now. */
+const board = (item: string, sort = '') => `<div id="t"></div><script>const log = [];
+let xs = ['Figs', 'Plums', 'Pears'].map((n) => ({ n, c: 0, s: 'New' }));
+const B = '<button>Go</button><button>Note</button>';
+const item = (x, i) => ${item};
+const draw = () => { t.innerHTML = xs.map(item).join(''); };
+t.onclick = (e) => {
+  const all = [...t.querySelectorAll('button')], k = all.indexOf(e.target);
+  if (k < 0) return;
+  const x = xs[k >> 1];
+  log.push(e.target.textContent + ' ' + x.n);
+  x.c++; x.s = 'Open'; ${sort}
+  setTimeout(draw, 20);
+};
+draw();</script>`;
+const GOES = (place: string): Case => [
+  [`in the ${place} containing "Plums", click the "Go" Button, then click the "Note" Button`],
+  'Go Plums, Note Plums',
+];
+const BOARDS: [html: string, Case][] = [
+  [board("'<section><h3>' + x.n + ' (' + x.c + ')</h3><p>One</p>' + B + '</section>'"), GOES('Section')],
+  [
+    board(
+      "'<section><h3>' + x.n + ' <span class=\"badge\">' + x.s + '</span></h3><p>One</p>' + B + '</section>'",
+    ),
+    GOES('Section'),
+  ],
+  [
+    board(
+      "'<div role=\"row\"><i>' + (i + 1) + '</i><b>' + x.n + '</b>' + B + '</div>'",
+      'xs.push(xs.shift());',
+    ),
+    GOES('Row'),
+  ],
+  [
+    board("'<div class=\"card\"><b>' + x.n + '</b>' + B + '</div>'"),
+    [['click the "Go" Button in the Card containing "Plums", then click it'], 'Go Plums, Go Plums'],
+  ],
+];
+
+/** Acme's order gives way to another order of theirs: its key says which. */
+const ORDERS = (attr: string) => `<div id="t"></div><script>const log = [];
+let orders = [[103, 'Acme'], [104, 'Acme Ltd']];
+const row = ([k, n]) => '<tr ${attr}="' + k + '"><td>' + n + '</td><td>#' + k + '</td><td><button onclick="log.push(' + k + ')">Delete</button></td></tr>';
+const draw = () => { t.innerHTML = '<table>' + orders.map(row).join('') + '</table><button onclick="orders[0][0] = 101; draw()">Next</button>'; };
+draw();</script>`;
+const NEXT_ORDER = 'click the "Next" Button';
+const KEYED: [html: string, Case][] = [
+  [
+    ORDERS('data-id'),
+    [['save the 1st Row as "order"', NEXT_ORDER, 'click the "Delete" Button in {{order}}'], /no more/],
+  ],
+  [
+    ORDERS('id'),
+    [['save the Row containing "#103" as "order"', NEXT_ORDER, 'ensure {{order}} is visible'], /holds for 0/],
+  ],
+];
+
+/**
+ * Two alike that move, so a press waits for one to stand still, and are drawn anew meanwhile with nothing that tells
+ * which is which: nothing was pressed yet, so the line's words name it as they would if it began then.
+ */
+const MOVING = `<style>@keyframes m { to { margin-left: 90px } } .m { animation: m .3s infinite alternate }</style>
+<div id="t"></div><script>const log = [];
+t.onclick = (e) => { if (e.target.id) log.push(e.target.id); };
+const draw = (cls, n) => { t.innerHTML = [1, 2].map((i) => '<p>Line <button class="' + cls + '" id="' + i + n + '">Note</button></p>').join(''); };
+draw('m', 'a'); setTimeout(() => draw('', 'b'), 700);</script>`;
+const NEXT_ONE = MOVING.replace('[1, 2]', '[1]').replace(
+  "'<p>Line ",
+  `'<div class="card"><i>New</i><p>' + (n === 'a' ? 'Drop' : 'Pay') + '</p><p>Line `,
+);
+const DRAWN_AWAY: Case[] = [[['click the 2nd "Note" Button, then click it'], '2b, 2b']];
+
 /** A list whose last item comes to the top at each press. */
 const TURNED = `<ul id="t"></ul><script>const log = [];
 let names = ['Ada', 'Bo', 'Cy', 'Di', 'Ed'];
@@ -303,7 +437,7 @@ for (const how of ['page', 'session'] as const)
       await browser.close();
     });
     const page = await browser.newPage();
-    const runs = async (html: string, [lines, want]: Case) => {
+    const runs = async (html: string, [lines, want]: Case, timeout = 2000) => {
       await page.goto('about:blank');
       await page.setContent(html);
       const host = driverHost(new BrowserDriver(page), process.cwd(), page);
@@ -311,8 +445,8 @@ for (const how of ['page', 'session'] as const)
         for (const [i, line] of lines.entries())
           try {
             await (how === 'page'
-              ? runSentence(page, line, { timeout: 2000 })
-              : runOnDriver(host, line, { timeout: 2000 }));
+              ? runSentence(page, line, { timeout })
+              : runOnDriver(host, line, { timeout }));
           } catch (e) {
             if (i < lines.length - 1 || typeof want === 'string') throw e;
             return [(e as PbError).message, (e as PbError).possibleCause].join('\n');
@@ -330,6 +464,10 @@ for (const how of ['page', 'session'] as const)
     await runs(orders(WORD, [2]), [[one], 'Close 2, Note 2']);
     for (const c of GONE) await runs(orders(TAKEN), c);
     for (const [html, c] of [...ANEW, ...NEXT, ...TAKEN_ON]) await runs(html, c);
+    for (const [html, c] of [...ALONE, ...KEYED]) await runs(html, c, typeof c[1] === 'string' ? 2000 : 500);
+    for (const [html, c] of BOARDS) await runs(html, c);
+    for (const c of DRAWN_AWAY) await runs(MOVING, c);
+    await runs(NEXT_ONE, [['click the "Note" Button in the Card containing "Drop"'], /was removed|is gone/]);
     for (const c of TURNING) await runs(TURNED, c);
     for (const c of RESTLESSLY) await runs(RESTLESS, c);
   });

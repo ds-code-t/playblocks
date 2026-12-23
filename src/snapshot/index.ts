@@ -26,14 +26,19 @@ export {
 } from './frames.ts';
 export { graftHost, graftPage } from './graft.ts';
 export {
+  badgeCss,
   type Identity,
   couldBe,
   identityOf,
+  isCalledElse,
   keysAcrossRuns,
   ofThisDocument,
+  phraseIn,
   pointedTo,
   reanchor,
   replay,
+  type SaidOf,
+  saidStill,
 } from './identity.ts';
 export {
   CONTAINER_SEL,
@@ -93,6 +98,7 @@ export { type Change, changesBetween, sameDocument, snapshotChanges } from './di
 export {
   isOfType,
   matchDescription,
+  placesFor,
   type Query,
   cutName,
   query,

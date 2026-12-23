@@ -143,8 +143,11 @@ const sourceOf = (parts: FeedParts): string => {
   return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, ${betweenWords.toString()}, (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}, ${clipsAll.toString()}, (styles) => (${inInk.toString()})(styles, ${THRESHOLDS.opacity}, ${strengthOf.toString()})))`;
 };
 const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.${call}(${arg})`;
-/** Asked of the element that holds a frame, by the observer of the document it stands in. */
-const HOLDER = `function (el) { return ${ask('holder', 'el ?? this')}; }`;
+/**
+ * Asked of an element (one that holds a frame, one that is held) by the observer of the document it stands in: that
+ * of another of the same origin can be asked of it too, and does not know it.
+ */
+const HOLDER = `function (el) { const e = el ?? this; return e.ownerDocument === document ? ${ask('holder', 'e')} : undefined; }`;
 
 /** One document with an observer: the page's own first, then each frame's. */
 type Doc = WorldAt | Frame;

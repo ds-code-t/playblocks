@@ -224,7 +224,8 @@ export class IsolatedWorld {
 
   /**
    * What a function answers of an element of the page's own process, by DevTools' number for it, called on
-   * it in the world of the document it stands in; undefined where it is gone.
+   * it in the world of each document until one answers (that of the document it stands in); undefined where it
+   * is gone.
    */
   async askElement(backendNodeId: number, fn: string): Promise<unknown> {
     for (const w of this.worlds().filter((x) => x.cdp === this.#top?.cdp)) {
@@ -238,7 +239,8 @@ export class IsolatedWorld {
           functionDeclaration: fn,
           returnByValue: true,
         });
-        return (r as { result: { value?: unknown } }).result.value;
+        const { value } = (r as { result: { value?: unknown } }).result;
+        if (value !== undefined) return value;
       } catch {
         // It stands in another document, or it is gone.
       }

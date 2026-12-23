@@ -716,9 +716,20 @@ export function matchDescription(
     const boxes = snap.nodes.filter((n) => n.role === 'combobox' && n.level !== 'hidden');
     list = list.filter((n) => n.role !== 'listbox' || !boxes.some((o) => isListOf(n, o)));
   }
-  // A Section is found by its label too, unless the project defines it.
-  if (d.text !== undefined && kind === 'section' && !hasProjectCategory('section'))
-    for (const n of sectionsByLabel(snap, d, pool, list)) if (!list.includes(n)) list.push(n);
+  // A Section is found by its label too, unless the project defines it; one box filled by another is that other
+  // one, and the page's main part is meant only where no section in it is.
+  if (kind === 'section' && !hasProjectCategory('section')) {
+    if (d.text !== undefined)
+      for (const n of sectionsByLabel(snap, d, pool, list)) if (!list.includes(n)) list.push(n);
+    const itself = (n: SNode) => {
+      const f = filledBy(snap, n);
+      return f !== n && pool.includes(f) && fits(f) ? f : n;
+    };
+    const all = [...new Set(list.map(itself))];
+    list = all
+      .filter((n) => n.role !== 'main' || !all.some((o) => o !== n && n.el.contains(o.el)))
+      .sort((a, b) => a.order - b.order);
+  }
   let sortByDistance: SNode[] | undefined;
   for (const c of d.context) {
     if (c.rel === 'in' && c.target.group !== undefined) {
@@ -737,6 +748,7 @@ export function matchDescription(
     }
     const there = place && matchDescription(snap, c.target, place, ctxPool, false, undefined, place);
     const targets = there?.length ? there : matchDescription(snap, c.target, ctxPool);
+    placesOn(snap).set(c.target, targets);
     if (!targets.length) return [];
     // The one answer to where a thing stands (`places.ts`), which a check asks too.
     const { category: other, plural: several } = c.target;
@@ -765,6 +777,16 @@ export function matchDescription(
   }
   return list;
 }
+
+/** What each place a thing was looked for in was found to be, in each frame. */
+const placed = new WeakMap<Snapshot, WeakMap<Description, SNode[]>>();
+const placesOn = (snap: Snapshot): WeakMap<Description, SNode[]> => {
+  let of = placed.get(snap);
+  if (!of) placed.set(snap, (of = new WeakMap()));
+  return of;
+};
+/** The elements a place (`in the "Pears" Section`) was, where a thing was looked for in it. */
+export const placesFor = (snap: Snapshot, place: Description): SNode[] => placesOn(snap).get(place) ?? [];
 
 /** The matches in one group: those sharing their closest container (parent and grandparent: repeated). */
 function inGroup(list: SNode[], g: Description): SNode[] {
@@ -803,25 +825,64 @@ function inGroup(list: SNode[], g: Description): SNode[] {
   return list.filter((_, k) => idx[k] === want);
 }
 
+/** What a person acts on. */
+const ACT = new Set([
+  'button',
+  'link',
+  'textbox',
+  'checkbox',
+  'radio',
+  'combobox',
+  'tab',
+  'menuitem',
+  'switch',
+  'searchbox',
+]);
+/** What shows with no words. */
+const DRAWN = 'img, svg, canvas, video, iframe, object, input, select, textarea, button';
+/** The tags a page lays itself out by: a custom element is one. */
+const LAYS_OUT = /^(div|main)$|-/;
+/** Whether a box is a section of its own, not only the page's main part or what the page lays out by. */
+const isSection = (n: SNode): boolean =>
+  /^(section|article)$/.test(n.tag) ||
+  (n.role !== 'main' && !!getCategory('section')?.roles.includes(n.role)) ||
+  n.el.hasAttribute('aria-label') ||
+  n.el.hasAttribute('aria-labelledby');
+
+/**
+ * The box that is all another one shows: the innermost section that fills it, or, where none does and the box is
+ * no section itself, the innermost box that lays it out. A page of a router is one section in its main part, and
+ * the next page is another section there; the box itself where more than one thing stands in it.
+ */
+function filledBy(snap: Snapshot, box: SNode): SNode {
+  const shows = (e: Element): boolean => {
+    const n = snap.byEl.get(e);
+    if (n?.level === 'hidden') return false;
+    return !!n?.text || e.matches(DRAWN) || !!e.querySelector(DRAWN);
+  };
+  let section = isSection(box) ? box : undefined;
+  if (section && (box.el.hasAttribute('aria-label') || box.el.hasAttribute('aria-labelledby'))) return box;
+  let last = box;
+  for (let at = box; ; ) {
+    if ([...at.el.childNodes].some((c) => c.nodeType === 3 && c.nodeValue?.trim())) break;
+    const inside = [...at.el.children].filter(shows);
+    if (inside.length > 1) last = at;
+    const next = inside.length === 1 ? snap.byEl.get(inside[0]!) : undefined;
+    if (!next || !(isSection(next) || LAYS_OUT.test(next.tag))) break;
+    if (isSection(next)) section = next;
+    at = next;
+  }
+  return section ?? last;
+}
+
 /**
  * Sections found by their label: the biggest container the label still starts (see run.ts). A label in one
  * that is called so already (`found`) is that one's own, and starts no other round it.
  */
 function sectionsByLabel(snap: Snapshot, d: Description, pool: SNode[], found: SNode[]): SNode[] {
-  const own = new Set(found.map((n) => n.el));
+  // The page's main part that only holds the words is called something else.
+  const own = new Set(found.filter((n) => d.exact || n.role !== 'main').map((n) => n.el));
   const words = (e: Element) => (snap.byEl.get(e)?.text || e.textContent || '').replace(/\s+/g, ' ').trim();
-  const ACT = new Set([
-    'button',
-    'link',
-    'textbox',
-    'checkbox',
-    'radio',
-    'combobox',
-    'tab',
-    'menuitem',
-    'switch',
-    'searchbox',
-  ]);
   const labels = innermost(
     snap.nodes.filter((n) => n.text && textMatches(n.text, d.text!, d.adverb, nameWord(d))),
   );

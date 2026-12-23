@@ -13,10 +13,12 @@ import {
   identityOf,
   type Query,
   replay,
+  type SaidOf,
   type Snapshot,
   type SNode,
 } from '../snapshot/index.ts';
 import type { DriverHost, DriverState } from './finder.ts';
+import { ledOf, ledTo } from './led.ts';
 import { typeOf } from './naming.ts';
 import { trustedKeys } from './profiles.ts';
 
@@ -30,6 +32,14 @@ export const limits = () => {
   const { rows, spots } = trusted();
   return { rows, spots };
 };
+/** An element's identity in a frame: the live one it is, where the frame's driver tells it, and what a line said to find it. */
+export const identityIn = (
+  snap: Snapshot,
+  n: SNode,
+  liveOf: ((ref: string) => string | undefined) | undefined,
+  led: SaidOf | Identity | undefined,
+): Identity => identityOf(snap, n.ref, { ...trusted(), live: liveOf?.(n.ref), liveOf, led });
+
 /** A lower entry of the trusted list pointing elsewhere is a note in the run log. */
 export const noted = <T extends { note?: string }>(r: T): T => {
   if (r.note) recordEvent({ type: 'log', level: 'info', msg: `finding it again: ${r.note}` });
@@ -71,6 +81,8 @@ export interface PlaceWords {
   find(snap: Snapshot): SNode | undefined;
   /** They are its name or its type and nothing more, so what answers to them later is that place still. */
   last: boolean;
+  /** They are its type alone, so whichever of it is there is that place. */
+  bare: boolean;
 }
 
 /**
@@ -82,6 +94,8 @@ export class HeldNode implements Held {
   /** Where it was last found; its identity is taken from there when another frame is asked. */
   #at: Stood | undefined;
   #id: Identity | undefined;
+  /** What a line said to find it there. */
+  #led: ReturnType<typeof ledOf>;
   /** What each frame gave, for one asked twice. */
   readonly #in = new WeakMap<Snapshot, SNode[]>();
   #keep = true;
@@ -89,31 +103,35 @@ export class HeldNode implements Held {
   #said = { text: '', role: '' };
   /** A place's words, for as long as they may stand for it. */
   #by: PlaceWords | undefined;
-  /** The same words, for as long as they are true of it. */
-  #led: PlaceWords | undefined;
   /** A place something was found in, and one that is that very element since. */
   #used = false;
   #stays = false;
 
   constructor(h: ReadBy, snap: Snapshot, node: SNode, by?: PlaceWords) {
     this.#app = appOf(h);
-    this.#by = this.#led = by;
+    this.#by = by;
     frameOn(h, snap);
     this.#stands({ snap, node });
   }
 
   #stands(at: Stood): void {
     this.#at = at;
+    this.#led = ledOf(at.node);
     this.#id = undefined;
     this.#said = { text: wordsOn(at.node), role: at.node.role };
     this.#in.set(at.snap, [at.node]);
     if (!this.#keep) this.settle();
   }
 
+  /** How the line that found it knows it. */
+  get known(): Identity {
+    return this.#who();
+  }
+
   /** Its identity, taken once. */
   #who(): Identity {
     const { snap, node } = this.#at ?? {};
-    this.#id ??= identityOf(snap!, node!.ref, { ...trusted(), live: live.get(snap!)?.(node!.ref) });
+    this.#id ??= identityIn(snap!, node!, live.get(snap!), this.#led?.());
     return this.#id;
   }
 
@@ -150,6 +168,11 @@ export class HeldNode implements Held {
     return this.#stays ? undefined : this.#by;
   }
 
+  /** Whether a line says what stands in it by it: not of a place said by its type alone, which the next one is too. */
+  get tells(): boolean {
+    return !this.#by?.bare;
+  }
+
   /** The words a message names it by where they still find it. */
   get asked(): string | undefined {
     return this.#by?.said;
@@ -182,14 +205,9 @@ export class HeldNode implements Held {
   #tell(snap: Snapshot): SNode | undefined {
     try {
       const who = this.#who();
-      const { ref, by } = noted(replay(snap, who, { ...limits(), liveOf: live.get(snap) }));
-      const node = snap.node(ref);
-      // The only row of a table drawn anew has no other to be told from: it is still the one it was led by.
-      if (!who.fingerprint.called?.alone || !this.#led || this.#led.find(snap) === node) return node;
-      if (by === 'live') {
-        this.#led = undefined;
-        return node;
-      }
+      const node = snap.node(noted(replay(snap, who, { ...limits(), liveOf: live.get(snap) })).ref);
+      ledTo(node, () => who);
+      return node;
     } catch {
       // Gone from this frame, or not told from others.
     }
@@ -221,6 +239,11 @@ export class HeldNode implements Held {
   placedIn(snap: Snapshot, node: SNode | undefined, open: PlaceWords | undefined): void {
     const at = open ? open.find(snap) : (node ?? this.#tell(snap));
     this.standsIn(snap, at ? [at] : []);
+  }
+
+  /** The words that found it name another now, where it was drawn away before anything was done to it: it is that one. */
+  isNow(snap: Snapshot, node: SNode): void {
+    this.#stands({ snap, node });
   }
 
   /** The same element in the app's frame now; undefined when it is gone or cannot be told from others. */

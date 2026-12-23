@@ -2,7 +2,7 @@
 // it, the one its keys point to where the page drew it anew, and those it could have been where nothing says.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Snapshot, type SNode } from '../snapshot/index.ts';
+import { identityOf, phraseIn, Snapshot, type SNode } from '../snapshot/index.ts';
 import { StoodAs } from './stoodas.ts';
 
 /** A list as it stood, each item by its ref: `n1001 Bob: Idle`. */
@@ -73,4 +73,30 @@ test('what one of an earlier page is now: it, another, or nobody can tell', () =
   assert.equal(became(then, 'n1013'), undefined);
   assert.equal(became(page('n1012 Ann: Failed'), 'n1012'), false, 'one of two others');
   assert.equal(became(page('n1012 Bob: Failed'), 'n1012'), undefined, 'it or another');
+});
+
+test('one that stood beside it on a page in between is another, though they share a name', () => {
+  const [open, paid] = ['Acme: Open 101', 'Acme: Paid 103'];
+  const first = page(`n1011 ${open}`);
+  const both = page(`n1021 ${paid}`, `n1022 ${open}`);
+  const now = page(`n1001 ${paid}`);
+  const other = (...between: Snapshot[]) => {
+    const were = new StoodAs(
+      () => now,
+      () => between,
+    );
+    const told = were.on(first, 'n1001').told!;
+    assert.equal(told.ref, 'n1011', 'its name points there');
+    return [were.isAnother(first, told, 'n1001'), were.became(first, told, 'n1001')];
+  };
+  assert.deepEqual(other(both), [true, false]);
+  assert.deepEqual(other(), [false, true], 'nothing says that they are two');
+  assert.deepEqual(other(page()), [false, true], 'nor does a list that was empty for a while');
+  // What the line named it by is not said there: another, or it with other words.
+  const row = now.node('n1001');
+  const led = [{ el: row.el, words: [phraseIn(now, row, '103')!] }];
+  const were = new StoodAs(() => now);
+  const { told, perhaps } = were.on(first, 'n1001', identityOf(now, 'n1001', { led }));
+  assert.deepEqual([told, refs(perhaps)], [undefined, ['n1011']]);
+  assert.equal(were.became(first, perhaps[0]!, 'n1001'), undefined);
 });

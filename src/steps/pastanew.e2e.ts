@@ -42,10 +42,15 @@ const ways = {
 };
 </script>`;
 
+/** The team in a frame of the page's own site, by an address and by its markup. */
+const FRAMED =
+  '<!doctype html><h1>Office</h1><iframe src="/" title="Team" width="600" height="400"></iframe>';
+const SRCDOC = `<!doctype html><h1>Office</h1><iframe title="Team" width="600" height="400" srcdoc="${TEAM.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"></iframe>`;
+
 const HEAD = `import { expect } from '@playwright/test';
 import { pb, test } from 'playblocks';
 
-const PAGES = ${JSON.stringify({ '/': TEAM, '/rules': RULES })};
+const PAGES = ${JSON.stringify({ '/': TEAM, '/rules': RULES, '/framed': FRAMED, '/srcdoc': SRCDOC })};
 test.beforeEach(async ({ page }) => {
   await page.route('https://team.test/**', (r) =>
     r.fulfill({ contentType: 'text/html', body: PAGES[new URL(r.request().url()).pathname] }));
@@ -57,10 +62,10 @@ const holds = (line) => pb(LAST + line);
 const no = (line) => expect(pb(LAST + line), line).rejects.toThrow(/: no(?:, it did)? \\(looked/);
 const cannotTell = (line, front = '') => expect(pb(front + LAST + line), line).rejects.toThrow(/cannot tell which was/);
 const keepBob = () => pb('save the Row containing "Bob" as "bob"');
-/** Each state of the team for a moment, drawn anew. */
+/** Each state of the team for a moment, drawn anew: on the page, or in the frame it stands in. */
 const drawn = async (page, ...states) => {
   for (const rows of states) {
-    await page.evaluate((r) => { rows = r; draw(); }, rows);
+    await page.frames().at(-1).evaluate((r) => { rows = r; draw(); }, rows);
     await page.waitForTimeout(80);
   }
 };
@@ -112,6 +117,54 @@ test('what it said then is not what it says now', async ({ page }) => {
   await holds('{{item}} was "Bob: Saving"');
   await holds('{{item}} was visible');
   await no('{{item}} was "Bob: Gone"');
+});
+`,
+  );
+});
+
+test('a thing held in a frame of the same site is asked about as one on the page', async (t) => {
+  await run(
+    t,
+    `
+for (const at of ['framed', 'srcdoc'])
+  test('in a frame: ' + at, async ({ page }) => {
+    await page.goto('https://team.test/' + at);
+    await page.frameLocator('iframe').getByText('Save').waitFor();
+    await keepBob();
+    await drawn(page, team('Saving'), team('Idle', 'Failed').reverse(), team('Idle'));
+    await holds('the "Saving" Cell in {{bob}} was visible');
+    await no('the "Saving" Cell in {{bob}} was not visible');
+    await holds('the "Failed" Cell in {{bob}} was not visible');
+    await holds('the 2nd Cell in {{bob}} was "Saving"');
+    await pb('ensure the Row containing "Bob" is visible, then ' + LAST + 'it containing "Saving" was visible');
+  });
+`,
+  );
+});
+
+test('one of the same name that went before it is another where both stood side by side', async (t) => {
+  await run(
+    t,
+    `
+const [open, paid] = [['Acme', 'Open 101'], ['Acme', 'Paid 103']];
+test('two orders of one customer', async ({ page }) => {
+  await drawn(page, [open], [paid, open], [paid]);
+  await pb('save the 1st Row as "order"');
+  for (const one of ['{{order}}', 'the Row containing "103"']) {
+    await holds('the "Open 101" Cell in ' + one + ' was not visible');
+    await no('the "Open 101" Cell in ' + one + ' was visible');
+  }
+  await holds('the "Paid 103" Cell in {{order}} was visible');
+});
+test('one in the place of the other at once, kept by what only it says', async ({ page }) => {
+  await drawn(page, [open], [paid]);
+  await pb('save the Row containing "103" as "order"');
+  for (const was of ['was', 'was not']) await cannotTell('the "Open 101" Cell in {{order}} ' + was + ' visible');
+});
+test('one with a key of its own', async ({ page }) => {
+  await drawn(page, [[...open, 101]], [[...paid, 103]]);
+  await pb('save the 1st Row as "order"');
+  await holds('the "Open 101" Cell in {{order}} was not visible');
 });
 `,
   );

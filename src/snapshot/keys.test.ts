@@ -3,6 +3,7 @@
 // an element with none left.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { registerCategory, unregisterCategory } from '../element-types/index.ts';
 import {
   CONTAINER_SEL,
   couldBe,
@@ -10,9 +11,11 @@ import {
   identityOf,
   keyBook,
   MEMBER_SEL,
+  phraseIn,
   pointedTo,
   queryOne,
   replay,
+  type SNode,
   Snapshot,
 } from './index.ts';
 // A description in words is read by the project's grammar, which the steps module hands in.
@@ -24,6 +27,7 @@ const { hash } = keyBook({
   order: IDENTITY_KEYS,
   groupMax: 3000,
   spotMax: 60,
+  badge: '.badge',
 });
 
 const page = (html: string) =>
@@ -174,6 +178,7 @@ test('what the key book read is kept while its root keeps its mark, and read aga
     order: IDENTITY_KEYS,
     groupMax: 3000,
     spotMax: 60,
+    badge: '.badge',
   };
   let mark = 1;
   const book = keyBook(cfg, () => mark);
@@ -236,4 +241,124 @@ test('it could be none of another group, where its own is told, nor of a row wit
   const seven = identityOf(keyed, keyed.nodes.find((n) => n.role === 'row')!.ref);
   const eight = page(table([row('Cid', 'Open', ' data-id="8"'), row('Dee', 'Open')]));
   assert.deepEqual(said(couldBe(eight, seven)), ['DeeOpenDelete']);
+});
+
+/** Whether one that a line found on a page is found again on another, and what it says there. */
+const again = (
+  before: string,
+  after: string,
+  is: (n: SNode) => boolean,
+  said: (n: SNode) => { el: Element; words?: string[] }[],
+  trusted = IDENTITY_KEYS,
+) => {
+  const [was, now] = [page(before), page(after)];
+  const n = was.nodes.find(is)!;
+  const id = identityOf(was, n.ref, { trusted, led: said(n) });
+  return pointedTo(now, id).map((x) => x.el.closest('tr, li, .card, section')!.textContent);
+};
+const card = (...says: string[]) =>
+  `<div class="card">${says.map((t) => `<p>${t}</p>`).join('')}<button>OK</button></div>`;
+const isRow = (n: SNode) => n.tag === 'tr';
+
+test('a row with a key of its own is no other row, whatever its words are, unless the list leaves that key out', () => {
+  const order = (attrs: string, n: string) => table([row('Acme', n, attrs), row('Bolt', '#104')]);
+  const found = (was: string, now: string, trusted?: string[]) =>
+    again(order(was, 'Paid'), order(now, 'Paid'), isRow, () => [], trusted).length;
+  for (const a of ['data-id', 'data-row-key', 'id']) {
+    assert.equal(found(` ${a}="103"`, ` ${a}="103"`), 1);
+    assert.equal(found(` ${a}="103"`, ` ${a}="101"`), 0, a);
+    const others = IDENTITY_KEYS.filter((k) => k !== a);
+    assert.equal(found(` ${a}="103"`, ` ${a}="101"`, others), 1, `${a} left out`);
+  }
+});
+
+test('one with no name is told by the words the line named it by, or by all of them', () => {
+  const says = (n: SNode, ...text: string[]) => [
+    { el: n.el, words: text.map((t) => phraseIn(page(''), n, t)!) },
+  ];
+  const isCard = (n: SNode) => n.el.className === 'card';
+  const [pears, plums] = [card('In stock', 'Pears'), card('In stock', 'Plums')];
+  const sold = card('Sold out', 'Pears');
+  assert.deepEqual(
+    again(pears, plums, isCard, (n) => says(n, 'Pears')),
+    [],
+  );
+  assert.equal(again(pears, sold, isCard, (n) => says(n, 'Pears')).length, 1);
+  assert.equal(again(pears, plums, isCard, (n) => says(n, 'In stock')).length, 1, 'the line named that');
+  // A place alone (`the 1st Card`) says no words: each it had has to be there, and others may join them.
+  assert.deepEqual(
+    again(pears, plums, isCard, (n) => says(n)),
+    [],
+  );
+  assert.deepEqual(
+    again(pears, sold, isCard, (n) => says(n)),
+    [],
+  );
+  assert.equal(again(pears, card('In stock', 'Pears', 'New'), isCard, (n) => says(n)).length, 1);
+  // A card with nothing in it to press is one too.
+  const plain = (html: string) => html.replace('<button>OK</button>', '');
+  assert.deepEqual(
+    again(plain(pears), plain(plums), isCard, (n) => says(n, 'Pears')),
+    [],
+  );
+  assert.equal(again(plain(pears), plain(sold), isCard, (n) => says(n, 'Pears')).length, 1);
+  // Nobody says how it was found (a picture of the page, an agent's look): any of its words.
+  assert.equal(again(pears, plums, isCard, () => []).length, 1);
+  // The only row of a table the same, and one of two where the line's words and its first ones tell both apart.
+  const [open, next] = [row('Open', 'Pears'), row('Open', 'Plums')];
+  assert.deepEqual(
+    again(table([open]), table([next]), isRow, (n) => says(n, 'Pears')),
+    [],
+  );
+  assert.equal(again(table([open]), table([row('Shut', 'Pears')]), isRow, (n) => says(n, 'Pears')).length, 1);
+  const figs = row('Shut', 'Figs');
+  assert.deepEqual(
+    again(table([open, figs]), table([next, figs]), isRow, (n) => says(n, 'Pears')),
+    [],
+  );
+});
+
+test('a button in a box the line named is of that box', () => {
+  const isOk = (n: SNode) => n.role === 'button' && /Pears/.test(n.el.closest('.card')?.textContent ?? '');
+  const inCard = (n: SNode) => {
+    const box = n.el.closest('.card')!;
+    return [{ el: n.el }, { el: box, words: [phraseIn(page(''), { el: box } as SNode, 'Pears')!] }];
+  };
+  const [pears, plums] = [card('New', 'Pears'), card('New', 'Plums')];
+  assert.deepEqual(again(pears, plums, isOk, inCard), []);
+  assert.equal(again(pears, plums, isOk, () => []).length, 1, 'a line that named no box means the button');
+  // Of several like it, the one in the box that says so still, whatever else changed there.
+  const several = again(plums + pears, card('New', 'Figs') + plums + card('Sold', 'Pears'), isOk, inCard);
+  assert.deepEqual(several, ['SoldPearsOK']);
+  // Its box is there with no button in it: the button of the next box is not it, though what lays both out says Pears.
+  const bare = '<div class="card"><p>New</p><p>Pears</p></div>';
+  assert.deepEqual(again(`<div>${pears}</div>`, `<div>${bare}${plums}</div>`, isOk, inCard), []);
+});
+
+test('a count or a badge in a heading and a number in front of a row are no part of the name', () => {
+  const board = (...heads: string[]) =>
+    heads.map((h) => `<section><h3>${h}</h3><p>One</p><button>OK</button></section>`).join('');
+  const badge = (t: string) => `<span class="badge">${t}</span>`;
+  const isPlums = (n: SNode) => n.tag === 'section' && /Plums/.test(n.text);
+  const found = (a: string[], b: string[]) => again(board(...a), board(...b), isPlums, () => []);
+  assert.deepEqual(found(['Plums (0)', 'Figs (0)'], ['Figs (1)', 'Plums (1)']), ['Plums (1)OneOK']);
+  for (const more of [[], ['Figs']])
+    assert.deepEqual(found([`Plums ${badge('New')}`, ...more], [`Plums ${badge('Open')}`, ...more]), [
+      'Plums OpenOneOK',
+    ]);
+  assert.deepEqual(found([`Plums ${badge('New')}`], [`Pears ${badge('New')}`]), []);
+  const numbered = (...names: string[]) =>
+    table(names.map((n, i) => `<tr><td>${i + 1}</td><td>${n}</td></tr>`));
+  const isAda = (n: SNode) => isRow(n) && n.text.includes('Ada');
+  assert.deepEqual(
+    again(numbered('Ada', 'Bo'), numbered('Bo', 'Ada'), isAda, () => []),
+    ['2Ada'],
+  );
+  // A project's Badge that a kept page cannot be asked for says nothing there, and stops nothing.
+  registerCategory('Badge', { css: '[onclick]' });
+  try {
+    assert.deepEqual(found(['Plums (0)'], ['Plums (1)']), ['Plums (1)OneOK']);
+  } finally {
+    unregisterCategory('Badge');
+  }
 });
