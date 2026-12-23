@@ -145,18 +145,28 @@ function saidOn(html: string): string {
 }
 
 /** The attributes of a page's own in a tag, or the words a control shows. */
-const OWN = / (?!data-pb-)[^\s=<>"]+="([^"]+)"/g;
+const OWN = / (?!data-pb-)([^\s=<>"]+)="([^"]+)"/g;
 const SHOWN = / data-pb-shown="([^"]+)"/g;
 
 /**
  * What stands in a row on a page with a text in each, any of which may be a part of one: its texts, what its
- * controls show, and the attributes of each element.
+ * controls show, the attributes of each element, and one attribute (`alt`) of each element that has it.
  */
 function rowsOn(html: string): string[][] {
   const texts = html.split(/<[^<>]*>/).filter((text) => text.trim());
   const shown = Array.from(html.matchAll(SHOWN), ([, v]) => v);
-  const own = Array.from(html.matchAll(/<[^<>]*>/g), ([tag]) => Array.from(tag.matchAll(OWN), ([, v]) => v));
-  return [texts, shown, ...own.filter((of) => of.length > 1)].map((row) => row.map(unwritten));
+  const of = new Map<string, string[]>();
+  const own = Array.from(html.matchAll(/<[^<>]*>/g), ([tag]) =>
+    Array.from(tag.matchAll(OWN), ([, name, v]) => {
+      const row = of.get(name) ?? [];
+      if (!row.length) of.set(name, row);
+      row.push(v);
+      return v;
+    }),
+  );
+  return [texts, shown, ...of.values(), ...own]
+    .filter((row) => row.length > 1)
+    .map((row) => row.map(unwritten));
 }
 
 /**

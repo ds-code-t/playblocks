@@ -7,6 +7,7 @@ import {
   fieldsHold,
   followKnown,
   halfTyped,
+  maskMap,
   maskStamp,
   maskText,
   onBeginnings,
@@ -261,6 +262,15 @@ test('what stands in a row on a page with a group of a long secret in each is th
     () => [['Open', ' WD7K ', 'Q3XP', '', '9RB2', 'Drop']],
   );
   assert.equal(maskText(said), '******, ****** and ****** or ******Q');
+  // One or two letters are in other words too.
+  addSecret('hn5vjt8gys4e');
+  await typed('hn5vjt8gys4e', async () => undefined);
+  pageSays(
+    () => '',
+    () => [['HN', '5VJT8GYS', '4E']],
+  );
+  assert.equal(maskText('HN, 5VJT8GYS and 4E'), 'HN, ****** and 4E');
+  assert.ok(maskMap().every(({ length }) => length > 2));
   // Of a text that holds a group beside words of its own the group alone is masked.
   addSecret('mz4ptk6wrc8d');
   await typed('mz4ptk6wrc8d', async () => undefined);

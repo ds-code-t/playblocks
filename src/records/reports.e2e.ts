@@ -59,6 +59,19 @@ const EARLIER = `test('earlier', async ({}, info) => {
     throw new Error('no ' + keyOf('late'));
   }).catch(() => {});
 });
+test('refused', async () => {
+  test.fail();
+  throw new Error('no answer to ' + keyOf('late'));
+});
+`;
+
+/** What is told of no test: a worker's own end, before any test says what the secret is. */
+const WORKER = `import { test as base } from 'playblocks';
+const test = base.extend({ hold: [async ({}, use) => {
+  await use('');
+  throw new Error('no end for ' + ['Kv7', 'late', 'qZ9x'].join('-'));
+}, { scope: 'worker', auto: true }] });
+test('held', async () => {});
 `;
 
 /** What a report merged from the blob says of each test: its steps, what it printed, and what is attached. */
@@ -127,9 +140,10 @@ test('nor where the report stands under a name or in a folder that the project o
     const dir = freshProject(t, {
       'package.json': '{}',
       'playwright.config.ts': config(blob),
+      'a.spec.ts': WORKER,
       't.spec.ts': SPEC.replace("test('late'", `${EARLIER}$&`),
     });
-    await runTests(dir, {}, { ...process.env, ...env });
+    await assert.rejects(runTests(dir, {}, { ...process.env, ...env }), /no end for/);
     assert.equal(zipsIn(join(dir, where)).length, 1, `${blob}: ${readdirSync(dir)}`);
     assert.ok(readFileSync(zipsIn(join(dir, where))[0]).length > 1000);
     assert.deepEqual(standsIn(filesLeft(join(dir, where)), /Kv7-late/g), [], blob);

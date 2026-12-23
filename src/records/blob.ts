@@ -29,7 +29,7 @@ export interface BlobRow {
     testId?: string;
     step?: TestStep;
     test?: { annotations?: Note[] };
-    result?: { errors?: TestError[]; annotations?: Note[]; attachments?: BlobAttachment[] };
+    result?: { annotations?: Note[]; attachments?: BlobAttachment[] };
     error?: TestError;
     attachments?: BlobAttachment[];
     /** What was printed, and whether as bytes. */

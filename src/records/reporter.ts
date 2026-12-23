@@ -339,6 +339,7 @@ export default class PlayBlocksReporter implements Reporter {
   /**
    * A row of the blob report without the secrets, which is told of each step as it ends, and of what is
    * printed as it is: one of a test that no secret was told of since it began has none but in what it printed.
+   * A result's errors are the test's own, which were masked with it (`#maskTry`).
    */
   #maskRow({ method, params = {} }: BlobRow): void {
     if (method === 'onStdIO') {
@@ -352,7 +353,6 @@ export default class PlayBlocksReporter implements Reporter {
     const { step, test, result, error } = params;
     if (step) this.#maskStep(step);
     if (error) params.error = this.#mask(error);
-    if (result?.errors) result.errors = this.#mask(result.errors);
     this.#maskNotes([...(test?.annotations ?? []), ...(result?.annotations ?? [])]);
     for (const a of [...(params.attachments ?? []), ...(result?.attachments ?? [])]) {
       const held = { ...a, body: a.base64 === undefined ? undefined : Buffer.from(a.base64, 'base64') };

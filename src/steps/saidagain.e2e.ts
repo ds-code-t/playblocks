@@ -254,6 +254,9 @@ test('nor where a part of it stands in each of several controls, attributes or l
       const g = key.value.toUpperCase().match(/.{1,4}/g); echo.innerHTML = (${write.replaceAll('"', '&quot;')})(g);">Pay</button>`;
   const ways = {
     'a button each': `(g) => g.map((x) => '<button>' + x + '</button>').join(' ')`,
+    // Words that a style draws: no text of the page holds them.
+    'a drawn button each': `(g) => '<style>' + g.map((x, i) => '.k' + i + '::after { content: "' + x + '" }').join(' ') + '</style>' + g.map((x, i) => '<button aria-label="Part ' + i + '" class="k' + i + '"></button>').join(' ')`,
+    'a picture each': `(g) => g.map((x) => '<img width=20 height=20 alt="' + x + '">').join(' ')`,
     'an attribute each': `(g) => '<p data-a="' + g[0] + '" title="' + g[1] + '" data-c="' + g[2] + '">sent</p>'`,
     'the address of a link': `(g) => '<a href="#' + g.join('%20') + '">to it</a>'`,
     'lines in a frame': `(g) => '<iframe srcdoc="' + g.map((x) => '<p>' + x + '</p>').join('') + '"></iframe>'`,
@@ -273,7 +276,7 @@ test('nor where a part of it stands in each of several controls, attributes or l
   });
   await assert.rejects(
     runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_KEY: 'tr4vq9zk2mw7' }),
-    /4 failed/,
+    /6 failed/,
   );
   const files = filesLeft(dir).filter(written);
   assert.deepEqual(standsIn(files, /tr4v|q9zk|2mw7/gi), []);
