@@ -1,4 +1,6 @@
-# Steps 6c-1a and 6c-1b: the second passes
+# Steps 6c-1a, 6c-1b and 6c-2: the second passes
+
+Step 6c-2's pass is the last part of this page, findings 12 to 18.
 
 Chat `pass-6c-1222`, 2026-12-22. This chat built neither of the two. It proves the lines of steps 6c-1a (one definition to a file: the shape, and a profile's own words) and 6c-1b (element and value types, named selectors, tree corrections and template functions as definitions, and the one editor) under "Second pass" in `docs/open-items.md`, by running the program as each line says (held call 57), and changes nothing but this page and its own step's line in `docs/plan.md`.
 
@@ -159,3 +161,130 @@ The put-backs were run against the unit files of the line, and these three again
 
 - (2) Up to eight definitions of each of 48 kinds, in one process: shown, copied, checked, looked up, switched off, taken back, and shown again as at first.
 - (3) A shortcut of the project's and `Copy`, a state of the project's and `busy`, a verb with its way and `click` done another way, each by what the page was told.
+
+# Step 6c-2: the second pass
+
+Chat `pass-6c2-1222`, 2026-12-22, which built none of it. It proves the line of step 6c-2 (users) under "Second pass" in `docs/open-items.md` by running the program, and changes nothing but this page and the 6c passes' line in `docs/plan.md`.
+
+The tree under test is main at `9e518890`, on Linux with the installed Chrome, Node 22.24, two cores. The main case of findings 12, 13, 15 and 16, the service call of 14 and the secrets were run again at `949cc438` (steps 5bm, 6b-6, 6c-4 and 6d-1b in it), and stand. "New" and "older" are told by the tree in front of the step (`3a65aa65`), built and run beside it. Nothing ran on Windows.
+
+## The answer in short
+
+| Point of the line | Result |
+| --- | --- |
+| the guards, and the demo's `S4`, `S12`, `S29` and `S33` | hold |
+| (1) by search | holds: none of the names is left |
+| (2) the six put-backs | each fails a guard. Of 19 more of this chat's own, 14 do and five do not (finding 17) |
+| (3) users of seven kinds, 85 phrases each | plain values, data and code that does not wait are alike in every phrase. Code that waits is not there for eight kinds of phrase (finding 14). In a profile inside, `above`, `while` and off hold; after a flow of another profile the rest of the line reads the wrong Alice (finding 13). Two lines at once do not hold (finding 12) |
+| (4) who acts | flows by a line and by code, `in isolation`, `whenever` lines, hooks and a retry hold. Not clean: a flow in the background (finding 12), `pb.test` (finding 15), a step kept for the run (finding 16) |
+| (5) secrets | holds: 16 secrets of ten users, up to 17 lines for each, are in no file of the run, no name of a file, no line on the console, and not in the HTML, JSON and JUnit reports. Playwright's own trace, switched on, holds what was typed and sent, as it does without PlayBlocks |
+
+Finding 12 comes first: a line types or sends what is known of another user, and passes. The mends named below were tried together in a scratch copy (some 30 lines): but for what each finding says is left, every case is right then, `users`, `runcheck`, `ondriver` and `definitionfile` pass, and so do `users.e2e.ts` and `ownlines.e2e.ts`; `atonce.e2e.ts` was run with those of 12, 13 and 15. A phrase takes as long as before.
+
+## Findings, most important first
+
+### 12. A line does not hold who acts: another line changes it halfway (new)
+
+```ts
+await Promise.all([
+  pb('User "Alice" saves "{{$USER.email}}" as "a1", then wait for 300 milliseconds, then save "{{$USER.email}}" as "a2"'),
+  pb('User "Bob" saves "{{$USER.email}}" as "b1"'),
+]);
+```
+
+`a1` is Alice's and `a2` is **Bob's**. Everything passes.
+
+| The line or the run | Who acts at its end | In front of the step |
+| --- | --- | --- |
+| a line of Alice's beside one that names Bob | **Bob** | Alice |
+| a line that names nobody, in a block of Carol's, beside one that names Bob | **Bob** | Carol |
+| a line of Alice's beside one that begins with `I` | **nobody** | |
+| `User "Alice" runs "Plain" in the background`, then a line that names Bob | **Bob** | Alice |
+| a flow of one line, left running by Alice, then a line that names Bob | **Bob** | Alice |
+| the same, a flow of several lines | **Bob** | Bob from its next line on |
+| `run "Clean" when the test ends`, left while Alice acts, then a line that names Bob | **Bob** | not asked |
+
+Two groups at once, each a `step(…)` or a block of its own, hold.
+
+The cause: `actAs` (`src/steps/users.ts`) writes the setting on the group, and every phrase reads it there anew. In front of the step the line had the user's values in its own scope. Tried: the line's own scope is given `user: userActing()` as the line begins (`lineStep` in `src/steps/run.ts`), one line of code. The first six rows are right then; the last was not tried. A setting that a line sets goes the same way: of two lines at once that set `waitTime` to 1111 and to 2222, both read 2222 at their end (step 6d-1b).
+
+Left with the mend: a function of the test's own code (`inBackground('b', async () => { … })`) has no group of its own. A line in it that names Bob makes Bob act in the test beside it, and the other way round (older).
+
+### 13. After a flow of another profile, the rest of the line is in that profile (older; for users new)
+
+`Shop flow` is `flow('Shop flow', { profile: 'Shop' }, …)`. The project has an Alice and a type Buy Mark, and Shop has its own of each.
+
+| Line | Read |
+| --- | --- |
+| `User "Alice" runs "Shop flow", then save "{{$USER.email}}" as "mail"` | **Shop's Alice** |
+| `run "Shop flow", then save the Buy Mark text as "t"` | **Shop's Buy Mark**, another element |
+| the next line | the project's |
+| `for every Row:` with such a line in it | Shop's, in each pass |
+| `resolve('{{$USER.email}}')` in code after a block of Shop's | **Shop's**, until a line runs |
+| the same as the first thing in a block of Shop's | **the project's** |
+| two blocks at once, one of them Shop's | both in the profile whose line began last; `User "Sam"`, whom Shop alone has, stops with `there is no user "Sam"` |
+
+So a click goes to the wrong element, or a login to the wrong account, and the line passes. The cause: the profile in force is one for the whole process, and `ensureProfile` is asked only as a line begins. Tried: `runPhrase` asks it before each phrase, and `usersInForce` as code reads a user in a test. Every row is right then. A template function that code reads after such a block (`resolve('{{$fee()}}')`) stays Shop's, so the better place for the second is where code's own `resolve` begins. Five phrases took 359 ms, against 353 ms.
+
+### 14. What code works out of a user is not there for eight kinds of phrase
+
+A user whose values wait (`cache.oncePerTest(async () => …)`), read by nothing before. The line names a condition, a loop and a service call among the phrases to prove.
+
+| Phrase | What it says |
+| --- | --- |
+| `if {{$USER.flag}} then …` | ``{{$USERS.`New buyer`}} is worked out by an async definition`` |
+| `for every Data Row in {{$USER.orders}}:` | the same |
+| `call the "echo" Service`, where the service's own file reads `{{$USER.login.token}}`, and `call('echo')` in code | the same |
+| `User "{{$USER.name}}" clicks …`, `answer "{{$USER.email}}" to the Dialog` after the click that opens it | the same |
+| `lock({ key: '{{$USER.email}}' }, …)`, `repeat({ times: '{{$USER.num}}' }, …)` | the same |
+| `{{$USER.num}} times:`, `click … {{$USER.num}} times`, `exactly {{$USER.num}} Rows`, `wait for {{$USER.wait}} milliseconds` | `cannot read …: "{{$USER.num}}" cannot stand here` |
+
+A user with plain values does all of these, and `if "{{$USER.role}}" is "admin"` works with both. The last row does not say that code is the reason. No wrong value comes of it: each stops the test.
+
+The cause: `withUsers` stands round `runAction` alone. What a condition with no check, a loop, the name of the user, a dialog's answer and the words of the line itself read is read outside it. Tried: `withUsers` round `truth` and the answer in `ahead`, and `settling` round the name in `placeForActor`, `resolveRequest`, the lock's key and the times of `repeat`. These are right then. Two are left: the loop over a list of the user's, and a bare reference among a line's words.
+
+A value of the project's own (`defineValue` with an async function) stops in the same places, and in `if "{{co.role}}" is "admin"` too (older). One mend for both would be best: what a phrase, a condition or a loop reads is worked out in one place in front of it.
+
+### 15. `pb.test` with a user leaves that user acting (older)
+
+In a block of Alice's, `await pb.test('User "Bob" ensures "{{$USER.email}}" is "bob@x.com"')` answers, and Bob acts for the rest of the block. `lineHolds` says that a line asked "leaves nothing behind". Tried: its line acts in the scope it is given (`caller: data.scope`).
+
+### 16. A step kept for the run leaves its user out where he acted already (new)
+
+```ts
+// the first test
+await pb('User "Bob" clicks the "Menu" Button');
+await pb('User "Bob" clicks the "Sign in" Button', { name: 'signedIn', reuse: 'run' });
+// the second test, which finds the step done
+await pb('User "Bob" clicks the "Sign in" Button', { name: 'signedIn', reuse: 'run' });
+```
+
+After it Bob acts in the first test. In the second nobody does, or whoever did before: `{{$USER.email}}` is empty, or Alice's. `runAndKeep` in `src/steps/run.ts` keeps the user only where the step changed who acts. Tried: he is kept wherever the step's line names a user.
+
+### 17. What the guards miss
+
+These put-backs fail none of the line's unit files, nor `users.e2e.ts`:
+
+- `withUsers` holds what every definition gave, and not the users' alone.
+- The log does not say that a pinned user stays.
+- `desktopDef` reads an app's program and window without waiting for a user's code (`settling`).
+- The record of a line says `I`, whoever acts.
+- The command `resolve` does not know the project's users and functions (`onCommandReads`).
+
+And nothing notices findings 12 to 16. The pairs of lines of finding 12 and the first two rows of finding 13 would each make a short test in `users.e2e.ts`.
+
+### 18. Small points
+
+- **A value that is there and leads nowhere is told as unknown.** With `pw: '{{secret: noSuch}}'` in Pat's file, a step says `nothing of that name is known of the user "Pat"`. The name is there; the secret is not. The same for `town: '{{nowhere.town}}'`.
+- **`User "Alice" runs "Plain" with own settings` runs the flow as nobody.** Who acts is a setting of the caller's, so that follows from the words, and it is not what the line reads like. In front of the step Alice acted. A call to go over: a user the same phrase names could go along.
+- **A master block that names nobody there is** (`profile({ user: 'Bobb' })` in `profiles/default/profile.ts`) stops every test, and `check` is silent. That one can be told without a run. A live session goes on with it where a test stops.
+- **`{{$USERS.Bobb.email}}`** in a line: `check` says nothing, where `User "Bobb"` is told.
+- **``{{$USERS.`O'Neil`.email}}`` is left as it is written.** A name with an apostrophe is not read in backticks, for any data (older), though the message for a quoted name says that backticks are the way. `User "O'Neil"` and `{{$USER.email}}` work.
+
+## What was run
+
+- (2) Each put-back alone, built, against `users.test.ts`, `runcheck.test.ts`, `definitionfile.test.ts` (and `ondriver.test.ts` where it touches a session) and `users.e2e.ts`.
+- (3) Users written in the file, in the data, by code kept for the test, by code that keeps nothing, by code value by value, by code that does not wait, and in a profile over one of code. Typed, pressed, chosen, checked both ways, counted, filtered, waited for, saved to each place, changed, tracked, logged, passed to a flow and a service, in conditions, loops, `whenever` lines, locks, settings, an app's address and login, and a browser's name and options. Each in a test of its own, so nothing is worked out before; then what the page and the saved values hold, kind against kind. Then odd names of users and of values, and code that fails, gives nothing, a list or a text, or takes three seconds.
+- (4) 46 tests of who acts, each written down at every step of the way; `usePage` with a page shared by tests, a popup, a closed first page, in groups and in plain Playwright tests; a live session by the command line.
+- (5) Secrets by `{{secret: …}}` in the file, in the data and in code, `{{$mask(…)}}` and `[~mask: …~]` in what code gives, a map that is a secret itself, and code that fails with a secret in its message.
+- What it costs: a phrase in a project with a user of code, with none, and in front of the step; the same within the spread of the measure (91 to 98 ms a phrase; 131 to 143 ms where it reads out of 20,000 rows).
