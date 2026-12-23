@@ -3,7 +3,7 @@
 status: active
 purpose: Bring the page of the pass of 6b-9 in line with the lead's call on the first 2 (it wants two)
 started: 2026-12-23T21:01:25Z
-last seen: 2026-12-23T21:01:25Z
+last seen: 2026-12-23T21:01:28Z
 inbox mark: 2026-12-23T21:01:25Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-23T21:01:25Z
 - 2026-12-23T20:52:15Z released step-5ep: the pass of 6b-9 is on main (1ad44dca8): guards and put-backs hold but for half of one; six findings, two urgent, mends tried
 - 2026-12-23T20:52:18Z ended: Step 5ep done: the second pass of step 6b-9, docs/review/2026-12-23-6b9-second-pass.md
 - 2026-12-23T21:01:25Z started: Bring the page of the pass of 6b-9 in line with the lead's call on the first 2 (it wants two)
+- 2026-12-23T21:01:28Z claimed page-6b9-pass
