@@ -3,7 +3,7 @@
 status: ended
 purpose: Take step 5dj of docs/plan.md, to completion
 started: 2026-12-23T14:47:17Z
-last seen: 2026-12-23T16:40:43Z
+last seen: 2026-12-23T16:40:51Z
 inbox mark: 2026-12-23T16:28:02Z
 
 ## Log
@@ -17,3 +17,4 @@ inbox mark: 2026-12-23T16:28:02Z
 - 2026-12-23T16:17:56Z 5dj: rebased on 6c-10 (f2019f5b6), its guards and neighbours green there; I start my whole check the minute 5cq's line is in
 - 2026-12-23T16:40:41Z released step-5dj: built whole with its guards, on main as cef6ab2c
 - 2026-12-23T16:40:43Z ended: Step 5dj is on main: what words stand on, an empty password box's prompt, an answer made ready for a Dialog; finding 4 of the 5bv pass in a test with it
+- 2026-12-23T16:40:51Z ended: Step 5dj is on main: what words stand on, an empty password box's prompt, an answer made ready for a Dialog; finding 4 of the 5bv pass in a test with it
