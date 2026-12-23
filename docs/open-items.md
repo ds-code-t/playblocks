@@ -1476,7 +1476,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
   - `click the "Open" Link, then wait for the "Shop" Tab` looks for a tab drawn on the page, never for the browser's new one, and says that it did not appear.
 - Found by step 5ad:
   - A background run that never ends, or a cleanup that never does, takes all the time Playwright gives a test's end, so the cleanups after it do not run and the browsers its steps opened close with the worker.
-- Seen by step 6c-1b, on main before it too, in no step: the demo's `S44-desktop-apps.spec.ts:45` fails on Linux: a phrase that fails in an app keeps the picture of its window (`failed: Notepad: the window at the failure`), and no attachment whose name starts with `frame: ` is there, though the run's log holds the frame.
+- Seen by step 6c-1b, on main before it too, step 5bo's: the demo's `S44-desktop-apps.spec.ts:45` fails on Linux: a phrase that fails in an app keeps the picture of its window (`failed: Notepad: the window at the failure`), and no attachment whose name starts with `frame: ` is there, though the run's log holds the frame.
 
 ## Second pass (a chat that did not build it)
 
