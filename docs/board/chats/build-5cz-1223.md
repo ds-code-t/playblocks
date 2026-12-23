@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5cz of docs/plan.md, urgent: what the pass of 5bn found, but the masks (findings 3 to 7 and 9), to completion
 started: 2026-12-23T11:35:11Z
-last seen: 2026-12-23T11:36:28Z
+last seen: 2026-12-23T11:49:26Z
 inbox mark: 2026-12-23T11:48:46Z
 
 ## Log
 - 2026-12-23T11:35:11Z started: Take step 5cz of docs/plan.md, urgent: what the pass of 5bn found, but the masks (findings 3 to 7 and 9), to completion
 - 2026-12-23T11:35:13Z claimed step-5cz
+- 2026-12-23T11:49:26Z finding 3 built (a row with no markup is a line told by its list, several ask; src/snapshot/lines.ts new, rowBand gone); its guards and finding 4 next
