@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5bn of docs/plan.md: the rest of what the pass of 5ar found (findings 1 and 3 to 8), to completion
 started: 2026-12-23T03:34:56Z
 last seen: 2026-12-23T04:35:30Z
-inbox mark: 2026-12-23T03:53:21Z
+inbox mark: 2026-12-23T04:21:53Z
 
 ## Log
 - 2026-12-23T03:34:56Z started: Take step 5bn of docs/plan.md: the rest of what the pass of 5ar found (findings 1 and 3 to 8), to completion
