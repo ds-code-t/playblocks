@@ -77,20 +77,35 @@ interface HeldPage {
   read?: StepRead;
 }
 
+/** A text of a page as its markup writes it, as it is. */
+const unwritten = (text: string): string =>
+  text.replace(
+    /&(quot|lt|gt|nbsp|amp);/g,
+    (_, n: string) => ({ quot: '"', lt: '<', gt: '>', nbsp: ' ' })[n] ?? '&',
+  );
+
 /** What a page's fields hold, as its markup has it. */
 const fieldTexts = (html: string): string[] =>
-  Array.from(html.matchAll(/ data-pb-value="([^"]+)"/g), ([, v]) =>
-    v.replace(/&(quot|lt|gt|amp);/g, (_, n: string) => ({ quot: '"', lt: '<', gt: '>' })[n] ?? '&'),
-  );
+  Array.from(html.matchAll(/ data-pb-value="([^"]+)"/g), ([, v]) => unwritten(v));
+
+/**
+ * What a page says, as one text whose parts nothing reads together (`<>` stands between them): its words
+ * as a person reads on from one element to the next, and what each attribute of its own holds.
+ */
+function saidOn(html: string): string {
+  const parts = [html.replace(/<[^<>]*>/g, '')];
+  for (const [, v] of html.matchAll(/ (?!data-pb-)[^\s=<>"]+="([^"]{8,})"/g)) parts.push(v);
+  return parts.map((text) => unwritten(text).replace(/[<>]/g, ' ').replace(/\s+/g, ' ')).join('<>');
+}
 
 /**
  * A page as it is kept: known secrets masked in its markup, its address and its title. A field that
  * says a typed secret another way (in a closed shadow root, say, where nothing else sees it) makes that
- * text one first, and so does any text of the page for a long one.
+ * text one first, and so does any text of the page for a long one, in an attribute or in cells too.
  */
 export function maskedFile(file: SnapshotFile): SnapshotFile {
   fieldsHold(() => fieldTexts(file.html));
-  pageSays(() => file.html.replace(/<[^<>]*>/g, '').replace(/&nbsp;/g, ' '));
+  pageSays(() => saidOn(file.html));
   return {
     ...file,
     html: withWords(file.html, maskText),
@@ -194,8 +209,11 @@ export async function takeFrame(page: Page): Promise<SnapshotFile> {
   return keptFrame(held.file(), held.drawn, held.masked);
 }
 
-/** The pages each test saved in the project. */
-const saves = new WeakMap<TestInfo, { store: string; held: HeldPage }[]>();
+/** What saves again, at each test's end, what it saved in the project and what turned out to be a secret is in. */
+const saves = new WeakMap<TestInfo, (() => unknown)[]>();
+/** Have what a test saved in the project saved again at its end, where it needs to be. */
+export const saveAgain = (ti: TestInfo, again: () => unknown): void =>
+  void saves.set(ti, [...(saves.get(ti) ?? []), again]);
 
 function writeSaved(store: string, { file, drawn, masked }: HeldPage): void {
   saveFrame(store, keptFrame(file(), drawn, masked), (name) => drawn?.assets.get(name));
@@ -208,7 +226,7 @@ function writeSaved(store: string, { file, drawn, masked }: HeldPage): void {
 export async function savePage(ti: TestInfo | undefined, page: Page, store: string): Promise<void> {
   const held = await readFrame(page);
   writeSaved(store, held);
-  if (ti) saves.set(ti, [...(saves.get(ti) ?? []), { store, held }]);
+  if (ti) saveAgain(ti, () => shownLate(held) && writeSaved(store, held));
 }
 
 // What this worker has attached already: a frame or an asset goes to the reporter once.
@@ -366,7 +384,7 @@ export async function writeHeldFrames(ti: TestInfo): Promise<void> {
     packAgain(mine);
     for (const w of mine.list) if (w.held) pack(mine, w);
   });
-  for (const { store, held } of saves.get(ti) ?? []) if (shownLate(held)) writeSaved(store, held);
+  for (const again of saves.get(ti) ?? []) again();
   saves.delete(ti);
   for (const w of mine.list.splice(0))
     if (w.packed) await own('keep', () => send(ti, w, mine.assets)).catch(() => undefined);

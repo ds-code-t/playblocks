@@ -40,14 +40,15 @@ import {
 } from '../template/index.ts';
 import { liveTargetNow, sendLive } from './live.ts';
 import { maskedRecord } from './masked.ts';
-import { hashSecret, RUN_KEY, sumOf } from './told.ts';
+import { beginningsOf, hashSecret, RUN_KEY, sumOf } from './told.ts';
 
 export type ErrorScope = 'universal' | 'environmental' | 'entity';
 
-/** Values told to the reporter: the hashes of their words, and of each value as a whole its length and sum. */
+/** Values told to the reporter: the hashes of their words, and of each value as a whole its length and sum, and how it begins. */
 interface ToldValues {
   hashes: string[];
   sums: [length: number, sum: number][];
+  beginnings?: string[];
 }
 
 type PbEvent =
@@ -241,7 +242,11 @@ const toldOf = (values: string[], words = values): ToldValues => ({
 
 /** Report values as secrets: each whole, and each of its words. */
 export function onSecretValues(values: string[]): void {
-  if (values.length) reportSecrets(toldOf(values, values.flatMap(wordsOf)));
+  if (values.length)
+    reportSecrets({
+      ...toldOf(values, values.flatMap(wordsOf)),
+      beginnings: [...new Set(values.flatMap(beginningsOf))],
+    });
 }
 
 /**

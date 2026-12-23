@@ -149,15 +149,6 @@ const TEXT_FILE = /^text\/|json|markdown|xml/;
 /** Playwright's kinds of step that a record's steps are of. */
 const STEP = /^(test\.step|expect)$/;
 
-/** A word of an address as it was before it was written into one. */
-function decoded(word: string): string {
-  try {
-    return word.includes('%') ? decodeURIComponent(word) : word;
-  } catch {
-    return word;
-  }
-}
-
 /** Playwright calls that act on the page, kept wherever they happen. */
 const PW_ACTION =
   /^(click|double click|dblclick|fill|press|type|check|uncheck|hover|select|navigate|go to|set input|drag|tap|focus|clear)/i;
@@ -193,7 +184,7 @@ export default class PlayBlocksReporter implements Reporter {
    * what the page's secret fields held as the test failed.
    */
   #learn(e: StampedEvent): void {
-    this.#secrets.add(e.hashes, e.sums);
+    this.#secrets.add(e.hashes, e.sums, e.beginnings);
     this.#held.add(e.held?.hashes, e.held?.sums);
     const begun = e.begun as { of: string; least: number } | undefined;
     if (begun)
@@ -207,28 +198,9 @@ export default class PlayBlocksReporter implements Reporter {
 
   /**
    * A text with known secrets masked: those this process knows itself first, whole, since a worker may
-   * have told how one begins; then each value a worker told of, wherever it stands (`Your code is
-   * Kv7-abc.`, `CodeKv7-abc`), and each word of one that stands by itself (an address told without its
-   * `https://`), or as a part of an address (`?token=…&page=2`), as it was before it was written into one.
+   * have told how one begins; then each value a worker told of.
    */
-  readonly #maskWords = (text: string): string => {
-    const secrets = this.#secrets;
-    const s = maskText(text);
-    if (!secrets.size) return s;
-    const known = (word: string) => secrets.has(word) || secrets.has(decoded(word));
-    const whole = secrets.replaceIn(s, MASK).replace(/\S*%\S*/g, (address) => {
-      const plain = decoded(address);
-      const out = secrets.replaceIn(plain, MASK);
-      return out === plain ? address : out;
-    });
-    return whole.replace(WORD, (word) =>
-      known(word)
-        ? MASK
-        : /[&?#/:@]/.test(word)
-          ? word.replace(/[^&?#/:@]{3,}/g, (part) => (known(part) ? MASK : part))
-          : word,
-    );
-  };
+  readonly #maskWords = (text: string): string => this.#secrets.maskIn(maskText(text));
 
   /** The same for a record, a part of one, or a text on its own, whose pointers stay as they are. */
   #mask<T>(value: T): T {
@@ -561,9 +533,10 @@ export default class PlayBlocksReporter implements Reporter {
         else events.push(e);
       } catch {}
     }
-    // An event may be written before what it holds is known to be a secret (a step's own sentence):
-    // the test's output folder keeps none in clear text.
-    if (this.#secrets.size) writeFileSync(file, this.#maskRows(text));
+    // An event may be written before what it holds is known to be a secret (a step's own sentence): the
+    // test's output folder keeps none in clear text, nor what was told of them, which is read by now.
+    if (this.#secrets.size)
+      writeFileSync(file, this.#maskRows(text.replace(/^\{"type":"secrets".*\n/gm, '')));
     // A picture painted over at the test's end is another file now.
     const now = new Map(events.flatMap((e) => (e.type === 'repainted' ? [[e.img, e.hash]] : [])));
     return events

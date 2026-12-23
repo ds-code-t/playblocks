@@ -26,6 +26,14 @@ test('a failure names what was expected, what was there, a close name, and the s
   assert.match(t, /Did you mean "Archive"\?/);
   assert.match(t, /the element was not found/);
   assert.match(t, /at tests\/a\.spec\.ts:7/);
+  // A message of one long word stands in front of the stack's own lines.
+  const long = `Error: ${'a/b.c'.repeat(60_000)}\n    at f (C:\\p\\tests\\b.spec.ts:9:3)`;
+  const t0 = performance.now();
+  assert.match(
+    failureText({ message: 'Error: no', stack: long }, 'failed'),
+    /^Error: no; at tests\/b\.spec\.ts:9$/,
+  );
+  assert.ok(performance.now() - t0 < 1000, `${performance.now() - t0} ms`);
 });
 
 test('Playwright exiting without a report says why, with a fix for a missing package', async () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { holdsValue, maskAll, maskBegun, maskWhole } from './masking.ts';
+import { beginningOf, holdsValue, maskAll, maskBegun, maskCut, maskWhole } from './masking.ts';
 
 const HARD = `P&s"7<w 0>r'd\\é/€`;
 const html = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -90,6 +90,20 @@ test('a value a tag cuts in two is masked, and the tag stays', () => {
   assert.ok(performance.now() - t0 < 1000, `${performance.now() - t0} ms`);
 });
 
+test('a value whose groups stand in cells of a table is masked, however these stand in the markup', () => {
+  const m = { value: 'TR4V Q9ZK 2MW7', anyCase: false };
+  for (const [cells, tags] of [
+    ['<td>TR4V</td>\n   <td>Q9ZK</td>\n   <td>2MW7</td>', '</td><td></td><td>'],
+    ['<td>\n TR4V\n</td>\n<td>\n Q9ZK\n</td>\n<td>\n 2MW7\n</td>', '</td><td></td><td>'],
+  ])
+    assert.equal(maskWhole(`<tr>${cells}</tr>`, m).replace(/\s/g, ''), `<tr><td>******${tags}</td></tr>`);
+  // Many cells that only begin as it does cost little.
+  const many = '<td> TR4V </td> <td> Q9ZK </td> '.repeat(20_000);
+  const t0 = performance.now();
+  assert.equal(maskWhole(many, m), many);
+  assert.ok(performance.now() - t0 < 1500, `${performance.now() - t0} ms`);
+});
+
 test('a value whose letters are parted by what nobody sees is masked, however a file writes that', () => {
   const m = { value: 'Sekret-W9x', anyCase: false };
   for (const [way, unseen] of Object.entries({
@@ -142,4 +156,46 @@ test('a whole reply is masked however long it is, and hundreds of values cost a 
       'click the "Pay" Button for ******',
     );
   assert.ok(performance.now() - t0 < 1000);
+});
+
+test('how a value begins is masked where Playwright cut a text inside it, and nowhere else', () => {
+  const values = ['Kv7-abc-QZ', 'two words of it', "Ibex'41-heron", 'Search-2024'];
+  const begins = beginningOf(values.map((value) => ({ value, anyCase: false })));
+  const pad = (n: number) => 'word '.repeat(n).slice(0, n);
+  const reply = (cut: string) => `500 Error\nResponse text:\n${pad(990)}${cut}`;
+  for (const [text, want, why] of [
+    [`<p>${pad(43)}Kv7-ab…</p>`, `<p>${pad(43)}******…</p>`, 'the text of an element, at its 49th letter'],
+    [
+      `<li>${pad(35)}x two\u21b5  words…</li>`,
+      `<li>${pad(35)}x ******…</li>`,
+      'white space, however it is written',
+    ],
+    [`<p>****** Kv7-ab…</p>`, '<p>****** ******…</p>', 'a text a mask has made shorter'],
+    [`<p>${pad(47)}Kv…</p>`, `<p>${pad(47)}Kv…</p>`, 'two letters'],
+    ['<b>Search…</b>', '<b>Search…</b>', "the page's own words"],
+    [`<p>${pad(43)}kv7-ab…</p>`, `<p>${pad(43)}kv7-ab…</p>`, 'another text'],
+    [`<a data-n="${pad(485)}Kv7…>Go</a>`, `<a data-n="${pad(485)}******…>Go</a>`, 'its attributes'],
+    [`<input value="${pad(485)}Kv7…/>`, `<input value="${pad(485)}******…/>`, 'those of one with no end'],
+    [`${pad(195)}Kv7-a…`, `${pad(195)}******…`, "a call's value, at its 200th letter"],
+    ['Kv7-a…', 'Kv7-a…', 'a short text that ends so'],
+    [reply('Kv7-abc...\nCall log:'), reply('******...\nCall log:'), 'a reply, at its 997th'],
+    [reply('Kv7-abc-Q'), reply('******'), 'a reply cut with nothing said'],
+    [reply('Kv7-abc-Q\u001b[22m\n'), reply('******\u001b[22m\n'), 'the same, in colour'],
+    [reply('Kv7-abc-Q\n    at x.ts:1'), reply('******\n    at x.ts:1'), 'the same, in a stack'],
+    [
+      "1) <button>…</button> aka getByRole('button', { name: 'for Kv7-' }).first()",
+      "1) <button>…</button> aka getByRole('button', { name: 'for ******' }).first()",
+      'the name in a locator it suggests',
+    ],
+    [
+      "1) <p>…</p> aka getByText('Ibex\\'41-')",
+      "1) <p>…</p> aka getByText('******')",
+      'one with a quote in it',
+    ],
+    ["getByText('for Kv7-')", "getByText('for Kv7-')", "the test's own locator"],
+    ["aka getByText('Kv7-', { exact: true })", "aka getByText('Kv7-', { exact: true })", 'a name told whole'],
+    ['Kv7-ab stands here', 'Kv7-ab stands here', 'nothing cut'],
+  ])
+    assert.equal(maskCut(text, begins), want, why);
+  assert.ok(beginningOf([{ value: 'Kv7-abc', anyCase: true }])('kV7-A'));
 });

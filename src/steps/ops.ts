@@ -2,8 +2,7 @@ import { networkDoctor } from '../config/index.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import { flowFiles } from './flows.ts';
-import { screenDir } from './screen.ts';
-import type { Identity } from '../snapshot/index.ts';
+import { type SavedElement, screenDir } from './screen.ts';
 import { settingsBlocks } from './settingsblocks.ts';
 import { defineOp, kindId, kinds, later, type OpDef, PbError, servedKind } from '../registry/index.ts';
 import {
@@ -1149,19 +1148,11 @@ const screenPicture = defineOp({
     return {
       name: i.name,
       picture: existsSync(pic) ? `data:image/png;base64,${readFileSync(pic).toString('base64')}` : null,
-      // What each step's element was, as a person reads it (its identity is the screen's own).
+      // What each step's element was, as a person reads it (what tells it from others is the screen's own).
       elements: existsSync(els)
         ? Object.fromEntries(
-            Object.entries(JSON.parse(readFileSync(els, 'utf8')) as Record<string, Identity>).map(
-              ([k, id]) => [
-                k,
-                {
-                  tag: id.fingerprint.tag,
-                  role: id.fingerprint.role,
-                  name: id.fingerprint.name,
-                  box: id.fingerprint.box,
-                },
-              ],
+            Object.entries(JSON.parse(readFileSync(els, 'utf8')) as Record<string, SavedElement>).map(
+              ([k, { tag, role, name, box }]) => [k, { tag, role, name, box }],
             ),
           )
         : {},

@@ -2,8 +2,12 @@
 // digits is in many a ref, a time and a run's name, and a pointer that lost a part leads nowhere.
 import { REF_FORM } from './snapshot.ts';
 
+/** What a path in the project is written with. */
+const PATH = '[\\w@./\\\\-]';
 const POINTERS = new RegExp(
   [
+    // A place in the project's code, and a step's key: asked first, and once for each path, from its start.
+    `(?<!${PATH})${PATH}+\\.[cm]?[jt]sx?:\\d+(?::[0-9a-f]{12}\\b|:\\d+\\b)?`,
     // An element, its fingerprint, a box, a page, a row of the watch, a file of a session.
     `\\b${REF_FORM.source}\\b`,
     '\\b(?:fp|frame|img|blob|body):[0-9a-f]{12}\\b',
@@ -18,8 +22,6 @@ const POINTERS = new RegExp(
     '\\b(?:shots|frames|assets)/[0-9a-f]{12}[\\w.]*',
     '\\battachments/\\d+-[\\w.-]+',
     '\\b\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?Z',
-    // A place in the project's code, and a step's key.
-    '[\\w@./\\\\-]+\\.[cm]?[jt]sx?:\\d+(?::[0-9a-f]{12}\\b|:\\d+\\b)?',
   ].join('|'),
   'g',
 );

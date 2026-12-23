@@ -49,7 +49,7 @@ import {
 import { local as localPath } from '../paths/index.ts';
 import { PbError, useTextMask } from '../registry/index.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
-import { type Begun, holdsValue, MASK, maskAll, type Masked } from './masking.ts';
+import { beginningOf, type Begun, holdsValue, MASK, maskAll, maskCut, type Masked } from './masking.ts';
 
 import {
   displayTagged,
@@ -405,6 +405,8 @@ interface MaskedNow {
   begun: readonly Begun[];
   /** The values alone. */
   values: ReadonlySet<string>;
+  /** Whether one of them begins so, made once something asks. */
+  begins?: (words: string) => boolean;
 }
 let made: MaskedNow | undefined;
 function maskedNow(): MaskedNow {
@@ -433,8 +435,14 @@ export const maskedValues = (): readonly Masked[] => maskedNow().whole;
 /** The values whose beginnings are masked too, each from so many of its letters on. */
 export const maskedBeginnings = (): readonly Begun[] => maskedNow().begun;
 
-/** Replace every masked value in text with ******, and nothing else: a tag in it stays as it is written. */
-export const maskKnown = (text: string): string => maskAll(text, maskedValues(), maskedBeginnings());
+/** Replace every masked value in text with ******, what Playwright left of one too, and nothing else: a tag in it stays as it is written. */
+export const maskKnown = (text: string): string => {
+  const now = maskedNow();
+  if (!now.whole.length) return text;
+  return maskCut(maskAll(text, now.whole, now.begun), (words) =>
+    (now.begins ??= beginningOf(now.whole))(words),
+  );
+};
 
 /** The same for a text of PlayBlocks' own: a tagged span shows as its tag says, raw as written, mask only its key or dots. */
 export function maskText(text: string): string {

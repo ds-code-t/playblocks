@@ -7,7 +7,8 @@
 // wrap by what nobody sees between its letters (a soft hyphen, a space of no width): it is one value.
 //
 // How a value begins is found the same way (`maskBegun`): a page that repeats a secret as it is typed
-// shows its first letters, and no mask of the whole finds those.
+// shows its first letters, and no mask of the whole finds those. Nor does it where Playwright cut a text
+// inside a value before anybody masked it (`maskCut`): there alone any beginning is masked.
 
 /** What stands in place of a masked value. */
 export const MASK = '******';
@@ -32,9 +33,11 @@ const hex = (n: number, digits: number) =>
     .padStart(digits, '0')
     .replace(/[a-f]/g, (c) => `[${c}${c.toUpperCase()}]`);
 
-/** White space, however much of it and of which kind, as it is and as each file writes it. */
-const SPACE =
-  '(?:\\s|\\+|\\\\{1,4}[nrtfv]|%(?:20|0[9aAdD]|[cC]2%[aA]0)|&nbsp;|&#(?:32|160|9|10|13|x(?:20|[aA]0|0?[9aAdD]));|\\\\u00(?:20|0[9aAdD]|[aA]0))+';
+/** White space of any kind, as it is and as each file writes it. */
+const WHITE =
+  '(?:\\s|\\+|\\\\{1,4}[nrtfv]|%(?:20|0[9aAdD]|[cC]2%[aA]0)|&nbsp;|&#(?:32|160|9|10|13|x(?:20|[aA]0|0?[9aAdD]));|\\\\u00(?:20|0[9aAdD]|[aA]0))';
+/** However much of it. */
+const SPACE = `${WHITE}+`;
 
 /** One letter as a pattern: as it is, and as JSON, markup, YAML and an address write it. */
 function letter(c: string): string {
@@ -118,9 +121,17 @@ const mayHold = (text: string, m: Masked): boolean => m.anyCase || text.includes
 /** The most letters in one pattern: that of a whole reply is more than the engine can run. */
 const IN_ONE = 500;
 
+/** White space with tags in it: cells that each stand on a line of their own, and their words too. */
+const PARTED_SPACE = `${WHITE}(?:${WHITE}|${BETWEEN})*`;
+
 /** Letters one after the other as one pattern, `parted` by tags and by what nobody sees. */
-const inTurn = (letters: string[], parted: boolean) =>
-  letters.filter(Boolean).join(parted ? `${BETWEEN}*` : '');
+const inTurn = (letters: string[], parted: boolean) => {
+  const some = letters.filter(Boolean);
+  if (!parted) return some.join('');
+  return some
+    .map((l, i) => (l === SPACE ? PARTED_SPACE : i + 1 < some.length ? `${l}${BETWEEN}*` : l))
+    .join('');
+};
 
 /** The letters of a value that stand in a text from `at` on: how many, where they end, and the tags between. */
 function run(
@@ -130,6 +141,7 @@ function run(
   flags: string,
 ): { many: number; end: number; tags: string } {
   const got = { many: 0, end: at, tags: '' };
+  let white = false;
   for (const next of letters) {
     let tags = '';
     for (let from = got.end; ; ) {
@@ -139,9 +151,11 @@ function run(
         got.many++;
         got.tags += tags;
         got.end = re.lastIndex;
+        if (next) white = next === SPACE;
         break;
       }
-      const between = pattern(BETWEEN, 'y');
+      // White space may go on past a tag.
+      const between = pattern(white ? `(?:${BETWEEN}|${WHITE})` : BETWEEN, 'y');
       between.lastIndex = from;
       const m = got.many ? between.exec(text) : null;
       if (!m) return got;
@@ -278,4 +292,103 @@ export function maskAll(
   for (const m of whole) out = maskWhole(out, m, MASK, shown);
   for (const m of begun) out = maskBegun(out, m, shown, own);
   return out;
+}
+
+/** The fewest letters of a beginning that are masked where a text was cut: fewer tell next to nothing. */
+export const LEAST_CUT = 3;
+
+/**
+ * Letters as how a secret begins is compared: any white space as one space, the signs Playwright writes
+ * for a line break and a tab too, and a quote without the `\\` in front of it.
+ */
+export const begunAs = (text: string): string =>
+  text.replace(/\\(?=['"\\])/g, '').replace(/[\s\u21b5\u21c6]+/g, ' ');
+
+/** Where a text of Playwright's may be cut inside a word: `at`, and how far back what it cut may start. */
+interface Cut {
+  at: number;
+  from: number;
+}
+
+/**
+ * Where Playwright may have cut what it tells:
+ * - an element's text after its 49th letter (`<p>word…</p>`) and its attributes after the 499th (`…>`): a
+ *   shorter text that ends in `…` is the page's own;
+ * - a call's value after its 200th letter (`…` at the end);
+ * - a reply after its 997th letter (`...`), or its 1000th with nothing said;
+ * - a name in a locator it suggests (`aka getByText('…')`), where a word of it ends, with nothing said.
+ */
+function cutsIn(text: string): Cut[] {
+  const cuts: Cut[] = [];
+  const add = (at: number, letters: number) => cuts.push({ at, from: Math.max(0, at - letters) });
+  for (const m of text.matchAll(/\u2026(?:<\/([^\s<>]+)>|\/?>|$)/g)) {
+    const at = m.index;
+    // Letters outside the first plane are two each here.
+    if (m[1]) {
+      const before = text.slice(Math.max(0, at - 49), at);
+      const start = before.lastIndexOf(`<${m[1]}`);
+      if (start < 0 || before.slice(start).includes(MASK)) add(at, 98);
+    } else if (m[0].length > 1) add(at, 998);
+    else if (at >= 200 || text.includes(MASK)) add(at, 200);
+  }
+  const REPLY = 'Response text:\n';
+  // Of two that start within one's length the first is looked through far enough for both.
+  for (let i = text.indexOf(REPLY); i >= 0; i = text.indexOf(REPLY, i + 1000)) {
+    const from = i + REPLY.length;
+    // Masks in it may have made it longer than it was cut to.
+    const end = pattern('\\.\\.\\.(?=\\n|$)|(?=\\u001b\\[22m|\\n +at |\\n```|$)', 'g');
+    end.lastIndex = from;
+    for (let m = end.exec(text); m && m.index <= from + 2000; m = end.exec(text)) {
+      cuts.push({ at: m.index, from });
+      if (!m[0]) end.lastIndex++;
+    }
+  }
+  for (let i = text.indexOf(' aka '); i >= 0; ) {
+    const line = text.slice(i, i + 2000).split('\n', 1)[0];
+    for (const m of line.matchAll(/'((?:[^'\\]|\\.)*)'(?!, exact)/g)) {
+      const from = i + m.index + 1;
+      cuts.push({ at: from + m[1].length, from });
+    }
+    i = text.indexOf(' aka ', i + line.length);
+  }
+  return cuts.sort((a, b) => a.at - b.at);
+}
+
+/** Whether some letters (`begunAs`) begin one of these values, each found by its first few. */
+export function beginningOf(values: readonly Masked[]): (words: string) => boolean {
+  const by = new Map<string, { words: string; anyCase: boolean }[]>();
+  const first = (words: string) => words.slice(0, LEAST_CUT).toLowerCase();
+  for (const { value, anyCase } of values) {
+    const words = begunAs(value);
+    const like = by.get(first(words));
+    if (like) like.push({ words, anyCase });
+    else by.set(first(words), [{ words, anyCase }]);
+  }
+  return (begun) =>
+    !!by
+      .get(first(begun))
+      ?.some(({ words, anyCase }) =>
+        anyCase ? words.toLowerCase().startsWith(begun.toLowerCase()) : words.startsWith(begun),
+      );
+}
+
+/** A text with how a secret begins masked wherever Playwright cut one: `begins` says of some letters whether one does so. */
+export function maskCut(text: string, begins: (words: string) => boolean): string {
+  let out = '';
+  let done = 0;
+  for (const { at, from } of cutsIn(text)) {
+    const start = Math.max(from, done);
+    const words = begunAs(text.slice(start, at));
+    for (let k = 0; k <= words.length - LEAST_CUT; k++) {
+      const begun = words.slice(k);
+      if (!begins(begun)) continue;
+      // Where it stands in the text as it is written, which has these letters and maybe more.
+      let i = start + k;
+      while (begunAs(text.slice(i, at)) !== begun) i++;
+      out += text.slice(done, i) + MASK;
+      done = at;
+      break;
+    }
+  }
+  return done ? out + text.slice(done) : text;
 }

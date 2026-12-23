@@ -3,8 +3,9 @@
 // empty. Every file a run leaves is read.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { filesLeft, freshProject, standsIn } from '../../scripts/testkit.ts';
+import { filesLeft, freshProject, picturesLeft, standsIn } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
+import { decodePng } from '../select/index.ts';
 
 const CONFIG = "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n";
 /** A spec whose tests each open a page of their own and run some lines, the last of which fails. */
@@ -107,4 +108,53 @@ test('a field whose mask never leaves it empty holds no secret once it is cleare
       files.some(([p, text]) => p.includes('/frames/') && text.includes(said)),
       said,
     );
+});
+
+test('nor is it where the page says it again in an attribute, or in cells of a table, however these stand in the markup', async (t) => {
+  /** The key in groups as `write` makes markup of them, in red, which nothing else here is. */
+  const says = (write: string) =>
+    `<label>Key <input id="key"></label><div id="echo" style="font:20px sans-serif">nothing</div><button onclick="
+      const g = key.value.toUpperCase().match(/.{1,4}/g); echo.innerHTML = (${write.replaceAll('"', '&quot;')})(g);">Pay</button>`;
+  const cells = (between: string, around: string) =>
+    `(g) => '<table style="color:#f00"><tr>' + g.map((x) => '<td>${around}' + x + '${around}</td>').join('${between}') + '</tr></table>'`;
+  const lines = [
+    'enter "{{secret:KEY}}" into the "Key" Textbox',
+    'click the "Pay" Button',
+    'wait for the "nothing" Text to disappear',
+    'take a screenshot as "after"',
+    'ensure the "Key" Textbox is "wrong"',
+  ];
+  const ways = {
+    'in a title': `(g) => '<p title="' + g.join(' ') + '">sent</p>'`,
+    'in an attribute nobody reads': `(g) => '<p data-key="' + g.join(' ') + '">sent</p>'`,
+    'cells on lines of their own': cells('\\n        ', ''),
+    'cells side by side': cells('', ''),
+    'cells whose words stand on lines of their own': cells('\\n    ', '\\n      '),
+  };
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    't.spec.ts': spec(
+      Object.fromEntries(Object.entries(ways).map(([way, write]) => [way, { page: says(write), lines }])),
+    ),
+  });
+  await assert.rejects(
+    runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_KEY: 'tr4vq9zk2mw7' }),
+    /5 failed/,
+  );
+  const files = filesLeft(dir).filter(written);
+  assert.deepEqual(standsIn(files, /tr4v|q9zk|2mw7/gi), []);
+  for (const attribute of [/title=\\"\*{6}\\"/, /data-key=\\"\*{6}\\"/])
+    assert.ok(files.some(([p, text]) => p.includes('/frames/') && attribute.test(text)));
+  const red = ([, png]: [string, Buffer]) => {
+    const { data } = decodePng(png);
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i] > 180 && data[i + 1] < 110 && data[i + 2] < 110) return true;
+    return false;
+  };
+  const pictures = picturesLeft(dir);
+  assert.ok(pictures.some(([p]) => p.includes('after')));
+  assert.deepEqual(
+    pictures.filter(red).map(([p]) => p),
+    [],
+  );
 });

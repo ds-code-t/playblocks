@@ -1,25 +1,32 @@
 // Screen blocks: steps written against a picture of the page. screen(name, fn, { look }) is a
 // container whose name points at screens/<name>/: the page when the block started (a frame, in a
 // store of its own, and a picture of the window, screen.png) and, for each element a step inside acts
-// on, what says which element it was (its identity, elements.json). The steps stay the truth: they
-// run as always. The saved page adds checks:
+// on, what says which element it was (elements.json: its keys, its place, what a person calls it). The
+// steps stay the truth: they run as always. The saved page adds checks:
 // - "elements" (the default): each step's element must still be the element the step was written
 //   against, by the one "same element" (src/snapshot/same.ts), so a description that now finds
 //   something else fails at once;
 // - "layout": those elements also keep their places (each centre within a tolerance, 48 px);
 // - "looks": the page also looks the same, by the one comparison (`howAlike`: at least 0.9).
 // The first run (or PLAYBLOCKS_SCREENS=update) records instead of checking.
+//
+// The files go into the project's Git, so nothing in them shows a secret of the test: what a page writes
+// is masked in them, those found to be secrets by the test's end too, and a key made of one is left out,
+// its hash as well, since another run may have another value there.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { currentTestInfo } from '../data/index.ts';
 import { shot } from '../driver-browser/index.ts';
+import { recordEvent } from '../records/index.ts';
 import { later, PbError, type Reach } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
 import {
+  couldBe,
   howAlike,
   type Identity,
+  IDENTITY_KEYS,
   identityOf,
   likenessChanges,
   likenessLine,
@@ -28,6 +35,7 @@ import {
   savedFrame,
   type Snapshot,
 } from '../snapshot/index.ts';
+import { MASK, maskStamp, maskText } from '../template/index.ts';
 import { log, type LogOptions } from './outcome.ts';
 
 type ScreenLook = 'elements' | 'layout' | 'looks' | 'none';
@@ -41,13 +49,25 @@ export interface ScreenOptions extends Omit<LogOptions, 'type'> {
   likeness?: number;
 }
 
+type Fingerprint = Identity['fingerprint'];
+type Box = NonNullable<SNode['box']>;
+/** What is saved of an element a step acted on: what says which one it is, and what a person calls it. */
+export interface SavedElement
+  extends Pick<Fingerprint, 'tag' | 'role' | 'name' | 'at' | 'kind' | 'keys' | 'own' | 'called' | 'group'> {
+  id?: string;
+  box?: Box;
+  hidden?: true;
+}
+
 interface ScreenState {
   name: string;
   look: ScreenLook;
   tolerance: number;
   recording: boolean;
-  /** Each step's element by how the step describes it: what says which element it was. */
-  elements: Record<string, Identity>;
+  /** What the project holds: each step's element by how the step describes it. */
+  elements: Record<string, SavedElement>;
+  /** What this run records: the element a step acted on, in the page it was found in. */
+  acted: Map<string, { page: () => Snapshot; ref: string }>;
   problems: string[];
 }
 
@@ -64,50 +84,144 @@ export function screenDir(name: string, cwd = process.cwd()): string {
 const said = (tag: string, id: string | null | undefined, name: string) =>
   `<${tag}${id ? ` #${id}` : ''}> "${name}"`;
 
+/** Whether a text is the one saved, which may have any text where a secret stood. */
+function reads(saved: string, now: string): boolean {
+  const parts = saved.split(MASK);
+  let at = 0;
+  return parts.length === 1
+    ? now === saved
+    : now.startsWith(parts[0]) &&
+        now.endsWith(parts.at(-1)!) &&
+        parts.every((p) => (at = now.indexOf(p, at) + p.length) >= p.length);
+}
+
+type Limits = { trusted?: string[]; rows?: number; spots?: number };
+
 /**
- * Called by the step runner for each element a step inside a screen acts on (keyed by how the step
- * describes it), as the node the step found in the frame it found it in: records it, or checks it
- * against the screen's record. Nothing is asked of the page.
+ * What is saved of an element: of what tells it from the others, what the page says with its secrets
+ * masked as well as without. No text of the page is saved but what the element itself is called.
  */
-export async function screenElement(key: string, now: { snap: Snapshot; node: SNode }): Promise<void> {
+function savedOf(page: Snapshot, told: Snapshot, ref: string, opts: Limits): SavedElement {
+  // No live element: a saved screen is read in another run, where DevTools' ids mean nothing.
+  const is = identityOf(page, ref, opts).fingerprint;
+  const as = told === page ? is : identityOf(told, ref, opts).fingerprint;
+  const both = (a: string[], b: string[]) => a.filter((k) => b.includes(k));
+  const box = is.group && as.group && { ...is.group, keys: both(is.group.keys, as.group.keys) };
+  const group = box?.keys.length ? box : undefined;
+  // A key within a group is looked for in that group alone.
+  const keys = both(is.keys, as.keys).filter((k) => k.startsWith('p|') || group);
+  const id = told.node(ref).el.getAttribute('id');
+  return {
+    tag: is.tag,
+    role: is.role,
+    name: maskText(as.name || as.text),
+    ...(id ? { id } : {}),
+    ...(is.box ? { box: is.box } : {}),
+    ...(is.visible ? {} : { hidden: true }),
+    kind: is.kind,
+    at: is.at,
+    keys,
+    own: both(is.own, keys),
+    ...(is.called && JSON.stringify(is.called) === JSON.stringify(as.called) ? { called: is.called } : {}),
+    ...(group ? { group } : {}),
+  };
+}
+
+/** What is wrong with the element a step found, going by what was saved of the one it was written against. */
+function wrongWith(
+  was: SavedElement,
+  { snap, node: n }: { snap: Snapshot; node: SNode },
+  st: ScreenState,
+  opts: Limits,
+): string | undefined {
+  const wasSaid = `${said(was.tag, was.id, was.name)} the screen was written against`;
+  const { id: _id, hidden, ...rest } = was;
+  const order = opts.trusted ?? IDENTITY_KEYS;
+  const fingerprint = { ...rest, text: '', ids: {}, structure: '', visible: !hidden, order };
+  const identity = { ref: 'saved', strategies: [], fingerprint };
+  const { rows, spots } = opts;
+  let same: boolean;
+  if (was.keys.length)
+    try {
+      same = replay(snap, identity, { rows, spots }).ref === n.ref;
+    } catch (e) {
+      return `: the ${wasSaid} ${(e as Error).message.replace(/^element \S+ /, '')}`;
+    }
+  // One that nothing tells from others like it is known by its kind, its place and what it is called alone.
+  else same = couldBe(snap, identity, { rows, spots }).includes(n) && reads(was.name, n.name || n.text);
+  if (!same) return ` now finds ${said(n.tag, n.el.getAttribute('id'), n.name)}, not the ${wasSaid}`;
+  if ((st.look !== 'layout' && st.look !== 'looks') || !was.box || !n.box) return undefined;
+  const c = (b: Box) => [b.x + b.w / 2, b.y + b.h / 2];
+  const [x0, y0] = c(was.box);
+  const [x1, y1] = c(n.box);
+  const moved = Math.hypot(x1 - x0, y1 - y0);
+  return moved > st.tolerance ? ` moved ${Math.round(moved)} px (allowed ${st.tolerance})` : undefined;
+}
+
+/**
+ * Called by the step runner for each element a step inside a screen acts on (by how the step describes
+ * it), as the node the step found in the frame it found it in: records it, or checks it against the
+ * screen's record. Nothing is asked of the page.
+ */
+export async function screenElement(label: string, now: { snap: Snapshot; node: SNode }): Promise<void> {
   const st = active.getStore();
   if (!st || st.look === 'none') return;
-  const { trusted } = await later(() => import('./held.ts'));
-  const opts = trusted();
-  const was = st.elements[key];
-  if (st.recording || !was) {
-    // No live element: a saved screen is read in another run, where DevTools' ids mean nothing.
-    st.elements[key] = identityOf(now.snap, now.node.ref, opts);
+  if (st.recording) {
+    const { holdFrame } = await later(() => import('./heldframe.ts'));
+    st.acted.set(label, { page: holdFrame(now.snap), ref: now.node.ref });
     return;
   }
-  const f = was.fingerprint;
-  const wasSaid = said(f.tag, f.ids.id, f.name || f.text);
-  let found: string | undefined;
-  try {
-    found = replay(now.snap, was, { rows: opts.rows, spots: opts.spots }).ref;
-  } catch (e) {
-    st.problems.push(
-      `${key}: the ${wasSaid} the screen was written against ${(e as Error).message.replace(/^element \S+ /, '')}`,
-    );
-  }
-  const n = now.node;
-  if (found !== undefined && found !== n.ref)
-    st.problems.push(
-      `${key} now finds ${said(n.tag, n.el.getAttribute('id'), n.name)}, not the ${wasSaid} the screen was written against`,
-    );
-  else if (found !== undefined && (st.look === 'layout' || st.look === 'looks') && f.box && n.box) {
-    const c = (b: { x: number; y: number; w: number; h: number }) => [b.x + b.w / 2, b.y + b.h / 2];
-    const [x0, y0] = c(f.box);
-    const [x1, y1] = c(n.box);
-    const moved = Math.hypot(x1 - x0, y1 - y0);
-    if (moved > st.tolerance)
-      st.problems.push(`${key} moved ${Math.round(moved)} px (allowed ${st.tolerance})`);
-  }
+  const { trusted } = await later(() => import('./held.ts'));
+  // Steps that differ in a secret alone are saved under one description, numbered: this may be any of them.
+  const saved = Object.entries(st.elements).map(
+    ([k, w]) => [k.includes(MASK) ? k.replace(/ \(\d+\)$/, '') : k, w] as const,
+  );
+  const as = maskText(label);
+  const wrongIn = (was: typeof saved): string | undefined => {
+    const wrong = was.map(([, w]) => wrongWith(w, now, st, trusted()));
+    return wrong.every((w) => w) ? wrong[0] : undefined;
+  };
+  const mine = saved.filter(([k]) => k === as);
+  const wrong = wrongIn(mine);
+  if (wrong) st.problems.push(`${label}${wrong}`);
+  // Its words may be a secret this test finds out later, or be new since the screen was saved.
+  const like = mine.length ? [] : saved.filter(([k]) => k.includes(MASK) && reads(k, label));
+  if (wrongIn(like))
+    recordEvent({
+      type: 'log',
+      level: 'warn',
+      msg: `screen "${st.name}": ${label} is not in the saved screen, or it is the ${like[0][0]} there, and is not the element that was`,
+    });
   if (st.problems.length)
     throw new PbError('E_ASSERT', `screen "${st.name}": ${st.problems.join('; ')}`, {
       possibleCause:
         'this may be because the screen changed since it was saved, intended or not (PLAYBLOCKS_SCREENS=update saves it again)',
     });
+}
+
+/** Write what a screen's steps acted on, without the secrets the test knows by now. */
+async function saveElements(st: ScreenState, file: string): Promise<void> {
+  const { saveAgain, toldPage } = await later(() => import('./frames.ts'));
+  const { trusted } = await later(() => import('./held.ts'));
+  const opts = trusted();
+  const write = () => {
+    const pages = [...st.acted].map(([label, { page, ref }]) => {
+      const snap = page();
+      return { label, saved: savedOf(snap, toldPage(snap), ref, opts) };
+    });
+    const elements: Record<string, SavedElement> = {};
+    for (const { label, saved } of pages) {
+      const as = maskText(label);
+      let key = as;
+      for (let i = 2; key in elements; i++) key = `${as} (${i})`;
+      elements[key] = saved;
+    }
+    writeFileSync(file, `${JSON.stringify(elements, null, 1)}\n`);
+  };
+  const known = maskStamp();
+  write();
+  const ti = currentTestInfo();
+  if (ti) saveAgain(ti, () => maskStamp() !== known && write());
 }
 
 /**
@@ -155,6 +269,7 @@ export async function screen(
     tolerance,
     recording,
     elements: recording ? {} : JSON.parse(readFileSync(file, 'utf8')),
+    acted: new Map(),
     problems: [],
   };
   return log(
@@ -190,7 +305,7 @@ export async function screen(
       await active.run(st, fn);
       if (recording) {
         mkdirSync(dir, { recursive: true });
-        writeFileSync(file, `${JSON.stringify(st.elements, null, 1)}\n`);
+        await saveElements(st, file);
       }
     },
     { ...logOpts, type: 'container' },

@@ -1,8 +1,10 @@
 // How a worker tells the reporter, another process, which values are secrets, in the run's own files:
 // never the value, but its hash, its length and a quick sum of its letters, all under a key of the run
 // that is written nowhere. With the hash a word is known; with the length and the sum a value is found
-// wherever it stands in a text (`Your code is Kv7-abc.`), the hash asked only where the sum is right.
+// wherever it stands in a text (`Your code is Kv7-abc.`), the hash asked only where the sum is right. How
+// it begins is told by a few hashes more, for what Playwright cut in its middle (`maskCut`).
 import { createHash, createHmac } from 'node:crypto';
+import { begunAs, LEAST_CUT, MASK, maskCut, WORD } from '../template/index.ts';
 
 /**
  * The run's own key for what is told of secrets, made by the reporter and handed to its workers. It is
@@ -36,9 +38,31 @@ export function sumOf(value: string): [length: number, sum: number] {
   return [value.length, sum];
 }
 
+/** Of how many letters a value's beginnings are told: a longer one is known by the longest of them in it. */
+const BEGINNINGS = Array.from({ length: 9 }, (_, i) => LEAST_CUT * 2 ** i);
+
+/** How a value begins, as hashes. */
+export function beginningsOf(value: string): string[] {
+  const words = begunAs(value);
+  return BEGINNINGS.filter((n) => n < words.length).map((n) => hashSecret(words.slice(0, n)));
+}
+
+/** A word of an address as it was before it was written into one. */
+const decoded = (word: string): string =>
+  word.replace(/(?:%[\da-f]{2})+/gi, (bytes) => {
+    try {
+      return decodeURIComponent(bytes);
+    } catch {
+      return bytes;
+    }
+  });
+
 /** The values a worker told of. */
 export class ToldSecrets {
   readonly #hashes = new Set<string>();
+  readonly #beginnings = new Set<string>();
+  /** Which first letters were asked for, and whether a value has them: a text asks for the same ones many times. */
+  readonly #first = new Map<string, boolean>();
   readonly #sums = new Map<number, Set<number>>();
   /** The lengths told of, the longest first, with what a letter counts for as it leaves a stretch of that length. */
   #lengths?: { by: number; all: [length: number, leaves: number, sums: Set<number>][] };
@@ -49,12 +73,16 @@ export class ToldSecrets {
 
   clear(): void {
     this.#hashes.clear();
+    this.#beginnings.clear();
+    this.#first.clear();
     this.#sums.clear();
     this.#lengths = undefined;
   }
 
-  add(hashes: string[] = [], sums: [length: number, sum: number][] = []): void {
+  add(hashes: string[] = [], sums: [length: number, sum: number][] = [], beginnings: string[] = []): void {
     for (const h of hashes) this.#hashes.add(h);
+    for (const h of beginnings) this.#beginnings.add(h);
+    if (beginnings.length) this.#first.clear();
     for (const [n, sum] of sums) {
       const of = this.#sums.get(n);
       if (of) of.add(sum);
@@ -67,6 +95,46 @@ export class ToldSecrets {
 
   has(value: string): boolean {
     return this.#hashes.has(hashSecret(value));
+  }
+
+  /** Whether one of the values begins so. */
+  #begins(words: string): boolean {
+    const told = (n: number) => this.#beginnings.has(hashSecret(words.slice(0, n)));
+    const first = words.slice(0, LEAST_CUT);
+    let known = this.#first.get(first);
+    if (known === undefined) {
+      if (this.#first.size > 10_000) this.#first.clear();
+      this.#first.set(first, (known = told(LEAST_CUT)));
+    }
+    return known && told(BEGINNINGS.findLast((n) => n <= words.length)!);
+  }
+
+  /**
+   * A text with each of the values masked: wherever it stands (`Your code is Kv7-abc.`, `CodeKv7-abc`),
+   * how it begins where Playwright cut it, and each word of one that stands by itself (an address told
+   * without its `https://`), or as a part of an address (`?token=…&page=2`), as it was before it was
+   * written into one. Each part of this takes time by the text's length alone, a text of one word too.
+   */
+  maskIn(text: string): string {
+    if (!this.size) return text;
+    let out = this.replaceIn(text, MASK);
+    if (out.includes('%'))
+      out = out.replace(/\S+/g, (address) => {
+        const plain = decoded(address);
+        const masked = plain === address ? address : this.replaceIn(plain, MASK);
+        return masked === plain ? address : masked;
+      });
+    const known = (word: string) => {
+      const plain = decoded(word);
+      return this.has(word) || (plain !== word && this.has(plain));
+    };
+    return maskCut(out, (words) => this.#begins(words)).replace(WORD, (word) =>
+      known(word)
+        ? MASK
+        : /[&?#/:@]/.test(word)
+          ? word.replace(/[^&?#/:@]{3,}/g, (part) => (known(part) ? MASK : part))
+          : word,
+    );
   }
 
   #byLength(by: number): [length: number, leaves: number, sums: Set<number>][] {

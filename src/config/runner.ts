@@ -155,7 +155,8 @@ export function failureText(
   // Where: the spec's own line in the stack (not PlayBlocks' or Playwright's), and the sentence.
   const frame = (error?.stack ?? '')
     .split('\n')
-    .map((l) => /\(?((?:[A-Za-z]:)?[^()\s]+\.(?:spec|test)\.[cm]?[jt]sx?):(\d+):\d+\)?\s*$/.exec(l))
+    // Looked for from the start of a path alone: a stack begins with its message, which may be one long word.
+    .map((l) => /(?<![^()\s])([^()\s]+\.(?:spec|test)\.[cm]?[jt]sx?):(\d+):\d+\)?\s*$/.exec(l))
     .find((m) => m && !/node_modules/.test(m[1]));
   const loc = error?.location ?? (frame ? { file: frame[1], line: Number(frame[2]) } : undefined);
   if (loc) parts.push(`at ${toPosix(loc.file).split('/').slice(-2).join('/')}:${loc.line}`);
