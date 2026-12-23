@@ -47,6 +47,12 @@ const CASES: Case[] = [
   ['wait for no Row with exactly 1 Cell', 900, /it is still there/],
   ['click the "Add" Button, then wait for 3 Rows', 300, undefined],
   ['wait for 3 Rows', 900, /wait for 3 Rows: it did not appear/],
+  // In a list, each thing keeps its `no` and its number.
+  ['wait for no "Orders" Loading and the "B" Button, then click it', 300, 'B'],
+  ['wait for no "A" Button and the "B" Button', 900, /: the 1st is still there: timed out/],
+  ['click the "Add" Button, then wait for the "B" Button and 3 Rows', 300, undefined],
+  ['wait for 2 Rows or no "B" Button', 900, /: the 1st did not appear or the 2nd is still there: timed out/],
+  ['click the "Add" Button, then wait for no "B" Button or 2 Rows', 150, undefined],
   ['wait for the Row with exactly 3 Cells or 300 milliseconds', 250, false],
 ];
 

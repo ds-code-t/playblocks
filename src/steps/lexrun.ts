@@ -63,7 +63,7 @@ import { truthOf } from './slots.ts';
 import { actedOnWords, membersRead, memberWords, toldByIt, wordsRead } from './nameas.ts';
 import type { Member } from './named.ts';
 import { storedItems } from './loop.ts';
-import { nameElement } from './naming.ts';
+import { nameElement, nth } from './naming.ts';
 import { readOn, seenOf } from './seen.ts';
 import { ranWithNoKey } from './slots.ts';
 
@@ -637,29 +637,31 @@ async function lexWait(a: StepAction, q: Operand, p: LexPlace): Promise<true | u
   const shows: Claim = { kind: 'state', state: 'visible' };
   const several = q.kind === 'list' && !q.how;
   const asks = (several ? q.items : [q]).map((o) => {
-    const gone = !!a.gone || (o.kind === 'thing' && awaitedGone(o.type));
+    const gone = !!a.gone || (o.kind === 'thing' && (o.quant === 'no' || awaitedGone(o.type)));
     return { gone, of: gone ? ({ ...o, article: undefined, count: undefined, quant: 'no' } as Operand) : o };
   });
   const any = several && q.by === 'or';
   for (;;) {
     const found: PageNode[] = [];
-    let held = 0;
+    const late: string[] = [];
     let gone = true;
     let why: unknown;
-    for (const x of asks) {
+    for (const [i, x] of asks.entries()) {
       // What a page shows may be no value of the type yet, or two of what is one, while it changes.
       const r = await p.ev.check(x.of, shows).catch((e) => {
         why = e;
         if (isNotComparable(e) || e.code === 'E_AMBIGUOUS') return undefined;
         throw e;
       });
-      if (!r?.pass) continue;
-      held++;
+      if (!r?.pass) {
+        late.push(`${several ? `the ${nth(i + 1)}` : 'it'} ${x.gone ? 'is still there' : 'did not appear'}`);
+        continue;
+      }
       gone &&= x.gone;
       found.push(...r.held.flatMap((h) => ('node' in h && !(h.node instanceof DataNode) ? [h.node] : [])));
       if (any) break;
     }
-    if (any ? held : held === asks.length) {
+    if (any ? late.length < asks.length : !late.length) {
       if (found.length) await p.them(found);
       return gone || undefined;
     }
@@ -667,7 +669,7 @@ async function lexWait(a: StepAction, q: Operand, p: LexPlace): Promise<true | u
     if (Date.now() >= end)
       throw new PbError(
         'E_TIMEOUT',
-        `${said(a)}: ${asks.every((x) => x.gone) ? 'it is still there' : 'it did not appear'}: timed out after ${timeout} ms`,
+        `${said(a)}: ${late.join(any ? ' or ' : ' and ')}: timed out after ${timeout} ms`,
       );
     await pause();
   }

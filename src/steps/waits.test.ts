@@ -50,6 +50,22 @@ test('a wait keeps the name of what it waits for', () => {
     assert.deepEqual(wait(line), want, line);
 });
 
+test('of several waited for, each keeps how many it says', () => {
+  for (const [line, says] of [
+    ['wait for no "A" Button and the "B" Button', ['no', undefined]],
+    ['wait for the "B" Button and no "A" Button', [undefined, 'no']],
+    ['wait for no "A" Button or 2 Rows', ['no', 2]],
+    ['wait for 3 Rows and the "B" Button', [3, undefined]],
+  ] as const) {
+    const { items } = wait(line).lex!.query as { items: { quant?: string; count?: { n: number } }[] };
+    assert.deepEqual(
+      items.map((x) => x.quant ?? x.count?.n),
+      says,
+      line,
+    );
+  }
+});
+
 test('a time beside a wait is how long it waits, whatever it waits for', () => {
   for (const what of [
     'the Loading',

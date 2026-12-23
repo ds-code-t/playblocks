@@ -2221,6 +2221,9 @@ function waitFor(r: Reading, v: VerbInput): Unworded {
   // `no "Saving" Toast`: until none shows.
   if (o.kind === 'thing' && o.quant === 'no')
     return { ...element({ ...o, quant: undefined, article: 'the' }), gone: true };
+  // `no "Saving" Toast and 3 Rows`: how many there are to be of each, the evaluator counts, as of one alone.
+  if (o.kind === 'list' && o.items.some((x) => x.kind === 'thing' && (x.count || x.quant === 'no')))
+    return { target: { it: true }, lex: { query: o } };
   return element(o);
 }
 
