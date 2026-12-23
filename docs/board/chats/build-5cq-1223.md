@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cq of docs/plan.md: the rest of what the pass of 5br found (findings 4 to 7 and 9), and words in no colour on what is pressed in a check of the past, to completion
 started: 2026-12-23T10:02:53Z
-last seen: 2026-12-23T16:14:21Z
+last seen: 2026-12-23T16:27:59Z
 inbox mark: 2026-12-23T16:12:33Z
 
 ## Log
@@ -17,3 +17,4 @@ inbox mark: 2026-12-23T16:12:33Z
 - 2026-12-23T13:20:31Z guards green on 5bx's tree, rebased on 5ch; holds its place in the lead's row (after 5ca)
 - 2026-12-23T14:06:11Z rebased on 5cx by hand (reporter.ts, short.ts), guards green there; holds its place in the lead's row (after 5ca)
 - 2026-12-23T14:54:26Z holds its place in the lead's row (after 5ca), rebased on each step that lands
+- 2026-12-23T16:27:59Z released step-5cq: on main (d0644bf2): findings 4 to 7 and 9 of the 5br pass and finding 4 of the 5bb pass, with guards, calls and a second-pass line
