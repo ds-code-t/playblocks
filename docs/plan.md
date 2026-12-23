@@ -37,7 +37,6 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 - **6b-8. The rest of what the pass of 6b-4 found (S to M).** Waits on: nothing. `docs/review/2026-12-22-6b4-second-pass.md`, findings 5 (the block saves names, kinds, defaults and sets that every run refuses, and `check` says nothing of most), 7 (in a run with a key, the tree does not say what the step reads; `src/steps/valuemap.ts`), what is left of 9 (`valuemap.test.ts` stops in no flow with a key) and 10 (small points); and finding 22 of the 6c pass of 6c-3 (`docs/review/2026-12-22-6c-second-passes.md`): a custom step's block becomes a menu of verbs once another test of the file is shown (`sentence.js`, three lines). And found by step 6b-7: with the hints left out, a test of 300 steps still takes 8 to 10 s to open or to switch to in the Workbench, all of it in the page.
 - **5bp. `set` on a drop-down that can be typed in (S).** Waits on: nothing. `docs/review/2026-12-22-5bj-second-passes.md`, the pass of 5ap, findings 11, but for its part on Vuetify, and 12: `set` types into a drop-down that can be typed in (an autocomplete), chooses nothing, and passes; the small points.
 - **5db. Passes: step 6c-5.** Waits on: nothing. Its line under "Second pass".
-- **5dd. Passes: step 5ck.** Waits on: nothing. Its line under "Second pass".
 - **5df. Passes: step 6d-5.** Waits on: nothing. Its line under "Second pass".
 - **5dg. Passes: step 5cf.** Waits on: nothing. Its line under "Second pass".
 - **5di. Passes: step 6c-7.** Waits on: nothing. Its line under "Second pass".
