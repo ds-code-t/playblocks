@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dn of docs/plan.md, urgent: a paste where a person types, and what else the pass of 5cd found (findings 3, 5 to 9), to completion
 started: 2026-12-23T19:12:23Z
-last seen: 2026-12-23T21:21:43Z
+last seen: 2026-12-23T21:41:37Z
 inbox mark: 2026-12-23T21:19:54Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-23T21:19:54Z
 - 2026-12-23T20:00:14Z findings 3, 6, 7 and 8 built with guards (a paste stands as a person's does in 444 cases over 30 kinds of field), the three guards of 9 too; 5 is 5cq's, proved; the neighbours' browser files next
 - 2026-12-23T20:23:02Z built whole, docs too; every unit test runs, then the browser neighbours
 - 2026-12-23T21:21:43Z green: the whole check on 5eh's tree, its guards, put-backs and twenty-two browser neighbours; rebased on 6b-11; holds for its turn after 6c-12
+- 2026-12-23T21:41:37Z holds, green, for its turn after 6c-12; rebased on 6b-8
