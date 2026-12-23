@@ -1,3 +1,3 @@
 chat: build-6c12-1223
 since: 2026-12-23T18:43:50Z
-touches: src/snapshot/css.ts, src/snapshot/xpath.ts and their tests first; more files said here once the step's text is read
+touches: src/snapshot: css.ts, xpath.ts (which page a path from the root is of; not its functions, 6c-11's), xpathfull.ts, written.ts, framecss.ts (cssIn alone), frames.ts (drawFrame), their tests, README; src/driver-browser: domsnap.ts (givenTold, writes, markHoverBy alone), inpage.ts (given), driver.ts (what markHoverBy is handed), fixtures, written.e2e.ts, copy.e2e.ts; src/watch/stood.ts (writes alone); src/element-types/catalog.ts (css of Page and Default Context); src/steps/writtencss.e2e.ts; src/lexicon/definitions.ts (defineMeaning); src/steps/definitionstore.ts (defs.copy and defs.add of code, after 6c-11), definitioncode.ts; guide; docs/plan.md, docs/open-items.md (6c-12's lines)
