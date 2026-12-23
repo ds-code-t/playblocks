@@ -429,7 +429,7 @@ interface MaskedNow {
   /** The values alone. */
   values: ReadonlySet<string>;
   /** Whether one of them begins so, made once something asks. */
-  begins?: (words: string) => boolean;
+  begins?: ReturnType<typeof beginningOf>;
 }
 let made: MaskedNow | undefined;
 function maskedNow(): MaskedNow {
@@ -466,8 +466,8 @@ export const maskedBeginnings = (): readonly Begun[] => maskedNow().begun;
 export const maskKnown = (text: string): string => {
   const now = maskedNow();
   if (!now.whole.length) return text;
-  return maskCut(maskAll(text, now.whole, now.begun), (words) =>
-    (now.begins ??= beginningOf(now.whole))(words),
+  return maskCut(maskAll(text, now.whole, now.begun), (words, whole) =>
+    (now.begins ??= beginningOf(now.whole))(words, whole),
   );
 };
 

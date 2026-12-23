@@ -55,7 +55,7 @@ test('no piece of a secret is left where a text is cut', async (t) => {
 each('checked', async (page, key) => {
   await open(page, section(pad(70) + key) + '<label>T <input value="' + pad(70) + key + '"></label>' +
     '<label>D <select><option>' + pad(70) + key + '</option><option>b</option></select></label>' +
-    '<table><tr><th>A</th></tr><tr><td>' + pad(72) + key + '</td></tr><tr><td>' + pad(74) + key + '</td></tr></table>');
+    '<table><tr><th>A</th></tr><tr><td>' + pad(66) + key + '</td></tr><tr><td>' + pad(72) + key + '</td></tr><tr><td>' + pad(74) + key + '</td></tr></table>');
   await pb('verify the "S" Section text is "x"', T);
   await pb('verify the "S" Section contains "zzz"', T);
   await pb('verify the "T" Textbox value is 5', T);

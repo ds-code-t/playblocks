@@ -28,6 +28,7 @@ export {
   unresolvedMode,
 } from './flags.ts';
 export { git } from './git.ts';
+export { toldRecord } from './masked.ts';
 export type { RunRecord } from './model.ts';
 export {
   branchFrom,

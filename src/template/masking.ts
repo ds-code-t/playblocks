@@ -8,7 +8,8 @@
 //
 // How a value begins is found the same way (`maskBegun`): a page that repeats a secret as it is typed
 // shows its first letters, and no mask of the whole finds those. Nor does it where Playwright cut a text
-// inside a value before anybody masked it (`maskCut`): there alone any beginning is masked.
+// inside a value before anybody masked it (`maskCut`): there alone any beginning is masked. A text that
+// PlayBlocks cut before anyone knew the value ends between two words of it: so many of its words are masked.
 
 /** What stands in place of a masked value. */
 export const MASK = '******';
@@ -65,9 +66,9 @@ const hex = (n: number, digits: number) =>
     .padStart(digits, '0')
     .replace(/[a-f]/g, (c) => `[${c}${c.toUpperCase()}]`);
 
-/** White space of any kind, as it is and as each file writes it. */
+/** White space of any kind, as it is and as each file writes it, and the signs Playwright writes for a line break and a tab. */
 const WHITE =
-  '(?:\\s|\\+|\\\\{1,4}[nrtfv]|%(?:20|0[9aAdD]|[cC]2%[aA]0)|&nbsp;|&#(?:32|160|9|10|13|x(?:20|[aA]0|0?[9aAdD]));|\\\\u00(?:20|0[9aAdD]|[aA]0))';
+  '(?:[\\s\\u21b5\\u21c6]|\\+|\\\\{1,4}[nrtfv]|%(?:20|0[9aAdD]|[cC]2%[aA]0)|&nbsp;|&#(?:32|160|9|10|13|x(?:20|[aA]0|0?[9aAdD]));|\\\\u00(?:20|0[9aAdD]|[aA]0))';
 /** However much of it. */
 const SPACE = `${WHITE}+`;
 
@@ -329,17 +330,46 @@ export function maskAll(
 /** The fewest letters of a beginning that are masked where a text was cut: fewer tell next to nothing. */
 export const LEAST_CUT = 3;
 
+/** A text with any white space in it as one space, the signs Playwright writes for a line break and a tab too. */
+export const oneSpaced = (text: string): string => text.replace(/[\s\u21b5\u21c6]+/g, ' ');
+
 /**
- * Letters as how a secret begins is compared: any white space as one space, the signs Playwright writes
- * for a line break and a tab too, and a quote without the `\\` in front of it.
+ * Letters as how a secret begins is compared: any white space as one space, and a sign without the `\`
+ * in front of it, as a text in quotes and a pattern write one.
  */
-export const begunAs = (text: string): string =>
-  text.replace(/\\(?=['"\\])/g, '').replace(/[\s\u21b5\u21c6]+/g, ' ');
+export const begunAs = (text: string): string => oneSpaced(text.replace(/\\(?=[^\w\s])/g, ''));
+
+/** A word of an address as it was before it was written into one. */
+export const decoded = (word: string): string =>
+  word.replace(/(?:%[\da-f]{2})+/gi, (bytes) => {
+    try {
+      return decodeURIComponent(bytes);
+    } catch {
+      return bytes;
+    }
+  });
+
+/** In front of a value whose number was left out: letters no text of Playwright's has there. */
+const PAST = '\u2026';
+/**
+ * What a value is known by where Playwright may have cut it: how it begins and, where it begins with a
+ * number and a sign, how it goes on after those (`7304-Farnok-1` is `-Farnok-1` in a locator it suggests).
+ */
+export const cutForms = (value: string): string[] => {
+  const rest = value.replace(/^[\d.,]+(?=[^.,\w])/, '').trimStart();
+  return [value, ...(rest !== value.trimStart() && rest.length >= LEAST_CUT ? [PAST + rest] : [])].map(
+    begunAs,
+  );
+};
 
 /** Where a text of Playwright's may be cut inside a word: `at`, and how far back what it cut may start. */
 interface Cut {
   at: number;
   from: number;
+  /** A name in a locator, whose number in front may have been left out. */
+  name?: true;
+  /** Cut between two words, as PlayBlocks cuts. */
+  words?: true;
 }
 
 /**
@@ -347,8 +377,13 @@ interface Cut {
  * - an element's text after its 49th letter (`<p>word…</p>`) and its attributes after the 499th (`…>`): a
  *   shorter text that ends in `…` is the page's own;
  * - a call's value after its 200th letter (`…` at the end);
+ * - an address it waits for after its 49th letter, in quotes (`waiting for response "https://…"`) or as a
+ *   pattern (`/…/i`), and one it went to after its 199th;
  * - a reply after its 997th letter (`...`), or its 1000th with nothing said;
- * - a name in a locator it suggests (`aka getByText('…')`), where a word of it ends, with nothing said.
+ * - a name in a locator it suggests (`aka getByText('…')`), where a word of it ends, with nothing said, and
+ *   after a number it begins with.
+ *
+ * And where PlayBlocks did (`toldShort`), at any other `…`.
  */
 function cutsIn(text: string): Cut[] {
   const cuts: Cut[] = [];
@@ -362,6 +397,16 @@ function cutsIn(text: string): Cut[] {
       if (start < 0 || before.slice(start).includes(MASK)) add(at, 98);
     } else if (m[0].length > 1) add(at, 998);
     else if (at >= 200 || text.includes(MASK)) add(at, 200);
+  }
+  for (const m of text.matchAll(
+    /(?:waiting for (?:request|response|navigation)(?: to)?|navigated to) (["/])/g,
+  )) {
+    const from = m.index + m[0].length;
+    const at = text
+      .slice(from, from + 400)
+      .split('\n', 1)[0]
+      .indexOf(`\u2026${m[1]}`);
+    if (at >= 0) cuts.push({ at: from + at, from });
   }
   const REPLY = 'Response text:\n';
   // Of two that start within one's length the first is looked through far enough for both.
@@ -377,50 +422,93 @@ function cutsIn(text: string): Cut[] {
   }
   for (let i = text.indexOf(' aka '); i >= 0; ) {
     const line = text.slice(i, i + 2000).split('\n', 1)[0];
-    for (const m of line.matchAll(/'((?:[^'\\]|\\.)*)'(?!, exact)/g)) {
+    for (const m of line.matchAll(/'((?:[^'\\]|\\.)*)'(?!, (?:\{ )?exact)/g)) {
       const from = i + m.index + 1;
-      cuts.push({ at: from + m[1].length, from });
+      cuts.push({ at: from + m[1].length, from, name: true });
     }
     i = text.indexOf(' aka ', i + line.length);
+  }
+  const found = new Set(cuts.map((c) => c.at));
+  let from = 0;
+  for (let at = text.indexOf('\u2026'); at >= 0; at = text.indexOf('\u2026', from)) {
+    if (!found.has(at)) cuts.push({ at, from: Math.max(from, at - 2000), words: true });
+    from = at + 1;
   }
   return cuts.sort((a, b) => a.at - b.at);
 }
 
+/** What ends a word where PlayBlocks cuts a text (`betweenWords`). */
+const WORD_END = /[\s"'`<>()[\]{},;=]/;
+/** Whether some letters (`begunAs`) begin a secret; `whole`: and end where a word of it does. */
+type Begins = (words: string, whole?: boolean) => boolean;
+
 /** Whether some letters (`begunAs`) begin one of these values, each found by its first few. */
-export function beginningOf(values: readonly Masked[]): (words: string) => boolean {
+export function beginningOf(values: readonly Masked[]): Begins {
   const by = new Map<string, { words: string; anyCase: boolean }[]>();
   const first = (words: string) => words.slice(0, LEAST_CUT).toLowerCase();
-  for (const { value, anyCase } of values) {
-    const words = begunAs(value);
-    const like = by.get(first(words));
-    if (like) like.push({ words, anyCase });
-    else by.set(first(words), [{ words, anyCase }]);
-  }
-  return (begun) =>
+  for (const { value, anyCase } of values)
+    for (const words of cutForms(value)) {
+      const like = by.get(first(words));
+      if (like) like.push({ words, anyCase });
+      else by.set(first(words), [{ words, anyCase }]);
+    }
+  return (begun, whole) =>
     !!by
       .get(first(begun))
-      ?.some(({ words, anyCase }) =>
-        anyCase ? words.toLowerCase().startsWith(begun.toLowerCase()) : words.startsWith(begun),
+      ?.some(
+        ({ words, anyCase }) =>
+          (anyCase ? words.toLowerCase().startsWith(begun.toLowerCase()) : words.startsWith(begun)) &&
+          (!whole || WORD_END.test(words.charAt(begun.length)) || WORD_END.test(begun.slice(-1))),
       );
 }
 
+/** An address up to where it was cut, as it was before it was written into one: a sign cut in two is none. */
+const asAddressed = (text: string): string => begunAs(decoded(text.replace(/%[\da-f]?$/i, '')));
+
+/** From where on the letters up to a cut are how a secret begins, read as `plain` reads them. */
+function begunIn(text: string, begins: Begins, plain: (text: string) => string): number | undefined {
+  const words = plain(text);
+  for (let k = 0; k <= words.length - LEAST_CUT; k++) {
+    const begun = words.slice(k);
+    if (!begins(begun)) continue;
+    // Where it stands in the text as it is written, which has these letters and maybe more.
+    for (let i = k; i < text.length; i++) if (plain(text.slice(i)) === begun) return i;
+  }
+  return undefined;
+}
+
+/** How many letters a name in a locator begins with that a secret goes on with after its number. */
+function pastIn(name: string, begins: Begins): number {
+  const words = PAST + begunAs(name);
+  let n = words.length;
+  while (n > LEAST_CUT && !begins(words.slice(0, n))) n--;
+  if (n <= LEAST_CUT) return 0;
+  let i = n - 1;
+  while (i < name.length && begunAs(name.slice(0, i)).length < n - 1) i++;
+  return i;
+}
+
 /** A text with how a secret begins masked wherever Playwright cut one: `begins` says of some letters whether one does so. */
-export function maskCut(text: string, begins: (words: string) => boolean): string {
+export function maskCut(text: string, begins: Begins): string {
   let out = '';
   let done = 0;
-  for (const { at, from } of cutsIn(text)) {
+  const mask = (from: number, to: number) => {
+    out += text.slice(done, from) + MASK;
+    done = to;
+  };
+  for (const { at, from, name, words } of cutsIn(text)) {
+    const past = name && from >= done ? pastIn(text.slice(from, at), begins) : 0;
+    if (past) mask(from, from + past);
     const start = Math.max(from, done);
-    const words = begunAs(text.slice(start, at));
-    for (let k = 0; k <= words.length - LEAST_CUT; k++) {
-      const begun = words.slice(k);
-      if (!begins(begun)) continue;
-      // Where it stands in the text as it is written, which has these letters and maybe more.
-      let i = start + k;
-      while (begunAs(text.slice(i, at)) !== begun) i++;
-      out += text.slice(done, i) + MASK;
-      done = at;
-      break;
+    const cut = text.slice(start, at);
+    if (words) {
+      const i = begunIn(cut, (said) => begins(said, true), begunAs);
+      if (i !== undefined) mask(start + i, at);
+      continue;
     }
+    const i =
+      begunIn(cut, begins, begunAs) ?? (cut.includes('%') ? begunIn(cut, begins, asAddressed) : undefined);
+    if (i !== undefined) mask(start + i, at);
   }
   return done ? out + text.slice(done) : text;
 }

@@ -1,6 +1,7 @@
 // What Playwright cuts before PlayBlocks sees it: in what it waited for it tells an element by the first
 // letters of its text and of its attributes, in the locators it suggests by the first words of its name,
-// in its reports a call's value by its first letters, and a failed request by the start of its reply. A
+// in its reports a call's value by its first letters, an address it waits for too, and a failed request by
+// the start of its reply; a locator leaves out the number a name begins with, and a line break is `↵`. A
 // page shows a key across each such place, in plain code and in a line of PlayBlocks', a failure or one
 // the test caught, and no file of the run holds how the key begins, or a word of it.
 import assert from 'node:assert/strict';
@@ -14,12 +15,17 @@ const CONFIG = `import { defineConfig } from 'playblocks';
 export default defineConfig({ workers: 1, reporter: [['playblocks/reporter'],
   ['json', { outputFile: 'own.json' }], ['junit', { outputFile: 'junit.xml' }], ['html', { open: 'never' }]] });
 `;
-/** Known from the test's first line, at its end alone, of several words, and a secret of the run's from its start. */
+/**
+ * Known from the test's first line, at its end alone, of several words, a secret of the run's from its start,
+ * and two that begin with a number, known at the end.
+ */
 const KEYS = {
   known: 'Quokka-99-wombat-77',
   late: 'Xumbat+31+dzyngo+58',
   words: 'Zebru qvilt 48 mqrbza',
   given: "Ibqx'41-hvronk-63",
+  'late number': '7304-Fqrnok-58-wumbxt',
+  'late words': '58 Pxlqcan dwnzs 41 hqrbor',
 };
 
 test('no beginning of a secret is left where Playwright cuts a text', async (t) => {
@@ -51,11 +57,12 @@ const each = (name, act) => {
     test(way + ' ' + name, async ({ page }) => {
       const key = letters.join('');
       const keep = () => way === 'given' ? undefined : pb('save "' + key + '" kept secret as "key"');
-      if (way !== 'late') await keep();
+      const late = way.startsWith('late');
+      if (!late) await keep();
       try {
         await act(page, key);
       } finally {
-        if (way === 'late') await keep();
+        if (late) await keep();
       }
     });
 };
@@ -63,12 +70,19 @@ each('waited for', async (page, key) => {
   await open(page, '<input id=t><button id=a disabled>' + pad(35) + key + ' end</button>' +
     '<button id=b disabled data-note="' + pad(465) + key + ' end">Go</button>' +
     ['Ada', 'Bob'].map((n) => '<button class=c>' + n + ' ' + pad(15) + key + ' end</button>').join('') +
-    ['Cy', 'Di'].map((n) => '<label>' + n + ' ' + pad(15) + key + ' end <input type=number></label>').join(''));
+    ['Cy', 'Di'].map((n) => '<label>' + n + ' ' + pad(15) + key + ' end <input type=number></label>').join('') +
+    // It begins with the key, which the markup breaks over lines.
+    ['Ed', 'Flo'].map((n) => '<button class=d>' + key.replaceAll(' ', '\\n   ') + ' for ' + n + '</button>').join(''));
   await page.locator('#t').fill(pad(190) + key);
   await caught(() => page.getByText(pad(180) + key).click(T));
   await caught(() => page.locator('#b').click(T));
   await caught(() => page.locator('.c').click(T));
   await caught(() => page.getByRole('spinbutton').click(T));
+  await caught(() => page.locator('.d').click(T));
+  for (const to of ['https://shop.test/' + 'x'.repeat(20) + key, new RegExp('shop.*' + 'x'.repeat(30) + key.replace(/[+]/g, '\\\\+'))])
+    await caught(() => page.waitForResponse(to, T));
+  await caught(() => page.waitForRequest('https://shop.test/?q=' + 'x'.repeat(14) + encodeURIComponent(key), T));
+  for (const to of ['https://shop.test/' + 'x'.repeat(22) + key, '/nowhere']) await caught(() => page.waitForURL(to, T));
   await page.locator('#a').click(T);
 });
 each('covered', async (page, key) => {
@@ -91,9 +105,12 @@ test('a reply', async ({ page }) => {
     () => 'passed',
     (e: Error) => e.message,
   );
-  assert.match(said, /^9 failed, 0 passed/);
+  assert.match(said, /^13 failed, 0 passed/);
   // Playwright's trace is its own, and holds what the test did as it was done.
-  const files = filesLeft(dir).filter(([p]) => !p.includes('trace.zip!'));
+  const files = filesLeft(dir)
+    .filter(([p]) => !p.includes('trace.zip!'))
+    // Any four letters stand somewhere in bytes written as text.
+    .map(([p, text]) => [p, text.replace(/[\w+/=]{200,}/g, '')]);
   // Four letters of any of a key's words, wherever they stand.
   const pieces = Object.values(KEYS).flatMap((key) =>
     (key.match(/[a-z]{4,}/gi) ?? []).flatMap((word) =>
@@ -109,7 +126,7 @@ test('a reply', async ({ page }) => {
   assert.deepEqual(told.slice(0, 40), []);
   // Nor is anything left that was told of them from one process to the other.
   const left = files.filter(([p]) => p.includes('.playblocks-events/')).map(([, text]) => text);
-  assert.ok(left.length === 9 && left.every((text) => !text.includes('"type":"secrets"')));
+  assert.ok(left.length === 13 && left.every((text) => !text.includes('"type":"secrets"')));
   // What stood in front of the key is told as Playwright tells it.
   const page = files.find(([p]) => /t-known-waited-for\/error-context\.md$/.test(p))?.[1];
   assert.match(page ?? '', /locator resolved to <button id="a" disabled>(?:word ){7}\*{6}…<\/button>/);

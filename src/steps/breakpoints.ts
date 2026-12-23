@@ -4,7 +4,7 @@
 // so a normal run never pauses. While paused, .playblocks/paused.json says where; the Workbench
 // writes .playblocks/resume.json with what to do.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { recordEvent } from '../records/index.ts';
+import { recordEvent, toldRecord } from '../records/index.ts';
 import { editValue, type ValueEdit, valueMap } from './valuemap.ts';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
@@ -65,14 +65,16 @@ export async function maybePause(
   }
   writeFileSync(
     pausedFile(cwd),
-    JSON.stringify({
-      sentence,
-      test: title,
-      file: ti?.file,
-      url: page?.url?.(),
-      at: new Date().toISOString(),
-      ...(values ? { values } : {}),
-    }),
+    JSON.stringify(
+      toldRecord({
+        sentence,
+        test: title,
+        file: ti?.file,
+        url: page?.url?.(),
+        at: new Date().toISOString(),
+        ...(values ? { values } : {}),
+      }),
+    ),
   );
   // A paused step waits as long as the person needs; the test's own timeout would end it first.
   ti?.setTimeout(0);
@@ -194,6 +196,6 @@ export function noteStep(sentence: string, ti: TestInfo | undefined, cwd = proce
   trail = [{ sentence, test: ti?.title, at: new Date().toISOString() }, ...trail].slice(0, 3);
   try {
     mkdirSync(join(cwd, '.playblocks'), { recursive: true });
-    writeFileSync(trailFile(cwd), JSON.stringify({ running: true, file: ti?.file, trail }));
+    writeFileSync(trailFile(cwd), JSON.stringify(toldRecord({ running: true, file: ti?.file, trail })));
   } catch {}
 }

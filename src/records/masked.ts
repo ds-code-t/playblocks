@@ -2,7 +2,7 @@
 // element a step acted on, a page, a picture, a run, a moment. A secret of a few digits is in many of
 // them, and one that lost a part leads nowhere.
 import { withPointers, withWords } from '../snapshot/index.ts';
-import { askedOnce, mapTold } from '../template/index.ts';
+import { askedOnce, mapTold, maskText } from '../template/index.ts';
 
 const HEX = /^[0-9a-f]{8,40}$/;
 /** What stands in a record under its own key alone, in a form the text around it does not tell. */
@@ -35,6 +35,9 @@ export function maskedRecord<T>(value: T, mask: (text: string) => string): T {
   };
   return walk(value) as T;
 }
+
+/** What this process writes of a run beside its record (where it stands paused), without the secrets it knows. */
+export const toldRecord = <T>(value: T): T => maskedRecord(value, maskText);
 
 /** A JSON text with each text in it masked by itself: the rest of it, its numbers too, stays as it is written. */
 export function maskedJson(json: string, mask: (text: string) => string): string {

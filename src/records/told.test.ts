@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { WORD } from '../template/index.ts';
+import { oneSpaced, WORD } from '../template/index.ts';
 import { maskedJson, maskedRecord } from './masked.ts';
 import { beginningsOf, hashSecret, RUN_KEY, sumOf, ToldSecrets } from './told.ts';
 
@@ -8,7 +8,13 @@ import { beginningsOf, hashSecret, RUN_KEY, sumOf, ToldSecrets } from './told.ts
 const told = (...values: string[]): ToldSecrets => {
   const t = new ToldSecrets();
   const words = values.flatMap((v) => (/\s/.test(v) ? (v.match(WORD) ?? []) : []));
-  t.add([...values, ...words].map(hashSecret), values.map(sumOf), values.flatMap(beginningsOf));
+  const spaced = values.filter((v) => /\s/.test(v)).map(oneSpaced);
+  t.add({
+    hashes: [...values, ...words, ...spaced].map(hashSecret),
+    sums: values.map(sumOf),
+    spaced: spaced.map(sumOf),
+    beginnings: values.flatMap(beginningsOf),
+  });
   return t;
 };
 
@@ -58,6 +64,12 @@ test('a text is masked by what is told of secrets: whole, in an address, by a wo
     ['it is "word zebra… 4929…"', 'it is "word ******… ******…"'],
     ['"then\\n4929 zebra 5528\\nword"', '"then\\n******\\nword"'],
     ['"then\\nzebra… or 5528\\nword"', '"then\\n******… or ******\\nword"'],
+    // One that the page breaks over lines, as Playwright writes that, as it is, and in quotes.
+    ['<p>then 4929\u21b5\u21c6zebra\u21b5  5528 end</p>', '<p>then ****** end</p>'],
+    ['then 4929\n   zebra 5528\nend', 'then ******\nend'],
+    ['"4929\\n zebra\\t5528"', '"******"'],
+    // Without its number in front, in a locator that Playwright suggests.
+    ["1) <p>…</p> aka getByText('zebra 5528')", "1) <p>…</p> aka getByText('******')"],
     ['Kv7-abc-q…', 'Kv7-abc-q…'],
   ])
     assert.equal(secrets.maskIn(text), want);

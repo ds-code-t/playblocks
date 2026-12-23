@@ -28,28 +28,21 @@ import { keptShort, PbError } from '../registry/index.ts';
 import {
   MASK,
   maskDeep,
-  maskText,
   maskValue,
   onBeginnings,
   onFill,
   onResolve,
   onSecret,
   onTemplateNote,
+  oneSpaced,
   withoutTyped,
   WORD,
 } from '../template/index.ts';
 import { liveTargetNow, sendLive } from './live.ts';
-import { maskedRecord } from './masked.ts';
-import { beginningsOf, hashSecret, RUN_KEY, sumOf } from './told.ts';
+import { toldRecord } from './masked.ts';
+import { beginningsOf, hashSecret, RUN_KEY, sumOf, type ToldValues } from './told.ts';
 
 export type ErrorScope = 'universal' | 'environmental' | 'entity';
-
-/** Values told to the reporter: the hashes of their words, and of each value as a whole its length and sum, and how it begins. */
-interface ToldValues {
-  hashes: string[];
-  sums: [length: number, sum: number][];
-  beginnings?: string[];
-}
 
 type PbEvent =
   | { type: 'entity'; kind: string; id: string; attrs?: Record<string, unknown> }
@@ -116,7 +109,7 @@ function append(ti: TestInfo, event: PbEvent, when = whenNow()): void {
   const told = e.kind === 'noticed' ? { ...e, msg: withoutTyped(e.msg) } : e;
   const stamped = {
     // A hash that happens to hold a secret of a few digits is a hash all the same.
-    ...(event.type === 'secrets' ? told : maskedRecord(told, maskText)),
+    ...(event.type === 'secrets' ? told : toldRecord(told)),
     type: event.type,
     ...(event.type === 'deep' && keepsDeep() ? { keep: true } : {}),
     ...when,
@@ -242,10 +235,14 @@ const wordsOf = (value: string): string[] => [
 ];
 
 /** Values as the reporter is told of them: it finds each word by itself, and each value wherever it stands. */
-const toldOf = (values: string[], words = values): ToldValues => ({
-  hashes: [...new Set([...values, ...words])].map(hashSecret),
-  sums: values.map(sumOf),
-});
+const toldOf = (values: string[], words = values): ToldValues => {
+  const spaced = values.filter((v) => /\s/.test(v)).map(oneSpaced);
+  return {
+    hashes: [...new Set([...values, ...words, ...spaced])].map(hashSecret),
+    sums: values.map(sumOf),
+    ...(spaced.length ? { spaced: spaced.map(sumOf) } : {}),
+  };
+};
 
 /** Report values as secrets: each whole, and each of its words. */
 export function onSecretValues(values: string[]): void {

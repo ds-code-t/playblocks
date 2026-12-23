@@ -39,7 +39,7 @@ import { Templates } from './entries.ts';
 import { writeEvidence } from './evidence.ts';
 import { type History, openHistory } from './logindex.ts';
 import { maskedJson, maskedRecord } from './masked.ts';
-import { hashSecret, RUN_KEY, ToldSecrets } from './told.ts';
+import { hashSecret, RUN_KEY, ToldSecrets, type ToldValues } from './told.ts';
 import { encodePng } from '../select/index.ts';
 import { RUNNERS_PICTURE, TIMELINE_PICTURE } from './moments.ts';
 import { storePicture } from './shots.ts';
@@ -184,8 +184,8 @@ export default class PlayBlocksReporter implements Reporter {
    * what the page's secret fields held as the test failed.
    */
   #learn(e: StampedEvent): void {
-    this.#secrets.add(e.hashes, e.sums, e.beginnings);
-    this.#held.add(e.held?.hashes, e.held?.sums);
+    this.#secrets.add(e as Partial<ToldValues>);
+    this.#held.add(e.held ?? {});
     const begun = e.begun as { of: string; least: number } | undefined;
     if (begun)
       for (const { value } of maskedValues())

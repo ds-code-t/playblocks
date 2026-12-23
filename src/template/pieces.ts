@@ -6,9 +6,10 @@ import { maskedBeginnings, maskedValues } from './resolve.ts';
 
 /**
  * The words of a text a secret is looked for by, three characters or more, where only their hashes are
- * known (the reporter, in another process). The `…` where a text was cut is no letter of the word before it.
+ * known (the reporter, in another process). The `…` where a text was cut is no letter of the word before it, nor are the
+ * signs Playwright writes for a line break and a tab.
  */
-export const WORD = /[^\s"'`<>()[\]{},;=\u2026]{3,}/g;
+export const WORD = /[^\s"'`<>()[\]{},;=\u2026\u21b5\u21c6]{3,}/g;
 
 /** A stretch of a text: from, and up to, and the letters of the masked value it shows. */
 type Stretch = [from: number, to: number, value: string];

@@ -71,12 +71,14 @@ export {
 } from './resolve.ts';
 export {
   askedOnce,
-  begunAs,
+  cutForms,
+  decoded,
   holdsValue,
   LEAST_CUT,
   mapTold,
   MASK,
   maskCut,
+  oneSpaced,
   withoutValue,
 } from './masking.ts';
 export { cutWords, maskedStretches, maskPieces, withoutWords, WORD } from './pieces.ts';

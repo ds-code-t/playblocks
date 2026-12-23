@@ -159,7 +159,14 @@ test('a whole reply is masked however long it is, and hundreds of values cost a 
 });
 
 test('how a value begins is masked where Playwright cut a text inside it, and nowhere else', () => {
-  const values = ['Kv7-abc-QZ', 'two words of it', "Ibex'41-heron", 'Search-2024'];
+  const values = [
+    'Kv7-abc-QZ',
+    'two words of it',
+    "Ibex'41-heron",
+    'Search-2024',
+    '7304-Farnok-1x',
+    '5 of it',
+  ];
   const begins = beginningOf(values.map((value) => ({ value, anyCase: false })));
   const pad = (n: number) => 'word '.repeat(n).slice(0, n);
   const reply = (cut: string) => `500 Error\nResponse text:\n${pad(990)}${cut}`;
@@ -178,6 +185,12 @@ test('how a value begins is masked where Playwright cut a text inside it, and no
     [`<input value="${pad(485)}Kv7…/>`, `<input value="${pad(485)}******…/>`, 'those of one with no end'],
     [`${pad(195)}Kv7-a…`, `${pad(195)}******…`, "a call's value, at its 200th letter"],
     ['Kv7-a…', 'Kv7-a…', 'a short text that ends so'],
+    [
+      'is "for two  words…" and "two…"',
+      'is "for ******…" and "******…"',
+      'one PlayBlocks cut between two words of it',
+    ],
+    ['is "two wor…"', 'is "two wor…"', "a word cut in two is the page's own"],
     [reply('Kv7-abc...\nCall log:'), reply('******...\nCall log:'), 'a reply, at its 997th'],
     [reply('Kv7-abc-Q'), reply('******'), 'a reply cut with nothing said'],
     [reply('Kv7-abc-Q\u001b[22m\n'), reply('******\u001b[22m\n'), 'the same, in colour'],
@@ -193,7 +206,35 @@ test('how a value begins is masked where Playwright cut a text inside it, and no
       'one with a quote in it',
     ],
     ["getByText('for Kv7-')", "getByText('for Kv7-')", "the test's own locator"],
-    ["aka getByText('Kv7-', { exact: true })", "aka getByText('Kv7-', { exact: true })", 'a name told whole'],
+    [
+      `waiting for response "https://a.test/${pad(28)}Kv7-…"`,
+      `waiting for response "https://a.test/${pad(28)}******…"`,
+      'an address it waits for, at its 49th letter',
+    ],
+    ['waiting for request /find.*Kv7\\-ab…/i', 'waiting for request /find.*******…/i', 'a pattern'],
+    [
+      'navigated to "https://a.test/?q=Kv7%2Da%2…"',
+      'navigated to "https://a.test/?q=******…"',
+      'one as an address writes it',
+    ],
+    ['waiting for "Kv7-ab…"', 'waiting for "Kv7-ab…"', 'what the page has in quotes'],
+    [
+      "1) <p>…</p> aka getByText('-Farnok-1x for Ada')",
+      "1) <p>…</p> aka getByText('****** for Ada')",
+      'a name whose number in front is left out',
+    ],
+    ["1) <p>…</p> aka getByText('-Farnok-')", "1) <p>…</p> aka getByText('******')", 'the same, cut'],
+    ["1) <p>…</p> aka getByText('of it')", "1) <p>…</p> aka getByText('******')", 'one past a space'],
+    [
+      "1) <p>…</p> aka getByText('for -Farnok-1x')",
+      "1) <p>…</p> aka getByText('for -Farnok-1x')",
+      'no name that begins so',
+    ],
+    [
+      "1) <p>…</p> aka getByText('Kv7-', { exact: true })",
+      "1) <p>…</p> aka getByText('Kv7-', { exact: true })",
+      'a name told whole',
+    ],
     ['Kv7-ab stands here', 'Kv7-ab stands here', 'nothing cut'],
   ])
     assert.equal(maskCut(text, begins), want, why);
