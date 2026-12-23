@@ -12,11 +12,11 @@ The tree under test is main at `09d26af6`, whose code is the step's own last com
 | (2) runs that overlap, against a model | hold: 280 random programs of 26 to 40 acts, each a test of its own, with every status, value, failure and count asked in the test and inside the runs, and the failures the test ends with. In front of the step 35 of 40 are wrong. Not clean outside what the programs begin: finding 5 |
 | (2) names on a session, against a model | hold: 7,816 lines, none wrong. Not clean, and left out of them: letting go of a name given to a thing or to several, and adding to one before it is read (3), and a name given to a map (6) |
 | (3) a press on a row | 2,130 presses, double-clicks and hovers. Holds for buttons, links, fields, boxes and all that listens itself. Not clean: a label in the middle has its box ticked, a row drawn with no `<tr>` is pressed on its button, and a drag goes by none of it (1) |
-| (4) lists by `and` and `or` | hold for things by their own words: 164 lists and 160 of things in rows, on a page and on a session, there, late and never there. Not clean: a kept thing in a list is left out of what follows (2), and `the first 2 …` where one is there (4) |
+| (4) lists by `and` and `or` | hold for things by their own words: 164 lists and 160 of things in rows, on a page and on a session, there, late and never there. Not clean: a kept thing in a list is left out of what follows (2), and `the first 2 …` is pressed where one is there (4) |
 
 The line cannot be struck yet. Findings 1 and 2 come first, since the test passes: a line presses what nobody asked for, or leaves out what it names. Both are older, but against the step's own calls. Finding 3 is the step's own.
 
-Mends of 1 to 6 were tried together in a scratch copy; each case is right then. They, and what passes with them, are at the end of the page.
+Mends of 1 to 3, 5 and 6 were tried together in a scratch copy; each case is right then. None was tried for 4 as the call has it. They, and what passes with them, are at the end of the page.
 
 ## Findings, most important first
 
@@ -64,20 +64,22 @@ Once a line has read the name, `insert` works; before a line has read it, `forge
 
 The cause: what such a name stands for is worked out for the names a line's references read (`namesRead` in `src/steps/givenline.ts`), and the name in quotes is none; `changing` in `src/data/place.ts` then asks the definition itself, which can only refuse. And what was worked out is kept beside the definition: `forgetValue` there lets the kept value go and leaves the definition, which works it out anew.
 
-### 4. `the first 2 …` is read where two are there, and pressed where one is (older; what follows `or` is new)
+### 4. `the first 2 …` passes with one there in all but a read (older)
 
-With one "Pay" Button and one "Go" Button:
+The call (the lead's, under the judgment calls in `docs/open-items.md`): a number in a line always means that many, so `the first 2 Buttons` wants two, as `2 Buttons` does. With one there the line waits for the second and then fails, saying how many there are. So `get` and `save` are right, and the rest is to mend. With one "Pay" Button and one "Go" Button, on a page and on a session:
 
-| The line | It presses |
+| The line, with `the first 2 Buttons containing "Pay"` | With one there |
 | --- | --- |
-| `click the first 2 Buttons containing "Pay"` | Pay |
-| `get the first 2 Buttons containing "Pay", then click them` | nothing: `several are named, and 1 is there` |
-| `click the first 2 Buttons containing "Pay" or the "Go" Button` | Pay |
-| `get the first 2 Buttons containing "Pay" or the "Go" Button, then click it` | **Go**, and passes |
+| `get …`, `save … as "k"` | stops: `several are named, and 1 is there` (right) |
+| `click …`, `double-click …`, `hover over …`, and `click the last 2 …` | acts on the one, and **passes** |
+| `ensure … are visible`, `wait for …` | **passes** |
+| `if … are visible, click the "Go" Button` | **presses Go** |
+| `for …, click it` | goes through the one, and **passes** |
+| `click … or the "Go" Button` | presses Pay, where Go is the first way that is there |
 
-The same for `the last 2`, and for `save`. The call says that what a line reads off several things is what an action takes of them. `2 Buttons` wants two in both, and is right.
+`click every "Go" Button in the first 2 Sections` presses in the one Section there is, and passes; by the call it wants two Sections. `get … or the "Go" Button, then click it` presses Go, which is right by the call.
 
-The cause: `foundHere` in `src/steps/lexrun.ts` takes every plural for one that wants two. Which of the two is meant is a call; my recommendation is what the press does, as many as there are, since `2 Buttons` is there to say that two are wanted.
+The cause: `pickPosition` in `src/lexicon/evaluate.ts` gives as many of the range as there are, and `targets` there asks for the number of a count alone (`2 Buttons`: `1 found, and it needs 2`).
 
 ### 5. What is told of a run, outside what 6b-9 mended (older)
 
@@ -129,8 +131,8 @@ Tried together, on `09d26af6`, some 55 lines:
 1. `src/snapshot/faces.ts`, `onCell`: a row is `tr` or what has the role `row`; a `label`, an `iframe`, a `video` and an `audio` take a press; what takes one counts a pixel wider on each side.
 2. `lexRead` in `src/steps/lexrun.ts`: in a list, the element of a kept thing is noted with the others.
 3. `namesRead` in `src/steps/givenline.ts` has the name that `insert`, or a `set` of a part, changes; `forgetValue` in `src/data/place.ts` lets the definition go with what was worked out.
-4. `foundHere` there: a thing with a position wants one.
+4. Of finding 4, the scratch copy had the opposite of the call (`foundHere` in `lexrun.ts` content with one). It is not to be built.
 5. `inBackground`: only a run that a `verify` answers for is heard around it. `guarded` and `hardFail` in `outcome.ts`: a hard failure under `walk` is told outwards as a soft one is. `runAs` in `src/data/keyed.ts` hands a run on as one still to be taken. A run with no key knows its caller (`runsStepsOf`), and `toldOf` goes up by it.
 6. `givenDefinition`: a reference on its own gives what it names.
 
-With them the 360 rows and 70 lists picked at random are right, `the first 2` among them, 210 programs that also have blocks in the background under their own name, `ignore` and flows that run themselves through others are the model's, and so are 5,517 lines on a session that let given lists go too, 2,810 of them with given maps. These pass with all of them in: the unit tests of `src/data`, `src/steps`, `src/snapshot`, `src/lexicon` and `src/template`, `tsc`, and on Chrome `itvalue`, `lineend`, `saveplace`, `failedpage`, `givenline`, `givennames`, `keptlists`, `several`, `severalthings`, `plainrows`, `flowruns`, `order`, `held`, `them`, `waitvalue`, `workedout` and `ordinarypages`. They are not on main.
+With them the 360 rows picked at random are right, and so are 70 lists, but that `the first 2` was held against today's press there; 210 programs that also have blocks in the background under their own name, `ignore` and flows that run themselves through others are the model's, and so are 5,517 lines on a session that let given lists go too, 2,810 of them with given maps. These pass with all of them in: the unit tests of `src/data`, `src/steps`, `src/snapshot`, `src/lexicon` and `src/template`, `tsc`, and on Chrome `itvalue`, `lineend`, `saveplace`, `failedpage`, `givenline`, `givennames`, `keptlists`, `several`, `severalthings`, `plainrows`, `flowruns`, `order`, `held`, `them`, `waitvalue`, `workedout` and `ordinarypages`. They are not on main.
