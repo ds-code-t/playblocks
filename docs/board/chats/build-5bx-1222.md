@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5bx of docs/plan.md, urgent: a kept thing taken for another (findings 25 to 28 of the 5bj second passes and pass 5bq's urgent finding), to completion
 started: 2026-12-23T06:27:23Z
 last seen: 2026-12-23T12:14:27Z
-inbox mark: 2026-12-23T12:22:09Z
+inbox mark: 2026-12-23T12:29:41Z
 
 ## Log
 - 2026-12-23T06:27:23Z started: Take step 5bx of docs/plan.md, urgent: a kept thing taken for another (findings 25 to 28 of the 5bj second passes and pass 5bq's urgent finding), to completion
