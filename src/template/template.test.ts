@@ -175,6 +175,43 @@ test("the mask map: fixed ids, walked down, a test's own values leave with it, s
   }
 });
 
+test('of a map kept secret a name that is a key or a number itself is a secret, one of a field is none', async () => {
+  const { addSecret, dropMasks, maskMap, maskText, maskValue } = await import('./resolve.ts');
+  const owner = {};
+  const had = maskMap().length;
+  addSecret(
+    {
+      4929187655283071: 'qjzx1',
+      'ada@shop.test': { 'Kv7-abc': 'qjzx2' },
+      ...Object.fromEntries(
+        ['name', 'zipCode', 'first name', 'x-api-key', '_id', 'line2', 'day 12', '404'].map((n) => [
+          n,
+          'qjzx3',
+        ]),
+      ),
+    },
+    { owner },
+  );
+  assert.equal(maskMap().length - had, 6);
+  assert.equal(maskText('of 4929187655283071, ada@shop.test and Kv7-abc'), 'of ******, ****** and ******');
+  assert.deepEqual(maskValue({ 'Kv7-abc': 1, name: 'x', line2: 'at 404' }), {
+    '******': 1,
+    name: 'x',
+    line2: 'at 404',
+  });
+  dropMasks(owner);
+  assert.equal(maskText('of Kv7-abc'), 'of Kv7-abc');
+});
+
+test('a secret of several lines is one without its line breaks too, as a field of one line holds it', async () => {
+  const { addSecret, dropMasks, maskText } = await import('./resolve.ts');
+  const owner = {};
+  addSecret('Vqltz 9\r\nxumbr\nend', { owner });
+  assert.equal(maskText('in Vqltz 9xumbrend, <b>Vqltz 9 xumbr end</b>'), 'in ******, <b>******</b>');
+  dropMasks(owner);
+  assert.equal(maskText('in Vqltz 9xumbrend'), 'in Vqltz 9xumbrend');
+});
+
 test('unfilled templates are noted from the parse, never from braces inside a value', async () => {
   const { takeHoles, resolveDeep } = await import('./index.ts');
   r('Hi {{name}}, from {{city}}', { values: { city: 'Rome' } });

@@ -201,18 +201,35 @@ interface MaskOptions {
   owner?: object;
 }
 
-/** Put a value in the mask map (lists and maps are walked down: each single value goes in). */
+/**
+ * Whether the name of an entry in a secret map is a secret itself, as an account's number, an address or a
+ * key is: four letters or more, with an `@` or a digit in it, but for the number of a field (`line2`, `day 12`).
+ */
+const secretName = (name: string): boolean =>
+  name.length >= 4 && /\d|[^\s@]@[^\s@]/.test(name.replace(/(?<=\p{L}[ _-]?)\d{1,2}$/u, ''));
+
+/** Put a value in the mask map (lists and maps are walked down: each single value goes in, and each name that is a secret itself). */
 export function addSecret(value: unknown, o: MaskOptions = {}): void {
   const added: string[] = [];
+  const add = (text: string) => {
+    if (addText(text, o) && text.length >= 3) added.push(text);
+  };
   const walk = (v: unknown): void => {
     if (v instanceof Kept) {
       // How it is written, and how it came.
       walk(standsFor(v));
       walk(readAsOf(v)?.original);
-    } else if (v && typeof v === 'object') Object.values(v).forEach(walk);
-    else if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+    } else if (v && typeof v === 'object') {
+      namesIn(v).filter(secretName).forEach(walk);
+      Object.values(v).forEach(walk);
+    } else if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
       const text = String(v).trim();
-      if (addText(text, o) && text.length >= 3) added.push(text);
+      add(text);
+      // A field of one line, and an address, hold it without its line breaks.
+      const inOne = text.replace(/[\r\n]+/g, '');
+      if (inOne === text) return;
+      add(inOne);
+      (masks.get(text)!.written ??= new Set()).add(inOne);
     }
   };
   walk(value);
@@ -303,7 +320,9 @@ useMaskAdd((v) => addSecret(v, { fromTag: true }));
 // A masked text belongs to the test running when it was masked.
 useMaskOwner(() => getTestScope());
 useMaskDrop((v) => {
-  if (tagMasked.delete(v.trim()) && masks.delete(v.trim())) maskTimes++;
+  const value = v.trim();
+  for (const text of [value, ...(masks.get(value)?.written ?? [])])
+    if (tagMasked.delete(text) && masks.delete(text)) maskTimes++;
 });
 
 type BeginListener = (value: string, least: number, beginnings: string[]) => void;

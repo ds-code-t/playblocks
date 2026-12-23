@@ -134,15 +134,18 @@ const bareOf = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, '').to
  */
 const typedSecrets = new Map<string, Masked & { owner?: object; kept: Set<string> }>();
 
-/** What a page's fields hold in a row, as a read of it says: one that says a typed secret's letters holds that secret. */
+/**
+ * What a page's fields hold in a row, as a read of it says: one that says a typed secret's letters holds
+ * that secret, and one that holds a group of any secret, beside those that hold the others, that group.
+ */
 export function fieldsHold(texts: () => string[]): void {
-  if (!typedSecrets.size) return;
+  if (!maskedValues().length) return;
   const all = texts();
   for (const text of all)
     for (const m of typedSecrets.values()) if (!holdsValue(text, m)) held(text, false, [m], m.owner);
-  // And one that holds a group of it, beside those that hold the others.
-  for (const [i, value] of fieldsTogether(all, [...typedSecrets.values()]))
-    if (all[i].trim().length >= 3) maskAs(value, all[i], typedSecrets.get(value)?.owner);
+  // It is masked while the test runs, though the secret may be one of the whole run.
+  for (const { value, part } of fieldsTogether(all).values())
+    if (part.length >= 3) maskAs(value, part, getTestScope());
 }
 
 /**
@@ -174,8 +177,8 @@ export function pageSays(text: () => string, rows: () => string[][] = () => []):
         if (as !== value) maskAs(value, as, owner);
   for (const row of rows())
     for (const { value, owner, letters } of long)
-      for (const i of fieldsTogether(row, [{ value: letters }]).keys())
-        if (row[i].trim().length >= 3) maskAs(value, row[i].trim(), owner);
+      for (const { part } of fieldsTogether(row, [{ value: letters }]).values())
+        if (part.length >= 3) maskAs(value, part, owner);
 }
 
 /** Give a text to a page by typing it: `type` is told of the masked values in it, if any. */

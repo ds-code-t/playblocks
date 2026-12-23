@@ -1,5 +1,5 @@
 // A secret that only a test's last line says is one, after the test printed it, named a step by it, typed it
-// and attached it: Playwright's own reports hold none, the one that shards are merged from among them,
+// and attached it, and one that a test before it had: Playwright's own reports hold none, the one that shards are merged from among them,
 // though it is told of each step as the step ends. What that report holds beside is as it was, so the
 // shards merge.
 import assert from 'node:assert/strict';
@@ -16,8 +16,16 @@ export default defineConfig({ workers: 1, reporter: [['playblocks/reporter'],
   ['html', { open: 'never', outputFolder: 'html' }], ${blob}] });
 `;
 
-const SPEC = `import { pb, test } from 'playblocks';
+const SPEC = `import { rmSync, writeFileSync } from 'node:fs';
+import { pb, test } from 'playblocks';
 const keyOf = (name) => ['Kv7', name, 'qZ9x'].join('-');
+// A file under a name with the key in it, which its text says too: Playwright's copy of it alone stays.
+const attachFile = async (info, key, name, text) => {
+  const path = info.outputPath(name);
+  writeFileSync(path, text);
+  await info.attach(name + ' of ' + key, { path });
+  rmSync(path);
+};
 test.beforeAll(() => console.log('begun with ' + keyOf('late')));
 test('late', async ({ page }, info) => {
   const key = keyOf('late');
@@ -31,7 +39,15 @@ test('late', async ({ page }, info) => {
   await info.attach('about ' + key, { body: 'it is ' + key, contentType: 'text/plain' });
   await info.attach('answer', { body: JSON.stringify({ key }), contentType: 'application/json' });
   await info.attach('picture', { body: await page.screenshot(), contentType: 'image/png' });
+  await attachFile(info, key, 'note.txt', 'it says ' + key);
+  await attachFile(info, key, 'note.json', JSON.stringify({ says: key }));
   await pb('save "' + key + '" kept secret as "key"');
+});
+// Known before it begins.
+test('again', async ({}, info) => {
+  const key = keyOf('late');
+  await test.step('not again', async (step) => step.skip(true, 'for want of ' + key));
+  await attachFile(info, key, 'more.txt', 'it still says ' + key);
 });
 test('plain', async () => console.log('nothing to hide'));
 `;
@@ -54,7 +70,7 @@ interface Merged {
         results: {
           steps: { title: string }[];
           stdout: { text?: string; buffer?: string }[];
-          attachments: { name: string; contentType: string; body?: string }[];
+          attachments: { name: string; contentType: string; body?: string; path?: string }[];
         }[];
       }[];
     }[];
@@ -80,7 +96,7 @@ test("a secret known at a test's end is in none of Playwright's reports, and the
     }),
   ) as Merged;
   const { specs } = merged.suites[0];
-  const [late, plain] = specs.map((s) => s.tests[0].results[0]);
+  const [late, again, plain] = specs.map((s) => s.tests[0].results[0]);
   assert.deepEqual(
     late.steps.map((s) => s.title).filter((s) => s.startsWith('use')),
     ['use ******'],
@@ -89,6 +105,12 @@ test("a secret known at a test's end is in none of Playwright's reports, and the
   assert.ok(printed.includes('made ****** now\n') && printed.includes('raw ****** café\n'), printed.join());
   assert.deepEqual(plain.stdout, [{ text: 'nothing to hide\n' }]);
   const body = (name: string) => Buffer.from(late.attachments.find((a) => a.name === name)!.body!, 'base64');
+  // The files stand in what was merged, each as it was but for the key.
+  const text = (of: typeof late, name: string) =>
+    readFileSync(of.attachments.find((a) => a.name === `${name} of ******`)!.path!, 'utf8');
+  assert.equal(text(late, 'note.txt'), 'it says ******');
+  assert.equal(text(late, 'note.json'), '{"says":"******"}');
+  assert.equal(text(again, 'more.txt'), 'it still says ******');
   assert.equal(body('about ******').toString(), 'it is ******');
   assert.equal(body('answer').toString(), '{"key":"******"}');
   assert.equal(body('picture').subarray(1, 4).toString(), 'PNG');

@@ -1,10 +1,22 @@
 // How a worker tells the reporter, another process, which values are secrets, in the run's own files:
 // never the value, but its hash, its length and a quick sum of its letters, all under a key of the run
 // that is written nowhere. With the hash a word is known; with the length and the sum a value is found
-// wherever it stands in a text (`Your code is Kv7-abc.`), the hash asked only where the sum is right. How
-// it begins is told by a few hashes more, for what Playwright cut in its middle (`maskCut`).
+// wherever it stands in a text (`Your code is Kv7-abc.`), the hash asked only where the sum is right, and
+// where a file writes it another way, in the text read back (`readings`). How it begins is told by a few
+// hashes more, for what Playwright cut in its middle (`maskCut`).
 import { createHash, createHmac } from 'node:crypto';
-import { cutForms, decoded, LEAST_CUT, MASK, maskCut, WORD } from '../template/index.ts';
+import {
+  cutForms,
+  decoded,
+  LEAST_CUT,
+  MASK,
+  maskCut,
+  type ReadBack,
+  readings,
+  readThrough,
+  spacesAsOne,
+  WORD,
+} from '../template/index.ts';
 
 /**
  * The run's own key for what is told of secrets, made by the reporter and handed to its workers. It is
@@ -31,7 +43,7 @@ function factorNow(): number {
 }
 
 /** A value's length and the quick sum of its letters. */
-export function sumOf(value: string): [length: number, sum: number] {
+function sumOf(value: string): [length: number, sum: number] {
   const by = factorNow();
   let sum = 0;
   for (let i = 0; i < value.length; i++) sum = (Math.imul(sum, by) + value.charCodeAt(i)) | 0;
@@ -45,7 +57,7 @@ const BEGINNINGS = Array.from({ length: 9 }, (_, i) => LEAST_CUT * 2 ** i);
 export interface ToldValues {
   hashes: string[];
   sums: [length: number, sum: number][];
-  /** The same of those with white space in them, each as one space. */
+  /** The same of those with white space in them, its words parted by one space each. */
   spaced?: [length: number, sum: number][];
   beginnings?: string[];
 }
@@ -57,14 +69,27 @@ export function beginningsOf(value: string): string[] {
   );
 }
 
+/** Values as the reporter is told of them: it finds each wherever it stands, and each of the `words` by itself. */
+export function toldOf(told: readonly string[], words = told): ToldValues {
+  // One that looks written itself (`50%41`) as a text read back has it too, but for a sign or two.
+  const read = told.map(readThrough).filter((v) => v.length >= LEAST_CUT);
+  const values = [...new Set([...told, ...read])];
+  const spaced = values.filter((v) => /\s/.test(v)).map((v) => spacesAsOne({ text: v }).text);
+  return {
+    hashes: [...new Set([...values, ...words, ...spaced])].map(hashSecret),
+    sums: values.map(sumOf),
+    ...(spaced.length ? { spaced: spaced.map(sumOf) } : {}),
+  };
+}
+
+/** A value and each of its words of 3 or more characters. */
+export const wordsOf = (value: string): string[] => [value, ...(value.match(WORD) ?? [])];
+
 /** A colour's code in a text for a terminal. */
 const COLOUR = /\u001b\[[\d;]*m/g;
 
-/** What parts a word: the signs of an address, and white space as a text in quotes writes it (`\n`). */
-const PARTS = /(\\[nrtfv]|[&?#/:@])/;
-
-/** White space as a page breaks a text over lines, and as a message writes that. */
-const SPACED = /(?:[\s\u21b5\u21c6]|\\+[nrtfv])+/g;
+/** What parts a word: the signs of an address, the spaces it writes, and those and the `\` of a text in quotes. */
+const PARTS = /(\\+[nrtfv]?|%20|[&?#/:@+])/;
 
 /** Values by their lengths, each with the quick sum of its letters. */
 class Sums {
@@ -123,17 +148,17 @@ class Sums {
         sum = (Math.imul(sum, by) + text.charCodeAt(end)) | 0;
       }
     }
-    return found.sort((a, b) => a[0] - b[0]);
+    return found;
   }
 }
 
-/** A text with some stretches of it replaced. */
+/** A text with some stretches of it replaced, those that share a letter as one. */
 function replaced(text: string, found: [from: number, to: number][], as: string): string {
   let out = '';
   let from = 0;
-  for (const [at, end] of found) {
-    out += text.slice(from, at) + as;
-    from = end;
+  for (const [at, end] of found.sort((a, b) => a[0] - b[0])) {
+    if (at >= from) out += text.slice(from, at) + as;
+    from = Math.max(from, end);
   }
   return from ? out + text.slice(from) : text;
 }
@@ -145,7 +170,7 @@ export class ToldSecrets {
   /** Which first letters were asked for, and whether a value has them: a text asks for the same ones many times. */
   readonly #first = new Map<string, boolean>();
   readonly #sums = new Sums();
-  /** Those with white space in them, each as one space: a page may break one over lines. */
+  /** Those with white space in them, their words parted by one space each: a page may break one over lines. */
   readonly #spaced = new Sums();
   #learned = 0;
 
@@ -194,37 +219,37 @@ export class ToldSecrets {
 
   /**
    * A text with each of the values masked: wherever it stands (`Your code is Kv7-abc.`, `CodeKv7-abc`),
-   * how it begins where Playwright cut it, and each word of one that stands by itself (an address told
-   * without its `https://`), as a part of an address (`?token=…&page=2`), as it was before it was
-   * written into one, or next to a line break written as `\n`. Each part of this takes time by the text's
-   * length alone, a text of one word too.
+   * however a file writes it, how it begins where Playwright cut it, and each word of one that stands by
+   * itself (an address told without its `https://`), as a part of an address (`?token=…&page=2`), or next
+   * to a line break written as `\n`. Each part of this takes time by the text's length alone, a text of one
+   * word too.
    */
   maskIn(text: string): string {
     if (!this.size) return text;
-    const out = this.#maskPlain(text);
+    const whole = this.#inColours(text, (t) => this.replaceIn(t, MASK));
+    return this.#inColours(whole, (t) => this.#maskWords(t));
+  }
+
+  /**
+   * Where the runner compares two texts it marks what differs in colours, in the middle of a word and line
+   * by line: a text where one parts what is masked is told without them.
+   */
+  #inColours(text: string, mask: (text: string) => string): string {
+    const out = mask(text);
     if (!out.includes('\u001b')) return out;
-    // Where the runner compares two texts it marks what differs in colours, in the middle of a word too:
-    // one that holds a secret so is told without them.
     const plain = out.replace(COLOUR, '');
-    const masked = this.#maskPlain(plain);
+    const masked = mask(plain);
     return masked === plain ? out : masked;
   }
 
-  #maskPlain(text: string): string {
-    let out = this.replaceIn(text, MASK);
-    if (!this.#spaced.empty && out.search(SPACED) >= 0) out = this.#maskSpaced(out);
-    if (out.includes('%'))
-      out = out.replace(/\S+/g, (address) => {
-        const plain = decoded(address);
-        const masked = plain === address ? address : this.replaceIn(plain, MASK);
-        return masked === plain ? address : masked;
-      });
+  /** A text without the words and the beginnings of the values: each is masked where it stands whole by now. */
+  #maskWords(text: string): string {
     const known = (word: string) => {
       const plain = decoded(word);
       return this.has(word) || (plain !== word && this.has(plain));
     };
     // Of one cut between two words each word is known by itself.
-    return maskCut(out, (words, whole) => !whole && this.#begins(words)).replace(WORD, (word) =>
+    return maskCut(text, (words, whole) => !whole && this.#begins(words)).replace(WORD, (word) =>
       known(word)
         ? MASK
         : PARTS.test(word)
@@ -236,37 +261,24 @@ export class ToldSecrets {
     );
   }
 
-  /** A text with each value of several words in it masked, whatever white space parts them there. */
-  #maskSpaced(text: string): string {
-    // With one space for each run of it, and where each of the letters stood.
-    const at: number[] = [];
-    let said = '';
-    let from = 0;
-    const take = (to: number) => {
-      for (let i = from; i < to; i++) at.push(i);
-      said += text.slice(from, to);
-    };
-    for (const m of text.matchAll(SPACED)) {
-      take(m.index);
-      at.push(m.index);
-      said += ' ';
-      from = m.index + m[0].length;
-    }
-    take(text.length);
-    const found = this.#spaced.foundIn(said, (value) => this.has(value));
-    return replaced(
-      text,
-      found.map(([a, b]) => [at[a], at[b - 1] + 1]),
-      MASK,
-    );
-  }
-
-  /** A text with each of the values in it replaced, the longest first, whatever stands beside it. */
+  /**
+   * A text with each of the values in it replaced, the longest first, whatever stands beside it: as it
+   * is, with other white space between its words, and as an address, markup or a text in quotes writes it.
+   */
   replaceIn(text: string, as: string): string {
-    return replaced(
-      text,
-      this.#sums.foundIn(text, (value) => this.has(value)),
-      as,
-    );
+    const has = (value: string) => this.has(value);
+    const found = this.#sums.foundIn(text, has);
+    const look = (sums: Sums, { text: said, at }: ReadBack) => {
+      for (const [from, to] of sums.foundIn(said, has)) found.push(at ? [at[from], at[to]] : [from, to]);
+    };
+    const spaced = (said: ReadBack) => {
+      if (!this.#spaced.empty) look(this.#spaced, spacesAsOne(said));
+    };
+    spaced({ text });
+    for (const said of readings(text)) {
+      look(this.#sums, said);
+      spaced(said);
+    }
+    return replaced(text, found, as);
   }
 }

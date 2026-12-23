@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
 import { classifyError, newLaunchId, PlayBlocksReporter, recordEvent, slug, zip } from './index.ts';
 import { type BlobRow, maskBlob } from './blob.ts';
+import { eventsFile } from './events.ts';
+import { toldOf } from './told.ts';
 import { unzipEntries } from './zip.ts';
 
 test('error scopes', () => {
@@ -150,4 +152,85 @@ test('the reporter writes relative paths with / on every OS', async () => {
     else process.env.PLAYBLOCKS_RESULTS_DIR = prev;
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('a test has its record, and the report of a shard no secret, where Playwright tells no notes of a result', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pb-less-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const key = 'Kv7-less-qZ9x';
+  const outputDir = join(root, 'test-results');
+  const spec = join(root, 'a.spec.ts');
+  writeFileSync(spec, "test('a', () => {});\n");
+  const tc = {
+    id: 'abcdef123456',
+    title: 'a',
+    titlePath: () => ['', '', 'a.spec.ts', 'a'],
+    location: { file: spec, line: 1, column: 1 },
+    parent: { project: () => ({ name: '', outputDir }) },
+    outcome: () => 'expected',
+    expectedStatus: 'passed',
+    annotations: [{ type: 'about', description: `for ${key}` }],
+    tags: [],
+  };
+  const text = (body: string) => ({ name: 'note', contentType: 'text/plain', body: Buffer.from(body) });
+  // No annotations of its own.
+  const result = {
+    status: 'passed',
+    retry: 0,
+    steps: [],
+    errors: [],
+    stdout: [],
+    stderr: [],
+    attachments: [text(`it is ${key}`)],
+    startTime: new Date(),
+    duration: 5,
+  };
+  const blob = join(root, 'shard.zip');
+  const config = {
+    version: '1.50.0',
+    workers: 1,
+    configFile: join(root, 'playwright.config.ts'),
+    reporter: [['blob', { outputFile: blob }]],
+    projects: [{ name: '', testDir: root, timeout: 1000, retries: 0, use: {} }],
+  };
+  const rep = new PlayBlocksReporter({ rootDir: root, outputDir: join(root, 'out'), library: false });
+  type R = Parameters<PlayBlocksReporter['onTestEnd']>;
+  rep.onBegin(config as never, { allTests: () => [tc] } as never);
+  rep.onTestBegin(tc as unknown as R[0], result as unknown as R[1]);
+  const events = eventsFile(outputDir, tc.id, 0);
+  mkdirSync(dirname(events), { recursive: true });
+  writeFileSync(events, `${JSON.stringify({ type: 'secrets', ...toldOf([key]) })}\n`);
+  // What that report was told as the test ended, the notes with the test and the attached with its result.
+  const row = {
+    method: 'onTestEnd',
+    params: {
+      test: { testId: tc.id, annotations: structuredClone(tc.annotations) },
+      result: {
+        errors: [],
+        attachments: [
+          { name: 'note', contentType: 'text/plain', base64: result.attachments[0].body.toString('base64') },
+        ],
+      },
+    },
+  };
+  rep.onTestEnd(tc as unknown as R[0], result as unknown as R[1]);
+  await rep.onEnd({ status: 'passed' } as never);
+  writeFileSync(blob, zip([{ name: 'report.jsonl', data: Buffer.from(`${JSON.stringify(row)}\n`) }]));
+  await rep.onExit();
+
+  const [launchId] = readdirSync(join(root, 'out'));
+  const recDir = readdirSync(join(root, 'out', launchId)).find((n) => n.startsWith('a-'));
+  assert.ok(recDir, 'the test has its folder');
+  assert.equal(
+    JSON.parse(readFileSync(join(root, 'out', launchId, recDir, 'record.json'), 'utf8')).status,
+    'passed',
+  );
+  assert.equal(result.attachments[0].body.toString(), 'it is ******');
+  const { params } = JSON.parse(
+    unzipEntries(readFileSync(blob), () => true)
+      .get('report.jsonl')!
+      .toString(),
+  ) as typeof row;
+  assert.deepEqual(params.test.annotations, [{ type: 'about', description: 'for ******' }]);
+  assert.equal(Buffer.from(params.result.attachments[0].base64, 'base64').toString(), 'it is ******');
 });

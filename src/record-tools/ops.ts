@@ -230,7 +230,8 @@ function withNote(e: unknown, note: string): unknown {
 const rerunOp = defineOp({
   name: 'records.rerun',
   group: 'records',
-  summary: 'Rerun the test of a record at its commit with its uncommitted changes',
+  summary:
+    'Rerun the test of a record at its commit with its uncommitted changes (not where those hold a secret, which is kept masked)',
   tags: WRITE,
   params: {
     id: { type: 'string', required: true, pos: 0, desc: RUN_REF },
@@ -242,6 +243,15 @@ const rerunOp = defineOp({
     const launch = findLaunch(dir, rec.launch);
     const g = launch.git;
     if (!g) throw new PbError('E_STATE', 'the record was not made inside a Git repository');
+    if (g.diffMasked)
+      throw new PbError(
+        'E_STATE',
+        'the uncommitted changes this run was made with hold a secret and are kept without it, so what ran cannot be had again',
+        {
+          possibleCause:
+            "a secret's value may stand in a changed line, or in one beside it; the test itself can be run where the changes still are",
+        },
+      );
     const wt = newRerunPath();
     const add = git(g.root, ['worktree', 'add', '--detach', wt, g.commit]);
     if (!add.ok) {

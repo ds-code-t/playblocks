@@ -139,7 +139,7 @@ export function feedObserver(
   isSecretField: (el: Element, fields: SecretFieldDef[]) => boolean,
   begins: (text: string, typed: string, from: number, own?: number) => boolean,
   repeated: (text: string, secret: string, seen: Map<string, number>) => boolean,
-  betweenWords: (text: string, n: number, longest?: number) => string,
+  cutShort: (text: string, n: number, longest?: number) => string,
   stoodKeeper: (
     doc: string,
     rules: StoodRules,
@@ -602,7 +602,7 @@ export function feedObserver(
         ? (el as HTMLInputElement).value
         : undefined;
     // textContent, not innerText: no layout is forced for the log.
-    const said = (t: string) => betweenWords(t.replace(/\s+/g, ' '), 200, 2000);
+    const said = (t: string) => cutShort(t.replace(/\s+/g, ' '), 200, 2000);
     const text = said(el.textContent ?? '');
     const name =
       el.getAttribute('aria-label') ||
@@ -846,7 +846,7 @@ export function feedObserver(
       el.getAttribute('name') ||
       (holding || telling(el) ? '' : (el.textContent || '').trim());
     const role = el.getAttribute('role') || el.tagName.toLowerCase();
-    return role + (label ? ` "${betweenWords(String(label), 60)}"` : '') + (el.id ? ` #${el.id}` : '');
+    return role + (label ? ` "${cutShort(String(label), 60)}"` : '') + (el.id ? ` #${el.id}` : '');
   };
   let added = 0;
   let removed = 0;
@@ -874,7 +874,7 @@ export function feedObserver(
       added += m.addedNodes.length;
       removed += m.removedNodes.length;
       if (attr) attrs++;
-      if (el && where.size < 5) where.add(nameOf(el).slice(0, 80));
+      if (el && where.size < 5) where.add(nameOf(el));
     }
     if (counted && !summaryTimer) summaryTimer = setTimeout(sendSummary, 250);
   };
@@ -895,7 +895,7 @@ export function feedObserver(
         if (t === 'change' && 'value' in el)
           row.value = isSecret(el)
             ? '[redacted]'
-            : betweenWords(String((el as HTMLInputElement).value), 200, 2000);
+            : cutShort(String((el as HTMLInputElement).value), 200, 2000);
         send(row);
       });
     let typed: { target: Element; n: number; timer?: ReturnType<typeof setTimeout> } | null = null;

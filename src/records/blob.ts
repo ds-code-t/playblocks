@@ -7,15 +7,30 @@ import { dirname, join, resolve } from 'node:path';
 import type { FullConfig, TestError, TestStep } from '@playwright/test/reporter';
 import { changeLast } from './zip.ts';
 
-/** What a row of the report tells, by its method: the parts a test's own words may stand in. */
+/** What a test, or a step of it, notes of itself. */
+export interface Note {
+  type?: string;
+  description?: string;
+}
+interface BlobAttachment {
+  name: string;
+  contentType: string;
+  base64?: string;
+}
+
+/**
+ * What a row of the report tells, by its method: the parts a test's own words may stand in. Below Playwright
+ * 1.52 what a test noted stands with the test, and what it attached with its result.
+ */
 export interface BlobRow {
   method: string;
   params?: {
     testId?: string;
     step?: TestStep;
-    result?: { errors?: TestError[]; annotations?: { description?: string }[] };
+    test?: { annotations?: Note[] };
+    result?: { errors?: TestError[]; annotations?: Note[]; attachments?: BlobAttachment[] };
     error?: TestError;
-    attachments?: { name: string; contentType: string; base64?: string }[];
+    attachments?: BlobAttachment[];
     /** What was printed, and whether as bytes. */
     data?: string;
     isBase64?: boolean;

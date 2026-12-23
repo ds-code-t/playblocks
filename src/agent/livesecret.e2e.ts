@@ -413,6 +413,59 @@ test('passwords typed one after the other into one field leave no part of one cu
   await sessions.stopAll();
 });
 
+test('a key that stands in boxes nobody typed in, and one the watch cuts between two words, are in no reply and in no file', async (t) => {
+  const words = 'Zebru qvilt 48 mqrbza';
+  const long = `${'word '.repeat(37)}${words} and more`;
+  const page = `<!doctype html><title>Key</title><p>Your key</p><div>${['LIC-TR4V', 'Q9ZK', '2MW7']
+    .map((part, i) => `<label>P${i + 1} <input value="${part}"></label>`)
+    .join('')}</div><label>Note <textarea id="note"></textarea></label>
+    <button id="long" onclick="said.className = 'on'">${'word '.repeat(9)}${words} and more</button><pre id="said">${'word '.repeat(9)}${words} and more</pre>`;
+  const server = createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(page));
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const cwd = tempDir(t, 'pb-boxes-');
+  writeFileSync(join(cwd, 'package.json'), '{}');
+  const sessions = new SessionManager(cwd);
+  t.after(() => sessions.stopAll());
+  const registry = new Registry().add(...ops);
+  const told: string[] = [];
+  const ask = async (op: string, input: Record<string, unknown> = {}, ok = true) => {
+    const env = await invoke(registry, op, input, { cwd, services: { sessions, registry } });
+    assert.equal(env.ok, ok, `${op}: ${JSON.stringify(env)}`);
+    told.push(`${op}: ${JSON.stringify(env)}`);
+  };
+  process.env.BOXED = 'tr4v-q9zk-2mw7';
+  process.env.PARTED = words;
+  await ask('session.start', { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` });
+  // Said once, so that they are known.
+  told.length = 0;
+  await ask('step', { sentence: 'log "{{secret:BOXED}} {{secret:PARTED}}"' });
+  await ask('step', { sentence: 'ensure the "P2" Textbox is "wrong"' }, false);
+  await ask('step', { sentence: 'save the "P1" Textbox value as "p", then log "{{p}}"' });
+  await ask('eval', { js: '[...document.querySelectorAll("input")].map((x) => x.value).join(" ")' });
+  await ask('ax.query', { role: 'textbox' });
+  await ask('step', { sentence: 'click the 1st Button' });
+  const live = sessions.get().page!;
+  await live.locator('#note').fill(long);
+  await live.locator('#note').press('Tab');
+  await live.waitForTimeout(500);
+  await ask('watch', { limit: 200 });
+  await ask('snap');
+  assert.ok(
+    told.at(-2)!.includes('"sub":"change"') && told.at(-2)!.includes('"sub":"mutation"'),
+    told.at(-2),
+  );
+  await sessions.stopAll();
+  const found = /TR4V|Q9ZK|2MW7|Zebru|qvilt|mqrbza/i;
+  assert.deepEqual(
+    [...told, ...filesLeft(cwd).map(([p, text]) => `${p}: ${text}`)].flatMap((text) => {
+      const at = text.search(found);
+      return at < 0 ? [] : [`${text.slice(0, 40)}: …${text.slice(Math.max(0, at - 120), at + 60)}…`];
+    }),
+    [],
+  );
+});
+
 const around = (text: string, what: string): string => {
   const at = text.indexOf(what);
   return text.slice(Math.max(0, at - 160), at + 60);

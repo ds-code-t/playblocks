@@ -82,6 +82,7 @@ export { asLines } from './lines.ts';
 export { type Params, type ParamSpec, validate } from './schema.ts';
 export {
   betweenWords,
+  cutBy,
   keptShort,
   masked,
   partSaid,

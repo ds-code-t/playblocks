@@ -1,8 +1,9 @@
 // A masked value that a page shows in pieces: `Sek<b>ret</b>-W9x` is one word to a person and three
 // texts to whoever reads the page, and no mask finds the value in any of them. So the texts are looked
 // at in a row, as they stand on the page, and each loses its part.
-import { MASK, type Masked, seenLetters } from './masking.ts';
+import { MASK, type Masked } from './masking.ts';
 import { maskedBeginnings, maskedValues } from './resolve.ts';
+import { seenLetters } from './written.ts';
 
 /**
  * The words of a text a secret is looked for by, three characters or more, where only their hashes are
@@ -72,34 +73,50 @@ const LEAST_TOGETHER = 4;
 /** The letters and digits of a text alone, their case aside: how boxes show a key, whatever signs part its groups. */
 const lettersIn = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
 
+/** What a field holds of a masked value. */
+interface Held {
+  value: string;
+  /** The field's own text from the first word of it to the last: a group of the value, or a letter. */
+  part: string;
+}
+
+/** The words of a text: letters and digits with nothing between them. */
+const WORDS = /[\p{L}\p{N}]+/gu;
+
 /**
  * Fields in a row that hold a masked value together, one for each group or letter of it (a licence key's
- * boxes, a code's), by their place in the row, each with that value. No mask finds it in any of them.
+ * boxes, a code's), by their place in the row, each with its part. No mask finds it in any of them. The
+ * first and the last may hold words of their own beside it (`LIC-TR4V`).
  */
 export function fieldsTogether(
   fields: readonly string[],
   only: readonly { value: string }[] = maskedValues(),
-): Map<number, string> {
-  const found = new Map<number, string>();
-  /** Where each field that holds something begins in what they hold in a row, and where it ends. */
+): Map<number, Held> {
+  const found = new Map<number, Held>();
+  const words = fields.flatMap((text, field) =>
+    Array.from(text.matchAll(WORDS), (m) => ({ field, from: m.index, to: m.index + m[0].length })),
+  );
+  /** Which word begins, and which one ends, at a place in what they hold in a row. */
   const starts = new Map<number, number>();
   const ends = new Map<number, number>();
   let row = '';
-  fields.forEach((text, i) => {
-    const letters = lettersIn(text);
-    if (!letters) return;
+  words.forEach(({ field, from, to }, i) => {
     starts.set(row.length, i);
-    row += letters;
+    row += fields[field].slice(from, to).toLowerCase();
     ends.set(row.length, i);
   });
-  if (starts.size < 2) return found;
+  if (words[0]?.field === words.at(-1)?.field) return found;
   for (const { value } of only) {
     const sought = lettersIn(value);
     if (sought.length < LEAST_TOGETHER) continue;
     for (let at = row.indexOf(sought); at >= 0; at = row.indexOf(sought, at + 1)) {
       const [first, last] = [starts.get(at), ends.get(at + sought.length)];
-      if (first === undefined || last === undefined || first === last) continue;
-      for (let i = first; i <= last; i++) found.set(i, value);
+      if (first === undefined || last === undefined || words[first].field === words[last].field) continue;
+      for (let i = words[first].field; i <= words[last].field; i++) {
+        const mine = words.slice(first, last + 1).filter((w) => w.field === i);
+        const part = mine.length ? fields[i].slice(mine[0].from, mine.at(-1)!.to) : '';
+        found.set(i, { value, part });
+      }
     }
   }
   return found;

@@ -42,15 +42,25 @@ export const betweenWords = (text: string, n: number, longest = n): string => {
 export const keptShort = (text: string, most: number): string =>
   text.length > most && masked(text) === text ? betweenWords(text, most, 2000) : text;
 
+/**
+ * How a text cut by `betweenWords` says that it goes on: `…` after it, by which a mask knows that a secret
+ * may begin in front of it. It is handed the cut, since both run in a page too.
+ */
+export const cutBy =
+  (cut: (text: string, n: number, longest?: number) => string) =>
+  (text: string, n: number, longest = n): string => {
+    const said = cut(text, n, longest);
+    return said === text.trim() || said.endsWith('…') ? said : `${said}…`;
+  };
+const cutShort = cutBy(betweenWords);
+
 /** The longest first word a message says whole: an address is, a picture written as text is not. */
 const LONGEST_WORD = 300;
 
 /** A text as a message says it: its secrets masked, and at most about `most` letters of it, `…` after what is cut. */
 export function toldShort(text: string, most: number): string {
   const all = masked(text);
-  if (all.length <= most) return all;
-  const said = betweenWords(all, most, Math.max(most, LONGEST_WORD));
-  return said === all.trim() || said.endsWith('…') ? said : `${said}…`;
+  return all.length <= most ? all : cutShort(all, most, Math.max(most, LONGEST_WORD));
 }
 
 /** A value as a message says it: a text in quotes, anything else as JSON, told short. */

@@ -1,20 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { oneSpaced, WORD } from '../template/index.ts';
 import { maskedJson, maskedRecord } from './masked.ts';
-import { beginningsOf, hashSecret, RUN_KEY, sumOf, ToldSecrets } from './told.ts';
+import { beginningsOf, RUN_KEY, toldOf, ToldSecrets, wordsOf } from './told.ts';
 
-/** Secrets as a worker tells of them, each word of one of several too: none of their letters. */
+/** Secrets as a worker tells of them, each word of one too: none of their letters. */
 const told = (...values: string[]): ToldSecrets => {
   const t = new ToldSecrets();
-  const words = values.flatMap((v) => (/\s/.test(v) ? (v.match(WORD) ?? []) : []));
-  const spaced = values.filter((v) => /\s/.test(v)).map(oneSpaced);
-  t.add({
-    hashes: [...values, ...words, ...spaced].map(hashSecret),
-    sums: values.map(sumOf),
-    spaced: spaced.map(sumOf),
-    beginnings: values.flatMap(beginningsOf),
-  });
+  t.add({ ...toldOf(values, values.flatMap(wordsOf)), beginnings: values.flatMap(beginningsOf) });
   return t;
 };
 
@@ -71,6 +63,10 @@ test('a text is masked by what is told of secrets: whole, in an address, by a wo
     // In a text with colours, as a check of the runner's own compares two: they go where one parts its letters.
     ['\u001b[32m+ 4929 zebra 5528\u001b[39m', '\u001b[32m+ ******\u001b[39m'],
     ['\u001b[32mze\u001b[7mbra\u001b[27m\u001b[39m', '******'],
+    [
+      '\u001b[31m+ pre4929 zebra\u001b[39m\n\u001b[31m+ 5528end\u001b[39m\n\u001b[32m- x\u001b[39m',
+      '+ pre******end\n- x',
+    ],
     // Without its number in front, in a locator that Playwright suggests.
     ["1) <p>…</p> aka getByText('zebra 5528')", "1) <p>…</p> aka getByText('******')"],
     ['Kv7-abc-q…', 'Kv7-abc-q…'],
@@ -81,8 +77,43 @@ test('a text is masked by what is told of secrets: whole, in an address, by a wo
   assert.equal(beginningsOf('a value of twenty-odd letters').length, 4);
 });
 
+test('a text is masked by what is told of secrets however a file writes one, and what stands round it stays as it is', () => {
+  const secrets = told(
+    '4929 zebra 5528',
+    'Fjord&Vex',
+    "Mjol'rit",
+    'Grz"olfin',
+    'dom\\kestrel',
+    'at%41\\x9',
+    '&lt;',
+  );
+  const attr = (s: string) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+  const json = JSON.stringify({ a: 'Grz"olfin' });
+  for (const [text, want] of [
+    // A form's address, its words by themselves too, and one that Playwright cut.
+    ['/find?q=4929+zebra+5528&n=a+b%2Fc', '/find?q=******&n=a+b%2Fc'],
+    ['/in?to=%2Ffind%3Fq%3D4929%2Bzebra%2B5528%26n', '/in?to=%2Ffind%3Fq%3D******%26n'],
+    ['/find?q=for+zebra+1 /find?q=for%20zebra%201', '/find?q=for+******+1 /find?q=for%20******%201'],
+    [
+      `waiting for request "https://a.test/${'x'.repeat(20)}?q=4929+zeb\u2026"`,
+      `waiting for request "https://a.test/${'x'.repeat(20)}?q=******\u2026"`,
+    ],
+    // Markup, a locator in quotes, JSON in JSON and in an attribute.
+    ['<b title="Fjord&amp;Vex &amp; Co">Fjord&#38;Vex</b>', '<b title="****** &amp; Co">******</b>'],
+    ["getByText('to Mjol\\'rit').nth(1)", "getByText('to ******').nth(1)"],
+    [`- text: ${JSON.stringify(json)}`, '- text: "{\\"a\\":\\"******\\"}"'],
+    [`<i data-props="${attr(json)}">`, `<i data-props="${attr('{"a":"******"}')}">`],
+    [encodeURIComponent(json), '%7B%22a%22%3A%22******%22%7D'],
+    // What one goes on as past a written sign, by itself.
+    ["getByText('Mjol\\'x')", "getByText('******\\'x')"],
+    ['"C:\\\\dom\\\\kestrel\\\\at%41\\\\x9"', '"C:\\\\******\\\\******"'],
+    ['x &lt; y < z', 'x ****** y < z'],
+  ])
+    assert.equal(secrets.maskIn(text), want);
+});
+
 test('a text is masked in a time that goes by its length, one of one long word too', () => {
-  const secrets = told('Kv7-abc-qZ', 'hunter2');
+  const secrets = told('Kv7-abc-qZ', 'hunter2', 'two words & more');
   const mask = (text: string) => secrets.maskIn(text);
   const N = 300_000;
   const words: Record<string, string> = {
@@ -92,6 +123,9 @@ test('a text is masked in a time that goes by its length, one of one long word t
     'a token': 'eyJhbGciOiJIUzI1NiIs'.repeat(N / 20),
     'a path': 'a/b.c-d/'.repeat(N / 8),
     'an address': '%C3%A9'.repeat(N / 6),
+    "a form's address": 'a+b%2520'.repeat(N / 8),
+    markup: '&amp;quot;'.repeat(N / 10),
+    'quotes in quotes': '\\\\\\"'.repeat(N / 4),
     'a stray sign': 'a%b'.repeat(N / 3),
     'a sign in front of a token': `50% ${'eyJhbGciOiJIUzI1NiIs'.repeat(N / 20)}`,
     'texts cut short': '…</p>'.repeat(N / 5),
@@ -151,6 +185,37 @@ test('a record loses a secret of a few digits in its words, and keeps what it na
       attrs: { by: { '******': { 'of ******': 3 } } },
       counts: { 'pin ******': 4, 'pin ****** 2': 5, 'at 20261222-060833-608f': 6 },
     },
+  );
+  // Each part of a record that holds a value of the test's has names of the test's.
+  for (const part of 'value before after original record attrs params query headers body rows'.split(' '))
+    assert.deepEqual(maskedRecord({ [part]: [{ steps: 1 }], kept: { steps: 1 } }, steps), {
+      [part]: [{ '******': 1 }],
+      kept: { steps: 1 },
+    });
+  // Its own words that it is told apart by stay as its names do; those of a value do not.
+  const words = (text: string) => text.replace(/\b(?:passed|save)\b/g, '******');
+  assert.deepEqual(
+    maskedRecord(
+      {
+        status: 'passed',
+        events: [{ type: 'save', key: 'save', value: { status: 'passed', type: 'save' } }],
+      },
+      words,
+    ),
+    {
+      status: 'passed',
+      events: [{ type: 'save', key: '******', value: { status: '******', type: '******' } }],
+    },
+  );
+  // What an app calls as PlayBlocks calls a hash is a secret where it is one as a whole.
+  const hash = '0a1b2c3d4e5f6071';
+  const known = (text: string) => text.replaceAll(hash, '******').replaceAll('608', '******');
+  assert.deepEqual(maskedRecord({ body: { sig: hash, hash: '608add9beaa1' } }, known), {
+    body: { sig: '******', hash: '608add9beaa1' },
+  });
+  assert.equal(
+    maskedJson(`{"sig":"${hash}","img":"608add9beaa1"}`, known),
+    '{"sig":"******","img":"608add9beaa1"}',
   );
   // A secret that is written like a pointer is a secret.
   const like = (text: string) => text.replaceAll('n1234567', '******').replaceAll('608add9beaa1', '******');

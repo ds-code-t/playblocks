@@ -242,7 +242,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `records.list` | List run records, newest first | `npx playblocks records.list --launch l7` |
 | `records.open` | Show one record, with its diagnosis (diagnosis.md and the failure recording) when it failed; --perf reads the performance trace; --html writes a report | `npx playblocks records.open <id>` |
 | `records.pin` | Pin a launch so pruning old records never removes it (--off unpins it) | `npx playblocks records.pin <launch>` |
-| `records.rerun` | Rerun the test of a record at its commit with its uncommitted changes | `npx playblocks records.rerun <id>` |
+| `records.rerun` | Rerun the test of a record at its commit with its uncommitted changes (not where those hold a secret, which is kept masked) | `npx playblocks records.rerun <id>` |
 | `records.rerun-cleanup` | Remove a worktree kept by records rerun --keep (its node_modules link first, never the link target) | `npx playblocks records.rerun-cleanup <path>` |
 | `report.coverage` | Make a PlayBlocks coverage report (the agents' guide, coverage-report): the structured part from the profile builder's catalog maps, every app word scrubbed into placeholders; refused while it holds a URL, host, e-mail, address, long number, a deny-list name (--deny, or coverage-deny.txt) or page text. Writes coverage-report/coverage-report.yaml and notes.md for the person to read and post by hand; uploads nothing | `npx playblocks report.coverage [profiles]` |
 | `reserved.list` | The reserved objects: PlayBlocks' own ($INITIATOR, $BROWSERS, $BROWSER, $APPS, $APP) and the project's (defineConstant, defineLive), found by reading its code without running it | `npx playblocks reserved.list` |

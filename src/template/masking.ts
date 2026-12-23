@@ -10,6 +10,7 @@
 // shows its first letters, and no mask of the whole finds those. Nor does it where Playwright cut a text
 // inside a value before anybody masked it (`maskCut`): there alone any beginning is masked. A text that
 // PlayBlocks cut before anyone knew the value ends between two words of it: so many of its words are masked.
+import { letter, seenLetters, UNSEEN_WRITTEN, WHITE } from './written.ts';
 
 /** What stands in place of a masked value. */
 export const MASK = '******';
@@ -58,60 +59,8 @@ export function askedOnce(ask: (text: string) => string): (text: string) => stri
   };
 }
 
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-
-/** What markup and YAML write for a letter, as patterns, the longer first. */
-const NAMED: Record<string, string[]> = {
-  '&': ['&amp;', '&#38;'],
-  '<': ['&lt;', '&#60;'],
-  '>': ['&gt;', '&#62;'],
-  '"': ['&quot;', '&#34;', '\\\\{3}"'],
-  "'": ['&#39;', '&#x27;', '&apos;', "''", "\\\\'"],
-  '/': ['\\\\\\/'],
-  '\\': ['\\\\{4}'],
-};
-
-/** A byte or a code unit in hex, whatever its case. */
-const hex = (n: number, digits: number) =>
-  n
-    .toString(16)
-    .padStart(digits, '0')
-    .replace(/[a-f]/g, (c) => `[${c}${c.toUpperCase()}]`);
-
-/** White space of any kind, as it is and as each file writes it, and the signs Playwright writes for a line break and a tab. */
-const WHITE =
-  '(?:[\\s\\u21b5\\u21c6]|\\+|\\\\{1,4}[nrtfv]|%(?:20|0[9aAdD]|[cC]2%[aA]0)|&nbsp;|&#(?:32|160|9|10|13|x(?:20|[aA]0|0?[9aAdD]));|\\\\u00(?:20|0[9aAdD]|[aA]0))';
-/** However much of it. */
+/** However much white space of any kind. */
 const SPACE = `${WHITE}+`;
-
-/** One letter as a pattern: as it is, and as JSON, markup, YAML and an address write it. */
-function letter(c: string): string {
-  if (/[\w-]/.test(c)) return c;
-  const units = Array.from({ length: c.length }, (_, i) => `\\\\u${hex(c.charCodeAt(i), 4)}`).join('');
-  const bytes = [...Buffer.from(c, 'utf8')].map((b) => `%${hex(b, 2)}`).join('');
-  const json = JSON.stringify(c).slice(1, -1);
-  const ways = [...(NAMED[c] ?? []), units, bytes, ...(json === c ? [] : [escapeRe(json)]), escapeRe(c)];
-  return `(?:${ways.join('|')})`;
-}
-
-/** What a page writes between two letters and nobody sees: a soft hyphen, spaces and joiners of no width. */
-const UNSEEN = '\u00ad\u200b\u200c\u200d\u2060\ufeff';
-const UNSEEN_CHAR = new RegExp(`[${UNSEEN}]`, 'g');
-/** The same, as each file writes it. */
-const UNSEEN_WRITTEN = `(?:${[...UNSEEN].map((c) => letter(c)).join('|')}|&(?:shy|ZeroWidthSpace|zwnj|zwj|NoBreak|#(?:173|820[345]|8288|65279|[xX](?:[aA][dD]|200[bBcCdD]|2060|[fF][eE][fF]{2})));)`;
-
-/** A text without what nobody sees in it, and where each of its letters stood; itself where there is none. */
-export function seenLetters(text: string): { text: string; at?: number[] } {
-  if (text.search(UNSEEN_CHAR) < 0) return { text };
-  const at: number[] = [];
-  let seen = '';
-  for (let i = 0; i < text.length; i++)
-    if (!UNSEEN.includes(text[i])) {
-      seen += text[i];
-      at.push(i);
-    }
-  return { text: seen, at };
-}
 
 const lettersMade = new Map<string, string[]>();
 /** A value's letters as patterns, made once: a run of white space is one, the rest of it, and what nobody sees, is nothing. */
@@ -127,15 +76,13 @@ function lettersOf(value: string): string[] {
   return made;
 }
 
-const patterns = new Map<string, RegExp>();
-/** A pattern made once; the memory stays small whatever a run masks. */
+const patterns = new Map<string, Map<string, RegExp>>();
+/** A pattern made once, by its flags and its source as one text, which is long; the memory stays small whatever a run masks. */
 function pattern(source: string, flags: string): RegExp {
-  const key = `${flags} ${source}`;
-  let re = patterns.get(key);
-  if (!re) {
-    if (patterns.size > 1000) patterns.clear();
-    patterns.set(key, (re = new RegExp(source, flags)));
-  }
+  let made = patterns.get(flags);
+  if (!made || made.size > 500) patterns.set(flags, (made = new Map()));
+  let re = made.get(source);
+  if (!re) made.set(source, (re = new RegExp(source, flags)));
   re.lastIndex = 0;
   return re;
 }
@@ -152,6 +99,7 @@ export interface Masked {
 /** What may stand between two letters: a tag, in markup, and what nobody sees. */
 const TAG = '<[^<>]*>';
 const BETWEEN = `(?:${TAG}|${UNSEEN_WRITTEN})`;
+const BETWEEN_OR_WHITE = `(?:${BETWEEN}|${WHITE})`;
 
 /**
  * The longest stretch of a value that every way of writing leaves as it is: a text without it does not
@@ -169,14 +117,24 @@ const IN_ONE = 500;
 /** White space with tags in it: cells that each stand on a line of their own, and their words too. */
 const PARTED_SPACE = `${WHITE}(?:${WHITE}|${BETWEEN})*`;
 
-/** Letters one after the other as one pattern, `parted` by tags and by what nobody sees. */
-const inTurn = (letters: string[], parted: boolean) => {
-  const some = letters.filter(Boolean);
-  if (!parted) return some.join('');
-  return some
-    .map((l, i) => (l === SPACE ? PARTED_SPACE : i + 1 < some.length ? `${l}${BETWEEN}*` : l))
-    .join('');
-};
+const turns = new WeakMap<string[], Map<number, string>>();
+/** So many of a value's letters one after the other as one pattern, `parted` by tags and by what nobody sees, made once. */
+function inTurn(letters: string[], parted: boolean, many = letters.length): string {
+  const made = turns.get(letters) ?? new Map<number, string>();
+  turns.set(letters, made);
+  const key = parted ? -many : many;
+  let source = made.get(key);
+  if (source === undefined) {
+    const some = letters.slice(0, many).filter(Boolean);
+    source = (
+      parted
+        ? some.map((l, i) => (l === SPACE ? PARTED_SPACE : i + 1 < some.length ? `${l}${BETWEEN}*` : l))
+        : some
+    ).join('');
+    made.set(key, source);
+  }
+  return source;
+}
 
 /** The letters of a value that stand in a text from `at` on: how many, where they end, and the tags between. */
 function run(
@@ -200,7 +158,7 @@ function run(
         break;
       }
       // White space may go on past a tag.
-      const between = pattern(white ? `(?:${BETWEEN}|${WHITE})` : BETWEEN, 'y');
+      const between = pattern(white ? BETWEEN_OR_WHITE : BETWEEN, 'y');
       between.lastIndex = from;
       const m = got.many ? between.exec(text) : null;
       if (!m) return got;
@@ -261,10 +219,10 @@ function maskFrom(
   shown: string | null,
   leaves?: (at: number, end: number) => boolean,
 ): string {
-  const head = letters.slice(0, Math.min(least, IN_ONE));
+  const head = Math.min(least, IN_ONE);
   const flags = anyCase ? 'gi' : 'g';
-  const parted = shown !== null && pattern(inTurn(head, false), flags).test(shown);
-  const start = pattern(inTurn(head, parted), flags);
+  const parted = shown !== null && pattern(inTurn(letters, false, head), flags).test(shown);
+  const start = pattern(inTurn(letters, parted, head), flags);
   let out = '';
   let from = 0;
   for (let m = start.exec(text); m; m = start.exec(text)) {
@@ -343,7 +301,7 @@ export function maskAll(
 export const LEAST_CUT = 3;
 
 /** A text with any white space in it as one space, the signs Playwright writes for a line break and a tab too. */
-export const oneSpaced = (text: string): string => text.replace(/[\s\u21b5\u21c6]+/g, ' ');
+const oneSpaced = (text: string): string => text.replace(/[\s\u21b5\u21c6]+/g, ' ');
 
 /**
  * Letters as how a secret begins is compared: any white space as one space, and a sign without the `\`
@@ -478,6 +436,8 @@ export function beginningOf(values: readonly Masked[]): Begins {
 
 /** An address up to where it was cut, as it was before it was written into one: a sign cut in two is none. */
 const asAddressed = (text: string): string => begunAs(decoded(text.replace(/%[\da-f]?$/i, '')));
+/** The same of a form's, which writes a space as `+`. */
+const asForm = (text: string): string => asAddressed(text.replaceAll('+', ' '));
 
 /** From where on the letters up to a cut are how a secret begins, read as `plain` reads them. */
 function begunIn(text: string, begins: Begins, plain: (text: string) => string): number | undefined {
@@ -521,7 +481,9 @@ export function maskCut(text: string, begins: Begins): string {
       continue;
     }
     const i =
-      begunIn(cut, begins, begunAs) ?? (cut.includes('%') ? begunIn(cut, begins, asAddressed) : undefined);
+      begunIn(cut, begins, begunAs) ??
+      (cut.includes('%') ? begunIn(cut, begins, asAddressed) : undefined) ??
+      (cut.includes('+') ? begunIn(cut, begins, asForm) : undefined);
     if (i !== undefined) mask(start + i, at);
   }
   return done ? out + text.slice(done) : text;

@@ -1,0 +1,175 @@
+// How the files of a run write a letter of a value, and how a text is read back as it was before one of
+// them wrote it. JSON writes a quote as `\"`, markup an `&` as `&amp;`, an address a space as `%20` or, a
+// form's, as `+`; and one stands in another (JSON in an attribute: `\&quot;`, in an address: `%5C%22`).
+// The test's own mask knows its values and looks for each letter in every writing (`letter`). The reporter
+// knows only their hashes, so it reads the text back (`readings`) and looks for them there.
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+
+/** What markup calls a letter; it writes any other by its number. */
+const NAMES: Record<string, string> = {
+  '&': 'amp',
+  '<': 'lt',
+  '>': 'gt',
+  '"': 'quot',
+  "'": 'apos',
+  '\u00a0': 'nbsp',
+  '\u00ad': 'shy',
+  '\u200b': 'ZeroWidthSpace',
+  '\u200c': 'zwnj',
+  '\u200d': 'zwj',
+  '\u2060': 'NoBreak',
+};
+const NAMED = new Map(Object.entries(NAMES).map(([c, name]) => [name, c]));
+
+/** A number in hex as a pattern, whatever its case. */
+const hex = (n: number, digits: number) =>
+  n
+    .toString(16)
+    .padStart(digits, '0')
+    .replace(/[a-f]/g, (c) => `[${c}${c.toUpperCase()}]`);
+
+/** A sign as it is, and as an address writes it, an address in another too. */
+const sign = (c: string) => `(?:\\${c}|%(?:25)*${hex(c.charCodeAt(0), 2)})`;
+/** The backslash of a text in quotes. */
+const SLASH = sign('\\');
+const [HASH, END] = [sign('#'), sign(';')];
+/** What markup puts in front of a letter's name, markup in markup too. */
+const AMP = `${sign('&')}(?:(?:amp|${HASH}(?:38|[xX]26))${END})*`;
+/** A letter as markup writes it: by one of its names, or by its number. */
+const entity = (names: string, numbers: string) =>
+  `${AMP}(?:${names && `${names}|`}${HASH}(?:${numbers}))${END}`;
+
+/** What markup, JSON and an address write for any of these letters, and each as it is. */
+function written(letters: string[]): string {
+  const code = (c: string) => c.codePointAt(0)!;
+  const units = letters.map((c) => Array.from({ length: c.length }, (_, i) => hex(c.charCodeAt(i), 4)));
+  return [
+    entity(
+      letters.flatMap((c) => NAMES[c] ?? []).join('|'),
+      letters.map((c) => `0*${code(c)}|[xX]0*${hex(code(c), 1)}`).join('|'),
+    ),
+    `${SLASH}{1,2}u(?:${units.map((of) => of.join(`${SLASH}{1,2}u`)).join('|')})`,
+    ...letters.map((c) => [...Buffer.from(c, 'utf8')].map((b) => `%(?:25)*${hex(b, 2)}`).join('')),
+    ...letters.map(escapeRe),
+  ].join('|');
+}
+
+/** One letter as a pattern: as it is, and as JSON, a text in quotes, markup, YAML and an address write it, one in another too. */
+export function letter(c: string): string {
+  if (/[\w-]/.test(c)) return c;
+  const ways = written([c]);
+  if (c === '\\') return `(?:${SLASH}{4}|${SLASH}{2}|${SLASH}|${ways})`;
+  if (c === '"') return `(?:${SLASH}{0,3}(?:${ways}))`;
+  if (c === "'") return `(?:''|${SLASH}{0,3}(?:${ways}))`;
+  return c === '/' ? `(?:${SLASH}?(?:${ways}))` : `(?:${ways})`;
+}
+
+/**
+ * White space of any kind, as it is and as each file writes it, the signs Playwright writes for a line
+ * break and a tab, and how a line begins where two texts are compared (`-`; the `+` is a form's too).
+ */
+export const WHITE = `(?:\\n-(?=\\s)|[\\s\\u21b5\\u21c6]|\\+|${SLASH}{1,4}[nrtfv]|%(?:25)*(?:20|2[bB]|0[9aAdD]|[cC]2%(?:25)*[aA]0)|${entity('nbsp', '32|160|9|10|13|[xX](?:20|[aA]0|0?[9aAdD])')}|${SLASH}{1,2}u00(?:20|0[9aAdD]|[aA]0))`;
+
+/** What a page writes between two letters and nobody sees: a soft hyphen, spaces and joiners of no width. */
+const UNSEEN = '\u00ad\u200b\u200c\u200d\u2060\ufeff';
+const UNSEEN_CHAR = new RegExp(`[${UNSEEN}]`, 'g');
+/** The same, as each file writes it. */
+export const UNSEEN_WRITTEN = `(?:${written([...UNSEEN])})`;
+
+/** A text without what nobody sees in it, and where each of its letters stood; itself where there is none. */
+export function seenLetters(text: string): { text: string; at?: number[] } {
+  if (text.search(UNSEEN_CHAR) < 0) return { text };
+  const at: number[] = [];
+  let seen = '';
+  for (let i = 0; i < text.length; i++)
+    if (!UNSEEN.includes(text[i])) {
+      seen += text[i];
+      at.push(i);
+    }
+  return { text: seen, at };
+}
+
+/** A text read back, and where each of its letters stands in the text as it is written, its end last; none: as it is. */
+export interface ReadBack {
+  text: string;
+  at?: Int32Array;
+}
+
+/** A text with each `written` part of it read `as` something no longer, or nothing where none is read otherwise. */
+function readAs(from: ReadBack, written: RegExp, as: (part: string) => string): ReadBack | undefined {
+  const { text } = from;
+  let at: Int32Array | undefined;
+  let said = '';
+  let end = 0;
+  const take = (to: number) => {
+    for (let i = end, n = said.length; i < to; i++) at![n++] = i;
+    said += text.slice(end, to);
+  };
+  for (const m of text.matchAll(written)) {
+    const read = as(m[0]);
+    if (read === m[0]) continue;
+    at ??= new Int32Array(text.length + 1);
+    take(m.index);
+    at.fill(m.index, said.length, said.length + read.length);
+    said += read;
+    end = m.index + m[0].length;
+  }
+  if (!at) return undefined;
+  take(text.length);
+  at[said.length] = text.length;
+  at = at.subarray(0, said.length + 1);
+  return { text: said, at: from.at ? at.map((i) => from.at![i]) : at };
+}
+
+/** What an address, markup and a text in quotes write for a letter. */
+const WRITTEN =
+  /%[0-7][\da-f]|%[cd][\da-f]%[89ab][\da-f]|%e[\da-f](?:%[89ab][\da-f]){2}|%f[0-7](?:%[89ab][\da-f]){3}|&(?:#\d{1,7}|#x[\da-f]{1,6}|[a-z]{2,14});|\\(?:u[\da-f]{4}|[nrtfv]|[^\w\s])|''/gi;
+const BREAKS: Record<string, string> = { n: '\n', r: '\r', t: '\t', f: '\f', v: '\v' };
+
+/** The letter a part of a text stands for; the part itself where it stands for none. */
+function letterOf(part: string): string {
+  if (part.startsWith('%')) {
+    try {
+      return decodeURIComponent(part);
+    } catch {
+      return part;
+    }
+  }
+  if (part.startsWith('&')) {
+    const [, x, n] = /^&#(x?)(\w+);$/i.exec(part) ?? [];
+    if (n === undefined) return NAMED.get(part.slice(1, -1)) ?? part;
+    const code = Number.parseInt(n, x ? 16 : 10);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : part;
+  }
+  const c = part[1];
+  if (part.length > 2) return String.fromCharCode(Number.parseInt(part.slice(2), 16));
+  return BREAKS[c] ?? (/\w/.test(c) ? part : c);
+}
+
+/** How deep one writing is read in another: JSON in JSON in an attribute, in quotes, is four. */
+const DEEPEST = 5;
+
+/**
+ * A text as it was before it was written into an address, into markup or into quotes, and before that
+ * into another of these, as long as something in it is written so. A value that looks written itself
+ * (`50%41`) is read on too: it is looked for as the last of its own readings as well (`readThrough`).
+ */
+export function* readings(text: string): Generator<ReadBack> {
+  let said: ReadBack | undefined = { text };
+  for (let depth = 0; depth < DEEPEST; depth++) {
+    said = readAs(said, WRITTEN, letterOf);
+    if (!said) return;
+    yield said;
+  }
+}
+
+/** A value as it is where nothing in it can be read back any more; a `\\` at its end would go with the sign after it. */
+export const readThrough = (value: string): string =>
+  ([...readings(value)].at(-1)?.text ?? value).replace(/\\+$/, '');
+
+/** Any white space, a form's `+` and how a line begins where two texts are compared. */
+const SPACED = /(?:\n-(?=\s)|[\s\u21b5\u21c6+])+/g;
+
+/** A text with one space for all that parts its words, a form's `+` too: so a value of several words is looked for. */
+export const spacesAsOne = (said: ReadBack): ReadBack => readAs(said, SPACED, () => ' ') ?? said;

@@ -30,7 +30,7 @@ import {
   WHOLE_ATTRIBUTE,
 } from '../driver/index.ts';
 import { keptSessions, own } from '../own/index.ts';
-import { betweenWords } from '../registry/index.ts';
+import { betweenWords, cutBy } from '../registry/index.ts';
 import {
   ATTR,
   DROPPED_ATTRIBUTE,
@@ -151,7 +151,7 @@ const sourceOf = (parts: FeedParts): string => {
     },
     parts,
   };
-  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, ${betweenWords.toString()}, (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}, ${clipsAll.toString()}, (styles) => (${inInk.toString()})(styles, ${THRESHOLDS.opacity}, ${strengthOf.toString()})))`;
+  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, (${cutBy.toString()})(${betweenWords.toString()}), (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}, ${clipsAll.toString()}, (styles) => (${inInk.toString()})(styles, ${THRESHOLDS.opacity}, ${strengthOf.toString()})))`;
 };
 const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.${call}(${arg})`;
 /**

@@ -182,6 +182,14 @@ test('a field of the page that says the letters of a typed secret holds it', asy
   assert.equal(maskText('Linnets, size 83, LINNET 83 (new)'), 'Linnets, size 83, ****** (new)');
 });
 
+test('a group of a secret that boxes in a row hold is that secret, though nobody typed it', () => {
+  addSecret('hj6m-x2pt-8vde');
+  fieldsHold(() => ['Ada', 'HJ6M', 'X2PT']);
+  assert.equal(maskText('HJ6M then X2PT'), 'HJ6M then X2PT', 'not all of it');
+  fieldsHold(() => ['Ada', 'LIC-HJ6M', 'X2PT', '8VDE', '12']);
+  assert.equal(maskText('Ada: LIC-HJ6M, X2PT, 8VDE, 12'), 'Ada: LIC-******, ******, ******, 12');
+});
+
 test('a long secret that a page says again in groups is it in an address too, as that writes a space', async () => {
   addSecret('tr4vq9zk2mw7');
   await typed('tr4vq9zk2mw7', async () => undefined);
@@ -208,6 +216,14 @@ test('what stands in a row on a page with a group of a long secret in each is th
     () => [['Open', ' WD7K ', 'Q3XP', '', '9RB2', 'Drop']],
   );
   assert.equal(maskText(said), '******, ****** and ****** or ******Q');
+  // Of a text that holds a group beside words of its own the group alone is masked.
+  addSecret('mz4ptk6wrc8d');
+  await typed('mz4ptk6wrc8d', async () => undefined);
+  pageSays(
+    () => '',
+    () => [['cut MZ4P', 'TK6W', 'RC8D']],
+  );
+  assert.equal(maskText('cut MZ4P'), 'cut ******');
   assert.equal(maskText('Open or Drop'), 'Open or Drop');
 });
 

@@ -34,13 +34,11 @@ import {
   onResolve,
   onSecret,
   onTemplateNote,
-  oneSpaced,
   withoutTyped,
-  WORD,
 } from '../template/index.ts';
 import { liveTargetNow, sendLive } from './live.ts';
 import { toldRecord } from './masked.ts';
-import { beginningsOf, hashSecret, RUN_KEY, sumOf, type ToldValues } from './told.ts';
+import { beginningsOf, hashSecret, RUN_KEY, toldOf, type ToldValues, wordsOf } from './told.ts';
 
 export type ErrorScope = 'universal' | 'environmental' | 'entity';
 
@@ -227,23 +225,6 @@ onSkip((e) => {
 
 // Secrets resolved in this worker are reported as hashes so the reporter can mask them.
 onSecret((values) => onSecretValues(values));
-
-/** A value and each of its words of 3 or more characters, as it is and as JSON and YAML write it. */
-const wordsOf = (value: string): string[] => [
-  value,
-  ...[value, JSON.stringify(value).slice(1, -1)].flatMap((v) => v.match(WORD) ?? []),
-];
-
-/** Values as the reporter is told of them: it finds each word by itself, and each value wherever it stands, as JSON writes it too. */
-const toldOf = (told: string[], words = told): ToldValues => {
-  const values = [...new Set(told.flatMap((v) => [v, JSON.stringify(v).slice(1, -1)]))];
-  const spaced = values.filter((v) => /\s/.test(v)).map(oneSpaced);
-  return {
-    hashes: [...new Set([...values, ...words, ...spaced])].map(hashSecret),
-    sums: values.map(sumOf),
-    ...(spaced.length ? { spaced: spaced.map(sumOf) } : {}),
-  };
-};
 
 /** Report values as secrets: each whole, and each of its words. */
 export function onSecretValues(values: string[]): void {

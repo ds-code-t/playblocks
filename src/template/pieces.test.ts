@@ -41,9 +41,16 @@ test('fields that hold a value together are known by what they hold in a row, an
   assert.deepEqual(at(...'tr4vq9zk2mw7').length, 12, 'a letter in each');
   assert.deepEqual(at('tr4v-', '', 'q9zk-2mw7'), [0, 1, 2], 'an empty one between two');
   assert.deepEqual(at('tr4vq9zk2mw7', 'Ada'), [], 'one that holds it whole is masked as any text');
-  assert.deepEqual(at('xtr4v', 'q9zk', '2mw7'), [], 'more than the value');
+  assert.deepEqual(at('xtr4v', 'q9zk', '2mw7'), [], 'more than the value where it begins');
+  assert.deepEqual(at('tr4v', 'q9zk', '2mw7x'), [], 'more than the value where it ends');
   assert.deepEqual(at('tr4v', 'q9zk'), [], 'less than the value');
+  assert.deepEqual(at('Ada', 'LIC-TR4V', 'Q9ZK', '2MW7 (new)'), [1, 2, 3], 'words of their own beside it');
+  assert.deepEqual(at('tr4v', '3', 'q9zk', '2mw7'), [], 'something else between two');
   assert.deepEqual([...fieldsTogether(['4', '1'], [{ value: '41' }])], [], 'too few letters to tell');
+  assert.deepEqual(
+    [...fieldsTogether(['LIC-TR4V', '', 'q9zk/2', 'MW7.'], key).values()].map(({ part }) => part),
+    ['TR4V', '', 'q9zk/2', 'MW7'],
+  );
   addSecret('48-21');
   assert.equal(withoutTogether('Code 4 8 2 1 Pay 4 8'), 'Code ****** Pay 4 8');
   assert.equal(withoutTogether('Code 48 Pay 21'), 'Code 48 Pay 21');

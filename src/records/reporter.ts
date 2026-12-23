@@ -32,7 +32,7 @@ import type {
 import { isOwnCode, stepRefs, tellsTitles } from '../data/index.ts';
 import { MASK, maskBeginnings, maskDeep, maskedValues, maskText, WORD } from '../template/index.ts';
 import { type ErrorScope, eventsFile, type StampedEvent, shortHash, stepId } from './events.ts';
-import { type BlobRow, blobReports, maskBlob } from './blob.ts';
+import { type BlobRow, blobReports, maskBlob, type Note } from './blob.ts';
 import { gitInfo } from './git.ts';
 import type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
 import { addRun, type Library, openLibrary, snapshotLaunch } from './library.ts';
@@ -60,6 +60,9 @@ export interface ReporterOptions {
    */
   library?: boolean;
 }
+
+/** What the runner itself notes of a test, by which its reports know it. */
+const RUNNERS_NOTE = /^(?:skip|fixme|fail|slow)$/;
 
 /** One grey dot, in the place of a picture that may show a masked value. */
 const GREY = encodePng({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
@@ -180,7 +183,7 @@ export default class PlayBlocksReporter implements Reporter {
   /** Whether a report that is told of each attached file as it comes reads it only as the run ends. */
   #toldPaths = false;
   /** The files such a report reads then under the names they had. */
-  readonly #oldNames: string[] = [];
+  readonly #oldNames: { was: string; now: string }[] = [];
   /** What the secret fields held as the test read last failed, by hash. */
   readonly #held = new ToldSecrets();
   /** How much was told of secrets as each test first began (`ToldSecrets.learned`). */
@@ -250,8 +253,11 @@ export default class PlayBlocksReporter implements Reporter {
   }
 
   /** What a test, or a step of it, notes of itself (why it was skipped). */
-  #maskNotes(annotations: { description?: string }[] = []): void {
-    for (const a of annotations) if (a.description) a.description = this.#maskWords(a.description);
+  #maskNotes(annotations: Note[] = []): void {
+    for (const a of annotations) {
+      if (a.type && !RUNNERS_NOTE.test(a.type)) a.type = this.#maskWords(a.type);
+      if (a.description) a.description = this.#maskWords(a.description);
+    }
   }
 
   /** What a test printed, a text or the bytes of one, each piece as it was written. */
@@ -276,12 +282,12 @@ export default class PlayBlocksReporter implements Reporter {
       return;
     }
     if (params.testId && this.#knownAt.get(params.testId) === this.#secrets.learned) return;
-    const { step, result, error, attachments = [] } = params;
+    const { step, test, result, error } = params;
     if (step) this.#maskStep(step);
     if (error) params.error = this.#mask(error);
     if (result?.errors) result.errors = this.#mask(result.errors);
-    this.#maskNotes(result?.annotations);
-    for (const a of attachments) {
+    this.#maskNotes([...(test?.annotations ?? []), ...(result?.annotations ?? [])]);
+    for (const a of [...(params.attachments ?? []), ...(result?.attachments ?? [])]) {
       const held = { ...a, body: a.base64 === undefined ? undefined : Buffer.from(a.base64, 'base64') };
       this.#maskAttached([held]);
       a.name = held.name;
@@ -332,11 +338,9 @@ export default class PlayBlocksReporter implements Reporter {
         let to = join(dirname(was), endOf(name));
         for (let n = 2; existsSync(to); n++) to = join(dirname(was), `${n}-${endOf(name)}`);
         now.set(was, to);
+        renameSync(was, to);
         // The report several machines' runs are merged from was told where the file is, and reads it at the end.
-        if (this.#toldPaths) {
-          copyFileSync(was, to);
-          this.#oldNames.push(was);
-        } else renameSync(was, to);
+        if (this.#toldPaths) this.#oldNames.push({ was, now: to });
       }
       if (was) a.path = now.get(was) ?? was;
     }
@@ -462,7 +466,8 @@ export default class PlayBlocksReporter implements Reporter {
     const gitAt = Date.now();
     const g = gitInfo(this.#root);
     const gitMs = Date.now() - gitAt;
-    if (g?.dirty) writeFileSync(join(this.#dir, 'changes.diff'), maskText(g.diff));
+    const changes = maskText(g?.diff ?? '');
+    if (g?.dirty) writeFileSync(join(this.#dir, 'changes.diff'), changes);
     this.#launch = {
       v: 1,
       id,
@@ -478,6 +483,7 @@ export default class PlayBlocksReporter implements Reporter {
             branch: g.branch,
             dirty: g.dirty,
             diffFile: g.dirty ? 'changes.diff' : undefined,
+            ...(changes !== g.diff ? { diffMasked: true } : {}),
             root: g.root,
           }
         : undefined,
@@ -540,8 +546,10 @@ export default class PlayBlocksReporter implements Reporter {
     if (!st) return;
     const attached = result.attachments.slice(st.attached);
     st.attached = result.attachments.length;
-    if (step.error || attached.length) this.#learnSoFar(test, result);
-    if (step.error) this.#maskStep(step);
+    // Why it was skipped may name one too.
+    const says = !!step.error || !!step.annotations?.length;
+    if (says || attached.length) this.#learnSoFar(test, result);
+    if (says) this.#maskStep(step);
     // The report that is merged from several machines is told of them now.
     if (this.#secrets.size) this.#maskAttached(attached);
     if (step.category === 'pw:api') {
@@ -677,7 +685,9 @@ export default class PlayBlocksReporter implements Reporter {
       this.#renameCopies(result.attachments);
       this.#maskPrinted(result.stdout);
       this.#maskPrinted(result.stderr);
-      this.#maskNotes([...test.annotations, ...result.annotations]);
+      // Playwright tells of a result's own since 1.52.
+      const { annotations = [] }: { annotations?: Note[] } = result;
+      this.#maskNotes([...test.annotations, ...annotations]);
       // Playwright's own reports tell the first of them on its own too, with the code around it.
       result.error = result.errors[0];
     }
@@ -1001,6 +1011,8 @@ export default class PlayBlocksReporter implements Reporter {
   async onEnd(result: FullResult): Promise<void> {
     // Its last test is over, so nobody reads it again.
     this.#dropShared();
+    // The report that reads these files now finds them where it was told, without the secrets in them.
+    for (const { was, now } of this.#oldNames) if (existsSync(now)) copyFileSync(now, was);
     this.#launch.endedAt = new Date().toISOString();
     this.#launch.status = result.status;
     this.#launch.counts = this.#counts;
@@ -1042,7 +1054,7 @@ export default class PlayBlocksReporter implements Reporter {
 
   /** Every report is written now, and each secret of the run told. */
   onExit(): Promise<void> {
-    for (const file of this.#oldNames) rmSync(file, { force: true });
+    for (const { was } of this.#oldNames) rmSync(was, { force: true });
     if (this.#secrets.size)
       for (const file of this.#blobs()) {
         let why = 'it cannot be read';

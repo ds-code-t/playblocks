@@ -16,7 +16,15 @@ export interface LaunchRecord {
   suite?: string;
   /** The sandbox the launch ran in (sandbox.run). */
   sandbox?: string;
-  git?: { commit: string; branch: string; dirty: boolean; diffFile?: string; root: string };
+  git?: {
+    commit: string;
+    branch: string;
+    dirty: boolean;
+    diffFile?: string;
+    /** The uncommitted changes hold a secret, and are kept without it. */
+    diffMasked?: boolean;
+    root: string;
+  };
   versions: { node: string; playwright?: string; playblocks?: string };
   config: Record<string, unknown>;
   counts?: Record<string, number>;
