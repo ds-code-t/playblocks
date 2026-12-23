@@ -1,6 +1,7 @@
-// The how-many words, defined once. `every` is the word for all of them; a bare count is exact;
-// `the only` is a how-many word; `every` on nothing fails in an action and a loop alike; a count can
-// stand after `for`; all of them are one kind of word.
+// The how-many words, defined once. `every` is the word for all of them; a plain number takes the first so
+// many; `the only` is a how-many word; `every` on nothing fails in an action and a loop alike; a number can
+// stand after `for`; all of them are one kind of word. A count word (`exactly 3`) says how many there are and
+// not which of them: a context it stands in is to each there is, once there are that many.
 //
 // One row per word. Everything in the core that says how many reads this table: the reader (what may
 // stand where), the writer (the noun's number), a check and a relation's object (holds), an action
@@ -10,7 +11,7 @@
 import type { CountWord } from './tree.ts';
 
 interface Quantity {
-  /** The word as stored on a thing: its `quant`, or its count's `word` (`exactly` is the bare count). */
+  /** The word as stored on a thing: its `quant`, or its count's `word` (`first`: a plain number). */
   word: string;
   /** wrap: the word wraps what it counts (every Row). count: the word and a number stand in front (at least 3 Rows). */
   shape: 'wrap' | 'count';
@@ -25,10 +26,11 @@ interface Quantity {
   /** As a test: does it hold, given how many members passed, how many there are, and the number written? */
   holds(passed: number, members: number, n: number): boolean;
   /**
-   * As an action or a loop: how many members there must be at least, how many are taken at most (in
-   * page order), and whether more than that is a failure. `none` acts on nothing at all.
+   * As an action, a loop or a context: how many members there must be at least, how many are taken at most (in
+   * page order), and whether more than that is a failure: at once, as for `the`, or once the time is up, as
+   * for a check of how many there are. `none` acts on nothing at all.
    */
-  take(n: number): { atLeast: number; atMost?: number; noMore?: boolean; none?: boolean };
+  take(n: number): { atLeast: number; atMost?: number; noMore?: 'at once' | 'in time'; none?: boolean };
 }
 
 const QUANTITY: readonly Quantity[] = [
@@ -75,6 +77,16 @@ const QUANTITY: readonly Quantity[] = [
     take: () => ({ atLeast: 0, none: true }),
   },
   {
+    word: 'first',
+    shape: 'count',
+    noun: 'n',
+    test: false,
+    act: true,
+    many: true,
+    holds: (passed, _members, n) => passed === n,
+    take: (n) => ({ atLeast: n, atMost: n }),
+  },
+  {
     word: 'exactly',
     shape: 'count',
     noun: 'n',
@@ -82,7 +94,7 @@ const QUANTITY: readonly Quantity[] = [
     act: true,
     many: true,
     holds: (passed, _members, n) => passed === n,
-    take: (n) => ({ atLeast: n, atMost: n }),
+    take: (n) => ({ atLeast: n, atMost: n, noMore: 'in time' }),
   },
   {
     word: 'at least',
@@ -102,7 +114,7 @@ const QUANTITY: readonly Quantity[] = [
     act: true,
     many: true,
     holds: (passed, _members, n) => passed <= n,
-    take: (n) => ({ atLeast: 0, atMost: n }),
+    take: (n) => ({ atLeast: 0, atMost: n, noMore: 'in time' }),
   },
   {
     word: 'more than',
@@ -122,7 +134,7 @@ const QUANTITY: readonly Quantity[] = [
     act: true,
     many: true,
     holds: (passed, _members, n) => passed < n,
-    take: (n) => ({ atLeast: 0, atMost: Math.max(0, n - 1) }),
+    take: (n) => ({ atLeast: 0, atMost: Math.max(0, n - 1), noMore: 'in time' }),
   },
   {
     word: 'the only',
@@ -132,7 +144,7 @@ const QUANTITY: readonly Quantity[] = [
     act: true,
     many: true,
     holds: (passed, members, n) => members === n && passed === n,
-    take: (n) => ({ atLeast: n, atMost: n, noMore: true }),
+    take: (n) => ({ atLeast: n, atMost: n, noMore: 'at once' }),
   },
 ];
 
@@ -179,4 +191,11 @@ export function howManyTaken(how: HowMany, n: number): ReturnType<Quantity['take
     atLeast: Math.max(0, take.atLeast - off),
     ...(take.noMore && take.atMost !== undefined ? { atMost: take.atMost + off } : {}),
   };
+}
+
+/** Whether a how-many word says there is one and no more (`the only Row`, `exactly 1 Row`). */
+export function saysOne(th: Parameters<typeof quantityIn>[0]): boolean {
+  const how = quantityIn(th);
+  const take = how && howManyTaken(how, Number(how.n));
+  return !!take?.noMore && take.atLeast === 1 && take.atMost === 1;
 }

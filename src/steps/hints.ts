@@ -4,7 +4,7 @@
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
 import { categoryWord } from '../element-types/index.ts';
-import { isCount } from '../lexicon/index.ts';
+import { inAllAtOnce, isCount, type Thing } from '../lexicon/index.ts';
 import {
   type Engine,
   read,
@@ -402,6 +402,29 @@ defineHint({
     return undefined;
   },
 });
+/** Each thing the evaluator is asked for, whatever it stands in. */
+function* thingsIn(x: unknown): Generator<Thing> {
+  if (Array.isArray(x)) for (const y of x) yield* thingsIn(y);
+  else if (x && typeof x === 'object') {
+    if ((x as Thing).kind === 'thing') yield x as Thing;
+    yield* thingsIn(Object.values(x));
+  }
+}
+
+// `the "Go" Button in every Group` is one Button that is in all of them; whoever means the one in each puts the
+// place in front.
+defineHint({
+  id: 'in-all-at-once',
+  about: 'a thing said to be in several others at once',
+  check(steps, i) {
+    for (const t of thingsIn(allActions(steps[i]!.actions).map((a) => a.lex))) {
+      const why = inAllAtOnce(t);
+      if (why) return { message: `${why[0].toUpperCase()}${why.slice(1)}.` };
+    }
+    return undefined;
+  },
+});
+
 /** The thing a kind of value is looked for in; undefined where that is no thing. */
 const foundIn = (n: ReadingNode): ReadingNode | undefined =>
   ((n.filters ?? []) as ReadingNode[])

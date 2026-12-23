@@ -8,7 +8,7 @@ import { data, EndSignal, lookUp, parsePath, tellRun, useRow, ValueMap } from '.
 import { recordEvent } from '../records/index.ts';
 import { PbError, valueShort } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
-import { type Operand, standsFor } from '../lexicon/index.ts';
+import { type Operand, saysOne, standsFor } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
   forUse,
@@ -123,16 +123,40 @@ export function firstOf<T>(items: T[], first: number | undefined, what: string):
 export const switchedOn = (item: unknown): boolean =>
   !(item && typeof item === 'object' && (item as { $skip?: unknown }).$skip);
 
+/** What a context over several is in, as it stands after its how-many word (`in every "A" Group`: `"A" Group`). */
+export const placeWords = (written: string): string => written.replace(/^in (?:(?:every|all|of|the) )*/, '');
+
 /**
- * A loop with nothing to go through (`what`, as the line says it: `written`), also where each of those `found`
- * was gone by its turn: it fails, or runs nothing where the setting lets it (`emptyEvery`).
+ * A loop, or a context over several, with nothing to go through (`what`, as the line says it: `written`), also
+ * where each of those `found` was gone by its turn: it fails, or runs nothing where the setting lets it
+ * (`emptyEvery`).
  */
 export function noneForEvery(what: string, written = `for every ${what}`, found = 0): void {
   if (noneWillDo(written)) return;
+  const any = `${written.startsWith('in ') ? 'in' : 'for'} any ${isReference(what) ? 'of ' : ''}${what}`;
   const none = found ? `each of the ${found} found was gone by its turn` : 'there is nothing to repeat for';
   throw new PbError('E_NOT_FOUND', `${written}: ${none}`, {
-    possibleCause: `this may be because a loop needs at least one; "for any ${isReference(what) ? 'of ' : ''}${what}" is the form that allows none`,
+    possibleCause: `this may be because it is to be at least one; "${any}" is the form that allows none`,
   });
+}
+
+/** What a context over several needs: one at least, as many as its how-many word says, or whatever is there. */
+export const needOf = (many: Description | Operand): 'every' | 'count' | 'any' =>
+  !('kind' in many) || many.kind !== 'thing'
+    ? 'every'
+    : many.count
+      ? 'count'
+      : many.quant === 'any'
+        ? 'any'
+        : 'every';
+
+/**
+ * A line that was done in none of the places its context (`written`) names, of so many `found`: it fails, but
+ * where there may be none, and none was there.
+ */
+export function doneInNone(many: Description | Operand, written: string, found: number): void {
+  const need = needOf(many);
+  if (need === 'every' || (need === 'count' && found)) noneForEvery(placeWords(written), written, found);
 }
 
 /** What a failure slot gives: whether what it guards worked, its value, and what went wrong. */
@@ -205,8 +229,13 @@ export interface LoopSide<C> {
    * for one that names none.
    */
   whereKept?(a: StepAction, c: C): ((line: (there: C) => Promise<unknown>) => Promise<unknown>) | undefined;
-  /** The rest of the line once in each element a context names (`in every Row, …`), described or as the evaluator reads it. */
-  eachContext(many: Description | Operand, c: C, rest: (c: C) => Promise<unknown>): Promise<void>;
+  /** The rest of the line once in each element a context `a` names (`in every Row, …`), described or as the evaluator reads it. */
+  eachContext(
+    a: StepAction,
+    many: Description | Operand,
+    c: C,
+    rest: (c: C) => Promise<unknown>,
+  ): Promise<void>;
   /** A `repeat` over each item a thing or a value names; the body is the rest of the line, and the steps nested under it. */
   repeatEach(a: StepAction, c: C, body: (c: C) => Promise<unknown>): Promise<void>;
   /** A loop's pass begins (from 1): `{{$loop}}`. */
@@ -306,12 +335,13 @@ export function doesNotHold(claim: StepAction, e: unknown): boolean {
   return code === 'E_ASSERT' || code === 'E_TIMEOUT' || code === 'E_NOT_FOUND' || code === 'E_STALE_REF';
 }
 
-/** The context over a set that a context phrase names, when it names more than one (`in every Row`). */
+/** The context over a set that a context phrase names, when it may name more than one, or none (`in every Row`, `in any Row`, `in exactly 3 Rows`). */
 function manyContext(a: StepAction): Description | Operand | undefined {
   if (a.word !== 'in') return undefined;
   const only = a.contexts ? (a.contexts.items.length === 1 ? a.contexts.items[0] : undefined) : a;
   const q = only?.lex?.query;
-  if (q?.kind === 'thing' && !only?.relation && (q.quant === 'every' || q.plural)) return q;
+  if (q?.kind === 'thing' && !only?.relation && !only?.not && !saysOne(q))
+    if (q.quant || q.count || q.plural) return q;
   const t = only?.target;
   if (!only || !t || 'it' in t || listOf(t) || only.relation || only.not) return undefined;
   const d = t as Description;
@@ -451,7 +481,7 @@ export async function runPlan<C>(
     const many = manyContext(a);
     if (there || many || a.word === 'repeat') {
       if (there) result = await there(rest);
-      else if (many) await side.eachContext(many, c, rest);
+      else if (many) await side.eachContext(a, many, c, rest);
       else if (a.loop) result = await loopPasses(a, side, c, (inner) => rest(side.inPass(inner)));
       else await side.repeatEach(a, c, rest);
       over();

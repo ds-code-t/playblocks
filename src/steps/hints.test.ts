@@ -45,6 +45,7 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
       'dead-code',
       'plural-means-two',
       'found-in-one',
+      'in-all-at-once',
       'reference-does-not-read',
       'unknown-key',
       'setting-from-here',

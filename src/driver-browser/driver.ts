@@ -12,6 +12,7 @@ import { kept, outside, screenScale } from './session.ts';
 import { type PictureBox, shot } from './shot.ts';
 import { boxesRead, type ReadReply } from './showing.ts';
 import { giveGesture } from './gesture.ts';
+import { turnWheel } from './wheel.ts';
 import type { OutsideNode } from './dateparts.ts';
 import {
   averageColour,
@@ -910,11 +911,12 @@ export class BrowserDriver implements Driver {
     const page = this.page;
     for (const s of steps) {
       if (s.action === 'scroll') {
-        if (s.target === 'page') {
+        const over = s.target === 'page' ? undefined : await this.#at(s.target);
+        if (!over) {
           // Wheel over the page edge so a scroll container under the cursor does not take it.
           await page.mouse.move(2, 2);
         } else {
-          const box = await (await this.#at(s.target)).boundingBox();
+          const box = await over.boundingBox();
           if (!box) throw new PbError('E_STATE', `cannot scroll ${s.target}: not on screen`);
           // The middle of what shows of it: one larger than the window has its own out of it.
           const { width, height } = page.viewportSize() ?? { width: Infinity, height: Infinity };
@@ -922,7 +924,7 @@ export class BrowserDriver implements Driver {
             (Math.max(0, from) + Math.min(end, from + size)) / 2;
           await page.mouse.move(middle(box.x, box.width, width), middle(box.y, box.height, height));
         }
-        await page.mouse.wheel(s.dx ?? 0, s.dy ?? 0);
+        await turnWheel(page, s.dx ?? 0, s.dy ?? 0, s.own ? over : undefined);
         await page.waitForTimeout(60);
       } else if (s.action === 'expand' || s.action === 'open' || s.action === 'select') {
         await (await this.#at(s.target)).click({ timeout: this.timeout });

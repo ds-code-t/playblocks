@@ -59,6 +59,7 @@ import {
   areValues,
   type Slot,
   isCount,
+  isPluralAlone,
   readsMember,
   checkQuantifiedSlots,
   countWordOf,
@@ -624,7 +625,7 @@ function operand(r: Reading, c: BindCtx): Operand {
       if (isNode(det) && idOf(det) === 'order.of')
         return { ...base, count: { ...orderedCount(det, c), ...within } };
       if (isNode(det) && idOf(det) === 'of.number')
-        return { ...base, count: { word: 'exactly', n: Number.parseInt(String(det.count), 10), ...within } };
+        return { ...base, count: { word: 'first', n: Number.parseInt(String(det.count), 10), ...within } };
       throw cannot(r, c.line, 'this how-many word cannot be read');
     }
     case 'noun.part':
@@ -1026,7 +1027,7 @@ function whichOf(
     if (det === 'the' || det === 'a') t.article = det;
     else t.quant = det as Thing['quant'];
   } else if (isNode(det)) {
-    if (idOf(det) === 'det.number') t.count = { word: 'exactly', n: Number(det.count) };
+    if (idOf(det) === 'det.number') t.count = { word: 'first', n: Number(det.count) };
     else if (idOf(det) === 'det.only')
       t.count = { word: 'the only', n: det.count !== undefined ? Number(det.count) : 1 };
     else if (idOf(det) === 'order.count') t.count = orderedCount(det, c);
@@ -2150,6 +2151,7 @@ function place(r: Reading | undefined, line: string): Unworded | undefined {
       };
     }
     case 'App':
+      if (!one) throw cannot(r as N, line, 'a step takes one App, not several');
       return { kind: 'app', ...(name !== undefined ? { value: name } : {}) };
     case 'Root Context':
       return { kind: 'app', app: { desktop: true } };
@@ -3679,6 +3681,34 @@ function leadsOf(f: N, c: BindCtx): StepAction[] {
   return [...said.flatMap((x) => leadsOf(x, c)), to];
 }
 
+/**
+ * Whether a context says how many of a thing there are, or that any or several of it are meant. A context is somewhere
+ * there is, so none names no place, and `some` not which; and only what a line looks in is counted: `near
+ * exactly 2 Rows` may be near the two there are, or near two of more.
+ */
+function howManyIn(o: Operand, f: N, c: BindCtx, only: boolean): boolean {
+  if (o.kind === 'list') return o.items.map((x) => howManyIn(x, f, c, only)).includes(true);
+  if (o.kind !== 'thing') return false;
+  const noun = o.type ?? 'Element';
+  if (o.quant === 'no' || o.quant === 'some')
+    throw cannot(
+      f,
+      c.line,
+      `a context is somewhere there is, and "${o.quant}" does not say where`,
+      o.quant === 'no'
+        ? `this may be because what is outside of each is meant (not in any ${noun}, …)`
+        : `this may be because each there is is meant (in any ${noun}, …), or at least one (in at least 1 ${noun}, …)`,
+    );
+  if (o.count && only)
+    throw cannot(
+      f,
+      c.line,
+      `"${o.count.word}" says how many there are of what a line looks in`,
+      `this may be because each of them is meant, which a context of its own says (in exactly 2 …), or one of them (${str(f.word)} the 1st ${noun})`,
+    );
+  return !!o.count || (o.quant === 'any' ? !only || !!f.not : !only && isPluralAlone(o));
+}
+
 function contextAction(f: N, c: BindCtx): StepAction {
   const away = typeOf(take(f).obj as Reading);
   if (away === 'Browser' || away === 'App' || away === 'Root Context') {
@@ -3710,11 +3740,11 @@ function contextAction(f: N, c: BindCtx): StepAction {
   // The context the line started in, whatever a phrase before it scoped.
   if (by === 'in' && !f.not && isNode(f.obj) && typeOf(f.obj as Reading) === START)
     return { word: word('in'), asStarted: true };
-  const d = describeThing(obj);
-  const listed = descriptionList(obj);
   const rel = by === 'below' ? 'under' : by === 'above' || by === 'near' ? by : undefined;
   if (by === 'in' || rel) {
-    const target = listed ?? d;
+    // How many of it there are, or that any is meant, the evaluator says: each there is, once it is so.
+    const counted = howManyIn(obj, f, c, !!rel || !!f.not);
+    const target = counted ? undefined : (descriptionList(obj) ?? describeThing(obj));
     if (target)
       return {
         word: word('in'),

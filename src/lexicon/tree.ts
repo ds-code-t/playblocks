@@ -8,7 +8,14 @@ export const isCount = (vtype: string | undefined): boolean => vtype === memberR
 /** The how-many words that wrap what they count. Their meaning is one row each in quantity.ts. */
 type Quantifier = 'every' | 'some' | 'any' | 'no';
 /** The count words before a number: exactly is the default, never written. */
-export type CountWord = 'exactly' | 'more than' | 'fewer than' | 'at least' | 'at most' | 'the only';
+export type CountWord =
+  | 'first'
+  | 'exactly'
+  | 'more than'
+  | 'fewer than'
+  | 'at least'
+  | 'at most'
+  | 'the only';
 
 // ---------- the tree ----------
 
@@ -74,7 +81,7 @@ export interface Thing {
   nth?: Position;
   /** An ordinal or a range wrapping everything after it. */
   position?: Position;
-  /** A count before the type: exactly (unwritten), more than, fewer than, at least, at most; and how far off it may be. */
+  /** A count before the type: exactly, more than, fewer than, at least, at most, the only, or a plain number (first); and how far off it may be. */
   count?: { word: CountWord; n: number | Value; within?: number };
   /** States in front (filters before any pick). */
   states: { state: string; not?: boolean }[];
@@ -259,6 +266,10 @@ export const meansOne = (o: Operand): o is Thing | FoundValue =>
   !o.nth &&
   !o.position &&
   (o.kind === 'found' || (o.pick === undefined && !o.among && !isCount(o.vtype)));
+
+/** Is it a plural alone (`the Rows`), which says that there are several, and neither how many nor which? */
+export const isPluralAlone = (o: Operand): o is Thing | FoundValue =>
+  (o.kind === 'thing' || o.kind === 'found') && !!o.plural && meansOne({ ...o, plural: undefined });
 
 /** A thing taken from what is named already, all of which it means: each of `them`, or, of a group joined by `or`, one. */
 export const eachNamed = (o: Operand): boolean =>

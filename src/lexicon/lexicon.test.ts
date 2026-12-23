@@ -346,7 +346,7 @@ describe('quantifiers: the worked table', () => {
     assert.equal((await check(boxes, 'at most 1 Checkbox within 1 is checked')).pass, true);
     assert.equal((await check(boxes, 'the only 3 checked Checkboxes within 1 are checked')).pass, true);
   });
-  test('one table: a count where a word acts says how many to take', async () => {
+  test('one table: a number where a word acts says how many to take, and a count word how many there are', async () => {
     const boxes = tree({
       type: 'Page',
       kids: [
@@ -360,25 +360,39 @@ describe('quantifiers: the worked table', () => {
       (await ev.targets(typeof src === 'string' ? actionQuery(src).query : src)).items.map((x) =>
         'node' in x ? textOf(x.node) : x.value,
       );
-    // A count word in front of an action's object has no wording yet: those trees are written out.
+    // A count word goes with a context and not with an action: those trees are written out.
     const counted = (word: CountWord, n: number, more: Partial<Thing> = {}) =>
       T('Checkbox', { plural: n !== 1, count: { word, n }, ...more });
-    assert.deepEqual(await take('2 Checkboxes'), ['a', 'b'], 'a bare count: the first two');
+    assert.deepEqual(await take('2 Checkboxes'), ['a', 'b'], 'a plain number: the first two');
     await assert.rejects(take('4 Checkboxes'), /3 found, and it needs 4/);
-    assert.deepEqual(await take(counted('at least', 2)), ['a', 'b', 'c'], 'all of them');
+    // It says how many there are, and not which: all of them, once there are that many.
+    const tooMany = (e: PbError) =>
+      e.code === 'E_NOT_FOUND' && /3 found, and there are to be/.test(e.message);
+    assert.deepEqual(await take(counted('exactly', 3)), ['a', 'b', 'c']);
+    await assert.rejects(take(counted('exactly', 2)), tooMany);
+    await assert.rejects(take(counted('exactly', 4)), /exactly 4 Checkbox: 3 found, and it needs 4/);
+    assert.deepEqual(await take(counted('at least', 2)), ['a', 'b', 'c']);
     await assert.rejects(take(counted('at least', 4)), /needs 4/);
-    assert.deepEqual(await take(counted('at most', 2)), ['a', 'b']);
+    await assert.rejects(take(counted('at most', 2)), tooMany);
     assert.deepEqual(await take(counted('at most', 5)), ['a', 'b', 'c']);
-    assert.deepEqual(await take(counted('fewer than', 2)), ['a']);
+    await assert.rejects(take(counted('fewer than', 3)), tooMany);
     assert.deepEqual(await take(counted('more than', 2)), ['a', 'b', 'c']);
     await assert.rejects(take(counted('more than', 3)), /needs 4/);
     assert.deepEqual(await take(counted('the only', 3)), ['a', 'b', 'c']);
-    await assert.rejects(take(counted('the only', 2)), /"the only" says there are exactly 2/);
+    // Two that fit stop `the` at once, and `the only` as well.
+    await assert.rejects(
+      take(counted('the only', 2)),
+      (e: PbError) => e.code === 'E_INPUT' && /"the only" says there are exactly 2/.test(e.message),
+    );
     assert.deepEqual(await take(counted('the only', 1, { name: V('a'), plural: false })), ['a']);
-    // A margin lets there be that many fewer; it takes no more than it says.
+    // A margin lets there be that many fewer, or more; a plain number takes no more than it says.
     assert.deepEqual(await take('4 Checkboxes within 1'), ['a', 'b', 'c']);
     assert.deepEqual(await take('2 Checkboxes within 1'), ['a', 'b']);
     await assert.rejects(take('5 Checkboxes within 1'), /3 found, and it needs 4/);
+    const near = (n: number) =>
+      take(T('Checkbox', { plural: true, count: { word: 'exactly', n, within: 1 } }));
+    assert.deepEqual(await near(2), ['a', 'b', 'c']);
+    await assert.rejects(near(1), /3 found, and there are to be at most 2/);
     assert.deepEqual(await ev.targets(counted('at most', 2, { states: [{ state: 'disabled' }] })), {
       items: [],
       noAction: 'empty',
@@ -394,7 +408,7 @@ describe('quantifiers: the worked table', () => {
       ],
     });
     const ev = new Evaluator(adapter(boxes));
-    const box = (n: number) => T('Checkbox', { plural: true, count: { word: 'exactly', n } });
+    const box = (n: number) => T('Checkbox', { plural: true, count: { word: 'first', n } });
     const no = T('Checkbox', { quant: 'no' });
     const go = T('Button');
     const list = (by: 'and' | 'or', items: Operand[], how?: string): Operand => ({

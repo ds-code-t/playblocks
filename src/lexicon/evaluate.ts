@@ -43,7 +43,7 @@ import type {
 } from './tree.ts';
 import { howManyHolds, howManyTaken, quantityIn, quantityOf } from './quantity.ts';
 import { asksThing, isKindOfValue, looksInside, ofValues, placesThing } from './stands.ts';
-import { eachNamed, isCount, isPlural, isValue, meansOne, ofIt } from './tree.ts';
+import { eachNamed, isCount, isPlural, isPluralAlone, isValue, meansOne, ofIt } from './tree.ts';
 import { definitionOf, typesSaying } from './definitions.ts';
 import { fillsSlot, noneOfSlot } from './slot.ts';
 import { TEXT_WORDS } from './text.ts';
@@ -248,8 +248,25 @@ export const foundName = (o: FoundValue): string =>
 const isNoun = (o: Operand | Fixed<unknown>): o is Thing | FoundValue =>
   o.kind === 'thing' || o.kind === 'found';
 /** A thing as a failure names it, or what is looked for in a text: its type, with the name it goes by (`Button "Save"`). */
-const nounName = (o: Thing | FoundValue): string =>
+export const nounName = (o: Thing | FoundValue): string =>
   o.kind === 'found' ? foundName(o) : `${o.type ?? 'element'}${o.name ? ` ${writtenAs(o.name)}` : ''}`;
+
+/**
+ * Why nothing may be as described where a thing is said to be in several at once (`the "Go" Button in every
+ * Group`), as only a thing in groups in one another is; undefined where it is not. A place in it is one in each.
+ */
+export function inAllAtOnce(o: Operand): string | undefined {
+  if (o.kind !== 'thing' || o.position || o.nth || o.pick !== undefined) return undefined;
+  for (const f of o.filters) {
+    if (f.kind !== 'couple' || f.not || f.word !== 'in' || f.object.kind !== 'thing') continue;
+    const how = quantityIn(f.object);
+    if (!how || (how.row.word !== 'every' && howManyTaken(how, Number(how.n)).atLeast < 2)) continue;
+    const it = `${o.type ?? 'element'}`;
+    const place = `in ${how.row.word}${how.row.shape === 'count' ? ` ${how.n}` : ''} ${nounName(f.object)}`;
+    return `it says that one ${it} is ${place} at once; a place in front of the line is gone through one after the other (${place}, …)`;
+  }
+  return undefined;
+}
 
 /** The refusal of a plural where one is there: it means more than one, as in plain English. */
 export const notSeveral = (type: string, said: string, n: number, one = type): PbError =>
@@ -261,7 +278,7 @@ export const notSeveral = (type: string, said: string, n: number, one = type): P
 
 /** A plural alone says neither how many nor each of them, so an action takes none: it stops at several, and at one. */
 function refusePlural(o: Operand, n: number): void {
-  if (!n || o.kind !== 'thing' || !o.plural || !meansOne({ ...o, plural: undefined })) return;
+  if (!n || o.kind !== 'thing' || !isPluralAlone(o)) return;
   throw n > 1 ? severalFit(n, nounName(o)) : notSeveral(o.type ?? 'element', nounName(o), n);
 }
 
@@ -1548,12 +1565,12 @@ export class Evaluator<N> {
     return passed > 0 && (!o.plural || passed === results.length);
   }
 
-  emptyEvery(name: string): void {
+  emptyEvery(name: string, why?: string): void {
     const how = this.opts.emptyEvery ?? 'fail';
     const msg = `every ${name}: none was found, and every needs at least one`;
     if (how === 'fail')
       throw new PbError('E_NOT_FOUND', msg, {
-        possibleCause: `this may be because nothing matched yet (any ${name} allows none; the empty-set setting can lower this)`,
+        possibleCause: `this may be because ${why ?? `nothing matched yet (any ${name} allows none; the empty-set setting can lower this)`}`,
       });
     if (how === 'warn') this.warn(msg);
   }
@@ -2077,7 +2094,7 @@ export class Evaluator<N> {
       const pass = claim.not ? !there.length : there.length > 0 && !gone;
       const held = claim.not ? [] : there;
       const lacks = !pass && !there.length && members.length > 0;
-      if (pass) this.lookedBy(subject, lostIn);
+      if (pass) this.lookedBy(subject, lostIn, !there.length);
       return {
         pass,
         members: there.length,
@@ -2148,7 +2165,7 @@ export class Evaluator<N> {
       this.warn(
         `no ${foundName(subject)} was found because nothing was there to look in: no ${nounName(nowhere)}`,
       );
-    if (pass) this.lookedBy(subject, lostIn);
+    if (pass) this.lookedBy(subject, lostIn, !members.length);
     // Those it does not hold of say why; where fewer would have to hold (`no`, `at most 2`), those it holds of.
     const tooMany = !pass && passed > 0 && !empty && tally(0);
     const saw: unknown[] = [];
@@ -2168,9 +2185,14 @@ export class Evaluator<N> {
     };
   }
 
-  /** A check that holds since nothing is as described, where the description is held against what is not there: its name may be wrong. */
-  private lookedBy(o: Operand, lostIn?: string): void {
-    if (lostIn && isNoun(o)) this.warn(`no ${nounName(o)} is as described, and ${lostIn} is not there`);
+  /**
+   * A check that holds since nothing is as described, where the description is held against what is not there
+   * (its name may be wrong), or `none` can be so, in several places at once.
+   */
+  private lookedBy(o: Operand, lostIn?: string, none = false): void {
+    if (!isNoun(o)) return;
+    const why = lostIn ? `${lostIn} is not there` : none ? inAllAtOnce(o) : undefined;
+    if (why) this.warn(`no ${nounName(o)} is as described, and ${why}`);
   }
 
   /** Whether what takes several things takes all of them, or the first there is: the joiner says, or `all of` and `any of`. */
@@ -2266,23 +2288,26 @@ export class Evaluator<N> {
     if (take.none) return { items: [], noAction: 'no' };
     const items = await this.set({ ...th, quant: undefined, count: undefined }, scope, asked);
     if (how.row.word === 'every') {
-      if (!items.length) this.emptyEvery(name);
+      if (!items.length) this.emptyEvery(name, inAllAtOnce(th));
       return { items };
     }
-    const said = `${how.row.shape === 'count' ? `${how.row.word === 'exactly' ? '' : `${how.row.word} `}${want} ` : `${how.row.word} `}${name}`;
+    const { word } = how.row;
+    const said = `${word === 'first' ? '' : `${word} `}${how.row.shape === 'count' ? `${want} ` : ''}${name}`;
     if (items.length < take.atLeast)
       throw new PbError('E_NOT_FOUND', `${said}: ${items.length} found, and it needs ${take.atLeast}`, {
         possibleCause:
           'this may be because fewer matched than the step names; "any" takes whatever is there, and "at most" takes up to a number',
       });
-    if (take.noMore && take.atMost !== undefined && items.length > take.atMost)
-      throw new PbError(
-        'E_INPUT',
-        `${said}: ${items.length} found, and "the only" says there are ${how.within ? 'at most' : 'exactly'} ${take.atMost}`,
-        {
-          possibleCause: 'this may be because more matched than expected; a bare count takes the first ones',
-        },
-      );
+    if (take.noMore && take.atMost !== undefined && items.length > take.atMost) {
+      const { atMost } = take;
+      const most = how.within || word === 'at most' || word === 'fewer than' ? 'at most' : 'exactly';
+      // How many there are may still change, and is waited for as a check of it is.
+      const code = take.noMore === 'in time' ? 'E_NOT_FOUND' : 'E_INPUT';
+      const there = word === 'the only' ? '"the only" says there are' : 'there are to be';
+      throw new PbError(code, `${said}: ${items.length} found, and ${there} ${most} ${atMost}`, {
+        possibleCause: `this may be because more matched than expected; ${word === 'the only' ? 'a bare count takes' : `"the first ${atMost}" goes to`} the first ones`,
+      });
+    }
     const taken = take.atMost !== undefined ? items.slice(0, take.atMost) : items;
     return taken.length ? { items: taken } : { items: taken, noAction: 'empty' };
   }

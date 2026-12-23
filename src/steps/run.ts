@@ -137,7 +137,7 @@ import {
 } from '../settings/index.ts';
 import { runProfileBodies, useBodyRunner } from '../settings/index.ts';
 import { answerWhileBlock } from './blocked.ts';
-import { holdFailedPage, holdRead, noteFailedPage, pageFailedOn } from './failedpage.ts';
+import { holdFailedPage, holdRead, noteFailedPage } from './failedpage.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
 import { addressFits, LineArrivals } from './arrivals.ts';
 import { waitForState } from './background.ts';
@@ -237,7 +237,10 @@ import {
   holds,
   keepWent,
   type LoopSide,
+  doneInNone,
+  needOf,
   noneForEvery,
+  placeWords,
   passable,
   runPlan,
   startPass,
@@ -395,7 +398,7 @@ import {
 } from './named.ts';
 import { nameElement } from './naming.ts';
 import { operates, refuseOutOfView, staysStill, withoutScroll } from './still.ts';
-import { isMany, needsOne } from './tally.ts';
+import { isMany, needsOne, refusePluralOfOne, tooFew } from './tally.ts';
 import { eachOfThem, itRemoved, itUntold, type Stands } from './them.ts';
 import { heldTurns, inTurn, Turns } from './turns.ts';
 
@@ -735,7 +738,7 @@ function useInside(ctx: RunCtx): void {
 async function nameMember(
   name: string,
   item: unknown,
-  what: string,
+  what: string | undefined,
   at: Place | undefined,
   member: Member | undefined,
   ctx: RunCtx,
@@ -950,7 +953,7 @@ async function foundSet(
 
 /**
  * Run body once per item, in order (`startPass` saves what a pass gives its steps). With context, an
- * element's queries search inside it.
+ * element's queries search inside it. Gives back how many there were.
  */
 async function forEachItem(
   what: string | unknown[] | LexOperand | Description,
@@ -962,15 +965,17 @@ async function forEachItem(
     named: LexOperand | undefined,
   ) => unknown | Promise<unknown>,
   ctx?: RunCtx,
-): Promise<void> {
+): Promise<number> {
   let got = await itemsOf(what, ctx);
   // "every" needs one: the first is waited for, as a step waits for its thing.
   const end = Date.now() + (ctx?.timeout ?? currentSettings().waitTime ?? 5000);
   const needed = o.need === 'every' && needsOne();
-  while (needed && (got.at || got.live) && !got.items.length && Date.now() < end) {
+  const few = () => o.need === 'every' && tooFew(what, got.items.length, needed);
+  while ((got.at || got.live) && few() && Date.now() < end) {
     await sleep(200);
     got = await itemsOf(what, ctx);
   }
+  if (few()) refusePluralOfOne(what, got.items.length);
   const { at, named } = got;
   const shown =
     o.shown ?? (typeof what === 'string' ? what : Array.isArray(what) ? 'the list' : 'what it names');
@@ -991,6 +996,7 @@ async function forEachItem(
     passes++;
   }
   if (o.need === 'every' && items.length && !passes) noneForEvery(shown, o.written, items.length);
+  return items.length;
 }
 
 // ---------- running ----------
@@ -2213,7 +2219,7 @@ async function listenOn({ ti, page }: RunCtx): Promise<void> {
  * (`runInApp`), and no page behind it.
  */
 async function keepSoftPage(a: StepAction, ctx: RunCtx, error: unknown): Promise<void> {
-  const page = whereDone(a, ctx).page && pageFailedOn(ctx.ti, error);
+  const { page } = whereDone(a, ctx);
   if (ctx.ti && page) holdRead(ctx.ti, error, await keepSoftCopy(ctx.ti, page));
 }
 
@@ -2711,19 +2717,22 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   gave: (ok, ctx) => giveTo(ctx.caller, (ctx.gave = { value: ok, check: true })),
   went: keepWent,
   guard: guarded,
-  async eachContext(named, ctx, rest) {
+  async eachContext(a, named, ctx, rest) {
     const many =
       'kind' in named
         ? comparedWhereKept({ word: word('in'), lex: { query: named } }, ctx).lex!.query!
         : named;
-    await forEachItem(
+    const thing = 'kind' in many ? (many.kind === 'thing' ? many : undefined) : undefined;
+    const written = said(a);
+    let passes = 0;
+    // A how-many word says itself how many there are to be; `any` takes what there is.
+    const need = needOf(many) === 'every' ? 'every' : 'any';
+    const found = await forEachItem(
       many,
-      {
-        need: 'every',
-        context: true,
-        shown: 'kind' in many ? undefined : targetLabel({ ...many, every: false, plural: false }),
-      },
-      (_item, at) => {
+      { need, context: true, shown: placeWords(written), written },
+      async (item, at, k) => {
+        passes++;
+        if (a.nameAs) await nameMember(a.nameAs.name, item, undefined, at, thing && { of: thing, k }, ctx);
         // A context is where to look, not `it`.
         const c: RunCtx = { ...ctx, ...(at ? inside(ctx, at) : {}), prev: undefined };
         c.at = { ...c.at, prev: undefined };
@@ -2732,6 +2741,9 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       },
       ctx,
     );
+    if (passes) return;
+    doneInNone(many, written, found);
+    noActionLabel(a, 'empty');
   },
   async repeatEach(a, ctx, rest) {
     const e = a.each!;

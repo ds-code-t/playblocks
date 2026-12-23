@@ -3,6 +3,7 @@ export { BrowserDriver } from './driver.ts';
 export { useMaskedWords } from './domsnap.ts';
 export { engineIn, type WorldEngine, withEngines, worldEngine } from './engines.ts';
 export { giveGesture } from './gesture.ts';
+export { turnWheel } from './wheel.ts';
 export { goInHistory } from './history.ts';
 export { inParts } from './dateparts.ts';
 export { openCopy } from './copy.ts';

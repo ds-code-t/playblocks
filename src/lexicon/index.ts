@@ -19,7 +19,7 @@ export type {
   Value,
   ValueList,
 } from './tree.ts';
-export { areValues, eachNamed, isCount, isPlural, isValue } from './tree.ts';
+export { areValues, eachNamed, isCount, isPlural, isPluralAlone, isValue } from './tree.ts';
 export { asKind, cameSaid, fillsSlot, notFilled, type OfKind, type Slot } from './slot.ts';
 export {
   coreOverrides,
@@ -45,10 +45,12 @@ export {
   foundName,
   foundNothing,
   goneSaid,
+  inAllAtOnce,
   isNotThere,
   leavesOpen,
   itemsHeld,
   listHolds,
+  nounName,
   notSeveral,
   ofWords,
   pickPosition,
@@ -62,7 +64,7 @@ export { neverFound } from './finding.ts';
 export { compare, comparesValues, kindsHeld, asksPart, ORDER_WORDS } from './compare.ts';
 export { partSaid, thereSaid } from './parted.ts';
 export { asksThing, isKindOfValue, looksInside, placesThing, referencesToThings } from './stands.ts';
-export { countWordOf } from './quantity.ts';
+export { countWordOf, saysOne } from './quantity.ts';
 export {
   Kept,
   KeptThing,

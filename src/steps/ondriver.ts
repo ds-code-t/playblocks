@@ -71,6 +71,7 @@ import { givesName, workOutGiven } from './givenline.ts';
 import { onEachHeld } from './inownwords.ts';
 import { pathOf } from './input.ts';
 import { browserNeeds } from './levels.ts';
+import { needsOne, refusePluralOfOne, tooFew } from './tally.ts';
 import { heldTurns, inTurn } from './turns.ts';
 import { firstShown, type ListPlace, oneMeant, overList, waitForThings, waitShown } from './lists.ts';
 import {
@@ -79,6 +80,8 @@ import {
   type Kept,
   keepWent,
   type LoopSide,
+  doneInNone,
+  needOf,
   noneForEvery,
   runPlan,
   startPass,
@@ -778,21 +781,26 @@ function onDriver(
       noteSaved(name, g.ok);
     },
     guard,
-    async eachContext(many, c, rest) {
+    async eachContext(a, many, c, rest) {
       st = c;
+      const written = said(a);
+      const visit = async (n: PageNode, member?: Member) => {
+        if (a.nameAs) nameKept(a.nameAs.name, keptNode(h, n, undefined, keepPlace(c, member)));
+        await rest({ ...c, scope: itself(n), prev: undefined });
+      };
       if ('kind' in many) {
-        const got = await members(many, true);
+        // A how-many word says itself how many there are to be; `any` takes what there is.
+        const got = await members(many, needOf(many) === 'every');
         const nodes = got && 'nodes' in got ? got.nodes : [];
-        if (!nodes.length) throw nothingToGoThrough(many);
-        const inIt = (n: PageNode) => rest({ ...c, scope: itself(n), prev: undefined });
-        if (!(await eachMember(many, nodes, inIt))) throw nothingToGoThrough(many);
+        const done = nodes.length && (await eachMember(many, nodes, (n, k) => visit(n, { of: many, k })));
+        if (done) return;
+        doneInNone(many, written, nodes.length);
+        recordEvent({ type: 'noAction', text: written, why: 'empty' });
         return;
       }
       const each1 = { word: 'in', target: many } as StepAction;
       const placed = await atKept(many, holdNamed);
-      await each(each1, { ...placed, every: true, plural: false }, (n) =>
-        rest({ ...c, scope: itself({ snap: h.last!, node: n }), prev: undefined }),
-      );
+      await each(each1, { ...placed, every: true, plural: false }, (n) => visit({ snap: h.last!, node: n }));
     },
     async repeatEach(a, c, body) {
       st = c;
@@ -939,16 +947,14 @@ function onDriver(
     const end = Date.now() + timeout;
     for (;;) {
       const got = await lexMembers(q, ev, end);
-      const some = !got || ('values' in got ? !got.live || got.values.length > 0 : got.nodes.length > 0);
-      if (some || !need || Date.now() >= end) return got;
+      const n = !got ? 0 : 'values' in got ? got.values.length : got.nodes.length;
+      const few = !!got && need && tooFew(q, n, needsOne());
+      if (!few || Date.now() >= end || ('values' in got && !got.live)) {
+        if (few) refusePluralOfOne(q, n);
+        return got;
+      }
       await sleep(200);
     }
-  }
-
-  function nothingToGoThrough(q: Operand): PbError {
-    return new PbError('E_NOT_FOUND', `in every ${'type' in q ? q.type : 'element'}: nothing was found`, {
-      possibleCause: 'this may be because "every" needs at least one',
-    });
   }
 
   /** Each member of a set in turn, or the `first` so many, held from the start by its identity (`inTurn`); how many were there. */

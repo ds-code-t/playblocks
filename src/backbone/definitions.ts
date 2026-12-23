@@ -638,7 +638,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'whole',
     makes: 'Whole',
     pass: true,
-    pattern: 'Lit0 | Ref | ActNounP | Group | BackValue',
+    pattern: 'Lit0 | Ref | ActNounP | ActGroup | BackValue',
     about:
       'The value something is looked for in: written, stored, read off a thing, or what the phrase before gave, never the thing itself.',
     example: 'replace every date in the "Notes" Textarea text with "soon"',
@@ -819,7 +819,8 @@ export const TEMPLATES: TemplateDef[] = [
     run: true,
     implied: { is: 'noun.ref', word: 'anything' },
     pattern: 'Filter:first Naming? | Filter:first Links:links Naming?',
-    about: 'A filter with nothing before it: it describes anything, and sets the scene for what follows.',
+    about:
+      'A filter with nothing before it: it describes anything, and sets the scene for what follows. Over several (`in every Row, …`) what follows is done in each; a count says how many there are (`in exactly 3 Rows, …`), and `any` takes each there is.',
     example: 'in the Table and above the Footer, click the Link',
   },
   {
@@ -1245,7 +1246,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: '@ThingN',
     shapes: ['', 'Act'],
     pass: true,
-    pattern: '@NounT | @NounOf | Group | Pronoun',
+    pattern: '@NounT | @NounOf | @Group | Pronoun',
     about: 'A thing named by a noun: it can be described.',
     example: 'click the "Save" Button',
   },
@@ -1270,7 +1271,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: '@AnyN',
     shapes: ['', 'Act'],
     pass: true,
-    pattern: '@NounT | @NounOf | Group | Pronoun | @NounP | @NounV',
+    pattern: '@NounT | @NounOf | @Group | Pronoun | @NounP | @NounV',
     about: 'A thing or a value named by a noun.',
     example: 'ensure the "Basket" Section contains the "Red Shoes" Text',
   },
@@ -1408,7 +1409,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'noun.part',
     makes: '@NounP',
     shapes: ['', 'Act'],
-    pattern: '@NounT:of Parts:parts | Group:of Parts:parts | Pronoun:of Parts:parts',
+    pattern: '@NounT:of Parts:parts | @Group:of Parts:parts | Pronoun:of Parts:parts',
     about:
       'What is read off a thing: a member after a possessive, or a value type right after the noun, which converts the thing to it. What follows describes the thing, not what is read.',
     example: "the Row's label",
@@ -1462,10 +1463,12 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: 'noun.group',
-    makes: 'Group',
+    makes: '@Group',
+    shapes: ['', 'Act'],
     opens: true,
-    pattern: "'(' Anys:group ')'",
-    about: 'A group: read first, then treated as one piece.',
+    pattern: "'(' @Anys:group ')'",
+    about:
+      'A group: read first, then treated as one piece. Its how-many words are those of what it stands in: a plain number where something is acted on, a count word where something is asked.',
     example: '(the 2nd Row) containing "A"',
   },
   {
@@ -1686,7 +1689,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: '@NounWhole',
     shapes: ['', 'Act'],
     pass: true,
-    pattern: '@NounP | Group | Pronoun',
+    pattern: '@NounP | @Group | Pronoun',
     about:
       'What an amount is added to: what is read off a thing, what stands in parentheses, or what the phrase before gave.',
     example: 'ensure the "Due" Cell date plus 3 days is after "{{today}}" date',

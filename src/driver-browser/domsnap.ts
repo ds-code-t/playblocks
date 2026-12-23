@@ -407,6 +407,10 @@ function spotOn(
 
 /** The ways to treat what overflows that let no person scroll. */
 const STILL = /^(hidden|clip)$/;
+/** As thick as a scrollbar is at most, how deep the piece a person drags stands, and beside how many things. */
+const SCROLLBAR = 20;
+const BAR_DEPTH = 3;
+const BESIDE = 12;
 
 /** How many blanks a text ends with, of those a line drops at its end. */
 const blanksAfter = (s: string): number => s.length - s.replace(/[ \t\n\r\f]+$/, '').length;
@@ -2403,16 +2407,69 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const says = (n: Nd) => n.style?.['overflow-x'] !== 'visible' || n.style['overflow-y'] !== 'visible';
     return html?.style && !says(html) ? (html.kids.find((k) => k.name === 'BODY' && k.style) ?? html) : html;
   });
+  const barsOf = new Map<Nd, { x: boolean; y: boolean }>();
+  /** Whether a page scrolls a box one way itself: its style lets no person, and the page draws a scrollbar on it. */
+  const drawsBar = (n: Nd, axis: 'x' | 'y'): boolean => {
+    let bars = barsOf.get(n);
+    if (!bars) {
+      const more = (way: 'x' | 'y') => STILL.test(n.style?.[`overflow-${way}`] ?? '') && holdsMore(n, way);
+      const [x, y] = [more('x'), more('y')];
+      // A scrollbar stands in the box, or beside it in what is round the two, which holds little else.
+      const beside = [n.parent, ofEl(n.parent)?.parent].flatMap((p) => p?.kids ?? []);
+      const around = x || y ? [n, ...(beside.length <= BESIDE ? beside : [])] : [];
+      bars = { x: x && around.some((e) => hasBar(n, e, 'x')), y: y && around.some((e) => hasBar(n, e, 'y')) };
+      barsOf.set(n, bars);
+    }
+    return bars[axis];
+  };
+  /** Whether a box holds more than it shows one way, and is long enough for a scrollbar to stand on it. */
+  const holdsMore = ({ scrollR: s, clientR: c, box }: Nd, axis: 'x' | 'y'): boolean => {
+    const k = axis === 'x' ? 2 : 3;
+    return !!s && !!c && !!box && c[k] >= 40 && s[k] > c[k] + 1;
+  };
+  /**
+   * Whether something that stands in `e`, or `e` itself, is what a person drags on a scrollbar of a box: thin, at
+   * the box's edge, with no words, and as long as the box's share of what it holds. What stands in what the box
+   * holds goes along with that, as the line under a tab does, and is none.
+   */
+  const hasBar = (n: Nd, e: Nd, axis: 'x' | 'y', deep = 0): boolean => {
+    if (e.type !== 1) return false;
+    const [along, size, across, thick] =
+      axis === 'x' ? (['x', 'w', 'y', 'h'] as const) : (['y', 'h', 'x', 'w'] as const);
+    const [k, at] = axis === 'x' ? [2, 0] : [3, 1];
+    const [box, bar] = [n.box!, e.box];
+    const [holds, shows, gone] = [n.scrollR![k], n.clientR![k], n.scrollR![at]];
+    if (e !== n && bar && bar[thick] >= 2 && bar[thick] <= SCROLLBAR && bar[size] >= 8) {
+      const share = (box[size] * shows) / holds;
+      const way = (box[size] - bar[size]) * (gone / (holds - shows));
+      // One of a long list is no shorter than a person can take hold of: where it stands tells it then.
+      const least =
+        bar[size] > share && bar[size] <= 48 && near(bar[along] - box[along], way, box[size] / 20);
+      const inside = bar[along] >= box[along] - 4 && bar[along] + bar[size] <= box[along] + box[size] + 4;
+      const ends = [bar[across] - box[across], box[across] + box[thick] - bar[across] - bar[thick]];
+      const edge = ends.some((d) => d >= -SCROLLBAR && d <= SCROLLBAR);
+      if ((least || near(bar[size], share, share / 10)) && inside && edge && !saysAny(e)) return true;
+    }
+    if (e !== n && bar && bar[size] > box[size] + 1) return false;
+    return deep < BAR_DEPTH && e.kids.some((x) => hasBar(n, x, axis, deep + 1));
+  };
+  const near = (a: number, b: number, off: number): boolean => Math.abs(a - b) <= Math.max(4, off);
+  const saysAny = (e: Nd): boolean => e.kids.some((x) => (x.type === 3 ? !!x.value.trim() : saysAny(x)));
+
   /**
    * How an element's box treats what overflows it: one word, or two (sideways, then up and down) where
    * it scrolls one way and not the other. A box that is part of a line cuts off nothing, whatever its
-   * style says (a picture's, a field's, does), and the window's own is asked for with `ofWindow`.
+   * style says (a picture's, a field's, does), and the window's own is asked for with `ofWindow`. One whose
+   * style lets no person scroll, and whose page scrolls it by a scrollbar it draws itself, scrolls.
    */
   const overflowOf = (n: Nd, ofWindow = false): string => {
     const st = n.style;
     if (!st || (st.display === 'inline' && !n.clientR?.[2])) return 'visible';
     if (!ofWindow && (n.name === 'HTML' || n === sayers[n.doc])) return 'visible';
-    const [x, y] = [st['overflow-x'], st['overflow-y']];
+    const [x, y] = [
+      drawsBar(n, 'x') ? 'auto' : st['overflow-x'],
+      drawsBar(n, 'y') ? 'auto' : st['overflow-y'],
+    ];
     if (x !== 'visible' && y !== 'visible' && STILL.test(x) !== STILL.test(y)) return `${x} ${y}`;
     if (y !== 'visible') return y;
     if (x !== 'visible') return x;
@@ -2963,6 +3020,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           const ov = overflowOf(el);
           if (ov !== 'visible') {
             parts.push(` data-pb-ov="${ov}"`);
+            if (drawsBar(el, 'x') || drawsBar(el, 'y')) parts.push(' data-pb-bar="1"');
             const s = el.scrollR ?? [0, 0, b.w, b.h];
             const c = el.clientR ?? [0, 0, b.w, b.h];
             const [x, y] = [scrolled(el, b, 'x', s[0], s[2] - c[2]), scrolled(el, b, 'y', s[1], s[3] - c[3])];

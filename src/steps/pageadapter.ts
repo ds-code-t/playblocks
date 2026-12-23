@@ -8,7 +8,7 @@ import type { Locator, Page } from '@playwright/test';
 import type { NamedElement } from '../data/index.ts';
 import { aimed, type MousePath } from '../driver/index.ts';
 import { readsMember, saidRead } from '../lexicon/index.ts';
-import { giveGesture, goInHistory } from '../driver-browser/index.ts';
+import { giveGesture, goInHistory, turnWheel } from '../driver-browser/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { mayRun, PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
@@ -259,7 +259,8 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
         const turn = at?.node.reveal?.find((r) => r.action === 'scroll');
         if (!at?.node.box || !turn) return;
         const stands = `${at.node.box.x},${at.node.box.y}`;
-        const over = turn.target === 'page' ? undefined : at.snap.byRef.get(turn.target)?.box;
+        const box = turn.target === 'page' ? undefined : at.snap.byRef.get(turn.target);
+        const over = box?.box;
         if (over) {
           // The middle of what shows of the box.
           const [w, h] = [at.snap.viewport.w, at.snap.viewport.h];
@@ -274,7 +275,11 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
           mouseAt.set(page, { x: 2, y: 2 });
         }
         before = stands;
-        await page.mouse.wheel(turn.dx ?? 0, turn.dy ?? 0);
+        const own =
+          turn.own && box
+            ? (await holdSame(page, { ...at, node: box }, Date.now() + (timeout ?? 0))).loc
+            : undefined;
+        await turnWheel(page, turn.dx ?? 0, turn.dy ?? 0, own);
         await page.waitForTimeout(30);
       }
     },

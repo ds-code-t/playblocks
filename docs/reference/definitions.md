@@ -277,7 +277,7 @@ Where a template reads a value from by a prefix: {{env: HOME}}.
 | `settings:` | A setting in force where the line stands, nearest block first; a part by its path (visibility.opacity). A setting nothing sets has no value: $default gives one. | `{{settings: waitTime}}` |
 | `suite:` | In an ordered suite, the suite map: each test with its status, and the counts. | `{{suite: tests.Login.status}}` |
 
-## Kinds of hint (12)
+## Kinds of hint (13)
 
 A kind of hint the editor gives on steps in order; a hint never stops a step.
 
@@ -286,6 +286,7 @@ A kind of hint the editor gives on steps in order; a hint never stops a step.
 | `dead-code` | steps that can never run | `npx playblocks hints "<step>" "<step>" --off dead-code` |
 | `does-not-read` | a step the grammar cannot read | `npx playblocks hints "<step>" "<step>" --off does-not-read` |
 | `found-in-one` | values looked for in one thing, joined to another thing | `npx playblocks hints "<step>" "<step>" --off found-in-one` |
+| `in-all-at-once` | a thing said to be in several others at once | `npx playblocks hints "<step>" "<step>" --off in-all-at-once` |
 | `it-reach` | "it" under a header with no subject | `npx playblocks hints "<step>" "<step>" --off it-reach` |
 | `plural-means-two` | a plain plural, which needs at least two, and which no action takes | `npx playblocks hints "<step>" "<step>" --off plural-means-two` |
 | `reference-does-not-read` | a reference that cannot be read | `npx playblocks hints "<step>" "<step>" --off reference-does-not-read` |

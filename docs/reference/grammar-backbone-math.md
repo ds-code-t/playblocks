@@ -106,9 +106,9 @@ Narrowing follows a small tree: `Thing` and `Value` are inside `Any`; `Text` is 
 | | In front of the noun | Not allowed there |
 |---|---|---|
 | what an action acts on (`click …`, `for …:`) | `the`, `a`, `every`, `any`, `no`, a plain number (`3 Buttons`), `the only`, nothing | a count word (`at least 3`), `some` |
-| what a check or a filter asks about | `the`, `a`, `every`, `any`, `some`, `no`, a count word (`exactly 3`, `at least 3`), `the only`, nothing | a plain number |
+| what a check or a filter asks about, and what a line looks in (`in …, …`) | `the`, `a`, `every`, `any`, `some`, `no`, a count word (`exactly 3`, `at least 3`), `the only`, nothing | a plain number |
 
-A count does not say which ones to act on, and a bare number does not say whether it means exactly or at least. A filter inside an action asks: `click every Row with at least 2 Cells`.
+A count does not say which ones to act on, and a bare number does not say whether it means exactly or at least. A filter inside an action asks: `click every Row with at least 2 Cells`. What stands in parentheses takes the words of what it stands in: `click (2 "A" Buttons and the "B" Button)`, `ensure (exactly 2 "A" Buttons and the "B" Button) are visible`. A count in front of a line says how many places there are, and the line is done in each: `in exactly 3 Rows, click the "Pick" Button` waits for three, and stops where there are more or fewer. `no` and `some` name no place, so a line looks in neither.
 
 ### 3.6 Variants
 

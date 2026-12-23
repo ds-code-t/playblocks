@@ -4,7 +4,7 @@ import type * as Linkedom from 'linkedom';
 import { pointedNumber } from '../lexicon/index.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
 import { isListOf, opensOf } from './belongs.ts';
-import { rowsApart, TABLE } from './columns.ts';
+import { CELL, columns, rowsApart, TABLE } from './columns.ts';
 import { drawnDate } from './drawndate.ts';
 import { drawnList, listBeside, pickedIn, pressedThrough } from './drawnlist.ts';
 import { faceOf } from './faces.ts';
@@ -890,6 +890,12 @@ export class Snapshot {
     return undefined;
   }
 
+  /** The wheel turned over what a person scrolls, so far each way. */
+  #turn(target: string, dx: number, dy: number): RevealAction {
+    const own = this.byRef.get(target)?.el.hasAttribute(ATTR.ownBar);
+    return { action: 'scroll', target, dx, dy, ...(own ? { own } : {}) };
+  }
+
   #level(n: SNode, at: Within): void {
     const el = n.el;
     if (NEVER_SHOWN.has(n.tag) || at.never) {
@@ -971,6 +977,8 @@ export class Snapshot {
       let opened = false;
       let fixed = at.fixed;
       const least = this.#cut.sliver;
+      /** What cuts all but a strip of it off for good: where nothing lies over that, it is what hides it. */
+      let cutBy: string | undefined;
       /** A strip at an edge (under 8 px and under half the element) counts as out of sight. */
       const strip = (part: Box) =>
         (part.h < least && part.h < cur.h / 2) || (part.w < least && part.w < cur.w / 2);
@@ -993,7 +1001,10 @@ export class Snapshot {
         const [middle, edge] = [cur.x + cur.w / 2, a.box.x + a.box.w];
         const moves = cut && (CONTROLS.has(n.role) || middle <= a.box.x || middle >= edge);
         if (cut && !moves) n.spot ??= { x: b.w / 2, y: b.h / 2 };
-        if (part && !moves && (still || a.box.w < least || a.box.h < least || !strip(part))) continue;
+        if (part && !moves && (still || a.box.w < least || a.box.h < least || !strip(part))) {
+          if (still && strip(part)) cutBy ??= a.ref;
+          continue;
+        }
         if (still || stays) {
           // A collapsed panel (zero or small height, clipped) that an expand control opens.
           const r = a.box.w < 1 || a.box.h < 1 || a.box.h < cur.h ? this.#revealer(a.el) : undefined;
@@ -1006,14 +1017,17 @@ export class Snapshot {
           return;
         }
         const { min, max } = along ?? rangeOf(numbers(c.scroll), c.how);
-        const dx = scrollDelta(cur, a.box, 'x', min.x, max.x, least);
-        const dy = scrollDelta(cur, a.box, 'y', min.y, max.y, least);
+        // The last title may stay cut at its edge: a head is a little wider than its rows (their borders).
+        const dx = scrollDelta(cur, a.box, 'x', min.x, max.x, along ? Math.min(SCROLLBAR, cur.w / 2) : least);
+        // Titles that go along sideways go nowhere else, and may stand a border higher or lower than their box.
+        const off = scrollDelta(cur, a.box, 'y', min.y, max.y, along ? 1.5 : least);
+        const dy = along && off !== undefined ? 0 : off;
         if (dx === undefined || dy === undefined) {
           if (part) continue;
           hide(along ? `outside the clipping box ${a.ref}` : `out of reach in ${a.ref}`);
           return;
         }
-        if (dx || dy) reveal.unshift({ action: 'scroll', target: along?.target ?? a.ref, dx, dy });
+        if (dx || dy) reveal.unshift(this.#turn(along?.target ?? a.ref, dx, dy));
         cur = { ...cur, x: cur.x - dx, y: cur.y - dy };
       }
       // A window of its own the app owns is placed by Windows on the screen: what is inside it is
@@ -1066,7 +1080,7 @@ export class Snapshot {
         if (at.inert && (!c || c.el.contains(el))) {
           // visible, not interactive
         } else if (!c) {
-          hide('covered');
+          hide(cutBy ? `all but an edge of it is outside the clipping box ${cutBy}` : 'covered');
           return;
         } else {
           n.cover = c.ref;
@@ -1095,7 +1109,32 @@ export class Snapshot {
 
   /** What a person does with what covers an element: scrolls it clear, or puts the cover away. */
   #past(n: SNode, at: Within, cover: SNode): RevealAction {
-    return this.#clearOf(n, at, cover) ?? { action: 'dismiss', target: cover.ref };
+    return (
+      this.#backToColumn(n, at) ?? this.#clearOf(n, at, cover) ?? { action: 'dismiss', target: cover.ref }
+    );
+  }
+
+  /**
+   * A title that went to the edge of its box and stuck there, under the others that did: the box is turned back
+   * to where its column stands. Undefined for anything else, and where the column is there.
+   */
+  #backToColumn(n: SNode, at: Within): RevealAction | undefined {
+    const table = n.role === 'columnheader' && this.#barOf(n) === n ? n.el.closest(TABLE) : undefined;
+    if (!table) return undefined;
+    const { under } = columns((e) => {
+      const b = this.byEl.get(e)?.box;
+      return b && { left: b.x, top: b.y, right: b.x + b.w, width: b.w };
+    });
+    const cell = [...table.querySelectorAll(CELL)].find(
+      (e) => !e.matches(`[${ATTR.stays}]`) && under(n.el, e),
+    );
+    const stands = cell && this.byEl.get(cell)?.box;
+    for (let c = at.cuts; stands && c && !c.frame; c = c.out) {
+      const { min, max } = rangeOf(numbers(c.scroll), c.how);
+      const dx = scrollDelta(stands, c.node.box!, 'x', min.x, max.x);
+      if (dx) return this.#turn(c.node.ref, dx, 0);
+    }
+    return undefined;
   }
 
   /** What stands out of the window of a page whose style lets no person scroll it. */
@@ -1210,13 +1249,12 @@ export class Snapshot {
           if (!by || there[axis] < show[axis] - 1 || there[axis] + b[size] > show[axis] + show[size] + 1)
             continue;
           if (bars.some((o) => intersect(o.box!, there))) continue;
-          return { action: 'scroll', target: s.target, dx: axis === 'x' ? by : 0, dy: axis === 'y' ? by : 0 };
+          return this.#turn(s.target, axis === 'x' ? by : 0, axis === 'y' ? by : 0);
         }
       }
       for (const axis of ['y', 'x'] as const) {
         const by = this.#beginningClear(n, b, show, s, bars, axis);
-        if (by)
-          return { action: 'scroll', target: s.target, dx: axis === 'x' ? by : 0, dy: axis === 'y' ? by : 0 };
+        if (by) return this.#turn(s.target, axis === 'x' ? by : 0, axis === 'y' ? by : 0);
       }
     }
     return undefined;

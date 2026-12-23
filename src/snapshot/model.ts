@@ -133,6 +133,8 @@ export interface RevealAction {
   target: string;
   dx?: number;
   dy?: number;
+  /** A box that its page scrolls itself: some go sideways only with Shift held. */
+  own?: true;
   width?: number;
   height?: number;
 }
@@ -246,6 +248,8 @@ export const ATTR = {
    */
   overflow: 'data-pb-ov',
   scroll: 'data-pb-scroll',
+  /** Its style lets no person scroll it, and its page does, by a scrollbar it draws on it. */
+  ownBar: 'data-pb-bar',
   pageScroll: 'data-pb-page-scroll',
   /**
    * What an element placed `absolute` or `fixed` is placed against ('' for the window), where a box
@@ -328,6 +332,7 @@ const NUMBERS = [
   ATTR.bg,
   ATTR.border,
   ATTR.scroll,
+  ATTR.ownBar,
   ATTR.pageScroll,
   ATTR.opacity,
   ATTR.font,

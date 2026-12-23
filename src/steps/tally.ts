@@ -1,7 +1,7 @@
 // How a check on several elements tallies: one rule for a page and a desktop, so `ensure no Dialog
 // is visible` means the same wherever it runs.
 import { categoryWord, type Description } from '../element-types/index.ts';
-import { notSeveral as severalMeant } from '../lexicon/index.ts';
+import { isPluralAlone, nounName, notSeveral as severalMeant, type Operand } from '../lexicon/index.ts';
 import { recordEvent } from '../records/index.ts';
 import type { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -16,6 +16,21 @@ export function isMany(d: Description): boolean {
 export function notSeveral(d: Description, n: number): PbError {
   const one = categoryWord(d.category ?? '')?.singular ?? 'element';
   return severalMeant(d.category ?? 'elements', targetLabel(d), n, one);
+}
+
+/**
+ * Whether what a loop or a context goes through is still too few: none, where it needs one, and one of a plural
+ * alone (`for the Rows`), which is waited for as the first is.
+ */
+export const tooFew = (q: unknown, n: number, needed: boolean): boolean =>
+  n < (!n && !needed ? 0 : isTree(q) && isPluralAlone(q) ? 2 : 1);
+
+const isTree = (q: unknown): q is Operand => !!q && typeof q === 'object' && 'kind' in q;
+
+/** The refusal of one where a plural alone is gone through; none is the loop's or the context's to say. */
+export function refusePluralOfOne(q: unknown, n: number): void {
+  if (n && isTree(q) && isPluralAlone(q) && tooFew(q, n, true))
+    throw severalMeant(q.kind === 'thing' ? (q.type ?? 'elements') : 'values', nounName(q), n);
 }
 
 /** Whether `every` has to find one: with the setting `emptyEvery` otherwise, a step goes on where there is none. */

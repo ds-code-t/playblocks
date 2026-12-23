@@ -63,10 +63,6 @@ export function noteFailedPage(
   if (nowhere) recordEvent({ type: 'nowhere', why: nowhere });
 }
 
-/** The page something failed on; none where it was on none. */
-export const pageFailedOn = (ti: TestInfo | undefined, error: unknown): Page | undefined =>
-  ti && failures.get(ti)?.find((f) => f.error === error)?.page;
-
 /** Pages held as they were read, of the latest failures: a page of 5,000 elements is some 15 MB. */
 const HELD = 2;
 /** Failures of a test whose page is read whatever it costs, and the share of its time the others may take. */

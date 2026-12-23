@@ -24,6 +24,7 @@ import {
   fillsSlot,
   foundName,
   foundNothing,
+  inAllAtOnce,
   isNotThere,
   isCount,
   isDataType,
@@ -418,7 +419,7 @@ async function notThere(a: StepAction, kit: DoKit, lostIn?: string): Promise<PbE
   if (on.kind !== 'thing' || !on.type) return undefined;
   // A plain name is looked for once more, also where no person can see it; anything more said of the thing is not.
   if (!on.name || on.name.quote === 'regex' || on.filters.length)
-    return nothingFound(a, `no ${on.type} was found`, lostCause(lostIn));
+    return nothingFound(a, `no ${on.type} was found`, lostCause(lostIn) ?? inAllAtOnce(on));
   return missing(
     a,
     {
@@ -752,7 +753,7 @@ async function foundHere(a: StepAction, q: Operand, p: LexPlace, one: boolean) {
   if (items.length >= (several ? 2 : 1)) return { items };
   const late = () => {
     const type = q.type ?? 'element';
-    if (q.quant === 'every') return p.ev.emptyEvery(type);
+    if (q.quant === 'every') return p.ev.emptyEvery(type, inAllAtOnce(q));
     if (several)
       throw nothingFound(
         a,
@@ -882,12 +883,12 @@ async function madeHere(q: Extract<Operand, { kind: 'found' | 'sum' }>, p: LexPl
   );
 }
 
+/** Why nothing there is as described, as far as the description tells. */
+const whyNone = (q: Operand | undefined): string =>
+  q && toldByIt(q) ? IT_NOT_SO : ((q && inAllAtOnce(q)) ?? 'nothing there matches the description yet');
+
 /** Nothing a phrase names is there. */
-function nothingFound(
-  a: StepAction,
-  what = 'nothing was found',
-  cause = a.lex?.query && toldByIt(a.lex.query) ? IT_NOT_SO : 'nothing there matches the description yet',
-): PbError {
+function nothingFound(a: StepAction, what = 'nothing was found', cause = whyNone(a.lex?.query)): PbError {
   return new PbError('E_NOT_FOUND', `${said(a)}: ${what}`, { possibleCause: `this may be because ${cause}` });
 }
 
@@ -928,13 +929,14 @@ const elementsOf = (a: StepAction, items: Awaited<ReturnType<typeof waitedTarget
     return x.node as PageNode;
   });
 
-/** The elements a context's own thing finds, where only the evaluator reads it. */
+/** The elements a context's own thing finds, where only the evaluator reads it; outside of any there is, there may be none. */
 export async function lexFound(
   a: StepAction,
   ev: Evaluator<PageNode | DataNode>,
   timeout: number,
 ): Promise<PageNode[]> {
-  const { items } = await waitedTargets(a.lex!.query!, ev, Date.now() + timeout);
+  const { items, noAction } = await waitedTargets(a.lex!.query!, ev, Date.now() + timeout);
+  if (a.not && noAction) return [];
   if (!items.length) throw nothingFound(a, undefined, lostCause(ev.lostIn));
   return elementsOf(a, items);
 }

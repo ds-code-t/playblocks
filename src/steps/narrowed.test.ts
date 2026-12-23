@@ -30,7 +30,7 @@ test('what is said after it and after a group is asked of what they name', () =>
     among: it,
   });
   assert.deepEqual(about('save it containing "A" as "x"'), { ...bare, filters: [contains('A')], among: it });
-  assert.deepEqual(about('click 2 of them'), { ...bare, among: it, count: { word: 'exactly', n: 2 } });
+  assert.deepEqual(about('click 2 of them'), { ...bare, among: it, count: { word: 'first', n: 2 } });
   assert.deepEqual(about('click them containing "A" or containing "B"'), {
     ...bare,
     filters: [{ kind: 'any', items: [contains('A'), contains('B')] }],
