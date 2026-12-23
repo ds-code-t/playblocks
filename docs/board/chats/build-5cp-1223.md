@@ -1,0 +1,10 @@
+# Chat "build-5cp-1223"
+
+status: active
+purpose: Take step 5cp of docs/plan.md, urgent: them and it over several things, to completion
+started: 2026-12-23T10:02:37Z
+last seen: 2026-12-23T10:02:37Z
+inbox mark: 2026-12-23T10:02:37Z
+
+## Log
+- 2026-12-23T10:02:37Z started: Take step 5cp of docs/plan.md, urgent: them and it over several things, to completion
