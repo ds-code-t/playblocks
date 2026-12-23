@@ -16,9 +16,10 @@
 // there that was not shown before (by its ref, the live element's), or says something else now (a line
 // kept free for a message). A text too small for the picture is found by what it pushed away. A
 // spinner that was already turning, a clock that ticks, a toast going away and the step's own typing
-// ring nothing. While a secret is typed
-// no picture is looked at: the page shows how it begins, and only the whole of it can be masked.
-import { AsyncResource } from 'node:async_hooks';
+// ring nothing. It is told of the last phrase on the page that did not find it there already (`turnOf`),
+// whichever phrase's listening heard it. While a secret is typed no picture is looked at: the page shows
+// how it begins, and only the whole of it can be masked.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Page, TestInfo } from '@playwright/test';
 import { runningStep } from '../data/index.ts';
 import type { PictureBox, SmallPicture } from '../driver-browser/index.ts';
@@ -29,7 +30,7 @@ import { currentSettings, timelineOf } from '../settings/index.ts';
 import type { SNode, Snapshot } from '../snapshot/index.ts';
 import { MASK, maskStamp, maskText, secretTyped } from '../template/index.ts';
 import { feedOf, type Watch } from '../watch/index.ts';
-import { frameForBell, lastFrame } from './capture.ts';
+import { frameForBell, lastFrame, snapshotOf, type StepRead } from './capture.ts';
 import { tabKey } from './session.ts';
 import { betweenWords, later } from '../registry/index.ts';
 
@@ -39,6 +40,24 @@ const BELL_MS = 250;
 const BELL_TAIL_MS = 2000;
 /** At most one picture of something that appeared for each page in this long (ms). */
 const RING_GAP_MS = 300;
+/** How many of a page's last turns are known: what a ring reads may be of one a few phrases back. */
+const TURNS = 4;
+
+/** A phrase's turn on a page: from its start there to the next one's. */
+interface Turn {
+  /** Runs the bell's work for it as a part of the phrase, so what that keeps is logged under it. */
+  here: <T>(fn: () => T) => T;
+  /** The page as the phrase found it: its first look, where that came before any input of its there. */
+  found?: () => Snapshot;
+  /** It has given input there. */
+  acted?: true;
+}
+
+/** A box of the window that changed (CSS pixels), and the turn it was heard in. */
+interface Heard {
+  box: PictureBox;
+  turn: Turn;
+}
 
 /** The bell of one page of a test. */
 interface PageBell {
@@ -50,6 +69,8 @@ interface PageBell {
   /** It listens until then (ms). */
   until: number;
   pictures: PictureBell;
+  /** The page's last turns, the one now at the end. */
+  turns: Turn[];
   /** Which listening this is: a new phrase on the page starts a new one, in the phrase's own context. */
   gen: number;
   /** The phrase that woke it last (`phraseNow`). */
@@ -61,9 +82,9 @@ interface PageBell {
   url?: string;
   /** When it last kept a picture of something that appeared (ms). */
   rung: number;
-  /** Whether a capture is under way, and the boxes (CSS pixels) heard meanwhile. */
+  /** Whether a capture is under way, and what is heard meanwhile. */
   capturing?: boolean;
-  pending: PictureBox[];
+  pending: Heard[];
   /** When the last picture came (ms), and whether a step gave input since. */
   pictured: number;
   input?: boolean;
@@ -95,10 +116,15 @@ export function bellListens(page: Page, input = false): void {
   const b = bellOf.get(page);
   if (!b || page.isClosed()) return;
   remember(b);
-  if (input) b.input = true;
-  b.until = Date.now() + BELL_TAIL_MS;
-  if (b.running && b.phrase === phraseNow) return;
+  const same = b.phrase === phraseNow;
   b.phrase = phraseNow;
+  if (!same) b.turns = [...b.turns.slice(1 - TURNS), { here: AsyncLocalStorage.snapshot() }];
+  if (input) {
+    b.input = true;
+    b.turns.at(-1)!.acted = true;
+  }
+  b.until = Date.now() + BELL_TAIL_MS;
+  if (b.running && same) return;
   const gen = ++b.gen;
   const before = b.running;
   const run: Promise<void> = (async () => {
@@ -112,6 +138,12 @@ export function bellListens(page: Page, input = false): void {
   b.running = run;
 }
 
+/** A phrase looked at the page: with its first look, before it gives input there, it finds it so. */
+export function bellSaw(page: Page, read: StepRead): void {
+  const turn = bellOf.get(page)?.turns.at(-1);
+  if (turn && !turn.acted) turn.found ??= () => snapshotOf(read);
+}
+
 /** Listen while a step acts or waits: the light bell reads the stamp, the heavy one the live picture. */
 async function listen(b: PageBell, gen: number): Promise<void> {
   let heavy = false;
@@ -121,11 +153,8 @@ async function listen(b: PageBell, gen: number): Promise<void> {
   const { smallPicture, smallPictures } = await later(() => import('../driver-browser/index.ts'));
   const live = () => b.gen === gen && Date.now() < b.until && !b.page.isClosed();
   if (heavy) {
-    // Its pictures come on the browser's connection: what they ring is the phrase's all the same.
-    const stop = await smallPictures(
-      b.page,
-      AsyncResource.bind((p: SmallPicture) => heard(b, p)),
-    );
+    // A picture may come while the listening of the phrase before still ends: it is of the turn now.
+    const stop = await smallPictures(b.page, (p) => heard(b, p, b.turns.at(-1)!));
     while (live()) await sleep(BELL_MS);
     await stop();
     return;
@@ -135,13 +164,13 @@ async function listen(b: PageBell, gen: number): Promise<void> {
     await own(
       'bell',
       async () => {
+        // The next phrase may begin before the picture is here: it is of the turn it was asked for in.
+        const turn = b.turns.at(-1)!;
         const stamp = secretTyped() ? undefined : (await feedOf(b.page).stamp())?.any;
         if (!stamp || stamp === b.stamp) return;
         const p = await smallPicture(b.page);
-        // Another phrase's listening began meanwhile: it takes its own picture of the change.
-        if (p && b.gen !== gen) return;
         b.stamp = stamp;
-        if (p) heard(b, p);
+        if (p) heard(b, p, turn);
       },
       true,
     );
@@ -178,7 +207,7 @@ function remember(b: PageBell): void {
 }
 
 /** A small picture came: what newly changed in it rings, unless the page went somewhere else. */
-function heard(b: PageBell, p: SmallPicture): void {
+function heard(b: PageBell, p: SmallPicture, turn: Turn): void {
   if (secretTyped()) return;
   for (const fn of takers) fn(b.ti, b.page, p);
   const url = b.page.url();
@@ -197,10 +226,13 @@ function heard(b: PageBell, p: SmallPicture): void {
   if (!b.pending.length) b.compare = was;
   b.pending.push(
     ...boxes.map((box) => ({
-      x: box.x * p.scale,
-      y: box.y * p.scale,
-      width: box.width * p.scale,
-      height: box.height * p.scale,
+      box: {
+        x: box.x * p.scale,
+        y: box.y * p.scale,
+        width: box.width * p.scale,
+        height: box.height * p.scale,
+      },
+      turn,
     })),
   );
   ring(b);
@@ -221,9 +253,10 @@ function ring(b: PageBell): void {
     }, wait).unref();
     return;
   }
-  const boxes = b.pending.splice(0);
+  const all = b.pending.splice(0);
   b.capturing = true;
-  b.capture = own('bell', () => captureAppeared(b, boxes, b.compare), true)
+  b.capture = all[0].turn
+    .here(() => own('bell', () => captureAppeared(b, all, b.compare), true))
     .catch(() => undefined)
     .finally(() => {
       b.capturing = false;
@@ -235,7 +268,18 @@ function ring(b: PageBell): void {
 const lastFrameKept = new WeakMap<Page, { t: number; plain: boolean }>();
 
 /**
- * Something appeared in boxes of the window (CSS pixels, the biggest first): the page is read from
+ * The turn that something new is told of: the last whose phrase did not find it there already. `heard` is the
+ * one in which the window was seen to change: what the turn before brought may be seen only then, and by
+ * the time the page is read the next may have done its own. One that never looked (a wait for a time) has
+ * what was heard in it.
+ */
+export function turnOf<T extends Pick<Turn, 'found'>>(el: SNode, turns: readonly T[], heard: T): T {
+  const at = turns.indexOf(heard);
+  return turns.findLast((t, i) => (t.found ? isNew(el, t.found(), true) : i <= at)) ?? heard;
+}
+
+/**
+ * Something appeared in boxes of the window (the biggest first): the page is read from
  * outside, what each box holds is named and logged, and the picture is kept at once, while it
  * shows, named by the first; the page is kept as a frame of the run record at most once every 2 s,
  * where what says what it is (a toast, a dialog) does not wait behind a plain text.
@@ -244,48 +288,55 @@ const lastFrameKept = new WeakMap<Page, { t: number; plain: boolean }>();
  * What the keyboard's focus is on changing (typing, a button pressed) is the step's own input, not
  * something that appeared.
  */
-async function captureAppeared(
-  b: PageBell,
-  boxes: PictureBox[],
-  compare: Snapshot | undefined,
-): Promise<void> {
-  const { page, ti } = b;
+async function captureAppeared(b: PageBell, all: Heard[], compare: Snapshot | undefined): Promise<void> {
+  const { page } = b;
   if (page.isClosed()) return;
+  const t = Date.now();
+  const before = newer(compare ?? b.known, b.seen);
+  // Read from outside, within the level in force for steps: never taken in the page quietly.
+  const { snap, read } = await frameForBell(page);
+  if (secretTyped()) return;
+  const { toldPage } = await later(() => import('./frames.ts'));
+  b.seen = snap;
+  // With no earlier read of the page to compare with, nothing can be told to be new.
+  if (!before) return;
+  const shown = all.flatMap(({ box, turn }) => {
+    const what = appearedIn(snap, box, before, toldPage(snap));
+    return what ? [{ box, ...what, turn: turnOf(what.el, b.turns, turn) }] : [];
+  });
+  if (!shown.length) return;
+  b.rung = t;
+  for (const { role, words, box, turn } of shown)
+    turn.here(() =>
+      b.watch.push({ kind: 'dom', sub: 'appeared', role, target: named(words), t, box }, runningStep()),
+    );
+  await shown[0].turn.here(() => keepShown(b, shown[0], t, snap, read));
+}
+
+/** Keep the picture while it shows, and the page as a frame, both named by the first thing that appeared. */
+async function keepShown(
+  { page, ti }: PageBell,
+  { role, words }: { role: string; words: string },
+  t: number,
+  snap: Snapshot,
+  read: StepRead,
+): Promise<void> {
   let s: ReturnType<typeof currentSettings> | undefined;
   try {
     s = currentSettings();
   } catch {}
-  const t = Date.now();
-  const before = newer(compare ?? b.known, b.seen);
-  const { frameDrawing } = await later(() => import('../driver-browser/index.ts'));
-  const { pageWords, styleFingerprint } = await later(() => import('../snapshot/index.ts'));
-  // Read from outside, within the level in force for steps: never taken in the page quietly.
-  const { snap, read } = await frameForBell(page);
-  if (secretTyped()) return;
-  const { keepFrame, toldPage } = await later(() => import('./frames.ts'));
-  b.seen = snap;
-  // With no earlier read of the page to compare with, nothing can be told to be new.
-  if (!before) return;
-  const shown = boxes.flatMap((box) => {
-    const what = appearedIn(snap, box, before, toldPage(snap));
-    return what ? [{ box, ...what }] : [];
-  });
-  if (!shown.length) return;
-  b.rung = t;
-  // Of the phrase that woke this bell, whatever step runs by now.
-  const step = runningStep();
-  for (const w of shown)
-    b.watch.push({ kind: 'dom', sub: 'appeared', role: w.role, target: named(w.words), t, box: w.box }, step);
   if (s && !timelineOf(s).keepPictures && s.visual.score === false) return;
   const { attachScreenshot } = await later(() => import('./run.ts'));
   // What it says may turn out to be a secret: it is called by its words as the test knows them at its end.
-  const [{ role, words }] = shown;
   const label = () => `${role} ${named(maskText(words))}`.trimEnd();
   await attachScreenshot(page, () => `appeared: ${label()}`);
-  const plain = PLAIN_ROLES.has(shown[0].role);
+  const plain = PLAIN_ROLES.has(role);
   const last = lastFrameKept.get(page);
   if (last && t - last.t < 2000 && (plain || !last.plain)) return;
   lastFrameKept.set(page, { t, plain });
+  const { frameDrawing } = await later(() => import('../driver-browser/index.ts'));
+  const { pageWords, styleFingerprint } = await later(() => import('../snapshot/index.ts'));
+  const { keepFrame } = await later(() => import('./frames.ts'));
   const { recordEvent } = await later(() => import('../records/index.ts'));
   recordEvent({ type: 'style', ...styleFingerprint(snap.nodes) });
   // The page while it shows, kept as a frame of the run record like every kept page.
@@ -318,12 +369,23 @@ const TRIES = 20;
 /** Roles that are a message as a whole: new words anywhere in one are the message's. */
 const MESSAGES = new Set(['alert', 'status', 'log', 'alertdialog', 'tooltip']);
 
-/** What an element says itself, its numbers aside: a clock or a counter that goes on says nothing new. */
+/** What an element says itself. */
 function saying(n: SNode): string {
   const words = MESSAGES.has(n.role)
     ? n.text
     : [...n.el.childNodes].map((c) => (c.nodeType === 3 ? c.textContent : ' ')).join('');
-  return words.replace(/\d+/g, '0').replace(/\s+/g, ' ').trim();
+  return words.replace(/\s+/g, ' ').trim();
+}
+
+/** Words with their numbers aside: a clock or a counter that goes on says nothing new. */
+const wordsAlone = (words: string): string => words.replace(/\d+/g, '0');
+
+/** Whether an element was not there before, or not shown, or said something else; its numbers count where `exactly`. */
+function isNew(n: SNode, before: Snapshot, exactly = false): boolean {
+  const was = before.byRef.get(n.ref);
+  if (!was || !drawn(was)) return true;
+  const [now, then] = [n, was].map((e) => (exactly ? saying(e) : wordsAlone(saying(e))));
+  return !!now && now !== then;
 }
 
 /**
@@ -343,21 +405,17 @@ export function appearedIn(
   box: PictureBox,
   before: Snapshot,
   told = snap,
-): { role: string; words: string; box?: PictureBox } | undefined {
+): { el: SNode; role: string; words: string; box?: PictureBox } | undefined {
   const inFocus = (n: SNode) => !!n.el.closest?.('[data-pb-focused="1"]');
   const known = new Map<SNode, boolean>();
-  const isNew = (n: SNode): boolean => {
+  const newHere = (n: SNode): boolean => {
     let is = known.get(n);
-    if (is === undefined) {
-      const was = before.byRef.get(n.ref);
-      const says = saying(n);
-      known.set(n, (is = !was || !drawn(was) || (!!says && says !== saying(was))));
-    }
+    if (is === undefined) known.set(n, (is = isNew(n, before)));
     return is;
   };
   const newAt = (x: number, y: number) => {
     const hits = snap.at(x, y);
-    return hits.some(inFocus) ? [] : hits.filter(isNew);
+    return hits.some(inFocus) ? [] : hits.filter(newHere);
   };
   /** What is new at the middle of the part of an element that a box shows. */
   const newOf = (n: SNode, within: PictureBox) => {
@@ -367,7 +425,7 @@ export function appearedIn(
   let fresh = newAt(box.x + box.width / 2, box.y + box.height / 2);
   let own: PictureBox | undefined;
   if (!fresh.length) {
-    const shown = snap.nodes.filter((n) => n.box && n.level === 'visible' && isNew(n) && !inFocus(n));
+    const shown = snap.nodes.filter((n) => n.box && n.level === 'visible' && newHere(n) && !inFocus(n));
     const area = (n: SNode) => {
       const [x0, y0, x1, y1] = sharedBy(n, box);
       return x1 > x0 && y1 > y0 ? (x1 - x0) * (y1 - y0) : 0;
@@ -398,6 +456,7 @@ export function appearedIn(
   const gone = el.name || el.text ? MASK : '';
   const words = (says.name || says.text || gone).replace(/\s+/g, ' ').trim();
   return {
+    el,
     role: el.role || el.tag,
     words,
     ...(own ? { box: own } : {}),
@@ -432,8 +491,9 @@ export function startBell(ti: TestInfo, watch: Watch, page: Page): void {
       page,
       until: 0,
       pictures: new PictureBell(),
+      turns: [],
       gen: 0,
-      phrase: 0,
+      phrase: -1,
       rung: 0,
       pending: [],
       pictured: 0,

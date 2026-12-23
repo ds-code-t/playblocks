@@ -14,7 +14,7 @@ import type { Level } from '../registry/index.ts';
 import { pickSources, Snapshot, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
 import { currentSettings, reachOf } from '../settings/index.ts';
 import { type FeedStamp, feedOf } from '../watch/index.ts';
-import { bellListens, phraseBegins } from './bell.ts';
+import { bellListens, bellSaw, phraseBegins } from './bell.ts';
 import { sayProfiles } from './packs.ts';
 import { later } from '../registry/index.ts';
 
@@ -127,10 +127,12 @@ async function countChanges(page: Page, level: Level): Promise<void> {
  * it is wanted: a kept page waits for the attempt's end (`frames.ts`), a step that needs the snapshot
  * (`pageFrame`) writes it at once, and both get the same one.
  */
-export function pageRead(page: Page): Promise<PageReadNow> {
+export async function pageRead(page: Page): Promise<PageReadNow> {
   // A look at the page: the step waits, and the bell listens.
   bellListens(page);
-  return readNow(page);
+  const now = await readNow(page);
+  bellSaw(page, now.read);
+  return now;
 }
 
 /**
@@ -143,6 +145,7 @@ export async function readBefore(
 ): Promise<{ read: StepRead; after: FeedStamp | undefined }> {
   bellListens(page);
   const { read, after } = await readNow(page, now);
+  bellSaw(page, read);
   if (after) handOn(page, after);
   return { read, after };
 }

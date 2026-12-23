@@ -182,6 +182,17 @@ for (const bell of ['light', 'heavy'] as const)
       await page.reload();
     }
   });
+
+for (const bell of ['light', 'heavy'] as const)
+  test(\`what a press brings is of that press, however soon the next one comes, with the \${bell} bell\`, async ({ page }) => {
+    profile({ timeline: { bell } });
+    // Each button adds a line of its own as it is pressed.
+    const presses = [...'ABCDEFGH'];
+    const answers = presses.map((k) => \`<button onclick="out.insertAdjacentHTML('beforeend', '<p role=status>Said \${bell} \${k}</p>')">\${k}</button>\`).join(' ');
+    await page.goto(\`data:text/html,\${encodeURIComponent(\`<title>Presses</title><style>p { margin: 0; font-size: 26px }</style>\${answers}<div id="out"></div>\`)}\`);
+    for (const k of presses) await pb(\`click the "\${k}" Button\`);
+    await pb('wait for 700 milliseconds');
+  });
 `;
 
 test('a line takes with it what it leads to', async (t) => {
@@ -193,24 +204,46 @@ test('a line takes with it what it leads to', async (t) => {
   // The app is a recorded window (a tree of UI Automation), so this runs on every machine.
   const window = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
   const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_UIA_FIXTURE: window });
-  assert.deepEqual([s.passed, s.failed, s.flaky], [7, 0, 0], JSON.stringify(s.failures, null, 1));
+  assert.deepEqual([s.passed, s.failed, s.flaky], [9, 0, 0], JSON.stringify(s.failures, null, 1));
   const logs = readdirSync(join(dir, 'playblocks-results'), { recursive: true, encoding: 'utf8' })
     .filter((f) => f.endsWith('log.jsonl'))
     .map((f) => readLog(join(dir, 'playblocks-results', dirname(f))));
-  // Each row of what appeared, its picture and the page kept as it did, with the browser it was in and its step.
-  const appeared = logs.flatMap((log) =>
-    log.flatMap((e) => {
-      const by = /status "Sent by (\w+)/.exec(`${e.msg} ${JSON.stringify(e.d ?? {})}`)?.[1];
-      return by && e.k !== 'step'
-        ? [{ by, k: e.k, step: log.find((x) => x.k === 'step' && x.st === e.st)?.msg ?? '' }]
-        : [];
-    }),
-  );
-  for (const by of ['Alice', 'Main'])
+  // Each row of what appeared, its picture and the page kept as it did, with its step.
+  const appeared = (said: RegExp) =>
+    logs.flatMap((log) =>
+      log.flatMap((e) => {
+        const by = said.exec(`${e.msg} ${JSON.stringify(e.d ?? {})}`)?.[1];
+        return by && e.k !== 'step'
+          ? [{ by, k: e.k, step: log.find((x) => x.k === 'step' && x.st === e.st)?.msg ?? '' }]
+          : [];
+      }),
+    );
+  // In Alice's browser it is of the press there. In the test's own it may show as the wait begins, a step there too.
+  const of: Record<string, string[]> = {
+    Alice: ['click the "Send" Button in the "Alice" Browser'],
+    Main: ['click the "Send" Button', 'wait for 700 milliseconds'],
+  };
+  const sent = appeared(/status "Sent by (\w+)/);
+  for (const by of Object.keys(of))
     assert.ok(
-      appeared.some((e) => e.by === by && e.k === 'dom'),
+      sent.some((e) => e.by === by && e.k === 'dom'),
       by,
     );
-  const wrong = appeared.filter((e) => e.step.includes('"Alice" Browser') !== (e.by === 'Alice'));
-  assert.deepEqual(wrong, []);
+  assert.deepEqual(
+    sent.filter((e) => !of[e.by].includes(e.step)),
+    [],
+  );
+  // Never of a step before the press. The light bell looks at the page now and then, so it sees most of them
+  // when the next press is under way: they are of the press that brought them all the same.
+  const said = appeared(/status "Said (\w+ \w)/).map(({ by, step }) => {
+    const [bell, press] = by.split(' ');
+    return { bell, press, of: /"(\w)" Button/.exec(step)?.[1] ?? 'the wait' };
+  });
+  assert.deepEqual(
+    said.filter((e) => e.of < e.press),
+    [],
+  );
+  const light = said.filter((e) => e.bell === 'light');
+  const own = light.filter((e) => e.of === e.press);
+  assert.ok(own.length > light.length * 0.6, JSON.stringify(light));
 });

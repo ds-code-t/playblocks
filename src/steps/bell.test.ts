@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Snapshot } from '../snapshot/index.ts';
-import { appearedIn, named } from './bell.ts';
+import { appearedIn as appeared, named, turnOf } from './bell.ts';
+
+/** What appeared, without its element. */
+function appearedIn(...args: Parameters<typeof appeared>) {
+  const all = appeared(...args);
+  if (!all) return undefined;
+  const { el: _, ...what } = all;
+  return what;
+}
 
 const frame = (outcome: string, more = '') =>
   new Snapshot({
@@ -110,4 +118,27 @@ test('what appeared is called by whole words, and never by a part of a long one'
   assert.equal(named('k'.repeat(61)), '"…"');
   assert.equal(named('k'.repeat(60)), JSON.stringify('k'.repeat(60)));
   assert.equal(named('カ'.repeat(80)), JSON.stringify('カ'.repeat(60)));
+});
+
+test('what appeared is told of the last phrase that did not find it there already', () => {
+  const found = (outcome?: string) => (outcome === undefined ? {} : { found: () => frame(outcome) });
+  /** Which of the phrases, by how each found the page, a message is told of that was heard in one of them. */
+  const of = (heard: number, ...pages: (string | undefined)[]) => {
+    const turns = pages.map(found);
+    const { el } = appeared(frame('Order 12 sent'), { x: 64, y: 192, width: 64, height: 64 }, frame(''))!;
+    return turns.indexOf(turnOf(el, turns, turns[heard]));
+  };
+  // Heard in the phrase that brought it, though the page was read as the next was under way.
+  assert.equal(of(0, '', 'Order 12 sent'), 0);
+  // Heard only in the next, or the one after, which found it there.
+  assert.equal(of(1, '', 'Order 12 sent'), 0);
+  assert.equal(of(2, '', 'Order 12 sent', 'Order 12 sent'), 0);
+  // What was heard was of the first; what stands there as the page is read, the next one brought.
+  assert.equal(of(0, '', 'Card declined'), 1);
+  assert.equal(of(0, '', 'Order 11 sent'), 1);
+  // A phrase that never looked has what was heard in it, and nothing that was heard before it.
+  assert.equal(of(1, '', undefined), 1);
+  assert.equal(of(0, '', undefined), 0);
+  // All found it there, or none is known any more: the one it was heard in.
+  assert.equal(of(1, 'Order 12 sent', 'Order 12 sent'), 1);
 });

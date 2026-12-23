@@ -71,7 +71,7 @@ test('pages read in the steps are written at the end, in order, at the moment ea
 
 const LATE = `import { pb, test } from 'playblocks';
 test('a late message', async ({ page }) => {
-  await page.setContent(\`<!doctype html><h1>Order</h1><button onclick="setTimeout(() => { out.textContent = 'Card declined' }, 250); setTimeout(() => { next.hidden = false }, 1500)">Pay</button>
+  await page.setContent(\`<!doctype html><h1>Order</h1><button onclick="setTimeout(() => { out.textContent = 'Card declined' }, 1200); setTimeout(() => { next.hidden = false }, 2400)">Pay</button>
     <button id="next" hidden>Next</button><p id="out" role="alert"></p>\`);
   await pb('click the "Pay" Button');
   await pb('click the "Next" Button');
