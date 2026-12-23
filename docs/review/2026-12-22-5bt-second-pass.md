@@ -78,7 +78,7 @@ My recommendation: in a field on a Mac, what Alt types with a digit is what the 
 
 ### 4. To build: what contains `{{k}}` contains the thing itself, however `k` was kept (older)
 
-**Dan, 2026-12-23: always the thing itself, however `k` was saved. A line that means the words says `{{k.text}}`. A comparison of values (`{{k}} is "Pick"`) uses the value as it was saved, as today.**
+**The lead's call, 2026-12-23, for Dan's review (`docs/open-items.md`): always the thing itself, however `k` was saved. A line that means the words says `{{k.text}}`. A comparison of values (`{{k}} is "Pick"`) uses the value as it was saved, as today.**
 
 A "Pick" Button in the 1st Row and in the 2nd, the one of the 2nd kept, and a "Side" Section with the plain word `Pick` in it. Today `contains {{k}}` and `with {{k}}` go by the words of the thing, in whichever way it got its name:
 
@@ -101,7 +101,7 @@ It is the same after `save the 2nd "Pick" Button as "k"`, `click the 2nd "Pick" 
 
 Where it stands in the code: `HOLDS` in `src/lexicon/stands.ts` leaves `contains` and `with` out of the words after which a reference is the element; `atKept` in `src/steps/named.ts` says that what a thing holds is told by its words; and a plain check goes by the value's text in `src/steps/bind.ts` (`expect: 'contains'`). `contains it` asks for the element since step 5bi. Not tried.
 
-Three cases Dan's answer does not name, as this chat reads it:
+Three cases the call does not name, as this chat reads them (the lead agrees, and adds that a kept thing that has gone is not found, and its words are never asked in its place):
 
 - several kept things (`contains any of {{$all(ks)}}`) are each the thing itself; today the "Side" Section holds one of them, by the word;
 - a kept value (`save "Ada" as "w"`) is no thing, and is looked for in the words, as today;
