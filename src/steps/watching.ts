@@ -147,7 +147,7 @@ onBlockProfile(() => void watchDensity().catch(() => undefined));
 export async function stepInput<T>(page: Page, fn: () => Promise<T>): Promise<T> {
   const ti = testNow();
   const w = ti && watches.get(ti);
-  w?.ownInputStart();
+  w?.ownInputStart(page);
   bellListens(page, true);
   try {
     return await fn();

@@ -1,7 +1,8 @@
 // The run timeline's density and its links: every record states the density it was kept at; a
 // request started by the page's markup is linked to the element whose address it is, in the frame of
 // that moment, at every density; at the density dense a request a script sent says who started it
-// (the step's input, or the background) with its async stack.
+// (the step's input, or the background) with its async stack: the input its own browser was given last,
+// also once the step that gave it is over, but not while another runs there.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,7 +11,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
 const PAGE = `<!doctype html><body>
-<button id="show">Show</button> <button id="save">Save</button>
+<button id="show">Show</button> <button id="save">Save</button> <button id="later">Later</button>
 <p id="msg"></p>
 <script>
 document.getElementById('show').onclick = () => {
@@ -22,6 +23,9 @@ document.getElementById('show').onclick = () => {
 };
 document.getElementById('save').onclick = function onSaveClick() {
   setTimeout(() => fetch('/save').then(() => (document.getElementById('msg').textContent = 'Saved')), 200);
+};
+document.getElementById('later').onclick = function onLaterClick() {
+  setTimeout(() => fetch('/later'), 600);
 };
 </script></body>`;
 
@@ -55,6 +59,21 @@ test('dense', async ({ page }) => {
   profile({ timeline: 'dense' });
   await walk(page);
 });
+
+test('two browsers', async ({ page }) => {
+  profile({ timeline: 'dense' });
+  await ready;
+  const shop = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/';
+  await page.goto(shop);
+  await pb('click the "Later" Button');
+  await pb('wait for 1 second');
+  await pb('open a new Browser as "Alice"');
+  await pb('navigate to "' + shop + '", then switch to the 1st Browser');
+  await pb('click the "Save" Button');
+  const alice = page.context().browser()!.contexts().at(-1)!.pages()[0];
+  await alice.evaluate(() => void setTimeout(function aliceTimer() { fetch('/alice'); }, 20));
+  await page.waitForTimeout(700);
+});
 `;
 
 /** A run's records by test title, with their log entries. */
@@ -87,7 +106,7 @@ test('a record states its density; requests link to their element at every densi
   });
   const run = await runTests(dir, {});
   const recs = records(dir);
-  assert.equal(recs.size, 2, JSON.stringify(run).slice(0, 400));
+  assert.equal(recs.size, 3, JSON.stringify(run).slice(0, 400));
   // A plain run is onFailure.
   const plain = recs.get('plain')!;
   const dense = recs.get('dense')!;
@@ -101,19 +120,26 @@ test('a record states its density; requests link to their element at every densi
     assert.equal((pic.d as { attr: string }).attr, 'src');
   }
   // Who started a request: only at dense, from its async stack.
-  assert.ok(!plain.log.some((e) => (e.d as { cause?: string } | undefined)?.cause));
-  const caused = dense.log.filter((e) => (e.d as { cause?: string } | undefined)?.cause) as {
-    msg: string;
-    d: { cause: string; stack: string[] };
-  }[];
-  const save = caused.find((e) => e.d.stack.some((l) => /onSaveClick/.test(l)));
-  assert.ok(save, JSON.stringify(caused.slice(0, 6)));
-  assert.equal(save.d.cause, 'step');
+  type Caused = { msg: string; d: { cause: string; stack: string[] } };
+  const causedIn = (title: string) =>
+    recs.get(title)!.log.filter((e) => (e.d as { cause?: string } | undefined)?.cause) as unknown as Caused[];
+  /** The first request with a function in its stack. */
+  const from = (title: string, fn: string) => {
+    const one = causedIn(title).find((e) => e.d.stack.some((l) => l.includes(fn)));
+    assert.ok(one, `${fn}: ${JSON.stringify(causedIn(title).slice(0, 6))}`);
+    return one.d;
+  };
+  assert.deepEqual(causedIn('plain'), []);
+  const save = from('dense', 'onSaveClick');
+  assert.equal(save.cause, 'step');
   assert.ok(
-    save.d.stack.some((l) => /^setTimeout /.test(l)),
-    save.d.stack.join(' | '),
+    save.stack.some((l) => /^setTimeout /.test(l)),
+    save.stack.join(' | '),
   );
-  const poll = caused.find((e) => e.d.stack.some((l) => /pollTimer/.test(l)));
-  assert.ok(poll, JSON.stringify(caused.slice(0, 6)));
-  assert.equal(poll.d.cause, 'background');
+  assert.equal(from('dense', 'pollTimer').cause, 'background');
+  // The step that runs by then is not what sent it.
+  assert.equal(from('two browsers', 'onLaterClick').cause, 'background');
+  // Nor is an input what another browser's page sends.
+  assert.equal(from('two browsers', 'onSaveClick').cause, 'step');
+  assert.equal(from('two browsers', 'aliceTimer').cause, 'background');
 });

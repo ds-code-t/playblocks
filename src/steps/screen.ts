@@ -244,7 +244,7 @@ export async function captureScreen(
   const beside = ti && (await besidePage(ti, page));
   await shot(page, { path: file, type: 'png', scale: 'css', reach });
   await beside?.taken(false);
-  if (beside) holdPicture(ti, { ...beside, ...inFile(ti, file) });
+  if (beside) holdPicture(ti, { ...beside, ...inFile(file) });
   return file;
 }
 

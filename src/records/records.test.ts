@@ -78,6 +78,7 @@ test('the reporter writes relative paths with / on every OS', async () => {
     const config = {
       version: '1.0.0',
       workers: 1,
+      reporter: [],
       projects: [{ name: 'chromium', testDir: join(root, 'tests'), timeout: 1000, retries: 0, use: {} }],
     };
     const rep = new PlayBlocksReporter({ rootDir: root, outputDir: join(root, 'out') });

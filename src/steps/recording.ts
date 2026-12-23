@@ -550,7 +550,7 @@ function writeRing(ti: TestInfo, dir: string, name: string, kept: Frame[], what:
     const file = `${String(i + 1).padStart(4, '0')}.${fr.data[0] === 0x89 ? 'png' : 'jpg'}`;
     writeFileSync(join(sdir, file), fr.data);
     names.push(`${name}/${file}`);
-    holdPicture(ti, { ...fr.beside, ...inFile(ti, join(sdir, file)) });
+    holdPicture(ti, { ...fr.beside, ...inFile(join(sdir, file)) });
   }
   const f = join(dir, `${name}.html`);
   writeFileSync(f, flipBook(names, what));

@@ -169,6 +169,7 @@ import { inItsTime, lengthSaid, refuseUnsaved, waitForValue } from './valuewait.
 import type { Surface } from './surface.ts';
 import { checkPage, keepFrame, keepStepFrame } from './frames.ts';
 import {
+  attachFile,
   besidePage,
   holdPicture,
   inFile,
@@ -3101,13 +3102,13 @@ async function attachPartScreenshot(
       boxes: (text) => beside.shown.boxes(text).map((b) => ({ ...b, x: b.x - x, y: b.y - y })),
       width: () => width,
     },
-    ...inFile(ti, file),
+    ...inFile(file),
   });
   // The part is kept in the page's pixels, where it stays after a scroll.
   const clip = { ...at.clip, x: at.clip.x + at.win.scroll.x, y: at.clip.y + at.win.scroll.y };
   const img = pictureId(readFileSync(file));
   recordEvent({ type: 'shot', name, tab: tabKey(ti, page), img, part: { ...clip } });
-  await ti.attach(name, { path: file, contentType: 'image/png' });
+  attachFile(ti, name, file, 'image/png');
 }
 
 /**
@@ -3126,7 +3127,7 @@ export async function attachPicture(
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, png);
   recordEvent({ type: 'shot', name: called(name), img: pictureId(png) }, when);
-  await keepPicture(ti, file, name, { masked, shown });
+  keepPicture(ti, file, name, { masked, shown });
 }
 
 /** What a picture is called now. */
@@ -3136,16 +3137,11 @@ const called = (name: string | (() => string)): string => maskText(typeof name =
  * A picture in a file of the test is attached, and held to what the test knows at its end. One that is
  * called by the page's own words is attached only then: they may say what is a secret.
  */
-async function keepPicture(
-  ti: TestInfo,
-  file: string,
-  name: string | (() => string),
-  was: Painted,
-): Promise<void> {
-  const attach = () => ti.attach(called(name), { path: file, contentType: 'image/png' });
+function keepPicture(ti: TestInfo, file: string, name: string | (() => string), was: Painted): void {
+  const attach = () => attachFile(ti, called(name), file, 'image/png');
   const late = typeof name === 'function';
-  if (!late) await attach();
-  holdPicture(ti, { ...was, ...inFile(ti, file), ...(late ? { attach } : {}) });
+  if (!late) attach();
+  holdPicture(ti, { ...was, ...inFile(file), ...(late ? { attach } : {}) });
 }
 
 const lastDrain = new WeakMap<Page, number>();
@@ -3235,7 +3231,7 @@ async function takeScreenshot(page: Page | undefined, as: string | (() => string
     const step = /^(after|appeared): /.test(name);
     if (step && !keep && score) {
       recordEvent({ type: 'shot', name, tab, img: hash, bytes: png.length, file });
-      holdPicture(ti, { ...was, ...inFile(ti, file) });
+      holdPicture(ti, { ...was, ...inFile(file) });
       return true;
     }
     if (step && !keep) {
@@ -3250,7 +3246,7 @@ async function takeScreenshot(page: Page | undefined, as: string | (() => string
       bytes: png.length,
       ...(masked ? { masked: true } : {}),
     });
-    await keepPicture(ti, file, as, was);
+    keepPicture(ti, file, as, was);
     return true;
   } catch {
     return false;

@@ -13,7 +13,7 @@ import {
   textOf,
   TypedValue,
 } from '../lexicon/index.ts';
-import { PbError, toldShort } from '../registry/index.ts';
+import { partSaid, PbError, toldShort, valueSaid } from '../registry/index.ts';
 import { HOOD_NAME } from '../snapshot/index.ts';
 import { forUse, truthy } from '../template/index.ts';
 import { statusIs, stepStatus } from './background.ts';
@@ -216,8 +216,13 @@ async function chain(a: StepAction, k: DoKit): Promise<void> {
 const written = (a: StepAction, side: 'subject' | 'value', v: unknown): unknown =>
   a.numbers?.includes(side) && typeof v === 'string' ? Number(v) : v;
 
-/** Several values as a failure says them: `("a", or "b")`, `none of ("a", "b")`. */
-function joinedSaid({ by, how }: Joined, items: string[]): string {
+/** How many of several values a failure says. */
+const SAID_ITEMS = 10;
+
+/** Several values as a failure says them, the first of many: `("a", or "b")`, `none of ("a", "b")`. */
+function joinedSaid({ by, how }: Joined, values: unknown[]): string {
+  const items = values.slice(0, SAID_ITEMS).map(valueSaid);
+  if (values.length > SAID_ITEMS) items.push(`… ${values.length} items`);
   if (!how) return `(${items.join(by === 'or' ? ', or ' : ', and ')})`;
   // Rows of the how-many table, by the words a step writes in front of a list.
   const word = { no: 'none', every: 'all' }[how.word] ?? how.word;
@@ -238,7 +243,7 @@ function comparedBy(a: StepAction): string | undefined {
 function holdsTrue(a: StepAction, k: DoKit): void {
   const v = k.value(a.subject ?? '');
   if (truthy(v)) return;
-  const is = v === undefined || v === null ? 'nothing' : JSON.stringify(forUse(v));
+  const is = v === undefined || v === null ? 'nothing' : valueSaid(forUse(v));
   throw new PbError('E_ASSERT', `${stepSaid(a)}: it is ${is}, which is not true`);
 }
 
@@ -263,15 +268,11 @@ function compare(a: StepAction, k: DoKit, given?: { value: unknown }): void {
   );
   const ok = a.valueList ? listHolds(a.valueList, each) : each[0];
   if (ok !== !!a.not) return;
-  const shown = a.valueList
-    ? joinedSaid(
-        a.valueList,
-        rights.map((r) => JSON.stringify(r)),
-      )
-    : JSON.stringify(rights[0]);
+  const shown = a.valueList ? joinedSaid(a.valueList, rights) : valueSaid(rights[0]);
+  const why = a.not ? '' : because ? ` (${because()})` : a.valueList ? '' : partSaid(left, rights[0]);
   throw new PbError(
     'E_ASSERT',
-    `expected ${JSON.stringify(left)} ${a.not ? 'not ' : ''}to ${heldWord(a.op ?? 'is')} ${shown}${because && !a.not ? ` (${because()})` : ''}`,
+    `expected ${valueSaid(left)} ${a.not ? 'not ' : ''}to ${heldWord(a.op ?? 'is')} ${shown}${why}`,
   );
 }
 
@@ -312,7 +313,9 @@ async function holdsOn(seen: Seen, a: StepAction, v: Against | undefined, type?:
 
 /** What a person sees of it, in a few words, for a failure. */
 function said(seen: Seen): string {
-  return seen.held !== undefined ? `it holds "${seen.held}"` : `it shows "${toldShort(seen.text, 80)}"`;
+  return seen.held !== undefined
+    ? `it holds "${toldShort(seen.held, 80)}"`
+    : `it shows "${toldShort(seen.text, 80)}"`;
 }
 
 /**
@@ -365,7 +368,7 @@ async function one(a: StepAction, t: Target, v: Against | undefined, k: DoKit): 
     return last !== undefined || absent;
   });
   if (ok) return;
-  if (dialog !== undefined) throw new PbError('E_ASSERT', `the last dialog said "${dialog}"`);
+  if (dialog !== undefined) throw new PbError('E_ASSERT', `the last dialog said ${valueSaid(dialog)}`);
   if (several && !absent) throw severalFit(several, targetLabel(t), `${stepSaid(a)}: `);
   if (!found && !presence) throw await missing(a, t, s, k);
   const showing = a.expect === 'visible' || a.expect === 'displayed';
@@ -391,25 +394,27 @@ function failure(
 ): PbError {
   const not = !!a.not;
   const what = targetLabel(t);
-  const vs = JSON.stringify(v);
+  const vs = valueSaid(v);
   switch (a.expect) {
     case 'contains':
     case 'text':
       if (seen?.held !== undefined)
         return new PbError(
           'E_ASSERT',
-          `${what} holds ${JSON.stringify(seen.held)}; expected it ${not ? 'not ' : ''}to ${heldWord(a.expect === 'contains' ? 'contains' : (a.op ?? 'is'))} ${vs}`,
+          `${what} holds ${valueSaid(seen.held)}; expected it ${not ? 'not ' : ''}to ${heldWord(a.expect === 'contains' ? 'contains' : (a.op ?? 'is'))} ${vs}`,
           {
             possibleCause:
               'this may be because a comparison reads what the element holds (what is typed in a field, the option chosen in a dropdown); its label is read as a member (its possessive and "label")',
           },
         );
       break;
-    case 'shows':
+    case 'shows': {
+      const is = (seen?.held ?? seen?.text ?? '').trim();
       return new PbError(
         'E_ASSERT',
-        `${what} is ${JSON.stringify((seen?.held ?? seen?.text ?? '').trim())}${not ? '' : `, not ${vs}`}`,
+        `${what} is ${valueSaid(is)}${not ? '' : `, not ${vs}${partSaid(is, v)}`}`,
       );
+    }
     case 'value':
     case 'exists':
       break;

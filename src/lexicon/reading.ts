@@ -28,7 +28,7 @@ import {
   writtenByOf,
 } from './kept.ts';
 import { noMember, readsMember } from './members.ts';
-import { PbError, withArticle } from '../registry/index.ts';
+import { PbError, valueShort, withArticle } from '../registry/index.ts';
 
 type Groups = Record<string, string | undefined>;
 
@@ -264,8 +264,8 @@ const unsaid = (r: NotRead): string =>
     ? ': it could be more than one, and is masked'
     : ': it is masked, so what is wrong with it is not said';
 
-/** A value shown in a failure: text in quotes, anything else as it is written. */
-const shown = (v: unknown) => JSON.stringify(typeof v === 'object' ? textOf(v) : (v ?? ''));
+/** A value shown in a failure: text in quotes, anything else as it is written, told short. */
+export const shown = (v: unknown): string => valueShort(typeof v === 'object' ? textOf(v) : (v ?? ''));
 
 /** The member of a type that is itself of a kind (money's `amount` is a number), when one is. */
 const memberOfKind = (type: string, kind: string): string | undefined =>

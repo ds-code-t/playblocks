@@ -59,8 +59,8 @@ interface Pictured extends Painted {
   picture(): Buffer;
   /** Write it again wherever it stands. */
   put(png: Buffer): void;
-  /** What it is attached as at the test's end, where it was not yet. */
-  attach?(): Promise<unknown>;
+  /** Attach it at the test's end, where it was not yet. */
+  attach?(): void;
 }
 
 const kept = new WeakMap<TestInfo, Pictured[]>();
@@ -73,21 +73,19 @@ export function holdPicture(ti: TestInfo, picture: Pictured): void {
   else kept.set(ti, [picture]);
 }
 
-/** The file an attached one was copied to: Playwright names it by where it came from. */
-const copyOf = (ti: TestInfo, file: string): string | undefined => {
-  const from = createHash('sha1').update(file).digest('hex');
-  return ti.attachments.find((a) => a.path?.includes(from))?.path;
-};
-
-/** Write a file of a test again, and the copy Playwright made of it as it was attached. */
-export function putFile(ti: TestInfo, file: string, content: string | Buffer): void {
-  for (const f of [file, copyOf(ti, file)]) if (f) writeFileSync(f, content);
+/**
+ * Attach a file of the test's own folder as it stands there. Playwright's `attach` copies it to one named
+ * by what it is called, and a step's picture is called by its line: a word of it that only a later line
+ * keeps secret would stay in the name of that file, and in each report that says where it is.
+ */
+export function attachFile(ti: TestInfo, name: string, file: string, contentType: string): void {
+  ti.attachments.push({ name, path: file, contentType });
 }
 
 /** A picture in a file of its own. */
-export const inFile = (ti: TestInfo, file: string): Pick<Pictured, 'picture' | 'put'> => ({
+export const inFile = (file: string): Pick<Pictured, 'picture' | 'put'> => ({
   picture: () => readFileSync(file),
-  put: (png) => putFile(ti, file, png),
+  put: (png) => writeFileSync(file, png),
 });
 
 /** A page's changes as its log was read: those from one moment to another. */
@@ -270,7 +268,7 @@ export async function finishPictures(ti: TestInfo): Promise<void> {
       // What cannot be told of a picture is taken to show.
       paintAgain(p, [EVERYWHERE]);
     }
-    await p.attach?.().catch(() => undefined);
+    p.attach?.();
   }
   looks.delete(ti);
 }

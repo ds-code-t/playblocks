@@ -62,3 +62,25 @@ export function valueShort(value: unknown, most = 80): string {
     ? toldShort(json, most)
     : toldShort(JSON.stringify(value, null, 1).replace(/\n\s*/g, ' '), most);
 }
+
+/** How many letters of a value the failure of a check says. */
+const VALUE_LETTERS = 500;
+
+/** A value as the failure of a check says it: told short, and how long one that is cut is. */
+export function valueSaid(value: unknown): string {
+  const said = valueShort(value, VALUE_LETTERS);
+  if (typeof value === 'string') {
+    const { length } = masked(value);
+    return length > VALUE_LETTERS ? `${said} (${length} letters)` : said;
+  }
+  return Array.isArray(value) && !said.endsWith(']') ? `${said} (${value.length} items)` : said;
+}
+
+/** Where two values part of which the same is said, being cut; empty where what is said tells them apart. */
+export function partSaid(a: unknown, b: unknown): string {
+  const [x, y] = [a, b].map((v) => masked(typeof v === 'string' ? v : (JSON.stringify(v) ?? '')));
+  if (x === y || valueShort(a, VALUE_LETTERS) !== valueShort(b, VALUE_LETTERS)) return '';
+  let at = 0;
+  while (x[at] === y[at]) at++;
+  return ` (they differ from letter ${at + 1} on)`;
+}

@@ -5,7 +5,7 @@
 // title a report gets before the field is found.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { filesLeft, freshProject, picturesLeft } from '../../scripts/testkit.ts';
@@ -176,7 +176,8 @@ test('long', async ({ page }) => {
     files.includes('screens/Shop/screen.png') && files.some((p) => p.startsWith('frozen/Shop/frames/')),
   );
   // It is called by what else it says.
-  assert.ok(files.some((p) => /t-made\/attachments\/appeared-status-Your-key-/.test(p)));
+  const own = filesLeft(dir).find(([p]) => p === 'own.json')![1];
+  assert.ok(own.includes('"name": "appeared: status \\"Your key ******.\\""'));
 });
 
 test('nor where it stands in a frame, moves, goes away, or is on a page that is gone', async (t) => {
@@ -359,4 +360,75 @@ test('another field', async ({ page }) => {
   }
   // A text for a field that holds none is told as it is, where its name is misspelt too.
   assert.ok(holding(files, 'plainly').some((p) => p.startsWith('own.json')));
+});
+
+test('a word of a line that only a later line keeps secret is in no name of a picture', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    't.spec.ts': `${HEAD}
+const run = async (page, name) => {
+  profile({ timeline: 'dense' });
+  const key = keyOf(name);
+  await open(page, '<button>' + key + '</button><button>Go</button>');
+  await pb('click the "' + key + '" Button');
+  await pb('take a screenshot as "all ' + key + '"');
+  await pb('take a screenshot of the "Go" Button as "part ' + key + '"');
+  return key;
+};
+test('called', async ({ page }) => {
+  await pb('save "' + (await run(page, 'called')) + '" kept secret as "key"');
+});
+test('unmet', async ({ page }) => {
+  const key = await run(page, 'unmet');
+  await pb('verify the "' + key + '" Link is visible', { timeout: 300 });
+  await pb('save "' + key + '" kept secret as "key"');
+});
+`,
+  });
+  await assert.rejects(runTests(dir, {}), /1 failed, 1 passed/);
+  // The report that several machines' runs are merged from was told the line by then.
+  const files = ran(dir).filter(([p]) => !p.endsWith('report.zip!report.jsonl'));
+  for (const name of ['called', 'unmet']) assert.deepEqual(holding(files, keyOf(name)), [], name);
+  // Each is told in the reports by the name it has without the key, and stands where they say.
+  const own = files.find(([p]) => p === 'own.json')![1];
+  for (const said of [
+    'after: click the \\"******\\" Button',
+    'screenshot: all ******',
+    'screenshot: part ******',
+  ])
+    assert.equal(own.split(`"name": "${said}"`).length, 3, said);
+  const at = [...own.matchAll(/"path": (".*")/g)].map(([, path]) => JSON.parse(path!) as string);
+  assert.ok(at.length > 6 && at.every((path) => existsSync(path)), at.join('\n'));
+});
+
+test('nor is a secret in the name of a file a test attaches itself, known by then or only later', async (t) => {
+  const SIGNS = 'Xumbat+31 dzyngo/58';
+  const dir = freshProject(t, {
+    // The report that several machines' runs are merged from is told each file's place as it comes.
+    'playwright.config.ts': CONFIG.replace(", ['blob', { outputDir: 'blob' }]", ''),
+    'note.txt': 'a note',
+    't.spec.ts': `${HEAD}
+test('mine', async () => {
+  const signs = ${JSON.stringify([...SIGNS])}.join('');
+  await pb('save "' + signs + '" kept secret as "signs"');
+  for (const name of ['known ' + signs, 'late ' + keyOf('mine'), 'no secret'])
+    await test.info().attach(name, { path: 'note.txt' });
+  await pb('save "' + keyOf('mine') + '" kept secret as "key"');
+});
+`,
+  });
+  await runTests(dir, {});
+  const files = ran(dir);
+  for (const value of [keyOf('mine'), SIGNS, SIGNS.replace(/[^\w-]/g, '-')])
+    assert.deepEqual(holding(files, value), [], value);
+  const own = files.find(([p]) => p === 'own.json')![1];
+  const at = [...own.matchAll(/"path": (".*")/g)].map(([, path]) => JSON.parse(path!) as string);
+  assert.ok(at.length === 3 && at.every((path) => readFileSync(path, 'utf8') === 'a note'), at.join('\n'));
+  for (const name of ['known-', 'late-', 'no-secret-'])
+    assert.ok(
+      files.some(
+        ([p, text]) => p.startsWith('playblocks-results/') && p.includes(`-${name}`) && text === 'a note',
+      ),
+      name,
+    );
 });

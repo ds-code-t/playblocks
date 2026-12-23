@@ -143,6 +143,9 @@ const newAttempt = (): AttemptState => ({
   refOf: stepRefs(),
 });
 
+/** What a file is called for a text, as Playwright writes it. */
+const inName = (text: string): string => text.replace(/[^-0-9A-Za-z\u0080-\uffff]+/g, '-');
+
 /** The kinds of file a text is in. */
 const TEXT_FILE = /^text\/|json|markdown|xml/;
 
@@ -164,6 +167,10 @@ export default class PlayBlocksReporter implements Reporter {
   readonly #attempts = new Map<TestResult, AttemptState>();
   /** What the workers told of secrets, by hash. */
   readonly #secrets = new ToldSecrets();
+  /** What was attached under a name with a secret in it, and that name. */
+  readonly #called = new WeakMap<TestResult['attachments'][number], string>();
+  /** Whether a report that is told of each attached file as it comes reads it only as the run ends. */
+  #toldPaths = false;
   /** What the secret fields held as the test read last failed, by hash. */
   readonly #held = new ToldSecrets();
   readonly #counts: Record<string, number> = {
@@ -233,11 +240,40 @@ export default class PlayBlocksReporter implements Reporter {
   #maskAttached(attachments: TestResult['attachments']): void {
     for (const a of attachments) {
       if (/^(?:frame|asset): /.test(a.name)) continue;
-      a.name = this.#mask(a.name);
+      const was = a.name;
+      a.name = this.#mask(was);
+      if (a.name !== was && !this.#called.has(a)) this.#called.set(a, was);
       if (!a.body || !TEXT_FILE.test(a.contentType)) continue;
       const text = a.body.toString('utf8');
       const masked = this.#maskFile(text, { json: /json/.test(a.contentType) });
       if (masked !== text) a.body = Buffer.from(masked, 'utf8');
+    }
+  }
+
+  /**
+   * What the copy Playwright made of an attached file is called without the secrets in its name: it names the
+   * copy by what the file is attached as, each sign written `-`, and by where it came from. Undefined for any
+   * other file.
+   */
+  #copyName(a: TestResult['attachments'][number]): string | undefined {
+    const file = basename(a.path!);
+    const was = `${inName(this.#called.get(a) ?? a.name)}-`;
+    const from = file.slice(was.length);
+    return file.startsWith(was) && /^[0-9a-f]{40}(?:\.|$)/.test(from)
+      ? `${inName(a.name)}-${from}`
+      : undefined;
+  }
+
+  /** Give each such copy that name: the test is over, and no report has read it yet. */
+  #renameCopies(attachments: TestResult['attachments']): void {
+    // The report several machines' runs are merged from was told where each file is, and reads it at the end.
+    if (this.#toldPaths) return;
+    for (const a of attachments) {
+      const name = a.path && this.#called.has(a) && existsSync(a.path) && this.#copyName(a);
+      if (!name) continue;
+      const to = join(dirname(a.path!), name);
+      renameSync(a.path!, to);
+      a.path = to;
     }
   }
 
@@ -340,6 +376,7 @@ export default class PlayBlocksReporter implements Reporter {
     this.#root = resolve(
       this.#opts.rootDir ?? (config.configFile ? dirname(config.configFile) : process.cwd()),
     );
+    this.#toldPaths = config.reporter.some(([name]) => name === 'blob');
     const out = process.env.PLAYBLOCKS_RESULTS_DIR ?? this.#opts.outputDir ?? join(this.#root, RESULTS_DIR);
     // PlayBlocks' own run setup (global setup) gave the run its id before anything else ran.
     const prepared = process.env.PLAYBLOCKS_RUN_PREPARED;
@@ -569,6 +606,7 @@ export default class PlayBlocksReporter implements Reporter {
         result.errors[i] = this.#mask(e);
       });
       this.#maskAttached(result.attachments);
+      this.#renameCopies(result.attachments);
       for (const a of [...test.annotations, ...result.annotations])
         if (a.description) a.description = this.#maskWords(a.description);
       // Playwright's own reports tell the first of them on its own too, with the code around it.
@@ -683,7 +721,7 @@ export default class PlayBlocksReporter implements Reporter {
       }
       if (a.path && existsSync(a.path) && this.#uncovered(a.path, events)) writeFileSync(a.path, GREY);
       if (a.path && existsSync(a.path)) {
-        const name = `${attachments.length}-${this.#nameOf(basename(a.path))}`;
+        const name = `${attachments.length}-${this.#copyName(a) ?? this.#nameOf(basename(a.path))}`;
         mkdirSync(join(dir, 'attachments'), { recursive: true });
         const target = join(dir, 'attachments', name);
         if (TEXT_FILE.test(a.contentType)) {

@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { Page, Request } from '@playwright/test';
+import type { BrowserContext, Page, Request } from '@playwright/test';
 import { openSession } from '../own/index.ts';
 import { toldShort } from '../registry/index.ts';
 import { feedOf } from './feed.ts';
@@ -282,16 +282,17 @@ export class Watch {
   readonly rows: WatchRow[] = [];
   /** The page's open dialog, while it waits for an answer. */
   openDialog?: OpenDialog;
-  /** PlayBlocks' own input running now (an agent's, or a step's), and when the last one ended and began. */
+  /** PlayBlocks' own input running now (an agent's, or a step's), and when the last one ended. */
   #ownInputs = 0;
   #ownInputEnded = 0;
-  #ownInputAt = 0;
+  /** When each browser was last given such input. */
+  #inputAt = new WeakMap<BrowserContext, number>();
   #own: 'agent' | 'step';
 
-  /** PlayBlocks' own input starts (a click, typing): input rows from now on are not the person's. */
-  ownInputStart(): void {
+  /** PlayBlocks' own input starts on a page (a click, typing): input rows from now on are not the person's. */
+  ownInputStart(page: Page | undefined): void {
     this.#ownInputs++;
-    this.#ownInputAt = Date.now();
+    if (page) this.#inputAt.set(page.context(), Date.now());
   }
 
   /** PlayBlocks' own input ended. Rows that arrive within 300 ms after it are still its own. */
@@ -305,13 +306,15 @@ export class Watch {
   }
 
   /**
-   * Who started a request, from its async stack: the step's own input, or the background. The
-   * step's when it is sent in the step that gave input, within 5 s of that input, and its stack has
-   * at most 4 async hops and none that repeats (a timer set with setInterval, an animation frame);
-   * anything else is the background (a poll, the page's own start, a timer from an earlier step).
+   * Who started a request, from its async stack: the step's own input, or the background. The step's when
+   * its browser was given PlayBlocks' own input at most 5 s ago, by the step that runs there or, where
+   * none does, by one that is over, and its stack has at most 4 async hops and none that repeats (a timer
+   * set with setInterval, an animation frame); anything else is the background (a poll, the page's own
+   * start, a timer from an earlier step than the one that runs).
    */
-  #causeOf(now: number, hops: string[], step: WatchStep | undefined): 'step' | 'background' {
-    const fresh = !!step && this.#ownInputAt >= step.at && now - this.#ownInputAt <= 5000;
+  #causeOf(page: Page, hops: string[]): 'step' | 'background' {
+    const given = this.#inputAt.get(page.context()) ?? 0;
+    const fresh = Date.now() - given <= 5000 && given >= (this.#stepOf(page)?.at ?? 0);
     const repeats = hops.some((h) => /^(setInterval|requestAnimationFrame)\b/.test(h));
     return fresh && hops.length <= 4 && !repeats ? 'step' : 'background';
   }
@@ -848,7 +851,7 @@ export class Watch {
         netMeta.set(ev.request.url, {
           ...prev,
           initiator: frame ? `${frame.url}:${frame.lineNumber + 1}` : ev.initiator?.type,
-          ...(stack ? { stack, cause: this.#causeOf(Date.now(), stack.slice(1), this.#stepOf(page)) } : {}),
+          ...(stack ? { stack, cause: this.#causeOf(page, stack.slice(1)) } : {}),
         });
       });
       cdp.on('Network.responseReceived', (e) => {

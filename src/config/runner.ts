@@ -127,9 +127,14 @@ interface JsonSuite {
   suites?: JsonSuite[];
 }
 
+/** How many letters a failure's line says of what the error says first, and of a value of Playwright's. */
+const FIRST_LETTERS = 2000;
+const VALUE_LETTERS = 500;
+
 /**
  * One failure in a line an agent can act on: the error's
- * first line, what was expected and what the page had, and where it failed, with the sentence.
+ * first line, what was expected and what the page had, and where it failed, with the sentence. The report
+ * it is read from holds each whole.
  */
 export function failureText(
   error: { message?: string; stack?: string; location?: { file: string; line: number } } | undefined,
@@ -137,13 +142,13 @@ export function failureText(
   step?: string,
 ): string {
   const lines = (error?.message ?? status).replace(/\u001b\[[0-9;]*m/g, '').split('\n');
-  const parts = [lines[0].trim()];
+  const parts = [toldShort(lines[0].trim(), FIRST_LETTERS)];
   const pick = (label: string) =>
     lines.find((l) => new RegExp(`^\\s*${label}( string| pattern| value)?:`, 'i').test(l));
   const exp = pick('Expected');
   const got = pick('Received');
-  if (exp) parts.push(exp.trim().replace(/\s+/g, ' '));
-  if (got) parts.push(got.trim().replace(/\s+/g, ' '));
+  for (const line of [exp, got])
+    if (line) parts.push(toldShort(line.trim().replace(/\s+/g, ' '), VALUE_LETTERS));
   const mean = lines.find((l) => /^Did you mean /.test(l.trim()));
   if (mean) parts.push(mean.trim());
   // The failure's possible cause: kept like "Did you mean".

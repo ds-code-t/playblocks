@@ -104,8 +104,7 @@ export default class ReportPortalBlock implements Reporter {
   #root?: string;
   #agent?: Agent;
   #policy?: PicturePolicy;
-  #steps = true;
-  /** Per test: the pictures already decided at a step (not decided again at the test's end). */
+  /** Per test: what the agent already sent with a step (it would send it again at the test's end). */
   #seen = new Map<string, Set<string>>();
   #unmask?: () => void;
 
@@ -152,7 +151,6 @@ export default class ReportPortalBlock implements Reporter {
       addSecret(key);
       this.#unmask = maskConsole(key);
     }
-    this.#steps = plan.config.includeTestSteps !== false;
     this.#agent = new Agent(plan.config);
     this.#agent.onBegin?.(config, suite);
   }
@@ -172,18 +170,17 @@ export default class ReportPortalBlock implements Reporter {
   async onStepEnd(test: TestCase, result: TestResult, step: TestStep): Promise<void> {
     const agent = this.#agent;
     if (!agent || step.category !== 'test.step') return;
+    const pics = step.attachments.filter(isPic);
+    const others = step.attachments.filter((a) => !isPic(a));
+    // Whatever the agent sends with a step it would send again at the test's end (under another name).
     const seen = this.#seen.get(test.id) ?? new Set<string>();
     this.#seen.set(test.id, seen);
-    // Whatever the agent sends with a step it would send again at the test's end (under another name).
-    for (const a of step.attachments ?? []) if (!isPic(a)) seen.add(keyOf(a));
-    if (!this.#steps || !step.attachments?.some(isPic)) return agent.onStepEnd?.(test, result, step);
-    const fresh = step.attachments.filter((a) => isPic(a) && !seen.has(keyOf(a)));
-    for (const a of fresh) seen.add(keyOf(a));
-    const kept = this.#apply(test, fresh, !!step.error, false);
-    // The step's own view of its attachments, without changing Playwright's object (other
-    // reporters, PlayBlocks' run records among them, see the same step).
-    const others = step.attachments.filter((a) => !isPic(a));
-    const view = Object.create(step, { attachments: { value: [...others, ...kept] } }) as TestStep;
+    for (const a of others) seen.add(keyOf(a));
+    if (!pics.length) return agent.onStepEnd?.(test, result, step);
+    // Which pictures a test sends is its own choice, told as it ends, so they wait for that. The step's own
+    // view of its attachments, without changing Playwright's object (other reporters, PlayBlocks' run
+    // records among them, see the same step).
+    const view = Object.create(step, { attachments: { value: others } }) as TestStep;
     return agent.onStepEnd?.(test, result, view);
   }
 
@@ -192,7 +189,7 @@ export default class ReportPortalBlock implements Reporter {
     if (!agent) return;
     const seen = this.#seen.get(test.id) ?? new Set<string>();
     this.#seen.delete(test.id);
-    const pics = result.attachments.filter((a) => isPic(a) && !seen.has(keyOf(a)));
+    const pics = result.attachments.filter(isPic);
     const others = result.attachments.filter((a) => !isPic(a) && !seen.has(keyOf(a)));
     const failed = result.status !== 'passed' && result.status !== 'skipped';
     // Step pictures first (they are the "step before"), then the failure's own pictures.
@@ -212,18 +209,18 @@ export default class ReportPortalBlock implements Reporter {
         },
         test,
       );
-    // What was decided or sent at a step stays out (the agent would send it again).
+    // What was sent at a step stays out (the agent would send it again).
     const view = Object.create(result, { attachments: { value: [...others, ...kept] } }) as TestResult;
     return agent.onTestEnd?.(test, view);
   }
 
-  /** Run the policy; text lines go to the item now (the step or test is still open). */
+  /** Run the policy; text lines go to the test's item now (it is still open). */
   #apply(
     test: TestCase,
     list: Attachment[],
     failed: boolean,
     atEnd: boolean,
-    result?: TestResult,
+    result: TestResult,
   ): Attachment[] {
     const ins: PictureIn[] = [];
     for (const a of list) {
@@ -232,7 +229,7 @@ export default class ReportPortalBlock implements Reporter {
     }
     // The test's own choice (its settings or a block's), else the run's.
     const own = [
-      ...((result as { annotations?: TestCase['annotations'] } | undefined)?.annotations ?? []),
+      ...((result as { annotations?: TestCase['annotations'] }).annotations ?? []),
       ...test.annotations,
     ].find((a) => a.type === RP_PICTURES_ANNOTATION)?.description as PictureMode | undefined;
     const outs: PictureOut[] = this.#policy!.decide(

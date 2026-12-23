@@ -2,7 +2,7 @@
 // be added to it (`adds`), and what comes of it, which is of the left side's type and written that type's
 // way.
 import { PbError, withArticle } from '../registry/index.ts';
-import { isBareNumber, keptAs, plainOf, readValue, textOf, typeOf } from './reading.ts';
+import { isBareNumber, keptAs, plainOf, readValue, shown, textOf, typeOf } from './reading.ts';
 import { lineOf, partOf, type ValueTypeDef } from './valuetypes.ts';
 
 const addsOf = (type: string | undefined) => Object.entries((type && partOf(type, 'adds')) ?? {});
@@ -51,7 +51,7 @@ export function notAdded(
   if (!amount || amountOf(type, amount.value)) return undefined;
   return new PbError(
     'E_INPUT',
-    `${JSON.stringify(textOf(amount.value))} is not ${word} ${withArticle(type)}, which takes ${kinds.map(withArticle).join(' or ')}`,
+    `${shown(textOf(amount.value))} is not ${word} ${withArticle(type)}, which takes ${kinds.map(withArticle).join(' or ')}`,
     isBareNumber(amount.value)
       ? { possibleCause: 'this may be because the number says no unit ("3 days" does)' }
       : {},
@@ -62,7 +62,7 @@ export function notAdded(
 export function plus(v: unknown, amount: unknown, sign: 1 | -1): unknown {
   const type = typeOf(v);
   const by = type && amountOf(type, amount);
-  if (!by) throw notAdded(JSON.stringify(textOf(v)), type, sign, { value: amount });
+  if (!by) throw notAdded(shown(textOf(v)), type, sign, { value: amount });
   const line = lineOf(type);
   // One that could be two amounts is refused as it is read.
   const plain = by.add(plainOf(v, type), by.read.ok ? by.read.plain : plainOf(amount, by.kind), sign);

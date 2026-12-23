@@ -12,7 +12,7 @@
 //    wholly written as.
 import { PbError, withArticle } from '../registry/index.ts';
 import { definitionOf, type Holds, type UseContext } from './definitions.ts';
-import { isOf, plainOf, readValue, textOf, typeOf, valuesIn, whyNot, writtenAs } from './reading.ts';
+import { isOf, plainOf, readValue, shown, textOf, typeOf, valuesIn, whyNot, writtenAs } from './reading.ts';
 import { readAsOf } from './kept.ts';
 import { adverbDef, hasLineBreak, seeText, TEXT_WORDS } from './text.ts';
 import { lineOf, notComparable, partOf, ROUNDING, valueTypeTags } from './valuetypes.ts';
@@ -46,8 +46,6 @@ export const ORDER_WORDS: Readonly<Record<string, (diff: number, within: number)
 /** The order words for what comes earlier or later (a date, a time), which are not amounts. */
 const DATED = new Set(['before', 'after']);
 const LENGTH_WORDS = new Set(['longer than', 'shorter than']);
-
-const shown = (v: unknown) => JSON.stringify(typeof v === 'object' ? textOf(v) : (v ?? ''));
 
 /** The words that compare two written or stored values in a step, the plan's `op` (`with` is a filter on things). */
 export function comparesValues(word: string): boolean {

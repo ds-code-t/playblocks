@@ -152,7 +152,8 @@ test('nor is it where the page says it again in an attribute, or in cells of a t
     return false;
   };
   const pictures = picturesLeft(dir);
-  assert.ok(pictures.some(([p]) => p.includes('after')));
+  const pictured = pictures.flatMap(([p]) => /^test-results\/([^/]+)\/pb-shots\//.exec(p)?.[1] ?? []);
+  assert.equal(new Set(pictured).size, Object.keys(ways).length, pictured.join(' '));
   assert.deepEqual(
     pictures.filter(red).map(([p]) => p),
     [],

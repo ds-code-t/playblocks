@@ -34,6 +34,15 @@ test('a failure names what was expected, what was there, a close name, and the s
     /^Error: no; at tests\/b\.spec\.ts:9$/,
   );
   assert.ok(performance.now() - t0 < 1000, `${performance.now() - t0} ms`);
+  // A long value is told by its beginning: the report holds the whole.
+  const reply = 'word '.repeat(200_000);
+  const said = [
+    failureText({ message: `Error: no\n\nExpected: "x"\nReceived: "${reply}"` }, 'failed'),
+    failureText({ message: `Error: ${reply}` }, 'failed'),
+  ];
+  assert.match(said[0], /^Error: no; Expected: "x"; Received: "word .* word…$/);
+  assert.match(said[1], /^Error: word .* word…$/);
+  assert.ok(said[0].length < 600 && said[1].length < 2100, said.map((x) => x.length).join(' '));
 });
 
 test('Playwright exiting without a report says why, with a fix for a missing package', async () => {

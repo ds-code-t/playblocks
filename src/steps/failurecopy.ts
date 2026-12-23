@@ -47,7 +47,7 @@ import { type AxTreeFile, readAxTree, writtenAxTree } from './axtree.ts';
 import { checkCopy } from './copycheck.ts';
 import { cutShown, heldSecrets, told } from './heldsecrets.ts';
 import { keepFrame, keptFrame, maskedFile } from './frames.ts';
-import { holdPicture, putFile, type Shown } from './pictured.ts';
+import { attachFile, holdPicture, type Shown } from './pictured.ts';
 import { tabKey } from './session.ts';
 import { later } from '../registry/index.ts';
 
@@ -238,16 +238,13 @@ export async function keepFailureCopy(
         ...at,
         picture: () => png,
         put: (now) =>
-          putFile(
-            ti,
+          writeFileSync(
             f,
             JSON.stringify({ ...file, screenshot: `data:image/png;base64,${now.toString('base64')}` }),
           ),
       });
     kept.files.push('diagnosis/snapshot.json');
-    await ti
-      .attach('diagnosis: composite', { path: f, contentType: 'application/json' })
-      .catch(() => undefined);
+    attachFile(ti, 'diagnosis: composite', f, 'application/json');
     out.push(
       '- The composite at the failure, every element with its level and why: `diagnosis/snapshot.json` (`playblocks snapshot evidence diagnosis/snapshot.json <ref>` for one element)',
     );
