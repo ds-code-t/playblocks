@@ -1,9 +1,9 @@
 # Chat "pass-5dg-1223"
 
-status: active
+status: ended
 purpose: Take step 5dg of docs/plan.md: the second pass of step 5cf (a new tab's first answers, blocks left running, a Mac's signs, what contains a kept thing), to completion
 started: 2026-12-23T13:38:24Z
-last seen: 2026-12-23T15:41:15Z
+last seen: 2026-12-23T15:41:17Z
 inbox mark: 2026-12-23T15:34:13Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-23T15:34:13Z
 - 2026-12-23T14:57:05Z mends of two finds tried and green; the finds run once more on the newest main, then the page
 - 2026-12-23T15:22:30Z a mend of the worst find tried, its neighbours' browser files run; the page is being written
 - 2026-12-23T15:41:15Z released step-5dg: the pass of 5cf is done: docs/review/2026-12-23-5cf-second-pass.md; its guards and 22 put-backs hold; seven findings, four urgent (step 5dv has them)
+- 2026-12-23T15:41:17Z ended: 5dg done: the second pass of 5cf is on main, its urgent finds in step 5dv
