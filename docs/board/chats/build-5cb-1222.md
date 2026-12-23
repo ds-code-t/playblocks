@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cb of docs/plan.md, urgent: a Text nobody sees yet is counted, a field's label counted twice, a place's own words, to completion
 started: 2026-12-23T07:20:35Z
-last seen: 2026-12-23T08:35:00Z
+last seen: 2026-12-23T08:39:39Z
 inbox mark: 2026-12-23T08:37:39Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-23T08:37:39Z
 - 2026-12-23T07:33:39Z changed what step-5cb touches
 - 2026-12-23T07:55:44Z Built: what counts says so only where it shows, a place's own words, stored pages' texts without shut parts; random pages asked against the browser agree; rebased, running the neighbours
 - 2026-12-23T08:09:55Z Green so far on 6c-3 (5238ca5d): own guards, runover, drawnwords, past, pastframes, states; the other neighbours run, then the whole check
+- 2026-12-23T08:39:39Z 28 browser files green on 6c-3; rebased on 5bn (88126498), the whole check runs
