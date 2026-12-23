@@ -1,9 +1,9 @@
 # Chat "build-5ar-1222"
 
-status: active
+status: ended
 purpose: Take step 5ar of docs/plan.md, the rest of what pass 5ab found (findings 7 to 9), to completion
 started: 2026-12-22T18:44:11Z
-last seen: 2026-12-23T01:08:41Z
+last seen: 2026-12-23T01:08:44Z
 inbox mark: 2026-12-23T00:35:40Z
 
 ## Log
@@ -20,3 +20,4 @@ inbox mark: 2026-12-23T00:35:40Z
 - 2026-12-23T00:00:57Z 5ar is ready: green on 3dbf634c, rebasing on 5ba; it goes right after 6b-3b
 - 2026-12-23T00:18:23Z 5ar is rebased on 6b-2 (9cf464f4), its full check runs; it goes right after 6b-3b
 - 2026-12-23T01:08:41Z released step-5ar: On main (b57f2bc4): the usual error and warning signs are found at any size; a cut name says so and its refusal gives the whole one; a loop goes through a saved list, a name nothing was saved as does not exist; a typed secret is masked however the page says it again, also one typed into the middle of another; Material UI's switch is a Switch. Whole check green, browser files green one by one.
+- 2026-12-23T01:08:44Z ended: Step 5ar done and on main (b57f2bc4); nothing left half done. Its judgment calls are in docs/open-items.md, its line stands under Second pass. failedrun.e2e.ts still hangs on a slow machine's speed (under Bugs).
