@@ -49,6 +49,7 @@ import {
   type PlaceWords,
   wordsOn,
 } from './held.ts';
+import { thingsHeld } from './named.ts';
 import { byTypeAlone, ledOf, ledTo, saidBy } from './led.ts';
 import { type ItPlace, together } from './lists.ts';
 import {
@@ -621,6 +622,10 @@ function wordsFilled(d: Description, fill: (text: string) => string): string {
   const none = (what: string, why: string) =>
     new PbError('E_INPUT', `${d.text} holds ${what}, which names no ${type} on the page`, {
       possibleCause: `this may be because ${why}`,
+    });
+  if (ref !== undefined && !d.category && thingsHeld({ kind: 'value', quote: 'template', text: ref }))
+    throw new PbError('E_INPUT', `${d.text} holds several things, and one is meant here`, {
+      possibleCause: `this may be because one of them says it ({{${ref}[0]}}), or each does in turn (for all of ${d.text} as "one", …)`,
     });
   if ((typeof holds === 'object' && holds) || typeof holds === 'boolean')
     throw none(

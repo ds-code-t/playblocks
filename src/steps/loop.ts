@@ -21,6 +21,7 @@ import {
 } from '../template/index.ts';
 import { listOf, said, type StepAction } from './grammar.ts';
 import type { IfItFails } from './modes.ts';
+import { onEachHeld } from './inownwords.ts';
 import { namedTarget } from './named.ts';
 import { timesOf } from './slots.ts';
 import { noneWillDo } from './tally.ts';
@@ -271,9 +272,9 @@ async function withAnswer<C>(
   return result;
 }
 
-/** A phrase as what its names hold now has it: `set {{x}} to …` sets the thing `x` holds, else what is kept as `x`. */
+/** A phrase as what its names hold now has it: `set {{x}} to …` sets the thing, or each of the things, `x` holds, else what is kept as `x`. */
 const settled = (a: StepAction): StepAction =>
-  a.orSaved === undefined || namedTarget(a.target)
+  a.orSaved === undefined || namedTarget(a.target) || onEachHeld(a)
     ? a
     : { ...a, target: undefined, orSaved: undefined, saveAs: a.orSaved, saveHow: { mode: 'set' } };
 

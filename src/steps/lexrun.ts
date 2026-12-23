@@ -31,6 +31,7 @@ import {
   isValue,
   eachNamed,
   isPlural,
+  nothingLeft,
   placesThing,
   readsMember,
   type Operand,
@@ -75,7 +76,7 @@ import { awaitedGone, type ItPlace, onEach } from './lists.ts';
 import { thingSaysWhere } from './lookin.ts';
 import { truthOf } from './slots.ts';
 import { foundBy, type FoundBy, foundByOne, toldByIt, wordsFound, wordsRead } from './nameas.ts';
-import { eachKept, type Member } from './named.ts';
+import { eachKept, type Member, thingsHeld } from './named.ts';
 import { savedCount, savedEach, storedItems } from './loop.ts';
 import { nameElement, nth } from './naming.ts';
 import { readOn, seenOf } from './seen.ts';
@@ -317,6 +318,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     ...(deps.named ? { named: deps.named } : {}),
     saved: savedCount,
     together: eachKept,
+    things: thingsHeld,
     ...(deps.elsewhere ? { elsewhere: deps.elsewhere as Adapter<PageNode>['elsewhere'] } : {}),
   };
 }
@@ -582,6 +584,7 @@ const pause = () => new Promise((ok) => setTimeout(ok, 200));
 /** Whether what an operand reads to is several values: a found value says how many it is by its own words. */
 const namesSeveral = (q: Operand): boolean =>
   isPlural(q) ||
+  (q.kind === 'of' && !isCount(q.vtype) && namesSeveral(q.inside)) ||
   (q.kind === 'found' && (!!q.quant || !!q.nth || !!q.position?.to)) ||
   // How many there are is one value, of a set too.
   (q.kind === 'thing' && !isCount(q.vtype) && (!!q.plural || q.quant === 'every'));
@@ -601,14 +604,16 @@ async function lexRead(
 ): Promise<unknown> {
   const end = Date.now() + p.kit.timeout;
   const given = withGiven(what, p.kit.gave());
-  const q = await thingInSlot(given, p);
+  const filled = await thingInSlot(given, p);
+  const q = await eachRead(filled, p);
   // What `it` tells, and what fills a slot, is no thing by the line's own words.
-  const byIt = toldByIt(what) || q !== given;
+  const byIt = toldByIt(what) || filled !== given;
   // What the words name is waited for, each of several; what a written or a saved value holds, and what stands
   // in data, is there or not.
   const live = isLive(q) && !(q.kind === 'thing' && isDataType(q.type));
   const look = async () =>
-    (found && q !== given ? await heldHere(a, q, p, found) : undefined) ?? (await readHere(a, q, p, found));
+    (found && filled !== given ? await heldHere(a, q, p, found) : undefined) ??
+    (await readHere(a, q, p, found));
   let here = await look();
   while (here.late && live && Date.now() < end) {
     await pause();
@@ -683,17 +688,25 @@ async function readHere(
   if (q.kind === 'list' && !q.how) {
     const items: ReadOne[] = [];
     const late: (() => void)[] = [];
+    const gone: string[] = [];
     for (const [k, x] of q.items.entries()) {
-      const o = await thingInSlot(x, p);
-      const own = toldByIt(x) || o !== x;
+      const filled = await thingInSlot(x, p);
+      const own = toldByIt(x) || filled !== x;
       const got =
-        (by && o !== x ? await heldHere(a, o, p, by) : undefined) ??
-        (await readHere(a, o, p, by && foundByOne(by, k), true));
+        (by && filled !== x ? await heldHere(a, filled, p, by) : undefined) ??
+        (await readHere(a, await eachRead(filled, p), p, by && foundByOne(by, k), true));
+      if (!got.items.length && (await isGone(x, p))) gone.push(`{{${(x as Value).text}}}`);
       const each = own ? got.items.map((i): ReadOne => ({ ...i, own })) : got.items;
       if (q.by === 'or' && each.length && !got.late) return { items: each };
       if (q.by === 'and') items.push(...each);
       if (got.late) late.push(got.late);
     }
+    // Of what one name holds, what is gone is left out while others are there, as of `them`.
+    if (gone.length && items.length) p.ev.warn(`${gone.join(', ')} gone; left out`);
+    else if (gone.length && q.by === 'and')
+      late.push(() => {
+        throw nothingLeft(gone);
+      });
     const said = () => {
       if (q.by === 'or') throw nothingFound(a, 'none of them was found');
       for (const say of late) say();
@@ -754,6 +767,19 @@ async function foundHere(a: StepAction, q: Operand, p: LexPlace, one: boolean) {
   };
   return { items, late };
 }
+
+/** What is read as each of several: a name that holds several things, and what `all of` and `any of` count. */
+async function eachRead(o: Operand, p: LexPlace): Promise<Operand> {
+  const q = p.ev.eachThing(o);
+  if (q.kind !== 'list' || !q.how) return q;
+  return { kind: 'list', by: p.ev.takesEvery(q) ? 'and' : 'or', items: await p.ev.counted(q) };
+}
+
+/** Whether what is read is of one of the things a name holds, and that is there no more. */
+const isGone = async (o: Operand, p: LexPlace): Promise<boolean> =>
+  o.kind === 'value' &&
+  !!o.filled &&
+  (await p.ev.kept({ ...o, vtype: undefined, via: undefined }))?.length === 0;
 
 /** What fills a slot for a thing (`'Button: {{x}}'`): the thing its reference names or holds; anything else as it is. */
 const thingInSlot = async (o: Operand, p: LexPlace): Promise<Operand> =>
@@ -1101,7 +1127,7 @@ export async function lexMembers(
     const { items } = await ev.targets({ ...q, quant: q.quant && 'any' });
     return { values: items.map((x) => ('value' in x ? x.value : undefined)), live: isLive(q) };
   }
-  if (q.kind !== 'value' && isValue(q)) {
+  if (isValue(q) && (q.kind !== 'value' || readsMember(q.via?.[0] ?? q.vtype))) {
     const values = await ev.readOff(q).catch((e) => {
       if (isNotThere(e)) return [];
       throw e;

@@ -67,6 +67,7 @@ import {
   word,
 } from './grammar.ts';
 import { givesName, workOutGiven } from './givenline.ts';
+import { onEachHeld } from './inownwords.ts';
 import { pathOf } from './input.ts';
 import { browserNeeds } from './levels.ts';
 import { isMany } from './tally.ts';
@@ -612,6 +613,8 @@ function onDriver(
     }
     if (a.there || a.inApp || !doneHere(a)) throw oneBrowser(`"${said(a)}"`);
     if (listOf(a.target) && a.word !== 'in' && a.word !== 'wait for') return overList(a, lists);
+    const several = onEachHeld(a);
+    if (several) return does(several);
     // A named element as the target ({{order}}): that same element.
     const ref = a.word === 'in' ? undefined : namedTarget(a.target);
     if (ref) {

@@ -295,6 +295,7 @@ import {
   type WheneverRow,
 } from './grammar.ts';
 import { givenDefinition, givesName, workOutGiven } from './givenline.ts';
+import { onEachHeld } from './inownwords.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import {
   allActions,
@@ -382,6 +383,7 @@ import {
   keptNode,
   nameKept,
   type NamedTarget,
+  thingsHeld,
   typeOfNamed,
 } from './named.ts';
 import { nameElement } from './naming.ts';
@@ -3136,7 +3138,7 @@ async function keptThings(a: StepAction, ctx: RunCtx): Promise<Map<string, HeldN
   for (const v of a.lex?.check ? referencesToThings({ ...a.lex, names: namesKept }) : []) {
     const ref = namedBy(v);
     if (ref) held.set(v.text, await holdNamed(ref, ctx));
-    else if (!v.slot?.things) throw stoodNowhere(a, `{{${v.text}}}`);
+    else if (!v.slot?.things && !thingsHeld(v)) throw stoodNowhere(a, `{{${v.text}}}`);
     // Several kept together are looked in, each held by the name it goes by there.
     for (const one of eachKept(v) ?? []) {
       const el = namedBy(one);
@@ -4173,6 +4175,8 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
       askingOn(a, gaveHere(ctx), () => lexOn(a, ctx)),
       () => onPage(a, ctx),
     );
+  const each = onEachHeld(a);
+  if (each) return onPage(each, ctx);
   if (a.tense) return runTensedCheck(a, ctx);
   // A named element as the target: {{order}} or {{order.live}} by identity,
   // {{order.query}} by its description again.

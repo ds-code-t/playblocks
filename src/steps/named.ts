@@ -140,7 +140,7 @@ const elementOf = (ref: NamedTarget): NamedElement | undefined =>
   ref.el ?? namedElement(ref.$named, undefined, ref.layers);
 
 /** The one reference that a thing is, and nothing more. */
-function referenceOf(t?: Target): string | undefined {
+export function referenceOf(t?: Target): string | undefined {
   if (!t || 'it' in t) return undefined;
   const d = t as Description;
   if (d.category || d.text === undefined || d.context.length || d.held) return undefined;
@@ -190,6 +190,12 @@ export function namedBy(v: Value): NamedTarget | undefined {
   if (!v.filled) return namedIn(v.text);
   const { value } = v.filled;
   return value instanceof NamedElement ? { $named: v.text, via: 'live', el: value } : undefined;
+}
+
+/** The kept elements a reference stands for on its own, where it holds a list of them; of those saved one by one it is the last. */
+export function thingsHeld(v: Value): Value[] | undefined {
+  const each = namedBy(v) ? undefined : eachKept(v);
+  return each?.length && each.every(namedBy) ? each : undefined;
 }
 
 /** The elements a reference's words keep together; undefined for one that keeps one by itself, or values. */

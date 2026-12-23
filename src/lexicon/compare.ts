@@ -13,7 +13,7 @@
 import { lettersIn, PbError, withArticle } from '../registry/index.ts';
 import { definitionOf, type Holds, type UseContext } from './definitions.ts';
 import { isOf, plainOf, readValue, shown, textOf, typeOf, valuesIn, whyNot, writtenAs } from './reading.ts';
-import { readAsOf } from './kept.ts';
+import { readAsOf, standsFor } from './kept.ts';
 import { adverbDef, hasLineBreak, seeText, TEXT_WORDS } from './text.ts';
 import { lineOf, notComparable, partOf, ROUNDING, valueTypeTags } from './valuetypes.ts';
 
@@ -233,8 +233,14 @@ function orderedAs(word: string, have: unknown, want: unknown): string {
  * text that looks like a number is a text.
  */
 function byLength(word: string, have: unknown, want: unknown): boolean {
-  const length = (v: unknown) =>
-    Array.isArray(v) ? v.length : typeof v === 'string' || readAsOf(v) ? lettersIn(textOf(v)) : undefined;
+  const length = (x: unknown) => {
+    const v = standsFor(x);
+    return Array.isArray(v)
+      ? v.length
+      : typeof v === 'string' || readAsOf(v)
+        ? lettersIn(textOf(v))
+        : undefined;
+  };
   const h = length(have);
   if (h === undefined)
     throw notComparable(`"${word}" compares values with a length (text, a list): ${shown(have)} has none`);

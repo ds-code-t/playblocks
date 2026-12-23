@@ -102,8 +102,18 @@ export function referencesToThings(line: {
   };
   if (line.check) {
     const { subject, claim, stood } = line.check;
+    // Of how things stood, what is read off a name is read off the thing it names.
+    const whose = (o: Operand): Operand =>
+      o.kind === 'list'
+        ? { ...o, items: o.items.map(whose) }
+        : o.kind === 'value'
+          ? { ...o, vtype: undefined, via: undefined }
+          : o;
     const ofThing = stood || isThing(subject) || subject.kind === 'it' || named(subject);
-    operand(subject, stood || asksThing(claim) || (named(subject) && heldInside(claim).some(named)));
+    operand(
+      stood ? whose(subject) : subject,
+      stood || asksThing(claim) || (named(subject) && heldInside(claim).some(named)),
+    );
     said(claim, false, ofThing);
   }
   operand(line.query, !line.read);

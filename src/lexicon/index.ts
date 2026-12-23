@@ -53,6 +53,7 @@ export {
   pickPosition,
   severalFit,
   thingIsNoValue,
+  nothingLeft,
   WHY_GONE,
 } from './evaluate.ts';
 export { notAdded, plus } from './adding.ts';

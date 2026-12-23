@@ -94,7 +94,9 @@ both('a given line of several things or values is all of them', async () => {
   await run('for all of {{z}} as "q", save {{q}} as "each"');
   assert.deepEqual(all('each'), ['a', 'b']);
   await run('given "z" is every Button');
-  await run('ensure {{z}} contains "Go"');
+  // Of values it is the list, and of things each: one of them says so where a line says any.
+  await run('ensure any of {{z}} contains "Go"');
+  await fails('ensure {{z}} contains "Go"', /holds for 1 of 3/);
   await run('for all of {{z}} as "b", click {{b}}');
   assert.equal(await pressed(), 'Go Stop 5');
   for (const several of ['every Button whose label is not "5"', 'the Buttons whose label is not "5"']) {
@@ -103,7 +105,7 @@ both('a given line of several things or values is all of them', async () => {
   }
   assert.equal(await pressed(), 'Go Stop 5 Go Stop Go Stop');
   await run('given "z" is (the "Stop" Button and the "Name" Textbox)');
-  await run('ensure {{z}} contains "Ada"');
+  await run('ensure any of {{z}} is "Ada"');
   await run('for all of {{z}} as "b", click {{b}}');
   // Joined by `or`, it is the one that is there.
   await run('given "z" is (the "Nope" Button or the "5" Button)');
@@ -165,9 +167,13 @@ both('a given thing that is not there: a condition is false, an absence holds, a
     await run(`given "z" is ${none}`);
     await run('ensure {{z}} does not exist');
   }
-  for (const some of ['the "Name" Textbox', 'every Button', '(the "Nope" Button or the "Go" Button)']) {
+  for (const [some, of] of [
+    ['the "Name" Textbox', 1],
+    ['every Button', 3],
+    ['(the "Nope" Button or the "Go" Button)', 1],
+  ] as const) {
     await run(`given "z" is ${some}`);
-    await fails('ensure {{z}} does not exist', /holds for 0 of 1/);
+    await fails('ensure {{z}} does not exist', new RegExp(`holds for 0 of ${of}`));
   }
   for (const line of ['click {{z}}', 'ensure {{z}} is visible']) {
     await run('given "z" is the "Nope" Textbox');

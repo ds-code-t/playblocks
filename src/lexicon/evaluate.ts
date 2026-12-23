@@ -144,6 +144,8 @@ export interface Adapter<N> {
   named?(v: Value, itself: boolean): Promise<{ nodes: N[]; type: string } | undefined>;
   /** Each of what a reference's name keeps together (`save every Row as "rows"`), filled; undefined where it keeps one by itself. */
   together?(v: Value): Value[] | undefined;
+  /** The kept things a reference stands for on its own, where it holds a list of them, each filled; undefined for any other. */
+  things?(v: Value): Value[] | undefined;
   /** What a thing finds that no type finds by itself (`the Item of the 3rd "Open" Button`); undefined for every other. */
   whole?(th: Thing): Promise<N[] | undefined>;
   /** What `it` and `them` stand for here. */
@@ -440,6 +442,12 @@ export const WHY_GONE =
 export const goneSaid = (gone: number, of: number): string =>
   of === 1 ? 'it was removed' : `${gone} of them ${gone > 1 ? 'are' : 'is'} gone or out of sight`;
 
+/** The refusal of a name whose things have all gone, each by its own reference. */
+export const nothingLeft = (gone: string[]): PbError =>
+  new PbError('E_NOT_FOUND', `${gone.join(', ')} ${gone.length > 1 ? 'are' : 'is'} there no more`, {
+    possibleCause: WHY_GONE,
+  });
+
 /** A thing or a found value that is not there, as a failure says it. */
 const noneSaid = (o: Thing | FoundValue): string => `no ${nounName(o)} was found`;
 
@@ -608,7 +616,8 @@ export class Evaluator<N> {
       case 'fixed':
         return o.nodes.map((node) => ({ node }));
       case 'value': {
-        const f = await this.inSlot(o);
+        const each = this.eachThing(o);
+        const f = each === o ? await this.inSlot(o) : each;
         if (f.kind !== 'value') return this.set(f, scope, asked);
         const many = isCount(f.vtype) && f.quote === 'template' ? this.a.saved?.(f.text) : undefined;
         if (many !== undefined) return [{ value: many }];
@@ -881,6 +890,31 @@ export class Evaluator<N> {
   }
 
   /**
+   * A reference that holds a list of kept things is each of them, as `them` is: all of them are acted on, and
+   * asked. How many they are, and what they are as a structure, is asked of the list.
+   */
+  eachThing(o: Operand): Operand {
+    const items = this.eachUnder(o, this.a.things);
+    return items ? { kind: 'list', by: 'and', items } : o;
+  }
+
+  /** Each of what a reference holds, as `each` tells them apart, read as the reference is (`{{rows}}'s label`). */
+  private eachUnder(o: Operand, each: Adapter<N>['things']): Value[] | undefined {
+    if (o.kind !== 'value') return undefined;
+    const { vtype, via, ...bare } = o;
+    const [first = vtype] = via ?? [];
+    return isCount(first) || first === 'structure' ? undefined : each?.(bare)?.map((x) => ({ ...o, ...x }));
+  }
+
+  /** What a member of a kept thing is made of, where it is a list (`{{color}}'s options`): each of it; else itself. */
+  private async listOff(o: Value): Promise<Value[]> {
+    if (!readsMember(o.via?.[0] ?? o.vtype)) return [o];
+    const read = await this.set(o, undefined, true);
+    const items = read.length === 1 && 'value' in read[0] ? itemsHeld(read[0].value) : undefined;
+    return items?.map((value) => ({ kind: 'value', quote: 'template', text: '', filled: { value } })) ?? [o];
+  }
+
+  /**
    * What the how-many word of a list counts (`none of {{l}}`, `any of ("a" and {{l}})`): a name that holds a
    * list is its items there, as in a loop. With no such word, each of the list is what it is written as.
    */
@@ -891,6 +925,11 @@ export class Evaluator<N> {
       if (x.kind !== 'value' && isValue(x)) {
         for (const value of await this.readOff(x))
           out.push({ kind: 'value', quote: 'template', text: '', filled: { value } });
+        continue;
+      }
+      const kept = this.eachUnder(x, this.a.together);
+      if (kept || (x.kind === 'value' && readsMember(x.via?.[0] ?? x.vtype))) {
+        for (const one of kept ?? [x as Value]) out.push(...(await this.listOff(one)));
         continue;
       }
       const f = x.kind === 'value' ? await this.inSlot(x) : x;
@@ -921,7 +960,8 @@ export class Evaluator<N> {
    * An operand where a thing is asked for: a reference that names an element is that element, and
    * everything else is what it is.
    */
-  async thingOf<O extends Operand | Fixed<N>>(given: O, itself = false): Promise<O> {
+  async thingOf<O extends Operand | Fixed<N>>(named: O, itself = false): Promise<O> {
+    const given = named.kind === 'fixed' ? named : (this.eachThing(named) as O);
     const o = given.kind === 'value' && given.slot ? ((await this.inSlot(given, true, itself)) as O) : given;
     if (o.kind === 'list') {
       const items: Operand[] = [];
@@ -940,7 +980,7 @@ export class Evaluator<N> {
    * reference to a value, one read as a kind of value, and one compared by its words are what they are.
    */
   async heldIn<O extends Operand | Fixed<N>>(given: O): Promise<O> {
-    const o = await this.filled(given);
+    const o = await this.filled(given.kind === 'fixed' ? given : (this.eachThing(given) as O));
     if (o.kind === 'list') {
       const items: Operand[] = [];
       for (const x of o.items) items.push(await this.heldIn(x));
@@ -1040,7 +1080,9 @@ export class Evaluator<N> {
       const all = f.word === 'in' ? await this.allOf(o, type) : undefined;
       if (all) return all;
       if (looksInside(f.word) && !read) return this.heldIn(o);
-      return places && this.a.named ? this.thingOf(o) : this.filled(o, places);
+      if (places && this.a.named) return this.thingOf(o);
+      // A list a value is held against is its value; what is read off the things in it, that of each.
+      return this.filled(o.kind === 'value' && o.vtype ? this.eachThing(o) : o, places);
     };
     return { ...f, object: await to(f.object), ...(f.and ? { and: await to(f.and) } : {}) };
   }
@@ -1896,6 +1938,7 @@ export class Evaluator<N> {
   async check(asked: Operand, said: Claim, scope?: N, stood?: true): Promise<CheckResult<N>> {
     // Each of a list is asked by itself: one that is not there is not left out, and one may say how many of its
     // own are meant (`no "Error" Text and no Warning`).
+    asked = this.eachThing(asked);
     if (asked.kind === 'list') return this.eachAsked(asked, said, scope, stood);
     // A claim only a thing answers is made of the element a reference names; that it is not there, or
     // does not show, of that very element.
@@ -2050,9 +2093,25 @@ export class Evaluator<N> {
     if (lostIn && isNoun(o)) this.warn(`no ${nounName(o)} is as described, and ${lostIn} is not there`);
   }
 
+  /** Whether what takes several things takes all of them, or the first there is: the joiner says, or `all of` and `any of`. */
+  takesEvery(o: ValueList): boolean {
+    const how = quantityOf(o.how?.word ?? (o.by === 'or' ? 'any' : 'every'));
+    if (how?.word !== 'every' && how?.word !== 'any')
+      throw new PbError(
+        'E_INPUT',
+        `"${how?.word === 'no' ? 'none' : o.how!.word} of (…)" goes with a check, not with an action`,
+        {
+          possibleCause:
+            'this may be because it says how many of them a check holds for; an action names what it acts on, all of them (and) or the first there is (or)',
+        },
+      );
+    return how.word === 'every';
+  }
+
   /**
    * What an action takes of several things, each as it says itself (`no "A" Button and 2 "B" Buttons`): all
-   * of them, or, joined by `or`, the first there is. One that is not there yet leaves none, to be waited for.
+   * of them, or, joined by `or`, the first there is. One that is not there yet leaves none, to be waited for;
+   * of what one name holds, what is gone is left out while others are there, as of `them`.
    */
   private async ofSeveral(
     o: ValueList,
@@ -2060,26 +2119,25 @@ export class Evaluator<N> {
     asked = false,
     acts = false,
   ): ReturnType<Evaluator<N>['targets']> {
-    const how = quantityOf(o.how?.word ?? (o.by === 'or' ? 'any' : 'every'));
-    if (!how || (how.word !== 'every' && how.word !== 'any'))
-      throw new PbError('E_INPUT', `"${o.how!.word} of (…)" goes with a check, not with an action`, {
-        possibleCause:
-          'this may be because it says how many of them a check holds for; an action names what it acts on, all of them (and) or the first there is (or)',
-      });
+    const every = this.takesEvery(o);
     const items: Item<N>[] = [];
     let idle: 'no' | 'empty' | undefined;
     let late = false;
-    for (const x of o.items) {
+    const gone: string[] = [];
+    for (const x of await this.counted(o)) {
       const got = await this.targets(x, scope, asked, acts).catch((e) => {
-        if (how.word === 'every' || (e as PbError).code !== 'E_NOT_FOUND') throw e;
+        if (every || (e as PbError).code !== 'E_NOT_FOUND') throw e;
         return { items: [], noAction: undefined };
       });
-      if (how.word === 'any' && got.items.length) return got;
+      if (!every && got.items.length) return got;
       items.push(...got.items);
       if (got.noAction) idle ??= got.noAction;
+      else if (!got.items.length && x.kind === 'value' && x.filled) gone.push(`{{${x.text}}}`);
       else late ||= !got.items.length;
     }
+    if (gone.length && !items.length && !late) throw nothingLeft(gone);
     if (late) return { items: [] };
+    if (gone.length) this.warn(`${gone.join(', ')} gone; left out`);
     return items.length || !idle ? { items } : { items, noAction: idle };
   }
 
@@ -2094,9 +2152,10 @@ export class Evaluator<N> {
     asked = false,
     acts = false,
   ): Promise<{ items: Item<N>[]; noAction?: 'no' | 'empty' }> {
-    const o = await this.thingOf(given);
+    const meant = this.eachThing(given);
+    if (meant.kind === 'list') return this.ofSeveral(meant, scope, asked, acts);
+    const o = await this.thingOf(meant);
     this.noNothing(o);
-    if (o.kind === 'list') return this.ofSeveral(o, scope, asked, acts);
     this.lostIn = undefined;
     const quant = isNoun(o) ? o.quant : undefined;
     const own = quant ? this.quantifier(quant, o.kind === 'thing' ? o.type : undefined) : undefined;

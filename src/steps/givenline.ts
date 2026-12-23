@@ -13,7 +13,7 @@ import type { DriverState } from './finder.ts';
 import { isCheck, listOf, type StepAction, word } from './grammar.ts';
 import { inOwnWords, nameAlone, whetherThere } from './inownwords.ts';
 import { phraseStrings } from './itvalue.ts';
-import { isAwaited, namesHere, notThereYet } from './named.ts';
+import { isAwaited, namesHere, notThereYet, referenceOf } from './named.ts';
 import { valueReadAs } from './readas.ts';
 import { isMany } from './tally.ts';
 
@@ -156,6 +156,7 @@ export async function workOutGiven(a: StepAction, p: GivenPlace, asks = false): 
   const waited = names.size ? waitedFor(a) : undefined;
   const gone = names.size ? (waited ?? saidGone(a)) : undefined;
   const checks = asks || isCheck(a);
+  const onIt = isCheck(a) || a.word === word('in') ? undefined : referenceOf(a.target);
   for (const n of names) {
     for (let s: Scope | undefined = data.scope; s; s = s.parent) {
       // One that was not there as it was last asked for is looked for anew.
@@ -184,8 +185,11 @@ export async function workOutGiven(a: StepAction, p: GivenPlace, asks = false): 
           };
           try {
             const got = await p.find(value ? by : { ...by, nameAs: { name: n } }, n === gone);
-            // None of any is nothing that a check could ask about.
-            if (checks && Array.isArray(got) && !got.length) later();
+            const none = Array.isArray(got) && !got.length;
+            // An action does nothing on any of none, and a check could ask nothing about it.
+            if (none && onIt === n)
+              done = { a: { ...a, target: undefined, ...element(of) }, fromStart: true };
+            else if (none && checks) later();
             else if (value) at.set(n, got);
           } catch (e) {
             // The line says that it is not there, waits until it is, or asks.

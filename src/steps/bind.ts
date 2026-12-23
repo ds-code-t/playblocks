@@ -1844,9 +1844,9 @@ const countsWords = (o: Operand, claim: Claim): boolean =>
 
 /** A claim in the past: the runner looks back over what the page did (two tenses). */
 function pastOf2(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx): StepAction {
-  // An element kept under a name, as an action takes it.
+  // An element kept under a name, as an action takes it; what is read off one is the evaluator's.
   const d =
-    countsWords(subject, b.claim) || hasKinds(subject)
+    countsWords(subject, b.claim) || hasKinds(subject) || (subject.kind === 'value' && subject.vtype)
       ? undefined
       : subject.kind === 'value' && looksBackAt(subject)
         ? element(subject).target
@@ -1883,7 +1883,7 @@ function pastOf2(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx
 const looksBackAt = (o: Operand): boolean =>
   o.kind === 'thing' ||
   o.kind === 'of' ||
-  (o.kind === 'value' && o.quote === 'template' && !o.vtype) ||
+  (o.kind === 'value' && o.quote === 'template') ||
   (o.kind === 'list' && o.items.every(looksBackAt));
 
 // ---------- verbs: one binder per verb key, replaceable ----------

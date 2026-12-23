@@ -400,7 +400,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Sentence',
     pattern: "'given' TEXT:name 'is' Any:value",
     about:
-      'A given line gives a name to a thing or a value for the step after it and the steps nested in it. Given lines stack above a step and fuse to each other and to it. It runs nothing by itself: what it names is found, or worked out, when a step first reads the name; several things or values are a list.',
+      'A given line gives a name to a thing or a value for the step after it and the steps nested in it. Given lines stack above a step and fuse to each other and to it. It runs nothing by itself: what it names is found, or worked out, when a step first reads the name; a step on a name of several things is on each of them, as on `them`, and several values are a list.',
     example: 'given "x" is the Row with a "red" Cell',
   },
   {
