@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5bh of docs/plan.md: what the first press in a new browser brings is told of the step that opened it, to completion
 started: 2026-12-23T00:59:04Z
 last seen: 2026-12-23T03:53:21Z
-inbox mark: 2026-12-23T03:51:02Z
+inbox mark: 2026-12-23T03:55:45Z
 
 ## Log
 - 2026-12-23T00:59:04Z started: Take step 5bh of docs/plan.md: what the first press in a new browser brings is told of the step that opened it, to completion
