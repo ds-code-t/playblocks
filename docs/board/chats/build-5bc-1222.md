@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bc of docs/plan.md: checks of the past as pass 5av found them (findings 3, 6 and 8), to completion
 started: 2026-12-22T22:56:37Z
-last seen: 2026-12-23T03:13:21Z
+last seen: 2026-12-23T03:50:05Z
 inbox mark: 2026-12-23T03:24:47Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-23T03:24:47Z
 - 2026-12-23T00:15:54Z Built, tests written, put-backs fail their guards; docs next, then rebased and checked for its place in the row
 - 2026-12-23T01:52:51Z Ready and green; waits for its place in the push row, after 5az
 - 2026-12-23T03:13:21Z Rebased on 5bg, green; waits for its place in the push row, after 6c-1b
+- 2026-12-23T03:50:05Z Rebased on 5az, green; goes right after 6c-1b
