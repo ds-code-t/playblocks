@@ -1476,6 +1476,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by pass 5be (`docs/review/2026-12-22-5be-second-passes.md`): 1 to 10, step 5bm's.
 - Found by the 6b pass of 6b-2 and part 5 (`docs/review/2026-12-22-6b2-second-passes.md`): 1, step 5bl's; 7, step 6b-5's; the rest, step 6b-6's, urgent (a flow given a saved Row presses in the wrong browser and passes).
 - Found by the pass of 5ar (`docs/review/2026-12-22-5bj-second-passes.md`): 2, step 5bl's, urgent; the rest, step 5bn's.
+- Found by the pass of 5ap (the same page, findings 9 to 12): 9, step 5bm's; 10 and Vuetify's part of 11, step 5bb's; the rest of 11 and 12, step 5bp's.
 - Found by the 6b pass of 6b-2, step 5bl's, urgent: a failed check on a long text with no spaces hangs the reporter in any run that knows a secret (`#maskWords` in `src/records/reporter.ts`).
 - Found by step 5bf, step 5bl's, both older than it:
   - Playwright cuts an element's text at its 50th letter in what it waited for, before PlayBlocks sees it (`locator resolved to <p>for Quokka-99…</p>`, `<div>…</div> intercepts pointer events`), so where a secret stands there its first letters are in `error-context.md`, and for a plain Playwright line in `record.json` and `last-run.json` too. A known secret's beginning right in front of a `…` could be masked as the secret is (`src/template/masking.ts`, and the reporter, which knows some by their hashes alone).
