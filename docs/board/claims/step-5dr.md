@@ -1,3 +1,3 @@
 chat: build-5dr-1223
 since: 2026-12-23T19:34:48Z
-touches: docs/review/2026-12-23-5bz-second-pass.md findings 1 to 6; files to be named once read
+touches: docs/review/2026-12-23-5bz-second-pass.md findings 1 to 6: src/driver-browser/shot.ts (covering exported, no line of it changed), index.ts; src/steps: maskshot.ts (keptWindow becomes the one way an app's window is pictured), pictured.ts (ofWindow), apps.ts (its picture of what appeared), run.ts (keepFailedApp, attachWindow, lineStep's end after a time limit, addWhenever's, runPhraseCounted's tab, decided, phraseKit's keepPage), ondriver.ts (take a screenshot alone), loop.ts if a condition's place needs it; src/agent/sessions.ts (its picture of a window); src/records: moments.ts (whose tab a press is in), shots.ts (processShots by tab), evidence.ts (its call alone); src/views/site/marks.js guard; tests and e2e of these; docs/plan.md, docs/open-items.md (5dr's lines)
