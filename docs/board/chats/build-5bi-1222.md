@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bi of docs/plan.md: the rest of what pass 5bd found (findings 3 to 8), to completion
 started: 2026-12-23T00:59:15Z
-last seen: 2026-12-23T01:05:52Z
+last seen: 2026-12-23T01:11:25Z
 inbox mark: 2026-12-23T00:59:15Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-23T00:59:15Z
 - 2026-12-23T01:00:34Z installed and built; reading the code each finding names
 - 2026-12-23T01:04:30Z finding 3 (contains it) mended and probed; on keys (6) and the rows of a session (7) next
 - 2026-12-23T01:05:52Z finding 7: a session reads the page anew for each look; a page of a test keeps a read by its stamp. Tracing the 12 reads a row
+- 2026-12-23T01:11:25Z changed what step-5bi touches
