@@ -1,3 +1,0 @@
-chat: build-5dm-1223
-since: 2026-12-23T18:44:03Z
-touches: src/records: a new tracemask.ts and jsonrows.ts, zip.ts (openZip), blob.ts (its rows by jsonrows), told.ts (Sums: a text is looked through once; letters told; stretchesIn, begins, acrossFields), events.ts (onSecretValues: letters), reporter.ts (#maskTraces, #seenAt, #isNow; onEnd), README; src/template: pieces.ts (fieldsAcross out of fieldsTogether, lettersIn exported), typed.ts (lettersIn for its bareOf); their tests, a new tracemask.test.ts and tracesecret.e2e.ts; guide/library.md (one sentence on a trace and a video); docs/plan.md, docs/open-items.md (5dm's lines)
