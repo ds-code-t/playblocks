@@ -1,3 +1,0 @@
-chat: build-5bx-1222
-since: 2026-12-23T06:27:31Z
-touches: findings 25 to 28 of 2026-12-22-5bj-second-passes.md and 1, 3, 4 of 2026-12-22-5bq-second-passes.md: src/snapshot: same.ts, identity.ts, query.ts (one filter for a Section at the end of matchDescription, placesFor), index.ts, their tests; src/steps: a new led.ts, held.ts, finder.ts (wasLedTo beside wasFound, find.named), pagequery.ts, pagefind.ts, pageadapter.ts and driveradapter.ts (one wrapper round the gesture), run.ts (holdOn; nameOf in runTensedCheck), stoodas.ts and what asks it of the past, screen.ts (one field), held.e2e.ts, pastframes.e2e.ts, stoodas.test.ts, a new shownlist.test.ts; src/watch: world.ts (askElement), feed.ts (HOLDER); docs/plan.md, docs/open-items.md (5bx's lines)
