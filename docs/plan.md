@@ -47,6 +47,7 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 - **5bq. Passes: steps 5bc, 5bh, 5bo and 6a.6.** Waits on: nothing. Their lines under "Second pass".
 - **5bs. Passes: steps 5bk and 5bl.** Waits on: nothing. Their lines under "Second pass".
 - **5bt. Passes: step 5bi.** Waits on: nothing. Its line under "Second pass".
+- **5bu. Passes: step 6b-5.** Waits on: nothing. Its line under "Second pass".
 
 ### Then, one at a time
 
