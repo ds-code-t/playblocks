@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bi of docs/plan.md: the rest of what pass 5bd found (findings 3 to 8), to completion
 started: 2026-12-23T00:59:15Z
-last seen: 2026-12-23T04:46:53Z
+last seen: 2026-12-23T05:04:11Z
 inbox mark: 2026-12-23T04:59:02Z
 
 ## Log
@@ -23,3 +23,4 @@ inbox mark: 2026-12-23T04:59:02Z
 - 2026-12-23T03:34:19Z rebased on 5az, green; one test of mine made independent of the moment; holding for my place
 - 2026-12-23T03:41:29Z back after a restart of my session; the step is one commit, green on 5az, holding for my place
 - 2026-12-23T04:35:12Z green on 5bc, the whole check on it is ending; 6a.6 and 6b-4 are before me
+- 2026-12-23T05:04:11Z green on 6a.6; waiting for 6b-4, then I go
