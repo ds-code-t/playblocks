@@ -100,14 +100,14 @@ Something to flag in a run: text, a picture, a log line or PlayBlocks' own cost.
 | `access-denied` | The page refused access. The user lacks a right, or a login did not take. | `The page shows "Access denied".` |
 | `blank-screen` | The screen was blank (one colour, with nothing on it) after the first step: the page did not draw. | `After a click the screen stays plain white.` |
 | `browser-error-page` | The browser could not reach the site (its own error page). Network, proxy or address. | `Chrome shows "This site can't be reached" (ERR_CONNECTION_REFUSED).` |
-| `certificate` | A certificate problem (an untrusted issuer, a self-signed or expired certificate, a wrong host name). | `The log says "unable to get local issuer certificate".` |
+| `certificate` | A certificate problem (an untrusted issuer, a self-signed or expired certificate, a wrong host name). | `A page does not load: "net::ERR_CERT_DATE_INVALID".` |
 | `client-4xx` | A request was refused with a 4xx status (missing, not allowed, bad input). | `GET /api/orders/42 answers 404.` |
 | `console-error` | The page logged an error to the browser's console. | `The console shows "Failed to load resource".` |
 | `page-error` | The page threw an error nobody caught (in its own scripts). | `The page throws "TypeError: cart is undefined" and nothing catches it.` |
 | `page-not-found` | The page said it was not found (404). A link or address is wrong, or the item was removed. | `The page shows "Page not found".` |
 | `playblocks-memory` | The test process holds on to more memory from one test to the next, so a long run may slow down or stop. It may be PlayBlocks, or something the tests keep; a profile (`timeline: { ownProfile: true }`) says which functions' it is. | `A full collection leaves 66, 88, 110, then 131 MB from one test to the next.` |
 | `playblocks-slow` | PlayBlocks' own work in one phrase took longer than the step's budget. The app did nothing wrong: the page may be very big, or the browser far away. `runs.own` says where the time went. | `A click on a page of 3,000 rows takes 1,009 ms of PlayBlocks' own work.` |
-| `proxy` | A proxy problem (unreachable, or it asked for a login). | `The log says "407 Proxy Authentication Required".` |
+| `proxy` | A proxy problem (unreachable, or it asked for a login). | `A page does not load: "net::ERR_PROXY_CONNECTION_FAILED".` |
 | `red-error-icon` | A red error icon appeared on the screen: a circle, an octagon, a triangle or a diamond with a cross or an exclamation mark, 14 pixels or larger. | `A red circle with a white cross appears beside a field.` |
 | `server-5xx` | A request to the server failed with a 5xx status. | `POST /api/orders answers 503.` |
 | `server-error-page` | The page showed a server error (500). Look at failed requests around this step. | `The page shows "Internal Server Error".` |

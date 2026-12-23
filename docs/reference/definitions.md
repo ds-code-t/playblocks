@@ -93,7 +93,7 @@ A word tag: what the words carrying it have in common, and whether the step menu
 | --- | --- | --- |
 | `attachable` | It takes a file (a file upload). | `npx playblocks grammar.tags` |
 | `catalog` | An element type PlayBlocks ships. | `npx playblocks grammar.tags` |
-| `checkable` | It is ticked or not, on or off (a check box, a radio, a switch). | `npx playblocks grammar.tags` |
+| `checkable` | It is ticked or not, on or off (a check box, a radio, a switch), and that, true or false, is its value. | `npx playblocks grammar.tags` |
 | `choosable` | A value is chosen from its options (a dropdown, a list box). | `npx playblocks grammar.tags` |
 | `comparing` | Says how two values are compared. | `npx playblocks grammar.tags` |
 | `context` | A context a step may name to say where it looks. | `npx playblocks grammar.tags` |
@@ -151,7 +151,7 @@ A possible cause shown under a failure: when it applies, and what to say.
 | Name | What it is | Example |
 | --- | --- | --- |
 | `appears-on-hover` | {detail} | `when condition:hover` |
-| `certificate` | this may be a certificate problem (an untrusted issuer, a self-signed or expired certificate, a wrong host name) | `when /likely root cause \(certificate\)\|unable to get local issuer certificate\|self[- ]signed certificate\|certificate has expired\|ERR_CERT_\|ERR_TLS_CERT/i` |
+| `certificate` | this may be a certificate problem (an untrusted issuer, a self-signed or expired certificate, a wrong host name) | `when /^(?:\w*Error: )?(?:likely root cause \(certificate\)\|\w+\.\w+: (?:unable to (?:get local issuer\|verify the first) certificate\|self[- ]signed certificate\|certificate has expired\|Hostname\/IP does not match)\|[^"'\n]*\bnet::ERR_(?:CERT_))/im` |
 | `closed-section` | the element may be in a closed section, or need a reveal the test did not allow | `when /a person would first\|closed section/i` |
 | `covered` | something may be covering the element | `when /covered\|covers it\|intercepts pointer events/i` |
 | `different-value` | the page may show a different value than the check expects | `when /expected .* (but\|got\|received)\|to (equal\|have\|be)\b/i` |
@@ -161,7 +161,7 @@ A possible cause shown under a failure: when it applies, and what to say.
 | `name-mismatch` | the name in the step may not match the one on the page (did you mean ...) | `when /did you mean/i` |
 | `not-reachable` | the element may exist but not be visible or reachable | `when /exist but are not visible or reachable/i` |
 | `profile-version` | {detail} | `when condition:profile-version` |
-| `proxy` | this may be a proxy problem (unreachable, or it asked for a login) | `when /likely root cause \(proxy\)\|ERR_PROXY_\|ERR_TUNNEL_CONNECTION_FAILED\|Proxy Authentication Required/i` |
+| `proxy` | this may be a proxy problem (unreachable, or it asked for a login) | `when /^(?:\w*Error: )?(?:likely root cause \(proxy\)\|\w+\.\w+: (?:Proxy )\|[^"'\n]*\bnet::ERR_(?:PROXY_\|TUNNEL_CONNECTION_FAILED\|UNEXPECTED_PROXY_AUTH))/im` |
 | `template` | a template may have been left unfilled | `when /unfilled\|unresolved template/i` |
 | `unfilled-template` | {detail} | `when condition:unfilled` |
 
