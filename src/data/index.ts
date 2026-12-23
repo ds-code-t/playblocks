@@ -142,6 +142,7 @@ export {
   writeBlockFile,
   writeDefinitionFile,
   codeGiven,
+  filesLost,
   unexportedDefinition,
 } from './blockfile.ts';
 // Definitions with their own caching, and a step's own definitions (`given` lines in a spec).

@@ -29,10 +29,12 @@ import {
   profileFolders,
   profilesChanged,
   readProfileFolder,
+  readWithout,
   type RefusedDefinition,
   ROOT_PROFILE,
 } from './profilefiles.ts';
 import { underProfile } from './profiles.ts';
+import { wrongUnder } from './withoutwrong.ts';
 
 /** Where a definition is: the project's folder, the profile and its kind and name there. */
 interface DefinitionPlace {
@@ -86,13 +88,14 @@ function reachedFrom(cwd: string, profile: string): string[] {
   return others.filter((n) => seen.has(n.toLowerCase()));
 }
 
-/** What stops a run under a profile, each by the file it is of; its grammar as a whole by none. */
-function stopsUnder(cwd: string, profile: string): Map<string, PbError> {
+/** What stops a run under a profile, but for the files left out, each by the file it is of; its grammar as a whole by none. */
+function stopsUnder(cwd: string, profile: string, left: ReadonlySet<string>): Map<string, PbError> {
   const out = new Map<string, PbError>();
   try {
     stepEngine(cwd, chainTo(cwd, profile));
     underProfile(cwd, named(profile), (refused) => {
-      for (const { own, error } of refused) if (!out.has(own.path)) out.set(own.path, error);
+      for (const { own, error } of refused)
+        if (!out.has(own.path) && !left.has(own.file)) out.set(own.path, error);
     });
   } catch (e) {
     if (!(e instanceof PbError)) throw e;
@@ -103,9 +106,26 @@ function stopsUnder(cwd: string, profile: string): Map<string, PbError> {
 
 /**
  * Make a change to some files and try it: the profile's whole chain with it, and every other profile it
- * reaches. A change that fails is taken back, and so is one that makes another definition wrong.
+ * reaches. A change that fails is taken back, and so is one that makes another definition wrong. Another
+ * that a run stops at already is left out while it is tried: it says so itself, and each can be mended by
+ * itself.
  */
 function tryWith(cwd: string, profile: string, kinds: KindDef[], files: string[], change: () => void): void {
+  const mine = new Set(files.map((f) => toPosix(relative(cwd, f))));
+  const wrong = wrongUnder(cwd, [profile, ...reachedFrom(cwd, profile)]);
+  const others = new Map([...(wrong ?? [])].filter(([file]) => !mine.has(file)));
+  const left = new Set(others.keys());
+  readWithout(left.size ? others : undefined, () => tryAmong(cwd, profile, kinds, files, change, left));
+}
+
+function tryAmong(
+  cwd: string,
+  profile: string,
+  kinds: KindDef[],
+  files: string[],
+  change: () => void,
+  left: ReadonlySet<string>,
+): void {
   const was = files.map((file) => ({
     file,
     text: existsSync(file) ? readFileSync(file, 'utf8') : undefined,
@@ -147,11 +167,11 @@ function tryWith(cwd: string, profile: string, kinds: KindDef[], files: string[]
     for (const file of files) if (existsSync(file)) needNoQuietProblem(cwd, chain, file);
     if (kinds.every((k) => k.tools)) return;
     const reached = [profile, ...reachedFrom(cwd, profile)];
-    const wrong = reached.map((name) => ({ name, stops: stopsUnder(cwd, name) }));
+    const wrong = reached.map((name) => ({ name, stops: stopsUnder(cwd, name, left) }));
     if (wrong.every(({ stops }) => !stops.size)) return;
     // What was wrong before stands as it did: it says so itself, and stops no other change.
     putBack();
-    const before = new Map(reached.map((name) => [name, stopsUnder(cwd, name)]));
+    const before = new Map(reached.map((name) => [name, stopsUnder(cwd, name, left)]));
     make();
     for (const { name, stops } of wrong)
       for (const [path, error] of stops)

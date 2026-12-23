@@ -31,6 +31,7 @@ import {
 import { besides, calledBy, ligature } from './besides.ts';
 import { columns, parentOf, ROW, TABLE, tableOf } from './columns.ts';
 import type { Drawn } from './drawing.ts';
+import { frameCss } from './framecss.ts';
 import { byIdFrom, naming } from './ids.ts';
 import { ATTR } from './model.ts';
 import { pageOrder } from './order.ts';
@@ -1343,13 +1344,14 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
   if (d.text === undefined && !cat.look) return undefined;
   const re = d.text === undefined ? undefined : namePatternOf(d, d.text);
   const look = cat.look ? ICON_MEANINGS[cat.look] : undefined;
+  const css = cat.css && frameCss(cat.css);
   return {
     ...(d.text !== undefined ? { words: d.text } : {}),
     ...(re ? { re: [re.source, re.flags] as [string, string] } : {}),
     routes: routes.filter((r) => o.pictures !== false || r !== 'picture'),
-    sel: typeSelector(cat.roles, cat.css),
+    sel: typeSelector(cat.roles, css),
     roles: cat.roles,
-    ...(cat.css ? { css: cat.css } : {}),
+    ...(css ? { css } : {}),
     ...(cat.wordless ? { wordless: true } : {}),
     ...(cat.columnOnly ? { columnOnly: true } : {}),
     ...(o.row?.text !== undefined ? { row: rowWords(o.row) } : {}),

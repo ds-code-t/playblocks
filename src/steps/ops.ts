@@ -53,6 +53,7 @@ import {
   showProfile,
 } from './profilefiles.ts';
 import { loadDefinitions, needDefinitions, underProfile } from './profiles.ts';
+import { withoutWrong } from './withoutwrong.ts';
 import {
   customStepsWritten,
   DEFINITIONS,
@@ -272,125 +273,127 @@ const schemaOp = defineOp({
   summary:
     'The step grammar as data (verbs, slots, the words by kind, the claims a check can make, categories), for building blocks',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
-  async run(_i, ctx) {
-    const refused = loadDefinitions(ctx.cwd);
-    const here = kindsHere(ctx.cwd);
-    // The kinds whose entries a step writes, as a word or as a quoted name.
-    const stepKinds = new Set(here.filter((k) => k.step).map((k) => k.id));
-    return {
-      ...schema(),
-      // The project's definitions that are refused, each with why: the Workbench says so, and opens the rest.
-      ...(refused.length ? { refused: refused.map((r) => r.error.message) } : {}),
-      // One example of each sentence form, for the add-step picker.
-      phrases: phraseForms(ctx.cwd),
-      categories: categoryNames(),
-      // Each element type's declared plural, for the blocks (a plural shows in its own colour).
-      plurals: Object.fromEntries(categoryNames().map((n) => [n, categoryWord(n)?.pluralWord ?? n])),
-      // The project's own template functions, each with what it takes and gives.
-      functions: Object.fromEntries(projectFunctions()),
-      functionHelp: FUNCTION_HELP,
-      queryFunctions: queryFunctionNames(),
-      // The grammar's own words by kind: what the menus may offer.
-      grammar: grammarWords(ctx.cwd),
-      // The places a save may name (the save options that say where a value goes), as the menus offer them.
-      savePlaces: offeredSavePlaces(ctx.cwd),
-      // The grammar's units of time: each as written after a number, with its length in milliseconds.
-      timeUnits: timeUnits(ctx.cwd),
-      // What each word of the grammar is, from the registry of definitions: menus and tooltips show it.
-      about: Object.fromEntries(
-        definitionsHere(ctx.cwd, profileChain().at(-1))
-          .filter((e) => stepKinds.has(e.kind))
-          .map((e) => [e.key, e.about]),
-      ),
-      // The claims a check can make with a comparing word, and whether a value follows each.
-      claims: claimWords(ctx.cwd),
-      // How each comparison and relation word is written as a filter and as a claim: the writer's.
-      forms: Object.fromEntries(wordFormsOf(stepEngine(ctx.cwd).compiled)),
-      // The adverbs this writer emits, for the compare menu. The stored value stays the runner's.
-      compare: compareWords(),
-      // The members a thing on a page is found by (`whose label is …`): every element type's that take no name.
-      whose: [
-        ...new Set(
-          categoryNames().flatMap((t) =>
-            Object.entries(typeMembers(t)).flatMap(([name, m]) => (m.named ? [] : [name])),
-          ),
+  // One word that is wrong takes the menus from no other: the page opens, and says which it is.
+  run: (_i, ctx) =>
+    withoutWrong(ctx.cwd, async () => {
+      const refused = loadDefinitions(ctx.cwd);
+      const here = kindsHere(ctx.cwd);
+      // The kinds whose entries a step writes, as a word or as a quoted name.
+      const stepKinds = new Set(here.filter((k) => k.step).map((k) => k.id));
+      return {
+        ...schema(),
+        // The project's definitions that are refused, each with why: the Workbench says so, and opens the rest.
+        ...(refused.length ? { refused: refused.map((r) => r.error.message) } : {}),
+        // One example of each sentence form, for the add-step picker.
+        phrases: phraseForms(ctx.cwd),
+        categories: categoryNames(),
+        // Each element type's declared plural, for the blocks (a plural shows in its own colour).
+        plurals: Object.fromEntries(categoryNames().map((n) => [n, categoryWord(n)?.pluralWord ?? n])),
+        // The project's own template functions, each with what it takes and gives.
+        functions: Object.fromEntries(projectFunctions()),
+        functionHelp: FUNCTION_HELP,
+        queryFunctions: queryFunctionNames(),
+        // The grammar's own words by kind: what the menus may offer.
+        grammar: grammarWords(ctx.cwd),
+        // The places a save may name (the save options that say where a value goes), as the menus offer them.
+        savePlaces: offeredSavePlaces(ctx.cwd),
+        // The grammar's units of time: each as written after a number, with its length in milliseconds.
+        timeUnits: timeUnits(ctx.cwd),
+        // What each word of the grammar is, from the registry of definitions: menus and tooltips show it.
+        about: Object.fromEntries(
+          definitionsHere(ctx.cwd, profileChain().at(-1))
+            .filter((e) => stepKinds.has(e.kind))
+            .map((e) => [e.key, e.about]),
         ),
-      ],
-      // The kinds of query operand (src/select/operands.ts): the query blocks' kinds.
-      queryOperands: OPERANDS.map(({ pattern, ...k }) => ({
-        ...k,
-        pattern: pattern.source,
-        flags: pattern.flags,
-      })),
-      paths: pathWords(ctx.cwd),
-      // The sections a profile's entries name, each with its kind of definition (the registry's).
-      // What a definition is made of: an element type's parts and bookkeeping, a value type's parts
-      // (those a file holds, and those only code says). The editor draws exactly these.
-      typeParts: typePartsHere(ctx.cwd),
-      // The tag library in force a type or a value type picks its tags from (a hidden or locked tag
-      // is PlayBlocks' own to give).
-      tags: Object.entries(stepDefinitions(ctx.cwd).tags ?? {})
-        .filter(([, d]) => !d.hidden && !d.locked)
-        .map(([name, d]) => ({ name, about: d.about })),
-      // The settings panel's rows: each setting's label, kind or choices, and group.
-      settingRows: panelRows(),
-      // The settings whose word alone stands for one part of their map (timeline: 'dense').
-      settingWords: settingWords(),
-      // The settings a line names (`the "waitTime" setting`), each with whether a line sets it, and the
-      // verbs that change one.
-      settingNames: settingNames(signalsHere(ctx.cwd)),
-      settingVerbs: settingVerbs(ctx.cwd),
-      // Every kind of definition in force, as it describes itself: its name for people, the tab
-      // and group it is listed in, what one is made of (the form of a new one draws exactly these
-      // parts), and whether one can be added or switched off. The profile editor reads only this.
-      kinds: here.map(servedKind),
-      // The option word of each kind of option a phrase may take.
-      optionKinds: Object.entries(KIND_LABELS).flatMap(([k, v]) => (v.option ? [[k, v.option]] : [])),
-      // The quotes the grammar reads: a text in the first, any other value in the second.
-      quotes: [QUOTES.text, QUOTES.value],
-      // How two phrases of a line may be joined, as written: every way the grammar's step and
-      // condition marks allow (a colon opens a block, so it joins nothing), its joiners in front of a
-      // verb, and no mark at all.
-      phraseJoins: [
-        ...new Set([
-          ...['mark.step', 'mark.cond'].flatMap((id) =>
-            (TEMPLATES.find((t) => t.id === id)?.pattern ?? '').split('|').flatMap((alt) => {
-              const toks = [...alt.matchAll(/'([^']+)'/g)].map((m) => m[1]);
-              if (!toks.length)
-                return alt.includes('~Phrase') ? DEFINITIONS.joiners.map((j) => ` ${j} `) : [];
-              if (toks.includes(':')) return [];
-              // A comma or a semicolon sits against the phrase before it; anything else has a space.
-              return [`${toks.map((x) => (/^[,;]$/.test(x) ? x : ` ${x}`)).join('')} `];
-            }),
+        // The claims a check can make with a comparing word, and whether a value follows each.
+        claims: claimWords(ctx.cwd),
+        // How each comparison and relation word is written as a filter and as a claim: the writer's.
+        forms: Object.fromEntries(wordFormsOf(stepEngine(ctx.cwd).compiled)),
+        // The adverbs this writer emits, for the compare menu. The stored value stays the runner's.
+        compare: compareWords(),
+        // The members a thing on a page is found by (`whose label is …`): every element type's that take no name.
+        whose: [
+          ...new Set(
+            categoryNames().flatMap((t) =>
+              Object.entries(typeMembers(t)).flatMap(([name, m]) => (m.named ? [] : [name])),
+            ),
           ),
-          ' ',
-        ]),
-      ].sort((a, b) => (a === ', then ' ? -1 : b === ', then ' ? 1 : 0)),
-      // The prefixes a reference may name its source by (every source registered with the resolver).
-      sources: [...(await later(() => import('../template/index.ts'))).SOURCES],
-      // Every kind there is a name for, as a slot, a function's parameter and what it gives write it.
-      slotKinds: kindNames(stepDefinitions(ctx.cwd)),
-      // What a failure does, each way with the mode word in force that says it, and when a code
-      // condition is true (the library's modes), in words.
-      ifItFails: failureWays(stepEngine(ctx.cwd)),
-      trueWhen: TRUE_WHEN,
-      // The forms of the condition block, what a log block is, and what a repeat block's slot may be.
-      ifForms: IF_FORMS,
-      logTypes: LOG_TYPES,
-      repeatSlots: REPEAT_SLOTS,
-      // How a line that runs a flow, a test or a service call writes each of its parts, by its verb.
-      runWords: runWords(stepEngine(ctx.cwd)),
-      // What a whenever line watches for: each moment's words, template tag, hook and what it takes.
-      wheneverOn: WHENEVER_ON,
-      // What an audit covers (the audit module's categories).
-      auditCategories: AUDIT_CATEGORIES,
-      typeMeta: UNDRAWN,
-      // What a member of either is made of.
-      memberParts: MEMBER_PARTS,
-      valueParts: VALUE_PARTS,
-      valueCodeParts: VALUE_CODE_PARTS,
-    };
-  },
+        ],
+        // The kinds of query operand (src/select/operands.ts): the query blocks' kinds.
+        queryOperands: OPERANDS.map(({ pattern, ...k }) => ({
+          ...k,
+          pattern: pattern.source,
+          flags: pattern.flags,
+        })),
+        paths: pathWords(ctx.cwd),
+        // The sections a profile's entries name, each with its kind of definition (the registry's).
+        // What a definition is made of: an element type's parts and bookkeeping, a value type's parts
+        // (those a file holds, and those only code says). The editor draws exactly these.
+        typeParts: typePartsHere(ctx.cwd),
+        // The tag library in force a type or a value type picks its tags from (a hidden or locked tag
+        // is PlayBlocks' own to give).
+        tags: Object.entries(stepDefinitions(ctx.cwd).tags ?? {})
+          .filter(([, d]) => !d.hidden && !d.locked)
+          .map(([name, d]) => ({ name, about: d.about })),
+        // The settings panel's rows: each setting's label, kind or choices, and group.
+        settingRows: panelRows(),
+        // The settings whose word alone stands for one part of their map (timeline: 'dense').
+        settingWords: settingWords(),
+        // The settings a line names (`the "waitTime" setting`), each with whether a line sets it, and the
+        // verbs that change one.
+        settingNames: settingNames(signalsHere(ctx.cwd)),
+        settingVerbs: settingVerbs(ctx.cwd),
+        // Every kind of definition in force, as it describes itself: its name for people, the tab
+        // and group it is listed in, what one is made of (the form of a new one draws exactly these
+        // parts), and whether one can be added or switched off. The profile editor reads only this.
+        kinds: here.map(servedKind),
+        // The option word of each kind of option a phrase may take.
+        optionKinds: Object.entries(KIND_LABELS).flatMap(([k, v]) => (v.option ? [[k, v.option]] : [])),
+        // The quotes the grammar reads: a text in the first, any other value in the second.
+        quotes: [QUOTES.text, QUOTES.value],
+        // How two phrases of a line may be joined, as written: every way the grammar's step and
+        // condition marks allow (a colon opens a block, so it joins nothing), its joiners in front of a
+        // verb, and no mark at all.
+        phraseJoins: [
+          ...new Set([
+            ...['mark.step', 'mark.cond'].flatMap((id) =>
+              (TEMPLATES.find((t) => t.id === id)?.pattern ?? '').split('|').flatMap((alt) => {
+                const toks = [...alt.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+                if (!toks.length)
+                  return alt.includes('~Phrase') ? DEFINITIONS.joiners.map((j) => ` ${j} `) : [];
+                if (toks.includes(':')) return [];
+                // A comma or a semicolon sits against the phrase before it; anything else has a space.
+                return [`${toks.map((x) => (/^[,;]$/.test(x) ? x : ` ${x}`)).join('')} `];
+              }),
+            ),
+            ' ',
+          ]),
+        ].sort((a, b) => (a === ', then ' ? -1 : b === ', then ' ? 1 : 0)),
+        // The prefixes a reference may name its source by (every source registered with the resolver).
+        sources: [...(await later(() => import('../template/index.ts'))).SOURCES],
+        // Every kind there is a name for, as a slot, a function's parameter and what it gives write it.
+        slotKinds: kindNames(stepDefinitions(ctx.cwd)),
+        // What a failure does, each way with the mode word in force that says it, and when a code
+        // condition is true (the library's modes), in words.
+        ifItFails: failureWays(stepEngine(ctx.cwd)),
+        trueWhen: TRUE_WHEN,
+        // The forms of the condition block, what a log block is, and what a repeat block's slot may be.
+        ifForms: IF_FORMS,
+        logTypes: LOG_TYPES,
+        repeatSlots: REPEAT_SLOTS,
+        // How a line that runs a flow, a test or a service call writes each of its parts, by its verb.
+        runWords: runWords(stepEngine(ctx.cwd)),
+        // What a whenever line watches for: each moment's words, template tag, hook and what it takes.
+        wheneverOn: WHENEVER_ON,
+        // What an audit covers (the audit module's categories).
+        auditCategories: AUDIT_CATEGORIES,
+        typeMeta: UNDRAWN,
+        // What a member of either is made of.
+        memberParts: MEMBER_PARTS,
+        valueParts: VALUE_PARTS,
+        valueCodeParts: VALUE_CODE_PARTS,
+      };
+    }),
 });
 
 /** The signals looked for in the project; PlayBlocks' own where its settings do not read (the settings panel says why). */
@@ -676,8 +679,10 @@ const profileEffectiveOp = defineOp({
   },
   async run(i: { name: string; kind?: string; inherited?: boolean }, ctx) {
     const { effectiveProfile } = await later(() => import('./effective.ts'));
-    loadDefinitions(ctx.cwd);
-    const { refused, ...v } = effectiveProfile(ctx.cwd, i.name);
+    const { refused, ...v } = withoutWrong(ctx.cwd, () => {
+      loadDefinitions(ctx.cwd);
+      return effectiveProfile(ctx.cwd, i.name);
+    });
     return {
       ...v,
       ...(refused.length

@@ -43,7 +43,9 @@ import {
 } from './wordsfirst.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
 import { behind, fieldWords, readings } from './shown.ts';
-import { frameCss, snapshotBackend, XPATH3_RE } from './select.ts';
+import { frameCss } from './framecss.ts';
+import { snapshotBackend, XPATH3_RE } from './select.ts';
+import { noElementIn } from './tagnames.ts';
 import {
   formatQuery,
   looksLikeQuery,
@@ -145,15 +147,21 @@ export function stateOk(n: SNode, s: string, own: string | undefined, snap: Snap
 /**
  * The selector a state's way is, in CSS; undefined where it is a query, or a thing in words. Who writes
  * one says no kind, so the query language and the grammar are asked first: the page's markup takes
- * `role=button` and `Button` for selectors too, of elements there are none of.
+ * `role=button` and `Button` for selectors too, of elements there are none of. So does it words with a
+ * slip in them (`the disabld Button`), which are refused by what the grammar says of them.
  */
 export function selectorOf(way: string, read?: (text: string) => Description): string | undefined {
   if (looksLikeQuery(way)) return undefined;
   try {
     (read ?? thingReader())(way);
     return undefined;
-  } catch {
-    return way;
+  } catch (e) {
+    const none = noElementIn(way);
+    if (none === undefined) return way;
+    throw new PbError(
+      'E_INPUT',
+      `cannot read "${way}": as a thing, ${(e as Error).message}; as a CSS selector, no element is called "${none}" (css=… where a page has one)`,
+    );
   }
 }
 
@@ -615,7 +623,7 @@ export function matchDescription(
   const platformCss = [here?.marks[kind], here?.boxes[kind]].filter(Boolean).join(', ');
   /** What the platform's markup adds: the elements it says are of the type, and those round one. */
   const marked = platformCss ? markedBy(snap, platformCss) : undefined;
-  const round = [here?.boxes[kind], cat?.round && frameCss(cat.round)].filter(Boolean).join(', ');
+  const round = [here?.boxes[kind], cat?.round].filter(Boolean).join(', ');
   const boxes = round ? markedBy(snap, round) : undefined;
   // A Text is called by each way its words are read: pieces that touch as one word, what styles draw, a prompt.
   const readSo = (n: SNode): boolean =>

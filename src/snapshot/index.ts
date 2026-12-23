@@ -116,6 +116,7 @@ export { markedBy, type Platforms, platformsOf } from './platforms.ts';
 export { ID_SCOPED, SCOPE_ATTR } from './ids.ts';
 export { contrastRatio, notDisplayed, parseBox, REF_FORM, Snapshot } from './snapshot.ts';
 export { withPointers } from './pointers.ts';
+export { DROPPED_ATTRIBUTE } from './framecss.ts';
 export { deltaE, parseColor, snapshotBackend, xpathEngine } from './select.ts';
 export { xpath } from './xpath.ts';
 export { learnStructure, mergeFindings } from './structure.ts';

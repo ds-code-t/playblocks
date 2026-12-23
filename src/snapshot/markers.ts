@@ -4,6 +4,7 @@
  * (its siblings and its field's container, up to two levels up), and is visible. An element type
  * named Error, Warning or Info sets how a marker looks; these are the defaults.
  */
+import { frameCss } from './framecss.ts';
 import { byIdFrom } from './ids.ts';
 import { pageOrder } from './order.ts';
 import type { Snapshot } from './snapshot.ts';
@@ -29,9 +30,10 @@ export function markersIn(
   snap: Snapshot,
   n: SNode,
   kind: MarkerKind,
-  css = MARKER_CSS[kind],
+  look = MARKER_CSS[kind],
 ): { words: string[]; invalid: boolean } {
   const el = n.el;
+  const css = frameCss(look);
   const shown = (m: Element) => {
     const x = snap.byEl.get(m);
     return !x || x.level === 'visible';

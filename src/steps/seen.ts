@@ -458,6 +458,15 @@ const READERS: Record<string, (snap: Snapshot, n: SNode, name?: string) => unkno
   attribute: (snap, n, name) => attributeOf(snap, n, name ?? ''),
 };
 
+/** Members the line tells and no element does: the words that found it, and how many it names. */
+const OF_THE_LINE = new Set(['description', 'count']);
+
+/** The names the definition of a member may say after `builtin:`; its own name where the line tells it. */
+export const readsOf = (member: string): string[] => [
+  ...Object.keys(READERS),
+  ...(OF_THE_LINE.has(member) ? [member] : []),
+];
+
 /** The words of the markers attached to an element, each on its own line; none is no text. */
 const markedWords = (snap: Snapshot, n: SNode, kind: 'error' | 'warning' | 'info'): string =>
   markersIn(snap, n, kind, getCategory(MARKER_TYPE[kind])?.css).words.join('\n');
@@ -521,9 +530,6 @@ function orNothing<T>(read: () => T): T | undefined {
     return undefined;
   }
 }
-
-/** Members the line tells and no element does: the words that found it, and how many it names. */
-const OF_THE_LINE = new Set(['description', 'count']);
 
 /**
  * What an element holds, as it is kept under a name: its value as it is now, and its text and each member

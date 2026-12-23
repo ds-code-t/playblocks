@@ -77,6 +77,9 @@ export function valueTypeProblem(key: string, parts: Record<string, unknown> | '
     return '"plural" is one word in lowercase (case-ids), as its name is';
   if (currency !== undefined && !/^[A-Z]{3}$/.test(currency))
     return '"currency" is a three-letter currency code (USD, CAD …): the currency a sign stands for';
+  const { unit, units } = parts as Partial<ValueTypeDef>;
+  if (unit !== undefined && units && !Object.hasOwn(units, unit))
+    return `"unit" is one of its units (${Object.keys(units).join(', ')}), not "${unit}"`;
   return writings?.length || of || above !== undefined
     ? undefined
     : 'it says neither how it is written (writings) nor what it is a variant of (of)';

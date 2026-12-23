@@ -299,3 +299,108 @@ test("a line that writes a custom step needs no backslash, and the step's code h
   assert.ok(text.includes('example: `\'(tidy the "A" Row)\'`,'), text);
   assert.equal(readDefinitionFile(step)!.parts.example, said.example);
 });
+
+test('a line that works on what the code imports comes with the code, with what it takes itself', (t) => {
+  const dir = tempDir(t, 'pb-def-');
+  const from = join(dir, 'days', 'local.ts');
+  mkdirSync(join(dir, 'days'));
+  writeFileSync(
+    from,
+    `import { define } from 'playblocks';
+import { registry } from './registry.ts';
+import { plugin } from './plugin.ts';
+import settings from './settings.ts';
+import { other } from './other.ts';
+
+// It speaks of days.
+registry.extend(plugin);
+settings.rate = 3;
+other.clear();
+
+export default define('template function', 'local', {
+  run: ({ n }) => registry.tripled(n) * settings.rate,
+});
+`,
+  );
+  const run = readDefinitionFile(from)!.parts.run as CodeText;
+  const to = join(dir, 'local.ts');
+  writeDefinitionFile(to, {
+    kind: 'template function',
+    name: 'local',
+    parts: { run },
+    code: [{ code: run, path: from, file: 'days/local.ts' }],
+  });
+  assert.equal(
+    readFileSync(to, 'utf8'),
+    `import { define } from 'playblocks';
+import { registry } from './days/registry.ts';
+import { plugin } from './days/plugin.ts';
+import settings from './days/settings.ts';
+
+// It speaks of days.
+registry.extend(plugin);
+settings.rate = 3;
+
+export default define('template function', 'local', {
+  run: ({ n }) => registry.tripled(n) * settings.rate,
+});
+`,
+  );
+});
+
+test('a map of a definition is edited entry by entry, and one with code in it is not written anew for its order', (t) => {
+  const file = join(tempDir(t, 'pb-def-'), 'alice.ts');
+  const text = `import { define } from 'playblocks';
+
+export default define('user', 'Alice', {
+  values: {
+    // Who may pay.
+    role: 'admin', // for now
+    email: () => 'a@x.org',
+    n: 7,
+    home: { city: 'Rome' },
+    // Where she works.
+    work: {
+      city: 'Oslo', // the north
+      floor: 2,
+    },
+  },
+  inputs: { a: 1, b: 2 },
+});
+`;
+  for (const lined of [text, text.replaceAll('\n', '\r\n')]) {
+    const write = (parts: Record<string, unknown>) => {
+      writeFileSync(file, lined);
+      writeDefinitionFile(file, { kind: 'user', name: 'Alice', parts });
+      return readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+    };
+    writeFileSync(file, lined);
+    const { values, inputs } = readDefinitionFile(file)!.parts as Record<string, Record<string, unknown>>;
+    const { email, ...plain } = values;
+    // An editor gives code beside the plain values, so it comes last.
+    assert.equal(write({ values: { ...plain, email }, inputs }), text);
+    const { n: _n, ...left } = plain;
+    assert.equal(
+      write({
+        values: { ...left, role: 'clerk', work: { city: 'Oslo', floor: 3, desk: 'B' }, email, age: 9 },
+        inputs,
+      }),
+      text
+        .replace("role: 'admin'", "role: 'clerk'")
+        .replace('    n: 7,\n', '')
+        .replace('floor: 2,', "floor: 3,\n      desk: 'B',")
+        .replace('    },\n  },\n  inputs', '    },\n    age: 9,\n  },\n  inputs'),
+    );
+    // One line that takes one more is written as a map is, and so is one whose entries change places.
+    assert.equal(
+      write({ values, inputs: { ...inputs, c: 3 } }),
+      text.replace('{ a: 1, b: 2 }', '{\n    a: 1,\n    b: 2,\n    c: 3,\n  }'),
+    );
+    assert.equal(
+      write({ values, inputs: { b: 2, a: 1 } }),
+      text.replace('{ a: 1, b: 2 }', '{\n    b: 2,\n    a: 1,\n  }'),
+    );
+    assert.equal(write({ values, inputs: { a: 1, b: 5 } }), text.replace('b: 2', 'b: 5'));
+    assert.equal(write({ values, inputs: {} }), text.replace('{ a: 1, b: 2 }', '{}'));
+  }
+});

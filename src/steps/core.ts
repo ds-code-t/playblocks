@@ -17,6 +17,7 @@ import {
   type Definitions,
   type Engine,
   engineFor,
+  KEPT_GRAMMARS,
   kindsOf,
   memberWords,
   type ProjectDefinitions,
@@ -48,7 +49,7 @@ import {
   withProfiles,
   writtenAs,
 } from '../lexicon/index.ts';
-import { kinds, later, PbError, withArticle } from '../registry/index.ts';
+import { kinds, LastUsed, later, PbError, withArticle } from '../registry/index.ts';
 import { carriedType } from '../template/index.ts';
 import { readDefinitionFile } from '../data/index.ts';
 import { CUSTOM_STEP, customLine, type CustomStepSays, customStepsIn, mayBe } from './customstep.ts';
@@ -72,7 +73,15 @@ import { MEANING_OF } from './wordkinds.ts';
 import { currentSettings } from '../settings/index.ts';
 
 let given: ProjectDefinitions | undefined;
-const built = new Map<string, Engine>();
+const built = new LastUsed<Engine>(KEPT_GRAMMARS);
+
+/** The files of the definitions a grammar does not load for, by the error that says so. */
+const stoppers = new WeakMap<object, readonly string[]>();
+const stoppedBy = (files: readonly string[], e: PbError): PbError => {
+  stoppers.set(e, files);
+  return e;
+};
+export const stoppersOf = (e: unknown): readonly string[] => stoppers.get(e as object) ?? [];
 
 /** Use these project definitions (a test, or a tool) in place of the project's profiles. */
 export function useGrammar(defs: ProjectDefinitions | undefined): void {
@@ -197,9 +206,12 @@ function grammarOf(layers: DefinitionLayer[], base: Definitions): ProjectDefinit
   const given = new Map<WordDef, HeldDefinition>();
   const nothingThere = (h: HeldDefinition): void => {
     if (h.ofNothing && !h.own.parked.length)
-      throw new PbError(
-        'E_CONFIG',
-        `${h.own.file}: there is no ${kindSaid(h.kind)} "${h.key}" above it to switch off`,
+      throw stoppedBy(
+        [h.own.file],
+        new PbError(
+          'E_CONFIG',
+          `${h.own.file}: there is no ${kindSaid(h.kind)} "${h.key}" above it to switch off`,
+        ),
       );
   };
   for (const h of held) {
@@ -249,12 +261,15 @@ function grammarOf(layers: DefinitionLayer[], base: Definitions): ProjectDefinit
     there.push(word);
     if (!other) continue;
     const by = given.get(other);
-    throw new PbError(
-      'E_CONFIG',
-      `${h.own.file}: "${word.key}" is already ${withArticle(kindSaid(other.kind))}${by ? ` (${by.own.file})` : ''}, so it cannot be ${withArticle(kindSaid(word.kind))} too`,
-      {
-        possibleCause: `this may be because a name is one word: another name is free, and so is this one once the other is off (define('${kindSaid(other.kind)}', '${word.key}', 'off') in a file of its own)`,
-      },
+    throw stoppedBy(
+      [h.own.file],
+      new PbError(
+        'E_CONFIG',
+        `${h.own.file}: "${word.key}" is already ${withArticle(kindSaid(other.kind))}${by ? ` (${by.own.file})` : ''}, so it cannot be ${withArticle(kindSaid(word.kind))} too`,
+        {
+          possibleCause: `this may be because a name is one word: another name is free, and so is this one once the other is off (define('${kindSaid(other.kind)}', '${word.key}', 'off') in a file of its own)`,
+        },
+      ),
     );
   }
   return {
@@ -364,7 +379,10 @@ function loadMeanings(
       // A layer never half-loads: what it gave is taken out again.
       resetDefinitionsFrom(from);
       if (!file) throw e;
-      throw new PbError('E_CONFIG', `${file}: ${(e as Error).message.replace(`${from}: `, '')}`);
+      throw stoppedBy(
+        [file],
+        new PbError('E_CONFIG', `${file}: ${(e as Error).message.replace(`${from}: `, '')}`),
+      );
     }
     meaningsFrom.set(from, { ...(at ? { cwd: at } : {}), says });
   };
@@ -593,18 +611,20 @@ function engineOver(
       : held.map((l) => ({ name: l.profile, says: meaningsOf(l) })),
     blocks,
   );
-  let e = built.get(key);
-  if (!e) {
+  return built.get(key, () => {
     let merged = withProject(base, given ?? {});
     const refuse = (what: string, by?: HeldDefinition): never => {
       const [first, ...more] = merged.problems;
-      throw new PbError(
-        'E_CONFIG',
-        `${by ? `${by.own.file}: ` : ''}${what}'s grammar does not load: ${first.message}`,
-        {
-          possibleCause: 'this may be because it changes a word it may not, or one already given above it',
-          candidates: more.slice(0, 5).map((p) => p.message),
-        },
+      throw stoppedBy(
+        by ? [by.own.file] : [],
+        new PbError(
+          'E_CONFIG',
+          `${by ? `${by.own.file}: ` : ''}${what}'s grammar does not load: ${first.message}`,
+          {
+            possibleCause: 'this may be because it changes a word it may not, or one already given above it',
+            candidates: more.slice(0, 5).map((p) => p.message),
+          },
+        ),
       );
     };
     if (merged.problems.length) refuse('the project');
@@ -622,13 +642,16 @@ function engineOver(
     if (proved.problems.length) {
       const [first, ...more] = proved.problems;
       const files = [...new Set(namedBy(held, first.subjects).map((h) => h.own.file))];
-      throw new PbError(
-        'E_CONFIG',
-        `${files.length ? `${files.join(' and ')}: ` : ''}the project's grammar does not pass the proof: ${first.message}`,
-        {
-          possibleCause: `this may be because a word or template of the profiles ${chain.join(', ')}${blocks.length ? " or of a block's own profile" : ''} or a type of the project clashes with another (npx playblocks grammar.prove --profile ${chain.at(-1)} says all)`,
-          candidates: more.slice(0, 5).map((p) => p.message),
-        },
+      throw stoppedBy(
+        files,
+        new PbError(
+          'E_CONFIG',
+          `${files.length ? `${files.join(' and ')}: ` : ''}the project's grammar does not pass the proof: ${first.message}`,
+          {
+            possibleCause: `this may be because a word or template of the profiles ${chain.join(', ')}${blocks.length ? " or of a block's own profile" : ''} or a type of the project clashes with another (npx playblocks grammar.prove --profile ${chain.at(-1)} says all)`,
+            candidates: more.slice(0, 5).map((p) => p.message),
+          },
+        ),
       );
     }
     // A name no definition has is a type of its own (the fallback `Custom *`). The tables are shared
@@ -640,7 +663,7 @@ function engineOver(
         return more?.length ? { ...w, tags: [...new Set([...(w.tags ?? []), ...more])] } : w;
       }),
     };
-    e = {
+    return {
       ...proved,
       defs,
       openNames: true,
@@ -652,9 +675,7 @@ function engineOver(
       customSteps: customStepsIn(innermost(held)),
       mayBe: (said, takes) => readingUnder(chain, () => mayBe(said, takes)),
     };
-    built.set(key, e);
-  }
-  return e;
+  });
 }
 
 /** The custom steps of the profiles in force, by their key. */

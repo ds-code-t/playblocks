@@ -1,0 +1,62 @@
+// An XPath means here what it means in a browser: each row is what Chrome's own `document.evaluate` gives.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Snapshot, xpath } from './index.ts';
+
+const page = new Snapshot({
+  v: 1,
+  kind: 'browser',
+  viewport: { width: 800, height: 600 },
+  html: `<html id="html"><body id="body"><table id="orders"><thead id="head"><tr id="titles"><th>Name</th></tr></thead>
+    <tbody id="rows"><tr id="ada"><td id="a1">Ada</td><td id="a2"><button id="pay-ada" type="submit">Pay</button></td></tr>
+    <tr id="bo"><td id="b1">Bo<b id="new">new</b>gone</td><td id="b2"><button id="pay-bo">Pay</button></td></tr></tbody></table>
+    <ul id="one"><li id="x1">1</li><li id="x2">2</li></ul>
+    <div id="box"><i id="late-in"><b id="b-in">in</b></i><b id="b-after">after</b></div>
+    <ul id="two"><li id="y1" class="on">1</li><li id="y2"><ul id="three"><li id="z1">1</li></ul></li></ul></body></html>`,
+});
+const found = (path: string): string =>
+  xpath(page.doc, path)
+    .map((e) => e.id)
+    .join(' ');
+
+test('a path finds what a browser finds by it', () => {
+  const rows: [string, string][] = [
+    // A place after `//` is counted in each parent.
+    ['//table//tr[2]', 'bo'],
+    ['//table//tr[2]//button', 'pay-bo'],
+    ['//table//tr[1]', 'titles ada'],
+    ['//li[1]', 'x1 y1 z1'],
+    ['//li[last()]', 'x2 y2 z1'],
+    ['//ul/li[position()=2]', 'x2 y2'],
+    ['//li[@class][1]', 'y1'],
+    ['//li[1][@class]', 'y1'],
+    // In parentheses it is counted over the page, in its order.
+    ['(//li)[2]', 'x2'],
+    ['(//b)[2]', 'b-in'],
+    ['(//div//b)[last()]', 'b-after'],
+    ['(//tr)[3]//button', 'pay-bo'],
+    ['(//ul)[2]/li', 'y1 y2'],
+    // One that says nothing of an attribute is neither the same nor another.
+    ['//button[@type!="submit"]', ''],
+    ['//button[not(@type="submit")]', 'pay-bo'],
+    ['//button[@type]', 'pay-ada'],
+    ['//li[@*]', 'x1 x2 y1 y2 z1'],
+    // A set compares by any of its members: here, the pieces of text beside an element.
+    ['//td[text()="gone"]', 'b1'],
+    ['//td[text()="Bogone"]', ''],
+    ['//td[contains(text(), "gone")]', ''],
+    ['//tr[td="Ada"]', 'ada'],
+    ['//ul[li!="1"]', 'one'],
+    ['//td[string-length(@id)=2]', 'a1 a2 b1 b2'],
+    ['//td[string-length(@class)=0][1]', 'a1 b1'],
+    // Up, itself, and from inside.
+    ['//button[@type]/../..', 'ada'],
+    ['//ul[@id="three"]//..', 'y2 three z1'],
+    ['//ul[@id="three"]//.', 'three z1'],
+    ['//tr[.//button[@type]]', 'ada'],
+    ['//ul[./li[@class]]', 'two'],
+    ['//li[@class]|//td[1]', 'a1 b1 y1'],
+    ['/html/body/ul[2]/li[2]/ul/li', 'z1'],
+  ];
+  for (const [path, ids] of rows) assert.equal(found(path), ids, path);
+});

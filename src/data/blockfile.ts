@@ -411,6 +411,12 @@ function definitionIn(text: string, shown: string): DefinitionText | undefined {
   };
 }
 
+const isMap = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === 'object' && !Array.isArray(v) && !isCode(v);
+/** The entries a map gives, those with no value left out. */
+const entriesOf = (map: Record<string, unknown>): [string, unknown][] =>
+  Object.entries(map).filter(([, v]) => v !== undefined);
+
 const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** Where the line a place stands on begins and ends, its line break with it. */
 const lineOf = (text: string, start: number, end: number): [number, number] => {
@@ -424,15 +430,38 @@ const linedAs = (text: string, lines: string): string =>
   /\r\n/.test(text) ? lines.replace(/\r?\n/g, '\r\n') : lines;
 
 /**
- * A map's source with other entries: each that says the same keeps its text and the comments around
- * it; one that says something else has its value put in place; one no longer given goes with its
- * line, and a new one comes last.
+ * Whether a map written in a file is edited entry by entry, and not written anew: it is a plain one with
+ * something in it before and after, its entries stand in the order they did, any new one after them, and
+ * one on a single line takes no more of them. Of one that holds code nothing says the order: who gives such
+ * a map gives the code beside its plain values.
  */
-function mapEdited(text: string, shown: string, now: Record<string, unknown>): string {
-  const mapOf = (t: string) => untyped((parsed(t, shown).call!.arguments as Node[])[2]);
+function editedInside(node: Node | undefined, text: string, was: unknown, now: unknown): boolean {
+  if (node?.type !== 'ObjectExpression' || !isMap(was) || !isMap(now)) return false;
+  const [had, has] = [entriesOf(was).map(([k]) => k), entriesOf(now).map(([k]) => k)];
+  if (!had.length || !has.length) return false;
+  const kept = had.filter((k) => has.includes(k));
+  const src = text.slice(node.start as number, node.end as number);
+  if (has.length > kept.length && !/\n|\/\*/.test(src)) return false;
+  return holdsCode(now) || kept.every((k, i) => has[i] === k);
+}
+
+/**
+ * A map's source with other entries: each that says the same keeps its text and the comments around
+ * it; one that says something else has its value put in place, or, where it is a map itself, what
+ * changed in it; one no longer given goes with its line, and a new one comes last. `path`: the way to the
+ * map from the definition's parts.
+ */
+function mapEdited(text: string, shown: string, now: Record<string, unknown>, path: string[] = []): string {
+  const givenBy = (map: Node, k: string) => {
+    const p = (map.properties as Node[]).find((x) => keyOf(x) === k);
+    return p?.type === 'ObjectProperty' ? untyped(p.value as Node) : undefined;
+  };
+  const mapOf = (t: string) =>
+    path.reduce((map, k) => givenBy(map, k)!, untyped((parsed(t, shown).call!.arguments as Node[])[2]));
   const at = mapOf(text);
-  const was = plainValue(at, codeOf(text)) as object;
+  const was = plainValue(at, codeOf(text)) as Record<string, unknown>;
   const cuts: [number, number, string][] = [];
+  const inner: string[] = [];
   for (const p of at.properties as Node[]) {
     const k = keyOf(p);
     const [start, end] = [p.start as number, p.end as number];
@@ -442,14 +471,19 @@ function mapEdited(text: string, shown: string, now: Record<string, unknown>): s
       const [, to] = lineOf(text, start, past);
       const alone = !text.slice(from, start).trim() && !text.slice(past, to).trim();
       cuts.push(alone ? [from, to, ''] : [start, past, '']);
-    } else if (!sameValue((was as Record<string, unknown>)[k], now[k])) {
+    } else if (!sameValue(was[k], now[k])) {
+      if (editedInside(givenBy(at, k), text, was[k], now[k])) {
+        inner.push(k);
+        continue;
+      }
       const pad = /^[ \t]*/.exec(text.slice(from))?.[0] ?? '';
       cuts.push([start, end, linedAs(text, propertyOf(k, now[k], pad).slice(pad.length, -1))]);
     }
   }
   let out = text;
   for (const [from, to, s] of cuts.sort((x, y) => y[0] - x[0])) out = out.slice(0, from) + s + out.slice(to);
-  const fresh = Object.entries(now).filter(([k, v]) => v !== undefined && !(k in was));
+  for (const k of inner) out = mapEdited(out, shown, now[k] as Record<string, unknown>, [...path, k]);
+  const fresh = entriesOf(now).filter(([k]) => !(k in was));
   if (!fresh.length) return out;
   const next = mapOf(out);
   const close = (next.end as number) - 1;
@@ -608,6 +642,45 @@ function parkedAnew(text: string, shown: string, now: Record<string, unknown>[])
   return importing(`${out.trimEnd()}${linedAs(out, `\n${more}`)}`, 'parked');
 }
 
+/** The text a file is named by from where the code that names it stands: an import, or `new URL('…', import.meta.url)`. */
+function fileNamed(n: Node): Node | undefined {
+  const text = (x: unknown, here: RegExp) =>
+    isNode(x) && x.type === 'StringLiteral' && here.test(String(x.value)) ? x : undefined;
+  if (n.type === 'ImportDeclaration' || n.type === 'ImportExpression') return text(n.source, /^\.\.?\//);
+  const [first, base] = (n.arguments ?? []) as Node[];
+  if (n.type === 'CallExpression' && (n.callee as Node).type === 'Import') return text(first, /^\.\.?\//);
+  const ofFile =
+    base?.type === 'MemberExpression' &&
+    (base.object as Node).type === 'MetaProperty' &&
+    (base.property as Node).name === 'url';
+  return n.type === 'NewExpression' && (n.callee as Node).name === 'URL' && ofFile
+    ? text(first, /^(?!\/|[\w+.-]+:)/)
+    : undefined;
+}
+
+/** The files a definition's file names from where it stands that are not there, each with its line: code that was copied says them as it is written. */
+export function filesLost(file: string): { name: string; line: number }[] {
+  const text = readFileSync(file, 'utf8');
+  if (!/\bimport\b[^;]*['"`]\.|\bimport\.meta\b/.test(text)) return [];
+  const out: { name: string; line: number }[] = [];
+  const walk = (n: Node): void => {
+    const named = fileNamed(n);
+    if (named) {
+      const at = join(dirname(file), String(named.value));
+      const bare = at.replace(/\.[cm]?jsx?$/, '');
+      const maybe = [
+        at,
+        ...['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'].flatMap((x) => [at + x, bare + x]),
+      ];
+      if (![...maybe, join(at, 'index.ts'), join(at, 'index.js')].some((f) => existsSync(f)))
+        out.push({ name: String(named.value), line: lineAt(text, named.start as number) });
+    }
+    for (const x of inside(n)) walk(x);
+  };
+  for (const st of parsed(text, file).body) walk(st);
+  return out;
+}
+
 // ---------- what the code of a definition needs beside it ----------
 
 /** A piece of code of a definition, and the file that writes it: its path, and as a message names it. */
@@ -664,8 +737,9 @@ interface Imported {
 
 /**
  * What some code of a file needs there: the imports it names something of, and what is declared beside
- * the definition, with what that needs in its turn and the statements that work on it
- * (`rates.set('US', 5)`). An import for its own sake is taken too: the code may rest on what it does.
+ * the definition, with what that needs in its turn and the statements that work on either
+ * (`rates.set('US', 5)`, `registry.extend(plugin)`). An import for its own sake is taken too: the code
+ * may rest on what it does.
  */
 function neededBy(code: CodeText[], text: string, shown: string): Needed {
   const { body } = parsed(text, shown);
@@ -675,12 +749,15 @@ function neededBy(code: CodeText[], text: string, shown: string): Needed {
     (st) => !/^(Import|ExportDefault)Declaration$/.test(st.type) && !parkedMap(st, body),
   );
   const taken = new Set<Node>();
+  const imported = importsIn(body).map((i) => i.local);
   const needed = (st: Node): boolean => {
     if (taken.has(st)) return false;
     const gives = namesGiven(st);
     if (gives.length) return gives.some((n) => said.has(n));
     const says = namesSaid(st);
-    return [...taken].flatMap(namesGiven).some((n) => says.has(n));
+    return [...[...taken].flatMap(namesGiven), ...imported.filter((n) => said.has(n))].some((n) =>
+      says.has(n),
+    );
   };
   for (let next = beside.find(needed); next; next = beside.find(needed)) {
     taken.add(next);

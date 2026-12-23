@@ -1,7 +1,8 @@
 // What is wrong with a definition that loads all the same, and shows only once a step says its word: a
 // verb's steps the grammar does not read (a type's way of doing it too), a verb whose steps do that verb
-// again and never end, a kind no value is of, a default that is not of its kind, an example that is no
-// line, a query or a name that leads nowhere (`leadsto.ts`). A run waits until a step says the word;
+// again and never end, a verb no line can say or none there is, a kind no value is of, a default that is
+// not of its kind, an example that is no line or no call, a query, a name or a file that leads nowhere
+// (`leadsto.ts`). A run waits until a step says the word;
 // `check`, and the writer of a definition, ask here.
 import {
   customKey,
@@ -14,17 +15,17 @@ import {
   read,
 } from '../backbone/index.ts';
 import { relative } from 'node:path';
-import { unexportedDefinition } from '../data/index.ts';
+import { filesLost, unexportedDefinition } from '../data/index.ts';
 import { toPosix } from '../paths/index.ts';
-import { PbError } from '../registry/index.ts';
-import { hasReference } from '../template/index.ts';
+import { kinds, partsOfKind, PbError } from '../registry/index.ts';
+import { hasReference, unreadReferences } from '../template/index.ts';
 import { readingUnder, stepEngine } from './core.ts';
 import { type Variants, variantList } from '../element-types/index.ts';
 import { CUSTOM_STEP, customLine, type CustomStepSays } from './customstep.ts';
 import type { FunctionSays } from './functions.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 import { ofKind } from './ofkind.ts';
-import { isValueOf, leadsOf } from './leadsto.ts';
+import { isValueOf, leadsOf, namesNoType, nearest, orLike } from './leadsto.ts';
 import { layersOf, type OwnDefinition, profileFiles, ROOT_PROFILE } from './profilefiles.ts';
 import { underProfile } from './profiles.ts';
 
@@ -48,6 +49,34 @@ function unreadLine(way: string, engine?: Engine): { line: string; why: string }
     }
   }
   return undefined;
+}
+
+/** What is wrong with an example by what its kind says it is asked to be; a word of a kind the project adds is said in a line. */
+function exampleProblem(
+  { kind, key, example }: { kind: string; key: string; example: string },
+  engine: Engine,
+  chain: string[],
+): string | undefined {
+  const def = kinds().find((k) => k.id === kind);
+  const reads = def ? partsOfKind(def).find((p) => p.key === 'example')?.reads : 'line';
+  if (!reads) return undefined;
+  if (reads === 'call') {
+    const call = `$${key}(`;
+    const [unread] = unreadReferences(hasReference(example) ? example : `{{${example}}}`);
+    if (unread) return `its example does not read: "${example}" (${unread.why})`;
+    return example.includes(call) ? undefined : `its example does not call it: "${example}" (${call}…) does)`;
+  }
+  // Whether a word means anything where its example puts it is not asked: a type may say it.
+  const { meansNothing: _m, ...reading } = engine;
+  const r = read(reading, example);
+  if (!r.ok && reads === 'value')
+    return isValueOf(key, example, chain) === false
+      ? `its example is no value of it, and no line: "${example}"`
+      : undefined;
+  if (!r.ok) return `its example does not read: "${example}" (${r.message})`;
+  return kind === CUSTOM_STEP && !customStepsWritten(example).includes(customKey(key))
+    ? `its example does not write it: "${example}" (${customLine(key)} does)`
+    : undefined;
 }
 
 /** Why a kind that a definition writes is none; undefined when it is one. */
@@ -133,13 +162,18 @@ function problemsOf(cwd: string, chain: string[], inForce: boolean): QuietProble
   const out: QuietProblem[] = [];
   if (!held.length) return out;
   const engine = stepEngine(cwd, chain);
-  // Whether a word means anything where its example puts it is not asked: a type may say it.
-  const { meansNothing: _m, ...reads } = engine;
+  const verbsHere = engine.defs.words.filter((w) => w.kind === 'verb').map((w) => w.key);
   for (const { kind, key, own } of held) {
     const says = (problem: string) => out.push({ own, problem });
     if (inForce)
       out.push(...leadsOf(kind, key, own.parts, { cwd, chain, engine }).map((l) => ({ own, ...l })));
-    const { way, verbs, example } = own.parts;
+    for (const { name, line } of filesLost(own.path))
+      out.push({
+        own,
+        problem: `it names the file "${name}" (line ${line}), and from here there is no such file`,
+        asks: true,
+      });
+    const { way, verbs, example, uses, variantOf, above } = own.parts;
     const ways: [string, unknown][] = [
       ...(kind === 'verb' || kind === 'verb way' ? [[key, way] as [string, unknown]] : []),
       ...(kind === 'tag' ? Object.entries((verbs ?? {}) as Record<string, unknown>) : []),
@@ -147,9 +181,28 @@ function problemsOf(cwd: string, chain: string[], inForce: boolean): QuietProble
     ];
     for (const [verb, steps] of ways) {
       if (typeof steps !== 'string') continue;
+      if (!verbsHere.includes(verb)) {
+        says(
+          `it does "${verb}" a way of its own, and there is no verb of that name${orLike(nearest(verb, verbsHere))}`,
+        );
+        continue;
+      }
       const bad = unreadLine(steps, engine);
       if (bad) says(`the way to ${verb} has a line the grammar does not read: "${bad.line}" (${bad.why})`);
+      else
+        for (const line of linesOf(steps))
+          out.push(
+            ...namesNoType(line, engine).map((l) => ({
+              own,
+              ...l,
+              problem: `the way to ${verb} ${l.problem}`,
+            })),
+          );
     }
+    if (kind === 'verb' && way !== undefined && [uses, variantOf, above].every((x) => x === undefined))
+      says(
+        `no line can say \`${key}\`: its \`uses\` says where it stands ([{ template: 'action.do', accepts: { Obj: 'ActThing' } }], in front of a thing)`,
+      );
     if (kind === 'verb' && typeof way === 'string') {
       const round = roundTo(key, engine);
       if (round) says(`the way to ${key} never ends: ${round.join(' does ')}`);
@@ -188,17 +241,9 @@ function problemsOf(cwd: string, chain: string[], inForce: boolean): QuietProble
         }
       }
     }
-    if (
-      typeof example === 'string' &&
-      (kind === CUSTOM_STEP || engine.defs.words.some((w) => w.kind === kind && w.key === key))
-    ) {
-      const r = read(reads, example);
-      // A value type's may be a value of it.
-      if (!r.ok && kind !== 'valuetype') says(`its example does not read: "${example}" (${r.message})`);
-      else if (!r.ok && isValueOf(key, example, chain) === false)
-        says(`its example is no value of it, and no line: "${example}"`);
-      else if (kind === CUSTOM_STEP && !customStepsWritten(example).includes(customKey(key)))
-        says(`its example does not write it: "${example}" (${customLine(key)} does)`);
+    if (typeof example === 'string') {
+      const wrong = exampleProblem({ kind, key, example }, engine, chain);
+      if (wrong) says(wrong);
     }
   }
   return out;

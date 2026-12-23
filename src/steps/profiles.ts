@@ -22,6 +22,7 @@ import {
   type Category,
   clashMessage,
   includeName,
+  needFound,
   onActiveBranch,
   onTypesRead,
   PACKS,
@@ -244,7 +245,7 @@ function handInForce(name: string | undefined, cwd: string): string | undefined 
   for (const note of notes) recordEvent({ type: 'log', level: 'warn', msg: note });
   versionNotes = notes.filter((n) => PIN_NOTE.test(n));
   tagMismatches();
-  const inside = types.profile.filter(holds);
+  let inside = types.profile.filter(holds);
   try {
     setProfileTypes(inside);
   } catch (e) {
@@ -258,9 +259,28 @@ function handInForce(name: string | undefined, cwd: string): string | undefined 
       } catch (why) {
         refused.push({ own: t.held.own, error: inFile(t, why as PbError) });
       }
-    setProfileTypes(good);
+    setProfileTypes((inside = good));
   }
   setProfileRemoved(types.off);
+  // With all of them there: one that a reference of leads nowhere would stop every look at the types.
+  for (let lost = true; lost; ) {
+    lost = false;
+    for (const t of [...types.own.filter((x) => fromDefault.includes(x.name)), ...inside])
+      try {
+        needFound(t.name);
+      } catch (e) {
+        if (!(e instanceof PbError)) throw e;
+        refused.push({ own: t.held.own, error: inFile(t, e) });
+        lost = true;
+        if (inside.includes(t)) setProfileTypes((inside = inside.filter((x) => x !== t)));
+        else {
+          unregisterCategory(t.name);
+          fromDefault = fromDefault.filter((n) => n !== t.name);
+        }
+        // What rests on it is asked again without it.
+        break;
+      }
+  }
   refused.push(...valueTypesRefused(cwd, chain));
   const last = chain.filter((n) => n !== ROOT_PROFILE).at(-1);
   setTrustInForce(last ? profileTrust(cwd, last) : { trust: [], distrust: [] });

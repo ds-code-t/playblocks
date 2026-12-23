@@ -19,18 +19,17 @@
 // A desktop feeds the same interface from its accessibility service's change events.
 import { randomBytes } from 'node:crypto';
 import type { CDPSession, Frame, Page } from '@playwright/test';
-import {
-  clipsAll,
-  contentWords,
-  DROPPED_ATTRIBUTE,
-  inInk,
-  isSecretField,
-  secretFields,
-  strengthOf,
-} from '../driver/index.ts';
+import { clipsAll, contentWords, inInk, isSecretField, secretFields, strengthOf } from '../driver/index.ts';
 import { keptSessions, own } from '../own/index.ts';
 import { betweenWords } from '../registry/index.ts';
-import { ATTR, ID_SCOPED, pickSources, SCOPE_ATTR, THRESHOLDS } from '../snapshot/index.ts';
+import {
+  ATTR,
+  DROPPED_ATTRIBUTE,
+  ID_SCOPED,
+  pickSources,
+  SCOPE_ATTR,
+  THRESHOLDS,
+} from '../snapshot/index.ts';
 import { countSent, followAsks } from './asks.ts';
 import { masked, masker, type Typing } from './masker.ts';
 import {

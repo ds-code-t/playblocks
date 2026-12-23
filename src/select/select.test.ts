@@ -61,6 +61,9 @@ test('tokenize: operators are capital words and >> outside quotes and operand br
     tokenize('NOT (a OR b)').map((x) => x.t),
     ['not', 'lp', 'operand', 'or', 'operand', 'rp'],
   );
+  // Right after a parenthesis or `>>`, with no space, an operator is one too.
+  for (const q of ['(NOT a OR b)', 'c >>NOT a', 'NOT(NOT a)', '(a)AND b'])
+    assert.ok(!tokenize(q).some((x) => 'src' in x && /[A-Z]/.test(x.src)), q);
   assert.equal(tokenize('the and or button').length, 1, 'lower-case words are text');
   assert.deepEqual(
     tokenize('a\\ AND b').map((x) => x.t),

@@ -309,3 +309,50 @@ test('code written as a method and loose code are kept; a state is drawn as what
   );
   assert.match((await page.textContent('#def-note')) ?? '', /"treshold" is no part/);
 });
+
+const ALICE = `import { define } from 'playblocks';
+
+export default define('user', 'Alice', {
+  values: {
+    // Who may pay.
+    role: 'admin',
+    email: () => 'a@x.org',
+    n: 7,
+  },
+});
+`;
+
+test('a word no run would load is told in the panel and mended there; a map with code among its values stays as it is', async (t) => {
+  const { dir, page } = await open(t);
+  const alice = join(dir, 'profiles/default/alice.ts');
+  writeFileSync(alice, ALICE);
+  const filed = defineIn(dir, 'state', 'filed', {
+    about: 'Put away.',
+    variantOf: 'nowhere',
+    meaning: { shows: '.is-filed' },
+  });
+  await page.reload();
+  await page.waitForSelector('body[data-ready]');
+  // The others open, and are saved.
+  await entry(page, 'user', 'project/user/Alice', 'Alice');
+  await page.click('#def-save');
+  await saved(page);
+  assert.equal(readFileSync(alice, 'utf8'), ALICE);
+
+  await entry(page, 'state', 'project/state/filed', 'filed');
+  const row = page.locator(`.pf-entry[data-path='["project","state","filed"]']`).first();
+  const why = /"filed" is a variant of "nowhere", which is not defined/;
+  assert.match((await row.getAttribute('title')) ?? '', why);
+  assert.match((await page.textContent('#def-note')) ?? '', why);
+  await part(page, 'variantOf', 'archived');
+  await page.click('#def-save');
+  await saved(page);
+  assert.equal(readDefinitionFile(filed)!.parts.variantOf, 'archived');
+  await page.waitForFunction(
+    () =>
+      !/^Not in force/.test(
+        document.querySelector(`.pf-entry[data-path='["project","state","filed"]']`)?.getAttribute('title') ??
+          '',
+      ),
+  );
+});

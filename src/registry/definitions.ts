@@ -150,6 +150,8 @@ export interface KindPart {
   beside?: true;
   /** Its text is lines of steps, each read by the grammar (the way of a verb). */
   steps?: true;
+  /** What its text is asked to be: a line of a step, a call in a template, or a value of the type (or a line that says one). */
+  reads?: 'line' | 'call' | 'value';
   /** Parts of one place: given over the definition above, one of them takes the others there out. */
   place?: string;
   /** It rests on the part of that place, and goes with it when another is given there. */

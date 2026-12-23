@@ -41,6 +41,7 @@ import {
   refusedUnder,
   removeDefinition,
   writeDefinition,
+  withoutWrong,
   writtenDefinition,
 } from '../steps/index.ts';
 
@@ -960,12 +961,13 @@ const defaultsChanges = defineOp({
   },
 });
 
+/** An operation on definitions as far as the project can be read: one that is wrong is told of as refused, and hides no other. */
+const asFarAsItReads = (op: OpDef): OpDef => ({
+  ...op,
+  run: (input, ctx) => withoutWrong(ctx.cwd, () => op.run(input, ctx)),
+});
+
 export const defsOps: OpDef[] = [
-  defsTree,
-  defsUsage,
-  defsShow,
-  defsAdd,
-  defsCopy,
-  defsChange,
+  ...[defsTree, defsUsage, defsShow, defsAdd, defsCopy, defsChange].map(asFarAsItReads),
   defaultsChanges,
 ];

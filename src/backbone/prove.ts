@@ -20,6 +20,10 @@ import { DEFINITIONS } from './definitions.ts';
 import { build, ENGINE_VERSION, type Engine, read } from './engine.ts';
 import { EXAMPLES, type Example, REFUSED } from './examples.ts';
 import type { Definitions } from './language.ts';
+import { LastUsed } from '../registry/index.ts';
+
+/** How many grammars a process keeps: more than the profiles of a project, each with a grammar of its own. */
+export const KEPT_GRAMMARS = 24;
 
 const PROOF_FILE = join(import.meta.dirname, 'proof.json');
 
@@ -98,16 +102,11 @@ export function checkExamples(
   return { read: ok, of: examples.length, refused: refusedOk, refusedOf: refused.length, problems };
 }
 
-const engines = new Map<string, Engine>();
-/** The engine for a set of definitions, built once per process. */
+/** The grammars used last, some 10 MB each: a day of the Workbench tries a new one with every word it writes. */
+const engines = new LastUsed<Engine>(KEPT_GRAMMARS);
+/** The engine for a set of definitions, built once while it is in use. */
 export function engineFor(defs: Definitions = DEFINITIONS, mode: 'lalr' | 'lr1' = 'lalr'): Engine {
-  const hash = hashOf(defs, mode);
-  let e = engines.get(hash);
-  if (!e) {
-    e = build(defs, { mode });
-    engines.set(hash, e);
-  }
-  return e;
+  return engines.get(hashOf(defs, mode), () => build(defs, { mode }));
 }
 
 export function countsOf(engine: Engine): Counts {

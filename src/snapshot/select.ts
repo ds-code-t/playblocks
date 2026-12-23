@@ -9,6 +9,7 @@ import { crop, decodePng, type Image, imageThreshold, paintShare, ssim } from '.
 import { isItsWords } from './belongs.ts';
 import type { Box, Level, SNode } from './model.ts';
 import { applyBox, type Transform } from './frame.ts';
+import { frameCss, refuseDropped } from './framecss.ts';
 import { matchDescription } from './query.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
 import { severityOf, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
@@ -42,16 +43,6 @@ const IMAGE_RE = /^image=(.+?)(?:@(0?\.\d+|1(?:\.0+)?))?$/i;
 const PAINT_RE = /^paint~(#?[0-9a-z]+)(?:<(\d+(?:\.\d+)?))?(?:>(\d+(?:\.\d+)?)%)?$/i;
 
 /** XPath 3 syntax the homemade XPath 1 subset does not read: functions, operators, expressions. */
-/**
- * CSS as the frame answers it: what the browser knew only live is a mark of the capture (the
- * element with the keyboard focus is `data-pb-focused`).
- */
-export function frameCss(css: string): string {
-  return css
-    .replace(/:focus-within\b/g, ':has([data-pb-focused="1"])')
-    .replace(/:focus(-visible)?\b/g, '[data-pb-focused="1"]');
-}
-
 export const XPATH3_RE =
   /\b(matches|replace|tokenize|string-join|upper-case|lower-case|ends-with|format-number|exists|empty|head|tail|reverse|distinct-values|sort|abs|round-half-to-even|serialize|parse-json|path)\s*\(|\b(let|for|some|every)\s+\$|\b(instance\s+of|treat\s+as|cast\s+as|castable\s+as)\b|\|\||=>|\bmap\s*\{|\barray\s*\{|\bif\s*\(.*\)\s*then\b/;
 
@@ -61,10 +52,11 @@ export function xpathEngine(src: string): { engine: 'xpath1' | 'xpath3'; expr: s
   if (src.startsWith('xpath1=')) return { engine: 'xpath1', expr: src.slice(7) };
   const expr = src.startsWith('xpath=') ? src.slice(6) : /^\(*\//.test(src) ? src : undefined;
   if (expr === undefined) return undefined;
-  // Words inside string literals ("contains(., 'map {')") are not syntax.
-  const bare = expr.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'/g, '""');
-  return { engine: XPATH3_RE.test(bare) ? 'xpath3' : 'xpath1', expr };
+  return { engine: XPATH3_RE.test(bareOf(expr)) ? 'xpath3' : 'xpath1', expr };
 }
+
+/** An XPath without its texts: words inside one ("contains(., 'map {')") are not syntax. */
+const bareOf = (expr: string): string => expr.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'/g, '""');
 
 let fontoxpath: typeof import('fontoxpath') | undefined;
 function xpath3(doc: Document, expr: string): Element[] {
@@ -248,9 +240,10 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
       const kind = operandKind(s).kind;
       if (kind === 'ref') return { nodes: inScope(scope, [snap.node(s.slice(4))]), engine: 'ref' };
       if (kind === 'css') {
+        const css = frameCss(s.slice(4));
         try {
           return {
-            nodes: inScope(scope, els([...snap.doc.querySelectorAll(frameCss(s.slice(4)))])),
+            nodes: inScope(scope, els([...snap.doc.querySelectorAll(css)])),
             engine: 'css',
           };
         } catch (e) {
@@ -259,6 +252,7 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
       }
       const xp = kind === 'xpath' ? xpathEngine(s) : undefined;
       if (xp) {
+        for (const [asked, name] of bareOf(xp.expr).matchAll(/@([\w-]+)/g)) refuseDropped(name, asked);
         const found = xp.engine === 'xpath3' ? xpath3(snap.doc, xp.expr) : xpath(snap.doc, xp.expr);
         return { nodes: inScope(scope, els(found)), engine: xp.engine };
       }

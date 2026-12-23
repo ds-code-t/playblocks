@@ -39,6 +39,7 @@ function project(t: TestContext) {
   const count = (file: string) => existsSync(join(dir, 'profiles', file));
   return { dir, run, add, change, put, text, profile, define, there: count };
 }
+const css = (more: object = {}) => ({ css: '.x', formsConfirmed: true, ...more });
 const refused = (r: { ok: boolean; err?: { msg?: string } }, why: RegExp) => {
   assert.equal(r.ok, false, 'it is refused');
   assert.match(String(r.err?.msg), why);
@@ -85,6 +86,23 @@ test('a change that would stop a run under another profile is taken back, and na
   assert.ok((await change('project/type/Order Row', 'inherit')).ok);
 });
 
+test('a change that would make the words of another profile clash is taken back, with no type there to ask', async (t) => {
+  const { add, change, profile, define } = project(t);
+  profile('Pega');
+  const uses = [{ template: 'action.do', accepts: { Obj: 'ActThing' } }];
+  define('verb', 'settle', { about: 'Settles it.', uses, way: 'click it' }, 'Pega');
+  refused(
+    await add('project', 'state', 'settle', { about: 'x', meaning: { shows: '.s' } }),
+    /^not changed: under the profile Pega, profiles\/Pega\/verbs\/settle\.ts: "settle" is already a state \(profiles\/default\/states\/settle\.ts\)/,
+  );
+  define('tag', 'slow', { about: 'What takes long.' });
+  define('verb', 'archive', { about: 'Archives it.', uses, way: 'click it', tags: ['slow'] }, 'Pega');
+  refused(
+    await change('project/tag/slow', 'inherit'),
+    /^not changed: under the profile Pega, profiles\/Pega\/verbs\/archive\.ts: .*slow/,
+  );
+});
+
 test('what was wrong before stops no change, neither here nor in a profile inside', async (t) => {
   const { add, change, profile, define } = project(t);
   profile('Pega');
@@ -100,6 +118,70 @@ test('what was wrong before stops no change, neither here nor in a profile insid
     await add('project', 'command', 'again', { ...command, title: 'Again' }),
     /^not changed: .*Ctrl\+Shift\+L/,
   );
+});
+
+test('a word a run stops at is shown as refused beside the others, and each can be mended by itself', async (t) => {
+  const { run, add, change, define, profile } = project(t);
+  profile('Pega');
+  const shows = { about: 'x', meaning: { shows: '.x' } };
+  define('state', 'fine', shows);
+  define('element type', 'Crate', css());
+  define('state', 'inside', shows, 'Pega');
+  // An alias of a role there is none of, a verb's name, a part no state has, and a way of no verb.
+  define('state', 'filed', { ...shows, aliases: [{ text: 'put away', role: 'nope' }] });
+  define('state', 'click', shows);
+  define('state', 'stray', { ...shows, colour: 'red' });
+  define('verb way', 'clik', { way: 'click it' });
+  define('state', 'stray', { ...shows, colour: 'red' }, 'Pega');
+  const wrong = ['click', 'clik', 'filed', 'stray'];
+
+  type Node = { name: string; mark?: string; refused?: string; file?: string };
+  const own = async (at: string) => {
+    const r = await run('defs.tree', at, '--all');
+    assert.ok(r.ok, JSON.stringify(r.err));
+    return (r.items![0] as { nodes: Node[] }).nodes.filter((n) => n.mark === 'own');
+  };
+  const names = (nodes: Node[], refused: boolean) =>
+    nodes
+      .filter((n) => !!n.refused === refused)
+      .map((n) => n.name)
+      .sort();
+  assert.deepEqual(names(await own('project'), true), wrong);
+  assert.deepEqual(names(await own('project'), false), ['Crate', 'fine']);
+  assert.deepEqual(names(await own('project/Pega'), true), ['stray']);
+  assert.deepEqual(names(await own('project/Pega'), false), ['inside']);
+  const why = Object.fromEntries((await own('project')).map((n) => [n.name, n.refused]));
+  assert.match(String(why.filed), /^profiles\/default\/states\/filed\.ts: .*names the role nope/);
+  assert.match(String(why.click), /^profiles\/default\/states\/click\.ts: "click" is already a verb/);
+  assert.match(String(why.stray), /"colour" is no part of a state/);
+  assert.match(String(why.clik), /`clik` is no verb of PlayBlocks'/);
+
+  // The profile's view says the same: what is in force, and what is not, with its file.
+  type View = { entries: { key: string }[]; refused?: { key: string; file: string }[] };
+  const view = async (name: string, ...more: string[]) => {
+    const r = await run('profile.effective', name, '--inherited', 'false', ...more);
+    assert.ok(r.ok, JSON.stringify(r.err));
+    return r.items![0] as View;
+  };
+  const whole = await view('default');
+  assert.deepEqual(whole.entries.map((e) => e.key).sort(), ['Crate', 'fine']);
+  assert.deepEqual(whole.refused?.map((x) => x.key).sort(), wrong);
+  assert.ok(whole.refused?.every((x) => x.file.startsWith('profiles/default/')));
+
+  // A right one is opened and written beside them, a wrong one is mended, and a change that is wrong is not made.
+  assert.ok((await run('defs.show', 'project/state/fine')).ok);
+  assert.ok((await add('project', 'state', 'fine', { ...shows, about: 'Better.' })).ok);
+  refused(await add('project', 'state', 'worse', { ...shows, colour: 1 }), /"colour" is no part of a state/);
+  refused(await add('project', 'state', 'press', shows), /"press" is already a verb/);
+  assert.ok((await add('project', 'state', 'stray', shows)).ok);
+  for (const at of ['project/state/click', 'project/verb-way/clik', 'project/Pega/state/stray']) {
+    const r = await change(at, 'inherit');
+    assert.ok(r.ok, `${at}: ${JSON.stringify(r.err)}`);
+  }
+  assert.deepEqual(names(await own('project'), true), ['filed']);
+  assert.ok((await add('project', 'state', 'filed', shows)).ok);
+  assert.equal((await view('default')).refused, undefined);
+  assert.deepEqual((await run('check')).items, []);
 });
 
 test('a definition called "Profile" is one of its folder, which stays no profile', async (t) => {

@@ -1,7 +1,9 @@
 // XPath subset over the canonical tree: absolute and relative paths, //, *, .,
 // .., element names, predicates with positions, last(), position(), @attr,
 // text(), ., =, !=, and, or, not(), contains(), starts-with(), normalize-space(),
-// and unions with |. Results are elements in document order.
+// and unions with |. Results are elements in document order. What it reads means what a browser means by
+// it: `//` is the children of each thing inside, so a place is counted in each parent, and a set of
+// attributes, texts or elements compares by any of its members, so one with none compares with nothing.
 import { PbError } from '../registry/index.ts';
 
 type Tok = { t: string; v?: string };
@@ -37,7 +39,8 @@ type Expr =
   | { k: 'fn'; name: string; args: Expr[] }
   | { k: 'bin'; op: string; a: Expr; b: Expr };
 
-type Step = { axis: 'child' | 'desc' | 'self' | 'parent'; test: string; preds: Expr[] };
+/** One step of a path; `inside`: it stands after `//`, so it is taken from everything inside too. */
+type Step = { axis: 'child' | 'self' | 'parent'; inside: boolean; test: string; preds: Expr[] };
 
 class Parser {
   i = 0;
@@ -73,30 +76,27 @@ class Parser {
         preds.push(this.or());
         this.need(']');
       }
-      const rest = this.peek()?.t === '/' || this.peek()?.t === '//' ? this.steps(false) : [];
+      const rest = this.peek()?.t === '/' || this.peek()?.t === '//' ? this.steps(true) : [];
       return { k: 'path', abs: false, steps: rest, group, preds };
     }
     const abs = this.peek()?.t === '/' || this.peek()?.t === '//';
     return { k: 'path', abs, steps: this.steps(abs) };
   }
-  steps(abs: boolean): Step[] {
+  /** The steps of a path; `led`: a slash stands in front of the first. */
+  steps(led: boolean): Step[] {
     const steps: Step[] = [];
-    let axis: Step['axis'] = 'child';
-    if (abs) axis = this.toks[this.i++].t === '//' ? 'desc' : 'child';
+    let inside = led && this.toks[this.i++].t === '//';
     for (;;) {
-      steps.push(this.step(axis));
+      steps.push(this.step(inside));
       const t = this.peek()?.t;
-      if (t === '/' || t === '//') {
-        this.i++;
-        axis = t === '//' ? 'desc' : 'child';
-      } else break;
+      if (t !== '/' && t !== '//') return steps;
+      this.i++;
+      inside = t === '//';
     }
-    return steps;
   }
-  step(axis: Step['axis']): Step {
-    if (this.eat('..')) return { axis: 'parent', test: '*', preds: [] };
-    if (this.eat('.'))
-      return { axis: axis === 'desc' ? 'desc' : 'self', test: axis === 'desc' ? '*' : '*', preds: [] };
+  step(inside: boolean): Step {
+    if (this.eat('..')) return { axis: 'parent', inside, test: '*', preds: [] };
+    if (this.eat('.')) return { axis: 'self', inside, test: '*', preds: [] };
     let test = '*';
     if (!this.eat('*')) {
       const n = this.peek();
@@ -109,7 +109,7 @@ class Parser {
       preds.push(this.or());
       this.need(']');
     }
-    return { axis, test, preds };
+    return { axis: 'child', inside, test, preds };
   }
   or(): Expr {
     let a = this.and();
@@ -153,7 +153,7 @@ class Parser {
       this.i++;
       return { k: 'attr', name: n?.t === '*' ? '*' : n!.v!.toLowerCase() };
     }
-    if (tk.t === '.' && this.peek(1)?.t !== '/') {
+    if (tk.t === '.' && !this.peek(1)?.t.startsWith('/')) {
       this.i++;
       return { k: 'self' };
     }
@@ -186,16 +186,14 @@ function parseXPath(src: string): Expr {
 }
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
-const ownText = (el: Element) =>
-  [...el.childNodes]
-    .filter((n) => n.nodeType === 3)
-    .map((n) => n.textContent)
-    .join('');
+/** A member of a set: an element, or the text of an attribute or of a piece of text. */
+type Member = Element | string;
+type Val = string | number | boolean | Member[];
 
-type Val = string | number | boolean | Element[];
+const textOf = (m: Member): string => (typeof m === 'string' ? m : (m.textContent ?? ''));
 
 function str(v: Val): string {
-  if (Array.isArray(v)) return v.length ? (v[0].textContent ?? '') : '';
+  if (Array.isArray(v)) return v.length ? textOf(v[0]) : '';
   return String(v);
 }
 
@@ -204,6 +202,22 @@ function truthy(v: Val): boolean {
   if (typeof v === 'string') return v.length > 0;
   return !!v;
 }
+
+/** Whether two values are the same, or not the same, as `=` and `!=` ask it. */
+function compares(op: string, a: Val, b: Val): boolean {
+  const holds = (same: boolean) => same === (op === '=');
+  if (typeof a === 'boolean' || typeof b === 'boolean') return holds(truthy(a) === truthy(b));
+  const asNumber = typeof a === 'number' || typeof b === 'number';
+  // An empty text is no number, where JavaScript makes it 0.
+  const plain = (v: string | number) =>
+    asNumber && String(v).trim() ? Number(v) : asNumber ? Number.NaN : v;
+  const each = (v: Val) => (Array.isArray(v) ? v.map(textOf) : [v as string | number]).map(plain);
+  return each(a).some((x) => each(b).some((y) => holds(x === y)));
+}
+
+/** The attributes of an element the page wrote. */
+const written = (el: Element): string[] =>
+  [...el.attributes].filter((a) => !a.name.startsWith('data-pb-')).map((a) => a.value);
 
 interface Ctx {
   el: Element;
@@ -220,26 +234,17 @@ function evalExpr(e: Expr, c: Ctx, root: Document): Val {
     case 'self':
       return c.el.textContent ?? '';
     case 'text':
-      return ownText(c.el);
+      return [...c.el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '');
     case 'attr':
-      return c.el.getAttribute(e.name) ?? (c.el.hasAttribute(e.name) ? '' : false);
+      if (e.name === '*') return written(c.el);
+      return c.el.hasAttribute(e.name) ? [c.el.getAttribute(e.name) ?? ''] : [];
     case 'path':
-      return selectPath(e, [c.el], root);
     case 'union':
       return evalNodes(e, [c.el], root);
     case 'bin': {
       if (e.op === 'and') return truthy(evalExpr(e.a, c, root)) && truthy(evalExpr(e.b, c, root));
       if (e.op === 'or') return truthy(evalExpr(e.a, c, root)) || truthy(evalExpr(e.b, c, root));
-      const a = evalExpr(e.a, c, root);
-      const b = evalExpr(e.b, c, root);
-      if (a === false || b === false) return e.op === '!=';
-      const eq =
-        typeof a === 'number' || typeof b === 'number'
-          ? Number(str(a)) === Number(str(b))
-          : Array.isArray(a)
-            ? a.some((x) => (x.textContent ?? '') === str(b))
-            : str(a) === str(b);
-      return e.op === '=' ? eq : !eq;
+      return compares(e.op, evalExpr(e.a, c, root), evalExpr(e.b, c, root));
     }
     case 'fn': {
       const arg = (i: number) => (e.args[i] ? str(evalExpr(e.args[i], c, root)) : (c.el.textContent ?? ''));
@@ -286,42 +291,68 @@ function descendants(el: Element | Document, out: Element[] = []): Element[] {
   return out;
 }
 
+/** The place of each element of a page, in its order; worked out once, when it is first asked for. */
+const orders = new WeakMap<Document, Map<Element, number>>();
+function inOrder(found: Set<Element>, root: Document): Element[] {
+  if (found.size < 2) return [...found];
+  let order = orders.get(root);
+  if (!order || [...found].some((el) => !order?.has(el)))
+    orders.set(root, (order = new Map(descendants(root).map((el, i) => [el, i]))));
+  const at = order;
+  return [...found].sort((a, b) => at.get(a)! - at.get(b)!);
+}
+
+/** Things and everything inside them, each once. */
+function withInside(nodes: Iterable<Element | Document>): Set<Element | Document> {
+  const all = new Set<Element | Document>();
+  const add = (n: Element | Document) => {
+    if (all.has(n)) return;
+    all.add(n);
+    for (const c of (n as Element).children) add(c);
+  };
+  for (const n of nodes) add(n);
+  return all;
+}
+
 function selectPath(e: Extract<Expr, { k: 'path' }>, ctx: Element[], root: Document): Element[] {
-  let cur: (Element | Document)[] = e.group
-    ? applyPreds(evalNodes(e.group, ctx as Element[], root), e.preds ?? [], root)
+  let cur: Iterable<Element | Document> = e.group
+    ? applyPreds(evalNodes(e.group, ctx, root), e.preds ?? [], root)
     : e.abs
       ? [root]
       : ctx;
   for (const s of e.steps) {
-    const next = new Set<Element>();
-    for (const n of cur) {
-      let cands: Element[];
-      if (s.axis === 'self') cands = n instanceof Object && 'tagName' in n ? [n as Element] : [];
-      else if (s.axis === 'parent')
-        cands = (n as Element).parentElement ? [(n as Element).parentElement!] : [];
-      else if (s.axis === 'child') cands = [...(n as Element).children];
-      else cands = descendants(n);
-      cands = cands.filter((c) => s.test === '*' || c.tagName.toLowerCase() === s.test);
-      // Predicates apply per context node (so //li[1] is each list's first item).
-      for (const c of applyPreds(cands, s.preds, root)) next.add(c);
+    // `//` is every thing inside and the thing itself, and the step is taken from each of them.
+    const from = s.inside ? withInside(cur) : cur;
+    if (s.axis === 'self') {
+      cur = from;
+      continue;
     }
-    cur = [...next];
+    const next = new Set<Element | Document>();
+    for (const n of from) {
+      if (s.axis === 'parent') {
+        // From inside, the parent of a text counts too: a thing with words in it is one.
+        if (s.inside && n.firstChild) next.add(n);
+        if (n.parentNode) next.add(n.parentNode as Element | Document);
+        continue;
+      }
+      const kids = [...(n as Element).children].filter(
+        (c) => s.test === '*' || c.tagName.toLowerCase() === s.test,
+      );
+      for (const c of applyPreds(kids, s.preds, root)) next.add(c);
+    }
+    cur = next;
   }
-  return cur as Element[];
+  // The page itself is above every element, and is none.
+  return inOrder(new Set([...cur].filter((n): n is Element => n.nodeType === 1)), root);
 }
 
 function evalNodes(e: Expr, ctx: Element[], root: Document): Element[] {
-  if (e.k === 'union') {
-    const all = new Set<Element>();
-    for (const p of e.parts) for (const el of evalNodes(p, ctx, root)) all.add(el);
-    return [...all];
-  }
+  if (e.k === 'union') return inOrder(new Set(e.parts.flatMap((p) => evalNodes(p, ctx, root))), root);
   if (e.k !== 'path') throw new PbError('E_INPUT', 'XPath: the expression does not select elements');
   return selectPath(e, ctx, root);
 }
 
 /** Evaluate an XPath against a document; elements in document order. */
 export function xpath(doc: Document, src: string, context?: Element): Element[] {
-  const found = new Set(evalNodes(parseXPath(src), [context ?? doc.documentElement], doc));
-  return descendants(doc).filter((el) => found.has(el));
+  return evalNodes(parseXPath(src), [context ?? doc.documentElement], doc);
 }

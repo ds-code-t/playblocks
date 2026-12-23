@@ -113,6 +113,7 @@ export {
   writeDefinition,
   writtenDefinition,
 } from './definitionstore.ts';
+export { withoutWrong } from './withoutwrong.ts';
 // A spec file's real nesting and the `it` reach rule over it (the save check).
 export { itReachProblems, unsureFormProblems } from './specnest.ts';
 export { quietProblems, unexported } from './definitioncheck.ts';

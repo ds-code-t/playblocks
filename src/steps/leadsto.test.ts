@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { defineIn, tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
+import { codeText } from '../registry/index.ts';
 import { rolesLike } from '../snapshot/index.ts';
 
 function project(t: TestContext) {
@@ -38,8 +39,11 @@ function project(t: TestContext) {
 const css = (x: object = {}) => ({ css: '.x', formsConfirmed: true, ...x });
 
 test('a query that does not read, a role that is none and a way back to itself are refused, and check names their files', async (t) => {
-  const { add, told, define } = project(t);
+  const { dir, add, told, define } = project(t);
   define('named selector', 'icons.save', { query: 'role=img' });
+  define('named selector', 'icons.drawn', { query: 'image=icons/save.png' });
+  mkdirSync(join(dir, 'icons'));
+  writeFileSync(join(dir, 'icons/save.png'), '');
   const card = (x: object) => ['element type', 'Card', { formsConfirmed: true, ...x }, 'card.ts'] as const;
   for (const [[kind, key, parts, file], says] of [
     [
@@ -66,6 +70,57 @@ test('a query that does not read, a role that is none and a way back to itself a
       ['state', 'hot', { about: 'x', meaning: { shows: 'the hot Button' } }, 'hot.ts'],
       /its `shows` leads back to itself/,
     ],
+    // Words with a slip in them, which a page would take for a selector of nothing it has.
+    [
+      ['state', 'hot', { about: 'x', meaning: { shows: 'the disabld Button' } }, 'hot.ts'],
+      /its `shows` does not read: .*"disabld" is not a known word; as a CSS selector, no element is called "the"/,
+    ],
+    [card(css({ states: { checked: 'Dialog Button' } })), /its state `checked` does not read: .*"Dialog"/],
+    [
+      ['state', 'hot', { about: 'x', meaning: { shows: 'css=.x AND paint~#f00' } }, 'hot.ts'],
+      /its `shows` asks for a picture \(paint~#f00\)/,
+    ],
+    [card(css({ states: { checked: '@icons.drawn' } })), /its state `checked` asks for a picture \(image=/],
+    [
+      card(css({ members: { due: { read: 'css=.due', kind: 'nmber' } } })),
+      /its member `due` is of the kind "nmber", and there is no value type of that name \(is it "number"\?\)/,
+    ],
+    [
+      card(
+        css({ variants: [{ name: 'old', css: '.y', members: { due: { read: 'css=.d', kind: 'dat' } } }] }),
+      ),
+      /its member `due` in the variant "old" is of the kind "dat"/,
+    ],
+    [
+      card(css({ members: { due: 'builtin:lable' } })),
+      /its member `due` is read by "builtin:lable", which PlayBlocks does not know \(is it "builtin:label"\?\)/,
+    ],
+    [
+      card(css({ verbs: { clik: 'click it' } })),
+      /it does "clik" a way of its own, and there is no verb of that name \(is it "click"/,
+    ],
+    [card({ variants: [{ name: 'old', ref: 'Nope' }] }), /the reference "Nope" names no element type/],
+    [
+      ['verb', 'greet', { about: 'x', way: 'click it' }, 'greet.ts'],
+      /no line can say `greet`: its `uses` says where it stands/,
+    ],
+    ...(
+      [
+        ['icon', 'fold', { names: ['fold'], example: 'clik the "fold" Icon' }],
+        ['user', 'Ada', { values: { role: 'a' }, example: 'Usr "Ada" opens it' }],
+        ['shortcut', 'Fold', { otherwise: 'Control+F', example: 'prss "Fold"' }],
+        ['tag', 'folded', { about: 'x', example: 'clik it' }],
+        ['verb way', 'click', { way: 'hover over it', example: 'clik it' }],
+        ['named selector', 'a.b', { query: 'css=.x', example: 'clik the @a.b' }],
+        ['tree correction', 'fix', { find: 'css=#x', role: 'button', example: 'clik it' }],
+      ] as const
+    ).map(
+      ([kind, key, parts]) =>
+        [
+          [kind, key, parts, `${key.toLowerCase().replace('.', '-')}.ts`],
+          /its example does not read: .*(?:is not a known word|cannot stand here)/,
+        ] as const,
+    ),
     [
       ['tree correction', 'fix', { find: 'css=#x AND (', role: 'button' }, 'fix.ts'],
       /its `find` does not read/,
@@ -134,6 +189,127 @@ test('a selector, a type or a picture no definition gives is asked about, and is
     ],
     'four-card.ts': ['? its `query` names the picture "icons/later.png", and there is no such file yet'],
   });
+});
+
+test('a type a meaning is kept to, one a way names and a file code names are asked about where nothing gives them', async (t) => {
+  const { dir, add, told } = project(t);
+  const meaning = (m: object) => ({ about: 'x', meaning: { shows: '.x', ...m } });
+  for (const [kind, key, value] of [
+    ['state', 'one', meaning({ type: 'Buton' })],
+    ['state', 'two', meaning({ type: 'Card', variant: 'od' })],
+    ['state', 'three', meaning({ type: 'Card', variant: 'old' })],
+    ['verb way', 'click', { way: 'hover over the "a" Nopething, then click it' }],
+  ] as const) {
+    if (key === 'one') await add('element type', 'Card', css({ variants: [{ name: 'old', css: '.y' }] }));
+    const r = await add(kind, key, value);
+    assert.ok(r.ok, JSON.stringify(r.err));
+  }
+  mkdirSync(join(dir, 'profiles/default/fees'));
+  writeFileSync(join(dir, 'profiles/default/fees/near.json'), '{}');
+  writeFileSync(
+    join(dir, 'profiles/default/fees/fee.ts'),
+    `import { readFileSync } from 'node:fs';
+import { define } from 'playblocks';
+import { gone } from './gone.ts';
+
+export default define('template function', 'fee', {
+  run: async () => [
+    new URL('near.json', import.meta.url),
+    readFileSync(new URL('../rates.json', import.meta.url)),
+    await import('./later.js'),
+    new URL('https://a.b/c.json', import.meta.url),
+    gone,
+  ],
+});
+`,
+  );
+  assert.deepEqual(await told(), {
+    'one.ts': ['? its meaning is kept to the type "Buton", which nothing defines (is it "Button"?)'],
+    'two.ts': ['? its meaning is kept to the variant "od" of Card, and there is none (is it "old"?)'],
+    'click.ts': [
+      '? the way to click names the type "Nopething", which nothing defines: it is looked for as an element of that name',
+    ],
+    'fee.ts': [
+      '? it names the file "./gone.ts" (line 3), and from here there is no such file',
+      '? it names the file "../rates.json" (line 8), and from here there is no such file',
+      '? it names the file "./later.js" (line 9), and from here there is no such file',
+    ],
+  });
+});
+
+test('what a definition says wrongly of keys, a unit, a route, a condition or what is known is refused as it is read', async (t) => {
+  const { add, run, define } = project(t);
+  for (const [kind, key, parts, says] of [
+    ['shortcut', 'Fold', { otherwise: 'Contrl+F' }, /"otherwise" is no keys: unknown key "Contrl"/],
+    [
+      'shortcut',
+      'Fold',
+      { otherwise: 'Control+F', while: 'never' },
+      /its `while` is "never", which is no condition/,
+    ],
+    [
+      'user',
+      'Ada',
+      { values: { a: { b: '{{(1 +}}' } } },
+      /what is known of the user cannot be read: \{\{\(1 \+\}\}/,
+    ],
+    [
+      'value type',
+      'heft',
+      { writings: ['\\d+h'], unit: 'kg', units: { g: 1 } },
+      /"unit" is one of its units \(g\), not "kg"/,
+    ],
+    ['template function', 'fee', { example: '$fee(' }, /its example does not read: "\$fee\("|"run"/],
+    [
+      'element type',
+      'Card',
+      css({ variants: [{ name: 'old', css: '.y', routes: ['nope'] }] }),
+      /variant old": unknown route "nope"/,
+    ],
+  ] as const) {
+    const said = JSON.stringify([kind, parts]);
+    assert.match(String((await add(kind, key, parts)).err?.msg), says, said);
+  }
+  assert.ok((await add('shortcut', 'Fold', { otherwise: 'Control+F Control[A B]' })).ok);
+  assert.ok((await add('user', 'Ada', { values: { a: { b: '{{(1 + 1)}}' } } })).ok);
+  // The call of a function is read as one, and says the function.
+  const fee = (example: string) => define('template function', 'fee', { example, run: codeText('() => 1') });
+  for (const [example, says] of [
+    ['$fee(2', /its example does not read/],
+    ['$tax(2)', /its example does not call it: "\$tax\(2\)" \(\$fee\(…\) does\)/],
+    ['$fee(2)', undefined],
+    ['{{$fee(2)}} EUR', undefined],
+  ] as const) {
+    fee(example);
+    const [first] = (await run('check')).items as { problem: string }[];
+    if (says) assert.match(first.problem, says, example);
+    else assert.equal(first, undefined, example);
+  }
+});
+
+test('a definition of PlayBlocks copied as it is has nothing wrong with it', async (t) => {
+  const { run } = project(t);
+  const under = async (at: string) => {
+    const r = await run('defs.tree', at);
+    return (r.items![0] as { nodes: { pointer: string }[] }).nodes.map((n) => n.pointer);
+  };
+  // Where the example is a part of a line, and where the line tells how many there are.
+  const known = ['PlayBlocks/template/noun.a', 'PlayBlocks/type/Thing', 'PlayBlocks/type/Element'];
+  let copied = 0;
+  for (const kind of await under('PlayBlocks')) {
+    const first = (await under(kind))[0];
+    for (const at of [first, ...known.filter((k) => k.startsWith(`${kind}/`))]) {
+      const r = await run('defs.copy', at, '--to', 'project');
+      if (r.ok) copied++;
+      // What is the program's alone, or needs a value of the project's own, is not copied.
+      else assert.match(r.err!.msg, /has no definition to copy|none is copied|is needed|it says neither/, at);
+    }
+  }
+  assert.ok(copied > 30, String(copied));
+  assert.deepEqual(
+    ((await run('check')).items as { problem: string; hint?: string }[]).filter((p) => !p.hint),
+    [],
+  );
 });
 
 test('what is taken away and still named is said by the change, and by check', async (t) => {

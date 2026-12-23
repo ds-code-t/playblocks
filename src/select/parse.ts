@@ -84,8 +84,8 @@ export function tokenize(src: string): Tok[] {
       i++;
       continue;
     }
-    if (/\s/.test(c) || i === 0) {
-      // A capital operator word stands alone between spaces (or at the start).
+    if (/\s/.test(c) || !cur) {
+      // A capital operator word stands alone: after a space, or where an operand would begin.
       const start = /\s/.test(c) ? i + 1 : i;
       const m = /^(AND|OR|NOT)(?=\s|\(|$)/.exec(src.slice(start));
       if (m) {

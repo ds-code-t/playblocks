@@ -18,7 +18,6 @@
 import type { CDPSession } from '@playwright/test';
 import {
   clipsAll,
-  DROPPED_ATTRIBUTE,
   isSecretField,
   secretFields,
   inInk,
@@ -31,6 +30,7 @@ import { keptShort } from '../registry/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
 import {
   contrastRatio,
+  DROPPED_ATTRIBUTE,
   type HeldRead,
   ID_SCOPED,
   saysWords,

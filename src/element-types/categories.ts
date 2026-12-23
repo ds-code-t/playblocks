@@ -493,14 +493,6 @@ export function registerCategory(
     throw new PbError('E_INPUT', `category "${name}" sets both query and roles/css; set one or the other`);
   checkVariants(name, cat.variants ?? []);
   checkSlots(name, cat);
-  for (const r of cat.routes ?? [])
-    if (!(ROUTES as readonly string[]).includes(r))
-      throw new PbError('E_INPUT', `category "${name}": unknown route "${r}"`, { candidates: [...ROUTES] });
-  for (const w of Object.keys(cat.words ?? {}))
-    if (!WORD_SLOTS.includes(w))
-      throw new PbError('E_INPUT', `category "${name}": unknown comparison word "${w}"`, {
-        candidates: [...WORD_SLOTS],
-      });
   const had = custom.get(key(name));
   custom.set(key(name), {
     ...cat,
@@ -545,8 +537,12 @@ function checkSlots(
     tags?: unknown;
     base?: unknown;
     namedBy?: unknown;
+    routes?: readonly string[];
   },
 ): void {
+  for (const r of d.routes ?? [])
+    if (!(ROUTES as readonly string[]).includes(r))
+      throw new PbError('E_INPUT', `category "${name}": unknown route "${r}"`, { candidates: [...ROUTES] });
   for (const [r, v] of Object.entries(d.relations ?? {})) {
     if (!(RELATION_SLOTS as readonly string[]).includes(r))
       throw new PbError('E_INPUT', `category "${name}": "${r}" is not a relation a type reads its own way`, {
@@ -1405,11 +1401,15 @@ export function checkCategories(holds?: Holds): string[] {
   for (const n of categoryNames()) {
     if (n.includes('*')) continue;
     try {
-      const c = getCategory(n, holds);
-      for (const v of c?.variants ?? []) variantFind(v, holds);
+      needFound(n, holds);
     } catch (e) {
       out.push(`${n}: ${(e as Error).message}`);
     }
   }
   return [...new Set(out)];
+}
+
+/** Refuses a type that a reference of leads nowhere: its own find rule, or that of one of its variants. */
+export function needFound(name: string, holds?: Holds): void {
+  for (const v of getCategory(name, holds)?.variants ?? []) variantFind(v, holds);
 }

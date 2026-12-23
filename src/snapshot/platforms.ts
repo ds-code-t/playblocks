@@ -3,6 +3,7 @@
 // the same frame always gives the same, two pages of one test each have theirs, and nothing is put in
 // force for the next page.
 import { countMarkers, type MarkerCounts, markup, PACKS, packsOn } from '../element-types/index.ts';
+import { frameCss } from './framecss.ts';
 import type { SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 
@@ -89,7 +90,7 @@ export function markedBy(snap: Snapshot, css: string): Set<SNode> {
   if (!by) marked.set(snap, (by = new Map()));
   let set = by.get(css);
   if (!set) {
-    set = new Set([...snap.doc.querySelectorAll(css)].flatMap((el) => snap.byEl.get(el) ?? []));
+    set = new Set([...snap.doc.querySelectorAll(frameCss(css))].flatMap((el) => snap.byEl.get(el) ?? []));
     by.set(css, set);
   }
   return set;

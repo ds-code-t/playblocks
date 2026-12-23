@@ -22,6 +22,7 @@ import { looksLikeQuery, namedSelectors, type Node, operandKind, parseQuery } fr
 import { rolesLike, selectorOf, Snapshot, snapshotBackend } from '../snapshot/index.ts';
 import { describeText } from './bind.ts';
 import { waitsForCode } from './definitioncode.ts';
+import { readsOf } from './seen.ts';
 
 /** What is said of where a definition leads. `asks`: nothing need be wrong, and the check asks. */
 interface Leads {
@@ -160,6 +161,22 @@ function stepsFrom(query: string, at: Place): Step[] {
   ];
 }
 
+/** The first operand of a query that is told by a picture, in it or behind a name it says; undefined where none is. */
+function pictureIn(query: string, at: Place, seen = new Set<string>()): string | undefined {
+  let own: string | undefined;
+  try {
+    own = operandsOf(parseQuery(query)).find((o) => ['image', 'paint'].includes(operandKind(o).kind));
+  } catch {}
+  if (own) return own;
+  for (const { name, query: next } of stepsFrom(query, at)) {
+    if (seen.has(name) || !next) continue;
+    seen.add(name);
+    const behind = pictureIn(next, at, seen);
+    if (behind) return behind;
+  }
+  return undefined;
+}
+
 /** The way from a query back to the name it is of, name by name; undefined where it ends. */
 function wayBack(self: string, query: string, at: Place): string[] | undefined {
   const seen = new Set<string>();
@@ -176,10 +193,16 @@ function wayBack(self: string, query: string, at: Place): string[] | undefined {
   return from(query, [self]);
 }
 
-const orLike = (near: string[]): string =>
+export const orLike = (near: string[]): string =>
   near.length ? ` (is it ${near.map((n) => `"${n}"`).join(' or ')}?)` : '';
-const nearest = (name: string, all: string[]): string[] =>
-  all.filter((n) => editDistance(n.toLowerCase(), name.toLowerCase(), 2) <= 2).slice(0, 3);
+/** The names a name may be a slip for, the nearest first. */
+export const nearest = (name: string, all: readonly string[]): string[] =>
+  all
+    .map((n) => ({ n, off: editDistance(n.toLowerCase(), name.toLowerCase(), 2) }))
+    .filter((x) => x.off <= 2)
+    .sort((a, b) => a.off - b.off)
+    .slice(0, 3)
+    .map((x) => x.n);
 
 /** What is said of a role a definition names, after what it does with it. */
 function roleLeads(does: string, role: string): Leads[] {
@@ -197,6 +220,13 @@ const nothingThere = (cwd: string) =>
     { mode: 'full', cwd, screenshot: { width: 1, height: 1, data: new Uint8Array(4) } },
   );
 
+/** What is asked of the names of types in a line that no definition gives. */
+export const namesNoType = (line: string, engine: Engine): Leads[] =>
+  unknownNames(engine, line).map(({ name, near }) => ({
+    problem: `names the type "${name}", which nothing defines${orLike(near.map((n) => n.word))}: it is looked for as an element of that name`,
+    asks: true,
+  }));
+
 /** What is said of one operand of a query. */
 function operandLeads(operand: string, at: Place): Leads[] {
   const selector = selectorIn(operand);
@@ -208,10 +238,7 @@ function operandLeads(operand: string, at: Place): Leads[] {
     if (operandKind(operand).kind !== 'desc') nothingThere(at.cwd).operand(operand, []);
     else {
       // Asked in a line, where a name of another spelling has to read too.
-      const names = unknownNames(at.engine, `ensure ${operand} is visible`).map(({ name, near }) => ({
-        problem: `names the type "${name}", which nothing defines${orLike(near.map((n) => n.word))}: it is looked for as an element of that name`,
-        asks: true as const,
-      }));
+      const names = namesNoType(`ensure ${operand} is visible`, at.engine);
       const inside = thingsIn(describeText(operand, at.engine)).flatMap((d) =>
         d.selector ? selectorLeads(d.selector) : [],
       );
@@ -243,20 +270,82 @@ function queryLeads({ query, state }: Held, at: Place): Leads[] {
       ? []
       : [{ problem: `names the state "${name}", and PlayBlocks has none of that name` }];
   }
-  const css = state ? selectorOf(query, (text) => describeText(text, at.engine)) : undefined;
-  if (css !== undefined) return operandLeads(`css=${css}`, at);
   try {
+    const css = state ? selectorOf(query, (text) => describeText(text, at.engine)) : undefined;
+    if (css !== undefined) return operandLeads(`css=${css}`, at);
+    const picture = state && pictureIn(query, at);
+    if (picture)
+      return [
+        {
+          problem: `asks for a picture (${picture}), and a state is asked of every look at the page, where a picture is taken only for a thing: a type or a named selector may be found by one`,
+        },
+      ];
     return operandsOf(parseQuery(query)).flatMap((o) => operandLeads(o, at));
   } catch (e) {
     return [{ problem: `does not read: ${(e as Error).message}` }];
   }
 }
 
+/** That there is no value type of a name, and the ones it is like. */
+const noValueType = (name: string, engine: Engine): string => {
+  const known = engine.defs.words.filter((w) => w.kind === 'valuetype').map((w) => w.key);
+  return `and there is no value type of that name${orLike(nearest(name, known))}`;
+};
+
+/** What is said of the members of an element type and of its variants: the kind each is of, and what PlayBlocks reads for it. */
+function memberLeads(d: Parts, at: Place, of = ''): Leads[] {
+  const own = entriesOf(d.members).flatMap(([name, m]): Leads[] => {
+    const { kind, read } = memberDef(m as MemberDef | string, 'thing');
+    const said = `its member \`${name}\`${of}`;
+    const reads = /^builtin:(.*)$/.exec(read ?? '')?.[1];
+    return [
+      ...(kind && !valueTypeDef(kind, [...at.chain])
+        ? [{ problem: `${said} is of the kind "${kind}", ${noValueType(kind, at.engine)}` }]
+        : []),
+      ...(reads !== undefined && !readsOf(name).includes(reads)
+        ? [
+            {
+              problem: `${said} is read by "${read}", which PlayBlocks does not know${orLike(nearest(reads, readsOf(name)).map((n) => `builtin:${n}`))}`,
+            },
+          ]
+        : []),
+    ];
+  });
+  return [...own, ...variantsIn(d).flatMap(({ name, parts }) => memberLeads(parts, at, `${of} in ${name}`))];
+}
+
+/** What is asked of the types and variants a word's meaning is kept to: a line says the word of nothing else. */
+function meaningLeads(parts: Parts, { chain, engine }: Place): Leads[] {
+  const types = engine.defs.words.filter((w) => ['type', 'valuetype'].includes(w.kind)).map((w) => w.key);
+  return [parts.meaning].flat().flatMap((m): Leads[] => {
+    const { type, variant } = (m ?? {}) as Parts;
+    const kept = 'its meaning is kept to';
+    if (isText(type) && !getCategory(type) && !valueTypeDef(type, [...chain]))
+      return [
+        {
+          problem: `${kept} the type "${type}", which nothing defines${orLike(nearest(type, types))}`,
+          asks: true,
+        },
+      ];
+    if (!isText(variant)) return [];
+    const all = allVariants(isText(type) ? getCategory(type)?.variants : undefined);
+    if (!isText(type) || all.some((n) => n.toLowerCase() === variant.toLowerCase())) return [];
+    return [
+      {
+        problem: `${kept} the variant "${variant}" of ${type}, and there is none${orLike(nearest(variant, all))}`,
+        asks: true,
+      },
+    ];
+  });
+}
+
+const allVariants = (v: Variants | undefined): string[] =>
+  variantList(v).flatMap((x) => [...(x.name ? [x.name] : []), ...allVariants(x.variants)]);
+
 /** What is said of the names a value type rests on: the type it is a variant of, and the kinds of its members. */
 function valueLeads(key: string, parts: Parts, { chain, engine }: Place): Leads[] {
   const of = [...chain];
-  const known = engine.defs.words.filter((w) => w.kind === 'valuetype').map((w) => w.key);
-  const none = (name: string) => `and there is no value type of that name${orLike(nearest(name, known))}`;
+  const none = (name: string) => noValueType(name, engine);
   const out: Leads[] = [];
   const line = lineOf(key, of);
   if (isText(parts.of)) {
@@ -313,5 +402,7 @@ export function leadsOf(kind: string, key: string, parts: Parts, at: Place): Lea
       ),
     ]),
     ...roles.flatMap((r) => roleLeads('it is found by', r)),
+    ...(kind === 'type' ? memberLeads(parts, at) : []),
+    ...meaningLeads(parts, at),
   ];
 }

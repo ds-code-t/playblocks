@@ -63,6 +63,7 @@ import {
   hasReference,
   onlyReference,
   sourceEntries,
+  unreadReferences,
 } from '../template/index.ts';
 import { BUILTIN_CAUSES } from './causes.ts';
 import { typePartsHere } from './core.ts';
@@ -71,12 +72,22 @@ import { functionProblem } from './functions.ts';
 import { parseSentence } from './grammar.ts';
 import { chainTo, profileFolders, profileSettings } from './profilefiles.ts';
 import { hintKinds } from './hints.ts';
+import { parseKeys } from './keys.ts';
 import { BUILT_IN_PROGRAMS } from './programs.ts';
 import { REPORTPORTAL, type ServiceDef, serviceProblem } from './settingsblocks.ts';
 import { valueTypeProblem } from './valuetypedef.ts';
 import { wordKind } from './wordkinds.ts';
 
 type Change = Omit<KindWrite, 'value'>;
+
+/** The example of a definition that a line says, asked for beside its other parts. */
+const SAID_IN_A_LINE = {
+  key: 'example',
+  label: 'An example line',
+  kind: 'text',
+  about: 'A line that uses it.',
+  reads: 'line',
+} as const satisfies KindPart;
 
 /** A key block as text: "mac Meta+A, otherwise Control+A". */
 function keysText(keys: Record<string, string | undefined>): string {
@@ -174,6 +185,7 @@ function tableParts(
       kind: kind === 'choice' && !values.length ? 'any' : kind,
       ...(kind === 'choice' && values.length ? { values } : {}),
       ...(first.includes(key) ? { first: true as const } : {}),
+      ...(key === 'example' ? { reads: 'line' as const } : {}),
       ...(place.includes(key) ? { place: place[0] } : {}),
       ...(rests.includes(key) ? { rests: place[0] } : {}),
     });
@@ -255,6 +267,13 @@ const VALUE_TYPE_KIND: Partial<KindDef> = {
   page: 'value-types.md',
   parts: [
     ...tableParts(VALUE_PARTS, ['about', 'writings', 'reads']),
+    {
+      key: 'example',
+      label: 'An example',
+      kind: 'text',
+      about: 'A value of it as people write one, or a line that says one.',
+      reads: 'value',
+    },
     ...VALUE_CODE_PARTS.map(({ key, label, about }) => ({ key, label, about, kind: 'code' as const })),
   ],
   names: ['plural'],
@@ -346,6 +365,7 @@ defineKind({
       about: 'The names an icon of this meaning goes by.',
       example: ['dismiss x', 'shut'],
     },
+    SAID_IN_A_LINE,
   ],
   entries: () =>
     Object.entries(ICON_MEANINGS).map(([key, m]) => ({
@@ -650,6 +670,7 @@ defineKind({
       about: "The steps run in the verb's place, one line or several, `it` what it acts on.",
       example: 'hover over it, then click it',
     },
+    SAID_IN_A_LINE,
   ],
   says: ({ way }) => `Done here as: ${String(way)}`,
   check: (key) =>
@@ -673,6 +694,20 @@ const someSystem = (parts: Record<string, unknown>, what: string): string | unde
   Object.keys(parts).some((k) => !SHARED_PARTS.some((p) => p.key === k)) || parts.above !== undefined
     ? undefined
     : `it gives no ${what} for any system`;
+
+/** The system a shortcut names a key for that there is none of, and why; one a template gives is known when it is pressed. */
+function noKeys(parts: Record<string, unknown>): string | undefined {
+  for (const [system, keys] of Object.entries(parts)) {
+    if (typeof keys !== 'string' || SHARED_PARTS.some((p) => p.key === system) || hasReference(keys))
+      continue;
+    try {
+      parseKeys(keys);
+    } catch (e) {
+      return `"${system}" is no keys: ${(e as Error).message}`;
+    }
+  }
+  return undefined;
+}
 
 defineKind({
   id: 'user',
@@ -708,6 +743,8 @@ defineKind({
     if (!key.trim() || hasReference(key))
       return `"${key}" is no name of a user: it is text, with no reference`;
     const values = parts === 'off' ? undefined : parts.values;
+    const [unread] = textsIn(values).flatMap(unreadReferences);
+    if (unread) return `what is known of the user cannot be read: {{${unread.raw}}} (${unread.why})`;
     return values === undefined ||
       isCode(values) ||
       (typeof values === 'string' && onlyReference(values) !== undefined) ||
@@ -724,7 +761,10 @@ defineKind({
   step: 'name',
   about: 'A keyboard shortcut by name, with its keys on each system.',
   file: 'src/driver/shortcuts.ts',
-  parts: perSystem(['mac', 'windows', 'linux', 'otherwise'], 'Its keys', ['otherwise', 'Control+Shift+S']),
+  parts: [
+    ...perSystem(['mac', 'windows', 'linux', 'otherwise'], 'Its keys', ['otherwise', 'Control+Shift+S']),
+    SAID_IN_A_LINE,
+  ],
   entries: () =>
     shippedShortcuts().map((sc) => ({
       key: sc.name,
@@ -736,8 +776,14 @@ defineKind({
     const sc = shippedShortcuts().find((x) => x.name.toLowerCase() === key.toLowerCase());
     return sc && { ...sc.keys };
   },
-  check: (_key, parts) => (parts === 'off' ? undefined : someSystem(parts, 'keys')),
+  check: (_key, parts) => (parts === 'off' ? undefined : (someSystem(parts, 'keys') ?? noKeys(parts))),
 });
+
+/** Every text in a value, at any depth; code has none. */
+function textsIn(v: unknown): string[] {
+  if (typeof v === 'string') return [v];
+  return v && typeof v === 'object' && !isCode(v) ? Object.values(v).flatMap(textsIn) : [];
+}
 
 /** The programs PlayBlocks knows by name, each with where it is on each system. */
 function shippedPrograms(): Map<string, Record<string, string>> {
@@ -755,7 +801,10 @@ defineKind({
   step: 'name',
   about: 'A desktop program by name, with where it is on each system.',
   file: 'src/steps/apps.ts',
-  parts: perSystem(Object.keys(BUILT_IN_PROGRAMS), 'Where it is', ['win32', 'C:/Apps/claims.exe']),
+  parts: [
+    ...perSystem(Object.keys(BUILT_IN_PROGRAMS), 'Where it is', ['win32', 'C:/Apps/claims.exe']),
+    SAID_IN_A_LINE,
+  ],
   entries: () =>
     [...shippedPrograms()].map(([key, where]) => ({
       key,
@@ -773,7 +822,7 @@ defineKind({
   tab: 'definitions',
   about: 'A word tag: what the words carrying it have in common, and whether the step menus offer them.',
   file: 'src/backbone/definitions.ts',
-  parts: partsOf<Omit<TagDef, 'locked' | 'hidden'> & { words?: string[] }>()(
+  parts: partsOf<Omit<TagDef, 'locked' | 'hidden'> & { words?: string[]; example?: string }>()(
     {
       ...ABOUT,
       label: 'What its words have in common',
@@ -817,6 +866,7 @@ defineKind({
       about:
         'A type that carries it is no kind of its own (the Parent of a thing): what is found says what it is, so every word fits it until then.',
     },
+    SAID_IN_A_LINE,
   ),
   shipped: (key) => {
     const t = DEFINITIONS.tags?.[key];
@@ -1134,7 +1184,7 @@ defineKind({
   apart: true,
   parts: [
     { ...ABOUT, about: 'What it gives, in a sentence.' },
-    { ...EXAMPLE, about: 'A call of it, as a template writes one.' },
+    { ...EXAMPLE, label: 'An example call', about: 'A call of it, as a template writes one.', reads: 'call' },
     {
       key: 'inputs',
       label: 'What it takes',
@@ -1262,6 +1312,7 @@ defineKind({
       example: 'Save',
     },
     { key: 'value', label: 'Its value', kind: 'text', about: 'The value it holds.' },
+    SAID_IN_A_LINE,
   ],
   says: ({ find, at, role, name }) =>
     `${[role, name && `"${String(name)}"`].filter(Boolean).join(' ')} for ${find ? String(find) : `the place ${String(at)}`}`,

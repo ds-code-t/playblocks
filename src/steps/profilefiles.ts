@@ -9,6 +9,7 @@
 // something does (`while`), or switches it off ('off'). `layersOf` works that out, layer by layer, and
 // is what every reader of a kind's definitions asks. The element types a profile takes from others
 // (its settings block's `includes`) stand right under its own.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { DEFINITIONS } from '../backbone/index.ts';
@@ -36,7 +37,7 @@ import {
   withArticle,
 } from '../registry/index.ts';
 import { spelledProfile } from '../settings/index.ts';
-import { resolve, unreadReferences } from '../template/index.ts';
+import { hasReference, resolve, unreadReferences } from '../template/index.ts';
 import { wordKind } from './wordkinds.ts';
 
 export const PROFILES_DIR = 'profiles';
@@ -413,14 +414,25 @@ function partsOver(
   return out;
 }
 
+/** The definitions a tool reads a project without, since a run stops at them: by file, each with why. */
+const without = new AsyncLocalStorage<ReadonlyMap<string, PbError> | undefined>();
+
+/**
+ * Read the project without the definitions given, whatever `look` waits for: each is told as one that is
+ * refused, and so is any other that is wrong, where a run would stop at the first. `undefined`: as a run
+ * reads it.
+ */
+export const readWithout = <T>(wrong: ReadonlyMap<string, PbError> | undefined, look: () => T): T =>
+  without.run(wrong, look);
+
 const folded = new Map<string, { stamp: string; conditions: string; layers: DefinitionLayer[] }>();
 
 /**
  * The definitions each profile of a chain gives, outermost first, each worked out over the ones above
  * it. A definition that cannot be one (an unknown kind, a part it does not have, two files of a profile
  * that define the same thing) is refused by its file: here and now, or, where only the tools read its
- * kind or no word of the grammar rests on it, beside the layer. `tried` is one definition more, on top of
- * them all.
+ * kind or no word of the grammar rests on it, beside the layer (every one there while a tool reads what a
+ * run would stop at: `readWithout`). `tried` is one definition more, on top of them all.
  */
 export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefinition): DefinitionLayer[] {
   const own: {
@@ -434,7 +446,8 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
   });
   // One definition to try, before it is any profile's: a layer of its own on top.
   if (tried) own.push({ profile: tried.file, defs: [tried], unread: [], from: [] });
-  const at = `${cwd}\u0000${chain.join('\u0000')}`;
+  const wrong = without.getStore();
+  const at = [cwd, ...chain, ...(wrong ? ['', ...wrong.keys()] : [])].join('\u0000');
   // Every profile's files: one a profile includes may have changed.
   const stamp = profilesStamp(cwd);
   // A definition that holds only while something does is asked for again each time.
@@ -472,6 +485,8 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
         });
       };
       try {
+        const why = wrong?.get(d.file);
+        if (why) throw why;
         const twice = through ? undefined : files.get(id);
         if (twice)
           throw new PbError(
@@ -514,7 +529,7 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
         (through ? layer.included : layer.held).push(h);
       } catch (e) {
         // One of no kind there is gives nothing a word could rest on.
-        if ((kind && !kind.tools && !kind.apart) || !(e instanceof PbError)) throw e;
+        if ((kind && !kind.tools && !kind.apart && !wrong) || !(e instanceof PbError)) throw e;
         layer.refused.push({ own: d, error: e });
       }
     }
@@ -526,7 +541,7 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
     });
     for (const { h, error } of clashes) {
       const kind = known.get(h.kind);
-      if (!(kind?.tools || kind?.apart)) throw error;
+      if (!(kind?.tools || kind?.apart || wrong)) throw error;
       layer.held.splice(layer.held.indexOf(h), 1);
       layer.refused.push({ own: h.own, error });
       if (h.above) now.set(idOf(h.kind, h.key), h.above);
@@ -625,9 +640,12 @@ export function definitionProblem(
     return `${withArticle(said)} is no file of its own: it is written in ${kind.keeps.section ? `the \`${kind.keeps.section}\` of a profile's block` : "a profile's block"}${kind.keeps.off ? '' : '; only one that is switched off is a file'}`;
   const wrong = parts === 'off' ? [] : checkDefinition(kind, parts);
   if (wrong.length) return `not ${withArticle(said)}: ${wrong.join('; ')}`;
-  // One that cannot be read never holds, and nothing would say so.
-  const [unread] = parts === 'off' || parts.while === undefined ? [] : unreadReferences(String(parts.while));
+  // One that cannot be read never holds, one that is a plain text always does, and nothing would say so.
+  const when = parts === 'off' ? undefined : parts.while;
+  const [unread] = when === undefined ? [] : unreadReferences(String(when));
   if (unread) return `its \`while\` cannot be read: ${unread.why}`;
+  if (when !== undefined && !hasReference(String(when)))
+    return `its \`while\` is ${JSON.stringify(when)}, which is no condition: one asks something ({{$INITIATOR.os.name = "windows"}})`;
   return kind.check?.(key, parts);
 }
 

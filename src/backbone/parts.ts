@@ -6,7 +6,13 @@ import { type KindPart, partsOf } from '../registry/index.ts';
 import type { KindDef, TemplateDef, WordDef } from './language.ts';
 
 export const ABOUT = { key: 'about', label: 'What it means', kind: 'text', first: true } as const;
-export const EXAMPLE = { key: 'example', label: 'An example line', kind: 'text', first: true } as const;
+export const EXAMPLE = {
+  key: 'example',
+  label: 'An example line',
+  kind: 'text',
+  first: true,
+  reads: 'line',
+} as const;
 
 /** What a word is made of, whatever its kind; its key and its kind are its name. */
 export const WORD_PARTS: KindPart[] = partsOf<Omit<WordDef, 'key' | 'kind' | 'has' | 'held'>>()(
@@ -165,7 +171,13 @@ export const TEMPLATE_PARTS: KindPart[] = partsOf<Omit<TemplateDef, 'id'> & With
     example: 'Step',
   },
   { ...ABOUT, label: 'What it builds', about: 'What it builds, in a sentence.' },
-  { ...EXAMPLE, about: 'A line it reads.' },
+  // A part of a line is read by no parser alone, so it is not asked whether it reads.
+  {
+    ...EXAMPLE,
+    label: 'An example',
+    about: 'A line it reads, or the part of a line it makes.',
+    reads: undefined,
+  },
   {
     key: 'family',
     label: 'Its family',

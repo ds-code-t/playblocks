@@ -60,7 +60,7 @@ export { newStepWords } from './newstep.ts';
 export { phraseStarts, phraseText, readPieces } from './pieces.ts';
 export { buildTables, parse } from './lr.ts';
 export { onProjectGrammar, ops } from './ops.ts';
-export { checkExamples, engineFor, hashOf, prove, readStored } from './prove.ts';
+export { checkExamples, engineFor, hashOf, KEPT_GRAMMARS, prove, readStored } from './prove.ts';
 export { quotedIn, slotsAlone } from './quoted.ts';
 export { scopes } from './scope.ts';
 export {
