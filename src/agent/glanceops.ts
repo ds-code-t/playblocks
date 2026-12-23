@@ -51,6 +51,23 @@ function runGlance(cwd: string, ref: string, step: number | undefined, lines: nu
   const { rules } = rulesHere(cwd);
   const flags = flagsOf(r, st, rules);
   const after = pageAfter(r, st);
+  const { aside } = r;
+  if (!after && aside?.entry.st === st) {
+    const ptr = `snap:${ptrOf(run)}.failure`;
+    return [
+      `step ${st} ${at.msg}: it was on no page (${aside.why})`,
+      ...glance({
+        now: loadSnapshot(aside.file, cwd),
+        aside: true,
+        rules,
+        lines: Math.max(1, lines - 1),
+        flags,
+        controls: 'always',
+        rest: `snapshot.outline ${ptr}`,
+        find: `snapshot.query ${ptr}`,
+      }),
+    ];
+  }
   if (!after) {
     const shot = r.entries.filter((e) => e.k === 'shot' && e.st === st && e.ref?.[0]).at(-1);
     return [

@@ -30,7 +30,7 @@ import {
 } from '../config/index.ts';
 import { PbError } from '../registry/index.ts';
 import { beginTest, endTest } from '../own/index.ts';
-import { dropMasks, dropMaskStore, maskDeep, resolve } from '../template/index.ts';
+import { dropMasks, dropMaskStore, forgetTyped, maskDeep, resolve } from '../template/index.ts';
 import { writeHeldFrames } from './frames.ts';
 import { finishPictures } from './pictured.ts';
 import { keepProfile } from './phrasecost.ts';
@@ -132,10 +132,10 @@ function pruneOldRecords(info: TestInfo): void {
  */
 async function keepFailure(info: TestInfo, own?: Page): Promise<void> {
   await finishAudits(info).catch(() => undefined);
-  const { page, read, at, stopped } = failedPages(info, own);
+  const { page, read, at, stopped, aside } = failedPages(info, own);
   // Secrets typed into the pages' fields are masked in every file about the failure.
   for (const p of new Set([own, page])) await maskFieldSecrets(p, info).catch(() => 0);
-  await keepFailureCopy(info, page, read).catch(() => undefined);
+  await keepFailureCopy(info, page, { held: read, aside }).catch(() => undefined);
   if (stopped) await keepStoppedAt(info, stopped).catch(() => undefined);
   await finishRecording(info).catch(() => undefined);
   diagnoseUpTo(info, at);
@@ -302,6 +302,7 @@ export const test: TestType<
         // The test's own masked values leave the mask map; the run's stay.
         const own = getTestScope(info);
         if (own) {
+          forgetTyped(own);
           dropMasks(own);
           // The texts behind its mask keys go with it too.
           dropMaskStore(own);

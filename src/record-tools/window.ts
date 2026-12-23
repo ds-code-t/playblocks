@@ -13,7 +13,7 @@ import {
   runOf,
   ptrOf,
 } from '../records/index.ts';
-import { defineOp, PbError } from '../registry/index.ts';
+import { defineOp, PbError, toldShort } from '../registry/index.ts';
 import { failureComposite, lastPass, reply } from './logtools.ts';
 import { categoryTokens, entryInCategory, stepIndexes } from './sentence.ts';
 
@@ -146,7 +146,7 @@ export const runsWindow = defineOp({
     const rows = entryRows(entries, signalsOf(dir, name, full), { from, to, kinds, run: name });
     const comp =
       kinds.includes('pictures') || kinds.includes('snapshots')
-        ? await failureComposite(dir, name)
+        ? await failureComposite(results, r)
         : undefined;
     let failed: string | undefined;
     if (comp) {
@@ -154,7 +154,8 @@ export const runsWindow = defineOp({
       const t = fail ? endOf(fail) : anchor.to;
       if (t >= from && t <= to) {
         // One row: the page kept at the failure, whose pointer gives its structure and its picture.
-        rows.push({ t, kind: 'snapshots', ptr: comp.snap, text: comp.head.slice(0, 160) });
+        const other = comp.aside ? 'a page the step was not on: ' : '';
+        rows.push({ t, kind: 'snapshots', ptr: comp.snap, text: other + toldShort(comp.head, 160) });
         rows.sort((a, b) => a.t - b.t || a.ptr.localeCompare(b.ptr));
         if (comp.picture) failed = `shots.get ${comp.snap} --as file`;
       }

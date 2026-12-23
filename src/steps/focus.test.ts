@@ -230,12 +230,56 @@ test('where one of the lines that run at once goes elsewhere, the others are ask
   assert.equal(await line(own), 'Own ?');
   await ownStrand(ti, () => goTo(ti, second()));
   assert.equal(at(ti), 'Own 2');
-  // The tab of a browser that one of them alone was in is where that one left it.
+  // A browser that one of them alone was in is in the tab that one left it in, or still in its first.
   const bob = browser('Bob');
   const inBob = () => withTab(withBrowser(focusHere(ti), bob), bob, bob.pages[1]);
   await Promise.all([ownStrand(ti, () => goTo(ti, inBob())), line(undefined, 2)]);
   assert.equal(at(ti), '?');
-  assert.equal(await line(bob), 'Bob 2');
+  assert.equal(await line(bob), 'Bob ?');
+  assert.match(
+    unsureSaid(focusHere(ti), [own, alice, bob])!.message,
+    /in the 2nd Tab or the 1st Tab|in the 1st Tab or the 2nd Tab/,
+  );
+});
+
+test('a page given to steps that go to another tab beside a line is none those around were in', async () => {
+  const { ti, own, alice, line } = begin();
+  const third = tab();
+  alice.pages.push(third);
+  await Promise.all([
+    ownStrand(ti, () => goTo(ti, withTab(focusHere(ti), alice, alice.pages[1])), {
+      at: inPage(focusHere(ti), alice, third),
+    }),
+    line(undefined, 2),
+  ]);
+  assert.equal(await line(alice), 'Alice ?');
+  assert.match(
+    unsureSaid(focusHere(ti), [own, alice])!.message,
+    /in the 2nd Tab or the 1st Tab|in the 1st Tab or the 2nd Tab/,
+  );
+});
+
+test('what was in doubt before is no move of steps that are given their place', async () => {
+  const { ti, own, alice, line } = begin();
+  const bob = browser('Bob');
+  await Promise.all([
+    ownStrand(ti, () => goTo(ti, withTab(focusHere(ti), own, own.pages[1]))),
+    line(undefined, 2),
+  ]);
+  assert.equal(at(ti), 'Own ?');
+  /** A line that goes to a browser which has closed by its end. */
+  const there = async (ms: number) => {
+    const s = browser('Gone');
+    await line(s, ms);
+    s.closed = true;
+  };
+  await Promise.all([
+    line(bob),
+    ownStrand(ti, () => Promise.all([there(1), there(2)]), {
+      at: inPage(focusHere(ti), alice, alice.pages[1]),
+    }),
+  ]);
+  assert.equal(at(ti), 'Bob', 'the steps given their place went nowhere');
 });
 
 test('what lines side by side in a step leave open is open for the steps around it, whichever ends first', async () => {

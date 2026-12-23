@@ -1756,6 +1756,15 @@ function appFor(a: StepAction, ctx: RunCtx): App | undefined {
 /** Whether a phrase runs in a desktop app: the one it names with `in`, or an open one. */
 const runsInApp = (a: StepAction, ctx: RunCtx): boolean => !!a.inApp || !!appFor(a, ctx);
 
+/** The app a phrase was done in, by its name. */
+function appOfPhrase(a: StepAction, ctx: RunCtx): string | undefined {
+  try {
+    return a.inApp?.name ?? appFor(a, ctx)?.name;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The tab or the app a phrase was done in, as the log names it. */
 function tabOfPhrase(a: StepAction, ctx: RunCtx): string | undefined {
   try {
@@ -2042,7 +2051,7 @@ async function runPhraseCounted(
     // A check that failed softly: the test carries on, so the page is kept as it is now.
     if (isCheck(a) && ctx.ti && outcome().softs.length > softBefore) {
       const soft = outcome().softs.at(-1);
-      noteFailedPage(ctx.ti, soft, ctx.page);
+      noteFailedPage(ctx.ti, soft, ctx.page, appOfPhrase(a, ctx));
       holdRead(ctx.ti, soft, await keepSoftCopy(ctx.ti, ctx.page));
     }
     // What the browsers look like may have changed: $BROWSERS and $BROWSER are read afresh next time.
@@ -2054,7 +2063,7 @@ async function runPhraseCounted(
     await recordChanges(ctx.page);
     await canvasTextHere(ctx.page);
   } catch (e) {
-    noteFailedPage(ctx.ti, e, ctx.page);
+    noteFailedPage(ctx.ti, e, ctx.page, appOfPhrase(a, ctx));
     // Its text went into no field, which would have told whether it is a secret, and every report quotes it.
     if (typesText(a) && a.value !== undefined) await maskLost(a, ctx).catch(() => undefined);
     // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
@@ -2664,7 +2673,7 @@ const pageEvaluator = (ctx: RunCtx) =>
       return ref && namedNow(ref, async () => nodeNow(await namedOnPage(ref, ctx, { wait: ONCE_MS, alone })));
     },
     outsideOf({
-      where: () => surfaceOf(ctx).where(),
+      where: () => openSurface(ctx).where(),
       browser: () => browserAt(ctx),
     }),
     (at) => evaluatorIn(at as StepAction[], ctx),
@@ -3499,6 +3508,7 @@ async function checkKept(a: StepAction): Promise<unknown> {
 /** The browser the phrases are in, and its tab. */
 function browserAt(ctx: RunCtx): InTab | undefined {
   const s = ctx.session ?? focusedBrowser(ctx.ti);
+  if (!s && placeNow(ctx.ti).unsure) throw noBrowser(ctx);
   return s && { s, tab: s.pages.includes(ctx.page) ? ctx.page : currentTab(ctx.ti, s) };
 }
 
@@ -3983,6 +3993,12 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
   throw new PbError('E_INPUT', `"${a.word}" has no way to run here`);
 }
 
+/** The same for what needs a page: where none is open, or nothing says which one it is, that is said. */
+function openSurface(ctx: RunCtx): Surface<Locator> {
+  if (!ctx.page) throw noBrowser(ctx);
+  return surfaceOf(ctx);
+}
+
 /** The page's surface for a phrase: its finding by locator, its input and its controls. */
 function surfaceOf(ctx: RunCtx): Surface<Locator> {
   return pageSurface(ctx.page, {
@@ -4042,10 +4058,8 @@ function testOf(ctx: RunCtx): TestSide {
 function kitOf(ctx: RunCtx): DoKit {
   return {
     ...testKit(ctx),
-    // A doer that reaches for the page where none is open is refused.
     get surface() {
-      if (!ctx.page) throw noBrowser(ctx);
-      return surfaceOf(ctx);
+      return openSurface(ctx);
     },
     mode: ctx.mode,
     timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
@@ -4414,7 +4428,10 @@ function passOver(sentence: string, name?: string): undefined {
 
 /** No step begins in a page that is closed. */
 function refuseClosed(page: Page | undefined): void {
-  if (page?.isClosed?.()) throw givenClosed();
+  if (!page?.isClosed?.()) return;
+  const e = givenClosed();
+  noteFailedPage(info(), e, undefined);
+  throw e;
 }
 
 /** Steps that go on by themselves from where the steps around them are, or in the page they are given. */

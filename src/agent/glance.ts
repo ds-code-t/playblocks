@@ -31,6 +31,8 @@ export interface GlanceFacts {
   now: Snapshot;
   /** The page as it was last seen; without one, nothing is told as new or gone, only as there. */
   before?: Snapshot;
+  /** The page is not the step's, which was on none. */
+  aside?: boolean;
   /** Nothing was told of the page yet, though it was read before (`before`): what shouts on it all along is told as there. */
   untold?: boolean;
   /** The page last told of, where it is another one than the page before. */
@@ -70,7 +72,7 @@ function titleOf(snap: Snapshot): string {
 
 /** The first line: where it is, which step, and what the step acted on. */
 export function headOf(
-  f: Pick<GlanceFacts, 'now' | 'before' | 'from' | 'step' | 'sentence' | 'acted'>,
+  f: Pick<GlanceFacts, 'now' | 'before' | 'from' | 'step' | 'sentence' | 'acted' | 'aside'>,
 ): string {
   const other = f.before && !sameDocument(f.before, f.now) ? f.before : f.from;
   const from = !other
@@ -79,7 +81,7 @@ export function headOf(
       ? ' (loaded again)'
       : ` (new page, from ${JSON.stringify(titleOf(other))})`;
   return [
-    `page: ${titleOf(f.now)}${from}`,
+    `${f.aside ? 'another page of the test' : 'page'}: ${titleOf(f.now)}${from}`,
     ...(f.step ? [`step ${f.step}${f.sentence ? ` ${f.sentence}` : ''}`] : []),
     ...(f.acted ? [`acted on ${f.acted.ref}${f.acted.box ? ` [${f.acted.box}]` : ''}`] : []),
   ].join(', ');

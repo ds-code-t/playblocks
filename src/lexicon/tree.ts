@@ -107,6 +107,8 @@ export interface Thing {
    * there, and read there, whatever it is held against. An empty one is where the line itself is.
    */
   elsewhere?: readonly object[];
+  /** It is looked for all over the place it is in (`in the Default Context`), also where a thing that names no place is not. */
+  everywhere?: boolean;
   /** The article as typed (kept for writing back). */
   article?: string;
   /** The words of the line that name it, kept where its `description` is asked for. */

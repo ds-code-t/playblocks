@@ -5,6 +5,8 @@
 // of their own, which stays while the one with the rows scrolls (Ant Design, Kendo), are that one's. Only a
 // list with no cells to ask is told by where its words are drawn.
 
+import { ATTR } from './model.ts';
+
 export const TABLE = 'table, [role=table], [role=grid], [role=treegrid]';
 export const ROW = 'tr, [role=row]';
 const CELL = 'td, th, [role=cell], [role=gridcell], [role=columnheader], [role=rowheader]';
@@ -27,6 +29,20 @@ export function tableOf(h: Element): Element {
 }
 
 const TITLES = 'th, [role=columnheader]';
+/** Drawn at no height: a title kept for its width alone, whose words nobody sees. */
+const flat = (e: Element): boolean => Number(e.getAttribute(ATTR.box)?.split(',')[3]) < 2;
+/**
+ * The titles of a table's columns: none of a table in one of its cells, no row's own, and none that is there
+ * only to say how wide its column is.
+ */
+const titlesIn = (table: Element): Element[] =>
+  [...table.querySelectorAll(TITLES)].filter(
+    (t) =>
+      (!table.matches(TABLE) || t.closest(TABLE) === table) &&
+      !t.matches('[scope=row], [scope=rowgroup]') &&
+      !t.closest('[aria-hidden=true]') &&
+      !flat(t),
+  );
 /** How far up from a table of titles alone the table of its rows is looked for. */
 const APART = 4;
 
@@ -88,20 +104,37 @@ function placesIn(table: Element): Map<Element, Place> {
 
 /**
  * The table with the rows of one that holds titles alone: the one other table beside it, after it, with as
- * many columns and no titles of its own; undefined for every other table.
+ * many columns and no titles of its own (one of totals alone may follow); undefined for every other table.
  */
 function rowsOf(titles: Element, placesOf: (table: Element) => Map<Element, Place>): Element | undefined {
-  const across = (table: Element) => Math.max(0, ...[...placesOf(table).values()].map((p) => p.to));
+  // A cell over several columns may say more of them than there are (a row's details).
+  const across = (table: Element) =>
+    [...placesOf(table).values()].reduce((n, p) => (p.to - p.from === 1 ? Math.max(n, p.to) : n), 0);
   const own = [...placesOf(titles).keys()];
   if (!own.length || !own.every((c) => c.matches(TITLES))) return undefined;
+  const totals = (table: Element) => [...placesOf(table).keys()].every((c) => c.closest('tfoot'));
   for (let a = parentOf(titles), up = 0; a && up < APART; a = parentOf(a), up++) {
-    const [first, rows, ...more] = beside(a);
+    const [first, rows, ...after] = beside(a);
+    const more = after.filter((t) => !totals(t));
     if (!rows) continue;
-    return first === titles && !more.length && !rows.querySelector(TITLES) && across(rows) === across(titles)
+    return first === titles && !more.length && !titlesIn(rows).length && across(rows) === across(titles)
       ? rows
       : undefined;
   }
   return undefined;
+}
+
+/**
+ * The table with the rows of the one a title stands in, where its titles stand in one of their own: asked of
+ * many titles, each table is read once.
+ */
+export function rowsApart(): (title: Element) => Element | undefined {
+  const { tableUnder } = columns(() => undefined);
+  return (title) => {
+    const table = title.closest(TABLE);
+    const rows = table && tableUnder(title);
+    return rows && rows !== table ? rows : undefined;
+  };
 }
 
 /** The tables in an element, in the order of the page, but those in a cell of another there. */
@@ -139,6 +172,11 @@ export function columns(box: (e: Element) => Drawn | undefined) {
       if (places.has(x)) return places.get(x);
     return undefined;
   };
+  const covers = (t: Place, c: Place): boolean => {
+    // A cell over two columns stands under both, one over more under the title in its middle.
+    const middle = (c.from + c.to - 1) / 2;
+    return middle >= t.from - 0.5 && middle <= t.to - 0.5;
+  };
   /** Whether it is under the title by the table's own word; unset where the table does not say. */
   const told = (title: Element, e: Element): boolean | undefined => {
     const table = title.closest(TABLE);
@@ -148,9 +186,7 @@ export function columns(box: (e: Element) => Drawn | undefined) {
     if (!t || !c || t.by !== c.by) return undefined;
     // A cell of a table in one of its cells is that table's.
     if (e.matches(CELL) && !placesOf(rows).has(e)) return false;
-    // A cell over two columns stands under both, one over more under the title in its middle.
-    const middle = (c.from + c.to - 1) / 2;
-    return (rows !== table || c.row > t.row) && middle >= t.from - 0.5 && middle <= t.to - 0.5;
+    return (rows !== table || c.row > t.row) && covers(t, c);
   };
   const drawnUnder = (title: Drawn, e: Drawn): boolean => {
     const middle = e.left + e.width / 2;
@@ -161,15 +197,28 @@ export function columns(box: (e: Element) => Drawn | undefined) {
     const [t, b] = [box(title), box(e)];
     return !!t && !!b && !title.contains(e) && !e.contains(title) && (told(title, e) ?? drawnUnder(t, b));
   };
+  /** Whether it is a cell's own title: the one right over it, and not the one of a group of columns over that. */
+  const titled = (title: Element, e: Element): boolean => {
+    if (!under(title, e)) return false;
+    const table = title.closest(TABLE);
+    const t = table && placeIn(table, title);
+    const rows = table && tableUnder(title);
+    const c = rows && placeIn(rows, e);
+    if (!t || !c) return true;
+    return !titlesIn(table).some((x) => {
+      const nearer = x.textContent?.trim() ? placeIn(table, x) : undefined;
+      return !!nearer && nearer.row > t.row && (rows !== table || nearer.row < c.row) && covers(nearer, c);
+    });
+  };
   const heads = new Map<Element, Element[]>();
   /** The titles over a table's columns: its own, and those of one of titles alone that stands over it. */
   const titlesOver = (table: Element): Element[] => {
     let titles = heads.get(table);
     if (titles) return titles;
-    titles = [...table.querySelectorAll(TITLES)];
+    titles = titlesIn(table);
     for (let a = parentOf(table), up = 0; !titles.length && table.matches(TABLE) && a && up < APART; up++) {
       const over = beside(a).find((t) => t !== table && tableUnder(t) === table);
-      if (over) titles = [...over.querySelectorAll(TITLES)];
+      if (over) titles = titlesIn(over);
       a = parentOf(a);
     }
     heads.set(table, titles);
@@ -178,5 +227,5 @@ export function columns(box: (e: Element) => Drawn | undefined) {
   /** Whether a cell stands under a column's title. */
   const headed = (cell: Element, isTitle: (e: Element) => boolean): boolean =>
     titlesOver(tableOf(cell)).some((h) => isTitle(h) && under(h, cell));
-  return { under, tableUnder, headed };
+  return { under, titled, tableUnder, headed };
 }

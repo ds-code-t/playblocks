@@ -98,20 +98,19 @@ const each = <T>(f: Focus, at: (p: Place) => T | undefined): T[] => [
   ...new Set(f.places.flatMap((p) => at(p) ?? [])),
 ];
 
-/** The tabs gone to in a browser; none in one that was not gone to. */
-const goneIn = (f: Focus, s: Session): readonly Gone[] =>
-  f.tabs.get(s) ?? (f.places.some((p) => p.browsers.includes(s)) ? [[s.first]] : []);
+/** The tabs gone to in a browser: its first in one that was not gone to. */
+const goneIn = (f: Focus, s: Session): readonly Gone[] => f.tabs.get(s) ?? [[s.first]];
 /** The tab they lead to: the latest that is open, else the browser's last. */
 const tabAt = (gone: Gone, s: Session): Page =>
   gone.findLast(openTab) ?? s.pages.at(-1) ?? gone.at(-1) ?? s.first;
 /** The tabs of a browser it may be in: one, where it can be told. */
-const tabsIn = (f: Focus, s: Session): Page[] => {
-  const gone = goneIn(f, s);
-  return [...new Set((gone.length ? gone : [[s.first]]).map((g) => tabAt(g, s)))];
-};
+const tabsIn = (f: Focus, s: Session): Page[] => [...new Set(goneIn(f, s).map((g) => tabAt(g, s)))];
 
 const sameList = <T>(a: readonly T[], b: readonly T[]): boolean =>
   a.length === b.length && a.every((x, i) => x === b[i]);
+/** The same tabs gone to, whatever has closed since. */
+const sameGone = (a: readonly Gone[], b: readonly Gone[]): boolean =>
+  a === b || (a.length === b.length && a.every((g, i) => sameList(g.filter(openTab), b[i].filter(openTab))));
 /** The same now, and whatever closes. */
 const samePlace = (a: Place, b: Place): boolean =>
   a.inApp === b.inApp &&
@@ -129,13 +128,12 @@ function after(base: Focus, from: Focus, now: Focus): Focus {
   const tabs = new Map(base.tabs);
   const left = new Set<Session>();
   for (const [s, gone] of now.tabs) {
-    if (gone === from.tabs.get(s)) continue;
+    if (sameGone(gone, goneIn(from, s))) continue;
     const was = tabsIn(from, s);
     const moved = was.length > 1 ? gone : gone.filter((g) => tabAt(g, s) !== was[0]);
     if (!moved.length) continue;
-    const stay = goneIn(base, s);
     const all = moved.length === gone.length;
-    tabs.set(s, all ? moved : once([...(stay.length ? stay : gone), ...moved], sameList));
+    tabs.set(s, all ? moved : once([...goneIn(base, s), ...moved], sameList));
     if (all) left.add(s);
   }
   // What the steps around were given they still have, where nothing here left it.
@@ -297,10 +295,14 @@ const letGo = (f: Focus, page = (_: Page) => true): Focus => ({
   ),
 });
 
+const been = new WeakSet<Page>();
+/** Whether steps have gone to a tab by their own words, or were given it. */
+export const goneTo = (tab: Page): boolean => been.has(tab);
+
 /** The same with a tab in front of its browser. */
 export function withTab(f: Focus, s: Session, tab: Page): Focus {
-  const before = f.tabs.get(s) ?? [[s.first]];
-  const gone = before.map((g) => [...g.filter((p) => p !== tab && openTab(p)), tab]);
+  been.add(tab);
+  const gone = goneIn(f, s).map((g) => [...g.filter((p) => p !== tab && openTab(p)), tab]);
   return { ...letGo(f), tabs: new Map(f.tabs).set(s, once(gone, sameList)) };
 }
 
@@ -322,9 +324,18 @@ export async function closing<T>(info: TestInfo | undefined, close: () => Promis
   return r;
 }
 
+const nowhere = new WeakSet<object>();
+/** Whether an error says that a step had no page to be on, or that nothing says which of several it is. */
+export const onNoPage = (e: unknown): boolean => nowhere.has(e as object);
+const leftNowhere = (...said: ConstructorParameters<typeof PbError>): PbError => {
+  const e = new PbError(...said);
+  nowhere.add(e);
+  return e;
+};
+
 /** A page given on purpose is where the steps go, or nowhere. */
 export const givenClosed = (): PbError =>
-  new PbError('E_STATE', 'the page this step was given is closed', {
+  leftNowhere('E_STATE', 'the page this step was given is closed', {
     possibleCause:
       'this may be because the page closed itself, or the test closed it; a step that goes on elsewhere says where (in the 1st Browser, …)',
   });
@@ -346,7 +357,7 @@ export function unsureSaid(f: Focus, all: readonly Session[], s = browserOf(f)):
     ? tabsIn(f, s).map((p) => `the ${nth(s.pages.indexOf(p) + 1)} Tab`)
     : (fronts.length > 1 ? fronts : each(f, browserAt)).map(said);
   if (places.length < 2) return undefined;
-  return new PbError(
+  return leftNowhere(
     'E_AMBIGUOUS',
     `of lines that run at once, one went elsewhere: this line could be in ${[...new Set(places)].join(' or ')}`,
     {

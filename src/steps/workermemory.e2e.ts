@@ -1,6 +1,7 @@
 // What a worker keeps of the tests it has run: nothing of their pages. A step holds the element it found
 // for the ones after it, and by the element hang its page, the page's last frame, its feed and its test. And
 // what a step loads as it is first needed is loaded from outside the tests: Node keeps where that was asked.
+// Nor of the last one that had a page, where the tests after it have none.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,11 +9,11 @@ import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
-/** Each way twice, and one test more to look back. */
-const WAYS = 14;
-const TESTS = 2 * WAYS + 1;
+/** Each way twice, and two tests with no page to look back: the runner itself may still hold the test before. */
+const WAYS = 16;
+const TESTS = 2 * WAYS;
 
-const SPEC = `import { flow, pb, test } from 'playblocks';
+const SPEC = `import { call, flow, pb, test } from 'playblocks';
 import { writeFileSync } from 'node:fs';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
@@ -48,6 +49,8 @@ const ways = [
   ['whenever the page loads, log "loaded"', 'log "x"'],
   ['save "1.5" number as "n"', 'ensure {{n}} is greater than 1'],
   ['ensure the "Shop" Heading was visible', 'ensure the title is "Shop"'],
+  [() => call({ name: 'one', protocol: 'sqlite', sql: 'SELECT 1' })],
+  ['save "s3cret-value-77" kept secret as "key", then enter {{key}} into the "Name" Textbox'],
 ];
 
 const told = { pages: [], tests: [], mb: [] };
@@ -55,15 +58,20 @@ for (let i = 0; i < ${TESTS}; i++)
   test('test ' + i, async ({ page }, info) => {
     await collected();
     told.mb.push(process.memoryUsage().heapUsed / 1e6);
-    // The runner itself may still hold the test before.
-    const alive = (refs) => refs.slice(0, -1).filter((r) => r.deref()).length;
-    if (i === ${TESTS - 1})
-      writeFileSync('kept.json', JSON.stringify({ pages: alive(told.pages), tests: alive(told.tests), mb: told.mb }));
     told.pages.push(new WeakRef(page));
     told.tests.push(new WeakRef(info));
     await page.setContent(html);
-    for (const line of ways[i % ways.length]) await pb(line, { timeout: 2000 });
+    for (const line of ways[i % ways.length]) await (typeof line === 'string' ? pb(line, { timeout: 2000 }) : line());
   });
+test('one with no page', () => {});
+test('and one that looks back', async () => {
+  // A wait of the last test that nobody waits for any more is over by then.
+  await new Promise((r) => setTimeout(r, 1500));
+  await collected();
+  const alive = (refs) => refs.flatMap((r, i) => (r.deref() ? [i] : []));
+  told.mb.push(process.memoryUsage().heapUsed / 1e6);
+  writeFileSync('kept.json', JSON.stringify({ pages: alive(told.pages), tests: alive(told.tests), mb: told.mb }));
+});
 `;
 
 test('a worker lets a page go with its test, whatever its steps held', async (t) => {
@@ -73,10 +81,11 @@ test('a worker lets a page go with its test, whatever its steps held', async (t)
     'many.spec.ts': SPEC,
   });
   const r = await runTests(dir, {}, process.env);
-  assert.equal(r.passed, TESTS, JSON.stringify(r));
+  assert.equal(r.passed, TESTS + 2, JSON.stringify(r));
   const { pages, tests, mb } = JSON.parse(readFileSync(join(dir, 'kept.json'), 'utf8'));
-  assert.equal(pages, 0, `${pages} pages of ${TESTS - 2} tests are still in memory`);
-  assert.equal(tests, 0, `${tests} of ${TESTS - 2} tests are still in memory`);
+  // By their place: each way is told by its first and its second time.
+  assert.deepEqual(pages, [], 'pages still in memory');
+  assert.deepEqual(tests, [], 'tests still in memory');
   // Once each way has run, a test leaves nothing behind.
   const grown = mb.at(-1) - mb[WAYS];
   assert.ok(grown < 8, `the worker holds ${grown.toFixed(1)} MB more after ${WAYS} tests more: ${mb}`);

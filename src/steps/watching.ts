@@ -18,6 +18,7 @@ import {
 import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
 import { diagnose, setWatchMasker, Watch, type WatchRow, type WatchStep } from '../watch/index.ts';
 import { bellListens, startBell } from './bell.ts';
+import { goneTo } from './focus.ts';
 import { failureCopyLines, failureEvidence } from './failurecopy.ts';
 import { investigationOf } from './investigate.ts';
 import { recordingLines, recordPage } from './recording.ts';
@@ -43,7 +44,7 @@ function testWatch(ti: TestInfo | undefined): Watch | undefined {
   if (!ti || off()) return undefined;
   let w = watches.get(ti);
   if (!w) {
-    w = new Watch({ file: ti.outputPath('watch.ndjson'), own: 'step', stepOf: (page) => stepOn(ti, page) });
+    w = new Watch({ file: ti.outputPath('watch.ndjson'), own: 'step', stepOf: (...at) => stepOn(ti, ...at) });
     watches.set(ti, w);
     maskedThen.set(ti, maskStamp());
   }
@@ -108,15 +109,16 @@ onStepRun(({ title, ref }) => {
 
 /**
  * The step a page's rows are of: the innermost that runs there now, a step that acts there before one that
- * will come back to it. Where none is on the page itself (a popup the step opened) it is the one that is in
- * its browser, or that opened it; where there is none either, what the page does is of no step.
+ * will come back to it, else the one that opened it. A page that another one opened (a popup, a link's new
+ * tab) is of the step on that one, until a step has gone to it. Where there is none, what the page does is of
+ * no step, whichever other tab of its browser one is in.
  */
-function stepOn(ti: TestInfo, page: Page): WatchStep | undefined {
+function stepOn(ti: TestInfo, page: Page, opener?: Page): WatchStep | undefined {
   const all = [...(running.get(ti) ?? [])].reverse().map((step) => ({ step, tabs: step.tabs() }));
+  const on = (p: Page) => all.find(({ tabs }) => tabs[0] === p) ?? all.find(({ tabs }) => tabs[1] === p);
   const found =
-    all.find(({ tabs }) => tabs[0] === page) ??
-    all.find(({ tabs }) => tabs[1] === page) ??
-    all.find(({ tabs }) => tabs[0]?.context() === page.context()) ??
+    on(page) ??
+    (opener && !goneTo(page) ? on(opener) : undefined) ??
     all.find(({ step }) => step.ref === openedIn.get(page));
   return found?.step;
 }

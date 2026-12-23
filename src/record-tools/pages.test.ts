@@ -179,6 +179,23 @@ test('a page kept after something else acted is not the page a step left', (t) =
   assert.equal(pageAfter(pages, 3), undefined);
 });
 
+test('a step that was on no page left none, and no words, whatever is kept of the failure', (t) => {
+  const { pages } = project(t, [
+    step(1, 0, 100),
+    kept(10, 1, 'empty'),
+    { t: 90, k: 'frame', st: 1, page: 'saved' },
+    step(2, 200, 100),
+    { t: 210, k: 'delta', st: 2, d: { changes: [{ t: 220, kind: 'text', text: 'later' }] } },
+    { t: 400, k: 'frame', st: 2, page: 'another', d: { aside: 'the page this step was given is closed' } },
+  ]);
+  assert.equal(pageAfter(pages, 2), undefined);
+  assert.equal(pageBefore(pages, 2), undefined);
+  assert.deepEqual(appearedAfter(pages, 2), []);
+  assert.match(words(pages.aside)!, /"another"/);
+  assert.equal(pages.aside!.why, 'the page this step was given is closed');
+  assert.match(words(pageAfter(pages, 1))!, /"saved"/, 'nor is it the page of the step before');
+});
+
 test('a step in another tab left the page of that tab, whichever was kept next', (t) => {
   const phrase = (t0: number, st: number, p: number, tab: string) => ({
     t: t0,

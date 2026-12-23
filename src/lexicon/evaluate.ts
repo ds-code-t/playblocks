@@ -62,11 +62,19 @@ export interface Adapter<N> {
   /**
    * `how` is a comparison word for the name (`whose name contains "Case"`: contain, start with, end
    * with, match); with none, the name is matched the way the text in front of a type is. `so` is asked
-   * of each before the innermost of those one in another is taken (`nests`).
+   * of each before the innermost of those one in another is taken (`nests`). `by` is the thing asked for,
+   * whose own words may say where it is looked for; with none, everything there is asked.
    */
   find(
     type: string | undefined,
-    opts: { name?: Value; within?: N; how?: string; query?: string; so?: (n: N) => Promise<boolean> },
+    opts: {
+      name?: Value;
+      within?: N;
+      how?: string;
+      query?: string;
+      so?: (n: N) => Promise<boolean>;
+      by?: Thing;
+    },
   ): Promise<N[]>;
   /**
    * Whether elements of the type stand one in another and only the innermost is meant (the Text `Total 40`
@@ -966,6 +974,7 @@ export class Evaluator<N> {
       const find = async (so?: (n: N) => Promise<boolean>): Promise<N[]> => {
         const of = (type: string | undefined): Promise<N[]> =>
           this.a.find(type, {
+            by: th,
             ...(name ? { name } : {}),
             ...(how ? { how } : {}),
             ...(th.query ? { query: th.query } : {}),
@@ -1751,6 +1760,34 @@ export class Evaluator<N> {
   }
 
   /**
+   * What an action takes of several things, each as it says itself (`no "A" Button and 2 "B" Buttons`): all
+   * of them, or, joined by `or`, the first there is. One that is not there yet leaves none, to be waited for.
+   */
+  private async ofSeveral(o: ValueList, scope?: N, asked = false): ReturnType<Evaluator<N>['targets']> {
+    const how = quantityOf(o.how?.word ?? (o.by === 'or' ? 'any' : 'every'));
+    if (!how || (how.word !== 'every' && how.word !== 'any'))
+      throw new PbError('E_INPUT', `"${o.how!.word} of (…)" goes with a check, not with an action`, {
+        possibleCause:
+          'this may be because it says how many of them a check holds for; an action names what it acts on, all of them (and) or the first there is (or)',
+      });
+    const items: Item<N>[] = [];
+    let idle: 'no' | 'empty' | undefined;
+    let late = false;
+    for (const x of o.items) {
+      const got = await this.targets(x, scope, asked).catch((e) => {
+        if (how.word === 'every' || (e as PbError).code !== 'E_NOT_FOUND') throw e;
+        return { items: [], noAction: undefined };
+      });
+      if (how.word === 'any' && got.items.length) return got;
+      items.push(...got.items);
+      if (got.noAction) idle ??= got.noAction;
+      else late ||= !got.items.length;
+    }
+    if (late) return { items: [] };
+    return items.length || !idle ? { items } : { items, noAction: idle };
+  }
+
+  /**
    * What an action acts on: every and any act on each member; on an empty set every
    * fails (the setting), any does nothing; no acts on nothing (the "no action" label). `asked`: as for `set`.
    */
@@ -1761,6 +1798,7 @@ export class Evaluator<N> {
   ): Promise<{ items: Item<N>[]; noAction?: 'no' | 'empty' }> {
     const o = await this.thingOf(given);
     this.noNothing(o);
+    if (o.kind === 'list') return this.ofSeveral(o, scope, asked);
     const quant = isNoun(o) ? o.quant : undefined;
     const own = quant ? this.quantifier(quant, o.kind === 'thing' ? o.type : undefined) : undefined;
     if (own?.act) {

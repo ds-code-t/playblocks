@@ -66,7 +66,7 @@ import {
 } from './trend.ts';
 import { matcherOf } from '../search-core/index.ts';
 import { runsOwn } from './owncost.ts';
-import { inTabOf, looksAtFailure, newOnPage, pageAfter, pagesOf } from './pages.ts';
+import { failureOf, inTabOf, looksAtFailure, newOnPage, pageAfter, pagesOf } from './pages.ts';
 import { categoryTokens, entryInCategory, stepIndexes } from './sentence.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
@@ -267,7 +267,7 @@ export const logFind = defineOp({
       }
       if ((!i.kind || i.kind === 'snap') && !i.src && !i.level && i.step === undefined && !tokens) {
         // A composite snapshot is one entry: the structure and its picture, by one pointer.
-        const comp = await failureComposite(dirOf(results, r), ptrOf(r));
+        const comp = await failureComposite(results, r);
         if (comp && (!m || m(comp.text))) lines.push(`${ptrOf(r)} ${comp.snap} ${comp.head.slice(0, 160)}`);
       }
     }
@@ -950,8 +950,9 @@ function picOf(results: string, ref: string, cwd: string): string {
  * as a file to open under `.playblocks/screens` (a record is never changed).
  */
 function failurePicture(results: string, r: RunRecord, cwd: string): string {
-  const kept = join(dirOf(results, r), 'diagnosis', 'snapshot.json');
-  const held = existsSync(kept)
+  const { file: kept, picture } = failureOf(results, pagesOf(results, r)) ?? {};
+  if (picture) return picOf(results, picture, cwd);
+  const held = kept?.endsWith('.json')
     ? /^data:image\/(png|jpeg);base64,(.+)$/s.exec(
         (JSON.parse(readFileSync(kept, 'utf8')) as { screenshot?: string }).screenshot ?? '',
       )
@@ -1627,11 +1628,12 @@ export const logOps = [
  * outline to search. Undefined when there is none or it does not read.
  */
 export async function failureComposite(
-  dir: string,
-  ptr: string,
-): Promise<{ snap: string; picture: boolean; head: string; text: string } | undefined> {
-  const snapFile = join(dir, 'diagnosis', 'snapshot.json');
-  if (!existsSync(snapFile)) return undefined;
+  results: string,
+  r: RunRecord,
+): Promise<{ snap: string; picture: boolean; aside?: true; head: string; text: string } | undefined> {
+  const ptr = ptrOf(r);
+  const { file: snapFile, picture, aside } = failureOf(results, pagesOf(results, r)) ?? {};
+  if (!snapFile) return undefined;
   try {
     const { loadSnapshot, outline } = await import('../snapshot/index.ts');
     const kept = loadSnapshot(snapFile);
@@ -1639,7 +1641,8 @@ export async function failureComposite(
     const head = seen.split('\n').find((l) => l && !l.startsWith('#')) ?? 'nothing a person sees';
     return {
       snap: `snap:${ptr}.failure`,
-      picture: !!kept.file.screenshot,
+      picture: !!(picture ?? kept.file.screenshot),
+      ...(aside ? { aside } : {}),
       head,
       text: outline(kept, { mode: 'full' }),
     };

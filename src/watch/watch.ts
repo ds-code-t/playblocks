@@ -71,8 +71,8 @@ export interface WatchStep {
 }
 
 interface WatchOptions {
-  /** The step a page's rows are of now: the one that runs there. None (the default) where none does. */
-  stepOf?: (page: Page) => WatchStep | undefined;
+  /** The step a page's rows are of now: the one that runs there, `opener` being the page that opened it. None (the default) where none does. */
+  stepOf?: (page: Page, opener?: Page) => WatchStep | undefined;
   /** Rows kept in memory (default 5000). */
   ring?: number;
   /** Spill every row to this NDJSON file (rotated once at maxKb). */
@@ -363,6 +363,10 @@ export class Watch {
   #pages = new WeakSet<Page>();
   /** The page each row comes from. */
   #from = new WeakMap<WatchRow, Page>();
+  /** The page that opened each of its popups. */
+  #openers = new WeakMap<Page, Page>();
+  /** How many requests all its pages have sent: a request's number is its own among them all. */
+  #requests = 0;
   #bodies = new Map<string, NetBody & { pending?: Promise<void> }>();
   #bodyDir?: string;
   #bodyCap: number;
@@ -379,7 +383,7 @@ export class Watch {
     this.#bodyCap = o.bodyCap && o.bodyCap > 0 ? o.bodyCap : BODY_CAP;
     this.#bodyCapLight = this.#bodyCap;
     this.#own = o.own ?? 'agent';
-    this.#stepOf = o.stepOf ?? (() => undefined);
+    this.#stepOf = (page) => o.stepOf?.(page, this.#openers.get(page));
     if (this.#file) mkdirSync(dirname(this.#file), { recursive: true });
     if (this.#bodyDir) mkdirSync(this.#bodyDir, { recursive: true });
   }
@@ -567,7 +571,6 @@ export class Watch {
     if (this.#pages.has(page)) return;
     this.#pages.add(page);
     const req = new WeakMap<Request, { id: number; t0: number; step?: WatchStep }>();
-    let ids = 0;
     const push = (r: WatchInput) => this.push(r, this.#stepOf(page), page);
     const pushNet = (r: Request, row: WatchInput) => {
       const sent = req.get(r);
@@ -618,7 +621,7 @@ export class Watch {
     });
     page.on('request', (r) => {
       const hit = new Set<string>();
-      const id = ++ids;
+      const id = ++this.#requests;
       const from = r.redirectedFrom();
       req.set(r, { id, t0: Date.now(), step: from ? req.get(from)?.step : this.#stepOf(page) });
       pushNet(r, {
@@ -750,6 +753,7 @@ export class Watch {
     );
     page.on('popup', (p) => {
       push({ kind: 'popup', sub: 'opened', url: p.url() });
+      this.#openers.set(p, page);
       void this.attach(p, o);
     });
     page.on('framenavigated', (f) => {

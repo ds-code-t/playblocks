@@ -202,6 +202,12 @@ export async function typed<T>(text: string, type: (typing?: Typing) => Promise<
   }
 }
 
+/** What a test typed into its pages ends with it: its values, and with them the test and its pages, are let go. */
+export function forgetTyped(owner: object): void {
+  for (const f of followed.values()) if (f.owner === owner) followed.delete(f.value);
+  for (const m of typedSecrets.values()) if (m.owner === owner) typedSecrets.delete(m.value);
+}
+
 /** Whether a page may tell of a secret now: one is typed into it, or it has not answered yet. */
 export function secretTyped(): boolean {
   for (const t of typing) if (t.until < Date.now()) typing.delete(t);

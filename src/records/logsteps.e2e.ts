@@ -15,7 +15,9 @@ import { type Entry, type RunRecord, readLog } from './index.ts';
 
 /** A page whose button says so in the console, and asks for something that takes a while. */
 const shop = (who: string) =>
-  `<!doctype html><title>${who}</title><h1>${who}</h1><button onclick="console.log('${who} added'); fetch('/${who}/sent')">Add</button>`;
+  who === 'pop'
+    ? `<!doctype html><title>pop</title><script>setInterval(() => console.log('pop ticks'), 100)</script>`
+    : `<!doctype html><title>${who}</title><h1>${who}</h1><button onclick="console.log('${who} added'); fetch('/${who}/sent')">Add</button>`;
 
 const SPEC = `import { afterTest, entity, expect, flow, pb, step, test } from 'playblocks';
 
@@ -111,6 +113,27 @@ test('two browsers at once', async ({ page }) => {
   await pb('open a new Browser as "Alice"');
   await pb('navigate to "' + at('alice') + '", then switch to the 1st Browser');
   await Promise.all([pb('run "Own"'), pb('run "Of Alice"')]);
+});
+test('two tabs of one browser', async ({ page, context }) => {
+  await page.goto(at('own'));
+  await page.evaluate(() => void setInterval(() => console.log('own ticks'), 60));
+  const other = await context.newPage();
+  await other.goto(at('alice'));
+  await pb('switch to the 2nd Tab');
+  for (let i = 0; i < 3; i++) await add();
+  await pb('wait for 1 second');
+  await pb('switch to the 1st Tab');
+  await pb('wait for 1 second');
+});
+test('a popup', async ({ page }) => {
+  await page.goto(at('own'));
+  await page.evaluate(() => document.querySelector('button').addEventListener('click', () => open('/pop')));
+  await add();
+  await pb('wait for 1 second');
+  await pb('switch to the 2nd Tab');
+  await pb('switch to the 1st Tab');
+  await pb('ensure the "own" Heading is visible');
+  await pb('wait for 2 seconds');
 });
 test('fails softly', async () => {
   await pb('verify the "Nope" Heading is visible', { timeout: 300 });
@@ -282,6 +305,29 @@ test('what a run logs stands under the step that did it, and the run failed at t
       [1, 2, 3].flatMap(() => asked(who, line)).sort(),
     );
   assert.equal(both.length, 2 + 2 * 9, both.join('\n'));
+  // Another tab of the browser is not the step's page; one that its page opened is, until a step has gone to it.
+  const ticksUnder = (of: string, who: string) => {
+    const { entries } = run(of);
+    const title = (st?: number) => entries.find((e) => e.k === 'step' && e.st === st)?.msg ?? '-';
+    return [
+      ...new Set(
+        entries.flatMap((e) => (e.k === 'console' && e.msg.includes(`${who} ticks`) ? title(e.st) : [])),
+      ),
+    ];
+  };
+  const tabs = ticksUnder('two tabs of one browser', 'own');
+  assert.deepEqual(
+    tabs.filter((l) => !/^(-|switch to the (1st|2nd) Tab|wait for 1 second)$/.test(l)),
+    [],
+  );
+  assert.ok(tabs.includes('-') && tabs.includes('wait for 1 second'), tabs.join('\n'));
+  const waited = run('two tabs of one browser').entries.filter((e) => e.k === 'step' && /^wait/.test(e.msg));
+  assert.ok(
+    !run('two tabs of one browser').entries.some((e) => /own ticks/.test(e.msg) && e.st === waited[0]?.st),
+  );
+  const popup = ticksUnder('a popup', 'pop');
+  assert.ok(popup.includes('wait for 1 second'), popup.join('\n'));
+  assert.ok(popup.includes('-') && !popup.includes('wait for 2 seconds'), popup.join('\n'));
   // Each error of a step's says where the test calls it, in Playwright's own reports too.
   const calls = (words: string) =>
     SPEC.split('\n').flatMap((l, i) => (l.includes(words) ? [`steps.spec.ts:${i + 1}`] : []));

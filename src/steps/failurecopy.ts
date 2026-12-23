@@ -65,8 +65,9 @@ export function failureEvidence(ti: TestInfo): { evidence: Evidence[]; files: st
   return found.get(ti) ?? { evidence: [], files: [] };
 }
 
-/** The name of the picture of the page at a test's failure. */
-const FAILED_PICTURE = 'failed: the page at the failure';
+/** What the page kept of a failure is called: the failing step's, or, where that was on none, another one. */
+const AT_FAILURE = 'the page at the failure';
+const ASIDE = 'a page the step was not on, at the failure';
 
 /** Whether a failure is explained (timeline.failureDiagnosis). */
 function diagnosisOn(v: unknown): boolean {
@@ -153,26 +154,30 @@ function keepFailureFrame(
   ti: TestInfo,
   { page, file, drawing, masked, when }: FailureRead,
   name: string,
-  { snap, told }: { snap?: Snapshot; told?: (id: string) => void } = {},
+  { snap, told, aside }: { snap?: Snapshot; told?: (id: string) => void; aside?: string } = {},
 ): void {
   if (drawing instanceof Error) throw drawing;
   const words = () => pageWords(snap ?? new Snapshot(file));
-  const note = { name, tab: tabKey(ti, page) };
+  const note = { name, tab: tabKey(ti, page), ...(aside ? { aside } : {}) };
   keepFrame(ti, { file: () => file, drawn: drawing, words, masked }, note, { when, told });
 }
 
 /**
  * At the end of a failed test: the frame and the composite of the page its failure was on, as it was
- * read then (`held`), else as it is now. Never throws.
+ * read then (`held`), else as it is now. Where the failing step was on no page, `aside` says why, and all
+ * that is kept says that the page is another one. Never throws.
  */
 export async function keepFailureCopy(
   ti: TestInfo,
   page: Page | undefined,
-  held?: FailureRead,
+  { held, aside }: { held?: FailureRead; aside?: string } = {},
 ): Promise<void> {
   if (ti.status === ti.expectedStatus || (!held && (!page || page.isClosed?.()))) return;
   if (!diagnosisOn(timelineOf(currentSettings(getTestScope(ti))).failureDiagnosis)) return;
-  const out: string[] = [];
+  const name = aside ? ASIDE : AT_FAILURE;
+  const out: string[] = aside
+    ? [`- The step was on no page (${aside}): what follows is of another page the test had open`]
+    : [];
   const kept = { evidence: [] as Evidence[], files: [] as string[] };
   found.set(ti, kept);
   const dir = ti.outputPath('diagnosis');
@@ -204,8 +209,9 @@ export async function keepFailureCopy(
       const { assets } = at.drawing;
       drawn = drawFrame(keptFrame(at.file, at.drawing, at.masked), (n) => assets.get(n));
       const line = out.push('- No frame of the page: it could not be written') - 1;
-      keepFailureFrame(ti, at, 'the page at the failure', {
+      keepFailureFrame(ti, at, name, {
         snap,
+        aside,
         told: (id) => {
           out[line] =
             `- The page at the failure, kept as frame ${id} of the run record (its tree, style sheets and pictures; no scripts): \`playblocks frames.page --launch <launch> --frame ${id}\` draws it`;
@@ -248,7 +254,7 @@ export async function keepFailureCopy(
     // Its picture, one of the run's pictures.
     if (png) {
       const { attachPicture } = await later(() => import('./run.ts'));
-      await attachPicture(FAILED_PICTURE, png, at, { ti, when: at.when }).catch(() => undefined);
+      await attachPicture(`failed: ${name}`, png, at, { ti, when: at.when }).catch(() => undefined);
     }
     out.push(
       '- Its picture with every element to click, at the failure: the flip book of this run (`playblocks dashboard`, the run, "at the failure"; or Runs in the Workbench)',
@@ -260,7 +266,7 @@ export async function keepFailureCopy(
     const named = [...new Set(msg.match(/\b(?:[fw]\d+)?n\d+\b/g) ?? [])].filter((r) => snap.byRef.has(r));
     // The failing step's own element, when the message names no node: its description, looked up
     // in the composite (full mode: hidden ones too).
-    const own = failedTarget.get(ti);
+    const own = aside ? undefined : failedTarget.get(ti);
     if (!named.length && own)
       try {
         const hit = query(snap, own, { mode: 'full' })[0];

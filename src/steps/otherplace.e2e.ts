@@ -243,6 +243,38 @@ test('each side of a check is told from where the line is, whichever says its pl
   expect(await first()).toBe('Ada');
 });
 
+test('under a colon the Default Context is the row it led into, for a value as for a thing', async ({ page, context }) => {
+  await open(page, context);
+  const wrong: string[] = [];
+  for (const [row, name] of [
+    ['in the 2nd Row:', 'Bo'],
+    ['for the 2nd Row:', 'Bo'],
+    ['in the 2nd Row in the "Alice" Browser:', 'Lee'],
+    ['in the 2nd Row in the "Orders" App:', 'Milk'],
+  ])
+    await pb(row!, async () => {
+      for (const line of [
+        \`ensure the 1st Cell text in the Default Context equals "\${name}"\`,
+        \`in the Default Context, ensure the 1st Cell text equals "\${name}"\`,
+        'ensure the 1st Cell text equals the 1st Cell text in the Default Context',
+        'ensure the 1st Cell in the Default Context is visible',
+        'in the 1st Cell, ensure the 2nd Cell text in the Default Context does not equal "nothing"',
+      ]) {
+        const got = await fails(line);
+        if (got !== 'holds') wrong.push(\`\${row} \${line}: \${got}\`);
+      }
+      for (const line of [
+        'ensure the 1st Cell text does not equal the 1st Cell text in the Default Context',
+        'ensure the 1st Cell text does not contain the 1st Cell text in the Default Context',
+        'ensure no Cell in the Default Context exists',
+      ])
+        if ((await fails(line)) === 'holds') wrong.push(\`\${row} \${line}: it holds\`);
+      const saved = await gives('save the 1st Cell text in the Default Context as "v"');
+      if (saved !== name) wrong.push(\`\${row} saves \${saved}\`);
+    });
+  expect(wrong).toEqual([]);
+});
+
 test('what else is said of a thing goes before the browser it is in', async ({ page, context }) => {
   await open(page, context);
   expect(await gives('save the 1st Cell in the 2nd Row in the "Alice" Browser as "v"')).toBe('Lee');
@@ -384,7 +416,7 @@ test('a line reaches another browser, tab or app from wherever it says so, and o
   // The app is a recorded window (a tree of UI Automation), so this runs on every machine.
   const window = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
   const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_UIA_FIXTURE: window });
-  assert.deepEqual([s.passed, s.failed, s.flaky], [17, 0, 0], JSON.stringify(s.failures, null, 1));
+  assert.deepEqual([s.passed, s.failed, s.flaky], [18, 0, 0], JSON.stringify(s.failures, null, 1));
   // Each step after a `verify` that failed softly ran.
   assert.equal(readFileSync(join(dir, 'went-on.txt'), 'utf8').trim().split('\n').length, 6);
   const logs = readdirSync(join(dir, 'playblocks-results'), { recursive: true, encoding: 'utf8' })

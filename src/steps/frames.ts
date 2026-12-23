@@ -246,6 +246,8 @@ interface FrameNote {
   check?: string;
   /** The tab it is of (`tabKey`), or the app. */
   tab?: string;
+  /** Kept of the failure of a step that was on no page: why it was on none. */
+  aside?: string;
 }
 
 /** A page as it is stored: its bytes, which may be its changes against the one kept before it. */

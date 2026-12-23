@@ -2,6 +2,7 @@
 // whole page, an element held), or, where nothing says, in the page's Main Area. The finder asks it
 // for a step, the naming engine for the name it writes.
 import { type Description, getCategory, typeTags } from '../element-types/index.ts';
+import { placesThing, type Thing } from '../lexicon/index.ts';
 import { type Node, parseQuery } from '../select/index.ts';
 import { opensOf, type Query, query, type Snapshot, type SNode, thingQuery } from '../snapshot/index.ts';
 import { profilesOn } from './packs.ts';
@@ -50,6 +51,17 @@ export const inHeld = (t: Description): boolean => t.context.some((c) => c.rel =
 export const inWholePage = (t: Description): boolean =>
   t.context.some((c) => c.rel === 'in' && typeTags(c.target.category).includes('context'));
 
+/** A type that looks anywhere (Loading, dialogs, pop-ups): no context narrows it. */
+export const looksAnywhere = (t: Pick<Description, 'category'>): boolean =>
+  !!t.category && getCategory(t.category)?.where === 'anywhere';
+
+/** Whether it is looked for all over the place by itself: a type that looks anywhere, the Main Area, the whole page, or its line says so. */
+const byItself = (t: Pick<Description, 'category' | 'everywhere'>): boolean =>
+  !!t.everywhere ||
+  looksAnywhere(t) ||
+  /^main area$/i.test(t.category ?? '') ||
+  typeTags(t.category).includes('context');
+
 /**
  * Whether a thing says itself where it is looked for: a type that looks anywhere, the Main Area, the whole
  * page, an element held; or what it is placed by says so (`above the "Save" Button in the Default Context`).
@@ -57,11 +69,19 @@ export const inWholePage = (t: Description): boolean =>
 export const saysWhere = (t: Description): boolean =>
   !!t.held ||
   inHeld(t) ||
-  looksAnywhere(t) ||
-  /^main area$/i.test(t.category ?? '') ||
-  typeTags(t.category).includes('context') ||
+  byItself(t) ||
   t.context.some((c) => c.rel !== 'contains' && (c.rel === 'in' || !c.target.held) && saysWhere(c.target));
 
-/** A type that looks anywhere (Loading, dialogs, pop-ups): no context narrows it. */
-export const looksAnywhere = (t: Description): boolean =>
-  !!t.category && getCategory(t.category)?.where === 'anywhere';
+/** The same of a thing as the evaluator has it, which asks the finder for its type and its name alone. */
+export const thingSaysWhere = (t: Thing): boolean =>
+  byItself({ category: t.type, everywhere: t.everywhere }) ||
+  t.filters.some(
+    (f) =>
+      f.kind === 'couple' &&
+      !f.not &&
+      placesThing(f.word, true) &&
+      (f.object.kind === 'list' ? f.object.items : [f.object, ...(f.and ? [f.and] : [])]).some((o) =>
+        // What is no thing by now was found before: what a name keeps, `it`.
+        o.kind === 'thing' ? thingSaysWhere(o) : f.word === 'in',
+      ),
+  );

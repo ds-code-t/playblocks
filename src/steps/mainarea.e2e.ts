@@ -39,6 +39,16 @@ const IN_MAIN: [string, string | RegExp][] = [
   ['in the "Note" Dialog, click the "Delete" Button in the 2nd Row', 'd2'],
   ['click the "Publish" Button in the Default Context', 'publish'],
   ['click the 1st "Delete" Button in the 2nd Row in the Default Context', 'o2'],
+  // A value is read off the thing a step on it would find.
+  ['ensure the 1st Cell text equals "a1"', ''],
+  ['ensure the 1st Cell text in the Default Context equals "o1"', ''],
+  ['ensure the 1st Cell text in the 2nd Row in the Default Context equals "o2"', ''],
+  ['ensure the 1st Cell text in the 2nd Row in the "Note" Dialog equals "d2"', ''],
+  ['in the 2nd Row, ensure the 1st Cell text in the Default Context equals "o1"', ''],
+  [
+    `ensure the "Publish" Button in the Default Context is any of (the "Go" Button and the "Publish" Button in the Default Context)`,
+    '',
+  ],
 ];
 const IN_ANY: [string, string | RegExp][] = [
   ['in the 2nd Table, click the "Delete" Button in the 2nd Row', 'a2'],

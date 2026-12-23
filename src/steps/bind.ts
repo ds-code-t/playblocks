@@ -919,15 +919,18 @@ function orderedCount(det: N, c: BindCtx): NonNullable<Thing['count']> & { n: nu
 /** A thing with what is said after it: where it is, when that is another Browser, Tab or App, and its filters. */
 function described(t: Thing, r: N, c: BindCtx, type?: string): Thing {
   const said = many(r.filters);
-  const away = said.filter((f): f is N => !!c.leads && isNode(f) && !!placeIn(f));
+  const inStart = (f: Reading): boolean =>
+    isNode(f) && typeOf(placeIn(f)?.obj as Reading | undefined) === START;
+  const away = said.filter((f): f is N => isNode(f) && (inStart(f) || (!!c.leads && !!placeIn(f))));
   if (away.length > 1 || (away.length && r.join === 'or' && said.length > 1))
     throw cannot(r, c.line, 'a thing is in one Browser, Tab or App');
-  const place = away.length ? placeIn(take(away[0]))! : undefined;
-  if (place) t.elsewhere = leadsOf(place, c);
   // The Default Context also says that the thing is looked for all over the place it leads to.
-  const filters = said
-    .filter((f) => f !== away[0] || typeOf(place!.obj as Reading) === START)
-    .flatMap((f) => filterOf(f, c));
+  if (away.length && inStart(away[0])) t.everywhere = true;
+  if (away.length) {
+    const place = placeIn(take(away[0]))!;
+    if (c.leads) t.elsewhere = leadsOf(place, c);
+  }
+  const filters = said.filter((f) => f !== away[0]).flatMap((f) => filterOf(f, c));
   saidOfThing(type, filters);
   t.filters = [
     ...t.filters,
@@ -1283,6 +1286,7 @@ export function describeThing(o: Operand): Description | undefined {
     states: [],
     context: [],
     ...(o.elsewhere ? { elsewhere: o.elsewhere } : {}),
+    ...(o.everywhere ? { everywhere: true } : {}),
   };
   // A Group is the runner's group level (0: the group itself; the Parent of it: 1).
   if (o.type === 'Group' && !o.name) {
@@ -1416,9 +1420,14 @@ function descriptionList(o: Operand): StepAction['target'] | undefined {
   } as StepAction['target'];
 }
 
+/** Whether a thing says how many of it there are (`2 "A" Buttons`), or that it is none (`no "A" Button`). */
+const saysHowMany = (o: Operand): boolean => o.kind === 'thing' && (!!o.count || o.quant === 'no');
+
 /** An element slot: the runner's description where one says it all, the evaluator's query otherwise. */
 function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'noAction'> {
   if (o.kind === 'it') return { target: { it: true } };
+  // How many of each there are, or that there is none, the evaluator says, as of one alone.
+  if (o.kind === 'list' && o.items.some(saysHowMany)) return { target: { it: true }, lex: { query: o } };
   const listed = descriptionList(o);
   if (listed) return { target: listed };
   // A stored thing acted on (`click {{b}}`): what the reference holds.
@@ -2282,9 +2291,6 @@ function waitFor(r: Reading, v: VerbInput): Unworded {
   // `no "Saving" Toast`: until none shows.
   if (o.kind === 'thing' && o.quant === 'no')
     return { ...element({ ...o, quant: undefined, article: 'the' }), gone: true };
-  // `no "Saving" Toast and 3 Rows`: how many there are to be of each, the evaluator counts, as of one alone.
-  if (o.kind === 'list' && o.items.some((x) => x.kind === 'thing' && (x.count || x.quant === 'no')))
-    return { target: { it: true }, lex: { query: o } };
   return element(o);
 }
 

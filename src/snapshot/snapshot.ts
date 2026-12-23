@@ -2,6 +2,7 @@
 // sections, labels, colors). Same input, same output.
 import type * as Linkedom from 'linkedom';
 import { lazyModule, PbError } from '../registry/index.ts';
+import { rowsApart, TABLE } from './columns.ts';
 import { drawnDate } from './drawndate.ts';
 import { drawnList, pressedThrough } from './drawnlist.ts';
 import { faceOf } from './faces.ts';
@@ -289,6 +290,9 @@ export function scrollDelta(
   const middle = p + size / 2 - (cp + csize / 2);
   return Math.round(size < csize ? Math.min(max, Math.max(min, middle)) : d);
 }
+
+/** As wide as a scrollbar is at most: how far a head and its rows may stand apart at the end of their way. */
+const SCROLLBAR = 20;
 
 /** What a person scrolls: the page, a list, a frame's window, with how far it goes each way. */
 interface Scroller extends Range {
@@ -755,6 +759,35 @@ export class Snapshot {
     return undefined;
   }
 
+  /** The table with the rows of each head that stands in a table of its own. */
+  readonly #rowsOf = rowsApart();
+  readonly #along = new Map<Element, (Range & { target: string }) | undefined>();
+
+  /**
+   * How far a head that stands in a table of its own goes sideways in the box that cuts it off, which no
+   * person scrolls: the page moves it along with the box its rows scroll in. Only where it stands over them.
+   */
+  #movedAlong(n: SNode, box: SNode): (Range & { target: string }) | undefined {
+    const head = n.el.closest(TABLE);
+    if (!head || !box.el.contains(head)) return undefined;
+    if (!this.#along.has(head)) this.#along.set(head, this.#rowsBox(head, box));
+    return this.#along.get(head);
+  }
+
+  #rowsBox(head: Element, box: SNode): (Range & { target: string }) | undefined {
+    const rows = this.#rowsOf(head);
+    const [over, under] = [head, rows].map((e) => e && this.byEl.get(e)?.box);
+    if (!rows || !over || !under || Math.abs(over.x - under.x) > SCROLLBAR) return undefined;
+    for (let e = rows.parentElement; e && !e.contains(box.el); e = e.parentElement) {
+      const how = e.getAttribute(ATTR.overflow);
+      const at = this.byEl.get(e);
+      if (!how || !at || holdsStill(how)) continue;
+      const { min, max } = rangeOf(numbers(e.getAttribute(ATTR.scroll)), how);
+      return { target: at.ref, min: { x: min.x, y: 0 }, max: { x: max.x, y: 0 } };
+    }
+    return undefined;
+  }
+
   #level(n: SNode, at: Within): void {
     const el = n.el;
     if (NEVER_SHOWN.has(n.tag) || at.never) {
@@ -839,7 +872,8 @@ export class Snapshot {
         (part.h < least && part.h < cur.h / 2) || (part.w < least && part.w < cur.w / 2);
       for (let c = at.cuts; c; c = c.out) {
         const a = c.node as SNode & { box: Box };
-        const still = holdsStill(c.how);
+        const along = holdsStill(c.how) ? this.#movedAlong(n, a) : undefined;
+        const still = holdsStill(c.how) && !along;
         const part = intersect(cur, a.box);
         const stays = fixed && c.frame;
         if (c.frame) fixed = c.fixed;
@@ -855,15 +889,15 @@ export class Snapshot {
           hide(`outside the clipping box ${a.ref}`);
           return;
         }
-        const { min, max } = rangeOf(numbers(c.scroll), c.how);
+        const { min, max } = along ?? rangeOf(numbers(c.scroll), c.how);
         const dx = scrollDelta(cur, a.box, 'x', min.x, max.x);
         const dy = scrollDelta(cur, a.box, 'y', min.y, max.y);
         if (dx === undefined || dy === undefined) {
           if (part) continue;
-          hide(`out of reach in ${a.ref}`);
+          hide(along ? `outside the clipping box ${a.ref}` : `out of reach in ${a.ref}`);
           return;
         }
-        if (dx || dy) reveal.unshift({ action: 'scroll', target: a.ref, dx, dy });
+        if (dx || dy) reveal.unshift({ action: 'scroll', target: along?.target ?? a.ref, dx, dy });
         cur = { ...cur, x: cur.x - dx, y: cur.y - dy };
       }
       // A window of its own the app owns is placed by Windows on the screen: what is inside it is

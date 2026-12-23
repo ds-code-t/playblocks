@@ -8,6 +8,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { own } from '../own/index.ts';
 import { saidBy } from '../records/index.ts';
 import type { FailureRead } from './failurecopy.ts';
+import { onNoPage } from './focus.ts';
 import { answered, outcome } from './outcome.ts';
 import { tabLeft } from './session.ts';
 import { later } from '../registry/index.ts';
@@ -15,7 +16,10 @@ import { later } from '../registry/index.ts';
 interface Failed {
   /** What was thrown, asked for its message at the end: causes are added and secrets masked on its way out. */
   error: { message: string; stack?: string };
-  page: Page;
+  /** None where the step was on no page: the one it was given had closed, nothing said which it was on, or it was in an app. */
+  page?: Page;
+  /** Why it was on none, as the error said it then, or the app it was in. */
+  nowhere?: string;
   /** When, as the rows of its page's watch say it. */
   at: string;
   /** The page as it was read then. */
@@ -25,14 +29,31 @@ const failures = new WeakMap<TestInfo, Failed[]>();
 /** A loop that tries again and again fails as often: only the latest are asked for. */
 const KEPT = 50;
 
-/** Something failed on this page; the first to say so for an error is the nearest to it. */
-export function noteFailedPage(ti: TestInfo | undefined, error: unknown, page: Page | undefined): void {
-  if (!ti || !page || typeof (error as Failed['error'] | undefined)?.message !== 'string') return;
+const firstLine = (s: string): string => s.replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0];
+
+/** Something failed on this page, or in an app over it; the first to say so for an error is the nearest to it. */
+export function noteFailedPage(
+  ti: TestInfo | undefined,
+  error: unknown,
+  on: Page | undefined,
+  app?: string,
+): void {
+  const says = (error as Failed['error'] | undefined)?.message;
+  if (!ti || typeof says !== 'string') return;
+  const nowhere = app ? `it was in the "${app}" App` : onNoPage(error) ? firstLine(says) : undefined;
+  if (!nowhere && !on) return;
   const was = failures.get(ti) ?? [];
   if (was.some((f) => f.error === error)) return;
   failures.set(
     ti,
-    [...was, { error: error as Failed['error'], page, at: new Date().toISOString() }].slice(-KEPT),
+    [
+      ...was,
+      {
+        error: error as Failed['error'],
+        ...(nowhere ? { nowhere } : { page: on }),
+        at: new Date().toISOString(),
+      },
+    ].slice(-KEPT),
   );
 }
 
@@ -50,7 +71,7 @@ const spent = new WeakMap<TestInfo, { since: number; reads: number; ms: number }
  */
 export async function holdFailedPage(ti: TestInfo | undefined, error: unknown): Promise<void> {
   const at = ti && failures.get(ti)?.find((f) => f.error === error);
-  if (!at || at.read || answered()) return;
+  if (!ti || !at?.page || at.read || answered()) return;
   const cost = spent.get(ti) ?? { since: Date.now(), reads: 0, ms: 0 };
   spent.set(ti, cost);
   if (cost.reads >= ALWAYS && cost.ms > SHARE * (Date.now() - cost.since)) return;
@@ -73,12 +94,12 @@ export function holdRead(ti: TestInfo, error: unknown, read: FailureRead | undef
   for (const f of all.filter((x) => x.read && x !== soft).slice(0, -HELD)) f.read = undefined;
 }
 
-const firstLine = (s: string): string => s.replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0];
-
 /** What a failed test's files are about. */
 interface FailedPages {
   /** The page its first error was on; for an error outside every step the page in focus, else the test's own. */
   page?: Page;
+  /** Why the step that failed was not on it: it was on no page, and this is one the test had open. */
+  aside?: string;
   /** What was read of it then. */
   read?: FailureRead;
   /** When the last of its errors was; not told where one was outside every step. */
@@ -104,6 +125,7 @@ export function failedPages(ti: TestInfo, own: Page | undefined): FailedPages {
   const hard = failed(ti.errors.find((e) => !softs.some((s) => says(e).includes(s))));
   return {
     page: first?.read?.page ?? [first?.page, tabLeft(ti), own].find((p) => p && !p.isClosed()),
+    ...(first?.nowhere ? { aside: first.nowhere } : {}),
     ...(first?.read ? { read: first.read } : {}),
     at: each.every((f) => f !== undefined)
       ? each

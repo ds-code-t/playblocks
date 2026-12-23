@@ -384,6 +384,41 @@ describe('quantifiers: the worked table', () => {
       noAction: 'empty',
     });
   });
+  test('an action takes several things each as it says itself, and of those joined by or the first there is', async () => {
+    const boxes = tree({
+      type: 'Page',
+      kids: [
+        { type: 'Checkbox', text: 'a' },
+        { type: 'Checkbox', text: 'b' },
+        { type: 'Button', text: 'go' },
+      ],
+    });
+    const ev = new Evaluator(adapter(boxes));
+    const box = (n: number) => T('Checkbox', { plural: true, count: { word: 'exactly', n } });
+    const no = T('Checkbox', { quant: 'no' });
+    const go = T('Button');
+    const list = (by: 'and' | 'or', items: Operand[], how?: string): Operand => ({
+      kind: 'list',
+      by,
+      items,
+      ...(how ? { how: { word: how } } : {}),
+    });
+    const take = async (o: Operand) => {
+      const { items, noAction } = await ev.targets(o);
+      return noAction ?? items.map((x) => ('node' in x ? textOf(x.node) : x.value));
+    };
+    assert.deepEqual(await take(list('and', [box(2), go])), ['a', 'b', 'go']);
+    assert.deepEqual(await take(list('and', [no, go])), ['go']);
+    assert.deepEqual(await take(list('and', [no, no])), 'no');
+    await assert.rejects(take(list('and', [box(3), go])), /2 found, and it needs 3/);
+    assert.deepEqual(await take(list('and', [go, T('Link')])), [], 'one that is not there yet is waited for');
+    assert.deepEqual(await take(list('or', [box(3), go])), ['go']);
+    assert.deepEqual(await take(list('or', [no, go])), ['go']);
+    assert.deepEqual(await take(list('or', [go, box(2)])), ['go']);
+    assert.deepEqual(await take(list('or', [T('Link'), box(3)])), []);
+    assert.deepEqual(await take(list('and', [box(3), go], 'any')), ['go']);
+    await assert.rejects(take(list('and', [box(2), go], 'no')), /goes with a check, not with an action/);
+  });
   test('one table: a count in a relation counts the members that pass its test', async () => {
     const all = tree({ type: 'Page', kids: [row('a', ['b', ['checked']], ['c', ['checked']]), row('d')] });
     assert.equal((await find(all, 'Row with exactly 3 Cells')).length, 1);

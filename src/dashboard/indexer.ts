@@ -13,9 +13,9 @@ import {
 import { dirname, join } from 'node:path';
 import type { Description } from '../element-types/index.ts';
 import { middle, runCost } from '../own/index.ts';
-import { listLaunches, listRecords, readLog, scriptVersion } from '../records/index.ts';
+import { failedStep, listLaunches, listRecords, readLog, scriptVersion } from '../records/index.ts';
 
-export const SCHEMA_VERSION = '13';
+export const SCHEMA_VERSION = '14';
 
 const SCHEMA = `
 CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, status TEXT, commit_sha TEXT, branch TEXT, dirty INTEGER,
@@ -24,7 +24,7 @@ CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, stat
 CREATE TABLE appversions (run TEXT, app TEXT, version TEXT, at INTEGER, step TEXT);
 CREATE TABLE runs (id TEXT PRIMARY KEY, launch TEXT, test_id TEXT, title TEXT, title_path TEXT, file TEXT, line INTEGER, project TEXT,
   status TEXT, ok INTEGER, retry INTEGER, started_at TEXT, start_ms INTEGER, ms INTEGER, parent TEXT, rerun_of TEXT, trace TEXT,
-  commit_sha TEXT, machine TEXT, script TEXT, timeline TEXT);
+  commit_sha TEXT, machine TEXT, script TEXT, timeline TEXT, failed_idx INTEGER);
 CREATE TABLE steps (run TEXT, idx INTEGER, up INTEGER, path TEXT, title TEXT, cat TEXT, start_ms INTEGER, ms INTEGER, ok INTEGER, err TEXT,
   sid TEXT, file TEXT, line INTEGER, hash TEXT);
 CREATE TABLE entities (run TEXT, kind TEXT, entity_id TEXT, idx INTEGER, step TEXT, at INTEGER, attrs TEXT, use TEXT);
@@ -156,7 +156,7 @@ function insertLaunch(
     nul((l as { initiator?: { user?: string } }).initiator?.user),
     (l as { interrupted?: boolean }).interrupted ? 1 : 0,
   );
-  const R = ins('runs', 21);
+  const R = ins('runs', 22);
   const S = ins('steps', 14);
   const E = ins('entities', 8);
   const X = ins('errors', 5);
@@ -232,7 +232,8 @@ function insertLaunch(
       } catch {}
     }
     // What PlayBlocks itself cost the run, its steps, and the launch.
-    const cost = runCost(readLog(rd));
+    const log = readLog(rd);
+    const cost = runCost(log);
     if (cost.own !== undefined) {
       OC.run(r.id, cost.own, cost.took, cost.calls, cost.kept, JSON.stringify(cost.heap));
       for (const s of cost.steps) OS.run(r.id, s.st, s.title, s.took, s.ms, JSON.stringify(s.parts), s.calls);
@@ -270,6 +271,7 @@ function insertLaunch(
         })),
       ),
       nul(r.timeline),
+      indexOf(failedStep(log)?.st),
     );
     r.steps.forEach((s, i) => {
       S.run(

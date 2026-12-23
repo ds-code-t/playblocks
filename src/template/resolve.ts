@@ -159,6 +159,8 @@ interface MaskEntry {
   written?: Set<string>;
   /** Which masks there were (`maskStamp`) once pictures were searched for it. */
   hiddenAt?: number;
+  /** What a text is searched by, which says nothing of whose it is: what holds it for long holds no test. */
+  sought?: Masked;
 }
 
 const masks = new Map<string, MaskEntry>();
@@ -418,6 +420,10 @@ function maskedNow(): MaskedNow {
     const all = [...masks.values()];
     const whole = all
       .filter((m) => short || m.value.length >= 3)
+      .map((m) => {
+        if (m.sought?.anyCase !== m.anyCase) m.sought = { value: m.value, anyCase: m.anyCase };
+        return m.sought!;
+      })
       .sort((a, b) => b.value.length - a.value.length);
     made = {
       at: maskTimes,

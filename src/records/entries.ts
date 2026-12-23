@@ -403,6 +403,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
             ...(ev.check ? { check: String(ev.check) } : {}),
             ...(ev.url ? { url: String(ev.url) } : {}),
             ...(ev.tab ? { tab: String(ev.tab) } : {}),
+            ...(ev.aside ? { aside: String(ev.aside) } : {}),
             ...(ev.bytes ? { bytes: ev.bytes } : {}),
           },
         };

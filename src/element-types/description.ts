@@ -82,6 +82,8 @@ export interface Description {
   group?: 0 | 1 | 2;
   /** Another surface it says it is on, while a line is read: the phrase is led there before anything looks for it. */
   elsewhere?: readonly object[];
+  /** Looked for all over the place its line started in (`in the Default Context`), outside its Main Area too. */
+  everywhere?: boolean;
   /** "the Item of ...": the highest wrapper of the match that still holds only that match. */
   item?: boolean;
   /**
@@ -111,6 +113,7 @@ export function thingLabel(d: Description): string {
   if (d.ordinal !== undefined) out += ` #${d.ordinal < 0 ? `${-d.ordinal} from last` : d.ordinal}`;
   if (d.states.length) out += ` (${d.states.join(', ')})`;
   for (const c of d.context) out += `, ${c.rel} ${thingLabel(c.target)}`;
+  if (d.everywhere) out += ', in Default Context';
   return out;
 }
 

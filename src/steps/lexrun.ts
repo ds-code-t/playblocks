@@ -57,9 +57,10 @@ import { describeThing } from './bind.ts';
 import { missing, noPast } from './checks.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
-import { isCheck, said, type StepAction, word } from './grammar.ts';
+import { isCheck, said, type StepAction, targetLabel, word } from './grammar.ts';
 import { type Asking, asksValues, type Gave, IT, saidValue, withValues } from './itvalue.ts';
 import { awaitedGone } from './lists.ts';
+import { thingSaysWhere } from './lookin.ts';
 import { truthOf } from './slots.ts';
 import { actedOnWords, membersRead, memberWords, toldByIt, wordsRead } from './nameas.ts';
 import type { Member } from './named.ts';
@@ -139,7 +140,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       typed(n) ?? shown(n),
       ...(getCategory(type ?? '')?.textOnly ? wordsIn(n.snap, n.node) : []),
     ],
-    async find(typed, { name, within, how, query: named, so }) {
+    async find(typed, { name, within, how, query: named, so, by }) {
       // A comparison word on the name (`whose name contains "Case"`) is the finder's
       // own name match in that mode, so the type's definition of what it is found by decides, as it
       // does for the text in front of a type. A pattern (`the /^Case/ Field`, `whose name is /Case/`)
@@ -181,12 +182,13 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         every: true,
         // Found by a named selector (under the hood).
         ...(named ? { selector: named.replace(/^@/, '') } : {}),
+        ...(!by || thingSaysWhere(by) ? { everywhere: true } : {}),
       };
       // A type called by its column header (a Cell) is named from outside
       // the place it is looked for in (`the "Amount" Cell in the "Bread" Row`: the header is not in
       // the Row), so it is found on the whole page and kept when it is inside.
       if (name && within && typed && getCategory(typed)?.routes?.includes('on it without a header')) {
-        const all = await deps.find(d, undefined, so);
+        const all = await deps.find({ ...d, everywhere: true }, undefined, so);
         return all.filter((n) => {
           const w = inFrameOf(n, within);
           return !!w && w.el !== n.node.el && w.el.contains(n.node.el);
@@ -726,9 +728,10 @@ async function lexWait(a: StepAction, awaited: Operand, p: LexPlace): Promise<tr
 /**
  * A phrase the evaluator reads, run one way on a page and in an app: a check tallies its members
  * (every, any, no, the empty set), looked at again until it holds or the time is up; a save, a log,
- * a get or a return reads its value; an action finds its members and runs on each, as `it`.
+ * a get or a return reads its value; an action finds its members and runs on each, as `it`. `one` is the
+ * thing of several a phrase of theirs is on.
  */
-export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
+export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Promise<unknown> {
   if (a.tense) throw noPast(a);
   const lx = withGiven(a.lex!, p.kit.gave());
   const end = Date.now() + p.kit.timeout;
@@ -783,12 +786,20 @@ export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
     return v;
   }
   if (a.word === word('wait for')) return lexWait(a, lx.query!, p);
+  // Several things are taken in turn, each as it says itself, on the page as the one before left it.
+  if (lx.query!.kind === 'list' && !lx.to && lx.query!.by === 'and' && !lx.query!.how) {
+    let r: unknown;
+    for (const query of lx.query!.items) r = await lexPhrase({ ...a, lex: { ...lx, query } }, p, query);
+    return r;
+  }
   // An action waits for its members to appear, as Playwright's actions do.
   const from = await waitedTargets(lx.query!, p.ev, end);
   const to = lx.to && (await waitedTargets(lx.to, p.ev, end));
   const none = from.noAction ?? to?.noAction;
   if (none) return void p.idle(none);
-  if (!from.items.length) throw nothingFound(a, to ? 'nothing to drag was found' : undefined);
+  const sought = one && describeThing(one);
+  if (!from.items.length)
+    throw nothingFound(a, to ? 'nothing to drag was found' : sought && `no ${targetLabel(sought)} was found`);
   if (to && !to.items.length) throw nothingFound(a, 'no destination was found');
   let r: unknown;
   if (to) {

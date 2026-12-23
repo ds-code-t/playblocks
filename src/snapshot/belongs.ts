@@ -35,13 +35,13 @@ const WAYS: Record<string, (of: SNode[]) => Stands> = {
   'builtin:label': (of) => (n) => of.some((o) => labelTied(n.el, o.el)),
   'builtin:header': (of) => {
     const boxes = new Map(of.map((o) => [o.el, o.box]));
-    const { under } = columns((e) => {
+    const { titled } = columns((e) => {
       const b = boxes.get(e);
       return b && { left: b.x, top: b.y, right: b.x + b.w, width: b.w };
     });
     return (n) => {
       if (!boxes.has(n.el)) boxes.set(n.el, n.box);
-      return of.some((o) => under(n.el, o.el));
+      return of.some((o) => titled(n.el, o.el));
     };
   },
   'builtin:parent': (of) => {

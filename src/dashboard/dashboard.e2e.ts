@@ -28,6 +28,11 @@ test('the built static site: list, filters, detail, timeline, extra source, live
       error: ['entity', 'case CASE-7 missing'],
       entity: ['case', 'CASE-7'],
       ms: 2000,
+      entries: [
+        { id: 1, t: 0, k: 'test', msg: 'refund', ok: false, d: { failed: 2 } },
+        { id: 2, t: 10, k: 'step', st: 1, msg: 'open' },
+        { id: 3, t: 120, k: 'step', st: 2, msg: 'pay', ok: false },
+      ],
     },
     { title: 'search', status: 'passed', error: ['environmental', 'net::ERR_CONNECTION_REFUSED'], ms: 1000 },
   ];
@@ -77,7 +82,10 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     await page.selectOption('#f-status', 'failed');
     assert.equal(await rows(page), 1);
     await page.click('#runs tbody tr[data-run]');
-    assert.match(await page.locator('#detail').innerText(), /failed pay[\s\S]*boom[\s\S]*case=CASE-7/i);
+    assert.match(
+      await page.locator('#detail').innerText(),
+      /the test failed here: pay[\s\S]*boom[\s\S]*case=CASE-7/i,
+    );
     await page.selectOption('#f-status', '');
     await page.selectOption('#f-tag', '@smoke');
     assert.equal(await rows(page), 1);

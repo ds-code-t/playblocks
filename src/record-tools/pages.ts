@@ -10,7 +10,15 @@
 // at the failure, and `snap:<run>.st4`, the page after step 4.
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { type Entry, readLog, type RunRecord, resultsDir, runOf, ptrOf } from '../records/index.ts';
+import {
+  type Entry,
+  failedStep,
+  readLog,
+  type RunRecord,
+  resultsDir,
+  runOf,
+  ptrOf,
+} from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   changesBetween,
@@ -35,7 +43,12 @@ export interface RunPages {
   /** Every step, by its index in the test (1 first). */
   steps: Map<number, Entry>;
   pages: KeptPage[];
+  /** The page kept of the failure of a step that was on none: no step's page, and why. */
+  aside?: KeptPage & { why: string };
 }
+
+/** Why a page kept of a failure is not the failing step's, which was on none. */
+const asideOf = (e: Entry): string | undefined => (e.d as { aside?: string } | undefined)?.aside;
 
 export function pagesOf(results: string, run: RunRecord): RunPages {
   const entries = readLog(join(results, run.id));
@@ -46,7 +59,14 @@ export function pagesOf(results: string, run: RunRecord): RunPages {
     return file && existsSync(file) ? [{ file, entry }] : [];
   });
   const steps = new Map(entries.flatMap((e) => (e.k === 'step' && e.st ? [[e.st, e] as const] : [])));
-  return { run, entries, steps, pages: pages.sort((a, b) => a.entry.t - b.entry.t) };
+  const [aside] = pages.flatMap((p) => ({ ...p, why: asideOf(p.entry) ?? '' })).filter((p) => p.why);
+  return {
+    run,
+    entries,
+    steps,
+    pages: pages.filter((p) => !asideOf(p.entry)).sort((a, b) => a.entry.t - b.entry.t),
+    ...(aside ? { aside } : {}),
+  };
 }
 
 /** A step of a run, by its number; a run that has no such step is refused with the ones it has. */
@@ -57,6 +77,32 @@ export function stepOf(r: RunPages, st: number, ref: string): Entry {
     possibleCause: 'its steps may be numbered another way (runs.summary counts them)',
     candidates: [...r.steps].slice(0, 12).map(([n, e]) => `${n} ${e.msg}`),
   });
+}
+
+/** The window a step was at as it failed in an app, kept as a page is. */
+const windowAt = (r: RunPages, st: number): KeptPage | undefined =>
+  r.pages.findLast((p) => p.entry.st === st && /: the window at the failure$/.test(p.entry.msg));
+
+/** Whether a step was on no page as it failed, nor in an app, so that no page and no words on one are its. */
+const onNone = (r: RunPages, st: number): boolean => r.aside?.entry.st === st && !windowAt(r, st);
+
+/**
+ * What a run kept of its failure, as `snap:<run>.failure` gives it: the window of the app the step that ended
+ * the test was in, with the picture of it, else the page; `aside` where that is not the step's.
+ */
+export function failureOf(
+  results: string,
+  r: RunPages,
+): { file: string; picture?: string; aside?: true } | undefined {
+  const st = failedStep(r.entries)?.st;
+  const window = st === undefined ? undefined : windowAt(r, st);
+  if (window) {
+    const name = `failed: ${window.entry.msg}`;
+    const picture = r.entries.findLast((e) => e.k === 'shot' && e.st === st && e.msg === name)?.ref?.[0];
+    return { file: window.file, ...(picture ? { picture } : {}) };
+  }
+  const file = join(results, r.run.id, 'diagnosis', 'snapshot.json');
+  return existsSync(file) ? { file, ...(r.aside ? { aside: true } : {}) } : undefined;
 }
 
 const endOf = (s: Entry): number => s.t + (s.ms ?? 0);
@@ -115,11 +161,12 @@ const lastAct = (r: RunPages, until: number): number | undefined => {
 /**
  * The page a step left: the first one kept once it was over, before anything else acted; else the
  * last one kept by then because something appeared, where nothing has acted on the page since (a
- * check at a test's end leaves the page as the step before it did); else the last such one of its own.
+ * check at a test's end leaves the page as the step before it did); else the last such one of its own. A
+ * step that was on no page left none.
  */
 export function pageAfter(all: RunPages, st: number): KeptPage | undefined {
   const step = all.steps.get(st);
-  if (!step) return undefined;
+  if (!step || onNone(all, st)) return undefined;
   const r = inTabOf(all, st);
   const end = endOf(step);
   const next = r.pages.find((p) => p.entry.t >= end);
@@ -138,7 +185,7 @@ export function pageAfter(all: RunPages, st: number): KeptPage | undefined {
  */
 export function pageBefore(all: RunPages, st: number): (KeptPage & { st?: number }) | undefined {
   const step = all.steps.get(st);
-  if (!step) return undefined;
+  if (!step || onNone(all, st)) return undefined;
   const r = inTabOf(all, st);
   const left = pageAfter(r, st)?.entry;
   const earlier = r.pages.filter((p) => p.entry.t <= step.t && p.entry !== left);
@@ -156,7 +203,7 @@ export function pageBefore(all: RunPages, st: number): (KeptPage & { st?: number
  */
 export function appearedAfter(all: RunPages, st: number): string[] {
   const step = all.steps.get(st);
-  if (!step) return [];
+  if (!step || onNone(all, st)) return [];
   const r = inTabOf(all, st);
   const own =
     r.pages.some((p) => p.entry.st === st && beforeActing(p)) ||
@@ -217,7 +264,7 @@ export function newOnPage(r: RunPages, st: number, cwd: string): string | undefi
 /** The calls that look at the page a failed run left, where it kept it. */
 export function looksAtFailure(results: string, run: RunRecord): string[] {
   const name = ptrOf(run);
-  return existsSync(join(results, run.id, 'diagnosis', 'snapshot.json'))
+  return failureOf(results, pagesOf(results, run))
     ? [`glance --run ${name}`, `snapshot.outline snap:${name}.failure`]
     : [];
 }
@@ -234,18 +281,18 @@ function runSnapshot(key: string, cwd: string): string | undefined {
   const run = runOf(results, ref);
   const name = ptrOf(run);
   const r = pagesOf(results, run);
-  const failure = join(results, run.id, 'diagnosis', 'snapshot.json');
+  const failure = failureOf(results, r)?.file;
   const none = (what: string, why: string): never => {
     throw new PbError('E_NOT_FOUND', what, {
       possibleCause: why,
       candidates: [
-        ...(existsSync(failure) ? [`snap:${name}.failure`] : []),
+        ...(failure ? [`snap:${name}.failure`] : []),
         ...[...r.steps.keys()].filter((n) => pageAfter(r, n)).map((n) => `snap:${name}.st${n}`),
       ].slice(0, 12),
     });
   };
   if (!m[3]) {
-    if (existsSync(failure)) return failure;
+    if (failure) return failure;
     return none(
       `${ref} kept no page of a failure`,
       run.status === 'passed'

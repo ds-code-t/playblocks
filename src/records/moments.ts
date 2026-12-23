@@ -22,7 +22,7 @@ export const RUNNERS_PICTURE = /(?:^|[\\/])test-(?:failed|finished)-\d+\.png$/;
  * The page and the picture kept where a test failed: taken once its body has ended, so they are of the
  * step that stopped it, where no other ran after that one.
  */
-export const AT_FAILURE = /(^|: )the page at the failure$/;
+export const AT_FAILURE = /(^|: )(the page|a page the step was not on,) at the failure$/;
 
 /** Those a step's change is scored by: each against the one before it. */
 export const STEP_PICTURE = /^(after|appeared): /;

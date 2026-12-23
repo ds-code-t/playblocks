@@ -415,7 +415,7 @@ import './lib/views/entries.js';
       const links = s.ok
         ? nothing
         : html`<div>${shots.map((a) => html`<a href=${url(a.file)} target="_blank" class="chip">screenshot</a>`)}${own.map(entity)}</div>`;
-      return html`<li class=${s.ok ? '' : 'bad'} title=${s.sid || nothing}>${s.ok ? nothing : html`<b>failed</b> `}${s.path} <span class="muted">${time(s.ms)}</span>${
+      return html`<li class=${s.ok ? '' : 'bad'} title=${s.sid || nothing}>${s.ok ? nothing : html`<b>${s.idx === r.failed_idx ? 'the test failed here:' : 'failed'}</b> `}${s.path} <span class="muted">${time(s.ms)}</span>${
         s.err ? html`<br><span class="muted">${s.err}</span>` : nothing
       }${links}</li>`;
     };
