@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 5bv of docs/plan.md, urgent: checks and gestures that pass wrongly (findings 13 to 20 of the 5bj second passes), to completion
 started: 2026-12-23T06:27:01Z
-last seen: 2026-12-23T06:50:45Z
+last seen: 2026-12-23T07:07:52Z
 inbox mark: 2026-12-23T06:48:56Z
 
 ## Log
 - 2026-12-23T06:27:01Z started: Take step 5bv of docs/plan.md, urgent: checks and gestures that pass wrongly (findings 13 to 20 of the 5bj second passes), to completion
 - 2026-12-23T06:27:25Z claimed step-5bv
 - 2026-12-23T06:49:40Z changed what step-5bv touches
+- 2026-12-23T07:07:52Z 13, 14, 15, 17, 18 and 19 are built, their tests come; 16 and 20 now
