@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dy of docs/plan.md, urgent: a typed text read back in a field whose script hears its keys, to completion
 started: 2026-12-23T18:45:15Z
-last seen: 2026-12-23T22:36:21Z
+last seen: 2026-12-23T23:11:28Z
 inbox mark: 2026-12-23T22:24:29Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-23T22:24:29Z
 - 2026-12-23T20:10:12Z built, and set asks whether its field holds any of the text; the masks of 25 libraries are right 125 of 125 and 168 of 168 over and over; guards and docs next
 - 2026-12-23T21:10:49Z 5dy is built and guarded (a text wiped behind two _, a tag or an order given twice, both new with 5ct, pass on main); rebased on 5dm; the whole check runs here
 - 2026-12-23T22:36:21Z rebased on 5dr (a219edcd3), its put-backs all noticed; its browser neighbours run here
+- 2026-12-23T23:11:28Z green and waiting for its turn
