@@ -14,7 +14,7 @@ import { runTests } from '../config/index.ts';
 
 /** Each test's title says the heading of the page that must be kept. */
 const SPEC = `import { expect } from '@playwright/test';
-import { flow, pb, profile, test } from 'playblocks';
+import { flow, inBackground, pb, profile, test } from 'playblocks';
 
 // The page kept is asked for alone, without the recording beside it.
 profile({ timeline: { diagnosis: 'off' } });
@@ -191,6 +191,12 @@ test('Second: a check that failed softly there', async ({ page }) => {
   void page;
   await three();
   await pb('in the "Alice" Browser, verify the "Nope" Button is visible', { timeout: 300 });
+});
+test('First: a run that failed softly, beside a check that holds on another page', async ({ page }) => {
+  await page.goto(\`\${process.env.PAGES}/First\`);
+  inBackground('Look softly', () => pb('verify the "Nope" Button is visible', { timeout: 300 }));
+  setTimeout(() => void page.goto(\`\${process.env.PAGES}/Own\`), 1500);
+  await pb('ensure the "Own" Heading is visible', { timeout: 5000 });
 });
 `;
 
