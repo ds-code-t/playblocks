@@ -3,11 +3,14 @@
 (() => {
   const SIGN = /^[^\p{L}\p{N}\s]$/u;
   const LATIN = /^\p{Script=Latin}$/u;
+  /** On a Mac Alt types the signs a keyboard has no key for, with a digit too (`#`, `€`, `@`). */
+  const MAC = /^Mac/.test(window.navigator?.platform ?? '');
   /**
    * The names a press answers to, the nearest first. A digit goes by the place of its key, and the sign typed
    * there is a key as well (`Shift+1` and `!`); a letter goes by what is typed, and by the place of its key
    * where that is no Latin letter: on a keyboard of another script, and with Alt on a Mac, which types a sign
-   * (`˙` for Alt+H). `typing`: in a field, such a sign is what the person types, and names no command.
+   * (`˙` for Alt+H). `typing`: in a field, such a sign is what the person types, and names no command; so is
+   * what a Mac types by Alt and a digit, where that digit's command stays outside the field.
    */
   function names(e, typing = false) {
     const { key = '' } = e;
@@ -22,7 +25,8 @@
         k,
       ].join('+');
     const out = [];
-    if (digit) out.push(held(digit, e.shiftKey));
+    const typed = MAC && typing && e.altKey && !e.ctrlKey && !e.metaKey;
+    if (digit && !typed) out.push(held(digit, e.shiftKey));
     // The Shift that types a sign is no part of it.
     if (!digit || SIGN.test(key))
       out.push(
@@ -31,7 +35,8 @@
           e.shiftKey && !SIGN.test(key),
         ),
       );
-    const other = /^\p{L}$/u.test(key) && !LATIN.test(key);
+    // A script may write a letter's key as a mark (`ั` on a Thai keyboard's Y).
+    const other = /^[\p{L}\p{M}]$/u.test(key) && !LATIN.test(key);
     const byAlt = e.altKey && !/^[a-z]$/i.test(key) && !typing;
     if (letter && (other || byAlt)) out.push(held(letter, e.shiftKey));
     return out;

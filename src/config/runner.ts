@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PbError, toldShort } from '../registry/index.ts';
+import { PbError, saysLeftOver, toldShort } from '../registry/index.ts';
 import { buildConfig, findProjectConfig } from './project.ts';
 import { toPosix } from '../paths/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
@@ -114,6 +114,7 @@ interface JsonSuite {
     line: number;
     tests: {
       status?: string;
+      expectedStatus?: string;
       results: {
         status: string;
         error?: { message?: string; stack?: string; location?: { file: string; line: number } };
@@ -203,19 +204,33 @@ export function noReport(code: number, output: string): PbError {
   );
 }
 
+/** How many tests no worker came to: one skipped as it says itself is none of them. */
+function neverRan(suites: JsonSuite[] = []): number {
+  let n = 0;
+  for (const s of suites) {
+    for (const t of (s.specs ?? []).flatMap((x) => x.tests))
+      if (t.status === 'skipped' && (t.expectedStatus !== 'skipped' || !t.results.length)) n++;
+    n += neverRan(s.suites);
+  }
+  return n;
+}
+
 /**
  * Playwright wrote a report but could not load the tests (a missing package in a spec shows as
  * "0 failed, 0 passed"). Load errors, or no test run at all, are a configuration error with the
- * first message and the same fix as noReport.
+ * first message and the same fix as noReport. What a test left running and was refused between two tests
+ * stands among those errors too, and is told as what it is.
  */
 export function loadError(
-  report: { stats: Record<string, number>; errors?: { message?: string }[] },
+  report: { stats: Record<string, number>; errors?: { message?: string }[]; suites?: JsonSuite[] },
   code: number,
   output = '',
   files: string[] = [],
   cwd = '.',
 ): PbError | undefined {
-  const errors = (report.errors ?? []).filter((e) => e?.message);
+  const all = (report.errors ?? []).filter((e) => e?.message);
+  const late = all.filter((e) => saysLeftOver(e.message!));
+  const errors = late.length < all.length ? all.filter((e) => !late.includes(e)) : all;
   const st = report.stats ?? {};
   const ran = (st.expected ?? 0) + (st.unexpected ?? 0) + (st.flaky ?? 0) + (st.skipped ?? 0);
   if (!errors.length && ran > 0) return undefined;
@@ -225,11 +240,20 @@ export function loadError(
         'the spec file names or --grep may match no test (npx playwright test --list shows what is found)',
     });
   }
-  const e = noReport(code, errors.map((x) => x.message).join('\n'));
   const first = errors[0]
     .message!.replace(/\u001b\[[0-9;]*m/g, '')
     .split('\n')[0]
     .trim();
+  const more = errors.length > 1 ? ` (and ${errors.length - 1} more)` : '';
+  if (late.length === all.length) {
+    const lost = neverRan(report.suites);
+    return new PbError(
+      'E_STATE',
+      `what a test left running stopped between two tests: ${first}${more}; ${st.unexpected ?? 0} failed, ${st.expected ?? 0} passed${lost ? `, ${lost} did not run` : ''}`,
+      { possibleCause: 'this may be because a test did not wait for it (an `await` missing)' },
+    );
+  }
+  const e = noReport(code, errors.map((x) => x.message).join('\n'));
   const said: string[] = [];
   // A web server that did not start: what it printed says why.
   if (/webServer/.test(first))
@@ -248,7 +272,7 @@ export function loadError(
   }
   return new PbError(
     'E_CONFIG',
-    `playwright could not load the tests: ${first}${said.length ? ` (${said.join(' | ')})` : ''}${errors.length > 1 ? ` (and ${errors.length - 1} more)` : ''}${
+    `playwright could not load the tests: ${first}${said.length ? ` (${said.join(' | ')})` : ''}${more}${
       ran ? `; the rest ran: ${st.unexpected ?? 0} failed, ${st.expected ?? 0} passed` : ''
     }`,
     { possibleCause: e.possibleCause },

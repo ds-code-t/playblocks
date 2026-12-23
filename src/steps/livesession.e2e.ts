@@ -11,6 +11,7 @@ import { BrowserDriver } from '../driver-browser/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
 import { feedOf } from '../watch/index.ts';
 import type { DriverHost } from './finder.ts';
+import { stillLooks } from './capture.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
 
@@ -231,4 +232,40 @@ test('a line that goes through rows does not read a still page for each, and one
     }),
     /Cell #1 is empty/,
   );
+});
+
+test('a look a line keeps stands three seconds at most, and not at all beside a closed shadow root', async (t) => {
+  const page = await newPage(t);
+  await page.setContent('<p>Still</p><div id="host"></div>');
+  const driver = new BrowserDriver(page);
+  let reads = 0;
+  let last: Snapshot | undefined;
+  const lineOf = () =>
+    stillLooks({
+      page,
+      read: async () => {
+        reads++;
+        return (last = new Snapshot(await driver.snapshot()));
+      },
+      shadow: () => driver.lastShadow,
+      latest: () => last,
+    });
+  /** How often a line of so many looks reads the page after its first few, which always do. */
+  const readsAfter = async (look: () => Promise<Snapshot>, looks: number): Promise<number> => {
+    const before = reads;
+    for (let i = 0; i < looks; i++) await look();
+    return reads - before;
+  };
+  const look = lineOf();
+  assert.equal(await readsAfter(look, 5), 5);
+  assert.equal(await readsAfter(look, 5), 0);
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now + 3500);
+  assert.equal(await readsAfter(look, 1), 1);
+  t.mock.restoreAll();
+  // No observer sees what changes in a closed root.
+  await page.evaluate(
+    "document.getElementById('host').attachShadow({ mode: 'closed' }).innerHTML = '<p>In</p>'",
+  );
+  assert.equal(await readsAfter(lineOf(), 9), 9);
 });

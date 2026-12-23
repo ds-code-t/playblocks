@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { basename, dirname, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, type TestInfo } from '@playwright/test';
-import { masked, PbError } from '../registry/index.ts';
+import { type LeftOverBecame, leftOverSaid, masked, PbError } from '../registry/index.ts';
 import {
   beginNoKey,
   beginRun,
@@ -98,16 +98,12 @@ const leftOvers = new WeakSet<object>();
  * It is told by its place: its words, and why it failed, may hold a secret, and what the test knew of its
  * secrets went with it.
  */
-function leftOver(what: string, became: string, test: TestInfo, at = callerLocation()): PbError {
+function leftOver(what: string, became: LeftOverBecame, test: TestInfo, at = callerLocation()): PbError {
   const { file, line } = at ?? runningStep()?.at ?? test;
-  const e = new PbError(
-    'E_STATE',
-    `${what} at ${basename(file)}:${line} ${became}: its test "${test.title}" was over`,
-    {
-      possibleCause:
-        'this may be because the test did not wait for it (an `await` missing in front of it, or of what runs it)',
-    },
-  );
+  const e = new PbError('E_STATE', leftOverSaid(what, `${basename(file)}:${line}`, became, test.title), {
+    possibleCause:
+      'this may be because the test did not wait for it (an `await` missing in front of it, or of what runs it)',
+  });
   leftOvers.add(e);
   return e;
 }

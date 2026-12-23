@@ -98,6 +98,29 @@ test('a report whose tests could not load is a configuration error, not "0 faile
   // One file failed to load while others ran: the counts are kept.
   const part = loadError({ stats: { expected: 2, unexpected: 1 }, errors: [{ message: 'Error: boom' }] }, 1);
   assert.match(part!.message, /the rest ran: 1 failed, 2 passed/);
+  // What a test left running, refused while no test ran: Playwright lists it there too, and skips the next test.
+  const late = {
+    message: 'PbError: the step at a.spec.ts:4 did not run: its test "Pay" was over\nPossible …',
+  };
+  const test = (status: string, expectedStatus: string, ran = true) => ({
+    ...{ title: status, file: 'a.spec.ts', line: 1 },
+    tests: [{ status, expectedStatus, results: ran ? [{ status }] : [] }],
+  });
+  const suites = [
+    {
+      specs: [test('expected', 'passed'), test('skipped', 'skipped'), test('skipped', 'passed', false)],
+      suites: [{ specs: [test('skipped', 'passed')] }],
+    },
+  ];
+  const left = loadError({ stats: { expected: 1, skipped: 3 }, errors: [late], suites }, 1);
+  assert.equal(left!.code, 'E_STATE');
+  assert.equal(
+    left!.message,
+    'what a test left running stopped between two tests: PbError: the step at a.spec.ts:4 did not run: its test "Pay" was over; 0 failed, 1 passed, 2 did not run',
+  );
+  // A file that does not load comes first.
+  const both = loadError({ stats: { expected: 1 }, errors: [late, { message: 'Error: boom' }], suites }, 1);
+  assert.match(both!.message, /could not load the tests: Error: boom/);
   // A normal run: nothing to say.
   assert.equal(loadError({ stats: { expected: 3, unexpected: 1 }, errors: [] }, 1), undefined);
 });

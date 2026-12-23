@@ -149,3 +149,28 @@ test('what a test left running does nothing in the next, and says so', async (t)
   assert.deepEqual(after('the third'), ['failed', [told('leaves a verify under way', 'failed too late')]]);
   assert.deepEqual(after('the last one'), ['failed', [told('leaves a line at its very end', 'did not run')]]);
 });
+
+test('what is refused while no test runs is told as that, with the test Playwright skips for it', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'a.spec.ts': `import { lock, pb, test } from 'playblocks';
+test('ok', async () => {});
+test('left', async () => {
+  void lock({ key: 'late-gap' }, async () => {
+    await new Promise((r) => setTimeout(r, 80));
+    await pb('click the "Add" Button');
+  });
+});
+`,
+    // The next file takes its time to load, and no test runs meanwhile.
+    'b.spec.mts': `import { test } from 'playblocks';
+await new Promise((r) => setTimeout(r, 900));
+test('next', async () => {});
+`,
+  });
+  await assert.rejects(runTests(dir, {}, process.env), {
+    message:
+      'what a test left running stopped between two tests: PbError: the step at a.spec.ts:6 did not run: its test "left" was over; 0 failed, 2 passed, 1 did not run',
+  });
+});

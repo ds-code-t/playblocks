@@ -65,6 +65,13 @@ export class PbError extends Error {
   }
 }
 
+/** How it is told that what a test left running came once that test was over; `saysLeftOver` knows it again. */
+export const leftOverSaid = (what: string, at: string, became: LeftOverBecame, test: string): string =>
+  `${what} at ${at} ${became}: its test "${test}" was over`;
+export type LeftOverBecame = 'did not run' | 'failed too late';
+export const saysLeftOver = (message: string): boolean =>
+  / at \S+:\d+ (?:did not run|failed too late): its test "[\s\S]*" was over/.test(message);
+
 export function toErrorInfo(e: unknown): ErrorInfo {
   const glance = (e as { glance?: string[] } | undefined)?.glance;
   return { ...infoOf(e), ...(glance?.length ? { glance } : {}) };

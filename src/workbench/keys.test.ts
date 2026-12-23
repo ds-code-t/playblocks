@@ -15,13 +15,18 @@ interface Press {
   /** AltGr is held. */
   third?: boolean;
 }
-const window = {} as {
-  pbKeys: { names(e: object, typing?: boolean): string[]; is(e: object, name: string): boolean };
-};
-runInNewContext(readFileSync(new URL('./site/keys.js', import.meta.url), 'utf8'), { window });
-const { pbKeys } = window;
+const SCRIPT = readFileSync(new URL('./site/keys.js', import.meta.url), 'utf8');
+/** The reader of keys in a window of this system. */
+function keysOn(platform: string) {
+  const window = { navigator: { platform } } as unknown as {
+    pbKeys: { names(e: object, typing?: boolean): string[]; is(e: object, name: string): boolean };
+  };
+  runInNewContext(SCRIPT, { window });
+  return window.pbKeys;
+}
+const [pbKeys, onMac] = [keysOn('Win32'), keysOn('MacIntel')];
 const eventOf = (p: Press) => ({ ...p, getModifierState: (k: string) => k === 'AltGraph' && !!p.third });
-const names = (p: Press, typing = false) => [...pbKeys.names(eventOf(p), typing)];
+const names = (p: Press, typing = false, keys = pbKeys) => [...keys.names(eventOf(p), typing)];
 
 const [ctrlKey, altKey, shiftKey, metaKey] = [true, true, true, true];
 const PRESSES: [who: string, press: Press, names: string[]][] = [
@@ -67,6 +72,26 @@ test('a press has the names of the key on every keyboard, the nearest first', ()
 test('in a field, a sign Alt types is what the person types; a letter of another script is a key there too', () => {
   assert.deepEqual(names({ key: '@', code: 'KeyL', altKey }, true), ['Alt+@']);
   assert.deepEqual(names({ key: 'ы', code: 'KeyS', ctrlKey }, true), ['Ctrl+Ы', 'Ctrl+S']);
+  assert.deepEqual(names({ key: 'ั', code: 'KeyY', ctrlKey }, true), ['Ctrl+ั', 'Ctrl+Y'], 'a Thai mark');
   assert.ok(pbKeys.is(eventOf({ key: 'я', code: 'KeyZ', ctrlKey, shiftKey }), 'Ctrl+Shift+Z'));
   assert.ok(!pbKeys.is(eventOf({ key: 'я', code: 'KeyZ', ctrlKey, shiftKey }), 'Ctrl+Z'));
+});
+
+test('on a Mac, what Alt types with a digit in a field is typed there, and is its command outside one', () => {
+  for (const [who, press, sign] of [
+    ['British', { key: '#', code: 'Digit3', altKey }, 'Alt+#'],
+    ['British', { key: '€', code: 'Digit2', altKey }, 'Alt+€'],
+    ['Spanish', { key: '@', code: 'Digit2', altKey }, 'Alt+@'],
+    ['Russian', { key: '$', code: 'Digit4', altKey }, 'Alt+$'],
+    ['US', { key: '⁄', code: 'Digit1', altKey, shiftKey }, 'Alt+⁄'],
+  ] as const) {
+    const digit = `Alt+${'shiftKey' in press ? 'Shift+' : ''}${press.code.slice(-1)}`;
+    assert.deepEqual(names(press, true, onMac), [sign], `${who}: ${sign} in a field`);
+    assert.deepEqual(names(press, false, onMac), [digit, sign], `${who}: ${sign} outside one`);
+  }
+  // With Ctrl or Cmd nothing is typed, and on Windows Alt with a digit types nothing.
+  const press = { key: '3', code: 'Digit3', altKey };
+  assert.deepEqual(names({ ...press, metaKey }, true, onMac), ['Ctrl+Alt+3']);
+  assert.deepEqual(names(press, true), ['Alt+3']);
+  assert.deepEqual(names({ key: 'é', code: 'Digit2', altKey }, true), ['Alt+2'], 'French');
 });
