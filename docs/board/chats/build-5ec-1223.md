@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ec of docs/plan.md, urgent for 4: a number in a context, and grids the rules do not know (findings 4, 5, 7 and 9 of the pass of 5ch), to completion
 started: 2026-12-23T18:44:40Z
-last seen: 2026-12-23T19:13:32Z
+last seen: 2026-12-23T19:56:11Z
 inbox mark: 2026-12-23T19:12:43Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T19:12:43Z
 - 2026-12-23T18:44:42Z claimed step-5ec
 - 2026-12-23T18:50:56Z changed what step-5ec touches
 - 2026-12-23T19:13:32Z finding 4 is built with its guard (a context held to its number, a plural of one, a number in parentheses); its neighbours' browser files next, then the grids
+- 2026-12-23T19:56:11Z findings 4, 5 and 7 are built: 13 grid libraries answer rightly, on a page and a session; the small points of 9 and the guards next, then the whole check
