@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ch of docs/plan.md, urgent: what pass 5by found (findings 1 to 5), to completion
 started: 2026-12-23T08:13:16Z
-last seen: 2026-12-23T08:31:13Z
+last seen: 2026-12-23T08:44:01Z
 inbox mark: 2026-12-23T08:13:16Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T08:13:16Z
 - 2026-12-23T08:13:25Z claimed step-5ch
 - 2026-12-23T08:16:44Z The real grids are bundled and being measured (finding 1); reading findings 2 to 5
 - 2026-12-23T08:31:13Z Finding 1: Ant Design, DevExtreme right; Syncfusion's last title and bootstrap-table next
+- 2026-12-23T08:44:01Z changed what step-5ch touches
