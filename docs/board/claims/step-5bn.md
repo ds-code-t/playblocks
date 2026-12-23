@@ -1,3 +1,0 @@
-chat: build-5bn-1222
-since: 2026-12-23T03:34:59Z
-touches: docs/review/2026-12-22-5bj-second-passes.md findings 1 and 3 to 8: src/lexicon/evaluate.ts (noNothing, kept, check's exists), src/steps: lexrun.ts (lexMembers of a value), loop.ts (storedItems), input.ts (textIn alone), held.ts and named.ts (found again by a place alone), finder.ts (what a refusal by a name says); src/snapshot/query.ts (goesOn), src/records: evidence.ts, signs.ts, signals.ts; src/template/typed.ts (a field that drops letters, after 5bm); the save check of a reference no line saves; nothingkept.e2e.ts, new e2e files, unit tests; guide; docs/plan.md, docs/open-items.md (5bn's lines)
