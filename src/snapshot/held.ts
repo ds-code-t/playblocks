@@ -10,7 +10,10 @@ export interface HeldRead {
   values: Map<string, string>;
   /** The attributes the markup cut (`ATTR.short`), in full. */
   attributes?: Map<string, ReadonlyMap<string, string>>;
-  /** The text drawn inside the element, as a person reads it. */
+  /**
+   * The text drawn inside the element, as a person reads it, with a mark (`apartMark`) where something in it says
+   * words that are no part of its document.
+   */
   drawn: Map<string, string>;
   /**
    * That text of each element round these, less the words right in them: asked once, by the snapshot made of the
@@ -32,3 +35,10 @@ export function holdRead(file: SnapshotFile, read: HeldRead | undefined): Snapsh
 export function heldRead(file: SnapshotFile): HeldRead | undefined {
   return held.get(file);
 }
+
+/** Holds the place of the words of a frame's page, or of a canvas, in what stands round it: they are read apart from it. */
+export const apartMark = (ref: string): string => `\u0002${ref}\u0002`;
+
+/** A text or a markup with what stands apart in it put in its place. */
+export const withApart = (text: string, words: (ref: string) => string): string =>
+  text.includes('\u0002') ? text.replace(/\u0002([^\u0002]+)\u0002/g, (_m, ref: string) => words(ref)) : text;

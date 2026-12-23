@@ -46,6 +46,8 @@ test('on', async ({ page }) => {
   await pb('shift-click the "Q3" Text, then ensure the "shift clicked" Text is visible');
   await pb('control-click the "Q3" Text, then ensure the "control clicked" Text is visible');
   await pb('double-click the "Q3" Text, then ensure the "double-clicked" Text is visible');
+  // What holds the canvas says it.
+  await pb('ensure the Page contains "Q3 double-clicked"');
   // Named as anything on the page is: what it keeps is the text drawn.
   await pb('ensure the "Q3" Text is visible as "q", then track "{{q}}" under "drawn"');
   seen.named = trackedValues('drawn').map((v) => v.value);

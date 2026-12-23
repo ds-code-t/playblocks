@@ -435,6 +435,10 @@ test('scrolling never needs a negative range: a page a scrollbar narrower than t
   const clip = { x: 0, y: 0, w: 1280, h: 800 };
   const at = (y: number, h = 30) => scrollDelta({ x: 10, y, w: 80, h }, clip, 'y', -500, 3000);
   assert.deepEqual([at(700), at(2200), at(-100), at(-700), at(900, 1000)], [0, 1815, -485, undefined, 900]);
+  // What the range does not bring in whole is seen where more than a strip of it shows at its end.
+  const off = (x: number, w: number, max = 0) => scrollDelta({ x, y: 0, w, h: 20 }, clip, 'x', 0, max);
+  assert.deepEqual([off(-12, 1304), off(-12, 40), off(-32, 40), off(-33, 40)], [0, 0, 0, undefined]);
+  assert.deepEqual([off(1270, 100), off(1290, 100), off(1290, 100, 60), off(-3, 6)], [0, undefined, 60, 0]);
 });
 
 /** A page 800 by 600 of this markup. */

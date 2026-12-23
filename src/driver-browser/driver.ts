@@ -50,6 +50,7 @@ import {
   type RevealAction,
   type SnapshotFile,
   sourceLevel,
+  withApart,
 } from '../snapshot/index.ts';
 
 /** A page read now, its snapshot written when wanted (`BrowserDriver.read`). */
@@ -616,10 +617,7 @@ export class BrowserDriver implements Driver {
         for (const [ref, a] of own.held.attributes ?? []) held.attributes!.set(ref, a);
         if (own.held.less) less.push(own.held.less);
         skipped += own.skippedHits;
-        return own.html.replace(
-          /\u0002([^\u0002]+)\u0002/g,
-          (_m, ref: string) => g.canvasMarks.get(ref) ?? '',
-        );
+        return withApart(own.html, (ref) => g.canvasMarks.get(ref) ?? '');
       };
       let html = withNames(markupOf(g.top), g.named);
       for (const o of g.others) {

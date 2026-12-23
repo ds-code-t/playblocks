@@ -461,3 +461,20 @@ test('what a plain list shut shows as chosen is a Text of the list, in every mod
     ['select'],
   );
 });
+
+test('a place counted from the end is found by every way that counts', () => {
+  const s = page(
+    `<ul id="l"><li id="a">A <b>1</b></li><li id="b">B <b>1</b> <b>2</b></li><li id="c">C</li></ul>
+     <p><button id="x">Go</button><button id="y">Go</button></p><p><button id="z">Go</button><button id="w">Go</button></p>
+     <section id="out" aria-label="Out"><input><section id="in" aria-label="In"><input></section></section>`,
+  );
+  assert.deepEqual(ids(s, 'the last Item'), ['c']);
+  assert.deepEqual(ids(s, 'the 2nd from last Item'), ['b']);
+  assert.deepEqual(ids(s, 'Item #3 from last'), ['a']);
+  assert.deepEqual(ids(s, 'the 4th from last Item'), []);
+  assert.deepEqual(ids(s, 'the "Go" Button in the 2nd from last Group'), ['x', 'y']);
+  assert.deepEqual(ids(s, 'the "Go" Button in the 3rd from last Group'), []);
+  // Of one in another, the innermost that holds as many.
+  assert.deepEqual(ids(s, 'the Element with the last Textbox'), ['in']);
+  assert.deepEqual(ids(s, 'the Element with the 2nd from last Textbox'), ['out']);
+});

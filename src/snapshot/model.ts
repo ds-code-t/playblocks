@@ -234,7 +234,7 @@ export const ATTR = {
   cover: 'data-pb-cover',
   /** Where on it a press goes, from the corner inside its border: only where that is not its middle (it is covered, or something else it holds). */
   spot: 'data-pb-spot',
-  /** It has no size of its own: its box is where its words are drawn. */
+  /** It has no size of its own: its box is where its words are drawn. The element it is pressed on, where `spot` is then. */
   flat: 'data-pb-flat',
   /** What a pointer lands on in its place, where that is not what hides it. */
   taker: 'data-pb-taker',
@@ -319,6 +319,7 @@ const NUMBERS = [
   ATTR.cover,
   ATTR.taker,
   ATTR.spot,
+  ATTR.flat,
   ATTR.against,
   ATTR.stays,
   ATTR.hoverBy,

@@ -5,7 +5,7 @@
 // Pure: no driver, no Playwright.
 import type * as Linkedom from 'linkedom';
 import { lazyModule } from '../registry/index.ts';
-import { type HeldRead, heldRead, holdRead } from './held.ts';
+import { apartMark, type HeldRead, heldRead, holdRead, withApart } from './held.ts';
 import { ATTR, type SnapshotFile } from './model.ts';
 import { wroteAs } from './written.ts';
 
@@ -20,7 +20,7 @@ interface GraftPlace {
   scale: number;
 }
 
-const ID_ATTRS = [ATTR.id, ATTR.cover, ATTR.taker, ATTR.against] as const;
+const ID_ATTRS = [ATTR.id, ATTR.cover, ATTR.taker, ATTR.against, ATTR.flat] as const;
 
 /**
  * Put a page's capture into a desktop snapshot. Its refs get the prefix (`w0` + `n12` = `w0n12`),
@@ -80,11 +80,13 @@ export function graftPage(
     host.replaceWith(root);
   } else host.appendChild(root);
   const [ours, its] = [heldRead(desktop), heldRead(page)];
-  const both = <T>(part: (read: HeldRead) => Map<string, T> | undefined) =>
+  /** A text with the places it keeps for what stands apart under the refs they have here. */
+  const placed = (text: string): string => withApart(text, (ref) => apartMark(`${prefix}${ref}`));
+  const both = <T>(part: (read: HeldRead) => Map<string, T> | undefined, as = (x: T): T => x) =>
     new Map([
       // The host's own value was the tree's word for the page.
       ...[...((ours && part(ours)) ?? [])].filter(([ref]) => ref !== at.host),
-      ...[...((its && part(its)) ?? [])].map(([ref, x]): [string, T] => [`${prefix}${ref}`, x]),
+      ...[...((its && part(its)) ?? [])].map(([ref, x]): [string, T] => [`${prefix}${ref}`, as(x)]),
     ]);
   const own = (refs: ReadonlySet<string>) =>
     new Set([...refs].filter((ref) => ref.startsWith(prefix)).map((ref) => ref.slice(prefix.length)));
@@ -92,7 +94,7 @@ export function graftPage(
     ...(ours?.less?.(away, shown) ?? []),
     ...[...(its?.less?.(own(away), own(shown)) ?? [])].map(([ref, text]): [string, string] => [
       `${prefix}${ref}`,
-      text,
+      placed(text),
     ]),
   ];
   const html = d.body.innerHTML;
@@ -118,7 +120,7 @@ export function graftPage(
     grafted,
     (ours || its) && {
       values: both((read) => read.values),
-      drawn: both((read) => read.drawn),
+      drawn: both((read) => read.drawn, placed),
       attributes: both((read) => read.attributes),
       ...(ours?.less || its?.less ? { less } : {}),
     },

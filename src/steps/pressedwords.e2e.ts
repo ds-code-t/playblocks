@@ -103,20 +103,107 @@ test('words of a thing with no size are pressed where they are drawn', async (t)
         ['click the "Line in a line" Text', 'click in'],
       ],
     ],
+    // What stands in the middle of such words is no part of them.
+    [
+      `<section style="border: 25px solid; width: 300px"><div role="alert" id="kept" style="display: contents">Order kept<br><button id="del">Delete</button><br>until noon</div></section>
+       <ul><li id="apples" style="display: contents">Apples <button id="rm" style="width: 120px">Remove</button> fresh</li></ul>
+       <div id="thin" style="width: 0; white-space: nowrap">Kept <a id="see" href="#x">see the order</a> now</div>
+       <p><i id="low" style="display: block; line-height: 0">Low <a id="all" href="#x">all of the line</a> line</i></p>`,
+      [
+        ['click the Text containing "Order kept"', 'click kept'],
+        ['click the Alert', 'click kept'],
+        ['click the "Delete" Button', 'click del'],
+        ['click the 1st Item', 'click apples'],
+        ['click the Text containing "Kept see"', 'click thin'],
+        ['click the Text containing "Low all"', 'click low'],
+      ],
+    ],
   ]);
 });
 
-test('where the middle is the element itself, or all of it is pressed as one, the middle is pressed', async (t) => {
+/** The page of a frame that says what is pressed in it. */
+const FRAME = `<body style='margin: 0' onclick='parent.pressed.push(&quot;click in the frame&quot;)'><button style='width: 300px; height: 100px'>Pay now</button>`;
+
+test('what takes a press for itself in the middle of words is not pressed for them', async (t) => {
+  const middle = 'width: 400px; text-align: center';
   await presses(t, [
+    // A page of its own, a film with its keys, a picture with a map, and what the page's root listens for.
     [
-      `<p id="p" style="width: 300px">See <a id="a" href="#x">all the terms of it</a></p>
-       <button id="save" style="width: 200px; height: 80px">Save<div id="now" style="height: 40px">now</div></button>
-       <label id="city" style="display: block; width: 340px">City <input id="c" style="width: 280px"></label>`,
+      `<div id="card" style="${middle}">Pay by card<br><iframe style="width: 300px; height: 100px" srcdoc="${FRAME}"></iframe></div>
+       <div id="film" style="${middle}">Our film<br><video id="v" controls style="width: 300px; height: 90px"></video></div>
+       <div id="shops" style="${middle}">Our shops<br><img id="im" usemap="#m" alt="" style="width: 300px; height: 90px" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='90'/%3E"></div>
+       <map name="m"><area id="area" shape="rect" coords="0,0,300,90" href="#x"></map>
+       <div id="saved" style="width: 300px">Saved <span id="undo" class="undo" style="display: inline-block; width: 250px; cursor: pointer">Undo it</span></div>`,
       [
-        ['click the "all the terms of it" Text', 'click a'],
-        ['click the "Save now" Button', 'click now'],
-        ['click the "City" Label', 'click c'],
+        ['click the Text containing "Pay by card"', 'click card'],
+        ['click the Text containing "Our film"', 'click film'],
+        ['click the Text containing "Our shops"', 'click shops'],
+        ['click the Text containing "Saved"', 'click saved'],
+        ['click the "Undo it" Text', 'click undo'],
       ],
     ],
+    // A link in a label is no field of it, and a button in a link is no part of the link.
+    [
+      `<div style="width: 400px"><input type="checkbox" id="c"><label for="c" id="agree" style="display: inline-block; width: 300px; text-align: center">I agree to <a id="terms" href="#t">all of the terms here</a></label></div>
+       <label id="sure" style="display: inline-block; cursor: default"><span id="yes" style="cursor: pointer">I am sure</span> <a id="why" href="#w">what it is that this is about</a></label>
+       <a id="shoes" href="#s" style="display: block; width: 300px"><div id="name" style="text-align: center">Shoes<br><button id="keep" style="width: 200px">Keep</button></div></a>`,
+      [
+        ['click the "I agree to all of the terms here" Label', 'click agree'],
+        ['click the "all of the terms here" Link', 'click terms'],
+        ['click the "I am sure what it is that this is about" Label', 'click yes'],
+        ['click the "Shoes Keep" Link', 'click name'],
+      ],
+    ],
+    // Words in a box of their own beside what stands in the middle, in a list as libraries draw it.
+    [
+      `<ul style="width: 300px; margin: 0; padding: 0"><li id="pears" style="display: flex; justify-content: center"><div style="width: 60px"><span id="word">Pears</span></div><button id="rm" style="width: 200px; height: 60px">Remove</button></li></ul>
+       <table><tr><td style="width: 150px">Kiwis from far off</td><td><button id="drop" style="width: 200px">Drop</button></td><td id="cell" style="width: 220px">New</td></tr></table>`,
+      [
+        ['click the Item containing "Pears"', 'click word'],
+        ['click the Row containing "Kiwis"', 'click cell'],
+      ],
+    ],
+    // Words in no colour are none, and those a style draws are.
+    [
+      `<div id="blank" style="width: 300px; text-align: center"><span style="color: transparent">Nobody reads these words here</span> No<br><button id="b" style="width: 200px; height: 80px">Go</button></div>
+       <style>#count::before { content: "3 new"; display: block }</style><div id="count" style="width: 200px"><button id="open" style="width: 200px; height: 80px">Open</button></div>`,
+      [
+        ['click the Text containing "No"', 'click blank'],
+        ['click the "3 new" Text', 'click count'],
+      ],
+    ],
+    // Thick borders are no columns.
+    [
+      `<div id="thick" style="border: 40px solid; width: 200px; text-align: center">Bordered<br><button id="in" style="width: 150px; height: 60px">Go</button></div>`,
+      [['click the Text containing "Bordered"', 'click thick']],
+    ],
+    // The middle stands between two pixels, the lower of which is the button's.
+    [
+      `<div id="near" style="position: relative; width: 200px; height: 57px">Order<button id="edge" style="position: absolute; left: 0; top: 29px; width: 200px; height: 20px">Edge</button></div>`,
+      [['click the Text containing "Order"', 'click near']],
+    ],
+  ]);
+});
+
+test('a thing in a box that scrolls is pressed where it shows', async (t) => {
+  await presses(t, [
+    [
+      `<div style="width: 300px; height: 200px; overflow-y: auto"><div style="height: 400px"></div><div id="row" style="margin: 0 -12px">Refund denied</div><div style="height: 100px"></div></div>
+       <div style="height: 200px; width: 300px; overflow: auto"><div id="long" role="group" aria-label="Long" style="height: 700px"></div></div><div style="height: 400px"></div>`,
+      [
+        ['click the Text containing "Refund denied"', 'click row'],
+        ['click the "Long" Group', 'click long'],
+      ],
+    ],
+    // Words of no box of their own at its edge, half in sight, are pressed on that half.
+    [
+      `<div id="list" style="width: 300px; height: 60px; overflow: auto; line-height: 18px"><div style="height: 52px"></div><div id="half" style="display: contents">Half shown</div><div style="height: 90px"></div></div><button id="next">Next</button>`,
+      [['click the Text containing "Half shown"', 'click half']],
+    ],
+    // Those it has scrolled away are brought there first: what stands under the box is not pressed for them.
+    ...['display: contents', 'width: 0; white-space: nowrap'].map((style): [string, [string, string][]] => [
+      `<div style="width: 300px; height: 60px; overflow: auto"><div style="height: 90px"></div><div id="away" style="${style}">Scrolled away</div></div><button id="under" style="display: block; width: 300px; height: 80px">Delete</button>`,
+      [['click the Text containing "Scrolled away"', 'click away']],
+    ]),
   ]);
 });

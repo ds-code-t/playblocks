@@ -6,7 +6,7 @@
 import type { Page } from '@playwright/test';
 import type { Driver, Gesture } from '../driver/index.ts';
 import { later, PbError, valueShort } from '../registry/index.ts';
-import { compares, type Description, getCategory } from '../element-types/index.ts';
+import { atPlace, compares, type Description, getCategory } from '../element-types/index.ts';
 import {
   evidence,
   evidenceLine,
@@ -141,7 +141,7 @@ const pickOf = (q: Query): number | undefined => (typeof q === 'object' ? picks.
 export const picked = (q: Query, all: SNode[]): SNode[] => {
   const o = pickOf(q);
   if (o === undefined) return all;
-  const n = o === -1 ? all.at(-1) : all[o - 1];
+  const n = atPlace(all, o);
   return n ? [n] : [];
 };
 
@@ -328,15 +328,15 @@ function placeWords(
   };
 }
 
-/** The ordinal's pick among matches already in order: 1-based, -1 the last. */
+/** The ordinal's pick among matches already in order. */
 function pickOrdinal(all: SNode[], ordinal: number, target: Query): SNode {
-  const n = ordinal === -1 ? all.at(-1) : all[ordinal - 1];
-  if (!n)
-    throw new PbError(
-      'E_NOT_FOUND',
-      `nothing matches ${saidOf(target)} (number ${ordinal === -1 ? 'last' : ordinal} of ${all.length})`,
-    );
-  return n;
+  const n = atPlace(all, ordinal);
+  if (n) return n;
+  const place = ordinal < 0 ? `${-ordinal} from last` : ordinal;
+  throw new PbError(
+    'E_NOT_FOUND',
+    `nothing matches ${saidOf(target)} (number ${ordinal === -1 ? 'last' : place} of ${all.length})`,
+  );
 }
 
 export async function locateOn(

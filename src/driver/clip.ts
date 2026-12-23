@@ -17,5 +17,8 @@ export const clipsAll = (clip: string | undefined, cp: string | undefined): bool
     if (pct.length && (t + b >= 100 || r + l >= 100)) return true;
   }
   if (cp && /^(circle|ellipse)\(0(px|%)?[\s)]/.test(cp)) return true;
-  return false;
+  // Corners that all stand in one place, or on one line.
+  const polygon = cp?.match(/^polygon\((?:\w+,)?([^()]*)\)/)?.[1];
+  const corners = polygon?.split(',').map((corner) => corner.trim().split(/\s+/));
+  return !!corners && [0, 1].some((axis) => corners.every((at) => at[axis] === corners[0]![axis]));
 };

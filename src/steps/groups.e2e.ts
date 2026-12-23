@@ -6,6 +6,7 @@ import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { query, Snapshot } from '../snapshot/index.ts';
+import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
 
 const PAGE = `
@@ -100,6 +101,8 @@ test('groups, Sections, items and between', async () => {
     for (const [line, pressed] of [
       ['click the 1st Item of the "Fruit" List', 'Apples '],
       ['click the last Item of the "Fruit" List', 'Kiwis '],
+      ['click the 2nd from last Item of the "Fruit" List', 'Pears '],
+      ['click Item #3 of the "Fruit" List', 'Kiwis '],
       ['click an Item of the "Fruit" List', 'Apples '],
       ['click 2 Items of the "Fruit" List', 'Apples Pears '],
       ['click every Item of the "Fruit" List', 'Apples Pears Kiwis '],
@@ -112,8 +115,49 @@ test('groups, Sections, items and between', async () => {
     }
     await run('ensure the 2nd Item of the "Fruit" List is "Pears"');
     await run('ensure exactly 3 Items of the "Fruit" List are visible');
+    await run('ensure the Items of the "Fruit" List do not contain "Apples Pears"');
     const fruit = new Snapshot(await new BrowserDriver(page).snapshot());
     assert.equal(fruit.node(query(fruit, 'the 2nd Item of the "Fruit" List')[0].ref).text, 'Pears');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a place counted from the end is found, whatever counts it', async () => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  try {
+    const page = await browser.newPage();
+    const host = driverHost(new BrowserDriver(page, { timeout: 1000 }), process.cwd());
+    await page.setContent(
+      `<table><tr><td>A</td></tr><tr><td>B</td></tr><tr><td>C</td></tr></table>
+       <ul aria-label="Fruit"><li>Apples <b>new</b></li><li>Pears <b>new</b> <b>dear</b></li></ul>${PAGE}`,
+    );
+    for (const run of [
+      (s: string) => runSentence(page, s, { timeout: 600 }),
+      (s: string) => runOnDriver(host, s, { timeout: 600 }),
+    ]) {
+      for (const line of [
+        'ensure the 2nd from last Row contains "B"',
+        'ensure Row #3 from last contains "A"',
+        'ensure the last Row contains "C"',
+        'ensure the 4th from last Row does not exist',
+        'ensure the 2nd from last Item in the "Fruit" List contains "Apples"',
+        // Counted in each that holds them: one item has two.
+        'ensure the Item with the 2nd from last Text is "Pears new dear"',
+        'ensure the 1st "Open" Button in the 2nd from last Group is visible',
+      ])
+        await run(line);
+      for (const line of [
+        'ensure the 2nd from last Row does not exist',
+        'ensure no 2nd from last Row contains "B"',
+      ])
+        await assert.rejects(run(line), /it shows "B"|it holds for 1 of 1/, line);
+      await run('click the 1st "Open" Button in the 2nd from last Group');
+      assert.equal(await page.locator('#out').textContent(), 'Open Order 3');
+    }
   } finally {
     await browser.close();
   }

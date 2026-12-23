@@ -250,7 +250,7 @@ function markupOf(html: string): string[] {
   for (const m of html.matchAll(/ data-pb-id="([^"]+)"/g)) seen.set(m[1], `#${seen.size}`);
   return html
     .replace(
-      / (data-pb-(?:id|cover|taker|frame|hover-by|canvas|scope))="([^"]+)"/g,
+      / (data-pb-(?:id|cover|taker|flat|frame|hover-by|canvas|scope))="([^"]+)"/g,
       (_m, a, ref) => ` ${a}="${seen.get(ref) ?? ref}"`,
     )
     .replace(/ data-pb-wrote="[^"]+"/g, (mark) => mark.replace(/\bn\d+/g, (ref) => seen.get(ref) ?? ref))

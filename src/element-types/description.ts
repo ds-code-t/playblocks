@@ -71,7 +71,7 @@ export interface Description {
   within?: number;
   /** Written as a plural ("the Buttons"): more than one, as in plain English. */
   plural?: boolean;
-  /** 1-based; -1 is last. */
+  /** Its place among the matches (`atPlace`): from 1 up, or from the end, -1 the last. */
   ordinal?: number;
   states: string[];
   /**
@@ -102,6 +102,10 @@ export interface Description {
    */
   so?(n: object): boolean;
 }
+
+/** The one at a place of a list in order: counted from 1, or from the end where it is below 0 (-1 the last, -2 the one before it). */
+export const atPlace = <T>(list: readonly T[], place: number): T | undefined =>
+  place < 0 ? list.at(place) : list[place - 1];
 
 /**
  * A thing named in a message, as an outline names an element: its type and its name (`Button

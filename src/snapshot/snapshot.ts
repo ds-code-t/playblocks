@@ -10,7 +10,7 @@ import { drawnList, listBeside, pickedIn, pressedThrough } from './drawnlist.ts'
 import { faceOf } from './faces.ts';
 import { behind, showsNow } from './shown.ts';
 import { onlyStyleWords, textsOn, wordsUnseen } from './stylewords.ts';
-import { type HeldRead, heldRead } from './held.ts';
+import { type HeldRead, heldRead, withApart } from './held.ts';
 import { keepsItsWords, nearWords } from './nearwords.ts';
 import { holdWhole } from './written.ts';
 import {
@@ -127,7 +127,17 @@ export function addClaim(el: Element, field: string, source: string, value: unkn
 }
 
 /** Elements whose whole content never shows, whatever is in it. */
-const HOLDS_NOTHING_SHOWN = new Set(['head', 'pb-head', 'script', 'style', 'template', 'noscript']);
+const HOLDS_NOTHING_SHOWN = new Set([
+  'head',
+  'pb-head',
+  'script',
+  'style',
+  'template',
+  'noscript',
+  // What a drawing keeps for other parts of it.
+  'defs',
+  'symbol',
+]);
 /** What shows without words: a picture, a drawing. */
 const SHOWS = /^(img|svg|canvas|video|object|embed|iframe)$/;
 const NEVER_SHOWN = new Set([
@@ -272,11 +282,12 @@ function intersect(a: Box, b: Box): Box | undefined {
 }
 
 /**
- * How far to scroll a box into a clip along one axis (negative: up or left), or undefined when the
- * scroll range does not reach: to the middle, as a person does, clear of the bars that stay at the
- * edges, as far as the range goes. The range never goes below zero: a page a scrollbar's width
- * narrower than the window has nothing to scroll sideways, not a negative amount (which would send
- * headed sessions to resize the window). `short`: how much of it may still be cut off at the end of the range.
+ * How far to scroll a box into a clip along one axis (negative: up or left): to the middle, as a person
+ * does, clear of the bars that stay at the edges, as far as the range goes. Where the range does not bring in
+ * all of it (a row that hangs off the left of a list), to its end, when more than a strip of it (`least`)
+ * shows there; else undefined. The range never goes below zero: a page a scrollbar's width narrower than the
+ * window has nothing to scroll sideways, not a negative amount (which would send headed sessions to resize the
+ * window).
  */
 export function scrollDelta(
   b: Box,
@@ -284,7 +295,7 @@ export function scrollDelta(
   axis: 'x' | 'y',
   min: number,
   max: number,
-  short = 0.5,
+  least = THRESHOLDS.sliver,
 ): number | undefined {
   min = Math.min(0, min);
   max = Math.max(0, max);
@@ -293,7 +304,11 @@ export function scrollDelta(
   if (p < cp) d = p - cp;
   else if (p + size > cp + csize) d = Math.min(p - cp, p + size - (cp + csize));
   if (!d) return 0;
-  if (d < min - short || d > max + short) return undefined;
+  const far = Math.min(max, Math.max(min, d));
+  if (Math.abs(d - far) > 0.5) {
+    const part = Math.min(p - far + size, cp + csize) - Math.max(p - far, cp);
+    return part >= Math.min(least, size / 2) ? Math.round(far) : undefined;
+  }
   const middle = p + size / 2 - (cp + csize / 2);
   return Math.round(size < csize ? Math.min(max, Math.max(min, middle)) : d);
 }
@@ -635,6 +650,7 @@ export class Snapshot {
     this.#chainReveals();
     this.#modalLevels();
     this.#textsShown(held);
+    if (held) this.#saysApart();
     this.#sections(within);
     this.#labels(known);
   }
@@ -674,6 +690,20 @@ export class Snapshot {
     // What is still to be opened says what shows once it is.
     if (this.nodes.some(behind))
       without(new Set(this.nodes.filter((n) => n.level === 'hidden').map((n) => n.el)), behind);
+  }
+
+  /** Puts the words of a frame's page, and those drawn on a canvas, in the text of what they stand in, where they show. */
+  #saysApart(): void {
+    // From the last to the first, so a page is told whole before what holds its frame.
+    for (const n of this.nodes.toReversed()) {
+      const said = withApart(n.text, (ref) => {
+        const at = this.byRef.get(ref);
+        if (!at || !(behind(n) ? at.level !== 'hidden' : showsNow(at))) return '';
+        const page = at.el.firstElementChild;
+        return (page?.localName === 'pb-frame' ? this.byEl.get(page)! : at).text;
+      });
+      if (said !== n.text) n.text = norm(said);
+    }
   }
 
   /** What an element is in, from what its parent is in and what it says itself. */
@@ -969,9 +999,8 @@ export class Snapshot {
           return;
         }
         const { min, max } = along ?? rangeOf(numbers(c.scroll), c.how);
-        // The last title may stay cut at its edge: a head is a little wider than its rows (their borders).
-        const dx = scrollDelta(cur, a.box, 'x', min.x, max.x, along && Math.min(SCROLLBAR, cur.w / 2));
-        const dy = scrollDelta(cur, a.box, 'y', min.y, max.y);
+        const dx = scrollDelta(cur, a.box, 'x', min.x, max.x, least);
+        const dy = scrollDelta(cur, a.box, 'y', min.y, max.y, least);
         if (dx === undefined || dy === undefined) {
           if (part) continue;
           hide(along ? `outside the clipping box ${a.ref}` : `out of reach in ${a.ref}`);
@@ -1008,8 +1037,8 @@ export class Snapshot {
       if (opened) {
         // Its place after opening is not known yet: the reveal stops at the open step.
       } else if (away) {
-        const dx = scrollDelta(cur, this.viewport, 'x', min.x, max.x);
-        const dy = scrollDelta(cur, this.viewport, 'y', min.y, max.y);
+        const dx = scrollDelta(cur, this.viewport, 'x', min.x, max.x, least);
+        const dy = scrollDelta(cur, this.viewport, 'y', min.y, max.y, least);
         if (dx !== undefined && dy !== undefined) {
           reveal.unshift({ action: 'scroll', target: 'page', dx, dy });
         } else {
@@ -1216,15 +1245,11 @@ export class Snapshot {
   #faces(known: Known): void {
     if (!this.hasGeometry) return;
     for (const n of this.nodes) {
-      // The words of one of no size are pressed where they are, on the nearest it stands in that is there.
-      if (n.box && n.el.hasAttribute(ATTR.flat)) {
-        const [x, y] = [n.box.x + n.box.w / 2, n.box.y + n.box.h / 2];
-        const round = (b: Box) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h;
-        const on = this.ancestors(n).find((a) => a.box && !a.el.hasAttribute(ATTR.flat) && round(a.box));
-        if (on) {
-          n.press = on.ref;
-          n.pressAt = { x: x - on.box!.x, y: y - on.box!.y };
-        }
+      // The words of one of no size are pressed where they are, on what it stands in.
+      const on = this.byRef.get(n.el.getAttribute(ATTR.flat) ?? '');
+      if (on) {
+        n.press = on.ref;
+        n.pressAt = n.spot;
       }
       const list = drawnList(this, n, known);
       if (list) {
@@ -1329,8 +1354,8 @@ export class Snapshot {
     const { min, max } = this.#pageHolds;
     for (const n of dialog ? this.#behindStill : []) {
       if (dialog!.el.contains(n.el) || n.el.contains(dialog!.el)) continue;
-      const dx = scrollDelta(n.box!, this.viewport, 'x', min.x, max.x);
-      const dy = scrollDelta(n.box!, this.viewport, 'y', min.y, max.y);
+      const dx = scrollDelta(n.box!, this.viewport, 'x', min.x, max.x, this.#cut.sliver);
+      const dy = scrollDelta(n.box!, this.viewport, 'y', min.y, max.y, this.#cut.sliver);
       if (dx === undefined || dy === undefined) continue;
       n.level = 'reachable';
       n.why = undefined;

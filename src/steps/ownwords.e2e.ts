@@ -224,6 +224,72 @@ test('words that a style puts out of sight are said by nothing they stand in', a
   }
 });
 
+const HANGING = `<!doctype html><meta charset="utf-8"><style>body { margin: 0 }</style>
+<div style="width: 300px; height: 100px; overflow-y: auto"><div style="height: 300px">List</div><div style="margin: 0 -12px">Refund denied</div></div>
+<main style="width: 400px; height: 200px; overflow: auto"><iframe style="width: 380px; height: 2000px; border: 0" srcdoc="<div style='height: 640px'>Top</div><p>Payment refused</p><button>Pay again</button>"></iframe></main>
+<div style="width: 0; white-space: nowrap">Thin words<br><iframe style="width: 90px; height: 90px" srcdoc=""></iframe></div>
+<div style="zoom: 1.5"><div style="width: 200px; height: 60px; overflow: auto"><div style="height: 150px"></div><p>Zoomed words</p></div></div>
+<div style="height: 400px"></div>
+<section aria-label="Low" style="margin: 0 -12px">Far down</section>
+<script>document.querySelector('main').scrollTop = 550</script>`;
+
+test('what hangs off a box that scrolls, or stands in a long frame scrolled on, is in sight', async (t) => {
+  for (const [way, run] of await ways(t, HANGING)) {
+    for (const line of [
+      'ensure any Text contains "Refund denied"',
+      'ensure the Page contains "Refund denied"',
+      'ensure any Text contains "Payment refused"',
+      'ensure the "Pay again" Button is visible',
+      'ensure the "Low" Section is visible',
+      // Of no width, and high by what stands under its words: they are as large as they are drawn.
+      'ensure any Text contains "Thin words"',
+      // How far a box scrolls is told as large as it is drawn.
+      'ensure any Text contains "Zoomed words"',
+    ])
+      await run(line);
+    for (const line of ['ensure no Text contains "Refund denied"', 'ensure no "Pay again" Button exists'])
+      await assert.rejects(run(line), /it holds for 1 of/, `${way}: ${line}`);
+  }
+});
+
+const FRAMED = `<title>Shop</title><main aria-label="Desk">Main words
+<iframe srcdoc="Outer says <iframe srcdoc='Inner says'></iframe> and more <p style='display: none'>Gone there</p>"></iframe> after it</main>
+<section aria-label="Card">In it <iframe srcdoc="Card declined"></iframe></section>
+<iframe srcdoc="Never shown" style="display: none"></iframe><iframe srcdoc="Faded away" style="opacity: 0"></iframe>
+<details><summary>More</summary><iframe srcdoc="Still shut"></iframe></details>
+<p>We <span style="content-visibility: hidden">take cards</span> here</p><table style="content-visibility: hidden"><tr><td>By table</td></tr></table>
+<video>This browser plays no film</video><canvas>This browser draws nothing</canvas>
+<x-bare>Handed on</x-bare><script>customElements.define('x-bare', class extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<style>:host { display: contents }</style><slot></slot>'; } })</script>
+<div style="clip-path: polygon(0 0, 0 0, 0 0)">Cut to nothing</div><svg width="90" height="20"><defs><text y="12">Kept for later</text></defs><text y="12">Drawn</text></svg>`;
+
+test('a place says what a frame in it shows, where the frame stands, and nothing said in its stead', async (t) => {
+  for (const [way, run] of await ways(t, FRAMED)) {
+    for (const line of [
+      'ensure the Main contains "Main words Outer says Inner says and more after it"',
+      'ensure the "Card" Section contains "In it Card declined"',
+      'ensure the "Card" Section does not contain "Inner says"',
+      'ensure the Page contains "Card declined"',
+      ...['Gone there', 'Never shown', 'Faded away', 'Still shut'].map(
+        (words) => `ensure the Page does not contain "${words}"`,
+      ),
+      // A part of a line and a table are never left out, whatever their style says.
+      'ensure the Page contains "We take cards here By table"',
+      'ensure any Text contains "take cards"',
+      'ensure no Text contains "This browser"',
+      // What a component of no size shows in its slot, and a drawing's words but for those it keeps.
+      'ensure any Text contains "Handed on"',
+      'ensure any Text contains "Drawn"',
+      ...['Cut to nothing', 'Kept for later'].flatMap((words) => [
+        `ensure no Text contains "${words}"`,
+        `ensure the Page does not contain "${words}"`,
+      ]),
+    ])
+      await run(line);
+    await assert.rejects(run('ensure the Page does not contain "Inner says"'), /Inner says and more/, way);
+  }
+});
+
 test('so it is of what a page showed, too', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':

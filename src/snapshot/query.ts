@@ -1,5 +1,6 @@
 // Queries on the canonical tree: CSS, XPath, role, text, refs, and element descriptions.
 import {
+  atPlace,
   type Category,
   categoryWord,
   type Description,
@@ -664,7 +665,7 @@ export function matchDescription(
         for (const h of matchDescription(snap, { ...target, ordinal: undefined }, ctxPool))
           for (let e = holdsItself(target) ? h.el : h.el.parentElement; e; e = e.parentElement)
             held.set(e, (held.get(e) ?? 0) + 1);
-        return [(n: SNode) => (held.get(n.el) ?? 0) >= Math.max(1, target.ordinal ?? 1)];
+        return [(n: SNode) => (held.get(n.el) ?? 0) >= Math.max(1, Math.abs(target.ordinal ?? 1))];
       });
   const fits = (n: SNode): boolean =>
     d.states.every(has(n)) && (!d.so || d.so(n)) && holding.every((holds) => holds(n));
@@ -834,8 +835,8 @@ export function matchDescription(
       .map((x) => x.n);
   }
   if (d.ordinal !== undefined) {
-    const i = d.ordinal === -1 ? list.length - 1 : d.ordinal - 1;
-    return list[i] ? [list[i]] : [];
+    const one = atPlace(list, d.ordinal);
+    return one ? [one] : [];
   }
   return list;
 }
@@ -909,7 +910,7 @@ function linesFor(
         said || row.context.some((c) => c.rel === 'in') ? 'anywhere' : !anyRow(snap, row, pool, human),
       );
   if (row.ordinal === undefined) return lines;
-  const at = lines.at(row.ordinal < 0 ? row.ordinal : row.ordinal - 1);
+  const at = atPlace(lines, row.ordinal);
   return at ? [at] : [];
 }
 
@@ -930,24 +931,17 @@ function inGroup(list: SNode[], g: Description): SNode[] {
     conts = conts.map((c) => (c ? (up.get(c) ?? c) : c));
   }
   const order: (Element | number)[] = [];
-  const idx = conts.map((c, k) => {
+  const groupOf = conts.map((c, k) => {
     const key = c ?? k;
     if (!order.includes(key)) order.push(key);
-    return order.indexOf(key);
+    return key;
   });
-  const want =
-    g.ordinal === undefined
-      ? order.length === 1
-        ? 0
-        : -2
-      : g.ordinal === -1
-        ? order.length - 1
-        : g.ordinal - 1;
-  if (want === -2)
+  if (g.ordinal === undefined && order.length !== 1)
     throw new PbError('E_AMBIGUOUS', `there are ${order.length} groups: say which`, {
       possibleCause: 'this may be because no position says which group (in the 1st Group, in the last Group)',
     });
-  return list.filter((_, k) => idx[k] === want);
+  const want = atPlace(order, g.ordinal ?? 1);
+  return list.filter((_, k) => groupOf[k] === want);
 }
 
 /** What a person acts on. */

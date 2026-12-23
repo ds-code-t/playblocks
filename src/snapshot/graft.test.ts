@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { pressOn } from './faces.ts';
 import { graftHost, graftPage } from './graft.ts';
-import { type HeldRead, heldRead, holdRead } from './held.ts';
+import { apartMark, type HeldRead, heldRead, holdRead } from './held.ts';
 import { queryOne } from './query.ts';
 import { Snapshot } from './snapshot.ts';
 // A description in words is read by the project's grammar, which the steps module hands in.
@@ -98,4 +99,23 @@ test('words nobody sees in the page of a window are in the text of nothing round
     graftPage(desktop, holdRead({ ...page, html }, read), 'w0', { host: 'n2', x: 0, y: 40, scale: 1 }),
   );
   assert.deepEqual([s.node('w0n1').text, s.node('w0n2').text], ['Total', 'pounds']);
+});
+
+test('the words of a frame in the page of a window are in what stands round it, and a thing of no size is pressed there', () => {
+  const html = `<html><body><main data-pb-id="n1" data-pb-box="10,10,200,90">Pay <iframe data-pb-id="n2" data-pb-box="10,30,90,40"><pb-frame data-pb-id="f2n1" data-pb-box="10,30,90,40">by card</pb-frame></iframe>
+    <b data-pb-id="n3" data-pb-box="10,75,60,20" data-pb-flat="n1" data-pb-spot="30,75">Kept</b></main></body></html>`;
+  const drawn = new Map([
+    ['n1', `Pay\n${apartMark('n2')}\nKept`],
+    ['f2n1', 'by card'],
+  ]);
+  const whole = new Snapshot(
+    graftPage(desktop, holdRead({ ...page, html }, { values: new Map(), drawn }), 'w0', {
+      host: 'n2',
+      x: 0,
+      y: 40,
+      scale: 1,
+    }),
+  );
+  assert.equal(whole.node('w0n1').text, 'Pay by card Kept');
+  assert.deepEqual(pressOn(whole, whole.node('w0n3')), { ref: 'w0n1', spot: { x: 30, y: 75 } });
 });
