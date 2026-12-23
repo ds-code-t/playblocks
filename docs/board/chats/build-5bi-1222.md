@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bi of docs/plan.md: the rest of what pass 5bd found (findings 3 to 8), to completion
 started: 2026-12-23T00:59:15Z
-last seen: 2026-12-23T03:34:19Z
+last seen: 2026-12-23T03:41:29Z
 inbox mark: 2026-12-23T03:35:59Z
 
 ## Log
@@ -21,3 +21,4 @@ inbox mark: 2026-12-23T03:35:59Z
 - 2026-12-23T02:45:05Z a wait follows a phrase that says its own place; the browser files are green; ready for my turn
 - 2026-12-23T02:59:11Z a session's short lines put nothing on the page again; green on 5bg, waiting for my turn
 - 2026-12-23T03:34:19Z rebased on 5az, green; one test of mine made independent of the moment; holding for my place
+- 2026-12-23T03:41:29Z back after a restart of my session; the step is one commit, green on 5az, holding for my place
