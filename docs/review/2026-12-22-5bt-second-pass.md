@@ -2,7 +2,7 @@
 
 Chat `pass-5bt-1222`, 2026-12-22. This chat built none of what it checks. It proves the line of step 5bi (the rest of what pass 5bd found: what a wait counts from, `contains it`, what a test leaves running, looks of a live session, keys of the Workbench) under "Second pass" in `docs/open-items.md`, by running the program as the line says (held call 57), and changes nothing but this page and its own step's line in `docs/plan.md`.
 
-The tree under test is main at `02c08258` (the code of `42e23fe0`), on Linux with the installed Chrome (159), Node 22.24, two cores. Findings 1 and 2 were run again at `7e390832` (steps 6b-5, 6c-2, 5bm, 6b-6, 6d-1b and 6c-4 in it) and stand; 4 is of `eea3398bd`. "Older" means that the commit in front of step 5bi does the same. Each put-back was made alone in a scratch copy. The pages are this chat's own. No Mac and no Windows was at hand: their keys are those of the layouts VS Code ships.
+The tree under test is main at `02c08258` (the code of `42e23fe0`), on Linux with the installed Chrome (159), Node 22.24, two cores. Findings 1 and 2 were run again at `7e390832` (steps 6b-5, 6c-2, 5bm, 6b-6, 6d-1b and 6c-4 in it) and stand; 4 is of `eea3398bd`, `0ee153d9` and `31ef5e18`. "Older" means that the commit in front of step 5bi does the same. Each put-back was made alone in a scratch copy. The pages are this chat's own. No Mac and no Windows was at hand: their keys are those of the layouts VS Code ships.
 
 ## The answer in short
 
@@ -83,9 +83,10 @@ My recommendation: in a field on a Mac, what Alt types with a digit is what the 
 - What contains `{{k}}` contains the thing itself, always. The rule covers every kept thing, however it was kept, not only a saved one.
 - Several kept things (`contains any of {{$all(ks)}}`) are each the thing itself.
 - A kept thing that is gone from the page is not found, and its words are never used in its place.
+- In another worker, a line that acts on a kept thing, or asks what contains it, fails: that worker runs its own browser, which never held the thing, and the same words can be another's. The message says that the thing belongs to the first worker's page, and that `{{k.text}}` asks for its words.
 - A line that means the words says `{{k.text}}`. `"{{k}}"` in quotes is a text, so it means the words too.
 - A saved value that is no thing on the page (`save "Ada" as "w"`) is looked for in the words.
-- A comparison of values (`{{k}} is "Pick"`) uses the value as it was saved, as today.
+- A comparison of values (`{{k}} is "Pick"`) uses the value as it was saved, as today, in any worker.
 
 A "Pick" Button in the 1st Row and in the 2nd, the one of the 2nd kept, and a "Side" Section with the plain word `Pick` in it. Today `contains {{k}}` and `with {{k}}` go by the words of the thing, in whichever way it got its name:
 
@@ -120,9 +121,37 @@ Once the kept Button is gone from the page, and the 1st Row still has one of the
 | `ensure {{k}} does not exist` | holds | holds |
 | `ensure {{k}} is "Pick"`, `ensure the 1st Row contains {{k.text}}` | hold, by what was saved | hold |
 
-So the other lines tried have the rule already, and nothing stands in for a thing that is gone, one kept as `the last "Pick" Button` neither. A thing the page has drawn anew, which `is visible` still knows, is the thing, and is contained where it now stands. `named` in `src/lexicon/evaluate.ts` takes `itself`, which asks for no stand-in. That `does not contain {{k}}` holds for a thing that is gone is this chat's reading: what is not found is in no Row.
+Here the Button was kept by its place (`the 2nd "Pick" Button`), and then nothing stands in for it. Kept by words that fit another, something does: with `save the "Send" Button as "k"`, the button taken away and another "Send" put elsewhere,
 
-Open, for Dan: a listed call has another worker find a kept thing by its words alone, with a warning, since the thing itself is on the first worker's page (`docs/open-items.md`, "Another worker finds a kept thing by its words alone"). By the letter of the rule above it would not be found there.
+| The line | Today |
+| --- | --- |
+| `click {{k}}` | **presses the new one, and passes** |
+| `ensure {{k}} is visible`, `ensure {{k}} is in the "Side" Section` | **hold, of the new one** |
+| `ensure {{k}} does not exist` | holds, beside the two above |
+
+That is the setting `namedFallback`, whose default is a warning in the run's log (`findKept` in `src/steps/named.ts`). What contains `{{k}}` asks for the element alone (`itself` of `named` in `src/lexicon/evaluate.ts`), whatever the setting says. A thing the page has drawn anew, which the identity check still knows, is the thing. That `does not contain {{k}}` holds for a thing that is gone is this chat's reading: what is not found is in no Row.
+
+**Open, for the lead and Dan:** by the letter of the rule, `click {{k}}` fails there too. My recommendation: `namedFallback` is `'error'` by default, and stays a setting for who wants the other.
+
+A thing saved `to the run`, asked for by another worker on a page of the same markup:
+
+| The line | Today | To be |
+| --- | --- | --- |
+| `click {{k}}`, `hover over {{k}}` | **works on what fits its description, with a warning** | fails |
+| `ensure the 1st Row contains {{k}}` | **holds, by the words** | fails |
+| `ensure the Row with {{k}} …` | by the words | fails |
+| `ensure {{k}} is visible`, `is in the 2nd Row`, `{{k}}'s label is "Pick"` | hold | fail, as this chat reads it: they ask of the thing as it is now |
+| `ensure {{k}} exists`, and `does not exist` | the first fails, the second holds, beside `is visible` | fail, as this chat reads it: nothing there can tell |
+| `ensure {{k}} is "Pick"`, `contains "Pi"`, `is not "Zed"` | hold | hold |
+| `log {{k}}`, `save {{k}} as "again"`, `{{k.text}}`, `{{k.type}}` | work | the same |
+| `click {{k.query}}` | works | the same, as this chat reads it: the line itself asks for the description |
+
+Two things to build with it:
+
+- **The next test in the same worker does what another worker does,** in all 22 lines tried: its page is another as well. The same reason holds, so it fails too, and the message is true for both if it says that the thing is of the page of the test that saved it.
+- **Written `{{run: k}}`, the thing loses its type:** `click {{run: k}}` looks for `Element "Pick"` and finds three, and `ensure {{run: k}} is visible` says that `"visible" is a state of elements, not of values`. One answer for both ways to write it.
+
+`docs/open-items.md` lists the rule ("Another worker does not find a kept thing by its words"). The last test of `src/steps/keptvalues.e2e.ts` is the place for the guard.
 
 ### 5. Small points
 
@@ -140,4 +169,4 @@ Open, for Dan: a listed call has another worker find a kept thing by its words a
 - (3) 27 kinds of line, flow, step, check, block and wait, each begun as its test ends and 0.4 s after, with a test after it that counts what is pressed on its page and reads its record: in one worker and in two. Then 19 blocks with a click or a failure in them. With two workers the next test of the same worker is the one that is told, whichever it is.
 - (4) A line that checks one thing sixty times, with a read for each and with the looks kept, while the page changes by a text, a rule written, switched on or adopted, a colour, a fade by a class, an animation and `element.animate`, a value, a tick, the focus, a popover, a cover, a shadow root open and closed, a frame and another site's. Then nine openers over 30 rows, where the eighth press moves the table down, covers it, takes a row out, hides one by a rule, turns the order, changes the cells, draws all anew, renames the buttons or adds a row: at once on the page, and five of these 30 ms later in a frame and in a closed root. And the lines of a hundred rows by `step` on a real session: 2.2 to 4.5 s, and an emptied cell of the 90th row stops the line there.
 - (5) 22 Windows and 16 Mac layouts: each shipped key and nine more, in a field and out of one, and each sign the keyboard types, which no command may take. Then real presses on a virtual screen, with the layout set to US, British, German, French, Spanish, Italian, Swedish, Polish, Russian, Greek, Turkish and Dvorak.
-- Beyond the line, `contains it` and `with it` in 24 lines, with a thing, a value read and one written, on a page and on a session: right, but that `them` after `click every …` is the last one alone, which step 5bb has. For finding 4, fourteen lines after each of the four ways to keep the thing, and thirteen with the thing gone, drawn anew, or gone with all like it, on both.
+- Beyond the line, `contains it` and `with it` in 24 lines, with a thing, a value read and one written, on a page and on a session: right, but that `them` after `click every …` is the last one alone, which step 5bb has. For finding 4, fourteen lines after each of the four ways to keep the thing, and thirteen with the thing gone, drawn anew, or gone with all like it, on both; and 22 lines on a thing saved to the run, in the next test and in another worker, written both ways.
