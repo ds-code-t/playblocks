@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
 /** A sign-in page with two forms alike, a notice over it, and a question before it lets anyone in. */
@@ -32,7 +32,7 @@ login:
 `;
 
 const SPEC = `import { expect } from '@playwright/test';
-import { actingAs, pb, profile, registerCategory, resolve, test } from 'playblocks';
+import { actingAs, pb, profile, resolve, test } from 'playblocks';
 
 profile({ waitTime: 700 });
 
@@ -107,10 +107,6 @@ test('a claim asked reads the user of the moment', async () => {
 });
 test('a verb of a type: each line of its way as a line of a test', async ({ page }) => {
   await page.goto(resolve('{{env:PAGES}}/account?ada') as string);
-  registerCategory('Peek', {
-    query: 'role=button',
-    verbs: { click: 'try click the "Nope" Button\\nif it is visible, click it' },
-  });
   await pb('click the Peek');
   await pb('ensure the "Seen" Button is visible');
 });
@@ -132,6 +128,10 @@ test('a line a definition holds runs as a line of a test does', async (t) => {
     'data/apps/wrong.yaml': SHOP('in the "Orders" Region, ensure the Heading is "Hello ada"'),
     'data/users/ada.yaml': 'name: ada\n',
     't.spec.ts': SPEC,
+  });
+  defineIn(dir, 'element type', 'Peek', {
+    query: 'role=button',
+    verbs: { click: 'try click the "Nope" Button\nif it is visible, click it' },
   });
   const r = await runTests(dir, {}, { ...process.env, PAGES: `http://127.0.0.1:${port}` });
   assert.equal(r.passed, SPEC.match(/^ *test\('/gm)!.length + 1);

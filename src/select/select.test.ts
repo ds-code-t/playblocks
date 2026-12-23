@@ -5,7 +5,7 @@ import {
   explainText,
   formatQuery,
   parseQuery,
-  registerSelector,
+  setNamedSelectors,
   select,
   selectOne,
   tokenize,
@@ -116,13 +116,17 @@ test('explain: grouping, stages and the OR NOT warning', () => {
 });
 
 test('named selectors expand, catch cycles and unknown names', () => {
-  registerSelector('AB', 'a AND b');
+  setNamedSelectors({
+    AB: { query: 'a AND b' },
+    Loop1: { query: '@Loop2' },
+    Loop2: { query: '@Loop1' },
+  });
   assert.deepEqual(q('@AB AND even'), [4]);
-  registerSelector('Loop1', '@Loop2');
-  registerSelector('Loop2', '@Loop1');
   assert.throws(() => q('@Loop1'), /cycle/);
   assert.throws(() => q('@Nope'), /unknown named selector/);
-  assert.throws(() => registerSelector('bad name', 'a'), /selector names/);
+  // Those of another profile take the place of all of them.
+  setNamedSelectors({});
+  assert.throws(() => q('@AB'), /unknown named selector/);
 });
 
 test('selectOne: one, none, many', () => {
@@ -152,4 +156,9 @@ test('a named selector as a small flow: worked out each time it is used, never c
   assert.equal(namedSelectors()['flow.pick'], 'role=link');
   selector('flow.empty', () => '');
   assert.equal(namedSelectors()['flow.empty'], '', 'listed, without a query');
+  // A definition of the name is over it, and gives it back when it goes.
+  setNamedSelectors({ 'flow.pick': { query: 'role=checkbox' } });
+  assert.equal(namedSelectors()['flow.pick'], 'role=checkbox');
+  setNamedSelectors({});
+  assert.match(namedSelectors()['flow.pick'], /role=(button|link)/);
 });

@@ -8,7 +8,7 @@
 import { spawnSync } from 'node:child_process';
 import { version } from 'node:os';
 import { expect } from '@playwright/test';
-import { pb, registerCategory, test } from 'playblocks';
+import { pb, test } from 'playblocks';
 
 const windows = process.platform === 'win32';
 const desktop = process.env.PLAYBLOCKS_NO_DESKTOP !== '1';
@@ -82,8 +82,7 @@ test('the test app: fields, a check box, a list, a dialog, tabs, a table and dra
     await pb('click the "Delete" Button, then accept the Dialog');
     await pb('ensure the "Status" Text is "Deleted"');
     // Picture operands score crops of the app's window, as they do of a page.
-    // A query belongs in a type's definition: the Red Button is defined by it.
-    registerCategory('Red Button', { query: 'role=button AND paint~#d32f2f>40%' });
+    // A query belongs in a type's definition (profiles/default/element-types/red-button.ts).
     await pb('click the Red Button, then ensure the "Status" Text is "Danger clicked"');
     // Ordinals count the drawn boxes in reading order, not the app's tree order.
     await pb('switch to the "Red buttons" Tab');

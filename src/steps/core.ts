@@ -48,7 +48,7 @@ import {
 import { kinds, later, PbError, withArticle } from '../registry/index.ts';
 import { carriedType } from '../template/index.ts';
 import { readDefinitionFile } from '../data/index.ts';
-import { importCode, isCodeUnread, withCode } from './definitioncode.ts';
+import { codeUnread, importCode, withCode } from './definitioncode.ts';
 // The kinds are made before a profile's definitions are read: a definition names its kind.
 import './kinds.ts';
 import { meansNothing } from './meaning.ts';
@@ -60,8 +60,10 @@ import {
   innermost,
   layersOf,
   needProfile,
+  type RefusedDefinition,
   ROOT_PROFILE,
 } from './profilefiles.ts';
+import { loadValueTypes } from './valuetypedef.ts';
 import { MEANING_OF } from './wordkinds.ts';
 import { currentSettings } from '../settings/index.ts';
 
@@ -219,11 +221,12 @@ function grammarOf(layers: DefinitionLayer[], base: Definitions): ProjectDefinit
     } else if (isWord.has(h.kind)) {
       const was = base.words.find((w) => w.kind === h.kind && sameKey(w.key, key));
       if (!parts) {
-        // An element type or a value type may be no word of the grammar: its own file gives it.
-        if (!['type', 'valuetype'].includes(h.kind)) nothingThere(h);
+        nothingThere(h);
         if (was) remove.push({ is: 'word', name: was.key });
         continue;
       }
+      // An element type and a value type are words as the catalog and the lexicon have them (`base`).
+      if (h.kind === 'type' || h.kind === 'valuetype') continue;
       const { meaning: _m, ...def } = parts;
       const word: WordDef = { key: was?.key ?? key, kind: h.kind, ...def };
       if (was && isDeepStrictEqual(word, was)) continue;
@@ -274,9 +277,8 @@ async function asked<T>(
   make: (chain: string[], held: DefinitionLayer[], under: <R>(f: () => R) => R) => T,
 ): Promise<T> {
   if (whose.profile) needProfile(cwd, whose.profile);
-  const { loadSelectorFiles } = await later(() => import('./session.ts'));
-  const { underProfile } = await later(() => import('./profiles.ts'));
-  await loadSelectorFiles(cwd);
+  const { needDefinitions, underProfile } = await later(() => import('./profiles.ts'));
+  needDefinitions(cwd);
   const path = whose.try && (isAbsolute(whose.try) ? whose.try : join(cwd, whose.try));
   const tried = path ? triedDefinition(path, whose.try!) : undefined;
   const chain = whose.profile ? chainTo(cwd, whose.profile) : profileChain();
@@ -481,7 +483,7 @@ const membersInForce = (chain: string[]): WordDef[] =>
   ]);
 
 let typesOf: string | undefined;
-/** The project whose own types this process has read (its selector files): what they say is known here. */
+/** The project whose own types this process has read: what they say is known here. */
 export function typesReadOf(root: string): void {
   typesOf = root;
 }
@@ -518,9 +520,8 @@ function projectTypeWords(own: Set<string>, chain: string[] = []): (WordDef & { 
   const out: (WordDef & { carries?: string[] })[] = typeNames('in force')
     .filter((t) => !SHIPPED_NAMES.has(t.name.toLowerCase()) && !own.has(t.name.toLowerCase()))
     .map((t) => ({ ...typeWord({ ...t, tags: undefined }), carries: t.tags ?? [] }));
-  // The project's own value types (valuetypes.selectors.yaml) and those of the profiles in
-  // force (profiles/<name>/valuetypes.selectors.yaml) are words too.
-  // Only those defined in a file (shipped value types are words already, some as forms of others).
+  // Of the value types, only those a definition gives: PlayBlocks' own are words already, some as forms
+  // of others.
   const spelled = new Set(
     DEFINITIONS.words.flatMap((w) => [
       w.key,
@@ -563,6 +564,7 @@ function engineOver(
   held: DefinitionLayer[],
   blocks: ProjectDefinitions[],
 ): Engine {
+  loadValueTypes(cwd, held);
   // Names a test's own definitions give; one of the project's that has a type's name is refused as such.
   const own = new Set((given?.words ?? []).map((w) => w.key.toLowerCase()));
   const shippedNow = shippedInForce(chain, own);
@@ -638,8 +640,7 @@ function engineOver(
       openTags,
       openMembers: kindsOf(typeMembers('element')),
       valueTypesOf: writtenAs,
-      meansNothing: (word) =>
-        readingUnder(chain, () => meansNothing(word, { defs, cwd, types: typesOf === cwd })),
+      meansNothing: (word) => readingUnder(chain, () => meansNothing(word, { defs, types: typesOf === cwd })),
       givesOf: (ref) => givenKinds(ref),
     };
     built.set(key, e);
@@ -647,15 +648,21 @@ function engineOver(
   return e;
 }
 
+/** The value types of a chain that are refused, each with why. */
+export const valueTypesRefused = (cwd: string, chain: string[]): RefusedDefinition[] =>
+  loadValueTypes(cwd, layersOf(cwd, chain));
+
+/** The kinds whose code a value may reach that no line names: a value type's, a template function's. */
+const REACHED = new Set(['valuetype', 'template function']);
+
 /**
- * Import the code of the words a line says, or a slot of it may be filled with, before it is read: a word
- * whose meaning is code, in any of its forms, or the adverb the `comparison` setting names.
+ * Import the code a line needs before it is read: that of a word it says, or a slot of it may be filled
+ * with (in any of its forms, or as the adverb the `comparison` setting names), and that of the value
+ * types and the template functions, which a value it reads may use without its saying so.
  */
-export async function meaningsReady(line: string): Promise<void> {
+export async function codeReady(line: string): Promise<void> {
   const cwd = process.cwd();
-  const unread = layersOf(cwd, profileChain())
-    .flatMap((l) => l.held)
-    .filter((h) => h.parts && isCodeUnread(h, 'meaning'));
+  const unread = innermost(layersOf(cwd, profileChain())).filter((h) => h.parts && codeUnread(h).length);
   if (!unread.length) return;
   const said = line.toLowerCase();
   const engine = stepEngine(cwd);
@@ -663,14 +670,16 @@ export async function meaningsReady(line: string): Promise<void> {
   // A slot that takes a word of a kind may be filled with any of them.
   const kinds = new Set(wordSlots(engine, line).flatMap((s) => s.takes.words));
   const usual = String(currentSettings().comparison ?? '');
-  await importCode(
-    unread.filter(
-      (h) =>
-        h.key === usual ||
-        forms.some((f) => f.key === h.key && (kinds.has(f.kind) || said.includes(f.text.toLowerCase()))),
-    ),
-    'meaning',
+  const needs = unread.filter(
+    (h) =>
+      REACHED.has(h.kind) ||
+      h.key === usual ||
+      forms.some((f) => f.key === h.key && (kinds.has(f.kind) || said.includes(f.text.toLowerCase()))),
   );
+  await importCode(needs);
+  // A value type's examples are asked of its code once that is here.
+  const [wrong] = needs.some((h) => h.kind === 'valuetype') ? valueTypesRefused(cwd, profileChain()) : [];
+  if (wrong) throw wrong.error;
 }
 
 /**

@@ -4,7 +4,7 @@ import { data, pb, resolve, test } from 'playblocks';
 
 test('what a pattern matches and the values of a kind, out of a text', async () => {
   data.set('email', 'Your cases: Case 12-34 and Case 56-78. Ref R-9.');
-  // A typed pattern (one group gives that group) and the project's own value type (valuetypes.selectors.yaml).
+  // A typed pattern (one group gives that group) and the project's own value type (profiles/default/value-types/case-id.ts).
   await pb('save every /R-(\\d+)/ Match in "{{email}}" as "ref"');
   await pb('save every case-id in "{{email}}" as "caseId"');
   await pb('ensure the last 2 case-ids in "{{email}}" start with "Case"');

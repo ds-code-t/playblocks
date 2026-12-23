@@ -14,7 +14,6 @@
     flow: 'flow',
     call: 'call',
     data: 'data',
-    types: 'types',
     profile: 'profile',
     code: 'code',
     other: 'file',
@@ -276,19 +275,29 @@
 
   async function saveType(form) {
     const fd = new FormData(form);
-    const input = {
-      name: String(fd.get('name') ?? '').trim(),
+    const name = String(fd.get('name') ?? '').trim();
+    const shown = {
       writings: linesOf(fd.get('writings')),
-      ...(fd.get('of') ? { of: String(fd.get('of')) } : {}),
-      ...(fd.get('about') ? { about: String(fd.get('about')) } : {}),
+      of: String(fd.get('of') ?? ''),
+      about: String(fd.get('about') ?? ''),
       reads: pairsOf(fd.get('reads')),
       refuses: pairsOf(fd.get('refuses')),
     };
+    const at = `project/value-type/${name}`;
     try {
-      await call('valuetypes.save', input);
+      // What the form does not show of one the project has (its members, its code) stays as its file says it.
+      const had = view.types.some((x) => x.name === name && x.from !== 'PlayBlocks');
+      const [own] = had ? await call('defs.show', { at }) : [];
+      const value = Object.fromEntries(
+        Object.entries({ ...own?.parts, ...shown }).filter(([, v]) =>
+          typeof v !== 'object' ? v !== '' : Object.keys(v).length,
+        ),
+      );
+      const code = Object.keys(own?.code ?? {}).length ? { code: own.code } : {};
+      const [r] = await call('defs.add', { at: 'project', kind: 'value type', key: name, value, ...code });
       await load();
-      const t = view.types.find((x) => x.name === input.name);
-      view.note = `Saved ${input.name} to valuetypes.selectors.yaml`;
+      const t = view.types.find((x) => x.name === name);
+      view.note = `Saved ${name} to ${r.file}`;
       pickType(t);
     } catch (e) {
       view.pick.error = e.message;
@@ -299,7 +308,7 @@
   async function removeType(name) {
     if (!window.confirm(`Remove the value type ${name} from the project?`)) return;
     try {
-      await call('valuetypes.remove', { name });
+      await call('defs.change', { at: `project/value-type/${name}`, action: 'inherit' });
       await load();
       view.pick = undefined;
       view.note = `Removed ${name}`;

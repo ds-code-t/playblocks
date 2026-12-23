@@ -6,9 +6,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry, main } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
+import { readDefinitionFile } from '../data/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { startWorkbench } from './index.ts';
 
@@ -38,14 +39,7 @@ test('two', async () => {
 });
 `;
 
-const TYPES = `categories:
-  card:
-    query: css=.card
-    plural: Cards
-    variants:
-      - name: plain
-        query: css=.plain
-`;
+const CARD = { query: 'css=.card', plural: 'Cards', variants: [{ name: 'plain', query: 'css=.plain' }] };
 
 /** The canvas as the person sees it: the root, its kind, and each loose stack with whether it is greyed. */
 const canvas = (page: Page) =>
@@ -87,8 +81,8 @@ test('the root block of each work area, and loose blocks parked in the file', as
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'tests/m.spec.ts': SPEC,
-    'categories.selectors.yaml': TYPES,
   });
+  const card = defineIn(dir, 'element type', 'Card', CARD);
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry() });
   t.after(() => wb.stop());
   const agent = async (...argv: string[]) => {
@@ -205,7 +199,7 @@ test('the root block of each work area, and loose blocks parked in the file', as
   );
   assert.equal((await canvas(page)).loose.length, 1, 'only the file parked block lies loose');
 
-  // An element type's root is the type; a variant left loose is kept with it, never used (parked:).
+  // An element type's root is the type; a variant left loose is kept with it, never used (parked).
   const opened = await page.evaluate(() => (window as any).pbDefEditor.open('Card').then((x: any) => x));
   assert.equal(opened.type.toLowerCase(), 'card', JSON.stringify(opened));
   const def = await page.evaluate(() => {
@@ -221,9 +215,10 @@ test('the root block of each work area, and loose blocks parked in the file', as
   await page.waitForFunction(() => (window as any).pbDefEditor.state()?.parked === 1);
   await page.click('#def-save');
   await page.waitForFunction(() => /Saved/.test(document.querySelector('#def-note')?.textContent ?? ''));
-  const yaml = readFileSync(join(dir, 'categories.selectors.yaml'), 'utf8');
-  // A parked variant keeps the key its find rule was written under.
-  assert.match(yaml, /parked:\n\s+- name: plain\n\s+query: css=.plain/);
+  // A parked variant keeps the key its find rule was written under, and lies in a parked(...) of the file.
+  const { parts, parked } = readDefinitionFile(card)!;
+  assert.deepEqual(parts, { query: 'css=.card', plural: 'Cards' });
+  assert.deepEqual(parked, [{ variants: [{ name: 'plain', query: 'css=.plain' }] }]);
   const shown = await agent('categories.show', 'Card');
   assert.equal(shown.variants, undefined, 'a parked variant is never read as one');
   assert.deepEqual(shown.parked, [{ name: 'plain', query: 'css=.plain' }]);

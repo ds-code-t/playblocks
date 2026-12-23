@@ -4,13 +4,14 @@
 // no other. A value type opens the same
 // way, its code parts listed read only.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
+import { readDefinitionFile } from '../data/index.ts';
 import { startWorkbench } from './index.ts';
 
 let browser: Browser;
@@ -22,51 +23,42 @@ after(async () => {
   await browser?.close();
 });
 
-const TYPES = [
-  'categories:',
-  '  Promo Card:',
-  '    about: A card that offers a deal.',
-  '    query: css=.promo AND NOT css=.hidden',
-  '    aliases:',
-  '      - Offer',
-  '    states:',
-  '      selected: .is-on',
-  '      disabled: builtin:disabled',
-  '    words:',
-  '      contains: css=[data-title*="$words"]',
-  '    of:',
-  '      Label: builtin:label',
-  '    relations:',
-  '      near: "400"',
-  '      in: opens',
-  '    verbs:',
-  '      click: |-',
-  '        hover over it',
-  '        click it',
-  '    members:',
-  '      status: css=.status',
-  '      owner:',
-  '        read: attribute:data-owner',
-  '        kind: email',
-  '        cause: nobody took it yet',
-  '    value: attribute:data-value',
-  '    lookTokens:',
-  '      - deal',
-  '    note: made by hand',
-  '    variants:',
-  '      - name: wide',
-  '        query: css=.promo.wide',
-  '        when: css=.grid',
-  '',
-].join('\n');
+// Written by hand, with what the writer would lay out another way.
+const CARD = `// A card of the shop's.
+import { define } from 'playblocks';
 
-async function open(t: TestContext, types = TYPES) {
+export default define('element type', 'Promo Card', {
+  about: 'A card that offers a deal.',
+  query: 'css=.promo AND NOT css=.hidden', // the hidden ones are kept for later
+  aliases: ['Offer'],
+  states: { selected: '.is-on', disabled: 'builtin:disabled' },
+  words: { contains: 'css=[data-title*="$words"]' },
+  of: { Label: 'builtin:label' },
+  relations: { near: '400', in: 'opens' },
+  verbs: { click: 'hover over it\\nclick it' },
+  members: {
+    status: 'css=.status',
+    owner: { read: 'attribute:data-owner', kind: 'email', cause: 'nobody took it yet' },
+  },
+  value: 'attribute:data-value',
+  lookTokens: ['deal'],
+  variants: [{ name: 'wide', query: 'css=.promo.wide', when: 'css=.grid' }],
+});
+
+const later = 'nothing reads this';
+
+parked({ plural: 'Promos' });
+`;
+const CARD_FILE = 'profiles/default/element-types/promo-card.ts';
+
+async function open(t: TestContext, card = CARD, more?: (dir: string) => void) {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'tests/a.spec.ts':
       "import { pb, test } from 'playblocks';\n\ntest('one', async () => {\n  await pb('click the \"Save\" Button');\n});\n",
-    'categories.selectors.yaml': types,
+    [CARD_FILE]: card,
   });
+  more?.(dir);
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
   const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
@@ -83,7 +75,7 @@ const saved = (page: Page) =>
 
 test('an element type opens with a block per part; saved untouched, its file is byte for byte the same', async (t) => {
   const { dir, page } = await open(t);
-  const file = join(dir, 'categories.selectors.yaml');
+  const file = join(dir, CARD_FILE);
   await page.evaluate(() => (window as any).pbDefEditor.open('Promo Card'));
   await page.waitForFunction(() => (window as any).pbDefEditor.state()?.parts?.length > 5);
   const st = await page.evaluate(() => (window as any).pbDefEditor.state());
@@ -103,6 +95,16 @@ test('an element type opens with a block per part; saved untouched, its file is 
     'value',
     'lookToken',
   ]);
+  // A part parked in the file lies loose; what stands beside the definition is shown at its foot.
+  assert.equal(st.parked, 1);
+  const beside = await page.evaluate(
+    (id) => {
+      const all = (window as any).Blockly.Workspace.getById(id).getAllBlocks(false);
+      return all.filter((b: any) => b.type === 'pb_beside').map((b: any) => b.toString());
+    },
+    await defWs(page),
+  );
+  assert.match(String(beside), /line 22 const later = 'nothing reads this';/);
   // A query part is query blocks: all of css .promo and NOT css .hidden.
   const find = await page.evaluate(
     (id) => {
@@ -139,12 +141,12 @@ test('an element type opens with a block per part; saved untouched, its file is 
   ]);
   await page.click('#def-save');
   await saved(page);
-  assert.equal(readFileSync(file, 'utf8'), TYPES);
+  assert.equal(readFileSync(file, 'utf8'), CARD);
 });
 
 test('a part added from the right-click menu, and a query changed in its blocks, are saved; a verb line that does not read is refused', async (t) => {
   const { dir, page } = await open(t);
-  const file = join(dir, 'categories.selectors.yaml');
+  const file = join(dir, CARD_FILE);
   await page.evaluate(() => (window as any).pbDefEditor.open('Promo Card'));
   await page.waitForFunction(() => (window as any).pbDefEditor.state()?.parts?.length > 5);
   // Right-click the type › Add a part… › "a state: how it shows it is checked, selected …": a new state part to fill in.
@@ -181,11 +183,16 @@ test('a part added from the right-click menu, and a query changed in its blocks,
   await page.click('#def-save');
   await saved(page);
   let text = readFileSync(file, 'utf8');
-  assert.match(text, /checked: css=\.is-checked/);
-  assert.match(text, /query: css=\.promo-card AND NOT css=\.hidden/);
+  const { parts } = readDefinitionFile(file)!;
+  assert.equal(parts.query, 'css=.promo-card AND NOT css=.hidden');
+  assert.deepEqual(parts.states, {
+    selected: '.is-on',
+    disabled: 'builtin:disabled',
+    checked: 'css=.is-checked',
+  });
   // Everything else is as it was.
-  assert.match(text, /selected: \.is-on/);
-  assert.match(text, /lookTokens:\n\s+- deal/);
+  assert.match(text, /^\/\/ A card of the shop's\.\n/);
+  assert.match(text, /\n {2}relations: \{ near: '400', in: 'opens' \},\n/);
   // A verb line the grammar does not read: a warning on the line, and Save refuses it.
   await page.evaluate(
     (id) => {
@@ -214,17 +221,16 @@ test('a part added from the right-click menu, and a query changed in its blocks,
 test('a type that is refused leaves the others open; it opens as written, and is mended there with a new variant', async (t) => {
   const { dir, page } = await open(
     t,
-    `categories:
-  Good Card:
-    query: css=.good
-  Promo Card:
-    query: css=.promo
-    variants:
-      - name: wide
-        find: css=.promo.wide
+    `import { define } from 'playblocks';
+
+export default define('element type', 'Promo Card', {
+  query: 'css=.promo',
+  variants: [{ name: 'wide', find: 'css=.promo.wide' }],
+});
 `,
+    (at) => defineIn(at, 'element type', 'Good Card', { query: 'css=.good' }),
   );
-  const file = join(dir, 'categories.selectors.yaml');
+  const file = join(dir, CARD_FILE);
   const text = (id: string) => page.textContent(id);
   const opened = (name: string) =>
     page.evaluate((n) => (window as any).pbDefEditor.open(n), name) as Promise<{ parts: string[] } | null>;
@@ -257,23 +263,14 @@ test('a type that is refused leaves the others open; it opens as written, and is
   });
   await page.click('#def-save');
   await saved(page);
-  assert.equal(
-    readFileSync(file, 'utf8'),
-    `categories:
-  Good Card:
-    query: css=.good
-  Promo Card:
-    query: css=.promo
-    variants:
-      - name: wide
-        query: css=.promo.wide
-`,
-  );
+  assert.deepEqual(readDefinitionFile(file)?.parts, {
+    query: 'css=.promo',
+    variants: [{ name: 'wide', query: 'css=.promo.wide' }],
+  });
 });
 
 test('a value type opens as blocks: a built-in one read only with its code parts, a variant of it saved', async (t) => {
   const { dir, page } = await open(t);
-  writeFileSync(join(dir, 'valuetypes.selectors.yaml'), '');
   await page.evaluate(() => (window as any).pbDefEditor.openValueType('date'));
   await page.waitForFunction(() => (window as any).pbDefEditor.state()?.valueType === 'date');
   const st = await page.evaluate(() => (window as any).pbDefEditor.state());
@@ -305,8 +302,8 @@ test('a value type opens as blocks: a built-in one read only with its code parts
   });
   await page.click('#def-save');
   await saved(page);
-  const yaml = readFileSync(join(dir, 'valuetypes.selectors.yaml'), 'utf8');
-  assert.match(yaml, /due-date:\n\s+writings:\n\s+- \(\?<yr>\\d\{4\}\)-\\d\{2\}-\\d\{2\}\n/);
-  assert.match(yaml, /\n\s+of: date\n/);
-  assert.match(yaml, /\n\s+members:\n\s+yr: integer\n/);
+  const { parts } = readDefinitionFile(join(dir, 'profiles/default/value-types/due-date.ts'))!;
+  assert.deepEqual(parts.writings, ['(?<yr>\\d{4})-\\d{2}-\\d{2}']);
+  assert.equal(parts.of, 'date');
+  assert.deepEqual(parts.members, { yr: 'integer' });
 });

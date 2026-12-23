@@ -35,7 +35,7 @@ A whole block the Workbench canvas offers, in its group of the block catalog, dr
 | `sb_value` | The "value or reference" block. A value: text, a number, or a reference (a teal chip, its name without braces). Right-click to insert a reference into a text. | `npx playblocks wb.add sb_value` |
 | `sb_within` | The "in …" block. In a thing: the rest of the line, or the steps nested under it, act inside it. | `npx playblocks wb.add sb_within` |
 
-## Styles (84)
+## Styles (85)
 
 A visual style of the Workbench with its meaning: how a value shows where it comes from, how a block shows a fact about itself, and each colour role (its colour is a variable of the role sheet, site/roles.css).
 
@@ -59,13 +59,14 @@ A visual style of the Workbench with its meaning: how a value shows where it com
 | `--role-data` | The colour role "Data value": A value written in the spec: JSON, XML or YAML. | `fill: var(--role-data)` |
 | `--role-defaults` | The colour role "Defaults": PlayBlocks' own defaults, above the master block. | `fill: var(--role-defaults)` |
 | `--role-definition` | The colour role "Element type": An element type opened as blocks. | `fill: var(--role-definition)` |
-| `--role-definition-entry` | The colour role "Registry entry": One entry of the registry, or a collection of them, read only. | `fill: var(--role-definition-entry)` |
+| `--role-definition-entry` | The colour role "Definition": A definition of any other kind opened as blocks, or a collection of them. | `fill: var(--role-definition-entry)` |
 | `--role-definition-line` | The colour role "Read-only line": A line of a definition shown read only, and a part no block draws. | `fill: var(--role-definition-line)` |
 | `--role-definition-part` | The colour role "Part of a definition": One part of a definition, as its kind describes it. | `fill: var(--role-definition-part)` |
 | `--role-file-root` | The colour role "Root block": The root block of a work area, and the scratch area and query builder roots. | `fill: var(--role-file-root)` |
 | `--role-flow` | The colour role "Flow": A named, reusable set of steps. | `fill: var(--role-flow)` |
 | `--role-held-step` | The colour role "Held step": The step a hook or a trigger runs. | `fill: var(--role-held-step)` |
 | `--role-hook` | The colour role "Hook": A hook: its moment and the step it holds. | `fill: var(--role-hook)` |
+| `--role-inherited` | The colour role "Inherited definition": A definition a profile has from one above it, opened there: read only until it is edited where it is or copied. | `fill: var(--role-inherited)` |
 | `--role-kept-words` | The colour role "Words kept as written": A phrase the grammar has no kind for, kept as its words. | `fill: var(--role-kept-words)` |
 | `--role-lock` | The colour role "Lock": Steps that hold a lock on a key. | `fill: var(--role-lock)` |
 | `--role-log` | The colour role "Log block": Steps inside a log message. | `fill: var(--role-log)` |
@@ -138,7 +139,7 @@ A command of the Workbench window: a menu item, a shortcut and a palette entry, 
 | `explorer.tests` | Explorer: tests (Explorer): through wb.explorer. | `npx playblocks wb.command explorer.tests` |
 | `file.new-data` | New data file (File): through project.new. | `npx playblocks wb.command file.new-data` |
 | `file.new-flow` | New flow (File): through spec.new. | `npx playblocks wb.command file.new-flow` |
-| `file.new-function` | New function (File): through blocks.write. | `npx playblocks wb.command file.new-function` |
+| `file.new-function` | New function (File): through defs.add. | `npx playblocks wb.command file.new-function` |
 | `file.new-test` | New test (File): through spec.new. | `npx playblocks wb.command file.new-test` |
 | `file.save` | Save (File, Ctrl+S): through spec.save. | `npx playblocks wb.command file.save` |
 | `focus.canvas` | Focus the canvas (Focus, Alt+2): through wb.layout. | `npx playblocks wb.command focus.canvas` |

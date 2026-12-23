@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
@@ -30,9 +30,9 @@ test('the tree greys what the selected thing does not take; a dragged leaf light
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'f.spec.ts': SPEC,
-    // A type of the project's default profile folder: the editor's checks see it as the run does.
-    'profiles/default/types.selectors.yaml': 'categories:\n  Badge:\n    css: .badge\n',
   });
+  // A type of the project's: the editor's checks see it as the run does.
+  defineIn(dir, 'element type', 'Badge', { css: '.badge' });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });

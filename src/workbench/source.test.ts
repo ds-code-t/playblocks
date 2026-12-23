@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import { definitionsIn, projectDefinitions, saveDefinition, writeDefinition } from './source.ts';
+import { main } from '../cli/index.ts';
+import { definitionsIn, definitionSource, projectDefinitions } from './source.ts';
 
-const SRC = `import { flow, defineFunction, pb } from 'playblocks';
+const SRC = `import { flow, pb } from 'playblocks';
 
 /** Sign in as someone. */
 export async function signIn(page, user, password = 'x') {
@@ -13,11 +14,9 @@ export async function signIn(page, user, password = 'x') {
 }
 
 export const checkout = flow('Check out', { inputs: { cart: { kind: 'data', help: 'What is bought.' }, coupon: { kind: 'text', default: '' } } }, async () => {});
-
-defineFunction('shout', { help: 'Capitals and !', params: [{ name: 'text', kind: 'text' }] }, (text) => text.toUpperCase());
 `;
 
-test('the source reader finds functions, flows and plain functions without running them', () => {
+test('the source reader finds flows and plain functions without running them', () => {
   const defs = definitionsIn(SRC, 'flows.ts');
   const by = Object.fromEntries(defs.map((d) => [d.name, d]));
   assert.deepEqual(
@@ -31,40 +30,50 @@ test('the source reader finds functions, flows and plain functions without runni
     { name: 'cart', kind: 'data', help: 'What is bought.' },
     { name: 'coupon', kind: 'text' },
   ]);
-  assert.equal(by.shout.kind, 'function');
-  assert.deepEqual(by.shout.params, [{ name: 'text', kind: 'text' }]);
 });
 
-test('the builder writes ordinary defineFunction code that reads back the same', (t) => {
-  const fn = writeDefinition({
-    name: 'initials',
-    help: "A name's first letters (it's short).",
-    params: [
-      { name: 'first', kind: 'text', help: 'The first name' },
-      { name: 'size', kind: 'S/M' },
+test("a project's template functions are listed with its flows, each with what it takes and gives, from its file", async (t) => {
+  const dir = tempDir(t, 'pb-functions-');
+  // As the window's builder makes one.
+  const e = await main(
+    [
+      'defs.add',
+      'project',
+      '--kind',
+      'template function',
+      '--key',
+      'initials',
+      '--value',
+      JSON.stringify({
+        about: "A name's first letters (it's short).",
+        inputs: { first: { kind: 'text', help: 'The first name' }, size: { kind: 'small/large' } },
+        gives: 'text',
+      }),
+      '--code',
+      JSON.stringify({ run: '({ first, size }) => {\n    return first[0] + size;\n  }' }),
     ],
-    body: 'return first[0] + size;',
-    gives: 'text',
-  });
-  const f = definitionsIn(fn, 'y.ts')[0];
-  assert.equal(f.kind, 'function');
-  assert.equal(f.help, "A name's first letters (it's short).");
-  assert.equal(f.gives, 'text');
+    { out: () => {}, cwd: dir, env: {} },
+  );
+  assert.ok(e.ok, JSON.stringify(e.err));
+  const [f] = projectDefinitions(dir);
+  assert.deepEqual(
+    [f.kind, f.name, f.help, f.gives, f.file],
+    [
+      'function',
+      'initials',
+      "A name's first letters (it's short).",
+      'text',
+      'profiles/default/template-functions/initials.ts',
+    ],
+  );
   assert.deepEqual(f.params, [
     { name: 'first', kind: 'text', help: 'The first name' },
-    { name: 'size', kind: 'S/M' },
+    { name: 'size', kind: 'small/large' },
   ]);
-  const dir = tempDir(t, 'pb-builder-');
-  const r = saveDefinition(dir, join(dir, 'blocks'), {
-    name: 'initials',
-    params: [],
-    body: 'return 1;',
-  });
-  assert.equal(r.file, 'blocks/initials.ts');
-  assert.throws(
-    () => saveDefinition(dir, join(dir, 'blocks'), { name: 'initials', params: [], body: '' }),
-    /already exists/,
+  const { text } = definitionSource(dir, 'initials');
+  assert.equal(text, readFileSync(join(dir, f.file), 'utf8'));
+  assert.match(
+    text,
+    /\n {2}run: \(\{ first, size \}\) => \{\n {4}return first\[0\] \+ size;\n {2}\},\n\}\);\n$/,
   );
-  assert.match(readFileSync(join(dir, r.file), 'utf8'), /defineFunction/);
-  assert.equal(projectDefinitions(dir)[0].name, 'initials');
 });

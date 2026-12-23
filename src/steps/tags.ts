@@ -39,15 +39,6 @@ export function tagWay(
   return undefined;
 }
 
-/** An element type or a value type the project's files hold that is refused, and why. */
-export interface RefusedType {
-  kind: 'type' | 'valuetype';
-  name: string;
-  /** The file it is written in. */
-  file: string;
-  error: PbError;
-}
-
 /**
  * A type holds the parts a type has and its words are words in force, and its variants' at every
  * depth: each of its keys is a part of the one table (`TYPE_PARTS`), each tag it carries is a tag

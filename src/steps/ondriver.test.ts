@@ -129,15 +129,13 @@ test('a reduced desktop tree: the step looks at the pixels before failing', asyn
   }
 });
 
-test('overrides in a selectors file fix a bad desktop tree for steps', async (t) => {
-  const { tempDir } = await import('../../scripts/testkit.ts');
+test('a correction a profile defines fixes a bad desktop tree for steps', async (t) => {
+  const { defineIn, tempDir } = await import('../../scripts/testkit.ts');
   const { writeFileSync } = await import('node:fs');
   const dir = tempDir(t, 'pb-ovr-');
   writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
-  writeFileSync(
-    join(dir, 'legacy.selectors.yaml'),
-    'overrides:\n  - find: \'css=[automationid="105"]\'\n    role: button\n    name: Save\n',
-  );
+  const parts = { find: 'css=[automationid="105"]', role: 'button', name: 'Save' };
+  defineIn(dir, 'tree correction', 'The Save pane is a button', parts);
   const acted: string[] = [];
   const driver = {
     kind: 'desktop',

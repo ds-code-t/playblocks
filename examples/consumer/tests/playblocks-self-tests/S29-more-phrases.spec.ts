@@ -1,7 +1,7 @@
 // The phrase vocabulary beyond the basics, and users and browsers, on the demo site's phrases page. Tests
 // in this file run in order: the run's map is written in one test and read in the next.
 import { expect } from '@playwright/test';
-import { actingAs, data, log, onPass, pb, registerCategory, resolve, test, walk } from 'playblocks';
+import { actingAs, data, log, onPass, pb, resolve, test, walk } from 'playblocks';
 
 const site = `http://127.0.0.1:${process.env.PLAYBLOCKS_DEMO_PORT}`;
 
@@ -57,8 +57,7 @@ test('frames, every, custom dropdowns, drag, keys, waits', async ({ page }) => {
   expect(await pb.test('the "Details" Button is visible')).toBe(true);
   expect(resolve('{{price}}')).toBe('$12.50');
   // A picture operand: found on a snapshot and screenshot, then clicked through an ordinary locator.
-  // A query belongs in a type's definition: the Red Button is defined by it.
-  registerCategory('Red Button', { query: 'role=button AND paint~#d32f2f>60%' });
+  // A query belongs in a type's definition (profiles/default/element-types/red-button.ts).
   await pb('click the Red Button');
   await pb('ensure the "red clicked" Text is visible');
 });
@@ -137,7 +136,7 @@ test('the language: compare modes, lists, saving rules, return values, key: and 
   expect(resolve('{{a2}}')).toBe(42);
   await pb('save "{{step:return \\"inline\\"}}" as "a3"');
   expect(resolve('{{a3}}')).toBe('inline');
-  // A project function from blocks/.
+  // A function of the project (profiles/default/template-functions/shout.ts).
   data.set('hi', 'hi');
   expect(resolve('{{$shout(hi)}}')).toBe('HI!');
   // The page as data: a snapshot's elements, queried with JSONata.

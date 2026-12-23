@@ -1,7 +1,7 @@
 // Every kind of thing a step can name that the other tests do not: fields, tables, trees, panels,
 // messages. Each is found as a person would name it, and a check that must not hold says so.
 import { expect } from '@playwright/test';
-import { pb, registerCategory, test } from 'playblocks';
+import { pb, test } from 'playblocks';
 
 test.beforeEach(async ({ page }) => {
   void page;
@@ -141,12 +141,6 @@ test('what stays until it is closed: a Popup, a Window', async () => {
 });
 
 test("a project's own types: a Header, a Footer, a Record, an Address, a Price, a Status", async () => {
-  registerCategory('Header', { query: 'css=header' });
-  registerCategory('Footer', { query: 'css=footer' });
-  registerCategory('Record', { query: 'css=.record' });
-  registerCategory('Address', { query: 'css=.record address' });
-  registerCategory('Price', { query: 'css=.record .price' });
-  registerCategory('Status', { query: 'css=.record .status' });
   await pb('ensure the Header contains "Shop", then ensure the Footer contains "Contact"');
   await pb('ensure the Address contains "Main Street"');
   await pb('ensure the Price is "$40", then ensure the Status is "Shipped"');

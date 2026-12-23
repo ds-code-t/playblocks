@@ -283,7 +283,7 @@ test('definitions a block gives that are not made as ones are refused, naming th
   assert.match(words({ key: 'a', kind: 'state' }, 'b') ?? '', /^words\[1\] is "b", where a word goes/);
   assert.match(
     words({ key: 'a', kind: 'state', abuot: 'x' }) ?? '',
-    /words\[0\], "a": "abuot" is no part of a word \(its parts: key, kind, /,
+    /words\[0\], "a": "abuot" is no part of a word; did you mean "about"\? \(its parts: key, kind, /,
   );
   assert.match(
     words({ key: 'a', kind: 'adverb', appliesTo: ['comparison'] }) ?? '',

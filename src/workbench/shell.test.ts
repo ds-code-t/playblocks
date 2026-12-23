@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { defineIn } from '../../scripts/testkit.ts';
 import { parseHTML } from 'linkedom';
 import { loadRegistry, main } from '../cli/index.ts';
 import { blockCatalog, COMMANDS, MENUS } from './tables.ts';
@@ -107,10 +108,8 @@ test('defs.tree is the registry as profile > kind > entry, each entry with its f
   const dir = mkdtempSync(join(tmpdir(), 'pb-defs-'));
   try {
     await main(['profile.new', 'Pega'], { out: () => {}, cwd: dir, env: {} });
-    writeFileSync(
-      join(dir, 'profiles', 'Pega', 'types.selectors.yaml'),
-      'categories:\n  Gadget: css=.gadget\n  Button: css=.act\n',
-    );
+    defineIn(dir, 'element type', 'Gadget', { query: 'css=.gadget' }, 'Pega');
+    defineIn(dir, 'element type', 'Button', { query: 'css=.act' }, 'Pega');
     type Node = {
       name: string;
       pointer: string;
@@ -141,8 +140,8 @@ test('defs.tree is the registry as profile > kind > entry, each entry with its f
     assert.deepEqual(
       types.map((n) => `${n.name} ${n.mark} ${n.file}`),
       [
-        'Button overrides profiles/Pega/types.selectors.yaml',
-        'Gadget own profiles/Pega/types.selectors.yaml',
+        'Button overrides profiles/Pega/element-types/button.ts',
+        'Gadget own profiles/Pega/element-types/gadget.ts',
       ],
       'own and overriding only, by default',
     );
@@ -192,7 +191,7 @@ test('defs.tree is the registry as profile > kind > entry, each entry with its f
       '--value',
       '{"writings":["T-[0-9]+"]}',
     );
-    assert.deepEqual([vt.via, vt.file], ['valuetypes.save', 'valuetypes.selectors.yaml']);
+    assert.deepEqual([vt.via, vt.file], ['its own file', 'profiles/default/value-types/ticket.ts']);
     const st = await run(
       'defs.add',
       'project/Pega',
@@ -215,10 +214,10 @@ test('defs.tree is the registry as profile > kind > entry, each entry with its f
       '--value',
       '{"query":"css=.gizmo"}',
     );
-    assert.equal(ty.via, 'categories.set');
+    assert.equal(ty.via, 'its own file');
     assert.deepEqual(
       (await run('defs.tree', 'project/type')).nodes.map((n) => `${n.name} ${n.mark} ${n.file}`),
-      ['Gizmo own categories.selectors.yaml'],
+      ['Gizmo own profiles/default/element-types/gizmo.ts'],
     );
     const refused = await main(['defs.add', 'PlayBlocks', '--kind', 'verb', '--key', 'zap'], {
       out: () => {},
@@ -269,15 +268,21 @@ test("an element type saved without a profile is the project's own, with its fil
       };
     };
     await run(
-      'categories.set',
+      'defs.add',
+      'project',
+      '--kind',
+      'element type',
+      '--key',
       'Picker',
-      '--variants',
-      JSON.stringify([{ ref: 'picker/searchable' }, { name: 'searchable', query: 'css=.search-pick' }]),
+      '--value',
+      JSON.stringify({
+        variants: [{ ref: 'picker/searchable' }, { name: 'searchable', query: 'css=.search-pick' }],
+      }),
     );
     const own = (await run('defs.tree', 'project/type')).nodes;
     assert.deepEqual(
       own.map((n) => `${n.name} ${n.mark} ${n.file}`),
-      ['Picker own categories.selectors.yaml'],
+      ['Picker own profiles/default/element-types/picker.ts'],
     );
     assert.equal(own[0].expandable, false, 'an entry is a leaf: its variants are in its editor');
     assert.ok(

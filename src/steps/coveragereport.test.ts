@@ -1,10 +1,10 @@
 // The coverage report: the scrubber, the refusing check, and report.coverage over a
 // catalog map, with nothing of the app's own words, text or addresses left in it.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { tempDir } from '../../scripts/testkit.ts';
+import { defineIn, tempDir } from '../../scripts/testkit.ts';
 import { resetCatalog } from '../data/index.ts';
 import { refusals, Scrubber } from './coveragereport.ts';
 import { profileMapOp, reportCoverageOp } from './ops.ts';
@@ -58,12 +58,7 @@ test('report.coverage: from the catalog map to two files, scrubbed; refused whil
         '<div class="ledgerLine" data-pb-box="0,60,90,10">Policy 1</div><div class="ledgerLine" data-pb-box="0,80,90,10">Policy 2</div><div class="ledgerLine" data-pb-box="0,100,90,10">Policy 3</div>',
     }),
   );
-  mkdirSync(join(cwd, 'profiles', 'Claims'), { recursive: true });
-  writeFileSync(join(cwd, 'profiles', 'Claims', 'profile.ts'), 'export default profile({});\n');
-  writeFileSync(
-    join(cwd, 'profiles', 'Claims', 'types.selectors.yaml'),
-    'categories:\n  Button: css=.acmeAct\n',
-  );
+  defineIn(cwd, 'element type', 'Button', { query: 'css=.acmeAct' }, 'Claims');
   await profileMapOp.run({ app: 'Claims', files: ['a.json'] }, ctx);
   const r = (await reportCoverageOp.run({}, ctx)) as { files: string[]; removed: string[] };
   assert.deepEqual(r.files, ['coverage-report/coverage-report.yaml', 'coverage-report/notes.md']);
@@ -75,10 +70,7 @@ test('report.coverage: from the catalog map to two files, scrubbed; refused whil
     assert.ok(!text.includes(w), w);
   assert.match(text, /query: css=\.w\d+w\d+\n/);
   // Words are scrubbed; what the scrubber cannot take out (an address in a definition) stops it.
-  writeFileSync(
-    join(cwd, 'profiles', 'Claims', 'types.selectors.yaml'),
-    'categories:\n  Button: css=[data-host="10.20.30.40"]\n',
-  );
+  defineIn(cwd, 'element type', 'Button', { query: 'css=[data-host="10.20.30.40"]' }, 'Claims');
   await assert.rejects(
     async () => reportCoverageOp.run({ out: 'second' }, ctx),
     /was not written: it still holds/,

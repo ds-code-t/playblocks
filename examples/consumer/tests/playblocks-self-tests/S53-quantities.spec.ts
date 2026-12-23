@@ -3,10 +3,7 @@
 // all of / none of, each item keeping its own quantity. With no position, the first match in
 // reading order. Element types answer to their aliases and declared plurals.
 import { expect } from '@playwright/test';
-import { pb, registerCategory, test } from 'playblocks';
-
-// A query belongs in a type's definition: a Button type nothing on the page is.
-registerCategory('Missing Button', { query: 'css=#nothing-here' });
+import { pb, test } from 'playblocks';
 
 test.beforeEach(async () => {
   await pb('navigate to the "Kitchen" Page');

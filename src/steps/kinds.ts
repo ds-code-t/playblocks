@@ -2,8 +2,8 @@
 // is listed, what a definition of it is made of and where its entries come from. A project's own
 // definitions are files of its profiles, the same for every kind (`profilefiles.ts` reads them,
 // `defs.add` writes one), so a kind says nothing of where they are. The named exceptions say how they
-// are kept: settings, signals and whenever rows, which any block may set, are on the profile's block,
-// and element types and value types in the selector files. The profile editor's form, `defs.add`,
+// are kept: settings, signals and whenever rows, which any block may set, are on the profile's block.
+// The profile editor's form, `defs.add`,
 // `defs.change`, `grammar.words` and the reference pages read these and nothing else. A run knows
 // every kind there is, so the few whose shipped definitions live in a module above this one, which only
 // the tools load (`tools`), are made here too, and that module says the rest (`moreOfKind`).
@@ -18,15 +18,16 @@ import {
   WORD_KIND_PARTS,
 } from '../backbone/index.ts';
 import {
-  builtOn,
+  checkTypeName,
   ICON_MEANINGS,
-  TYPE_META,
+  keptType,
+  lacksRule,
+  shippedType,
   TYPE_PARTS,
-  type Variants,
-  variantList,
+  typeOf,
 } from '../element-types/index.ts';
 import { SECRET_FIELD_DEFAULTS, type SecretFieldDef, shippedShortcuts } from '../driver/index.ts';
-import { MEMBER_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
+import { MEMBER_PARTS, shippedValueType, VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
 import { DEFAULT_SIGNALS, type SignalDef } from '../records/index.ts';
 import {
   defineKind,
@@ -41,7 +42,7 @@ import {
   SHARED_PARTS,
   type Written,
 } from '../registry/index.ts';
-import { OPERANDS } from '../select/index.ts';
+import { OPERANDS, parseQuery, SELECTOR_NAME } from '../select/index.ts';
 import {
   addWheneverLine,
   DEFAULT_ROWS,
@@ -52,10 +53,12 @@ import {
 import { builtInReserved, functionEntries, sourceEntries } from '../template/index.ts';
 import { BUILTIN_CAUSES } from './causes.ts';
 import { typePartsHere } from './core.ts';
+import { functionProblem } from './functions.ts';
 import { parseSentence } from './grammar.ts';
 import { hintKinds } from './hints.ts';
 import { BUILT_IN_PROGRAMS } from './programs.ts';
 import { REPORTPORTAL, type ServiceDef, serviceProblem } from './settingsblocks.ts';
+import { valueTypeProblem } from './valuetypedef.ts';
 import { wordKind } from './wordkinds.ts';
 
 type Change = Omit<KindWrite, 'value'>;
@@ -129,7 +132,7 @@ const PART_KIND: Record<string, KindPart['kind']> = {
   verb: 'map',
 };
 
-/** The parts of an element type or a value type as a kind's parts: each top-level key once. */
+/** The parts of an element type or a value type as a kind's parts: each top-level key once. `place`: those of one place (how a type is found), and `rests` those that rest on it. */
 function tableParts(
   table: readonly {
     label: string;
@@ -140,6 +143,8 @@ function tableParts(
     values?: readonly unknown[];
   }[],
   first: string[],
+  place: string[] = [],
+  rests: string[] = [],
 ): KindPart[] {
   const out = new Map<string, KindPart>();
   for (const p of table) {
@@ -154,6 +159,8 @@ function tableParts(
       kind: kind === 'choice' && !values.length ? 'any' : kind,
       ...(kind === 'choice' && values.length ? { values } : {}),
       ...(first.includes(key) ? { first: true as const } : {}),
+      ...(place.includes(key) ? { place: place[0] } : {}),
+      ...(rests.includes(key) ? { rests: place[0] } : {}),
     });
   }
   return [...out.values()];
@@ -168,6 +175,8 @@ function typeKindParts(parts: typeof TYPE_PARTS): KindPart[] {
     ...tableParts(
       parts.filter((p) => p.on !== 'variant' || p.key === 'usual'),
       ['about', 'example', 'query', 'usual'],
+      ['query', 'roles', 'css', 'textOnly'],
+      ['innermost', 'round'],
     ),
     {
       key: 'variants',
@@ -203,35 +212,19 @@ const TYPE_KIND: Partial<KindDef> = {
   page: 'element-types.md',
   parts: typeKindParts(TYPE_PARTS),
   names: ['plural', 'aliases', 'formsConfirmed'],
-  // A type lies in a selector file, which holds each name once by itself.
-  keeps: {
-    file: 'a *.selectors.yaml file, which categories.set writes',
-    add: async ({ call, key, value, inProfile }) => {
-      // `usual` builds it on a type PlayBlocks ships; every other part is written as given.
-      const { usual, query, keep, variants, ...own } = value as Record<string, unknown> & {
-        usual?: string;
-        query?: string;
-        keep?: string;
-        variants?: Variants;
-      };
-      const definition = usual
-        ? { ...own, variants: [...builtOn(usual, { query, keep }), ...variantList(variants)] }
-        : value;
-      const r = await call('categories.set', { name: key, definition, ...inProfile });
-      return { via: 'categories.set', ...(typeof r.file === 'string' ? { file: r.file } : {}) };
-    },
-    definition: async ({ call, key, inProfile }) => {
-      const shown = await call('categories.show', { name: key, ...inProfile });
-      // Its parts and its variants: what the file keeps beside them is that file's own bookkeeping.
-      const beside = TYPE_META.filter((k) => k !== 'variants') as readonly string[];
-      return Object.fromEntries(
-        Object.entries(shown.definition as Record<string, unknown>).filter(([k]) => !beside.includes(k)),
-      );
-    },
-    inherit: async (c) => {
-      await c.call('categories.reset', { name: c.key, ...c.inProfile });
-      return { via: 'categories.reset' };
-    },
+  apart: true,
+  shipped: shippedType,
+  kept: keptType,
+  check: (key, parts) => {
+    try {
+      // A type PlayBlocks ships is given again by its own name; a new one's is checked.
+      if (!shippedType(key)) checkTypeName(key);
+    } catch (e) {
+      return (e as Error).message;
+    }
+    return parts !== 'off' && parts.above === undefined && lacksRule(key, typeOf(parts))
+      ? 'it says nothing of how it is found: a query, roles, a css selector or variants'
+      : undefined;
   },
 };
 
@@ -243,19 +236,21 @@ const VALUE_TYPE_KIND: Partial<KindDef> = {
   colour: 'value',
   about: 'A value type: a kind of value, written as a literal, read and compared.',
   page: 'value-types.md',
-  parts: tableParts(VALUE_PARTS, ['about', 'writings', 'reads']),
-  // A value type lies in the value types file, which holds each name once by itself.
-  keeps: {
-    file: 'valuetypes.selectors.yaml, which valuetypes.save writes',
-    add: async ({ call, key, value, inProfile }) => {
-      const r = await call('valuetypes.save', { ...value, name: key, ...inProfile });
-      return { via: 'valuetypes.save', ...(typeof r.file === 'string' ? { file: r.file } : {}) };
-    },
-    inherit: async (c) => {
-      await c.call('valuetypes.remove', { name: c.key, ...c.inProfile });
-      return { via: 'valuetypes.remove' };
-    },
+  parts: [
+    ...tableParts(VALUE_PARTS, ['about', 'writings', 'reads']),
+    ...VALUE_CODE_PARTS.map(({ key, label, about }) => ({ key, label, about, kind: 'code' as const })),
+  ],
+  names: ['plural'],
+  apart: true,
+  shipped: (key) => {
+    const known = new Set([
+      ...VALUE_PARTS.map((p) => p.key.split('.')[0]),
+      ...VALUE_CODE_PARTS.map((p) => p.key),
+    ]);
+    const parts = shippedValueType(key);
+    return parts && Object.fromEntries(Object.entries(parts).filter(([k]) => known.has(k)));
   },
+  check: valueTypeProblem,
 };
 
 const STATE_KIND: Partial<KindDef> = {
@@ -269,8 +264,8 @@ const STATE_KIND: Partial<KindDef> = {
 
 const MORE: Record<string, Partial<KindDef>> = {
   // What a type or a value type is made of is its own, not a word's.
-  type: { ...TYPE_KIND, check: undefined, shipped: undefined },
-  valuetype: { ...VALUE_TYPE_KIND, check: undefined, shipped: undefined, names: undefined },
+  type: TYPE_KIND,
+  valuetype: VALUE_TYPE_KIND,
   state: STATE_KIND,
   // A member is defined with the type it is a part of (its `members`), never by itself.
   member: {
@@ -602,6 +597,7 @@ defineKind({
       key: 'way',
       label: 'Done as',
       kind: 'text',
+      steps: true,
       required: true,
       first: true,
       about: "The steps run in the verb's place, one line or several, `it` what it acts on.",
@@ -988,13 +984,151 @@ defineKind({
 
 defineKind({
   id: 'template function',
-  program: true,
   label: 'Template functions',
   tab: 'definitions',
   about: "A function a template may call, as $name(...), beside JSONata's own.",
   file: 'src/template/resolve.ts',
-  parts: [],
+  apart: true,
+  parts: [
+    { ...ABOUT, about: 'What it gives, in a sentence.' },
+    { ...EXAMPLE, about: 'A call of it, as a template writes one.' },
+    {
+      key: 'inputs',
+      label: 'What it takes',
+      kind: 'map',
+      first: true,
+      about:
+        "What it takes, in order, each by its name as a flow's inputs are: its `kind` (`number`, `Row`, `red/blue`; `data` for any value), its `help`, and a `default` where a call may leave it out.",
+      example: { total: { kind: 'number' } },
+    },
+    {
+      key: 'gives',
+      label: 'What it gives',
+      kind: 'text',
+      about: 'The kind of value it gives back, written as an input says its own.',
+      example: 'money',
+    },
+    {
+      key: 'run',
+      label: 'What it does',
+      kind: 'code',
+      required: true,
+      first: true,
+      about: 'Its code, given its inputs by their names: `({ total }) => total * 0.1`.',
+    },
+  ],
   entries: () => functionEntries(),
+  says: ({ gives }) => (gives ? `Gives ${String(gives)}.` : ''),
+  check: functionProblem,
+});
+
+defineKind({
+  id: 'named selector',
+  label: 'Named selectors',
+  tab: 'definitions',
+  about: 'A query under a name, written `@name` wherever a query is.',
+  apart: true,
+  parts: [
+    { ...ABOUT, label: 'What it finds', about: 'What it finds, in a sentence.' },
+    { ...EXAMPLE, about: 'A step that names it.' },
+    {
+      key: 'query',
+      label: 'Its query',
+      kind: 'text',
+      required: true,
+      first: true,
+      about: 'What it finds.',
+      example: 'image=icons/save.png',
+    },
+    {
+      key: 'threshold',
+      label: 'How alike a picture is',
+      kind: 'number',
+      about: 'For a picture in its query that says no closeness of its own: how alike it has to be, 0 to 1.',
+      example: 0.8,
+    },
+  ],
+  says: ({ query }) => String(query),
+  check: (key, parts) => {
+    if (!SELECTOR_NAME.test(key))
+      return `"${key}" is no name of a selector: letters, digits, dots, - and _ (checkout.save)`;
+    if (parts === 'off' || parts.query === undefined) return undefined;
+    try {
+      parseQuery(String(parts.query));
+    } catch (e) {
+      return `its query does not read: ${(e as Error).message}`;
+    }
+    const t = parts.threshold as number | undefined;
+    return t !== undefined && !(t >= 0 && t <= 1) ? '"threshold" is between 0 and 1' : undefined;
+  },
+});
+
+defineKind({
+  id: 'tree correction',
+  label: 'Corrections of a page',
+  tab: 'definitions',
+  about:
+    'A correction of what a page or an app says of itself: the role, the name or the value of elements a query finds, or an element where there is none.',
+  file: 'src/snapshot/overrides.ts',
+  apart: true,
+  parts: [
+    { ...ABOUT, label: 'What is wrong there', about: 'What the page or the app says wrong, in a sentence.' },
+    {
+      key: 'where',
+      label: 'Only where',
+      kind: 'text',
+      about: 'Only on a page or a window whose title, address or app holds this.',
+      example: 'Claims',
+    },
+    {
+      key: 'find',
+      label: 'What it corrects',
+      kind: 'text',
+      first: true,
+      about: 'A query that finds the elements it corrects.',
+      example: 'css=[automationid="105"]',
+    },
+    {
+      key: 'at',
+      label: 'Or where it adds one',
+      kind: 'list',
+      about: 'A place (x, y, width and height, in pixels) where it adds an element when none is there.',
+      example: [10, 20, 120, 32],
+    },
+    {
+      key: 'role',
+      label: 'Its role',
+      kind: 'text',
+      first: true,
+      about: 'The role it has.',
+      example: 'button',
+    },
+    {
+      key: 'name',
+      label: 'Its name',
+      kind: 'text',
+      first: true,
+      about: 'What it is called.',
+      example: 'Save',
+    },
+    { key: 'value', label: 'Its value', kind: 'text', about: 'The value it holds.' },
+  ],
+  says: ({ find, at, role, name }) =>
+    `${[role, name && `"${String(name)}"`].filter(Boolean).join(' ')} for ${find ? String(find) : `the place ${String(at)}`}`,
+  check: (_key, parts) => {
+    if (parts === 'off' || parts.above !== undefined) return undefined;
+    const { find, at } = parts;
+    if ((find === undefined) === (at === undefined))
+      return 'it says what it corrects (find, a query) or where it adds an element (at: x, y, width, height), one of the two';
+    if (
+      at !== undefined &&
+      !((at as unknown[]).length === 4 && (at as unknown[]).every((n) => typeof n === 'number'))
+    )
+      return '"at" is four numbers: x, y, width and height';
+    return ['role', 'name', 'value'].some((k) => parts[k] !== undefined)
+      ? undefined
+      : 'it corrects nothing: a role, a name or a value';
+  },
 });
 
 defineKind({

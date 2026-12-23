@@ -156,21 +156,41 @@ export const VALUE_PARTS: ValuePart[] = [
   },
 ];
 
-/** A value type's parts written only in code, each by its key with its name in words. */
-export const VALUE_CODE_PARTS: Readonly<Record<string, string>> = {
-  read: 'reading',
-  takes: 'reading what is no text',
-  narrows: 'what a variant leaves out',
-  write: 'writing',
-  compared: 'what two are told the same by',
-  adds: 'adding to it',
-  diff: 'comparing',
-  distance: 'distance',
-  tolerance: 'tolerance',
-  near: '"about"',
-  step: 'precision',
-  unit: 'bare-number unit',
-  units: 'units',
-  generate: 'making one up',
-  members: 'its members',
-};
+/** A value type's parts that are code (a function, or a map of them), each with its name in words and what it is given. */
+export const VALUE_CODE_PARTS: readonly { key: string; label: string; about: string }[] = [
+  {
+    key: 'read',
+    label: 'reading',
+    about:
+      'its plain form from the writing it matched: `({ groups by name }, text) => …`; nothing where this writing is none of it',
+  },
+  {
+    key: 'takes',
+    label: 'reading what is no text',
+    about: 'its plain form from a value that is no text (a number, a Date, a list): `(value) => …`',
+  },
+  {
+    key: 'narrows',
+    label: 'what a variant leaves out',
+    about: 'a variant: why a value of the type it is a variant of is none of it, or nothing: `(plain) => …`',
+  },
+  { key: 'write', label: 'writing', about: 'its plain form as text: `(plain) => …`' },
+  {
+    key: 'compared',
+    label: 'what two are told the same by',
+    about: 'what two values are compared by, when it is not the plain form: `(plain) => …`',
+  },
+  {
+    key: 'adds',
+    label: 'adding to it',
+    about:
+      'what `plus` and `minus` take, by kind of value: `{ duration: (plain, amount, sign) => … }`, each giving the new plain form',
+  },
+  {
+    key: 'diff',
+    label: 'comparing',
+    about: 'how far one value is above another; nothing when they have no order: `(a, b) => …`',
+  },
+  { key: 'distance', label: 'distance', about: 'how different two values are: `(a, b) => …`' },
+  { key: 'generate', label: 'making one up', about: 'a value of it, made up for test data: `() => …`' },
+];

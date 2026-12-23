@@ -2221,6 +2221,21 @@ g.sb-value[data-pb-unread] > path {
 .pb-checklist label.other {
   font-style: italic;
 }
+/* A long part of a definition (lines of text, a map, code) edited in a box under its field. */
+.pb-longedit {
+  position: fixed;
+  z-index: 60;
+  padding: 6px;
+  background: var(--bg, #fff);
+  border: 1px solid #c8ced8;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px #0002;
+}
+.pb-longedit textarea {
+  width: min(44rem, 80vw);
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
 
 /* A click thickens the piece and the pieces holding it. */
 g.sb-s.sb-held > .blocklyPath {

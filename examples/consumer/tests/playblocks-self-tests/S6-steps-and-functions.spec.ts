@@ -15,11 +15,11 @@ async function pickTheme(theme: string): Promise<void> {
   await pb('click the "{{theme}}" Button');
 }
 
-test("the project's own code is a code line, and its own function comes from blocks/", async () => {
+test("the project's own code is a code line, and its own function is a definition", async () => {
   await pb('navigate to the "Home" Page');
   await pickTheme('Dark');
   await pb('ensure the "Theme: Dark" Text is visible');
-  // blocks/initials.ts: defineFunction('initials', ...), used as $initials(...).
+  // profiles/default/template-functions/initials.ts, used as $initials(...).
   expect(resolve('{{$initials("Ada Lovelace")}}')).toBe('AL');
 });
 

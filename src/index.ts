@@ -34,7 +34,6 @@ export {
   defineValue,
   generate,
 } from './data/index.ts';
-export { type Category, registerCategory } from './element-types/index.ts';
 // Keys by system: a project's own shortcuts, made like the built-in ones.
 export { type KeysBySystem, shortcutList } from './steps/index.ts';
 // Profiles: the root profile (the master block, profiles/default/profile.ts), a named profile's
@@ -88,7 +87,6 @@ export {
   throttle,
   screen,
   type ScreenOptions,
-  defineFunction,
   onFailure,
   onHardFailure,
   onPass,
@@ -117,7 +115,9 @@ export {
   resolveDeep,
   t,
 } from './template/index.ts';
-export { explainText, registerSelector, select, selector, setImageThreshold } from './select/index.ts';
+export { explainText, select, selector } from './select/index.ts';
 export { entity, recordError, recordEvent } from './records/index.ts';
-// A definition of the project's own, one to a file in a profile's folder: a word, a shortcut, a service …
+// A definition of the project's own, one to a file in a profile's folder: an element type, a word, a
+// shortcut, a service … `refused` is what the code of a value type says when a value is none of it.
 export { type Definition, define, PbError } from './registry/index.ts';
+export { refused } from './lexicon/index.ts';

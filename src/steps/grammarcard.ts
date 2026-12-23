@@ -228,7 +228,7 @@ const grammarWords = defineOp({
     const reg = c.services.registry as Registry | undefined;
     const ops = reg ? reg.list(SURFACES.agent) : [];
     try {
-      await (await later(() => import('./session.ts'))).loadSelectorFiles(c.cwd);
+      (await later(() => import('./profiles.ts'))).needDefinitions(c.cwd);
     } catch {}
     const here = i.profile || profileChain().slice(-1)[0];
     const all =

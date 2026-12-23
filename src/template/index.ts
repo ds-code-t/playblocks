@@ -82,7 +82,7 @@ export {
   withoutBeginnings,
   withoutTyped,
 } from './typed.ts';
-export { compileQuery, queryFunctionNames, rootNames, runQuery } from './query.ts';
+export { compileQuery, queryFunctionNames, rootNames, runQuery, setProjectFunctions } from './query.ts';
 export {
   builtInReserved,
   defineBuiltIn,

@@ -5,6 +5,7 @@
 // a kind (`defineKind`); each kind is made where its definitions live, the steps module gathers the
 // entries, and `grammar.words` answers with them.
 import { withArticle } from './article.ts';
+import { editDistance } from './distance.ts';
 import type { OpDef } from './registry.ts';
 
 /** Where an entry is defined: PlayBlocks, the project, or a profile (`profile Pega/Claims`). */
@@ -62,6 +63,12 @@ export const holdsCode = (v: unknown): boolean =>
 
 const DEFINITION = Symbol.for('playblocks.definition');
 
+/** The parts of a definition as a file writes them; `run` is code, and is given its inputs by their names. */
+interface DefinitionParts {
+  [part: string]: unknown;
+  run?: (inputs: any) => unknown;
+}
+
 /** A definition as its file exports it: its kind, its name and its parts, or that it is off here. */
 export interface Definition {
   readonly kind: string;
@@ -81,7 +88,7 @@ export interface Definition {
  * switches the one from above off. The file is read without being run, so its parts are plain values,
  * but for a part that is code.
  */
-export function define(kind: string, name: string, parts: Record<string, unknown> | 'off'): Definition {
+export function define(kind: string, name: string, parts: DefinitionParts | 'off'): Definition {
   return {
     kind,
     name,
@@ -117,6 +124,12 @@ export interface KindPart {
   adds?: true;
   /** Given alone, it changes nothing else: the other parts are those of the definition above. */
   beside?: true;
+  /** Its text is lines of steps, each read by the grammar (the way of a verb). */
+  steps?: true;
+  /** Parts of one place: given over the definition above, one of them takes the others there out. */
+  place?: string;
+  /** It rests on the part of that place, and goes with it when another is given there. */
+  rests?: string;
 }
 
 /**
@@ -191,14 +204,11 @@ export interface KindEntry {
 
 /**
  * How a kind keeps its definitions where they are no files of their own: the settings, the signals and
- * the whenever rows, which any block may set, are on the profile's block; element types and value types
- * are in their own files.
+ * the whenever rows, which any block may set, are on the profile's block.
  */
 export interface KindKeeping {
   /** The part of the profile's block they are in. */
   section?: string;
-  /** Or the file they are in, and the operation that writes it. */
-  file?: string;
   /** What that part gives: its entries, and the names it switches off. */
   read?: (written: unknown) => { entries: KindEntry[]; off: string[] };
   /** What a profile gives in the body of its block, a line each. */
@@ -281,6 +291,13 @@ export interface KindDef {
    * step; `check` and `defs.add` say so.
    */
   tools?: true;
+  /**
+   * No word of the grammar rests on it, so one that is wrong is left out alone: a run stops at it, and
+   * the tools show it with why and open the rest.
+   */
+  apart?: true;
+  /** The parts as they are kept: what the parts given stand for, and what the writer adds to them. */
+  kept?: (parts: Record<string, unknown>) => Record<string, unknown>;
   /** For a kind whose definitions are not files of their own: how they are kept. */
   keeps?: KindKeeping;
 }
@@ -336,11 +353,14 @@ export function kindId(name: string): string {
   return n;
 }
 
+/** Whether a value holds code as a file writes it, at any depth: what PlayBlocks ships may hold functions. */
+const holdsText = (v: unknown): boolean =>
+  isCode(v) || (!!v && typeof v === 'object' && Object.values(v).some(holdsText));
 const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 /** Whether a value is what a part holds, as one kind of value. */
 const fitsAs = (kind: PartValue, p: KindPart, v: unknown): boolean => {
   if (kind === 'code') return true;
-  if (holdsCode(v)) return false;
+  if (holdsText(v)) return false;
   if (kind === 'text') return typeof v === 'string';
   if (kind === 'number') return typeof v === 'number' && Number.isFinite(v);
   if (kind === 'flag') return typeof v === 'boolean';
@@ -382,10 +402,9 @@ export function partProblems(
   const known = new Map(parts.map((p) => [p.key, p]));
   return Object.entries(value).flatMap(([key, v]) => {
     const p = known.get(key);
-    const wrong = p
-      ? partProblem(p, v)
-      : `"${key}" is no part of ${withArticle(said)} (its parts: ${[...known.keys()].join(', ')})`;
-    return wrong ? [wrong] : [];
+    if (p) return partProblem(p, v) ?? [];
+    const near = [...known.keys()].filter((k) => editDistance(k.toLowerCase(), key.toLowerCase(), 2) <= 2);
+    return `"${key}" is no part of ${withArticle(said)}${near.length ? `; did you mean "${near[0]}"?` : ''} (its parts: ${[...known.keys()].join(', ')})`;
   });
 }
 
@@ -401,8 +420,10 @@ export function checkDefinition(kind: KindDef, value: Record<string, unknown>): 
 
 /** A kind as a page is served it: everything but its functions, and whether one can be added or switched off. */
 export function servedKind(k: KindDef) {
-  const { entries: _e, shipped: _s, says: _a, check: _c, among: _m, keeps: _k, program, ...rest } = k;
-  return { ...rest, parts: partsOfKind(k), canAdd: !program, canSwitchOff: !program };
+  const { entries: _e, shipped: _s, says: _a, check: _c, among: _m, kept: _w, keeps: _k, ...own } = k;
+  const { program, ...rest } = own;
+  // `file`: each of its definitions is a file of its own, which `defs.show` reads as it is written.
+  return { ...rest, parts: partsOfKind(k), canAdd: !program, canSwitchOff: !program, file: !program && !_k };
 }
 
 /**

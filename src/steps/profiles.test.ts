@@ -5,14 +5,22 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import YAML from 'yaml';
 import { defineIn, tempDir } from '../../scripts/testkit.ts';
 import { readBlockFile, readDefinitionFile, writeBlockFile } from '../data/index.ts';
-import { catalogKeys, resetCatalog, withScope } from '../data/index.ts';
+import { resetCatalog, withScope } from '../data/index.ts';
+import { codeText } from '../registry/index.ts';
+import { namedSelectors } from '../select/index.ts';
 import { profile, rowsInForce, settingsWithSources } from '../settings/index.ts';
+import { applyOverrides, Snapshot } from '../snapshot/index.ts';
+import { resolve } from '../template/index.ts';
 import { getCategory } from '../element-types/index.ts';
 import { profileIncludeOp, profileListOp, profileLocaleOp, profileSettleOp, profileShowOp } from './ops.ts';
 import { ensureProfile, type LearnedLike } from './profiles.ts';
+
+/** Element types of a profile, each found by a query. */
+const typesIn = (cwd: string, profile: string, types: Record<string, string>): void => {
+  for (const [name, query] of Object.entries(types)) defineIn(cwd, 'element type', name, { query }, profile);
+};
 
 /** A block file's header (profile.ts, catalog-map.ts). */
 const header = (file: string, fn: string) => readBlockFile(file, fn)?.header as Record<string, never>;
@@ -32,18 +40,12 @@ test('profile.list, profile.show, profile.settle and profile.include; ensureProf
     mkdirSync(join(cwd, f, '..'), { recursive: true });
     writeFileSync(join(cwd, f), text);
   };
-  put(
-    'profiles/Pega/types.selectors.yaml',
-    'categories:\n  Field: css=.pega-field\n  Case card: css=.case\n',
-  );
-  put('profiles/Common/types.selectors.yaml', 'categories:\n  Field: css=.common-field\n');
-  put('profiles/Claims/types.selectors.yaml', 'categories:\n  Claim row: css=tr.claim\n');
+  typesIn(cwd, 'Pega', { Field: 'css=.pega-field', 'Case card': 'css=.case' });
+  typesIn(cwd, 'Common', { Field: 'css=.common-field' });
+  typesIn(cwd, 'Claims', { 'Claim row': 'css=tr.claim' });
   // A folder is a profile when it holds a settings block: this one is only a folder.
-  put('profiles/notes/types.selectors.yaml', 'categories:\n  Note: css=.note\n');
-  for (const n of ['Pega', 'Common']) put(`profiles/${n}/profile.ts`, 'export default profile({});\n');
+  put('profiles/notes/note.ts', "export default define('element type', 'Note', { query: 'css=.note' });\n");
   put('profiles/Claims/profile.ts', "export default profile({ includes: ['Pega', 'Common'] });\n");
-  // The catalog leaves a profile's types to the profile (two folders may both have types.selectors.yaml).
-  assert.ok(!catalogKeys(cwd).some((k) => k.file.startsWith('profiles/')));
 
   const list = (await profileListOp.run({} as never, ctx)) as { name: string; clashes: unknown[] }[];
   assert.deepEqual(
@@ -57,7 +59,7 @@ test('profile.list, profile.show, profile.settle and profile.include; ensureProf
   // A clash fails the profile in force, naming both definitions.
   assert.throws(
     () => ensureProfile('Claims', cwd),
-    /"field" is defined by "Pega" \(profiles\/Pega\/types.selectors.yaml\) and "Common" \(profiles\/Common\/types.selectors.yaml\)/,
+    /"field" is defined by "Pega" \(profiles\/Pega\/element-types\/field\.ts\) and "Common" \(profiles\/Common\/element-types\/field\.ts\)/,
   );
   // Settled with a winner on the settings block.
   const settled = (await profileSettleOp.run({ name: 'Claims', type: 'Field', winner: 'Common' }, ctx)) as {
@@ -113,12 +115,13 @@ test('profile.list, profile.show, profile.settle and profile.include; ensureProf
     /no locale "mars"/,
   );
   const c = (await profileIncludeOp.run({ name: 'Mine', from: 'Pega', copy: true }, ctx)) as {
-    file: string;
+    files: string[];
     copied: number;
   };
   assert.equal(c.copied, 2);
-  const copied = YAML.parse(readFileSync(join(cwd, c.file), 'utf8')).categories;
-  assert.equal(copied.field.copied.from, 'Pega');
+  const { name, parts } = readDefinitionFile(join(cwd, c.files.find((f) => f.includes('field'))!))!;
+  assert.deepEqual([name, parts.query], ['Field', 'css=.pega-field']);
+  assert.equal((parts.copied as { from: string }).from, 'Pega');
 });
 
 test('profile.map: the catalog mapped onto an app, overrides with evidence, proposed types, rerun', async (t) => {
@@ -139,12 +142,7 @@ test('profile.map: the catalog mapped onto an app, overrides with evidence, prop
         '<div class="ledgerLine" data-pb-box="0,60,90,10">one two</div><div class="ledgerLine" data-pb-box="0,80,90,10">three four</div><div class="ledgerLine" data-pb-box="0,100,90,10">five six</div>',
     ),
   );
-  mkdirSync(join(cwd, 'profiles', 'Books'), { recursive: true });
-  writeFileSync(join(cwd, 'profiles', 'Books', 'profile.ts'), 'export default profile({});\n');
-  writeFileSync(
-    join(cwd, 'profiles', 'Books', 'types.selectors.yaml'),
-    'categories:\n  Button: css=button\n',
-  );
+  typesIn(cwd, 'Books', { Button: 'css=button' });
   const r = (await profileMapOp.run({ app: 'Books', files: ['a.json'] }, ctx)) as {
     file: string;
     overridden: string[];
@@ -160,13 +158,10 @@ test('profile.map: the catalog mapped onto an app, overrides with evidence, prop
   const saved = header(join(cwd, r.file), 'catalogMap');
   assert.deepEqual(saved.snapshots, ['a.json']);
   // The upgrade check reruns it on the same snapshots and lists what changed.
-  writeFileSync(join(cwd, 'profiles', 'Books', 'types.selectors.yaml'), 'categories:\n  Button: css=.act\n');
+  typesIn(cwd, 'Books', { Button: 'css=.act' });
   const again = (await profileMapOp.run({ app: 'Books', again: true }, ctx)) as { changes: string[] };
   assert.deepEqual(again.changes, []);
-  writeFileSync(
-    join(cwd, 'profiles', 'Books', 'types.selectors.yaml'),
-    'categories:\n  Button: css=button, .act\n',
-  );
+  typesIn(cwd, 'Books', { Button: 'css=button, .act' });
   const third = (await profileMapOp.run({ app: 'Books', again: true }, ctx)) as { changes: string[] };
   assert.deepEqual(third.changes, ['button: overridden, 1 elements -> overridden, 2 elements']);
 });
@@ -208,7 +203,7 @@ test('trust in attributes on the profile block: learned, kept where the person p
 });
 
 test('everything named lives in a profile: the default profile first, nested profiles, sections', async (t) => {
-  const { profileChain, profileDefinitions, loadProfileBlocks } = await import('./profiles.ts');
+  const { profileChain, profileDefinitions } = await import('./profiles.ts');
   const { shortcut } = await import('../driver/index.ts');
   const { meaningsOfName } = await import('../element-types/index.ts');
   const { readServices } = await import('../calls/index.ts');
@@ -217,15 +212,11 @@ test('everything named lives in a profile: the default profile first, nested pro
     ensureProfile('', cwd);
     resetCatalog();
   });
-  const put = (f: string, text: string) => {
-    mkdirSync(join(cwd, f, '..'), { recursive: true });
-    writeFileSync(join(cwd, f), text);
-  };
-  put('profiles/default/types.selectors.yaml', 'categories:\n  Claim card: css=.card\n');
+  typesIn(cwd, 'default', { 'Claim card': 'css=.card' });
   const define = (profile: string, kind: string, name: string, parts: Record<string, unknown>) =>
     defineIn(cwd, kind, name, parts, profile);
   define('default', 'verb way', 'click', { way: 'hover over it, then click it' });
-  put('profiles/Pega/types.selectors.yaml', 'categories:\n  Field: css=.pega-field\n');
+  typesIn(cwd, 'Pega', { Field: 'css=.pega-field' });
   define('Pega', 'shortcut', 'Save case', {
     windows: 'Control+Alt+S',
     mac: 'Meta+Alt+S',
@@ -238,9 +229,14 @@ test('everything named lives in a profile: the default profile first, nested pro
   define('Pega', 'service', 'PegaApi', { address: 'https://pega.example.test' });
   define('Pega', 'cause', 'vpn', { when: 'E_TIMEOUT', cause: 'the VPN may be off' });
   // A nested profile: a folder with its own settings block inside another, narrowing it.
-  put('profiles/Pega/Claims/types.selectors.yaml', 'categories:\n  Field: css=.claims-field\n');
+  typesIn(cwd, 'Pega/Claims', { Field: 'css=.claims-field' });
   define('Pega/Claims', 'verb way', 'click', { way: 'click it' });
-  put('profiles/Pega/Claims/blocks/fns.ts', "globalThis.__g142 = 'loaded';\n");
+  define('Pega', 'named selector', 'claims.save', { query: 'css=.save', threshold: 0.7 });
+  define('Pega', 'tree correction', 'Save has no name', { find: 'css=.s', role: 'button', name: 'Save' });
+  define('Pega', 'template function', 'fee', {
+    inputs: { total: { kind: 'number' } },
+    run: codeText('() => 1'),
+  });
   assert.deepEqual(profileChain('Pega/Claims', cwd), ['default', 'Pega', 'Pega/Claims']);
   assert.equal(ensureProfile('Pega/Claims', cwd), 'Pega/Claims');
   // The nested profile's Field wins; the default profile's types are the project's own.
@@ -256,14 +252,21 @@ test('everything named lives in a profile: the default profile first, nested pro
   assert.deepEqual(parts('secret field', 'member id'), { words: ['member id'] });
   assert.equal(parts('cause', 'vpn')?.cause, 'the VPN may be off');
   assert.ok(readServices(cwd).some((x) => x.name === 'PegaApi'));
-  await loadProfileBlocks('Pega/Claims', cwd);
-  assert.equal((globalThis as Record<string, unknown>).__g142, 'loaded');
+  // A selector, a correction and a function are its own too, there where the profile is.
+  assert.equal(namedSelectors()['claims.save'], 'css=.save');
+  const shot = { v: 1, kind: 'browser', viewport: { width: 9, height: 9 }, html: '<p class="s">x</p>' };
+  const corrected = () => new Snapshot(applyOverrides(shot as never)).nodes.some((n) => n.name === 'Save');
+  assert.ok(corrected());
+  assert.throws(() => resolve('{{$fee(1)}}'), /the `run` of "fee" is code .*, and it runs only in a test/);
   // The Pega folder's own files leave out the nested profile's.
   assert.equal(ensureProfile('Pega', cwd), 'Pega');
   assert.equal(getCategory('Field')?.query, 'css=.pega-field');
   assert.equal(parts('verb way', 'click')?.way, 'hover over it, then click it');
   ensureProfile('', cwd);
   assert.equal(shortcut('save case'), undefined);
+  assert.equal(namedSelectors()['claims.save'], undefined);
+  assert.ok(!corrected());
+  assert.throws(() => resolve('{{$fee(1)}}'), /fee/);
   assert.ok(!readServices(cwd).some((x) => x.name === 'PegaApi'));
 });
 
@@ -280,13 +283,9 @@ test('the effective view of a profile: inherited with their source; a copy, a co
     const e = await main(a, { out: () => {}, cwd, env: {} });
     assert.ok(e.ok, `${a.join(' ')}: ${JSON.stringify(e.err)}`);
   };
-  const put = (f: string, text: string) => {
-    mkdirSync(join(cwd, f, '..'), { recursive: true });
-    writeFileSync(join(cwd, f), text);
-  };
-  put('profiles/default/types.selectors.yaml', 'categories:\n  Button: css=.btn\n');
+  typesIn(cwd, 'default', { Button: 'css=.btn' });
   defineIn(cwd, 'verb way', 'click', { way: 'hover over it, then click it' });
-  put('profiles/Pega/types.selectors.yaml', 'categories:\n  Field: css=.pega-field\n');
+  typesIn(cwd, 'Pega', { Field: 'css=.pega-field' });
   defineIn(cwd, 'verb way', 'select', { way: 'click it' }, 'Pega');
   const row = (kind: string, key: string) =>
     effectiveProfile(cwd, 'Pega').entries.find(
@@ -310,15 +309,14 @@ test('the effective view of a profile: inherited with their source; a copy, a co
   assert.equal(getCategory('Checkbox'), undefined);
   assert.deepEqual([row('type', 'Checkbox')?.value, row('type', 'Checkbox')?.own], [null, true]);
   // From a layer by its name: Button is PlayBlocks' again, past the project's default profile.
-  const types = 'profiles/Pega/types.selectors.yaml';
-  put(types, 'categories:\n  Field: css=.pega-field\n  Button: { above: PlayBlocks }\n');
+  defineIn(cwd, 'element type', 'Button', { above: 'PlayBlocks' }, 'Pega');
   await undefined;
   ensureProfile('Pega', cwd);
   assert.ok(getCategory('Button'));
   assert.notEqual(getCategory('Button')?.query, 'css=.btn');
   // A type that holds only while something does.
   const field = (when: string) =>
-    put(types, `categories:\n  Field: { query: css=.pega-field, while: '${when}' }\n`);
+    defineIn(cwd, 'element type', 'Field', { query: 'css=.pega-field', while: when }, 'Pega');
   field('{{false}}');
   await undefined;
   ensureProfile('Pega', cwd);
@@ -411,14 +409,8 @@ test('a pinned built-in profile of another version tags the test once and is a p
 test("a nested profile's effective view names the profile that defines each type", async (t) => {
   const { effectiveProfile } = await import('./effective.ts');
   const cwd = tempDir(t, 'pb-nested-');
-  mkdirSync(join(cwd, 'profiles/Pega/Claims'), { recursive: true });
-  writeFileSync(join(cwd, 'profiles/Pega/types.selectors.yaml'), 'categories:\n  Field: css=.pega-field\n');
-  writeFileSync(join(cwd, 'profiles/Pega/profile.ts'), 'export default profile({});\n');
-  writeFileSync(
-    join(cwd, 'profiles/Pega/Claims/types.selectors.yaml'),
-    'categories:\n  Claim card: css=.card\n',
-  );
-  writeFileSync(join(cwd, 'profiles/Pega/Claims/profile.ts'), 'export default profile({});\n');
+  typesIn(cwd, 'Pega', { Field: 'css=.pega-field' });
+  typesIn(cwd, 'Pega/Claims', { 'Claim card': 'css=.card' });
   t.after(() => {
     ensureProfile(undefined, cwd);
     resetCatalog();

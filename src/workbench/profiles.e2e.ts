@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
@@ -102,12 +102,10 @@ test('a clash between two parents is flagged in the profile editor, and settled 
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'p.spec.ts': SPEC,
-    'profiles/Pega/profile.ts': 'export default profile({});\n',
-    'profiles/Pega/types.selectors.yaml': 'categories:\n  Field: css=.pega\n',
-    'profiles/Common/profile.ts': 'export default profile({});\n',
-    'profiles/Common/types.selectors.yaml': 'categories:\n  Field: css=.common\n',
     'profiles/Claims/profile.ts': "export default profile({ includes: ['Pega', 'Common'] });\n",
   });
+  defineIn(dir, 'element type', 'Field', { css: '.pega' }, 'Pega');
+  defineIn(dir, 'element type', 'Field', { css: '.common' }, 'Common');
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });

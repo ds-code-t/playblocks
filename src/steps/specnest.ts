@@ -81,9 +81,9 @@ function findNode(list: SpecStep[], sentence: string): SpecStep | undefined {
  * confirmed. The save check lists each as unsure until the definition stores the confirmed plural
  * (`formsConfirmed: true`).
  */
-export function unsureFormProblems(): { problem: string; type?: string }[] {
+export function unsureFormProblems(): { problem: string; type: string }[] {
   return unsureTypeForms().map((t) => ({
     type: t.type,
-    problem: `unsure: the plural of the type "${t.type}" is a guess ("${t.plural}"); confirm it (types.confirm, or formsConfirmed: true in its definition) or write the right one`,
+    problem: `unsure: the plural of the type "${t.type}" is a guess ("${t.plural}"); confirm it (formsConfirmed: true in its definition) or write the right one`,
   }));
 }

@@ -8,6 +8,7 @@ import { type Browser, chromium } from '@playwright/test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
+import { readDefinitionFile } from '../data/index.ts';
 import { resetValueTypes } from '../lexicon/index.ts';
 import { startWorkbench } from './index.ts';
 import { clickMoved } from './e2ereveal.ts';
@@ -100,16 +101,17 @@ test('the Project view: lanes, a file, a value type tried and made up, a project
   await page.locator('#project-view').getByRole('button', { name: 'Zoom out' }).click();
   await page.locator('#project-view').getByRole('button', { name: 'Zoom out' }).click();
   assert.equal(await page.locator('#project-view .pv-canvas.far').count(), 1);
-  // A project's own value type, written to its file and listed as the project's.
+  // A project's own value type, a definition of its own file, listed as the project's.
   await page.click('#project-view .pv-top .pv-new-top');
   await page.fill('#project-view .pv-form [name=name]', 'order-id');
   await page.fill('#project-view .pv-form [name=writings]', 'ORD-\\d{4}');
   await page.fill('#project-view .pv-form [name=reads]', 'ORD-1234 → ORD-1234');
   await page.click('#project-view .pv-form button[type=submit]');
   await page.waitForSelector('#project-view [data-type="order-id"] .pv-badge.own');
-  assert.match(
-    readFileSync(join(dir, 'valuetypes.selectors.yaml'), 'utf8'),
-    /order-id:\s*\n\s*writings:\s*\n\s*- ORD-\\d\{4\}[\s\S]*reads:\s*\n\s*ORD-1234: ORD-1234/,
+  const { kind, name, parts } = readDefinitionFile(join(dir, 'profiles/default/value-types/order-id.ts'))!;
+  assert.deepEqual(
+    [kind, name, parts],
+    ['valuetype', 'order-id', { writings: ['ORD-\\d{4}'], reads: { 'ORD-1234': 'ORD-1234' } }],
   );
   // A test opens in the blocks (back to the whole map first).
   await page.click('#project-view .pv-zoom button[title=Fit]');

@@ -7,11 +7,11 @@ export {
   grouping,
   imageThreshold,
   namedSelectors,
-  registerSelector,
   selector,
+  SELECTOR_NAME,
   select,
   selectOne,
-  setImageThreshold,
+  setNamedSelectors,
 } from './eval.ts';
 export { drawMarks, MARK_TINTS } from './marks.ts';
 export { OPERANDS, operandKind } from './operands.ts';

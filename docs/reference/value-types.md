@@ -1,6 +1,6 @@
 # Value types and states
 
-Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every value type and every state PlayBlocks ships. A project adds a value type in `valuetypes.selectors.yaml`, and a state as a definition of a profile (`define('state', 'archived', { … })`). `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
+Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every value type and every state PlayBlocks ships. A project adds one as a definition of a profile (`define('value type', 'case-id', { … })`, `define('state', 'archived', { … })`). `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
 ## States (41)
 

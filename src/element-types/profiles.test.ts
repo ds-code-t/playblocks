@@ -5,20 +5,20 @@ import { clashMessage, type ProfileFolder, readInclude, resolveProfile } from '.
 const folders: Record<string, ProfileFolder> = {
   claims: {
     name: 'Claims',
-    types: { 'Case card': { def: { css: '.case' }, file: 'profiles/Claims/types.selectors.yaml' } },
+    types: { 'Case card': { def: { css: '.case' }, file: 'profiles/Claims/case-card.ts' } },
     includes: [{ profile: 'Pega' }, { profile: 'Common' }],
   },
   pega: {
     name: 'Pega',
     types: {
-      Field: { def: { css: '.dataValueRead' }, file: 'profiles/Pega/types.selectors.yaml' },
-      Toast: { def: { css: '.pz-toast' }, file: 'profiles/Pega/types.selectors.yaml' },
+      Field: { def: { css: '.dataValueRead' }, file: 'profiles/Pega/field.ts' },
+      Toast: { def: { css: '.pz-toast' }, file: 'profiles/Pega/toast.ts' },
     },
     includes: [{ pack: 'pega' }],
   },
   common: {
     name: 'Common',
-    types: { Field: { def: { css: '.field' }, file: 'profiles/Common/types.selectors.yaml' } },
+    types: { Field: { def: { css: '.field' }, file: 'profiles/Common/field.ts' } },
     includes: [],
   },
 };
@@ -34,7 +34,7 @@ test('profiles: own definitions win, includes resolve, a clash is named until se
     [['Claims', 'field', ['Pega', 'Common']]],
   );
   const m = clashMessage(r.clashes[0]);
-  assert.match(m.msg, /"Pega" \(profiles\/Pega\/types.selectors.yaml\) and "Common"/);
+  assert.match(m.msg, /"Pega" \(profiles\/Pega\/field\.ts\) and "Common"/);
   assert.match(m.cause, /winners: \{ field: Pega \}/);
   // The rest is in force: its own, Pega's own, the pack's through Pega.
   const by = Object.fromEntries(r.types.map((t) => [t.name, t]));

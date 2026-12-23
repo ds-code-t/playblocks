@@ -534,7 +534,7 @@ function operand(r: Reading, c: BindCtx): Operand {
     case 'noun.thing':
       return thingOf(r, c);
     case 'thing.selector':
-      // A named selector from the selectors file (under the hood).
+      // A named selector (under the hood).
       return { kind: 'thing', states: [], filters: [], article: 'the', query: String(r.selector) };
     case 'noun.of': {
       const det = r.det as Reading;

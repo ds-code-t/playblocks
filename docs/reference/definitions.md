@@ -218,48 +218,48 @@ A function a template may call, as $name(...), beside JSONata's own.
 
 | Name | What it is | Example |
 | --- | --- | --- |
-| `$addBusinessDays` | N business days later, skipping weekends and holidays. | `$addBusinessDays(t, n, holidays)` |
-| `$addTime` | A time plus a duration; months and years move the calendar; a sign counts for all that follows it ("-1 month 2 days" goes back by both). | `$addTime(t, "2 days 3 hours")` |
-| `$all` | Every saved value of the name, oldest first (its history). | `$all(name)` |
-| `$as` | X read as a value type, which keeps its type, its original and its members. Each type is a function by its own name too, its words written as one: $date(x), $money(x), $zipCode(x); $as reaches one whose name another function has ($as(x, "length")). | `$as(x, "zip-code")` |
-| `$asWritten` | True or false as plain JavaScript reads it (only false, 0, "", null and NaN are false). | `$asWritten(x)` |
-| `$at` | The saved value at a position (0 is the first, -1 the last). | `$at(name, 0)` |
-| `$boolean` | X read as the value type `boolean` reads it: true, yes and on, or false, no and off. | `$boolean("Yes")` |
-| `$businessDayOnOrAfter` | That day, or the next business day. | `$businessDayOnOrAfter(t, holidays)` |
-| `$count` | How many values are saved under the name (JSONata's $count of a list). | `$count(name)` |
-| `$dataToXml` | Data as XML text (the reverse of $xmlToData). | `$dataToXml(data, root?)` |
-| `$dataToYaml` | Data as YAML text. | `$dataToYaml(data)` |
-| `$deepMerge` | B merged into a, all the way down; lists are joined (JSONata's own $merge is shallow). | `$deepMerge(a, b)` |
-| `$default` | The second value when x is missing or null. | `$default(x, "Guest")` |
-| `$escapeXml` | Text safe inside XML. | `$escapeXml(text)` |
-| `$first` | The first saved value (or the first item of a list). | `$first(name)` |
-| `$firstNonBlank` | The first value that is not null or blank text. | `$firstNonBlank(a, b, "x")` |
-| `$firstNonEmpty` | The first value that is not empty. | `$firstNonEmpty(name), or $firstNonEmpty(a, b, "x")` |
-| `$firstNonNull` | The first value that is not null. | `$firstNonNull(a, b, "x")` |
-| `$firstNumber` | The first one that is a number. | `$firstNumber(name), or $firstNumber(a, b, 7)` |
-| `$formatTime` | A time formatted (yyyy MM dd HH mm ss SSS EEE MMM h a XXX, 'text'), in a zone; "iso" or "epoch". | `$formatTime(t, "yyyy-MM-dd HH:mm", "America/Phoenix")` |
-| `$hasNoValue` | True when x is missing, null or blank text. | `$hasNoValue(x)` |
-| `$hasValue` | True unless x is missing, null or blank text (0 and false are values). | `$hasValue(x)` |
-| `$humanDuration` | Milliseconds as words ("2 hours 30 minutes"). | `$humanDuration(ms)` |
-| `$ifEmpty` | The second value when x is blank (empty text, only spaces, an empty list). | `$ifEmpty(x, "none")` |
-| `$isBusinessDay` | A weekday not in the holidays (a list of dates). | `$isBusinessDay(t, holidays)` |
-| `$jsonText` | X as one string of JSON text, for a field that needs an object sent as text. | `$jsonText(x)` |
-| `$jsonToData` | JSON text as data. | `$jsonToData(text)` |
-| `$key` | The value under a key whatever its letter case (two keys differing only by case are an error). | `$key(object, "Name")` |
-| `$last` | The last saved value (what a plain read gives). | `$last(name)` |
-| `$lastNonEmpty` | The last saved value that is not empty. | `$lastNonEmpty(name)` |
-| `$linked` | An ordered linked map as one object (who wrote each entry -> its value, oldest first); $linked(name, "key"): one entry. {{name}} is the last, $all(name) all of them. | `$linked(name)` |
-| `$mask` | X, masked in logs and records from now on. | `$mask(x)` |
-| `$number` | X read as the value type `number` reads it: the whole of it is one, or the step stops saying why. | `$number("1,234.50")` |
-| `$regex` | Stored text as a regular expression, for $match, $contains, $replace. | `$regex(text)` |
-| `$required` | Fail the step when x is missing or null. | `$required(x)` |
-| `$time` | A time as ISO text; x is ISO text, epoch ms, now, today, tomorrow or yesterday. | `$time(x)` |
-| `$timeBetween` | Milliseconds from a to b. | `$timeBetween(a, b)` |
-| `$truthy` | True or false by the condition rule (trimmed, matching quotes and brackets peeled off, lowercased: empty, "0", or exactly one of false, no, null, nil, undefined, none, off, nan is false; so are null, [] and {}). | `$truthy(x)` |
-| `$uuid` | A new random ID (a version 4 UUID). Remember it on its block to keep one per loop, step or test. | `$uuid()` |
-| `$withinTime` | True when two times are that close. | `$withinTime(a, b, "5 minutes")` |
-| `$xmlToData` | XML text as data ("@name" attributes, "#text" text, repeated elements as lists). | `$xmlToData(text)` |
-| `$yamlToData` | YAML text as data. | `$yamlToData(text)` |
+| `addBusinessDays` | N business days later, skipping weekends and holidays. | `$addBusinessDays(t, n, holidays)` |
+| `addTime` | A time plus a duration; months and years move the calendar; a sign counts for all that follows it ("-1 month 2 days" goes back by both). | `$addTime(t, "2 days 3 hours")` |
+| `all` | Every saved value of the name, oldest first (its history). | `$all(name)` |
+| `as` | X read as a value type, which keeps its type, its original and its members. Each type is a function by its own name too, its words written as one: $date(x), $money(x), $zipCode(x); $as reaches one whose name another function has ($as(x, "length")). | `$as(x, "zip-code")` |
+| `asWritten` | True or false as plain JavaScript reads it (only false, 0, "", null and NaN are false). | `$asWritten(x)` |
+| `at` | The saved value at a position (0 is the first, -1 the last). | `$at(name, 0)` |
+| `boolean` | X read as the value type `boolean` reads it: true, yes and on, or false, no and off. | `$boolean("Yes")` |
+| `businessDayOnOrAfter` | That day, or the next business day. | `$businessDayOnOrAfter(t, holidays)` |
+| `count` | How many values are saved under the name (JSONata's $count of a list). | `$count(name)` |
+| `dataToXml` | Data as XML text (the reverse of $xmlToData). | `$dataToXml(data, root?)` |
+| `dataToYaml` | Data as YAML text. | `$dataToYaml(data)` |
+| `deepMerge` | B merged into a, all the way down; lists are joined (JSONata's own $merge is shallow). | `$deepMerge(a, b)` |
+| `default` | The second value when x is missing or null. | `$default(x, "Guest")` |
+| `escapeXml` | Text safe inside XML. | `$escapeXml(text)` |
+| `first` | The first saved value (or the first item of a list). | `$first(name)` |
+| `firstNonBlank` | The first value that is not null or blank text. | `$firstNonBlank(a, b, "x")` |
+| `firstNonEmpty` | The first value that is not empty. | `$firstNonEmpty(name), or $firstNonEmpty(a, b, "x")` |
+| `firstNonNull` | The first value that is not null. | `$firstNonNull(a, b, "x")` |
+| `firstNumber` | The first one that is a number. | `$firstNumber(name), or $firstNumber(a, b, 7)` |
+| `formatTime` | A time formatted (yyyy MM dd HH mm ss SSS EEE MMM h a XXX, 'text'), in a zone; "iso" or "epoch". | `$formatTime(t, "yyyy-MM-dd HH:mm", "America/Phoenix")` |
+| `hasNoValue` | True when x is missing, null or blank text. | `$hasNoValue(x)` |
+| `hasValue` | True unless x is missing, null or blank text (0 and false are values). | `$hasValue(x)` |
+| `humanDuration` | Milliseconds as words ("2 hours 30 minutes"). | `$humanDuration(ms)` |
+| `ifEmpty` | The second value when x is blank (empty text, only spaces, an empty list). | `$ifEmpty(x, "none")` |
+| `isBusinessDay` | A weekday not in the holidays (a list of dates). | `$isBusinessDay(t, holidays)` |
+| `jsonText` | X as one string of JSON text, for a field that needs an object sent as text. | `$jsonText(x)` |
+| `jsonToData` | JSON text as data. | `$jsonToData(text)` |
+| `key` | The value under a key whatever its letter case (two keys differing only by case are an error). | `$key(object, "Name")` |
+| `last` | The last saved value (what a plain read gives). | `$last(name)` |
+| `lastNonEmpty` | The last saved value that is not empty. | `$lastNonEmpty(name)` |
+| `linked` | An ordered linked map as one object (who wrote each entry -> its value, oldest first); $linked(name, "key"): one entry. {{name}} is the last, $all(name) all of them. | `$linked(name)` |
+| `mask` | X, masked in logs and records from now on. | `$mask(x)` |
+| `number` | X read as the value type `number` reads it: the whole of it is one, or the step stops saying why. | `$number("1,234.50")` |
+| `regex` | Stored text as a regular expression, for $match, $contains, $replace. | `$regex(text)` |
+| `required` | Fail the step when x is missing or null. | `$required(x)` |
+| `time` | A time as ISO text; x is ISO text, epoch ms, now, today, tomorrow or yesterday. | `$time(x)` |
+| `timeBetween` | Milliseconds from a to b. | `$timeBetween(a, b)` |
+| `truthy` | True or false by the condition rule (trimmed, matching quotes and brackets peeled off, lowercased: empty, "0", or exactly one of false, no, null, nil, undefined, none, off, nan is false; so are null, [] and {}). | `$truthy(x)` |
+| `uuid` | A new random ID (a version 4 UUID). Remember it on its block to keep one per loop, step or test. | `$uuid()` |
+| `withinTime` | True when two times are that close. | `$withinTime(a, b, "5 minutes")` |
+| `xmlToData` | XML text as data ("@name" attributes, "#text" text, repeated elements as lists). | `$xmlToData(text)` |
+| `yamlToData` | YAML text as data. | `$yamlToData(text)` |
 
 ## Sources (7)
 

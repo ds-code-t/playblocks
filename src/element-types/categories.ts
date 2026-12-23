@@ -288,8 +288,6 @@ export interface Category {
   verbs?: Record<string, string>;
   /** A built-in profile or profile it came from (logged when it decides a find). */
   pack?: string;
-  /** Variant blocks left loose in the definition editor: kept in the file, never read as variants. */
-  parked?: unknown[];
 }
 
 let version: string | undefined;
@@ -366,11 +364,6 @@ export function setProfileRemoved(names: string[]): void {
   profileRemoved.clear();
   for (const n of names) profileRemoved.add(key(n));
   index = undefined;
-}
-
-/** The project's own definition of a type (its default profile and top-level files), as written. */
-export function projectCategory(name: string): Category | undefined {
-  return custom.get(key(name));
 }
 
 function key(name: string): string {
@@ -703,28 +696,48 @@ export function typeSources(name: string): { from: string; def: Category }[] {
 }
 
 /**
- * The definition in force for a type as it is written, with the source it comes from: its references
- * not followed and nothing folded in, so what is written from it has every part. `shipped` asks for
- * PlayBlocks' own, whatever the project gives over it.
+ * The type PlayBlocks ships under a name, as it is written: its references not followed and nothing
+ * folded in, whatever the project says over it. One that only a built-in profile ships is that one's.
  */
-export function typeAsWritten(
-  name: string,
-  shipped = false,
-): { def: Record<string, unknown>; project: boolean } | undefined {
-  const sources = typeSources(name);
-  const ours = shipped ? sources.at(-1) : sources[0];
+export function shippedType(name: string): Record<string, unknown> | undefined {
+  const ours = builtins[key(name)] ?? branchTypes.get(key(name));
   if (!ours) return undefined;
-  const { pack: _p, roles, ...rest } = structuredClone(ours.def);
-  return {
-    def: { ...(roles?.length ? { roles } : {}), ...rest },
-    project: ours.def === custom.get(key(name)),
-  };
+  const { pack: _p, roles, ...rest } = structuredClone(ours);
+  return { ...(roles?.length ? { roles } : {}), ...rest };
 }
 
 /** The variants of a type built on one PlayBlocks ships: that one, then its own find rule beside it. */
 export function builtOn(usual: string, own: { query?: string; keep?: string } = {}): Variant[] {
   const keep = own.keep ? { keep: own.keep } : {};
   return [{ usual, ...keep }, ...(own.query ? [{ query: own.query, ...keep }] : [])];
+}
+
+/**
+ * A type's parts as the registry holds them: one built on a type PlayBlocks ships (`usual`) is a variant
+ * of it, and `keep` narrows its own query.
+ */
+export function typeOf(parts: Record<string, unknown>): Partial<Category> {
+  const { usual, keep, ...own } = parts as Partial<Category> & { usual?: string; keep?: string };
+  if (usual) {
+    const { query, variants, ...rest } = own;
+    return { ...rest, variants: [...builtOn(usual, { query, keep }), ...variantList(variants)] };
+  }
+  return own.query && keep ? { ...own, query: `(${own.query}) AND (${keep})` } : own;
+}
+
+/** A type's parts as a file keeps them: each reference to a type PlayBlocks ships says the version it was made against. */
+export function keptType(parts: Record<string, unknown>): Record<string, unknown> {
+  const stamp = (x: Record<string, unknown>): Record<string, unknown> => ({
+    ...x,
+    ...(x.usual && !x.version ? { version: catalogVersion() } : {}),
+    ...(x.variants ? { variants: each(x.variants) } : {}),
+  });
+  const each = (vs: unknown): unknown =>
+    Array.isArray(vs)
+      ? vs.map(stamp)
+      : Object.fromEntries(Object.entries(vs as object).map(([k, x]) => [k, stamp(x)]));
+  const own = parts.usual ? (typeOf(parts) as Record<string, unknown>) : parts;
+  return own.variants ? { ...own, variants: each(own.variants) } : own;
 }
 
 /** A variant's find rule as one query: its own, its reference's, or its sub-definitions' joined. */
@@ -1187,7 +1200,7 @@ export function categoryWord(
   const n = namesOf(hit.own, c!);
   // The name as typed (an alias stays an alias), in its singular and plural.
   const at = hit.plural ? n.plural.indexOf(k) : n.singular.indexOf(k);
-  const i = at < 0 ? 0 : at;
+  const i = Math.max(at, 0);
   return { own: hit.own, plural: hit.plural, singular: n.singular[i], pluralWord: n.plural[i] };
 }
 
@@ -1341,7 +1354,6 @@ export function typeDefinition(name: string): Record<string, unknown> | undefine
     ...(r.severity ? { severity: r.severity } : {}),
     ...(raw.copied ? { copied: raw.copied } : {}),
     ...(raw.pack ? { pack: raw.pack } : {}),
-    ...(raw.parked?.length ? { parked: raw.parked } : {}),
   };
 }
 

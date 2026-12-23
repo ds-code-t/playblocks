@@ -839,7 +839,7 @@ export function functionEntries(): { key: string; about: string; example: string
     const at = help.indexOf('): ');
     const gives = at < 0 ? help : help.slice(at + 3);
     return {
-      key: `$${name}`,
+      key: name,
       about: `${gives[0].toUpperCase()}${gives.slice(1)}`,
       example: at < 0 ? '' : help.slice(0, at + 1),
     };

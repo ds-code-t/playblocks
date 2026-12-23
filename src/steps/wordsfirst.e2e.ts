@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { defineIn } from '../../scripts/testkit.ts';
 import { type Browser, chromium, firefox, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { registerCategory, unregisterCategory } from '../element-types/index.ts';
@@ -226,7 +227,7 @@ test('in every Row, the rest of the sentence runs once in each', async (t) => {
 });
 
 test('profiles: a profile in force by the setting, its type branching by the matched variant', async (t) => {
-  const { mkdirSync, writeFileSync, mkdtempSync, rmSync } = await import('node:fs');
+  const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const dir = mkdtempSync(join(tmpdir(), 'pb-prof-e2e-'));
   const was = process.cwd();
@@ -236,20 +237,20 @@ test('profiles: a profile in force by the setting, its type branching by the mat
     profile('default');
     rmSync(dir, { recursive: true, force: true });
   });
-  mkdirSync(join(dir, 'profiles', 'Shop'), { recursive: true });
-  writeFileSync(join(dir, 'profiles', 'Shop', 'profile.ts'), 'export default profile({});\n');
-  // One definition block: a native select does the usual, the custom one opens and clicks its option.
-  writeFileSync(
-    join(dir, 'profiles', 'Shop', 'types.selectors.yaml'),
-    `categories:
-  Picker:
-    tags: [choosable]
-    variants:
-      - { name: native, query: "css=select" }
-      - name: custom
-        query: "css=.combo"
-        verbs: { select: 'click it, then click the "{{value}}" Option' }
-`,
+  // One definition: a native select does the usual, the custom one opens and clicks its option.
+  const custom = { select: 'click it, then click the "{{value}}" Option' };
+  defineIn(
+    dir,
+    'element type',
+    'Picker',
+    {
+      tags: ['choosable'],
+      variants: [
+        { name: 'native', query: 'css=select' },
+        { name: 'custom', query: 'css=.combo', verbs: custom },
+      ],
+    },
+    'Shop',
   );
   await registerEngine();
   const browser = await launch('chromium');

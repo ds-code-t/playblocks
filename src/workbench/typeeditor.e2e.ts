@@ -1,14 +1,15 @@
 // Element types in the profile editor: every type is listed under "element type", the built-in ones
 // faded and tagged PlayBlocks. Overriding Loading at the project writes the project's own copy (with
-// where it looks) into categories.selectors.yaml; Reset here brings back PlayBlocks' defaults.
+// where it looks) into a file of its own; Reset here brings back PlayBlocks' defaults.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
+import { readDefinitionFile } from '../data/index.ts';
 import { startWorkbench } from './index.ts';
 import { openKind } from './e2ereveal.ts';
 
@@ -40,12 +41,11 @@ test('element types: listed in the profile editor, overridden at the project, an
   await page.click(loading, { button: 'right' });
   await page.click('.pf-menu button:has-text("Override here")');
   await page.waitForSelector(`${loading}[data-mark="overrides"]`);
-  const file = join(dir, 'categories.selectors.yaml');
-  assert.ok(existsSync(file));
-  assert.match(readFileSync(file, 'utf8'), /Loading:\n(\s+.*\n)*\s+where: anywhere/);
+  const file = join(dir, 'profiles/default/element-types/loading.ts');
+  assert.equal(readDefinitionFile(file)?.parts.where, 'anywhere');
   // Reset here: the project's copy goes, the defaults are back.
   await page.click(loading, { button: 'right' });
   await page.click('.pf-menu button:has-text("Reset here")');
   await page.waitForSelector(`${loading}[data-mark="locked"]`);
-  assert.doesNotMatch(readFileSync(file, 'utf8'), /Loading/i);
+  assert.ok(!existsSync(file));
 });

@@ -2,16 +2,15 @@
 // folder (and their tags) count, as they do when the line runs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 
 test('sentence.read knows the types of the profile folders in force', async (t) => {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
-    'profiles/default/types.selectors.yaml': 'categories:\n  Promo Card:\n    query: css=.promo\n',
-    'profiles/Pega/profile.ts': 'export default profile({});\n',
-    'profiles/Pega/types.selectors.yaml': 'categories:\n  Field:\n    query: css=.pega-field\n',
   });
+  defineIn(dir, 'element type', 'Promo Card', { query: 'css=.promo' });
+  defineIn(dir, 'element type', 'Field', { query: 'css=.pega-field' }, 'Pega');
   const read = async (line: string, profile?: string) => {
     const r = await main(['sentence.read', line, ...(profile ? ['--profile', profile] : [])], {
       out: () => {},

@@ -254,7 +254,7 @@ const bareLoads = (srcDir: string, modules: Record<string, ModuleInfo>): string[
 const PROFILE_READER = 'steps/profilefiles.ts';
 const LOOKS_THROUGH =
   /\b(?:readdir|opendir|glob|walk)\w*\((?:[^;=\n]*[^\w.])?(?:['"`]profiles['"`/]|PROFILES_DIR\b)/;
-const STORES = /['"`/](grammar|attention)\.json\b/;
+const STORES = /['"`/](grammar\.json|attention\.json|\w*\.?selectors\.(?:ya?ml|json))\b/;
 
 /** Rule 7: a file that looks through the folder of profiles by itself, or names a store of one kind. */
 function secondStores(srcDir: string): string[] {
@@ -270,7 +270,7 @@ function secondStores(srcDir: string): string[] {
           : []),
         ...(store
           ? [
-              `${file}: names ${store[1]}.json, a store of one kind; what a project defines is a definition in a profile's folder`,
+              `${file}: names ${store[1]}, a store of one kind; what a project defines is a definition in a profile's folder`,
             ]
           : []),
       ];

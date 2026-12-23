@@ -1,8 +1,7 @@
 // The key catalog. Any YAML or JSON file in the project is data, keyed by its file name: users.yaml
 // with "admin:" gives users.admin. Folders never form part of a key, so files can move freely.
-// Suffixes mark what is not plain data: name.call.yaml, name.flow.ts, name.selectors.yaml. A file
-// may declare its own key with a top-level `$key`. Two files claiming one key is an error naming
-// both.
+// Suffixes mark what is not plain data: name.call.yaml, name.flow.ts. A file may declare its own key
+// with a top-level `$key`. Two files claiming one key is an error naming both.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { PbError } from '../registry/index.ts';
@@ -12,7 +11,7 @@ import { toPosix } from '../paths/index.ts';
 
 /** Paths are shown with / on every OS. */
 
-type EntryKind = 'data' | 'call' | 'flow' | 'selectors';
+type EntryKind = 'data' | 'call' | 'flow';
 
 interface Entry {
   key: string;
@@ -61,8 +60,6 @@ function kindAndStem(name: string): { kind: EntryKind; stem: string } | undefine
   if (m) return { kind: 'call', stem: m[1] };
   m = /^(.+)\.flow\.ts$/i.exec(name);
   if (m) return { kind: 'flow', stem: m[1] };
-  m = /^(.+)\.selectors\.(ya?ml|json)$/i.exec(name);
-  if (m) return { kind: 'selectors', stem: m[1] };
   m = /^(.+)\.(ya?ml|json)$/i.exec(name);
   if (m) return { kind: 'data', stem: m[1] };
   return undefined;
@@ -84,9 +81,7 @@ export function catalog(root: string = process.cwd()): Map<string, Entry> {
   scannedAt.set(root, Date.now());
   const out = new Map<string, Entry>();
   const skip = new Set([...IGNORED, ...extra]);
-  // Element types in profile folders (profiles/<Name>/*.selectors.yaml) belong to their
-  // profile, put in force by the profile setting: the catalog leaves them out.
-  const walk = (dir: string, depth: number, inProfile = false) => {
+  const walk = (dir: string, depth: number) => {
     if (depth > 8) return;
     let names: string[];
     try {
@@ -104,12 +99,11 @@ export function catalog(root: string = process.cwd()): Map<string, Entry> {
         continue;
       }
       if (st.isDirectory()) {
-        walk(full, depth + 1, inProfile || (depth === 0 && name === 'profiles'));
+        walk(full, depth + 1);
         continue;
       }
       const ks = kindAndStem(name);
       if (!ks) continue;
-      if (inProfile && ks.kind === 'selectors') continue;
       let key = ks.stem;
       // A data file may name its own key.
       if (ks.kind !== 'flow' && /\.(ya?ml|json)$/i.test(name)) {
@@ -188,7 +182,7 @@ export function catalogKeys(
     .sort((a, b) => a.key.localeCompare(b.key));
 }
 
-/** The entry for a key of a kind (call, flow, selectors), or undefined. */
+/** The entry for a key of a kind (call, flow), or undefined. */
 export function catalogEntry(
   key: string,
   kind: EntryKind = 'data',

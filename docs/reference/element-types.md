@@ -1,6 +1,6 @@
 # Element types
 
-Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every element type PlayBlocks ships, from the catalog (`src/element-types/catalog.ts`) and the built-in profiles. A project adds or changes one in a `*.selectors.yaml` file or a profile folder. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
+Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every element type PlayBlocks ships, from the catalog (`src/element-types/catalog.ts`) and the built-in profiles. A project adds or changes one as a definition of a profile (`define('element type', 'Order Card', { … })`). `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
 ## Element types (150)
 

@@ -7,10 +7,21 @@
 // The definitions of a chain of profiles stand over one another, and over what PlayBlocks ships: one
 // stands alone and takes the place of the one above, starts from it (`above`), holds only while
 // something does (`while`), or switches it off ('off'). `layersOf` works that out, layer by layer, and
-// is what every reader of a kind's definitions asks.
+// is what every reader of a kind's definitions asks. The element types a profile takes from others
+// (its settings block's `includes`) stand right under its own.
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { type DefinitionText, readDefinitionFile } from '../data/index.ts';
+import { type DefinitionText, readBlockFile, readDefinitionFile } from '../data/index.ts';
+import {
+  catalogVersion,
+  type IncludeRef,
+  PACKS,
+  type ProfileFolder,
+  readInclude,
+  type ResolvedProfile,
+  resolveProfile,
+  titled,
+} from '../element-types/index.ts';
 import { toPosix } from '../paths/index.ts';
 import {
   checkDefinition,
@@ -40,6 +51,8 @@ interface ProfileFiles {
 }
 interface Layout {
   profiles: Map<string, ProfileFiles>;
+  /** What every file of every profile was. */
+  stamp: string;
   /** Files of a folder under profiles/ that is no profile and lies in none. */
   stray: string[];
 }
@@ -55,7 +68,7 @@ export function profilesChanged(): void {
 function layout(cwd: string): Layout {
   const had = looked.get(cwd);
   if (had) return had;
-  const now: Layout = { profiles: new Map(), stray: [] };
+  const now: Layout = { profiles: new Map(), stamp: '', stray: [] };
   const walk = (dir: string, at: string[], owner: ProfileFiles | undefined): void => {
     let names: string[];
     try {
@@ -84,6 +97,7 @@ function layout(cwd: string): Layout {
     }
   };
   walk(join(cwd, PROFILES_DIR), [], undefined);
+  now.stamp = [...now.profiles.values()].flatMap((p) => p.files.map((f) => f.stamp)).join('|');
   looked.set(cwd, now);
   queueMicrotask(() => looked.delete(cwd));
   return now;
@@ -104,7 +118,7 @@ function profileOf(cwd: string, name: string): ProfileFiles | undefined {
 /** A profile's folder; undefined when there is no such profile. */
 export const profileDir = (cwd: string, name: string): string | undefined => profileOf(cwd, name)?.dir;
 /** A profile's name as its folders spell it; undefined when there is no such profile. */
-export const profileName = (cwd: string, name: string): string | undefined => profileOf(cwd, name)?.name;
+const profileName = (cwd: string, name: string): string | undefined => profileOf(cwd, name)?.name;
 
 /**
  * The folder of a profile that has to be there, by its name; without one, the one refusal. The
@@ -128,8 +142,7 @@ export const profileFiles = (cwd: string, name: string): string[] =>
   (profileOf(cwd, name)?.files ?? []).map((f) => f.path);
 
 /** What every file of every profile was when it was last looked at. */
-export const profilesStamp = (cwd: string): string =>
-  [...layout(cwd).profiles.values()].flatMap((p) => p.files.map((f) => f.stamp)).join('|');
+export const profilesStamp = (cwd: string): string => layout(cwd).stamp;
 
 /** The layers a profile stands in: the project's own, then each profile around it, down to it. */
 export function chainTo(cwd: string, name: string | undefined): string[] {
@@ -157,33 +170,48 @@ export interface OwnDefinition extends Omit<DefinitionText, 'name'> {
 }
 
 const idOf = (kind: string, key: string): string => `${kind}\u0000${key.toLowerCase()}`;
-const read = new Map<string, { stamp: string; defs: OwnDefinition[] }>();
+interface ProfileDefinitions {
+  stamp: string;
+  defs: OwnDefinition[];
+  /** Its files that cannot be read as a definition, each with why. */
+  unread: RefusedDefinition[];
+}
+const read = new Map<string, ProfileDefinitions>();
 
 /** The definitions of one profile's own, a file each. */
-export function definitionsOf(cwd: string, name: string): OwnDefinition[] {
+export const definitionsOf = (cwd: string, name: string): OwnDefinition[] => filesRead(cwd, name).defs;
+
+function filesRead(cwd: string, name: string): ProfileDefinitions {
   const p = profileOf(cwd, name);
-  if (!p) return [];
+  if (!p) return { stamp: '', defs: [], unread: [] };
   const stamp = p.files.map((f) => f.stamp).join('|');
   const had = read.get(p.dir);
-  if (had?.stamp === stamp) return had.defs;
-  const defs: OwnDefinition[] = [];
+  if (had?.stamp === stamp) return had;
+  const now: ProfileDefinitions = { stamp, defs: [], unread: [] };
   for (const { path } of p.files) {
     if (!path.endsWith('.ts') || /\.(d|test|spec|e2e)\.ts$/.test(path)) continue;
     const file = toPosix(relative(cwd, path));
-    const said = readDefinitionFile(path, file);
-    if (!said) continue;
-    const { name: key, ...rest } = said;
-    defs.push({ ...rest, key, file, path });
+    try {
+      const said = readDefinitionFile(path, file);
+      if (!said) continue;
+      const { name: key, ...rest } = said;
+      now.defs.push({ ...rest, key, file, path });
+    } catch (error) {
+      if (!(error instanceof PbError)) throw error;
+      now.unread.push({
+        own: { kind: '', key: file, parts: {}, parked: [], outside: [], file, path },
+        error,
+      });
+    }
   }
-  read.set(p.dir, { stamp, defs });
-  return defs;
+  read.set(p.dir, now);
+  return now;
 }
 
-/** Files under profiles/ that define something (types and value types too) and lie in no profile: nothing puts them in force. */
+/** Files under profiles/ that define something and lie in no profile: nothing puts them in force. */
 export function strayDefinitions(cwd: string): string[] {
   return layout(cwd)
     .stray.filter((path) => {
-      if (/\.selectors\.(ya?ml|json)$/.test(path)) return true;
       if (!path.endsWith('.ts')) return false;
       try {
         return !!readDefinitionFile(path);
@@ -192,6 +220,108 @@ export function strayDefinitions(cwd: string): string[] {
       }
     })
     .map((path) => toPosix(relative(cwd, path)));
+}
+
+// ---------- a profile's settings block, and the element types it includes ----------
+
+/** The settings block of a profile folder as written (includes, ordered, winners, and the rest). */
+export function profileSettings(cwd: string, name: string): Record<string, unknown> {
+  const dir = profileDir(cwd, name);
+  if (!dir) return {};
+  const f = join(dir, PROFILE_FILE);
+  const v = readBlockFile(f, 'profile', toPosix(relative(cwd, f)))?.header;
+  if (v === null || v === undefined) return {};
+  if (typeof v !== 'object' || Array.isArray(v))
+    throw new PbError('E_INPUT', `${toPosix(relative(cwd, f))} is a map of settings`, {
+      possibleCause: "the header may not be a map: profile({ includes: ['Pega'], ordered: true })",
+    });
+  // A copy: the file's read is shared, and a caller may change what it is given before writing.
+  return { ...(v as Record<string, unknown>) };
+}
+
+/** Read one profile folder: its own element types and what its settings block says of the ones it includes. */
+export function readProfileFolder(cwd: string, name: string): ProfileFolder | undefined {
+  const real = profileName(cwd, name);
+  if (!real) return undefined;
+  const types: ProfileFolder['types'] = {};
+  for (const d of definitionsOf(cwd, real))
+    if (d.kind === 'type' && !d.off) types[d.key] = { def: d.parts, file: d.file };
+  const s = profileSettings(cwd, real);
+  const raw = s.includes === undefined ? [] : s.includes;
+  if (!Array.isArray(raw))
+    throw new PbError('E_INPUT', `${PROFILES_DIR}/${real}/${PROFILE_FILE}: includes is a list`, {
+      possibleCause:
+        'includes may be written as a single value (a list: [Pega, builtin:pega, { builtIn: salesforce, version: 1.2.0 }])',
+    });
+  const includes: IncludeRef[] = raw.map((x) => {
+    const r = readInclude(x);
+    if (!r)
+      throw new PbError(
+        'E_INPUT',
+        `${PROFILES_DIR}/${real}/${PROFILE_FILE}: cannot read the include ${JSON.stringify(x)}`,
+        {
+          possibleCause:
+            'the include may be written in another form (a profile folder name, builtin:<name>, { profile: <name> } or { builtIn: <name>, version: <x.y.z> })',
+        },
+      );
+    return r;
+  });
+  const winners = s.winners as Record<string, string> | undefined;
+  if (winners !== undefined && (typeof winners !== 'object' || Array.isArray(winners)))
+    throw new PbError('E_INPUT', `${PROFILES_DIR}/${real}/${PROFILE_FILE}: winners is { <type>: <include> }`);
+  return { name: real, types, includes, ordered: s.ordered === true, ...(winners ? { winners } : {}) };
+}
+
+/** A profile with its includes resolved, and its open clashes. `over`: what a folder's own types are taken as. */
+export function showProfile(
+  cwd: string,
+  name: string,
+  over: (f: ProfileFolder) => ProfileFolder = (f) => f,
+): ResolvedProfile {
+  try {
+    return resolveProfile(
+      name,
+      (n) => {
+        const f = readProfileFolder(cwd, n);
+        return f && over(f);
+      },
+      (p) => PACKS[p]?.types ?? (PACKS[p] ? {} : undefined),
+      catalogVersion(),
+    );
+  } catch (e) {
+    if (e instanceof PbError) throw e;
+    const lost = (e as { code?: string }).code === 'E_NOT_FOUND';
+    if (lost) needProfile(cwd, name);
+    throw new PbError(lost ? 'E_NOT_FOUND' : 'E_INPUT', (e as Error).message, {
+      ...(lost ? { candidates: profileFolders(cwd) } : {}),
+    });
+  }
+}
+
+/** An element type a profile takes from another or from a built-in one, as a definition that stands right under its own. */
+type IncludedDefinition = OwnDefinition & { through: string[] };
+
+/**
+ * The element types a profile includes, whatever its own are called. Those two includes give and
+ * nothing settles are left out: putting the profile in force says so.
+ */
+function includedIn(cwd: string, name: string): IncludedDefinition[] {
+  try {
+    if (!profileSettings(cwd, name).includes) return [];
+    const real = profileName(cwd, name);
+    return showProfile(cwd, name, (f) => (f.name === real ? { ...f, types: {} } : f)).types.map((t) => ({
+      kind: 'type',
+      key: t.name,
+      parts: t.def as Record<string, unknown>,
+      parked: [],
+      outside: [],
+      file: t.file,
+      path: t.file === 'shipped' ? '' : join(cwd, t.file),
+      through: t.from.slice(1),
+    }));
+  } catch {
+    return [];
+  }
 }
 
 // ---------- the definitions of a chain of profiles ----------
@@ -205,6 +335,8 @@ export interface HeldDefinition {
   /** The profile that gives it, and how it is written there. */
   profile: string;
   own: OwnDefinition;
+  /** An element type the profile includes: the profiles it comes through, down to the one that writes it. */
+  through?: string[];
   /** The one a profile further out gives under its name, whose place it takes. */
   above?: HeldDefinition;
   /** The one it starts from, where a profile gives that one. */
@@ -215,16 +347,19 @@ export interface HeldDefinition {
 export interface DefinitionLayer {
   profile: string;
   held: HeldDefinition[];
-  /** Definitions only the tools read (`tools` on the kind) that are wrong: they are not in force, and no step waits on them. */
+  /** The element types it includes, right under its own. */
+  included: HeldDefinition[];
+  /** Definitions that are wrong and that no word rests on (`tools` and `apart` on the kind): they are left out alone, and the rest are in force. */
   refused: RefusedDefinition[];
 }
-interface RefusedDefinition {
+/** A definition that is not in force, and why. */
+export interface RefusedDefinition {
   own: OwnDefinition;
   error: PbError;
 }
 
 /** Whether a definition's condition holds now (a template: false, 0, nothing or "false" do not). */
-export function holdsNow(when: unknown): boolean {
+function holdsNow(when: unknown): boolean {
   let v: unknown;
   try {
     v = resolve(String(when));
@@ -241,17 +376,18 @@ function withoutStanding(parts: Record<string, unknown>): Record<string, unknown
 }
 
 /** Parts given over the ones above: each takes the place of the one above, or adds to it (`adds`). */
-export function partsOver(
+function partsOver(
   kind: KindDef,
   above: Record<string, unknown>,
   given: Record<string, unknown>,
 ): Record<string, unknown> {
   const out = { ...above };
-  const adds = new Set(
-    partsOfKind(kind)
-      .filter((p) => p.adds)
-      .map((p) => p.key),
-  );
+  const parts = partsOfKind(kind);
+  const adds = new Set(parts.filter((p) => p.adds).map((p) => p.key));
+  const placeOf = new Map(parts.flatMap((p) => (p.place ? [[p.key, p.place]] : [])));
+  const placed = new Set(Object.keys(given).flatMap((k) => placeOf.get(k) ?? []));
+  const restsOn = new Map(parts.map((p) => [p.key, p.place ?? p.rests ?? '']));
+  for (const k of Object.keys(out)) if (placed.has(restsOn.get(k) ?? '')) delete out[k];
   for (const [k, v] of Object.entries(withoutStanding(given))) {
     const was = out[k];
     if (!adds.has(k) || was === undefined) out[k] = v;
@@ -267,19 +403,27 @@ const folded = new Map<string, { stamp: string; conditions: string; layers: Defi
  * The definitions each profile of a chain gives, outermost first, each worked out over the ones above
  * it. A definition that cannot be one (an unknown kind, a part it does not have, two files of a profile
  * that define the same thing) is refused by its file: here and now, or, where only the tools read its
- * kind, beside the layer. `tried` is one definition more, on top of them all.
+ * kind or no word of the grammar rests on it, beside the layer. `tried` is one definition more, on top of
+ * them all.
  */
 export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefinition): DefinitionLayer[] {
-  const own = chain.map((profile) => ({ profile, defs: definitionsOf(cwd, profile) }));
+  const own: {
+    profile: string;
+    defs: OwnDefinition[];
+    unread: RefusedDefinition[];
+    from: IncludedDefinition[];
+  }[] = chain.map((profile) => {
+    const { defs, unread } = filesRead(cwd, profile);
+    return { profile, defs, unread, from: includedIn(cwd, profile) };
+  });
   // One definition to try, before it is any profile's: a layer of its own on top.
-  if (tried) own.push({ profile: tried.file, defs: [tried] });
-  if (own.every((o) => !o.defs.length))
-    return own.map((o) => ({ profile: o.profile, held: [], refused: [] }));
+  if (tried) own.push({ profile: tried.file, defs: [tried], unread: [], from: [] });
   const at = `${cwd}\u0000${chain.join('\u0000')}`;
-  const stamp = chain.map((n) => read.get(profileDir(cwd, n) ?? '')?.stamp ?? '').join('\u0000');
+  // Every profile's files: one a profile includes may have changed.
+  const stamp = profilesStamp(cwd);
   // A definition that holds only while something does is asked for again each time.
   const conditions = own
-    .flatMap((o) => o.defs)
+    .flatMap((o) => [...o.from, ...o.defs])
     .map((d) => (d.parts.while === undefined ? '' : holdsNow(d.parts.while) ? 'y' : 'n'))
     .join('');
   const had = folded.get(at);
@@ -296,10 +440,11 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
   /** Every name a profile so far gives, whether or not it holds now. */
   const given = new Set<string>();
   const layers: DefinitionLayer[] = [];
-  for (const { profile, defs } of own) {
-    const layer: DefinitionLayer = { profile, held: [], refused: [] };
+  for (const { profile, defs, unread, from } of own) {
+    const layer: DefinitionLayer = { profile, held: [], included: [], refused: [...unread] };
     const files = new Map<string, OwnDefinition>();
-    for (const d of defs) {
+    for (const d of [...from, ...defs]) {
+      const { through } = d as Partial<IncludedDefinition>;
       const kind = known.get(d.kind);
       const id = idOf(d.kind, d.key);
       const refuse = (why: string, possibleCause?: string, candidates?: string[]): never => {
@@ -309,13 +454,13 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
         });
       };
       try {
-        const twice = files.get(id);
+        const twice = through ? undefined : files.get(id);
         if (twice)
           throw new PbError(
             'E_CONFIG',
             `the profile ${profile} defines the ${kind?.said ?? d.kind} "${d.key}" twice: ${twice.file} and ${d.file}`,
           );
-        files.set(id, d);
+        if (!through) files.set(id, d);
         if (!kind) {
           const names = [...known.values()].filter((k) => !k.program).map((k) => k.said ?? k.id);
           return refuse(
@@ -324,7 +469,11 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
             names.filter((n) => editDistance(n, d.kind) < 4),
           );
         }
-        const problem = definitionProblem(kind, d.key, d.off ? 'off' : d.parts);
+        // One a profile includes is named in lowercase there, and one of PlayBlocks' is right as it is.
+        const problem =
+          through && !d.path
+            ? undefined
+            : definitionProblem(kind, through ? titled(d.key) : d.key, d.off ? 'off' : d.parts);
         if (problem) refuse(problem);
         if (d.parts.while !== undefined && !holdsNow(d.parts.while)) continue;
         const over = now.get(id);
@@ -333,14 +482,17 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
           key: d.key,
           profile,
           own: d,
+          ...(through ? { through } : {}),
           ...(over ? { above: over } : {}),
           ...(d.off && !given.has(id) && !kind.shipped?.(d.key) ? { ofNothing: true as const } : {}),
           ...(d.off ? {} : partsHeld(kind, d, { profile, over, after }, refuse)),
         };
+        if (h.ofNothing && kind.apart && !d.parked.length)
+          refuse(`there is no ${kind.said ?? kind.id} "${d.key}" above it to switch off`);
         now.set(id, h);
-        layer.held.push(h);
+        (through ? layer.included : layer.held).push(h);
       } catch (e) {
-        if (!kind?.tools || !(e instanceof PbError)) throw e;
+        if (!(kind?.tools || kind?.apart) || !(e instanceof PbError)) throw e;
         layer.refused.push({ own: d, error: e });
       }
     }
@@ -351,13 +503,14 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
       return why ? [{ h, error: new PbError('E_CONFIG', `${h.own.file}: ${why}`) }] : [];
     });
     for (const { h, error } of clashes) {
-      if (!known.get(h.kind)?.tools) throw error;
+      const kind = known.get(h.kind);
+      if (!(kind?.tools || kind?.apart)) throw error;
       layer.held.splice(layer.held.indexOf(h), 1);
       layer.refused.push({ own: h.own, error });
       if (h.above) now.set(idOf(h.kind, h.key), h.above);
       else now.delete(idOf(h.kind, h.key));
     }
-    for (const d of defs) given.add(idOf(d.kind, d.key));
+    for (const d of [...from, ...defs]) given.add(idOf(d.kind, d.key));
     after.set(profile, new Map(now));
     layers.push(layer);
   }
@@ -437,7 +590,7 @@ export function definitionProblem(
   const said = kind.said ?? kind.id;
   if (kind.program) return `${withArticle(said)} is part of the program: a project makes none`;
   if (kind.keeps && !(parts === 'off' && !kind.keeps.off))
-    return `${withArticle(said)} is no file of its own: it is written in ${kind.keeps.section ? `the \`${kind.keeps.section}\` of a profile's block` : (kind.keeps.file ?? "a profile's block")}${kind.keeps.off ? '' : '; only one that is switched off is a file'}`;
+    return `${withArticle(said)} is no file of its own: it is written in ${kind.keeps.section ? `the \`${kind.keeps.section}\` of a profile's block` : "a profile's block"}${kind.keeps.off ? '' : '; only one that is switched off is a file'}`;
   const wrong = parts === 'off' ? [] : checkDefinition(kind, parts);
   if (wrong.length) return `not ${withArticle(said)}: ${wrong.join('; ')}`;
   // One that cannot be read never holds, and nothing would say so.
@@ -450,13 +603,19 @@ export function definitionProblem(
 export function innermost(layers: readonly DefinitionLayer[]): HeldDefinition[] {
   const out = new Map<string, HeldDefinition>();
   for (const l of layers)
-    for (const h of l.held) {
+    for (const h of [...l.included, ...l.held]) {
       const id = idOf(h.kind, h.key);
       out.delete(id);
       out.set(id, h);
     }
   return [...out.values()];
 }
+
+/** What a run stops at in the layers of a chain: every definition that is wrong, but for those only the tools read. */
+export const stopsARun = (layers: readonly DefinitionLayer[]): RefusedDefinition[] => {
+  const tools = new Set(kinds().flatMap((k) => (k.tools ? [k.id] : [])));
+  return layers.flatMap((l) => l.refused.filter((r) => !tools.has(r.own.kind)));
+};
 
 /**
  * What the profile in force and the ones around it give of a kind only the tools read, and what is
@@ -484,3 +643,10 @@ export function toolDefinitions(
 /** What a chain of profiles gives of one kind, the innermost definition of each name; off ones too. */
 export const heldOf = (cwd: string, chain: readonly string[], kind: string): HeldDefinition[] =>
   innermost(layersOf(cwd, chain)).filter((h) => h.kind === kind);
+
+/** What a copy says of where it was copied from. */
+export const copiedFrom = (from: string): Record<string, unknown> => ({
+  from,
+  version: catalogVersion(),
+  at: new Date().toISOString(),
+});

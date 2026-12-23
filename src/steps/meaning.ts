@@ -24,14 +24,10 @@
 // meaning from what it says of a failure: a line that holds one with none is refused as it is bound
 // (bind.ts).
 //
-// A type made in the project's code (`blocks/`) is there only where that code has run: in a test. A
-// tool that reads a line without running the project's code (parse, check, the Workbench) cannot tell
-// how that type shows a state, so a state the code names is taken to mean something there. The same
-// holds where the project's own types have not been read. What passes here and has no meaning after
-// all stops the step when it runs (seen.ts, lexrun.ts).
+// Where the project's own types have not been read, a state of the project's is taken to mean something:
+// one of them may say how it shows. What passes here and has no meaning after all stops the step when it
+// runs (seen.ts, lexrun.ts).
 import { withArticle } from '../registry/index.ts';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { type Asked, DEFINITIONS, type Definitions, type SaidOf, type Unmeant } from '../backbone/index.ts';
 import {
   getCategory,
@@ -50,8 +46,6 @@ import {
   unitFamily,
   valueTypeDef,
 } from '../lexicon/index.ts';
-import { blocksDir, blocksRan } from './blocks.ts';
-import { profileDir, profileFolders } from './profilefiles.ts';
 
 type Why = Pick<Unmeant, 'message' | 'cause'>;
 
@@ -87,32 +81,29 @@ const thingOf = (said: SaidOf): string | undefined =>
 interface Known {
   /** The grammar in force. */
   defs: Definitions;
-  /** The project's folder. */
-  cwd: string;
   /** Whether the project's own types have been read in this process: they are types, and may say how a state shows. */
   types: boolean;
 }
 
 /** Why a word a line holds means nothing where it stands; undefined when it means something, or may. */
-export function meansNothing(q: Asked, { defs, cwd, types }: Known): Why | undefined {
+export function meansNothing(q: Asked, { defs, types }: Known): Why | undefined {
   const { kind, key } = q;
   if (kind === 'state') {
     if (!types && !stateRow(key)) return undefined;
     for (const said of q.of) {
       const why = stateSaysNothing(key, said);
-      if (why && !namedInCode(key, cwd)) return why;
+      if (why) return why;
     }
     return undefined;
   }
   if (shippedWords.has(`${kind}:${key}`)) return undefined;
-  // The project's code (blocks/) may make a type or a kind of value; what it makes is known where it ran.
-  if ((kind === 'type' || kind === 'valuetype') && (!types || namedInCode(key, cwd))) return undefined;
+  if ((kind === 'type' || kind === 'valuetype') && !types) return undefined;
   return saysNothing(q, defs);
 }
 
-/** How a word's own definition says what it means. */
-const defining = (kind: string, key: string, meaning: string): string =>
-  `define('${kind}', '${key}', { meaning: { ${meaning} } })`;
+/** How a word's own definition says what it means; `plain`: a part of the definition itself says it. */
+const defining = (kind: string, key: string, says: string, plain = false): string =>
+  `define('${kind}', '${key}', { ${plain ? says : `meaning: { ${says} }`} })`;
 
 const nothing = (key: string, cause: string, of = ''): Why => ({
   message: `\`${key}\` has no meaning ${of}in this profile`,
@@ -223,14 +214,14 @@ function saysNothing(q: Asked, defs: Definitions): Why | undefined {
         ? undefined
         : nothing(
             key,
-            `the grammar in force adds the type \`${key}\` and nothing says how one is found (its entry in a *.selectors.yaml, or registerCategory('${key}', …) in the project's blocks/)`,
+            `the grammar in force adds the type \`${key}\` and nothing says how one is found (${defining('element type', key, 'query: …', true)})`,
           );
     case 'valuetype':
       return valueTypeDef(key)
         ? undefined
         : nothing(
             key,
-            `the grammar in force adds the kind of value \`${key}\` and nothing says how one is written (its entry in valuetypes.selectors.yaml, or defineValueType({ name: '${key}', … }) in the project's blocks/)`,
+            `the grammar in force adds the kind of value \`${key}\` and nothing says how one is written (${defining('value type', key, 'writings: […]', true)})`,
           );
     case 'saveoption':
     case 'runoption':
@@ -240,39 +231,4 @@ function saysNothing(q: Asked, defs: Definitions): Why | undefined {
     default:
       return undefined;
   }
-}
-
-/** The calls of the library that make a type or a kind of value in code. */
-const MAKES = /\b(registerCategory|defineValueType)\s*\(/;
-
-/** The blocks folders of a project: its own, and each profile's. */
-const blocksFolders = (cwd: string): string[] => [
-  blocksDir(cwd),
-  ...profileFolders(cwd).map((n) => join(profileDir(cwd, n)!, 'blocks')),
-];
-
-const texts = new Map<string, { mtime: number; text: string }>();
-
-/**
- * Whether code of the project that has not run in this process makes types and names a word
- * (`registerCategory('Ticket', { states: { archived: … } })` in blocks/): whether its type tells the
- * word is then not known here.
- */
-function namedInCode(word: string, cwd: string): boolean {
-  const named = (dir: string): boolean => {
-    if (!existsSync(dir)) return false;
-    return readdirSync(dir).some((n) => {
-      if (n.startsWith('.') || n === 'node_modules') return false;
-      const p = join(dir, n);
-      const st = statSync(p);
-      if (st.isDirectory()) return named(p);
-      if (!/\.[cm]?[jt]s$/.test(n)) return false;
-      let had = texts.get(p);
-      if (had?.mtime !== st.mtimeMs)
-        texts.set(p, (had = { mtime: st.mtimeMs, text: readFileSync(p, 'utf8') }));
-      const written = [`'${word}'`, `"${word}"`, `\`${word}\``, `${word}:`];
-      return MAKES.test(had.text) && written.some((w) => had.text.includes(w));
-    });
-  };
-  return blocksFolders(cwd).some((dir) => !blocksRan(dir) && named(dir));
 }

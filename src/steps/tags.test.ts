@@ -371,10 +371,7 @@ test("a value type's variant keeps the tags of the type it is a variant of; the 
 
 test('a type carrying a tag the library does not have is refused as it loads; a project adds tags in its grammar', async () => {
   writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
-  writeFileSync(
-    join(dir, 'categories.selectors.yaml'),
-    'categories:\n  Promo Card:\n    query: css=.promo\n    tags: [pinnable]\n',
-  );
+  defineIn(dir, 'element type', 'Promo Card', { query: 'css=.promo', tags: ['pinnable'] });
   const bad = await run('parse', 'click the Promo Card');
   assert.equal(bad.ok, false);
   assert.match(String(bad.err?.msg), /carries the tag "pinnable", which is not in the tag library/);
@@ -388,10 +385,7 @@ test("a type's mouse path is a word of the grammar tagged path, checked as it lo
   const cwd = tempDir(t, 'pb-paths-');
   const typed = tempDir(t, 'pb-paths-typed-');
   for (const d of [cwd, typed]) writeFileSync(join(d, 'package.json'), '{ "type": "module" }\n');
-  writeFileSync(
-    join(typed, 'categories.selectors.yaml'),
-    'categories:\n  Slide Menu:\n    query: css=.slide\n    mousePath: diagonally\n',
-  );
+  defineIn(typed, 'element type', 'Slide Menu', { query: 'css=.slide', mousePath: 'diagonally' });
   const call = (...a: string[]) => main(a, { out: () => {}, cwd, env: {} });
   const callTyped = (...a: string[]) => main(a, { out: () => {}, cwd: typed, env: {} });
   const served = async () => {

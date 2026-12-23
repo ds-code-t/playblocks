@@ -286,15 +286,14 @@ export const TYPE_PARTS: TypePart[] = [
   },
 ];
 
-/**
- * Keys a definition keeps that no part draws: its name, its variants and its bookkeeping (variants
- * left loose in the editor, what it was copied from, the built-in profile it came with, the version a
- * reference was made against, and an export's note of the profile it came from).
- */
-export const TYPE_META = ['name', 'variants', 'parked', 'copied', 'pack', 'version', 'note'] as const;
+/** What a type holds beside its parts: its variants, where it was copied from, and the built-in profile it is of. */
+const TYPE_META = ['variants', 'copied', 'pack'] as const;
 
 /** What a variant holds beside its parts: its name, its own variants, and the version its reference was made against. */
 const VARIANT_META = ['name', 'variants', 'version'] as const;
+
+/** Both, and the variants left loose in the editor: what a definition holds that no part of the editor draws. */
+export const UNDRAWN = [...new Set([...TYPE_META, ...VARIANT_META, 'parked'])];
 
 /** The keys a type, or a variant of one, may hold in a file: its parts', and its bookkeeping. */
 const keysOf = (on: 'type' | 'variant', meta: readonly string[]): ReadonlySet<string> =>

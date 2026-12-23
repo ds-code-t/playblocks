@@ -1,15 +1,7 @@
 // The built-in step vocabulary, in human mode and in full mode: every test runs once per mode, on the
 // demo site's vocabulary page.
 import { expect } from '@playwright/test';
-import { data, pb, profile, registerCategory, resolve, test } from 'playblocks';
-
-registerCategory('Row Action', { query: 'the "Orders" Table >> role=button AND NOT text=Delete' });
-registerCategory('Stray View', { query: 'role=button[name="View"] AND NOT the "Orders" Table >> role=button' });
-registerCategory('Order View', { query: 'the "Orders" Table >> role=button[name="View"]' });
-registerCategory('Form Button', { query: 'role=button[name="Save"] OR role=button[name="Locked"]' });
-registerCategory('Ready Lock', { query: 'role=button AND NOT css=[disabled] AND text=Locked' });
-registerCategory('Red Note', { query: 'css=p >> css=span AND fg~#c62828<5' });
-registerCategory('Blue Total', { query: 'css=#total AND fg~blue<5' });
+import { data, pb, profile, resolve, test } from 'playblocks';
 
 for (const mode of ['human', 'full'] as const) {
   test.describe(`${mode} mode`, () => {

@@ -15,10 +15,11 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
 defineIn(dir, 'verb way', 'select', { way: 'click it' }, 'Pega');
 defineIn(dir, 'shortcut', 'Paste', 'off', 'Pega');
-writeFileSync(
-  join(dir, 'profiles', 'Pega', 'types.selectors.yaml'),
-  'categories:\n  Field: css=.pega-field\n',
-);
+defineIn(dir, 'element type', 'Field', { query: 'css=.pega-field' }, 'Pega');
+// A variant is read by its parent, and a type of PlayBlocks' with another tolerance by PlayBlocks' code.
+defineIn(dir, 'value type', 'case-id', { writings: ['C-\\d+'], reads: { 'C-1': 'C-1' } }, 'Pega');
+defineIn(dir, 'value type', 'big-case-id', { of: 'case-id', writings: ['C-\\d{4}'] }, 'Pega/Claims');
+defineIn(dir, 'value type', 'money', { above: true, tolerance: 2 }, 'Pega');
 // A word that carries a tag the profile above it defines, and one that says what it means in code.
 defineIn(dir, 'tag', 'filed', { about: 'What the archive holds.' }, 'Pega');
 const about = 'Moved to the archive.';
@@ -42,9 +43,12 @@ const run = async (...a: string[]) => main(a, { out: () => {}, cwd: dir, env: {}
 test('a profile exported as a standalone profile keeps every entry, each with where it came from', async () => {
   const r = await run('profile.export', 'Pega/Claims', '--to', 'Flat');
   assert.ok(r.ok, JSON.stringify(r));
-  const types = readFileSync(join(dir, 'profiles', 'Flat', 'types.selectors.yaml'), 'utf8');
-  assert.match(types, /field:[\s\S]*note: from profile Pega/i);
   const flat = (f: string) => readDefinitionFile(join(dir, 'profiles', 'Flat', f))!;
+  assert.equal(flat('element-types/field.ts').parts.query, 'css=.pega-field');
+  assert.equal((flat('element-types/field.ts').parts.copied as { from: string }).from, 'Pega');
+  assert.equal(flat('value-types/big-case-id.ts').parts.of, 'case-id');
+  const { copied: _c, ...money } = flat('value-types/money.ts').parts;
+  assert.deepEqual(money, { above: 'PlayBlocks', tolerance: 2 });
   assert.equal(flat('verb-ways/select.ts').parts.way, 'click it');
   assert.equal((flat('verb-ways/select.ts').parts.copied as { from: string }).from, 'Pega');
   assert.equal((flat('states/archived.ts').parts.copied as { from: string }).from, 'Pega/Claims');

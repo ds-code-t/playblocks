@@ -221,7 +221,12 @@
     const name = window.prompt(`A type for ${r.line}, found by ${r.find}: its name`, '');
     if (!name?.trim()) return;
     try {
-      await call('categories.set', { name: name.trim(), query: r.find });
+      await call('defs.add', {
+        at: 'project',
+        kind: 'element type',
+        key: name.trim(),
+        value: { query: r.find },
+      });
       await window.pbOpenType(name.trim());
     } catch (e) {
       status(e.message, true);

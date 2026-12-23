@@ -1029,48 +1029,73 @@
    * variants nested), any other entry as its definition block; a setting, or one switched off, as
    * its details (its value form; Bring back).
    */
+  /** The definition of an entry in the one editor: to edit where it is this profile's own, else to look at. */
   function openEntry(n) {
     // Switched off, or a setting: its details (Bring back; the setting's value form).
     if (n.mark === 'removed' || n.defKind === 'setting') return openDetails(n);
-    // A value type in its block editor: its file parts as blocks, its code parts listed.
-    if (n.defKind === 'valuetype') {
-      const here = S.at === SHIPPED ? ROOT : S.at;
-      return window.pbDefEditor.openValueType(n.name, {
-        profile: here === ROOT ? undefined : nameOf(here),
-        readOnly: !(n.mark === 'own' || n.mark === 'overrides') && n.mark !== 'locked',
-      });
-    }
-    if (n.defKind === 'type') {
-      const here = S.at === SHIPPED ? ROOT : S.at;
-      const profile = here === ROOT ? undefined : nameOf(here);
-      const readOnly = !(n.mark === 'own' || n.mark === 'overrides');
-      return window.pbDefEditor.open(n.name, {
-        profile,
-        readOnly,
-        // One that is not this profile's own is edited as a copy made here (Override here).
-        ...(readOnly && n.mark !== 'removed'
-          ? {
-              own: {
-                label: `Edit: make it ${labelOf(here)}'s own`,
-                go: async () => {
-                  await copyInto(n, here);
-                  await show(here, S.kind);
-                  return window.pbDefEditor.open(n.name, { profile, readOnly: false });
-                },
-              },
-            }
-          : {}),
-      });
-    }
+    const here = S.at === SHIPPED ? ROOT : S.at;
+    const mine = n.mark === 'own' || n.mark === 'overrides';
+    const giver = ptrOfLayer(n.from);
+    const opts = {
+      profile: here === ROOT ? undefined : nameOf(here),
+      readOnly: !mine,
+      // One a profile above gives has a look of its own, and says whose it is.
+      ...(!mine && S.names.map(ptrOf).concat(ROOT).includes(giver) ? { inherited: labelOf(giver) } : {}),
+      ...(mine ? {} : { own: ownOf(n, here, giver) }),
+    };
+    if (n.defKind === 'valuetype') return window.pbDefEditor.openValueType(n.name, opts);
+    if (n.defKind === 'type') return window.pbDefEditor.open(n.name, opts);
+    const kind = kindOf(n.defKind);
     return window.pbDefEditor.openEntry({
+      ...opts,
       key: n.name,
       kind: n.defKind,
-      about: n.detail ?? '',
+      label: kind?.said ?? n.defKind,
+      at: S.at,
+      file: !!kind?.file,
+      ...(kind?.canAdd ? {} : { own: undefined }),
+      about: n.detail,
+      example: n.example,
       from: n.from ?? '',
-      file: n.file ?? '',
-      mark: MARK[n.mark] ?? '',
-      profile: labelOf(ptrOfLayer(n.from)),
+      where: n.file ? `it is in ${n.file}` : `it is ${labelOf(giver)}'s`,
     });
+  }
+  /**
+   * What editing one that is not this profile's own offers: one of PlayBlocks' is copied here; one of a
+   * profile above is edited where it is, for every place that uses it, or copied here.
+   */
+  function ownOf(n, here, giver) {
+    const reopen = async (at) => {
+      await show(at, n.defKind);
+      const now = kindEntries(n.defKind).find((x) => x.name === n.name);
+      return now && openEntry(now);
+    };
+    const copy = async () => {
+      await copyInto(n, here);
+      return reopen(here);
+    };
+    if (!S.names.map(ptrOf).concat(ROOT).includes(giver))
+      return { label: `Edit: make it ${labelOf(here)}'s own`, go: copy };
+    return {
+      label: 'Edit…',
+      go: async () => {
+        const [u] = await call('defs.usage', { at: n.pointer, uses: true });
+        const lines = u.uses?.length ?? 0;
+        const many = `${lines}${lines >= 200 ? ' or more' : ''} ${lines === 1 ? 'place' : 'places'}`;
+        const how = await window.pbInline.choose(
+          $('#def-editor'),
+          lines ? `Used in ${many}.` : 'No test or flow line uses it.',
+          `Edit it in place, in ${labelOf(giver)}, for every place there, or make a copy in ${labelOf(here)}?`,
+          [
+            ['copy', `Make a copy in ${labelOf(here)}`],
+            ['place', `Edit it in ${labelOf(giver)}`],
+            ['cancel', 'Cancel'],
+          ],
+        );
+        if (how === 'copy') return copy();
+        if (how === 'place') return reopen(giver);
+      },
+    };
   }
   async function jump(file) {
     await window.pbExplorer.drive({ reveal: `file:${file}` });
@@ -1164,7 +1189,7 @@
     const parts = kind.parts ?? [];
     const asked = parts.some((p) => p.first) ? parts.filter((p) => p.first) : parts;
     const rest = parts.filter((p) => !asked.includes(p));
-    const written = (v) => (v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v));
+    const { partValue, writtenPart: written } = window.pbBlocks;
     openDetails(undefined);
     detailsHandler.label = `New (${kind.label})`;
     const v = await window.pbInline.form(
@@ -1216,21 +1241,6 @@
   }
   /** The form's field for the parts not asked one by one. */
   const OTHER_PARTS = 'otherParts';
-  /** A part's value as typed: text as it is, a number, yes or no, a list or a map as JSON (a list also as a, b, c). */
-  function partValue(p, typed) {
-    // One that may be a map or a list instead is that where it is written as one.
-    if (p.or && /^[[{]/.test(typed.trim())) return JSON.parse(typed);
-    if (p.kind === 'text' || p.kind === 'choice') return typed;
-    if (p.kind === 'flag') return typed === 'true';
-    try {
-      return JSON.parse(typed);
-    } catch {
-      if (p.kind === 'list') return typed.split(',').map((x) => x.trim());
-      if (p.kind === 'any') return typed;
-      throw new Error(`${p.label}: ${p.about} (written as JSON)`);
-    }
-  }
-
   /**
    * "Define … in …": a typed word the grammar does not know becomes a definition of the profile the
    * step is under (or one around it, which reaches further: the choice says so). Its kind (one of
@@ -1566,7 +1576,13 @@
       `Keep both versions of ${c.type ?? c.key}`,
       [
         { name: 'copy', label: 'Copy the one from', value: cands[1] ?? '' },
-        { name: 'key', label: 'Under the name', value: `${c.type ?? c.key} (${cands[1] ?? ''})` },
+        {
+          name: 'key',
+          label: 'Under the name',
+          value: `${c.type ?? c.key} ${(cands[1] ?? '').replace('builtin:', '')}`.replace(/\b\w/g, (x) =>
+            x.toUpperCase(),
+          ),
+        },
       ],
       'Copy it',
     );

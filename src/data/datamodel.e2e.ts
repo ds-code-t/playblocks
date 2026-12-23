@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
 const SPEC = `import { expect } from '@playwright/test';
@@ -51,10 +51,11 @@ test('the data model runs in a plain Playwright run and is recorded', async (t) 
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'data/users.yaml': 'admin:\n  name: Ada\n  role: owner\n',
-    'ui.selectors.yaml': 'nameBox: css=#n\ncategories:\n  Entry: role=textbox\n',
     'playwright.config.ts': "import { defineConfig } from 'playblocks';\nexport default defineConfig({});\n",
     'dm.spec.ts': SPEC,
   });
+  defineIn(dir, 'named selector', 'ui.nameBox', { query: 'css=#n' });
+  defineIn(dir, 'element type', 'Entry', { query: 'role=textbox' });
   const s = await runTests(dir, {}).catch((e) => {
     const rep = JSON.parse(readFileSync(join(dir, '.playblocks', 'last-run.json'), 'utf8'));
     console.log(JSON.stringify(rep.errors ?? rep, null, 1).slice(0, 2000));

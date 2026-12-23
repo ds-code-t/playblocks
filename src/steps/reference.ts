@@ -20,13 +20,13 @@ export const REFERENCE_PAGES: { file: string; title: string; intro: string }[] =
     file: 'element-types.md',
     title: 'Element types',
     intro:
-      'Every element type PlayBlocks ships, from the catalog (`src/element-types/catalog.ts`) and the built-in profiles. A project adds or changes one in a `*.selectors.yaml` file or a profile folder.',
+      "Every element type PlayBlocks ships, from the catalog (`src/element-types/catalog.ts`) and the built-in profiles. A project adds or changes one as a definition of a profile (`define('element type', 'Order Card', { … })`).",
   },
   {
     file: 'value-types.md',
     title: 'Value types and states',
     intro:
-      "Every value type and every state PlayBlocks ships. A project adds a value type in `valuetypes.selectors.yaml`, and a state as a definition of a profile (`define('state', 'archived', { … })`).",
+      "Every value type and every state PlayBlocks ships. A project adds one as a definition of a profile (`define('value type', 'case-id', { … })`, `define('state', 'archived', { … })`).",
   },
   {
     file: 'settings.md',

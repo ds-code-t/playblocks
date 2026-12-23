@@ -14,7 +14,7 @@ import {
   sessionsOf,
   viewSentence,
 } from '../agent/index.ts';
-import { resetCatalog, yaml } from '../data/index.ts';
+import { yaml } from '../data/index.ts';
 import { livePicture } from '../driver-browser/index.ts';
 import {
   assetIn,
@@ -28,7 +28,6 @@ import {
   type SNode,
   type SnapshotFile,
 } from '../snapshot/index.ts';
-import YAML from 'yaml';
 import {
   defineOp,
   kinds,
@@ -38,21 +37,13 @@ import {
   PbError,
   raceSignal,
 } from '../registry/index.ts';
-import {
-  kindsThatRead,
-  kindsWritten,
-  readingEnd,
-  type ReadingNode,
-  readThing,
-  wordsThatRead,
-} from '../backbone/index.ts';
+import { kindsThatRead, readingEnd, type ReadingNode, readThing, wordsThatRead } from '../backbone/index.ts';
 import { readValue } from '../lexicon/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
 import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedFlows, parseSpec, quote, type SpecModel, stepLists } from './spec.ts';
 import { blockCatalog, MENUS, styleDictionary, windowValues } from './tables.ts';
 import {
-  blocksDir,
   flowFiles,
   contextIn,
   frozenStore,
@@ -64,8 +55,7 @@ import {
   stepSaying,
   flowTestsFile,
   loadActorFiles,
-  loadSelectorFiles,
-  loadTypes,
+  loadDefinitions,
   ERROR_KINDS,
   parseSentence,
   readClaim,
@@ -172,13 +162,7 @@ function writeEditedSteps(model: SpecModel): void {
     delete b.invalid;
   });
 }
-import {
-  type BuiltDefinition,
-  definitionSource,
-  flowsDeclared,
-  projectDefinitions,
-  saveDefinition,
-} from './source.ts';
+import { definitionSource, flowsDeclared, projectDefinitions } from './source.ts';
 import { openWindow } from './window.ts';
 import {
   cardInWindow,
@@ -276,13 +260,12 @@ function projectFlows(cwd: string, file: string): string[] {
 
 /**
  * The grammar in force for lines under a profile (the one in force when none is named), its own element
- * types (its folder's *.selectors.yaml, their tags) with it, as they are when the lines run.
+ * types (and their tags) with it, as they are when the lines run.
  */
-async function grammarUnder(cwd: string, profile?: string) {
-  await loadTypes(cwd);
+function grammarUnder(cwd: string, profile?: string) {
   const name = profile ?? (currentSettings().profile as string | undefined);
   try {
-    ensureProfile(name, cwd);
+    loadDefinitions(cwd, name);
   } catch {}
   return stepEngine(cwd, chainTo(cwd, name));
 }
@@ -309,7 +292,7 @@ export const sentenceRead = defineOp({
       // No line runs under a profile that is not there.
       return i.lines.map(() => ({ ok: false, at: 0, message: (e as Error).message }));
     }
-    const engine = await grammarUnder(ctx.cwd, i.profile);
+    const engine = grammarUnder(ctx.cwd, i.profile);
     return i.lines.map((line) => {
       // A word that does not fit what it is said of (a tag its type lacks) is refused by the reader
       // like any other line that is no line of the grammar.
@@ -342,7 +325,7 @@ const sentenceKinds = defineOp({
     profile: { type: 'string', desc: 'the profile the line is under (default: the one in force)' },
   },
   async run(i: { line: string; value: string; at?: number; profile?: string }, ctx) {
-    const engine = await grammarUnder(ctx.cwd, i.profile);
+    const engine = grammarUnder(ctx.cwd, i.profile);
     const at = i.at ?? i.line.indexOf(i.value);
     if (at < 0 || !i.line.startsWith(i.value, at))
       throw new PbError('E_INPUT', `the line has no value written ${i.value} there`);
@@ -373,7 +356,7 @@ const sentenceFits = defineOp({
     profile: { type: 'string', desc: 'the profile the block is under (default: the one in force)' },
   },
   async run(i: { thing?: string; phrase?: string; profile?: string }, ctx) {
-    await loadTypes(ctx.cwd);
+    loadDefinitions(ctx.cwd);
     try {
       ensureProfile(i.profile ?? (currentSettings().profile as string | undefined), ctx.cwd);
     } catch {}
@@ -395,7 +378,7 @@ const specOpen = defineOp({
     const file = safePath(ctx.cwd, i.file);
     const model = parseSpec(readFileSync(file, 'utf8'), { flows: projectFlows(ctx.cwd, file) });
     await loadActorFiles(ctx.cwd);
-    await loadTypes(ctx.cwd);
+    loadDefinitions(ctx.cwd);
     if (!i.outline) {
       annotateSteps(model, ctx.cwd);
       annotateCalls(model, ctx.cwd);
@@ -523,13 +506,12 @@ const specSave = defineOp({
   },
 });
 
-/** The project's own $ functions (defineFunction), read from source. */
-function projectFunctions(cwd?: string): string[] {
-  if (!cwd) return [];
+/** The template functions any profile of the project defines, by name: a step may run under each. */
+function projectFunctions(cwd: string): string[] {
   try {
-    return projectDefinitions(cwd)
-      .filter((d) => d.kind === 'function')
-      .map((d) => d.name);
+    return profileFolders(cwd).flatMap((name) =>
+      definitionsOf(cwd, name).flatMap((d) => (d.kind === 'template function' ? [d.key] : [])),
+    );
   } catch {
     return [];
   }
@@ -642,10 +624,10 @@ function definitionProblems(cwd: string): (SpecProblem & { file: string })[] {
       const chain = chainTo(cwd, name);
       stepDefinitions(cwd, chain);
       // One only the tools read stops no step where it is wrong.
-      for (const l of layersOf(cwd, chain)) for (const r of l.refused) wrong(r.error);
+      for (const l of layersOf(cwd, chain)) for (const r of l.refused) wrong(r.error, r.own.file);
       for (const p of quietProblems(cwd, chain)) out.push({ file: p.own.file, line: 0, problem: p.problem });
-      // Its types are read as a run under it reads them, and refused with it.
-      for (const r of underProfile(cwd, name, (refused) => refused)) wrong(r.error, r.file);
+      // It is put in force as a run under it does, and refused with it.
+      for (const r of underProfile(cwd, name, (refused) => refused)) wrong(r.error, r.own.file);
       for (const d of definitionsOf(cwd, name))
         for (const x of d.outside)
           out.push({
@@ -670,7 +652,11 @@ const checkOp = defineOp({
   params: { file: { type: 'string', pos: 0, desc: 'one spec (default: all)' } },
   async run(i: { file?: string }, ctx) {
     await loadActorFiles(ctx.cwd);
-    await loadSelectorFiles(ctx.cwd);
+    try {
+      loadDefinitions(ctx.cwd);
+    } catch {
+      // Definitions that do not load at all are told below, once, each by its file.
+    }
     const files = i.file ? [i.file] : specFiles(ctx.cwd);
     const told = definitionsRefused();
     const flows = flowsDeclared(ctx.cwd);
@@ -685,7 +671,14 @@ const checkOp = defineOp({
       ),
       ...(i.file ? [] : definitionProblems(ctx.cwd)),
       // Word forms still guessed in the project's definitions: unsure until confirmed.
-      ...(i.file ? [] : unsureFormProblems().map((p) => ({ file: 'definitions', line: 0, ...p }))),
+      ...(i.file
+        ? []
+        : unsureFormProblems().map((p) => {
+            const own = definitionsOf(ctx.cwd, 'default').find(
+              (d) => d.kind === 'type' && d.key.toLowerCase() === p.type,
+            );
+            return { file: own?.file ?? 'definitions', line: 0, ...p };
+          })),
     ];
   },
 });
@@ -1432,7 +1425,7 @@ const flowsMap = defineOp({
   params: { mermaid: { type: 'boolean', desc: 'Mermaid text only' } },
   async run(i: { mermaid?: boolean }, ctx) {
     await loadActorFiles(ctx.cwd);
-    await loadTypes(ctx.cwd);
+    loadDefinitions(ctx.cwd);
     const g = flowMap(ctx.cwd);
     const ids = new Map(g.nodes.map((n, k) => [n.id, `n${k}`]));
     const q = (s: string) => s.replace(/"/g, "'");
@@ -3208,29 +3201,6 @@ const blocksList = defineOp({
   run: (_i, ctx) => projectDefinitions(ctx.cwd).map(({ start: _s, end: _e, ...d }) => d),
 });
 
-const blocksWrite = defineOp({
-  name: 'blocks.write',
-  group: 'sentences',
-  summary:
-    'The builder: write a new function (defineFunction, each parameter with its kind) into the blocks folder',
-  tags: SPEC_WRITE,
-  params: {
-    definition: {
-      type: 'json',
-      required: true,
-      pos: 0,
-      desc: "{ name, help, params, body, gives }: a parameter's kind and what it gives are written as a slot writes one (number, Row, red/blue)",
-    },
-    overwrite: { type: 'boolean' },
-  },
-  run(i: { definition: BuiltDefinition; overwrite?: boolean }, ctx) {
-    const { defs } = stepEngine(ctx.cwd);
-    for (const kind of [...i.definition.params.map((p) => p.kind), i.definition.gives])
-      if (kind !== undefined) kindsWritten(defs, kind);
-    return saveDefinition(ctx.cwd, blocksDir(ctx.cwd), i.definition, i.overwrite);
-  },
-});
-
 const codeDefinition = defineOp({
   name: 'code.definition',
   group: 'sentences',
@@ -3278,12 +3248,12 @@ const typesFamily = defineOp({
     'Every element type with the types it builds on and the types that build on it (its variants), and whether its plural is a guess',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   async run(_i, ctx) {
-    await loadTypes(ctx.cwd);
+    loadDefinitions(ctx.cwd);
     const defs = categoryNames()
       .map((n) => typeDefinition(n))
       .filter((d): d is Record<string, unknown> => !!d);
     const own = (d: Record<string, unknown>) => String(d.name);
-    const { confirmed, written } = projectTypes(ctx.cwd);
+    const ours = projectTypes(ctx.cwd);
     const builds = new Map<string, string[]>();
     for (const d of defs) {
       const vs = (d.variants as { usual?: string }[] | undefined) ?? [];
@@ -3300,8 +3270,8 @@ const typesFamily = defineOp({
         name,
         source: d.source,
         // The name as the project's file writes it (edits go to the same entry).
-        written: written.get(name) ?? name,
-        ...(confirmed.has(name) ? { formsConfirmed: true } : {}),
+        written: ours.get(name)?.key ?? name,
+        ...(ours.get(name)?.parts.formsConfirmed ? { formsConfirmed: true } : {}),
         buildsOn: builds.get(name) ?? [],
         variants: [...builds].filter(([, on]) => on.includes(name)).map(([n]) => n),
         plural,
@@ -3309,7 +3279,7 @@ const typesFamily = defineOp({
         ...(d.source !== 'built-in' &&
         dict.unsure &&
         dict.word.toLowerCase() === plural.toLowerCase() &&
-        !confirmed.has(name)
+        !ours.get(name)?.parts.formsConfirmed
           ? { pluralUnsure: true }
           : {}),
       };
@@ -3317,70 +3287,13 @@ const typesFamily = defineOp({
   },
 });
 
-/** The types whose word forms a person confirmed, from the project's selectors file. */
-function projectTypes(cwd: string): { confirmed: Set<string>; written: Map<string, string> } {
-  const file = join(cwd, 'categories.selectors.yaml');
-  const confirmed = new Set<string>();
-  const written = new Map<string, string>();
-  if (!existsSync(file)) return { confirmed, written };
-  try {
-    const doc = YAML.parse(readFileSync(file, 'utf8')) as { categories?: Record<string, unknown> };
-    for (const [k, v] of Object.entries(doc?.categories ?? {})) {
-      const n = k.trim().toLowerCase().replace(/\s+/g, ' ');
-      written.set(n, k);
-      if (v && typeof v === 'object' && (v as { formsConfirmed?: boolean }).formsConfirmed) confirmed.add(n);
-    }
-  } catch {}
-  return { confirmed, written };
-}
-
-/**
- * Confirm a type's guessed plural (a guess is marked unsure until confirmed): the plural
- * is written into the type's definition with `formsConfirmed: true`; a built-in type gets the
- * project's own copy, as any edit does.
- */
-const typesConfirm = defineOp({
-  name: 'types.confirm',
-  group: 'sentences',
-  summary: "Confirm (or correct) an element type's plural, a guess until then; stored in its definition",
-  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
-  params: {
-    name: { type: 'string', required: true, pos: 0 },
-    plural: { type: 'string', required: true, pos: 1 },
-  },
-  async run(i: { name: string; plural: string }, ctx) {
-    await loadSelectorFiles(ctx.cwd);
-    const d = typeDefinition(i.name);
-    if (!d) throw new PbError('E_NOT_FOUND', `no element type "${i.name}"`, { candidates: categoryNames() });
-    const file = join(ctx.cwd, 'categories.selectors.yaml');
-    const doc = existsSync(file) ? YAML.parseDocument(readFileSync(file, 'utf8')) : new YAML.Document({});
-    if (!doc.has('categories')) doc.set('categories', doc.createNode({}));
-    const cats = doc.get('categories') as YAML.YAMLMap;
-    const keyOf = [...cats.items].find(
-      (it) => String((it.key as YAML.Scalar).value ?? it.key).toLowerCase() === String(d.name),
-    )?.key;
-    const cur = keyOf ? cats.get(keyOf) : undefined;
-    const name = keyOf ? String((keyOf as YAML.Scalar).value ?? keyOf) : String(d.name);
-    if (cur && YAML.isMap(cur)) {
-      cur.set('plural', i.plural);
-      cur.set('formsConfirmed', true);
-    } else {
-      // A plain query (or a built-in) becomes a map with its query kept.
-      cats.set(
-        name,
-        doc.createNode({
-          query: typeof cur === 'string' ? cur : d.query,
-          plural: i.plural,
-          formsConfirmed: true,
-        }),
-      );
-    }
-    writeFileSync(file, doc.toString({ lineWidth: 0 }));
-    resetCatalog();
-    await loadSelectorFiles(ctx.cwd);
-    return { name, plural: i.plural, confirmed: true };
-  },
-});
+/** The element types the project defines itself, by their names in lowercase, each as its file writes it. */
+const projectTypes = (cwd: string) =>
+  new Map(
+    definitionsOf(cwd, 'default').flatMap((d) =>
+      d.kind === 'type' && !d.off ? [[d.key.toLowerCase(), d] as const] : [],
+    ),
+  );
 
 export const ops: OpDef[] = [
   sentenceRead,
@@ -3388,10 +3301,8 @@ export const ops: OpDef[] = [
   sentenceKinds,
   specNew,
   typesFamily,
-  typesConfirm,
   runsAttachment,
   blocksList,
-  blocksWrite,
   codeDefinition,
   codeSave,
   checkOp,

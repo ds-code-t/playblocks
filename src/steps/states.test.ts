@@ -2,12 +2,11 @@
 // offered, checked, shown and explained as a shipped state is, with nothing else added. A type's
 // `states` part is checked against the states of the grammar in force, never against a list.
 import assert from 'node:assert/strict';
-import { readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { defineIn, tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
-import { resetCatalog } from '../data/index.ts';
 import {
   CATALOG,
   registerCategory,
@@ -68,16 +67,13 @@ test("a project's own state is read, offered, checked, shown and explained as a 
   assert.equal(entry?.where[0].file, 'profiles/default/states/archived.ts');
   // Checked: a type may say how it shows the project's state, or a shipped one by its word
   // (`hidden`, `read-only`); a state the grammar does not have is refused as the type loads.
-  const types = (file: string, states: string) => {
-    for (const f of readdirSync(dir)) if (f.endsWith('.selectors.yaml')) rmSync(join(dir, f));
-    writeFileSync(join(dir, file), `categories:\n  Case Card:\n    css: .case\n    states: { ${states} }\n`);
-    resetCatalog();
-  };
-  types('a.selectors.yaml', 'archivd: .gone');
+  const shows = (states: Record<string, string>) =>
+    defineIn(dir, 'element type', 'Case Card', { css: '.case', states });
+  shows({ archivd: '.gone' });
   const typo = await run('parse', 'ensure the "Case 9" Case Card is archived');
   assert.equal(typo.ok, false);
   assert.match(String(typo.err?.msg), /says how "archivd" shows, which is no state of the grammar/);
-  types('b.selectors.yaml', 'archived: .gone, hidden: .folded, read-only: .locked');
+  shows({ archived: '.gone', hidden: '.folded', 'read-only': '.locked' });
   const loads = await run('parse', 'ensure the "Case 9" Case Card is archived');
   assert.ok(loads.ok, JSON.stringify(loads.err));
   // Shown: the meaning tells it in the frame, and a type's own way comes first.

@@ -16,7 +16,7 @@ export {
   wheneverLine,
 } from './grammar.ts';
 export { tagFits } from './tags.ts';
-export { blocksDir, defineFunction } from './blocks.ts';
+export { projectFunctions } from './functions.ts';
 export { ops, phraseForms } from './ops.ts';
 export { afterTest, throttle } from './pacing.ts';
 export { captureScreen, type ScreenOptions, screen } from './screen.ts';
@@ -59,14 +59,7 @@ export {
   type StepMode,
   usePage,
 } from './run.ts';
-export {
-  type ActorDef,
-  defineActor,
-  loadActorFiles,
-  loadSelectorFiles,
-  loadTypes,
-  valueTypeFromFile,
-} from './session.ts';
+export { type ActorDef, defineActor, loadActorFiles } from './session.ts';
 export { auditPage } from './audit.ts';
 export { chooseOn, type DriverHost, type PhraseRan, runOnDriver } from './ondriver.ts';
 export { locateOn, revealOn } from './finder.ts';
@@ -90,23 +83,32 @@ export { canvasTextRecorder, recordCanvasText } from './canvastext.ts';
 export { type LedgerEntry, ledgerQuery, ledgerWrite, recordIfFails } from './ledger.ts';
 import './desktopscan.ts';
 export { registerHealthCheck } from './health.ts';
-export { ensureProfile, profileSettings, readUnder, underProfile } from './profiles.ts';
+export {
+  ensureProfile,
+  loadDefinitions,
+  needDefinitions,
+  readUnder,
+  underProfile,
+} from './profiles.ts';
 // The profiles of a project and what each defines: one definition to a file, read and written in one way.
 export {
   chainTo,
+  copiedFrom,
   definitionsOf,
+  innermost,
   layersOf,
   needProfile,
   profileFolders,
+  profileSettings,
   strayDefinitions,
   toolDefinitions,
 } from './profilefiles.ts';
 export {
-  copiedFrom,
   definitionInForce,
   ownDefinition,
   removeDefinition,
   writeDefinition,
+  writtenDefinition,
 } from './definitionstore.ts';
 // A spec file's real nesting and the `it` reach rule over it (the save check).
 export { itReachProblems, unsureFormProblems } from './specnest.ts';
@@ -122,6 +124,7 @@ export {
   savePlaces,
   stepDefinitions,
   stepEngine,
+  valueTypesRefused,
   verbRead,
   withBlockGrammar,
 } from './core.ts';

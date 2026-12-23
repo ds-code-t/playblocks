@@ -7,7 +7,7 @@
 //    describe the present: none holds a history word.
 // 3. Every step sentence in examples/, guide/ and the hand-written docs is read by the grammar in
 //    force for it: each example project's own (what its profiles define, the grammar the blocks
-//    around a step give, its selectors, actors and element types), and the shipped
+//    around a step give, its definitions and actors), and the shipped
 //    grammar for the guide and the docs. A sentence a
 //    test expects to be refused (`expect(pb('…')).rejects.toThrow(/…/)`) is refused by the reader,
 //    with a message that matches what the test expects.
@@ -57,14 +57,13 @@ import { buildTables, type Engine, lex, lookup, parse as parseWords, read } from
 import { makesOf } from '../src/backbone/lookup.ts';
 import {
   loadActorFiles,
-  loadSelectorFiles,
+  needDefinitions,
   parseSentence,
   readClaim,
   stepEngine,
   withBlockGrammar,
 } from '../src/steps/index.ts';
 import { isGlobalFlag } from '../src/cli/args.ts';
-import { registerCategory } from '../src/element-types/index.ts';
 import { type StepCall, stepCalls } from '../src/spec-steps/index.ts';
 import { labelledNames, labelledWords } from './leftover-labels.ts';
 
@@ -248,46 +247,6 @@ function expectedRefusal(chain: Node[]): RegExp | true | undefined {
   return true;
 }
 
-/** The value of a literal written in code (strings, numbers, booleans, lists and objects of them). */
-function literal(n: Node): unknown {
-  switch (n.type) {
-    case 'StringLiteral':
-    case 'NumericLiteral':
-    case 'BooleanLiteral':
-      return n.value;
-    case 'NullLiteral':
-      return null;
-    case 'TemplateLiteral':
-      return (n.expressions as Node[]).length
-        ? undefined
-        : (n.quasis as { value: { cooked: string } }[])[0].value.cooked;
-    case 'RegExpLiteral':
-      return new RegExp(n.pattern as string, n.flags as string);
-    case 'ArrayExpression':
-      return (n.elements as Node[]).map((e) => (e ? literal(e) : undefined));
-    case 'ObjectExpression': {
-      const o: Record<string, unknown> = {};
-      for (const p of n.properties as Node[]) {
-        if (p.type !== 'ObjectProperty') return undefined;
-        const k = p.key as Node;
-        const key =
-          k.type === 'Identifier' && !p.computed ? k.name : k.type === 'StringLiteral' ? k.value : undefined;
-        if (typeof key !== 'string') return undefined;
-        o[key] = literal(p.value as Node);
-      }
-      return o;
-    }
-    default:
-      return undefined;
-  }
-}
-
-/** What a project file defines that the grammar in force reads with: its element types. */
-interface ProjectWords {
-  /** `registerCategory(name, definition)`: written as literals. */
-  categories: { name: string; def: Record<string, unknown> }[];
-}
-
 /**
  * A step call of a file as the sentence the grammar reads. A piece of code spliced in
  * (`'navigate to "' + site + '"'`, `${account}`) is a value given when the step runs: it stands as
@@ -300,9 +259,8 @@ function sentenceOf(file: string, c: StepCall, line = c.line): StepSentence | un
   return { file, line, sentence: s, ...(c.how === 'test' ? { claim: true } : {}), grammar: c.grammar };
 }
 
-/** The step sentences of a TypeScript or JavaScript file, and the project words it defines. */
-export function sentencesInCode(file: string, text: string): { sentences: StepSentence[] } & ProjectWords {
-  const categories: ProjectWords['categories'] = [];
+/** The step sentences of a TypeScript or JavaScript file. */
+export function sentencesInCode(file: string, text: string): StepSentence[] {
   // The steps are where the library's reader finds them; this walk adds what a test around a step expects of it.
   const at = new Map<number, StepSentence>();
   const sentences = stepCalls(text, {
@@ -324,12 +282,6 @@ export function sentencesInCode(file: string, text: string): { sentences: StepSe
       const step = at.get(n.start as number);
       const refused = step && expectedRefusal(up.slice(-4).reverse());
       if (step && refused) step.refused = refused;
-      const first = (n.arguments as Node[])[0];
-      if (calleeName(n) === 'registerCategory' && first?.type === 'StringLiteral') {
-        const def = literal((n.arguments as Node[])[1] ?? { type: 'ObjectExpression', properties: [] });
-        if (def && typeof def === 'object')
-          categories.push({ name: first.value as string, def: def as Record<string, unknown> });
-      }
     }
     for (const [k, v] of Object.entries(n)) {
       if (k === 'loc' || k.endsWith('Comments') || k === 'extra') continue;
@@ -339,7 +291,7 @@ export function sentencesInCode(file: string, text: string): { sentences: StepSe
     }
   };
   visit(ast.program as unknown as Node, []);
-  return { sentences, categories };
+  return sentences;
 }
 
 /** The code a Markdown page shows: each fenced block whole and each code span of a line, with the line it starts on. */
@@ -695,25 +647,20 @@ async function readAll(
   try {
     if (project) {
       await loadActorFiles(at);
-      await loadSelectorFiles(at);
+      needDefinitions(at);
     }
     const found: StepSentence[] = [];
-    const categories: ProjectWords['categories'] = [];
     const pages: { file: string; text: string }[] = [];
     const teaching = new Set(teachingPages(files));
     for (const f of files) {
       const text = readFileSync(join(root, f), 'utf8');
       if (/\.(ts|mts|mjs|js)$/.test(f)) {
-        const r = sentencesInCode(f, text);
-        categories.push(...r.categories);
-        found.push(...r.sentences);
+        found.push(...sentencesInCode(f, text));
       } else if (f.endsWith('.md')) {
         found.push(...sentencesInMarkdown(f, text));
         if (teaching.has(f)) pages.push({ file: f, text });
       } else if (/\.ya?ml$/.test(f)) found.push(...sentencesInYaml(f, text));
     }
-    // The project's own element types, as the project defines them.
-    if (project) for (const c of categories) registerCategory(c.name, c.def as never);
     into.count.sentences += found.length;
     for (const s of found) {
       const why = refusal(s.sentence, s.grammar ?? [], s.claim);

@@ -282,10 +282,18 @@ export function defineValueType(def: ValueTypeDef, opts: { profile?: string } = 
   } else TYPES.set(def.name, def);
 }
 
-/** Take a project's own value type away (a shipped one cannot be removed). */
+/** Take a project's or a profile's own value type away: a shipped one of that name is in force again. */
 export function removeValueType(name: string, opts: { profile?: string } = {}): void {
+  const shipped = SHIPPED.get(name);
   if (opts.profile) SCOPED.get(name)?.delete(opts.profile);
-  else if (!SHIPPED.has(name)) TYPES.delete(name);
+  else if (shipped) TYPES.set(name, shipped);
+  else TYPES.delete(name);
+}
+
+/** The value type PlayBlocks ships under a name, as its parts. */
+export function shippedValueType(name: string): Omit<ValueTypeDef, 'name'> | undefined {
+  const { name: _n, ...parts } = SHIPPED.get(name) ?? {};
+  return SHIPPED.has(name) ? parts : undefined;
 }
 
 /** Put the shipped value types back (tests). */

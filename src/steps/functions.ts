@@ -1,0 +1,78 @@
+// The template functions a project defines (`define('template function', 'fee', { inputs, gives, run })`),
+// called as $fee(...) inside {{ }}. What one takes is said as a flow says its inputs, and what is handed
+// in and what comes back are read as those kinds: a value that is none stops the step, naming the
+// function and the input. Its code is imported when a run first needs it; a tool reads it and never
+// runs it.
+import type { Inputs } from '../data/index.ts';
+import { standsFor } from '../lexicon/index.ts';
+import { PbError } from '../registry/index.ts';
+import { liveCode } from './definitioncode.ts';
+import type { HeldDefinition } from './profilefiles.ts';
+
+/** What a function says of itself: what it takes, in order, and the kind of value it gives back. */
+export interface FunctionSays {
+  about?: string;
+  inputs?: Inputs;
+  gives?: string;
+}
+
+/** What is wrong with a template function's definition, beside its parts; nothing when it is right. */
+export function functionProblem(key: string, parts: Record<string, unknown> | 'off'): string | undefined {
+  if (!/^[A-Za-z_]\w*$/.test(key))
+    return `"${key}" is no name of a function: letters, digits and _, as a template calls it ($fee(...))`;
+  if (parts === 'off') return undefined;
+  for (const [name, i] of Object.entries((parts.inputs ?? {}) as Record<string, unknown>)) {
+    if (!/^[A-Za-z_]\w*$/.test(name)) return `"${name}" is no name of an input: letters, digits and _`;
+    const { kind, help, default: _d, ...more } = (i ?? {}) as Record<string, unknown>;
+    const [odd] = Object.keys(more);
+    if (odd) return `its input "${name}" has no "${odd}" (it takes kind, help, default)`;
+    if (typeof kind !== 'string' || !kind.trim())
+      return `its input "${name}" says no kind: { kind: 'text' }, or 'data' for any value`;
+    if (help !== undefined && typeof help !== 'string') return `the help of its input "${name}" is text`;
+  }
+  return undefined;
+}
+
+/** What reads a value as the kind a definition says (the grammar's one reader of a kind, which reads this module too). */
+type AsKind = (v: unknown, kind: string, says: string) => unknown;
+let asKind: AsKind = (v) => v;
+export function onCall(read: AsKind): void {
+  asKind = read;
+}
+
+/** The functions the profiles in force define, by name, each with what it says of itself. */
+let inForce = new Map<string, FunctionSays>();
+export const projectFunctions = (): ReadonlyMap<string, FunctionSays> => inForce;
+
+/** Put the functions of the profiles in force in place of the ones before: each as a template calls it. */
+export function functionsOf(held: HeldDefinition[]): Record<string, (...args: unknown[]) => unknown> {
+  const on = held.flatMap((h) => (h.parts ? [{ h, says: h.parts as FunctionSays }] : []));
+  inForce = new Map(on.map(({ h, says }) => [h.key, says]));
+  return Object.fromEntries(on.map(({ h, says }) => [h.key, callOf(h, says)]));
+}
+
+function callOf(h: HeldDefinition, { inputs = {}, gives }: FunctionSays): (...args: unknown[]) => unknown {
+  const run = liveCode(h, 'run') as (given: Record<string, unknown>) => unknown;
+  const said = `$${h.key}`;
+  const names = Object.keys(inputs);
+  return (...args) => {
+    if (args.length > names.length)
+      throw new PbError(
+        'E_INPUT',
+        `${said} takes ${names.length ? `${names.length} (${names.join(', ')})` : 'nothing'}, and this call gives ${args.length}`,
+      );
+    const given = Object.fromEntries(
+      names.map((name, i) => {
+        const { kind, default: other } = inputs[name];
+        const v = args[i] ?? other;
+        // One of any kind comes as what it stands for (a date its text), one of a kind as a value of it.
+        if (kind.trim() === 'data') return [name, Array.isArray(v) ? v.map(standsFor) : standsFor(v)];
+        return [name, asKind(v, kind, `the ${name} of ${said} is`)];
+      }),
+    );
+    const out = run(given);
+    if (gives === undefined) return out;
+    const read = (v: unknown) => asKind(v, gives, `${said} gives`);
+    return out instanceof Promise ? out.then(read) : read(out);
+  };
+}

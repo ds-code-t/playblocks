@@ -182,7 +182,7 @@ for (const [name, row] of Object.entries(TEXTS))
 
     // The leftover check: every sentence as the grammar reads it, with its scope.
     assert.deepEqual(
-      sentencesInCode('x.spec.ts', row.text).sentences.map((s) => [s.sentence, !!s.claim, s.grammar?.length]),
+      sentencesInCode('x.spec.ts', row.text).map((s) => [s.sentence, !!s.claim, s.grammar?.length]),
       row.steps.map(([how, s, layers]) => [s, how === 'test', layers]),
       'the leftover check',
     );

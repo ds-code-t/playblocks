@@ -1,14 +1,13 @@
 // The project view's operations, an editor for everything: the project's files and folders as one
-// nested tree, and the value types (their regexes, checks, generators and parts), read, tried and
-// written. The Workbench's Project view draws them; the CLI and the MCP server get them too, as every
+// nested tree, and the value types (their regexes, checks, generators and parts), read and tried. The Workbench's Project view draws them; the CLI and the MCP server get them too, as every
 // operation.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { DOMParser } from 'linkedom';
 import YAML from 'yaml';
-import { defineOp, type OpDef, type OpTags, type ParamSpec, PbError } from '../registry/index.ts';
-import { VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
-import { fileDefines, needProfile } from '../steps/index.ts';
+import { defineOp, type OpDef, type OpTags, PbError } from '../registry/index.ts';
+import { VALUE_CODE_PARTS } from '../lexicon/index.ts';
+import { fileDefines } from '../steps/index.ts';
 import { parkedLines } from './spec.ts';
 import { relativePosix, toPosix } from '../paths/index.ts';
 
@@ -32,7 +31,7 @@ const SKIP = new Set([
 interface FileNode {
   name: string;
   path: string;
-  kind: 'folder' | 'test' | 'flow' | 'call' | 'data' | 'types' | 'profile' | 'code' | 'other';
+  kind: 'folder' | 'test' | 'flow' | 'call' | 'data' | 'profile' | 'code' | 'other';
   /** What a code file defines, by what it holds: tests, flows or both (the Tests and Flows tabs). */
   defines?: ('test' | 'flow')[];
   children?: FileNode[];
@@ -42,7 +41,6 @@ interface FileNode {
 function kindOf(rel: string, name: string, defines: ('test' | 'flow')[]): FileNode['kind'] {
   if (defines.includes('test')) return 'test';
   if (defines.includes('flow')) return 'flow';
-  if (/\.selectors\.ya?ml$/.test(name)) return 'types';
   const top = rel.split('/')[0];
   if (top === 'calls') return 'call';
   if (top === 'profiles') return 'profile';
@@ -95,7 +93,7 @@ export const projectFiles = defineOp({
   name: 'project.files',
   group: 'data',
   summary:
-    "The project's folders and files as one nested tree, each file with its kind (test, flow, call, data, types, profile)",
+    "The project's folders and files as one nested tree, each file with its kind (test, flow, call, data, profile)",
   tags: READ,
   params: {},
   run(_i: Record<string, never>, ctx) {
@@ -428,25 +426,18 @@ export const dataEdit = defineOp({
   },
 });
 
-/** A value type's parts only code can give, as `valuetypes.list` names them. */
-const CODE_ONLY = Object.keys(VALUE_CODE_PARTS).filter(
-  (k) => !VALUE_PARTS.some((p) => p.key.split('.')[0] === k),
-);
-
 /** A profile and those it is in, outermost first (`Pega/Claims`: `Pega`, then itself). */
 const profilesTo = (profile?: string): string[] => {
   const segs = (profile ?? '').split('/').filter(Boolean);
   return segs.map((_, k) => segs.slice(0, k + 1).join('/'));
 };
 
-/** The project's value types, read from its files: those refused where these profiles are in force, each with why. */
-async function refusedTypes(cwd: string, chain: string[]) {
-  const { loadTypes } = await import('../steps/index.ts');
-  return (await loadTypes(cwd)).filter((r) => {
-    const [top, ...rest] = relativePosix(cwd, r.file).split('/');
-    const own = top === 'profiles' ? rest.slice(0, -1).join('/') : '';
-    return r.kind === 'valuetype' && (!own || own === 'default' || chain.includes(own));
-  });
+/** The value types that are refused where these profiles are in force, each with why. */
+async function refusedTypes(cwd: string, profiles: string[]) {
+  const { layersOf, valueTypesRefused } = await import('../steps/index.ts');
+  const chain = ['default', ...profiles];
+  const all = [...layersOf(cwd, chain).flatMap((l) => l.refused), ...valueTypesRefused(cwd, chain)];
+  return all.filter((r) => r.own.kind === 'valuetype');
 }
 
 /** A value type in force as a tool uses it: one a run would stop at is refused here with the same words. */
@@ -459,21 +450,18 @@ async function typeInForce(cwd: string, name: string, profile?: string) {
   // A variant is read by the types it is a variant of.
   const line = new Set<string>();
   for (let n: string | undefined = name; n && !line.has(n); n = valueTypeDef(n, chain)?.of) line.add(n);
-  const why = refused.find((r) => line.has(r.name));
+  const why = refused.find((r) => line.has(r.own.key));
   if (why) throw why.error;
   if (!def)
     throw new PbError('E_NOT_FOUND', `no value type "${name}"${chain.length ? ` in ${chain.at(-1)}` : ''}`);
   return { def, chain };
 }
 
-/** The file a project's own value types are written to (a selectors file, read with the types). */
-const VALUE_TYPES_FILE = 'valuetypes.selectors.yaml';
-
 export const valueTypesList = defineOp({
   name: 'valuetypes.list',
   group: 'data',
   summary:
-    'Every value type in force (in a profile with --profile): the ways it is written, its members, the type it is a variant of, what it reads and refuses, whether it can make one up, and where it was defined; one a file defines and a run would stop at says why (refused)',
+    'Every value type in force (in a profile with --profile): the ways it is written, its members, the type it is a variant of, what it reads and refuses, whether it can make one up, what of it is code, and where it was defined; one a run would stop at says why (refused)',
   tags: READ,
   params: {
     profile: { type: 'string', desc: 'the value types in force in this profile (nested: Pega/Claims)' },
@@ -482,17 +470,23 @@ export const valueTypesList = defineOp({
     const chain = profilesTo(i.profile);
     const refused = await refusedTypes(ctx.cwd, chain);
     const { valueTypeDef, valueTypeNames, valueTypeProfiles } = await import('../lexicon/index.ts');
+    const { innermost, layersOf } = await import('../steps/index.ts');
+    const own = new Map(
+      innermost(layersOf(ctx.cwd, ['default', ...chain])).flatMap((h) =>
+        h.kind === 'valuetype' && h.parts ? [[h.key, h.parts] as const] : [],
+      ),
+    );
     // One that is refused stands in the list with why: a run stops at it.
     const none = refused
-      .filter((r) => !valueTypeDef(r.name, chain))
+      .filter((r) => !valueTypeDef(r.own.key, chain))
       .map((r) => ({
-        name: r.name,
+        name: r.own.key,
         writings: [],
         reads: {},
         refuses: {},
         generates: false,
         code: [],
-        from: relativePosix(ctx.cwd, r.file),
+        from: r.own.file,
         refused: r.error.message,
       }));
     const known = valueTypeNames().flatMap((n) => {
@@ -520,16 +514,13 @@ export const valueTypesList = defineOp({
           ...(d.unit ? { unit: d.unit } : {}),
           ...(d.units ? { units: d.units } : {}),
           generates: !!d.generate,
-          // What only code says about it (how it reads, writes and compares values …): its names.
-          code: CODE_ONLY.filter(
-            (k) =>
-              (d as unknown as Record<string, unknown>)[k] !== undefined &&
-              // Made up from what it reads (a file's own way) is not code.
-              !(k === 'generate' && d.from && d.reads),
+          // What code says about it (how it reads, writes and compares values …), by the parts' names.
+          code: VALUE_CODE_PARTS.flatMap(({ key }) =>
+            (own.get(n) ?? (d as unknown as Record<string, unknown>))[key] === undefined ? [] : [key],
           ),
           from: d.from ? relativePosix(ctx.cwd, d.from) : 'PlayBlocks',
           ...((why) => (why ? { refused: why } : {}))(
-            refused.find((r) => r.name === n && r.file === d.from)?.error.message,
+            refused.find((r) => r.own.key === n && r.own.path === d.from)?.error.message,
           ),
         },
       ];
@@ -537,11 +528,6 @@ export const valueTypesList = defineOp({
     return [...known, ...none];
   },
 });
-
-/** Where a value type is written: the project's file, or the profile's own. */
-function valueTypesFile(cwd: string, profile?: string): string {
-  return join(profile ? needProfile(cwd, profile) : cwd, VALUE_TYPES_FILE);
-}
 
 export const valueTypesTry = defineOp({
   name: 'valuetypes.try',
@@ -596,146 +582,6 @@ export const valueTypesGenerate = defineOp({
         return { value: v, members: membersOf(v, i.name) };
       }),
     );
-  },
-});
-
-/** The value type parts as parameters, by each part's kind. */
-const VALUE_PART_PARAMS: Record<string, ParamSpec> = Object.fromEntries(
-  VALUE_PARTS.filter((p) => p.key !== 'writings').reduce<[string, ParamSpec][]>((out, p) => {
-    const [top, sub] = p.key.split('.');
-    if (sub !== undefined) {
-      const subs = VALUE_PARTS.filter((x) => x.key.startsWith(`${top}.`));
-      if (!out.some(([k]) => k === top))
-        out.push([
-          top,
-          {
-            type: 'json',
-            desc: `${subs.map((x) => `${x.key.slice(top.length + 1)}: ${x.about}`).join('; ')}`,
-          },
-        ]);
-      return out;
-    }
-    const type = (
-      {
-        text: 'string',
-        number: 'number',
-        list: 'strings',
-        csv: 'strings',
-        'map-number': 'json',
-        'map-text': 'json',
-        'map-member': 'json',
-      } as const
-    )[p.kind];
-    out.push([top, { type, desc: p.about }]);
-    return out;
-  }, []),
-);
-
-export const valueTypesSave = defineOp({
-  name: 'valuetypes.save',
-  group: 'data',
-  summary: `Define or change one of the project's own value types (written to ${VALUE_TYPES_FILE}): a lowercase name, the ways it is written (each a regex of the whole value), the type it is a variant of, what it is (about), and what it reads and refuses`,
-  example: `npx playblocks valuetypes.save order-id "ORD-[0-9]{6}" --reads '{"ORD-104233":"ORD-104233"}'`,
-  tags: WRITE,
-  params: {
-    name: { type: 'string', required: true, pos: 0, desc: 'lowercase, words joined by dashes' },
-    writings: {
-      type: 'strings',
-      pos: 1,
-      desc: 'the ways it is written, each a regex of the whole value whose named groups are its members (none: a variant, written as its parent is)',
-    },
-    // Every other part of a value type, from the value type parts table (src/lexicon/valueparts.ts):
-    // a nested part (near.fraction, near.by) is one json parameter of its own.
-    ...VALUE_PART_PARAMS,
-    profile: {
-      type: 'string',
-      desc: "the profile's own (profiles/<name>/valuetypes.selectors.yaml), in force where the profile is; may give a shipped type again",
-    },
-  },
-  async run(i: { profile?: string; name: string } & Record<string, unknown>, ctx) {
-    const { defineValueType, removeValueType, valueTypeDef, valueTypeProfiles, withProfiles, wrongExamples } =
-      await import('../lexicon/index.ts');
-    const was = valueTypeDef(i.name, []);
-    if (was && !was.from && !i.profile)
-      throw new PbError('E_INPUT', `"${i.name}" is one of PlayBlocks' own value types`, {
-        possibleCause:
-          'this may be because a shipped type is changed by a variant of it: give the new one its own name and "of"',
-      });
-    // One name, one meaning: a value type is never spelt like a word of another kind (a member, told by
-    // the possessive before it, may be).
-    const { stepEngine } = await import('../steps/index.ts');
-    const clash = stepEngine(ctx.cwd).compiled.forms.find(
-      (f) => f.text === i.name.toLowerCase() && f.kind !== 'valuetype' && f.kind !== 'member',
-    );
-    if (clash)
-      throw new PbError(
-        'E_INPUT',
-        `the value type "${i.name}" is spelt like the ${clash.kind} "${clash.key}": one name, one meaning`,
-        {
-          possibleCause:
-            'this may be because the name is taken by the grammar; give the value type another name',
-        },
-      );
-    // Every part given, as the parts table names it (an empty text or list is no part).
-    const def = Object.fromEntries(
-      ['writings', ...Object.keys(VALUE_PART_PARAMS)].flatMap((k) => {
-        const v = i[k];
-        return v === undefined || v === '' || (Array.isArray(v) && !v.length) ? [] : [[k, v]];
-      }),
-    );
-    const file = valueTypesFile(ctx.cwd, i.profile);
-    const own = i.profile && i.profile !== 'default' ? i.profile : undefined;
-    const scope = own ? { profile: own } : {};
-    // Read as a file reads it, so what is saved is what loads (and a bad part is refused here).
-    const { valueTypeFromFile } = await import('../steps/index.ts');
-    const before =
-      own && !valueTypeProfiles(i.name).includes(own) ? undefined : valueTypeDef(i.name, own ? [own] : []);
-    defineValueType(valueTypeFromFile(file, i.name, def), scope);
-    const wrong = withProfiles(own ? [own] : [], () => wrongExamples(i.name));
-    if (wrong.length) {
-      // What was in force before stays: nothing is saved that does not do what it says.
-      if (before?.from) defineValueType(before, scope);
-      else removeValueType(i.name, scope);
-      throw new PbError('E_INPUT', `"${i.name}" does not do what its examples say: ${wrong.join('; ')}`, {
-        possibleCause:
-          'this may be because an example is not a value of the type, or because a writing is too narrow or too wide',
-      });
-    }
-    const doc = existsSync(file)
-      ? ((YAML.parse(readFileSync(file, 'utf8')) ?? {}) as Record<string, unknown>)
-      : {};
-    const types = { ...((doc.valueTypes ?? {}) as Record<string, unknown>), [i.name]: def };
-    writeFileSync(file, YAML.stringify({ ...doc, valueTypes: types }));
-    return {
-      name: i.name,
-      file: relativePosix(ctx.cwd, file),
-      ...(i.profile ? { profile: i.profile } : {}),
-    };
-  },
-});
-
-export const valueTypesRemove = defineOp({
-  name: 'valuetypes.remove',
-  group: 'data',
-  summary: `Remove one of the project's own value types (from ${VALUE_TYPES_FILE})`,
-  tags: WRITE,
-  params: {
-    name: { type: 'string', required: true, pos: 0, desc: 'the value type' },
-    profile: { type: 'string', desc: "remove the profile's own (the one above it is in force again)" },
-  },
-  async run(i: { name: string; profile?: string }, ctx) {
-    const file = valueTypesFile(ctx.cwd, i.profile);
-    const doc = existsSync(file)
-      ? ((YAML.parse(readFileSync(file, 'utf8')) ?? {}) as Record<string, unknown>)
-      : {};
-    const types = { ...((doc.valueTypes ?? {}) as Record<string, unknown>) };
-    if (!(i.name in types))
-      throw new PbError('E_NOT_FOUND', `"${i.name}" is not one of the project's own value types`);
-    delete types[i.name];
-    writeFileSync(file, YAML.stringify({ ...doc, valueTypes: types }));
-    const { removeValueType } = await import('../lexicon/index.ts');
-    removeValueType(i.name, i.profile && i.profile !== 'default' ? { profile: i.profile } : {});
-    return { name: i.name, removed: true };
   },
 });
 
@@ -910,6 +756,4 @@ export const projectOps: OpDef[] = [
   valueTypesList,
   valueTypesTry,
   valueTypesGenerate,
-  valueTypesSave,
-  valueTypesRemove,
 ];

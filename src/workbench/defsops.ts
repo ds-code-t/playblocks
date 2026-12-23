@@ -4,13 +4,15 @@
 // own, overrides, removed); a setting also with its value. `defs.tree` reads `grammar.words` for each
 // profile through the op registry and never writes. The changes are the same for every kind: a
 // definition is a file of its own in its profile's folder (`definitionstore.ts` writes it), but for the
-// few a kind keeps elsewhere (`keeps`), and nothing here names a kind for them: `defs.add` adds,
-// `defs.copy` makes an entry a profile's own, `defs.change` switches one off or takes back what a
-// profile gives, `defs.usage` says what a change would reach.
+// few a kind keeps on the profile's block (`keeps`), and nothing here names a kind for them: `defs.show`
+// gives one as it is written, `defs.add` adds, `defs.copy` makes an entry a profile's own, `defs.change`
+// switches one off or takes back what a profile gives, `defs.usage` says what a change would reach.
 import {
   checkDefinition,
   type DefEntry,
   defineOp,
+  holdsCode,
+  isCode,
   type KindDef,
   type KindWrite,
   type OpContext,
@@ -35,6 +37,7 @@ import {
   profileSettings,
   removeDefinition,
   writeDefinition,
+  writtenDefinition,
 } from '../steps/index.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
@@ -540,7 +543,7 @@ const defsAdd = defineOp({
   name: 'defs.add',
   group: 'definitions',
   summary:
-    "Add a definition to the project or a profile, or give it again. Its kind says what one is made of (a part that is not the kind's, or a value that is not the part's, is refused and the parts are named), and every kind has the parts `above` (start from the definition above, or a layer's by its name) and `while` (in force only while this holds). It is a file of its own in the profile's folder, define(<kind>, <name>, { … }), but for settings, signals and whenever lines, which go on the profile's block, and element types and value types, which go in the selector files. The whole chain is tried first: a word that would make a line read two ways is refused and nothing is written",
+    "Add a definition to the project or a profile, or give it again. Its kind says what one is made of (a part that is not the kind's, or a value that is not the part's, is refused and the parts are named), and every kind has the parts `above` (start from the definition above, or a layer's by its name) and `while` (in force only while this holds). It is a file of its own in the profile's folder, define(<kind>, <name>, { … }), but for settings, signals and whenever lines, which go on the profile's block. The whole chain is tried first: what a run would stop at (a word that would make a line read two ways, a type that leads nowhere, an example that does not hold) is refused and nothing is written",
   example:
     'npx playblocks defs.add project/Pega --kind state --key archived --value \'{"about":"Moved to the archive.","example":"ensure the \\"Case\\" Row is archived"}\'',
   tags: WRITE,
@@ -573,6 +576,10 @@ const defsAdd = defineOp({
       type: 'json',
       desc: 'the parts that are code, which a value cannot hold: each by its path, with the code as text ({"meaning.compare":"(have, want) => have.length > want.length"})',
     },
+    parked: {
+      type: 'json',
+      desc: 'the loose parts kept beside it and never in force, a list of maps ([{"variants":[…]}]), in place of those there; left out, those stay',
+    },
   },
   async run(
     i: {
@@ -582,6 +589,7 @@ const defsAdd = defineOp({
       value?: Record<string, unknown>;
       keep?: boolean;
       code?: Record<string, string>;
+      parked?: Record<string, unknown>[];
     },
     ctx,
   ) {
@@ -603,14 +611,28 @@ const defsAdd = defineOp({
     const value = (i.value ?? {}) as Record<string, unknown>;
     if (typeof value !== 'object' || Array.isArray(value))
       throw new PbError('E_INPUT', 'the --value of a definition is a map');
+    if (i.parked && !(Array.isArray(i.parked) && i.parked.every((p) => p && typeof p === 'object')))
+      throw new PbError('E_INPUT', 'the --parked of a definition is a list of maps');
     const { keeps } = kind;
-    if (i.code) putCode(value, i.code, keeps && !keeps.section ? said : undefined);
+    const code = Object.entries(i.code ?? {});
+    const ofParked = ([path]: [string, string]) => path.startsWith('parked.');
+    const put = (into: Record<string, unknown>, some: [string, string][]) => {
+      if (some.length) putCode(into, Object.fromEntries(some), keeps && !keeps.section ? said : undefined);
+    };
+    const parts = { ...value };
+    put(
+      parts,
+      code.filter((c) => !ofParked(c)),
+    );
+    // The code of the parked parts comes with them (`parked.0.run`); without them, those there stay.
+    const { parked } = i;
+    if (parked) put({ parked }, code.filter(ofParked));
     if (!keeps) {
       const place = { cwd: ctx.cwd, profile: at.profile, kind, key: i.key };
-      const file = writeDefinition(place, value, { keep: i.keep });
+      const file = writeDefinition(place, parts, { keep: i.keep, parked });
       return { at: pointerOf(at.profile), kind: kind.id, key: i.key, via: 'its own file', file };
     }
-    const problems = checkDefinition(kind, value);
+    const problems = checkDefinition(kind, parts);
     if (problems.length)
       throw new PbError('E_INPUT', `not ${withArticle(said)}: ${problems.join('; ')}`, {
         possibleCause: `the value may name a part another kind has: ${withArticle(said)} is made of ${
@@ -619,8 +641,74 @@ const defsAdd = defineOp({
             .join(', ') || 'its key alone'
         }`,
       });
-    const written = await keeps.add({ ...writeTo(ctx, at.profile, i.key), value });
+    const written = await keeps.add({ ...writeTo(ctx, at.profile, i.key), value: parts });
     return { at: pointerOf(at.profile), kind: kind.id, key: i.key, ...written };
+  },
+});
+
+/** The code among a definition's parts, each piece by its path, and the parts without it. */
+function codeApart(parts: Record<string, unknown>): {
+  parts: Record<string, unknown>;
+  code: Record<string, string>;
+} {
+  const code: Record<string, string> = {};
+  const plain = (v: unknown, path: string): unknown => {
+    if (isCode(v)) {
+      code[path] = v.code;
+      return undefined;
+    }
+    if (!holdsCode(v)) return v;
+    if (Array.isArray(v)) return v.map((x, k) => plain(x, `${path}.${k}`) ?? null);
+    return Object.fromEntries(
+      Object.entries(v as object).flatMap(([k, x]) => {
+        const said = plain(x, path ? `${path}.${k}` : k);
+        return said === undefined ? [] : [[k, said]];
+      }),
+    );
+  };
+  return { parts: plain(parts, '') as Record<string, unknown>, code };
+}
+
+const defsShow = defineOp({
+  name: 'defs.show',
+  group: 'definitions',
+  summary:
+    'One definition as it is written: its parts (the code among them apart, each piece by its path, `parked.0.run` in a parked one), the layer that gives it (from) and whether the profile gives it itself (own), its file, the loose parts parked in it, what stands beside it that nothing reads (outside), and why it is not in force when it is refused. What defs.add takes is what this gives',
+  example: 'npx playblocks defs.show project/Pega/type/Picker',
+  tags: READ,
+  params: {
+    at: {
+      type: 'string',
+      required: true,
+      pos: 0,
+      desc: 'an entry pointer: project/Pega/verb/archive, PlayBlocks/type/Button',
+    },
+  },
+  async run(i: { at: string }, ctx) {
+    const { kinds = [] } = await read<Words>(ctx, 'grammar.words');
+    const at = resolve(ctx, parse(i.at), kinds);
+    if (!at?.kind || !at.key)
+      throw new PbError('E_INPUT', `defs.show shows an entry (<profile>/<kind>/<key>), not ${i.at}`);
+    const kind = kindOf(ctx, at.kind, at.profile)!;
+    if (kind.program || kind.keeps)
+      throw new PbError(
+        'E_INPUT',
+        `${withArticle(kind.said ?? kind.id)} is no file of its own: defs.tree shows it with its value`,
+      );
+    const d = writtenDefinition(ctx.cwd, at.profile === SHIPPED ? undefined : at.profile, kind, at.key);
+    if (!d)
+      throw new PbError('E_NOT_FOUND', `no ${kind.said ?? kind.id} "${at.key}" in ${pointerOf(at.profile)}`);
+    const { parts, parked, ...rest } = d;
+    const said = parts && codeApart(parts);
+    const beside = parked && codeApart({ parked });
+    return {
+      kind: kind.id,
+      key: at.key,
+      ...rest,
+      ...(said ? { parts: said.parts } : { off: true }),
+      ...beside?.parts,
+      code: { ...said?.code, ...beside?.code },
+    };
   },
 });
 
@@ -691,6 +779,14 @@ const defsCopy = defineOp({
     }
     const from = definitionInForce(ctx.cwd, at.profile === SHIPPED ? undefined : at.profile, kind, e.key);
     if (!from) throw new PbError('E_INPUT', `${e.key} is part of the program: it has no definition to copy`);
+    if (renamed && from.parts.above === 'PlayBlocks')
+      throw new PbError(
+        'E_INPUT',
+        `the ${kind.said ?? kind.id} "${e.key}" is read by code of PlayBlocks' own, which is not copied under another name`,
+        {
+          possibleCause: `this may be a new one to make as a variant of it (${key}, of: '${e.key}'), which keeps all of it`,
+        },
+      );
     const replaced = !!definitionInForce(ctx.cwd, to.profile, kind, key);
     const file = writeDefinition(
       { cwd: ctx.cwd, profile: to.profile, kind, key },
@@ -802,4 +898,12 @@ const defaultsChanges = defineOp({
   },
 });
 
-export const defsOps: OpDef[] = [defsTree, defsUsage, defsAdd, defsCopy, defsChange, defaultsChanges];
+export const defsOps: OpDef[] = [
+  defsTree,
+  defsUsage,
+  defsShow,
+  defsAdd,
+  defsCopy,
+  defsChange,
+  defaultsChanges,
+];

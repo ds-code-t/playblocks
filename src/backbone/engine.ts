@@ -359,7 +359,7 @@ function cut(
         i++;
       }
     } else if (ch === '@') {
-      // A named selector from the project's selectors file (under the hood): `the @ui.nameBox`.
+      // A named selector of the project's (under the hood): `the @ui.nameBox`.
       const m = /^@[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*/.exec(rest);
       if (!m) return { ok: false, at: i, message: 'an @ must be followed by a selector name' };
       push('SELECTOR', i, i + m[0].length);

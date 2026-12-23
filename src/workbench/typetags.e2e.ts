@@ -1,13 +1,12 @@
 // A type's tags as a checklist: the part opens a check box per tag of the library in force, a profile's
 // own tags among them; ticking one writes it into the type's tags.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
 import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
+import { readDefinitionFile } from '../data/index.ts';
 import { startWorkbench } from './index.ts';
 
 let browser: Browser;
@@ -19,13 +18,11 @@ after(async () => {
   await browser?.close();
 });
 
-const TYPES = 'categories:\n  Promo Card:\n    query: css=.promo\n    tags:\n      - draggable\n';
-
 test("a type's tags are a checklist of the tag library in force", async (t: TestContext) => {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
-    'categories.selectors.yaml': TYPES,
   });
+  const card = defineIn(dir, 'element type', 'Promo Card', { query: 'css=.promo', tags: ['draggable'] });
   // The project's own tag.
   defineIn(dir, 'tag', 'pinnable', { about: 'It can be pinned to the top.' });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
@@ -55,6 +52,8 @@ test("a type's tags are a checklist of the tag library in force", async (t: Test
   await page.mouse.click(5, 5);
   await page.click('#def-save');
   await page.waitForFunction(() => /^Saved/.test(document.querySelector('#def-note')?.textContent ?? ''));
-  const text = readFileSync(join(dir, 'categories.selectors.yaml'), 'utf8');
-  assert.match(text, /tags:\n\s+- draggable\n\s+- pinnable/);
+  assert.deepEqual(readDefinitionFile(card)?.parts, {
+    query: 'css=.promo',
+    tags: ['draggable', 'pinnable'],
+  });
 });

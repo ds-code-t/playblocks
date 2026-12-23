@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { REPO, tempDir } from '../../scripts/testkit.ts';
+import { defineIn, REPO, tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 
 interface CheckProblem {
@@ -168,7 +168,7 @@ test("check reads each step with the grammar of the blocks around it: a block's 
 test("check asks about a type's name spelt nearly like one there is, and says it is a question", async (t) => {
   const cwd = tempDir(t, 'pb-slip-');
   writeFileSync(join(cwd, 'package.json'), '{"name":"x"}');
-  writeFileSync(join(cwd, 'my.selectors.yaml'), 'categories:\n  Promo Card: css=.promo\n');
+  defineIn(cwd, 'element type', 'Promo Card', { query: 'css=.promo' });
   writeFileSync(
     join(cwd, 'a.spec.ts'),
     [
@@ -202,13 +202,16 @@ test('check names a definition that is wrong, one in no profile, and what stands
     'package.json': '{ "type": "module" }\n',
     // Only a folder: no profile.ts in it, nor around it.
     'profiles/Loose/shortcuts/paste.ts': "export default define('shortcut', 'Paste', 'off');\n",
-    'profiles/Loose/types.selectors.yaml': 'categories:\n  Card: css=.card\n',
+    'profiles/Loose/card.ts': "export default define('element type', 'Card', { css: '.card' });\n",
     'profiles/Shop/profile.ts': 'export default profile({});\n',
     'profiles/Shop/wrong.ts': "export default define('shortcut', 'Wave', { keys: 'Control+W' });\n",
     'profiles/default/words/beside.ts':
       "export default define('shortcut', 'Paste', 'off');\n\nconsole.log('never read');\n",
     // A type a run refuses, though no spec names it.
-    'profiles/default/types.selectors.yaml': 'categories:\n  Order Card:\n    css: .card\n    nonsense: 3\n',
+    'profiles/default/card.ts':
+      "export default define('element type', 'Order Card', { css: '.card', nonsense: 3 });\n",
+    // A file that is no TypeScript says what it is wrong in, and no other is kept from being read.
+    'profiles/default/broken.ts': "export default define('state', 'dim', {\n",
   };
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
@@ -219,10 +222,12 @@ test('check names a definition that is wrong, one in no profile, and what stands
   );
   const none = 'this definition lies in no profile';
   assert.ok(said.some((s) => s.startsWith(`profiles/Loose/shortcuts/paste.ts:0 ${none}`)));
-  assert.ok(said.some((s) => s.startsWith(`profiles/Loose/types.selectors.yaml:0 ${none}`)));
+  assert.ok(said.some((s) => s.startsWith(`profiles/Loose/card.ts:0 ${none}`)));
   assert.ok(said.some((s) => /^profiles\/Shop\/wrong\.ts:0 .*keys/.test(s)));
   assert.ok(said.some((s) => /^profiles\/default\/words\/beside\.ts:3 .*console\.log/.test(s)));
-  assert.equal(said.filter((s) => /order card" has "nonsense"/.test(s)).length, 1, said.join('\n'));
+  const once = (what: RegExp) => assert.equal(said.filter((s) => what.test(s)).length, 1, said.join('\n'));
+  once(/^profiles\/default\/card\.ts:0 not an element type: "nonsense" is no part/);
+  once(/^profiles\/default\/broken\.ts.* cannot be read/);
 });
 
 test("another name of a project's own Row or Dropdown reads as the type, tags and all, and check tells two included profiles that define one type", async (t) => {
@@ -232,15 +237,8 @@ test("another name of a project's own Row or Dropdown reads as the type, tags an
       (await main(['check'], { out: () => {}, cwd, env: {} })).items as { line: number; problem: string }[]
     ).map((p) => `${p.line} ${p.problem}`);
   writeFileSync(join(cwd, 'package.json'), '{"name":"x"}');
-  writeFileSync(
-    join(cwd, 'my.selectors.yaml'),
-    [
-      'categories:',
-      '  Dropdown: { css: .pick, aliases: [Picker], tags: [choosable] }',
-      '  Row: { css: .line, aliases: [Line], tags: [draggable] }',
-      '',
-    ].join('\n'),
-  );
+  defineIn(cwd, 'element type', 'Dropdown', { css: '.pick', aliases: ['Picker'], tags: ['choosable'] });
+  defineIn(cwd, 'element type', 'Row', { css: '.line', aliases: ['Line'], tags: ['draggable'] });
   writeFileSync(
     join(cwd, 'a.spec.ts'),
     [
@@ -273,20 +271,14 @@ test("check, grammar.lookup and grammar.read know a named profile's own types wh
   const cwd = tempDir(t, 'pb-namedtypes-');
   const cli = async (...a: string[]) => main(a, { out: () => {}, cwd, env: {} });
   writeFileSync(join(cwd, 'package.json'), '{"name":"x"}');
-  mkdirSync(join(cwd, 'profiles', 'Shop'), { recursive: true });
-  writeFileSync(
-    join(cwd, 'profiles', 'Shop', 'profile.ts'),
-    "import { profile } from 'playblocks';\nexport default profile({});\n",
+  defineIn(
+    cwd,
+    'element type',
+    'Dropdown',
+    { css: '.pick', aliases: ['Chooser'], tags: ['choosable'] },
+    'Shop',
   );
-  writeFileSync(
-    join(cwd, 'profiles', 'Shop', 'shop.selectors.yaml'),
-    [
-      'categories:',
-      '  Dropdown: { css: .pick, aliases: [Chooser], tags: [choosable] }',
-      '  Promo Card: { css: .promo, tags: [draggable] }',
-      '',
-    ].join('\n'),
-  );
+  defineIn(cwd, 'element type', 'Promo Card', { css: '.promo', tags: ['draggable'] }, 'Shop');
   const line = 'select "A" from the "Size" Chooser';
   writeFileSync(
     join(cwd, 'a.spec.ts'),

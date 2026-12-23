@@ -13,7 +13,8 @@ import { catalogVersion, categoryNames, PACKS, ROUTES } from '../element-types/i
 import { lazyModule, PbError } from '../registry/index.ts';
 import { type CatalogMap, loadSnapshot, platformsOf } from '../snapshot/index.ts';
 import { profileFolders } from './profilefiles.ts';
-import { catalogMapFile, readCatalogMap, readProfileFolder } from './profiles.ts';
+import { definitionsOf } from './profilefiles.ts';
+import { catalogMapFile, readCatalogMap } from './profiles.ts';
 import { relativePosix } from '../paths/index.ts';
 
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
@@ -247,13 +248,12 @@ export function makeCoverageReport(
       if (!had || rank.indexOf(r) > rank.indexOf(had.result))
         coverage.set(t.type, { result: r, screens: t.screens });
       if (t.status === 'overridden' || t.status === 'unsure') {
-        const folder = readProfileFolder(cwd, name);
-        const own = folder?.types[Object.keys(folder.types).find((k) => k.toLowerCase() === t.type) ?? ''];
+        const own = definitionsOf(cwd, name).find((d) => d.kind === 'type' && d.key.toLowerCase() === t.type);
         const a = t.agree;
         overrides.push({
           type: t.type,
           builtOn: t.type,
-          change: own ? scrub.value(own.def) : 'defined in the project',
+          change: own ? scrub.value(own.parts) : 'defined in the project',
           evidence:
             a && t.elements
               ? `seen on ${t.screens} screen(s); the override and the built-in agree on ${a.both} element(s), the built-in alone finds ${a.onlyBuiltIn}, the override alone ${a.onlyOverride}`
@@ -275,10 +275,10 @@ export function makeCoverageReport(
         definition: scrub.text(p.query),
         evidence: `seen on ${p.screens} screen(s)`,
       });
-    const folder = readProfileFolder(cwd, name);
-    for (const [type, t] of Object.entries(folder?.types ?? {}))
-      for (const fp of (t.def.fingerprints as string[] | undefined) ?? [])
-        icons.push({ fingerprint: fp, meaning: type });
+    for (const { kind, key, parts } of definitionsOf(cwd, name))
+      if (kind === 'type')
+        for (const fp of (parts.fingerprints as string[] | undefined) ?? [])
+          icons.push({ fingerprint: fp, meaning: key });
   }
   const largest = Math.max(0, ...env.sizes);
   const report = {

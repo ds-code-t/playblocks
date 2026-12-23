@@ -98,7 +98,16 @@ export const ROLES: Role[] = [
     'Read-only line',
     'A line of a definition shown read only, and a part no block draws.',
   ),
-  R('definition-entry', 'Registry entry', 'One entry of the registry, or a collection of them, read only.'),
+  R(
+    'definition-entry',
+    'Definition',
+    'A definition of any other kind opened as blocks, or a collection of them.',
+  ),
+  R(
+    'inherited',
+    'Inherited definition',
+    'A definition a profile has from one above it, opened there: read only until it is edited where it is or copied.',
+  ),
   // A step: the line, and its phrases and words by what they say (each word kind of the grammar names
   // one of these, `KIND_LABELS`).
   R(
@@ -483,7 +492,7 @@ export const COMMANDS: Command[] = [
   C('file.new-flow', 'New flow', 'File', 'spec.new', { click: '[data-new="flow"]' }),
   C('file.new-data', 'New data file', 'File', 'project.new', { click: '[data-new="data"]' }),
   C('file.save', 'Save', 'File', 'spec.save', { click: '#save' }, 'Ctrl+S'),
-  C('file.new-function', 'New function', 'File', 'blocks.write', { click: '#build' }),
+  C('file.new-function', 'New function', 'File', 'defs.add', { click: '#build' }),
   C('view.blocks', 'Blocks', 'View', 'wb.view', { click: '#look-blocks' }),
   C('view.reading', 'Reading', 'View', 'wb.view', { click: '#look-reading' }),
   C('view.picture', 'Picture', 'View', 'wb.view', { click: '#mode-picture' }),

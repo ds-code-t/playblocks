@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry, main } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import type { Envelope } from '../registry/index.ts';
@@ -50,7 +50,7 @@ async function setup(t: TestContext) {
   await page.waitForSelector('body[data-ready]');
   await agent('wb.open', 'tests/s.spec.ts');
   await page.waitForSelector('body[data-opened="tests/s.spec.ts"]');
-  return { agent, page };
+  return { agent, dir, page };
 }
 const stepBox = (page: Page, n: number) =>
   page.evaluate((k) => {
@@ -120,7 +120,7 @@ test('the selection persists, takes ranges and toggles, and is the one the agent
 });
 
 test('the agent opens and closes a menu, closes a dialog, sets Follow the agent, adds a block, opens a definition and lists commands', async (t) => {
-  const { agent, page } = await setup(t);
+  const { agent, dir, page } = await setup(t);
   await agent('wb.menu', 'view');
   await page.waitForSelector('#menubar .menu[data-menu="view"] .menu-list:not([hidden])');
   assert.equal((await agent('wb.state')).menu, 'view');
@@ -140,7 +140,7 @@ test('the agent opens and closes a menu, closes a dialog, sets Follow the agent,
   assert.ok((cmds.commands ?? []).length > 5, JSON.stringify(cmds));
   await agent('wb.search', '--clear');
   assert.equal(await page.inputValue('#search'), '');
-  await agent('categories.set', 'Picker', 'css=.pick');
+  defineIn(dir, 'element type', 'Picker', { css: '.pick' });
   await agent('wb.open', 'defs:project/type/picker');
   await page.waitForSelector('#def-editor.on');
   // The Data mode lists the data files' rows on the first call.

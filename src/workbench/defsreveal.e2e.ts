@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry, main } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import type { Envelope } from '../registry/index.ts';
@@ -53,7 +53,7 @@ test('the profile editor: entries with where they are set; a double-click opens 
     assert.ok(e.ok, JSON.stringify(e.err));
     return e.items?.[0] as Record<string, unknown>;
   };
-  await agent('categories.set', 'Picker', 'css=.pick');
+  defineIn(dir, 'element type', 'Picker', { css: '.pick' });
   await agent('profile.new', 'Pega');
   const page = await browser.newPage();
   t.after(() => page.close());
@@ -75,7 +75,7 @@ test('the profile editor: entries with where they are set; a double-click opens 
   // Its right-click menu names its file; the jump shows the file in the Files tree and opens it in
   // its own code tab.
   await entry('project/type/Picker').click({ button: 'right' });
-  await page.locator('.pf-menu button', { hasText: 'Open categories.selectors.yaml' }).click();
+  await page.locator('.pf-menu button', { hasText: 'Open profiles/default/element-types/picker.ts' }).click();
   await page.waitForSelector('.code-doc.on .cm-content');
   assert.match(await page.inputValue('.code-doc.on textarea'), /Picker/);
   // Any other entry opens as its definition block: a built-in verb, read only.

@@ -1,5 +1,5 @@
-// The override layer: a test author's fix for a bad tree, as data next to the selectors
-// (`overrides:` in a *.selectors.yaml file). Each override either corrects nodes a query finds, or
+// The override layer: a test author's fix for a bad tree, a definition of a profile's
+// (`define('tree correction', …)`). Each override either corrects nodes a query finds, or
 // adds a node at a box where the tree has nothing. They are a layer on top of the composite, never
 // merged into its stored facts: a Snapshot lays them on when it reads the file, through the merge
 // engine as the source "override" (first in the policy table), so its view shows them in its

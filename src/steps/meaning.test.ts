@@ -2,7 +2,7 @@
 // is read, naming the word: never read as if the word were not there. Each kind of word gets its
 // meaning its own way, and one that has it reads.
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { defineIn, tempDir } from '../../scripts/testkit.ts';
@@ -130,7 +130,7 @@ const NO_LINE: Record<string, string> = {
 async function project(
   t: TestContext,
   meanings: Record<string, object> = {},
-  files: Record<string, string> = {},
+  types: Record<string, object> = {},
 ) {
   const dir = tempDir(t, 'pb-meaning-');
   const home = process.cwd();
@@ -139,14 +139,9 @@ async function project(
     process.chdir(home);
     resetCatalog();
   });
-  const all: Record<string, string> = {
-    'package.json': '{ "type": "module" }\n',
-    ...files,
-  };
-  for (const [name, text] of Object.entries(all)) {
-    mkdirSync(join(dir, name, '..'), { recursive: true });
-    writeFileSync(join(dir, name), text);
-  }
+  writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
+  for (const [name, parts] of Object.entries(types))
+    defineIn(dir, 'element type', name, parts as Record<string, unknown>);
   for (const { key, kind, ...parts } of words.filter((w) => !IN_FILES.includes(w.kind)))
     defineIn(dir, kind, key, { ...parts, ...(meanings[key] ? { meaning: meanings[key] } : {}) });
   resetCatalog();
@@ -188,7 +183,7 @@ test('a word that has its meaning reads, in every place it may stand', async (t)
   await project(
     t,
     { blindly: { like: 'loosely' }, outweighs: { compare: codeText('(a, b) => a > b') } },
-    { 'a.selectors.yaml': 'categories:\n  Case Row:\n    css: .case\n    states: { archived: .gone }\n' },
+    { 'Case Row': { css: '.case', states: { archived: '.gone' } } },
   );
   const compared = parseSentence('ensure "a" blindly equals "a"').actions[0];
   assert.equal(compared.compare, 'blindly');
@@ -204,14 +199,7 @@ test('a word that has its meaning reads, in every place it may stand', async (t)
 });
 
 test('a state asked of an element is told by a type the element is, or by none', async (t) => {
-  await project(
-    t,
-    {},
-    {
-      'a.selectors.yaml':
-        'categories:\n  Case Row:\n    css: .case\n    states: { archived: css=.gone AND NOT css=.kept }\n',
-    },
-  );
+  await project(t, {}, { 'Case Row': { css: '.case', states: { archived: 'css=.gone AND NOT css=.kept' } } });
   stepEngine();
   const snap = new Snapshot({
     v: 1,
@@ -250,8 +238,8 @@ test('a word whose meaning is code reads where that code has not run, and says s
   const told = definitionOf('modifier', 'blindly', {})!.def as unknown as () => boolean;
   assert.throws(told, /is code \(profiles\/default\/adverbs\/blindly\.ts\), and it runs only in a test/);
   // Imported, as a run does before it reads a line that says the word, it is what the code says.
-  const { meaningsReady } = await import('./core.ts');
-  await meaningsReady('ensure "a" equals "a"');
+  const { codeReady } = await import('./core.ts');
+  await codeReady('ensure "a" equals "a"');
   assert.throws(definitionOf('modifier', 'blindly', {})!.def as unknown as () => boolean, /only in a test/);
   // (A unit test has no installed package: the file takes PlayBlocks from its source here.)
   const file = join(process.cwd(), 'profiles/default/adverbs/blindly.ts');
@@ -259,20 +247,9 @@ test('a word whose meaning is code reads where that code has not run, and says s
   const { readFileSync } = await import('node:fs');
   const from = pathToFileURL(join(import.meta.dirname, '..', 'index.ts')).href;
   writeFileSync(file, readFileSync(file, 'utf8').replace("'playblocks'", `'${from}'`));
-  await meaningsReady(line);
+  await codeReady(line);
   stepEngine();
   assert.equal((definitionOf('modifier', 'blindly', {})!.def as unknown as () => boolean)(), true);
-});
-
-test("a type the project's code makes may tell a state where that code has not run", async (t) => {
-  const run = await project(
-    t,
-    {},
-    { 'blocks/types.ts': "registerCategory('Ticket', { css: '.t', states: { archived: '.gone' } });\n" },
-  );
-  assert.ok((await run('parse', 'ensure the "7" Row is archived')).ok);
-  const other = await run('parse', 'ensure "a" blindly equals "a"');
-  assert.match(String(other.err?.msg), /`blindly` has no meaning/);
 });
 
 test('every word PlayBlocks ships means something where its examples put it', () => {

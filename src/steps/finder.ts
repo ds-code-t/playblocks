@@ -50,7 +50,7 @@ import { typeOf } from './naming.ts';
 import { profilesOn } from './packs.ts';
 import { hasPicture } from './pagequery.ts';
 import { identityFallback } from './profiles.ts';
-import { loadSelectorFiles } from './session.ts';
+import { needDefinitions } from './profiles.ts';
 import { isMany } from './tally.ts';
 
 /** What a sentence needs from where it runs: a driver, fresh snapshots, and a way to give input. */
@@ -59,7 +59,7 @@ export interface DriverHost {
   kind: 'browser' | 'desktop';
   /** The live session it stands for, whose steps each have a host of their own. */
   session?: object;
-  /** The project folder (selector files, picture operands). */
+  /** The project folder (its definitions, picture operands). */
   cwd: string;
   page?: Page;
   /** The latest snapshot, for refs. */
@@ -311,7 +311,7 @@ export async function locateOn(
   ordinal?: number,
 ): Promise<{ snap: Snapshot; node: SNode }> {
   const isRef = typeof target === 'string' && /^(w\d+)?(f\d+)*n\d+$/.test(target);
-  await loadSelectorFiles(h.cwd);
+  needDefinitions(h.cwd);
   const snap = isRef && h.last ? h.last : frameOn(h, await h.snap());
   const placed = asked(snap, target);
   if (isRef && !snap.byRef.has(target as string))

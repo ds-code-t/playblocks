@@ -24,10 +24,10 @@ after(async () => {
 test('the effective view of a profile, and the ready Main Area block', async (t) => {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
-    'profiles/default/types.selectors.yaml': 'categories:\n  Button: css=.btn\n',
     'profiles/Pega/profile.ts': 'export default profile({});\n',
-    'profiles/Pega/types.selectors.yaml': 'categories:\n  Field: css=.pega-field\n',
   });
+  defineIn(dir, 'element type', 'Button', { css: '.btn' });
+  defineIn(dir, 'element type', 'Field', { css: '.pega-field' }, 'Pega');
   defineIn(dir, 'verb way', 'select', { way: 'click it' }, 'Pega');
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -53,19 +53,19 @@ test('the effective view of a profile, and the ready Main Area block', async (t)
     await page.isVisible('.profile-section[data-kind="verb way"] .entry-block.own[data-key="select"]'),
   );
   await page.click('.profile-section[data-kind="type"] > summary');
-  const button = '.profile-section[data-kind="type"] .entry-block.inherited[data-key="button"]';
+  const button = '.profile-section[data-kind="type"] .entry-block.inherited[data-key="Button"]';
   await page.waitForSelector(button);
   assert.equal((await page.textContent(`${button} .from-layer`))?.trim(), 'default');
   // Its actual definition, not a pointer.
   await page.click(`${button} details > summary`);
-  assert.match((await page.textContent(`${button} .def-map`)) ?? '', /css=\.btn/);
+  assert.match((await page.textContent(`${button} .def-map`)) ?? '', /\.btn/);
   // Switch off: the same operation as everywhere (a file of Pega's says so); it is Pega's, with nothing in it.
   await page.click(`${button} button[data-act="off"]`);
-  await page.waitForSelector('.entry-block.own[data-key="button"]:has-text("(not there)")');
+  await page.waitForSelector('.entry-block.own[data-key="Button"]:has-text("(not there)")');
   const off = readDefinitionFile(join(dir, 'profiles/Pega/element-types/button.ts'));
   assert.deepEqual([off?.kind, off?.name, off?.off], ['type', 'Button', true]);
   // Taken back, the one above is there again; copied, a kind with a file of its own is Pega's.
-  await page.click('.entry-block.own[data-key="button"] button[data-act="inherit"]');
+  await page.click('.entry-block.own[data-key="Button"] button[data-act="inherit"]');
   await page.waitForSelector(button);
   const copy = '.profile-section[data-kind="shortcut"] .entry-block[data-key="Copy"]';
   await page.click(`${copy} button[data-act="copy"]`);

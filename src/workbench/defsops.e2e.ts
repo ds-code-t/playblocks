@@ -97,7 +97,8 @@ test('override, copy under a new name, and reset: an element type in a profile',
   const types = await entries(agent, 'project/Pega/type');
   assert.equal(types.find((n) => n.name === 'Button')?.mark, 'overrides');
   assert.equal(types.find((n) => n.name === 'Big Button')?.mark, 'own');
-  assert.match(readFileSync(join(dir, 'profiles/Pega/types.selectors.yaml'), 'utf8'), /Big Button:/);
+  const big = readDefinitionFile(join(dir, 'profiles/Pega/element-types/big-button.ts'));
+  assert.deepEqual([big?.kind, big?.name], ['type', 'Big Button']);
   await agent('defs.change', 'project/Pega/type/Button', '--action', 'inherit');
   assert.equal((await entries(agent, 'project/Pega/type')).find((n) => n.name === 'Button')?.mark, 'locked');
   // At the project, a built-in type given again is the project's own too.
@@ -112,7 +113,7 @@ test('override, copy under a new name, and reset: an element type in a profile',
   }
   await assert.rejects(
     agent('defs.add', 'project', '--kind', 'type', '--key', 'Mystery', '--value', '{"about":"x"}'),
-    /find rule/,
+    /says nothing of how it is found/,
   );
 });
 

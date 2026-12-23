@@ -2,10 +2,11 @@
 // engine (agents, desktop) and reusable steps.
 export {
   builtinCategory,
-  projectCategory,
   setProfileRemoved,
   builtOn,
-  typeAsWritten,
+  keptType,
+  shippedType,
+  typeOf,
   typeSources,
   type Category,
   catalogVersion,
@@ -89,4 +90,4 @@ export {
   treeList,
   treeValue,
 } from './tree.ts';
-export { SEVERITIES, strayPart, TYPE_META, TYPE_PARTS } from './typeparts.ts';
+export { SEVERITIES, strayPart, TYPE_PARTS, UNDRAWN } from './typeparts.ts';

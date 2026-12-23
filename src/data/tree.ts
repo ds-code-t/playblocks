@@ -1,7 +1,7 @@
 // The data tree. The data root (a `data/` folder at the top
 // of the project by default, or PLAYBLOCKS_DATA_ROOT, or setDataRoot) is one nested value: folder
 // and file names, without their extensions, are the names of its parts, so data/users/alice.yaml
-// is users.alice. Kind folders (users, apps, pages, calls, flows, selectors, categories) that live
+// is users.alice. Kind folders (users, apps, pages, calls, flows) that live
 // elsewhere in the project are mounted under their usual name. Within one folder, two entries
 // whose names are the same after dropping the extension and ignoring letter case, spaces and
 // punctuation (a file and a folder too) are a hard error naming both; it is checked at load
@@ -31,8 +31,6 @@ export const KIND_FOLDERS: Record<string, string> = {
   service: 'calls',
   call: 'calls',
   flow: 'flows',
-  selector: 'selectors',
-  category: 'categories',
 };
 
 const DATA_ROOT_ENV = 'PLAYBLOCKS_DATA_ROOT';
@@ -77,7 +75,7 @@ export function treeNameKey(name: string): string {
 }
 
 function stemOf(name: string): string {
-  return name.replace(/\.(ya?ml|json|[cm]?ts|[cm]?js)$/i, '').replace(/\.(call|flow|selectors)$/i, '');
+  return name.replace(/\.(ya?ml|json|[cm]?ts|[cm]?js)$/i, '').replace(/\.(call|flow)$/i, '');
 }
 
 function readFolder(dir: string): Folder {

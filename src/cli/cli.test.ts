@@ -65,9 +65,14 @@ test('no flag of the command line hides a parameter of any operation', async () 
         !isGlobalFlag(name, op.params) || p.pos !== undefined,
         `${op.name} --${name} is a switch of the command line: give the parameter another name or a place`,
       );
-  const { params } = reg.get('categories.set');
-  const { words, flags } = parseArgs(['Picker', 'css=.picker', '--where', 'anywhere'], params);
-  assert.equal(toInput(params!, words, flags).where, 'anywhere');
+  const { params } = reg.get('defs.add');
+  const { words, flags } = parseArgs(['project', '--kind', 'state', '--key', 'archived', '--keep'], params);
+  assert.deepEqual(toInput(params!, words, flags), {
+    at: 'project',
+    kind: 'state',
+    key: 'archived',
+    keep: true,
+  });
 });
 
 test('run and batch call an operation as its own name does, in the mode the caller asked for', async () => {

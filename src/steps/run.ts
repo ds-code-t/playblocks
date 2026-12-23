@@ -2,7 +2,6 @@
 // wraps the plan in test.step, so reports show the sentence.
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { loadBlocks } from './blocks.ts';
 import './ofkind.ts';
 import {
   guarded,
@@ -107,7 +106,7 @@ import {
   ready,
   retake,
 } from './pagefind.ts';
-import { ensureProfile, loadProfileBlocks, profileDefinitions, warnIfDistrusted } from './profiles.ts';
+import { ensureProfile, profileDefinitions, warnIfDistrusted } from './profiles.ts';
 import {
   currentSettings,
   runSettings,
@@ -212,7 +211,7 @@ import { pictureAtReach } from './reach.ts';
 import { maskLine, maskUnread } from './readas.ts';
 import { wasForSecret } from './secretname.ts';
 import { tagWay } from './tags.ts';
-import { carriesTag, meaningsReady, profilesInForce, verbRead } from './core.ts';
+import { carriesTag, codeReady, profilesInForce, verbRead } from './core.ts';
 import {
   atSomeMoment,
   changesSince,
@@ -346,7 +345,6 @@ import {
   actorDef,
   loadActorFiles,
   loadUsersFromData,
-  loadSelectorFiles,
   allBrowsers,
   focusedBrowser,
   openBrowser,
@@ -3265,7 +3263,7 @@ registerFileShape(isSnapshotFile, (v) => snapshotData(new Snapshot(v as Snapshot
 
 /** Read a line a definition or a value holds as a step of a test is read: its references filled, its secrets known. */
 async function readLine(line: string): Promise<Plan> {
-  await meaningsReady(line);
+  await codeReady(line);
   const plan = readStep(line);
   maskLine(line, plan);
   return plan;
@@ -4408,17 +4406,13 @@ async function lineStep(
     if (opts.name) tellRun(opts.name, { $status: 'skipped' });
     return undefined;
   }
-  await loadBlocks(process.cwd());
   await loadActorFiles(process.cwd());
   // A named profile switched on around here runs its body first (its standalone whenever lines).
   await runProfileBodies(data.scope);
   await loadUsersFromData(process.cwd());
-  await loadSelectorFiles(process.cwd());
-  // The profile in force before the sentence is read: its types are names the grammar knows;
-  // its own blocks folder (its functions) loads once.
-  await loadProfileBlocks(currentSettings().profile);
+  // The profile in force before the sentence is read: its types are names the grammar knows.
   ensureProfile(currentSettings().profile);
-  await meaningsReady(sentence);
+  await codeReady(sentence);
   // Apps as folders: an app the sentence names is loaded, its values worked out.
   for (const n of appsNamedIn(sentence)) await prepareApp(n, info());
   // A named selector may be a small flow anywhere in the project: load them when one is named.
@@ -4890,9 +4884,8 @@ async function lineAsked(sentence: string, timeout = 1000): Promise<boolean> {
   refuseLeftOver('the check');
   await loadActorFiles(process.cwd());
   await loadUsersFromData(process.cwd());
-  await loadSelectorFiles(process.cwd());
   ensureProfile(currentSettings().profile);
-  await meaningsReady(sentence);
+  await codeReady(sentence);
   const plan = readClaim(sentence);
   if (!onlyChecks(plan.actions))
     throw new PbError(

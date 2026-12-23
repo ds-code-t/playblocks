@@ -91,6 +91,7 @@ export const WORD_PARTS: KindPart[] = partsOf<Omit<WordDef, 'key' | 'kind' | 'ha
     key: 'way',
     label: 'The steps it runs',
     kind: 'text',
+    steps: true,
     first: true,
     about:
       "A verb of the project's own: the steps it runs, one line or several, `it` what it acts on and `{{value}}` a value it is given.",

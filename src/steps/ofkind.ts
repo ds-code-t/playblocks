@@ -5,10 +5,10 @@ import { getTestScope, globalDefinition, NamedElement, onGives, onInput, thingKe
 import { asKind, type OfKind, standsFor } from '../lexicon/index.ts';
 import { PbError, withArticle } from '../registry/index.ts';
 import { addSecret, hasReference } from '../template/index.ts';
-import { FUNCTION_DEFS, onCall } from './blocks.ts';
 import { onGivenKinds, stepEngine } from './core.ts';
+import { onCall, projectFunctions } from './functions.ts';
+import { needDefinitions } from './profiles.ts';
 import { secretName } from './secretname.ts';
-import { loadSelectorFiles } from './session.ts';
 
 const read = new WeakMap<Definitions, Map<string, OfKind>>();
 
@@ -57,13 +57,10 @@ onInput(async (v, { name, kind, what }) => {
   const owner = getTestScope();
   if (typeof v === 'string' && !hasReference(v) && secretName(name)) addSecret(v, owner ? { owner } : {});
   // A type of the project's is a kind too, whether or not a line has read its types yet.
-  await loadSelectorFiles(process.cwd());
+  needDefinitions(process.cwd());
   return ofKind(v, kind, `the ${name} of ${what} is`);
 });
-onCall({
-  takes: (v, p, name) => ofKind(v, p.kind, `the ${p.name} of $${name} is`),
-  gives: (v, gives, name) => ofKind(v, gives, `$${name} gives`),
-});
+onCall(ofKind);
 
 /** The call a reference is and nothing more (`$fee(order.total)`): the function's name. */
 const CALL = /^\$([A-Za-z_]\w*)\(/;
@@ -88,6 +85,6 @@ function lone(ref: string): string | undefined {
 onGivenKinds((ref) => {
   const r = ref.trim();
   const call = lone(r);
-  const gives = call ? FUNCTION_DEFS.get(call)?.gives : globalDefinition(r)?.gives;
+  const gives = call ? projectFunctions().get(call)?.gives : globalDefinition(r)?.gives;
   return gives === undefined ? undefined : slotWritten(`'${gives}: {{x}}'`)?.kinds;
 });

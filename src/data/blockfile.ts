@@ -228,6 +228,8 @@ export interface DefinitionText {
   parked: Record<string, unknown>[];
   /** What stands outside the shape, by its line: it is kept, and no tool reads it. */
   outside: { line: number; text: string }[];
+  /** The line it stands on; none for one that is in no file of its own. */
+  line?: number;
 }
 
 const lineAt = (text: string, at: number): number => text.slice(0, at).split('\n').length;
@@ -326,6 +328,7 @@ function definitionIn(text: string, shown: string): DefinitionText | undefined {
     ...(off ? { off: true as const } : {}),
     parked,
     outside,
+    line: lineAt(text, call.start as number),
   };
 }
 
@@ -390,11 +393,18 @@ function importing(text: string, name: string): string {
 
 /**
  * Write a definition into its file: a new file is the import and the call; in one that is there, only
- * what changed is put in place. Switched off, the parts it had are parked beside it.
+ * what changed is put in place. Switched off, the parts it had are parked beside it. `parked`: the loose
+ * parts kept beside it, a map each, in place of the ones there; left out, those stay.
  */
 export function writeDefinitionFile(
   file: string,
-  d: { kind: string; name: string; parts: Record<string, unknown> | 'off'; imports?: string },
+  d: {
+    kind: string;
+    name: string;
+    parts: Record<string, unknown> | 'off';
+    imports?: string;
+    parked?: Record<string, unknown>[];
+  },
   shown = file,
 ): void {
   const head = `define(${sourceOf(d.kind)}, ${sourceOf(d.name)}, `;
@@ -419,7 +429,30 @@ export function writeDefinitionFile(
     }
     writeFileSync(file, next);
   }
+  if (d.parked) writeFileSync(file, parkedAnew(readFileSync(file, 'utf8'), shown, d.parked));
   definitions.delete(file);
+}
+
+/** A definition's file with these loose parts beside it: one that says the same keeps its text. */
+function parkedAnew(text: string, shown: string, now: Record<string, unknown>[]): string {
+  const there = parsed(text, shown).body.flatMap((st) => {
+    const x = st.type === 'ExpressionStatement' ? (st.expression as Node) : undefined;
+    const [map] = x && calls(x, 'parked') ? (x.arguments as Node[]) : [];
+    return map ? [{ st, says: plainValue(map, codeOf(text)) }] : [];
+  });
+  const left = [...now];
+  let out = text;
+  const gone = there.filter(({ says }) => {
+    const at = left.findIndex((p) => sameValue(p, says));
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
+  for (const { st } of gone.reverse()) {
+    const [from, to] = lineOf(out, st.start as number, st.end as number);
+    out = out.slice(0, from).replace(/\n\n$/, '\n') + out.slice(to);
+  }
+  if (!left.length) return out;
+  return importing(`${out.trimEnd()}\n${left.map((p) => `\nparked(${sourceOf(p)});\n`).join('')}`, 'parked');
 }
 
 /**

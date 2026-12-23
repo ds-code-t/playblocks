@@ -1,14 +1,18 @@
 // What is wrong with a definition that loads all the same, and shows only once a step says its word: a
-// verb's steps the grammar does not read, a verb whose steps do that verb again and never end, an
-// example that is no line. A run waits until a step says the word; `check`, and the writer of a
-// definition, ask here.
-import { type Engine, read } from '../backbone/index.ts';
+// verb's steps the grammar does not read (a type's way of doing it too), a verb whose steps do that verb
+// again and never end, a kind no value is of, a default that is not of its kind, an example that is no
+// line. A run waits until a step says the word; `check`, and the writer of a definition, ask here.
+import { type Engine, kindsWritten, read } from '../backbone/index.ts';
 import { relative } from 'node:path';
 import { unexportedDefinition } from '../data/index.ts';
 import { toPosix } from '../paths/index.ts';
 import { PbError } from '../registry/index.ts';
+import { hasReference } from '../template/index.ts';
 import { readingUnder, stepEngine } from './core.ts';
+import { type Variants, variantList } from '../element-types/index.ts';
+import type { FunctionSays } from './functions.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
+import { ofKind } from './ofkind.ts';
 import { layersOf, type OwnDefinition, profileFiles } from './profilefiles.ts';
 
 /** A verb's way as its lines. */
@@ -21,7 +25,7 @@ const linesOf = (way: string): string[] =>
 const NO_STEP = /^(?:usual|do the usual|off|run\s+\S+)$/i;
 
 /** The first line of a verb's way that the grammar does not read, and why; undefined when it reads them all. */
-export function unreadLine(way: string, engine?: Engine): { line: string; why: string } | undefined {
+function unreadLine(way: string, engine?: Engine): { line: string; why: string } | undefined {
   for (const line of linesOf(way)) {
     if (NO_STEP.test(line)) continue;
     try {
@@ -69,6 +73,12 @@ function roundTo(verb: string, engine: Engine): string[] | undefined {
   return from(verb, [verb]);
 }
 
+/** The ways a type does a verb, its own and its variants', at every depth. */
+const typeWays = (d: Record<string, unknown>): [string, unknown][] => [
+  ...Object.entries((d.verbs ?? {}) as Record<string, unknown>),
+  ...variantList(d.variants as Variants | undefined).flatMap((v) => typeWays(v as Record<string, unknown>)),
+];
+
 /** What only a step would show of the definitions the last profile of a chain gives, each by its own. */
 export const quietProblems = (cwd: string, chain: string[]): QuietProblem[] =>
   readingUnder(chain, () => problemsOf(cwd, chain));
@@ -91,6 +101,7 @@ function problemsOf(cwd: string, chain: string[]): QuietProblem[] {
     const ways: [string, unknown][] = [
       ...(kind === 'verb' || kind === 'verb way' ? [[key, way] as [string, unknown]] : []),
       ...(kind === 'tag' ? Object.entries((verbs ?? {}) as Record<string, unknown>) : []),
+      ...(kind === 'type' ? typeWays(own.parts) : []),
     ];
     for (const [verb, steps] of ways) {
       if (typeof steps !== 'string') continue;
@@ -101,7 +112,38 @@ function problemsOf(cwd: string, chain: string[]): QuietProblem[] {
       const round = roundTo(key, engine);
       if (round) says(`the way to ${key} never ends: ${round.join(' does ')}`);
     }
-    if (typeof example === 'string' && engine.defs.words.some((w) => w.kind === kind && w.key === key)) {
+    if (kind === 'template function') {
+      const { inputs = {}, gives } = own.parts as FunctionSays;
+      for (const [what, written] of [
+        ...Object.entries(inputs).map(([n, i]) => [`its input "${n}"`, i.kind]),
+        ...(gives ? [['what it gives', gives]] : []),
+      ])
+        try {
+          const kinds = kindsWritten(engine.defs, written);
+          // One word that is no kind reads as a list of one: most likely a kind misspelt.
+          if (kinds.length === 1 && kinds[0].is === 'listed')
+            says(
+              `${what} is of no kind there is: ${JSON.stringify(written)} (a choice lists two words or more)`,
+            );
+        } catch (e) {
+          says(`${what} is of no kind there is: ${(e as Error).message}`);
+        }
+      // What stands for an input that is left out is of its kind too.
+      for (const [name, i] of Object.entries(inputs)) {
+        if (i.default === undefined || (typeof i.default === 'string' && hasReference(i.default))) continue;
+        try {
+          ofKind(i.default, i.kind, `the default of its input "${name}" is`);
+        } catch (e) {
+          says((e as Error).message);
+        }
+      }
+    }
+    // A value type's example may be a value of it.
+    if (
+      kind !== 'valuetype' &&
+      typeof example === 'string' &&
+      engine.defs.words.some((w) => w.kind === kind && w.key === key)
+    ) {
       const r = read(reads, example);
       if (!r.ok) says(`its example does not read: "${example}" (${r.message})`);
     }

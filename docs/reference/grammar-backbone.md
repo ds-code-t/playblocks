@@ -156,7 +156,7 @@ A kind is a category of words: the forms each word has, and what each must be ab
 | that | That | `'that' ClaimCore1:claim` | A claim used as a filter. Its object is one thing or value, never a list. | `that is checked` |  |
 | whose | That | `'whose' Name:name? MEMBER:member Parts:parts? ClaimCore1:claim` | A claim about a member, used as a filter on what has it. | `whose label is "Name"` |  |
 | thing.noun | @ThingN | `@NounT \| @NounOf \| Group \| Pronoun` | A thing named by a noun: it can be described. | `click the "Save" Button` |  |
-| thing.selector | @NounT | `'the' SELECTOR:selector` | A thing found by a named selector from the project's selectors file (under the hood). | `the @ui.nameBox` |  |
+| thing.selector | @NounT | `'the' SELECTOR:selector` | A thing found by a named selector of the project's (under the hood). | `the @ui.nameBox` |  |
 | value.noun | ValueN | `NounP \| NounV \| Group` | A value named by a noun: it can be described. | `ensure the "Name" Textbox value is "Ada"` |  |
 | any.noun | @AnyN | `@NounT \| @NounOf \| Group \| Pronoun \| @NounP \| @NounV` | A thing or a value named by a noun. | `ensure the "Basket" Section contains the "Red Shoes" Text` |  |
 | thing.one | @Thing1 | `@ThingN \| Ref` | One thing, bare. | `click {{saveButton}}` |  |

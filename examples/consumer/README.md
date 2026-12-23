@@ -35,8 +35,8 @@ tests.
 | `tests/20-slots.spec.ts` | slots: the kind of what may fill a reference in front of it, for a thing, a value or a word; what a function says it takes and gives |
 | `tests/21-building-values.spec.ts` | values built from others (`plus`, `minus`), found in a text (`the first zip-code in …`) and made anew (`replace`) |
 
-The data lives in `data/` (a folder per kind: `users/`, `apps/`, `catalog/`, `calls/`, `suites/`; YAML, JSON and TypeScript files such as `data/plans.ts`), and the
-project's own functions in `blocks/`.
+The data lives in `data/` (a folder per kind: `users/`, `apps/`, `catalog/`, `calls/`, `suites/`; YAML, JSON and TypeScript files such as `data/plans.ts`), and what
+the project defines itself (element types, value types, functions for templates, verbs) in `profiles/default/`, a file each.
 
 ## Run it
 

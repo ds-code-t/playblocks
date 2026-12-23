@@ -2664,8 +2664,8 @@
   }
   window.pbToggleText = toggleText;
 
-  // ---- the builder: a new function's name, its parameters, each with its kind and help, its code and
-  // the kind it gives; saving writes an ordinary defineFunction into blocks/.
+  // ---- the builder: a new template function's name, what it takes, each input with its kind and help, its
+  // code and the kind it gives; saving makes it a definition of the project's (defs.add).
   function openBuilder() {
     const dlg = $('#builder');
     const st = {
@@ -2732,19 +2732,31 @@
     dlg.returnValue = '';
     dlg.showModal();
     $('#builder-save').onclick = async () => {
-      const definition = {
-        name: st.name.trim(),
-        help: st.help.trim() || undefined,
-        params: st.params.map((p) => ({
-          name: p.name,
-          kind: p.kind.trim() || 'data',
-          ...(p.help ? { help: p.help } : {}),
-        })),
-        body: st.body,
-        gives: st.gives.trim() || undefined,
-      };
+      const inputs = Object.fromEntries(
+        st.params.map((p) => [
+          p.name.trim(),
+          { kind: p.kind.trim() || 'data', ...(p.help ? { help: p.help } : {}) },
+        ]),
+      );
+      const names = Object.keys(inputs);
       try {
-        const [r] = await call('blocks.write', { definition });
+        const [r] = await call('defs.add', {
+          at: 'project',
+          kind: 'template function',
+          key: st.name.trim(),
+          value: {
+            ...(st.help.trim() ? { about: st.help.trim() } : {}),
+            ...(names.length ? { inputs } : {}),
+            ...(st.gives.trim() ? { gives: st.gives.trim() } : {}),
+          },
+          code: {
+            run: `(${names.length ? `{ ${names.join(', ')} }` : ''}) => {\n${st.body
+              .trim()
+              .split('\n')
+              .map((l) => `    ${l}`.trimEnd())
+              .join('\n')}\n  }`,
+          },
+        });
         dlg.close('saved');
         status(`Saved ${r.file}; it is now in the + picker`);
       } catch (e) {
@@ -2789,6 +2801,9 @@
   // type that builds on this one: a greyed full copy, alias-like until something is changed. A
   // plural nobody wrote down and the dictionary does not know is greyed and marked unsure.
   const capName = (n) => String(n).replace(/\b\w/g, (x) => x.toUpperCase());
+  /** Change these parts of an element type of the project's; the others stay. */
+  const writeType = (name, value) =>
+    call('defs.add', { at: 'project', kind: 'element type', key: name, value, keep: true });
   async function openType(name) {
     let d;
     try {
@@ -2812,9 +2827,7 @@
     const setVariants = async (variants, said) => {
       try {
         const name = fam.written ?? d.name;
-        await call('categories.set', { name, variants, plural: d.plurals?.[0] });
-        // A rewritten definition keeps a plural that was confirmed.
-        if (fam.formsConfirmed) await call('types.confirm', { name, plural: d.plurals?.[0] });
+        await writeType(name, { variants });
         status(said);
         await loadFamily();
         listCategories();
@@ -2842,7 +2855,10 @@
                   );
                   if (!fix) return;
                   try {
-                    await call('types.confirm', { name: fam.written ?? d.name, plural: fix.toLowerCase() });
+                    await writeType(fam.written ?? d.name, {
+                      plural: fix.toLowerCase(),
+                      formsConfirmed: true,
+                    });
                     await loadFamily();
                     openType(d.name);
                   } catch (e) {
@@ -2907,7 +2923,12 @@
             );
             if (!n?.trim()) return;
             try {
-              await call('categories.set', { name: n.trim(), usual: d.name });
+              await call('defs.add', {
+                at: 'project',
+                kind: 'element type',
+                key: n.trim(),
+                value: { usual: d.name },
+              });
               status(`${n.trim()} builds on ${capName(d.name)}: everything is inherited until you change it`);
               await loadFamily();
               listCategories();
@@ -2930,7 +2951,7 @@
       async (q, where) => {
         if (!q) return;
         try {
-          await call('categories.set', { name: c.name, query: q, where });
+          await writeType(c.name, { query: q, where });
           status(`Saved the category ${c.name} (${where === 'anywhere' ? 'anywhere' : 'here only'})`);
           listCategories();
         } catch (e) {

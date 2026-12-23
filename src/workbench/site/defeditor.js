@@ -1,7 +1,8 @@
-/* The single-definition editor: an element type opens as one Blockly block, its variants nested inside
-   and collapsed to one line each. A variant opens as its own editor, its parent named in the header
+/* The one editor of definitions, whatever their kind: each opens as its root block, with a block per part
+   as the kind says it. An element type has its variants nested inside, collapsed to one line each; a
+   variant opens as its own editor, its parent named in the header
    with a link back. A variant may use another definition's find rule (a reference, e.g. Dropdown using
-   "dropdown/searchable"); "Open" on that variant goes to it. Saving writes through categories.set,
+   "dropdown/searchable"); "Open" on that variant goes to it. Saving writes through defs.add,
    which checks every type with its references followed (no loop, nothing missing) and takes the change
    back if the check fails. Each definition opened is a tab of the main area; its unsaved block edits
    stay with its tab while another one shows. */
@@ -26,9 +27,13 @@
 
   const nameOf = (v, k) => v.name ?? v.usual ?? v.ref ?? `variant ${k + 1}`;
   const PARTS = () => window.pbBlocks.TYPE_PARTS;
-  /** The parts a holder block takes: a value type's, or an element type's (and its variants'). */
+  /** The parts a holder block takes: a value type's, an element type's (and its variants'), or those its kind says. */
   const tableOf = (holder) =>
-    holder?.type === 'pb_valuetypedef' ? window.pbBlocks.VALUE_PARTS : window.pbBlocks.TYPE_PARTS;
+    holder?.type === 'pb_valuetypedef'
+      ? window.pbBlocks.VALUE_PARTS
+      : holder?.type === 'pb_defentry'
+        ? (window.pbBlocks.ENTRY_PARTS[at.entry.kind] ?? [])
+        : window.pbBlocks.TYPE_PARTS;
   const META = () => window.pbBlocks.DEF_META;
   /** Variants as a list, a map's keys becoming their names (a definition may write either). */
   const variantList = (vs) =>
@@ -81,7 +86,6 @@
           if (memberOf(p, m).read) out.add(memberOf(p, m).read);
     }
     for (const v of variantList(def.variants)) queriesIn(v, out);
-    for (const v of variantList(def.parked)) queriesIn(v, out);
     return out;
   }
   async function prefetch(def) {
@@ -147,8 +151,15 @@
       if (p.kind === 'csv') b.setFieldValue([].concat(value ?? []).join(', '), 'V');
       if (p.kind === 'number' || p.kind === 'map-number')
         b.setFieldValue(Number(value ?? (p.key === 'relations.near' ? 300 : 0)), 'V');
-      if ((p.kind === 'choice' || p.kind === 'map-choice') && value !== undefined)
+      if (p.kind === 'figure') b.setFieldValue(Number(value ?? 0), 'V');
+      if (['choice', 'map-choice', 'yesno'].includes(p.kind) && value !== undefined)
         b.setFieldValue(String(value), 'V');
+      if (p.kind === 'say') {
+        const text = window.pbBlocks.writtenPart(value);
+        b.setFieldValue(text, 'V');
+        // One that is not changed is written back as it was.
+        if (value !== undefined) b.data = JSON.stringify({ text, value });
+      }
       if (KEYED.has(p.kind) && k !== undefined) b.setFieldValue(String(k), 'K');
     } catch {}
     b.initSvg();
@@ -168,7 +179,7 @@
       // What a file says of it that has no field stays as it is.
       if (Object.keys(kept).length) b.data = JSON.stringify({ ...JSON.parse(b.data ?? '{}'), kept });
     }
-    if (p.kind === 'verb') wayLines(b, fresh ? 'click it' : value);
+    if (p.kind === 'verb' || p.kind === 'steps') wayLines(b, fresh ? 'click it' : value);
     return b;
   }
   /** The top keys a holder's parts draw (everything else is kept as it is, shown read only). */
@@ -176,6 +187,17 @@
     const keys = new Set(META());
     for (const p of PARTS()) if (p.on === 'both' || p.on === on) keys.add(p.key.split('.')[0]);
     return keys;
+  }
+  /** A part as its blocks: one, or one for each entry of a list or a map. */
+  function drawPart(p, v, put) {
+    if (v === undefined || v === null || v === false || v === '') return;
+    if (p.kind === 'list') for (const x of [].concat(v)) put(newPart(p, { value: x }));
+    else if (KEYED.has(p.kind)) for (const [k, x] of Object.entries(v)) put(newPart(p, { k, value: x }));
+    else if (p.kind === 'fixed') {
+      if (v === p.value) put(newPart(p));
+    } else if (p.kind === 'flag') {
+      if (v === true) put(newPart(p));
+    } else put(newPart(p, { value: v }));
   }
   /** Draw a type's or a variant's parts under it, in the order of the parts list. */
   function drawParts(holder, def, on) {
@@ -187,15 +209,7 @@
     };
     for (const p of PARTS()) {
       if (p.on !== 'both' && p.on !== on) continue;
-      const v = getPath(def, p.key);
-      if (v === undefined || v === null || v === false || v === '') continue;
-      if (p.kind === 'list') for (const x of [].concat(v)) put(newPart(p, { value: x }));
-      else if (KEYED.has(p.kind)) for (const [k, x] of Object.entries(v)) put(newPart(p, { k, value: x }));
-      else if (p.kind === 'fixed') {
-        if (v === p.value) put(newPart(p));
-      } else if (p.kind === 'flag') {
-        if (v === true) put(newPart(p));
-      } else put(newPart(p, { value: v }));
+      drawPart(p, getPath(def, p.key), put);
     }
     const drawn = drawnKeys(on);
     for (const [k, v] of Object.entries(def)) {
@@ -457,6 +471,7 @@
               at = rec.at;
               window.Blockly.serialization.workspaces.load(rec.held, ws);
               window.pbBlocks.refreshParked?.(ws);
+              if (at?.inherited) drawInherited();
             } else await rec.draw();
             rec.fresh = false;
             rec.at = at;
@@ -520,7 +535,11 @@
       name: type,
       ...(opts.profile ? { profile: opts.profile } : {}),
     });
-    const raw = d.definition ?? {};
+    // Its parts as its file says them; of one that is the profile's own, also what stands in the file beside it.
+    const raw = { ...d.definition };
+    const [own] = opts.readOnly
+      ? []
+      : await call('defs.show', { at: `${PROFILE(opts.profile)}/type/${type}` }).catch(() => []);
     // Its name as the person wrote it (the tree and the file), the catalog's key otherwise.
     const shownName = type.toLowerCase() === String(d.name).toLowerCase() ? type : d.name;
     await prefetch(raw);
@@ -531,8 +550,13 @@
       profile: opts.profile,
       readOnly: !!opts.readOnly,
       def: d,
+      // The name it is written under.
+      shown: shownName,
       raw,
+      parked: own?.own ? (own.parked ?? []) : [],
+      inherited: opts.inherited,
     };
+    for (const p of at.parked) await prefetch(p);
     let root;
     if (!at.path.length) {
       root = ws.newBlock('pb_typedef');
@@ -559,17 +583,20 @@
     }
     root.moveBy(16, 16);
     window.pbBlocks.setRoot(ws, root);
-    // Variants left loose are kept with the type (parked:), never used; they lie greyed beside it.
-    for (const [k, v] of variantList(raw.parked).entries()) variantBlock(v, k);
+    // What is parked in its file (variants, other parts) is never used; it lies greyed beside it.
+    for (const one of at.parked) {
+      const { variants, ...parts } = one;
+      for (const [k, v] of variantList(variants).entries()) variantBlock(v, k);
+      drawStack(parts);
+    }
+    besideOf(root, own?.outside);
     window.pbBlocks.placeLoose(ws);
     window.pbBlocks.refreshParked(ws);
     window.pbQueryParts.keepAll(ws);
     ws.options.readOnly = at.readOnly;
     ws.getFlyout?.()?.setVisible?.(true);
     $('#def-title').textContent = at.path.length ? `Variant ${at.path.at(-1)}` : `Element type ${shownName}`;
-    $('#def-where').textContent = at.readOnly
-      ? `read only (${d.source})`
-      : `editing in: ${at.profile ?? 'the project'}`;
+    whereFrom(`read only (${d.source})`);
     const parent = $('#def-parent');
     parent.hidden = !at.path.length;
     parent.textContent = at.path.length ? `▸ part of ${[d.name, ...at.path.slice(0, -1)].join(' / ')}` : '';
@@ -615,7 +642,7 @@
   /** The parts a type or a variant may still take: one of each, and as many as wanted of a list or map. */
   function partsFor(holder) {
     const on =
-      holder.type === 'pb_typedef' ? 'type' : holder.type === 'pb_valuetypedef' ? 'value' : 'variant';
+      { pb_typedef: 'type', pb_valuetypedef: 'value', pb_defentry: 'entry' }[holder.type] ?? 'variant';
     const have = new Set();
     for (let b = holder.getInputTargetBlock('PARTS'); b; b = b.getNextBlock()) have.add(b.type);
     return tableOf(holder).filter(
@@ -691,14 +718,7 @@
       list[k] = readVariant(top);
       host.variants = variantsOut(list, asMap);
     }
-    // Variant blocks left loose stay with the type, never used (parked:).
-    const parked = window.pbBlocks.looseOf(ws).flatMap((t) => {
-      const out = [];
-      for (let b = t; b; b = b.getNextBlock()) if (b.type === 'pb_variant') out.push(readVariant(b));
-      return out;
-    });
-    if (parked.length) def.parked = parked;
-    else delete def.parked;
+    delete def.parked;
     return ordered(def, raw);
   }
 
@@ -710,6 +730,8 @@
     const key = `def:valuetype:${name ?? `new ${Date.now()}`}${opts.profile ? `@${opts.profile}` : ''}`;
     return inTab(key, name ?? 'New value type', () => drawValueType(name, opts));
   }
+  /** A profile as a pointer names it. */
+  const PROFILE = (p) => (p && p !== 'the project' ? `project/${p}` : 'project');
   async function drawValueType(name, opts = {}) {
     const list = await call('valuetypes.list', opts.profile ? { profile: opts.profile } : {});
     const found = name ? list.find((x) => x.name === name) : undefined;
@@ -721,6 +743,11 @@
       ...(opts.newOf ? { of: opts.newOf } : {}),
     };
     const builtIn = d.from === 'PlayBlocks';
+    // As its file writes it: its code, and what no part of the editor draws.
+    const [own] =
+      found && !builtIn ? await call('defs.show', { at: `${PROFILE(opts.profile)}/value-type/${name}` }) : [];
+    const drawn = new Set(window.pbBlocks.VALUE_PARTS.map((p) => p.key.split('.')[0]));
+    const rest = Object.fromEntries(Object.entries(own?.parts ?? {}).filter(([k]) => !drawn.has(k)));
     fresh();
     at = {
       valueType: d.name || '(new)',
@@ -728,6 +755,9 @@
       profile: opts.profile,
       readOnly: builtIn || !!opts.readOnly,
       vt: d,
+      code: Object.keys(own?.code ?? {}).length ? own.code : undefined,
+      inherited: opts.inherited,
+      rest,
       raw: d,
       path: [],
     };
@@ -764,9 +794,7 @@
     // A value type has no query parts: the query blocks' flyout is put away.
     ws.getFlyout?.()?.setVisible?.(false);
     $('#def-title').textContent = found ? `Value type ${d.name}` : 'New value type';
-    $('#def-where').textContent = at.readOnly
-      ? 'read only (built in)'
-      : `editing in: ${opts.profile ?? 'the project'}`;
+    whereFrom('read only (built in)');
     $('#def-parent').hidden = true;
     $('#def-save').disabled = at.readOnly;
     $('#def-note').textContent = '';
@@ -777,7 +805,9 @@
             label: 'Make a variant of it',
             go: () => openValueType(null, { newOf: d.name, profile: opts.profile }),
           }
-        : null,
+        : at.readOnly
+          ? opts.own
+          : null,
     );
     window.pbReportGui?.();
     return state();
@@ -795,10 +825,13 @@
           return x === undefined || x === '' || (Array.isArray(x) && !x.length) ? [] : [[k, x]];
         }),
       );
-      await call('valuetypes.save', {
-        name,
-        ...parts,
-        ...(at.profile && at.profile !== 'the project' ? { profile: at.profile } : {}),
+      // What of it is code stays as its file has it.
+      await call('defs.add', {
+        at: PROFILE(at.profile),
+        kind: 'value type',
+        key: name,
+        value: { ...at.rest, ...parts },
+        ...(at.code ? { code: at.code } : {}),
       });
       $('#def-note').textContent = 'Saved: it does what every example says.';
       status(`Saved the value type ${name}`);
@@ -809,42 +842,206 @@
         current.changed = false;
         window.pbTabs.docChanged(current.key);
       }
-      await window.pbDefs?.draw();
+      await window.pbProfiles?.refresh();
     } catch (e) {
       $('#def-note').textContent = e.message;
       status(e.message, true);
     }
   }
 
-  /** Any other entry of the registry as its definition block: what it is, its example and its file, read only. */
+  // ---- a definition of any other kind in its tab ----
+  /**
+   * One entry of the registry: its parts as its file says them. A kind that is part of the program, or kept
+   * on the profile's block, says only what it is; `at` is the profile it is opened in, as a pointer.
+   */
   function openEntry(e) {
-    return inTab(`def:entry:${e.kind}/${e.key}@${e.profile ?? e.from ?? ''}`, `${e.kind} ${e.key}`, () =>
-      drawEntry(e),
-    );
+    return inTab(`def:entry:${e.kind}/${e.key}@${e.at}`, `${e.label} ${e.key}`, () => drawEntry(e));
   }
-  function drawEntry(e) {
-    at = { entry: e, type: null, path: [], readOnly: true };
+  async function drawEntry(e) {
+    const [d] = e.file
+      ? await call('defs.show', { at: `${e.at}/${e.kind.replaceAll(' ', '-')}/${e.key}` })
+      : [{ parts: { about: e.about, example: e.example } }];
     fresh();
-    const b = ws.newBlock('pb_defentry');
-    b.setFieldValue(e.kind, 'KIND');
-    b.setFieldValue(e.key, 'KEY');
-    b.setFieldValue(e.about || '(no explanation)', 'ABOUT');
-    b.setFieldValue(e.file ? `${e.file} (${e.from})` : e.from, 'WHERE');
-    b.setFieldValue(e.mark, 'MARK');
-    b.initSvg();
-    b.render();
-    b.moveBy(16, 16);
-    window.pbBlocks.setRoot(ws, b);
-    ws.options.readOnly = true;
+    at = {
+      entry: e,
+      type: null,
+      path: [],
+      profile: e.profile,
+      readOnly: e.readOnly || !e.file,
+      inherited: e.inherited,
+      parts: d.parts ?? {},
+      parked: d.parked ?? [],
+    };
+    const root = ws.newBlock('pb_defentry');
+    root.setFieldValue(e.label, 'KIND');
+    root.setFieldValue(e.key, 'KEY');
+    const { copied } = at.parts;
+    root.setFieldValue(copied ? `  copied from ${copied.from}, PlayBlocks ${copied.version}` : '', 'META');
+    root.initSvg();
+    root.render();
+    root.moveBy(16, 16);
+    window.pbBlocks.setRoot(ws, root);
+    drawStack(at.parts, d.code, '', root.getInput('PARTS').connection);
+    for (const [k, one] of at.parked.entries()) drawStack(one, d.code, `parked.${k}.`);
+    besideOf(root, d.outside);
+    window.pbBlocks.placeLoose(ws);
+    window.pbBlocks.refreshParked(ws);
+    ws.options.readOnly = at.readOnly;
     ws.getFlyout?.()?.setVisible?.(false);
-    $('#def-title').textContent = `${e.kind} ${e.key}`;
-    $('#def-where').textContent = `read only here: change it in ${e.file || e.from}`;
-    ownButton(null);
+    $('#def-title').textContent = `${e.label} ${e.key}`;
+    whereFrom(e.file ? `read only (${e.from})` : `read only: ${e.where}`);
+    ownButton(at.readOnly ? e.own : null);
     $('#def-parent').hidden = true;
-    $('#def-save').disabled = true;
-    $('#def-note').textContent = '';
+    $('#def-save').disabled = at.readOnly;
+    $('#def-note').textContent = d.refused ?? '';
+    if (d.refused) status(d.refused, true);
     window.pbReportGui?.();
     return state();
+  }
+  /**
+   * Parts as a stack of blocks: into a slot, or loose beside the root (parked). Code stands apart from the
+   * parts, each piece by its path (`prefix` is where these parts are in it).
+   */
+  function drawStack(parts, code = {}, prefix = '', slot = undefined) {
+    let last = null;
+    const put = (b) => {
+      const to = last ? last.nextConnection : slot;
+      to?.connect(b.previousConnection);
+      last = b;
+    };
+    const mine = Object.entries(code)
+      .filter(([path]) => path.startsWith(prefix) && (prefix || !path.startsWith('parked.')))
+      .map(([path, text]) => [path.slice(prefix.length), text]);
+    const table = tableOf(window.pbBlocks.rootOf(ws));
+    for (const p of table) {
+      const whole = mine.find(([path]) => path === p.key);
+      const value = whole ? whole[1] : parts[p.key];
+      if (META().includes(p.key) || value === undefined) continue;
+      if (p.on !== 'entry') drawPart(p, value, put);
+      else put(newPart(p, { value }));
+    }
+    for (const [path, text] of mine) {
+      if (!path.includes('.')) continue;
+      const b = ws.newBlock('pb_codeat');
+      b.setFieldValue(path, 'K');
+      b.setFieldValue(text, 'V');
+      b.initSvg();
+      b.render();
+      put(b);
+    }
+  }
+  /** What the blocks of a stack say: the parts, and the code among them by its path. */
+  function readStack(first, was, prefix = '') {
+    const parts = {};
+    const code = {};
+    for (const k of META()) if (was?.[k] !== undefined) parts[k] = was[k];
+    const table = tableOf(window.pbBlocks.rootOf(ws));
+    for (let b = first; b; b = b.getNextBlock()) {
+      const v = String(b.getFieldValue('V') ?? '');
+      if (b.type === 'pb_codeat') {
+        code[prefix + b.getFieldValue('K')] = v;
+        continue;
+      }
+      const p = table.find((x) => x.block === b.type);
+      if (!p) continue;
+      const d = b.data ? JSON.parse(b.data) : {};
+      if (p.kind === 'steps') {
+        const lines = linesOf(b);
+        if (lines) parts[p.key] = lines;
+      } else if (p.kind === 'say' && isCodePart(p, v)) {
+        if (v.trim()) code[prefix + p.key] = v;
+      } else if (p.kind === 'say' && d.text === v && 'value' in d) parts[p.key] = d.value;
+      else if (v !== '')
+        parts[p.key] =
+          p.kind === 'figure'
+            ? Number(v)
+            : p.kind === 'yesno'
+              ? v === 'true'
+              : window.pbBlocks.partValue(p.said, v);
+    }
+    return { parts, code };
+  }
+  /** A part that may be code and is not written as a map or a list (a meaning may be `{ like: 'equals' }`). */
+  const isCodePart = (p, text) => p.as === 'code' && !/^\s*[[{]/.test(text);
+  function linesOf(part) {
+    const lines = [];
+    for (let l = part.getInputTargetBlock('LINES'); l; l = l.getNextBlock())
+      if (String(l.getFieldValue('S')).trim()) lines.push(String(l.getFieldValue('S')).trim());
+    return lines.join('\n');
+  }
+  async function saveEntry() {
+    const e = at.entry;
+    try {
+      const top = window.pbBlocks.rootOf(ws);
+      const { parts, code } = readStack(top.getInputTargetBlock('PARTS'), at.parts);
+      const parked = [];
+      for (const t of window.pbBlocks.looseOf(ws)) {
+        const one = readStack(t, undefined, `parked.${parked.length}.`);
+        // A stack with nothing filled in is not kept.
+        if (!Object.keys({ ...one.parts, ...one.code }).length) continue;
+        parked.push(one.parts);
+        Object.assign(code, one.code);
+      }
+      await call('defs.add', {
+        at: e.at,
+        kind: e.kind,
+        key: e.key,
+        value: ordered(parts, at.parts),
+        ...(Object.keys(code).length ? { code } : {}),
+        parked,
+      });
+      at.parts = parts;
+      saved(`Saved ${e.key}${e.profile ? ` in ${e.profile}` : ''}`);
+      await window.pbProfiles?.refresh();
+    } catch (err) {
+      // It is refused: the file is as it was; the blocks keep the edit to fix.
+      $('#def-note').textContent = err.message;
+      status(err.message, true);
+    }
+  }
+  function saved(said) {
+    $('#def-note').textContent = 'Saved: the whole profile was tried with it.';
+    status(said);
+    if (!current) return;
+    current.changed = false;
+    window.pbTabs.docChanged(current.key);
+  }
+
+  // ---- what stands beside a definition, and where it comes from ----
+  /** The loose stacks of a type, as they are kept in its file: variants, and other parts. */
+  function looseParts() {
+    return window.pbBlocks.looseOf(ws).map((t) => {
+      if (t.type !== 'pb_variant') return readParts({ getInputTargetBlock: () => t, type: 'pb_typedef' }, {});
+      const variants = [];
+      for (let b = t; b; b = b.getNextBlock()) if (b.type === 'pb_variant') variants.push(readVariant(b));
+      return { variants };
+    });
+  }
+  /** What stands in the file outside the shape, read only at the foot of the root block. */
+  function besideOf(root, outside) {
+    if (!outside?.length) return;
+    let last = root.appendStatementInput('BESIDE').setCheck('pb_beside').connection;
+    for (const x of outside) {
+      const b = ws.newBlock('pb_beside');
+      b.loadExtraState({ text: x.text });
+      b.setFieldValue(`line ${x.line}`, 'LINE');
+      b.initSvg();
+      b.render();
+      last.connect(b.previousConnection);
+      last = b.nextConnection;
+    }
+  }
+  /** The line under the title: the profile it is edited in, or whose it is; one from above has a look of its own. */
+  function whereFrom(readOnly) {
+    $('#def-where').textContent = !at.readOnly
+      ? `editing in: ${at.profile ?? 'the project'}`
+      : at.inherited
+        ? `inherited from ${at.inherited}: read only here`
+        : readOnly;
+    if (at.inherited) drawInherited();
+  }
+  function drawInherited() {
+    for (const b of ws.getAllBlocks(false)) b.setColour(window.pbRole('inherited'));
   }
 
   /**
@@ -903,19 +1100,24 @@
   /** Open a line of a collection: a kind as its own collection, an entry as its definition. */
   async function openNode(x) {
     if (x.kind === 'group') return openCollection(x, { profile: at?.collection?.name });
-    return window.pbDefs?.openEntry(x);
+    return window.pbProfiles?.openEntry(x);
   }
 
   async function save() {
     if (!at || at.readOnly) return;
     if (at.valueType) return saveValueType();
+    if (at.entry) return saveEntry();
     const d = at.def;
     try {
-      await call('categories.set', {
-        name: d.name,
-        definition: definition(),
-        ...(at.profile && at.profile !== 'the project' ? { profile: at.profile } : {}),
+      const parked = looseParts();
+      await call('defs.add', {
+        at: PROFILE(at.profile),
+        kind: 'element type',
+        key: at.shown,
+        value: definition(),
+        parked,
       });
+      at.parked = parked;
       $('#def-note').textContent = 'Saved: every type still resolves, every verb line reads.';
       status(`Saved ${d.name}${at.profile ? ` in ${at.profile}` : ''}`);
       if (current) {
@@ -924,7 +1126,7 @@
       }
       // What was saved is what is stored now: untouched parts compare against it next time.
       at.raw = definition();
-      await window.pbDefs?.draw();
+      await window.pbProfiles?.refresh();
     } catch (e) {
       // The check refused it: the file is as it was; the blocks keep the edit to fix.
       $('#def-note').textContent = e.message;
@@ -956,11 +1158,22 @@
     if (!at) return null;
     const root = window.pbBlocks.rootOf(ws)?.toString() ?? null;
     if (at.collection) return { collection: at.collection.pointer, entries: at.count, readOnly: true, root };
-    if (at.entry) return { entry: at.entry.key, kind: at.entry.kind, readOnly: true, root };
     const top = window.pbBlocks.rootOf(ws);
     const parts = [];
     for (let b = top?.getInputTargetBlock('PARTS'); b; b = b.getNextBlock())
-      parts.push(b.type.replace(/^p[dv]_/, ''));
+      parts.push(tableOf(top).find((p) => p.block === b.type)?.id ?? b.type.replace(/^p[bdv]_/, ''));
+    const parked = window.pbBlocks.looseOf(ws).length;
+    if (at.entry)
+      return {
+        entry: at.entry.key,
+        kind: at.entry.kind,
+        profile: at.profile ?? null,
+        readOnly: at.readOnly,
+        ...(at.inherited ? { inherited: at.inherited } : {}),
+        root,
+        parts,
+        parked,
+      };
     if (at.valueType)
       return { valueType: at.valueType, profile: at.profile ?? null, readOnly: at.readOnly, root, parts };
     return {
@@ -968,9 +1181,10 @@
       path: at.path,
       profile: at.profile ?? null,
       readOnly: at.readOnly,
+      ...(at.inherited ? { inherited: at.inherited } : {}),
       root,
       parts,
-      parked: window.pbBlocks.looseOf(ws).length,
+      parked,
     };
   }
   window.pbDefEditor = {

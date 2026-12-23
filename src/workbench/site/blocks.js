@@ -873,7 +873,7 @@ window.pbBlocks = (() => {
   let MEMBER_PARTS = [];
   const memberPartsOf = (p) =>
     MEMBER_PARTS.filter((m) => !m.kept && (!m.of || (m.of === 'thing') !== (p.on === 'value')));
-  /** Keys a definition keeps that no part draws: bookkeeping, shown in the editor's header (TYPE_META). */
+  /** Keys a definition keeps that no part draws: bookkeeping, shown in the editor's header (UNDRAWN). */
   let DEF_META = [];
   /**
    * A list of words picked from a list the program gives (the tag library in force): a click opens a
@@ -943,13 +943,91 @@ window.pbBlocks = (() => {
       setTimeout(() => document.addEventListener('pointerdown', close, true));
     }
   }
+  /**
+   * A text as long as it is: the block shows its first line, and what does not go on one line is edited
+   * in a box under it. Lists and maps are written as JSON there, code as it is.
+   */
+  class LongField extends B.FieldTextInput {
+    constructor(as) {
+      super('');
+      this.as_ = as;
+      this.maxDisplayLength = 70;
+      this.setSpellcheck(false);
+    }
+    getText_() {
+      const [first, ...more] = String(this.getValue() ?? '').split('\n');
+      return more.length ? `${first} …` : first;
+    }
+    showEditor_(e, quiet) {
+      const now = String(this.getValue() ?? '');
+      if (this.as_ === 'text' && !now.includes('\n')) return super.showEditor_(e, quiet);
+      const box = document.createElement('div');
+      box.className = 'pb-longedit';
+      const text = document.createElement('textarea');
+      text.spellcheck = this.as_ === 'text';
+      text.setAttribute('aria-label', this.getSourceBlock()?.tooltip ?? '');
+      const pretty = (t) => {
+        try {
+          return JSON.stringify(JSON.parse(t), null, 2);
+        } catch {
+          return t;
+        }
+      };
+      const shown = this.as_ === 'json' ? pretty(now) : now;
+      text.value = shown;
+      text.rows = Math.min(20, Math.max(3, shown.split('\n').length + 1));
+      box.append(text);
+      const r = this.getSvgRoot()?.getBoundingClientRect();
+      box.style.left = `${Math.round(r?.left ?? 0)}px`;
+      box.style.top = `${Math.round((r?.bottom ?? 0) + 4)}px`;
+      document.body.append(box);
+      text.focus();
+      const close = (keep) => {
+        document.removeEventListener('pointerdown', away, true);
+        box.remove();
+        if (keep && text.value !== shown)
+          this.setValue(this.as_ === 'json' ? flat(text.value) : text.value.trim());
+      };
+      const flat = (t) => {
+        try {
+          return JSON.stringify(JSON.parse(t));
+        } catch {
+          return t.trim();
+        }
+      };
+      const away = (x) => box.contains(x.target) || close(true);
+      box.addEventListener('keydown', (x) => {
+        if (x.key === 'Escape') close(false);
+        else if (x.key === 'Enter' && (x.ctrlKey || x.metaKey)) close(true);
+        else return;
+        x.stopPropagation();
+      });
+      setTimeout(() => document.addEventListener('pointerdown', away, true));
+    }
+  }
+  /** A part's value as the editor and the profile panel show it: a text as it is, anything else as JSON. */
+  const writtenPart = (v) => (v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v));
+  /** A part's value as typed: text as it is, a number, yes or no, a list or a map as JSON (a list also as a, b, c). */
+  function partValue(p, typed) {
+    // One that may be a map or a list instead is that where it is written as one.
+    if (p.or && /^[[{]/.test(typed.trim())) return JSON.parse(typed);
+    if (p.kind === 'text' || p.kind === 'choice') return typed;
+    if (p.kind === 'flag') return typed === 'true';
+    try {
+      return JSON.parse(typed);
+    } catch {
+      if (p.kind === 'list') return typed.split(',').map((x) => x.trim());
+      if (p.kind === 'any') return typed;
+      throw new Error(`${p.label}: ${p.about} (written as JSON)`);
+    }
+  }
   const partBlock = (p) => ({
     init() {
       this.setPreviousStatement(true, 'pb_part');
       this.setNextStatement(true, 'pb_part');
       this.setColour(role('definition-part'));
       this.setInputsInline(true);
-      this.setTooltip(`${p.label}${p.after ? ` … ${p.after}` : ''} (${p.key})`);
+      this.setTooltip(p.about ?? `${p.label}${p.after ? ` … ${p.after}` : ''} (${p.key})`);
       const row = this.appendDummyInput('ROW').appendField(p.label);
       switch (p.kind) {
         case 'text':
@@ -989,6 +1067,22 @@ window.pbBlocks = (() => {
         case 'verb':
           row.appendField(new B.FieldTextInput('click'), 'K').appendField('it:');
           break;
+        // A part of a kind that has no table of its own, as the kind says it.
+        case 'say':
+          row.appendField(new LongField(p.as), 'V');
+          break;
+        case 'figure':
+          row.appendField(new B.FieldNumber(0), 'V');
+          break;
+        case 'yesno':
+          row.appendField(
+            new B.FieldDropdown([
+              ['yes', 'true'],
+              ['no', 'false'],
+            ]),
+            'V',
+          );
+          break;
       }
       // A member: its name, then a field for each thing said of it (how it is read, as query blocks).
       if (p.kind === 'map-member') {
@@ -1008,12 +1102,12 @@ window.pbBlocks = (() => {
           .appendField(p.kind === 'map-query' ? p.after : '');
       if (p.kind === 'number' || p.kind === 'text' || p.kind === 'csv')
         if (p.after && p.kind !== 'map-choice') row.appendField(p.after);
-      if (p.kind === 'verb') {
+      if (p.kind === 'verb' || p.kind === 'steps') {
         this.setInputsInline(false);
         this.appendStatementInput('LINES').setCheck('pb_wayline');
       }
     },
-    ...(p.kind === 'verb'
+    ...(p.kind === 'verb' || p.kind === 'steps'
       ? {
           customContextMenu(options) {
             if (this.workspace.options.readOnly) return;
@@ -1026,19 +1120,41 @@ window.pbBlocks = (() => {
         }
       : {}),
   });
+  /**
+   * The parts of every other kind, from what the kind says of itself: a block for each, a list, a map and
+   * any value as JSON, code as its text.
+   */
+  let ENTRY_PARTS = {};
+  const AS = { number: 'figure', choice: 'choice', flag: 'yesno' };
+  const entryPart = (k) => (p) => ({
+    id: p.key,
+    key: p.key,
+    label: p.label,
+    menu: `${p.label}: ${p.about}`,
+    about: p.about,
+    on: 'entry',
+    said: p,
+    values: p.values,
+    kind: p.steps ? 'steps' : (AS[p.kind] ?? 'say'),
+    as: p.kind === 'code' ? 'code' : p.kind === 'text' && !p.or ? 'text' : 'json',
+    block: `pk_${k.id}_${p.key}`.replace(/\W+/g, '_'),
+  });
   /** The part blocks, made from the program's tables when the schema arrives (or again when it changes). */
   function registerParts(sc) {
     TYPE_PARTS = (sc.typeParts ?? []).map((p) => ({ ...p, block: `pd_${p.id}` }));
     VALUE_PARTS = (sc.valueParts ?? []).map((p) => ({ ...p, block: `pv_${p.id}` }));
     MEMBER_PARTS = sc.memberParts ?? [];
     DEF_META = sc.typeMeta ?? [];
-    for (const p of [...TYPE_PARTS, ...VALUE_PARTS]) B.Blocks[p.block] = partBlock(p);
+    ENTRY_PARTS = Object.fromEntries((sc.kinds ?? []).map((k) => [k.id, (k.parts ?? []).map(entryPart(k))]));
+    for (const p of [...TYPE_PARTS, ...VALUE_PARTS, ...Object.values(ENTRY_PARTS).flat()])
+      B.Blocks[p.block] = partBlock(p);
     Object.assign(window.pbBlocks, {
       TYPE_PARTS,
       VALUE_PARTS,
+      ENTRY_PARTS,
       memberPartsOf,
       DEF_META,
-      VALUE_CODE_PARTS: sc.valueCodeParts ?? {},
+      VALUE_CODE_PARTS: Object.fromEntries((sc.valueCodeParts ?? []).map((p) => [p.key, p.label])),
     });
   }
   B.Blocks.pb_valuetypedef = {
@@ -1118,20 +1234,63 @@ window.pbBlocks = (() => {
       callback: () => window.pbDefEditor.addVariant(block),
     });
   }
-  // One entry of the registry of definitions, as the profile editor opens it: read only, its
-  // file is where it changes.
+  // A definition of any other kind: its kind and name, where it comes from, and its parts, each a block of
+  // its own as the kind says it. What stands in its file beside it is shown, and read by nothing.
   B.Blocks.pb_defentry = {
     init() {
       this.setColour(role('definition-entry'));
-      this.setTooltip('A definition: what it is and where it is defined. It changes in its file.');
+      this.setTooltip('A definition: its parts (right-click › Add a part…). Saved whole, and tried first.');
       this.appendDummyInput('T')
         .appendField(new B.FieldLabel(''), 'KIND')
-        .appendField(new B.FieldLabel(''), 'KEY');
-      this.appendDummyInput('A').appendField('is').appendField(new B.FieldLabel(''), 'ABOUT');
-      this.appendDummyInput('W').appendField('defined in').appendField(new B.FieldLabel(''), 'WHERE');
-      this.appendDummyInput('M').appendField(new B.FieldLabel(''), 'MARK');
+        .appendField(new B.FieldLabel(''), 'KEY')
+        .appendField(new B.FieldLabel('', 'pb-readonly'), 'META');
+      this.appendStatementInput('PARTS').setCheck('pb_part');
       this.setDeletable(false);
       this.setMovable(false);
+    },
+    customContextMenu(options) {
+      if (this.workspace.options.readOnly || !window.pbDefEditor?.addPart) return;
+      options.push({ text: 'Add a part…', enabled: true, callback: () => window.pbDefEditor.addPart(this) });
+    },
+  };
+  // Code in a part that is a map or a list, by its path in it.
+  B.Blocks.pb_codeat = {
+    init() {
+      this.setPreviousStatement(true, 'pb_part');
+      this.setNextStatement(true, 'pb_part');
+      this.setColour(role('definition-part'));
+      this.appendDummyInput()
+        .appendField('code of')
+        .appendField(new B.FieldLabel(''), 'K')
+        .appendField(new LongField('code'), 'V');
+      this.setTooltip('A part that is code, by its place in the definition. A test run alone imports it.');
+    },
+  };
+  // What stands in a definition's file outside its shape: kept there, read by nothing, never changed here.
+  B.Blocks.pb_beside = {
+    init() {
+      this.setPreviousStatement(true, 'pb_beside');
+      this.setNextStatement(true, 'pb_beside');
+      this.setColour(role('code'));
+      this.appendDummyInput()
+        .appendField('beside it in its file, read by nothing:')
+        .appendField(new B.FieldLabel('', 'pb-readonly'), 'LINE');
+      this.setTooltip('Code that is no part of the definition. No tool reads it; it is changed in the file.');
+      this.setDeletable(false);
+      this.setMovable(false);
+      this.setEditable(false);
+    },
+    /** Its text, a line to a row. */
+    say(text) {
+      for (const line of text.split('\n').slice(0, 30))
+        this.appendDummyInput().appendField(new B.FieldLabel(line || ' ', 'pb-code-line'));
+    },
+    saveExtraState() {
+      return { text: this.text_ };
+    },
+    loadExtraState(x) {
+      this.text_ = x.text;
+      this.say(x.text ?? '');
     },
   };
   B.Blocks.pb_variant = {
@@ -2578,8 +2737,11 @@ window.pbBlocks = (() => {
     QUERY_TOOLBOX,
     TYPE_PARTS,
     VALUE_PARTS,
+    ENTRY_PARTS,
     DEF_META,
     registerParts,
+    partValue,
+    writtenPart,
     queryToBlocks,
     blocksToQuery,
     formatQuery,

@@ -78,15 +78,23 @@ export function grouping(n: Node): string {
 
 const rank = (c: Cost) => COSTS.indexOf(c);
 
-const selectors = new Map<string, string | (() => string)>();
+/** The selectors a small flow gives (`selector`), and the threshold of the pictures in each. */
+const flows = new Map<string, () => string>();
+const flowThresholds = new Map<string, number>();
+/** The named selectors the profiles in force define; one of these is over a flow of its name. */
+let defined = new Map<string, { query: string; threshold?: number }>();
+
+/** Every name a query may write after `@`. */
+const selectorNames = (): string[] => [...new Set([...flows.keys(), ...defined.keys()])];
 
 /**
- * A named selector's query at this moment: a fixed query, or a small flow that returns one, free to
+ * A named selector's query at this moment: a definition's, or what its small flow returns, free to
  * choose by app, browser or environment. Not cached: it runs each time it is used.
  */
 function selectorBody(name: string): string | undefined {
-  const s = selectors.get(name);
-  if (typeof s !== 'function') return s;
+  const own = defined.get(name);
+  const s = flows.get(name);
+  if (own || !s) return own?.query;
   const q = s();
   if (typeof q !== 'string' || !q.trim())
     throw new PbError('E_INPUT', `the selector flow "${name}" gave no query`, {
@@ -95,31 +103,20 @@ function selectorBody(name: string): string | undefined {
     });
   return q;
 }
-const selectorThresholds = new Map<string, number>();
-let projectThreshold: number | undefined;
-
-/** The project-wide image threshold (0..1); a query or a named selector can set its own. */
-export function setImageThreshold(t: number | undefined): void {
-  if (t !== undefined && !(t > 0 && t <= 1))
-    throw new PbError('E_INPUT', 'an image threshold is between 0 and 1');
-  projectThreshold = t;
-}
+/** What a named selector may be called, as a query writes it after `@`. */
+export const SELECTOR_NAME = /^[\w.-]+$/;
 
 /** The threshold an image operand uses when the query gives none. */
 export function imageThreshold(fromSelector?: number): number {
-  return fromSelector ?? projectThreshold ?? 0.9;
+  return fromSelector ?? 0.9;
 }
 
 /**
- * Register a named selector, used in queries as @Name (dots allowed: @checkout.saveIcon).
- * A threshold applies to image operands inside it that do not give their own.
+ * The named selectors in force, used in queries as @name (dots allowed: @checkout.saveIcon), replacing
+ * the ones before. A threshold applies to image operands inside one that do not give their own.
  */
-export function registerSelector(name: string, query: string, opts: { threshold?: number } = {}): void {
-  if (!/^[\w.-]+$/.test(name))
-    throw new PbError('E_INPUT', `selector names use letters, digits, ., _ and -: ${name}`);
-  parseQuery(query); // fail early on bad syntax
-  selectors.set(name, query);
-  if (opts.threshold !== undefined) selectorThresholds.set(name, opts.threshold);
+export function setNamedSelectors(of: Record<string, { query: string; threshold?: number }>): void {
+  defined = new Map(Object.entries(of));
 }
 
 export function namedSelectors(): Record<string, string> {
@@ -131,7 +128,7 @@ export function namedSelectors(): Record<string, string> {
       return '';
     }
   };
-  return Object.fromEntries([...selectors.keys()].map((k) => [k, body(k)]));
+  return Object.fromEntries(selectorNames().map((k) => [k, body(k)]));
 }
 
 /**
@@ -139,10 +136,10 @@ export function namedSelectors(): Record<string, string> {
  * "Shop" ? 'role=button[name="Save"]' : 'image=icons/save.png@0.8'). Used as @checkout.saveIcon.
  */
 export function selector(name: string, fn: () => string, opts: { threshold?: number } = {}): () => string {
-  if (!/^[\w.-]+$/.test(name))
+  if (!SELECTOR_NAME.test(name))
     throw new PbError('E_INPUT', `selector names use letters, digits, ., _ and -: ${name}`);
-  selectors.set(name, fn);
-  if (opts.threshold !== undefined) selectorThresholds.set(name, opts.threshold);
+  flows.set(name, fn);
+  if (opts.threshold !== undefined) flowThresholds.set(name, opts.threshold);
   return fn;
 }
 
@@ -181,12 +178,13 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
           const body = selectorBody(named[1]);
           if (!body)
             throw new PbError('E_INPUT', `unknown named selector @${named[1]}`, {
-              candidates: [...selectors.keys()].map((k) => `@${k}`),
+              candidates: selectorNames().map((k) => `@${k}`),
             });
           if (stack.includes(named[1]))
             throw new PbError('E_INPUT', `named selector cycle: @${[...stack, named[1]].join(' -> @')}`);
           stack.push(named[1]);
-          const t = selectorThresholds.get(named[1]);
+          const own = defined.get(named[1]);
+          const t = own ? own.threshold : flowThresholds.get(named[1]);
           if (t !== undefined) thresholds.push(t);
           out = run(parseQuery(body), scope, underOr);
           if (t !== undefined) thresholds.pop();

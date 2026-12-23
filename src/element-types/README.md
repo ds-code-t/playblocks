@@ -1,6 +1,6 @@
 # element-types
 
-The element types (the catalog, the project's and its profiles' types, their parts and their variants) and what the runner finds: a `Description` of an element (`{ category, text, exact, ordinal, states, context }`), as the grammar's reading of a thing binds it. Categories map to ARIA roles; `registerCategory()` adds project categories.
+The element types (the catalog, the project's and its profiles' types, their parts and their variants) and what the runner finds: a `Description` of an element (`{ category, text, exact, ordinal, states, context }`), as the grammar's reading of a thing binds it. Types map to ARIA roles; the ones a profile defines are put in force by `src/steps/profiles.ts`.
 
 Nothing here reads text. A description in words (`the 2nd "Save" Button`, `the last "View" Link in the "Orders" Table`) is read by the grammar: the steps module puts the project's grammar together and hands its reader of a thing in (`useThingReader`); a snapshot's query and the dashboard's search ask `thingReader()`. Nothing here writes a description back as words: a query on a snapshot holds the description itself (`thingQuery` in the snapshot module), and a message names a thing by `thingLabel`, as an outline names an element (its type, then its name in quotes), which is no line of the grammar.
 

@@ -115,7 +115,7 @@ export interface Thing {
    */
   words?: string;
   /**
-   * FoundValue by a named selector from the project's selectors file rather than by its type (under
+   * FoundValue by a named selector of the project's rather than by its type (under
    * the hood): `the @ui.nameBox`, written `@ui.nameBox` here. A query written in the step went
    *: a query belongs in a type's definition.
    */

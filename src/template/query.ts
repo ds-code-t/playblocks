@@ -44,11 +44,23 @@ interface QueryFunction {
 }
 
 const functions = new Map<string, QueryFunction>();
+/** What the project's own functions stand over: PlayBlocks' of the same name, or nothing. */
+let under = new Map<string, QueryFunction | undefined>();
 
-/** Make a function available inside templates as $name(...) (defineFunction uses this). */
+/** Make a function available inside templates as $name(...). */
 export function registerQueryFunction(name: string, f: QueryFunction): void {
   if (!/^[A-Za-z_]\w*$/.test(name)) throw new PbError('E_INPUT', `bad function name "${name}"`);
   functions.set(name, f);
+  compiled.clear();
+}
+
+/** The functions the project defines, in place of the ones before: a name of PlayBlocks' own is given back when it goes. */
+export function setProjectFunctions(of: Record<string, QueryFunction['fn']>): void {
+  for (const [name, was] of under)
+    if (was) functions.set(name, was);
+    else functions.delete(name);
+  under = new Map(Object.keys(of).map((name) => [name, functions.get(name)]));
+  for (const [name, fn] of Object.entries(of)) functions.set(name, { fn, takes: 'typed' });
   compiled.clear();
 }
 

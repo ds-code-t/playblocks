@@ -2,32 +2,23 @@ import { networkDoctor } from '../config/index.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import { flowFiles } from './flows.ts';
-import type * as YAMLTypes from 'yaml';
-import { resetCatalog } from '../data/index.ts';
 import { screenDir } from './screen.ts';
 import type { Identity } from '../snapshot/index.ts';
 import { settingsBlocks } from './settingsblocks.ts';
-import { defineOp, kindId, later, lazyModule, type OpDef, PbError, servedKind } from '../registry/index.ts';
-
-// Loaded on first use: importing PlayBlocks stays light.
-const YAML = lazyModule<typeof YAMLTypes>('yaml');
+import { defineOp, kindId, kinds, later, type OpDef, PbError, servedKind } from '../registry/index.ts';
 import {
   builtinCategory,
-  builtOn,
   categoryList,
   categoryNames,
   categoryQuery,
   categoryWord,
-  catalogVersion,
-  hasProjectCategory,
-  TYPE_META,
-  TYPE_PARTS,
-  typeAsWritten,
+  UNDRAWN,
   typeDefinition,
   typeMembers,
-  type Variant,
+  type Variants,
+  variantList,
 } from '../element-types/index.ts';
-import { DEFAULT_MODIFIER, MEMBER_PARTS, pluralOf, VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
+import { DEFAULT_MODIFIER, MEMBER_PARTS, VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
 import { failureWays, IF_FORMS, LOG_TYPES, REPEAT_SLOTS, TRUE_WHEN } from './modes.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import { parseSentence, schema } from './grammar.ts';
@@ -41,19 +32,24 @@ import {
   typePartsHere,
   wordFormsOf,
 } from './core.ts';
-import { unreadLine } from './definitioncheck.ts';
+import { heldParts, writeDefinitions, writtenDefinition } from './definitionstore.ts';
 import { definitionsHere, kindsHere } from './defs.ts';
 import './kinds.ts';
 import {
   chainTo,
+  copiedFrom,
   definitionsOf,
-  type HeldDefinition,
+  innermost,
   layersOf,
   needProfile,
   profileDir,
   profileFolders,
   profilesChanged,
+  profileSettings,
+  readProfileFolder,
+  showProfile,
 } from './profilefiles.ts';
+import { loadDefinitions, needDefinitions, underProfile } from './profiles.ts';
 import {
   DEFINITIONS,
   KIND_LABELS,
@@ -67,9 +63,8 @@ import {
 } from '../backbone/index.ts';
 import { OPERANDS } from '../select/index.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
-import { FUNCTION_DEFS } from './blocks.ts';
-import { loadActorFiles, loadSelectorFiles, loadTypes } from './session.ts';
-import type { RefusedType } from './tags.ts';
+import { projectFunctions } from './functions.ts';
+import { loadActorFiles } from './session.ts';
 import {
   launchRows,
   masterSettings,
@@ -105,7 +100,7 @@ const parseOp = defineOp({
   },
   async run(i: { sentence: string; phrases?: boolean }, ctx) {
     await loadActorFiles(ctx.cwd);
-    await loadSelectorFiles(ctx.cwd);
+    needDefinitions(ctx.cwd);
     // The project's grammar, from its folder (what it defines is read as it runs).
     const engine = stepEngine(ctx.cwd);
     const plan = parseSentence(i.sentence, engine);
@@ -214,7 +209,7 @@ const hintsOp = defineOp({
     const odd = (i.off ?? []).find((k) => !kinds.includes(k));
     if (odd) throw new PbError('E_INPUT', `there is no kind of hint "${odd}"`, { candidates: kinds });
     await loadActorFiles(ctx.cwd);
-    await loadTypes(ctx.cwd);
+    loadDefinitions(ctx.cwd);
     return hintsFor(i.sentences ?? [], i.off ?? [], stepEngine(ctx.cwd), i.nested);
   },
 });
@@ -227,20 +222,21 @@ const schemaOp = defineOp({
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   async run(_i, ctx) {
     await loadActorFiles(ctx.cwd);
-    const refused = await loadTypes(ctx.cwd);
+    const refused = loadDefinitions(ctx.cwd);
     const here = kindsHere(ctx.cwd);
     // The kinds whose entries a step writes, as a word or as a quoted name.
     const stepKinds = new Set(here.filter((k) => k.step).map((k) => k.id));
     return {
       ...schema(),
-      // The project's types that are refused, each with why: the Workbench says so, and opens the rest.
+      // The project's definitions that are refused, each with why: the Workbench says so, and opens the rest.
       ...(refused.length ? { refused: refused.map((r) => r.error.message) } : {}),
       // One example of each sentence form, for the add-step picker.
       phrases: phraseForms(ctx.cwd),
       categories: categoryNames(),
       // Each element type's declared plural, for the blocks (a plural shows in its own colour).
       plurals: Object.fromEntries(categoryNames().map((n) => [n, categoryWord(n)?.pluralWord ?? n])),
-      functions: Object.fromEntries(FUNCTION_DEFS),
+      // The project's own template functions, each with what it takes and gives.
+      functions: Object.fromEntries(projectFunctions()),
       functionHelp: FUNCTION_HELP,
       queryFunctions: queryFunctionNames(),
       // The grammar's own words by kind: what the menus may offer.
@@ -331,7 +327,7 @@ const schemaOp = defineOp({
       wheneverOn: WHENEVER_ON,
       // What an audit covers (the audit module's categories).
       auditCategories: AUDIT_CATEGORIES,
-      typeMeta: TYPE_META,
+      typeMeta: UNDRAWN,
       // What a member of either is made of.
       memberParts: MEMBER_PARTS,
       valueParts: VALUE_PARTS,
@@ -455,7 +451,7 @@ const profileLearnOp = defineOp({
   },
   async run(i: { files: string[]; app: string; env: string }, ctx) {
     const { learnStructure, loadSnapshot, mergeFindings } = await later(() => import('../snapshot/index.ts'));
-    const { profileSettings, writeLearned } = await later(() => import('./profiles.ts'));
+    const { writeLearned } = await later(() => import('./profiles.ts'));
     const shots = i.files.map((f) => ({ snap: loadSnapshot(f, ctx.cwd), env: i.env }));
     const old = profileSettings(ctx.cwd, i.app).learned as Parameters<typeof mergeFindings>[0] | undefined;
     const merged = mergeFindings(old, learnStructure(shots));
@@ -482,7 +478,6 @@ export const profileListOp = defineOp({
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {},
   async run(_i: Record<string, never>, ctx) {
-    const { readProfileFolder, showProfile } = await later(() => import('./profiles.ts'));
     const { includeName } = await later(() => import('../element-types/index.ts'));
     return profileFolders(ctx.cwd).map((n) => {
       const f = readProfileFolder(ctx.cwd, n)!;
@@ -498,7 +493,7 @@ export const profileListOp = defineOp({
         includes: f.includes.map(includeName),
         ordered: !!f.ordered,
         winners: f.winners ?? {},
-        own: Object.keys(f.types).length + definitionsOf(ctx.cwd, n).length,
+        own: definitionsOf(ctx.cwd, n).length,
         clashes,
         ...(error ? { error } : {}),
       };
@@ -515,7 +510,6 @@ export const profileShowOp = defineOp({
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: { name: { type: 'string', required: true, pos: 0, desc: 'the profile folder' } },
   async run(i: { name: string }, ctx) {
-    const { showProfile } = await later(() => import('./profiles.ts'));
     const r = showProfile(ctx.cwd, i.name);
     return {
       name: r.name,
@@ -542,7 +536,7 @@ export const profileSettleOp = defineOp({
   async run(i: { name: string; type?: string; winner?: string; ordered?: boolean }, ctx) {
     if (!i.type && i.ordered === undefined)
       throw new PbError('E_INPUT', 'say how to settle it: --type <Type> --winner <include>, or --ordered');
-    const { settleProfile, showProfile } = await later(() => import('./profiles.ts'));
+    const { settleProfile } = await later(() => import('./profiles.ts'));
     const w = settleProfile(ctx.cwd, i.name, i);
     return { ...w, clashes: showProfile(ctx.cwd, i.name).clashes };
   },
@@ -552,7 +546,7 @@ export const profileIncludeOp = defineOp({
   name: 'profile.include',
   group: 'profiles',
   summary:
-    'Include another profile folder or a built-in profile (builtin:pega) in a profile: by reference (a line on its settings block, a built-in profile pinnable with --version), or --copy (its types written into the profile, each stamped with where it came from)',
+    'Include another profile folder or a built-in profile (builtin:pega) in a profile: by reference (a line on its settings block, a built-in profile pinnable with --version), or --copy (its types written into the profile, a file each, saying where they came from)',
   example: 'npx playblocks profile.include Claims Pega',
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
@@ -610,7 +604,7 @@ const profileEffectiveOp = defineOp({
   },
   async run(i: { name: string; kind?: string; inherited?: boolean }, ctx) {
     const { effectiveProfile } = await later(() => import('./effective.ts'));
-    await loadSelectorFiles(ctx.cwd);
+    needDefinitions(ctx.cwd);
     const v = effectiveProfile(ctx.cwd, i.name);
     return {
       ...v,
@@ -649,8 +643,6 @@ const profileExportOp = defineOp({
     ctx,
   ) {
     const { effectiveProfile } = await later(() => import('./effective.ts'));
-    const { copiedFrom, writeDefinition } = await later(() => import('./definitionstore.ts'));
-    const { stepEngine: engineOf } = await later(() => import('./core.ts'));
     if (!/^[A-Za-z0-9][\w .-]*$/.test(i.to) || i.to.endsWith('.'))
       throw new PbError(
         'E_INPUT',
@@ -658,22 +650,11 @@ const profileExportOp = defineOp({
       );
     const dir = join(ctx.cwd, 'profiles', i.to);
     if (existsSync(dir)) throw new PbError('E_INPUT', `the profile ${i.to} is already there`);
-    await loadSelectorFiles(ctx.cwd);
+    needDefinitions(ctx.cwd);
     const v = effectiveProfile(ctx.cwd, i.name);
-    // What PlayBlocks ships (and its built-in profiles) stays PlayBlocks': only the project's go.
-    const types: Record<string, unknown> = {};
-    const where = (from: string) => (from === 'default' ? 'the project' : `profile ${from}`);
-    for (const e of v.entries)
-      if (e.kind === 'type' && e.value && e.from !== 'PlayBlocks' && !e.from.startsWith('builtin:')) {
-        const def = { ...(e.value as Record<string, unknown>) };
-        // Each type's origin is in its note.
-        def.note = [`from ${where(e.from)}`, def.note].filter(Boolean).join('; ');
-        types[e.key] = def;
-      }
-    // Every other definition of the chain, the innermost of each name, worked out over the ones above.
-    const held = new Map<string, HeldDefinition>();
-    for (const l of layersOf(ctx.cwd, v.chain))
-      for (const h of l.held) held.set(`${h.kind}\u0000${h.key.toLowerCase()}`, h);
+    // What PlayBlocks ships (and its built-in profiles) stays PlayBlocks': only the project's go, the
+    // innermost of each name, worked out over the ones above.
+    const held = innermost(layersOf(ctx.cwd, v.chain)).filter((h) => h.own.path);
     // A block's resolved settings (its own and what it inherits), each with where it came from.
     const parts: string[] = [];
     if (i.settings && Object.keys(i.settings).length) {
@@ -698,34 +679,19 @@ const profileExportOp = defineOp({
       );
       written.push(relativePosix(ctx.cwd, pf));
       profilesChanged();
-      if (Object.keys(types).length) {
-        const f = join(dir, 'types.selectors.yaml');
-        writeFileSync(f, YAML.stringify({ categories: types }));
-        written.push(relativePosix(ctx.cwd, f));
-      }
       const known = new Map(kindsHere(ctx.cwd, v.chain).map((k) => [k.id, k]));
-      // A word's kind and the tag it carries before the word itself: each is tried as it is written.
-      const first = (h: HeldDefinition) => ['word kind', 'template', 'tag'].indexOf(h.kind) + 1 || 9;
-      const all = [...held.values()].sort((a, b) => first(a) - first(b));
-      const left: HeldDefinition[] = [];
-      const put = (h: HeldDefinition) =>
-        written.push(
-          writeDefinition(
-            { cwd: ctx.cwd, profile: i.to, kind: known.get(h.kind)!, key: h.key },
-            h.parts ? { ...h.parts, copied: copiedFrom(h.profile) } : 'off',
-            { codeFrom: h.own.path },
-          ),
-        );
-      // One that needs another (a tag its words, a variant its parent) is written once that is there.
-      for (const h of all)
-        try {
-          put(h);
-        } catch {
-          left.push(h);
-        }
-      for (const h of left) put(h);
-      // The new profile is proved as it stands: its grammar reads.
-      engineOf(ctx.cwd, ['default', i.to]);
+      written.push(
+        ...writeDefinitions(
+          ctx.cwd,
+          i.to,
+          held.map((h) => ({
+            kind: known.get(h.kind)!,
+            key: h.key,
+            parts: h.parts ? { ...heldParts(h), copied: copiedFrom(h.through?.at(-1) ?? h.profile) } : 'off',
+            codeFrom: h.own.path,
+          })),
+        ),
+      );
     } catch (e) {
       rmSync(dir, { recursive: true, force: true });
       profilesChanged();
@@ -734,7 +700,7 @@ const profileExportOp = defineOp({
     return {
       profile: i.to,
       from: i.name,
-      entries: Object.keys(types).length + held.size,
+      entries: held.length,
       ...(i.settings ? { settings: Object.keys(i.settings).length } : {}),
       files: written,
     };
@@ -860,7 +826,7 @@ export const profileMapOp = defineOp({
           possibleCause: `the snapshot files may be missing (playblocks profile map ${i.app} shots/home.json shots/list.json)`,
         },
       );
-    await loadSelectorFiles(ctx.cwd);
+    needDefinitions(ctx.cwd);
     const was = profileFolders(ctx.cwd).includes(dirName);
     if (was) ensureProfile(dirName, ctx.cwd);
     try {
@@ -1061,7 +1027,7 @@ const settingsSetOp = defineOp({
     if (!i.settings && !i.key)
       throw new PbError('E_INPUT', 'settings.set needs the settings map, or --key and --value');
     const inProfile = !!i.profile && i.profile !== 'default';
-    const { profileSettings, writeProfileSettings } = await later(() => import('./profiles.ts'));
+    const { writeProfileSettings } = await later(() => import('./profiles.ts'));
     // A part of the root profile that says what it defines (verbs, shortcuts, causes …) is written on
     // its header beside the settings, the rest of the header kept.
     if (!inProfile && i.key && PROFILE_PARTS.includes(i.key.split('.')[0])) {
@@ -1117,29 +1083,13 @@ function withoutSetting(current: Record<string, unknown>, key: string, entry?: s
   return next;
 }
 
-/** The project's own category definitions (built-ins edited, and new ones). */
-export const CATEGORIES_FILE = 'categories.selectors.yaml';
-
-function editCategoriesFile(
-  cwd: string,
-  edit: (cats: YAMLTypes.YAMLMap) => void,
-  file = join(cwd, CATEGORIES_FILE),
-): void {
-  const doc = existsSync(file) ? YAML.parseDocument(readFileSync(file, 'utf8')) : new YAML.Document({});
-  if (!doc.has('categories')) doc.set('categories', doc.createNode({}));
-  edit(doc.get('categories') as YAMLTypes.YAMLMap);
-  // Queries stay on one line, however long.
-  writeFileSync(file, doc.toString({ lineWidth: 0 }));
-  resetCatalog();
-}
-
 const categoriesListOp = defineOp({
   name: 'categories.list',
   group: 'sentences',
   summary: 'Every element category with its query, where it looks (here or anywhere) and where it comes from',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   async run(_i, ctx) {
-    await loadTypes(ctx.cwd);
+    loadDefinitions(ctx.cwd);
     return categoryList().map((c) => {
       const b = builtinCategory(c.name);
       return { ...c, ...(b ? { builtIn: { query: categoryQuery(b), where: b.where ?? 'here' } } : {}) };
@@ -1147,254 +1097,8 @@ const categoriesListOp = defineOp({
   },
 });
 
-export const categoriesSetOp = defineOp({
-  name: 'categories.set',
-  group: 'sentences',
-  summary: `Define or edit an element type in the project (${CATEGORIES_FILE}); a built-in one becomes the project's own copy, with where it was copied from`,
-  example: 'npx playblocks categories.set Picker css=.picker --where anywhere --profile Pega',
-  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
-  params: {
-    name: { type: 'string', required: true, pos: 0 },
-    query: { type: 'string', pos: 1, desc: 'how it is found (or give usual or variants)' },
-    where: { type: 'string', desc: 'here (default) or anywhere' },
-    aliases: { type: 'strings', desc: 'other names for the same type (Text box for Textbox)' },
-    plural: {
-      type: 'string',
-      desc: 'its plural (default: the suggestion, s or es); nothing else is read as one',
-    },
-    usual: {
-      type: 'string',
-      desc: 'build on a built-in type: its reference (stamped with this version; the Workbench shows its actual blocks, greyed); query is then added as a second variant',
-    },
-    keep: { type: 'string', desc: 'keep only what also matches this query (on every variant)' },
-    variants: {
-      type: 'json',
-      desc: 'the variants as a list: [{ usual | query, when, unless, keep, name, verbs }]',
-    },
-    routes: { type: 'strings', desc: 'how quoted words reach it, in order (on it, linked, shared box, ...)' },
-    words: {
-      type: 'json',
-      desc: `a query per comparison word (${TYPE_PARTS.find((p) => p.key === 'words')?.keys?.join(', ')}), $words for the words`,
-    },
-    profile: {
-      type: 'string',
-      desc: "the profile's own type (profiles/<name>/types.selectors.yaml); the project's otherwise",
-    },
-    parked: {
-      type: 'json',
-      desc: 'variants kept with the type but never used (blocks left loose in the definition editor): a list like variants',
-    },
-    definition: {
-      type: 'json',
-      desc: `the type's whole definition, written as given in place of the other inputs (the definition editor saves this way): ${[...new Set(TYPE_PARTS.filter((p) => p.on !== 'variant').map((p) => p.key.split('.')[0]))].join(', ')}, variants`,
-    },
-  },
-  async run(
-    i: {
-      name: string;
-      definition?: Record<string, unknown>;
-      query?: string;
-      where?: string;
-      aliases?: string[];
-      plural?: string;
-      usual?: string;
-      keep?: string;
-      variants?: Variant[];
-      routes?: string[];
-      words?: Record<string, string>;
-      profile?: string;
-      parked?: unknown[];
-    },
-    ctx,
-  ) {
-    if (i.definition !== undefined) return writeWholeType(i.name, i.definition, i.profile, ctx.cwd);
-    if (i.parked !== undefined && !Array.isArray(i.parked))
-      throw new PbError('E_INPUT', 'parked is a list of variants');
-    if (i.where && i.where !== 'here' && i.where !== 'anywhere')
-      throw new PbError('E_INPUT', 'where is "here" or "anywhere"');
-    // What a type name may hold.
-    // A built-in type's own key (the Workbench edits `loading`) is not a new name.
-    const { checkTypeName } = await later(() => import('../element-types/index.ts'));
-    if (!builtinCategory(i.name)) checkTypeName(i.name);
-    if (!i.query && !i.usual && !i.variants?.length)
-      throw new PbError(
-        'E_INPUT',
-        'a type needs a query, a reference to a built-in type (usual), or variants',
-      );
-    // The plural is declared: the editor's guess is filled in unless one is given.
-    const plural = i.plural ?? pluralOf(i.name).word;
-    const variants = i.variants?.length ? i.variants : i.usual ? builtOn(i.usual, i) : undefined;
-    const { name: _n, profile: _p, query, ...more } = i;
-    const given = Object.values(more).some((v) => v !== undefined && !(Array.isArray(v) && !v.length));
-    // A type of the project's own with a query alone is one line.
-    if (query && !given && !builtinCategory(i.name)) return keepType(ctx.cwd, i.name, { query }, i.profile);
-    const def = {
-      // With explicit variants, an own query stays: the variants then narrow it.
-      ...(query && (!variants || i.variants?.length)
-        ? { query: i.keep ? `(${query}) AND (${i.keep})` : query }
-        : {}),
-      ...(i.where && i.where !== 'here' ? { where: i.where } : {}),
-      ...(i.aliases?.length ? { aliases: i.aliases } : {}),
-      plural,
-      ...(variants ? { variants } : {}),
-      ...(i.routes ? { routes: i.routes } : {}),
-      ...(i.words ? { words: i.words } : {}),
-      ...(i.parked?.length ? { parked: i.parked } : {}),
-    };
-    return keepType(ctx.cwd, i.name, def, i.profile);
-  },
-});
-
 /** The name PlayBlocks' own definitions are asked for by, where a profile is named. */
 const SHIPPED = 'PlayBlocks';
-
-/** The file a type of the project or of a profile is written to. */
-function typesFile(cwd: string, profile?: string): string {
-  if (!profile || profile === 'default') return join(cwd, CATEGORIES_FILE);
-  return join(needProfile(cwd, profile), 'types.selectors.yaml');
-}
-
-/** Whether two names are one type's (as it is written in a file, and as it is asked for). */
-const sameType = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
-
-/** A type's definition as its file holds it (a bare query is `{ query }`), or undefined. */
-function storedType(file: string, name: string): Record<string, unknown> | undefined {
-  if (!existsSync(file)) return undefined;
-  const cats = ((YAML.parse(readFileSync(file, 'utf8')) ?? {}) as { categories?: Record<string, unknown> })
-    .categories;
-  for (const [k, v] of Object.entries(cats ?? {}))
-    if (k.trim().toLowerCase() === name.trim().toLowerCase())
-      return typeof v === 'string' ? { query: v } : structuredClone(v as Record<string, unknown>);
-  return undefined;
-}
-
-/**
- * Every line of every verb done a type's own way (the type's and each variant's, nested ones too)
- * must be read by the grammar, or the type is not written: a line is a sentence with `it` for the
- * element and `{{value}}` for what the step typed or chose, `run "<key>"`, or `usual`.
- */
-function checkVerbLines(name: string, d: Record<string, unknown>): void {
-  const walk = (x: Record<string, unknown>, where: string) => {
-    for (const [verb, way] of Object.entries((x.verbs ?? {}) as Record<string, unknown>)) {
-      if (typeof way !== 'string')
-        throw new PbError('E_INPUT', `${where}: the way to ${verb} is text (one line or several)`);
-      const bad = unreadLine(way);
-      if (bad)
-        throw new PbError(
-          'E_INPUT',
-          `${where}: the way to ${verb} has a line the grammar does not read: "${bad.line}" (${bad.why})`,
-        );
-    }
-    const vs = x.variants;
-    const list = Array.isArray(vs) ? vs : vs && typeof vs === 'object' ? Object.values(vs) : [];
-    for (const v of list as Record<string, unknown>[])
-      walk(v, `${name}, variant ${String(v.name ?? v.usual ?? v.ref ?? '?')}`);
-  };
-  walk(d, name);
-}
-
-/** categories.set with a whole definition: written as given, in place of the other inputs. */
-async function writeWholeType(
-  name: string,
-  given: Record<string, unknown>,
-  profile: string | undefined,
-  cwd: string,
-): Promise<unknown> {
-  if (!given || typeof given !== 'object' || Array.isArray(given))
-    throw new PbError(
-      'E_INPUT',
-      "definition is the type's definition as a map ({ query, variants, states … })",
-    );
-  const { checkTypeName, lacksRule } = await later(() => import('../element-types/index.ts'));
-  // A name already written in the file is the type's own (it keeps its key there); a new one is checked.
-  if (!builtinCategory(name) && !storedType(typesFile(cwd, profile), name)) checkTypeName(name);
-  const def: Record<string, unknown> = structuredClone(given);
-  delete def.name;
-  if (lacksRule(name, def))
-    throw new PbError('E_INPUT', 'a type needs a find rule: a query, roles or CSS, or variants');
-  await loadTypes(cwd);
-  checkVerbLines(name, def);
-  return keepType(cwd, name, def, profile);
-}
-
-/**
- * Write one type into the file it belongs in (the project's, or a profile's). It is then loaded as a
- * run loads it, a profile's under that profile, and every type must still resolve, its references
- * followed: what does not is refused, and the file is as it was before.
- */
-async function keepType(
-  cwd: string,
-  name: string,
-  def: Record<string, unknown>,
-  profile?: string,
-): Promise<unknown> {
-  const file = typesFile(cwd, profile);
-  // Each reference to a built-in type is stamped with the version it was made against.
-  const v = catalogVersion();
-  const stamped = (vs: unknown): unknown => {
-    if (!vs || typeof vs !== 'object') return vs;
-    if (!Array.isArray(vs)) return Object.fromEntries(Object.entries(vs).map(([k, x]) => [k, stamp(x)]));
-    return vs.map(stamp);
-  };
-  const stamp = (x: Record<string, unknown>) => ({
-    ...x,
-    ...(x.usual && !x.version ? { version: v } : {}),
-    ...(x.variants ? { variants: stamped(x.variants) } : {}),
-  });
-  const own: Record<string, unknown> = {
-    ...def,
-    ...(def.variants ? { variants: stamped(def.variants) } : {}),
-    // Editing a built-in makes the project's own copy, with a short history (principle 20).
-    ...(builtinCategory(name) && !hasProjectCategory(name) && !def.copied
-      ? { copied: { from: name.toLowerCase(), version: v, at: new Date().toISOString() } }
-      : {}),
-  };
-  const before = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
-  editCategoriesFile(
-    cwd,
-    (cats) => {
-      // The entry keeps the key it is written under in the file.
-      const at = cats.items.find(
-        (it) =>
-          String((it.key as YAMLTypes.Scalar).value ?? it.key).toLowerCase() === name.trim().toLowerCase(),
-      );
-      const alone = typeof own.query === 'string' && Object.keys(own).length === 1;
-      cats.set(at ? at.key : name, alone ? own.query : own);
-    },
-    file,
-  );
-  const { checkCategories } = await later(() => import('../element-types/index.ts'));
-  const { underProfile } = await later(() => import('./profiles.ts'));
-  // Another type that is refused stands as it did: it says so itself, and does not stop this one.
-  const loads = (refused: RefusedType[]) => {
-    const mine = refused.find((r) => r.kind === 'type' && sameType(r.name, name));
-    if (mine) throw mine.error;
-  };
-  try {
-    loads(await loadTypes(cwd));
-    return underProfile(cwd, profile, (refused) => {
-      loads(refused);
-      const problems = checkCategories();
-      if (problems.length)
-        throw new PbError('E_INPUT', problems[0], {
-          possibleCause:
-            'this may be because a reference names a type or variant that is not there, or leads back to itself',
-          candidates: problems.slice(1, 6),
-        });
-      return {
-        ...categoryList().find((c) => c.name === name.trim().toLowerCase().replace(/\s+/g, ' ')),
-        file: relativePosix(cwd, file),
-      };
-    });
-  } catch (e) {
-    if (before === undefined) rmSync(file, { force: true });
-    else writeFileSync(file, before);
-    resetCatalog();
-    await loadTypes(cwd).catch(() => {});
-    const { message, possibleCause, candidates } = e as PbError;
-    throw new PbError('E_INPUT', `not changed: ${message}`, { possibleCause, candidates });
-  }
-}
 
 export const categoriesShowOp = defineOp({
   name: 'categories.show',
@@ -1410,75 +1114,21 @@ export const categoriesShowOp = defineOp({
       desc: "the profile it is asked for in: its definition there (the profile's own, else the one it inherits); PlayBlocks for the shipped one",
     },
   },
-  async run(i: { name: string; profile?: string }, ctx) {
-    const loaded = await loadTypes(ctx.cwd);
-    const { underProfile } = await later(() => import('./profiles.ts'));
-    const profile = i.profile === SHIPPED ? undefined : i.profile;
-    return underProfile(ctx.cwd, profile, (refused) => {
-      const no =
-        i.profile === SHIPPED
-          ? undefined
-          : [...refused, ...loaded].find((r) => r.kind === 'type' && sameType(r.name, i.name));
-      const written = no && writtenType(ctx.cwd, no.name, i.profile);
-      if (written && Object.keys(written).length)
-        return { name: no.name, source: 'refused', refused: no.error.message, definition: written };
+  run(i: { name: string; profile?: string }, ctx) {
+    const at = i.profile === SHIPPED ? undefined : (i.profile ?? profileChain().at(-1));
+    const kind = kinds().find((k) => k.id === 'type')!;
+    const written = writtenDefinition(ctx.cwd, at, kind, i.name);
+    const { parts: definition = {}, refused } = written ?? {};
+    // The variants left loose in its file, kept beside it and never used.
+    const loose = (written?.parked ?? []).flatMap((p) => variantList(p.variants as Variants | undefined));
+    const parked = loose.length ? { parked: loose } : {};
+    if (refused) return { name: i.name, source: 'refused', refused, definition, ...parked };
+    return underProfile(ctx.cwd, at === 'default' ? '' : at, () => {
       const d = typeDefinition(i.name);
       if (!d)
         throw new PbError('E_NOT_FOUND', `no element type "${i.name}"`, { candidates: categoryNames() });
-      return { ...d, definition: writtenType(ctx.cwd, String(d.name), i.profile) };
+      return { ...d, definition, ...parked };
     });
-  },
-});
-
-/**
- * A type's whole definition as it is written, where it is in force: the definition editor draws every
- * part and writes it back whole, and a copy holds every part. The project's file or the profile's
- * holds it as it was typed; an inherited one comes from the layer that gives it. Called with the
- * profile in force.
- */
-function writtenType(cwd: string, name: string, profile?: string): Record<string, unknown> {
-  if (profile === SHIPPED) return typeAsWritten(name, true)?.def ?? {};
-  const stored = (p?: string) => storedType(typesFile(cwd, p), name);
-  const above = typeAsWritten(name);
-  return stored(profile) ?? (above?.project ? stored() : undefined) ?? above?.def ?? {};
-}
-
-export const categoriesResetOp = defineOp({
-  name: 'categories.reset',
-  group: 'sentences',
-  summary:
-    "Remove the project's own definition of a category (or, with --profile, the profile's own): the one from above is in force again, a built-in one back to PlayBlocks' defaults",
-  example: 'npx playblocks categories.reset Picker --profile Pega',
-  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
-  params: {
-    name: { type: 'string', required: true, pos: 0 },
-    profile: { type: 'string', desc: "the profile's own type (profiles/<name>/types.selectors.yaml)" },
-  },
-  async run(i: { name: string; profile?: string }, ctx) {
-    let found = false;
-    const inProfile = i.profile && i.profile !== 'default';
-    const file = inProfile
-      ? join(ctx.cwd, 'profiles', ...i.profile!.split('/'), 'types.selectors.yaml')
-      : join(ctx.cwd, CATEGORIES_FILE);
-    if (existsSync(file))
-      editCategoriesFile(
-        ctx.cwd,
-        (cats) => {
-          for (const it of [...cats.items])
-            if (String((it.key as YAMLTypes.Scalar).value ?? it.key).toLowerCase() === i.name.toLowerCase()) {
-              cats.delete(it.key);
-              found = true;
-            }
-        },
-        file,
-      );
-    if (!found)
-      throw new PbError(
-        'E_NOT_FOUND',
-        `${inProfile ? `the profile ${i.profile}` : 'the project'} has no definition of "${i.name}" in ${relativePosix(ctx.cwd, file)}`,
-      );
-    await loadTypes(ctx.cwd);
-    return categoryList().find((c) => c.name === i.name.trim().toLowerCase().replace(/\s+/g, ' '));
   },
 });
 
@@ -1577,8 +1227,6 @@ export const ops: OpDef[] = [
   upgradeCheckOp,
   reportCoverageOp,
   categoriesListOp,
-  categoriesSetOp,
-  categoriesResetOp,
   categoriesShowOp,
 ];
 

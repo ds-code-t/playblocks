@@ -1,9 +1,9 @@
 // The project view's operations: the project tree and the value types.
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { tempDir } from '../../scripts/testkit.ts';
+import { defineIn, tempDir } from '../../scripts/testkit.ts';
 import { resetValueTypes } from '../lexicon/index.ts';
 import {
   dataEdit,
@@ -11,8 +11,6 @@ import {
   projectFiles,
   valueTypesGenerate,
   valueTypesList,
-  valueTypesRemove,
-  valueTypesSave,
   valueTypesTry,
 } from './projectops.ts';
 
@@ -39,7 +37,7 @@ test('the project tree: folders first, kinds by what a file holds, tools output 
   writeFileSync(join(dir, 'tests/b.spec.ts'), `${flowText}test('b', async () => {});\n`);
   writeFileSync(join(dir, 'playblocks-results/r1/copy.spec.ts'), '');
   writeFileSync(join(dir, 'data/users.yaml'), 'ada: { name: Ada }\n');
-  writeFileSync(join(dir, 'shop.selectors.yaml'), 'categories: {}\n');
+  writeFileSync(join(dir, 'notes.txt'), 'x');
   const { tree } = projectFiles.run({} as never, ctxOf(dir)) as {
     tree: { name: string; kind: string; children?: { name: string; kind: string }[] }[];
   };
@@ -51,7 +49,7 @@ test('the project tree: folders first, kinds by what a file holds, tools output 
       ['lib', 'folder'],
       ['profiles', 'folder'],
       ['tests', 'folder'],
-      ['shop.selectors.yaml', 'types'],
+      ['notes.txt', 'data'],
     ],
   );
   const kids = (name: string) =>
@@ -72,7 +70,7 @@ test('the project tree: folders first, kinds by what a file holds, tools output 
   assert.throws(() => projectFile.run({ path: '../etc/passwd' }, ctxOf(dir)));
 });
 
-test('value types: listed, tried, made up, and a project’s own written to its file', async (t) => {
+test('value types: listed, tried and made up, a project’s own as PlayBlocks’', async (t) => {
   t.after(resetValueTypes);
   const dir = tempDir(t, 'pb-vt-');
   const list = (await valueTypesList.run({} as never, ctxOf(dir))) as {
@@ -95,16 +93,11 @@ test('value types: listed, tried, made up, and a project’s own written to its 
     value: string;
   }[];
   assert.equal(made.length, 2);
-  await valueTypesSave.run(
-    {
-      name: 'order-id',
-      writings: [String.raw`ORD-[1-9]\d{3}`],
-      reads: { 'ORD-1234': 'ORD-1234' },
-      refuses: { 'ORD-0001': 'order-id' },
-    },
-    ctxOf(dir),
-  );
-  assert.match(readFileSync(join(dir, 'valuetypes.selectors.yaml'), 'utf8'), /order-id:/);
+  defineIn(dir, 'value type', 'order-id', {
+    writings: [String.raw`ORD-[1-9]\d{3}`],
+    reads: { 'ORD-1234': 'ORD-1234' },
+    refuses: { 'ORD-0001': 'order-id' },
+  });
   const t2 = (await valueTypesTry.run({ name: 'order-id', text: 'ORD-0001, ORD-2345' }, ctxOf(dir))) as {
     found: { value: string }[];
   };
@@ -112,17 +105,6 @@ test('value types: listed, tried, made up, and a project’s own written to its 
     t2.found.map((x) => x.value),
     ['ORD-2345'],
   );
-  await assert.rejects(
-    async () => valueTypesSave.run({ name: 'address', writings: ['x'] }, ctxOf(dir)),
-    /PlayBlocks' own/,
-  );
-  await assert.rejects(
-    async () =>
-      valueTypesSave.run({ name: 'bad-one', writings: ['\\d+'], reads: { abc: 'abc' } }, ctxOf(dir)),
-    /does not do what its examples say: "abc" cannot be read as bad-one/,
-  );
-  await valueTypesRemove.run({ name: 'order-id' }, ctxOf(dir));
-  assert.doesNotMatch(readFileSync(join(dir, 'valuetypes.selectors.yaml'), 'utf8'), /order-id:/);
 });
 
 test('data.edit: the data editor changes a file by key paths and keeps its comments; a branch goes back as saved', () => {

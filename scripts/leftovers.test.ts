@@ -34,9 +34,9 @@ const CLEAN = {
   'guide/README.md':
     'Steps are sentences: `await pb(\'click the "Save" Button\')`. Back to [the top](../AGENTS.md#top).\n',
   'examples/shop/package.json': '{ "name": "shop" }\n',
-  'examples/shop/blocks/types.ts':
-    "import { registerCategory } from 'playblocks';\n" +
-    "registerCategory('Price Tag', { query: 'css=.price' });\n",
+  'examples/shop/profiles/default/element-types/price-tag.ts':
+    "import { define } from 'playblocks';\n\n" +
+    "export default define('element type', 'Price Tag', { query: 'css=.price' });\n",
   'examples/shop/tests/a.spec.ts':
     "import { expect } from '@playwright/test';\nimport { pb, test } from 'playblocks';\n" +
     "test('a', async () => {\n" +
@@ -179,7 +179,7 @@ test('a sentence spliced from code reads with the code as a value; a sentence in
       "{who}\" into the \"Name\" Textbox`);\nawait pb(sentence);\nawait pb('x', { name: 'a', check: 'ensure the \"A\" Text is visible' });\n",
   );
   assert.deepEqual(
-    r.sentences.map((s) => [s.line, s.sentence]),
+    r.map((s) => [s.line, s.sentence]),
     [
       [1, 'enter "x" into the "Name" Textbox'],
       [3, 'x'],

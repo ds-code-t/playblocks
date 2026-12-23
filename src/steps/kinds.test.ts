@@ -3,7 +3,7 @@
 // reference pages (principle 25).
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
@@ -18,6 +18,44 @@ import { referencePages } from './reference.ts';
 const ROOT = join(import.meta.dirname, '..', '..');
 const FILE = 'profiles/default/gadgets/sprocket.ts';
 const OURS = 'Ours.';
+
+test('a data file defines nothing, whatever its name and wherever it lies, and no code file is run for what it might', async (t) => {
+  const dir = tempDir(t, 'pb-nostore-');
+  const lines = [
+    "categories: { Zorbon Card: 'css=.z' }",
+    "zorbon.box: 'css=.z'",
+    "valueTypes: { zorbon-id: { writings: ['Z[0-9]+'] } }",
+    "overrides: { zorbon: { find: 'css=.z', name: 'Z' } }",
+    "zorbon-code: 'Z[0-9]+'",
+    '',
+  ].join('\n');
+  const data = ['zorbon.selectors.yaml', 'categories.selectors.yaml', 'valuetypes.selectors.yaml'];
+  const other = [
+    'data/patterns.yaml',
+    'profiles/default/types.selectors.yaml',
+    'profiles/default/words.yaml',
+  ];
+  const files: Record<string, string> = {
+    'package.json': '{ "type": "module" }\n',
+    ...Object.fromEntries([...data, ...other].map((f) => [f, lines])),
+    'blocks/zorbon.ts': "import { writeFileSync } from 'node:fs';\n\nwriteFileSync('ran.txt', 'x');\n",
+  };
+  for (const [f, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, f)), { recursive: true });
+    writeFileSync(join(dir, f), text);
+  }
+  const cli = (...argv: string[]) => main(argv, { out: () => {}, cwd: dir, env: {} });
+  const tree = await cli('defs.tree', '--find', 'zorbon', '--inherited');
+  assert.ok(tree.ok, JSON.stringify(tree.err));
+  assert.deepEqual((tree.items as { nodes: unknown[] }[])[0].nodes, []);
+  const read = async (line: string) => String((await cli('parse', line)).err?.msg);
+  assert.match(await read('select "A" from the "B" Zorbon Card'), /the Zorbon Card type does not carry/);
+  assert.match(await read('save the first zorbon-id in "Z1" as "x"'), /zorbon-id/);
+  assert.match(await read('save the first zorbon-code in "Z1" as "x"'), /zorbon-code/);
+  const list = await cli('valuetypes.list');
+  assert.ok(!JSON.stringify(list.items).includes('zorbon'));
+  assert.ok(!existsSync(join(dir, 'ran.txt')));
+});
 
 defineKind({
   id: 'gadget',
@@ -197,6 +235,8 @@ test("a project that says of every word, template and tag of PlayBlocks' what it
   const folder = join(dir, 'profiles', 'default');
   mkdirSync(folder, { recursive: true });
   let n = 0;
+  // An element type's and a value type's explanation is the catalog's and the lexicon's, not the word's.
+  let types = 0;
   for (const { kind, key } of definitionsHere(dir, undefined)) {
     const k = parts.get(kind)!;
     if (!(k.layer || kind === 'template' || kind === 'tag')) continue;
@@ -204,6 +244,7 @@ test("a project that says of every word, template and tag of PlayBlocks' what it
     const word = ours.words.find((w) => w.kind === kind && w.key === key);
     // What a project may never change stays PlayBlocks'.
     if (word?.fixed || k.layer === 'structure') continue;
+    if (kind === 'type' || kind === 'valuetype') types++;
     writeDefinitionFile(join(folder, `d${n++}.ts`), {
       kind: k.said ?? kind,
       name: key,
@@ -218,7 +259,7 @@ test("a project that says of every word, template and tag of PlayBlocks' what it
     ...d.templates.map((x) => ({ ...x, id: `template ${x.id}` })),
     ...Object.entries(d.tags ?? {}).map(([key, x]) => ({ ...x, id: `tag ${key}` })),
   ];
-  assert.equal(all(now).filter((x) => x.about === OURS).length, n);
+  assert.equal(all(now).filter((x) => x.about === OURS).length, n - types);
   const butForAbout = (d: typeof now) =>
     Object.fromEntries(
       all(d)
@@ -230,12 +271,11 @@ test("a project that says of every word, template and tag of PlayBlocks' what it
 
 test('no kind says where a project keeps its definitions, but for the named few', () => {
   // Settings, signals and whenever rows are on the profile's block, since any block may set them.
-  // Element types and value types are in the selector files.
   assert.deepEqual(
     kinds()
       .filter((k) => k.keeps)
       .map((k) => k.id)
       .sort(),
-    ['setting', 'signal', 'trigger', 'type', 'valuetype'],
+    ['setting', 'signal', 'trigger'],
   );
 });

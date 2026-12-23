@@ -1196,7 +1196,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: '@NounT',
     shapes: ['', 'Act'],
     pattern: "'the' SELECTOR:selector",
-    about: "A thing found by a named selector from the project's selectors file (under the hood).",
+    about: "A thing found by a named selector of the project's (under the hood).",
     example: 'the @ui.nameBox',
   },
   {

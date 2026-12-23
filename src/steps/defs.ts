@@ -2,13 +2,10 @@
 // defined. Every kind's shipped entries are the kind's own to gather (`defineKind`, the shipped kinds
 // in kinds.ts), the grammar's from the backbone, the element types' from the catalog and the built-in
 // profiles, the operations' from the operation registry. What the project and its profiles define is
-// read in one way whatever the kind, from the definitions' own files (`layersOf`); element types and
-// value types from theirs, and the kinds a profile's block keeps from that block. Nothing is copied:
-// each call reads the sources again.
-import { readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+// read in one way whatever the kind, from the definitions' own files (`layersOf`), and the kinds a
+// profile's block keeps from that block. Nothing is copied: each call reads the sources again.
+import { join } from 'node:path';
 import { DEFINITIONS, type Definitions, type WordDef } from '../backbone/index.ts';
-import { catalog } from '../data/index.ts';
 import { CATALOG, PACKS } from '../element-types/index.ts';
 import { valueTypeDef } from '../lexicon/index.ts';
 import { toPosix } from '../paths/index.ts';
@@ -19,7 +16,6 @@ import {
   type KindEntry,
   kindId,
   kinds,
-  lazyModule,
   type OpDef,
   opEntry,
 } from '../registry/index.ts';
@@ -27,8 +23,14 @@ import { MASTER_FILE, readMaster } from '../settings/index.ts';
 import { stepDefinitions } from './core.ts';
 import { kindHere } from './kinds.ts';
 import { comparesHere } from './meaning.ts';
-import { chainTo, type HeldDefinition, layersOf, profileFolders, PROFILES_DIR } from './profilefiles.ts';
-import { profileSettings, readProfileFolder } from './profiles.ts';
+import {
+  chainTo,
+  type HeldDefinition,
+  layersOf,
+  profileFolders,
+  profileSettings,
+  PROFILES_DIR,
+} from './profilefiles.ts';
 import { wordKind } from './wordkinds.ts';
 
 const SHIPPED = 'PlayBlocks';
@@ -142,65 +144,6 @@ function tagEntries(d: Definitions): Omit<DefEntry, 'where'>[] {
       example: `npx playblocks grammar.tags`,
       group: t.menus === false ? 'not in menus' : 'in menus',
     }));
-}
-
-/** The file of the project that gives an element type or a value type the grammar has from it. */
-function projectFileOf(cwd: string, e: Omit<DefEntry, 'where'>): string {
-  if (e.kind === 'type') return selectorFileOf(cwd, e.key) ?? '';
-  const from = e.kind === 'valuetype' ? valueTypeDef(e.key, ['default'])?.from : undefined;
-  return from ? toPosix(relative(cwd, from)) : '';
-}
-
-const YAML = lazyModule<typeof import('yaml')>('yaml');
-
-/** The element types the project's own *.selectors files define (not those of a profile folder). */
-function projectTypes(
-  cwd: string,
-): { key: string; def?: { removed?: boolean; about?: string; example?: string }; file: string }[] {
-  let files: string[] = [];
-  try {
-    files = [...catalog(cwd).values()].filter((e) => e.kind === 'selectors').map((e) => e.file);
-  } catch {
-    return [];
-  }
-  const out: { key: string; def?: { removed?: boolean; about?: string; example?: string }; file: string }[] =
-    [];
-  for (const f of files) {
-    const rel = toPosix(relative(cwd, f));
-    if (rel.startsWith(`${PROFILES_DIR}/`) && !rel.startsWith(`${PROFILES_DIR}/default/`)) continue;
-    let doc: { categories?: Record<string, unknown> } | undefined;
-    try {
-      doc = YAML.parse(readFileSync(f, 'utf8'));
-    } catch {
-      continue;
-    }
-    for (const [key, def] of Object.entries(doc?.categories ?? {}))
-      out.push({ key, def: def && typeof def === 'object' ? (def as never) : undefined, file: rel });
-  }
-  return out;
-}
-
-/** The project's selector file that defines an element type (the categories of a *.selectors file). */
-function selectorFileOf(cwd: string, key: string): string | undefined {
-  let files: string[] = [];
-  try {
-    files = [...catalog(cwd).values()].filter((e) => e.kind === 'selectors').map((e) => e.file);
-  } catch {
-    return undefined;
-  }
-  for (const f of files) {
-    let text: string;
-    try {
-      text = readFileSync(f, 'utf8');
-    } catch {
-      continue;
-    }
-    const at = text.indexOf('categories:');
-    if (at < 0) continue;
-    const names = [...text.slice(at).matchAll(/^\s{2}['"]?([^'":\n]+?)['"]?\s*:/gm)].map((m) => lower(m[1]));
-    if (names.includes(lower(key))) return toPosix(relative(cwd, f));
-  }
-  return undefined;
 }
 
 // ---------- the other kinds ----------
@@ -341,7 +284,6 @@ export function definitionsAnywhere(cwd: string, q: DefQuery = {}): DefEntry[] {
       continue;
     }
     const had = ids(before);
-    const name = l.label.replace(/^profile /, '');
     const held = layersOf(cwd, l.chain).at(-1)?.held ?? [];
     for (const h of held) {
       // The key as the one above spells it: an entry is one, whatever its letters.
@@ -350,38 +292,14 @@ export function definitionsAnywhere(cwd: string, q: DefQuery = {}): DefEntry[] {
       else book.removed(h.kind, as, l.label);
     }
     const written = new Set(held.map((h) => `${h.kind}\u0000${lower(h.key)}`));
-    for (const e of now)
-      if (!had.has(`${e.kind}\u0000${e.key}`) && !written.has(`${e.kind}\u0000${lower(e.key)}`))
-        book.add(e, { from: l.label, file: projectFileOf(cwd, e) });
+    // The element types of the grammar are those of the profile in force now, whichever layer is asked of:
+    // the definitions alone say which are this one's.
+    const more = (e: Omit<DefEntry, 'where'>) =>
+      e.kind !== 'type' && !written.has(`${e.kind}\u0000${lower(e.key)}`);
+    for (const e of now) if (!had.has(`${e.kind}\u0000${e.key}`) && more(e)) book.add(e, { from: l.label });
     const after = ids(now);
     for (const e of before)
-      if (!after.has(`${e.kind}\u0000${e.key}`) && !written.has(`${e.kind}\u0000${lower(e.key)}`))
-        book.removed(e.kind, e.key, l.label);
-    // The project's own element types (its *.selectors files outside the profile folders): a type it
-    // defines, or a built-in one it gives again; one it marks removed is taken out.
-    if (!l.parent)
-      for (const { key, def, file } of projectTypes(cwd)) {
-        if (def?.removed === true) book.removed('type', title(key), l.label);
-        else
-          book.add(
-            { key: title(key), kind: 'type', about: def?.about ?? '', example: def?.example ?? '' },
-            { from: l.label, file },
-          );
-      }
-    // A profile folder's own element types (its *.selectors files).
-    if (l.parent) {
-      let folder: ReturnType<typeof readProfileFolder>;
-      try {
-        folder = readProfileFolder(cwd, name);
-      } catch {
-        folder = undefined;
-      }
-      for (const [t, { def, file }] of Object.entries(folder?.types ?? {}))
-        book.add(
-          { key: title(t), kind: 'type', about: def.about ?? '', example: def.example ?? '' },
-          { from: l.label, file },
-        );
-    }
+      if (!after.has(`${e.kind}\u0000${e.key}`) && more(e)) book.removed(e.kind, e.key, l.label);
   }
   blockKinds(cwd, book);
   return book.list();

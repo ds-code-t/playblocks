@@ -317,6 +317,15 @@ test('a mistake that only a step would show is told where the definition is writ
   ];
   for (const [kind, key, value, why] of refused)
     assert.match(String((await add('project', kind, key, value)).err?.msg), why, `${kind} ${key}`);
+  for (const [rush, why] of [
+    [{ kind: 'nmber' }, /its input "rush" is of no kind there is/],
+    [{ kind: 'number', default: 'soon' }, /the default of its input "rush" is a number, and this is "soon"/],
+  ] as const) {
+    const value = JSON.stringify({ inputs: { rush } });
+    const at = ['defs.add', 'project', '--kind', 'template function', '--key', 'fee'];
+    const fee = await run(...at, '--value', value, '--code', '{"run":"() => 1"}');
+    assert.match(String(fee.err?.msg), why);
+  }
   assert.equal(existsSync(join(dir, 'profiles/default/verbs')), false);
   // One that does itself only where something holds ends, and one that does it through another does not.
   const some = { uses, way: 'if the Button in it is visible, tidy it' };
@@ -409,20 +418,16 @@ test('a word says of itself what its innermost definition says; a whenever line 
 
 test('a value type given in a profile is in force there and in the profiles inside it, over the project and PlayBlocks', async () => {
   const { valueTypeDef, isOf, useProfilesInForce } = await import('../lexicon/index.ts');
-  const save = (...a: string[]) => run('valuetypes.save', ...a);
-  assert.ok((await save('order-id', 'ORD-\\d{4}')).ok);
-  const own = await save(
-    'order-id',
-    'PEGA-\\d{6}',
-    '--profile',
-    'Pega',
-    '--reads',
-    '{"PEGA-123456":"PEGA-123456"}',
-  );
+  const save = (at: string, key: string, value: object) =>
+    run('defs.add', at, '--kind', 'value type', '--key', key, '--value', JSON.stringify(value));
+  assert.ok((await save('project', 'order-id', { writings: ['ORD-\\d{4}'] })).ok);
+  const own = await save('project/Pega', 'order-id', {
+    writings: ['PEGA-\\d{6}'],
+    reads: { 'PEGA-123456': 'PEGA-123456' },
+  });
   assert.ok(own.ok, JSON.stringify(own));
-  // A shipped type may be given again in a profile (never in the project file).
-  assert.ok((await save('number', '\\d+', '--profile', 'Pega/Claims')).ok);
-  assert.equal((await save('number', '\\d+')).ok, false);
+  // A type PlayBlocks ships may be given again.
+  assert.ok((await save('project/Pega/Claims', 'number', { writings: ['\\d+'] })).ok);
   assert.deepEqual(valueTypeDef('order-id', [])?.writings, ['ORD-\\d{4}']);
   assert.deepEqual(valueTypeDef('order-id', ['Pega'])?.writings, ['PEGA-\\d{6}']);
   assert.deepEqual(valueTypeDef('order-id', ['Pega', 'Pega/Claims'])?.writings, ['PEGA-\\d{6}']);
@@ -437,10 +442,7 @@ test('a value type given in a profile is in force there and in the profiles insi
     profile?: string;
   }[];
   assert.equal(list.find((v) => v.name === 'order-id')?.profile, 'Pega');
-  assert.ok((await run('valuetypes.remove', 'order-id', '--profile', 'Pega')).ok);
+  assert.ok((await run('defs.change', 'project/Pega/value-type/order-id', '--action', 'inherit')).ok);
+  await run('valuetypes.list', '--profile', 'Pega');
   assert.deepEqual(valueTypeDef('order-id', ['Pega'])?.writings, ['ORD-\\d{4}']);
-  assert.match(
-    readFileSync(join(dir, 'profiles', 'Pega', 'Claims', 'valuetypes.selectors.yaml'), 'utf8'),
-    /number/,
-  );
 });

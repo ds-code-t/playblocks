@@ -1,52 +1,93 @@
 // What a function is given and gives back, and what a defined value gives, read as the kind each says.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { type TestContext, test } from 'node:test';
 import { read } from '../backbone/index.ts';
 import { defineValue, undefineValue } from '../data/index.ts';
-import { resolve, resolveAsync } from '../template/index.ts';
+import { resolve, resolveAsync, setProjectFunctions } from '../template/index.ts';
 import { stepEngine } from './core.ts';
-import { defineFunction } from './index.ts';
+import { type FunctionSays, functionsOf } from './functions.ts';
+import './index.ts';
 
 const stops = (template: string, why: RegExp) => assert.throws(() => resolve(template), why);
 
-test('a parameter is read as its kind; a value that is none names the parameter and the function', () => {
-  defineFunction(
-    'pbTimes',
-    {
-      params: [
-        { name: 'size', kind: 'number' },
-        { name: 'how', kind: 'up/down' },
-        { name: 'by', kind: 'number/~none' },
-      ],
-    },
-    (size: number, how = 'up', by: number | null = 2) => (how === 'up' ? size * (by ?? 1) : size / (by ?? 1)),
+/** Put these template functions in force, each with what it says and the code it runs. */
+function functions(
+  t: TestContext,
+  of: Record<string, FunctionSays & { run: (given: any) => unknown }>,
+): void {
+  setProjectFunctions(
+    functionsOf(
+      Object.entries(of).map(([key, parts]) => {
+        const said = { ...parts } as Record<string, unknown>;
+        const own = {
+          kind: 'template function',
+          key,
+          parts: said,
+          parked: [],
+          outside: [],
+          file: key,
+          path: key,
+        };
+        return { kind: 'template function', key, profile: 'default', parts: said, own };
+      }),
+    ),
   );
+  t.after(() => setProjectFunctions(functionsOf([])));
+}
+
+test('an input is read as its kind; a value that is none names the input and the function', (t) => {
+  functions(t, {
+    pbTimes: {
+      inputs: {
+        size: { kind: 'number' },
+        how: { kind: 'up/down', default: 'up' },
+        by: { kind: 'number/~none', default: 2 },
+      },
+      run: ({ size, how, by }) => (how === 'up' ? size * (by || 1) : size / (by || 1)),
+    },
+    pbAll: { inputs: { of: { kind: 'data' } }, run: ({ of }) => (of as unknown[]).join('+') },
+  });
   assert.equal(resolve('{{$pbTimes("1,200.5")}}'), 2401);
   assert.equal(resolve('{{$pbTimes("12", "down", "4")}}'), 3);
   // Nothing is given where the kind says so.
-  assert.equal(resolve('{{$pbTimes(5, "up", null)}}'), 5);
+  assert.equal(resolve('{{$pbTimes(5, "up", "")}}'), 5);
+  // Any value is taken as what it stands for.
+  assert.equal(resolve('{{$pbAll(["a", 2])}}'), 'a+2');
   stops('{{$pbTimes("many")}}', /the size of \$pbTimes is a number, and this is "many"/);
   stops(
     '{{$pbTimes("1,200")}}',
     /the size of \$pbTimes is a number, and this is "1,200" \(it could be 1200 or 1\.2\)/,
   );
-  stops('{{$pbTimes(null)}}', /the size of \$pbTimes is a number, and this is nothing/);
+  stops('{{$pbTimes()}}', /the size of \$pbTimes is a number, and this is nothing/);
   stops('{{$pbTimes(5, "sideways")}}', /the how of \$pbTimes is "up" or "down", and this is "sideways"/);
+  stops('{{$pbTimes(5, "up", 1, 9)}}', /\$pbTimes takes 3 \(size, how, by\), and this call gives 4/);
 });
 
-test('what a function gives is read as its kind, a promise too', async () => {
-  defineFunction('pbFee', { gives: 'money' }, () => '$12.50');
+test('what a function gives is read as its kind, a promise too', async (t) => {
+  functions(t, {
+    pbFee: { gives: 'money', run: () => '$12.50' },
+    pbFree: { gives: 'money', run: () => 'free' },
+    pbSoon: { gives: 'number', run: async () => '1,200.5' },
+    pbNone: { gives: 'number', run: () => undefined },
+    pbMaybe: { gives: 'number/~none', run: () => '' },
+    pbWrong: { gives: 'nmber', run: () => 1 },
+  });
   assert.equal(String(resolve('{{$pbFee()}}')), '$12.50');
-  defineFunction('pbFree', { gives: 'money' }, () => 'free');
   stops('{{$pbFree()}}', /\$pbFree gives a money, and this is "free"/);
-  defineFunction('pbSoon', { gives: 'number' }, async () => '1,200.5');
   assert.equal(await resolveAsync('{{$pbSoon()}}'), 1200.5);
-  defineFunction('pbNone', { gives: 'number' }, () => undefined);
   stops('{{$pbNone()}}', /\$pbNone gives a number, and this is nothing/);
-  defineFunction('pbMaybe', { gives: 'number/~none' }, () => '');
   assert.equal(resolve('{{$pbMaybe()}}'), '');
-  defineFunction('pbWrong', { gives: 'nmber' }, () => 1);
   stops('{{$pbWrong()}}', /\$pbWrong gives/);
+});
+
+test("a function over one of PlayBlocks' own takes its place, and gives it back when it goes", () => {
+  const before = resolve('{{$uppercase("a")}}');
+  assert.equal(resolve('{{$firstNonBlank("", "b")}}'), 'b');
+  setProjectFunctions({ firstNonBlank: () => 'mine' });
+  assert.equal(resolve('{{$firstNonBlank("", "b")}}'), 'mine');
+  setProjectFunctions({});
+  assert.equal(resolve('{{$firstNonBlank("", "b")}}'), 'b');
+  assert.equal(resolve('{{$uppercase("a")}}'), before);
 });
 
 test('a defined value gives its kind, once it is made', () => {
@@ -63,8 +104,8 @@ test('a defined value gives its kind, once it is made', () => {
   }
 });
 
-test('a line knows the kind of a reference that is one definition alone', () => {
-  defineFunction('pbSum', { gives: 'number' }, () => 5);
+test('a line knows the kind of a reference that is one definition alone', (t) => {
+  functions(t, { pbSum: { gives: 'number', run: () => 5 } });
   const said = (line: string) => {
     const r = read(stepEngine(), line);
     return r.ok ? '' : r.message;

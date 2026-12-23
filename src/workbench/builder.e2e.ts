@@ -5,9 +5,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
+import { codeText } from '../registry/index.ts';
 import { startWorkbench } from './index.ts';
 import { clickMoved } from './e2ereveal.ts';
 
@@ -32,14 +33,12 @@ test('the picker, the builder, definitions, text toggles and the data view', asy
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'b.spec.ts': SPEC,
-    'blocks/shout.ts': `import { defineFunction } from 'playblocks';
-
-defineFunction('shout', {
-  help: 'Capitals and an exclamation mark.',
-  params: [{ name: 'text', kind: 'text' }],
-}, (text: string) => \`\${text.toUpperCase()}!\`);
-`,
     'data/admin.yaml': '$key: adminUser\nurl: https://example.com\n',
+  });
+  defineIn(dir, 'template function', 'shout', {
+    about: 'Capitals and an exclamation mark.',
+    inputs: { text: { kind: 'text' } },
+    run: codeText('({ text }) => `${text.toUpperCase()}!`'),
   });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -107,7 +106,7 @@ defineFunction('shout', {
   );
   assert.ok(asText.includes('click the "Save" Button, then wait for 2 seconds'), String(asText));
 
-  // The builder: a function with a typed parameter and its code, written into blocks/.
+  // The builder: a function with a typed input and its code, a definition of the project's.
   await clickMoved(page, '#build');
   await page.waitForSelector('#builder[open]');
   await page.fill('#builder-name', 'initials');
@@ -121,13 +120,15 @@ defineFunction('shout', {
   );
   await page.fill('#builder-gives', 'text');
   await page.click('#builder-save');
-  await page.waitForFunction(() => /Saved blocks\//.test(document.querySelector('#status')!.textContent!));
-  const built = readFileSync(join(dir, 'blocks', 'initials.ts'), 'utf8');
-  assert.match(built, /defineFunction\(\n {2}'initials',/);
-  assert.match(built, /help: 'The first letters of a name\.',/);
-  assert.match(built, /\{ name: 'text', kind: 'text' \},/);
+  await page.waitForFunction(() =>
+    /Saved profiles\/default\/template-functions\//.test(document.querySelector('#status')!.textContent!),
+  );
+  const built = readFileSync(join(dir, 'profiles/default/template-functions/initials.ts'), 'utf8');
+  assert.match(built, /export default define\('template function', 'initials', \{/);
+  assert.match(built, /about: 'The first letters of a name\.',/);
+  assert.match(built, /inputs: \{\n\s+text: \{\n\s+kind: 'text',/);
   assert.match(built, /gives: 'text',/);
-  assert.match(built, /\(text\) => \{\n {4}return text\.split/);
+  assert.match(built, /run: \(\{ text \}\) => \{\n {4}return text\.split/);
   // It is in the picker now.
   await page.keyboard.press('/');
   await page.waitForSelector('#picker[open]');
@@ -138,7 +139,10 @@ defineFunction('shout', {
   // The project's own function opens its real TypeScript.
   await page.evaluate(() => (window as any).pbOpenDefinition('shout'));
   await page.waitForSelector('#editor[open]');
-  assert.match((await page.textContent('#editor-title')) ?? '', /blocks\/shout\.ts:3/);
+  assert.match(
+    (await page.textContent('#editor-title')) ?? '',
+    /profiles\/default\/template-functions\/shout\.ts:3/,
+  );
   await page.click('#editor button[value="cancel"]');
 
   // The data view: a copy can't keep a $key: remove it, or a new key (red until unique).
