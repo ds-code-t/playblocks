@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5dx of docs/plan.md, urgent: a table of fields taken for the next one's head, a title left of the page, a press on a cut title, the title of a cell asked of every table above it, to completion
 started: 2026-12-23T18:44:31Z
 last seen: 2026-12-23T19:38:55Z
-inbox mark: 2026-12-23T20:12:39Z
+inbox mark: 2026-12-23T20:13:17Z
 
 ## Log
 - 2026-12-23T18:44:31Z started: Take step 5dx of docs/plan.md, urgent: a table of fields taken for the next one's head, a title left of the page, a press on a cut title, the title of a cell asked of every table above it, to completion
