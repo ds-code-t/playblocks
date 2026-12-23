@@ -82,14 +82,14 @@ test('a long secret with a digit in it is that secret however a page says it aga
   assert.deepEqual(standsIn(files, /qx7r|p2mk|9vtz|4hwd/gi), []);
   // Ten of its digits: fewer are in a trace's clock times by chance.
   assert.deepEqual(standsIn(files, new RegExp([...'8937040044'].join('\\D{0,3}'), 'g')), []);
-  assert.ok(files.some(([p, text]) => p.endsWith('log.jsonl') && text.includes('kept ******')));
   // A line that comes just after the last key may still tell how the secret begins, and goes as a whole.
-  assert.ok(
-    files.some(
-      ([p, text]) =>
-        p.endsWith('log.jsonl') && /"console",.*"msg":"(?:paid with \*{6}|\[redacted\])"/.test(text),
-    ),
-  );
+  for (const [test, said] of [
+    ['in-the-console-alone', 'paid with'],
+    ['what-its-field-kept', 'kept'],
+  ]) {
+    const log = files.find(([p]) => p.endsWith('log.jsonl') && p.includes(test))![1];
+    assert.match(log, new RegExp(`"console",.*"msg":"(?:${said} \\*{6}|\\[redacted\\])"`));
+  }
   assert.ok(files.some(([p, text]) => p.includes('/frames/') && text.includes('Kestrelmoon is a bird')));
 });
 
