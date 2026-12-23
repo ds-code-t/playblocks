@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dx of docs/plan.md, urgent: a table of fields taken for the next one's head, a title left of the page, a press on a cut title, the title of a cell asked of every table above it, to completion
 started: 2026-12-23T18:44:31Z
-last seen: 2026-12-23T20:49:08Z
+last seen: 2026-12-23T21:07:14Z
 inbox mark: 2026-12-23T20:47:43Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-23T20:47:43Z
 - 2026-12-23T19:12:40Z changed what step-5dx touches
 - 2026-12-23T19:38:55Z findings 1, 2, 3 and 6 are built with their guards, each put-back fails one; ten libraries clean at every place they scroll to; the neighbours' browser files next
 - 2026-12-23T20:36:35Z changed what step-5dx touches
+- 2026-12-23T21:07:14Z built whole, green on 5eh's tree (b14db3505); holding for its turn after 5dv
