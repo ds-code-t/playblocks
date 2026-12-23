@@ -2,6 +2,8 @@
 
 Each part is of one step. The findings are numbered through, so one number names one finding on this page.
 
+**What comes first, over all six:** 2, a secret in clear (step 5bl's); 13 and 1, checks that always pass; 25 and 7, a press in a thing the line did not name, that passes; 17, a repeat that a test leaves out; 10 and 11, a drop-down left other than the line says; 9, no title names a cell on three real grids. 5az's line can be struck once 17 is mended and one put-back has a guard, 5ap's once 9 is mended and two have; the others wait for what their part says.
+
 ## Step 5ar
 
 Chat `pass-5bj-1222`, 2026-12-22. This chat built none of what it checks. It proves the line of step 5ar (the rest of what pass 5ab found: signs, cut names, a reference with nothing in it, secrets a page says again) under "Second pass" in `docs/open-items.md`, by running the program as the line says (held call 57), and changes nothing but this page and its own step's line in `docs/plan.md`.
@@ -221,3 +223,205 @@ My recommendation: `set` on what is a Dropdown opens it and chooses, whatever it
 - (2) Material UI 9, Ant Design 5.29, react-select 5, PrimeReact 10, Element Plus 2, Vuetify 3 and Angular Material 22, bundled from their packages, each with an empty one with a prompt, a chosen one, one with a search, one for several, one switched off and one with 500 options; what the app holds was asked of its own state after each case.
 - (4) The reads are Chrome's own (`DOMSnapshot.captureSnapshot`), counted from Playwright's protocol log.
 - (5) The grids are Material UI's DataGrid and Table with a head that stays, AG Grid 37 with a column that stays, Ant Design's Table plain, with a height, and with a table in a row, KendoReact's Grid 18 without and with one, and DataTables 3 with a height.
+
+## Step 5au
+
+| Point of the line | Result |
+| --- | --- |
+| (1) the guards and the eleven put-backs | hold: each fails a guard, for the reason the line gives |
+| (2) eight drawings of a checkbox in five places, with a link in the label and without, on a page and on a session | each of the 156 tried is seen, pressed once and never on the link, one Checkbox and not two. **Under a spinner's veil or a dimmed page one drawing of the eight stays visible (finding 16)** |
+| (3) twelve random pages of texts with words a style draws, 480 questions | what is drawn is found with the text's own words, without them and alone. **Not clean: where nobody sees the drawn words they count as seen (finding 14).** In the past, all right after nine kinds of change: an attribute, a class of a parent, a sheet put in or switched off, a rule, a variable, a width, a box ticked, a shadow root |
+| (4) every claim of the grammar with a time after it | 59 read as with the time in front, 107 of 109 are refused with `is` (the two others are in the past already), and none of 132 actions takes one. **Not clean: a claim with an adverb loses its past (finding 13), and one that ends with a place takes no time (finding 16)** |
+| (5) three clones that start under one name at the same moment, six times | holds: one wrote each time, and the other two were told to take a name of their own |
+
+The line cannot be struck yet. **To fix first: 13, a check that always passes.**
+
+### 13. With an adverb, a check of the past asks how the page stands now
+
+A section said `Saving` and says `Saved` now:
+
+| The line | Its answer |
+| --- | --- |
+| `ensure the "S" Section contained "Saving" in the last 1 minute` | holds, rightly |
+| `ensure the "S" Section loosely contained "saving" in the last 1 minute` | **fails: it holds for 0 of 1** |
+| `ensure the "S" Section did not contain "Saving" in the last 1 minute` | fails, rightly: no, it did |
+| `ensure the "S" Section did not loosely contain "saving" in the last 1 minute` | **holds** |
+| `ensure the "S" Section text was not loosely "SAVING" in the last 1 minute` | **holds** |
+
+The same with every adverb (`precisely contained "Saving"` fails), and with the time in front. The reading has the past and the time; the plan made of it has neither where an adverb stands with the word (`assertOf0` in `src/steps/bind.ts`), so the check is one of now. With the time in front it is older. With the time after, the line was not read before step 5au; it is now, and its time is left out, which is what the step's own call says must not happen. My recommendation: the past is kept for a comparison with an adverb too, or such a line is refused as it is read.
+
+### 14. Words a style draws count as seen where nobody sees them
+
+The step finds what `::before` and `::after` draw, and leaves out what is transparent as a whole, hidden, or of no size of letter. The other ways a page keeps words out of sight it does not ask of them:
+
+| How the words are kept out of sight | Drawn by a style | The same words in an element |
+| --- | --- | --- |
+| `opacity: 0`, `visibility: hidden`, `font-size: 0`, `display: none` | not visible | not visible |
+| `transform: scale(0)`, as a tooltip that grows when the mouse is over it | **visible** | not visible |
+| far off to the left, below the screen (`position: fixed`), cut away (`clip`, `clip-path`), a box of no height | **visible** | not visible |
+| white on white, letters of one pixel | **visible** | not visible |
+
+So `ensure the "Delete this row" Text is visible` holds over a tooltip that nobody opened, `is not visible` fails, and a check of the past says the same. Before step 5au no drawn word was found at all, so none of these held. Words in no colour (`color: transparent`) count as seen in both, which is step 5bb's.
+
+My recommendation: a drawn word is asked where its box is, as an element is; where the read cannot tell its box (`scale`, `clip` and a place far off are in its style), it is not seen. Not tried.
+
+### 15. The words of a field's label are two Texts (older)
+
+On `<label for="a">City</label><input id="a" value="Bath">`, and with a checkbox, a radio button or a list in place of the text box:
+
+| The line | Its answer |
+| --- | --- |
+| `ensure the "City" Text is visible`, `click the "City" Text` | **`2 elements match Text "City"`** |
+| `ensure exactly 1 "City" Text is visible` | **fails: 2 of 2** |
+| `get the 2nd "City" Text` | `Bath`: the second is the field |
+
+The field is called by its label, so it counts as a Text of that name. With the label round the field there is one. A person reads the word once, and this is most forms there are. My recommendation: a Text is called by the words it shows itself, never by those that name it from elsewhere. Not tried.
+
+### 16. Small points
+
+- **A drawing beside its input, the label somewhere else** (`<span><input><span onclick=…></span></span><label for=…>`): under a white veil over the whole page or a page dimmed by half, the checkbox is still visible, where a bare one and the other seven drawings are not. `faceOver` in `src/snapshot/faces.ts` takes the state of the drawing, which has no words to be dimmed, where no label holds it. A press on it fails and says that it lands on the sheet.
+- **`ensure the Row was visible in the Table in the last 5 seconds` is refused** (`"in" cannot stand here`), as with `existed`: after a place the time finds no room. In front it reads.
+- **Words moved out of their box by `text-indent: -999px`,** the old way to put a picture in place of a text, count as seen, drawn or not (older).
+
+### What was run
+
+- (2) The input in sight under a sibling that takes the press or lets it through, a `::before` of its label, of the words beside it, or of a label elsewhere, a picture, a track with a knob, and a drawing with its own press beside the label; plain, in a card with a border, scrolled, in a frame and in a web component. Pressed, then set back by `set … to "off"`; the page noted each change and each press on the link. Then a veil with a spinner, a cookie banner over the whole page, and a page dimmed behind a dialog.
+- (4) The claims are the examples the grammar is proved with, put in the past, their plans compared but for the group a time in front makes. A comparison in the plain present has no past where English writes it with `was` (`equals`).
+
+## Step 5az
+
+| Point of the line | Result |
+| --- | --- |
+| (1) the guards and the ten put-backs | the guards pass, and nine put-backs fail one, for the reason the line gives. **`noteMouse` that never lets go of the mouse is not noticed,** in two ways of writing it |
+| (2) eleven comparing words, each with `not`, against a value that is there, that is not, that comes late, on either side, by `ensure` and in an `if`; `between` with a value at either end; against another browser, by `ensure` and `pb.test` | holds: none of 306 went the wrong way, and each says which thing is not there. **Not clean: a list joined by `and` (finding 18)** |
+| eight ways to compare (seven adverbs and none) between two values of a page, 13 pairs, eight words | holds: each of the 1,118 that read answers as the same letters written in the line do |
+| (3) words, a picture, a blank screen, the console and a request, with `where` and without, seen in another tab and another browser, over lines through two and three pages | 52 of 54 fire once, on the page that shows it, and what the trigger presses is pressed there. **The two others: the console of a tab the test opened itself (finding 19).** PlayBlocks' own cost was not tried |
+| (4) 24 lines of many shapes in the log view, and those with gestures, loops and places on a session | each phrase shows what it did. **Not clean: a repeat inside a gesture is not done in a test (finding 17),** and a small point |
+
+The line can be struck once 17 is mended and `noteMouse` has a guard; 18 and 19 are older and narrow.
+
+### 17. In a test, a phrase that says how often is done once inside a gesture, and passes (older)
+
+| The line | A session presses | A test presses |
+| --- | --- | --- |
+| `click the "B" Button -> click the "C" Button 2 times` | B C C | **B C** |
+| `click the "A" Button 2 times -> click the "B" Button` | A A B | **A B** |
+| `click the "A" Button -> scroll down 3 times` | A and three turns | **A and one turn** |
+| `2 times, click the "B" Button -> click the "C" Button` | B C B C | B C B C |
+
+So an agent tries the line on a session, sees it work, and the test it writes does something else and passes. The log view shows each phrase done once, which is what happened. My recommendation: a gesture does each of its phrases as often as it says, on both sides.
+
+And a phrase that is no action in a gesture (`click the "A" Button -> log "x" -> …`) is refused by a test as it runs, and done by a session.
+
+### 18. In a list joined by `and`, a thing that is not there is left out, and the check holds (older)
+
+| The line, where the cell says `Pears and plums` and no Cell is called `Nope` | Its answer |
+| --- | --- |
+| `ensure the 3rd Cell text contains ("Pears" and "zzz")` | fails, rightly |
+| `ensure the 3rd Cell text contains (the 1st Cell text and the "Nope" Cell text)` | **holds** |
+| `ensure the "Code" Textbox value equals (… and the "Nope" Cell text)`, `is less than (… and …)` | **hold** |
+| `ensure the 3rd Cell contains (the 1st Cell text and the "Nope" Cell text)`, of the thing and not of its text | fails, and says which is not there |
+
+The step's first call says that a comparison with a value of a thing that is not there does not hold. `wants` in `src/lexicon/evaluate.ts` puts the values of all the list's things together and hears that one gave none; what it hears counts only where the comparison did not hold. My recommendation: joined by `and`, one that is not there decides.
+
+### 19. What a page logs at its first press is lost in a tab the test opened itself (older)
+
+After `const t = await page.context().newPage(); await t.goto(…)`:
+
+| The first line that names the tab | Heard |
+| --- | --- |
+| `click the "Log" Button in the 2nd Tab` (`console.log`), a press that throws, one that logs an error | **nothing: no whenever line fires, and neither `log.jsonl` nor the signals after the run have it** |
+| the same as a second press there, 50 ms later, after `switch to the 2nd Tab`, or as `in the 2nd Tab, click …` | heard |
+| a popup the page opened, a browser a line opened or was given | heard |
+
+It seems that the page is listened to only once a phrase has been there. An error nobody caught at that press is in no report. My recommendation: a phrase that goes to another page listens there before it acts, as a context in front of the line does.
+
+### 20. Small points
+
+- **A check of one thing or another shows as failed in the log view** (`ensure the "Z" Button is visible, or the "A" Button is visible`, which passes by the second): red, with ×2 (older).
+- **In a filter nothing says which thing is not there:** `ensure exactly 2 Rows that do not contain the "Nope" Cell text exist` says that no Row was found, and `ensure no Row that contains the "Nope" Cell text exists` holds, as with a misspelt name.
+- **`in the 2nd Row, if it contains "Bo", …` takes the no in a test and says nothing,** where a session says that `it` has nothing to refer to (older; near step 6b-5's small point on `it`).
+- **`is between the 2nd Cell number in the "Alice" Browser and 50` does not read,** and neither does a place after the second end.
+
+## Step 5bf
+
+| Point of the line | Result |
+| --- | --- |
+| (1) the guards and the eleven put-backs | hold: each fails a guard, for the reason the line gives |
+| (2) five keys (a word, several words, signs, a token of 58 letters, groups of digits), known from the first line or only at the end, in eight kinds of test, plain and `dense`: 160 tests, 4,754 files in the plain half alone; and seven live sessions, 27 replies each | known from the first line: in no file and no reply, but for a property's name (finding 21) and what Playwright cuts itself (step 5bl's). **Known only later: pieces stay in two ways (findings 22 and 23), and in a third by a line break (24)** |
+| (3) a long address, a reply, a table, pages in Japanese and in Thai | holds: an address stands whole, the others are cut between two words or two letters and still say what was read |
+
+The line cannot be struck yet: 22 is a cut by hand that is left.
+
+### 21. A secret that is the name of a property stays in clear (older)
+
+`data.set('totals', { [key]: 1 })`, with the key marked as a secret in the line before: `"Quokka-99-wombat-77":1` stands in `log.jsonl`, `record.json`, the project's `library.db` and the run's events, for all five keys, known first or last. A map by card, by account or by e-mail address is written like that. What is masked in a value is each text in it, and never what a text is kept under. My recommendation: the names of properties are masked as the texts are, where a record is written.
+
+### 22. A value in the record is still cut by hand, inside a secret
+
+`cutValue` in `src/records/events.ts` keeps the first 2,000 letters of a resolved or saved value, the first 500 of a line before and after it is filled, and the first 300 of what a reference is made of, wherever that is. After `run "Echo" passing "it" set to "…"`, where a later line says that a part of it is a secret, the record holds `eyJhbGciOiJub25lIn0X`, 20 letters of the token, and `48 marbl` of the key of several words. It is in `record.json`, `library.db` and the events. The step's line says that no cut by hand is left, and `npm run check:boundaries` passes with this one there, since it cuts by a name and not by a number. My recommendation: it cuts as `keptShort` does, and the check takes any `slice(0, …)` in what is told.
+
+### 23. The word in front of the `…` stays
+
+A message that cuts a secret of several words loses each word of three letters or more, as the call says, but for the last: `it is "word word ****** ****** 3340…"`, `word word Zebra…`. It is in Playwright's own reports, `junit.xml`, `error-context.md` and the log. `WORD` in `src/template/pieces.ts` takes the `…` for a letter of the word, so its hash is another. My recommendation: `…` ends a word.
+
+### 24. Small points
+
+- **A secret that begins with digits, after a line break in a quoted text,** and known only later: `then\n4929 ****** ****** 5528\nword` in a step's error in Playwright's reports. The `\n` is written as two signs there, and `n4929` passes for a pointer to an element, which is kept.
+- **A refusal suggests the nearest names however far they are:** no Button is called `東京`, `Did you mean "J" or "A" or "R"?`, which are Sections.
+
+### What was run
+
+- (2) Twenty checks, ten refusals, fourteen saves and reads, a loop, a flow by code and by a line, places called by the key, a dialog, a file given, the console, a request, the address, a service that repeats the key in a long reply, an error thrown, and Playwright's own `expect`. Each file was searched for any five letters of the key in a row, as they are, as JSON, HTML and an address write them; Playwright's trace was left out. A live session was asked by `step`, `snap`, `glance`, `find`, `watch`, `network` and six more. Pictures were not looked at.
+
+## Step 5bg
+
+| Point of the line | Result |
+| --- | --- |
+| (1) the guards and the nine put-backs | hold: each fails a guard, for the reason the line gives |
+| (2) 13 kinds of dialogs, sections, cards, list items and rows, alone and with two others, that give way to the next at once or after 250 ms, led to in nine ways, on a page and on a session: 1,026 lines | no press lands in another dialog, nor in another list item, row or card where there are several. **Not clean: a section alone in the box around it (finding 25), a card or a row with nothing else to tell it by (finding 26).** A thing kept by its place alone (`save the 1st Card as "d"`) goes on to the next, which is finding 7 |
+| (3) 12 kinds drawn anew with no id after each press, whose state changes, sorted and numbered anew or not: 864 lines | none lands in another but for finding 7. **Some are lost where the calls do not say so (finding 27), and on a session half of those a test gets through (finding 28)** |
+| (4) a window of the desktop | not run: it needs Windows |
+| (5) 2,000 rows drawn anew with each press | holds: 1.4 to 1.5 s for a press in a row, 3.0 s for three, 0.6 s to keep a row, as on the commit before the step (1.4, 2.8, 0.6) |
+
+The line cannot be struck yet. **To fix first: 25, where a line presses in a section it did not name, and passes.**
+
+### 25. A section alone in the box around it: the press lands in the next one, and passes (older)
+
+```html
+<main><section><h2>Pears</h2><p>One of many</p><button>OK</button><button>Note</button></section></main>
+```
+
+OK brings the same with `Plums` in its place. `in the "Pears" Section, click the "OK" Button, then click the "Note" Button` presses Plums' Note and passes. So do `in the Section containing "Pears", …`, a section kept by its words, and `ensure {{d}} is visible`.
+
+| What stands round the section | The line's place is | The second press |
+| --- | --- | --- |
+| nothing, or a text or another section beside it | the section | refused, rightly |
+| a `<div>` or a `<main>` with nothing else in it | **that box** | **in Plums** |
+
+The box holds the heading and all the words, so it is the Section that is found. Its own heading is none, since that stands in a section inside it (`headOf` in `src/snapshot/same.ts`), so it is still the same while any of its words is there, and a `<main>` is never asked what it is called. A page of a router is built like this: one section in a `<main>`. My recommendation: of a box and the one section that fills it, the section is the one found. Then the rest of the step holds as it is.
+
+### 26. With nothing else to tell it by, the next card or row is taken for it (older)
+
+| The one thing there | The lines that press in the next one and pass |
+| --- | --- |
+| a card with no heading (`In stock`, then its name in bold) | `in the Card containing "Pears", …`, `in the 1st Card, …`, `in {{d}}, …`, `click the "OK" Button in the Card containing "Pears", then click it` |
+| a row whose first words are its state | `in the 1st Row, …`, `in {{d}}, …` after `save the Row containing "Pears" as "d"`, and `then click it` |
+| a card with a heading, a section with an `aria-label` | `click the "OK" Button in the Card containing "Pears", then click it` |
+
+The calls say that a box with no name is told by any of its words, and that such a row is lost. But where the line itself said `Pears`, and nothing there says it any more, the line did not name what it presses. `in the Row containing "Pears", …` is right: the step asks there whether the words that led to the row are true of it. My recommendation: the same is asked of a box, of a thing kept by its words, and of what `it` stands in.
+
+### 27. Lines lost that the calls do not name
+
+| What the page draws anew | A line that goes on in it |
+| --- | --- |
+| a heading with its state in it (`<h3>Plums <span class="badge">New</span></h3>` that becomes `Open`) | **lost, alone too; before the step it went on where it was alone** |
+| a list item that says all in one text (`Plums is New`) | **the same** |
+| a count in brackets in the heading (`Plums (0)` that becomes `Plums (1)`), with another one beside it | lost (older). The call says that it is the same one, which is so only where it is alone |
+| rows with a number in front, sorted and numbered anew | lost (older): the number points to one row and the name to another |
+
+Each fails with a reason, and presses nothing wrong. The first and the third are how boards and carts are drawn (`To do (3)`). My recommendation: a heading without its count is a key as well as a check, and a badge in a heading is no part of the name.
+
+### 28. On a session, a page that draws itself anew just after a press loses the next press (older)
+
+Where the page draws anew 20 ms after a press, as one does that asks a server, 10 of 20 lines that a test gets through fail on a live session: `locator.click: Timeout 2000ms exceeded`, or `Button "Next" was removed`. The press was given an element that was drawn away meanwhile, and it waits for that one; a test finds it again by what tells it. An agent that tries such a line on a session sees a failure that is none. My recommendation: a session finds it again as a test does.
