@@ -1,9 +1,9 @@
 # Chat "build-5bp-1223"
 
-status: active
+status: ended
 purpose: Take step 5bp of docs/plan.md: set on a drop-down that can be typed in (findings 11 and 12 of the pass of 5ap), to completion
 started: 2026-12-23T08:45:42Z
-last seen: 2026-12-23T20:12:18Z
+last seen: 2026-12-23T20:12:23Z
 inbox mark: 2026-12-23T20:01:32Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-23T20:01:32Z
 - 2026-12-23T10:10:31Z the two findings of the pass of 5bb on lists of several are in; rebased on 5cb, the whole check runs
 - 2026-12-23T12:13:17Z every part of npm run check was green on 6b-11's tree (one timed test run once more alone); rebased on 5ck, it runs again
 - 2026-12-23T20:12:18Z released step-5bp: on main as c2379e9e7: set and select on a drop-down that is typed in leave the option chosen, the small points of findings 12, and the pass of 5bb's two on lists of several
+- 2026-12-23T20:12:23Z ended: Step 5bp is on main (c2379e9e7), its calls listed for review, its line under Second pass
