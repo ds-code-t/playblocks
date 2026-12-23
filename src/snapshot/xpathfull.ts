@@ -1,15 +1,61 @@
 // XPath 3 over a kept page, by the optional package fontoxpath, which is given the page as it was written
-// (`written.ts`): each element once, where the page wrote it.
+// (`written.ts`): each element once, where the page wrote it, a frame's page under the tags it was written with.
 import { createRequire } from 'node:module';
 import type { IDomFacade } from 'fontoxpath';
 import { PbError } from '../registry/index.ts';
-import { type Written, writtenOf } from './written.ts';
+import { tagOf, type Written, writtenOf } from './written.ts';
 
 let fontoxpath: typeof import('fontoxpath') | undefined;
 
+/** What a path may stand behind and still start at the root: nothing, an opening sign, an operator. */
+const LED = String.raw`^|[([{,;|=<>!+-]|(?:^|[^\w$@:/.-])(?:and|or|union|intersect|except|div|idiv|mod|to|return|in|satisfies|then|else|eq|ne|is)\s`;
+const FROM_ROOT = new RegExp(String.raw`(?<=(?:${LED})\s*)/\s*(?:html(?![\w.:-])|\*)`, 'g');
+
+/**
+ * An XPath whose paths from the root (`/html/body`) start at the page of the tab and at that of each frame in it:
+ * nothing but the root of a page is an `html`.
+ */
+function fromEachRoot(expr: string): string {
+  // Texts keep their length, so that a place in what is left is one in the whole.
+  const bare = expr.replace(/"[^"]*"|'[^']*'/g, (text) => `"${'_'.repeat(text.length - 2)}"`);
+  let out = '';
+  let from = 0;
+  for (const { index, 0: root } of bare.matchAll(FROM_ROOT)) {
+    out += `${expr.slice(from, index)}//html`;
+    from = index + root.length;
+  }
+  return out + expr.slice(from);
+}
+
+/** The parts of a frame's page as fontoxpath is given them, and back: it reads a tag off the element itself. */
+class Named {
+  readonly #as = new Map<Node, Node>();
+  readonly #real = new Map<Node, Node>();
+  /** An element under the tag it was written with. */
+  as<T extends Node | null>(n: T): T {
+    if (n?.nodeType !== 1) return n;
+    const el = n as unknown as Element;
+    const tag = tagOf(el);
+    if (tag === el.localName.toLowerCase()) return n;
+    let named = this.#as.get(n);
+    if (!named) {
+      const value = { value: tag };
+      this.#as.set(
+        n,
+        (named = Object.create(n, { localName: value, nodeName: value, tagName: value }) as Node),
+      );
+      this.#real.set(named, n);
+    }
+    return named as T;
+  }
+  real<T extends Node>(n: T): T {
+    return (this.#real.get(n) as T | undefined) ?? n;
+  }
+}
+
 /** The page as fontoxpath asks it; undefined where it stands as it was written, all of it, which the package reads itself. */
-function pageFor(page: Written): IDomFacade | undefined {
-  if (page.asItStands && !page.cuts) return undefined;
+function pageFor(page: Written, named: Named): IDomFacade | undefined {
+  if (page.asItStands && !page.cuts && page.roots.length < 2) return undefined;
   const held = new Map<Node, { nodes: Node[]; at: Map<Node, number> }>();
   // A shadow root is a document of its own in its component, after what the page wrote there: no element, so it
   // takes no place, and what stands in it is found inside.
@@ -66,17 +112,18 @@ function pageFor(page: Written): IDomFacade | undefined {
     const { nodes, at } = inside(parent);
     return nodes[at.get(n)! + by] ?? null;
   };
+  const kids = (n: Node) => inside(named.real(n)).nodes;
   const facade = {
-    getAllAttributes: (n: Element) => [...n.attributes],
-    getAttribute: (n: Element, name: string) => page.attribute(n, name),
-    getChildNodes: (n: Node) => inside(n).nodes,
+    getAllAttributes: (n: Element) => [...named.real(n).attributes],
+    getAttribute: (n: Element, name: string) => page.attribute(named.real(n), name),
+    getChildNodes: (n: Node) => kids(n).map((k) => named.as(k)),
     getData: (n: Attr | CharacterData) =>
       ('data' in n ? n.data : n.ownerElement ? page.attribute(n.ownerElement, n.name) : n.value) ?? '',
-    getFirstChild: (n: Node) => inside(n).nodes[0] ?? null,
-    getLastChild: (n: Node) => inside(n).nodes.at(-1) ?? null,
-    getNextSibling: (n: Node) => beside(n, 1),
-    getPreviousSibling: (n: Node) => beside(n, -1),
-    getParentNode: up,
+    getFirstChild: (n: Node) => named.as(kids(n)[0] ?? null),
+    getLastChild: (n: Node) => named.as(kids(n).at(-1) ?? null),
+    getNextSibling: (n: Node) => named.as(beside(named.real(n), 1)),
+    getPreviousSibling: (n: Node) => named.as(beside(named.real(n), -1)),
+    getParentNode: (n: Node) => named.as(up(named.real(n))),
   };
   return facade as unknown as IDomFacade;
 }
@@ -94,11 +141,15 @@ export function xpath3(doc: Document, expr: string): Element[] {
   }
   const fx = fontoxpath!;
   // HTML elements live in the XHTML namespace; make it the default so //button works.
-  const q = `declare default element namespace "http://www.w3.org/1999/xhtml"; ${expr}`;
+  const page = writtenOf(doc);
+  const asked = page.roots.length > 1 ? fromEachRoot(expr) : expr;
+  const q = `declare default element namespace "http://www.w3.org/1999/xhtml"; ${asked}`;
+  const named = new Named();
   try {
-    return fx.evaluateXPathToNodes(q, doc, pageFor(writtenOf(doc)) ?? null, null, {
+    const found = fx.evaluateXPathToNodes(q, doc, pageFor(page, named) ?? null, null, {
       language: fx.evaluateXPath.XQUERY_3_1_LANGUAGE,
     }) as unknown as Element[];
+    return found.map((n) => named.real(n));
   } catch (e) {
     if (e instanceof PbError) throw e;
     throw new PbError('E_INPUT', `bad XPath 3: ${(e as Error).message.split('\n')[0]}`);

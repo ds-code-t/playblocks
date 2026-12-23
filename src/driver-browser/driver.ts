@@ -26,6 +26,7 @@ import {
   givenTold,
   focusedNode,
   documentSheets,
+  frameMarkup,
   hoverRulesOfSheets,
   styleSheetsOf,
   imageColourOf,
@@ -38,7 +39,6 @@ import {
   STYLES,
   topLayerOf,
   unpromptedFields,
-  useParser,
 } from './domsnap.ts';
 import { type InPageReply, metInPage, readInPage } from './inpage.ts';
 import {
@@ -49,11 +49,8 @@ import {
   RECIPES,
   type RevealAction,
   type SnapshotFile,
-  parseMarkup,
   sourceLevel,
 } from '../snapshot/index.ts';
-
-useParser(parseMarkup);
 
 /** A page read now, its snapshot written when wanted (`BrowserDriver.read`). */
 interface PageRead {
@@ -145,17 +142,6 @@ async function alone<T>(page: Page, fn: () => Promise<T>): Promise<T> {
 /** A picture as a data URL, by what its bytes are (a picture that was resized is a PNG). */
 const pictureUrl = (b: Buffer): string =>
   `data:image/${b[0] === 0x89 ? 'png' : 'jpeg'};base64,${b.toString('base64')}`;
-
-/** Turn a captured frame document into markup that can sit inside its <iframe> element. */
-function frameMarkup(html: string): string {
-  return html
-    .replace(/^<html\b/, '<pb-frame')
-    .replace(/<\/html>$/, '</pb-frame>')
-    .replace(/<head\b/, '<pb-head')
-    .replace(/<\/head>/, '</pb-head>')
-    .replace(/<body\b/, '<pb-body')
-    .replace(/<\/body>(?![\s\S]*<\/body>)/, '</pb-body>');
-}
 
 /** How a snapshot's picture is taken: every pixel where the run keeps it as one of its pictures, else small. */
 const pictureAs = (recipe: Recipe) =>

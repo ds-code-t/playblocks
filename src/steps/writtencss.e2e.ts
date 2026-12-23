@@ -80,6 +80,51 @@ test('a ring is drawn round what a key got to, and not round what the mouse pres
   await pb('press "Tab", then ensure the "Send" Button is ringed, and ensure the "Save" Button is not ringed');
 });
 
+test('a frame has a page of its own, whose root and body a selector starts at too', async ({ page }) => {
+  const inner = \`<ul><li>Ada \${pick('Ada')}</li></ul><script>document.querySelector('button').onclick = () => { top.document.title += 'Ada'; };<\\/script>\`;
+  const frame = \`<iframe title="Orders" srcdoc="\${inner.replaceAll('"', '&quot;')}"></iframe>\`;
+  await page.setContent(\`<p>Orders</p>\${frame}\`);
+  await pb('ensure the "Pick" Button exists');
+  expect(await said('ensure no Main List exists')).not.toBe('it held');
+  await pb('ensure the 1st Item is on top, and ensure the Main List contains "Ada"');
+  await pb('click the @root.pick, then click the @root.path, then click the @root.full');
+  await expect(page).toHaveTitle('AdaAdaAda');
+  await page.setContent(\`<ul><li>Bo \${pick('Bo')}</li></ul>\${frame}\`);
+  await pb('ensure the "Orders" Frame contains "Ada"');
+  expect(await said('click the @root.path')).not.toBe('it held');
+  await pb('in the "Orders" Frame, click the @root.path');
+  await pb('click the @tab.pick');
+  expect(await page.title()).toMatch(/AdaBo$/);
+  await pb('ensure exactly 2 Main Lists are visible, and ensure the Page contains "Bo"');
+  await page.waitForTimeout(300);
+  await page.locator('iframe').evaluate((f: HTMLIFrameElement) => f.contentDocument!.querySelector('ul')!.remove());
+  await pb('ensure exactly 1 Main List is visible');
+  await pb('ensure the Main List contained "Bo" in the last 20 seconds');
+});
+
+test('what no slot of a component takes is in it all the same, now and a moment ago', async ({ page }) => {
+  await page.setContent(\`<script>
+    customElements.define('x-order', class extends HTMLElement {
+      connectedCallback() { this.attachShadow({ mode: 'open' }).innerHTML = '<div>' + this.dataset.of + '</div>'; }
+    });
+  </script><x-order data-of="Ada"><p><b class="late">3 days</b></p></x-order><x-order data-of="Bo"><p><i></i></p></x-order><x-order data-of="Cy"><p><u></u></p></x-order>\`);
+  await pb('ensure the "Ada" Order is overdue, and ensure the "Bo" Order is not overdue');
+  expect(await said('ensure no Overdue Order exists')).not.toBe('it held');
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { document.querySelector('.late')!.className = ''; document.querySelector('i')!.className = 'late'; });
+  await pb('ensure the "Ada" Order is not overdue, and ensure the "Bo" Order is overdue');
+  await pb('ensure the "Ada" Order was overdue in the last 20 seconds');
+  await pb('ensure the "Bo" Order was overdue in the last 20 seconds');
+  // For a moment alone, with no line to see it.
+  const cy = (late: string) => page.evaluate((c) => { document.querySelector('u')!.className = c; }, late);
+  await cy('late');
+  await page.waitForTimeout(300);
+  await cy('');
+  await page.waitForTimeout(300);
+  await pb('ensure the "Cy" Order is not overdue');
+  await pb('ensure the "Cy" Order was overdue in the last 20 seconds');
+});
+
 test('an attribute for the scripts of a page is not told as missing', async ({ page }) => {
   await page.setContent(\`<ul><li>Ada \${pick('Ada')}</li></ul>\`);
   await pb('ensure the "Pick" Button exists');
@@ -102,6 +147,13 @@ test('a selector finds what the page wrote, in a plain run', async (t) => {
   selector('second.path', '//x-list/*[2]/button');
   const type = (name: string, css: string) =>
     defineIn(dir, 'element type', name, { css, routes: ['on it'], formsConfirmed: true });
+  selector('root.pick', 'css=body > ul:first-child button');
+  selector('root.path', '/html/body/ul/li[1]/button');
+  selector('root.full', 'xpath3=/html/body/ul/li[1]/button');
+  selector('tab.pick', 'css=body > ul:not(iframe *) button');
+  type('Main List', 'body > ul');
+  type('Order', 'x-order');
+  type('Overdue Order', 'x-order:has(p > .late)');
   type('Marked Item', 'style + li');
   type('Listed Item', 'x-list > x-item');
   type('Toggle', '.t');
@@ -111,9 +163,11 @@ test('a selector finds what the page wrote, in a plain run', async (t) => {
   state('lit', '.t:has(+ input:checked)');
   state('ringed', '.go:focus-visible');
   state('amid', 'style + li');
+  state('on top', 'body > ul > li:first-child');
+  state('overdue', 'x-order:has(> p > .late)');
   state('midmost', 'x-list > x-item:nth-child(2)');
   const { passed } = await runTests(dir, {});
-  assert.equal(passed, 6);
+  assert.equal(passed, 8);
 
   defineIn(dir, 'element type', 'Knob', {
     css: '.knob',

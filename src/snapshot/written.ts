@@ -14,7 +14,7 @@ type LeftOut = [tag: string, attributes?: Record<string, string | null>];
 export interface Writes<E> {
   /** What stands in an element by its own tree: its shadow root's where it has one, a slot's own where it is given nothing. */
   inner(el: E): Iterable<E>;
-  /** What the page wrote in a component, none where its slots show none of it; undefined for what has no shadow root. */
+  /** What the page wrote in a component, whether a slot shows it or not; undefined for what has no shadow root. */
   given(el: E): Iterable<E> | undefined;
   /** How an element stands in the markup: `kept`, `out` of it, a `slot` (which is what it shows), or `none` of the page's. */
   kind(el: E): 'kept' | 'out' | 'slot' | 'none';
@@ -26,10 +26,11 @@ export interface Writes<E> {
 /**
  * The marks of an element for what the page wrote in it, none where that is what stands in it here. `wrote` has
  * the elements in their order: a number for so many of those that stand here, the ref of one that stands where a
- * slot shows it, `-` for one that is left out, with what stands in that one in brackets behind it; `root` has the
- * same of a component's shadow root, and `wrote` is then what is written in the component itself; `left` is JSON,
- * those left out, in the order of both. Every writer of a page's markup writes them by this, the one in a page too, which gets it by its
- * text: nothing outside its body is used.
+ * slot shows it, `-` for one that is left out, with what stands in that one in brackets behind it, to the last:
+ * what no slot takes is left out with all that is in it. `root` has the same of a component's shadow root, and
+ * `wrote` is then what is written in the component itself; `left` is JSON, those left out, in the order of both.
+ * Every writer of a page's markup writes them by this, the one in a page too, which gets it by its text: nothing
+ * outside its body is used.
  */
 export function wroteIn<E>(
   el: E,
@@ -49,6 +50,12 @@ export function wroteIn<E>(
     left.push(Object.keys(kept).length ? [tag.toLowerCase(), kept] : [tag.toLowerCase()]);
     return '-';
   };
+  const inside = (inner: string[]): string[] => (inner.length ? ['(', ...inner, ')'] : []);
+  /** What the page wrote in one that is left out, which is left out with it. */
+  const unseen = (e: E): string[] =>
+    [...(page.given(e) ?? page.inner(e))]
+      .filter((k) => page.kind(k) !== 'none')
+      .flatMap((k) => [leaves(k), ...inside(unseen(k))]);
   const listed = (all: Iterable<E>, elsewhere: boolean): string[] => {
     const out: string[] = [];
     let here = 0;
@@ -65,8 +72,8 @@ export function wroteIn<E>(
       }
       told();
       out.push(kind === 'kept' ? page.ref(e) : leaves(e));
-      const inner = kind === 'slot' ? listed(page.inner(e), elsewhere) : [];
-      if (inner.length) out.push('(', ...inner, ')');
+      if (kind !== 'kept')
+        out.push(...inside(kind === 'slot' ? listed(page.inner(e), elsewhere) : unseen(e)));
     }
     told();
     return out;
@@ -83,6 +90,20 @@ export function wroteIn<E>(
 
 /** A mark with other refs in it (a page laid into another). */
 export const wroteAs = (mark: string, ref: (was: string) => string): string => mark.replace(/[a-z]\w*/g, ref);
+
+/** What the parts of a frame's page are written as, since its markup stands in that of the frame's element. */
+export const FRAMED = { html: 'pb-frame', head: 'pb-head', body: 'pb-body' } as const;
+const AS_WRITTEN = new Map<string, string>(Object.entries(FRAMED).map(([tag, here]) => [here, tag]));
+
+/** The tag an element was written with, in small letters: the `body` of a frame's page is one too. */
+export function tagOf(el: Element): string {
+  const tag = el.localName.toLowerCase();
+  return tag.startsWith('pb-') ? (AS_WRITTEN.get(tag) ?? tag) : tag;
+}
+
+/** Whether an element is the root of a page: of the tab's, or of a frame's in it. */
+export const isRoot = (el: Element): boolean =>
+  el.localName === FRAMED.html || el === el.ownerDocument.documentElement;
 
 const NONE: readonly Element[] = [];
 
@@ -109,6 +130,8 @@ export class Written {
   readonly #places = new Map<readonly Element[], Map<Element, number>>();
   /** The attributes of those left out whose value is not kept. */
   readonly #untold = new Map<Element, Set<string>>();
+  #roots?: readonly Element[];
+  #all?: readonly Element[];
 
   constructor(doc: Document) {
     this.#doc = doc;
@@ -127,7 +150,7 @@ export class Written {
       }
     const elsewhere = new Set(byRef.values());
     for (const el of marked) {
-      const left = leftIn(el);
+      const left = leftBy(el);
       const here = kidsOf(el).filter((k) => !elsewhere.has(k));
       const putIn = (list: Element[], up: Element, tokens: string[]): void => {
         const add = (e: Element) => {
@@ -177,6 +200,18 @@ export class Written {
     return el;
   }
 
+  /** The root of each page: the tab's own, then those of the frames in it. A path from the root starts at each. */
+  get roots(): readonly Element[] {
+    this.#roots ??= [...this.#doc.children, ...this.#doc.querySelectorAll(FRAMED.html)];
+    return this.#roots;
+  }
+
+  /** Every element that stands here, in its order. */
+  get all(): readonly Element[] {
+    this.#all ??= [...this.#doc.querySelectorAll('*')];
+    return this.#all;
+  }
+
   /** Whether the page stands here as it was written. */
   get asItStands(): boolean {
     return !this.#by.size;
@@ -215,6 +250,14 @@ export class Written {
     return this.#in.get(el) ?? (el.parentElement ? this.#kidsIn(el.parentElement) : [el]);
   }
 
+  /** Those written in an element that the markup leaves out, each with what stands behind it here, none where it is the last. */
+  leftIn(el: Element): [left: Element, before: Element | undefined][] {
+    const all = this.lists(el)[0]!;
+    return all.flatMap((e, i) =>
+      e.parentElement ? [] : [[e, all.slice(i + 1).find((b) => b.parentElement === el)]],
+    );
+  }
+
   /** The place of an element among those, from 0. */
   placeOf(el: Element): number {
     const all = this.beside(el);
@@ -231,7 +274,7 @@ export class Written {
 
   /** The same in its own page or shadow root alone: none for what stands right in one of them. */
   upIn(el: Element): Element | undefined {
-    if (el.localName === 'pb-frame') return undefined;
+    if (el.localName === FRAMED.html) return undefined;
     const up = this.writtenIn(el);
     const root = up && this.rootOf(up);
     return root && this.#in.get(el) === root ? undefined : up;
@@ -319,7 +362,7 @@ export class Written {
 }
 
 /** The elements left out by an element's mark; a damaged one tells none. */
-function leftIn(el: Element): LeftOut[] {
+function leftBy(el: Element): LeftOut[] {
   try {
     return JSON.parse(el.getAttribute(ATTR.left) ?? '[]');
   } catch {

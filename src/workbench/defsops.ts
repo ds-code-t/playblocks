@@ -31,6 +31,7 @@ import { DEFINITIONS, WORDS } from '../backbone/index.ts';
 import {
   chainTo,
   copiedFrom,
+  CUSTOM_STEP,
   definitionInForce,
   definitionsOf,
   kindsHere,
@@ -40,6 +41,7 @@ import {
   quietProblems,
   refusedUnder,
   removeDefinition,
+  slotLost,
   writeDefinition,
   withoutWrong,
   writtenDefinition,
@@ -644,6 +646,12 @@ const defsAdd = defineOp({
       parts,
       code.filter((c) => !ofParked(c)),
     );
+    const text = partsOfKind(kind).find((p) => p.runs && typeof parts[p.key] === 'string');
+    if (text)
+      throw new PbError(
+        'E_INPUT',
+        `"${text.key}" is code, which a value cannot hold: it is given beside it, --code '{"${text.key}":"…"}'`,
+      );
     // The code of the parked parts comes with them (`parked.0.run`); without them, those there stay.
     const { parked } = i;
     if (parked) put({ parked }, code.filter(ofParked));
@@ -820,6 +828,16 @@ const defsCopy = defineOp({
         `the ${kind.said ?? kind.id} "${e.key}" is read by code of PlayBlocks' own, which is not copied under another name`,
         {
           possibleCause: `this may be a new one to make as a variant of it (${key}, of: '${e.key}'), which keeps all of it`,
+        },
+      );
+    const lost = kind.id === CUSTOM_STEP ? slotLost(e.key, key, from.parts) : undefined;
+    if (lost !== undefined)
+      throw new PbError(
+        'E_INPUT',
+        `a step in the code of "${e.key}" reads {{${lost}}}, and "${key}" has no slot of that name`,
+        {
+          possibleCause:
+            'this may be because the copy calls its slots otherwise: its words may be others, and a slot its code reads keeps its name',
         },
       );
     const replaced = !!definitionInForce(ctx.cwd, to.profile, kind, key);

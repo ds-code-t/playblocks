@@ -134,6 +134,21 @@ test('rows 7 and 8: a coupling word overridden per what it holds, per type; a qu
   assert.equal(definitionOf('mode', 'verify')?.def.ifItFails, 'soft');
 });
 
+test('what a meaning holds is said of a comparing word alone: of another word it would be found by nothing', () => {
+  try {
+    const compare = () => true;
+    for (const [key, meaning] of [
+      ['modifier:sort of', { compare }],
+      ['quantifier:every', { atLeast: 1 }],
+      ['mode:verify', { ifItFails: 'stop' }],
+    ] as const)
+      assert.throws(() => give(key, { ...meaning, holds: 'text' }), /narrows a comparing word alone/, key);
+    give('coupling:equals', { compare, holds: 'text' });
+  } finally {
+    resetDefinitions();
+  }
+});
+
 test('row 7: the most specific definition wins: variant, type, profile, global', () => {
   try {
     give('coupling:equals', { compare: () => true }, { profile: 'A' });

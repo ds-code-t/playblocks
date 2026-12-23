@@ -32,15 +32,19 @@ import {
   WHOLE_ATTRIBUTE,
 } from '../driver/index.ts';
 import { COLOR_WRITTEN, parseColor, type Rgba } from '../lexicon/index.ts';
-import { keptShort } from '../registry/index.ts';
+import { keptShort, PbError } from '../registry/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
 import {
   ATTR,
   contrastRatio,
+  cssIn,
+  cssRound,
   DROPPED_ATTRIBUTE,
+  FRAMED,
   type HeldRead,
   ID_SCOPED,
   NO_PROMPT,
+  parseMarkup,
   saysWords,
   SCOPE_ATTR,
   THRESHOLDS,
@@ -213,8 +217,8 @@ export interface Focused {
   ring: boolean;
 }
 
-/** An element as its page wrote it: its backend id, its tag and its attributes. */
-export type Written = [id: number, tag: string, attributes: [string, string][]];
+/** An element as its page wrote it: its backend id, its tag and its attributes; of one drawn nowhere, what is in it. */
+export type Written = [id: number, tag: string, attributes: [string, string][], inner?: Written[]];
 
 /**
  * Whether a text holds a value that is masked wherever it is written (the steps module says): such a
@@ -772,79 +776,78 @@ interface Told {
   nodeType: number;
   nodeName: string;
   attributes?: string[];
+  childNodeCount?: number;
   children?: Told[];
   shadowRoots?: Told[];
   shadowRootType?: string;
   contentDocument?: Told;
-  assignedSlot?: unknown;
 }
 
 /** So many nodes of a page are told in the time one component is asked. */
 const NODES_AN_ASK = 25;
 
 /**
- * What the page wrote in each component, by backend id, none where its slots show none of it: the reply has every
- * element where it is drawn, and none that no slot takes. Asked are those whose slots show something, and those in
- * a shadow root that a fieldset there may switch off, since the reply does not say whether they have a root of
- * their own; one by one, or the page as a whole where that is sooner. Best effort: what is not told counts where
- * it is drawn.
+ * What the page wrote in each component, by backend id: the reply has every element where it is drawn, and none
+ * that no slot takes. Asked is whatever may have a shadow root, since the reply does not always say: one by one, or
+ * the page as a whole where that is sooner. What no slot takes is told with all that stands in it. Best effort:
+ * what is not told counts where it is drawn.
  */
 export async function givenTold(cdp: CDPSession, reply: DsReply): Promise<Map<number, Written[]>> {
   const told = new Map<number, Written[]>();
   const hosts = new Set<number>();
-  let nodes = 0;
+  const drawn = new Set<number>();
   for (const { nodes: N } of reply.documents) {
-    nodes += N.nodeName.length;
+    for (const id of N.backendNodeId) drawn.add(id);
     const roots = new Map(
       N.shadowRootType?.index.map((i, k) => [i, reply.strings[N.shadowRootType!.value[k]!]]),
     );
     if (!roots.size) continue;
-    const nameOf = (i: number) => reply.strings[N.nodeName[i]!]!;
-    const isOff = (i: number) =>
-      nameOf(i) === 'FIELDSET' &&
-      roots.has(i) &&
-      N.attributes[i]!.some((a, k) => k % 2 === 0 && reply.strings[a] === 'disabled');
+    // The reply says that a node is in a shadow root, not in which: what holds one and is in none is a component,
+    // and what is in one too may be, where it is called as a component is.
+    const isNamed = (i: number) => N.nodeType[i] === 1 && reply.strings[N.nodeName[i]!]!.includes('-');
+    const holds = new Set(N.parentIndex);
     N.parentIndex.forEach((p, i) => {
-      if (N.nodeType[i] !== 1 || p < 0) return;
-      if (roots.has(i) && nameOf(i).includes('-'))
-        for (let at = p; at >= 0 && roots.has(at); at = N.parentIndex[at]!)
-          if (isOff(at)) hosts.add(N.backendNodeId[i]!);
-      if (nameOf(p) !== 'SLOT' || roots.get(p) === 'user-agent') return;
-      // The reply says that a node is in a shadow root, not in which: what is in none is given to the outermost.
-      for (let at = N.parentIndex[p]!; at >= 0; at = N.parentIndex[at]!) {
-        const outermost = !roots.has(at);
-        if (outermost || (roots.has(i) && nameOf(at).includes('-'))) hosts.add(N.backendNodeId[at]!);
-        if (outermost) break;
-      }
+      if (isNamed(i) && !holds.has(i)) hosts.add(N.backendNodeId[i]!);
+      const kind = roots.get(i);
+      if (p >= 0 && kind && kind !== 'user-agent' && (!roots.has(p) || isNamed(p)))
+        hosts.add(N.backendNodeId[p]!);
     });
   }
-  const tell = (n: Told): void => {
-    const inner = n.shadowRoots?.filter((r) => r.shadowRootType !== 'user-agent') ?? [];
-    const written = n.children?.filter((c) => c.nodeType === 1) ?? [];
-    if (inner.length)
-      told.set(
-        n.backendNodeId,
-        !written.some((c) => c.assignedSlot)
-          ? []
-          : written.map(({ backendNodeId, nodeName, attributes = [] }) => [
-              backendNodeId,
-              nodeName,
-              attributes.flatMap((name, k): [string, string][] =>
-                k % 2 ? [] : [[name, attributes[k + 1] ?? '']],
-              ),
-            ]),
-      );
-    for (const c of [...inner, ...written, ...(n.contentDocument ? [n.contentDocument] : [])]) tell(c);
+  const ask = (backendNodeId: number, depth: number, pierce = false): Promise<Told | undefined> =>
+    cdp.send('DOM.describeNode', { backendNodeId, depth, pierce }).then(
+      ({ node }) => node as Told,
+      () => undefined,
+    );
+  const elementsIn = (n: Told): Told[] => n.children?.filter((c) => c.nodeType === 1) ?? [];
+  const writtenAs = (n: Told): Written => {
+    const { backendNodeId, nodeName, attributes = [] } = n;
+    const said = attributes.flatMap((name, k): [string, string][] =>
+      k % 2 ? [] : [[name, attributes[k + 1] ?? '']],
+    );
+    const inner = drawn.has(backendNodeId) ? [] : elementsIn(n).map(writtenAs);
+    return inner.length ? [backendNodeId, nodeName, said, inner] : [backendNodeId, nodeName, said];
   };
-  const whole = hosts.size * NODES_AN_ASK > nodes;
-  const asked = whole ? [reply.documents[0]!.nodes.backendNodeId[0]!] : hosts;
+  const tell = (n: Told): Told[] => {
+    const inner = n.shadowRoots?.filter((r) => r.shadowRootType !== 'user-agent') ?? [];
+    const written = elementsIn(n);
+    if (inner.length) told.set(n.backendNodeId, written.map(writtenAs));
+    return [...inner, ...written, ...(n.contentDocument ? [n.contentDocument] : [])];
+  };
+  if (hosts.size * NODES_AN_ASK > drawn.size) {
+    const page = await ask(reply.documents[0]!.nodes.backendNodeId[0]!, -1, true);
+    for (let all = page ? [page] : []; all.length; ) all = all.flatMap(tell);
+    return told;
+  }
   await Promise.all(
-    [...asked].map((backendNodeId) =>
-      cdp.send('DOM.describeNode', { backendNodeId, depth: whole ? -1 : 1, pierce: whole }).then(
-        ({ node }) => tell(node as Told),
-        () => undefined,
-      ),
-    ),
+    [...hosts].map(async (id) => {
+      const node = await ask(id, 1);
+      if (!node) return;
+      // What no slot takes is told whole, since nothing else says what stands in it.
+      const all = node.children?.map(async (c) =>
+        c.childNodeCount && !drawn.has(c.backendNodeId) ? ((await ask(c.backendNodeId, -1)) ?? c) : c,
+      );
+      tell({ ...node, children: all && (await Promise.all(all)) });
+    }),
   );
   return told;
 }
@@ -2559,19 +2562,19 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
 
   // What components show in their slots, each where the page wrote it.
   const givenIn = opts.given ?? new Map<number, Written[]>();
-  const givenTo = new Set([...givenIn.values()].flatMap((all) => all.map(([id]) => id)));
+  const givenTo = new Set([...givenIn.values()].flatMap((all) => all.flatMap(([id]) => (id < 0 ? [] : id))));
   const byBackend = new Map(
     docs.flatMap((list) => list.flatMap((n) => (givenTo.has(n.backend) ? [[n.backend, n] as const] : []))),
   );
   /** One that no slot takes is nowhere in the reply. */
-  const nowhere = ([backend, name, attrs]: Written): Nd => ({
+  const nowhere = ([backend, name, attrs, inner = []]: Written): Nd => ({
     i: -1,
     doc: -1,
     type: 1,
     name,
     value: '',
     attrs,
-    kids: [],
+    kids: inner.map(nowhere),
     backend,
     pseudo: false,
   });
@@ -2940,7 +2943,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           const fp = framePrefix(prefix0, el.backend);
           if (!write) frames.push({ prefix: fp, ref, offset: { x: at.x, y: at.y }, scale: 1 });
           const inner = serDoc(el.contentDoc, fp, at, write);
-          if (write) out.push(frameMarkupOf(inner));
+          if (write) out.push(frameMarkup(inner));
         } else if (!write)
           outOfProcess.push({
             ref,
@@ -3335,66 +3338,43 @@ function intersect(a: Box | undefined, b: Box): Box | undefined {
   return { x, y, w: Math.max(0, r - x), h: Math.max(0, btm - y) };
 }
 
-/** A frame's document as markup that sits inside its <iframe> element (as frameMarkup does). */
-function frameMarkupOf(html: string): string {
+/** A frame's document as markup that sits inside its <iframe> element. */
+export function frameMarkup(html: string): string {
   return html
-    .replace(/^<html\b/, '<pb-frame')
-    .replace(/<\/html>$/, '</pb-frame>')
-    .replace(/<head\b/, '<pb-head')
-    .replace(/<\/head>/, '</pb-head>')
-    .replace(/<body\b/, '<pb-body')
-    .replace(/<\/body>(?![\s\S]*<\/body>)/, '</pb-body>');
+    .replace(/^<html\b/, `<${FRAMED.html}`)
+    .replace(/<\/html>$/, `</${FRAMED.html}>`)
+    .replace(/<head\b/, `<${FRAMED.head}`)
+    .replace(/<\/head>/, `</${FRAMED.head}>`)
+    .replace(/<body\b/, `<${FRAMED.body}`)
+    .replace(/<\/body>(?![\s\S]*<\/body>)/, `</${FRAMED.body}>`);
 }
 
 /**
- * Mark content a hover reveals (data-pb-hover-by="<ref of the element to hover>"), matching the
- * rules on the captured markup (class, id and attributes are kept there).
+ * Mark content a hover reveals (data-pb-hover-by="<ref of the element to hover>"): what the page's own style
+ * rules find in the markup, its places counted as the page wrote them.
  */
 function markHoverBy(
   html: string,
   rules: HoverRule[],
   counts: (rule: HoverRule, ref: string) => boolean,
 ): string {
-  // linkedom is the snapshot engine's DOM; loaded lazily so plain captures without hover rules skip it.
-  // biome-ignore lint/suspicious/noExplicitAny: linkedom's document type.
-  let doc: any;
-  try {
-    doc = parseMarkup(html);
-  } catch {
-    return html;
-  }
+  const doc = parseMarkup(html);
   const marks = new Map<string, string>();
   for (const r of rules) {
-    let els: Element[] = [];
     try {
-      els = [...doc.querySelectorAll(r.full)];
-    } catch {
-      continue;
-    }
-    for (const e of els) {
-      const ref = e.getAttribute('data-pb-id');
-      if (!ref || marks.has(ref) || !counts(r, ref)) continue;
-      let host: Element | null = null;
-      try {
-        host = e.parentElement?.closest(r.host) ?? null;
-      } catch {
-        host = null;
+      for (const e of cssIn(doc, r.full)) {
+        const ref = e.getAttribute(ATTR.id);
+        if (!ref || marks.has(ref) || !counts(r, ref)) continue;
+        const host = cssRound(e, r.host)?.getAttribute(ATTR.id);
+        if (host) marks.set(ref, host);
       }
-      const hr = host?.getAttribute('data-pb-id');
-      if (hr) marks.set(ref, hr);
+    } catch (e) {
+      // What a style draws beside an element (`::after`), or a word no kept page is asked by.
+      if (!(e instanceof PbError)) throw e;
     }
   }
   if (!marks.size) return html;
   return html.replace(/(<[a-z][\w-]*\s+data-pb-id="([^"]+)")/g, (m, open: string, ref: string) =>
-    marks.has(ref) ? `${open} data-pb-hover-by="${marks.get(ref)}"` : m,
+    marks.has(ref) ? `${open} ${ATTR.hoverBy}="${marks.get(ref)}"` : m,
   );
-}
-
-// biome-ignore lint/suspicious/noExplicitAny: set by the driver (linkedom's parseHTML).
-let parseMarkup: (html: string) => any = () => {
-  throw new Error('no parser');
-};
-/** The driver hands in the snapshot engine's parser (keeps this file free of module imports). */
-export function useParser(p: (html: string) => unknown): void {
-  parseMarkup = p as typeof parseMarkup;
 }

@@ -1,9 +1,10 @@
 // A CSS selector, read and asked of the elements of a kept page. It says what a browser's own does of the
 // page as it was written (`written.ts`): a place counts the elements the page wrote, `:has` looks from the
-// element it is asked of, and what stands in it is read as it stands anywhere else. What it does not know
-// is refused, so that nothing is told as "none there" that was never looked for.
+// element it is asked of, and what stands in it is read as it stands anywhere else. A frame's page has a root
+// and a body of its own, so `body > ul` finds what stands so in the tab's page and in each frame's. What it
+// does not know is refused, so that nothing is told as "none there" that was never looked for.
 import { PbError } from '../registry/index.ts';
-import type { Written } from './written.ts';
+import { isRoot, tagOf, type Written } from './written.ts';
 
 /** What a word of a moment (`:checked`) comes to, and what cannot be asked: `framecss.ts` says both. */
 export interface CssWords {
@@ -56,9 +57,6 @@ function toldBy(begins: string, how: string, v: string): boolean | undefined {
   if (how !== '=' && begins.startsWith(start)) return true;
   return start.startsWith(begins) ? undefined : false;
 }
-
-/** The name of an element's tag. */
-const tagOf = (el: Element): string => el.localName.toLowerCase();
 
 /** Whether what stands before an element is there, by what joins the two. */
 function stands(
@@ -256,7 +254,7 @@ class Reader {
     switch (name) {
       case 'root':
       case 'scope':
-        return [(el) => !el.parentElement, false];
+        return [isRoot, false];
       case 'first-child':
         return [(el, page) => page.placeOf(el) === 0, false];
       case 'last-child':

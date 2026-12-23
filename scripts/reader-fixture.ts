@@ -17,9 +17,8 @@ import {
   readDomTree,
   styleSheetsOf,
   topLayerOf,
-  useParser,
 } from '../src/driver-browser/domsnap.ts';
-import { parseMarkup, RECIPES } from '../src/snapshot/index.ts';
+import { RECIPES } from '../src/snapshot/index.ts';
 
 const dir = resolve(import.meta.dirname, '../src/driver-browser/fixtures');
 const viewport = { width: 800, height: 600 };
@@ -44,7 +43,6 @@ try {
     `${JSON.stringify({ viewport, top: [...top], focused, given: [...given], hoverRules, reply })}\n`,
   );
   if (process.argv.includes('--markup')) {
-    useParser(parseMarkup);
     const r = readDomTree(reply, {
       maxHits: RECIPES.step.hits,
       closedRoots: true,

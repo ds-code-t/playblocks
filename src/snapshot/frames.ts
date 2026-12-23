@@ -20,8 +20,9 @@ import { dirname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { PbError } from '../registry/index.ts';
 import { changesOf, type FrameChanges, withChanges } from './changes.ts';
-import type { Drawing, SnapshotFile } from './model.ts';
+import { ATTR, type Drawing, type SnapshotFile } from './model.ts';
 import { parseMarkup } from './snapshot.ts';
+import { Written } from './written.ts';
 
 /** An asset's name: 24 hex characters of its content's hash and a short extension. */
 const ASSET_NAME = /^[0-9a-f]{24}\.[a-z0-9]{1,5}$/;
@@ -440,6 +441,26 @@ export function savedFrame(store: string): SnapshotFile | undefined {
   return f ? readFrame(join(dir, f)) : undefined;
 }
 
+/**
+ * Puts what the markup leaves out back into a page that is drawn, with nothing in it, since the page's style
+ * rules count it (`tr:nth-child(even)` with a `<style>` between two rows). A copy has no scripts: what is no
+ * style sheet stands there as a `<template>`, which is drawn nowhere either.
+ */
+function putBack(doc: Document): void {
+  const page = new Written(doc);
+  for (const el of [...doc.querySelectorAll(`[${ATTR.wrote}]`)]) {
+    // Of a component the copy draws what shows in it, where it shows.
+    if (el.localName === 'head' || el.hasAttribute(ATTR.root)) continue;
+    for (const [left, before] of page.leftIn(el)) {
+      if (left.localName === 'slot') continue;
+      const stands = doc.createElement(left.localName === 'style' ? 'style' : 'template');
+      for (const { name, value } of left.attributes)
+        if (/^(?:id|class|data-.*)$/.test(name)) stands.setAttribute(name, value);
+      el.insertBefore(stands, before ?? null);
+    }
+  }
+}
+
 const CSS_URL = /url\(\s*(['"]?)([^'")]+)\1\s*\)/g;
 
 /**
@@ -475,6 +496,7 @@ export function drawFrame(frame: SnapshotFile, asset: (name: string) => Uint8Arr
   const html = /<html[\s>]/i.test(frame.html) ? frame.html : `<html><body>${frame.html}</body></html>`;
   const doc = parseMarkup(html);
   for (const el of [...doc.querySelectorAll('pb-frame, pb-canvas-text')]) el.remove();
+  putBack(doc);
   for (const el of [...doc.querySelectorAll('*')]) {
     const tag = el.tagName.toLowerCase();
     const ref = el.getAttribute('data-pb-id');

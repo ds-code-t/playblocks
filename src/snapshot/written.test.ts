@@ -24,11 +24,12 @@ const file = (html: string): SnapshotFile => ({
 });
 const q = (s: unknown) => JSON.stringify(s).replaceAll('"', '&quot;');
 
-// <x-list> has the shadow root <style/><h2/><div><slot name=late/></div><slot/>, and was given four rows and a <script>.
+// <x-list> has the shadow root <style/><h2/><div><slot name=late/></div><slot/>, and was given four rows and a <script>;
+// no slot takes the last row, <x-row><p><b class=k/><i/></p></x-row>.
 const LIST =
   file(`<html data-pb-id="n1"><body id="body" data-pb-id="n2" data-pb-wrote="2 -" data-pb-left="${q([['script', { src: null }]])}">
   <ul id="rows" data-pb-id="n3" data-pb-wrote="- 1 - 2" data-pb-left="${q([['template'], ['style', { class: 'theme', id: 'look' }]])}"><li id="ada" data-pb-id="n4">Ada</li><li id="bo" data-pb-id="n5">Bo</li><li id="cy" data-pb-id="n6">Cy</li></ul>
-  <x-list id="list" data-pb-id="n7" data-pb-wrote="n8 - n9 n10 -" data-pb-root="- 2 - ( 1 )" data-pb-left="${q([['script'], ['x-row', { id: 'nowhere' }], ['style'], ['slot']])}"><h2 id="title" data-pb-id="n11">People</h2><div id="late" data-pb-id="n12" data-pb-wrote="-" data-pb-left="${q([['slot', { name: 'late' }]])}"><x-row id="di" data-pb-id="n9"><button id="pick-di" data-pb-id="n13">Pick</button></x-row></div><x-row id="ed" data-pb-id="n8"><button id="pick-ed" data-pb-id="n14">Pick</button></x-row><x-row id="flo" data-pb-id="n10"><button id="pick-flo" data-pb-id="n15">Pick</button></x-row><em id="none" data-pb-id="n16">Nobody</em></x-list>
+  <x-list id="list" data-pb-id="n7" data-pb-wrote="n8 - n9 n10 - ( - ( - - ) )" data-pb-root="- 2 - ( 1 )" data-pb-left="${q([['script'], ['x-row', { id: 'nowhere' }], ['p'], ['b', { class: 'k' }], ['i'], ['style'], ['slot']])}"><h2 id="title" data-pb-id="n11">People</h2><div id="late" data-pb-id="n12" data-pb-wrote="-" data-pb-left="${q([['slot', { name: 'late' }]])}"><x-row id="di" data-pb-id="n9"><button id="pick-di" data-pb-id="n13">Pick</button></x-row></div><x-row id="ed" data-pb-id="n8"><button id="pick-ed" data-pb-id="n14">Pick</button></x-row><x-row id="flo" data-pb-id="n10"><button id="pick-flo" data-pb-id="n15">Pick</button></x-row><em id="none" data-pb-id="n16">Nobody</em></x-list>
 </body></html>`);
 const finds = (page: Snapshot) => (query: string) =>
   select(snapshotBackend(page, { mode: 'full' }), query)
@@ -47,7 +48,11 @@ test('a place counts what the page wrote, and what is given to a component where
     ['css=#look ~ li', 'bo cy'],
     ['css=.theme + li, template + li', 'ada bo'],
     ['css=ul:has(> style.theme)', 'rows'],
+    ['css=:has(:root), ul:has(:scope)', ''],
     ['css=x-list:last-child', ''],
+    ['css=x-list:has(x-row > p > b.k + i)', 'list'],
+    ['//x-list[x-row/p/*[2]]', 'list'],
+    ['css=x-list:has(> b)', ''],
     ['css=x-row:nth-child(1) button', 'pick-ed'],
     ['css=x-row:nth-child(3) > button', 'pick-di'],
     ['css=x-list > x-row:nth-last-child(2)', 'flo'],
@@ -139,4 +144,16 @@ test('one writer says what was written in an element, whatever the page is read 
     [ATTR.left, '[["style",{"type":"text/css","media":"a"}],["script",{"src":null,"class":"c"}]]'],
   ]);
   assert.deepEqual(marks('p'), []);
+
+  // What a component is given and no slot takes is left out with all in it, a component there by what it was given.
+  const given = parseMarkup('<x-a id="a"><x-b><p><i class="late"></i></p></x-b><b></b></x-a>');
+  const unseen: Writes<Element> = {
+    ...page,
+    inner: (el) => (el.localName === 'x-b' ? [] : el.children),
+    given: (el) => (el.localName.startsWith('x-') ? el.children : undefined),
+    kind: () => 'out',
+  };
+  assert.deepEqual(wroteIn(given.getElementById('a')!, unseen, ATTR, /^on/).slice(0, 1), [
+    [ATTR.wrote, '- ( - ( - ) ) -'],
+  ]);
 });

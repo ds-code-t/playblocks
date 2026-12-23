@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { deflateSync } from 'node:zlib';
-import { parseMarkup, RECIPES } from '../snapshot/index.ts';
+import { RECIPES } from '../snapshot/index.ts';
 import { decodePng } from '../select/index.ts';
 import {
   averageColour,
@@ -14,7 +14,6 @@ import {
   promptSeen,
   imageColourOf,
   readDomTree,
-  useParser,
 } from './domsnap.ts';
 
 test('the rules that give a placeholder letters of its own, by the field they are for', () => {
@@ -276,7 +275,6 @@ test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, cover
 test('the kept page: its reply gives the kept markup, byte for byte', () => {
   const dir = join(import.meta.dirname, 'fixtures');
   const kept = JSON.parse(readFileSync(join(dir, 'reader.reply.json'), 'utf8'));
-  useParser(parseMarkup);
   const tree = readDomTree(kept.reply, {
     maxHits: RECIPES.step.hits,
     closedRoots: true,

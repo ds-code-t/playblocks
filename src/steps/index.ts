@@ -1,5 +1,6 @@
 // Reusable steps: sentences passed to pb(), parsed with PlayBlocks' own grammar and run
 // on Playwright locators inside test.step.
+export { CUSTOM_STEP, slotLost } from './customstep.ts';
 export { eachRow, expect, longText, test } from './fixture.ts';
 export {
   ERROR_KINDS,

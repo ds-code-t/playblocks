@@ -358,6 +358,8 @@ export function defineMeaning(
   const holds = data.holds as Holds | undefined;
   if (holds !== undefined && !['text', 'number', 'regex', 'element'].includes(holds))
     fail('holds text, number, regex or element only');
+  if (holds !== undefined && kind !== 'coupling')
+    fail('says what it `holds`, which narrows a comparing word alone');
   const ways = WAYS.filter(
     (k) => k in data || (k === 'atLeast' && 'atMost' in data) || (k === 'check' && 'act' in data),
   );

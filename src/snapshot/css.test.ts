@@ -77,6 +77,31 @@ test('a selector finds what a browser finds by it', () => {
   );
 });
 
+test("a frame's page has a root, a head and a body of its own", () => {
+  const page =
+    parseMarkup(`<html id="top"><body id="tab"><ul id="own"></ul><iframe id="frame"><pb-frame id="root" class="dark">
+    <pb-head id="head"></pb-head><pb-body id="in"><ul id="its"></ul></pb-body></pb-frame></iframe></body></html>`);
+  const rows: [string, string][] = [
+    ['body > ul', 'own its'],
+    [':root > body', 'tab in'],
+    ['html.dark > body > ul, head', 'head its'],
+    ['body:only-of-type, html:first-child', 'top tab root in'],
+    ['iframe body > ul', 'its'],
+    ['body > ul:not(iframe *)', 'own'],
+    [':root:not(:scope)', ''],
+  ];
+  for (const [css, ids] of rows) {
+    const found = cssIn(page, css).map((e) => e.id);
+    assert.equal(found.join(' '), ids, css);
+  }
+  // The page a tab shows is one, whatever stands in it.
+  for (const type of ['page', 'default context'])
+    assert.deepEqual(
+      cssIn(page, getCategory(type)!.css!).map((e) => e.id),
+      ['tab'],
+    );
+});
+
 test('what is no selector stops, and so does a word nobody reads', () => {
   const rows: [string, RegExp][] = [
     ['', /it ends too early/],

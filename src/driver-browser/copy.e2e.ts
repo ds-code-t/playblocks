@@ -209,3 +209,48 @@ test('views of the Drawable copy: other sizes, one component', async () => {
     await browser.close();
   }
 });
+
+test("the page's own style rules count its elements in a copy, and by the mouse, as the page wrote them", async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await page.setContent(`<!doctype html><html><head><style>
+      tr:nth-child(even) td { background: rgb(200, 220, 255) }
+      style + tr td, .tpl + tr td { color: rgb(150, 0, 0) }
+      li b { display: none } li:nth-child(3):hover b { display: inline }
+    </style></head><body><script></script>
+    <table><tbody><tr id="ada"><td>Ada</td></tr><style class="theme"></style><tr id="bo"><td>Bo</td></tr>
+      <template class="tpl"><i></i></template><tr id="cy"><td>Cy</td></tr><tr id="di"><td>Di</td></tr></tbody></table>
+    <ul><li id="l1">One <b>first</b></li><script></script><li id="l2">Two <b>second</b></li><li id="l3">Three <b>third</b></li></ul>
+    <iframe srcdoc="<style>body > p i { display: none } body > p:hover i { display: inline }</style><p id='in'>In <i>a frame</i></p>"></iframe>
+  </body></html>`);
+  await page.frameLocator('iframe').locator('#in').waitFor();
+  const { frame, html } = await drawn(page);
+  const looks = (on: Page) =>
+    on.locator('td').evaluateAll((all) =>
+      all.map((e) => {
+        const { backgroundColor, color } = getComputedStyle(e);
+        return `${e.textContent} ${backgroundColor} ${color}`;
+      }),
+    );
+  const copy = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await copy.setContent(html);
+  assert.deepEqual(await looks(copy), await looks(page));
+  assert.equal(
+    new Set((await looks(page)).map((l) => l.replace(/^\w+/, ''))).size,
+    3,
+    'the rules tell them apart',
+  );
+  assert.ok(!/<script/i.test(html), 'no scripts');
+
+  // What the mouse shows is told of the row whose place the rule says, and in a frame of what its page says.
+  const snap = new Snapshot(frame);
+  const by = (words: string) => {
+    const el = snap.nodes.find((n) => n.el.textContent === words)!.el;
+    return snap.byRef.get(el.getAttribute('data-pb-hover-by') ?? '')?.el.id;
+  };
+  assert.deepEqual(['first', 'second', 'third', 'a frame'].map(by), [undefined, 'l2', undefined, 'in']);
+});

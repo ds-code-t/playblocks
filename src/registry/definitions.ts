@@ -148,6 +148,8 @@ export interface KindPart {
   adds?: true;
   /** Given alone, it changes nothing else: the other parts are those of the definition above. */
   beside?: true;
+  /** What it holds runs: a function, or a map of them. The code it would give stands for none of it. */
+  runs?: true;
   /** Its text is lines of steps, each read by the grammar (the way of a verb). */
   steps?: true;
   /** What its text is asked to be: a line of a step, a call in a template, or a value of the type (or a line that says one). */
@@ -426,6 +428,7 @@ function partProblem(p: KindPart, v: unknown): string | undefined {
     return v === true || (typeof v === 'string' && v.trim())
       ? undefined
       : `"above" is true, or a layer's name, not ${shownValue(v)}`;
+  if (p.runs && !holdsCode(v)) return `"${p.key}" is code, a function, not ${shownValue(v)}`;
   if (![p.kind, p.or].some((kind) => kind && fitsAs(kind, p, v)))
     return `"${p.key}" is ${SAID[p.kind]}${p.kind === 'choice' ? ` ${p.values!.join(', ')}` : ''}${p.or ? ` or ${SAID[p.or]}` : ''}, not ${shownValue(v)}`;
   const stray = p.keys && isMap(v) ? Object.keys(v).find((k) => !p.keys!.includes(k)) : undefined;

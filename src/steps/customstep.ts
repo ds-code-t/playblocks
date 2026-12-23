@@ -13,6 +13,8 @@ import type { Inputs } from '../data/index.ts';
 import { neverBoth } from '../element-types/index.ts';
 import { readValue, sameLine } from '../lexicon/index.ts';
 import type { Level } from '../registry/index.ts';
+import { referenceRoots } from '../template/index.ts';
+import { codeIn } from './definitioncode.ts';
 import type { HeldDefinition } from './profilefiles.ts';
 
 export const CUSTOM_STEP = 'custom step';
@@ -65,6 +67,13 @@ export function customLine(name: string): string {
   const step = customStepWords(name);
   if ('problem' in step) return '';
   return `'(${customText(step.pieces.map((p) => ('name' in p ? `({{${p.name}}})` : p.words)))})'`;
+}
+
+/** A slot of a custom step that a step in its code reads (`{{row}}`) and that it would not have under other words. */
+export function slotLost(from: string, to: string, parts: Record<string, unknown>): string | undefined {
+  const [had, has] = [from, to].map((name) => Object.keys(customInputs(name, {})));
+  const reads = new Set(codeIn(parts.run).flatMap(({ code }) => referenceRoots(code)));
+  return had!.find((slot) => !has!.includes(slot) && reads.has(slot));
 }
 
 /** The custom steps among definitions in force, by their key. */

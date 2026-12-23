@@ -412,19 +412,19 @@ export function readInPage(opts: InPageOptions): string {
   const at = focus && matches(focus, ':focus') ? numbers.get(focus) : undefined;
   const focused = at === undefined ? undefined : { id: at, ring: matches(focus!, ':focus-visible') };
 
-  // Once all of the page has its number: one that no slot takes has none.
+  // Once all of the page has its number: one that no slot takes has none, and is told with all that is in it.
+  const writtenAs = (el: Element): Written => {
+    const attributes = Array.from(el.attributes, ({ name, value }): [string, string] => [name, value]);
+    const at = numbers.get(el);
+    if (at !== undefined) return [at, el.nodeName, attributes];
+    const inner = Array.from(el.children, writtenAs);
+    return inner.length ? [-1, el.nodeName, attributes, inner] : [-1, el.nodeName, attributes];
+  };
   const given: InPageReply['given'] = [];
   for (const { host } of roots) {
-    const all = Array.from(host.children);
-    const written = all.some((c) => numbers.has(c)) ? all : [];
     // That it has a root is told by what stands in it, but where a fieldset may switch that off.
-    if (!written.length && !host.closest('fieldset[disabled]')) continue;
-    const attributesOf = (c: Element) =>
-      Array.from(c.attributes).map(({ name, value }): [string, string] => [name, value]);
-    given.push([
-      numbers.get(host)!,
-      written.map((c): Written => [numbers.get(c) ?? -1, c.nodeName, attributesOf(c)]),
-    ]);
+    if (host.firstElementChild || host.closest('fieldset[disabled]'))
+      given.push([numbers.get(host)!, Array.from(host.children, writtenAs)]);
   }
 
   const sheets: SheetText[] = [];

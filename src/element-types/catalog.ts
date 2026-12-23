@@ -15,6 +15,8 @@ const OWN: Route[] = ['on it'];
 const NAMED: Route[] = ['linked name'];
 /** Containers: named so, or by the heading just before them. */
 const LINKED_NAME: Route[] = [...NAMED, 'heading before'];
+/** The page a tab shows: a frame's page in it has a body of its own. */
+const TAB_PAGE = 'body:not(iframe *, frame *)';
 /** Buttons a person names by their look: glyph, icon name, attributes, then the picture. */
 const LOOK: Route[] = ['glyph', 'icon name', 'attributes', 'picture'];
 
@@ -950,7 +952,7 @@ export const CATALOG: Record<string, Category> = {
     about: 'The context a line starts in.',
     example: 'in the Default Context, click the "Save" Button',
     roles: [],
-    css: 'body',
+    css: TAB_PAGE,
   },
   // The page, whole: its words are all that a person sees on it.
   page: {
@@ -958,7 +960,7 @@ export const CATALOG: Record<string, Category> = {
     about: 'The page a tab shows, with all that is on it, or a named page of the project.',
     example: 'ensure no "Error" Match in the Page',
     roles: [],
-    css: 'body',
+    css: TAB_PAGE,
     where: 'anywhere',
     routes: [],
     members: {

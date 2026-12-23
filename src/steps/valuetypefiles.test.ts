@@ -213,5 +213,5 @@ test('its code is kept by its path, and a tool says that it runs only in a test'
     /the `narrows` of "odd-id" is code \(profiles\/default\/value-types\/odd-id\.ts\), and it runs only in a test/,
   );
   const plain = await add('odd-id', { writings: ['\\d+'], narrows: 'it is even' });
-  assert.match(String(plain.err?.msg), /"narrows" \(what a variant leaves out\) is code/);
+  assert.match(String(plain.err?.msg), /"narrows" is code/);
 });

@@ -98,6 +98,16 @@ export const cssIs = (el: Element, css: string): boolean =>
 /** The elements a selector finds in a kept page or in a part of it, in the order they stand in. */
 export function cssIn(scope: Document | Element | ShadowRoot, css: string): Element[] {
   const asked = cssRead(css);
-  const page = writtenOf(scope.nodeType === 9 ? (scope as Document) : scope.ownerDocument!);
-  return [...scope.querySelectorAll('*')].filter((el) => cssFits(asked, el, page));
+  const whole = scope.nodeType === 9;
+  const page = writtenOf(whole ? (scope as Document) : scope.ownerDocument!);
+  return (whole ? page.all : [...scope.querySelectorAll('*')]).filter((el) => cssFits(asked, el, page));
+}
+
+/** The nearest that an element of a kept page stands in and a selector finds. */
+export function cssRound(el: Element, css: string): Element | undefined {
+  const asked = cssRead(css);
+  const page = writtenOf(el.ownerDocument);
+  let found: Element | undefined;
+  page.someRound(el, (e) => cssFits(asked, e, page) && !!(found = e));
+  return found;
 }

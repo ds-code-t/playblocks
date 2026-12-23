@@ -63,6 +63,8 @@ export interface StoodRules {
     string
   >;
   scope: string;
+  /** What the parts of a frame's document are written as (`FRAMED`): it stands in the markup of the frame's element. */
+  framed: Record<string, string>;
   /** Letters drawn smaller than this (px) nobody reads. */
   least: number;
 }
@@ -112,9 +114,7 @@ export function stoodKeeper(
       ' ',
     ),
   );
-  /** What a document of a frame is written as: it stands in the markup of the frame's element. */
-  const FRAMED: Record<string, string> =
-    window === window.top ? {} : { html: 'pb-frame', head: 'pb-head', body: 'pb-body' };
+  const FRAMED = window === window.top ? {} : rules.framed;
   /** The most letters and elements the states that are over hold together. */
   const ROOM = 6_000_000;
   /** So many elements are looked at as something changes; more of them a moment later, all at once. */
@@ -386,10 +386,7 @@ export function stoodKeeper(
   const ours = (el: Element): boolean => el.id === 'pb-layer' || el.hasAttribute('data-pb-overlay');
   const writes: Writes<Element> = {
     inner: (el) => (el.localName === 'slot' && assigned(el).length ? [] : (el.shadowRoot ?? el).children),
-    given: (el) => {
-      if (!el.shadowRoot) return undefined;
-      return Array.from(el.children).some((c) => c.assignedSlot) ? el.children : [];
-    },
+    given: (el) => (el.shadowRoot ? el.children : undefined),
     kind(el) {
       if (ours(el)) return 'none';
       if (el.localName === 'slot') return 'slot';
@@ -662,6 +659,12 @@ export function stoodKeeper(
       const rewrite = new Set<Element>();
       const mayShow = new Set<Element>();
       const gone: Element[] = [];
+      /** Of one that is left out (a `<style>`, what no slot takes), what it stands in: that one's marks speak of it. */
+      const toldBy = (el: Element): Element => {
+        let at: Element | null = el;
+        while (at && !keptOf(at) && !ours(at)) at = at.parentElement;
+        return at ?? el;
+      };
       /** What is given to a component now shows in its slots, and what a slot shows by itself only where it is given nothing. */
       const slotsOf = (host: Element | null) => {
         for (const s of host?.shadowRoot?.querySelectorAll('slot') ?? []) {
@@ -681,13 +684,16 @@ export function stoodKeeper(
         if (m.type === 'attributes') {
           const name = m.attributeName ?? '';
           const kept = keptOf(el);
-          if (name !== 'style') rewrite.add(el);
+          if (name !== 'style') rewrite.add(toldBy(el));
           else if (kept) kept.state.own = now;
           if (!SAYS_ONLY.has(name)) mayShow.add(el);
-          if (name === 'slot') slotsOf(el.parentElement);
+          if (name === 'slot' && el.parentElement) {
+            rewrite.add(toldBy(el.parentElement));
+            slotsOf(el.parentElement);
+          }
           continue;
         }
-        rewrite.add(el);
+        rewrite.add(toldBy(el));
         // What is given to an element with a root of its own shows in the root's slots.
         if (at === el) slotsOf(el);
         for (const n of [...m.removedNodes, ...m.addedNodes]) sheets ||= /^(?:STYLE|LINK)$/.test(n.nodeName);

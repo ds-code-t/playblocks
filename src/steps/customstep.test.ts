@@ -17,8 +17,11 @@ import { driverHost, runOnDriver } from './ondriver.ts';
 const dir = mkdtempSync(join(tmpdir(), 'pb-custom-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 const run = async (...a: string[]) => main(a, { out: () => {}, cwd: dir, env: {} });
-const add = (at: string, key: string, value: object) =>
-  run('defs.add', at, '--kind', 'custom step', '--key', key, '--value', JSON.stringify(value));
+const add = (at: string, key: string, { run: body, ...value }: { run?: string; [part: string]: unknown }) =>
+  run(
+    ...['defs.add', at, '--kind', 'custom step', '--key', key, '--value', JSON.stringify(value)],
+    ...(body === undefined ? [] : ['--code', JSON.stringify({ run: body })]),
+  );
 const code = codeText('async () => 1');
 const why = (line: string, chain = ['default']): string => {
   const r = read(stepEngine(dir, chain), line);
@@ -65,7 +68,8 @@ test('defs.add writes one, and refuses one that is wrong', async () => {
     why(`'(apply discount to (it) in (quickly))'`),
     '(colour) takes a color, and this is the value "quickly"',
   );
-  const no = async (key: string, value: object) => String((await add('project', key, value)).err?.msg);
+  const no = async (key: string, value: Parameters<typeof add>[2]) =>
+    String((await add('project', key, value)).err?.msg);
   const right = { run: '() => 1' };
   assert.match(await no('pay (x)', right), /its slot "x" says no kind/);
   assert.match(await no('pay (x: Butten)', right), /did you mean Button\?/);
@@ -129,6 +133,39 @@ test('defs.add refuses code with a step that does not read, and a slot its code 
     'push (x: Button)',
   );
   assert.match(String(copy.err?.msg), /its code takes "one", which is no slot of it/);
+  rmSync(file);
+});
+
+test('a copy under other words has the slots that the steps in its code read', async () => {
+  const body = `async () => { await pb('click the "Pick" Button in {{row}}'); return resolve("{{$upper(who.name)}}"); }`;
+  const kept = defineIn(dir, 'custom step', 'pick (row: Row) for (who: data)', { run: codeText(body) });
+  const copied = (key: string) =>
+    run('defs.copy', 'project/custom-step/pick (row: Row) for (who: data)', '--to', 'project', '--key', key);
+  const why = async (key: string) => String((await copied(key)).err?.msg);
+  assert.match(
+    await why('take (r: Row) for (who: data)'),
+    /a step in the code of "pick .*" reads \{\{row\}\}, and "take .*" has no slot of that name/,
+  );
+  assert.match(await why('take (row: Row) for (whom: data)'), /reads \{\{who\}\}/);
+  const right = await copied('take (row: Row) for (who: data) now');
+  assert.ok(right.ok, JSON.stringify(right.err));
+  for (const f of [kept, join(dir, (right.items as [{ file: string }])[0].file)]) rmSync(f);
+});
+
+test('code given as a value is told where it belongs, and a file that holds it as a text is wrong', async () => {
+  const value = JSON.stringify({ run: '() => 1' });
+  for (const kind of ['custom step', 'template function']) {
+    const as = ['--kind', kind, '--key', 'later', '--value', value];
+    assert.match(
+      String((await run('defs.add', 'project', ...as)).err?.msg),
+      /"run" is code, which a value cannot hold: it is given beside it, --code '\{"run":"…"\}'/,
+    );
+  }
+  const file = defineIn(dir, 'custom step', 'later', { run: '() => 1' });
+  assert.match(
+    JSON.stringify((await run('check')).items),
+    /later\.ts.*\\"run\\" is code, a function, not \\"\(\) => 1\\"/,
+  );
   rmSync(file);
 });
 

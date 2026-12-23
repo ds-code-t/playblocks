@@ -4,9 +4,9 @@
 // and unions with |. Results are elements in document order. What it reads means what a browser means by
 // it: `//` is the children of each thing inside, so a place is counted in each parent, over the elements the
 // page wrote there (`written.ts`), and a set of attributes, texts or elements compares by any of its members,
-// so one with none compares with nothing.
+// so one with none compares with nothing. A path from the root starts at the tab's page and at each frame's.
 import { PbError } from '../registry/index.ts';
-import { type Written, writtenOf } from './written.ts';
+import { tagOf, type Written, writtenOf } from './written.ts';
 
 type Tok = { t: string; v?: string };
 
@@ -346,14 +346,14 @@ function selectPath(e: Extract<Expr, { k: 'path' }>, ctx: Element[], root: Page)
         continue;
       }
       const take = (list: readonly Element[], here?: ReadonlySet<Element>) => {
-        const kids = list.filter((c) => s.test === '*' || c.tagName.toLowerCase() === s.test);
+        const kids = list.filter((c) => s.test === '*' || tagOf(c) === s.test);
         for (const c of applyPreds(kids, s.preds, root)) if (!here || here.has(c)) next.add(c);
       };
+      const { page } = root;
       if (n.nodeType !== 1) {
-        take([...n.children]);
+        for (const top of page.roots) take([top]);
         continue;
       }
-      const { page } = root;
       for (const list of page.lists(n as Element)) take(list);
       // What a slot shows here has its place among those it was written with.
       const shown = page.given(n as Element);

@@ -64,9 +64,6 @@ export function valueTypeProblem(key: string, parts: Record<string, unknown> | '
       if (wrong) return wrong;
     } else if (!holds(p.kind, v)) return `"${p.key}" (${p.label}) is ${WHAT_PART[p.kind]}`;
   }
-  for (const { key: part, label } of VALUE_CODE_PARTS)
-    if (parts[part] !== undefined && !holdsCode(parts[part]))
-      return `"${part}" (${label}) is code, a function`;
   const { near, plural, currency, writings, of, above } = parts as Partial<ValueTypeDef> & {
     above?: unknown;
   };

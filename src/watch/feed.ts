@@ -38,6 +38,7 @@ import { betweenWords, cutBy } from '../registry/index.ts';
 import {
   ATTR,
   DROPPED_ATTRIBUTE,
+  FRAMED,
   ID_SCOPED,
   pickSources,
   SCOPE_ATTR,
@@ -173,6 +174,7 @@ const sourceOf = (parts: FeedParts, fields: readonly SecretFieldDef[]): string =
       scoped: ID_SCOPED.source,
       scope: SCOPE_ATTR,
       marks: ATTR,
+      framed: FRAMED,
       least: THRESHOLDS.text,
     },
     parts,
