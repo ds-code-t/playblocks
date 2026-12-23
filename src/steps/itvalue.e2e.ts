@@ -94,7 +94,7 @@ for (const how of ['page', 'session'] as const) {
         'A-2',
         '$7.00',
       ]);
-      await assert.rejects(run('get the Cell or the "Delete" Button'), /4 elements match the Cell/);
+      await assert.rejects(run('get the Cell or the "Delete" Button'), /4 elements match Cell/);
       // A value in front is no thing to click.
       await assert.rejects(run('get "x" or the 1st Cell, then click it'), /"it" has nothing to refer to/);
       const both = 'the "Archive" Button and the "Delete" Button';
