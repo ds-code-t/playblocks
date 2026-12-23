@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 6d-1b of docs/plan.md: a setting changed by a line (part 2 of the 6d design), to completion
 started: 2026-12-23T04:00:51Z
-last seen: 2026-12-23T04:43:20Z
+last seen: 2026-12-23T04:51:17Z
 inbox mark: 2026-12-23T04:40:27Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T04:40:27Z
 - 2026-12-23T04:00:53Z claimed step-6d-1b
 - 2026-12-23T04:05:02Z changed what step-6d-1b touches
 - 2026-12-23T04:24:45Z the line sets and clears a setting, in a test and on a session; the wait time is read at each phrase; signals off for a block are left out; next: tests, runs.own, the hint, the Workbench
+- 2026-12-23T04:51:17Z 6d-1b: the Workbench side (menu of settings, hint, panel's picker) is written; tests and docs next
