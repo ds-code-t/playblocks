@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dg of docs/plan.md: the second pass of step 5cf (a new tab's first answers, blocks left running, a Mac's signs, what contains a kept thing), to completion
 started: 2026-12-23T13:38:24Z
-last seen: 2026-12-23T14:26:46Z
+last seen: 2026-12-23T14:32:24Z
 inbox mark: 2026-12-23T14:22:10Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T14:22:10Z
 - 2026-12-23T13:38:27Z claimed step-5dg
 - 2026-12-23T13:56:31Z the guards of 5cf pass on main; its 22 put-backs run, and a model of kept things on a page, in frames, a shadow root and a session
 - 2026-12-23T14:09:51Z 17 of 22 put-backs run, each fails its guard; nested blocks left running and awaited, tabs that ask as they open: hold; kept things: a name with a space or in a map is still its words; a Mac's fields in the real window next
+- 2026-12-23T14:32:24Z all 22 put-backs fail their guards, 13 of my own 23 done; four urgent finds sent to the lead; the page is being written
