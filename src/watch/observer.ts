@@ -92,7 +92,10 @@ export interface ObserverConfig {
 /** What the observer answers to, in its world. */
 export interface ObserverApi {
   use(parts: FeedParts): void;
-  /** Counts, scroll, window size and the document's start, as one text. */
+  /**
+   * Counts, scroll, window size and the document's start, as one text; where a style moves something by
+   * itself, what (`Turning`), as JSON on a line below.
+   */
   at(): string;
   /** Count the open shadow roots given to elements that stood there already; whether there was one. */
   roots(): boolean;
@@ -423,6 +426,100 @@ export function feedObserver(
     upToDate();
     document.dispatchEvent(new ProgressEvent(cfg.answer, { loaded: any, total: tree }));
   });
+
+  // ---- what turns by itself (`turning.ts`) ----
+  /** What moves or hides an element alone, and nothing that stands beside it. */
+  const ALONE =
+    /^(transform|translate|rotate|scale|perspective|offset|opacity|visibility|clip|filter|backdrop|mask|background|fill|stroke|outline|inset|top$|right$|bottom$|left$|zIndex|boxShadow|textShadow|border.*(Color|Radius)|.*[cC]olor$)/;
+  /** What a keyframe says beside what it draws. */
+  const OF_KEYFRAME = ['offset', 'computedOffset', 'easing', 'composite'];
+  /** So many are told; the page may have moved anything where there are more. */
+  const TURNING = 300;
+  /** What takes an element round, or an easing that goes beyond its end and back: not one way on a leg. */
+  const goesRound = (says: string) => /rotate|matrix|skew|var\(/.test(says);
+  const goesBeyond = (easing: string) =>
+    /^linear\(/.test(easing) ||
+    (/^cubic-bezier\((.+)\)$/.exec(easing)?.[1] ?? '')
+      .split(',')
+      .some((n, i) => i % 2 === 1 && (Number(n) < 0 || Number(n) > 1));
+  /**
+   * For each animation's effect: where its keyframes stand, whether it moves its element alone, and
+   * whether it goes one way from each to the next.
+   */
+  const framed = new WeakMap<AnimationEffect, { stops: number[]; alone: boolean; oneWay: boolean }>();
+  const framesOf = (effect: KeyframeEffect) => {
+    let f = framed.get(effect);
+    if (!f) {
+      const frames = effect.getKeyframes();
+      const drawn = frames.flatMap((k) => Object.keys(k).filter((p) => !OF_KEYFRAME.includes(p)));
+      const easings = [effect.getTiming().easing ?? 'linear', ...frames.map((k) => k.easing)];
+      f = {
+        stops: frames.map((k) => k.computedOffset),
+        alone: drawn.every((p) => ALONE.test(p)),
+        oneWay:
+          !easings.some(goesBeyond) &&
+          !drawn.some((p) => /^(rotate|offset)/.test(p)) &&
+          !frames.some((k) => goesRound(String(k.transform ?? ''))),
+      };
+      framed.set(effect, f);
+    }
+    return f;
+  };
+  /** What is drawn in an element: its words in a row, each by itself, and those of its fields and pictures; none where it is not told. */
+  const drawnIn = (el: Element): string[] | undefined => {
+    const all = [el, ...Array.from(el.querySelectorAll('*'))];
+    const words = textsOf(el);
+    if (all.length > 500 || words.length >= 300) return undefined;
+    const says = [words.join('')];
+    if (words.length > 1) says.push(words.join(' '));
+    for (const e of all) {
+      if (e.shadowRoot || /^(iframe|frame|object|embed)$/.test(e.localName)) return undefined;
+      for (const name of ['placeholder', 'alt', 'label']) {
+        const text = e.getAttribute(name);
+        if (text) says.push(text);
+      }
+      const { value, type } = e as HTMLInputElement;
+      if (typeof value !== 'string' || !value || type === 'password') continue;
+      if (secretEls.has(e) || isSecret(e)) return undefined;
+      says.push(value);
+    }
+    return says.join('').length > 2000 ? undefined : says;
+  };
+  const turning = () => {
+    const out: { leg: string; says?: string[]; beside?: [string, string] }[] = [];
+    let n = 0;
+    for (const r of [document, ...rootsHere()])
+      for (const a of r.getAnimations?.() ?? []) {
+        const effect = a.effect as KeyframeEffect | null;
+        const el = effect?.target;
+        if (!effect || !el || a.playState === 'finished' || ours(el)) continue;
+        if (++n > TURNING) return [...out, { leg: `${doc}.${performance.now()}` }];
+        const { stops, alone, oneWay } = framesOf(effect);
+        const { pseudoElement } = effect;
+        const style = () => getComputedStyle(el, pseudoElement);
+        // One out of the flow moves nothing around it, whatever of it changes.
+        const says =
+          !alone && !/^(absolute|fixed)$/.test(style().position)
+            ? undefined
+            : pseudoElement
+              ? [style().content.replace(/^(none|normal)$|^"|"$/g, '')]
+              : drawnIn(el);
+        if (says && !says.some((text) => text.trim())) continue;
+        const { currentIteration, progress } = effect.getComputedTiming();
+        const stop = stops.filter((at) => at <= (progress ?? -1)).length;
+        // One that goes by a scroll, or stands still until a script goes on with it, is where it is.
+        const clocked = oneWay && a.playState === 'running' && a.timeline === document.timeline;
+        const leg = [doc, numberOf(el), pseudoElement, a.startTime, currentIteration, stop];
+        out.push({
+          leg: [...leg, clocked ? '' : progress].join('.'),
+          says,
+          ...(says && says[0]!.length < 100
+            ? { beside: [touching(el, 'previousSibling'), touching(el, 'nextSibling')] }
+            : {}),
+        });
+      }
+    return out;
+  };
 
   // ---- log: what appeared, changed or went away ----
   // Labels found from the labels' side: Chromium's element.labels walks the whole document the
@@ -962,7 +1059,9 @@ export function feedObserver(
     at() {
       upToDate();
       lookAtFields();
-      return `${any}|${scrollX},${scrollY},${scrolls}|${innerWidth}x${innerHeight}|${performance.timeOrigin}`;
+      const now = `${any}|${scrollX},${scrollY},${scrolls}|${innerWidth}x${innerHeight}|${performance.timeOrigin}`;
+      const turns = turning();
+      return turns.length ? `${now}\n${JSON.stringify(turns)}` : now;
     },
     roots() {
       upToDate();

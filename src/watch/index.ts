@@ -11,6 +11,7 @@ export {
 } from './watch.ts';
 export { setWatchMasker } from './masker.ts';
 export { type FeedStamp, feedMarksSource, feedOf } from './feed.ts';
+export { turnedIn, type Turns, turnsIn } from './turning.ts';
 export type { HolderName } from './observer.ts';
 export type { ChangeEntry } from './observer.ts';
 export { lettersOf, type Sought } from './past.ts';

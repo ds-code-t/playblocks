@@ -3,13 +3,15 @@
 // chosen option), and the page itself is never written.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { type Browser, chromium } from '@playwright/test';
+import { type Browser, chromium, type TestInfo } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { shot } from '../driver-browser/index.ts';
+import { EVERYWHERE, type PictureBox, shot } from '../driver-browser/index.ts';
 import { decodePng } from '../select/index.ts';
 import { feedOf } from '../watch/index.ts';
 import { addSecret, dropMasks, maskMap, maskText, typed } from '../template/index.ts';
+import { pageRead } from './capture.ts';
 import { maskCover } from './maskshot.ts';
+import { besidePage } from './pictured.ts';
 import './watching.ts';
 
 let browser: Browser;
@@ -209,6 +211,90 @@ for (const [how, { body, most }] of Object.entries(MOVING))
       'the page does show it',
     );
   });
+
+/** Pages whose style has the value elsewhere, or on show, only in the second half of each of its rounds. */
+const HALF = (css: string) => `{ 0%, 49.9% { ${css.replace('|', '} 50%, 100% {')} } }`;
+const LETTERS = [...'Moving-W9x'].map((l) => `<i>${l}</i>`).join('');
+const JUMP = `@keyframes go ${HALF('transform: none | transform: translateY(300px)')}`;
+const JUMPING: Record<string, string> = {
+  'the value itself': `<style>${JUMP} p { animation: go 3s infinite }</style><p>Moving-W9x</p>`,
+  'each letter of it': `<style>${JUMP} i { display: inline-block; animation: go 3s infinite }</style><p>${LETTERS}</p>`,
+  'what stands above it, which opens': `<style>@keyframes go ${HALF('height: 0 | height: 300px')} div { animation: go 3s infinite }</style><div></div><p>Moving-W9x</p>`,
+  'whether it shows': `<style>@keyframes go ${HALF('opacity: 0 | opacity: 1')} p { animation: go 3s infinite }</style><p>Moving-W9x</p>`,
+  'the field it stands in': `<style>${JUMP} div { animation: go 3s infinite }</style><div><input value="Moving-W9x"></div>`,
+  'something in an open shadow root': `<div id="h"></div><script>h.attachShadow({ mode: 'open' }).innerHTML =
+    '<style>${JUMP} p { color: #f00; font: bold 40px sans-serif; animation: go 3s infinite }</style><p>Moving-W9x</p>'</script>`,
+};
+
+for (const [what, html] of Object.entries(JUMPING))
+  test(`a style that moves a masked value there and back between two looks shows it in no picture: ${what}`, async (t) => {
+    const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+    t.after(() => page.close());
+    const owner = {};
+    addSecret('Moving-W9x', { owner });
+    t.after(() => dropMasks(owner));
+    await feedOf(page).keep('count');
+    await page.setContent(
+      `<body style="margin:0"><style>p, input { color: #f00; font: bold 40px sans-serif; margin: 0 }</style>${html}`,
+    );
+    /** The page as its style has it so many of its rounds on. */
+    const round = (n: number) =>
+      page.evaluate((ms) => {
+        const all = [document, document.getElementById('h')?.shadowRoot].flatMap(
+          (r) => r?.getAnimations() ?? [],
+        );
+        for (const a of all) a.currentTime = ms;
+        return Promise.all(all.map((a) => a.ready)).then(
+          () => new Promise<void>((done) => requestAnimationFrame(() => done())),
+        );
+      }, n * 3000);
+    await round(0.6);
+    assert.ok(red(await shot(page, { measured: true })) > 0, 'the page does show it');
+    // At each look it is where the first half of a round has it; at each picture, where the second does.
+    const masks = maskCover(page, true);
+    let looks = 0;
+    const png = await shot(page, {
+      cover: async () => {
+        await round(++looks + 0.1);
+        const said = await masks.cover();
+        await round(looks + 0.6);
+        return said;
+      },
+    });
+    assert.equal(looks, 4, 'taken again each time');
+    assert.equal(red(png), 0);
+  });
+
+test('a read under the very stamp of a picture does not say where what a style moves stood in it', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+  t.after(() => page.close());
+  const text = { holds: (said: string) => said.includes('Moving-W9x') };
+  /** Where each of so many moments beside a read is told to show it. */
+  const told = async (css: string) => {
+    await page.setContent(`<style>${css}</style><p>Moving-W9x</p>`);
+    const ti = {} as TestInfo;
+    const out: PictureBox[][] = [];
+    for (let i = 0; i < 25; i++) {
+      await pageRead(page);
+      const beside = await besidePage(ti, page);
+      await beside.taken(false);
+      out.push(beside.shown.boxes(text));
+    }
+    return out;
+  };
+  const still = await told('p { color: #f00 }');
+  assert.ok(
+    still.every((boxes) => boxes.length === 1 && boxes[0]!.width <= 800),
+    JSON.stringify(still),
+  );
+  const turning = await told(
+    '@keyframes go { to { transform: translateY(300px) } } p { animation: go 1s linear infinite alternate }',
+  );
+  assert.ok(
+    turning.every((boxes) => boxes[0] === EVERYWHERE),
+    JSON.stringify(turning),
+  );
+});
 
 test('no picture shows a masked value that a list draws by its label, or that wraps where nobody sees why', async (t) => {
   const page = await browser.newPage({ viewport: { width: 800, height: 500 } });

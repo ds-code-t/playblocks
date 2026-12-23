@@ -13,7 +13,7 @@ import { own } from '../own/index.ts';
 import type { Level } from '../registry/index.ts';
 import { overridesNow, pickSources, Snapshot, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
 import { currentSettings, reachOf } from '../settings/index.ts';
-import { type FeedStamp, feedOf } from '../watch/index.ts';
+import { type FeedStamp, feedOf, type Turns } from '../watch/index.ts';
 import { bellListens, bellSaw, phraseBegins } from './bell.ts';
 import { sayProfiles } from './packs.ts';
 import { profileHere } from './profiles.ts';
@@ -43,11 +43,15 @@ export interface Look {
   read: StepRead;
   /** When it was read. */
   at: number;
-  /** Whether every change of the page was counted then, and so is in its change log. */
+  /** Whether every change of the page was counted then, and so is in its change log: none in a closed shadow root is. */
   exact: boolean;
   /** The page's stamp just before it was read, and just after; none where it changed meanwhile. */
   from?: string;
   to?: string;
+  /** What was written and scrolled by then (`FeedStamp.content`), where nothing was as it was read. */
+  content?: string;
+  /** What a style moved by itself just before it was read, and just after. */
+  turns: [Turns, Turns];
 }
 
 interface Kept {
@@ -253,15 +257,17 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
   ]);
   const still = !late && before?.content === after?.content;
   const stands = still ? after : before;
+  // Nothing counts what changes in a closed shadow root: no stamp is exact there.
+  const counted = !!after?.exact && raw.shadow?.closed === false;
   const look: Look = {
     read,
     at: Date.now(),
-    exact: !!after?.exact,
-    ...(still && after ? { from: before?.any, to: after.any } : {}),
+    exact: counted,
+    ...(still && after ? { from: before?.any, to: after.any, content: after.content } : {}),
+    turns: [before?.turns, after?.turns],
   };
   for (const next of awaited.get(page)?.splice(0) ?? []) next(look);
-  // Nothing counts what changes in a closed shadow root: no stamp is exact there.
-  const exact = still && !!after?.exact && raw.shadow?.closed === false;
+  const exact = still && counted;
   if (after && stands)
     kept.set(page, {
       look,

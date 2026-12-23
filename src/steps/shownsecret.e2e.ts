@@ -254,6 +254,50 @@ test('big', async ({ page }) => {
   );
 });
 
+test('nor where a style or a script moves it there and back between two looks, picture after picture', async (t) => {
+  // Each is at one of two places, eight times a second: a look before a picture and the one after it
+  // often find it at one place, and the picture has it at the other.
+  const dir = await leavesNone(
+    t,
+    `
+const JUMP = '@keyframes go { 0%,49.9% { transform: none } 50%,100% { transform: translateY(200px) } } ';
+const goes = (name, css, body) => test(name, async ({ page }) => {
+  await open(page, '<style>' + css + '</style><button>Go</button>' + body);
+  for (let i = 0; i < 8; i++) await pb('click the "Go" Button');
+  await pb('save "' + keyOf(name) + '" kept secret as "key"');
+});
+const moving = (name) => '<div class=m>' + cell(name) + '</div>';
+const within = (mode, name) => '<div id=h></div><script>h.attachShadow({ mode: "' + mode + '" }).innerHTML = "<style>' + JUMP +
+  '.m { animation: go 240ms infinite }</style><table class=m><tr><th>Key</th><td style=color:#f00>" + ' + shown(name) + ' + "</td></tr></table>"</script>';
+goes('jumping', JUMP + '.m { animation: go 240ms infinite }', moving('jumping'));
+goes('pushed', '@keyframes open { 0%,49.9% { height: 0 } 50%,100% { height: 200px } } .p { animation: open 240ms infinite }',
+  '<div class=p></div>' + cell('pushed'));
+goes('lettered', JUMP + '.k i { display: inline-block; animation: go 240ms infinite }', cell('lettered') +
+  '<script>{ const k = document.querySelector(".k"); k.innerHTML = [...k.textContent].map((l) => "<i>" + l + "</i>").join("") }</script>');
+goes('passing', '@keyframes go { from { transform: translateX(1300px) } to { transform: translateX(-600px) } } .m { animation: go .5s linear infinite }',
+  moving('passing'));
+goes('rooted', '', within('open', 'rooted'));
+goes('closed', '', within('closed', 'closed'));
+const every = (does) => '<script>{ let n = 0; setInterval(() => { const on = n++ % 2; ' + does + ' }, 120) }</script>';
+goes('written', '', '<div id=m>' + cell('written') + '</div>' + every('m.style.transform = on ? "" : "translateY(200px)"'));
+goes('classed', '.on { position: relative; top: 200px }', '<div id=m>' + cell('classed') + '</div>' + every('m.className = on ? "" : "on"'));
+goes('scrolled', '#l { height: 120px; overflow: auto }', '<div id=l><p>One</p><p>Two</p>' + cell('scrolled') +
+  '<div style="height:900px"></div></div>' + every('l.scrollTop = on ? 0 : 60'));
+// One that stands still beside something that turns.
+goes('beside', '@keyframes go { to { opacity: .3 } } .s { animation: go .2s infinite alternate }', '<p class=s>Live</p>' + cell('beside'));
+`,
+    [
+      ...['jumping', 'pushed', 'lettered', 'passing', 'rooted', 'closed', 'written', 'classed', 'scrolled'],
+      'beside',
+    ],
+    /^passed$/,
+  );
+  const dark = picturesLeft(dir).flatMap(([p, png]) =>
+    p.startsWith('test-results/t-beside/pb-shots/') ? [darkIn(png)] : [],
+  );
+  assert.ok(dark.filter((part) => part > 0.001 && part < 0.1).length > dark.length / 2, dark.join(' '));
+});
+
 test('nor where the test fails, before or after that line, or a cleanup says it', async (t) => {
   const dir = await leavesNone(
     t,

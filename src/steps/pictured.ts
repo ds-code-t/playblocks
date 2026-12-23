@@ -6,9 +6,10 @@
 //
 // Nothing is read for this as a picture is taken but the page's stamp, before and after. What the picture
 // shows is asked, only once there is such a value, of the page as the steps read it: a read under the
-// stamp the picture was taken under is the very page it shows, and says where the value stood. Where
-// there is none, the reads before and after it and the change log between them say whether it can have
-// shown; then the whole picture is covered, since nothing tells where.
+// stamp the picture was taken under is the very page it shows, and says where the value stood, unless a
+// style moves it by itself, which moves no stamp. Where there is none, the reads before and after it, the
+// change log between them and what turned meanwhile say whether it can have shown; then the whole picture
+// is covered, since nothing tells where.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { Page, TestInfo } from '@playwright/test';
@@ -23,7 +24,7 @@ import { recordEvent } from '../records/index.ts';
 import { COVER, decodePng, encodePng } from '../select/index.ts';
 import type { Snapshot } from '../snapshot/index.ts';
 import { maskStamp, screenMasks } from '../template/index.ts';
-import type { ChangeEntry, FeedStamp } from '../watch/index.ts';
+import { type ChangeEntry, type FeedStamp, turnedIn, type Turns, turnsIn } from '../watch/index.ts';
 import { type Look, looksAt, pageStamp } from './capture.ts';
 import { keptAs } from './frames.ts';
 import { masking, sought, windowBoxes } from './maskshot.ts';
@@ -158,12 +159,16 @@ interface Moment {
   /** The page's stamp then, and whether it was the same before the picture and after it. */
   stamp?: FeedStamp;
   still?: boolean;
+  /** What was written and scrolled on the page by then, where nothing was as it was taken. */
+  content?: string;
+  /** What a style moved by itself just before the picture and just after it. */
+  turns: Turns[];
   /** How often the page's log had been read once it was read for this picture. */
   logged?: number;
 }
 
 function momentOf(ti: TestInfo, page: Page): Moment {
-  const m: Moment = {};
+  const m: Moment = { turns: [] };
   const last = looksAt(page, (look) => {
     m.after = held(ti, look);
   });
@@ -171,14 +176,18 @@ function momentOf(ti: TestInfo, page: Page): Moment {
   return m;
 }
 
-/** The look a picture was taken under: the same page, its boxes where they are in the picture. */
+/** The look a picture was taken under: the same page, its boxes where they are in the picture, but for what a style moves. */
 const under = ({ stamp, still, before, after }: Moment): HeldLook | undefined =>
   still ? [after, before].find((l) => l?.from === stamp!.any || l?.to === stamp!.any) : undefined;
 
 /** Where a picture of a page's window at a moment shows a text (see the head of this file). */
 function shownAt(page: Page, m: Moment, text: Sought): PictureBox[] {
   const same = under(m);
-  if (same) return showsIn(same, text);
+  if (same && ![...m.turns, ...same.turns].some((t) => turnsIn(t, text.holds))) {
+    const at = showsIn(same, text);
+    // Nothing tells what turns in a closed shadow root, where it may stand.
+    if (same.exact || !at.length) return at;
+  }
   /** Whether it stood in a change between two moments, by the readings of the log from one to another. */
   const passed = (from: number, to: number, first = 0, last?: number) =>
     drainsOf(page)
@@ -187,18 +196,25 @@ function shownAt(page: Page, m: Moment, text: Sought): PictureBox[] {
   const mine = documentIn(m.stamp?.any);
   const of = (l: HeldLook | undefined) => (l && (!mine || documentIn(l.to) === mine) ? l : undefined);
   const [a, b] = [of(m.before), of(m.after)];
-  const exact = m.stamp ? m.stamp.exact : !!(a ?? b)?.exact;
+  const exact = m.stamp?.exact !== false && !!(a ?? b)?.exact;
   // Neither the page it shows nor what changed on it is known.
   if ((!a && !b) || !exact) return [EVERYWHERE];
   const was = a && showsIn(a, text);
   const then = b && showsIn(b, text);
+  /** What a style moved by itself from the look before to the picture, and on to the look after it. */
+  const upTo = [...(a?.turns ?? []), ...m.turns];
+  const all = [...upTo, ...(b?.turns ?? [])];
   // Not there before, and in no change up to the picture, which nothing changed in as it was taken: it
   // came later, if at all, and then the log says so.
   if (m.still && was && !was.length && m.logged !== undefined && !passed(a!.at, Infinity, 0, m.logged))
-    if (!then?.length || passed(a!.at, Infinity, m.logged)) return [];
-  if (passed(a?.at ?? 0, b?.at ?? Infinity)) return [EVERYWHERE];
+    if (!turnedIn(upTo, text.holds) && (!then?.length || passed(a!.at, Infinity, m.logged))) return [];
+  if (passed(a?.at ?? 0, b?.at ?? Infinity) || turnedIn(all, text.holds)) return [EVERYWHERE];
   if (!was?.length && !then?.length) return [];
-  return was && then && samePlaces(was, then) ? then : [EVERYWHERE];
+  // At one place in both looks it stood there meanwhile, unless a script wrote or scrolled something both
+  // before the picture and after it: that may have taken it away and back.
+  const written = [a, m, b].flatMap((at) => at?.content ?? []);
+  const untouched = new Set(written).size < written.length;
+  return was && then && untouched && samePlaces(was, then) ? then : [EVERYWHERE];
 }
 
 const shownIn = (page: Page, m: Moment): Shown => ({
@@ -234,7 +250,10 @@ export async function besidePage(
     /** `logged`: the page's changes up to it were read with it. */
     async taken(logged) {
       if (logged) m.logged = drainsOf(page).length;
-      m.still = !!m.stamp && (await stampSoon(page))?.any === m.stamp.any;
+      const then = await stampSoon(page);
+      m.still = !!m.stamp && then?.any === m.stamp.any;
+      if (then?.content === m.stamp?.content) m.content = then?.content;
+      m.turns = [m.stamp?.turns, then?.turns];
     },
   };
 }

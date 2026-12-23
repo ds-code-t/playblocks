@@ -5,7 +5,8 @@
 // From outside, with no script in the tab: Chrome's layout and style counters, the scroll, the
 // window size and the address. They move for a text change, a new row, typing, a tick, a toast, a
 // menu opened by hover and a value set by a script. An animation drawn by the compositor alone
-// moves none of them, so whoever reuses a read also caps its age.
+// moves none of them, so whoever reuses a read also caps its age, and the stamp says beside them what
+// turns by itself (`turning.ts`).
 //
 // One observer, as an isolated script, where something needs what cannot be read from outside: what
 // was on show between two moments, the person's trusted input, and every change of the document
@@ -47,6 +48,7 @@ import {
 import { ALWAYS, seenIn, type Spans, spansOf, type Turn } from './onshow.ts';
 import { type PastDocument, PastPage } from './past.ts';
 import { type Stood, stoodKeeper, type StoodPage } from './stood.ts';
+import type { Turning, Turns } from './turning.ts';
 import { IsolatedWorld, type WorldAt } from './world.ts';
 
 /** What "is it as it was?" compares: two equal stamps of one page, nothing changed between them. */
@@ -62,6 +64,8 @@ export interface FeedStamp {
   exact: boolean;
   /** Every change of the documents alone, wherever the window has scrolled to; told by an exact stamp only. */
   tree?: string;
+  /** What a style moves by itself, which moves no count: told where the observer runs, by an exact stamp only. */
+  turns?: Turns;
 }
 
 /** A row the observer sends up at once: the person's input, or a summary of page changes. */
@@ -262,13 +266,19 @@ class PageFeed implements ChangeFeed {
       // The observer counts every change of each document exactly, and reads the scroll and the
       // window size unseen.
       if (seen && typeof seen[0] === 'string') {
-        const docs = seen.filter((x) => typeof x === 'string').join(',');
-        const exact = seen.every((x) => typeof x === 'string');
+        const told = seen.filter((x) => typeof x === 'string').map((x) => x.split('\n'));
+        const docs = told.map(([at]) => at).join(',');
+        const exact = told.length === seen.length;
         return {
           any: `${where}|${drawn}|${frames}|${docs}`,
           content: `${where}|${docs}`,
           exact,
-          ...(exact ? { tree: `${where}|${frames}|${seen.map((x) => treeOf(String(x))).join(',')}` } : {}),
+          ...(exact
+            ? {
+                tree: `${where}|${frames}|${told.map(([at]) => treeOf(at!)).join(',')}`,
+                turns: told.flatMap(([, turns]): Turning[] => (turns ? JSON.parse(turns) : [])),
+              }
+            : {}),
         };
       }
       // From outside alone: Chrome's node count stands in for the changes nothing draws.

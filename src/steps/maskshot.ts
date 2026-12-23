@@ -39,7 +39,7 @@ import {
   maskText,
   screenMasks,
 } from '../template/index.ts';
-import { feedOf } from '../watch/index.ts';
+import { feedOf, turnedIn, type Turns, turnsIn } from '../watch/index.ts';
 import { pageStamp } from './capture.ts';
 
 /** Where a text shows a masked value, one of `only` where they are given: from, and up to. */
@@ -121,11 +121,11 @@ function moving(page: Page, at: number, boxes: PictureBox[]): boolean {
  * A picture's cover for masked values (`shot`'s `cover`, asked before the picture and after it):
  * where they show now, and whether one came, went or changed since it was asked before, or moved just now. An ask reads
  * the page again when its change feed says something changed since the last read, and always while a
- * value shows, since a style may move it with nothing changing; `shown` is how many boxes the last
- * read found.
+ * value shows or stands in what a style moves, which it may with nothing changing; `shown` is how many
+ * boxes the last read found.
  */
 export function maskCover(page: Page, on: boolean): { cover: () => Promise<Unshown>; shown: () => number } {
-  let last: { at: number; stamp: string | undefined; boxes: PictureBox[] } | undefined;
+  let last: { at: number; stamp: string | undefined; boxes: PictureBox[]; turns: Turns[] } | undefined;
   return {
     shown: () => last?.boxes.length ?? 0,
     cover: async () => {
@@ -133,14 +133,21 @@ export function maskCover(page: Page, on: boolean): { cover: () => Promise<Unsho
       const at = Date.now();
       // The stamp is taken before the read: a change in between only makes the next ask read again. With
       // it comes what a page's own script made of a secret, so what is looked for is asked after it.
-      const stamp = (await pageStamp(page).catch(() => undefined))?.any;
+      const now = await pageStamp(page).catch(() => undefined);
+      const stamp = now?.any;
       const sought = hiding();
       if (!sought) return { boxes: [], passed: false };
       const changed = !!last && (stamp === undefined || stamp !== last.stamp);
       const passed = changed && (await cameOrWent(page, last!.at).catch(() => false));
-      const boxes = !last || changed || last.boxes.length ? await boxesShowing(page, sought) : last.boxes;
-      last = { at, stamp, boxes };
-      return { boxes, passed: moving(page, at, boxes) || passed };
+      const turns = turnsIn(now?.turns, sought.holds);
+      const boxes =
+        !last || changed || turns || last.boxes.length ? await boxesShowing(page, sought) : last.boxes;
+      // What a style moves may end its way as it is read: which way it is on is asked again after it.
+      const after = turns ? await pageStamp(page).catch(() => undefined) : now;
+      const seen = [now?.turns, after?.turns];
+      const turned = turnedIn([...(last?.turns ?? []), ...seen], sought.holds);
+      last = { at, stamp, boxes, turns: seen };
+      return { boxes, passed: moving(page, at, boxes) || passed, ...(turned ? { turned } : {}) };
     },
   };
 }
@@ -191,7 +198,7 @@ export async function keptSmall(page: Page, p: SmallPicture): Promise<Buffer> {
     smallCovers.set(page, (c = { cover: maskCover(page, true).cover, before: { boxes: [], passed: false } }));
   const now = await c.cover();
   const boxes = coverOver([c.before, now]);
-  c.before = { ...now, passed: false };
+  c.before = { boxes: now.boxes, passed: false };
   return boxes.length ? paintedOver(p.image, boxes, p.scale) : p.png;
 }
 
@@ -224,6 +231,10 @@ async function paintedAs(png: Buffer, page: Page, since: number): Promise<Buffer
   const asked = [await cover(), await cover()];
   if ((await openedSince(page, since)) || (await cameOrWent(page, since)))
     asked.push({ boxes: [], passed: true });
+  // Which way a style moved it when that picture was taken, nobody asked.
+  const holds = holdsMasked();
+  if (holds && turnsIn((await pageStamp(page))?.turns, holds))
+    asked.push({ boxes: [], passed: true, turned: true });
   const [dx, dy] = whole ? [w.scroll.x, w.scroll.y] : [0, 0];
   const boxes = coverOver(asked).map((b) => ({ ...b, x: b.x + dx, y: b.y + dy }));
   return boxes.length ? paintedOver(image, boxes, 1 / px) : png;
