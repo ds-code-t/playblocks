@@ -55,6 +55,24 @@ const STRETCHES = 3;
 
 export type SignalMap = Record<string, SignalDef | 'off'>;
 
+/**
+ * A line of the log, or a failure's message, that says what the network said: PlayBlocks' own naming of the
+ * cause, the error of a page that did not load, of a request or of a service call, by its code or its words.
+ * What a step or a check quotes stands after a quotation mark, and is no word of the network's.
+ */
+const byNetwork = (kind: string, codes: string, words: string): string =>
+  `/^(?:\\w*Error: )?(?:likely root cause \\(${kind}\\)|\\w+\\.\\w+: (?:${words})|[^"'\\n]*\\bnet::ERR_(?:${codes}))/im`;
+
+/** What says that a certificate, or the proxy, is what stopped the test: a signal and a possible cause alike. */
+export const NETWORK_SAYS = {
+  certificate: byNetwork(
+    'certificate',
+    'CERT_',
+    'unable to (?:get local issuer|verify the first) certificate|self[- ]signed certificate|certificate has expired|Hostname\\/IP does not match',
+  ),
+  proxy: byNetwork('proxy', 'PROXY_|TUNNEL_CONNECTION_FAILED|UNEXPECTED_PROXY_AUTH', 'Proxy '),
+};
+
 /** PlayBlocks' universal signals (a built-in definition: referenced, copied to change). */
 export const DEFAULT_SIGNALS: Record<string, SignalDef> = {
   'page-not-found': {
@@ -149,25 +167,17 @@ export const DEFAULT_SIGNALS: Record<string, SignalDef> = {
     on: { log: { source: 'net', status: '>=400' } },
   },
   certificate: {
-    example: 'The log says "unable to get local issuer certificate".',
+    example: 'A page does not load: "net::ERR_CERT_DATE_INVALID".',
     about:
       'A certificate problem (an untrusted issuer, a self-signed or expired certificate, a wrong host name).',
     level: 'error',
-    on: {
-      log: {
-        text: '/likely root cause \\(certificate\\)|unable to get local issuer certificate|self[- ]signed certificate|certificate has expired|ERR_CERT_|ERR_TLS_CERT/i',
-      },
-    },
+    on: { log: { text: NETWORK_SAYS.certificate } },
   },
   proxy: {
-    example: 'The log says "407 Proxy Authentication Required".',
+    example: 'A page does not load: "net::ERR_PROXY_CONNECTION_FAILED".',
     about: 'A proxy problem (unreachable, or it asked for a login).',
     level: 'error',
-    on: {
-      log: {
-        text: '/likely root cause \\(proxy\\)|ERR_PROXY_|ERR_TUNNEL_CONNECTION_FAILED|Proxy Authentication Required/i',
-      },
-    },
+    on: { log: { text: NETWORK_SAYS.proxy } },
   },
   'playblocks-slow': {
     example: "A click on a page of 3,000 rows takes 1,009 ms of PlayBlocks' own work.",

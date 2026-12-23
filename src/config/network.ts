@@ -275,10 +275,10 @@ export function machineEntriesDiffer(
   return `the "system" entry (${sp.source}) and the "environment" entry (${ev ? safeUrl(ev) : 'no proxy variable'}) differ; each is used only where it is named`;
 }
 
-/** Errors that mean a certificate or proxy problem, and what they mean in plain words. */
+/** What the network says that means a certificate or proxy problem, and what it means in plain words. */
 const ROOT_CAUSES: { re: RegExp; kind: 'certificate' | 'proxy'; says: string }[] = [
   {
-    re: /unable to get local issuer certificate|UNABLE_TO_GET_ISSUER_CERT/i,
+    re: /unable to (?:get local issuer|verify the first) certificate|UNABLE_TO_(?:GET_ISSUER_CERT|VERIFY_LEAF)/i,
     kind: 'certificate',
     says: "the server's certificate was signed by an issuer this machine does not trust",
   },
@@ -293,7 +293,7 @@ const ROOT_CAUSES: { re: RegExp; kind: 'certificate' | 'proxy'; says: string }[]
     says: 'the server uses a self-signed certificate',
   },
   {
-    re: /certificate has expired|CERT_HAS_EXPIRED/i,
+    re: /certificate has expired|CERT_HAS_EXPIRED|ERR_CERT_DATE_INVALID/i,
     kind: 'certificate',
     says: "the server's certificate has expired",
   },
@@ -307,30 +307,68 @@ const ROOT_CAUSES: { re: RegExp; kind: 'certificate' | 'proxy'; says: string }[]
     kind: 'certificate',
     says: 'the browser does not trust the certificate authority',
   },
+  { re: /ERR_CERT_/i, kind: 'certificate', says: 'the browser does not accept the certificate' },
   {
     re: /ERR_PROXY_CONNECTION_FAILED|ERR_TUNNEL_CONNECTION_FAILED|proxy.*(?:timed out|refused|ECONNREFUSED)/i,
     kind: 'proxy',
     says: 'the proxy could not be reached',
   },
   {
-    re: /407|Proxy Authentication Required|ERR_PROXY_AUTH/i,
+    re: /^407$|Proxy Authentication Required|ERR_(?:UNEXPECTED_)?PROXY_AUTH/i,
     kind: 'proxy',
     says: 'the proxy asked for a login',
   },
 ];
+
+/** What a browser says of a login asked for on the way, by the proxy or by the site itself. */
+const LOGIN = /ERR_INVALID_AUTH_CREDENTIALS/;
+
+/**
+ * What the network said where it is behind a failure: the code of a page that did not load
+ * (`page.goto: net::ERR_…`), the code of a request's error (`CERT_HAS_EXPIRED`), the status or the error a
+ * service call came back with. Nothing for any other failure, whatever words it quotes: a check of a page
+ * that says `Order 407` failed over the order.
+ */
+function saidByNetwork(e: unknown): string[] {
+  const said: string[] = [];
+  for (let x = e, deep = 0; x && typeof x === 'object' && deep < 5; x = (x as Error).cause, deep++) {
+    const { message, code, status, error } = x as {
+      message?: unknown;
+      code?: unknown;
+      status?: unknown;
+      error?: unknown;
+    };
+    const load = /^\w+\.\w+: net::(ERR_\w+)/.exec(String(message ?? ''))?.[1];
+    for (const v of [load, code, status, error])
+      if (typeof v === 'string' || typeof v === 'number') said.push(String(v));
+  }
+  return said;
+}
 
 /**
  * A certificate or proxy error, named as the likely root cause (it comes before the timeouts that
  * follow it): the host, what is wrong, the entry used and where that setting came from.
  */
 export function networkRootCause(
-  message: string,
+  e: Error,
   st?: NetworkSettings,
   env: NodeJS.ProcessEnv = process.env,
 ): string | undefined {
-  const hit = ROOT_CAUSES.find((r) => r.re.test(message));
+  const said = saidByNetwork(e);
+  const proxied = () => {
+    try {
+      return !!st && !!chooseProxy(st, undefined, env).entry;
+    } catch {
+      return false;
+    }
+  };
+  const hit =
+    ROOT_CAUSES.find((r) => said.some((x) => r.re.test(x))) ??
+    (said.some((x) => LOGIN.test(x)) && proxied()
+      ? { kind: 'proxy', says: 'the proxy, or the site itself, asked for a login' }
+      : undefined);
   if (!hit) return undefined;
-  const host = /https?:\/\/([^/\s'"]+)/.exec(message)?.[1];
+  const host = /https?:\/\/([^/\s'"]+)/.exec(e.message)?.[1];
   let used = '';
   try {
     if (st)

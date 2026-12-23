@@ -284,10 +284,10 @@ export async function call(
     if (want !== undefined) {
       const ok = Array.isArray(want) ? want.includes(res.status ?? -1) : res.status === want;
       if (!ok) {
-        throw new PbError(
-          'E_ASSERT',
-          `call ${def.name}: expected status ${want}, got ${res.status ?? res.error}`,
-        );
+        const { status, error } = res;
+        throw new PbError('E_ASSERT', `call ${def.name}: expected status ${want}, got ${status || error}`, {
+          cause: { status, error },
+        });
       }
     }
     return res;

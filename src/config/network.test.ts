@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
+import { PbError } from '../registry/index.ts';
 import {
   chooseCertificate,
   chooseProxy,
@@ -98,21 +99,41 @@ test('a certificate found by its file, its subject or its fingerprint', (t) => {
   );
 });
 
-test('certificate and proxy errors are named as the likely root cause', () => {
+test('a certificate or proxy error is named as the likely root cause where the network said so', () => {
   const st = net();
+  const says = (e: Error, use = st) => networkRootCause(e, use, {});
+  const failed = 'request to https://api.shop.test/orders failed: unable to get local issuer certificate';
   assert.match(
-    networkRootCause(
-      'request to https://api.shop.test/orders failed: unable to get local issuer certificate',
-      st,
-      {},
-    )!,
+    says(Object.assign(new Error(failed), { code: 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY' }))!,
     /likely root cause \(certificate\).*api\.shop\.test.*certificates: system/,
   );
+  // As Node's own fetch tells it: under the cause.
+  const under = Object.assign(new Error('certificate has expired'), { code: 'CERT_HAS_EXPIRED' });
+  assert.match(says(new TypeError('fetch failed', { cause: under }))!, /\(certificate\).*has expired/);
+  const page = (code: string) => new Error(`page.goto: net::${code} at https://x.test/\nCall log:\n`);
+  assert.match(says(page('ERR_PROXY_CONNECTION_FAILED'))!, /\(proxy\).*for x\.test; proxy used: system/);
+  assert.match(says(page('ERR_CERT_DATE_INVALID'))!, /\(certificate\).*has expired for x\.test/);
+  assert.match(says(page('ERR_CERT_REVOKED'))!, /\(certificate\): the browser does not accept/);
+  // Who asked for a login is told only where a proxy stands between.
+  const office = net({ proxies: { office: { url: 'http://office:1' } }, proxy: 'office' });
+  assert.match(says(page('ERR_INVALID_AUTH_CREDENTIALS'), office)!, /the proxy, or the site itself, asked/);
+  const call = (cause: object) => new PbError('E_ASSERT', 'call x: expected status 200, got 407', { cause });
+  assert.match(says(call({ status: 407 }))!, /the proxy asked for a login/);
   assert.match(
-    networkRootCause('net::ERR_PROXY_CONNECTION_FAILED at https://x.test/', st, {})!,
-    /\(proxy\).*proxy used: system/,
+    says(call({ status: 0, error: 'apiRequestContext.fetch: self-signed certificate' }))!,
+    /self-s/,
   );
-  assert.equal(networkRootCause('Timeout 5000ms exceeded', st), undefined);
+  // What a check, or the test's own code, quotes is no word of the network's.
+  for (const e of [
+    new Error('Timeout 5000ms exceeded'),
+    page('ERR_NAME_NOT_RESOLVED'),
+    call({ status: 500 }),
+    new PbError('E_ASSERT', 'Cell #1 is "Order 407", not "Order 408"'),
+    new PbError('E_ASSERT', 'Cell #1 is "certificate has expired, net::ERR_CERT_DATE_INVALID", not "x"'),
+    new Error('locator.click: Timeout 300ms exceeded.\n  - <p>page.goto: net::ERR_PROXY_AUTH</p> from it'),
+    Object.assign(new Error('certificate has expired !== ok'), { code: 'ERR_ASSERTION' }),
+  ])
+    assert.equal(says(e), undefined, e.message);
 });
 
 test('the doctor: valid certificates, machine-wide overrides, NODE_TLS_REJECT_UNAUTHORIZED', async (t) => {

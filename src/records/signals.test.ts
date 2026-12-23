@@ -55,6 +55,27 @@ const RUN = [
   { id: 8, t: 45, k: 'log', st: 3, p: 6, lvl: 'warn', msg: 'stock is low' },
 ] as Entry[];
 
+test('a certificate and a proxy are flagged by what the network said, never by what a line or a page quotes', () => {
+  const rings = (k: Entry['k'], msg: string) =>
+    scanLog(DEFAULT_SIGNALS, [{ id: 1, t: 0, k, msg } as Entry], 'end')
+      .map((h) => h.sig)
+      .filter((s) => s === 'certificate' || s === 'proxy');
+  for (const [k, msg, sig] of [
+    ['net', 'GET https://x.test/api net::ERR_CERT_AUTHORITY_INVALID', 'certificate'],
+    ['console', 'Failed to load resource: net::ERR_CERT_DATE_INVALID', 'certificate'],
+    ['error', 'Error: page.goto: net::ERR_PROXY_CONNECTION_FAILED at https://x.test/', 'proxy'],
+    ['error', 'Error: apiRequestContext.get: self-signed certificate', 'certificate'],
+    ['log', 'likely root cause (proxy): the proxy asked for a login', 'proxy'],
+  ] as const)
+    assert.deepEqual(rings(k, msg), [sig], msg);
+  for (const [k, msg] of [
+    ['step', 'ensure the 1st Cell is "net::ERR_CERT_DATE_INVALID"'],
+    ['error', 'PbError: Cell #1 is "certificate has expired", not "407 Proxy Authentication Required"'],
+    ['net', 'GET https://x.test/api net::ERR_NAME_NOT_RESOLVED'],
+  ] as const)
+    assert.deepEqual(rings(k, msg), [], msg);
+});
+
 test('a signal is flagged only where its `where` says: on an address, in a step or one inside it', () => {
   const places = placesOf(RUN);
   const at = (where: SignalDef['where']) => {

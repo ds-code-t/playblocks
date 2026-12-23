@@ -2023,7 +2023,7 @@ const networkCauses = new WeakMap<object, string>();
 /** Name a certificate or proxy error as the root cause; later failures in the test point back to it. */
 function flagNetworkCause(e: Error, ctx: RunCtx): void {
   const key = (ctx.ti ?? ctx.page) as object | undefined;
-  const rc = networkRootCause(e.message, currentSettings().network);
+  const rc = networkRootCause(e, currentSettings().network);
   if (rc) {
     if (key) networkCauses.set(key, rc);
     recordEvent({ type: 'log', level: 'error', msg: rc });

@@ -15,7 +15,7 @@
 //
 // Every cause reads as a cause, never an order, and tentatively: the line comes
 // from automated checks, not an investigation.
-import type { Flag } from '../records/index.ts';
+import { type Flag, NETWORK_SAYS } from '../records/index.ts';
 import { type HeldDefinition, ROOT_PROFILE } from './profilefiles.ts';
 
 interface CauseEntry {
@@ -46,13 +46,13 @@ export const BUILTIN_CAUSES: CauseEntry[] = [
   // Patterns in the failure's text (also the investigation marker's known causes).
   {
     id: 'certificate',
-    when: '/likely root cause \\(certificate\\)|unable to get local issuer certificate|self[- ]signed certificate|certificate has expired|ERR_CERT_|ERR_TLS_CERT/i',
+    when: NETWORK_SAYS.certificate,
     cause:
       'this may be a certificate problem (an untrusted issuer, a self-signed or expired certificate, a wrong host name)',
   },
   {
     id: 'proxy',
-    when: '/likely root cause \\(proxy\\)|ERR_PROXY_|ERR_TUNNEL_CONNECTION_FAILED|Proxy Authentication Required/i',
+    when: NETWORK_SAYS.proxy,
     cause: 'this may be a proxy problem (unreachable, or it asked for a login)',
   },
   {

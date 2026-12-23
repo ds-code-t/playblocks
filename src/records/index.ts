@@ -93,6 +93,7 @@ export {
 } from './shots.ts';
 export {
   DEFAULT_SIGNALS,
+  NETWORK_SAYS,
   effectiveSignals,
   type Hit,
   lookedForAt,
