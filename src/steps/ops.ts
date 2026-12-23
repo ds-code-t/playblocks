@@ -65,6 +65,7 @@ import { OPERANDS } from '../select/index.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { projectFunctions } from './functions.ts';
 import { loadActorFiles } from './session.ts';
+import { runWords } from './runline.ts';
 import {
   launchRows,
   masterSettings,
@@ -323,6 +324,8 @@ const schemaOp = defineOp({
       ifForms: IF_FORMS,
       logTypes: LOG_TYPES,
       repeatSlots: REPEAT_SLOTS,
+      // How a line that runs a flow, a test or a service call writes each of its parts, by its verb.
+      runWords: runWords(stepEngine(ctx.cwd)),
       // What a whenever line watches for: each moment's words, template tag, hook and what it takes.
       wheneverOn: WHENEVER_ON,
       // What an audit covers (the audit module's categories).

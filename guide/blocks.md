@@ -194,7 +194,7 @@ Its parts:
 
 ### run a flow or test (`pb_run`)
 
-Run a flow (by its name, wherever it is defined), a test (its file and title, as its own run) or a service call from calls/, by name. It waits until it is done unless it runs in the background; using a profile picks one of the flow's named sets of values, with gives it a map of values, and passing the current context lets it read what this step can read. Steps dragged under it run after it.
+Run a flow (by its name, wherever it is defined), a test (its file and title, as its own run) or a service call from calls/, by name. It has a slot for each input the flow declares, with a menu of what its kind may be set to, one for a whole map of values, the key that what it saves is read by, the named set of values it takes, and a tick for each way it may go (in the background, in isolation and the rest). Steps dragged under it run after it.
 
 It writes `pb`:
 
@@ -453,7 +453,8 @@ Its parts:
 
 - **name** (`name`): Its name in code. Text.
 - **title** (`title`): The name a step runs it by. Text.
-- **parameters** (`params`): Its parameters, as written in code. Code as written.
+- **takes** (`inputs`): What it takes: each input by its name, with its kind, its default where it has one, and what it is. Inputs that code works out show as that code. Named values.
+- **parameters** (`params`): Its function's parameters, kept as written. Code as written.
 - **boxed** (`box`): An error inside points at the step that runs it. Yes or no.
 - **exported** (`exported`): Other files may import it. Yes or no.
 - **sets** (`sets`): Named sets of values for its inputs (`{ admin: { who: "Alice" } }`). Named values.

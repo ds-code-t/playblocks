@@ -1,23 +1,28 @@
-// Dotted paths with indexes: customer.address.city, orders[0].id, orders[-1].id
+// Dotted paths with indexes: customer.address.city, orders[0].id, orders[-1].id; a name that holds what a
+// path is cut at stands in backticks, as in a reference: `v1.2`.id
 import { PbError } from '../registry/index.ts';
 
 export type PathPart = string | number;
 
 export function parsePath(path: string): PathPart[] {
   const parts: PathPart[] = [];
-  const re = /([^.[\]]+)|\[(-?\d+)\]|\[["']([^"']*)["']\]/g;
+  const re = /\s*`([^`]+)`\s*(?=[.[]|$)|([^.[\]]+)|\[(-?\d+)\]|\[["']([^"']*)["']\]/g;
   let last = 0;
   for (const m of path.matchAll(re)) {
     const between = path.slice(last, m.index);
     if (between && between !== '.') throw new PbError('E_INPUT', `bad path "${path}"`);
     last = m.index + m[0].length;
-    if (m[1] !== undefined) parts.push(m[1].trim());
-    else if (m[2] !== undefined) parts.push(Number(m[2]));
-    else parts.push(m[3]);
+    if (m[1] !== undefined) parts.push(m[1]);
+    else if (m[2] !== undefined) parts.push(m[2].trim());
+    else if (m[3] !== undefined) parts.push(Number(m[3]));
+    else parts.push(m[4]);
   }
   if (path.slice(last) || !parts.length) throw new PbError('E_INPUT', `bad path "${path}"`);
   return parts;
 }
+
+/** A name as a path is written with it: in backticks where a path would be cut inside it. */
+export const pathName = (name: string): string => (/[.[\]]/.test(name) ? `\`${name}\`` : name);
 
 /** What a path gives that leads to nothing. */
 export const MISSING = Symbol('missing');
@@ -57,6 +62,8 @@ export function selectPath(value: unknown, path: string | PathPart[]): unknown {
 
 /** The first name of a path (orders[0].id -> orders), whatever follows it: an index, a filter (people[role="admin"]). */
 export function pathHead(path: string): string {
+  const quoted = /^\s*`([^`]+)`/.exec(path)?.[1];
+  if (quoted !== undefined) return quoted;
   const end = path.search(/[.[]/);
   return end > 0 ? path.slice(0, end).trim() : String(parsePath(path)[0]);
 }

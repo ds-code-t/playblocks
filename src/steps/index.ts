@@ -26,6 +26,8 @@ export { keyOf } from './keys.ts';
 export { parked } from './parked.ts';
 export { fileDefines, flowFiles, flowTests, flowTestsFile } from './flows.ts';
 export { type FlowDeclared, runProblems } from './runcheck.ts';
+export { runPartsOf, runWords } from './runline.ts';
+export type { RunParts } from './runtext.ts';
 export { checkPage, frozenStore, keptFrame, maskedFile, toldPage } from './frames.ts';
 export { giveText, wentTo, windowHolds } from './given.ts';
 export { readAxTree, writtenAxTree } from './axtree.ts';
@@ -76,7 +78,7 @@ export {
 } from './naming.ts';
 export { makeDriver as desktopDriver, notePersonInput } from './apps.ts';
 export { type KeysBySystem, shortcutList } from '../driver/index.ts';
-export { type ValueEntry, valueMap } from './valuemap.ts';
+export { type ValuePlace, valueMap } from './valuemap.ts';
 export { type Tracked, type TrackRole, track, trackedValues } from './tracked.ts';
 export { acquire, type LockOptions, lock, machineName } from './lock.ts';
 export { canvasTextRecorder, recordCanvasText } from './canvastext.ts';

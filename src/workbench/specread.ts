@@ -56,7 +56,7 @@ function labelOf(b: Block): string {
     case 'group':
       return b.title;
     case 'flow':
-      return `${b.name}(${b.params})`;
+      return `${b.name}(${Object.keys(b.inputs ?? {}).join(', ')})`;
     case 'loop':
       return `${b.keyword} ${b.head_}`;
     case 'repeat':

@@ -1,6 +1,6 @@
 // Breakpoints: "Pause here" on a step; a Workbench run stops before it,
-// shows where, and goes on with Continue (Step and Stop work the same way). Nothing is saved in the
-// test file.
+// shows where and the values the test holds, and goes on with Continue (Step and Stop work the same way).
+// Nothing is saved in the test file.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -66,4 +66,79 @@ test('a Workbench run stops at a breakpoint and goes on', async (t) => {
     },
   );
   assert.equal(readFileSync(join(dir, 'b.spec.ts'), 'utf8'), SPEC);
+});
+
+const VALUES = `import { flow, pb, test } from 'playblocks';
+
+flow('Add up', { inputs: { size: { kind: 'text' } } }, async () => {
+  await pb('save "{{size}}" as "total"');
+});
+
+test('holds values', async () => {
+  await pb('save "one" as "note"');
+  await pb('save "two" as "note"');
+  await pb('run "Add up" passing "size" set to "Large" as "first"');
+  await pb('run "Add up" passing "size" set to "Small" as "first"');
+  await pb('save "hunter2" kept secret as "pin"');
+  await pb('log "stop here"');
+  await pb('ensure "{{note}} {{first.total}}" is "three Huge"');
+});
+`;
+
+test('while it stops, the values are one tree: a branch for a key, each save with its time; a change goes back in its place', async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'playwright.config.ts': "import { defineConfig } from 'playblocks';\nexport default defineConfig({});\n",
+    'v.spec.ts': VALUES,
+  });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="v.spec.ts"]');
+  await page.waitForSelector('body[data-opened="v.spec.ts"]');
+  await page.evaluate(() => {
+    const w = window as any;
+    const stop = w.pbWorkspace.getAllBlocks(true).find((b: any) => /stop here/.test(b.sentence_?.() ?? ''));
+    w.pbBreakpoints.add(stop.id);
+  });
+  await page.click('#run');
+  await page.waitForSelector('#pause-bar:not([hidden])', { timeout: 60_000 });
+  await page.click('#pause-values > summary');
+  const tree = await page.evaluate(() => {
+    const text = (e: Element | null) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const at = (key: string) =>
+      document.querySelector(`#pause-tree [data-in="test"] .vt-value[data-key="${key}"]`)!;
+    const value = (key: string) => {
+      const i = at(key).querySelector('input')!;
+      return [i.value, i.disabled, [...at(key).querySelectorAll('.vt-saves code')].map(text)];
+    };
+    return {
+      places: [...document.querySelectorAll('.vt-place > summary')].map(text),
+      branch: text(document.querySelector('.vt-key[data-key="first"] > summary')),
+      inside: !!document.querySelector('.vt-key[data-key="first"] .vt-value[data-key="first.total"]'),
+      whence: text(at('note').querySelector('.muted')),
+      note: value('note'),
+      total: value('first.total'),
+      pin: value('pin'),
+    };
+  });
+  assert.deepEqual(tree.places, ['the test']);
+  assert.match(tree.branch, /^first passed · 2 runs · \d+ ms$/);
+  assert.ok(tree.inside);
+  assert.match(tree.whence, /^\d\d:\d\d:\d\d from save "two" as "note"$/);
+  assert.deepEqual(tree.note, ['two', false, ['one']]);
+  assert.deepEqual(tree.total, ['Small', false, ['Large']]);
+  assert.deepEqual(tree.pin, ['******', true, []]);
+  await page.fill('#pause-tree input[data-key="note"]', 'three');
+  await page.fill('#pause-tree input[data-key="first.total"]', 'Huge');
+  await page.click('#pause-continue');
+  await page.waitForFunction(
+    () => /\d (passed|failed)/.test(document.querySelector('#status')!.textContent ?? ''),
+    null,
+    { timeout: 60_000 },
+  );
+  assert.match((await page.textContent('#status')) ?? '', /1 passed/);
 });

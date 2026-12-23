@@ -37,11 +37,29 @@ import {
   PbError,
   raceSignal,
 } from '../registry/index.ts';
-import { kindsThatRead, readingEnd, type ReadingNode, readThing, wordsThatRead } from '../backbone/index.ts';
-import { readValue } from '../lexicon/index.ts';
+import {
+  kindsThatRead,
+  kindsWritten,
+  readingEnd,
+  type ReadingNode,
+  readThing,
+  takes,
+  wordsFor,
+  wordsThatRead,
+} from '../backbone/index.ts';
+import { readValue, valueTypeDef } from '../lexicon/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
 import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
-import { blockLabel, emitSpec, importedFlows, parseSpec, quote, type SpecModel, stepLists } from './spec.ts';
+import {
+  blockLabel,
+  emitSpec,
+  importedFlows,
+  parseSpec,
+  quote,
+  type RunShown,
+  type SpecModel,
+  stepLists,
+} from './spec.ts';
 import { blockCatalog, MENUS, styleDictionary, windowValues } from './tables.ts';
 import {
   flowFiles,
@@ -81,6 +99,8 @@ import {
   readPieces,
   stepEngine,
   verbRead,
+  runPartsOf,
+  type ValuePlace,
   underTheHood,
   ensureProfile,
   layersOf,
@@ -119,12 +139,48 @@ export function groupShown(plan: Plan): { lines: string[]; joins: string[] } {
   return { lines, joins };
 }
 
+type LinePieces = Extract<ReturnType<typeof readPieces>, { ok: true }>['pieces'];
+
+/** What a line that runs one thing shows in its block; undefined for any other line. `flows` gives the project's, as their files declare them. */
+function runShown(
+  plan: Plan,
+  engine: ReturnType<typeof stepEngine>,
+  pieces: LinePieces | undefined,
+  flows: () => ReturnType<typeof flowsDeclared>,
+): RunShown | undefined {
+  const parts = runPartsOf(plan, engine);
+  if (!parts) return undefined;
+  const things = (pieces?.phrases ?? []).flatMap((p) => p.pieces).filter((x) => x.t === 'query');
+  const [{ word, value }] = plan.actions;
+  const flow =
+    (word === 'run' || word === 'run flow') && value !== undefined && !hasReference(value)
+      ? flows().get(value)
+      : undefined;
+  const [wrong] = flow ? runProblems(plan, () => flow) : [];
+  return {
+    ...parts,
+    inputs: parts.inputs.map((i) => {
+      const piece = things.find((x) => x.q.head === i.value);
+      return { ...i, ...(piece ? { piece } : {}) };
+    }),
+    ...(flow ? { takes: { inputs: flow.inputs, sets: Object.keys(flow.sets) } } : {}),
+    ...(wrong ? { wrong } : {}),
+  };
+}
+
+/** The project's flows as their files declare them, read once and only when a line asks. */
+function flowsOnce(cwd: string): () => ReturnType<typeof flowsDeclared> {
+  let flows: ReturnType<typeof flowsDeclared> | undefined;
+  return () => (flows ??= flowsDeclared(cwd));
+}
+
 /**
  * Mark each step with its reading (its actions and pieces), or with the reader's reason when the
  * grammar does not read it: the grammar of the project the file is in.
  */
 function annotateSteps(model: SpecModel, cwd: string): void {
   const engine = stepEngine(cwd);
+  const flows = flowsOnce(cwd);
   eachStep(model.blocks, (b) => {
     try {
       const p = parseSentence(b.sentence, engine);
@@ -132,6 +188,8 @@ function annotateSteps(model: SpecModel, cwd: string): void {
       // The line cut into the pieces its blocks show (the grammar's reading; the pieces give the line back).
       const cut = readPieces(engine, b.sentence);
       if (cut.ok) b.pieces = cut.pieces;
+      const run = runShown(p, engine, cut.ok ? cut.pieces : undefined, flows);
+      if (run) b.run = run;
       // What the step reaches under the hood in human mode (an attribute, a named selector): the
       // line is outlined and says so (CS 27).
       const flat = (as: StepAction[]): StepAction[] =>
@@ -157,6 +215,7 @@ function writeEditedSteps(model: SpecModel): void {
     const row = b.phrase?.row as Parameters<typeof wheneverLine>[0] | undefined;
     if (row) b.sentence = wheneverLine(row, b.sentence || undefined);
     delete b.phrase;
+    delete b.run;
     delete b.pieces;
     delete b.hood;
     delete b.invalid;
@@ -279,7 +338,7 @@ export const sentenceRead = defineOp({
   name: 'sentence.read',
   group: 'sentences',
   summary:
-    "Cut lines into the pieces the Workbench's blocks show (phrases, joins, queries with their parts), or say where each stops",
+    "Cut lines into the pieces the Workbench's blocks show (phrases, joins, queries with their parts), or say where each stops; a line that runs one thing comes with its parts, and with what the flow it names takes",
   tags: SPEC_READ,
   params: {
     lines: { type: 'strings', required: true, pos: 0, desc: 'the lines to read' },
@@ -293,6 +352,7 @@ export const sentenceRead = defineOp({
       return i.lines.map(() => ({ ok: false, at: 0, message: (e as Error).message }));
     }
     const engine = grammarUnder(ctx.cwd, i.profile);
+    const flows = flowsOnce(ctx.cwd);
     return i.lines.map((line) => {
       // A word that does not fit what it is said of (a tag its type lacks) is refused by the reader
       // like any other line that is no line of the grammar.
@@ -301,11 +361,11 @@ export const sentenceRead = defineOp({
         return { ok: false, at: r.at, message: r.message, ...(r.unknown ? { unknown: r.unknown } : {}) };
       // What the line means is checked too (a colon only where nested steps can stand).
       try {
-        parseSentence(line, engine);
+        const run = runShown(parseSentence(line, engine), engine, r.pieces, flows);
+        return { ok: true, pieces: r.pieces, ...(run ? { run } : {}) };
       } catch (e) {
         return { ok: false, at: 0, message: (e as Error).message, pieces: r.pieces };
       }
-      return { ok: true, pieces: r.pieces };
     });
   },
 });
@@ -334,6 +394,42 @@ const sentenceKinds = defineOp({
       kinds: kindsThatRead(engine, i.line, at, i.value, (text, type) => readValue(text, type).ok),
       words,
     };
+  },
+});
+
+/** What an input of a flow may be set to, by the kind it says: the menu of its slot in the run block. */
+const sentenceFills = defineOp({
+  name: 'sentence.fills',
+  group: 'sentences',
+  summary:
+    'What may fill an input of a kind, each as a line writes it: the words written out, a value of each value type (as the type is written), a thing of each element type',
+  example: "npx playblocks sentence.fills 'Row/date'",
+  tags: SPEC_READ,
+  params: {
+    kind: {
+      type: 'string',
+      required: true,
+      pos: 0,
+      desc: 'the kind, as a flow declares it (Row, date, red/blue)',
+    },
+    profile: { type: 'string', desc: 'the profile the line is under (default: the one in force)' },
+  },
+  async run(i: { kind: string; profile?: string }, ctx) {
+    const { defs, compiled } = grammarUnder(ctx.cwd, i.profile);
+    const t = takes(defs, kindsWritten(defs, i.kind));
+    const text = (x: string) => JSON.stringify(x);
+    return [
+      ...[...t.listed, ...wordsFor(compiled.forms, t)].map((w) => ({
+        group: 'words',
+        kind: w,
+        text: text(w),
+      })),
+      ...t.values.flatMap((kind) => {
+        const written = Object.keys(valueTypeDef(kind)?.reads ?? {}).slice(0, 3);
+        return (written.length ? written : ['…']).map((w) => ({ group: 'values', kind, text: text(w) }));
+      }),
+      ...t.things.map((kind) => ({ group: 'things', kind, text: `the "…" ${kind}` })),
+    ];
   },
 });
 
@@ -1601,6 +1697,8 @@ const runTrail = defineOp({
   },
 });
 
+type ValueNode = ValuePlace['values'][number];
+
 /** Go on from a breakpoint: continue, step (stop at the next step) or stop the test. */
 export const pauseResume = defineOp({
   name: 'pause.resume',
@@ -1611,12 +1709,18 @@ export const pauseResume = defineOp({
     action: { type: 'string', required: true, pos: 0, desc: 'continue, step or stop' },
     edits: {
       type: 'json',
-      desc: 'values changed while paused, saved into the current step before it goes on: [{"key": "total", "value": 12}]',
+      desc: 'values changed before the step goes on, each where the step reads it, or in the place `in` names (test, run, or a number of pause.values): [{"key": "total", "value": 12, "in": "test"}]',
     },
   },
-  run(i: { action: string; edits?: { key: string; value: unknown }[] }, ctx) {
+  run(i: { action: string; edits?: { key: string; value: unknown; in?: string }[] }, ctx) {
     if (!['continue', 'step', 'stop'].includes(i.action))
       throw new PbError('E_INPUT', `"${i.action}" is not continue, step or stop`);
+    const odd = i.edits?.find((e) => e.in !== undefined && !/^(test|run|[1-9]\d*)$/.test(e.in))?.in;
+    if (odd !== undefined)
+      throw new PbError('E_INPUT', `"${odd}" is no place a value is held in`, {
+        candidates: ['test', 'run'],
+        possibleCause: 'this may be a title: pause.values gives the name of each place (`in`)',
+      });
     mkdirSync(join(ctx.cwd, '.playblocks'), { recursive: true });
     writeFileSync(
       join(ctx.cwd, '.playblocks', 'resume.json'),
@@ -1634,26 +1738,26 @@ export const pauseValues = defineOp({
   name: 'pause.values',
   group: 'collab',
   summary:
-    "While a test is paused: the value maps' names (and ids); with keys, those values (masked ones stay masked). Change them with pause.resume --edits",
+    'While a test is paused: the names of the values it holds, by the place that holds each (around the step, the test, the run) and with how many saves it had; with keys, those values and their saves, a key of a run giving what it saved (masked ones stay masked). Change them with pause.resume --edits',
   tags: SPEC_READ,
-  params: { keys: { type: 'strings', pos: 0, desc: 'the names to read' } },
+  params: {
+    keys: { type: 'strings', pos: 0, desc: 'the names to read, as a step reads them (checkout.total)' },
+  },
   run(i: { keys?: string[] }, ctx) {
     const f = join(ctx.cwd, '.playblocks', 'paused.json');
     if (!existsSync(f)) throw new PbError('E_STATE', 'no test is paused');
-    const p = JSON.parse(readFileSync(f, 'utf8')) as {
-      values?: {
-        test: { key: string; id: string; value: unknown; attrs: string[] }[];
-        run: { key: string; id: string; value: unknown; attrs: string[] }[];
-      };
-    };
-    const maps = p.values ?? { test: [], run: [] };
-    const pick = (l: { key: string; id: string; value: unknown; attrs: string[] }[]) =>
-      i.keys?.length
-        ? l
-            .filter((e) => i.keys!.includes(e.key))
-            .map((e) => ({ key: e.key, id: e.id, value: e.value, attrs: e.attrs }))
-        : l.map((e) => ({ key: e.key, id: e.id, attrs: e.attrs }));
-    return { test: pick(maps.test), run: pick(maps.run) };
+    const { values = [] } = JSON.parse(readFileSync(f, 'utf8')) as { values?: ValuePlace[] };
+    const every = (nodes: ValueNode[]): ValueNode[] => nodes.flatMap((n) => [n, ...every(n.values ?? [])]);
+    return values.flatMap((place) =>
+      every(place.values)
+        .filter((n) => !i.keys?.length || i.keys.includes(n.key))
+        .map(({ values: inside, saves, name: _n, earlier = 0, ...n }) => ({
+          in: place.in,
+          ...(i.keys?.length
+            ? { ...n, ...(inside ? { holds: inside.map((x) => x.key) } : { saves }) }
+            : { key: n.key, id: n.id, attrs: n.attrs, ...(inside ? {} : { saves: saves.length + earlier }) }),
+        })),
+    );
   },
 });
 
@@ -3299,6 +3403,7 @@ export const ops: OpDef[] = [
   sentenceRead,
   sentenceFits,
   sentenceKinds,
+  sentenceFills,
   specNew,
   typesFamily,
   runsAttachment,

@@ -60,7 +60,7 @@ The chapter `writing` says how a step sentence is put together and lists the gra
 
 - Hints: `hints` (the steps in order) returns the same hints the Workbench shows (a `for every …` with no count check before it, an unknown type with the closest known one, `it` under a header with no subject, with the check to add; a plain plural, which needs two or more); `parse` includes them for one sentence.
 - Playwright's config: `pwconfig_show` lists its settings (plain values, or the code that works them out); `pwconfig_set` changes one plain value in place, keeping the file's layout.
-- While a test is paused: `pause_values` lists the value maps (names only, or the keys you ask for, masked ones masked); `pause_resume` with `edits` saves changes into the current step.
+- While a test is paused: `pause_values` lists the values it holds by the place that holds each (`in`: a number for what stands around the step, 1 the nearest; `test`; `run`), names only, or the keys you ask for with each save they had (`checkout.total` for one under a run's key; masked ones masked); `pause_resume` with `edits` changes a value where the step reads it, or in the place its `in` names.
 - Bookmarks: `bookmark` writes a permanent id on a step, so its saved values and record can be reached by that id.
 
 ## Clips

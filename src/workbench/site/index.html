@@ -13,7 +13,7 @@
 <script src="vendor/blockly/blockly_compressed.js"></script>
 <script src="vendor/blockly/msg/en.js"></script>
 <!-- The reference reader, the template module itself, served as an ES module (src/views/lib.ts). -->
-<script>window.pbRefReady = Promise.all([import('/lib/template/reference.js'), import('/lib/backbone/slottext.js')]).then(([m, s]) => ((window.pbSlot = s), (window.pbRef = m)), (e) => console.warn('the reference reader did not load:', e));</script>
+<script>window.pbRefReady = Promise.all([import('/lib/template/reference.js'), import('/lib/backbone/slottext.js'), import('/lib/steps/runtext.js')]).then(([m, s, r]) => ((window.pbSlot = s), (window.pbRunText = r), (window.pbRef = m)), (e) => console.warn('the reference reader did not load:', e));</script>
 </head>
 <body>
 <header id="topbar">
@@ -90,7 +90,7 @@
 <div id="flip-menu" role="menu" hidden><button type="button" role="menuitem" id="flip-required">Mark as required</button><button type="button" role="menuitem" id="flip-checkpage">Check this page here</button><button type="button" role="menuitem" id="flip-define">Define a type for it…</button></div>
 <dialog id="run-target" class="picker"></dialog>
 <div id="play-bar" role="toolbar" aria-label="Play" hidden><button type="button" id="play-from" title="Play from this step (the playhead)">▶ Play from here</button> <button type="button" id="play-sel" title="Play only the selected steps, then stop">▶ Play selection</button> <button type="button" id="play-pause" title="Pause the run before its next step">⏸ Pause</button> <button type="button" id="play-stop" title="Stop the run">■ Stop</button> <span id="run-headless" class="run-mark" hidden title="This run's browser has no window (headless): nothing shows on the screen. Run ▸ Run configurations ▸ Show the browser to see it.">headless</span></div>
-<div id="pause-bar" role="status" hidden><span id="pause-where"></span> <button type="button" id="pause-continue">Continue</button> <button type="button" id="pause-step">Step</button> <button type="button" id="pause-stop">Stop</button><details id="pause-values"><summary>Values</summary><table id="pause-table"></table></details></div>
+<div id="pause-bar" role="status" hidden><span id="pause-where"></span> <button type="button" id="pause-continue">Continue</button> <button type="button" id="pause-step">Step</button> <button type="button" id="pause-stop">Stop</button><details id="pause-values"><summary>Values</summary><div id="pause-tree"></div></details></div>
 <div id="layout">
   <!-- A collapsed panel leaves a rail on its own side, with the button that brings it back. -->
   <nav id="rail" class="rail" aria-label="Collapsed Explorer">
@@ -277,10 +277,12 @@
 <script src="queryparts.js"></script>
 <script src="blocks.js"></script>
 <script src="sentence.js"></script>
+<script src="flowblocks.js"></script>
 <script src="look.js"></script>
 <script src="selection.js"></script>
 <script src="testview.js"></script>
 <script src="playsel.js"></script>
+<script src="valuetree.js"></script>
 <script src="app.js"></script>
 <script src="blockinfo.js"></script>
 <script src="tabs.js"></script>

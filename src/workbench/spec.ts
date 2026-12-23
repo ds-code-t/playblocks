@@ -4,9 +4,17 @@
 // kept exactly. Unchanged blocks are written back byte for byte; edited blocks are
 // written in a predictable shape.
 import { parse as parseBabel, parseExpression } from '@babel/parser';
+import type { Inputs } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type StepCall, stepCallAt } from '../spec-steps/index.ts';
-import { failureSlot, IF_FORMS, LOG_TYPES, REPEAT_SLOTS, withFailure } from '../steps/index.ts';
+import {
+  failureSlot,
+  IF_FORMS,
+  LOG_TYPES,
+  REPEAT_SLOTS,
+  type RunParts,
+  withFailure,
+} from '../steps/index.ts';
 import { choicesOf, optionParts, packageNames, wordsOf } from './structures.ts';
 
 /** The forms of the condition block that ask with steps, each through its helper (`attempt`, `verify`). */
@@ -26,6 +34,16 @@ interface Container extends Base {
   head?: string;
   tail?: string;
   close?: string;
+}
+
+/** A line that runs one thing, as its block shows it: its parts, and what the flow it names says it takes. */
+export interface RunShown extends RunParts {
+  /** Each input it sets; one set to a thing comes with the piece its slot draws. */
+  inputs: (RunParts['inputs'][number] & { piece?: unknown })[];
+  /** The flow's inputs and the names of its sets, as its file declares them; none where the file does not tell. */
+  takes?: { inputs: Inputs; sets: string[] };
+  /** What the line gets wrong of them. */
+  wrong?: string;
 }
 
 export type Block =
@@ -53,6 +71,8 @@ export type Block =
         /** A group's member lines and the writer's joiner between each pair. Display only. */
         shown?: { lines: string[]; joins: string[] };
       };
+      /** Set when the sentence runs one flow, test or service call and nothing else: what its block shows (spec.open). */
+      run?: RunShown;
       /** Set when the grammar does not read the sentence: the reader's reason (it opens as text, kept exactly). */
       invalid?: string;
       /** Disabled: skip: true in its options. */
@@ -104,11 +124,16 @@ export type Block =
       kind: 'flow';
       name: string;
       title: string;
+      /** The parameters of its function, kept as written. */
       params: string;
       box?: boolean;
       exported?: boolean;
       /** Its options ({ inputs, sets, test }), kept as written. */
       opts?: string;
+      /** What it takes: each input by its name, with its kind, what it is and its default. */
+      inputs?: Inputs;
+      /** What it takes where only running the file tells, as written. */
+      inputsCode?: string;
       /** Named sets of values for its inputs: { admin: { who: 'Alice' } }. */
       sets?: Record<string, Record<string, unknown>>;
       /** Also runs as a top-level test (flowTests()). */
@@ -409,6 +434,7 @@ function sigOf(b: Block): string {
     elseHead: _eh,
     elseTail: _et,
     phrase: _p,
+    run: _ru,
     pieces: _pc,
     hood: _ho,
     invalid: _i,
@@ -778,11 +804,16 @@ function withProp(opts: string | undefined, key: string, text: string | undefine
   const cur = props.get(key);
   if (cur) {
     if (text !== undefined) return opts.slice(0, cur.vs) + text + opts.slice(cur.ve);
-    // Remove the property and one comma next to it.
+    // Remove the property and one comma next to it; on a line of its own, the line with what is said beside it.
     let a = cur.ps;
     let b = cur.pe;
+    const start = /\n[ \t]*$/.exec(opts.slice(0, a));
+    const line = start && /^,?[ \t]*(?:\/\/[^\n]*)?(?=\n)/.exec(opts.slice(b));
     const after = /^\s*,\s*/.exec(opts.slice(b));
-    if (after) b += after[0].length;
+    if (start && line) {
+      a -= start[0].length;
+      b += line[0].length;
+    } else if (after) b += after[0].length;
     else {
       const before = /,\s*$/.exec(opts.slice(0, a));
       if (before) a -= before[0].length;
@@ -793,6 +824,45 @@ function withProp(opts: string | undefined, key: string, text: string | undefine
   if (text === undefined) return opts;
   const inner = opts.slice(1).trimStart();
   return `{ ${key}: ${text}${inner.startsWith('}') ? ' ' : ', '}${inner}`;
+}
+
+/** What a flow's options say it takes: its inputs where they are written out, else the code that gives them. */
+function inputsIn(opts: string | undefined): { inputs?: Inputs; inputsCode?: string } {
+  const p = opts ? objectProps(opts)?.get('inputs') : undefined;
+  if (!opts || !p) return {};
+  try {
+    const inputs = fromLiteral(p.value) as Record<string, { kind?: unknown } | null>;
+    if (Object.values(inputs).every((x) => typeof x?.kind === 'string')) return { inputs: inputs as Inputs };
+  } catch {
+    // Worked out in code: kept as it is.
+  }
+  return { inputsCode: opts.slice(p.vs, p.ve) };
+}
+
+/**
+ * opts with a flow's inputs as they are now: one that did not change stays as it is written, a new one goes
+ * after the last, and inputs that stand in another order, or that all go, are written anew.
+ */
+function withInputs(opts: string | undefined, inputs: Inputs | undefined): string | undefined {
+  const names = Object.keys(inputs ?? {});
+  const cur = opts ? objectProps(opts)?.get('inputs') : undefined;
+  if (!inputs || !names.length) return withProp(opts, 'inputs', undefined);
+  if (!opts || !cur) return withProp(opts, 'inputs', toLiteral(inputs));
+  const was = inputsIn(opts).inputs ?? {};
+  const stay = Object.keys(was).filter((n) => n in inputs);
+  if (!stay.length || stay.some((n, i) => n !== names[i])) return withProp(opts, 'inputs', toLiteral(inputs));
+  let text = opts.slice(cur.vs, cur.ve);
+  for (const n of Object.keys(was)) if (!(n in inputs)) text = withProp(text, n, undefined) ?? '{}';
+  for (const n of stay)
+    if (JSON.stringify(was[n]) !== JSON.stringify(inputs[n]))
+      text = withProp(text, n, toLiteral(inputs[n])) as string;
+  for (const n of names.slice(stay.length)) {
+    const last = [...(objectProps(text) as NonNullable<ReturnType<typeof objectProps>>).values()].at(-1)!;
+    // On a line of its own where the one before it is.
+    const own = /\n[ \t]*$/.exec(text.slice(0, last.ps))?.[0] ?? ' ';
+    text = `${text.slice(0, last.pe)},${own}${toLiteral({ [n]: inputs[n] }).slice(2, -2)}${text.slice(last.pe)}`;
+  }
+  return withProp(opts, 'inputs', text);
 }
 
 /** opts with its unnamed profile replaced, added, or removed (an empty one). */
@@ -1171,6 +1241,7 @@ function parseStatement(stmt: string): Block {
       const p = tryBody(flow, /^\}\s*(?:,\s*(\{[\s\S]*\}))?\s*,?\s*\)\s*;?\s*$/);
       const opts = flow.opts ?? p?.cm[1];
       const props = opts ? objectProps(opts) : undefined;
+      const takes = inputsIn(opts);
       let sets: Record<string, Record<string, unknown>> | undefined;
       let asTest = false;
       let box = false;
@@ -1192,6 +1263,7 @@ function parseStatement(stmt: string): Block {
             ...(flow.exported ? { exported: true } : {}),
             ...(box ? { box: true } : {}),
             ...(opts ? { opts } : {}),
+            ...takes,
             ...(sets ? { sets } : {}),
             ...(asTest ? { asTest: true } : {}),
             body: p.body,
@@ -1646,7 +1718,7 @@ function emitBlock(b: Block, depth: number): string {
       return `${head}${inner}${tail}${keepFrame ? c.close : '});'}`;
     }
     case 'flow': {
-      // Options as written, with the parts the block edits (box, sets, test) brought up to date.
+      // Options as written, with the parts the block edits (inputs, box, sets, test) brought up to date.
       let opts = b.opts;
       const was = (key: string) => {
         try {
@@ -1656,15 +1728,28 @@ function emitBlock(b: Block, depth: number): string {
           return undefined;
         }
       };
+      if (JSON.stringify(inputsIn(opts).inputs ?? null) !== JSON.stringify(b.inputs ?? null) && !b.inputsCode)
+        opts = withInputs(opts, b.inputs);
       if (!!was('box') !== !!b.box) opts = withProp(opts, 'box', b.box ? 'true' : undefined);
       if (JSON.stringify(was('sets') ?? null) !== JSON.stringify(b.sets ?? null))
         opts = withProp(opts, 'sets', b.sets && Object.keys(b.sets).length ? toLiteral(b.sets) : undefined);
       if (!!was('test') !== !!b.asTest) opts = withProp(opts, 'test', b.asTest ? 'true' : undefined);
+      // Where its options alone changed, all around them stays as it is written.
+      const had = c.head ? flowHead(`${lead(c.head).code}})`) : undefined;
+      const same =
+        had?.exported === !!b.exported &&
+        had.name === b.name &&
+        unquote(had.title) === b.title &&
+        had.params.trim() === b.params;
+      if (c.head && (keepFrame || (same && had.opts && opts))) {
+        // Its steps stand under the line its function starts on, however its call is laid out.
+        const under = /(?:^|\n)( *)[^\n]*$/.exec(c.head)?.[1] ?? '';
+        const steps = emitBody(c.body, Math.floor(under.length / 2) + 1);
+        const top = keepFrame ? c.head : c.head.replace(had?.opts as string, () => opts as string);
+        return `${top}${steps}${c.tail ?? `\n${under}`}${c.close}`;
+      }
       // What it takes stands before its steps.
-      const head = keepFrame
-        ? c.head
-        : `${nl}${b.exported ? 'export ' : ''}const ${b.name} = flow(${quote(b.title)}, ${opts ? `${opts}, ` : ''}async (${b.params}) => {`;
-      return `${head}${inner}${tail}${keepFrame ? c.close : '});'}`;
+      return `${nl}${b.exported ? 'export ' : ''}const ${b.name} = flow(${quote(b.title)}, ${opts ? `${opts}, ` : ''}async (${b.params}) => {${inner}\n${ind}});`;
     }
     case 'loop': {
       const head = keepFrame ? c.head : `${nl}${b.keyword} (${b.head_}) {`;

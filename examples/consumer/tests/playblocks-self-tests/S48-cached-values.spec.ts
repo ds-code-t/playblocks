@@ -32,15 +32,15 @@ test('once per test: the same value all through the test; for a time: a new one 
 test('the value map: each saved value with its fixed id, when and where it was saved, and its attributes', async () => {
   await pb('save "{{orderId}}" to the test as "ticket"');
   await pb('save "s3cr3t-value" kept secret as "pin"');
-  const { test: mine } = valueMap();
+  const mine = valueMap().find((place) => place.in === 'test')!.values;
   const ticket = mine.find((e) => e.key === 'ticket')!;
   const pin = mine.find((e) => e.key === 'pin')!;
   expect(ticket.id).toMatch(/^v[0-9a-f]{8}$/);
-  expect(ticket.test).toBe('the value map: each saved value with its fixed id, when and where it was saved, and its attributes');
-  expect(Date.parse(ticket.at)).toBeGreaterThan(0);
+  expect(ticket.saves[0].test).toBe('the value map: each saved value with its fixed id, when and where it was saved, and its attributes');
+  expect(Date.parse(ticket.saves[0].at)).toBeGreaterThan(0);
   expect(pin.value).toBe('******');
   // Where it was saved from is the sentence, with the secret masked in it too.
-  expect(pin.from).not.toContain('s3cr3t-value');
+  expect(pin.saves[0].from).not.toContain('s3cr3t-value');
   expect(JSON.stringify(valueMap())).not.toContain('s3cr3t-value');
   expect(pin.attrs).toEqual(['masked in logs', 'masked in screenshots']);
 });

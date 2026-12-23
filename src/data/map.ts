@@ -5,6 +5,7 @@
 // is the name `total` in the map `checkout`.
 import { randomUUID } from 'node:crypto';
 import { isLargeRef, keepLarge, openAll, openLarge } from './large.ts';
+import { pathName } from './path.ts';
 import type { Mark } from './save.ts';
 import type { ScopeKind } from './scope.ts';
 import { copyKept, readKept, writeKept } from './written.ts';
@@ -140,7 +141,7 @@ export class ValueMap {
 
   /** Where a name is, as it is read from outside every key: `total` in the map `checkout` is `checkout.total`. */
   address(name: string): string {
-    return this.under ? `${this.under.map.address(this.under.key)}.${name}` : name;
+    return this.under ? `${this.under.map.address(this.under.key)}.${pathName(name)}` : pathName(name);
   }
 
   /**

@@ -27,7 +27,7 @@ test('every kind of the spec model has a structure, and each names a group, a ro
     assert.ok(kinds.has(k as never), k);
   for (const k of ['screen', 'repeat', 'if', 'data', 'call', 'code']) assert.ok(kinds.has(k as never), k);
   const roles = new Set(ROLES.map((r) => r.id));
-  const js = ['blocks.js', 'sentence.js'].map(site).join('\n');
+  const js = ['blocks.js', 'flowblocks.js', 'sentence.js'].map(site).join('\n');
   for (const s of STRUCTURES) {
     assert.ok(
       GROUPS.some((g) => g.id === s.group),

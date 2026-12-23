@@ -793,6 +793,12 @@ table.settings td.muted {
   font-style: italic;
 }
 
+/* What a flow's input is, after its name: its kind and its default. */
+.blocklyText.pb-input-kind {
+  fill-opacity: 0.75;
+  font-style: italic;
+}
+
 /* Breakpoints: a red outline on a block the Workbench run stops before. */
 .pb-breakpoint > .blocklyPath {
   stroke: #c62828 !important;
@@ -1081,17 +1087,33 @@ g.pb-full-source > .blocklyPath {
   }
 }
 
-/* Memory while paused: the value maps, editable where not masked. */
+/* Memory while paused: the values the test holds, a tree by the place that holds them. */
 #pause-values {
   display: inline-block;
   margin-left: 0.5em;
 }
-#pause-values table {
+#pause-tree {
+  max-height: 40vh;
+  overflow: auto;
   margin-top: 0.3em;
-  border-collapse: collapse;
 }
-#pause-values td {
-  padding: 0.1em 0.4em;
+#pause-tree details > :not(summary) {
+  margin-left: 1.1em;
+}
+#pause-tree .vt-value {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 0.6em;
+  align-items: baseline;
+  padding: 0.1em 0;
+}
+#pause-tree .vt-name {
+  display: inline-block;
+  min-width: 7em;
+}
+#pause-tree .vt-saves ol {
+  margin: 0.1em 0 0.2em;
+  padding-left: 1.2em;
 }
 #pause-values input.pb-edited {
   outline: 2px solid var(--accent, #2a6fdb);

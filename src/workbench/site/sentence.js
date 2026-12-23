@@ -54,6 +54,8 @@ window.pbSentence = (() => {
   };
   const isPhrase = (b) => !!b && PHRASES.includes(b.type);
   const isLine = (b) => b?.type === T.line;
+  /** Whether a block holds one line: a line of phrases, or one that gives each part of its line a place (`holdsLine_`). */
+  const holdsLine = (b) => isLine(b) || !!b?.holdsLine_;
 
   // ---- text of the blocks ----
   /** A filter the grammar read with nothing after its word ("that is finished") has no slot to fill. */
@@ -1392,8 +1394,9 @@ window.pbSentence = (() => {
       )
         d.setCollapsed(true);
   }
+  /** The block that holds the line a block is a piece of, itself among them. */
   function lineOf(b) {
-    for (let p = b; p; p = p.getParent()) if (isLine(p)) return p;
+    for (let p = b; p; p = p.getParent()) if (holdsLine(p)) return p;
     return null;
   }
   /** Open a folded query; every other open query in its line folds again (one zoom at a time). */
@@ -1417,7 +1420,7 @@ window.pbSentence = (() => {
   const pending = new Map();
   /** A line changed: read it again (debounced); a line that does not read is marked with the reason. */
   function lineChanged(b) {
-    const line = isLine(b) ? b : lineOf(b);
+    const line = lineOf(b);
     if (!line || line.isInFlyout) return;
     clearTimeout(pending.get(line.id));
     pending.set(
@@ -1427,8 +1430,9 @@ window.pbSentence = (() => {
         if (line.isDeadOrDying?.() || !line.workspace) return;
         const text = line.sentence_();
         // A line as the file has it was read when the file opened.
-        if (text === data(line).sentence) {
+        if (line.settled_ ? line.settled_(text) : text === data(line).sentence) {
           line.setWarningText(null);
+          line.warn_?.();
           line.getSvgRoot?.()?.classList.remove('sb-unread');
           return;
         }
@@ -1437,6 +1441,7 @@ window.pbSentence = (() => {
           line.setWarningText(r.ok ? null : `The grammar does not read this line: ${r.message}`);
           line.getSvgRoot?.()?.classList.toggle('sb-unread', !r.ok);
           if (r.ok) applyLooks(line, r.pieces);
+          line.read_?.(r, text);
         } catch {}
       }, 350),
     );
@@ -1572,8 +1577,10 @@ window.pbSentence = (() => {
     }
     B.Events.setGroup(true);
     try {
-      buildLine(line, r.pieces);
-      line.refresh_();
+      if (isLine(line)) {
+        buildLine(line, r.pieces);
+        line.refresh_();
+      } else line.lay_(r);
       render(line);
     } finally {
       B.Events.setGroup(false);
@@ -2001,6 +2008,7 @@ window.pbSentence = (() => {
   function startOf(b) {
     const up = b.getParent();
     if (!up) return 0;
+    if (up.startOf_) return up.startOf_(b);
     if (isPhrase(up)) {
       const k = up.tpl_.findIndex((x) => x.slot !== undefined && up.getInputTargetBlock(`X${x.slot}`) === b);
       const before = up.tpl_.slice(0, k).map((x, i) => {
@@ -2060,16 +2068,39 @@ window.pbSentence = (() => {
     }
     const cut = block.cut_;
     const has = cut?.kinds ?? [];
+    findMenu(block.getSvgRoot(), 'Find a kind', ({ row, head }) => {
+      if (got.words.length) {
+        head('write a word in its place');
+        for (const w of got.words) row(w, `Write "${w}" there`, () => put(w));
+      }
+      for (const [group, label] of Object.entries(KIND_GROUPS)) {
+        const kinds = got.kinds.filter((x) => x.group === group);
+        if (kinds.length) head(label);
+        for (const x of kinds) {
+          const on = has.includes(x.kind);
+          const next = on ? has.filter((k) => k !== x.kind) : [...has, x.kind];
+          // Another kind goes beside those a slot has; a value that is no slot yet is written as one.
+          const to = cut?.slot ? S().writeSlot(cut.segs[0].v, next) : x.text;
+          row(`${on ? '✓ ' : ''}${x.kind}`, to, () => put(to), x.kind);
+        }
+      }
+    });
+  }
+  /**
+   * A menu under a piece of the canvas, with a field that finds a row: `fill` puts its rows in (`row`: its words, what a
+   * pointer over it says, what a click does, and the name it is found by) and the words over a group of them (`head`).
+   */
+  function findMenu(under, placeholder, fill) {
     const menu = document.createElement('div');
     menu.className = 'sb-menu sb-kinds-menu';
     const rows = document.createElement('div');
     rows.className = 'sb-menu-rows';
-    const row = (label, title, run) => {
+    const row = (label, title, run, kind = label) => {
       const item = document.createElement('button');
       item.type = 'button';
       item.textContent = label;
       item.title = title;
-      item.dataset.kind = label.replace(/^✓ /, '');
+      item.dataset.kind = kind;
       item.onclick = () => {
         menu.remove();
         run();
@@ -2082,25 +2113,11 @@ window.pbSentence = (() => {
       x.textContent = words;
       rows.append(x);
     };
-    if (got.words.length) {
-      head('write a word in its place');
-      for (const w of got.words) row(w, `Write "${w}" there`, () => put(w));
-    }
-    for (const [group, label] of Object.entries(KIND_GROUPS)) {
-      const kinds = got.kinds.filter((x) => x.group === group);
-      if (kinds.length) head(label);
-      for (const x of kinds) {
-        const on = has.includes(x.kind);
-        const next = on ? has.filter((k) => k !== x.kind) : [...has, x.kind];
-        // Another kind goes beside those a slot has; a value that is no slot yet is written as one.
-        const to = cut?.slot ? S().writeSlot(cut.segs[0].v, next) : x.text;
-        row(`${on ? '✓ ' : ''}${x.kind}`, to, () => put(to));
-      }
-    }
+    fill({ row, head });
     if (!rows.children.length) head('the grammar reads it as nothing else here');
     const find = document.createElement('input');
     find.type = 'search';
-    find.placeholder = 'Find a kind';
+    find.placeholder = placeholder;
     find.oninput = () => {
       const q = find.value.trim().toLowerCase();
       for (const x of rows.children)
@@ -2113,11 +2130,11 @@ window.pbSentence = (() => {
         document.removeEventListener('pointerdown', close, true);
       }
     };
-    const box = block.getSvgRoot().getBoundingClientRect();
+    const box = under.getBoundingClientRect();
     menu.style.left = `${Math.round(box.left)}px`;
     menu.style.top = `${Math.round(box.bottom + 4)}px`;
     document.body.append(menu);
-    // Up from the value where there is no room under it.
+    // Up from it where there is no room under it.
     const over = menu.getBoundingClientRect().bottom - window.innerHeight + 8;
     if (over > 0) menu.style.top = `${Math.max(8, Math.round(box.bottom + 4 - over))}px`;
     find.focus();
@@ -2434,5 +2451,13 @@ window.pbSentence = (() => {
     queryView,
     optionOffers,
     lineOf,
+    // What a block that holds a line of its own is made with: the pieces of a line as blocks, and back.
+    operandText,
+    operandBlock,
+    operandPieces,
+    findMenu,
+    KIND_GROUPS,
+    readLines,
+    render,
   };
 })();

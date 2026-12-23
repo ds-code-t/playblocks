@@ -176,7 +176,7 @@ export {
   onNamedFallback,
   useNamedFallback,
 } from './named.ts';
-export { ownRunFolder } from './large.ts';
+export { isLargeRef, ownRunFolder } from './large.ts';
 export {
   HEAP_VALVE_DEFAULT,
   heapUse,

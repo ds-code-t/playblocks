@@ -247,6 +247,94 @@ test("a flow's options stand before its steps or after them, and are written bef
   }
 });
 
+test("a flow's inputs are read from its options, and an edit changes only what it is about", () => {
+  const src = `import { flow, pb } from 'playblocks';
+
+export const pay = flow(
+  'Pay',
+  {
+    inputs: {
+      // How big.
+      size: { kind: 'text', default: 'Small' }, // as sold
+      buyer: { kind: 'Row', help: 'Who buys' },
+    },
+    box: true,
+  },
+  async ({ size }) => {
+    await pb('log "{{size}}"');
+  },
+);
+`;
+  const open = () => {
+    const model = parseSpec(src);
+    const flow = model.blocks.find((b) => b.kind === 'flow') as Extract<Block, { kind: 'flow' }>;
+    return { model, flow };
+  };
+  const { model, flow } = open();
+  const { size, buyer } = flow.inputs!;
+  assert.deepEqual(
+    [size, buyer],
+    [
+      { kind: 'text', default: 'Small' },
+      { kind: 'Row', help: 'Who buys' },
+    ],
+  );
+  assert.equal(flow.params, '{ size }');
+  assert.equal(emitSpec(model), src);
+  /** The options as the file has them once the inputs are these. */
+  const written = (inputs: typeof flow.inputs) => {
+    const { model: m, flow: f } = open();
+    f.inputs = inputs;
+    return emitSpec(m);
+  };
+  // One that changes, and one that is new, on lines of their own; the rest and its comments stay.
+  assert.ok(
+    written({
+      size: { kind: 'text', default: 'Large' },
+      buyer,
+      when: { kind: 'date' },
+    }).includes(`    inputs: {
+      // How big.
+      size: { kind: 'text', default: 'Large' }, // as sold
+      buyer: { kind: 'Row', help: 'Who buys' },
+      when: { kind: 'date' },
+    },
+    box: true,`),
+  );
+  assert.ok(
+    written({ size }).includes(
+      "size: { kind: 'text', default: 'Small' }, // as sold\n    },\n    box: true,",
+    ),
+  );
+  // The steps, and all else around the inputs, stay as they are laid out.
+  assert.ok(written({ buyer }).includes("    box: true,\n  },\n  async ({ size }) => {\n    await pb('log"));
+  // Under another name in front of one that stays, they are written anew.
+  assert.match(
+    written({ big: size, buyer }),
+    /inputs: \{ big: \{ kind: 'text', default: 'Small' \}, buyer: /,
+  );
+  assert.ok(written(undefined).includes("  'Pay',\n  {\n    box: true,\n  },\n  async ("));
+  // A flow with none gets them, before its steps.
+  const bare = parseSpec("const go = flow('Go', async () => {\n  await pb('go back');\n});\n");
+  (bare.blocks[0] as Extract<Block, { kind: 'flow' }>).inputs = { 'full name': { kind: 'text' } };
+  assert.ok(
+    emitSpec(bare).includes(
+      "const go = flow('Go', { inputs: { 'full name': { kind: 'text' } } }, async () => {",
+    ),
+  );
+});
+
+test('inputs that code works out are kept as that code', () => {
+  for (const code of ['inputs', '{ size: { kind: KIND } }', '{ ...common }']) {
+    const src = `const go = flow('Go', { inputs: ${code}, box: true }, async () => {\n  await pb('go back');\n});\n`;
+    const model = parseSpec(src);
+    const flow = model.blocks[0] as Extract<Block, { kind: 'flow' }>;
+    assert.deepEqual([flow.kind, flow.inputs, flow.inputsCode], ['flow', undefined, code]);
+    flow.box = false;
+    assert.ok(emitSpec(model).includes(`const go = flow('Go', { inputs: ${code} }, async () => {`));
+  }
+});
+
 test('flows imported from the project are found by name and alias', () => {
   const files: Record<string, string> = {
     './flows.ts': "export const login = flow('Log in', async (page) => {});\nexport const helper = 1;\n",

@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operations (385)
+## Operations (386)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -197,7 +197,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `pause.request` | Pause (before the next step, as a breakpoint does) or stop a running Workbench test from outside | `npx playblocks pause.request <action>` |
 | `pause.resume` | Go on from a breakpoint: continue, step (to the next step), or stop the test | `npx playblocks pause.resume <action>` |
 | `pause.state` | Where the running test is paused at a breakpoint, or null | `npx playblocks pause.state` |
-| `pause.values` | While a test is paused: the value maps' names (and ids); with keys, those values (masked ones stay masked). Change them with pause.resume --edits | `npx playblocks pause.values [keys]` |
+| `pause.values` | While a test is paused: the names of the values it holds, by the place that holds each (around the step, the test, the run) and with how many saves it had; with keys, those values and their saves, a key of a run giving what it saved (masked ones stay masked). Change them with pause.resume --edits | `npx playblocks pause.values [keys]` |
 | `payload.patch` | Edit an original JSON, YAML or XML body: only the parts touched change, everything else stays byte for byte | `npx playblocks payload.patch [file] --changes <changes>` |
 | `payload.tree` | A JSON, YAML or XML body as one tree (XML: @attributes, #text, _comment, _cdata, _pi, _declaration, _doctype) | `npx playblocks payload.tree [file]` |
 | `perf.insights` | The top insights of a performance trace: at most five lines, under 2 KB. The trace stays in its file | `npx playblocks perf.insights` |
@@ -287,9 +287,10 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `select` | Run a query (AND, OR, NOT, >>, colours, named selectors) on a saved snapshot, with an explanation | `npx playblocks select <file> <q>` |
 | `select.format` | Write a query tree back as text, with parentheses only where they are needed | `npx playblocks select.format --tree <tree>` |
 | `select.parse` | Read a query into its tree (operands, AND, OR, NOT, >>), for query blocks | `npx playblocks select.parse <q>` |
+| `sentence.fills` | What may fill an input of a kind, each as a line writes it: the words written out, a value of each value type (as the type is written), a thing of each element type | `npx playblocks sentence.fills 'Row/date'` |
 | `sentence.fits` | For a thing, the words it does not take, by kind:key (a verb, a state, a place word or a part needs a tag its type does not carry); for a phrase, the element types that do not carry a tag one of its words needs | `npx playblocks sentence.fits --thing 'the "Name" Textbox'` |
 | `sentence.kinds` | The kinds a value of a line may be read as where it stands, each with the value written so (a reference as a slot of that kind, a text as a value of that type), and for a slot of words the words the line reads with | `npx playblocks sentence.kinds 'enter "{{amount}}" into the "Price" Textbox' --value '"{{amount}}"'` |
-| `sentence.read` | Cut lines into the pieces the Workbench's blocks show (phrases, joins, queries with their parts), or say where each stops | `npx playblocks sentence.read <lines>` |
+| `sentence.read` | Cut lines into the pieces the Workbench's blocks show (phrases, joins, queries with their parts), or say where each stops; a line that runs one thing comes with its parts, and with what the flow it names takes | `npx playblocks sentence.read <lines>` |
 | `services.check` | Check services now (their address and their read-only calls), without a test run: the Services page's Rerun | `npx playblocks services.check [name]` |
 | `services.harvest` | Propose entries for data/services.yaml from the service calls and from every server the tests talked to; --write adds the ones not listed yet | `npx playblocks services.harvest` |
 | `services.init` | Start the standard service health test: tests/health.spec.ts, and data/services.yaml from the harvest when it is missing | `npx playblocks services.init` |

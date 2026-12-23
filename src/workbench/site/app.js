@@ -2513,7 +2513,13 @@
     const P = window.pbBlocks;
     const d = P.getData(b);
     const sets = d.sets ?? {};
-    const keys = [...new Set(Object.values(sets).flatMap((v) => Object.keys(v ?? {})))];
+    // A column for each input the flow takes, and for what a set fills beside them (a user).
+    const keys = [
+      ...new Set([
+        ...Object.keys(b.readInputs_() ?? {}),
+        ...Object.values(sets).flatMap((v) => Object.keys(v ?? {})),
+      ]),
+    ];
     const rows = [
       ['set', ...(keys.length ? keys : ['name'])],
       ...Object.entries(sets).map(([n, v]) => [n, ...keys.map((k) => v?.[k])]),
@@ -3223,11 +3229,8 @@
           const xy = first.getRelativeToSurfaceXY();
           last.nextConnection?.disconnect();
           first.unplug();
-          const run = window.pbBlocks.fromModel(ws, {
-            kind: 'step',
-            sentence: r.run,
-            phrase: { actions: [{ word: 'run', value: st.name }], raw: { phrases: [r.run], joins: [] } },
-          });
+          const [read] = await call('sentence.read', { lines: [r.run] });
+          const run = window.pbBlocks.fromModel(ws, { kind: 'step', sentence: r.run, run: read.run });
           first.dispose(false);
           if (prev) prev.connect(run.previousConnection);
           else run.moveBy(xy.x, xy.y);
@@ -3276,43 +3279,17 @@
     $(id).addEventListener('click', async () => {
       $('#pause-bar').hidden = true;
       // Values changed while paused go with the resume and are saved into the current step.
-      const edits = [...document.querySelectorAll('#pause-table input.pb-edited')].map((i) => {
-        let value = i.value;
-        try {
-          value = JSON.parse(i.value);
-        } catch {}
-        return { key: i.dataset.key, value };
-      });
+      const edits = window.pbValueTree.edits($('#pause-tree'));
       pausedAt = '';
       await call('pause.resume', { action, ...(edits.length ? { edits } : {}) });
     });
-  // Memory while paused: the test's values as a table; masked ones shown
-  // masked and not editable; a changed box is marked and sent on resume.
+  // Memory while paused: the values the test holds, as a tree (valuetree.js), drawn once for each stop.
   let pausedAt = '';
   const showValues = (p) => {
     if (pausedAt === `${p.at}`) return;
     pausedAt = `${p.at}`;
-    const t = $('#pause-table');
-    t.replaceChildren();
-    for (const [where, list] of [
-      ['test', p.values?.test ?? []],
-      ['run', p.values?.run ?? []],
-    ])
-      for (const e of list) {
-        const tr = document.createElement('tr');
-        const k = document.createElement('td');
-        k.textContent = where === 'run' ? `${e.key} (run)` : e.key;
-        const v = document.createElement('td');
-        const i = document.createElement('input');
-        i.value = typeof e.value === 'string' ? e.value : JSON.stringify(e.value);
-        i.dataset.key = e.key;
-        i.disabled = where === 'run' || e.masked === true;
-        i.addEventListener('input', () => i.classList.add('pb-edited'));
-        v.append(i);
-        tr.append(k, v);
-        t.append(tr);
-      }
-    $('#pause-values').hidden = !t.children.length;
+    window.pbValueTree.show($('#pause-tree'), p.values ?? []);
+    $('#pause-values').hidden = !p.values?.length;
   };
   const watchPause = async () => {
     try {
@@ -4371,6 +4348,7 @@
         const st = st0 && this.upTo !== undefined && st0.start > this.upTo ? undefined : st0;
         const off = this.mode === 'off' || !st;
         b.setWarningText?.(off ? null : st.ok ? null : `Failed in this run: ${st.err ?? ''}`);
+        b.warn_?.();
         b.getSvgRoot()?.classList.toggle('pb-log-ok', !off && st.ok);
         b.getSvgRoot()?.classList.toggle('pb-log-bad', !off && !st.ok);
         const other = this.cmp ? this.stepOf(this.cmp, test, sentence, nth) : undefined;
@@ -4792,7 +4770,6 @@
       if (!dlg.returnValue) return;
       const x = JSON.parse(dlg.returnValue);
       b.setFieldValue(x.kind, 'KIND');
-      b.updateShape_(x.kind);
       // A flow by its name (found wherever it is); anything else by its path.
       b.setFieldValue(x.kind === 'call' || x.kind === 'flow' ? x.name : x.ref, 'NAME');
     };

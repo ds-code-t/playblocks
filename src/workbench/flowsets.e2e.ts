@@ -79,7 +79,7 @@ test("a flow's sets of values and its run-as-a-test mark", async (t) => {
   const out = readFileSync(join(dir, 'flows/greet.ts'), 'utf8');
   assert.match(
     out,
-    /flow\('Greet', \{ test: true, inputs: \{ who: \{ kind: 'text' \} \}, sets: \{ admin: \{ who: 'Alice' \}, guest: \{ who: 'Guest' \} \} \}, async \(\) => \{/,
+    /'Greet',\n {2}\{ test: true, inputs: \{ who: \{ kind: 'text' \} \}, sets: \{ admin: \{ who: 'Alice' \}, guest: \{ who: 'Guest' \} \} \},\n {2}async \(\) => \{\n {4}await pb/,
   );
 
   // The op writes the spec file that registers the flows as tests.

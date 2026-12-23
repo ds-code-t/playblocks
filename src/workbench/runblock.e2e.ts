@@ -27,7 +27,7 @@ test('p', async ({ page }) => {
   });
   await pb('call the "Get user" Service');
   await pb('click the "Save" Button');
-  await pb('run "Checkout" passing "size" set to "Large" in isolation as "first"');
+  await pb('User "Bob" runs "Checkout" passing "size" set to "Large"');
 });
 `;
 
@@ -51,20 +51,27 @@ test('the run block, and steps nested under a step', async (t) => {
     `const [a, b, c] = ${steps};
      const f = (x, n) => x.getFieldValue(n);
      return {
-       a: [a.type, f(a, 'KIND'), f(a, 'NAME'), f(a, 'SET'), f(a, 'PARENT'), a.getInputTargetBlock('THEN')?.type],
+       a: [a.type, f(a, 'KIND'), f(a, 'NAME'), f(a, 'SET'), ...a.options_(), a.getInputTargetBlock('THEN')?.type],
        b: [b.type, f(b, 'KIND'), f(b, 'NAME')],
        c: [c.type, !!c.getInput('THEN')],
      };`,
   )) as Record<string, unknown[]>;
-  assert.deepEqual(opened.a, ['pb_run', 'flow', 'Checkout', 'admin', 'TRUE', 'pb_line']);
+  assert.deepEqual(opened.a, [
+    'pb_run',
+    'flow',
+    'Checkout',
+    'admin',
+    'passing the current context',
+    'pb_line',
+  ]);
   assert.deepEqual(opened.b, ['pb_run', 'call', 'Get user']);
   assert.deepEqual(opened.c, ['pb_line', false]);
-  // One that says more than the block has fields for is its line, and is saved as it was.
+  // One that says more than the block has a place for (who runs it) is its line, and is saved as it was.
   const more = await run(
     page,
     `const b = ${steps}[3]; return [b.type, window.pbBlocks.getData(b).sentence];`,
   );
-  const line = 'run "Checkout" passing "size" set to "Large" in isolation as "first"';
+  const line = 'User "Bob" runs "Checkout" passing "size" set to "Large"';
   assert.deepEqual(more, ['pb_line', line]);
 
   // While a block is dragged (with the blocks below it), every other step opens a slot under it;
@@ -83,7 +90,7 @@ test('the run block, and steps nested under a step', async (t) => {
   await run(
     page,
     `const [a, , c] = ${steps};
-     a.setFieldValue('TRUE', 'BG');
+     a.setFieldValue('TRUE', 'O_' + Object.keys(window.pbSchema.runWords.run.options).indexOf('in the background'));
      const inner = a.getInputTargetBlock('THEN');
      inner.unplug();
      const slot = c.appendStatementInput('THEN');

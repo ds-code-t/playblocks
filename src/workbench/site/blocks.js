@@ -151,12 +151,13 @@ window.pbBlocks = (() => {
     },
     {
       type: 'pb_flow',
-      message0: 'flow %1 %2 ( %3 ) boxed %4',
+      // What it takes is a row for each input, under its head (flowblocks.js).
+      message0: 'flow %1 %2 boxed %3 %4',
       args0: [
         fieldOf('pb_flow', 'NAME'),
         fieldOf('pb_flow', 'TITLE'),
-        fieldOf('pb_flow', 'PARAMS'),
         fieldOf('pb_flow', 'BOX'),
+        { type: 'input_dummy', name: 'HEAD' },
       ],
       message1: '%1',
       args1: [{ type: 'input_statement', name: 'BODY' }],
@@ -690,89 +691,6 @@ window.pbBlocks = (() => {
     },
   };
 
-  // ---- the run block ----
-  // One block runs a flow, a test or a service call that lives elsewhere: it starts it and waits
-  // (or runs it in the background). Nothing of the called thing is nested in it; steps dragged
-  // under it are ordinary nesting and run after it, with its result. A flow takes a named set of
-  // values (a profile) and a map; "passing the current context" lets it read what the step it sits
-  // in can read.
-  B.Blocks.pb_run = {
-    init() {
-      this.setPreviousStatement(true);
-      this.setNextStatement(true);
-      this.setColour(roleOf('pb_run'));
-      this.setTooltip(helpOf('pb_run'));
-      this.appendDummyInput('HEAD')
-        .appendField(
-          new B.FieldDropdown(
-            [
-              ['run the flow', 'flow'],
-              ['run the test', 'test'],
-              ['call the service', 'call'],
-            ],
-            (v) => {
-              setTimeout(() => this.updateShape_(v));
-              return v;
-            },
-          ),
-          'KIND',
-        )
-        .appendField(new B.FieldTextInput('Checkout'), 'NAME')
-        // The list of what can run, read from the folders as they are (the targets op).
-        .appendField(
-          new B.FieldImage(PLUS_SVG, 14, 14, 'pick from the calls, apps, flows and tests', () =>
-            window.pbPickRunTarget?.(this),
-          ),
-          'PICK',
-        );
-      this.appendDummyInput('OPTS')
-        .appendField('with')
-        .appendField(new B.FieldTextInput(''), 'MAP')
-        .appendField('using the profile', 'SETLABEL')
-        .appendField(new B.FieldTextInput(''), 'SET')
-        .appendField(new B.FieldCheckbox('FALSE'), 'PARENT')
-        .appendField('passing the current context')
-        .appendField(new B.FieldCheckbox('FALSE'), 'BG')
-        .appendField('in the background', 'BGLABEL')
-        .appendField('→')
-        .appendField(new B.FieldTextInput(''), 'SAVEAS');
-    },
-    updateShape_(kind) {
-      const flow = kind === 'flow';
-      for (const n of ['SETLABEL', 'SET']) this.getField(n)?.setVisible(flow);
-      for (const n of ['BG', 'BGLABEL']) this.getField(n)?.setVisible(kind !== 'call');
-      if (this.rendered) this.render();
-    },
-    /** The sentence this block writes. */
-    sentence_() {
-      const f = (n) => this.getFieldValue(n);
-      const kind = f('KIND');
-      const q = (v) => `"${String(v).replace(/(["\\])/g, '\\$1')}"`;
-      const map = f('MAP').trim();
-      const parent = f('PARENT') === 'TRUE' ? ' passing the current context' : '';
-      // The grammar's wording: options before the profile, which is last.
-      if (kind === 'call')
-        return `call the ${q(f('NAME'))} Service${parent}${map ? ` passing ${q(map)}` : ''}`;
-      const set = kind === 'flow' ? f('SET').trim() : '';
-      return `run ${q(f('NAME'))}${parent}${f('BG') === 'TRUE' ? ' in the background' : ''}${map ? ` passing ${q(map)}` : ''}${
-        set ? ` using the ${q(set)} Profile` : ''
-      }`;
-    },
-    /** Fill the fields from the sentence's one run or call phrase. */
-    setFrom_(a) {
-      const kind =
-        a.word === 'call' ? 'call' : /\.(spec|test)\.[cm]?[jt]s\s*>/.test(a.value ?? '') ? 'test' : 'flow';
-      this.setFieldValue(kind, 'KIND');
-      this.setFieldValue(a.value ?? '', 'NAME');
-      this.setFieldValue(a.set ?? '', 'SET');
-      this.setFieldValue(a.input ?? '', 'MAP');
-      this.setFieldValue(a.passContext ? 'TRUE' : 'FALSE', 'PARENT');
-      this.setFieldValue(a.background ? 'TRUE' : 'FALSE', 'BG');
-      this.updateShape_(kind);
-      this.loaded_ = this.sentence_();
-    },
-  };
-
   B.Blocks.pb_call = {
     init() {
       this.params_ = null;
@@ -802,8 +720,14 @@ window.pbBlocks = (() => {
           // A key passed under its own name is written short, as JavaScript writes it: { name }.
           if (v) parts.push(v === this.keys_[k] ? v : `${this.keys_[k]}: ${v}`);
         }
+        const how = this.getField('HOW') ? this.getFieldValue('HOW').trim() : '';
         // No keys: as the file had it, an empty map or nothing.
-        return parts.length ? `{ ${parts.join(', ')} }` : this.args0_?.trim() === '{}' ? '{}' : '';
+        const map = parts.length
+          ? `{ ${parts.join(', ')} }`
+          : how || this.args0_?.trim() === '{}'
+            ? '{}'
+            : '';
+        return how ? `${map}, ${how}` : map;
       }
       const out = [];
       for (let k = 0; this.getField(`A${k}`); k++) out.push(this.getFieldValue(`A${k}`));
@@ -822,8 +746,10 @@ window.pbBlocks = (() => {
         .appendField('run')
         .appendField(new B.FieldTextInput(name), 'NAME');
       let given = window.pbPills.splitArgs(args || '');
-      // A flow's call is one map ({ name: 'Ada' }): a field per key, the flow's keys first.
-      const map = this.map_ ? flowMap(args) : null;
+      // A flow's call is one map ({ name: 'Ada' }): a field per key, the flow's keys first; and how it runs
+      // ({ as: 'first', isolated: true }), where the call says so, as written.
+      const how = this.map_ ? given.slice(1).join(', ') : '';
+      const map = this.map_ && given.length < 3 ? flowMap(given[0]) : null;
       if (map) {
         const own = this.params_ ?? [];
         this.keys_ = [...own, ...Object.keys(map).filter((k) => !own.includes(k))];
@@ -832,6 +758,7 @@ window.pbBlocks = (() => {
           row.appendField(new B.FieldLabelSerializable(`${k ? ', ' : ''}${key}:`), `L${k}`);
           row.appendField(new B.FieldTextInput(map[key] ?? ''), `A${k}`);
         });
+        if (how) row.appendField('run as').appendField(new B.FieldTextInput(how), 'HOW');
         given = null;
       } else if (this.params_?.length && !this.map_) {
         row.appendField('(');
@@ -1880,21 +1807,16 @@ window.pbBlocks = (() => {
     !m.saveAs;
   /** Model block -> Blockly block (recursively). */
   function toBlockly(ws, m) {
-    const phrase = m.kind === 'step' && m.phrase;
-    // A sentence that is one run or call phrase opens as the run block.
-    const one = phrase && phrase.actions?.length === 1 ? phrase.actions[0] : undefined;
-    // One that says what the block has no field for (its key, inputs by name …) opens as its line.
-    const more = one && (one.atEnd || one.as || one.passing || one.isolated || one.ownSettings);
-    const runner =
-      one && !more && (one.word.split(' ')[0] === 'run' || one.word === 'call') ? one : undefined;
-    // A sentence the grammar reads is a line of phrase blocks, cut by the grammar's own reading.
-    const type = runner
-      ? 'pb_run'
-      : m.kind === 'step' && m.pieces
-        ? 'pb_line'
-        : usingOf(m)
-          ? 'pb_using'
-          : `pb_${m.kind}`;
+    // A line that runs one thing opens as the run block; any other the grammar reads is a line of phrase
+    // blocks, cut by the grammar's own reading.
+    const type =
+      m.kind === 'step' && m.run
+        ? 'pb_run'
+        : m.kind === 'step' && m.pieces
+          ? 'pb_line'
+          : usingOf(m)
+            ? 'pb_using'
+            : `pb_${m.kind}`;
     const b = ws.newBlock(type);
     const extra = {
       raw: m.raw,
@@ -1923,8 +1845,8 @@ window.pbBlocks = (() => {
         if (m.settings) extra.settings = m.settings;
         if (m.table)
           extra.table = { rows: encodeRows(m.table.rows), ...(m.table.header ? { header: 'side' } : {}) };
-        if (runner) {
-          b.setFrom_(runner);
+        if (type === 'pb_run') {
+          b.fill_(m.run);
           b.setFieldValue(m.saveAs || '', 'SAVEAS');
           extra.sentence = m.sentence;
           break;
@@ -1950,8 +1872,9 @@ window.pbBlocks = (() => {
       case 'flow':
         b.setFieldValue(m.name, 'NAME');
         b.setFieldValue(m.title, 'TITLE');
-        b.setFieldValue(m.params, 'PARAMS');
         b.setFieldValue(m.box ? 'TRUE' : 'FALSE', 'BOX');
+        b.showInputs_(m.inputs, m.inputsCode);
+        extra.params = m.params;
         if (m.opts) extra.opts = m.opts;
         if (m.sets) extra.sets = m.sets;
         if (m.asTest) extra.asTest = true;
@@ -2208,6 +2131,8 @@ window.pbBlocks = (() => {
           kind: 'step',
           // Unchanged fields keep the sentence exactly as it was written.
           sentence: b.sentence_() === b.loaded_ && d.sentence ? d.sentence : b.sentence_(),
+          // Its parts as they stand, so the line opens again as it was left (a test switched away from).
+          run: { ...b.parts_(true), ...(b.wrong_ ? { wrong: b.wrong_ } : {}) },
           ...(f('SAVEAS') ? { saveAs: f('SAVEAS') } : {}),
           ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),
           ...(d.opts ? { opts: d.opts } : {}),
@@ -2241,7 +2166,9 @@ window.pbBlocks = (() => {
           kind: 'flow',
           name: f('NAME'),
           title: f('TITLE'),
-          params: f('PARAMS'),
+          params: d.params ?? '',
+          ...(b.readInputs_() ? { inputs: b.readInputs_() } : {}),
+          ...(b.code_ ? { inputsCode: b.code_ } : {}),
           ...(d.exported ? { exported: true } : {}),
           ...(f('BOX') === 'TRUE' ? { box: true } : {}),
           ...(d.opts ? { opts: d.opts } : {}),

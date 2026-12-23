@@ -56,8 +56,8 @@ export {
   recordIfFails,
   registerHealthCheck,
 } from './steps/index.ts';
-// The value maps of the run and of the current test.
-export { type ValueEntry, valueMap } from './steps/index.ts';
+// The values there are where a step stands: around it, in the test, in the run.
+export { type ValuePlace, valueMap } from './steps/index.ts';
 // The tracked map: IDs and anything worth following, across the run.
 export { type Tracked, type TrackRole, track, trackedValues } from './steps/index.ts';
 // Locks and throttling: one lock block, keyed by ordinary logic.

@@ -4,9 +4,8 @@
 // so a normal run never pauses. While paused, .playblocks/paused.json says where; the Workbench
 // writes .playblocks/resume.json with what to do.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { changeValue, data } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { valueMap } from './valuemap.ts';
+import { editValue, type ValueEdit, valueMap } from './valuemap.ts';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
@@ -56,9 +55,9 @@ export async function maybePause(
   const cwd = process.cwd();
   mkdirSync(join(cwd, '.playblocks'), { recursive: true });
   rmSync(resumeFile(cwd), { force: true });
-  // Memory while paused: the value maps go with where the run
-  // stopped, masked values masked, so the Workbench shows them as a tree.
-  let values: unknown;
+  // Memory while paused: the values go with where the run stopped, by the place that holds them, masked
+  // ones masked, and the Workbench shows them as a tree.
+  let values: ReturnType<typeof valueMap> | undefined;
   try {
     values = valueMap();
   } catch {
@@ -78,7 +77,7 @@ export async function maybePause(
   // A paused step waits as long as the person needs; the test's own timeout would end it first.
   ti?.setTimeout(0);
   let action = '';
-  let edits: { key: string; value: unknown }[] = [];
+  let edits: ValueEdit[] = [];
   while (!action) {
     await new Promise((r) => setTimeout(r, 200));
     if (existsSync(resumeFile(cwd))) {
@@ -94,11 +93,11 @@ export async function maybePause(
       }
     }
   }
-  // The person's edits ride along in the resume file: each value is changed where the step reads it,
-  // before the step goes on, and logged as the person's own.
+  // The person's edits ride along in the resume file: each value is changed in the place it names, else
+  // where the step reads it, before the step goes on, and logged as the person's own.
   for (const e of edits) {
     if (!e || typeof e.key !== 'string') continue;
-    changeValue(data.scope, e.key, e.value, { oneEntry: true });
+    editValue(e);
     recordEvent({ type: 'personEdit', key: e.key, sentence });
   }
   rmSync(resumeFile(cwd), { force: true });

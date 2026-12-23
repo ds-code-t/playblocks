@@ -103,16 +103,20 @@ function declared(args: N[]): Partial<FlowDeclared> {
 }
 
 /**
- * The flows of a project's files, each by the name a line runs it by, as its file declares it; none for a
- * name that two files give, nor for one whose inputs or sets are worked out when the file runs.
+ * The flows of a project's files, each by the name a line runs it by and by its path
+ * (`flows/pay.ts > Pay`, or the file alone where it defines one), as its file declares it; none for a name
+ * that two files give, nor for one whose inputs or sets are worked out when the file runs.
  */
 export function flowsDeclared(cwd: string): Map<string, FlowDeclared> {
   const found = new Map<string, Partial<FlowDeclared>[]>();
   for (const f of sourceFiles(cwd)) {
     const src = readFileSync(f, 'utf8');
     const ast = src.includes('flow(') ? parse(src) : undefined;
-    for (const { title, declares } of ast ? flowCalls(ast) : [])
-      found.set(title, [...(found.get(title) ?? []), declares]);
+    const path = toPosix(relative(cwd, f));
+    const flows = ast ? flowCalls(ast) : [];
+    for (const { title, declares } of flows)
+      for (const ref of [title, `${path} > ${title}`, ...(flows.length === 1 ? [path] : [])])
+        found.set(ref, [...(found.get(ref) ?? []), declares]);
   }
   return new Map(
     [...found].flatMap(([title, [{ inputs, sets }, ...more]]) =>

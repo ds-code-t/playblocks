@@ -19,6 +19,8 @@ test('paths', () => {
   assert.deepEqual(parsePath('orders[0].id'), ['orders', 0, 'id']);
   assert.deepEqual(parsePath('orders[-1].id'), ['orders', -1, 'id']);
   assert.deepEqual(parsePath('m["a b"]'), ['m', 'a b']);
+  assert.deepEqual(parsePath('`v1.2`.id[0]'), ['v1.2', 'id', 0]);
+  assert.deepEqual(parsePath('a`b.c'), ['a`b', 'c']);
   assert.throws(() => parsePath('a..b'), /bad path/);
 });
 
