@@ -590,7 +590,7 @@ const namesSeveral = (q: Operand): boolean =>
  * What an operand reads to: one value, or a list where it names several. An element read as itself is
  * kept where `found` says how it is found again, and gives its value anywhere else. One thing it names that
  * is not there is waited for, then the phrase fails: nothing is never kept or said as if it had been read.
- * `nodes` takes the elements read as themselves; `one` says that it is one of several named together.
+ * `nodes` takes the elements read as themselves.
  */
 async function lexRead(
   a: StepAction,
@@ -598,65 +598,30 @@ async function lexRead(
   p: LexPlace,
   found?: FoundBy,
   nodes: PageNode[] = [],
-  one?: true,
 ): Promise<unknown> {
   const end = Date.now() + p.kit.timeout;
   const given = withGiven(what, p.kit.gave());
   const q = await thingInSlot(given, p);
   // What `it` tells, and what fills a slot, is no thing by the line's own words.
   const byIt = toldByIt(what) || q !== given;
-  // A kept thing in a slot for one is that thing, there now.
-  const held = found && q !== given && q.kind === 'value' && !q.vtype && (await p.ev.a.named?.(q, false));
-  if (held) {
-    const [n] = held.nodes as PageNode[];
-    if (!n) throw nothingFound(a);
-    return p.kept(n, nameElement(n.snap, n.node).thing ?? said(a), undefined, held.type);
-  }
-  if (q.kind === 'found' || q.kind === 'sum') return madeRead(q, p, end);
-  // Each of a list is read as it would be alone: one that is not there stops the phrase.
-  if (q.kind === 'list' && q.by === 'and' && !q.how) {
-    const all: unknown[] = [];
-    for (const [k, x] of q.items.entries()) {
-      const v = await lexRead(a, x, p, found && foundByOne(found, k), nodes, true);
-      if (Array.isArray(v) && namesSeveral(x)) all.push(...v);
-      else all.push(v);
-    }
-    return all;
-  }
-  const many = namesSeveral(q);
-  // So many of a set (`save 2 Rows`): as many as an action takes.
-  const counted = q.kind === 'thing' && !!q.count;
+  // What the words name is waited for, each of several; what a written or a saved value holds, and what stands
+  // in data, is there or not.
+  const live = isLive(q) && !(q.kind === 'thing' && isDataType(q.type));
   const look = async () =>
-    counted ? (await waitedTargets(q, p.ev, end)).items : p.ev.meant(q, await p.ev.set(q));
-  let items = await look();
-  // What the words name is waited for: one, or two where a plural names several. `any` may be none.
-  const each = eachNamed(q);
-  const least =
-    q.kind !== 'thing' || (q.quant && q.quant !== 'every') || counted ? 0 : many && !q.quant && !each ? 2 : 1;
-  while (items.length < least && Date.now() < end) {
+    (found && q !== given ? await heldHere(a, q, p, found) : undefined) ?? (await readHere(a, q, p, found));
+  let here = await look();
+  while (here.late && live && Date.now() < end) {
     await pause();
-    items = await look();
+    here = await look();
   }
-  if (q.kind === 'thing' && items.length < least) {
-    const type = q.type ?? 'element';
-    if (q.quant === 'every') p.ev.emptyEvery(type);
-    else if (least === 2)
-      throw nothingFound(
-        a,
-        `several are named, and ${items.length ? items.length : 'none'} is there`,
-        `only one is meant, or any that are there ("the ${type}", "any ${type}")`,
-      );
-    else {
-      const sought = one && describeThing(q);
-      const none = sought && `no ${targetLabel(sought)} was found`;
-      throw nothingFound(a, none, toldByIt(q) ? IT_NOT_SO : undefined);
-    }
-  }
+  here.late?.();
+  const { items } = here;
+  const many = namesSeveral(q);
   const values: unknown[] = [];
-  // The words are the grammar's, worked out where an element is kept; one told by what `it` is now goes by
-  // its own name, since the same words say another thing later.
-  let words: ((k: number) => string | undefined) | undefined;
-  for (const [k, x] of items.entries()) {
+  // The words are the grammar's, each of several named together by its own, worked out where an element is
+  // kept; one told by what `it` is now goes by its own name, since the same words say another thing later.
+  const words = new Map<Operand, (k: number) => string>();
+  for (const { x, of, k, by, own, held } of items) {
     if ('value' in x) {
       values.push(x.value);
       continue;
@@ -665,19 +630,129 @@ async function lexRead(
       values.push(x.node.value);
       continue;
     }
-    nodes.push(x.node);
-    if (found && (q.kind === 'thing' || q.kind === 'it')) {
-      words ??= wordsFound(found, many);
-      const said1 = byIt ? undefined : words(k);
-      const own = said1 ?? nameElement(x.node.snap, x.node.node).thing ?? said(a);
-      values.push(
-        await p.kept(x.node, own, byIt ? undefined : { of: q, k }, q.kind === 'thing' ? q.type : undefined),
-      );
+    if (!held) nodes.push(x.node);
+    if (by && (of.kind === 'thing' || of.kind === 'it' || held)) {
+      const byName = own || byIt || (of !== q && !by.read);
+      if (!byName && !words.has(of)) words.set(of, wordsFound(by, namesSeveral(of)));
+      const told =
+        (byName ? undefined : words.get(of)!(k)) ?? nameElement(x.node.snap, x.node.node).thing ?? said(a);
+      const type = held ?? (of.kind === 'thing' ? of.type : undefined);
+      values.push(await p.kept(x.node, told, own || byIt ? undefined : { of, k }, type));
     } else
-      values.push(readOn(x.node.snap, x.node.node, undefined, q.kind === 'thing' ? q.type : undefined).value);
+      values.push(
+        readOn(x.node.snap, x.node.node, undefined, of.kind === 'thing' ? of.type : undefined).value,
+      );
   }
-  // `them containing "A"` is as many as are so.
-  return many || ((q.kind === 'it' || eachNamed(q)) && values.length > 1) ? values : values[0];
+  // `them containing "A"` and `the 1st Cell in every Row` are as many as are so, and one or another is what
+  // the one taken is.
+  const asFound = !['value', 'found', 'sum'].includes(q.kind) && values.length > 1;
+  const taken = q.kind === 'list' && (!items.length || namesSeveral(items[0].of));
+  return many || asFound || taken ? values : values[0];
+}
+
+/** One that is read: the operand it is of, its place among those of it, and how it is found again. */
+interface ReadOne {
+  x: Awaited<ReturnType<LexPlace['ev']['set']>>[number];
+  of: Operand;
+  k: number;
+  by?: FoundBy;
+  /** No thing by the line's own words: told by what `it` is, or by what fills a slot. */
+  own?: boolean;
+  /** The type of a kept thing in a slot for one, which is that thing. */
+  held?: string;
+}
+
+/** What is read of an operand as things stand. */
+interface ReadHere {
+  items: ReadOne[];
+  /** Something it names is not there: what is said of that once it is waited for no more. */
+  late?: () => void;
+}
+
+/**
+ * What an operand names that is there now, each of several as it says itself: all of them, or, joined by
+ * `or`, the first there is, as an action takes them.
+ */
+async function readHere(
+  a: StepAction,
+  q: Operand,
+  p: LexPlace,
+  by?: FoundBy,
+  one = false,
+): Promise<ReadHere> {
+  if (q.kind === 'list' && !q.how) {
+    const items: ReadOne[] = [];
+    const late: (() => void)[] = [];
+    for (const [k, x] of q.items.entries()) {
+      const o = await thingInSlot(x, p);
+      const own = toldByIt(x) || o !== x;
+      const got =
+        (by && o !== x ? await heldHere(a, o, p, by) : undefined) ??
+        (await readHere(a, o, p, by && foundByOne(by, k), true));
+      const each = own ? got.items.map((i): ReadOne => ({ ...i, own })) : got.items;
+      if (q.by === 'or' && each.length && !got.late) return { items: each };
+      if (q.by === 'and') items.push(...each);
+      if (got.late) late.push(got.late);
+    }
+    const said = () => {
+      if (q.by === 'or') throw nothingFound(a, 'none of them was found');
+      for (const say of late) say();
+    };
+    return { items, ...(late.length ? { late: said } : {}) };
+  }
+  try {
+    const { items, late } = await foundHere(a, q, p, one);
+    return { items: items.map((x, k) => ({ x, of: q, k, by })), ...(late ? { late } : {}) };
+  } catch (e) {
+    if ((e as PbError).code !== 'E_NOT_FOUND') throw e;
+    return {
+      items: [],
+      late: () => {
+        throw e;
+      },
+    };
+  }
+}
+
+/** A kept thing in a slot for one is that thing, there now; undefined for anything else in it. */
+async function heldHere(a: StepAction, o: Operand, p: LexPlace, by: FoundBy): Promise<ReadHere | undefined> {
+  const kept = o.kind === 'value' && !o.vtype ? await p.ev.a.named?.(o, false) : undefined;
+  if (!kept) return undefined;
+  const [node] = kept.nodes as PageNode[];
+  const none = () => {
+    throw nothingFound(a);
+  };
+  return node
+    ? { items: [{ x: { node }, of: o, k: 0, by, own: true, held: kept.type }] }
+    : { items: [], late: none };
+}
+
+/** The same of one operand: one thing, or two where a plural names several; `any` may be none. */
+async function foundHere(a: StepAction, q: Operand, p: LexPlace, one: boolean) {
+  if (q.kind === 'found' || q.kind === 'sum') return { items: await madeHere(q, p) };
+  // So many of a set (`save 2 Rows`): as many as an action takes.
+  if (q.kind === 'thing' && q.count) return { items: (await p.ev.targets(q)).items };
+  const items = p.ev.meant(q, await p.ev.set(q));
+  if (q.kind !== 'thing' || (q.quant && q.quant !== 'every')) return { items };
+  const several = namesSeveral(q) && !q.quant && !eachNamed(q);
+  if (items.length >= (several ? 2 : 1)) return { items };
+  const late = () => {
+    const type = q.type ?? 'element';
+    if (q.quant === 'every') return p.ev.emptyEvery(type);
+    if (several)
+      throw nothingFound(
+        a,
+        `several are named, and ${items.length ? items.length : 'none'} is there`,
+        `only one is meant, or any that are there ("the ${type}", "any ${type}")`,
+      );
+    const sought = one ? describeThing(q) : undefined;
+    throw nothingFound(
+      a,
+      sought && `no ${targetLabel(sought)} was found`,
+      toldByIt(q) ? IT_NOT_SO : undefined,
+    );
+  };
+  return { items, late };
 }
 
 /** What fills a slot for a thing (`'Button: {{x}}'`): the thing its reference names or holds; anything else as it is. */
@@ -757,26 +832,22 @@ async function whileComing<T>(live: boolean, end: number, look: () => Promise<T>
     }
 }
 
-/** What is found in a text, or made of a value: one, or a list where it names several. */
-async function madeRead(q: Extract<Operand, { kind: 'found' | 'sum' }>, p: LexPlace, end: number) {
-  const items = await whileComing(isLive(q), end, async () => {
-    const got = (await p.ev.targets(q)).items;
-    // A plural names several, and any other noun one, unless it says how many.
-    const least = q.kind === 'found' && (q.quant || q.count) ? 0 : isPlural(q) ? 2 : 1;
-    if (got.length >= least) return got;
-    const what = q.kind === 'found' ? foundName(q) : 'nothing';
-    throw new PbError(
-      'E_NOT_FOUND',
-      got.length ? `several of ${what} are named, and ${got.length} was found` : `no ${what} was found`,
-      {
-        possibleCause: got.length
-          ? `this may be because only one is there ("every ${what}" and "any ${what}" take one too)`
-          : 'this may be because the text it is looked for in holds none, or holds it written another way',
-      },
-    );
-  });
-  const values = items.map((x) => ('value' in x ? x.value : undefined));
-  return namesSeveral(q) ? values : values[0];
+/** What is found in a text, or made of a value, as it stands. */
+async function madeHere(q: Extract<Operand, { kind: 'found' | 'sum' }>, p: LexPlace) {
+  const got = (await p.ev.targets(q)).items;
+  // A plural names several, and any other noun one, unless it says how many.
+  const least = q.kind === 'found' && (q.quant || q.count) ? 0 : isPlural(q) ? 2 : 1;
+  if (got.length >= least) return got;
+  const what = q.kind === 'found' ? foundName(q) : 'nothing';
+  throw new PbError(
+    'E_NOT_FOUND',
+    got.length ? `several of ${what} are named, and ${got.length} was found` : `no ${what} was found`,
+    {
+      possibleCause: got.length
+        ? `this may be because only one is there ("every ${what}" and "any ${what}" take one too)`
+        : 'this may be because the text it is looked for in holds none, or holds it written another way',
+    },
+  );
 }
 
 /** Nothing a phrase names is there. */

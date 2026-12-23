@@ -63,20 +63,44 @@ test('what lies over an input and is none of it covers it, and so does a sheet o
   assert.deepEqual(told(`${words(seen)}${input('a')}${link}</label>`), ['reachable', 'a', 'in']);
 });
 
+/** Where on a row of these cells, 200 wide, a press goes; nothing for its middle. */
+const onRow = (cells: string) => {
+  const snap = new Snapshot({
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 400, height: 200 },
+    html: `<body data-pb-box="0,0,400,200"><table data-pb-box="0,0,400,20"><tr data-pb-id="r" data-pb-box="40,2,200,20">${cells}</tr></table></body>`,
+  } as SnapshotFile);
+  return pressOn(snap, snap.node('r')).spot;
+};
+
 test('a row whose middle falls between two of its cells is pressed on the one nearest to it', () => {
-  const row = (cells: string) =>
-    new Snapshot({
-      v: 1,
-      kind: 'browser',
-      viewport: { width: 400, height: 200 },
-      html: `<body data-pb-box="0,0,400,200"><table data-pb-box="0,0,400,20"><tr data-pb-id="r" data-pb-box="40,2,200,20">${cells}</tr></table></body>`,
-    } as SnapshotFile);
-  const on = (cells: string) => {
-    const snap = row(cells);
-    return pressOn(snap, snap.node('r')).spot;
-  };
   const apart = '<td data-pb-box="40,2,20,20">A</td><td data-pb-box="160,2,80,20">Milk</td>';
-  assert.deepEqual(on(apart), { x: 160, y: 10 });
+  assert.deepEqual(onRow(apart), { x: 160, y: 10 });
   // Where a cell stands there, a press goes to the middle, as on anything else.
-  assert.equal(on('<td data-pb-box="40,2,20,20">A</td><td data-pb-box="100,2,140,20">Milk</td>'), undefined);
+  assert.equal(onRow('<td data-pb-box="40,2,20,20">A</td><td data-pb-box="100,2,140,20">Milk</td>'), undefined);
+});
+
+test('a row is pressed where nothing that stands in it takes the press', () => {
+  const cell = (at: string, inside: string, more = '') => `<td data-pb-box="${at}" ${more}>${inside}</td>`;
+  const go = (at: string, tag = 'button') => `<${tag} data-pb-box="${at}">Delete</${tag}>`;
+  // Two cells as near as each other, a button in the middle of the first.
+  const halves = (first: string, more = '') =>
+    onRow(cell('40,2,99,20', first, more) + cell('141,2,99,20', 'Ada'));
+  assert.deepEqual(halves('A-1'), { x: 49.5, y: 10 });
+  assert.deepEqual(halves(go('70,4,39,16')), { x: 150.5, y: 10 });
+  assert.deepEqual(halves('A-1', 'data-pb-click="1"'), { x: 150.5, y: 10 }, 'the cell takes the click itself');
+  assert.deepEqual(halves(go('42,4,20,16')), { x: 49.5, y: 10 }, 'the button is beside the middle of the cell');
+  // The middle of the row on a button in the cell there.
+  const thirds = (...inside: string[]) =>
+    onRow(inside.map((x, i) => cell(`${40 + i * 67},2,66,20`, x)).join(''));
+  assert.deepEqual(thirds('Ada', go('120,4,40,16'), 'Rome'), { x: 33, y: 10 });
+  assert.equal(thirds('Ada', go('108,4,20,16'), 'Rome'), undefined);
+  // A press on something in each: it goes where it would.
+  const all = [go('42,2,62,20', 'a href="#"'), go('109,2,62,20'), go('176,2,62,20')];
+  assert.equal(thirds(...all), undefined);
+  // A checkbox the page draws itself takes the press on what is drawn for it.
+  const drawn =
+    '<label data-pb-box="70,4,39,16"><input type="checkbox" data-pb-box="70,4,0,0" data-pb-hidden="opacity"><i data-pb-box="80,4,16,16"></i></label>';
+  assert.deepEqual(halves(drawn), { x: 150.5, y: 10 });
 });

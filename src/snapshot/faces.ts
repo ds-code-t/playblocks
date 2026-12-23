@@ -4,7 +4,7 @@
 // the control is as visible as its drawing is. One for which nothing is drawn stays hidden, and one that
 // something else lies over stays covered.
 import { ATTR, type SNode } from './model.ts';
-import type { Known } from './roles.ts';
+import { INTERACTIVE, type Known } from './roles.ts';
 
 /** The kinds of input a page draws itself. */
 const DRAWN_ANEW = /^(checkbox|radio|range)$/;
@@ -33,19 +33,38 @@ export function pressOn(snap: Pick<Tree, 'byRef' | 'byEl'>, n: SNode): { ref: st
   return { ref: n.press, spot: n.pressAt ?? snap.byRef.get(n.press)?.spot };
 }
 
-/** The browser gives a row of a table no pointer between its cells: where its middle is there, the cell nearest to it. */
-function onCell(snap: Pick<Tree, 'byEl'>, n: SNode): SNode['spot'] {
+/**
+ * Where a row of a table is pressed, when not in its middle: the browser gives it no pointer between its
+ * cells, and what stands in one (a button, a link, a field) takes the press for itself. It is the middle of
+ * the cell nearest to the row's own, of those where nothing takes it; where something does in each, a press
+ * goes where it would.
+ */
+function onCell(snap: Pick<Tree, 'byRef' | 'byEl'>, n: SNode): SNode['spot'] {
   if (n.el.localName !== 'tr' || !n.box) return undefined;
   const row = n.box;
-  const middle = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
   const at = middle(row);
   const cells = [...n.el.children].map((e) => snap.byEl.get(e)).filter(shown);
-  const over = (b: Box) => at.x >= b.x && at.x <= b.x + b.w && at.y >= b.y && at.y <= b.y + b.h;
-  if (cells.some((c) => over(c.box))) return undefined;
-  const far = (b: Box) => Math.hypot(middle(b).x - at.x, middle(b).y - at.y);
-  const [near] = cells.map((c) => c.box).sort((a, b) => far(a) - far(b));
-  return near && { x: middle(near).x - row.x, y: middle(near).y - row.y };
+  const taking = [...n.el.querySelectorAll('*')].flatMap((e) => {
+    const s = snap.byEl.get(e);
+    if (!s || !(INTERACTIVE.has(s.role) || e.hasAttribute(ATTR.click))) return [];
+    const on = s.press ? snap.byRef.get(s.press) : s;
+    return shown(on) ? [on.box] : [];
+  });
+  const free = (p: Point): boolean => !taking.some((b) => covers(b, p));
+  const onOne = cells.some((c) => covers(c.box, at));
+  if (onOne && free(at)) return undefined;
+  const far = (p: Point): number => Math.hypot(p.x - at.x, p.y - at.y);
+  const middles = cells.map((c) => middle(c.box)).sort((a, b) => far(a) - far(b));
+  const near = middles.find(free) ?? (onOne ? undefined : middles[0]);
+  return near && { x: near.x - row.x, y: near.y - row.y };
 }
+interface Point {
+  x: number;
+  y: number;
+}
+const middle = (b: Box): Point => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+const covers = (b: Box, p: Point): boolean =>
+  p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 type Box = NonNullable<SNode['box']>;
 
 interface Tree {
