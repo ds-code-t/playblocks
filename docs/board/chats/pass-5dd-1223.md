@@ -1,9 +1,9 @@
 # Chat "pass-5dd-1223"
 
-status: active
+status: ended
 purpose: Take step 5dd of docs/plan.md: the second pass of step 5ck (a secret in the picture of a page that moves by itself), to completion
 started: 2026-12-23T12:19:53Z
-last seen: 2026-12-23T13:58:33Z
+last seen: 2026-12-23T13:58:35Z
 inbox mark: 2026-12-23T13:50:15Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-23T13:50:15Z
 - 2026-12-23T13:29:15Z The page is being written; the last put-backs and the main cases on the newest main are running
 - 2026-12-23T13:51:07Z The page is done; the whole check runs before the push
 - 2026-12-23T13:58:33Z released step-5dd: The second pass of 5ck is on main: docs/review/2026-12-23-5ck-second-pass.md
+- 2026-12-23T13:58:35Z ended: Second pass of step 5ck done: guards and put-backs hold; six findings, all older, five of them step 5de's
