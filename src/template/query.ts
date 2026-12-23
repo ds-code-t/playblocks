@@ -32,8 +32,6 @@ type Jsonata = (src: string) => {
 let jsonata: Jsonata | undefined;
 const lib = (): Jsonata => (jsonata ??= createRequire(import.meta.filename)('jsonata') as Jsonata);
 
-const compiled = new Map<string, ReturnType<Jsonata>>();
-
 /** A function usable inside {{ }} as $name(...). */
 interface QueryFunction {
   fn: (...args: unknown[]) => unknown;
@@ -44,33 +42,40 @@ interface QueryFunction {
 }
 
 const functions = new Map<string, QueryFunction>();
-/** What the project's own functions stand over: PlayBlocks' of the same name, or nothing. */
-let under = new Map<string, QueryFunction | undefined>();
+
+/** Functions of a project's own by name, each as a template calls it. */
+type OwnFunctions = Readonly<Record<string, QueryFunction['fn']>>;
+const NONE: OwnFunctions = {};
+let ofProject = (): OwnFunctions => NONE;
+/** Who says which functions the project defines where a template is read (the step runner, by its profiles); one is over PlayBlocks' of its name. */
+export function useProjectFunctions(f: typeof ofProject): void {
+  ofProject = f;
+}
+
+type Compiled = Map<string, ReturnType<Jsonata>>;
+/** The expressions compiled, apart for each set of functions they may call. */
+let compiledWith = new WeakMap<OwnFunctions, Compiled>();
 
 /** Make a function available inside templates as $name(...). */
 export function registerQueryFunction(name: string, f: QueryFunction): void {
   if (!/^[A-Za-z_]\w*$/.test(name)) throw new PbError('E_INPUT', `bad function name "${name}"`);
   functions.set(name, f);
-  compiled.clear();
-}
-
-/** The functions the project defines, in place of the ones before: a name of PlayBlocks' own is given back when it goes. */
-export function setProjectFunctions(of: Record<string, QueryFunction['fn']>): void {
-  for (const [name, was] of under)
-    if (was) functions.set(name, was);
-    else functions.delete(name);
-  under = new Map(Object.keys(of).map((name) => [name, functions.get(name)]));
-  for (const [name, fn] of Object.entries(of)) functions.set(name, { fn, takes: 'thing' });
-  compiled.clear();
+  compiledWith = new WeakMap();
 }
 
 export function queryFunctionNames(): string[] {
   // Those PlayBlocks writes into an expression itself are nobody's to call.
-  return [...functions.keys()].filter((n) => !n.startsWith('__pb'));
+  return [...new Set([...functions.keys(), ...Object.keys(ofProject())])].filter(
+    (n) => !n.startsWith('__pb'),
+  );
 }
 
 /** Compile an expression (cached). Bad syntax is always an error with JSONata's message. */
 export function compileQuery(src: string): ReturnType<Jsonata> {
+  // One that calls no function is the same whatever the project defines.
+  const own = /\$[A-Za-z_]/.test(src) ? ofProject() : NONE;
+  let compiled = compiledWith.get(own);
+  if (!compiled) compiledWith.set(own, (compiled = new Map()));
   const have = compiled.get(src);
   if (have) {
     // Used again: it goes to the back of the line, so the cap below drops the ones not used lately.
@@ -88,12 +93,14 @@ export function compileQuery(src: string): ReturnType<Jsonata> {
         x.position !== undefined ? `near character ${x.position}` : 'check the brackets and quotes',
     });
   }
+  const called = new Map(functions);
+  for (const [name, fn] of Object.entries(own)) called.set(name, { fn, takes: 'thing' });
   const types = withTypes(
     e.ast(),
-    (name) => (functions.has(name) ? (functions.get(name)!.takes ?? 'kept') : undefined),
+    (name) => (called.has(name) ? (called.get(name)!.takes ?? 'kept') : undefined),
     (piece) => lib()(piece).ast(),
   );
-  for (const [name, f] of functions) e.registerFunction(name, f.fn, f.sig);
+  for (const [name, f] of called) e.registerFunction(name, f.fn, f.sig);
   for (const name of types)
     e.registerFunction(name, (v: unknown, ...more: unknown[]) => byTypeName(name, v, more), ANY);
   compiled.set(src, e);
@@ -138,12 +145,12 @@ for (const type of ['number', 'boolean'])
   functions.set(type, { fn: (v: unknown) => readAsType(v, type), sig: ANY, takes: 'typed' });
 functions.set('as', { fn: (v: unknown, type: unknown) => readAsType(v, String(type)), takes: 'typed' });
 
-/** How many compiled expressions are kept. */
+/** How many compiled expressions are kept, for each set of functions they may call. */
 export const COMPILED_MAX = 500;
 
-/** How many compiled expressions are held now (for tests and health). */
+/** How many compiled expressions that call no function of a project's are held now (for tests and health). */
 export function compiledCount(): number {
-  return compiled.size;
+  return compiledWith.get(NONE)?.size ?? 0;
 }
 
 /** Whether a place or a filter stands right after a name. */

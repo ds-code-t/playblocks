@@ -65,6 +65,13 @@ export {
 } from './definitions.ts';
 export { OP_GROUPS } from './groups.ts';
 export { GUIDE_LAYERS, type GuideLayer } from './layers.ts';
+export {
+  definitionsInForce,
+  ofProfiles,
+  onProfileRead,
+  type ProfileDefinition,
+  putDefinitions,
+} from './inforce.ts';
 export { LastUsed } from './lastused.ts';
 export { defaultOf, importFile, later, lazyModule } from './lazy.ts';
 export {

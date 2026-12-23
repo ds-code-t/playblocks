@@ -25,6 +25,7 @@ import {
   contentWords,
   inInk,
   isSecretField,
+  type SecretFieldDef,
   secretFields,
   strengthOf,
   WHOLE_ATTRIBUTE,
@@ -133,13 +134,13 @@ const SEND = '__pbFeedSend';
 const ASK = `pb-${randomBytes(8).toString('hex')}`;
 const ANSWER = `pb-${randomBytes(8).toString('hex')}`;
 
-const sourceOf = (parts: FeedParts): string => {
+const sourceOf = (parts: FeedParts, fields: readonly SecretFieldDef[]): string => {
   const cfg: ObserverConfig = {
     name: NAME,
     send: SEND,
     ask: ASK,
     answer: ANSWER,
-    secretFields: secretFields(),
+    secretFields: fields,
     stood: {
       dropped: DROPPED_ATTRIBUTE.source,
       whole: WHOLE_ATTRIBUTE.source,
@@ -214,6 +215,10 @@ class PageFeed implements ChangeFeed {
   readonly #turns = new Map<string, Turn[]>();
   /** How many of them the page may still answer. */
   #unanswered = 0;
+  /** What the observers go by to tell a field that holds a secret, and the definitions that brought it. */
+  #fields: readonly SecretFieldDef[] = [];
+  readonly #heard = new WeakSet<readonly SecretFieldDef[]>();
+  #heeded: Promise<void> = Promise.resolve();
 
   constructor(page: Page) {
     this.#page = page;
@@ -257,7 +262,25 @@ class PageFeed implements ChangeFeed {
   }
 
   stamp(): Promise<FeedStamp | undefined> {
-    return own('watch', () => this.#stamp());
+    return own('watch', async () => {
+      await this.#heed();
+      return this.#stamp();
+    });
+  }
+
+  /**
+   * A field that the profile of who asks here calls secret is one in all the page tells, from now on:
+   * blocks of two profiles may be on one page at once, and what either keeps secret is told by neither.
+   */
+  #heed(): Promise<void> {
+    const defs = secretFields();
+    if (this.#heard.has(defs)) return this.#heeded;
+    this.#heard.add(defs);
+    const had = new Set(this.#fields.map((d) => JSON.stringify(d)));
+    const more = defs.filter((d) => !had.has(JSON.stringify(d)));
+    this.#fields = [...this.#fields, ...more];
+    if (more.length && this.#world) this.#heeded = this.#inTurn(() => this.#install()).catch(() => undefined);
+    return this.#heeded;
   }
 
   async #stamp(): Promise<FeedStamp | undefined> {
@@ -305,16 +328,27 @@ class PageFeed implements ChangeFeed {
   }
 
   keep(part: keyof FeedParts): Promise<void> {
-    // One at a time: two parts kept at once install one observer.
-    const run = own('watch', () => this.#queue.then(() => this.#keep(part)));
+    return own('watch', async () => {
+      await this.#heed();
+      await this.#inTurn(async () => {
+        if (this.#parts[part]) return;
+        this.#parts[part] = true;
+        await this.#install();
+      });
+    });
+  }
+
+  /** One at a time: two parts kept at once install one observer. */
+  #inTurn(fn: () => Promise<void>): Promise<void> {
+    const run = this.#queue.then(fn);
     this.#queue = run.catch(() => undefined);
     return run;
   }
 
-  async #keep(part: keyof FeedParts): Promise<void> {
-    if (this.#parts[part] || this.#page.isClosed()) return;
-    this.#parts[part] = true;
-    const source = sourceOf(this.#parts);
+  /** The observer in every document, now and to come, as what is kept and what is secret say it. */
+  async #install(): Promise<void> {
+    if (this.#page.isClosed()) return;
+    const source = sourceOf(this.#parts, this.#fields);
     if (this.#world instanceof IsolatedWorld) return this.#world.replace(source);
     const page = this.#page;
     const onCall = (payload: string, from: Doc) => this.#row(payload, from);
@@ -343,6 +377,7 @@ class PageFeed implements ChangeFeed {
   /** Each document with an observer, the page's own first, once every frame that came has one. */
   async #docs(): Promise<Doc[]> {
     if (this.#page.isClosed()) return [];
+    await this.#heed();
     await this.#queue;
     const world = this.#world;
     if (world === 'page') return this.#page.frames();

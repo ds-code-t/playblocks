@@ -1,7 +1,8 @@
 // One rule for secret fields, used by the capture, the watch stream and the recorder.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isSecretField, SECRET_FIELD_DEFAULTS, secretFields, setProfileSecretFields } from './secret.ts';
+import { putDefinitions } from '../registry/index.ts';
+import { isSecretField, SECRET_FIELD_DEFAULTS, secretFields } from './secret.ts';
 
 type Field = Parameters<typeof isSecretField>[0];
 const isSecret = (el: Field) => isSecretField(el, SECRET_FIELD_DEFAULTS);
@@ -153,18 +154,18 @@ test('the definitions in force: the built-ins, less those switched off, and thos
   assert.deepEqual([pw, card, pin, plain].map(is), [true, true, true, false]);
   try {
     // One switched off: its fields are ordinary ones.
-    setProfileSecretFields([['named secret', undefined]]);
+    putDefinitions([{ kind: 'secret field', key: 'named secret' }]);
     assert.deepEqual([pw, card, pin, plain].map(is), [true, true, false, false]);
     // Added: a project's own words and attributes.
-    setProfileSecretFields([
-      ['policy', { words: ['policy ref'] }],
-      ['marked', { attribute: { 'data-sensitive': '^yes$' } }],
+    putDefinitions([
+      { kind: 'secret field', key: 'policy', parts: { words: ['policy ref'] } },
+      { kind: 'secret field', key: 'marked', parts: { attribute: { 'data-sensitive': '^yes$' } } },
     ]);
     assert.equal(is({ name: 'policyRef' }), true);
     assert.equal(is({ 'data-sensitive': 'yes' }), true);
     assert.equal(is({ 'data-sensitive': 'no' }), false);
   } finally {
-    setProfileSecretFields([]);
+    putDefinitions([]);
   }
   assert.equal(is({ name: 'policyRef' }), false);
 });

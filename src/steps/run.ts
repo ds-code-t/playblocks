@@ -51,7 +51,6 @@ import {
   variantFind,
   variantName,
   categoryWord,
-  setActiveBranch,
   treeList,
   treeValue,
 } from '../element-types/index.ts';
@@ -114,6 +113,7 @@ import {
   ready,
   retake,
 } from './pagefind.ts';
+import { phraseAt } from './branch.ts';
 import { ensureProfile, profileDefinitions, profileHere, warnIfDistrusted } from './profiles.ts';
 import {
   currentSettings,
@@ -2077,22 +2077,6 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
 }
 
 /**
- * The built-in profile tree's branch for where a phrase runs: a desktop app reads
- * global, desktop and this system's profile; a page global, browser and its browser's.
- */
-function treePlaceOf(ctx: RunCtx): void {
-  try {
-    if (appInFocus(ctx)) setActiveBranch({ kind: 'desktop', os: process.platform });
-    else if (ctx.page) {
-      const name = ctx.page.context?.().browser?.()?.browserType?.().name?.();
-      setActiveBranch({ kind: 'browser', ...(name ? { browser: name } : {}) });
-    }
-  } catch {
-    // a page without a browser object (a stand-in): the branch stays
-  }
-}
-
-/**
  * The level in force for a phrase here (level.steps) and the level it needs: its driver's
  * from outside in a desktop app, else its way in a browser page (src/steps/levels.ts).
  */
@@ -2156,7 +2140,7 @@ async function runPhraseCounted(
     const c = await counting?.finish().catch(() => undefined);
     return c ? { counters: c } : {};
   };
-  treePlaceOf(ctx);
+  phraseAt(data.scope, ctx.ti, { app: !!appInFocus(ctx), page: ctx.page });
   noteCoreOverrides();
   openedNow = [];
   watchLoads(ctx.page);

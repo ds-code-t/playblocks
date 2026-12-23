@@ -3,6 +3,8 @@
 // writes [redacted], the recorder writes {{secret:value}}, and what a step types into one is a secret
 // before its first letter is sent. A script in the page cannot import: it is handed the rule's own text
 // and the definitions in force.
+import { ofProfiles, type ProfileDefinition } from '../registry/index.ts';
+
 interface FieldLike {
   nodeType?: number;
   id?: string;
@@ -55,32 +57,23 @@ export const SECRET_FIELD_DEFAULTS: SecretFieldDef[] = [
   },
 ];
 
-const own: SecretFieldDef[] = [];
-/** Names of built-in definitions the profiles switch off. */
-const off = new Set<string>();
-
-/** Put the profiles' secret fields in force by name, replacing the set before; one with no parts is switched off. */
-export function setProfileSecretFields(
-  defs: Iterable<[name: string, parts: SecretFieldDef | undefined]>,
-): void {
-  own.length = 0;
-  off.clear();
-  for (const [name, parts] of defs)
-    if (parts) own.push(parts);
-    else off.add(name);
-}
-
-/** The definitions in force: PlayBlocks' own but for those switched off, and those the profiles add. */
-export const secretFields = (): SecretFieldDef[] => [
-  ...SECRET_FIELD_DEFAULTS.filter((d) => !off.has(d.usual!)),
-  ...own,
-];
+/** The definitions in force: PlayBlocks' own but for those a profile switches off, and those the profiles add. */
+export const secretFields = ofProfiles(
+  'secret field',
+  (defs: readonly ProfileDefinition<SecretFieldDef>[]): readonly SecretFieldDef[] => {
+    const off = new Set(defs.flatMap((d) => (d.parts ? [] : [d.key])));
+    return [
+      ...SECRET_FIELD_DEFAULTS.filter((d) => !off.has(d.usual!)),
+      ...defs.flatMap((d) => (d.parts ? [d.parts] : [])),
+    ];
+  },
+);
 
 /**
  * Whether a field holds a secret by these definitions. Self-contained (no outer names), so a script in
  * the page can carry its text.
  */
-export const isSecretField = (el: FieldLike | null | undefined, defs: SecretFieldDef[]): boolean => {
+export const isSecretField = (el: FieldLike | null | undefined, defs: readonly SecretFieldDef[]): boolean => {
   if (!el || el.nodeType !== 1) return false;
   const attr = (n: string) => (el.getAttribute(n) || '').toLowerCase();
   const ac = attr('autocomplete');

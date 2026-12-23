@@ -11,6 +11,8 @@
 // `utility:threedots_vertical` all clean to words; see `cleanName`). A name matches when its
 // cleaned words equal one of these, with the library prefix dropped.
 
+import { ofProfiles, type ProfileDefinition } from '../registry/index.ts';
+
 interface IconMeaning {
   /** Characters drawn as the icon. */
   glyphs: string[];
@@ -367,31 +369,29 @@ const ICON_PREFIXES = [
   'mat',
 ];
 
-/** The icon meanings the profiles in force give, each with the names it goes by there. */
-const profileIconNames = new Map<string, string[]>();
-
 /**
- * Put the profiles' icon meanings in force, replacing the set before: the names each goes by in place
- * of the ones PlayBlocks ships (a definition that starts from those holds them too); a meaning with no
- * names is switched off.
+ * The icon meanings the profiles in force give, each with the names it goes by there in place of the ones
+ * PlayBlocks ships (a definition that starts from those holds them too); one switched off goes by none.
  */
-export function setProfileIconNames(own: Iterable<[meaning: string, names: string[] | undefined]>): void {
-  profileIconNames.clear();
-  for (const [m, names] of own)
-    profileIconNames.set(
-      m,
-      (names ?? []).map((n) =>
-        n
-          .toLowerCase()
-          .replace(/[-_./:]+/g, ' ')
-          .trim(),
-      ),
-    );
-}
+const namesInProfiles = ofProfiles(
+  'icon',
+  (defs: readonly ProfileDefinition<{ names?: string[] }>[]) =>
+    new Map(
+      defs.map(({ key, parts }) => [
+        key,
+        (parts?.names ?? []).map((n) =>
+          n
+            .toLowerCase()
+            .replace(/[-_./:]+/g, ' ')
+            .trim(),
+        ),
+      ]),
+    ),
+);
 
 /** The names an icon of a meaning goes by, in the profiles in force. */
 export const iconNamesOf = (meaning: string): string[] =>
-  profileIconNames.get(meaning) ?? ICON_MEANINGS[meaning]?.names ?? [];
+  namesInProfiles().get(meaning) ?? ICON_MEANINGS[meaning]?.names ?? [];
 
 /** A cleaned name without the words that name an icon library (`fa trash alt` is `trash alt`). */
 export const withoutLibrary = (cleaned: string): string =>
@@ -405,7 +405,7 @@ export function meaningsOfName(cleaned: string): string[] {
   const name = withoutLibrary(cleaned);
   if (!name) return [];
   const out: string[] = [];
-  for (const m of new Set([...Object.keys(ICON_MEANINGS), ...profileIconNames.keys()]))
+  for (const m of new Set([...Object.keys(ICON_MEANINGS), ...namesInProfiles().keys()]))
     if (iconNamesOf(m).includes(name)) out.push(m);
   return out;
 }

@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  type Backend,
-  explainText,
-  formatQuery,
-  parseQuery,
-  setNamedSelectors,
-  select,
-  selectOne,
-  tokenize,
-} from './index.ts';
+import { type Backend, explainText, formatQuery, parseQuery, select, selectOne, tokenize } from './index.ts';
+import { putDefinitions } from '../registry/index.ts';
+
+/** Put these named selectors in force, each a query. */
+const named = (of: Record<string, string>) =>
+  putDefinitions(
+    Object.entries(of).map(([key, query]) => ({ kind: 'named selector', key, parts: { query } })),
+  );
 
 // A tiny in-memory backend: nodes are numbers 1..12, "inside" is by tens of a parent map.
 const parent: Record<number, number | undefined> = {
@@ -135,16 +133,12 @@ test('explain: grouping, stages and the OR NOT warning', () => {
 });
 
 test('named selectors expand, catch cycles and unknown names', () => {
-  setNamedSelectors({
-    AB: { query: 'a AND b' },
-    Loop1: { query: '@Loop2' },
-    Loop2: { query: '@Loop1' },
-  });
+  named({ AB: 'a AND b', Loop1: '@Loop2', Loop2: '@Loop1' });
   assert.deepEqual(q('@AB AND even'), [4]);
   assert.throws(() => q('@Loop1'), /cycle/);
   assert.throws(() => q('@Nope'), /unknown named selector/);
   // Those of another profile take the place of all of them.
-  setNamedSelectors({});
+  named({});
   assert.throws(() => q('@AB'), /unknown named selector/);
 });
 
@@ -176,8 +170,8 @@ test('a named selector as a small flow: worked out each time it is used, never c
   selector('flow.empty', () => '');
   assert.equal(namedSelectors()['flow.empty'], '', 'listed, without a query');
   // A definition of the name is over it, and gives it back when it goes.
-  setNamedSelectors({ 'flow.pick': { query: 'role=checkbox' } });
+  named({ 'flow.pick': 'role=checkbox' });
   assert.equal(namedSelectors()['flow.pick'], 'role=checkbox');
-  setNamedSelectors({});
+  named({});
   assert.match(namedSelectors()['flow.pick'], /role=(button|link)/);
 });

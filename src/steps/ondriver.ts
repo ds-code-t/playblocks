@@ -105,7 +105,7 @@ import {
   namesHere,
   savedOver,
 } from './named.ts';
-import { needDefinitions, profileHere, warnIfDistrusted } from './profiles.ts';
+import { needDefinitions, warnIfDistrusted } from './profiles.ts';
 import { maskLine, maskUnread } from './readas.ts';
 import { outsideOf } from './outside.ts';
 import { copyOf } from './seen.ts';
@@ -161,7 +161,6 @@ export type TestKit = Omit<DoKit, 'surface' | 'mode' | 'timeout' | 'copies' | 'l
 export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): DriverHost {
   const read = async () => {
     const read = await driver.snapshot();
-    profileHere();
     h.last = new Snapshot(withThresholds(applyOverrides(read)));
     windowHolds(appOf(h), h.last);
     return h.last;

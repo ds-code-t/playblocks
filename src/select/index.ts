@@ -11,7 +11,6 @@ export {
   SELECTOR_NAME,
   select,
   selectOne,
-  setNamedSelectors,
 } from './eval.ts';
 export { drawMarks, MARK_TINTS } from './marks.ts';
 export { looksLikeQuery, OPERANDS, operandKind } from './operands.ts';

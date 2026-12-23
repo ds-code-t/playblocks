@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
 import { read } from '../backbone/index.ts';
 import { data, defineValue, NamedElement, undefineValue, withScope } from '../data/index.ts';
-import { resolve, resolveAsync, setProjectFunctions } from '../template/index.ts';
+import { putDefinitions } from '../registry/index.ts';
+import { resolve, resolveAsync } from '../template/index.ts';
 import { stepEngine } from './core.ts';
-import { type FunctionSays, functionsOf } from './functions.ts';
+import type { FunctionSays } from './functions.ts';
 import './index.ts';
 
 const stops = (template: string, why: RegExp) => assert.throws(() => resolve(template), why);
@@ -15,24 +16,22 @@ function functions(
   t: TestContext,
   of: Record<string, FunctionSays & { run: (given: any) => unknown }>,
 ): void {
-  setProjectFunctions(
-    functionsOf(
-      Object.entries(of).map(([key, parts]) => {
-        const said = { ...parts } as Record<string, unknown>;
-        const own = {
-          kind: 'template function',
-          key,
-          parts: said,
-          parked: [],
-          outside: [],
-          file: key,
-          path: key,
-        };
-        return { kind: 'template function', key, profile: 'default', parts: said, own };
-      }),
-    ),
+  putDefinitions(
+    Object.entries(of).map(([key, parts]) => {
+      const said = { ...parts } as Record<string, unknown>;
+      const own = {
+        kind: 'template function',
+        key,
+        parts: said,
+        parked: [],
+        outside: [],
+        file: key,
+        path: key,
+      };
+      return { kind: 'template function', key, profile: 'default', parts: said, own };
+    }),
   );
-  t.after(() => setProjectFunctions(functionsOf([])));
+  t.after(() => putDefinitions([]));
 }
 
 test('an input is read as its kind; a value that is none names the input and the function', (t) => {
@@ -109,12 +108,13 @@ test('what a function gives is read as its kind, a promise too', async (t) => {
   stops('{{$pbWrong()}}', /\$pbWrong gives/);
 });
 
-test("a function over one of PlayBlocks' own takes its place, and gives it back when it goes", () => {
+test("a function over one of PlayBlocks' own takes its place, and gives it back when it goes", (t) => {
   const before = resolve('{{$uppercase("a")}}');
   assert.equal(resolve('{{$firstNonBlank("", "b")}}'), 'b');
-  setProjectFunctions({ firstNonBlank: () => 'mine' });
+  const inputs = { a: { kind: 'data' }, b: { kind: 'data' } };
+  functions(t, { firstNonBlank: { inputs, run: () => 'mine' } });
   assert.equal(resolve('{{$firstNonBlank("", "b")}}'), 'mine');
-  setProjectFunctions({});
+  putDefinitions([]);
   assert.equal(resolve('{{$firstNonBlank("", "b")}}'), 'b');
   assert.equal(resolve('{{$uppercase("a")}}'), before);
 });

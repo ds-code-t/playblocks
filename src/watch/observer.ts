@@ -82,8 +82,8 @@ export interface ObserverConfig {
   /** The event another world asks the counts with, and the event that answers. */
   ask: string;
   answer: string;
-  /** The definitions of which fields hold a secret, as they are in force when it starts. */
-  secretFields: SecretFieldDef[];
+  /** The definitions of which fields hold a secret: those of everyone who asked something of the page. */
+  secretFields: readonly SecretFieldDef[];
   /** What the markup of how the page stood is written by. */
   stood: StoodRules;
   parts: FeedParts;
@@ -91,7 +91,7 @@ export interface ObserverConfig {
 
 /** What the observer answers to, in its world. */
 export interface ObserverApi {
-  use(parts: FeedParts): void;
+  use(parts: FeedParts, secretFields: readonly SecretFieldDef[]): void;
   /**
    * Counts, scroll, window size and the document's start, as one text; where a style moves something by
    * itself, what (`Turning`), as JSON on a line below.
@@ -120,11 +120,10 @@ export interface ObserverApi {
   typed(): void;
   answered(): void;
   /**
-   * Whether the field that has the focus in this document holds a secret, by the definitions in force
-   * now; undefined where no field that takes text has it, or it is where nothing here sees (a closed
+   * Whether the field that has the focus in this document holds a secret, by the definitions of who asks; undefined where no field that takes text has it, or it is where nothing here sees (a closed
    * shadow root).
    */
-  secretFocus(fields: SecretFieldDef[]): boolean | undefined;
+  secretFocus(fields: readonly SecretFieldDef[]): boolean | undefined;
   /** The ring of slow frames, layout shifts and slow interactions, as JSON. */
   perf(): string;
 }
@@ -136,7 +135,7 @@ export interface ObserverApi {
  */
 export function feedObserver(
   cfg: ObserverConfig,
-  isSecretField: (el: Element, fields: SecretFieldDef[]) => boolean,
+  isSecretField: (el: Element, fields: readonly SecretFieldDef[]) => boolean,
   begins: (text: string, typed: string, from: number, own?: number) => boolean,
   repeated: (text: string, secret: string, seen: Map<string, number>) => boolean,
   cutShort: (text: string, n: number, longest?: number) => string,
@@ -152,11 +151,11 @@ export function feedObserver(
   const g = globalThis as unknown as Record<string, unknown>;
   const had = g[cfg.name] as ObserverApi | undefined;
   if (had) {
-    had.use(cfg.parts);
+    had.use(cfg.parts, cfg.secretFields);
     return;
   }
   const parts: FeedParts = {};
-  let { secretFields } = cfg;
+  let secretFields: readonly SecretFieldDef[] = [];
   const isSecret = (el: Element) => isSecretField(el, secretFields);
   const send = (row: object) => {
     try {
@@ -1041,7 +1040,8 @@ export function feedObserver(
   };
 
   const api: ObserverApi = {
-    use(want) {
+    use(want, fields) {
+      secretFields = fields;
       if (want.log && !parts.log) {
         parts.log = true;
         startLog();
@@ -1142,18 +1142,17 @@ export function feedObserver(
       later();
     },
     secretFocus(fields) {
-      secretFields = fields;
       // A frame that had the focus once still names what had it.
       if (window !== window.top && !document.hasFocus()) return undefined;
       let el = document.activeElement;
       while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
       if (!el || !('value' in el || (el as HTMLElement).isContentEditable)) return undefined;
-      return isSecret(el);
+      return isSecretField(el, fields);
     },
     perf() {
       return JSON.stringify(ring);
     },
   };
   Object.defineProperty(g, cfg.name, { value: api, enumerable: false });
-  api.use(cfg.parts);
+  api.use(cfg.parts, cfg.secretFields);
 }

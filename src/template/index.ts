@@ -64,7 +64,6 @@ export {
   resolveDeep,
   resolveRaw,
   resolveAsync,
-  onDefinedRead,
   settling,
   onFill,
   setResolveDepthLimit,
@@ -107,7 +106,7 @@ export {
   withoutTyped,
 } from './typed.ts';
 export { type ReadBack, readings, readThrough, spacesAsOne } from './written.ts';
-export { compileQuery, queryFunctionNames, rootNames, runQuery, setProjectFunctions } from './query.ts';
+export { compileQuery, queryFunctionNames, rootNames, runQuery, useProjectFunctions } from './query.ts';
 export {
   builtInReserved,
   defineBuiltIn,

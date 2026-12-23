@@ -5,7 +5,8 @@
 // runs it.
 import type { Inputs } from '../data/index.ts';
 import { standsFor } from '../lexicon/index.ts';
-import { PbError } from '../registry/index.ts';
+import { ofProfiles, PbError } from '../registry/index.ts';
+import { useProjectFunctions } from '../template/index.ts';
 import { liveCode } from './definitioncode.ts';
 import type { HeldDefinition } from './profilefiles.ts';
 
@@ -43,16 +44,16 @@ export function onCall(read: AsKind): void {
   asKind = read;
 }
 
-/** The functions the profiles in force define, by name, each with what it says of itself. */
-let inForce = new Map<string, FunctionSays>();
-export const projectFunctions = (): ReadonlyMap<string, FunctionSays> => inForce;
-
-/** Put the functions of the profiles in force in place of the ones before: each as a template calls it. */
-export function functionsOf(held: HeldDefinition[]): Record<string, (...args: unknown[]) => unknown> {
-  const on = held.flatMap((h) => (h.parts ? [{ h, says: h.parts as FunctionSays }] : []));
-  inForce = new Map(on.map(({ h, says }) => [h.key, says]));
-  return Object.fromEntries(on.map(({ h, says }) => [h.key, callOf(h, says)]));
-}
+/** The functions the profiles in force define, by name: what each says of itself, and how a template calls it. */
+const inForce = ofProfiles('template function', (defs: readonly HeldDefinition[]) => {
+  const on = defs.flatMap((h) => (h.parts ? [{ h, says: h.parts as FunctionSays }] : []));
+  return {
+    says: new Map(on.map(({ h, says }) => [h.key, says])),
+    called: Object.fromEntries(on.map(({ h, says }) => [h.key, callOf(h, says)])),
+  };
+});
+export const projectFunctions = (): ReadonlyMap<string, FunctionSays> => inForce().says;
+useProjectFunctions(() => inForce().called);
 
 function callOf(h: HeldDefinition, { inputs = {}, gives }: FunctionSays): (...args: unknown[]) => unknown {
   const run = liveCode(h, 'run') as (given: Record<string, unknown>) => unknown;

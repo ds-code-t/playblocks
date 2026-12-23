@@ -9,6 +9,7 @@
 // unknown-type fallback switch, and types of its own. A more specific node wins; lists join along
 // the branch unless a node says `replace: true`. This is the core: plain data and lookups, no pages
 // and no files (principle 21).
+import { definitionsInForce } from '../registry/index.ts';
 import type { Category } from './categories.ts';
 
 interface TreeNode {
@@ -127,7 +128,7 @@ export function branchFor(at: RunPlace): string[] {
 let branch: string[] = ['global', 'browser'];
 const branchListeners: ((b: string[]) => void)[] = [];
 
-/** Set the branch in force (the runner, as each step starts where it runs). */
+/** Set the branch in force (the runner, for the place whose steps read something: `src/steps/branch.ts`). */
 export function setActiveBranch(at: RunPlace | string[]): string[] {
   const next = Array.isArray(at) ? at : branchFor(at);
   if (next.join('>') !== branch.join('>')) {
@@ -137,10 +138,13 @@ export function setActiveBranch(at: RunPlace | string[]): string[] {
   return branch;
 }
 
-/** The branch in force, root first. */
+/** The branch in force where this is asked, root first. */
 export function activeBranch(): string[] {
-  return [...branch];
+  definitionsInForce();
+  return branch;
 }
+/** The one set last, whoever set it: the same list while it is the same branch. */
+export const branchSet = (): string[] => branch;
 
 /** Be told when the branch changes (the type lookup's cache). */
 export function onBranchChange(fn: (b: string[]) => void): void {
@@ -149,11 +153,11 @@ export function onBranchChange(fn: (b: string[]) => void): void {
 
 /** Whether a node (a project profile's `under`, a platform profile's place) is on the branch in force. */
 export function onActiveBranch(name: string | undefined): boolean {
-  return !name || branch.includes(name.toLowerCase());
+  return !name || activeBranch().includes(name.toLowerCase());
 }
 
 /** A list along the branch: joined root first, a node with `replace` starting over. */
-export function treeList(key: 'prefixes' | 'nameAttributes', b: string[] = branch): string[] {
+export function treeList(key: 'prefixes' | 'nameAttributes', b: string[] = activeBranch()): string[] {
   let out: string[] = [];
   for (const k of b) {
     const n = tree[k];
@@ -167,7 +171,7 @@ export function treeList(key: 'prefixes' | 'nameAttributes', b: string[] = branc
 /** A single setting along the branch: the most specific node that sets it. */
 export function treeValue<K extends 'prefixPattern' | 'unknownTypes'>(
   key: K,
-  b: string[] = branch,
+  b: string[] = activeBranch(),
 ): TreeNode[K] | undefined {
   for (let i = b.length - 1; i >= 0; i--) {
     const v = tree[b[i]]?.[key];

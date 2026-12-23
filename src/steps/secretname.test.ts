@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { setProfileSecretFields } from '../driver/index.ts';
+import { putDefinitions } from '../registry/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
 import { parseSentence } from './grammar.ts';
 import { secretName, textsForSecrets, wasForSecret } from './secretname.ts';
@@ -48,9 +48,9 @@ test('the texts a line gives to such a field, or says it holds, are known from t
 });
 
 test('a definition a profile switches off is asked no more', () => {
-  setProfileSecretFields([['named secret', undefined]]);
+  putDefinitions([{ kind: 'secret field', key: 'named secret' }]);
   assert.deepEqual(textsOf('enter "4711" into the "PIN" Textbox'), []);
-  setProfileSecretFields([]);
+  putDefinitions([]);
 });
 
 test('a text whose field is not there was for a secret where a field it may have meant holds one', () => {

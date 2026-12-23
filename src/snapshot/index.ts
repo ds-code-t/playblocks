@@ -76,7 +76,7 @@ export {
   sliceOf,
   useRunSnapshots,
 } from './ops.ts';
-export { applyOverrides, type Override, overridesNow, setOverrides } from './overrides.ts';
+export { applyOverrides, type Override, overridesInForce } from './overrides.ts';
 export { type HeldRead, heldRead, holdRead } from './held.ts';
 export { resolve } from './policy.ts';
 export { independent, pickSources, sourceLevel } from './sources.ts';

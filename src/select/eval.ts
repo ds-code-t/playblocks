@@ -1,7 +1,7 @@
 // Query evaluation over node sets. The module knows nothing about pages, snapshots or desktop
 // trees: a backend supplies the nodes and runs each operand. Every part yields a node set;
 // AND keeps the overlap, OR adds, NOT removes from the current scope, >> searches inside.
-import { PbError } from '../registry/index.ts';
+import { ofProfiles, PbError, type ProfileDefinition } from '../registry/index.ts';
 import { formatQuery, type Node, parseQuery } from './parse.ts';
 
 /** Cost classes, cheapest first. Inside an AND, cheaper operands run first. */
@@ -83,18 +83,26 @@ const rank = (c: Cost) => COSTS.indexOf(c);
 /** The selectors a small flow gives (`selector`), and the threshold of the pictures in each. */
 const flows = new Map<string, () => string>();
 const flowThresholds = new Map<string, number>();
-/** The named selectors the profiles in force define; one of these is over a flow of its name. */
-let defined = new Map<string, { query: string; threshold?: number }>();
+/**
+ * The named selectors the profiles in force define, used in queries as @name (dots allowed:
+ * @checkout.saveIcon); one of these is over a flow of its name. A threshold applies to image operands
+ * inside one that do not give their own.
+ */
+const defined = ofProfiles(
+  'named selector',
+  (defs: readonly ProfileDefinition<{ query: string; threshold?: number }>[]) =>
+    new Map(defs.flatMap(({ key, parts }) => (parts ? [[key, parts] as const] : []))),
+);
 
 /** Every name a query may write after `@`. */
-const selectorNames = (): string[] => [...new Set([...flows.keys(), ...defined.keys()])];
+const selectorNames = (): string[] => [...new Set([...flows.keys(), ...defined().keys()])];
 
 /**
  * A named selector's query at this moment: a definition's, or what its small flow returns, free to
  * choose by app, browser or environment. Not cached: it runs each time it is used.
  */
 function selectorBody(name: string): string | undefined {
-  const own = defined.get(name);
+  const own = defined().get(name);
   const s = flows.get(name);
   if (own || !s) return own?.query;
   const q = s();
@@ -111,14 +119,6 @@ export const SELECTOR_NAME = /^[\w.-]+$/;
 /** The threshold an image operand uses when the query gives none. */
 export function imageThreshold(fromSelector?: number): number {
   return fromSelector ?? 0.9;
-}
-
-/**
- * The named selectors in force, used in queries as @name (dots allowed: @checkout.saveIcon), replacing
- * the ones before. A threshold applies to image operands inside one that do not give their own.
- */
-export function setNamedSelectors(of: Record<string, { query: string; threshold?: number }>): void {
-  defined = new Map(Object.entries(of));
 }
 
 export function namedSelectors(): Record<string, string> {
@@ -191,7 +191,7 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
           if (stack.includes(named[1]))
             throw new PbError('E_INPUT', `named selector cycle: @${[...stack, named[1]].join(' -> @')}`);
           stack.push(named[1]);
-          const own = defined.get(named[1]);
+          const own = defined().get(named[1]);
           const t = own ? own.threshold : flowThresholds.get(named[1]);
           if (t !== undefined) thresholds.push(t);
           out = run(parseQuery(body), scope, underOr);

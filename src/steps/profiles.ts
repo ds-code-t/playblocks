@@ -10,44 +10,35 @@
 // What a profile defines is in the other files of its folder, one definition to a file
 // (`profilefiles.ts`). The profile in force is the inherited setting `profile` (master block or any block
 // below). The order: PlayBlocks' default profile, the project's default profile (profiles/default/), a
-// loaded profile (built-in ones too), nested profiles. Putting one in force hands every definition of its
-// chain to the module that uses it; a definition that is wrong stops a run here, and a tool is given it
-// with why. An unsettled clash between includes fails the step with a message naming both definitions;
+// loaded profile (built-in ones too), nested profiles. Putting one in force puts every definition of its
+// chain where the modules that use them read them (`ofProfiles` in the registry); a definition that is
+// wrong stops a run here, and a tool is given it with why. An unsettled clash between includes fails the step with a message naming both definitions;
 // the Workbench shows it red on the profile's settings block. A copy (`profile.include --copy`) writes the
 // included folder's types into the profile, each saying where it came from (principle 20).
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
   activeBranch,
+  branchSet,
   type Category,
   clashMessage,
   includeName,
   needFound,
   onActiveBranch,
-  onTypesRead,
   PACKS,
   readInclude,
   registerCategory,
-  setProfileIconNames,
   setProfileRemoved,
+  setActiveBranch,
   setProfileTypes,
   titled,
   typeOf,
   unregisterCategory,
 } from '../element-types/index.ts';
-import {
-  type KeysBySystem,
-  type SecretFieldDef,
-  setProfileSecretFields,
-  setProfileShortcuts,
-} from '../driver/index.ts';
-import { setProfileServices } from '../calls/index.ts';
-import { setNamedSelectors } from '../select/index.ts';
-import { type Override, setOverrides } from '../snapshot/index.ts';
-import { onCommandReads, onDefinedRead, setProjectFunctions } from '../template/index.ts';
+import { onCommandReads } from '../template/index.ts';
+import { branchHere } from './branch.ts';
 import { givenGrammar, typesReadOf, valueTypesRefused, withNamedProfile } from './core.ts';
 import { writeDefinitions } from './definitionstore.ts';
-import { functionsOf } from './functions.ts';
 import { checkType } from './tags.ts';
 import {
   chainTo,
@@ -55,6 +46,7 @@ import {
   type DefinitionLayer,
   type HeldDefinition,
   heldOf,
+  innermost,
   layersOf,
   needProfile,
   PROFILE_FILE,
@@ -71,7 +63,7 @@ import {
 import { recordEvent, tagTest } from '../records/index.ts';
 import { currentScope, currentTestInfo, readBlockFile, type Scope, writeBlockFile } from '../data/index.ts';
 import { checkSettings, currentSettings, settingsStamp, splitProfile } from '../settings/index.ts';
-import { kinds, PbError } from '../registry/index.ts';
+import { kinds, onProfileRead, PbError, putDefinitions } from '../registry/index.ts';
 import { toPosix } from '../paths/index.ts';
 
 const PROFILE_INTRO =
@@ -107,7 +99,7 @@ export function profileVersionNotes(): string[] {
 /** Types the project's default profile registered (so a change can take them back). */
 let fromDefault: string[] = [];
 
-/** The definitions of the profiles in force, by kind, the innermost of each name. */
+/** The profiles put in force last, another object each time they are others. */
 let inForceNow: { cwd: string; chain: string[] } | undefined;
 
 /**
@@ -149,8 +141,16 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
   return shown;
 }
 
-/** Where in a test the profile in force was last asked for. */
-let askedAt: { scope: Scope; settings: number; inForce: typeof inForce } | undefined;
+/** Where in a test the profile in force was last asked for; the place itself is let go with its test. */
+let askedAt:
+  | {
+      scope: WeakRef<Scope>;
+      settings: number;
+      inForce: typeof inForce;
+      profiles: typeof inForceNow;
+      branch: string[];
+    }
+  | undefined;
 const inWorker = process.env.TEST_WORKER_INDEX !== undefined;
 /** A profile is being put in force, or a tool has one of its own there: what is read meanwhile takes that one. */
 let settled = 0;
@@ -158,20 +158,33 @@ let settled = 0;
 /**
  * In a test, the profile of the block this stands in, put in force before something of it is read. The
  * definitions in force are one set for the whole process, so a flow of another profile leaves its own there,
- * and a block that runs beside this one puts its own there at any wait of either. So whoever reads some asks
- * first: a type looked up, a template that names a function or a user, a definition by its kind, a phrase.
+ * and a block that runs beside this one puts its own there at any wait of either. So this is asked before any is
+ * read, by the one way there is to read them (`definitionsInForce`), and for what is worked out of them here.
  */
 export function profileHere(): void {
   if (!inWorker || settled) return;
   const scope = currentScope();
   const settings = settingsStamp();
-  if (askedAt?.scope === scope && askedAt.settings === settings && askedAt.inForce === inForce) return;
-  if (!currentTestInfo()) return;
-  putInForce(profileSetting(), process.cwd());
-  askedAt = { scope, settings, inForce };
+  if (
+    askedAt?.scope.deref() === scope &&
+    askedAt.settings === settings &&
+    askedAt.inForce === inForce &&
+    askedAt.profiles === inForceNow &&
+    askedAt.branch === branchSet()
+  )
+    return;
+  const info = currentTestInfo();
+  if (!info) return;
+  settled++;
+  try {
+    setActiveBranch(branchHere(scope, info) ?? branchSet());
+    putInForce(profileSetting(), process.cwd());
+  } finally {
+    settled--;
+  }
+  askedAt = { scope: new WeakRef(scope), settings, inForce, profiles: inForceNow, branch: branchSet() };
 }
-onDefinedRead(profileHere);
-onTypesRead(profileHere);
+onProfileRead(profileHere);
 
 /** The same with every definition that loads: those refused are kept with the profile (`inForce.refused`). */
 function putInForce(name: string | undefined, cwd: string): string | undefined {
@@ -189,23 +202,24 @@ function handInForce(name: string | undefined, cwd: string): string | undefined 
   // Whatever it defines, what a type of the project's says is known from here on.
   typesReadOf(cwd);
   if (!chain.length) {
-    if (inForce) {
+    if (inForceNow) {
       setProfileTypes([]);
       setProfileRemoved([]);
       setTrustInForce({ trust: [], distrust: [] });
       for (const t of fromDefault) unregisterCategory(t);
       fromDefault = [];
       inForceNow = undefined;
-      handOver([]);
+      putLayers(NO_LAYERS);
       inForce = undefined;
       versionNotes = [];
     }
     return undefined;
   }
-  inForceNow = { cwd, chain };
+  if (inForceNow?.cwd !== cwd || inForceNow.chain.join('\u0000') !== chain.join('\u0000'))
+    inForceNow = { cwd, chain };
   // The definitions are worked out over one another each time one changed, or its condition did.
   const layers = layersOf(cwd, chain);
-  handOver(layers);
+  putLayers(layers);
   const sig = `${cwd}|${chain.join('>')}|${profilesStamp(cwd)}|${activeBranch().join('>')}`;
   if (inForce?.sig === sig && layers === typesFor) {
     tagMismatches();
@@ -294,6 +308,15 @@ function handInForce(name: string | undefined, cwd: string): string | undefined 
   return want ? shown : undefined;
 }
 
+const NO_LAYERS: DefinitionLayer[] = [];
+const definitionsOf = new WeakMap<DefinitionLayer[], HeldDefinition[]>();
+/** Put what these layers define in force: the same list each time, so what is made of it is made once. */
+function putLayers(layers: DefinitionLayer[]): void {
+  let defs = definitionsOf.get(layers);
+  if (!defs) definitionsOf.set(layers, (defs = innermost(layers)));
+  putDefinitions(defs);
+}
+
 const toldIn = new WeakMap<object, Set<string>>();
 /** What a profile brings is told once in a test, however often blocks of others run beside or between its steps. */
 function tellOnce(msg: string): void {
@@ -368,35 +391,6 @@ function foldTypes(layers: DefinitionLayer[]): { own: TypeEntry[]; profile: Type
       (root ? own : profile).set(k, { name: h.key, def: typeOf(h.parts), from, held: h });
     }
   return { own: [...own.values()], profile: [...profile.values()], off: [...off] };
-}
-
-let handedFor: unknown;
-/** Hand the definitions in force to the modules that use them, each kind to its own. */
-function handOver(layers: DefinitionLayer[]): void {
-  if (layers === handedFor) return;
-  handedFor = layers;
-  const parts = <T>(kind: string) =>
-    profileDefinitions(kind).map((h): [string, T | undefined] => [h.key, h.parts as T | undefined]);
-  setProfileShortcuts(parts<KeysBySystem>('shortcut'));
-  setProfileIconNames(parts<{ names: string[] }>('icon').map(([m, p]) => [m, p?.names]));
-  setProfileSecretFields(parts<SecretFieldDef>('secret field'));
-  // A service's health check is its address and calls; a service defined only by its fields has none.
-  setProfileServices(
-    Object.fromEntries(
-      parts<{ address?: string; calls?: string[] }>('service').filter(([, p]) => p?.address || p?.calls),
-    ) as never,
-  );
-  setNamedSelectors(
-    Object.fromEntries(
-      parts<{ query: string; threshold?: number }>('named selector').flatMap(([n, p]) => (p ? [[n, p]] : [])),
-    ),
-  );
-  setOverrides(
-    profileDefinitions('tree correction').flatMap((h) =>
-      h.parts ? [{ ...(h.parts as Override), file: h.own.file }] : [],
-    ),
-  );
-  setProjectFunctions(functionsOf(profileDefinitions('template function')));
 }
 
 /**
@@ -616,11 +610,16 @@ export function profileTrust(cwd: string, name: string): ProfileTrust {
 }
 
 let trustNow: ProfileTrust = { trust: [], distrust: [] };
+/** The attributes trusted and not, by the profile of the place that asks. */
+function trustInForce(): ProfileTrust {
+  profileHere();
+  return trustNow;
+}
 
 /** The attributes an identity may rest on: the usual ones and the profile's trusted, less its distrusted. */
 export function trustedKeys(base: string[]): string[] {
-  const out = [...new Set([...trustNow.trust, ...base])];
-  return out.filter((k) => !trustNow.distrust.includes(k));
+  const { trust, distrust } = trustInForce();
+  return [...new Set([...trust, ...base])].filter((k) => !distrust.includes(k));
 }
 
 /** Set by ensureProfile (kept here so the trust lists follow the profile in force). */
@@ -683,7 +682,7 @@ export function identityFallback(what: string, how = 'text, labels and position'
  * naming it): a warning in the run log.
  */
 export function warnIfDistrusted(what: string): void {
-  for (const k of trustNow.distrust) {
+  for (const k of trustInForce().distrust) {
     const re = new RegExp(`(^|[^\\w-])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\w-]|$)`);
     if (re.test(what))
       recordEvent({

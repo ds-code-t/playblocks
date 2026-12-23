@@ -1550,22 +1550,12 @@ function resolveTemplate(src: string, o: ResolveOptions): unknown {
   return out;
 }
 
-let definitionsHere = (): void => {};
-/** Told before a template that names a function or a user is read: they are those of the profile in force where it is read. */
-export function onDefinedRead(putInForce: typeof definitionsHere): void {
-  definitionsHere = putInForce;
-}
-const asDefinedHere = (text: string): void => {
-  if (/\$[A-Za-z]/.test(text)) definitionsHere();
-};
-
 /**
  * Resolve a template. A template that is exactly one reference keeps the value's
  * type; otherwise the result is text. Non-strings pass through unchanged.
  */
 export function resolve<T = unknown>(template: unknown, opts: ResolveOptions = {}): T {
   if (typeof template !== 'string') return template as T;
-  asDefinedHere(template);
   const top = holeDepth === 0;
   if (top) {
     holes = [];
@@ -1601,7 +1591,6 @@ export function resolveReference(
   raw: string,
   opts: ResolveOptions = {},
 ): { value: unknown; missing: boolean } {
-  asDefinedHere(raw);
   const top = holeDepth === 0;
   if (top) {
     holes = [];

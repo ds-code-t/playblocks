@@ -4,17 +4,8 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { test } from 'node:test';
 import { pictureTransform, Snapshot, snapshotBackend } from '../snapshot/index.ts';
-import {
-  COVER,
-  crop,
-  decodePng,
-  encodePng,
-  type Image,
-  setNamedSelectors,
-  resize,
-  select,
-  ssim,
-} from './index.ts';
+import { COVER, crop, decodePng, encodePng, type Image, resize, select, ssim } from './index.ts';
+import { putDefinitions } from '../registry/index.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 
 const blank = (w: number, h: number, rgb = [255, 255, 255]): Image => {
@@ -107,7 +98,9 @@ test('image and paint operands on a snapshot with its screenshot', (ctx) => {
   assert.deepEqual(names('role=button AND paint~#d32f2f>50%'), ['Delete']);
   assert.deepEqual(names('role=button AND paint~#d32f2f>10%'), ['Two', 'Delete']);
   // Threshold order: the query's own, else the named selector's, else the project's (0.9).
-  setNamedSelectors({ SaveIcon: { query: 'image=save.png', threshold: 0.7 } });
+  putDefinitions([
+    { kind: 'named selector', key: 'SaveIcon', parts: { query: 'image=save.png', threshold: 0.7 } },
+  ]);
   assert.deepEqual(names('role=button AND @SaveIcon'), ['One']);
   const r = select(b, 'role=button AND image=save.png@0.99');
   assert.deepEqual(

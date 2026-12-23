@@ -7,7 +7,7 @@
 import { type SourceRecord, mergeRecords } from './merge.ts';
 import { heldRead, holdRead } from './held.ts';
 import type { Box, SnapshotFile } from './model.ts';
-import { PbError } from '../registry/index.ts';
+import { ofProfiles, PbError, type ProfileDefinition } from '../registry/index.ts';
 import { query } from './query.ts';
 import { Snapshot } from './snapshot.ts';
 
@@ -25,25 +25,25 @@ export interface Override {
   file?: string;
 }
 
-const overrides: Override[] = [];
-let laid = '[]';
-
-export function setOverrides(list: Override[]): void {
-  overrides.length = 0;
-  overrides.push(...list);
-  laid = JSON.stringify(list);
-}
-
-/** The corrections in force, as one text: a page read under others is read anew. */
-export const overridesNow = (): string => laid;
+/** The corrections of the profiles in force where this is asked. */
+export const overridesInForce = ofProfiles(
+  'tree correction',
+  (defs: readonly ProfileDefinition<Override>[]): readonly Override[] =>
+    defs.flatMap(({ parts, own }) => (parts ? [{ ...parts, file: own?.file }] : [])),
+);
 
 /**
  * The definitions layer: the composite records only what sources
  * report, so overrides are never written into its facts. This returns the same capture with the
  * overrides that apply to it attached as a layer (`layer.overrides`); a Snapshot reads the layer on
- * top of the facts when it is built, and `file.html` stays exactly as the sources gave it.
+ * top of the facts when it is built, and `file.html` stays exactly as the sources gave it. The
+ * corrections are those in force where this is called; who reads a page now and lays them later hands
+ * over the ones it was read under.
  */
-export function applyOverrides(file: SnapshotFile, list: readonly Override[] = overrides): SnapshotFile {
+export function applyOverrides(
+  file: SnapshotFile,
+  list: readonly Override[] = overridesInForce(),
+): SnapshotFile {
   const here = `${file.meta?.title ?? ''} ${file.meta?.url ?? ''} ${file.meta?.app ?? ''}`;
   const apply = list.filter((o) => !o.where || here.includes(o.where));
   if (!apply.length) return file;

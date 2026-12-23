@@ -36,7 +36,6 @@ export {
   memberVariants,
   typesWithMember,
   checkCategories,
-  onTypesRead,
   needFound,
   registerCategory,
   rolesOfTypes,
@@ -61,7 +60,6 @@ export {
   ICON_MEANINGS,
   iconNamesOf,
   meaningsOfName,
-  setProfileIconNames,
   withoutLibrary,
 } from './icons.ts';
 export {
@@ -83,6 +81,7 @@ export { chosenByTick, drawn, seeksUnseen, STATE_TABLE, stateAskedOf, stateRow }
 export {
   activeBranch,
   branchFor,
+  branchSet,
   CONSONANT_PREFIX,
   chainOf,
   describeTree,

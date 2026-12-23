@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { step } from '../data/index.ts';
 import { entity } from '../records/index.ts';
 import { hasReference, resolve } from '../template/index.ts';
-import { PbError } from '../registry/index.ts';
+import { ofProfiles, PbError, type ProfileDefinition } from '../registry/index.ts';
 import { call, definitionEffect, getDefinition } from './call.ts';
 
 export interface Service {
@@ -28,23 +28,22 @@ export const SERVICES_FILE = 'data/services.yaml';
 export function readServices(cwd = process.cwd()): Service[] {
   const file = join(cwd, SERVICES_FILE);
   // The profiles in force may hold health checks too: the project's file wins by name.
-  if (!existsSync(file)) return [...profileServices];
+  if (!existsSync(file)) return [...profileServices()];
   // The YAML reader loads only when a project has a services file.
   const YAML = createRequire(import.meta.url)('yaml') as typeof import('yaml');
   const doc = (YAML.parse(readFileSync(file, 'utf8')) ?? {}) as Record<string, Omit<Service, 'name'>>;
   if (typeof doc !== 'object' || Array.isArray(doc))
     throw new PbError('E_INPUT', `${SERVICES_FILE} is a map of services by name`);
   const own = Object.entries(doc).map(([name, s]) => ({ name, ...(s ?? {}) }));
-  return [...own, ...profileServices.filter((p) => !own.some((o) => o.name === p.name))];
+  return [...own, ...profileServices().filter((p) => !own.some((o) => o.name === p.name))];
 }
 
-/** Services (health checks) from the profiles in force. */
-let profileServices: Service[] = [];
-
-/** Put the profiles' services in force ({ name: { address, calls } }), replacing the set before. */
-export function setProfileServices(map: Record<string, Omit<Service, 'name'>>): void {
-  profileServices = Object.entries(map).map(([name, s]) => ({ name, ...(s ?? {}) }));
-}
+/** The health checks of the profiles in force: a service's address and calls; one defined by its fields alone has none. */
+const profileServices = ofProfiles(
+  'service',
+  (defs: readonly ProfileDefinition<Omit<Service, 'name'>>[]): Service[] =>
+    defs.flatMap(({ key, parts }) => (parts?.address || parts?.calls ? [{ name: key, ...parts }] : [])),
+);
 
 interface CheckResult {
   name: string;

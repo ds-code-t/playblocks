@@ -4,6 +4,8 @@
 // one shows exactly which keys it presses, and a project's own are definitions of its profiles made
 // the same way (`define('shortcut', 'Save all', { mac: 'Meta+Alt+S', otherwise: 'Control+Shift+S' })`).
 
+import { ofProfiles, type ProfileDefinition } from '../registry/index.ts';
+
 type System = 'mac' | 'windows' | 'linux';
 
 /** The keys for each system; `otherwise` covers the systems not named. */
@@ -48,34 +50,32 @@ for (const [name, keys] of BUILT_IN) table.set(name.toLowerCase(), { name, keys,
 
 /** Every shortcut in force: the built-in ones, then the profiles' own. */
 export function shortcutList(): Shortcut[] {
+  const own = fromProfiles();
   return [
-    ...[...table].filter(([k]) => !offInProfiles.has(k) && !fromProfiles.has(k)).map(([, s]) => s),
-    ...fromProfiles.values(),
+    ...[...table].flatMap(([k, s]) => (own.has(k) ? [] : [s])),
+    ...[...own.values()].flatMap((s) => (s ? [s] : [])),
   ];
 }
 /** The shortcuts PlayBlocks ships, whatever the profiles in force say of them. */
 export const shippedShortcuts = (): Shortcut[] => [...table.values()];
 
-/** Shortcut names from the profiles in force: above the built-ins. */
-const fromProfiles = new Map<string, Shortcut>();
-
-/** Shortcut names the profiles switch off ("off"): not there, built-in or not. */
-const offInProfiles = new Set<string>();
-
-/** Put the profiles' shortcuts in force by name, replacing the set before; one with no keys is switched off. */
-export function setProfileShortcuts(own: Iterable<[name: string, keys: KeysBySystem | undefined]>): void {
-  fromProfiles.clear();
-  offInProfiles.clear();
-  for (const [name, keys] of own)
-    if (!keys) offInProfiles.add(name.toLowerCase());
-    else fromProfiles.set(name.toLowerCase(), { name, keys, builtIn: false });
-}
+/** What the profiles in force say of shortcuts, by name: over PlayBlocks' own; none for one they switch off. */
+const fromProfiles = ofProfiles(
+  'shortcut',
+  (defs: readonly ProfileDefinition<KeysBySystem>[]) =>
+    new Map(
+      defs.map(({ key, parts }): [string, Shortcut | undefined] => [
+        key.toLowerCase(),
+        parts && { name: key, keys: parts, builtIn: false },
+      ]),
+    ),
+);
 
 /** A shortcut by its name (any case), or undefined. */
 export function shortcut(name: string): Shortcut | undefined {
   const k = name.trim().toLowerCase();
-  if (offInProfiles.has(k)) return undefined;
-  return fromProfiles.get(k) ?? table.get(k);
+  const own = fromProfiles();
+  return own.has(k) ? own.get(k) : table.get(k);
 }
 
 /**

@@ -20,13 +20,11 @@ export {
   SECRET_FIELD_DEFAULTS,
   type SecretFieldDef,
   secretFields,
-  setProfileSecretFields,
 } from './secret.ts';
 export {
   currentSystem,
   type KeysBySystem,
   resolveKeys,
-  setProfileShortcuts,
   shortcut,
   shippedShortcuts,
   shortcutList,

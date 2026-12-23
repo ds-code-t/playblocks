@@ -16,7 +16,7 @@ import { isSecretField as secretFieldRule, type SecretFieldDef, secretFields } f
 export const overlayScript = (): string =>
   `(${installOverlay.toString()})(${secretFieldRule.toString()}, ${JSON.stringify(secretFields())})`;
 
-function installOverlay(isSecretField: typeof secretFieldRule, secretDefs: SecretFieldDef[]): void {
+function installOverlay(isSecretField: typeof secretFieldRule, secretDefs: readonly SecretFieldDef[]): void {
   const w = window as any;
   if (w.__pbOverlay) return;
   // A recorded action also carries the element's role and name, read now: when the action

@@ -10,14 +10,12 @@
 import type { Page } from '@playwright/test';
 import type { BrowserDriver, DrawnParts, PictureBox, Sought } from '../driver-browser/index.ts';
 import { own } from '../own/index.ts';
-import type { Level } from '../registry/index.ts';
-import { overridesNow, pickSources, Snapshot, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
+import { definitionsInForce, later, type Level, type ProfileDefinition } from '../registry/index.ts';
+import { overridesInForce, pickSources, Snapshot, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
 import { currentSettings, reachOf } from '../settings/index.ts';
 import { type FeedStamp, feedOf, type Turns } from '../watch/index.ts';
 import { bellListens, bellSaw, phraseBegins } from './bell.ts';
 import { sayProfiles } from './packs.ts';
-import { profileHere } from './profiles.ts';
-import { later } from '../registry/index.ts';
 
 /** How long a read is kept while an exact stamp holds (ms): a safety net, not a timer. */
 const CAPTURE_REUSE_MS = 3000;
@@ -62,8 +60,8 @@ interface Kept {
   stamp: string;
   /** The phrase it was read in. */
   moment: number;
-  /** The settings it was read under (`readUnder`). */
-  under: string;
+  /** What it was read under (`readUnder`). */
+  under: ReadUnder;
   /** When a phrase read it to keep the page before it acts (ms): its first look, right after, takes it as it is. */
   handed?: number;
   /** Every change of the documents up to then, wherever the window had scrolled to (`FeedStamp.tree`). */
@@ -106,12 +104,23 @@ export function looksAt(page: Page, next: (look: Look) => void): Look | undefine
   return kept.get(page)?.look;
 }
 
-/** What decides how a page is read, by the settings and the corrections in force: a read under others is another one. */
-function readUnder(): string {
-  profileHere();
-  const { composite, visibility, canvasText, profile, level } = currentSettings();
-  return JSON.stringify([composite, visibility, canvasText, profile, level.steps, overridesNow()]);
+/**
+ * What decides how a page is read: the settings in force, and what the profiles there define (its
+ * corrections, which fields hold a secret). A read under others is another one.
+ */
+interface ReadUnder {
+  settings: string;
+  defined: readonly ProfileDefinition[];
 }
+function readUnder(): ReadUnder {
+  const { composite, visibility, canvasText, level } = currentSettings();
+  return {
+    settings: JSON.stringify([composite, visibility, canvasText, level.steps]),
+    defined: definitionsInForce(),
+  };
+}
+const isUnder = (read: ReadUnder, now: ReadUnder): boolean =>
+  read.settings === now.settings && read.defined === now.defined;
 
 /** Pages whose feed already counts for their reads, or cannot at the level in force. */
 const counting = new WeakMap<Page, Level>();
@@ -196,10 +205,12 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
   let before = counting.get(page) === reach.level ? asked : undefined;
   await countChanges(page, reach.level);
   const under = readUnder();
+  // Its markup is written when somebody wants it, maybe under another profile: it is corrected as it was read.
+  const corrections = overridesInForce();
   const k = kept.get(page);
   // The page is asked only where a read may still stand.
   const age = k ? Date.now() - k.at : 0;
-  if (k && k.under === under && age <= CAPTURE_REUSE_MS) {
+  if (k && isUnder(k.under, under) && age <= CAPTURE_REUSE_MS) {
     const { handed } = k;
     k.handed = undefined;
     if (handed !== undefined && k.moment === moment && Date.now() - handed <= HANDED_MS)
@@ -224,11 +235,11 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
     driver.read({ ...recipe, ...plan.parts }, { reach, canvasText: currentSettings().canvasText }),
   );
   const ms = Math.round(performance.now() - t0);
-  // The cut-offs in force now, for the snapshot written later (the overrides are the project's own).
+  // The cut-offs in force now, for the snapshot written later.
   const visibility = currentSettings().visibility;
   let file: SnapshotFile | undefined;
   const write = (): SnapshotFile => {
-    const f = withThresholds(applyOverrides(raw.file()), visibility);
+    const f = withThresholds(applyOverrides(raw.file(), corrections), visibility);
     f.sources = [
       ...(f.sources ?? []),
       {
@@ -336,7 +347,7 @@ interface SessionLooks {
  * it for each. A line that looks a few times puts nothing on the page.
  */
 export function stillLooks({ page, read, shadow, latest, aside = (fn) => fn() }: SessionLooks) {
-  let last: { snap: Snapshot; stamp: string; under: string; at: number } | undefined;
+  let last: { snap: Snapshot; stamp: string; under: ReadUnder; at: number } | undefined;
   let looks = 0;
   return async (): Promise<Snapshot> => {
     if (++looks <= PLAIN_LOOKS) return read();
@@ -345,8 +356,9 @@ export function stillLooks({ page, read, shadow, latest, aside = (fn) => fn() }:
     const under = readUnder();
     const before = await pageStamp(page);
     if (
-      last?.snap === latest() &&
-      last?.under === under &&
+      last &&
+      last.snap === latest() &&
+      isUnder(last.under, under) &&
       last.stamp === before?.any &&
       Date.now() - last.at <= CAPTURE_REUSE_MS
     )
