@@ -1,3 +1,3 @@
 chat: build-6c10-1223
 since: 2026-12-23T14:47:11Z
-touches: src/driver/secret.ts, src/steps: capture.ts, apps.ts, tense.ts (what a profile in force brings is asked before the step waits); new e2e; docs/plan.md, docs/open-items.md (6c-10's lines)
+touches: src/registry: a new handed.ts (one way to hold what a profile defines of a kind), index.ts; src/driver: secret.ts, shortcuts.ts; src/element-types: icons.ts, categories.ts (who is asked before a type is read); src/calls/services.ts; src/select/eval.ts (named selectors alone); src/snapshot/overrides.ts; src/template: query.ts (setProjectFunctions), resolve.ts (onDefinedRead alone); src/steps: profiles.ts (handOver, profileHere, the trust in force), capture.ts (readUnder, readOnce), apps.ts and tense.ts (what is laid after a wait), functions.ts if needed; a new twoprofiles.e2e.ts and unit tests of these; READMEs; docs/plan.md, docs/open-items.md (6c-10's lines)
