@@ -37,10 +37,6 @@ Which step takes them: 1 to 4 step 6a.1; 14 and 15 step 3l; 17 step 3m; 19 steps
 21. **Phase 3b, the dashboard's search reads through the one reader.** It reads, then drops the filters: `xref 'the second "View" Button'`, which the grammar refuses, answers ok with nothing (step 3f's finding 8, in no step of the plan). *Change:* refuse what the reader refuses, and say which filter the records cannot answer.
 22. **Phase 3b, one reader of a thing: a query takes a count and drops it.** `select page.html 'exactly 2 Buttons'`, and an agent's `find 'exactly 1 Button'`, give all three Buttons of a page with three, and no warning. *Change:* a count a query cannot hold is refused, as the other things a description cannot say are.
 
-## Overtaken once their step is built
-
-- **When their step is built:** `as "name"` (20; step 6b-2).
-
 ## Holds as written
 
 **Step 3g**
