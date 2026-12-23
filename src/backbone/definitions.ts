@@ -901,6 +901,14 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'was displayed in the last 5 seconds',
   },
   {
+    id: 'claim.state.when',
+    makes: 'ClaimCores',
+    pattern:
+      "Is:tense States:states Filter:where 'in' NounW:when | Is:tense Not StateItem:states Filter:where 'in' NounW:when",
+    about: 'A state claimed in a place, with the time it looks back over.',
+    example: 'was displayed in the Table in the last 5 seconds',
+  },
+  {
     id: 'claim.is',
     adverbOn: 'comparison',
     shapes: ['1', 's'],
@@ -1115,6 +1123,16 @@ export const TEMPLATES: TemplateDef[] = [
       '[now] <one> Filter:where | [now] <many> Filter:where | [not] Dont:tense <many> Filter:where | [past] <past> Filter:where',
     about: 'A claim verb with no object, and where or when.',
     example: 'exists in the Table',
+  },
+  {
+    id: 'alone.claim.when',
+    makes: 'ClaimCores',
+    family: 'alone',
+    boundTo: 'claimverb',
+    pattern:
+      "[not] Dont:tense <many> Filter:where 'in' NounW:when | [past] <past> Filter:where 'in' NounW:when",
+    about: 'A claim verb with no object and where it holds, with the time it looks back over.',
+    example: 'existed in the Table in the last 5 seconds',
   },
   {
     id: 'alone.filter',

@@ -361,13 +361,13 @@ const sawSaid = (saw: unknown[] = []): string => {
 };
 
 /** The failure of a check of a thing that is not there, saying so as every check does; undefined for what is no thing of the page. */
-async function notThere(a: StepAction, kit: DoKit): Promise<PbError | undefined> {
+async function notThere(a: StepAction, kit: DoKit, lostIn?: string): Promise<PbError | undefined> {
   let on = a.lex!.check!.subject;
   while (on.kind === 'of' || on.kind === 'sum') on = on.kind === 'sum' ? on.of : on.inside;
   if (on.kind !== 'thing' || !on.type) return undefined;
   // A plain name is looked for once more, also where no person can see it; anything more said of the thing is not.
   if (!on.name || on.name.quote === 'regex' || on.filters.length)
-    return nothingFound(a, `no ${on.type} was found`);
+    return nothingFound(a, `no ${on.type} was found`, lostCause(lostIn));
   return missing(
     a,
     {
@@ -416,13 +416,13 @@ async function lexCheck(
   end: number,
 ): Promise<{ found: PageNode[]; failed?: PbError }> {
   const { ev } = p;
-  const { subject, claim } = a.lex!.check!;
+  const { subject, claim, stood } = a.lex!.check!;
   namesAsked(a, subject, claim);
   // What a page shows may not be a value of the type yet (a total still loading), or may hold two of
   // what the claim is about while it changes: it is looked at again until the time is up.
   const live = isLive(subject, claim);
   const look = () =>
-    ev.check(subject, claim).catch((e) => {
+    ev.check(subject, claim, undefined, stood).catch((e) => {
       const maySettle = isNotComparable(e) || isNotThere(e) || e.code === 'E_AMBIGUOUS';
       if (live && maySettle && Date.now() < end) return undefined;
       throw e;
@@ -449,7 +449,7 @@ async function lexCheck(
         possibleCause: 'this may be because nothing has set it, or it was cleared',
       }),
     };
-  const gone = !none && !r.members && !r.because && (await notThere(a, p.kit));
+  const gone = !none && !r.members && !r.because && (await notThere(a, p.kit, r.lostIn));
   if (gone) return { found: [], failed: gone };
   // Where every one of them was looked for may be gone.
   const place =
@@ -703,6 +703,9 @@ function nothingFound(
   return new PbError('E_NOT_FOUND', `${said(a)}: ${what}`, { possibleCause: `this may be because ${cause}` });
 }
 
+/** Why nothing is as described, where what the description is held against is not there. */
+const lostCause = (lostIn: string | undefined): string | undefined => lostIn && `${lostIn} is not there`;
+
 const IT_NOT_SO =
   '`it` is what the step before found, and what the line says of it does not hold (what stands after `it` narrows it)';
 
@@ -740,7 +743,7 @@ export async function lexFound(
   timeout: number,
 ): Promise<PageNode[]> {
   const { items } = await waitedTargets(a.lex!.query!, ev, Date.now() + timeout);
-  if (!items.length) throw nothingFound(a);
+  if (!items.length) throw nothingFound(a, undefined, lostCause(ev.lostIn));
   return elementsOf(a, items);
 }
 
@@ -865,7 +868,11 @@ export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Prom
   if (none) return void p.idle(none);
   const sought = one && describeThing(one);
   if (!from.items.length)
-    throw nothingFound(a, to ? 'nothing to drag was found' : sought && `no ${targetLabel(sought)} was found`);
+    throw nothingFound(
+      a,
+      to ? 'nothing to drag was found' : sought && `no ${targetLabel(sought)} was found`,
+      to ? undefined : lostCause(p.ev.lostIn),
+    );
   if (to && !to.items.length) throw nothingFound(a, 'no destination was found');
   if (to) {
     // Each member of the object is dragged to the destination; a quantified destination (`to every

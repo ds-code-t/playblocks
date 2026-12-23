@@ -51,7 +51,7 @@ export function asksThing(c: Claim): boolean {
 
 /** The references of a line, as the evaluator reads it, that stand where a thing does. */
 export function referencesToThings(line: {
-  check?: { subject: Operand; claim: Claim };
+  check?: { subject: Operand; claim: Claim; stood?: true };
   /** What an action is on, or a loop goes through; its own words are values where a line only reads them (`read`). */
   query?: Operand;
   to?: Operand;
@@ -81,7 +81,7 @@ export function referencesToThings(line: {
     }
   };
   if (line.check) {
-    operand(line.check.subject, asksThing(line.check.claim));
+    operand(line.check.subject, line.check.stood || asksThing(line.check.claim));
     said(line.check.claim, false);
   }
   operand(line.query, !line.read);

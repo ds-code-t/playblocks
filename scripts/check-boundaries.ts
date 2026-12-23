@@ -128,10 +128,11 @@ const NO_COPIES: Record<string, string[]> = {
   'template/times.ts': ['return onCalendar(new Date(v))'],
   // A length as the browser worked it out (`12px`), and one a drawing says.
   'driver-browser/domsnap.ts': [
-    '.map((x) => Number.parseFloat(x))',
     "Number.parseFloat(st['font-size'])",
     "Number.parseFloat(st['border-left-width'])",
   ],
+  'driver/clip.ts': ['.map((x) => Number.parseFloat(x))'],
+  'watch/stood.ts': [".split(',').map(Number.parseFloat)", '.map((v) => Number.parseFloat(v) || 0)'],
   'driver-browser/inpage.ts': [
     'Number.parseFloat(css.getPropertyValue(name))',
     'Number.parseFloat(own.getPropertyValue(`padding-${side}`))',

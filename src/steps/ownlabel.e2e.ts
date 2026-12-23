@@ -311,6 +311,34 @@ const TYPE: Record<string, string> = {
   radio: 'Radio',
 };
 
+test('the words of a label are a Text where they stand, and not in the field they name', async (t) => {
+  const page = await open(t);
+  for (const [html, city, bath] of [
+    ['<label id="l" for="f">City</label><input id="f" value="Bath">', 'l', 'f'],
+    ['<label id="l" for="f">City</label><textarea id="f">Bath</textarea>', 'l', 'f'],
+    ['<label id="l" for="f">City</label><select id="f"><option id="o">Bath</option></select>', 'l', 'o'],
+    ['<label id="l" for="f">City</label><button id="f">Bath</button>', 'l', 'f'],
+    ['<input type="checkbox" id="f"><label id="l" for="f">City</label>', 'l', 'none'],
+    ['<label id="l">City <input id="f" value="Bath"></label>', 'l', 'f'],
+    ['<span id="l">City</span><input id="f" aria-labelledby="l" value="Bath">', 'l', 'f'],
+    ['<label for="f">Town</label><input id="f" placeholder="City">', 'f', 'none'],
+    ['<input id="f" title="City" value="Bath">', 'none', 'f'],
+  ] as const) {
+    await page.setContent(html);
+    const { snap } = await pageFrame(page);
+    for (const mode of ['human', 'full'] as const)
+      for (const [name, want] of [
+        ['City', city],
+        ['Bath', bath],
+      ]) {
+        const got = query(snap, `every "${name}" Text`, { mode }).map((m) =>
+          snap.node(m.ref).el.getAttribute('id'),
+        );
+        assert.equal(got.join(',') || 'none', want, `${mode}: "${name}" in ${html}`);
+      }
+  }
+});
+
 test('a snapshot calls a field by words that find it, and by those of no other', async (t) => {
   const page = await open(t);
   const wrong: string[] = [];

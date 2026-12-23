@@ -7,7 +7,7 @@ import { drawnDate } from './drawndate.ts';
 import { drawnList, pressedThrough } from './drawnlist.ts';
 import { faceOf } from './faces.ts';
 import { showsNow } from './shown.ts';
-import { onlyStyleWords, textsOn } from './stylewords.ts';
+import { onlyStyleWords, textsOn, wordsUnseen } from './stylewords.ts';
 import { heldRead } from './held.ts';
 import { keepsItsWords, nearWords } from './nearwords.ts';
 import {
@@ -625,7 +625,7 @@ export class Snapshot {
     known.unseen = unseen;
     const holding = new Set<Element>();
     for (const { el } of this.nodes) {
-      const from = shut(el) || el.hasAttribute(ATTR.inkless) ? el : unseen.has(el) ? el.parentElement : null;
+      const from = shut(el) || wordsUnseen(el) ? el : unseen.has(el) ? el.parentElement : null;
       for (let e = from; e && !holding.has(e); e = e.parentElement) holding.add(e);
     }
     // A list's own text is its options, open or shut.

@@ -985,6 +985,7 @@ const runsLog = defineOp({
               phrase: e.phrase,
               nth: e.nth,
               status: e.status,
+              ...(e.answered ? { answered: true } : {}),
               ms: e.ms,
               ...(e.branch ? { branch: e.branch, held: e.value } : {}),
             })),

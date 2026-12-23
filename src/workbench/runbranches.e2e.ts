@@ -126,6 +126,11 @@ const OWN: [string, string[]][] = [
     ['held 0 of 1', 'passed over', 'ran 1', 'ran 1'],
   ],
   ['log "same", log "other", then log "same" 2 times', ['ran 1', 'ran 1', 'ran 2']],
+  // A check of one thing or another ran once, and holds by the second; a step tried went wrong, and no test did.
+  ['ensure the "Nope" Cell exists, or the "Bo" Cell exists', ['ran 1']],
+  ['try click the "Nope" Cell, then log "z"', ['ran 1, went on', 'ran 1']],
+  // In a gesture each phrase is done as often as it says.
+  ['click the 1st Cell -> click the 2nd Cell 2 times -> press "x"', ['ran 1', 'ran 2', 'ran 1']],
   [
     'for every Row, if the 1st Cell is "Ada", log "a", if the 1st Cell is not "Ada", log "b"',
     ['', 'held 1 of 3', 'ran 1', 'held 0 of 1', 'passed over'],
@@ -176,7 +181,7 @@ ${[...lines.keys()].map((l) => `  await pb('${l}');`).join('\n')}
               : m.status === 'skipped'
                 ? 'passed over'
                 : m.held === undefined
-                  ? `ran ${m.count}`
+                  ? `ran ${m.count}${m.status === 'ok' ? '' : m.status === 'soft' ? ', went on' : `, ${m.status}`}`
                   : `held ${m.held} of ${m.count}`,
           );
       }

@@ -131,6 +131,11 @@ test('there', async ({ page }) => {
     told.again = all('lost').slice(1);
     await pb('click the "Break" Button, then ensure the "Go" Button in the "Alice" Browser is visible');
     told.both = all('lost').slice(2);
+    // A tab the test's own code opened is listened to before the first press there.
+    const tab = await page.context().newPage();
+    await tab.goto(${JSON.stringify(place('Tab'))});
+    await pb('click the "Log" Button in the "Tab" Tab');
+    told.tab = all('price').slice(3);
   });
   writeFileSync('there.json', JSON.stringify(told));
 });
@@ -184,6 +189,7 @@ test('a page load, a page change, a signal and each phrase fire their rows, and 
     lost: ['Alice'],
     again: ['Alice'],
     both: ['Main', 'Alice'],
+    tab: ['Tab'],
   });
   assert.deepEqual(JSON.parse(readFileSync(join(dir, 'first.json'), 'utf8')), ['Main'], 'the first change');
   // Every kind a signal is told by: a log's line (once for each), a text where it counts, a picture, a blank screen.

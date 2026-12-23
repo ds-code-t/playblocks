@@ -1,9 +1,12 @@
 // The arrow joiner: phrases joined by -> are one unbroken gesture, with
-// nothing at all between them (no pause, no focus change, no hooks), and fail as one unit.
+// nothing at all between them (no pause, no focus change, no hooks), and fail as one unit. Each of them is
+// done as it is written, on a page and on a live session: as often as it says, where it says, or not at all.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
+import { BrowserDriver } from '../driver-browser/index.ts';
+import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
 import { profile } from '../settings/index.ts';
 
@@ -54,6 +57,79 @@ test('the arrow joiner: one gesture with no pause between phrases', async () => 
   } finally {
     profile({ phrasePause: 50 });
     await browser.close();
+  }
+});
+
+const PRESSES = `<button onclick="did('A')">A</button><button onclick="did('B')">B</button><button onclick="did('C')">C</button>
+  <button onclick="did('ask'); did(confirm('Sure?'))">Ask</button>
+  <label>Name <input onkeydown="did(event.key)"></label><div style="height: 9000px"></div>
+  <script>window.all = []; var did = (x) => all.push(String(x)); window.onwheel = () => did('wheel');</script>`;
+
+test('each phrase of a gesture is done as it is written, in a test and on a session', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  // A Dialog is answered where the last press opens it, and the phrase that opened it keeps its name.
+  const seen = async (line: string) => {
+    await page.setContent(PRESSES);
+    await runSentence(page, line, { timeout: 1000 });
+    return page.evaluate('all.join(" ")');
+  };
+  assert.equal(
+    await seen('click the "A" Button -> click the "Ask" Button, then accept the Dialog'),
+    'A ask true',
+  );
+  assert.equal(await seen('click the "Ask" Button 2 times, then accept the Dialog'), 'ask false ask true');
+  assert.equal(
+    await seen(
+      'click the "Ask" Button as "q", then accept the Dialog, then click {{q}}, then dismiss the Dialog',
+    ),
+    'ask true ask false',
+  );
+  const host = driverHost(new BrowserDriver(page, { timeout: 1000 }), process.cwd(), page);
+  for (const [way, run] of [
+    ['test', (line: string) => runSentence(page, line, { timeout: 1000 })],
+    ['session', (line: string) => runOnDriver(host, line, { timeout: 1000 })],
+  ] as const) {
+    for (const [line, does] of [
+      ['click the "B" Button -> click the "C" Button 2 times', 'B C C'],
+      ['click the "A" Button 2 times -> click the "B" Button', 'A A B'],
+      ['click the "A" Button -> scroll down 3 times', 'A wheel wheel wheel'],
+      ['click the "Name" Textbox -> press "x" 3 times -> press "y"', 'x x x y'],
+      ['2 times, click the "B" Button -> click the "C" Button', 'B C B C'],
+      ['click the "A" Button -> click it 2 times -> click it', 'A A A A'],
+      ['click the "A" Button -> click the "Nope" Button or click the "C" Button', 'A C'],
+      ['click the "A" Button -> try click the "Nope" Button', 'A'],
+      ['click the "A" Button as "a" -> click the "B" Button, then click {{a}}', 'A B A'],
+      ['click the "A" Button -> wait for the "B" Button -> click it', 'A B'],
+      ['click the "A" Button -> wait for 1 millisecond -> click the "B" Button', 'A B'],
+      ['given "x" is the "B" Button. click the "A" Button -> click {{x}} 2 times', 'A B B'],
+      [
+        'given "y" is the "Nope" Button. click the "A" Button -> try click {{y}} -> click the "C" Button',
+        'A C',
+      ],
+    ] as const) {
+      await page.setContent(PRESSES);
+      await page.evaluate('scrollTo(0, 0)');
+      await run(line);
+      await page.waitForTimeout(100);
+      assert.equal(await page.evaluate('all.join(" ")'), does, `${way}: ${line}`);
+    }
+    // What is no action on the page is refused as the line is read, before anything is pressed.
+    await page.setContent(PRESSES);
+    for (const line of [
+      'click the "A" Button -> log "x" -> click the "B" Button',
+      'click the "A" Button -> ensure the "B" Button is visible',
+      'click the "A" Button -> if the "B" Button is visible, click it',
+      'click the "A" Button -> 2 times, click the "B" Button',
+      'click the "A" Button -> click the "B" Button or log "x"',
+      'click the "A" Button -> wait for "{{run: x}}"',
+    ])
+      await assert.rejects(run(line), /cannot be part of a gesture/, `${way}: ${line}`);
+    assert.equal(await page.evaluate('all.length'), 0, way);
   }
 });
 

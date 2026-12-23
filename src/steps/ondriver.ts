@@ -143,6 +143,8 @@ interface DriverRunOptions {
   state?: DriverState;
   /** What a test gives its phrases in an app, as on its page. */
   kit?: TestKit;
+  /** The kept things a line names, by their references, as the page of a moment before holds them. */
+  stood?: ReadonlyMap<string, HeldNode>;
   /** The evaluator of another browser or app of the test, which a session has none of; undefined where the line is there. */
   elsewhere?: (at: readonly object[]) => ReturnType<LookElsewhere> | undefined;
   /** What a run is passed that is in another browser or app of the test; undefined where it is here. */
@@ -461,7 +463,18 @@ function onDriver(
     },
     async (words, alone) => {
       const ref = namedIn(words);
-      return ref && namedNow(ref, () => named(ref, { wait: 0, alone }));
+      if (!ref) return undefined;
+      const { stood } = opts;
+      if (!stood) return namedNow(ref, () => named(ref, { wait: 0, alone }));
+      const snap = h.last!;
+      return namedNow(
+        ref,
+        async () =>
+          stood
+            .get(words)
+            ?.in(snap)
+            .map((node) => ({ snap, node }))[0],
+      );
     },
     outsideOf({ where: () => surface.where() }),
     elsewhere,

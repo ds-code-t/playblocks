@@ -119,9 +119,15 @@ function faceOver(tree: Tree, n: SNode, known: Known): Face | undefined {
     const top = tree.byRef.get(n.el.getAttribute(ATTR.taker) ?? '');
     const part = !top || drawn.el.contains(top.el) || (top !== on && label?.contains(top.el));
     if (part) return { drawn, own: false };
-    return on && on.level !== 'visible'
-      ? { drawn, own: false, seen: on }
-      : { drawn, own: false, taker: top.ref };
+    // A label that stands somewhere else has words for the sheet to dim, which the drawing has not.
+    const dimmed =
+      on?.level === 'visible'
+        ? undefined
+        : (on ??
+          labelsOf(n, known)
+            .map((e) => tree.byEl.get(e))
+            .find((l) => l?.cover === top.ref));
+    return dimmed ? { drawn, own: false, seen: dimmed } : { drawn, own: false, taker: top.ref };
   }
   // Drawn by the style of the label, or of what stands in it with its words or with no size: the label is
   // pressed there. A link in it goes its own way.

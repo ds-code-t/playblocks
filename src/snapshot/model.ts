@@ -213,6 +213,8 @@ export const ATTR = {
   /** The words its style draws before what stands in it, and after (`::before`, `::after`). */
   before: 'data-pb-before',
   after: 'data-pb-after',
+  /** Its own words stand out of its box, where nobody sees them. */
+  moved: 'data-pb-moved',
   /** The size text is drawn at (px), when under 8. */
   font: 'data-pb-font',
   /** The text's background colour came from a background image's average colour. */

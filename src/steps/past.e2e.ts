@@ -171,6 +171,36 @@ test('a time after what it is said to be, and one for all the line asks', async 
   await pb('in the last minute, if the "Total 40" Text was visible, click the "Restock" Button');
   await pb('ensure the "SOLD OUT" Text is not visible');
 });
+test('with an adverb, a margin, a kept thing, and in a list that says no', async ({ page }) => {
+  await pb('save the "Total 40" Text as "total"');
+  await pb('save the "Units" Section as "units"');
+  await pb('save "12" as "twelve"');
+  await press('Add');
+  await page.waitForTimeout(100);
+  /** Of two lines that say the opposite, the first holds and the other does not. */
+  const holds = async (line, not) => {
+    await pb('ensure ' + line + ' in the last 1 minute');
+    await expect(pb('ensure ' + not + ' in the last 1 minute')).rejects.toThrow(/: no(, it did)? \\(looked/);
+  };
+  await holds('the "Cart" Section loosely contained "total 40"', 'the "Cart" Section did not loosely contain "total 40"');
+  await holds('the "Cart" Section did not precisely contain "total 40"', 'the "Cart" Section precisely contained "total 40"');
+  await holds('the "Cart" Section did not loosely contain "total 41"', 'the "Cart" Section loosely contained "total 41"');
+  await holds('the Text containing "Total" text was loosely "TOTAL 40"', 'the Text containing "Total" text was not loosely "TOTAL 40"');
+  await holds('the "Units" Section number was 13 within 2', 'the "Units" Section number was not 13 within 2');
+  await holds('the "Units" Section number was not 20 within 2', 'the "Units" Section number was 20 within 2');
+  // Of a kept thing it is asked how the thing stood, and not what was kept of it.
+  await holds('{{total}} loosely contained "total 55"', '{{total}} did not loosely contain "total 55"');
+  await holds('{{units}} was less than 10', '{{units}} was not less than 10');
+  await holds('{{units}} was not greater than 12', '{{units}} was greater than 12');
+  await holds('{{units}} or {{total}} contained "55"', '{{units}} or {{total}} did not contain "55"');
+  await holds('the "Total 40" Text in {{cart}} was visible'.replace('{{cart}}', 'the "Cart" Section'), 'no "Total 40" Text was visible');
+  await expect(pb('ensure {{twelve}} was not greater than 15 in the last 1 minute')).rejects.toThrow(/{{twelve}} is a value/);
+  // At no moment is said of each by itself: the one that showed is no less seen for the other.
+  await holds('no "Total 41" Text and no "Total 42" Text was visible', 'no "Total 40" Text and no "Total 41" Text was visible');
+  await holds('no "Total 40" Text or no "Total 41" Text was visible', 'no "Total 40" Text or no "Total 55" Text was visible');
+  // In a place, and in a time.
+  await holds('the "Total 40" Text was visible in the "Cart" Section', 'the "Total 40" Text was visible in the "Wishes" Section');
+});
 test('hidden by a style, shown by one', async ({ page }) => {
   await press('Second');
   await was('the "First panel" Text');
@@ -269,6 +299,18 @@ test('what is claimed of it', async ({ page }) => {
   // A word of how many: none was seen at any moment.
   await pb('in the last minute, ensure no "Refund" Button was visible');
   await expect(pb('in the last minute, ensure no "Pay" Button was visible')).rejects.toThrow(/no, it did/);
+});
+test('a long text is told whole', async ({ page }) => {
+  const words = Array(60).fill('word').join(' ');
+  await page.evaluate((words) => {
+    document.body.insertAdjacentHTML('beforeend', '<section aria-label="Terms" id="terms">' + words + ' and no more</section>');
+    setTimeout(() => terms.remove(), 400);
+  }, words);
+  await page.waitForTimeout(800);
+  await was('the "Terms" Section', '"' + words + ' and no more"');
+  await wasNot('the "Terms" Section', '"' + words.slice(0, 199) + '"');
+  await pb('in the last 1 minute, ensure the "Terms" Section contained "no more"');
+  await expect(pb('in the last 1 minute, ensure the "Terms" Section did not contain "no more"')).rejects.toThrow(/no, it did/);
 });
 test('what no person could see, and what lay under something', async ({ page }) => {
   await wasNot('the "Read aloud" Text');

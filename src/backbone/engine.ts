@@ -915,6 +915,22 @@ function repairs(
   }
   const found = keep(tries);
   if (found.length) return found;
+  // What stands in a place of its own where only a bare thing may (`between the Cell in the 2nd Row and 5`),
+  // as a group: up to the next joiner, the next mark, or the end.
+  const after = (is: (t: Token) => boolean) => tokens.findIndex((t, k) => k > idx && is(t));
+  const ends = [
+    after((t) => defs.joiners.includes(t.text)),
+    after((t) => ENDERS.has(t.term) || /^,/.test(t.term)),
+    tokens.length,
+  ];
+  const groups: string[] = [];
+  for (let k = idx - 1; got && k > Math.max(0, idx - 9); k--)
+    for (const end of ends.filter((e) => e > idx))
+      groups.push(
+        `${text.slice(0, tokens[k]!.at)}(${text.slice(tokens[k]!.at, startOfToken(end)).trimEnd()}) ${text.slice(startOfToken(end))}`.trimEnd(),
+      );
+  const grouped = keep(groups);
+  if (grouped.length) return grouped.slice(0, 1);
   // Nothing so far: a joiner put in, or the word at the stop taken out. Both change more.
   const last = here.joiners.map((w) => insertInto(text, startOfToken(idx), w));
   if (got)

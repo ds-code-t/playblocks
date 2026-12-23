@@ -19,6 +19,7 @@
 import { randomBytes } from 'node:crypto';
 import type { CDPSession, Frame, Page } from '@playwright/test';
 import {
+  clipsAll,
   contentWords,
   DROPPED_ATTRIBUTE,
   inInk,
@@ -132,10 +133,11 @@ const sourceOf = (parts: FeedParts): string => {
       scoped: ID_SCOPED.source,
       scope: SCOPE_ATTR,
       marks: ATTR,
+      least: THRESHOLDS.text,
     },
     parts,
   };
-  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, ${betweenWords.toString()}, (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}, (styles) => (${inInk.toString()})(styles, ${THRESHOLDS.opacity}, ${strengthOf.toString()})))`;
+  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, ${betweenWords.toString()}, (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}, ${clipsAll.toString()}, (styles) => (${inInk.toString()})(styles, ${THRESHOLDS.opacity}, ${strengthOf.toString()})))`;
 };
 const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.${call}(${arg})`;
 /** Asked of the element that holds a frame, by the observer of the document it stands in. */

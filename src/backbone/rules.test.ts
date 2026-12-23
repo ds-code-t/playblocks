@@ -135,8 +135,13 @@ test('a time window is a noun, and one filter may follow a claim that takes no o
     reading('ensure the Row contains a Cell in the Table'),
     /claimverb\.claim\/now\(word=contains obj=noun\.thing\(det=a type=Cell filters=\[relation\.filter\(word=in/,
   );
-  // One filter only: a second one would have two nouns to choose from.
+  // One filter only: a second one would have two nouns to choose from. A time is no second place.
   refused('ensure the Row exists in the Table above the Footer');
+  refused('ensure the Row was visible in the last 5 seconds in the Table');
+  assert.match(
+    reading('ensure the Row was visible in the Table in the last 5 seconds'),
+    /claim\.state\.when\(tense=is\/past states=visible where=relation\.filter\(word=in obj=noun\.thing\(det=the type=Table\)\) when=noun\.window/,
+  );
 });
 
 test('a time ends a claim that looks back, whatever the claim ends with, and stands nowhere else', () => {
@@ -154,6 +159,8 @@ test('a time ends a claim that looks back, whatever the claim ends with, and sta
     'ensure the Row contained a Cell in the last 5 seconds',
     'ensure the Checkbox was in the "A" Row in the last 5 seconds',
     'ensure the Cell was between 3 and 5 in the last 5 seconds',
+    'ensure the Row was visible in the 2nd Table in the last 5 seconds',
+    'ensure the Row did not exist in the Table in the last 5 seconds',
     'ensure the Row was not between the 1st Row and the 3rd Row in the last 5 seconds',
     'ensure the Cell was greater than {{x}} plus 5 in the last 5 seconds',
     'ensure the "Due" Cell date was the "Start" Cell date plus 3 days in the last 5 seconds',
@@ -170,6 +177,7 @@ test('a time ends a claim that looks back, whatever the claim ends with, and sta
   };
   assert.match(why('ensure the Cell is "Saving" in the last 5 seconds'), /a claim about now .* at 31/);
   assert.match(why('ensure the Row is visible in the last 5 seconds'), /a claim about now/);
+  assert.match(why('ensure the Row is visible in the Table in the last 5 seconds'), /a claim about now/);
   assert.match(why('ensure the Cell is between 3 and 5 in the last 5 seconds'), /a claim about now/);
   for (const line of [
     'enter "Ada" in the last 5 seconds',

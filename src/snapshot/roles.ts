@@ -3,6 +3,7 @@ import { chosenByTick, rolesOfTypes } from '../element-types/index.ts';
 import { editDistance, keptShort } from '../registry/index.ts';
 import { IdBook } from './ids.ts';
 import { ATTR } from './model.ts';
+import { wordsUnseen } from './stylewords.ts';
 
 /** Signs of no width that only say where a line may break, or keep an empty line its height: nobody reads them. */
 const UNSEEN = /[\u200b\u2060\ufeff]/g;
@@ -205,7 +206,7 @@ function wordsIn(el: Element, known?: Known): string {
   let out = known?.words.get(el);
   if (out !== undefined) return out;
   out = '';
-  const says = !known?.unseen || !(known.unseen.has(el) || shut(el) || el.hasAttribute(ATTR.inkless));
+  const says = !known?.unseen || !(known.unseen.has(el) || shut(el) || wordsUnseen(el));
   for (let c = el.firstChild; c; c = c.nextSibling) {
     if (c.nodeType === 3) out += says ? (c as Text).data : '';
     else if (c.nodeType === 1) {

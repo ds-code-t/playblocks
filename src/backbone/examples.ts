@@ -184,6 +184,8 @@ export const EXAMPLES: Example[] = [
     'ensure they are disabled',
     'ensure the Row is visible in the Table',
     'ensure the Toast was displayed in the last 5 seconds',
+    'ensure the "New" Row was visible in the Table in the last 5 seconds',
+    'ensure the "New" Row did not exist in the Table in the last 5 seconds',
     'ensure the "State" Cell was "Saving" or "Saved" in the last 5 seconds',
     'ensure the "Total" Cell was greater than 40 in the last minute',
     'ensure the Row did not contain "Late" in the last 2 minutes',

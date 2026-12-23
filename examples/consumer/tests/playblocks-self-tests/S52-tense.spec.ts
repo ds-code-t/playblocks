@@ -13,6 +13,12 @@ test('a toast that showed for a moment was visible, and now it is not', async ()
   await pb('wait for 1 second');
   await pb('ensure the "Saved for a moment" Text is not visible');
   await pb('ensure the "Saved for a moment" Text was visible in the last 10 seconds');
+  // In a place too, and by an adverb: it is asked of the same moments.
+  await pb('ensure the "Saved for a moment" Text was visible in the Page in the last 10 seconds');
+  await pb('ensure the "Saved for a moment" Text did not exist in the "States" Section in the last 10 seconds');
+  await expect(
+    pb('ensure the Text containing "Saved for" did not loosely contain "SAVED FOR" in the last 10 seconds'),
+  ).rejects.toThrow(/no, it did/);
   await expect(pb('ensure the "Never shown" Text was visible')).rejects.toThrow(/no/);
   await pb('ensure the "Never shown" Text was not visible');
 });

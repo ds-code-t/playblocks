@@ -53,6 +53,11 @@ test('what lies over an input and is none of it covers it, and so does a sheet o
   const drawn = `<i ${box('i')}></i>Agree</label>`;
   assert.deepEqual(told(words(dimmed) + under + drawn), ['reachable', 'sheet', 'i']);
   assert.deepEqual(told(words(seen) + under + drawn), ['visible', 'sheet', 'i']);
+  // The same where the label stands somewhere else, and the drawing takes the click itself.
+  const apart = (more: string) =>
+    `<div ${box('sheet', '0,0,800,600')}></div><p ${box('p', '0,0,200,40')}>${under.replace('type', 'id="c" type')}<i ${box('i')} data-pb-click="1"></i></p><label for="c" ${box('lab', '300,5,100,30')} ${more}>Agree</label>`;
+  assert.deepEqual(told(apart(dimmed)), ['reachable', 'sheet', 'i']);
+  assert.deepEqual(told(apart(seen)), ['visible', 'sheet', 'i']);
   // A link in the label goes its own way.
   const link = `<a href="#t" ${box('a', '15,5,90,30')}>Terms</a>`;
   assert.deepEqual(told(`${words(seen)}${input('a')}${link}</label>`), ['reachable', 'a', 'in']);

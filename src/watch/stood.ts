@@ -50,6 +50,8 @@ export interface StoodRules {
     string
   >;
   scope: string;
+  /** Letters drawn smaller than this (px) nobody reads. */
+  least: number;
 }
 
 /** What the observer of the page asks of its keeper. */
@@ -77,6 +79,7 @@ export function stoodKeeper(
   styledLetters: (text: string, transform: string) => string,
   roots: () => ShadowRoot[],
   contentWords: (el: Element, content: string) => string | undefined,
+  clipsAll: (clip: string, clipPath: string) => boolean,
   /** Whether words drawn so are seen (`src/driver/ink.ts`). */
   inInk: (styles: Iterable<WordsStyle>) => boolean,
 ): StoodKeeper {
@@ -133,6 +136,36 @@ export function stoodKeeper(
     const up = around(el);
     return (up && keptOf(up)) || OPEN;
   };
+  /** So far (px) off its place, what a style draws is off the page. */
+  const FAR = -999;
+  /**
+   * Whether its style puts what it draws where nobody sees it: squeezed to nothing, cut away, moved off the
+   * page or beside the window, or too small to read.
+   */
+  const putAway = (css: CSSStyleDeclaration): boolean => {
+    const [a = 1, b = 0, c = 0, d = 1, x = 0, y = 0] = css.transform.startsWith('matrix(')
+      ? css.transform.slice(7).split(',').map(Number.parseFloat)
+      : [];
+    if (!(a * d - b * c) || /^0(?: |$)/.test(css.scale) || clipsAll(css.clip, css.clipPath)) return true;
+    const [font, left, top, w, h, indent] = [
+      css.fontSize,
+      css.left,
+      css.top,
+      css.width,
+      css.height,
+      css.textIndent,
+    ].map((v) => Number.parseFloat(v) || 0) as [number, number, number, number, number, number];
+    if (font < rules.least || indent <= FAR || x <= FAR || y <= FAR) return true;
+    if (
+      css.overflow === 'hidden' &&
+      css.display !== 'inline' &&
+      (css.width === '0px' || css.height === '0px')
+    )
+      return true;
+    if (css.position === 'absolute') return left <= FAR || top <= FAR;
+    if (css.position !== 'fixed') return false;
+    return left + w <= 0 || top + h <= 0 || left >= innerWidth || top >= innerHeight;
+  };
   /** The words its style draws before and after what stands in an element, where they show. */
   const drawn = (el: Element): string => {
     let out = '';
@@ -141,25 +174,24 @@ export function stoodKeeper(
       const { content } = css;
       if (content === 'none' || content === 'normal' || content === '""') continue;
       if (css.display === 'none' || css.visibility !== 'visible' || Number(css.opacity) === 0) continue;
-      const words = css.fontSize === '0px' ? undefined : contentWords(el, content);
-      if (words?.trim())
+      const words = contentWords(el, content);
+      if (words?.trim() && !putAway(css) && inInk(stylesRound(el, css)))
         out += ` ${marks[at]}="${safe(styledLetters(words, css.textTransform).slice(0, 200))}"`;
     }
     return out;
   };
   /** What words are drawn with, by the style of what they are right on, then by those of what that stands in. */
-  function* stylesRound(el: Element): Generator<WordsStyle> {
-    for (let e: Element | null = el; e; e = around(e)) {
-      const css = getComputedStyle(e);
-      yield {
-        fill: css.webkitTextFillColor,
-        line: css.webkitTextStrokeWidth,
-        shadow: css.textShadow,
-        clip: css.backgroundClip,
-        ground: css.backgroundColor,
-        picture: css.backgroundImage,
-      };
-    }
+  function* stylesRound(el: Element, drawnBy?: CSSStyleDeclaration): Generator<WordsStyle> {
+    const of = (css: CSSStyleDeclaration): WordsStyle => ({
+      fill: css.webkitTextFillColor,
+      line: css.webkitTextStrokeWidth,
+      shadow: css.textShadow,
+      clip: css.backgroundClip,
+      ground: css.backgroundColor,
+      picture: css.backgroundImage,
+    });
+    if (drawnBy) yield of(drawnBy);
+    for (let e: Element | null = el; e; e = around(e)) yield of(getComputedStyle(e));
   }
   /** That the words right on an element are in no ink, as the reader of the page marks it. */
   const inkless = (el: Element): string => {

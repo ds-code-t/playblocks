@@ -80,6 +80,59 @@ test('a Text is called by the words its styles draw, with its own words and alon
   assert.equal(String(await runSentence(page, 'save the "3 new" Text as "n"')), '3 new');
 });
 
+/** The ways a page keeps words out of sight, and of each how the same words show. */
+const HIDDEN: Record<string, [hidden: string, shown: string]> = {
+  squeezed: ['display: inline-block; transform: scale(0)', 'transform: none'],
+  left: ['position: absolute; left: -9999px', 'left: auto'],
+  below: ['position: fixed; top: 200vh', 'top: auto'],
+  clipped: ['position: absolute; clip: rect(0 0 0 0)', 'clip: auto'],
+  cut: ['display: inline-block; clip-path: inset(50%)', 'clip-path: none'],
+  flat: ['display: block; height: 0; overflow: hidden', 'height: auto'],
+  tiny: ['font-size: 1px', 'font-size: 14px'],
+  white: ['color: #fff', 'color: #000'],
+  clear: ['color: transparent', 'color: #000'],
+  moved: ['display: block; text-indent: -999px', 'text-indent: 0'],
+};
+const OUT_OF_SIGHT = `<!doctype html><meta charset="utf-8"><style>p { position: relative; } b { font-weight: normal; }
+  ${Object.entries(HIDDEN)
+    .map(
+      ([k, [hidden, shown]]) =>
+        `.${k} b::after { content: "drawn ${k}"; ${hidden}; } .${k} i { ${hidden}; } .${k}.on b::after, .${k}.on i { ${shown}; }`,
+    )
+    .join('\n')}
+  .badge { position: relative; width: 60px; height: 20px; color: #fff; }
+  .badge::before { content: ""; position: absolute; inset: 0; background: #c00; } .badge::after { content: "9 left"; position: absolute; left: 4px; }
+  .photo { position: relative; color: #fff; } .photo i { position: absolute; inset: 0; background: #024; } .photo::after { content: "on the box"; position: relative; }
+</style>${Object.keys(HIDDEN)
+  .map((k) => `<p class="${k}">Own <b></b></p><p class="${k}">Its <i>written ${k}</i></p>`)
+  .join('')}<div class="badge"></div><div class="photo"><i></i></div>
+<button style="width: 40px; height: 20px; text-indent: -999px; overflow: hidden; background: #06c">Find</button>`;
+
+test('words a style draws where nobody sees them are no more visible than the same words in an element', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(OUT_OF_SIGHT);
+  const is = (text: string, how: string) =>
+    runSentence(page, `ensure the "${text}" Text is ${how}`, { timeout: 500 });
+  for (const k of Object.keys(HIDDEN))
+    for (const text of [`drawn ${k}`, `written ${k}`]) await is(text, 'not visible');
+  // White on a box that is drawn under it, by the style too, is read.
+  await is('9 left', 'visible');
+  await is('on the box', 'visible');
+  // A picture in place of a text: the button shows, and its words do not.
+  await is('Find', 'not visible');
+  await runSentence(page, 'ensure the last Button is visible', { timeout: 500 });
+  await page.evaluate(() => {
+    for (const p of document.querySelectorAll('p')) p.classList.add('on');
+  });
+  for (const k of Object.keys(HIDDEN))
+    for (const text of [`drawn ${k}`, `written ${k}`]) await is(text, 'visible');
+});
+
 test('the words a style drew are told in a check of the past', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
@@ -92,6 +145,7 @@ const PAGE = ${JSON.stringify(`${PAGE}
 <button onclick="box.classList.add('busy'); setTimeout(() => box.classList.remove('busy'), 300)">Save</button>
 <button onclick="setTimeout(() => { weight.className = '' }, 50)">Bare</button>
 <span id="tip" data-tip="Click me">Help</span>`)};
+const HIDDEN = ${JSON.stringify(OUT_OF_SIGHT)};
 const seen = (text) => pb('ensure the "' + text + '" Text was visible in the last 5 seconds');
 const unseen = (text) => pb('ensure the "' + text + '" Text was not visible in the last 5 seconds');
 test.beforeEach(({ page }) => page.setContent(PAGE));
@@ -107,6 +161,24 @@ test('a word that comes with a class round it', async ({ page }) => {
   await page.waitForTimeout(500);
   await pb('ensure the "Saving" Text is not visible');
   await seen('Saving'); await seen('State Saving');
+});
+test('words that came into sight and went, and those that never did', async ({ page }) => {
+  await page.setContent(HIDDEN);
+  await page.waitForTimeout(300);
+  // Nothing keeps on what words stood, so white on white is not told.
+  const ways = ['squeezed', 'left', 'below', 'clipped', 'cut', 'flat', 'tiny', 'clear', 'moved'];
+  const all = (on, name = 'on') =>
+    page.evaluate(([on, name]) => document.querySelectorAll('p').forEach((p) => p.classList.toggle(name, on)), [on, name]);
+  // A change round them that brings none into sight.
+  await all(true, 'other');
+  await page.waitForTimeout(100);
+  await all(false, 'other');
+  for (const k of ways) await unseen('drawn ' + k);
+  await all(true);
+  await page.waitForTimeout(100);
+  await all(false);
+  await pb('ensure the "drawn left" Text is not visible');
+  for (const k of ways) await seen('drawn ' + k);
 });
 test('a unit that went, and a hint', async ({ page }) => {
   await pb('hover over the "Help" Text');

@@ -61,6 +61,35 @@ test('order and length on values and on what the page shows', async (t: TestCont
     ['ensure the Rows do not contain the "Nope" Cell text', 'the "Nope" Cell'],
   ])
     await assert.rejects(off(line), new RegExp(`${what} it is held against is not there`), line);
+  // One of a list that is not there decides where the others leave it open: all are meant, or none.
+  await page.evaluate(() => {
+    document.querySelector('h2')!.textContent = 'ada and Bo';
+  });
+  for (const line of [
+    'ensure the 2nd Heading text contains (the 1st Cell text and the 3rd Cell text)',
+    'ensure the 2nd Heading text contains (the 1st Cell text or the "Nope" Cell text)',
+    'ensure the 2nd Heading contains (the 1st Cell text or the "Nope" Cell text)',
+    'ensure the 2nd Cell text contains (a number or the "Nope" Cell text)',
+  ])
+    await ok(line);
+  for (const line of [
+    'ensure the 2nd Heading text contains (the 1st Cell text and the "Nope" Cell text)',
+    'ensure the 2nd Heading text does not contain (the 1st Cell text and the "Nope" Cell text)',
+    'ensure the 2nd Heading contains (the 1st Cell text and the "Nope" Cell text)',
+    'ensure the 2nd Cell number is less than (the 4th Cell number and the "Nope" Cell number)',
+    'ensure the 2nd Cell text contains (a number and the "Nope" Cell text)',
+    'ensure "Bo" is (the 3rd Cell text and the "Nope" Cell text)',
+  ])
+    await assert.rejects(off(line), /the "Nope" Cell it is held against is not there/, line);
+  // So it is said of what a thing is described by.
+  for (const line of [
+    'ensure exactly 2 Rows that do not contain the "Nope" Cell text exist',
+    'ensure the Row that contains the "Nope" Cell text is visible',
+    'click the Row that contains the "Nope" Cell text',
+  ])
+    await assert.rejects(off(line), {
+      possibleCause: /the "Nope" Cell it is held against is not there/,
+    });
   await ok('if the 1st Cell text does not equal the "Nope" Cell text, ensure the "Gone" Button is visible');
   // It is waited for, and then compared.
   await page.evaluate(() =>

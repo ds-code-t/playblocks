@@ -1,5 +1,6 @@
 // The driver interface shared by every target, and the rules every reader of a page keeps.
 export { DROPPED_ATTRIBUTE, WHOLE_ATTRIBUTE } from './attributes.ts';
+export { clipsAll } from './clip.ts';
 export { inInk, strengthOf, type WordsStyle } from './ink.ts';
 export { contentWords, styledLetters } from './letters.ts';
 export {

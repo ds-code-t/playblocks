@@ -92,6 +92,7 @@ import {
   type StepAction,
   type WheneverRow,
   isCheck,
+  isGesture,
   leads,
   listOf,
   waitsForArrival,
@@ -1519,9 +1520,9 @@ const isType = (vtype: string | undefined): boolean => !!vtype && !!valueTypeDef
  * something that is not a written value?
  */
 function typedCompare(subject: Operand, b: Bound): boolean {
-  // What fills a slot is asked for its kind by the evaluator; what looks back or in a place says so itself.
-  if (hasKinds(subject) && !b.past && !b.where?.length && b.within === undefined) return true;
-  if (b.claim.kind !== 'couple' || b.past) return false;
+  // What fills a slot is asked for its kind by the evaluator.
+  if (hasKinds(subject)) return true;
+  if (b.claim.kind !== 'couple') return false;
   // What is made of values, or found in a text, is worked out by the evaluator.
   const made = (o: Operand): boolean =>
     o.kind === 'sum' || o.kind === 'found' || (o.kind === 'list' && o.items.some(made));
@@ -1619,22 +1620,44 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     [operand(subjR, c), b.claim.object].some(isPattern)
   )
     throw cannot(r, c.line, 'a pattern is matched or not, so no margin says how near it is');
-  // A comparison modifier the runner does not store is the lexicon's.
-  // Ignoring case and as written are the runner's compare, so a margin stays with them.
-  const held = heldValueCompare(operand(subjR, c), b.claim);
-  // A comparison by a value type's definition (its precision and tolerance, `about`, a margin on
-  // something read off the page) is the evaluator's.
-  if (typedCompare(operand(subjR, c), b))
-    return { ...base, lex: { check: { subject: operand(subjR, c), claim: b.claim } } };
+  let subject = operand(subjR, c);
+  if (b.there) base.there = b.there;
+  if (b.where?.length) {
+    if (subject.kind !== 'thing') throw cannot(r, c.line, 'a place narrows a thing, not a value');
+    subject = { ...subject, filters: [...subject.filters, ...b.where] };
+  }
+  // A written text with a state only an element has (`"Save" is enabled`): the thing called that
+  // (`the "Save" Element`). The state table says what each state may be asked of.
   if (
-    held === undefined &&
-    (JSON.stringify(b.claim).includes('"modifier"') ||
-      JSON.stringify(operand(subjR, c)).includes('"modifier"'))
+    subject.kind === 'value' &&
+    subject.quote === 'double' &&
+    b.claim.kind === 'state' &&
+    !stateAskedOf(b.claim.state).includes('value')
   )
-    return { ...base, lex: { check: { subject: operand(subjR, c), claim: b.claim } } };
-  // A picture kept before: `the "Checkout" Clip is alike`, `… Clip's likeness is at least 80`.
+    subject = { kind: 'thing', states: [], filters: [], article: 'the', name: subject, type: 'Element' };
+  // A step's record answers a check on it (`checks.ts`), and it says how the step stands now.
+  const onStep =
+    subject.kind === 'thing' &&
+    !!subject.type &&
+    wordsTagged(c.engine.defs, 'runnable').includes(subject.type);
+  if (onStep && b.past) throw cannot(r, c.line, 'a step is asked how it stands now, not how it stood');
   const pic = (x: Reading): StepAction['kept'] =>
     typeOf(x) === 'Clip' ? 'Clip' : typeOf(x) === 'Frozen Page' ? 'Frozen Page' : undefined;
+  if (b.past && pic(isNode(subjR) && idOf(subjR) === 'noun.part' ? (subjR.of as Reading) : subjR))
+    throw cannot(r, c.line, 'a kept picture is held against the page as it is now, not as it was');
+  // How it stood is told before anything a plain comparison leaves out: its time, its adverb, its margin.
+  if (b.past) return pastOf2(base, subject, b, r, c);
+  // A comparison modifier the runner does not store is the lexicon's.
+  // Ignoring case and as written are the runner's compare, so a margin stays with them.
+  const held = heldValueCompare(subject, b.claim);
+  // A comparison by a value type's definition (its precision and tolerance, `about`, a margin on
+  // something read off the page) is the evaluator's.
+  if (
+    typedCompare(subject, b) ||
+    (held === undefined && JSON.stringify([subject, b.claim]).includes('"modifier"'))
+  )
+    return { ...base, lex: { check: { subject, claim: b.claim } } };
+  // A picture kept before: `the "Checkout" Clip is alike`, `… Clip's likeness is at least 80`.
   if (pic(subjR) && b.claim.kind === 'state' && b.claim.state === 'alike')
     return { ...base, kept: pic(subjR), value: nameOf(subjR), ...(b.claim.not ? { not: true } : {}) };
   if (isNode(subjR) && idOf(subjR) === 'noun.part' && pic(subjR.of as Reading) && b.claim.kind === 'couple') {
@@ -1647,12 +1670,6 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
       value: nameOf(subjR.of as Reading),
       closeness: n / 100,
     };
-  }
-  let subject = operand(subjR, c);
-  if (b.there) base.there = b.there;
-  if (b.where?.length) {
-    if (subject.kind !== 'thing') throw cannot(r, c.line, 'a place narrows a thing, not a value');
-    subject = { ...subject, filters: [...subject.filters, ...b.where] };
   }
   const kept = ofKept(subject) || (b.claim.kind === 'couple' && ofKept(b.claim.object));
   // A margin: two values compared, so far apart at most. An adverb on that comparison stays.
@@ -1672,23 +1689,6 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
         ...(b.claim.not ? { not: true } : {}),
       };
   }
-  // A written text with a state only an element has (`"Save" is enabled`): the thing called that
-  // (`the "Save" Element`). The state table says what each state may be asked of.
-  if (
-    subject.kind === 'value' &&
-    subject.quote === 'double' &&
-    b.claim.kind === 'state' &&
-    !stateAskedOf(b.claim.state).includes('value')
-  )
-    subject = { kind: 'thing', states: [], filters: [], article: 'the', name: subject, type: 'Element' };
-  // A step's record answers a check on it (`checks.ts`), and it says how the step stands now.
-  const onStep =
-    subject.kind === 'thing' &&
-    !!subject.type &&
-    wordsTagged(c.engine.defs, 'runnable').includes(subject.type);
-  if (onStep && (b.past || b.within !== undefined))
-    throw cannot(r, c.line, 'a step is asked how it stands now, not how it stood');
-  if (b.past) return pastOf2(base, subject, b, r, c);
   // A value compared with a list of values (`"b" is "a" or "b" or "c"`): the runner's own list
   // comparison (each, or any, by the joining word).
   {
@@ -1699,7 +1699,6 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
       cl.kind === 'couple' &&
       asText(subject) &&
       !subject.modifier &&
-      b.within === undefined &&
       obj?.kind === 'list' &&
       (obj.by === 'and' || obj.by === 'or') &&
       obj.items.every((x) => asText(x) && !x.modifier) &&
@@ -1723,7 +1722,6 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
   if (
     !kept &&
     subject.kind === 'value' &&
-    b.within === undefined &&
     b.claim.kind === 'couple' &&
     b.claim.object.kind === 'value' &&
     comparesValues(b.claim.word)
@@ -1745,7 +1743,6 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
   if (
     subject.kind === 'value' &&
     !subject.modifier &&
-    b.within === undefined &&
     b.claim.kind === 'state' &&
     b.claim.state === 'resolved'
   )
@@ -1757,7 +1754,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     };
   // A list of described things (`A or B is visible`, `none of (A and B) are visible`): the runner's
   // own list, so the message stays "none of the N items passed" / "it holds for …".
-  const listed = b.within === undefined ? descriptionList(subject) : undefined;
+  const listed = descriptionList(subject);
   if (listed) {
     const cl = b.claim;
     const no = cl.not ? { not: true } : {};
@@ -1779,7 +1776,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
   }
   // A plain check on one described thing: the runner's own check, which every driver runs.
   const d = countsWords(subject, b.claim) ? undefined : runnerTarget(subject);
-  if (d && b.within === undefined) {
+  if (d) {
     const cl = b.claim;
     const no = cl.not ? { not: true } : {};
     if (cl.kind === 'state') return { ...base, target: d, expect: cl.state, ...no };
@@ -1801,9 +1798,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
   // Each state is asked of the record; how the check fails is said once, on the whole.
   const joined = d && onStep ? stepStates({ word: base.word, target: d }, b.claim) : undefined;
   if (joined) return { ...joined, ...base };
-  const out: StepAction = { ...base, lex: { check: { subject, claim: b.claim } as Check } };
-  if (b.within !== undefined) out.within = b.within;
-  return out;
+  return { ...base, lex: { check: { subject, claim: b.claim } as Check } };
 }
 
 /** States joined and asked of a step (`the "Upload" Step is passed or failed`): the runner's own chain of checks. */
@@ -1859,13 +1854,12 @@ const countsWords = (o: Operand, claim: Claim): boolean =>
 function pastOf2(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx): StepAction {
   // An element kept under a name, as an action takes it.
   const d =
-    subject.kind === 'value' && subject.quote === 'template' && !subject.vtype
-      ? element(subject).target
-      : countsWords(subject, b.claim)
-        ? undefined
+    countsWords(subject, b.claim) || hasKinds(subject)
+      ? undefined
+      : subject.kind === 'value' && looksBackAt(subject)
+        ? element(subject).target
         : runnerTarget(subject);
-  if (!d && subject.kind !== 'thing' && subject.kind !== 'of' && subject.kind !== 'list')
-    throw cannot(at, c.line, 'a past check looks back at a described thing');
+  if (!d && !looksBackAt(subject)) throw cannot(at, c.line, 'a past check looks back at a described thing');
   const place = placeWordIn([subject, b.claim]);
   if (place)
     throw cannot(
@@ -1883,15 +1877,22 @@ function pastOf2(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx
   if (cl.not) out.not = true;
   if (d && cl.kind === 'state') return { ...out, expect: cl.state };
   if (d && cl.kind === 'exists') return { ...out, expect: 'exists' };
-  if (d && cl.kind === 'couple' && asText(cl.object)) {
+  if (d && cl.kind === 'couple' && asText(cl.object) && !cl.object.modifier && b.margin === undefined) {
     const held = { value: valueText(cl.object), ...numbersIn(subject, cl.object) };
     if (cl.is || cl.word === 'equals') return { ...out, expect: 'shows', ...held };
     if (cl.word === 'contains') return { ...out, expect: 'contains', ...held };
   }
   // Any other thing or claim is the evaluator's to check: the runner asks it whether it held, `not` aside.
   const { target: _t, ...rest } = out;
-  return { ...rest, lex: { check: { subject, claim: { ...cl, not: false } } as Check } };
+  return { ...rest, lex: { check: { subject, claim: { ...cl, not: false }, stood: true } } };
 }
+
+/** Whether a page can be asked how it stood: a thing it holds, one kept under a name, what is read off one, or several of these. */
+const looksBackAt = (o: Operand): boolean =>
+  o.kind === 'thing' ||
+  o.kind === 'of' ||
+  (o.kind === 'value' && o.quote === 'template' && !o.vtype) ||
+  (o.kind === 'list' && o.items.every(looksBackAt));
 
 // ---------- verbs: one binder per verb key, replaceable ----------
 
@@ -3334,6 +3335,22 @@ function partOfLine(n: Reading, c: BindCtx, marks: string[]): ChainOut {
   return out;
 }
 
+/** The refusal of what an arrow joins and no person does in one go with the mouse and the keys. */
+const notInGesture = (at: N, c: BindCtx): PbError =>
+  cannot(
+    at,
+    c.line,
+    'this cannot be part of a gesture joined by `->`',
+    'this may be because an arrow joins only actions on the page (move, hover, click, drag, press, type) with nothing between them; other phrases, contexts and conditions join with a comma or a semicolon',
+  );
+
+/** Refuse a step beside an arrow that is no action on the page, or that has one to fall back on (`or`). */
+function inGesture(at: N, actions: StepAction[], c: BindCtx): void {
+  const verb = (a: StepAction) => c.engine.defs.words.find((w) => w.kind === 'verb' && w.key === a.word);
+  const fits = (a: StepAction): boolean => isGesture(a, verb(a)) && (!a.orElse || fits(a.orElse));
+  if (!actions.every(fits)) throw notInGesture(at, c);
+}
+
 function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
   if (!isNode(n)) throw cannot(undefined, c.line, 'this line cannot be read');
   const id = idOf(n);
@@ -3347,6 +3364,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
       const out: StepAction[] = [];
       let ifItFails: ChainOut['ifItFails'];
       let mark: string | undefined;
+      let before: N = n;
       let pendingOr: StepAction[] | undefined;
       for (const it of items) {
         if (isNode(it) && idOf(it) === 'mark.step') {
@@ -3358,10 +3376,16 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
         if (b.ifItFails && items.length === 1) ifItFails = b.ifItFails;
         else if (b.ifItFails) for (const a of b.actions) a.ifItFails = b.ifItFails;
         if (mark === 'semicolon') b.actions[0].chained = true;
-        if (mark === 'arrow') b.actions[0].gesture = true;
+        if (mark === 'arrow') {
+          inGesture(before, out.slice(-1), c);
+          inGesture(it as N, b.actions, c);
+          for (const a of b.actions) a.gesture = true;
+        }
+        before = it as N;
         if (mark === 'or') {
           // `click A or click B`: the first that works.
           const prev = out.pop() as StepAction;
+          if (prev.gesture) inGesture(it as N, b.actions, c);
           pendingOr = [...(pendingOr ?? [prev]), ...b.actions];
           out.push(orElse(pendingOr));
         } else {
@@ -3407,6 +3431,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
       return { ...rest, actions: [{ word: word('else'), reading: n }, ...rest.actions] };
     }
     case 'chain.after': {
+      if (tagOf(n.mark as N) === 'arrow') throw notInGesture(n.then as N, c);
       const steps = partOfLine(n.steps as Reading, c, marks);
       const then = partOfLine(n.then as Reading, c, marks);
       return {

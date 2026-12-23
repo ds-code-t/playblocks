@@ -197,8 +197,8 @@ export interface LoopSide<C> {
   under?(c: C, last: StepAction | undefined, value: unknown): Promise<void>;
   /** Before a phrase, set up what the next phrase answers (a Dialog); true when the next is done by it. */
   ahead?(a: StepAction, next: StepAction, c: C): Promise<boolean>;
-  /** Phrases joined by `->`: one gesture, nothing between them. */
-  gesture?(group: StepAction[], c: C): Promise<unknown>;
+  /** Phrases joined by `->`: one gesture, nothing between them. `run` does them, by the side of what is in one. */
+  gesture?(group: StepAction[], c: C, run: (inside: LoopSide<C>, c: C) => Promise<unknown>): Promise<unknown>;
   /** After a phrase, before the next (a name kept, focus dropped, a pause). */
   after?(a: StepAction, next: StepAction | undefined, c: C): Promise<void>;
   /** Stop before the next phrase when a trigger said so (never mid-phrase). */
@@ -303,6 +303,21 @@ export async function runPlan<C>(
       continue;
     }
     const next = actions[i + 1];
+    // Phrases joined by `->` are one gesture: nothing at all runs between them.
+    if (next?.gesture && side.gesture) {
+      const from = i;
+      while (actions[i + 1]?.gesture) i++;
+      const group = actions.slice(from, i + 1);
+      // What given lines named is worked out before it begins; what may be passed over is, in its turn.
+      for (const x of group) if (!x.orElse && !x.ifItFails) await side.given?.(x, c, false);
+      side.stop?.();
+      // A Dialog that the last of them opens is answered before anything goes on.
+      if (actions[i + 1]?.dialog) i++;
+      const all = actions.slice(from, i + 1);
+      result = await side.gesture(group, c, (inside, there) => runPlan(all, inside, there));
+      await side.after?.(group.at(-1)!, actions[i + 1], c);
+      continue;
+    }
     /** What the phrase after answers is made ready; true where that phrase is done by it. */
     const readied = async () => {
       // An answer to a dialog is read before the phrase that opens it.
@@ -360,30 +375,19 @@ export async function runPlan<C>(
       over();
       return result;
     }
-    if (await readied()) {
-      result = await side.phrase(a, c);
-      i++;
-      continue;
-    }
     // `return`: the line stops here and gives its value back.
     if (a.word === 'return') return side.phrase(a, c);
     side.stop?.();
-    // Phrases joined by `->` are one gesture: nothing at all runs between them.
-    if (next?.gesture && side.gesture) {
-      let j = i;
-      while (actions[j + 1]?.gesture) await side.given?.(actions[++j], c, false);
-      result = await side.gesture(actions.slice(i, j + 1).map(settled), c);
-      i = j;
-      await side.after?.(actions[j], actions[j + 1], c);
-      continue;
+    // `click the Button 3 times`: only this phrase repeats, and what answers it answers the last.
+    const times = a.repeatTimes === undefined ? 1 : timesOf(a.repeatTimes);
+    const once = a.repeatTimes === undefined ? a : { ...a, repeatTimes: undefined };
+    let done = false;
+    for (let k = 1; k <= times; k++) {
+      if (k === times) done = await readied();
+      result = await side.phrase(k > 1 ? { ...once, again: true } : once, c);
     }
-    if (a.repeatTimes !== undefined) {
-      // `click the Button 3 times`: only this phrase repeats.
-      const n = timesOf(a.repeatTimes);
-      const once = { ...a, repeatTimes: undefined };
-      for (let k = 0; k < n; k++) result = await side.phrase(k ? { ...once, again: true } : once, c);
-    } else result = await side.phrase(a, c);
-    await side.after?.(a, next, c);
+    if (done) i++;
+    await side.after?.(a, actions[i + 1], c);
   }
   over();
   if (nested && !ran && (active || !inIf)) await side.under?.(c, actions.at(-1), result);

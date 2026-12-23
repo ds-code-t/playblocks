@@ -489,6 +489,7 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
         return;
       case 'claim.state':
       case 'claim.state.where':
+      case 'claim.state.when':
         states(c.states, c.at, of);
         if (c.where !== undefined) claim(c.where, of);
         return;
@@ -515,6 +516,7 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
       case 'claimverb.filter':
       case 'alone.claim':
       case 'alone.claim.where':
+      case 'alone.claim.when':
       case 'alone.filter':
         ask('claimverb', c.word, c.at, of, { holds: holdsOf(engine, c.obj), adverb: c.adverb });
         visit(c.obj);

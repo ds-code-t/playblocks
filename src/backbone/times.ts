@@ -22,6 +22,13 @@ const ENDS: Record<string, string> = {
   'span.claim': 'to',
 };
 
+/** The claims with a time of their own, and each without it. */
+const TIMED: Record<string, string> = {
+  'span.when': 'span.claim',
+  'claim.state.when': 'claim.state.where',
+  'alone.claim.when': 'alone.claim.where',
+};
+
 /** A filter that says a time: `in the last 5 seconds`. */
 const saysTime = (f: unknown): f is N => isNode(f) && base(f) === 'relation.filter' && isTime(f.obj);
 const isTime = (o: unknown): o is N => isNode(o) && base(o) === 'noun.window';
@@ -74,10 +81,11 @@ export function timeOfClaim(claim: ReadingNode): TimedClaim | undefined {
     return { ...x, filters: [...filters.slice(0, -1), { ...holder, [key]: inside }] };
   };
   const n = claim as N;
-  // Between two ends the time is the claim's own.
-  if (base(n) === 'span.when') {
+  // Between two ends, and after a place, the time is the claim's own.
+  const untimed = TIMED[base(n)];
+  if (untimed) {
     const { when, ...rest } = n;
-    return { time: when as N, rest: { ...rest, is: 'span.claim' } as N, read: [] };
+    return { time: when as N, rest: { ...rest, is: n.is.replace(base(n), untimed) } as N, read: [] };
   }
   const end = ENDS[base(n)];
   if (!end || n[end] === undefined) return undefined;

@@ -235,6 +235,8 @@ export interface Check {
   claim: Claim;
   /** The claim popped out of the subject's own filters, or `exists` was taken. */
   popped?: 'filter' | 'exists';
+  /** It asks how its subject stood: a reference there is the thing it names, not the value kept of it. */
+  stood?: true;
 }
 
 /** Is the operand a value, however it is come by, and no thing on a page? */

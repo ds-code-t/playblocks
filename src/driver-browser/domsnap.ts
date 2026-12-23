@@ -17,6 +17,7 @@
 // reader in the page knows no paint order: its hit tests are asked of the page instead (`points`).
 import type { CDPSession } from '@playwright/test';
 import {
+  clipsAll,
   DROPPED_ATTRIBUTE,
   isSecretField,
   secretFields,
@@ -298,11 +299,13 @@ const BLEND: Record<string, (a: number, b: number) => number> = {
   difference: (a, b) => Math.abs(a - b),
   exclusion: (a, b) => a + b - (2 * a * b) / 255,
 };
-/** Whether words of a colour hardly show on another. */
-const faint = (fg: string, bg: string): boolean => {
+/** How much words of a colour stand out on another. */
+const contrastOf = (fg: string, bg: string): number => {
   const of = (c: string) => c.split(',').map(Number) as [number, number, number];
-  return contrastRatio(of(fg), of(bg)) < 2;
+  return contrastRatio(of(fg), of(bg));
 };
+/** Whether words of a colour hardly show on another. */
+const faint = (fg: string, bg: string): boolean => contrastOf(fg, bg) < 2;
 const mix = (c: string, backdrop: string, f: (a: number, b: number) => number) => {
   const a = c.split(',').map(Number);
   const b = backdrop.split(',').map(Number);
@@ -313,25 +316,6 @@ function filterOpacity(f: string): number {
   for (const m of f.matchAll(/opacity\(\s*([\d.]+)(%?)\s*\)/g)) o *= Number(m[1]) / (m[2] ? 100 : 1);
   return o;
 }
-/** The element's own clip or clip-path leaves nothing to paint (screen-reader-only text). */
-function clipsAll(clip: string | undefined, cp: string | undefined): boolean {
-  if (clip && clip !== 'auto') {
-    const v = (clip.match(/-?[\d.]+/g) ?? []).map(Number);
-    if (v.length === 4 && (v[2] - v[0] <= 0 || v[1] - v[3] <= 0)) return true;
-  }
-  const inset = cp?.match(/^inset\(([^)]*)\)/);
-  if (inset) {
-    const pct = inset[1]
-      .split(/\s+/)
-      .filter((x) => x.endsWith('%'))
-      .map((x) => Number.parseFloat(x));
-    const [t, r = t, b = t, l = r] = pct;
-    if (pct.length && (t + b >= 100 || r + l >= 100)) return true;
-  }
-  if (cp && /^(circle|ellipse)\(0(px|%)?[\s)]/.test(cp)) return true;
-  return false;
-}
-
 interface Box {
   x: number;
   y: number;
@@ -921,6 +905,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const str = (i: number | undefined) => (i === undefined || i < 0 ? '' : (S[i] ?? ''));
   const prefix0 = opts.prefix ?? '';
   const docs: Nd[][] = [];
+  /** How far each document has scrolled. */
+  const scrollOf: { x: number; y: number }[] = [];
   // The screen's pixels for one CSS pixel: the top document's own box against the viewport.
   const rootAt = reply.documents[0]?.layout.nodeIndex.indexOf(0) ?? -1;
   const rootW = rootAt >= 0 ? reply.documents[0].layout.bounds[rootAt][2] : 0;
@@ -984,6 +970,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const L = d.layout;
     const sx = (d.scrollOffsetX ?? 0) / scale;
     const sy = (d.scrollOffsetY ?? 0) / scale;
+    scrollOf.push({ x: sx, y: sy });
     L.nodeIndex.forEach((ni, li) => {
       const n = list[ni];
       const t = L.text?.[li];
@@ -1300,10 +1287,20 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   };
   /**
    * What a pseudo-element draws: its layout text and its anonymous children's,
-   * kept only when drawn (laid out, visible, opacity above 0, font size above 0). The alt-text form
-   * (`content: "\f00d" / "Close"`) is drawn as its glyph; the name is read from the content itself.
+   * kept only when drawn (laid out, visible, opacity above 0, font size above 0) where a person sees it. The
+   * alt-text form (`content: "\f00d" / "Close"`) is drawn as its glyph; the name is read from the content itself.
    */
+  const drawnMemo = new Map<Nd, string>();
   const pseudoDrawn = (p: Nd): string => {
+    let drawn = drawnMemo.get(p);
+    if (drawn === undefined) {
+      drawn = drawnIn(p);
+      if (drawn && p.pseudoKind !== 'marker' && outOfSight(p)) drawn = '';
+      drawnMemo.set(p, drawn);
+    }
+    return drawn;
+  };
+  const drawnIn = (p: Nd): string => {
     const st = p.style;
     if (!p.box || gone(p) || !inked(p)) return '';
     if (st && (st.visibility !== 'visible' || Number(st.opacity) === 0)) return '';
@@ -1315,6 +1312,70 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     };
     walk(p);
     return parts.join('');
+  };
+  const nothing = (b: Box) => b.w < THRESHOLDS.size || b.h < THRESHOLDS.size;
+  /** The box round all of these; none of none. */
+  const roundAll = (runs: Box[]): Box | undefined => {
+    if (!runs.length) return undefined;
+    const [x, y] = [Math.min(...runs.map((r) => r.x)), Math.min(...runs.map((r) => r.y))];
+    const right = Math.max(...runs.map((r) => r.x + r.w));
+    return { x, y, w: right - x, h: Math.max(...runs.map((r) => r.y + r.h)) - y };
+  };
+  /** Above or left of where a page begins, no scroll brings it in. */
+  const offPage = ({ doc }: Nd, b: Box): boolean =>
+    b.x + b.w + scrollOf[doc].x <= 0 || b.y + b.h + scrollOf[doc].y <= 0;
+  /** The colour letters are filled with; those drawn by their line, their shadow or the ground in their shape have none. */
+  const lettersOf = ({ '-webkit-text-fill-color': fill }: NonNullable<Nd['style']>) =>
+    strengthOf(fill) >= THRESHOLDS.opacity ? rgb(fill) : undefined;
+  const clippedAway = ({ style: st }: Nd): boolean => !!st && clipsAll(st.clip, st['clip-path']);
+  /** Whether an element's own words stand out of its box where nobody sees them (`text-indent: -999px`), as a picture in their place has it. */
+  const wordsMoved = (el: Nd): boolean => {
+    const runs = el.kids.flatMap((k) => (k.type === 3 ? (k.runs ?? []) : []));
+    const at = roundAll(runs);
+    if (!at || !el.box || clippedAway(el) || offPage(el, el.box)) return false;
+    const cut = STILL.test(overflowOf(el)) && !nothing(el.box);
+    return offPage(el, at) || (cut && nothing(intersect(at, el.box)!));
+  };
+  /**
+   * Whether no person sees the words a style draws in an element, for where they stand and how they look, as
+   * the element itself is asked (`#level` of the snapshot): squeezed to nothing, cut away, moved off the page,
+   * past what cuts them off, too small to read, or in the colour of what they stand on. What hides the element
+   * hides them too, and is told of it.
+   */
+  const outOfSight = (p: Nd): boolean => {
+    const [st, own] = [p.style, ofEl(p.parent)];
+    if (!st || !p.box || !own?.box) return false;
+    if (clippedAway(p)) return true;
+    const { runs = [] } = p;
+    if (!p.box.w || !p.box.h) return true;
+    // Where the words themselves are: a box may be wider than they are, or stand where they do not.
+    let at = roundAll(runs) ?? p.box;
+    if (STILL.test(overflowOf(p))) at = intersect(at, p.box)!;
+    // What stands between them and the page, from the inside out, but for what they are placed past.
+    let how: string | undefined = st.position;
+    for (let e: Nd | undefined = own; e && !nothing(at); e = ofEl(e.parent)) {
+      const placed = how === 'fixed' || how === 'absolute';
+      if (placed && !holdsPlaced(e) && (how === 'fixed' || e.style?.position === 'static')) continue;
+      how = e.style?.position;
+      if (!e.box || !STILL.test(overflowOf(e))) continue;
+      if (e !== own && nothing(intersect(own.box, e.box)!)) break;
+      at = intersect(at, e.box)!;
+    }
+    if (nothing(at)) return true;
+    if (offPage(p, at) && !offPage(p, own.box)) return true;
+    // Fixed beside the window, no scroll brings it in.
+    if (staysOf(p) === 'fixed' && staysOf(own) !== 'fixed') {
+      const { w, h } = windowOf(p.doc);
+      if (nothing(intersect(at, { x: 0, y: 0, w, h })!)) return true;
+    }
+    const size = Number.parseFloat(st['font-size']) * (p.offsetH ? p.box.h / p.offsetH : 1);
+    if (size < THRESHOLDS.text) return true;
+    const ink = lettersOf(st);
+    if (!ink || blendOf(p)) return false;
+    const fg = `${ink.r},${ink.g},${ink.b}`;
+    let { bg }: Ground = effectiveBg(p);
+    if (bg && faint(fg, bg)) ({ bg } = groundUnder(p, fg));
+    return !!bg && contrastOf(fg, bg) < THRESHOLDS.ink;
   };
   /** An element's drawn pseudo content by kind: { before, after, marker }. */
   const pseudoOf = (n: Nd): Record<string, string> => {
@@ -1637,10 +1698,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       if (!under.length) return last ?? { bg: '255,255,255' };
       return groundOf(under.reduce((top, n) => (order.compare(n, top) > 0 ? n : top)))!;
     };
-    const places = runsIn(el)
-      .filter(({ node }) => node.parent === el)
-      .slice(0, 5)
-      .map(({ run }) => at(run.x + run.w / 2, run.y + run.h / 2));
+    // What a style draws holds its words itself.
+    const runs = el.pseudo
+      ? (el.runs ?? [])
+      : runsIn(el).flatMap(({ node, run }) => (node.parent === el ? [run] : []));
+    const places = runs.slice(0, 5).map((run) => at(run.x + run.w / 2, run.y + run.h / 2));
     const told = places.find((g) => !g.bg || !faint(fg, g.bg));
     return told ?? places[0] ?? { bg: effectiveBg(el).bg };
   };
@@ -2151,7 +2213,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         if (st) {
           const opacity = opacityOf(st);
           if (opacity < 1) parts.push(` data-pb-opacity="${Math.round(opacity * 1000) / 1000}"`);
-          if (clipsAll(st.clip, st['clip-path'])) parts.push(' data-pb-clipped="1"');
+          if (clippedAway(el)) parts.push(' data-pb-clipped="1"');
           if (gone(el)) parts.push(' data-pb-away="1"');
         }
         if (opts.topLayer?.has(el.backend)) {
@@ -2183,12 +2245,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             if (bc) parts.push(` data-pb-border="${bc.r},${bc.g},${bc.b}"`);
           }
           const ownText = el.kids.some((k) => k.type === 3 && k.value.trim());
+          if (ownText && wordsMoved(el)) parts.push(' data-pb-moved="1"');
           if (ownText && st && !inked(el))
             parts.push(` data-pb-inkless="${showsBeside(el) ? 'words' : 'all'}"`);
           else if (ownText && st) {
-            const fill = st['-webkit-text-fill-color'];
-            // Letters drawn by their line, their shadow or the ground in their shape have no colour of their own.
-            const fg = strengthOf(fill) >= THRESHOLDS.opacity ? rgb(fill) : undefined;
+            const fg = lettersOf(st);
             if (fg) {
               let f = `${fg.r},${fg.g},${fg.b}`;
               let { bg, image }: Ground = effectiveBg(el);

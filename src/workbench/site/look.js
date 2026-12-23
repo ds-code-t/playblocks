@@ -442,7 +442,7 @@ window.pbLook = (() => {
       at[i].in.every((x) => taken.get(x.choice) === x.branch) &&
       (!at[i].opens?.branch || taken.has(at[i].opens.choice));
     const mark = (i) => (marks[i] ??= { count: 0, ms: 0, status: 'ok', warn: [] });
-    const met = (ev, i) => {
+    const met = (ev, i, again) => {
       last = i;
       const { opens } = at[i];
       if (ev.branch && opens) {
@@ -464,16 +464,22 @@ window.pbLook = (() => {
         return;
       }
       const m = mark(i);
-      m.count++;
-      m.ms += ev.ms ?? 0;
-      if (ev.status === 'failed') m.status = 'failed';
-      else if (ev.status === 'soft-failed' && m.status !== 'failed') m.status = 'soft';
+      // Where the line passed over what the phrase says first (`is visible, or …`), what it says next is the
+      // same time it ran, and says how that went.
+      const { missed } = m;
+      const goesOn = missed && missed.phrase !== ev.phrase;
+      if (goesOn) m.status = missed.status;
+      else m.count++;
+      m.missed = ev.answered && { phrase: ev.phrase, status: m.status };
+      if (!again) m.ms += ev.ms ?? 0;
+      if (ev.status === 'failed' && !ev.answered) m.status = 'failed';
+      else if ((ev.answered || ev.status === 'soft-failed') && m.status !== 'failed') m.status = 'soft';
       if (ev.warn) m.warn.push(...ev.warn);
     };
     // What an `if` tries is logged before the if is decided: the if says how it went.
     for (const ev of events)
-      for (const n of ev.nth ?? [])
-        if (ps[n - 1] && (ev.branch || ps[n - 1].type !== 'sb_if')) met(ev, n - 1);
+      for (const [k, n] of (ev.nth ?? []).entries())
+        if (ps[n - 1] && (ev.branch || ps[n - 1].type !== 'sb_if')) met(ev, n - 1, ev.nth.indexOf(n) < k);
     return { marks, last, reached, at };
   }
   /**

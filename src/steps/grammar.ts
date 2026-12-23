@@ -85,9 +85,9 @@ const needsOf = (a: StepAction): string[] => {
  * its own (an outcome verb's type says how it is done). A set of a saved name, the Clock or the
  * Browser's storage is no action on an element.
  */
-export const actsOnElement = (a: StepAction): boolean =>
-  givesShape(a) === 'the element' &&
-  !verbRead(a.word)?.ends &&
+export const actsOnElement = (a: StepAction, verb = verbRead(a.word)): boolean =>
+  verb?.gives?.shape === 'the element' &&
+  !verb.ends &&
   !a.browserOp &&
   a.setting === undefined &&
   !a.clock &&
@@ -102,14 +102,12 @@ export const typesText = (a: StepAction): boolean =>
 
 /**
  * What an arrow can join: an action on an element, a word that gives the page input as a person does
- * (tagged `input`) and goes nowhere by it, and a wait between them (not one for the network).
+ * (tagged `input`) and goes nowhere by it, and a wait between them for a time or for what is on the page.
+ * `verb` is the phrase's word as the grammar it is read by defines it.
  */
-export const isGesture = (a: StepAction): boolean => {
-  if (actsOnElement(a)) return true;
-  const gives = givesShape(a);
-  return gives === 'nothing: it waits'
-    ? !a.download && !a.net
-    : gives !== 'the address' && !!verbRead(a.word)?.tags?.includes('input');
+export const isGesture = (a: StepAction, verb: ReturnType<typeof verbRead>): boolean => {
+  if (a.word === 'wait for') return !waitsForArrival(a) && !waitsForValue(a) && !a.stepState;
+  return actsOnElement(a, verb) || (verb?.gives?.shape !== 'the address' && !!verb?.tags?.includes('input'));
 };
 
 /**

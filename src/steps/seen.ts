@@ -6,7 +6,6 @@ import { getCategory, rolesOfTypes, typeMembers, typesTelling } from '../element
 import { convert, isBlankValue, noMember, notComparable, readsMember } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
-  ATTR,
   byIdFrom,
   calledWithout,
   goesOn,
@@ -27,6 +26,7 @@ import {
   tickedPartly,
   wordsDrawn,
   wordsRead,
+  wordsUnseen,
 } from '../snapshot/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { inParts } from '../driver-browser/index.ts';
@@ -95,8 +95,8 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
     if (is === undefined) throw cannotTell(word, n);
     return is;
   };
-  // Words in no colour are none that a person reads on it.
-  const read = !n.el.hasAttribute(ATTR.inkless) || readings(snap, n.el).some(Boolean);
+  // Words nobody sees are none that a person reads on it.
+  const read = !wordsUnseen(n.el) || readings(snap, n.el).some(Boolean);
   return {
     tag: n.tag,
     // What has no words on it reads as what it holds: a text field what is typed in it, a bar (a

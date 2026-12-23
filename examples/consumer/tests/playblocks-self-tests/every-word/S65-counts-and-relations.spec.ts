@@ -14,6 +14,8 @@ test('who does it, and what joins two steps: a semicolon, an arrow', async () =>
   await pb('ensure the "added 3" Text is visible');
   await pb('click the "Add" Button -> click the "Add" Button');
   await pb('ensure the "added 5" Text is visible');
+  await pb('click the "Add" Button 2 times -> click the "Add" Button');
+  await pb('ensure the "added 8" Text is visible');
 });
 
 test('a colon after a place, and after how many times', async () => {

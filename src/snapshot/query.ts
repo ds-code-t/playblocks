@@ -42,7 +42,7 @@ import {
   wordsQueryFor,
 } from './wordsfirst.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
-import { behind, readings } from './shown.ts';
+import { behind, fieldWords, readings } from './shown.ts';
 import { frameCss, snapshotBackend, XPATH3_RE } from './select.ts';
 import {
   formatQuery,
@@ -372,16 +372,24 @@ function reachableNamed(n: SNode, d: Description): boolean {
 /**
  * Each way a step may write what a person reads in an element, which a Text is called by: its words with
  * those its styles draw and without, what a field holds, what a drop-down the page draws shows as chosen
- * or says while nothing is, the name the project gives it. One not shown yet says its own.
+ * or says while nothing is, the name the project gives it. One not shown yet says its own. What names it from
+ * elsewhere, as its label does, is read there and not in it.
  */
 export function wordsIn(snap: Snapshot, n: SNode): string[] {
-  if (snap.file.kind !== 'browser' || n.level === 'hidden' || behind(n)) return ownWords(n);
+  if (snap.file.kind !== 'browser') return ownWords(n);
+  const field = fieldWords(n) ?? '';
+  if (n.level === 'hidden' || behind(n)) return [n.text, field];
   const shown = n.el.getAttribute('data-pb-shown');
   // Of a control, what its words show, a part of them too: `7 new`, drawn after a button's own.
   const inked = shown?.replace(/\s+/g, ' ');
+  const own = readings(snap, n.el);
+  const letters = (s: string) => s.replace(/\s+/g, '');
+  const said = [...own, field].map(letters);
   return [
-    ...readings(snap, n.el).filter((f) => inked === undefined || inked.includes(f)),
-    ...(shown === null ? [] : [shown, ...shown.split(' | ')]),
+    ...own.filter((f) => inked === undefined || inked.includes(f)),
+    ...(shown === null ? [] : [shown, ...shown.split(' | ')]).filter((p) =>
+      said.some((f) => f.includes(letters(p))),
+    ),
     snap.heldValue(n) ?? n.value ?? '',
     ...(n.list ? [n.list.chosen, n.list.prompt ?? ''] : []),
     ...(n.from?.name === 'override' ? [n.name] : []),
@@ -609,15 +617,15 @@ export function matchDescription(
   const marked = platformCss ? markedBy(snap, platformCss) : undefined;
   const round = [here?.boxes[kind], cat?.round && frameCss(cat.round)].filter(Boolean).join(', ');
   const boxes = round ? markedBy(snap, round) : undefined;
-  // A Text is called by each way its words are read: pieces that touch as one word, and what styles draw.
+  // A Text is called by each way its words are read: pieces that touch as one word, what styles draw, a prompt.
   const readSo = (n: SNode): boolean =>
-    !!cat?.textOnly && readings(snap, n.el).some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)));
+    !!cat?.textOnly && wordsIn(snap, n).some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)));
   let list = pool.filter((n) => {
     if (isPage(n)) return false;
     if (!marked?.has(n) && !byItself(n)) return false;
     if (d.text !== undefined && !nodeTextMatches(n, d.text, d, snap, readsHeld) && !readSo(n)) return false;
     // What a field holds is what a person sees in it.
-    if (human && !readsHeld && !shownOk(snap, n, d, cat)) return false;
+    if ((human || cat?.textOnly) && !readsHeld && !shownOk(snap, n, d, cat)) return false;
     return fits(n);
   });
   if (nests(cat) && !relative) list = innermost(list, marked);

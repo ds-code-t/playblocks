@@ -69,6 +69,15 @@ test('two words the wrong way round, and a word spelt nearly right', () => {
   assert.deepEqual(hints('click teh Row'), ['click the Row']);
 });
 
+test('a thing in a place of its own where a bare one stands goes in parentheses', () => {
+  assert.deepEqual(hints('ensure 5 is between the 2nd Cell number in the 2nd Row and 50'), [
+    'ensure 5 is between (the 2nd Cell number in the 2nd Row) and 50',
+  ]);
+  assert.deepEqual(hints('ensure 5 is between 3 and the 2nd Cell number in the 2nd Row'), [
+    'ensure 5 is between 3 and (the 2nd Cell number in the 2nd Row)',
+  ]);
+});
+
 test('every hint reads; a line with no near reading has none; a line that reads has none', () => {
   const lines = [
     'ensure the Row is checked and the Cell is visible',

@@ -11,6 +11,7 @@ import {
   outcome,
   skipping,
   softFail,
+  answered,
   throwing,
 } from './outcome.ts';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -232,6 +233,7 @@ import { tagWay } from './tags.ts';
 import { carriesTag, codeReady, profilesInForce, verbRead } from './core.ts';
 import {
   atSomeMoment,
+  eachStood,
   changesSince,
   clock,
   heldSince,
@@ -257,7 +259,6 @@ import {
   failureSlot,
   isCheck,
   leads,
-  isGesture,
   listOf,
   movesOnPage,
   type Plan,
@@ -291,6 +292,7 @@ import {
   coreOverrides,
   dateOf,
   plainOf,
+  referencesToThings,
   type Operand as LexOperand,
   BLANKS,
   useBlanks,
@@ -1918,11 +1920,11 @@ function flagNetworkCause(e: Error, ctx: RunCtx): void {
     addToError(e, `(earlier in this test: ${earlier})`);
 }
 
-/** The text of a gesture (phrases joined by ->) and the phrases it is, kept on its first. */
-const gestures = new WeakMap<StepAction, { text: string; group: StepAction[] }>();
+/** A gesture (phrases joined by ->), kept on its first: its text, the phrases it is, and those it did, each as often. */
+const gestures = new WeakMap<StepAction, { text: string; group: StepAction[]; did: StepAction[] }>();
 
-/** The numbers of a phrase in its line: those of all its phrases, for a gesture. */
-const numbersOf = (a: StepAction): number[] => nthOf(...(gestures.get(a)?.group ?? [a]));
+/** The numbers of a phrase in its line: those of all it did, for a gesture. */
+const numbersOf = (a: StepAction): number[] => (gestures.get(a)?.did ?? [a]).flatMap((x) => nthOf(x));
 
 function phraseText(a: StepAction): string {
   const g = gestures.get(a)?.text;
@@ -1958,7 +1960,7 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
   // Several joined by an arrow are one.
   countArrivals(gestures.get(a)?.group ?? [a], ctx);
   placesStay(ctx.at);
-  const names = namesRead(a);
+  const names = (gestures.get(a)?.group ?? [a]).flatMap(namesRead);
   const release = names.length ? await holdDefinitions(names) : undefined;
   try {
     return await runPhraseHeld(a, ctx, run);
@@ -2010,6 +2012,13 @@ function pageOfPhrase(a: StepAction, ctx: RunCtx): Page | undefined {
     // What it names is gone: the phrase says so.
     return undefined;
   }
+}
+
+/** The page the phrases are on is watched from now on, its loads counted (for triggers), its changes kept (for checks about the past). */
+async function listenOn({ ti, page }: RunCtx): Promise<void> {
+  await watchPage(ti, page);
+  watchLoads(page);
+  await recordChanges(page);
 }
 
 /** A phrase, with what PlayBlocks' own work in it comes to on an account of its own. */
@@ -2095,11 +2104,8 @@ async function runPhraseCounted(
     }
     // What the browsers look like may have changed: $BROWSERS and $BROWSER are read afresh next time.
     staleReserved(['BROWSERS', 'BROWSER', 'APPS', 'APP']);
-    // A page the phrase opened is watched from now on (and its loads counted, for triggers).
-    await watchPage(ctx.ti, ctx.page);
-    watchLoads(ctx.page);
-    // The change log, for checks about the past.
-    await recordChanges(ctx.page);
+    // A page the phrase opened is listened to from now on.
+    await listenOn(ctx);
     await canvasTextHere(ctx.page);
   } catch (e) {
     noteFailedPage(ctx.ti, e, ctx.page, appOfPhrase(a, ctx));
@@ -2119,6 +2125,8 @@ async function runPhraseCounted(
         nth: numbersOf(a),
         tab: tabOfPhrase(a, ctx),
         status: 'failed',
+        // The line goes on: `or`, `try` or an `if able to` answers for it.
+        ...(answered() ? { answered: true } : {}),
         level: level.reach.level,
         needs: level.needs,
         ms: Date.now() - t0,
@@ -2213,9 +2221,11 @@ async function runPhraseCounted(
   // Triggers whose condition holds now fire here, a safe point after the phrase.
   await fireTriggers('phrase', a, ctx);
   await keys;
-  const gave = gaveOn(a, r, ctx);
-  if (r === undefined && actsOnElement(a) && a.target && ctx.prev && !runsInApp(a, ctx))
-    gave.value = r = { element: actedOnWords(a), locator: String(ctx.prev) };
+  // What a gesture gives is what the last of its phrases does.
+  const by = gestures.get(a)?.did.at(-1) ?? a;
+  const gave = gaveOn(by, r, ctx);
+  if (r === undefined && actsOnElement(by) && by.target && ctx.prev && !runsInApp(by, ctx))
+    gave.value = r = { element: actedOnWords(by), locator: String(ctx.prev) };
   if (!onlyPlaces(a)) giveTo(ctx.caller, (ctx.gave = gaveOr(gave, gaveHere(ctx))));
   const value = lightValue(r);
   recordEvent({
@@ -2344,12 +2354,7 @@ const quickLook = (a: StepAction, ctx: RunCtx): RunCtx => ({
 /** The page's side of the one loop (`loop.ts`): how a phrase, a condition and a set are done here. */
 const PAGE_SIDE: LoopSide<RunCtx> = {
   async phrase(a, ctx) {
-    if (a.there)
-      return inItsPlace(a, ctx, async (own, there) => {
-        const r = await PAGE_SIDE.phrase(own, there);
-        if (own.nameAs) await nameHere(own, there);
-        return r;
-      });
+    if (a.there) return namedThere(a, ctx, PAGE_SIDE);
     // return: the value given back (what the evaluator reads, or a value as written).
     if (a.word === 'return') {
       const r = await runAction(a, ctx);
@@ -2552,22 +2557,13 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     }
     return true;
   },
-  async gesture(group, ctx) {
-    const odd = group.find((x) => !isGesture(x));
-    if (odd)
-      throw new PbError('E_INPUT', `"${phraseText(odd)}" cannot be part of a gesture joined by ->`, {
-        possibleCause:
-          'this may be because an arrow joins only actions on the page (move, hover, click, drag, press, type); other phrases join with a comma or a semicolon',
-      });
+  async gesture(group, ctx, run) {
     const a = group[0];
     // One unit in the run log, with the snapshot before and after it.
     const text = group.map((x) => phraseText(x)).join(' -> ');
-    gestures.set(a, { text, group });
-    const r = await runPhrase(a, ctx, async () => {
-      let v: unknown;
-      for (const x of group) v = await waiting(x, ctx, () => inHumanMode(x, ctx));
-      return v;
-    });
+    const did: StepAction[] = [];
+    gestures.set(a, { text, group, did });
+    const r = await runPhrase(a, ctx, () => run(inGesture(did), ctx));
     recordEvent({ type: 'gesture', phrases: group.length, text });
     return r;
   },
@@ -2577,6 +2573,36 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   },
   stop: stopIfTold,
 };
+
+/** A phrase where its own thing says it is, done by a side there; a name it gives is given there. */
+const namedThere = (a: StepAction, ctx: RunCtx, side: LoopSide<RunCtx>): Promise<unknown> =>
+  inItsPlace(a, ctx, async (own, there) => {
+    const r = await side.phrase(own, there);
+    if (own.nameAs) await nameHere(own, there);
+    return r;
+  });
+
+/**
+ * How the phrases of a gesture run: as any on the page, as often and with what else each says, and with nothing
+ * between two of them. What a phrase by itself has round it (its hooks, its row in the log) the whole gesture
+ * has once. `did` takes each as it is done.
+ */
+function inGesture(did: StepAction[]): LoopSide<RunCtx> {
+  const side: LoopSide<RunCtx> = {
+    ...PAGE_SIDE,
+    phrase(a, ctx) {
+      if (a.there) return namedThere(a, ctx, side);
+      did.push(a);
+      return waiting(a, ctx, () => inItsTime(a, () => inHumanMode(a, ctx)));
+    },
+    async after(a, _next, ctx) {
+      if (a.nameAs && !a.there) await nameHere(a, ctx);
+    },
+    gesture: undefined,
+    stop: undefined,
+  };
+  return side;
+}
 
 /**
  * Given lines: `given "x" is <thing>` runs nothing. It waits here, per scope, for the next ordinary
@@ -2903,6 +2929,21 @@ function couldNotSee(e: Error): boolean {
   );
 }
 
+/** The refusal of a past check of what is kept under a name and is no element of the page. */
+const stoodNowhere = (a: StepAction, words: string): PbError =>
+  new PbError('E_INPUT', `${said(a)}: a past check looks back at an element, and ${words} is a value`);
+
+/** The elements kept under a name that the evaluator is asked of, each held, by its reference. */
+async function keptThings(a: StepAction, ctx: RunCtx): Promise<Map<string, HeldNode>> {
+  const held = new Map<string, HeldNode>();
+  for (const { text: words, slot } of a.lex?.check ? referencesToThings(a.lex) : []) {
+    const ref = namedIn(words);
+    if (ref) held.set(words, await holdNamed(ref, ctx));
+    else if (!slot?.things) throw stoodNowhere(a, `{{${words}}}`);
+  }
+  return held;
+}
+
 /** What a past check is about: `it` and an element kept under a name are that element, held. */
 async function pastThing(a: StepAction, ctx: RunCtx): Promise<Target | undefined> {
   const t = a.target;
@@ -2910,11 +2951,7 @@ async function pastThing(a: StepAction, ctx: RunCtx): Promise<Target | undefined
   const kept = namedTarget(t);
   if (kept) return heldThing(await holdNamed(kept, ctx), typeOfNamed(kept));
   const { category, text: words } = t as Description;
-  if (!category && words && isReference(words))
-    throw new PbError(
-      'E_INPUT',
-      `${said(a)}: a past check looks back at an element, and ${words} is a value`,
-    );
+  if (!category && words && isReference(words)) throw stoodNowhere(a, words);
   if (!('it' in t)) return atKept(t, (ref) => holdNamed(ref, ctx));
   const [it, more] = await itNow(ctx);
   const now = it && !more ? await nodeNow(it) : undefined;
@@ -2955,10 +2992,22 @@ function thenElsewhere(a: StepAction, ctx: RunCtx): (at: readonly object[]) => u
 async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   const page = ctx.page;
   if (!page) throw new PbError('E_STATE', 'there is no browser to look back in');
+  const apart = eachStood(a);
+  if (apart) {
+    for (const [k, one] of apart.items.entries())
+      try {
+        await runTensedCheck(one, ctx);
+        if (apart.by === 'or') return;
+      } catch (e) {
+        if (apart.by === 'and' || !passable(e) || k === apart.items.length - 1) throw e;
+      }
+    return;
+  }
   const t = await pastThing(a, ctx);
   const it = a.lex?.check && toldByIt(a.lex.check) ? await Promise.all((await itNow(ctx)).map(nodeNow)) : [];
   if (it.some((n) => !n))
     throw new PbError('E_STATE', `${said(a)}: a past check looks back at what is there, and \`it\` is gone`);
+  const kept = await keptThings(a, ctx);
   const since = a.within !== undefined ? Date.now() - a.within : lastBlockStart(ctx.ti);
   const { some, none } = atSomeMoment({ ...a, target: t });
   const asked: StepAction = {
@@ -2977,6 +3026,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       page,
       place: ctx.at,
       it: it.map((n) => heldAt(n!)),
+      kept,
       places,
       run: { kit: testKit(ctx), mode: ctx.mode, scope: ctx.caller, elsewhere: thenElsewhere(a, ctx) },
       text,
@@ -3673,6 +3723,8 @@ async function away<T>(
   try {
     return await ownStrand(ctx.ti, async () => {
       await go(there);
+      // What the page does at the first press there is heard, also of a tab the test's own code opened.
+      await listenOn(there);
       beginAt(ctx.ti, focusHere(ctx.ti));
       return insideOf.run(inside, () => fn(there));
     });

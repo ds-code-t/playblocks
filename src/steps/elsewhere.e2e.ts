@@ -31,7 +31,14 @@ test('the mouse is let go where it is held down', async ({ page }) => {
   await pb('move the mouse to the "Stay" Button');
   await pb('release the mouse');
   expect([await said(page), await said(alice)]).toEqual(['', 'down Go;up Go;down Go;up Stay;']);
-  // It is up again: it moves and is pressed here.
+  // It is up again, and a click there lets go of it too: it moves here.
+  const over = () => page.evaluate("document.querySelector('button:hover')?.textContent");
+  await pb('move the mouse to the "Stay" Button');
+  expect(await over()).toBe('Stay');
+  await pb('press the mouse on the "Go" Button in the "Alice" Browser, then click the "Go" Button in the "Alice" Browser');
+  await pb('move the mouse to the "Go" Button');
+  expect(await over()).toBe('Go');
+  // It moves and is pressed here.
   await pb('press the mouse on the "Go" Button, then release the mouse on the "Stay" Button');
   expect(await said(page)).toBe('down Go;up Stay;');
   // Held in both, it is the one here; a click there has let go of it.
@@ -39,7 +46,7 @@ test('the mouse is let go where it is held down', async ({ page }) => {
   expect(await said(page)).toBe('down Go;up Stay;down Go;up Go;');
   await page.mouse.move(0, 300);
   await pb('click the "Stay" Button in the "Alice" Browser, then move the mouse to the "Go" Button');
-  expect(await page.evaluate("document.querySelector('button:hover')?.textContent")).toBe('Go');
+  expect(await over()).toBe('Go');
 });
 
 test('a browser the test closes itself is gone, and so is a page closed before it is given', async ({ page, browser }) => {

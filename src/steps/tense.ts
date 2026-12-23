@@ -24,7 +24,7 @@ import {
 } from '../element-types/index.ts';
 import { type ChangeEntry, feedOf, type HolderName, lettersOf, type Sought } from '../watch/index.ts';
 import { PbError, reaches } from '../registry/index.ts';
-import { applyOverrides, Snapshot, type SNode, sourceLevel } from '../snapshot/index.ts';
+import { applyOverrides, holdRead, Snapshot, type SNode, sourceLevel } from '../snapshot/index.ts';
 import { reachOf } from '../settings/index.ts';
 import { MASK } from '../template/index.ts';
 import { placeWordIn } from './bind.ts';
@@ -84,6 +84,21 @@ export function atSomeMoment(a: StepAction): { some: StepAction; none: boolean }
   return { some, none: !!a.not !== no };
 }
 
+/**
+ * The checks of a list whose things say `no` themselves (`no "Error" Text and no Warning was visible`), one of
+ * each: at no moment is said of each alone, where a moment without the one is no answer about the other.
+ */
+export function eachStood(a: StepAction): { by: 'and' | 'or'; items: StepAction[] } | undefined {
+  const check = a.lex?.check;
+  const list = check?.subject;
+  if (list?.kind !== 'list' || list.how) return undefined;
+  if (!list.items.some((x) => x.kind === 'thing' && x.quant === 'no')) return undefined;
+  return {
+    by: list.by,
+    items: list.items.map((subject) => ({ ...a, lex: { ...a.lex, check: { ...check!, subject } } })),
+  };
+}
+
 /** How long a check of the past asks the page of moment after moment (ms), a page that never stands still. */
 const ASKED_MS = 10_000;
 
@@ -123,6 +138,8 @@ interface AskedOf {
   place: DriverState;
   /** What `it` is, for a claim that says so of what it asks. */
   it: readonly HeldNode[];
+  /** The kept things the evaluator is asked of, by their references. */
+  kept: ReadonlyMap<string, HeldNode>;
   /** The elements that say where, each with its words where they say which it is (`placesAsked`). */
   places: ReturnType<typeof placesAsked>;
   run: Pick<NonNullable<Parameters<typeof phraseOnDriver>[2]>, 'kit' | 'mode' | 'scope' | 'elsewhere'>;
@@ -156,7 +173,10 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
       possibleCause: 'this may be because the page was closed, or its log was not kept at the level in force',
     });
   const target = a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description) : undefined;
-  const things = [...(target ? placedIn(target) : []), ...p.it.map((x) => heldThing(x))];
+  const things = [
+    ...(target ? placedIn(target) : []),
+    ...[...p.it, ...p.kept.values()].map((x) => heldThing(x)),
+  ];
   const held = new Map<unknown, Stood>();
   for (const d of things) {
     if (!(d.held instanceof HeldNode)) continue;
@@ -350,12 +370,13 @@ async function inDoubt(
   return doubt ? called : undefined;
 }
 
-/** A page as it stood, as a read of it gives one. */
+/** A page as it stood, as a read of it gives one: what its elements say is whole, as a step's own read has it. */
 const asStood = (html: string, page: Page): Snapshot => {
   const viewport = page.viewportSize() ?? { width: 1280, height: 720 };
-  return new Snapshot(
-    withThresholds(applyOverrides({ v: 1, kind: 'browser', viewport, html, meta: { url: page.url() } })),
+  const file = withThresholds(
+    applyOverrides({ v: 1, kind: 'browser', viewport, html, meta: { url: page.url() } }),
   );
+  return new Snapshot(holdRead(file, { values: new Map(), drawn: new Map() }));
 };
 
 /** Whether a claim holds on a page as it stood. */
@@ -372,7 +393,7 @@ async function holdsOn(snap: Snapshot, a: StepAction, p: AskedOf): Promise<boole
   };
   const state: DriverState = { ...p.place, prev: p.it.length ? heldTogether(p.it) : undefined };
   try {
-    await phraseOnDriver(host, a, { ...p.run, timeout: 0, state });
+    await phraseOnDriver(host, a, { ...p.run, timeout: 0, state, stood: p.kept });
     return true;
   } catch (e) {
     if (!passable(e) || (e as PbError).code === 'E_AMBIGUOUS') throw e;

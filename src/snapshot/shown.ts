@@ -6,10 +6,10 @@
 // step may write them, which a Text is called by.
 import { drawn } from '../element-types/index.ts';
 import { keptShort } from '../registry/index.ts';
-import { ATTR, type SNode } from './model.ts';
+import type { SNode } from './model.ts';
 import { contentText, INTERACTIVE, norm, shut, SPACED } from './roles.ts';
 import type { Snapshot } from './snapshot.ts';
-import { styleWords } from './stylewords.ts';
+import { styleWords, wordsUnseen } from './stylewords.ts';
 
 /** What a person reads on a page. */
 export interface PageWords {
@@ -23,7 +23,7 @@ export interface PageWords {
 const NO_WORDS = /^(checkbox|radio|range|color|file|image|hidden|password)$/;
 
 /** What a field or a button that is an input shows; undefined for what is no such control. */
-function fieldWords(n: SNode): string | undefined {
+export function fieldWords(n: SNode): string | undefined {
   if (n.tag !== 'input' && n.tag !== 'textarea' && n.tag !== 'select') return undefined;
   const type = n.tag === 'input' ? (n.el.getAttribute('type') ?? 'text').toLowerCase() : '';
   if (NO_WORDS.test(type)) return '';
@@ -56,7 +56,6 @@ export function pageWords(snap: Snapshot): PageWords {
     const n = snap.byEl.get(el);
     if (!n) return;
     const shows = drawn(n);
-    const inked = shows && !el.hasAttribute(ATTR.inkless);
     const spaced = SPACED.test(n.tag);
     if (spaced) apart();
     const field = shows ? fieldWords(n) : undefined;
@@ -71,7 +70,8 @@ export function pageWords(snap: Snapshot): PageWords {
           const before = c.previousSibling?.nodeType === 1 ? (c.previousSibling as Element) : undefined;
           if (before && readApart(snap.byEl.get(before), snap.byEl.get(c as Element))) apart();
           walk(c as Element);
-        } else if (c.nodeType === 3 && inked && n.tag !== 'select' && !shut(el)) add(n, (c as Text).data);
+        } else if (c.nodeType === 3 && shows && n.tag !== 'select' && !wordsUnseen(el) && !shut(el))
+          add(n, (c as Text).data);
       }
     if (style) add(n, style.after);
     if (spaced) apart();
@@ -116,10 +116,10 @@ function piecesOf(snap: Snapshot, el: Element, without?: string): Piece[] {
     const own = snap.byEl.get(e);
     const hidden = own ? !(closed ? own.level !== 'hidden' : showsNow(own)) : around;
     const style = hidden ? undefined : styleWords(e);
-    const inked = !hidden && !e.hasAttribute(ATTR.inkless);
+    const words = !hidden && !wordsUnseen(e) && (closed || !shut(e));
     add(style?.before ?? '', true);
     for (let c = e.firstChild; c; c = c.nextSibling) {
-      if (c.nodeType === 3 && inked && (closed || !shut(e))) add((c as Text).data, false);
+      if (c.nodeType === 3 && words) add((c as Text).data, false);
       if (c.nodeType !== 1) continue;
       const before = c.previousSibling?.nodeType === 1 ? (c.previousSibling as Element) : undefined;
       const spaced = SPACED.test((c as Element).localName);
