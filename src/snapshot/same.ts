@@ -283,10 +283,16 @@ export interface BookConfig {
  * The key book: takes an element's keys when it is picked, and finds which member holds each key
  * now. Plain DOM, used over a snapshot's document and put into the page as it is (it imports
  * nothing). `markOf` says when a root is as it was (the same mark, nothing in it changed): the
- * page's change feed gives it; the book itself watches nothing.
+ * page's change feed gives it; the book itself watches nothing. `asked` says what is
+ * a badge on a kept page, where a live one answers itself.
  */
-export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
+export function keyBook(
+  start: BookConfig,
+  markOf?: (root: Node) => unknown,
+  asked?: (e: Element) => boolean,
+) {
   let cfg = start;
+  const isBadge = asked ?? ((e: Element) => e.matches(cfg.badge));
   // The entries that are attributes (`text` and `only` are not).
   const attrsOf = (order: string[]) => order.filter((e) => e !== 'text' && e !== 'only');
   let attrs = attrsOf(cfg.order);
@@ -391,7 +397,7 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
         .map((n) =>
           n.nodeType === 3
             ? n.nodeValue
-            : n.nodeType === 1 && !(n as Element).matches(cfg.badge)
+            : n.nodeType === 1 && !isBadge(n as Element)
               ? off(n as Element)
               : ' ',
         )

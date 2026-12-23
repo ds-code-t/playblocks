@@ -2,7 +2,7 @@
 // same live element, then the trusted list in its order (attributes, then what it shows); keys that
 // disagree are refused, none left is gone. A weighted score (role, tag, name, text, ids, place, size,
 // as the Similo study does) only names the closest element in a failure message.
-import { frameCss } from './framecss.ts';
+import { cssIs } from './framecss.ts';
 import { getCategory } from '../element-types/index.ts';
 import { keptShort, PbError, toldShort } from '../registry/index.ts';
 import { ATTR, type Box, type SNode } from './model.ts';
@@ -287,23 +287,23 @@ const bookUnder = (
   order,
   groupMax: o.rows ?? KEY_GROUP_MAX,
   spotMax: o.spots ?? KEY_SPOTS_MAX,
-  badge: keptBadge(),
+  badge: badgeCss(),
 });
 
 /** What is a badge, as the type in force says it. */
 export const badgeCss = (): string => getCategory('badge')?.css ?? ':not(*)';
 
-/** The same, asked of a kept page; one that it cannot be asked for (`[onclick]`) names no badge there. */
-const keptBadge = (): string => {
+/** Whether an element of a kept page is a badge; where that cannot be asked of one (`[onclick]`), none is. */
+const isBadge = (el: Element): boolean => {
   try {
-    return frameCss(badgeCss());
+    return cssIs(el, badgeCss());
   } catch {
-    return ':not(*)';
+    return false;
   }
 };
 
 /** A key book over kept pages: a document of theirs does not change, so what it reads of one stands. */
-const keptBook = (cfg: BookConfig): Book => keyBook(cfg, () => 'as it was');
+const keptBook = (cfg: BookConfig): Book => keyBook(cfg, () => 'as it was', isBadge);
 
 const books = new WeakMap<Document, { under: string; book: Book }>();
 

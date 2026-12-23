@@ -22,6 +22,7 @@ import {
   domRoot,
   fieldsTold,
   framesTold,
+  givenTold,
   focusedNode,
   documentSheets,
   hoverRulesOfSheets,
@@ -280,6 +281,7 @@ export class BrowserDriver implements Driver {
       focusedNode(cdp, replied, recipe.closedRoots, dom),
       fieldsTold(cdp, replied, recipe.closedRoots, dom),
       replied.then((r) => framesTold(cdp, r)),
+      replied.then((r) => givenTold(cdp, r)),
     ]);
     // A page that closes meanwhile fails the read here, once: nobody waits for the rest then.
     elsewhere.catch(() => undefined);
@@ -295,7 +297,7 @@ export class BrowserDriver implements Driver {
           height: 720,
         };
       scale = px;
-      const [topLayer, focused, fields, framed] = await elsewhere;
+      const [topLayer, focused, fields, framed, given] = await elsewhere;
       const [letters, lines] = await Promise.all(
         (['placeholder', 'first-line'] as const).map((of) =>
           lettersApart(cdp, dom, sheetTexts, of).catch(() => undefined),
@@ -314,6 +316,7 @@ export class BrowserDriver implements Driver {
         focused,
         fields: letters || lines ? { ...fields, letters, lines } : fields,
         framed,
+        given,
         hoverRules,
         imageBg,
       });
@@ -387,11 +390,12 @@ export class BrowserDriver implements Driver {
           try {
             const replied = captureDomSnapshot(own);
             const root = domRoot(own);
-            const [reply, focused, fields, framed] = await Promise.all([
+            const [reply, focused, fields, framed, given] = await Promise.all([
               replied,
               focusedNode(own, replied, recipe.closedRoots, root),
               fieldsTold(own, replied, recipe.closedRoots, root),
               replied.then((r) => framesTold(own, r)),
+              replied.then((r) => givenTold(own, r)),
             ]);
             const sub = readDomTree(reply, {
               maxHits: 500,
@@ -401,6 +405,7 @@ export class BrowserDriver implements Driver {
               focused,
               fields,
               framed,
+              given,
               prefix,
               offset: { x: owner.inner.x, y: owner.inner.y },
             });
@@ -483,6 +488,7 @@ export class BrowserDriver implements Driver {
           lines: new Map(got.lines),
         },
         framed: new Map(got.framed),
+        given: new Map(got.given),
         hoverRules: hoverRulesOfSheets(got.sheets),
         ...(frame === main ? { imageBg: await this.#behindText(got.reply, 'css') } : {}),
         prefix,

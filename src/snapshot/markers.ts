@@ -4,7 +4,7 @@
  * (its siblings and its field's container, up to two levels up), and is visible. An element type
  * named Error, Warning or Info sets how a marker looks; these are the defaults.
  */
-import { frameCss } from './framecss.ts';
+import { cssIn, cssIs, cssRead } from './framecss.ts';
 import { byIdFrom } from './ids.ts';
 import { pageOrder } from './order.ts';
 import type { Snapshot } from './snapshot.ts';
@@ -33,19 +33,13 @@ export function markersIn(
   look = MARKER_CSS[kind],
 ): { words: string[]; invalid: boolean } {
   const el = n.el;
-  const css = frameCss(look);
+  cssRead(look);
   const shown = (m: Element) => {
     const x = snap.byEl.get(m);
     return !x || x.level === 'visible';
   };
   const words = (m: Element) => (snap.byEl.get(m)?.text || m.textContent || '').trim();
-  const looks = (m: Element) => {
-    try {
-      return m.matches(css) || !!m.querySelector(css);
-    } catch {
-      return false;
-    }
-  };
+  const looks = (m: Element) => cssIs(m, look) || cssIn(m, look).length > 0;
   const found = new Set<Element>();
   const errIds = kind === 'error' ? (el.getAttribute('aria-errormessage') ?? '').split(/\s+/) : [];
   const ids = [...errIds, ...(el.getAttribute('aria-describedby') ?? '').split(/\s+/)].filter(Boolean);
@@ -55,12 +49,7 @@ export function markersIn(
   }
   let box: Element | null = el.parentElement;
   for (let k = 0; box && !found.size && k < 2; k++, box = box.parentElement) {
-    let all: Element[] = [];
-    try {
-      all = Array.from(box.querySelectorAll(css));
-    } catch {
-      break;
-    }
+    const all = cssIn(box, look);
     const ctrls = Array.from(box.querySelectorAll(CONTROLS));
     for (const m of all) {
       if (m === el || m.contains(el) || el.contains(m)) continue;

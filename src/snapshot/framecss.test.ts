@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { select } from '../select/index.ts';
-import { frameCss } from './framecss.ts';
 import { Snapshot, snapshotBackend } from './index.ts';
 
 const page = new Snapshot({
@@ -24,7 +23,7 @@ const page = new Snapshot({
     </fieldset>
     <select id="shut" disabled><optgroup id="group"><option id="one">1</option></optgroup></select>
     <select id="part"><optgroup id="gone" disabled><option id="two">2</option></optgroup></select>
-    <div id="form"><input id="typed" data-pb-focused="1" required><input id="secret" type="hidden" required></div>
+    <div id="form"><input id="typed" data-pb-focused="1" data-pb-ring="1" required><input id="secret" type="hidden" required></div>
     <p id="said" title=":checked [onclick] :hover">x</p>
   </body>`,
 });
@@ -42,6 +41,12 @@ test('a selector asks what is ticked, chosen, off and in focus now, as a browser
     ['option:checked', ['large']],
     [':focus', ['typed']],
     ['input:focus-within, div:focus-within', ['form', 'typed']],
+    [':focus-visible', ['typed']],
+    // Asked of a neighbour, as of what is inside.
+    ['label:has(+ label > :checked)', ['mail']],
+    ['label:has(~ :disabled)', ['mail', 'post']],
+    ['label:has(+ :not(input))', ['mail']],
+    ['select:has(+ fieldset :disabled)', ['none', 'kind']],
     ['button:disabled', ['more', 'pay']],
     ['button:enabled', ['help']],
     ['fieldset:disabled', ['closed', 'inner']],
@@ -56,6 +61,11 @@ test('a selector asks what is ticked, chosen, off and in focus now, as a browser
     ['.a\\:checked', []],
   ];
   for (const [css, ids] of rows) assert.deepEqual(found(css), ids, css);
+  // What the mouse pressed has the focus, and no ring.
+  const pressed = page.file.html.replace(' data-pb-ring="1"', '');
+  const after = snapshotBackend(new Snapshot({ ...page.file, html: pressed }), { mode: 'full' });
+  assert.equal(select(after, 'css=:focus').nodes.length, 1);
+  assert.equal(select(after, 'css=:focus-visible').nodes.length, 0);
 });
 
 test('what a page as it is kept cannot say is refused, and never answered with nothing', () => {
@@ -70,7 +80,9 @@ test('what a page as it is kept cannot say is refused, and never answered with n
   for (const [css, why] of rows) assert.throws(() => found(css), { message: why }, css);
   // A mark of PlayBlocks' own may be asked: its own definitions do.
   assert.deepEqual(found('[data-pb-focused]'), ['typed']);
-  assert.equal(frameCss('li::before'), 'li::before');
+  assert.throws(() => found('li::before'), {
+    message: 'bad CSS selector: ::before is no element of the page',
+  });
   for (const path of ['//td[@onclick]', 'xpath3=//td[matches(@onclick, "x")]'])
     assert.throws(
       () => select(snapshotBackend(page), path),

@@ -38,6 +38,7 @@ import {
   ID_SCOPED,
   pickSources,
   SCOPE_ATTR,
+  wroteIn,
   THRESHOLDS,
 } from '../snapshot/index.ts';
 import { countSent, followAsks } from './asks.ts';
@@ -152,7 +153,7 @@ const sourceOf = (parts: FeedParts, fields: readonly SecretFieldDef[]): string =
     },
     parts,
   };
-  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, (${cutBy.toString()})(${betweenWords.toString()}), (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}, ${clipsAll.toString()}, (styles) => (${inInk.toString()})(styles, ${THRESHOLDS.opacity}, ${strengthOf.toString()})))`;
+  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, (${cutBy.toString()})(${betweenWords.toString()}), (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}, ${clipsAll.toString()}, (styles) => (${inInk.toString()})(styles, ${THRESHOLDS.opacity}, ${strengthOf.toString()}), ${wroteIn.toString()}))`;
 };
 const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.${call}(${arg})`;
 /**

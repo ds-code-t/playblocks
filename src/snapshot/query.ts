@@ -38,7 +38,7 @@ import { hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from '
 import { snapshotWordsEnv } from './wordsenv.ts';
 import { behind, fieldWords, readings } from './shown.ts';
 import { textsOn, wordsOn } from './stylewords.ts';
-import { frameCss } from './framecss.ts';
+import { cssIs, cssRead } from './framecss.ts';
 import { snapshotBackend, XPATH3_RE } from './select.ts';
 import { noElementIn } from './tagnames.ts';
 import {
@@ -174,18 +174,22 @@ function matchesWay(n: SNode, way: string, snap: Snapshot): boolean {
     read =
       css === undefined
         ? new Set(select(snapshotBackend(snap, { mode: 'full' }), way).nodes as SNode[])
-        : frameCss(css);
+        : askable(css, way);
     by.set(way, read);
   }
-  if (typeof read !== 'string') return read.has(n);
+  return typeof read === 'string' ? cssIs(n.el, read) : read.has(n);
+}
+
+/** A state's way that is no query, once it is read as a selector. */
+function askable(css: string, way: string): string {
   try {
-    return n.el.matches(read);
+    cssRead(css);
   } catch (e) {
-    throw new PbError(
-      'E_INPUT',
-      `cannot read "${way}": it is no CSS selector (${(e as Error).message}), and no query`,
-    );
+    const [, why] = /^bad CSS selector: ([\s\S]*)/.exec((e as Error).message) ?? [];
+    if (!why) throw e;
+    throw new PbError('E_INPUT', `cannot read "${way}": it is no CSS selector (${why}), and no query`);
   }
+  return css;
 }
 
 /**
@@ -637,7 +641,7 @@ export function matchDescription(
   /** Whether an element is of the type by the type's own rule. */
   const byItself = (n: SNode) =>
     (!fromQuery || fromQuery.has(n)) &&
-    (!cat?.css || n.el.matches(frameCss(cat.css))) &&
+    (!cat?.css || cssIs(n.el, cat.css)) &&
     (!cat?.roles.length || cat.roles.includes(n.role));
   const kind = categoryWord(d.category ?? '')?.own ?? '';
   const platformCss = [here?.marks[kind], here?.boxes[kind]].filter(Boolean).join(', ');

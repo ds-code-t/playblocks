@@ -7,6 +7,7 @@ import type * as Linkedom from 'linkedom';
 import { lazyModule } from '../registry/index.ts';
 import { type HeldRead, heldRead, holdRead } from './held.ts';
 import { ATTR, type SnapshotFile } from './model.ts';
+import { wroteAs } from './written.ts';
 
 const linkedom = lazyModule<typeof Linkedom>('linkedom');
 
@@ -52,6 +53,12 @@ export function graftPage(
     }
     const b = el.getAttribute(ATTR.box);
     if (b) el.setAttribute(ATTR.box, box(b));
+    const wrote = el.getAttribute(ATTR.wrote);
+    if (wrote)
+      el.setAttribute(
+        ATTR.wrote,
+        wroteAs(wrote, (ref) => prefix + ref),
+      );
   }
   const root = d.createElement('pb-web');
   root.setAttribute(ATTR.src, 'cdp');
@@ -59,6 +66,10 @@ export function graftPage(
   root.setAttribute('role', 'document');
   if (page.meta?.url) root.setAttribute('data-pb-url', page.meta.url);
   root.innerHTML = p.body.innerHTML;
+  for (const a of [ATTR.wrote, ATTR.root, ATTR.left]) {
+    const v = p.body.getAttribute(a);
+    if (v) root.setAttribute(a, v);
+  }
   if (at.host) {
     // The host itself gives way (a Document reads as a text area, which holds no elements): the
     // graft takes its place, its ref, box and native path.

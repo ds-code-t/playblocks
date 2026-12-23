@@ -9,7 +9,7 @@
 //
 // Both functions run inside the page (Playwright sends them as their own source), so neither may use
 // anything outside its own body.
-import type { CanvasNotes, DsReply, Met, SheetText } from './domsnap.ts';
+import type { CanvasNotes, DsReply, Focused, Met, SheetText, Written } from './domsnap.ts';
 
 interface InPageOptions {
   /** The prefix of this frame's refs: '' for the top frame, `f12` for the frame whose <iframe> is n12. */
@@ -37,13 +37,15 @@ export interface InPageReply {
   letters: [number, string][];
   /** Those the first line of a block has of its own. */
   lines: [number, string][];
-  focused?: number;
+  focused?: Focused;
   /** The style sheets a script may read: one of another site it may not. */
   sheets: SheetText[];
   /** What was drawn on each canvas, by its ref. */
   canvases: [string, CanvasNotes][];
   /** Where each frame's page stands in the box of its element, inside its border and its padding. */
   framed: [number, { x: number; y: number; w: number; h: number }][];
+  /** What the page wrote in each component, none where its slots show none of it. */
+  given: [number, Written[]][];
 }
 
 /** An `InPageReply` as text: Playwright takes seconds to hand over the same as an object on a big page. */
@@ -398,7 +400,23 @@ export function readInPage(opts: InPageOptions): string {
   // The field that has the focus: inside the shadow roots it is in, in this document only.
   let focus: Element | null = document.hasFocus() ? document.activeElement : null;
   for (let r = focus && rootOf(focus); r?.activeElement; r = rootOf(focus)) focus = r.activeElement;
-  const focused = focus && matches(focus, ':focus') ? numbers.get(focus) : undefined;
+  const at = focus && matches(focus, ':focus') ? numbers.get(focus) : undefined;
+  const focused = at === undefined ? undefined : { id: at, ring: matches(focus!, ':focus-visible') };
+
+  // Once all of the page has its number: one that no slot takes has none.
+  const given: InPageReply['given'] = [];
+  for (const { host } of roots) {
+    const all = Array.from(host.children);
+    const written = all.some((c) => numbers.has(c)) ? all : [];
+    // That it has a root is told by what stands in it, but where a fieldset may switch that off.
+    if (!written.length && !host.closest('fieldset[disabled]')) continue;
+    const attributesOf = (c: Element) =>
+      Array.from(c.attributes).map(({ name, value }): [string, string] => [name, value]);
+    given.push([
+      numbers.get(host)!,
+      written.map((c): Written => [numbers.get(c) ?? -1, c.nodeName, attributesOf(c)]),
+    ]);
+  }
 
   const sheets: SheetText[] = [];
   const textOf = (s: CSSStyleSheet): string =>
@@ -466,6 +484,7 @@ export function readInPage(opts: InPageOptions): string {
     sheets,
     canvases,
     framed,
+    given,
   };
   return JSON.stringify(read);
 }

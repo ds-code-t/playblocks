@@ -31,7 +31,7 @@ import {
 import { besides, calledBy, ligature } from './besides.ts';
 import { columns, parentOf, ROW, TABLE, tableOf } from './columns.ts';
 import type { Drawn } from './drawing.ts';
-import { frameCss } from './framecss.ts';
+import { cssIn, cssIs, cssRead } from './framecss.ts';
 import { byIdFrom, naming } from './ids.ts';
 import { ATTR } from './model.ts';
 import { pageOrder } from './order.ts';
@@ -149,9 +149,9 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     }
   };
   const isType = (el: Element): boolean => {
-    if (q.sel !== '*' && !matches(el, q.sel) && !(q.css && matches(el, q.css))) return false;
+    if (q.sel !== '*' && !cssIs(el, q.sel)) return false;
     if (env.isType) return env.isType(el);
-    if (q.css && matches(el, q.css)) return true;
+    if (q.css && cssIs(el, q.css)) return true;
     if (!q.roles.length) return !q.css;
     return q.roles.includes(env.roleOf(el));
   };
@@ -160,12 +160,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
   const allOfType = (scope: Element | Document | ShadowRoot): Element[] => {
     let all = searched.get(scope);
     if (!all) {
-      try {
-        all = [...scope.querySelectorAll(q.sel)].filter(isType);
-      } catch {
-        all = [...scope.querySelectorAll('*')].filter(isType);
-      }
-      searched.set(scope, all);
+      searched.set(scope, (all = cssIn(scope, q.sel).filter(isType)));
     }
     return all;
   };
@@ -1301,7 +1296,9 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
   if (d.text === undefined && !cat.look) return undefined;
   const re = d.text === undefined ? undefined : namePatternOf(d, d.text);
   const look = cat.look ? ICON_MEANINGS[cat.look] : undefined;
-  const css = cat.css && frameCss(cat.css);
+  const { css } = cat;
+  // One that a kept page cannot be asked is refused here, and never found on nothing.
+  if (css) cssRead(css);
   return {
     ...(d.text !== undefined ? { words: d.text } : {}),
     ...(re ? { re: [re.source, re.flags] as [string, string] } : {}),

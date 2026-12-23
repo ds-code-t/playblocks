@@ -165,6 +165,26 @@ test('a question of an element held hangs on that element, whatever it says and 
   assert.deepEqual(p.like(20, [ref(3), 'Bob']).found, [true, true]);
 });
 
+test('what the page wrote in an element is told by the refs of that moment, and says no words', () => {
+  const p = new PastPage([
+    page('d', [
+      state(0, 10, '', [1]),
+      state(
+        1,
+        10,
+        '<x-list data-pb-wrote="n3 - n2" data-pb-root="1" data-pb-left="[[&quot;style&quot;]]"',
+        [2, 3],
+      ),
+      state(2, 10, '<li', ['Ann']),
+      state(3, 10, '<li', ['Bob']),
+    ]),
+  ]);
+  const refOf = (el: number) => p.refOf({ doc: 'd', el });
+  const html = p.at(10);
+  assert.ok(html.includes(` data-pb-wrote="${refOf(3)} - ${refOf(2)}" data-pb-root="1"`), html);
+  assert.deepEqual(p.like(10, ['Ann', 'style']).found, [true, false]);
+});
+
 test('two ways to write a name have their letters in common', () => {
   assert.equal(lettersOf('  Café &  Crème-brûlée No. 7 '), 'cafecremebruleeno7');
 });

@@ -3,6 +3,7 @@
 // document; put together again for any moment (`past.ts`) they are the page as it was then, which a check
 // of the past is asked of. It reads styles and never a place, so nothing is laid out for it.
 import type { WordsStyle } from '../driver/index.ts';
+import type { wroteIn as WroteIn, Writes } from '../snapshot/index.ts';
 
 /** An element as it stood for a while. */
 export interface Stood {
@@ -50,7 +51,11 @@ export interface StoodRules {
     | 'checked'
     | 'modal'
     | 'before'
-    | 'after',
+    | 'after'
+    | 'ring'
+    | 'wrote'
+    | 'root'
+    | 'left',
     string
   >;
   scope: string;
@@ -86,6 +91,7 @@ export function stoodKeeper(
   clipsAll: (clip: string, clipPath: string) => boolean,
   /** Whether words drawn so are seen (`src/driver/ink.ts`). */
   inInk: (styles: Iterable<WordsStyle>) => boolean,
+  wroteIn: typeof WroteIn,
 ): StoodKeeper {
   const DROPPED = new RegExp(rules.dropped, 'i');
   const SCOPED = new RegExp(rules.scoped, 'i');
@@ -137,6 +143,8 @@ export function stoodKeeper(
     return slot ?? (up && isElement(up) ? up : ((up as ShadowRoot | null)?.host ?? null));
   };
 
+  /** What a slot is given to show. */
+  const assigned = (el: Element): Node[] => (el as HTMLSlotElement).assignedNodes?.() ?? [];
   const OPEN: Around = { on: true, unseen: false };
   const inside = (el: Element): Around => {
     const up = around(el);
@@ -272,6 +280,37 @@ export function stoodKeeper(
     while (at && at !== el && at.shadowRoot) at = at.shadowRoot.activeElement;
     return at === el && el !== document.body;
   };
+  /** PlayBlocks' own, which no page wrote. */
+  const ours = (el: Element): boolean => el.id === 'pb-layer' || el.hasAttribute('data-pb-overlay');
+  const writes: Writes<Element> = {
+    inner: (el) => (el.localName === 'slot' && assigned(el).length ? [] : (el.shadowRoot ?? el).children),
+    given: (el) => {
+      if (!el.shadowRoot) return undefined;
+      return Array.from(el.children).some((c) => c.assignedSlot) ? el.children : [];
+    },
+    kind(el) {
+      if (ours(el)) return 'none';
+      if (el.localName === 'slot') return 'slot';
+      return LEFT_OUT.has(el.localName) || (el.parentElement?.shadowRoot && !el.assignedSlot)
+        ? 'out'
+        : 'kept';
+    },
+    ref: (el) => `n${numberOf(el)}`,
+    said: (el) => [
+      el.localName,
+      Array.from(el.attributes, ({ name, value }): [string, string] => [name, value]),
+    ],
+  };
+  /** The marks of an element in which the page wrote others than those that stand in it here. */
+  const wrote = (el: Element): string => {
+    let others = !!el.shadowRoot;
+    for (let c = (el.shadowRoot ?? el).firstElementChild; c && !others; c = c.nextElementSibling)
+      others = c.localName === 'slot' || LEFT_OUT.has(c.localName);
+    if (!others) return '';
+    return wroteIn(el, writes, marks, DROPPED)
+      .map(([mark, value]) => ` ${mark}="${safe(value)}"`)
+      .join('');
+  };
   /** An element's own markup, with the marks that say how it shows. */
   const markup = (el: Element, says: string): string => {
     const tag = el.localName;
@@ -299,7 +338,9 @@ export function stoodKeeper(
     const root = named ? el.getRootNode() : undefined;
     const host = (root as ShadowRoot | undefined)?.host;
     if (host) out += ` ${rules.scope}="h${numberOf(host)}"`;
-    return out + says + (hasFocus(el) ? ' data-pb-focused="1"' : '') + holds(el);
+    const focus = hasFocus(el) ? ' data-pb-focused="1"' : '';
+    const ring = focus && el.matches(':focus-visible') ? ` ${marks.ring}="1"` : '';
+    return out + says + focus + ring + holds(el) + wrote(el);
   };
   /** What stands in an element: as its state says it, and the elements of it. */
   const contents = (el: Element): { has: Stood['has']; kids: Element[] } => {
@@ -308,7 +349,7 @@ export function stoodKeeper(
     let letters: string | undefined;
     const add = (n: Node) => {
       if (isElement(n)) {
-        if (LEFT_OUT.has(n.localName) || n.id === 'pb-layer' || n.hasAttribute('data-pb-overlay')) return;
+        if (LEFT_OUT.has(n.localName) || ours(n)) return;
         has.push(numberOf(n));
         kids.push(n);
       } else if (n.nodeType === 3) {
@@ -319,7 +360,7 @@ export function stoodKeeper(
         } else has.push(' ');
       }
     };
-    const given = el.localName === 'slot' ? ((el as HTMLSlotElement).assignedNodes?.() ?? []) : [];
+    const given = el.localName === 'slot' ? assigned(el) : [];
     if (given.length) for (const n of given) add(n);
     else for (let n = (el.shadowRoot ?? el).firstChild; n; n = n.nextSibling) add(n);
     return { has, kids };
@@ -498,6 +539,13 @@ export function stoodKeeper(
       const rewrite = new Set<Element>();
       const mayShow = new Set<Element>();
       const gone: Element[] = [];
+      /** What is given to a component now shows in its slots, and what a slot shows by itself only where it is given nothing. */
+      const slotsOf = (host: Element | null) => {
+        for (const s of host?.shadowRoot?.querySelectorAll('slot') ?? []) {
+          rewrite.add(s);
+          if (s.firstElementChild) rewrite.add(s.parentElement ?? host!);
+        }
+      };
       let sheets = false;
       let root = false;
       for (const m of list) {
@@ -513,14 +561,12 @@ export function stoodKeeper(
           if (name !== 'style') rewrite.add(el);
           else if (kept) kept.state.own = now;
           if (!SAYS_ONLY.has(name)) mayShow.add(el);
-          if (name === 'slot')
-            for (const s of el.parentElement?.shadowRoot?.querySelectorAll('slot') ?? []) rewrite.add(s);
+          if (name === 'slot') slotsOf(el.parentElement);
           continue;
         }
         rewrite.add(el);
         // What is given to an element with a root of its own shows in the root's slots.
-        if (el.shadowRoot && at === el)
-          for (const s of el.shadowRoot.querySelectorAll('slot')) rewrite.add(s);
+        if (at === el) slotsOf(el);
         for (const n of [...m.removedNodes, ...m.addedNodes]) sheets ||= /^(?:STYLE|LINK)$/.test(n.nodeName);
         // One that was put elsewhere may show there.
         for (const n of m.addedNodes) if (isElement(n) && keptOf(n)) mayShow.add(n);

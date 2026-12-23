@@ -3,18 +3,18 @@ import { type Description, getCategory, thingReader } from '../element-types/ind
 import { PbError } from '../registry/index.ts';
 import { type Backend, type Cost, operandKind } from '../select/index.ts';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { resolve as resolvePath } from 'node:path';
 import { crop, decodePng, type Image, imageThreshold, paintShare, ssim } from '../select/index.ts';
 import { isItsWords } from './belongs.ts';
 import type { Box, Level, SNode } from './model.ts';
 import { applyBox, type Transform } from './frame.ts';
-import { frameCss, refuseDropped } from './framecss.ts';
+import { cssIn, refuseDropped } from './framecss.ts';
 import { matchDescription } from './query.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
 import { severityOf, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
+import { xpath3 } from './xpathfull.ts';
 
 interface BackendOptions {
   mode?: 'human' | 'full';
@@ -57,29 +57,6 @@ export function xpathEngine(src: string): { engine: 'xpath1' | 'xpath3'; expr: s
 
 /** An XPath without its texts: words inside one ("contains(., 'map {')") are not syntax. */
 const bareOf = (expr: string): string => expr.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'/g, '""');
-
-let fontoxpath: typeof import('fontoxpath') | undefined;
-function xpath3(doc: Document, expr: string): Element[] {
-  if (!fontoxpath) {
-    try {
-      fontoxpath = createRequire(import.meta.url)('fontoxpath');
-    } catch {
-      throw new PbError('E_CONFIG', `XPath 3 needs the optional package fontoxpath: ${expr}`, {
-        possibleCause: 'this may be because the optional package fontoxpath is not installed in this project',
-      });
-    }
-  }
-  const fx = fontoxpath!;
-  // HTML elements live in the XHTML namespace; make it the default so //button works.
-  const q = `declare default element namespace "http://www.w3.org/1999/xhtml"; ${expr}`;
-  try {
-    return fx.evaluateXPathToNodes(q, doc, null, null, {
-      language: fx.evaluateXPath.XQUERY_3_1_LANGUAGE,
-    }) as unknown as Element[];
-  } catch (e) {
-    throw new PbError('E_INPUT', `bad XPath 3: ${(e as Error).message.split('\n')[0]}`);
-  }
-}
 
 const templates = new Map<string, Image>();
 function template(path: string): Image {
@@ -240,15 +217,7 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
       const kind = operandKind(s).kind;
       if (kind === 'ref') return { nodes: inScope(scope, [snap.node(s.slice(4))]), engine: 'ref' };
       if (kind === 'css') {
-        const css = frameCss(s.slice(4));
-        try {
-          return {
-            nodes: inScope(scope, els([...snap.doc.querySelectorAll(css)])),
-            engine: 'css',
-          };
-        } catch (e) {
-          throw new PbError('E_INPUT', `bad CSS selector: ${(e as Error).message}`);
-        }
+        return { nodes: inScope(scope, els(cssIn(snap.doc, s.slice(4)))), engine: 'css' };
       }
       const xp = kind === 'xpath' ? xpathEngine(s) : undefined;
       if (xp) {

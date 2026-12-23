@@ -18,6 +18,7 @@ import {
   opensOf,
   query,
   readings,
+  refuseDropped,
   showsNow,
   type Snapshot,
   type SNode,
@@ -76,6 +77,7 @@ function holdsNow(snap: Snapshot, n: SNode, raw = false): string | undefined {
 
 /** An attribute of an element's markup; the value a secret field starts with is a secret, as what stands in it is. */
 function attributeOf(snap: Snapshot, n: SNode, name: string): string | undefined {
+  refuseDropped(name, `the "${name}" attribute`);
   const value = n.el.getAttribute(name) ?? undefined;
   if (value && name === 'value' && snap.heldSecret(n) !== undefined)
     addSecret(value, { owner: getTestScope() });

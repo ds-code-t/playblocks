@@ -236,6 +236,7 @@ test('the kept page: its reply gives the kept markup, byte for byte', () => {
     viewport: kept.viewport,
     topLayer: new Set(kept.top),
     focused: kept.focused,
+    given: new Map(kept.given),
     hoverRules: kept.hoverRules,
   });
   const r = tree.write();

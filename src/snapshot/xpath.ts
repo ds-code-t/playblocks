@@ -2,9 +2,11 @@
 // .., element names, predicates with positions, last(), position(), @attr,
 // text(), ., =, !=, and, or, not(), contains(), starts-with(), normalize-space(),
 // and unions with |. Results are elements in document order. What it reads means what a browser means by
-// it: `//` is the children of each thing inside, so a place is counted in each parent, and a set of
-// attributes, texts or elements compares by any of its members, so one with none compares with nothing.
+// it: `//` is the children of each thing inside, so a place is counted in each parent, over the elements the
+// page wrote there (`written.ts`), and a set of attributes, texts or elements compares by any of its members,
+// so one with none compares with nothing.
 import { PbError } from '../registry/index.ts';
+import { type Written, writtenOf } from './written.ts';
 
 type Tok = { t: string; v?: string };
 
@@ -219,13 +221,19 @@ function compares(op: string, a: Val, b: Val): boolean {
 const written = (el: Element): string[] =>
   [...el.attributes].filter((a) => !a.name.startsWith('data-pb-')).map((a) => a.value);
 
+/** A kept page, and how it was written. */
+interface Page {
+  doc: Document;
+  page: Written;
+}
+
 interface Ctx {
   el: Element;
   pos: number;
   size: number;
 }
 
-function evalExpr(e: Expr, c: Ctx, root: Document): Val {
+function evalExpr(e: Expr, c: Ctx, root: Page): Val {
   switch (e.k) {
     case 'str':
       return e.v;
@@ -237,7 +245,7 @@ function evalExpr(e: Expr, c: Ctx, root: Document): Val {
       return [...c.el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '');
     case 'attr':
       if (e.name === '*') return written(c.el);
-      return c.el.hasAttribute(e.name) ? [c.el.getAttribute(e.name) ?? ''] : [];
+      return c.el.hasAttribute(e.name) ? [root.page.attribute(c.el, e.name) ?? ''] : [];
     case 'path':
     case 'union':
       return evalNodes(e, [c.el], root);
@@ -272,7 +280,7 @@ function evalExpr(e: Expr, c: Ctx, root: Document): Val {
   }
 }
 
-function applyPreds(list: Element[], preds: Expr[], root: Document): Element[] {
+function applyPreds(list: Element[], preds: Expr[], root: Page): Element[] {
   let cur = list;
   for (const p of preds) {
     cur = cur.filter((el, i) => {
@@ -283,46 +291,43 @@ function applyPreds(list: Element[], preds: Expr[], root: Document): Element[] {
   return cur;
 }
 
-function descendants(el: Element | Document, out: Element[] = []): Element[] {
-  for (const c of (el as Element).children) {
-    out.push(c);
-    descendants(c, out);
-  }
-  return out;
-}
+/** All that stands in a thing, in the order it was written in. */
+const insideOf = (n: Element | Document, { page }: Page): Element[] =>
+  n.nodeType === 9
+    ? [...(n as Document).children].flatMap((c) => [c, ...page.inside(c)])
+    : [...page.inside(n as Element)];
 
 /** The place of each element of a page, in its order; worked out once, when it is first asked for. */
 const orders = new WeakMap<Document, Map<Element, number>>();
-function inOrder(found: Set<Element>, root: Document): Element[] {
+function inOrder(found: Set<Element>, root: Page): Element[] {
   if (found.size < 2) return [...found];
-  let order = orders.get(root);
+  let order = orders.get(root.doc);
   if (!order || [...found].some((el) => !order?.has(el)))
-    orders.set(root, (order = new Map(descendants(root).map((el, i) => [el, i]))));
+    orders.set(root.doc, (order = new Map(insideOf(root.doc, root).map((el, i) => [el, i]))));
   const at = order;
   return [...found].sort((a, b) => at.get(a)! - at.get(b)!);
 }
 
 /** Things and everything inside them, each once. */
-function withInside(nodes: Iterable<Element | Document>): Set<Element | Document> {
+function withInside(nodes: Iterable<Element | Document>, root: Page): Set<Element | Document> {
   const all = new Set<Element | Document>();
-  const add = (n: Element | Document) => {
-    if (all.has(n)) return;
+  for (const n of nodes) {
+    if (all.has(n)) continue;
     all.add(n);
-    for (const c of (n as Element).children) add(c);
-  };
-  for (const n of nodes) add(n);
+    for (const c of insideOf(n, root)) all.add(c);
+  }
   return all;
 }
 
-function selectPath(e: Extract<Expr, { k: 'path' }>, ctx: Element[], root: Document): Element[] {
+function selectPath(e: Extract<Expr, { k: 'path' }>, ctx: Element[], root: Page): Element[] {
   let cur: Iterable<Element | Document> = e.group
     ? applyPreds(evalNodes(e.group, ctx, root), e.preds ?? [], root)
     : e.abs
-      ? [root]
+      ? [root.doc]
       : ctx;
   for (const s of e.steps) {
     // `//` is every thing inside and the thing itself, and the step is taken from each of them.
-    const from = s.inside ? withInside(cur) : cur;
+    const from = s.inside ? withInside(cur, root) : cur;
     if (s.axis === 'self') {
       cur = from;
       continue;
@@ -332,13 +337,23 @@ function selectPath(e: Extract<Expr, { k: 'path' }>, ctx: Element[], root: Docum
       if (s.axis === 'parent') {
         // From inside, the parent of a text counts too: a thing with words in it is one.
         if (s.inside && n.firstChild) next.add(n);
-        if (n.parentNode) next.add(n.parentNode as Element | Document);
+        const up = (n.nodeType === 1 && root.page.writtenIn(n as Element)) || n.parentNode;
+        if (up) next.add(up as Element | Document);
         continue;
       }
-      const kids = [...(n as Element).children].filter(
-        (c) => s.test === '*' || c.tagName.toLowerCase() === s.test,
-      );
-      for (const c of applyPreds(kids, s.preds, root)) next.add(c);
+      const take = (list: readonly Element[], here?: ReadonlySet<Element>) => {
+        const kids = list.filter((c) => s.test === '*' || c.tagName.toLowerCase() === s.test);
+        for (const c of applyPreds(kids, s.preds, root)) if (!here || here.has(c)) next.add(c);
+      };
+      if (n.nodeType !== 1) {
+        take([...n.children]);
+        continue;
+      }
+      const { page } = root;
+      for (const list of page.lists(n as Element)) take(list);
+      // What a slot shows here has its place among those it was written with.
+      const shown = page.given(n as Element);
+      for (const list of new Set(shown.map((c) => page.beside(c)))) take(list, new Set(shown));
     }
     cur = next;
   }
@@ -346,7 +361,7 @@ function selectPath(e: Extract<Expr, { k: 'path' }>, ctx: Element[], root: Docum
   return inOrder(new Set([...cur].filter((n): n is Element => n.nodeType === 1)), root);
 }
 
-function evalNodes(e: Expr, ctx: Element[], root: Document): Element[] {
+function evalNodes(e: Expr, ctx: Element[], root: Page): Element[] {
   if (e.k === 'union') return inOrder(new Set(e.parts.flatMap((p) => evalNodes(p, ctx, root))), root);
   if (e.k !== 'path') throw new PbError('E_INPUT', 'XPath: the expression does not select elements');
   return selectPath(e, ctx, root);
@@ -354,5 +369,5 @@ function evalNodes(e: Expr, ctx: Element[], root: Document): Element[] {
 
 /** Evaluate an XPath against a document; elements in document order. */
 export function xpath(doc: Document, src: string, context?: Element): Element[] {
-  return evalNodes(parseXPath(src), [context ?? doc.documentElement], doc);
+  return evalNodes(parseXPath(src), [context ?? doc.documentElement], { doc, page: writtenOf(doc) });
 }

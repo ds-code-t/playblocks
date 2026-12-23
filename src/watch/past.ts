@@ -4,7 +4,7 @@
 //
 // Between two moments most of a page stands as it did. `like` says what a question about certain words
 // depends on, so a page that changed somewhere else is not asked again.
-import { ATTR, SPACED } from '../snapshot/index.ts';
+import { ATTR, SPACED, wroteAs } from '../snapshot/index.ts';
 import type { HolderName } from './observer.ts';
 import type { Stood, StoodPage } from './stood.ts';
 
@@ -61,6 +61,8 @@ const UNSEEN = new RegExp(` (?:${ATTR.display}="none"|${ATTR.hidden}="1"|${ATTR.
 const INKLESS = new RegExp(` ${ATTR.inkless}="`);
 /** The words its style draws before and after what stands in it, as markup. */
 const [BEFORE, AFTER] = [ATTR.before, ATTR.after].map((mark) => new RegExp(` ${mark}="([^"]*)"`));
+/** The marks of what the page wrote in it, where that stands elsewhere or nowhere in the markup. */
+const WROTE = new RegExp(` (${ATTR.wrote}|${ATTR.root}|${ATTR.left})="([^"]*)"`, 'g');
 const CONTROL =
   /^<(?:input|select|textarea|button|summary|a|option)\b| (?:role|contenteditable|aria-[a-z]+)="/;
 /** Named by the words on it, which a person must be able to read. */
@@ -233,8 +235,17 @@ export class PastPage {
         ? ` data-pb-shown="${read.replace(/\s+/g, ' ').trim().replace(/"/g, '&quot;')}"`
         : '';
     const ref = refOf(i, s.el);
-    const html = `${s.is} ${ATTR.id}="${ref}"${reads}>${content}${VOID.test(tag) ? '' : `</${tag}>`}`;
-    const said = lettersOf(unescaped(s.is));
+    // What the page wrote in it that stands elsewhere here is told by its ref, and says no words.
+    let wrote = '';
+    const is = !s.is.includes(ATTR.wrote)
+      ? s.is
+      : s.is.replace(WROTE, (_, mark: string, value: string) => {
+          const inThisPage = (n: string) => refOf(i, Number(n.slice(1)));
+          wrote += ` ${mark}="${mark === ATTR.wrote ? wroteAs(value, inThisPage) : value}"`;
+          return '';
+        });
+    const html = `${is} ${ATTR.id}="${ref}"${reads}${wrote}>${content}${VOID.test(tag) ? '' : `</${tag}>`}`;
+    const said = lettersOf(unescaped(is));
     /** Since when all in it has stood as it does. */
     const newest = Math.max(...inside.map((p) => p.newest), -Infinity);
     const hits = this.#sought.map((w, k) => {

@@ -1,0 +1,292 @@
+// A kept page as its page wrote it. The markup holds what is drawn, where it is drawn: a `<style>` between
+// two rows is left out, and what a page gives to a component stands where the component's slot shows it. A
+// selector counts otherwise, over every element the page wrote, where the page wrote it. So an element whose
+// own children are others than those that stand in it says so in a mark (`ATTR.wrote`), and this puts them
+// back for whoever asks a selector. A page with no such mark is asked as it stands, at no cost.
+import { PbError } from '../registry/index.ts';
+import { ATTR } from './model.ts';
+
+/** An element the markup leaves out: its tag and its attributes, each with its value, or none where that is not kept. */
+type LeftOut = [tag: string, attributes?: Record<string, string | null>];
+
+/** What `wroteIn` asks of a page, whatever it is read from: DevTools' reply, or the page itself. */
+export interface Writes<E> {
+  /** What stands in an element by its own tree: its shadow root's where it has one, a slot's own where it is given nothing. */
+  inner(el: E): Iterable<E>;
+  /** What the page wrote in a component, none where its slots show none of it; undefined for what has no shadow root. */
+  given(el: E): Iterable<E> | undefined;
+  /** How an element stands in the markup: `kept`, `out` of it, a `slot` (which is what it shows), or `none` of the page's. */
+  kind(el: E): 'kept' | 'out' | 'slot' | 'none';
+  /** The ref of one that is kept. */
+  ref(el: E): string;
+  said(el: E): [tag: string, attributes: Iterable<[name: string, value: string]>];
+}
+
+/**
+ * The marks of an element for what the page wrote in it, none where that is what stands in it here. `wrote` has
+ * the elements in their order: a number for so many of those that stand here, the ref of one that stands where a
+ * slot shows it, `-` for one that is left out, with what stands in that one in brackets behind it; `root` has the
+ * same of a component's shadow root, and `wrote` is then what is written in the component itself; `left` is JSON,
+ * those left out, in the order of both. Every writer of a page's markup writes them by this, the one in a page too, which gets it by its
+ * text: nothing outside its body is used.
+ */
+export function wroteIn<E>(
+  el: E,
+  page: Writes<E>,
+  marks: Record<'wrote' | 'root' | 'left', string>,
+  dropped: RegExp,
+): [mark: string, value: string][] {
+  const left: LeftOut[] = [];
+  const leaves = (e: E): string => {
+    const [tag, attributes] = page.said(e);
+    const kept: Record<string, string | null> = {};
+    for (const [name, value] of attributes) {
+      if (dropped.test(name) || name === 'shadowrootmode') continue;
+      const untold = /^(?:src|srcset|href|xlink:href|poster|data|style|content|value)$/i.test(name);
+      kept[name] = untold || value.length > 100 ? null : value;
+    }
+    left.push(Object.keys(kept).length ? [tag.toLowerCase(), kept] : [tag.toLowerCase()]);
+    return '-';
+  };
+  const listed = (all: Iterable<E>, elsewhere: boolean): string[] => {
+    const out: string[] = [];
+    let here = 0;
+    const told = () => {
+      if (here) out.push(String(here));
+      here = 0;
+    };
+    for (const e of all) {
+      const kind = page.kind(e);
+      if (kind === 'none') continue;
+      if (kind === 'kept' && !elsewhere) {
+        here++;
+        continue;
+      }
+      told();
+      out.push(kind === 'kept' ? page.ref(e) : leaves(e));
+      const inner = kind === 'slot' ? listed(page.inner(e), elsewhere) : [];
+      if (inner.length) out.push('(', ...inner, ')');
+    }
+    told();
+    return out;
+  };
+  const given = page.given(el);
+  const wrote = given && listed(given, true).join(' ');
+  const inner = listed(page.inner(el), false).join(' ');
+  if (wrote === undefined && !left.length) return [];
+  const all: [string, string][] = [[marks.wrote, wrote ?? inner]];
+  if (wrote !== undefined) all.push([marks.root, inner]);
+  if (left.length) all.push([marks.left, JSON.stringify(left)]);
+  return all;
+}
+
+/** A mark with other refs in it (a page laid into another). */
+export const wroteAs = (mark: string, ref: (was: string) => string): string => mark.replace(/[a-z]\w*/g, ref);
+
+const NONE: readonly Element[] = [];
+
+export class Written {
+  /** The elements that stand in each, once they were asked for. */
+  readonly #kids = new Map<Element, readonly Element[]>();
+  /** Of those the marks speak of: what is written in one and in its shadow root, and what is given to a slot there. */
+  readonly #lists = new Map<Element, (readonly Element[])[]>();
+  readonly #given = new Map<Element, Element[]>();
+  /** The list each of them stands in, and what it is written in. */
+  readonly #in = new Map<Element, readonly Element[]>();
+  readonly #by = new Map<Element, Element>();
+  readonly #places = new Map<readonly Element[], Map<Element, number>>();
+  /** The attributes of those left out whose value is not kept. */
+  readonly #untold = new Map<Element, Set<string>>();
+
+  constructor(doc: Document) {
+    const marked = [...doc.querySelectorAll(`[${ATTR.wrote}]`)];
+    if (marked.length) this.#putBack(doc, marked);
+  }
+
+  #putBack(doc: Document, marked: Element[]): void {
+    const refsIn = (mark: string) => mark.match(/[a-z]\w*/g) ?? [];
+    const named = new Set(marked.flatMap((el) => refsIn(el.getAttribute(ATTR.wrote)!)));
+    const byRef = new Map<string, Element>();
+    if (named.size)
+      for (const el of doc.querySelectorAll(`[${ATTR.id}]`)) {
+        const ref = el.getAttribute(ATTR.id)!;
+        if (named.has(ref)) byRef.set(ref, el);
+      }
+    const elsewhere = new Set(byRef.values());
+    for (const el of marked) {
+      const left = leftIn(el);
+      const here = kidsOf(el).filter((k) => !elsewhere.has(k));
+      const putIn = (list: Element[], up: Element, tokens: string[]): void => {
+        const add = (e: Element) => {
+          list.push(e);
+          this.#in.set(e, list);
+          this.#by.set(e, up);
+        };
+        for (let t = tokens.shift(); t !== undefined && t !== ')'; t = tokens.shift()) {
+          if (/^\d/.test(t)) for (const e of here.splice(0, Number(t))) add(e);
+          else if (t === '-') add(this.#standIn(doc, left.shift()));
+          else if (t === '(') {
+            const inner: Element[] = [];
+            const of = list.at(-1)!;
+            putIn(inner, of, tokens);
+            this.#lists.set(of, [inner]);
+          } else add(byRef.get(t) ?? this.#standIn(doc));
+        }
+      };
+      const lists = [ATTR.wrote, ATTR.root].flatMap((a) => {
+        const mark = el.getAttribute(a);
+        if (mark === null) return [];
+        const list: Element[] = [];
+        putIn(list, el, mark.match(/\w+|[-()]/g) ?? []);
+        return [list];
+      });
+      const rest = kidsOf(el).filter((k) => !this.#in.has(k) && !elsewhere.has(k));
+      this.#lists.set(el, rest.length ? [...lists, rest] : lists);
+    }
+    for (const el of elsewhere) {
+      const at = el.parentElement;
+      if (!at || at === this.#by.get(el)) continue;
+      const all = this.#given.get(at);
+      if (all) all.push(el);
+      else this.#given.set(at, [el]);
+    }
+  }
+
+  /** What stands for an element the markup leaves out. */
+  #standIn(doc: Document, [tag, attributes]: LeftOut = ['pb-left']): Element {
+    const el = doc.createElement(tag);
+    const untold = new Set<string>();
+    for (const [name, value] of Object.entries(attributes ?? {})) {
+      el.setAttribute(name, value ?? '');
+      if (value === null) untold.add(name);
+    }
+    if (untold.size) this.#untold.set(el, untold);
+    return el;
+  }
+
+  /** Whether the page stands here as it was written. */
+  get asItStands(): boolean {
+    return !this.#by.size;
+  }
+
+  /** The elements written in an element, in lists of which each counts its own places: its own, and its shadow root's. */
+  lists(el: Element): readonly (readonly Element[])[] {
+    return this.#lists.get(el) ?? [this.#kidsIn(el)];
+  }
+  /** Those a slot shows in an element, which were written in a component round it: they count their places there. */
+  given(el: Element): readonly Element[] {
+    return this.#given.get(el) ?? NONE;
+  }
+  /** All that stands right in an element. */
+  rightIn(el: Element): Element[] {
+    return [...this.lists(el).flat(), ...this.given(el)];
+  }
+  #kidsIn(el: Element): readonly Element[] {
+    let all = this.#kids.get(el);
+    if (!all) this.#kids.set(el, (all = kidsOf(el)));
+    return all;
+  }
+
+  /** The elements of a component's shadow root. */
+  rootOf(el: Element): readonly Element[] | undefined {
+    return el.hasAttribute(ATTR.root) ? this.lists(el)[1] : undefined;
+  }
+
+  /** The elements an element was written among, itself with them. */
+  beside(el: Element): readonly Element[] {
+    return this.#in.get(el) ?? (el.parentElement ? this.#kidsIn(el.parentElement) : [el]);
+  }
+
+  /** The place of an element among those, from 0. */
+  placeOf(el: Element): number {
+    const all = this.beside(el);
+    if (all.length < 8) return all.indexOf(el);
+    let places = this.#places.get(all);
+    if (!places) this.#places.set(all, (places = new Map(all.map((e, i) => [e, i]))));
+    return places.get(el) ?? -1;
+  }
+
+  /** What an element was written in: its component where it is given to one. */
+  writtenIn(el: Element): Element | undefined {
+    return this.#by.get(el) ?? el.parentElement ?? undefined;
+  }
+
+  /** The same in its own page or shadow root alone: none for what stands right in one of them. */
+  upIn(el: Element): Element | undefined {
+    if (el.localName === 'pb-frame') return undefined;
+    const up = this.writtenIn(el);
+    const root = up && this.rootOf(up);
+    return root && this.#in.get(el) === root ? undefined : up;
+  }
+
+  /** What an element stands right in: what it was written in, and what draws it. */
+  around(el: Element): readonly Element[] {
+    const by = this.#by.get(el);
+    const at = el.parentElement;
+    return by && at && by !== at ? [by, at] : by || at ? [(by ?? at)!] : NONE;
+  }
+
+  /** Whether any of those an element stands in is one, the nearest asked first. */
+  someRound(el: Element, is: (round: Element) => boolean): boolean {
+    if (this.asItStands) {
+      for (let e = el.parentElement; e; e = e.parentElement) if (is(e)) return true;
+      return false;
+    }
+    const all = new Set(this.around(el));
+    for (const e of all) {
+      if (is(e)) return true;
+      for (const up of this.around(e)) all.add(up);
+    }
+    return false;
+  }
+
+  /** All that stands in an element, each once, in the order it was written in. */
+  inside(el: Element): Set<Element> {
+    const all = new Set<Element>();
+    const add = (at: Element) => {
+      for (const e of this.rightIn(at)) {
+        if (all.has(e)) continue;
+        all.add(e);
+        add(e);
+      }
+    };
+    add(el);
+    return all;
+  }
+
+  /** The value of an element's attribute, null where it has none; one of an element left out may not be kept. */
+  attribute(el: Element, name: string): string | null {
+    if (this.#untold.size && this.#untold.get(el)?.has(name))
+      throw new PbError(
+        'E_INPUT',
+        `[${name}] of a <${el.localName}> cannot be asked of a page as it is kept: of an element nobody sees it keeps no address and no long value`,
+      );
+    // The tree's own reader puts a class together anew from its parts each time.
+    return name === 'class' ? (el.getAttributeNode('class')?.value ?? null) : el.getAttribute(name);
+  }
+
+  /** Whether an element was written with nothing in it, not even a blank. */
+  isEmpty(el: Element): boolean {
+    return !el.firstChild && !this.lists(el).some((l) => l.length);
+  }
+}
+
+/** The elements left out by an element's mark; a damaged one tells none. */
+function leftIn(el: Element): LeftOut[] {
+  try {
+    return JSON.parse(el.getAttribute(ATTR.left) ?? '[]');
+  } catch {
+    return [];
+  }
+}
+
+const kidsOf = (el: Element): Element[] => [...el.children];
+
+const pages = new WeakMap<Document, Written>();
+
+/** A kept page as its page wrote it: put together once, since a kept page does not change. */
+export function writtenOf(doc: Document): Written {
+  let page = pages.get(doc);
+  if (!page) pages.set(doc, (page = new Written(doc)));
+  return page;
+}

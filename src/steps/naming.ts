@@ -106,7 +106,7 @@ const NAMES_NOTHING = ['relative', 'momentary'];
 
 /**
  * Every defined type, the first to try first. `Element`, `Thing` and the types told by where they sit
- * (a Parent, a Child) fit anything and name nothing; one told by the moment (what has the focus, what is
+ * (a Parent, a Child) fit anything and name nothing; `Custom *` is the tag a line types, and none by itself; one told by the moment (what has the focus, what is
  * chosen) names another element as soon as a step moves it. Words alone (`Text`) are what is left when
  * no kind of element fits.
  */
@@ -124,7 +124,7 @@ function typesInOrder(): TypeInForce[] {
     .filter(
       (t) =>
         t.def &&
-        !/^(element|thing)$/.test(t.name) &&
+        !/^(element|thing|custom \*)$/.test(t.name) &&
         !NAMES_NOTHING.some((tag) => typeTags(t.name).includes(tag)),
     )
     .sort(

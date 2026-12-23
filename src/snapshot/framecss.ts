@@ -1,23 +1,33 @@
 // A selector as a kept page answers it. What the browser knew only live stands in the markup as a mark of
 // the capture beside the attributes the page was written with: what is ticked now (`data-pb-checked`),
-// what is chosen (an option's `selected`), what has the focus. A selector's word for such a thing is put
+// what is chosen (an option's `selected`), what has the focus. A selector's word for such a thing is read
 // as those marks say it, by Chrome's own rules, and what the kept page does not hold is refused: a
-// selector that finds nothing would make every `is not` true.
-import { PbError } from '../registry/index.ts';
+// selector that finds nothing would make every `is not` true. Whoever asks a kept page a selector that a
+// page, a profile or a line gives asks it here (`cssIs`, `cssIn`).
+import { LastUsed, PbError } from '../registry/index.ts';
+import { type Css, type CssWords, cssFits, readCss } from './css.ts';
 import { ATTR } from './model.ts';
+import { offByFieldset } from './roles.ts';
+import { type Written, writtenOf } from './written.ts';
 
 /** An attribute the markup never keeps: the page's scripts, what only a script checks, and PlayBlocks' own marks. */
 export const DROPPED_ATTRIBUTE = /^(?:on[\w-]*|nonce|integrity|srcdoc|data-pb-[\w-]*)$/i;
 
-const FOCUSED = '[data-pb-focused="1"]';
+const FOCUSED = `[${ATTR.focused}="1"]`;
 const TICKED = `[${ATTR.checked}="true"]`;
 /** Markup no capture wrote says what is ticked as a page is written with it. */
 const AS_WRITTEN = `:is(input[type="checkbox" i], input[type="radio" i]):not([${ATTR.checked}])[checked]`;
 
-const FIELDS = ':is(button, input, select, textarea, fieldset)';
-/** Off by itself, or in a fieldset that is, but for what stands in that fieldset's first legend. */
-const OFF_FIELD = `${FIELDS}:is([disabled], fieldset[disabled] > *, fieldset[disabled] > :not(legend:first-of-type) *)`;
-const OFF = `:is(${OFF_FIELD}, :is(optgroup, option):is([disabled], optgroup[disabled] > *, select:is(${OFF_FIELD}) *))`;
+/** Whether a field, an option or a group of them is off, by itself or by what it is in; undefined of anything else. */
+function isOff(el: Element, page: Written): boolean | undefined {
+  const tag = el.localName.toLowerCase();
+  if (/^(?:button|input|select|textarea|fieldset)$/.test(tag))
+    return el.hasAttribute('disabled') || offByFieldset(el, page);
+  if (tag !== 'option' && tag !== 'optgroup') return undefined;
+  const list = el.closest('select');
+  const group = el.parentElement?.closest('optgroup');
+  return !!(el.hasAttribute('disabled') || group?.hasAttribute('disabled') || (list && isOff(list, page)));
+}
 /** The kinds of input that can be asked for: none of a slider, a colour, a button or what nobody sees. */
 const REQUIRED = `:is(select, textarea, input:not(${[
   'hidden',
@@ -32,12 +42,12 @@ const REQUIRED = `:is(select, textarea, input:not(${[
   .join(', ')}))[required]`;
 
 /** What a selector asks of the moment, as the marks of the capture say it. */
-const TOLD: Record<string, string> = {
+const TOLD: CssWords['told'] = {
   checked: `:is(${TICKED}, ${AS_WRITTEN}, option[selected])`,
-  disabled: OFF,
-  enabled: `:is(${FIELDS}, optgroup, option):not(${OFF})`,
+  disabled: (el, page) => isOff(el, page) === true,
+  enabled: (el, page) => isOff(el, page) === false,
   focus: FOCUSED,
-  'focus-visible': FOCUSED,
+  'focus-visible': `[${ATTR.ring}="1"]`,
   'focus-within': `:is(${FOCUSED}, :has(${FOCUSED}))`,
   required: REQUIRED,
   optional: `:is(button, input, select, textarea):not(${REQUIRED})`,
@@ -52,32 +62,38 @@ const UNTOLD: Record<string, string> = {
   'read-write': 'write :not([readonly]), or `is not read-only`',
 };
 
-/** The parts of a selector that matter here: a text and an escaped letter are passed over whole. */
-const PIECE =
-  /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|::[\w-]+|\[\s*(?:[\w*-]*\|)?([\w-]+)|:([a-z-]+)(?![\w(-])/gi;
-
 const refused = (asked: string, why: string): PbError =>
   new PbError('E_INPUT', `${asked} cannot be asked of a page as it is kept: ${why}`);
 
+/** Whether an attribute of the page's is one the markup leaves out, so that no element has it here. */
+export const isDropped = (name: string): boolean =>
+  DROPPED_ATTRIBUTE.test(name) && !name.startsWith('data-pb-');
+
 /** Refuses an attribute the markup leaves out, which would be found on nothing. */
 export function refuseDropped(name: string, asked: string): void {
-  if (DROPPED_ATTRIBUTE.test(name) && !name.startsWith('data-pb-'))
-    throw refused(asked, `it leaves out what is for the page's scripts alone`);
+  if (isDropped(name)) throw refused(asked, `it leaves out what is for the page's scripts alone`);
 }
 
-const read = new Map<string, string>();
+const WORDS: CssWords = {
+  told: TOLD,
+  refuse(word) {
+    if ('attribute' in word) refuseDropped(word.attribute, `[${word.attribute}]`);
+    else if (Object.hasOwn(UNTOLD, word.state)) throw refused(`:${word.state}`, UNTOLD[word.state]);
+  },
+};
 
-/** A CSS selector as the kept page answers it (above). */
-export function frameCss(css: string): string {
-  let out = read.get(css);
-  if (out === undefined) {
-    out = css.replace(PIECE, (piece: string, attribute?: string, state?: string) => {
-      if (attribute) refuseDropped(attribute, `[${attribute}]`);
-      const name = state?.toLowerCase() ?? '';
-      if (Object.hasOwn(UNTOLD, name)) throw refused(`:${name}`, UNTOLD[name]);
-      return Object.hasOwn(TOLD, name) ? TOLD[name] : piece;
-    });
-    read.set(css, out);
-  }
-  return out;
+const read = new LastUsed<Css>(500);
+
+/** A selector read, or told why a kept page cannot be asked it. */
+export const cssRead = (css: string): Css => read.get(css, () => readCss(css, WORDS));
+
+/** Whether an element of a kept page is what a selector finds. */
+export const cssIs = (el: Element, css: string): boolean =>
+  cssFits(cssRead(css), el, writtenOf(el.ownerDocument));
+
+/** The elements a selector finds in a kept page or in a part of it, in the order they stand in. */
+export function cssIn(scope: Document | Element | ShadowRoot, css: string): Element[] {
+  const asked = cssRead(css);
+  const page = writtenOf(scope.nodeType === 9 ? (scope as Document) : scope.ownerDocument!);
+  return [...scope.querySelectorAll('*')].filter((el) => cssFits(asked, el, page));
 }

@@ -19,7 +19,7 @@ import {
 import { isOf, lineOf, type MemberDef, memberDef, valueTypeDef } from '../lexicon/index.ts';
 import { editDistance } from '../registry/index.ts';
 import { looksLikeQuery, namedSelectors, type Node, operandKind, parseQuery } from '../select/index.ts';
-import { rolesLike, selectorOf, Snapshot, snapshotBackend } from '../snapshot/index.ts';
+import { isDropped, rolesLike, selectorOf, Snapshot, snapshotBackend } from '../snapshot/index.ts';
 import { describeText } from './bind.ts';
 import { waitsForCode } from './definitioncode.ts';
 import { readsOf } from './seen.ts';
@@ -299,6 +299,7 @@ function memberLeads(d: Parts, at: Place, of = ''): Leads[] {
     const said = `its member \`${name}\`${of}`;
     const reads = /^builtin:(.*)$/.exec(read ?? '')?.[1];
     return [
+      ...unkept(said, read),
       ...(kind && !valueTypeDef(kind, [...at.chain])
         ? [{ problem: `${said} is of the kind "${kind}", ${noValueType(kind, at.engine)}` }]
         : []),
@@ -311,7 +312,18 @@ function memberLeads(d: Parts, at: Place, of = ''): Leads[] {
         : []),
     ];
   });
-  return [...own, ...variantsIn(d).flatMap(({ name, parts }) => memberLeads(parts, at, `${of} in ${name}`))];
+  const gives = (['value', 'text'] as const).flatMap((part) => unkept(`its ${part}${of}`, d[part]));
+  const inner = variantsIn(d).flatMap(({ name, parts }) => memberLeads(parts, at, `${of} in ${name}`));
+  return [...own, ...gives, ...inner];
+}
+
+/** An attribute that is on no element of a page as a step has it: what it reads is nothing, whatever the page says. */
+function unkept(said: string, read: unknown): Leads[] {
+  const name = isText(read) ? /^attribute:(.*)$/.exec(read)?.[1] : undefined;
+  if (name === undefined || !isDropped(name)) return [];
+  return [
+    { problem: `${said} is read by "${read}", which is for the page's scripts alone: no step sees it` },
+  ];
 }
 
 /** What is asked of the types and variants a word's meaning is kept to: a line says the word of nothing else. */

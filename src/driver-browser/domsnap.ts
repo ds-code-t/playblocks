@@ -31,6 +31,7 @@ import { COLOR_WRITTEN, parseColor, type Rgba } from '../lexicon/index.ts';
 import { keptShort } from '../registry/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
 import {
+  ATTR,
   contrastRatio,
   DROPPED_ATTRIBUTE,
   type HeldRead,
@@ -39,6 +40,8 @@ import {
   SCOPE_ATTR,
   THRESHOLDS,
   UNNAMED_BUTTON,
+  type Writes,
+  wroteIn,
 } from '../snapshot/index.ts';
 import { ADDRESS_ATTRIBUTE, type DrawnPart, UNDRAWABLE } from './frame.ts';
 import { backsOf } from './facing.ts';
@@ -175,7 +178,7 @@ interface DomSnapOptions {
   px?: number;
   /** Backend ids of the top-layer elements, and of the focused element, when known. */
   topLayer?: Set<number>;
-  focused?: number;
+  focused?: Focused;
   /** What the reply does not say of the page's fields, asked beside it (`fieldsTold`). */
   fields?: FieldsTold;
   /** Average colours of background images behind text, by backend id ("r,g,b"). */
@@ -191,7 +194,18 @@ interface DomSnapOptions {
   offset?: { x: number; y: number };
   /** Where a frame's page stands in the box of its element, by backend id: inside its border and its padding. */
   framed?: Map<number, Box>;
+  /** What the page wrote in each component, by backend id (`givenTold`). */
+  given?: Map<number, Written[]>;
 }
+
+/** The element that has the focus, by its backend id; `ring`: the browser draws a ring round it (`:focus-visible`). */
+export interface Focused {
+  id: number;
+  ring: boolean;
+}
+
+/** An element as its page wrote it: its backend id, its tag and its attributes. */
+export type Written = [id: number, tag: string, attributes: [string, string][]];
 
 /**
  * Whether a text holds a value that is masked wherever it is written (the steps module says): such a
@@ -537,10 +551,17 @@ export async function focusedNode(
   reply: DsReply | Promise<DsReply>,
   closedRoots: boolean,
   root: Promise<number | undefined>,
-): Promise<number | undefined> {
-  const match = async (scope: number) =>
-    ((await cdp.send('DOM.querySelector', { nodeId: scope, selector: ':focus' })) as { nodeId: number })
-      .nodeId;
+): Promise<Focused | undefined> {
+  let ring = false;
+  const match = async (scope: number) => {
+    const [at, seen] = await Promise.all(
+      [':focus', ':focus-visible'].map(
+        async (selector) => (await cdp.send('DOM.querySelector', { nodeId: scope, selector })).nodeId,
+      ),
+    );
+    if (at) ring = at === seen;
+    return at;
+  };
   const pushed = async (backendNodeIds: number[]) =>
     (
       (await cdp.send('DOM.pushNodesByBackendIdsToFrontend', { backendNodeIds })) as {
@@ -567,10 +588,10 @@ export async function focusedNode(
       const inside = node.shadowRoots?.find(
         (r) => r.shadowRootType === 'open' || (r.shadowRootType === 'closed' && closedRoots),
       );
-      if (!inside || hop > 50) return node.backendNodeId;
+      if (!inside || hop > 50) return { id: node.backendNodeId, ring };
       const next = await match(inside.nodeId || (await pushed([inside.backendNodeId]))[0]);
       // The host itself has the focus.
-      if (!next) return node.backendNodeId;
+      if (!next) return { id: node.backendNodeId, ring };
       at = next;
     }
   } catch {
@@ -725,6 +746,89 @@ export async function framesTold(cdp: CDPSession, reply: DsReply): Promise<Map<n
     }),
   );
   return out;
+}
+
+/** An element as DevTools' DOM tells it. */
+interface Told {
+  backendNodeId: number;
+  nodeType: number;
+  nodeName: string;
+  attributes?: string[];
+  children?: Told[];
+  shadowRoots?: Told[];
+  shadowRootType?: string;
+  contentDocument?: Told;
+  assignedSlot?: unknown;
+}
+
+/** So many nodes of a page are told in the time one component is asked. */
+const NODES_AN_ASK = 25;
+
+/**
+ * What the page wrote in each component, by backend id, none where its slots show none of it: the reply has every
+ * element where it is drawn, and none that no slot takes. Asked are those whose slots show something, and those in
+ * a shadow root that a fieldset there may switch off, since the reply does not say whether they have a root of
+ * their own; one by one, or the page as a whole where that is sooner. Best effort: what is not told counts where
+ * it is drawn.
+ */
+export async function givenTold(cdp: CDPSession, reply: DsReply): Promise<Map<number, Written[]>> {
+  const told = new Map<number, Written[]>();
+  const hosts = new Set<number>();
+  let nodes = 0;
+  for (const { nodes: N } of reply.documents) {
+    nodes += N.nodeName.length;
+    const roots = new Map(
+      N.shadowRootType?.index.map((i, k) => [i, reply.strings[N.shadowRootType!.value[k]!]]),
+    );
+    if (!roots.size) continue;
+    const nameOf = (i: number) => reply.strings[N.nodeName[i]!]!;
+    const isOff = (i: number) =>
+      nameOf(i) === 'FIELDSET' &&
+      roots.has(i) &&
+      N.attributes[i]!.some((a, k) => k % 2 === 0 && reply.strings[a] === 'disabled');
+    N.parentIndex.forEach((p, i) => {
+      if (N.nodeType[i] !== 1 || p < 0) return;
+      if (roots.has(i) && nameOf(i).includes('-'))
+        for (let at = p; at >= 0 && roots.has(at); at = N.parentIndex[at]!)
+          if (isOff(at)) hosts.add(N.backendNodeId[i]!);
+      if (nameOf(p) !== 'SLOT' || roots.get(p) === 'user-agent') return;
+      // The reply says that a node is in a shadow root, not in which: what is in none is given to the outermost.
+      for (let at = N.parentIndex[p]!; at >= 0; at = N.parentIndex[at]!) {
+        const outermost = !roots.has(at);
+        if (outermost || (roots.has(i) && nameOf(at).includes('-'))) hosts.add(N.backendNodeId[at]!);
+        if (outermost) break;
+      }
+    });
+  }
+  const tell = (n: Told): void => {
+    const inner = n.shadowRoots?.filter((r) => r.shadowRootType !== 'user-agent') ?? [];
+    const written = n.children?.filter((c) => c.nodeType === 1) ?? [];
+    if (inner.length)
+      told.set(
+        n.backendNodeId,
+        !written.some((c) => c.assignedSlot)
+          ? []
+          : written.map(({ backendNodeId, nodeName, attributes = [] }) => [
+              backendNodeId,
+              nodeName,
+              attributes.flatMap((name, k): [string, string][] =>
+                k % 2 ? [] : [[name, attributes[k + 1] ?? '']],
+              ),
+            ]),
+      );
+    for (const c of [...inner, ...written, ...(n.contentDocument ? [n.contentDocument] : [])]) tell(c);
+  };
+  const whole = hosts.size * NODES_AN_ASK > nodes;
+  const asked = whole ? [reply.documents[0]!.nodes.backendNodeId[0]!] : hosts;
+  await Promise.all(
+    [...asked].map((backendNodeId) =>
+      cdp.send('DOM.describeNode', { backendNodeId, depth: whole ? -1 : 1, pierce: whole }).then(
+        ({ node }) => tell(node as Told),
+        () => undefined,
+      ),
+    ),
+  );
+  return told;
 }
 
 /** A style sheet of the page: its text, and where it comes from. */
@@ -2191,6 +2295,48 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     return words || WHOLE_ATTRIBUTE.test(k) ? v : keptShort(v, 500);
   };
 
+  // What components show in their slots, each where the page wrote it.
+  const givenIn = opts.given ?? new Map<number, Written[]>();
+  const givenTo = new Set([...givenIn.values()].flatMap((all) => all.map(([id]) => id)));
+  const byBackend = new Map(
+    docs.flatMap((list) => list.flatMap((n) => (givenTo.has(n.backend) ? [[n.backend, n] as const] : []))),
+  );
+  /** One that no slot takes is nowhere in the reply. */
+  const nowhere = ([backend, name, attrs]: Written): Nd => ({
+    i: -1,
+    doc: -1,
+    type: 1,
+    name,
+    value: '',
+    attrs,
+    kids: [],
+    backend,
+    pseudo: false,
+  });
+  /** The reply says of what stands in a root only that it does: one in another kind of root than what holds it is in that one's. */
+  const hasRoot = (n: Nd): boolean =>
+    n.kids.some((k) => !!k.shadow && k.shadow !== 'user-agent' && k.shadow !== n.shadow);
+  const writes: Writes<Nd> = {
+    inner: (n) => n.kids.filter((k) => k.type === 1 && !givenTo.has(k.backend)),
+    given: (n) =>
+      givenIn.get(n.backend)?.map((w) => byBackend.get(w[0]) ?? nowhere(w)) ?? (hasRoot(n) ? [] : undefined),
+    kind(n) {
+      if (n.pseudo || n.shadow === 'user-agent' || attr(n, 'data-pb-overlay') !== null) return 'none';
+      if (n.shadow === 'closed' && !opts.closedRoots) return 'none';
+      return n.name === 'SLOT' ? 'slot' : n.ref ? 'kept' : 'out';
+    },
+    ref: (n) => n.ref!,
+    said: (n) => [n.name, n.attrs],
+  };
+  /** The marks of an element in which the page wrote others than those that stand in it here. */
+  const wrote = (el: Nd): string => {
+    const others = (k: Nd) => k.name === 'SLOT' || SKIP.has(k.name.toUpperCase());
+    if (!givenIn.has(el.backend) && !el.kids.some(others) && !hasRoot(el)) return '';
+    return wroteIn(el, writes, ATTR, DROPPED_ATTRIBUTE)
+      .map(([mark, value]) => ` ${mark}="${escA(value)}"`)
+      .join('');
+  };
+
   // One walk for both: reading (`write` false) gathers the lists, writing gives the markup.
   const serDoc = (di: number, prefix: string, off: { x: number; y: number }, write: boolean): string => {
     const list = docs[di];
@@ -2507,7 +2653,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             }
           }
         }
-        if (opts.focused !== undefined && opts.focused === el.backend) parts.push(' data-pb-focused="1"');
+        if (opts.focused?.id === el.backend)
+          parts.push(` data-pb-focused="1"${opts.focused.ring ? ' data-pb-ring="1"' : ''}`);
         if (opts.fields?.invalid.has(el.backend)) parts.push(' data-pb-user-invalid="1"');
         if (tag === 'iframe' || tag === 'frame') parts.push(` data-pb-frame="${ref}"`);
         if (tag === 'html') {
@@ -2524,7 +2671,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           if (says.some((o) => STILL.test(o)))
             parts.push(` data-pb-ov="${says.map((o) => (STILL.test(o) ? 'hidden' : 'auto')).join(' ')}"`);
         }
-        parts.push('>');
+        parts.push(wrote(el), '>');
         out.push(parts.join(''));
       }
       for (const k of el.kids) serNode(k, hidden, unpaintedHere || cvHidden);

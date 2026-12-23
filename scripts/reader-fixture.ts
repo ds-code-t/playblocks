@@ -12,6 +12,7 @@ import {
   domRoot,
   captureDomSnapshot,
   focusedNode,
+  givenTold,
   hoverRulesOfSheets,
   readDomTree,
   styleSheetsOf,
@@ -34,12 +35,13 @@ try {
   const dom = domRoot(cdp);
   const top = await topLayerOf(cdp, dom);
   const focused = await focusedNode(cdp, reply, true, dom);
+  const given = await givenTold(cdp, reply);
   const hoverRules = hoverRulesOfSheets(await styleSheetsOf(cdp));
   // The page's address names this computer's folders: out, so the file says nothing about where it was made.
   reply.strings = reply.strings.map((s) => (s === address ? 'fixtures/reader.html' : s));
   writeFileSync(
     join(dir, 'reader.reply.json'),
-    `${JSON.stringify({ viewport, top: [...top], focused, hoverRules, reply })}\n`,
+    `${JSON.stringify({ viewport, top: [...top], focused, given: [...given], hoverRules, reply })}\n`,
   );
   if (process.argv.includes('--markup')) {
     useParser(parseMarkup);
@@ -49,6 +51,7 @@ try {
       viewport,
       topLayer: top,
       focused,
+      given,
       hoverRules,
     });
     writeFileSync(join(dir, 'reader.markup.html'), r.write().html);

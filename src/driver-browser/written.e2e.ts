@@ -1,0 +1,184 @@
+// A selector asked of a kept page finds what Chrome's own `querySelectorAll` and `document.evaluate` find in
+// the page itself: the elements the markup leaves out are counted, what is given to a component counts where
+// the page wrote it, and a state is asked of a neighbour as of what is inside. Both readers of a page are
+// asked, on a page written for it and on pages and selectors made at random (the same ones each time).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { chromium, type Page } from '@playwright/test';
+import { detectBrowsers } from '../config/index.ts';
+import { select } from '../select/index.ts';
+import { RECIPES, Snapshot, snapshotBackend } from '../snapshot/index.ts';
+import { BrowserDriver } from './index.ts';
+// The grammar the queries read descriptions with is put together by the steps module.
+import '../steps/index.ts';
+
+const launch = () => {
+  const ch = detectBrowsers()[0];
+  return chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+};
+/** The two ways a page is read: from outside through DevTools, and in the page. */
+const READERS = { outside: RECIPES.step, 'in the page': { ...RECIPES.step, base: 'walker' as const } };
+
+/** Components with their slots in another order, in boxes of their own, one in another, one with a closed root. */
+const COMPONENTS = `<script>
+  const component = (name, mode, inner) => customElements.define(name, class extends HTMLElement {
+    constructor() { super(); this.attachShadow({ mode }).innerHTML = inner; }
+  });
+  component('x-list', 'open', '<style></style><h6 id="people">People</h6><h5 id="late"><slot name="late"></slot></h5><slot></slot>');
+  component('x-card', 'closed', '<h6 id="card"><slot><h5 id="nothing"></h5></slot></h6><slot name="late"></slot>');
+  component('x-pay', 'open', '<button class="paying">Pay</button><slot></slot>');
+  component('x-desk', 'open', '<fieldset disabled><x-pay></x-pay><x-plain><button class="plain">Plain</button></x-plain></fieldset>');
+  component('x-inner', 'closed', '<h6><slot></slot></h6><slot name="late"></slot>');
+  component('x-page', 'open', '<h4><x-inner><slot></slot><slot name="late" slot="late"></slot></x-inner></h4>');
+</script>`;
+
+/** What the page's own browser finds, by id, less what the kept page has not. */
+const inChrome = (page: Page, query: string): Promise<string[]> =>
+  page.evaluate((q) => {
+    if (!q.startsWith('/')) return [...document.querySelectorAll(q)].map((e) => e.id);
+    const r = document.evaluate(q, document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+    return Array.from({ length: r.snapshotLength }, (_, i) => (r.snapshotItem(i) as Element).id);
+  }, query);
+
+const ids = (all: Iterable<string>): string => [...new Set(all)].filter(Boolean).sort().join(' ');
+
+test('a selector finds on a page of components what Chrome finds, whichever way the page is read', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(`<head><meta name="theme" content="x"></head><body>${COMPONENTS}
+    <ul id="rows"><li id="ada"><button id="pay-ada">Pay</button></li><style id="look" class="theme"></style><li id="bo"><button id="pay-bo">Pay</button></li><li id="cy"> </li><li id="di"></li></ul>
+    <x-list id="list"><template></template><x-row id="ed"><button id="pick-ed">Pick</button></x-row><x-row id="flo" slot="late"><button id="pick-flo">Pick</button></x-row><script></script><x-row id="gus" slot="nowhere"></x-row><x-row id="hal"><button id="pick-hal">Pick</button></x-row></x-list>
+    <x-page id="page"><p id="one">1</p><p id="two" slot="late">2</p><p id="three">3</p></x-page>
+    <fieldset id="shut" disabled><legend><button id="help">Help</button></legend><legend><button id="more">More</button></legend><x-pay id="pay"></x-pay><x-pay id="given"><input id="card"></x-pay><button id="send">Send</button></fieldset>
+    <x-desk id="desk"></x-desk>
+    <label id="mail" class="t">Mail</label><input id="mailed" type="checkbox" checked><label id="post" class="t">Post</label><input id="posted" type="checkbox" disabled>
+  </body>`);
+  await page.locator('#mailed').click();
+  await page.locator('#posted').evaluate((e) => ((e as HTMLInputElement).checked = true));
+  const queries = [
+    'li:nth-child(2)',
+    'li:nth-child(3) button',
+    'li:first-child, li:last-child',
+    'style + li',
+    '#look ~ li',
+    'ul:has(> .theme)',
+    'li:empty',
+    'html:has(meta[name="theme"]) ul',
+    'body > ul:nth-child(2)',
+    'x-row:nth-child(2) button',
+    'x-list > x-row:nth-child(3) > button',
+    'x-list > x-row:last-child',
+    'x-row + x-row',
+    'x-page > p:nth-child(2)',
+    'p + p',
+    'p:last-of-type',
+    ':disabled',
+    'button:enabled, input:enabled',
+    '.t:has(+ input:checked)',
+    '.t:has(+ :disabled)',
+    '.t:has(~ :disabled)',
+    '.t:has(+ :not(:checked))',
+    '.t:not(:has(+ input:checked))',
+    '//ul/*[3]/button',
+    '//x-list/*[2]/button',
+    '//x-list/x-row[4]/button',
+    '//x-page/p[2]',
+    '//x-page/*[last()]',
+    '//ul[style]/li[2]',
+  ];
+  for (const [how, recipe] of Object.entries(READERS)) {
+    const snap = new Snapshot(await new BrowserDriver(page).snapshot(recipe));
+    const kept = new Set(snap.nodes.map((n) => n.el.id));
+    const backend = snapshotBackend(snap, { mode: 'full' });
+    const found = (q: string) => ids(select(backend, q).nodes.map((n) => snap.node(n.ref).el.id));
+    for (const query of queries) {
+      const theirs = ids((await inChrome(page, query)).filter((id) => kept.has(id)));
+      const ours = query.startsWith('/') ? [query, `xpath3=${query}`] : [`css=${query}`];
+      for (const q of ours) assert.equal(found(q), theirs, `${q}, read ${how}`);
+    }
+    // What stands in a shadow root is found too, where Chrome finds nothing: each root counts its own.
+    assert.equal(found('css=h6:nth-child(2)'), 'people', how);
+    assert.equal(found('css=#late button'), 'pick-flo', how);
+    assert.equal(found('//x-list/h5'), 'late', how);
+    assert.equal(found('xpath3=//x-list//h5'), 'late', how);
+    // A fieldset that is off reaches into no component, and the state of a thing says what the selector does.
+    const offOf = (css: string) =>
+      select(backend, `css=${css}`).nodes.map((n) => n.states.includes('disabled'));
+    assert.deepEqual(offOf('.paying'), [false, false, false], how);
+    assert.deepEqual(offOf('.plain'), [true], how);
+    for (const n of select(backend, 'css=button, input').nodes) {
+      const off = select(backend, 'css=:disabled').nodes.includes(n);
+      assert.equal(n.states.includes('disabled'), off, `${n.ref} ${n.name}, read ${how}`);
+    }
+  }
+});
+
+test('selectors made at random find on pages made at random what Chrome finds', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  let seed = 20;
+  const chance = (p: number): boolean => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff < p;
+  };
+  const pick = <T>(all: readonly T[]): T => all.find((_, i) => chance(1 / (all.length - i))) ?? all[0]!;
+  const TAGS = ['div', 'p', 'b', 'i', 'x-list', 'x-card', 'x-page', 'input', 'style', 'template', 'fieldset'];
+  const CLASSES = ['k', 'm', 'n'];
+  let made = 0;
+  const element = (depth: number): string => {
+    const tag = pick(depth > 3 ? ['p', 'b', 'i', 'input', 'style'] : TAGS);
+    const own = CLASSES.filter(() => chance(0.35)).join(' ');
+    const at = ` id="e${++made}" class="${own}"${chance(0.3) ? ' slot="late"' : ''}`;
+    if (tag === 'input')
+      return `<input${at} type="checkbox"${chance(0.5) ? ' checked' : ''}${chance(0.3) ? ' disabled' : ''}>`;
+    if (/^(?:p|b|i)$/.test(tag)) return `<${tag}${at}>${pick(['', ' ', 'words'])}</${tag}>`;
+    const holds = !/^(?:style|template)$/.test(tag);
+    const inner = holds ? Array.from({ length: pick([0, 2, 3, 5]) }, () => element(depth + 1)) : [];
+    return `<${tag}${at}${tag === 'fieldset' && chance(0.4) ? ' disabled' : ''}>${inner.join('')}</${tag}>`;
+  };
+  const named = () => pick([pick(TAGS), pick(TAGS), `.${pick(CLASSES)}`]);
+  const place = () => pick(['1', '2', '3', 'odd', '2n', '-n+2', 'n+2', '3n - 1']);
+  const asked = () =>
+    pick([
+      '',
+      '',
+      `.${pick(CLASSES)}`,
+      `:not(.${pick(CLASSES)})`,
+      `:nth-${pick(['', 'last-'])}child(${place()})`,
+      `:nth-${pick(['', 'last-'])}of-type(${place()})`,
+      `:nth-child(${place()} of .${pick(CLASSES)})`,
+      `:${pick(['first-child', 'last-child', 'only-of-type', 'checked', 'disabled', 'enabled'])}`,
+    ]);
+  const JOINS = [' ', ' > ', ' + ', ' ~ '];
+  const one = () => named() + asked();
+  const chain = (): string => (chance(0.5) ? one() : `${one()}${pick(JOINS)}${one()}`);
+  const holding = () => `:has(${pick(['', '> ', '+ ', '~ '])}${chain()})`;
+  const css = () =>
+    pick([chain(), `${one()}${pick(JOINS)}${chain()}`, `${one()}${holding()}`, `${one()}:not(${holding()})`]);
+  const step = () =>
+    pick(TAGS) + pick(['', `[${pick([1, 2, 3])}]`, '[last()]', `[contains(@class, "k")][1]`]);
+  const xpath = () => `//${step()}${chance(0.6) ? `${pick(['/', '//'])}${step()}` : ''}`;
+
+  let met = 0;
+  for (let round = 0; round < 4; round++) {
+    made = 0;
+    await page.goto('about:blank');
+    await page.setContent(
+      `<body>${COMPONENTS}${Array.from({ length: 6 }, () => element(0)).join('')}</body>`,
+    );
+    const snap = new Snapshot(await new BrowserDriver(page).snapshot(Object.values(READERS)[round % 2]));
+    const kept = new Set(snap.nodes.map((n) => n.el.id));
+    const backend = snapshotBackend(snap, { mode: 'full' });
+    for (let k = 0; k < 150; k++) {
+      const query = k % 5 ? css() : xpath();
+      const theirs = ids((await inChrome(page, query)).filter((id) => kept.has(id)));
+      if (theirs) met++;
+      const found = select(backend, query.startsWith('/') ? query : `css=${query}`).nodes;
+      const ours = ids(found.map((n) => snap.node(n.ref).el.id).filter((id) => /^e\d/.test(id)));
+      assert.equal(ours, theirs, `round ${round}: ${query}`);
+    }
+  }
+  assert.ok(met > 100, `${met} of the selectors found something`);
+});

@@ -269,6 +269,17 @@ export const ATTR = {
   /** What a field's placeholder or a button's value reads as, where a style draws other letters (capitals). */
   words: 'data-pb-words',
   checked: 'data-pb-checked',
+  /** It has the focus, and whether the browser says so with a ring (`:focus-visible`: got to by a key, or a text box). */
+  focused: 'data-pb-focused',
+  ring: 'data-pb-ring',
+  /**
+   * The elements the page wrote in it, where they are others than those that stand in it here (`written.ts`): a
+   * `<style>` that is left out, what is given to a component and drawn in its slot; the same of its shadow root, and
+   * what is left out, by its tag and its attributes.
+   */
+  wrote: 'data-pb-wrote',
+  root: 'data-pb-root',
+  left: 'data-pb-left',
   /** A field a person left invalid (the browser's `:user-invalid`). */
   userInvalid: 'data-pb-user-invalid',
   src: 'data-pb-src',
@@ -313,6 +324,8 @@ const NUMBERS = [
   ATTR.font,
   ATTR.valueLength,
   ATTR.residual,
+  ATTR.wrote,
+  ATTR.root,
   SCOPE_ATTR,
 ];
 const FACT = new RegExp(` (?:${NUMBERS.join('|')})="[^"]*"`, 'g');

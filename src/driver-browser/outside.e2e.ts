@@ -253,6 +253,7 @@ function markupOf(html: string): string[] {
       / (data-pb-(?:id|cover|taker|frame|hover-by|canvas|scope))="([^"]+)"/g,
       (_m, a, ref) => ` ${a}="${seen.get(ref) ?? ref}"`,
     )
+    .replace(/ data-pb-wrote="[^"]+"/g, (mark) => mark.replace(/\bn\d+/g, (ref) => seen.get(ref) ?? ref))
     .split(/(?=<)/);
 }
 

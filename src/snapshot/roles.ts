@@ -4,6 +4,7 @@ import { editDistance, keptShort } from '../registry/index.ts';
 import { IdBook } from './ids.ts';
 import { ATTR } from './model.ts';
 import { wordsUnseen } from './stylewords.ts';
+import { type Written, writtenOf } from './written.ts';
 
 /** Signs of no width that only say where a line or a word may break, or keep an empty line its height: nobody reads them. */
 const UNSEEN = /[\u00ad\u200b\u2060\ufeff]/g;
@@ -352,7 +353,7 @@ function starredLabel(el: Element, known: Known): boolean {
   return labels.some((l) => [l, ...l.querySelectorAll('span, abbr, b')].some(star));
 }
 
-/** What an element is in because of itself or an element around it: switched off, inert, busy. */
+/** What an element is in because of itself or an element around it: a fieldset that is off, something inert, busy. */
 export interface InStates {
   off: boolean;
   inert: boolean;
@@ -367,6 +368,18 @@ export function inStatesOf(el: Element, around?: InStates): InStates {
     inert: !!up?.inert || el.hasAttribute('inert'),
     busy: !!up?.busy || el.getAttribute('aria-busy') === 'true',
   };
+}
+
+/**
+ * Whether a fieldset that is off switches an element off: one round it as the page wrote both, in the same page or
+ * shadow root (it reaches into no component), and not for what stands in its first legend.
+ */
+export function offByFieldset(el: Element, page: Written): boolean {
+  const is = (e: Element, tag: string) => e.localName.toLowerCase() === tag;
+  for (let e = el, up = page.upIn(e); up; e = up, up = page.upIn(e))
+    if (is(up, 'fieldset') && up.hasAttribute('disabled'))
+      if (!is(e, 'legend') || page.beside(e).find((x) => is(x, 'legend')) !== e) return true;
+  return false;
 }
 
 /**
@@ -401,7 +414,8 @@ export function statesOf(el: Element, role: string, within: InStates, known: Kno
   // A box that is partly ticked is neither.
   else if (!partly && (el.hasAttribute('aria-checked') || rolesOfTypes('value:checked').has(role)))
     s.push('unchecked');
-  if (el.hasAttribute('disabled') || attr('aria-disabled') === 'true' || within.off) s.push('disabled');
+  const off = el.hasAttribute('disabled') || attr('aria-disabled') === 'true';
+  if (off || (within.off && offByFieldset(el, writtenOf(el.ownerDocument)))) s.push('disabled');
   if (selected && !byTick) s.push('selected');
   const exp = attr('aria-expanded');
   // A native disclosure, told by itself or by the summary a person presses.
