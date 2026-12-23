@@ -70,7 +70,7 @@ export {
   sliceOf,
   useRunSnapshots,
 } from './ops.ts';
-export { applyOverrides, type Override, setOverrides } from './overrides.ts';
+export { applyOverrides, type Override, overridesNow, setOverrides } from './overrides.ts';
 export { type HeldRead, heldRead, holdRead } from './held.ts';
 export { resolve } from './policy.ts';
 export { independent, pickSources, sourceLevel } from './sources.ts';
@@ -96,6 +96,7 @@ export {
   type Query,
   query,
   queryOne,
+  selectorOf,
   stateOk,
   memberWay,
   stateWay,
@@ -103,7 +104,7 @@ export {
   useNameLists,
   wordsIn,
 } from './query.ts';
-export { INTERACTIVE, SPACED, tickedPartly, UNNAMED_BUTTON } from './roles.ts';
+export { INTERACTIVE, rolesLike, SPACED, tickedPartly, UNNAMED_BUTTON } from './roles.ts';
 export { labelTied, opensOf } from './belongs.ts';
 export { type NumberPart, partKinds } from './drawndate.ts';
 export { goesOn, wordsDrawn } from './drawnlist.ts';

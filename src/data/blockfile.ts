@@ -53,22 +53,61 @@ function parsed(text: string, file: string): { body: Node[]; call?: Node } {
   const { body } = ast.program;
   for (const st of body) {
     if (st.type !== 'ExportDefaultDeclaration') continue;
-    let d = st.declaration as Node;
-    while (d.type === 'TSAsExpression' || d.type === 'TSSatisfiesExpression') d = d.expression as Node;
-    if (d.type === 'CallExpression' && (d.callee as Node).type === 'Identifier') return { body, call: d };
+    const d = untyped(st.declaration as Node);
+    if (d.type === 'CallExpression') return { body, call: d };
   }
   return { body };
 }
-const calls = (call: Node | undefined, fn: string): call is Node => (call?.callee as Node)?.name === fn;
+
+/** The imports of a file, each name by what it is there: `define` of playblocks, called `d` here. */
+function importsIn(body: Node[]): { local: string; imported?: string; from: string }[] {
+  return body.flatMap((st) =>
+    st.type === 'ImportDeclaration'
+      ? (st.specifiers as Node[]).map((s) => {
+          const said = s.imported as Node | undefined;
+          return {
+            local: (s.local as Node).name as string,
+            // The whole module under one name has none of its own.
+            ...(s.type === 'ImportNamespaceSpecifier'
+              ? {}
+              : { imported: String(said ? (said.name ?? said.value) : 'default') }),
+            from: String((st.source as Node).value),
+          };
+        })
+      : [],
+  );
+}
+
+/** Whether a call is one of a function of playblocks: by its name, the name its import gives it, or as one of the module's (`pb.define`). */
+function calls(call: Node | null | undefined, fn: string, body: Node[] = []): call is Node {
+  const callee = call?.type === 'CallExpression' ? (call.callee as Node) : undefined;
+  if (!callee) return false;
+  const ours = importsIn(body).filter((i) => i.from === 'playblocks');
+  if (callee.type === 'Identifier') {
+    const named = ours.find((i) => i.local === callee.name);
+    return (named?.imported ?? callee.name) === fn;
+  }
+  const [of, part] = [callee.object, callee.property] as (Node | undefined)[];
+  return (
+    callee.type === 'MemberExpression' &&
+    !callee.computed &&
+    part?.name === fn &&
+    ours.some((i) => i.imported === undefined && i.local === of?.name)
+  );
+}
 
 /** The `<fn>(...)` call that the file exports by default. */
 export function blockCall(text: string, file: string, fn: string): { args: Node[] } {
-  const { call } = parsed(text, file);
-  if (calls(call, fn)) return { args: call.arguments as Node[] };
+  const { body, call } = parsed(text, file);
+  if (calls(call, fn, body)) return { args: call.arguments as Node[] };
   throw new PbError('E_CONFIG', `${file} does not export a ${fn} block`, {
     possibleCause: `the file may have no export default ${fn}({ ... }) (import { ${fn} } from 'playblocks')`,
   });
 }
+
+/** An expression without what only says its type (`{ … } satisfies Parts`). */
+const untyped = (n: Node): Node =>
+  n.type === 'TSAsExpression' || n.type === 'TSSatisfiesExpression' ? untyped(n.expression as Node) : n;
 
 const keyOf = (p: Node): string => {
   const k = p.key as Node;
@@ -130,7 +169,7 @@ const IDENT = /^[A-Za-z_$][\w$]*$/;
 const propertyOf = (k: string, v: unknown, indent: string): string =>
   isCode(v) && v.method
     ? `${indent}${v.code},`
-    : `${indent}${IDENT.test(k) ? k : `'${k.replace(/'/g, "\\'")}'`}: ${sourceOf(v, indent)},`;
+    : `${indent}${IDENT.test(k) ? k : sourceOf(k)}: ${sourceOf(v, indent)},`;
 
 /** A plain value as TypeScript source, in the project's style (single quotes, trailing commas). */
 export function sourceOf(v: unknown, indent = ''): string {
@@ -149,7 +188,7 @@ export function sourceOf(v: unknown, indent = ''): string {
     return `{\n${entries.map(([k, x]) => propertyOf(k, x, inner)).join('\n')}\n${indent}}`;
   }
   if (typeof v === 'string')
-    return `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}'`;
+    return `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r')}'`;
   return String(v);
 }
 
@@ -234,7 +273,8 @@ export interface DefinitionText {
 }
 
 const lineAt = (text: string, at: number): number => text.slice(0, at).split('\n').length;
-const DEFINES = /\bdefine\s*\(/;
+/** What a file that defines something holds, whatever its import calls it. */
+const DEFINES = /\bdefine\b/;
 const definitions = new Map<string, { mtime: number; size: number; said: DefinitionText | undefined }>();
 
 /** The definition a file holds; undefined for a file that exports none. */
@@ -253,17 +293,45 @@ const codeOf =
   (n: Node): CodeText =>
     codeText(text.slice(n.start as number, n.end as number), n.type === 'ObjectMethod');
 
-/** Code given as text, for a part that takes code: refused where it is no expression of its own. */
-export function codeGiven(text: string): CodeText {
+const expressionOf = (code: string): Node =>
+  parseExpression(code, { sourceType: 'module', plugins: ['typescript'] }) as unknown as Node;
+
+/**
+ * Code given as text for the part of a name: an expression, or that part written as a method
+ * (`read(v) { … }`), as a file may have it. Refused where it is neither.
+ */
+export function codeGiven(text: string, name: string): CodeText {
+  const code = text.trim();
   try {
-    parseExpression(text, { sourceType: 'module', plugins: ['typescript'] });
+    expressionOf(code);
+    return codeText(code);
   } catch (e) {
-    throw new PbError('E_INPUT', `this is no piece of code: ${text} (${(e as Error).message})`, {
-      possibleCause:
-        'this may be because it is more than one expression, such as (have, want) => have.startsWith(want)',
-    });
+    const method = methodIn(code);
+    if (method === name) return codeText(code, true);
+    throw new PbError(
+      'E_INPUT',
+      method
+        ? `this is the code of "${method}", and "${name}" is asked for: ${code}`
+        : `this is no piece of code: ${code} (${(e as Error).message})`,
+      {
+        possibleCause:
+          'this may be because it is more than one expression, such as (have, want) => have.startsWith(want)',
+      },
+    );
   }
-  return codeText(text.trim());
+}
+
+/** The name of the method a text is, as one of a map's own; undefined for any other text. */
+function methodIn(code: string): string | undefined {
+  try {
+    const map = expressionOf(`({ ${code} })`);
+    const [one, ...more] = map.properties as Node[];
+    return !more.length && one?.type === 'ObjectMethod' && one.kind === 'method' && !one.computed
+      ? keyOf(one)
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -274,22 +342,29 @@ export function unexportedDefinition(file: string): number | undefined {
   const text = readFileSync(file, 'utf8');
   if (!DEFINES.test(text) || !/['"]playblocks['"]/.test(text)) return undefined;
   const { body, call } = parsed(text, file);
-  if (calls(call, 'define')) return undefined;
+  if (calls(call, 'define', body)) return undefined;
   const made = body.find((st) => {
     const d = st.type === 'ExportNamedDeclaration' ? (st.declaration as Node | null) : st;
     const given =
       d?.type === 'VariableDeclaration'
         ? (d.declarations as Node[]).map((x) => x.init as Node | null)
         : [d?.type === 'ExpressionStatement' ? (d.expression as Node) : null];
-    return given.some((x) => x?.type === 'CallExpression' && calls(x, 'define'));
+    return given.some((x) => calls(x, 'define', body));
   });
   return made && lineAt(text, made.start as number);
+}
+
+/** The loose map of parts a statement parks (`parked({ … })`); undefined for any other, a test's parked code included. */
+function parkedMap(st: Node, body: Node[]): Node | undefined {
+  const x = st.type === 'ExpressionStatement' ? (st.expression as Node) : undefined;
+  const [map] = calls(x, 'parked', body) ? (x.arguments as Node[]) : [];
+  return map?.type === 'ObjectExpression' ? map : undefined;
 }
 
 function definitionIn(text: string, shown: string): DefinitionText | undefined {
   if (!DEFINES.test(text)) return undefined;
   const { body, call } = parsed(text, shown);
-  if (!calls(call, 'define')) return undefined;
+  if (!calls(call, 'define', body)) return undefined;
   const [kind, name, parts, ...more] = call.arguments as Node[];
   const wrong = (why: string): never => {
     throw new PbError('E_CONFIG', `${shown}: ${why}`, {
@@ -306,16 +381,16 @@ function definitionIn(text: string, shown: string): DefinitionText | undefined {
   const off = parts.type === 'StringLiteral' && parts.value === 'off';
   const map = (n: Node): Record<string, unknown> => {
     const v = plainValue(n, codeOf(text));
-    if (n.type !== 'ObjectExpression' || isCode(v)) wrong('the parts of a definition are a plain map');
+    if (untyped(n).type !== 'ObjectExpression' || isCode(v))
+      wrong('the parts of a definition are a plain map');
     return v as Record<string, unknown>;
   };
   const parked: Record<string, unknown>[] = [];
   const outside: DefinitionText['outside'] = [];
   for (const st of body) {
     if (st.type === 'ImportDeclaration' || st.type === 'ExportDefaultDeclaration') continue;
-    const x = st.type === 'ExpressionStatement' ? (st.expression as Node) : undefined;
-    const loose = x?.type === 'CallExpression' && calls(x, 'parked') ? (x.arguments as Node[])[0] : undefined;
-    if (loose?.type === 'ObjectExpression') parked.push(map(loose));
+    const loose = parkedMap(st, body);
+    if (loose) parked.push(map(loose));
     else
       outside.push({
         line: lineAt(text, st.start as number),
@@ -341,13 +416,17 @@ const lineOf = (text: string, start: number, end: number): [number, number] => {
   return [from, to < 0 ? text.length : to + 1];
 };
 
+/** Lines to put into a file, each ending as the lines of that file do. */
+const linedAs = (text: string, lines: string): string =>
+  /\r\n/.test(text) ? lines.replace(/\r?\n/g, '\r\n') : lines;
+
 /**
  * A map's source with other entries: each that says the same keeps its text and the comments around
  * it; one that says something else has its value put in place; one no longer given goes with its
  * line, and a new one comes last.
  */
 function mapEdited(text: string, shown: string, now: Record<string, unknown>): string {
-  const mapOf = (t: string) => (parsed(t, shown).call!.arguments as Node[])[2];
+  const mapOf = (t: string) => untyped((parsed(t, shown).call!.arguments as Node[])[2]);
   const at = mapOf(text);
   const was = plainValue(at, codeOf(text)) as object;
   const cuts: [number, number, string][] = [];
@@ -362,7 +441,7 @@ function mapEdited(text: string, shown: string, now: Record<string, unknown>): s
       cuts.push(alone ? [from, to, ''] : [start, past, '']);
     } else if (!sameValue((was as Record<string, unknown>)[k], now[k])) {
       const pad = /^[ \t]*/.exec(text.slice(from))?.[0] ?? '';
-      cuts.push([start, end, propertyOf(k, now[k], pad).slice(pad.length, -1)]);
+      cuts.push([start, end, linedAs(text, propertyOf(k, now[k], pad).slice(pad.length, -1))]);
     }
   }
   let out = text;
@@ -377,7 +456,7 @@ function mapEdited(text: string, shown: string, now: Record<string, unknown>): s
   const between = out.slice(begin, close).trimEnd();
   const comma = last && !/^\s*,/.test(between) ? ',' : '';
   const lines = fresh.map(([k, v]) => propertyOf(k, v, `${pad}  `)).join('\n');
-  return `${out.slice(0, begin)}${comma}${between}\n${lines}\n${pad}${out.slice(close)}`;
+  return `${out.slice(0, begin)}${comma}${between}${linedAs(out, `\n${lines}\n${pad}`)}${out.slice(close)}`;
 }
 
 /** A file's text, taking one more name from playblocks. */
@@ -389,7 +468,7 @@ function importing(text: string, name: string): string {
     .filter(Boolean);
   if (names.includes(name)) return text;
   const line = `import { ${[...names, name].sort().join(', ')} } from 'playblocks';`;
-  return imp ? text.replace(imp[0], line) : `${line}\n${text}`;
+  return imp ? text.replace(imp[0], line) : `${linedAs(text, `${line}\n`)}${text}`;
 }
 
 const isNode = (v: unknown): v is Node =>
@@ -457,8 +536,9 @@ function namesMissing(text: string, shown: string): string[] {
 /**
  * Write a definition into its file: a new file is the import and the call; in one that is there, only
  * what changed is put in place. What its code names of playblocks' own (`cache`, `call`) is imported.
- * Switched off, the parts it had are parked beside it. `parked`: the loose parts kept beside it, a map
- * each, in place of the ones there; left out, those stay.
+ * Switched off, the parts it had are parked beside it, and switched on again with them they are parked no
+ * more. `parked`: the loose parts kept beside it, a map each, in place of the ones there; left out, those
+ * stay. `code`: the code among its parts that is from another file, which brings what it needs from there.
  */
 export function writeDefinitionFile(
   file: string,
@@ -466,46 +546,47 @@ export function writeDefinitionFile(
     kind: string;
     name: string;
     parts: Record<string, unknown> | 'off';
-    imports?: string;
     parked?: Record<string, unknown>[];
+    code?: CodeFrom[];
   },
   shown = file,
 ): void {
-  const head = `define(${sourceOf(d.kind)}, ${sourceOf(d.name)}, `;
   const before = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+  let next: string;
+  let { parked } = d;
   if (before === undefined) {
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(
-      file,
-      `${d.imports ?? "import { define } from 'playblocks';\n"}\nexport default ${head}${sourceOf(d.parts)});\n`,
-    );
+    const call = `define(${sourceOf(d.kind)}, ${sourceOf(d.name)}, ${sourceOf(d.parts)})`;
+    next = `import { define } from 'playblocks';\n\nexport default ${call};\n`;
   } else {
     const text = before;
     const was = definitionIn(text, shown);
     const at = was && ((parsed(text, shown).call?.arguments ?? []) as Node[])[2];
     if (!was || !at) throw new PbError('E_CONFIG', `${shown} holds no definition`);
-    const [start, end] = [at.start as number, at.end as number];
-    let next: string;
     if (d.parts !== 'off' && !was.off) next = mapEdited(text, shown, d.parts);
     else {
-      next = text.slice(0, start) + indented(sourceOf(d.parts), text, start) + text.slice(end);
-      if (d.parts === 'off' && Object.keys(was.parts).length)
-        next = importing(`${next.trimEnd()}\n\nparked(${text.slice(start, end)});\n`, 'parked');
+      const [start, end] = [at.start as number, at.end as number];
+      next = `${text.slice(0, start)}${linedAs(text, indented(sourceOf(d.parts), text, start))}${text.slice(end)}`;
+      if (d.parts !== 'off') parked ??= was.parked.filter((p) => !sameValue(p, d.parts));
+      else if (Object.keys(was.parts).length) {
+        const { start: from, end: to } = untyped(at);
+        const loose = `parked(${text.slice(from as number, to as number)});`;
+        next = importing(`${next.trimEnd()}${linedAs(text, '\n\n')}${loose}${linedAs(text, '\n')}`, 'parked');
+      }
     }
-    writeFileSync(file, next);
   }
-  const now = readFileSync(file, 'utf8');
-  const missing = now !== before && holdsCode(d.parts) ? namesMissing(now, shown) : [];
-  if (missing.length) writeFileSync(file, missing.reduce(importing, now));
-  if (d.parked) writeFileSync(file, parkedAnew(readFileSync(file, 'utf8'), shown, d.parked));
+  if (d.code?.length) next = withNeeded(next, file, shown, d.code);
+  if (next !== before && holdsCode(d.parts)) next = namesMissing(next, shown).reduce(importing, next);
+  if (parked) next = parkedAnew(next, shown, parked);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, next);
   definitions.delete(file);
 }
 
 /** A definition's file with these loose parts beside it: one that says the same keeps its text. */
 function parkedAnew(text: string, shown: string, now: Record<string, unknown>[]): string {
-  const there = parsed(text, shown).body.flatMap((st) => {
-    const x = st.type === 'ExpressionStatement' ? (st.expression as Node) : undefined;
-    const [map] = x && calls(x, 'parked') ? (x.arguments as Node[]) : [];
+  const { body } = parsed(text, shown);
+  const there = body.flatMap((st) => {
+    const map = parkedMap(st, body);
     return map ? [{ st, says: plainValue(map, codeOf(text)) }] : [];
   });
   const left = [...now];
@@ -517,30 +598,211 @@ function parkedAnew(text: string, shown: string, now: Record<string, unknown>[])
   });
   for (const { st } of gone.reverse()) {
     const [from, to] = lineOf(out, st.start as number, st.end as number);
-    out = out.slice(0, from).replace(/\n\n$/, '\n') + out.slice(to);
+    out = out.slice(0, from).replace(/(\r?\n)\r?\n$/, '$1') + out.slice(to);
   }
   if (!left.length) return out;
-  return importing(`${out.trimEnd()}\n${left.map((p) => `\nparked(${sourceOf(p)});\n`).join('')}`, 'parked');
+  const more = left.map((p) => `\nparked(${sourceOf(p)});\n`).join('');
+  return importing(`${out.trimEnd()}${linedAs(out, `\n${more}`)}`, 'parked');
+}
+
+// ---------- what the code of a definition needs beside it ----------
+
+/** A piece of code of a definition, and the file that writes it: its path, and as a message names it. */
+export interface CodeFrom {
+  code: CodeText;
+  path: string;
+  file: string;
+}
+
+/** The names a statement gives where it stands: what it declares, and those of a pattern. */
+function namesGiven(n: Node | null | undefined): string[] {
+  switch (n?.type) {
+    case undefined:
+      return [];
+    case 'Identifier':
+      return [n!.name as string];
+    case 'VariableDeclaration':
+      return (n!.declarations as Node[]).flatMap((d) => namesGiven(d.id as Node));
+    case 'ObjectPattern':
+      return (n!.properties as Node[]).flatMap((p) => namesGiven((p.value ?? p.argument) as Node));
+    case 'ArrayPattern':
+      return (n!.elements as (Node | null)[]).flatMap(namesGiven);
+    case 'AssignmentPattern':
+      return namesGiven(n!.left as Node);
+    case 'RestElement':
+      return namesGiven(n!.argument as Node);
+    case 'ExportNamedDeclaration':
+      return namesGiven(n!.declaration as Node | null);
+  }
+  return /Declaration$/.test(n!.type) ? namesGiven(n!.id as Node | null) : [];
+}
+
+/** The names a piece of a file says, but for those of a part of something (`a.name`, `{ name: 1 }`). */
+function namesSaid(n: Node, out = new Set<string>()): Set<string> {
+  if (n.type === 'Identifier') out.add(n.name as string);
+  const named = n.computed ? undefined : (n.property ?? n.key);
+  for (const x of inside(n)) if (x !== named) namesSaid(x, out);
+  return out;
+}
+
+/** What stands in a file that code of it needs. */
+interface Needed {
+  /** Its imports: the module, the names taken of it, and the import with those alone. */
+  imports: { from: string; names: Imported[]; line: number; saying: (names: Imported[]) => string }[];
+  /** The statements beside the definition, in their order: each by itself, and with the comments over it. */
+  beside: { says: string; text: string; names: string[]; line: number }[];
+}
+interface Imported {
+  local: string;
+  /** What it is in the module; none for the whole of it. */
+  imported?: string;
+  text: string;
 }
 
 /**
- * The import lines of a definition's file as another file has them: what a copy that holds code needs
- * with it. A file named beside it is named from the new place.
+ * What some code of a file needs there: the imports it names something of, and what is declared beside
+ * the definition, with what that needs in its turn and the statements that work on it
+ * (`rates.set('US', 5)`). An import for its own sake is taken too: the code may rest on what it does.
  */
-export function importsOf(file: string, to: string): string {
-  const text = readFileSync(file, 'utf8');
-  const lines = parsed(text, file)
-    .body.filter((st) => st.type === 'ImportDeclaration')
-    .map((st) => {
-      const from = st.source as Node;
-      const said = String(from.value);
-      const whole = text.slice(st.start as number, st.end as number);
-      if (!said.startsWith('.')) return whole;
-      const next = toPosix(relative(dirname(to), join(dirname(file), said)));
-      return whole.replace(
-        text.slice(from.start as number, from.end as number),
-        sourceOf(next.startsWith('.') ? next : `./${next}`),
+function neededBy(code: CodeText[], text: string, shown: string): Needed {
+  const { body } = parsed(text, shown);
+  const said = new Set<string>();
+  for (const { code: c, method } of code) namesSaid(expressionOf(method ? `({ ${c} })` : c), said);
+  const beside = body.filter(
+    (st) => !/^(Import|ExportDefault)Declaration$/.test(st.type) && !parkedMap(st, body),
+  );
+  const taken = new Set<Node>();
+  const needed = (st: Node): boolean => {
+    if (taken.has(st)) return false;
+    const gives = namesGiven(st);
+    if (gives.length) return gives.some((n) => said.has(n));
+    const says = namesSaid(st);
+    return [...taken].flatMap(namesGiven).some((n) => says.has(n));
+  };
+  for (let next = beside.find(needed); next; next = beside.find(needed)) {
+    taken.add(next);
+    namesSaid(next, said);
+  }
+  const lineOfNode = (n: Node) => lineAt(text, n.start as number);
+  const src = (n: Node) => text.slice(n.start as number, n.end as number);
+  const commented = (st: Node) => {
+    const before = body[body.indexOf(st) - 1];
+    const past = before ? text.slice(0, before.end as number).split('\n').length : 0;
+    const over = (st.leadingComments as Node[] | undefined)?.find((c) => lineOfNode(c) > past);
+    return text.slice((over ?? st).start as number, st.end as number);
+  };
+  return {
+    imports: body.flatMap((st) => {
+      if (st.type !== 'ImportDeclaration') return [];
+      const all = st.specifiers as Node[];
+      const module = st.source as Node;
+      const names = importsIn([st])
+        .map(({ local, imported }, i) => ({ local, imported, text: src(all[i]) }))
+        .filter((n) => said.has(n.local));
+      if (all.length && !names.length) return [];
+      const isNamed = (n: Imported) => all.some((s) => s.type === 'ImportSpecifier' && src(s) === n.text);
+      return {
+        from: String(module.value),
+        names,
+        line: lineOfNode(st),
+        saying: (some: Imported[]) => {
+          const named = some.filter(isNamed).map((n) => n.text);
+          const list = [
+            ...some.filter((n) => !isNamed(n)).map((n) => n.text),
+            ...(named.length ? [`{ ${named.join(', ')} }`] : []),
+          ];
+          const type = st.importKind === 'type' ? 'type ' : '';
+          return `import ${type}${list.length ? `${list.join(', ')} from ` : ''}${text.slice(module.start as number, st.end as number)}`;
+        },
+      };
+    }),
+    beside: beside
+      .filter((st) => taken.has(st))
+      .map((st) => ({
+        says: src(st),
+        text: commented(st),
+        names: namesGiven(st),
+        line: lineOfNode(st),
+      })),
+  };
+}
+
+/**
+ * A definition's file with what the code written into it needs from the files it is from: their
+ * imports, named from the new place, and what stands beside the definition there. What the file has
+ * already is not taken twice; a name it uses for something else refuses the copy.
+ */
+function withNeeded(text: string, file: string, shown: string, all: CodeFrom[]): string {
+  const sources = new Map<string, CodeFrom[]>();
+  for (const c of all) if (c.path !== file) sources.set(c.path, [...(sources.get(c.path) ?? []), c]);
+  let out = text;
+  for (const [path, some] of sources) {
+    const { imports, beside } = neededBy(
+      some.map((c) => c.code),
+      readFileSync(path, 'utf8'),
+      some[0].file,
+    );
+    const plain = (s: string) => s.replace(/\s+/g, ' ');
+    const moduleOf = (from: string, at: string) => (from.startsWith('.') ? join(dirname(at), from) : from);
+    const free = (names: string[], line: number) => {
+      const other = (now: string) =>
+        parsed(now, shown).body.find((st) =>
+          [...namesGiven(st), ...importsIn([st]).map((i) => i.local)].some((n) => names.includes(n)),
+        );
+      const own = other(text);
+      if (!own && !other(out)) return;
+      const at = own ? ` (line ${lineAt(text, own.start as number)})` : '';
+      throw new PbError(
+        'E_INPUT',
+        `${shown} says something else by "${names.join('", "')}"${at} than ${some[0].file} (line ${line}), which the code copied from there needs`,
+        {
+          possibleCause:
+            'this may be because the file holds what an earlier definition needed: once that one is taken back (defs.change --action inherit), the copy brings its own',
+        },
       );
-    });
-  return `${lines.join('\n')}\n`;
+    };
+    const put = (line: string, isImport: boolean) => {
+      const { body } = parsed(out, shown);
+      const main = body.findIndex((st) => st.type === 'ExportDefaultDeclaration');
+      const after = isImport
+        ? body.findLast((st) => st.type === 'ImportDeclaration')
+        : body[(main < 0 ? body.length : main) - 1];
+      const end = (after?.end as number | undefined) ?? 0;
+      const apart = !isImport && after?.type === 'ImportDeclaration' ? '\n\n' : '\n';
+      out = after
+        ? `${out.slice(0, end)}${linedAs(out, apart + line)}${out.slice(end)}`
+        : `${linedAs(out, `${line}\n${isImport ? '' : '\n'}`)}${out}`;
+    };
+    for (const { from, names, line, saying } of imports) {
+      const { body } = parsed(out, shown);
+      const module = moduleOf(from, path);
+      const there = importsIn(body).filter((i) => moduleOf(i.from, file) === module);
+      const left = names.filter((n) => !there.some((i) => i.local === n.local && i.imported === n.imported));
+      const known = body.some(
+        (st) =>
+          st.type === 'ImportDeclaration' && moduleOf(String((st.source as Node).value), file) === module,
+      );
+      if (names.length ? !left.length : known) continue;
+      free(
+        left.map((n) => n.local),
+        line,
+      );
+      if (from === 'playblocks' && left.length && left.every((n) => n.text === n.imported)) {
+        for (const n of left) out = importing(out, n.local);
+        continue;
+      }
+      const next = from.startsWith('.') ? toPosix(relative(dirname(file), module)) : from;
+      const named = !from.startsWith('.') || next.startsWith('.') ? next : `./${next}`;
+      const said = saying(left);
+      const at = said.lastIndexOf(from);
+      put(said.slice(0, at) + named + said.slice(at + from.length), true);
+    }
+    for (const { says, text: said, names, line } of beside) {
+      const { body } = parsed(out, shown);
+      if (body.some((st) => plain(out.slice(st.start as number, st.end as number)) === plain(says))) continue;
+      free(names, line);
+      put(said, false);
+    }
+  }
+  return out;
 }

@@ -31,13 +31,16 @@ import {
   typePartsHere,
   wordFormsOf,
 } from './core.ts';
+import { codeOf } from './definitioncode.ts';
 import { heldParts, writeDefinitions, writtenDefinition } from './definitionstore.ts';
 import { definitionsHere, kindsHere } from './defs.ts';
 import './kinds.ts';
 import {
   chainTo,
   copiedFrom,
+  type DefinitionLayer,
   definitionsOf,
+  type HeldDefinition,
   innermost,
   layersOf,
   needProfile,
@@ -646,7 +649,7 @@ const profileEffectiveOp = defineOp({
   name: 'profile.effective',
   group: 'profiles',
   summary:
-    "A profile's full effective state: every definition in force there, of every kind a profile may define, each as its parts, the layer it comes from (own or inherited) and the ones it stands over; one the profile switches off has no value",
+    "A profile's full effective state: every definition in force there, of every kind a profile may define, each as its parts, the layer it comes from (own or inherited) and the ones it stands over; one the profile switches off has no value, and one that is not in force since something is wrong with it is under refused, with why",
   example: "npx playblocks profile.effective Pega --kind 'element type' --inherited",
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {
@@ -659,16 +662,54 @@ const profileEffectiveOp = defineOp({
   },
   async run(i: { name: string; kind?: string; inherited?: boolean }, ctx) {
     const { effectiveProfile } = await later(() => import('./effective.ts'));
-    needDefinitions(ctx.cwd);
-    const v = effectiveProfile(ctx.cwd, i.name);
+    loadDefinitions(ctx.cwd);
+    const { refused, ...v } = effectiveProfile(ctx.cwd, i.name);
     return {
       ...v,
+      ...(refused.length
+        ? {
+            refused: refused.map(({ own, error }) => ({
+              kind: own.kind,
+              key: own.key,
+              file: own.file,
+              why: error.message,
+            })),
+          }
+        : {}),
       entries: v.entries.filter(
         (e) => (!i.kind || e.kind === kindId(i.kind)) && (i.inherited === undefined || e.own !== i.inherited),
       ),
     };
   },
 });
+
+/** What a profile exported from some layers does not hold, a line each: a run under it has it no more. */
+function leftOut(
+  cwd: string,
+  layers: DefinitionLayer[],
+  held: HeldDefinition[],
+  given: Record<string, unknown>,
+): string[] {
+  const ofBlocks = layers.flatMap(({ profile }) => {
+    const { includes: _i, ordered: _o, winners: _w, ...settings } = profileSettings(cwd, profile);
+    const keys = Object.keys(settings).filter((k) => !(k in given));
+    const lines = kinds().flatMap((k) => k.keeps?.lines?.(cwd, profile) ?? []);
+    const block = `profiles/${profile}/profile.ts`;
+    return [
+      ...(keys.length ? [`${block}: its settings (${keys.join(', ')})`] : []),
+      ...lines.map(({ key }) => `${block}: ${key}`),
+    ];
+  });
+  const waiting = layers
+    .flatMap((l) => l.waiting)
+    .map((d) => `${d.file}: in force only while ${String(d.parts.while)}, which does not hold here now`);
+  const under = held.flatMap(({ own, above }) =>
+    own.parts.while !== undefined && above?.own.path
+      ? [`${above.own.file}: what is in force while ${String(own.parts.while)} does not hold`]
+      : [],
+  );
+  return [...ofBlocks, ...waiting, ...under];
+}
 
 /**
  * A profile's resolved view written as a standalone profile: every entry in force that is not
@@ -679,7 +720,7 @@ const profileExportOp = defineOp({
   name: 'profile.export',
   group: 'profiles',
   summary:
-    "A profile's resolved view as a standalone profile (profiles/<to>/), each definition with where it was copied from",
+    "A profile's resolved view as a standalone profile (profiles/<to>/), each definition with where it was copied from; what is not in it (the profiles' settings, a definition whose `while` does not hold now) is listed under left",
   example: 'npx playblocks profile.export Pega/Claims --to Claims-standalone',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
@@ -707,9 +748,12 @@ const profileExportOp = defineOp({
     if (existsSync(dir)) throw new PbError('E_INPUT', `the profile ${i.to} is already there`);
     needDefinitions(ctx.cwd);
     const v = effectiveProfile(ctx.cwd, i.name);
+    // What a run stops at is mended before it is copied.
+    if (v.refused.length) throw v.refused[0].error;
     // What PlayBlocks ships (and its built-in profiles) stays PlayBlocks': only the project's go, the
     // innermost of each name, worked out over the ones above.
-    const held = innermost(layersOf(ctx.cwd, v.chain)).filter((h) => h.own.path);
+    const layers = layersOf(ctx.cwd, v.chain);
+    const held = innermost(layers).filter((h) => h.own.path);
     // A block's resolved settings (its own and what it inherits), each with where it came from.
     const parts: string[] = [];
     if (i.settings && Object.keys(i.settings).length) {
@@ -743,7 +787,7 @@ const profileExportOp = defineOp({
             kind: known.get(h.kind)!,
             key: h.key,
             parts: h.parts ? { ...heldParts(h), copied: copiedFrom(h.through?.at(-1) ?? h.profile) } : 'off',
-            codeFrom: h.own.path,
+            code: codeOf(h),
           })),
         ),
       );
@@ -752,10 +796,12 @@ const profileExportOp = defineOp({
       profilesChanged();
       throw new PbError('E_INPUT', `not exported: ${(e as Error).message}`);
     }
+    const left = leftOut(ctx.cwd, layers, held, i.settings ?? {});
     return {
       profile: i.to,
       from: i.name,
       entries: held.length,
+      ...(left.length ? { left } : {}),
       ...(i.settings ? { settings: Object.keys(i.settings).length } : {}),
       files: written,
     };

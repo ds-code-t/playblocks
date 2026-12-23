@@ -1,6 +1,6 @@
 // Implicit ARIA roles, accessible names, values, and states for canonical markup.
 import { chosenByTick, rolesOfTypes } from '../element-types/index.ts';
-import { keptShort } from '../registry/index.ts';
+import { editDistance, keptShort } from '../registry/index.ts';
 import { IdBook } from './ids.ts';
 import { ATTR } from './model.ts';
 
@@ -397,4 +397,31 @@ export function statesOf(el: Element, role: string, within: InStates, known: Kno
   if (el.hasAttribute('data-minimized') || attr('data-state') === 'minimized') s.push('minimized');
   else if (el.hasAttribute('data-maximized') || attr('data-state') === 'maximized') s.push('maximized');
   return s;
+}
+
+/** The roles there are: those WAI-ARIA names, and what a capture says of what ARIA has no word for (a window, a text). */
+const ROLES: ReadonlySet<string> = new Set(
+  `alert alertdialog application article banner blockquote button caption cell checkbox code columnheader
+  combobox comment complementary contentinfo definition deletion dialog directory document emphasis feed
+  figure form frame generic grid gridcell group heading image img insertion label link list listbox listitem
+  log main mark marquee math menu menubar menuitem menuitemcheckbox menuitemradio meter navigation none
+  note option pane paragraph presentation progressbar radio radiogroup region row rowgroup rowheader
+  scrollbar search searchbox separator slider spinbutton status strong subscript suggestion superscript
+  switch tab table tablist tabpanel term text textbox time timer toolbar tooltip tree treegrid treeitem
+  window`.split(/\s+/),
+);
+
+/**
+ * The roles a name that is none may be a slip for, the nearest first (`bottun`: button); undefined for a
+ * role there is. A page may give an element any word for its role, so a name like none of them is no slip.
+ */
+export function rolesLike(role: string): string[] | undefined {
+  const name = role.toLowerCase();
+  if (ROLES.has(name) || /^(?:doc|graphics)-/.test(name)) return undefined;
+  const most = name.length < 5 ? 1 : 2;
+  return [...ROLES]
+    .map((r) => ({ r, off: editDistance(r, name, most) }))
+    .filter((x) => x.off <= most)
+    .sort((a, b) => a.off - b.off)
+    .map((x) => x.r);
 }

@@ -8,6 +8,7 @@ import {
   layersOf,
   needProfile,
   profileDir,
+  type RefusedDefinition,
   ROOT_PROFILE,
   showProfile,
 } from './profilefiles.ts';
@@ -36,17 +37,26 @@ interface EffectiveEntry extends Stands {
 export function effectiveProfile(
   cwd: string,
   name: string,
-): { profile: string; chain: string[]; entries: EffectiveEntry[]; clashes: unknown[] } {
+): {
+  profile: string;
+  chain: string[];
+  entries: EffectiveEntry[];
+  clashes: unknown[];
+  /** The definitions that are not in force since something is wrong with them: a run stops at them. */
+  refused: RefusedDefinition[];
+} {
   const want = name.trim();
   needProfile(cwd, want);
   const chain = profileChain(want, cwd);
   const me = chain.at(-1) ?? ROOT_PROFILE;
   const clashes = profileDir(cwd, want) ? showProfile(cwd, want).clashes : [];
-  const entries = underProfile(cwd, want, ([first]) => {
-    if (first) throw first.error;
-    return definitionsHere(cwd, layersOf(cwd, chain), me);
-  });
-  return { profile: me, chain, entries, clashes };
+  return underProfile(cwd, want, (refused) => ({
+    profile: me,
+    chain,
+    entries: definitionsHere(cwd, layersOf(cwd, chain), me),
+    clashes,
+    refused,
+  }));
 }
 
 /** The element types PlayBlocks ships, those of the built-in profiles of the branch in force too: each with its layer. */

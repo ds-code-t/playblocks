@@ -94,7 +94,8 @@ export function compileQuery(src: string): ReturnType<Jsonata> {
     (piece) => lib()(piece).ast(),
   );
   for (const [name, f] of functions) e.registerFunction(name, f.fn, f.sig);
-  for (const name of types) e.registerFunction(name, (v: unknown) => byTypeName(name, v), ANY);
+  for (const name of types)
+    e.registerFunction(name, (v: unknown, ...more: unknown[]) => byTypeName(name, v, more), ANY);
   compiled.set(src, e);
   // A bound: a template that splices a changing value into an
   // expression makes a new entry on every pass of a loop. The oldest go first.
@@ -102,8 +103,11 @@ export function compileQuery(src: string): ReturnType<Jsonata> {
   return e;
 }
 
-/** A function of one value, or of the item it is asked of (`prices.$money()`). */
-const ANY = '<j-:j>';
+/**
+ * A function of one value, or of the item it is asked of (`prices.$money()`). More are let through, so
+ * that a function that is not there is told of as that, however many values it is called with.
+ */
+const ANY = `<j-${'j?'.repeat(9)}:j>`;
 
 /** JSONata's own operators, each as a small expression over its two sides. */
 const operators = new Map<string, ReturnType<Jsonata>>();

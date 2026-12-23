@@ -131,7 +131,7 @@ export {
   readBlockFile,
   type SettingsBlock,
   type DefinitionText,
-  importsOf,
+  type CodeFrom,
   plainValue,
   readDefinitionFile,
   sourceOf,

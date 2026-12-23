@@ -3,6 +3,7 @@
 // (src/steps/pagequery.ts), the snapshot's (src/snapshot/select.ts) and the Workbench's query blocks
 // (through phrases.schema) all read this table; each engine reads an operand's value its own way.
 import type { Cost } from './eval.ts';
+import { tokenize } from './parse.ts';
 
 interface OperandKind {
   /** Its id: what the engines and the blocks call it. */
@@ -161,8 +162,15 @@ export function operandKind(src: string): OperandKind {
   return OPERANDS.find((k) => k.pattern.test(s)) ?? DESC;
 }
 
-/** True when a text is written as a query rather than a CSS selector: an operand of a kind, or operators. */
+/**
+ * Whether a text that may be a CSS selector or a query is written as a query: it has an operand of a
+ * kind, or an operator, outside the brackets and quotes of a selector.
+ */
 export function looksLikeQuery(text: string): boolean {
-  const s = text.trim();
-  return operandKind(s) !== DESC || /^\(|\s(AND|OR|NOT)\s|>>/.test(s);
+  try {
+    return tokenize(text).some((t) => t.t !== 'operand' || operandKind(t.src) !== DESC);
+  } catch {
+    // Its brackets or quotes do not close, so where an operator stands cannot be told.
+    return operandKind(text) !== DESC;
+  }
 }

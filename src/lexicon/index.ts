@@ -117,6 +117,7 @@ export {
   localeNow,
   useLocale,
   useProfilesInForce,
+  lineOf,
   valueMembers,
   valueTypeDef,
   type ValueTypeDef,

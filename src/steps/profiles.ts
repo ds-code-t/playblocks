@@ -306,7 +306,11 @@ function handOver(layers: DefinitionLayer[]): void {
       parts<{ query: string; threshold?: number }>('named selector').flatMap(([n, p]) => (p ? [[n, p]] : [])),
     ),
   );
-  setOverrides(parts<Override>('tree correction').flatMap(([, p]) => (p ? [p] : [])));
+  setOverrides(
+    profileDefinitions('tree correction').flatMap((h) =>
+      h.parts ? [{ ...(h.parts as Override), file: h.own.file }] : [],
+    ),
+  );
   setProjectFunctions(functionsOf(profileDefinitions('template function')));
 }
 

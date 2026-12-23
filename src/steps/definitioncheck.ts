@@ -1,7 +1,8 @@
 // What is wrong with a definition that loads all the same, and shows only once a step says its word: a
 // verb's steps the grammar does not read (a type's way of doing it too), a verb whose steps do that verb
 // again and never end, a kind no value is of, a default that is not of its kind, an example that is no
-// line. A run waits until a step says the word; `check`, and the writer of a definition, ask here.
+// line, a query or a name that leads nowhere (`leadsto.ts`). A run waits until a step says the word;
+// `check`, and the writer of a definition, ask here.
 import { type Engine, kindsWritten, read } from '../backbone/index.ts';
 import { relative } from 'node:path';
 import { unexportedDefinition } from '../data/index.ts';
@@ -13,7 +14,9 @@ import { type Variants, variantList } from '../element-types/index.ts';
 import type { FunctionSays } from './functions.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 import { ofKind } from './ofkind.ts';
-import { layersOf, type OwnDefinition, profileFiles } from './profilefiles.ts';
+import { isValueOf, leadsOf } from './leadsto.ts';
+import { layersOf, type OwnDefinition, profileFiles, ROOT_PROFILE } from './profilefiles.ts';
+import { underProfile } from './profiles.ts';
 
 /** A verb's way as its lines. */
 const linesOf = (way: string): string[] =>
@@ -79,16 +82,30 @@ const typeWays = (d: Record<string, unknown>): [string, unknown][] => [
   ...variantList(d.variants as Variants | undefined).flatMap((v) => typeWays(v as Record<string, unknown>)),
 ];
 
-/** What only a step would show of the definitions the last profile of a chain gives, each by its own. */
-export const quietProblems = (cwd: string, chain: string[]): QuietProblem[] =>
-  readingUnder(chain, () => problemsOf(cwd, chain));
+/**
+ * What only a step would show of the definitions the last profile of a chain gives, each by its own.
+ * Where one leads is asked with the profile in force, so not while it cannot be put in force: that
+ * says so itself.
+ */
+export function quietProblems(cwd: string, chain: string[]): QuietProblem[] {
+  const look = (inForce: boolean) => readingUnder(chain, () => problemsOf(cwd, chain, inForce));
+  const last = chain.at(-1);
+  try {
+    return underProfile(cwd, last === ROOT_PROFILE ? '' : last, () => look(true));
+  } catch (e) {
+    if (!(e instanceof PbError)) throw e;
+    return look(false);
+  }
+}
 
 interface QuietProblem {
   own: OwnDefinition;
   problem: string;
+  /** Nothing need be wrong: the check asks. */
+  asks?: true;
 }
 
-function problemsOf(cwd: string, chain: string[]): QuietProblem[] {
+function problemsOf(cwd: string, chain: string[], inForce: boolean): QuietProblem[] {
   const held = layersOf(cwd, chain).at(-1)?.held ?? [];
   const out: QuietProblem[] = [];
   if (!held.length) return out;
@@ -97,6 +114,8 @@ function problemsOf(cwd: string, chain: string[]): QuietProblem[] {
   const { meansNothing: _m, ...reads } = engine;
   for (const { kind, key, own } of held) {
     const says = (problem: string) => out.push({ own, problem });
+    if (inForce)
+      out.push(...leadsOf(kind, key, own.parts, { cwd, chain, engine }).map((l) => ({ own, ...l })));
     const { way, verbs, example } = own.parts;
     const ways: [string, unknown][] = [
       ...(kind === 'verb' || kind === 'verb way' ? [[key, way] as [string, unknown]] : []),
@@ -138,14 +157,12 @@ function problemsOf(cwd: string, chain: string[]): QuietProblem[] {
         }
       }
     }
-    // A value type's example may be a value of it.
-    if (
-      kind !== 'valuetype' &&
-      typeof example === 'string' &&
-      engine.defs.words.some((w) => w.kind === kind && w.key === key)
-    ) {
+    if (typeof example === 'string' && engine.defs.words.some((w) => w.kind === kind && w.key === key)) {
       const r = read(reads, example);
-      if (!r.ok) says(`its example does not read: "${example}" (${r.message})`);
+      // A value type's may be a value of it.
+      if (!r.ok && kind !== 'valuetype') says(`its example does not read: "${example}" (${r.message})`);
+      else if (!r.ok && isValueOf(key, example, chain) === false)
+        says(`its example is no value of it, and no line: "${example}"`);
     }
   }
   return out;
@@ -156,12 +173,18 @@ export const unexported = (cwd: string, profile: string): { file: string; line: 
   profileFiles(cwd, profile)
     .filter((path) => path.endsWith('.ts'))
     .flatMap((path) => {
-      const line = unexportedDefinition(path);
-      return line === undefined ? [] : [{ file: toPosix(relative(cwd, path)), line }];
+      try {
+        const line = unexportedDefinition(path);
+        return line === undefined ? [] : [{ file: toPosix(relative(cwd, path)), line }];
+      } catch (e) {
+        // One that cannot be read is told of as such, with the definitions that cannot be one.
+        if (!(e instanceof PbError)) throw e;
+        return [];
+      }
     });
 
 /** The first of them that a definition's own file says, as the error of writing it. */
 export function needNoQuietProblem(cwd: string, chain: string[], path: string): void {
-  const bad = quietProblems(cwd, chain).find((p) => p.own.path === path);
+  const bad = quietProblems(cwd, chain).find((p) => p.own.path === path && !p.asks);
   if (bad) throw new PbError('E_CONFIG', `${bad.own.file}: ${bad.problem}`);
 }

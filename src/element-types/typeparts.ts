@@ -303,6 +303,48 @@ const keysOf = (on: 'type' | 'variant', meta: readonly string[]): ReadonlySet<st
   ]);
 const KEYS = { type: keysOf('type', TYPE_META), variant: keysOf('variant', VARIANT_META) };
 
+const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const everyText = (vs: unknown[]): boolean => vs.every((v) => typeof v === 'string' && !!v.trim());
+/** What a part of each kind is written as: what it is called, and whether a value is that. */
+const SHAPES: Partial<Record<TypePart['kind'], [said: string, is: (v: unknown) => boolean]>> = {
+  text: ['text', (v) => typeof v === 'string'],
+  query: ['text', (v) => typeof v === 'string'],
+  list: ['a list of texts', (v) => Array.isArray(v) && everyText(v)],
+  csv: ['a list of texts', (v) => Array.isArray(v) && everyText(v)],
+  choice: ['text', (v) => typeof v === 'string'],
+  flag: ['true or false', (v) => typeof v === 'boolean'],
+  'map-query': ['a map of texts', (v) => isMap(v) && everyText(Object.values(v))],
+  'map-choice': ['a map of texts', (v) => isMap(v) && everyText(Object.values(v))],
+  verb: ['a map of texts', (v) => isMap(v) && everyText(Object.values(v))],
+};
+
+/** What is wrong with how the parts of a type are written, its variants' at every depth too: each is what the table says it holds. */
+export function wrongTypePart(def: Record<string, unknown>, of = ''): string | undefined {
+  const not = (key: string, said: string, v: unknown) => `"${key}"${of} is ${said}, not ${JSON.stringify(v)}`;
+  for (const p of TYPE_PARTS) {
+    const [top, sub] = p.key.split('.');
+    const v = def[top];
+    if (v === undefined) continue;
+    if (sub !== undefined) {
+      if (!isMap(v)) return not(top, 'a map', v);
+      continue;
+    }
+    const [said, is] = SHAPES[p.kind] ?? [];
+    if (is && !is(v)) return not(top, said!, v);
+  }
+  const { variants } = def;
+  if (variants === undefined) return undefined;
+  if (!variants || typeof variants !== 'object')
+    return not('variants', 'a list or a map of variants', variants);
+  for (const [k, v] of Object.entries(variants)) {
+    if (!isMap(v)) return not('variants', 'a list or a map of variants, each a map of its parts', variants);
+    const name = typeof v.name === 'string' ? v.name : k;
+    const wrong = wrongTypePart(v, `${of} in the variant "${name}"`);
+    if (wrong) return wrong;
+  }
+  return undefined;
+}
+
 /** The first part a definition holds that a type, or a variant of one, has not, and the parts it may have. */
 export function strayPart(
   def: object,

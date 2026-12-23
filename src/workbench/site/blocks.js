@@ -2386,11 +2386,6 @@ window.pbBlocks = (() => {
     const all = KINDS();
     return all.find((k) => k.re.test(String(src).trim())) ?? all.find((k) => k.kind === 'desc');
   };
-  /** As the runner reads a slot's text: written as a query (an operand of a kind, or operators), else CSS. */
-  const looksLikeQuery = (text) => {
-    const s = String(text).trim();
-    return operandKind(s)?.kind !== 'desc' || /^\(|\s(AND|OR|NOT)\s|>>/.test(s);
-  };
   const opOfSrc = (src) => {
     const k = operandKind(src);
     if (!k || k.kind === 'desc') return ['desc', src];
@@ -2685,7 +2680,5 @@ window.pbBlocks = (() => {
     enableNesting,
     refKey,
     decodeRows,
-    operandKind,
-    looksLikeQuery,
   };
 })();

@@ -689,15 +689,15 @@ function checkSpecText(text: string, cwd: string, flows: FlowsDeclared, told?: s
 /**
  * What is wrong with what the project defines: a definition that cannot be one, a profile whose grammar
  * does not load, a definition that lies in no profile or that its file does not export, one whose steps
- * or example the grammar does not read, and (as a question) what stands in a definition's file beside
- * it, which nothing reads.
+ * or example the grammar does not read or that leads nowhere, and (as questions) a name in one that
+ * nothing gives and what stands in its file beside it, which nothing reads.
  */
 function definitionProblems(cwd: string): (SpecProblem & { file: string })[] {
   const out: (SpecProblem & { file: string })[] = strayDefinitions(cwd).map((file) => ({
     file,
     line: 0,
     problem:
-      'this definition lies in no profile, so it is never in force: its folder is a profile when it holds a profile.ts',
+      'this definition lies in no profile, so it is never in force: its folder is a profile when its profile.ts holds a settings block, profile({ … })',
   }));
   const said = new Set<string>();
   for (const name of profileFolders(cwd)) {
@@ -718,7 +718,13 @@ function definitionProblems(cwd: string): (SpecProblem & { file: string })[] {
       stepDefinitions(cwd, chain);
       // One only the tools read stops no step where it is wrong.
       for (const l of layersOf(cwd, chain)) for (const r of l.refused) wrong(r.error, r.own.file);
-      for (const p of quietProblems(cwd, chain)) out.push({ file: p.own.file, line: 0, problem: p.problem });
+      for (const p of quietProblems(cwd, chain))
+        out.push({
+          file: p.own.file,
+          line: 0,
+          problem: p.problem,
+          ...(p.asks ? { hint: 'leads nowhere' } : {}),
+        });
       // It is put in force as a run under it does, and refused with it.
       for (const r of underProfile(cwd, name, (refused) => refused)) wrong(r.error, r.own.file);
       for (const d of definitionsOf(cwd, name))
@@ -740,7 +746,7 @@ const checkOp = defineOp({
   name: 'check',
   group: 'sentences',
   summary:
-    "Check every spec and every definition: pb() sentences the grammar does not read, a line that runs a flow with inputs it does not declare or names a user there is none of, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is and what stands beside a definition in its file",
+    "Check every spec and every definition: pb() sentences the grammar does not read, a line that runs a flow with inputs it does not declare or names a user there is none of, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, leads nowhere (a query, a role, a value type), or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is, a selector, a type or a picture that nothing gives, and what stands beside a definition in its file",
   tags: SPEC_READ,
   params: { file: { type: 'string', pos: 0, desc: 'one spec (default: all)' } },
   async run(i: { file?: string }, ctx) {

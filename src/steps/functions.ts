@@ -71,7 +71,13 @@ function callOf(h: HeldDefinition, { inputs = {}, gives }: FunctionSays): (...ar
         // One that may be left out, as a flow's: it is nothing then.
         if (v === null && other === null) return [name, null];
         // One of any kind comes as what it stands for (a date its text), one of a kind as a value of it.
-        if (kind.trim() === 'data') return [name, Array.isArray(v) ? v.map(standsFor) : standsFor(v)];
+        if (kind.trim() === 'data') {
+          if (v !== undefined) return [name, Array.isArray(v) ? v.map(standsFor) : standsFor(v)];
+          throw new PbError('E_INPUT', `the ${name} of ${said} is any value, and this is nothing`, {
+            possibleCause:
+              'this may be because the call leaves it out, or because what it names there has no value; one that may be left out says a default',
+          });
+        }
         return [name, asKind(v, kind, `the ${name} of ${said} is`)];
       }),
     );

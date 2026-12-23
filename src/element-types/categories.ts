@@ -552,7 +552,12 @@ function checkSlots(
     if (near && !(near.ok && (near.plain as number) >= 0))
       throw new PbError('E_INPUT', `category "${name}": near is a distance in pixels (300)`);
   }
-  const wrong = d.members === undefined ? undefined : wrongMembers(d.members, 'thing');
+  // What PlayBlocks says of a member of its own (`alone`, `changes`) is no part a file may hold of another.
+  const ours = builtinCategory(name)?.members ?? {};
+  const given = d.members && typeof d.members === 'object' ? Object.entries(d.members) : undefined;
+  const same = ([k, m]: [string, unknown]) => JSON.stringify(m) === JSON.stringify(ours[k]);
+  const members = given ? Object.fromEntries(given.filter((e) => !same(e))) : d.members;
+  const wrong = members === undefined ? undefined : wrongMembers(members, 'thing');
   if (wrong) throw new PbError('E_INPUT', `category "${name}": ${wrong}`);
   for (const part of ['value', 'text'] as const)
     if (d[part] !== undefined && !(typeof d[part] === 'string' && GIVES.test(d[part])))
@@ -727,15 +732,22 @@ export function typeOf(parts: Record<string, unknown>): Partial<Category> {
 
 /** A type's parts as a file keeps them: each reference to a type PlayBlocks ships says the version it was made against. */
 export function keptType(parts: Record<string, unknown>): Record<string, unknown> {
-  const stamp = (x: Record<string, unknown>): Record<string, unknown> => ({
-    ...x,
-    ...(x.usual && !x.version ? { version: catalogVersion() } : {}),
-    ...(x.variants ? { variants: each(x.variants) } : {}),
-  });
+  // What is no variant stays as it is: the check of the kind says so.
+  const stamp = (x: unknown): unknown => {
+    if (!x || typeof x !== 'object') return x;
+    const v = x as Record<string, unknown>;
+    return {
+      ...v,
+      ...(v.usual && !v.version ? { version: catalogVersion() } : {}),
+      ...(v.variants ? { variants: each(v.variants) } : {}),
+    };
+  };
   const each = (vs: unknown): unknown =>
     Array.isArray(vs)
       ? vs.map(stamp)
-      : Object.fromEntries(Object.entries(vs as object).map(([k, x]) => [k, stamp(x)]));
+      : vs && typeof vs === 'object'
+        ? Object.fromEntries(Object.entries(vs).map(([k, x]) => [k, stamp(x)]))
+        : vs;
   const own = parts.usual ? (typeOf(parts) as Record<string, unknown>) : parts;
   return own.variants ? { ...own, variants: each(own.variants) } : own;
 }

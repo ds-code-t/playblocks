@@ -27,15 +27,21 @@ import { editDistance, PbError, withArticle } from '../registry/index.ts';
 import { HOOD_NAME, hoodName } from './hoodname.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
-import { xpath } from './xpath.ts';
 import { isListOf, opensOf } from './belongs.ts';
 import { nearestFirst, placedBy } from './places.ts';
 import { markedBy, type Pins, platformsOf } from './platforms.ts';
 import { hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
 import { readings } from './shown.ts';
-import { frameCss, snapshotBackend, XPATH3_RE, xpathEngine } from './select.ts';
-import { formatQuery, type Node, select, tokenize as tokenizeQuery } from '../select/index.ts';
+import { frameCss, snapshotBackend, XPATH3_RE } from './select.ts';
+import {
+  formatQuery,
+  looksLikeQuery,
+  type Node,
+  operandKind,
+  select,
+  tokenize as tokenizeQuery,
+} from '../select/index.ts';
 
 /** A query: its text, or a tree whose operands may hold a description the grammar read. */
 export type Query = string | Node;
@@ -106,7 +112,7 @@ function nodeTextMatches(n: SNode, text: string, d: Description, snap?: Snapshot
  * selector or a query), else the state's snapshot rule in the state table. `not <state>` holds
  * where the state does not. Undefined: nothing tells it of this element, so neither holds.
  */
-export function stateOk(n: SNode, s: string, own?: string, snap?: Snapshot): boolean | undefined {
+export function stateOk(n: SNode, s: string, own: string | undefined, snap: Snapshot): boolean | undefined {
   if (s.startsWith('not ')) {
     const is = stateOk(n, s.slice(4), own, snap);
     return is === undefined ? undefined : !is;
@@ -115,30 +121,51 @@ export function stateOk(n: SNode, s: string, own?: string, snap?: Snapshot): boo
   if (own?.startsWith('builtin:')) return stateOk(n, own.slice('builtin:'.length), undefined, snap);
   if (own) return matchesWay(n, own, snap);
   // "pickable" is no state word: a type's slot may name it (an option a person could pick now).
-  if (s === 'pickable') return snap ? pickable(snap, n) : n.level === 'visible';
+  if (s === 'pickable') return pickable(snap, n);
   return stateRow(s)?.snapshot?.(n);
 }
 
-/** What each query a state is told by finds in a snapshot. */
-const foundWays = new WeakMap<Snapshot, Map<string, Set<SNode>>>();
+/**
+ * The selector a state's way is, in CSS; undefined where it is a query, or a thing in words. Who writes
+ * one says no kind, so the query language and the grammar are asked first: the page's markup takes
+ * `role=button` and `Button` for selectors too, of elements there are none of.
+ */
+export function selectorOf(way: string, read?: (text: string) => Description): string | undefined {
+  if (looksLikeQuery(way)) return undefined;
+  try {
+    (read ?? thingReader())(way);
+    return undefined;
+  } catch {
+    return way;
+  }
+}
+
+/** What each way a state is told by comes to in a snapshot: a selector of its markup, or what a query finds. */
+const waysRead = new WeakMap<Snapshot, Map<string, string | Set<SNode>>>();
 
 /** Whether a node is what a state's way finds: a CSS selector on the canonical markup, or a query. */
-function matchesWay(n: SNode, way: string, snap?: Snapshot): boolean {
-  let css: string;
-  try {
-    css = frameCss(way);
-    return n.el.matches(css);
-  } catch (e) {
-    // Not a selector: a query of the query language, asked of the whole snapshot once. One that is
-    // neither stops the step, as the reader of the query says.
-    if (!snap) throw e;
+function matchesWay(n: SNode, way: string, snap: Snapshot): boolean {
+  const by = waysRead.get(snap) ?? new Map<string, string | Set<SNode>>();
+  waysRead.set(snap, by);
+  let read = by.get(way);
+  if (read === undefined) {
+    const css = selectorOf(way);
+    // What a query gives is asked of the whole snapshot once.
+    read =
+      css === undefined
+        ? new Set(select(snapshotBackend(snap, { mode: 'full' }), way).nodes as SNode[])
+        : frameCss(css);
+    by.set(way, read);
   }
-  const by = foundWays.get(snap) ?? new Map<string, Set<SNode>>();
-  foundWays.set(snap, by);
-  let found = by.get(way);
-  if (!found)
-    by.set(way, (found = new Set(select(snapshotBackend(snap, { mode: 'full' }), way).nodes as SNode[])));
-  return found.has(n);
+  if (typeof read !== 'string') return read.has(n);
+  try {
+    return n.el.matches(read);
+  } catch (e) {
+    throw new PbError(
+      'E_INPUT',
+      `cannot read "${way}": it is no CSS selector (${(e as Error).message}), and no query`,
+    );
+  }
 }
 
 /**
@@ -791,27 +818,17 @@ export function query(snap: Snapshot, q: Query, opts: QueryOptions = {}): Match[
     return keep(select(snapshotBackend(snap, { mode, level: opts.level }), q).nodes);
   }
   const s = q.trim();
-  if (tokenizeQuery(s).some((t) => t.t === 'and' || t.t === 'or' || t.t === 'not' || t.t === 'within'))
-    return keep(select(snapshotBackend(snap, { mode, level: opts.level }), s).nodes);
-  const els = (list: Element[]) => list.map((e) => snap.byEl.get(e)).filter((n): n is SNode => !!n);
+  const asked = (text: string) =>
+    keep(select(snapshotBackend(snap, { mode, level: opts.level }), text).nodes);
   if (snap.byRef.has(s)) return keep([snap.node(s)]);
-  if (s.startsWith('ref=')) return keep([snap.node(s.slice(4))]);
-  if (s.startsWith('css=') || s.startsWith('css:')) {
-    try {
-      return keep(els([...snap.doc.querySelectorAll(frameCss(s.slice(4)))]));
-    } catch (e) {
-      throw new PbError('E_INPUT', `bad CSS selector: ${(e as Error).message}`);
-    }
-  }
+  if (s.startsWith('(') && XPATH3_RE.test(s)) return asked(`xpath3=${s}`);
+  // A role, a text and a thing in words are looked for here where they stand alone; every other
+  // operand (a named selector, a colour), and what is made of several, by the query language.
   if (
-    /^xpath[13]=/.test(s) ||
-    ((s.startsWith('xpath=') || s.startsWith('/')) && xpathEngine(s)?.engine === 'xpath3')
+    tokenizeQuery(s).some((t) => t.t !== 'operand') ||
+    !['role', 'text', 'desc'].includes(operandKind(s).kind)
   )
-    return keep(select(snapshotBackend(snap, { mode, level: opts.level }), s).nodes);
-  if (s.startsWith('(') && XPATH3_RE.test(s))
-    return keep(select(snapshotBackend(snap, { mode, level: opts.level }), `xpath3=${s}`).nodes);
-  if (s.startsWith('xpath=')) return keep(els(xpath(snap.doc, s.slice(6))));
-  if (s.startsWith('/') || s.startsWith('(')) return keep(els(xpath(snap.doc, s)));
+    return asked(s);
   const rm = ROLE_RE.exec(s);
   if (rm) {
     const [, role, star, name] = rm;
@@ -827,6 +844,8 @@ export function query(snap: Snapshot, q: Query, opts: QueryOptions = {}): Match[
       ),
     );
   }
+  // One that is written wrong is told of as the role it is not.
+  if (s.startsWith('role=')) return asked(s);
   if (s.startsWith('text=')) {
     const raw = s.slice(5);
     const exact = /^["'].*["']$/.test(raw);

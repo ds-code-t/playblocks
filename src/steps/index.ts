@@ -108,6 +108,7 @@ export {
 export {
   definitionInForce,
   ownDefinition,
+  refusedUnder,
   removeDefinition,
   writeDefinition,
   writtenDefinition,

@@ -16,6 +16,7 @@ import {
 } from '../element-types/index.ts';
 import { query, Snapshot, stateOk, stateWay } from '../snapshot/index.ts';
 import { stepDefinitions } from './core.ts';
+import { loadDefinitions } from './profiles.ts';
 // The grammar the queries read descriptions with is put together by the steps module.
 import './index.ts';
 
@@ -129,10 +130,76 @@ test("the frame's query reads a type's own way of a state by its variants, as th
     const wifi = snap.node(query(snap, 'the "Wifi" Toggle Box')[0].ref);
     const bt = snap.node(query(snap, 'the "Bluetooth" Toggle Box')[0].ref);
     const way = stateWay(snap, 'Toggle box');
-    assert.ok(stateOk(wifi, 'checked', way('checked', wifi)));
-    assert.ok(!stateOk(bt, 'checked', way('checked', bt)));
-    assert.ok(stateOk(bt, 'not checked', way('not checked', bt)));
+    assert.ok(stateOk(wifi, 'checked', way('checked', wifi), snap));
+    assert.ok(!stateOk(bt, 'checked', way('checked', bt), snap));
+    assert.ok(stateOk(bt, 'not checked', way('not checked', bt), snap));
   } finally {
     unregisterCategory('Toggle box');
   }
+});
+
+test('a state is told by a query as well as by a CSS selector, and what is neither is refused', async (t) => {
+  project(t, [
+    { key: 'checkout.save', kind: 'named selector', query: 'role=button[name="Go"]' },
+    { key: 'Card Row', kind: 'element type', query: 'css=.card' },
+  ]);
+  loadDefinitions(process.cwd());
+  t.after(() => loadDefinitions(process.cwd()));
+  const snap = desk(
+    `<button class="hot" id="save" title="A OR B">Go</button><button class="b2">Stay</button>`,
+  );
+  const [go, stay] = ['Go', 'Stay'].map((n) => snap.node(query(snap, `the "${n}" Button`)[0].ref));
+  for (const way of [
+    '.hot',
+    '#save, .none',
+    '[title="A OR B"]',
+    'css=.hot AND NOT css=.b2',
+    'role=button[name="Go"]',
+    'text=Go',
+    '(role=button) AND NOT text=Stay',
+    '@checkout.save',
+    '@checkout.save AND role=button',
+    'xpath=//button[@id="save"]',
+    'the "Go" Button',
+    '"Go" Button',
+  ]) {
+    assert.equal(stateOk(go, 'hot', way, snap), true, way);
+    assert.equal(stateOk(go, 'not hot', way, snap), false, way);
+    assert.equal(stateOk(stay, 'hot', way, snap), false, way);
+  }
+  // A type's name is the type, whatever the page's markup would take it for.
+  assert.equal(stateOk(go, 'hot', 'Button', snap), true);
+  assert.equal(stateOk(go, 'hot', 'Card Row', snap), false);
+  for (const way of ['.hot AND NOT .b2', '@nope', '.hot['])
+    assert.throws(() => stateOk(go, 'hot', way, snap), /cannot read|unknown named selector/, way);
+  // Every operand is a query by itself too: what a correction finds, and a member is read by.
+  for (const [q, names] of [
+    ['@checkout.save', ['Go']],
+    ['(role=button)', ['Go', 'Stay']],
+    ['(//button)[2]', ['Stay']],
+    ['css=.hot', ['Go']],
+    ['xpath=//button', ['Go', 'Stay']],
+    [go.ref, ['Go']],
+    [`ref=${go.ref}`, ['Go']],
+    ['severity=error', []],
+  ] as const)
+    assert.deepEqual(
+      query(snap, q).map((n) => n.name),
+      names,
+      q,
+    );
+  assert.throws(() => query(snap, '@nope'), /unknown named selector @nope/);
+  assert.throws(() => query(snap, 'css=.a['), /bad CSS selector|unclosed bracket/);
+  // The editor draws it as the runner reads it.
+  const drawn = async (q: string) =>
+    (
+      (await main(['select.parse', q, '--state'], { out: () => {}, cwd: process.cwd(), env: {} })).items as {
+        tree: unknown;
+      }[]
+    )[0].tree;
+  assert.deepEqual(await drawn('.hot'), { op: 'operand', src: 'css=.hot' });
+  assert.deepEqual(await drawn('[title="A OR B"]'), { op: 'operand', src: 'css=[title="A OR B"]' });
+  assert.deepEqual(await drawn('text=Go'), { op: 'operand', src: 'text=Go' });
+  assert.deepEqual(await drawn('the "Go" Button'), { op: 'operand', src: 'the "Go" Button' });
+  assert.deepEqual(await drawn('builtin:checked'), { op: 'operand', src: 'builtin:checked' });
 });

@@ -7,6 +7,7 @@
 import { type SourceRecord, mergeRecords } from './merge.ts';
 import { heldRead, holdRead } from './held.ts';
 import type { Box, SnapshotFile } from './model.ts';
+import { PbError } from '../registry/index.ts';
 import { query } from './query.ts';
 import { Snapshot } from './snapshot.ts';
 
@@ -25,11 +26,16 @@ export interface Override {
 }
 
 const overrides: Override[] = [];
+let laid = '[]';
 
 export function setOverrides(list: Override[]): void {
   overrides.length = 0;
   overrides.push(...list);
+  laid = JSON.stringify(list);
 }
+
+/** The corrections in force, as one text: a page read under others is read anew. */
+export const overridesNow = (): string => laid;
 
 /**
  * The definitions layer: the composite records only what sources
@@ -47,6 +53,19 @@ export function applyOverrides(file: SnapshotFile, list: readonly Override[] = o
   );
 }
 
+/** What a correction corrects. It is laid on every page, so one that cannot be asked says which it is. */
+function found(snap: Snapshot, o: Override, find: string) {
+  try {
+    return query(snap, find, { mode: 'full' });
+  } catch (e) {
+    if (!(e instanceof PbError) || !o.file) throw e;
+    throw new PbError('E_CONFIG', `${o.file}: ${e.message}`, {
+      possibleCause: e.possibleCause,
+      candidates: e.candidates,
+    });
+  }
+}
+
 /** The markup a Snapshot reads: the facts with the definitions layer laid on (the facts unchanged). */
 function layeredHtml(file: SnapshotFile): string {
   const apply = file.layer?.overrides ?? [];
@@ -57,7 +76,7 @@ function layeredHtml(file: SnapshotFile): string {
   apply.forEach((o, i) => {
     const fields = { role: o.role, name: o.name, value: o.value };
     if (o.find)
-      for (const m of query(snap, o.find, { mode: 'full' }))
+      for (const m of found(snap, o, o.find))
         records.push({ source: 'override', key: `o${i}:${m.ref}`, nativeId: m.ref, ...fields });
     else if (o.at) {
       const box: Box = { x: o.at[0], y: o.at[1], w: o.at[2], h: o.at[3] };

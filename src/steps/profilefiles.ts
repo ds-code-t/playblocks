@@ -11,6 +11,7 @@
 // (its settings block's `includes`) stand right under its own.
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { DEFINITIONS } from '../backbone/index.ts';
 import { type DefinitionText, readBlockFile, readDefinitionFile } from '../data/index.ts';
 import {
   catalogVersion,
@@ -78,7 +79,9 @@ function layout(cwd: string): Layout {
       return;
     }
     let mine = owner;
-    if (at.length && (names.includes(PROFILE_FILE) || (at.length === 1 && at[0] === ROOT_PROFILE))) {
+    const root = at.length === 1 && at[0] === ROOT_PROFILE;
+    // A definition may be called "Profile", and its file with it: that makes no profile of its folder.
+    if (root || (at.length && names.includes(PROFILE_FILE) && !isDefinition(join(dir, PROFILE_FILE)))) {
       mine = { name: at.join('/'), dir, files: [] };
       now.profiles.set(mine.name, mine);
     }
@@ -209,19 +212,21 @@ function filesRead(cwd: string, name: string): ProfileDefinitions {
   return now;
 }
 
-/** Files under profiles/ that define something and lie in no profile: nothing puts them in force. */
-export function strayDefinitions(cwd: string): string[] {
-  return layout(cwd)
-    .stray.filter((path) => {
-      if (!path.endsWith('.ts')) return false;
-      try {
-        return !!readDefinitionFile(path);
-      } catch {
-        return false;
-      }
-    })
-    .map((path) => toPosix(relative(cwd, path)));
+/** Whether a file exports a definition; one that cannot be read says nothing here. */
+function isDefinition(path: string): boolean {
+  if (!path.endsWith('.ts')) return false;
+  try {
+    return !!readDefinitionFile(path);
+  } catch {
+    return false;
+  }
 }
+
+/** Files under profiles/ that define something and lie in no profile: nothing puts them in force. */
+export const strayDefinitions = (cwd: string): string[] =>
+  layout(cwd)
+    .stray.filter(isDefinition)
+    .map((path) => toPosix(relative(cwd, path)));
 
 // ---------- a profile's settings block, and the element types it includes ----------
 
@@ -310,16 +315,21 @@ function includedIn(cwd: string, name: string): IncludedDefinition[] {
   try {
     if (!profileSettings(cwd, name).includes) return [];
     const real = profileName(cwd, name);
-    return showProfile(cwd, name, (f) => (f.name === real ? { ...f, types: {} } : f)).types.map((t) => ({
-      kind: 'type',
-      key: t.name,
-      parts: t.def as Record<string, unknown>,
-      parked: [],
-      outside: [],
-      file: t.file,
-      path: t.file === 'shipped' ? '' : join(cwd, t.file),
-      through: t.from.slice(1),
-    }));
+    return showProfile(cwd, name, (f) => (f.name === real ? { ...f, types: {} } : f)).types.map((t) => {
+      const through = t.from.slice(1);
+      const written = definitionsOf(cwd, through.at(-1)!).find((d) => d.file === t.file);
+      return {
+        kind: 'type',
+        // As its own file spells it.
+        key: written?.key ?? titled(t.name),
+        parts: t.def as Record<string, unknown>,
+        parked: [],
+        outside: [],
+        file: t.file,
+        path: written?.path ?? '',
+        through,
+      };
+    });
   } catch {
     return [];
   }
@@ -350,6 +360,8 @@ export interface DefinitionLayer {
   held: HeldDefinition[];
   /** The element types it includes, right under its own. */
   included: HeldDefinition[];
+  /** Definitions that hold only while something does which does not now. */
+  waiting: OwnDefinition[];
   /** Definitions that are wrong and that no word rests on (`tools` and `apart` on the kind): they are left out alone, and the rest are in force. */
   refused: RefusedDefinition[];
 }
@@ -444,8 +456,10 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
   const given = new Set<string>();
   const layers: DefinitionLayer[] = [];
   for (const { profile, defs, unread, from } of own) {
-    const layer: DefinitionLayer = { profile, held: [], included: [], refused: [...unread] };
+    const layer: DefinitionLayer = { profile, held: [], included: [], waiting: [], refused: [...unread] };
     const files = new Map<string, OwnDefinition>();
+    // What it includes stands right under its own: one of those may be switched off here.
+    const includes = new Set(from.map((d) => idOf(d.kind, d.key)));
     for (const d of [...from, ...defs]) {
       const { through } = d as Partial<IncludedDefinition>;
       const kind = known.get(d.kind);
@@ -472,13 +486,14 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
             names.filter((n) => editDistance(n, d.kind) < 4),
           );
         }
-        // One a profile includes is named in lowercase there, and one of PlayBlocks' is right as it is.
+        // One of a built-in profile is right as it is.
         const problem =
-          through && !d.path
-            ? undefined
-            : definitionProblem(kind, through ? titled(d.key) : d.key, d.off ? 'off' : d.parts);
+          through && !d.path ? undefined : definitionProblem(kind, d.key, d.off ? 'off' : d.parts);
         if (problem) refuse(problem);
-        if (d.parts.while !== undefined && !holdsNow(d.parts.while)) continue;
+        if (d.parts.while !== undefined && !holdsNow(d.parts.while)) {
+          layer.waiting.push(d);
+          continue;
+        }
         const over = now.get(id);
         const h: HeldDefinition = {
           kind: d.kind,
@@ -487,7 +502,9 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
           own: d,
           ...(through ? { through } : {}),
           ...(over ? { above: over } : {}),
-          ...(d.off && !given.has(id) && !kind.shipped?.(d.key) ? { ofNothing: true as const } : {}),
+          ...(d.off && !given.has(id) && !includes.has(id) && !kind.shipped?.(d.key)
+            ? { ofNothing: true as const }
+            : {}),
           ...(d.off ? {} : partsHeld(kind, d, { profile, over, after }, refuse)),
         };
         if (h.ofNothing && kind.apart && !d.parked.length)
@@ -495,7 +512,8 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
         now.set(id, h);
         (through ? layer.included : layer.held).push(h);
       } catch (e) {
-        if (!(kind?.tools || kind?.apart) || !(e instanceof PbError)) throw e;
+        // One of no kind there is gives nothing a word could rest on.
+        if ((kind && !kind.tools && !kind.apart) || !(e instanceof PbError)) throw e;
         layer.refused.push({ own: d, error: e });
       }
     }
@@ -572,6 +590,12 @@ function partsHeld(
     ]);
   const base = layer === undefined ? over : there?.get(idOf(d.kind, d.key));
   const from = base ? base.parts : kind.shipped?.(d.key);
+  // A few words of PlayBlocks' are read by its code alone (`Page`, `mask`): they are no whole definition.
+  if (base ? undefined : from ? kind.check?.(d.key, from) : isOurWord(d))
+    return refuse(
+      `PlayBlocks reads the ${kind.said ?? kind.id} "${d.key}" by code of its own: there is no definition to start from`,
+      'this may be one to define under another name',
+    );
   if (!from)
     return refuse(
       `it starts from the ${kind.said ?? kind.id} "${d.key}" above it, and there is none`,
@@ -583,6 +607,10 @@ function partsHeld(
   if (wrong.length) refuse(wrong.join('; '));
   return { parts, ...(base ? { base } : {}) };
 }
+
+/** Whether a definition is called as a word of its kind that PlayBlocks ships. */
+const isOurWord = (d: OwnDefinition): boolean =>
+  DEFINITIONS.words.some((w) => w.kind === d.kind && w.key.toLowerCase() === d.key.toLowerCase());
 
 /** What is wrong with a definition by what its kind says of it; undefined when nothing is. */
 export function definitionProblem(

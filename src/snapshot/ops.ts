@@ -7,7 +7,7 @@ import { focusOf } from './focus.ts';
 import { identityOf, replay } from './identity.ts';
 import type { SnapshotFile } from './model.ts';
 import { outlineLines, type Slice } from './outline.ts';
-import { query, toMatch } from './query.ts';
+import { query, selectorOf, toMatch } from './query.ts';
 import { snapshotBackend } from './select.ts';
 import {
   decodePng,
@@ -141,8 +141,18 @@ const selectParse = defineOp({
   group: 'snapshots',
   summary: 'Read a query into its tree (operands, AND, OR, NOT, >>), for query blocks',
   tags: READ,
-  params: { q: { type: 'string', required: true, pos: 0 } },
-  run: (i: { q: string }) => ({ tree: parseQuery(i.q), parsed: grouping(parseQuery(i.q)) }),
+  params: {
+    q: { type: 'string', required: true, pos: 0 },
+    state: {
+      type: 'boolean',
+      desc: 'as the text that says how a state shows is read: one that is no query is a CSS selector',
+    },
+  },
+  run(i: { q: string; state?: boolean }) {
+    const css = i.state && !i.q.startsWith('builtin:') ? selectorOf(i.q) : undefined;
+    const tree: Node = css === undefined ? parseQuery(i.q) : { op: 'operand', src: `css=${css}` };
+    return { tree, parsed: grouping(tree) };
+  },
 });
 
 const selectFormat = defineOp({

@@ -230,3 +230,82 @@ test('one from a profile above is drawn in a colour of its own and says whose it
   assert.equal((await state(page)).inherited, undefined);
   assert.equal(await page.textContent('#def-own'), "Edit: make it Pega's own");
 });
+
+const TAX = `import { define, parked } from 'playblocks';
+
+export default define('template function', 'tax', {
+  inputs: { total: { kind: 'number' } },
+  async run({ total }) {
+    return total * 0.2;
+  },
+});
+
+parked(async () => {
+  await tryOut();
+});
+`;
+const CARD = `import { define } from 'playblocks';
+
+export default define('element type', 'Promo Card', {
+  css: '.promo',
+  formsConfirmed: true,
+  states: { selected: 'text=Ada', checked: '"Go" Button', busy: '.is-busy' },
+});
+`;
+
+test('code written as a method and loose code are kept; a state is drawn as what it is told by; a refused one has a row to mend it from', async (t) => {
+  const { dir, page } = await open(t);
+  const tax = join(dir, 'profiles/default/tax.ts');
+  const card = join(dir, 'profiles/default/card.ts');
+  writeFileSync(tax, TAX);
+  writeFileSync(card, CARD);
+  defineIn(dir, 'named selector', 'icons.save', { query: 'css=.save', treshold: 0.5 });
+  await page.reload();
+  await page.waitForSelector('body[data-ready]');
+  await entry(page, 'template function', 'project/template-function/tax', 'tax');
+  assert.match(await part(page, 'run'), /^async run\(\{ total \}\) \{/);
+  await page.click('#def-save');
+  await saved(page);
+  assert.equal(readFileSync(tax, 'utf8'), TAX);
+  await part(page, 'run', 'async run({ total }) {\n    return total * 0.3;\n  }');
+  await page.click('#def-save');
+  await page.waitForFunction(() => !document.querySelector('.tab.on .dot'));
+  assert.equal(readFileSync(tax, 'utf8'), TAX.replace('0.2', '0.3'));
+
+  // Each state as the runner reads it: a query, a thing in words, a CSS selector.
+  await page.evaluate(() => (window as any).pbDefEditor.open('Promo Card'));
+  await page.waitForFunction(() => (window as any).pbDefEditor.state()?.parts?.length > 3);
+  const states = await page.evaluate(() => {
+    const ws = (window as any).pbSelection.editors.get('definition').ws;
+    return ws
+      .getAllBlocks(true)
+      .filter((b: any) => b.type === 'pd_state')
+      .map((b: any) => {
+        const q = b.getInputTargetBlock('Q');
+        const was = [b.getFieldValue('K'), q.getFieldValue('KIND'), q.getFieldValue('TEXT')];
+        if (was[0] === 'selected') q.setFieldValue('Bo', 'TEXT');
+        return was;
+      });
+  });
+  assert.deepEqual(states, [
+    ['selected', 'text', 'Ada'],
+    ['checked', 'desc', '"Go" Button'],
+    ['busy', 'css', '.is-busy'],
+  ]);
+  await page.click('#def-save');
+  await saved(page);
+  assert.deepEqual(readDefinitionFile(card)!.parts.states, {
+    selected: 'text=Bo',
+    checked: '"Go" Button',
+    busy: '.is-busy',
+  });
+
+  // One a run stops at is in the panel with why, and is mended from there.
+  await entry(page, 'named selector', 'project/named-selector/icons.save', 'icons.save');
+  const row = page.locator(`.pf-entry[data-path='["project","named-selector","icons.save"]']`).first();
+  assert.match(
+    (await row.getAttribute('title')) ?? '',
+    /^Not in force: .*"treshold" is no part of a named selector; did you mean "threshold"/,
+  );
+  assert.match((await page.textContent('#def-note')) ?? '', /"treshold" is no part/);
+});

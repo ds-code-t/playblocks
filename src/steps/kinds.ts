@@ -25,6 +25,7 @@ import {
   shippedType,
   TYPE_PARTS,
   typeOf,
+  wrongTypePart,
 } from '../element-types/index.ts';
 import { SECRET_FIELD_DEFAULTS, type SecretFieldDef, shippedShortcuts } from '../driver/index.ts';
 import { MEMBER_PARTS, shippedValueType, VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
@@ -44,6 +45,7 @@ import {
   type Written,
 } from '../registry/index.ts';
 import { OPERANDS, parseQuery, SELECTOR_NAME } from '../select/index.ts';
+import { rolesLike } from '../snapshot/index.ts';
 import {
   addWheneverLine,
   DEFAULT_ROWS,
@@ -63,6 +65,7 @@ import { BUILTIN_CAUSES } from './causes.ts';
 import { typePartsHere } from './core.ts';
 import { functionProblem } from './functions.ts';
 import { parseSentence } from './grammar.ts';
+import { chainTo, profileFolders, profileSettings } from './profilefiles.ts';
 import { hintKinds } from './hints.ts';
 import { BUILT_IN_PROGRAMS } from './programs.ts';
 import { REPORTPORTAL, type ServiceDef, serviceProblem } from './settingsblocks.ts';
@@ -230,6 +233,8 @@ const TYPE_KIND: Partial<KindDef> = {
     } catch (e) {
       return (e as Error).message;
     }
+    const wrong = parts === 'off' ? undefined : wrongTypePart(parts);
+    if (wrong) return wrong;
     return parts !== 'off' && parts.above === undefined && lacksRule(key, typeOf(parts))
       ? 'it says nothing of how it is found: a query, roles, a css selector or variants'
       : undefined;
@@ -435,7 +440,10 @@ defineKind({
     { key: 'where', label: 'Only where', kind: 'map', about: 'Only where this holds: a url, a step.' },
   ),
   entries: () => Object.entries(DEFAULT_SIGNALS).map(([key, s]) => signalEntry(key, s)),
-  keeps: onBlock('signals', (key, v) => signalEntry(key, v as SignalDef)),
+  keeps: {
+    ...onBlock('signals', (key, v) => signalEntry(key, v as SignalDef)),
+    definition: async (c) => signalHere(c),
+  },
 });
 
 /** Whether a text is a whenever line, as the grammar reads it. */
@@ -447,6 +455,19 @@ function isWheneverLine(line: string): boolean {
   }
 }
 const rowsOnBlock = onBlock('whenever');
+
+/** A signal as a profile has it, the innermost that gives it, or as PlayBlocks does. */
+function signalHere({ cwd, profile, key }: Change): Record<string, unknown> {
+  const chain = profileFolders(cwd).some((n) => n.toLowerCase() === profile.toLowerCase())
+    ? chainTo(cwd, profile)
+    : [];
+  for (const n of chain.reverse()) {
+    const given = (profileSettings(cwd, n).signals as Record<string, unknown> | undefined)?.[key];
+    if (given === 'off') throw new PbError('E_NOT_FOUND', `the signal "${key}" is switched off in ${n}`);
+    if (given && typeof given === 'object') return { ...given };
+  }
+  return { ...DEFAULT_SIGNALS[key] };
+}
 
 defineKind({
   id: 'trigger',
@@ -468,6 +489,14 @@ defineKind({
           ? { key: line, about: "A whenever line of the profile's body.", example: line }
           : undefined,
       ),
+    // A line is all there is of it: a copy is the same line again.
+    definition: async ({ key }) => {
+      if (isWheneverLine(key)) return {};
+      throw new PbError('E_INPUT', `the whenever row "${key}" is PlayBlocks' own, and none is copied`, {
+        possibleCause:
+          'this may be one to switch on or off by its name, or one to write a line of its own for (whenever <condition>, <step>)',
+      });
+    },
     // PlayBlocks' rows have names, which a block switches; a line has none, and is taken out where it stands.
     off: (c) => {
       if (isWheneverLine(c.key))
@@ -1078,6 +1107,16 @@ defineKind({
   check: functionProblem,
 });
 
+/** Why a text is no query, whatever its names stand for; undefined for one that is. */
+function queryUnread(text: string): string | undefined {
+  try {
+    parseQuery(text);
+    return undefined;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
 defineKind({
   id: 'named selector',
   label: 'Named selectors',
@@ -1109,11 +1148,8 @@ defineKind({
     if (!SELECTOR_NAME.test(key))
       return `"${key}" is no name of a selector: letters, digits, dots, - and _ (checkout.save)`;
     if (parts === 'off' || parts.query === undefined) return undefined;
-    try {
-      parseQuery(String(parts.query));
-    } catch (e) {
-      return `its query does not read: ${(e as Error).message}`;
-    }
+    const unread = queryUnread(String(parts.query));
+    if (unread) return `its query does not read: ${unread}`;
     const t = parts.threshold as number | undefined;
     return t !== undefined && !(t >= 0 && t <= 1) ? '"threshold" is between 0 and 1' : undefined;
   },
@@ -1172,8 +1208,14 @@ defineKind({
   says: ({ find, at, role, name }) =>
     `${[role, name && `"${String(name)}"`].filter(Boolean).join(' ')} for ${find ? String(find) : `the place ${String(at)}`}`,
   check: (_key, parts) => {
-    if (parts === 'off' || parts.above !== undefined) return undefined;
-    const { find, at } = parts;
+    if (parts === 'off') return undefined;
+    const { find, at, role } = parts;
+    // It is laid on every page a step looks at, so one that cannot be read would stop them all.
+    const unread = find === undefined ? undefined : queryUnread(String(find));
+    if (unread) return `its \`find\` does not read: ${unread}`;
+    const [like] = rolesLike(String(role ?? '')) ?? [];
+    if (like) return `it gives the role "${String(role)}", and there is none (is it "${like}"?)`;
+    if (parts.above !== undefined) return undefined;
     if ((find === undefined) === (at === undefined))
       return 'it says what it corrects (find, a query) or where it adds an element (at: x, y, width, height), one of the two';
     if (

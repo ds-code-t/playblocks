@@ -308,12 +308,17 @@ export const typeOfFunction = (name: string): string | undefined =>
   valueTypeNames().find((n) => camel(n) === name && valueTypeDef(n));
 
 /** A value read by the function of a value type's name, or the refusal of one nobody defined. */
-export function byTypeName(name: string, v: unknown): unknown {
+export function byTypeName(name: string, v: unknown, more: unknown[] = []): unknown {
   const type = typeOfFunction(name);
   if (!type)
     throw new PbError(
       'E_TEMPLATE',
       `unknown function "${name}" ($${name}(...)): not JSONata's, PlayBlocks' or the project's, and no value type`,
+    );
+  if (more.some((x) => x !== undefined))
+    throw new PbError(
+      'E_TEMPLATE',
+      `$${name} takes one value, the ${type} to read, and this call gives more`,
     );
   return readAsType(v, type);
 }

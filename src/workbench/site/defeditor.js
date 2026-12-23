@@ -69,21 +69,21 @@
   // The query parts: parsed once when drawn (select.parse), each kept as it was written when its
   // blocks are not changed, so an untouched part is saved byte for byte.
   const trees = new Map();
-  /** As the runner reads a state's part: a built-in meaning, a query, or else a CSS selector. */
-  function treeOf(text, isState) {
-    if (window.pbBlocks.operandKind(text)?.kind === 'builtin') return { op: 'operand', src: text };
-    if (isState && !window.pbBlocks.looksLikeQuery(text)) return { op: 'operand', src: `css=${text}` };
-    return trees.get(text) ?? { op: 'operand', src: text };
-  }
-  function queriesIn(def, out = new Set()) {
+  // A state's part is a query or a CSS selector, and the program says which: it has trees of its own.
+  const keyOf = (text, isState) => (isState ? `state ${text}` : text);
+  const treeOf = (text, isState) => trees.get(keyOf(text, isState)) ?? { op: 'operand', src: text };
+  /** Each query a definition holds, by its key in the trees: its text, and whether it is a state's. */
+  function queriesIn(def, out = new Map()) {
+    const add = (q, state = false) => out.set(keyOf(q, state), { q, ...(state ? { state } : {}) });
     for (const p of PARTS()) {
       const v = p.kind === 'query' ? getPath(def, p.key) : undefined;
-      if (typeof v === 'string' && v.trim()) out.add(v);
+      if (typeof v === 'string' && v.trim()) add(v);
       if (p.kind === 'map-query')
-        for (const q of Object.values(getPath(def, p.key) ?? {})) if (typeof q === 'string') out.add(q);
+        for (const q of Object.values(getPath(def, p.key) ?? {}))
+          if (typeof q === 'string') add(q, p.id === 'state');
       if (p.kind === 'map-member')
         for (const m of Object.values(getPath(def, p.key) ?? {}))
-          if (memberOf(p, m).read) out.add(memberOf(p, m).read);
+          if (memberOf(p, m).read) add(memberOf(p, m).read);
     }
     for (const v of variantList(def.variants)) queriesIn(v, out);
     return out;
@@ -91,14 +91,14 @@
   async function prefetch(def) {
     await Promise.all(
       [...queriesIn(def)]
-        .filter((t) => !trees.has(t) && !/^builtin:/.test(t))
-        .map(async (t) => {
+        .filter(([key]) => !trees.has(key))
+        .map(async ([key, asked]) => {
           try {
-            const [r] = await call('select.parse', { q: t });
-            trees.set(t, r.tree);
+            const [r] = await call('select.parse', asked);
+            trees.set(key, r.tree);
           } catch (err) {
             // Not kept: drawn as one test with the text as written, and asked again next time.
-            console.warn(`select.parse ${t}: ${err.message}`);
+            console.warn(`select.parse ${asked.q}: ${err.message}`);
           }
         }),
     );

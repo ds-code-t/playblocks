@@ -91,4 +91,4 @@ export {
   treeList,
   treeValue,
 } from './tree.ts';
-export { SEVERITIES, strayPart, TYPE_PARTS, UNDRAWN } from './typeparts.ts';
+export { SEVERITIES, strayPart, TYPE_PARTS, UNDRAWN, wrongTypePart } from './typeparts.ts';

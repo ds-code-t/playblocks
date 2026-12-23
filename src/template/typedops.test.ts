@@ -122,6 +122,8 @@ test('each value type is a function; a function that knows no types is given wha
   assert.equal(r('$default($number(gone), 7)'), 7);
   assert.throws(() => r('$number("12 items")'), /cannot be read as number/);
   assert.throws(() => r('$zipCod("10001")'), /unknown function "zipCod"/);
+  assert.throws(() => r('$fee(due, 0.2)'), /unknown function "fee"/);
+  assert.throws(() => r('$zipCode("10001", "NY")'), /\$zipCode takes one value, the zip-code to read/);
   assert.equal(r('$substring(due, 0, 4)'), '2026');
   assert.equal(r('$uppercase(row)'), 'ADA $40');
   assert.equal(r('$join(days, " to ")'), '12/30/2026 to 2026-01-02');

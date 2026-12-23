@@ -3786,6 +3786,13 @@
             )}</div>`
           : ''
       }
+      ${
+        v.refused
+          ? html`<div class="profile-block clash">${v.refused.map(
+              (r) => html`<div class="clash-line">Not in force: ${r.why}</div>`,
+            )}</div>`
+          : ''
+      }
       ${groups.map(
         (
           s,

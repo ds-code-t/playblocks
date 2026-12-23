@@ -29,10 +29,10 @@ test('interactive: a control or what sits inside one, acted on now; a label or a
   const not = (q: string) =>
     query(page, q)
       .map((h) => page.node(h.ref))
-      .filter((n) => !stateOk(n, 'interactive'))
+      .filter((n) => !stateOk(n, 'interactive', undefined, page))
       .map((n) => n.name || n.text)
       .sort();
   assert.deepEqual(not('the Buttons'), ['Behind', 'Refund']);
   assert.deepEqual(not('the Images'), ['Banner']);
-  assert.ok(!stateOk(page.node(query(page, 'the "Note" Label')[0].ref), 'interactive'));
+  assert.ok(!stateOk(page.node(query(page, 'the "Note" Label')[0].ref), 'interactive', undefined, page));
 });

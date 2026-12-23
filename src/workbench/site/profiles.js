@@ -477,6 +477,7 @@
     const vid = `v:${n.pointer}`;
     const openV = !!q() || S.open.has(vid);
     const forms = [
+      n.refused ? `Not in force: ${n.refused}` : '',
       n.detail,
       n.example ? `e.g. ${n.example}` : '',
       MARK_TIP[n.mark] ?? '',
@@ -520,6 +521,7 @@
         ${n.defKind === 'setting' ? html`<code class="pf-value">${shortValue(n.value)}</code>${sourceTag(n)}` : nothing}
         ${n.defKind === 'tag' ? menusSwitch(n) : nothing}
         ${n.mark === 'overrides' ? html`<span class="mark">overrides</span>` : nothing}
+        ${n.refused ? html`<span class="mark">not in force</span>` : nothing}
         ${greyed && !why ? html`<span class="pf-from">root only</span>` : nothing}
         <button type="button" class="pf-edit" title="Open its definition in the middle" aria-label=${`Open ${n.name}`} @click=${() => openEntry(n)}>✎</button>
       </span>
@@ -1114,15 +1116,16 @@
     return false;
   }
   const change = (n, action) =>
-    call('defs.change', { at: n.pointer, action }).then(() =>
-      status(
+    call('defs.change', { at: n.pointer, action }).then(([r]) => {
+      const done =
         action === 'off' && S.kind === 'setting'
           ? `${n.name} is PlayBlocks' own value in ${labelOf(S.at)}`
           : action === 'off'
             ? `${n.name} is switched off in ${labelOf(S.at)} and the profiles inside it${kindOf(n.defKind)?.step === 'word' ? ' (with what rests on it)' : ''}`
-            : `${n.name}: ${labelOf(S.at)} takes it from above again`,
-      ),
-    );
+            : `${n.name}: ${labelOf(S.at)} takes it from above again`;
+      // What named it leads nowhere now.
+      status([done, ...(r?.leaves ?? [])].join(' · '), !!r?.leaves);
+    });
   /** The pointer of an entry where it is set (a removed one: in the profile above). */
   const sourcePtr = (n) =>
     n.mark === 'removed' ? entryPtr(parentOf(S.at) ?? SHIPPED, n.defKind, n.name) : n.pointer;

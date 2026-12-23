@@ -18,4 +18,10 @@ test('a slot text is a query when the table says so, else a CSS selector', () =>
   assert.equal(looksLikeQuery('bg~#ffeb3b<10'), true);
   assert.equal(looksLikeQuery('the "Save" Button AND NOT css=.disabled'), true);
   assert.equal(looksLikeQuery('the "Orders" Table >> role=link'), true);
+  // An operator is one only outside a selector's brackets and quotes.
+  assert.equal(looksLikeQuery('[title="this OR that"]'), false);
+  assert.equal(looksLikeQuery("[title='a >> b']:not(.x)"), false);
+  assert.equal(looksLikeQuery('NOT css=.x'), true);
+  assert.equal(looksLikeQuery('.open['), false);
+  assert.equal(looksLikeQuery('role=button[name="Open'), true);
 });

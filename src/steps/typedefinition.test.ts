@@ -274,7 +274,31 @@ test('a type that is refused stops a run, check names it, and no other type is k
     const said = JSON.stringify((await call('check')).items);
     assert.match(said, new RegExp(`profiles/${profile}/element-types/odd-card.ts[^}]*zzz`));
     if (profile === 'default') assert.match(String((await call('parse', 'click it')).err?.msg), /"zzz"/);
-    else assert.match(String((await call('profile.effective', 'Pega')).err?.msg), /"zzz"/);
+    else {
+      // What is in force there is shown, and what is not, with why.
+      const { items } = await call('profile.effective', 'Pega', '--kind', 'element type');
+      const v = items![0] as {
+        entries: { key: string; own: boolean }[];
+        refused: { file: string; why: string }[];
+      };
+      assert.deepEqual(
+        v.entries.filter((e) => e.own).map((e) => e.key),
+        ['Fine Card'],
+      );
+      assert.deepEqual(
+        v.refused.map((r) => r.file),
+        ['profiles/Pega/element-types/odd-card.ts'],
+      );
+      assert.match(v.refused[0].why, /"zzz"/);
+      // It has a row where the profile is edited, to open it by.
+      const tree = await call('defs.tree', 'project/Pega/type');
+      const rows = (tree.items![0] as { nodes: { name: string; refused?: string }[] }).nodes;
+      assert.deepEqual(rows.map((n) => [n.name, !!n.refused]).sort(), [
+        ['Fine Card', false],
+        ['Odd Card', true],
+      ]);
+      assert.match((await call('profile.export', 'Pega', '--to', 'Flat')).err!.msg, /"zzz"/);
+    }
     // A file that is no TypeScript is told the same way.
     assert.ok((await add('Odd Card', { query: 'css=.odd' }, at)).ok);
     assert.equal((await show('Odd Card')).refused, undefined);

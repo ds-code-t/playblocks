@@ -11,7 +11,7 @@ import type { Page } from '@playwright/test';
 import type { BrowserDriver, DrawnParts, PictureBox, Sought } from '../driver-browser/index.ts';
 import { own } from '../own/index.ts';
 import type { Level } from '../registry/index.ts';
-import { pickSources, Snapshot, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
+import { overridesNow, pickSources, Snapshot, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
 import { currentSettings, reachOf } from '../settings/index.ts';
 import { type FeedStamp, feedOf } from '../watch/index.ts';
 import { bellListens, bellSaw, phraseBegins } from './bell.ts';
@@ -101,10 +101,10 @@ export function looksAt(page: Page, next: (look: Look) => void): Look | undefine
   return kept.get(page)?.look;
 }
 
-/** What decides how a page is read, by the settings in force: a read under others is another one. */
+/** What decides how a page is read, by the settings and the corrections in force: a read under others is another one. */
 function readUnder(): string {
   const { composite, visibility, canvasText, profile, level } = currentSettings();
-  return JSON.stringify([composite, visibility, canvasText, profile, level.steps]);
+  return JSON.stringify([composite, visibility, canvasText, profile, level.steps, overridesNow()]);
 }
 
 /** Pages whose feed already counts for their reads, or cannot at the level in force. */
