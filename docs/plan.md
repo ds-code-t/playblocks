@@ -39,7 +39,6 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 - **5ef. Passes: step 5cq.** Waits on: nothing. Its line under "Second pass".
 - **5ej. Passes: step 5ca.** Waits on: nothing. Its line under "Second pass".
 - **5el. Passes: step 6c-9.** Waits on: nothing. Its line under "Second pass".
-- **5eo. Passes: step 6d-6.** Waits on: nothing. Its line under "Second pass".
 - **5eq. Passes: step 6d-4.** Waits on: nothing. Its line under "Second pass".
 - **5eu. Passes: step 5eh (secrets in clear).** Waits on: nothing. Its line under "Second pass".
 - **5ev. Passes: step 5dm (a secret in Playwright's trace).** Waits on: nothing. Its line under "Second pass".
