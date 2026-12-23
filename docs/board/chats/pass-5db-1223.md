@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5db of docs/plan.md: the second pass of step 6c-5, to completion
 started: 2026-12-23T11:50:12Z
-last seen: 2026-12-23T13:31:41Z
+last seen: 2026-12-23T13:39:06Z
 inbox mark: 2026-12-23T13:12:08Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T13:12:08Z
 - 2026-12-23T12:20:24Z pairs of lines at once hold for nine settings in every place; two lines that wait on one async value: found, mend tried; the three profiles next
 - 2026-12-23T12:49:43Z three nested profiles, in turn and up to six blocks at once, hold (900 answers), secrets too; what code works out in every phrase next
 - 2026-12-23T13:12:21Z found: a secret only one profile names is told in clear beside blocks of another, tree corrections too; mends being tried
+- 2026-12-23T13:39:06Z what code works out holds in 149 forms and 46 places; a number stored as {{$USER.num}} is the wrong user's, a verify line held late: mends tried; cost next
