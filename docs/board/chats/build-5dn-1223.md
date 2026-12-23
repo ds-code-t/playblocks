@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dn of docs/plan.md, urgent: a paste where a person types, and what else the pass of 5cd found (findings 3, 5 to 9), to completion
 started: 2026-12-23T19:12:23Z
-last seen: 2026-12-23T23:13:17Z
+last seen: 2026-12-23T23:39:34Z
 inbox mark: 2026-12-23T22:16:08Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-23T22:16:08Z
 - 2026-12-23T22:39:42Z holds, green, for its turn after 6c-12
 - 2026-12-23T22:50:37Z rebased on 5de (fabc3649d), its units and browser guards run there; holds for its turn after 6c-12
 - 2026-12-23T23:13:17Z holds, green, for its turn after 6c-12
+- 2026-12-23T23:39:34Z holds, green, for its turn after 6c-12
