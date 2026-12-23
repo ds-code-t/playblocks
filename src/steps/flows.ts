@@ -6,10 +6,9 @@
 // what it saved. A flow with `test: true` also runs as a regular top-level test (flowTests()).
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { runTests } from '../config/index.ts';
 import { allFlows, type Flow, flowsIn, fromJson, toJson } from '../data/index.ts';
-import { later, PbError } from '../registry/index.ts';
+import { importFile, later, PbError } from '../registry/index.ts';
 import { testTitlesIn } from './appfolders.ts';
 import { test } from './fixture.ts';
 import { testFiles } from './upgrade.ts';
@@ -85,7 +84,7 @@ export async function loadFlows(cwd = process.cwd()): Promise<void> {
   const root = resolvePath(cwd);
   if (loaded.has(root)) return;
   loaded.add(root);
-  for (const f of flowFiles(root)) await later(() => import(pathToFileURL(f).href));
+  for (const f of flowFiles(root)) await importFile(f);
 }
 
 /** True when a run step names a file ("flows/checkout.ts > Checkout", "tests/a.spec.ts > Pay"). */
@@ -129,7 +128,7 @@ export async function pathTarget(ref: string, cwd = process.cwd()): Promise<Path
     if (!name) throw new PbError('E_INPUT', `say which test in ${file}: run "${file} > the test's title"`);
     return { kind: 'test', file: relativePosix(cwd, abs), title: name };
   }
-  await later(() => import(pathToFileURL(abs).href));
+  await importFile(abs);
   const mine = flowsIn(abs);
   const names = mine.map((f) => f.flowName);
   if (name) {

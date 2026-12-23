@@ -84,7 +84,7 @@ test('settings cascade: defaults, the master block, then each scope; the nearest
 test('the master block is the root profile, profiles/default/profile.ts: plain values in its header, written back keeping its body, its comments and how the profile is made', (t) => {
   inProject(t, (dir) => {
     assert.equal(MASTER_FILE, 'profiles/default/profile.ts');
-    assert.deepEqual(readMaster(dir), { header: {}, body: false });
+    assert.deepEqual(readMaster(dir), { header: {} });
     writeMasterSettings({ phrasePause: 80, whenever: { screenshot: 'off' } });
     const first = readFileSync(masterPath(dir), 'utf8');
     assert.match(first, /import \{ profile \} from 'playblocks';/);
@@ -104,7 +104,6 @@ test('the master block is the root profile, profiles/default/profile.ts: plain v
     assert.match(again, /\/\/ mine/);
     assert.match(again, /if \(system\.os === 'windows'\)/);
     assert.deepEqual(readMaster(dir).header, { phrasePause: 90 });
-    assert.equal(readMaster(dir).body, true);
     // How the profile is made stays when the settings are written; it is not a setting.
     writeFileSync(
       masterPath(dir),

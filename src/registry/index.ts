@@ -57,7 +57,7 @@ export {
 } from './definitions.ts';
 export { OP_GROUPS } from './groups.ts';
 export { GUIDE_LAYERS, type GuideLayer } from './layers.ts';
-export { later, lazyModule } from './lazy.ts';
+export { defaultOf, importFile, later, lazyModule } from './lazy.ts';
 export {
   highest,
   type Impact,

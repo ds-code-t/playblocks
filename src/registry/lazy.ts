@@ -5,6 +5,7 @@
 // more than on Linux, so a start now reads only what it uses.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 
 const require = createRequire(import.meta.url);
 
@@ -28,7 +29,29 @@ export function lazyModule<T extends object>(name: string): T {
 }
 
 /**
- * A part of PlayBlocks, a package or a file of the project, loaded when it is first needed:
- * `await later(() => import('./clips.ts'))`.
+ * A part of PlayBlocks or a package, loaded when it is first needed:
+ * `await later(() => import('./clips.ts'))`. A file of the project is run by `importFile`.
  */
 export const later = <T>(load: () => Promise<T>): Promise<T> => outsideTests(load);
+
+/**
+ * What a file gives, from what importing or requiring it returned: its default export, or all it exports
+ * where it has none. Imported from a project compiled to CommonJS (its package.json does not say that it is
+ * a module), a file has its default export one level further in.
+ */
+export function defaultOf(mod: unknown): unknown {
+  const holds = (x: unknown): x is { default: unknown; __esModule?: unknown } =>
+    !!x && typeof x === 'object' && 'default' in x;
+  if (!holds(mod)) return mod;
+  const own = mod.default;
+  return holds(own) && own.__esModule ? own.default : own;
+}
+
+/**
+ * Run a file of the project, once in a process, and give what it gives (`defaultOf`). With a `stamp` (when
+ * it was written) a file that was written again since is run again.
+ */
+export async function importFile(path: string, stamp?: number): Promise<unknown> {
+  const { href } = pathToFileURL(path);
+  return defaultOf(await later(() => import(stamp === undefined ? href : `${href}?v=${stamp}`)));
+}

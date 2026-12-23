@@ -11,7 +11,6 @@
 //   });
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { stepCalls } from '../spec-steps/index.ts';
 import {
   blockCall,
@@ -24,7 +23,7 @@ import {
   useMasterScope,
   writeBlockFile,
 } from '../data/index.ts';
-import { later } from '../registry/index.ts';
+import { importFile, PbError } from '../registry/index.ts';
 
 /** The root profile's settings block: the project's default profile. */
 export const MASTER_FILE = 'profiles/default/profile.ts';
@@ -57,12 +56,9 @@ export function masterPath(root: string): string {
   return join(root, MASTER_FILE);
 }
 
-/** The root profile's header (its settings and how it is made) and whether it has a body; {} without the file. */
-export function readMaster(root: string): { header: Record<string, unknown>; body: boolean; file?: string } {
-  const file = masterPath(root);
-  const b = readBlockFile(file, 'profile', MASTER_FILE);
-  if (!b) return { header: {}, body: false };
-  return { header: b.header, body: b.args > 1, file };
+/** The root profile's header (its settings and how it is made); {} without the file. */
+export function readMaster(root: string): { header: Record<string, unknown> } {
+  return { header: readBlockFile(masterPath(root), 'profile', MASTER_FILE)?.header ?? {} };
 }
 
 export { sourceOf };
@@ -97,28 +93,34 @@ useMasterScope((info) => {
   return s;
 });
 
-let bodyCache: { file: string; mtime: number; block?: ProfileBlock } | undefined;
+const osName = () =>
+  process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'mac' : 'linux';
+
+/** Run the body of a profile's file, its second argument, in a scope; a file with none runs nothing. */
+async function runBody(scope: Scope, file: string, rel: string): Promise<void> {
+  const b = readBlockFile(file, 'profile', rel);
+  if (!b || b.args < 2) return;
+  const block = (await importFile(file, statSync(file).mtimeMs)) as ProfileBlock | undefined;
+  // What is written there is not what the run was given: a body left out would leave out its guards.
+  if (!block?.[PROFILE_BLOCK])
+    throw new PbError('E_CONFIG', `${rel} has a body, and no profile came of running the file`, {
+      possibleCause:
+        "this may be because `profile` there is not PlayBlocks' own (import { profile } from 'playblocks')",
+    });
+  const { body } = block;
+  if (body) await runInScope(scope, () => body({ system: { os: osName() } }));
+}
 
 /** The root profile's body, run inside the test's master block scope (before the test's steps). */
 export async function runMasterBody(info: object, root = process.cwd()): Promise<void> {
-  const m = readMaster(root);
+  const { header } = readMaster(root);
   getTestScope(info as never);
   const scope = masterScopes.get(info);
   if (!scope) return;
-  if (m.body && m.file) {
-    const mtime = statSync(m.file).mtimeMs;
-    if (bodyCache?.file !== m.file || bodyCache.mtime !== mtime) {
-      const mod = (await later(() => import(`${pathToFileURL(m.file!).href}?v=${mtime}`))) as {
-        default?: ProfileBlock;
-      };
-      bodyCache = { file: m.file, mtime, block: mod.default };
-    }
-    const body = bodyCache.block?.body;
-    if (body) await runInScope(scope, () => body({ system: { os: osName() } }));
-  }
+  await runBody(scope, masterPath(root), MASTER_FILE);
   // The named profile the root profile switches on: its body runs in the master block too.
-  if (typeof m.header.profile === 'string' && m.header.profile) {
-    wantProfileBody(scope, m.header.profile);
+  if (typeof header.profile === 'string' && header.profile) {
+    wantProfileBody(scope, header.profile);
     await runProfileBodies(scope, root);
   }
 }
@@ -131,23 +133,6 @@ const wanting = new WeakMap<Scope, string>();
 /** A block switched a named profile on: its body (and each level's above it) runs before its next step. */
 export function wantProfileBody(scope: Scope, name: string): void {
   wanting.set(scope, name);
-}
-
-const osName = () =>
-  process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'mac' : 'linux';
-
-/** Run one named profile's body (profiles/<name>/profile.ts, its second argument) in a scope. */
-async function runNamedBody(scope: Scope, name: string, root: string): Promise<void> {
-  const rel = `profiles/${name}/profile.ts`;
-  const file = join(root, 'profiles', ...name.split('/'), 'profile.ts');
-  const b = readBlockFile(file, 'profile', rel);
-  if (!b || b.args < 2) return;
-  const mtime = statSync(file).mtimeMs;
-  const mod = (await later(() => import(`${pathToFileURL(file).href}?v=${mtime}`))) as {
-    default?: ProfileBlock;
-  };
-  const body = mod.default?.body;
-  if (body) await runInScope(scope, () => body({ system: { os: osName() } }));
 }
 
 /**
@@ -167,7 +152,12 @@ export async function runProfileBodies(scope: Scope, root = process.cwd()): Prom
     const parts = n.split('/').filter(Boolean);
     for (let i = 1; i <= parts.length; i++) {
       const level = parts.slice(0, i).join('/');
-      if (level.toLowerCase() !== 'default') await runNamedBody(s, level, root);
+      if (level.toLowerCase() === 'default') continue;
+      await runBody(
+        s,
+        join(root, 'profiles', ...parts.slice(0, i), 'profile.ts'),
+        `profiles/${level}/profile.ts`,
+      );
     }
   }
 }

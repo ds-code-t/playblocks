@@ -58,19 +58,16 @@ function writeWrapper(cwd: string, summaryFile: string, tag = ''): string {
   // The wrapper takes the config builder by its own name from the module's index.
   const build = buildConfig.name;
   const opts = `{ rootDir: ${JSON.stringify(cwd)}, summaryFile: ${JSON.stringify(summaryFile)} }`;
-  const unwrap = "if (project && project.__esModule && 'default' in project) project = project.default;";
   const esm = projectIsEsm(cwd, project);
   const file = join(dir, `playwright.config${tag}.${esm ? 'mjs' : 'cjs'}`);
   const lines = esm
     ? [
-        project ? `const m = await import(${JSON.stringify(pathToFileURL(project).href)});` : 'const m = {};',
-        `let project = m.default ?? m;\n${unwrap}`,
+        `const project = ${project ? `await import(${JSON.stringify(pathToFileURL(project).href)})` : '{}'};`,
         `const { ${build} } = await import(${JSON.stringify(pathToFileURL(self).href)});`,
         `export default ${build}(project, ${opts});`,
       ]
     : [
-        `let project = ${project ? `require(${JSON.stringify(project)})` : '{}'};`,
-        unwrap,
+        `const project = ${project ? `require(${JSON.stringify(project)})` : '{}'};`,
         `const { ${build} } = require(${JSON.stringify(self)});`,
         `module.exports = ${build}(project, ${opts});`,
       ];

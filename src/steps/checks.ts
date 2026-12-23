@@ -14,6 +14,7 @@ import {
   TypedValue,
 } from '../lexicon/index.ts';
 import { partSaid, PbError, toldShort, valueSaid } from '../registry/index.ts';
+import { currentSettings } from '../settings/index.ts';
 import { HOOD_NAME } from '../snapshot/index.ts';
 import { forUse, onlyReference, truthy } from '../template/index.ts';
 import { nameAsked } from './slots.ts';
@@ -27,7 +28,7 @@ import {
   type Target,
   targetLabel,
 } from './grammar.ts';
-import { carriesTag, stepEngine, wordFormsOf } from './core.ts';
+import { carriesTag, profilesInForce, stepEngine, wordFormsOf } from './core.ts';
 import { saidValue } from './itvalue.ts';
 import type { Seen, Surface } from './surface.ts';
 import { isMany, quantityHolds } from './tally.ts';
@@ -232,12 +233,7 @@ function joinedSaid({ by, how }: Joined, values: unknown[]): string {
 
 /** The word a claim compares what a thing says by; undefined for a claim of anything else (a state, whether it is there). */
 function comparedBy(a: StepAction): string | undefined {
-  if (a.expect === 'text') return a.op ?? 'is';
-  return a.expect === 'contains'
-    ? 'contains'
-    : a.expect === 'shows' || a.expect === 'value'
-      ? 'is'
-      : undefined;
+  return a.expect === 'contains' ? 'contains' : a.expect === 'shows' ? 'is' : undefined;
 }
 
 /** A value by itself (`ensure {{done}}`): what a condition asks of one. */
@@ -247,6 +243,15 @@ function holdsTrue(a: StepAction, k: DoKit): void {
   const is = v === undefined || v === null ? 'nothing' : valueSaid(forUse(v));
   throw new PbError('E_ASSERT', `${stepSaid(a)}: it is ${is}, which is not true`);
 }
+
+/**
+ * How a check compares, as the evaluator does: by the adverb its line writes, else the one the `comparison`
+ * setting names, each meaning what the thing's type and the profiles in force say it means.
+ */
+const comparesBy = (a: StepAction, type?: string) => ({
+  adverb: a.compare ?? currentSettings().comparison,
+  at: { ...(type ? { type } : {}), profiles: profilesInForce() },
+});
 
 /** Two values compared (`"{{total}}" is greater than 5`), or one with a list of them. */
 function compare(a: StepAction, k: DoKit, given?: { value: unknown }): void {
@@ -259,10 +264,11 @@ function compare(a: StepAction, k: DoKit, given?: { value: unknown }): void {
     const items = a.valueList?.how && itemsHeld(k.value(x));
     return items ? items.map(comparedAs) : [heldAgainst(x, k).value];
   });
+  const by = comparesBy(a);
   let because: (() => string) | undefined;
   const each = rights.map((r) =>
     compareValues(a.op ?? 'is', written(a, 'subject', left), written(a, 'value', r), {
-      adverb: a.compare,
+      ...by,
       margin: a.margin,
       because: (why) => {
         because ??= why;
@@ -285,12 +291,11 @@ function typeOf(t: Target): string | undefined {
 }
 
 /** Does a text hold the claim of what something says (before `not`)? */
-const saysIt = (text: string, a: StepAction, v: Against | undefined): boolean =>
-  compareValues(comparedBy(a)!, text, written(a, 'value', v?.value ?? ''), { adverb: a.compare });
+const saysIt = (text: string, a: StepAction, v: Against | undefined, type?: string): boolean =>
+  compareValues(comparedBy(a)!, text, written(a, 'value', v?.value ?? ''), comparesBy(a, type));
 
 /** Does what a person sees of an element hold the claim (before `not`)? */
 async function holdsOn(seen: Seen, a: StepAction, v: Against | undefined, type?: string): Promise<boolean> {
-  const adverb = a.compare;
   // A text of a line may stand between spaces that nothing shows; what is kept as a kind is as it was read.
   const want = (trim = true): unknown => {
     const value = v?.value ?? '';
@@ -300,15 +305,15 @@ async function holdsOn(seen: Seen, a: StepAction, v: Against | undefined, type?:
     case 'exists':
       return true;
     case 'contains':
-    case 'text': {
-      const word = a.expect === 'contains' ? 'contains' : (a.op ?? 'is');
-      return compareValues(word, seen.held?.trim() ?? seen.text, want(seen.held !== undefined), { adverb });
-    }
-    case 'value':
-      return compareValues('is', seen.value ?? '', want(false), { adverb });
+      return compareValues(
+        'contains',
+        seen.held?.trim() ?? seen.text,
+        want(seen.held !== undefined),
+        comparesBy(a, type),
+      );
     // is "x": a field's value, a dropdown's chosen options, else its text.
     case 'shows':
-      return compareValues('is', (seen.held ?? seen.text).trim(), want(), { adverb });
+      return compareValues('is', (seen.held ?? seen.text).trim(), want(), comparesBy(a, type));
     default:
       return seen.state(a.expect!, type);
   }
@@ -354,7 +359,7 @@ async function one(a: StepAction, t: Target, v: Against | undefined, k: DoKit): 
   const ok = await lookUntil(k, async () => {
     const hits = await s.now(a, t, mode);
     dialog = hits.length || !browsersToo(a, t) ? undefined : s.page?.dialog?.();
-    if (dialog !== undefined) return saysIt(dialog, a, v) !== not;
+    if (dialog !== undefined) return saysIt(dialog, a, v, type) !== not;
     several = hits.length > 1 && !('it' in t) && !listOf(t) ? hits.length : 0;
     last = undefined;
     // `the` is the one meant, so two that fit answer nothing: they are looked at again, since a page
@@ -400,11 +405,10 @@ function failure(
   const vs = valueSaid(v);
   switch (a.expect) {
     case 'contains':
-    case 'text':
       if (seen?.held !== undefined)
         return new PbError(
           'E_ASSERT',
-          `${what} holds ${valueSaid(seen.held)}; expected it ${not ? 'not ' : ''}to ${heldWord(a.expect === 'contains' ? 'contains' : (a.op ?? 'is'))} ${vs}`,
+          `${what} holds ${valueSaid(seen.held)}; expected it ${not ? 'not ' : ''}to ${heldWord('contains')} ${vs}`,
           {
             possibleCause:
               'this may be because a comparison reads what the element holds (what is typed in a field, the option chosen in a dropdown); its label is read as a member (its possessive and "label")',
@@ -418,7 +422,6 @@ function failure(
         `${what} is ${valueSaid(is)}${not ? '' : `, not ${vs}${partSaid(is, v)}`}`,
       );
     }
-    case 'value':
     case 'exists':
       break;
     default:

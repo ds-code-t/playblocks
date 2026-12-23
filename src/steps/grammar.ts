@@ -230,9 +230,8 @@ export interface StepAction {
   /** Several options (select "a", "b" from ...). */
   values?: string[];
   /**
-   * What is checked: a state (visible, hidden, enabled, disabled, checked, unchecked, focused,
-   * expanded, collapsed, required, selected, editable, read-only, empty), exists, contains, text,
-   * value, compare (a value), count, none, dialog.
+   * What is checked: a state, by its key; whether it `exists`; what it says (`contains`, or `shows`, that
+   * it is the value); a value (`compare`), or that its references are filled (`resolved`).
    */
   expect?: string;
   /** Negated check (is not, does not contain, does not exist). */

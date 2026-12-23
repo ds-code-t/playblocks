@@ -1,9 +1,8 @@
 // Project configuration: finding it, loading it, and defineConfig.
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { REPORTER_PATH } from '../records/index.ts';
-import { later, PbError } from '../registry/index.ts';
+import { defaultOf, importFile, PbError } from '../registry/index.ts';
 import { freezeSystem } from '../template/index.ts';
 import { defaultConfig, envConfig, RP_REPORTER, RUN_SETUP, RUN_TEARDOWN } from './defaults.ts';
 import { type Layer, mergeLayers, type Plain, type SourcedValue } from './merge.ts';
@@ -137,10 +136,14 @@ interface BuildOptions {
   summaryFile?: string;
 }
 
-/** Final config used by `playblocks test`: merged, with absolute paths. */
-export function buildConfig(project: unknown, opts: BuildOptions): Plain {
-  const { merged } = mergeLayers(layers(rawProject(project)));
-  withRunHooks(merged, rawProject(project));
+/**
+ * Final config used by `playblocks test`: merged, with absolute paths. `loaded` is what loading the
+ * project's config returned.
+ */
+export function buildConfig(loaded: unknown, opts: BuildOptions): Plain {
+  const project = rawProject(defaultOf(loaded));
+  const { merged } = mergeLayers(layers(project));
+  withRunHooks(merged, project);
   fromRoot(merged, opts.rootDir);
   const reporters = reportersOf(merged, opts.rootDir);
   if (opts.summaryFile) reporters.push(['json', { outputFile: opts.summaryFile }]);
@@ -159,10 +162,7 @@ export function buildConfig(project: unknown, opts: BuildOptions): Plain {
 export async function loadProject(file: string | undefined): Promise<Plain> {
   if (!file) return {};
   try {
-    const m = await later(() => import(pathToFileURL(file).href));
-    let cfg = m.default ?? m;
-    if (cfg?.__esModule && 'default' in cfg) cfg = cfg.default;
-    return cfg as Plain;
+    return (await importFile(file)) as Plain;
   } catch (e) {
     throw new PbError('E_CONFIG', `could not load ${file}: ${(e as Error).message.split('\n')[0]}`, {
       possibleCause: 'the file may have an error of its own (npx playwright test --list shows it)',

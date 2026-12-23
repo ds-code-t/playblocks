@@ -3,10 +3,12 @@
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { spawnSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
-import { later, lazyModule } from './lazy.ts';
+import { tempDir } from '../../scripts/testkit.ts';
+import { defaultOf, importFile, later, lazyModule } from './lazy.ts';
 
 test('importing playblocks loads neither linkedom nor yaml', () => {
   const index = pathToFileURL(join(import.meta.dirname, '..', 'index.ts')).href;
@@ -49,4 +51,35 @@ test('what is loaded later is asked for from outside the test that asks, which g
     assert.equal(inTest.getStore(), 'a test');
     assert.deepEqual(yaml.parse('a: 1'), { a: 1 });
   });
+});
+
+test('a file of the project gives its default export, however the project is compiled, else all it exports', async (t) => {
+  const dir = tempDir(t, 'pb-lazy-');
+  const at = (name: string, text: string) => {
+    writeFileSync(join(dir, name), text);
+    return join(dir, name);
+  };
+  const compiled =
+    "Object.defineProperty(exports, '__esModule', { value: true });\nexports.default = { a: 1 };\nexports.b = 2;\n";
+  assert.deepEqual(await importFile(at('module.mjs', 'export default { a: 1 };\nexport const b = 2;\n')), {
+    a: 1,
+  });
+  assert.deepEqual(await importFile(at('compiled.cjs', compiled)), { a: 1 });
+  assert.deepEqual(await importFile(at('script.cjs', 'module.exports = { a: 1 };\n')), { a: 1 });
+  // A key called default in what a file gives is its own.
+  assert.deepEqual(await importFile(at('key.mjs', 'export default { default: 1 };\n')), { default: 1 });
+  const none = await importFile(at('none.mjs', 'export const b = 2;\n'));
+  assert.equal((none as { b: number }).b, 2);
+  // As `require` gives them, and what is no module at all.
+  assert.deepEqual(defaultOf({ __esModule: true, default: { a: 1 } }), { a: 1 });
+  for (const x of [{ a: 1 }, undefined, null, 'text']) assert.equal(defaultOf(x), x);
+});
+
+test('a file of the project written again is run again where its stamp says so', async (t) => {
+  const file = join(tempDir(t, 'pb-lazy-'), 'again.mjs');
+  writeFileSync(file, 'export default 1;\n');
+  assert.equal(await importFile(file, 1), 1);
+  writeFileSync(file, 'export default 2;\n');
+  assert.equal(await importFile(file, 1), 1);
+  assert.equal(await importFile(file, 2), 2);
 });
