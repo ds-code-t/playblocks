@@ -181,9 +181,7 @@ const ANEW: [html: string, Case][] = [
 ];
 
 /** Boxes one after the other, each drawn once a button of the one before was pressed: what is pressed is noted with whose it is. */
-const queue = (
-  boxes: [whose: string, html: string][],
-) => `<div id="t"></div><script>const log = [];
+const queue = (boxes: [whose: string, html: string][]) => `<div id="t"></div><script>const log = [];
 const boxes = ${JSON.stringify(boxes)};
 const draw = () => { t.innerHTML = '<h1>Work</h1>' + (boxes[0]?.[1] ?? ''); };
 t.onclick = (e) => {

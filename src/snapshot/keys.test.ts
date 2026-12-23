@@ -86,6 +86,9 @@ test('what another one may have too tells nothing once the thing is called somet
   const states = (first: string) =>
     table([row(first, 'Order 1'), row('Shut', 'Order 2'), row('Shut', 'Order 3')]);
   assert.equal(found(states('Open'), states('Shut'), 'tr'), true);
+  // Its name with more said beside it is its name still.
+  assert.equal(found(table([ada, bo]), table([row('Ada, approved', 'New'), bo]), 'tr'), true);
+  assert.equal(found(table([row('Order 1', 'New')]), table([row('Order 10', 'New')]), 'tr'), false);
   // A dialog by what it asks, whatever the app's own name for it; any other box by its heading.
   const ask = (what: string, head = 'Confirm', attrs = ' id="ask"') =>
     `<div><div role="dialog"${attrs}><h2>${head}</h2><p>${what}</p><button id="ok">OK</button></div></div>`;

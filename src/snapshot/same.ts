@@ -187,7 +187,7 @@ export interface GroupKey {
 
 /** What a member was called when it was picked: of a dialog's button, what its dialog was. */
 export interface Called {
-  /** `h=hash` for its heading, `way=hash` for the words at a spot of it. */
+  /** `h=` and its heading, `way=` and the words at a spot of it, each word as a hash. */
   says: string[];
   /** It has no name, so any of its words that is there still is enough. */
   any?: true;
@@ -261,6 +261,13 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
     }
     return h.toString(36);
   };
+  // A text word by word, each as a hash.
+  const words = (t: string) =>
+    t
+      .split(' ')
+      .map(hash)
+      .filter((w) => !!w)
+      .join('.');
   // A step down: the tag and its place among its siblings of that tag (the third cell, `td:2`).
   const alike = (p: Element, tag: string) => [...p.children].filter((c) => c.tagName.toLowerCase() === tag);
   const stepOf = (e: Element) => {
@@ -450,13 +457,14 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
    * holds, not its name (`Cart (2)`); a member's label may be its place (`Card 3 of 20`).
    */
   const headOf = (m: Element): string => {
-    const of = (t: string | null) => hash(clip(t).replace(/[([]\s*[\d.,+]+\s*[)\]]/g, ''));
+    const of = (t: string | null) => words(clip(t).replace(/[([]\s*[\d.,+]+\s*[)\]]/g, ''));
     const h = [...m.querySelectorAll(HEADING)].find((e) => !nested(e, m) && of(e.textContent));
     const head = h ? of(h.textContent) : '';
     return isMember(m) ? head : of(labelledBy(m)) || head || of(m.getAttribute('aria-label'));
   };
-  const ownWords = (e: Element) =>
+  const ownText = (e: Element) =>
     clip([...e.childNodes].map((n) => (n.nodeType === 3 ? n.nodeValue : '')).join(' '));
+  const ownWords = (e: Element) => words(ownText(e));
   /** The words of a member in reading order, each with its way and its kind: 0 words, 1 figures alone, 2 a button's. */
   const wordsOf = (m: Element) =>
     remember(m, 'words', rootOf(m), () => {
@@ -464,8 +472,8 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
       let n = 0;
       const go = (e: Element, way: string, button: boolean) => {
         if (n++ >= cfg.spotMax || /^(SCRIPT|STYLE|TEMPLATE)$/.test(up(e))) return;
-        const t = ownWords(e);
-        const says = hash(t);
+        const t = ownText(e);
+        const says = words(t);
         if (says) out.push({ at: `${way}=${says}`, kind: button ? 2 : /\p{L}/u.test(t) ? 0 : 1 });
         for (const c of e.children)
           if (!isMember(c)) go(c, `${way ? `${way}/` : ''}${stepOf(c)}`, button || c.matches(BUTTON));
@@ -475,9 +483,9 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
     });
   /** What a row, list item or card is called: its heading, else its first words, each where no other one has it. */
   const memberCalled = (m: Element, mates: Element[]): Called | undefined => {
-    const words = wordsOf(m);
+    const spots = wordsOf(m);
     const first = (tells: (at: string) => boolean) =>
-      [0, 1, 2].flatMap((k) => words.filter((w) => w.kind === k)).find((w) => tells(w.at))?.at;
+      [0, 1, 2].flatMap((k) => spots.filter((w) => w.kind === k)).find((w) => tells(w.at))?.at;
     if (mates.length > cfg.groupMax) return undefined;
     const head = headOf(m);
     if (head && !mates.some((x) => x !== m && headOf(x) === head)) return { says: [`h=${head}`] };
@@ -487,7 +495,7 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
         const seen = new Map<string, number>();
         for (const x of mates) {
           const e = walk(x, way);
-          const t = e && hash(ownWords(e));
+          const t = e && ownWords(e);
           if (t) seen.set(t, (seen.get(t) ?? 0) + 1);
         }
         return { seen, apart: [...seen.values()].every((c) => c === 1) };
@@ -502,13 +510,13 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
     const head = headOf(box);
     const heads = head ? [`h=${head}`] : [];
     if (!box.matches(DIALOG) && head) return { says: heads };
-    const words = wordsOf(box)
+    const spots = wordsOf(box)
       .filter((w) => w.kind < 2)
       .sort((a, b) => a.kind - b.kind)
       .map((w) => w.at);
-    if (!box.matches(DIALOG)) return words.length ? { says: words, any: true } : undefined;
+    if (!box.matches(DIALOG)) return spots.length ? { says: spots, any: true } : undefined;
     // What it asks stands under its heading, which many share ("Confirm").
-    const asks = words.find((w) => {
+    const asks = spots.find((w) => {
       const e = walk(box, w.slice(0, w.indexOf('=')))!;
       return !e.closest(HEADING);
     });
@@ -614,11 +622,15 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
     isOther(member: Element, called: Called | undefined): boolean {
       if (!called) return false;
       const m = called.dialog ? member.closest(DIALOG) : member;
+      // Its words are all there still; others may have joined them (`Ada` that becomes `Ada, approved`).
       const reads = (at: string) => {
-        if (at.startsWith('h=')) return headOf(m!) === at.slice(2);
         const eq = at.indexOf('=');
-        const e = walk(m!, at.slice(0, eq));
-        return !!e && hash(ownWords(e)) === at.slice(eq + 1);
+        const e = at.startsWith('h=') ? null : walk(m!, at.slice(0, eq));
+        const now = (at.startsWith('h=') ? headOf(m!) : e ? ownWords(e) : '').split('.');
+        return at
+          .slice(eq + 1)
+          .split('.')
+          .every((w) => now.includes(w));
       };
       return !m || !(called.any ? called.says.some(reads) : called.says.every(reads));
     },
