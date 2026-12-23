@@ -17,7 +17,10 @@ test('no and not with actions do nothing, marked for the report', () => {
 
 test('one quantified slot per step', () => {
   assert.throws(() => parseSentence('drag every Card to every Region'), /quantifier in two slots/);
+  assert.throws(() => parseSentence('drag 2 Cards to every Region'), /quantifier in two slots/);
+  assert.throws(() => parseSentence('drag 2 Cards to 2 Regions'), /quantifier in two slots/);
   parseSentence('drag every Card to the "Archive" Region');
+  parseSentence('drag 2 Cards to 1 Region');
 });
 
 test('hints: it under a subjectless header', async () => {

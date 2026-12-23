@@ -453,5 +453,5 @@ export function besides(env: WordsEnv, types: Types) {
 
   /** The words a field shows while it is empty. */
   const hint = (c: Element) => !!(c.getAttribute(ATTR.words) ?? c.getAttribute('placeholder') ?? '').trim();
-  return { beside, columnTitle, fieldsUnder, standIn };
+  return { bare, beside, columnTitle, fieldsUnder, standIn };
 }

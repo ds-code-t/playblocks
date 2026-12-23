@@ -35,6 +35,8 @@ export interface InPageReply {
   partly: number[];
   /** The letters a placeholder has of its own, by its field. */
   letters: [number, string][];
+  /** How each placeholder is drawn, by its field: its visibility, its opacity and its colour. */
+  prompts: [number, Record<string, string>][];
   /** Those the first line of a block has of its own. */
   lines: [number, string][];
   focused?: Focused;
@@ -104,6 +106,7 @@ export function readInPage(opts: InPageOptions): string {
   const invalid: number[] = [];
   const partly: number[] = [];
   const letters: [number, string][] = [];
+  const prompts: InPageReply['prompts'] = [];
   const canvases: [string, CanvasNotes][] = [];
   const framed: InPageReply['framed'] = [];
   const roots: ShadowRoot[] = [];
@@ -343,8 +346,14 @@ export function readInPage(opts: InPageOptions): string {
     if (matches(el, ':modal') || matches(el, ':popover-open') || matches(el, ':fullscreen')) topLayer.push(i);
     if (matches(el, ':user-invalid')) invalid.push(i);
     if (el.getAttribute('placeholder')) {
-      const own = getComputedStyle(el, '::placeholder').textTransform;
+      const css = getComputedStyle(el, '::placeholder');
+      const own = css.textTransform;
       if (own && own !== getComputedStyle(el).textTransform) letters.push([i, own]);
+      const says = ['visibility', 'opacity', '-webkit-text-fill-color'].map((p) => [
+        p,
+        css.getPropertyValue(p),
+      ]);
+      prompts.push([i, Object.fromEntries(says)]);
     }
 
     // Laid out: it has a box, and is in no part the browser leaves out (a closed <details>, an
@@ -479,6 +488,7 @@ export function readInPage(opts: InPageOptions): string {
     invalid,
     partly,
     letters,
+    prompts,
     lines,
     ...(focused !== undefined ? { focused } : {}),
     sheets,

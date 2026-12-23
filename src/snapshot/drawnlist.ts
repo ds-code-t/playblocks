@@ -132,16 +132,32 @@ const isChosen = (p: Part, control: Element): boolean =>
 const asks = (p: Part, control: Element): boolean =>
   [...callings(p, control)].some((c) => PROMPT.test(c) && (!CHOSEN.test(c) || FAINT.test(c)));
 
-/** What a drop-down with no text box says; undefined where the words in it are all chosen. */
+/** Whether parts are several things chosen, a chip each: each stands alone in a box made as those beside it are. */
+function inChips(parts: Part[]): boolean {
+  const [first, ...rest] = parts;
+  let round = rest.length ? first!.at.el.parentElement : null;
+  while (round && !round.contains(rest[0]!.at.el)) round = round.parentElement;
+  const chips = [...(round?.children ?? [])].filter((c) => parts.some((p) => c.contains(p.at.el)));
+  const made = chips[0]?.getAttribute('class');
+  return (
+    !!made &&
+    chips.length === parts.length &&
+    chips.every((c) => c.tagName === chips[0]!.tagName && c.getAttribute('class') === made)
+  );
+}
+
+/** What a drop-down with no text box says; undefined where the words in it are all of one thing chosen. */
 function saidIn(tree: Tree, n: SNode): DrawnList | undefined {
   if (!shown(n) || n.value !== undefined || n.tag === 'select' || n.tag.startsWith('pb-')) return undefined;
   const lists = [...n.el.querySelectorAll('[role="listbox"]')];
   const parts = partsIn(tree, n.el).filter((p) => !lists.some((l) => l.contains(p.at.el)));
   const prompts = parts.filter((p) => asks(p, n.el));
-  if (!lists.length && !prompts.length) return undefined;
-  const words = (some: Part[]) => some.map((p) => p.words).join(' ');
+  const chosen = parts.filter((p) => !prompts.includes(p));
+  const several = inChips(chosen);
+  if (!lists.length && !prompts.length && !several) return undefined;
+  const words = (some: Part[]) => some.map((p) => p.words).join(several ? ', ' : ' ');
   return {
-    chosen: words(parts.filter((p) => !prompts.includes(p))),
+    chosen: words(chosen),
     ...(prompts.length ? { prompt: words(prompts) } : {}),
     drawn: n,
     box: n.box,

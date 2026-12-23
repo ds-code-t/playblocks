@@ -18,6 +18,12 @@ const NONE = {
   'next to none': 'color: rgba(0, 0, 0, 0.03)',
   'written another way': 'color: oklch(0.5 0.1 200 / 0)',
   faded: 'opacity: 0.03',
+  'a line in no colour': 'color: transparent; -webkit-text-stroke: 1px transparent',
+  'a shadow thrown off the page': 'color: transparent; text-shadow: -9999px 0 #000',
+  'a clear gradient':
+    'background: linear-gradient(transparent, rgba(0, 0, 0, 0.02)); background-clip: text; color: transparent',
+  'a gradient not rolled out':
+    'background: linear-gradient(navy, teal) 0 0 / 0 100% no-repeat; background-clip: text; color: transparent',
 };
 const SEEN = {
   plain: '',
@@ -27,6 +33,8 @@ const SEEN = {
   'their line': 'color: transparent; -webkit-text-stroke: 1px #000',
   'their shadow': 'color: transparent; text-shadow: 0 0 2px #000',
   weak: 'color: rgba(0, 0, 0, 0.3)',
+  'white with a dark line': 'color: #fff; -webkit-text-stroke: 1px #000',
+  'white with a dark shadow': 'color: #fff; text-shadow: 0 0 2px #000',
 };
 const pageOf = (css: string) => `<!doctype html><script>const log = [];</script>
 <p style="${css}">Clear words</p><h2><span style="${css}">Cart</span></h2>

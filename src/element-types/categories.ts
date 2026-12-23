@@ -6,7 +6,8 @@
 // - what it is: roles, a CSS selector, a query, or variants (below), whose matches join in page order;
 // - its names: its own, aliases, a declared plural (nothing guessed from a typed word);
 // - its routes: how quoted words reach it, words first (on it, linked, shared box, flat run, column
-//   band, row label, first cell, value beside, linked name, attributes, glyph, icon name, picture);
+//   band, row label, first cell, value beside, linked name, heading before, attributes, glyph, icon
+//   name, picture);
 // - a routing slot per comparison word (the words in front, contains, starts with, ends with,
 //   matches): a query with $words in it; an empty slot uses the built-in meaning;
 // - its settings: state looks, the hidden-name rule, the mouse path, where it looks.
@@ -52,6 +53,8 @@ export const ROUTES = [
   'first cell',
   'value beside',
   'linked name',
+  // A container called by the heading in front of it, which stands outside it.
+  'heading before',
   'attributes',
   'glyph',
   'icon name',

@@ -7,12 +7,15 @@ import {
   heldRead,
   holdRead,
   pageWords,
+  query,
   type SNode,
   Snapshot,
   type SnapshotFile,
   wordsRead,
 } from './index.ts';
 import { wordsIn } from './query.ts';
+// A description in words is read by the project's grammar, which the steps module hands in.
+import '../steps/index.ts';
 
 const taken = (body: string, kind: 'browser' | 'desktop' = 'browser') =>
   new Snapshot({
@@ -146,4 +149,41 @@ test('the words of one element are those that are seen, and without a part of it
   assert.equal(wordsRead(snap, one('label').el), 'Phone at work');
   assert.equal(wordsRead(snap, one('label').el, 'b'), 'Phone');
   assert.equal(calledWithout(snap, one('button')), 'Delete');
+});
+
+test('a placeholder that no person sees calls nothing and is no word of the page', () => {
+  const snap = taken(`<input id="a" ${box(0)} placeholder="Unseen" data-pb-words="" data-pb-shown="">
+    <input id="b" ${box(40)} placeholder="Seen" data-pb-shown="Seen">
+    <input id="c" ${box(80)} placeholder="Past" data-pb-words="">
+    <label for="d" ${box(120)}>Kept</label><input id="d" ${box(120)} placeholder="Kept" data-pb-words="" data-pb-shown="Kept">`);
+  const found = (name: string) =>
+    query(snap, `the "${name}" Textbox`, { mode: 'human' }).map((m) => snap.node(m.ref).el.id);
+  assert.deepEqual(found('Unseen'), []);
+  assert.deepEqual(found('Seen'), ['b']);
+  assert.deepEqual(found('Past'), [], 'a page of the past notes no words shown');
+  assert.deepEqual(found('Kept'), ['d'], 'its label says the same');
+  assert.equal(pageWords(snap).text, 'Seen Kept');
+});
+
+test('a button with nothing on it but words for a screen reader is an Icon Button', () => {
+  const snap =
+    taken(`<button id="a" ${box(0)} data-pb-shown=""><svg></svg><i data-pb-clipped="1" ${box(0, 1, 1)}>Open menu</i></button>
+    <button id="b" ${box(40)} data-pb-shown="Save order 5">Save<i data-pb-clipped="1" ${box(40, 1, 1)}> order 5</i></button>`);
+  const found = (q: string) => query(snap, q, { mode: 'human' }).map((m) => snap.node(m.ref).el.id);
+  assert.deepEqual(found('the "Open menu" Icon Button'), ['a']);
+  assert.deepEqual(found('the "Open menu" Button'), []);
+  assert.deepEqual(found('the "Save order 5" Button'), ['b']);
+  assert.deepEqual(found('the "Save order 5" Icon Button'), []);
+});
+
+test('a control is called by what a person reads on it, less what is said to a screen reader in between', () => {
+  const away = `data-pb-clipped="1" ${box(0, 1, 1)}`;
+  const snap =
+    taken(`<button id="a" ${box(0)} data-pb-shown="Mail 4 unread messages">Mail <b ${box(0)}>4 <i ${away}>unread messages</i></b></button>
+    <label for="b" ${box(40)}>I agree to the <a href="#" ${box(40)}>terms<i ${away}> of use</i></a></label>
+    <input type="checkbox" id="b" ${box(40)} data-pb-shown="I agree to the terms of use">`);
+  const found = (q: string) => query(snap, q, { mode: 'human' }).map((m) => snap.node(m.ref).el.id);
+  assert.deepEqual(found('the "Mail 4" Button'), ['a']);
+  assert.deepEqual(found('the "Mail 5" Button'), []);
+  assert.deepEqual(found('the "I agree to the terms" Checkbox'), ['b']);
 });

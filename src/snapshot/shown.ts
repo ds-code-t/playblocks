@@ -6,7 +6,9 @@
 // step may write them, which a Text is called by.
 import { drawn } from '../element-types/index.ts';
 import { keptShort } from '../registry/index.ts';
-import type { SNode } from './model.ts';
+import { calledBy } from './besides.ts';
+import { IdBook } from './ids.ts';
+import { ATTR, type SNode } from './model.ts';
 import { contentText, INTERACTIVE, norm, shut, SPACED } from './roles.ts';
 import type { Snapshot } from './snapshot.ts';
 import { styleWords, wordsUnseen } from './stylewords.ts';
@@ -30,7 +32,7 @@ export function fieldWords(n: SNode): string | undefined {
   if (/^(submit|button|reset)$/.test(type)) return n.name;
   // What is typed into a password box is dots.
   if (n.value) return type === 'password' ? '' : n.value;
-  return n.el.getAttribute('data-pb-words') || n.el.getAttribute('placeholder') || '';
+  return n.el.getAttribute(ATTR.words) ?? n.el.getAttribute('placeholder') ?? '';
 }
 
 /**
@@ -143,6 +145,9 @@ const joined = (pieces: Piece[]): string =>
 export const wordsRead = (snap: Snapshot, el: Element, without?: string): string =>
   norm(joined(piecesOf(snap, el, without).filter((p) => !p.drawn)));
 
+/** What stands in a label and is none of its words: the control it is wrapped round, or beside. */
+export const IN_LABEL = 'input, select, textarea, button, [role=combobox], [role=listbox]';
+
 /**
  * What an element is called, less what stands in its name where nobody sees it: a name made of the words in
  * it (`Delete`, and `order 5` for a screen reader) is those a person reads there. One nobody reads is its name.
@@ -150,19 +155,22 @@ export const wordsRead = (snap: Snapshot, el: Element, without?: string): string
 export const calledWithout = (snap: Snapshot, n: SNode): string =>
   (n.name && keptShort(contentText(n.el), 200) === n.name && wordsRead(snap, n.el)) || n.name;
 
-const READ = new WeakMap<Snapshot, Map<Element, string[]>>();
+/** What `readings` gave, of an element and of what it is asked without. */
+const READ = new WeakMap<Snapshot, Map<string | undefined, Map<Element, string[]>>>();
 
 /**
  * What a person reads in an element, less what stands in parts no one can see (`piecesOf`), each way a step may
  * write it: its pieces apart, or those that touch as one word (`Sek<b>ret</b>`); with the words its styles draw
  * in it and without them (`City *` and `City`); and what its own style draws, alone (`3 new`).
  */
-export function readings(snap: Snapshot, el: Element): string[] {
-  const known = READ.get(snap) ?? new Map<Element, string[]>();
-  READ.set(snap, known);
+export function readings(snap: Snapshot, el: Element, without?: string): string[] {
+  const all = READ.get(snap) ?? new Map<string | undefined, Map<Element, string[]>>();
+  READ.set(snap, all);
+  const known = all.get(without) ?? new Map<Element, string[]>();
+  all.set(without, known);
   let read = known.get(el);
   if (read) return read;
-  const pieces = piecesOf(snap, el);
+  const pieces = piecesOf(snap, el, without);
   const own = pieces.filter((p) => !p.drawn);
   const ways = own.length < pieces.length ? [own, pieces] : [own];
   const { before, after } =
@@ -171,4 +179,33 @@ export function readings(snap: Snapshot, el: Element): string[] {
   read = [...new Set(said.map(norm))].filter((f, i) => f || !i);
   known.set(el, read);
   return read;
+}
+
+/** A label without the star of a field that is needed, on either side of its words, and without its colon. */
+const starless = (words: string): string => calledBy(words).replace(/^[\s*]+/, '');
+
+/** The ids of a page, each found in one walk of it. */
+const IDS = new WeakMap<Snapshot, IdBook>();
+
+/**
+ * Each way a step may write what a person reads as a control's label (`Email *`, whoever draws the star: the page,
+ * apart from the words or not, or a style): its label, or all the texts the page names it by, one after the other
+ * (`Bread Qty`) and each alone. Of words that only stand near it, those that call it, with their star.
+ */
+export function labelReadings(snap: Snapshot, n: SNode): string[] {
+  const label = n.label && n.label.ref !== n.ref ? snap.byRef.get(n.label.ref)?.el : undefined;
+  const ids = (n.el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
+  if (!label && !ids.length) return [];
+  const book = IDS.get(snap) ?? new IdBook(snap.doc);
+  IDS.set(snap, book);
+  const naming = ids.map((id) => book.byId(n.el, id)).filter((l): l is Element => !!l && !n.el.contains(l));
+  const ways = (naming.length ? naming : label ? [label] : []).map((l) => readings(snap, l, IN_LABEL));
+  if (n.label?.near) return ways.flat().filter((f) => starless(f) === starless(n.label!.text));
+  return [
+    ways
+      .map(([words]) => words)
+      .filter(Boolean)
+      .join(' '),
+    ...ways.flat(),
+  ];
 }

@@ -11,8 +11,10 @@ import type { Category, Route } from './categories.ts';
 const CONTROL: Route[] = ['on it', 'linked', 'shared box', 'flat run'];
 /** Named by its own words only. */
 const OWN: Route[] = ['on it'];
-/** Containers: named from elsewhere (a tab, a heading just before or at the top, aria links). */
-const LINKED_NAME: Route[] = ['linked name'];
+/** A container that the page names: by a tab, a heading at its top, aria links. */
+const NAMED: Route[] = ['linked name'];
+/** Containers: named so, or by the heading just before them. */
+const LINKED_NAME: Route[] = [...NAMED, 'heading before'];
 /** Buttons a person names by their look: glyph, icon name, attributes, then the picture. */
 const LOOK: Route[] = ['glyph', 'icon name', 'attributes', 'picture'];
 
@@ -494,7 +496,8 @@ export const CATALOG: Record<string, Category> = {
     about: 'A landmark of the page: the main part, the banner, the navigation, the footer.',
     example: 'ensure the "Main" Region contains "Welcome"',
     roles: ['region', 'main', 'navigation', 'banner', 'contentinfo', 'complementary', 'form', 'search'],
-    routes: LINKED_NAME,
+    // A landmark has a name of its own: the heading in front of it is the page's, or a Section's.
+    routes: NAMED,
   },
   'expandable section': {
     innermost: true,
@@ -601,7 +604,7 @@ export const CATALOG: Record<string, Category> = {
     roles: [],
     css: 'iframe, frame',
     aliases: ['iframe'],
-    routes: ['linked name', 'attributes'],
+    routes: [...LINKED_NAME, 'attributes'],
     // A person sees no name on a frame: it is named by what its tab or its attributes say, in every mode.
     hiddenNames: true,
   },
@@ -705,7 +708,7 @@ export const CATALOG: Record<string, Category> = {
     example: 'hover over the "Info" Icon, then ensure the Tooltip contains "VAT included"',
     roles: ['tooltip'],
     where: 'anywhere',
-    routes: ['on it', 'linked name'],
+    routes: ['on it', ...LINKED_NAME],
   },
   badge: {
     innermost: true,
@@ -1034,7 +1037,7 @@ export const CATALOG: Record<string, Category> = {
     example: 'click the Custom Date-Picker',
     roles: [],
     css: '$tag',
-    routes: ['on it', 'linked', 'linked name'],
+    routes: ['on it', 'linked', ...LINKED_NAME],
   },
   // Close Button's clues are the drawn glyph, the word, an icon library's class and a whole `x`
   // class token on a real button; the close action looks for it.

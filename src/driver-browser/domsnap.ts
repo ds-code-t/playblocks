@@ -21,7 +21,7 @@ import {
   clipsAll,
   isSecretField,
   secretFields,
-  inInk,
+  inksOf,
   strengthOf,
   styledLetters,
   type WordsStyle,
@@ -60,10 +60,12 @@ export const STYLES = [
   // The colour words are filled with: `color`, where the style gives no other.
   '-webkit-text-fill-color',
   '-webkit-text-stroke-width',
+  '-webkit-text-stroke-color',
   'text-shadow',
   'background-color',
   'background-image',
   'background-clip',
+  'background-size',
   'mix-blend-mode',
   'font-size',
   'clip',
@@ -155,6 +157,8 @@ interface FieldsTold {
   letters?: Map<number, string>;
   /** Those the first line of a block has of its own (`::first-line`). */
   lines?: Map<number, string>;
+  /** The fields whose placeholder no person sees: faded out or in no colour, where a style says so of it alone. */
+  unprompted?: Set<number>;
 }
 
 /** What a page drew on a canvas (src/steps/canvastext.ts keeps the notes), and the canvas's own size. */
@@ -657,18 +661,44 @@ function fieldPlaces(reply: DsReply, closedRoots: boolean): { documents: number[
   return { documents, hosts: [...hosts] };
 }
 
+/** Each frame's document and each shadow root that holds a field, for DevTools to look in beside the top document. */
+export async function fieldRoots(
+  cdp: CDPSession,
+  reply: DsReply | Promise<DsReply>,
+  closedRoots: boolean,
+  root: Promise<number | undefined>,
+): Promise<number[]> {
+  const { documents, hosts } = fieldPlaces(await reply, closedRoots);
+  if (!(documents.length || hosts.length) || (await root) === undefined) return [];
+  const roots = await Promise.all(
+    hosts.map(async (backendNodeId) => {
+      const { node } = (await cdp.send('DOM.describeNode', { backendNodeId })) as {
+        node: { shadowRoots?: { backendNodeId: number; shadowRootType?: string }[] };
+      };
+      return (node.shadowRoots ?? [])
+        .filter((r) => r.shadowRootType !== 'user-agent')
+        .map((r) => r.backendNodeId);
+    }),
+  );
+  const { nodeIds } = (await cdp.send('DOM.pushNodesByBackendIdsToFrontend', {
+    backendNodeIds: [...documents, ...roots.flat()],
+  })) as { nodeIds: number[] };
+  return nodeIds.filter(Boolean);
+}
+
 /**
  * What the reply does not say of the page's fields: which a person left invalid, which boxes the
  * page ticks partly, and what stands on a button with no value. The browser matches the selectors,
  * from outside, with no script in the page: in the top document while the reply is on its way, then
- * in each frame's document and each shadow root that holds a field; a button is asked what it draws.
- * Best effort: a failure leaves a field untold.
+ * in each frame's document and each shadow root that holds a field (`others`); a button is asked what
+ * it draws. Best effort: a failure leaves a field untold.
  */
 export async function fieldsTold(
   cdp: CDPSession,
   reply: DsReply | Promise<DsReply>,
   closedRoots: boolean,
   root: Promise<number | undefined>,
+  others = fieldRoots(cdp, reply, closedRoots, root),
 ): Promise<FieldsTold> {
   const told: FieldsTold = { invalid: new Set(), partly: new Set(), words: new Map() };
   const match = async (nodeId: number, selector: string) =>
@@ -679,30 +709,13 @@ export async function fieldsTold(
     for (const id of i) told.invalid.add(id);
     for (const id of p) told.partly.add(id);
   };
-  const others = async () => {
-    const { documents, hosts } = fieldPlaces(await reply, closedRoots);
-    const roots = await Promise.all(
-      hosts.map(async (backendNodeId) => {
-        const { node } = (await cdp.send('DOM.describeNode', { backendNodeId })) as {
-          node: { shadowRoots?: { backendNodeId: number; shadowRootType?: string }[] };
-        };
-        return (node.shadowRoots ?? [])
-          .filter((r) => r.shadowRootType !== 'user-agent')
-          .map((r) => r.backendNodeId);
+  // One question for both in each: most hold neither.
+  const elsewhere = async () =>
+    Promise.all(
+      (await others).map(async (id) => {
+        if ((await match(id, `${INVALID}, ${PARTLY}`)).length) await tell(id);
       }),
     );
-    const backendNodeIds = [...documents, ...roots.flat()];
-    if (!backendNodeIds.length) return;
-    const { nodeIds } = (await cdp.send('DOM.pushNodesByBackendIdsToFrontend', { backendNodeIds })) as {
-      nodeIds: number[];
-    };
-    // One question for both in each: most hold neither.
-    await Promise.all(
-      nodeIds.map(async (id) => {
-        if (id && (await match(id, `${INVALID}, ${PARTLY}`)).length) await tell(id);
-      }),
-    );
-  };
   interface Drawn {
     nodeType: number;
     nodeValue: string;
@@ -721,7 +734,7 @@ export async function fieldsTold(
   };
   const top = await root;
   if (top === undefined) return told;
-  await Promise.all([tell(top), others(), words()].map((p) => p.catch(() => undefined)));
+  await Promise.all([tell(top), elsewhere(), words()].map((p) => p.catch(() => undefined)));
   return told;
 }
 
@@ -892,35 +905,219 @@ export async function styleSheetsOf(cdp: CDPSession): Promise<SheetText[]> {
   return out;
 }
 
-/** What of an element a style may draw in letters of its own, and how a sheet's selector says it. */
-const PSEUDO = {
-  placeholder: /::?(?:-webkit-input-|-moz-|-ms-input-)?placeholder\b/i,
-  'first-line': /::?first-line\b/i,
+/** The pieces of an element that a style draws in a way of their own, and how a sheet's selector says them. */
+const PIECES = {
+  placeholder: /::?(?:-webkit-input-|-moz-|-ms-input-)?placeholder(?![\w-])/i,
+  'first-line': /::?first-line(?![\w-])/i,
 };
+type Piece = keyof typeof PIECES;
+
+/** The fields and the blocks a rule's selector is of, matched by the browser: in the top document, then in the `others`. */
+async function matchedBy(
+  cdp: CDPSession,
+  root: Promise<number | undefined>,
+  others: Promise<number[]>,
+  on: string,
+  of: Piece,
+): Promise<number[]> {
+  const top = await root.catch(() => undefined);
+  if (top === undefined) return [];
+  // A placeholder is asked of the fields that have one: `::placeholder` alone is on every element.
+  const selector = of === 'placeholder' ? `:is(${on})[placeholder]` : on;
+  const roots = [top, ...(await others.catch(() => []))];
+  const found = await Promise.all(
+    roots.map((nodeId) =>
+      cdp
+        .send('DOM.querySelectorAll', { nodeId, selector })
+        .then((r) => (r as { nodeIds: number[] }).nodeIds)
+        .catch(() => []),
+    ),
+  );
+  return found.flat();
+}
 
 /**
  * The letters a sheet gives the placeholders alone (`.find::placeholder { text-transform: uppercase }`),
  * or the first lines alone, by the backend id of the element: the reply tells an element's style, not
- * these. The browser matches the selectors, in the top document, and only where a sheet has such a rule.
+ * these. Asked only where a sheet has such a rule.
  */
 export async function lettersApart(
   cdp: CDPSession,
   root: Promise<number | undefined>,
+  others: Promise<number[]>,
   sheets: SheetText[],
-  of: keyof typeof PSEUDO,
+  of: Piece,
 ): Promise<Map<number, string> | undefined> {
   const rules = sheets.flatMap((s) => letterRulesIn(s.text, of));
-  const nodeId = rules.length ? await root.catch(() => undefined) : undefined;
-  if (nodeId === undefined) return undefined;
+  if (!rules.length) return undefined;
   const out = new Map<number, string>();
   // In the sheets' order: a later rule has the last word.
-  for (const { on, letters } of rules) {
-    const { nodeIds } = (await cdp
-      .send('DOM.querySelectorAll', { nodeId, selector: on })
-      .catch(() => ({ nodeIds: [] }))) as { nodeIds: number[] };
-    for (const id of await backendsOf(cdp, nodeIds)) out.set(id, letters);
+  for (const { on, letters } of rules)
+    for (const id of await backendsOf(cdp, await matchedBy(cdp, root, others, on, of))) out.set(id, letters);
+  return out;
+}
+
+/**
+ * The fields whose placeholder no person sees: one a style fades out, or gives no colour, while the label lies in
+ * its place or the field loads. Where a sheet has such a rule, the browser is asked how it draws the placeholder of
+ * the fields the rule is for, since another may have the last word.
+ */
+export async function unpromptedFields(
+  cdp: CDPSession,
+  root: Promise<number | undefined>,
+  others: Promise<number[]>,
+  sheets: SheetText[],
+): Promise<Set<number> | undefined> {
+  const rules = sheets.flatMap((s) => promptRulesIn(s.text));
+  if (!rules.some((r) => r.fades)) return undefined;
+  // Fields that the very same rules are for are drawn alike: one of them is asked.
+  const ruled = new Map<number, number[]>();
+  const found = await Promise.all(rules.map(({ on }) => matchedBy(cdp, root, others, on, 'placeholder')));
+  for (const [k, ids] of found.entries()) for (const id of ids) ruled.set(id, [...(ruled.get(id) ?? []), k]);
+  const alike = new Map<string, number[]>();
+  for (const [id, by] of ruled) {
+    if (!by.some((k) => rules[k]!.fades)) continue;
+    const group = alike.get(by.join());
+    if (group) group.push(id);
+    else alike.set(by.join(), [id]);
+  }
+  const out = new Set<number>();
+  if (!alike.size) return out;
+  interface Told {
+    backendNodeId: number;
+    attributes?: string[];
+    children?: Told[];
+    shadowRoots?: Told[];
+  }
+  /** Whether it is the browser's own element that draws the placeholder. */
+  const draws = ({ attributes: a = [] }: Told) =>
+    a.some((x, i) => i % 2 === 0 && x === 'pseudo' && /^(?:-webkit-input-)?placeholder$/.test(a[i + 1]!));
+  const all = (n: Told): Told[] => [n, ...[...(n.shadowRoots ?? []), ...(n.children ?? [])].flatMap(all)];
+  // DevTools tells the style of an element of the browser's own too, while its style domain is on.
+  const on = cdp.send('CSS.enable');
+  const seen = async (nodeId: number): Promise<boolean> => {
+    const { node } = (await cdp.send('DOM.describeNode', { nodeId, depth: -1, pierce: true })) as {
+      node: Told;
+    };
+    const prompt = all(node).find(draws);
+    if (!prompt) return true;
+    const pushed = await cdp.send('DOM.pushNodesByBackendIdsToFrontend', {
+      backendNodeIds: [prompt.backendNodeId],
+    });
+    await on;
+    const { computedStyle } = await cdp.send('CSS.getComputedStyleForNode', { nodeId: pushed.nodeIds[0]! });
+    return promptSeen(Object.fromEntries(computedStyle.map(({ name, value }) => [name, value])));
+  };
+  await Promise.all(
+    [...alike.values()].map(async (ids) => {
+      if (await seen(ids[0]!).catch(() => true)) return;
+      for (const id of await backendsOf(cdp, ids)) out.add(id);
+    }),
+  );
+  void cdp.send('CSS.disable').catch(() => {});
+  return out;
+}
+
+/** Whether a person sees a placeholder drawn so. */
+export const promptSeen = (style: Record<string, string>): boolean =>
+  style.visibility === 'visible' &&
+  Number(style.opacity) >= THRESHOLDS.opacity &&
+  strengthOf(style['-webkit-text-fill-color'] ?? '') >= THRESHOLDS.opacity;
+
+/** A selector's parts, by its commas; one in parentheses (`:is(a, b)`) parts nothing. */
+function partsOfSelector(selector: string): string[] {
+  const out = [''];
+  let deep = 0;
+  for (const c of selector) {
+    deep += c === '(' ? 1 : c === ')' ? -1 : 0;
+    if (c === ',' && !deep) out.push('');
+    else out[out.length - 1] += c;
   }
   return out;
+}
+
+/**
+ * Each rule of a style sheet for a piece of an element: what it is on, and what it says. Only the text round the
+ * piece's name is read, so a long sheet costs no more than a look for the name. A rule written in another
+ * (`.a { &::placeholder { … } }`) is on what that one is for.
+ */
+function* pieceRules(sheet: string, of: Piece): Generator<{ on: string; says: string }> {
+  if (!sheet.includes(of)) return;
+  const css = sheet.replace(/\/\*[\s\S]*?\*\//g, '');
+  /** Where the text in front of a place begins: behind the last mark that ends a rule or a line of one. */
+  const begins = (at: number) =>
+    Math.max(...['{', '}', ';'].map((mark) => (at ? css.lastIndexOf(mark, at - 1) : -1))) + 1;
+  /** What the rule around a place is for, the at-rules it stands in left out. */
+  const around = (from: number): string | undefined => {
+    let deep = 0;
+    for (let i = from - 1; i >= 0; i--) {
+      if (css[i] === '}') deep++;
+      if (css[i] !== '{' || deep-- > 0) continue;
+      deep = 0;
+      const start = begins(i);
+      const selector = css.slice(start, i).trim();
+      if (!selector.startsWith('@')) return whole(selector, start);
+    }
+    return undefined;
+  };
+  const whole = (selector: string, start: number): string | undefined => {
+    if (!selector.includes('&')) return selector;
+    const outer = around(start);
+    return outer && selector.replaceAll('&', `:is(${outer})`);
+  };
+  let read = -1;
+  for (let at = css.indexOf(of); at >= 0; at = css.indexOf(of, at + of.length)) {
+    const open = css.indexOf('{', at);
+    const end = css.indexOf('}', open);
+    if (open < 0 || end < 0) return;
+    // Named twice in one selector, or in what a rule says.
+    if (open === read || /[;}]/.test(css.slice(at, open))) continue;
+    read = open;
+    const start = begins(at);
+    const selector = whole(css.slice(start, open).trim(), start);
+    for (const part of partsOfSelector(selector ?? '')) {
+      const piece = part.search(PIECES[of]);
+      if (piece < 0) continue;
+      // With nothing right in front of it, it is a piece of any element there (`.a ::placeholder`).
+      const front = part.slice(0, piece).trimStart();
+      const rest = part.slice(piece).replace(PIECES[of], '').trim();
+      yield {
+        on: `${front}${/(?:^|[\s>+~])$/.test(front) ? '*' : ''}${rest}`,
+        says: css.slice(open + 1, end),
+      };
+    }
+  }
+}
+
+/** What a rule says of a property, the last time it does. */
+const saidOf = (says: string, property: string): string | undefined =>
+  [...says.matchAll(new RegExp(`(?:^|[;{])\\s*${property}\\s*:\\s*([^;!}]+)`, 'gi'))]
+    .map((m) => m[1]!.trim())
+    .at(-1);
+
+/** The rules of a style sheet that give a placeholder, or a first line, letters of its own. */
+export function letterRulesIn(css: string, of: Piece): { on: string; letters: string }[] {
+  return [...pieceRules(css, of)].flatMap(({ on, says }) => {
+    const letters = saidOf(says, 'text-transform');
+    return letters ? [{ on, letters }] : [];
+  });
+}
+
+/** The rules of a style sheet for how a placeholder shows, and whether one may leave nothing of it to see. */
+export function promptRulesIn(css: string): { on: string; fades: boolean }[] {
+  const none =
+    /^(?:transparent|#[\da-f]{3}0|#[\da-f]{6}0[\da-c]|.*[,/]\s*(?:0|0?\.0\d*|[0-4](?:\.\d+)?%)\s*\))$/i;
+  return [...pieceRules(css, 'placeholder')].flatMap(({ on, says }) => {
+    const [opacity, visibility, ...colours] = [
+      'opacity',
+      'visibility',
+      'color',
+      '-webkit-text-fill-color',
+    ].map((property) => saidOf(says, property));
+    if (![opacity, visibility, ...colours].some(Boolean)) return [];
+    const faded = !!opacity && strengthOf(`rgb(0 0 0 / ${opacity})`) < THRESHOLDS.opacity;
+    return [{ on, fades: faded || visibility === 'hidden' || colours.some((c) => !!c && none.test(c)) }];
+  });
 }
 
 /**
@@ -928,20 +1125,6 @@ export async function lettersApart(
  * so a long address with braces in it (a picture written into the sheet) is read once.
  */
 const RULE = /(?<=^|[{}])([^{}]+)\{([^{}]*)\}/g;
-
-/** The rules of a style sheet that give a placeholder, or a first line, letters of its own. */
-export function letterRulesIn(css: string, of: keyof typeof PSEUDO): { on: string; letters: string }[] {
-  if (!css.includes(of) || !/text-transform/.test(css)) return [];
-  const pseudo = PSEUDO[of];
-  return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(RULE)].flatMap(([, sel, body]) => {
-    const letters = /(?:^|;)\s*text-transform\s*:\s*([\w-]+)/i.exec(body!)?.[1];
-    if (!letters) return [];
-    return sel!
-      .split(',')
-      .filter((part) => pseudo.test(part))
-      .map((part) => ({ on: part.replace(pseudo, '').trim() || '*', letters }));
-  });
-}
 
 /** A rule that shows something while the mouse is over `host`: what it matches then. */
 interface HoverRule {
@@ -1189,23 +1372,19 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const inked = (n: Nd): boolean => (n.inked ??= drawsWords(n));
   const drawsWords = (n: Nd): boolean =>
     // A drawing's words take their colour as its shapes do.
-    SVG_WORDS.test(ofEl(n)?.name ?? '') || inInk(stylesRound(n), THRESHOLDS.opacity, strengthOf);
+    SVG_WORDS.test(ofEl(n)?.name ?? '') || inks(n).length > 0;
+  /** The colours the words of an element are drawn in, less those no person sees. */
+  const inks = (n: Nd): string[] => inksOf(stylesRound(n), THRESHOLDS.opacity, strengthOf);
   /** What words are drawn with, by the style nearest to them, then by those round it. */
   function* stylesRound(n: Nd): Generator<WordsStyle> {
-    for (let e: Nd | undefined = n.pseudo ? n : ofEl(n); e; e = ofEl(e.parent))
-      if (e.style)
-        yield {
-          fill: e.style['-webkit-text-fill-color'],
-          line: e.style['-webkit-text-stroke-width'],
-          shadow: e.style['text-shadow'],
-          clip: e.style['background-clip'],
-          ground: e.style['background-color'],
-          picture: e.style['background-image'],
-        };
+    for (let e: Nd | undefined = n.pseudo ? n : ofEl(n); e; e = ofEl(e.parent)) if (e.style) yield e.style;
   }
+  /** Whether a box's ground is cut to the shape of its words: it is their colour, and none behind them. */
+  const isTheirs = (st: Nd['style']): boolean => /\btext$/.test(st?.['background-clip'] ?? '');
   /** Whether a style gives a box a colour or a picture that shows. */
   const hasGround = (st: Nd['style']): boolean =>
     !!st &&
+    !isTheirs(st) &&
     Math.max(strengthOf(st['background-color']), pictureTint(st['background-image'])) >= THRESHOLDS.opacity;
   /** Whether a person reads a text of an element that is there itself: it is in ink, and not faded out. */
   const readIn = (n: Nd, text: Nd): boolean =>
@@ -1323,6 +1502,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const drawn = n.ltext === undefined ? styled(n, n.value) : letterApart(n) + n.ltext;
     return drawn !== n.value && inMasked(n) ? n.value : drawn;
   };
+  /** Whether a field has a placeholder that no person sees: faded out or in no colour, alone or with the field. */
+  const unprompted = (n: Nd): boolean =>
+    !!attr(n, 'placeholder') && (!!opts.fields?.unprompted?.has(n.backend) || fadeOf(n) < THRESHOLDS.opacity);
   /** The words a field or a button draws from an attribute (a placeholder, a value), in the same letters. */
   const attributeWords = (n: Nd): string => {
     const tag = n.name.toLowerCase();
@@ -1332,7 +1514,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         ? attr(n, 'value') === null && UNNAMED_BUTTON[type]
           ? (opts.fields?.words.get(n.backend) ?? UNNAMED_BUTTON[type])
           : (n.inputValue ?? attr(n, 'value'))
-        : tag === 'input' || tag === 'textarea'
+        : (tag === 'input' || tag === 'textarea') && !unprompted(n)
           ? attr(n, 'placeholder')
           : '';
     if (!text) return '';
@@ -1502,12 +1684,13 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     }
     const size = Number.parseFloat(st['font-size']) * (p.offsetH ? p.box.h / p.offsetH : 1);
     if (size < THRESHOLDS.text) return true;
+    if (blendOf(p)) return false;
     const ink = lettersOf(st);
-    if (!ink || blendOf(p)) return false;
-    const fg = `${ink.r},${ink.g},${ink.b}`;
+    const letters = ink && `${ink.r},${ink.g},${ink.b}`;
     let { bg }: Ground = effectiveBg(p);
-    if (bg && faint(fg, bg)) ({ bg } = groundUnder(p, fg));
-    return !!bg && contrastOf(fg, bg) < THRESHOLDS.ink;
+    if (letters && bg && faint(letters, bg)) ({ bg } = groundUnder(p, letters));
+    const fg = bg && shownIn(p, letters, bg);
+    return !!fg && contrastOf(fg, bg!) < THRESHOLDS.ink;
   };
   /** An element's drawn pseudo content by kind: { before, after, marker }. */
   const pseudoOf = (n: Nd): Record<string, string> => {
@@ -1532,19 +1715,32 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const drawn = n.kids.find((k) => k.box && /before|after/.test(k.pseudoKind ?? ''));
     return drawn && saysWords(pseudoDrawn(drawn)) ? drawn.box : n.box;
   };
-  /** Text drawn inside an element's box, in visible ink, as it is read on another (`of`: what a label calls). */
+  /** Whether an element shows nothing of the words in it: a style cuts it to nothing, or to a pixel (for screen readers alone). */
+  const cutAway = (n: Nd): boolean =>
+    n.type === 1 &&
+    (clippedAway(n) ||
+      (!!n.box &&
+        Math.max(n.box.w, n.box.h) <= 1 &&
+        overflowOf(n) !== 'visible' &&
+        n.kids.some((k) => !!textOf(k).trim())));
+  /**
+   * Text drawn inside an element's box, in visible ink, as it is read on another (`of`: what a label calls). Words
+   * for screen readers go with those that show (`Cart` and `3 items`); by themselves they are none.
+   */
   const inkText = (n: Nd, of = n): string => {
     const box = n.box;
     // Not laid out yet (inside a closed details, content-visibility): the words it will show.
     if (!box) return textOf(n).replace(/\s+/g, ' ').trim();
     if (!box.w || !box.h) return '';
     const out: { words: string; node?: Nd }[] = [];
-    const walk = (m: Nd) => {
+    let read = false;
+    const walk = (m: Nd, away: boolean) => {
       // Content the style draws is part of its owner's words.
       if (m.pseudo) {
         if (m.pseudoKind === 'before' || m.pseudoKind === 'after') {
           const t = pseudoDrawn(m).trim();
           if (t) out.push({ words: t });
+          read ||= !!t && !away;
         }
         return;
       }
@@ -1559,16 +1755,20 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           q.x < box.x + box.w - 1 &&
           q.y + q.h > box.y + 1 &&
           q.y < box.y + box.h - 1
-        )
+        ) {
           out.push({ words: words(m), node: m });
+          read ||= !away;
+        }
         return;
       }
+      const cut = away || (m !== n && cutAway(m));
       // DevTools lists what is drawn after an element before what stands in it.
       const last = (k: Nd) => k.pseudoKind === 'after';
-      for (const k of m.kids) if (!last(k)) walk(k);
-      for (const k of m.kids) if (last(k)) walk(k);
+      for (const k of m.kids) if (!last(k)) walk(k, cut);
+      for (const k of m.kids) if (last(k)) walk(k, cut);
     };
-    walk(n);
+    walk(n, false);
+    if (!read) return '';
     return out.map((o, i) => (i ? between(out[i - 1].node, o.node) : '') + o.words).join('');
   };
   /** What stands between two texts drawn one after the other: nothing where they touch (`Sek<b>ret</b>`). */
@@ -1757,6 +1957,22 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     if ((tag === 'select' || tag === 'textarea') && labelsOf(n).length) return false;
     return true;
   };
+  /**
+   * The colour that says whether an element's words show on their ground: the letters' own (`own`), unless it is
+   * the ground's and the words are drawn in another too (white letters with a dark line round them). None where
+   * they have no colour of their own and show all the same, or are drawn in a picture, whose colours nothing says.
+   */
+  const shownIn = (el: Nd, own: string | undefined, bg: string): string | undefined => {
+    const shows = (c: string) => contrastOf(c, bg) >= THRESHOLDS.ink;
+    if (own && shows(own)) return own;
+    const colours = inks(el).map((c) => {
+      const ink = rgb(c);
+      return ink && laid(ink, bg);
+    });
+    if (!colours.every((c) => c !== undefined)) return undefined;
+    const seen = colours.find(shows);
+    return own ? (seen ?? own) : seen ? undefined : colours[0];
+  };
   const laidOutBelow = (n: Nd): boolean => n.kids.some((k) => !!k.box || laidOutBelow(k));
   const noLayoutKind = (
     el: Nd,
@@ -1782,13 +1998,14 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     PICTURE.test(n.name) && !/^(none|transparent)$/.test(attr(n, 'fill') ?? '');
   /** The colour of a box's picture, where that is known. */
   const pictured = (n: Nd): Rgba | undefined => {
+    if (isTheirs(n.style)) return undefined;
     const bi = n.style?.['background-image'];
     const avg = bi && bi !== 'none' ? opts.imageBg?.get(n.backend) : undefined;
     return avg ? rgb(`rgb(${avg})`) : undefined;
   };
   /** The colour a box is filled with, see-through or not; none that no person sees. */
   const filled = (n: Nd): Rgba | undefined => {
-    const c = rgb(n.style?.['background-color']);
+    const c = isTheirs(n.style) ? undefined : rgb(n.style?.['background-color']);
     return c && c.a >= THRESHOLDS.opacity ? c : undefined;
   };
   /** The element each document stands in, where it is a frame of another one read here. */
@@ -1825,6 +2042,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const avg = pictured(n);
     if (avg) return [{ colours: [avg], image: true }];
     if (isPicture(n) && !asBox) return [{}];
+    if (isTheirs(n.style)) return [];
     const [picture, ground] = [n.style?.['background-image'], n.style?.['background-color']];
     const layers: Layer[] = [];
     if (pictureTint(picture) >= THRESHOLDS.opacity) {
@@ -2524,7 +2742,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           if (v !== undefined) parts.push(` ${k}="${escA(v)}"`);
         }
         const own = attributeWords(el);
-        if (own && own !== attr(el, 'value') && own !== attr(el, 'placeholder'))
+        if (own ? own !== attr(el, 'value') && own !== attr(el, 'placeholder') : unprompted(el))
           parts.push(` data-pb-words="${escA(own)}"`);
         if (tag === 'option' && el.selected) parts.push(' selected=""');
         if (el.clickable && !CLICKED.test(tag)) parts.push(' data-pb-click="1"');
@@ -2537,7 +2755,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         if (st) {
           const opacity = opacityOf(st);
           if (opacity < 1) parts.push(` data-pb-opacity="${Math.round(opacity * 1000) / 1000}"`);
-          if (clippedAway(el)) parts.push(' data-pb-clipped="1"');
+          if (cutAway(el)) parts.push(' data-pb-clipped="1"');
           if (gone(el)) parts.push(' data-pb-away="1"');
         }
         if (opts.topLayer?.has(el.backend)) {
@@ -2575,15 +2793,18 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           if (ownText && st && !inked(el))
             parts.push(` data-pb-inkless="${showsBeside(el) ? 'words' : 'all'}"`);
           else if (ownText && st) {
-            const fg = lettersOf(st);
-            if (fg) {
-              let f = `${fg.r},${fg.g},${fg.b}`;
-              let { bg, image }: Ground = effectiveBg(el);
-              const blend = blendOf(el);
-              if (blend) {
-                f = mix(f, blend.backdrop, blend.f);
-                bg = mix(bg!, blend.backdrop, blend.f);
-              } else if (faint(f, bg!)) ({ bg, image } = groundUnder(el, f));
+            const own = lettersOf(st);
+            let f = own && `${own.r},${own.g},${own.b}`;
+            let { bg, image }: Ground = effectiveBg(el);
+            const blend = blendOf(el);
+            if (blend) {
+              f &&= mix(f, blend.backdrop, blend.f);
+              bg = mix(bg!, blend.backdrop, blend.f);
+            } else {
+              if (f && faint(f, bg!)) ({ bg, image } = groundUnder(el, f));
+              if (bg) f = shownIn(el, f, bg);
+            }
+            if (f) {
               parts.push(` data-pb-fg="${f}"`);
               if (bg) parts.push(` data-pb-bg="${bg}"${image ? ' data-pb-bgimg="1"' : ''}`);
             }

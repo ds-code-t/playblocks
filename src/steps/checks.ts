@@ -326,9 +326,10 @@ function compare(a: StepAction, k: DoKit, given?: { value: unknown }): void {
   if (ok !== !!a.not) return;
   // Of one asked how it ends, the end is said.
   const ends = a.op === 'ends with';
+  const margin = a.margin === undefined ? '' : ` within ${a.margin}`;
   const shown = a.valueList
-    ? `${joinedSaid(a.valueList, rights)}${decidedSaid(a.valueList, rights, each, !!a.not)}`
-    : valueSaid(rights[0], ends);
+    ? `${joinedSaid(a.valueList, rights)}${margin}${decidedSaid(a.valueList, rights, each, !!a.not)}`
+    : `${valueSaid(rights[0], ends)}${margin}`;
   const why = a.valueList || ends ? '' : whereSaid(a.op ?? 'is', !!a.not, left, rights[0], by);
   throw new PbError(
     'E_ASSERT',

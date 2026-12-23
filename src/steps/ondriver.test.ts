@@ -608,6 +608,25 @@ test('an element only the evaluator finds is acted on, and is `it` after', async
   assert.deepEqual((await run('click no Button')).pressed, []);
 });
 
+test('so many things are dragged as so many are clicked, and one thing to each of several places', async () => {
+  const { run } = await orders();
+  const press = async (line: string) => (await run(line)).pressed;
+  assert.deepEqual(await press('drag 2 Rows to the "Cancel" Button'), [
+    `270,375,${CANCEL}`,
+    `270,405,${CANCEL}`,
+  ]);
+  assert.deepEqual(await press('drag the "Row 1" Row to 2 "Open" Buttons'), [
+    `270,375,${OPEN[0]}`,
+    `270,375,${OPEN[1]}`,
+  ]);
+  assert.deepEqual(
+    await press('drag the "Row 1" Row to every "Open" Button'),
+    OPEN.map((to) => `270,375,${to}`),
+  );
+  assert.deepEqual(await press('drag no Row to the "Cancel" Button'), []);
+  await assert.rejects(run('drag 9 Rows to the "Cancel" Button'), /3 found, and it needs 9/);
+});
+
 test('a list of things: each, the first that is ready, one that holds, none that does', async () => {
   const { run } = await orders();
   assert.deepEqual((await run('click the "Cancel" Button and the "Save" Button')).pressed, [CANCEL, SAVE]);

@@ -37,6 +37,68 @@ test('a label with nothing to read on it names nothing, so the words beside the 
   assert.deepEqual(ids(years, 'every "Year" Checkbox'), []);
 });
 
+test('a label of a box calls each field in it that has no label of its own, and none that has', () => {
+  const s =
+    page(`<label for="b">Volume</label><div id="b"><input id="low"> <input id="high" placeholder="Most">
+      <label>Own <input id="own"></label><input id="loud" type="range"><button id="mute">Mute</button></div>
+    <label for="c">Size</label><div id="c"><label><input type="radio" id="s">S</label></div>
+    <label for="d">Ports</label><div id="d"><p>none</p></div><input id="far">`);
+  assert.deepEqual(ids(s, 'every "Volume" Textbox'), ['low', 'high']);
+  assert.deepEqual(ids(s, 'the "Most" Textbox'), ['high']);
+  assert.deepEqual(ids(s, 'the "Own" Textbox'), ['own']);
+  assert.deepEqual(ids(s, 'the "Volume" Slider'), ['loud']);
+  // By a part of the label too, as it is written.
+  const parts = page(
+    '<label for="b">Gain <small>dB</small></label><div id="b"><input id="low"><input id="high"></div>',
+  );
+  for (const name of ['Gain', 'Gain dB'])
+    assert.deepEqual(ids(parts, `every "${name}" Textbox`), ['low', 'high'], name);
+  // What has words of its own, or a label, is called by those.
+  assert.deepEqual(ids(s, 'every "Volume" Button'), []);
+  assert.deepEqual(ids(s, 'every "Size" Radio'), []);
+  assert.deepEqual(ids(s, 'the "S" Radio'), ['s']);
+});
+
+test('a label is read with its star and without it, whoever draws the star', () => {
+  const s = page(`<label for="a">Email<i aria-hidden="true">*</i></label><input id="a">
+    <label for="b" data-pb-after=" *">City</label><input id="b">
+    <label for="c" data-pb-before="* ">Zip</label><input id="c">
+    <div>Phone <b>*</b></div><input id="d">
+    <label for="e">Name<i data-pb-display="none"> (as in the passport)</i></label><input id="e">`);
+  for (const [words, id] of [
+    ['Email', 'a'],
+    ['Email *', 'a'],
+    ['Email*', 'a'],
+    ['City', 'b'],
+    ['City *', 'b'],
+    ['Zip', 'c'],
+    ['* Zip', 'c'],
+    ['Phone', 'd'],
+    ['Phone *', 'd'],
+    ['Name', 'e'],
+  ])
+    assert.deepEqual(ids(s, `the "${words}" Textbox`), [id], words);
+  for (const none of ['City*', 'Zip *', 'Name *'])
+    assert.deepEqual(ids(s, `every "${none}" Textbox`), [], none);
+});
+
+test('a field that the page names by several texts is called by them all, and by each', () => {
+  const s = page(`<i id="row">Bread</i><i id="qty">Qty</i><i id="hid" data-pb-display="none">Hidden</i>
+    <input id="a" aria-labelledby="row qty hid">`);
+  for (const name of ['Bread Qty', 'Bread', 'Qty'])
+    assert.deepEqual(ids(s, `the "${name}" Textbox`), ['a'], name);
+  const read = (name: string) => query(s, `every "${name}" Textbox`, { mode: 'human' }).length;
+  assert.deepEqual([read('Bread Qty'), read('Qty Bread')], [1, 0]);
+});
+
+test('a Region answers to the name the page gives it, and a Table to the heading in front of it too', () => {
+  const s = page(`<h3>Ports</h3><section id="box" aria-label="Box">one</section>
+    <h3>Ships</h3><table id="ships" aria-label="simple table"><tbody><tr><td>two</td></tr></tbody></table>`);
+  assert.deepEqual(ids(s, 'the "Box" Region'), ['box']);
+  assert.deepEqual(ids(s, 'every "Ports" Region'), []);
+  assert.deepEqual(ids(s, 'the "Ships" Table'), ['ships']);
+});
+
 test("in an app's window a control is called by its name, and one with none by the words beside it", () => {
   const box = (x: number, y: number, w: number) => `data-pb-box="${x},${y},${w},20"`;
   const s = page(

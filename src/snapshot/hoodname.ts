@@ -31,4 +31,4 @@ export function hoodName(n: SNode): { name: string; shows: string } | undefined 
 
 /** Why a name finds nothing in human mode though an element has it, for a refusal. */
 export const HOOD_NAME =
-  'this may be because the name is only an aria-label or another hidden name; in human mode only what a person can see names a thing (step out of human mode for this phrase, or name it by what shows)';
+  'this may be because the name is only an aria-label or another hidden name; in human mode only what a person can see names a thing (name it by what shows, a button that shows a picture alone as an Icon Button, or step out of human mode for this phrase)';

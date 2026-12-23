@@ -8,7 +8,8 @@
 // names the controls under it; column band (the cells under a column header), row label (a
 // row named by its label cell, only when a clue marks a label column), value beside (a read-only
 // value right of its label, else just below), linked name (a container named from elsewhere: a
-// tab, aria-controls, aria-labelledby, a heading at its top or just before it), attributes (names
+// tab, aria-controls, aria-labelledby, a heading at its top) and heading before (or just before it;
+// asked with linked name), attributes (names
 // in id, name, title, href, src, data-testid and class, cleaned into words), glyph and icon name
 // (a button named by its look) and picture (the drawn shape against reference icons).
 // What is left goes through the human checks (shown, not behind an open modal dialog); the
@@ -104,8 +105,10 @@ interface WordsResult {
   either?: { el: Element; means: string[] }[];
 }
 
-/** Whether an element has words of its own on it: any text but an icon font's. */
+/** Whether an element has words of its own on it that a person reads: any text but an icon font's. */
 export function hasWords(el: Element): boolean {
+  // A control's shown words are noted as it is read: none, where all of them are for screen readers.
+  if (el.getAttribute('data-pb-shown') === '') return false;
   if (!(el.textContent ?? '').trim()) return false;
   const w = el.ownerDocument.createTreeWalker(el, 4);
   for (let n = w.nextNode(); n; n = w.nextNode())
@@ -341,9 +344,6 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       if (f) {
         const c = byIdFrom(label, f);
         if (c && isType(c)) return [c, 'label for'];
-        // A box round the control: the one in it.
-        const inside = c && !matches(c, CONTROL_SEL) ? [...c.querySelectorAll('*')].filter(isType) : [];
-        if (inside.length === 1) return [inside[0], 'label for the box round it'];
       }
       const c = [...label.querySelectorAll('*')].find(isType);
       if (c) return [c, 'wrapping label'];
@@ -356,6 +356,12 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     return [undefined, ''];
   };
   const near = besides(env, { allOfType, isType, same });
+  /** The fields a label calls whose `for` names the box round them: each that has no label of its own. */
+  const inLabelledBox = (hit: Element): Element[] => {
+    const label = hit.closest('label[for]');
+    const box = label && byIdFrom(label, label.getAttribute('for')!);
+    return box && !matches(box, CONTROL_SEL) ? allOfType(box).filter(near.bare) : [];
+  };
 
   // ---- tables by boxes ----
   const leafCells = (scope: Element) =>
@@ -551,7 +557,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
           break;
         }
       }
-      let next: Element | null = head;
+      let next: Element | null = q.routes.includes('heading before') ? head : null;
       for (let up = 0; next && up < 3; up++) {
         const sib = next.nextElementSibling;
         if (sib) {
@@ -809,6 +815,9 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
           push(drawn ?? c, `linked: ${how}${drawn ? ', and drawn in its place' : ''}`);
           continue;
         }
+        const fields = inLabelledBox(h);
+        for (const field of fields) push(field, 'linked: label for the box round it');
+        if (fields.length) continue;
       }
       if (has('row label')) {
         const row = h.closest(ROW);

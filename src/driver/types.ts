@@ -52,7 +52,11 @@ export type Gesture = { on?: Spot } & (
       /** Hears what the page did with it that the field does not tell afterwards. */
       noted?: (said: string) => void;
     }
-  | { choose: string[] }
+  | {
+      choose: string[];
+      /** Also an option the page takes out of its list (`hidden`), which no person finds in it. */
+      unseen?: boolean;
+    }
   | { scroll: { dx: number; dy: number } }
   | { files: string[] }
 );

@@ -266,7 +266,10 @@ export const ATTR = {
   value: 'data-pb-value',
   /** A field that holds a secret, a password's or a card number's, whether anything stands in it or not. */
   secret: 'data-pb-secret',
-  /** What a field's placeholder or a button's value reads as, where a style draws other letters (capitals). */
+  /**
+   * What a field's placeholder or a button's value reads as, where a style draws other letters (capitals); nothing
+   * where it is a placeholder that no person sees (faded out, in no colour).
+   */
   words: 'data-pb-words',
   checked: 'data-pb-checked',
   /** It has the focus, and whether the browser says so with a ring (`:focus-visible`: got to by a key, or a text box). */

@@ -20,6 +20,7 @@ import {
   type DomTree,
   type DsReply,
   domRoot,
+  fieldRoots,
   fieldsTold,
   framesTold,
   givenTold,
@@ -31,10 +32,12 @@ import {
   imagesBehindText,
   type Met,
   lettersApart,
+  promptSeen,
   readDomTree,
   type Sought,
   STYLES,
   topLayerOf,
+  unpromptedFields,
   useParser,
 } from './domsnap.ts';
 import { type InPageReply, metInPage, readInPage } from './inpage.ts';
@@ -276,15 +279,17 @@ export class BrowserDriver implements Driver {
     const replied = captureDomSnapshot(cdp);
     const asked = Promise.all([shownAsked, replied, screenScale(cdp), styleSheetsOf(cdp).catch(() => [])]);
     const dom = domRoot(cdp);
+    const scopes = fieldRoots(cdp, replied, recipe.closedRoots, dom);
     const elsewhere = Promise.all([
       topLayerOf(cdp, dom),
       focusedNode(cdp, replied, recipe.closedRoots, dom),
-      fieldsTold(cdp, replied, recipe.closedRoots, dom),
+      fieldsTold(cdp, replied, recipe.closedRoots, dom, scopes),
       replied.then((r) => framesTold(cdp, r)),
       replied.then((r) => givenTold(cdp, r)),
     ]);
     // A page that closes meanwhile fails the read here, once: nobody waits for the rest then.
     elsewhere.catch(() => undefined);
+    scopes.catch(() => undefined);
     const [shown, reply, px, sheetTexts] = await asked;
     try {
       const root = reply.documents[0]?.layout;
@@ -298,11 +303,11 @@ export class BrowserDriver implements Driver {
         };
       scale = px;
       const [topLayer, focused, fields, framed, given] = await elsewhere;
-      const [letters, lines] = await Promise.all(
-        (['placeholder', 'first-line'] as const).map((of) =>
-          lettersApart(cdp, dom, sheetTexts, of).catch(() => undefined),
-        ),
-      );
+      const [letters, lines, unprompted] = await Promise.all([
+        lettersApart(cdp, dom, scopes, sheetTexts, 'placeholder').catch(() => undefined),
+        lettersApart(cdp, dom, scopes, sheetTexts, 'first-line').catch(() => undefined),
+        unpromptedFields(cdp, dom, scopes, sheetTexts).catch(() => undefined),
+      ]);
       const hoverRules = hoverRulesOfSheets(sheetTexts);
       sheets = documentSheets(reply, sheetTexts);
       this.lastSheets = sheets;
@@ -314,7 +319,7 @@ export class BrowserDriver implements Driver {
         px,
         topLayer,
         focused,
-        fields: letters || lines ? { ...fields, letters, lines } : fields,
+        fields: { ...fields, letters, lines, unprompted },
         framed,
         given,
         hoverRules,
@@ -484,6 +489,7 @@ export class BrowserDriver implements Driver {
           invalid: new Set(got.invalid),
           partly: new Set(got.partly),
           words: new Map(),
+          unprompted: new Set(got.prompts.flatMap(([i, says]) => (promptSeen(says) ? [] : [i]))),
           letters: new Map(got.letters),
           lines: new Map(got.lines),
         },

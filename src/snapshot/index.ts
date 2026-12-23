@@ -134,7 +134,15 @@ export { type Writes, wroteAs, wroteIn } from './written.ts';
 export { learnStructure, mergeFindings } from './structure.ts';
 export { focusOf } from './focus.ts';
 export { parseMarkup } from './snapshot.ts';
-export { calledWithout, type PageWords, pageWords, readings, showsNow, wordsRead } from './shown.ts';
+export {
+  calledWithout,
+  IN_LABEL,
+  type PageWords,
+  pageWords,
+  readings,
+  showsNow,
+  wordsRead,
+} from './shown.ts';
 export { saysWords, wordsOn, wordsUnseen } from './stylewords.ts';
 export { styleFingerprint } from './style.ts';
 export { ICON_REFS } from './iconrefs.ts';

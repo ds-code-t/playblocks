@@ -55,7 +55,8 @@ export interface StoodRules {
     | 'ring'
     | 'wrote'
     | 'root'
-    | 'left',
+    | 'left'
+    | 'words',
     string
   >;
   scope: string;
@@ -194,18 +195,12 @@ export function stoodKeeper(
     }
     return out;
   };
+  /** A computed style, whose properties are read by their names in a style sheet: its type does not say those. */
+  const styleOf = (css: CSSStyleDeclaration) => css as unknown as WordsStyle;
   /** What words are drawn with, by the style of what they are right on, then by those of what that stands in. */
   function* stylesRound(el: Element, drawnBy?: CSSStyleDeclaration): Generator<WordsStyle> {
-    const of = (css: CSSStyleDeclaration): WordsStyle => ({
-      fill: css.webkitTextFillColor,
-      line: css.webkitTextStrokeWidth,
-      shadow: css.textShadow,
-      clip: css.backgroundClip,
-      ground: css.backgroundColor,
-      picture: css.backgroundImage,
-    });
-    if (drawnBy) yield of(drawnBy);
-    for (let e: Element | null = el; e; e = around(e)) yield of(getComputedStyle(e));
+    if (drawnBy) yield styleOf(drawnBy);
+    for (let e: Element | null = el; e; e = around(e)) yield styleOf(getComputedStyle(e));
   }
   /** That the words right on an element are in no ink, as the reader of the page marks it. */
   const inkless = (el: Element): string => {
@@ -217,6 +212,13 @@ export function stoodKeeper(
     if (!says || el.namespaceURI?.endsWith('/svg') || inInk(stylesRound(el))) return '';
     return ` ${marks.inkless}="words"`;
   };
+  /** That a field's placeholder is one nobody sees, as the reader of the page marks it. */
+  const unprompted = (el: Element): string => {
+    if (!/^(input|textarea)$/.test(el.localName) || !(el as HTMLInputElement).placeholder) return '';
+    const css = getComputedStyle(el, '::placeholder');
+    const seen = css.visibility === 'visible' && Number(css.opacity) !== 0 && inInk([styleOf(css)]);
+    return seen ? '' : ` ${marks.words}=""`;
+  };
   /** How an element shows, by the styles, in what it stands in, and what they draw in it. */
   const showing = (el: Element, up: Around): Around & { says: string } => {
     if (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true) {
@@ -226,7 +228,7 @@ export function stoodKeeper(
       return {
         on: true,
         unseen: false,
-        says: (up.unseen ? ` ${marks.hidden}="0"` : '') + cut + drawn(el) + inkless(el),
+        says: (up.unseen ? ` ${marks.hidden}="0"` : '') + cut + drawn(el) + inkless(el) + unprompted(el),
       };
     }
     if (!up.on) return { ...up, says: '' };

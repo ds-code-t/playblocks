@@ -10,6 +10,8 @@ import {
   textShowing,
   hoverRulesIn,
   letterRulesIn,
+  promptRulesIn,
+  promptSeen,
   imageColourOf,
   readDomTree,
   useParser,
@@ -34,6 +36,49 @@ test('the rules that give a placeholder letters of its own, by the field they ar
     ).map((r) => r.on),
     ['.a', 'p'],
   );
+});
+
+test('the rules that may leave nothing of a placeholder to see, by the field they are for', () => {
+  const on = (css: string) => promptRulesIn(css).flatMap((r) => (r.fades ? [r.on] : []));
+  assert.deepEqual(
+    on(`.a::placeholder { color: transparent } .b::placeholder { color: #999 } .c::placeholder { opacity: 1 }
+      .d::placeholder { opacity: 0 !important } .e::placeholder { opacity: .5 } .f::placeholder { visibility: hidden }
+      .g::placeholder { -webkit-text-fill-color: rgba(1, 2, 3, 0) } .h::placeholder { color: rgb(0 0 0 / 0%) }
+      .i::placeholder { color: #0000 } .j::placeholder { color: #00000003 } .k::placeholder { color: #000 }
+      .l::placeholder { opacity: 4% } .m::placeholder { opacity: 50% }`),
+    ['.a', '.d', '.f', '.g', '.h', '.i', '.j', '.l'],
+  );
+  // The others are told too, since one of them may have the last word.
+  assert.deepEqual(promptRulesIn('.a::placeholder { color: gray } .b::placeholder { font-size: 9px }'), [
+    { on: '.a', fades: false },
+  ]);
+  // Any field in a part of the page, and any at all.
+  assert.deepEqual(on('.a ::placeholder, .b > ::placeholder, ::placeholder { opacity: 0 }'), [
+    '.a *',
+    '.b > *',
+    '*',
+  ]);
+  // The label's place: a rule for the field while its placeholder shows is none for the placeholder.
+  assert.deepEqual(on('.a:placeholder-shown + label { opacity: 0 } .placeholder { color: transparent }'), []);
+  // A field named with a comma in it, and a rule written in another, in what a query of the screen holds.
+  assert.deepEqual(on(':is(.a, .b) input::placeholder, .c::placeholder { color: transparent }'), [
+    ':is(.a, .b) input',
+    '.c',
+  ]);
+  assert.deepEqual(
+    on(`@layer utilities { @media (width > 1px) { .a, .b { color: red; &::placeholder { color: transparent } }
+      .c { .d & { &::placeholder { @media (hover: hover) { color: transparent } } } } } }`),
+    [':is(.a, .b)', ':is(.d :is(.c))'],
+  );
+});
+
+test('a placeholder is seen by its colour, its opacity and whether it is hidden', () => {
+  const drawn = { visibility: 'visible', opacity: '1', '-webkit-text-fill-color': 'rgb(117, 117, 117)' };
+  assert.equal(promptSeen(drawn), true);
+  assert.equal(promptSeen({ ...drawn, visibility: 'hidden' }), false);
+  assert.equal(promptSeen({ ...drawn, opacity: '0.04' }), false);
+  assert.equal(promptSeen({ ...drawn, opacity: '0.42' }), true);
+  assert.equal(promptSeen({ ...drawn, '-webkit-text-fill-color': 'rgba(0, 0, 0, 0)' }), false);
 });
 
 test('hover rules that show content are read from a style sheet', () => {
@@ -145,10 +190,12 @@ test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, cover
     10,
     11,
     NO_LINE,
+    11,
     10,
     colour,
     10,
     10,
+    14,
     10,
     14,
     13,

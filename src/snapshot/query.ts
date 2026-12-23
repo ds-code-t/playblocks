@@ -24,7 +24,7 @@ import {
 import type { MemberDef } from '../lexicon/index.ts';
 import { betweenWords, keptShort, nearBy, PbError, withArticle } from '../registry/index.ts';
 import { NAME_LENGTH, VALUE_LENGTH } from './clickable.ts';
-import { contentText, NAME_FROM_CONTENT } from './roles.ts';
+import { contentText, INTERACTIVE, NAME_FROM_CONTENT, norm } from './roles.ts';
 import { HOOD_NAME, hoodName } from './hoodname.ts';
 import { ATTR, type Box, type Level, type RevealAction, type SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
@@ -34,7 +34,7 @@ import { nearestFirst, placedBy } from './places.ts';
 import { markedBy, type Pins, platformsOf } from './platforms.ts';
 import { asRead, hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
-import { behind, fieldWords, readings } from './shown.ts';
+import { behind, fieldWords, labelReadings, readings } from './shown.ts';
 import { textsOn, wordsOn } from './stylewords.ts';
 import { cssIs, cssRead } from './framecss.ts';
 import { snapshotBackend, XPATH3_RE } from './select.ts';
@@ -116,8 +116,20 @@ function nodeTextMatches(n: SNode, d: Description, snap?: Snapshot, held = false
   const fields = held
     ? [value || n.text]
     : [n.name, n.label?.text ?? '', n.text, value, n.list?.prompt ?? ''];
-  return fields.some(wordsFit(d));
+  return fields.some(wordsFit(d)) || (!held && !!snap && readSo(snap, n, d));
 }
+
+/**
+ * Whether what a person reads as an element's label, or on a control that its own words call, however a step writes
+ * it, is the words of a description: without those in it that nobody sees (`Mail 4`, less its `unread messages`).
+ */
+const readSo = (snap: Snapshot, n: SNode, d: Description): boolean =>
+  [
+    ...labelReadings(snap, n),
+    ...(n.el.firstElementChild && INTERACTIVE.has(n.role) && NAME_FROM_CONTENT.has(n.role)
+      ? readings(snap, n.el)
+      : []),
+  ].some(wordsFit(d));
 
 /**
  * Whether a node shows a state: what a type, a profile or the project says of it here (`own`, a
@@ -431,7 +443,10 @@ export function wordsIn(snap: Snapshot, n: SNode): string[] {
  * first words show, what is out of sight goes with them (`Cart (3 items)`, its count for a screen reader).
  */
 function calledUnseen(snap: Snapshot, n: SNode, d: Description): boolean {
-  if (snap.file.kind !== 'browser' || !NAME_FROM_CONTENT.has(n.role)) return false;
+  if (snap.file.kind !== 'browser') return false;
+  // So it is with a prompt that is faded out or in no colour.
+  if (n.el.getAttribute(ATTR.words) === '') return n.name === norm(n.el.getAttribute('placeholder'));
+  if (!NAME_FROM_CONTENT.has(n.role)) return false;
   const read = readings(snap, n.el);
   if (read.some(wordsFit(d))) return false;
   if (d.exact && read.some(Boolean)) return false;
@@ -459,6 +474,7 @@ function shownOk(snap: Snapshot, n: SNode, d: Description, cat: Category | undef
   // Not shown yet, but a person can bring it into view (a hover, a tab): named by the words it
   // shows then, its own.
   if (behind(n)) return reachableNamed(n, d);
+  if (readSo(snap, n, d)) return true;
   const shown = n.el.getAttribute('data-pb-shown');
   // What a drop-down the page draws shows as chosen, or says while nothing is.
   if (n.list && [n.list.chosen, n.list.prompt ?? ''].some(wordsFit(d))) return true;
@@ -638,11 +654,11 @@ export function matchDescription(
   const round = [here?.boxes[kind], cat?.round].filter(Boolean).join(', ');
   const boxes = round ? markedBy(snap, round) : undefined;
   // A Text is called by each way its words are read: pieces that touch as one word, what styles draw, a prompt.
-  const readSo = (n: SNode): boolean => !!cat?.textOnly && wordsIn(snap, n).some(wordsFit(d));
+  const readsSo = (n: SNode): boolean => !!cat?.textOnly && wordsIn(snap, n).some(wordsFit(d));
   let list = pool.filter((n) => {
     if (isPage(n)) return false;
     if (!marked?.has(n) && !byItself(n)) return false;
-    if (d.text !== undefined && !nodeTextMatches(n, d, snap, readsHeld) && !readSo(n)) return false;
+    if (d.text !== undefined && !nodeTextMatches(n, d, snap, readsHeld) && !readsSo(n)) return false;
     // What a field holds is what a person sees in it.
     if ((human || cat?.textOnly) && !readsHeld && !shownOk(snap, n, d, cat)) return false;
     return fits(n);

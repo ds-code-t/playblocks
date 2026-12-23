@@ -22,13 +22,16 @@ export type LoopHead =
 
 // ---------- one quantified slot per step ----------
 
+/** Whether a slot takes several: `every Card`, `any Card`, `2 Cards`. */
+const takesSeveral = (s: Operand | undefined): boolean =>
+  s?.kind === 'thing' && ((s.quant !== undefined && s.quant !== 'no') || (!!s.count && s.count.n !== 1));
+
 /**
- * Quantifiers in two slots of one verb (`drag every Card to every Panel`) are a save-time error
- * unless the verb's definition says what they mean.
+ * Quantifiers in two slots of one verb (`drag every Card to every Panel`, `drag 2 Cards to 2 Panels`) are a
+ * save-time error unless the verb's definition says what they mean.
  */
 export function checkQuantifiedSlots(slots: (Operand | undefined)[], verb: string, verbAllows = false): void {
-  const q = slots.filter((s) => s?.kind === 'thing' && s.quant !== undefined && s.quant !== 'no');
-  if (q.length > 1 && !verbAllows)
+  if (slots.filter(takesSeveral).length > 1 && !verbAllows)
     throw new PbError('E_INPUT', `"${verb}" has a quantifier in two slots`, {
       possibleCause:
         'this may be because each to each or paired in order is not said; one quantified slot per step, or a verb whose definition says what two mean',

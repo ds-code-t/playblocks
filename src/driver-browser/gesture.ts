@@ -14,9 +14,10 @@ import { giveUntold } from './untold.ts';
 
 /** Around what the engine says of the options a dropdown has none of, or that nobody can choose now. */
 const NO_OPTION = 'pb-no-option';
-/** Of the options named, those there are none of and those that are off; and the options there are. */
+/** Of the options named, those there are none of, with those of them that the page hides, and those that are off; and the options there are. */
 interface OptionsLeft {
   none: string[];
+  hidden: string[];
   off: string[];
   has: string[];
 }
@@ -25,7 +26,8 @@ interface OptionsLeft {
  * Chained on an element: nothing where it is no dropdown; the dropdown itself; and after it the
  * options named, where Playwright does not come to them by itself: it goes by the words as the page wrote
  * them, where a style may draw them in capitals, and takes the first of two of one name, where that one may
- * be off. A name that only the markup says is none.
+ * be off, or hidden by the page, which a person does not find in the list. A name that only the markup says
+ * is none.
  */
 const DROPDOWN = worldEngine(
   'pb-dropdown',
@@ -39,19 +41,23 @@ const DROPDOWN = worldEngine(
     // As the page wrote them, Playwright goes by an option's label.
     const words = (o) => (drawn ? styledLetters(norm(o.text), letters) : norm(o.label));
     const isOff = (o) => o.disabled || (o.parentElement.localName === 'optgroup' && o.parentElement.disabled);
+    const { choose, unseen } = JSON.parse(body);
+    const out = (o) => getComputedStyle(o).display === 'none' || (o.parentElement !== root && out(o.parentElement));
+    const there = [...root.options].filter((o) => unseen || !out(o));
     const none = [], off = [], found = [];
-    let given = drawn;
-    for (const want of JSON.parse(body)) {
-      const named = [...root.options].filter((o) => words(o) === norm(want));
+    let given = drawn || there.length < root.options.length;
+    for (const want of choose) {
+      const named = there.filter((o) => words(o) === norm(want));
       const o = named.find((x) => !isOff(x));
       given ||= !!o && o !== named[0];
       if (o) found.push(o);
       else (named.length ? off : none).push(want);
     }
     if (!none.length && !off.length) return given ? [root, ...found] : [root];
-    const has = [...root.options].map(words).slice(0, 12);
+    const has = there.map(words).slice(0, 12);
+    const hidden = none.filter((want) => [...root.options].some((o) => words(o) === norm(want)));
     const mark = ${JSON.stringify(NO_OPTION)};
-    throw new Error(mark + JSON.stringify({ none, off, has }) + mark);
+    throw new Error(mark + JSON.stringify({ none, off, hidden, has }) + mark);
   };
   return { queryAll: all, query: (root, body) => all(root, body)[0] || null };
 })()`,
@@ -268,7 +274,7 @@ export async function giveGesture(
   if ('choose' in g) {
     // Asked in Playwright's isolated world, where an element found in the frame is held.
     const frame = page.mainFrame();
-    const named = () => `${engineIn(DROPDOWN, frame)}=${JSON.stringify(g.choose)}`;
+    const named = () => `${engineIn(DROPDOWN, frame)}=${JSON.stringify(g)}`;
     const asked = () =>
       withEngines(frame, [DROPDOWN], () =>
         'locator' in at
@@ -284,7 +290,7 @@ export async function giveGesture(
       );
       if (!left) break;
       if (Date.now() < end) continue;
-      const { none, off, has } = JSON.parse(left) as OptionsLeft;
+      const { none, off, hidden, has } = JSON.parse(left) as OptionsLeft;
       const said = (names: string[], by: string) => names.map((n) => JSON.stringify(n)).join(by);
       if (!none.length)
         throw new PbError('E_STATE', `the option ${said(off, ' and ')} of the list is disabled`, {
@@ -293,7 +299,9 @@ export async function giveGesture(
         });
       throw new PbError('E_NOT_FOUND', `the list has no option ${said(none, ' and ')}`, {
         candidates: has,
-        possibleCause: `this may be because the option is named in another way (it has ${said(has, ', ') || 'none'})`,
+        possibleCause: hidden.length
+          ? `this may be because the page hides ${said(hidden, ' and ')}, so no person finds it in the list (it shows ${said(has, ', ') || 'none'})`
+          : `this may be because the option is named in another way (it has ${said(has, ', ') || 'none'})`,
       });
     }
     if (!count)

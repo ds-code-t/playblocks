@@ -83,6 +83,12 @@ test('a failed check says how a long value begins and how long it is', async (t)
     assert.match(await said('get "{{reply}}" money'), /^"\{\\"id\\":41\}.*…" cannot be read as money/);
     // A short one is said whole.
     assert.match(await said('ensure "Ada" is "Bo"'), /^expected "Ada" to be "Bo"$/);
+    // A margin is a part of what was expected.
+    assert.match(await said('ensure 5 is 9 within 1'), /^expected "5" to be "9" within 1$/);
+    assert.match(
+      await said('ensure 5 does not equal 6 within 2'),
+      /^expected "5" not to equal "6" within 2$/,
+    );
   });
 });
 

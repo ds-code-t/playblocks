@@ -11,6 +11,7 @@ import {
   calledWithout,
   goesOn,
   holdsPointed,
+  IN_LABEL,
   labelTied,
   MARKER_TYPE,
   markersIn,
@@ -381,11 +382,8 @@ function textOn(snap: Snapshot, n: SNode, type?: string): string {
   return own ? String(given(snap, n, own)) : drawnOn(snap, n);
 }
 
-/** What stands in a label and is none of its words: the control it is wrapped round, or beside. */
-const CONTROLS = 'input, select, textarea, button, [role=combobox], [role=listbox]';
-
 /** The words a person reads in a label, without the control it is wrapped round (`<label>Size <select>…</select></label>`). */
-const wordsOfLabel = (snap: Snapshot, l: Element): string => wordsRead(snap, l, CONTROLS);
+const wordsOfLabel = (snap: Snapshot, l: Element): string => wordsRead(snap, l, IN_LABEL);
 
 /** What a dropdown shows while nothing is chosen, when it is none of its options. */
 function promptOf(snap: Snapshot, n: SNode): string | undefined {

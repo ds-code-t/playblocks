@@ -23,14 +23,14 @@ const holds = async (hit: unknown, s: Surface): Promise<string> => (await s.seen
 /** Whether an option is one of several a drop-down says are chosen. */
 const among = (held: string, want: string): boolean => held.split(/,\s*/).some((one) => isIt(one, want));
 
+/** What choosing asks of the step's kit: in human mode, as where none is said, an option the page hides is none. */
+type ChooseKit = Pick<DoKit, 'surface' | 'timeout'> & Partial<Pick<DoKit, 'mode'>>;
+
 /** Choose the options named, in turn; one that is chosen already stays so. */
-export async function chooseIn(
-  hit: unknown,
-  values: string[],
-  k: Pick<DoKit, 'surface' | 'timeout'>,
-): Promise<void> {
+export async function chooseIn(hit: unknown, values: string[], k: ChooseKit): Promise<void> {
   const s = k.surface;
-  if (!(await s.list(hit))) return s.input(hit, { choose: values });
+  if (!(await s.list(hit)))
+    return s.input(hit, { choose: values, ...(k.mode === 'full' ? { unseen: true } : {}) });
   for (const want of values) if (!isIt(await holds(hit, s), want)) await chooseShown(hit, want, s, k.timeout);
 }
 
@@ -38,11 +38,7 @@ export async function chooseIn(
  * Bring a list to one option and no other: one that is chosen stays so, and what else a list of several has
  * chosen is pressed away. Which list takes several shows once the option is chosen beside another.
  */
-export async function setIn(
-  hit: unknown,
-  want: string,
-  k: Pick<DoKit, 'surface' | 'timeout'>,
-): Promise<void> {
+export async function setIn(hit: unknown, want: string, k: ChooseKit): Promise<void> {
   const s = k.surface;
   await chooseIn(hit, [want], k);
   if (!(await s.list(hit))) return;

@@ -103,6 +103,7 @@ import {
 } from './grammar.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import { IT, readName } from './itvalue.ts';
+import { isMany } from './tally.ts';
 import {
   hasReference,
   isExpression,
@@ -2090,7 +2091,8 @@ defineBinder('drag', (v) => {
   const to = operand(need(v.b, v, 'where it drags to'), v.ctx);
   const df = describeThing(from);
   const dt = describeThing(to);
-  if (df && dt) return { target: df, to: dt };
+  // So many of a thing are the evaluator's to take, as with any other verb, and so is each of several places.
+  if (df && dt && !saysHowMany(from) && !saysHowMany(to) && !isMany(dt)) return { target: df, to: dt };
   return { lex: { query: from, to } };
 });
 defineBinder('enter', (v) =>
