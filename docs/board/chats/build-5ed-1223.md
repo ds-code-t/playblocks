@@ -1,9 +1,9 @@
 # Chat "build-5ed-1223"
 
-status: active
+status: ended
 purpose: Take step 5ed of docs/plan.md, to completion
 started: 2026-12-23T18:44:47Z
-last seen: 2026-12-23T23:40:26Z
+last seen: 2026-12-23T23:40:28Z
 inbox mark: 2026-12-23T20:13:17Z
 
 ## Log
@@ -21,3 +21,4 @@ inbox mark: 2026-12-23T20:13:17Z
 - 2026-12-23T22:44:02Z green; rebased on 5de; holds for its turn after 5do and 6c-11
 - 2026-12-23T23:11:07Z rebased on 5do (762fd294b): units and browser guards green; next after 6c-11
 - 2026-12-23T23:40:26Z released step-5ed: done, on main (f32bce037)
+- 2026-12-23T23:40:28Z ended: Step 5ed is on main (f32bce037).
