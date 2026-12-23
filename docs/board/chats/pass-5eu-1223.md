@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5eu of docs/plan.md: the second pass of 5eh (secrets in clear)
 started: 2026-12-23T23:07:15Z
-last seen: 2026-12-23T23:07:18Z
+last seen: 2026-12-23T23:24:12Z
 inbox mark: 2026-12-23T23:07:15Z
 
 ## Log
 - 2026-12-23T23:07:15Z started: Take step 5eu of docs/plan.md: the second pass of 5eh (secrets in clear)
 - 2026-12-23T23:07:18Z claimed step-5eu
+- 2026-12-23T23:24:12Z guards and put-backs run; first finds (a long text in an attached JSON stops the reporter; a zero byte leaves a text in clear); groups, sockets and times next
