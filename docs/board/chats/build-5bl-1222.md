@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bl of docs/plan.md, urgent: a secret in a screen block's file, a slow mask, and what Playwright cuts, to completion
 started: 2026-12-23T02:34:09Z
-last seen: 2026-12-23T02:55:23Z
+last seen: 2026-12-23T03:05:08Z
 inbox mark: 2026-12-23T02:59:43Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T02:59:43Z
 - 2026-12-23T02:34:11Z claimed step-5bl
 - 2026-12-23T02:55:20Z What Playwright cuts is masked by how a secret begins (told by hash), its test passes; the mask is linear (withPointers in src/snapshot/pointers.ts too); the screen block next
 - 2026-12-23T02:55:23Z changed what step-5bl touches
+- 2026-12-23T03:05:08Z The screen block saves no secret and its test passes; the long text next, then unit tests, docs and the push
