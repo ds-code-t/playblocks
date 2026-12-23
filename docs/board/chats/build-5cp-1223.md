@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cp of docs/plan.md, urgent: them and it over several things, to completion
 started: 2026-12-23T10:02:37Z
-last seen: 2026-12-23T11:59:27Z
+last seen: 2026-12-23T12:25:05Z
 inbox mark: 2026-12-23T12:19:39Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-23T12:19:39Z
 - 2026-12-23T10:45:36Z changed what step-5cp touches
 - 2026-12-23T10:57:46Z 5cp built; its guards run (them.e2e.ts, them.test.ts, lexicon.test.ts); put-backs and neighbours next
 - 2026-12-23T11:21:23Z 5cp: guards green on 5bv, docs written; neighbours' browser files run, then the whole check
+- 2026-12-23T12:25:05Z 5cp: green whole on 6b-11 and 5ck; rebased on 5cf (686f8652); I hold for the lead's row, after 5cx
