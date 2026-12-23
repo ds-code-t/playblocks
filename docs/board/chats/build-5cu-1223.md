@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cu of docs/plan.md: labels, a hidden option and the rest of what the pass of 5bb found, to completion
 started: 2026-12-23T10:50:17Z
-last seen: 2026-12-23T13:14:27Z
+last seen: 2026-12-23T13:40:12Z
 inbox mark: 2026-12-23T13:27:40Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T13:27:40Z
 - 2026-12-23T10:50:20Z claimed step-5cu
 - 2026-12-23T10:57:21Z changed what step-5cu touches
 - 2026-12-23T11:52:09Z 5cu built with its guards on 6c-5; the neighbours' browser files run
+- 2026-12-23T13:40:12Z rebased on 5cm; holding in the row after 5cq, the closest tests run here
