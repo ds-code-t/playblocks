@@ -78,7 +78,14 @@ My recommendation: in a field on a Mac, what Alt types with a digit is what the 
 
 ### 4. To build: what contains `{{k}}` contains the thing itself, however `k` was kept (older)
 
-**The lead's call, 2026-12-23, for Dan's review (`docs/open-items.md`): always the thing itself, however `k` was saved. A line that means the words says `{{k.text}}`. A comparison of values (`{{k}} is "Pick"`) uses the value as it was saved, as today.**
+**The lead's call, 2026-12-23, for Dan's review (`docs/open-items.md`):**
+
+- What contains `{{k}}` contains the thing itself, always. The rule covers every kept thing, however it was kept, not only a saved one.
+- Several kept things (`contains any of {{$all(ks)}}`) are each the thing itself.
+- A kept thing that is gone from the page is not found, and its words are never used in its place.
+- A line that means the words says `{{k.text}}`. `"{{k}}"` in quotes is a text, so it means the words too.
+- A saved value that is no thing on the page (`save "Ada" as "w"`) is looked for in the words.
+- A comparison of values (`{{k}} is "Pick"`) uses the value as it was saved, as today.
 
 A "Pick" Button in the 1st Row and in the 2nd, the one of the 2nd kept, and a "Side" Section with the plain word `Pick` in it. Today `contains {{k}}` and `with {{k}}` go by the words of the thing, in whichever way it got its name:
 
@@ -101,11 +108,21 @@ It is the same after `save the 2nd "Pick" Button as "k"`, `click the 2nd "Pick" 
 
 Where it stands in the code: `HOLDS` in `src/lexicon/stands.ts` leaves `contains` and `with` out of the words after which a reference is the element; `atKept` in `src/steps/named.ts` says that what a thing holds is told by its words; and a plain check goes by the value's text in `src/steps/bind.ts` (`expect: 'contains'`). `contains it` asks for the element since step 5bi. Not tried.
 
-Three cases the call does not name, as this chat reads them (the lead agrees, and adds that a kept thing that has gone is not found, and its words are never asked in its place):
+Once the kept Button is gone from the page, and the 1st Row still has one of the same words:
 
-- several kept things (`contains any of {{$all(ks)}}`) are each the thing itself; today the "Side" Section holds one of them, by the word;
-- a kept value (`save "Ada" as "w"`) is no thing, and is looked for in the words, as today;
-- `"{{k}}"` in quotes is a text, and stays the words.
+| The line | Today | To be |
+| --- | --- | --- |
+| `ensure the 1st Row contains {{k}}`, and the "Side" Section | **holds** | fails |
+| `ensure no Row contains {{k}}` | **fails: 1 of 2** | holds |
+| `if the 1st Row contains {{k}}, …` | **does what follows** | goes past |
+| `ensure {{k}} is visible`, `ensure {{k}} is in the 1st Row` | fail | fail |
+| `click {{k}}` | stops: `{{k}} is there no more` | the same |
+| `ensure {{k}} does not exist` | holds | holds |
+| `ensure {{k}} is "Pick"`, `ensure the 1st Row contains {{k.text}}` | hold, by what was saved | hold |
+
+So the other lines tried have the rule already, and nothing stands in for a thing that is gone, one kept as `the last "Pick" Button` neither. A thing the page has drawn anew, which `is visible` still knows, is the thing, and is contained where it now stands. `named` in `src/lexicon/evaluate.ts` takes `itself`, which asks for no stand-in. That `does not contain {{k}}` holds for a thing that is gone is this chat's reading: what is not found is in no Row.
+
+Open, for Dan: a listed call has another worker find a kept thing by its words alone, with a warning, since the thing itself is on the first worker's page (`docs/open-items.md`, "Another worker finds a kept thing by its words alone"). By the letter of the rule above it would not be found there.
 
 ### 5. Small points
 
@@ -123,4 +140,4 @@ Three cases the call does not name, as this chat reads them (the lead agrees, an
 - (3) 27 kinds of line, flow, step, check, block and wait, each begun as its test ends and 0.4 s after, with a test after it that counts what is pressed on its page and reads its record: in one worker and in two. Then 19 blocks with a click or a failure in them. With two workers the next test of the same worker is the one that is told, whichever it is.
 - (4) A line that checks one thing sixty times, with a read for each and with the looks kept, while the page changes by a text, a rule written, switched on or adopted, a colour, a fade by a class, an animation and `element.animate`, a value, a tick, the focus, a popover, a cover, a shadow root open and closed, a frame and another site's. Then nine openers over 30 rows, where the eighth press moves the table down, covers it, takes a row out, hides one by a rule, turns the order, changes the cells, draws all anew, renames the buttons or adds a row: at once on the page, and five of these 30 ms later in a frame and in a closed root. And the lines of a hundred rows by `step` on a real session: 2.2 to 4.5 s, and an emptied cell of the 90th row stops the line there.
 - (5) 22 Windows and 16 Mac layouts: each shipped key and nine more, in a field and out of one, and each sign the keyboard types, which no command may take. Then real presses on a virtual screen, with the layout set to US, British, German, French, Spanish, Italian, Swedish, Polish, Russian, Greek, Turkish and Dvorak.
-- Beyond the line, `contains it` and `with it` in 24 lines, with a thing, a value read and one written, on a page and on a session: right, but that `them` after `click every …` is the last one alone, which step 5bb has. For finding 4, fourteen lines after each of the four ways to keep the thing, on both.
+- Beyond the line, `contains it` and `with it` in 24 lines, with a thing, a value read and one written, on a page and on a session: right, but that `them` after `click every …` is the last one alone, which step 5bb has. For finding 4, fourteen lines after each of the four ways to keep the thing, and thirteen with the thing gone, drawn anew, or gone with all like it, on both.
