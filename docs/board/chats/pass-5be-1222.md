@@ -1,9 +1,9 @@
 # Chat "pass-5be-1222"
 
-status: active
+status: ended
 purpose: Take step 5be of docs/plan.md: a second pass over steps 5ao (with 5ax) and 5ay, by a chat that built neither; changes docs/review alone
 started: 2026-12-22T23:57:53Z
-last seen: 2026-12-23T02:33:33Z
+last seen: 2026-12-23T02:33:36Z
 inbox mark: 2026-12-23T02:27:04Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-23T02:27:04Z
 - 2026-12-23T01:16:16Z changed what step-5be touches
 - 2026-12-23T02:10:32Z All points run but the last look at the newest main; writing docs/review/2026-12-22-5be-second-passes.md now: eight findings, the first an answer of 500 told with another page's address in a failed test's diagnosis
 - 2026-12-23T02:33:33Z released step-5be: docs/review/2026-12-22-5be-second-passes.md on main (0b454dbd); the step left the plan
+- 2026-12-23T02:33:36Z ended: The second passes of steps 5ao, 5ax, 5ay and 5ba are on main: nine findings, three put-backs no guard of their step notices
