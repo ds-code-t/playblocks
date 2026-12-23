@@ -1396,7 +1396,8 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by pass 5bd (`docs/review/2026-12-22-5bd-second-passes.md`): 3 to 8, step 5bi's.
 - Found by the 6b passes of 6b-1 and 6b-3a (`docs/review/2026-12-22-6b-second-passes.md`): 1, step 5bi's; 2 to 10, step 6b-5's (7 offered to 6b-4).
 - Found by pass 5bd, step 5bg's, urgent: a place in front that has gone leads on to the next of its kind (a dialog, a row), presses there and passes (`src/snapshot/same.ts`, brought by step 5aq); a wait for two things in a list waits for the wrong one.
-- Found by step 5bf, in no step, both older than it:
+- Found by the 6b pass of 6b-2, step 5bl's, urgent: a failed check on a long text with no spaces hangs the reporter in any run that knows a secret (`#maskWords` in `src/records/reporter.ts`).
+- Found by step 5bf, step 5bl's, both older than it:
   - Playwright cuts an element's text at its 50th letter in what it waited for, before PlayBlocks sees it (`locator resolved to <p>for Quokka-99…</p>`, `<div>…</div> intercepts pointer events`), so where a secret stands there its first letters are in `error-context.md`, and for a plain Playwright line in `record.json` and `last-run.json` too. A known secret's beginning right in front of a `…` could be masked as the secret is (`src/template/masking.ts`, and the reporter, which knows some by their hashes alone).
   - A screen block writes what says which element each step acted on as the page has it (`screens/<name>/elements.json`: the element's name, its text and the text of its row), so a secret shown there stands in it whole, known or not, and the file goes into the project's Git. What is read back is compared with the page, so masking it as it is written is not enough (`src/steps/screen.ts`).
 - Found by the 6a passes (`docs/review/2026-12-22-6a-second-passes.md`): 2 to 9, step 6a.6's; 10 to 16, step 6a.7's.
