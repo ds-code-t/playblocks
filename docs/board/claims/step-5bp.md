@@ -1,3 +1,3 @@
 chat: build-5bp-1223
 since: 2026-12-23T08:45:44Z
-touches: docs/review/2026-12-22-5bj-second-passes.md findings 11 (but Vuetify) and 12: set on a drop-down that can be typed in; files to be narrowed once read; docs/plan.md, docs/open-items.md (5bp's lines)
+touches: docs/review/2026-12-22-5bj-second-passes.md findings 11 (but Vuetify) and 12: src/steps: choose.ts (setIn, chooseShown), fields.ts (set's branch for a list), surface.ts (ShownList: one field), seen.ts (shownList, arrowOf alone), pageadapter.ts (what a press on one switched off says at its end; one place), otherlists.e2e.ts, drawnlist.e2e.ts, a new typedlist.e2e.ts; src/snapshot: drawnlist.ts (asks: a chosen word drawn faint), belongs.ts (opensOf or isListOf: PrimeReact's list), columns.ts (told alone: a cell over all columns), their tests; guide; docs/plan.md, docs/open-items.md (5bp's lines)
