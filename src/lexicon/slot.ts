@@ -94,11 +94,14 @@ export interface OfKind {
   listed?: readonly string[];
   /** It may be nothing. */
   none?: boolean;
+  /** A text may be the name of a thing: what a definition gives, which a line reads as the kind it says. */
+  named?: boolean;
 }
 
 /**
- * A value a definition takes or gives back, as one of the kinds it says: a text is read as it, and what
- * is no text is of it already. `says` starts the refusal (`$fee gives`).
+ * A value a definition takes or gives back, as one of the kinds it says: a text and a bare number are read
+ * as it, and anything else is of it already; a type is a thing, and no text is one. `says` starts the refusal
+ * (`$fee gives`).
  */
 export function asKind(v: unknown, kinds: OfKind, says: string): unknown {
   const { things = [], values = [], listed = [] } = kinds;
@@ -107,21 +110,25 @@ export function asKind(v: unknown, kinds: OfKind, says: string): unknown {
   if (text && listed.includes(v)) return v;
   const there = v !== undefined && v !== null;
   const fit = there ? fitting(v, values) : [];
-  const named = things.length > 0 && text && v !== '';
-  if (fit.length === 1 && !named) return text ? convert(v, fit[0]) : v;
+  const named = things.length > 0 && text && v !== '' && !!kinds.named;
+  if (fit.length === 1 && !named) return text || typeof v === 'number' ? convert(v, fit[0]) : v;
   if (named && !fit.length) return v;
   const one = values.length === 1 && text && !things.length ? values[0] : undefined;
   const r = one ? readValue(v, one) : undefined;
   const several = r && !r.ok && r.why ? ` (${r.why})` : '';
   const all = [...listed.map((w) => JSON.stringify(w)), ...[...things, ...values].map(withArticle)];
   const takes = all.length > 1 ? `${all.slice(0, -1).join(', ')} or ${all.at(-1)}` : all[0];
+  const noThing = text && v !== '' && things.length > 0 && !named;
+  const came = there ? `${noThing ? 'the text ' : ''}${cameSaid(v)}` : 'nothing';
   throw new PbError(
     'E_INPUT',
-    `${says} ${takes}, and this is ${there ? cameSaid(v) : 'nothing'}${several}${fit.length ? ', which is more than one of them' : ''}`,
+    `${says} ${takes}, and this is ${came}${several}${fit.length ? ', which is more than one of them' : ''}`,
     {
       possibleCause:
         (one && whyNot(v, one)?.possibleCause) ??
-        'this may be because the kind it says is not the kind of value meant',
+        (noThing
+          ? `this may be because a text names no thing by itself: its type says which it is (the ${holdsSecret(v) ? '"…"' : cameSaid(v)} ${things[0]})`
+          : 'this may be because the kind it says is not the kind of value meant'),
     },
   );
 }

@@ -9,13 +9,12 @@ import { data, defineValue, saveToRun, withScope } from '../data/index.ts';
 import { onResolve } from '../template/index.ts';
 import { bindLine } from './bind.ts';
 import { stepEngine } from './core.ts';
-import { inItsTime } from './lists.ts';
-import { lengthSaid, refuseUnsaved, waitForValue } from './valuewait.ts';
+import { inItsTime, lengthSaid, refuseUnsaved, waitForValue } from './valuewait.ts';
 
 const phrase = (line: string) => bindLine(line, stepEngine()).actions[0];
 const waits = (line: string, timeout: number) => {
   const a = phrase(line);
-  return inItsTime(a, () => waitForValue(a, timeout));
+  return inItsTime(a, (x) => waitForValue(x, timeout));
 };
 const later = (ms: number, fn: () => unknown) => setTimeout(fn, ms);
 
@@ -68,6 +67,25 @@ test('its time running out fails, or with a time beside it says that nothing cam
     assert.deepEqual(told, []);
     // A reference that cannot be read is no matter of time.
     await assert.rejects(waits('wait for "{{a | b}}"', 5000), /a function goes around the name/);
+  });
+});
+
+test('a saved time beside a wait is read each time the wait begins', async (t) => {
+  ownRun(t);
+  await withScope('test', 'a test', async () => {
+    const line = 'wait for "{{run: never}}" or {{pause}} duration';
+    for (const [pause, least] of [
+      ['200 milliseconds', 190],
+      ['0.6 seconds', 590],
+    ] as const) {
+      data.scope.set('pause', pause);
+      const from = Date.now();
+      assert.equal(await waits(line, 5000), false);
+      const took = Date.now() - from;
+      assert.ok(took >= least && took < least + 1500, `${pause}: ${took} ms`);
+    }
+    data.scope.set('pause', '5');
+    await assert.rejects(waits(line, 5000), /holds "5", which is no length of time/);
   });
 });
 

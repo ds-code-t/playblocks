@@ -201,8 +201,29 @@ test('a time that is waited is read before the test runs, and what is no time is
   assert.match(why('advance the Clock by 500'), /its unit is missing/);
   assert.match(why('wait for "Done"'), /named with its kind \(the "Done" Text\)/);
   assert.match(why('wait for "-5 seconds"'), /never back/);
-  assert.match(why('wait for "{{n}} seconds"'), /said to be one \({{pause}} duration\)/);
   assert.match(why('advance the Clock by {{n}}'), /said to be one \({{pause}} duration\)/);
+  // One that says its unit is advised as it stands, and never without the unit.
+  for (const [line, advised] of [
+    ['wait for "{{n}} seconds"', '"{{n}} seconds" duration'],
+    ['wait for "{{n}}" seconds', 'wait for "{{n}} seconds" duration'],
+    ['wait for {{n}} seconds', 'wait for "{{n}} seconds" duration'],
+    ['wait for the "Done" Text or "{{n}} seconds"', '"{{n}} seconds" duration'],
+    ['wait for the "Done" Text or {{n}} seconds', 'wait for the "Done" Text or "{{n}} seconds" duration'],
+  ] as const) {
+    assert.ok(why(line).includes(advised), `${line}: ${why(line)}`);
+    const whole = advised.startsWith('wait') ? advised : line.replace(/"\{\{n\}\} seconds"$/, advised);
+    assert.equal(bindLine(whole, e).actions.length, 1, whole);
+  }
+  // Beside a wait a saved length of time stands as a written one does: at its end, and once.
+  const { timeoutOf, orTime } = one('wait for the "Done" Text or {{pause}} duration');
+  assert.deepEqual({ timeoutOf, orTime }, { timeoutOf: '{{pause}}', orTime: true });
+  assert.equal(one('wait for "{{run: token}}" or "{{n}} seconds" duration').timeoutOf, '{{n}} seconds');
+  for (const line of [
+    'wait for 5 seconds or the "Done" Text',
+    'wait for {{pause}} duration or 2 seconds',
+    'wait for the "Done" Text and 5 seconds',
+  ])
+    assert.throws(() => bindLine(line, e), /is one time, and stands at its end/, line);
 });
 
 test('a wait for a value is for one reference, and what is none says what to write instead', () => {
@@ -250,6 +271,10 @@ test('a wait for a value is for one reference, and what is none says what to wri
   assert.match(refused('wait for "Order {{id}}"').message, /this is not one value to wait for/);
   assert.match(refused('wait for "{{page: title}}"').message, /\{\{page: …\}\} is read once/);
   assert.match(refused('wait for "{{key: createOrder}}"').message, /\{\{key: …\}\} is read once/);
+  // What no step saves is there from the start, or never comes.
+  for (const ref of ['env: HOME', 'secret: token', 'config: use.baseURL', 'settings: level', 'data: users'])
+    assert.match(refused(`wait for "{{${ref}}}" or 5 seconds`).message, /from the start or never comes/, ref);
+  assert.deepEqual(said(one('wait for "{{test: token}}"')), { value: '{{test: token}}' });
 });
 
 test('what the grammar means: margins, value lists, option modes, browsers, colons', () => {

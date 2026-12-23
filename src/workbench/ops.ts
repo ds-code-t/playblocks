@@ -146,7 +146,7 @@ function runShown(
   plan: Plan,
   engine: ReturnType<typeof stepEngine>,
   pieces: LinePieces | undefined,
-  flows: () => ReturnType<typeof flowsDeclared>,
+  flows: () => FlowsDeclared,
 ): RunShown | undefined {
   const parts = runPartsOf(plan, engine);
   if (!parts) return undefined;
@@ -154,7 +154,7 @@ function runShown(
   const [{ word, value }] = plan.actions;
   const flow =
     (word === 'run' || word === 'run flow') && value !== undefined && !hasReference(value)
-      ? flows().get(value)
+      ? flows().declared.get(value)
       : undefined;
   const [wrong] = flow ? runProblems(plan, () => flow) : [];
   return {
@@ -169,8 +169,8 @@ function runShown(
 }
 
 /** The project's flows as their files declare them, read once and only when a line asks. */
-function flowsOnce(cwd: string): () => ReturnType<typeof flowsDeclared> {
-  let flows: ReturnType<typeof flowsDeclared> | undefined;
+function flowsOnce(cwd: string): () => FlowsDeclared {
+  let flows: FlowsDeclared | undefined;
   return () => (flows ??= flowsDeclared(cwd));
 }
 
@@ -221,7 +221,7 @@ function writeEditedSteps(model: SpecModel): void {
     delete b.invalid;
   });
 }
-import { definitionSource, flowsDeclared, projectDefinitions } from './source.ts';
+import { definitionSource, type FlowsDeclared, flowsDeclared, projectDefinitions } from './source.ts';
 import { openWindow } from './window.ts';
 import {
   cardInWindow,
@@ -640,12 +640,7 @@ function definitionsRefused(): string | undefined {
  * Every step sentence and {{ }} template in a spec, checked; problems with their line. `told`: what is
  * said once for the project, whatever its steps are, so no step says it again.
  */
-function checkSpecText(
-  text: string,
-  cwd: string,
-  flows: ReturnType<typeof flowsDeclared>,
-  told?: string,
-): SpecProblem[] {
+function checkSpecText(text: string, cwd: string, flows: FlowsDeclared, told?: string): SpecProblem[] {
   const out: SpecProblem[] = [];
   const known = projectFunctions(cwd);
   const calls = stepCalls(text, {
@@ -660,7 +655,10 @@ function checkSpecText(
       const slip = withBlockGrammar(c.grammar as never, () => {
         // A claim is asked about as the line it reads as.
         const plan = c.how === 'test' ? readClaim(sentence) : parseSentence(sentence);
-        for (const problem of [...runProblems(plan, (name) => flows.get(name)), ...unknownUsers(plan)])
+        for (const problem of [
+          ...runProblems(plan, (name) => flows.declared.get(name), flows.meant),
+          ...unknownUsers(plan),
+        ])
           out.push({ line: c.line, problem, sentence });
         return typeSlips(plan.sentence);
       });

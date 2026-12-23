@@ -14,6 +14,11 @@ const FLOWS: Record<string, FlowDeclared> = {
     sets: {},
   },
   Greet: { inputs: { who: { kind: 'text' } }, sets: { admin: { who: 'Alice' }, none: {} } },
+  // Its declaration is wrong in itself: a default, and a value of a set.
+  Odd: {
+    inputs: { count: { kind: 'number', default: 'many' }, by: { kind: 'Row', default: null } },
+    sets: { few: { count: 2 }, some: { count: 'some' }, worked: { count: null } as never },
+  },
   Plain: { inputs: {}, sets: {} },
   // What only running its file tells is there, and no more is known of it.
   Worked: { inputs: { day: { kind: 'date', default: null } }, sets: {} },
@@ -65,7 +70,7 @@ test('what only the run tells is left to it: a map, the context, a reference', (
 });
 
 test('a value written out is of the kind the flow says', () => {
-  const buyer = 'passing "buyer" set to "Ada"';
+  const buyer = 'passing "buyer" set to the "Ada" Row';
   right(
     `run "Checkout" ${buyer} and "count" set to "3" and "how" set to "slow"`,
     `run "Checkout" ${buyer} and "count" set to 3`,
@@ -79,5 +84,28 @@ test('a value written out is of the kind the flow says', () => {
   ]);
   assert.deepEqual(wrong(`run "Checkout" ${buyer} and "how" set to "quick"`), [
     'the how of "Checkout" is "fast" or "slow", and this is "quick"',
+  ]);
+});
+
+test('a text is no thing, where the flow says a type', () => {
+  assert.deepEqual(wrong('run "Checkout" passing "buyer" set to "Ada"'), [
+    'the buyer of "Checkout" is a Row, and this is the text "Ada"',
+  ]);
+  right('run "Checkout" passing "buyer" set to {{row}}');
+});
+
+test('what the flow itself declares is of its kinds, and a set fills what has no default', () => {
+  right('run "Odd"', 'run "Odd" using the "few" Profile', 'run "Odd" using the "worked" Profile');
+  right('run "Odd" passing "count" set to 3 using the "some" Profile');
+  assert.deepEqual(wrong('run "Odd" using the "some" Profile'), [
+    'the count of "Odd" is a number, and this is "some"',
+  ]);
+  assert.deepEqual(wrong('run "Greet" using the "none" Profile'), ['"Greet" needs its input "who" (text)']);
+  right('run "Greet" passing "who" set to "Bo" using the "none" Profile');
+});
+
+test('a set of a flow that has none, in the words of the run', () => {
+  assert.deepEqual(wrong('run "Plain" using the "x" Profile'), [
+    'flow "Plain" has no set of values named "x" (it has none; an input is filled by its name)',
   ]);
 });

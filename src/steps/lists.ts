@@ -100,20 +100,6 @@ export async function waitForThings(
   return (every ? ts.every((t) => t.gone) : ts[i]!.gone) || undefined;
 }
 
-/**
- * `… or 20 seconds`: the wait ends when either happens and never fails. It gives back what it waited for
- * as the wait does, true where that is nothing to keep, and false when the time ran out.
- */
-export async function inItsTime(a: StepAction, wait: () => Promise<unknown>): Promise<unknown> {
-  if (!a.orTime) return wait();
-  try {
-    return (await wait()) ?? true;
-  } catch (e) {
-    if ((e as PbError).code === 'E_TIMEOUT') return false;
-    throw e;
-  }
-}
-
 /** Run a phrase whose target is a list: on each thing, on one that is ready, or a check of none. */
 export async function overList(a: StepAction, p: ListPlace): Promise<unknown> {
   const { quantifier, items } = listOf(a.target)!;

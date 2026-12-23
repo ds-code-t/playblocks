@@ -322,7 +322,7 @@ export function slotKit(
 ): SlotKit {
   return {
     text: (v, how) => (how ? textOut(v, how, tell) : text(v)),
-    value: (v) => resolve(v),
+    value: (v, whole) => resolve(v, { whole }),
     unfilled(v) {
       resolve(v);
       return [...new Set(takeHoles())];

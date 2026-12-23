@@ -25,8 +25,8 @@ function kindsOf(written: string): OfKind {
   return k;
 }
 
-/** A value as the kind a definition writes; `says` starts the refusal, and names the definition. */
-export function ofKind(v: unknown, written: string, says: string): unknown {
+/** A value as the kind a definition writes; `says` starts the refusal, and names the definition; `named`: a text may name a thing, as in what a definition gives. */
+export function ofKind(v: unknown, written: string, says: string, named = false): unknown {
   let kinds: OfKind;
   try {
     kinds = kindsOf(written);
@@ -36,7 +36,7 @@ export function ofKind(v: unknown, written: string, says: string): unknown {
       ...(e.possibleCause ? { possibleCause: e.possibleCause } : {}),
     });
   }
-  if (!(v instanceof NamedElement)) return asKind(v, kinds, says);
+  if (!(v instanceof NamedElement)) return asKind(v, { ...kinds, named }, says);
   // An element is itself where its type is asked for, or anything is; else it is the value it holds.
   const { type, is, description } = thingKept(v);
   const { things = [], values = [] } = kinds;
@@ -51,14 +51,18 @@ export function ofKind(v: unknown, written: string, says: string): unknown {
   );
 }
 
-onGives((v, gives, name) => ofKind(v, gives, `${name} gives`));
-onInput(async (v, { name, kind, what }) => {
+onGives((v, gives, name) => ofKind(v, gives, `${name} gives`, true));
+/** What a run gives an input of what it runs, as the kind that says it is. */
+export const inputOf = (v: unknown, { name, kind, what }: { name: string; kind: string; what: string }) =>
+  ofKind(v, kind, `the ${name} of ${what} is`);
+onInput(async (v, input) => {
   // One called "password" is given a secret, as a field of that name is.
   const owner = getTestScope();
-  if (typeof v === 'string' && !hasReference(v) && secretName(name)) addSecret(v, owner ? { owner } : {});
+  if (typeof v === 'string' && !hasReference(v) && secretName(input.name))
+    addSecret(v, owner ? { owner } : {});
   // A type of the project's is a kind too, whether or not a line has read its types yet.
   needDefinitions(process.cwd());
-  return ofKind(v, kind, `the ${name} of ${what} is`);
+  return inputOf(v, input);
 });
 onCall(ofKind);
 

@@ -61,6 +61,31 @@ test('one that never comes', async () => {
   expect(await took(() => pb('try immediately wait for "{{run: never}}"'))).toBeLessThan(600);
 });
 
+test('as a condition: the value that came, and no where the time ran out', async ({ page }) => {
+  await page.setContent(PAGE);
+  await pb('save "no" as "flag", then save "400 milliseconds" as "pause"');
+  const takes = async (wait) => pb('if ' + wait + ', return "yes", else return "no"');
+  for (const able of ['', 'able to ']) {
+    expect(await takes(able + 'wait for "{{run: never}}" or 400 milliseconds'), able).toBe('no');
+    expect(await takes(able + 'wait for the "Nope" Text or 400 milliseconds'), able).toBe('no');
+    expect(await takes(able + 'wait for the "Nope" Text or {{pause}} duration'), able).toBe('no');
+    expect(await takes(able + 'wait for the "Done" Text or 400 milliseconds'), able).toBe('yes');
+    expect(await takes(able + 'wait for "{{run: token}}" or 5 seconds'), able).toBe('yes');
+  }
+  // It goes by the value where one came; to be able to wait for it is that it came.
+  expect(await takes('wait for "{{flag}}" or 400 milliseconds')).toBe('no');
+  expect(await takes('able to wait for "{{flag}}" or 400 milliseconds')).toBe('yes');
+  // With no time beside it, one that does not come fails the test, as any step does.
+  await expect(pb('if wait for "{{run: never}}", log "x"', { timeout: 300 })).rejects.toThrow(/has no value yet/);
+});
+
+test('a value of this test alone is given by no other', async () => {
+  await pb('save "1" to the run as "shared"');
+  await expect(pb('wait for "{{test: shared}}"', { timeout: 300 })).rejects.toThrow(
+    /a value of this test alone.*in the background.*is read as \\{\\{run: shared\\}\\}/s,
+  );
+});
+
 test('a bare name that holds nothing names no thing to wait for', async ({ page }) => {
   await page.setContent(PAGE);
   for (const line of ['wait for {{run: never}}', 'wait for {{run: never}} or 5 seconds']) {

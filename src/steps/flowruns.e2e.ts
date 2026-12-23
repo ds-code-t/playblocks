@@ -34,6 +34,7 @@ flow('Take', { inputs: { what: { kind: 'data' }, note: { kind: 'text', default: 
   await pb('log "{{note}}"');
   return typeof what === 'object' ? resolve('{{what.type}}') : what;
 });
+flow('Bill', { inputs: { price: { kind: 'money', default: null } } }, async () => resolve('{{price.amount}}'));
 flow('See', async () => ({ test: data.has('mine'), run: data.has('ofRun'), group: data.has('near') }));
 const logIn = flow('Log in', { inputs: { user: { kind: 'text' }, password: { kind: 'text' } } }, async () => {
   await pb('enter "{{password}}" into the "Password" Textbox');
@@ -90,6 +91,10 @@ test('what is passed: by name, a whole map, a value of the page, each as the kin
   expect(await fails('run "Take" passing "what" set to 1 and "what" set to 2')).toMatch(/"what" is set twice/);
   expect(await fails('run "Take" passing "waht" set to 1')).toMatch(/takes no input "waht".*may be misspelt/);
   expect(await fails('run "Take"')).toMatch(/needs its input "what" \\(data\\)/);
+  // What names nothing says so, whatever it is passed.
+  expect(await fails('run "Tkae" passing "what" set to 1')).toMatch(/nothing to run called "Tkae"/);
+  // An input that may be left out is nothing then, and a bare number is a value of the kind.
+  expect([await pb('run "Bill"'), await pb('run "Bill" passing "price" set to 5')]).toEqual([null, 5]);
   expect(await fails('run "Take" passing "what" set to "{{nobody}}"')).toMatch(/the what of "Take" is .*this is nothing/);
   expect(await fails('run "Checkout" passing "count" set to "many"')).toMatch(/the count of "Checkout" is a number, and this is "many"/);
   is('order', null);
@@ -100,7 +105,7 @@ test('a row passed is the row: the flow finds it again, kept before or found by 
   expect(await pb('run "Edit" passing "buyer" set to the "Bo Edit" Row')).toBe('Row: Bo Edit');
   await expect(page.locator('button').nth(1)).toHaveText('Edited');
   await pb('save the 1st Row as "row"');
-  await pb('run "Edit" passing "buyer" set to "{{row}}"');
+  expect(await pb('run "Edit" passing "buyer" set to "{{row}}"')).toBe('Row: Ada Edit');
   await expect(page.locator('button').first()).toHaveText('Edited');
   await page.setContent(HTML);
   await pb('save the 2nd Row as "buyer"');
@@ -108,6 +113,9 @@ test('a row passed is the row: the flow finds it again, kept before or found by 
   await expect(page.locator('button').nth(1)).toHaveText('Edited');
   expect(await fails('run "Edit" passing "buyer" set to the 1st Button')).toMatch(/the buyer of "Edit" is a Row, and this is the 1st Button/);
   expect(await fails('run "Edit" passing "buyer" set to the "Cy" Row')).toMatch(/no Row is called "Cy"/);
+  expect(await fails('run "Edit" passing "buyer" set to "Bo"')).toMatch(
+    /the buyer of "Edit" is a Row, and this is the text "Bo".*the "Bo" Row/,
+  );
   // In a place the line led to, the flow looks there too.
   await page.setContent(HTML);
   await pb('in the Table, run "Edit" passing "buyer" set to the "Ada Edit" Row');

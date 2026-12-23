@@ -863,6 +863,7 @@ registerSource(
     about:
       'A setting in force where the line stands, nearest block first; a part by its path (visibility.opacity). A setting nothing sets has no value: $default gives one.',
     example: '{{settings: waitTime}}',
+    steady: true,
     unset: unsetSays,
     part: (key) => settingWords()[key],
   },

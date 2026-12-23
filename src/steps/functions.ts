@@ -33,8 +33,11 @@ export function functionProblem(key: string, parts: Record<string, unknown> | 'o
   return undefined;
 }
 
-/** What reads a value as the kind a definition says (the grammar's one reader of a kind, which reads this module too). */
-type AsKind = (v: unknown, kind: string, says: string) => unknown;
+/**
+ * What reads a value as the kind a definition says (the grammar's one reader of a kind, which reads this module
+ * too); `named`: a text may be the name of a thing.
+ */
+type AsKind = (v: unknown, kind: string, says: string, named?: boolean) => unknown;
 let asKind: AsKind = (v) => v;
 export function onCall(read: AsKind): void {
   asKind = read;
@@ -65,6 +68,8 @@ function callOf(h: HeldDefinition, { inputs = {}, gives }: FunctionSays): (...ar
       names.map((name, i) => {
         const { kind, default: other } = inputs[name];
         const v = args[i] ?? other;
+        // One that may be left out, as a flow's: it is nothing then.
+        if (v === null && other === null) return [name, null];
         // One of any kind comes as what it stands for (a date its text), one of a kind as a value of it.
         if (kind.trim() === 'data') return [name, Array.isArray(v) ? v.map(standsFor) : standsFor(v)];
         return [name, asKind(v, kind, `the ${name} of ${said} is`)];
@@ -72,7 +77,7 @@ function callOf(h: HeldDefinition, { inputs = {}, gives }: FunctionSays): (...ar
     );
     const out = run(given);
     if (gives === undefined) return out;
-    const read = (v: unknown) => asKind(v, gives, `${said} gives`);
+    const read = (v: unknown) => asKind(v, gives, `${said} gives`, true);
     return out instanceof Promise ? out.then(read) : read(out);
   };
 }

@@ -4,7 +4,7 @@
 // inside the calling test; "tests/pay.spec.ts > Pay by card" runs that test as its own separate run
 // (Playwright cannot start a test inside another), waits for it, and gives back its result and
 // what it saved. A flow with `test: true` also runs as a regular top-level test (flowTests()).
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runTests } from '../config/index.ts';
@@ -187,6 +187,7 @@ export async function runTestByPath(
 ): Promise<{ status: string; saved: Record<string, unknown> }> {
   const tag = `n${process.pid}-${++nestedN}`;
   const map = join(cwd, '.playblocks', `nested-${tag}.json`);
+  mkdirSync(join(cwd, '.playblocks'), { recursive: true });
   writeFileSync(map, JSON.stringify({ tests: {} }));
   const runData = { ...JSON.parse(process.env.PLAYBLOCKS_RUN_DATA || '{}'), ...input };
   const grep = `^.*${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;

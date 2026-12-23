@@ -101,6 +101,7 @@ import {
   hasReference,
   isExpression,
   isReference,
+  isSteady,
   onlyReference,
   quotedWords,
   reference,
@@ -2263,18 +2264,21 @@ function waitFor(r: Reading, v: VerbInput): Unworded {
     const items = r.items as Reading[];
     const rest = items.slice(0, -1);
     const last = items.at(-1)!;
-    const time = savedText(last, v.ctx) === undefined ? lengthOf(last, v) : undefined;
+    const saved = savedText(last, v.ctx);
+    const time = saved === undefined ? lengthOf(last, v) : saysLength(last, v.ctx) ? saved : undefined;
     const noTime = (x: Reading) =>
       savedText(x, v.ctx) === undefined ? lengthOf(x, v) === undefined : !saysLength(x, v.ctx);
     if (time !== undefined && rest.every(noTime))
       return {
         ...waitFor(rest.length > 1 ? { ...r, items: rest } : rest[0]!, v),
-        timeout: time,
+        ...(typeof time === 'number' ? { timeout: time } : { timeoutOf: time }),
         orTime: true,
       };
   }
-  if (isNode(r) && idOf(r) === 'anys' && many(r.items).some((x) => savedText(x, v.ctx) !== undefined))
-    throw oneValueAtATime(r, v);
+  if (isNode(r) && idOf(r) === 'anys') {
+    if (many(r.items).some((x) => isLength(x, v.ctx))) throw timeStandsLast(r, v);
+    if (many(r.items).some((x) => savedText(x, v.ctx) !== undefined)) throw oneValueAtATime(r, v);
+  }
   if (isNode(r) && idOf(r) === 'noun.group' && !many(r.filters).length) return waitFor(r.group as Reading, v);
   const t = typeOf(r);
   if (t && NAMED_ALONE.has(t)) return waitForNamed(r as N, t, v);
@@ -2479,7 +2483,13 @@ function passed(o: N, v: VerbInput, out: Unworded): void {
     const typed: VerbInput['typed'] = [];
     const slot = readSlot(value, { ...v, typed });
     const as = [...(readAs(value, v.ctx).readAs ?? []), ...typed];
-    const from = { word: word('save'), ...slot, ...(as.length ? { readAs: as } : {}), reading: x };
+    const from = {
+      word: word('get'),
+      ...slot,
+      whole: true,
+      ...(as.length ? { readAs: as } : {}),
+      reading: x,
+    };
     out.passing.push({ name, from });
   }
 }
@@ -2566,7 +2576,7 @@ function lengthOf(r: Reading, v: VerbInput): number | undefined {
       : o.quote === 'number' || isBareNumber(o.text)
         ? `its unit is missing (${o.text} seconds)`
         : hasReference(o.text) || o.quote === 'template'
-          ? LENGTH_SAVED
+          ? lengthSaved(o.text)
           : /^\s*-\s*\d/.test(o.text)
             ? 'time runs on, never back'
             : `a thing is named with its kind (the ${typeof r === 'string' ? r : JSON.stringify(o.text)} Text)`;
@@ -2586,7 +2596,7 @@ function valueAwaited(r: Reading, v: VerbInput): Unworded | undefined {
   if (ref === undefined)
     throw no(
       'this is not one value to wait for',
-      `${LENGTH_SAVED}, and a thing is named with its kind (the ${JSON.stringify(written)} Text)`,
+      `${lengthSaved(written)}, and a thing is named with its kind (the ${JSON.stringify(written)} Text)`,
     );
   const { source, rest } = reference.readHead(ref);
   if (source && reference.STEP_SOURCES.has(source))
@@ -2595,6 +2605,11 @@ function valueAwaited(r: Reading, v: VerbInput): Unworded | undefined {
       source === 'page'
         ? 'a thing on the page is waited for by its name and its kind (the "Done" Text)'
         : 'what it runs has given its value by the time the phrase has it',
+    );
+  if (isSteady(ref))
+    throw no(
+      `{{${ref.trim()}}} is there from the start or never comes, so there is nothing to wait for`,
+      `what a step saves is meant: it is read by its name alone ("{{${rest}}}")`,
     );
   if (isExpression(rest))
     throw no(
@@ -2605,15 +2620,31 @@ function valueAwaited(r: Reading, v: VerbInput): Unworded | undefined {
 }
 
 /** The refusal of a list with a value in it: a wait is for one. */
-const oneValueAtATime = (list: N, v: VerbInput) =>
+const oneValueAtATime = (list: N, v: VerbInput) => {
+  const last = savedText(many(list.items).at(-1)!, v.ctx);
+  const why =
+    list.join !== 'or'
+      ? 'both are needed: each has a wait of its own (wait for "{{a}}", then wait for "{{b}}")'
+      : last !== undefined && endsInTime(last)
+        ? lengthSaved(last)
+        : 'either will do: a loop asks for both (until "{{a}}" is resolved, or "{{b}}" is resolved, wait for 1 second)';
+  return cannot(list, v.ctx.line, 'a wait is for one value', `this may be because ${why}`);
+};
+
+/** The refusal of a time that stands anywhere but at the end of what is waited for. */
+const timeStandsLast = (list: N, v: VerbInput) =>
   cannot(
     list,
     v.ctx.line,
-    'a wait is for one value',
+    'how long a wait lasts at most is one time, and stands at its end',
     list.join === 'or'
-      ? 'this may be because either will do: a loop asks for both (until "{{a}}" is resolved, or "{{b}}" is resolved, wait for 1 second)'
-      : 'this may be because both are needed: each has a wait of its own (wait for "{{a}}", then wait for "{{b}}")',
+      ? 'this may be because it stands in front (wait for the "Done" Text or 5 seconds)'
+      : 'this may be because both are needed: each has a wait of its own (wait for 5 seconds, then wait for the "Done" Text)',
   );
+
+/** Whether a length of time is written there, or a saved one is said to be one. */
+const isLength = (r: Reading, c: BindCtx): boolean =>
+  (isNode(r) && idOf(r) === 'lit.amount') || saysLength(r, c);
 
 /** Whether a saved value is said to be a length of time (`{{pause}} duration`, `'duration: {{pause}}'`). */
 const saysLength = (r: Reading, c: BindCtx): boolean =>
@@ -2636,7 +2667,11 @@ function savedText(r: Reading, c: BindCtx): string | undefined {
 
 /** How a value with a kind or a unit is read. */
 const VALUE_NODES = new Set(['lit.typed', 'ref.typed', 'lit.measure']);
-const LENGTH_SAVED = 'a saved length of time is said to be one ({{pause}} duration)';
+/** Whether a text ends with a unit of time (`{{x}} seconds`). */
+const endsInTime = (text: string): boolean => spanUnit(text.trim().split(/\s+/).at(-1)!) !== undefined;
+/** How a saved length of time is written: a text that ends with a unit of time, as it stands. */
+const lengthSaved = (written: string): string =>
+  `a saved length of time is said to be one (${endsInTime(written) ? JSON.stringify(written) : '{{pause}}'} duration)`;
 
 defineBinder('advance', (v) => {
   const b = need(v.b, v, 'how far');
@@ -2644,7 +2679,12 @@ defineBinder('advance', (v) => {
   if (saved !== undefined && saysLength(b, v.ctx)) return { clock: 'forward', msOf: saved };
   const ms = lengthOf(b, v);
   if (ms === undefined)
-    throw cannot(v.node, v.ctx.line, 'this is no length of time', `this may be because ${LENGTH_SAVED}`);
+    throw cannot(
+      v.node,
+      v.ctx.line,
+      'this is no length of time',
+      `this may be because ${lengthSaved(saved ?? '')}`,
+    );
   return { clock: 'forward', ms };
 });
 // The browser's own are its Passkeys; a type of the project's that can be used has its own way.
@@ -4006,7 +4046,8 @@ function settlePlaces(a: StepAction, c: BindCtx): StepAction[] {
   delete a.there;
   if (at?.length === 1 && at[0].app) a.inApp = at[0].app;
   else if (at) a.there = at;
-  for (const x of [a.cond, a.works, a.untilAction, ...(a.chain?.items ?? [])])
+  const parts = [a.cond, a.works, a.untilAction, ...(a.chain?.items ?? [])];
+  for (const x of [...parts, ...(a.passing ?? []).map((p) => p.from)])
     if (x) settlePlaces(x as StepAction, c);
   return at ?? [];
 }

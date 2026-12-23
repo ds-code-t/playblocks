@@ -45,6 +45,7 @@ export {
   FUNCTION_HELP,
   functionEntries,
   sourceEntries,
+  isSteady,
   maskText,
   onResolve,
   registerFunction,

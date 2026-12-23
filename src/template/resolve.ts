@@ -89,6 +89,8 @@ export interface ResolveOptions {
   escape?: (text: string) => string;
   /** What is found is given as it is kept: each template in it is filled where it is read (`partsOf`). */
   asKept?: boolean;
+  /** A reference to a kept element is that element, not the value it holds. */
+  whole?: boolean;
 }
 
 /** A source returns the value for a key, or undefined when it has none. */
@@ -104,6 +106,8 @@ interface SourceSaid {
   unset?: (key: string) => string;
   /** The part of its value a key alone stands for ({{settings: level}} is level.steps), where there is one. */
   part?: (key: string) => string | undefined;
+  /** What it gives is there from the start or never comes, since no step saves it: nothing waits for one. */
+  steady?: true;
 }
 
 const sources = new Map<string, Source>();
@@ -550,7 +554,7 @@ function pathValue(root: unknown, path: string): unknown {
 // Built-in sources.
 registerSource(
   'env',
-  { about: 'An environment variable of the run.', example: '{{env: HOME}}' },
+  { about: 'An environment variable of the run.', example: '{{env: HOME}}', steady: true },
   (key) => process.env[key],
 );
 const SUITE = {
@@ -572,7 +576,11 @@ registerSource('suite', SUITE, (key, o) => {
 });
 registerSource(
   'config',
-  { about: "The running test's config and its project's use options.", example: '{{config: use.baseURL}}' },
+  {
+    about: "The running test's config and its project's use options.",
+    example: '{{config: use.baseURL}}',
+    steady: true,
+  },
   (key, o) => pathValue(o.config ?? testConfig(), key),
 );
 const FILE = {
@@ -678,9 +686,16 @@ registerSource(
   {
     about: 'A secret by name, from a secret provider or the environment; masked in logs and records.',
     example: '{{secret: apiToken}}',
+    steady: true,
   },
   (key) => readSecret(key),
 );
+
+/** Whether what a reference reads is there from the start or never comes: what a source such as `env:` gives, and the data files. */
+export function isSteady(ref: string): boolean {
+  const { source, layers } = readHead(ref);
+  return source ? !!sourcesSaid.get(source)?.steady : layers?.join() === 'data';
+}
 
 /** Every source, with what it is and a reference that reads from it. */
 export function sourceEntries(): { key: string; about: string; example: string }[] {
@@ -1410,7 +1425,7 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
         ? readSource(h.source, h.rest, o)
         : evaluateQuery(toQuery(treeSpelling(inner, o)), o);
   // {{order}} alone gives a kept element's value, and nothing where it has none; its parts by path.
-  const is = v.value instanceof KeptThing ? standsFor(v.value) : v.value;
+  const is = v.value instanceof KeptThing && !o.whole ? standsFor(v.value) : v.value;
   if (is === undefined) v.missing ??= inner;
   const value = v.missing !== undefined ? null : is;
   const inputs = lastInputs;

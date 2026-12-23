@@ -187,15 +187,43 @@ export async function waitForState(name: string, state: StepState, timeout = 30_
 
 /**
  * At the end of a test: wait for every background run, one that another starts among them; gives back the
- * failures nothing waited on. Until all have ended each is there by name, so one may wait for another.
+ * failures nothing waited on. Until all have ended each is there by name, so one may wait for another. A run
+ * is part of its test: one that still goes on at `until`, when the test's time is over, is a failure too.
  */
-export async function settleBackground(ti: TestInfo): Promise<Error[]> {
+export async function settleBackground(ti: TestInfo, until: number): Promise<Error[]> {
   const runs: Runs = pending.get(ti) ?? new Set();
   const ended = new Set<Pending>();
-  for (let left = [...runs]; left.length; left = [...runs].filter((p) => !ended.has(p))) {
-    await Promise.allSettled(left.map((p) => p.promise));
-    for (const p of left) ended.add(p);
+  const goingOn = () => [...runs].filter((p) => !ended.has(p));
+  for (let left = goingOn(); left.length; left = goingOn()) {
+    const all = Promise.all(left.map((p) => p.promise.catch(() => undefined).then(() => ended.add(p))));
+    if (!(await inTime(all, until))) break;
   }
   pending.delete(ti);
-  return [...ended].flatMap((p) => (p.error && !p.reported ? [p.error] : []));
+  const lost = [...ended].flatMap((p) => (p.error && !p.reported ? [p.error] : []));
+  const over = goingOn().map(
+    ({ name }) =>
+      new PbError(
+        'E_TIMEOUT',
+        `"${name}" was still running in the background when the time of its test was over (${ti.timeout} ms)`,
+        {
+          possibleCause:
+            'this may be because it takes longer than the test may (test.setTimeout gives it more), or never ends',
+        },
+      ),
+  );
+  return [...lost, ...over];
+}
+
+/** Whether something is done by a time. */
+async function inTime(done: Promise<unknown>, until: number): Promise<boolean> {
+  if (until === Number.POSITIVE_INFINITY) return done.then(() => true);
+  let timer: NodeJS.Timeout | undefined;
+  const over = new Promise<false>((ok) => {
+    timer = setTimeout(() => ok(false), Math.max(0, until - Date.now()));
+  });
+  try {
+    return await Promise.race([done.then(() => true), over]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

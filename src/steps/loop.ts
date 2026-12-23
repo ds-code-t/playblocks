@@ -414,7 +414,8 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
   if (a.works) {
     // `if able to <step>`: true when it works, its failure kept, never thrown.
     try {
-      const step = settled(a.works);
+      // A wait whose time runs out did not work: only a wait that is no attempt gives false for it.
+      const step = settled(a.works.orTime ? { ...a.works, orTime: undefined } : a.works);
       await heard(side, () => side.attempt(step, c, true));
       return true;
     } catch (e) {

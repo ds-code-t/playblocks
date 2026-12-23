@@ -11,7 +11,7 @@ import {
   type StepOptions,
   step,
 } from './context.ts';
-import { checkInputs, filledInputs, type Inputs, type InputSets } from './inputs.ts';
+import { checkInputs, filledInputs, type Inputs, type InputSets, noSet } from './inputs.ts';
 import { keyedMap, rootOf, toldOf } from './keyed.ts';
 import { ValueMap } from './map.ts';
 import { Scope } from './scope.ts';
@@ -149,16 +149,7 @@ function setOf(name: string, sets: InputSets, set: string | undefined): Readonly
   const names = Object.keys(sets);
   if (set === undefined) return names.length ? sets[names[0]] : {};
   if (set in sets) return sets[set];
-  throw new PbError(
-    'E_NOT_FOUND',
-    `flow "${name}" has no set of values named "${set}"${names.length ? '' : ' (it has none; an input is filled by its name)'}`,
-    {
-      candidates: names,
-      possibleCause: names.length
-        ? `the set may be misnamed (one of: ${names.join(', ')})`
-        : `the flow may declare no sets (flow('${name}', { inputs: { … }, sets: { ${set}: { … } } }, fn))`,
-    },
-  );
+  throw noSet(`"${name}"`, sets, set);
 }
 
 /**

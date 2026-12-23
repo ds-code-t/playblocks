@@ -5,8 +5,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse as parseBabel } from '@babel/parser';
-import { type Inputs, plainValue } from '../data/index.ts';
-import { PbError } from '../registry/index.ts';
+import { catalogEntry, type Inputs, plainValue, treeValue } from '../data/index.ts';
+import { editDistance, PbError } from '../registry/index.ts';
 import { chainTo, type FlowDeclared, innermost, layersOf, profileChain } from '../steps/index.ts';
 import { toPosix } from '../paths/index.ts';
 
@@ -102,27 +102,59 @@ function declared(args: N[]): Partial<FlowDeclared> {
   return { ...(inputs ? { inputs } : {}), ...(sets ? { sets } : {}) };
 }
 
-/**
- * The flows of a project's files, each by the name a line runs it by and by its path
- * (`flows/pay.ts > Pay`, or the file alone where it defines one), as its file declares it; none for a name
- * that two files give, nor for one whose inputs or sets are worked out when the file runs.
- */
-export function flowsDeclared(cwd: string): Map<string, FlowDeclared> {
+/** The flows of a project, as its files say them. */
+export interface FlowsDeclared {
+  /**
+   * Each by the name a line runs it by and by its path (`flows/pay.ts > Pay`, or the file alone where it
+   * defines one), as its file declares it; none for a name that two files give, nor for one whose inputs or
+   * sets are worked out when the file runs.
+   */
+  declared: Map<string, FlowDeclared>;
+  /** The flow a name was probably meant as that no file gives to a flow, a step, a call or data. */
+  meant(name: string): string | undefined;
+}
+
+/** Whether a name is that of a value or a service call the project keeps as data. */
+function keptAsData(name: string, cwd: string): boolean {
+  if (catalogEntry(name, 'data', cwd) || catalogEntry(name, 'call', cwd)) return true;
+  const calls = treeValue('calls', cwd);
+  return !!calls && typeof calls === 'object' && name in calls;
+}
+
+/** The names a file gives what a line may run beside a flow: a step, a line, a run in the background. */
+const NAMES_GIVEN = /(?:\bname:\s*|\binBackground\(\s*|\bas\s+\\?)(["'`])((?:(?!\1)[^\\])+)/g;
+
+export function flowsDeclared(cwd: string): FlowsDeclared {
   const found = new Map<string, Partial<FlowDeclared>[]>();
+  const titles = new Set<string>();
+  const others = new Set<string>();
   for (const f of sourceFiles(cwd)) {
     const src = readFileSync(f, 'utf8');
+    for (const [, , name] of src.matchAll(NAMES_GIVEN)) others.add(name);
     const ast = src.includes('flow(') ? parse(src) : undefined;
     const path = toPosix(relative(cwd, f));
     const flows = ast ? flowCalls(ast) : [];
+    for (const { title } of flows) titles.add(title);
     for (const { title, declares } of flows)
       for (const ref of [title, `${path} > ${title}`, ...(flows.length === 1 ? [path] : [])])
         found.set(ref, [...(found.get(ref) ?? []), declares]);
   }
-  return new Map(
-    [...found].flatMap(([title, [{ inputs, sets }, ...more]]) =>
+  const declared = new Map(
+    [...found].flatMap(([title, [{ inputs, sets }, ...more]]): [string, FlowDeclared][] =>
       more.length || !inputs || !sets ? [] : [[title, { inputs, sets }]],
     ),
   );
+  return {
+    declared,
+    meant(name) {
+      const [head] = name.split('.');
+      // A short name is near to many; a path says a file, which the run itself looks for.
+      if (head.length < 4 || found.has(name) || titles.has(head) || others.has(head)) return undefined;
+      if (/[/\\>]/.test(name) || keptAsData(head, cwd)) return undefined;
+      const off = (t: string) => editDistance(t.toLowerCase(), head.toLowerCase(), 2);
+      return [...titles].filter((t) => off(t) <= 2).sort((a, b) => off(a) - off(b))[0];
+    },
+  };
 }
 
 function commentAbove(n: N): string | undefined {

@@ -27,19 +27,38 @@ export async function refuseUnsaved(a: StepAction): Promise<void> {
 }
 
 /** How long a phrase says, in milliseconds: written in it, or what a saved value holds; undefined where it says none. */
-export function lengthSaid(a: StepAction): number | undefined {
-  if (a.msOf === undefined) return a.ms;
-  const v = resolve(a.msOf);
+export const lengthSaid = (a: StepAction): number | undefined =>
+  a.msOf === undefined ? a.ms : savedLength(a.msOf);
+
+/** What a saved length of time comes to, in milliseconds. */
+function savedLength(written: string): number {
+  const v = resolve(written);
   // One reference that finds nothing stops the step, as wherever a step needs a value.
-  if (v === null || v === undefined) text(a.msOf);
+  if (v === null || v === undefined) text(written);
   const read = readValue(v, 'duration');
   const bare = !readAsOf(v) && isBareNumber(textOf(v));
   if (read.ok && !bare && Number(read.plain) >= 0) return Number(read.plain);
-  throw new PbError('E_INPUT', `${a.msOf} holds ${cameSaid(v)}, which is no length of time`, {
+  throw new PbError('E_INPUT', `${written} holds ${cameSaid(v)}, which is no length of time`, {
     possibleCause: bare
       ? `this may be because its unit is missing (${textOf(v)} seconds)`
       : 'this may be because it holds another value: a length of time is a number and its unit, zero or more (2 minutes)',
   });
+}
+
+/**
+ * `… or 20 seconds`: the wait ends when either happens and never fails. It gives back what it waited for
+ * as the wait does, true where that is nothing to keep, and false when the time ran out. `wait` is given the
+ * phrase with its time, where that is a saved one.
+ */
+export async function inItsTime(a: StepAction, wait: (a: StepAction) => Promise<unknown>): Promise<unknown> {
+  const timed = a.timeoutOf === undefined ? a : { ...a, timeout: savedLength(a.timeoutOf) };
+  if (!a.orTime) return wait(timed);
+  try {
+    return (await wait(timed)) ?? true;
+  } catch (e) {
+    if ((e as PbError).code === 'E_TIMEOUT') return false;
+    throw e;
+  }
 }
 
 /** The run in the background a reference reads from (`upload.$RETURN`), where it reads from one. */
@@ -50,10 +69,18 @@ function runRead(ref: string): string | undefined {
   return backgroundEnd(name) && name;
 }
 
+/** Whether a reference reads what is saved to the run, where nothing nearer has it: what another test can give. */
+function ofTheRun(ref: string): boolean {
+  const { layers } = reference.readHead(ref);
+  return !layers || layers.includes('run');
+}
+
 /** Why a value has not come, as far as it can be told. */
-function whyNot(): string {
+function whyNot(ref: string): string {
   const workers = currentTestInfo()?.config.workers;
   if (workers === undefined) return 'this may be because nothing has saved it';
+  if (!ofTheRun(ref))
+    return `this may be because it is a value of this test alone, so only what the test runs in the background can save it; what another test saves to the run is read as {{run: ${reference.readHead(ref).rest}}}`;
   // Another machine's tests save to the same run's map.
   if (workers === 1 && !process.env.PLAYBLOCKS_RUN_MAP)
     return 'this may be because the run has one worker: no other test runs while this one waits, so only what it runs in the background can save it';
@@ -69,13 +96,13 @@ export async function waitForValue(a: StepAction, usual: number): Promise<unknow
   const timeout = a.timeout ?? usual;
   const ref = onlyReference(a.value)!;
   const said = `{{${ref.trim()}}}`;
-  const stop = followRunMap();
+  const run = await followRunMap();
   try {
     const got = await until(timeout, async () => {
       refuseLeftOver('the rest of the wait');
-      const run = runRead(ref);
-      const end = run === undefined ? undefined : backgroundEnd(run);
-      const { value, missing } = await lookFor(ref);
+      const reads = runRead(ref);
+      const end = reads === undefined ? undefined : backgroundEnd(reads);
+      const { value, missing } = await run.look(() => lookFor(ref));
       if (!missing) return { value };
       if (!end) return undefined;
       const failed = a.orTime ? undefined : end.tell();
@@ -83,7 +110,7 @@ export async function waitForValue(a: StepAction, usual: number): Promise<unknow
       // With a time beside the wait, no more to come is as good as that time running out.
       throw new PbError(
         a.orTime ? 'E_TIMEOUT' : 'E_STATE',
-        `"${run}" ended (${end.status}), and ${said} has no value`,
+        `"${reads}" ended (${end.status}), and ${said} has no value`,
         {
           possibleCause:
             ranWithNoKey(ref) ??
@@ -92,10 +119,15 @@ export async function waitForValue(a: StepAction, usual: number): Promise<unknow
       );
     });
     if (got) return valueReadAs(a, a.value, got.value);
+    const away = ofTheRun(ref) ? run.away() : undefined;
+    throw new PbError('E_TIMEOUT', `${said} has no value yet: timed out after ${timeout} ms`, {
+      possibleCause:
+        ranWithNoKey(ref) ??
+        (away === undefined
+          ? whyNot(ref)
+          : `this may be because the machine that holds what is saved to the run is not reached: ${away}`),
+    });
   } finally {
-    stop();
+    run.stop();
   }
-  throw new PbError('E_TIMEOUT', `${said} has no value yet: timed out after ${timeout} ms`, {
-    possibleCause: ranWithNoKey(ref) ?? whyNot(),
-  });
 }

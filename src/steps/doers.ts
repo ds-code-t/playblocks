@@ -30,8 +30,8 @@ export interface DoKit {
   unfilled(v: string): string[];
   /** A value as written, resolved where the phrase uses it; `how` says what it leaves as (typed, selected). */
   text(v: string | undefined, how?: string): string;
-  /** A value as written, resolved to what it holds (text, a number, a map, a list). */
-  value(v: string): unknown;
+  /** A value as written, resolved to what it holds (text, a number, a map, a list); `whole`: an element it names is that element. */
+  value(v: string, whole?: boolean): unknown;
   /** A path written in a step: relative to the project, or absolute on this computer. */
   path(p: string): string;
   /** What the phrase before gave, read for this one (`it`). */
@@ -42,7 +42,7 @@ export interface DoKit {
   came?(v: string): Pick<ReadAs, 'type' | 'original'> | undefined;
   /** Keep a value by the phrase's saving rules: its name, its place, its marks and how it goes in; `read` is what it came as. */
   keep(a: StepAction, v: unknown, read?: Pick<ReadAs, 'type' | 'original'>): void;
-  /** What a phrase that reads a value or a thing gives, as `save` reads what it keeps, with nothing kept. */
+  /** What a run is passed: the value or the thing its phrase reads, where that says it is. */
   handed(from: StepAction): Promise<unknown>;
   /** Let a saved value go, by its name. */
   forget(name: string): void;

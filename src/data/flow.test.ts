@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  asItStands,
   currentScope,
   data,
   type Flow,
@@ -128,6 +129,54 @@ test('the current context, passed: the flow reads what the groups around its cal
       assert.deepEqual(await read({}, { context: true, isolated: true }), ['Bo', 'by']);
     });
     assert.deepEqual(currentScope().map.all('left'), ['here', 'here', 'here']);
+  });
+});
+
+test('the context as it stands: what goes on past its line reads what the groups around it held then', async () => {
+  const see = flow('See', async () => ['id', 'list', 'mine', 'given'].map((n) => data.get(n)));
+  await inTest(async () => {
+    const its = currentScope();
+    data.set('mine', 'the test');
+    await step(
+      'a loop',
+      async () => {
+        const group = currentScope();
+        group.set('id', 1);
+        group.set('list', ['a']);
+        const passes = [1, 2].map((n) => {
+          group.set('id', n);
+          const now = asItStands(group.child('step', 'a line'));
+          // What the pass changes in place is another list there.
+          (group.map.held('list') as string[]).push(`b${n}`);
+          return now;
+        });
+        group.set('id', 3);
+        its.set('mine', 'later');
+        const [first, second] = await Promise.all(
+          passes.map((now) => runInScope(now, () => see({}, { context: true }))),
+        );
+        // The test is the test: only the groups in it go on to hold something else.
+        assert.deepEqual(first, [1, ['a'], 'later', 'its own']);
+        assert.deepEqual(second, [2, ['a', 'b1'], 'later', 'its own']);
+        // What it saves goes where it would have gone.
+        await runInScope(passes[0], async () => add({ item: 'pen' }));
+        assert.equal(its.get('note'), 'pen');
+      },
+      { defines: { given: () => 'its own' } },
+    );
+  });
+});
+
+test('an input whose default is null may be left out, or given nothing', async () => {
+  const note = flow('Note', { inputs: { note: { kind: 'text', default: null } } }, async ({ note }) => [
+    note,
+    data.get('note'),
+  ]);
+  await inTest(async () => {
+    data.set('note', 'of the test');
+    assert.deepEqual(await note(), [null, null]);
+    assert.deepEqual(await note({ note: null }), [null, null]);
+    assert.deepEqual(await note({ note: 'hi' }), ['hi', 'hi']);
   });
 });
 

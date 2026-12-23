@@ -163,7 +163,7 @@ import './page.ts';
 import './fields.ts';
 import { runKeyed } from './flow.ts';
 import { collect } from './values.ts';
-import { lengthSaid, refuseUnsaved, waitForValue } from './valuewait.ts';
+import { inItsTime, lengthSaid, refuseUnsaved, waitForValue } from './valuewait.ts';
 import type { Surface } from './surface.ts';
 import { checkPage, keepFrame, keepStepFrame } from './frames.ts';
 import {
@@ -286,7 +286,6 @@ import { local as localPath } from '../paths/index.ts';
 import { contextsOf } from './contexts.ts';
 import {
   askingOn,
-  handedOver,
   lexFound,
   lexMembers,
   lexPhrase,
@@ -295,7 +294,7 @@ import {
   stepEvaluator,
   truthHere,
 } from './lexrun.ts';
-import { inItsTime, type ListPlace, overList, waitForThings, waitShown } from './lists.ts';
+import { type ListPlace, overList, waitForThings, waitShown } from './lists.ts';
 import {
   asksValues,
   currentIt,
@@ -1783,6 +1782,10 @@ function placeIn(app: App, ctx: RunCtx): DriverState {
 /** What the runner hands a phrase in an app: the test's own values, waits and marks. */
 const inAppOptions = (ctx: RunCtx, state: DriverState) => ({
   elsewhere: (at: readonly object[]) => evaluatorIn(at as StepAction[], ctx),
+  handed(from: StepAction) {
+    const home = from.there || from.inApp ? undefined : homeOf(from, ctx);
+    return from.there || from.inApp || (home && !atHome(home, ctx)) ? runAction(from, ctx) : undefined;
+  },
   mode: ctx.mode,
   timeout: ctx.timeout,
   dialogWait: currentSettings().dialogWait,
@@ -2315,7 +2318,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       giveTo(ctx.caller, (ctx.gave = { value: r }));
       return r;
     }
-    return waiting(a, ctx, () => runPhrase(a, ctx, () => inItsTime(a, () => inHumanMode(a, ctx))));
+    return waiting(a, ctx, () => runPhrase(a, ctx, () => inItsTime(a, (x) => inHumanMode(x, ctx))));
   },
   reading(a, ctx) {
     // A condition reads like any phrase, at the level in force for steps.
@@ -2346,7 +2349,9 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   attempt: (a, ctx, quick) =>
     a.there
       ? inItsPlace(a, ctx, (own, there) => PAGE_SIDE.attempt(own, there, quick))
-      : waiting(a, ctx, () => runPhrase(a, ctx, () => runAction(a, quick ? quickLook(a, ctx) : ctx))),
+      : waiting(a, ctx, () =>
+          runPhrase(a, ctx, () => inItsTime(a, (x) => runAction(x, quick ? quickLook(x, ctx) : ctx))),
+        ),
   throwing,
   soft: (err) => softFail(err),
   decided(a, holds, ms, ctx) {
@@ -4064,13 +4069,7 @@ function kitOf(ctx: RunCtx): DoKit {
     mode: ctx.mode,
     timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
     lines: (lines, it) => linesOn(lines, it, ctx),
-    handed: (from) =>
-      handedOver(
-        from,
-        gaveHere(ctx),
-        (a) => lexOn(a, ctx),
-        (a) => preResolve({ ...a }, ctx),
-      ),
+    handed: (from) => runAction(from, ctx),
   };
 }
 

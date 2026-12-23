@@ -46,8 +46,13 @@ test('an input is read as its kind; a value that is none names the input and the
       run: ({ size, how, by }) => (how === 'up' ? size * (by || 1) : size / (by || 1)),
     },
     pbAll: { inputs: { of: { kind: 'data' } }, run: ({ of }) => (of as unknown[]).join('+') },
+    pbNote: { inputs: { note: { kind: 'text', default: null } }, run: ({ note }) => `${note}` },
+    pbRow: { inputs: { row: { kind: 'Row' } }, run: () => 'a row' },
   });
   assert.equal(resolve('{{$pbTimes("1,200.5")}}'), 2401);
+  // With null for its default one may be left out; a text is no thing.
+  assert.deepEqual([resolve('{{$pbNote()}}'), resolve('{{$pbNote("x")}}')], ['null', 'x']);
+  stops('{{$pbRow("Ada")}}', /the row of \$pbRow is a Row, and this is the text "Ada"/);
   assert.equal(resolve('{{$pbTimes("12", "down", "4")}}'), 3);
   // Nothing is given where the kind says so.
   assert.equal(resolve('{{$pbTimes(5, "up", "")}}'), 5);

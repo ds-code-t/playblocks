@@ -133,6 +133,17 @@ test('one of its runs fails', async () => {
     });
   });
 });
+test('a run longer than its test may take', async () => {
+  test.setTimeout(2500);
+  inBackground('Upload', () => wait(6000));
+  inBackground('Quick', () => wait(100));
+  await wait(200);
+});
+test('a run a cleanup leaves has that long again', async () => {
+  test.setTimeout(2500);
+  await wait(2000);
+  afterTest('starts one', () => inBackground('Late', () => wait(1200)));
+});
 test('the next one', async ({ page }) => {
   await page.setContent(html);
   await add();
@@ -252,13 +263,29 @@ test('what a test leaves for its end runs on its pages, and a failure keeps the 
       page: 'Added 0',
       told: ['"after the test: starts two"'],
     },
+    'a run longer than its test may take': {
+      ended: [],
+      added: [],
+      errors: [
+        'no step | "Upload" was still running in the background when the time of its test was over (2500 ms)',
+      ],
+      page: undefined,
+      told: [''],
+    },
+    'a run a cleanup leaves has that long again': { ended: ['starts one'], added: [], ...passed },
     'the next one': { ended: [], added: [1], ...passed },
   });
   assert.deepEqual(
     Object.keys(runs)
       .filter((title) => !noted.includes(title))
       .sort(),
-    ['a context alone', 'a run from a cleanup', 'one of its runs fails'],
+    [
+      'a context alone',
+      'a run a cleanup leaves has that long again',
+      'a run from a cleanup',
+      'a run longer than its test may take',
+      'one of its runs fails',
+    ],
     'only a test with no page of its own does not say what it left in cookies and storage',
   );
 });

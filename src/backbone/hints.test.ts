@@ -118,3 +118,11 @@ test('a hint puts in grammar words only: never a relation, a name, `not` or `as`
       assert.doesNotMatch(h, /then ensure|else /, `${h} (hint for: ${line})`);
     }
 });
+
+test('a unit after the number a reference holds: the two go in quotes, said to be of their kind', () => {
+  assert.deepEqual(hints('wait for "{{n}}" seconds'), ['wait for "{{n}} seconds" duration']);
+  assert.deepEqual(hints('wait for {{n}} minutes'), ['wait for "{{n}} minutes" duration']);
+  assert.deepEqual(hints('save "2.5" megabytes as "s"'), ['save "2.5 megabytes" size as "s"']);
+  // Where that does not read either, no line without the unit is offered for it.
+  assert.deepEqual(hints('click "{{n}}" seconds'), []);
+});

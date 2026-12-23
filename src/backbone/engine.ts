@@ -11,8 +11,9 @@
 //   2. parse     the LR tables give the one parse (the proof is that they have no conflict)
 //   3. attach    in a run (a noun and what follows it), each link joins the noun its template names;
 //                a template that needs a partner (`else`) takes the nearest free one before it
+import { isBareNumber, unitFamily } from '../lexicon/index.ts';
 import { editDistance } from '../registry/index.ts';
-import { opensReference, referenceEnd } from '../template/index.ts';
+import { hasReference, opensReference, referenceEnd } from '../template/index.ts';
 import { type Compiled, compile, hashDefinitions, type Problem } from './compile.ts';
 import { ADVERB_SITES, type AdverbSite, type Definitions, type TemplateDef } from './language.ts';
 import { type Asked, type Misfit, misfits, type Unmeant, unmeant } from './fits.ts';
@@ -693,6 +694,18 @@ type ReadResult =
 const ENDERS = new Set(["'.'", "';'", "'->'", "':'", "','"]);
 
 /**
+ * A line in which a unit stands after the number a reference or a quote holds (`"{{x}}" seconds`), with the
+ * two as the one value they are, said to be of its kind (`"{{x}} seconds" duration`); undefined for any other.
+ */
+function amountWhole(text: string, count: Token | undefined, unit: Token): string | undefined {
+  const family = /^(?:unit|measure)$/.test(String(unit.info?.kind)) ? unitFamily(unit.text) : undefined;
+  const number = count && (/^"(.*)"$/s.exec(count.text)?.[1] ?? count.text);
+  if (!family || !number || !(hasReference(number) || isBareNumber(number))) return undefined;
+  const rest = text.slice(unit.at + unit.text.length);
+  return `${text.slice(0, count.at)}"${number} ${unit.text}" ${family.vtype}${rest}`;
+}
+
+/**
  * One small change near the place a line stops, for each change that makes the whole line read:
  * a comma put before a joiner or taken away, `that` after it, parentheses round what another joiner
  * joined, two words swapped, a grammar word put in at the stop or one word before it, or the word at the
@@ -762,6 +775,16 @@ function repairs(
       ? `${line.slice(0, at)}${word} ${line.slice(at)}`.replace(/ ,/g, ',')
       : `${line.trimEnd()} ${word}`;
   const startOfToken = (k: number): number => (k < tokens.length ? tokens[k].at : text.length);
+  const keep = (lines: string[]): string[] => {
+    const out: string[] = [];
+    for (const t of [...new Set(lines)].slice(0, 400)) {
+      if (out.length === 3) break;
+      if (t !== text && read(engine, t, { hints: false, words }).ok) out.push(t);
+    }
+    return out;
+  };
+  const amount = got && amountWhole(text, tokens[idx - 1], got);
+  if (amount !== undefined) return keep([amount]);
   const tries: string[] = [];
   if (got) {
     const before = text.slice(0, got.at);
@@ -812,14 +835,6 @@ function repairs(
     if (p.expected.some((t) => engine.joinClass.get(t) === stepClass)) continue;
     for (const w2 of wordsFor(p.expected, w).plain) tries.push(insertInto(line, p.at, w2));
   }
-  const keep = (lines: string[]): string[] => {
-    const out: string[] = [];
-    for (const t of [...new Set(lines)].slice(0, 400)) {
-      if (out.length === 3) break;
-      if (t !== text && read(engine, t, { hints: false, words }).ok) out.push(t);
-    }
-    return out;
-  };
   const found = keep(tries);
   if (found.length) return found;
   // Nothing so far: a joiner put in, or the word at the stop taken out. Both change more.

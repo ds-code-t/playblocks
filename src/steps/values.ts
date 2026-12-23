@@ -45,7 +45,7 @@ async function thingOf(a: StepAction, k: Pick<DoKit, 'surface'>): Promise<NamedE
 async function valueRead(a: StepAction, k: DoKit): Promise<unknown> {
   if (a.get) return collect(a, k);
   if (a.fromIt) return k.it();
-  return a.target ? thingOf(a, k) : k.value(a.value ?? '');
+  return a.target ? thingOf(a, k) : k.value(a.value ?? '', a.whole);
 }
 
 /** Keep a value by the phrase's saving rules. */

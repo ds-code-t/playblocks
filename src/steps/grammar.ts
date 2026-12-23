@@ -315,6 +315,8 @@ export interface StepAction {
    * never fails; it gives back true when the thing happened, false when the time ran out.
    */
   orTime?: boolean;
+  /** That time as a saved length of time (`or {{pause}} duration`), known when the phrase runs. */
+  timeoutOf?: string;
   /** Joined to the phrase before by the chained joiner (;): no pause, focus kept. */
   chained?: boolean;
   /**
@@ -482,9 +484,11 @@ export interface StepAction {
   input?: string;
   /**
    * run "Checkout" passing "size" set to "Large": each input by its name, with the phrase that reads what
-   * it is set to, as `save` reads what it keeps (a value, or the element a thing names).
+   * it is set to, as `get` does (a value, or the element a thing or a reference names).
    */
   passing?: { name: string; from: StepAction }[];
+  /** get, for a run: an element its value refers to is that element, not the value it holds. */
+  whole?: boolean;
   /** run "Checkout" using the "admin" Profile: the flow's named set of values. */
   set?: string;
   /** run and call, `passing the current context`: what the step it is nested in can read goes in too. */

@@ -631,6 +631,20 @@ test('a wait with a time beside it ends either way, and one with none fails nami
   await run('wait for the Loading');
 });
 
+test('a wait with a time beside it, as a condition: its time running out is no, with `able to` too', async () => {
+  const { run } = await orders();
+  const took = async (cond: string) => {
+    const { pressed } = await run(`if ${cond}, click the "Save" Button, else click the "Cancel" Button`);
+    return pressed.join() === SAVE ? 'yes' : pressed.join() === CANCEL ? 'no' : pressed;
+  };
+  for (const able of ['', 'able to ']) {
+    assert.equal(await took(`${able}wait for the "Nope" Button or 300 milliseconds`), 'no', able);
+    assert.equal(await took(`${able}wait for the "Save" Button or 300 milliseconds`), 'yes', able);
+    assert.equal(await took(`${able}wait for "{{nobody}}" or 300 milliseconds`), 'no', able);
+    assert.equal(await took(`${able}wait for the "Nope" Button or "0.3 seconds" duration`), 'no', able);
+  }
+});
+
 test('contexts: several at once, left out, by its place in the order, and one that is not there', async () => {
   const { run } = await orders();
   const press = async (line: string) => (await run(line)).pressed;

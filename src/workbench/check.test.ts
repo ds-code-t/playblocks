@@ -362,3 +362,42 @@ test('check tells each mistake of a definition once, whatever steps the project 
     assert.equal(told(all, /^tests\//), 0, all.join('\n'));
   }
 });
+
+test('check tells a line that runs a flow by a name spelt nearly like one, and asks nothing of any other', async (t) => {
+  const cwd = tempDir(t, 'pb-runs-');
+  const files = {
+    'package.json': '{"name":"x"}',
+    'data/calls/checkouts.yaml': 'method: GET\nurl: /x\n',
+    'flows/shop.ts': `import { flow, pb } from 'playblocks';
+flow('Checkout', { inputs: { size: { kind: 'text' }, note: { kind: 'text', default: 5 } } }, async () => pb('log "x"'));
+flow('Upload', async () => pb('log "x"'));
+`,
+    'a.spec.ts': `import { pb, step, test } from 'playblocks';
+test('t', async () => {
+  await pb('run "Chekcout" passing "size" set to "Large"');
+  await pb('run flow "Checkuot"');
+  await pb('run "Checkout" passing "size" set to "Large" and "note" set to "x"');
+  await pb('run "Checkout" passing "size" set to "Large"');
+  await pb('run "Uplod"');
+  await step('sending', async () => pb('log "x"'), { name: 'Uploads' });
+  await pb('run "Uploads", then run "checkouts", then run "Nobody"');
+  await pb('run "Upload" as "loads", then run "loads"');
+});
+`,
+  };
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(cwd, name)), { recursive: true });
+    writeFileSync(join(cwd, name), text);
+  }
+  const { items } = await main(['check'], { out: () => {}, cwd, env: {} });
+  assert.deepEqual(
+    (items as CheckProblem[]).map((p) => [p.line, p.problem]),
+    [
+      [3, 'nothing to run called "Chekcout" (did you mean "Checkout"?)'],
+      [4, 'no flow called "Checkuot" (did you mean "Checkout"?)'],
+      // A default of another kind than its input fails each run that does not fill it.
+      [6, 'the note of "Checkout" is a text, and this is the number 5'],
+      [7, 'nothing to run called "Uplod" (did you mean "Upload"?)'],
+    ],
+  );
+});

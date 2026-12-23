@@ -289,3 +289,72 @@ test('another', async () => {
   const reads = asked.filter((op) => op === 'read').length;
   assert.ok(reads < 10, `${reads} reads: ${asked.join(' ')}`);
 });
+
+test("a machine that holds the run's map and goes away: a wait goes on for its time, and has the value once it is back", async (t) => {
+  if (process.platform === 'win32') return t.skip('no process is held still there');
+  const state = tempDir(t, 'pb-away-');
+  const port = await freePort();
+  const serve = () =>
+    cli(
+      t,
+      `machine.serve --port ${port} --host 127.0.0.1 --allow 127.0.0.1 --name away-vdi --state-dir`
+        .split(' ')
+        .concat(state),
+      {},
+    );
+  const machine = await serve();
+  // Killed once, it is there again a second later; killed again, it stays away.
+  let again: Promise<ChildProcess> | undefined;
+  machine.once('exit', () => {
+    again = new Promise((ok) => setTimeout(ok, 1000)).then(serve);
+  });
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'away.spec.ts': `import { expect } from '@playwright/test';
+import { pb, test } from 'playblocks';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+test('a machine that stands still, goes away and comes back', async () => {
+  const machine = ${machine.pid};
+  // One that does not answer holds up nothing else the test does.
+  process.kill(machine, 'SIGSTOP');
+  let ticks = 0;
+  const clock = setInterval(() => ticks++, 100);
+  const from = Date.now();
+  expect(await pb('wait for "{{run: never}}" or 1 second')).toBe(false);
+  expect(Date.now() - from).toBeLessThan(6000);
+  expect(ticks).toBeGreaterThan(15);
+  await expect(pb('wait for "{{run: never}}"', { timeout: 500 })).rejects.toThrow(
+    /has no value yet: timed out after 500 ms.*the machine that holds what is saved to the run is not reached/s,
+  );
+  // What the test itself holds is found all the same.
+  setTimeout(() => void pb('save "here" as "mine"'), 300);
+  expect(await pb('wait for "{{mine}}" or 5 seconds')).toBe('here');
+  clearInterval(clock);
+  process.kill(machine, 'SIGCONT');
+  // Gone while a wait goes on, and there again within its time.
+  setTimeout(() => process.kill(machine, 'SIGKILL'), 500);
+  const got = pb('wait for "{{run: token}}" or 25 seconds');
+  await wait(1500);
+  for (let saved = false; !saved; await wait(500))
+    saved = await pb('try save "T-1" to the run as "token"');
+  expect(await got).toBe('T-1');
+});
+`,
+  });
+  const s = await runTests(
+    dir,
+    {},
+    {
+      ...process.env,
+      PLAYBLOCKS_RESULTS_DIR: undefined,
+      PLAYBLOCKS_RUN_MAP: `https://127.0.0.1:${port}`,
+      PLAYBLOCKS_RUN_MAP_KEY: readFileSync(join(state, 'local.key'), 'utf8').trim(),
+      PLAYBLOCKS_RUN_MAP_FP: fingerprintOf(readFileSync(join(state, 'cert.pem'), 'utf8')),
+      PLAYBLOCKS_RUN_MAP_RUN: 'away',
+    },
+  );
+  assert.equal(s.failed, 0);
+  await again;
+});

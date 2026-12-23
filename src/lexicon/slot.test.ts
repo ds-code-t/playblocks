@@ -38,8 +38,17 @@ test('what a definition takes or gives is of the kind it says, or is refused by 
   assert.equal(asKind('5', { values: ['number'] }, '$fee gives'), 5);
   assert.equal(asKind('red', { listed: ['red', 'blue'] }, '$fee gives'), 'red');
   assert.equal(asKind('', { values: ['number'], none: true }, '$fee gives'), '');
-  assert.equal(asKind('Ada', { things: ['Row'] }, '$fee gives'), 'Ada');
+  assert.equal(asKind('Ada', { things: ['Row'], named: true }, '$fee gives'), 'Ada');
   assert.equal(asKind('Ada', { values: ['data'] }, '$fee gives'), 'Ada');
+  // A bare number is a value of the kind too, with its members.
+  assert.equal((asKind(5, { values: ['money'] }, '$fee gives') as { amount: number }).amount, 5);
+  assert.equal(asKind(5, { values: ['number'] }, '$fee gives'), 5);
+  // Where the thing itself is asked for, a text is none.
+  assert.throws(() => asKind('Ada', { things: ['Row'] }, 'the buyer is'), {
+    message: 'the buyer is a Row, and this is the text "Ada"',
+    possibleCause: /its type says which it is \(the "Ada" Row\)/,
+  });
+  assert.equal(asKind('5', { things: ['Row'], values: ['number'] }, 'the buyer is'), 5);
   assert.throws(
     () => asKind('green', { listed: ['red', 'blue'] }, '$fee gives'),
     /^PbError: \$fee gives "red" or "blue", and this is "green"/,

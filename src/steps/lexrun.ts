@@ -815,31 +815,6 @@ export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Prom
 }
 
 /**
- * What a phrase reads (`DoKit.handed`): a value, or the element its thing names, kept hold of. `it` in
- * it is what was given before the line's own phrase; `ready` gets it ready where it runs.
- */
-export function handedOver(
-  from: StepAction,
-  gave: Gave | undefined,
-  place: (a: StepAction) => LexPlace,
-  ready: (a: StepAction) => Promise<StepAction> = async (a) => a,
-): Promise<unknown> {
-  const read = async (): Promise<unknown> => {
-    const a = await ready(from);
-    const p = place(a);
-    const kit: DoKit = Object.create(p.kit, { keep: { value: () => undefined } });
-    return a.lex ? lexPhrase(a, { ...p, kit }) : doerOf(a)!(a, kit);
-  };
-  return asksValues(from)
-    ? withValues(
-        from,
-        askingOn(from, gave, () => place(from)),
-        read,
-      )
-    : read();
-}
-
-/**
  * The members of a set a loop goes through, as the evaluator reads them for an action: elements,
  * or values read out of data. A count in the set says how many the loop takes; a wrapping word
  * (every, any, no) is the loop's own word, and the loop handles it.

@@ -9,7 +9,7 @@ interface InputDef {
   kind: string;
   /** What it is. */
   help?: string;
-  /** What it is where a call does not fill it; without one, a call has to. */
+  /** What it is where a call does not fill it; without one, a call has to. With null it may be left out, and is nothing then. */
   default?: unknown;
 }
 
@@ -53,6 +53,21 @@ export function checkInputs(what: string, inputs: Inputs, sets: InputSets): void
         },
       );
   }
+}
+
+/** The refusal of a set that a flow has not; `what` names the flow. */
+export function noSet(what: string, sets: InputSets, set: string): PbError {
+  const names = Object.keys(sets);
+  return new PbError(
+    'E_NOT_FOUND',
+    `flow ${what} has no set of values named "${set}"${names.length ? '' : ' (it has none; an input is filled by its name)'}`,
+    {
+      candidates: names,
+      possibleCause: names.length
+        ? `the set may be misnamed (one of: ${names.join(', ')})`
+        : `the flow may declare no sets (flow(${what.replaceAll('"', "'")}, { inputs: { … }, sets: { ${set}: { … } } }, fn))`,
+    },
+  );
 }
 
 /** The declared input a name was probably meant as: the nearest one that is not filled. */
@@ -115,7 +130,9 @@ export async function filledInputs(
   const wrong = wrongNames(what, inputs, given);
   if (wrong) throw wrong;
   const out: Record<string, unknown> = {};
-  for (const [name, { kind, default: usual }] of Object.entries(inputs))
-    out[name] = await readInput(given[name] === undefined ? usual : given[name], { name, kind, what });
+  for (const [name, { kind, default: usual }] of Object.entries(inputs)) {
+    const v = given[name] === undefined ? usual : given[name];
+    out[name] = v === null && usual === null ? null : await readInput(v, { name, kind, what });
+  }
   return out;
 }

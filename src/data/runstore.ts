@@ -13,6 +13,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { runFolder } from './large.ts';
@@ -57,6 +58,8 @@ function resultOf(a: { status: number; json: any }): any {
 const mapCall = (r: RemoteMap, body: Record<string, unknown>): any => resultOf(syncPost(...mapPost(r, body)));
 
 let remoteCache: { at: number; map: ValueMap } | undefined;
+/** How often this process saved to it. */
+let saves = 0;
 
 /** What of saved values is secret, for a worker that reads them to know it for what it is. */
 interface StoredSecrets {
@@ -122,6 +125,7 @@ export function runMap(): ValueMap {
     // Reads are kept a quarter second (a step reads many names at once), and for as long as a request
     // left open there says that nothing changed; own writes drop the copy.
     if (remoteCache && (followed?.stands || Date.now() - remoteCache.at < 250)) return remoteCache.map;
+    if (looking.getStore()) return remoteCache?.map ?? new ValueMap('run');
     const map = known((mapCall(r, { op: 'read' }) ?? {}) as RunFile);
     remoteCache = { at: Date.now(), map };
     return map;
@@ -146,50 +150,95 @@ export async function runMapChanged(since: unknown, asked: () => boolean): Promi
   }
 }
 
-/** The run's map held by another machine, followed: by how many, and whether what was read of it stands. */
-let followed: { by: number; stands: boolean; stop?: () => void } | undefined;
+/** The run's map held by another machine, followed: by how many, and what the request left open there last told. */
+interface Followed {
+  by: number;
+  /** What was read of the map is what it holds. */
+  stands: boolean;
+  /** Why nothing is known of it: that machine cannot be reached. */
+  away?: string;
+  /** It has told something, or could not be reached. */
+  heard: Promise<void>;
+  stop?: () => void;
+}
+let followed: Followed | undefined;
+/** Told of a look of one who waits: it goes by what the open request told, and asks nothing itself. */
+const looking = new AsyncLocalStorage<true>();
+
+/** The run's map, followed by one who waits for a value of it. */
+interface RunMapFollowed {
+  /** Look something up, the run's map as it was last told of: a machine that does not answer holds nobody up. */
+  look<T>(fn: () => Promise<T>): Promise<T>;
+  /** Why the map is not known now: the machine that holds it cannot be reached. */
+  away(): string | undefined;
+  stop(): void;
+}
+
+/** How long a wait lets the machine that holds the map tell of it before it first looks. */
+const FIRST_MS = 2000;
 
 /**
  * Follow the run's map until told to stop. One this computer holds is a file that each read looks at, so
  * there is nothing to do; where another machine holds it, one request stays open there until the map
  * changes, and what was read of it stands meanwhile, so looking again and again asks nothing.
  */
-export function followRunMap(): () => void {
+export async function followRunMap(): Promise<RunMapFollowed> {
   const r = remoteMap();
-  if (!r) return () => {};
-  if (!followed) void follow(r, (followed = { by: 0, stands: false }));
-  const mine = followed;
+  if (!r) return { look: (fn) => fn(), away: () => undefined, stop: () => {} };
+  const mine = (followed ??= follow(r));
   mine.by++;
   let stopped = false;
-  return () => {
-    if (stopped) return;
-    stopped = true;
-    if (--mine.by) return;
-    if (followed === mine) followed = undefined;
-    mine.stop?.();
+  await Promise.race([mine.heard, new Promise((ok) => setTimeout(ok, FIRST_MS))]);
+  return {
+    look: (fn) => looking.run(true, fn),
+    away: () => (mine.stands ? undefined : (mine.away ?? 'it has not answered yet')),
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      if (--mine.by) return;
+      if (followed === mine) followed = undefined;
+      mine.stop?.();
+    },
   };
 }
 
-async function follow(r: RemoteMap, f: NonNullable<typeof followed>): Promise<void> {
-  let at: string | undefined;
-  // It starts once the one who asked is counted.
-  await Promise.resolve();
-  while (f.by) {
-    const open = openPost(...mapPost(r, { op: 'wait', since: at }));
+function follow(r: RemoteMap): Followed {
+  let told = (): void => {};
+  const f: Followed = { by: 0, stands: false, heard: new Promise((ok) => (told = ok)) };
+  const ask = async (body: Record<string, unknown>): Promise<any> => {
+    const open = openPost(...mapPost(r, body));
     f.stop = open.stop;
-    try {
-      const now = (resultOf(await open.answer) as { at: string }).at;
-      // What was read before the first answer, or before a change, stands no longer.
-      if (now !== at) remoteCache = undefined;
-      at = now;
-      f.stands = true;
-    } catch {
-      // Nothing is told of it now: reads ask for themselves until it can be followed again.
-      at = undefined;
-      f.stands = false;
-      if (f.by) await new Promise((r) => setTimeout(r, 1000).unref());
+    return resultOf(await open.answer);
+  };
+  const going = async (): Promise<void> => {
+    let at: string | undefined;
+    // It starts once the one who asked is counted.
+    await Promise.resolve();
+    while (f.by) {
+      try {
+        const now = ((await ask({ op: 'wait', since: at })) as { at: string }).at;
+        if (now !== at) {
+          const before = saves;
+          const read = ((await ask({ op: 'read' })) ?? {}) as RunFile;
+          // Saved to from here meanwhile, it is another already.
+          if (before !== saves) continue;
+          remoteCache = { at: Date.now(), map: known(read) };
+          at = now;
+        }
+        f.stands = true;
+        told();
+      } catch (e) {
+        // Nothing is told of it now: reads ask for themselves until it can be followed again.
+        at = undefined;
+        f.stands = false;
+        f.away = (e as Error).message;
+        told();
+        if (f.by) await new Promise((ok) => setTimeout(ok, 1000).unref());
+      }
     }
-  }
+  };
+  void going();
+  return f;
 }
 
 /** The run's map for another machine, which holds none of this one's files: every value as it is. */
@@ -245,6 +294,7 @@ export function updateRunMap(fn: (map: ValueMap) => unknown[]): void {
       const put = fn(map);
       mapCall(r, { op: 'write', token, data: { ...map.written(true), ...secretsBeside(d, put) } });
     } finally {
+      saves++;
       remoteCache = undefined;
       mapCall(r, { op: 'unlock', token });
     }

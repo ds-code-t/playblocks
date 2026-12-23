@@ -33,7 +33,6 @@ import {
 } from './itvalue.ts';
 import {
   askingOn,
-  handedOver,
   lexFound,
   lexMembers,
   lexPhrase,
@@ -56,7 +55,7 @@ import {
 } from './grammar.ts';
 import { givenDefinition, namesRead, workOutGiven } from './givenline.ts';
 import { pathOf } from './input.ts';
-import { inItsTime, type ListPlace, overList, waitForThings, waitShown } from './lists.ts';
+import { type ListPlace, overList, waitForThings, waitShown } from './lists.ts';
 import {
   doesNotHold,
   holds,
@@ -100,7 +99,7 @@ import { maskLine, maskUnread } from './readas.ts';
 import { outsideOf } from './outside.ts';
 import { copyOf } from './seen.ts';
 import { readStep, slotKit } from './slots.ts';
-import { lengthSaid, refuseUnsaved, waitForValue } from './valuewait.ts';
+import { inItsTime, lengthSaid, refuseUnsaved, waitForValue } from './valuewait.ts';
 import './input.ts';
 import './page.ts';
 import './fields.ts';
@@ -135,6 +134,8 @@ interface DriverRunOptions {
   kit?: TestKit;
   /** The evaluator of another browser or app of the test, which a session has none of; undefined where the line is there. */
   elsewhere?: (at: readonly object[]) => ReturnType<LookElsewhere> | undefined;
+  /** What a run is passed that is in another browser or app of the test; undefined where it is here. */
+  handed?: (from: StepAction) => Promise<unknown> | undefined;
 }
 
 /** How a test's phrases read, keep and say values, and what only a test reaches: the same on its page and in an app. */
@@ -393,7 +394,7 @@ function onDriver(
     // In a test's app the line keeps what its phrases give, but on the lines of a verb's own way.
     gave: () => (opts.kit && !st.gave ? opts.kit.gave() : gaveHere()),
     surface,
-    handed: (from) => handedOver(from, kit.gave(), lexed),
+    handed: (from) => opts.handed?.(from) ?? does(from),
     async lines(lines, it) {
       let last: unknown;
       for (const l of lines) {
@@ -579,7 +580,7 @@ function onDriver(
         await there.side.phrase(x, from);
         if (x.nameAs) await there.name(x, from);
       });
-    const gave = await inItsTime(a, () => does(a)).catch((e) => {
+    const gave = await inItsTime(a, does).catch((e) => {
       // One that failed gave nothing, a check that it did not hold: what was given before it is no `it`.
       if (!opts.kit)
         st.gave = { ...(isCheck(a) ? { value: false, check: true } : { value: undefined }), by: a };

@@ -681,7 +681,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'Input',
     pattern: "[value] TEXT:name 'set' 'to' Value1:value | [thing] TEXT:name 'set' 'to' NounT:value",
     about:
-      'One input by its name, and the value or the thing it is set to. A thing is handed over as itself; one described further goes in parentheses (`(the 1st Row in the "Orders" Table)`).',
+      'One input by its name, and the value or the thing it is set to. A thing is handed over as itself, and so is one a step kept (`{{row}}`); one described further goes in parentheses (`(the 1st Row in the "Orders" Table)`).',
     example: '"buyer" set to the "Ada" Row',
   },
   {

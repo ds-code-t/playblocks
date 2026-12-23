@@ -13,7 +13,14 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import type { TestInfo } from '@playwright/test';
-import { currentTestInfo, refuseLeftOver, step } from '../data/index.ts';
+import {
+  currentScope,
+  currentTestInfo,
+  refuseLeftOver,
+  runInScope,
+  type Scope,
+  step,
+} from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { durationMs } from '../lexicon/index.ts';
 import { afterEnd, softFail } from './outcome.ts';
@@ -56,15 +63,18 @@ export async function throttle(key: string, gap: number | string, cwd = process.
   return Date.now() - t0;
 }
 
-const cleanups = new WeakMap<TestInfo, { title: string; fn: () => unknown }[]>();
+const cleanups = new WeakMap<TestInfo, { title: string; fn: () => unknown; from: Scope }[]>();
 
-/** Run fn when the test ends (passed or not), last registered first, each on its own. */
+/**
+ * Run fn when the test ends (passed or not), last registered first, each on its own. It reads and saves as
+ * it would where it was left: in the group or flow around it, by the settings there.
+ */
 export function afterTest(title: string, fn: () => unknown): void {
   refuseLeftOver(`the cleanup "${title}"`);
   const ti = currentTestInfo();
   if (!ti) throw new PbError('E_STATE', 'afterTest() is for steps inside a test');
   const list = cleanups.get(ti) ?? [];
-  list.push({ title, fn });
+  list.push({ title, fn, from: currentScope() });
   cleanups.set(ti, list);
 }
 
@@ -83,13 +93,13 @@ export function skipCleanups(): void {
 export async function runAfterTest(ti: TestInfo, failed: () => Promise<void>): Promise<boolean> {
   const any = !!cleanups.get(ti)?.length;
   for (let c = cleanups.get(ti)?.pop(); c; c = cleanups.get(ti)?.pop()) {
-    const { title, fn } = c;
+    const { title, fn, from } = c;
     if (skipped.has(ti)) {
       await step(`after the test: ${title} (skipped: ended without cleanup)`, () => undefined);
       continue;
     }
     try {
-      await afterEnd(() => step(`after the test: ${title}`, fn));
+      await afterEnd(() => runInScope(from, () => step(`after the test: ${title}`, fn)));
     } catch (e) {
       softFail(new PbError('E_ASSERT', `cleanup failed: ${title}: ${(e as Error).message}`));
       await failed();

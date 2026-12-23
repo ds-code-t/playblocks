@@ -3,7 +3,9 @@
 // and ending belong to a test: where a phrase runs in none (a live session), they are refused,
 // naming that, from `testSide`.
 import {
+  asItStands,
   catalogEntry,
+  currentScope,
   data,
   EndSignal,
   enclosingBlocks,
@@ -12,6 +14,7 @@ import {
   flowNames,
   matching,
   onFlowCall,
+  runInScope,
   runOf,
   step,
 } from '../data/index.ts';
@@ -93,10 +96,11 @@ export async function runKeyed(ref: string, side: TestSide): Promise<unknown> {
   return (await keyed(ref, side))();
 }
 
-/** What a step passes to what it runs: a whole map of named values, and inputs set by their names. */
+/** What a step passes to what it runs: a whole map of named values, inputs set by their names, and what the groups around it hold. */
 interface Passed {
   map: Record<string, unknown>;
   named: Record<string, unknown>;
+  around: Record<string, unknown>;
 }
 
 async function passedBy(a: StepAction, k: DoKit, key: string): Promise<Passed> {
@@ -108,11 +112,12 @@ async function passedBy(a: StepAction, k: DoKit, key: string): Promise<Passed> {
     });
   const named: Passed['named'] = {};
   for (const { name, from } of a.passing ?? []) named[k.text(name)] = await k.handed(from);
-  return { map: map as Record<string, unknown>, named };
+  const around = a.passContext ? testSide(k, a.word, 'passing the current context').parent() : {};
+  return { map: map as Record<string, unknown>, named, around };
 }
 
 /** All that is passed as one map: what a step sets by name goes over the map, and both over the context. */
-const together = ({ map, named }: Passed, around: Record<string, unknown> = {}): Record<string, unknown> => ({
+const together = ({ map, named, around }: Passed): Record<string, unknown> => ({
   ...around,
   ...map,
   ...named,
@@ -140,7 +145,7 @@ function givenTo(f: Flow<unknown>, { map, named }: Passed): Record<string, unkno
 
 /** Refuse values passed to what takes none. */
 function takesNone(a: StepAction, key: string, passed: Passed): void {
-  if (!Object.keys(together(passed)).length) return;
+  if (!Object.keys({ ...passed.map, ...passed.named }).length) return;
   throw new PbError('E_INPUT', `${a.word} "${key}": it takes no inputs`, {
     possibleCause: `this may be because "${key}" is a step or a value of this test, and only a flow, a test and a service call are passed values`,
   });
@@ -170,7 +175,7 @@ async function found(
     tells: true,
   });
   const aTest = (t: { file: string; title: string }) => {
-    const values = together(passed, a.passContext ? side.parent() : {});
+    const values = together(passed);
     return {
       go: async () => {
         const { saved } = await runTestByPath(t.file, t.title, values);
@@ -200,8 +205,7 @@ async function found(
     const t = await pathTarget(key);
     // run flow "…": the kind is said, so a test at that path is refused.
     if (a.runs === 'flow' && t.kind === 'test') throw notA('flow', key, t.kind);
-    if (t.kind === 'call')
-      return { go: () => calling(t.def, together(passed, a.passContext ? side.parent() : {})) };
+    if (t.kind === 'call') return { go: () => calling(t.def, together(passed)) };
     return t.kind === 'test' ? aTest(t) : aFlow(t.flow);
   }
   // A plain name is a flow's name, wherever it is defined.
@@ -213,10 +217,11 @@ async function found(
     throw new PbError('E_NOT_FOUND', `no flow called "${key}" (a named set of values belongs to a flow)`, {
       candidates: flowNames().slice(0, 20),
     });
+  // Anything else a key names: a named step, a finished one, a service call, a value.
   const named = side.named(key);
+  const go = named ?? (await keyed(key, side, together(passed)));
   if (named || !callEntry(key.split('.')[0])) takesNone(a, key, passed);
-  // Anything else a key names: a finished step, a service call, a value.
-  return { go: named ?? (await keyed(key, side, together(passed, a.passContext ? side.parent() : {}))) };
+  return { go };
 }
 
 /** Run something under the key its step gives it: what is saved in it is read by the key, with how it went. */
@@ -236,13 +241,15 @@ async function run(a: StepAction, k: DoKit): Promise<unknown> {
     const { go, tells } = await found(a, k, key, passed);
     return tells ? go : () => underKey(a, key, go);
   };
+  // What goes on past this line reads the context it is passed as it stands here.
+  const here = a.passContext ? asItStands : currentScope;
   if (a.atEnd) {
-    afterTest(key, async () => (await go())());
+    runInScope(here(), () => afterTest(key, async () => (await go())()));
     return undefined;
   }
   const runs = await go();
   if (!a.background) return runs();
-  inBackground(a.as ?? key, runs, { noKey: a.as === undefined });
+  runInScope(here(), () => inBackground(a.as ?? key, runs, { noKey: a.as === undefined }));
   return undefined;
 }
 for (const w of ['run', 'run test', 'run flow']) defineDoer(w, run);
@@ -252,8 +259,7 @@ defineDoer('call', async (a, k) => {
   const v = k.value(a.value ?? '');
   const what = v && typeof v === 'object' ? v : String(v);
   const key = typeof what === 'string' ? what : 'call';
-  const around = a.passContext ? testSide(k, a.word, 'passing the current context').parent() : {};
-  const given = together(await passedBy(a, k, key), around);
+  const given = together(await passedBy(a, k, key));
   return underKey(a, key, () => calling(what, given));
 });
 

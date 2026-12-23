@@ -146,6 +146,11 @@ const openPages = (info: TestInfo): Page[] =>
   allBrowsers(info).sessions.flatMap((s) => s.pages.filter((p) => !p.isClosed()));
 
 const ended = new WeakSet<TestInfo>();
+/** When each test began, its hooks and fixtures with it: its time counts from there. */
+const began = new WeakMap<TestInfo, number>();
+/** When a test's time is over, which began then. */
+const timeOver = (info: TestInfo, from: number): number =>
+  info.timeout ? from + info.timeout : Number.POSITIVE_INFINITY;
 
 /**
  * A test ends, while its pages are open: whichever of the fixtures that hold them is given up first
@@ -171,13 +176,14 @@ async function endOfTest(info: TestInfo, own?: Page, context = own?.context()): 
     await keepFailure(info, own);
   };
   await keep();
-  const settle = async () => {
-    for (const e of await settleBackground(info)) softFail(e);
+  const settle = async (from: number) => {
+    for (const e of await settleBackground(info, timeOver(info, from))) softFail(e);
     await keep();
   };
-  await settle();
+  await settle(began.get(info) ?? Date.now());
+  // What a cleanup leaves in its turn has that long again.
   await afterEnd(async () => {
-    while (await runAfterTest(info, keep)) await settle();
+    while (await runAfterTest(info, keep)) await settle(Date.now());
   });
   if (!first) return;
   if (own) {
@@ -240,6 +246,7 @@ export const test: TestType<
   ],
   _pbTest: [
     async ({ browser }, use, info) => {
+      began.set(info, Date.now());
       beginTest();
       registerBrowser(info, browser);
       warnIfNoRecords(info);
