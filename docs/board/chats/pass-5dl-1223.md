@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 5dl of docs/plan.md: the second pass of step 5bx (a kept thing taken for another), to completion
 started: 2026-12-23T13:56:58Z
-last seen: 2026-12-23T14:29:33Z
+last seen: 2026-12-23T14:43:06Z
 inbox mark: 2026-12-23T14:22:10Z
 
 ## Log
 - 2026-12-23T13:56:58Z started: Take step 5dl of docs/plan.md: the second pass of step 5bx (a kept thing taken for another), to completion
 - 2026-12-23T13:57:01Z claimed step-5dl
 - 2026-12-23T14:16:21Z 5dl: the guards hold on main and 20 put-backs so far fail one; a model of boxes that give way runs; one wrong press so far, where every card has one test id (a recorded call)
+- 2026-12-23T14:43:06Z 5dl: a mend for the urgent find stands (162 wrong presses of 162 down to 8), the guards green on it; routers, redraws and histories next
