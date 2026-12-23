@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dm of docs/plan.md, urgent: secrets in Playwright's own trace, to completion
 started: 2026-12-23T18:44:00Z
-last seen: 2026-12-23T19:30:14Z
+last seen: 2026-12-23T19:59:55Z
 inbox mark: 2026-12-23T19:36:16Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-23T19:36:16Z
 - 2026-12-23T18:50:19Z changed what step-5dm touches
 - 2026-12-23T19:13:02Z built: a trace's rows, pages, requests and files without the secrets, its pictures grey where one shows, on Playwright 1.50 and 1.65; its tests, the docs and the whole check next
 - 2026-12-23T19:13:05Z changed what step-5dm touches
+- 2026-12-23T19:59:55Z the whole check green on 6c-8's tree, its browser neighbours green; waits for its place in the row
