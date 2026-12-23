@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ci of docs/plan.md: the second pass of step 5br, to completion
 started: 2026-12-23T08:13:07Z
-last seen: 2026-12-23T09:00:06Z
+last seen: 2026-12-23T09:11:20Z
 inbox mark: 2026-12-23T08:55:20Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T08:55:20Z
 - 2026-12-23T08:13:09Z claimed step-5ci
 - 2026-12-23T08:35:35Z 5br's pass: the guards and all put-backs of its line fail as they should; secrets in names over seven kinds of key clean but for one new loss (two files under two secrets become one); checks of long values under way
 - 2026-12-23T09:00:06Z changed what step-5ci touches
+- 2026-12-23T09:11:20Z 5br's page is written and committed here; the whole check runs once more before the push (docs alone)
