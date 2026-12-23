@@ -1,3 +1,0 @@
-chat: build-5dj-1223
-since: 2026-12-23T14:47:20Z
-touches: src/driver-browser/domsnap.ts (colourOf, effectiveBg, groundOf, groundUnder, showsBeside's one line: see-through grounds laid over the one under them); src/snapshot/shown.ts (fieldWords: one line, a password's prompt); src/steps: loop.ts (ahead gives what is made ready; runPlan hands the phrase after to the one inside, so finding 4 of the 5bv pass in a test too), run.ts (PAGE_SIDE.ahead, dialogStep), ondriver.ts (ahead, the case answer, answerDialog); drawnwords.e2e.ts, joiners.e2e.ts, their unit tests; docs/plan.md, docs/open-items.md (5dj's lines)
