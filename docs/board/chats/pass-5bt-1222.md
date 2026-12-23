@@ -3,7 +3,7 @@
 status: active
 purpose: Finding 4 of the pass of 5bi: a kept thing in another worker, on its page
 started: 2026-12-23T09:10:18Z
-last seen: 2026-12-23T09:25:56Z
+last seen: 2026-12-23T09:25:58Z
 inbox mark: 2026-12-23T09:23:25Z
 
 ## Log
@@ -23,3 +23,4 @@ inbox mark: 2026-12-23T09:23:25Z
 - 2026-12-23T09:00:23Z ended: finding 4 of the pass of 5bi stands whole on its page; step 5cf builds it
 - 2026-12-23T09:10:18Z started: Finding 4 of the pass of 5bi: a kept thing in another worker, on its page
 - 2026-12-23T09:10:20Z claimed 5bt-finding-4
+- 2026-12-23T09:25:58Z released 5bt-finding-4: another worker on the page of 5bt; the default of namedFallback is asked of the lead and Dan
