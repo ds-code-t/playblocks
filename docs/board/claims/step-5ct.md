@@ -1,3 +1,0 @@
-chat: build-5ct-1223
-since: 2026-12-23T10:16:38Z
-touches: src/steps: input.ts (textIn), named.ts (keepPlace, toldAsItStood for toldByPlace, one refusal's words), ondriver.ts (surfaceOn's st as a function, 3 lines), surface.ts, pageadapter.ts, driveradapter.ts (one new optional method each, caretKey, after look); src/driver: types.ts (two fields: toType, pressed), new blanks.ts; src/driver-browser: new caret.ts and typedin.ts, gesture.ts (pressToType, typeThere, empty), untold.ts (between), held.ts (askDocuments waits for a promise); src/settings/table.ts (namedFallback's words); blanksfield.e2e.ts, named.e2e.ts; docs/plan.md, docs/open-items.md (5ct's lines)
