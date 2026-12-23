@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bl of docs/plan.md, urgent: a secret in a screen block's file, a slow mask, and what Playwright cuts, to completion
 started: 2026-12-23T02:34:09Z
-last seen: 2026-12-23T04:01:00Z
+last seen: 2026-12-23T04:45:15Z
 inbox mark: 2026-12-23T04:36:00Z
 
 ## Log
