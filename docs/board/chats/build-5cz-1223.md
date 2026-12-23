@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cz of docs/plan.md, urgent: what the pass of 5bn found, but the masks (findings 3 to 7 and 9), to completion
 started: 2026-12-23T11:35:11Z
-last seen: 2026-12-23T12:06:31Z
+last seen: 2026-12-23T12:23:02Z
 inbox mark: 2026-12-23T12:22:09Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T12:22:09Z
 - 2026-12-23T11:35:13Z claimed step-5cz
 - 2026-12-23T11:49:26Z finding 3 built (a row with no markup is a line told by its list, several ask; src/snapshot/lines.ts new, rowBand gone); its guards and finding 4 next
 - 2026-12-23T12:06:31Z findings 3 to 7 built; units of snapshot, steps, workbench, template and data green; browser guards next, then the small points
+- 2026-12-23T12:23:02Z all parts built with guards; neighbours' browser files running, put-backs next; I rebase when 5ch, 5bx, 6b-10 and 5cf are in
