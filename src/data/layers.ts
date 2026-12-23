@@ -33,6 +33,9 @@ export function overrideValue(head: string): { found: boolean; value?: unknown }
   return m.has(head) ? { found: true, value: m.get(head) } : { found: false };
 }
 
+/** The names that have an override. */
+export const overrideNames = (): string[] => [...overrideMap().keys()];
+
 /** Test-only: forget overrides. */
 export function resetLayers(): void {
   overrides = undefined;

@@ -6,40 +6,56 @@
 // on it, and at the latest when the test ends, so it is never lost.
 import type { TestInfo } from '@playwright/test';
 import {
+  beginHere,
   currentScope,
   currentTestInfo,
+  keyedOf,
   maskError,
   refuseLeftOver,
+  rootOf,
+  type Run,
+  runAs,
   runInScope,
   runOf,
-  tellNoKey,
-  tellRun,
+  type ValueMap,
 } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { ownStrand } from './focus.ts';
 import { guarded, type IfItFails, isSoft, unanswered } from './outcome.ts';
 
 interface Pending {
+  name: string;
+  /** The map its name is in: the test's, or that of the flow or the group with a key it began in. */
+  root: ValueMap;
+  run: Run;
   promise: Promise<unknown>;
   error?: Error;
   how: IfItFails;
+  /** It runs no more. */
+  over?: boolean;
   reported?: boolean;
 }
 
-/** The runs by name, the latest of each; an earlier one whose failure is still to be told has a key of its own. */
-type Runs = Map<string | symbol, Pending>;
+/** The runs a test has in the background, in the order they began. */
+type Runs = Set<Pending>;
 const pending = new WeakMap<TestInfo, Runs>();
-const outside: Runs = new Map();
+const outside: Runs = new Set();
 
 function table(): Runs {
   const ti = currentTestInfo();
   if (!ti) return outside;
   let m = pending.get(ti);
   if (!m) {
-    m = new Map();
+    m = new Set();
     pending.set(ti, m);
   }
   return m;
+}
+
+/** The run in the background that a name is told of here; none where what is told of is another run. */
+function entryOf(name: string): Pending | undefined {
+  const map = keyedOf(runOf(name));
+  return map && [...table()].find((p) => p.run.map === map && p.run.stands());
 }
 
 /**
@@ -54,60 +70,56 @@ export function inBackground(
 ): void {
   refuseLeftOver(`the background run "${name}"`);
   const t = table();
-  const tellOf = opts.noKey ? tellNoKey : tellRun;
-  const earlier = t.get(name);
-  if (earlier && runOf(name)?.$status === 'running')
+  const root = rootOf(currentScope()).map;
+  if ([...t].some((p) => p.name === name && p.root === root && !p.over))
     throw new PbError('E_STATE', `"${name}" is already running in the background`, {
       possibleCause:
         'this may be because a run of that name has not finished (a second one has a key of its own: run "Upload" in the background as "second")',
     });
-  if (earlier?.error && !earlier.reported) t.set(Symbol(name), earlier);
-  // Running now. The count goes up once per run: by the named step or flow it runs, or here when
-  // it runs plain code.
-  const runsBefore = Number(runOf(name)?.$runs ?? 0);
-  tellOf(name, { $status: 'running' });
+  // Running now. What the named step or flow it runs tells of itself is told of this run.
+  const run = beginHere(name, { noKey: opts.noKey });
   // Started inside a `verify`, its failure counts softly, as any step's there.
   const how = opts.ifItFails ?? (isSoft() ? 'soft' : 'stop');
-  const entry: Pending = { how, promise: Promise.resolve() };
+  const entry: Pending = { name, root, run, how, promise: Promise.resolve() };
   // In the scope it was started from: that says whose run it is, however long it goes on.
   entry.promise = runInScope(currentScope(), async () => {
     // It begins where the steps are now, and leaves them there.
-    const own = () => ownStrand(currentTestInfo(), fn, { background: true });
+    const own = () => runAs([run], () => ownStrand(currentTestInfo(), fn, { background: true }));
     const r = await (how === 'stop' ? guarded('ignore', () => unanswered(own)) : guarded(how, own));
-    const failed = !r.ok;
-    const runs = Number(runOf(name)?.$runs ?? 0);
-    tellOf(name, {
-      $runs: runs > runsBefore ? runs : runsBefore + 1,
-      $status: failed ? (how === 'soft' ? 'soft-failed' : 'failed') : 'passed',
+    entry.over = true;
+    run.tell({
+      $status: r.ok ? 'passed' : how === 'soft' ? 'soft-failed' : 'failed',
+      $passed: r.ok,
       ...(r.value !== undefined ? { $RETURN: r.value } : {}),
       ...(r.error ? { $error: r.error } : {}),
     });
-    if (failed && how === 'stop') {
+    if (!r.ok && how === 'stop') {
       entry.error = new PbError('E_ASSERT', `"${name}" failed in the background: ${r.error?.message}`);
       maskError(entry.error);
     }
     return r.value;
   });
-  t.set(name, entry);
+  // Outside a test nothing ends that would tell of them all.
+  if (t === outside) for (const p of t) if (p.over) t.delete(p);
+  t.add(entry);
 }
 
 /** The failure of a background run, told by whoever waits on it now; none where it goes on, or did not fail. */
-function takeFailure(name: string): Error | undefined {
-  const p = table().get(name);
+function takeFailure(p: Pending | undefined): Error | undefined {
   if (p?.error) p.reported = true;
   return p?.error;
 }
 
 /** How a background run ended, with the failure that whoever waits on it tells; undefined while it goes on, and for a name none has. */
 export function backgroundEnd(name: string): { status: string; tell(): Error | undefined } | undefined {
-  if (!table().has(name)) return undefined;
-  const status = stepStatus(name);
-  return STEP_STATES.finished(status) ? { status, tell: () => takeFailure(name) } : undefined;
+  const p = entryOf(name);
+  const status = p && stepStatus(name);
+  return status && STEP_STATES.finished(status) ? { status, tell: () => takeFailure(p) } : undefined;
 }
 
 /** Wait for a background run to finish; gives back what it returned, or throws its failure. */
 export async function waitFor(name: string, opts: { timeout?: number } = {}): Promise<unknown> {
-  const p = table().get(name);
+  const p = entryOf(name);
   if (!p) {
     const rec = runOf(name);
     if (!rec)
@@ -128,7 +140,7 @@ export async function waitFor(name: string, opts: { timeout?: number } = {}): Pr
         ),
       ])
     : p.promise);
-  const failure = takeFailure(name);
+  const failure = takeFailure(p);
   if (failure) throw failure;
   return value;
 }
@@ -158,7 +170,7 @@ export async function waitForState(name: string, state: StepState, timeout = 30_
     const done = STEP_STATES.finished(s);
     if (STEP_STATES[state](s)) {
       // A background failure surfaces when something waits on it.
-      const failure = state === 'failed' ? undefined : takeFailure(name);
+      const failure = state === 'failed' ? undefined : takeFailure(entryOf(name));
       if (failure) throw failure;
       return s;
     }
@@ -178,9 +190,9 @@ export async function waitForState(name: string, state: StepState, timeout = 30_
  * failures nothing waited on. Until all have ended each is there by name, so one may wait for another.
  */
 export async function settleBackground(ti: TestInfo): Promise<Error[]> {
-  const runs: Runs = pending.get(ti) ?? new Map();
+  const runs: Runs = pending.get(ti) ?? new Set();
   const ended = new Set<Pending>();
-  for (let left = [...runs.values()]; left.length; left = [...runs.values()].filter((p) => !ended.has(p))) {
+  for (let left = [...runs]; left.length; left = [...runs].filter((p) => !ended.has(p))) {
     await Promise.allSettled(left.map((p) => p.promise));
     for (const p of left) ended.add(p);
   }

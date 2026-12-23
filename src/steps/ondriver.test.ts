@@ -4,12 +4,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { data, getWorkerScope, Scope } from '../data/index.ts';
+import { data, getWorkerScope, Scope, withScope } from '../data/index.ts';
 import type { Driver } from '../driver/index.ts';
 import type { PbError } from '../registry/index.ts';
 import { useGrammar } from './core.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { registerCategory } from '../element-types/index.ts';
+import { resolve } from '../template/index.ts';
 import { setSettings } from '../settings/index.ts';
 
 const SHOP = JSON.parse(
@@ -732,7 +733,8 @@ test('a name kept on a live session is the same element later, in the line and a
     CANCEL,
   ]);
   assert.deepEqual(await press('click {{s}}'), [SAVE]);
-  assert.deepEqual(Object.keys(thingKept(namedElement('s')!).key as object), []);
+  await run('save the "Save" Button as "kept"');
+  assert.deepEqual(Object.keys(thingKept(namedElement('kept')!).key as object), []);
   // `as` after a relation names the nearest thing: the Row.
   await run('click the "Open" Button in the Row containing "Milk" as "m"');
   assert.deepEqual(await press('click the "Open" Button in {{m}}'), [OPEN[1]]);
@@ -746,6 +748,47 @@ test('a name kept on a live session is the same element later, in the line and a
   assert.deepEqual(await press('in the 2nd Row, for every "Open" Button as "o", click {{o.query}}'), [
     OPEN[1],
   ]);
+});
+
+test('what a line on a session saves to the step ends with it, and a name it gives never takes the place of a save', () =>
+  withScope('test', 'a session', async () => {
+    const { run } = await orders();
+    const is = async (name: string): Promise<string> => (await run(`log "{{${name}}}"`)).done[0]!;
+    await run('save "ours" as "x"');
+    const [own] = (await run('save "own" to the step as "x", then log "{{x}}"')).done.slice(-1);
+    assert.equal(own, 'log: own');
+    assert.equal(await is('x'), 'log: ours');
+    // A name stays for the lines after it, over what was saved under it, which stands with its history.
+    await run('save "1" as "y", then save "2" as "y"');
+    await run('get "read" as "y"');
+    assert.equal(await is('y'), 'log: read');
+    assert.deepEqual(resolve('{{$all(y)}}'), ['1', '2']);
+    await run('get "again" as "y"');
+    assert.equal(await is('$count($all(y))'), 'log: 1', 'given again it is what was read then alone');
+    // Saved after it, the name is the save's.
+    await run('save "3" as "y"');
+    assert.equal(await is('y'), 'log: 3');
+    assert.deepEqual(resolve('{{$all(y)}}'), ['1', '2', '3']);
+    await run('get "gone" as "y", then forget "y"');
+    assert.equal(await is('y'), 'log: 3');
+  }));
+
+test('a check on a session gives what it gives in a test, and one of an `it` that is nothing is refused', async () => {
+  const { run } = await orders();
+  assert.deepEqual((await run('ensure "1" is "1", then log it')).done.at(-1), 'log: true');
+  assert.deepEqual((await run('verify "1" is "2", then log it')).done.at(-1), 'log: false');
+  // A step that failed gave nothing, and what was given before it is not taken for it.
+  await assert.rejects(
+    run('get "5", then verify click the "Nope" Button, then log it'),
+    /the phrase before \(verify click the "Nope" Button\) returned nothing/,
+  );
+  for (const line of [
+    'ensure it is visible',
+    'ensure it is not visible',
+    'ensure it is "x"',
+    'if it is visible, log "a"',
+  ])
+    await assert.rejects(run(line), /"it" has nothing to refer to/, line);
 });
 
 test('a phrase that says `immediately` looks once on a driver too, and the next one has its time again', async () => {
@@ -892,7 +935,8 @@ test('on a live session a user a line names is current after, or refused; full a
   } as unknown as Driver;
   const h = driverHost(driver, cwd);
   await runOnDriver(h, 'User "Alice" clicks the 1st "Save" Button', { mode: 'full', timeout: 300 });
-  assert.equal((data.get('user') as { city: string }).city, 'Oslo');
+  const said = await runOnDriver(h, 'log "{{user.city}}"', { mode: 'full', timeout: 300 });
+  assert.deepEqual(said.done, ['log: Oslo'], 'for the lines after it');
   assert.equal(acted.length, 1);
   await assert.rejects(
     runOnDriver(h, 'User "Zed" clicks the 1st "Save" Button', { mode: 'full', timeout: 300 }),

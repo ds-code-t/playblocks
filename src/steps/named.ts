@@ -11,7 +11,9 @@ import {
   namedElement,
   nameElement,
   onNamedFallback,
+  type Scope,
   thingKept,
+  undefine,
   useNamedFallback,
 } from '../data/index.ts';
 import { categoryWord, type Description, thingReader, titled } from '../element-types/index.ts';
@@ -182,9 +184,32 @@ export async function keptLocator(
   return new NamedElement({ type, description: words, key: new NamedBy(new KeptOnPage(loc), from), ...has });
 }
 
+/**
+ * Where a line's own names go when they outlast it: on a live session each stays for the lines after it, over
+ * what was saved under it, which stands as it was.
+ */
+const outlasting = new WeakMap<Scope, Scope>();
+/** A line on a live session: a scope that ends with it, in the one that holds the names its lines gave. */
+export function lineOnSession(session: Scope, title: string): Scope {
+  const names = outlasting.get(session) ?? session.child('step', 'the names given here');
+  outlasting.set(session, names);
+  const line = names.child('step', title);
+  outlasting.set(line, names);
+  return line;
+}
+
+/** Where a name that a phrase gives goes (`as "row"`, `given "row" …`): the line's, which ends with it, or the session's. */
+export const namesHere = (): Scope => outlasting.get(currentScope()) ?? currentScope();
+
+/** A value is saved under a name: one a session's line gave before goes, and what is saved is read. */
+export function savedOver(name: string): void {
+  const names = outlasting.get(currentScope());
+  names?.map.forget(name);
+  if (names) undefine(name, names);
+}
+
 /** Give a kept element its name, for the step that found it and the steps inside. */
-export const nameKept = (name: string, el: NamedElement): NamedElement =>
-  nameElement(name, el, currentScope());
+export const nameKept = (name: string, el: NamedElement): NamedElement => nameElement(name, el, namesHere());
 
 /** The type a kept element was found as. */
 export const typeOfNamed = (ref: NamedTarget): string => thingKept(namedElement(ref.$named)!).type;

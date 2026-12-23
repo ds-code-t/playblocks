@@ -1,7 +1,9 @@
 // Data scoping: values shared per run, worker, test, or step.
 export {
+  beginHere,
   EndSignal,
   enclosingBlocks,
+  flowAround,
   setSoftHooks,
   type Failure,
   softError,
@@ -33,7 +35,6 @@ export {
   runNames,
   runOf,
   runWithNoKey,
-  tellNoKey,
   tellRun,
 } from './context.ts';
 export {
@@ -51,7 +52,7 @@ export {
   onFlowStart,
 } from './flow.ts';
 export { BESIDE, type Inputs, type InputSets, matching, onInput, wrongNames } from './inputs.ts';
-export { link, onStepRecord, putBack, rootOf, tell } from './keyed.ts';
+export { beginRun, onStepRecord, putBack, rootOf, type Run, runAs } from './keyed.ts';
 export { lookUp, useFill } from './lookup.ts';
 export { keyedOf, recordOf, returned, ValueMap, type WrittenMap } from './map.ts';
 export { changeValue, savePlain, setValue } from './place.ts';
@@ -157,6 +158,7 @@ export {
   setLoopPass,
   settleDefinition,
   holdDefinitions,
+  undefine,
   undefineValue,
   defines,
 } from './definitions.ts';

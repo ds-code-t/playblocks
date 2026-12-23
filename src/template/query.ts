@@ -12,7 +12,7 @@
 import { reservedValues } from './reserved.ts';
 import { createRequire } from 'node:module';
 import { writtenAlike } from '../lexicon/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, withArticle } from '../registry/index.ts';
 import {
   apartFromOthers,
   byTypeName,
@@ -242,12 +242,26 @@ export function rootNames(
   }));
 }
 
+/** A text, a number or a yes or no, asked for what is in it. Its own words may be a secret, and are left out. */
+function noList(v: unknown): PbError {
+  const kind =
+    typeof v === 'string' ? 'a text' : typeof v === 'boolean' ? 'true or false' : withArticle(typeof v);
+  return new PbError('E_INPUT', `this is ${kind}, and no list or map to look in`, {
+    possibleCause:
+      'this may be because only the latest of several saves is read ({{$all(name)}} gives each of them), or because the text is JSON and nothing has read it as such',
+  });
+}
+
 /**
  * Evaluate a query over the values of its root names. JSONata's "nothing found" is undefined;
  * evaluation errors (a type error at run time) are template errors.
  */
 export function runQuery(src: string, input: Record<string, unknown>): unknown {
   const e = compileQuery(src);
+  // Asked of what a step read, which may be anything.
+  const of: unknown = input;
+  if (of === undefined || of === null) return undefined;
+  if (typeof of !== 'object') throw noList(of);
   try {
     const vars: Record<string, unknown> = {};
     for (const k of ['$current', '$loop']) if (k in input) vars[k.slice(1)] = input[k];

@@ -3,11 +3,11 @@
 // thing, or checks one, gives the thing, which is read when a phrase asks what it says. It goes with the
 // line, and with the steps nested under it, so steps that run beside each other each have their own.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { data, NamedElement, type Scope } from '../data/index.ts';
+import { data, flowAround, NamedElement, type Scope } from '../data/index.ts';
 import { type Operand, standsFor } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { hasReference, isKey, referenceRoots, registerName } from '../template/index.ts';
-import type { StepAction } from './grammar.ts';
+import { said, type StepAction } from './grammar.ts';
 
 /** What a phrase gave the one after it. */
 export interface Gave {
@@ -19,6 +19,8 @@ export interface Gave {
   words?: (many: boolean) => ((k: number) => string) | undefined;
   /** The value says only how a check went, so nothing after it is about that value. */
   check?: true;
+  /** The phrase itself, for the one after it to name where it gave nothing. */
+  by?: StepAction;
 }
 
 /** The name `it` goes by in a template. */
@@ -79,7 +81,7 @@ export const onThing = (a: StepAction): boolean => {
  */
 export function gaveBy(a: StepAction, value: unknown, check: boolean, thing: () => Gave | undefined): Gave {
   const it = (value === undefined || (check && value === true)) && onThing(a) ? thing() : undefined;
-  return { ...it, value, ...(check ? { check: true } : {}) };
+  return { ...it, value, ...(check ? { check: true } : {}), by: a };
 }
 
 /** Whether a phrase only says where to look, or what a name stands for, and gives nothing: `it` is what it was before it. */
@@ -90,11 +92,13 @@ export const onlyPlaces = (a: StepAction): boolean =>
 export const gaveOr = (gave: Gave, before: Gave | undefined): Gave =>
   passOver(gave.value) ? (before ?? {}) : gave;
 
-/** `{{it}}`: in a phrase, what was read for it; in a test's code, what the last line gave back. */
+/** `{{it}}`: in a phrase, what was read for it; in a test's code, what the last line gave back, in a flow's the last of its own. */
 export function currentIt(): unknown {
   const now = asked.getStore();
   if (now?.it && now.scope === data.scope) return now.it.value;
-  for (let s: Scope | undefined = data.scope; s; s = s.parent) if (its.has(s)) return its.get(s)!.value;
+  const flow = flowAround(data.scope);
+  for (let s: Scope | undefined = data.scope; s; s = s === flow ? undefined : s.parent)
+    if (its.has(s)) return its.get(s)!.value;
   return undefined;
 }
 registerName(IT, currentIt);
@@ -156,6 +160,16 @@ export interface Asking {
 const needsIt = (a: StepAction, texts: string[], check: boolean): boolean =>
   !!a.fromIt || (!check && texts.some((t) => t.trim() === `{{${IT}}}`));
 
+/** What a reference that finds nothing gives (`null`) is as little a value as what a phrase that gives nothing gives. */
+const isNothing = (v: unknown): v is null | undefined => v === undefined || v === null;
+
+const whyNothing = (value: unknown): string => {
+  if (value === null) return 'nothing was saved under the name it reads, or what was saved there is null';
+  return value === undefined
+    ? '"it" is what the phrase just before gave; a name reaches further (get the "Total" Text as "t", then …, then enter {{t}} into …)'
+    : 'it is a thing with nothing in it or on it (a picture)';
+};
+
 /** Do a phrase with what it asks for read first, from left to right: `it`, then what its value slots name. */
 export async function withValues<T>(a: StepAction, p: Asking, run: () => Promise<T>): Promise<T> {
   const { reading: _, ...rest } = a;
@@ -164,18 +178,13 @@ export async function withValues<T>(a: StepAction, p: Asking, run: () => Promise
   const gave = wants ? p.gave() : undefined;
   const value = gave?.thing ? await gave.thing() : gave?.value;
   // A thing with no value is kept as the thing it is, and has nothing to type or to compare.
-  if (needsIt(a, texts, p.check) && (a.fromIt ? value : standsFor(value)) === undefined)
+  if (needsIt(a, texts, p.check) && isNothing(a.fromIt ? value : standsFor(value)))
     throw new PbError(
       'E_INPUT',
-      value === undefined
-        ? `${p.said}: the phrase before returned nothing, so there is no "it" here`
+      isNothing(value)
+        ? `${p.said}: the phrase before${gave?.by ? ` (${said(gave.by)})` : ''} returned nothing, so there is no "it" here`
         : `${p.said}: what "it" is holds no value`,
-      {
-        possibleCause:
-          value === undefined
-            ? 'this may be because "it" is what the phrase just before gave; a name reaches further (get the "Total" Text as "t", then …, then enter {{t}} into …)'
-            : 'this may be because it is a thing with nothing in it or on it (a picture)',
-      },
+      { possibleCause: `this may be because ${whyNothing(value)}` },
     );
   const slots: unknown[] = [];
   const now = { by: readingOf(a), scope: data.scope, ...(wants ? { it: { value } } : {}), reads: slots };

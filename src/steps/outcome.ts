@@ -13,6 +13,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { expect } from '@playwright/test';
 import {
+  beginHere,
   currentScope,
   currentTestInfo,
   EndSignal,
@@ -22,7 +23,8 @@ import {
   setSoftHooks,
   softError,
   step,
-  tellRun,
+  type Run,
+  runAs,
   testAround,
   useTable,
   maskError,
@@ -305,67 +307,72 @@ export async function log(
   const container = opts.type === 'container';
   const level = levelOf(opts);
   let r: Guarded<unknown> = { ok: true, status: 'passed' };
+  let run: Run | undefined;
   try {
-    await step(
-      message,
-      async () => {
-        if (opts.profile) await startProfile(currentScope(), opts.profile);
-        if (opts.table) useTable(opts.table, currentScope());
-        if (!container) recordEvent({ type: 'log', msg: message, level });
-        if (opts.screenshot) await captioned(message, opts.screenshot);
-        const how = opts.ifItFails ?? 'stop';
-        const { done, failed } = opts;
-        const failedBy = (e: unknown): Guarded<unknown> => ({
-          ok: false,
-          status: 'failed',
-          error: { message: (e as Error).message },
-        });
-        // A hard failure is held until the moments have run, then thrown on.
-        let thrown: { e: unknown } | undefined;
-        try {
-          r = await guarded(how, fn);
-        } catch (e) {
-          r = failedBy(e);
-          thrown = { e };
-        }
-        if (r.ok && typeof done === 'string') recordEvent({ type: 'log', msg: done, level });
-        else if (r.ok && typeof done === 'function') {
-          // Steps to run when it is done: their failure is the block's.
-          try {
-            const d = await guarded(how, done);
-            if (!d.ok) r = d;
-          } catch (e) {
-            r = failedBy(e);
-            thrown = { e };
-          }
-        }
-        if (!r.ok && (!container || typeof failed === 'string'))
-          recordEvent({
-            type: 'log',
-            msg: `${typeof failed === 'string' ? failed : `${message}: failed`}${r.error ? ` (${r.error.message})` : ''}`,
-            level: 'error',
-          });
-        if (!r.ok && typeof failed === 'function') {
-          // Steps to run when it fails, the error readable as {{$error}}.
-          currentScope().set('$error', r.error ?? { message: `${message}: failed` });
-          try {
-            await guarded(how, failed);
-          } catch (e) {
-            thrown ??= { e };
-          }
-        }
-        if (thrown) throw thrown.e;
-      },
-      { name: opts.name, endName: message },
-    );
+    if (opts.name) run = beginHere(opts.name, { title: message });
+  } catch {
+    // A name something else has: the step below says so as it begins.
+  }
+  const inside = async () => {
+    if (opts.profile) await startProfile(currentScope(), opts.profile);
+    if (opts.table) useTable(opts.table, currentScope());
+    if (!container) recordEvent({ type: 'log', msg: message, level });
+    if (opts.screenshot) await captioned(message, opts.screenshot);
+    const how = opts.ifItFails ?? 'stop';
+    const { done, failed } = opts;
+    const failedBy = (e: unknown): Guarded<unknown> => ({
+      ok: false,
+      status: 'failed',
+      error: { message: (e as Error).message },
+    });
+    // A hard failure is held until the moments have run, then thrown on.
+    let thrown: { e: unknown } | undefined;
+    try {
+      r = await guarded(how, fn);
+    } catch (e) {
+      r = failedBy(e);
+      thrown = { e };
+    }
+    if (r.ok && typeof done === 'string') recordEvent({ type: 'log', msg: done, level });
+    else if (r.ok && typeof done === 'function') {
+      // Steps to run when it is done: their failure is the block's.
+      try {
+        const d = await guarded(how, done);
+        if (!d.ok) r = d;
+      } catch (e) {
+        r = failedBy(e);
+        thrown = { e };
+      }
+    }
+    if (!r.ok && (!container || typeof failed === 'string'))
+      recordEvent({
+        type: 'log',
+        msg: `${typeof failed === 'string' ? failed : `${message}: failed`}${r.error ? ` (${r.error.message})` : ''}`,
+        level: 'error',
+      });
+    if (!r.ok && typeof failed === 'function') {
+      // Steps to run when it fails, the error readable as {{$error}}.
+      currentScope().set('$error', r.error ?? { message: `${message}: failed` });
+      try {
+        await guarded(how, failed);
+      } catch (e) {
+        thrown ??= { e };
+      }
+    }
+    if (thrown) throw thrown.e;
+  };
+  try {
+    await runAs(run ? [run] : [], () => step(message, inside, { name: opts.name, endName: message }));
   } finally {
-    if (opts.name)
-      tellRun(opts.name, {
+    run?.tell(
+      {
         $RETURN: r.ok,
         $status: r.status,
         $passed: r.status === 'passed',
         ...(r.error ? { $error: r.error } : {}),
-      });
+      },
+      true,
+    );
   }
   return r.ok;
 }

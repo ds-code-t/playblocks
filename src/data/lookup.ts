@@ -3,14 +3,14 @@
 // nearest first, out to the test's; in the worker's and the run's, among the project's definitions, and in
 // the data files. The first that has it answers, and an index picks among that map's entries alone.
 import { currentScope } from './context.ts';
-import { fileValue } from './catalog.ts';
-import { globalDefinition, scopeDefinition, useDefinition } from './definitions.ts';
-import { overrideValue } from './layers.ts';
+import { catalogKeys, fileValue } from './catalog.ts';
+import { definitionNames, globalDefinition, scopeDefinition, useDefinition } from './definitions.ts';
+import { overrideNames, overrideValue } from './layers.ts';
 import { returned, ValueMap } from './map.ts';
 import { isMissing, MISSING, parsePath, type PathPart, walk } from './path.ts';
 import { runMap } from './runstore.ts';
 import { type Scope, type ScopeKind, useLookUp } from './scope.ts';
-import { canonicalTreeNames, strictRoot, treeValue } from './tree.ts';
+import { canonicalTreeNames, strictRoot, treeNames, treeValue } from './tree.ts';
 import { copyKept } from './written.ts';
 
 /** Where a name was found, as a reference pins it: `{{test: total}}`. */
@@ -113,6 +113,9 @@ function follow(value: unknown, entries: unknown[] | undefined, path: PathPart[]
     return isMissing(v) ? v : fill(v, where);
   }
   if (next === undefined) return returned(value, (v, at) => fill(v, `${where}.${at}`));
+  // One map is a list of one, as any one value is.
+  if (typeof next === 'number')
+    return next === 0 || next === -1 ? follow(value, undefined, rest, where) : MISSING;
   const name = String(next);
   if (!value.has(name)) return MISSING;
   const v = value.read(name);
@@ -120,7 +123,7 @@ function follow(value: unknown, entries: unknown[] | undefined, path: PathPart[]
 }
 
 /** The names of a path as the data tree spells them, as far as it leads through names. */
-function treeNames(path: PathPart[]): PathPart[] {
+function spelled(path: PathPart[]): PathPart[] {
   const end = path.findIndex((p) => typeof p === 'number');
   const names = (end < 0 ? path : path.slice(0, end)).map(String);
   return [...canonicalTreeNames(names), ...path.slice(names.length)];
@@ -130,13 +133,33 @@ function readFrom(path: string, from: Scope): unknown {
   const parts = parsePath(path);
   const found = lookUp(String(parts[0]), from);
   if (!found) return MISSING;
-  const [, ...rest] = found.layer === 'data' ? treeNames(parts) : parts;
+  const [, ...rest] = found.layer === 'data' ? spelled(parts) : parts;
   return found.layer === 'override'
     ? walk(found.value, rest)
     : follow(found.value, found.entries, rest, path);
 }
 
+/** The names of all that is saved and seen from a scope, the outermost first: the run's, those around it, the overrides. */
+function savedNames(from: Scope): string[] {
+  const maps = [runMap()];
+  for (let s: Scope | undefined = from; s; s = s.parent) maps.splice(1, 0, s.map);
+  return [...new Set([...maps.flatMap((m) => m.names()), ...overrideNames()])];
+}
+
+/** Every name the look-up knows from a scope. Nothing is read, and no definition is worked out. */
+export function namesSeen(from: Scope = currentScope(), cwd = process.cwd()): string[] {
+  const files = strictRoot(cwd) ? [] : catalogKeys(cwd).filter((e) => e.kind === 'data');
+  const names = [
+    ...savedNames(from),
+    ...definitionNames(from),
+    ...treeNames(cwd),
+    ...files.map((e) => e.key),
+  ];
+  return [...new Set(names)].filter((k) => !k.startsWith('$'));
+}
+
 useLookUp({
+  names: savedNames,
   get(path, from) {
     const v = readFrom(path, from);
     return isMissing(v) ? undefined : v;

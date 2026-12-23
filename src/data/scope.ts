@@ -5,7 +5,12 @@ import { relieveHeap } from './valve.ts';
 import { refuseRing } from './written.ts';
 
 /** Set by lookup.ts (which reads scopes): what a path gives where a scope stands, and what is seen from it. */
-let read: { get(path: string, from: Scope): unknown; has(path: string, from: Scope): boolean };
+let read: {
+  get(path: string, from: Scope): unknown;
+  has(path: string, from: Scope): boolean;
+  /** The names of all that is saved and seen from there. */
+  names(from: Scope): string[];
+};
 export function useLookUp(fns: typeof read): void {
   read = fns;
 }
@@ -56,6 +61,20 @@ export function onSave(fn: (e: Saved) => void): void {
 /** Tell the save listeners about a save (the saving rules in save.ts use this too). */
 export function notifySave(e: Saved): void {
   for (const fn of saveListeners) fn(e);
+}
+
+const forgetListeners: ((map: ValueMap, name: string) => void)[] = [];
+
+/** Be told of every saved value that is let go: the map it was in, and its name there. */
+export function onForget(fn: (map: ValueMap, name: string) => void): void {
+  forgetListeners.push(fn);
+}
+
+/** Let a saved value go, with its history, and tell of it; true when it was here. */
+export function letGo(map: ValueMap, name: string): boolean {
+  const was = map.forget(name);
+  if (was) for (const fn of forgetListeners) fn(map, name);
+  return was;
 }
 
 /** An entry for a value saved now, by the step or flow that saves it; what is said of the name's last one stays said. */
@@ -166,11 +185,9 @@ export class Scope {
     return read.has(path, this);
   }
 
-  /** Every visible key, innermost wins. */
+  /** All that is saved and seen from here, each name with its value as a reference reads it. */
   all(): Record<string, unknown> {
-    const chain: Scope[] = [];
-    for (let s: Scope | undefined = this; s; s = s.parent) chain.unshift(s);
-    return Object.fromEntries(chain.flatMap((s) => s.map.names().map((k) => [k, read.get(k, this)])));
+    return Object.fromEntries(read.names(this).map((k) => [k, read.get(k, this)]));
   }
 
   child(kind: ScopeKind, name: string, map?: ValueMap): Scope {

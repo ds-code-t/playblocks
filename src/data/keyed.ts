@@ -6,6 +6,7 @@
 //
 // A run nobody gave a key has no map. What is told of it is kept beside the root it ran in, by the name of
 // what ran, for a question about the run alone (`wait for the "Checkout" Step`): no reference reads it.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { PbError } from '../registry/index.ts';
 import { catalogEntry } from './catalog.ts';
 import { recordOf, ValueMap, type WrittenMap } from './map.ts';
@@ -59,6 +60,11 @@ export function toldOf(name: string, from: Scope, inside?: ValueMap): ValueMap {
   const root = rootOf(from).map;
   const runs = noKeys.get(root) ?? new Map<string, NoKey>();
   noKeys.set(root, runs);
+  const known = begunAround((r) => r.noKey?.name === name && r.noKey.root === root);
+  if (known) {
+    if (runs.get(name)?.told === known.map) runs.set(name, { told: known.map, inside });
+    return known.map;
+  }
   const before = runs.get(name)?.told.read('$runs');
   const told = new ValueMap('step');
   if (before !== undefined) told.put('$runs', before);
@@ -66,30 +72,104 @@ export function toldOf(name: string, from: Scope, inside?: ValueMap): ValueMap {
   return told;
 }
 
-/** What is told of the latest run of a name in the root around here that nobody gave a key. */
-export const noKeyRun = (name: string, from: Scope): ValueMap | undefined =>
-  noKeys.get(rootOf(from).map)?.get(name)?.told;
-
 /**
- * Tell of a run in its own map: how it stands, what it gave back, why it failed. As it starts, all that was
- * told of the run before it goes, but how many there were. `over` tells those who keep a record of it.
+ * One run of something: a step, a flow, a block, whatever goes on in the background. Its record is told how it
+ * stands, what it gave back and why it failed for as long as no other run of that name has begun: what is told
+ * is of the latest to begin, whichever ends first.
  */
-export function tell(map: ValueMap, facts: Record<string, unknown>, over = false): void {
-  if (facts.$status === 'running') for (const k of FACTS) map.forget(k);
-  else if (facts.$status && !facts.$error) map.forget('$error');
-  for (const [k, v] of Object.entries(facts)) map.put(k, v);
-  if (over && map.under) for (const fn of recordListeners) fn(map.under.key, recordOf(map));
+export interface Run {
+  readonly map: ValueMap;
+  /** Tell of it; `over` tells those who keep a record of it, for it runs no more. */
+  tell(facts: Record<string, unknown>, over?: boolean): void;
+  /** Whether its record is of it still: no other has begun there since. */
+  stands(): boolean;
 }
+interface Begun extends Run {
+  /** The run of no key: the name of what runs, and the root it is told of in. */
+  noKey?: { name: string; root: ValueMap };
+  /** What runs has taken it for its own run. */
+  taken?: boolean;
+}
+
+/** The run each record tells of now. */
+const latest = new WeakMap<ValueMap, Run>();
+/** The runs that have begun and whose doing is still to begin. */
+const doing = new AsyncLocalStorage<readonly Begun[]>();
+const begunAround = (is: (r: Begun) => boolean): Begun | undefined =>
+  doing.getStore()?.find((r) => !r.taken && is(r));
+
 /** What is told of one run alone. */
 const FACTS = ['$RETURN', '$error', '$passed', '$startedAt', '$endedAt', '$parent', '$children'];
 
-/** Put what a step saved into its own map too, under the name it was saved by: one entry, read both ways. */
-export function link(map: ValueMap, saved: readonly Saved[]): void {
-  for (const { name, entry } of saved) {
-    if (!entry || name.startsWith('$')) continue;
-    const had = entriesFor(map, name);
-    if (!had.includes(entry)) map.keep(name, [...had, entry]);
+/**
+ * A run begins: it is running now, one more than there were, and all that was told of the one before it goes.
+ * One that began around here for this very record (`runAs`) is that same run, going on.
+ */
+export function beginRun(map: ValueMap, facts: Record<string, unknown> = {}): Run {
+  const same = begunAround((r) => r.map === map);
+  if (same) {
+    same.taken = true;
+    same.tell(facts);
+    return same;
   }
+  const run = runIn(map);
+  for (const k of FACTS) map.forget(k);
+  run.tell({ $status: 'running', $runs: Number(map.read('$runs') ?? 0) + 1, ...facts });
+  return run;
+}
+
+/** The same of a run nobody gave a key, by the name of what runs. */
+export function beginNoKey(name: string, from: Scope): Run {
+  const run: Begun = beginRun(toldOf(name, from));
+  run.noKey = { name, root: rootOf(from).map };
+  return run;
+}
+
+/** A run that a record tells of from now on. */
+export function runIn(map: ValueMap): Run {
+  const stands = (): boolean => latest.get(map) === run;
+  const run: Begun = {
+    map,
+    stands,
+    tell(facts, over = false) {
+      if (!stands()) return;
+      if (facts.$status && facts.$status !== 'running' && !facts.$error) map.forget('$error');
+      for (const [k, v] of Object.entries(facts)) map.put(k, v);
+      if (over && map.under) for (const fn of recordListeners) fn(map.under.key, recordOf(map));
+    },
+  };
+  latest.set(map, run);
+  return run;
+}
+
+/** Do what a run that has begun is of: what begins in it for the same record is that run. */
+export const runAs = <T>(runs: readonly Run[], fn: () => T): T =>
+  doing.run([...runs, ...(doing.getStore() ?? [])], fn);
+
+/**
+ * Put a save of a step into its own map too, under the name it was saved by: one entry, read both ways. Where
+ * it took the place of what the step had saved there (`set`), it does so here.
+ */
+export function link(map: ValueMap, { map: at, name, entry }: Saved, before: readonly Saved[]): void {
+  if (!entry || name.startsWith('$')) return;
+  if (at.entries(name)?.length === 1)
+    unlink(
+      map,
+      name,
+      before.filter((e) => e.map === at && e.name === name),
+    );
+  const had = entriesFor(map, name);
+  if (!had.includes(entry)) map.keep(name, [...had, entry]);
+}
+
+/** Take what a step saved under a name, and let go since, out of its own map. */
+export function unlink(map: ValueMap, name: string, gone: readonly Saved[]): void {
+  const went = new Set(gone.map((e) => e.entry));
+  const had = map.entries(name) ?? [];
+  const left = had.filter((x) => !went.has(x));
+  if (left.length === had.length) return;
+  if (left.length) map.keep(name, left);
+  else map.forget(name);
 }
 
 /**

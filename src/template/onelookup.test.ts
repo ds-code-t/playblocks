@@ -124,6 +124,74 @@ test('data.get and a reference give the same for every kind of name', async (t) 
   });
 });
 
+test('an index takes what is no list as a list of one, by either way of reading', () =>
+  withScope('test', 'one', () => {
+    data.set('id', 'Ada');
+    data.set('no', 7);
+    data.set('off', false);
+    data.set('user', { name: 'Ada' });
+    for (const [path, is] of [
+      ['id[0]', 'Ada'],
+      ['id[-1]', 'Ada'],
+      ['no[0]', 7],
+      ['off[0]', false],
+      ['user[0]', { name: 'Ada' }],
+      ['user.name[0]', 'Ada'],
+      ['user[-1].name', 'Ada'],
+    ] as const) {
+      assert.deepEqual(resolve(`{{${path}}}`), is, `{{${path}}}`);
+      assert.deepEqual(data.get(path), is, `data.get('${path}')`);
+    }
+    for (const path of ['id[1]', 'id[-2]', 'no[1]', 'user.name[1]']) {
+      assert.equal(resolve(`{{${path}}}`), null, `{{${path}}}`);
+      assert.equal(data.has(path), false, path);
+    }
+    // Saved again, the index picks among the saves, the first of which it was before.
+    data.set('id', 'Bo');
+    assert.equal(data.get('id[0]'), 'Ada');
+  }));
+
+test('an override that holds a template is given as it is written, by each way of reading it', (t) => {
+  project(t);
+  setOverride('forced', 'for {{who}}');
+  return withScope('test', 'overridden', () => {
+    data.set('who', 'Ada');
+    for (const way of ['{{forced}}', '{{$last(forced)}}', '{{$first(forced)}}'])
+      assert.equal(resolve(way), 'for {{who}}', way);
+    assert.deepEqual(resolve('{{$all(forced)}}'), ['for {{who}}']);
+    assert.equal(data.get('forced'), 'for {{who}}');
+  });
+});
+
+test('all that is saved is in data.all, and a name that is not found is offered those nearest to it', (t) => {
+  project(t);
+  setOverride('forced', 'over');
+  saveToRun('token', 'T-1');
+  let made = 0;
+  defineValue('ticket', () => `T-${++made}`);
+  return withScope('test', 'every value', () => {
+    data.set('total', 5);
+    data.set('forced', 'saved');
+    assert.deepEqual(Object.fromEntries(Object.entries(data.all()).filter(([k]) => !k.startsWith('$'))), {
+      total: 5,
+      forced: 'over',
+      token: 'T-1',
+    });
+    const offered = (path: string): string[] => {
+      try {
+        data.require(path);
+      } catch (e) {
+        return (e as { candidates?: string[] }).candidates ?? [];
+      }
+      return [];
+    };
+    assert.equal(offered('tokn.id')[0], 'token');
+    assert.equal(offered('tikcet')[0], 'ticket');
+    assert.equal(offered('user.alice')[0], 'users');
+    assert.equal(made, 0, 'a definition is worked out only where it is read');
+  });
+});
+
 test('a name in the map of a step keeps its history, read as any name is', async () => {
   await withScope('test', 'history', async () => {
     for (const total of [1, 2])

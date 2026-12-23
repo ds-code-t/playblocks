@@ -2,7 +2,7 @@
 // value does with them when a line is read. Nothing written in a value slot is ever dropped.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { currentScope, withScope } from '../data/index.ts';
+import { currentScope, flow, step, withScope } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 import { currentIt, giveTo, giveUnder, givenAtStart, setIt } from './itvalue.ts';
@@ -81,6 +81,22 @@ test('what names no value is refused as the line is read', () => {
   // An offset and a length of time are written out.
   refused('drag the "Card" Drag Handle by it', /two numbers/);
   refused('advance the Clock by it', /no length of time/);
+});
+
+test("a flow's code reads what its own lines gave, and none of its caller's", async () => {
+  const seen: unknown[] = [];
+  const look = flow('Look', async () => {
+    seen.push(currentIt());
+    setIt('its own');
+    seen.push(currentIt());
+    await step('a group in it', async () => void seen.push(currentIt()));
+  });
+  await withScope('test', 'the caller', async () => {
+    setIt("the caller's");
+    await look();
+    seen.push(currentIt());
+  });
+  assert.deepEqual(seen, [undefined, 'its own', 'its own', "the caller's"]);
 });
 
 test('it goes with the scope that runs the lines, and is the same for each step nested under one', () => {

@@ -644,13 +644,20 @@ export interface Finder {
 /** What the phrases that give a name acted on last, each by the name it gives. */
 const actedOn = new WeakMap<object, { snap: Snapshot; node: SNode }>();
 
+/** `it` or `them` where no phrase before found anything: refused in a check too, which would hold over nothing. */
+export const noIt = (): PbError =>
+  new PbError('E_INPUT', '"it" has nothing to refer to', {
+    possibleCause:
+      'this may be because "it" is the thing an earlier phrase of the same line was on, or the one the steps are nested under; a thing kept by a name reaches further (save the "Save" Button as "save", then in a later line click {{save}})',
+  });
+
 /** The one way an element is found in the frame, for any host. */
 export function finder(h: DriverHost, o: FinderOptions): Finder {
   const { mode, timeout } = o;
   const words = (t: Target): Query => {
     const at = o.state();
     if ('it' in t) {
-      if (!at.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
+      if (!at.prev) throw noIt();
       return at.prev;
     }
     // An element held is itself wherever it is, and one says where to look in place of a context.

@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { withScope } from '../data/index.ts';
+import { runInScope, withScope } from '../data/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { clearLooseFlags } from '../records/index.ts';
 import type { PbError } from '../registry/index.ts';
 import { resolve } from '../template/index.ts';
+import { namesHere } from './named.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
 
@@ -261,7 +262,8 @@ for (const how of ['page', 'session'] as const)
     }
     // What is saved is what is as said: one, or a list where several are.
     const words = (name: string) => () => {
-      const texts = resolve(`{{$all(${name}).text}}`) as string | string[];
+      // As the lines after it read the name.
+      const texts = runInScope(namesHere(), () => resolve(`{{$all(${name}).text}}`)) as string | string[];
       return [texts]
         .flat()
         .map((x) => /\w+/.exec(x)?.[0])

@@ -7,10 +7,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { currentScope, data, type NamedElement, thingKept, withScope } from '../data/index.ts';
+import { currentScope, data, type NamedElement, runInScope, thingKept, withScope } from '../data/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { clearLooseFlags, flagsNow } from '../records/index.ts';
 import { resolve } from '../template/index.ts';
+import { namesHere } from './named.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
 import { setSettings } from '../settings/index.ts';
@@ -153,9 +154,12 @@ for (const how of ['page', 'session'] as const)
       await page.setContent(KINDS);
       await withScope('test', 'shown', async () => {
         await runs(page, how, line);
-        assert.equal(resolve('{{x}}'), gives, line);
-        for (const [part, want] of Object.entries(parts))
-          assert.deepEqual(resolve(`{{x.${part}}}`), want, `${line}: ${part}`);
+        // As the lines after it read the name.
+        runInScope(namesHere(), () => {
+          assert.equal(resolve('{{x}}'), gives, line);
+          for (const [part, want] of Object.entries(parts))
+            assert.deepEqual(resolve(`{{x.${part}}}`), want, `${line}: ${part}`);
+        });
       });
     };
     await is('ensure the "Night" Switch is visible as "x"', true, {

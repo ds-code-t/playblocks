@@ -137,6 +137,38 @@ test('set, insert and forget work where a read finds the value', async () => {
   is('named.made', 'here');
 });
 
+test('what a line with a name saves is under its name from the moment it is saved', async () => {
+  await pb('save "5" as "total"', { name: 'order' }, async () => {
+    is('order.total', '5');
+    await pb('set "order.total" to "9"');
+    is('order.total', '9');
+  });
+  is('order.total', '9');
+  is('$all(order.total)', ['9']);
+  is('total', '5');
+  await pb('save "5" as "count"', { name: 'again' }, async () => pb('save "9" as "count"'));
+  is('$all(again.count)', ['5', '9']);
+  is('count', '5');
+  // By its ID, and for a block with one.
+  await pb('save "a" as "x"', { id: 'sabcde' }, async () => pb('ensure "{{#sabcde.x}}" is "a"'));
+  await step('a block', async () => {
+    await pb('save "1" as "n"');
+    is('#sbcdef.n', '1');
+    await pb('save "2" as "#sbcdef.n"');
+  }, { id: 'sbcdef' });
+  is('#sbcdef.n', '2');
+  // What it lets go itself, or puts something else in the place of, is not what it left.
+  await pb('save "5" as "gone", then forget "gone"', { name: 'let' });
+  is('let.gone', null);
+  await pb('save "5" as "put", then set "put" to "6"', { name: 'let' });
+  is('$all(let.put)', ['6']);
+  // Let go by a later line, it is still what that step saved.
+  await pb('save "K" as "kept"', { name: 'let' });
+  await pb('forget "kept"');
+  is('kept', null);
+  is('let.kept', 'K');
+});
+
 test('one name is one thing', async () => {
   await pb('save "T-1" as "ticket"');
   await expect(pb('log "x"', { name: 'ticket' })).rejects.toThrow(/"ticket" is a value saved in .*, so no step is given that name/);
@@ -149,13 +181,20 @@ test('one name is one thing', async () => {
 
 /** The same in two files, so two workers run it: the first keeps what the step left, the other has it back. */
 const KEPT = (n: number) => `import { expect } from '@playwright/test';
-import { pb, resolve, test } from 'playblocks';
+import { defineValue, maskText, pb, resolve, test } from 'playblocks';
+
+// A secret no line writes: a line that keeps a written one makes it a secret by itself.
+defineValue('odd', () => ['K', '1'].join('-'));
 
 test('kept for the run ${n}', async () => {
-  await pb('save "K-1" kept secret as "key", then save "K-2" as "key"', { name: 'logIn', reuse: 'run' });
+  await pb('save "{{odd}}" kept secret as "key", then save "K-2" as "key", then save "x" as "left", then forget "left"', { name: 'logIn', reuse: 'run' });
   expect(resolve('{{key}}')).toBe('K-2');
   expect(resolve('{{$all(logIn.key)}}')).toEqual(['K-1', 'K-2']);
   expect(resolve('{{logIn.$status}}')).toBe('passed');
+  // What it let go is not had back either.
+  expect(resolve('{{left}}')).toBe(null);
+  // Known for a secret here too, and not only in what the run records.
+  expect(maskText('it is ' + resolve('{{key[0]}}'))).toMatch(/^it is \\*+$/);
   await pb('log "it is {{key[0]}}"');
   await new Promise((r) => setTimeout(r, 1500));
 });

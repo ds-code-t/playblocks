@@ -24,10 +24,10 @@ import {
   data,
   defines,
   gather,
-  link,
   mapNamed,
   matching,
-  tell,
+  beginRun,
+  runAs,
   tellRun,
   type Saved,
   type ValueMap,
@@ -39,6 +39,7 @@ import {
   type Scope,
   step,
   EndSignal,
+  flowAround,
   holdDefinitions,
   runInScope,
   useStepRunner,
@@ -192,7 +193,7 @@ import { canvasTextHere, canvasTextOn } from './canvastext.ts';
 import { loadFlows } from './flows.ts';
 import { type App, allApps, appFacts, closeApp, findApp, focusedApp, openApp, switchApp } from './apps.ts';
 import { backendOf, type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
-import type { DriverHost, DriverState } from './finder.ts';
+import { type DriverHost, type DriverState, noIt } from './finder.ts';
 import { HeldNode, heldQuery, heldThing, placesStay } from './held.ts';
 import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondriver.ts';
 import {
@@ -613,14 +614,19 @@ async function runPasskey(a: StepAction, ctx: RunCtx): Promise<unknown> {
  */
 type Place = OnPage | InApp;
 
-interface OnPage {
+interface OfFlow {
+  /** The flow whose steps it was made for, none for a test's own: one that begins in it looks there, and has no `it` there. */
+  flow?: Scope;
+}
+
+interface OnPage extends OfFlow {
   page: Page;
   /** The element the phrases look in; none where they are placed by what they are near alone. */
   loc?: Locator;
   state: DriverState;
 }
 
-interface InApp {
+interface InApp extends OfFlow {
   app: App;
   state: DriverState;
   /** A loop's member itself, for its name. */
@@ -633,15 +639,17 @@ const insideOf = new AsyncLocalStorage<Place | undefined>();
 function useInside(ctx: RunCtx): void {
   const r = insideOf.getStore();
   if (!r) return;
+  // "it" in steps nested under a colon with a subject is that subject. A flow has none of its caller's.
+  const mine = r.flow === flowAround();
+  const state = mine ? { ...r.state } : { ...r.state, prev: undefined };
   if ('app' in r) {
     if (r.left) return;
     ctx.app = r.app;
-    ctx.appAt = { app: r.app, state: { ...r.state } };
+    ctx.appAt = { app: r.app, state };
   } else if (r.page === ctx.page) {
     ctx.root = r.loc;
-    ctx.at = { ...ctx.at, ...r.state };
-    // "it" in steps nested under a colon with a subject is that subject.
-    ctx.prev ??= r.loc;
+    ctx.at = { ...ctx.at, ...state };
+    if (mine) ctx.prev ??= r.loc;
   }
 }
 
@@ -672,6 +680,7 @@ function noActionLabel(a: StepAction, why: 'no' | 'not' | 'empty'): void {
 
 /** Run fn with the phrases in it looking in a place (the current item of a repeat with context). */
 export function inPlace<T>(place: Place, fn: () => T | Promise<T>): Promise<T> {
+  place.flow = flowAround();
   return insideOf.run(place, async () => fn());
 }
 
@@ -739,7 +748,16 @@ export async function itemsOf(
     const all: Target = 'it' in of ? of : { ...of, every: true, ordinal: undefined };
     return elementItems((await nodesNow(all, ctx)).nodes, ctx);
   }
-  return { items: await collect(a, kitOf(ctx)) };
+  // `it` in it is what the phrase before gave, as in any phrase: the thing it was on, and no note of the step.
+  ctx.gave ??= gaveAtStart(ctx);
+  const items = async (): Promise<Items> => ({ items: await collect(a, kitOf(ctx)) });
+  return asksValues(a)
+    ? withValues(
+        a,
+        askingOn(a, gaveHere(ctx), () => lexOn(a, ctx)),
+        items,
+      )
+    : items();
 }
 
 /** What a repeat goes through; `at` gives an element's place at its turn, undefined when it is gone. */
@@ -1064,7 +1082,7 @@ async function findNow(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promi
  */
 async function findOne(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promise<Locator> {
   if ('it' in t) {
-    if (!ctx.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
+    if (!ctx.prev) throw noIt();
     return ctx.prev;
   }
   const { find, host, t: own } = await finderFor(ctx, t, mode);
@@ -1205,7 +1223,8 @@ function setThem(ctx: RunCtx, first: Locator | undefined, rest?: () => Promise<L
 
 /** What `it` holds: the group a check found, or the one element. */
 async function itNow(ctx: RunCtx): Promise<Locator[]> {
-  return ctx.prev ? ((await groups.get(ctx.prev)?.()) ?? [ctx.prev]) : [];
+  if (!ctx.prev) throw noIt();
+  return (await groups.get(ctx.prev)?.()) ?? [ctx.prev];
 }
 
 /** What a check found, each held by its identity until a phrase asks for them; those gone by then are none of them. */
@@ -2107,7 +2126,7 @@ async function runPhraseCounted(
       if (actsOnElement(a) || isCheck(a)) await explainTimeout(e as Error, a, ctx);
       if (a.target && !('it' in a.target) && !listOf(a.target))
         noteFailedTarget(ctx.ti, targetLabel(a.target));
-      giveTo(ctx.caller, (ctx.gave = { value: undefined }));
+      giveTo(ctx.caller, (ctx.gave = { value: undefined, by: a }));
       // The element the phrase was acting on: what listens to it, when the recording is on.
       // Reading its listeners marks the element: diagnosis that may reach anything after a hard failure.
       if (reaches(reachOf('hardFailure').level, 'anything')) {
@@ -4131,7 +4150,6 @@ async function eachOnPage(
   // `it`: the element the step before acted on, held by its identity.
   if ('it' in thing) {
     const all = await itNow(ctx);
-    if (!all.length) throw new PbError('E_INPUT', '"it" has nothing to refer to');
     // One element, or each of the group a check found; after it, `it` is the same again.
     for (const loc of all) {
       if (isHeld(loc)) await itThere(loc, a, ctx.timeout);
@@ -4473,17 +4491,18 @@ async function lineStep(
   if (how !== 'stop') {
     // Soft: keep going but mark it failed. Ignore: a try, giving back true or false.
     if (skipping()) return passOver(sentence, opts.name);
-    const r = await guarded(how, () => pb(sentence, { ...opts, ifItFails: 'stop' }, then));
-    for (const map of await mapsOfStep(opts, sentence).catch(() => []))
-      tell(
-        map,
+    // The line itself is the same run, and tells of it first.
+    const runs = (await mapsOfStep(opts, sentence).catch(() => [])).map((map) => beginRun(map));
+    const r = await guarded(how, () => runAs(runs, () => pb(sentence, { ...opts, ifItFails: 'stop' }, then)));
+    for (const run of runs)
+      run.tell(
         {
           $status: r.status,
           $passed: r.status === 'passed',
           ...(how === 'ignore' ? { $RETURN: r.ok } : {}),
           // What the step told of itself has the fuller error (with its kind); keep it.
           ...(r.error
-            ? { $error: { ...r.error, ...((map.read('$error') as object) ?? {}), soft: how === 'soft' } }
+            ? { $error: { ...r.error, ...((run.map.read('$error') as object) ?? {}), soft: how === 'soft' } }
             : {}),
         },
         true,
@@ -4579,7 +4598,6 @@ async function lineStep(
       });
     return reuseStep(sentence, name, opts, ctx);
   }
-  const saved: Saved[] = [];
   // What is told of a named step is live: running now, and how many times it has run.
   const own = await mapsOfStep(opts, told).catch((e) =>
     // A name something else has: the line is a step that failed, in the report and the record as any other.
@@ -4587,14 +4605,10 @@ async function lineStep(
       throw e;
     }),
   );
-  const counts = own.map((map) => Number(map.read('$runs') ?? 0) + 1);
-  for (const [i, map] of own.entries()) tell(map, { $status: 'running', $runs: counts[i] });
+  const ran = own.map((map) => beginRun(map));
   /** Tell of the step in the maps it has, where what it saved is read by its name and its ID ({{createOrder.id}}). */
   const record = (facts: Record<string, unknown>): void => {
-    for (const [i, map] of own.entries()) {
-      link(map, saved);
-      tell(map, { ...facts, $runs: counts[i] }, true);
-    }
+    for (const run of ran) run.tell(facts, true);
   };
   // The steps nested under it are a group of their own, each time they run: with a name, its map is theirs.
   const [mine] = opts.name ? own : [];
@@ -4615,7 +4629,7 @@ async function lineStep(
       step(
         told,
         () =>
-          gather(saved, async () => {
+          gather({ own }, async () => {
             refuseClosed(opts.page);
             // "Since the last block" starts at the step before this one (past checks).
             noteBlockStart(ti);
@@ -4806,8 +4820,8 @@ const RUN_WORDS: ReadonlySet<string> = new Set([word('run'), word('run flow'), w
 
 /**
  * Run what a phrase runs where the line has led to (`in the "Orders" App, run "Check"`, `in the 2nd Row,
- * run "Pick it"`): its steps look there, as steps under the line's colon would. What the line acted on
- * before is no `it` of theirs.
+ * run "Pick it"`): its steps look there, as steps under the line's colon would. A step run again has the
+ * element it looks in as `it`; what the line acted on before is no `it` of theirs.
  */
 async function runInPlace<T>(ctx: RunCtx, fn: () => Promise<T>): Promise<T> {
   const app = appInFocus(ctx);
@@ -4889,17 +4903,16 @@ async function reuseStep(sentence: string, name: string, opts: PbOptions, ctx: R
   async function runAndKeep(): Promise<unknown> {
     const saved: Saved[] = [];
     const plan = await readLine(sentence);
-    const result = await step(sentence, () => gather(saved, () => runLine(plan, ctx)), {
-      box: opts.box ?? true,
-      kind: opts.kind,
-      tags: opts.tags,
-    });
     const own = mapNamed(name, sentence);
-    // What a flow's run under the key told of itself stands.
-    if (opts.name) {
-      link(own, saved);
-      tell(own, { $status: 'passed', $passed: true, $runs: Number(own.read('$runs') ?? 0) + 1 }, true);
-    }
+    // What a flow's run under the key tells of itself stands.
+    const run = opts.name ? beginRun(own) : undefined;
+    const go = () => gather({ saved, own: run ? [own] : [] }, () => runLine(plan, ctx));
+    const how = { box: opts.box ?? true, kind: opts.kind, tags: opts.tags };
+    const result = await step(sentence, go, how).catch((e) => {
+      run?.tell({ $status: 'failed', $passed: false, $error: { message: (e as Error).message } }, true);
+      throw e;
+    });
+    run?.tell({ $status: 'passed', $passed: true }, true);
     const s = focusedBrowser(ctx.ti);
     const state = s ? await s.context.storageState() : undefined;
     mkdirSync(join(file, '..'), { recursive: true });

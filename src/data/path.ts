@@ -27,16 +27,19 @@ export const pathName = (name: string): string => (/[.[\]]/.test(name) ? `\`${na
 /** What a path gives that leads to nothing. */
 export const MISSING = Symbol('missing');
 
-/** Walk a value along path parts. Returns MISSING when a part is absent. */
+/**
+ * Walk a value along path parts. Returns MISSING when a part is absent. What is no list is a list of one to
+ * an index, as it is in an expression: the first of `Ada` is `Ada`, and no letter of it.
+ */
 export function walk(value: unknown, parts: PathPart[]): unknown {
   let cur: any = value;
   for (const p of parts) {
     if (cur == null) return MISSING;
     if (typeof p === 'number') {
-      if (!Array.isArray(cur) && typeof cur !== 'string') return MISSING;
-      const i = p < 0 ? cur.length + p : p;
-      if (i < 0 || i >= cur.length) return MISSING;
-      cur = cur[i];
+      const list: unknown[] = Array.isArray(cur) ? cur : [cur];
+      const i = p < 0 ? list.length + p : p;
+      if (i < 0 || i >= list.length) return MISSING;
+      cur = list[i];
     } else {
       if (typeof cur !== 'object' || !(p in cur)) return MISSING;
       cur = cur[p];

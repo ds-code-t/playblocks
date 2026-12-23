@@ -272,6 +272,11 @@ export function defines(defs: Record<string, unknown>, scope: Scope = currentSco
   scopeDefs.set(scope, m);
 }
 
+/** Let a definition a scope holds go: something else has its name there from now on. */
+export function undefine(name: string, scope: Scope): void {
+  scopeDefs.get(scope)?.delete(name);
+}
+
 /**
  * A definition for the whole project (a profile's definition block):
  * `defineValue('orderId', cache.oncePerTest(generate.guid()), { gives: 'uuid' })`. With `gives`, the value it
@@ -294,6 +299,13 @@ export function undefineValue(name: string): boolean {
 /** The definition a scope itself holds under a name (a step's own definitions), if any. */
 export function scopeDefinition(scope: Scope, name: string): Definition | undefined {
   return scopeDefs.get(scope)?.get(name);
+}
+
+/** The names of the definitions read from a scope: its own, those of the steps around it, the project's. */
+export function definitionNames(from: Scope): string[] {
+  const own: string[] = [];
+  for (let s: Scope | undefined = from; s; s = s.parent) own.push(...(scopeDefs.get(s)?.keys() ?? []));
+  return [...own, ...globalDefs.keys()];
 }
 
 /** The project-wide definition of a name, if any. */

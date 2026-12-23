@@ -8,7 +8,7 @@ import { ValueMap } from './map.ts';
 import { parsePath } from './path.ts';
 import { runMap, saveToRun, updateRunMap } from './runstore.ts';
 import { type SaveOptions, saveValue, writeMatches } from './save.ts';
-import { refuseReadonly, Scope } from './scope.ts';
+import { letGo, refuseReadonly, Scope } from './scope.ts';
 
 /** Save a value into the nearest root around a scope, or, under a path, where its first name is. */
 export const savePlain = (from: Scope, path: string, value: unknown, opts: SaveOptions = {}): unknown[] =>
@@ -101,7 +101,7 @@ export function forgetValue(from: Scope, path: string): boolean {
   if (!map) {
     if (rest.length || !runMap().has(head)) return false;
     updateRunMap((run) => {
-      run.forget(head);
+      letGo(run, head);
       return [];
     });
     return true;
@@ -113,5 +113,5 @@ export function forgetValue(from: Scope, path: string): boolean {
     if (!(inside instanceof ValueMap)) return false;
     [map, name] = [inside, next];
   }
-  return map.forget(name);
+  return letGo(map, name);
 }

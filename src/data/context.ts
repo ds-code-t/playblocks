@@ -6,11 +6,21 @@ import { basename, dirname, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, type TestInfo } from '@playwright/test';
 import { masked, PbError } from '../registry/index.ts';
-import { keyedMap, link, noKeyRun, runNamed, runsAround, tell, toldOf } from './keyed.ts';
+import {
+  beginNoKey,
+  beginRun,
+  keyedMap,
+  link,
+  type Run,
+  runIn,
+  runNamed,
+  runsAround,
+  unlink,
+} from './keyed.ts';
 import { recordOf, type ValueMap } from './map.ts';
 import { saveToRun } from './runstore.ts';
 import { useWriter } from './save.ts';
-import { maskError, onSave, type Saved, Scope, type ScopeKind, useSavingFrom } from './scope.ts';
+import { maskError, onForget, onSave, type Saved, Scope, type ScopeKind, useSavingFrom } from './scope.ts';
 import { fromJson, toJson } from './written.ts';
 
 export const RUN_DATA_ENV = 'PLAYBLOCKS_RUN_DATA';
@@ -193,12 +203,19 @@ export function registerKeyedTable(key: string, rows: unknown, fileKeyExists: (k
   fileTables.set(file, m);
 }
 
-/** The scopes flows run in: who writes an ordered linked map's entry from inside one. */
+/** The scopes flows run in. */
 export const flowScopes = new WeakSet<Scope>();
+
+/** The scope of the flow that runs around here, the innermost; undefined in a test's own steps. */
+export function flowAround(from: Scope | undefined = als.getStore()): Scope | undefined {
+  for (let s = from; s; s = s.parent) if (flowScopes.has(s)) return s;
+  return undefined;
+}
 
 // Who writes now (an ordered linked map's default key): the innermost flow, else the test.
 useWriter(() => {
-  for (let s: Scope | undefined = als.getStore(); s; s = s.parent) if (flowScopes.has(s)) return s.name;
+  const flow = flowAround();
+  if (flow) return flow.name;
   return (
     currentTestInfo()?.titlePath.slice(1).join(' > ') ??
     `worker ${process.env.TEST_WORKER_INDEX ?? process.pid}`
@@ -218,36 +235,55 @@ export function withScope<T>(kind: ScopeKind, name: string, fn: () => T, parent:
 /** What the phrases of a line, or everything in a block with an ID, have saved past themselves so far. */
 interface Gathering {
   saved: Saved[];
+  /** The maps the step has by its name and its ID, which hold it too from the moment it is saved. */
+  own: readonly ValueMap[];
   block: boolean;
   /** The nearest block with an ID around it. */
   around?: Gathering;
 }
 const gathering = new AsyncLocalStorage<Gathering>();
+/** What stays in a group or a line ends with it, and is no part of what a step leaves. */
+const staysThere = (map: ValueMap): boolean => map.kind === 'step' && !map.under;
 onSave((e) => {
-  // What stays in a group or a line ends with it, and is no part of what a step leaves.
-  if (!e.entry || (e.map.kind === 'step' && !e.map.under)) return;
-  for (let g = gathering.getStore(); g; g = g.around) g.saved.push(e);
+  if (!e.entry || staysThere(e.map)) return;
+  for (let g = gathering.getStore(); g; g = g.around) {
+    for (const map of g.own) link(map, e, g.saved);
+    g.saved.push(e);
+  }
+});
+// A value the step itself lets go is nothing it leaves, under its own name either.
+onForget((at, name) => {
+  if (staysThere(at)) return;
+  // The run's map is another object each time it is read.
+  const there = (e: Saved): boolean =>
+    e.name === name && (e.map === at || (at.kind === 'run' && e.map.kind === 'run'));
+  for (let g = gathering.getStore(); g; g = g.around) {
+    const gone = g.saved.filter(there);
+    for (const map of g.own) unlink(map, name, gone);
+    for (const e of gone) g.saved.splice(g.saved.indexOf(e), 1);
+  }
 });
 
-/** Run a line, or a `block` of them, noting what it saves. */
-export function gather<T>(saved: Saved[], fn: () => T, block = false): T {
+/** Run a line, or a `block` of them, noting what it saves, in the maps of its `own` too. */
+export function gather<T>(
+  { saved = [], own = [], block = false }: Partial<Pick<Gathering, 'saved' | 'own' | 'block'>>,
+  fn: () => T,
+): T {
   const now = gathering.getStore();
-  return gathering.run({ saved, block, around: now?.block ? now : now?.around }, fn);
+  return gathering.run({ saved, own, block, around: now?.block ? now : now?.around }, fn);
 }
 
 /** The map a step's name has here, made when there is none. */
 export const mapNamed = (name: string, title = name): ValueMap => keyedMap(name, currentScope(), title);
 
-/** Tell of a run by its name here: how it stands, what it gave back, why it failed. `over`: it runs no more. */
+/** Tell of a run by its name here, all at once: how it stands, what it gave back, why it failed. `over`: it runs no more. */
 export function tellRun(name: string, facts: Record<string, unknown>, o: { over?: boolean } = {}): void {
-  tell(mapNamed(name), facts, o.over ?? facts.$status !== 'running');
+  runIn(mapNamed(name)).tell(facts, o.over ?? true);
 }
 
-/** The same of a run nobody gave a key, by the name of what runs: told apart from what is saved. */
-export function tellNoKey(name: string, facts: Record<string, unknown>): void {
-  const here = currentScope();
-  tell(noKeyRun(name, here) ?? toldOf(name, here), facts);
-}
+/** A run begins here under a name; `noKey`: one nobody gave a key, told of apart from what is saved. */
+export const beginHere = (name: string, o: { title?: string; noKey?: boolean } = {}): Run =>
+  o.noKey ? beginNoKey(name, currentScope()) : beginRun(mapNamed(name, masked(o.title ?? name)));
 
 /** What is told of a run by that name, and what its map holds, as it stands; undefined when nothing of that name has run. */
 export function runOf(name: string): Record<string, unknown> | undefined {
@@ -510,7 +546,9 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
   // What is told of a named step is live: running while it runs, then passed or failed, with how many
   // times it ran. A reader of its name hears of it once it is over.
   let told: ValueMap | undefined;
+  let byId: ValueMap | undefined;
   try {
+    if (opts.id) byId = keyedMap(`#${opts.id}`, here);
     if (opts.runs) ({ scope: child, told } = opts.runs());
     else {
       told = opts.name ? mapNamed(opts.name, masked(title)) : undefined;
@@ -522,14 +560,8 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
   }
   if (opts.defines) defines(opts.defines, child);
   const meta = opts.name || opts.id || opts.kind || opts.tags?.length;
-  if (told)
-    tell(told, {
-      $status: 'running',
-      $runs: Number(told.read('$runs') ?? 0) + 1,
-      $startedAt: Date.now(),
-      $endedAt: null,
-    });
-  const saved: Saved[] = [];
+  const run = told && beginRun(told, { $startedAt: Date.now(), $endedAt: null });
+  const own = byId ? [byId] : [];
   const mine = [...new Set([opts.name, opts.endName])].filter((n) => n !== undefined);
   const outer = blockChain.getStore() ?? { names: [], flows: 0 };
   const chain: typeof outer = {
@@ -555,7 +587,7 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
           let out: T;
           try {
             try {
-              out = await (opts.id ? gather(saved, fn, true) : fn());
+              out = await (own.length ? gather({ own, block: true }, fn) : fn());
             } catch (e) {
               // An end step aimed at this block (by name, or "this flow" at the innermost flow).
               const isMine =
@@ -572,8 +604,8 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
           } catch (failure) {
             const e = failure instanceof EndSignal ? failure : (failedLate(failure) ?? failure);
             maskError(e);
-            if (told)
-              tell(told, {
+            if (run)
+              run.tell({
                 $status: 'failed',
                 $endedAt: Date.now(),
                 $passed: false,
@@ -594,9 +626,8 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
           // Passed means no error and no soft failure inside (unless an end step forced a pass).
           const softs = softFailures().slice(softBefore);
           const soft = softs.length > 0 && !forced;
-          if (told)
-            tell(
-              told,
+          if (run)
+            run.tell(
               {
                 ...(out === undefined ? {} : { $RETURN: out }),
                 $status: soft ? 'soft-failed' : 'passed',
@@ -606,7 +637,6 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
               },
               true,
             );
-          if (opts.id) link(keyedMap(`#${opts.id}`, here), saved);
           return out;
         }),
       ),

@@ -971,6 +971,8 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
     if (f?.secret) secret = true;
     return f;
   };
+  /** Values handed in by the caller (request bodies, step data) and overrides are taken as they are. */
+  const asWritten = (f: Found): boolean => f.layer === 'values' || f.layer === 'override';
   /** Everything resolves: a template held in a value resolves when JSONata reads it. */
   const filled = (v: unknown, where: string) => lazyStored(v, o, where);
   const lookPicked = ({
@@ -984,6 +986,8 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
   }) => {
     const f = found(name);
     if (!f) return undefined;
+    /** What the caller handed in and an override are taken as they are, as by their name alone. */
+    const read = asWritten(f) ? (v: unknown) => v : filled;
     // Down through the maps of steps, to the one the last name is in.
     let { entries, writers } = f;
     let at: unknown = f.value;
@@ -1007,7 +1011,7 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
         ? Object.fromEntries(all.map((x, i) => [writers?.[i] ?? String(i + 1), x]))
         : (entries ?? at);
     inputs.push({ name: `${written} (history)`, value: v, layer: f.layer });
-    return filled(v, written);
+    return read(v, written);
   };
   const lookName = (name: string): unknown => {
     const pick = picked.get(name);
@@ -1023,8 +1027,7 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
     // A place right after a name reaches what was saved under it, where it was saved more than once.
     const v = f.entries && (root?.every || (root?.indexed && f.entries.length > 1)) ? f.entries : f.value;
     inputs.push({ name, value: v, layer: f.layer });
-    // Values handed in by the caller (request bodies, step data) and overrides are taken as they are.
-    return f.layer === 'values' || f.layer === 'override' ? v : filled(v, name);
+    return asWritten(f) ? v : filled(v, name);
   };
   const input = new Proxy({} as Record<string, unknown>, {
     get(_t, k) {

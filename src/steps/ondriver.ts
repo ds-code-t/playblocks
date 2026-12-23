@@ -19,7 +19,7 @@ import { chooseIn } from './choose.ts';
 import { contextsOf } from './contexts.ts';
 import { driverSurface } from './driveradapter.ts';
 import { type DoKit, doerOf, testSide } from './doers.ts';
-import { type DriverHost, type DriverState, type Finder, finder, picked, tabNamed } from './finder.ts';
+import { type DriverHost, type DriverState, type Finder, finder, noIt, picked, tabNamed } from './finder.ts';
 import { appOf, frameOn, HeldNode, heldQuery, placesStay } from './held.ts';
 import {
   asksValues,
@@ -88,8 +88,11 @@ import {
   namedTarget,
   type NamedTarget,
   keptNode,
+  lineOnSession,
   nameKept,
   namedNow,
+  namesHere,
+  savedOver,
 } from './named.ts';
 import { warnIfDistrusted } from './profiles.ts';
 import { maskLine, maskUnread } from './readas.ts';
@@ -253,18 +256,20 @@ export async function runOnDriver(
   opts: DriverRunOptions = {},
 ): Promise<{ done: string[]; saved: Record<string, string> }> {
   const scope = opts.scope ?? currentScope();
-  // It runs in that scope itself, with no step of its own: a session has nothing nested under a line,
-  // so what one line names, the next may use.
   return runInScope(scope, async () => {
-    const run = onDriver(h, { ...opts, scope });
     try {
       const plan = typeof sentence === 'string' ? masked(sentence) : { actions: sentence };
       if ('reading' in plan) numberPhrases(plan);
-      const all = () => runPlan(plan.actions, run.side, opts.state ?? {});
-      // The mode word in front of the line (`try click …`) says what its failure does.
-      if ('ifItFails' in plan && plan.ifItFails) await run.side.guard(plan.ifItFails, all);
-      else await all();
-      return { done: run.done, saved: run.saved };
+      // What it saves to the step ends with it, as in a test. What it names stays for the lines after it.
+      const line = lineOnSession(scope, typeof sentence === 'string' ? maskText(sentence) : 'a line');
+      return await runInScope(line, async () => {
+        const run = onDriver(h, { ...opts, scope });
+        const all = () => runPlan(plan.actions, run.side, opts.state ?? {});
+        // The mode word in front of the line (`try click …`) says what its failure does.
+        if ('ifItFails' in plan && plan.ifItFails) await run.side.guard(plan.ifItFails, all);
+        else await all();
+        return { done: run.done, saved: run.saved };
+      });
     } catch (e) {
       maskError(e);
       throw e;
@@ -331,11 +336,9 @@ function onDriver(
     recordEvent({ type: 'soft-failure', message: err.message });
     tell(`soft failure: ${err.message}`);
   };
-  // A session has nothing nested under a line, and no group around it.
-  const here = opts.scope ?? currentScope();
-  const slots = slotKit({ line: here, group: here }, (how, unfilled) =>
-    tell(`unfilled: ${unfilledDetail(how, unfilled)}`),
-  );
+  // On a session no group is around a line, but what its lines share.
+  const places = { line: currentScope(), group: opts.scope ?? currentScope() };
+  const slots = slotKit(places, (how, unfilled) => tell(`unfilled: ${unfilledDetail(how, unfilled)}`));
   const T = opts.kit?.text ?? slots.text;
   const find = finder(h, { mode, timeout, state: () => st, fill: T });
   const { words, matchAll, target, each } = find;
@@ -356,6 +359,8 @@ function onDriver(
       tell(msg);
     },
   );
+  /** What the phrase in progress said in the log. */
+  let logged = '';
   const kit: DoKit = {
     mode,
     timeout,
@@ -370,13 +375,17 @@ function onDriver(
     it: () => currentIt(),
     keep(a, v, read) {
       slots.keep(a, v, read);
+      if (!a.saveHow?.mode && a.saveTo !== 'step') savedOver(a.saveAs!);
       noteSaved(a.saveAs!, v);
     },
     forget(name) {
       slots.forget(name);
       delete saved[name];
     },
-    say: (level, msg) => recordEvent({ type: 'log', level: level as 'info', msg }),
+    say(level, msg) {
+      logged = msg;
+      recordEvent({ type: 'log', level: level as 'info', msg });
+    },
     ...opts.kit,
     // In a test's app the line keeps what its phrases give, but on the lines of a verb's own way.
     gave: () => (opts.kit && !st.gave ? opts.kit.gave() : gaveHere()),
@@ -424,6 +433,7 @@ function onDriver(
   const ev = stepEvaluator(
     async () => ({ find, host: h }),
     async () => {
+      if (!st.prev && !h.past) throw noIt();
       const all = await find.held();
       return all.length || h.past ? all : undefined;
     },
@@ -496,8 +506,9 @@ function onDriver(
   async function does(a: StepAction): Promise<unknown> {
     if (a.define) {
       // It runs nothing: nothing is looked for yet. Given anew, a name is worked out anew.
-      data.scope.map.forget(a.define.name);
-      return defines({ [a.define.name]: givenDefinition(a) }, data.scope);
+      const names = namesHere();
+      names.map.forget(a.define.name);
+      return defines({ [a.define.name]: givenDefinition(a) }, names);
     }
     if (asksValues(a))
       return withValues(
@@ -550,7 +561,7 @@ function onDriver(
     // On a live session naming a user makes its information current, as in a test, or says there is none.
     if (a.actor && !opts.kit) {
       await loadActorFiles(h.cwd);
-      data.scope.set('user', resolveDeep(userInfo(keyOf(a.actor))));
+      namesHere().set('user', resolveDeep(userInfo(keyOf(a.actor))));
     }
     // Named under the hood: allowed in human mode, and noted in the run log.
     const hood = mode === 'human' ? underTheHood(a) : undefined;
@@ -568,7 +579,14 @@ function onDriver(
         await there.side.phrase(x, from);
         if (x.nameAs) await there.name(x, from);
       });
-    const it = await inItsTime(a, () => does(a));
+    const gave = await inItsTime(a, () => does(a)).catch((e) => {
+      // One that failed gave nothing, a check that it did not hold: what was given before it is no `it`.
+      if (!opts.kit)
+        st.gave = { ...(isCheck(a) ? { value: false, check: true } : { value: undefined }), by: a };
+      throw e;
+    });
+    // A check that holds gives true, as in a test.
+    const it = gave === undefined && isCheck(a) ? true : gave;
     if ((!opts.kit || st.gave) && !onlyPlaces(a)) {
       const before = gaveHere();
       st.gave = gaveOr(
@@ -576,11 +594,10 @@ function onDriver(
         before,
       );
     }
-    // A line of the log says what it says, a value the evaluator read too.
-    const read = () => (it === undefined ? 'nothing' : textOf(maskValue(it)));
-    if (a.level !== undefined) done.push(`log: ${maskText(a.lex ? read() : T(a.value))}`);
-    // What the line gives back is told with it.
-    else if (a.word === 'return') done.push(`return: ${maskText(read())}`);
+    // What a line of the log says is told with it, and what the line gives back.
+    if (a.level !== undefined) done.push(`log: ${maskText(logged)}`);
+    else if (a.word === 'return')
+      done.push(`return: ${maskText(it === undefined ? 'nothing' : textOf(maskValue(it)))}`);
     else done.push(a.define ? 'given' : a.word);
     opts.ran?.({ nth: nthOf(a) });
     return it;
@@ -689,7 +706,7 @@ function onDriver(
       if (e.need === 'every' && !nodes.length && !values.length) noneForEvery(e.what);
       for (const [i, item] of values.entries()) {
         startPass(item, i + 1, e.context || !!e.as);
-        if (e.as) data.scope.set(e.as, item);
+        if (e.as) namesHere().set(e.as, item);
         await body({ ...c, gave: { value: item } });
       }
       await eachMember(nodes, async (n, k) => {

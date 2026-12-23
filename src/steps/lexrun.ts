@@ -474,13 +474,14 @@ const pause = () => new Promise((ok) => setTimeout(ok, 200));
  * What an operand reads to: one value, or a list where it names several. An element read as itself is
  * kept where `keep` gives the words that find it again, and gives its value anywhere else. One thing it
  * names that is not there is waited for, then the phrase fails: nothing is never kept or said as if it had
- * been read.
+ * been read. `nodes` takes the elements read as themselves.
  */
 async function lexRead(
   a: StepAction,
   what: Operand,
   p: LexPlace,
   keep?: (many: boolean) => (k: number) => string,
+  nodes: PageNode[] = [],
 ): Promise<unknown> {
   const end = Date.now() + p.kit.timeout;
   const given = withGiven(what, p.kit.gave());
@@ -512,9 +513,16 @@ async function lexRead(
   // its own name, since the same words say another thing later.
   let words: ((k: number) => string) | undefined;
   for (const [k, x] of items.entries()) {
-    if ('value' in x) values.push(x.value);
-    else if (x.node instanceof DataNode) values.push(x.node.value);
-    else if (keep && q.kind === 'thing') {
+    if ('value' in x) {
+      values.push(x.value);
+      continue;
+    }
+    if (x.node instanceof DataNode) {
+      values.push(x.node.value);
+      continue;
+    }
+    nodes.push(x.node);
+    if (keep && q.kind === 'thing') {
       words ??= keep(many);
       const own = byIt ? nameElement(x.node.snap, x.node.node).thing : undefined;
       values.push(await p.kept(x.node, own ?? words(k), byIt ? undefined : { of: q, k }, q.type));
@@ -740,6 +748,7 @@ export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
   if (readsValue(a)) {
     const { query, by, as } = lx;
     const keeps = a.word === 'save' || a.word === 'get';
+    const nodes: PageNode[] = [];
     const v =
       query?.kind === 'found' && a.word === 'replace'
         ? await whileComing(isLive(query, by), end, () =>
@@ -750,7 +759,10 @@ export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
             a.lex!.query!,
             p,
             keeps ? (many) => (many ? memberWords(a) : () => actedOnWords(a)) : undefined,
+            nodes,
           );
+    // What it read is `it` for the phrase after it, as what a plain description finds is.
+    if (nodes.length) await p.them(nodes);
     if (a.word === 'save' || a.saveAs !== undefined) {
       if (v === undefined)
         throw nothingFound(

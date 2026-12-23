@@ -61,6 +61,10 @@ for (const how of ['page', 'session'] as const) {
       // It is the thing too, for a phrase that asks for one.
       await run('get the "Name" Textbox, then clear it');
       assert.equal(await page.locator('#name').inputValue(), '');
+      // Told by what it holds, too.
+      await run(
+        'get the Row containing /A-2/ that contains "$7.00", then hover over it, then ensure it contains "A-2"',
+      );
       await run('get every Row, then save them as "rows"');
       assert.equal(resolve('{{$count(rows)}}'), 2);
       assert.equal(resolve('{{rows[0].type}}'), 'Row');
@@ -127,7 +131,35 @@ for (const how of ['page', 'session'] as const) {
         /returned nothing/,
       );
       await assert.rejects(run('set the "Amount" Textbox to the "Nope" Textbox value'), /nothing was found/);
+      // So does a reference that finds nothing: what is told names the phrase that read it, and `{{it}}` is typed nowhere.
+      for (const [line, before] of [
+        [`get "{{nope}}", then ${enter}`, 'get "{{nope}}"'],
+        ['get "{{nope}}", then set the "Amount" Textbox to it', 'get "{{nope}}"'],
+        [`save "{{nope}}" as "y", then ${enter}`, 'save "{{nope}}" as "y"'],
+        ['get "{{nope}}", then save it as "z"', 'get "{{nope}}"'],
+      ] as const)
+        await assert.rejects(run(line), (e: Error) => {
+          assert.ok(e.message.includes(`the phrase before (${before}) returned nothing`), e.message);
+          return true;
+        });
       assert.equal(await amount(), '');
+      // An empty text is a value.
+      await run('set the "Amount" Textbox to "x", then get "", then set the "Amount" Textbox to it');
+      assert.equal(await amount(), '');
+    }));
+
+  test(`a check of an it that is nothing is refused, whichever way it would go (${how})`, () =>
+    lines(async (run) => {
+      for (const line of [
+        'ensure it is visible',
+        'ensure it is not visible',
+        'ensure it is "Ada"',
+        'if it is visible, log "x"',
+        'click it',
+      ])
+        await assert.rejects(run(line), /"it" has nothing to refer to/, line);
+      // One that was there and went is not visible, and is no nothing.
+      await run('hover over the "Remove" Button, then click it, then ensure it is not visible');
     }));
 }
 
@@ -171,7 +203,7 @@ test('it goes with the line and the steps nested under it, whatever runs beside 
   const dir = freshProject(t, {
     'playwright.config.ts': `import { defineConfig } from 'playblocks';\nexport default defineConfig({ testDir: 'tests', use: { channel: 'chrome' } });\n`,
     'tests/it.spec.ts': `import { expect } from '@playwright/test';
-import { data, flow, pb, resolve, test, trackedValues } from 'playblocks';
+import { data, flow, pb, repeat, resolve, test, trackedValues } from 'playblocks';
 
 flow('Tick', async () => {
   for (let i = 0; i < 12; i++) await pb('get "tick", then wait for 40 milliseconds');
@@ -229,6 +261,65 @@ test('a flow has none of its caller\\'s, and hands back its own', async () => {
   expect(resolve('{{said}}')).toBe('Hello Eve');
 });
 
+test('a flow has none of the element its caller stands in, and its lines have what its lines gave', async ({ page }) => {
+  flow('Look', async () => {
+    await pb('get "5"');
+    await pb('save it to the test as "got"');
+  });
+  flow('Take it', async () => void (await pb('save it to the test as "taken"')));
+  flow('Press it', async () => void (await pb('click it')));
+  flow('Inside', async () => {
+    await pb('in the 1st Cell:', async () => pb('save it to the test as "cell"'));
+  });
+  const row = 'the 2nd Row in the "Orders" Table';
+  for (const line of ['run "Look"', 'in ' + row + ', run "Look"', 'for every Row in the "Orders" Table, run "Look"']) {
+    data.set('got', '');
+    await pb(line);
+    expect(resolve('{{got}}'), line).toBe('5');
+  }
+  for (const run of ['in ' + row + ', run', 'for every Row in the "Orders" Table, run']) {
+    await expect(pb(run + ' "Take it"')).rejects.toThrow(/returned nothing/);
+    await expect(pb(run + ' "Press it"', { timeout: 500 })).rejects.toThrow(/nothing to refer to/);
+  }
+  // Called from code under a colon, too; there the steps of the caller have it, and those of a colon of the flow's own.
+  await pb('in ' + row + ':', async () => {
+    await expect(pb('run "Take it"')).rejects.toThrow(/returned nothing/);
+    await pb('run "Inside"');
+    await pb('save it to the test as "row"');
+  });
+  expect(resolve('{{cell}}')).toBe('A-2');
+  expect(resolve('{{row}}')).toBe('A-2 $7.00');
+});
+
+test('each step of a loop in code starts with the element of its pass, whatever the one above it gave', async () => {
+  await repeat({ forEvery: 'Row in the "Orders" Table', context: true }, async () => {
+    await pb('get "5"');
+    await pb('save it to the test as "member"');
+  });
+  expect(resolve('{{$all(member)}}').map(String)).toEqual(['A-1 $40.00', 'A-2 $7.00']);
+});
+
+test('a loop over it goes over what the phrase before gave, and says so of what is no list', async () => {
+  const over = async (first) => {
+    data.set('seen', 'none');
+    await pb(first + ', then for every Data in it as "d", save "{{d}}" as "seen"');
+    return resolve('{{seen}}');
+  };
+  expect(await over('click the "Save" Button')).toBe('Saved');
+  expect(await over('ensure the "Name" Textbox is visible')).toBe('Ada');
+  expect(await over('get every Cell')).toBe('$7.00');
+  data.set('names', ['x', 'y']);
+  expect(await over('get "{{names}}"')).toBe('y');
+  await pb('get "{{names}}"');
+  const gone = [];
+  await repeat({ forEvery: 'Data in it' }, async ({ item }) => void gone.push(item));
+  expect(gone).toEqual(['x', 'y']);
+  await expect(over('get "abc"')).rejects.toThrow(/this is a text, and no list or map to look in/);
+  await expect(over('get 5')).rejects.toThrow(/this is a number, and no list or map to look in/);
+  await expect(over('wait for 1 millisecond')).rejects.toThrow(/the phrase before \\(wait for 1 millisecond\\) returned nothing/);
+  await expect(pb('for every Data in "x" as "d", log "{{d}}"')).rejects.toThrow(/this is a text/);
+});
+
 test('an input set to it is the thing the phrase before was on', async ({ page }) => {
   flow('Press', { inputs: { button: { kind: 'Button' } } }, async () => pb('click {{button}}, then get its label'));
   await pb('hover over the "Save" Button, then run "Press" passing "button" set to it, then save it as "pressed"');
@@ -267,5 +358,5 @@ test('what a value slot names is read in the browser it says, and used where the
 `,
   });
   const s = await runTests(dir, {});
-  assert.deepEqual([s.passed, s.failed], [6, 0], JSON.stringify(s).slice(0, 3000));
+  assert.deepEqual([s.passed, s.failed], [9, 0], JSON.stringify(s).slice(0, 3000));
 });
