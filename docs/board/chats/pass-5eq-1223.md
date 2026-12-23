@@ -1,9 +1,9 @@
 # Chat "pass-5eq-1223"
 
-status: active
+status: ended
 purpose: Take step 5eq of docs/plan.md: the second pass of step 6d-4, by a chat that did not build it, to completion
 started: 2026-12-23T18:43:36Z
-last seen: 2026-12-23T21:20:37Z
+last seen: 2026-12-23T21:20:40Z
 inbox mark: 2026-12-23T21:17:56Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-23T21:17:56Z
 - 2026-12-23T20:40:40Z programs done, mends tried in a scratch copy; the page next
 - 2026-12-23T21:05:47Z the page is written; every part of the check but its unit tests is green, those run
 - 2026-12-23T21:20:37Z released step-5eq: On main (ab7176bc): the page of the pass, nine findings, four urgent; the step is off the plan
+- 2026-12-23T21:20:40Z ended: Step 5eq is on main: the second pass of step 6d-4, nine findings and small points, mends of most tried in a scratch copy
