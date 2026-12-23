@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bn of docs/plan.md: the rest of what the pass of 5ar found (findings 1 and 3 to 8), to completion
 started: 2026-12-23T03:34:56Z
-last seen: 2026-12-23T06:45:09Z
+last seen: 2026-12-23T07:04:10Z
 inbox mark: 2026-12-23T06:42:23Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-23T06:42:23Z
 - 2026-12-23T05:05:56Z 5bn: findings 1 and 3 to 8 are mended with their guards; browser files running, then the whole check
 - 2026-12-23T05:49:00Z 5bn: rebased on 5bi; the browser files it touches run on; waits for its gap in the row
 - 2026-12-23T06:40:59Z 5bn: the whole check is green on 6c-2 (05a3e99c); the last browser files run; goes right after 5bm or 6b-6
+- 2026-12-23T07:04:10Z 5bn: green on 5bm; follows 6d-1b
