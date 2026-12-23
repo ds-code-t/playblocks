@@ -2473,6 +2473,13 @@ const quickLook = (a: StepAction, ctx: RunCtx): RunCtx => ({
   once: a.once,
 });
 
+/** What breaks a condition says why in its message, as a phrase's failure does. */
+function withItsWhy(e: Error): Error {
+  const why = (e as PbError).possibleCause;
+  if (why && !e.message.includes(why)) addToError(e, `Possible cause: ${why}`);
+  return e;
+}
+
 /** The page's side of the one loop (`loop.ts`): how a phrase, a condition and a set are done here. */
 const PAGE_SIDE: LoopSide<RunCtx> = {
   async phrase(a, ctx) {
@@ -2525,10 +2532,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       await runAction({ ...cond, word: word('ensure'), ifItFails: undefined, asked: true }, look);
     } catch (e) {
       if (doesNotHold(cond, e)) return false;
-      // What breaks a condition says why in its message, as a phrase's failure does.
-      const why = (e as PbError).possibleCause;
-      if (why && !(e as Error).message.includes(why)) addToError(e as Error, `Possible cause: ${why}`);
-      throw e;
+      throw withItsWhy(e as Error);
     }
     ctx.prev = look.prev;
     ctx.appAt = look.appAt;
@@ -2541,7 +2545,9 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
         a,
         askingOn(a, gaveHere(ctx), () => lexOn(a, ctx)),
       ),
-    ),
+    ).catch((e) => {
+      throw withItsWhy(e);
+    }),
   attempt: (a, ctx, quick) =>
     a.there
       ? inItsPlace(a, ctx, (own, there) => PAGE_SIDE.attempt(own, there, quick))
@@ -4688,7 +4694,8 @@ async function lineHolds(
     await runInScope(asked, () => throwing(() => runPlan(actions, askingSide(timeout), there)));
     return true;
   } catch (e) {
-    if (!passable(e)) throw e;
+    // A name that nothing was saved as, or that is over, is no answer: it holds whatever the page shows.
+    if (!passable(e) || (e as PbError).code === 'E_TEMPLATE') throw e;
     // Nothing in a line under `try` makes it fail, whether the word stands in front of all of it or not.
     return ifItFails === 'ignore';
   } finally {

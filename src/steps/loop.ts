@@ -4,13 +4,21 @@
 // times) and hands every phrase to its side: the page's (`run.ts`, a test's `pb()` and
 // `runSentence`) or the driver's (`ondriver.ts`, desktops, remote machines and the Workbench's
 // `step`). A side gives mechanics and its own way of doing a phrase; it never runs a structure.
-import { data, EndSignal, lookUp, tellRun, useRow, ValueMap } from '../data/index.ts';
+import { data, EndSignal, lookUp, parsePath, tellRun, useRow, ValueMap } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError, valueShort } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { type Operand, standsFor } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { forUse, isReference, onlyReference, resolve, truthy } from '../template/index.ts';
+import {
+  forUse,
+  isExpression,
+  isReference,
+  onlyReference,
+  reference,
+  resolve,
+  truthy,
+} from '../template/index.ts';
 import { listOf, said, type StepAction } from './grammar.ts';
 import type { IfItFails } from './modes.ts';
 import { namedTarget } from './named.ts';
@@ -60,17 +68,30 @@ export function storedItems(what: string): unknown[] | undefined {
   return v === null || v === undefined ? undefined : toList(v);
 }
 
+/** A reference that is names alone, as a path (`rows`, `` `my-rows` ``, `run: page.rows`): its place, and all that was saved there. */
+function namesAlone(ref: string): string | undefined {
+  const { layers, source, bad, rest } = reference.readHead(ref);
+  if (source || bad || isExpression(rest) || /^\$/.test(rest)) return undefined;
+  try {
+    const names = parsePath(rest);
+    if (!names.every((n) => typeof n === 'string')) return undefined;
+    return `{{${layers ? `${layers.join(',')}:` : ''}$all(${names.map((n) => `\`${n}\``).join('.')})}}`;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Everything saved under the name a loop goes over, oldest first, where a line saved it more than once
  * (`save every Row as "rows"`): each is one pass. Undefined for any other reference, and for a name whose
  * last value is a list, which is what the loop goes through.
  */
 export function savedEach(ref: string): unknown[] | undefined {
-  const names = ref.trim().split('.');
-  if (!names.every((n) => /^[A-Za-z_][\w -]*$/.test(n))) return undefined;
+  const each = namesAlone(ref);
+  if (each === undefined) return undefined;
   const last = resolve(`{{${ref}}}`);
   if (last === null || last === undefined || Array.isArray(last)) return undefined;
-  const all = resolve(`{{$all(${names.map((n) => `\`${n}\``).join('.')})}}`);
+  const all = resolve(each);
   return Array.isArray(all) && all.length > 1 ? all : undefined;
 }
 
@@ -81,7 +102,7 @@ export function savedEach(ref: string): unknown[] | undefined {
 export function savedCount(ref: string): number | undefined {
   const all = savedEach(ref);
   if (all) return all.length;
-  const v = /^[A-Za-z_][\w -]*$/.test(ref.trim()) ? resolve(`{{${ref}}}`) : undefined;
+  const v = namesAlone(ref) === undefined ? undefined : resolve(`{{${ref}}}`);
   if (v === null || v === undefined) return undefined;
   // A kept thing or date is one value, which it is where a text is wanted.
   return typeof v === 'object' && standsFor(v) === v ? undefined : 1;

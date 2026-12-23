@@ -17,9 +17,13 @@ const WORDS =
 const LONG = `Trains stand still for a third day as ${WORDS}`.trim();
 const LONGER = `Ferries stay in port as ${WORDS.repeat(4)}`.trim();
 const LONGEST = `Buses run to the airport alone as ${WORDS.repeat(6)}`.trim();
+/** An outline says a paragraph's own words, and leaves out those of a link among them. */
+const LINKED = `In the north <a href="#">the mayor</a> said that ${WORDS}`.trim();
 const PAGE = `<main>
   ${[LONG, LONGER, LONGEST].map((t) => `<p><a href="#" onclick="document.title += this.textContent.slice(0, 2)">${t}</a></p>`).join('')}
   <p><button>Loading…</button> <button>Loading all of it</button></p>
+  <p>${LINKED}</p>
+  <label>Note <input value="${WORDS.trim()}"></label>
   <table><tr><th>Story</th><th>Go</th></tr><tr><td>Told: ${LONG}</td><td><button onclick="document.title += 'P'">Pick</button></td></tr></table>
   ${['Ada', 'Di'].map((n) => `<div style="display:flex"><div style="width:90px">${n}</div><button onclick="document.title += '${n}'">Pick</button></div>`).join('')}
 </main>`;
@@ -69,6 +73,36 @@ test('a name cut short is told in full, and a row that is not there holds nothin
         /^the name is cut short: the page has "Told: Trains/,
       );
 
+      // The words right on a paragraph, without those of the link in it.
+      const parted = /text "(In the north said[^"]*…)"/.exec(outline((await pageFrame(page)).snap))?.[1];
+      const all = `the name is cut short: the page has "${LINKED.replace(/<[^>]+>/g, '')}"`;
+      for (const line of [
+        `ensure the "${parted}" Text does not exist`,
+        `ensure no "${parted}" Text is visible`,
+        `ensure no Text contains "${parted}"`,
+      ])
+        assert.equal(await why(line), all, `${where}: ${line}`);
+      // A text that a claim is held against: nothing says the cut one, whatever is there.
+      for (const line of [
+        `ensure no Text contains "${cut}"`,
+        `ensure no Text containing "${cut}" exists`,
+        `ensure no Link is "${cut}"`,
+        `ensure the 1st Link is not "${cut}"`,
+        `ensure the 1st Link does not contain "${cut}"`,
+        `ensure the 1st Link contains "${cut}"`,
+        `if the 1st Link is not "${cut}", click the 1st "Pick" Button`,
+      ])
+        assert.equal(await why(line), whole, `${where}: ${line}`);
+      // What a field holds is cut there too.
+      const held = /="(the snow[^"]*…)"/.exec(outline((await pageFrame(page)).snap))?.[1];
+      for (const line of [
+        `ensure the "Note" Textbox is not "${held}"`,
+        `ensure the "Note" Textbox does not contain "${held}"`,
+      ])
+        assert.equal(await why(line), `the name is cut short: the page has "${WORDS.trim()}"`, line);
+      await run('ensure no Text contains "Trains run on time again…"');
+      await run('ensure no Button is "Loading al…"');
+
       // The whole one is one a step takes, up to 500 letters of it; a longer one is found by how it begins.
       const full = /the page has "(Ferries.*)"$/.exec(
         await why(`click the "${LONGER.slice(0, 80)}…" Link`),
@@ -81,6 +115,10 @@ test('a name cut short is told in full, and a row that is not there holds nothin
       await run(`click the Link ${starts}`);
       assert.equal(await page.title(), 'FeBu');
       // A Cell under a heading is called by that, so its own words are said the way that finds it.
+      const cell = /(the Cell containing "[^"]*")/.exec(
+        await why(`ensure the "${`Told: ${LONG}`.slice(0, 80)}…" Cell does not exist`),
+      )?.[1];
+      await run(`ensure ${cell} is visible`);
       assert.match(
         await why(`click the "Told: ${LONG}" Cell`),
         /^a Cell under a heading is called by that heading: .*`the Cell containing "Told: /,

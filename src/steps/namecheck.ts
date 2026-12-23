@@ -4,15 +4,26 @@
 // check that it is not there, or is empty, could never fail.
 import { catalogEntry, pathHead, treeNames } from '../data/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
-import { references, unreadReferences } from '../template/index.ts';
+import { hasReference, namesOf, references, scan, unreadReferences } from '../template/index.ts';
 import { allActions } from './bind.ts';
 import { parseSentence, type StepAction, waitsForValue } from './grammar.ts';
 
-/** The names of a line: `saves` go on past it, and `own` are over when it is. */
-export function namesGiven(actions: StepAction[]): { saves: string[]; own: string[] } {
+/**
+ * The names of a line: `saves` go on past it, and `own` are over when it is. `made` are those of `saves` that
+ * it writes as references and makes where nothing has them (`insert "x" into {{basket}}`, `set {{total}} to 5`).
+ */
+export function namesGiven(actions: StepAction[]): { saves: string[]; own: string[]; made: string[] } {
   const all = allActions(actions);
+  const made = all.flatMap((a) => {
+    const name = a.orSaved ?? (a.saveHow?.mode === 'insert' ? a.saveAs : undefined);
+    return name === undefined ? [] : [pathHead(name)];
+  });
   return {
-    saves: all.flatMap((a) => [...(a.saveAs ? [pathHead(a.saveAs)] : []), ...(a.as ? [a.as] : [])]),
+    made,
+    saves: [
+      ...made,
+      ...all.flatMap((a) => [...(a.saveAs ? [pathHead(a.saveAs)] : []), ...(a.as ? [a.as] : [])]),
+    ],
     own: all.flatMap((a) => [...(a.nameAs ? [a.nameAs.name] : []), ...(a.each?.as ? [a.each.as] : [])]),
   };
 }
@@ -36,21 +47,20 @@ function valueChecked(actions: StepAction[]): string[] {
 export function namesChecked(sentence: string, actions: StepAction[]): string[] {
   const asked = valueChecked(actions).flatMap((text) => references(text).map((r) => pathHead(r.raw)));
   const orElse = sentence.matchAll(
-    /\$(?:default|hasValue|hasNoValue|ifEmpty|required)\(\s*([A-Za-z_][\w-]*)/g,
+    /\$(?:default|hasValue|hasNoValue|ifEmpty|required)\(\s*(?:`([^`]+)`|([\p{L}_][\p{L}\p{N}_-]*))/gu,
   );
-  return [...asked, ...[...orElse].map((m) => m[1]!)];
+  return [...asked, ...[...orElse].map((m) => (m[1] ?? m[2])!)];
 }
 
-/** The plain names a line's references begin with, but for those of one that cannot be read. */
+/** The names a line's references start from, but for those of one that cannot be read. */
 export function namesAsked(sentence: string): string[] {
   const unread = new Set(unreadReferences(sentence).map((x) => x.raw));
-  const out = new Set<string>();
-  for (const r of references(sentence)) {
-    // A name may hold spaces (`{{first name}}`): it ends at a dot, a bracket or the reference's end.
-    const head = /^[A-Za-z_][\w -]*(?=[.[]|$)/.exec(r.raw)?.[0].trim();
-    if (head && !unread.has(r.raw) && !['it', 'true', 'false', 'null'].includes(head)) out.add(head);
-  }
-  return [...out];
+  // In a text of the line a quote is written `\"`.
+  const names = references(sentence).flatMap((r) =>
+    unread.has(r.raw) ? [] : namesOf(r.raw.replaceAll('\\"', '"')),
+  );
+  // `$current` is a loop's own word, and `it` what the phrase before gave.
+  return [...new Set(names)].filter((n) => !n.startsWith('$') && n !== 'it');
 }
 
 /** What is said of a name that was another line's own. */
@@ -63,7 +73,7 @@ function linesOf(text: string) {
     const { sentence } = c;
     if (sentence === undefined || c.dynamic) return [];
     // Only a line that says so gives a name; the others are not read.
-    if (!/\b(?:as|set)\b/.test(sentence)) return [{ ...c, sentence, saves: [], own: [] }];
+    if (!/\b(?:as|set|insert)\b/.test(sentence)) return [{ ...c, sentence, saves: [], own: [] }];
     try {
       const { saves, own } = namesGiven(parseSentence(sentence).actions);
       // A whenever line saves as its step runs.
@@ -90,22 +100,35 @@ function checkedIn(sentence: string): string[] {
 /** What gives the names of a project: lines that save, its data, and the code between its steps. */
 interface Kept {
   names: Set<string>;
+  /** Names put together as the step runs (`total-{{user}}`, `` `row-${n}` `` in code), by what is written of them. */
+  like: RegExp[];
   /** Names a line gives as its own. */
   own: Set<string>;
   code: string;
 }
 
-/** What gives the names of a project, from the texts of all its files with steps. */
+const escaped = (text: string): string => text.replace(/[$()*+.?[\\\]^{|}]/g, '\\$&');
+/** A name written with holes in it, as the names it may be; undefined for one with nothing else written. */
+const likeName = (pieces: string[]): RegExp[] =>
+  pieces.some((p) => p.trim()) ? [new RegExp(`^${pieces.map(escaped).join('.+')}$`, 'u')] : [];
+
+/** What gives the names of a project, from the texts of all its scripts: a fixture and a helper save as a spec does. */
 export function namesKept(texts: string[], cwd?: string): Kept {
-  const kept: Kept = { names: new Set([...treeNames(cwd), ...GIVEN]), own: new Set(), code: '' };
+  const kept: Kept = { names: new Set([...treeNames(cwd), ...GIVEN]), like: [], own: new Set(), code: '' };
   for (const text of texts) {
     const lines = linesOf(text);
     for (const l of lines) {
-      for (const n of l.saves) kept.names.add(n);
+      for (const n of l.saves)
+        if (hasReference(n))
+          kept.like.push(...likeName(scan(n).map((p) => (p.kind === 'text' ? p.text : ''))));
+        else kept.names.add(n);
       for (const n of l.own) kept.own.add(n);
     }
     // The code with its steps taken out, from the last to the first.
-    kept.code += lines.reduceRight((t, l) => t.slice(0, l.text.start) + t.slice(l.text.end), text);
+    const code = lines.reduceRight((t, l) => t.slice(0, l.text.start) + t.slice(l.text.end), text);
+    for (const m of code.matchAll(/\bas\s+"([^"\n]*\$\{[^"\n]*)"/g))
+      kept.like.push(...likeName(m[1]!.split(/\$\{[^}]*\}/)));
+    kept.code += code;
   }
   return kept;
 }
@@ -123,13 +146,16 @@ export function nameProblems(
   const lines = linesOf(text);
   /** A slip: what is said of it, where it is none of another line's. */
   const slip = (name: string): string | undefined => {
-    const { names, own, code } = kept();
+    const { names, like, own, code } = kept();
     if (names.has(name) || catalogEntry(name, 'data', cwd) || catalogEntry(name, 'call', cwd))
       return undefined;
-    const word = name.replaceAll(' ', '\\s');
+    const word = escaped(name).replaceAll(' ', '\\s');
+    const alone = `(?<![\\p{L}\\p{N}_])${word}(?![\\p{L}\\p{N}_])`;
     if (own.has(name))
-      return new RegExp(`['"\`]${word}['"\`.[]|\\b${word}\\s*[:,}]`).test(code) ? undefined : saidOver(name);
-    return new RegExp(`\\b${word}\\b`).test(code)
+      return new RegExp(`['"\`]${word}['"\`.[]|${alone}\\s*[:,}]`, 'u').test(code)
+        ? undefined
+        : saidOver(name);
+    return like.some((l) => l.test(name)) || new RegExp(alone, 'u').test(code)
       ? undefined
       : `nothing in the project saves "${name}" or gives it another way: a misspelt name reads as nothing`;
   };

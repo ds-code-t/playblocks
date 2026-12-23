@@ -17,8 +17,8 @@ import {
 } from '../lexicon/index.ts';
 import { partSaid, PbError, toldShort, valueSaid } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { HOOD_NAME } from '../snapshot/index.ts';
-import { forUse, onlyReference, truthy } from '../template/index.ts';
+import { HOOD_NAME, outlineCut } from '../snapshot/index.ts';
+import { forUse, references, truthy } from '../template/index.ts';
 import { nameAsked } from './slots.ts';
 import { statusIs, stepStatus } from './background.ts';
 import { type DoKit, defineDoer } from './doers.ts';
@@ -110,8 +110,9 @@ interface Against {
   text: string;
 }
 
-/** What a written value is as a claim compares it, read once; a name that holds nothing is refused as in any slot. */
-function heldAgainst(written: string, k: DoKit): Against {
+/** What a written value is as a claim compares it, read once; a name that holds nothing is refused as in any slot, and one that nothing was saved as in a text too. */
+function heldAgainst(written: string, asked: boolean | undefined, k: DoKit): Against {
+  for (const r of references(written)) nameAsked(r.raw, asked);
   const got = k.value(written);
   if (got === undefined || got === null) {
     const text = k.text(written);
@@ -147,9 +148,28 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
   const op = 'it' in t ? comparedBy(a) : undefined;
   const given = op && saidValue(k.gave());
   if (given) return compare({ ...a, op }, k, given);
-  const v = a.value === undefined ? undefined : heldAgainst(a.value, k);
-  if (!('it' in t) && !listOf(t) && isMany(t as Description)) return tally(a, t as Description, v, k);
-  return one(a, t, v, k);
+  const v = a.value === undefined ? undefined : heldAgainst(a.value, a.asked, k);
+  const many = !('it' in t) && !listOf(t) && isMany(t as Description);
+  const failed = await (many ? tally(a, t as Description, v, k) : one(a, t, v, k)).then(
+    () => undefined,
+    (e: Error) => e,
+  );
+  const none = many && (t as Description).quantity === 'no';
+  if (failed ? asserted(failed) : not || none)
+    await refuseCut(comparedBy(a) && v ? [v.text] : [], stepSaid(a), k.surface);
+  if (failed) throw failed;
+}
+
+/**
+ * Refuse a claim held against a text that an outline cut short (`…`), where the page has the whole of it:
+ * nothing there says the cut one, so that a thing does not say it would hold with the words on the page.
+ */
+export async function refuseCut(texts: string[], line: string, s: Surface): Promise<void> {
+  for (const text of texts.filter(outlineCut)) {
+    const thing: Description = { exact: true, text, states: [], context: [], everywhere: true };
+    const why = await s.elsewhere(thing).catch(() => undefined);
+    if (why) throw new PbError('E_INPUT', `${line}: its text is cut short`, { possibleCause: why });
+  }
 }
 
 /** Whether a claim is asked of a step of the test: a type that runs and comes to an end is no element. */
@@ -258,14 +278,13 @@ const comparesBy = (a: StepAction, type?: string) => ({
 
 /** Two values compared (`"{{total}}" is greater than 5`), or one with a list of them. */
 function compare(a: StepAction, k: DoKit, given?: { value: unknown }): void {
-  const ref = given ? undefined : onlyReference(a.subject);
-  if (ref !== undefined) nameAsked(ref, a.asked);
+  for (const r of given ? [] : references(a.subject)) nameAsked(r.raw, a.asked);
   const left = comparedAs(given ? given.value : k.value(a.subject ?? ''));
   // A list of values (5 is greater than (6, 5, or 4)): each compared, joined by and or or. After a word
   // that says how many of them, a name that holds a list is its items.
   const rights = (a.valueList?.values ?? [a.value ?? '']).flatMap((x) => {
     const items = a.valueList?.how && itemsHeld(k.value(x));
-    return items ? items.map(comparedAs) : [heldAgainst(x, k).value];
+    return items ? items.map(comparedAs) : [heldAgainst(x, a.asked, k).value];
   });
   const by = comparesBy(a);
   let because: (() => string) | undefined;

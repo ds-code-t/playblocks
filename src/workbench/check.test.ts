@@ -454,3 +454,77 @@ ${lines.map((l) => `  await pb(${JSON.stringify(l)});`).join('\n')}
     ],
   );
 });
+
+test('a name any script of the project gives is known, and a slip is asked about however it is written', async (t) => {
+  const cwd = tempDir(t, 'pb-given-');
+  const write = (file: string, text: string) => {
+    mkdirSync(dirname(join(cwd, file)), { recursive: true });
+    writeFileSync(join(cwd, file), text);
+  };
+  write('package.json', '{"name":"x","type":"module"}');
+  write(
+    'fixtures.ts',
+    `import { data, test as base } from 'playblocks';
+export const test = base.extend({ shop: async ({}, use) => { data.set('byFixture', 1); await use(1); } });
+`,
+  );
+  write(
+    'helper.ts',
+    `import { pb } from 'playblocks';\nexport const help = () => pb('save "x" as "byHelper"');\n`,
+  );
+  write(
+    'profiles/default/profile.ts',
+    `import { pb, profile } from 'playblocks';
+export default profile({}, async () => { await pb('whenever a step starts, save "w" as "byBody"'); });
+`,
+  );
+  write(
+    'profiles/default/custom-steps/mark.ts',
+    `import { define, pb } from 'playblocks';
+export default define('custom step', 'mark (what: text)', {
+  about: 'Marks what is given.',
+  example: \`'(mark ("a"))'\`,
+  inputs: { what: { help: 'What it marks.' } },
+  run: async () => { await pb('save "x" as "byStep"'); },
+});
+`,
+  );
+  const given = [
+    'ensure {{byFixture}} is 1',
+    'ensure {{byHelper}} is "x"',
+    'ensure {{byBody}} is "w"',
+    'ensure {{byStep}} is "x"',
+    'insert "x" into {{basket}}',
+    'ensure {{basket}} is "x"',
+    'set {{fresh}} to "1"',
+    'ensure {{fresh}} is "1"',
+    'ensure {{row-1}} is "x"',
+    'save "u" as "user"',
+    'save "x" as "total-{{user}}"',
+    'ensure {{total-u}} is "x"',
+    'save "x" as "zurück"',
+    'ensure {{`zurück`}} is "x"',
+    'ensure {{$default(`my-coupon`, "")}} is empty',
+  ];
+  const slips = ['`byHelpr`', '$count(byHelpr)', '(byHelpr[id=1].x)', 'zurùck', 'test: byHelpr', 'raw-1'];
+  write(
+    'a.spec.ts',
+    `import { pb } from 'playblocks';
+import { test } from './fixtures';
+import { help } from './helper';
+test('t', async () => {
+  await help();
+  for (const n of [1, 2]) await pb(\`save "x" as "row-\${n}"\`);
+${[...given, ...slips.map((s) => `ensure {{${s}}} is "x"`)].map((l) => `  await pb(${JSON.stringify(l)});`).join('\n')}
+});
+`,
+  );
+  const items = (await main(['check'], { out: () => {}, cwd, env: {} })).items as CheckProblem[];
+  assert.deepEqual(
+    items.map((p) => [
+      p.line - 7 - given.length,
+      /^nothing in the project saves "(.*?)"/.exec(p.problem)?.[1],
+    ]),
+    ['byHelpr', 'byHelpr', 'byHelpr', 'zurùck', 'byHelpr', 'raw-1'].map((n, i) => [i, n]),
+  );
+});

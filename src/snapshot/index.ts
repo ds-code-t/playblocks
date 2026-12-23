@@ -98,7 +98,9 @@ export { nodeFp, useKeptWords } from './fp.ts';
 export { type Change, changesBetween, sameDocument, snapshotChanges } from './diff.ts';
 export {
   isOfType,
+  isRowByWords,
   matchDescription,
+  outlineCut,
   placesFor,
   type Query,
   cutName,
@@ -109,6 +111,7 @@ export {
   memberWay,
   stateWay,
   thingQuery,
+  unmarkedRow,
   useNameLists,
   wordsIn,
 } from './query.ts';

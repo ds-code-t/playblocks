@@ -70,8 +70,27 @@ test('a loop over a reference, and a name nothing was saved as', async (t) => {
         'ensure "{{nobody}}" equals ""',
         'ensure {{nobody}} is not "Zed"',
         'ensure "{{nobody}}" does not contain "Zed"',
+        // However the name is written, and where a thing is looked for in it.
+        'ensure {{`nobody`}} does not exist',
+        'ensure {{`no.body`}} does not exist',
+        'ensure {{2nd}} does not exist',
+        'ensure {{zurück}} is empty',
+        'ensure {{(nobody[name="Cy"].name)}} is empty',
+        'ensure no Data Row in {{nobody}} contains "Zed"',
+        'ensure no Data Row in {{nobody}} exists',
+        // Among other words, on either side.
+        'ensure "Hi {{nobody}}" is not "Zed"',
+        'ensure "Hi" is not "{{nobody}} Zed"',
+        'ensure the 1st Row does not contain "Hi {{nobody}}"',
+        'ensure no Row contains "Hi {{nobody}}"',
+        'ensure no Data Row in {{orders}} contains "Hi {{nobody}}"',
       ])
-        await assert.rejects(run(line), nothing, `${where}: ${line}`);
+        await assert.rejects(
+          run(line),
+          /the step needs a value, and \{\{.+\}\} found nothing/,
+          `${where}: ${line}`,
+        );
+      await assert.rejects(run('ensure {{nobody}} is empty'), nothing, where);
       await assert.rejects(
         run('ensure {{$USER.name}} is empty'),
         /\{\{\$USER\.name\}\} found nothing/,
@@ -87,6 +106,21 @@ test('a loop over a reference, and a name nothing was saved as', async (t) => {
       assert.equal(await pressed(), '001', where);
       await assert.rejects(run('ensure {{nobody}} exists'), /ensure \{\{nobody\}\} exists/, where);
       await run('if {{nobody}} exists, click the 1st "Pick" Button');
+      await run('if {{nobody}}, click the 1st "Pick" Button');
+      await run('if {{nobody}} has a value, click the 1st "Pick" Button');
+      await run('if no Data Row in {{nobody}} contains "Zed", ensure {{names}} exists');
+      await run('ensure no Data Row in {{orders}} contains "Zed"');
+      // What was let go was there: that it is gone can be asked, of nothing else.
+      for (const name of ['left', 'left over', 'left-over', '`left.over`']) {
+        await run(`save "x" as "${name}"`);
+        await assert.rejects(run(`ensure {{${name}}} does not exist`), /does not exist/, `${where}: ${name}`);
+        await run(`forget "${name}"`);
+        await run(`ensure {{${name}}} does not exist`);
+        await run(`ensure {{${name}}} is empty`);
+        await assert.rejects(run(`ensure {{${name}}} exists`), /it is not there/, `${where}: ${name}`);
+      }
+      await run('forget "nobody"');
+      await assert.rejects(run('ensure {{nobody}} does not exist'), nothing, where);
       await assert.rejects(
         run('for {{none}}, click the 1st "Pick" Button'),
         (e: Error & { possibleCause?: string }) =>
@@ -142,6 +176,33 @@ test('a loop over a reference, and a name nothing was saved as', async (t) => {
       }
       await run('for {{rows[1]}}, click the "Pick" Button');
       assert.equal(await pressed(), '010', where);
+      // However the name is written, and where it says which place it is looked for in.
+      for (const [name, ...refs] of [
+        ['my-rows', 'my-rows', '`my-rows`', 'test: my-rows'],
+        ['2nd', '2nd'],
+        ['zurück', 'zurück', '`zurück`'],
+        ['page.rows', 'page.rows', '`page`.rows'],
+        ['`page.rows`', '`page.rows`'],
+      ]) {
+        await run(`save every Row as "${name}"`);
+        for (const ref of refs) {
+          await run(`for {{${ref}}} as "r", click the "Pick" Button in {{r}}`);
+          assert.equal(await pressed(), '111', `${where}: {{${ref}}}`);
+          await run(`ensure {{${ref}}}'s count is 3`);
+        }
+        if (name === 'page.rows') continue;
+        // Looked in, they are all of them.
+        for (const ref of refs) {
+          await run(`click every "Pick" Button in {{${ref}}}`);
+          assert.equal(await pressed(), '111', `${where}: in {{${ref}}}`);
+        }
+        // One thing is itself under it, never another with its words.
+        await run(`save the 2nd "Pick" Button as "${name}"`);
+        for (const ref of refs) {
+          await run(`click {{${ref}}}`);
+          assert.equal(await pressed(), '010', `${where}: click {{${ref}}}`);
+        }
+      }
       await run('save "Ada" as "who"');
       await run('save "Cy" as "who"');
       await run('for {{who}} as "x", click the "Pick" Button in the Row containing "{{x}}"');
@@ -164,15 +225,35 @@ const lines = [
   'if {{d}} exists, click the "OK" Button',
   'ensure {{d}} is not visible',
   'click {{d}}',
+  'if {{d}}, click the "OK" Button',
+  'if {{d}} has no value, click the "OK" Button',
+  'until {{d}} is false: click the "OK" Button',
+  'if "{{d}}!", click the "OK" Button',
+  'ensure {{\`d\`}} does not exist',
+  'save {{d}} as "kept"',
+  'wait for {{d}}',
 ];
 for (const line of lines)
   test(line, async ({ page }) => {
     await page.setContent(HTML);
     await pb('ensure the "Saving" Dialog is visible as "d"');
     const e = await pb(line).then(() => undefined, (x) => x);
-    test.expect(String(e?.message)).toMatch(/\\{\\{d\\}\\} found nothing[\\s\\S]*"d" was given with \`as\`/);
+    test.expect(String(e?.message)).toMatch(/\\{\\{\`?d\`?\\}\\} found nothing[\\s\\S]*"d" was given with \`as\`/);
     test.expect(await page.title()).toBe('');
   });
+test('the name a loop gives is over with the loop', async ({ page }) => {
+  await page.setContent(HTML);
+  await pb('for every Button as "b", ensure {{b}} exists');
+  await test.expect(pb('ensure {{b}} does not exist')).rejects.toThrow(/"b" was given with \`as\`/);
+});
+test('pb.test asks no more than a line does', async ({ page }) => {
+  await page.setContent(HTML);
+  await pb('ensure the "Saving" Dialog is visible as "d"');
+  for (const claim of ['{{d}} exists', '{{d}} does not exist', '{{nobody}} is visible'])
+    await test.expect(pb.test(claim), claim).rejects.toThrow(/found nothing/);
+  test.expect(await pb.test('{{nobody}} exists')).toBe(false);
+  test.expect(await pb.test('{{nobody}} does not exist')).toBe(true);
+});
 test('kept by a line of its own, and known to the steps nested under its line', async ({ page }) => {
   await page.setContent(HTML);
   await pb('ensure the "Saving" Dialog is visible as "d":', async () => {

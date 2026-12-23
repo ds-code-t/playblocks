@@ -7,6 +7,7 @@ import {
   customCategory,
   getCategory,
   namedApart,
+  namePatternOf,
   hasProjectCategory,
   nests,
   nameWord,
@@ -23,26 +24,20 @@ import {
   memberVariants,
 } from '../element-types/index.ts';
 import type { MemberDef } from '../lexicon/index.ts';
-import { betweenWords, nearBy, PbError, withArticle } from '../registry/index.ts';
+import { betweenWords, keptShort, nearBy, PbError, withArticle } from '../registry/index.ts';
 import { NAME_LENGTH, VALUE_LENGTH } from './clickable.ts';
 import { contentText, NAME_FROM_CONTENT } from './roles.ts';
 import { HOOD_NAME, hoodName } from './hoodname.ts';
 import { ATTR, type Box, type Level, type RevealAction, type SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 import { isItsWords, isListOf, opensOf } from './belongs.ts';
+import { type Line, linesOn } from './lines.ts';
 import { nearestFirst, placedBy } from './places.ts';
 import { markedBy, type Pins, platformsOf } from './platforms.ts';
-import {
-  hasWords,
-  NAME_NOISE,
-  NAME_PREFIXES,
-  rowBand as bandOf,
-  rowWords,
-  wordsFirst,
-  wordsQueryFor,
-} from './wordsfirst.ts';
+import { hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
 import { behind, fieldWords, readings } from './shown.ts';
+import { textsOn, wordsOn } from './stylewords.ts';
 import { frameCss } from './framecss.ts';
 import { snapshotBackend, XPATH3_RE } from './select.ts';
 import { noElementIn } from './tagnames.ts';
@@ -326,6 +321,30 @@ const couldBeEither = (n: SNode, means: string[]): PbError =>
     },
   );
 
+/** What a person reads on a line, as a message says it. */
+const lineSaid = (snap: Snapshot, { label, holds }: Line): string =>
+  JSON.stringify(
+    keptShort(
+      snap.nodes
+        .filter((n) => n.level !== 'hidden' && (n === label || holds(n)))
+        .flatMap((n) => textsOn(n.el))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+      NAME_LENGTH,
+    ),
+  );
+const eitherLine = (snap: Snapshot, row: Description, lines: Line[]): PbError =>
+  new PbError(
+    'E_AMBIGUOUS',
+    `${thingLabel(row)} could be any of ${lines.length} lines, and the page marks none of them as a row`,
+    {
+      possibleCause:
+        'this may be because the page says the words in more places than its list: the place the row is in tells it (the Row containing "…" in the "…" Section), or which of them it is (the 2nd Row containing "…")',
+      candidates: lines.slice(0, 8).map((l) => lineSaid(snap, l)),
+    },
+  );
+
 /** Keep only the innermost of nested matches (text found in a cell and its row), but for those that are each a thing of their own. */
 function innermost(list: SNode[], own?: Set<SNode>): SNode[] {
   const holds = new Set<Element>();
@@ -472,7 +491,7 @@ export function matchDescription(
   pool: SNode[],
   ctxPool: SNode[] = pool,
   human = false,
-  rowBand?: Description,
+  line?: Line['holds'],
   place?: SNode[],
 ): SNode[] {
   if (d.held) {
@@ -513,37 +532,30 @@ export function matchDescription(
       return n;
     });
   }
-  // A row given as context on a grid with no row markup ("in the "Di" Row" on a div grid): when no
-  // Row element holds the words at all, the row is its label's horizontal band (the words-first row
-  // band). A marked-up row is named by its label cell (on a clue) or its whole text, never guessed.
-  const rowCtx = rowBand
-    ? undefined
-    : d.context.find(
-        (x) =>
-          x.rel === 'in' &&
-          !x.target.held &&
-          !!x.target.category &&
-          categoryWord(x.target.category)?.own === 'row' &&
-          x.target.text !== undefined,
-      );
-  if (rowCtx && d.category && getCategory(d.category)?.routes?.length) {
-    const rows = matchDescription(
-      snap,
-      { ...rowCtx.target, exact: false, match: undefined, every: true },
-      ctxPool,
-      ctxPool,
-      human,
+  // A row it is in, on a page that marks no row of those words: a line of the page that says them. A row with
+  // markup is named by its label cell (on a clue) or its whole text, never guessed.
+  const rowCtx = line ? undefined : d.context.find((x) => x.rel === 'in' && isRowByWords(x.target));
+  if (rowCtx && !rowsMarked(snap, rowCtx.target, ctxPool, human)) {
+    const row = rowCtx.target;
+    const rest = { ...d, context: d.context.filter((x) => x !== rowCtx) };
+    const lines = linesFor(snap, row, ctxPool, human, {
+      place,
+      said: rest.context.some((c) => c.rel === 'in'),
+    });
+    placesOn(snap).set(
+      row,
+      lines.flatMap((l) => l.box ?? []),
     );
-    if (!rows.length)
-      return matchDescription(
-        snap,
-        { ...d, context: d.context.filter((x) => x !== rowCtx) },
-        pool,
-        ctxPool,
-        human,
-        rowCtx.target,
-        place,
-      );
+    if (!lines.length) return [];
+    const found = (of: Description) =>
+      matchDescription(snap, of, pool, ctxPool, human, (n) => lines.some((l) => l.holds(n)), place);
+    if (lines.length > 1 && !row.plural && !row.every) {
+      // Two lines say the words, and what is asked for stands in both: which of them is the row, nothing tells.
+      const all = found({ ...rest, ordinal: undefined, plural: true });
+      const holding = lines.filter((l) => all.some(l.holds));
+      if (holding.length > 1) throw eitherLine(snap, row, holding);
+    }
+    return found(rest);
   }
   const names = namesNow();
   // What the built-in profiles this page switches on add: a Main Area, the markup that is a type there.
@@ -649,7 +661,7 @@ export function matchDescription(
       human,
       clean: { ...clean, prefixes: [...new Set([...clean.prefixes, ...(here?.prefixes ?? [])])] },
       pictures: names.pictures,
-      ...(rowBand ? { row: rowBand } : {}),
+      ...(line ? { inLine: true } : {}),
       ...(attrs.length ? { attrs } : {}),
     });
     if (wq) {
@@ -675,18 +687,15 @@ export function matchDescription(
       // With no words a type is told by its look, but where its own CSS says what it is (an Expander).
       const byLook = !!cat.look && d.text === undefined && !(cat.css && !cat.roles.length);
       const all =
-        byLook || cat.columnOnly || rowBand || (ownOnlyBare && d.text !== undefined)
+        byLook || cat.columnOnly || (ownOnlyBare && d.text !== undefined)
           ? got
           : [...new Set([...list, ...got])];
       list = all.sort((a, b) => a.order - b.order);
       // Of an icon in a box in a box, each called so by its class, the innermost is the thing.
       if (cat.innermost && d.text !== undefined) list = innermost(list, marked);
-    } else if (rowBand) {
-      // With no words of its own it is told by the row alone.
-      const { holds } = bandOf(snapshotWordsEnv(snap), rowWords(rowBand));
-      list = list.filter((n) => holds(n.el));
     }
   }
+  if (line) list = list.filter(line);
   // What a platform draws round an element of the type (a list round its text box) is that same thing:
   // the inner one is it, whichever of the two the words led to.
   if (boxes?.size) {
@@ -787,6 +796,69 @@ const placesOn = (snap: Snapshot): WeakMap<Description, SNode[]> => {
 };
 /** The elements a place (`in the "Pears" Section`) was, where a thing was looked for in it. */
 export const placesFor = (snap: Snapshot, place: Description): SNode[] => placesOn(snap).get(place) ?? [];
+
+/** Whether a thing is a row told by words, its own or those it holds. */
+export const isRowByWords = (d: Description): boolean =>
+  !d.held && !!d.category && categoryWord(d.category)?.own === 'row' && d.text !== undefined;
+
+/** Whether anything there is marked as a row, whatever it says. */
+const anyRow = (snap: Snapshot, { category }: Description, pool: SNode[], human: boolean): boolean =>
+  !!matchDescription(snap, { category, exact: true, states: [], context: [], every: true }, pool, pool, human)
+    .length;
+
+/** Whether the page marks a row of those words. */
+const rowsMarked = (snap: Snapshot, row: Description, pool: SNode[], human: boolean): boolean =>
+  !!matchDescription(snap, { ...row, exact: false, match: undefined, every: true }, pool, pool, human).length;
+
+/**
+ * The lines of a page that are a row by its words, where nothing marks one: each where the row is said to be,
+ * with what it is said to hold, and of those the one at its place. They are looked for where the thing in the
+ * row is (`place`), and where none is there, all over the page. A line by itself counts where the step says
+ * that it looks there (`said`), or where nothing on the page is marked as a row.
+ */
+function linesFor(
+  snap: Snapshot,
+  row: Description,
+  pool: SNode[],
+  human: boolean,
+  { place, said }: { place?: SNode[]; said: boolean },
+): Line[] {
+  const words = namePatternOf(row, row.text!);
+  const says = (n: SNode) => textsOn(n.el).some((t) => words.test(t.replace(/\s+/g, ' ').trim()));
+  const shows = stateWay(snap, row.category);
+  const things = (c: Description, among: SNode[]) =>
+    matchDescription(snap, c, among, pool, human, undefined, among);
+  const stands = row.context
+    .filter((c) => c.rel !== 'contains')
+    .map(
+      ({ rel, target }) =>
+        placedBy(rel, things(target, pool), { self: row.category, other: target.category })!,
+    );
+  const held = row.context.filter((c) => c.rel === 'contains');
+  const lineOf = linesOn(snap.byEl);
+  const among = (from: SNode[], alone: boolean | 'anywhere'): Line[] => {
+    const lines: Line[] = [];
+    for (const n of from) {
+      if (n.level === 'hidden' || !says(n) || !stands.every((so) => so(n))) continue;
+      if (!row.states.every((s) => stateOk(n, s, shows(s, n), snap) === true)) continue;
+      const line = lines.some((l) => l.holds(n)) ? undefined : lineOf(n, alone);
+      if (!line || lines.some((l) => line.holds(l.label))) continue;
+      const inside = held.length ? pool.filter(line.holds) : [];
+      if (held.every((c) => things(c.target, inside).length)) lines.push(line);
+    }
+    return lines;
+  };
+  const here = place ? among(place, 'anywhere') : [];
+  const lines = here.length
+    ? here
+    : among(
+        pool,
+        said || row.context.some((c) => c.rel === 'in') ? 'anywhere' : !anyRow(snap, row, pool, human),
+      );
+  if (row.ordinal === undefined) return lines;
+  const at = lines.at(row.ordinal < 0 ? row.ordinal : row.ordinal - 1);
+  return at ? [at] : [];
+}
 
 /** The matches in one group: those sharing their closest container (parent and grandparent: repeated). */
 function inGroup(list: SNode[], g: Description): SNode[] {
@@ -1005,7 +1077,10 @@ export function queryOne(snap: Snapshot, q: Query, opts: QueryOptions = {}): Mat
     // Of the very type, it stands under a heading, which is what one there is called by.
     const headed = called.some((n) => /^(cell|gridcell)$/.test(n.role)) && /^cell$/i.test(about.type ?? '');
     const others = [...new Set(called.map((n) => n.role))].slice(0, 3);
-    const whole = hidden.length || others.length ? undefined : cutName(snap, q);
+    const whole =
+      hidden.length || others.length
+        ? undefined
+        : (cutName(snap, q) ?? unmarkedRow(snap, q, opts.mode)?.possibleCause);
     const close = hidden.length || others.length || whole ? [] : closeNames(snap, about.name);
     throw new PbError(
       'E_NOT_FOUND',
@@ -1097,44 +1172,70 @@ function calledWhole(n: SNode): string {
   return normText(all).startsWith(normText(name)) ? all : name;
 }
 
-/** The whole of a name that a line cut short (`…` at its end, or 60 letters of it and more), as the page has it. */
-function goesOn(snap: Snapshot, name: string | undefined): string[] {
-  const said = normText(name ?? '').replace(/ ?…$/, '');
-  if (!said || (said === normText(name ?? '') && said.length < 60)) return [];
-  // The shortest first: what holds a text begins with it too.
-  const whole: string[] = [];
-  for (const words of snap.nodes
-    .filter((n) => n.level !== 'hidden' && normText(n.name || n.text).startsWith(said))
-    .map(calledWhole)
-    .sort((a, b) => a.length - b.length))
-    if (normText(words) !== said && !whole.some((w) => words.startsWith(w))) whole.push(words);
+/** What a line cut short (`…` at its end, or 60 letters of it and more) is of, in full, as the page has it, and where. */
+function goesOn(snap: Snapshot, name: string): { words: string; n: SNode }[] {
+  const said = normText(name).replace(/ ?…$/, '');
+  if (!said || (said === normText(name) && said.length < 60)) return [];
+  const begins = (words: string) => normText(words).startsWith(said);
+  // An outline says what an element is called, the words right on it (without those of a link among them), and
+  // what a field holds.
+  const all = snap.nodes
+    .filter((n) => n.level !== 'hidden')
+    .flatMap((n) => {
+      const value = n.secret ? '' : (snap.heldValue(n) ?? n.value ?? '');
+      return [
+        ...(begins(n.name || n.text) ? [{ words: calledWhole(n), n }] : []),
+        ...(begins(wordsOn(n.el)) ? [{ words: contentText(n.el), n }] : []),
+        ...(begins(value) ? [{ words: value, n }] : []),
+      ];
+    })
+    // The shortest first: what holds a text begins with it too.
+    .sort((a, b) => a.words.length - b.words.length);
+  const whole: typeof all = [];
+  for (const x of all)
+    if (normText(x.words) !== said && !whole.some((w) => x.words.startsWith(w.words))) whole.push(x);
   return whole.slice(0, 3);
 }
 
 /** The longest name a refusal says in full, and what one is found by that is longer. */
 const SAID_WHOLE = 500;
 const BEGINNING = 60;
-/** The refusal of a name cut short, with the whole one. */
-function cutSaid(whole: string[]): string {
-  const longer = whole.find((w) => w.length > SAID_WHOLE);
-  const said = whole.filter((w) => w.length <= SAID_WHOLE).map((w) => JSON.stringify(w));
+/** The refusal of a name cut short, with the whole one: a Cell, which its heading calls, by the words that find it. */
+function cutSaid(whole: ReturnType<typeof goesOn>, type: string | undefined): string {
+  const starts = (words: string) => JSON.stringify(betweenWords(words, BEGINNING));
+  const cell = /^cell$/i.test(type ?? '') && whole.find(({ n }) => /^(cell|gridcell)$/.test(n.role));
+  if (cell)
+    return `the name is cut short, and a Cell under a heading is called by that heading: \`the Cell containing ${cell.words.length > SAID_WHOLE ? starts(cell.words) : JSON.stringify(cell.words)}\` finds it`;
+  // A step finds nothing by the whole one either, where nobody reads it (a link round a picture).
+  if (whole.every(({ n }) => hoodName(n)))
+    return `the name is cut short, and the whole of it is read by nobody: ${HOOD_NAME}`;
+  const longer = whole.find((w) => w.words.length > SAID_WHOLE)?.words;
+  const said = whole.filter((w) => w.words.length <= SAID_WHOLE).map((w) => JSON.stringify(w.words));
   return said.length
     ? `the name is cut short: the page has ${said.join(' and ')}`
-    : `the name is cut short, and the page's own is ${longer!.length} letters long: \`whose name starts with ${JSON.stringify(betweenWords(longer!, BEGINNING))}\` finds it`;
+    : `the name is cut short, and the page's own is ${longer!.length} letters long: \`whose name starts with ${starts(longer!)}\` finds it`;
 }
 
-/** The names a query looks for: its things' own, and those of what they are placed by. */
-function namesIn(q: Query): string[] {
-  if (typeof q === 'string') return aboutQuery(q).name === undefined ? [] : [aboutQuery(q).name!];
-  const of = (d: Description): string[] =>
-    d.held ? [] : [...(d.text !== undefined ? [d.text] : []), ...d.context.flatMap((c) => of(c.target))];
+/** The names a query looks for, with their types: its things' own, and those of what they are placed by. */
+function namesIn(q: Query): { name: string; type?: string }[] {
+  if (typeof q === 'string') {
+    const { name, type } = aboutQuery(q);
+    return name === undefined ? [] : [{ name, type }];
+  }
+  const of = (d: Description): { name: string; type?: string }[] =>
+    d.held
+      ? []
+      : [
+          ...(d.text !== undefined ? [{ name: d.text, type: d.category }] : []),
+          ...d.context.flatMap((c) => of(c.target)),
+        ];
   if (q.op === 'operand') return q.thing ? of(q.thing as Description) : [];
   if (q.op === 'within') return [...namesIn(q.scope), ...namesIn(q.inner)];
   return q.op === 'not' ? [] : q.args.flatMap(namesIn);
 }
 
 /** Whether a name is as long as an outline's cut leaves one, and marked so: a page's own `Loading…` is not. */
-const outlineCut = (name: string): boolean => {
+export const outlineCut = (name: string): boolean => {
   const { length } = normText(name).replace(/…$/, '');
   return (
     name.trimEnd().endsWith('…') && [NAME_LENGTH, VALUE_LENGTH].some((n) => length <= n && length > n - 4)
@@ -1147,12 +1248,56 @@ const outlineCut = (name: string): boolean => {
  * ask nothing, not that it is there and not that it is gone.
  */
 export function cutName(snap: Snapshot, q: Query, sure = false): string | undefined {
-  for (const name of namesIn(q)) {
-    if (sure && !outlineCut(name)) continue;
-    const whole = goesOn(snap, name);
-    if (whole.length) return cutSaid(whole);
+  for (const { name, type } of namesIn(q)) {
+    const whole = sure && !outlineCut(name) ? [] : goesOn(snap, name);
+    if (!whole.length) continue;
+    // A name the page itself cuts so is the whole of it.
+    const itself = (n: SNode) => n.level !== 'hidden' && normText(n.name || n.text) === normText(name);
+    if (!snap.nodes.some(itself)) return cutSaid(whole, type);
   }
   return undefined;
+}
+
+/** The thing a query asks for by itself, and what it is looked for in, where it says so. */
+function askedFor(
+  snap: Snapshot,
+  q: Query,
+  place?: SNode[],
+): { d: Description; place?: SNode[] } | undefined {
+  if (typeof q === 'string') return undefined;
+  if (q.op === 'operand')
+    return q.thing ? { d: q.thing as Description, ...(place ? { place } : {}) } : undefined;
+  if (q.op === 'and') return askedFor(snap, q.args[0]!, place);
+  if (q.op !== 'within') return undefined;
+  const round = query(snap, q.scope, { mode: 'full' }).map((m) => snap.node(m.ref).el);
+  return askedFor(
+    snap,
+    q.inner,
+    (place ?? snap.nodes).filter((n) => round.some((e) => e !== n.el && e.contains(n.el))),
+  );
+}
+
+/**
+ * Why a row a query asks for by its words can be told neither there nor gone: the page marks nothing as a row,
+ * and a line of it says the words. Undefined for every other query, and where a row is marked.
+ */
+export function unmarkedRow(
+  snap: Snapshot,
+  q: Query,
+  mode: QueryMode = 'human',
+): { said: string; possibleCause: string; candidates: string[] } | undefined {
+  const { d, place } = askedFor(snap, q) ?? {};
+  if (!d || !isRowByWords(d)) return undefined;
+  const human = mode === 'human';
+  const pool = place ? place.filter((n) => !human || n.level !== 'hidden') : [...snap.inView(mode)];
+  if (anyRow(snap, d, pool, human)) return undefined;
+  const lines = linesFor(snap, d, pool, human, { place, said: false });
+  if (!lines.length) return undefined;
+  return {
+    said: `whether ${thingLabel(d)} is there cannot be told`,
+    possibleCause: `this may be because the page draws its rows with no markup that says so: a line of it says ${JSON.stringify(d.text)}, and that is a Row only in front of what is in it (no "Delete" Button in the Row containing ${JSON.stringify(d.text)})`,
+    candidates: lines.slice(0, 8).map((l) => lineSaid(snap, l)),
+  };
 }
 
 /**

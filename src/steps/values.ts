@@ -7,12 +7,12 @@ import type { Description } from '../element-types/index.ts';
 import { NamedElement, thingKept } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { forUse, isKey, onlyReference, runQuery } from '../template/index.ts';
+import { forUse, isKey, onlyReference, references, runQuery } from '../template/index.ts';
 import { defineDoer, type DoKit } from './doers.ts';
 import type { StepAction } from './grammar.ts';
 import { foundBy, wordsFound } from './nameas.ts';
 import { underName } from './named.ts';
-import { nameFilled } from './slots.ts';
+import { nameAsked, nameFilled } from './slots.ts';
 import { isMany, notSeveral } from './tally.ts';
 import { track } from './tracked.ts';
 
@@ -49,9 +49,10 @@ async function valueRead(a: StepAction, k: DoKit): Promise<unknown> {
   return a.target ? thingOf(a, k) : k.value(a.value ?? '', a.whole);
 }
 
-/** Keep a value by the phrase's saving rules. */
+/** Keep a value by the phrase's saving rules. A name that is over is none to keep: it gives nothing now, nor later. */
 for (const w of ['save', 'insert', 'replace'])
   defineDoer(w, async (a, k) => {
+    for (const r of references(a.value)) nameAsked(r.raw, true);
     const v = await valueRead(a, k);
     // A key is kept as the name it is; what the phrase gives stays a key, which `it` passes over.
     k.keep(nameFilled(a, k), isKey(v) ? v.name : v, a.value === undefined ? undefined : k.came?.(a.value));

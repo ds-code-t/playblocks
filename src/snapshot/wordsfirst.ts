@@ -54,8 +54,8 @@ interface WordsQuery {
   wordless?: boolean;
   /** Named only through a column header (Column). */
   columnOnly?: boolean;
-  /** A row label's words, where rows have no row markup: keep what lies in its horizontal band. */
-  row?: [string, string];
+  /** Looked for in a line of a grid with no markup: words over it may be its column's title, whatever draws them. */
+  inLine?: boolean;
   /** Human mode: words must be drawn, unless the type allows hidden names. */
   human: boolean;
   hiddenNames?: boolean;
@@ -852,7 +852,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
           continue;
         }
       }
-      if (has('column band') && (q.columnOnly || !!q.row || isHeaderish(h))) {
+      if (has('column band') && (q.columnOnly || q.inLine || isHeaderish(h))) {
         const cells = underHeader(
           h.closest('th, [role=columnheader], td, [role=cell], [role=gridcell]') ?? h,
         );
@@ -970,13 +970,6 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
         if (drawn.means.length === 1) push(el, `look: ${drawn.how}`);
         else either.push({ el, means: drawn.means });
       }
-  }
-  if (q.row) {
-    const band = rowBand(env, q.row);
-    found = found.filter(band.holds);
-    route.push(
-      band.label ? `row band of "${norm(band.label.textContent)}": ${found.length} left` : 'no row label',
-    );
   }
   if (routeMore) route.push(`and ${routeMore} more by the same routes`);
   if (q.wordless) {
@@ -1286,48 +1279,12 @@ function typeSelector(roles: string[], css?: string): string {
   return [...parts].join(', ');
 }
 
-/**
- * Rows with no row markup (div grids): the row is the horizontal band of its label's words. Nothing is in
- * one whose words no person sees.
- */
-export function rowBand(
-  env: WordsEnv,
-  words: [source: string, flags: string],
-): { label?: Element; holds: (e: Element) => boolean } {
-  const re = new RegExp(...words);
-  for (const r of env.roots) {
-    const doc = (r as Document).body ? (r as Document) : (r as ShadowRoot).ownerDocument;
-    const w = doc.createTreeWalker((r as Document).body ?? r, 4);
-    for (let n = w.nextNode(); n; n = w.nextNode()) {
-      const label = (n as Text).parentElement;
-      if (!label || !re.test(norm((n as Text).data)) || !env.shown(label)) continue;
-      const at = env.box(label);
-      if (!at) return { label, holds: () => false };
-      const middle = (b: { top: number; height: number }) => b.top + b.height / 2;
-      return {
-        label,
-        holds(e) {
-          const b = env.box(e);
-          return !!b && Math.abs(middle(b) - middle(at)) < at.height / 2 + 2;
-        },
-      };
-    }
-  }
-  return { holds: () => false };
-}
-
-/** The words a row told by its band is known by, as a pattern. */
-export const rowWords = (row: Description): [source: string, flags: string] => {
-  const re = namePatternOf(row, row.text!);
-  return [re.source, re.flags];
-};
-
 interface WordsOptions {
   human: boolean;
   /** Attribute-name cleaning lists (settings names.prefixes and names.noise). */
   clean?: { prefixes: string[]; noise: string[]; pattern?: string };
-  /** A row named where rows have no markup ("in the "Di" Row" on a div grid): its band. */
-  row?: Description;
+  /** Looked for in a line of a grid with no markup. */
+  inLine?: boolean;
   /** Whether an icon with no name is known by its drawing (on by default). */
   pictures?: boolean;
   /** More attributes holding names. */
@@ -1354,7 +1311,7 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
     ...(css ? { css } : {}),
     ...(cat.wordless ? { wordless: true } : {}),
     ...(cat.columnOnly ? { columnOnly: true } : {}),
-    ...(o.row?.text !== undefined ? { row: rowWords(o.row) } : {}),
+    ...(o.inLine ? { inLine: true } : {}),
     human: o.human,
     ...(cat.hiddenNames ? { hiddenNames: true } : {}),
     ...(look && cat.look

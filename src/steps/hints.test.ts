@@ -124,6 +124,14 @@ test('unknown-key: a key nothing saves or checks gets a hint; saved, checked or 
   );
   // A list that saves nothing may read what its caller saved: no hint.
   assert.deepEqual(ids(['enter "{{name}}" into the "Name" Textbox']), []);
+  // A name that `insert` or `set` makes is there from that line on.
+  assert.deepEqual(ids(['save "x" as "y"', 'insert "a" into {{basket}}', 'ensure {{basket}} is "a"']), []);
+  assert.deepEqual(ids(['save "x" as "y"', 'set {{fresh}} to "1"', 'ensure {{fresh}} is "1"']), []);
+  // However a name is written, and in an expression.
+  for (const ref of ['`nmae`', 'nmäe', '2nmae', '$count(nmae)', '(nmae[id=1].x)', 'test: nmae'])
+    assert.equal(ids(['save "Ada" as "name"', `log "{{${ref}}}"`]).length, 1, ref);
+  for (const ref of ['`name`', '$count(name)', '(name & "x")', '$current', '$USER.name', 'env:HOME', '42'])
+    assert.deepEqual(ids(['save "Ada" as "name"', `log {{${ref}}}`]), [], ref);
 });
 
 test("unknown-key: a name another line gave with `as` is that line's, and the steps' nested under it", () => {

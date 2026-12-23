@@ -414,10 +414,10 @@ defineHint({
     // Read once: a hint is asked of every step, and looks through all of them.
     const keyed = new Set(wordsTagged(s.engine.defs, 'keyed'));
     for (const [k, st] of steps.entries()) {
-      const { saves, own } = namesGiven(st.actions);
+      const { saves, own, made } = namesGiven(st.actions);
       // Where nobody says how many steps are nested under it, any after its colon may be.
       const nested = st.nested ?? (st.sentence.trim().endsWith(':') ? steps.length : 0);
-      if (k < i) for (const n of saves) saved.add(n);
+      for (const n of k < i ? saves : k === i ? made : []) saved.add(n);
       if (k <= i) for (const n of own) (i <= k + nested ? saved : over).add(n);
       for (const a of st.actions) {
         // What a flow saves without a key is read as any other value: only its own name is known to be none.

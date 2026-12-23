@@ -45,6 +45,7 @@ import { parseQuery } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
   isOfType,
+  isRowByWords,
   nearestFirst,
   placedBy,
   showsNow,
@@ -59,13 +60,13 @@ import {
   hasReference,
   isReference,
   lazyValue,
-  onlyReference,
+  references,
   resolve,
   truthy,
 } from '../template/index.ts';
 import { profilesInForce } from './core.ts';
 import { describeThing } from './bind.ts';
-import { missing, noPast } from './checks.ts';
+import { missing, noPast, refuseCut } from './checks.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { isCheck, said, type StepAction, targetLabel, word } from './grammar.ts';
@@ -151,6 +152,15 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     const seen = seenOf(n.snap, n.node);
     return seen.held ?? (n.node.el.matches('input, textarea') ? (seen.value ?? '') : undefined);
   };
+  /** The rows a page marks of those words: none, too, where it marks nothing as one. */
+  const rowsThere = (row: Description): Promise<number> =>
+    deps.find({ ...row, every: true }).then(
+      (all) => all.length,
+      (e) => {
+        if (e.code !== 'E_AMBIGUOUS') throw e;
+        return 0;
+      },
+    );
   let gone = 0;
   return {
     nests: (type) => nests(getCategory(type ?? '')),
@@ -284,8 +294,12 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
             f.object.kind === 'thing' &&
             !f.object.vtype,
         );
-      if (!holds && th.type !== 'Item') return undefined;
+      const placed = th.filters.some((f) => f.kind === 'couple' && f.word === 'in');
+      if (!holds && !placed && th.type !== 'Item') return undefined;
       const d = describeThing({ ...th, vtype: undefined, quant: undefined, count: undefined });
+      // In a row the page marks with nothing: that is a line of it, which is found with what is in it alone.
+      const row = d?.context.find((c) => c.rel === 'in' && isRowByWords(c.target))?.target;
+      if (row && !(await rowsThere(row))) return deps.find({ ...d!, every: true });
       return d && (holds || d.item) ? deps.find({ ...d, every: true }) : undefined;
     },
     async it() {
@@ -412,12 +426,33 @@ const asksPresence = (claim: Claim): boolean =>
       (claim.kind === 'exists' && !claim.not) ||
       (claim.kind === 'state' && (claim.state === 'true' || claim.state === 'false'));
 
-/** The names a check is of, each asked as `nameAsked` says. */
+/** Whether a check holds where nothing is so: of `no` thing, or of what is `not` so. */
+const saysNot = (...read: unknown[]): boolean =>
+  /"(?:quant|word)":"no(?:ne)?"|"not":true/.test(JSON.stringify(read));
+
+/** The texts a check is held against, as its line writes them; the place a thing in it is in (`elsewhere`) has its own. */
+const textsOf = (read: unknown): string[] =>
+  Array.isArray(read)
+    ? read.flatMap(textsOf)
+    : !read || typeof read !== 'object'
+      ? []
+      : (read as Value).kind === 'value'
+        ? (read as Value).quote === 'double'
+          ? [(read as Value).text]
+          : []
+        : Object.entries(read).flatMap(([key, x]) => (key === 'elsewhere' ? [] : textsOf(x)));
+
+/** The names a check is of, or that what it is of is looked for in (`no Data Row in {{orders}}`), each asked as `nameAsked` says. */
 function namesAsked(a: StepAction, about: Operand, claim: Claim): void {
   if (about.kind === 'list') for (const x of about.items) namesAsked(a, x, claim);
+  if (about.kind === 'thing')
+    for (const f of about.filters)
+      if (f.kind === 'couple' && (f.word === 'in' || f.word === 'of') && f.object.kind === 'value')
+        namesAsked(a, f.object, { kind: 'exists', not: true });
   if (about.kind !== 'value' || about.filled) return;
-  const ref = about.quote === 'template' ? about.text : about.quote === 'double' && onlyReference(about.text);
-  if (typeof ref === 'string') nameAsked(ref, a.asked, asksPresence(claim));
+  const free = asksPresence(claim);
+  if (about.quote === 'template') nameAsked(about.text, a.asked, free);
+  else if (about.quote === 'double') for (const r of references(about.text)) nameAsked(r.raw, a.asked, free);
 }
 
 /**
@@ -432,6 +467,7 @@ async function lexCheck(
   const { ev } = p;
   const { subject, claim, stood } = a.lex!.check!;
   namesAsked(a, subject, claim);
+  for (const text of textsOf(claim)) for (const r of references(text)) nameAsked(r.raw, a.asked);
   // What a page shows may not be a value of the type yet (a total still loading), or may hold two of
   // what the claim is about while it changes: it is looked at again until the time is up.
   const live = isLive(subject, claim);
@@ -449,6 +485,8 @@ async function lexCheck(
   // The last look read it, or its failure was thrown.
   r = r!;
   recordEvent({ type: 'condition', text: said(a), holds: r.pass });
+  if (live && (!r.pass || saysNot(subject, claim)))
+    await refuseCut(textsOf([subject, claim]), said(a), p.kit.surface);
   if (r.pass)
     return {
       found: r.held.flatMap((x) =>
@@ -650,9 +688,11 @@ export const askingOn = (a: StepAction, gave: Gave | undefined, place: () => Lex
   read: (slot) => slotRead(a, slot, place()),
 });
 
-/** Whether a value a condition asks about is true, with what `it` is there read for it. */
-export const truthHere = async (a: StepAction, asking: Asking): Promise<boolean> =>
-  asksValues(a) ? withValues(a, { ...asking, check: true }, async () => truthOf(a)) : truthOf(a);
+/** Whether a value a condition asks about is true, with what `it` is there read for it. It may be about any name, but for one that is over. */
+export const truthHere = async (a: StepAction, asking: Asking): Promise<boolean> => {
+  for (const r of references(a.value)) nameAsked(r.raw, true);
+  return asksValues(a) ? withValues(a, { ...asking, check: true }, async () => truthOf(a)) : truthOf(a);
+};
 
 /**
  * What the evaluator reads, with `it` as the value the phrase before gave where it gave one: it stands in

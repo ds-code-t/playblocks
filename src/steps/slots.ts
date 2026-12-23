@@ -5,6 +5,8 @@ import {
   AsyncDefinitionNeeded,
   changeValue,
   data,
+  onForget,
+  pathName,
   rootOf,
   runWithNoKey,
   savePlain,
@@ -25,10 +27,10 @@ import {
   hasValue,
   isReference,
   lazyValue,
+  namesOf,
   onlyReference,
   reference,
   reservedWhy,
-  referenceRoots,
   resolve,
   rootNames,
   runQuery,
@@ -68,24 +70,21 @@ function filledText(src: string, typed = false): string | undefined {
 
 /** The names given with `as` in each test: a line's and a loop's own, which are over when it is. */
 const given = new WeakMap<Scope, Set<string>>();
+/** The names each test let go of (`forget`): something was saved under them. */
+const forgotten = new WeakMap<Scope, Set<string>>();
 const testAround = (): Scope => data.scope.find('test') ?? rootOf(data.scope);
-/** A line or a loop gives a name to what it found (`as "row"`). */
-export function noteGiven(name: string): void {
+const note = (of: typeof given, name: string): void => {
   const here = testAround();
-  const names = given.get(here) ?? new Set<string>();
-  given.set(here, names.add(name.trim()));
-}
-
-/** The names a reference may begin with: the first word of it, and all of it up to its first dot or bracket. */
-const beginnings = (ref: string): string[] =>
-  [...new Set([ref.trim().split(/[.[]/)[0]!.trim(), ...referenceRoots(`{{${ref}}}`).slice(0, 1)])].filter(
-    Boolean,
-  );
+  of.set(here, (of.get(here) ?? new Set<string>()).add(name.trim()));
+};
+/** A line or a loop gives a name to what it found (`as "row"`). */
+export const noteGiven = (name: string): void => note(given, name);
+onForget((_map, name) => note(forgotten, name));
 
 /** Whether anything has a name; what a given line's name says is worked out by the step that uses it, and may be a thing. */
 function hasName(name: string): boolean {
   try {
-    return data.has(name);
+    return data.has(pathName(name));
   } catch {
     return true;
   }
@@ -94,24 +93,24 @@ function hasName(name: string): boolean {
 /** Why a reference finds nothing, where it reads a name that was the name of a line, or of a loop, which is over. */
 function nameOver(ref: string): string | undefined {
   const names = given.get(testAround());
-  const name = beginnings(ref).find((n) => names?.has(n) && !hasName(n));
+  const name = names && namesOf(ref).find((n) => names.has(n) && !hasName(n));
   return name === undefined
     ? undefined
     : `this may be because "${name}" was given with \`as\`, and such a name is known to its own line or loop and the steps nested under it alone: a line of its own keeps it for the steps after (save … as "${name}")`;
 }
 
 /**
- * Whether anything has the name a reference begins with: something was saved under it, or a data file holds
- * it. One that says where it looks (`{{run: token}}`) asks that place, and one that begins with no name
- * asks for none.
+ * Whether anything has a name a reference starts from: something was saved under it, and may have been let go
+ * since, or a data file holds it. One that says where it looks (`{{run: token}}`) asks that place, and one
+ * that starts from no name asks for none (`$current` is a loop's own word).
  */
 function nameKnown(ref: string): boolean {
-  const { layers, source } = reference.readHead(ref);
-  const names = beginnings(ref);
+  const names = namesOf(ref).filter((n) => !n.startsWith('$'));
+  const gone = forgotten.get(testAround());
   return (
-    !!(layers ?? source) ||
-    !referenceRoots(`{{${ref}}}`).length ||
-    names.some((n) => n === 'it' || hasName(n))
+    !!reference.readHead(ref).layers ||
+    !names.length ||
+    names.some((n) => n === 'it' || gone?.has(n) || hasName(n))
   );
 }
 

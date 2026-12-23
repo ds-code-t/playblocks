@@ -46,7 +46,7 @@ export function keptTogether(
   scope: Scope = currentScope(),
   layers?: readonly string[],
 ): { values: unknown[]; from: number } | undefined {
-  const found = lookUp(name.trim(), scope, { layers });
+  const found = lookUp(String(parsePath(name)[0]), scope, { layers });
   if (Array.isArray(found?.value)) return { values: found.value, from: 0 };
   const from = found?.together;
   return from === undefined ? undefined : { values: found!.entries!.slice(from), from };

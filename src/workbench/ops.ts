@@ -225,7 +225,13 @@ function writeEditedSteps(model: SpecModel): void {
     delete b.invalid;
   });
 }
-import { definitionSource, type FlowsDeclared, flowsDeclared, projectDefinitions } from './source.ts';
+import {
+  definitionSource,
+  type FlowsDeclared,
+  flowsDeclared,
+  projectDefinitions,
+  sourceFiles,
+} from './source.ts';
 import { openWindow } from './window.ts';
 import {
   cardInWindow,
@@ -786,7 +792,12 @@ const checkOp = defineOp({
     const flows = flowsDeclared(ctx.cwd);
     const read = (f: string) => readFileSync(safePath(ctx.cwd, f), 'utf8');
     let all: ReturnType<typeof namesKept> | undefined;
-    const kept = () => (all ??= namesKept(specFiles(ctx.cwd).map(read), ctx.cwd));
+    // Any script may give a name: a fixture, a helper, a custom step, a profile's body.
+    const kept = () =>
+      (all ??= namesKept(
+        sourceFiles(ctx.cwd).map((f) => readFileSync(f, 'utf8')),
+        ctx.cwd,
+      ));
     return [
       // One file is asked for: what keeps its steps from reading is said once, for its file or this one.
       ...(i.file && told ? [{ line: 0, ...byFile(told, i.file) }] : []),

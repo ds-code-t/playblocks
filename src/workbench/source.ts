@@ -237,7 +237,8 @@ export function definitionsIn(src: string, file: string): Definition[] {
   return out;
 }
 
-function sourceFiles(cwd: string): string[] {
+/** Every script of the project, wherever it is. */
+export function sourceFiles(cwd: string): string[] {
   const out: string[] = [];
   const walk = (dir: string, depth: number) => {
     if (depth > 6) return;

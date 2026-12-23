@@ -2,7 +2,7 @@
 // and in a refusal, and the words of a message, a dialog and a field are told whole and to the right one.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { outlineLines, queryOne, Snapshot } from './index.ts';
+import { cutName, outlineLines, queryOne, Snapshot, thingQuery } from './index.ts';
 import '../steps/index.ts';
 
 const page = (html: string) =>
@@ -91,4 +91,25 @@ test('a name too long for its line ends with …, and a refusal by it gives the 
     );
   assert.equal(queryOne(s, `the "${long}" Link`).ref, 'n1');
   assert.equal(queryOne(s, 'the "Trains…" Link').ref, 'n2');
+});
+
+test('a name the page cuts itself is whole, and one nobody reads is told as that', () => {
+  const words =
+    'Trains in the north stand still for a third day as the snow keeps falling, and roads are closed';
+  const cut = `${words.slice(0, 78)}…`;
+  const asks = (html: string) =>
+    cutName(
+      page(html),
+      thingQuery({ category: 'Text', text: cut, exact: true, states: [], context: [] }),
+      true,
+    );
+  const whole = `<h2 data-pb-id="n1" data-pb-box="0,0,600,20">${words}</h2>`;
+  assert.match(asks(whole) ?? '', /^the name is cut short: the page has "Trains/);
+  assert.equal(asks(`${whole}<p data-pb-id="n2" data-pb-box="0,30,600,20">${cut}</p>`), undefined);
+  assert.match(
+    asks(
+      `<a data-pb-id="n1" href="#" aria-label="${words}" data-pb-shown="" data-pb-box="0,0,20,20"><svg></svg></a>`,
+    ) ?? '',
+    /^the name is cut short, and the whole of it is read by nobody: .*aria-label/,
+  );
 });

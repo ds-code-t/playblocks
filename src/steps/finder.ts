@@ -24,6 +24,7 @@ import {
   type SourceRecord,
   isOfType,
   thingQuery,
+  unmarkedRow,
 } from '../snapshot/index.ts';
 import { formatQuery, type Node, parseQuery } from '../select/index.ts';
 import { forUse, hasReference, onlyReference, resolve } from '../template/index.ts';
@@ -765,6 +766,9 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
         // Of a name an outline cut, nothing is there or not there: the page has the whole one.
         const cut = cutName(snap, q, true);
         if (cut) throw new PbError('E_INPUT', `${saidOf(q)} says a name cut short`, { possibleCause: cut });
+        // Nor of a row on a page that draws its rows with no markup for one.
+        const { said, ...why } = unmarkedRow(snap, placed, m) ?? {};
+        if (said) throw new PbError('E_AMBIGUOUS', said, why);
       }
       wasLedTo(snap, q, nodes);
       return inReadingOrder(h, snap, nodes);
@@ -1064,7 +1068,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       const q = words(thing);
       const gone = placeGone(snap, q);
       if (gone) return `this may be because ${gone}`;
-      const cut = cutName(snap, q);
+      const cut = cutName(snap, q) ?? unmarkedRow(snap, asked(snap, q), mode)?.possibleCause;
       if (cut) return cut;
       const at = lookedIn(snap, q, mode);
       return at && (at.outside ?? `it is looked for ${at.place}, where a step looks when nothing says where`);

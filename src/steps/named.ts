@@ -148,12 +148,17 @@ function referenceOf(t?: Target): string | undefined {
 export const namedTarget = (t?: Target): NamedTarget | undefined => namedIn(referenceOf(t));
 const togetherIn = (t?: Target): NamedTarget[] | undefined => namedTogether(referenceOf(t));
 
+/** A name as a reference writes it: any word or words, in backticks where a path would be cut inside it. */
+const NAME = '(?:`[^`]+`|[^.[\\](){}`\'"]+)';
+const NAME_ALONE = new RegExp(`^${NAME}$`);
+const NAMED = new RegExp(`^(${NAME}(?:\\[-?\\d+\\])?)(?:\\.(live|query))?$`);
+
 /** The element a reference's own words name (`order`, `order.live`, `rows[1]`), when they name one. */
 export function namedIn(ref: string | undefined): NamedTarget | undefined {
   const { layers, rest } = reference.readHead(ref ?? '');
   // One of all that was saved under a name is that name's, by its place (`$all(rows)[1]`).
-  const said = rest.replace(/^\$all\(`?([\w$-]+)`?\)(?=\[)/, '$1');
-  const m = /^([A-Za-z_$][\w$-]*(?:\[-?\d+\])?)(?:\.(live|query))?$/.exec(said);
+  const said = rest.replace(/^\$all\((`[^`]+`|[^()`]+)\)(?=\[)/, '$1');
+  const m = NAMED.exec(said);
   if (!m) return undefined;
   const via = (m[2] as 'live' | 'query' | undefined) ?? 'live';
   const named: NamedTarget = { $named: m[1]!, via, ...(layers ? { layers } : {}) };
@@ -163,7 +168,7 @@ export function namedIn(ref: string | undefined): NamedTarget | undefined {
 /** What the name a reference is keeps together (`save every Row as "rows"`, a list); undefined for any other reference. */
 export function underName(ref: string | undefined): ReturnType<typeof keptTogether> {
   const { layers, rest } = reference.readHead(ref ?? '');
-  return /^[\w$ -]+$/.test(rest) ? keptTogether(rest, undefined, layers) : undefined;
+  return NAME_ALONE.test(rest) ? keptTogether(rest, undefined, layers) : undefined;
 }
 
 /** Each of what a reference's name keeps together, by a reference of its own. */

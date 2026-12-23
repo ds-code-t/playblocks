@@ -71,21 +71,28 @@ export function unreadReferences(text: string): { raw: string; why: string }[] {
   });
 }
 
+/**
+ * The names a reference's inside starts from, as it is read: `order` of `order.id`, `my-rows` of `` `my-rows` ``,
+ * both of `(a + b)`; none of a value written in it, of one asked of a source, or of one that cannot be read.
+ */
+export function namesOf(ref: string): string[] {
+  const h = readHead(ref);
+  if (h.source || h.bad) return [];
+  try {
+    return rootNames(toQuery(h.rest)).map((r) => r.name);
+  } catch {
+    return [];
+  }
+}
+
 /** The top-level keys a line's {{ }} references read. */
 function refHeads(line: string): string[] {
   const out: string[] = [];
   try {
     for (const p of scan(line)) {
       if (p.kind !== 'ref' || p.raw.includes('{{')) continue;
-      const raw = p.raw.trim();
-      try {
-        const h = readHead(raw);
-        if (h.layers) out.push(...rootNames(toQuery(h.rest)).map((r) => r.name));
-        else if (h.source === 'file') out.push(h.rest.split('.')[0]);
-        else if (!h.source && !h.bad) out.push(...rootNames(toQuery(raw)).map((r) => r.name));
-      } catch {
-        // a bad reference is reported by check, not here
-      }
+      const h = readHead(p.raw);
+      out.push(...(h.source === 'file' ? [h.rest.split('.')[0]!] : namesOf(p.raw)));
     }
   } catch {
     // an unclosed {{ in plain code

@@ -22,7 +22,9 @@ export async function refuseUnsaved(a: StepAction): Promise<void> {
   if (ref === undefined || !(await lookFor(ref, false)).missing) return;
   const said = `{{${ref.trim()}}}`;
   throw new PbError('E_TEMPLATE', `${said} found nothing, so it names no thing to wait for`, {
-    possibleCause: `this may be because the wait is for the value itself: in quotes, the step waits until it is there (wait for "${said}")`,
+    possibleCause:
+      whyNothing(ref) ??
+      `this may be because the wait is for the value itself: in quotes, the step waits until it is there (wait for "${said}")`,
   });
 }
 
