@@ -1,3 +1,0 @@
-chat: build-6b9-1223
-since: 2026-12-23T08:19:14Z
-touches: docs/review/2026-12-22-5bu-second-pass.md findings 1 to 6: src/steps: lexrun.ts (lexRead's end alone), outcome.ts (guarded, softFail: who hears a soft failure), run.ts (softBefore of lineStep and runPhraseCounted), background.ts, named.ts (savedOver), ondriver.ts (given, keep, forget: names over what is saved); src/data: context.ts (step: soft failures heard), place.ts (holding, changeValue, forgetValue), keyed.ts (link); src/snapshot/faces.ts (onCell alone); small points in triggers.ts (it of a whenever line), reuse guard; background.test.ts, ondriver.test.ts, place.test.ts, faces.test.ts, itvalue.e2e.ts, ordinarypages.e2e.ts; docs/plan.md, docs/open-items.md (6b-9's lines)
