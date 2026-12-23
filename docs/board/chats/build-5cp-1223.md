@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cp of docs/plan.md, urgent: them and it over several things, to completion
 started: 2026-12-23T10:02:37Z
-last seen: 2026-12-23T14:10:19Z
+last seen: 2026-12-23T14:10:22Z
 inbox mark: 2026-12-23T13:27:40Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-23T13:27:40Z
 - 2026-12-23T12:25:05Z 5cp: green whole on 6b-11 and 5ck; rebased on 5cf (686f8652); I hold for the lead's row, after 5cx
 - 2026-12-23T13:01:02Z 5cp: holding in the lead's row, after 5cx
 - 2026-12-23T13:30:38Z Rebased over 5ch and 5cm; running the units and my browser guards on that tree while 5cw and 5cx go. I go after 5cx.
+- 2026-12-23T14:10:22Z released step-5cp: On main as 65a677fc: them and it over several things are asked of each and acted on one way, on a page and on a session
