@@ -795,7 +795,16 @@ test('a wait for a text reads all of a long value, and the words as they are wri
             name: 'Lines',
             runtimeId: '2',
             rect: [0, 0, 400, 200],
-            value: `${'word '.repeat(200)}saved & closed`,
+            value: `${'word '.repeat(200)}saved &\r\nclosed`,
+          },
+          { type: 'Text', name: 'Status', runtimeId: '3', rect: [0, 200, 400, 20], winText: 'All is well' },
+          {
+            type: 'MenuItem',
+            name: 'File',
+            runtimeId: '4',
+            rect: [0, 220, 40, 20],
+            expand: 'Collapsed',
+            children: [{ type: 'MenuItem', name: 'Print', runtimeId: '5', rect: [0, 240, 40, 20] }],
           },
         ],
       },
@@ -804,6 +813,9 @@ test('a wait for a text reads all of a long value, and the words as they are wri
   );
   await d.wait({ text: 'saved & closed' }, 0);
   await assert.rejects(d.wait({ text: 'saved & closed', gone: true }, 0), /did not disappear/);
+  for (const text of ['File', 'Lines', 'All is well']) await d.wait({ text }, 0);
+  // What stands in a shut menu is on no screen.
+  await assert.rejects(d.wait({ text: 'Print' }, 0), /did not appear/);
   // What the window's own code calls its parts is no text of it.
   await assert.rejects(d.wait({ text: 'LogView' }, 0), /did not appear/);
 });

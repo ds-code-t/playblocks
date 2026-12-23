@@ -149,6 +149,7 @@ export function mergeRecords(
         if (f === 'value') {
           el.setAttribute(ATTR.value, String(res.value));
           el.removeAttribute(ATTR.valueLength);
+          el.removeAttribute(ATTR.valueHash);
         }
       }
     }

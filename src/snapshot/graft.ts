@@ -80,11 +80,11 @@ export function graftPage(
     host.replaceWith(root);
   } else host.appendChild(root);
   const [ours, its] = [heldRead(desktop), heldRead(page)];
-  const both = (part: 'values' | 'drawn') =>
+  const both = <T>(part: (read: HeldRead) => Map<string, T> | undefined) =>
     new Map([
       // The host's own value was the tree's word for the page.
-      ...[...(ours?.[part] ?? [])].filter(([ref]) => ref !== at.host),
-      ...[...(its?.[part] ?? [])].map(([ref, text]): [string, string] => [`${prefix}${ref}`, text]),
+      ...[...((ours && part(ours)) ?? [])].filter(([ref]) => ref !== at.host),
+      ...[...((its && part(its)) ?? [])].map(([ref, x]): [string, T] => [`${prefix}${ref}`, x]),
     ]);
   const own = (refs: ReadonlySet<string>) =>
     new Set([...refs].filter((ref) => ref.startsWith(prefix)).map((ref) => ref.slice(prefix.length)));
@@ -117,8 +117,9 @@ export function graftPage(
   return holdRead(
     grafted,
     (ours || its) && {
-      values: both('values'),
-      drawn: both('drawn'),
+      values: both((read) => read.values),
+      drawn: both((read) => read.drawn),
+      attributes: both((read) => read.attributes),
       ...(ours?.less || its?.less ? { less } : {}),
     },
   );

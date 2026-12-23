@@ -2,7 +2,7 @@
 import { chosenByTick, rolesOfTypes } from '../element-types/index.ts';
 import { editDistance, keptShort } from '../registry/index.ts';
 import { IdBook } from './ids.ts';
-import { ATTR } from './model.ts';
+import { ATTR, type SNode } from './model.ts';
 import { wordsUnseen } from './stylewords.ts';
 import { type Written, writtenOf } from './written.ts';
 
@@ -304,8 +304,16 @@ export function nameOf(el: Element, role: string, known: Known): string {
     const lg = el.querySelector('legend');
     if (lg) return contentText(lg, known);
   }
-  if (NAME_FROM_CONTENT.has(role)) return keptShort(contentText(el, known), 200);
+  if (NAME_FROM_CONTENT.has(role)) return nameShort(contentText(el, known));
   return norm(el.getAttribute('title'));
+}
+
+/** What an element is named by of the words in it: how they begin. */
+export const nameShort = (words: string): string => keptShort(words, 200);
+/** Its name in full, where that is how the words in it begin. */
+export function wholeName(n: Pick<SNode, 'el' | 'name'>, known?: Known): string {
+  const words = contentText(n.el, known);
+  return words.length > n.name.length && nameShort(words) === n.name ? words : n.name;
 }
 
 export function controlValue(el: Element): string | undefined {

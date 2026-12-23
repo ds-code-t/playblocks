@@ -13,6 +13,7 @@
 // nothing from a page itself.
 import {
   type Change,
+  changedPast,
   changesBetween,
   isControl,
   lineOf,
@@ -186,10 +187,14 @@ function changeLines(f: GlanceFacts, all: Change[], told: Set<SNode>): Told[] {
     }
     const was = saidOfNode(before, c.was);
     // Only what it says: where it is, and how to reach it, is on its own line.
-    if (c.kind === 'changed' && was === saidOfNode(now, c.n)) continue;
+    const past = was === saidOfNode(now, c.n) ? changedPast(c.was, c.n) : undefined;
+    if (c.kind === 'changed' && was === saidOfNode(now, c.n) && !past) continue;
     const says = lineOf(now, c.n, bare);
     lines.push({
-      line: c.kind === 'moved' ? `> moved ${says} ${since}` : `~ changed ${says} ${since} (was: ${was})`,
+      line:
+        c.kind === 'moved'
+          ? `> moved ${says} ${since}`
+          : `~ changed ${says} ${since} (${past ?? `was: ${was}`})`,
       n: c.n,
     });
   }

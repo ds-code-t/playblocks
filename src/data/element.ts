@@ -10,11 +10,14 @@
 // loop's set). If one cannot be found it falls back to the other with a warning (configurable), never
 // silently.
 import { KeptThing } from '../lexicon/index.ts';
+import { PbError } from '../registry/index.ts';
 
 /** What an element held when it was kept. */
 export interface ElementHeld {
   /** Its value, as the reader of an element gives it (what is in the field, else the text on it); undefined when it has none. */
   value: unknown;
+  /** Why nobody can tell its value, where it may have one: whoever asks for it is told so. */
+  untold?: string;
   /** Which of the ways to tell a value it was read by, for the log to say. */
   by?: string;
   /** Its parts by name (its text, and each member of its type), each read when it is asked for. */
@@ -39,6 +42,11 @@ interface ElementKept extends ElementHeld {
 
 const kept = new WeakMap<NamedElement, ElementKept>();
 
+function valueIn({ value, untold }: ElementKept): unknown {
+  if (untold) throw new PbError('E_UNSUPPORTED', untold);
+  return value;
+}
+
 /** A named or saved element: its type, the words it was found by as its original, and its parts by name. */
 export class NamedElement extends KeptThing {
   declare readonly type: string;
@@ -53,7 +61,7 @@ export class NamedElement extends KeptThing {
       type: () => o.type,
       original: () => o.description,
       description: () => o.description,
-      value: () => o.value,
+      value: () => valueIn(o),
       // As a value it is what it held; a step that acts on one finds it (`live`, `query`).
       live: () => this,
       query: () => this,
@@ -62,7 +70,10 @@ export class NamedElement extends KeptThing {
       Object.defineProperty(this, name, { get, enumerable: name === 'original', configurable: true });
   }
   protected holds(): unknown {
-    return kept.get(this)!.value;
+    return valueIn(kept.get(this)!);
+  }
+  protected untold(): string | undefined {
+    return kept.get(this)!.untold;
   }
 }
 

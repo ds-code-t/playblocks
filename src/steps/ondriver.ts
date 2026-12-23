@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { type Driver, resolveKeys } from '../driver/index.ts';
 import type { BrowserDriver } from '../driver-browser/index.ts';
-import { later, mayRun, PbError } from '../registry/index.ts';
+import { later, mayRun, PbError, valueReplied } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { type Operand, textOf } from '../lexicon/index.ts';
 import { currentSettings, reachOf, runReachOf, setSettings, type SettingsPatch } from '../settings/index.ts';
@@ -465,10 +465,9 @@ function onDriver(
       return last;
     },
   };
-  /** The reply shows what was kept; a secret as it is masked everywhere. */
+  /** The reply says what was kept, how a long value begins and how long it is; a secret as it is masked everywhere. */
   const noteSaved = (name: string, v: unknown) => {
-    const shown = maskValue(v);
-    saved[name] = typeof shown === 'string' ? shown : (JSON.stringify(shown) ?? '');
+    saved[name] = valueReplied(maskValue(v));
   };
   /** The element or elements `it` is here, as something given: each kept as it is when it is asked for. */
   const itsThing = (words?: Gave['words']): Gave | undefined => {
@@ -677,11 +676,9 @@ function onDriver(
       );
     }
     // What a line of the log says is told with it, and what the line gives back.
-    if (a.level !== undefined) done.push(`log: ${maskText(logged)}`);
-    else if (a.word === 'return')
-      done.push(`return: ${maskText(it === undefined ? 'nothing' : textOf(maskValue(it)))}`);
-    else if (a.word === 'get' && replied === undefined)
-      done.push(`get: ${maskText(it === undefined ? 'nothing' : textOf(maskValue(it)))}`);
+    if (a.level !== undefined) done.push(`log: ${valueReplied(maskText(logged))}`);
+    else if (a.word === 'return' || (a.word === 'get' && replied === undefined))
+      done.push(`${a.word}: ${it === undefined ? 'nothing' : valueReplied(maskText(textOf(maskValue(it))))}`);
     else done.push(a.define ? 'given' : replied === undefined ? a.word : `${a.word}: ${replied}`);
     replied = undefined;
     opts.ran?.({ nth: nthOf(a) });

@@ -161,6 +161,27 @@ test('a new row is one line, and a text that only moved has none', () => {
   assert.deepEqual(lines, ['page: Checkout', '+ new n40 row "1042 Bo On hold" since last step']);
 });
 
+test('a long text and a long value that change past what a line shows are told', () => {
+  const words = 'one more line of the log, '.repeat(8);
+  const at = (text: string, value: string) =>
+    page(
+      `<p #n8 @10,140,300,20>${words}${text}</p><textarea #n9 aria-label="Log" @10,200,300,60 data-pb-value="${words}${value}"></textarea>`,
+    );
+  const lines = told({ before: at('3 left', 'one'), now: at('2 left', 'two') });
+  assert.match(
+    lines[1]!,
+    /^~ changed n8 text "one more .*…" since last step \(its text changed after its first 208 letters\)$/,
+  );
+  assert.match(
+    lines[2]!,
+    /^~ changed n9 .* \(211 letters\) since last step \(its value changed after its first 208 letters\)$/,
+  );
+  assert.equal(
+    told({ before: at('3 left', 'one'), now: at('3 left', 'one') }).filter((l) => /^~/.test(l)).length,
+    0,
+  );
+});
+
 test('while something modal lies over the page, the controls are its own; what a script alone reaches is counted', () => {
   const lines = told({
     before: page(PAY),

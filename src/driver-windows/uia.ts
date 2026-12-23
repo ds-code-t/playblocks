@@ -1,5 +1,5 @@
 // UI Automation tree shape and conversion into the canonical markup.
-import { keptShort } from '../registry/index.ts';
+import { valueMarks } from '../driver/index.ts';
 import type { HeldRead } from '../snapshot/index.ts';
 
 /** One UI Automation element as dumped by a backend. Rectangles are screen pixels [x, y, w, h]. */
@@ -317,12 +317,9 @@ export function uiaToMarkup(root: UiaNode, ids: RuntimeRefs = new RuntimeRefs())
     if (n.winState === 'Minimized') a.push('data-minimized');
     if (n.winState === 'Maximized') a.push('data-maximized');
     if (value !== undefined) {
-      const kept = n.password ? '******' : keptShort(value, 500);
-      a.push(`data-pb-value="${escA(kept)}"`);
-      if (!n.password && kept !== value) {
-        a.push(`data-pb-value-length="${value.length}"`);
-        held.values.set(ref, value);
-      }
+      const marks = valueMarks(n.password ? '******' : value);
+      if (marks.length > 1) held.values.set(ref, value);
+      for (const [mark, v] of marks) a.push(`${mark}="${escA(v)}"`);
     }
     if (n.password) a.push('data-pb-secret="1"');
     if (n.cut && !a.some((x) => x.startsWith('data-pb-cut='))) a.push(`data-pb-cut="${escA(n.cut)}"`);

@@ -15,6 +15,7 @@ import {
   graftPage,
   holdRead,
   type RevealAction,
+  showsNow,
   Snapshot,
   type SnapshotFile,
 } from '../snapshot/index.ts';
@@ -781,10 +782,14 @@ export class WindowsDriver implements Driver {
       return;
     }
     const end = Date.now() + timeoutMs;
+    const inOne = (text = '') => text.replace(/\s+/g, ' ').trim();
+    const sought = inOne(c.text);
     for (;;) {
       const snap = new Snapshot(await this.snapshot());
-      const found = snap.nodes.some((n) =>
-        [n.name, n.text, snap.heldValue(n)].some((said) => said?.includes(c.text)),
+      // Words that stand in a shut menu are on no screen.
+      const found = snap.nodes.some(
+        (n) =>
+          showsNow(n) && [n.name, n.text, snap.heldValue(n)].some((said) => inOne(said).includes(sought)),
       );
       if (found !== !!c.gone) return;
       if (Date.now() > end)

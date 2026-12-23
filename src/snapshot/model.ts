@@ -293,8 +293,11 @@ export const ATTR = {
   residual: 'data-pb-residual',
   alt: 'data-pb-alt',
   cut: 'data-pb-cut',
-  /** A value the kept frame cut (past 500 characters): its full length. */
+  /** A value the kept frame cut (past 500 characters): its full length, and what tells it from another as long. */
   valueLength: 'data-pb-value-length',
+  valueHash: 'data-pb-value-hash',
+  /** The attributes the kept frame cut, by name: it holds how each begins (`data:…` of a file written as an address). */
+  short: 'data-pb-short',
   /**
    * Every source's claim per field, when a second source spoke: JSON
    * `{ field: [{ s: source, v: value }] }`. The resolved value stays in the markup; the tree's own
@@ -328,6 +331,7 @@ const NUMBERS = [
   ATTR.opacity,
   ATTR.font,
   ATTR.valueLength,
+  ATTR.valueHash,
   ATTR.residual,
   ATTR.wrote,
   ATTR.root,

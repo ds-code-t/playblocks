@@ -42,6 +42,8 @@ interface StateRow {
   shown?: boolean;
   /** In the frame. */
   snapshot?: (n: StoredNode) => boolean;
+  /** It is told by what the element holds: where nobody says what that is, nothing tells it. */
+  holds?: true;
 }
 
 /**
@@ -155,13 +157,14 @@ export const STATE_TABLE: Record<string, StateRow> = {
   },
   'read-only': { snapshot: (n) => n.states.includes('read-only') },
   // A value is empty or blank too (`valueState` in src/lexicon/evaluate.ts tells it there).
-  empty: { of: ON_BOTH, snapshot: (n) => !filled(n) },
-  filled: { snapshot: filled },
+  empty: { of: ON_BOTH, snapshot: (n) => !filled(n), holds: true },
+  filled: { snapshot: filled, holds: true },
   // What is ticked is never blank: it holds no text.
   blank: {
     of: ON_BOTH,
     snapshot: (n) =>
       !filled(n) || (!rolesOfTypes('value:checked').has(n.role) && !(n.value ?? n.text).trim()),
+    holds: true,
   },
   invalid: {
     snapshot: (n) => n.states.includes('invalid'),

@@ -96,6 +96,7 @@ export {
   saidTo,
   toldShort,
   useTextMask,
+  valueReplied,
   valueSaid,
   valueShort,
 } from './short.ts';

@@ -91,6 +91,7 @@ export {
   outline,
   outlineLines,
   revealText,
+  changedPast,
   saidOfNode,
   type Slice,
 } from './outline.ts';
@@ -139,7 +140,7 @@ export { withPointers } from './pointers.ts';
 export { DROPPED_ATTRIBUTE, isDropped, refuseDropped } from './framecss.ts';
 export { deltaE, parseColor, snapshotBackend, xpathEngine } from './select.ts';
 export { xpath } from './xpath.ts';
-export { type Writes, wroteAs, wroteIn } from './written.ts';
+export { type Writes, writtenOf, wroteAs, wroteIn } from './written.ts';
 export { learnStructure, mergeFindings } from './structure.ts';
 export { focusOf } from './focus.ts';
 export { parseMarkup } from './snapshot.ts';

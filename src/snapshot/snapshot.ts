@@ -12,6 +12,7 @@ import { behind, showsNow } from './shown.ts';
 import { onlyStyleWords, textsOn, wordsUnseen } from './stylewords.ts';
 import { type HeldRead, heldRead } from './held.ts';
 import { keepsItsWords, nearWords } from './nearwords.ts';
+import { holdWhole } from './written.ts';
 import {
   ATTR,
   type Box,
@@ -364,6 +365,7 @@ export class Snapshot {
     const facts = file.layer?.overrides?.length && Snapshot.layer ? Snapshot.layer(file) : file.html;
     const html = /<html[\s>]/i.test(facts) ? facts : `<html><body>${facts}</body></html>`;
     this.doc = parseMarkup(html);
+    holdWhole(this.doc, heldRead(file)?.attributes);
     this.viewport = { x: 0, y: 0, w: file.viewport?.width ?? 1280, h: file.viewport?.height ?? 720 };
     this.hasGeometry = !!this.doc.querySelector(`[${ATTR.box}]`);
     this.#pageScroll = (
@@ -523,6 +525,15 @@ export class Snapshot {
     return n.secret && heldRead(this.file)?.values.get(n.ref);
   }
 
+  /**
+   * Whether what an element holds is its beginning alone here, or not here at all: a stored page cuts a long
+   * value, and an app says to nobody what stands in its password box.
+   */
+  untoldValue(n: SNode): 'cut' | 'secret' | undefined {
+    if (n.valueLength !== undefined && !heldRead(this.file)?.values.has(n.ref)) return 'cut';
+    return n.secret && n.el.hasAttribute(ATTR.path) ? 'secret' : undefined;
+  }
+
   node(ref: string): SNode {
     const n = this.byRef.get(ref);
     if (!n)
@@ -546,8 +557,6 @@ export class Snapshot {
 
   #build(): void {
     const held = heldRead(this.file);
-    /** How much of its text an element of a page that was stored keeps. */
-    const cut = held ? undefined : 200;
     let i = 0;
     // Refs written by the capture win; generated ones never collide with them.
     let given: Set<string> | undefined;
@@ -576,7 +585,7 @@ export class Snapshot {
         role,
         name: nameOf(el, role, known),
         // A read held in memory gives the text as drawn (`heldValue` gives its values in full).
-        text: (buttonWords(el) ?? textNow(el, held?.drawn.get(ref), known)).slice(0, cut),
+        text: buttonWords(el) ?? textNow(el, held?.drawn.get(ref), known),
         value: controlValue(el),
         ...(el.hasAttribute(ATTR.secret) ? { secret: true } : {}),
         states: statesOf(el, role, at, known),
@@ -625,7 +634,7 @@ export class Snapshot {
     this.#frameLevels(within);
     this.#chainReveals();
     this.#modalLevels();
-    this.#textsShown(held, cut);
+    this.#textsShown(held);
     this.#sections(within);
     this.#labels(known);
   }
@@ -634,7 +643,7 @@ export class Snapshot {
    * The text of what shows, less the parts of it that do not: a shut tab's, a menu's items, what a style cuts
    * away or takes off the page. Of a page read with its text as drawn, that read says it without them.
    */
-  #textsShown(held: HeldRead | undefined, cut?: number): void {
+  #textsShown(held: HeldRead | undefined): void {
     // What a list shows as chosen is seen, open or shut.
     const chosen = (n: SNode) => n.tag === 'option' && n.states.includes('selected');
     const shows = (n: SNode) => showsNow(n) || (n.level !== 'hidden' && chosen(n));
@@ -659,7 +668,7 @@ export class Snapshot {
       // A list's own text is its options, open or shut.
       for (const n of this.nodes)
         if (n.text && holding.has(n.el) && of(n) && n.tag !== 'select')
-          n.text = textNow(n.el, held?.drawn.get(n.ref), known).slice(0, cut);
+          n.text = textNow(n.el, held?.drawn.get(n.ref), known);
     };
     without(unseen, shows);
     // What is still to be opened says what shows once it is.

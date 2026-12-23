@@ -5,11 +5,10 @@
 // each page it keeps (`src/records/screen.ts`). And the words a person reads in one element, each way a
 // step may write them, which a Text is called by.
 import { drawn } from '../element-types/index.ts';
-import { keptShort } from '../registry/index.ts';
 import { calledBy } from './besides.ts';
 import { IdBook } from './ids.ts';
 import { ATTR, type SNode } from './model.ts';
-import { contentText, INTERACTIVE, NO_PROMPT, norm, shut, SPACED } from './roles.ts';
+import { contentText, INTERACTIVE, nameShort, NO_PROMPT, norm, shut, SPACED } from './roles.ts';
 import type { Snapshot } from './snapshot.ts';
 import { styleWords, wordsUnseen } from './stylewords.ts';
 
@@ -24,14 +23,14 @@ export interface PageWords {
 /** Fields whose value is no words: ticked, dragged or picked. */
 const NO_WORDS = /^(checkbox|radio|range|color|file|image|hidden)$/;
 
-/** What a field or a button that is an input shows; undefined for what is no such control. */
-export function fieldWords(n: SNode): string | undefined {
+/** What a field or a button that is an input shows, `value` standing in it; undefined for what is no such control. */
+export function fieldWords(n: SNode, value = n.value): string | undefined {
   if (n.tag !== 'input' && n.tag !== 'textarea' && n.tag !== 'select') return undefined;
   const type = n.tag === 'input' ? (n.el.getAttribute('type') ?? 'text').toLowerCase() : '';
   if (NO_WORDS.test(type)) return '';
   if (/^(submit|button|reset)$/.test(type)) return n.name;
   // What is typed into a password box is dots.
-  if (n.value) return type === 'password' ? '' : n.value;
+  if (value) return type === 'password' ? '' : value;
   if (NO_PROMPT.test(type)) return '';
   return n.el.getAttribute(ATTR.words) ?? n.el.getAttribute('placeholder') ?? '';
 }
@@ -63,8 +62,13 @@ export function pageWords(snap: Snapshot): PageWords {
     const shows = drawn(n);
     const spaced = SPACED.test(n.tag);
     if (spaced) apart();
-    // What a drop-down the page draws shows is read where it is drawn, not once more in its text box.
-    const field = !shows ? undefined : n.list && n.tag === 'input' ? '' : fieldWords(n);
+    // What a drop-down the page draws shows is read where it is drawn, not once more in its text box. Any other
+    // field says all that stands in it, and a secret its mask alone.
+    const field = !shows
+      ? undefined
+      : n.list && n.tag === 'input'
+        ? ''
+        : fieldWords(n, n.secret ? n.value : snap.heldValue(n));
     const style = shows ? styleWords(el) : undefined;
     if (style) add(n, style.before);
     if (field !== undefined) add(n, ` ${field} `);
@@ -155,7 +159,7 @@ export const IN_LABEL = 'input, select, textarea, button, [role=combobox], [role
  * it (`Delete`, and `order 5` for a screen reader) is those a person reads there. One nobody reads is its name.
  */
 export const calledWithout = (snap: Snapshot, n: SNode): string =>
-  (n.name && keptShort(contentText(n.el), 200) === n.name && wordsRead(snap, n.el)) || n.name;
+  (n.name && nameShort(contentText(n.el)) === n.name && wordsRead(snap, n.el)) || n.name;
 
 /** What `readings` gave, of an element and of what it is asked without. */
 const READ = new WeakMap<Snapshot, Map<string | undefined, Map<Element, string[]>>>();

@@ -31,6 +31,7 @@ import {
   wordsDrawn,
   wordsRead,
   wordsUnseen,
+  writtenOf,
 } from '../snapshot/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { inParts } from '../driver-browser/index.ts';
@@ -53,8 +54,13 @@ export function inWindow(snap: Snapshot, n: SNode): boolean {
   return b.x + b.w > w.x && b.y + b.h > w.y && b.x < w.x + w.w && b.y < w.y + w.h;
 }
 
+/** What an app says of its password box: nothing. */
+const TOLD_TO_NOBODY = 'an app says to nobody what stands in its password box';
+
 /** A state nothing tells of the element at hand: an error, never an answer either way. */
-function cannotTell(word: string, n: SNode): PbError {
+function cannotTell(snap: Snapshot, word: string, n: SNode): PbError {
+  if (snap.untoldValue(n) === 'secret')
+    return new PbError('E_UNSUPPORTED', `cannot tell whether this ${n.role} is ${word}: ${TOLD_TO_NOBODY}`);
   const types = typesTelling(word);
   return new PbError('E_INPUT', `nothing says how \`${word}\` shows on this ${n.role}`, {
     possibleCause: types.length
@@ -70,6 +76,11 @@ function cannotTell(word: string, n: SNode): PbError {
  * it is, and no log, record or reply says it.
  */
 function holdsNow(snap: Snapshot, n: SNode, raw = false): string | undefined {
+  // A gesture into it needs no more than that.
+  if (snap.untoldValue(n) === 'secret') {
+    if (raw) return undefined;
+    throw cannotSay('value', n, TOLD_TO_NOBODY);
+  }
   const held = raw ? snap.heldValue(n) : snap.writtenValue(n);
   const secret = snap.heldSecret(n);
   if (secret !== undefined)
@@ -80,7 +91,7 @@ function holdsNow(snap: Snapshot, n: SNode, raw = false): string | undefined {
 /** An attribute of an element's markup; the value a secret field starts with is a secret, as what stands in it is. */
 function attributeOf(snap: Snapshot, n: SNode, name: string): string | undefined {
   refuseDropped(name, `the "${name}" attribute`);
-  const value = n.el.getAttribute(name) ?? undefined;
+  const value = writtenOf(snap.doc).attribute(n.el, name) ?? undefined;
   if (value && name === 'value' && snap.heldSecret(n) !== undefined)
     addSecret(value, { owner: getTestScope() });
   return value;
@@ -100,7 +111,7 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
       : undefined;
   const state = (word: string, type?: string): boolean => {
     const is = stateOk(n, word, stateWay(snap, type)(word, n), snap);
-    if (is === undefined) throw cannotTell(word, n);
+    if (is === undefined) throw cannotTell(snap, word, n);
     return is;
   };
   // Words nobody sees are none that a person reads on it.
@@ -582,6 +593,13 @@ export function elementHeld(snap: Snapshot, n: SNode, type?: string): ElementHel
       });
   }
   const is = (of: string) => !!read((s, x) => allOf(s, of).some((m) => m.ref === x.ref));
+  if (snap.untoldValue(n) === 'secret')
+    return {
+      value: undefined,
+      untold: `cannot tell the value of this ${n.role}: ${TOLD_TO_NOBODY}`,
+      parts,
+      is,
+    };
   return { ...(orNothing(() => valueHeld(snap, n, type)) ?? { value: undefined }), parts, is };
 }
 

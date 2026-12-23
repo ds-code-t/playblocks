@@ -57,3 +57,21 @@ test('words out of the window are told as such, and a signal rings on them too',
     },
   ]);
 });
+
+test('a signal is asked of all the words of a page, and the file keeps how a long one begins', (t) => {
+  const long = 'a word of the page '.repeat(4000);
+  const [row, ...rest] = screenWords(
+    [frame(4, 10, 'aa', 1)],
+    [{ type: 'frame', frame: 'aa', words: { text: `${long}Something went wrong`, beyond: `${long}404` } }],
+  );
+  assert.deepEqual(rest, []);
+  assert.deepEqual(
+    scanText(DEFAULT_SIGNALS, [row!], 'end').map((h) => h.sig),
+    ['something-went-wrong'],
+  );
+  const dir = tempDir(t, 'pb-screen-');
+  writeScreen(dir, [row!]);
+  const [kept] = readScreen(dir);
+  for (const words of [kept!.text, kept!.beyond!])
+    assert.ok(words.length <= 50_000 && words.length > 49_900 && /(?:page|word|the|of|a)$/.test(words));
+});

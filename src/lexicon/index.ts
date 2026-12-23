@@ -69,6 +69,8 @@ export {
   type ReadAs,
   readAsOf,
   standsFor,
+  toldFor,
+  whyUntold,
   TypedValue,
   writtenAlike,
   writtenByOf,

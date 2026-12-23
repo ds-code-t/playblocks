@@ -28,6 +28,9 @@ import {
   type Drawing,
   type FrameBase,
   frameOf,
+  type HeldRead,
+  heldRead,
+  holdRead,
   howAlike,
   likenessChanges,
   likenessLine,
@@ -234,6 +237,22 @@ const maskedSheet = (text: string): string =>
     .map((part) => maskText(part).replaceAll(MASK, SHEET_MARK))
     .join(MASK);
 
+/** What a read holds of a page beside its markup, as it may be told: masked while it is whole. */
+function toldRead(read: Snapshot): HeldRead | undefined {
+  const held = heldRead(read.file);
+  if (!held) return undefined;
+  // What a field was written with is told by what it holds.
+  const attributes = [...(held.attributes ?? [])].map(([ref, of]): [string, Map<string, string>] => [
+    ref,
+    new Map([...of].filter(([name]) => name !== 'value').map(([name, v]) => [name, maskText(v)])),
+  ]);
+  return {
+    values: new Map([...held.values].map(([ref, v]) => [ref, maskText(v)])),
+    attributes: new Map(attributes),
+    drawn: new Map(),
+  };
+}
+
 /** What each page read is told as, and by which masks. */
 const told = new WeakMap<Snapshot, { stamp: number; page: Snapshot }>();
 
@@ -249,10 +268,13 @@ export function toldPage(read: Snapshot): Snapshot {
   if (had?.stamp === stamp) return had.page;
   const file = maskedFile(read.file);
   const same = file.html === read.file.html && JSON.stringify(file.meta) === JSON.stringify(read.file.meta);
-  const page = same ? read : new Snapshot(file);
+  const beside = same ? undefined : toldRead(read);
+  const page = same ? read : new Snapshot(holdRead(file, beside));
   // What holds no secret keeps its text in full and as it is drawn, which the markup does not hold.
   if (!same)
     for (const n of page.nodes) {
+      // A secret field's, and one masked for what it says beside other fields.
+      if (n.value === MASK) beside?.values.delete(n.ref);
       const was = read.byRef.get(n.ref);
       if (was && was.text !== n.text && was.el.textContent === n.el.textContent) n.text = was.text;
     }

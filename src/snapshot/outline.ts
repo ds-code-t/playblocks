@@ -8,11 +8,11 @@
 // Every surface that shows an outline (`snap`, `snapshot.outline`, the Workbench's Page tab, the
 // changes between two snapshots, the glance) cuts it here, by one slice.
 import { rolesOfTypes } from '../element-types/index.ts';
-import { PbError } from '../registry/index.ts';
+import { lettersIn, PbError } from '../registry/index.ts';
 import { guessOf, isClickable, NAME_LENGTH, shortened, VALUE_LENGTH } from './clickable.ts';
 import { nodeFp } from './fp.ts';
 import { hoodName } from './hoodname.ts';
-import type { RevealAction, SNode } from './model.ts';
+import { ATTR, type RevealAction, type SNode } from './model.ts';
 import { query, queryOne } from './query.ts';
 import { contentText, INTERACTIVE, tickedPartly } from './roles.ts';
 import { REF_FORM, type Snapshot } from './snapshot.ts';
@@ -190,8 +190,11 @@ export function saidOfNode(snap: Snapshot, n: SNode, mode: 'human' | 'full' = 'h
   // The loose words of a part that is called something else (a dialog's question beside its buttons).
   if (own && n.role !== 'generic' && !INTERACTIVE.has(n.role) && !name.includes(own))
     line += ` says ${JSON.stringify(shortened(own))}`;
-  if (n.value !== undefined && n.value !== '' && n.value !== name)
+  if (n.value !== undefined && n.value !== '' && n.value !== name) {
     line += ` =${JSON.stringify(shortened(n.value, VALUE_LENGTH))}`;
+    // How long one is that the line cuts, so that one that grew is told.
+    if (n.value.length > VALUE_LENGTH) line += ` (${n.valueLength ?? lettersIn(n.value)} letters)`;
+  }
   // Closed is said only of what opens in place: the roles of the types that carry `expandable`.
   const st = n.states.filter((s) => s !== 'collapsed' || rolesOfTypes('expandable').has(n.role));
   if (tickedPartly(n.el)) st.push('partly checked');
@@ -205,6 +208,26 @@ export function saidOfNode(snap: Snapshot, n: SNode, mode: 'human' | 'full' = 'h
   if (guess)
     line += ` (${guess.from[0] === 'its text' ? '' : 'no name; '}guessed from ${guess.from.join(' and ')}${guess.alike ? `; ${guess.alike} read alike` : ''})`;
   return line;
+}
+
+/**
+ * What changed of what an element says and holds that its line does not show, since that has the beginning alone:
+ * past which letter, and of what. Undefined where nothing did.
+ */
+export function changedPast(was: SNode, n: SNode): string | undefined {
+  const other = (what: string, a: string, b: string) => {
+    if (a === b) return undefined;
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    return `${what} changed after its first ${i} letters`;
+  };
+  const held = (x: SNode) => x.el.getAttribute(ATTR.valueHash) ?? x.value;
+  return (
+    other('its value', was.value ?? '', n.value ?? '') ??
+    (held(was) === held(n) ? undefined : `its value changed after its first ${n.value!.length} letters`) ??
+    other('its text', ownText(was), ownText(n)) ??
+    other('its name', was.name, n.name)
+  );
 }
 
 /** One element's line. */

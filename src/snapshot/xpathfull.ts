@@ -7,9 +7,9 @@ import { type Written, writtenOf } from './written.ts';
 
 let fontoxpath: typeof import('fontoxpath') | undefined;
 
-/** The page as fontoxpath asks it; undefined where it stands as it was written, which the package reads itself. */
+/** The page as fontoxpath asks it; undefined where it stands as it was written, all of it, which the package reads itself. */
 function pageFor(page: Written): IDomFacade | undefined {
-  if (page.asItStands) return undefined;
+  if (page.asItStands && !page.cuts) return undefined;
   const held = new Map<Node, { nodes: Node[]; at: Map<Node, number> }>();
   // A shadow root is a document of its own in its component, after what the page wrote there: no element, so it
   // takes no place, and what stands in it is found inside.
@@ -70,7 +70,8 @@ function pageFor(page: Written): IDomFacade | undefined {
     getAllAttributes: (n: Element) => [...n.attributes],
     getAttribute: (n: Element, name: string) => page.attribute(n, name),
     getChildNodes: (n: Node) => inside(n).nodes,
-    getData: (n: Attr | CharacterData) => ('data' in n ? n.data : n.value) ?? '',
+    getData: (n: Attr | CharacterData) =>
+      ('data' in n ? n.data : n.ownerElement ? page.attribute(n.ownerElement, n.name) : n.value) ?? '',
     getFirstChild: (n: Node) => inside(n).nodes[0] ?? null,
     getLastChild: (n: Node) => inside(n).nodes.at(-1) ?? null,
     getNextSibling: (n: Node) => beside(n, 1),

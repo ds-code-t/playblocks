@@ -50,10 +50,12 @@ test('the embedded web graft: the page replaces the tree view of it, moved and s
 });
 
 test('what the reads of the window and of its page hold goes with the graft, each under its own ref', () => {
-  const read = (values: [string, string][], drawn: [string, string][] = []) => ({
-    values: new Map(values),
-    drawn: new Map(drawn),
-  });
+  const read = (
+    values: [string, string][],
+    drawn: [string, string][] = [],
+    attributes: [string, Map<string, string>][] = [],
+  ) => ({ values: new Map(values), drawn: new Map(drawn), attributes: new Map(attributes) });
+  const whole = new Map([['href', 'data:text/csv,Ada']]);
   const at = { host: 'n2', x: 0, y: 40, scale: 2 };
   const merged = graftPage(
     holdRead(
@@ -63,7 +65,7 @@ test('what the reads of the window and of its page hold goes with the graft, eac
         ['n2', "the tree's word for the page"],
       ]),
     ),
-    holdRead({ ...page }, read([['n2', 'a secret']], [['n1', 'SHOP']])),
+    holdRead({ ...page }, read([['n2', 'a secret']], [['n1', 'SHOP']], [['n3', whole]])),
     'w0',
     at,
   );
@@ -75,6 +77,7 @@ test('what the reads of the window and of its page hold goes with the graft, eac
         ['w0n2', 'a secret'],
       ],
       [['w0n1', 'SHOP']],
+      [['w0n3', whole]],
     ),
   );
   assert.equal(new Snapshot(merged).node('w0n1').text, 'SHOP');

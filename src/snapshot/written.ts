@@ -4,6 +4,7 @@
 // own children are others than those that stand in it says so in a mark (`ATTR.wrote`), and this puts them
 // back for whoever asks a selector. A page with no such mark is asked as it stands, at no cost.
 import { PbError } from '../registry/index.ts';
+import type { HeldRead } from './held.ts';
 import { ATTR } from './model.ts';
 
 /** An element the markup leaves out: its tag and its attributes, each with its value, or none where that is not kept. */
@@ -85,7 +86,18 @@ export const wroteAs = (mark: string, ref: (was: string) => string): string => m
 
 const NONE: readonly Element[] = [];
 
+/** What the markup writes of a file that stands in an attribute as its address. */
+const FILE = 'data:…';
+
+/** What the markup of a page cuts of its attributes, in full, where the page was read just now. */
+const wholes = new WeakMap<Document, NonNullable<HeldRead['attributes']>>();
+/** Have a page answer in full for the attributes its markup cuts, which its read holds. */
+export function holdWhole(doc: Document, attributes: HeldRead['attributes']): void {
+  if (attributes?.size) wholes.set(doc, attributes);
+}
+
 export class Written {
+  readonly #doc: Document;
   /** The elements that stand in each, once they were asked for. */
   readonly #kids = new Map<Element, readonly Element[]>();
   /** Of those the marks speak of: what is written in one and in its shadow root, and what is given to a slot there. */
@@ -99,6 +111,7 @@ export class Written {
   readonly #untold = new Map<Element, Set<string>>();
 
   constructor(doc: Document) {
+    this.#doc = doc;
     const marked = [...doc.querySelectorAll(`[${ATTR.wrote}]`)];
     if (marked.length) this.#putBack(doc, marked);
   }
@@ -167,6 +180,11 @@ export class Written {
   /** Whether the page stands here as it was written. */
   get asItStands(): boolean {
     return !this.#by.size;
+  }
+
+  /** Whether its markup cuts an attribute. */
+  get cuts(): boolean {
+    return !!this.#doc.querySelector(`[${ATTR.short}]`);
   }
 
   /** The elements written in an element, in lists of which each counts its own places: its own, and its shadow root's. */
@@ -254,7 +272,27 @@ export class Written {
     return all;
   }
 
-  /** The value of an element's attribute, null where it has none; one of an element left out may not be kept. */
+  /** An attribute the markup cuts: in full where the read holds it (`whole`), and how it begins. */
+  #cut(el: Element, name: string): { whole?: string; begins: string } | undefined {
+    if (!el.getAttribute(ATTR.short)?.split(' ').includes(name)) return undefined;
+    const kept = el.getAttribute(name) ?? '';
+    const whole = wholes
+      .get(this.#doc)
+      ?.get(el.getAttribute(ATTR.id) ?? '')
+      ?.get(name);
+    return { ...(whole === undefined ? {} : { whole }), begins: kept === FILE ? 'data:' : kept };
+  }
+
+  /** How an attribute begins of which this page holds no more; undefined where it holds all of it. */
+  beginning(el: Element, name: string): string | undefined {
+    const cut = this.#cut(el, name);
+    return cut?.whole === undefined ? cut?.begins : undefined;
+  }
+
+  /**
+   * The value of an element's attribute, null where it has none. One this page holds no more than the beginning
+   * of cannot be told, but of a picture written as text that it is one; one of an element left out may not be kept.
+   */
   attribute(el: Element, name: string): string | null {
     if (this.#untold.size && this.#untold.get(el)?.has(name))
       throw new PbError(
@@ -262,7 +300,16 @@ export class Written {
         `[${name}] of a <${el.localName}> cannot be asked of a page as it is kept: of an element nobody sees it keeps no address and no long value`,
       );
     // The tree's own reader puts a class together anew from its parts each time.
-    return name === 'class' ? (el.getAttributeNode('class')?.value ?? null) : el.getAttribute(name);
+    if (name === 'class') return el.getAttributeNode('class')?.value ?? null;
+    const value = el.getAttribute(name);
+    const cut = value === null ? undefined : this.#cut(el, name);
+    if (!cut) return value;
+    if (cut.whole === undefined && !(name === 'src' && value === FILE))
+      throw new PbError(
+        'E_INPUT',
+        `cannot tell the "${name}" attribute of this <${el.localName}>: the page as it is kept has no more than its beginning`,
+      );
+    return cut.whole ?? value;
   }
 
   /** Whether an element was written with nothing in it, not even a blank. */

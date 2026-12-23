@@ -10,8 +10,6 @@ import { assetName, type Drawing } from '../snapshot/index.ts';
 import { outside } from './session.ts';
 import { shot } from './shot.ts';
 
-/** The attributes that may name an address a drawing shows (a picture, a font, a poster, a sheet). */
-export const ADDRESS_ATTRIBUTE = /^(?:src|poster|srcset|href|xlink:href|style)$/;
 /** Elements a drawing cannot draw from the tree: their picture is taken from the window. */
 export const UNDRAWABLE = /^(?:canvas|video|iframe|frame|embed|object)$/;
 

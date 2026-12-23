@@ -1,7 +1,7 @@
 // A page as it may be told: a known secret masked as the kept page masks it, everything else as it was read.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { holdRead, outlineLines, Snapshot, type SnapshotFile } from '../snapshot/index.ts';
+import { holdRead, outlineLines, Snapshot, type SnapshotFile, writtenOf } from '../snapshot/index.ts';
 import { addSecret } from '../template/index.ts';
 import { toldPage } from './frames.ts';
 import { keptReport } from './maskshot.ts';
@@ -37,6 +37,31 @@ test('a page is told with a secret masked before a line is cut, its other texts 
   assert.deepEqual(told.node('n83017').box, { x: 83017, y: 20, w: 100, h: 20 });
   assert.match(outlineLines(told, { fp: false }).join('\n'), /n83017 button "A name .* of \*{6}/);
   assert.equal(toldPage(page('none')).node('n4').text, 'CUT none');
+});
+
+test('a long value and a long attribute are asked whole of a page as it is told, a secret in them masked', () => {
+  const [log, key] = ['one more line of the log, '.repeat(40), 'Wren-5521'];
+  const fields = `<textarea data-pb-id="n7" data-pb-box="0,80,100,20" aria-label="Log" data-pb-value="one" data-pb-value-length="1100"></textarea><i data-pb-id="n8" data-pb-short="data-note" data-note="one">x</i><input data-pb-id="n9" data-pb-box="0,99,100,20" type="password" data-pb-secret="1" data-pb-value="******">`;
+  const file = page(key).file;
+  const read = new Snapshot(
+    holdRead(
+      { ...file, html: file.html.replace('</body>', `${fields}</body>`) },
+      {
+        values: new Map([
+          ['n7', `${log}${key} done`],
+          ['n9', 'a password'],
+        ]),
+        attributes: new Map([['n8', new Map([['data-note', `${log}${key} end`]])]]),
+        drawn: new Map(),
+      },
+    ),
+  );
+  addSecret(key);
+  const told = toldPage(read);
+  assert.notEqual(told, read);
+  assert.equal(told.heldValue(told.node('n7')), `${log}****** done`);
+  assert.equal(told.heldValue(told.node('n9')), '******');
+  assert.equal(writtenOf(told.doc).attribute(told.node('n8').el, 'data-note'), `${log}****** end`);
 });
 
 test('a report of another program keeps no secret, and none of its pictures of the page while one may show', () => {

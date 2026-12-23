@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { currentScope, withScope } from '../data/index.ts';
+import { addSecret } from '../template/index.ts';
 import { RecordedUiaBackend, WindowsDriver } from '../driver-windows/index.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 
@@ -47,6 +48,8 @@ const window: Node = {
       ],
     }),
     at(7, 'Text', { name: 'Status', winText: `${LONG}done` }),
+    // Windows gives no value for one, whatever stands in it.
+    at(8, 'Edit', { name: 'Password', password: true }),
   ],
 };
 
@@ -94,4 +97,58 @@ test('what is kept of the window holds the beginning of a long value and says ho
   assert.ok(name.value!.length <= 500, `${name.value!.length} letters`);
   assert.deepEqual([name.cut, name.valueLength], ['value', 1044]);
   assert.ok(!JSON.stringify(file).includes(TOKEN.slice(0, 600)));
+});
+
+test('what stands in a password box of an app is told by nobody, so no check of it holds or fails', async () => {
+  const h = await opened();
+  const run = (line: string) => runOnDriver(h, line, { timeout: 0 });
+  const box = 'the "Password" Textbox';
+  for (const line of [
+    `ensure ${box} is ""`,
+    `ensure ${box} is empty`,
+    `ensure ${box} is not empty`,
+    `ensure ${box} is blank`,
+    `ensure ${box} is filled`,
+    `ensure ${box} contains "x"`,
+    `ensure ${box} does not contain "x"`,
+    `ensure ${box} is not "x"`,
+    `if ${box} is empty, click the "Name" Textbox`,
+  ])
+    await assert.rejects(
+      run(line),
+      /cannot tell .*an app says to nobody what stands in its password box/,
+      line,
+    );
+  // It is there, it is a field, and a person types in it.
+  await run(`ensure ${box} is visible`);
+  await run(`ensure ${box} is enabled`);
+  await run('ensure the "Name" Textbox is filled');
+  await run('ensure exactly 4 Textboxes are visible');
+  await withScope('test', 'a password box', async () => {
+    await run(`click ${box} as "box"`);
+    await run('ensure {{box}} is visible, then enter "x" into {{box}}');
+    await assert.rejects(run('ensure {{box}} is ""'), /cannot tell the value/);
+    const { saved } = await run(`save ${box} as "typed"`);
+    assert.match(saved.typed!, /^cannot tell the value of this textbox/);
+    await assert.rejects(run('ensure "{{typed}}" is ""'), /cannot tell the value/);
+    // Kept as a secret, there is nothing to mask.
+    addSecret(currentScope().get('typed'));
+  });
+});
+
+test('a reply says how a long value begins and how long it is, and the test keeps all of it', async () => {
+  const h = await opened();
+  await withScope('test', 'long replies', async () => {
+    const run = (line: string) => runOnDriver(h, line, { timeout: 0 });
+    const { saved } = await run('save the "Name" Textbox as "name"');
+    assert.match(saved.name!, /^"one more line .*…" \(1044 letters\)$/);
+    assert.ok(saved.name!.length < 540, saved.name);
+    assert.equal(`${currentScope().get('name')}`, `${LONG}done`);
+    for (const line of ['log "{{name}}"', 'get "{{name}}"']) {
+      const { done } = await run(line);
+      assert.match(done.at(-1)!, /^\w+: "one more line .*…" \(1044 letters\)$/, line);
+    }
+    // A short one stands as it is.
+    assert.equal((await run('save the "Kind" Dropdown\'s label as "of"')).saved.of, 'Kind');
+  });
 });

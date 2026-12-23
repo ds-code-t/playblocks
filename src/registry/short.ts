@@ -115,6 +115,13 @@ export function valueSaid(given: unknown, end = false): string {
   return Array.isArray(value) ? long(value.length, 'item') : long(Object.keys(value as object).length, 'key');
 }
 
+/** A value as a reply says it: a text as it stands, anything else as JSON, and a long one as `valueSaid` has it. */
+export function valueReplied(given: unknown): string {
+  const value = asWritten(given);
+  const all = typeof value === 'string' ? value : (JSON.stringify(value) ?? '');
+  return all.length > VALUE_LETTERS ? valueSaid(value) : all;
+}
+
 /** How far into a text whose secrets are masked the failure of a check says it; past its end where it is said whole. */
 export function saidTo(text: string): number {
   const said = toldShort(text, VALUE_LETTERS);

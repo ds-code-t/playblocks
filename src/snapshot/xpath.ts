@@ -227,8 +227,10 @@ function compares(op: string, a: Val, b: Val): boolean {
 }
 
 /** The attributes of an element the page wrote. */
-const written = (el: Element): string[] =>
-  [...el.attributes].filter((a) => !a.name.startsWith('data-pb-')).map((a) => a.value);
+const written = (el: Element, page: Written): string[] =>
+  [...el.attributes]
+    .filter((a) => !a.name.startsWith('data-pb-'))
+    .map((a) => page.beginning(el, a.name) ?? page.attribute(el, a.name) ?? '');
 
 /** A kept page, and how it was written. */
 interface Page {
@@ -265,7 +267,7 @@ function evalExpr(e: Expr, c: Ctx, root: Page): Val {
     case 'text':
       return [...c.el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '');
     case 'attr':
-      if (e.name === '*') return written(c.el);
+      if (e.name === '*') return written(c.el, root.page);
       return c.el.hasAttribute(e.name) ? [root.page.attribute(c.el, e.name) ?? ''] : [];
     case 'path':
     case 'union':

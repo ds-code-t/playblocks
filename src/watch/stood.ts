@@ -37,8 +37,7 @@ export interface StoodRules {
   /** The attributes the markup leaves out (`DROPPED_ATTRIBUTE`), and those that hold or name an id (`ID_SCOPED`). */
   dropped: string;
   scoped: string;
-  /** Those it keeps whole (`WHOLE_ATTRIBUTE`), and the inputs whose value is their words (`BUTTON_INPUT`). */
-  whole: string;
+  /** The inputs whose value is their words (`BUTTON_INPUT`). */
   buttons: string;
   /** PlayBlocks' own marks in the markup, by what each says (`ATTR`), and the one of a shadow root's ids. */
   marks: Record<
@@ -59,7 +58,8 @@ export interface StoodRules {
     | 'wrote'
     | 'root'
     | 'left'
-    | 'words',
+    | 'words'
+    | 'short',
     string
   >;
   scope: string;
@@ -98,10 +98,11 @@ export function stoodKeeper(
   wroteIn: typeof WroteIn,
   /** Whether an element holds what is fixed in it (`src/driver/fixed.ts`). */
   holdsFixed: (style: HoldingStyle) => boolean,
+  /** What the markup keeps of an attribute (`attributeKept`). */
+  kept: (name: string, value: string, words?: boolean) => string,
 ): StoodKeeper {
   const DROPPED = new RegExp(rules.dropped, 'i');
   const SCOPED = new RegExp(rules.scoped, 'i');
-  const WHOLE = new RegExp(rules.whole, 'i');
   const BUTTONS = new RegExp(rules.buttons, 'i');
   const { marks } = rules;
   const LEFT_OUT = new Set(['script', 'style', 'noscript', 'template', 'link', 'meta', 'base']);
@@ -418,24 +419,20 @@ export function stoodKeeper(
     if (tag === 'slot') return '';
     let out = `<${FRAMED[tag] ?? tag}`;
     let named = false;
+    let cut = '';
     const { attributes } = el;
     for (let i = 0; i < attributes.length; i++) {
       const { name, value } = attributes[i]!;
       const kind = kindOf(name);
       if (kind === 'out' || (tag === 'option' && name === 'selected')) continue;
       named ||= kind === 'id';
-      const all =
-        name === 'value' && value && isSecret(el)
-          ? '******'
-          : value.startsWith('data:') && (name === 'src' || value.length > 500)
-            ? 'data:…'
-            : value;
-      const whole =
-        all.length <= 500 ||
-        WHOLE.test(name) ||
-        (name === 'value' && BUTTONS.test(el.getAttribute('type') ?? ''));
-      out += ` ${name}="${safe(whole ? all : all.slice(0, 500))}"`;
+      const secret = name === 'value' && value && isSecret(el);
+      const words = name === 'value' && BUTTONS.test(el.getAttribute('type') ?? '');
+      const is = secret ? '******' : kept(name, value, words);
+      out += ` ${name}="${safe(is)}"`;
+      if (!secret && is !== value) cut += `${cut && ' '}${name}`;
     }
+    if (cut) out += ` ${marks.short}="${cut}"`;
     const root = named ? el.getRootNode() : undefined;
     const host = (root as ShadowRoot | undefined)?.host;
     if (host) out += ` ${rules.scope}="h${numberOf(host)}"`;

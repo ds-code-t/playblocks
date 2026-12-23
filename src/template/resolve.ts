@@ -43,6 +43,8 @@ import {
   readAsOf,
   readValue,
   standsFor,
+  toldFor,
+  whyUntold,
   textOf,
   valueTypeDef,
   valueTypeNames,
@@ -219,6 +221,8 @@ export function addSecret(value: unknown, o: MaskOptions = {}): void {
     if (addText(text, o) && text.length >= 3) added.push(text);
   };
   const walk = (v: unknown): void => {
+    // What nobody can tell stands nowhere to be masked.
+    if (whyUntold(v)) return;
     if (v instanceof Kept) {
       // How it is written, and how it came.
       walk(standsFor(v));
@@ -529,7 +533,7 @@ export function maskDeep<T>(value: T): T {
   if (typeof value === 'string') return maskText(value) as T;
   if (Array.isArray(value)) return value.map(maskDeep) as T;
   // What is told of a kept value is what it stands for.
-  if (value instanceof Kept) return maskDeep(standsFor(value)) as T;
+  if (value instanceof Kept) return maskDeep(toldFor(value)) as T;
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, maskDeep(v)])) as T;
   }
@@ -596,7 +600,7 @@ export function maskValue<T>(value: T): T {
   const walk = (v: unknown): unknown => {
     if (numbers.has(typeof v === 'bigint' ? Number(v) : v)) return MASK;
     if (Array.isArray(v)) return v.map(walk);
-    if (v instanceof Kept) return walk(standsFor(v));
+    if (v instanceof Kept) return walk(toldFor(v));
     const words = inWords(v, walk);
     if (words !== undefined) return text(words);
     if (v && typeof v === 'object') return mapTold(v, name, walk);

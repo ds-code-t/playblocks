@@ -8,6 +8,8 @@ import type { SnapshotFile } from './model.ts';
 export interface HeldRead {
   /** A value the markup masked (a secret field's) or cut (past 500 characters), in full. */
   values: Map<string, string>;
+  /** The attributes the markup cut (`ATTR.short`), in full. */
+  attributes?: Map<string, ReadonlyMap<string, string>>;
   /** The text drawn inside the element, as a person reads it. */
   drawn: Map<string, string>;
   /**

@@ -619,6 +619,7 @@ export class BrowserDriver implements Driver {
       const held: HeldRead = {
         values: new Map(),
         drawn: new Map(),
+        attributes: new Map(),
         less: (away, shown) => less.flatMap((of) => [...of(away, shown)]),
       };
       let skipped = 0;
@@ -626,6 +627,7 @@ export class BrowserDriver implements Driver {
         const own = l.tree.write(l.met);
         for (const [ref, v] of own.held.values) held.values.set(ref, v);
         for (const [ref, t] of own.held.drawn) held.drawn.set(ref, t);
+        for (const [ref, a] of own.held.attributes ?? []) held.attributes!.set(ref, a);
         if (own.held.less) less.push(own.held.less);
         skipped += own.skippedHits;
         return own.html.replace(

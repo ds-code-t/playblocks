@@ -154,10 +154,11 @@ function keepFailureFrame(
   ti: TestInfo,
   { page, file, drawing, masked, when }: FailureRead,
   name: string,
-  { snap, told, aside }: { snap?: Snapshot; told?: (id: string) => void; aside?: string } = {},
+  { told, aside }: { told?: (id: string) => void; aside?: string } = {},
 ): void {
   if (drawing instanceof Error) throw drawing;
-  const words = () => pageWords(snap ?? new Snapshot(file));
+  // Of the page as it was read: its file has no more than the beginning of a long value.
+  const words = () => pageWords(new Snapshot(file));
   const note = { name, tab: tabKey(ti, page), ...(aside ? { aside } : {}) };
   keepFrame(ti, { file: () => file, drawn: drawing, words, masked }, note, { when, told });
 }
@@ -212,7 +213,6 @@ export async function keepFailureCopy(
       drawn = drawFrame(keptFrame(at.file, at.drawing, at.masked), (n) => assets.get(n));
       const line = out.push('- No frame of the page: it could not be written') - 1;
       keepFailureFrame(ti, at, name, {
-        snap,
         aside: aside?.why,
         told: (id) => {
           out[line] =

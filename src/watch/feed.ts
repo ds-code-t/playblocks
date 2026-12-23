@@ -20,6 +20,8 @@
 import { randomBytes } from 'node:crypto';
 import type { CDPSession, Frame, Page } from '@playwright/test';
 import {
+  ADDRESS_ATTRIBUTE,
+  attributeKept,
   BUTTON_INPUT,
   clipsAll,
   contentWords,
@@ -167,7 +169,6 @@ const sourceOf = (parts: FeedParts, fields: readonly SecretFieldDef[]): string =
     secretFields: fields,
     stood: {
       dropped: DROPPED_ATTRIBUTE.source,
-      whole: WHOLE_ATTRIBUTE.source,
       buttons: BUTTON_INPUT.source,
       scoped: ID_SCOPED.source,
       scope: SCOPE_ATTR,
@@ -176,7 +177,7 @@ const sourceOf = (parts: FeedParts, fields: readonly SecretFieldDef[]): string =
     },
     parts,
   };
-  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, (${cutBy.toString()})(${betweenWords.toString()}), (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}, ${clipsAll.toString()}, (styles) => (${inksOf.toString()})(styles, ${THRESHOLDS.opacity}, ${strengthOf.toString()}).length > 0, ${wroteIn.toString()}, ${holdsFixed.toString()}))`;
+  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, (${cutBy.toString()})(${betweenWords.toString()}), (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}, ${clipsAll.toString()}, (styles) => (${inksOf.toString()})(styles, ${THRESHOLDS.opacity}, ${strengthOf.toString()}).length > 0, ${wroteIn.toString()}, ${holdsFixed.toString()}, (${attributeKept.toString()})(${WHOLE_ATTRIBUTE}, ${ADDRESS_ATTRIBUTE}, (v) => (${betweenWords.toString()})(v, 500, 2000))))`;
 };
 const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.${call}(${arg})`;
 /**

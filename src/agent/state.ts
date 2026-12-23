@@ -4,7 +4,7 @@
 // stored (cookies, storage, IndexedDB, caches, service workers).
 import type { Page } from '@playwright/test';
 import { defineOp, type OpContext, PbError } from '../registry/index.ts';
-import { outline, type Snapshot, tickedPartly } from '../snapshot/index.ts';
+import { listed, outline, type Snapshot, tickedPartly, wordsOn } from '../snapshot/index.ts';
 import {
   diffDigest,
   EMPTY_DIGEST as EMPTY,
@@ -54,10 +54,12 @@ export function shownDigest(sn: Snapshot): Pick<StateDigest, 'page' | 'fields'> 
         .join(' '),
     )
     .join('\n');
+  // A line says how a long text begins; the hash is of all of it.
+  const words = listed(sn).map((n) => `${n.name}\n${wordsOn(n.el)}`);
   const page = [
     ...(meta?.url ? [named('url', meta.url)] : []),
     named('title', meta?.title ?? ''),
-    named('text', text),
+    named('text', [text, ...words].join('\n')),
   ];
   const fields: NamedHash[] = [];
   const seen = new Map<string, number>();
@@ -69,7 +71,8 @@ export function shownDigest(sn: Snapshot): Pick<StateDigest, 'page' | 'fields'> 
     const base = `${n.role} ${JSON.stringify(n.name)}`;
     const k = (seen.get(base) ?? 0) + 1;
     seen.set(base, k);
-    fields.push(named(k > 1 ? `${base} #${k}` : base, [n.value ?? '', ...checks].join('|')));
+    const value = (n.secret ? n.value : sn.heldValue(n)) ?? '';
+    fields.push(named(k > 1 ? `${base} #${k}` : base, [value, ...checks].join('|')));
   }
   return { page, fields };
 }

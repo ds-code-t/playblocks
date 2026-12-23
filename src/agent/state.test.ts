@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Snapshot } from '../snapshot/index.ts';
+import { holdRead, Snapshot } from '../snapshot/index.ts';
 import { diffDigest, type StateDigest, shownDigest } from './state.ts';
 
 const empty: StateDigest = { cookies: [], local: [], session: [], idb: [], caches: [], workers: [] };
@@ -48,6 +48,25 @@ test('state.digest in human mode holds only what a person sees: address, title, 
     removed: [],
     changed: [],
   });
+});
+
+test('a change past what a line or a frame shows of a long value or text is a change', () => {
+  const log = 'one more line of the log, '.repeat(40);
+  const box = 'data-pb-box="10,10,200,20"';
+  const digest = (value: string, text = 'Sign up') => {
+    const cut = value.length > 500 ? ` data-pb-value-length="${value.length}"` : '';
+    const snap = page(
+      `<p ${box}>${text}</p><textarea data-pb-id="n9" aria-label="Log" ${box} data-pb-value="${value.slice(0, 500)}"${cut}></textarea>`,
+    );
+    return shownDigest(
+      new Snapshot(holdRead({ ...snap.file }, { values: new Map([['n9', value]]), drawn: new Map() })),
+    );
+  };
+  const changed = (a: ReturnType<typeof digest>, b: ReturnType<typeof digest>) => diffDigest(a, b).changed;
+  assert.deepEqual(changed(digest(`${log}done`), digest(`${log}gone`)), ['fields:textbox "Log"']);
+  assert.deepEqual(changed(digest(`${log}done`), digest(`${log}done`)), []);
+  const long = 'the terms of the order '.repeat(10);
+  assert.deepEqual(changed(digest('a', `${long}3`), digest('a', `${long}2`)), ['page:text']);
 });
 
 test('state.digest and state.diff name storage that appeared and never the value', () => {

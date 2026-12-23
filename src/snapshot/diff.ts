@@ -7,7 +7,7 @@
 import { PbError } from '../registry/index.ts';
 import { changedRefs } from './changes.ts';
 import type { SNode } from './model.ts';
-import { lineOf, listed, saidOfNode, type Slice } from './outline.ts';
+import { changedPast, lineOf, listed, saidOfNode, type Slice } from './outline.ts';
 import type { Snapshot } from './snapshot.ts';
 
 /** One element that differs: `was` is the element as it was, in the earlier snapshot. */
@@ -60,7 +60,8 @@ export function changesBetween(earlier: Snapshot, later: Snapshot, slice: Slice 
       ...[...a.values()].map((was): Change => ({ kind: 'gone', was })),
     ];
   const bare = { ...slice, fp: false };
-  const differs = (was: SNode, n: SNode) => lineOf(earlier, was, bare) !== lineOf(later, n, bare);
+  const differs = (was: SNode, n: SNode) =>
+    lineOf(earlier, was, bare) !== lineOf(later, n, bare) || !!changedPast(was, n);
   const c = changedRefs(earlier.file, later.file);
   const moved = new Set(c?.moved);
   const changed = c && new Set(c.changed);
@@ -93,7 +94,8 @@ export function snapshotChanges(
   const cap = max < 0 ? all.length : max;
   const refs = (kind: Change['kind']) =>
     all.filter((c) => c.kind === kind).map((c) => (c.kind === 'gone' ? c.was : c.n).ref);
-  const was = (n: SNode) => lineOf(earlier, n, { ...slice, fp: false });
+  const bare = { ...slice, fp: false };
+  const was = (n: SNode) => lineOf(earlier, n, bare);
   return {
     added: refs('added'),
     changed: refs('changed'),
@@ -103,7 +105,10 @@ export function snapshotChanges(
       if (c.kind === 'gone') return `- ${lineOf(earlier, c.was, slice)}`;
       const line = lineOf(later, c.n, slice);
       if (c.kind === 'added') return `+ ${line}`;
-      return c.kind === 'moved' ? `> ${line} (moved; was: ${was(c.was)})` : `~ ${line} (was: ${was(c.was)})`;
+      if (c.kind === 'moved') return `> ${line} (moved; was: ${was(c.was)})`;
+      const before = was(c.was);
+      const past = before === lineOf(later, c.n, bare) && changedPast(c.was, c.n);
+      return `~ ${line} (${past || `was: ${before}`})`;
     }),
     truncated: Math.max(0, all.length - cap),
   };

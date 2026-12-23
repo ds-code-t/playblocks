@@ -146,7 +146,9 @@ export function stateOk(n: SNode, s: string, own: string | undefined, snap: Snap
   if (own) return matchesWay(n, own, snap);
   // "pickable" is no state word: a type's slot may name it (an option a person could pick now).
   if (s === 'pickable') return pickable(snap, n);
-  return stateRow(s)?.snapshot?.(n);
+  const row = stateRow(s);
+  if (row?.holds && snap.untoldValue(n) === 'secret') return undefined;
+  return row?.snapshot?.(n);
 }
 
 /**
@@ -333,6 +335,13 @@ const couldBeEither = (n: SNode, means: string[]): PbError =>
       possibleCause:
         'this may be because the page draws the icon with no name of its own (a title, a label, a class); where it stands names it (the 2nd Button, the Button in the "..." Row)',
     },
+  );
+
+/** That nothing tells whether a long value a stored page keeps the beginning of says some words. */
+const saysMore = (n: SNode, words: string): PbError =>
+  new PbError(
+    'E_UNSUPPORTED',
+    `cannot tell whether what stands in ${n.ref} says ${JSON.stringify(betweenWords(words, NAME_LENGTH))}: the page as it was stored keeps the first ${n.value!.length} of its ${n.valueLength} letters`,
   );
 
 /** What a person reads on a line, as a message says it. */
@@ -672,14 +681,21 @@ export function matchDescription(
   const boxes = round ? markedBy(snap, round) : undefined;
   // A Text is called by each way its words are read: pieces that touch as one word, what styles draw, a prompt.
   const readsSo = (n: SNode): boolean => !!cat?.textOnly && wordsIn(snap, n).some(wordsFit(d));
+  /** Fields of a stored page that may say the words past the beginning it keeps of them. */
+  const goOn: SNode[] = [];
   let list = pool.filter((n) => {
     if (isPage(n)) return false;
     if (!marked?.has(n) && !byItself(n)) return false;
-    if (d.text !== undefined && !nodeTextMatches(n, d, snap, readsHeld) && !readsSo(n)) return false;
+    if (d.text !== undefined && !nodeTextMatches(n, d, snap, readsHeld) && !readsSo(n)) {
+      if (readsHeld && d.match !== 'is' && d.match !== 'equals' && snap.untoldValue(n) === 'cut' && fits(n))
+        goOn.push(n);
+      return false;
+    }
     // What a field holds is what a person sees in it.
     if ((human || cat?.textOnly) && !readsHeld && !shownOk(snap, n, d, cat)) return false;
     return fits(n);
   });
+  if (!list.length && goOn.length) throw saysMore(goOn[0]!, d.text!);
   if (nests(cat) && !relative) list = (cat?.textOnly ? innermostSaying : innermost)(list, marked);
   // Words first: the type's routes from the quoted words join the set, page order (not where the
   // words are compared with what the element holds).

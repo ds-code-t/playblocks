@@ -5,10 +5,15 @@
 
 /** What a kept value gives where nothing is known of kinds: a text, a number, true or false. */
 const STANDS = Symbol('stands for');
+/** Why nobody can tell what that is, where it is so. */
+const UNTOLD = Symbol('untold');
 
 export abstract class Kept {
   /** What it stands for where a value of no kind is wanted; undefined when it holds none. */
   abstract [STANDS](): unknown;
+  [UNTOLD](): string | undefined {
+    return undefined;
+  }
 
   toString(): string {
     const v = this[STANDS]();
@@ -23,12 +28,22 @@ export abstract class Kept {
 /** What a value stands for where nothing is known of kinds: a kept one its text or value, any other itself. */
 export const standsFor = (v: unknown): unknown => (v instanceof Kept ? v[STANDS]() : v);
 
+/** Why nobody can tell what a value stands for, where that is so: asked for it, it stops the step. */
+export const whyUntold = (v: unknown): string | undefined => (v instanceof Kept ? v[UNTOLD]() : undefined);
+/** What a log or a reply says of a value: what it stands for, or why nobody can tell. */
+export const toldFor = (v: unknown): unknown => whyUntold(v) ?? standsFor(v);
+
 /** How a kept thing outside this module says what it stands for (a kept element, its value). */
 export abstract class KeptThing extends Kept {
   /** Its value: what `{{order}}` gives; undefined when it has none. */
   protected abstract holds(): unknown;
+  /** Why nobody can tell its value, where that is so. */
+  protected abstract untold(): string | undefined;
   [STANDS](): unknown {
     return this.holds();
+  }
+  override [UNTOLD](): string | undefined {
+    return this.untold();
   }
 }
 

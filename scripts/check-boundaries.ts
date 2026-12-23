@@ -73,7 +73,6 @@ const NO_COPIES: Record<string, string[]> = {
   // What a run's record holds: every secret is masked in it, as it is known at the test's end, before it is cut.
   'records/evidence.ts': ['`${s.title.slice(0, 40)}: ', 'failEntry.msg.slice(0, 100)'],
   'records/reporter.ts': ['g.msg.slice(0, 120)'],
-  'records/screen.ts': ['said.text.slice(0, MOST)'],
   'record-tools/pages.ts': ['t.slice(0, TEXT_LENGTH)'],
   'record-tools/logtools.ts': [
     'expand ? text : text.slice(0, 600)',

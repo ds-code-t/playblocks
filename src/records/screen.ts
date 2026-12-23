@@ -4,6 +4,7 @@
 // asks what was on screen reads it here.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { keptShort } from '../registry/index.ts';
 import type { PageWords } from '../snapshot/index.ts';
 import type { Entry } from './entries.ts';
 
@@ -19,10 +20,10 @@ export interface ScreenWords extends PageWords {
 }
 
 const FILE = 'screen.jsonl';
-/** At most this many characters of a page, in the window and out of it. */
+/** At most this many characters of a page are kept, in the window and out of it. */
 const MOST = 50_000;
 
-/** The words of each page a run kept, in the log's order, from what was recorded with the pages. */
+/** The words of each page a run kept, all of them, in the log's order, from what was recorded with the pages. */
 export function screenWords(entries: Entry[], events: Record<string, unknown>[]): ScreenWords[] {
   const words = new Map(
     events.flatMap((e) => (e.type === 'frame' && e.words ? [[e.frame, e.words as PageWords] as const] : [])),
@@ -36,15 +37,22 @@ export function screenWords(entries: Entry[], events: Record<string, unknown>[])
         ...((e.d as { aside?: string } | undefined)?.aside ? { aside: true as const } : {}),
         at: `e${e.id}`,
         t: e.t,
-        text: said.text.slice(0, MOST),
-        ...(said.beyond ? { beyond: said.beyond.slice(0, MOST) } : {}),
+        text: said.text,
+        ...(said.beyond ? { beyond: said.beyond } : {}),
       },
     ];
   });
 }
 
 export function writeScreen(dir: string, rows: ScreenWords[]): void {
-  if (rows.length) writeFileSync(join(dir, FILE), `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`);
+  const lines = rows.map(({ text, beyond, ...row }) =>
+    JSON.stringify({
+      ...row,
+      text: keptShort(text, MOST),
+      ...(beyond ? { beyond: keptShort(beyond, MOST) } : {}),
+    }),
+  );
+  if (lines.length) writeFileSync(join(dir, FILE), `${lines.join('\n')}\n`);
 }
 
 /** The words of the pages a run kept, by its folder. */

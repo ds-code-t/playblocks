@@ -17,6 +17,8 @@
 // reader in the page knows no paint order: its hit tests are asked of the page instead (`points`).
 import type { CDPSession } from '@playwright/test';
 import {
+  ADDRESS_ATTRIBUTE,
+  attributeKept,
   BUTTON_INPUT,
   clipsAll,
   holdsFixed,
@@ -25,6 +27,7 @@ import {
   inksOf,
   strengthOf,
   styledLetters,
+  valueMarks,
   type WordsStyle,
   WHOLE_ATTRIBUTE,
 } from '../driver/index.ts';
@@ -45,7 +48,7 @@ import {
   type Writes,
   wroteIn,
 } from '../snapshot/index.ts';
-import { ADDRESS_ATTRIBUTE, type DrawnPart, UNDRAWABLE } from './frame.ts';
+import { type DrawnPart, UNDRAWABLE } from './frame.ts';
 import { backsOf } from './facing.ts';
 import { PaintOrder, TABLE_PART } from './paint.ts';
 import { framePrefix, refFor } from './refs.ts';
@@ -1839,7 +1842,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const secretDefs = secretFields();
   const secret = (n: Nd) => isSecretField(fieldLike(n), secretDefs);
   /** What only the step's read holds, by ref: values masked or cut in the markup, and the text as drawn. */
-  const held: HeldRead = { values: new Map(), drawn: new Map() };
+  const held: HeldRead = { values: new Map(), drawn: new Map(), attributes: new Map() };
   /** A text node's drawn runs, where a person can read them: not in a part the markup leaves out. */
   const runsOf = (n: Nd): Run[] => {
     if (n.shadow === 'user-agent' || (n.shadow === 'closed' && !opts.closedRoots)) return [];
@@ -2540,14 +2543,18 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   let skipped = 0;
   const vw = opts.viewport.width;
   const vh = opts.viewport.height;
+  /** Writes what a field holds: a long value's beginning, all of which the read holds. */
+  const holds = (ref: string, value: string, parts: string[]) => {
+    const marks = valueMarks(value);
+    if (marks.length > 1) held.values.set(ref, value);
+    for (const [mark, v] of marks) parts.push(` ${mark}="${escA(v)}"`);
+  };
+  const kept = attributeKept(WHOLE_ATTRIBUTE, ADDRESS_ATTRIBUTE, (v) => keptShort(v, 500));
   /** An attribute's value as the markup writes it, or undefined where it is left out. */
-  const written = (el: Nd, k: string, v0: string): string | undefined => {
+  const written = (el: Nd, k: string, v: string): string | undefined => {
     if (DROPPED_ATTRIBUTE.test(k)) return undefined;
-    let v = v0;
-    if (k === 'value' && v && secret(el)) v = '******';
-    if (v.startsWith('data:') && (k === 'src' || v.length > 500)) v = 'data:…';
-    const words = k === 'value' && BUTTON_INPUT.test(attr(el, 'type') ?? '');
-    return words || WHOLE_ATTRIBUTE.test(k) ? v : keptShort(v, 500);
+    if (k !== 'value') return kept(k, v);
+    return v && secret(el) ? '******' : kept(k, v, BUTTON_INPUT.test(attr(el, 'type') ?? ''));
   };
 
   // What components show in their slots, each where the page wrote it.
@@ -2772,11 +2779,19 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         const styled = pseudoOf(el);
         for (const [k, v] of Object.entries(styled)) parts.push(` data-pb-${k}="${escA(v)}"`);
         const styleSays = saysWords(`${styled.before ?? ''}${styled.after ?? ''}`);
+        /** The attributes the markup cuts, as the page has them. */
+        const cut: [string, string][] = [];
         for (const [k, v0] of el.attrs) {
           // An option says whether it is chosen now, not whether the markup chose it.
           if (tag === 'option' && k.toLowerCase() === 'selected') continue;
           const v = written(el, k, v0);
-          if (v !== undefined) parts.push(` ${k}="${escA(v)}"`);
+          if (v === undefined) continue;
+          parts.push(` ${k}="${escA(v)}"`);
+          if (v !== v0 && v !== '******') cut.push([k, v0]);
+        }
+        if (cut.length) {
+          parts.push(` ${ATTR.short}="${escA(cut.map(([k]) => k).join(' '))}"`);
+          held.attributes!.set(ref, new Map(cut));
         }
         const own = attributeWords(el);
         if (own ? own !== attr(el, 'value') && own !== attr(el, 'placeholder') : unprompted(el))
@@ -2881,12 +2896,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             const chosen = opts2.filter((o) => o.selected);
             if (!chosen.length && attr(el, 'multiple') === null && opts2[0]) chosen.push(opts2[0]);
             const picked = chosen.map((o) => textOf(o).replace(/\s+/g, ' ').trim()).join(', ');
-            const kept = keptShort(picked, 500);
-            parts.push(` data-pb-value="${escA(kept)}"`);
-            if (kept !== picked) {
-              parts.push(` data-pb-value-length="${picked.length}"`);
-              held.values.set(ref, picked);
-            }
+            holds(ref, picked, parts);
           } else {
             const v =
               el.inputValue ?? el.textValue ?? (tag === 'textarea' ? textOf(el) : (attr(el, 'value') ?? ''));
@@ -2896,14 +2906,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             if (hides && v) {
               parts.push(' data-pb-value="******"');
               held.values.set(ref, v);
-            } else {
-              const kept = keptShort(v, 500);
-              parts.push(` data-pb-value="${escA(kept)}"`);
-              if (kept !== v) {
-                parts.push(` data-pb-value-length="${v.length}"`);
-                held.values.set(ref, v);
-              }
-            }
+            } else holds(ref, v, parts);
           }
         }
         if (opts.focused?.id === el.backend)

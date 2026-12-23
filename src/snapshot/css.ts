@@ -45,6 +45,18 @@ const plain = (s: string): string =>
     code ? String.fromCodePoint(Number.parseInt(code, 16) || 0xfffd) : line ? '' : (letter ?? ''),
   );
 
+/** What the beginning of a value tells of all of it; undefined where the rest decides. */
+function toldBy(begins: string, how: string, v: string): boolean | undefined {
+  if (!v || (how === '~=' && /\s/.test(v))) return false;
+  if (how === '*=') return begins.includes(v) || undefined;
+  // Its last word may go on.
+  if (how === '~=') return begins.split(/\s+/).slice(0, -1).includes(v) || undefined;
+  if (how === '$=') return undefined;
+  const start = how === '|=' ? `${v}-` : v;
+  if (how !== '=' && begins.startsWith(start)) return true;
+  return start.startsWith(begins) ? undefined : false;
+}
+
 /** The name of an element's tag. */
 const tagOf = (el: Element): string => el.localName.toLowerCase();
 
@@ -213,6 +225,10 @@ class Reader {
       '*=': (has) => !!v && has.includes(v),
     };
     return (el, page) => {
+      const begins = page.beginning(el, name);
+      // Where no more than its beginning is kept, that may tell it all the same; else the line stops.
+      const told = begins === undefined ? undefined : toldBy(letters(begins), how, v);
+      if (told !== undefined) return told;
       const has = page.attribute(el, name);
       return has !== null && is[how]!(letters(has));
     };
