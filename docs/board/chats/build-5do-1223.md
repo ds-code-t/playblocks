@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5do of docs/plan.md: the rest of what the pass of 5bv found (findings 4 to 10), with what steps 5cm and 5cx found, to completion
 started: 2026-12-23T14:47:41Z
-last seen: 2026-12-23T18:02:33Z
+last seen: 2026-12-23T18:51:35Z
 inbox mark: 2026-12-23T18:27:45Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T18:27:45Z
 - 2026-12-23T16:18:51Z findings 5 to 9 and most of 10 are built with their guards, and with them a press after a scroll that failed one time in five here; rebased on 6c-10's first part; the neighbours' browser files run; what meets 5dj in domsnap.ts comes after its line
 - 2026-12-23T16:19:06Z findings 5 to 9 and most of 10 are built with their guards, and with them a press after a scroll that failed one time in five here; rebased on 6c-10's first part; the neighbours' browser files run; what meets 5dj in domsnap.ts comes after its line
 - 2026-12-23T18:02:33Z whole check green on 5ca's tree at 09:28 Pacific; since then 220 random pages held the past against the page as it was, 2 differ (what a box cuts by its place), three mends from it; rebasing on 6d-6, waiting for a place in the row
+- 2026-12-23T18:51:35Z Ready and rebased on 6a.8's second part (8f80728cb): type check, unit tests and this step's browser guards green. It waits for its place in the row, after 6b-11 and 6b-8.
