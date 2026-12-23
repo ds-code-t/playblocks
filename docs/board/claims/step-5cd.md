@@ -1,3 +1,0 @@
-chat: build-5cd-1222
-since: 2026-12-23T07:52:35Z
-touches: src/records: reporter.ts (onExit, #maskRow, #maskPrinted, #maskNotes, #renameCopies, endOf), blob.ts (new), zip.ts, tracelog.ts, told.ts (learned); src/select/pixels.ts (COVER, ssim); src/snapshot: alike.ts, roles.ts (one sign), snapshot.ts (one word), select.ts (one word); src/driver-browser: gesture.ts (paste, insert), pasted.ts (new), held.ts (askDocuments), shot.ts; src/template: masking.ts (readsAs, cutsIn's add), typed.ts (pageSays); src/steps: screen.ts, frames.ts (rowsOn, maskedFile), clips.ts, pictured.ts (one constant); src/lexicon/text.ts (one sign); guards; guide/library.md; docs/plan.md, docs/open-items.md (5cd's lines)
