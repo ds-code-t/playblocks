@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5de of docs/plan.md, to completion
 started: 2026-12-23T18:45:21Z
-last seen: 2026-12-23T19:22:34Z
+last seen: 2026-12-23T19:43:44Z
 inbox mark: 2026-12-23T19:11:03Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-23T19:11:03Z
 - 2026-12-23T18:46:36Z changed what step-5de touches
 - 2026-12-23T18:57:28Z leaks reproduced on main (view transitions, a slot, fields, a script's short bursts, letters one by one); the mends: what shows a secret is looked at frame by frame between the two asks of a picture, and a known secret written letter by letter is followed
 - 2026-12-23T19:22:34Z built: what shows a secret is looked at frame by frame between two looks, the stamp tells view transitions, SVG, marquee, --x, attr(), slots, capitals and fields, a known secret written letter by letter is followed, a parted key in a kept frame is covered; 20 moving pages: 0 of 800 pictures show it (22 of 800 on main). The guards are being written
+- 2026-12-23T19:43:44Z guards written and green; put-backs are being tried on a scratch copy
