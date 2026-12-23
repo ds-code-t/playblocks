@@ -28,6 +28,12 @@ const HTML = `<title>Shop</title><h1>Shop</h1><p>ada@x.com</p><p>an Error came</
   <button>Go</button> <button>Stop</button>
   <div role="dialog" aria-label="Sign in"><p>Wrong password</p></div>`;
 
+const TICKS = `<label><input type="checkbox">Agree</label> <label><input type="checkbox" checked>Terms</label>
+  <label><input type="checkbox" class="some">Some</label> <label><input type="radio" checked>Express</label>
+  <div role="switch" aria-checked="true" tabindex="0">Dark mode</div> <button aria-pressed="true">Bold</button>
+  <img alt="Logo" width="40" height="40" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+  <script>document.querySelector('.some').indeterminate = true</script>`;
+
 /** Saved before every line. */
 const SAVED = {
   l: ['Red', 'Blue'],
@@ -48,22 +54,24 @@ const SAVED = {
 const FIRST = `save "$40" money as "price", save "2026-12-24" date as "due", save "a+" regex as "as"`;
 
 /** A line run on the page as it came, with what is saved; what it left behind. */
-async function run(line: string, prepare = FIRST): Promise<void> {
-  await page.setContent(HTML);
+async function run(line: string, prepare = FIRST, html = HTML): Promise<void> {
+  await page.setContent(html);
   await runSentence(page, prepare, { timeout: 400 });
   await runSentence(page, line, { timeout: 400 });
 }
 
 /** Of each pair, the first holds and the second fails. */
-const pairs = (what: string, said: [holds: string, fails: string][]) =>
+const pairs = (what: string, said: [holds: string, fails: string][], html = HTML) =>
   test(what, () =>
     withScope('test', what, async () => {
       useLocale(() => ({ dateOrder: 'month-first', decimal: 'point' }));
       const wrong: string[] = [];
       for (const [holds, fails] of said) {
         for (const [k, v] of Object.entries(SAVED)) data.set(k, v);
-        await run(holds).catch((e) => wrong.push(`${holds} failed: ${(e as Error).message.split('\n')[0]}`));
-        await run(fails).then(
+        await run(holds, FIRST, html).catch((e) =>
+          wrong.push(`${holds} failed: ${(e as Error).message.split('\n')[0]}`),
+        );
+        await run(fails, FIRST, html).then(
           () => wrong.push(`${fails} did not fail`),
           (e) => assert.doesNotMatch((e as Error).message, /^cannot read|is not a function/, fails),
         );
@@ -182,6 +190,47 @@ pairs('a value contains a thing where it contains what the thing holds', [
     'ensure "One" contains the 1st Cell\'s "title" attribute',
   ],
 ]);
+
+pairs(
+  'a box, a radio button and a switch hold whether they are ticked, whichever side they stand on',
+  [
+    ['ensure the "Terms" Checkbox is "true"', 'ensure the "Terms" Checkbox is ""'],
+    ['ensure the "Terms" Checkbox is {{yes}}', 'ensure the "Terms" Checkbox is not {{yes}}'],
+    ['ensure {{yes}} is the "Terms" Checkbox', 'ensure {{no}} is the "Terms" Checkbox'],
+    ['ensure the "Agree" Checkbox is "false"', 'ensure the "Agree" Checkbox is ""'],
+    ['ensure the "Some" Checkbox is "partly checked"', 'ensure the "Some" Checkbox is ""'],
+    ['ensure the "Express" Radio is "true"', 'ensure the "Express" Radio is not "true"'],
+    ['ensure exactly 1 Checkbox is "true"', 'ensure any Checkbox is ""'],
+    ['ensure the Checkbox that is "true" is the "Terms" Checkbox', 'click the Checkbox that is ""'],
+    ['ensure "a, b" does not contain the "Terms" Checkbox', 'ensure "a, b" contains the "Terms" Checkbox'],
+    ['ensure {{l}} does not contain the "Express" Radio', 'ensure {{l}} contains the "Express" Radio'],
+    ['ensure the "Terms" Checkbox is filled', 'ensure the "Terms" Checkbox is empty'],
+    ['ensure the "Agree" Checkbox is empty', 'ensure the "Agree" Checkbox is filled'],
+    ['ensure the "Some" Checkbox is not blank', 'ensure the "Some" Checkbox is blank'],
+    [
+      'if the "Terms" Checkbox is {{yes}} then log "y", else fail the test with "else"',
+      'if the "Terms" Checkbox is empty then log "y", else fail the test with "else"',
+    ],
+    // The words drawn on one are looked in, and are no value of it.
+    [
+      'ensure the "Dark mode" Switch contains "Dark"',
+      'ensure the "Dark mode" Switch does not contain "Dark"',
+    ],
+    ['ensure the "Dark mode" Switch is "true"', 'ensure the "Dark mode" Switch is "Dark mode"'],
+    ['ensure the "Bold" Toggle is {{yes}}', 'ensure the "Bold" Toggle is "Bold"'],
+    ['ensure the "Bold" Button is "Bold"', 'ensure the "Bold" Button is "true"'],
+  ],
+  TICKS,
+);
+
+pairs(
+  'a picture with no words is part of nothing',
+  [
+    ['ensure "a, b" does not contain the "Logo" Image', 'ensure "a, b" contains the "Logo" Image'],
+    ['ensure {{l}} contains no Image', 'ensure {{l}} contains every Image'],
+  ],
+  TICKS,
+);
 
 pairs('a value by itself is judged by its truth', [
   ['ensure {{yes}}', 'ensure {{no}}'],

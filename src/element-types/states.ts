@@ -8,6 +8,8 @@
 // or the project's meaning (`state:<word>` in a grammar file), then the row here (`stateShows` in
 // categories.ts).
 
+import { rolesOfTypes } from './categories.ts';
+
 /** A stored node, as a snapshot rule reads it: its markup, its role, and what the snapshot noted of it. */
 interface StoredNode {
   el: Element;
@@ -74,6 +76,15 @@ export const drawn = (n: Pick<StoredNode, 'level' | 'reveal'>): boolean =>
 export const chosenByTick = (role: string): boolean => role === 'radio' || role === 'menuitemradio';
 const ticked = (n: StoredNode, how: 'checked' | 'unchecked'): boolean =>
   chosenByTick(n.role) && n.states.includes(how);
+
+/**
+ * Whether something is set in an element: a box, a radio button or a switch is ticked, if only partly (neither
+ * checked nor unchecked); a field holds what is typed or chosen in it, and anything else its text.
+ */
+const filled = (n: StoredNode): boolean =>
+  rolesOfTypes('value:checked').has(n.role)
+    ? !n.states.includes('unchecked')
+    : !!(n.list ? n.list.chosen : n.value || n.text.trim());
 
 /** How each of the grammar's states shows. */
 export const STATE_TABLE: Record<string, StateRow> = {
@@ -144,12 +155,13 @@ export const STATE_TABLE: Record<string, StateRow> = {
   },
   'read-only': { snapshot: (n) => n.states.includes('read-only') },
   // A value is empty or blank too (`valueState` in src/lexicon/evaluate.ts tells it there).
-  empty: { of: ON_BOTH, snapshot: (n) => !(n.list ? n.list.chosen : n.value || n.text.trim()) },
-  filled: { snapshot: (n) => !!n.value || !!n.text.trim() },
+  empty: { of: ON_BOTH, snapshot: (n) => !filled(n) },
+  filled: { snapshot: filled },
+  // What is ticked is never blank: it holds no text.
   blank: {
     of: ON_BOTH,
-    // A field holds its value; a box that is ticked, a button or anything else its text.
-    snapshot: (n) => !(n.value ?? n.text).trim(),
+    snapshot: (n) =>
+      !filled(n) || (!rolesOfTypes('value:checked').has(n.role) && !(n.value ?? n.text).trim()),
   },
   invalid: {
     snapshot: (n) => n.states.includes('invalid'),

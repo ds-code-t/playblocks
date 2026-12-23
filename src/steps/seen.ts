@@ -3,7 +3,7 @@
 // adapter differ only in how they find the element's node in the frame.
 import { type ElementHeld, getTestScope } from '../data/index.ts';
 import { getCategory, rolesOfTypes, typeMembers, typesTelling } from '../element-types/index.ts';
-import { convert, isBlankValue, noMember, notComparable, readsMember } from '../lexicon/index.ts';
+import { convert, isBlankValue, asksPart, noMember, notComparable, readsMember } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   byIdFrom,
@@ -113,6 +113,12 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
     },
     get value() {
       return holdsNow(snap, n);
+    },
+    holds(word, type) {
+      if (!asksPart(word) && (ticks(n) || getCategory(type ?? '')?.value === 'checked')) return ticked(n);
+      // A control that is no field and shows no words (a color picker) holds the value the app has.
+      const words = this.held ?? (this.text || (n.tag === 'input' && this.value) || '');
+      return words || !DRAWN.has(n.role) ? words : undefined;
     },
     ...(n.states.includes('expanded')
       ? { expanded: true }

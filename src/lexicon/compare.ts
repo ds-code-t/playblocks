@@ -54,6 +54,10 @@ export function comparesValues(word: string): boolean {
   );
 }
 
+/** Whether a word asks for a part of a text (`contains`, `starts with`, `match`), where every other compares two values whole. */
+export const asksPart = (word: string): boolean =>
+  word === 'match' || (word !== 'is' && word !== 'equals' && !!TEXT_WORDS[word]);
+
 /** What `about` allows when a type says nothing: 5% of the value written. */
 const NEAR: { fraction?: number; by?: number } = { fraction: 0.05 };
 

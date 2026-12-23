@@ -65,6 +65,12 @@ export interface Seen {
   held?: string;
   /** Its value (a field's typed value), a number as a person of the locale writes it. */
   value?: string;
+  /**
+   * What it holds, as `word` compares it with a value: ticked or not for a box, a radio button or a switch, else
+   * what is typed or chosen in it, or its text. A word that looks into a text (`contains`) reads the words on
+   * a box. Undefined for what is drawn with no words (a picture), whose value nothing tells.
+   */
+  holds(word: string, type?: string): unknown;
   /** A disclosure's state: open (true) or shut (false); undefined when it is none. */
   expanded?: boolean;
   /** The app's own window: nothing above it is a window (a desktop's). */

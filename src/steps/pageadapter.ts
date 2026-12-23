@@ -290,6 +290,7 @@ async function standIn(l: Locator): Promise<Seen | undefined> {
   return {
     tag: '',
     text,
+    holds: () => text,
     why: async () => undefined,
     async state(word) {
       if (word === 'visible' || word === 'displayed') return l.isVisible();

@@ -3463,7 +3463,10 @@ const TAGS: Definitions['tags'] = {
   },
   attachable: { about: 'It takes a file (a file upload).' },
   dismissible: { about: 'It goes away when cancelled or closed (a dialog, a message).' },
-  checkable: { about: 'It is ticked or not, on or off (a check box, a radio, a switch).' },
+  checkable: {
+    about:
+      'It is ticked or not, on or off (a check box, a radio, a switch), and that, true or false, is its value.',
+  },
   selectable: { about: 'It is one of a set from which some are chosen (an option, a tab, a row).' },
   pressable: { about: 'It stays pushed in when pressed, until pressed again (a toggle button).' },
   windowed: {

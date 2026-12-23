@@ -99,8 +99,13 @@ export interface Adapter<N> {
    * first. Undefined: each is asked (`relate`).
    */
   standing?(set: N[], word: string, others: N[], sides?: Sides): Promise<N[] | undefined>;
-  /** The text a value comparison reads (an element's content). */
+  /** The words of an element (its content), which a search in a text looks through. */
   text(n: N): Promise<string>;
+  /**
+   * What an element holds, as `word` compares it with a value: its text, where the adapter knows of nothing
+   * else. Undefined where it holds nothing that can be told, which is no part of any text.
+   */
+  holds?(n: N, word: string, type?: string): Promise<unknown>;
   /** What an element is read as: a member of it (`memberRead`), its value or its text; for a value type, its value. */
   read?(n: N, as?: string, type?: string): Promise<unknown>;
   /** How a type defines a member: the kind of value it is, and whether it is a list. */
@@ -1406,9 +1411,15 @@ export class Evaluator<N> {
     const any = object.kind === 'fixed' || (object.kind === 'found' && object.article === 'a');
     const out: unknown[] = [];
     // A thing beside a value is what the thing holds (`"Ada Lovelace" contains the "Name" Textbox`).
+    const type = said?.kind === 'thing' ? said.type : undefined;
     for (const x of any ? found : this.meant(object, found))
-      out.push('node' in x ? await this.a.text(x.node) : x.value);
+      out.push('node' in x ? await this.holds(x.node, 'is', type) : x.value);
     return out;
+  }
+
+  /** What an element holds, as a word compares it with a value. */
+  async holds(n: N, word: string, type?: string): Promise<unknown> {
+    return this.a.holds ? this.a.holds(n, word, type) : this.a.text(n);
   }
 
   /** The number a count names: written, or a template filled in now. */
@@ -1622,10 +1633,10 @@ export class Evaluator<N> {
       return this.objectHolds(object, known, { n: parts.length - known.length });
     }
     if (word === 'between' && object.kind !== 'fixed' && isValue(object) && and && isValue(and))
-      return this.within(await this.a.text(n), object, and, scope, type, undefined, lost);
+      return this.within(await this.holds(n, word, type), object, and, scope, type, undefined, lost);
     // A value read off a thing is a text to hold against, and no thing to look for in this one.
     if (object.kind === 'list' || (object.kind !== 'fixed' && isValue(object)))
-      return (await this.asked(word, object, scope, type, lost))(await this.a.text(n));
+      return (await this.asked(word, object, scope, type, lost))(await this.holds(n, word, type));
     if (word === 'with' || word === 'contains') {
       // Looking inside the candidate: the quantifier or a count says how many must pass.
       if (object.kind === 'fixed') {
@@ -1643,7 +1654,7 @@ export class Evaluator<N> {
         for (const x of await this.set(object, scope))
           if ('node' in x && (await this.a.relate(x.node, 'in', n))) return true;
           else if ('value' in x) {
-            const have = await this.a.text(n);
+            const have = await this.holds(n, word, type);
             if (this.answer(() => compare('contains', have, x.value, this.compareOpts(object, type))))
               return true;
           }
@@ -1776,7 +1787,7 @@ export class Evaluator<N> {
         const isOne = async (x: Item<N> | undefined): Promise<boolean> => {
           if (!x) return false;
           if ('node' in x) return this.a.same(it.node, x.node);
-          const holds = await this.a.text(it.node);
+          const holds = await this.holds(it.node, 'is', type);
           return this.answer(() => compare('is', holds, x.value, held));
         };
         // One of several things (`is none of the Rows`, `is any of (the "A" Button and the "B" Button)`):

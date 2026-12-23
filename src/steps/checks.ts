@@ -356,6 +356,12 @@ function typeOf(t: Target): string | undefined {
 const saysIt = (text: string, a: StepAction, v: Against | undefined, type?: string): boolean =>
   compareValues(comparedBy(a)!, text, written(a, 'value', v?.value ?? ''), comparesBy(a, type));
 
+/** What an element holds as a word compares it, with no spaces round a text; nothing where there is no element. */
+function heldOn(seen: Seen | undefined, word: string, type?: string): unknown {
+  const v = seen?.holds(word, type);
+  return typeof v === 'string' ? v.trim() : v;
+}
+
 /** Does what a person sees of an element hold the claim (before `not`)? */
 async function holdsOn(seen: Seen, a: StepAction, v: Against | undefined, type?: string): Promise<boolean> {
   // A text of a line may stand between spaces that nothing shows; what is kept as a kind is as it was read.
@@ -369,13 +375,13 @@ async function holdsOn(seen: Seen, a: StepAction, v: Against | undefined, type?:
     case 'contains':
       return compareValues(
         'contains',
-        seen.held?.trim() ?? seen.text,
+        heldOn(seen, 'contains', type),
         want(seen.held !== undefined),
         comparesBy(a, type),
       );
-    // is "x": a field's value, a dropdown's chosen options, else its text.
+    // is "x": what it holds, as `holds` of a `Seen` says.
     case 'shows':
-      return compareValues('is', (seen.held ?? seen.text).trim(), want(), comparesBy(a, type));
+      return compareValues('is', heldOn(seen, 'is', type), want(), comparesBy(a, type));
     default:
       return seen.state(a.expect!, type);
   }
@@ -479,7 +485,7 @@ function failure(
   const what = targetLabel(t);
   const vs = valueSaid(v);
   /** Where in what it says or holds the failure lies. */
-  const where = (is: string): string => whereSaid(comparedBy(a), not, is, v, comparesBy(a, typeOf(t)));
+  const where = (is: unknown): string => whereSaid(comparedBy(a), not, is, v, comparesBy(a, typeOf(t)));
   switch (a.expect) {
     case 'contains':
       if (seen?.held !== undefined)
@@ -493,7 +499,7 @@ function failure(
         );
       break;
     case 'shows': {
-      const is = (seen?.held ?? seen?.text ?? '').trim();
+      const is = heldOn(seen, 'is', typeOf(t)) ?? '';
       return new PbError('E_ASSERT', `${what} is ${valueSaid(is)}${not ? '' : `, not ${vs}${where(is)}`}`);
     }
     case 'exists':

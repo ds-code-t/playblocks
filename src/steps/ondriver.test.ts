@@ -1056,3 +1056,26 @@ test('`it` after a check on a session is the very element, wherever the app has 
   await runOnDriver(h, 'ensure the 2nd Button is visible, then click it, then click it', { timeout: 0 });
   assert.deepEqual(pressed, ['Bo', 'Bo']);
 });
+
+test('a box on a session holds whether it is ticked, and a picture with no words is part of nothing', async () => {
+  const html = `<body data-pb-box="0,0,400,300">
+    <input type="checkbox" aria-label="Terms" data-pb-checked="true" data-pb-box="0,0,20,20" data-pb-hit="5">
+    <input type="checkbox" aria-label="News" data-pb-checked="false" data-pb-box="0,30,20,20" data-pb-hit="5">
+    <img alt="Logo" data-pb-box="0,60,40,40" data-pb-hit="5"></body>`;
+  const driver = {
+    kind: 'browser',
+    snapshot: async () => ({ v: 1, kind: 'browser', viewport: { width: 400, height: 300 }, html }),
+  } as unknown as Driver;
+  const h = driverHost(driver, process.cwd());
+  const run = (line: string) => runOnDriver(h, line, { mode: 'full', timeout: 0 });
+  for (const [holds, fails] of [
+    ['ensure the "Terms" Checkbox is "true"', 'ensure the "Terms" Checkbox is ""'],
+    ['ensure the "Terms" Checkbox is filled', 'ensure the "Terms" Checkbox is empty'],
+    ['ensure the "News" Checkbox is "false"', 'ensure any Checkbox is ""'],
+    ['ensure "a, b" contains no Checkbox', 'ensure "a, b" contains the "Terms" Checkbox'],
+    ['ensure "a, b" does not contain the "Logo" Image', 'ensure "a, b" contains the "Logo" Image'],
+  ]) {
+    await run(holds!);
+    await assert.rejects(run(fails!), { code: 'E_ASSERT' }, fails);
+  }
+});

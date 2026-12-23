@@ -147,11 +147,8 @@ const CONTROL =
   'input:not([type=hidden]), textarea, select, [role=checkbox], [role=switch], [role=radio], [role=combobox], [role=textbox], [contenteditable=""], [contenteditable=true]';
 
 function pageAdapter(deps: PageDeps): Adapter<PageNode> {
-  const shown = (n: PageNode) => seenOf(n.snap, n.node).text;
-  const typed = (n: PageNode) => {
-    const seen = seenOf(n.snap, n.node);
-    return seen.held ?? (n.node.el.matches('input, textarea') ? (seen.value ?? '') : undefined);
-  };
+  /** The words of an element: what is typed or chosen in a field, else its text. */
+  const words = (n: PageNode) => String(seenOf(n.snap, n.node).holds('contains') ?? '');
   /** The rows a page marks of those words: none, too, where it marks nothing as one. */
   const rowsThere = (row: Description): Promise<number> =>
     deps.find({ ...row, every: true }).then(
@@ -166,7 +163,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     nests: (type) => nests(getCategory(type ?? '')),
     words(n, type, now) {
       if (now && !showsNow(n.node)) return [];
-      return [typed(n) ?? shown(n), ...(getCategory(type ?? '')?.textOnly ? wordsIn(n.snap, n.node) : [])];
+      return [words(n), ...(getCategory(type ?? '')?.textOnly ? wordsIn(n.snap, n.node) : [])];
     },
     async find(typed, { name, within, how, query: named, so, by }) {
       // A comparison word on the name (`whose name contains "Case"`) is the finder's
@@ -246,9 +243,11 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         of,
       ).map((node) => ({ snap, node }));
     },
+    text: async (n) => words(n),
     // What the element holds, which every comparison word reads: a field holds what is typed in
-    // it, a dropdown the options chosen (their words, not their codes), and anything else its text.
-    text: async (n) => typed(n) ?? shown(n),
+    // it, a dropdown the options chosen (their words, not their codes), a box whether it is ticked, and
+    // anything else its text.
+    holds: async (n, word, type) => seenOf(n.snap, n.node).holds(word, type),
     async read(n, as, type) {
       // An element no words of the line named (`its description`) is described as a step would name it.
       if (readsMember(as)?.member === 'description') return nameElement(n.snap, n.node).thing;
@@ -271,9 +270,9 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
           el.matches('input[type=checkbox], input[type=radio]')
         )
           return n.node.states.includes('checked') || tickedPartly(el);
-        return (typed(n) ?? shown(n)) !== '';
+        return words(n) !== '';
       }
-      if (shown(n).trim() !== '') return true;
+      if (words(n).trim() !== '') return true;
       return !!el.querySelector(CONTROL);
     },
     same: (a, b) => inFrameOf(a, b) === a.node,

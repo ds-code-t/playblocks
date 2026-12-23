@@ -180,6 +180,10 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
     async text(n) {
       return isData(n) ? dataText(n) : inner.text(n);
     },
+    async holds(n, word, type) {
+      if (isData(n)) return dataText(n);
+      return inner.holds ? inner.holds(n, word, type) : inner.text(n);
+    },
     nests: (type) => !isDataType(type) && !!inner.nests?.(type),
     words: inner.words && ((n, type, now) => (isData(n) ? [dataText(n)] : inner.words!(n, type, now))),
     async read(n, vtype, type) {

@@ -56,7 +56,7 @@ export {
 } from './evaluate.ts';
 export { notAdded, plus } from './adding.ts';
 export { neverFound } from './finding.ts';
-export { compare, comparesValues, kindsHeld, ORDER_WORDS } from './compare.ts';
+export { compare, comparesValues, kindsHeld, asksPart, ORDER_WORDS } from './compare.ts';
 export { partSaid, thereSaid } from './parted.ts';
 export { asksThing, isKindOfValue, looksInside, placesThing, referencesToThings } from './stands.ts';
 export { countWordOf } from './quantity.ts';
