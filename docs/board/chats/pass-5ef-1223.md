@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ef of docs/plan.md: the second pass of step 5cq, by a chat that did not build it, to completion
 started: 2026-12-23T18:42:53Z
-last seen: 2026-12-23T19:24:50Z
+last seen: 2026-12-23T19:40:45Z
 inbox mark: 2026-12-23T18:42:53Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T18:42:53Z
 - 2026-12-23T19:05:09Z Put-backs hold; where long values part checked by 9000 fuzzed pairs and 110 lines; polls of real libraries next
 - 2026-12-23T19:14:24Z Runs with secrets only later tries tell: beginnings of a typed value and attached .csv/.log/.xml stay; the pages with real polls run
 - 2026-12-23T19:24:50Z 48 of 48 real polls told right; mends of the evaluator's messages and of typed beginnings tried; the reporter's next
+- 2026-12-23T19:40:45Z Found: a React page that loads its list again after a click is told as asking by itself; comparing with the tree before the step
