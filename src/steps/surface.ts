@@ -36,6 +36,8 @@ export interface ShownList<H> {
   /** The options are in it, or in what it opens; else they are all that show, whosever they are. */
   own: boolean;
   options: { ref: string; words: string; chosen: boolean; hit(): Promise<H> }[];
+  /** It only suggests: what is typed is meant to stand without it (a `<datalist>`, a box to search with, a text of several lines, a calendar). */
+  aside?: true;
   /** It holds several at once, where it says so or shows more than one chosen: a press on a chosen one takes that away. */
   several?: true;
   /** How far the wheel takes it to its next options (CSS pixels), up and down, where it goes on. */
@@ -154,6 +156,11 @@ export interface Surface<H = unknown> {
   caretKey?(hit: H): Promise<string | undefined>;
   /** The list an element is, or opens, where the page draws it itself; undefined for the system's own. */
   list(hit: H): Promise<ShownList<H> | undefined>;
+  /**
+   * Follow what the app asks its server from now on, while it `counts`, until it is stopped: whether it
+   * waits for an answer. There is none where nothing tells.
+   */
+  asks?(counts: () => boolean): { open(): boolean; stop(): void };
   /** Bring an element into view as a person does (the wheel), or say it cannot be. */
   show(hit: H): Promise<void>;
   /** The element the context in force gives, when it takes text (`in the "Notes" Textbox, enter "hi"`). */

@@ -237,6 +237,7 @@ export function shownList<H>(
   return {
     ...(open !== undefined ? { open } : {}),
     own: !!own,
+    ...(suggests(n) ? { aside: true as const } : {}),
     ...(several ? { several } : {}),
     options: options.map((o) => ({
       ref: o.ref,
@@ -249,6 +250,18 @@ export function shownList<H>(
     ...(arrow ? { arrow: () => hit(arrow) } : {}),
   };
 }
+
+/** A box to search the page or the site with; a library's drop-down may call its text box a search field too (Ant Design). */
+const SEARCHES = 'input[type="search" i]:is(search *, [role="search"] *)';
+/** A box that opens something else than a list: a calendar, a grid, a tree. */
+const OTHER_POPUP = '[aria-haspopup]:not([aria-haspopup="listbox" i], [aria-haspopup="true" i])';
+/**
+ * Whether what is typed in a text box is meant to stand, whatever it opens: the browser's own suggestions,
+ * those of a box to search with, those over a text of several lines (a name after an `@`), a calendar.
+ */
+const suggests = (n: SNode): boolean =>
+  takesTyping(n) &&
+  (n.tag !== 'input' || n.el.hasAttribute('list') || n.el.matches(`${SEARCHES}, ${OTHER_POPUP}`));
 
 /** The arrow beside a text box that is typed in, where it says that it opens the list. */
 function arrowOf(snap: Snapshot, n: SNode): SNode | undefined {

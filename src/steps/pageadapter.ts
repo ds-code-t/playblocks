@@ -15,13 +15,14 @@ import { mayRun, PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
 import { closedInside, pageFrame } from './capture.ts';
 import { isStandIn } from './canvasfind.ts';
-import { usesEnabled } from './finder.ts';
+import { switchedOff, usesEnabled } from './finder.ts';
 import { maskedFile } from './frames.ts';
-import type { StepAction, Target } from './grammar.ts';
+import { type StepAction, type Target, targetLabel } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
-import { foundNow, givenHeld, holdSame, nodeNow, pressedAt, ready, spotNow } from './pagefind.ts';
+import { drawnOff, foundNow, givenHeld, holdSame, nodeNow, pressedAt, ready, spotNow } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { Seen, Surface } from './surface.ts';
+import { openAsks } from '../watch/index.ts';
 import { stepInput } from './watching.ts';
 
 /**
@@ -93,17 +94,36 @@ interface PageSide {
   once?: boolean;
 }
 
+/** What the line that found an element calls it. */
+const called = new WeakMap<Locator, string>();
+
+/** How often one that is switched off is looked at again (ms). */
+const GAP = 100;
+
 /** What the page did with an input, as a line of the step's log. */
 const logs = (msg: string): void => void recordEvent({ type: 'log', level: 'info', msg });
 
 /** The page's surface. */
 export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   const { mode, timeout } = side;
+  const off = async (l: Locator): Promise<PbError> => {
+    const n = (await nodeNow(l))?.node;
+    return switchedOff(called.get(l) ?? (n ? `${n.role} "${n.name}"` : 'it'));
+  };
+  /** A drop-down the page draws is waited for until it is switched on, as Playwright waits for the page's own. */
+  const enabled = async (l: Locator): Promise<void> => {
+    const until = Date.now() + (timeout ?? 5000);
+    while ((await nodeNow(l))?.node.states.includes('disabled')) {
+      if (Date.now() >= until) throw await off(l);
+      await page.waitForTimeout(GAP);
+    }
+  };
   const giveInput: Surface<Locator>['input'] = async (to, given) => {
     if (to) await ready(to);
     const g = to ? aimed(given, await spotNow(to)) : given;
     if (to && side.once && usesEnabled(g) && !(await to.first().isEnabled({ timeout })))
       throw new PbError('E_STATE', 'it is disabled now');
+    if (to && usesEnabled(g) && drawnOff(to)) await enabled(to);
     if (to) wentTo(page, foundNow(to)?.node);
     const at = to && 'pointer' in g ? pressedAt(to) : to;
     if ('pointer' in g && g.pointer === 'move' && g.by) {
@@ -141,6 +161,11 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     // Where the mouse ends up, for a mouse path that starts here.
     if (at && 'pointer' in g) mouseAt.set(page, at);
   };
+  /** Input on an element that Playwright waited for in vain, since it is switched off, says so. */
+  const given: Surface<Locator>['input'] = (to, g) =>
+    giveInput(to, g).catch(async (e: Error) => {
+      throw to && e.name === 'TimeoutError' && /is not enabled/.test(e.message) ? await off(to) : e;
+    });
   const giveDrag: NonNullable<Surface<Locator>['drag']> = async (what, to, path) => {
     await ready(what);
     if (!('by' in to)) await ready(to);
@@ -177,7 +202,11 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     level: 'isolated',
     tags: ['browser'],
     frame: async () => (await pageFrame(page)).snap,
-    each: side.each,
+    each: (a, thing, visit) =>
+      side.each(a, thing, (l) => {
+        if (!('it' in thing)) called.set(l, targetLabel(thing));
+        return visit(l);
+      }),
     count: (_a, thing) => side.count(thing),
     now: (_a, thing, m) => side.now(thing, m),
     them: (locs) => side.them(locs),
@@ -202,7 +231,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     where: async () => ({ url: page.url(), title: await page.title() }),
     isA: (l, types) => side.isA(l, types),
     // The step's input: the rows and requests it causes are the step's on the test's watch.
-    input: (at, g) => stepInput(page, () => giveInput(at, g)),
+    input: (at, g) => stepInput(page, () => given(at, g)),
     drag: (from, to, path) => stepInput(page, () => giveDrag(from, to, path)),
     async look(l) {
       const at = await nodeNow(l);
@@ -225,6 +254,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
         shownList(at.snap, at.node, async (node) => (await holdSame(page, { ...at, node }, until())).loc)
       );
     },
+    asks: (counts) => openAsks(page, counts),
     async show(l) {
       if (mode === 'full') return (await ready(l)).scrollIntoViewIfNeeded({ timeout });
       // A person turns the wheel over each box that keeps it out of view, from the page inwards, until

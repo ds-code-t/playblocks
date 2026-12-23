@@ -1,6 +1,7 @@
-// What a page asks while a secret is typed into it. A page that asks its server at each key (a list of
-// suggestions) is answered long after the last letter, and may then show how the secret begins; so
-// the typing is over once the page has its answers and a moment to show them.
+// What a page asks its server while a text is typed into it. A page that asks at each key (a list of
+// suggestions) is answered long after the last letter: only then does a list have what was typed. It may show
+// then how a secret begins too, so the typing of one is over once the page has its answers and a moment to
+// show them.
 import type { Page, Request, WebSocket } from '@playwright/test';
 
 /** What a page makes of an answer comes this long after it at most (ms). */
@@ -23,6 +24,24 @@ export function countSent(page: Page): void {
   page.on('websocket', (ws: WebSocket) => ws.on('framesent', () => n.frames++));
 }
 
+/** What a page asks from now on and has no answer to yet, of what `counts`, until it is stopped. */
+export function openAsks(page: Page, counts: (r: Request) => boolean): { open(): boolean; stop(): void } {
+  const open = new Set<Request>();
+  const began = (r: Request) => void (counts(r) && open.add(r));
+  const ended = (r: Request) => void open.delete(r);
+  page.on('request', began);
+  page.on('requestfinished', ended);
+  page.on('requestfailed', ended);
+  return {
+    open: () => open.size > 0,
+    stop() {
+      page.off('request', began);
+      page.off('requestfinished', ended);
+      page.off('requestfailed', ended);
+    },
+  };
+}
+
 /**
  * Follow what a page asks from now on. `asked` is told once, when it asks: anything while the text is
  * typed, and after that what `tells` says holds a beginning (a page that asks from a queue).
@@ -32,7 +51,6 @@ export function followAsks(
   tells: (text: string) => boolean,
   asked: () => void,
 ): { answered(): Promise<void> } {
-  const open = new Set<Request>();
   const frames = sent.get(page)?.frames ?? 0;
   let typing = true;
   let any = false;
@@ -41,19 +59,15 @@ export function followAsks(
     if (!any) asked();
     any = true;
   };
-  const began = (r: Request) => {
-    if (!typing && !tells(`${r.url()} ${r.postData() ?? ''}`)) return;
-    open.add(r);
+  const asks = openAsks(page, (r) => {
+    if (!typing && !tells(`${r.url()} ${r.postData() ?? ''}`)) return false;
     ask();
-  };
-  const ended = (r: Request) => void open.delete(r);
+    return true;
+  });
   // A new document: nothing of the old one answers any more.
   const left = () => {
     gone = true;
   };
-  page.on('request', began);
-  page.on('requestfinished', ended);
-  page.on('requestfailed', ended);
   page.on('domcontentloaded', left);
   return {
     /** The text is whole: resolves once the page has answered what it asked. */
@@ -64,12 +78,10 @@ export function followAsks(
       for (let until = whole + LEAST_MS; !gone && !page.isClosed(); ) {
         await sleep(50);
         const now = Date.now();
-        if (open.size) until = Math.max(until, now + TAIL_MS);
+        if (asks.open()) until = Math.max(until, now + TAIL_MS);
         if (now >= Math.min(until, whole + MOST_MS)) break;
       }
-      page.off('request', began);
-      page.off('requestfinished', ended);
-      page.off('requestfailed', ended);
+      asks.stop();
       page.off('domcontentloaded', left);
     },
   };

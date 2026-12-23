@@ -1,10 +1,11 @@
 // The doer of `set`: a name ends holding a value (kept by the saving rules, as `save` keeps one), or
 // a field ends holding exactly the value given, each kind of field reaching it its own way: a list
-// is chosen from, a box that is checked or not is pressed until it is as said, a slider is moved by
-// its keys, and a text field is emptied and typed into (filled straight in full access).
+// is chosen from, by typing where it is typed in, a box that is checked or not is pressed until it is
+// as said, a slider is moved by its keys, and a text field is emptied and typed into (filled straight in
+// full access).
 import { PbError } from '../registry/index.ts';
 import { plainOf } from '../lexicon/index.ts';
-import { setIn } from './choose.ts';
+import { setIn, setTyped } from './choose.ts';
 import { asHeld, asTaken } from './datefields.ts';
 import { defineDoer, type DoKit } from './doers.ts';
 import { nameFilled } from './slots.ts';
@@ -28,9 +29,10 @@ defineDoer('set', async (a, k) => {
   const want = k.text(a.value, 'typed');
   await k.surface.each(a, a.target, async (hit) => {
     const look = await k.surface.look(hit);
-    // A list a person chooses from (one that takes no typing).
-    if (look.role === 'listbox' || (look.role === 'combobox' && !look.states.includes('editable')))
-      return setIn(hit, want, k);
+    // A list a person chooses from; one that is typed in is searched by typing.
+    const how = k.mode === 'full' ? 'set' : 'replace';
+    if (look.role === 'listbox' || look.role === 'combobox')
+      return look.states.includes('editable') ? setTyped(hit, { text: want, how }, k) : setIn(hit, want, k);
     if (CHECKABLE.has(look.role)) {
       const on = !OFF.test(want.trim());
       const press = () => k.surface.input(hit, { pointer: 'press' });
@@ -49,7 +51,7 @@ defineDoer('set', async (a, k) => {
     }
     if (look.role === 'slider') return slideTo(hit, Number(plainOf(want.trim(), 'number')), k);
     const text = look.inParts ? asHeld(want, look.inParts) : asTaken(want, look);
-    return k.surface.input(hit, { text, how: k.mode === 'full' ? 'set' : 'replace' });
+    return k.surface.input(hit, { text, how });
   });
 });
 

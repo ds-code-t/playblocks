@@ -167,6 +167,8 @@ export interface SNode {
    * too), and what it says while nothing is.
    */
   list?: { chosen: string; prompt?: string };
+  /** The list it has open, where the page does not say which one that is (`listBeside`). */
+  opens?: Element;
   /** A date or a time the page draws in parts (`drawndate.ts`): the kind of the browser's own field it is as. */
   date?: 'date' | 'datetime-local' | 'month' | 'time';
   /** Where on it a pointer lands on it, from the corner inside its border: only where its middle is covered. */

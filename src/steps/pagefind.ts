@@ -160,6 +160,16 @@ export async function hold(page: Page, snap: Snapshot, driver: BrowserDriver, n:
   return l;
 }
 
+/**
+ * Whether a held drop-down was switched off when it was found, where a press on it goes to what the page
+ * draws, which takes one all the same: told by that frame, with no look at the page.
+ */
+export function drawnOff(l: Locator): boolean {
+  const at = found.get(l);
+  const n = at?.frame().node(at.ref);
+  return !!n && n.role === 'combobox' && !!(n.list || n.press) && n.states.includes('disabled');
+}
+
 /** The held drawing of a control the page draws itself, by the control's locator. */
 const pressed = new WeakMap<Locator, Locator>();
 

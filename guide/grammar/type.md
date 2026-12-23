@@ -22,7 +22,7 @@ An element type PlayBlocks ships.
 - `Close Button`: The button, often an X, that closes something. `click the Close Button in the Dialog`
 - `Column`: The cells of one column, named by its header. `ensure every Cell of the "Status" Column is "Done"`
 - `Column Header`: The title of one column. `click the "Price" Column Header`
-- `Combobox`: A box that is typed into and offers a list to choose from. `enter "Par" into the "City" Combobox`
+- `Combobox`: A box that is typed into and offers a list to choose from: `enter` types in it, `set` and `select` choose the option too. `enter "Par" into the "City" Combobox`
 - `Copy Button`: The button that copies something. `click the Copy Button near the "Code" Text`
 - `Data Cell`: One value of a data row. `ensure the "status" Data Cell of the 1st Data Row is "open"`
 - `Data Row`: One row of data handed to the step. `for every Data Row in {{orders}}:`

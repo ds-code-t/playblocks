@@ -85,12 +85,16 @@ export function belongsTo(of: SNode[], types: Sides = {}): Stands {
   return (how ? WAYS[how]?.(of) : undefined) ?? inside(els(of), mayBeWhole({ ...types, several: false }));
 }
 
-/** What an element opens: the lists it names by aria-controls or aria-owns, wherever they are drawn. */
+/**
+ * What an element opens: the lists it names by aria-controls or aria-owns, wherever they are drawn, and the
+ * one it has open where it names none.
+ */
 export const opensOf = (n: SNode): Element[] =>
   `${n.el.getAttribute('aria-controls') ?? ''} ${n.el.getAttribute('aria-owns') ?? ''}`
     .split(/\s+/)
     .filter(Boolean)
     .map((id) => byIdFrom(n.el, id))
+    .concat(n.opens ?? [])
     .filter((x): x is Element => !!x);
 
 /**

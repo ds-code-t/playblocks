@@ -118,6 +118,15 @@ const CHOSEN = /(select(ed|ion)|single|chosen)[-_]*(item|value|text|label)|has[-
 /** What it calls words of either kind while they only ask (Element Plus calls both by both names). */
 const FAINT = /transparent/i;
 
+/** The words of what is chosen in the lists a control names, as each option says it of itself. */
+function chosenIn(el: Element, known: Known): Set<string> {
+  const ids = `${el.getAttribute('aria-controls') ?? ''} ${el.getAttribute('aria-owns') ?? ''}`.split(/\s+/);
+  const options = ids.flatMap((id) => [
+    ...((id && known.byId(el, id)?.querySelectorAll('[aria-selected="true"]')) || []),
+  ]);
+  return new Set(options.map((o) => norm(o.textContent)));
+}
+
 /** What a part of a control is called by its own markup, from the element its words stand in outwards. */
 function* callings(p: Part, control: Element): Generator<string> {
   let e: Element | null = p.at.el;
@@ -128,8 +137,12 @@ function* callings(p: Part, control: Element): Generator<string> {
 const isChosen = (p: Part, control: Element): boolean =>
   [...callings(p, control)].some((c) => CHOSEN.test(c));
 
-/** Whether a part only asks for a choice: its markup calls it so, and not a choice as well. */
-const asks = (p: Part, control: Element): boolean =>
+/**
+ * Whether a part only asks for a choice: its markup calls it so, and not a choice as well. One in the words
+ * of what is chosen in its list is that choice, drawn faint while the list is open (Element Plus).
+ */
+const asks = (p: Part, control: Element, chosen: Set<string>): boolean =>
+  !chosen.has(norm(p.words)) &&
   [...callings(p, control)].some((c) => PROMPT.test(c) && (!CHOSEN.test(c) || FAINT.test(c)));
 
 /** Whether parts are several things chosen, a chip each: each stands alone in a box made as those beside it are. */
@@ -147,11 +160,12 @@ function inChips(parts: Part[]): boolean {
 }
 
 /** What a drop-down with no text box says; undefined where the words in it are all of one thing chosen. */
-function saidIn(tree: Tree, n: SNode): DrawnList | undefined {
+function saidIn(tree: Tree, n: SNode, known: Known): DrawnList | undefined {
   if (!shown(n) || n.value !== undefined || n.tag === 'select' || n.tag.startsWith('pb-')) return undefined;
   const lists = [...n.el.querySelectorAll('[role="listbox"]')];
   const parts = partsIn(tree, n.el).filter((p) => !lists.some((l) => l.contains(p.at.el)));
-  const prompts = parts.filter((p) => asks(p, n.el));
+  const inList = chosenIn(n.el, known);
+  const prompts = parts.filter((p) => asks(p, n.el, inList));
   const chosen = parts.filter((p) => !prompts.includes(p));
   const several = inChips(chosen);
   if (!lists.length && !prompts.length && !several) return undefined;
@@ -209,7 +223,7 @@ function emptyRound(tree: Tree, n: SNode, known: Known): DrawnList | undefined {
 
 /** What the page draws for a combobox that shows nothing itself; undefined for any other element. */
 export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undefined {
-  if (n.role === 'combobox' && n.tag !== 'input') return saidIn(tree, n) ?? emptyRound(tree, n, known);
+  if (n.role === 'combobox' && n.tag !== 'input') return saidIn(tree, n, known) ?? emptyRound(tree, n, known);
   const away = n.level === 'hidden';
   if (n.role !== 'combobox' || n.tag !== 'input' || n.el.hasAttribute('list')) return undefined;
   if ((n.value && !away) || n.el.closest('[aria-hidden="true"]')) return undefined;
@@ -229,6 +243,7 @@ export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undef
     const all = norm(n.value).toLowerCase();
     return !!all && said.length > 0 && said.every((p) => all.includes(norm(p.words).toLowerCase()));
   };
+  const inList = chosenIn(n.el, known);
   /** The nearest thing of a control's size round it, for one that says nothing at all. */
   let bare: Shown | undefined;
   let e = n.el.parentElement;
@@ -244,7 +259,7 @@ export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undef
       if (isLine(at)) bare ??= at;
       continue;
     }
-    const prompts = parts.filter((p) => asks(p, e!));
+    const prompts = parts.filter((p) => asks(p, e!, inList));
     const said = parts.filter((p) => !prompts.includes(p));
     if (typed && !said.every((p) => isChosen(p, e!) || tagOf(p, e!))) return undefined;
     const tags = said.map((p) => tagOf(p, e!)).filter((t): t is Element => !!t);
@@ -277,6 +292,45 @@ export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undef
   return away && bare
     ? { chosen: '', drawn: bare, box: bare.box, ...pressed(tree, n, bare, []), ...opened(n, bare) }
     : undefined;
+}
+
+/** How far from a drop-down the list it opens is drawn, at most: under it or over it (CSS pixels). */
+const BESIDE = 12;
+
+/**
+ * The list an open drop-down has open where the page does not say which (PrimeReact): of those that are no
+ * other's, the one that shows right under it or over it, with what is drawn round it (a box to search in it).
+ */
+export function listBeside(tree: Tree, n: SNode, lists: SNode[]): SNode | undefined {
+  if (!shown(n)) return undefined;
+  const { x, y, w, h } = n.box;
+  const near = lists.filter((l) => {
+    if (l.el.contains(n.el) || n.el.contains(l.el)) return false;
+    for (let e: Element | null = l.el; e && !e.contains(n.el); e = e.parentElement) {
+      const b = tree.byEl.get(e)?.box;
+      const apart = b && Math.min(Math.abs(b.y - y - h), Math.abs(y - b.y - b.h));
+      if (b && apart! <= BESIDE && b.x < x + w && x < b.x + b.w) return true;
+    }
+    return false;
+  });
+  return near.length === 1 ? near[0] : undefined;
+}
+
+/** What the markup calls an option that is chosen, where that is all there is to say so. */
+const PICKED = /(^|[-_\s])selected(\s|$)/i;
+
+/**
+ * What is chosen in the lists a drop-down has open, where the options drawn there have no role to say it with
+ * and only their markup's own word does (Ant Design 6).
+ */
+export function pickedIn(tree: Tree, n: SNode, lists: Element[]): SNode[] {
+  for (const list of lists)
+    for (let e: Element | null = list; e && !e.contains(n.el); e = e.parentElement) {
+      const all = [...e.querySelectorAll('[class*="selected" i]:not([role], [aria-selected])')];
+      const picked = all.filter((o) => PICKED.test(o.getAttribute('class') ?? ''));
+      if (picked.length) return picked.flatMap((o) => tree.byEl.get(o) ?? []);
+    }
+  return [];
 }
 
 /** Whether a drop-down is open, as the one arrow drawn in it says where the text box says nothing (PrimeReact). */

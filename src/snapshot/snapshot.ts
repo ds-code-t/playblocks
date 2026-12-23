@@ -3,9 +3,10 @@
 import type * as Linkedom from 'linkedom';
 import { pointedNumber } from '../lexicon/index.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
+import { isListOf, opensOf } from './belongs.ts';
 import { rowsApart, TABLE } from './columns.ts';
 import { drawnDate } from './drawndate.ts';
-import { drawnList, pressedThrough } from './drawnlist.ts';
+import { drawnList, listBeside, pickedIn, pressedThrough } from './drawnlist.ts';
 import { faceOf } from './faces.ts';
 import { behind, showsNow } from './shown.ts';
 import { onlyStyleWords, textsOn, wordsUnseen } from './stylewords.ts';
@@ -1243,6 +1244,21 @@ export class Snapshot {
       if (at) n.pressAt = at;
       else n.box = drawn.box;
       if (!face.own) n.press = drawn.ref;
+    }
+    const boxes = this.nodes.filter((n) => n.role === 'combobox' && n.level !== 'hidden');
+    const open = boxes.filter((n) => n.states.includes('expanded'));
+    if (!open.length) return;
+    // Those that name no list have the one beside them.
+    const free = this.nodes.filter(
+      (l) =>
+        l.role === 'listbox' &&
+        l.tag !== 'select' &&
+        l.level !== 'hidden' &&
+        !boxes.some((n) => isListOf(l, n)),
+    );
+    for (const n of open) {
+      if (!opensOf(n).length) n.opens = listBeside(this, n, free)?.el;
+      for (const o of pickedIn(this, n, opensOf(n))) o.states.push('selected');
     }
   }
 

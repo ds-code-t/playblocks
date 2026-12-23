@@ -553,6 +553,13 @@ export function revealWords(snap: Snapshot, s: RevealAction): string {
 export const usesEnabled = (g: Gesture): boolean =>
   !('focus' in g || 'scroll' in g || ('pointer' in g && g.pointer === 'move'));
 
+/** Why one that stayed disabled took no input, as the line calls it. */
+export const switchedOff = (said: string): PbError =>
+  new PbError('E_STATE', `${said} is disabled`, {
+    possibleCause:
+      'this may be because a dialog in front of it needs an answer first (accept or dismiss the Dialog), or because the page enables it only once something else is done',
+  });
+
 /**
  * What covers a node, when all that stands between a person and it is a cover a step may not close, or
  * one nobody can: what its own style draws over its words.
@@ -1013,11 +1020,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
   const enabled = async (n: SNode, q: Query): Promise<SNode> => {
     const end = Date.now() + timeout;
     while (n.states.includes('disabled')) {
-      if (Date.now() > end)
-        throw new PbError('E_STATE', `${saidOf(q)} is disabled`, {
-          possibleCause:
-            'a dialog in front of it may need an answer first (accept or dismiss the Dialog), or it may still be disabled',
-        });
+      if (Date.now() > end) throw switchedOff(saidOf(q));
       await sleep(200);
       n = await target(q);
     }

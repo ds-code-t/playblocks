@@ -3,7 +3,10 @@
 // one whose words are called a prompt and a choice, one typed in that opens by its arrow, one whose list
 // goes to an option cut off that the mouse is over, one with words right beside its text box, one with a cross on each
 // of several, one whose lines say of nothing that they are options, and one with no text box whose place for what is
-// chosen is faded out while nothing is. While its list is open there is still one of its name.
+// chosen is faded out while nothing is. While its list is open there is still one of its name: also where the
+// page says of no list that it is the one opened, with a box to search in over it, and where what is chosen is
+// drawn as faint as a prompt meanwhile. One of several knows what it has chosen where its words stand on the
+// combobox itself, and where only the markup's own word says which options are.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
@@ -24,7 +27,7 @@ const PAGE = `<!doctype html><title>Lists</title><style>
   .arrow { position: absolute; right: 4px; top: 6px; width: 16px; height: 16px; background: #ccc; }
   .chip { display: inline-block; background: #ddd; padding: 0 4px; margin-right: 4px; }
   .chip svg { width: 12px; height: 12px; background: #a00; }
-  .faint { color: #999; }
+  .faint { color: #999; } .away { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .list { position: absolute; z-index: 5; width: 260px; background: #fff; border: 1px solid #888; margin: 0; padding: 0; list-style: none; }
   .window { height: 100px; overflow: auto; position: relative; } .row { height: 30px; } .none { width: 0; height: 0; overflow: hidden; }
 </style>
@@ -53,15 +56,22 @@ const PAGE = `<!doctype html><title>Lists</title><style>
   <div id="Moor" class="box clear"><input id="moor" role="combobox" readonly aria-expanded="false" aria-controls="m-Moor"><span class="said"></span></div>
   <label for="glen">Glen</label>
   <div id="Glen" class="box"><span id="glen" class="said" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-controls="m-Glen"></span><div class="arrow"></div></div>
+  <label for="pear">Pear</label>
+  <div id="Pear" class="box"><div class="away"><input id="pear" readonly aria-haspopup="listbox"></div><span class="said"></span><div class="arrow" role="button" aria-haspopup="listbox" aria-expanded="false"></div></div>
+  <label id="docks-l">Docks</label>
+  <div id="Docks" class="box" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="docks-l"><span class="said"></span></div>
+  <label for="quay">Quay</label>
+  <div id="Quay" class="box"><span class="said"></span><input id="quay" role="combobox" aria-expanded="false" aria-controls="m-Quay" style="width: 60px"></div>
   <label id="ghost-l">Ghost</label>
   <div><span role="combobox" tabindex="0" aria-expanded="false" aria-labelledby="ghost-l" style="opacity: 0">none</span></div>
 </main>
 <script>
   const has = { Town: ['Bath', 'York'], Ports: ['Cork', 'Bari', 'Oslo'], Ferry: ['Kiel', 'Oban'], River: ['Oder', 'Rhine'], Lake: ['Como', 'Garda'],
-    Hill: ['Kent', 'Down'], Year: Array.from({ length: 200 }, (_, i) => String(1900 + i)), Wood: ['Oak', 'Pine'], Inks: ['Red', 'Blue', 'Green'], Moor: ['Exmoor', 'Dartmoor'], Glen: ['Affric', 'Coe'] };
-  const chosen = { Town: [], Ports: ['Cork', 'Bari'], Ferry: [], River: [], Lake: ['Como'], Hill: ['Kent'], Year: ['1950'], Wood: ['Oak'], Inks: ['Red', 'Blue'], Moor: ['Exmoor'], Glen: [] };
+    Hill: ['Kent', 'Down'], Year: Array.from({ length: 200 }, (_, i) => String(1900 + i)), Wood: ['Oak', 'Pine'], Inks: ['Red', 'Blue', 'Green'], Moor: ['Exmoor', 'Dartmoor'], Glen: ['Affric', 'Coe'], Pear: ['Comice', 'Conference'], Docks: ['Hull', 'Dover', 'Leith'], Quay: ['East', 'West', 'North'] };
+  const chosen = { Town: [], Ports: ['Cork', 'Bari'], Ferry: [], River: [], Lake: ['Como'], Hill: ['Kent'], Year: ['1950'], Wood: ['Oak'], Inks: ['Red', 'Blue'], Moor: ['Exmoor'], Glen: [], Pear: ['Comice'], Docks: ['Hull', 'Dover'], Quay: ['East', 'West', 'North'] };
   let turns = 0;
-  const labelled = { Town: 'town-l', Ports: 'ports-l', Ferry: 'ferry-l', River: 'river-l' };
+  const labelled = { Town: 'town-l', Ports: 'ports-l', Ferry: 'ferry-l', River: 'river-l', Docks: 'docks-l' };
+  const several = ['Ports', 'Inks', 'Docks', 'Quay'];
   const $ = (id) => document.getElementById(id);
   const says = (name) => [...$(name).querySelectorAll('[aria-expanded]'), $(name)].filter((e) => e.hasAttribute('aria-expanded'));
   $('Ports').querySelector('select').innerHTML = '<option></option>'.repeat(450);
@@ -71,12 +81,12 @@ const PAGE = `<!doctype html><title>Lists</title><style>
     if (name === 'Town' || name === 'Ports') $(name.toLowerCase()).value = all.join(', ');
     if (name === 'Hill') return void ($('hill').value = all[0]);
     if (name === 'Ports') said.innerHTML = all.map((v, i) => '<span>' + v + (i < all.length - 1 ? '<b>,</b>' : '') + '</span> ').join('');
-    else if (name === 'Inks') said.innerHTML = all.map((v) => '<span class="chip" role="button" tabindex="-1"><span>' + v + '</span><svg data-testid="RemoveIcon"></svg></span>').join('');
+    else if (name === 'Inks' || name === 'Quay') said.innerHTML = all.map((v) => '<span class="chip" role="button" tabindex="-1"><span>' + v + '</span><svg data-testid="RemoveIcon"></svg></span>').join('');
     else if (name === 'Ferry') said.innerHTML = all.length ? '<span>' + all[0] + '</span>' : '<span class="list-placeholder faint">Pick a ferry</span>';
     else if (name === 'River') said.innerHTML = all.length ? all[0] : '<i aria-hidden="true">\\u200b</i>';
     else if (name === 'Lake') { said.className = 'said selected-item list-placeholder' + (all.length ? '' : ' is-transparent faint'); said.textContent = all[0] ?? 'Pick a lake'; }
     else if (name === 'Glen') { said.textContent = all[0] ?? 'nothing yet'; said.style.opacity = all.length ? 1 : 0; }
-    else said.textContent = all[0] ?? '';
+    else said.textContent = all.join(', ');
   };
   // River's list fades out: it stands there for a while with nothing that names it.
   const shut = (name) => { const gone = $('list-' + name); if (gone && name === 'River') { gone.id = gone.firstElementChild.id = ''; setTimeout(() => gone.remove(), 600); } else gone?.remove(); for (const e of says(name)) e.ariaExpanded = 'false'; if (!$(name).querySelector('input')) $(name).removeAttribute('aria-controls'); };
@@ -86,12 +96,14 @@ const PAGE = `<!doctype html><title>Lists</title><style>
     const list = document.createElement('div');
     list.id = 'list-' + name;
     const at = $(name).getBoundingClientRect();
-    const rows = (all, role) => all.map((v) => '<div class="row"' + (role ? ' role="option" aria-selected="' + chosen[name].includes(v) + '"' : '') + '>' + v + '</div>').join('');
+    const rows = (all, role) => all.map((v) => '<div class="row' + (!role && chosen[name].includes(v) ? ' row-selected' : '') + '"' + (role ? ' role="option" aria-selected="' + chosen[name].includes(v) + '"' : '') + '>' + v + '</div>').join('');
+    if (name === 'Lake') $(name).querySelector('.said').classList.add('is-transparent', 'faint');
     const by = labelled[name] ? ' aria-labelledby="' + labelled[name] + '"' : '';
     list.className = 'list';
-    if (name === 'Moor') list.innerHTML = '<div id="m-Moor" role="listbox" class="none"><div role="option">Exmoor</div></div><div>' + rows(has.Moor) + '</div>';
+    if (name === 'Moor' || name === 'Quay') list.innerHTML = '<div id="m-' + name + '" role="listbox" class="none"><div role="option">' + has[name][0] + '</div></div><div>' + rows(has[name]) + '</div>';
     else if (name === 'Year') list.innerHTML = '<div id="m-Year" role="listbox" class="window"><div style="position: relative; height: 6000px"></div></div>';
     else if (name === 'Town') list.innerHTML = '<div id="m-Town"><div role="listbox"' + by + '>' + rows(has.Town, true) + '</div></div>';
+    else if (name === 'Pear') list.innerHTML = '<div><input></div><div role="listbox" aria-label="Option List">' + rows(has.Pear, true) + '</div>';
     else list.innerHTML = '<div role="listbox" id="m-' + name + '"' + by + '>' + rows(has[name], true) + '</div>';
     // One with no text box holds its own list, drawn over what is below.
     if (name === 'Ferry') { $(name).append(list); list.style.left = '0'; list.style.top = '30px'; }
@@ -101,10 +113,10 @@ const PAGE = `<!doctype html><title>Lists</title><style>
       const v = e.target.closest('.row')?.textContent;
       if (!v) return;
       e.stopPropagation();
-      const many = name === 'Ports' || name === 'Inks';
+      const many = several.includes(name);
       // A press on one that is chosen beside others takes it away.
       chosen[name] = !many ? [v] : chosen[name].includes(v) ? chosen[name].filter((x) => x !== v) : [...chosen[name], v];
-      if (many) for (const r of list.querySelectorAll('.row')) r.ariaSelected = chosen[name].includes(r.textContent);
+      if (many) for (const r of list.querySelectorAll('.row')) if (name === 'Quay') r.classList.toggle('row-selected', chosen.Quay.includes(r.textContent)); else r.ariaSelected = chosen[name].includes(r.textContent);
       draw(name);
       document.title = name + ' ' + chosen[name].join() + (turns > 30 ? ' after ' + turns + ' turns of the wheel' : '');
       if (!many) shut(name);
@@ -141,7 +153,7 @@ const PAGE = `<!doctype html><title>Lists</title><style>
 /** Each on a fresh page: the lines, and what the page was told (its title), or how the last fails. */
 const LINES: [string[], (string | RegExp)?][] = [
   // Ghost has nothing that shows.
-  [['ensure exactly 12 Dropdowns are visible', 'ensure the "Ghost" Dropdown is not visible']],
+  [['ensure exactly 15 Dropdowns are visible', 'ensure the "Ghost" Dropdown is not visible']],
   [
     [
       'ensure the "Glen" Dropdown is empty',
@@ -170,6 +182,19 @@ const LINES: [string[], (string | RegExp)?][] = [
   [
     ['set the "Ports" Dropdown to "Bari", then set it to "Bari"', 'ensure the "Ports" Dropdown is "Bari"'],
     'Ports Bari',
+  ],
+  [
+    ['set the "Docks" Dropdown to "Leith"', 'select "Leith" and "Hull" from the "Docks" Dropdown'],
+    'Docks Leith,Hull',
+  ],
+  [
+    [
+      'select "East" from the "Quay" Dropdown',
+      'ensure the "Quay" Dropdown is "East, West, North"',
+      'set the "Quay" Dropdown to "West"',
+      'ensure the "Quay" Dropdown is "West"',
+    ],
+    'Quay West',
   ],
   [['set the "Lake" Dropdown to "Garda", then set it to "Garda"'], 'Lake Garda'],
   // One that is chosen is not taken away by choosing it.
@@ -203,6 +228,16 @@ const LINES: [string[], (string | RegExp)?][] = [
     ],
     'River Oder',
   ],
+  [
+    [
+      'click the "Pear" Dropdown',
+      'ensure exactly 15 Dropdowns are visible',
+      `ensure the "Pear" Dropdown's options are "Comice" and "Conference"`,
+      'select "Conference" from the "Pear" Dropdown',
+    ],
+    'Pear Conference',
+  ],
+  [['click the "Lake" Dropdown', 'ensure the "Lake" Dropdown is "Como", then ensure it is not empty']],
   [
     [
       'ensure the "Lake" Dropdown is "Como"',

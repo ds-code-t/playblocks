@@ -109,6 +109,13 @@ function placesIn(table: Element): Map<Element, Place> {
   return places;
 }
 
+/** How many columns some cells stand in. One over several may say more of them than there are (a row's details). */
+const across = (cells: Iterable<[Element, Place]>): number => {
+  let all = 0;
+  for (const [, p] of cells) if (p.to - p.from === 1) all = Math.max(all, p.to);
+  return all;
+};
+
 /**
  * The table with the rows of one that holds titles alone: the one other table beside it, after it, with as
  * many columns and no titles of its own (one of totals alone may follow); undefined for every other table.
@@ -120,9 +127,6 @@ function rowsOf(titles: Element, placesOf: (table: Element) => Map<Element, Plac
   const cell = titles.querySelector(VALUES);
   if (cell?.closest(TABLE) === titles && !cell.closest(UNDRAWN) && !filters(cell)) return undefined;
   const cellsOf = (table: Element) => [...placesOf(table)].filter(([c]) => !c.closest(UNDRAWN));
-  // A cell over several columns may say more of them than there are (a row's details).
-  const across = (cells: [Element, Place][]) =>
-    cells.reduce((n, [, p]) => (p.to - p.from === 1 ? Math.max(n, p.to) : n), 0);
   const own = cellsOf(titles).filter(([c]) => c.matches(TITLES) || !filters(c));
   if (!own.length || !own.every(([c]) => c.matches(TITLES))) return undefined;
   const wide = across(own);
@@ -182,6 +186,13 @@ export function columns(box: (e: Element) => Drawn | undefined) {
     if (!places) tables.set(table, (places = placesIn(table)));
     return places;
   };
+  const wide = new Map<Element, number>();
+  /** Whether a cell stands over all the columns of its table (a row opened, `No orders`). */
+  const overAll = (table: Element, p: Place): boolean => {
+    let all = wide.get(table);
+    if (all === undefined) wide.set(table, (all = across(placesOf(table))));
+    return all > 1 && p.from === 0 && p.to >= all;
+  };
   const apart = new Map<Element, Element | undefined>();
   /** The table whose columns a title is one of: its own, or the one with the rows where the titles stand apart. */
   const tableUnder = (title: Element): Element => {
@@ -220,6 +231,8 @@ export function columns(box: (e: Element) => Drawn | undefined) {
     // cell of their columns: what it holds to filter them by is.
     if (e.matches(CELL) && (!placesOf(at).has(e) || (at === table && tableUnder(title) !== table)))
       return false;
+    // One over all the columns is of none of them.
+    if (overAll(at, c) && !overAll(at, t)) return false;
     return (at !== table || c.row > t.row) && covers(t, c);
   };
   const drawnUnder = (title: Drawn, e: Drawn): boolean => {

@@ -29,7 +29,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Close Button` | The button, often an X, that closes something. | `click the Close Button in the Dialog` | src/element-types/catalog.ts |
 | `Column` | The cells of one column, named by its header. | `ensure every Cell of the "Status" Column is "Done"` | src/element-types/catalog.ts |
 | `Column Header` | The title of one column. | `click the "Price" Column Header` | src/element-types/catalog.ts, profile angular-material (built in), profile mui (built in), profile ag-grid (built in), profile kendo (built in), profile devextreme (built in) |
-| `Combobox` | A box that is typed into and offers a list to choose from. | `enter "Par" into the "City" Combobox` | src/element-types/catalog.ts |
+| `Combobox` | A box that is typed into and offers a list to choose from: `enter` types in it, `set` and `select` choose the option too. | `enter "Par" into the "City" Combobox` | src/element-types/catalog.ts |
 | `Copy Button` | The button that copies something. | `click the Copy Button near the "Code" Text` | src/element-types/catalog.ts |
 | `Data` | What a query finds in stored data. | `for every Data in {{orders}}:` | src/backbone/definitions.ts |
 | `Data Cell` | One value of a data row. | `ensure the "status" Data Cell of the 1st Data Row is "open"` | src/element-types/catalog.ts |

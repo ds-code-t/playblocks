@@ -9,6 +9,7 @@ export {
   type WatchRow,
   type WatchStep,
 } from './watch.ts';
+export { openAsks } from './asks.ts';
 export { setWatchMasker } from './masker.ts';
 export { type FeedStamp, feedMarksSource, feedOf } from './feed.ts';
 export { turnedIn, type Turns, turnsIn } from './turning.ts';

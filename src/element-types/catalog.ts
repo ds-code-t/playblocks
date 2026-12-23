@@ -262,7 +262,8 @@ export const CATALOG: Record<string, Category> = {
   },
   combobox: {
     tags: ['typeable', 'choosable', 'settable', 'expandable'],
-    about: 'A box that is typed into and offers a list to choose from.',
+    about:
+      'A box that is typed into and offers a list to choose from: `enter` types in it, `set` and `select` choose the option too.',
     example: 'enter "Par" into the "City" Combobox',
     members: { options: OPTIONS },
     roles: ['combobox'],

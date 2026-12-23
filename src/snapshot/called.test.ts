@@ -118,12 +118,13 @@ test('cells over several columns and rows, and a grid that numbers its columns, 
     page(`<table><tr>${at('Name', 'rowspan="2"', 'th')}${at('Place', 'colspan="2"', 'th')}${at('Age', 'rowspan="2"', 'th')}</tr>
     <tr>${at('Town', '', 'th')}${at('Street', '', 'th')}</tr>
     <tr>${at('n1', 'rowspan="2"')}${at('t1')}${at('s1')}${at('a1')}</tr><tr>${at('t2')}${at('s2')}${at('a2')}</tr>
-    <tr>${at('n3')}${at('both', 'colspan="2"')}${at('a3')}</tr></table>`);
+    <tr>${at('n3')}${at('both', 'colspan="2"')}${at('a3')}</tr><tr>${at('opened', 'colspan="4"')}</tr><tr>${at('none', 'colspan="100"')}</tr></table>`);
   // The title of a cell is the one right over it, not that of the group its column is in.
   assert.deepEqual(ids(spans, 'the Column Header of the 2nd "Town" Cell'), ['Town']);
   assert.deepEqual(ids(spans, 'the Column Header of the 1st "Name" Cell'), ['Name']);
   assert.deepEqual(ids(spans, 'every Column Header of the Cell containing "both"'), ['Town', 'Street']);
   const under = (s: Snapshot, title: string) => ids(s, `every "${title}" Cell`);
+  // A cell over all the columns is of none of them.
   assert.deepEqual(under(spans, 'Name'), ['n1', 'n3']);
   assert.deepEqual(under(spans, 'Town'), ['t1', 't2', 'both']);
   assert.deepEqual(under(spans, 'Street'), ['s1', 's2', 'both']);
@@ -167,17 +168,13 @@ test("a table in another's cell keeps its own columns, and titles in a table of 
   const flat = `<thead><tr>${['Item', 'Qty'].map((t, i) => `<th data-pb-box="${i * 80},20,80,0">${t}</th>`).join('')}</tr></thead>`;
   const details = `<tr><td colspan="4" data-pb-box="0,60,160,40"><table><tr>${at('th', 'Lot', 0, 60)}</tr><tr>${at('td', 'l1', 0, 80)}</tr></table></td></tr>`;
   const totals = `<div><table><tfoot>${row('td', ['i9', 'q9'], 60)}</tfoot></table></div>`;
-  // The details' own cell is over all the columns: of the one in their middle.
+  // The details' own cell is over all the columns, and of none.
   for (const [what, html] of [
     ['its titles at no height', rows().replace('<table>', `<table>${flat}`)],
     ['details', rows().replace('</tbody>', `${details}</tbody>`)],
     ['totals', rows(totals)],
   ])
-    assert.deepEqual(
-      ids(page(`<div>${head}${html}</div>`), 'every "Qty" Cell').filter((id) => id !== 'td'),
-      ['q1', 'q2', 'q3'],
-      what,
-    );
+    assert.deepEqual(ids(page(`<div>${head}${html}</div>`), 'every "Qty" Cell'), ['q1', 'q2', 'q3'], what);
   // Not where another table stands there too, or the columns are not as many.
   const other = '<table><tr><td>x</td><td>y</td></tr></table>';
   assert.deepEqual(ids(page(`<div>${head}${rows(other)}</div>`), 'the 1st "Qty" Cell'), []);

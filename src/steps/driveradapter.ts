@@ -7,6 +7,7 @@ import type { NamedElement } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { pressOn, type Snapshot, type SNode } from '../snapshot/index.ts';
+import { openAsks } from '../watch/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
 import { appOf, inputGiven } from './held.ts';
@@ -184,6 +185,7 @@ export function driverSurface(
       const at = await finding.again(n);
       return at && shownList(at.snap, at.node, async (o) => o);
     },
+    ...(page ? { asks: (counts) => openAsks(page, counts) } : {}),
     // Finding an element revealed it already: scrolled into view, what covered it put away.
     show: async () => {},
     async here() {
