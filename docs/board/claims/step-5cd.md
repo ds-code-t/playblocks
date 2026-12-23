@@ -1,3 +1,3 @@
 chat: build-5cd-1222
 since: 2026-12-23T07:52:35Z
-touches: docs/review/2026-12-22-5bs-second-passes.md findings 9 to 12: files to be named once read; docs/plan.md, docs/open-items.md (5cd's lines)
+touches: docs/review/2026-12-22-5bs-second-passes.md findings 9 to 12: src/records: reporter.ts (onTestEnd: what the test printed; a new onExit), a new blob.ts (the blob report without secrets, once it is written), zip.ts; src/snapshot/alike.ts (names with a mask, what a picture covers) and same.ts's saved text if a list item needs it; src/steps/screen.ts (looks, reads, savedOf); src/template: masking.ts (cutsIn alone: its time), typed.ts (pageSays alone); src/steps/frames.ts (saidOn alone); src/watch for a group in a frame; guards: runover.e2e.ts, told.test.ts, saidagain.e2e.ts (one wait), screen.e2e.ts, a new blobsecret.e2e.ts; guide/library.md; docs/plan.md, docs/open-items.md (5cd's lines)
