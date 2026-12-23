@@ -2,6 +2,7 @@
 export { BUTTON_INPUT, WHOLE_ATTRIBUTE } from './attributes.ts';
 export { clipsAll } from './clip.ts';
 export { inInk, strengthOf, type WordsStyle } from './ink.ts';
+export { blanksIn } from './blanks.ts';
 export { contentWords, styledLetters } from './letters.ts';
 export {
   aimed,

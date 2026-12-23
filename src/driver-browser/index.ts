@@ -1,7 +1,8 @@
 // Playwright browser driver behind the driver interface.
 export { BrowserDriver } from './driver.ts';
 export { useMaskedWords } from './domsnap.ts';
-export { engineIn, type WorldEngine, worldEngine } from './engines.ts';
+export { caretKey } from './caret.ts';
+export { engineIn, type WorldEngine, withEngines, worldEngine } from './engines.ts';
 export { giveGesture } from './gesture.ts';
 export { goInHistory } from './history.ts';
 export { inParts } from './dateparts.ts';

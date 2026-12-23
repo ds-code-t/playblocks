@@ -2,7 +2,7 @@
 // Workbench's `step`. Input goes to the driver as gestures, in the host's turn (the desktop lock).
 import type { Page } from '@playwright/test';
 import { aimed, type Driver, type Gesture, gestureKind } from '../driver/index.ts';
-import { type BrowserDriver, goInHistory } from '../driver-browser/index.ts';
+import { type BrowserDriver, caretKey, goInHistory } from '../driver-browser/index.ts';
 import type { NamedElement } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -174,6 +174,12 @@ export function driverSurface(
       const now = await finding.again(n);
       return lookOf(now?.node ?? n, now?.snap);
     },
+    ...(page && 'ask' in h.driver
+      ? {
+          caretKey: (n: SNode) =>
+            caretKey(async (e, body) => (await (h.driver as BrowserDriver).ask(n.ref, e, body)).count),
+        }
+      : {}),
     async list(n) {
       const at = await finding.again(n);
       return at && shownList(at.snap, at.node, async (o) => o);

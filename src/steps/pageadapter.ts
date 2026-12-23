@@ -8,7 +8,8 @@ import type { Locator, Page } from '@playwright/test';
 import type { NamedElement } from '../data/index.ts';
 import { aimed, type MousePath } from '../driver/index.ts';
 import { readsMember, saidRead } from '../lexicon/index.ts';
-import { giveGesture, goInHistory } from '../driver-browser/index.ts';
+import { caretKey, engineIn, giveGesture, goInHistory, withEngines } from '../driver-browser/index.ts';
+import { own } from '../own/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { mayRun, PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
@@ -207,6 +208,14 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       const at = await nodeNow(l);
       wentTo(page, at?.node);
       return at ? lookOf(at.node, at.snap) : { role: '', states: [] };
+    },
+    caretKey(l) {
+      const frame = page.mainFrame();
+      return own('hold', () =>
+        caretKey((e, body) =>
+          withEngines(frame, [e], () => l.locator(`${engineIn(e, frame)}=${body}`).count()),
+        ),
+      );
     },
     async list(l) {
       const at = await nodeNow(l);

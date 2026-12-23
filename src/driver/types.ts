@@ -34,6 +34,8 @@ export type Gesture = { on?: Spot } & (
       count?: 1 | 2;
       hold?: string[];
       at?: [number, number];
+      /** A text comes after it: the scripts of the page have this long with the press at least (ms) before the first key, and longer where one hears it on the field. */
+      toType?: number;
     }
   | { pointer: 'move'; path?: MousePath; at?: [number, number]; by?: { x: number; y: number } }
   | { pointer: 'down' | 'up' }
@@ -43,6 +45,8 @@ export type Gesture = { on?: Spot } & (
       text: string;
       how: 'type' | 'paste' | 'replace' | 'set';
       signal?: AbortSignal;
+      /** It goes into the field that was just pressed for it (`toType`). */
+      pressed?: true;
       /** It holds a masked value: nothing that tells of the gesture (a title in a report) may say it. */
       untold?: boolean;
       /** Hears what the page did with it that the field does not tell afterwards. */

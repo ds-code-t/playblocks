@@ -1,7 +1,7 @@
 // A named or saved element keeps its description, what it is found again by and what it held; {{order}}
 // gives its value, {{order.text}} and {{order.label}} its parts as they were; .live finds the element itself wherever it moved, .query looks for its
 // description again where it was looked for the first time; one falls back to the other with a
-// warning (the namedFallback setting), but where the description says a place alone (`the last Row`). A loop's member is found so inside its own loop too, on a page
+// warning (the namedFallback setting), but where the description says a place or a state (`the last Row`, `the checked Checkbox`). A loop's member is found so inside its own loop too, on a page
 // and on a live session alike.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -143,7 +143,7 @@ for (const how of ['page', 'session'] as const)
   });
 
 for (const how of ['page', 'session'] as const)
-  test(`one named by its place alone is no other once it is gone (${how})`, async (t) => {
+  test(`one named by its place or its state is no other once it is gone (${how})`, async (t) => {
     const browser = await launch();
     t.after(async () => {
       clearLooseFlags();
@@ -180,13 +180,45 @@ for (const how of ['page', 'session'] as const)
       const rows = (...of: string[][]) =>
         page.evaluate((all) => {
           document.querySelector('table')!.innerHTML = all
-            .map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}<td><button>Pick</button></td></tr>`)
+            .map(
+              (r) =>
+                `<tr>${r.map((c) => `<td>${c}</td>`).join('')}<td><button onclick="told('${r[0]}')">Pick</button></td></tr>`,
+            )
             .join('');
         }, of);
       await rows(['Bob', 'Open'], ['Di', 'Late']);
       await run('save the 1st Row as "bob"');
       await rows(['Cid', 'Open'], ['Bob', 'Paid'], ['Di', 'Late']);
       await assert.rejects(run('click the "Pick" Button in {{bob}}'), /\{\{bob\}\} is there no more/);
+      // The place a line led to is the element it was, whichever way the thing in it was named.
+      await rows(['Ada', 'Open'], ['Bo', 'Late']);
+      await page.evaluate(() => void (document.getElementById('told')!.textContent = ''));
+      await run('in the last Row, save the "Pick" Button as "put"');
+      await run('in the last Row, in the last Cell, ensure the Button is visible as "seen"');
+      await run('in the last Row, save every "Pick" Button as "all"');
+      for (const name of ['put', 'seen', 'all']) await run(`click {{${name}.query}}`);
+      assert.equal(await page.locator('#told').textContent(), 'Bo Bo Bo ');
+      await page.evaluate(() => document.querySelector('tr:last-child')!.remove());
+      for (const name of ['put', 'put.query', 'seen', 'seen.query', 'all', 'all.query'])
+        await assert.rejects(run(`click {{${name}}}`), /neither by its identity|there no more/, name);
+      await run('ensure {{put}} does not exist');
+      assert.equal(await page.locator('#told').textContent(), 'Bo Bo Bo ');
+      // Another has the state by now.
+      const box = (n: string, on = '') =>
+        `<li>${n} <input type="checkbox" ${on} onclick="told('${n}')"><button onclick="told('${n}')">Pick</button></li>`;
+      const list = (html: string) =>
+        page.evaluate((h) => void (document.querySelector('table')!.outerHTML = h), html);
+      await list(`<table></table><ul>${box('Ada')}${box('Bo', 'checked')}</ul>`);
+      await run('save the checked Checkbox as "on"');
+      await run('save the "Pick" Button in the List Item containing the checked Checkbox as "pick"');
+      await page.evaluate(() => {
+        document.querySelector('li:last-child')!.remove();
+        document.querySelector('input')!.checked = true;
+      });
+      for (const name of ['on', 'pick'])
+        await assert.rejects(run(`click {{${name}}}`), /\{\{\w+\}\} is there no more/, name);
+      await run('click {{pick.query}}');
+      assert.equal(await page.locator('#told').textContent(), 'Bo Bo Bo Ada ');
     });
     assert.deepEqual(fallbacks(), []);
   });

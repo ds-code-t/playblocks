@@ -240,7 +240,7 @@ function masked(sentence: string): Plan {
 const surfaceOn = (
   h: DriverHost,
   find: Finder,
-  st: DriverState,
+  place: () => DriverState,
   timeout: number,
   noted?: (said: string) => void,
 ) =>
@@ -249,7 +249,7 @@ const surfaceOn = (
     {
       ...find,
       kept: async (n, words, type) =>
-        keptNode(h, find.there(n) ?? { snap: h.last!, node: n }, words, keepPlace(st), type),
+        keptNode(h, find.there(n) ?? { snap: h.last!, node: n }, words, keepPlace(place()), type),
     },
     timeout,
     noted,
@@ -259,7 +259,7 @@ const surfaceOn = (
 export async function chooseOn(h: DriverHost, n: SNode, values: string[]): Promise<void> {
   const timeout = currentSettings().waitTime ?? 5000;
   const find = finder(h, { mode: 'human', timeout, state: () => ({}) });
-  await chooseIn(n, values, { surface: surfaceOn(h, find, {}, timeout), timeout });
+  await chooseIn(n, values, { surface: surfaceOn(h, find, () => ({}), timeout), timeout });
 }
 
 /** A phrase of a line that ran, by its number in the line; an if or an else, and whether it held. */
@@ -378,7 +378,7 @@ function onDriver(
           return visit(n);
         }),
     },
-    st,
+    () => st,
     timeout,
     (msg) => {
       recordEvent({ type: 'log', level: 'info', msg });

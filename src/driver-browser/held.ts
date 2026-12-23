@@ -88,11 +88,11 @@ async function worldsOf(target: Page | Frame): Promise<Worlds | undefined> {
 
 /**
  * Ask a page's documents something of a text, one after the other, each in an isolated world of its own:
- * the first answer that is one. Undefined where none has any, and in a browser without DevTools.
+ * the first answer that is one, now or in a while. Undefined where none has any, and in a browser without DevTools.
  */
 export async function askDocuments<T>(
   page: Page,
-  ask: (text: string) => T | undefined,
+  ask: (text: string) => T | undefined | Promise<T>,
   text: string,
 ): Promise<T | undefined> {
   const others = page.frames().filter((f) => f !== page.mainFrame());
@@ -107,6 +107,7 @@ export async function askDocuments<T>(
             functionDeclaration: ask.toString(),
             arguments: [{ value: text }],
             returnByValue: true,
+            awaitPromise: true,
           });
           asked.add(frame);
           if (result.value !== undefined) return result.value as T;

@@ -56,24 +56,34 @@ interface LookedIn {
 }
 
 /**
- * Whether words say which it is by a place in an order, of the thing itself or of what it is in (`the last
- * Row`, `the "Pick" Button in the 2nd Row`), or as one of a set (`every Row`): once it is gone they are true
- * of another one.
+ * Whether words say which it is by how things stand: by a place in an order, or a state, of the thing itself or
+ * of what it is in or holds (`the last Row`, `the checked Checkbox`, `the "Pick" Button in the 2nd Row`), or as
+ * one of a set (`every Row`). Once it is gone they are true of another one.
  */
-function toldByPlace(what: Member | Target): boolean {
+function toldAsItStood(what: Member | Target): boolean {
   const says = (x: unknown): boolean =>
     !!x &&
     typeof x === 'object' &&
-    Object.entries(x).some(([k, v]) => v !== undefined && (ORDERS.has(k) || (k !== 'held' && says(v))));
+    Object.entries(x).some(
+      ([k, v]) =>
+        v !== undefined &&
+        (ORDERS.has(k) || (k === 'states' && (v as unknown[]).length > 0) || (k !== 'held' && says(v))),
+    );
   if (!('k' in what)) return says(what);
   return isPlural(what.of) || !!(what.of as { quant?: string }).quant || says(what.of);
 }
 /** What a description and the evaluator's tree say a place in an order by. */
 const ORDERS = new Set(['ordinal', 'position', 'nth', 'pick']);
 
-/** The place a phrase looks in, kept with the element it found: the elements that say where stay held for as long as that is. */
+/**
+ * The place a phrase looks in, kept with the element it found: the elements that say where stay held for as
+ * long as that is, and are those very elements, so once `the last Row` is gone no other row is looked in.
+ */
 export function keepPlace(at: DriverState, what?: LookedIn['what']): LookedIn {
-  for (const place of placesOf(at)) place.settle();
+  for (const place of placesOf(at)) {
+    place.stay();
+    place.settle();
+  }
   const { scope, with: placed, apart } = at;
   return { state: { scope, with: placed, apart }, ...(what ? { what } : {}) };
 }
@@ -370,9 +380,9 @@ async function findKept<H, T>(ref: NamedTarget, p: NamedPlace<H, T>, alone?: boo
   const byKey = async () => (by?.held === undefined ? undefined : p.now(by.held));
   const words = () => by?.from.what ?? readTarget(thingKept(el).description);
   /** Words that only the evaluator reads find nothing here, whatever they say. */
-  const placeAlone = (): boolean => {
+  const asItStood = (): boolean => {
     try {
-      return toldByPlace(words());
+      return toldAsItStood(words());
     } catch {
       return false;
     }
@@ -399,9 +409,9 @@ async function findKept<H, T>(ref: NamedTarget, p: NamedPlace<H, T>, alone?: boo
   if (by && ref.via === 'live') {
     const it = await byKey();
     if (it !== undefined) return it;
-    if (placeAlone())
+    if (asItStood())
       throw new PbError('E_NOT_FOUND', `{{${ref.$named}}} is there no more`, {
-        possibleCause: `this may be because the element is gone from the page since it was named, or was drawn anew with nothing that tells it from others: its words (${thingKept(el).description}) say its place alone, where another may stand now ({{${ref.$named}.query}} is what stands there)`,
+        possibleCause: `this may be because the element is gone from the page since it was named, or was drawn anew with nothing that tells it from others: its words (${thingKept(el).description}) say its place or its state, which another may have by now ({{${ref.$named}.query}} is that one)`,
       });
   }
   const got = await findNamed<T>(ref.$named, el, ref.via, { byKey, byDescription });

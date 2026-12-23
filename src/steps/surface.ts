@@ -142,6 +142,8 @@ export interface Surface<H = unknown> {
   drag(from: H, to: H | { by: { x: number; y: number } }, path: MousePath): Promise<void>;
   /** What a person sees of an element now: its role, its states and the value it holds. */
   look(hit: H): Promise<Look>;
+  /** The key that brings a field's caret on to where its text goes on: the next blank its mask shows, else its end. Undefined where it stands there; a page alone tells it. */
+  caretKey?(hit: H): Promise<string | undefined>;
   /** The list an element is, or opens, where the page draws it itself; undefined for the system's own. */
   list(hit: H): Promise<ShownList<H> | undefined>;
   /** Bring an element into view as a person does (the wheel), or say it cannot be. */

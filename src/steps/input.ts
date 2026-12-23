@@ -1,7 +1,7 @@
 // The doers of the pointer and the keys: pressing (the clicks), moving over, pressing keys,
 // typing, pasting, clearing, choosing and scrolling. Each word's meaning is written once here and
 // done the same way on a page and on a driver; the surface gives the gestures.
-import type { Gesture, MousePath } from '../driver/index.ts';
+import { blanksIn, type Gesture, type MousePath } from '../driver/index.ts';
 import { customCategory, type Description, getCategory } from '../element-types/index.ts';
 import { convert } from '../lexicon/index.ts';
 import { PbError, valueShort } from '../registry/index.ts';
@@ -103,14 +103,29 @@ defineDoer('press', async (a, k) => {
 
 const lettersOf = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, '');
 
+/** How long a mask that shows its blanks has to put the caret at the next one, once its field is pressed, in ms. */
+const CARET_IN = 50;
+/** The most keys that bring the caret on to a blank. */
+const KEYS = 100;
+
 /**
- * Whether a field shows blanks still to fill (`____ ____`, `+1 (___) ___-____`): as it is pressed, its mask
- * puts the caret where the next letter goes, and past the end it takes none.
+ * The caret of a field just pressed goes to where its text goes on: the end, or the next blank of a mask that
+ * shows them (`____ ____`, `+1 (___) ___-____`), past which it takes no letter. A mask puts it there itself, in
+ * a moment; where it does not, the arrow keys do. One may show its blanks only once its field is pressed.
  */
-function showsBlanks(value = ''): boolean {
-  const last = [...lettersOf(value)].at(-1);
-  if (last === undefined) return !!value;
-  return value.slice(value.lastIndexOf(last)).includes('__');
+async function toItsPlace(hit: unknown, value: string | undefined, { surface }: DoKit): Promise<void> {
+  const blanks = blanksIn(value ?? '');
+  if (!surface.caretKey || (value !== '' && !blanks)) {
+    // An app's window tells of no caret: past its blanks nothing is pressed.
+    if (blanks && !lettersOf(value!.slice(blanks.to))) return;
+    return surface.input(undefined, { keys: 'End' });
+  }
+  for (let n = 0; n < KEYS; n++) {
+    const keys = await surface.caretKey(hit);
+    if (!keys) return;
+    await surface.input(undefined, { keys });
+    if (keys === 'End') return;
+  }
 }
 /** How long a field may take to show a text just typed, in ms. */
 const SHOWS_IN = 1000;
@@ -157,9 +172,10 @@ async function textIn(a: StepAction, k: DoKit, how: 'type' | 'paste'): Promise<v
     typed = asTaken(typed, look);
     if (straight && how === 'type' && a.target)
       return k.surface.input(hit, { text: (look.list ? '' : (look.value ?? '')) + typed, how: 'set' });
-    await k.surface.input(hit, { pointer: 'press' });
-    if (!showsBlanks(look.value)) await k.surface.input(undefined, { keys: 'End' });
-    await k.surface.input(undefined, { text: typed, how: straight && !a.target ? 'paste' : how });
+    await k.surface.input(hit, { pointer: 'press', toType: blanksIn(look.value ?? '') ? CARET_IN : 0 });
+    await toItsPlace(hit, look.value, k);
+    const text = { text: typed, how: straight && !a.target ? 'paste' : how } as const;
+    await k.surface.input(undefined, { ...text, pressed: true });
     await tookIt(hit, look, typed, a, k);
   };
   if (a.target) return k.surface.each(a, a.target, into);

@@ -52,14 +52,15 @@ function keyOf(c: string): Key | undefined {
 }
 
 /**
- * Give a text to what has the focus, key by key (`type`) or at once (`paste`), told in no title.
- * False where the browser has no DevTools: nothing was given.
+ * Give a text to what has the focus, key by key (`type`, with what is waited for `between` them) or at once (`paste`),
+ * told in no title. False where the browser has no DevTools: nothing was given.
  */
 export async function giveUntold(
   page: Page,
   text: string,
   how: 'type' | 'paste',
   signal?: AbortSignal,
+  between?: () => Promise<void>,
 ): Promise<boolean> {
   const cdp = await outside(page);
   if (!cdp) return false;
@@ -81,6 +82,7 @@ export async function giveUntold(
       });
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...at });
     }
+    await between?.();
   }
   return true;
 }

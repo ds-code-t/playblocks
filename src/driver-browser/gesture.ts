@@ -4,10 +4,12 @@
 import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { buttonGesture, type Gesture, gestureKind, styledLetters } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
+import { heardOn } from './caret.ts';
 import { inParts, type OutsideNode, typeInParts } from './dateparts.ts';
 import { engineIn, withEngines, worldEngine } from './engines.ts';
 import { tookPaste } from './pasted.ts';
 import { kept } from './session.ts';
+import { pageTime, typeReadBack } from './typedin.ts';
 import { giveUntold } from './untold.ts';
 
 /** How the engine says that a dropdown has no option of a name, with those it has. */
@@ -90,6 +92,15 @@ async function extraFunctionKey(page: Page, chord: string): Promise<void> {
   await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
 }
 
+/**
+ * How long the scripts that hear a field pressed have before the first key comes, in ms, as they have it when a
+ * hand types: a mask puts its caret by a timer of 10 ms, and letters that are in before it end up turned.
+ */
+const HEARD_IN = 20;
+
+/** Whether the field each page was last pressed at for a text (`toType`) has a script that hears its keys. */
+const hearsKeys = new WeakMap<Page, boolean>();
+
 /** Whether a locator's field takes a text letter by letter, not a value of its own kind (a date, a colour). */
 async function takesText(at: Locator): Promise<boolean> {
   if (!('locator' in at)) return false;
@@ -127,6 +138,15 @@ export async function giveGesture(
       throw e;
     });
   };
+  /** Press a field that a text goes into. */
+  const pressToType = async (press: () => Promise<void>, least = 0) => {
+    const field = await node?.();
+    const heard = field && (await heardOn(field));
+    await press();
+    hearsKeys.set(page, !!heard?.keys);
+    const wait = Math.max(least, heard?.press ? HEARD_IN : 0);
+    if (wait) await pageTime(page, wait);
+  };
   // Long text goes in pieces, so a caller that has gone away stops it between them.
   const type = async (text: string, signal?: AbortSignal) => {
     if (untold && (await giveUntold(page, text, 'type', signal))) return;
@@ -135,6 +155,16 @@ export async function giveGesture(
       if (signal?.aborted) throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
       await page.keyboard.type(chars.slice(i, i + 256).join(''));
     }
+  };
+  const empty = async () => {
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+    await page.keyboard.press('Backspace');
+  };
+  /** The text goes into the field that was pressed for it, its caret in place. */
+  const typeThere = (g: Extract<Gesture, { text: string }>) => {
+    const keys = (text: string, between?: () => Promise<void>) =>
+      between ? giveUntold(page, text, 'type', g.signal, between) : type(text, g.signal);
+    return hearsKeys.get(page) ? typeReadBack(page, g.text, keys, empty, g.noted) : type(g.text, g.signal);
   };
   /** The text arrives at once, as one input event, where the caret is. */
   const insert = async (text: string) => {
@@ -165,7 +195,7 @@ export async function giveGesture(
       await page.mouse.wheel(g.scroll.dx, g.scroll.dy);
       return;
     }
-    if ('text' in g && g.how === 'type') return type(g.text, g.signal);
+    if ('text' in g && g.how === 'type') return g.pressed ? typeThere(g) : type(g.text, g.signal);
     if ('text' in g && g.how === 'paste') return paste(g.text);
     // A point on the page, as a person's pointer goes there.
     if ('pointer' in g && g.at) {
@@ -181,6 +211,7 @@ export async function giveGesture(
     if (g.pointer === 'move') return at.hover(mouse);
     const modifiers = g.hold?.map(browserKey) as ('Alt' | 'Control' | 'Meta' | 'Shift')[] | undefined;
     const o = { button: g.button ?? 'left', ...mouse, ...(modifiers?.length ? { modifiers } : {}) } as const;
+    if (g.toType !== undefined) return pressToType(() => at.click(o), g.toType);
     return g.count === 2 ? at.dblclick(o) : at.click(o);
   }
   if ('focus' in g) return at.focus();
@@ -211,13 +242,11 @@ export async function giveGesture(
       const digits = (d: string) => type(d, g.signal);
       return typeInParts(page, at, kind, g.text, outer, digits, timeout, g.noted);
     }
-    await at.click(mouse);
-    if (g.how === 'replace') {
-      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
-      await page.keyboard.press('Backspace');
-    }
+    await pressToType(() => at.click(mouse));
     if (g.how === 'paste') return paste(g.text);
-    return type(g.text, g.signal);
+    if (g.how === 'type') return type(g.text, g.signal);
+    await empty();
+    return typeThere(g);
   }
   if ('choose' in g) {
     // Asked in Playwright's isolated world, where an element found in the frame is held.
