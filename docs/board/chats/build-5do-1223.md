@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5do of docs/plan.md: the rest of what the pass of 5bv found (findings 4 to 10), with what steps 5cm and 5cx found, to completion
 started: 2026-12-23T14:47:41Z
-last seen: 2026-12-23T23:03:42Z
+last seen: 2026-12-23T23:03:44Z
 inbox mark: 2026-12-23T22:42:47Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-23T22:42:47Z
 - 2026-12-23T20:23:31Z Rebased on 5cu and 5bp by hand (domsnap.ts, stood.ts, shown.ts, query.ts, model.ts: both sides kept, and inkOn of domsnap.ts is the one reader of the colour an element's words show in, with 5cu's shownIn in it); type check and unit tests green, browser guards of both run now. Ready for its place, after 6b-8.
 - 2026-12-23T20:47:20Z Ready, rebased on 5bp; its guards and seven neighbours green there. It waits for its place, after 6b-11 and 6b-8.
 - 2026-12-23T22:04:22Z Rebased on 5dr (a219edcd3): type check, unit tests and build green. 5do goes right after 5de's line.
+- 2026-12-23T23:03:44Z released step-5do: done, on main (762fd294b)
