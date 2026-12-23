@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 5ej of docs/plan.md: the second pass of step 5ca, by a chat that did not build it, to completion
 started: 2026-12-23T18:43:01Z
-last seen: 2026-12-23T18:44:12Z
+last seen: 2026-12-23T19:29:30Z
 inbox mark: 2026-12-23T18:43:01Z
 
 ## Log
 - 2026-12-23T18:43:01Z started: Take step 5ej of docs/plan.md: the second pass of step 5ca, by a chat that did not build it, to completion
 - 2026-12-23T18:43:03Z claimed step-5ej
 - 2026-12-23T18:44:12Z reading 5ca's five commits; the guards and put-backs first, then real libraries, then new addresses
+- 2026-12-23T19:29:30Z all ten put-backs fail a guard; claims on five libraries and new addresses run; found so far: a Toggle that is pressed is "true" and not checked, pastanew.e2e.ts red on main since 6c-6
