@@ -28,10 +28,25 @@ interface Face {
 }
 
 /** Where a press on an element goes: the element, or what the page draws for it, and where on that. */
-export function pressOn(snap: Pick<Tree, 'byRef'>, n: SNode): { ref: string; spot?: SNode['spot'] } {
-  if (!n.press) return { ref: n.ref, spot: n.spot };
+export function pressOn(snap: Pick<Tree, 'byRef' | 'byEl'>, n: SNode): { ref: string; spot?: SNode['spot'] } {
+  if (!n.press) return { ref: n.ref, spot: n.spot ?? onCell(snap, n) };
   return { ref: n.press, spot: n.pressAt ?? snap.byRef.get(n.press)?.spot };
 }
+
+/** The browser gives a row of a table no pointer between its cells: where its middle is there, the cell nearest to it. */
+function onCell(snap: Pick<Tree, 'byEl'>, n: SNode): SNode['spot'] {
+  if (n.el.localName !== 'tr' || !n.box) return undefined;
+  const row = n.box;
+  const middle = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+  const at = middle(row);
+  const cells = [...n.el.children].map((e) => snap.byEl.get(e)).filter(shown);
+  const over = (b: Box) => at.x >= b.x && at.x <= b.x + b.w && at.y >= b.y && at.y <= b.y + b.h;
+  if (cells.some((c) => over(c.box))) return undefined;
+  const far = (b: Box) => Math.hypot(middle(b).x - at.x, middle(b).y - at.y);
+  const [near] = cells.map((c) => c.box).sort((a, b) => far(a) - far(b));
+  return near && { x: middle(near).x - row.x, y: middle(near).y - row.y };
+}
+type Box = NonNullable<SNode['box']>;
 
 interface Tree {
   byEl: Map<Element, SNode>;

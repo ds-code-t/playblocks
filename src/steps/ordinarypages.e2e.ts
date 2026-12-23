@@ -49,6 +49,14 @@ const PAGES: Record<string, Page> = {
       'ensure the "Orders" Heading is visible',
     ],
   },
+  'a table whose cells stand apart, the middle of a row between two of them': {
+    html: `<table style="border-spacing:40px 2px"><tr ${said('first')}><td>A-1</td><td>Tea</td></tr><tr ${said('second')} onmouseover="over.textContent = 'over it'"><td>A-2</td><td>Milk</td></tr></table><p id="over"></p>`,
+    hold: [
+      'click the 2nd Row, then ensure the "second" Text is visible',
+      'click the Row containing "Tea", then ensure the "first" Text is visible',
+      'hover over the 2nd Row, then ensure the "over it" Text is visible',
+    ],
+  },
   'a link floated before a paragraph, and labels floated before their fields': {
     html: `<a href="#back" style="float:left">Back</a><p>${WORDS}</p>
       <div><label for="n" style="float:left;width:90px">Name</label><div><input id="n"></div></div>
@@ -347,6 +355,13 @@ test('scrolling to a thing in a list in a frame brings it into view', async ({ p
   expect(link.y + link.height).toBeLessThanOrEqual(Math.min(height, box.y + box.height) + 1);
   const inner = await page.frameLocator('iframe').locator('div').nth(1).evaluate((d) => [d.scrollTop, d.ownerDocument.defaultView.scrollY]);
   expect(Math.min(...inner)).toBeGreaterThan(0);
+});
+// With no time given it is not waited for until the test's own time is up.
+test('a drop-down that has no such option says which it has, and one that comes late is waited for', async ({ page }) => {
+  await show(page, '<label>Colour <select id="c"><option>Red</option></select></label>');
+  await expect(pb('select "Nope" from the "Colour" Dropdown')).rejects.toThrow(/the list has no option "Nope"[^]*it has "Red"/);
+  await page.evaluate(() => setTimeout(() => c.add(new Option('Navy  blue')), 400));
+  await pb('select "Navy blue" from the "Colour" Dropdown, then ensure the "Colour" Dropdown is "Navy blue"', quick);
 });
 test('a click on what is seen under something clear says where it would land', async ({ page }) => {
   await show(page, '<div style="position:relative;width:300px"><h3>Card</h3><a href="#a" style="position:absolute;inset:0"></a></div><button style="pointer-events:none">Next</button>');

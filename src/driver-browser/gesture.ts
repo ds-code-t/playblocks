@@ -9,7 +9,7 @@ import { engineIn, withEngines, worldEngine } from './engines.ts';
 import { kept } from './session.ts';
 import { giveUntold } from './untold.ts';
 
-/** How the engine says that a dropdown drawn in letters of its own has no option of a name, with those it has. */
+/** How the engine says that a dropdown has no option of a name, with those it has. */
 const NO_OPTION = 'pb-no-option';
 
 /**
@@ -24,12 +24,13 @@ const DROPDOWN = worldEngine(
   const all = (root, body) => {
     if (root.localName !== 'select') return [];
     const letters = getComputedStyle(root).textTransform;
-    if (letters === 'none') return [root];
+    const drawn = letters !== 'none';
     const norm = (s) => s.replace(/\\s+/g, ' ').trim();
-    const found = JSON.parse(body).map((want) =>
-      [...root.options].find((o) => styledLetters(norm(o.text), letters) === norm(want)));
-    if (found.every(Boolean)) return [root, ...found];
-    const has = [...root.options].map((o) => styledLetters(norm(o.text), letters));
+    // As the page wrote them, Playwright goes by an option's label.
+    const words = (o) => (drawn ? styledLetters(norm(o.text), letters) : norm(o.label));
+    const found = JSON.parse(body).map((want) => [...root.options].find((o) => words(o) === norm(want)));
+    if (found.every(Boolean)) return drawn ? [root, ...found] : [root];
+    const has = [...root.options].map(words);
     throw new Error(${JSON.stringify(NO_OPTION)} + JSON.stringify(has.slice(0, 12)) + '.');
   };
   return { queryAll: all, query: (root, body) => all(root, body)[0] || null };
@@ -233,8 +234,10 @@ export async function giveGesture(
       if (!has) break;
       if (Date.now() < end) continue;
       const wanted = g.choose.map((c) => JSON.stringify(c)).join(' and ');
+      const candidates = JSON.parse(has) as string[];
       throw new PbError('E_NOT_FOUND', `the list has no option ${wanted}`, {
-        candidates: JSON.parse(has) as string[],
+        candidates,
+        possibleCause: `this may be because the option is named in another way (it has ${candidates.map((c) => JSON.stringify(c)).join(', ') || 'none'})`,
       });
     }
     if (!count)

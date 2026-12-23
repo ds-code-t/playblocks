@@ -57,3 +57,21 @@ test('what lies over an input and is none of it covers it, and so does a sheet o
   const link = `<a href="#t" ${box('a', '15,5,90,30')}>Terms</a>`;
   assert.deepEqual(told(`${words(seen)}${input('a')}${link}</label>`), ['reachable', 'a', 'in']);
 });
+
+test('a row whose middle falls between two of its cells is pressed on the one nearest to it', () => {
+  const row = (cells: string) =>
+    new Snapshot({
+      v: 1,
+      kind: 'browser',
+      viewport: { width: 400, height: 200 },
+      html: `<body data-pb-box="0,0,400,200"><table data-pb-box="0,0,400,20"><tr data-pb-id="r" data-pb-box="40,2,200,20">${cells}</tr></table></body>`,
+    } as SnapshotFile);
+  const on = (cells: string) => {
+    const snap = row(cells);
+    return pressOn(snap, snap.node('r')).spot;
+  };
+  const apart = '<td data-pb-box="40,2,20,20">A</td><td data-pb-box="160,2,80,20">Milk</td>';
+  assert.deepEqual(on(apart), { x: 160, y: 10 });
+  // Where a cell stands there, a press goes to the middle, as on anything else.
+  assert.equal(on('<td data-pb-box="40,2,20,20">A</td><td data-pb-box="100,2,140,20">Milk</td>'), undefined);
+});

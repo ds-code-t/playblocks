@@ -70,6 +70,11 @@ export function keyOf(word: string): string {
 /** "Control+A Backspace" or "Control[A B]" -> the presses, downs and ups in order. */
 export function parseKeys(expr: string): KeyOp[] {
   const src = expr.trim();
+  if (!expr)
+    throw new PbError('E_INPUT', 'there is no key to press: the value is empty', {
+      possibleCause:
+        'this may be because the value it reads is an empty text; the space bar is pressed by its name (press "Space") or as one space',
+    });
   if (!src) return [{ press: ' ' }];
   let i = 0;
   const seq = (close: boolean): KeyOp[] => {

@@ -30,6 +30,9 @@ test('key expressions: sequences, chords, holds and nested holds', () => {
   assert.throws(() => parseKeys('Control[A'), /not closed/);
   assert.throws(() => parseKeys('A]'), /no "\[" before it/);
   assert.throws(() => parseKeys('Ctlr+A'), /unknown key "Ctlr"/);
+  // One space is the space bar; an empty value is no key.
+  assert.deepEqual(parseKeys(' '), [{ press: ' ' }]);
+  assert.throws(() => parseKeys(''), /no key to press/);
 });
 
 // Keys by system.
