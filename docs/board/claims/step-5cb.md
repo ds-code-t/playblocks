@@ -1,3 +1,0 @@
-chat: build-5cb-1222
-since: 2026-12-23T07:20:37Z
-touches: src/lexicon/evaluate.ts (nodes and saidOf: one flag, now; check: the call that gives stand; couple: contains), data.ts (words: one argument); src/steps: lexrun.ts (words alone), seen.ts (showsNow moves out); src/select/eval.ts (within: a place's own words); src/snapshot: select.ts (itself), belongs.ts, places.ts, shown.ts (readings: closed parts), query.ts (matchDescription: contains, the page's own words; behind moves to shown.ts; not wordsIn); their tests, a new ownwords.e2e.ts; guide by src/cli/grammarguide.ts; docs/plan.md, docs/open-items.md (5cb's lines). A field's label is 5bv's (finding 15)
