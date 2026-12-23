@@ -1,7 +1,7 @@
 // A masked value that a page shows in pieces: `Sek<b>ret</b>-W9x` is one word to a person and three
 // texts to whoever reads the page, and no mask finds the value in any of them. So the texts are looked
 // at in a row, as they stand on the page, and each loses its part.
-import { MASK, type Masked } from './masking.ts';
+import { bareOf, MASK, type Masked } from './masking.ts';
 import { maskedBeginnings, maskedValues } from './resolve.ts';
 import { seenLetters } from './written.ts';
 
@@ -70,8 +70,6 @@ function cut(texts: string[], drawn: boolean): Stretch[][] {
 
 /** The fewest letters and digits of a value that fields are known to hold together: fewer stand in two fields by chance. */
 const LEAST_TOGETHER = 4;
-/** The letters and digits of a text alone, their case aside: how boxes show a key, whatever signs part its groups. */
-const lettersIn = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
 
 /** What a field holds of a masked value. */
 interface Held {
@@ -92,6 +90,26 @@ export function fieldsTogether(
   fields: readonly string[],
   only: readonly { value: string }[] = maskedValues(),
 ): Map<number, Held> {
+  return fieldsAcross(fields, (row) =>
+    only.flatMap(({ value }) => {
+      const sought = bareOf(value);
+      const at: Across[] = [];
+      if (sought.length >= LEAST_TOGETHER)
+        for (let i = row.indexOf(sought); i >= 0; i = row.indexOf(sought, i + 1))
+          at.push([i, i + sought.length, value]);
+      return at;
+    }),
+  );
+}
+
+/** A value found in what fields hold in a row, their letters and digits alone (`bareOf`): from, up to, and which. */
+type Across = [from: number, to: number, value: string];
+
+/** The same, of the values that `sought` finds in the row. */
+export function fieldsAcross(
+  fields: readonly string[],
+  sought: (row: string) => Across[],
+): Map<number, Held> {
   const found = new Map<number, Held>();
   const words = fields.flatMap((text, field) =>
     Array.from(text.matchAll(WORDS), (m) => ({ field, from: m.index, to: m.index + m[0].length })),
@@ -106,17 +124,13 @@ export function fieldsTogether(
     ends.set(row.length, i);
   });
   if (words[0]?.field === words.at(-1)?.field) return found;
-  for (const { value } of only) {
-    const sought = lettersIn(value);
-    if (sought.length < LEAST_TOGETHER) continue;
-    for (let at = row.indexOf(sought); at >= 0; at = row.indexOf(sought, at + 1)) {
-      const [first, last] = [starts.get(at), ends.get(at + sought.length)];
-      if (first === undefined || last === undefined || words[first].field === words[last].field) continue;
-      for (let i = words[first].field; i <= words[last].field; i++) {
-        const mine = words.slice(first, last + 1).filter((w) => w.field === i);
-        const part = mine.length ? fields[i].slice(mine[0].from, mine.at(-1)!.to) : '';
-        found.set(i, { value, part });
-      }
+  for (const [from, to, value] of sought(row)) {
+    const [first, last] = [starts.get(from), ends.get(to)];
+    if (first === undefined || last === undefined || words[first].field === words[last].field) continue;
+    for (let i = words[first].field; i <= words[last].field; i++) {
+      const mine = words.slice(first, last + 1).filter((w) => w.field === i);
+      const part = mine.length ? fields[i].slice(mine[0].from, mine.at(-1)!.to) : '';
+      found.set(i, { value, part });
     }
   }
   return found;

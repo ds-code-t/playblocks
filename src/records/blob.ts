@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { FullConfig, TestError, TestStep } from '@playwright/test/reporter';
+import { type RowAt, rowsOf, withRows } from './jsonrows.ts';
 import { changeLast } from './zip.ts';
 
 /** What a test, or a step of it, notes of itself. */
@@ -75,23 +76,15 @@ export function blobReports(config: FullConfig, since: number): string[] {
 /** Mask a report's rows, each changed by `mask` as it stands. False where the report cannot be read. */
 export function maskBlob(file: string, mask: (row: BlobRow) => void): boolean {
   return changeLast(file, 'report.jsonl', (data) => {
-    // Row by row: the whole of a long run's is more than one text may hold.
-    const rows: Buffer[] = [];
-    let kept = 0;
-    for (let from = 0; from < data.length; ) {
-      const end = data.indexOf(10, from) + 1 || data.length;
-      if (TELLS.test(data.toString('latin1', from, from + 40))) {
-        const written = data.toString('utf8', from, end).trimEnd();
-        const row = JSON.parse(written) as BlobRow;
-        mask(row);
-        const now = JSON.stringify(row);
-        if (now !== written) {
-          rows.push(data.subarray(kept, from), Buffer.from(`${now}\n`, 'utf8'));
-          kept = end;
-        }
-      }
-      from = end;
+    const changed: (RowAt & { now: string })[] = [];
+    for (const { from, end } of rowsOf(data)) {
+      if (!TELLS.test(data.toString('latin1', from, from + 40))) continue;
+      const written = data.toString('utf8', from, end).trimEnd();
+      const row = JSON.parse(written) as BlobRow;
+      mask(row);
+      const now = JSON.stringify(row);
+      if (now !== written) changed.push({ from, end, now });
     }
-    return kept ? Buffer.concat([...rows, data.subarray(kept)]) : undefined;
+    return withRows(data, changed);
   });
 }

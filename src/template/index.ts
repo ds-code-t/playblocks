@@ -72,6 +72,7 @@ export {
 } from './resolve.ts';
 export {
   askedOnce,
+  bareOf,
   cutForms,
   decoded,
   holdsValue,
@@ -84,6 +85,7 @@ export {
 } from './masking.ts';
 export {
   cutWords,
+  fieldsAcross,
   fieldsTogether,
   maskedStretches,
   maskPieces,

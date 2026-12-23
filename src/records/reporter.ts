@@ -1,7 +1,7 @@
 // The PlayBlocks Playwright reporter: writes launch and run records automatically.
 import { traceWaitLogs } from './tracelog.ts';
 import { spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   closeSync,
   copyFileSync,
@@ -32,9 +32,11 @@ import type {
 import { isOwnCode, stepRefs, tellsTitles } from '../data/index.ts';
 import {
   askedOnce,
+  fieldsTogether,
   MASK,
   maskBeginnings,
   maskDeep,
+  maskedStretches,
   maskedValues,
   maskText,
   WORD,
@@ -50,6 +52,7 @@ import { type History, openHistory } from './logindex.ts';
 import { maskedJson, maskedRecord } from './masked.ts';
 import { changedFile, changedText } from './textfile.ts';
 import { hashSecret, RUN_KEY, ToldSecrets, type ToldValues } from './told.ts';
+import { maskTrace } from './tracemask.ts';
 import { encodePng } from '../select/index.ts';
 import { RUNNERS_PICTURE, TIMELINE_PICTURE } from './moments.ts';
 import { storePicture } from './shots.ts';
@@ -225,6 +228,10 @@ export default class PlayBlocksReporter implements Reporter {
   readonly #over: Over[] = [];
   /** The kept pages written again once the run was over: the bytes each was attached as, and those it has now. */
   readonly #pagesNow = new Map<string, string>();
+  /** What a trace has of a file the run changed after Playwright copied it there: the file as it is now, by the SHA-1 of what it was. */
+  readonly #filesNow = new Map<string, Buffer>();
+  /** Files of the traces with no secret in them, and how much was told of secrets by then. */
+  #clean = { known: 0, files: new Set<string>() };
   /** What the workers told of secrets, by hash. */
   readonly #secrets = new ToldSecrets();
   /** What was attached under a name with a secret in it, and that name. */
@@ -496,7 +503,61 @@ export default class PlayBlocksReporter implements Reporter {
       const bytes = now.get(id);
       if (!bytes) continue;
       this.#pagesNow.set(of.body!.toString('base64'), bytes.toString('base64'));
+      this.#isNow(of.body!, bytes);
       of.body = bytes;
+    }
+  }
+
+  /** A file the run changed is changed in a trace that holds it too. */
+  #isNow(was: Buffer, now: Buffer): void {
+    this.#filesNow.set(createHash('sha1').update(was).digest('hex'), now);
+  }
+
+  /**
+   * The traces a test attached, Playwright's own and one it wrote itself, without the secrets, before any report
+   * copies them. A test that no secret was told of leaves them as they are.
+   */
+  #maskTraces({ test, result, dir, kept }: Pick<Over, 'test' | 'result' | 'dir' | 'kept'>): void {
+    if (!this.#secrets.size && !maskedValues().length) return;
+    const zips = result.attachments.filter((a) => a.path?.endsWith('.zip') && existsSync(a.path));
+    if (!zips.length) return;
+    const seen = this.#seenAt(test, result);
+    if (this.#clean.known !== this.#secrets.learned)
+      this.#clean = { known: this.#secrets.learned, files: new Set() };
+    for (const a of zips) {
+      const copy = kept.find((k) => k.of === a);
+      const own = copy && join(dir, copy.file);
+      // One of the project's own is not PlayBlocks' to change: the reports show the record's copy of it.
+      const file = outputOf(test, a.path!) ? a.path! : own;
+      if (!file) continue;
+      let why = 'it cannot be read';
+      try {
+        const changed = maskTrace(file, {
+          words: this.#maskNow,
+          values: (text) => this.#secrets.replaceIn(maskText(text), MASK),
+          stretches: (text) => [
+            ...this.#secrets.stretchesIn(text),
+            ...maskedStretches(text).map(([from, to]): [number, number] => [from, to]),
+          ],
+          begins: (text) => this.#secrets.begins(text),
+          together: (fields) => [
+            ...new Set([...this.#secrets.acrossFields(fields), ...fieldsTogether(fields).keys()]),
+          ],
+          attached: (text, as) => this.#maskFile(text, { ...as, path: as.name }),
+          now: this.#filesNow,
+          seen,
+          grey: GREY,
+          clean: this.#clean.files,
+        });
+        if (changed && file === own) a.path = own;
+        else if (changed && own) copyFileSync(file, own);
+        if (changed !== undefined) continue;
+      } catch (e) {
+        why = (e as Error).message;
+      }
+      process.emitWarning(`PlayBlocks did not take the secrets of the run out of ${a.path}: ${why}`, {
+        code: 'PLAYBLOCKS_TRACE',
+      });
     }
   }
 
@@ -541,6 +602,25 @@ export default class PlayBlocksReporter implements Reporter {
     writeFileSync(at, JSON.stringify(masked, null, 1));
     this.#historyDb()?.again(record.id, (json) => maskedJson(json, this.#maskWords));
     this.#addRun(masked, dir);
+  }
+
+  /** When a page of the test showed a secret, by what its events say of the page's words. */
+  #seenAt(test: TestCase, result: TestResult): number[] {
+    const outDir = test.parent.project()?.outputDir;
+    const file = outDir && eventsFile(outDir, test.id, result.retry);
+    if (!file || !existsSync(file)) return [];
+    const says = (words: unknown) => this.#maskNow(JSON.stringify(words ?? '')).includes(MASK);
+    return readFileSync(file, 'utf8')
+      .split('\n')
+      .filter((line) => /^\{"type":"(?:delta|frame)"/.test(line))
+      .map((line) => JSON.parse(line) as StampedEvent)
+      .flatMap((e) =>
+        e.type === 'frame'
+          ? says(e.words)
+            ? [e.at]
+            : []
+          : (e.changes as { t: number; text?: string }[]).filter((c) => says(c.text)).map((c) => c.t),
+      );
   }
 
   /** What the test's worker has told of secrets since it was last asked: a value is told before it is used. */
@@ -980,7 +1060,10 @@ export default class PlayBlocksReporter implements Reporter {
         attachments.push({ name: a.name, file: a.name, type: a.contentType });
         continue;
       }
-      if (a.path && existsSync(a.path) && this.#uncovered(a.path, events)) writeFileSync(a.path, GREY);
+      if (a.path && existsSync(a.path) && this.#uncovered(a.path, events)) {
+        this.#isNow(readFileSync(a.path), GREY);
+        writeFileSync(a.path, GREY);
+      }
       if (a.path && existsSync(a.path)) {
         const name = `${attachments.length}-${this.#keptAs(a)}`;
         mkdirSync(join(dir, 'attachments'), { recursive: true });
@@ -1008,6 +1091,7 @@ export default class PlayBlocksReporter implements Reporter {
         kept.push({ of: a, file: `attachments/${name}` });
       }
     }
+    this.#maskTraces({ test, result, dir, kept });
 
     // The failure recording: its folder is copied whole, so the flip-book's frames and
     // the trace stay next to the page that shows them.
@@ -1193,6 +1277,8 @@ export default class PlayBlocksReporter implements Reporter {
     this.#dropShared();
     this.#standBack(this.#standIns.keys());
     this.#maskEarlier();
+    // A trace holds more than its test's record says.
+    for (const o of this.#over) if (o.known !== this.#secrets.learned) this.#maskTraces(o);
     // The report that reads these files now finds them where it was told, without the secrets in them: one that
     // lost its name twice under each it had.
     for (const { was, now } of this.#oldNames.toReversed()) if (existsSync(now)) copyFileSync(now, was);

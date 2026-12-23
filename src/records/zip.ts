@@ -1,5 +1,6 @@
 // Zips on Node's zlib (stored and deflated files, under 4 GB): written for an export of records, read
-// where Playwright wrote one (a trace, a report), and one file of such a report changed in its place.
+// where Playwright wrote one (a trace, a report), and files of such a one changed: the last in its place,
+// or any of them, each that nothing changes as it was packed.
 import { closeSync, fstatSync, ftruncateSync, openSync, readSync, writeSync } from 'node:fs';
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
 import { toPosix } from '../paths/index.ts';
@@ -16,34 +17,54 @@ function dosTime(d: Date): { time: number; date: number } {
   };
 }
 
+/** A file's bytes as they are packed. */
+interface Packed {
+  name: string;
+  /** 8: deflated; 0: as they are. */
+  method: number;
+  crc: number;
+  data: Buffer;
+  /** Of how many bytes it is unpacked. */
+  full: number;
+  time: number;
+  date: number;
+}
+
+const deflated = ({ name, data }: ZipEntry, when: Date): Packed => ({
+  name: toPosix(name),
+  method: 8,
+  crc: crc32(data),
+  data: deflateRawSync(data),
+  full: data.length,
+  ...dosTime(when),
+});
+
 /** A file as a zip holds it: what stands at its place, and its line in the list at the zip's end. */
-function packed(e: ZipEntry, offset: number, when: Date): { local: Buffer; central: Buffer } {
-  const { time, date } = dosTime(when);
-  const name = Buffer.from(toPosix(e.name));
-  const data = deflateRawSync(e.data);
-  const crc = crc32(e.data);
+function placed(p: Packed, offset: number): { local: Buffer; central: Buffer } {
+  const { method, crc, data, full, time, date } = p;
+  const name = Buffer.from(p.name);
   const local = Buffer.alloc(30);
   local.writeUInt32LE(0x04034b50, 0);
   local.writeUInt16LE(20, 4);
   local.writeUInt16LE(0x0800, 6); // UTF-8 names
-  local.writeUInt16LE(8, 8); // deflate
+  local.writeUInt16LE(method, 8);
   local.writeUInt16LE(time, 10);
   local.writeUInt16LE(date, 12);
   local.writeUInt32LE(crc, 14);
   local.writeUInt32LE(data.length, 18);
-  local.writeUInt32LE(e.data.length, 22);
+  local.writeUInt32LE(full, 22);
   local.writeUInt16LE(name.length, 26);
   const central = Buffer.alloc(46);
   central.writeUInt32LE(0x02014b50, 0);
   central.writeUInt16LE(20, 4);
   central.writeUInt16LE(20, 6);
   central.writeUInt16LE(0x0800, 8);
-  central.writeUInt16LE(8, 10);
+  central.writeUInt16LE(method, 10);
   central.writeUInt16LE(time, 12);
   central.writeUInt16LE(date, 14);
   central.writeUInt32LE(crc, 16);
   central.writeUInt32LE(data.length, 20);
-  central.writeUInt32LE(e.data.length, 24);
+  central.writeUInt32LE(full, 24);
   central.writeUInt16LE(name.length, 28);
   central.writeUInt32LE(offset, 42);
   return { local: Buffer.concat([local, name, data]), central: Buffer.concat([central, name]) };
@@ -60,19 +81,22 @@ function ending(count: number, size: number, offset: number): Buffer {
   return end;
 }
 
-export function zip(entries: ZipEntry[], when = new Date()): Buffer {
+function zipOf(files: Packed[]): Buffer {
   const locals: Buffer[] = [];
   const centrals: Buffer[] = [];
   let offset = 0;
-  for (const e of entries) {
-    const { local, central } = packed(e, offset, when);
+  for (const f of files) {
+    const { local, central } = placed(f, offset);
     locals.push(local);
     centrals.push(central);
     offset += local.length;
   }
   const list = Buffer.concat(centrals);
-  return Buffer.concat([...locals, list, ending(entries.length, list.length, offset)]);
+  return Buffer.concat([...locals, list, ending(files.length, list.length, offset)]);
 }
+
+export const zip = (entries: ZipEntry[], when = new Date()): Buffer =>
+  zipOf(entries.map((e) => deflated(e, when)));
 
 /** A zip's files, as the list at its end has them. */
 interface Listed {
@@ -84,10 +108,15 @@ interface Listed {
   line: Buffer;
 }
 
+/** A file's bytes as they are packed, from its place in the zip on. */
+function packedIn(f: Listed, local: Buffer): Buffer {
+  const from = 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
+  return local.subarray(from, from + f.size);
+}
+
 /** What a file of a zip holds, from its place there on: empty where it is packed in a way nothing here reads. */
 function dataOf(f: Listed, local: Buffer): Buffer {
-  const from = 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
-  const data = local.subarray(from, from + f.size);
+  const data = packedIn(f, local);
   return f.method === 0 ? Buffer.from(data) : f.method === 8 ? inflateRawSync(data) : Buffer.alloc(0);
 }
 
@@ -117,11 +146,51 @@ function listOf(read: (from: number, length: number) => Buffer, size: number) {
   return files.length === count ? { at, files } : undefined;
 }
 
+/** A file of a zip, unpacked only when it is asked for. */
+export interface Unopened {
+  name: string;
+  /** What tells its bytes from another's: a sum of them, and how many. */
+  is: string;
+  data: () => Buffer;
+}
+
+/** A zip's files, and the zip with other bytes for some of them, by name; none where nothing here can read it. */
+export function openZip(
+  buf: Buffer,
+): { files: Unopened[]; withChanged: (changed: Map<string, Buffer>, when?: Date) => Buffer } | undefined {
+  const files = listOf((from, length) => buf.subarray(from, from + length), buf.length)?.files;
+  if (!files) return undefined;
+  const local = (f: Listed) => buf.subarray(f.offset);
+  return {
+    files: files.map((f) => ({
+      name: f.name,
+      is: `${f.line.readUInt32LE(16)}-${f.line.readUInt32LE(24)}`,
+      data: () => dataOf(f, local(f)),
+    })),
+    withChanged: (changed, when = new Date()) =>
+      zipOf(
+        files.map((f) => {
+          const data = changed.get(f.name);
+          return data
+            ? deflated({ name: f.name, data }, when)
+            : {
+                name: f.name,
+                method: f.method,
+                crc: f.line.readUInt32LE(16),
+                data: packedIn(f, local(f)),
+                full: f.line.readUInt32LE(24),
+                time: f.line.readUInt16LE(12),
+                date: f.line.readUInt16LE(14),
+              };
+        }),
+      ),
+  };
+}
+
 /** The files in a zip, by name (stored or deflated ones). */
 export function unzipEntries(buf: Buffer, want: (name: string) => boolean): Map<string, Buffer> {
-  const read = (from: number, length: number) => buf.subarray(from, from + length);
-  const wanted = (listOf(read, buf.length)?.files ?? []).filter((f) => want(f.name));
-  return new Map(wanted.map((f) => [f.name, dataOf(f, buf.subarray(f.offset))]));
+  const wanted = (openZip(buf)?.files ?? []).filter((f) => want(f.name));
+  return new Map(wanted.map((f) => [f.name, f.data()]));
 }
 
 /**
@@ -145,7 +214,7 @@ export function changeLast(
     if (!list || last?.name !== name || (last.method !== 0 && last.method !== 8)) return false;
     const changed = change(dataOf(last, read(last.offset, list.at - last.offset)));
     if (!changed) return true;
-    const now = packed({ name, data: changed }, last.offset, when);
+    const now = placed(deflated({ name, data: changed }, when), last.offset);
     const lines = Buffer.concat([...list.files.filter((f) => f !== last).map((f) => f.line), now.central]);
     const at = last.offset + now.local.length;
     const bytes = Buffer.concat([now.local, lines, ending(list.files.length, lines.length, at)]);

@@ -8,7 +8,9 @@ import { createHash, createHmac } from 'node:crypto';
 import {
   cutForms,
   decoded,
+  fieldsAcross,
   LEAST_CUT,
+  bareOf,
   MASK,
   maskCut,
   type ReadBack,
@@ -43,24 +45,40 @@ function factorNow(): number {
   return factor.by;
 }
 
-/** A value's length and the quick sum of its letters. */
-function sumOf(value: string): [length: number, sum: number] {
+/** Of how many letters of a value the first sum is: a text is looked through for that one alone. */
+const FIRST = 3;
+
+/** How a value is found in a text: its length, the quick sum of its letters, and that of the first of them. */
+type ToldSum = [length: number, sum: number, first: number];
+function sumOf(value: string): ToldSum {
   const by = factorNow();
   let sum = 0;
-  for (let i = 0; i < value.length; i++) sum = (Math.imul(sum, by) + value.charCodeAt(i)) | 0;
-  return [value.length, sum];
+  let first = 0;
+  for (let i = 0; i < value.length; i++) {
+    sum = (Math.imul(sum, by) + value.charCodeAt(i)) | 0;
+    if (i < FIRST) first = sum;
+  }
+  return [value.length, sum, first];
 }
 
 /** Of how many letters a value's beginnings are told: a longer one is known by the longest of them in it. */
 const BEGINNINGS = Array.from({ length: 9 }, (_, i) => LEAST_CUT * 2 ** i);
 
-/** Values told to the reporter: the hashes of their words, of each value as a whole its length and sum, and how it begins. */
+/** Values told to the reporter: the hashes of their words, of each value as a whole its length and sums, and how it begins. */
 export interface ToldValues {
   hashes: string[];
-  sums: [length: number, sum: number][];
+  sums: ToldSum[];
   /** The same of those with white space in them, its words parted by one space each. */
-  spaced?: [length: number, sum: number][];
+  spaced?: ToldSum[];
   beginnings?: string[];
+  /** The letters and digits of each value alone, their case aside: how a code's boxes hold it together. */
+  letters?: ToldValues;
+}
+
+/** Of values, their letters and digits alone (`ToldValues.letters`): fewer than four stand in two fields by chance. */
+export function lettersToldOf(values: readonly string[]): ToldValues {
+  const { hashes, sums } = toldOf([...new Set(values.map(bareOf))].filter((v) => v.length >= 4));
+  return { hashes, sums };
 }
 
 /** How a value begins, and how it goes on after a number, as hashes. */
@@ -95,10 +113,14 @@ const COLOUR = /\u001b\[[\d;]*m/g;
 /** What parts a word: the signs of an address, the spaces it writes, and those and the `\` of a text in quotes. */
 const PARTS = /(\\+[nrtfv]?|%20|[&?#/:@+])/;
 
+/** As many marks as the low 16 bits of a sum say. */
+const LOW = 0xffff;
+
 /** Values by their lengths, each with the quick sum of its letters. */
 class Sums {
   readonly #of = new Map<number, Set<number>>();
-  #lengths?: { by: number; all: [length: number, leaves: number, sums: Set<number>][] };
+  /** A mark for how each value begins, by the low end of its first sum: nearly every place of a text is told apart by it. */
+  #marks = new Uint8Array(LOW + 1);
 
   get empty(): boolean {
     return !this.#of.size;
@@ -106,58 +128,54 @@ class Sums {
 
   clear(): void {
     this.#of.clear();
-    this.#lengths = undefined;
+    this.#marks = new Uint8Array(LOW + 1);
   }
 
-  add(told: [length: number, sum: number][]): void {
-    for (const [n, sum] of told) {
-      const of = this.#of.get(n);
-      if (of) of.add(sum);
-      else {
-        this.#of.set(n, new Set([sum]));
-        this.#lengths = undefined;
-      }
+  add(told: ToldSum[]): void {
+    for (const [n, sum, first] of told) {
+      this.#of.set(n, (this.#of.get(n) ?? new Set()).add(sum));
+      this.#marks[first & LOW] = 1;
     }
-  }
-
-  /** The lengths told of, the longest first, with what a letter counts for as it leaves a stretch of that length. */
-  byLength(by: number): [length: number, leaves: number, sums: Set<number>][] {
-    if (this.#lengths?.by !== by) {
-      const all = [...this.#of].sort((a, b) => b[0] - a[0]);
-      this.#lengths = {
-        by,
-        all: all.map(([n, sums]) => {
-          let leaves = 1;
-          for (let i = 1; i < n; i++) leaves = Math.imul(leaves, by);
-          return [n, leaves, sums];
-        }),
-      };
-    }
-    return this.#lengths.all;
   }
 
   /** Where these values stand in a text, the longest first and none over another; `has` asks a stretch its hash. */
   foundIn(text: string, has: (value: string) => boolean): [from: number, to: number][] {
+    if (this.empty) return [];
     const by = factorNow();
-    const found: [from: number, to: number][] = [];
-    for (const [n, leaves, sums] of this.byLength(by)) {
-      if (n > text.length) continue;
-      let [, sum] = sumOf(text.slice(0, n));
-      for (let at = 0; ; at++) {
-        const end = at + n;
-        if (sums.has(sum) && found.every(([from, to]) => end <= from || at >= to) && has(text.slice(at, end)))
-          found.push([at, end]);
-        if (end >= text.length) break;
-        sum -= Math.imul(text.charCodeAt(at), leaves);
-        sum = (Math.imul(sum, by) + text.charCodeAt(end)) | 0;
+    /** The sum of all letters up to each place, which gives that of any stretch between two. */
+    const upTo = new Int32Array(text.length + 1);
+    for (let i = 0; i < text.length; i++) upTo[i + 1] = (Math.imul(upTo[i], by) + text.charCodeAt(i)) | 0;
+    const lengths = [...this.#of].sort((a, b) => b[0] - a[0]);
+    const shifts = lengths.map(([n]) => shiftOf(by, n));
+    const least = Math.min(FIRST, lengths.at(-1)![0]);
+    const shift = shiftOf(by, FIRST);
+    const maybe: [from: number, to: number][] = [];
+    for (let at = 0; at + least <= text.length; at++) {
+      // One of fewer letters is all there is of it.
+      if (least === FIRST && !this.#marks[(upTo[at + FIRST] - Math.imul(upTo[at], shift)) & LOW]) continue;
+      for (let i = 0; i < lengths.length; i++) {
+        const [n, sums] = lengths[i];
+        if (at + n <= text.length && sums.has((upTo[at + n] - Math.imul(upTo[at], shifts[i])) | 0))
+          maybe.push([at, at + n]);
       }
     }
+    const found: [from: number, to: number][] = [];
+    for (const [at, end] of maybe.sort((a, b) => b[1] - b[0] - (a[1] - a[0])))
+      if (found.every(([from, to]) => end <= from || at >= to) && has(text.slice(at, end)))
+        found.push([at, end]);
     return found;
   }
 }
 
+/** What a letter counts for, so many letters on. */
+function shiftOf(by: number, letters: number): number {
+  let shift = 1;
+  for (let i = 0; i < letters; i++) shift = Math.imul(shift, by);
+  return shift;
+}
+
 /** A text with some stretches of it replaced, those that share a letter as one. */
-function replaced(text: string, found: [from: number, to: number][], as: string): string {
+export function replaced(text: string, found: [from: number, to: number][], as: string): string {
   let out = '';
   let from = 0;
   for (const [at, end] of found.sort((a, b) => a[0] - b[0])) {
@@ -176,6 +194,8 @@ export class ToldSecrets {
   readonly #sums = new Sums();
   /** Those with white space in them, their words parted by one space each: a page may break one over lines. */
   readonly #spaced = new Sums();
+  /** The letters and digits of each alone. */
+  #letters?: ToldSecrets;
   #learned = 0;
 
   get size(): number {
@@ -193,9 +213,10 @@ export class ToldSecrets {
     this.#first.clear();
     this.#sums.clear();
     this.#spaced.clear();
+    this.#letters = undefined;
   }
 
-  add({ hashes = [], sums = [], spaced = [], beginnings = [] }: Partial<ToldValues>): void {
+  add({ hashes = [], sums = [], spaced = [], beginnings = [], letters }: Partial<ToldValues>): void {
     if (hashes.some((h) => !this.#hashes.has(h)) || beginnings.some((h) => !this.#beginnings.has(h)))
       this.#learned++;
     for (const h of hashes) this.#hashes.add(h);
@@ -203,14 +224,16 @@ export class ToldSecrets {
     if (beginnings.length) this.#first.clear();
     this.#sums.add(sums);
     this.#spaced.add(spaced);
+    if (letters) (this.#letters ??= new ToldSecrets()).add(letters);
   }
 
   has(value: string): boolean {
     return this.#hashes.has(hashSecret(value));
   }
 
-  /** Whether one of the values begins so. */
-  #begins(words: string): boolean {
+  /** Whether one of the values begins so, or is this. */
+  begins(words: string): boolean {
+    if (words.length < LEAST_CUT) return false;
     const told = (n: number) => this.#beginnings.has(hashSecret(words.slice(0, n)));
     const first = words.slice(0, LEAST_CUT);
     let known = this.#first.get(first);
@@ -253,7 +276,7 @@ export class ToldSecrets {
       return this.has(word) || (plain !== word && this.has(plain));
     };
     // Of one cut between two words each word is known by itself.
-    return maskCut(text, (words, at) => !at && this.#begins(words)).replace(WORD, (word) =>
+    return maskCut(text, (words, at) => !at && this.begins(words)).replace(WORD, (word) =>
       known(word)
         ? MASK
         : PARTS.test(word)
@@ -265,11 +288,23 @@ export class ToldSecrets {
     );
   }
 
-  /**
-   * A text with each of the values in it replaced, the longest first, whatever stands beside it: as it
-   * is, with other white space between its words, and as an address, markup or a text in quotes writes it.
-   */
+  /** Which fields in a row hold one of the values together, a group or a letter of it in each. */
+  acrossFields(fields: readonly string[]): number[] {
+    const letters = this.#letters;
+    if (!letters) return [];
+    return [...fieldsAcross(fields, (row) => letters.stretchesIn(row).map((at) => [...at, ''])).keys()];
+  }
+
+  /** A text with each of the values in it replaced, whatever stands beside it. */
   replaceIn(text: string, as: string): string {
+    return replaced(text, this.stretchesIn(text), as);
+  }
+
+  /**
+   * Where the values stand in a text, the longest first: as they are, with other white space between their
+   * words, and as an address, markup or a text in quotes writes them.
+   */
+  stretchesIn(text: string): [from: number, to: number][] {
     const has = (value: string) => this.has(value);
     const found = this.#sums.foundIn(text, has);
     const look = (sums: Sums, { text: said, at }: ReadBack) => {
@@ -283,6 +318,6 @@ export class ToldSecrets {
       look(this.#sums, said);
       spaced(said);
     }
-    return replaced(text, found, as);
+    return found;
   }
 }

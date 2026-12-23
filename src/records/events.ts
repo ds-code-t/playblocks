@@ -38,7 +38,15 @@ import {
 } from '../template/index.ts';
 import { liveTargetNow, sendLive } from './live.ts';
 import { toldRecord } from './masked.ts';
-import { beginningsOf, hashSecret, RUN_KEY, toldOf, type ToldValues, wordsOf } from './told.ts';
+import {
+  beginningsOf,
+  hashSecret,
+  lettersToldOf,
+  RUN_KEY,
+  toldOf,
+  type ToldValues,
+  wordsOf,
+} from './told.ts';
 
 export type ErrorScope = 'universal' | 'environmental' | 'entity';
 
@@ -232,6 +240,7 @@ export function onSecretValues(values: string[]): void {
     reportSecrets({
       ...toldOf(values, values.flatMap(wordsOf)),
       beginnings: [...new Set(values.flatMap(beginningsOf))],
+      letters: lettersToldOf(values),
     });
 }
 

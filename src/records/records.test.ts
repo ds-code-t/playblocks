@@ -8,7 +8,7 @@ import { classifyError, newLaunchId, PlayBlocksReporter, recordEvent, slug, zip 
 import { type BlobRow, maskBlob } from './blob.ts';
 import { eventsFile } from './events.ts';
 import { toldOf } from './told.ts';
-import { unzipEntries } from './zip.ts';
+import { openZip, unzipEntries } from './zip.ts';
 
 test('error scopes', () => {
   assert.equal(classifyError('page.goto: net::ERR_CONNECTION_REFUSED at http://x', []), 'environmental');
@@ -44,6 +44,33 @@ test('zip round trip', () => {
     assert.deepEqual(data, f.data);
     off += 30 + nlen + csize;
   }
+});
+
+test('files of a zip are changed, and the others stay as they are packed, whoever packed them', () => {
+  const was = zip([
+    { name: 'a.txt', data: Buffer.from('a '.repeat(500)) },
+    { name: 'b/é.txt', data: Buffer.from('b') },
+    { name: 'c.txt', data: Buffer.alloc(0) },
+  ]);
+  // As a zip written in one go has it: a file's sizes stand behind it, and in the list alone.
+  const streamed = Buffer.from(was);
+  streamed.writeUInt16LE(0x0808, 6);
+  streamed.fill(0, 14, 26);
+  const { files, withChanged } = openZip(streamed)!;
+  assert.deepEqual(
+    files.map((f) => [f.name, f.data().length]),
+    [
+      ['a.txt', 1000],
+      ['b/é.txt', 1],
+      ['c.txt', 0],
+    ],
+  );
+  assert.equal(new Set(files.map((f) => f.is)).size, 3);
+  const now = withChanged(new Map([['b/é.txt', Buffer.from('changed')]]));
+  const read = unzipEntries(now, () => true);
+  assert.deepEqual([...read.values()].map(String), ['a '.repeat(500), 'changed', '']);
+  assert.deepEqual(now.subarray(0, 60), was.subarray(0, 60), 'the first file stands there as it did');
+  assert.equal(openZip(Buffer.from('no zip')), undefined);
 });
 
 test('a blob report is masked in its place, whatever else its zip holds, or is said to be one nobody can read', (t) => {

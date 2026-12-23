@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { maskedJson, maskedRecord } from './masked.ts';
-import { beginningsOf, RUN_KEY, toldOf, ToldSecrets, wordsOf } from './told.ts';
+import { beginningsOf, lettersToldOf, RUN_KEY, toldOf, ToldSecrets, wordsOf } from './told.ts';
 
 /** Secrets as a worker tells of them, each word of one too: none of their letters. */
 const told = (...values: string[]): ToldSecrets => {
   const t = new ToldSecrets();
-  t.add({ ...toldOf(values, values.flatMap(wordsOf)), beginnings: values.flatMap(beginningsOf) });
+  t.add({
+    ...toldOf(values, values.flatMap(wordsOf)),
+    beginnings: values.flatMap(beginningsOf),
+    letters: lettersToldOf(values),
+  });
   return t;
 };
 
@@ -37,6 +41,11 @@ test('a secret told by its hash is found wherever it stands in a text, the longe
   const t0 = performance.now();
   assert.equal(many.replaceIn(`${page}7xyzxyzxyzxy.`, '*').slice(-7), 'line *.');
   assert.ok(performance.now() - t0 < 1500, `${performance.now() - t0} ms`);
+  // One told later, and one of two letters, are found too.
+  secrets.add(toldOf(['Kv9-abc']));
+  assert.equal(said('Kv9-abc, Kv7-abc'), '*, *');
+  secrets.add({ hashes: toldOf(['zz']).hashes, sums: toldOf(['zz']).sums });
+  assert.equal(said('a zz of Kv7-abc'), 'a * of *');
   // Another run's key tells nothing of them.
   process.env[RUN_KEY] = 'another';
   assert.equal(said('Kv7-abc'), 'Kv7-abc');
@@ -273,4 +282,15 @@ test('a number that is a secret as a whole is masked where it is long, and JSON 
   assert.equal(maskedJson('4929187655283071', known), '"******"');
   assert.equal(maskedJson("{ card: '4929187655283071', n: 608 }", known), "{ card: '******', n: ****** }");
   assert.equal(maskedJson('\ufeff{"n":608}', known), '\ufeff{"n":608}');
+});
+
+test('fields in a row that hold a secret together are known by its letters and digits, whatever signs part them', () => {
+  const secrets = told('TR4V-8KQ2', '739146', 'a-b');
+  assert.deepEqual(secrets.acrossFields(['x', 'tr4v', '', '8K Q2', 'end']), [1, 2, 3]);
+  assert.deepEqual(secrets.acrossFields(['7', '3', '9', '1', '4', '6', '6']), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(secrets.acrossFields(['LIC-TR4V', '8KQ2']), [0, 1]);
+  // In one alone it is found by itself, and a part of a word, or of fewer than four letters, is found by chance.
+  assert.deepEqual(secrets.acrossFields(['TR4V-8KQ2', 'x']), []);
+  assert.deepEqual(secrets.acrossFields(['xTR4V', '8KQ2', 'a', 'b']), []);
+  assert.deepEqual(new ToldSecrets().acrossFields(['739', '146']), []);
 });
