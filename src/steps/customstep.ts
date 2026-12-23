@@ -84,7 +84,7 @@ export function customStepsIn(
  * type, a value by its value type or as it is written. What a thing holds may be any value.
  */
 export function mayBe(
-  said: { thing: string } | { type: string } | { written: string },
+  said: { thing: string } | { type: string } | { written: string } | { number: string },
   { things, values, listed }: SlotTakes,
 ): boolean {
   const aValue = values.length > 0 || listed.length > 0;
@@ -95,6 +95,9 @@ export function mayBe(
     return (
       aValue && (said.type === 'text' || listed.length > 0 || values.some((v) => sameLine(v, said.type)))
     );
+  // A bare number is no text: one that is meant as its digits stands in quotes.
+  if ('number' in said)
+    return listed.includes(said.number) || values.some((v) => v !== 'text' && mayRead(said.number, v));
   return listed.includes(said.written) || values.some((v) => mayRead(said.written, v));
 }
 

@@ -7,8 +7,8 @@ import { editDistance, withArticle } from '../registry/index.ts';
 import { opensReference } from '../template/index.ts';
 import type { Engine, Reading, ReadingNode } from './engine.ts';
 import { given, kindSaid, mayFill, type SaidOf, saidOf } from './fits.ts';
-import { customStepAt, customStepsIn } from './quoted.ts';
-import { kindsWritten, type SlotKind, type SlotTakes, takes } from './slots.ts';
+import { customStepAt, customStepsIn, type CustomWritten } from './quoted.ts';
+import { kindsWritten, plainOf, type SlotKind, type SlotTakes, takes } from './slots.ts';
 
 /** A slot of a custom step: its name, and the kind of what fills it, written as a slot of a line writes one. */
 interface CustomSlot {
@@ -46,6 +46,17 @@ export const customKey = (said: string): string =>
 export const customStepsWritten = (line: string): string[] =>
   customStepsIn(line).map((pieces) => customKey(pieces.map((p) => (p.slot ? '()' : p.text)).join(' ')));
 
+/** Names that a slot's own code cannot take it by: words of JavaScript, and `it`, which is what the phrase before gave. */
+const NO_NAMES = new Set(
+  `it them await break case catch class const continue debugger default delete do else enum eval export extends
+  false finally for function if implements import in instanceof interface let new null package private protected
+  public return static super switch this throw true try typeof var void while with yield arguments`.split(
+    /\s+/,
+  ),
+);
+/** Whether a slot of a custom step may be called so: its code takes it by its name, and a step in it as {{name}}. */
+export const slotName = (name: string): boolean => /^[A-Za-z_]\w*$/.test(name) && !NO_NAMES.has(name);
+
 /** What the fixed words may not hold beside a reference: a quote mark that opens a quote, a parenthesis. */
 const MARKS = /["“”`()]|(?<!\p{L})['‘’]/u;
 const markIn = (text: string): string | undefined =>
@@ -74,6 +85,13 @@ export function customStepWords(said: string): CustomStep | { problem: string } 
       return {
         problem: `${text} is no slot: a slot is its name (letters, digits and _) and the kind it takes, (row: Row)`,
       };
+    if (!slotName(name))
+      return {
+        problem:
+          name === 'it' || name === 'them'
+            ? `no slot is called "${name}": that is what the phrase before gave, in the steps of its code too`
+            : `no slot is called "${name}": its code takes it by that name, and "${name}" is a word of JavaScript`,
+      };
     if (!kind?.trim())
       return { problem: `its slot "${name}" says no kind: (${name}: Row), or (${name}: data) for anything` };
     if (names.has(name)) return { problem: `two of its slots are called "${name}"` };
@@ -97,6 +115,23 @@ export function customTakes(
         problem: `its slot "${slot.name}" takes ${no.name}, and a slot of a custom step holds a thing or a value`,
       }
     : kinds;
+}
+
+/** The words that the slot a custom step has at a piece lists itself (`on/off/all`); none where the line writes none in force. */
+export function listedThere(
+  { defs, customSteps }: Pick<Engine, 'defs' | 'customSteps'>,
+  written: CustomWritten,
+  k: number,
+): string[] {
+  const step = customSteps?.get(customKey(written.map((p) => (p.slot ? '()' : p.text)).join(' ')));
+  const slot = step && customSlots(step)[written.slice(0, k).filter((p) => p.slot).length];
+  if (!slot) return [];
+  try {
+    return kindsWritten(defs, slot.kind).flatMap((x) => (x.is === 'listed' ? [x.name] : []));
+  } catch {
+    // A kind there is none of is the definition's to say.
+    return [];
+  }
 }
 
 // ---------- a custom step in a line ----------
@@ -157,7 +192,7 @@ export function customProblem(
       return {
         at: c.at,
         message: `no custom step "${c.key}"${near.length ? `; did you mean "${near[0].key}"?` : ' is defined in the profiles in force'}`,
-        instead: near.flatMap((s) => withWordsOf(line, c, s) ?? []),
+        instead: [...near.flatMap((s) => withWordsOf(line, c, s) ?? []), ...inQuotes(line, c)],
       };
     }
     for (const [i, slot] of customSlots(step).entries()) {
@@ -188,6 +223,14 @@ function withWordsOf(line: string, c: CustomRead, step: CustomStep): string | un
   return `${line.slice(0, c.at)}'(${words})'${line.slice(there.end)}`;
 }
 
+/** The line with it as a text, which goes in double quotes, where it has no slot. */
+function inQuotes(line: string, c: CustomRead): string[] {
+  const { end } = customStepAt(line, c.at) ?? {};
+  return end === undefined || c.fills.length
+    ? []
+    : [`${line.slice(0, c.at)}${plainOf(line.slice(c.at + 1, end - 1))}${line.slice(end)}`];
+}
+
 /** Why what a line fills a slot with is of none of the slot's kinds; undefined where it may be, or only the run can tell. */
 function misfit(engine: Engine, slot: CustomSlot, fill: CustomFill): string | undefined {
   if (!engine.mayBe) return undefined;
@@ -216,7 +259,7 @@ function misfit(engine: Engine, slot: CustomSlot, fill: CustomFill): string | un
 
 /** Whether what a line names may be of the kinds a slot takes, as far as the line tells. */
 function mayBeOf(engine: Engine, said: SaidOf, may: SlotTakes): boolean {
-  const asked = (x: { thing: string } | { type: string } | { written: string }) => engine.mayBe!(x, may);
+  const asked = (x: Parameters<NonNullable<Engine['mayBe']>>[0]) => engine.mayBe!(x, may);
   if (said.is === 'slot') {
     const all = mayFill(engine, said.slot);
     return !all.length || all.some((x) => mayBeOf(engine, x, may));
@@ -225,7 +268,8 @@ function mayBeOf(engine: Engine, said: SaidOf, may: SlotTakes): boolean {
   if (said.is !== 'value') return true;
   const type = kindSaid(engine, said);
   if (type !== undefined) return asked({ type });
-  return said.member !== undefined || said.written === undefined || asked({ written: said.written });
+  if (said.member !== undefined || said.written === undefined) return true;
+  return asked(said.number ? { number: said.written } : { written: said.written });
 }
 
 /** What a line fills a slot with, in words. */
@@ -234,5 +278,6 @@ const came = (engine: Engine, said: SaidOf): string => {
   if (said.is === 'slot') return `what fills ${said.slot.written}`;
   const type = said.is === 'value' ? kindSaid(engine, said) : undefined;
   if (type !== undefined) return withArticle(type);
+  if (said.is === 'value' && said.number) return `the number ${said.written}`;
   return said.is === 'value' ? `the value ${JSON.stringify(said.written ?? '')}` : 'something else';
 };

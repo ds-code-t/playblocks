@@ -8,6 +8,9 @@ const KIND = /^(?:[@~]?[A-Za-z][\w-]*|[A-Za-z][\w-]*(?: [\w-]+)*)$/;
 /** The text inside single quotes; undefined for any other text. */
 export const quoteless = (s: string): string | undefined => /^('+)([\s\S]*)\1$/.exec(s)?.[2];
 
+/** Whether a value as written is read as a custom step, and as no text: one in single quotes that is wholly in parentheses. */
+export const readsAsStep = (written: string): boolean => /^'\([\s\S]*\)'$/.test(written.trim());
+
 /** The names in front of a slot's colon, or of a kind written on its own (`Button/@draggable/number`). */
 export const namesIn = (text: string): string[] | undefined => {
   const names = text.split('/').map((x) => x.trim());

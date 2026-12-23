@@ -35,6 +35,7 @@ import { holdsReference } from './kinds.ts';
 import { namedLevels, profileFile, spelledProfile } from './profilefolder.ts';
 import {
   checkSettings,
+  decidesWords,
   fillSettings,
   inForceAt,
   joinSettings,
@@ -513,6 +514,23 @@ export async function startProfile(scope: Scope, p: string | Record<string, unkn
     () => useProfile(scope, p),
   );
   if (typeof p === 'string') await runProfileBodies(scope, root);
+}
+
+/**
+ * Read a line as the step is that has a profile of its own: with the words that profile gives. Only what decides
+ * which words it says is taken of it, in a place that is gone once the line is read; the step starts with all
+ * of it (`startProfile`), which also says what is wrong with it.
+ */
+export function readWithProfile<T>(p: string | Record<string, unknown>, read: () => T): T {
+  const words = Object.fromEntries(
+    typeof p === 'string'
+      ? [['profile', p.trim()]]
+      : Object.entries(p ?? {}).filter(([k]) => k !== 'profile' && decidesWords(k)),
+  ) as SettingsPatch;
+  if (!Object.values(words).some(Boolean)) return read();
+  const place = currentScope().child('step', 'a line as it is read');
+  setSettings(place, words);
+  return runInScope(place, read);
 }
 
 /** A test starts: the settings of the root profile, and of the one it switches on, are filled for it. */

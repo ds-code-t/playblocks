@@ -1310,6 +1310,9 @@ export const settingKeys = (): string[] => Object.keys(ROWS).filter((k) => !ROWS
 /** Whether a dotted key names a setting, or a part of one. */
 export const isSetting = (key: string): boolean => !!rowAt(key);
 
+/** Whether a setting decides which words a line says, itself or by its silence (`comparison`), so that it is read before the line is. */
+export const decidesWords = (key: string): boolean => key === 'comparison' || rowAt(key)?.when === 'reading';
+
 /** An unknown setting: the name closest to it, and the names it could have been. */
 export function unknownSetting(key: string, where?: string): PbError {
   const above = key.split('.').slice(0, -1).join('.');

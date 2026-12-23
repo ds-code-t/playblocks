@@ -28,6 +28,7 @@ import { inBackground } from './background.ts';
 import { defineDoer, type DoKit, type TestSide, testSide } from './doers.ts';
 import { isPathRef, loadFlows, pathTarget, runTestByPath, testNamed } from './flows.ts';
 import type { StepAction } from './grammar.ts';
+import { handedBack } from './itvalue.ts';
 import { endTest, softFail } from './outcome.ts';
 import { afterTest, skipCleanups } from './pacing.ts';
 import { userActing } from './users.ts';
@@ -254,7 +255,7 @@ async function run(a: StepAction, k: DoKit): Promise<unknown> {
     return undefined;
   }
   const runs = await go();
-  if (!a.background) return runs();
+  if (!a.background) return handedBack(await runs());
   runInScope(here(), () => inBackground(a.as ?? key, runs, { noKey: a.as === undefined }));
   return undefined;
 }

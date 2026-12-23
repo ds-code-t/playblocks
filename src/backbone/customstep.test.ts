@@ -25,6 +25,8 @@ const steps = [
   'archive the order',
   'pay (amount: number) by (how: data)',
   `open Ada's page`,
+  'turn (how: on/off/all/it)',
+  'note (what: text)',
 ].map((said) => customStepWords(said) as CustomStep);
 /** As a project's engine is: its custom steps, and what a line tells of a type and of a written value. */
 const engine: Engine = {
@@ -35,9 +37,11 @@ const engine: Engine = {
       ? values.length > 0 || listed.length > 0 || things.includes(said.thing)
       : 'type' in said
         ? values.includes(said.type) || values.includes('data')
-        : listed.includes(said.written) ||
-          values.includes('data') ||
-          (values.includes('number') && /^\d+$/.test(said.written)),
+        : 'number' in said
+          ? listed.includes(said.number) || values.some((v) => v !== 'text')
+          : listed.includes(said.written) ||
+            values.some((v) => v === 'data' || v === 'text') ||
+            (values.includes('number') && /^\d+$/.test(said.written)),
 };
 const says = (line: string): string => {
   const r = read(engine, line);
@@ -82,9 +86,21 @@ test('one opens where a quote mark and a parenthesis are closed together', () =>
     [[7, 11]],
   );
   assert.equal(
-    slotsAlone(`'(pay (the Row) in (red))'`, (s) => s === 'red'),
+    slotsAlone(`'(pay (the Row) in (red))'`, (step, k) => step[k].text === '(red)'),
     `       the Row            `,
   );
+});
+
+test('two parentheses in quotes of their own are no custom step, and a value among its words is told of', () => {
+  for (const line of [
+    `click the '(' Button, then click the ')' Button`,
+    `ensure the "Formula" Text contains '(' and ')'`,
+  ]) {
+    const r = read(engine, line);
+    assert.ok(r.ok, r.ok ? '' : `${line}: ${r.message}`);
+  }
+  assert.match(says(`'(note "Ada")'`), /"Ada" stands among the words of a custom step: .*, \("Ada"\)/);
+  assert.deepEqual(tried(`'(pay {{n}} by (cash))'`), [`'(pay ({{n}}) by (cash))'`]);
 });
 
 test('its words with each slot emptied say which one it is', () => {
@@ -135,6 +151,18 @@ test('a slot holds what it takes: a thing, a value, or plain words as they are',
   assert.equal(says(`'(pay (lots) by (card))'`), '(amount) takes a number, and this is the value "lots"');
   // Words that begin a thing are read as one, so a text that begins so goes in quotes.
   assert.deepEqual(tried(`'(pay (3) by (the usual way))'`), [`'(pay (3) by ("the usual way"))'`]);
+  assert.equal(tried(`'(note (all day))'`)[0], `'(note ("all day"))'`);
+  assert.deepEqual(tried(`click it, then '(note (Not yet!))'`), [`click it, then '(note ("Not yet!"))'`]);
+  // But words the slot lists itself are its own, whatever they begin elsewhere.
+  for (const how of ['on', 'all', 'it'])
+    assert.deepEqual(
+      custom(`'(turn ( ${how} ))'`).fills.map((f) => 'plain' in f && f.plain),
+      [how],
+    );
+  assert.match(says(`'(turn (none))'`), /cannot stand here|takes "on"/);
+  // A bare number is no text.
+  assert.equal(says(`'(note (5))'`), '(what) takes a text, and this is the number 5');
+  custom(`'(note ("5"))'`);
   assert.match(says(`'(pay () by (card))'`), /this one is empty/);
   assert.match(says(`'(pay (teh Row) by (card))'`), /"teh" is not a known word/);
 });
@@ -143,6 +171,7 @@ test('it is an action, and no value', () => {
   assert.match(says(`ensure '(archive the order)' is "5"`), /"is" cannot stand after a custom step/);
   assert.match(says(`enter '(archive the order)' into the Textbox`), /it is an action/);
   assert.deepEqual(tried(`enter '(555)' into the Textbox`), [`enter "(555)" into the Textbox`]);
+  assert.deepEqual(tried(`ensure the 1st Cell is '(1)' or '(2)'`), [`ensure the 1st Cell is "(1)" or "(2)"`]);
 });
 
 test('an edited one is written in its own words', () => {
@@ -189,6 +218,8 @@ test('the words of a definition: fixed words, and slots with a kind each', () =>
   assert.match(wrong('pay (x y: Row)'), /is no slot/);
   assert.match(wrong('pay (x: Row) (x: Row)'), /two of its slots are called "x"/);
   assert.match(wrong('pay (x: Row'), /opens or closes no slot/);
+  assert.match(wrong('pay (it: Row)'), /no slot is called "it": that is what the phrase before gave/);
+  assert.match(wrong('mark as (new: data)'), /"new" is a word of JavaScript/);
   assert.match(wrong('say "hi"'), /its fixed words hold "/);
   assert.match(wrong(`say 'hi'`), /its fixed words hold '/);
   assert.match(wrong('pay {{x}}'), /its fixed words hold \{\{/);

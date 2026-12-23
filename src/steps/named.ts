@@ -357,9 +357,28 @@ export const typeOfNamed = (ref: NamedTarget): string => thingKept(elementOf(ref
 /** What a kept element is found again by; undefined for one of another process, and for a name nothing has. */
 function keyOfNamed(ref: NamedTarget): NamedBy<unknown> | undefined {
   const el = elementOf(ref);
-  const key = el && thingKept(el).key;
+  return el && keyOf(el);
+}
+function keyOf(el: NamedElement): NamedBy<unknown> | undefined {
+  const { key } = thingKept(el);
   return key instanceof NamedBy ? key : undefined;
 }
+
+/** Kept elements as a phrase on a page holds them; those of an app, or of another worker, are none of them. */
+export const heldOnPage = (all: NamedElement[]): Promise<Locator[]> =>
+  Promise.all(
+    all.flatMap((el) => {
+      const held = keyOf(el)?.held;
+      return held instanceof KeptOnPage ? [held.held()] : [];
+    }),
+  );
+
+/** The same in an app. */
+export const heldInApp = (all: NamedElement[], h: DriverHost): HeldNode[] =>
+  all.flatMap((el) => {
+    const held = keyOf(el)?.held;
+    return held instanceof HeldNode && held.isIn(h) ? [held] : [];
+  });
 
 /** The kept elements that values read off a thing are read by (`the 1st Cell text in {{order}}`). */
 export const keptBy = (values: Operand[]): NamedTarget[] =>

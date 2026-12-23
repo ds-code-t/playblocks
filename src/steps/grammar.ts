@@ -497,7 +497,7 @@ export interface StepAction {
    * it is set to, as `get` does (a value, or the element a thing or a reference names).
    */
   passing?: { name: string; from: StepAction }[];
-  /** get, for a run: an element its value refers to is that element, not the value it holds. */
+  /** get: an element its value refers to is that element, not the value it holds (a bare {{row}}, and what a run is passed). */
   whole?: boolean;
   /** run "Checkout" using the "admin" Profile: the flow's named set of values. */
   set?: string;
@@ -582,8 +582,7 @@ function modeInSlot(r: unknown): boolean {
  * A sentence asked as a claim (`pb.test`): a check as written (`ensure …`, `verify …`), else the
  * claim read as a check with the default mode word in front, as the grammar reads it.
  */
-export function readClaim(sentence: string): Plan {
-  const engine = stepEngine();
+export function readClaim(sentence: string, engine: Engine = stepEngine()): Plan {
   try {
     return parseSentence(sentence, engine);
   } catch (e) {

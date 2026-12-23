@@ -18,12 +18,14 @@ import { relative } from 'node:path';
 import { filesLost, unexportedDefinition } from '../data/index.ts';
 import { toPosix } from '../paths/index.ts';
 import { kinds, partsOfKind, PbError } from '../registry/index.ts';
+import { stepCalls } from '../spec-steps/index.ts';
 import { hasReference, unreadReferences } from '../template/index.ts';
 import { readingUnder, stepEngine } from './core.ts';
 import { type Variants, variantList } from '../element-types/index.ts';
 import { CUSTOM_STEP, customLine, type CustomStepSays } from './customstep.ts';
+import { codeIn } from './definitioncode.ts';
 import type { FunctionSays } from './functions.ts';
-import { parseSentence, type StepAction } from './grammar.ts';
+import { parseSentence, readClaim, type StepAction } from './grammar.ts';
 import { ofKind } from './ofkind.ts';
 import { isValueOf, leadsOf, namesNoType, nearest, orLike } from './leadsto.ts';
 import { layersOf, type OwnDefinition, profileFiles, ROOT_PROFILE } from './profilefiles.ts';
@@ -78,6 +80,28 @@ function exampleProblem(
     ? `its example does not write it: "${example}" (${customLine(key)} does)`
     : undefined;
 }
+
+/** The first step in the code of a definition that the grammar does not read, and why. */
+function unreadInCode(own: OwnDefinition, engine: Engine): { line: string; why: string } | undefined {
+  for (const { code } of codeIn(own.parts))
+    for (const { sentence, how, dynamic, profile, grammar } of stepCalls(code)) {
+      // One put together as it runs, or under a profile of its own, is read then.
+      if (sentence === undefined || dynamic || profile !== undefined || grammar.length) continue;
+      try {
+        if (how === 'test') readClaim(sentence, engine);
+        else parseSentence(sentence, engine);
+      } catch (e) {
+        return { line: sentence, why: (e as Error).message };
+      }
+    }
+  return undefined;
+}
+
+/** What a function takes of its first input by its names (`async ({ row, colour: c }) => …`), where it is written so. */
+const takenByName = (code: string): string[] =>
+  (/^(?:async\s+)?(?:function\b\s*)?\w*\s*\(\s*\{([^{}]*)\}/.exec(code)?.[1] ?? '')
+    .split(',')
+    .flatMap((x) => /^\s*(\w+)/.exec(x)?.[1] ?? []);
 
 /** Why a kind that a definition writes is none; undefined when it is one. */
 function noKind(engine: Engine, written: string): string | undefined {
@@ -137,10 +161,11 @@ const typeWays = (d: Record<string, unknown>): [string, unknown][] => [
 /**
  * What only a step would show of the definitions the last profile of a chain gives, each by its own.
  * Where one leads is asked with the profile in force, so not while it cannot be put in force: that
- * says so itself.
+ * says so itself. `written`: the file that is being written, whose steps in code are asked too (`check` reads
+ * those of every file with the tests' and the flows').
  */
-export function quietProblems(cwd: string, chain: string[]): QuietProblem[] {
-  const look = (inForce: boolean) => readingUnder(chain, () => problemsOf(cwd, chain, inForce));
+export function quietProblems(cwd: string, chain: string[], written?: string): QuietProblem[] {
+  const look = (inForce: boolean) => readingUnder(chain, () => problemsOf(cwd, chain, inForce, written));
   const last = chain.at(-1);
   try {
     return underProfile(cwd, last === ROOT_PROFILE ? '' : last, () => look(true));
@@ -157,7 +182,7 @@ interface QuietProblem {
   asks?: true;
 }
 
-function problemsOf(cwd: string, chain: string[], inForce: boolean): QuietProblem[] {
+function problemsOf(cwd: string, chain: string[], inForce: boolean, written?: string): QuietProblem[] {
   const held = layersOf(cwd, chain).at(-1)?.held ?? [];
   const out: QuietProblem[] = [];
   if (!held.length) return out;
@@ -167,6 +192,10 @@ function problemsOf(cwd: string, chain: string[], inForce: boolean): QuietProble
     const says = (problem: string) => out.push({ own, problem });
     if (inForce)
       out.push(...leadsOf(kind, key, own.parts, { cwd, chain, engine }).map((l) => ({ own, ...l })));
+    if (own.path === written) {
+      const bad = unreadInCode(own, engine);
+      if (bad) says(`a step in its code does not read: "${bad.line}" (${bad.why})`);
+    }
     for (const { name, line } of filesLost(own.path))
       out.push({
         own,
@@ -218,6 +247,14 @@ function problemsOf(cwd: string, chain: string[], inForce: boolean): QuietProble
         const takes = customTakes(engine, slot);
         if ('problem' in takes) says(takes.problem);
       }
+      const slots = 'key' in step ? customSlots(step).map((s) => s.name) : [];
+      const odd = codeIn(own.parts.run)
+        .flatMap(({ code }) => takenByName(code))
+        .find((n) => !slots.includes(n));
+      if (odd !== undefined)
+        says(
+          `its code takes "${odd}", which is no slot of it${slots.length ? ` (its slots: ${slots.join(', ')})` : ''}`,
+        );
       const { gives } = own.parts as CustomStepSays;
       const none = gives === undefined ? undefined : noKind(engine, gives);
       if (none) says(`what it gives ${none}`);
@@ -266,6 +303,6 @@ export const unexported = (cwd: string, profile: string): { file: string; line: 
 
 /** The first of them that a definition's own file says, as the error of writing it. */
 export function needNoQuietProblem(cwd: string, chain: string[], path: string): void {
-  const bad = quietProblems(cwd, chain).find((p) => p.own.path === path && !p.asks);
+  const bad = quietProblems(cwd, chain, path).find((p) => p.own.path === path && !p.asks);
   if (bad) throw new PbError('E_CONFIG', `${bad.own.file}: ${bad.problem}`);
 }

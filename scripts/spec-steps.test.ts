@@ -16,7 +16,10 @@ import { checkBoundaries } from './check-boundaries.ts';
 import { sentencesInCode } from './check-leftovers.ts';
 import { tempDir } from './testkit.ts';
 
-const WORDS = { words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] };
+const WORDS = {
+  words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }],
+  meanings: { 'state:archived': { shows: '.archived' } },
+};
 /** A sentence the grammar does not read: the save check names it wherever a step holds it. */
 const UNREAD = 'dance with the "Save" Button';
 

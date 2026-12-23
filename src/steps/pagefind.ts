@@ -530,6 +530,12 @@ export class KeptOnPage {
     return at;
   }
 
+  /** The element as a phrase holds it, where it is now; one that is gone is held as gone. */
+  async held(): Promise<Locator> {
+    const { page } = this;
+    return (page.isClosed() ? undefined : await this.now(page)) ?? this.#loc;
+  }
+
   /** The same element on this page now; undefined when it is gone, or was named on another page. */
   async now(page: Page): Promise<Locator | undefined> {
     // Text on a canvas is its own stand-in: it acts where it was drawn.

@@ -45,6 +45,8 @@ export type SaidOf =
       type?: string;
       written?: string;
       unit?: string;
+      /** It is written as a bare number (`5`, and not `"5"`). */
+      number?: true;
       member?: string;
       holder?: SaidOf;
       owner?: SaidOf;
@@ -267,13 +269,13 @@ const lastRead = (of: SaidOf, parts: unknown): SaidOf => readOff(of, parts).at(-
 
 /** What each piece a word may be said of is: a thing by its type, a value by its type or its writing. */
 export function saidOf(r: unknown): SaidOf[] {
-  if (typeof r === 'number') return [{ is: 'value', written: String(r) }];
+  if (typeof r === 'number') return [{ is: 'value', written: String(r), number: true }];
   if (typeof r === 'string') {
     const slot = slotWritten(r);
     if (slot?.kinds.length) return [{ is: 'slot', slot }];
     const ref = slot?.ref ?? onlyReference(r);
     if (ref !== undefined) return [{ is: 'unknown', ref }];
-    return [{ is: 'value', written: unquote(r) }];
+    return [{ is: 'value', written: unquote(r), ...(/^\d+$/.test(r) ? { number: true as const } : {}) }];
   }
   if (Array.isArray(r)) return r.flatMap(saidOf);
   if (!isNode(r)) return [{ is: 'unknown' }];

@@ -2,7 +2,7 @@
 // slot named and told its kind from what the line fills it with. The Workbench offers to define it so.
 import { type Engine, readThing } from './engine.ts';
 import { given, kindSaid, saidOf } from './fits.ts';
-import { customKey, customText } from './customstep.ts';
+import { customKey, customText, slotName } from './customstep.ts';
 import { customStepsIn } from './quoted.ts';
 import { onlyReference } from '../template/index.ts';
 
@@ -17,7 +17,9 @@ export function newStepWords(engine: Engine, line: string): string | undefined {
   );
   if (!made) return undefined;
   const taken = new Set<string>();
-  const slot = ({ name, kind }: { name: string; kind: string }): string => {
+  const slot = ({ name: said, kind }: { name: string; kind: string }): string => {
+    // A word its code cannot take it by is a value.
+    const name = slotName(said) ? said : 'value';
     let one = name;
     for (let n = 2; taken.has(one); n++) one = `${name}${n}`;
     taken.add(one);

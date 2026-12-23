@@ -129,7 +129,7 @@ test("check reads each step with the grammar of the blocks around it: a block's 
   const cwd = tempDir(t, 'pb-blockgrammar-');
   writeFileSync(join(cwd, 'package.json'), '{"name":"x"}');
   const archived =
-    "{ grammar: { words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] } }";
+    "{ grammar: { words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }], meanings: { 'state:archived': { shows: '.archived' } } } }";
   writeFileSync(
     join(cwd, 'a.spec.ts'),
     [
@@ -527,4 +527,58 @@ ${[...given, ...slips.map((s) => `ensure {{${s}}} is "x"`)].map((l) => `  await 
     ]),
     ['byHelpr', 'byHelpr', 'byHelpr', 'zurùck', 'byHelpr', 'raw-1'].map((n, i) => [i, n]),
   );
+});
+
+test("the steps in a definition's code are read as a test's are: by the check, for the names and for the uses", async (t) => {
+  const cwd = tempDir(t, 'pb-codesteps-');
+  const step = (words: string, ...lines: string[]) =>
+    `import { define, pb } from 'playblocks';
+
+export default define('custom step', '${words}', {
+  run: async () => {
+${lines.map((l) => `    await pb(${JSON.stringify(l)});`).join('\n')}
+  },
+});
+`;
+  const files: Record<string, string> = {
+    'package.json': '{ "type": "module" }\n',
+    'profiles/default/pay.ts': step('pay (n: number)', 'save "{{n}}" as "paid"'),
+    'profiles/default/wrong.ts': step('go wrong', 'click it', 'clik the "Save" Button', 'log "{{payd}}"'),
+    'profiles/default/twice.ts': step('pay twice', `'(pay (1))', then '(pay (2))'`),
+    'profiles/Shop/profile.ts': "import { profile } from 'playblocks';\n\nexport default profile({});\n",
+    'profiles/Shop/lit.ts':
+      "import { define } from 'playblocks';\n\nexport default define('state', 'lit', { about: 'It is on.', meaning: { shows: '.lit' } });\n",
+    // Read under its own profile, which alone knows the word.
+    'profiles/Shop/ask.ts': step('ask whether it is on', 'ensure the "Lamp" Button is lit'),
+    'a.spec.ts': `import { pb, test } from 'playblocks';
+test('t', async () => {
+  await pb("'(pay (3))'");
+  await pb('ensure {{paid}} is 3');
+});
+`,
+  };
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(cwd, file)), { recursive: true });
+    writeFileSync(join(cwd, file), text);
+  }
+  const run = (...a: string[]) => main(a, { out: () => {}, cwd, env: {} });
+  const items = (await run('check')).items as CheckProblem[];
+  assert.deepEqual(
+    items.map((p) => [p.file, p.line, p.problem.slice(0, 40)]),
+    [
+      ['profiles/default/wrong.ts', 6, 'cannot read "clik the "Save" Button": "c'],
+      ['profiles/default/wrong.ts', 7, 'nothing in the project saves "payd" or g'],
+    ],
+  );
+  // The file of one alone is asked as the whole is.
+  assert.deepEqual((await run('check', 'profiles/Shop/ask.ts')).items, []);
+  const uses = async (at: string) => {
+    const [u] = (await run('defs.usage', at, '--uses')).items as { uses: { file: string; line: number }[] }[];
+    return u.uses.map((x) => `${x.file}:${x.line}`);
+  };
+  assert.deepEqual(await uses('project/custom-step/pay (n: number)'), [
+    'a.spec.ts:3',
+    'profiles/default/twice.ts:5',
+  ]);
+  assert.deepEqual(await uses('project/Shop/state/lit'), ['profiles/Shop/ask.ts:5']);
 });

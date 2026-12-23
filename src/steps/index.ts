@@ -100,8 +100,10 @@ export {
   innermost,
   layersOf,
   needProfile,
+  profileFiles,
   profileFolders,
   profileSettings,
+  ROOT_PROFILE,
   strayDefinitions,
   toolDefinitions,
 } from './profilefiles.ts';

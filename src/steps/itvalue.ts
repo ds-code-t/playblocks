@@ -107,10 +107,29 @@ registerName(IT, currentIt);
 export function saidValue(gave: Gave | undefined): { value: unknown } | undefined {
   if (!gave || gave.thing || gave.check || gave.value === undefined) return undefined;
   const { value } = gave;
-  const kept = Array.isArray(value) ? value.length > 0 && value.every(isElement) : isElement(value);
-  return kept ? undefined : { value };
+  return elementsIn(value).length ? undefined : { value };
 }
-const isElement = (v: unknown): boolean => v instanceof NamedElement;
+
+/** The elements a value is, one or several and nothing else; none for any other value. */
+export function elementsIn(value: unknown): NamedElement[] {
+  const all = Array.isArray(value) ? value : [value];
+  return all.every((v) => v instanceof NamedElement) ? all : [];
+}
+
+/** The elements a phrase gave that is on none of its own: what a run handed back, or a kept one it read. They are `it` after it. */
+export const elementsGiven = (a: StepAction, value: unknown): NamedElement[] =>
+  onThing(a) ? [] : elementsIn(value);
+
+/** What an action on an element gives a test's code is a short reference; the element it stands for, kept when it is asked for. */
+const refersTo = new WeakMap<object, NonNullable<Gave['thing']>>();
+export function referenceTo<T extends object>(reference: T, thing: Gave['thing']): T {
+  if (thing) refersTo.set(reference, thing);
+  return reference;
+}
+
+/** What steps that ran gave back, for the phrase that ran them: an element their last action was on is that element. */
+export const handedBack = async (value: unknown): Promise<unknown> =>
+  (value && typeof value === 'object' && (await refersTo.get(value)?.())) || value;
 
 const reads = new Set<string>();
 /** The name a phrase's value slot refers to what it reads by, by its place among the phrase's `reads`. */

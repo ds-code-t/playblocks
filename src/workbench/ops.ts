@@ -63,7 +63,6 @@ import {
 } from './spec.ts';
 import { blockCatalog, MENUS, styleDictionary, windowValues } from './tables.ts';
 import {
-  flowFiles,
   contextIn,
   frozenStore,
   likelyAct,
@@ -178,14 +177,43 @@ function flowsOnce(cwd: string): () => FlowsDeclared {
   return () => (flows ??= flowsDeclared(cwd));
 }
 
+type StepOfModel = Parameters<Parameters<typeof eachStep>[1]>[0];
+
+/** The steps of a file's model by the named profile each is under, where the file switches one on for it. */
+function byProfile(model: SpecModel, text: string): Map<string | undefined, StepOfModel[]> {
+  const out = new Map<string | undefined, StepOfModel[]>();
+  const calls = stepCalls(text);
+  let at = 0;
+  eachStep(model.blocks, (b) => {
+    // Both are in the order written, and a mode word in front is no part of the model's sentence.
+    const is = (c: (typeof calls)[number]) => c.how === 'step' && !!c.sentence?.endsWith(b.sentence);
+    const next = calls.findIndex((c, k) => k >= at && is(c));
+    const found = calls[next < 0 ? calls.findIndex(is) : next];
+    if (next >= 0) at = next + 1;
+    const its = out.get(found?.profile) ?? [];
+    out.set(found?.profile, [...its, b]);
+  });
+  return out;
+}
+
 /**
  * Mark each step with its reading (its actions and pieces), or with the reader's reason when the
- * grammar does not read it: the grammar of the project the file is in.
+ * grammar does not read it: the grammar of the project the file is in, under the profile the step is under.
  */
-function annotateSteps(model: SpecModel, cwd: string): void {
-  const engine = stepEngine(cwd);
+function annotateSteps(model: SpecModel, cwd: string, text: string): void {
   const flows = flowsOnce(cwd);
-  eachStep(model.blocks, (b) => {
+  for (const [profile, steps] of byProfile(model, text))
+    try {
+      readUnder(cwd, profile, () => annotate(steps, cwd, flows));
+    } catch (e) {
+      // No profile goes by the name, or it does not load: none of its steps reads.
+      for (const b of steps) b.invalid ??= (e as Error).message;
+    }
+}
+
+function annotate(steps: StepOfModel[], cwd: string, flows: () => FlowsDeclared): void {
+  const engine = stepEngine(cwd);
+  for (const b of steps)
     try {
       const p = parseSentence(b.sentence, engine);
       b.phrase = { actions: p.actions };
@@ -207,7 +235,6 @@ function annotateSteps(model: SpecModel, cwd: string): void {
     } catch (e) {
       b.invalid = (e as Error).message;
     }
-  });
 }
 
 /**
@@ -232,6 +259,7 @@ import {
   projectDefinitions,
   sourceFiles,
 } from './source.ts';
+import { specFiles, stepsFiles } from './stepsfiles.ts';
 import { openWindow } from './window.ts';
 import {
   cardInWindow,
@@ -265,25 +293,6 @@ export function collabOf(ctx: OpContext): Collab {
       possibleCause: 'the Workbench may not be running (npx playblocks workbench starts it)',
     });
   return c;
-}
-
-/** The files that open as blocks: every test file, and every file that defines a flow, wherever it is. */
-function specFiles(dir: string, out: string[] = [], root = dir): string[] {
-  for (const n of readdirSync(dir)) {
-    if (n === 'node_modules' || n.startsWith('.') || n === 'playblocks-results' || n === 'dist') continue;
-    const p = join(dir, n);
-    if (statSync(p).isDirectory()) specFiles(p, out, root);
-    // `/` on every OS, like record paths; spec open|save accept it on Windows too.
-    else if (/\.(spec|test)\.[cm]?[jt]s$/.test(n)) out.push(relative(root, p).replaceAll(sep, '/'));
-  }
-  if (dir === root) for (const f of flowFiles(root)) out.push(relative(root, f).replaceAll(sep, '/'));
-  // Natural order: tests/2-x before tests/10-x.
-  return out.sort(naturalCompare);
-}
-
-/** Compare names with their numbers as numbers: "2-a" before "10-a". */
-function naturalCompare(a: string, b: string): number {
-  return a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }) || (a < b ? -1 : a > b ? 1 : 0);
 }
 
 /** Whether `p` is `root` or inside it. A plain prefix test would also accept a sibling such as `root-other`. */
@@ -491,10 +500,11 @@ const specOpen = defineOp({
   },
   async run(i: { file: string; outline?: boolean }, ctx) {
     const file = safePath(ctx.cwd, i.file);
-    const model = parseSpec(readFileSync(file, 'utf8'), { flows: projectFlows(ctx.cwd, file) });
+    const text = readFileSync(file, 'utf8');
+    const model = parseSpec(text, { flows: projectFlows(ctx.cwd, file) });
     loadDefinitions(ctx.cwd);
     if (!i.outline) {
-      annotateSteps(model, ctx.cwd);
+      annotateSteps(model, ctx.cwd, text);
       annotateCalls(model, ctx.cwd);
       return model;
     }
@@ -656,8 +666,9 @@ function definitionsRefused(): string | undefined {
 }
 
 /**
- * Every step sentence and {{ }} template in a spec, checked; problems with their line. `told`: what is
- * said once for the project, whatever its steps are, so no step says it again.
+ * Every step sentence and {{ }} template in a file, checked; problems with their line. `told`: what is
+ * said once for the project, whatever its steps are, so no step says it again. `profile`: the one its steps are
+ * under, but for those it switches another on for.
  */
 function checkSpecText(
   text: string,
@@ -665,6 +676,7 @@ function checkSpecText(
   flows: FlowsDeclared,
   kept: () => ReturnType<typeof namesKept>,
   told?: string,
+  profile?: string,
 ): SpecProblem[] {
   const out: SpecProblem[] = [];
   const known = projectFunctions(cwd);
@@ -678,8 +690,9 @@ function checkSpecText(
     try {
       // Each step is read with the grammar the blocks around it give.
       const slip = withBlockGrammar(c.grammar as never, () => {
+        const engine = stepEngine(cwd);
         // A claim is asked about as the line it reads as.
-        const plan = c.how === 'test' ? readClaim(sentence) : parseSentence(sentence);
+        const plan = c.how === 'test' ? readClaim(sentence, engine) : parseSentence(sentence, engine);
         for (const problem of [
           ...runProblems(plan, (name) => flows.declared.get(name), flows.meant),
           ...unknownUsers(plan),
@@ -695,13 +708,13 @@ function checkSpecText(
     for (const p of checkTemplate(sentence, known)) out.push({ line: c.line, problem: p, sentence });
   };
   // The steps of each named profile the file switches on are read together, under it.
-  for (const profile of new Set(calls.map((c) => c.profile))) {
-    const its = calls.filter((c) => c.profile === profile);
+  for (const own of new Set(calls.map((c) => c.profile))) {
+    const its = calls.filter((c) => c.profile === own);
     try {
-      readUnder(cwd ?? process.cwd(), profile, () => {
+      readUnder(cwd ?? process.cwd(), own ?? profile, () => {
         for (const c of its) checkCall(c);
         // `it` over the file's real nesting: under a subjectless header it is an error.
-        out.push(...itReachProblems(text, { profile }));
+        out.push(...itReachProblems(text, { profile: own }));
       });
     } catch (e) {
       // No profile goes by the name, or it does not load: said once, where it is first switched on.
@@ -778,34 +791,32 @@ const checkOp = defineOp({
   name: 'check',
   group: 'sentences',
   summary:
-    "Check every spec and every definition: pb() sentences the grammar does not read, a line that runs a flow with inputs it does not declare or names a user there is none of, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, leads nowhere (a query, a role, a value type), or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is, a {{name}} that nothing in the project saves or that was another line's own, a selector, a type or a picture that nothing gives, and what stands beside a definition in its file",
+    "Check every spec, every flow and every definition: pb() sentences the grammar does not read (those in a definition's code too, under its profile), a line that runs a flow with inputs it does not declare or names a user there is none of, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, leads nowhere (a query, a role, a value type), or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is, a {{name}} that nothing in the project saves or that was another line's own, a selector, a type or a picture that nothing gives, and what stands beside a definition in its file",
   tags: SPEC_READ,
-  params: { file: { type: 'string', pos: 0, desc: 'one spec (default: all)' } },
+  params: { file: { type: 'string', pos: 0, desc: 'one file (default: all)' } },
   async run(i: { file?: string }, ctx) {
     try {
       loadDefinitions(ctx.cwd);
     } catch {
       // Definitions that do not load at all are told below, once, each by its file.
     }
-    const files = i.file ? [i.file] : specFiles(ctx.cwd);
+    const all = stepsFiles(ctx.cwd);
+    const files = i.file ? [all.find((f) => f.file === toPosix(i.file!)) ?? { file: i.file }] : all;
     const told = definitionsRefused();
     const flows = flowsDeclared(ctx.cwd);
     const read = (f: string) => readFileSync(safePath(ctx.cwd, f), 'utf8');
-    let all: ReturnType<typeof namesKept> | undefined;
+    let names: ReturnType<typeof namesKept> | undefined;
     // Any script may give a name: a fixture, a helper, a custom step, a profile's body.
     const kept = () =>
-      (all ??= namesKept(
+      (names ??= namesKept(
         sourceFiles(ctx.cwd).map((f) => readFileSync(f, 'utf8')),
         ctx.cwd,
       ));
     return [
       // One file is asked for: what keeps its steps from reading is said once, for its file or this one.
       ...(i.file && told ? [{ line: 0, ...byFile(told, i.file) }] : []),
-      ...files.flatMap((f) =>
-        checkSpecText(read(f), ctx.cwd, flows, kept, told).map((p) => ({
-          file: f,
-          ...p,
-        })),
+      ...files.flatMap(({ file, profile }) =>
+        checkSpecText(read(file), ctx.cwd, flows, kept, told, profile).map((p) => ({ file, ...p })),
       ),
       ...(i.file ? [] : definitionProblems(ctx.cwd)),
       // Word forms still guessed in the project's definitions: unsure until confirmed.

@@ -607,7 +607,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'CustomPart',
     pattern: "'(' Any:fill ')' | [plain] '(' PLAIN:plain ')'",
     about:
-      'A slot of a custom step: a thing or a value, read as anywhere else. Plain lower-case words that begin no thing are a value as they are written.',
+      'A slot of a custom step: a thing or a value, read as anywhere else. Words that the slot lists itself, and plain lower-case words that begin no thing, are a value as they are written.',
     example: `'(mark (every Row with a "Late" Cell) as (needs review))'`,
   },
   {

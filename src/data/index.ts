@@ -35,6 +35,7 @@ export {
   stepsFailed,
   withScope,
   gather,
+  partOfLine,
   mapNamed,
   runNames,
   runOf,

@@ -3,12 +3,12 @@
 // writes it is drawn from its words, a field for each slot. Its definition opens from the step, and one that a
 // profile has from above is edited where it is or as a copy, by the one question.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { defineIn, freshProject } from '../../scripts/testkit.ts';
-import { loadRegistry } from '../cli/index.ts';
+import { loadRegistry, main } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { readDefinitionFile } from '../data/index.ts';
 import { codeText } from '../registry/index.ts';
@@ -148,6 +148,23 @@ test('one is made from what was typed, placed with a field for each slot, and ed
   await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent!));
   const written = readFileSync(join(dir, 'a.spec.ts'), 'utf8');
   assert.ok(written.includes(`  await pb(\`'(mark (the "Case 1" Row) as (paid))'\`);`), written);
+
+  // A new one with the words of one that is there, its slots called otherwise, does not write over it.
+  const kept = readFileSync(file, 'utf8');
+  await pick(page, 'click the "Save"', `'(`);
+  await page.click('#picker-define button:has-text("New custom step")');
+  await page.waitForFunction(
+    () => (window as any).pbDefEditor.state()?.entry !== 'mark (row: Row) as (state: late/paid)',
+  );
+  await part(page, 'its words', 'mark (order: Row) as (how: data)');
+  await part(page, 'about', 'Another');
+  await part(page, 'run', 'async () => {}');
+  await page.click('#def-save');
+  await page.waitForFunction(() =>
+    /There is one already/.test(document.querySelector('#def-note')!.textContent!),
+  );
+  assert.equal(readFileSync(file, 'utf8'), kept);
+  assert.deepEqual(readdirSync(join(dir, 'profiles/default/custom-steps')), [basename(file)]);
 });
 
 test('its definition opens from the step; one from above is edited in place or as a copy', async (t) => {
@@ -184,5 +201,86 @@ test('the orders of today', async () => {
   assert.equal(
     readDefinitionFile(join(dir, 'profiles/Shop/custom-steps/tidy-order-row.ts'))?.parts.about,
     'Tidies',
+  );
+});
+
+test('a step under a named profile is read, listed and typed with the words of that profile', async (t) => {
+  const { dir, start } = await open(t, {
+    'a.spec.ts': `import { pb, profile, test } from 'playblocks';
+
+test('the orders of today', async () => {
+  profile('Shop');
+  await pb('ensure the "Ada" Row is archived');
+  await pb(\`'(ship (the "Ada" Row) by (express))'\`);
+  await pb('enter \\'555\\' into the "Phone" Textbox');
+});
+
+test('another', async () => {
+  await pb('ensure the "Ada" Row is archived');
+});
+`,
+  });
+  defineIn(dir, 'state', 'archived', { about: 'Moved.', meaning: { shows: '.archived' } }, 'Shop');
+  defineIn(
+    dir,
+    'custom step',
+    'ship (order: Row) by (speed: data)',
+    { example: `'(ship (the 1st Row) by (express))'`, run: codeText('async () => {}') },
+    'Shop',
+  );
+  const page = await start();
+  /** The steps of the open test that are drawn, and those kept as text. */
+  const kinds = () =>
+    page.evaluate(() =>
+      (window as any).pbWorkspace
+        .getAllBlocks(true)
+        .filter((b: any) => ['pb_line', 'pb_step'].includes(b.type))
+        .map((b: any) => b.type),
+    );
+  assert.deepEqual(await kinds(), ['pb_line', 'pb_line', 'pb_line']);
+  await pick(page, 'ensure the "Ada"', `'(ship (the "Bo" Row) by (post))'`);
+  await page.waitForSelector('#picker-list li:has-text("Reads as")');
+  assert.equal((await offered(page)).length, 1);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => (window as any).pbWorkspace.getAllBlocks(true).filter((b: any) => b.custom_).length === 2,
+  );
+  assert.deepEqual(await kinds(), ['pb_line', 'pb_line', 'pb_line', 'pb_line']);
+  // What is typed in a field stands in the quotes it reads with.
+  const type = async (now: string, text: string) => {
+    const at = await page.evaluateHandle(
+      (v) =>
+        (window as any).pbWorkspace
+          .getAllBlocks(true)
+          .filter((b: any) => b.type === 'sb_value')
+          .flatMap((b: any) => b.inputList.flatMap((i: any) => i.fieldRow))
+          .find((f: any) => f.getValue() === v)
+          .getSvgRoot(),
+      now,
+    );
+    await at.asElement()!.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type(text);
+    await page.keyboard.press('Enter');
+  };
+  await type('express', 'On hold');
+  await type('555', '(555)');
+  await page.waitForFunction(() =>
+    (window as any).pbWorkspace.getAllBlocks(true).some((b: any) => /"\(555\)"/.test(b.sentence_?.() ?? '')),
+  );
+  assert.deepEqual(await steps(page), [
+    'ensure the "Ada" Row is archived',
+    `'(ship (the "Bo" Row) by (post))'`,
+    `'(ship (the "Ada" Row) by ("On hold"))'`,
+    'enter "(555)" into the "Phone" Textbox',
+  ]);
+  // The other test is the project's, which has no such word.
+  const [model] = (await main(['spec.open', 'a.spec.ts'], { out: () => {}, cwd: dir, env: {} })).items as [
+    { blocks: { kind: string; body: { invalid?: string }[] }[] },
+  ];
+  const tests = model.blocks.filter((b) => b.kind === 'test');
+  assert.deepEqual(
+    tests.map((b) => b.body.filter((x) => x.invalid).length),
+    [0, 1],
   );
 });

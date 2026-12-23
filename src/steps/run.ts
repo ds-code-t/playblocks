@@ -127,6 +127,7 @@ import {
   setRows,
   takeRows,
   timelineOf,
+  readWithProfile,
   startProfile,
   triggersInForce,
 } from '../settings/index.ts';
@@ -341,6 +342,7 @@ import {
 import {
   asksValues,
   currentIt,
+  elementsGiven,
   type Gave,
   gaveBy,
   gaveOr,
@@ -349,6 +351,7 @@ import {
   giveUnder,
   onlyPlaces,
   onThing,
+  referenceTo,
   setIt,
   withValues,
 } from './itvalue.ts';
@@ -358,6 +361,7 @@ import {
   eachKept,
   type FindingNamed,
   findNamedLocator,
+  heldOnPage,
   keepPlace,
   keptBy,
   keptIn,
@@ -1039,6 +1043,15 @@ function itsThing(ctx: RunCtx, words?: Gave['words'], app = appInFocus(ctx)): Ga
       return kept.length > 1 ? kept : kept[0];
     },
   };
+}
+
+/** The elements a phrase gave that is on none of its own are the thing `it` is, as they are its value (in an app: `ondriver.ts`). */
+async function itIsGiven(a: StepAction, value: unknown, ctx: RunCtx): Promise<void> {
+  const given = runsInApp(a, ctx) ? [] : elementsGiven(a, value);
+  if (!given.length) return;
+  const all = await heldOnPage(given);
+  setPrev(ctx, all.at(-1));
+  if (all.length > 1) itOn(ctx).itIs(all);
 }
 
 /** What a phrase gave the one after it, on this page or in the app it ran in. */
@@ -2335,9 +2348,10 @@ async function runPhraseCounted(
   await keys;
   // What a gesture gives is what the last of its phrases does.
   const by = gestures.get(a)?.did.at(-1) ?? a;
+  await itIsGiven(by, r, ctx);
   const gave = gaveOn(by, r, ctx);
   if (r === undefined && actsOnElement(by) && by.target && ctx.prev && !runsInApp(by, ctx))
-    gave.value = r = { element: actedOnWords(by), locator: String(ctx.prev) };
+    gave.value = r = referenceTo({ element: actedOnWords(by), locator: String(ctx.prev) }, gave.thing);
   if (!onlyPlaces(a)) giveTo(ctx.caller, (ctx.gave = gaveOr(gave, gaveHere(ctx))));
   const value = lightValue(r);
   recordEvent({
@@ -3671,6 +3685,7 @@ registerFileShape(isSnapshotFile, (v) => snapshotData(new Snapshot(v as Snapshot
 async function readLine(line: string): Promise<Plan> {
   await codeReady(line);
   const plan = await settling(() => readStep(line));
+  if (plan.sentence !== line) await codeReady(plan.sentence);
   maskLine(line, plan);
   return plan;
 }
@@ -4858,6 +4873,25 @@ export async function pb(
   return stepsOn(opts.page, () => lineStep(sentence, opts, then));
 }
 
+/**
+ * How a line is read: with the words of the profile in force there, whose types are names the grammar knows, or
+ * of the one it is given for itself.
+ */
+function readerOf({ profile }: PbOptions): <T>(read: () => T) => T {
+  if (profile !== undefined)
+    return (read) =>
+      readWithProfile(profile, () => {
+        ensureProfile(currentSettings().profile);
+        return read();
+      });
+  ensureProfile(currentSettings().profile);
+  return (read) => {
+    // A line beside this one may have put its own there meanwhile.
+    profileHere();
+    return read();
+  };
+}
+
 async function lineStep(
   sentence: string,
   opts: PbOptions,
@@ -4874,9 +4908,8 @@ async function lineStep(
   // A named profile switched on around here runs its body first (its standalone whenever lines).
   await runProfileBodies(data.scope);
   const hold = holdSettings();
-  // The profile in force before the sentence is read: its types are names the grammar knows.
-  ensureProfile(currentSettings().profile);
-  await codeReady(sentence);
+  const reading = readerOf(opts);
+  await reading(() => codeReady(sentence));
   // Apps as folders: an app the sentence names is loaded, its values worked out.
   for (const n of appsNamedIn(sentence)) await prepareApp(n, info());
   // A named selector may be a small flow anywhere in the project: load them when one is named.
@@ -4887,7 +4920,7 @@ async function lineStep(
     await loadFlows();
   // The failure-mode slot: verify or try in front of a step is its "if it
   // fails" written as one word (verify: soft, try: ignore).
-  const slot = failureSlot(sentence);
+  const slot = reading(() => failureSlot(sentence));
   if (slot) return pb(slot.rest, { ...opts, ifItFails: slot.ifItFails }, then);
   // `softly …` and `try to …` are dropped: `verify` / `try` in front (failureSlot).
   const how = opts.ifItFails ?? 'stop';
@@ -4926,10 +4959,13 @@ async function lineStep(
   // templates only ever fill values.
   if (/\$[A-Z]/.test(sentence)) await refreshReserved(sentence, currentSettings().liveCache);
   let plan: Plan;
-  profileHere();
   try {
     // A word or a number of the line may be one that code works out ({{$USER.num}} times).
-    plan = await settling(() => readStep(opts.dynamic ? String(resolve(sentence)) : sentence));
+    const written = opts.dynamic ? await settling(() => String(resolve(sentence))) : sentence;
+    if (opts.dynamic) await reading(() => codeReady(written));
+    plan = await settling(() => reading(() => readStep(written)));
+    // A line that a reference fills says its words only once it is read.
+    if (plan.sentence !== written) await reading(() => codeReady(plan.sentence));
   } catch (e) {
     // A line that is refused is a step that failed, in the report and the record as any other.
     maskUnread(sentence);
@@ -4938,7 +4974,7 @@ async function lineStep(
     });
   }
   // Known before the line runs: Playwright's own reports, and the watch, show it without its secrets.
-  maskLine(sentence, plan);
+  reading(() => maskLine(sentence, plan));
   const told = maskText(sentence);
   const runs = allActions(plan.actions).filter((a) => carriesTag('verb', a.word, 'keyed'));
   if (opts.name && runs.length) {
@@ -4965,7 +5001,7 @@ async function lineStep(
   // A failure-mode word that only shows once the templates are filled (a raw phrase: the dynamic
   // step above, or bare templates filled by readStep) counts here.
   if (plan.ifItFails) {
-    const late = failureSlot(plan.sentence);
+    const late = reading(() => failureSlot(plan.sentence));
     if (late) return pb(late.rest, { ...opts, dynamic: false, ifItFails: late.ifItFails }, then);
   }
   const ti = info();
@@ -5324,7 +5360,7 @@ async function reuseStep(
   });
   async function runAndKeep(): Promise<unknown> {
     const saved: Saved[] = [];
-    const plan = await readLine(sentence);
+    const plan = await readerOf(opts)(() => readLine(sentence));
     let user: string | undefined;
     const own = mapNamed(name, sentence);
     // What a flow's run under the key tells of itself stands.
@@ -5332,6 +5368,7 @@ async function reuseStep(
     const go = () =>
       gather({ saved, own: run ? [own] : [] }, async () => {
         hold(data.scope);
+        if (opts.profile) await startProfile(data.scope, opts.profile);
         const r = await runLine(plan, ctx);
         // Kept whoever acted before it: a test that finds the step done goes on as the user its line says.
         if (ctx.says.user) user = userActing();

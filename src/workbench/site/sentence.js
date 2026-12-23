@@ -681,10 +681,7 @@ window.pbSentence = (() => {
    * Lines read by the grammar under the profile of the block they belong to, so the types of that
    * profile's folder (and their accepts) count, as they do when the lines run.
    */
-  const readLines = (lines, block) => {
-    const profile = block && window.pbProfiles?.profileAt?.(block);
-    return call('sentence.read', { lines, ...(profile ? { profile } : {}) });
-  };
+  const readLines = (lines, block) => call('sentence.read', { lines, ...window.pbProfiles?.under?.(block) });
   /**
    * A value that is one true-or-false reference (`{{true}}`, `"{{false}}"`) is a switch: whether it
    * is on and the other one as written, from the reference reader (`pbPills.switchOf`).
@@ -866,14 +863,28 @@ window.pbSentence = (() => {
       later(() => {
         if (this.isDeadOrDying?.()) return;
         const cut = this.cut_;
-        if (!cut) return this.setValue_(this.value_());
+        const [q] = quotes();
+        if (!cut) {
+          // Words in a slot of a custom step are a value as they are; any typed in their place stand in quotes.
+          const typed = this.value_();
+          const words = typed !== this.raw_ && this.getParent()?.custom_ && !/["'{}]/.test(typed);
+          return this.setValue_(
+            words && !segmentsOf(typed)
+              ? rawOf({ open: q, close: q, segs: [{ t: 'text', v: typed }] })
+              : typed,
+          );
+        }
         let segs = this.liveSegs_().filter((x) => x.t !== 'ref' || x.v.trim());
         if (!segs.length) segs = [{ t: 'text', v: '' }];
         if (cut.slot) return this.setValue_(rawOf({ ...cut, segs }));
         const quoted = cut.open || segs.length > 1 || segs.some((x) => x.t === 'text');
         const open = cut.open || (quoted ? '"' : '');
         const close = cut.open ? cut.close : open;
-        this.setValue_(rawOf({ open, close, segs }));
+        const raw = rawOf({ open, close, segs });
+        if (!S().readsAsStep(raw)) return this.setValue_(raw);
+        // A text wholly in parentheses goes in double quotes.
+        const inside = segs.map((x) => (x.t === 'text' ? { ...x, v: R().inQuotes(x.v) } : x));
+        this.setValue_(rawOf({ open: q, close: q, segs: inside }));
       });
     },
     /** One field per word run and per reference; a value the cut does not take is one text field. */
@@ -2438,10 +2449,11 @@ window.pbSentence = (() => {
 
   /**
    * Make a line block from a sentence (the add-step picker, the scratch area, the gallery), with the data
-   * it carries; `place` puts it where it belongs, in the same step to undo.
+   * it carries; `place` puts it where it belongs, in the same step to undo, and it is read as a line there is:
+   * by, or in, the block `at`.
    */
-  async function lineFromText(ws, text, place, d = { sentence: '' }) {
-    const [r] = await call('sentence.read', { lines: [text] });
+  async function lineFromText(ws, text, place, d = { sentence: '' }, at = undefined) {
+    const [r] = await readLines([text], at);
     return asOne(() => {
       const line = whole(() => {
         const made = newBlock(ws, T.line, {}, d);

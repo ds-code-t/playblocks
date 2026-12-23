@@ -4,7 +4,16 @@ import { basename, join, relative, resolve, sep } from 'node:path';
 import { flowFiles } from './flows.ts';
 import { type SavedElement, screenDir } from './screen.ts';
 import { settingsBlocks } from './settingsblocks.ts';
-import { defineOp, kindId, kinds, later, type OpDef, PbError, servedKind } from '../registry/index.ts';
+import {
+  defineOp,
+  kindId,
+  kinds,
+  later,
+  type OpContext,
+  type OpDef,
+  PbError,
+  servedKind,
+} from '../registry/index.ts';
 import {
   builtinCategory,
   categoryList,
@@ -45,6 +54,7 @@ import {
   innermost,
   layersOf,
   needProfile,
+  ROOT_PROFILE,
   profileDir,
   profileFolders,
   profilesChanged,
@@ -52,7 +62,7 @@ import {
   readProfileFolder,
   showProfile,
 } from './profilefiles.ts';
-import { loadDefinitions, needDefinitions, underProfile } from './profiles.ts';
+import { loadDefinitions, needDefinitions, readUnder, underProfile } from './profiles.ts';
 import { withoutWrong } from './withoutwrong.ts';
 import {
   customStepsWritten,
@@ -97,6 +107,21 @@ import { appFolders, flowNamesIn, testTitlesIn } from './appfolders.ts';
 import { grammarCardOps } from './grammarcard.ts';
 import { relativePosix } from '../paths/index.ts';
 
+const UNDER = {
+  type: 'string',
+  desc: 'the profile the line is under (default: the one in force)',
+} as const;
+
+/** Read something as the lines under a profile are read, or under the one in force where none is named. */
+function asRead<T>(cwd: string, profile: string | undefined, read: () => T): T {
+  if (profile === undefined || profile === ROOT_PROFILE) {
+    needDefinitions(cwd);
+    return read();
+  }
+  needProfile(cwd, profile);
+  return readUnder(cwd, profile, read);
+}
+
 const parseOp = defineOp({
   name: 'parse',
   group: 'sentences',
@@ -105,30 +130,34 @@ const parseOp = defineOp({
   params: {
     sentence: { type: 'string', required: true, pos: 0 },
     phrases: { type: 'boolean', desc: 'the phrases only, each as the line says it' },
+    profile: UNDER,
   },
-  async run(i: { sentence: string; phrases?: boolean }, ctx) {
-    needDefinitions(ctx.cwd);
-    // The project's grammar, from its folder (what it defines is read as it runs).
-    const engine = stepEngine(ctx.cwd);
-    const plan = parseSentence(i.sentence, engine);
-    // The line's phrases, cut by its reading.
-    const cut = readPieces(engine, i.sentence);
-    const phrases = cut.ok ? cut.pieces.phrases.map((p) => `${p.kind}: ${phraseText(p)}`) : [];
-    if (i.phrases) return phrases;
-    // The same hints the Workbench shows, for this sentence on its own.
-    const hints = hintsFor([i.sentence], [], engine).map(({ step: _s, ...h }) => h);
-    if (ctx.verbose) return { ...plan, ...(hints.length ? { hints } : {}) };
-    // Every fact of the plan but the line itself and its reading: what a failure does to the test,
-    // whether the steps nested under it follow.
-    const { sentence: _s, reading: _r, actions, ...facts } = plan;
-    return {
-      ...facts,
-      actions: readableActions(actions),
-      phrases,
-      ...(hints.length ? { hints } : {}),
-    };
-  },
+  run: (i: { sentence: string; phrases?: boolean; profile?: string }, ctx) =>
+    asRead(ctx.cwd, i.profile, () => planOf(i, ctx)),
 });
+
+/** The plan of a line, as `parse` tells it. */
+function planOf(i: { sentence: string; phrases?: boolean }, ctx: OpContext) {
+  // The project's grammar, from its folder (what it defines is read as it runs).
+  const engine = stepEngine(ctx.cwd);
+  const plan = parseSentence(i.sentence, engine);
+  // The line's phrases, cut by its reading.
+  const cut = readPieces(engine, i.sentence);
+  const phrases = cut.ok ? cut.pieces.phrases.map((p) => `${p.kind}: ${phraseText(p)}`) : [];
+  if (i.phrases) return phrases;
+  // The same hints the Workbench shows, for this sentence on its own.
+  const hints = hintsFor([i.sentence], [], engine).map(({ step: _s, ...h }) => h);
+  if (ctx.verbose) return { ...plan, ...(hints.length ? { hints } : {}) };
+  // Every fact of the plan but the line itself and its reading: what a failure does to the test,
+  // whether the steps nested under it follow.
+  const { sentence: _s, reading: _r, actions, ...facts } = plan;
+  return {
+    ...facts,
+    actions: readableActions(actions),
+    phrases,
+    ...(hints.length ? { hints } : {}),
+  };
+}
 
 /**
  * The parse reply an agent reads: a quoted
@@ -207,7 +236,8 @@ const phrasesOp = defineOp({
   summary:
     "Every sentence form the step grammar reads: each template of the grammar in force whose own example is a whole line, with that example, and each custom step of the project's with its own",
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
-  run: (_i, ctx) => phraseForms(ctx.cwd),
+  params: { profile: { ...UNDER, desc: 'the profile whose forms they are (default: the one in force)' } },
+  run: (i: { profile?: string }, ctx) => asRead(ctx.cwd, i.profile, () => phraseForms(ctx.cwd)),
 });
 
 const hintsOp = defineOp({

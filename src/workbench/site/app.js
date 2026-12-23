@@ -1202,13 +1202,20 @@
 
   /** The info icons: the help text from the schema, shown in the status line. */
 
+  /** The plan of a line as the grammar in force at a block reads it. */
+  const planOf = (block, sentence) => call('parse', { sentence, ...window.pbProfiles?.under?.(block) });
+
   // ---- the add-step picker: +, / and Enter open one searchable list ----
   // Type a sentence (read live by the grammar), or pick a phrase, a project function, a flow,
   // a service call, data, or a control block. Each entry shows its help. A new phrase goes after
   // the row it was added from; a new step after the selected block.
-  async function pickerEntries() {
-    const sc = window.pbSchema || {};
-    const phrases = sc.phrases || [];
+  async function pickerEntries(at) {
+    // A step under a named profile may be of any form that profile has.
+    const { profile = 'default' } = window.pbProfiles?.under?.(at) ?? {};
+    const phrases =
+      profile === 'default'
+        ? (window.pbSchema?.phrases ?? [])
+        : await call('phrases', { profile }).catch(() => window.pbSchema?.phrases ?? []);
     // The project's custom steps, each as its example writes it: a field for each slot.
     const out = phrases
       .filter((p) => p.custom)
@@ -1352,7 +1359,9 @@
       : target?.adds?.length
         ? 'Add to this step, or a step after it'
         : 'Add a step';
-    const entries = [...(target?.adds ?? []), ...(await pickerEntries())];
+    // Where the new one is to stand: after a step, or in one.
+    const at = pickerTarget.after ?? pickerTarget.phrase ?? null;
+    const entries = [...(target?.adds ?? []), ...(await pickerEntries(at))];
     let parsed = null;
     let sel = 0;
     const q = $('#picker-q');
@@ -1383,7 +1392,6 @@
     };
     // A word the grammar does not know (its own report of where the typed line stops) offers to
     // become one, in the profile the step is under; a word another profile defines says where it lives.
-    const at = pickerTarget.after ?? pickerTarget.phrase ?? null;
     let unknown;
     // The words a custom step that is typed, and in no profile, would have.
     let newStep;
@@ -1400,7 +1408,7 @@
       // Read the typed sentence live: a sentence the grammar reads is offered first.
       timer = setTimeout(async () => {
         try {
-          const [r] = await call('parse', { sentence: text });
+          const [r] = await planOf(at, text);
           parsed = {
             group: 'Sentence',
             label: text,
@@ -1416,10 +1424,9 @@
             text: true,
           };
           // Where the grammar in force at the step stops, when that is a word it does not know.
-          const profile = at && window.pbProfiles?.profileAt?.(at);
           const [stop] = await call('sentence.read', {
             lines: [text],
-            ...(profile ? { profile } : {}),
+            ...window.pbProfiles?.under?.(at),
           }).catch(() => []);
           if (q.value.trim() === text) {
             unknown = stop?.unknown;
@@ -1526,7 +1533,8 @@
     // Made and put in its place in one step to undo.
     const place = (x) => placeBlock(x, t.after);
     let b;
-    if (!e.block && e.sentence && !e.text) b = await window.pbSentence.lineFromText(ws, e.sentence, place);
+    if (!e.block && e.sentence && !e.text)
+      b = await window.pbSentence.lineFromText(ws, e.sentence, place, undefined, t.after);
     else
       window.pbSentence.asOne(() => {
         b = ws.newBlock(e.block || 'pb_step');
@@ -1563,8 +1571,13 @@
     if (!state.file) throw new Error('Open a test first');
     let sel = Blockly.getSelected?.();
     while (sel?.outputConnection) sel = sel.getParent();
-    const b = await window.pbSentence.lineFromText(ws, sentence, (x) =>
-      placeBlock(x, sel && sel.workspace === ws ? sel : null),
+    const after = sel && sel.workspace === ws ? sel : null;
+    const b = await window.pbSentence.lineFromText(
+      ws,
+      sentence,
+      (x) => placeBlock(x, after),
+      undefined,
+      after,
     );
     b.select?.();
     return b;
@@ -1892,7 +1905,7 @@
     'Make a value type of its pattern…',
     ['pb_line'],
     async (b) => {
-      const [plan] = await call('parse', { sentence: b.sentence_() }).catch(() => [{ actions: [] }]);
+      const [plan] = await planOf(b, b.sentence_()).catch(() => [{ actions: [] }]);
       // Wherever in the step one stands, with its flags as a writing carries them.
       const patterns = (x) =>
         !x || typeof x !== 'object'
@@ -2730,7 +2743,7 @@
     'Show what it runs',
     ['pb_line'],
     async (b) => {
-      const [plan] = await call('parse', { sentence: b.sentence_() }).catch(() => [{ actions: [] }]);
+      const [plan] = await planOf(b, b.sentence_()).catch(() => [{ actions: [] }]);
       const run = plan.actions.find((a) => a.word.split(' ')[0] === 'run');
       if (!run) return status('This step does not run a flow', true);
       const [g] = await call('flows.map');
@@ -2813,13 +2826,13 @@
       S.asOne(() => swap(S.whole(make)));
       return;
     }
-    const [r] = await call('sentence.read', { lines: [m.sentence] });
+    const [r] = await call('sentence.read', { lines: [m.sentence], ...window.pbProfiles?.under?.(b) });
     if (!r.ok) {
       status(`Stays text: ${r.message}`, true);
       return;
     }
     const kept = { ...window.pbBlocks.getData(b), sentence: m.sentence, saveAs: m.saveAs };
-    await S.lineFromText(ws, m.sentence, swap, kept);
+    await S.lineFromText(ws, m.sentence, swap, kept, b);
   }
   window.pbToggleText = toggleText;
 
@@ -2933,7 +2946,7 @@
     preconditionFn: (s) => (s.block && s.block.type === 'pb_step' ? 'enabled' : 'hidden'),
     callback: async (s) => {
       try {
-        const [plan] = await call('parse', { sentence: s.block.getFieldValue('SENTENCE') });
+        const [plan] = await planOf(s.block, s.block.getFieldValue('SENTENCE'));
         $('#editor-title').textContent = 'Parsed plan';
         setText('#editor-text', JSON.stringify(plan.actions, null, 2), 'json');
         $('#editor').showModal();
@@ -3376,7 +3389,10 @@
         const [r] = await call('make.into', { kind: st.kind, name: st.name, sentences, inputs });
         if (st.kind === 'flow') {
           // The steps are replaced by a run of the new flow, in one step to undo.
-          const [read] = await call('sentence.read', { lines: [r.run] });
+          const [read] = await call('sentence.read', {
+            lines: [r.run],
+            ...window.pbProfiles?.under?.(first),
+          });
           window.pbSentence.asOne(() => {
             const prev = first.previousConnection?.targetConnection;
             const last = blocks.at(-1);
@@ -3629,7 +3645,7 @@
         .getAllBlocks(false)
         .filter((b) => b.type === 'pb_line' && /\bsave\b/.test(b.sentence_()))
         .map((b) =>
-          call('parse', { sentence: b.sentence_() }).then(
+          planOf(b, b.sentence_()).then(
             ([p]) => p.actions,
             () => [],
           ),
@@ -3650,7 +3666,7 @@
     const acts = await Promise.all(
       lines.map((b) =>
         /\bBrowser\b/.test(b.sentence_())
-          ? call('parse', { sentence: b.sentence_() }).then(
+          ? planOf(b, b.sentence_()).then(
               ([p]) => p.actions,
               () => [],
             )
@@ -5029,7 +5045,7 @@
     callback: async (s) => {
       const b = s.block;
       if (b.type === 'pb_call' || b.type === 'pb_run') return openRunPanel(b.getFieldValue('NAME'));
-      const [plan] = await call('parse', { sentence: b.sentence_() });
+      const [plan] = await planOf(b, b.sentence_());
       const run = plan.actions.find((a) => a.word.split(' ')[0] === 'run');
       if (run) return openRunPanel(run.value);
     },

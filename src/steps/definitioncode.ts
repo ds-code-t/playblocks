@@ -13,7 +13,7 @@ const writes = (h: HeldDefinition, part: string): HeldDefinition =>
   h.own.parts[part] === undefined && h.base ? writes(h.base, part) : h;
 
 /** The pieces of code in a value, at any depth. */
-const codeIn = (v: unknown): CodeText[] =>
+export const codeIn = (v: unknown): CodeText[] =>
   isCode(v) ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(codeIn) : [];
 
 /** Each piece of code a definition holds where it is in force, with the file that writes it: its own, or the one of a definition it starts from. */

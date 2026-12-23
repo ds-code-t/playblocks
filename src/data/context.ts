@@ -294,6 +294,12 @@ export function gather<T>(
   return gathering.run({ saved, own, block, around: now?.block ? now : now?.around }, fn);
 }
 
+/** Run lines that are part of the line around them: what they save, that line saves. */
+export function partOfLine<T>(fn: () => T): T {
+  const line = gathering.getStore();
+  return line ? gathering.run({ ...line, block: true }, fn) : fn();
+}
+
 /** The map a step's name has here, made when there is none. */
 export const mapNamed = (name: string, title = name): ValueMap => keyedMap(name, currentScope(), title);
 

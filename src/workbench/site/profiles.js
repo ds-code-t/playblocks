@@ -1896,6 +1896,8 @@
     }
     return 'default';
   }
+  /** What an operation that reads a line is told of the profile of the block it stands in, or is to stand after. */
+  const under = (block) => (block ? { profile: profileAt(block) } : {});
   let followed = '';
   function follow(block) {
     const ws = window.pbApp?.mainWs?.();
@@ -1938,6 +1940,7 @@
     aboutBlock,
     openPlaywright,
     profileAt,
+    under,
     openKind: pickKind,
     state,
     search,

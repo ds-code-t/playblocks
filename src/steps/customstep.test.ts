@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { defineIn } from '../../scripts/testkit.ts';
-import { read } from '../backbone/index.ts';
+import { newStepWords, read } from '../backbone/index.ts';
 import { main } from '../cli/index.ts';
 import type { Driver } from '../driver/index.ts';
 import { codeText, define, type PbError } from '../registry/index.ts';
@@ -69,6 +69,7 @@ test('defs.add writes one, and refuses one that is wrong', async () => {
   const right = { run: '() => 1' };
   assert.match(await no('pay (x)', right), /its slot "x" says no kind/);
   assert.match(await no('pay (x: Butten)', right), /did you mean Button\?/);
+  assert.match(await no('pay (x: nope)', right), /its slot "x" is of no kind there is: "nope"/);
   assert.match(await no('pay (x: ~verb)', right), /holds a thing or a value/);
   assert.match(await no('pay (x: Row)', {}), /"run" is needed/);
   assert.match(await no('pay (x: Row)', { ...right, level: 'far' }), /"level" is one of/);
@@ -84,6 +85,51 @@ test('defs.add writes one, and refuses one that is wrong', async () => {
     await no('pay (x: Row)', { ...right, example: 'click the Row' }),
     /its example does not write it/,
   );
+});
+
+test('defs.add refuses code with a step that does not read, and a slot its code cannot take by its name', async () => {
+  const give = (key: string, body: string) =>
+    run(
+      'defs.add',
+      'project',
+      '--kind',
+      'custom step',
+      '--key',
+      key,
+      '--code',
+      JSON.stringify({ run: body }),
+    );
+  const wrong = async (key: string, code: string) => String((await give(key, code)).err?.msg);
+  assert.match(
+    await wrong('go wrong', `async () => { await pb('click it'); await pb('clik the "Save" Button'); }`),
+    /a step in its code does not read: "clik the "Save" Button" \(.*"clik"/,
+  );
+  assert.match(await wrong('hand (it: Row) over', '() => 1'), /no slot is called "it"/);
+  assert.match(await wrong('mark (row: Row) as (new: data)', '() => 1'), /"new" is a word of JavaScript/);
+  assert.match(
+    await wrong('press (what: Button)', 'async ({ row }, { page }) => page.title()'),
+    /its code takes "row", which is no slot of it \(its slots: what\)/,
+  );
+  // A line put together as it runs, and one a reference fills, are read then.
+  const code =
+    'async ({ what }) => { await pb(`click the "${what}" Button`); await pb(\'{{x}}\', { dynamic: true }); }';
+  const right = await give('press (what: Button)', code);
+  assert.ok(right.ok, JSON.stringify(right.err));
+  // With other slots it is the same one, given again: its file says the new ones, and the answer says so.
+  const [again] = (await give('press (one: Button)', '({ one }) => one')).items as { replaced: string }[];
+  assert.equal(again.replaced, 'press (what: Button)');
+  const file = join(dir, 'profiles/default/custom-steps/press-what-button.ts');
+  assert.match(readFileSync(file, 'utf8'), /'press \(one: Button\)'/);
+  const copy = await run(
+    'defs.copy',
+    'project/custom-step/press (one: Button)',
+    '--to',
+    'project',
+    '--key',
+    'push (x: Button)',
+  );
+  assert.match(String(copy.err?.msg), /its code takes "one", which is no slot of it/);
+  rmSync(file);
 });
 
 test('two of a profile with the same words are one defined twice, and a nearer profile has its own', async () => {
@@ -132,6 +178,10 @@ test('it is told where the language is: the card, the forms, a word looked up, a
     forms.filter((f) => f.template === 'action.custom').map((f) => f.example),
     [`'(apply discount to (the "Ada" Row) in (red))'`, `'(move ({{what}}) by ({{n}}))'`, `'(say who)'`],
   );
+  // Digits with no quotes are a number, and no text.
+  defineIn(dir, 'custom step', 'note (what: text)', { run: code });
+  assert.equal(why(`'(note (5))'`), '(what) takes a text, and this is the number 5');
+  assert.equal(why(`'(note ("5"))'`), 'it reads');
   const [now] = (await run('grammar.card', '--since', card.version)).items as [{ same?: true }];
   assert.equal(now.same, undefined);
   const [{ words: told }] = (await run('grammar.explain', `click it, then '(move (the "A" Row) by (3))'`))
@@ -144,6 +194,14 @@ test('it is told where the language is: the card, the forms, a word looked up, a
     { words: { word: string }[] },
   ];
   assert.equal(near[0].word, 'apply discount to (row: Row) in (colour: color)');
+});
+
+test('a new one is begun with slots its code can take by their names', () => {
+  const begun = (line: string) => newStepWords(stepEngine(dir), line);
+  assert.equal(
+    begun(`'(send (the "A" Row) to (who) by (new) and (it))'`),
+    'send (row: Row) to (who: data) by (value: data) and (value2: data)',
+  );
 });
 
 test('a line is read into what fills each slot by its name', () => {

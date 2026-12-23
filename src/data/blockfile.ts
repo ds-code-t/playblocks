@@ -595,7 +595,7 @@ export function writeDefinitionFile(
     const call = `define(${sourceOf(d.kind)}, ${sourceOf(d.name)}, ${sourceOf(d.parts)})`;
     next = `import { define } from 'playblocks';\n\nexport default ${call};\n`;
   } else {
-    const text = before;
+    const text = renamed(before, shown, d.name);
     const was = definitionIn(text, shown);
     const at = was && ((parsed(text, shown).call?.arguments ?? []) as Node[])[2];
     if (!was || !at) throw new PbError('E_CONFIG', `${shown} holds no definition`);
@@ -617,6 +617,14 @@ export function writeDefinitionFile(
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, next);
   definitions.delete(file);
+}
+
+/** A definition's file with its name written anew, where it is given another (the words of a custom step, with other slots). */
+function renamed(text: string, shown: string, name: string): string {
+  const at = ((parsed(text, shown).call?.arguments ?? []) as Node[])[1];
+  return !at || definitionIn(text, shown)?.name === name
+    ? text
+    : `${text.slice(0, at.start as number)}${sourceOf(name)}${text.slice(at.end as number)}`;
 }
 
 /** A definition's file with these loose parts beside it: one that says the same keeps its text. */

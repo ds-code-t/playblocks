@@ -44,6 +44,8 @@ import {
   withoutWrong,
   writtenDefinition,
 } from '../steps/index.ts';
+import { stepCalls } from '../spec-steps/index.ts';
+import { stepsFiles } from './stepsfiles.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 const WRITE = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' } as const;
@@ -447,7 +449,7 @@ const defsUsage = defineOp({
     at: { type: 'string', required: true, pos: 0, desc: 'an entry pointer: project/Pega/type/Thing' },
     uses: {
       type: 'boolean',
-      desc: 'list the step lines of tests and flows whose reading holds the entry (switching it off stops them reading)',
+      desc: "list the step lines of tests, of flows and of definitions' code whose reading holds the entry (switching it off stops them reading)",
     },
   },
   async run(i: { at: string; uses?: boolean }, ctx) {
@@ -479,7 +481,7 @@ const defsUsage = defineOp({
       entry: `${pointerOf(at.profile)}/${slug(at.kind)}/${at.key}`,
       profiles: reached,
       atLeast: { tests: reached.length ? specs.length : 0 },
-      ...(i.uses ? { uses: await linesUsing(ctx, specs, at.key, kindOf(ctx, at.kind)) } : {}),
+      ...(i.uses ? { uses: await linesUsing(ctx, at.key, kindOf(ctx, at.kind)) } : {}),
       note: 'tests counted as at least: a step may choose its profile when it runs',
     };
   },
@@ -488,12 +490,12 @@ const defsUsage = defineOp({
 /** The most step lines defs.usage lists. */
 const MOST_LINES = 200;
 /**
- * The step lines of the project's tests and flows whose reading holds a key: one rule for every
- * kind, a part of the reading (a word, a type, a state, a template) equal to the key, any case.
- * Quoted names keep their quotes in a reading, so a name matches only for a kind steps name in
+ * The step lines of the project whose reading holds a key, those of its tests, its flows and the code of its
+ * definitions: one rule for every kind, a part of the reading (a word, a type, a state, a template) equal to the
+ * key, any case. Quoted names keep their quotes in a reading, so a name matches only for a kind steps name in
  * quotes. A kind that no line writes by its name says itself which ones a line writes.
  */
-async function linesUsing(ctx: OpContext, files: string[], key: string, kind?: KindDef) {
+async function linesUsing(ctx: OpContext, key: string, kind?: KindDef) {
   const quoted = kind?.step === 'name';
   const want = key.toLowerCase();
   const holds = (v: unknown): boolean =>
@@ -503,42 +505,25 @@ async function linesUsing(ctx: OpContext, files: string[], key: string, kind?: K
         ? v.some(holds)
         : v !== null && typeof v === 'object' && Object.values(v).some(holds);
   const out: { file: string; line: number; text: string }[] = [];
-  for (const file of files) {
-    let text: string;
-    try {
-      text = readFileSync(join(ctx.cwd, file), 'utf8');
-    } catch {
-      continue;
-    }
-    const { blocks } = await read<{ blocks: unknown[] }>(ctx, 'spec.parse', { text });
-    const sentences: string[] = [];
-    const walk = (b: unknown) => {
-      if (Array.isArray(b)) for (const x of b) walk(x);
-      else if (b && typeof b === 'object') {
-        const o = b as Record<string, unknown>;
-        if (o.kind === 'step' && typeof o.sentence === 'string') sentences.push(o.sentence);
-        for (const v of Object.values(o)) if (v && typeof v === 'object') walk(v);
-      }
-    };
-    walk(blocks);
-    const lines = text.split('\n');
-    for (const sentence of new Set(sentences)) {
+  for (const { file, profile } of stepsFiles(ctx.cwd))
+    for (const c of stepCalls(readFileSync(join(ctx.cwd, file), 'utf8'))) {
+      const { sentence, line } = c;
+      if (sentence === undefined || out.length >= MOST_LINES) continue;
+      const under = c.profile ?? profile;
       let reading: unknown;
       try {
-        reading = (await read<{ reading?: unknown }>(ctx, 'grammar.read', { line: sentence })).reading;
+        ({ reading } = await read<{ reading?: unknown }>(ctx, 'grammar.read', {
+          line: sentence,
+          ...(under === undefined ? {} : { profile: under }),
+        }));
       } catch {
         continue;
       }
       const uses = kind?.written
         ? !!reading && kind.written(sentence).includes(nameKey(kind.id, key))
         : holds(reading);
-      if (!uses) continue;
-      lines.forEach((l, n) => {
-        if (out.length < MOST_LINES && l.includes(sentence.slice(0, 40)))
-          out.push({ file, line: n + 1, text: sentence });
-      });
+      if (uses) out.push({ file, line, text: sentence });
     }
-  }
   return out;
 }
 
@@ -664,8 +649,12 @@ const defsAdd = defineOp({
     if (parked) put({ parked }, code.filter(ofParked));
     if (!keeps) {
       const place = { cwd: ctx.cwd, profile: at.profile, kind, key: i.key };
+      // A custom step of the same words with other slots is the same one, given again.
+      const was = definitionFile(place)?.key;
       const file = writeDefinition(place, parts, { keep: i.keep, parked });
-      return { at: pointerOf(at.profile), kind: kind.id, key: i.key, via: 'its own file', file };
+      const replaced =
+        was !== undefined && was.toLowerCase() !== i.key.toLowerCase() ? { replaced: was } : {};
+      return { at: pointerOf(at.profile), kind: kind.id, key: i.key, via: 'its own file', file, ...replaced };
     }
     const problems = checkDefinition(kind, parts);
     if (problems.length)

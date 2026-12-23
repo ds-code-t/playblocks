@@ -3,16 +3,16 @@
 // scope: the steps in its code read a slot by its name (`{{row}}`) until it ends, and what they save goes
 // where the line's own would. Running code belongs to a test, so on a live session it is refused.
 import { customKey } from '../backbone/index.ts';
-import { data, fileKey, stepsFailed } from '../data/index.ts';
+import { data, fileKey, partOfLine, stepsFailed } from '../data/index.ts';
 import { type CustomStepKit, type Level, PbError } from '../registry/index.ts';
 import { isReference } from '../template/index.ts';
-import { addToError } from './adderror.ts';
+import { addToError, errorThrown } from './adderror.ts';
 import { customStepsNow } from './core.ts';
 import { customInputs, type CustomStepSays, USUAL_LEVEL } from './customstep.ts';
-import { liveCode } from './definitioncode.ts';
-import { defineDoer, type DoKit } from './doers.ts';
+import { importCode, liveCode } from './definitioncode.ts';
+import { defineDoer, type DoKit, type TestSide } from './doers.ts';
 import type { StepAction } from './grammar.ts';
-import { giveTo } from './itvalue.ts';
+import { giveTo, handedBack } from './itvalue.ts';
 import { foundNothing } from './slots.ts';
 import { handedIn, holdsKind, ofKind } from './ofkind.ts';
 import type { HeldDefinition } from './profilefiles.ts';
@@ -29,15 +29,19 @@ function stepOf(a: StepAction): HeldDefinition {
 export const customLevel = (a: StepAction): Level =>
   (customStepsNow().get(a.custom!)?.held.parts as CustomStepSays | undefined)?.level ?? USUAL_LEVEL;
 
-/** What fills each slot, by its name, as the kind the slot says. */
+/**
+ * What fills each slot, by its name, as the kind the slot says. Which slot it is goes by its place: the line
+ * may have been read before the profile in force now, whose step of the same words calls its slots otherwise.
+ */
 async function filled(a: StepAction, k: DoKit, h: HeldDefinition): Promise<Record<string, unknown>> {
-  const inputs = customInputs(h.key, h.parts as CustomStepSays);
+  const slots = Object.entries(customInputs(h.key, h.parts as CustomStepSays));
   const out: Record<string, unknown> = {};
-  for (const { name, from } of a.passing ?? []) {
+  for (const [i, { from }] of (a.passing ?? []).entries()) {
+    const [name, { kind }] = slots[i]!;
     const v = await k.handed(from);
     if ((v === undefined || v === null) && from.value && isReference(from.value))
       throw foundNothing(from.value, `the slot (${name})`);
-    out[name] = handedIn(v, name, (x) => ofKind(x, inputs[name].kind, `(${name}) takes`));
+    out[name] = handedIn(v, name, (x) => ofKind(x, kind, `(${name}) takes`));
   }
   return out;
 }
@@ -58,8 +62,7 @@ async function withNames<T>(names: Record<string, unknown>, fn: () => Promise<T>
 }
 
 /** Say on an error which custom step it came from, where that is, and the step in its code that failed. */
-function tellWhere(e: unknown, h: HeldDefinition): void {
-  if (!(e instanceof Error)) return;
+function tellWhere(e: Error, h: HeldDefinition): void {
   // The step that failed right under this one is the last the error came through.
   const inner = stepsFailed(e).at(-1);
   const line = inner && fileKey(inner.at.file) === fileKey(h.own.path) ? inner.at.line : h.own.line;
@@ -68,6 +71,19 @@ function tellWhere(e: unknown, h: HeldDefinition): void {
     `In the custom step "${h.key}" (${h.own.file}${line === undefined ? '' : `:${line}`})${inner ? `, at: ${inner.title}` : ''}`,
   );
 }
+
+/** What its code is given beside its slots: the page, asked for as the code takes it, and what asks for a kind. */
+const kitFor = (h: HeldDefinition, test: TestSide): CustomStepKit => ({
+  get page() {
+    const page = test.page();
+    if (page) return page;
+    throw new PbError('E_STATE', `the code of "${h.key}" takes the page, and no browser is open`, {
+      possibleCause:
+        "this may be because no step before it opened one; a custom step that opens a browser takes the page after that, from what it is given (async (slots, given) => { await pb('open a new Browser'); given.page … })",
+    });
+  },
+  is: holdsKind,
+});
 
 defineDoer('action.custom', async (a, k) => {
   const h = stepOf(a);
@@ -82,18 +98,23 @@ defineDoer('action.custom', async (a, k) => {
     );
   const says = h.parts as CustomStepSays;
   const inputs = await filled(a, k, h);
+  // A line that a reference filled, or a profile switched on in the middle of one, says it first here.
+  await importCode([h]);
   const run = liveCode(h, 'run') as (given: Record<string, unknown>, kit: CustomStepKit) => unknown;
   k.say('info', `the custom step "${h.key}" (${h.own.file})`);
-  const out = await withNames(inputs, async () => {
-    // What a phrase before it gave is no `it` of the steps in its code.
-    giveTo(data.scope, {});
-    try {
-      return await run(inputs, { page: k.test!.page()!, is: holdsKind });
-    } catch (e) {
-      tellWhere(e, h);
-      throw e;
-    }
-  });
+  const out = await withNames(inputs, () =>
+    partOfLine(async () => {
+      // What a phrase before it gave is no `it` of the steps in its code.
+      giveTo(data.scope, {});
+      try {
+        return await handedBack(await run(inputs, kitFor(h, k.test!)));
+      } catch (thrown) {
+        const e = errorThrown(thrown);
+        tellWhere(e, h);
+        throw e;
+      }
+    }),
+  );
   return says.gives === undefined || out === undefined
     ? out
     : ofKind(out, says.gives, `the custom step "${customKey(h.key)}" gives`, true);

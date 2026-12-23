@@ -1,6 +1,6 @@
 # spec-steps
 
-Where the step sentences of a file are. A step sentence is the first argument of a call the library runs it with; this module is the only place that knows those calls by name, and everything that needs a file's steps asks it: the Workbench's spec model, the save check (`check`), the nesting check, the runner's failure line, the coverage map, the upgrade check, a profile's standalone rows and the leftover check. It reads no sentence (the grammar does, `src/backbone`) and runs nothing.
+Where the step sentences of a file are. A step sentence is the first argument of a call the library runs it with; this module is the only place that knows those calls by name, and everything that needs a file's steps asks it: the Workbench's spec model, the save check (`check`), the writer of a definition that holds code, the uses of a definition, the nesting check, the runner's failure line, the coverage map, the upgrade check, a profile's standalone rows and the leftover check. It reads no sentence (the grammar does, `src/backbone`) and runs nothing.
 
 The text is read as TypeScript, so a call in a comment or inside a string is not a step.
 

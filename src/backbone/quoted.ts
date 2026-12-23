@@ -53,7 +53,9 @@ interface CustomPiece {
 /**
  * The custom step whose mark stands at `i`: where it ends (one past its closing mark), and its pieces in
  * order. One is there when a single quote mark and the parenthesis right after it are closed together, by
- * `)'`; in any other text in single quotes (`'(555) 123-4567'`) a parenthesis is a letter like any other.
+ * `)'`; in any other text in single quotes (`'(555) 123-4567'`) a parenthesis is a letter like any other. No
+ * text in single quotes stands among its fixed words: two parentheses in quotes of their own
+ * (`click the '(' Button, then click the ')' Button`) open and close none.
  */
 export function customStepAt(text: string, i: number): { end: number; pieces: CustomPiece[] } | undefined {
   if (!text.startsWith("'(", i) || text[i - 1] === "'") return undefined;
@@ -69,6 +71,7 @@ export function customStepAt(text: string, i: number): { end: number; pieces: Cu
   for (let j = from; j < text.length; ) {
     const sealed = sealedEnd(text, j);
     if (sealed !== undefined) {
+      if (depth === 1 && text[j] === "'") return undefined;
       j = sealed;
       continue;
     }
@@ -87,12 +90,28 @@ export function customStepAt(text: string, i: number): { end: number; pieces: Cu
   return undefined;
 }
 
+/** A text in quotes or a reference that stands among the fixed words of a custom step, where a definition has none. */
+export function sealedAmong(text: string, { at, end }: CustomPiece): { at: number; end: number } | undefined {
+  for (let i = at; i < end; i++) {
+    const to = sealedEnd(text, i);
+    if (to !== undefined) return { at: i, end: to };
+  }
+  return undefined;
+}
+
+/** A custom step as it is written: each of its fixed words' pieces and its slots, in order. */
+export type CustomWritten = readonly { slot: boolean; text: string }[];
+
+/** The pieces of a custom step, each as the line writes it. */
+export const piecesWritten = (text: string, pieces: readonly CustomPiece[]): CustomWritten =>
+  pieces.map((p) => ({ slot: p.slot, text: text.slice(p.at, p.end) }));
+
 /** Every custom step a line writes, by its marks alone: its pieces' texts, in order. */
-export function customStepsIn(text: string): { slot: boolean; text: string }[][] {
-  const out: { slot: boolean; text: string }[][] = [];
+export function customStepsIn(text: string): CustomWritten[] {
+  const out: CustomWritten[] = [];
   for (let i = 0; i < text.length; ) {
     const step = text[i] === "'" && !ofAWord(text, i) ? customStepAt(text, i) : undefined;
-    if (step) out.push(step.pieces.map((p) => ({ slot: p.slot, text: text.slice(p.at, p.end) })));
+    if (step) out.push(piecesWritten(text, step.pieces));
     i = step?.end ?? sealedEnd(text, i) ?? i + 1;
   }
   return out;
@@ -100,9 +119,10 @@ export function customStepsIn(text: string): { slot: boolean; text: string }[][]
 
 /**
  * A line with the marks and the fixed words of its custom steps blanked, so that what fills their slots is
- * left where it stands, but for a slot that `plain` says holds words alone, a value as they are written.
+ * left where it stands, but for a slot (the piece `k`) that `plain` says holds words alone, a value as they are
+ * written.
  */
-export function slotsAlone(text: string, plain: (said: string) => boolean): string {
+export function slotsAlone(text: string, plain: (step: CustomWritten, k: number) => boolean): string {
   let out = text;
   const blank = (from: number, to: number): void => {
     out = out.slice(0, from) + ' '.repeat(to - from) + out.slice(to);
@@ -111,8 +131,9 @@ export function slotsAlone(text: string, plain: (said: string) => boolean): stri
     const step = text[i] === "'" && !ofAWord(text, i) ? customStepAt(text, i) : undefined;
     if (step) {
       blank(i, i + 2);
-      for (const p of step.pieces) {
-        if (!p.slot || plain(text.slice(p.at + 1, p.end - 1).trim())) blank(p.at, p.end);
+      const written = piecesWritten(text, step.pieces);
+      for (const [k, p] of step.pieces.entries()) {
+        if (!p.slot || plain(written, k)) blank(p.at, p.end);
         else {
           blank(p.at, p.at + 1);
           blank(p.end - 1, p.end);

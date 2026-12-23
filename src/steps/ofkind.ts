@@ -7,6 +7,7 @@ import { PbError, withArticle } from '../registry/index.ts';
 import { addSecret, hasReference } from '../template/index.ts';
 import { onGivenKinds, stepEngine } from './core.ts';
 import { onCall, projectFunctions } from './functions.ts';
+import { elementsIn } from './itvalue.ts';
 import { needDefinitions } from './profiles.ts';
 import { secretName } from './secretname.ts';
 
@@ -81,8 +82,8 @@ export function handedIn(v: unknown, name: string, as: (x: unknown) => unknown):
   if (typeof v === 'string' && !hasReference(v) && secretName(name)) addSecret(v, owner ? { owner } : {});
   // A type of the project's is a kind too, whether or not a line has read its types yet.
   needDefinitions(process.cwd());
-  const several = Array.isArray(v) && v.length > 0 && v.every((x) => x instanceof NamedElement);
-  return several ? v.map(as) : as(v);
+  const several = Array.isArray(v) ? elementsIn(v) : [];
+  return several.length ? several.map(as) : as(v);
 }
 onInput(async (v, input) => handedIn(v, input.name, (x) => inputOf(x, input)));
 onCall(ofKind);

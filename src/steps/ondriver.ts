@@ -33,6 +33,7 @@ import { appOf, frameOn, HeldNode, heldQuery, placesOf, placesStay } from './hel
 import {
   asksValues,
   currentIt,
+  elementsGiven,
   type Gave,
   gaveBy,
   gaveOr,
@@ -91,6 +92,7 @@ import {
   atKept,
   findNamedNode,
   type FindingNamed,
+  heldInApp,
   keepPlace,
   lookedFrom,
   type Member,
@@ -615,6 +617,13 @@ function onDriver(
     });
     // A check that holds gives true, as in a test.
     const it = gave === undefined && isCheck(a) ? true : gave;
+    // The elements a phrase gave that is on none of its own are the thing `it` is, as they are its value.
+    const given = elementsGiven(a, it);
+    if (given.length) {
+      const held = heldInApp(given, h).map(heldQuery);
+      st.prev = held.at(-1);
+      itHere.itIs(held);
+    }
     if ((!opts.kit || st.gave) && !onlyPlaces(a)) {
       const before = gaveHere();
       st.gave = gaveOr(

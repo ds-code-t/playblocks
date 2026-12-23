@@ -279,7 +279,7 @@ const grammarExplain = defineOp({
     // The words outside quotes, patterns and references, each looked up by its longest spelling: a member
     // where one stands (after a possessive, `its`, `their` and `whose`), else the word it is.
     const plain = mapReferences(
-      slotsAlone(i.text, (said) => plainFill(engine, said)),
+      slotsAlone(i.text, (step, k) => plainFill(engine, step, k)),
       () => ' ',
     ).replace(/"(?:[^"\\]|\\.)*"|(?<![\w})])'[^']*'|\/(?:[^/\\]|\\.)+\//g, ' ');
     const ws = plain.match(/[A-Za-z][\w-]*|(?<=\w)'s?(?![\w-])/g) ?? [];

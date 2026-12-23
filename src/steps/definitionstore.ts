@@ -12,6 +12,7 @@ import { toPosix } from '../paths/index.ts';
 import { isCode, type KindDef, kinds, nameKey, PbError } from '../registry/index.ts';
 import { isReference, references } from '../template/index.ts';
 import { stepEngine } from './core.ts';
+import { CUSTOM_STEP } from './customstep.ts';
 import { needNoQuietProblem } from './definitioncheck.ts';
 import { codeOf } from './definitioncode.ts';
 import {
@@ -211,6 +212,14 @@ interface ToWrite {
 const runs = (v: unknown): boolean =>
   typeof v === 'function' || (!!v && typeof v === 'object' && !isCode(v) && Object.values(v).some(runs));
 
+/** The name a file gives its definition: as it is spelt there already, but for the words of a custom step, which hold its slots. */
+const nameWritten = (kind: KindDef, key: string, parts: ToWrite['parts'], was?: string): string =>
+  was !== undefined && (kind.id !== CUSTOM_STEP || parts === 'off')
+    ? was
+    : kind.id === 'type' && shippedType(key)
+      ? titled(key)
+      : key;
+
 /** Write several definitions of a profile, tried together: all of them stand, or none. The files, in their order. */
 export function writeDefinitions(cwd: string, profile: string, all: ToWrite[]): string[] {
   const dir = needProfile(cwd, profile);
@@ -237,7 +246,7 @@ export function writeDefinitions(cwd: string, profile: string, all: ToWrite[]): 
       file,
       said: {
         kind: saidOf(kind),
-        name: own?.key ?? (kind.id === 'type' && shippedType(key) ? titled(key) : key),
+        name: nameWritten(kind, key, parts, own?.key),
         parts: kept,
         ...(parked ? { parked } : {}),
         ...(code ? { code } : {}),
