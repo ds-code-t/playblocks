@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5cm of docs/plan.md, urgent: a value an app's window cuts at 500 letters, to completion
 started: 2026-12-23T08:51:23Z
 last seen: 2026-12-23T09:33:48Z
-inbox mark: 2026-12-23T09:28:51Z
+inbox mark: 2026-12-23T09:50:31Z
 
 ## Log
 - 2026-12-23T08:51:23Z started: Take step 5cm of docs/plan.md, urgent: a value an app's window cuts at 500 letters, to completion
