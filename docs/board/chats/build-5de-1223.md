@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5de of docs/plan.md, to completion
 started: 2026-12-23T18:45:21Z
-last seen: 2026-12-23T21:17:56Z
+last seen: 2026-12-23T21:39:47Z
 inbox mark: 2026-12-23T21:07:18Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-23T21:07:18Z
 - 2026-12-23T19:43:44Z guards written and green; put-backs are being tried on a scratch copy
 - 2026-12-23T20:17:27Z all 21 put-backs fail their guards; docs next, then the rebase and the runs over and over
 - 2026-12-23T20:40:04Z rebased on 5eh (b14db350); its browser neighbours and the runs over and over go now
+- 2026-12-23T21:39:47Z back after a restart of its workspace; the last leak, in one small picture of the recording in eight on a busy machine, is caught in a log and being mended
