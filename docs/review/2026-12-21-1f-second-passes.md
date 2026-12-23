@@ -180,7 +180,7 @@ Phase 1's line says no tag's `about` names a word. `npx playblocks grammar.tags`
 ### Phase 3a, a step sentence runs only as the grammar's reading
 
 - (1) `wiggle the "Zed" widget` is refused with `cannot read "wiggle the "Zed" widget": "wiggle" is not a known word` by `parse`, `check` (naming its line), `step` on a session and `pb` in a demo test; opened in the Workbench, the step is a typed step whose warning is the same reason (and the `does-not-read` hint repeating it). `node --test src/cli/oneway.test.ts`: 2 of 2.
-- (2) A `Plan` literal in `src/steps/blocks.ts` fails `npx tsc --noEmit -p .` (`TS2741: Property '[boundReading]' is missing`). `src/index.ts` exports no call that takes a sentence with code for it.
+- (2) A `Plan` literal in `blocks.ts` of `src/steps` fails `npx tsc --noEmit -p .` (`TS2741: Property '[boundReading]' is missing`). `src/index.ts` exports no call that takes a sentence with code for it.
 - (3) A project verb `nudge` (`action.do`, no meaning): `grammar.read --definitions grammar.json` reads it; `parse` refuses it: `` `nudge` has no meaning in this profile``.
 - (4) The demo's S6 and S28 (25 tests) pass; none of their 15 records holds `def`. `src/workbench/builder.e2e.ts` (it writes a `defineFunction` file) and `src/steps/runlevel.e2e.ts` (a flow's `ledger` option records once) pass. The dashboard opening results indexed before the change was not tried: there are none here.
 - (5) The removed sentences (`record {text} in the ledger as {key}`, `ensure the ledger has {key} in the last {span}` and its `no`, `reserve the desktop`, `wait until the value {key} is set` and its `within {span}`, `set the {theme} theme`, `greet …`) and `defineStep` are in no file (`git show 1a91c2f` names them).
@@ -189,7 +189,7 @@ Phase 1's line says no tag's `about` names a word. `npx playblocks grammar.tags`
 
 - (1) `click the multiselect_Dropdown` is refused by `grammar.read` and `parse` (`"multiselect_Dropdown" is not a known word`). `src/steps/pagetypes.e2e.ts`: 6 of 6. Search: no joined name.
 - (2) `node --test src/cli/onereading.test.ts`: 2 of 2. On a session on the demo's kitchen page, `find 'the "Pay" Button near the "Email" Label'` reads (no match there); `find 'the second "View" Button'` is refused, `"second" cannot stand here`. `select` on the kept frame fails (finding 2); on the frame unzipped, `the 2nd "View" Button AND NOT the "x" Link` finds the second View button and `the Textbox near "Email"` is refused (`the line stops too early`). `xref 'the "Pay" Button'` reads.
-- (3) The guard: a function from text to `Description` in `src/steps/blocks.ts` fails `npm run check:boundaries`, naming it, as a `function` and as an arrow; under an alias it passes (finding 10).
+- (3) The guard: a function from text to `Description` in `blocks.ts` of `src/steps` fails `npm run check:boundaries`, naming it, as a `function` and as an arrow; under an alias it passes (finding 10).
 - (4) Search: none of the line's names. The 16 forms of row 24, each put to `grammar.read` (as `click <it>`), `find` and `select`: refused by all three, but `exactly 2 Buttons`, which the row lists "in an action": refused there, and read as a thing by `find` and `select`.
 - (5) No `src/describe`; `describe.categories` is an unknown operation naming `categories.list`.
 - (6) `groups.e2e.ts` 1, `iconlooks.e2e.ts` 3, `pagetypes.e2e.ts` 6, `agent.e2e.ts` 3, `queryview.e2e.ts` 1, `dashboard.e2e.ts` 3 pass; `wordsfirst.e2e.ts` 4 of 5 (finding 1).
@@ -197,13 +197,13 @@ Phase 1's line says no tag's `about` names a word. `npx playblocks grammar.tags`
 ### Phase 3c, one reader of references
 
 - (1) `resolve` and `template.check`: `Hi {{ name }}` plain text, no problem; `{{a<tab>b}}` and `{{a<no-break space>b}}` refused with the one message (`only an ordinary space may stand inside {{ }}`); `{{"a}}b"}}` the text `a}}b`; `[~raw: {{name}}~]` kept as written. `grammar.read 'save {{orders[{{i}}].id}} as "x"'` reads the reference whole. `node --test src/template/onereading.test.ts`: 6 of 6. The Workbench's pills were not opened.
-- (2) Each of the three patterns, in `src/steps/blocks.ts` and in `src/workbench/site/app.js`, fails `npm run check:references`; `scripts/check-references.test.ts` 3 of 3.
+- (2) Each of the three patterns, in `blocks.ts` of `src/steps` and in `src/workbench/site/app.js`, fails `npm run check:references`; `scripts/check-references.test.ts` 3 of 3.
 - (3) No `[[` reader; `LAYERS` stated once; no `KIND_HELP` or `OPTION_HELP`.
 
 ### Phase 3d, one reader of a file's step sentences
 
 - (1) A spec with `dance with the "Save" Button` in a comment, in a string, in a step, in a step over three lines, in a named step's `check` option and in `pb.test`: `check` names lines 8, 9, 12 and 15, never the comment or the string. `playblocks test` on a failing demo test ends its line with `in "click the "Nope" Button"`. `node --test scripts/spec-steps.test.ts src/spec-steps/reader.test.ts src/steps/specnest.test.ts src/steps/upgrade.test.ts`: 18 of 18. `coverage` of a `pb.test` string was not run.
-- (2) `/\bpb\(/` and `callee.name === 'pb'` in `src/steps/blocks.ts` each fail `npm run check:boundaries`, naming `spec-steps`.
+- (2) `/\bpb\(/` and `callee.name === 'pb'` in `blocks.ts` of `src/steps` each fail `npm run check:boundaries`, naming `spec-steps`.
 - (4) `config.e2e.ts` 4, `workbench.e2e.ts` 4, `stepblocks.e2e.ts` 1, `editor.e2e.ts` 1, `channel.e2e.ts` 12 pass; `opsurface.e2e.ts` 2 of 3 (finding 1).
 
 ### Phase 3e, the mouse paths
@@ -225,7 +225,7 @@ Phase 1's line says no tag's `about` names a word. `npx playblocks grammar.tags`
 
 ### Phase 6a, step 1, the plan keeps the grammar's names
 
-- `parse` gives `double-click`, `verify`, `dismiss`, `enter`, and `group` holding `if` and `click`, with no `verb` or `check`. `word('dblclick')` throws. `if (a.word === 'dblclick')` in `src/steps/blocks.ts` fails `src/steps/words.test.ts`; in a page script it does not (finding 10). Search: none of the line's names. `outcomeverbs.e2e.ts` 3, `tagway.e2e.ts` 1, `ifstep.e2e.ts` 2, `inert.e2e.ts` 1, `clips.e2e.ts` 1 pass; `appdialog.e2e.ts` is skipped off Windows.
+- `parse` gives `double-click`, `verify`, `dismiss`, `enter`, and `group` holding `if` and `click`, with no `verb` or `check`. `word('dblclick')` throws. `if (a.word === 'dblclick')` in `blocks.ts` of `src/steps` fails `src/steps/words.test.ts`; in a page script it does not (finding 10). Search: none of the line's names. `outcomeverbs.e2e.ts` 3, `tagway.e2e.ts` 1, `ifstep.e2e.ts` 2, `inert.e2e.ts` 1, `clips.e2e.ts` 1 pass; `appdialog.e2e.ts` is skipped off Windows.
 
 ### Phase 6a, step 2, comparing words and adverbs in the plan
 
