@@ -72,6 +72,6 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 Each is built from its design page (above), like any step, its calls listed for review.
 
 - **6b-3b. The ledger as a map (M).** Waits on: Dan. `docs/review/2026-12-21-6b-design.md`, part 6. Its call 3 (the ledger outlives a run) goes against `AGENTS.md` principle 15: he answers before it starts.
-- **6b passes: 6b-7 now; the ledger, as it lands.** Waits on: nothing for 6b-7; 6b-3b for the ledger. Their lines under "Second pass".
+- **6b passes: the ledger, as it lands.** Waits on: 6b-3b. Its line under "Second pass". 6b-7's pass is `docs/review/2026-12-23-6b7-second-pass.md`: finding 2 is step 6b-8's, 3 to 5 step 6b-11's; 6 (a phrase or a thing that lies loose is lost on Save) and the small points wait for a step.
 
 When every step above is done, Dan's side tests desktop control on Windows ("Waits on a Windows run"); no tests run on that side before then. The tech debt waits outside this plan.
