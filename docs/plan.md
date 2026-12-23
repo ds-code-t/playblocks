@@ -38,7 +38,11 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 - **6b-8. The rest of what the pass of 6b-4 found (S to M).** Waits on: nothing. `docs/review/2026-12-22-6b4-second-pass.md`, findings 5 (the block saves names, kinds, defaults and sets that every run refuses, and `check` says nothing of most), 7 (in a run with a key, the tree does not say what the step reads; `src/steps/valuemap.ts`), what is left of 9 (`valuemap.test.ts` stops in no flow with a key) and 10 (small points); and finding 22 of the 6c pass of 6c-3 (`docs/review/2026-12-22-6c-second-passes.md`): a custom step's block becomes a menu of verbs once another test of the file is shown (`sentence.js`, three lines). And found by step 6b-7: with the hints left out, a test of 300 steps still takes 8 to 10 s to open or to switch to in the Workbench, all of it in the page.
 - **5ef. Passes: step 5cq.** Waits on: nothing. Its line under "Second pass".
 - **5ej. Passes: step 5ca.** Waits on: nothing. Its line under "Second pass".
+<<<<<<< HEAD
 - **5el. Passes: step 6c-9.** Waits on: nothing. Its line under "Second pass".
+=======
+- **5eo. Passes: step 6d-6.** Waits on: nothing. Its line under "Second pass".
+>>>>>>> 0f65699b2 (Step 5el: the second pass of step 6c-9; its guards and fifteen put-backs hold, a selector finds on four component libraries what Chrome finds but for a few words, and no secret stands in what the markup leaves out; findings, the first three urgent: older, the kept page is parsed by rules that close a button at an input in it, so a check that a thing is not in it holds with the thing there; new, an XPath over * that asks an address stops on nearly every page, and a check of the past counts by what a component's slots showed before; new, :defined is said of every element; a page of components costs twice the time to find in; the step leaves the plan)
 - **5eq. Passes: step 6d-4.** Waits on: nothing. Its line under "Second pass".
 - **5eu. Passes: step 5eh (secrets in clear).** Waits on: nothing. Its line under "Second pass".
 - **5ev. Passes: step 5dm (a secret in Playwright's trace).** Waits on: nothing. Its line under "Second pass".
