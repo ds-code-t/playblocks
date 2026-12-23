@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5ei of docs/plan.md, urgent: them as the pass of 5cp found (findings 1 to 5, and a drop-down in its own label), to completion
 started: 2026-12-23T18:45:03Z
 last seen: 2026-12-23T19:20:01Z
-inbox mark: 2026-12-23T19:17:57Z
+inbox mark: 2026-12-23T20:01:32Z
 
 ## Log
 - 2026-12-23T18:45:03Z started: Take step 5ei of docs/plan.md, urgent: them as the pass of 5cp found (findings 1 to 5, and a drop-down in its own label), to completion
