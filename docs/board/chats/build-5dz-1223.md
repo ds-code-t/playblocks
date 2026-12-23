@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5dz of docs/plan.md, urgent: the 2nd from last, a link in a label, and what stands in the middle of words, to completion
 started: 2026-12-23T18:45:26Z
 last seen: 2026-12-23T19:47:08Z
-inbox mark: 2026-12-23T19:36:16Z
+inbox mark: 2026-12-23T20:12:39Z
 
 ## Log
 - 2026-12-23T18:45:26Z started: Take step 5dz of docs/plan.md, urgent: the 2nd from last, a link in a label, and what stands in the middle of words, to completion
