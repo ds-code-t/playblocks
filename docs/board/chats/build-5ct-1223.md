@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ct of docs/plan.md, urgent: typing into a field whose mask shows its blanks, and a kept thing of the last row, to completion
 started: 2026-12-23T10:16:29Z
-last seen: 2026-12-23T13:07:10Z
+last seen: 2026-12-23T13:53:07Z
 inbox mark: 2026-12-23T13:50:15Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T13:50:15Z
 - 2026-12-23T11:17:52Z changed what step-5ct touches
 - 2026-12-23T12:31:29Z changed what step-5ct touches
 - 2026-12-23T12:51:29Z holds after 5cp in the row; green whole on 5cf's tree; 23 neighbours' browser files green on 6d-5's, the rest run
+- 2026-12-23T13:53:07Z rebased on 5cw, guards green there; holds for 5cx and 5cp, then goes
