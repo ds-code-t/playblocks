@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 5bf of docs/plan.md, urgent: a failure's message is cut before it is masked, to completion
 started: 2026-12-23T00:30:17Z
-last seen: 2026-12-23T00:43:30Z
+last seen: 2026-12-23T01:01:54Z
 inbox mark: 2026-12-23T00:39:23Z
 
 ## Log
 - 2026-12-23T00:30:17Z started: Take step 5bf of docs/plan.md, urgent: a failure's message is cut before it is masked, to completion
 - 2026-12-23T00:30:38Z claimed step-5bf
 - 2026-12-23T00:43:27Z changed what step-5bf touches
+- 2026-12-23T01:01:54Z the shared function and its check stand; of three spec files that left pieces of a secret in 15, 20 and 9 groups of files, checking what is left; e2e test next
