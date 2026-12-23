@@ -112,6 +112,7 @@ import {
   nodeLeft,
   nodeNow,
   pageFinder,
+  type PageLook,
   pageOfHeld,
   ready,
   retake,
@@ -3147,7 +3148,7 @@ function lexOn(a: StepAction, ctx: RunCtx): LexPlace {
       return onPage(b, ctx);
     },
     async drag(b, from, to) {
-      ctx.prev = await holdFound(ctx, from);
+      if (from) ctx.prev = await holdFound(ctx, from);
       const at = await holdFound(ctx, to);
       const surface = surfaceOf(ctx);
       await surface.each(b, { it: true }, (hit) => surface.drag(hit, at, pathOf(b)));
@@ -3960,20 +3961,24 @@ async function itThere(loc: Locator, a: StepAction, timeout: number): Promise<vo
     if (Date.now() >= end) throw itRemoved(a);
 }
 
-/** How one of several `it` stands for is on the page now: an element, held for input. */
-async function standsOn(ctx: RunCtx, x: OfIt): Promise<Stands<{ loc: Locator; node?: SNode }>> {
+/** How one of several `it` stands for is on the page in a look: an element, held for input. */
+async function standsOn(
+  ctx: RunCtx,
+  x: OfIt,
+  look: PageLook,
+): Promise<Stands<{ loc: Locator; node?: SNode }>> {
   if (x instanceof HeldNode) {
-    const { snap, driver } = await pageFrame(ctx.page);
+    const { snap, driver } = look;
     const node = x.in(snap)[0];
     if (!node) return x.hides(snap) ? 'hidden' : 'gone';
     const { loc } = await holdSame(ctx.page, { snap, node, driver }, Date.now() + waitOf(ctx));
     return { at: { loc, node }, key: node.ref };
   }
   if (!isHeld(x)) return { at: { loc: x }, key: String(x) };
-  const node = (await nodeNow(x))?.node;
+  const node = (await nodeNow(x, look))?.node;
   if (node && (ctx.mode === 'full' || node.level !== 'hidden'))
     return { at: { loc: x, node }, key: node.ref };
-  return node || (await hides(x)) ? 'hidden' : 'gone';
+  return node || (await hides(x, look)) ? 'hidden' : 'gone';
 }
 
 /** `the "Checkout" Clip is alike`: the screen now against a picture kept before. */
@@ -4671,11 +4676,14 @@ async function eachOnPage(
     if (all.length > 1) {
       if (still) for (const x of all) if (!(x instanceof HeldNode)) await inView(x);
       const on: Locator[] = [];
-      const look = async () => {};
+      let seen: PageLook;
+      const look = async () => {
+        seen = await pageFrame(ctx.page);
+      };
       await eachOfThem(
         a,
         all,
-        { timeout: waitOf(ctx), look, stands: (x) => standsOn(ctx, x) },
+        { timeout: waitOf(ctx), look, stands: (x) => standsOn(ctx, x, seen) },
         async ({ loc, node }) => {
           await asAPerson(loc, node);
           on.push(loc);

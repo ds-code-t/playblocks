@@ -138,11 +138,19 @@ const ownSteps: Doer = async (a, k) => {
     hits.push(hit);
   });
   let last: unknown;
-  for (const hit of hits) {
+  const on: unknown[] = [];
+  const one = async (hit: unknown) => {
+    on.push(hit);
     // `it` is the element on every line of the way.
     last = await k.lines(lines, () => k.surface.them([hit]));
-  }
-  if (hits.length) await k.surface.them(hits);
+  };
+  if (hits.length > 1) {
+    // Each by its turn, as a phrase on `them` has it: what was done on one may take the next away.
+    const them: StepAction['target'] = { it: true };
+    await k.surface.them(hits);
+    await k.surface.each({ ...a, target: them }, them, one);
+  } else for (const hit of hits) await one(hit);
+  if (on.length) await k.surface.them(on);
   // What it did it to is what it gives, unless its definition says that it gives something else.
   const { gives } = verbRead(a.word) ?? {};
   return gives && gives.shape !== 'the element' ? last : undefined;

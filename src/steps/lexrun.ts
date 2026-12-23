@@ -564,8 +564,8 @@ export interface LexPlace extends ItPlace {
   kit: DoKit;
   /** Run the phrase on one element found, as `it`. */
   on(a: StepAction, found: PageNode): Promise<unknown>;
-  /** Drag one element found to another. */
-  drag(a: StepAction, from: PageNode, to: PageNode): Promise<unknown>;
+  /** Drag one element found to another, or, where none is given, each that `it` is as it stands. */
+  drag(a: StepAction, from: PageNode | undefined, to: PageNode): Promise<unknown>;
   /** What a check found holding: `it` and `them` for the phrase after. */
   them(found: PageNode[]): unknown;
   /**
@@ -1055,30 +1055,45 @@ export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Prom
   // Several things are taken in turn, each as it says itself, on the page as the one before left it.
   if (lx.query!.kind === 'list' && !lx.to && lx.query!.by === 'and' && !lx.query!.how)
     return onEach(lx.query!.items, p, (query) => lexPhrase({ ...a, lex: { ...lx, query } }, p, query));
+  if (lx.to) return lexDrag(a, lx.query!, lx.to, p, end);
   // An action waits for its members to appear, as Playwright's actions do.
-  const from = await waitedTargets(lx.query!, p.ev, end, true);
-  const to = lx.to && (await waitedTargets(lx.to, p.ev, end, true));
-  const none = from.noAction ?? to?.noAction;
-  if (none) return void p.idle(none);
+  const { items, noAction } = await waitedTargets(lx.query!, p.ev, end, true);
+  if (noAction) return void p.idle(noAction);
   const sought = one && describeThing(one);
-  if (!from.items.length)
-    throw nothingFound(
-      a,
-      to ? 'nothing to drag was found' : sought && `no ${targetLabel(sought)} was found`,
-      to ? undefined : lostCause(p.ev.lostIn),
-    );
-  if (to && !to.items.length) throw nothingFound(a, 'no destination was found');
-  if (to) {
-    // Each member of the object is dragged to the destination; a quantified destination (`to every
-    // Panel`) takes each one in turn (the one quantified slot rule keeps the other side to one
-    // element), a plain one is the one it names.
-    const ends = elementsOf(a, to.items);
-    await onEach(elementsOf(a, from.items), p, async (s) => {
-      for (const d of ends) await p.drag(a, s, d);
-    });
-    return undefined;
+  if (!items.length)
+    throw nothingFound(a, sought && `no ${targetLabel(sought)} was found`, lostCause(p.ev.lostIn));
+  return onEach(elementsOf(a, items), p, (n) => p.on({ ...a, lex: undefined, target: { it: true } }, n));
+}
+
+/**
+ * Each member of what is dragged goes to the destination: all are found first, since one that was dragged may
+ * change which is the next one named. A quantified destination (`to every Panel`) takes each one in turn (the
+ * one quantified slot rule keeps the other side to one element), a plain one is the one it names.
+ */
+async function lexDrag(a: StepAction, what: Operand, where: Operand, p: LexPlace, end: number) {
+  const several = what.kind === 'list' && what.by === 'and' && !what.how;
+  const from: (PageNode | undefined)[] = [];
+  let idle: 'no' | 'empty' | undefined;
+  for (const x of several ? what.items : [what]) {
+    // `it` and `them` are gone through as any phrase on them does: one out of sight is waited for, or stops it.
+    if (x.kind === 'it') {
+      from.push(undefined);
+      continue;
+    }
+    const { items, noAction } = await waitedTargets(x, p.ev, end, true);
+    if (!items.length && !noAction) throw nothingFound(a, 'nothing to drag was found');
+    idle ??= noAction;
+    from.push(...elementsOf(a, items));
   }
-  return onEach(elementsOf(a, from.items), p, (n) => p.on({ ...a, lex: undefined, target: { it: true } }, n));
+  const to = await waitedTargets(where, p.ev, end, true);
+  const none = from.length ? to.noAction : (idle ?? to.noAction);
+  if (none) return void p.idle(none);
+  if (!to.items.length) throw nothingFound(a, 'no destination was found');
+  const ends = elementsOf(a, to.items);
+  await onEach(from, p, async (s) => {
+    for (const d of ends) await p.drag(a, s, d);
+  });
+  return undefined;
 }
 
 /** The elements a loop goes through; `named` says each by a reference of its own, where they are kept ones. */

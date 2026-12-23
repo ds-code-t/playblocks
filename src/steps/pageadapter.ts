@@ -7,7 +7,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { NamedElement } from '../data/index.ts';
 import { aimed, type MousePath } from '../driver/index.ts';
-import { readsMember, saidRead } from '../lexicon/index.ts';
+import { goneSaid, readsMember, saidRead, WHY_GONE } from '../lexicon/index.ts';
 import { dragIt, giveGesture, goInHistory, turnWheel } from '../driver-browser/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { mayRun, PbError } from '../registry/index.ts';
@@ -27,6 +27,7 @@ import {
   nodeNow,
   pressedAt,
   ready,
+  readyBy,
   spotNow,
 } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
@@ -129,8 +130,13 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       await page.waitForTimeout(GAP);
     }
   };
+  /** Its pin is set first: one the page draws away before that is waited for, as its input is after it. */
+  const there = async (l: Locator) => {
+    if (!(await readyBy(l, Date.now() + (timeout ?? 5000))))
+      throw new PbError('E_STALE_REF', goneSaid(1, 1), { possibleCause: WHY_GONE });
+  };
   const giveInput: Surface<Locator>['input'] = async (to, given) => {
-    if (to) await ready(to);
+    if (to) await there(to);
     const g = to ? aimed(given, await spotNow(to)) : given;
     if (to && side.once && usesEnabled(g) && !(await to.first().isEnabled({ timeout })))
       throw new PbError('E_STATE', 'it is disabled now');
@@ -178,8 +184,8 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       throw to && e.name === 'TimeoutError' && /is not enabled/.test(e.message) ? await off(to) : e;
     });
   const giveDrag: NonNullable<Surface<Locator>['drag']> = async (what, to, path) => {
-    await ready(what);
-    if (!('by' in to)) await ready(to);
+    await there(what);
+    if (!('by' in to)) await there(to);
     const from = pressedAt(what);
     const drag = (reach: () => Promise<void>, carry: () => Promise<void>) =>
       dragIt(page, from, { reach, carry }, timeout);

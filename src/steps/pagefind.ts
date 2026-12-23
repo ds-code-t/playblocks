@@ -89,7 +89,7 @@ interface Held {
   acted?: boolean;
   /** The pin taking its keys again now. */
   taking?: Promise<void>;
-  /** Its pin is not set yet, but when something asks for the element itself (`ready`): where it was found. */
+  /** Its pin is not set, and nothing asked for the element itself since (`ready`): where it was found. */
   later?: NodeNow;
 }
 
@@ -214,18 +214,34 @@ export function holdLater(page: Page, snap: Snapshot, driver: BrowserDriver, n: 
 /** Where one held for later was found: a check reads each of a set in the frame it found the set in. */
 export const foundNow = (l: Locator): NodeNow | undefined => heldOf(l)?.later;
 
-/** A held locator with its pin set, so that Playwright finds its element. */
+/**
+ * A held locator with its pin set, so that Playwright finds its element. One that is not there now has none: it
+ * is held by its identity alone, and its pin is set once it is asked for again and is there.
+ */
 export async function ready(l: Locator): Promise<Locator> {
   const h = LATER.get(l);
   if (!h) return l;
   const id = pinOf(l)!;
-  await heldThrough(
+  const set = await heldThrough(
     () => nodeOf(l, h),
     (at) => own('hold', () => pin(at.driver, at.node.ref, keysOf(h), id)),
   );
-  keep(id, { ...h, id: keysOf(h), later: undefined });
+  h.id = keysOf(h);
+  h.later = undefined;
+  if (!set) return l;
+  keep(id, h);
   LATER.delete(l);
   return l;
+}
+
+/** The same for one that is given its input: waited for until it is there. False where the time is up. */
+export async function readyBy(l: Locator, until: number): Promise<boolean> {
+  for (;;) {
+    await ready(l);
+    if (!LATER.has(l)) return true;
+    if (Date.now() >= until) return false;
+    await new Promise((r) => setTimeout(r, 40));
+  }
 }
 
 /**
@@ -351,21 +367,24 @@ const pinSelector = (frame: Frame, id: string): string =>
  * The node a held locator stands for, in the frame now, by the one identity check; undefined when
  * it is gone or the locator was not made here.
  */
-export async function nodeNow(l: Locator): Promise<NodeNow | undefined> {
+export async function nodeNow(l: Locator, look?: PageLook): Promise<NodeNow | undefined> {
   const h = heldOf(l);
-  return h && nodeOf(l, h);
+  return h && nodeOf(l, h, look);
 }
 
 /** An element in the page's frame now, with the driver that read it. */
 export type NodeNow = { snap: Snapshot; node: SNode; driver: BrowserDriver };
 
+/** The page as one look has it: several asked of the same look are told as they stood together. */
+export type PageLook = Awaited<ReturnType<typeof pageFrame>>;
+
 /** Whether a held element that is not there now is on the page still, out of sight. */
-export async function hides(l: Locator): Promise<boolean> {
+export async function hides(l: Locator, look?: PageLook): Promise<boolean> {
   const h = heldOf(l);
-  return !!h && !!(await hidNow(h));
+  return !!h && !!(await hidNow(h, look));
 }
-async function hidNow(h: Held): Promise<NodeNow | undefined> {
-  const { snap, driver } = await pageFrame(h.page);
+async function hidNow(h: Held, look?: PageLook): Promise<NodeNow | undefined> {
+  const { snap, driver } = look ?? (await pageFrame(h.page));
   const node = outOfSight(snap, keysOf(h), { ...trusted(), liveOf: driver.liveOf?.() });
   return node && { snap, node, driver };
 }
@@ -461,15 +480,15 @@ export const holdInside = (
     (at) => hold(l.page(), at.snap, at.driver, at.node),
   );
 
-async function nodeOf(l: Locator, h: Held): Promise<NodeNow | undefined> {
+async function nodeOf(l: Locator, h: Held, look?: PageLook): Promise<NodeNow | undefined> {
   await h.taking;
-  if (h.acted) return follow(l, h);
-  return replayed(h);
+  if (h.acted) return follow(l, h, look);
+  return replayed(h, look);
 }
 
-/** The node by the identity check over the frame now. */
-async function replayed(h: Held): Promise<NodeNow | undefined> {
-  const { snap, driver } = await pageFrame(h.page);
+/** The node by the identity check over the frame now, or the one of a look given. */
+async function replayed(h: Held, look?: PageLook): Promise<NodeNow | undefined> {
+  const { snap, driver } = look ?? (await pageFrame(h.page));
   // The very frame it was found in.
   if (h.later?.snap === snap) return h.later;
   try {
@@ -491,13 +510,13 @@ async function replayed(h: Held): Promise<NodeNow | undefined> {
  * again right after the step. The frame's own keys of it are taken here, once. A pin ends with its
  * document: in the next one the identity check looks for it.
  */
-async function follow(l: Locator, h: Held): Promise<NodeNow | undefined> {
+async function follow(l: Locator, h: Held, look?: PageLook): Promise<NodeNow | undefined> {
   const pin = pinSelector(h.frame, pinOf(l)!);
   const backend = await own('hold', () => backendOfFound(h.frame, pin)).catch(() => undefined);
-  const { snap, driver } = await pageFrame(h.page);
+  const { snap, driver } = look ?? (await pageFrame(h.page));
   if (!ofThisDocument(snap, keysOf(h))) {
     h.acted = false;
-    return replayed(h);
+    return replayed(h, look);
   }
   const ref = backend === undefined ? undefined : h.ref.replace(/n\d+$/, `n${backend}`);
   const node = ref === undefined ? undefined : snap.byRef.get(ref);

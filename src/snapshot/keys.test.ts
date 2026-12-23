@@ -60,6 +60,23 @@ test('a button in a redrawn row is found again by the row text no other row shar
   assert.equal(after.node(r.ref).el.closest('tr')!.firstElementChild!.textContent, 'Bob');
 });
 
+test('a drop-down is told by its label, not by what may be chosen in it, as a text area is', () => {
+  const pick = (label: string, options: string[], chosen = 0) =>
+    `<label>${label} <select>${options.map((o, i) => `<option${i === chosen ? ' selected' : ''}>${o}</option>`).join('')}</select></label>`;
+  const at = (s: Snapshot, k: number) => s.nodes.filter((n) => n.tag === 'select')[k]!;
+  const before = page(pick('Size', ['S', 'M']) + pick('Sleeve', ['S', 'M']));
+  const id = identityOf(before, at(before, 1).ref);
+  // Drawn anew the other way round, with other options.
+  const after = page(pick('Sleeve', ['M', 'L'], 1) + pick('Size', ['S', 'M']));
+  assert.equal(replay(after, id).ref, at(after, 0).ref);
+  assert.throws(() => replay(page(pick('Size', ['S', 'M'])), id));
+  const note = (label: string, text: string) => `<label>${label} <textarea>${text}</textarea></label>`;
+  const area = (s: Snapshot, k: number) => s.nodes.filter((n) => n.tag === 'textarea')[k]!;
+  const notes = page(note('Note', 'none') + note('Terms', 'none'));
+  const edited = page(note('Terms', 'thirty days') + note('Note', 'none'));
+  assert.equal(replay(edited, identityOf(notes, area(notes, 1).ref)).ref, area(edited, 0).ref);
+});
+
 test('a key shared now drops out; keys left that disagree fail the step', () => {
   const before = page(table([row('Alice', 'Open'), row('Bob', 'Closed')]));
   const id = identityOf(before, deleteIn(before, 'Bob').ref);

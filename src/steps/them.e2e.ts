@@ -1,6 +1,7 @@
 // What `them` is after a phrase on several things: all of them, whether a list names them, a set or a
 // count, and whatever the phrase did (a check, an action, a wait, a verb of the project's own). And what a
-// phrase on `them` does where some are gone or out of sight. On a page and on a live session alike.
+// phrase on `them` does where some are gone or out of sight, or the page draws them anew, for a moment or
+// after each press. On a page and on a live session alike.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
@@ -31,6 +32,33 @@ ${button('Stay')}${button('Keep')}<button disabled>Off</button>
 <table id="t"></table><script>
 const draw = () => { t.innerHTML = ${JSON.stringify(NAMES)}.map((n) => '<tr><td>' + n + '</td><td><button onclick="act(\\'' + n + '\\')">Pick</button></td></tr>').join(''); };
 function act(n) { log.push(n); setTimeout(draw, 30); }
+draw();</script>`;
+
+/**
+ * Three rows drawn anew by a key (F9: the table is empty for a while) or by each press on `Pick`, one of them
+ * hidden (F2), away for a while (F4) or taken off (F6) by a key, a press on `Oust` that takes the next row off, and
+ * a box they are dragged to, which a key draws anew with them (F8).
+ */
+const MOVES = `<style>td, section { border: 1px solid; } section { width: 300px; height: 120px; }</style>
+<script>const log = [];</script><table id="t"></table><section aria-label="Bin"><h2>Bin</h2></section><script>
+let names = ${JSON.stringify([...NAMES, 'Di'])}, held;
+const cell = (n, does) => '<td><button onclick="' + does + '(\\'' + n + '\\', this)">' + (does === 'pick' ? 'Pick' : 'Oust') + '</button></td>';
+const draw = () => { t.innerHTML = names.map((n) => '<tr><td>' + n + '</td>' + cell(n, 'pick') + cell(n, 'oust') + '</tr>').join(''); };
+const anew = (ms) => { t.innerHTML = ''; setTimeout(draw, ms); };
+function pick(n) { log.push(n); }
+function oust(n) { log.push(n); if (n === 'Ada') names = names.filter((x) => x !== 'Bo'); anew(150); }
+const rowOf = (e) => e.target.closest?.('tr')?.cells[0].textContent;
+addEventListener('mousedown', (e) => { held = rowOf(e); });
+addEventListener('mouseup', (e) => { if (held && e.target.closest('section')) log.push(held); held = undefined; });
+addEventListener('keydown', ({ key }) => {
+  const bo = t.rows[1];
+  if (key === 'F2') bo.style.display = 'none';
+  if (key === 'F4') { bo.style.display = 'none'; setTimeout(() => { bo.style.display = ''; }, 400); }
+  if (key === 'F6') bo.remove();
+  if (key === 'F9' || key === 'F8') anew(400);
+  const bin = document.querySelector('section');
+  if (key === 'F8') setTimeout(() => { bin.outerHTML = String(bin.outerHTML); }, 200);
+});
 draw();</script>`;
 
 /** A line with what it presses, or how it fails and what it pressed until then. */
@@ -150,6 +178,48 @@ const CASES: Case[] = [
   ['ensure the "Off" Button and the "Stay" Button are visible, then click them', '', /is disabled|Timeout/],
 ];
 
+const ROWS = 'ensure every Row is visible';
+const PICKS = 'ensure every "Pick" Button is visible';
+const TO_BIN = 'to the "Bin" Section';
+const MOVED: Case[] = [
+  // What is dragged is `them` as any phrase has it: one out of sight stops it, one that comes back is waited for.
+  [`${ROWS}, then press "F2", then drag them ${TO_BIN}`, '', /1 of them is out of sight/],
+  [`${ROWS}, then press "F4", then drag them ${TO_BIN}`, 'Ada, Bo, Cy, Di'],
+  [`${ROWS}, then press "F6", then drag them ${TO_BIN}`, 'Ada, Cy, Di'],
+  [`${ROWS}, then press "F9", then drag them ${TO_BIN}`, 'Ada, Bo, Cy, Di'],
+  [`${ROWS}, then press "F8", then drag them ${TO_BIN}`, 'Ada, Bo, Cy, Di'],
+  [`click the 2nd Row, then press "F9", then drag it ${TO_BIN}`, 'Bo'],
+  [
+    `ensure the 1st Row and the 2nd Row are visible, then press "F4", then drag the 1st Row containing "Di" and them ${TO_BIN}`,
+    'Di, Ada, Bo',
+  ],
+  // A check found them, and they are away as the next phrase begins.
+  [`${PICKS}, then press "F9", then click them`, 'Ada, Bo, Cy, Di'],
+  [`${PICKS}, then press "F9", then ensure they are visible, then click them`, 'Ada, Bo, Cy, Di'],
+  [`${PICKS}, then press "F9", then wait for them, then click them`, 'Ada, Bo, Cy, Di'],
+  [`${PICKS}, then press "F6", then ensure they are visible`, '', /1 of them is gone/],
+  // One goes for good, and the page draws the others anew after each press.
+  ['ensure every "Oust" Button is visible, then click them', 'Ada, Cy, Di'],
+  // A verb of the project's own goes by turns as well, and what its way says stays with its way.
+  ['ensure every "Oust" Button is visible, then tap them, then ensure they are visible', 'Ada, Cy, Di'],
+  ['tap every "Oust" Button', 'Ada, Cy, Di'],
+  ['mind every "Pick" Button, then click them', 'Ada, Bo, Cy, Di, Ada, Bo, Cy, Di'],
+  ['mind the "Pick" Button in the 2nd Row, then click it', 'Bo, Bo'],
+  ['prod every Row, then ensure their count is 4', 'Ada, Bo, Cy, Di'],
+  ['stroke every Row, then ensure their count is 4', ''],
+  // A line of its way begins where the one before did: not in the place a condition in that one went to.
+  ['turn the 2nd Row', 'Ada'],
+];
+/** Verbs of the project's own, each with its way: one line of two phrases or of one, a condition, a place, a loop, two lines. */
+const WAYS = {
+  poke: 'click it, then hover over it',
+  tap: 'click it',
+  mind: 'if it is enabled, click it',
+  prod: 'in it, click the "Pick" Button',
+  stroke: 'for every Button in it, hover over it',
+  turn: 'if it is visible, in the 3rd Row, hover over the "Pick" Button\nclick the 1st "Pick" Button',
+};
+
 for (const how of ['page', 'session'] as const)
   test(`after a phrase on several, them is all of them (${how})`, async (t) => {
     const ch = detectBrowsers()[0];
@@ -157,15 +227,13 @@ for (const how of ['page', 'session'] as const)
       channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
     });
     useGrammar({
-      words: [
-        {
-          key: 'poke',
-          kind: 'verb',
-          about: 'Presses it and stays on it.',
-          uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
-          way: 'click it, then hover over it',
-        },
-      ],
+      words: Object.entries(WAYS).map(([key, way]) => ({
+        key,
+        kind: 'verb',
+        about: 'Does its way on it.',
+        uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
+        way,
+      })),
     });
     t.after(async () => {
       useGrammar(undefined);
@@ -174,9 +242,10 @@ for (const how of ['page', 'session'] as const)
     });
     const page = await browser.newPage();
     const wrong: string[] = [];
-    for (const [line, want, fails] of CASES) {
+    const all = [...CASES.map((c) => [HTML, c] as const), ...MOVED.map((c) => [MOVES, c] as const)];
+    for (const [html, [line, want, fails]] of all) {
       await page.goto('about:blank');
-      await page.setContent(HTML);
+      await page.setContent(html);
       const host = driverHost(new BrowserDriver(page), process.cwd(), page);
       const failed = await withScope('test', 'them', async () =>
         (how === 'page'

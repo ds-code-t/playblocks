@@ -434,11 +434,16 @@ export function keyBook(
   };
   /**
    * What a spot reads as: what a person sees (its text, its label, the text it is labelled by, its
-   * placeholder), and only where nothing shows (an icon button) a hidden name: alt, aria-label, title.
+   * placeholder), and only where nothing shows (an icon button) a hidden name: alt, aria-label, title. A
+   * drop-down and a text area are told by their label first: what they hold is what may be chosen or is typed.
    */
   const readsAs = (e: Element): string => {
     const t = clip(e.textContent);
-    if (t) return t;
+    const field = /^(select|textarea)$/i.test(e.tagName);
+    if (t && !field) return t;
+    /** The words of a label but for those of the field in it. */
+    const besides = (n: Node): string =>
+      n === e ? ' ' : n.nodeType === 3 ? n.nodeValue! : [...n.childNodes].map(besides).join('');
     const root = rootOf(e) as Document;
     const id = e.getAttribute('id');
     const label =
@@ -446,7 +451,8 @@ export function keyBook(
       (id ? root.querySelector(`label[for="${id.replace(/["\\]/g, '\\$&')}"]`) : null);
     return clip(
       labelledBy(e) ||
-        (label ? label.textContent : '') ||
+        (label ? clip(besides(label)) : '') ||
+        t ||
         e.getAttribute('placeholder') ||
         e.getAttribute('alt') ||
         e.getAttribute('aria-label') ||

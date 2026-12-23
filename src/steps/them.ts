@@ -5,6 +5,7 @@ import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { goneSaid, WHY_GONE } from '../lexicon/index.ts';
 import { said, type StepAction } from './grammar.ts';
+import { Turns } from './turns.ts';
 
 /** `it` is the element the step before acted on: never found again by position or likeness. */
 export const itRemoved = (a: StepAction): PbError =>
@@ -47,23 +48,15 @@ export async function eachOfThem<M, H>(
   side: Looks<M, H>,
   visit: (at: H) => Promise<unknown>,
 ): Promise<M[]> {
-  const waitUntil = async <T>(ask: () => Promise<{ done: boolean; got: T }>): Promise<T> => {
-    for (const end = Date.now() + side.timeout; ; ) {
-      const { done, got } = await ask();
-      const left = end - Date.now();
-      if (done || left <= 0) return got;
-      await new Promise((r) => setTimeout(r, Math.min(GAP, left)));
-      await side.look(true);
-    }
-  };
   const outOfSight = (n: number): PbError =>
     new PbError('E_STATE', `${said(a)}: ${n} of them ${n > 1 ? 'are' : 'is'} out of sight`, {
       possibleCause:
-        'this may be because the page hid it, or something covers it; a line that names the ones meant leaves it out',
+        'this may be because the page hid it, or shows it only after something else is done; a line that names the ones meant leaves it out',
     });
   await side.look(false);
-  // While none is there the page may be drawing them again.
-  const { turns, hidden, gone } = await waitUntil(async () => {
+  let turns: M[] = [];
+  let left = 0;
+  for (const end = Date.now() + side.timeout; ; ) {
     const there = new Map<unknown, M>();
     const not = { hidden: 0, gone: 0 };
     for (const m of them) {
@@ -71,26 +64,30 @@ export async function eachOfThem<M, H>(
       if (typeof s === 'string') not[s]++;
       else if (!there.has(s.key)) there.set(s.key, m);
     }
-    return { done: there.size > 0 && !not.hidden, got: { turns: [...there.values()], ...not } };
-  });
-  if (hidden) throw outOfSight(hidden);
+    // While none is there the page may be drawing them again, and while they are looked at one by one it may be
+    // done with it: that some are gone is so once two looks in a row say it.
+    const sure = !not.gone || not.gone === left;
+    left = not.gone;
+    turns = [...there.values()];
+    const wait = end - Date.now();
+    if ((turns.length && !not.hidden && sure) || wait <= 0) {
+      if (not.hidden) throw outOfSight(not.hidden);
+      break;
+    }
+    await new Promise((r) => setTimeout(r, Math.min(GAP, wait)));
+    await side.look(true);
+  }
   const on: M[] = [];
-  let left = gone;
+  const inOrder = new Turns(turns, side);
   for (const [i, m] of turns.entries()) {
-    if (i) await side.look(false);
-    // What was done on the ones before may have the page draw it again. Once one did not come back, the
-    // others that are gone are not waited for.
-    const s = await waitUntil(async () => {
-      const got = await side.stands(m);
-      return { done: typeof got !== 'string' || (got === 'gone' && left > gone), got };
-    });
+    const s = await inOrder.at(i, !i);
     if (s === 'hidden') throw outOfSight(1);
     if (s === 'gone') {
       left++;
       continue;
     }
     on.push(m);
-    await visit(s.at);
+    await inOrder.during(() => visit(s.at));
   }
   if (!on.length) throw itRemoved(a);
   if (left)

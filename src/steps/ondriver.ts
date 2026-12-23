@@ -457,15 +457,22 @@ function onDriver(
     surface,
     handed: (from) => opts.handed?.(from) ?? does(from),
     async lines(lines, it) {
+      // A condition, a place and a loop in a line have a place of their own, which ends with them.
+      const here = st;
       let last: unknown;
-      for (const l of lines) {
-        await it?.();
-        // On every line of a verb's own way `it` is the element it acts on.
-        if (it) st.gave = {};
-        last = await runPlan(readStep(l).actions, side, st);
+      try {
+        for (const l of lines) {
+          st = here;
+          await it?.();
+          // On every line of a verb's own way `it` is the element it acts on.
+          if (it) st.gave = {};
+          last = await runPlan(readStep(l).actions, side, st);
+        }
+        return last;
+      } finally {
+        st = here;
+        if (it) st.gave = undefined;
       }
-      if (it) st.gave = undefined;
-      return last;
     },
   };
   /** The reply says what was kept, how a long value begins and how long it is; a secret as it is masked everywhere. */
@@ -535,8 +542,12 @@ function onDriver(
       return does(b);
     },
     drag(b, from, to) {
-      st.prev = itself(from);
-      return surface.each(b, { it: true }, (hit) => surface.drag(hit, to.node, pathOf(b)));
+      if (from) st.prev = itself(from);
+      // Where it is now: the page may have drawn it anew while what is dragged was waited for.
+      const onto = new HeldNode(h, to.snap, to.node);
+      return surface.each(b, { it: true }, (hit) =>
+        surface.drag(hit, onto.in(h.last!)[0] ?? to.node, pathOf(b)),
+      );
     },
     // Each held by the frame it was found in: the things of a list may be of a look each.
     them: (found) => itHere.itIs(found.map(itself)),
