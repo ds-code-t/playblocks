@@ -1,3 +1,3 @@
 chat: build-6d3-1222
 since: 2026-12-23T07:52:42Z
-touches: src/settings/master.ts (runMasterBody, runNamedBody), src/steps/definitioncode.ts (importCode, if it is shared), src/steps/checks.ts (compare alone: the setting comparison), a guard for each; docs/plan.md, docs/open-items.md (6d-3's lines)
+touches: src/settings/master.ts (runMasterBody, runNamedBody), src/registry/lazy.ts (a file of the project imported in one place), index.ts, src/modules.json (registry's copies), src/steps/definitioncode.ts (importCode), flows.ts and appfolders.ts (one line each), src/config: project.ts (loadProject, buildConfig's first line), runner.ts (writeWrapper alone; 5br has failureText); src/steps/checks.ts (what compareValues is given, five calls; not what a failure says), a new src/settings/profilebody.e2e.ts and src/steps/comparison.e2e.ts, lazy.test.ts; docs/plan.md, docs/open-items.md (6d-3's lines)
