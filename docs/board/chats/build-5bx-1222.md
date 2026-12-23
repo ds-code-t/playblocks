@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bx of docs/plan.md, urgent: a kept thing taken for another (findings 25 to 28 of the 5bj second passes and pass 5bq's urgent finding), to completion
 started: 2026-12-23T06:27:23Z
-last seen: 2026-12-23T08:20:52Z
+last seen: 2026-12-23T08:38:45Z
 inbox mark: 2026-12-23T08:19:07Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-23T08:19:07Z
 - 2026-12-23T06:28:33Z changed what step-5bx touches
 - 2026-12-23T07:01:23Z 5bx: findings 25 and 26 and 5bq's row key are mended here (same.ts, a new led.ts, the Section that fills a box); 27, 28 and the guards next
 - 2026-12-23T07:48:01Z 5bx: 25 to 28 and the row key are built, probed in a test and on a session; guards, put-backs and docs next
+- 2026-12-23T08:38:45Z changed what step-5bx touches
