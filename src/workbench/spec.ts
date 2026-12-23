@@ -27,7 +27,7 @@ const LOG_HELPERS: readonly string[] = LOG_TYPES.flatMap((t) => ('helper' in t ?
 interface Base {
   /** Original text including leading whitespace and comments (absent for new blocks). */
   raw?: string;
-  /** Signature of the block's own fields at parse time. */
+  /** What the block says and holds as its text is read: its own fields, then where its steps stand in it. */
   sig?: string;
 }
 interface Container extends Base {
@@ -82,7 +82,9 @@ export type Block =
       body?: Block[];
       /** The nested callback's parameters as written. */
       params?: string;
+      head?: string;
       tail?: string;
+      close?: string;
     })
   | (Container & { kind: 'group'; title: string; box?: boolean; skip?: boolean })
   | (Container & {
@@ -209,6 +211,13 @@ export type Block =
       background?: string;
     })
   | (Base & { kind: 'code'; code: string });
+
+/**
+ * The places a block holds steps in, in the order they are written: an if's question, the body, the
+ * else, and a log block's steps for when it is done and when it fails.
+ */
+const STEP_PLACES = ['question', 'body', 'else', 'doneSteps', 'failedSteps'] as const;
+type Held = { [place in (typeof STEP_PLACES)[number]]?: Block[] };
 
 export interface SpecModel {
   blocks: Block[];
@@ -429,8 +438,6 @@ function sigOf(b: Block): string {
   const {
     raw: _r,
     sig: _s,
-    body: _b,
-    else: _e,
     head: _h,
     tail: _t,
     close: _c,
@@ -442,8 +449,13 @@ function sigOf(b: Block): string {
     hood: _ho,
     invalid: _i,
     params: _pa,
+    // What the flow a call names says of its inputs (spec.open), not the call.
+    map: _m,
     ...own
   } = b as unknown as Record<string, unknown>;
+  // The steps it holds are not its own fields, nor is a condition that is written from them.
+  if (own.question) delete own.cond;
+  for (const place of STEP_PLACES) delete own[place];
   // Keys in order at every level: the same block made again elsewhere (the Workbench's blocks)
   // compares equal whatever order its keys were written in.
   const sorted = (v: unknown): unknown =>
@@ -497,8 +509,17 @@ function askedBy(cond: string): { form?: AskForm['form']; title?: string; questi
 }
 
 function container<T extends Block>(b: T, raw: string): T {
+  // Where the steps of each place stand in the text, from the first sign to the last.
+  const at: { [place in keyof Held]: [number, number] } = {};
+  for (const place of STEP_PLACES) {
+    const list = (b as Held)[place];
+    if (!list) continue;
+    const text = list.map((x) => x.raw).join('');
+    const from = raw.indexOf(text);
+    at[place] = [from, from + text.length];
+  }
   (b as Base).raw = raw;
-  (b as Base).sig = sigOf(b);
+  (b as Base).sig = `${sigOf(b)}\n${JSON.stringify(at)}`;
   return b;
 }
 
@@ -548,11 +569,17 @@ function stepBlock(
   const opts = call.options ? code.slice(call.options.start, call.options.end) : undefined;
   const afterOpts = call.options?.end ?? call.text.end;
   // Steps nested under it: , async (...) => { ... })
-  let nested: { body: Block[]; tail: string; params: string } | undefined;
+  let nested: { body: Block[]; tail: string; params: string; head: string; close: string } | undefined;
   if (call.body) {
     const fn = /^\s*,\s*async\s*\(([^)]*)\)\s*=>\s*\{$/.exec(code.slice(afterOpts, call.body.start));
     if (!fn || !/^\}\s*\)$/.test(code.slice(call.body.end, call.end))) return undefined;
-    nested = { ...parseBody(code.slice(call.body.start, call.body.end)), params: fn[1].trim() };
+    const { start, end } = call.body;
+    nested = {
+      ...parseBody(code.slice(start, end)),
+      params: fn[1].trim(),
+      head: code.slice(0, start),
+      close: code.slice(end),
+    };
   } else if (!/^\s*,?\s*\)$/.test(code.slice(afterOpts, call.end))) return undefined;
   // A table saved by a step is the table block (tableCall), not a step with options.
   if (opts && /\bwith\s*:\s*\{\s*table\s*:\s*table\(/.test(opts)) return undefined;
@@ -571,9 +598,7 @@ function stepBlock(
     ...(settingsIn(opts) ? { settings: settingsIn(opts) } : {}),
     ...(tableIn(opts) ? { table: tableIn(opts) } : {}),
     ...(skipIn(opts) ? { skip: true } : {}),
-    ...(nested
-      ? { body: nested.body, tail: nested.tail, ...(nested.params ? { params: nested.params } : {}) }
-      : {}),
+    ...(nested ? { ...nested, params: nested.params || undefined } : {}),
   };
 }
 
@@ -1201,6 +1226,7 @@ function parseStatement(stmt: string): Block {
   try {
     const own = ownStepCall(code);
     const st = own && stepBlock(code, own);
+    if (st?.head !== undefined) st.head = stmt.slice(0, stmt.length - code.length) + st.head;
     if (st) return container(st, stmt);
     const tb = own && tableBlock(code, own);
     if (tb) return container(tb, stmt);
@@ -1462,10 +1488,10 @@ function parseStatement(stmt: string): Block {
             return container(
               {
                 ...base,
-                elseHead: em[0].replace(/\s+$/, ' ') + '{',
+                // No brace of its own: it is written so as long as that condition is all it holds.
+                elseHead: em[0],
                 else: [nested],
-                elseTail: '',
-                close: '}',
+                close: '',
               },
               stmt,
             );
@@ -1500,19 +1526,9 @@ function parseStatement(stmt: string): Block {
   return container({ kind: 'code', code: code.replace(/\s+$/, '') }, stmt);
 }
 
-/**
- * Every list of steps a block holds, in the order they are written: an if's question, the body, the
- * else, and a log block's steps for when it is done and when it fails.
- */
+/** Every list of steps a block holds, in the order they are written. */
 export function stepLists(b: Block): Block[][] {
-  const c = b as {
-    body?: Block[];
-    else?: Block[];
-    question?: Block[];
-    doneSteps?: Block[];
-    failedSteps?: Block[];
-  };
-  return [c.question, c.body, c.else, c.doneSteps, c.failedSteps].filter((l): l is Block[] => !!l);
+  return STEP_PLACES.map((place) => (b as Held)[place]).filter((l): l is Block[] => !!l);
 }
 
 /** A parked(...) below the file's top level stays the code it is. */
@@ -1574,16 +1590,8 @@ function asCall(b: Block, names: Set<string>): Block {
 function linkCalls(blocks: Block[], names: Set<string>): Block[] {
   return blocks.map((b) => {
     const c = asCall(b, names);
-    if ('body' in c) {
-      const before = sigOf(c);
-      c.body = linkCalls(c.body ?? [], names);
-      if (c.kind === 'if' && c.else) c.else = linkCalls(c.else, names);
-      if (c.kind === 'if' && c.question) c.question = linkCalls(c.question, names);
-      if (c.kind === 'log' && c.doneSteps) c.doneSteps = linkCalls(c.doneSteps, names);
-      if (c.kind === 'log' && c.failedSteps) c.failedSteps = linkCalls(c.failedSteps, names);
-      // Signatures cover own fields only; keep the parse-time one.
-      (c as Base).sig = before;
-    }
+    const held = c as Held;
+    for (const place of STEP_PLACES) if (held[place]) held[place] = linkCalls(held[place], names);
     return c;
   });
 }
@@ -1658,62 +1666,97 @@ function reindent(text: string, ind: string): string {
     .join('\n');
 }
 
-function emitBody(blocks: Block[], depth: number): string {
-  return blocks.map((b) => emitBlock(b, depth)).join('');
+/** Where text is written: how deep it stands, and one step further in as the file writes it. */
+interface At {
+  depth: number;
+  unit: string;
+}
+const indentAt = (at: At): string => at.unit.repeat(at.depth);
+const deeper = (at: At): At => ({ ...at, depth: at.depth + 1 });
+
+function emitBody(blocks: Block[], at: At): string {
+  let out = '';
+  let before = '';
+  for (const b of blocks) {
+    let text = emitBlock(b, at);
+    // Code that begins on the line of what stood before it gets a line of its own where it cannot
+    // follow what stands before it now, and so does the `if` of an `else if` put elsewhere.
+    const beside = !lead(text).lead.includes('\n');
+    const cannot = before && !before.endsWith(';') && !babel(before + text);
+    if (beside && (cannot || (at.depth && b.kind === 'if' && text.startsWith('if'))))
+      text = `\n${indentAt(at)}${text.trimStart()}`;
+    out += text;
+    before = text;
+  }
+  return out;
 }
 
-/** A step whose last nested step was taken out: it holds none, where its own text still does. */
-function emptied(b: Block): boolean {
-  if (b.kind !== 'step' || b.tail === undefined || b.body?.length || b.raw === undefined) return false;
-  const was = parseStatement(b.raw);
-  return was.kind === 'step' && !!was.body?.length;
+/** Where the steps of each place stood in a block's text as it was read; none where the block was not read from one. */
+const stepsAt = (sig: string): { [place in keyof Held]: [number, number] } =>
+  JSON.parse(sig.split('\n')[1] ?? '{}');
+
+/** Whether a block's own fields are the ones its text says. */
+const sameFields = (b: Block): boolean => b.raw !== undefined && !!b.sig?.startsWith(`${sigOf(b)}\n`);
+
+/**
+ * Whether the steps a block holds in these places are the ones its own text has there, each as it is
+ * written: none taken out, put in, moved or changed.
+ */
+function sameSteps(b: Block, places: readonly (keyof Held)[]): boolean {
+  const { raw, sig } = b;
+  if (raw === undefined || sig === undefined) return false;
+  const at = stepsAt(sig);
+  return places.every((place) => {
+    // A step with none under it says so with an empty list or with no list.
+    const list = (b as Held)[place] ?? (b.kind === 'step' ? [] : undefined);
+    const was = at[place] ?? (b.kind === 'step' ? [0, 0] : undefined);
+    if (!list || !was) return !list && !was;
+    return list.map((x) => x.raw).join('') === raw.slice(...was) && list.every(asWritten);
+  });
 }
 
-function bodyChanged(blocks: Block[] | undefined): boolean {
-  return (blocks ?? []).some(
-    (b) =>
-      b.raw === undefined ||
-      sigOf(b) !== b.sig ||
-      emptied(b) ||
-      ('body' in b && (bodyChanged(b.body) || bodyChanged((b as { else?: Block[] }).else))),
+/** Whether a block stands as its own text says: its fields, and the steps in each of its places. */
+const asWritten = (b: Block): boolean => sameFields(b) && sameSteps(b, STEP_PLACES);
+
+/** The indent a statement stands at in its own text: of the line it begins on, else of the one it ends on. */
+const indentOf = (raw: string): string | undefined =>
+  (/\n([ \t]*)$/.exec(lead(raw).lead) ?? /\n([ \t]*)[^\n]*$/.exec(raw))?.[1];
+
+/** The texts in backticks of a statement, from sign to sign: what a line holds there is no indent. */
+function inBackticks(raw: string): { start: number; end: number }[] {
+  if (!raw.includes('`')) return [];
+  // Babel's words for a piece that ends at a value, and for the last one.
+  return (babel(raw)?.tokens ?? []).filter(
+    (t) => typeof t.type !== 'string' && ['...${', '...`'].includes(t.type.label),
   );
 }
 
 /**
- * A block's own text at the depth it stands now: a step moved into a container (or out of one)
- * keeps its text, each of its lines shifted to the new indent.
+ * A block's own text, or a piece of it, at the depth it stands now: a step moved into a container (or
+ * out of one) keeps its text, each of its lines shifted to the new indent.
  */
-function atDepth(raw: string, ind: string): string {
-  const old = /^\n([ \t]*)/.exec(raw)?.[1];
-  if (old === undefined || old === ind) return raw;
-  return raw.replace(/\n([ \t]*)/g, (all, w: string) =>
-    w.startsWith(old) ? `\n${ind}${w.slice(old.length)}` : all,
+function atDepth(raw: string, ind: string, text = raw): string {
+  const old = indentOf(raw);
+  if (old === undefined || old === ind) return text;
+  const kept = text === raw ? inBackticks(raw) : [];
+  return text.replace(/\n([ \t]*)(?![ \t\r\n])/g, (all, w: string, k: number) =>
+    w.startsWith(old) && !kept.some((t) => t.start <= k && k < t.end)
+      ? `\n${ind}${w.slice(old.length)}`
+      : all,
   );
 }
 
-function emitBlock(b: Block, depth: number): string {
-  const ind = '  '.repeat(depth);
-  const own = b.raw !== undefined && sigOf(b) === b.sig;
-  const isContainer = 'body' in b;
-  // A body whose steps were moved in from elsewhere, removed or reordered is changed too, even when
-  // every step kept its own text: its steps' text, in order, must still be what the raw text holds.
-  const parts = b as { head?: string; tail?: string; close?: string; else?: Block[] };
-  const sameMembers = (list: Block[] | undefined) =>
-    parts.head !== undefined && !parts.else && list === (b as Container).body
-      ? `${parts.head}${(list ?? []).map((x) => x.raw ?? '').join('')}${parts.tail ?? ''}${parts.close ?? ''}` ===
-        b.raw
-      : !list?.length || b.raw!.includes(list.map((x) => x.raw ?? '').join(''));
-  if (
-    own &&
-    !emptied(b) &&
-    (!isContainer ||
-      (!bodyChanged((b as Container).body) &&
-        !bodyChanged((b as { else?: Block[] }).else) &&
-        sameMembers((b as Container).body) &&
-        sameMembers((b as { else?: Block[] }).else)))
-  )
-    return atDepth(b.raw!, ind);
+/** What of a step's call stands behind its line and its options: the function around its nested steps, or the end. */
+const CALL_END = /\s*,\s*async\s*\([^)]*\)\s*=>\s*\{$|\s*,?\s*\)\s*;?$/;
+
+function emitBlock(b: Block, at: At): string {
+  const ind = indentAt(at);
+  if (asWritten(b)) return atDepth(b.raw!, ind);
+  const own = sameFields(b);
   const nl = `\n${ind}`;
+  const kept = (text: string) => atDepth(b.raw!, ind, text);
+  // What stands before its code (a comment, a blank line) stays, whatever the block says now.
+  const start = b.raw === undefined ? nl : kept(lead(b.raw).lead);
   switch (b.kind) {
     case 'step': {
       const line = b.ifItFails ? withFailure(b.ifItFails, b.sentence) : b.sentence;
@@ -1725,12 +1768,16 @@ function emitBlock(b: Block, depth: number): string {
         if (JSON.stringify(b.table ?? null) !== JSON.stringify(tableIn(b.opts) ?? null))
           opts = withProp(opts, 'table', b.table?.rows.length ? tableCode(b.table) : undefined);
         if (!!b.skip !== skipIn(b.opts)) opts = withProp(opts, 'skip', b.skip ? 'true' : undefined);
-        const head = `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quoteLine(line)}${opts ? `, ${opts}` : ''}`;
+        const call = own
+          ? kept(b.head ?? b.raw!).replace(CALL_END, '')
+          : `${start}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quoteLine(line)}${opts ? `, ${opts}` : ''}`;
         // Steps nested under it run after the sentence, inside its step; a comment that stands there stays.
         const said = /\S/.test(b.tail ?? '');
-        if (b.body?.length || said)
-          return `${head}, async (${b.params ?? ''}) => {${emitBody(b.body ?? [], depth + 1)}${(own || said) && b.tail !== undefined ? b.tail : `\n${ind}`}});`;
-        return `${head});`;
+        if (!b.body?.length && !said) return `${call});`;
+        const framed = own && b.head !== undefined;
+        const head = framed ? kept(b.head!) : `${call}, async (${b.params ?? ''}) => {`;
+        const tail = (own || said) && b.tail !== undefined ? kept(b.tail) : nl;
+        return `${head}${emitBody(b.body ?? [], deeper(at))}${tail}${framed ? b.close : '});'}`;
       }
     }
     case 'table': {
@@ -1738,41 +1785,40 @@ function emitBlock(b: Block, depth: number): string {
       const grid = b.rows.map((r) => `${ind}    [${r.map(cell).join(', ')}],`).join('\n');
       const to = b.saveTo ? ` ${b.saveTo}` : '';
       const sentence = quote(`save "{{table}}"${to} as "${b.saveAs.replace(/["\\]/g, '\\$&')}"`);
-      return `${nl}await pb(${sentence}, {${nl}  with: {${nl}    table: table(${nl}  [\n${grid}\n${ind}  ]${b.header === 'side' ? ", { header: 'side' }" : ''}),${nl}  },${nl}});`;
+      return `${start}await pb(${sentence}, {${nl}  with: {${nl}    table: table(${nl}  [\n${grid}\n${ind}  ]${b.header === 'side' ? ", { header: 'side' }" : ''}),${nl}  },${nl}});`;
     }
     case 'call':
-      if (b.background) return `${nl}inBackground(${quote(b.background)}, () => ${b.name}(${b.args}));`;
-      return `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await ${b.name}(${b.args});`;
+      if (b.background) return `${start}inBackground(${quote(b.background)}, () => ${b.name}(${b.args}));`;
+      return `${start}${b.saveAs ? `const ${b.saveAs} = ` : ''}await ${b.name}(${b.args});`;
     case 'code':
-      return `${nl}${reindent(b.code, ind).trimStart()}`;
+      return `${start}${reindent(b.code, ind).trimStart()}`;
     case 'data': {
       const exp = b.exported ? 'export ' : '';
       if (b.format === 'json') {
         const text = JSON.stringify(JSON.parse(b.text), null, 2).replace(/\n/g, `\n${ind}`);
-        return `${nl}${exp}const ${b.name} = ${text};`;
+        return `${start}${exp}const ${b.name} = ${text};`;
       }
       const tag = b.format === 'yaml' ? 'yaml' : '';
-      return `${nl}${exp}const ${b.name} = ${tag}\`${b.text.replace(/`/g, '\\`')}\`;`;
+      return `${start}${exp}const ${b.name} = ${tag}\`${b.text.replace(/`/g, '\\`')}\`;`;
     }
     default:
       break;
   }
   const c = b as Container & Block;
-  // Reuse the original head and close when the block's own fields did not change.
-  const keepFrame = own;
-  const inner = emitBody(c.body, depth + 1);
-  const tail = keepFrame && c.tail !== undefined ? c.tail : `\n${ind}`;
+  // Its text around the steps stays when its own fields did not change, nor the steps that stand in
+  // that text: a question's before its body, those a log block holds for its end after it.
+  const inner = emitBody(c.body, deeper(at));
+  const top = own && c.head && sameSteps(b, ['question']) ? kept(c.head) : '';
+  const tail = own && c.tail !== undefined ? kept(c.tail) : nl;
+  const end = own && c.close && sameSteps(b, ['doneSteps', 'failedSteps']) ? kept(c.close) : '';
   switch (b.kind) {
     case 'log': {
-      // Steps held for when it is done or fails live in the options: written afresh.
-      const held = !!(b.doneSteps || b.failedSteps);
-      const fnOf = (list: Block[]) => `async () => {${emitBody(list, depth + 1)}\n${ind}}`;
+      const fnOf = (list: Block[]) => `async () => {${emitBody(list, deeper(at))}\n${ind}}`;
       // A type a helper of the library makes is written as that helper's call.
       const byHelper = LOG_HELPERS.includes(b.type ?? '');
       const head =
-        keepFrame && !held
-          ? c.head
-          : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await ${byHelper ? b.type : 'log'}(${quote(b.message)}, async () => {`;
+        top ||
+        `${start}${b.saveAs ? `const ${b.saveAs} = ` : ''}await ${byHelper ? b.type : 'log'}(${quote(b.message)}, async () => {`;
       const o = [
         b.type && !byHelper ? `type: ${quote(b.type)}` : '',
         b.doneSteps ? `done: ${fnOf(b.doneSteps)}` : b.done ? `done: ${quote(b.done)}` : '',
@@ -1785,8 +1831,8 @@ function emitBlock(b: Block, depth: number): string {
         b.table?.rows.length ? `table: ${tableCode(b.table)}` : '',
         b.skip ? 'skip: true' : '',
       ].filter(Boolean);
-      const close = keepFrame && !held ? c.close : `}${o.length ? `, { ${o.join(', ')} }` : ''});`;
-      return `${head}${inner}${keepFrame && !held ? tail : `\n${ind}`}${close}`;
+      const close = end || `}${o.length ? `, { ${o.join(', ')} }` : ''});`;
+      return `${head}${inner}${tail}${close}`;
     }
     case 'lock': {
       // Each option its part writes, in the part's order: a text quoted, a number as it is.
@@ -1796,17 +1842,17 @@ function emitBlock(b: Block, depth: number): string {
         .map(
           (p) => `${p.option}: ${typeof own[p.key] === 'string' ? quote(own[p.key] as string) : own[p.key]}`,
         );
-      const head = keepFrame
-        ? c.head
-        : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await lock({ ${o.join(', ')} }, async () => {`;
-      const close = keepFrame ? c.close : '});';
+      const head =
+        top ||
+        `${start}${b.saveAs ? `const ${b.saveAs} = ` : ''}await lock({ ${o.join(', ')} }, async () => {`;
+      const close = end || '});';
       return `${head}${inner}${tail}${close}`;
     }
     case 'screen': {
-      const head = keepFrame
-        ? c.head
-        : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await screen(${quote(b.name)}, async () => {`;
-      const close = keepFrame ? c.close : `}${b.look ? `, { look: ${quote(b.look)} }` : ''});`;
+      const head =
+        top ||
+        `${start}${b.saveAs ? `const ${b.saveAs} = ` : ''}await screen(${quote(b.name)}, async () => {`;
+      const close = end || `}${b.look ? `, { look: ${quote(b.look)} }` : ''});`;
       return `${head}${inner}${tail}${close}`;
     }
     case 'repeat': {
@@ -1826,33 +1872,30 @@ function emitBlock(b: Block, depth: number): string {
           ? `${option}: ${b.table?.rows.length ? tableCode(b.table) : b.value}`
           : `${option}: ${b.value}${over === 'items' && b.context ? ', context: true' : ''}`;
       const slot = b.slot === 'times' && !opts.length ? b.value : `{ ${[first, ...opts].join(', ')} }`;
-      const head = keepFrame
-        ? c.head
-        : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await repeat(${slot}, async (${b.params ?? ''}) => {`;
-      const close = keepFrame ? c.close : '});';
+      const head =
+        top ||
+        `${start}${b.saveAs ? `const ${b.saveAs} = ` : ''}await repeat(${slot}, async (${b.params ?? ''}) => {`;
+      const close = end || '});';
       return `${head}${inner}${tail}${close}`;
     }
     case 'group': {
-      const head = keepFrame ? c.head : `${nl}await step(${quote(b.title)}, async () => {`;
+      const head = top || `${start}await step(${quote(b.title)}, async () => {`;
       const go = [b.box ? 'box: true' : '', b.skip ? 'skip: true' : ''].filter(Boolean);
-      const close = keepFrame ? c.close : `}${go.length ? `, { ${go.join(', ')} }` : ''});`;
+      const close = end || `}${go.length ? `, { ${go.join(', ')} }` : ''});`;
       return `${head}${inner}${tail}${close}`;
     }
     case 'test': {
-      const head = keepFrame
-        ? c.head
-        : `${nl}test${b.mod ? `.${b.mod}` : ''}(${quote(b.title)}, async (${b.fixtures}) => {`;
-      return `${head}${inner}${tail}${keepFrame ? c.close : '});'}`;
+      const head =
+        top || `${start}test${b.mod ? `.${b.mod}` : ''}(${quote(b.title)}, async (${b.fixtures}) => {`;
+      return `${head}${inner}${tail}${end || '});'}`;
     }
     case 'parked': {
-      const head = keepFrame ? c.head : `${nl}parked(async () => {`;
-      return `${head}${inner}${tail}${keepFrame ? c.close : '});'}`;
+      const head = top || `${start}parked(async () => {`;
+      return `${head}${inner}${tail}${end || '});'}`;
     }
     case 'describe': {
-      const head = keepFrame
-        ? c.head
-        : `${nl}test.describe${b.mod ? `.${b.mod}` : ''}(${quote(b.title)}, () => {`;
-      return `${head}${inner}${tail}${keepFrame ? c.close : '});'}`;
+      const head = top || `${start}test.describe${b.mod ? `.${b.mod}` : ''}(${quote(b.title)}, () => {`;
+      return `${head}${inner}${tail}${end || '});'}`;
     }
     case 'flow': {
       // Options as written, with the parts the block edits (inputs, box, sets, test) brought up to date.
@@ -1877,43 +1920,61 @@ function emitBlock(b: Block, depth: number): string {
         // Its steps stand under the line its function closes on, however its call is laid out; one with
         // none has them under the line it starts on.
         const under =
-          /\n( *)$/.exec(c.tail ?? '')?.[1] ?? /(?:^|\n)( *)[^\n]*$/.exec(c.head as string)?.[1] ?? '';
-        const steps = emitBody(c.body, Math.floor(under.length / 2) + 1);
+          /\n([ \t]*)$/.exec(c.tail ?? '')?.[1] ??
+          /(?:^|\n)([ \t]*)[^\n]*$/.exec(c.head as string)?.[1] ??
+          '';
+        const steps = emitBody(c.body, { ...at, depth: Math.floor(under.length / at.unit.length) + 1 });
         // Options that stand after its steps stay there until they change: then they go before them.
         const after = !had.opts && opts === b.opts;
-        const top = keepFrame ? c.head : `${over.lead}${withHead(had, b, after ? undefined : opts)}`;
+        const head = own ? c.head : `${over.lead}${withHead(had, b, after ? undefined : opts)}`;
         const close = had.opts || after || !b.opts ? c.close : c.close?.replace(/,\s*\{[\s\S]*\}/, '');
-        return `${top}${steps}${c.tail ?? `\n${under}`}${close}`;
+        return `${head}${steps}${c.tail ?? `\n${under}`}${close}`;
       }
       // What it takes stands before its steps.
-      return `${nl}${b.exported ? 'export ' : ''}const ${b.name} = flow(${quote(b.title)}, ${opts ? `${opts}, ` : ''}async (${b.params}) => {${inner}\n${ind}});`;
+      return `${start}${b.exported ? 'export ' : ''}const ${b.name} = flow(${quote(b.title)}, ${opts ? `${opts}, ` : ''}async (${b.params}) => {${inner}\n${ind}});`;
     }
     case 'loop': {
-      const head = keepFrame ? c.head : `${nl}${b.keyword} (${b.head_}) {`;
-      return `${head}${inner}${tail}${keepFrame ? c.close : '}'}`;
+      const head = top || `${start}${b.keyword} (${b.head_}) {`;
+      return `${head}${inner}${tail}${end || '}'}`;
     }
     case 'if': {
       // A try or verify asks its question with steps: the condition is written from them, as a call
       // of the form's helper.
       const ask = b.question ? ASK_FORMS.find((f) => f.form === b.form) : undefined;
       const cond = ask
-        ? `await ${ask.helper}(${quote(b.title ?? '')}, async () => {${emitBody(b.question!, depth + 1)}\n${ind}})`
+        ? `await ${ask.helper}(${quote(b.title ?? '')}, async () => {${emitBody(b.question!, deeper(at))}\n${ind}})`
         : b.cond;
-      const head = keepFrame ? c.head : `${nl}if (${cond}) {`;
-      if (!b.else) return `${head}${inner}${tail}${keepFrame ? c.close : '}'}`;
-      const elseInner = emitBody(b.else, depth + 1);
-      const elseTail = keepFrame && b.elseTail !== undefined ? b.elseTail : `\n${ind}`;
-      return `${head}${inner}${tail}${keepFrame && b.elseHead ? b.elseHead : '} else {'}${elseInner}${elseTail}${keepFrame ? c.close : '}'}`;
+      const head = top || `${start}if (${cond}) {`;
+      if (!b.else) return `${head}${inner}${tail}${end || '}'}`;
+      // `else if` stays so while that condition is all the else holds: it stands at this depth.
+      const [only, more] = b.else;
+      const braced = !b.elseHead || b.elseHead.endsWith('{');
+      if (!braced && only?.kind === 'if' && !more)
+        return `${head}${inner}${tail}${kept(b.elseHead!)}${emitBlock(only, at).trimStart()}`;
+      const elseHead = own && b.elseHead && braced ? kept(b.elseHead) : '} else {';
+      const elseTail = own && b.elseTail !== undefined ? kept(b.elseTail) : nl;
+      return `${head}${inner}${tail}${elseHead}${emitBody(b.else, deeper(at))}${elseTail}${end || '}'}`;
     }
   }
   return '';
 }
 
+/** One step in, as the file writes it: how far the first steps of its first block stand in; else two spaces. */
+function unitOf(blocks: Block[]): string {
+  for (const { raw, sig } of blocks)
+    for (const [from, to] of raw && sig ? Object.values(stepsAt(sig)) : []) {
+      const unit = to > from && indentOf(raw!.slice(from, to));
+      if (unit) return unit;
+    }
+  return '  ';
+}
+
 export function emitSpec(model: SpecModel): string {
-  const out = emitBody(model.blocks, 0) + model.trailer;
-  const text = out.startsWith('\n') && !model.blocks[0]?.raw ? out.slice(1) : out;
+  const out = emitBody(model.blocks, { depth: 0, unit: unitOf(model.blocks) }) + model.trailer;
+  // The file's first statement begins it, unless blank lines stood before it there.
+  const text = out.startsWith('\n') && !model.blocks[0]?.raw?.startsWith('\n') ? out.slice(1) : out;
   // An unchanged file is written back byte for byte; an edited one gains the imports it needs.
-  return bodyChanged(model.blocks) ? withImports(text) : text;
+  return model.blocks.every(asWritten) ? text : withImports(text);
 }
 
 /** Names the blocks write that come from the package: added to its import when missing. */

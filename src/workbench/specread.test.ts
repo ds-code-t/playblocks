@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 
 const cwd = new URL('../..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
@@ -32,6 +35,31 @@ test('spec.tree lists a file one level at a time, each step with the run log key
   );
   assert.equal(((await run('spec.tree', FILE, '--line', '27')).rows as { at: string }[])[0].at, '2/3');
   assert.ok(((await run('spec.tree', FILE, '--find', 'letter')).rows as unknown[]).length >= 1);
+});
+
+test('spec.tree gives a step under another step its own line, where the same words stand further on too', async (t) => {
+  const dir = tempDir(t, 'pb-tree-');
+  writeFileSync(
+    join(dir, 'n.spec.ts'),
+    `import { pb, test } from 'playblocks';
+
+test('t', async () => {
+  await pb('click the "Top" Button', async () => {
+    await pb('click the "A" Button');
+  });
+  await pb('click the "A" Button');
+});
+`,
+  );
+  const e = await main(['spec.tree', 'n.spec.ts', '--find', '"A"'], { out: () => {}, cwd: dir, env: {} });
+  const rows = (e.items as { rows: { at: string; line?: number }[] }[])[0].rows;
+  assert.deepEqual(
+    rows.map((r) => [r.at, r.line]),
+    [
+      ['1/0/0', 5],
+      ['1/1', 7],
+    ],
+  );
 });
 
 test('spec.scope gives what is in force at a block, each setting with its layer', async () => {

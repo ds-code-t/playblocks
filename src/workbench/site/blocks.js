@@ -1965,7 +1965,7 @@ window.pbBlocks = (() => {
         b.setFieldValue(m.done ?? '', 'DONE');
         b.setFieldValue(m.failed ?? '', 'FAILED');
         if (m.settings) extra.settings = m.settings;
-        if (m.screenshot) extra.screenshot = true;
+        if (m.screenshot) extra.screenshot = m.screenshot;
         if (m.table)
           extra.table = { rows: encodeRows(m.table.rows), ...(m.table.header ? { header: 'side' } : {}) };
         extra.ifItFails = m.ifItFails;
@@ -2307,7 +2307,7 @@ window.pbBlocks = (() => {
           kind: 'log',
           message: f('MESSAGE'),
           ...(f('TYPE') !== 'log' ? { type: f('TYPE') } : {}),
-          ...(d.screenshot ? { screenshot: true } : {}),
+          ...(d.screenshot ? { screenshot: d.screenshot } : {}),
           ...(d.settings ? { settings: d.settings } : {}),
           ...blockTable(d),
           ...(b.getInput('DONE_STEPS')

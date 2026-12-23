@@ -962,3 +962,230 @@ test('t', async () => {
     /await lock\(\{ key: '\{\{\$PAGE\.host\}\}', gap: 500, weight: 2 \}, async \(\) => \{/,
   );
 });
+
+/** Around three steps: every kind of place a block holds steps in, and where the block has them. */
+const HOLDERS: [place: string, open: string, close: string, of?: (b: any) => { list: Block[] }][] = [
+  ['a line', `await pb( "click the 'Top' Button", async () => {`, '} );'],
+  [
+    'a line with options',
+    `const x = await pb('click the "Top" Button', { timeout: 300 }, async () => {`,
+    '});',
+  ],
+  ['a run line', `await pb('run "tests/pay.spec.ts > Pays"', async () => {`, '});'],
+  ['a group', `await step( 'g', async () => {`, '}, { box: true } );'],
+  ['a log block', `await log('l', async () => {`, `}, { type: 'container', name: 'n' });`],
+  ['a check', `await ensure('l', async () => {`, '});'],
+  ['a lock', `await lock({ key: 'k', slots: 2 }, async () => {`, '});'],
+  ['a screen', `await screen('s', async () => {`, '});'],
+  ['a repeat', `await repeat({ while: 'ok', max: 5 }, async ({ pass }) => {`, '});'],
+  ['a loop', 'for (const x of [1, 2]) {', '}'],
+  ['an if', 'if (isTrue(a)) {', '}'],
+  ['an if with an else', 'if (isTrue(a)) {', `} else {\n    await pb('click the "H" Button');\n  }`],
+  [
+    'an if with an else if',
+    'if (isTrue(a)) {',
+    `} else if (isTrue(b)) {\n    await pb('click the "H" Button');\n  }`,
+  ],
+  [
+    'an else',
+    `if (isTrue(a)) {\n    await pb('click the "H" Button');\n  } else {`,
+    '}',
+    (b) => ({ list: b.else }),
+  ],
+  [
+    'an else if',
+    `if (isTrue(a)) {\n    await pb('click the "H" Button');\n  } else if (isTrue(b)) {`,
+    '}',
+    (b) => ({ list: b.else[0].body }),
+  ],
+  [
+    'a question',
+    `if (await attempt('q', async () => {`,
+    `})) {\n    await pb('click the "H" Button');\n  }`,
+    (b) => ({ list: b.question }),
+  ],
+  [
+    'steps for when it is done',
+    `await log('l', async () => {\n    await pb('click the "H" Button');\n  }, { done: async () => {`,
+    '} });',
+    (b) => ({ list: b.doneSteps }),
+  ],
+  [
+    'steps for when it fails',
+    `await log('l', async () => {\n    await pb('click the "H" Button');\n  }, { failed: async () => {`,
+    '} });',
+    (b) => ({ list: b.failedSteps }),
+  ],
+];
+
+test('a step taken out, put in or moved in any place is written so, and what nobody edited stays as it is', () => {
+  const one = `\n    await pb("click the 'A' Button");`;
+  const two = `\n\n    // about B\n    await pb('click the "B" Button');`;
+  const three = `\n    await pb('click the "C" Button');`;
+  const out = `\n  await pb('click the "Z" Button');`;
+  const inner = (s: string) => s.replace(/\n {2}(?=\S)/g, '\n    ');
+  const outer = (s: string) => s.replace(/\n {4}/g, '\n  ');
+  for (const [place, open, close, of] of HOLDERS) {
+    const src = (held: string, after = out) =>
+      `import { pb } from 'playblocks';\n\ntest('t', async () => {\n  ${open}${held}\n  ${close}${after}\n});\n`;
+    /** The file with an edit of the three steps there, and of what stands after the block. */
+    const edited = (edit: (list: Block[], after: Block[]) => void) => {
+      const m = parseSpec(src(one + two + three));
+      const t = m.blocks[1] as Extract<Block, { kind: 'test' }>;
+      const list = of ? of(t.body[0]).list : (t.body[0] as { body: Block[] }).body;
+      assert.equal(list.length, 3, place);
+      edit(list, t.body);
+      // Blocks come back from the Workbench as JSON. The imports a file lacks are not asked here.
+      return emitSpec(JSON.parse(JSON.stringify(m))).replace(
+        /^import .*/,
+        `import { pb } from 'playblocks';`,
+      );
+    };
+    const says: [string, Parameters<typeof edited>[0], string][] = [
+      ['untouched', () => {}, src(one + two + three)],
+      ['the first deleted', (l) => l.splice(0, 1), src(two + three)],
+      ['the second deleted', (l) => l.splice(1, 1), src(one + three)],
+      ['the last deleted', (l) => l.pop(), src(one + two)],
+      ['two deleted', (l) => l.splice(1, 2), src(one)],
+      ['two swapped', (l) => l.reverse(), src(three + two + one)],
+      ['one twice', (l) => l.push(l[0]), src(one + two + three + one)],
+      ['one dragged out', (l, t) => t.push(...l.splice(1, 1)), src(one + three, out + outer(two))],
+      [
+        'one dragged in',
+        (l, t) => l.splice(1, 0, ...t.splice(1, 1)),
+        src(one + inner(out) + two + three, ''),
+      ],
+    ];
+    // Options that hold steps are written anew where those change; so is the code around a question.
+    for (const [edit, act, want] of says) assert.equal(edited(act), want, `${place}: ${edit}`);
+  }
+});
+
+test('an edit leaves the steps beside it at the indent, the lines and the texts the file gives them', () => {
+  const src = (unit: string) =>
+    [
+      `import { pb, step, test, yaml } from 'playblocks';`,
+      '',
+      `test('t', async () => {`,
+      `${unit}// Over the first.`,
+      `${unit}await pb('click the "A" Button');`,
+      '',
+      `${unit}await step('g', async () => {`,
+      `${unit}${unit}await pb('click the "B" Button');`,
+      '',
+      `${unit}${unit}const d = yaml\``,
+      'a:',
+      '        b: 1',
+      '`;',
+      `${unit}});`,
+      '',
+      `${unit}if (isTrue(a)) {`,
+      `${unit}${unit}await pb('click the "C" Button');`,
+      `${unit}}`,
+      '});',
+      '',
+    ].join('\n');
+  for (const unit of ['  ', '    ', '\t']) {
+    const was = src(unit);
+    const m = parseSpec(was);
+    const t = m.blocks[1] as Extract<Block, { kind: 'test' }>;
+    // The comment above a step stays when the step says something else.
+    (t.body[0] as { sentence: string }).sentence = 'click the "X" Button';
+    let want = was.replace('"A"', '"X"');
+    assert.equal(emitSpec(m).replace(/^import .*/, ''), want.replace(/^import .*/, ''), JSON.stringify(unit));
+    // A step put into the group and a text taken out of it: each at its new indent, the text itself as it is.
+    const g = t.body[1] as Extract<Block, { kind: 'group' }>;
+    g.body.unshift((t.body[2] as Extract<Block, { kind: 'if' }>).body.pop()!);
+    t.body.push(g.body.pop()!);
+    want = want
+      .replace(`${unit}${unit}await pb('click the "C" Button');\n`, '')
+      .replace(`async () => {\n${unit}${unit}await`, (at) =>
+        at.replace('\n', `\n${unit}${unit}await pb('click the "C" Button');\n`),
+      )
+      .replace(/\n\n[ \t]+const d = [\s\S]*?`;/, '')
+      .replace(/\n\}\);\n$/, `\n\n${unit}const d = yaml\`\na:\n        b: 1\n\`;\n});\n`);
+    assert.equal(emitSpec(m).replace(/^import .*/, ''), want.replace(/^import .*/, ''), JSON.stringify(unit));
+  }
+});
+
+test('an else taken off is gone, and an else if stays one until its else holds more', () => {
+  const src = `test('t', async () => {
+  if (isTrue(a)) {
+    await pb('click the "A" Button');
+  } else if (isTrue(b)) {
+    await pb('click the "B" Button');
+  } else {
+    await pb('click the "C" Button');
+  }
+});
+`;
+  const edited = (edit: (b: Extract<Block, { kind: 'if' }>) => unknown) => {
+    const m = parseSpec(src);
+    edit((m.blocks[0] as Extract<Block, { kind: 'test' }>).body[0] as Extract<Block, { kind: 'if' }>);
+    const out = emitSpec(m).replace(/^import .*\n/, '');
+    assert.equal(emitSpec(parseSpec(out)), out);
+    return out;
+  };
+  const last = `  } else {\n    await pb('click the "C" Button');\n  }`;
+  assert.equal(
+    edited((b) => delete b.else),
+    `test('t', async () => {\n  if (isTrue(a)) {\n    await pb('click the "A" Button');\n  }\n});\n`,
+  );
+  assert.equal(
+    edited((b) => delete (b.else![0] as typeof b).else),
+    src.replace(last, '  }'),
+  );
+  assert.equal(
+    edited((b) => b.else!.push({ kind: 'step', sentence: 'click the "D" Button' })),
+    `test('t', async () => {
+  if (isTrue(a)) {
+    await pb('click the "A" Button');
+  } else {
+    if (isTrue(b)) {
+      await pb('click the "B" Button');
+    } else {
+      await pb('click the "C" Button');
+    }
+    await pb('click the "D" Button');
+  }
+});
+`,
+  );
+});
+
+test("a file with a flow's call in a question, or in a log block's steps for its end, is saved as it is", () => {
+  const src = `test('t', async () => {
+  // before
+  if (await attempt( 'q', async () => { // why
+    await pay( 'x' );
+  })) { // odd
+    await pb( 'click the "B" Button' );
+  }
+  await log( 'm', async () => { // odd
+    await pb('click the "A" Button');
+  }, { done: async () => { // why
+    await pay( 'x' );
+  }, type: 'container' } );
+});
+`;
+  assert.equal(emitSpec(parseSpec(src, { flows: ['pay'] })), src);
+});
+
+test('a step moved from beside another gets a line of its own where it cannot follow what stands before it', () => {
+  const m = parseSpec(`test('t', async () => {
+  await step('g', async () => { await pb('log "x"'); await pb('log "y"') })
+  await pb('log "z"')
+})
+`);
+  const t = m.blocks[0] as Extract<Block, { kind: 'test' }>;
+  t.body.push((t.body[0] as Extract<Block, { kind: 'group' }>).body.pop()!);
+  assert.equal(
+    emitSpec(m).replace(/^import .*\n/, ''),
+    `test('t', async () => {
+  await step('g', async () => { await pb('log "x"'); })
+  await pb('log "z"')
+  await pb('log "y"')
+})
+`,
+  );
+});
