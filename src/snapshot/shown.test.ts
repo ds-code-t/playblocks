@@ -12,6 +12,7 @@ import {
   type SnapshotFile,
   wordsRead,
 } from './index.ts';
+import { wordsIn } from './query.ts';
 
 const taken = (body: string, kind: 'browser' | 'desktop' = 'browser') =>
   new Snapshot({
@@ -60,7 +61,16 @@ test('a field is read as it shows, and dots are no words', () => {
   assert.equal(words(input('type="submit" value="Pay now"')).text, 'Pay now');
   assert.equal(words(`<textarea ${box(0)}>Two\nlines</textarea>`).text, 'Two lines');
   for (const type of ['password', 'checkbox', 'range'])
-    assert.equal(words(input(`type="${type}" data-pb-value="7"`)).text, '');
+    assert.equal(words(input(`type="${type}" data-pb-value="7" placeholder="Seven"`)).text, '');
+  // A password box says what it asks for until something is typed, and a Text is called by that.
+  const prompt = 'type="password" placeholder="Your password" data-pb-id="n1"';
+  const called = (value: string) => {
+    const shown = value ? '' : 'Your password';
+    const snap = taken(input(`${prompt} data-pb-value="${value}" data-pb-shown="${shown}"`));
+    return [pageWords(snap).text, wordsIn(snap, snap.node('n1')).includes('Your password')];
+  };
+  assert.deepEqual(called(''), ['Your password', true]);
+  assert.deepEqual(called('******'), ['', false]);
 });
 
 test("an app's control is read by its name, where a page's label for a screen reader is not", () => {

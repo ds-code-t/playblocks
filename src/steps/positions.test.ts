@@ -84,12 +84,9 @@ test('a dialog step answers now; a Dialog has no position', () => {
   assert.deepEqual(plan('click the "Delete" Button, then accept the Dialog')[1], {
     word: 'accept',
     dialog: 'accept',
-    now: true,
   });
-  assert.deepEqual(plan('answer "Ava" to the Dialog'), [
-    { word: 'answer', dialog: 'accept', value: 'Ava', now: true },
-  ]);
-  assert.deepEqual(plan('dismiss the Dialog'), [{ word: 'dismiss', dialog: 'dismiss', now: true }]);
+  assert.deepEqual(plan('answer "Ava" to the Dialog'), [{ word: 'answer', dialog: 'accept', value: 'Ava' }]);
+  assert.deepEqual(plan('dismiss the Dialog'), [{ word: 'dismiss', dialog: 'dismiss' }]);
   for (const line of [
     'accept the next Dialog',
     'dismiss the previous Dialog',

@@ -2664,18 +2664,21 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     // "click X and accept the Dialog" on a page: the page's handler is armed before the click, and
     // answers the dialog the moment it opens. In a desktop app the dialog is a window in the app's
     // tree, and the dialog phrase answers it there.
-    if (!next.dialog || a.dialog || runsInApp(a, ctx)) return false;
+    if (!next.dialog || a.dialog || runsInApp(a, ctx)) return undefined;
     await placeForActor(next.actor ? next : a, ctx);
     const { session } = there;
-    if (session) {
-      const answer = () => (next.value === undefined ? undefined : writtenText(next));
-      const asking = askingOn(next, ctx.gave, () => lexOn(next, there));
-      const text = await withWorkedOut(next, async () =>
-        asksValues(next) ? withValues(next, asking, async () => answer()) : answer(),
-      );
-      session.armed = { action: next.dialog, text };
-    }
-    return true;
+    if (!session) return undefined;
+    const written = () => (next.value === undefined ? undefined : writtenText(next));
+    const asking = askingOn(next, ctx.gave, () => lexOn(next, there));
+    const text = await withWorkedOut(next, async () =>
+      asksValues(next) ? withValues(next, asking, async () => written()) : written(),
+    );
+    const answer = { action: next.dialog, text };
+    session.armed = answer;
+    return {
+      given: () => waiting(next, ctx, () => answerGiven(session, answer, ctx)),
+      back: () => takeBack(session, answer),
+    };
   },
   async gesture(group, ctx, run) {
     const a = group[0];
@@ -3882,21 +3885,36 @@ async function browserStep(a: StepAction, ctx: RunCtx): Promise<unknown> {
   return v;
 }
 
+type Answer = NonNullable<Session['armed']>;
+
+/** Take back an answer no dialog has had; false where one has it. */
+function takeBack(s: Session, answer: Answer): boolean {
+  if (s.armed !== answer) return false;
+  s.armed = undefined;
+  return true;
+}
+
+/** Whether a dialog takes the answer in the step's time; the answer is taken back where none does. */
+async function answerGiven(s: Session, answer: Answer, ctx: RunCtx): Promise<boolean> {
+  const end = Date.now() + waitOf(ctx);
+  while (s.armed === answer && Date.now() < end) await sleep(100);
+  return !takeBack(s, answer);
+}
+
 /**
- * A dialog answered on its own (no phrase before it in the sentence to open it): the answer for a
- * dialog that opens within the step's wait. A dialog the step before opened was already answered
+ * A dialog answered on its own (no phrase before it in the sentence to open it, or one that opened none): the
+ * answer for a dialog that opens within the step's wait. A dialog the step before opened was already answered
  * the moment it opened (a test answers dialogs at once): say so.
  */
 async function dialogStep(a: StepAction, ctx: RunCtx): Promise<void> {
-  const timeout = timeOf(ctx);
   const s = ctx.session;
   if (!s) throw new PbError('E_STATE', "dialogs need PlayBlocks' test (or usePage)");
   const seen = s.dialogs ?? 0;
-  s.armed = { action: a.dialog!, text: a.value !== undefined ? writtenText(a) : undefined };
-  const end = Date.now() + (timeout ?? 5000);
-  while (s.armed && Date.now() < end) await sleep(100);
-  if (!s.armed) return;
-  s.armed = undefined;
+  if (!a.unopened) {
+    const answer = { action: a.dialog!, text: a.value !== undefined ? writtenText(a) : undefined };
+    s.armed = answer;
+    if (await answerGiven(s, answer, ctx)) return;
+  }
   throw new PbError('E_NOT_FOUND', `no dialog opened to ${a.dialog}`, {
     possibleCause:
       seen && s.lastDialogBy === 'default'

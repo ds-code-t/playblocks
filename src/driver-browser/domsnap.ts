@@ -27,6 +27,7 @@ import {
   type WordsStyle,
   WHOLE_ATTRIBUTE,
 } from '../driver/index.ts';
+import { COLOR_WRITTEN, parseColor, type Rgba } from '../lexicon/index.ts';
 import { keptShort } from '../registry/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
 import {
@@ -262,10 +263,9 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const escA = (s: string) => esc(s).replace(/"/g, '&quot;');
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
-type Rgb = { r: number; g: number; b: number; a: number };
-/** The colours met, as numbers: a page has a few and every element asks. */
-const COLOURS = new Map<string, Rgb | undefined>();
-function rgb(c: string | undefined): Rgb | undefined {
+/** The colours met, as numbers: a page has a few and every element asks. None for one that is not read. */
+const COLOURS = new Map<string, Rgba | undefined>();
+function rgb(c: string | undefined): Rgba | undefined {
   if (!c) return undefined;
   if (!COLOURS.has(c)) {
     if (COLOURS.size > 2000) COLOURS.clear();
@@ -273,14 +273,14 @@ function rgb(c: string | undefined): Rgb | undefined {
   }
   return COLOURS.get(c);
 }
-function readRgb(c: string): Rgb | undefined {
-  const m = c.match(/rgba?\(([^)]+)\)/);
-  if (!m) return undefined;
-  const p = m[1]
-    .split(/[ ,/]+/)
-    .filter(Boolean)
-    .map(Number);
-  return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+function readRgb(c: string): Rgba | undefined {
+  const read = parseColor(c);
+  return read && { r: Math.round(read.r), g: Math.round(read.g), b: Math.round(read.b), a: read.a };
+}
+/** The colours of a background's picture where it is a gradient; none for any other picture, whose colours nobody tells. */
+function gradientOf(image: string): string[] | undefined {
+  if (/url\(|image-set\(|element\(/.test(image)) return undefined;
+  return image.match(COLOR_WRITTEN) ?? undefined;
 }
 /**
  * How much of what is under it a background's picture hides: a gradient as much as its strongest
@@ -288,9 +288,7 @@ function readRgb(c: string): Rgb | undefined {
  */
 function pictureTint(image: string | undefined): number {
   if (!image || image === 'none') return 0;
-  if (/url\(|image-set\(|element\(/.test(image)) return 1;
-  const colours = image.match(/rgba?\([^)]*\)/g) ?? [];
-  return colours.length ? Math.max(...colours.map((c) => rgb(c)!.a)) : 1;
+  return Math.max(...(gradientOf(image)?.map(strengthOf) ?? [1]));
 }
 const BLEND: Record<string, (a: number, b: number) => number> = {
   multiply: (a, b) => (a * b) / 255,
@@ -311,6 +309,15 @@ const mix = (c: string, backdrop: string, f: (a: number, b: number) => number) =
   const a = c.split(',').map(Number);
   const b = backdrop.split(',').map(Number);
   return a.map((x, i) => Math.round(f(x, b[i]))).join(',');
+};
+const plain = ({ r, g, b }: Rgba): string => `${r},${g},${b}`;
+/** A colour laid over what is under it ("r,g,b"): as much of each as it is strong. */
+const laid = (c: Rgba, under: string): string =>
+  mix(plain(c), under, (over, below) => below + (over - below) * c.a);
+/** Of some colours the darkest and the lightest: between those two is how much any words stand out on them. */
+const extremes = (colours: string[]): string[] => {
+  const byLight = [...new Set(colours)].sort((a, b) => contrastOf('0,0,0', a) - contrastOf('0,0,0', b));
+  return byLight.length > 2 ? [byLight[0]!, byLight.at(-1)!] : byLight;
 };
 function filterOpacity(f: string): number {
   let o = 1;
@@ -416,6 +423,16 @@ interface Nd {
 /** What words stand on: a colour, a picture's own (`image`) where it is known; neither: a picture that tells none. */
 interface Ground {
   bg?: string;
+  image?: boolean;
+}
+
+/**
+ * One of the things words stand on, over the others: a colour, as strong as it is drawn there; those of a
+ * gradient, of which any may lie at a place, or none (`some`); none at all for a picture that tells none.
+ */
+interface Layer {
+  colours?: Rgba[];
+  some?: boolean;
   image?: boolean;
 }
 
@@ -1093,7 +1110,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const showsBeside = (el: Nd): boolean => {
     const st = el.style!;
     const ground = rgb(st['background-color']);
-    const same = ground && `${ground.r},${ground.g},${ground.b}` === effectiveBg(el.parent).bg;
+    const under = effectiveBg(el.parent).bg;
+    const same = ground && laid(ground, under) === under;
     const lined = (s: Nd['style']) =>
       (s?.['border-left-width'] ?? '0px') !== '0px' && strengthOf(s!['border-left-color']) > 0;
     if (lined(st) || hasGround(same ? { ...st, 'background-color': 'rgba(0, 0, 0, 0)' } : st)) return true;
@@ -1658,37 +1676,91 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   /** Whether what an element draws is a picture. A shape with no filling is only its line. */
   const isPicture = (n: Nd): boolean =>
     PICTURE.test(n.name) && !/^(none|transparent)$/.test(attr(n, 'fill') ?? '');
-  /** The colour a box gives what stands on it, its picture's own where that is known; none where it is see-through. */
-  const colourOf = (n: Nd): Ground | undefined => {
+  /** The colour of a box's picture, where that is known. */
+  const pictured = (n: Nd): Rgba | undefined => {
     const bi = n.style?.['background-image'];
     const avg = bi && bi !== 'none' ? opts.imageBg?.get(n.backend) : undefined;
-    if (avg) return { bg: avg, image: true };
+    return avg ? rgb(`rgb(${avg})`) : undefined;
+  };
+  /** The colour a box is filled with, see-through or not; none that no person sees. */
+  const filled = (n: Nd): Rgba | undefined => {
     const c = rgb(n.style?.['background-color']);
-    return c && c.a > 0.5 ? { bg: `${c.r},${c.g},${c.b}` } : undefined;
+    return c && c.a >= THRESHOLDS.opacity ? c : undefined;
   };
-  /** The colour behind an element: the nearest box round it that has one. */
-  const effectiveBg = (n: Nd | undefined): Ground & { bg: string } => {
-    for (let e = ofEl(n); e; e = ofEl(e.parent)) {
-      const { bg, image } = colourOf(e) ?? {};
-      if (bg) return { bg, image };
+  /** The element each document stands in, where it is a frame of another one read here. */
+  const frameOf = new Map<number, Nd>();
+  for (const list of docs) for (const n of list) if (n.contentDoc !== undefined) frameOf.set(n.contentDoc, n);
+  /**
+   * What is under everything in a document: the browser's own canvas, or in a frame what the frame stands on. The
+   * canvas is dark where the page's scheme is, and there the words of the root are white unless told otherwise.
+   */
+  const canvasOf = (di: number): Ground & { bg: string } => {
+    const frame = frameOf.get(di);
+    if (frame) return effectiveBg(frame);
+    const words = rgb(docs[di]?.find((n) => n.name === 'HTML')?.style?.['-webkit-text-fill-color']);
+    return { bg: words && plain(words) === '255,255,255' ? '18,18,18' : '255,255,255' };
+  };
+  const grounded = new Map<Nd | number, Ground & { bg: string }>();
+  /** The colour behind an element: what the boxes round it are filled with, each laid over the one round it. */
+  const effectiveBg = (n: Nd | undefined, di = n?.doc ?? 0): Ground & { bg: string } => {
+    const el = ofEl(n);
+    const known = grounded.get(el ?? di);
+    if (known) return known;
+    const [avg, own] = [el && pictured(el), el && filled(el)];
+    const under = avg || own?.a === 1 ? undefined : el ? effectiveBg(el.parent, di) : canvasOf(di);
+    const over = avg ?? own;
+    const ground = over ? { bg: laid(over, under?.bg ?? '0,0,0'), image: !!avg || under?.image } : under!;
+    grounded.set(el ?? di, ground);
+    return ground;
+  };
+  /**
+   * What a box, a picture or a piece a style draws gives the words over it to stand on, the first on top; a frame
+   * `asBox`, what it gives the page in it.
+   */
+  const layersOf = (n: Nd, asBox = false): Layer[] => {
+    const avg = pictured(n);
+    if (avg) return [{ colours: [avg], image: true }];
+    if (isPicture(n) && !asBox) return [{}];
+    const [picture, ground] = [n.style?.['background-image'], n.style?.['background-color']];
+    const layers: Layer[] = [];
+    if (pictureTint(picture) >= THRESHOLDS.opacity) {
+      const colours = gradientOf(picture!)?.map(rgb);
+      layers.push(colours?.every((c) => c) ? { colours: colours as Rgba[], some: true } : {});
     }
-    return { bg: '255,255,255' };
+    const own = filled(n);
+    if (own) layers.push({ colours: [own] });
+    // One written in a way that is not read is there all the same.
+    else if (ground && !rgb(ground) && strengthOf(ground) >= THRESHOLDS.opacity) layers.push({});
+    return layers;
   };
-  /** What a box, a picture or a piece a style draws gives the words over it to stand on; none where it is see-through. */
-  const groundOf = (n: Nd): Ground | undefined => {
-    const colour = colourOf(n);
-    const picture = isPicture(n) || pictureTint(n.style?.['background-image']) > 0.5;
-    return colour?.image || !picture ? colour : {};
+  /** What these, the first on top, come to for words of a colour; the last has nothing under it. */
+  const standing = (layers: Layer[], fg: string): Ground => {
+    const last = layers.findIndex((l) => !l.some && !(l.colours && l.colours[0]!.a < 1));
+    const seen = layers.slice(0, last + 1);
+    if (seen.some((l) => !l.colours)) return {};
+    const colours = seen.reduceRight<string[]>(
+      (under, { colours, some }) =>
+        extremes([...(some ? under : []), ...under.flatMap((u) => colours!.map((c) => laid(c, u)))]),
+      ['0,0,0'],
+    );
+    const best = colours.reduce((a, b) => (contrastOf(fg, b) > contrastOf(fg, a) ? b : a));
+    // On a gradient that shows them somewhere, which colour is under them is not told.
+    if (colours.length > 1 && contrastOf(fg, best) >= THRESHOLDS.ink) return {};
+    return { bg: best, image: seen.some((l) => l.image) };
   };
-  /** What gives a ground, by the rows of the page it crosses; what crosses many is in every row. */
+  /** What gives a ground, by the rows of the page it crosses; what crosses many is in every row. And what each gives. */
   const grounds: Map<number | 'all', Nd[]>[] = [];
+  const given = new Map<Nd, Layer[]>();
   const groundsAt = (di: number, y: number): Nd[] => {
     const row = (at: number) => Math.floor(at / 256);
     if (!grounds[di]) {
       const rows = (grounds[di] = new Map());
       const put = (k: number | 'all', n: Nd) => (rows.get(k) ?? rows.set(k, []).get(k)!).push(n);
       for (const n of docs[di]) {
-        if (n.type !== 1 || !n.box || n.style?.visibility !== 'visible' || !groundOf(n)) continue;
+        if (n.type !== 1 || !n.box || n.style?.visibility !== 'visible') continue;
+        const layers = layersOf(n);
+        if (!layers.length) continue;
+        given.set(n, layers);
         const [from, to] = [row(n.box.y), row(n.box.y + n.box.h)];
         if (to - from > 64) put('all', n);
         else for (let k = from; k <= to; k++) put(k, n);
@@ -1698,34 +1770,55 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   };
   /**
    * What an element's words stand on: what is drawn last under them, which may be no box round them (a
-   * button's own ::before, a box beside them, a photo). Of several places, the one that shows them best.
+   * button's own ::before, a box beside them, a photo), and what shows through that. Of several places,
+   * the one that shows them best.
    */
   const groundUnder = (el: Nd, fg: string): Ground => {
     const order = orderOf(el.doc);
+    const inFrame = el.contentDoc !== undefined && !!el.box;
     /** The window's own is under everything, wherever it ends. */
     const window = (n: Nd) => n.name === 'HTML' || n.name === 'BODY';
-    let last: Ground | undefined;
-    for (let e: Nd | undefined = el; e; e = ofEl(e.parent)) if (window(e)) last ??= groundOf(e);
+    const last: Layer[] = [];
+    for (let e: Nd | undefined = el; e; e = ofEl(e.parent)) if (window(e)) last.push(...layersOf(e));
+    const frame = frameOf.get(el.doc);
+    // Of a frame read by itself nobody knows here what it stands on.
+    const { bg, image }: Ground = frame ? groundUnder(frame, fg) : opts.prefix ? {} : canvasOf(el.doc);
+    last.push(bg ? { colours: [rgb(`rgb(${bg})`)!], image } : {});
+    /** How strong a thing is drawn beside the words: what fades the both of them counts for neither. */
+    const strength = (n: Nd): number => {
+      let much = 1;
+      for (let e: Nd | undefined = n; e && !order.holds(e, el); e = e.parent)
+        if (e.type === 1) much *= opacityOf(e.style);
+      return much;
+    };
     const at = (x: number, y: number): Ground => {
       const under = groundsAt(el.doc, y).filter((n) => {
         const parts = partsOf(n);
         if (window(n) || !(parts?.length ? parts : [n.box!]).some((b) => within(b, x, y))) return false;
-        // What fades with the element is as strong as its words are.
-        if (fadeOf(n) <= 0.5 && !order.holds(n.pseudo ? n.parent! : n, el)) return false;
         // The reader in the page knows no layers: what is placed behind says so.
         const behind = n.paint === undefined && Number(n.style?.['z-index']) < 0;
         return behind || order.compare(n, el, x, y) <= 0;
       });
-      if (!under.length) return last ?? { bg: '255,255,255' };
-      return groundOf(under.reduce((top, n) => (order.compare(n, top) > 0 ? n : top)))!;
+      under.sort((a, b) => order.compare(b, a));
+      const layers = under.flatMap((n) => {
+        const much = strength(n);
+        if (much < THRESHOLDS.opacity) return [];
+        // A picture's colour is taken from the window as it is drawn, faded and all.
+        return (n === el && inFrame ? layersOf(n, true) : given.get(n)!).map((l) =>
+          l.colours && !l.image ? { ...l, colours: l.colours.map((c) => ({ ...c, a: c.a * much })) } : l,
+        );
+      });
+      return standing([...layers, ...last], fg);
     };
-    // What a style draws holds its words itself.
-    const runs = el.pseudo
+    // What a style draws holds its words itself; the page in a frame is all over it.
+    const runs: Box[] = el.pseudo
       ? (el.runs ?? [])
-      : runsIn(el).flatMap(({ node, run }) => (node.parent === el ? [run] : []));
+      : inFrame
+        ? [el.box!]
+        : runsIn(el).flatMap(({ node, run }) => (node.parent === el ? [run] : []));
     const places = runs.slice(0, 5).map((run) => at(run.x + run.w / 2, run.y + run.h / 2));
-    const told = places.find((g) => !g.bg || !faint(fg, g.bg));
-    return told ?? places[0] ?? { bg: effectiveBg(el).bg };
+    if (!places.length) return { bg: effectiveBg(el).bg };
+    return places.reduce((a, b) => (!a.bg || (b.bg && contrastOf(fg, b.bg) <= contrastOf(fg, a.bg)) ? a : b));
   };
   const blendOf = (n: Nd): { f: (a: number, b: number) => number; backdrop: string } | undefined => {
     for (let e: Nd | undefined = n; e; e = ofEl(e.parent)) {
@@ -2031,7 +2124,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
    */
   const tintOf = (n: Nd): number => {
     const fade = fadeOf(n);
-    const colour = (rgb(n.style?.['background-color'])?.a ?? 0) * fade;
+    const colour = strengthOf(n.style?.['background-color'] ?? 'rgba(0, 0, 0, 0)') * fade;
     if (!takesPointer(n)) return colour >= 1 - THRESHOLDS.opacity ? colour : 0;
     return Math.max(colour, (isPicture(n) ? 1 : pictureTint(n.style?.['background-image'])) * fade);
   };

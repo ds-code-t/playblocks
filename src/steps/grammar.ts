@@ -484,11 +484,10 @@ export interface StepAction {
   level?: 'trace' | 'debug' | 'info' | 'warn' | 'error';
   /** dialog: accept or dismiss the dialog that is open or that the phrase before opens; value is the prompt text. */
   dialog?: 'accept' | 'dismiss';
-  /**
-   * Always set on a dialog step: the dialog open now, or the one the phrase
-   * before it opens (that phrase arms the answer), or one that opens within the step's wait.
-   */
-  now?: boolean;
+  /** Of a phrase that answers a Dialog, on a session: its answer was made ready before the phrase that opens it. */
+  readied?: true;
+  /** Of a phrase that answers a Dialog: the one before it opened none in the step's time. */
+  unopened?: true;
   /** run and call, `as "checkout"`: the key of what is run, which what is saved in it is read by. */
   as?: string;
   /** run "Checkout" passing "{{order}}": a whole map of named values. */

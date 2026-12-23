@@ -215,14 +215,62 @@ export interface LoopSide<C> {
   inPass(c: C): C;
   /** Run the steps nested under the line's colon, in the place the line has led to by its last phrase. */
   under?(c: C, last: StepAction | undefined, value: unknown): Promise<void>;
-  /** Before a phrase, set up what the next phrase answers (a Dialog); true when the next is done by it. */
-  ahead?(a: StepAction, next: StepAction, c: C): Promise<boolean>;
+  /** Before a phrase, make the answer ready that the next phrase gives to a Dialog it opens; undefined where none is. */
+  ahead?(a: StepAction, next: StepAction, c: C): Promise<Readied | undefined>;
   /** Phrases joined by `->`: one gesture, nothing between them. `run` does them, by the side of what is in one. */
   gesture?(group: StepAction[], c: C, run: (inside: LoopSide<C>, c: C) => Promise<unknown>): Promise<unknown>;
   /** After a phrase, before the next (a name kept, focus dropped, a pause). */
   after?(a: StepAction, next: StepAction | undefined, c: C): Promise<void>;
   /** Stop before the next phrase when a trigger said so (never mid-phrase). */
   stop?(): void;
+}
+
+/** An answer made ready for the Dialog a phrase opens, before it opens it. */
+interface Readied {
+  /**
+   * Once the phrase is done, whether a Dialog came in the step's time and has the answer: the phrase that gives
+   * it is done then. Left out where that phrase sees to it itself.
+   */
+  given?(): Promise<boolean>;
+  /** Take the answer back where no Dialog has it, so none that opens later is answered by it; false where one has. */
+  back(): boolean;
+}
+
+/** The phrase after a plan's last, for whose Dialog the last of them makes the answer ready, and how that went. */
+interface Follows {
+  phrase: StepAction;
+  /** Its Dialog came and was answered. */
+  done?: boolean;
+  /** None came in the time it has: it says so at once. */
+  none?: boolean;
+}
+
+const answering = (a: StepAction | undefined): Follows | undefined => (a?.dialog ? { phrase: a } : undefined);
+
+/** Run a phrase with the answer made ready that the one after it gives to its Dialog, and keep how that went. */
+async function withAnswer<C>(
+  a: StepAction,
+  after: Follows,
+  side: LoopSide<C>,
+  c: C,
+  run: () => Promise<unknown>,
+): Promise<unknown> {
+  // An answer is read before the phrase that opens the Dialog.
+  await side.given?.(after.phrase, c, false);
+  const readied = await side.ahead?.(a, after.phrase, c);
+  if (!readied) return run();
+  let result: unknown;
+  try {
+    result = await run();
+  } catch (e) {
+    // One that opened its Dialog and failed after that has it answered all the same.
+    if (!readied.back() && readied.given) after.done = true;
+    throw e;
+  }
+  if (!readied.given) return result;
+  after.done = await readied.given();
+  after.none = !after.done;
+  return result;
 }
 
 /** A phrase as what its names hold now has it: `set {{x}} to …` sets the thing `x` holds, else what is kept as `x`. */
@@ -269,13 +317,15 @@ function manyContext(a: StepAction): Description | Operand | undefined {
  * Run a plan's actions in order; the value is the last phrase's (or what `return` gave). With
  * `nested`, they reach the end of a line that holds steps nested under its colon: those run there,
  * as if they stood on the line. So they look in the place the line has led to, run once in each
- * pass of a loop, only where a condition holds, and a mode word covers them.
+ * pass of a loop, only where a condition holds, and a mode word covers them. `follows` is what comes
+ * after them, where they are a phrase or a gesture taken out of its line.
  */
 export async function runPlan<C>(
   actions: StepAction[],
   side: LoopSide<C>,
   c: C,
   nested = false,
+  follows?: Follows,
 ): Promise<unknown> {
   let result: unknown;
   /** The last action ran the nested steps itself, at its own end. */
@@ -284,12 +334,19 @@ export async function runPlan<C>(
   let inIf = false;
   let active = true;
   let taken = false;
+  /** A phrase whose Dialog the one before it did not open: it waits for none. */
+  let unopened: StepAction | undefined;
   /** The conditions are over: whether a branch was taken is kept for an `else` on a line after. */
   const over = () => {
     if (inIf) side.branched?.(taken, c);
   };
   for (let i = 0; i < actions.length; i++) {
-    let a = actions[i];
+    let a = actions[i] === unopened ? { ...actions[i], unopened: true as const } : actions[i];
+    /** The phrase after gave its answer, so it is done, or no Dialog came for it. */
+    const goOn = (after?: Follows) => {
+      if (after?.done) i++;
+      else if (after?.none) unopened = after.phrase;
+    };
     if (a.word === 'if' || a.word === 'else') {
       const elseIf = a.word === 'else' && !!(a.cond || a.works || a.truth || a.chain);
       const t0 = Date.now();
@@ -336,33 +393,28 @@ export async function runPlan<C>(
       const group = actions.slice(from, i + 1);
       side.stop?.();
       // A Dialog that the last of them opens is answered before anything goes on.
-      if (actions[i + 1]?.dialog) i++;
-      const all = actions.slice(from, i + 1);
-      result = await side.gesture(group, c, (inside, there) => runPlan(all, inside, there));
+      const after = answering(actions[i + 1]);
+      result = await side.gesture(group, c, (inside, there) => runPlan(group, inside, there, false, after));
+      goOn(after);
       await side.after?.(group.at(-1)!, actions[i + 1], c);
       continue;
     }
-    /** What the phrase after answers is made ready; true where that phrase is done by it. */
-    const readied = async () => {
-      // An answer to a dialog is read before the phrase that opens it.
-      if (next?.dialog) await side.given?.(next, c, false);
-      return !!next && !!(await side.ahead?.(a, next, c));
-    };
+    /** The phrase after, where it answers a Dialog: it is done with this one, or says that none came. */
+    const after = next ? answering(next) : follows;
     // A phrase with its own failure slot on a line of several (`verify`, `try`).
     if (a.ifItFails) {
-      const done = await readied();
-      const g = await side.guard(a.ifItFails, () => runPlan([{ ...a, ifItFails: undefined }], side, c));
+      const g = await side.guard(a.ifItFails, () =>
+        runPlan([{ ...a, ifItFails: undefined }], side, c, false, after),
+      );
       result = a.ifItFails === 'ignore' ? g.ok : g.value;
       if (a.ifItFails === 'ignore') side.gave(g.ok, c);
-      // One that failed opened nothing: the phrase after says so itself.
-      if (done && g.ok) i++;
+      goOn(after);
       continue;
     }
     // Joined by `or`: the first that works.
     if (a.orElse) {
-      const done = await readied();
       try {
-        result = await heard(side, () => runPlan([{ ...a, orElse: undefined }], side, c));
+        result = await heard(side, () => runPlan([{ ...a, orElse: undefined }], side, c, false, after));
       } catch (e) {
         if (!passable(e)) throw e;
         recordEvent({
@@ -370,9 +422,9 @@ export async function runPlan<C>(
           level: 'info',
           msg: `${a.word} did not work (${(e as Error).message.split('\n')[0]}); trying the next`,
         });
-        result = await runPlan([a.orElse], side, c);
+        result = await runPlan([a.orElse], side, c, false, after);
       }
-      if (done) i++;
+      goOn(after);
       continue;
     }
     // A loop until a claim holds reads the claim in each pass.
@@ -406,13 +458,12 @@ export async function runPlan<C>(
     // `click the Button 3 times`: only this phrase repeats, and what answers it answers the last.
     const times = a.repeatTimes === undefined ? 1 : timesOf(a.repeatTimes);
     const once = a.repeatTimes === undefined ? a : { ...a, repeatTimes: undefined };
-    let done = false;
     for (let k = 1; k <= times; k++) {
-      if (k === times) done = await readied();
-      result = await side.phrase(k > 1 ? { ...once, again: true } : once, at);
+      const run = () => side.phrase(k > 1 ? { ...once, again: true } : once, at);
+      result = after && k === times ? await withAnswer(a, after, side, c, run) : await run();
     }
     if (at !== c) side.leave(c, at);
-    if (done) i++;
+    goOn(after);
     await side.after?.(a, actions[i + 1], c);
   }
   over();

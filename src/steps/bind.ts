@@ -2202,7 +2202,7 @@ for (const k of ['accept', 'dismiss'] as const)
       // An answer to a prompt is its own step: `with "Ava"` here would only describe the Dialog.
       if (isNode(v.a) && many((v.a as N).filters).length)
         throw cannot(v.node, v.ctx.line, 'a Dialog is answered with `answer "Ava" to the Dialog`');
-      return { dialog: k, now: true };
+      return { dialog: k };
     }
     // On any other thing, accepting is a click and dismissing closes that thing (never the tab).
     return k === 'accept' ? { ...el(v.a, v.ctx) } : { kind: 'element', ...el(v.a, v.ctx) };
@@ -2623,7 +2623,7 @@ defineBinder('answer', (v) => {
         'a Dialog is answered as it opens, before the phrase that opens it has given anything',
         'this may be because the answer was read before that phrase: a name says which (get the "Name" Text as "n", then click the "Rename" Button, then answer {{n}} to the Dialog)',
       );
-    return { dialog: 'accept', value: valueSlot(v.a, v), now: true };
+    return { dialog: 'accept', value: valueSlot(v.a, v) };
   }
   if (isNode(b) && idOf(b) === 'noun.member' && b.member === 'status')
     return { net: 'answer', value: valueSlot(v.a, v), status: Number(textOf(b.name as string)) };

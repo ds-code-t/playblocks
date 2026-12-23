@@ -772,14 +772,21 @@ function onDriver(
     async ahead(a, next) {
       // "click X, then accept the Dialog": the answer is set before the click, so the dialog the
       // click opens is answered the moment it opens (as a test run does).
-      if (next.dialog && !a.dialog && h.kind !== 'desktop') {
-        h.armed = { action: next.dialog, text: next.value !== undefined ? T(next.value) : undefined };
-        (next as { preArmed?: boolean }).preArmed = true;
-      }
-      return false;
+      if (!next.dialog || a.dialog || h.kind === 'desktop') return undefined;
+      const answer = { action: next.dialog, text: next.value !== undefined ? T(next.value) : undefined };
+      h.armed = answer;
+      next.readied = true;
+      return {
+        // Whether it was given the phrase after sees to: it is one of its own in what the session tells.
+        back() {
+          if (h.armed !== answer) return false;
+          h.armed = undefined;
+          next.readied = undefined;
+          return true;
+        },
+      };
     },
     async after(a, _next, c) {
-      if (h.armed && !a.dialog) await answerDialog();
       if (a.nameAs) await name(a, c);
     },
   };
@@ -971,8 +978,8 @@ function onDriver(
             h.answeredEarly = false;
             break;
           }
-          if (!(a as { preArmed?: boolean }).preArmed)
-            h.armed = { action: a.dialog!, text: a.value !== undefined ? T(a.value) : undefined };
+          if (a.readied) a.readied = undefined;
+          else h.armed = { action: a.dialog!, text: a.value !== undefined ? T(a.value) : undefined };
           const end = Date.now() + timeout;
           while (h.armed && Date.now() < end) await sleep(100);
           if (h.armed) {
@@ -984,20 +991,12 @@ function onDriver(
           }
           break;
         }
-        h.armed = { action: a.dialog!, text: a.value !== undefined ? T(a.value) : undefined };
-        // A dialog already open is answered now; otherwise the step waits for one and fails when
-        // none shows.
-        if (await dialogOpen()) await answerDialog();
-        else if (a.now) {
-          await answerDialog();
-          if (h.armed) {
-            h.armed = undefined;
-            throw new PbError('E_NOT_FOUND', `no dialog is open to ${a.dialog}`, {
-              possibleCause:
-                'this may be because nothing opened one: the step that opens it goes before the answer, in the same sentence',
-            });
-          }
-        }
+        // One already open is answered now; otherwise the step waits for one, and fails when none shows.
+        if (!(await answerDialog(a.dialog!, a.value !== undefined ? T(a.value) : undefined)))
+          throw new PbError('E_NOT_FOUND', `no dialog is open to ${a.dialog}`, {
+            possibleCause:
+              'this may be because nothing opened one: the step that opens it goes before the answer, in the same sentence',
+          });
         break;
       case 'wait for': {
         if (waitsForValue(a)) return waitForValue(a, timeout);
@@ -1038,29 +1037,19 @@ function onDriver(
   }
 
   /**
-   * A desktop dialog is a window inside the app's tree: once the phrase after "accept the next
-   * Dialog" is done, wait briefly for one, type the answer if asked, and press Enter (accept) or
-   * Escape (dismiss). No dialog in that time leaves the answer armed for the next phrase.
+   * A desktop dialog is a window inside the app's tree: wait briefly for one, type the answer if asked, and
+   * press Enter (accept) or Escape (dismiss); false where none came.
    */
-  async function dialogOpen(): Promise<boolean> {
-    return h.kind === 'desktop' && query(await h.snap(), 'Dialog', { mode }).length > 0;
-  }
-
-  async function answerDialog(): Promise<void> {
-    if (h.kind !== 'desktop') return;
-    const arm = h.armed!;
+  async function answerDialog(action: 'accept' | 'dismiss', typed: string | undefined): Promise<boolean> {
     // As long as the setting says, and no longer than the step's own time where it gives one.
     const end = Date.now() + Math.min(opts.dialogWait ?? 3000, opts.timeout ?? Number.POSITIVE_INFINITY);
     for (;;) {
-      const hit = query(await h.snap(), 'Dialog', { mode }).at(-1);
-      if (hit) {
-        h.armed = undefined;
-        const typed = arm.text;
+      if (query(await h.snap(), 'Dialog', { mode }).length) {
         if (typed !== undefined) await surface.input(undefined, { text: typed, how: 'type' });
-        await key(arm.action === 'accept' ? 'Enter' : 'Escape');
-        return;
+        await key(action === 'accept' ? 'Enter' : 'Escape');
+        return true;
       }
-      if (Date.now() > end) return;
+      if (Date.now() > end) return false;
       await sleep(200);
     }
   }

@@ -1,4 +1,4 @@
-// Colours as values: read from any CSS form (hex, rgb(), hsl(), a CSS name), compared by how
+// Colours as values: read from any CSS form (hex, rgb(), hsl(), oklch() and the like, a CSS name), compared by how
 // different they look (CIEDE2000 on the CIE Lab of sRGB, with transparency on top), and written
 // back as hex, rgb(), hsl() or the nearest CSS colour name. Plain functions and data (principle 21).
 
@@ -85,6 +85,103 @@ function hslRgb(h: number, s: number, l: number): [number, number, number] {
   return [f(0) * 255, f(8) * 255, f(4) * 255];
 }
 
+/** The three numbers of a colour, in whichever space. */
+type Three = [number, number, number];
+const times = (m: Three[], [x, y, z]: Three): Three => m.map(([p, q, r]) => p * x + q * y + r * z) as Three;
+/** Light as sRGB writes it, and back. What sRGB has no colour for is less than none of a part, or more than all. */
+const bright = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+const lightOf = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const fromXyz = (c: Three): Three =>
+  times(
+    [
+      [3.2409699, -1.5373832, -0.4986108],
+      [-0.9692436, 1.8759675, 0.0415551],
+      [0.0556301, -0.203977, 1.0569715],
+    ],
+    c,
+  );
+const fromXyz50 = (c: Three): Three =>
+  fromXyz(
+    times(
+      [
+        [0.9554735, -0.0230985, 0.0632593],
+        [-0.0283697, 1.0099955, 0.0210414],
+        [0.012314, -0.0205077, 1.3303659],
+      ],
+      c,
+    ),
+  );
+const fromOklab = ([l, a, b]: Three): Three =>
+  times(
+    [
+      [4.0767417, -3.3077116, 0.2309699],
+      [-1.268438, 2.6097574, -0.3413194],
+      [-0.0041961, -0.7034186, 1.7076147],
+    ],
+    times(
+      [
+        [1, 0.3963378, 0.2158038],
+        [1, -0.1055613, -0.0638542],
+        [1, -0.0894842, -1.2914855],
+      ],
+      [l, a, b],
+    ).map((v) => v ** 3) as Three,
+  );
+const fromLab = ([l, a, b]: Three): Three => {
+  const y = (l + 16) / 116;
+  const back = (f: number) => (f ** 3 > 216 / 24389 ? f ** 3 : (116 * f - 16) / (24389 / 27));
+  return fromXyz50([0.9642956 * back(y + a / 500), back(y), 0.8251046 * back(y - b / 200)]);
+};
+/** A colour told by how much of it there is and which way it leans, as the two axes it lies on. */
+const leaning = ([l, c, h]: Three): Three => [
+  l,
+  c * Math.cos((h * Math.PI) / 180),
+  c * Math.sin((h * Math.PI) / 180),
+];
+/**
+ * The colour spaces a browser writes a colour in beside `rgb()`: what a hundred percent is of each of its three
+ * numbers, and what makes them the light of sRGB. One that is not here is read as no colour.
+ */
+const SPACES: Record<string, { whole: Three; light: (c: Three) => Three }> = {
+  oklab: { whole: [1, 0.4, 0.4], light: fromOklab },
+  oklch: { whole: [1, 0.4, 360], light: (c) => fromOklab(leaning(c)) },
+  lab: { whole: [100, 125, 125], light: fromLab },
+  lch: { whole: [100, 150, 360], light: (c) => fromLab(leaning(c)) },
+  srgb: { whole: [1, 1, 1], light: (c) => c.map(lightOf) as Three },
+  'srgb-linear': { whole: [1, 1, 1], light: (c) => c },
+  'display-p3': {
+    whole: [1, 1, 1],
+    light: (c) =>
+      times(
+        [
+          [1.2249402, -0.2249402, 0],
+          [-0.042057, 1.042057, 0],
+          [-0.0196376, -0.078636, 1.0982736],
+        ],
+        c.map(lightOf) as Three,
+      ),
+  },
+  'xyz-d65': { whole: [1, 1, 1], light: fromXyz },
+  'xyz-d50': { whole: [1, 1, 1], light: fromXyz50 },
+};
+
+/** A colour of one of those: `oklch(0.55 0.24 263 / 0.5)`, `color(srgb 0 0 0 / 0.4)`; `none` is nothing of a part. */
+function spaceRgb(space: string, a: string[]): Rgba | undefined {
+  const of = SPACES[space === 'xyz' ? 'xyz-d65' : space];
+  const op = alpha(a[3] === 'none' ? '0' : a[3]);
+  if (!of || a.length < 3 || a.length > 4 || op === undefined) return undefined;
+  const parts = a.slice(0, 3).map((t, k) => {
+    const m = /^([+-]?\d*\.?\d+(?:e[+-]?\d+)?)(%|deg)?$/.exec(t === 'none' ? '0' : t);
+    return m ? (m[2] === '%' ? (Number(m[1]) * of.whole[k]) / 100 : Number(m[1])) : Number.NaN;
+  }) as Three;
+  if (parts.some(Number.isNaN)) return undefined;
+  const [r, g, b] = of.light(parts).map((v) => clamp(bright(v) * 255, 0, 255));
+  return { r, g, b, a: op };
+}
+
+/** A colour as a browser writes one that is no name and no hex: its function, with nothing nested in it. */
+export const COLOR_WRITTEN = /(?:rgba?|hsla?|oklch|oklab|lch|lab|color)\([^()]*\)/gi;
+
 /** A colour from any CSS form, or undefined when the text is not one colour. */
 export function parseColor(text: unknown): Rgba | undefined {
   if (typeof text !== 'string') return undefined;
@@ -92,10 +189,12 @@ export function parseColor(text: unknown): Rgba | undefined {
   if (t.startsWith('#')) return hexRgba(t);
   const named = COLOR_NAMES.get(t);
   if (named) return { ...named };
-  const m = /^(rgb|hsl)a?\((.*)\)$/.exec(t);
+  const m = /^(rgb|hsl|oklch|oklab|lch|lab|color)a?\((.*)\)$/.exec(t);
   if (!m) return undefined;
   const a = args(m[2]);
+  if (m[1] === 'color') return a && spaceRgb(a[0], a.slice(1));
   if (!a || a.length < 3 || a.length > 4) return undefined;
+  if (m[1] !== 'rgb' && m[1] !== 'hsl') return spaceRgb(m[1], a);
   const op = alpha(a[3]);
   if (op === undefined) return undefined;
   if (m[1] === 'rgb') {
@@ -169,11 +268,7 @@ export function colorName(c: Rgba): string {
 
 /** CIE Lab (white `D65`) of an sRGB colour. */
 function lab(c: Rgba): [number, number, number] {
-  const lin = (v: number) => {
-    const x = v / 255;
-    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-  };
-  const [r, g, b] = [lin(c.r), lin(c.g), lin(c.b)];
+  const [r, g, b] = [lightOf(c.r / 255), lightOf(c.g / 255), lightOf(c.b / 255)];
   const X = (0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047;
   const Y = 0.2126729 * r + 0.7151522 * g + 0.072175 * b;
   const Z = (0.0193339 * r + 0.119192 * g + 0.9503041 * b) / 1.08883;

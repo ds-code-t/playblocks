@@ -4,6 +4,7 @@
 // binder (src/steps/bind.ts) makes the tree. The evaluator takes a small adapter (principle 21), so it
 // is tested with plain trees.
 export { formByRule, pluralOf, type RuleForm } from './forms.ts';
+export { COLOR_WRITTEN, parseColor, type Rgba } from './colors.ts';
 export type {
   Check,
   Claim,

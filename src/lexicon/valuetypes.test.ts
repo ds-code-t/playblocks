@@ -10,6 +10,7 @@ import {
   isOf,
   membersOf,
   type Operand,
+  parseColor,
   plainOf,
   readValue,
   resetValueTypes,
@@ -344,6 +345,30 @@ test('units are variants of their value type: sizes, lengths, money, percentages
   assert.equal(String(convert('2', 'megabytes')), '2 MB', 'written as its type writes a size');
   assert.equal(String(convert(3, 'inch')), '288px', 'written as its type writes a length');
   assert.deepEqual(valuesIn('took 2 MB and 3 hours', 'size'), ['2 MB']);
+});
+
+test('a colour a browser writes is read as the one it draws', () => {
+  // Each as Chrome writes it, with the red, green and blue of its picture.
+  const drawn: Record<string, string> = {
+    'rgba(200, 30, 30, 0.4)': '200,30,30 0.4',
+    'oklch(0.546 0.245 262.881)': '21,93,252 1',
+    'oklch(0.627966 0.257704 29.2346 / 0.5)': '255,0,0 0.5',
+    'oklch(0.5 none none)': '99,99,99 1',
+    'oklab(0.522375 0.0704744 -0.13657)': '117,81,182 1',
+    'lab(50 20 30)': '161,105,69 1',
+    'lch(50 30 200)': '29,132,135 1',
+    'color(srgb 0 0 0 / 0.4)': '0,0,0 0.4',
+    'color(srgb-linear 0.5 0.5 0.5)': '188,188,188 1',
+    'color(display-p3 1 0 0)': '255,0,0 1',
+    'color(xyz-d65 0.5 0.5 0.5)': '204,183,180 1',
+    'color(xyz-d50 0.5 0.5 0.5)': '190,185,207 1',
+  };
+  for (const [written, as] of Object.entries(drawn)) {
+    const c = parseColor(written);
+    assert.equal(c && `${[c.r, c.g, c.b].map(Math.round)} ${c.a}`, as, written);
+  }
+  for (const none of ['color(rec2020 0.5 0.5 0.5)', 'oklch(0.5 0.1)', 'color(srgb a b c)', 'oklch'])
+    assert.equal(parseColor(none), undefined, none);
 });
 
 test('colours: RGB with transparency, compared by how different they look, written any way', async () => {

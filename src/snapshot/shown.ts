@@ -19,8 +19,8 @@ export interface PageWords {
   beyond?: string;
 }
 
-/** Fields whose value is no words: ticked, dragged, or shown as dots. */
-const NO_WORDS = /^(checkbox|radio|range|color|file|image|hidden|password)$/;
+/** Fields whose value is no words: ticked, dragged or picked. */
+const NO_WORDS = /^(checkbox|radio|range|color|file|image|hidden)$/;
 
 /** What a field or a button that is an input shows; undefined for what is no such control. */
 export function fieldWords(n: SNode): string | undefined {
@@ -28,7 +28,9 @@ export function fieldWords(n: SNode): string | undefined {
   const type = n.tag === 'input' ? (n.el.getAttribute('type') ?? 'text').toLowerCase() : '';
   if (NO_WORDS.test(type)) return '';
   if (/^(submit|button|reset)$/.test(type)) return n.name;
-  return n.value || n.el.getAttribute('data-pb-words') || n.el.getAttribute('placeholder') || '';
+  // What is typed into a password box is dots.
+  if (n.value) return type === 'password' ? '' : n.value;
+  return n.el.getAttribute('data-pb-words') || n.el.getAttribute('placeholder') || '';
 }
 
 /**
