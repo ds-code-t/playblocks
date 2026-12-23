@@ -329,13 +329,18 @@ export function savedOver(name: string): void {
 }
 
 /** Give a name to a thing that is not there yet, in its written words: a line that uses the name looks for it anew. */
-export function notThereYet(name: string, words: string, a: StepAction, start: DriverState): void {
-  const what = a.lex?.query ? { of: a.lex.query, k: 0 } : a.target;
+export function notThereYet(name: string, words: string, what: Member | Target, start: DriverState): void {
   const key = new NamedBy(undefined, keepPlace(start, what));
   nameKept(
     name,
     new NamedElement({ type: typeNamed(words), description: words, key, value: undefined, parts: {} }),
   );
+}
+
+/** Whether what a name holds was not there as it was named (`notThereYet`). */
+export function isAwaited(held: unknown): boolean {
+  const key = held instanceof NamedElement ? thingKept(held).key : undefined;
+  return key instanceof NamedBy && key.held === undefined;
 }
 
 /** Give a kept element its name, for the step that found it and the steps inside. */

@@ -81,6 +81,8 @@ test('an amount with no unit is a number: of what is counted and of money, of no
   const sum = (v: unknown, by: unknown, sign: 1 | -1 = 1) => textOf(plus(v, by, sign));
   assert.equal(sum(5, 3, -1), '2');
   assert.equal(sum(convert('$40', 'money'), 2.5), '$42.50');
+  // No noise of arithmetic is left in it.
+  assert.equal(compare('is', plus(convert('$0.1', 'money'), 0.2, 1), convert('$0.3', 'money')), true);
   for (const [v, kind] of [
     ['3 days', 'duration'],
     ['2 MB', 'size'],
@@ -113,6 +115,40 @@ test('a date with an offset keeps it, and its parts are as it is written', () =>
     [2026, 12, 31],
   );
   assert.equal(compare('is', next, '2027-01-02T07:30:00Z'), true);
-  // A day no calendar has is refused.
+  // Months are counted on the day it is written on, not on that of UTC.
+  const eve = convert('2026-01-30T23:30:00-08:00', 'date');
+  assert.equal(textOf(plus(eve, '1 month', 1)), '2026-02-28T23:30:00-08:00');
+  // A day no calendar has is refused, and so is one of a year past four digits.
   assert.throws(() => plus(convert('2026-12-10', 'date'), '100000000 days', 1), /year/);
+  assert.throws(() => plus(convert('9999-12-31', 'date'), '1 day', 1), /year/);
+});
+
+test('what comes of a date is written as the date is: its time, midnight too, and no offset it does not say', () => {
+  const sum = (v: string, by: string, sign: 1 | -1 = 1) => textOf(plus(convert(v, 'date'), by, sign));
+  assert.equal(sum('2026-12-23T08:24', '1 day'), '2026-12-24T08:24:00');
+  assert.equal(sum('2026-12-23 08:24:10', '1 hour'), '2026-12-23T09:24:10');
+  assert.equal(sum('2026-12-23', '3 hours'), '2026-12-23T03:00:00');
+  assert.equal(sum('2026-12-23', '1 day'), '2026-12-24');
+  assert.equal(sum('2026-12-23T20:00Z', '4 hours'), '2026-12-24T00:00:00Z');
+  assert.equal(sum('2026-12-23T20:00', '4 hours'), '2026-12-24T00:00:00');
+  assert.equal(sum('2026-12-24T04:00:00+00:00', '4 hours', -1), '2026-12-24T00:00:00Z');
+  assert.equal(sum('2026-12-23T20:00:00-08:00', '4 hours'), '2026-12-24T00:00:00-08:00');
+  for (const by of ['1 day', '4 hours', '2 months'])
+    for (const v of ['2026-12-23', '2026-12-23T20:00', '2026-12-23T20:00Z', '2026-12-23T20:00:00+05:30']) {
+      const there = plus(convert(v, 'date'), by, 1);
+      assert.equal(compare('is', convert(textOf(there), 'date'), there), true, `${v} plus ${by} reads back`);
+      assert.equal(compare('is', plus(there, by, -1), convert(v, 'date')), true, `${v} plus and minus ${by}`);
+    }
+});
+
+test('a length that is made of others is the same once it is written and read back', () => {
+  for (const [v, by] of [
+    ['2.5 cm', '3 px'],
+    ['1 mm', '1 pt'],
+    ['7 inches', '3 mm'],
+  ] as const) {
+    const sum = plus(convert(v, 'length'), by, 1);
+    assert.equal(compare('is', convert(textOf(sum), 'length'), sum), true, `${v} plus ${by}: ${textOf(sum)}`);
+  }
+  assert.equal(compare('is', convert('96.0010px', 'length'), convert('96px', 'length')), false);
 });

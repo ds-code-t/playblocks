@@ -47,6 +47,75 @@ test('anything', async () => {
   assert.ok(true);
 });
 
+const ROWS =
+  '<button onclick="o.textContent += 1">Load</button><button onclick="o.textContent = prompt(\'Who?\')">Ask</button><label>Name <input></label><p id="o"></p>' +
+  '<table><tr><th>Who</th><th></th></tr><tr><td>Ada</td><td><button onclick="o.textContent += \'a\'">Pick</button></td></tr><tr><td>Bo</td><td><button onclick="o.textContent += \'b\'">Pick</button></td></tr></table>';
+
+test('the steps nested in a given line run with its name, and so do a whenever line and its block', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    't.spec.ts': `import { expect, pb, resolve, test } from 'playblocks';
+test.beforeEach(({ page }) => page.setContent(${JSON.stringify(ROWS)}));
+const all = (name) => (resolve('{{$all(' + name + ')}}') ?? []).map(String);
+test('nested in it', async ({ page }) => {
+  await pb('get the 1st Cell text in the 3rd Row');
+  await pb('given "who" is "Ada"');
+  await pb('given "r" is the 3rd Row', async () => {
+    // What was given before the line is still \`it\` in it, and a name given above it is there too.
+    await pb('enter it into the "Name" Textbox');
+    await expect(page.locator('input')).toHaveValue('Bo');
+    await pb('enter {{who}} into the "Name" Textbox');
+    await pb('click the "Pick" Button in {{r}}');
+    await pb('click the "Pick" Button in {{r}}');
+  });
+  await expect(page.locator('input')).toHaveValue('BoAda');
+  await expect(page.locator('#o')).toHaveText('bb');
+  await expect(pb('click the "Pick" Button in {{r}}', { timeout: 300 })).rejects.toThrow();
+  const fails = pb('given "r" is the 3rd Row', async () => {
+    await pb('ensure the "Nobody" Button is visible', { timeout: 300 });
+  });
+  await expect(fails).rejects.toThrow('Nobody');
+});
+test('over a whenever block', async ({ page }) => {
+  await pb('given "c" is "Bo"');
+  await pb('given "r" is the 3rd Row');
+  await pb('whenever a phrase ends, save {{c}} as "flat"');
+  await pb('whenever a step ends, click the "Pick" Button in {{r}}', async () => {
+    await pb('enter {{c}} into the "Name" Textbox');
+    await pb('click the "Load" Button');
+  });
+  await expect(page.locator('input')).toHaveValue('Bo');
+  await expect(page.locator('#o')).toHaveText('b1b');
+  expect(new Set(all('flat'))).toEqual(new Set(['Bo']));
+  await pb('given "c" is "Al"');
+  await pb('whenever the page is blocked, answer {{c}} to the Dialog', async () => {
+    await pb('click the "Ask" Button');
+  });
+  await expect(page.locator('#o')).toHaveText('Al');
+});
+test('over a whenever line on its own', async ({ page }) => {
+  await pb('given "c" is "Bo"');
+  await pb('whenever a step ends, save {{c}} as "s"');
+  await pb('whenever a step takes over 1 second, save {{c}} as "late"');
+  // The step after takes the names as it does, and one of its own is none of the line's.
+  await pb('given "d" is {{c}}');
+  await pb('enter {{d}} into the "Name" Textbox');
+  await expect(page.locator('input')).toHaveValue('Bo');
+  await pb('given "c" is "Al"');
+  await pb('enter {{c}} into the "Name" Textbox');
+  await expect(page.locator('input')).toHaveValue('BoAl');
+  expect(all('s')).toEqual(['Bo', 'Bo']);
+  await pb('wait for the "Nope" Button or 3 seconds, then click the "Load" Button');
+  expect(all('late')).toEqual(['Bo']);
+  await expect(page.locator('#o')).toHaveText('');
+});
+`,
+  });
+  const s = await runTests(dir, {});
+  assert.deepEqual([s.passed, s.failed], [3, 0], JSON.stringify(s.failures, null, 1));
+});
+
 /** The recorded window of an app (a tree of UI Automation), so an app is there on every machine. */
 const ORDERS = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
 

@@ -123,20 +123,39 @@ export function readName(k: number): string {
   return name;
 }
 
-/** Every text a phrase holds that has a template in it: its values, inputs, nested descriptions. */
-export function phraseStrings(x: unknown, out: string[] = [], depth = 0): string[] {
-  if (depth > 8) return out;
-  if (typeof x === 'string') {
-    if (hasReference(x)) out.push(x);
-  } else if (Array.isArray(x)) for (const v of x) phraseStrings(v, out, depth + 1);
-  else if (x && typeof x === 'object') {
+/** Whether an object is only its fields: what a phrase and a file of data are made of, and no thing kept. */
+const isPlain = (x: object): boolean => {
+  const proto = Object.getPrototypeOf(x) as unknown;
+  return proto === Object.prototype || proto === null;
+};
+
+/**
+ * Every text a phrase holds that has a template in it: its values, inputs, nested descriptions, however deep
+ * one stands (a name in a place in a thing in a list).
+ */
+export function phraseStrings(phrase: unknown): string[] {
+  const out: string[] = [];
+  const met = new Set<object>();
+  const walk = (x: unknown): void => {
+    if (typeof x === 'string') {
+      if (hasReference(x)) out.push(x);
+      return;
+    }
+    if (!x || typeof x !== 'object' || met.has(x)) return;
+    met.add(x);
+    const list = Array.isArray(x);
+    if (!list && !isPlain(x)) return;
     // A value the evaluator reads holds its reference without the braces.
     const { quote, text } = x as { quote?: unknown; text?: unknown };
     if (quote === 'template' && typeof text === 'string') out.push(`{{${text}}}`);
-    for (const v of Object.values(x as Record<string, unknown>)) phraseStrings(v, out, depth + 1);
-  }
+    for (const v of list ? x : Object.values(x)) walk(v);
+  };
+  walk(phrase);
   return out;
 }
+
+/** The same of a phrase without the reading it was bound from, which says them once more. */
+const phraseTexts = ({ reading: _, ...rest }: StepAction): string[] => phraseStrings(rest);
 
 const readingOf = (a: StepAction): unknown => a.reading ?? a;
 
@@ -144,8 +163,7 @@ const readingOf = (a: StepAction): unknown => a.reading ?? a;
 export function asksValues(a: StepAction): boolean {
   if (asked.getStore()?.by === readingOf(a)) return false;
   if (a.reads || a.fromIt) return true;
-  const { reading: _, ...rest } = a;
-  return phraseStrings(rest).some((t) => referenceRoots(t).includes(IT));
+  return phraseTexts(a).some((t) => referenceRoots(t).includes(IT));
 }
 
 /** Where a phrase that asks for values runs. */
@@ -176,8 +194,7 @@ const whyNothing = (value: unknown): string => {
 
 /** Do a phrase with what it asks for read first, from left to right: `it`, then what its value slots name. */
 export async function withValues<T>(a: StepAction, p: Asking, run: () => Promise<T>): Promise<T> {
-  const { reading: _, ...rest } = a;
-  const texts = phraseStrings(rest);
+  const texts = phraseTexts(a);
   const wants = a.fromIt || texts.some((t) => referenceRoots(t).includes(IT));
   const gave = wants ? p.gave() : undefined;
   const value = gave?.thing ? await gave.thing() : gave?.value;

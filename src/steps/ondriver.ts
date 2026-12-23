@@ -29,7 +29,7 @@ import {
   picked,
   tabNamed,
 } from './finder.ts';
-import { appOf, frameOn, HeldNode, heldQuery, placesStay } from './held.ts';
+import { appOf, frameOn, HeldNode, heldQuery, placesOf, placesStay } from './held.ts';
 import {
   asksValues,
   currentIt,
@@ -684,9 +684,9 @@ function onDriver(
       );
     },
     attempt: (a, c, look) => (look ? quick(a, line) : side).phrase(a, c),
-    given: (a, _c, look) =>
-      workOutGiven(a, {
-        find(x, once) {
+    async given(a, c, look) {
+      const place = {
+        find(x: StepAction, once: boolean) {
           // Looked for where the line starts, whatever place the phrase that names it is in.
           const from: DriverState = { ...started };
           const waits = look ? { timeout: a.once ? 0 : currentSettings().conditionLook } : {};
@@ -694,7 +694,11 @@ function onDriver(
           return runPlan([x], there.side, from);
         },
         start: () => ({ ...started }),
-      }),
+        led: !!placesOf(c).length,
+      };
+      const done = await workOutGiven(a, place, look);
+      return { a: done.a, c: done.fromStart ? { ...started } : c };
+    },
     soft: softly,
     decided(a, held) {
       const said = a.word === 'else' && (a.cond || a.works || a.truth || a.chain) ? 'else if' : a.word;

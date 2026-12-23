@@ -212,7 +212,8 @@ export async function repeat(
       if (dog) {
         fires(currentTestInfo(), dog[0]);
         recordEvent({ type: 'trigger', name: dog[0], on: 'loop', stopped: true });
-        if (dog[1].cleanup) await pb(dog[1].cleanup);
+        const { cleanup, names } = dog[1];
+        if (cleanup) await pb(cleanup, names ? { defines: names } : {});
         break;
       }
       pass++;

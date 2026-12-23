@@ -1478,7 +1478,7 @@ function descriptionList(o: Operand): StepAction['target'] | undefined {
 const saysHowMany = (o: Operand): boolean => o.kind === 'thing' && (!!o.count || o.quant === 'no');
 
 /** An element slot: the runner's description where one says it all, the evaluator's query otherwise. */
-function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'noAction'> {
+export function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'noAction'> {
   if (o.kind === 'it') return { target: { it: true } };
   // How many of each there are, or that there is none, the evaluator says, as of one alone.
   if (o.kind === 'list' && o.items.some(saysHowMany)) return { target: { it: true }, lex: { query: o } };
@@ -1607,7 +1607,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
           'a pattern by itself is not true or false',
           'this may be because what it is held against is missing (ensure "{{id}}" contains /R-\\d+/)',
         );
-      return { ...base, expect: 'compare', subject: valueText(subject), truth: 'true' };
+      return { ...base, expect: 'compare', subject: valueText(subject), truth: 'itself' };
     }
     if (subject.kind === 'sum')
       return { ...base, lex: { check: { subject, claim: { kind: 'state', state: 'truthy' } } } };
@@ -1763,53 +1763,33 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
       subject: valueText(subject),
       ...(b.claim.not ? { not: true } : {}),
     };
-  // A list of described things (`A or B is visible`, `none of (A and B) are visible`): the runner's
-  // own list, so the message stays "none of the N items passed" / "it holds for …".
-  const listed = descriptionList(subject);
-  if (listed) {
-    const cl = b.claim;
-    const no = cl.not ? { not: true } : {};
-    if (cl.kind === 'state') return { ...base, target: listed, expect: cl.state, ...no };
-    if (cl.kind === 'exists') return { ...base, target: listed, expect: 'exists', ...no };
-    if (cl.kind === 'couple' && asText(cl.object) && !cl.object.modifier) {
-      if (cl.word === 'contains' && !holdsNamed(cl))
-        return { ...base, target: listed, expect: 'contains', value: valueText(cl.object), ...no };
-      if (cl.is)
-        return {
-          ...base,
-          target: listed,
-          expect: 'shows',
-          value: valueText(cl.object),
-          ...numbersIn(subject, cl.object),
-          ...no,
-        };
-    }
-  }
-  // A plain check on one described thing: the runner's own check, which every driver runs.
-  const d = countsWords(subject, b.claim) ? undefined : runnerTarget(subject);
-  if (d) {
-    const cl = b.claim;
-    const no = cl.not ? { not: true } : {};
-    if (cl.kind === 'state') return { ...base, target: d, expect: cl.state, ...no };
-    if (cl.kind === 'exists') return { ...base, target: d, expect: 'exists', ...no };
-    if (cl.kind === 'couple' && asText(cl.object) && !cl.object.modifier) {
-      if (cl.word === 'contains' && !holdsNamed(cl))
-        return { ...base, target: d, expect: 'contains', value: valueText(cl.object), ...no };
-      if (cl.is)
-        return {
-          ...base,
-          target: d,
-          expect: 'shows',
-          value: valueText(cl.object),
-          ...numbersIn(subject, cl.object),
-          ...no,
-        };
-    }
-  }
+  const asked = checkOn(base, subject, b.claim);
   // Each state is asked of the record; how the check fails is said once, on the whole.
-  const joined = d && onStep ? stepStates({ word: base.word, target: d }, b.claim) : undefined;
-  if (joined) return { ...joined, ...base };
-  return { ...base, lex: { check: { subject, claim: b.claim } as Check } };
+  const step = asked.lex && onStep && !countsWords(subject, b.claim) ? runnerTarget(subject) : undefined;
+  const joined = step && stepStates({ word: base.word, target: step }, b.claim);
+  return joined ? { ...joined, ...base } : asked;
+}
+
+/**
+ * A check of a thing, or of a list of them: the runner's own, which every driver runs and which says how many
+ * of a list it holds for, where a description says it all; else the evaluator's.
+ */
+export function checkOn(base: StepAction, subject: Operand, claim: Claim): StepAction {
+  const target =
+    descriptionList(subject) ?? (countsWords(subject, claim) ? undefined : runnerTarget(subject));
+  const no = 'not' in claim && claim.not ? { not: true } : {};
+  if (target) {
+    if (claim.kind === 'state') return { ...base, target, expect: claim.state, ...no };
+    if (claim.kind === 'exists') return { ...base, target, expect: 'exists', ...no };
+    if (claim.kind === 'couple' && asText(claim.object) && !claim.object.modifier) {
+      const against = { value: valueText(claim.object), ...no };
+      if (claim.word === 'contains' && !holdsNamed(claim))
+        return { ...base, target, expect: 'contains', ...against };
+      if (claim.is)
+        return { ...base, target, expect: 'shows', ...numbersIn(subject, claim.object), ...against };
+    }
+  }
+  return { ...base, lex: { check: { subject, claim } as Check } };
 }
 
 /** States joined and asked of a step (`the "Upload" Step is passed or failed`): the runner's own chain of checks. */
@@ -3073,7 +3053,7 @@ function bindStep(n: N, c: BindCtx): Built {
     // Several joined by `and` are a list, each read as it would be alone; an action on them takes one after another.
     const on: ReturnType<typeof element> =
       o.kind === 'list' && o.by === 'and' ? { target: { it: true }, lex: { query: o } } : element(o);
-    return { actions: [{ word: word('step.define'), ...on, define: { name, text }, reading: n }] };
+    return { actions: [{ word: word('step.define'), ...on, define: { name, text, of: o }, reading: n }] };
   }
   if (id === 'step.whenever')
     return { actions: [{ word: word('step.whenever'), whenever: wheneverRow(n, c), reading: n }] };

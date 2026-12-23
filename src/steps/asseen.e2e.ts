@@ -25,6 +25,14 @@ after(async () => {
   await browser?.close();
 });
 
+/** Lists whose options are not all there for a person: in a group that is hidden, or open with some out of sight. */
+const LISTS = `
+  <label>Fruit <select><optgroup label="Ripe"><option>Fig</option></optgroup>
+    <optgroup label="Gone" hidden><option>Plum</option></optgroup></select></label>
+  <b id="t">Town</b> <div role="combobox" aria-expanded="true" aria-controls="l" aria-labelledby="t" tabindex="0">Bern</div>
+  <ul role="listbox" id="l"><li role="option">Bern</li><li role="option" style="visibility:hidden">Rome</li>
+    <li role="option">Oslo</li></ul>`;
+
 const LABELS = `
   <style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>
   <label>Phone<span style="display:none"> hidden help</span><input></label>
@@ -79,6 +87,15 @@ for (const how of ['page', 'session'] as const) {
   );
 
   test(
+    `the options of a list are those a person finds in it (${how})`,
+    on(LISTS, async (run) => {
+      await run(`ensure the "Fruit" Dropdown's options are "Fig"`);
+      await run(`save the "Town" Dropdown's options as "towns"`);
+      assert.deepEqual((resolve('{{$all(towns)}}') as unknown[]).map(String), ['Bern', 'Oslo']);
+    }),
+  );
+
+  test(
     `a number is typed as this run writes numbers, and as a number field takes it (${how})`,
     on(
       '<label>Count <input id="count"></label><label>Amount <input id="amount" type="number" step="0.01"></label>',
@@ -112,6 +129,62 @@ for (const how of ['page', 'session'] as const) {
         } finally {
           useLocale(() => ({}));
         }
+      },
+    ),
+  );
+
+  test(
+    `the number of a number field, a slider and a bar reads as a person of the locale writes it (${how})`,
+    on(
+      `<label>Weight <input id="weight" type="number" step="any" value="1.234"></label>
+       <label>Copy <input id="copy" type="number" step="any"></label> <label>Note <input id="note"></label>
+       <label>Level <input id="level" type="range" min="0" max="2" step="0.125" value="0.125"></label>
+       <style>[role]{display:inline-block;width:40px;height:20px;background:#999}</style>
+       <span role="slider" tabindex="0" aria-label="Drawn" aria-valuenow="1.234"></span>
+       <span role="spinbutton" tabindex="0" aria-label="Turned" aria-valuenow="1.234"></span>
+       <label>Tank <meter value="0.125"></meter></label> <label>Load <progress value="0.125"></progress></label>
+       <label>Price <input id="price" value="1.234"></label>`,
+      async (run) => {
+        const held = (id: string) => page.locator(`#${id}`).inputValue();
+        const fails = (line: string, why: RegExp) => assert.rejects(run(line), why, line);
+        useLocale(() => ({ dateOrder: 'day-first', decimalMark: ',' }));
+        try {
+          for (const thing of ['"Weight" Spinbutton', '"Drawn" Slider', '"Turned" Spinbutton']) {
+            await run(`ensure the ${thing} number is "1,234" number`);
+            await run(`ensure the ${thing} number is less than 2`);
+            await fails(`ensure the ${thing} number is "1234" number`, /1[.,]234/);
+            await fails(`ensure the ${thing} number is greater than 1000`, /1[.,]234/);
+          }
+          for (const bar of ['"Level" Slider', '"Tank" Meter', '"Load" Progressbar'])
+            await run(`ensure the ${bar} number is "0,125" number`);
+          // As text it is what a person writes, and a filter goes by what a check reads.
+          await run('ensure the "Weight" Spinbutton is "1,234"');
+          await run('ensure the "Drawn" Slider is "1,234"');
+          await run('ensure the 1st Spinbutton containing "1,234" is visible');
+          await fails('ensure any Spinbutton containing "1.234" is visible', /1\.234/);
+          // One typed into another, straight, saved or added to, is the same number.
+          await run('set the "Copy" Spinbutton to the "Weight" Spinbutton value');
+          assert.equal(await held('copy'), '1.234');
+          await run('save the "Weight" Spinbutton as "w"');
+          await run('set the "Copy" Spinbutton to "1"');
+          await run('enter {{w}} into the "Note" Textbox');
+          assert.equal(await held('note'), '1,234');
+          await run('set the "Copy" Spinbutton to {{w}}');
+          assert.equal(await held('copy'), '1.234');
+          await run('set the "Weight" Spinbutton to the "Weight" Spinbutton number plus 1');
+          assert.equal(await held('weight'), '2.234');
+          await run('save "3,75" number as "x"');
+          await run('set the "Copy" Spinbutton to {{x}}, then ensure it is {{x}}');
+          // The keys that move a slider are counted by what it holds.
+          await run('set the "Level" Slider to "1,5"');
+          assert.equal(await held('level'), '1.5');
+          await run('ensure the "Level" Slider is "1,5"');
+          // A text field holds what stands in it.
+          await run('ensure the "Price" Textbox number is "1234" number');
+        } finally {
+          useLocale(() => ({}));
+        }
+        await run('ensure the "Copy" Spinbutton is "3.75"');
       },
     ),
   );

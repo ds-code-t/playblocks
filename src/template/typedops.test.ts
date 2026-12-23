@@ -83,7 +83,7 @@ test('+ and - go by what the type on the left takes, and give one of that type',
   for (const [expr, want] of [
     ['(due + "3 days")', '2026-12-27'],
     ['(due - "1 month")', '2026-11-24'],
-    ['(due + wait)', '2026-12-24T01:30:00Z'],
+    ['(due + wait)', '2026-12-24T01:30:00'],
     ['(wait + "30 minutes")', '2 hours'],
     ['(price + tax)', '$42.50'],
     ['(price - 0.5)', '$39.50'],

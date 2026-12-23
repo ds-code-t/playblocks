@@ -4,19 +4,31 @@
 // live session, where nothing is nested, it is there for the lines after it until it is given anew.
 import { data, defines, runInScope, type Scope, scopeDefinition } from '../data/index.ts';
 import { seeksUnseen } from '../element-types/index.ts';
-import { type Claim, isPlural, isValue } from '../lexicon/index.ts';
+import { type Claim, isPlural, isValue, type Operand } from '../lexicon/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { onlyReference, referenceRoots, resolve } from '../template/index.ts';
+import { element } from './bind.ts';
 import type { DriverState } from './finder.ts';
-import { listOf, type StepAction, word } from './grammar.ts';
+import { isCheck, listOf, type StepAction, word } from './grammar.ts';
+import { inOwnWords, nameAlone, whetherThere } from './inownwords.ts';
 import { phraseStrings } from './itvalue.ts';
-import { namesHere, notThereYet } from './named.ts';
+import { isAwaited, namesHere, notThereYet } from './named.ts';
 import { valueReadAs } from './readas.ts';
 import { isMany } from './tally.ts';
 
-/** A given thing, or a value that is made, found or read off a thing: how it is found when a step first uses its name. */
-const finds = new WeakMap<object, { by: StepAction; value: boolean; text: string }>();
+/** What a given line named that is found: how, when a step first uses its name. */
+interface Found {
+  by: StepAction;
+  /** The name stands for what is read then: a value, or a list of several things, each kept. */
+  value: boolean;
+  /** It needs what it names: a value made, found or read off a thing, and so many of them. */
+  needs: boolean;
+  /** What the line names, as the evaluator reads it. */
+  of: Operand;
+  text: string;
+}
+const finds = new WeakMap<object, Found>();
 /** Given things being worked out now (a find that names itself does not loop). */
 const working = new Set<string>();
 
@@ -47,11 +59,14 @@ export function givenDefinition(a: StepAction): () => unknown {
     : query.kind === 'list'
       ? query.by === 'and' || query.items.every(isValue)
       : isValue(query) || isPlural(query) || (query.kind === 'thing' && query.quant === 'every');
+  const needs = saysHowMany(d.of!) || isRead(d.of!);
   finds.set(fn, {
     by: value
       ? { ...a, word: word('get'), define: undefined, given: true }
       : { ...a, ...(a.lex ? { target: undefined } : {}), word: word('in'), define: undefined },
     value,
+    needs,
+    of: d.of!,
     text: d.text,
   });
   return fn;
@@ -64,8 +79,25 @@ export function givesName(a: StepAction): void {
   defines({ [a.define!.name]: givenDefinition(a) }, names);
 }
 
-/** The names a phrase's templates read. */
+/** The names a phrase's templates read; what `insert … into {{x}}` goes into stands in its reading alone. */
 const namesRead = (a: StepAction): string[] => phraseStrings(a).flatMap(referenceRoots);
+
+/** Whether a value, or a list of them alone, is what a line names: it is made, found or read off a thing. */
+const isRead = (o: Operand): boolean => (o.kind === 'list' ? o.items.every(isValue) : isValue(o));
+
+/** How a given line finds what a name stands for here; undefined for a name that something was saved under. */
+function givenBy(name: string): Found | undefined {
+  for (let s: Scope | undefined = data.scope; s; s = s.parent) {
+    const def = scopeDefinition(s, name);
+    if (def) return finds.get(def.fn);
+    if (s.map.has(name)) return undefined;
+  }
+  return undefined;
+}
+
+/** Whether what is named is so many things, which fewer are not. */
+const saysHowMany = (o: Operand): boolean =>
+  o.kind === 'thing' && (o.count !== undefined || o.position?.to !== undefined);
 
 /** Whether a claim says that a thing is not there, or does not show. */
 const ofAbsence = (c: Claim): boolean =>
@@ -75,14 +107,19 @@ const ofAbsence = (c: Claim): boolean =>
       ? !!c.not
       : c.kind === 'state' && seeksUnseen(c.not ? `not ${c.state}` : c.state);
 
-/** The name of what may well not be there as a phrase begins: what it waits for, or says is not there. */
-function mayBeGone(a: StepAction): string | undefined {
-  const { subject, claim } = a.lex?.check ?? {};
-  if (subject?.kind === 'value' && subject.quote === 'template' && !subject.vtype && ofAbsence(claim!))
-    return referenceRoots(`{{${subject.text}}}`)[0];
+/** The name whose own thing a phrase waits for. */
+function waitedFor(a: StepAction): string | undefined {
   const t = a.word === word('wait for') && !listOf(a.target) ? a.target : undefined;
   const ref = t && 'text' in t && !t.category ? onlyReference(t.text) : undefined;
   return ref === undefined ? undefined : referenceRoots(`{{${ref}}}`)[0];
+}
+
+/** The name that a check says is not there. */
+function saidGone(a: StepAction): string | undefined {
+  const { subject, claim } = a.lex?.check ?? {};
+  return subject?.kind === 'value' && subject.quote === 'template' && !subject.vtype && ofAbsence(claim!)
+    ? referenceRoots(`{{${subject.text}}}`)[0]
+    : undefined;
 }
 
 /** What working out a given name takes of where a line runs. */
@@ -91,35 +128,69 @@ interface GivenPlace {
   find(a: StepAction, once: boolean): Promise<unknown>;
   /** Where the line starts. */
   start(): DriverState;
+  /** A context in front has led the line somewhere else. */
+  led: boolean;
+}
+
+/** A phrase as it is done once the names it reads are worked out. */
+interface WorkedOut {
+  a: StepAction;
+  /** It is done where the line starts, in the own words of what a given line named. */
+  fromStart?: true;
 }
 
 /**
  * Work out what given lines named among what a phrase or a condition reads, before it is read: a thing
  * gets its name and a value is kept under it, in the scope that holds the definition, so the step and what is
- * nested under it read it as any name from then on.
+ * nested under it read it as any name from then on. A wait for several things, or for a value, is for them by
+ * their own words, and so is a check or a condition (`asks`) on what is not there: a thing is not there, and a
+ * value that nothing gives stops the test.
  */
-export async function workOutGiven(a: StepAction, p: GivenPlace): Promise<void> {
+export async function workOutGiven(a: StepAction, p: GivenPlace, asks = false): Promise<WorkedOut> {
+  const alone = nameAlone(a);
+  const thing = alone && givenBy(alone);
+  // What stands on its own is there or not, whatever its words say (`if {{x}}` of a button that says Off).
+  if (thing && !isRead(thing.of)) a = whetherThere(a, alone);
+  let done: WorkedOut = { a };
   const names = new Set(namesRead(a));
-  const gone = names.size ? mayBeGone(a) : undefined;
+  const waited = names.size ? waitedFor(a) : undefined;
+  const gone = names.size ? (waited ?? saidGone(a)) : undefined;
+  const checks = asks || isCheck(a);
   for (const n of names) {
     for (let s: Scope | undefined = data.scope; s; s = s.parent) {
-      if (s.map.has(n)) break;
+      // One that was not there as it was last asked for is looked for anew.
+      if (s.map.has(n) && !isAwaited(s.map.read(n))) break;
       const def = scopeDefinition(s, n);
       if (!def) continue;
       const f = finds.get(def.fn);
       if (!f || working.has(n)) break;
-      const { by, value, text } = f;
+      const { by, value, needs, of, text } = f;
+      if (value && n === waited) {
+        done = { a: { ...a, target: undefined, ...element(of) }, fromStart: true };
+        break;
+      }
       const at = s;
+      if (at.map.has(n)) at.map.forget(n);
       working.add(n);
       try {
         await runInScope(at, async () => {
+          // Asked about in its own words, else looked for anew by them wherever the phrase names it. That
+          // none of several is there is so of the name, whatever word says how many of them are meant.
+          const later = () => {
+            const none = n === gone && of.kind === 'thing';
+            const own = checks && !none ? inOwnWords(done.a, n, of) : undefined;
+            if (own && (own.alone || !p.led)) done = own.alone ? { a: own.a, fromStart: true } : { a: own.a };
+            else notThereYet(n, text, value || !by.target ? { of, k: 0 } : by.target, p.start());
+          };
           try {
-            if (value) at.set(n, await p.find(by, n === gone));
-            else await p.find({ ...by, nameAs: { name: n } }, n === gone);
+            const got = await p.find(value ? by : { ...by, nameAs: { name: n } }, n === gone);
+            // None of any is nothing that a check could ask about.
+            if (checks && Array.isArray(got) && !got.length) later();
+            else if (value) at.set(n, got);
           } catch (e) {
-            // The line says that it is not there, or waits until it is: it is looked for anew each time.
-            if (n !== gone || !isGone(e)) throw e;
-            notThereYet(n, text, by, p.start());
+            // The line says that it is not there, waits until it is, or asks.
+            if (!isGone(e) || (n !== gone && (!asks || needs))) throw e;
+            later();
           }
         });
         recordEvent({ type: 'definition', name: n, worked: true });
@@ -129,8 +200,9 @@ export async function workOutGiven(a: StepAction, p: GivenPlace): Promise<void> 
       break;
     }
   }
+  return done;
 }
 
 /** Whether a failure says that a thing is not there. */
-export const isGone = (e: unknown): boolean =>
+const isGone = (e: unknown): boolean =>
   (e as PbError)?.code === 'E_NOT_FOUND' || (e as PbError)?.code === 'E_TIMEOUT';

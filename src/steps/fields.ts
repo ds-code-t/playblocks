@@ -65,11 +65,11 @@ const STRAIGHT = 20;
  */
 async function slideTo(hit: unknown, want: number, k: DoKit): Promise<void> {
   const read = async () => {
-    const at = await k.surface.seen(hit);
-    const n = Number(at?.value);
-    if (!at?.value || Number.isNaN(n))
+    const at = await k.surface.look(hit);
+    const n = Number(at.value);
+    if (!at.value || Number.isNaN(n))
       throw new PbError('E_STATE', 'the slider does not say which number it stands at');
-    if (await at.state('disabled')) throw new PbError('E_STATE', 'it is disabled now');
+    if (at.states.includes('disabled')) throw new PbError('E_STATE', 'it is disabled now');
     return n;
   };
   let now = await read();

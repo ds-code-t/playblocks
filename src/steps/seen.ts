@@ -9,6 +9,7 @@ import {
   byIdFrom,
   calledWithout,
   goesOn,
+  holdsPointed,
   labelTied,
   MARKER_TYPE,
   markersIn,
@@ -60,14 +61,17 @@ function cannotTell(word: string, n: SNode): PbError {
 }
 
 /**
- * What an element holds, in full, as a step is given it. What stands in a password, card or one-time
- * code field is a secret from the moment a step reads it, whoever wrote it there: the test uses it as it
- * is, and no log, record or reply says it.
+ * What an element holds, in full, as a step is given it, a number as a person of the locale writes it; and
+ * `raw`, as the field has it, for a gesture that goes by what stands there. What stands in a password, card or
+ * one-time code field is a secret from the moment a step reads it, whoever wrote it there: the test uses it as
+ * it is, and no log, record or reply says it.
  */
-function holdsNow(snap: Snapshot, n: SNode): string | undefined {
+function holdsNow(snap: Snapshot, n: SNode, raw = false): string | undefined {
+  const held = raw ? snap.heldValue(n) : snap.writtenValue(n);
   const secret = snap.heldSecret(n);
-  if (secret !== undefined) addSecret(secret, { owner: getTestScope() });
-  return snap.heldValue(n);
+  if (secret !== undefined)
+    for (const s of new Set([secret, held ?? secret])) addSecret(s, { owner: getTestScope() });
+  return held;
 }
 
 /** An attribute of an element's markup; the value a secret field starts with is a secret, as what stands in it is. */
@@ -263,9 +267,9 @@ export function takesTyping(n: SNode): boolean {
   return n.tag.startsWith('pb-') && TAKES_TEXT.has(n.role);
 }
 
-/** An element's role and states, as the frame has them, and what it holds: the read's, in full, where it is given. */
+/** An element's role and states, as the frame has them, and what it holds as the field has it: the read's, in full, where it is given. */
 export function lookOf(n: SNode, snap?: Snapshot): Look {
-  const value = () => (snap ? holdsNow(snap, n) : n.value);
+  const value = () => (snap ? holdsNow(snap, n, true) : n.value);
   const field = takesTyping(n);
   const states = [...n.states];
   // A drop-down is typed in only where what it holds is what is typed, and a press on it is one on its text box.
@@ -280,7 +284,7 @@ export function lookOf(n: SNode, snap?: Snapshot): Look {
       return value();
     },
     ...(inParts(type) ? { inParts: type } : {}),
-    ...(type === 'number' ? { number: true as const } : {}),
+    ...(type === 'number' && holdsPointed(n.el) ? { number: true as const } : {}),
     ...(n.list ? { list: true } : {}),
   };
 }
@@ -353,8 +357,10 @@ function valueHeld(snap: Snapshot, n: SNode, type?: string): Read {
   if (own) return { value: given(snap, n, own), by: `its type (${own})` };
   const field = inField(snap, n);
   if (field !== undefined) return { value: field, by: 'what is in the field' };
-  const access = n.el.getAttribute('aria-valuetext') ?? n.el.getAttribute('aria-valuenow');
-  if (access !== null) return { value: access, by: 'its accessibility value' };
+  const access =
+    n.el.getAttribute('aria-valuetext') ??
+    (n.el.hasAttribute('aria-valuenow') ? holdsNow(snap, n) : undefined);
+  if (access !== undefined) return { value: access, by: 'its accessibility value' };
   if (n.text || !DRAWN.has(n.role)) return { value: drawnOn(snap, n), by: 'the text on it' };
   throw cannotSay('value', n, 'it is no field, has no accessibility value, and no text is drawn on it');
 }

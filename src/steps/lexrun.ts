@@ -789,7 +789,12 @@ async function lexWait(a: StepAction, awaited: Operand, p: LexPlace): Promise<tr
   const several = q.kind === 'list' && !q.how;
   const asks = (several ? q.items : [q]).map((o) => {
     const gone = !!a.gone || (o.kind === 'thing' && (o.quant === 'no' || awaitedGone(o.type)));
-    return { gone, of: gone ? ({ ...o, article: undefined, count: undefined, quant: 'no' } as Operand) : o };
+    return {
+      gone,
+      of: gone ? ({ ...o, article: undefined, count: undefined, quant: 'no' } as Operand) : o,
+      // What is made or found in a text is there; only a thing shows.
+      comes: o.kind === 'found' || o.kind === 'sum' ? ({ kind: 'exists' } as Claim) : shows,
+    };
   });
   const any = several && q.by === 'or';
   for (;;) {
@@ -799,7 +804,7 @@ async function lexWait(a: StepAction, awaited: Operand, p: LexPlace): Promise<tr
     let why: unknown;
     for (const [i, x] of asks.entries()) {
       // What a page shows may be no value of the type yet, or two of what is one, while it changes.
-      const r = await p.ev.check(x.of, shows).catch((e) => {
+      const r = await p.ev.check(x.of, x.comes).catch((e) => {
         why = e;
         if (isNotComparable(e) || e.code === 'E_AMBIGUOUS') return undefined;
         throw e;

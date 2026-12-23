@@ -1,6 +1,7 @@
 // The Snapshot: canonical tree plus its pure projections (node list, levels,
 // sections, labels, colors). Same input, same output.
 import type * as Linkedom from 'linkedom';
+import { pointedNumber } from '../lexicon/index.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
 import { rowsApart, TABLE } from './columns.ts';
 import { drawnDate } from './drawndate.ts';
@@ -27,6 +28,7 @@ import {
   contentText,
   controlValue,
   explicitLabel,
+  holdsPointed,
   type InStates,
   inStatesOf,
   INTERACTIVE,
@@ -501,6 +503,15 @@ export class Snapshot {
     // One a correction gave in its place is neither masked nor cut.
     const hid = n.secret || n.valueLength !== undefined;
     return (hid ? heldRead(this.file)?.values.get(n.ref) : undefined) ?? n.value;
+  }
+
+  /**
+   * What an element holds, in full, as a step reads it and a person writes it: the number of a number field, a
+   * slider or a bar has the decimal mark of the locale in force (`1,5`), where `heldValue` has the browser's point.
+   */
+  writtenValue(n: SNode): string | undefined {
+    const held = this.heldValue(n);
+    return held !== undefined && !n.list && !n.date && holdsPointed(n.el) ? pointedNumber(held) : held;
   }
 
   /**

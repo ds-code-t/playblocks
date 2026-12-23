@@ -16,7 +16,9 @@ onDefinitionUse((e) => {
 test('a given line names a thing or a value: a value stays as written, a thing is found later', () => {
   const e = stepEngine();
   const next = bindLine('given "x" is the Row with a "red" Cell', e).actions[0];
-  assert.deepEqual(next.define, { name: 'x', text: 'the Row with a "red" Cell' });
+  const { of, ...define } = next.define!;
+  assert.deepEqual(define, { name: 'x', text: 'the Row with a "red" Cell' });
+  assert.equal(of?.kind === 'thing' && of.type, 'Row');
   assert.equal(next.target && 'category' in next.target ? next.target.category : undefined, 'Row');
   assert.equal(next.nameAs, undefined); // nothing is found and named when the line is read
   assert.deepEqual(bindLine('given "total" is {{price}}', e).actions[0].define, {

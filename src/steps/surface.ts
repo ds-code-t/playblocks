@@ -14,8 +14,8 @@ export const PARTLY = 'partly checked';
 
 /**
  * What a person sees of an element: its role (`checkbox`, `combobox`, `textbox` …), its states
- * (`checked`, `disabled`, `editable` for a box that takes typing, `PARTLY` for one ticked partly), the
- * value it holds and what a person reads of it (a field's value, else its text).
+ * (`checked`, `disabled`, `editable` for a box that takes typing, `PARTLY` for one ticked partly) and the
+ * value it holds, as the field has it (a number field's with a point, whatever the locale).
  */
 export interface Look {
   role: string;
@@ -63,7 +63,7 @@ export interface Seen {
   text: string;
   /** What it holds when it holds a value of its own: what is typed in a field, the options chosen in a dropdown. */
   held?: string;
-  /** Its value as the app has it (a field's typed value). */
+  /** Its value (a field's typed value), a number as a person of the locale writes it. */
   value?: string;
   /** A disclosure's state: open (true) or shut (false); undefined when it is none. */
   expanded?: boolean;

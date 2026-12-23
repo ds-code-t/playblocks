@@ -7,11 +7,12 @@
 export const HOOK_MOMENTS = ['beforePhrase', 'afterPhrase', 'beforeStep', 'afterStep'] as const;
 export type HookMoment = (typeof HOOK_MOMENTS)[number];
 
-/** One hook item: a built-in action (do), or a sentence to run (step, or run "<flow>"). */
 /** One whenever row on a moment: a step to run (a row's own), or one of PlayBlocks' built-in items. */
 export interface HookItem {
   do?: string;
   step?: string;
+  /** What the given lines above its whenever line named, for its step alone. */
+  names?: Record<string, unknown>;
   when?: {
     position?: 'first' | 'last' | 'only' | 'any';
     verbs?: string[];

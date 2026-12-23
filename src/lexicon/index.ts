@@ -35,7 +35,7 @@ export {
 } from './definitions.ts';
 // The shipped value types are put in force before anything here reads one.
 import './types/index.ts';
-export { numberTyped } from './types/number.ts';
+export { numberTyped, pointedNumber } from './types/number.ts';
 export {
   type Adapter,
   Evaluator,

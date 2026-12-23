@@ -2485,7 +2485,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     }
     return waiting(a, ctx, () => runPhrase(a, ctx, () => inItsTime(a, (x) => inHumanMode(x, ctx))));
   },
-  given(a, ctx, look) {
+  async given(a, ctx, look) {
     // Looked for where the line starts, whatever place the phrase that names it is in.
     const start = (): RunCtx => {
       const from: RunCtx = {
@@ -2499,13 +2499,17 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       useInside(from);
       return from;
     };
-    return workOutGiven(a, {
-      find: (x, once) => runActions([x], { ...start(), ...(once ? { timeout: ONCE_MS } : {}) }),
+    const place = {
+      find: (x: StepAction, once: boolean) =>
+        runActions([x], { ...start(), ...(once ? { timeout: ONCE_MS } : {}) }),
       start: () => {
         const from = start();
         return appInFocus(from) ? placeIn(appInFocus(from)!, from) : from.at;
       },
-    });
+      led: !!ctx.root || placed(ctx.at),
+    };
+    const done = await workOutGiven(a, place, look);
+    return { a: done.a, c: done.fromStart ? { ...start(), timeout: ctx.timeout } : ctx };
   },
   reading(a, ctx) {
     // A condition reads like any phrase, at the level in force for steps.
@@ -2750,9 +2754,10 @@ function addFused(a: StepAction, sentence: string): undefined {
  * trigger and those of the whenever lines just above it (fused into the block) are watched only
  * while those steps run. A line with nothing nested stands on its own scope (as in a profile's body,
  * where it reaches wherever the profile is in force) until the next whenever line in the same scope
- * takes it into its block.
+ * takes it into its block. Given lines above name things for a block, its steps and its triggers alike;
+ * of a line on its own, for the step it runs, and they wait on for the step after it.
  */
-const pendingWhenever = new WeakMap<Scope, { name: string; rows: ReturnType<typeof rowsOf> }[]>();
+const pendingWhenever = new WeakMap<Scope, WheneverRow[]>();
 
 // A profile's body runs in the block that switches it on, and its lines are its own: the block's next
 // whenever line does not take them into its block, nor do they take the given lines waiting there.
@@ -2770,8 +2775,11 @@ useBodyRunner(async (scope, body) => {
   }
 });
 
-/** The hooks or trigger a whenever row puts in force. */
-function rowsOf(row: WheneverRow): { hooks?: HooksPatch; triggers?: Triggers } {
+/** The hooks or trigger a whenever row puts in force; `names`, what given lines above it named for its step. */
+function rowsOf(
+  row: WheneverRow,
+  names?: Record<string, unknown>,
+): { hooks?: HooksPatch; triggers?: Triggers } {
   const moment = (WHENEVER_ON.find((x) => x.on === row.on) as { hook?: string } | undefined)?.hook as
     | keyof HooksPatch
     | undefined;
@@ -2779,6 +2787,7 @@ function rowsOf(row: WheneverRow): { hooks?: HooksPatch; triggers?: Triggers } {
     ...(row.once ? { once: true } : {}),
     ...(row.gap !== undefined ? { gap: row.gap } : {}),
     ...(row.delay !== undefined ? { delay: row.delay } : {}),
+    ...(names ? { names } : {}),
   };
   if (moment) return { hooks: { [moment]: { [row.name]: { step: row.step, ...opts } } } as HooksPatch };
   const on = row.on as TriggerItem['on'];
@@ -2816,28 +2825,28 @@ async function addWhenever(
 ): Promise<unknown> {
   recordEvent({ type: 'whenever', sentence, on: row.on });
   const here = data.scope;
-  const rows = rowsOf(row);
+  const above = pendingWhenever.get(here) ?? [];
   if (!then) {
-    setRows(here, rows);
-    pendingWhenever.set(here, [...(pendingWhenever.get(here) ?? []), { name: row.name, rows }]);
+    setRows(here, rowsOf(row, pendingFused.get(here)));
+    pendingWhenever.set(here, [...above, row]);
     return undefined;
   }
-  const above = pendingWhenever.get(here) ?? [];
   pendingWhenever.delete(here);
   takeRows(
     here,
     above.map((a) => a.name),
   );
   const n = above.length + 1;
-  return step(`whenever: ${n} trigger${n === 1 ? '' : 's'}`, async () => {
+  const names = takeFused();
+  const watched = async () => {
     const block = data.scope;
-    const all = [...above.map((x) => x.rows), rows];
+    const all = [...above, row].map((x) => rowsOf(x));
     for (const a of all) setRows(block, a);
     const placed = all.flatMap((a) =>
       Object.entries(a.triggers ?? {}).flatMap(([name, item]) => (item === 'off' ? [] : [{ name, item }])),
     );
     // Its dialog answers and its test-time watchdogs run alongside the block's steps, and end with it.
-    const stopAnswering = answerWhileBlock(placed);
+    const stopAnswering = answerWhileBlock(placed, block);
     const dogs = placed.filter((x) => x.item.on === 'test time');
     if (dogs.length) watchTriggers(block, dogs, info());
     try {
@@ -2854,7 +2863,8 @@ async function addWhenever(
       stopAnswering();
       unwatchStep(block);
     }
-  });
+  };
+  return step(`whenever: ${n} trigger${n === 1 ? '' : 's'}`, watched, names ? { defines: names } : {});
 }
 
 /** The given lines waiting for the next ordinary step in the current scope, taken once. */
@@ -3298,19 +3308,21 @@ function phraseKit(a: StepAction, ctx: RunCtx, where = () => whereDone(a, ctx)):
       } else if (page && typeof page.evaluate === 'function' && !page.isClosed?.())
         ctx.kept = await keepStepFrame(page, ti, sentence, name, target);
     },
-    sentence: (t, ifItFails, title) => hookSentence(t, ifItFails, title, where()),
+    sentence: (t, ifItFails, title, names) => hookSentence(t, ifItFails, title, where(), names),
     pause: () => maybePause(ctx.sentence ?? phraseText(a), ti, where().page, true),
   };
 }
 
-/** A hook's sentence: an ordinary step of its own, shown as "<moment>: <name>" in the report. */
+/** A hook's sentence: an ordinary step of its own, shown as "<moment>: <name>" in the report; `names`, what given lines named for it. */
 async function hookSentence(
   t: string,
   ifItFails: IfItFails,
   title: string,
   { app, page }: Where,
+  names?: Record<string, unknown>,
 ): Promise<unknown> {
-  const run = () => step(title, () => pb(t, { ifItFails, ...(page ? { page } : {}) }));
+  const run = () =>
+    step(title, () => pb(t, { ifItFails, ...(page ? { page } : {}) }), names ? { defines: names } : {});
   const place = insideOf.getStore();
   // In the app, wherever a colon there has scoped it, as on a page.
   const there = !app || (place && 'app' in place && place.app === app && !place.left);
@@ -4920,8 +4932,10 @@ async function lineStep(
       });
     });
   }
-  // A given line runs nothing; the next ordinary step takes the waiting ones.
-  if (plan.actions.length === 1 && plan.actions[0].define) return addFused(plan.actions[0], sentence);
+  // A given line runs nothing, and the next ordinary step takes the waiting ones; with steps nested under
+  // it, it is a step like any other, which gives them its name.
+  if (!then && plan.actions.length === 1 && plan.actions[0].define)
+    return addFused(plan.actions[0], sentence);
   // A whenever line runs nothing by itself either: it puts its trigger where it is watched.
   if (plan.actions.length === 1 && plan.actions[0].whenever)
     return addWhenever(plan.actions[0].whenever, sentence, then);
@@ -5119,7 +5133,8 @@ async function lineStep(
     // A watchdog trigger ended just this step: its cleanup runs and the test goes on.
     if (e instanceof TriggerStop && e.scope === myScope && e.item.onLimit === 'end step') {
       recordEvent({ type: 'trigger', name: e.trigger, ended: sentence });
-      if (e.item.cleanup) await pb(e.item.cleanup, { page: ctx.page });
+      const { cleanup, names } = e.item;
+      if (cleanup) await pb(cleanup, { page: ctx.page, ...(names ? { defines: names } : {}) });
       return undefined;
     }
     // An end step aimed at a block around this one: this step did its job; the block handles it.

@@ -328,6 +328,19 @@ export function controlValue(el: Element): string | undefined {
   return el.getAttribute('aria-valuenow') ?? undefined;
 }
 
+/**
+ * Whether a number that `controlValue` gives of an element is written as a program writes one, with a point
+ * whatever the locale: what a browser says its own field for a number or a range holds, and what a page says
+ * of a bar and of a control it draws itself (`aria-valuenow`). An app's control, which has a path in its
+ * window's tree, says its number as a person reads it there.
+ */
+export function holdsPointed(el: Element): boolean {
+  if (el.hasAttribute(ATTR.path)) return false;
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'input') return /^(?:number|range)$/i.test(el.getAttribute('type') ?? '');
+  return tag !== 'textarea' && tag !== 'select';
+}
+
 /** A label of a field draws a lone "*" before or after it, or in a part of it: the field is required. */
 function starredLabel(el: Element, known: Known): boolean {
   if (!/^(input|select|textarea)$/i.test(el.localName)) return false;

@@ -25,7 +25,7 @@ function valueChecked(actions: StepAction[]): string[] {
     if (c?.claim.kind === 'valued' && c.subject.kind === 'value')
       out.push(c.subject.quote === 'template' ? `{{${c.subject.text}}}` : c.subject.text);
     if (a.expect === 'resolved' && a.subject !== undefined) out.push(a.subject);
-    if (a.truth && a.truth !== 'true' && a.truth !== 'false' && a.value !== undefined) out.push(a.value);
+    if (a.truth && !/^(?:itself|true|false)$/.test(a.truth) && a.value !== undefined) out.push(a.value);
     // One that is waited for comes from somewhere else: another test, or a run in the background.
     if (waitsForValue(a)) out.push(a.value!);
   }

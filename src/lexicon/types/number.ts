@@ -112,11 +112,20 @@ const tidied = (n: number): number => (Number.isInteger(n) ? n : Number(n.toPrec
 /** A number as text, with no rounding noise from arithmetic. */
 export const numberText = (n: number): string => String(Number(n.toPrecision(15)));
 
-/** A number as a person types it: with the decimal mark of the locale, where one is in force. */
-export const numberTyped = (n: number): string => {
+/** A number with the point a program writes it with. */
+const POINTED = /^\s*[+-]?\d*\.\d+(?:e[+-]?\d+)?\s*$/i;
+
+/**
+ * A number as a program writes it (`1.5`, what a browser says its number field holds), as a person of the
+ * locale in force writes it (`1,5`), its digits as they are. Any other text, and with no locale, as it is.
+ */
+export function pointedNumber(text: string): string {
   const mark = localeNow().decimalMark;
-  return mark ? String(tidied(n)).replace('.', mark) : String(tidied(n));
-};
+  return mark && POINTED.test(text) ? text.replace('.', mark) : text;
+}
+
+/** A number as a person types it: with the decimal mark of the locale, where one is in force. */
+export const numberTyped = (n: number): string => pointedNumber(String(tidied(n)));
 
 /** Two numbers added: a whole one of more digits than a number holds would be another than the one meant. */
 function added(a: number, b: number): number {

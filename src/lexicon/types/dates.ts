@@ -24,15 +24,16 @@ function offsetOf(text = ''): { zone: string; days: number } | undefined {
   return { zone: `${sign}${h}:${m}`, days };
 }
 
-/** The ISO writing; one made of a date with an offset has that offset too. */
+/**
+ * The ISO writing. One made of another date (`came`) is written as that is: with its offset, with none where it
+ * says none, and with a time where it has one, midnight too.
+ */
 const isoText = (p: unknown, came?: string): string => {
+  const [, time, zone] = /[T ](\d{2}:\d{2})\S*?(Z|[+-]\d{2}:?\d{2})?$/.exec(came?.trim() ?? '') ?? [];
   const at = offsetOf(came);
-  if (at)
-    return dateOf(Number(p) + at.days)
-      .toISOString()
-      .replace(/(?:\.000)?Z$/, at.zone);
-  const iso = dateOf(p).toISOString();
-  return iso.endsWith('T00:00:00.000Z') ? iso.slice(0, 10) : iso.replace('.000Z', 'Z');
+  const iso = dateOf(Number(p) + (at?.days ?? 0)).toISOString();
+  if (!time && iso.endsWith('T00:00:00.000Z')) return iso.slice(0, 10);
+  return iso.replace(/(?:\.000)?Z$/, at?.zone ?? (came === undefined || zone ? 'Z' : ''));
 };
 
 /** A date that is worked out: one no four digits write the year of is none. */

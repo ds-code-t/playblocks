@@ -12,7 +12,6 @@ import { type Operand, standsFor } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { forUse, isReference, onlyReference, resolve, truthy } from '../template/index.ts';
 import { listOf, said, type StepAction } from './grammar.ts';
-import { isGone } from './givenline.ts';
 import type { IfItFails } from './modes.ts';
 import { namedTarget } from './named.ts';
 import { timesOf } from './slots.ts';
@@ -151,9 +150,9 @@ export interface LoopSide<C> {
   throwing?<T>(fn: () => Promise<T>): Promise<T>;
   /**
    * Work out what given lines named among what a phrase or a condition reads, before anything reads it;
-   * `look`: with the time a condition has.
+   * `look`: for a condition, with the time it has. The phrase as it is done then, and where.
    */
-  given?(a: StepAction, c: C, look: boolean): Promise<void>;
+  given?(a: StepAction, c: C, look: boolean): Promise<{ a: StepAction; c: C }>;
   /** Before a condition is read (the level it needs). */
   reading?(a: StepAction, c: C): void;
   /** A condition was decided: the run log says so. */
@@ -304,12 +303,16 @@ export async function runPlan<C>(
     }
     const next = actions[i + 1];
     // Phrases joined by `->` are one gesture: nothing at all runs between them.
+    if (next?.gesture && !a.gesture) {
+      const ends = actions.findIndex((x, k) => k > i && !x.gesture);
+      // What given lines named is worked out before it begins; what may be passed over is, in its turn.
+      for (const x of actions.slice(i, ends < 0 ? undefined : ends))
+        if (!x.orElse && !x.ifItFails) await side.given?.(x, c, false);
+    }
     if (next?.gesture && side.gesture) {
       const from = i;
       while (actions[i + 1]?.gesture) i++;
       const group = actions.slice(from, i + 1);
-      // What given lines named is worked out before it begins; what may be passed over is, in its turn.
-      for (const x of group) if (!x.orElse && !x.ifItFails) await side.given?.(x, c, false);
       side.stop?.();
       // A Dialog that the last of them opens is answered before anything goes on.
       if (actions[i + 1]?.dialog) i++;
@@ -352,7 +355,8 @@ export async function runPlan<C>(
       continue;
     }
     // A loop until a claim holds reads the claim in each pass.
-    if (!a.untilAction) await side.given?.(a, c, false);
+    let at = c;
+    if (!a.untilAction && side.given) ({ a, c: at } = await side.given(a, c, false));
     a = settled(a);
     // `in {{order}}, …`, `for every Cell in {{order}}, …`: the line goes on where the order was kept.
     const kept = a.word === 'in' || a.word === 'repeat' ? side.whereKept?.(a, c) : undefined;
@@ -384,8 +388,9 @@ export async function runPlan<C>(
     let done = false;
     for (let k = 1; k <= times; k++) {
       if (k === times) done = await readied();
-      result = await side.phrase(k > 1 ? { ...once, again: true } : once, c);
+      result = await side.phrase(k > 1 ? { ...once, again: true } : once, at);
     }
+    if (at !== c) side.leave(c, at);
     if (done) i++;
     await side.after?.(a, actions[i + 1], c);
   }
@@ -479,8 +484,8 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
   if (a.works && !a.able) {
     // `if <step>`: the step runs for real (its failure fails the test, as anywhere), and the
     // condition is its result: the value it gave, read as true or false, else true.
-    await side.given?.(a.works, c, false);
-    const r = await side.attempt(settled(a.works), c, false);
+    const works = (await side.given?.(a.works, c, false)) ?? { a: a.works, c };
+    const r = await side.attempt(settled(works.a), works.c, false);
     const h = r === undefined ? true : truthy(r);
     recordEvent({ type: 'condition', text: said(a.works), holds: h });
     return h;
@@ -488,10 +493,10 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
   if (a.works) {
     // `if able to <step>`: true when it works, its failure kept, never thrown.
     try {
-      await side.given?.(a.works, c, true);
+      const { a: works, c: at } = (await side.given?.(a.works, c, true)) ?? { a: a.works, c };
       // A wait whose time runs out did not work: only a wait that is no attempt gives false for it.
-      const step = settled(a.works.orTime ? { ...a.works, orTime: undefined } : a.works);
-      await heard(side, () => side.attempt(step, c, true));
+      const step = settled(works.orTime ? { ...works, orTime: undefined } : works);
+      await heard(side, () => side.attempt(step, at, true));
       return true;
     } catch (e) {
       recordEvent({
@@ -503,12 +508,6 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
       return false;
     }
   }
-  try {
-    await side.given?.(a.cond ?? a, c, true);
-  } catch (e) {
-    // What it is about is not there, as where the line names it itself.
-    if (isGone(e)) return false;
-    throw e;
-  }
-  return a.cond ? side.check(a.cond, c) : side.truth(a, c);
+  const asked = (await side.given?.(a.cond ?? a, c, true)) ?? { a: a.cond ?? a, c };
+  return asked.a.truth ? side.truth(asked.a, asked.c) : side.check(asked.a, asked.c);
 }

@@ -37,6 +37,8 @@ interface Measure {
   refuses: Record<string, string>;
   tags?: string[];
   near?: ValueTypeDef['near'];
+  /** How far apart two are the same: half of the last place one is written to; none unless given. */
+  tolerance?: number;
   /** An amount as a person writes it. */
   write: NonNullable<ValueTypeDef['write']>;
   generate?: ValueTypeDef['generate'];
@@ -83,7 +85,7 @@ function measured(def: Measure): ValueTypeDef[] {
     units: def.units,
     unit: def.unit,
     adds: { [def.name]: (p, amount, sign) => Number(p) + sign * Number(amount) },
-    tolerance: 0,
+    tolerance: def.tolerance ?? 0,
     near: def.near ?? { fraction: 0.05 },
     reads: def.reads,
     refuses: def.refuses,
@@ -217,6 +219,8 @@ export const MEASURES: ValueTypeDef[] = [
     unit: 'pixel',
     reads: { '16px': '16px', '2.54 cm': '96px', '1 inch': '96px' },
     refuses: { '2em': 'length' },
+    // Written to a thousandth of a pixel, so one that is written and read back is the same.
+    tolerance: 0.0005,
     write: (p) => `${amountText(String(Math.round(Number(p) * 1000) / 1000))}px`,
     generate: () => `${Math.floor(Math.random() * 400)}px`,
   }),

@@ -223,8 +223,11 @@ export interface StepAction {
   closeness?: number;
   /** A value compared with each of a list: 5 is greater than (6, 5, or 4). */
   valueList?: Joined & { values: string[] };
-  /** How a value condition is read: is true (the false-values rule, default), is false, has a value, has no value. */
-  truth?: 'true' | 'false' | 'value' | 'novalue' | 'resolved';
+  /**
+   * How a value condition is read: is true (the false-values rule), as a value on its own is too (`itself`: what a
+   * given line names is asked whether it is there), is false, has a value, has no value.
+   */
+  truth?: 'itself' | 'true' | 'false' | 'value' | 'novalue' | 'resolved';
   /** Several options (select "a", "b" from ...). */
   values?: string[];
   /**
@@ -385,7 +388,7 @@ export interface StepAction {
    * a step uses `{{x}}`. `text` is the thing as written; `value` is set for a value; otherwise
    * `target` is the element it finds then.
    */
-  define?: { name: string; text: string; value?: string };
+  define?: { name: string; text: string; value?: string; of?: Operand };
   /** It reads the value of a given line's name, for the phrase that uses it: it gives that phrase nothing else. */
   given?: true;
   /**

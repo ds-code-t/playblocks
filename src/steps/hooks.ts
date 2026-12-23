@@ -139,7 +139,13 @@ export interface HookKit {
   kinds: Set<'page' | 'element' | 'check' | 'wait'>;
   screenshot(caption: string): Promise<boolean>;
   keepPage(): Promise<void>;
-  sentence(text: string, ifItFails: 'stop' | 'soft' | 'ignore', title: string): Promise<unknown>;
+  /** Run a line; `names`, what given lines named for it. */
+  sentence(
+    text: string,
+    ifItFails: 'stop' | 'soft' | 'ignore',
+    title: string,
+    names?: Record<string, unknown>,
+  ): Promise<unknown>;
   pause(): Promise<void>;
 }
 
@@ -233,7 +239,7 @@ export async function runHooks(moment: HookMoment, info: HookInfo, kit: HookKit)
  */
 export async function runTriggerItem(name: string, item: HookItem, kit: HookKit): Promise<void> {
   if (item.step) {
-    await kit.sentence(item.step, 'stop', `trigger: ${name}`);
+    await kit.sentence(item.step, 'stop', `trigger: ${name}`, item.names);
     return;
   }
   await current.run({ moment: 'afterPhrase', kind: 'phrase' } as HookInfo, () =>
@@ -248,7 +254,7 @@ export async function runTriggerItem(name: string, item: HookItem, kit: HookKit)
 
 async function runItem(name: string, item: HookItem, info: HookInfo, kit: HookKit): Promise<void> {
   if (item.step) {
-    await kit.sentence(item.step, 'stop', `${info.moment}: ${name}`);
+    await kit.sentence(item.step, 'stop', `${info.moment}: ${name}`, item.names);
     return;
   }
   const label = info.phrase ?? info.sentence ?? '';

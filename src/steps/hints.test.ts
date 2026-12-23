@@ -141,6 +141,16 @@ test("unknown-key: a name another line gave with `as` is that line's, and the st
   assert.deepEqual(over(['for every Row as "d":', 'click {{d}}', 'click {{d}}'], [1, 0, 0]), [[2, true]]);
 });
 
+test('found-in-one: values looked for in one thing, joined to another, are offered in both', () => {
+  const told = (line: string) => hintsFor([line]).find((x) => x.id === 'found-in-one')?.fix?.sentence;
+  assert.equal(
+    told('save every email in the "A" Section and the "B" Section as "x"'),
+    'save every email in (the "A" Section and the "B" Section) as "x"',
+  );
+  assert.equal(told('save every email in (the "A" Section and the "B" Section) as "x"'), undefined);
+  assert.equal(told('save every email in the "A" Section as "x"'), undefined);
+});
+
 test('a reference that cannot be read says why, and no other hint reads a name out of it', () => {
   const list = hintsFor(['save "Ada" as "who"', 'enter "{{name | upper}} {{who}}" into the "Name" Textbox']);
   assert.deepEqual(

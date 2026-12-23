@@ -117,7 +117,7 @@ const normText = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 
 /** A node's name, label, text or value against the text, by the description's comparing word and adverb. */
 function nodeTextMatches(n: SNode, text: string, d: Description, snap?: Snapshot, held = false): boolean {
-  const value = snap?.heldValue(n) ?? n.value ?? '';
+  const value = snap?.writtenValue(n) ?? n.value ?? '';
   // On a type whose elements hold a value of their own, a comparison word with no part named reads
   // what the element holds; only the words in front of the type read what it is called.
   const fields = held
@@ -398,7 +398,7 @@ export function wordsIn(snap: Snapshot, n: SNode): string[] {
     ...(shown === null ? [] : [shown, ...shown.split(' | ')]).filter((p) =>
       said.some((f) => f.includes(letters(p))),
     ),
-    snap.heldValue(n) ?? n.value ?? '',
+    snap.writtenValue(n) ?? n.value ?? '',
     ...(n.list ? [n.list.chosen, n.list.prompt ?? ''] : []),
     ...(n.from?.name === 'override' ? [n.name] : []),
   ];
