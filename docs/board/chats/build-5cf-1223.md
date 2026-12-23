@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 5cf of docs/plan.md, urgent: what pass 5bt found (findings 1 to 5), to completion
 started: 2026-12-23T08:03:18Z
-last seen: 2026-12-23T10:13:47Z
+last seen: 2026-12-23T10:28:41Z
 inbox mark: 2026-12-23T10:27:30Z
 
 ## Log
 - 2026-12-23T08:03:18Z started: Take step 5cf of docs/plan.md, urgent: what pass 5bt found (findings 1 to 5), to completion
 - 2026-12-23T08:03:20Z claimed step-5cf
 - 2026-12-23T09:56:11Z changed what step-5cf touches
+- 2026-12-23T10:28:41Z 5cf B (what contains {{k}} asks for) built with its guards and put-backs on 492fb5d9; the whole check runs; waits for 5bv's keptThings for the guard of the past
