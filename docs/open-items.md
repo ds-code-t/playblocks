@@ -1753,7 +1753,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by pass 5cs (`docs/board/messages/20261223T105441Z-pass-5cs-1223-to-lead-1222.md`): a press on a Text goes to the middle of its place; words hidden in a part are said. Step 5cx's, urgent.
 - Found by the pass of 6d-3 (`docs/board/messages/20261223T094830Z-pass-5co-1223-to-lead-1222.md`): a check of `it` or `them` over several passes where one of them is so. Step 5cp's, urgent.
 - Found by the pass of 6d-3 (`docs/board/messages/20261223T100208Z-pass-5co-1223-to-lead-1222.md`): a profile's guards left out, with nothing said, as the launch, a run's options or a folder's spelling choose it. Step 6d-5's, urgent.
-- Found by the pass of 5bn (`docs/board/messages/20261223T100523Z-pass-5cj-1223-to-lead-1222.md`): typing into a field of Inputmask that shows its blanks writes a wrong text; a kept thing of the last row is the next row's once it is gone. Step 5ct's, urgent.
+- Found by the pass of 5bn (`docs/review/2026-12-23-5bn-second-pass.md`): 1, 2 and 8, step 5ct's, urgent (typing into a mask that shows its blanks; a kept thing of the last row); 3 to 7 and 9, step 5cz's, urgent for 3 (a row with no markup is where the page says its words first).
 - Found by the pass of 6b-6 (`docs/review/2026-12-22-6b6-second-pass.md`): 1 to 5, step 6b-10's.
 - Seen by step 6a.7, once in five runs of `src/steps/shownsecret.e2e.ts`: a secret in the pictures of a page that turns (`t-turning`). Step 5ck's, urgent.
 - Found by pass 5bu (`docs/review/2026-12-22-5bu-second-pass.md`): 1 to 6, step 6b-9's, urgent for 1 (after `get A or B`, `click it` presses both).
