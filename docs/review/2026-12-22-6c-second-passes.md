@@ -1,6 +1,6 @@
-# Steps 6c-1a, 6c-1b and 6c-2: the second passes
+# Steps 6c-1a, 6c-1b, 6c-2 and 6c-3: the second passes
 
-Step 6c-2's pass is the last part of this page, findings 12 to 18.
+Step 6c-2's pass is the second part of this page, findings 12 to 18; step 6c-3's is the last, findings 19 to 28.
 
 Chat `pass-6c-1222`, 2026-12-22. This chat built neither of the two. It proves the lines of steps 6c-1a (one definition to a file: the shape, and a profile's own words) and 6c-1b (element and value types, named selectors, tree corrections and template functions as definitions, and the one editor) under "Second pass" in `docs/open-items.md`, by running the program as each line says (held call 57), and changes nothing but this page and its own step's line in `docs/plan.md`.
 
@@ -288,3 +288,140 @@ And nothing notices findings 12 to 16. The pairs of lines of finding 12 and the 
 - (4) 46 tests of who acts, each written down at every step of the way; `usePage` with a page shared by tests, a popup, a closed first page, in groups and in plain Playwright tests; a live session by the command line.
 - (5) Secrets by `{{secret: …}}` in the file, in the data and in code, `{{$mask(…)}}` and `[~mask: …~]` in what code gives, a map that is a secret itself, and code that fails with a secret in its message.
 - What it costs: a phrase in a project with a user of code, with none, and in front of the step; the same within the spread of the measure (91 to 98 ms a phrase; 131 to 143 ms where it reads out of 20,000 rows).
+
+# Step 6c-3: the second pass
+
+Chat `pass-5ce-1223`, 2026-12-23, which built none of it. It proves the line of step 6c-3 (custom steps) under "Second pass" in `docs/open-items.md` by running the program, and changes nothing but this page and step 5ce's line in `docs/plan.md`.
+
+The tree under test is main at `eea3398b`, on Linux with the installed Chrome, Node 22.24, two cores. The cases of findings 19 and 20 were run again at `c247579c` (steps 5bb, 5bn and 5br in it), and stand; the names of finding 21 were asked there first. "New" means that step 6c-3 brought it; "older" that the tree in front of it (`5238ca5d^`), built and run beside it, does the same with what it has. Nothing ran on Windows, and no custom step ran in an app: there is none here.
+
+## The answer in short
+
+| Point of the line | Result |
+| --- | --- |
+| (1) the guards, the demo's spec, and the 17 put-backs the line names | hold: each put-back fails a guard. Of 15 more of this chat's own, 9 do and six do not (finding 27) |
+| (2) some 80 custom steps, and 270 lines in a test | what fills a slot comes as what it is, in loops, conditions, places, flows, other browsers and tabs, in another custom step, in the background, as a cleanup and in a `whenever` line; three at once keep their own names; nothing of a slot is left behind, also where the test has a value of that name. Not clean: what it gives back (finding 19), a line with a profile of its own (finding 20), plain words that begin a thing (finding 24) |
+| (3) lines that hold `'(` and are no custom step | phone numbers, formulas and names with parentheses read as before or are refused with the line that does. One is not: a quote mark and a parenthesis by themselves (finding 26) |
+| (4) the Workbench | beginning one, saving, changing, copying (its helper file and constants too), exporting its profile, off and back hold, and an untouched file stays byte for byte. Not clean: findings 22 to 25 |
+| (5) `is a Button or a Link` | holds: 288 random claims (four sets; `every`, `any`, `no`, `exactly`; `or`, `and`, `not`; types, texts and named things; now and in the past), none wrong against a model. In the past `not` denies the whole claim, as `docs/open-items.md` says already ("Found by step 5bk") |
+
+Finding 19 comes first: a line presses in the wrong row, or holds of it, and passes. Mends of 19, 21, 22, 24 and 25, and of the first halves of 20 and 26, were tried together in a scratch copy (some 60 lines): each case is right then, and the unit guards, both `customstep.e2e.ts`, `itvalue`, `flowruns`, `held`, `several`, `users` and `joiners` pass.
+
+## Findings, most important first
+
+### 19. What a custom step gives back is `it` for a value, and another thing is `it` for a press (new; older for a flow)
+
+`'(give a row)'` ends with `return pb('get the "Bo" Row')`, with or without `gives: 'Row'`.
+
+| The line | What it does |
+| --- | --- |
+| `get the "Ada" Row, then '(give a row)', then click the "Pick" Button in it` | **presses Ada's**, and passes |
+| `…, then ensure it contains "Ada"` | **holds** |
+| `…, then ensure it contains "Bo"` | fails: it shows Ada's row |
+| `…, then save the 1st Cell in it as "w"` | saves **Ada** |
+| `…, then get it`, `log "{{it}}"`, `'(send (it))'` | Bo's row |
+| `'(give a row)', then click the "Pick" Button in it`, with nothing in front | refused: `"it" has nothing to refer to` |
+
+The guide says that what `run` returns is `it` for the next phrase. The same goes for a flow that returns a thing (`run "GiveRow", then click … in it`), and for `get {{bo}}` of a kept row; both are older. `wait for {{bo}}` is right.
+
+The cause: a phrase leaves two things to the next, what it gave (`ctx.gave`) and the element it was on (`ctx.prev`, `src/steps/run.ts`), and a run changes the first alone. A press, a place and a check of a thing read the second. Where a slot holds a thing, that one is `it`: after `'(open (the "Ada" Row))'`, which returns the first Cell of it, `click the "Pick" Button in it` presses in the row.
+
+Tried: where a phrase that is on no thing gives back an element, that element becomes `ctx.prev`, found as a kept one is (`namedOnPage`); some twelve lines. Every row above is right then, and the flow's. Left: `get {{bo}}`, and several things given back at once.
+
+### 20. A line with a profile of its own is read under one profile and done under another (new for custom steps; the reading is older)
+
+The project and Pega each have `say who`, and each their own `two (…) and (…)`, with other names for the slots. The first four lines are given `{ profile: 'Pega' }` as their options.
+
+| The line | What comes |
+| --- | --- |
+| `'(say who)'` | ``the `run` of "say who" is code (profiles/Pega/who.ts), and it runs only in a test`` |
+| `'(two (the "Ada" Row) and (the "Bo" Row))'` | `Cannot read properties of undefined (reading 'kind')` |
+| `'(only pega (3))'`, which Pega alone has | `no custom step "only pega ()" is defined in the profiles in force` |
+| `ensure the "Save" Button is dear`, a state of Pega's | `"dear" is not a known word` (older) |
+| `'(go pega)', then '(say who)'`, where the first calls `profile('Pega')` | the first message again |
+| `{{lines.first}}` with `{ dynamic: true }`, a line from the data that writes a custom step | the first message again |
+
+Steps nested under such a line, a flow with a profile, and `profile('Pega')` in front are right. `check` reads the line under Pega, so it says nothing of what the run refuses, and refuses `'(take (3))'`, which the run reads.
+
+Two causes. The code of a custom step is loaded for the words of the line as it is written, under the profile in force before it (`codeReady` in `src/steps/run.ts`); tried: the doer loads its own where it is not there yet (`src/steps/customrun.ts`, two lines), and the first, fifth and last rows are right. And a line is read before its own profile is in force; not mended: `readingUnder` does not do it, since `profileChain` asks the settings. My recommendation: the line's profile comes in force before it is read.
+
+### 21. Nothing reads the steps in a custom step's code (new)
+
+- **`check` says nothing of the line `clik the "Save" Button` in the code of a custom step.** Asked for that one file, it names the line. In a test or a flow it always does. `defs.add` answers ok to such code too.
+- **A name that only a custom step saves is asked about as if nobody did:** after `'(pay (3))'`, whose code says `save "{{n}}" as "paid"`, `check` says of `{{paid}}` that `nothing in the project saves "paid" or gives it another way`. So with `data.set` there.
+- **A custom step that only other custom steps use counts as used nowhere** (`defs.usage --uses`, which the Workbench asks before it switches one off).
+
+The cause: `specFiles` in `src/workbench/ops.ts` lists the specs and the flow files. Tried for the first: `check` reads the files of the definitions too, and names the line and the file, in each profile. The names and the uses should ask the same list.
+
+### 22. A custom step's block forgets that it is one (new)
+
+Open a file of two tests, go to the second and come back. The step reads as before, but its words are a menu of verbs now, and "Open the custom step" is gone from its menu. A verb picked there gives `click the "A" Row))', …`, which does not read. After a reload it is right until the next change of test. With it the quiet look of `log` goes (older).
+
+The cause: `piecesFromBlocks` in `src/workbench/site/sentence.js` takes a phrase's kind and pieces off its block, and neither `custom` nor `look`; `phraseJson` leaves out `custom`. Tried: both kept, three lines. The guard: go to another test of the file and back in `src/workbench/customstep.e2e.ts`. Step 6b-7 has the file.
+
+### 23. A step under a named profile is not read with that profile's words in the Workbench (older; custom steps run into it)
+
+In a test that says `profile('Shop')`, `'(ship (the "Ada" Row) by (express))'` is typed, and "define the custom step" asks where it goes, the Shop profile first. Saved there, it is on disk, and a run does it. But:
+
+- the list opens with the line still there and says `no custom step "ship () by ()" is defined in the profiles in force`, and offers "New custom step";
+- the step is added as a text step with that warning, and so it opens from then on;
+- the list never offers it.
+
+A state of Shop's goes the same way. The line itself is read under its profile once it is a block (`sentence.read`). What leaves the profile out: `annotateSteps` as a file opens (`src/workbench/ops.ts`), `parse` in the list, and `lineFromText`. Not mended.
+
+### 24. A choice that a slot lists may not be writable, and nothing says how (new)
+
+`define('custom step', 'turn (how: on/off/all)', …)` is taken by `defs.add` and `check`. `'(turn (on))'` reads; `'(turn (all))'` gives `")" cannot stand here`, and no line to try. So for `none`, `no` and `a` (`grade (g: a/b/c)`): words that begin a thing. `("all")` reads. The guide says that such words go in quotes; the refusal does not, where it does for `(the usual way)`.
+
+In the Workbench the field of such a slot writes what is typed as it stands, so `On hold`, `all` or `not yet!` typed over `late` makes a line that does not read, and only a person who knows the rule puts the quotes there.
+
+Tried: where a line stops in a slot that holds plain words, the line with them in quotes is offered if it reads (`read` in `src/backbone/engine.ts`, some 15 lines). The field could do the same. For a slot that lists its words, the line could simply take them: they are the slot's own.
+
+### 25. The Workbench begins one that cannot be saved, or cannot read its slot (new)
+
+- `'(mark (the "Ada" Row) as (new))'` offers `mark (row: Row) as (new: data)` and begins its code with `async ({ row, new }) =>`. Save says `this is no piece of code … Unexpected keyword 'new'`. So for `default`, `class`, `delete`, `in`.
+- `'(hand (it) over)'` offers a slot called `it`. It saves, and in its code `{{it}}` is what the phrase before gave, never the slot.
+
+Tried: `slotOf` in `src/backbone/newstep.ts` calls such a slot `value`. A definition with a slot called `it` could be refused as well.
+
+### 26. A quote mark and a parenthesis far apart are taken for one custom step (new)
+
+A calculator's keys: `click the '(' Button, then click the ')' Button` is refused: `'(' Button, then click the ')' is a custom step, and none stands here`, and the line it offers names one Button called `(' Button, then click the ')`. So is `ensure the "Formula" Text contains '(' and ')'`. In double quotes both read.
+
+Tried: in `customStepAt` (`src/backbone/quoted.ts`) a quoted text or a reference among the fixed words ends the search, since a definition may hold none there; one line. Both read then.
+
+With it, in the Workbench: `(555)` typed in the field of a value that stands in single quotes writes `'(555)'`, which is refused as a custom step. The field could write double quotes then. Not mended.
+
+### 27. What the guards miss
+
+These put-backs fail none of the line's unit files, its browser files and the demo's spec:
+
+- What a phrase before the custom step gave is still `it` in its code (`giveTo(data.scope, {})`).
+- What it gives is not asked for the kind `gives` says.
+- What fills a slot called `password` is kept as no secret (`handedIn`).
+- A name that the same line gave before it (`get … as "row", then '(send (…))'`) is not put back after it (`map.keep`).
+- A slot of one word that is no kind, `(x: nope)`, stands.
+- "New custom step" writes over one that is there.
+
+And nothing notices findings 19 to 26. The first three rows of finding 19 and the first two of finding 20 would each make a short test in `src/steps/customstep.e2e.ts`.
+
+### 28. Small points
+
+- **What a click gives back comes out as data.** With `run: () => pb('click the "Save" Button')`, the form the guard's own steps have, `it` is `{"element": …, "locator": "locator('pb=…')"}`: `then ensure it contains "Save"` compares that text, and `as "x"` keeps it.
+- **What its code switches on stays for the rest of the line:** who acts (`User "Alice" '(act as bob)', then …` goes on as Bob) and `profile('Pega')`. A setting that a line in it sets holds to the test's end. That follows from "it opens no scope"; the guide does not say it.
+- **Its line in a group of its own keeps nothing of what its code saves:** `'(pay (3))'` with `{ name: 'Pay' }`, then `{{Pay.paid}}` is nothing, where a plain `save` with that option is there. The code says that what it saves goes where the line's own would.
+- **Where no browser is open, `page` is undefined,** though its type says that it is there: `Cannot read properties of undefined (reading 'title')`.
+- **A step whose text has a quote mark escaped in the file,** or that a comment repeats, is told at the definition's line. A text that is thrown (`throw 'no'`) names no custom step, and a frozen error is lost for `Cannot assign to read only property 'message'`.
+- **`defs.add` of one with the same words and other slots writes over the one there,** in that one's file, and does not say so; the Workbench refuses it. `defs.copy --key 'inner (r: Row)'` of `inner (row: Row)` leaves code that reads `{{row}}`, and nothing says so.
+- **`(x: text)` filled with `(5)`** reads, and is refused as it runs: `takes a text, and this is the number 5`. A line could tell.
+- **Two texts in parentheses in one line** (`is '(1)' or '(2)'`): the refusal offers no line to try, where it does for one.
+- **Switched off by an agent or by hand while the Workbench is open,** its lines and the list keep it until the next edit or a reload.
+
+## What was run
+
+- (1) Each put-back alone, built, against `customstep.test.ts` twice, `definitionfile.test.ts` and both browser files; those that failed none against the demo's spec too.
+- (2) On pages of a table, a section, fields, links and buttons, two of them with parentheses in their names, on a server of its own. Slots with a row, a cell in a row, a kept element, `it`, `every Row`, a group, a value, a member, a function's value, texts with parentheses and quote marks, plain words, empty texts, nothing found. Slots called `page`, `is`, `data`, `constructor`, `toString`, `env`. Fixed words with commas, a colon, `%`, `ä`, `and then`. One that fails in twenty ways, for its file and line.
+- (2) What is left behind: every slot's name asked of the test after each line; who acts, the profile and the settings after it; a secret typed by one, looked for in every file of the run, the packed ones too (it is in the copy of the spec alone, as for a plain line).
+- (3) 66 lines read by the grammar of that project.
+- (4) A dozen runs of the window, and the command line in the same folder: `defs.add`, `defs.copy`, `defs.change`, `defs.show`, `defs.usage`, `profile.export`, and ten lines under the profile and under its export, alike.
+- What it costs: a custom step that does nothing takes 94 ms, `get "1"` 88.
