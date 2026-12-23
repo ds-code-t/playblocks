@@ -24,7 +24,7 @@ const page = new Snapshot({
     <select id="shut" disabled><optgroup id="group"><option id="one">1</option></optgroup></select>
     <select id="part"><optgroup id="gone" disabled><option id="two">2</option></optgroup></select>
     <div id="form"><input id="typed" data-pb-focused="1" data-pb-ring="1" required><input id="secret" type="hidden" required></div>
-    <p id="said" title=":checked [onclick] :hover">x</p>
+    <p id="here" online one-way="yes">Ada</p><p id="said" title=":checked [onclick] :hover">x</p>
   </body>`,
 });
 const found = (css: string): string[] =>
@@ -59,6 +59,8 @@ test('a selector asks what is ticked, chosen, off and in focus now, as a browser
     ['[title=":checked [onclick] :hover"]', ['said']],
     ["[title*=':hover']", ['said']],
     ['.a\\:checked', []],
+    // An attribute of the page's own that begins as one for a script does.
+    ['p[online][one-way="yes"]', ['here']],
   ];
   for (const [css, ids] of rows) assert.deepEqual(found(css), ids, css);
   // What the mouse pressed has the focus, and no ring.
@@ -83,10 +85,14 @@ test('what a page as it is kept cannot say is refused, and never answered with n
   assert.throws(() => found('li::before'), {
     message: 'bad CSS selector: ::before is no element of the page',
   });
-  for (const path of ['//td[@onclick]', 'xpath3=//td[matches(@onclick, "x")]'])
+  for (const path of [
+    '//td[@onclick]',
+    'xpath3=//td[matches(@onclick, "x")]',
+    'xpath3=//td[attribute::onclick]',
+  ])
     assert.throws(
       () => select(snapshotBackend(page), path),
-      { message: /^@onclick cannot be asked of a page as it is kept/ },
+      { message: /onclick cannot be asked of a page as it is kept/ },
       path,
     );
   assert.deepEqual(select(snapshotBackend(page), '//td[. = "@onclick"]').nodes, []);

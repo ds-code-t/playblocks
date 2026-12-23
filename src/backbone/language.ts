@@ -374,8 +374,8 @@ export function makeForm(key: string, make: RoleDef['make'], stem?: KindDef['ste
 
 /** Every written form of a word: role, text, and the tags of an alias. */
 export function formsOf(
-  word: WordDef,
-  kind: KindDef,
+  word: Pick<WordDef, 'key' | 'forms' | 'aliases'>,
+  kind: Pick<KindDef, 'roles' | 'stem'>,
 ): { role: string; text: string; tags?: string[]; made: boolean; alias?: boolean }[] {
   const out: { role: string; text: string; tags?: string[]; made: boolean; alias?: boolean }[] = [];
   for (const role of kind.roles) {

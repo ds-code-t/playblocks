@@ -8,6 +8,7 @@ import {
   layersOf,
   needProfile,
   profileDir,
+  readWithout,
   type RefusedDefinition,
   ROOT_PROFILE,
   showProfile,
@@ -50,13 +51,12 @@ export function effectiveProfile(
   const chain = profileChain(want, cwd);
   const me = chain.at(-1) ?? ROOT_PROFILE;
   const clashes = profileDir(cwd, want) ? showProfile(cwd, want).clashes : [];
-  return underProfile(cwd, want, (refused) => ({
-    profile: me,
-    chain,
-    entries: definitionsHere(cwd, layersOf(cwd, chain), me),
-    clashes,
-    refused,
-  }));
+  return underProfile(cwd, want, (refused) => {
+    // One that is wrong only once it is put in force is in force no more than any other: the one above it is.
+    const wrong = refused.length ? new Map(refused.map((r) => [r.own.file, r.error])) : undefined;
+    const layers = wrong ? readWithout(wrong, () => layersOf(cwd, chain)) : layersOf(cwd, chain);
+    return { profile: me, chain, entries: definitionsHere(cwd, layers, me), clashes, refused };
+  });
 }
 
 /** The element types PlayBlocks ships, those of the built-in profiles of the branch in force too: each with its layer. */

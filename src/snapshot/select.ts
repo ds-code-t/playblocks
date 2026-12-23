@@ -221,7 +221,8 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
       }
       const xp = kind === 'xpath' ? xpathEngine(s) : undefined;
       if (xp) {
-        for (const [asked, name] of bareOf(xp.expr).matchAll(/@([\w-]+)/g)) refuseDropped(name, asked);
+        for (const [asked, name] of bareOf(xp.expr).matchAll(/(?:@|\battribute::)([\w-]+)/g))
+          refuseDropped(name, asked);
         const found = xp.engine === 'xpath3' ? xpath3(snap.doc, xp.expr) : xpath(snap.doc, xp.expr);
         return { nodes: inScope(scope, els(found)), engine: xp.engine };
       }

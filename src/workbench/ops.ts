@@ -104,6 +104,7 @@ import {
   readPieces,
   stepEngine,
   verbRead,
+  withoutWrong,
   runPartsOf,
   type ValuePlace,
   underTheHood,
@@ -757,10 +758,11 @@ function definitionProblems(cwd: string): (SpecProblem & { file: string })[] {
   }));
   const said = new Set<string>();
   for (const name of profileFolders(cwd)) {
-    const wrong = (e: unknown, from = `profiles/${name}`) => {
-      const { message } = e as Error;
-      if (!said.has(message)) out.push({ line: 0, ...byFile(message, from) });
-      said.add(message);
+    const wrong = (e: unknown, of?: string) => {
+      const { file, problem } = byFile((e as Error).message, `profiles/${name}`);
+      const at = of ?? file;
+      if (!said.has(`${at}: ${problem}`)) out.push({ line: 0, file: at, problem });
+      said.add(`${at}: ${problem}`);
     };
     for (const { file, line } of unexported(cwd, name))
       out.push({
@@ -835,7 +837,8 @@ const checkOp = defineOp({
       ...files.flatMap(({ file, profile }) =>
         checkSpecText(read(file), ctx.cwd, flows, kept, told, profile).map((p) => ({ file, ...p })),
       ),
-      ...(i.file ? [] : definitionProblems(ctx.cwd)),
+      // A word a run stops at hides none of the others: the project is read without it, as the panel reads it.
+      ...(i.file ? [] : withoutWrong(ctx.cwd, () => definitionProblems(ctx.cwd))),
       // Word forms still guessed in the project's definitions: unsure until confirmed.
       ...(i.file
         ? []

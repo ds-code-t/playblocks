@@ -15,7 +15,7 @@
 // `{ usual: 'checkbox' }` is "do the usual", carrying every setting of the referenced definition;
 // a variant with `when` (or `unless`) is a conditional: use it only when that query holds on the
 // page.
-import { type SEVERITIES, type WAIT_FOR, type WHERE, WORD_SLOTS } from './typeparts.ts';
+import { foundTwice, type SEVERITIES, type WAIT_FOR, type WHERE, WORD_SLOTS } from './typeparts.ts';
 import {
   definitionOf,
   formByRule,
@@ -488,8 +488,8 @@ export function registerCategory(
     Category,
     'roles'
   > & { roles?: string[] };
-  if (cat.query && ((cat.roles?.length ?? 0) > 0 || cat.css))
-    throw new PbError('E_INPUT', `category "${name}" sets both query and roles/css; set one or the other`);
+  const twice = foundTwice(cat as Record<string, unknown>);
+  if (twice) throw new PbError('E_INPUT', `category "${name}": ${twice}`);
   checkVariants(name, cat.variants ?? []);
   checkSlots(name, cat);
   const had = custom.get(key(name));
@@ -511,6 +511,8 @@ function checkVariants(name: string, vs: Variant[]): void {
       );
     if (v.usual && !builtins[key(v.usual)] && !custom.has(key(v.usual)) && !builtinOf(v.usual))
       throw new PbError('E_INPUT', `category "${name}" refers to "${v.usual}", which is no element type`);
+    const twice = foundTwice(v as Record<string, unknown>);
+    if (twice) throw new PbError('E_INPUT', `category "${name}", variant ${v.name ?? '?'}: ${twice}`);
     checkSlots(`${name}, variant ${v.name ?? '?'}`, v);
     if (v.variants) checkVariants(name, variantList(v.variants));
   }

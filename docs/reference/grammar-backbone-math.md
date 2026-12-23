@@ -225,7 +225,7 @@ A refused line comes with where it stops, what could stand there, and up to thre
 
 ## 6. The hash and the kept proof
 
-- The proof result is kept under a hash of all definitions: every kind, template and word, and the engine's version. Text that only explains (`what`, `note`, `example`) is not part of it.
+- The proof result is kept under a hash of all definitions: every kind, template, word and tag, and the engine's version. Text that only explains (`what`, `about`, `example`) is not part of it.
 - The passing hash lives in Git: `src/backbone/proof.json`.
 - `grammar.prove` answers from it when the hash is the same, and builds again when any definition changed.
 - A proof that fails is never kept, and a test fails when the kept hash is not the hash of the definitions. So a change to the grammar cannot be merged without a passing proof.

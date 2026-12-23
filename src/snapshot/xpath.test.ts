@@ -60,3 +60,12 @@ test('a path finds what a browser finds by it', () => {
   ];
   for (const [path, ids] of rows) assert.equal(found(path), ids, path);
 });
+
+test('an XPath written with more than is read by itself says what reads it, with nothing on the page too', () => {
+  for (const path of ['//td/following-sibling::td', '//ul[count(li)=2]', '//none[name()="x"]'])
+    assert.throws(
+      () => xpath(page.doc, path),
+      (e: { possibleCause?: string }) => e.possibleCause?.includes(`xpath3=${path}`) === true,
+      path,
+    );
+});

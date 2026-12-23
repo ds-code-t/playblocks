@@ -174,6 +174,7 @@ class Parser {
         this.need(')');
       }
       if (tk.v === 'text') return { k: 'text' };
+      if (!Object.hasOwn(FUNCTIONS, tk.v!)) throw new PbError('E_INPUT', `XPath: there is no ${tk.v}() here`);
       return { k: 'fn', name: tk.v!, args };
     }
     return this.pathExpr();
@@ -181,10 +182,18 @@ class Parser {
 }
 
 function parseXPath(src: string): Expr {
-  const p = new Parser(tokenize(src));
-  const e = p.union();
-  if (p.i < p.toks.length) throw new PbError('E_INPUT', `XPath: unexpected "${p.peek()?.v ?? p.peek()?.t}"`);
-  return e;
+  try {
+    const p = new Parser(tokenize(src));
+    const e = p.union();
+    if (p.i < p.toks.length)
+      throw new PbError('E_INPUT', `XPath: unexpected "${p.peek()?.v ?? p.peek()?.t}"`);
+    return e;
+  } catch (e) {
+    if (!(e instanceof PbError)) throw e;
+    throw new PbError('E_INPUT', e.message, {
+      possibleCause: `it may be written with more of XPath than is read by itself, such as an axis (following-sibling::) or a function (count()): xpath3=${src} reads all of it`,
+    });
+  }
 }
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -233,6 +242,18 @@ interface Ctx {
   size: number;
 }
 
+/** The functions it reads, each given what its arguments come to: the words of the element where it has none. */
+const FUNCTIONS: Record<string, (c: Ctx, arg: (i: number) => Val) => Val> = {
+  last: (c) => c.size,
+  position: (c) => c.pos,
+  contains: (_c, arg) => str(arg(0)).includes(str(arg(1))),
+  'starts-with': (_c, arg) => str(arg(0)).startsWith(str(arg(1))),
+  'normalize-space': (_c, arg) => norm(str(arg(0))),
+  'string-length': (_c, arg) => str(arg(0)).length,
+  not: (_c, arg) => !truthy(arg(0)),
+  string: (_c, arg) => str(arg(0)),
+};
+
 function evalExpr(e: Expr, c: Ctx, root: Page): Val {
   switch (e.k) {
     case 'str':
@@ -254,29 +275,10 @@ function evalExpr(e: Expr, c: Ctx, root: Page): Val {
       if (e.op === 'or') return truthy(evalExpr(e.a, c, root)) || truthy(evalExpr(e.b, c, root));
       return compares(e.op, evalExpr(e.a, c, root), evalExpr(e.b, c, root));
     }
-    case 'fn': {
-      const arg = (i: number) => (e.args[i] ? str(evalExpr(e.args[i], c, root)) : (c.el.textContent ?? ''));
-      switch (e.name) {
-        case 'last':
-          return c.size;
-        case 'position':
-          return c.pos;
-        case 'contains':
-          return arg(0).includes(arg(1));
-        case 'starts-with':
-          return arg(0).startsWith(arg(1));
-        case 'normalize-space':
-          return norm(arg(0));
-        case 'string-length':
-          return arg(0).length;
-        case 'not':
-          return !truthy(evalExpr(e.args[0], c, root));
-        case 'string':
-          return arg(0);
-        default:
-          throw new PbError('E_INPUT', `XPath: function ${e.name}() is not supported`);
-      }
-    }
+    case 'fn':
+      return FUNCTIONS[e.name](c, (i) =>
+        e.args[i] ? evalExpr(e.args[i], c, root) : (c.el.textContent ?? ''),
+      );
   }
 }
 

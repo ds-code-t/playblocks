@@ -10,8 +10,12 @@ import { ATTR } from './model.ts';
 import { offByFieldset } from './roles.ts';
 import { type Written, writtenOf } from './written.ts';
 
-/** An attribute the markup never keeps: the page's scripts, what only a script checks, and PlayBlocks' own marks. */
-export const DROPPED_ATTRIBUTE = /^(?:on[\w-]*|nonce|integrity|srcdoc|data-pb-[\w-]*)$/i;
+/**
+ * An attribute the markup never keeps: the page's scripts, what only a script checks, and PlayBlocks' own marks.
+ * One of the page's own that is a word with `on` in front (`online`, `once`, `one-way`) is no script.
+ */
+export const DROPPED_ATTRIBUTE =
+  /^(?:on(?!(?:e|ce|ly|line|going|set|to|wards?|board\w*)$)[a-z]+|nonce|integrity|srcdoc|data-pb-[\w-]*)$/i;
 
 const FOCUSED = `[${ATTR.focused}="1"]`;
 const TICKED = `[${ATTR.checked}="true"]`;

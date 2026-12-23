@@ -19,7 +19,14 @@ import {
 import { isOf, lineOf, type MemberDef, memberDef, valueTypeDef } from '../lexicon/index.ts';
 import { editDistance } from '../registry/index.ts';
 import { looksLikeQuery, namedSelectors, type Node, operandKind, parseQuery } from '../select/index.ts';
-import { isDropped, rolesLike, selectorOf, Snapshot, snapshotBackend } from '../snapshot/index.ts';
+import {
+  isDropped,
+  noElementIn,
+  rolesLike,
+  selectorOf,
+  Snapshot,
+  snapshotBackend,
+} from '../snapshot/index.ts';
 import { describeText } from './bind.ts';
 import { waitsForCode } from './definitioncode.ts';
 import { readsOf } from './seen.ts';
@@ -251,6 +258,20 @@ function operandLeads(operand: string, at: Place): Leads[] {
   return role ? roleLeads('asks for', role) : [];
 }
 
+/** What is asked of a CSS selector that names what no page's element is called; how a state shows says that it means one by its `css=`. */
+function noSuchElement(operand: string): Leads[] {
+  const css = /^css=([\s\S]*)$/i.exec(operand)?.[1];
+  const name = css === undefined ? undefined : noElementIn(css);
+  return name === undefined
+    ? []
+    : [
+        {
+          problem: `asks for the element <${name}>, which is none of HTML's: only a page that makes one of its own has it`,
+          asks: true,
+        },
+      ];
+}
+
 function selectorLeads(name: string): Leads[] {
   const all = Object.keys(namedSelectors());
   if (all.includes(name)) return [];
@@ -280,7 +301,10 @@ function queryLeads({ query, state }: Held, at: Place): Leads[] {
           problem: `asks for a picture (${picture}), and a state is asked of every look at the page, where a picture is taken only for a thing: a type or a named selector may be found by one`,
         },
       ];
-    return operandsOf(parseQuery(query)).flatMap((o) => operandLeads(o, at));
+    return operandsOf(parseQuery(query)).flatMap((o) => {
+      const said = operandLeads(o, at);
+      return said.length || state ? said : noSuchElement(o);
+    });
   } catch (e) {
     return [{ problem: `does not read: ${(e as Error).message}` }];
   }

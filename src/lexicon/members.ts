@@ -103,6 +103,8 @@ export function wrongMembers(members: unknown, of: 'thing' | 'value'): string | 
     if (stray)
       return `the member "${name}" has "${stray}", which is no part of a member (${parts.join(', ')})`;
     if (of === 'thing' && !def.read) return `the member "${name}" does not say how it is read (read)`;
+    if (of === 'thing' && def.read === 'attribute:')
+      return `the member "${name}" is read by an attribute and names none (attribute:data-status)`;
   }
   return undefined;
 }

@@ -417,7 +417,18 @@ const isMap = (v: unknown): v is Record<string, unknown> =>
 const entriesOf = (map: Record<string, unknown>): [string, unknown][] =>
   Object.entries(map).filter(([, v]) => v !== undefined);
 
-const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** Whether two values say the same. Of a map that holds code nothing says the order its entries came in. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b))
+    return a.length === b.length && a.every((x, i) => sameValue(x, b[i]));
+  if (!isMap(a) || !isMap(b)) return JSON.stringify(a) === JSON.stringify(b);
+  const [had, has] = [entriesOf(a), entriesOf(b)];
+  const anyOrder = holdsCode(a) && holdsCode(b);
+  return (
+    had.length === has.length &&
+    had.every(([k, v], i) => (anyOrder ? k in b : has[i][0] === k) && sameValue(v, b[k]))
+  );
+}
 /** Where the line a place stands on begins and ends, its line break with it. */
 const lineOf = (text: string, start: number, end: number): [number, number] => {
   const from = text.lastIndexOf('\n', start - 1) + 1;
@@ -489,10 +500,14 @@ function mapEdited(text: string, shown: string, now: Record<string, unknown>, pa
   const close = (next.end as number) - 1;
   const last = (next.properties as Node[]).at(-1);
   const begin = (last?.end as number) ?? (next.start as number) + 1;
-  const pad = /^[ \t]*/.exec(out.slice(lineOf(out, close, close)[0]))?.[0] ?? '';
+  const padAt = (at: number) => /^[ \t]*/.exec(out.slice(lineOf(out, at, at)[0]))![0];
+  const pad = padAt(close);
+  // Beside the entries there, as far in as the last of them, where that one begins its line.
+  const by = last ? padAt(last.start as number) : pad;
+  const beside = by.length > pad.length && by.startsWith(pad) ? by : `${pad}  `;
   const between = out.slice(begin, close).trimEnd();
   const comma = last && !/^\s*,/.test(between) ? ',' : '';
-  const lines = fresh.map(([k, v]) => propertyOf(k, v, `${pad}  `)).join('\n');
+  const lines = fresh.map(([k, v]) => propertyOf(k, v, beside)).join('\n');
   return `${out.slice(0, begin)}${comma}${between}${linedAs(out, `\n${lines}\n${pad}`)}${out.slice(close)}`;
 }
 

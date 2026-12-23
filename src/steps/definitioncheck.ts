@@ -19,7 +19,7 @@ import { filesLost, unexportedDefinition } from '../data/index.ts';
 import { toPosix } from '../paths/index.ts';
 import { kinds, partsOfKind, PbError } from '../registry/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
-import { hasReference, unreadReferences } from '../template/index.ts';
+import { checkTemplate, hasReference, slipsIn, unreadReferences } from '../template/index.ts';
 import { readingUnder, stepEngine } from './core.ts';
 import { type Variants, variantList } from '../element-types/index.ts';
 import { CUSTOM_STEP, customLine, type CustomStepSays } from './customstep.ts';
@@ -183,11 +183,24 @@ interface QuietProblem {
 }
 
 function problemsOf(cwd: string, chain: string[], inForce: boolean, written?: string): QuietProblem[] {
-  const held = layersOf(cwd, chain).at(-1)?.held ?? [];
+  const { held = [], waiting = [] } = layersOf(cwd, chain).at(-1) ?? {};
   const out: QuietProblem[] = [];
-  if (!held.length) return out;
+  if (!held.length && !waiting.length) return out;
   const engine = stepEngine(cwd, chain);
   const verbsHere = engine.defs.words.filter((w) => w.kind === 'verb').map((w) => w.key);
+  // Which functions there are is known with the profile in force.
+  const unread = (text: string): string[] => (inForce ? checkTemplate(text) : []);
+  // A `while` that asks what is not there never holds, and nothing else would say so.
+  for (const own of [...waiting, ...held.map((h) => h.own)]) {
+    const when = own.parts.while === undefined ? '' : String(own.parts.while);
+    for (const why of unread(when)) out.push({ own, problem: `its \`while\` does not read: ${why}` });
+    for (const { said, like } of slipsIn(when))
+      out.push({
+        own,
+        problem: `its \`while\` asks "${said}", which is not there${orLike([like])}`,
+        asks: true,
+      });
+  }
   for (const { kind, key, own } of held) {
     const says = (problem: string) => out.push({ own, problem });
     if (inForce)
@@ -219,7 +232,9 @@ function problemsOf(cwd: string, chain: string[], inForce: boolean, written?: st
       const bad = unreadLine(steps, engine);
       if (bad) says(`the way to ${verb} has a line the grammar does not read: "${bad.line}" (${bad.why})`);
       else
-        for (const line of linesOf(steps))
+        for (const line of linesOf(steps)) {
+          for (const why of unread(line))
+            says(`the way to ${verb} has a line that no step can do: "${line}" (${why})`);
           out.push(
             ...namesNoType(line, engine).map((l) => ({
               own,
@@ -227,6 +242,7 @@ function problemsOf(cwd: string, chain: string[], inForce: boolean, written?: st
               problem: `the way to ${verb} ${l.problem}`,
             })),
           );
+        }
     }
     if (kind === 'verb' && way !== undefined && [uses, variantOf, above].every((x) => x === undefined))
       says(

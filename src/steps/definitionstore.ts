@@ -116,7 +116,12 @@ function tryWith(cwd: string, profile: string, kinds: KindDef[], files: string[]
   const wrong = wrongUnder(cwd, [profile, ...reachedFrom(cwd, profile)]);
   const others = new Map([...(wrong ?? [])].filter(([file]) => !mine.has(file)));
   const left = new Set(others.keys());
-  readWithout(left.size ? others : undefined, () => tryAmong(cwd, profile, kinds, files, change, left));
+  /** What stops a run with the files as they are, or as if those to change gave nothing where a run stops at one. */
+  const stops = (name: string) => stopsUnder(cwd, name, left);
+  const before = (name: string) => readWithout(wrong, () => stops(name));
+  readWithout(left.size ? others : undefined, () =>
+    tryAmong(cwd, profile, kinds, files, change, stops, before),
+  );
 }
 
 function tryAmong(
@@ -125,7 +130,8 @@ function tryAmong(
   kinds: KindDef[],
   files: string[],
   change: () => void,
-  left: ReadonlySet<string>,
+  stops: (name: string) => Map<string, PbError>,
+  before: (name: string) => Map<string, PbError>,
 ): void {
   const was = files.map((file) => ({
     file,
@@ -168,15 +174,15 @@ function tryAmong(
     for (const file of files) if (existsSync(file)) needNoQuietProblem(cwd, chain, file);
     if (kinds.every((k) => k.tools)) return;
     const reached = [profile, ...reachedFrom(cwd, profile)];
-    const wrong = reached.map((name) => ({ name, stops: stopsUnder(cwd, name, left) }));
-    if (wrong.every(({ stops }) => !stops.size)) return;
+    const now = reached.map((name) => ({ name, wrong: stops(name) }));
+    if (now.every(({ wrong }) => !wrong.size)) return;
     // What was wrong before stands as it did: it says so itself, and stops no other change.
     putBack();
-    const before = new Map(reached.map((name) => [name, stopsUnder(cwd, name, left)]));
+    const had = new Map(reached.map((name) => [name, before(name)]));
     make();
-    for (const { name, stops } of wrong)
-      for (const [path, error] of stops)
-        if (!before.get(name)!.has(path))
+    for (const { name, wrong } of now)
+      for (const [path, error] of wrong)
+        if (!had.get(name)!.has(path))
           throw name === profile
             ? error
             : new PbError('E_CONFIG', `under the profile ${name}, ${error.message}`, {

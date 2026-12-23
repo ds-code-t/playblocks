@@ -318,6 +318,14 @@ const SHAPES: Partial<Record<TypePart['kind'], [said: string, is: (v: unknown) =
   verb: ['a map of texts', (v) => isMap(v) && everyText(Object.values(v))],
 };
 
+/** What is wrong with a type, or a variant, that says how it is found twice over: only its query would be asked. */
+export const foundTwice = (def: Record<string, unknown>, of = ''): string | undefined => {
+  const roles = Array.isArray(def.roles) && def.roles.length > 0;
+  return def.query && (def.css || roles)
+    ? `it is found by its "query" and by its "${def.css ? 'css' : 'roles'}"${of}, and only the query would be asked: it says one or the other`
+    : undefined;
+};
+
 /** What is wrong with how the parts of a type are written, its variants' at every depth too: each is what the table says it holds. */
 export function wrongTypePart(def: Record<string, unknown>, of = ''): string | undefined {
   const not = (key: string, said: string, v: unknown) => `"${key}"${of} is ${said}, not ${JSON.stringify(v)}`;
@@ -332,8 +340,9 @@ export function wrongTypePart(def: Record<string, unknown>, of = ''): string | u
     const [said, is] = SHAPES[p.kind] ?? [];
     if (is && !is(v)) return not(top, said!, v);
   }
+  const twice = foundTwice(def, of);
   const { variants } = def;
-  if (variants === undefined) return undefined;
+  if (twice || variants === undefined) return twice;
   if (!variants || typeof variants !== 'object')
     return not('variants', 'a list or a map of variants', variants);
   for (const [k, v] of Object.entries(variants)) {

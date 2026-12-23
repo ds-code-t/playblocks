@@ -1,5 +1,5 @@
 // Templating: {{path}}, source prefixes, nesting, filters, defaults, and masking.
-export { checkTemplate, namesOf, onCommandReads, ops, unreadReferences } from './ops.ts';
+export { checkTemplate, namesOf, onCommandReads, ops, slipsIn, unreadReferences } from './ops.ts';
 export { hasNoValue, hasValue, isExpression, truthy } from './reading.ts';
 export { rewriteOperators } from './exprpre.ts';
 export {

@@ -9,6 +9,7 @@ import { main } from '../cli/index.ts';
 import { convert, readAsOf } from '../lexicon/index.ts';
 import { codeText } from '../registry/index.ts';
 import { type Backend, select } from '../select/index.ts';
+import { stepEngine, stoppersOf } from './core.ts';
 import { loadDefinitions } from './profiles.ts';
 
 function project(t: TestContext) {
@@ -182,6 +183,109 @@ test('a word a run stops at is shown as refused beside the others, and each can 
   assert.ok((await add('project', 'state', 'filed', shows)).ok);
   assert.equal((await view('default')).refused, undefined);
   assert.deepEqual((await run('check')).items, []);
+});
+
+test('a word that lines could be read two ways with is told by its file, and stops no other', async (t) => {
+  const { run, add, change, define, profile } = project(t);
+  profile('Pega');
+  const shows = { about: 'x', meaning: { shows: '.x' } };
+  // The first word of each is one a joiner, a claim or a line goes on with; each is found among the right ones.
+  define('state', 'in progress', shows);
+  define('state', 'for sale', shows);
+  define('state', 'and so on', shows);
+  define('value type', 'then', { writings: ['w\\d+'], reads: { w1: 'w1' } });
+  define('state', 'not done', shows, 'Pega');
+  const right = ['on hold', 'waiting for you', 'progress'];
+  for (const name of right) define('state', name, shows);
+  define('element type', 'State', css());
+  define('element type', 'Filter', css());
+  define('shortcut', 'in', { otherwise: 'Control+I' });
+
+  type View = { entries: { key: string }[]; refused?: { key: string; file: string; why: string }[] };
+  const view = async (name: string) => {
+    const r = await run('profile.effective', name, '--inherited', 'false');
+    assert.ok(r.ok, JSON.stringify(r.err));
+    const { entries, refused = [] } = r.items![0] as View;
+    // Each with what is wrong with it, not with the first of them.
+    for (const x of refused)
+      assert.ok(x.why.startsWith(`${x.file}: `) && x.why.includes(`"${x.key.split(' ')[0]}"`), x.why);
+    return { right: entries.map((e) => e.key).sort(), wrong: refused.map((x) => x.key).sort() };
+  };
+  const wrong = ['and so on', 'for sale', 'in progress', 'then'];
+  assert.deepEqual(await view('default'), { right: [...right, 'Filter', 'State', 'in'].sort(), wrong });
+  assert.deepEqual((await view('Pega')).wrong.includes('not done'), true);
+  const files = ((await run('check')).items as { file: string }[]).map((x) => x.file).sort();
+  assert.deepEqual(files, [
+    'profiles/Pega/states/not-done.ts',
+    'profiles/default/states/and-so-on.ts',
+    'profiles/default/states/for-sale.ts',
+    'profiles/default/states/in-progress.ts',
+    'profiles/default/value-types/then.ts',
+  ]);
+
+  // A run stops there and names them; one more is not written, a right one is, and each is taken back by itself.
+  try {
+    stepEngine();
+  } catch (e) {
+    assert.deepEqual([...stoppersOf(e).keys()].sort(), files.slice(1));
+  }
+  assert.throws(() => stepEngine(), /^PbError: profiles\/default\/states\/and-so-on\.ts: /);
+  refused(
+    await add('project', 'state', 'in review', shows),
+    /^not changed: profiles\/default\/states\/in-review\.ts: .*the word "in" could begin/,
+  );
+  assert.ok((await add('project', 'state', 'running late', shows)).ok);
+  for (const at of ['state/in progress', 'state/and so on', 'value type/then', 'state/for sale'])
+    assert.ok((await change(`project/${at}`, 'inherit')).ok, at);
+  assert.deepEqual((await view('default')).wrong, []);
+  assert.deepEqual((await view('Pega')).wrong, ['not done']);
+});
+
+test('a wrong word is mended and taken back beside a type that is wrong, here and in a profile inside', async (t) => {
+  const { add, change, define, profile, there } = project(t);
+  profile('Pega');
+  const shows = { about: 'x', meaning: { shows: '.x' } };
+  const stray = { ...shows, colour: 'red' };
+  for (const at of ['default', 'Pega']) {
+    define('element type', 'Lid', css({ tags: ['nowhere'] }), at);
+    define('state', 'stray', stray);
+    assert.ok((await add('project', 'state', 'stray', shows)).ok);
+    define('state', 'stray', stray);
+    assert.ok((await change('project/state/stray', 'inherit')).ok);
+    assert.equal(there('default/states/stray.ts'), false);
+    assert.ok((await change(`project/${at === 'Pega' ? 'Pega/' : ''}type/Lid`, 'inherit')).ok);
+  }
+  // One that is right by itself and clashes with a word further in is not written, whatever it said before.
+  define('verb', 'archive', { about: 'x', uses: [{ template: 'action.do' }], way: 'click it' }, 'Pega');
+  define('state', 'archive', stray);
+  refused(
+    await add('project', 'state', 'archive', shows),
+    /^not changed: under the profile Pega, profiles\/Pega\/verbs\/archive\.ts: "archive" is already a state/,
+  );
+});
+
+test('a word is judged by what it says now, in a process that judged it before', async (t) => {
+  const { add } = project(t);
+  const state = { about: 'x', meaning: { shows: '.x' } };
+  const verb = {
+    about: 'x',
+    way: 'click it',
+    uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
+  };
+  for (const [kind, key, parts, wrong, right] of [
+    ['state', 'stowed', state, { opposite: 'nope' }, { opposite: 'expanded' }],
+    ['verb', 'stow', verb, { ends: 'nope' }, { ends: 'collapsed' }],
+    ['verb', 'archive', verb, { needs: 'nope' }, { needs: 'typeable' }],
+  ] as const)
+    for (const [more, ok] of [
+      [wrong, false],
+      [right, true],
+      [wrong, false],
+    ] as const) {
+      const r = await add('project', kind, key, { ...parts, ...more });
+      assert.equal(r.ok, ok, `${key} ${JSON.stringify(more)}: ${r.err?.msg}`);
+      if (!ok) assert.match(String(r.err?.msg), /nope/);
+    }
 });
 
 test('a definition called "Profile" is one of its folder, which stays no profile', async (t) => {

@@ -14,7 +14,7 @@
 import { isBareNumber, unitFamily } from '../lexicon/index.ts';
 import { editDistance } from '../registry/index.ts';
 import { hasReference, opensReference, referenceEnd } from '../template/index.ts';
-import { type Compiled, compile, hashDefinitions, type Problem } from './compile.ts';
+import { type Compiled, compile, type Problem, type Tabled, tabled, wordProblems } from './compile.ts';
 import { ADVERB_SITES, type AdverbSite, type Definitions, type TemplateDef } from './language.ts';
 import { customProblem, type CustomStep, listedThere } from './customstep.ts';
 import { type Asked, type Misfit, misfits, type Unmeant, unmeant } from './fits.ts';
@@ -96,8 +96,13 @@ export interface Engine {
     takes: SlotTakes,
   ) => boolean;
   problems: Problem[];
-  hash: string;
 }
+
+/** What is built of a grammar's tables, which every set of definitions that reads alike shares. */
+export type Built = Pick<
+  Engine,
+  'compiled' | 'tables' | 'joinClass' | 'ownsNext' | 'joinPast' | 'thingStarts' | 'roleSets' | 'problems'
+>;
 
 const isCapitalTerm = (t: string): boolean => t === 'TYPE' || /^'[A-Z]/.test(t);
 
@@ -106,11 +111,21 @@ const NAMES = new Set(['TEXT', 'VALUE', 'REF', 'SLOT', 'PATTERN']);
 /** Where a possessive starts: a quote mark right after a word, a reference or a group, with `s` or a space next. */
 const POSSESSIVE = /^'(?:s(?![\w-])|(?=\s|$))/;
 
-export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): Engine {
+/** The engine of a set of definitions over the tables built for it, or for one that reads alike. */
+export const engineOver = (defs: Definitions, built: Built): Engine => ({
+  ...built,
+  defs,
+  templates: new Map(defs.templates.map((t) => [t.id, t])),
+  problems: [...wordProblems(defs), ...built.problems],
+});
+
+export const build = (defs: Definitions, opts?: { mode?: 'lr1' | 'lalr' }): Engine =>
+  engineOver(defs, buildOf(tabled(defs), opts));
+
+export function buildOf(defs: Tabled, opts: { mode?: 'lr1' | 'lalr' } = {}): Built {
   const compiled = compile(defs);
   const problems = [...compiled.problems];
   const tables = buildTables(compiled.start, compiled.productions, { mode: opts.mode ?? 'lalr' });
-  const templates = new Map(defs.templates.map((t) => [t.id, t]));
 
   // ---- joiner classes: like joins like, and the word after the joiner says which
   const joinClass = new Map<string, string>();
@@ -131,6 +146,7 @@ export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): 
           kind: 'join',
           message: `after "and" or "or", the word "${compiled.sample(t)}" could begin ${have} or ${cls}: a joiner must know what it joins from the word after it`,
           subjects: [compiled.sample(t), have, cls],
+          at: compiled.sample(t),
         });
       else joinClass.set(t, cls);
     }
@@ -183,13 +199,12 @@ export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): 
           ? `after "${before}", the next word "${next}" can be read two ways: it goes on with ${a}, or ${b} ends before it`
           : `after "${before}", with "${next}" next, what was read is both ${a} and ${b}`,
       subjects: [...new Set([a, b])],
+      at: next,
     });
   }
   return {
-    defs,
     compiled,
     tables,
-    templates,
     joinClass,
     ownsNext,
     joinPast,
@@ -200,7 +215,6 @@ export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): 
       ),
     ),
     problems,
-    hash: hashDefinitions(defs, ENGINE_VERSION),
   };
 }
 

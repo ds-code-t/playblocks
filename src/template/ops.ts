@@ -34,6 +34,7 @@ import { deltaOps } from './deltaops.ts';
 import { rootNames } from './query.ts';
 import { toQuery } from './reading.ts';
 import { readHead, references, scan } from './reference.ts';
+import { reservedSlips } from './reserved.ts';
 import { onResolve, resolve, templateProblem, unreadable } from './resolve.ts';
 import { toPosix } from '../paths/index.ts';
 
@@ -84,6 +85,10 @@ export function namesOf(ref: string): string[] {
     return [];
   }
 }
+
+/** What a text's references ask of a reserved object under a name a letter or two off one it has, each with that one. */
+export const slipsIn = (text: string): { said: string; like: string }[] =>
+  references(text).flatMap((r) => reservedSlips(r.raw));
 
 /** The top-level keys a line's {{ }} references read. */
 function refHeads(line: string): string[] {

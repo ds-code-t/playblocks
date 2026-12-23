@@ -15,9 +15,9 @@
 // definition changes the hash and runs the proof again.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { hashDefinitions, type Problem } from './compile.ts';
+import { hashDefinitions, type Problem, tabled } from './compile.ts';
 import { DEFINITIONS } from './definitions.ts';
-import { build, ENGINE_VERSION, type Engine, read } from './engine.ts';
+import { type Built, buildOf, ENGINE_VERSION, type Engine, engineOver, read } from './engine.ts';
 import { EXAMPLES, type Example, REFUSED } from './examples.ts';
 import type { Definitions } from './language.ts';
 import { LastUsed } from '../registry/index.ts';
@@ -67,8 +67,12 @@ export interface ProofResult {
   examples: { read: number; of: number; refused: number; refusedOf: number; problems: ExampleProblem[] };
 }
 
+/** What only explains a definition, and decides no reading. */
+const EXPLAINS = ['about', 'example', 'what', 'fixed', 'marks', 'miss'];
+
+/** A hash of everything the proof and the examples rest on. */
 export function hashOf(defs: Definitions, mode: 'lalr' | 'lr1' = 'lalr'): string {
-  return hashDefinitions(defs, `${ENGINE_VERSION}/${mode}`);
+  return hashDefinitions(defs, `${ENGINE_VERSION}/${mode}`, EXPLAINS);
 }
 
 export function readStored(file = PROOF_FILE): StoredProof | undefined {
@@ -102,11 +106,15 @@ export function checkExamples(
   return { read: ok, of: examples.length, refused: refusedOk, refusedOf: refused.length, problems };
 }
 
-/** The grammars used last, some 10 MB each: a day of the Workbench tries a new one with every word it writes. */
-const engines = new LastUsed<Engine>(KEPT_GRAMMARS);
-/** The engine for a set of definitions, built once while it is in use. */
+/** The tables used last, some 10 MB each: a day of the Workbench tries new ones with every word it writes. */
+const built = new LastUsed<Built>(KEPT_GRAMMARS);
+/** The engine for a set of definitions, its tables built once while they are in use. */
 export function engineFor(defs: Definitions = DEFINITIONS, mode: 'lalr' | 'lr1' = 'lalr'): Engine {
-  return engines.get(hashOf(defs, mode), () => build(defs, { mode }));
+  const of = tabled(defs);
+  return engineOver(
+    defs,
+    built.get(hashDefinitions(of, mode), () => buildOf(of, { mode })),
+  );
 }
 
 export function countsOf(engine: Engine): Counts {

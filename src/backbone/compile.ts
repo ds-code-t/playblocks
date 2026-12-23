@@ -12,6 +12,7 @@ import {
   type Definitions,
   type Form,
   formsOf,
+  type KindDef,
   type Part,
   parsePattern,
   stemOf,
@@ -48,6 +49,8 @@ export interface Problem {
   message: string;
   /** The words or templates it is about. */
   subjects: string[];
+  /** The written word it is seen at, where it is one of how lines are read. */
+  at?: string;
 }
 
 interface ProdMeta {
@@ -122,42 +125,109 @@ const q = (w: string): string => `'${w}'`;
 const isCapital = (text: string): boolean => /^[A-Z]/.test(text);
 const lowerFirst = (s: string): string => s[0].toLowerCase() + s.slice(1);
 
-/** A hash of everything that decides the grammar: the proof is cached under it. */
-export function hashDefinitions(defs: Definitions, engineVersion: string): string {
+/** What of a word no table is made from: what it says for people, for the runner, and of its tags and of other words (`wordProblems`). */
+type BesideTables =
+  | 'about'
+  | 'example'
+  | 'fixed'
+  | 'tags'
+  | 'needs'
+  | 'supplies'
+  | 'has'
+  | 'held'
+  | 'opposite'
+  | 'ends'
+  | 'gives'
+  | 'way';
+
+type TabledWord = Omit<WordDef, BesideTables> & { reserved?: true };
+type TabledTemplate = Omit<TemplateDef, 'about' | 'example' | 'miss'>;
+
+/**
+ * What the tables are made from, and nothing else: they are kept under a hash of it, so whatever is left
+ * out here cannot be read where they are made, and what rests on it is asked of the definitions themselves.
+ */
+export interface Tabled
+  extends Pick<Definitions, 'start' | 'joinClasses' | 'joiners' | 'joinSkips' | 'joinPast' | 'within'> {
+  kinds: Omit<KindDef, 'about' | 'example'>[];
+  templates: TabledTemplate[];
+  words: TabledWord[];
+  members?: TabledWord[];
+}
+
+const tabledWord = ({
+  about: _a,
+  example: _e,
+  fixed: _f,
+  tags,
+  needs: _n,
+  supplies: _s,
+  has: _has,
+  held: _h,
+  opposite: _o,
+  ends: _ends,
+  gives: _g,
+  way: _w,
+  ...word
+}: WordDef): TabledWord => ({ ...word, ...(tags?.includes('reserved') ? { reserved: true as const } : {}) });
+
+export const tabled = (defs: Definitions): Tabled => ({
+  start: defs.start,
+  joinClasses: defs.joinClasses,
+  joiners: defs.joiners,
+  joinSkips: defs.joinSkips,
+  joinPast: defs.joinPast,
+  within: defs.within,
+  kinds: defs.kinds.map(({ about: _a, example: _e, ...k }) => k),
+  templates: defs.templates.map(({ about: _a, example: _e, miss: _m, ...t }) => t),
+  words: defs.words.map(tabledWord),
+  members: defs.members?.map(tabledWord),
+});
+
+/** A hash of a set of definitions, whatever order their parts are written in, but for the parts named. */
+export function hashDefinitions(defs: object, under: string, but: readonly string[] = []): string {
   const stable = (v: unknown): unknown =>
     Array.isArray(v)
       ? v.map(stable)
       : v && typeof v === 'object'
         ? Object.fromEntries(
-            Object.entries(v as Record<string, unknown>)
-              .filter(
-                ([k, x]) =>
-                  ![
-                    'what',
-                    'about',
-                    'example',
-                    'group',
-                    'fixed',
-                    'marks',
-                    'miss',
-                    'tags',
-                    'needs',
-                    'supplies',
-                    'opposite',
-                    'ends',
-                    'gives',
-                    'has',
-                    'held',
-                  ].includes(k) && x !== undefined,
-              )
+            Object.entries(v)
+              .filter(([k, x]) => x !== undefined && !but.includes(k))
               .sort(([a], [b]) => (a < b ? -1 : 1))
               .map(([k, x]) => [k, stable(x)]),
           )
         : v;
   return createHash('sha256')
-    .update(engineVersion)
+    .update(under)
     .update(JSON.stringify(stable(defs)))
     .digest('hex');
+}
+
+/** What is wrong with what the words say of their tags and of one another, which no table is made from. */
+export function wordProblems(defs: Definitions): Problem[] {
+  const problems: Problem[] = [];
+  const states = new Set(defs.words.filter((w) => w.kind === 'state').map((w) => w.key));
+  const inLibrary = (tag: string): boolean => !!defs.tags?.[tag];
+  for (const w of defs.words) {
+    const bad = (message: string, ...more: string[]): void => {
+      problems.push({ kind: 'definition', message: `"${w.key}" ${message}`, subjects: [w.key, ...more] });
+    };
+    // Every tag a word carries or needs is a tag of the library, and so is what an adverb supplies.
+    for (const t of w.tags ?? [])
+      if (!inLibrary(t)) bad(`carries the tag "${t}", which is not in the tag library`, t);
+    for (const t of needTags(w.needs))
+      if (!inLibrary(t)) bad(`needs the tag "${t}", which is not in the tag library`, t);
+    // A state's opposite, and the state a verb ends in, are states of the grammar.
+    if (w.opposite !== undefined && (w.kind !== 'state' || !states.has(w.opposite)))
+      bad(`says its opposite is "${w.opposite}", which is no state`);
+    if (w.ends !== undefined && (w.kind !== 'verb' || !states.has(w.ends.replace(/^not /, ''))))
+      bad(`says it ends in "${w.ends}", which is no state`);
+    if (w.supplies !== undefined && w.kind !== 'adverb')
+      bad(`says it supplies the tag "${w.supplies}": only an adverb supplies one`);
+    else if (w.supplies !== undefined && !inLibrary(w.supplies))
+      bad(`supplies the tag "${w.supplies}", which is not in the tag library`);
+  }
+  return problems;
 }
 
 /** Fixed words as terminals: a run of capitalised words is one name, every other word stands alone. */
@@ -179,22 +249,22 @@ function literalTerms(text: string): string[] {
   return out;
 }
 
-export function compile(defs: Definitions): Compiled {
+export function compile(defs: Tabled): Compiled {
   const problems: Problem[] = [];
   const bad = (kind: Problem['kind'], message: string, subjects: string[]): void => {
     problems.push({ kind, message, subjects });
   };
   const kinds = new Map(defs.kinds.map((k) => [k.id, k]));
-  const templates = new Map<string, TemplateDef>();
+  const templates = new Map<string, TabledTemplate>();
   for (const t of defs.templates) {
     if (templates.has(t.id)) bad('definition', `the template ${t.id} is defined twice`, [t.id]);
     templates.set(t.id, t);
   }
-  const families = new Map<string, TemplateDef[]>();
+  const families = new Map<string, TabledTemplate[]>();
   for (const t of defs.templates)
     if (t.family) families.set(t.family, [...(families.get(t.family) ?? []), t]);
   // One key is one word: a second definition of a key is reported and left out.
-  const words = new Map<string, WordDef>();
+  const words = new Map<string, TabledWord>();
   for (const w of defs.words) {
     const have = words.get(w.key);
     if (have)
@@ -211,27 +281,6 @@ export function compile(defs: Definitions): Compiled {
         `the adverb "${w.key}" says nothing of what it applies to (appliesTo: ${Object.keys(ADVERB_SITES).join(', ')})`,
         [w.key],
       );
-    // Every tag a word carries or needs is a tag of the library, and so is what an adverb supplies.
-    for (const t of w.tags ?? [])
-      if (!defs.tags?.[t])
-        bad('definition', `"${w.key}" carries the tag "${t}", which is not in the tag library`, [w.key, t]);
-    for (const t of needTags(w.needs))
-      if (!defs.tags?.[t])
-        bad('definition', `"${w.key}" needs the tag "${t}", which is not in the tag library`, [w.key, t]);
-    // A state's opposite, and the state a verb ends in, are states of the grammar.
-    const state = (key: string) => defs.words.some((x) => x.kind === 'state' && x.key === key);
-    if (w.opposite !== undefined && (w.kind !== 'state' || !state(w.opposite)))
-      bad('definition', `"${w.key}" says its opposite is "${w.opposite}", which is no state`, [w.key]);
-    if (w.ends !== undefined && (w.kind !== 'verb' || !state(w.ends.replace(/^not /, ''))))
-      bad('definition', `"${w.key}" says it ends in "${w.ends}", which is no state`, [w.key]);
-    if (w.supplies !== undefined && w.kind !== 'adverb')
-      bad('definition', `"${w.key}" says it supplies the tag "${w.supplies}": only an adverb supplies one`, [
-        w.key,
-      ]);
-    else if (w.supplies !== undefined && !defs.tags?.[w.supplies])
-      bad('definition', `"${w.key}" supplies the tag "${w.supplies}", which is not in the tag library`, [
-        w.key,
-      ]);
     for (const site of Object.keys(w.appliesTo ?? {}))
       if (!(site in ADVERB_SITES))
         bad(
@@ -250,7 +299,7 @@ export function compile(defs: Definitions): Compiled {
   const wordList = [...words.values()];
   // A template with shapes is written once and stands once per shape: `@` is the shape.
   interface Inst {
-    t: TemplateDef;
+    t: TabledTemplate;
     makes: string;
     forms: Form[];
   }
@@ -282,11 +331,11 @@ export function compile(defs: Definitions): Compiled {
 
   // ---- how each word fills its templates; a variant takes its parent's and may only narrow them
   const fills = new Map<string, Filling[]>();
-  const own = (w: WordDef): Filling[] => {
+  const own = (w: TabledWord): Filling[] => {
     const out: Filling[] = [];
     for (const u of w.uses ?? []) {
       const ts = templates.has(u.template)
-        ? [templates.get(u.template) as TemplateDef]
+        ? [templates.get(u.template) as TabledTemplate]
         : families.get(u.template);
       if (!ts) {
         bad('definition', `"${w.key}" fills "${u.template}", which is not a template or a family`, [w.key]);
@@ -321,7 +370,7 @@ export function compile(defs: Definitions): Compiled {
     }
     return out;
   };
-  const resolve = (w: WordDef, seen: string[] = []): Filling[] => {
+  const resolve = (w: TabledWord, seen: string[] = []): Filling[] => {
     const done = fills.get(w.key);
     if (done) return done;
     let mine = own(w);
@@ -386,7 +435,7 @@ export function compile(defs: Definitions): Compiled {
     }
     // A reserved word (tag `reserved`) holds one place only: it has the forms it is given, and
     // needs none of the rest of its kind's (`where`, in the filter's place).
-    const reserved = !!w.tags?.includes('reserved');
+    const reserved = !!w.reserved;
     const rows = formsOf(w, kind)
       .filter((f) => !reserved || w.forms?.[f.role] !== undefined)
       .map((f) => ({ ...f, key: w.key, kind: w.kind }));
@@ -457,7 +506,7 @@ export function compile(defs: Definitions): Compiled {
   const classFor = (
     kindId: string,
     role: string,
-    group: WordDef[] | undefined,
+    group: TabledWord[] | undefined,
     forTemplate?: string,
   ): string => {
     let cls = `${kindId}.${role}`;
@@ -519,13 +568,13 @@ export function compile(defs: Definitions): Compiled {
   };
   /** Classes of words that may stand as a list: the class, and the joiner class of its list. */
   const wordLists = new Map<string, string>();
-  type Group = { filling: Filling; members: WordDef[] };
+  type Group = { filling: Filling; members: TabledWord[] };
 
   // The words that bind each template alike. A word in two such groups for the same form (`enter "A"`
   // and `enter "A" into …`) is written out in each, so nothing has to be decided at the word itself.
   const groupsOf = new Map<string, Group[]>();
   const sigsOf = new Map<string, Set<string>>();
-  const kindRoles = (t: TemplateDef): string[] => {
+  const kindRoles = (t: TabledTemplate): string[] => {
     const kind = kinds.get(t.boundTo ?? '');
     const out = new Set<string>();
     for (const f of parsed.get(t.id) ?? [])
@@ -565,18 +614,18 @@ export function compile(defs: Definitions): Compiled {
   const rolesOfText = new Map<string, Set<string>>();
   for (const f of forms)
     rolesOfText.set(f.text, (rolesOfText.get(f.text) ?? new Set()).add(`${f.kind}.${f.role}`));
-  const isSplit = (kindId: string, role: string, w: WordDef): boolean =>
+  const isSplit = (kindId: string, role: string, w: TabledWord): boolean =>
     (sigsOf.get(`${kindId}.${role}|${w.key}`)?.size ?? 0) > 1 ||
     (formsByWord.get(w.key) ?? []).some((f) => f.role === role && (rolesOfText.get(f.text)?.size ?? 0) > 1);
 
-  const lits = (t: TemplateDef, text: string, fixed?: string): Piece[] => {
+  const lits = (t: TabledTemplate, text: string, fixed?: string): Piece[] => {
     const terms = literalTerms(text);
     if (!fixed) literals.set(t.id, [...new Set([...(literals.get(t.id) ?? []), ...terms])]);
     for (const w of terms) literalWords.add(w);
     return terms.map((lit, i) => ({ sym: { lit }, label: null, fixed: i === 0 ? fixed : undefined }));
   };
 
-  const piecesOf = (t: TemplateDef, p: Part, group: Group | undefined): Piece[][] => {
+  const piecesOf = (t: TabledTemplate, p: Part, group: Group | undefined): Piece[][] => {
     const opt = (alts: Piece[][]): Piece[][] => (p.optional ? [[], ...alts] : alts);
     const named = (label: string | undefined, fallback: string): string | null => {
       const name = label ?? fallback;
@@ -779,7 +828,12 @@ export function compile(defs: Definitions): Compiled {
   for (const [text, set] of classesOfText) if (set.size > 1 && !text.includes(' ')) literalWords.add(text);
   for (const j of defs.joiners) {
     if (literalWords.has(j) || classesOfText.has(j))
-      bad('definition', `"${j}" is a joiner and cannot also be another word`, [j]);
+      problems.push({
+        kind: 'join',
+        message: `"${j}" is a joiner and cannot also be another word`,
+        subjects: [j],
+        at: j,
+      });
     literalWords.delete(j);
   }
 

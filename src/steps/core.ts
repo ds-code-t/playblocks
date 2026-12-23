@@ -20,6 +20,7 @@ import {
   KEPT_GRAMMARS,
   kindsOf,
   memberWords,
+  type Problem,
   type ProjectDefinitions,
   onProjectGrammar,
   type TakenOut,
@@ -75,13 +76,14 @@ import { currentSettings, onBlockBegins } from '../settings/index.ts';
 let given: ProjectDefinitions | undefined;
 const built = new LastUsed<Engine>(KEPT_GRAMMARS);
 
-/** The files of the definitions a grammar does not load for, by the error that says so. */
-const stoppers = new WeakMap<object, readonly string[]>();
+/** The files of the definitions a grammar does not load for, each with what it is wrong by, by the error that says so. */
+const stoppers = new WeakMap<object, ReadonlyMap<string, PbError>>();
 const stoppedBy = (files: readonly string[], e: PbError): PbError => {
-  stoppers.set(e, files);
+  stoppers.set(e, new Map(files.map((f) => [f, e])));
   return e;
 };
-export const stoppersOf = (e: unknown): readonly string[] => stoppers.get(e as object) ?? [];
+export const stoppersOf = (e: unknown): ReadonlyMap<string, PbError> =>
+  stoppers.get(e as object) ?? new Map();
 
 /** Use these project definitions (a test, or a tool) in place of the project's profiles. */
 export function useGrammar(defs: ProjectDefinitions | undefined): void {
@@ -186,12 +188,11 @@ function meaningsOf({ held }: DefinitionLayer): LayerMeanings {
 
 /**
  * What a chain of profiles says of the grammar, over PlayBlocks' own (`base`, with the project's types
- * as words): the innermost definition of each name. One that is PlayBlocks' own again, or that only
+ * as words): the innermost definition of each name (`held`). One that is PlayBlocks' own again, or that only
  * says what a word means, leaves the word as it is, with all that rests on it. A name is one word: a
  * definition takes the place of one of its own kind, and never of another kind's.
  */
-function grammarOf(layers: DefinitionLayer[], base: Definitions): ProjectDefinitions {
-  const held = innermost(layers);
+function grammarOf(held: readonly HeldDefinition[], base: Definitions): ProjectDefinitions {
   const words: WordDef[] = [];
   const templates: Definitions['templates'] = [];
   const wordKinds: Definitions['kinds'] = [];
@@ -285,9 +286,72 @@ function grammarOf(layers: DefinitionLayer[], base: Definitions): ProjectDefinit
 
 const kindSaid = (id: string): string => kinds().find((k) => k.id === id)?.said ?? id;
 
-/** The definitions in force that something is wrong with, by the names a problem gives. */
-const namedBy = (layers: DefinitionLayer[], subjects: readonly string[]): HeldDefinition[] =>
-  innermost(layers).filter((h) => subjects.some((s) => sameKey(s, h.key)));
+/** The definitions in force that a grammar is made of, in the order they make it: what may stand where, then the words. */
+function ofGrammar(layers: readonly DefinitionLayer[], base: Definitions): HeldDefinition[] {
+  const held = innermost(layers);
+  const structure = (['word kind', 'template', 'tag'] as const).map((k) => held.filter((h) => h.kind === k));
+  const words = new Set([...base.kinds.map((k) => k.id), ...structure[0].map((h) => h.key)]);
+  return [...structure.flat(), ...held.filter((h) => words.has(h.kind))];
+}
+
+/** Whether a problem is of how lines are read: it names what it was seen at, and not always what brings it. */
+const ofReading = (p: Problem): boolean => ['join', 'names', 'conflict'].includes(p.kind);
+const isAbout = (p: Problem, h: HeldDefinition): boolean => p.subjects.some((s) => sameKey(s, h.key));
+
+/** What is wrong with a grammar: in laying the project's definitions over PlayBlocks' own, or in the proof of them all. */
+interface Wrong {
+  problems: Problem[];
+  proof: boolean;
+}
+
+/**
+ * The definitions a grammar does not load for, where its problems do not say: each it stops with beside
+ * those before it that it loads with, and what is wrong then. Found by halves, since each try is a proof:
+ * among the ones that say a word a problem is seen at, where it loads with all the others.
+ */
+function inTheWay(
+  all: readonly HeldDefinition[],
+  suspects: ReadonlySet<HeldDefinition>,
+  wrongWith: (some: readonly HeldDefinition[]) => Wrong | undefined,
+): [HeldDefinition, Wrong][] {
+  const right: HeldDefinition[] = [];
+  const out: [HeldDefinition, Wrong][] = [];
+  /** `known`: something among them stops it. */
+  const take = (some: readonly HeldDefinition[], known: boolean): void => {
+    const wrong = known && some.length > 1 ? undefined : wrongWith([...right, ...some]);
+    if (!known && !wrong) right.push(...some);
+    else if (some.length === 1) out.push(...(wrong ? [[some[0], wrong] as [HeldDefinition, Wrong]] : []));
+    else {
+      const had = out.length;
+      const half = some.length >> 1;
+      take(some.slice(0, half), false);
+      take(some.slice(half), out.length === had);
+    }
+  };
+  const others = all.filter((h) => !suspects.has(h));
+  if (suspects.size && !wrongWith(others)) {
+    right.push(...others);
+    take([...suspects], true);
+  }
+  // What stops with none of them is of none.
+  else if (all.length && !wrongWith([])) take(all, true);
+  return out;
+}
+
+/** The words of a set of definitions as they are without some types of the project's: PlayBlocks' own again, or none. */
+const withoutTypes = (defs: Definitions, out: ReadonlySet<HeldDefinition>): Definitions => {
+  const types = [...out].filter((h) => h.kind === 'type' || h.kind === 'valuetype');
+  if (!types.length) return defs;
+  const isOut = (w: WordDef): boolean => types.some((h) => h.kind === w.kind && sameKey(h.key, w.key));
+  return {
+    ...defs,
+    words: defs.words.flatMap((w) =>
+      isOut(w) ? DEFINITIONS.words.filter((x) => x.kind === w.kind && x.key === w.key) : [w],
+    ),
+  };
+};
+/** What was found to stop a grammar, by the grammar: a tool asks again and again until it is mended. */
+const found = new LastUsed<ReadonlyMap<string, Wrong>>(KEPT_GRAMMARS);
 
 /**
  * What a command reads a project's grammar with: the chain of the profile named or in force, its element
@@ -322,7 +386,7 @@ onProjectGrammar({
       const words = [...called, ...projectTypeWords(new Set(), chain).map(({ carries: _c, ...w }) => w)];
       const types: ProjectDefinitions = words.length ? { remove: called.map((w) => w.key), words } : {};
       const { defs } = withProject(DEFINITIONS, types);
-      return [types, grammarOf(held, defs)];
+      return [types, grammarOf(innermost(held), defs)];
     }),
   engine: (cwd, whose) =>
     asked(cwd, whose, (chain, held, under) => {
@@ -612,48 +676,90 @@ function engineOver(
     blocks,
   );
   return built.get(key, () => {
-    let merged = withProject(base, given ?? {});
-    const refuse = (what: string, by?: HeldDefinition): never => {
-      const [first, ...more] = merged.problems;
-      throw stoppedBy(
-        by ? [by.own.file] : [],
+    const ours = withProject(base, given ?? {});
+    const all = ofGrammar(held, ours.defs);
+    /** The grammar with some of the project's definitions, and what is wrong with it before the proof: `block`, in the own profile of that block. */
+    const laid = (
+      some: readonly HeldDefinition[],
+    ): { defs: Definitions; problems: Problem[]; block?: number } => {
+      const under = withoutTypes(ours.defs, new Set(all.filter((h) => !some.includes(h))));
+      let merged = some.length ? withProject(under, grammarOf(some, under)) : { defs: under, problems: [] };
+      // A block's unnamed profile that changes words is a layer over the profiles, proved the same way.
+      for (const [k, b] of merged.problems.length ? [] : blocks.entries()) {
+        merged = withProject(merged.defs, b);
+        if (merged.problems.length) return { ...merged, block: k + 1 };
+      }
+      return merged;
+    };
+    /** The error for what is wrong, of the definitions behind it (`by`). */
+    const complain = ({ problems, proof }: Wrong, by: HeldDefinition[], whose?: string): PbError => {
+      const [first, ...more] = problems;
+      const files = [...new Set(by.map((h) => h.own.file))];
+      const who =
+        whose ??
+        (proof || !by.length || by[0].profile === ROOT_PROFILE
+          ? 'the project'
+          : `the profile ${by[0].profile}`);
+      return stoppedBy(
+        files,
         new PbError(
           'E_CONFIG',
-          `${by ? `${by.own.file}: ` : ''}${what}'s grammar does not load: ${first.message}`,
+          `${files.length ? `${files.join(' and ')}: ` : ''}${who}'s grammar ${proof ? 'does not pass the proof' : 'does not load'}: ${first.message}`,
           {
-            possibleCause: 'this may be because it changes a word it may not, or one already given above it',
+            possibleCause: proof
+              ? `this may be because a word or template of the profiles ${chain.join(', ')}${blocks.length ? " or of a block's own profile" : ''} or a type of the project clashes with another (npx playblocks grammar.prove --profile ${chain.at(-1)} says all)`
+              : 'this may be because it changes a word it may not, or one already given above it',
             candidates: more.slice(0, 5).map((p) => p.message),
           },
         ),
       );
     };
-    if (merged.problems.length) refuse('the project');
-    if (held.length) merged = withProject(merged.defs, grammarOf(held, merged.defs));
-    if (merged.problems.length) {
-      const [by] = namedBy(held, merged.problems[0].subjects);
-      refuse(!by || by.profile === ROOT_PROFILE ? 'the project' : `the profile ${by.profile}`, by);
-    }
-    // A block's unnamed profile that changes words is a layer over the profiles, proved the same way.
-    for (const [k, b] of blocks.entries()) {
-      merged = withProject(merged.defs, b);
-      if (merged.problems.length) refuse(`the own profile of block ${k + 1} from the outside`);
-    }
-    const proved = engineFor(merged.defs);
-    if (proved.problems.length) {
-      const [first, ...more] = proved.problems;
-      const files = [...new Set(namedBy(held, first.subjects).map((h) => h.own.file))];
-      throw stoppedBy(
-        files,
-        new PbError(
-          'E_CONFIG',
-          `${files.length ? `${files.join(' and ')}: ` : ''}the project's grammar does not pass the proof: ${first.message}`,
-          {
-            possibleCause: `this may be because a word or template of the profiles ${chain.join(', ')}${blocks.length ? " or of a block's own profile" : ''} or a type of the project clashes with another (npx playblocks grammar.prove --profile ${chain.at(-1)} says all)`,
-            candidates: more.slice(0, 5).map((p) => p.message),
-          },
-        ),
+    const isOurs = (p: Problem): boolean => !ofReading(p) && all.some((h) => isAbout(p, h));
+    const wrongWith = (some: readonly HeldDefinition[]): Wrong | undefined => {
+      try {
+        const { defs, problems } = laid(some);
+        const left = (problems.length ? problems : engineFor(defs).problems).filter((p) => !isOurs(p));
+        return left.length ? { problems: left, proof: !problems.length } : undefined;
+      } catch (e) {
+        // One that is wrong only without another left out here is not what stops them all.
+        if (!(e instanceof PbError)) throw e;
+        return undefined;
+      }
+    };
+    /** The error for what is wrong with them all: each definition behind it by its file, with its own. */
+    const stopped = (wrong: Wrong, forms: Compiled['forms'] = []): PbError => {
+      const [first] = wrong.problems;
+      if (isOurs(first))
+        return complain(
+          wrong,
+          all.filter((h) => isAbout(first, h)),
+        );
+      const idOf = (h: HeldDefinition): string => `${h.kind}:${h.key}`;
+      const each = found.get(key, () => {
+        const seenAt = new Set(wrong.problems.map((p) => p.at));
+        const saysOne = new Set(
+          forms.flatMap((f) => (f.text.split(' ').some((w) => seenAt.has(w)) ? [`${f.kind}:${f.key}`] : [])),
+        );
+        const suspects = new Set(all.filter((h) => saysOne.has(idOf(h))));
+        return new Map(inTheWay(all, suspects, wrongWith).map(([h, w]) => [idOf(h), w]));
+      });
+      const errors = all.filter((h) => each.has(idOf(h))).map((h) => complain(each.get(idOf(h))!, [h]));
+      if (!errors.length) return complain(wrong, []);
+      stoppers.set(errors[0], new Map(errors.flatMap((e) => [...stoppersOf(e)])));
+      return errors[0];
+    };
+    if (ours.problems.length) throw complain({ problems: ours.problems, proof: false }, []);
+    const merged = laid(all);
+    if (merged.block)
+      throw complain(
+        { problems: merged.problems, proof: false },
+        [],
+        `the own profile of block ${merged.block} from the outside`,
       );
-    }
+    if (merged.problems.length) throw stopped({ problems: merged.problems, proof: false });
+    const proved = engineFor(merged.defs);
+    if (proved.problems.length)
+      throw stopped({ problems: proved.problems, proof: true }, proved.compiled.forms);
     // A name no definition has is a type of its own (the fallback `Custom *`). The tables are shared
     // by grammars that read alike; the definitions, with the tags in force, are this grammar's own.
     const defs = {

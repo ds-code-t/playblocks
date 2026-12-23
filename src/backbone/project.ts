@@ -347,20 +347,14 @@ function withTags(
       });
   const words = defs.words.map((w) => {
     const given = extra[w.key] ?? [];
-    for (const t of [...given, ...(projectWords.has(w.key) ? (w.tags ?? []) : [])]) {
-      if (!library[t])
-        problems.push({
-          kind: 'definition',
-          message: `"${w.key}" is tagged "${t}", which is not in the tag library`,
-          subjects: [w.key, t],
-        });
-      else if (isLocked(t) && !had.get(w.key)?.includes(t))
+    // One that is not in the library is told with the rest of what the words say (`wordProblems`).
+    for (const t of [...given, ...(projectWords.has(w.key) ? (w.tags ?? []) : [])])
+      if (isLocked(t) && !had.get(w.key)?.includes(t))
         problems.push({
           kind: 'fixed',
           message: `a project may not give "${w.key}" the tag "${t}": PlayBlocks locks it`,
           subjects: [w.key, t],
         });
-    }
     const tags = [...new Set([...(w.tags ?? []), ...given])];
     return tags.length ? { ...w, tags } : w;
   });

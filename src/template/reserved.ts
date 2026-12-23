@@ -19,7 +19,7 @@ import {
   type,
   userInfo,
 } from 'node:os';
-import { PbError, withArticle } from '../registry/index.ts';
+import { editDistance, PbError, withArticle } from '../registry/index.ts';
 
 type Fn = () => unknown | Promise<unknown>;
 
@@ -139,6 +139,36 @@ export function builtInReserved(): {
       example: r.example ?? '',
       help: r.about ?? '',
     }));
+}
+
+/**
+ * The names in an expression that a reserved object does not have and that are a letter or two off one it has
+ * (`$INITIATOR.oss`), each with that one. Only a constant of PlayBlocks' own is the same before a run.
+ */
+export function reservedSlips(expression: string): { said: string; like: string }[] {
+  const bare = expression.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`/g, ' ');
+  const near = (name: string, all: Iterable<string>): string | undefined =>
+    [...all].find((n) => editDistance(n.toLowerCase(), name.toLowerCase(), 2) <= Math.min(2, n.length - 1));
+  return [...bare.matchAll(/\$([A-Z][A-Z0-9_]*)((?:\.[A-Za-z_]\w*)*)/g)].flatMap(([, name, path]) => {
+    const r = table.get(name);
+    if (!r) {
+      const like = near(name, table.keys());
+      return like ? [{ said: `$${name}`, like: `$${like}` }] : [];
+    }
+    let value: unknown = r.builtIn && r.kind === 'constant' ? r.fn() : undefined;
+    let at = `$${name}`;
+    for (const part of path.split('.').slice(1)) {
+      // The environment's variables are each machine's own.
+      if (!value || typeof value !== 'object' || Array.isArray(value) || at.endsWith('.vars')) return [];
+      if (!(part in value)) {
+        const like = near(part, Object.keys(value));
+        return like ? [{ said: `${at}.${part}`, like: `${at}.${like}` }] : [];
+      }
+      value = (value as Record<string, unknown>)[part];
+      at += `.${part}`;
+    }
+    return [];
+  });
 }
 
 /** Why a reference finds nothing, where it reads a reserved object that can say. */

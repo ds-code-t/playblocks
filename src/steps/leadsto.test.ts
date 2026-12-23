@@ -287,6 +287,92 @@ test('what a definition says wrongly of keys, a unit, a route, a condition or wh
   }
 });
 
+test('a selector of no element, a condition on what is not there and a way no step can do are told', async (t) => {
+  const { dir, add, told, define } = project(t);
+  mkdirSync(join(dir, 'profiles/Pega'), { recursive: true });
+  writeFileSync(
+    join(dir, 'profiles/Pega/profile.ts'),
+    "import { profile } from 'playblocks';\nexport default profile({});\n",
+  );
+  // Asked about: a page may make an element of its own.
+  define('element type', 'Pay Button', css({ css: 'buton.save', round: 'dvi' }));
+  define(
+    'element type',
+    'Card',
+    css({ css: 'app-card > li[data-a=bc]', variants: [{ name: 'red', css: 'crad.red' }] }),
+  );
+  define('named selector', 'save', { query: 'css=.a OR css=buton' });
+  define('state', 'lit', { about: 'x', meaning: { shows: 'css=tooltip.lit' } });
+  define('shortcut', 'keep', { otherwise: 'Control+S', while: '{{$INITIATOR.oss.name = "windows"}}' });
+  define('shortcut', 'open', { otherwise: 'Control+O', while: '{{$INITATOR.ci}}' });
+  define('shortcut', 'find', { otherwise: 'Control+F', while: '{{$INITIATOR.vars.HOMES = $USER.nme}}' });
+  const none = (at: string, name: string) =>
+    `? its ${at} asks for the element <${name}>, which is none of HTML's: only a page that makes one of its own has it`;
+  assert.deepEqual(await told(), {
+    'pay-button.ts': [none('`css`', 'buton'), none('`round`', 'dvi')],
+    'card.ts': [none('`css` in the variant "red"', 'crad')],
+    'save.ts': [none('`query`', 'buton')],
+    'keep.ts': ['? its `while` asks "$INITIATOR.oss", which is not there (is it "$INITIATOR.os"?)'],
+    'open.ts': ['? its `while` asks "$INITATOR", which is not there (is it "$INITIATOR"?)'],
+  });
+
+  // Refused, in the project and in a profile alike.
+  const uses = [{ template: 'action.do', accepts: { Obj: 'ActThing' } }];
+  const twice = /it is found by its "query" and by its "css"(?: in the variant "red")?, and only the query/;
+  for (const at of ['project', 'project/Pega'])
+    for (const [kind, key, parts, says] of [
+      ['element type', 'Lid', css({ query: 'css=.y' }), twice],
+      ['element type', 'Lid', css({ variants: [{ name: 'red', css: '.a', query: 'css=.y' }] }), twice],
+      [
+        'element type',
+        'Lid',
+        css({ members: { status: 'attribute:' } }),
+        /"status" is read by an attribute and names none/,
+      ],
+      [
+        'element type',
+        'Lid',
+        css({ while: '{{$nobody(1)}}' }),
+        /its `while` does not read: unknown function "nobody"/,
+      ],
+      [
+        'verb',
+        'stow',
+        { about: 'x', uses, way: 'enter "{{(1 +}}" into it' },
+        /a line that no step can do: .*bad query/,
+      ],
+      [
+        'verb',
+        'stow',
+        { about: 'x', uses, way: 'enter "{{$nobody(1)}}" into it' },
+        /unknown function "nobody"/,
+      ],
+    ] as const) {
+      const r = await add(kind, key, parts, at);
+      assert.equal(r.ok, false, `${at} ${key}`);
+      assert.match(String(r.err?.msg), says);
+    }
+});
+
+test('check names what is wrong beside a word a run stops at, and a refused type is in force no more', async (t) => {
+  const { run, told, define } = project(t);
+  define('state', 'in progress', { about: 'x', meaning: { shows: '.x' } });
+  define('state', 'stray', { about: 'x', meaning: { shows: '.x' }, colour: 'red' });
+  define('element type', 'Lid', css({ tags: ['nowhere'] }));
+  define('element type', 'Card', css({ css: 'buton' }));
+  define('verb way', 'click', { way: 'nudge it' });
+  const says = await told();
+  assert.deepEqual(Object.keys(says).sort(), ['card.ts', 'click.ts', 'in-progress.ts', 'lid.ts', 'stray.ts']);
+  assert.match(says['in-progress.ts'][0], /^the project's grammar does not pass the proof: .*the word "in"/);
+  const { entries, refused } = (await run('profile.effective', 'default', '--inherited', 'false'))
+    .items![0] as {
+    entries: { key: string }[];
+    refused: { key: string }[];
+  };
+  assert.deepEqual(entries.map((e) => e.key).sort(), ['Card', 'click']);
+  assert.deepEqual(refused.map((e) => e.key).sort(), ['Lid', 'in progress', 'stray']);
+});
+
 test('a definition of PlayBlocks copied as it is has nothing wrong with it', async (t) => {
   const { run } = project(t);
   const under = async (at: string) => {

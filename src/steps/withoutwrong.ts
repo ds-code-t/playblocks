@@ -19,13 +19,14 @@ export function wrongUnder(cwd: string, profiles: readonly string[]): Map<string
   let any = false;
   for (const name of profiles) {
     const chain = chainTo(cwd, name);
-    if (!stops(chain, undefined)) continue;
+    // Once one stops, each is read as far as it can be: what is wrong for one is told once for all.
+    if (!any && !stops(chain, undefined)) continue;
     any = true;
     for (let e = stops(chain, wrong); e; e = stops(chain, wrong)) {
-      const files = stoppersOf(e).filter((f) => !wrong.has(f));
+      const more = [...stoppersOf(e)].filter(([file]) => !wrong.has(file));
       // What no definition of a file is behind is told as it is, by whatever reads next.
-      if (!files.length) return wrong;
-      for (const f of files) wrong.set(f, e);
+      if (!more.length) return wrong;
+      for (const [file, why] of more) wrong.set(file, why);
     }
     // Those that are wrong by themselves were left out as they were read.
     for (const { refused } of readWithout(wrong, () => layersOf(cwd, chain)))

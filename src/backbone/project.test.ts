@@ -317,8 +317,10 @@ test("word tags: a tag library per profile, many tags per word, locked tags are 
   const of = (name: string) => tagLibrary(merged.defs).find((t) => t.name === name);
   assert.deepEqual([of('money')?.words, of('money')?.types], [['dollar'], ['Price']]);
   assert.deepEqual([of('page')?.words, of('page')?.types], [[], ['Price']]);
-  // A tag never changes which words a line is cut into: the proof's hash stays.
-  assert.equal(hashOf(merged.defs), hashOf(DEFINITIONS));
+  // A tag never changes which words a line is cut into: the tables are the same ones. What fits where
+  // goes by it, so the proof is another.
+  assert.equal(engineFor(merged.defs).tables, engineFor(DEFINITIONS).tables);
+  assert.notEqual(hashOf(merged.defs), hashOf(DEFINITIONS));
   assert.deepEqual(
     messages({
       tags: { metadata: { about: 'mine' }, own: { about: 'x', locked: true } },
@@ -329,7 +331,7 @@ test("word tags: a tag library per profile, many tags per word, locked tags are 
       'the tag "own" cannot be locked: only PlayBlocks\' own tags are',
       '"Nowhere" is tagged, but it is not a word',
       'a project may not give "Price" the tag "metadata": PlayBlocks locks it',
-      '"Price" is tagged "nothing", which is not in the tag library',
+      '"Price" carries the tag "nothing", which is not in the tag library',
     ],
   );
 });
@@ -406,4 +408,36 @@ test('grammar.tags lists the tag library in force and the tags of one word', asy
     tags: ['input', 'mouse'],
     needs: ['draggable'],
   });
+});
+
+test('grammars that read alike share their tables, and each is asked what its own words say', () => {
+  const uses = [{ template: 'action.do', accepts: { Obj: 'ActThing' } }];
+  const verb = { key: 'archive', kind: 'verb', way: 'click it', uses };
+  const state = { key: 'filed away', kind: 'state' };
+  const word = (more: object) =>
+    withProject(DEFINITIONS, { words: [{ ...verb, ...more }, state] } as never).defs;
+  const right = engineFor(word({ ends: 'filed away', needs: 'typeable' }));
+  assert.deepEqual(right.problems, []);
+  for (const [more, says] of [
+    [{ needs: 'nothing' }, /"archive" needs the tag "nothing"/],
+    [{ ends: 'filed' }, /"archive" says it ends in "filed", which is no state/],
+    [{ opposite: 'filed away' }, /"archive" says its opposite is "filed away"/],
+    [{ supplies: 'typeable' }, /"archive" says it supplies the tag "typeable": only an adverb/],
+    [{ tags: ['nobody'] }, /"archive" carries the tag "nobody"/],
+  ] as const) {
+    const wrong = engineFor(word(more));
+    assert.equal(wrong.tables, right.tables);
+    assert.match(wrong.problems[0]?.message ?? '', says);
+    assert.deepEqual(engineFor(word({})).problems, []);
+  }
+  // What decides a form does decide the tables: another spelling's tags, and the tag a word holds one place by.
+  const spelt = (tags: string[]) =>
+    engineFor(word({ aliases: [{ text: 'put away', role: 'base', tags }] })).compiled.forms.find(
+      (f) => f.text === 'put away',
+    )?.tags;
+  assert.deepEqual([spelt(['one']), spelt(['many'])], [['one'], ['many']]);
+  // And a line is read by this grammar's own needs, whichever was built first.
+  const line = 'archive the "Save" Button';
+  assert.equal(read(engineFor(word({})), line).ok, true);
+  assert.equal(read(engineFor(word({ needs: 'typeable' })), line).ok, false);
 });

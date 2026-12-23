@@ -404,3 +404,45 @@ export default define('user', 'Alice', {
     assert.equal(write({ values, inputs: {} }), text.replace('{ a: 1, b: 2 }', '{}'));
   }
 });
+
+test('a list keeps its text where nothing in it changed, code in its maps too; a new entry stands in line with the others', (t) => {
+  const file = join(tempDir(t, 'pb-def-'), 'above.ts');
+  const text = `import { define } from 'playblocks';
+
+export default define('comparing word', 'tops', {
+  meaning: [
+    // Two numbers.
+    { compare: (have, want) => have > want, type: 'number' }, // first
+    { type: 'text', shows: { a: 1, b: 2 } },
+  ],
+});
+`;
+  writeFileSync(file, text);
+  const write = (parts: Record<string, unknown>) => {
+    writeDefinitionFile(file, { kind: 'comparing word', name: 'tops', parts });
+    return readFileSync(file, 'utf8');
+  };
+  const [one, two] = readDefinitionFile(file)!.parts.meaning as Record<string, unknown>[];
+  const { compare, ...plain } = one;
+  assert.equal(write({ meaning: [{ ...plain, compare }, two] }), text);
+  // What is plain is in the order it is given, and what changed is written.
+  assert.notEqual(write({ meaning: [one, { ...two, shows: { b: 2, a: 1 } }] }), text);
+  writeFileSync(file, text);
+  assert.match(write({ meaning: [{ ...plain, type: 'money', compare }, two] }), /type: 'money'/);
+
+  for (const pad of ['\t', '    ']) {
+    writeFileSync(
+      file,
+      `import { define } from 'playblocks';\n\nexport default define('user', 'Alice', {\n${pad}values: {\n${pad}${pad}role: 'admin',\n${pad}},\n});\n`,
+    );
+    writeDefinitionFile(file, {
+      kind: 'user',
+      name: 'Alice',
+      parts: { values: { role: 'admin', age: 9 }, about: 'x' },
+    });
+    assert.equal(
+      readFileSync(file, 'utf8'),
+      `import { define } from 'playblocks';\n\nexport default define('user', 'Alice', {\n${pad}values: {\n${pad}${pad}role: 'admin',\n${pad}${pad}age: 9,\n${pad}},\n${pad}about: 'x',\n});\n`,
+    );
+  }
+});
