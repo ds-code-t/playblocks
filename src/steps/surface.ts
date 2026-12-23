@@ -77,6 +77,8 @@ export interface Seen {
   top?: boolean;
   /** Why a person cannot see it, in a few words, when that is known (covered, too faint to read). */
   why(): Promise<string | undefined>;
+  /** Which of these types it is, the first that it is, as the types are found. */
+  isA(types: readonly string[]): string | undefined;
   /** A state, by the type's own way, the project's or the state table; one nothing says how to tell is an error. */
   state(word: string, type?: string): Promise<boolean>;
   /** What it is read as: a member of it (`memberRead`), its text, or its value, by its type's own way. */

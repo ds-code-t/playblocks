@@ -1,5 +1,5 @@
 // Project configuration: finding it, loading it, and defineConfig.
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { REPORTER_PATH } from '../records/index.ts';
 import { defaultOf, importFile, PbError } from '../registry/index.ts';
@@ -162,7 +162,8 @@ export function buildConfig(loaded: unknown, opts: BuildOptions): Plain {
 export async function loadProject(file: string | undefined): Promise<Plain> {
   if (!file) return {};
   try {
-    return (await importFile(file)) as Plain;
+    // A tool that runs on (the Workbench) reads it again once it was changed.
+    return (await importFile(file, statSync(file).mtimeMs)) as Plain;
   } catch (e) {
     throw new PbError('E_CONFIG', `could not load ${file}: ${(e as Error).message.split('\n')[0]}`, {
       possibleCause: 'the file may have an error of its own (npx playwright test --list shows it)',

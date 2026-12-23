@@ -253,7 +253,8 @@ function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPatch {
 }
 
 /** The named profile the launch switches on: it is one, the Workbench's, else the environment's. */
-export const launchProfile = (): string | undefined => workbenchLayer().profile ?? envLayer().patch.profile;
+export const launchProfile = (env?: NodeJS.ProcessEnv): string | undefined =>
+  workbenchLayer(env).profile ?? envLayer(env).patch.profile;
 
 /** Keys of a profile's map that say how a named profile is made, not settings. */
 export const PROFILE_PARTS = ['includes', 'ordered', 'winners', 'under', 'attributes', 'learned'];
@@ -728,6 +729,8 @@ interface Layer {
   vars?: Record<string, string>;
   /** A profile's file, whose references are filled where it is switched on (`at`; none: outside every test). */
   file?: { header: object; where: string; at?: Scope };
+  /** The launch's choice, for this run alone: its variables, the Workbench's settings, the profile either switches on. */
+  launch?: true;
 }
 
 /** The profiles' files being filled now: a setting read meanwhile sees what is above them. */
@@ -758,7 +761,8 @@ function fillFile(patch: SettingsPatch, file: NonNullable<Layer['file']>, reach:
  * Every layer of the settings, outermost first: PlayBlocks' defaults, the root profile (its locale
  * under it), the launch block (the environment, then the Workbench), then each block's own. A named
  * profile comes in where it is switched on, each level once, under what the block that switched it on
- * sets itself. `start`: before the launch block applies. `blocksAlone`: without what lines changed.
+ * sets itself. `start`: before the launch block applies. `blocksAlone`: without what lines changed. `env`:
+ * the variables of the run.
  */
 function* layersOf(
   chain: Block[],
@@ -766,6 +770,7 @@ function* layersOf(
   moment: 'start' | 'launch',
   names: string[],
   blocksAlone = false,
+  env = process.env,
 ): Generator<Layer> {
   // The run, the worker and the master block's body come before the launch block; the test and
   // its steps after it.
@@ -815,15 +820,15 @@ function* layersOf(
   }
   yield* blocks(before);
   if (moment === 'start') return;
-  const env = envLayer();
+  const { patch: byEnv, from: vars } = envLayer(env);
   // The master block's own body stands around the launch block and not in it: the profile the launch
   // switches on is not in force there, so its lines are read by the words of the root profile's.
   const outside = !launch.length && before.some(([sc]) => sc.name === MASTER_NAME);
   const given = (p: SettingsPatch): SettingsPatch => (outside ? { ...p, profile: undefined } : p);
-  if (!outside) yield* named({ profile: launchProfile() });
+  if (!outside) for (const layer of named({ profile: launchProfile(env) })) yield { ...layer, launch: true };
   yield* blocks(launch);
-  yield { patch: given(env.patch), from: 'environment', vars: env.from };
-  yield { patch: given(workbenchLayer()), from: 'Workbench' };
+  yield { patch: given(byEnv), from: 'environment', vars, launch: true };
+  yield { patch: given(workbenchLayer(env)), from: 'Workbench', launch: true };
   yield* blocks(after);
 }
 
@@ -908,8 +913,8 @@ function joinLayers(
 /**
  * The launch block as rows (the Workbench shows it between the master block and the tests): each
  * setting's final value before any test changes it (each piece of one that is set piece by piece),
- * the layer it came from, and every layer's own value in order (the overridden ones are those before
- * the last).
+ * the layer it came from, every layer's own value in order (the overridden ones are those before the
+ * last), and whether it is the launch's choice, for this run alone.
  */
 export function launchRows(
   root = process.cwd(),
@@ -919,20 +924,24 @@ export function launchRows(
   value: unknown;
   from: string;
   layers: { layer: string; value: unknown }[];
+  launch?: true;
 }[] {
-  const flat = (p: SettingsPatch): Record<string, unknown> =>
-    Object.fromEntries(Object.entries(p).flatMap(([k, v]) => piecesOf(k, v)));
-  const layers: [string, Record<string, unknown>][] = [
-    ['default', flat(SETTINGS_DEFAULTS as SettingsPatch)],
-    ['master', flat(masterSettings(root))],
-    ['environment', flat(envLayer(env).patch)],
-    ['Workbench', flat(workbenchLayer(env))],
-  ];
-  const keys = [...new Set(layers.flatMap(([, p]) => Object.keys(p)))];
-  return keys.map((key) => {
-    const has = layers.filter(([, p]) => key in p).map(([layer, p]) => ({ layer, value: p[key] }));
-    const last = has.at(-1)!;
-    return { key, value: last.value, from: last.layer, layers: has };
+  const rows = new Map<string, { layer: string; value: unknown; launch?: true }[]>();
+  let pin: readonly string[] = [];
+  const add = ({ patch, from, launch }: Layer): void => {
+    // What a layer above pins is held, whatever this one says.
+    const own = unheld(patch ?? {}, pin);
+    pin = [...pin, ...[own.pin ?? []].flat()];
+    for (const [k, v] of Object.entries(own))
+      for (const [key, value] of v === undefined ? [] : piecesOf(k, v))
+        rows.set(key, [...(rows.get(key) ?? []), { layer: from, value, launch }]);
+  };
+  add({ patch: SETTINGS_DEFAULTS as SettingsPatch, from: 'default' });
+  for (const layer of layersOf([], root, 'launch', [], false, env)) add(layer);
+  return [...rows].map(([key, has]) => {
+    const { value, layer: from, launch } = has.at(-1)!;
+    const layers = has.map(({ layer, value }) => ({ layer, value }));
+    return { key, value, from, layers, ...(launch ? { launch } : {}) };
   });
 }
 

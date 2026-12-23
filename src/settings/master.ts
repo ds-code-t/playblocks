@@ -10,7 +10,7 @@
 //     if (system.os === 'windows') profile({ dialogWait: 5000 });
 //   });
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stepCalls } from '../spec-steps/index.ts';
 import {
@@ -114,7 +114,7 @@ export function useBodyRunner(run: typeof bodyRunner): void {
 async function runBody(scope: Scope, file: string, rel: string): Promise<void> {
   const b = readBlockFile(file, 'profile', rel);
   if (!b || b.args < 2) return;
-  const block = (await importFile(file, statSync(file).mtimeMs)) as ProfileBlock | undefined;
+  const block = (await importFile(file)) as ProfileBlock | undefined;
   // What is written there is not what the run was given: a body left out would leave out its guards.
   if (!block?.[PROFILE_BLOCK])
     throw new PbError('E_CONFIG', `${rel} has a body, and no profile came of running the file`, {

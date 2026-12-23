@@ -44,7 +44,7 @@ import type {
 import { howManyHolds, howManyTaken, quantityIn, quantityOf } from './quantity.ts';
 import { asksThing, isKindOfValue, looksInside, ofValues, placesThing } from './stands.ts';
 import { eachNamed, isCount, isPlural, isValue, meansOne, ofIt } from './tree.ts';
-import { definitionOf } from './definitions.ts';
+import { definitionOf, typesSaying } from './definitions.ts';
 import { fillsSlot, noneOfSlot } from './slot.ts';
 import { TEXT_WORDS } from './text.ts';
 import { asksTruth, countsAs, DataNode, isAnyThing, isDataType } from './data.ts';
@@ -60,8 +60,8 @@ interface Sides {
 export interface Adapter<N> {
   /** Every element of a type (any element when undefined), in page order, inside `within` when given. */
   /**
-   * `how` is a comparison word for the name (`whose name contains "Case"`: contain, start with, end
-   * with, match); with none, the name is matched the way the text in front of a type is. `so` is asked
+   * `how` is the comparison word the line writes for the name (`whose name contains "Case"`), by which it
+   * and its modifier are compared; with none, it is the name in front of a type. `so` is asked
    * of each before the innermost of those one in another is taken (`nests`). `by` is the thing asked for,
    * whose own words may say where it is looked for; with none, everything there is asked.
    */
@@ -86,6 +86,11 @@ export interface Adapter<N> {
    * one. `now`: none of one that something has to be opened for, since nobody reads it yet.
    */
   words?(n: N, type?: string, now?: boolean): string[];
+  /**
+   * What a thing that is there no more said last, where something kept it (the browser's own dialog, for `the
+   * Dialog`): a claim of what the thing says is asked of that where there is none.
+   */
+  saidLast?(th: Thing): string | undefined;
   /** A state of an element (checked, visible, red, empty, blank...). */
   state(n: N, state: string): Promise<boolean>;
   /**
@@ -397,14 +402,13 @@ const asksWords = (c: Claim): boolean =>
 /** Of how many that a claim did not hold for it is told what they say. */
 const SAW = 6;
 
+/** Whether a claim asks nothing but how what a thing says compares. */
+const ofSaying = (c: Claim): boolean =>
+  c.kind === 'all' || c.kind === 'any' ? c.items.every(ofSaying) : c.kind === 'couple' && !asksThing(c);
+
 /** What a thing is read as before its filters that compare a value are asked (`the Cell number containing "4"`). */
 const filtersRead = (th: Thing): string | undefined =>
   th.readAfter || isCount(th.vtype) ? undefined : th.vtype;
-
-/** How the finder matches a name: `is` and `equals` are its exact match (no mode). */
-function nameHow(word: string | undefined): string | undefined {
-  return word === undefined || word === 'is' || word === 'equals' ? undefined : word;
-}
 
 const NAME = memberRead('name');
 /**
@@ -413,7 +417,7 @@ const NAME = memberRead('name');
  */
 function saysName(
   f: Filter | PartFilter,
-): { word: string; names: Value[]; object: Value | ValueList } | undefined {
+): { word: string; names: Value[]; object: Value | ValueList; front?: true } | undefined {
   if (f.kind !== 'part' || f.read.length !== 1 || f.read[0] !== NAME) return undefined;
   const c = f.claim;
   if (c.kind !== 'couple' || c.and || (c.object.kind !== 'value' && c.object.kind !== 'list'))
@@ -425,7 +429,7 @@ function saysName(
     (c.object.kind === 'list' && names.length !== c.object.items.length)
   )
     return undefined;
-  return { word: c.is ? 'is' : c.word, names, object: c.object };
+  return { word: c.is ? 'is' : c.word, names, object: c.object, ...(f.front ? { front: true } : {}) };
 }
 
 /** Why `it`, or one of `them`, is not there. */
@@ -1117,17 +1121,15 @@ export class Evaluator<N> {
       // whose name is "Name" on a thing with no name in front is that name: one search, the same one
       // `the "Name" Textbox` makes. So is `whose name contains "Case"` and a pattern in front: the
       // finder's own name match in that mode.
-      let name = th.name;
-      let how: string | undefined;
+      let called: { name?: Value; how?: string } = th.name ? { name: th.name } : {};
       // What is named already is searched for no more: each is asked what it is called.
-      if (!name && !th.among) {
+      if (!th.name && !th.among) {
         const k = filters.findIndex(
           (f) => f.kind === 'part' && !f.not && !f.claim.not && saysName(f)?.object.kind === 'value',
         );
         const said = k >= 0 ? saysName(filters[k]) : undefined;
         if (said) {
-          name = said.names[0];
-          how = nameHow(said.word);
+          called = this.calledBy(said, said.names[0]);
           filters = filters.filter((_, j) => j !== k);
         }
       }
@@ -1135,8 +1137,7 @@ export class Evaluator<N> {
         const of = (type: string | undefined): Promise<N[]> =>
           this.a.find(type, {
             by: th,
-            ...(name ? { name } : {}),
-            ...(how ? { how } : {}),
+            ...called,
             ...(th.query ? { query: th.query } : {}),
             ...(scope !== undefined ? { within: scope } : {}),
             ...(so ? { so } : {}),
@@ -1464,13 +1465,11 @@ export class Evaluator<N> {
   async partHolds(it: Item<N>, f: PartFilter, scope?: N, type?: string): Promise<boolean> {
     const said = 'node' in it ? saysName(f) : undefined;
     if (said && 'node' in it) {
-      const how = nameHow(said.word);
       const res: boolean[] = [];
       for (const name of said.names) {
         let hit = false;
         const found = await this.a.find(type, {
-          name,
-          ...(how ? { how } : {}),
+          ...this.calledBy(said, name),
           ...(scope !== undefined ? { within: scope } : {}),
         });
         for (const m of found) if (await this.a.same(m, it.node)) hit = true;
@@ -1563,6 +1562,15 @@ export class Evaluator<N> {
     return r !== !!f.not;
   }
 
+  /**
+   * What a filter says a thing is called, for the finder: by the line's word, and the modifier it writes or
+   * the one in force. A pattern in front of a type only names it, as words there do.
+   */
+  calledBy(by: { word: string; front?: true }, name: Value): { name: Value; how: string } {
+    const modifier = name.modifier ?? (by.front ? undefined : this.opts.modifier);
+    return { name: { ...name, ...(modifier ? { modifier } : {}) }, how: by.word };
+  }
+
   /** How a comparison against this object is made: its modifier, the type and the profiles. */
   compareOpts(object: Operand | Fixed<N>, type?: string): CompareOptions {
     const adverb = (o: Operand): string | undefined =>
@@ -1610,6 +1618,12 @@ export class Evaluator<N> {
     return this.answer(() => low !== undefined && high !== undefined && between(have, low, high, how));
   }
 
+  /** Of a thing the line gives no type (`it`), the one it is of that says a comparing word its own way. */
+  async typeSaying(n: N, word: string): Promise<string | undefined> {
+    for (const type of typesSaying(word, this.opts.profiles)) if (await this.a.isType?.(n, type)) return type;
+    return undefined;
+  }
+
   async couple(
     n: N,
     word: string,
@@ -1636,7 +1650,9 @@ export class Evaluator<N> {
       return this.within(await this.holds(n, word, type), object, and, scope, type, undefined, lost);
     // A value read off a thing is a text to hold against, and no thing to look for in this one.
     if (object.kind === 'list' || (object.kind !== 'fixed' && isValue(object)))
-      return (await this.asked(word, object, scope, type, lost))(await this.holds(n, word, type));
+      return (await this.asked(word, object, scope, type ?? (await this.typeSaying(n, word)), lost))(
+        await this.holds(n, word, type),
+      );
     if (word === 'with' || word === 'contains') {
       // Looking inside the candidate: the quantifier or a count says how many must pass.
       if (object.kind === 'fixed') {
@@ -1912,9 +1928,13 @@ export class Evaluator<N> {
       ((claim.kind === 'state' && !ofValues(claim.state)) || claim.kind === 'same');
     this.#notThere = undefined;
     this.lostIn = undefined;
-    const found: Item<N>[] = ofElements
+    let found: Item<N>[] = ofElements
       ? (await this.nodes(inner as Thing, scope)).map((node) => ({ node }))
       : await this.set(kept ?? inner, scope, true);
+    if (!found.length && inner.kind === 'thing' && ofSaying(claim)) {
+      const said = this.a.saidLast?.(inner);
+      if (said !== undefined) found = [{ value: said }];
+    }
     /** Where nothing is as described, the thing that the description is held against, which is not there. */
     const lostIn = found.length ? undefined : (this.lostIn as string | undefined);
     this.#because = undefined;

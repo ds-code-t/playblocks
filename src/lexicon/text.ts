@@ -16,9 +16,8 @@
 // matches. The two Unicode forms of a letter (é) are one, except when the text is taken as written.
 //
 // A project's own adverb whose meaning is only code (`meaning: { compare: (have, want) => … }`) sees
-// text tidied and compares it by that code; it says no way of seeing text, so it cannot name an
-// element on a page that is found by a pattern.
-import { lettersIn, PbError } from '../registry/index.ts';
+// text tidied and compares it by that code.
+import { PbError } from '../registry/index.ts';
 import { textOf } from './reading.ts';
 import { DEFAULT_MODIFIER, definitionOf, type Modifier, type Sees, type UseContext } from './definitions.ts';
 
@@ -91,61 +90,4 @@ export function textMatches(actual: unknown, expected: unknown, adverb?: string,
   const a = seen(actual, m.sees ?? {}, lines);
   const e = seen(expected, m.sees ?? {}, lines);
   return m.sees ? by(a, e) : m(a, e, word, by);
-}
-
-/** How many letters a name may have that a pattern is made of: an engine stops at a longer one. */
-const LONGEST_NAME = 10_000;
-
-const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/**
- * A pattern for a name as a browser reports it (accessible names and visible text, whose spaces
- * the browser has already collapsed), for a page finder that matches by pattern, by a word that
- * compares text and an adverb.
- */
-export function namePattern(expected: string, adverb?: string, word = 'equals'): RegExp {
-  const sees = adverbDef(adverb).sees;
-  if (!sees)
-    throw new PbError(
-      'E_INPUT',
-      `"${adverb}" compares by its own definition, which says no way of seeing text, so it cannot name an element on the page`,
-      {
-        possibleCause:
-          'this may be because the adverb is a function only; give its definition `sees` to name elements with it',
-      },
-    );
-  if (expected.length > LONGEST_NAME)
-    throw new PbError(
-      'E_INPUT',
-      `nothing is found by a name of ${lettersIn(expected)} letters: ${LONGEST_NAME} is the most`,
-      {
-        possibleCause:
-          'this may be because the name is a whole text; a thing is found by some words of it too (the Row containing "…")',
-      },
-    );
-  textWord(word);
-  const how = word === 'is' ? 'equals' : word;
-  let body: string;
-  let flags = sees.case === 'any' ? 'iu' : 'u';
-  if (sees.only === 'letters') {
-    const letters = [...seen(expected, sees, false)].map(escRe);
-    body = letters.join('[^\\p{L}\\p{N}]*');
-    flags = 'iu';
-    const edge = '[^\\p{L}\\p{N}]*';
-    if (how === 'equals') return new RegExp(`^${edge}${body}${edge}$`, flags);
-    if (how === 'starts with') return new RegExp(`^${edge}${body}`, flags);
-    if (how === 'ends with') return new RegExp(`${body}${edge}$`, flags);
-    return new RegExp(body, flags);
-  }
-  if (sees.spacing === 'raw') {
-    body = escRe(expected);
-    if (how === 'equals') return new RegExp(`^${body}$`, flags);
-  } else {
-    // Any whitespace in the expected text matches any run of whitespace on the page.
-    body = escRe(seen(expected, {}, false)).replace(/ /g, '\\s+');
-  }
-  if (how === 'starts with') return new RegExp(`^\\s*${body}`, flags);
-  if (how === 'ends with') return new RegExp(`${body}\\s*$`, flags);
-  if (how === 'equals') return new RegExp(`^\\s*${body}\\s*$`, flags);
-  return new RegExp(body, flags);
 }

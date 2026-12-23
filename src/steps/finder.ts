@@ -6,7 +6,7 @@
 import type { Page } from '@playwright/test';
 import type { Driver, Gesture } from '../driver/index.ts';
 import { later, PbError, valueShort } from '../registry/index.ts';
-import { type Description, getCategory } from '../element-types/index.ts';
+import { compares, type Description, getCategory } from '../element-types/index.ts';
 import {
   evidence,
   evidenceLine,
@@ -31,6 +31,7 @@ import { forUse, hasReference, onlyReference, resolve } from '../template/index.
 import { own } from '../own/index.ts';
 import { currentSettings, timelineOf } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
+import { profilesInForce } from './core.ts';
 import type { StepAction, Target } from './grammar.ts';
 import type { Gave } from './itvalue.ts';
 import {
@@ -291,7 +292,7 @@ const lasts = (t: Target): boolean => {
   if ('it' in t) return false;
   const d = t as Description;
   if (d.held) return true;
-  const named = d.text === undefined || (d.exact && !d.match && !d.byName);
+  const named = d.text === undefined || d.exact;
   const more = d.ordinal ?? d.group ?? d.item ?? d.selector ?? d.quantity;
   return (
     named &&
@@ -627,11 +628,16 @@ function wordsFilled(d: Description, fill: (text: string) => string): string {
   return text;
 }
 
-/** A description with every reference in its words filled (its own and those of the things it is placed by). */
-function filledThing(d: Description, fill: (text: string) => string): Description {
+/**
+ * A description as the line means it now, with those of the things it is placed by: every reference in its
+ * words filled, and what a comparing word that names no adverb goes by, as a check does.
+ */
+export function asMeantNow(d: Description, fill: (text: string) => string): Description {
   const text = d.text !== undefined && hasReference(d.text) ? wordsFilled(d, fill) : d.text;
-  const context = d.context.map((c) => ({ ...c, target: filledThing(c.target, fill) }));
-  return { ...d, ...(text !== undefined ? { text } : {}), context };
+  const context = d.context.map((c) => ({ ...c, target: asMeantNow(c.target, fill) }));
+  const adverb = d.adverb ?? currentSettings().comparison;
+  const how = compares(d) ? { ...(adverb ? { adverb } : {}), profiles: profilesInForce() } : {};
+  return { ...d, ...(text !== undefined ? { text } : {}), ...how, context };
 }
 
 /** What a finder gives each adapter: the elements a step names, found in the frame. */
@@ -734,7 +740,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       looksAnywhere(d0) || inWholePage(d0) || d0.held ? {} : inHeld(d0) ? { ...at, scope: undefined } : at;
     // The description itself, its references filled, placed where a context put it, in what a
     // context scoped; the snapshot query reads it. What a context left out is no match.
-    const t1 = o.fill ? filledThing(t as Description, o.fill) : t;
+    const t1 = o.fill ? asMeantNow(t as Description, o.fill) : t;
     const placed = st.with?.length ? { ...t1, context: [...t1.context, ...st.with] } : t1;
     // Counted among what is left once a context has left something out (`not in the 1st Row, …`).
     const { q: d, ordinal } = targetQuery(placed, h.kind === 'desktop' || !!st.apart?.length);

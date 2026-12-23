@@ -31,7 +31,7 @@
   }
   function draw() {
     bar.innerHTML = '';
-    const launch = rows.filter((r) => r.from !== 'default' && r.from !== 'master');
+    const launch = rows.filter((r) => r.launch);
     const said = (list) =>
       list
         .slice(0, 3)
@@ -55,7 +55,7 @@
     refresh,
     state: () => ({
       master: at('master').length,
-      launch: rows.filter((r) => r.from !== 'default' && r.from !== 'master').length,
+      launch: rows.filter((r) => r.launch).length,
     }),
   };
 })();

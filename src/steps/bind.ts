@@ -1313,8 +1313,8 @@ function saidOf(r: Reading, c: BindCtx): Bound {
 /** A lexicon thing as the runner's description, where one says it all. */
 export function describeThing(o: Operand): Description | undefined {
   if (o.kind !== 'thing' || o.vtype || o.nth || o.test || o.among) return undefined;
-  // A comparison modifier is the lexicon's: such a thing is found by the lexicon.
-  if (JSON.stringify(o).includes('"modifier"')) return undefined;
+  // How what is read off it is compared is the lexicon's.
+  if (o.modifier) return undefined;
   // Data elements (row 16) are found in stored data by the lexicon, never on the page.
   if (/^Data( Row| Cell| Table)?$/.test(o.type ?? '')) return undefined;
   // So is a Thing in a stored value: each item the value holds.
@@ -1412,13 +1412,13 @@ export function describeThing(o: Operand): Description | undefined {
       (f.word === 'contains' || f.word === 'starts with' || f.word === 'ends with') &&
       f.object.kind === 'value' &&
       f.object.quote === 'double' &&
-      !f.object.modifier &&
       // One read as a value type is compared as it reads: the evaluator's.
       !f.object.vtype &&
       d.text === undefined
     ) {
       d.text = f.object.text;
       d.exact = false;
+      if (f.object.modifier) d.adverb = f.object.modifier;
       if (f.word !== 'contains') d.match = f.word;
     } else if ((f.word === 'contains' || f.word === 'with') && f.object.kind === 'thing') {
       // A thing inside it: the runner's own `contains` place (`the Dropdown with the "France" Selection`).
@@ -1660,9 +1660,10 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
   const held = heldValueCompare(subject, b.claim);
   // A comparison by a value type's definition (its precision and tolerance, `about`, a margin on
   // something read off the page) is the evaluator's.
+  const adverbIn = (x: Operand | Claim) => JSON.stringify(x).includes('"modifier"');
   if (
     typedCompare(subject, b) ||
-    (held === undefined && JSON.stringify([subject, b.claim]).includes('"modifier"'))
+    (held === undefined && (adverbIn(b.claim) || (adverbIn(subject) && !describeThing(subject))))
   )
     return { ...base, lex: { check: { subject, claim: b.claim } } };
   // A picture kept before: `the "Checkout" Clip is alike`, `… Clip's likeness is at least 80`.

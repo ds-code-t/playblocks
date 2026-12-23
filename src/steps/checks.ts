@@ -15,6 +15,7 @@ import {
   textOf,
   thereSaid,
   TypedValue,
+  typesSaying,
   WHY_GONE,
 } from '../lexicon/index.ts';
 import { PbError, valueSaid, valueShort } from '../registry/index.ts';
@@ -392,18 +393,28 @@ const said = (seen: Seen): string =>
   seen.held !== undefined ? `it holds ${valueSaid(seen.held)}` : `it shows ${valueSaid(seen.text)}`;
 
 /**
- * Whether a claim of what a dialog says may be about the browser's own (an alert, a question): `the Dialog`,
- * with nothing that tells one on the page from another. That is what it names where the page shows none.
+ * Whether a description is of a dialog with nothing that tells one on the page from another (`the Dialog`,
+ * `no Dialog`). Where the page shows none, the browser's own (an alert, a question) is what it names, for a
+ * claim of what a dialog says.
  */
-const browsersToo = (a: StepAction, t: Target): boolean =>
-  !!comparedBy(a) &&
-  !('it' in t) &&
-  !listOf(t) &&
-  t.category === 'Dialog' &&
-  t.text === undefined &&
-  t.ordinal === undefined &&
-  !t.states.length &&
-  !t.context.length;
+export const isAnyDialog = (d: Description): boolean =>
+  d.category === 'Dialog' &&
+  d.text === undefined &&
+  d.ordinal === undefined &&
+  !d.elsewhere &&
+  !d.states.length &&
+  !d.context.length;
+
+/** What the browser's own last dialog said, where a claim asks that of a thing the page shows none of. */
+const browserSaid = (a: StepAction, t: Target, s: Surface): string | undefined =>
+  comparedBy(a) && !('it' in t) && !listOf(t) && isAnyDialog(t) ? s.page?.dialog?.() : undefined;
+
+/** The failure of a claim of what the browser's own last dialog said. */
+function dialogFailure(said: string, a: StepAction, v: Against | undefined, type?: string): PbError {
+  const holds = saysIt(said, a, v, type);
+  const where = whereSaid(comparedBy(a), holds, said, v?.text, comparesBy(a, type));
+  return new PbError('E_ASSERT', `the last dialog said ${valueSaid(said)}${where}`);
+}
 
 /** A claim about one element: looked at again until it holds; a missing one fails saying so. */
 async function one(a: StepAction, t: Target, v: Against | undefined, k: DoKit): Promise<void> {
@@ -413,6 +424,9 @@ async function one(a: StepAction, t: Target, v: Against | undefined, k: DoKit): 
   const mode = a.expect && !not && seeksUnseen(a.expect) ? 'full' : k.mode;
   const presence = aboutPresence(a.expect);
   const type = typeOf(t);
+  // `it` has no type in the line: what it is matters where a type says the comparing word its own way.
+  const word = 'it' in t ? comparedBy(a) : undefined;
+  const saying = word ? typesSaying(word, profilesInForce()) : [];
   // Nothing there is an answer for a check of whether it is there or shown. A claim that it is not
   // shown holds (`hidden`, `invisible`, `not visible`, `not present`), as Playwright's toBeHidden
   // does; one that it is (`not hidden`) does not. Else it is looked for again.
@@ -424,7 +438,7 @@ async function one(a: StepAction, t: Target, v: Against | undefined, k: DoKit): 
   let dialog: string | undefined;
   const ok = await lookUntil(k, async () => {
     const hits = await s.now(a, t, mode);
-    dialog = hits.length || !browsersToo(a, t) ? undefined : s.page?.dialog?.();
+    dialog = hits.length ? undefined : browserSaid(a, t, s);
     if (dialog !== undefined) return saysIt(dialog, a, v, type) !== not;
     several = hits.length > 1 && !('it' in t) && !listOf(t) ? hits.length : 0;
     last = undefined;
@@ -442,7 +456,8 @@ async function one(a: StepAction, t: Target, v: Against | undefined, k: DoKit): 
       }
       found = true;
       last = seen;
-      if ((await holdsOn(seen, a, v, type)) === not) return false;
+      const kind = saying.length ? seen.isA(saying) : type;
+      if ((await holdsOn(seen, a, v, kind)) === not) return false;
     }
     if (absent || !last) return absent;
     // One of them that is gone answers as it would alone: that it is not there, or not shown, and no more.
@@ -450,10 +465,7 @@ async function one(a: StepAction, t: Target, v: Against | undefined, k: DoKit): 
     return !gone;
   });
   if (ok) return;
-  if (dialog !== undefined) {
-    const where = whereSaid(comparedBy(a), not, dialog, v?.text, comparesBy(a, type));
-    throw new PbError('E_ASSERT', `the last dialog said ${valueSaid(dialog)}${where}`);
-  }
+  if (dialog !== undefined) throw dialogFailure(dialog, a, v, type);
   if (several && !absent) throw severalFit(several, targetLabel(t), `${stepSaid(a)}: `);
   if (gone)
     throw new PbError(presence ? 'E_ASSERT' : 'E_STALE_REF', `${stepSaid(a)}: ${goneSaid(gone, 2)}`, {
@@ -544,10 +556,13 @@ async function tally(a: StepAction, d: Description, v: Against | undefined, k: D
   const not = !!a.not;
   let n = 0;
   let ok: unknown[] = [];
+  let dialog: string | undefined;
   const held = await lookUntil(k, async () => {
     const hits = await s.now(a, d);
     n = hits.length;
     ok = [];
+    dialog = n ? undefined : browserSaid(a, d, s);
+    if (dialog !== undefined) return quantityHolds(d, 1, saysIt(dialog, a, v, d.category) === not ? 0 : 1);
     for (const hit of hits) {
       const seen = await s.told(hit);
       if (seen && (await holdsOn(seen, a, v, d.category)) !== not) ok.push(hit);
@@ -558,6 +573,7 @@ async function tally(a: StepAction, d: Description, v: Against | undefined, k: D
   });
   // What it found holding is `it` and `them` for the phrase after.
   if (held) return s.them(ok);
+  if (dialog !== undefined) throw dialogFailure(dialog, a, v, d.category);
   const kind = categoryWord(d.category ?? '')?.singular ?? 'element';
   throw new PbError(
     'E_ASSERT',

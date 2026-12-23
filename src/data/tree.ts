@@ -15,9 +15,8 @@
 // that uses it. YAML, JSON and TypeScript data files are read (a TypeScript file's default export,
 // or its named exports); the Workbench never runs them, the run loads them.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { basename, join, relative, resolve } from 'node:path';
-import { PbError } from '../registry/index.ts';
+import { PbError, requireFile } from '../registry/index.ts';
 import { IGNORED } from './catalog.ts';
 import { parsePath, selectPath } from './path.ts';
 import { yaml } from './yaml.ts';
@@ -137,11 +136,9 @@ export function readDataFile(file: string): unknown {
   if (have && have.mtime === mtime) return have.value;
   let value: unknown;
   if (/\.[cm]?[jt]s$/i.test(file)) {
-    // A TypeScript or JavaScript data file is loaded by the run (Node strips the types); its
-    // default export is the value, else its named exports.
+    // Its default export is the value, else its named exports.
     try {
-      const mod = createRequire(import.meta.filename)(file) as Record<string, unknown>;
-      value = mod && typeof mod === 'object' && 'default' in mod ? mod.default : { ...mod };
+      value = requireFile(file);
     } catch (e) {
       throw new PbError('E_INPUT', `cannot load ${file}: ${(e as Error).message.split('\n')[0]}`);
     }

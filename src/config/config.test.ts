@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { utimesSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { buildConfig, deepMerge, defineConfig, mergeLayers, summarize } from './index.ts';
+import { tempDir } from '../../scripts/testkit.ts';
+import { buildConfig, deepMerge, defineConfig, mergeLayers, showConfig, summarize } from './index.ts';
 
 test('deep merge: objects merge, arrays replace', () => {
   const a = { use: { headless: true, trace: 'on' }, reporter: [['list']] };
@@ -23,6 +25,23 @@ test('sources show where each value came from', () => {
     'use.trace': 'default',
     'use.channel': 'env',
   });
+});
+
+test("a tool shows a project's config as it is now, whatever package.json says a file is", async (t) => {
+  for (const pkg of ['{ "type": "module" }', '{ "type": "commonjs" }', '{}']) {
+    const dir = tempDir(t, 'pb-config-');
+    writeFileSync(join(dir, 'package.json'), pkg);
+    const file = join(dir, 'playwright.config.ts');
+    for (const workers of [3, 4]) {
+      writeFileSync(
+        file,
+        `import { join } from 'node:path';\nexport default { workers: ${workers}, testDir: join('a', 'b') };\n`,
+      );
+      utimesSync(file, new Date(), new Date(Date.now() + workers * 1000));
+      const shown = await showConfig(dir);
+      assert.equal(shown.find((x) => x.key === 'workers')?.value, workers, pkg);
+    }
+  }
 });
 
 test('defineConfig keeps the raw project values for re-merging', () => {

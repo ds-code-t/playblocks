@@ -66,7 +66,7 @@ import {
 } from '../template/index.ts';
 import { profilesInForce } from './core.ts';
 import { describeThing } from './bind.ts';
-import { missing, noPast, refuseCut } from './checks.ts';
+import { isAnyDialog, missing, noPast, refuseCut } from './checks.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { isCheck, said, type StepAction, targetLabel, word } from './grammar.ts';
@@ -107,6 +107,8 @@ interface PageDeps {
   outside?: Adapter<PageNode>['outside'];
   /** The evaluator of another place a thing says it is in; a run with one place alone has none. */
   elsewhere?: (at: readonly object[]) => Promise<Evaluator<PageNode | DataNode>>;
+  /** What the browser's own last dialog said, where the run keeps it. */
+  dialog?: () => string | undefined;
 }
 
 /**
@@ -173,10 +175,10 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       const re = name?.quote === 'regex' ? name.text : undefined;
       const match: Description['match'] = re
         ? 'regex'
-        : how === 'starts with' || how === 'ends with'
+        : how === 'is' || how === 'equals' || how === 'starts with' || how === 'ends with'
           ? how
           : undefined;
-      const loose = !!name && ((!!how && how !== 'equals') || !!re);
+      const loose = !!name && (how === undefined || how === 'is' || how === 'equals' ? !!re : true);
       // (The finder's regex match is whole: ^(?:…)$.)
       const anchored =
         re === undefined
@@ -199,8 +201,9 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         ...(anchored !== undefined ? { text: anchored } : name ? { text: String(words ?? '') } : {}),
         ...(loose ? { byName: true } : {}),
         ...(match ? { match } : {}),
-        // Its comparing adverb (`that loosely equals "save"`) is the finder's own name match in that way.
+        // A comparison goes by its adverb and by what the profiles say its word means, as anywhere.
         ...(name?.modifier ? { adverb: name.modifier } : {}),
+        ...(how ? { profiles: profilesInForce() } : {}),
         exact: !loose,
         states: [],
         context: [],
@@ -220,6 +223,10 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         });
       }
       return deps.find(d, within, so);
+    },
+    saidLast(th) {
+      const d = describeThing(th);
+      return d && isAnyDialog(d) ? deps.dialog?.() : undefined;
     },
     state: async (n, s) => seenOf(n.snap, n.node).state(s),
     async relate(n, word, other, types) {
@@ -321,7 +328,8 @@ const warnedAt = new Map<string, number>();
  * The lexicon's evaluator over what a finder finds, on a page and a desktop alike: `on` gives the
  * finder for a description (the page it is on), `it` what the phrase before was on: one element, or
  * each of several (`it` and `them` alike), `named` the element a name was given to, `outside` what
- * stands outside the page, `elsewhere` the evaluator of another place, where a run has one.
+ * stands outside the page, `elsewhere` the evaluator of another place, where a run has one, and `dialog`
+ * what the browser's own last dialog said.
  */
 export function stepEvaluator(
   on: (d: Description) => Promise<{ find: Finder; host: DriverHost }>,
@@ -329,6 +337,7 @@ export function stepEvaluator(
   named: PageDeps['named'],
   outside?: PageDeps['outside'],
   elsewhere?: PageDeps['elsewhere'],
+  dialog?: PageDeps['dialog'],
 ): Evaluator<PageNode | DataNode> {
   const adapter = pageAdapter({
     async find(d, within, so) {
@@ -353,6 +362,7 @@ export function stepEvaluator(
     named,
     ...(outside ? { outside } : {}),
     ...(elsewhere ? { elsewhere } : {}),
+    ...(dialog ? { dialog } : {}),
   });
   const set = currentSettings();
   // Data elements answer beside the page's: a query can mix them.

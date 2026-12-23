@@ -228,6 +228,7 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
     gone: inner.gone?.bind(inner),
     member: inner.member?.bind(inner),
     whole: inner.whole?.bind(inner),
+    saidLast: inner.saidLast?.bind(inner),
     outside: inner.outside?.bind(inner),
     // The place gone to has data beside its elements, as this one has.
     elsewhere: inner.elsewhere?.bind(inner) as Adapter<N | DataNode>['elsewhere'],

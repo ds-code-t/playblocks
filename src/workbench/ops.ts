@@ -1103,7 +1103,7 @@ const launchShow = defineOp({
   name: 'launch.show',
   group: 'running',
   summary:
-    "The launch block: each setting's value for the next Workbench run with the layer it comes from (master, environment, Workbench) and every layer underneath, plus your own choices for Workbench runs (projects, headed, base URL, workers)",
+    "The launch block: each setting's value for the next Workbench run with the layer it comes from (master, a named profile, environment, Workbench), whether this launch alone sets it, and every layer underneath, plus your own choices for Workbench runs (projects, headed, base URL, workers)",
   tags: SPEC_READ,
   params: {},
   run(_i: Record<string, never>, ctx) {

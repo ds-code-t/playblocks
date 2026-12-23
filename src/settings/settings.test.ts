@@ -1111,6 +1111,57 @@ test('whoever follows the settings hears what a block or a line changed, each pi
   ]);
 });
 
+test("the launch's rows say what a run goes by: a named profile's settings, and what a pin holds", (t) => {
+  inProject(t, (dir) => {
+    const header = (name: string, settings: string) => {
+      mkdirSync(join(dir, 'profiles', name), { recursive: true });
+      writeFileSync(join(dir, 'profiles', name, 'profile.ts'), `export default profile(${settings});\n`);
+    };
+    header('default', "{ profile: 'Other', stepPause: 5, dialogWait: 4000, pin: 'dialogWait' }");
+    header('Other', "{ phrasePause: 11, stepPause: 12, focus: { normal: 'never' } }");
+    header('Shop', "{ phrasePause: 21, comparison: 'loosely' }");
+    const said = (env: Record<string, string>) => {
+      const keep = { ...process.env };
+      Object.assign(process.env, env);
+      try {
+        // What a run with these variables goes by, where no block sets anything.
+        const { settings } = settingsWithSources(new Scope('worker', 'w'));
+        const rows = launchRows(dir, { ...process.env });
+        for (const { key, value } of rows) {
+          const [top, ...parts] = key.split('.');
+          const got = parts.reduce<unknown>(
+            (v, part) => (v as Record<string, unknown> | undefined)?.[part],
+            settings[top as keyof typeof settings],
+          );
+          assert.deepEqual(got, key === 'pin' ? [value].flat() : value, key);
+        }
+        return Object.fromEntries(rows.map((r) => [r.key, `${r.from}${r.launch ? ', the launch' : ''}`]));
+      } finally {
+        for (const k of Object.keys(process.env)) if (!(k in keep)) delete process.env[k];
+      }
+    };
+    const usual = said({});
+    assert.equal(usual.phrasePause, 'profile Other');
+    assert.equal(usual.stepPause, 'master');
+    assert.equal(usual['focus.normal'], 'profile Other');
+    assert.ok(!Object.values(usual).some((from) => from.endsWith('the launch')));
+    const shop = said({
+      PLAYBLOCKS_PROFILE: 'Shop',
+      PLAYBLOCKS_DIALOG_WAIT: '9000',
+      PLAYBLOCKS_STEP_PAUSE: '7',
+    });
+    assert.equal(shop.phrasePause, 'profile Shop, the launch');
+    assert.equal(shop.comparison, 'profile Shop, the launch');
+    assert.equal(shop.stepPause, 'environment, the launch');
+    assert.equal(shop.dialogWait, 'master', 'pinned there');
+    const chosen = said({ [LAUNCH_ENV]: JSON.stringify({ profile: 'Shop', phrasePause: 31 }) });
+    assert.deepEqual(
+      [chosen.phrasePause, chosen.comparison],
+      ['Workbench, the launch', 'profile Shop, the launch'],
+    );
+  });
+});
+
 test('a line goes by the settings it began with and by what is set from inside it; the others see both', (t) => {
   inProject(t, () => {
     withScope('test', 't', () => {

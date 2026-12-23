@@ -302,8 +302,9 @@ export function compare(word: string, have: unknown, want: unknown, o: CompareOp
   }
   if (want instanceof RegExp || w === 'match') return matches(w, have, want, o);
   if (w === 'equals') {
-    // An adverb that takes the text as it is written, or sees it its own way, compares text.
-    const text = o.adverb !== undefined && !m.as && (!m.sees || Object.keys(m.sees).length > 0);
+    // An adverb that takes the text as it is written, only some of its signs, or by code, compares text; one
+    // that says how letters count (`loosely`) says nothing of a number.
+    const text = o.adverb !== undefined && !m.as && (!m.sees || !!m.sees.spacing || !!m.sees.only);
     const type =
       o.as ??
       m.as ??
@@ -356,7 +357,10 @@ function matches(word: string, have: unknown, want: unknown, o: CompareOptions):
         : word === 'ends with'
           ? `(?:${re.source})$`
           : re.source;
-  return new RegExp(src, re.flags).test(seeText(have, o.adverb, false, o.at));
+  // A pattern says itself which signs count: of the adverb, how it takes the spacing and whether case counts.
+  const { spacing, case: letters, only } = adverbDef(o.adverb, o.at).sees ?? {};
+  const flags = (letters === 'any' || only) && !re.flags.includes('i') ? `${re.flags}i` : re.flags;
+  return new RegExp(src, flags).test(spacing === 'raw' ? textOf(have) : seeText(have));
 }
 
 /**

@@ -5,7 +5,7 @@
 //   the checked "Remember me" Checkbox
 //   the Textbox near the "Email" Label        the Button containing "Sav"
 // Nothing here reads text: a description in words is read by the grammar (`thingReader`).
-import { adverbDef, namePattern } from '../lexicon/index.ts';
+import { adverbDef, compare, seeText, textMatches } from '../lexicon/index.ts';
 
 type Relation =
   | 'in'
@@ -38,8 +38,11 @@ export interface Description {
   text?: string;
   /** Exact text match (default) or contains ("containing"). */
   exact: boolean;
-  /** Other text matches, by the comparing word (`starts with`, `ends with`), or a written pattern matching the whole name. */
-  match?: 'starts with' | 'ends with' | 'regex';
+  /**
+   * The comparing word the line writes for its text, where `exact` alone does not say it (`whose name is "x"`,
+   * `starting with "x"`), or a written pattern matching the whole name.
+   */
+  match?: 'is' | 'equals' | 'starts with' | 'ends with' | 'regex';
   /**
    * The text is the identifier (what the type is found by) even though it is not the exact name:
    * `with the identifier containing "Case"`. Without this, text that is not
@@ -49,10 +52,12 @@ export interface Description {
   /** Case-sensitive (otherwise any case). */
   caseSensitive?: boolean;
   /**
-   * The comparing adverb its name is compared by (`whose name loosely equals "save"`),
-   * as the lexicon defines it; the default when none is written.
+   * The comparing adverb its text is compared by (`whose name loosely equals "save"`), as the lexicon
+   * defines it: the one written, else the one in force where the line runs, else the default.
    */
   adverb?: string;
+  /** The profiles in force where the line runs, which may say what its comparing word means. */
+  profiles?: string[];
   /** A named selector (@key) standing for the whole element. */
   selector?: string;
   /** "every": each match. */
@@ -117,17 +122,30 @@ export function thingLabel(d: Description): string {
   return out;
 }
 
-/** The comparing word a description's name is matched by: its own, else `equals` when exact, `contains` when not. */
-export function nameWord(d: Pick<Description, 'match' | 'exact'>): string {
-  return d.match === 'starts with' || d.match === 'ends with' ? d.match : d.exact ? 'equals' : 'contains';
-}
+/** Whether a line compares the text of its thing by a comparing word, where a name in front of a type only names it. */
+export const compares = (d: Description): boolean =>
+  d.text !== undefined && d.match !== 'regex' && (!d.exact || !!d.match);
+
+const tests = new WeakMap<Description, (words: unknown) => boolean>();
 
 /**
- * A pattern for a description's name as a browser reports it, by its comparing word and adverb; a
- * written pattern matches the whole name, in any case when the adverb counts none.
+ * The one test of whether words are what a description calls its element. A comparison means what its
+ * adverb and the profiles in force say, as in a check; a name is the name, whatever they say; a written
+ * pattern matches the whole, in any case when the adverb counts none.
  */
-export function namePatternOf(d: Pick<Description, 'match' | 'exact' | 'adverb'>, text: string): RegExp {
-  if (d.match === 'regex')
-    return new RegExp(`^(?:${text})$`, adverbDef(d.adverb).sees?.case === 'any' ? 'i' : '');
-  return namePattern(text, d.adverb, nameWord(d));
+export function wordsFit(d: Description): (words: unknown) => boolean {
+  let test = tests.get(d);
+  if (!test) tests.set(d, (test = testOf(d)));
+  return test;
+}
+
+function testOf(d: Description): (words: unknown) => boolean {
+  if (d.match === 'regex') {
+    const re = new RegExp(`^(?:${d.text})$`, adverbDef(d.adverb).sees?.case === 'any' ? 'i' : '');
+    return (words) => re.test(seeText(words));
+  }
+  const word = d.match ?? (d.exact ? 'equals' : 'contains');
+  if (!compares(d)) return (words) => textMatches(words, d.text, d.adverb, word);
+  const how = { adverb: d.adverb, at: { type: d.category, profiles: d.profiles } };
+  return (words) => compare(word, words, d.text, how);
 }

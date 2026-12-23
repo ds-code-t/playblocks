@@ -1,5 +1,6 @@
-// The setting `comparison` names the adverb of every check whose line writes none: a check of a value, of a
-// thing of the page and of what `it` is holds by the setting exactly where it holds with the adverb written.
+// The setting `comparison` names the adverb of every comparison whose line writes none: a check of a value, of
+// a thing of the page and of what `it` is, and what tells one thing from another, hold by the setting exactly
+// where they hold with the adverb written; and both mean what a type, a profile or code says they mean.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defineIn, tempDir } from '../../scripts/testkit.ts';
@@ -16,7 +17,10 @@ const PAGE = {
   viewport: { width: 400, height: 300 },
   html: `<body data-pb-box="0,0,400,300"><h1 data-pb-box="10,10,200,30">Order DONE</h1>
     <label for="c" data-pb-box="10,50,60,20">Code</label><input id="c" value="AB  12" data-pb-box="80,50,100,20">
-    <button data-pb-box="10,90,80,30">Coffee</button><button data-pb-box="110,90,80,30">Menu</button></body>`,
+    <button data-pb-box="10,90,80,30">Coffee</button><button data-pb-box="110,90,80,30">Menu</button>
+    <label data-pb-box="10,130,200,20"><input type="checkbox" checked data-pb-box="10,130,15,15">Remember me</label>
+    <div data-pb-box="10,160,300,20"><span data-pb-box="10,160,60,20">Ada B</span><button data-pb-box="100,160,60,20">Open</button></div>
+    <div data-pb-box="10,190,300,20"><span data-pb-box="10,190,60,20">Di C</span><button data-pb-box="100,190,60,20">Open</button></div></body>`,
 };
 const browser = {
   kind: 'browser',
@@ -30,7 +34,8 @@ const holds = (line: string): Promise<boolean> =>
   runOnDriver(driverHost(browser, process.cwd()), line, { timeout: 0 }).then(
     () => true,
     (e: { code?: string }) => {
-      assert.ok(['E_ASSERT', 'E_TIMEOUT', 'E_INPUT'].includes(e.code ?? ''), `${line}: ${e}`);
+      const codes = ['E_ASSERT', 'E_TIMEOUT', 'E_INPUT', 'E_NOT_FOUND'];
+      assert.ok(codes.includes(e.code ?? ''), `${line}: ${e}`);
       return false;
     },
   );
@@ -49,6 +54,18 @@ const LINES = [
   'ensure every Button @contains "E"',
   'get the "Code" Textbox text, then ensure it is @"AB 12"',
   'if the Heading is @"order done", ensure "a" is "b"',
+  'ensure the Heading that @contains "order" exists',
+  'ensure the Heading that @starts with "order" is visible',
+  'ensure no Button that @contains "MEN" exists',
+  'ensure exactly 1 Button that @ends with "NU" exists',
+  'ensure the 1st Button after the Textbox that @contains "ab 1" exists',
+  'ensure the Textbox whose name @contains "cod" exists',
+  // A row the page marks with nothing: the line of its list that says the words.
+  'ensure the "Open" Button in the Row that @contains "ada b" exists',
+  'ensure the Button whose name is @"menu" exists',
+  'ensure the Heading whose name @contains /order/ exists',
+  'ensure the Heading @contains /order/',
+  'ensure any Text that @contains "order" exists',
 ];
 
 /** What each line answers, written so. */
@@ -92,7 +109,12 @@ test('an adverb of a named profile compares by what that profile says, written a
   });
   await withScope('test', 'Shop', async () => {
     profile('Shop');
-    for (const line of ['ensure "Ada" is @"ada"', 'ensure the Heading is @"order done"']) {
+    for (const line of [
+      'ensure "Ada" is @"ada"',
+      'ensure the Heading is @"order done"',
+      'ensure the Heading that @contains "order" exists',
+      'ensure the Heading whose name is @"order done" exists',
+    ]) {
       assert.equal(await holds(line.replace('@', '')), false, line);
       assert.equal(await holds(line.replace('@', 'blindly ')), true, line);
       await withScope('step', 'a block', async () => {
@@ -103,10 +125,70 @@ test('an adverb of a named profile compares by what that profile says, written a
   });
 });
 
-test('a check of a thing compares by what its type says the word means', async (t) => {
+/** Whether each of the lines holds, with a word put for `@`. */
+const each = async (lines: string[], word: string) => {
+  const out: string[] = [];
+  for (const line of lines) if (await holds(line.replace('@', word))) out.push(line);
+  return out;
+};
+
+test('a check and a filter of a thing compare by what its type says the word means', async (t) => {
   defineMeaning('coupling:contains', { like: 'starts with', type: 'Heading' }, { from: 'a test' });
   t.after(() => resetDefinitionsFrom('a test'));
-  assert.equal(await holds('ensure the Heading contains "Order"'), true);
-  assert.equal(await holds('ensure the Heading contains "DONE"'), false);
+  const lines = [
+    'ensure the Heading contains "@"',
+    'ensure the Heading tidily contains "@"',
+    'ensure any Heading contains "@"',
+    'ensure the Heading that contains "@" exists',
+    'ensure the Heading containing "@" exists',
+    'ensure the Heading that tidily contains "@" exists',
+    'ensure the Heading whose name contains "@" exists',
+    'get the Heading, then ensure it contains "@"',
+    'get the Heading, then ensure it tidily contains "@"',
+  ];
+  assert.deepEqual(await each(lines, 'Order'), lines);
+  assert.deepEqual(await each(lines, 'DONE'), []);
   assert.equal(await holds('ensure "Order DONE" contains "DONE"'), true);
+  assert.equal(await holds('ensure the Button containing "nu" exists'), true);
+  defineMeaning('coupling:is', { like: 'ends with', type: 'Heading' }, { from: 'a test' });
+  const is = ['ensure the Heading is "@"', 'ensure the Heading whose name is "@" exists'];
+  assert.deepEqual(await each(is, 'DONE'), is);
+  assert.deepEqual(await each(is, 'Order'), []);
+});
+
+test('a filter compares by an adverb that is code, and by a word whose meaning is code', async (t) => {
+  t.after(() => resetDefinitionsFrom('a test'));
+  const vowels = (s: string) => s.replace(/[aeiou]/gi, '');
+  const compare = (have: string, want: string, _word: string, plain: (h: string, w: string) => boolean) =>
+    plain(vowels(have), vowels(want));
+  defineMeaning('modifier:vowelless', { compare }, { from: 'a test' });
+  await withScope('test', 'by code', async () => {
+    profile({ conditionLook: 0, comparison: 'vowelless' });
+    assert.equal(await holds('ensure the Button starting with "Cff" exists'), true);
+    assert.equal(await holds('ensure the Button containing "C-ff" exists'), false);
+    assert.equal(await holds('ensure no Button containing "Mn" exists'), false);
+    assert.equal(await holds('ensure the "Cff" Button exists'), false, 'a name is no comparison');
+  });
+  defineMeaning(
+    'coupling:contains',
+    { compare: (have: unknown, want: unknown) => vowels(String(have)).endsWith(String(want)) },
+    { from: 'a test' },
+  );
+  assert.equal(await holds('ensure the Button containing "ff" exists'), true);
+  assert.equal(await holds('ensure the Button containing "C" exists'), false);
+});
+
+test('a filter reads the same words with its adverb written and without', async () => {
+  for (const line of ['exists', 'is visible', 'is checked'])
+    assert.equal(await holds(`ensure the Checkbox that loosely contains "remember" ${line}`), true, line);
+  assert.equal(await holds('ensure no Checkbox that loosely contains "remember" exists'), false);
+});
+
+test('a name, and a pattern in front of a type, are no comparison: the setting leaves them as they are', async () => {
+  await withScope('test', 'names', async () => {
+    profile({ conditionLook: 0, comparison: 'loosely' });
+    const lines = ['ensure the "@" Button exists', 'ensure the /@/ Button exists'];
+    assert.deepEqual(await each(lines, 'Menu'), lines);
+    assert.deepEqual(await each(lines, 'menu'), []);
+  });
 });

@@ -292,6 +292,8 @@ async function standIn(l: Locator): Promise<Seen | undefined> {
     text,
     holds: () => text,
     why: async () => undefined,
+    // It is a Text, by the words drawn there.
+    isA: (types) => types.find((type) => /^text$/i.test(type)),
     async state(word) {
       if (word === 'visible' || word === 'displayed') return l.isVisible();
       if (word === 'hidden' || word === 'invisible') return l.isHidden();

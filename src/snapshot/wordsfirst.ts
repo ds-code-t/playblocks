@@ -23,11 +23,12 @@ import {
   ICON_MEANINGS,
   iconNamesOf,
   meaningsOfName,
-  namePatternOf,
   SEVERITIES,
   SEVERITY_SHAPES,
   withoutLibrary,
+  wordsFit,
 } from '../element-types/index.ts';
+import { lettersIn, PbError } from '../registry/index.ts';
 import { besides, calledBy, ligature } from './besides.ts';
 import { columns, parentOf, ROW, TABLE, tableOf } from './columns.ts';
 import type { Drawn } from './drawing.ts';
@@ -40,8 +41,8 @@ import { INPUT_ROLES, OPENS_LIST, TAG_ROLES } from './roles.ts';
 interface WordsQuery {
   /** The quoted words (absent for a type named by its look alone, or a column with no words). */
   words?: string;
-  /** A pattern for the words (source and flags), as the step's quotes and comparison word make it. */
-  re?: [string, string];
+  /** Whether words are the ones meant, as the step's quotes and comparison word have it. */
+  fits?: (words: string) => boolean;
   /** The type's routes, in order. */
   routes: string[];
   /** A CSS selector that holds every element of the type (a superset; isType decides). */
@@ -135,8 +136,7 @@ const norm = (s: string | null | undefined) => (s ?? '').replace(/[\s ​]+/g, 
 /** Find elements of a type by the quoted words, words first. */
 export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
   const route: string[] = [];
-  const re = q.re ? new RegExp(q.re[0], q.re[1]) : undefined;
-  const same = (t: string | null | undefined) => (re ? re.test(norm(t)) : false);
+  const same = (t: string | null | undefined) => !!q.fits?.(norm(t));
   const idOf = (el: Element) => {
     const t = norm(el.textContent).slice(0, 24);
     return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${t ? ` "${t}"` : ''}`;
@@ -929,13 +929,13 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
         }
     }
   }
-  if (q.columnOnly && re) {
+  if (q.columnOnly && q.fits) {
     const heads: Element[] = [];
-    const insideNamed = (e: Element) => [...e.children].some((c) => re.test(norm(c.textContent)));
+    const insideNamed = (e: Element) => [...e.children].some((c) => same(c.textContent));
     const titled = (cell: Element): boolean => {
-      if (re.test(norm(cell.textContent)) || insideNamed(cell)) return true;
+      if (same(cell.textContent) || insideNamed(cell)) return true;
       const w = cell.ownerDocument.createTreeWalker(cell, 4);
-      for (let n = w.nextNode(); n; n = w.nextNode()) if (re.test(norm((n as Text).data))) return true;
+      for (let n = w.nextNode(); n; n = w.nextNode()) if (same((n as Text).data)) return true;
       return false;
     };
     for (const r of roots)
@@ -946,7 +946,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
         // button, a link) and whatever stands beside it there (an arrow, a filter).
         const cell = e.closest('th, [role=columnheader]');
         if (cell && cell !== e) continue;
-        const named = cell ? titled(e) : re.test(norm(e.textContent)) && !insideNamed(e);
+        const named = cell ? titled(e) : same(e.textContent) && !insideNamed(e);
         if (named && isHeaderish(e)) heads.push(e);
       }
     route.push(`column "${q.words}": ${heads.length} header${heads.length === 1 ? '' : 's'}`);
@@ -1274,6 +1274,25 @@ function typeSelector(roles: string[], css?: string): string {
   return [...parts].join(', ');
 }
 
+/** How many letters a name may have. A longer one is a whole text, and a failure would say all of it. */
+const LONGEST_NAME = 10_000;
+
+/** Whether words with one space between each two are what a description says: a line it breaks is a space there. */
+export function asRead(d: Description): (words: string) => boolean {
+  if (d.match === 'regex') return wordsFit(d);
+  const words = d.text!;
+  if (words.length > LONGEST_NAME)
+    throw new PbError(
+      'E_INPUT',
+      `nothing is found by a name of ${lettersIn(words)} letters: ${LONGEST_NAME} is the most`,
+      {
+        possibleCause:
+          'this may be because the name is a whole text; a thing is found by some words of it too (the Row containing "…")',
+      },
+    );
+  return wordsFit({ ...d, text: words.replace(/\s*\n\s*/g, ' ') });
+}
+
 interface WordsOptions {
   human: boolean;
   /** Attribute-name cleaning lists (settings names.prefixes and names.noise). */
@@ -1294,14 +1313,12 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
   const routes = cat.routes;
   if (!routes?.length) return undefined;
   if (d.text === undefined && !cat.look) return undefined;
-  const re = d.text === undefined ? undefined : namePatternOf(d, d.text);
   const look = cat.look ? ICON_MEANINGS[cat.look] : undefined;
   const { css } = cat;
   // One that a kept page cannot be asked is refused here, and never found on nothing.
   if (css) cssRead(css);
   return {
-    ...(d.text !== undefined ? { words: d.text } : {}),
-    ...(re ? { re: [re.source, re.flags] as [string, string] } : {}),
+    ...(d.text !== undefined ? { words: d.text, fits: asRead(d) } : {}),
     routes: routes.filter((r) => o.pictures !== false || r !== 'picture'),
     sel: typeSelector(cat.roles, css),
     roles: cat.roles,

@@ -541,6 +541,30 @@ test('boundary check: an element named by hand is refused, whatever the step', (
     assert.deepEqual(refused(line), [], line);
 });
 
+test('boundary check: a file of the project run by hand is refused, whatever its address is called', (t) => {
+  const refused = boundaryOf(t, 'registry');
+  for (const line of [
+    'return import(pathToFileURL(v).href);',
+    'return import(`${pathToFileURL(v).href}?v=1`);',
+    'return import(String(pathToFileURL(v)));',
+    'const { href } = pathToFileURL(v); return later(() => import(href));',
+    'return createRequire(import.meta.url)(path);',
+    "return createRequire(join(cwd, 'x.js'))(own.path);",
+    'return mod.default.default;',
+    'return (mod.default as { default: unknown }).default;',
+    'return mod.default?.default;',
+  ])
+    assert.ok(refused(line).length, line);
+  for (const line of [
+    'return later(() => import(name));',
+    "return createRequire(import.meta.url)('yaml');",
+    "return createRequire(base).resolve('playwright/package.json');",
+    'return pathToFileURL(v).href;',
+    'return row.default ?? other.default;',
+  ])
+    assert.deepEqual(refused(line), [], line);
+});
+
 test('boundary check: a text cut short by hand in what is told is refused', (t) => {
   const refused = boundaryOf(t, 'registry');
   for (const line of [

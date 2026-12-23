@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs';
 import { join, parse } from 'node:path';
 import type { BrowserContext, Download, Page, Response, TestInfo } from '@playwright/test';
-import { namePatternOf } from '../element-types/index.ts';
+import { textMatches } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { StepAction } from './grammar.ts';
 import { writtenText } from './slots.ts';
@@ -213,10 +213,7 @@ function nameFits(
 }
 
 /** A file is called what the line says, whole, as every thing is. */
-const isNamed = (name: string) => {
-  const re = namePatternOf({ exact: true }, name);
-  return (x: string) => re.test(x);
-};
+const isNamed = (name: string) => (x: string) => textMatches(x, name);
 
 /** Whether an address is the one a line names: "/api/orders" is any that holds it. */
 export const addressFits = (name: string): ((url: string) => boolean) =>

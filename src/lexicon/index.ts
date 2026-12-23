@@ -27,6 +27,7 @@ export {
   meansAnew,
   resetDefinitionsFrom,
   definitionOf,
+  typesSaying,
   modifierNames,
   DEFAULT_MODIFIER,
   FAILURE_WAYS,
@@ -92,7 +93,7 @@ export { dateOf } from './types/dates.ts';
 export { DURATION_UNITS, durationMs, durationWords, sizeBytes } from './types/measures.ts';
 export { useStructures } from './types/structure.ts';
 export { zipExists, zipState } from './types/address.ts';
-export { adverbDef, namePattern, TEXT_WORDS, textMatches } from './text.ts';
+export { adverbDef, seeText, TEXT_WORDS, textMatches } from './text.ts';
 export {
   checkQuantifiedSlots,
   type LoopHead,

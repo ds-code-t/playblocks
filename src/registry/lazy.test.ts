@@ -3,12 +3,12 @@
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import { defaultOf, importFile, later, lazyModule } from './lazy.ts';
+import { defaultOf, importFile, later, lazyModule, requireFile } from './lazy.ts';
 
 test('importing playblocks loads neither linkedom nor yaml', () => {
   const index = pathToFileURL(join(import.meta.dirname, '..', 'index.ts')).href;
@@ -82,4 +82,35 @@ test('a file of the project written again is run again where its stamp says so',
   writeFileSync(file, 'export default 2;\n');
   assert.equal(await importFile(file, 1), 1);
   assert.equal(await importFile(file, 2), 2);
+  // What fails in one names the file, and no stamp.
+  const says = join(dirname(file), 'says.mjs');
+  writeFileSync(says, 'export default new Error().stack;\n');
+  assert.match(String(await importFile(says, 1)), /says\.mjs:1:/);
+});
+
+test('a tool reads a file of the project as a run does, whatever package.json says a file is', async (t) => {
+  for (const type of ['"module"', '"commonjs"', undefined]) {
+    const dir = tempDir(t, 'pb-lazy-');
+    const at = (name: string, text: string) => {
+      mkdirSync(dirname(join(dir, name)), { recursive: true });
+      writeFileSync(join(dir, name), text);
+      return join(dir, name);
+    };
+    at('package.json', type ? `{ "type": ${type} }` : '{}');
+    // An import may leave out the ending, of a file and of a folder's index.
+    at('help/word.ts', "export const word: string = 'helped';\n");
+    at('help/more/index.ts', "export { again } from './again';\n");
+    at('help/more/again.ts', "export const again = 'helped';\n");
+    const text = "import { word } from './help/word';\nimport { again } from './help/more';\n";
+    const file = (name: string) => at(name, `${text}\nexport default { name: word + again };\n`);
+    assert.deepEqual(await importFile(file('imported.ts')), { name: 'helpedhelped' }, type);
+    assert.deepEqual(requireFile(file('required.ts')), { name: 'helpedhelped' }, type);
+    assert.deepEqual(requireFile(at('named.ts', 'export const b = 2;\n')), { b: 2 });
+    if (type !== '"module"')
+      assert.deepEqual(
+        requireFile(at('script.js', "// import x from 'y' is no line of it\nmodule.exports = { a: 1 };\n")),
+        { a: 1 },
+      );
+    assert.throws(() => requireFile(at('lost.ts', "import './nowhere';\n")), /nowhere/);
+  }
 });

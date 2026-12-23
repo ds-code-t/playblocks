@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defineMeaning, resetDefinitions } from './definitions.ts';
-import { namePattern, seeText, textMatches } from './text.ts';
+import { compare } from './compare.ts';
+import { seeText, textMatches } from './text.ts';
 
 test('each comparing adverb sees text its own way: tidied, any case, as written, letters only', () => {
   assert.ok(textMatches('  Pay\tnow  please ', 'Pay now please'));
@@ -22,18 +23,21 @@ test('the line-break rule: line breaks count only when the expected text has one
   assert.ok(!textMatches('a\nb', 'a b', 'literally'));
 });
 
-test('a name pattern compares by each adverb, and an adverb whose meaning is code names nothing', (t) => {
-  assert.ok(namePattern('Save now').test('Save   now'));
-  assert.ok(!namePattern('Save').test('save'));
-  assert.ok(namePattern('Save', 'loosely').test('SAVE'));
-  assert.ok(namePattern('Save', 'alphanumerically').test('Sa-ve!'));
-  assert.ok(namePattern('Sa', 'loosely', 'starts with').test('save'));
-  // One no engine makes a pattern of is refused, saying how long it is.
-  assert.ok(namePattern('k'.repeat(10_000)).test('k'.repeat(10_000)));
-  assert.throws(() => namePattern('k'.repeat(300_000)), /a name of 300000 letters: 10000 is the most/);
+test('an adverb whose meaning is code matches texts by that code', (t) => {
   const compare = (h: string, w: string) => h.normalize('NFD').replace(/\p{M}/gu, '') === w;
   defineMeaning('modifier:accent-blindly', { compare }, { from: 'a test' });
   t.after(resetDefinitions);
   assert.ok(textMatches('Café', 'Cafe', 'accent-blindly'));
-  assert.throws(() => namePattern('Cafe', 'accent-blindly'), /no way of seeing text/);
+});
+
+test('of an adverb, a pattern takes the spacing and whether case counts, never which signs count', () => {
+  const holds = (have: string, want: RegExp, adverb?: string) => compare('is', have, want, { adverb });
+  assert.equal(holds('Order  R-7', /Order R-\d/), true);
+  assert.equal(holds('Order R-7', /order r-\d/), false);
+  for (const adverb of ['loosely', 'alphanumerically']) {
+    assert.equal(holds('Order R-7', /Order R-\d/, adverb), true, adverb);
+    assert.equal(holds('Order R-7', /order r-\d/, adverb), true, adverb);
+  }
+  assert.equal(holds('Order  R-7', /Order R-\d/, 'precisely'), false);
+  assert.equal(holds('Order  R-7', /Order {2}R-\d/, 'precisely'), true);
 });

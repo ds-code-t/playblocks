@@ -157,3 +157,11 @@ test('row 3: as written switches off the clean-up of spacing, per comparison or 
   assert.equal((await check(all, 'the Cell precisely equals "Order  DONE"')).pass, true);
   assert.equal((await check(all, 'the Cell equaling "Order DONE"', { modifier: 'precisely' })).pass, false);
 });
+
+test('an adverb that says how letters count leaves a number a number; one that takes the text as it is compares texts', () => {
+  for (const adverb of [undefined, 'loosely', 'alphabetically', 'numerically'])
+    assert.equal(compare('is', '5.0', 5, { adverb }), true, adverb);
+  for (const adverb of ['precisely', 'literally', 'alphanumerically'])
+    assert.equal(compare('is', '5.0', 5, { adverb }), false, adverb);
+  assert.equal(compare('is', '5.0', '5', { adverb: 'loosely' }), false);
+});

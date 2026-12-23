@@ -488,7 +488,7 @@ const settingsShowOp = defineOp({
   name: 'settings.show',
   group: 'setup',
   summary:
-    "PlayBlocks' default settings, the master block's (the root profile, the project's settings for everything: profiles/default/profile.ts), the launch block's rows (each setting's value before any test, and the layer it came from: master, environment, Workbench), and help for each (the settings panel)",
+    "PlayBlocks' default settings, the master block's (the root profile, the project's settings for everything: profiles/default/profile.ts), the launch block's rows (each setting's value before any test, and the layer it came from: master, a named profile, environment, Workbench), and help for each (the settings panel)",
   example: 'npx playblocks settings.show',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   run: (_i, ctx) => ({

@@ -225,7 +225,7 @@ import {
   switchApp,
 } from './apps.ts';
 import { type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
-import { type DriverHost, type DriverState, noIt, picked } from './finder.ts';
+import { asMeantNow, type DriverHost, type DriverState, noIt, picked } from './finder.ts';
 import { HeldNode, heldQuery, heldThing, placesStay } from './held.ts';
 import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondriver.ts';
 import {
@@ -526,6 +526,7 @@ function emptiedBy(snap: Snapshot, t: Description, mode: StepMode = 'human'): st
       exact: t.exact,
       ...(t.match ? { match: t.match } : {}),
       ...(t.adverb ? { adverb: t.adverb } : {}),
+      ...(t.profiles ? { profiles: t.profiles } : {}),
     };
     const how =
       t.match === 'starts with'
@@ -562,16 +563,23 @@ function emptiedBy(snap: Snapshot, t: Description, mode: StepMode = 'human'): st
 
 async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
   if (!/Timeout \d+ms exceeded|timed out/i.test(e.message) || /The composite:/.test(e.message)) return;
-  const t = a.target;
   const page = ctx.page ?? currentPage();
-  if (runsInApp(a, ctx) || !t || 'it' in t || listOf(t) || !page || typeof page.evaluate !== 'function')
+  if (
+    runsInApp(a, ctx) ||
+    !a.target ||
+    'it' in a.target ||
+    listOf(a.target) ||
+    !page ||
+    typeof page.evaluate !== 'function'
+  )
     return;
   try {
+    const t = asMeantNow(a.target as Description, text);
     const { snap } = await pageFrame(page);
-    const hit = query(snap, thingQuery(t as Description), { mode: 'full' })[0];
+    const hit = query(snap, thingQuery(t), { mode: 'full' })[0];
     if (!hit) {
       // An empty set: name the filter that emptied it.
-      const line = emptiedBy(snap, t as Description, ctx.mode);
+      const line = emptiedBy(snap, t, ctx.mode);
       if (line) addToError(e, `The filters: ${line}`);
       return;
     }
@@ -2939,6 +2947,7 @@ const pageEvaluator = (ctx: RunCtx) =>
       browser: () => browserAt(ctx),
     }),
     (at) => evaluatorIn(at as StepAction[], ctx),
+    () => ctx.session?.lastDialog,
   );
 
 // A profile's own value types apply where it is in force.

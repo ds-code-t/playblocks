@@ -46,7 +46,7 @@ export interface Sees {
 /**
  * A comparison modifier: does `have` meet `want` for this comparison word? `base` is the plain test.
  * `sees`: how it sees text, when it says so; both sides are seen that way before the function is
- * asked, and a page finder can match a name by it. A modifier with no `sees` (a project's function)
+ * asked. A modifier with no `sees` (a project's function)
  * is given text tidied and decides by its function alone.
  */
 export type Modifier = ((
@@ -239,6 +239,12 @@ export function definitionOf<K extends Kind>(
     }
   }
   return best ? { def: best.def, from: best.from, shipped: !!best.shipped } : undefined;
+}
+
+/** The types a project or a profile in force says a comparing word for, in a way of its own. */
+export function typesSaying(word: string, profiles: string[] = []): string[] {
+  const types = (table.get(keyOf('coupling', word)) ?? []).flatMap((e) => e.scope.type ?? []);
+  return [...new Set(types)].filter((type) => definitionOf('coupling', word, { type, profiles }));
 }
 
 /** Overrides of the core words in force here, as notes for the run log and the Workbench. */

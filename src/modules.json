@@ -26,7 +26,15 @@
         "__esModule",
         {
           "is": "a file of the project imported by hand (`import(pathToFileURL(path).href)`)",
-          "pattern": "\\bimport\\(\\s*(?:`\\$\\{)?pathToFileURL\\("
+          "pattern": "\\bimport\\((?!\\$)(?:[^()'\"]|\\()*pathToFileURL\\(|pathToFileURL\\([\\s\\S]*\\bimport\\((?!\\s*['\"$]|\\$\\{)"
+        },
+        {
+          "is": "a file of the project required by hand (`createRequire(…)(path)`)",
+          "pattern": "createRequire\\((?:[^()]|\\([^()]*\\))*\\)\\((?:[a-z]\\w*[.])?(?:p|f|path|file|abs|full|\\w+(?:Path|File))\\)"
+        },
+        {
+          "is": "a default export looked for one level further in (`mod.default.default`)",
+          "pattern": "\\.default\\b(?: as [^()]*)?\\s*\\)?\\??\\.default\\b"
         },
         {
           "is": "a text cut short by hand in what is told (`${text.slice(0, 80)}…`, `text.slice(0, limit)`)",

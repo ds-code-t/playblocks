@@ -7,11 +7,8 @@ import {
   customCategory,
   getCategory,
   namedApart,
-  namePatternOf,
   hasProjectCategory,
   nests,
-  nameWord,
-  textMatches,
   thingReader,
   stateRow,
   stateByVariant,
@@ -22,6 +19,7 @@ import {
   typeTags,
   memberShows,
   memberVariants,
+  wordsFit,
 } from '../element-types/index.ts';
 import type { MemberDef } from '../lexicon/index.ts';
 import { betweenWords, keptShort, nearBy, PbError, withArticle } from '../registry/index.ts';
@@ -34,7 +32,7 @@ import { isItsWords, isListOf, opensOf } from './belongs.ts';
 import { type Line, linesOn } from './lines.ts';
 import { nearestFirst, placedBy } from './places.ts';
 import { markedBy, type Pins, platformsOf } from './platforms.ts';
-import { hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
+import { asRead, hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
 import { behind, fieldWords, readings } from './shown.ts';
 import { textsOn, wordsOn } from './stylewords.ts';
@@ -111,14 +109,14 @@ const _lc = (s: string) => s.toLowerCase();
 const normText = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 
 /** A node's name, label, text or value against the text, by the description's comparing word and adverb. */
-function nodeTextMatches(n: SNode, text: string, d: Description, snap?: Snapshot, held = false): boolean {
+function nodeTextMatches(n: SNode, d: Description, snap?: Snapshot, held = false): boolean {
   const value = snap?.writtenValue(n) ?? n.value ?? '';
   // On a type whose elements hold a value of their own, a comparison word with no part named reads
   // what the element holds; only the words in front of the type read what it is called.
   const fields = held
     ? [value || n.text]
     : [n.name, n.label?.text ?? '', n.text, value, n.list?.prompt ?? ''];
-  return fields.some((f) => textMatches(f, text, d.adverb, nameWord(d)));
+  return fields.some(wordsFit(d));
 }
 
 /**
@@ -397,7 +395,7 @@ const ownWords = (n: SNode): string[] => [n.text, n.label?.text ?? '', n.name];
 
 /** Whether an element not shown yet is called what a description says by its own words. */
 function reachableNamed(n: SNode, d: Description): boolean {
-  return ownWords(n).some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)));
+  return ownWords(n).some(wordsFit(d));
 }
 
 /**
@@ -435,7 +433,7 @@ export function wordsIn(snap: Snapshot, n: SNode): string[] {
 function calledUnseen(snap: Snapshot, n: SNode, d: Description): boolean {
   if (snap.file.kind !== 'browser' || !NAME_FROM_CONTENT.has(n.role)) return false;
   const read = readings(snap, n.el);
-  if (read.some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)))) return false;
+  if (read.some(wordsFit(d))) return false;
   if (d.exact && read.some(Boolean)) return false;
   const given = '[aria-label], [aria-labelledby], [alt], title';
   if (n.el.matches(given) || n.el.querySelector(given)) return false;
@@ -456,40 +454,29 @@ function calledUnseen(snap: Snapshot, n: SNode, d: Description): boolean {
 function shownOk(snap: Snapshot, n: SNode, d: Description, cat: Category | undefined): boolean {
   const byText = !!cat?.textOnly && snap.file.kind === 'browser';
   if (cat?.hiddenNames || d.text === undefined || n.from?.name === 'override') return true;
-  if (byText) return wordsIn(snap, n).some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)));
+  if (byText) return wordsIn(snap, n).some(wordsFit(d));
   if (CONTAINERS.has(n.role)) return true;
   // Not shown yet, but a person can bring it into view (a hover, a tab): named by the words it
   // shows then, its own.
   if (behind(n)) return reachableNamed(n, d);
   const shown = n.el.getAttribute('data-pb-shown');
   // What a drop-down the page draws shows as chosen, or says while nothing is.
-  if (
-    n.list &&
-    [n.list.chosen, n.list.prompt ?? ''].some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)))
-  )
-    return true;
+  if (n.list && [n.list.chosen, n.list.prompt ?? ''].some(wordsFit(d))) return true;
   if (shown === null) {
     // Called by its label: by what a person reads there.
     const label =
       snap.file.kind === 'browser' && n.label && n.label.ref !== n.ref
         ? snap.byRef.get(n.label.ref)
         : undefined;
-    const called = (f: string) => textMatches(f, d.text!, d.adverb, nameWord(d));
+    const called = wordsFit(d);
     if (label && n.name === n.label!.text && called(n.name) && !readings(snap, label.el).some(called))
       return false;
     // Named by its text alone: only the words a person can read in it count, never words held by
     // a part of it no one can see (too small, transparent, clipped).
-    if ([n.name, n.label?.text ?? ''].some((f) => textMatches(f, d.text!, d.adverb, nameWord(d))))
-      return !calledUnseen(snap, n, d);
-    return (
-      !textMatches(n.text, d.text, d.adverb, nameWord(d)) ||
-      readings(snap, n.el).some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)))
-    );
+    if ([n.name, n.label?.text ?? ''].some(wordsFit(d))) return !calledUnseen(snap, n, d);
+    return !wordsFit(d)(n.text) || readings(snap, n.el).some(wordsFit(d));
   }
-  return shown
-    .split(' | ')
-    .concat(shown)
-    .some((p) => textMatches(p, d.text!, d.adverb, nameWord(d)));
+  return shown.split(' | ').concat(shown).some(wordsFit(d));
 }
 
 /**
@@ -607,6 +594,7 @@ export function matchDescription(
             ...(d.byName ? { byName: true } : {}),
             ...(d.match ? { match: d.match } : {}),
             ...(d.adverb ? { adverb: d.adverb } : {}),
+            ...(d.profiles ? { profiles: d.profiles } : {}),
           },
           ctxPool,
           ctxPool,
@@ -650,12 +638,11 @@ export function matchDescription(
   const round = [here?.boxes[kind], cat?.round].filter(Boolean).join(', ');
   const boxes = round ? markedBy(snap, round) : undefined;
   // A Text is called by each way its words are read: pieces that touch as one word, what styles draw, a prompt.
-  const readSo = (n: SNode): boolean =>
-    !!cat?.textOnly && wordsIn(snap, n).some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)));
+  const readSo = (n: SNode): boolean => !!cat?.textOnly && wordsIn(snap, n).some(wordsFit(d));
   let list = pool.filter((n) => {
     if (isPage(n)) return false;
     if (!marked?.has(n) && !byItself(n)) return false;
-    if (d.text !== undefined && !nodeTextMatches(n, d.text, d, snap, readsHeld) && !readSo(n)) return false;
+    if (d.text !== undefined && !nodeTextMatches(n, d, snap, readsHeld) && !readSo(n)) return false;
     // What a field holds is what a person sees in it.
     if ((human || cat?.textOnly) && !readsHeld && !shownOk(snap, n, d, cat)) return false;
     return fits(n);
@@ -726,8 +713,7 @@ export function matchDescription(
   if (cat?.unrestricted && !human) {
     const inPool = new Set(pool);
     const extra = (select(snapshotBackend(snap, { mode: 'full' }), cat.unrestricted).nodes as SNode[]).filter(
-      (n) =>
-        inPool.has(n) && (d.text === undefined || nodeTextMatches(n, d.text, d, snap, readsHeld)) && fits(n),
+      (n) => inPool.has(n) && (d.text === undefined || nodeTextMatches(n, d, snap, readsHeld)) && fits(n),
     );
     list = [...new Set([...list, ...extra])].sort((a, b) => a.order - b.order);
   }
@@ -835,8 +821,8 @@ function linesFor(
   human: boolean,
   { place, said }: { place?: SNode[]; said: boolean },
 ): Line[] {
-  const words = namePatternOf(row, row.text!);
-  const says = (n: SNode) => textsOn(n.el).some((t) => words.test(t.replace(/\s+/g, ' ').trim()));
+  const fits = asRead(row);
+  const says = (n: SNode) => textsOn(n.el).some((t) => fits(t.replace(/\s+/g, ' ').trim()));
   const shows = stateWay(snap, row.category);
   const things = (c: Description, among: SNode[]) =>
     matchDescription(snap, c, among, pool, human, undefined, among);
@@ -967,9 +953,7 @@ function sectionsByLabel(snap: Snapshot, d: Description, pool: SNode[], found: S
   // The page's main part that only holds the words is called something else.
   const own = new Set(found.filter((n) => d.exact || n.role !== 'main').map((n) => n.el));
   const words = (e: Element) => (snap.byEl.get(e)?.text || e.textContent || '').replace(/\s+/g, ' ').trim();
-  const labels = innermost(
-    snap.nodes.filter((n) => n.text && textMatches(n.text, d.text!, d.adverb, nameWord(d))),
-  );
+  const labels = innermost(snap.nodes.filter((n) => n.text && wordsFit(d)(n.text)));
   const out: SNode[] = [];
   for (const l of labels.slice(0, 20)) {
     const label = l.el;

@@ -6,6 +6,7 @@ import { getCategory, rolesOfTypes, typeMembers, typesTelling } from '../element
 import { convert, isBlankValue, asksPart, noMember, notComparable, readsMember } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
+  isOfType,
   byIdFrom,
   calledWithout,
   goesOn,
@@ -129,6 +130,7 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
         : {}),
     top: !snap.ancestors(n).some((x) => x.role === 'window'),
     why: async () => n.why,
+    isA: (types) => types.find((type) => isOfType(snap, n, type)),
     async state(word, type) {
       const is = state(word, type);
       // With auto-scroll off, visible is in the window now.
