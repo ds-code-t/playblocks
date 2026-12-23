@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5dc of docs/plan.md: the second pass of step 5bz, to completion
 started: 2026-12-23T11:50:28Z
-last seen: 2026-12-23T11:50:30Z
+last seen: 2026-12-23T12:21:07Z
 inbox mark: 2026-12-23T12:20:37Z
 
 ## Log
 - 2026-12-23T11:50:28Z started: Take step 5dc of docs/plan.md: the second pass of step 5bz, to completion
 - 2026-12-23T11:50:30Z claimed step-5dc
+- 2026-12-23T12:21:07Z 5dc: 5bz's guards and all 14 put-backs of its line hold; frames and pictures right over tabs, browsers and apps so far; the whenever lines are being compared with the tree before the step
