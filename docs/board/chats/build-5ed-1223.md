@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ed of docs/plan.md, to completion
 started: 2026-12-23T18:44:47Z
-last seen: 2026-12-23T20:14:10Z
+last seen: 2026-12-23T20:28:04Z
 inbox mark: 2026-12-23T20:13:17Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T20:13:17Z
 - 2026-12-23T19:00:06Z 1 to 5 and 7 written, their unit tests run; 6 (what an agent is told) and the guards next
 - 2026-12-23T19:20:11Z 1 to 7 built with unit guards and a browser guard (longread.e2e.ts); the neighbours' browser files next
 - 2026-12-23T20:14:10Z green: rebased on 5cu (df57d883), units, browser guards and put-backs hold there; waits for its turn after 5do, as the lead's row has it
+- 2026-12-23T20:28:04Z green and rebased on 5bp; holds for its turn after 5do
