@@ -1,7 +1,7 @@
 // The steps nested under a line that ends with a colon run where the line ends: in the place its
 // openers have led to, once in each pass of its loops, only where its condition holds, and covered by
 // its mode word, whose name tells how they went. And the tab and the browser a line names by their
-// place, a test passed anyway.
+// place, what a soft failure is told of, a test passed anyway.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -12,6 +12,15 @@ const SPEC = `import { expect } from '@playwright/test';
 import { flow, pb, resolve, test, verify, works } from 'playblocks';
 
 flow('Broken', () => pb('ensure "a" is "b"'));
+flow('Export', async () => {
+  await pb('wait for 1 second');
+  await pb('save "42 rows" as "made"');
+});
+flow('Checks', () => pb('verify "c" is "d"'));
+flow('Leaves one', async () => {
+  await pb('run "Checks" in the background');
+  await pb('wait for 300 milliseconds');
+});
 
 test('where nested steps run', async ({ page }) => {
   await page.setContent(\`<table><tr><td>Ada</td><td>x</td></tr><tr><td>Bo</td><td>y</td></tr></table>\`);
@@ -186,6 +195,28 @@ test('inside a verify, a nearer word hears of a failed check, and its name says 
   await pb('pass the test anyway');
 });
 
+test('a soft failure is told of what it is in, and of nothing that goes on beside it', async () => {
+  const told = (name) => [resolve('{{' + name + '.$status}}'), resolve('{{' + name + '.$error.message}}')?.split('\\n')[0]];
+  await pb('run "Export" in the background');
+  await pb('run "Export" in the background as "second"');
+  await pb('verify "a" is "b"');
+  await pb('ensure the "Export" Step is running');
+  await pb('wait for the "Export" Step');
+  await pb('wait for the "second" Step, then ensure the "Export" Step is passed');
+  expect(told('second')).toEqual(['passed', undefined]);
+  await pb('run "Checks" as "checks"');
+  expect(told('checks')).toEqual(['soft-failed', 'expected "c" to be "d"']);
+  // One in the background answers for itself.
+  await pb('run "Leaves one" as "leaves"');
+  expect(told('leaves')).toEqual(['passed', undefined]);
+  await expect(pb('wait for the "Checks" Step')).rejects.toThrow(/"Checks" failed in the background: expected "c" to be "d"/);
+  // A step kept for the run too.
+  await pb('log "x", then verify "e" is "f"', { name: 'kept', reuse: 'run' });
+  expect(told('kept')).toEqual(['soft-failed', 'expected "e" to be "f"']);
+  expect(test.info().errors).toHaveLength(4);
+  await pb('pass the test anyway');
+});
+
 test('passed anyway, its soft failure before it kept', async () => {
   await verify('Nice to have', () => pb('ensure "a" is "b"'));
   await pb('pass the test anyway');
@@ -201,5 +232,5 @@ test('a line leads its nested steps to where it ends', async (t) => {
   // The app is a recorded window (a tree of UI Automation), so this runs on every machine.
   const window = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
   const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_UIA_FIXTURE: window });
-  assert.deepEqual([s.passed, s.failed, s.flaky], [8, 0, 0], JSON.stringify(s.failures, null, 1));
+  assert.deepEqual([s.passed, s.failed, s.flaky], [9, 0, 0], JSON.stringify(s.failures, null, 1));
 });

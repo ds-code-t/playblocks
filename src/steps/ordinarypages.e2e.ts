@@ -7,6 +7,9 @@ import { runTests } from '../config/index.ts';
 
 const WORDS = 'Some words of a paragraph that go on for a while and wrap onto the next line. '.repeat(3);
 const said = (word: string) => `onclick="said.textContent = '${word}'; return false"`;
+/** A control that takes the click for itself. */
+const own = (tag: string, words: string) =>
+  `${tag} onclick="said.textContent = 'pressed'; event.stopPropagation()">${words}`;
 const FRAME = `<body style="margin:0"><p>Top words</p><div style="height:400px"></div><p>Deep words</p><p>Deep words</p>
   <button onclick="this.textContent = 'Pressed'">Deep go</button>
   <div style="overflow:auto;height:40px"><div style="height:200px"></div><a href="#x">Inner link</a></div></body>`;
@@ -55,6 +58,17 @@ const PAGES: Record<string, Page> = {
       'click the 2nd Row, then ensure the "second" Text is visible',
       'click the Row containing "Tea", then ensure the "first" Text is visible',
       'hover over the 2nd Row, then ensure the "over it" Text is visible',
+    ],
+  },
+  'a table of two equal columns, and of three, a button in the middle of a cell': {
+    html: `<style>.t{width:400px;table-layout:fixed;text-align:center}</style>
+      <table class="t"><tr ${said('first')}><td>${own('<button', 'Delete')}</button></td><td>Ada</td></tr></table>
+      <table class="t"><tr ${said('second')}><td>1</td><td>${own('<button', 'Delete')}</button></td><td>Bo</td></tr></table>
+      <table class="t"><tr ${said('third')}><td>${own('<input type="checkbox"', '')}</td><td>Cy</td></tr></table>`,
+    hold: [
+      'click the Row containing "Ada", then ensure the "first" Text is visible',
+      'click the Row containing "Bo", then ensure the "second" Text is visible',
+      'click the Row containing "Cy", then ensure the "third" Text is visible',
     ],
   },
   'a link floated before a paragraph, and labels floated before their fields': {
@@ -362,6 +376,11 @@ test('a drop-down that has no such option says which it has, and one that comes 
   await expect(pb('select "Nope" from the "Colour" Dropdown')).rejects.toThrow(/the list has no option "Nope"[^]*it has "Red"/);
   await page.evaluate(() => setTimeout(() => c.add(new Option('Navy  blue')), 400));
   await pb('select "Navy blue" from the "Colour" Dropdown, then ensure the "Colour" Dropdown is "Navy blue"', quick);
+  await show(page, '<label>Plan <select><option>Free<option disabled>Gold<option disabled value="1">Silver<option value="2">Silver</select></label>');
+  await expect(pb('select "Gold" from the "Plan" Dropdown', quick)).rejects.toThrow(/the option "Gold" of the list is disabled/);
+  await expect(pb('select "Free" and "Nope" from the "Plan" Dropdown', quick)).rejects.toThrow(/the list has no option "Nope"/);
+  await pb('select "Silver" from the "Plan" Dropdown', quick);
+  await expect(page.locator('select')).toHaveValue('2');
 });
 test('a click on what is seen under something clear says where it would land', async ({ page }) => {
   await show(page, '<div style="position:relative;width:300px"><h3>Card</h3><a href="#a" style="position:absolute;inset:0"></a></div><button style="pointer-events:none">Next</button>');

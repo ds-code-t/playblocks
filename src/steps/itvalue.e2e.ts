@@ -72,6 +72,45 @@ for (const how of ['page', 'session'] as const) {
       assert.equal(resolve('{{z}}'), 'Ada!');
     }));
 
+  test(`of one thing or another it is the first there is, as an action takes it (${how})`, () =>
+    lines(async (run) => {
+      await page.evaluate(`document.body.insertAdjacentHTML('beforeend', '<button>Archive</button><button>Delete</button>');
+        window.did = []; document.addEventListener('click', (e) => did.push(e.target.textContent));`);
+      const did = async (line: string): Promise<unknown> => {
+        await page.evaluate('did.length = 0');
+        await run(line);
+        return page.evaluate('did');
+      };
+      const either = 'the "Archive" Button or the "Delete" Button';
+      assert.deepEqual(await did(`click ${either}`), ['Archive']);
+      assert.deepEqual(await did(`get ${either}, then click it`), ['Archive']);
+      assert.deepEqual(await did(`save ${either} as "b", then click it`), ['Archive']);
+      assert.deepEqual(await did('save "b" as "c", then click {{b}}'), ['Archive']);
+      assert.deepEqual(await did('get the "Nope" Button or the "Delete" Button, then click it'), ['Delete']);
+      // As many as the one that is there says, and each only where one is meant.
+      assert.deepEqual(await did('get every "Nope" Button or every Cell, then click them'), [
+        'A-1',
+        '$40.00',
+        'A-2',
+        '$7.00',
+      ]);
+      await assert.rejects(run('get the Cell or the "Delete" Button'), /4 elements match the Cell/);
+      // A value in front is no thing to click.
+      await assert.rejects(run('get "x" or the 1st Cell, then click it'), /"it" has nothing to refer to/);
+      // Both of them are waited for, and nothing is read of one alone.
+      await assert.rejects(
+        run('get the "Archive" Button and the "Nope" Button, then click them'),
+        /no Button "Nope" was found/,
+      );
+      await page.evaluate(
+        `setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<button>Late</button>'), 200)`,
+      );
+      assert.deepEqual(await did('get the "Later" Button or the "Late" Button, then click it'), ['Late']);
+      // One in every row is one of each.
+      await run('save the 1st Cell in every Row as "firsts"');
+      assert.deepEqual(resolve('{{$all(firsts).text}}'), ['A-1', 'A-2']);
+    }));
+
   test(`what a thing says is it after a phrase on the thing (${how})`, () =>
     lines(async (run) => {
       // As it is when it is asked for: the press changed it.

@@ -169,6 +169,16 @@ test('what a line with a name saves is under its name from the moment it is save
   is('let.kept', 'K');
 });
 
+test('a step kept for the run is told of as any other where it fails, and runs again', async () => {
+  for (const n of [1, 2]) {
+    await expect(pb('ensure "1" is "2"', { name: 'once', reuse: 'run' })).rejects.toThrow(/expected "1" to be "2"/);
+    is('once.$status', 'failed');
+    is('once.$passed', false);
+    is('once.$runs', n);
+    expect(resolve('{{once.$error.message}}')).toMatch(/expected "1" to be "2"/);
+  }
+});
+
 test('one name is one thing', async () => {
   await pb('save "T-1" as "ticket"');
   await expect(pb('log "x"', { name: 'ticket' })).rejects.toThrow(/"ticket" is a value saved in .*, so no step is given that name/);

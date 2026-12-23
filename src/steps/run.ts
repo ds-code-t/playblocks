@@ -5366,11 +5366,16 @@ async function reuseStep(
         return r;
       });
     const how = { box: opts.box ?? true, kind: opts.kind, tags: opts.tags };
-    const result = await step(sentence, go, how).catch((e) => {
+    const softs: Failure[] = [];
+    const result = await hearSofts(softs, () => step(sentence, go, how)).catch((e) => {
       run?.tell({ $status: 'failed', $passed: false, $error: { message: (e as Error).message } }, true);
       throw e;
     });
-    run?.tell({ $status: 'passed', $passed: true }, true);
+    const status = softs.length ? 'soft-failed' : 'passed';
+    run?.tell(
+      { $status: status, $passed: !softs.length, ...(softs.length ? { $error: softError(softs) } : {}) },
+      true,
+    );
     const s = focusedBrowser(ctx.ti);
     const state = s ? await s.context.storageState() : undefined;
     mkdirSync(join(file, '..'), { recursive: true });

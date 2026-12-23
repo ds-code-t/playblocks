@@ -12,13 +12,20 @@ import { kept } from './session.ts';
 import { pageTime, typeReadBack } from './typedin.ts';
 import { giveUntold } from './untold.ts';
 
-/** How the engine says that a dropdown has no option of a name, with those it has. */
+/** Around what the engine says of the options a dropdown has none of, or that nobody can choose now. */
 const NO_OPTION = 'pb-no-option';
+/** Of the options named, those there are none of and those that are off; and the options there are. */
+interface OptionsLeft {
+  none: string[];
+  off: string[];
+  has: string[];
+}
 
 /**
  * Chained on an element: nothing where it is no dropdown; the dropdown itself; and after it the
- * options named, where its style draws their words in other letters (capitals), which Playwright,
- * going by the words as the page wrote them, does not find. A name that only the markup says is none.
+ * options named, where Playwright does not come to them by itself: it goes by the words as the page wrote
+ * them, where a style may draw them in capitals, and takes the first of two of one name, where that one may
+ * be off. A name that only the markup says is none.
  */
 const DROPDOWN = worldEngine(
   'pb-dropdown',
@@ -31,10 +38,20 @@ const DROPDOWN = worldEngine(
     const norm = (s) => s.replace(/\\s+/g, ' ').trim();
     // As the page wrote them, Playwright goes by an option's label.
     const words = (o) => (drawn ? styledLetters(norm(o.text), letters) : norm(o.label));
-    const found = JSON.parse(body).map((want) => [...root.options].find((o) => words(o) === norm(want)));
-    if (found.every(Boolean)) return drawn ? [root, ...found] : [root];
-    const has = [...root.options].map(words);
-    throw new Error(${JSON.stringify(NO_OPTION)} + JSON.stringify(has.slice(0, 12)) + '.');
+    const isOff = (o) => o.disabled || (o.parentElement.localName === 'optgroup' && o.parentElement.disabled);
+    const none = [], off = [], found = [];
+    let given = drawn;
+    for (const want of JSON.parse(body)) {
+      const named = [...root.options].filter((o) => words(o) === norm(want));
+      const o = named.find((x) => !isOff(x));
+      given ||= !!o && o !== named[0];
+      if (o) found.push(o);
+      else (named.length ? off : none).push(want);
+    }
+    if (!none.length && !off.length) return given ? [root, ...found] : [root];
+    const has = [...root.options].map(words).slice(0, 12);
+    const mark = ${JSON.stringify(NO_OPTION)};
+    throw new Error(mark + JSON.stringify({ none, off, has }) + mark);
   };
   return { queryAll: all, query: (root, body) => all(root, body)[0] || null };
 })()`,
@@ -261,17 +278,22 @@ export async function giveGesture(
     let count = 0;
     // An option that comes a moment later is waited for, as Playwright waits.
     for (const end = Date.now() + (timeout ?? 5000); ; await page.waitForTimeout(100)) {
-      const has = await asked().then(
+      const left = await asked().then(
         (n) => void (count = n),
-        (e: Error) => new RegExp(`${NO_OPTION}(\\[.*?\\])\\.`).exec(e.message)?.[1],
+        (e: Error) => new RegExp(`${NO_OPTION}(.*?)${NO_OPTION}`).exec(e.message)?.[1],
       );
-      if (!has) break;
+      if (!left) break;
       if (Date.now() < end) continue;
-      const wanted = g.choose.map((c) => JSON.stringify(c)).join(' and ');
-      const candidates = JSON.parse(has) as string[];
-      throw new PbError('E_NOT_FOUND', `the list has no option ${wanted}`, {
-        candidates,
-        possibleCause: `this may be because the option is named in another way (it has ${candidates.map((c) => JSON.stringify(c)).join(', ') || 'none'})`,
+      const { none, off, has } = JSON.parse(left) as OptionsLeft;
+      const said = (names: string[], by: string) => names.map((n) => JSON.stringify(n)).join(by);
+      if (!none.length)
+        throw new PbError('E_STATE', `the option ${said(off, ' and ')} of the list is disabled`, {
+          possibleCause:
+            'this may be because the page lets it be chosen only after something else is done (another field filled first)',
+        });
+      throw new PbError('E_NOT_FOUND', `the list has no option ${said(none, ' and ')}`, {
+        candidates: has,
+        possibleCause: `this may be because the option is named in another way (it has ${said(has, ', ') || 'none'})`,
       });
     }
     if (!count)
