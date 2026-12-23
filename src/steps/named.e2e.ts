@@ -165,9 +165,9 @@ for (const how of ['page', 'session'] as const)
         'click the 1st "Ada" Button in {{x}}',
         'in {{x}}, click the 1st "Ada" Button',
         'click {{b}}',
-        'click the 1st "Ada" Button in {{rows}}',
+        'click the 1st "Ada" Button in {{rows[-1]}}',
       ])
-        await assert.rejects(run(line), /\{\{\w+\}\} is there no more/, line);
+        await assert.rejects(run(line), /\{\{\w+(?:\[-1\])?\}\} is there no more/, line);
       for (const name of ['x', 'b', 'rows', 'eve']) {
         await assert.rejects(run(`ensure {{${name}}} is visible`), /is visible/, name);
         await run(`ensure {{${name}}} does not exist`);

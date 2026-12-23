@@ -9,7 +9,7 @@ import type { Description } from '../element-types/index.ts';
 import type { DriverState } from './finder.ts';
 import { listOf, type StepAction, type Target } from './grammar.ts';
 import { type HeldNode, heldQuery, heldThing } from './held.ts';
-import { atKept, namedIn, type NamedTarget, typeOfNamed } from './named.ts';
+import { atKept, namedIn, type NamedTarget, namedTogether, thoseThere, typeOfNamed } from './named.ts';
 
 /** What contexts need of where the line runs. `H` is what is kept of an anchor there. */
 interface ContextPlace<H> {
@@ -20,8 +20,8 @@ interface ContextPlace<H> {
   at(t: Target): Promise<{ place: HeldNode; held: H }>;
   /** The place in the list of the first of these that is there, waited for. */
   first(ts: Target[]): Promise<number>;
-  /** An element kept under a name, held. */
-  named(ref: NamedTarget): Promise<HeldNode>;
+  /** An element kept under a name, held; waited for as long as `wait` says, else as a phrase waits. */
+  named(ref: NamedTarget, wait?: number): Promise<HeldNode>;
   /** What an anchor only the evaluator reads finds (`in the Row with a Cell that is 5, …`), waited for and held. */
   read(a: StepAction): Promise<HeldNode[]>;
 }
@@ -29,11 +29,19 @@ interface ContextPlace<H> {
 /** What a context is to: its things, each a description, or the element a name or the evaluator gives. */
 async function anchorsOf<H>(item: StepAction, p: ContextPlace<H>): Promise<Target[]> {
   const q = item.lex?.query;
-  const kept = q?.kind === 'value' && q.quote === 'template' && !q.slot ? namedIn(q.text) : undefined;
+  const ref = q?.kind === 'value' && q.quote === 'template' && !q.slot ? q.text : undefined;
+  // What a name keeps together is a place as all of it is.
+  const each = item.relation ? undefined : namedTogether(ref);
+  if (each) {
+    const there = await thoseThere(each, (r, wait) => p.named(r, wait));
+    return there.map(({ held, type }) => heldThing(held, type));
+  }
+  const kept = namedIn(ref);
   if (kept) return [heldThing(await p.named(kept), typeOfNamed(kept))];
   if (q) return (await p.read(item)).map((n) => heldThing(n));
   const out: Target[] = [];
-  for (const t of listOf(item.target)?.items ?? [item.target!]) out.push(await atKept(t, (r) => p.named(r)));
+  for (const t of listOf(item.target)?.items ?? [item.target!])
+    out.push(await atKept(t, (r, wait) => p.named(r, wait)));
   return out;
 }
 

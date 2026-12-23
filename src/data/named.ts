@@ -36,6 +36,22 @@ export function namedElement(
   return v instanceof NamedElement ? v : undefined;
 }
 
+/**
+ * What a name keeps together, read from here: those its last save kept, where it kept several (`save every Row
+ * as "rows"`), or the items of a list; `from` is the place of the first among all that is saved under it.
+ * Undefined for a name that keeps one thing by itself. `layers`: as in `namedElement`.
+ */
+export function keptTogether(
+  name: string,
+  scope: Scope = currentScope(),
+  layers?: readonly string[],
+): { values: unknown[]; from: number } | undefined {
+  const found = lookUp(name.trim(), scope, { layers });
+  if (Array.isArray(found?.value)) return { values: found.value, from: 0 };
+  const from = found?.together;
+  return from === undefined ? undefined : { values: found!.entries!.slice(from), from };
+}
+
 /** What happens when `.live` or `.query` falls back to the other: a warning (default), an error, or quietly. */
 type FallbackMode = 'warn' | 'error' | 'silent';
 let fallbackMode: () => FallbackMode = () => 'warn';

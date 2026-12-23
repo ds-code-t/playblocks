@@ -71,16 +71,20 @@ onGives((v, gives, name) => ofKind(v, gives, `${name} gives`, true));
 /** What a run gives an input of what it runs, as the kind that says it is. */
 export const inputOf = (v: unknown, { name, kind, what }: { name: string; kind: string; what: string }) =>
   ofKind(v, kind, `the ${name} of ${what} is`);
-/** What a line gives a definition under a name, handed on as a secret where the name says it is one; `as` gives it the kind it says there. */
-export function handedIn<T>(v: unknown, name: string, as: () => T): T {
+/**
+ * What a line gives a definition under a name, handed on as a secret where the name says it is one; `as` gives
+ * it the kind it says there. Several things (`every Row …`) are each of the kind.
+ */
+export function handedIn(v: unknown, name: string, as: (x: unknown) => unknown): unknown {
   // One called "password" is given a secret, as a field of that name is.
   const owner = getTestScope();
   if (typeof v === 'string' && !hasReference(v) && secretName(name)) addSecret(v, owner ? { owner } : {});
   // A type of the project's is a kind too, whether or not a line has read its types yet.
   needDefinitions(process.cwd());
-  return as();
+  const several = Array.isArray(v) && v.length > 0 && v.every((x) => x instanceof NamedElement);
+  return several ? v.map(as) : as(v);
 }
-onInput(async (v, input) => handedIn(v, input.name, () => inputOf(v, input)));
+onInput(async (v, input) => handedIn(v, input.name, (x) => inputOf(x, input)));
 onCall(ofKind);
 
 /** The call a reference is and nothing more (`$fee(order.total)`): the function's name. */

@@ -132,6 +132,8 @@ export interface Adapter<N> {
    * is gone, undefined where it names no element. `itself`: no other element stands in for one that is gone.
    */
   named?(v: Value, itself: boolean): Promise<{ nodes: N[]; type: string } | undefined>;
+  /** Each of what a reference's name keeps together (`save every Row as "rows"`), filled; undefined where it keeps one by itself. */
+  together?(v: Value): Value[] | undefined;
   /** What a thing finds that no type finds by itself (`the Item of the 3rd "Open" Button`); undefined for every other. */
   whole?(th: Thing): Promise<N[] | undefined>;
   /** What `it` and `them` stand for here. */
@@ -986,25 +988,51 @@ export class Evaluator<N> {
   }
 
   /**
-   * A filter or a claim with its slots filled, whose place words, and those that look inside a thing, are to
-   * the elements its references name; `read`: it is of what is read off a thing, whose words alone it asks.
+   * What a name keeps together, as what a thing of a type is in (`every Row in {{rows}}`): the elements, any of
+   * which it may be, or, of stored data, the list. Undefined for anything else.
    */
-  async placedAt<R extends Filter | Claim>(f: R, described: boolean, read = false): Promise<R> {
+  private async allOf(o: Operand, type: string | undefined): Promise<Operand | undefined> {
+    const each = o.kind === 'value' ? this.a.together?.(o) : undefined;
+    if (!each) return undefined;
+    if (isDataType(type) || isAnyThing(type))
+      return { ...(o as Value), filled: { value: each.map((x) => x.filled!.value) } };
+    const nodes: N[] = [];
+    let by: Thing | undefined;
+    for (const x of each) {
+      const kept = await this.a.named?.(x, false);
+      if (!kept) return undefined;
+      nodes.push(...kept.nodes);
+      by ??= { kind: 'thing', type: kept.type, plural: true, states: [], filters: [] };
+    }
+    return by && ({ kind: 'fixed', nodes, by } satisfies Fixed<N> as unknown as Operand);
+  }
+
+  /**
+   * A filter or a claim with its slots filled, whose place words, and those that look inside a thing, are to
+   * the elements its references name; `type`: of the thing it is asked of; `read`: it is of what is read off a
+   * thing, whose words alone it asks.
+   */
+  async placedAt<R extends Filter | Claim>(
+    f: R,
+    described: boolean,
+    type?: string,
+    read = false,
+  ): Promise<R> {
     if (f.kind === 'any' || f.kind === 'all') {
       const items: (Filter | Claim)[] = [];
-      for (const x of f.items) items.push(await this.placedAt(x, described, read));
+      for (const x of f.items) items.push(await this.placedAt(x, described, type, read));
       return { ...f, items } as R;
     }
-    if (f.kind === 'part') return { ...f, claim: await this.placedAt(f.claim, false, true) };
+    if (f.kind === 'part') return { ...f, claim: await this.placedAt(f.claim, false, undefined, true) };
     if (f.kind === 'same') return { ...f, object: await this.filled(f.object, true) };
     if (f.kind !== 'couple') return f;
     const places = placesThing(f.word, described);
-    const to = (o: Operand): Promise<Operand> =>
-      looksInside(f.word) && !read
-        ? this.heldIn(o)
-        : places && this.a.named
-          ? this.thingOf(o)
-          : this.filled(o, places);
+    const to = async (o: Operand): Promise<Operand> => {
+      const all = f.word === 'in' ? await this.allOf(o, type) : undefined;
+      if (all) return all;
+      if (looksInside(f.word) && !read) return this.heldIn(o);
+      return places && this.a.named ? this.thingOf(o) : this.filled(o, places);
+    };
     return { ...f, object: await to(f.object), ...(f.and ? { and: await to(f.and) } : {}) };
   }
 
@@ -1016,7 +1044,7 @@ export class Evaluator<N> {
     if (given.elsewhere)
       return (await this.over(given)).nodes({ ...given, elsewhere: undefined }, undefined, now);
     const placed: Filter[] = [];
-    for (const f of given.filters) placed.push(await this.placedAt(f, true));
+    for (const f of given.filters) placed.push(await this.placedAt(f, true, given.type));
     const th = { ...given, filters: placed };
     // An ordinal or a pick inside a quantifier works per member.
     if (th.position || th.pick !== undefined || th.nth) {

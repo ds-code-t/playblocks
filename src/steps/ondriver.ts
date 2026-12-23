@@ -95,7 +95,7 @@ import {
   lookedFrom,
   type Member,
   memberNow,
-  namedIn,
+  namedBy,
   namedTarget,
   type NamedTarget,
   keptNode,
@@ -469,8 +469,8 @@ function onDriver(
       // Asked of the past, one that was not there yet is none of them.
       return { there, gone: h.past ? 0 : find.gone(there.map((n) => n.node)) };
     },
-    async (words, alone) => {
-      const ref = namedIn(words);
+    async (v, alone) => {
+      const ref = namedBy(v);
       if (!ref) return undefined;
       const { stood } = opts;
       if (!stood) return namedNow(ref, () => named(ref, { wait: 0, alone }));
@@ -479,7 +479,7 @@ function onDriver(
         ref,
         async () =>
           stood
-            .get(words)
+            .get(v.text)
             ?.in(snap)
             .map((node) => ({ snap, node }))[0],
       );
@@ -543,8 +543,8 @@ function onDriver(
     };
     return findNamedNode(ref, h, look, alone);
   };
-  const holdNamed = async (ref: NamedTarget): Promise<HeldNode> => {
-    const n = await named(ref);
+  const holdNamed = async (ref: NamedTarget, wait?: number): Promise<HeldNode> => {
+    const n = await named(ref, { wait });
     return new HeldNode(h, n.snap, n.node);
   };
   /** A phrase, wherever its thing is named: a list, a named element, what the evaluator reads, or plain words. */
@@ -726,7 +726,8 @@ function onDriver(
         return eachMember(nodes, (n) => rest({ ...c, scope: itself(n), prev: undefined }));
       }
       const each1 = { word: 'in', target: many } as StepAction;
-      await each(each1, { ...many, every: true, plural: false }, (n) =>
+      const placed = await atKept(many, holdNamed);
+      await each(each1, { ...placed, every: true, plural: false }, (n) =>
         rest({ ...c, scope: itself({ snap: h.last!, node: n }), prev: undefined }),
       );
     },

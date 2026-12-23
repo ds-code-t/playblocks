@@ -3,7 +3,7 @@
 // scope: the steps in its code read a slot by its name (`{{row}}`) until it ends, and what they save goes
 // where the line's own would. Running code belongs to a test, so on a live session it is refused.
 import { customKey } from '../backbone/index.ts';
-import { data, fileKey, NamedElement, stepsFailed } from '../data/index.ts';
+import { data, fileKey, stepsFailed } from '../data/index.ts';
 import { type CustomStepKit, type Level, PbError } from '../registry/index.ts';
 import { isReference } from '../template/index.ts';
 import { addToError } from './adderror.ts';
@@ -37,10 +37,7 @@ async function filled(a: StepAction, k: DoKit, h: HeldDefinition): Promise<Recor
     const v = await k.handed(from);
     if ((v === undefined || v === null) && from.value && isReference(from.value))
       throw foundNothing(from.value, `the slot (${name})`);
-    const one = (x: unknown) => ofKind(x, inputs[name].kind, `(${name}) takes`);
-    // Several things, `every Row …`, are each of the kind.
-    const things = Array.isArray(v) && v.length > 0 && v.every((x) => x instanceof NamedElement);
-    out[name] = handedIn(v, name, () => (things ? v.map(one) : one(v)));
+    out[name] = handedIn(v, name, (x) => ofKind(x, inputs[name].kind, `(${name}) takes`));
   }
   return out;
 }

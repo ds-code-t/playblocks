@@ -2,7 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { compileQuery, rootNames } from '../template/index.ts';
-import { onSecretValue, onSkip, runMap, Scope, saveToRun, saveValue, writeMatches } from './index.ts';
+import {
+  keptTogether,
+  onSecretValue,
+  onSkip,
+  runMap,
+  Scope,
+  saveToRun,
+  saveValue,
+  writeMatches,
+} from './index.ts';
 
 test('a saved top-level name is a flat history: lists add their items, one entry keeps them whole', () => {
   const s = new Scope('test', 't');
@@ -14,6 +23,35 @@ test('a saved top-level name is a flat history: lists add their items, one entry
   assert.deepEqual(s.map.all('pair'), [['x', 'y']]);
   saveValue(s, 'empty', []);
   assert.equal(s.map.has('empty'), false, 'an empty list saves nothing');
+});
+
+test('what the last save of a name kept together is told, and what it kept by itself is not', () => {
+  const s = new Scope('test', 't');
+  const kept = () => keptTogether('rows', s);
+  assert.equal(kept(), undefined, 'nothing is saved');
+  saveValue(s, 'rows', 'a');
+  assert.equal(kept(), undefined);
+  saveValue(s, 'rows', ['b', 'c']);
+  assert.deepEqual(kept(), { values: ['b', 'c'], from: 1 });
+  // One of a set of one is a set; one saved by itself after it is not.
+  saveValue(s, 'rows', ['d']);
+  assert.deepEqual(kept(), { values: ['d'], from: 3 });
+  saveValue(s, 'rows', 'e');
+  assert.equal(kept(), undefined);
+  // What is put to things kept together is kept with them.
+  saveValue(s, 'both', ['a', 'b']);
+  saveValue(s, 'both', 'c', { how: 'insert' });
+  assert.deepEqual(keptTogether('both', s), { values: ['a', 'b', 'c'], from: 0 });
+  // A list that is one value is its items.
+  saveValue(s, 'rows', ['f', 'g'], { oneEntry: true });
+  assert.deepEqual(kept(), { values: ['f', 'g'], from: 0 });
+  // A name that keeps the last few has those of them that are left.
+  saveValue(s, 'few', ['a', 'b', 'c'], { mark: { keep: 2 } });
+  assert.deepEqual(keptTogether('few', s), { values: ['b', 'c'], from: 0 });
+  // Of a writer's several the last stays, beside what others wrote.
+  saveValue(s, 'by', 'x', { mark: { linked: true }, as: 'Ann' });
+  saveValue(s, 'by', ['y', 'z'], { as: 'Bob' });
+  assert.equal(keptTogether('by', s), undefined);
 });
 
 test('nested paths replace one value; insert adds to a list; overwrite keeps one entry', () => {

@@ -256,8 +256,8 @@ export function saveValue(
     notifySave({ key, value: told, map, name, entry, ...(opts.read ? { read: opts.read } : {}) });
   };
   /** What is saved now, as an entry; a list saved as one value says so. */
-  const made = (v: unknown, writes?: string): Entry => ({
-    ...entryNow(map, name, v, writes),
+  const made = (v: unknown, by?: Pick<Entry, 'writer' | 'nth'>): Entry => ({
+    ...entryNow(map, name, v, by),
     ...(opts.oneEntry && Array.isArray(v) ? { list: true as const } : {}),
   });
   let saved = kept;
@@ -283,6 +283,9 @@ export function saveValue(
     const { keep: most = Number.POSITIVE_INFINITY, whenFull = 'roll' } =
       ms.findLast((m) => m.keep !== undefined) ?? {};
     let entries = had;
+    // Several are kept together, and so is what is put to them; of a writer's several the last alone stays.
+    const last = opts.how === 'insert' ? had.at(-1)?.nth : undefined;
+    let nth = writes !== undefined ? undefined : items === value ? 0 : last === undefined ? last : last + 1;
     saved = kept.filter((v) => {
       const at =
         writes === undefined ? -1 : entries.findIndex((e, i) => (e.writer ?? String(i + 1)) === writes);
@@ -294,7 +297,8 @@ export function saveValue(
             'this may be because the name keeps a fixed number of values and does not roll (a rolling one drops the oldest)',
         });
       const room = Math.max(0, others.length - most + 1);
-      entries = [...others.slice(room), made(v, writes)];
+      entries = [...others.slice(room), made(v, { writer: writes, nth })];
+      if (nth !== undefined) nth++;
       keep(entries, v);
       return true;
     });

@@ -7,6 +7,7 @@ import type { Locator, Page } from '@playwright/test';
 import {
   currentScope,
   findNamed,
+  keptTogether,
   NamedElement,
   namedElement,
   nameElement,
@@ -25,7 +26,7 @@ import { currentSettings } from '../settings/index.ts';
 import { onlyReference, reference } from '../template/index.ts';
 import type { DriverHost, DriverState } from './finder.ts';
 import { listOf, type StepAction, type Target, word } from './grammar.ts';
-import { HeldNode, heldThing, placesOf } from './held.ts';
+import { HeldNode, heldThing, heldThings, placesOf } from './held.ts';
 import { lexMembers, type PageNode, readsValue } from './lexrun.ts';
 import { KeptOnPage, nodeNow, whenFound } from './pagefind.ts';
 import { nameElement as thingOfNode } from './naming.ts';
@@ -129,14 +130,23 @@ export interface NamedTarget {
   /** The layers its reference is pinned to ({{run: order}}). */
   layers?: readonly string[];
   via: 'live' | 'query';
+  /** The element itself, where it is known: one of those a name keeps together. */
+  el?: NamedElement;
 }
 
-export function namedTarget(t?: Target): NamedTarget | undefined {
+/** The element a reference names, read from where the line stands. */
+const elementOf = (ref: NamedTarget): NamedElement | undefined =>
+  ref.el ?? namedElement(ref.$named, undefined, ref.layers);
+
+/** The one reference that a thing is, and nothing more. */
+function referenceOf(t?: Target): string | undefined {
   if (!t || 'it' in t) return undefined;
   const d = t as Description;
   if (d.category || d.text === undefined || d.context.length || d.held) return undefined;
-  return namedIn(onlyReference(d.text));
+  return onlyReference(d.text);
 }
+export const namedTarget = (t?: Target): NamedTarget | undefined => namedIn(referenceOf(t));
+const togetherIn = (t?: Target): NamedTarget[] | undefined => namedTogether(referenceOf(t));
 
 /** The element a reference's own words name (`order`, `order.live`, `rows[1]`), when they name one. */
 export function namedIn(ref: string | undefined): NamedTarget | undefined {
@@ -150,25 +160,85 @@ export function namedIn(ref: string | undefined): NamedTarget | undefined {
   return elementOf(named) && named;
 }
 
-/** The element a name keeps, read from where the line stands. */
-const elementOf = (ref: NamedTarget): NamedElement | undefined =>
-  namedElement(ref.$named, undefined, ref.layers);
+/** What the name a reference is keeps together (`save every Row as "rows"`, a list); undefined for any other reference. */
+export function underName(ref: string | undefined): ReturnType<typeof keptTogether> {
+  const { layers, rest } = reference.readHead(ref ?? '');
+  return /^[\w$ -]+$/.test(rest) ? keptTogether(rest, undefined, layers) : undefined;
+}
+
+/** Each of what a reference's name keeps together, by a reference of its own. */
+export function eachKept(v: Value): Value[] | undefined {
+  if (v.quote !== 'template' || v.filled || v.vtype || v.slot) return undefined;
+  const all = underName(v.text);
+  return all?.values.map((value, k) => ({
+    kind: 'value',
+    quote: 'template',
+    text: `${v.text}[${all.from + k}]`,
+    filled: { value },
+  }));
+}
+
+/** The element a reference names, as the evaluator reads one: by its words, or the very one it is filled with. */
+export function namedBy(v: Value): NamedTarget | undefined {
+  if (v.quote !== 'template') return undefined;
+  if (!v.filled) return namedIn(v.text);
+  const { value } = v.filled;
+  return value instanceof NamedElement ? { $named: v.text, via: 'live', el: value } : undefined;
+}
+
+/** The elements a reference's words keep together; undefined for one that keeps one by itself, or values. */
+export function namedTogether(ref: string | undefined): NamedTarget[] | undefined {
+  if (ref === undefined) return undefined;
+  const each = eachKept({ kind: 'value', quote: 'template', text: ref.trim() })?.map(namedBy) ?? [];
+  return each.length && each.every((x) => x !== undefined) ? each : undefined;
+}
 
 /**
- * A thing with every kept element it is told by ({{order}} after `in`, `near`, `with` …) held as itself; the
- * same thing back where it is told by none.
+ * Those of several kept elements that are there now, held, each with its type. Where none is, the first is
+ * waited for as one kept by itself is, and says why it is not there.
+ */
+export async function thoseThere(
+  refs: readonly NamedTarget[],
+  find: (ref: NamedTarget, wait?: number) => Promise<HeldNode>,
+): Promise<{ held: HeldNode; type: string }[]> {
+  const there = async (ref: NamedTarget, wait?: number) => ({
+    held: await find(ref, wait),
+    type: typeOfNamed(ref),
+  });
+  const out: Awaited<ReturnType<typeof there>>[] = [];
+  for (const ref of refs)
+    try {
+      out.push(await there(ref, 1));
+    } catch (e) {
+      if ((e as PbError).code !== 'E_NOT_FOUND') throw e;
+    }
+  return out.length ? out : [await there(refs[0]!)];
+}
+
+/**
+ * A thing with every kept element it is told by ({{order}} after `in`, `near`, `with` …) held as itself, and
+ * what it is in as all that the name keeps together; the same thing back where it is told by none.
  */
 export async function atKept<T extends Target>(
   t: T,
-  find: (ref: NamedTarget) => Promise<HeldNode>,
+  find: (ref: NamedTarget, wait?: number) => Promise<HeldNode>,
 ): Promise<T> {
   if ('it' in t) return t;
   const d = t as Description;
   let any = false;
   const context: Description['context'] = [];
   for (const c of d.context) {
-    const ref = namedTarget(c.target);
-    const target = ref ? heldThing(await find(ref), typeOfNamed(ref)) : await atKept(c.target, find);
+    const each = c.rel === 'in' ? togetherIn(c.target) : undefined;
+    const ref = each ? undefined : namedTarget(c.target);
+    const there = each && (await thoseThere(each, find));
+    const target = there
+      ? heldThings(
+          there.map((x) => x.held),
+          there[0]!.type,
+        )
+      : ref
+        ? heldThing(await find(ref), typeOfNamed(ref))
+        : await atKept(c.target, find);
     any ||= target !== c.target;
     context.push(any ? { ...c, target } : c);
   }
@@ -287,7 +357,8 @@ export const keptBy = (values: Operand[]): NamedTarget[] =>
 
 /** Whether a reference names a kept element. */
 export const namesKept = (v: Value): boolean => !!namedIn(v.text);
-const namesOf = (refs: Value[]): NamedTarget[] => refs.flatMap((v) => namedIn(v.text) ?? []);
+const namesOf = (refs: Value[]): NamedTarget[] =>
+  refs.flatMap((v) => namedTogether(v.text) ?? namedIn(v.text) ?? []);
 
 /**
  * The elements a phrase is on by their names: its thing, what that is placed by, and what the evaluator
@@ -305,7 +376,11 @@ export function keptIn(a: StepAction, apart: Operand[] = []): NamedTarget[] {
     }
     const ref = namedTarget(t);
     if (ref) out.push(ref);
-    for (const c of (t as Description).context) thing(c.target);
+    for (const c of (t as Description).context) {
+      const each = c.rel === 'in' ? togetherIn(c.target) : undefined;
+      if (each) out.push(...each);
+      else thing(c.target);
+    }
   };
   thing(a.target);
   for (const c of a.contexts?.items ?? []) out.push(...keptIn(c, apart));
@@ -435,6 +510,12 @@ export function findNamedNode(
 ): Promise<PageNode> {
   if (keyOfNamed(ref)?.held !== undefined && !namedInApp(ref)?.isIn(h)) throw elsewhere(ref);
   return findKept<HeldNode, PageNode>(ref, { now: (held) => held.now(h), look }, alone);
+}
+
+/** An element named on this page as its frame has it now, by its identity: enough to read it, or to look in it. */
+export async function namedSeen(ref: NamedTarget, page: Page): ReturnType<KeptOnPage['seen']> {
+  const held = ref.via === 'live' ? keyOfNamed(ref)?.held : undefined;
+  return held instanceof KeptOnPage ? held.seen(page) : undefined;
 }
 
 /** Find an element named on a page again, on the page in focus. */

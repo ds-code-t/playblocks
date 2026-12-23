@@ -219,6 +219,7 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
     saved: inner.saved?.bind(inner),
     truth: inner.truth?.bind(inner),
     named: inner.named?.bind(inner),
+    together: inner.together?.bind(inner),
     it: inner.it?.bind(inner),
     gone: inner.gone?.bind(inner),
     member: inner.member?.bind(inner),

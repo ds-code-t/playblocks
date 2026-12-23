@@ -24,6 +24,8 @@ interface NameFound {
   entries?: unknown[];
   /** Who wrote each entry, where the name is kept per writer. */
   writers?: string[];
+  /** The first of the entries its last save kept together, where that kept several. */
+  together?: number;
   layer: Layer;
 }
 
@@ -38,11 +40,13 @@ const saved = (map: ValueMap, name: string, layer: Layer, shared = false): NameF
   if (!map.has(name)) return undefined;
   const value = map.read(name);
   const writers = map.writers(name);
+  const together = map.together(name);
   const own = shared ? copyKept : <T>(v: T): T => v;
   return {
     value: own(value),
     ...(value instanceof ValueMap ? {} : { entries: own(map.all(name)) }),
     ...(writers ? { writers } : {}),
+    ...(together === undefined ? {} : { together }),
     layer,
   };
 };

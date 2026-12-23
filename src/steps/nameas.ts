@@ -161,12 +161,12 @@ function namedWords(a: StepAction): string {
 
 /**
  * What a step acts on, or a check is about, as the grammar read it; `save` with its options holds it
- * beside them, and what a run is passed is what its input is set to.
+ * beside them, what a run is passed is what its input is set to, and a custom step's slot what fills it.
  */
 function objectRead(a: StepAction): ReadingNode | undefined {
-  type Read = { action?: Reading; checks?: { subject?: Reading }; value?: Reading };
-  const { action, checks, value } = (a.reading ?? {}) as Read;
-  const obj = isNode(action) ? actsOn(stepEngine(), action) : (checks?.subject ?? value);
+  type Read = { action?: Reading; checks?: { subject?: Reading }; value?: Reading; fill?: Reading };
+  const { action, checks, value, fill } = (a.reading ?? {}) as Read;
+  const obj = isNode(action) ? actsOn(stepEngine(), action) : (checks?.subject ?? value ?? fill);
   return isNode(obj) ? obj : undefined;
 }
 const isNode = (r: unknown): r is ReadingNode & Record<string, unknown> =>
@@ -181,9 +181,13 @@ export function wordsRead(read: ReadingNode): string | undefined {
   }
 }
 
+/** What stands in parentheses with nothing said after them; any other piece is itself. */
+const bare = (read: ReadingNode): ReadingNode =>
+  read.is === 'noun.group' && !('filters' in read) && isNode(read.group) ? bare(read.group) : read;
+
 /** The words of each of a set that was read, by its place in it; undefined for one that is itself told by places. */
-export function membersRead(read: ReadingNode): ((k: number) => string) | undefined {
-  const set = setOf(read);
+function membersRead(read: ReadingNode): ((k: number) => string) | undefined {
+  const set = setOf(bare(read));
   if (!('det' in set) || set.position) return undefined;
   const { number: _, ...one } = set;
   // One grammar for all of them: a set may have a thousand.
@@ -196,24 +200,36 @@ export function membersRead(read: ReadingNode): ((k: number) => string) | undefi
     });
 }
 
-/**
- * The words of each of the set a step names, by its place in it (`the 2nd Row in the "Orders" Table`);
- * of a set that is itself told by places (`every 2nd Row`), the words of the set.
- */
-export function memberWords(a: StepAction): (k: number) => string {
-  const set = objectRead(a);
-  const all = actedOnWords(a);
-  return (set && membersRead(set)) ?? (() => all);
+/** What an element that is kept is found again by: what was read of it, or, where the grammar has no words for that, what stands for it. */
+export interface FoundBy {
+  read?: ReadingNode;
+  or: string;
+}
+
+/** How what a step names is found again: by the words of its object, or its label. */
+export const foundBy = (a: StepAction): FoundBy => ({ read: objectRead(a), or: targetLabel(a.target) });
+
+/** How one of several things named together is found again, by its place in the group (`(the "Ada" Row and the "Bo" Row)`). */
+export function foundByOne({ read, or }: FoundBy, k: number): FoundBy {
+  const group = read && bare(read);
+  const one: unknown = group && 'items' in group && Array.isArray(group.items) ? group.items[k] : undefined;
+  return isNode(one) ? { read: one, or } : { or };
 }
 
 /**
- * The words of the element a step acted on, as the grammar writes the step's object (`the Logged
- * Button`); a thing the step names otherwise, by its label.
+ * The words that find it again, as the grammar writes them, or those of each of a set by its place in it
+ * (`the 2nd Row in the "Orders" Table`); of a set that is itself told by places (`every 2nd Row`), the words
+ * of the set.
  */
-export function actedOnWords(a: StepAction): string {
-  const obj = objectRead(a);
-  return (obj && wordsRead(obj)) ?? targetLabel(a.target);
+export function wordsFound({ read, or }: FoundBy, many: boolean): (k: number) => string {
+  const each = many && read ? membersRead(read) : undefined;
+  if (each) return each;
+  const words = (read && wordsRead(read)) ?? or;
+  return () => words;
 }
+
+/** The words of the element a step acted on (`the Logged Button`). */
+export const actedOnWords = (a: StepAction): string => wordsFound(foundBy(a), false)(0);
 
 /**
  * The words that find again what `it` is after a step: the thing it acted on or checked, or each of

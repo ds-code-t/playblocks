@@ -78,7 +78,12 @@ export function letGo(map: ValueMap, name: string): boolean {
 }
 
 /** An entry for a value saved now, by the step or flow that saves it; what is said of the name's last one stays said. */
-export function entryNow(map: ValueMap, name: string, value: unknown, writer?: string): Entry {
+export function entryNow(
+  map: ValueMap,
+  name: string,
+  value: unknown,
+  { writer, nth }: Pick<Entry, 'writer' | 'nth'> = {},
+): Entry {
   const by = savingFrom();
   return {
     value,
@@ -87,6 +92,7 @@ export function entryNow(map: ValueMap, name: string, value: unknown, writer?: s
     ...(by.test ? { test: by.test } : {}),
     attrs: [...(map.latest(name)?.attrs ?? [])],
     ...(writer === undefined ? {} : { writer }),
+    ...(nth === undefined ? {} : { nth }),
   };
 }
 

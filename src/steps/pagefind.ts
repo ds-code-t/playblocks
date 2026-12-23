@@ -519,6 +519,17 @@ export class KeptOnPage {
     if (at) found.set(this.#loc, { ...at, frame: holdFrame(at.frame()) });
   }
 
+  /**
+   * The same element in the page's frame now, to be read or looked in: its keys follow it, and nothing is asked
+   * of the page itself. Undefined where `now` has to say which it is.
+   */
+  async seen(page: Page): Promise<NodeNow | undefined> {
+    const held = this.#held;
+    const at = held?.page === page ? await nodeOf(this.#loc, held) : undefined;
+    if (at) held!.id = identityNow(at);
+    return at;
+  }
+
   /** The same element on this page now; undefined when it is gone, or was named on another page. */
   async now(page: Page): Promise<Locator | undefined> {
     // Text on a canvas is its own stand-in: it acts where it was drawn.

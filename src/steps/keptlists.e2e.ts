@@ -1,0 +1,232 @@
+// Several things kept together under one name: what one save keeps (`save every Row as "rows"`), a group in
+// parentheses, a list kept whole. A loop goes through them as the things they are, a thing is in the name
+// where it is one of them or in one, and a name saved again with one thing is that one alone. On a page and on
+// a live session alike; in a test, what a flow or a custom step is handed, and things kept in another tab too.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { chromium } from '@playwright/test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { detectBrowsers, runTests } from '../config/index.ts';
+import { withScope } from '../data/index.ts';
+import { BrowserDriver } from '../driver-browser/index.ts';
+import { driverHost, runOnDriver } from './ondriver.ts';
+import { runSentence } from './run.ts';
+
+const row = (name: string) =>
+  `<tr aria-label="${name}"><td>${name}</td><td><button onclick="this.dataset.n = 1 + Number(this.dataset.n ?? 0)">Pick</button></td></tr>`;
+const PAGE = `<main><table aria-label="People"><tbody>${['Ada', 'Bob', 'Cy', 'Di'].map(row).join('')}</tbody></table><a href="#help">Help</a></main>`;
+
+/** What keeps the things, the line over them, and how often each Pick is pressed by it. */
+const LINES: [keeps: string, line: string, pressed: string][] = [
+  ['save every Row as "rows"', 'for every Row in {{rows}}, click the "Pick" Button in it', '1111'],
+  ['save every Row as "rows"', 'for every Row in {{rows}} as "r", click the "Pick" Button in {{r}}', '1111'],
+  ['save every Row as "rows"', 'for every "Bob" Row in {{rows}}, click the "Pick" Button', '0100'],
+  ['save every Row as "rows"', 'for 2 Rows in {{rows}}, click the "Pick" Button', '1100'],
+  ['save every Row as "rows"', 'in every Row in {{rows}}, click the "Pick" Button', '1111'],
+  ['save every Row as "rows"', 'click the "Pick" Button in the 3rd Row in {{rows}}', '0010'],
+  // One found is one of the set too.
+  [
+    'save every Row containing "Cy" as "some"',
+    'for every Row in {{some}}, click the "Pick" Button in it',
+    '0010',
+  ],
+  // Several named together are kept as the things they are, as a set is.
+  [
+    'save (the "Cy" Row and the "Ada" Row) as "two"',
+    'for every Row in {{two}}, click the "Pick" Button in it',
+    '1010',
+  ],
+  [
+    'save the "Cy" Row and the "Ada" Row as "two"',
+    'for all of {{two}}, click the "Pick" Button in it',
+    '1010',
+  ],
+  [
+    'save (every Row containing "i" and the "Ada" Row) as "two"',
+    'for {{two}}, click the "Pick" Button',
+    '2111',
+  ],
+  [
+    'save (the "Cy" Row and the "Help" Link) as "both"',
+    'for every Row in {{both}}, click the "Pick" Button in it',
+    '0010',
+  ],
+  // What is no one of them is looked for in each.
+  ['save (the "Cy" Row and the "Ada" Row) as "two"', 'click every "Pick" Button in {{two}}', '1010'],
+  ['save (the "Cy" Row and the "Ada" Row) as "two"', 'in {{two}}, click every "Pick" Button', '1010'],
+  ['save (the "Cy" Row and the "Ada" Row) as "two"', 'for every Button in {{two}}, click it', '1010'],
+  [
+    'save (the "Cy" Row and the "Ada" Row) as "two"',
+    'for every Row not in {{two}}, click the "Pick" Button in it',
+    '0101',
+  ],
+  ['save (the "Cy" Row and the "Ada" Row) as "two"', 'not in {{two}}, click every "Pick" Button', '0101'],
+  // A name that a line gives, and a list kept whole.
+  ['', 'get every Row as "rows", then for every Row in {{rows}}, click the "Pick" Button in it', '1111'],
+  ['save every Row kept whole as "all"', 'for every Row in {{all}}, click the "Pick" Button in it', '1111'],
+  ['save every Row kept whole as "all"', 'for all of {{all}}, click the "Pick" Button in it', '1111'],
+  ['save every Row kept whole as "all"', 'click every "Pick" Button in {{all}}', '1111'],
+  // A name is what was saved under it last: another set, or, saved anew by itself, that one thing.
+  [
+    'save every Row as "rows"; save (the "Cy" Row and the "Ada" Row) as "rows"',
+    'click every "Pick" Button in {{rows}}',
+    '1010',
+  ],
+  ['for every Row, save it as "row"', 'click every "Pick" Button in {{row}}', '0001'],
+  ['save every Row as "row"; save the "Bob" Row as "row"', 'for every Button in {{row}}, click it', '0100'],
+];
+
+const HOLDS: [keeps: string, line: string, no: string][] = [
+  ['save the "Cy" Row and the "Ada" Row as "two"', 'ensure every Row in {{two}} is visible', ''],
+  ['save the "Cy" Row and the "Ada" Row as "two"', 'ensure exactly 2 Rows in {{two}} are visible', ''],
+  ['save the "Cy" Row and the "Ada" Row as "two"', 'ensure the "Ada" Row is in {{two}}', ''],
+  ['save the "Cy" Row and the "Ada" Row as "two"', 'ensure the "Bob" Row is not in {{two}}', ''],
+  [
+    'save the "Cy" Row and the "Ada" Row as "two"',
+    'ensure the "Bob" Row is in {{two}}',
+    'it holds for 0 of 1',
+  ],
+  ['save the "Cy" Row and the "Ada" Row as "two"', 'click the "Pick" Button in {{two}}', '2 elements match'],
+  // One of them that is not there is never left out unsaid.
+  ['', 'save (the "Ada" Row and the "Nobody" Row) as "two"', 'no Row "Nobody" was found'],
+  ['', 'log (the "Ada" Row and the "Nobody" Row)', 'no Row "Nobody" was found'],
+];
+
+test('things kept together are gone through, and are a place', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  for (const where of ['a page', 'a live session']) {
+    const page = await browser.newPage();
+    const host = driverHost(new BrowserDriver(page), process.cwd(), page);
+    const run = (line: string) =>
+      where === 'a page'
+        ? runSentence(page, line, { timeout: 300 })
+        : runOnDriver(host, line, { timeout: 300 });
+    const pressed = () =>
+      page
+        .locator('button')
+        .evaluateAll((all) => all.map((b) => (b as HTMLElement).dataset.n ?? '0').join(''));
+    for (const [keeps, line, want] of LINES)
+      await withScope('test', `${where}: ${line}`, async () => {
+        await page.setContent(PAGE);
+        for (const l of keeps.split('; ').filter(Boolean)) await run(l);
+        await run(line);
+        assert.equal(await pressed(), want, `${where}: ${keeps}, then ${line}`);
+      });
+    for (const [keeps, line, no] of HOLDS)
+      await withScope('test', `${where}: ${line}`, async () => {
+        await page.setContent(PAGE);
+        if (keeps) await run(keeps);
+        const said = await run(line).then(
+          () => '',
+          (e: Error) => e.message,
+        );
+        assert.ok(no ? said.includes(no) : !said, `${where}: ${line}: ${said || 'it ran'}`);
+      });
+    await withScope('test', where, async () => {
+      await page.setContent(PAGE);
+      await run('save every Row as "rows"');
+      // One gone is passed over; with none left there is nothing to go through.
+      await page
+        .locator('tr')
+        .nth(1)
+        .evaluate((tr) => tr.remove());
+      await run('for every Row in {{rows}}, click the "Pick" Button in it');
+      await run('click every "Pick" Button in {{rows}}');
+      assert.equal(await pressed(), '222', where);
+      await page.locator('tbody').evaluate((all) => all.replaceChildren());
+      await assert.rejects(run('for every Row in {{rows}}, click it'), /nothing to repeat for/, where);
+      await assert.rejects(run('click every "Pick" Button in {{rows}}'), /\{\{rows\[0\]\}\}/, where);
+    });
+  }
+});
+
+const SPEC = `import { expect } from '@playwright/test';
+import { data, pb, test } from 'playblocks';
+
+const PAGE = ${JSON.stringify(PAGE)};
+const picked = (page) => page.locator('button').evaluateAll((all) => all.map((b) => b.dataset.n ?? '0').join(''));
+
+test('handed on', async ({ page }) => {
+  await page.setContent(PAGE);
+  expect(await pb(\`'(pick in (every Row containing "Bob"))'\`)).toBe('the 1st Row containing "Bob"');
+  await pb(\`'(pick in (every Row))'\`);
+  expect(await picked(page)).toBe('2422');
+  expect(await pb(\`'(pick in ((the "Bob" Row and the "Cy" Row)))'\`)).toBe('the "Bob" Row, the "Cy" Row');
+  expect(await picked(page)).toBe('2642');
+  await pb('run "Pick" passing "rows" set to (the "Ada" Row and the "Bob" Row)');
+  expect(await picked(page)).toBe('3742');
+  await pb('run "Pick" passing "rows" set to every Row');
+  expect(await picked(page)).toBe('4853');
+  await expect(pb('run "Pick" passing "rows" set to (the "Ada" Row and the "Help" Link)', { timeout: 300 })).rejects.toThrow(
+    /the rows of "Pick" is a Row, and this is the "Help" Link/,
+  );
+});
+
+test('kept in another tab', async ({ page, context }) => {
+  await page.setContent(PAGE);
+  await pb('save every Row as "rows"');
+  await pb('save every Row kept whole as "all"');
+  await pb('open a new Tab');
+  await pb('for every Row in {{rows}}, click the "Pick" Button in it');
+  await pb('click every "Pick" Button in {{rows}}');
+  expect(await picked(page)).toBe('2222');
+  await pb('for every Row in {{all}}, click the "Pick" Button in it');
+  await pb('in {{all}}, click every "Pick" Button');
+  expect(await picked(page)).toBe('4444');
+  // Pinned to a layer, a name keeps the same things.
+  await pb('save (the "Cy" Row and the "Ada" Row) to the run as "both"', { page });
+  await pb('save every Row as "both"', { page });
+  await pb('click every "Pick" Button in {{run: both}}');
+  await pb('for every Row in {{run: both}}, click the "Pick" Button in it');
+  expect(await picked(page)).toBe('6464');
+});
+
+test('looked in as they stood', async ({ page }) => {
+  await page.setContent(PAGE);
+  await pb('save the "Cy" Row and the "Ada" Row as "two"');
+  await page.getByRole('row', { name: 'Bob' }).getByRole('button').evaluate((b) => b.append(' now'));
+  await page.getByRole('row', { name: 'Ada' }).getByRole('button').evaluate((b) => b.append(' later'));
+  await page.locator('button').evaluateAll((all) => all.map((b) => b.replaceChildren('Pick')));
+  await pb('ensure the "Pick later" Button in {{two}} was visible in the last 20 seconds');
+  await pb('ensure the "Pick later" Button was in {{two}} in the last 20 seconds');
+  await expect(pb('ensure the "Pick now" Button was in {{two}} in the last 20 seconds')).rejects.toThrow(
+    /no \\(looked back/,
+  );
+});
+
+test('stored data that a line saved as several', async () => {
+  await pb('save ("a" and "b") as "names"');
+  await pb('for every Data in {{names}} as "n", save "{{n}}!" as "said"');
+  expect(data.get('said')).toBe('b!');
+  expect(await pb('get Data in {{names}}')).toEqual(['a', 'b']);
+});
+`;
+
+test('things are handed to a flow and a custom step as what they are', async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'flows/pick.ts': `import { flow, pb } from 'playblocks';
+
+export const pick = flow('Pick', { inputs: { rows: { kind: 'Row' } } }, async () => {
+  await pb('for every Row in {{rows}}, click the "Pick" Button in it');
+});
+`,
+    'profiles/default/pick-in.ts': `import { define, pb } from 'playblocks';
+
+export default define('custom step', 'pick in (rows: Row)', {
+  run: async ({ rows }) => {
+    await pb('for every Row in {{rows}}, click the "Pick" Button in it');
+    await pb('for every Data in {{rows}}, click the "Pick" Button in it');
+    return rows.map((r) => r.description).join(', ');
+  },
+});
+`,
+    'tests/lists.spec.ts': SPEC,
+  });
+  const s = await runTests(dir, {});
+  assert.deepEqual([s.passed, s.failed, s.flaky], [4, 0, 0], JSON.stringify(s.failures, null, 1));
+});

@@ -26,6 +26,8 @@ export interface Entry {
   list?: true;
   /** Who wrote it, or the key its save gave, where the name is kept per writer. */
   writer?: string;
+  /** Its place, from 0, among those one save kept together (`save every Row as "rows"`); none where it was saved by itself. */
+  nth?: number;
 }
 
 /** What a name was marked as, and the step that marked it. */
@@ -111,6 +113,13 @@ export class ValueMap {
   all(name: string): unknown[] {
     const saved = this.entries(name);
     return saved ? openAll(saved.map((e) => e.value)) : this.has(name) ? [this.read(name)] : [];
+  }
+
+  /** The place of the first entry the last save of a name kept, where it kept several together; undefined where it kept one by itself. */
+  together(name: string): number | undefined {
+    const saved = this.entries(name);
+    const nth = saved?.at(-1)?.nth;
+    return nth === undefined ? undefined : Math.max(0, saved!.length - 1 - nth);
   }
 
   /** Who wrote each entry of a name that is kept per writer; undefined for any other. */

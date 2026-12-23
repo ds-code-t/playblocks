@@ -322,6 +322,7 @@ import {
   askingOn,
   lexFound,
   lexMembers,
+  listMembers,
   lexPhrase,
   type LexPlace,
   type PageNode,
@@ -354,6 +355,7 @@ import {
 import { actedOnWords, keepNamed, nameFound, namesPlace, toldByIt, toName, wordsAfter } from './nameas.ts';
 import {
   atKept,
+  eachKept,
   type FindingNamed,
   findNamedLocator,
   keepPlace,
@@ -362,9 +364,10 @@ import {
   lookedFrom,
   type Member,
   memberNow,
-  namedIn,
+  namedBy,
   namesKept,
   namedInApp,
+  namedSeen,
   namedNow,
   namedTarget,
   pageOfNamed,
@@ -803,7 +806,8 @@ async function itemsNow(what: string | LexOperand | Description, ctxIn?: RunCtx)
   }
   // `it` in it is what the phrase before gave, as in any phrase: the thing it was on, and no note of the step.
   ctx.gave ??= gaveAtStart(ctx);
-  const items = async (): Promise<Items> => ({ items: await collect(a, kitOf(ctx)) });
+  const items = async (): Promise<Items> =>
+    loopItems(await listMembers(src, await collect(a, kitOf(ctx)), lexEvaluator(ctx)), ctx);
   return asksValues(a)
     ? withValues(
         a,
@@ -829,8 +833,15 @@ async function lexItems(q: LexOperand, ctxIn?: RunCtx): Promise<Items | undefine
   const ctx = ctxIn ?? (await newCtx({}, info()));
   const found = await lexMembers(q, lexEvaluator(ctx), Date.now() + waitOf(ctx));
   // Data elements go through as their values: `for every Data Row in {{orders}}:`.
-  if (!found) return undefined;
-  if ('values' in found) return { items: found.values, live: found.live };
+  return found && loopItems(found, ctx);
+}
+
+/** What a loop goes through, as its items: values as they are, and elements each held as itself. */
+async function loopItems(
+  found: NonNullable<Awaited<ReturnType<typeof lexMembers>>>,
+  ctx: RunCtx,
+): Promise<Items> {
+  if ('values' in found) return { items: found.values, ...('live' in found ? { live: found.live } : {}) };
   return { ...(await elementItems(found.nodes, ctx)), ...(found.named ? { named: found.named } : {}) };
 }
 
@@ -1062,7 +1073,7 @@ async function finderFor<T extends Target>(
   if (!ctx.page) throw noBrowser(ctx);
   // A named element it is placed by (`click the "OK" Button in {{d}}`): that same element, found the way
   // a named target is.
-  const t = await atKept(t0, (ref) => holdNamed(ref, ctx));
+  const t = await atKept(t0, (ref, wait) => holdNamed(ref, ctx, wait));
   const state: DriverState = {
     get scope(): Query | undefined {
       return ctx.at.scope;
@@ -1107,8 +1118,8 @@ const namedOnPage = (ref: NamedTarget, ctx: RunCtx, { wait, alone }: FindingName
   );
 
 /** The same, held by its identity in the frame now. */
-async function holdNamed(ref: NamedTarget, ctx: RunCtx): Promise<HeldNode> {
-  const now = await nodeNow(await namedOnPage(ref, ctx));
+async function holdNamed(ref: NamedTarget, ctx: RunCtx, wait?: number): Promise<HeldNode> {
+  const now = (await namedSeen(ref, ctx.page)) ?? (await nodeNow(await namedOnPage(ref, ctx, { wait })));
   if (!now)
     throw new PbError('E_NOT_FOUND', `{{${ref.$named}}}: the named element was not found`, {
       possibleCause: 'this may be because the element it names is no longer on the page',
@@ -2364,7 +2375,7 @@ async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: Run
   const { state, area } = await contextsOf(list, ctx.at, {
     at: (t) => findPlace(t, ctx),
     first: (ts) => waitShown(ts, lists, lists.timeout),
-    named: (ref) => holdNamed(ref, ctx),
+    named: (ref, wait) => holdNamed(ref, ctx, wait),
     async read(item) {
       const found = await lexFound(item, pageEvaluator(ctx), waitOf(ctx));
       const { driver } = await pageFrame(ctx.page);
@@ -2893,9 +2904,10 @@ const pageEvaluator = (ctx: RunCtx) =>
   stepEvaluator(
     (d) => finderFor(ctx, d),
     () => itThereNow(ctx),
-    async (words, alone) => {
-      const ref = namedIn(words);
-      return ref && namedNow(ref, async () => nodeNow(await namedOnPage(ref, ctx, { wait: ONCE_MS, alone })));
+    async (v, alone) => {
+      const ref = namedBy(v);
+      const found = async () => nodeNow(await namedOnPage(ref!, ctx, { wait: ONCE_MS, alone }));
+      return ref && namedNow(ref, async () => (await namedSeen(ref, ctx.page)) ?? (await found()));
     },
     outsideOf({
       where: () => openSurface(ctx).where(),
@@ -3064,12 +3076,15 @@ const stoodNowhere = (a: StepAction, words: string): PbError =>
 /** The elements kept under a name that the evaluator is asked of, each held, by its reference. */
 async function keptThings(a: StepAction, ctx: RunCtx): Promise<Map<string, HeldNode>> {
   const held = new Map<string, HeldNode>();
-  for (const { text: words, slot } of a.lex?.check
-    ? referencesToThings({ ...a.lex, names: namesKept })
-    : []) {
-    const ref = namedIn(words);
-    if (ref) held.set(words, await holdNamed(ref, ctx));
-    else if (!slot?.things) throw stoodNowhere(a, `{{${words}}}`);
+  for (const v of a.lex?.check ? referencesToThings({ ...a.lex, names: namesKept }) : []) {
+    const ref = namedBy(v);
+    if (ref) held.set(v.text, await holdNamed(ref, ctx));
+    else if (!v.slot?.things) throw stoodNowhere(a, `{{${v.text}}}`);
+    // Several kept together are looked in, each held by the name it goes by there.
+    for (const one of eachKept(v) ?? []) {
+      const el = namedBy(one);
+      if (el) held.set(one.text, await holdNamed(el, ctx));
+    }
   }
   return held;
 }
@@ -3082,7 +3097,7 @@ async function pastThing(a: StepAction, ctx: RunCtx): Promise<Target | undefined
   if (kept) return heldThing(await holdNamed(kept, ctx), typeOfNamed(kept));
   const { category, text: words } = t as Description;
   if (!category && words && isReference(words)) throw stoodNowhere(a, words);
-  if (!('it' in t)) return atKept(t, (ref) => holdNamed(ref, ctx));
+  if (!('it' in t)) return atKept(t, (ref, wait) => holdNamed(ref, ctx, wait));
   const { there, gone } = await itThereNow(ctx);
   const now = there.length === 1 && !gone ? there[0] : undefined;
   if (!now)

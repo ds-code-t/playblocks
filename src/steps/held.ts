@@ -291,6 +291,16 @@ export const heldThing = (held: HeldNode, type?: string): Description => ({
   held,
 });
 
+/** Several elements held together, as the thing others are in: in any of them, or one of them. */
+export const heldThings = (all: readonly HeldNode[], type?: string): Description => ({
+  ...(type ? { category: type } : {}),
+  exact: true,
+  plural: true,
+  states: [],
+  context: [],
+  held: new HeldGroup(all),
+});
+
 /** Elements held, as a query; what a message calls them is worked out when one is written. */
 const heldNode = (held: HeldNode | HeldGroup, every: boolean): Node => {
   const thing: Description = { exact: true, states: [], context: [], every, held };

@@ -7,10 +7,11 @@ import type { Description } from '../element-types/index.ts';
 import { NamedElement, thingKept } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { forUse, isKey, runQuery } from '../template/index.ts';
+import { forUse, isKey, onlyReference, runQuery } from '../template/index.ts';
 import { defineDoer, type DoKit } from './doers.ts';
 import type { StepAction } from './grammar.ts';
-import { actedOnWords, memberWords } from './nameas.ts';
+import { foundBy, wordsFound } from './nameas.ts';
+import { underName } from './named.ts';
 import { nameFilled } from './slots.ts';
 import { isMany, notSeveral } from './tally.ts';
 import { track } from './tracked.ts';
@@ -26,7 +27,7 @@ async function thingOf(a: StepAction, k: Pick<DoKit, 'surface'>): Promise<NamedE
   const many = !('it' in t) && isMany(t);
   const kept: NamedElement[] = [];
   const hits: unknown[] = [];
-  const words = many ? memberWords(a) : () => actedOnWords(a);
+  const words = wordsFound(foundBy(a), many);
   const type = 'it' in t ? undefined : (t as Description).category;
   await k.surface.each(a, many && t.quantity !== 'any' ? { ...t, every: true } : t, async (hit) => {
     const el = await k.surface.kept(hit, words(kept.length), type);
@@ -62,7 +63,12 @@ defineDoer('get', valueRead);
 /** What a query finds in data, as one flat list. It is given no way to keep anything. */
 export async function collect(a: StepAction, k: Pick<DoKit, 'value' | 'it'>): Promise<unknown[]> {
   const { query, from } = a.get!;
-  const r = runQuery(query, (from === undefined ? k.it() : k.value(from)) as Record<string, unknown>);
+  // `Data in {{names}}` is each of what a line saved as several things together.
+  const all = query === '$' ? underName(onlyReference(from ?? ''))?.values : undefined;
+  const r = runQuery(
+    query,
+    (all ?? (from === undefined ? k.it() : k.value(from))) as Record<string, unknown>,
+  );
   return r === undefined ? [] : Array.isArray(r) ? r : [r];
 }
 

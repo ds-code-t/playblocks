@@ -185,6 +185,7 @@ export {
 } from './written.ts';
 export {
   findNamed,
+  keptTogether,
   nameElement,
   namedElement,
   onNamedFallback,
