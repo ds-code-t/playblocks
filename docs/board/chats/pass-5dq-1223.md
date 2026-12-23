@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dq of docs/plan.md: the second pass of step 5cw (a secret as an address, markup or quotes write it), to completion
 started: 2026-12-23T14:45:56Z
-last seen: 2026-12-23T16:48:38Z
+last seen: 2026-12-23T17:05:43Z
 inbox mark: 2026-12-23T16:59:45Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T16:59:45Z
 - 2026-12-23T15:20:25Z found so far, all older: writtensecret.e2e.ts is red on a loaded machine (6 of 7) since a secret cut inside a written form stays; websocket frames cut without a mark; the initiator of a request unmasked; patterns; shards next
 - 2026-12-23T15:45:34Z parts 2 to 6 are run: eight findings, all older than the step; the put-backs on Chrome and the mends together now
 - 2026-12-23T16:23:17Z the page is written; the mends run together on Chrome
+- 2026-12-23T17:05:43Z released step-5dq: the pass of 5cw is on main (c4654549): docs/review/2026-12-23-5cw-second-pass.md; guards and 37 put-backs hold, nine findings, all older, 1 to 4 urgent, mends tried
