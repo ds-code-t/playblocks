@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5bz of docs/plan.md: a phrase that acts in an app keeps the page behind it, to completion
 started: 2026-12-23T06:46:52Z
 last seen: 2026-12-23T11:36:23Z
-inbox mark: 2026-12-23T10:36:43Z
+inbox mark: 2026-12-23T11:45:11Z
 
 ## Log
 - 2026-12-23T06:46:52Z started: Take step 5bz of docs/plan.md: a phrase that acts in an app keeps the page behind it, to completion
