@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5eq of docs/plan.md: the second pass of step 6d-4, by a chat that did not build it, to completion
 started: 2026-12-23T18:43:36Z
-last seen: 2026-12-23T20:10:07Z
+last seen: 2026-12-23T20:18:55Z
 inbox mark: 2026-12-23T19:36:16Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T19:36:16Z
 - 2026-12-23T18:43:38Z claimed step-5eq
 - 2026-12-23T19:04:40Z guards pass, 60 put-backs run; settings on a session tried three ways (point 2); humanMode for each verb runs now
 - 2026-12-23T19:47:17Z points 2, 4 and 5 run; found so far: fallback presses the hidden one for the 3rd Button (new), presses a first thing twice; the panel against runs next
+- 2026-12-23T20:18:55Z 40 programs run beside the panel once more, with flows and named profiles; the page is being written
