@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5eg of docs/plan.md, urgent, to completion
 started: 2026-12-23T18:44:49Z
-last seen: 2026-12-23T20:38:48Z
+last seen: 2026-12-23T21:05:59Z
 inbox mark: 2026-12-23T20:36:47Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T20:36:47Z
 - 2026-12-23T19:21:39Z findings 1, 2, 3, 5, 7 and 8 written with their guards; browser neighbours run; 4 and 6 next
 - 2026-12-23T20:14:37Z changed what step-5eg touches
 - 2026-12-23T20:38:48Z written whole, units green, every put-back of the rule fails a guard; the touched browser files run
+- 2026-12-23T21:05:59Z holds for its turn; thirty touched browser files green so far
