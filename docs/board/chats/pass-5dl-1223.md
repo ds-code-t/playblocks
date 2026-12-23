@@ -1,9 +1,9 @@
 # Chat "pass-5dl-1223"
 
-status: active
+status: ended
 purpose: Take step 5dl of docs/plan.md: the second pass of step 5bx (a kept thing taken for another), to completion
 started: 2026-12-23T13:56:58Z
-last seen: 2026-12-23T17:02:46Z
+last seen: 2026-12-23T17:02:48Z
 inbox mark: 2026-12-23T14:22:10Z
 
 ## Log
@@ -17,3 +17,4 @@ inbox mark: 2026-12-23T14:22:10Z
 - 2026-12-23T16:34:24Z 5dl: the check runs, then the page goes in
 - 2026-12-23T16:47:23Z 5dl: the check is green (exit 0); the mends' cases run once more, then the page goes in
 - 2026-12-23T17:02:46Z released step-5dl: The second pass of 5bx: docs/review/2026-12-23-5bx-second-pass.md (dff98ecc); guards and 36 of 37 put-backs hold; eight findings, the first two urgent; the step left the plan
+- 2026-12-23T17:02:48Z ended: Step 5dl is done: the page is on main (dff98ecc). The whole check exit 0 on f8d744a4 with the page in it, but for some of its wording; every part but the unit tests again on the pushed text; only docs changed
