@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { freshProject, REPO } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
+import { readFrame } from '../snapshot/index.ts';
 
 /** The app: a form named Orders, as Windows' accessibility tree has it. */
 const WINDOW = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
@@ -201,21 +202,30 @@ function filesOf(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-/** Where a test pressed in the app's window, in order, from its run's log. */
-function pressed(dir: string, title: string): string[] {
-  const folder = filesOf(join(dir, 'playblocks-results'))
+/** One row of a run's log, as far as these tests read it. */
+interface Row {
+  k: string;
+  msg?: string;
+  ref?: string[];
+  d?: { desktop?: boolean; sub?: string; x?: number; y?: number };
+}
+
+/** A test's run: the folder of its record, and the rows of its log. */
+function runOf(dir: string, title: string): { folder: string; rows: Row[] } {
+  const record = filesOf(join(dir, 'playblocks-results'))
     .filter((p) => p.endsWith('record.json'))
     .find((p) => readFileSync(p, 'utf8').includes(`"title": "${title}`));
-  assert.ok(folder, `no record for ${title}`);
-  return readFileSync(join(dirname(folder), 'log.jsonl'), 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map(
-      (l) => JSON.parse(l) as { k: string; d?: { desktop?: boolean; sub?: string; x?: number; y?: number } },
-    )
-    .filter((e) => e.k === 'input' && e.d?.desktop && e.d.sub === 'press')
-    .map((e) => `${e.d!.x},${e.d!.y}`);
+  assert.ok(record, `no record for ${title}`);
+  const folder = dirname(record);
+  const lines = readFileSync(join(folder, 'log.jsonl'), 'utf8').split('\n').filter(Boolean);
+  return { folder, rows: lines.map((l) => JSON.parse(l) as Row) };
 }
+
+/** Where a test pressed in the app's window, in order, from its run's log. */
+const pressed = (dir: string, title: string): string[] =>
+  runOf(dir, title)
+    .rows.filter((e) => e.k === 'input' && e.d?.desktop && e.d.sub === 'press')
+    .map((e) => `${e.d!.x},${e.d!.y}`);
 
 const CONFIG = {
   'playwright.config.ts':
@@ -306,4 +316,17 @@ test('a value keeps what it is while an app is in focus', async () => {
   assert.deepEqual(pressed(dir, 'the app a line names'), [...OPEN, EDIT, OPEN[1]]);
   assert.deepEqual(pressed(dir, 'a context that names an app'), [SAVE, SAVE]);
   assert.deepEqual(pressed(dir, 'an element is acted on where'), [SAVE, SAVE, SAVE]);
+  // The window at the failure stands in the run record once, as a frame beside its picture: a page
+  // leaves a test only at its end, once every secret is known, so no test finds one among its attachments.
+  const { folder, rows } = runOf(dir, 'a failure in an app names');
+  const kept = rows.filter((e) => e.msg?.endsWith('the window at the failure'));
+  assert.deepEqual(kept.map((e) => `${e.k} ${e.msg}`).sort(), [
+    'frame Orders: the window at the failure',
+    'shot failed: Orders: the window at the failure',
+  ]);
+  const id = kept.find((e) => e.k === 'frame')!.ref![0]!.replace('frame:', '');
+  const frame = readFrame(join(dirname(folder), 'frames', `${id}.json.gz`));
+  assert.equal(frame.kind, 'desktop');
+  assert.match(frame.html, /<pb-window[^>]* aria-label="Orders"/);
+  assert.match(frame.html, /<button[^>]* aria-label="Save"/);
 });

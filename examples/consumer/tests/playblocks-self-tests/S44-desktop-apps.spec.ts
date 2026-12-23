@@ -42,10 +42,10 @@ test('a web app is navigated to; opening it as a desktop app says so', async () 
   await expect(pb('open the "Shop" App')).rejects.toThrow(/web app/);
 });
 
-test('a phrase that fails in an app keeps its window, as a frame and a picture', async ({}, testInfo) => {
+test('a phrase that fails in an app keeps a picture of its window', async ({}, testInfo) => {
   await pb('open the "Notepad" App');
   await expect(pb('click the "Nope" Button')).rejects.toThrow(/Nope/);
+  // The window itself, every element in it, goes into the run record as the test ends.
   const names = testInfo.attachments.map((a) => a.name);
   expect(names).toContain('failed: Notepad: the window at the failure');
-  expect(names.some((n) => n.startsWith('frame: '))).toBe(true);
 });
