@@ -137,6 +137,45 @@ async function find(all: N[], src: string | Operand) {
   return items.map((x) => ('node' in x ? textOf(x.node) : x.value));
 }
 
+test('a how-many word counts what is written, what a name holds and what a member holds, on either side', async () => {
+  const all = tree({ type: 'Table', kids: [row('Red', 'Green'), row('Blue')] });
+  const vars = { l: ['Red', 'Blue'], ways: [['Red'], ['x']], way: ['Red'], none: [] };
+  const holds = async (src: string) => {
+    const c = parseCheck(src, P);
+    return (await new Evaluator(adapter(all, vars)).check(c.subject, c.claim)).pass;
+  };
+  for (const [yes, no] of [
+    ['none of ("Red" and "Blue") is "Green"', 'none of ("Red" and "Blue") is "Red"'],
+    ['exactly 1 of ("Red" and "Blue") is "Red"', 'exactly 2 of ("Red" and "Blue") are "Red"'],
+    ['all of ("Red" and "Red") are "Red"', 'all of ("Red" and "Blue") are "Red"'],
+    ['any of {{l}} is "Blue"', 'none of {{l}} is "Blue"'],
+    ['none of {{none}} is "Red"', 'all of {{none}} are "Red"'],
+    ['the 1st Cell is any of {{l}}', 'the 1st Cell is none of {{l}}'],
+    ['the 2nd Cell is none of {{l}}', 'the 2nd Cell is any of {{l}}'],
+    ['{{way}} is any of {{ways}}', '{{way}} is none of {{ways}}'],
+    ['"Red" is the 1st Cell', '"Red" is not the 1st Cell'],
+    ['"Blue" is any of the Cells', '"Blue" is none of the Cells'],
+  ]) {
+    assert.equal(await holds(yes), true, yes);
+    assert.equal(await holds(no), false, no);
+  }
+});
+
+test('no email in what is not there holds, and the log says that nothing was looked in', async () => {
+  const warned: string[] = [];
+  const all = tree({ type: 'Table', kids: [row('a@b.cc')] });
+  const pass = async (src: string) => {
+    const c = parseCheck(src, P);
+    return (await new Evaluator(adapter(all), { warn: (m) => warned.push(m) }).check(c.subject, c.claim))
+      .pass;
+  };
+  assert.equal(await pass('no email in the "x" Cell exists'), true);
+  assert.deepEqual(warned, ['no email was found because nothing was there to look in: no Cell "x"']);
+  assert.equal(await pass('no zip-code in the 1st Cell exists'), true);
+  assert.equal(await pass('any email in the 2nd Cell exists'), false);
+  assert.equal(warned.length, 1);
+});
+
 test('what a relation is to is found once for the whole set, not once for each member', async () => {
   const table = (): N => ({ type: 'Table', kids: [row('a', 'b')] });
   const all = tree({ type: 'Page', kids: [table(), table(), table()] });

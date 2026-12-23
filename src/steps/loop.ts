@@ -13,6 +13,7 @@ import { currentSettings } from '../settings/index.ts';
 import { isReference, resolve, truthy } from '../template/index.ts';
 import { listOf, said, type StepAction } from './grammar.ts';
 import type { IfItFails } from './modes.ts';
+import { namedTarget } from './named.ts';
 import { timesOf } from './slots.ts';
 
 /**
@@ -142,6 +143,12 @@ export interface LoopSide<C> {
   stop?(): void;
 }
 
+/** A phrase as what its names hold now has it: `set {{x}} to …` sets the thing `x` holds, else what is kept as `x`. */
+const settled = (a: StepAction): StepAction =>
+  a.orSaved === undefined || namedTarget(a.target)
+    ? a
+    : { ...a, target: undefined, orSaved: undefined, saveAs: a.orSaved, saveHow: { mode: 'set' } };
+
 /** Run a phrase whose failure the line answers for, the side's way. */
 const heard = <C, T>(side: LoopSide<C>, fn: () => Promise<T>): Promise<T> =>
   side.throwing ? side.throwing(fn) : fn();
@@ -200,7 +207,7 @@ export async function runPlan<C>(
     if (inIf) side.branched?.(taken, c);
   };
   for (let i = 0; i < actions.length; i++) {
-    const a = actions[i];
+    const a = settled(actions[i]);
     if (a.word === 'if' || a.word === 'else') {
       const elseIf = a.word === 'else' && !!(a.cond || a.works || a.truth || a.chain);
       const t0 = Date.now();
@@ -296,7 +303,7 @@ export async function runPlan<C>(
     if (next?.gesture && side.gesture) {
       let j = i;
       while (actions[j + 1]?.gesture) j++;
-      result = await side.gesture(actions.slice(i, j + 1), c);
+      result = await side.gesture(actions.slice(i, j + 1).map(settled), c);
       i = j;
       await side.after?.(actions[j], actions[j + 1], c);
       continue;
@@ -399,7 +406,7 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
   if (a.works && !a.able) {
     // `if <step>`: the step runs for real (its failure fails the test, as anywhere), and the
     // condition is its result: the value it gave, read as true or false, else true.
-    const r = await side.attempt(a.works, c, false);
+    const r = await side.attempt(settled(a.works), c, false);
     const h = r === undefined ? true : truthy(r);
     recordEvent({ type: 'condition', text: said(a.works), holds: h });
     return h;
@@ -407,7 +414,7 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
   if (a.works) {
     // `if able to <step>`: true when it works, its failure kept, never thrown.
     try {
-      const step = a.works;
+      const step = settled(a.works);
       await heard(side, () => side.attempt(step, c, true));
       return true;
     } catch (e) {

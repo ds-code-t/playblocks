@@ -46,6 +46,10 @@ export function inMainArea(snap: Snapshot, main: SNode, q: Query): Query {
 /** Whether a thing is looked for in an element held (`the "OK" Button in {{order}}`). */
 export const inHeld = (t: Description): boolean => t.context.some((c) => c.rel === 'in' && !!c.target.held);
 
+/** Whether a thing is said to be in the page, whole (`the "Save" Button in the Page`): no place the line looks in narrows that. */
+export const inWholePage = (t: Description): boolean =>
+  t.context.some((c) => c.rel === 'in' && typeTags(c.target.category).includes('context'));
+
 /**
  * Whether a thing says itself where it is looked for: a type that looks anywhere, the Main Area, the whole
  * page, an element held; or what it is placed by says so (`above the "Save" Button in the Default Context`).

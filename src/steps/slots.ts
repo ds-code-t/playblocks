@@ -72,9 +72,9 @@ export function ranWithNoKey(ref: string): string | undefined {
 }
 
 /** The refusal of a slot whose one template found nothing. */
-function foundNothing(src: string): PbError {
+function foundNothing(src: string, needs = 'the step'): PbError {
   const ref = onlyReference(src.trim()) ?? '';
-  return new PbError('E_TEMPLATE', `the step needs a value, and ${src.trim()} found nothing`, {
+  return new PbError('E_TEMPLATE', `${needs} needs a value, and ${src.trim()} found nothing`, {
     possibleCause:
       ranWithNoKey(ref) ??
       (reference.readHead(ref).layers?.join() === 'run'
@@ -187,6 +187,17 @@ export function saveIt(places: SavePlaces, a: StepAction, v: unknown, read?: Cam
   else if (a.saveTo) saveValue(saveScope(places, a.saveTo), a.saveAs!, v, opts);
   else if (h.mode === 'insert') changeValue(data.scope, a.saveAs!, v, opts);
   else savePlain(data.scope, a.saveAs!, v, opts);
+}
+
+/**
+ * A phrase with the name it keeps its value under filled (`save … as "total-{{user}}"`). One that a
+ * reference leaves a gap in is another name than the line says, so nothing is kept.
+ */
+export function nameFilled(a: StepAction, k: Pick<DoKit, 'text' | 'unfilled'>): StepAction {
+  if (!hasReference(a.saveAs)) return a;
+  const [hole] = k.unfilled(a.saveAs!);
+  if (hole) throw foundNothing(hole, `the name "${a.saveAs}"`);
+  return { ...a, saveAs: k.text(a.saveAs) };
 }
 
 /** What reads a query into stored data. */

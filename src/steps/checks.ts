@@ -7,13 +7,15 @@ import { type Description, categoryWord, seeksUnseen } from '../element-types/in
 import {
   compare as compareValues,
   isNotComparable,
+  itemsHeld,
   listHolds,
   severalFit,
+  textOf,
   TypedValue,
 } from '../lexicon/index.ts';
 import { PbError, toldShort } from '../registry/index.ts';
 import { HOOD_NAME } from '../snapshot/index.ts';
-import { forUse } from '../template/index.ts';
+import { forUse, truthy } from '../template/index.ts';
 import { statusIs, stepStatus } from './background.ts';
 import { type DoKit, defineDoer } from './doers.ts';
 import {
@@ -94,15 +96,33 @@ function heldWord(word: string): string {
 export const noPast = (a: StepAction): PbError =>
   new PbError('E_UNSUPPORTED', `"${stepSaid(a)}" looks back in a browser's timeline`);
 
+/** A value as a check compares it: one kept with its kind by that kind, any other as an action uses it. */
+const comparedAs = (v: unknown): unknown => (v instanceof TypedValue ? v : forUse(v));
+
+/** What a claim is held against: the value it compares with, and its text, which a failure says. */
+interface Against {
+  value: unknown;
+  text: string;
+}
+
+/** What a written value is as a claim compares it, read once; a name that holds nothing is refused as in any slot. */
+function heldAgainst(written: string, k: DoKit): Against {
+  const got = k.value(written);
+  if (got === undefined || got === null) {
+    const text = k.text(written);
+    return { value: text, text };
+  }
+  return { value: comparedAs(got), text: textOf(forUse(got)) };
+}
+
 async function claim(a: StepAction, k: DoKit): Promise<void> {
   const not = !!a.not;
-  const v = a.value !== undefined ? k.text(a.value) : undefined;
   if (a.chain) return chain(a, k);
   if (asksStep(a.target)) return ofStep(a, a.target, k);
   if (a.tense) throw noPast(a);
   switch (a.expect) {
     case 'compare':
-      return compare(a, k);
+      return a.truth ? holdsTrue(a, k) : compare(a, k);
     case 'resolved': {
       // Every template written in the text is filled: only templates from the reading count, never
       // braces that came inside a value.
@@ -116,24 +136,13 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
         );
       return;
     }
-    case 'dialog': {
-      const s = k.surface;
-      const read = s.page?.dialog;
-      if (!read) throw new PbError('E_UNSUPPORTED', 'dialog checks run only in a browser');
-      let have = '';
-      const ok = await lookUntil(k, async () => {
-        have = read() ?? '';
-        return compareValues(a.op === 'contains' ? 'contains' : 'is', have, v ?? '') !== not;
-      });
-      if (!ok) throw new PbError('E_ASSERT', `the last dialog said "${have}"`);
-      return;
-    }
   }
   const t = a.target!;
   // `it` is the value the phrase before gave (`get "{{total}}" money, then ensure it is "$5"`).
   const op = 'it' in t ? comparedBy(a) : undefined;
   const given = op && saidValue(k.gave());
   if (given) return compare({ ...a, op }, k, given);
+  const v = a.value === undefined ? undefined : heldAgainst(a.value, k);
   if (!('it' in t) && !listOf(t) && isMany(t as Description)) return tally(a, t as Description, v, k);
   return one(a, t, v, k);
 }
@@ -225,14 +234,23 @@ function comparedBy(a: StepAction): string | undefined {
       : undefined;
 }
 
+/** A value by itself (`ensure {{done}}`): what a condition asks of one. */
+function holdsTrue(a: StepAction, k: DoKit): void {
+  const v = k.value(a.subject ?? '');
+  if (truthy(v)) return;
+  const is = v === undefined || v === null ? 'nothing' : JSON.stringify(forUse(v));
+  throw new PbError('E_ASSERT', `${stepSaid(a)}: it is ${is}, which is not true`);
+}
+
 /** Two values compared (`"{{total}}" is greater than 5`), or one with a list of them. */
 function compare(a: StepAction, k: DoKit, given?: { value: unknown }): void {
-  // One kept with its kind is compared by it (`ensure {{due}} is "Dec 4, 2026"`).
-  const side = (v: unknown): unknown => (v instanceof TypedValue ? v : forUse(v));
-  const left = side(given ? given.value : k.value(a.subject ?? ''));
-  const right = side(k.value(a.value ?? ''));
-  // A list of values (5 is greater than (6, 5, or 4)): each compared, joined by and or or.
-  const rights = a.valueList ? a.valueList.values.map((x) => side(k.value(x))) : [right];
+  const left = comparedAs(given ? given.value : k.value(a.subject ?? ''));
+  // A list of values (5 is greater than (6, 5, or 4)): each compared, joined by and or or. After a word
+  // that says how many of them, a name that holds a list is its items.
+  const rights = (a.valueList?.values ?? [a.value ?? '']).flatMap((x) => {
+    const items = a.valueList?.how && itemsHeld(k.value(x));
+    return items ? items.map(comparedAs) : [heldAgainst(x, k).value];
+  });
   let because: (() => string) | undefined;
   const each = rights.map((r) =>
     compareValues(a.op ?? 'is', written(a, 'subject', left), written(a, 'value', r), {
@@ -250,7 +268,7 @@ function compare(a: StepAction, k: DoKit, given?: { value: unknown }): void {
         a.valueList,
         rights.map((r) => JSON.stringify(r)),
       )
-    : JSON.stringify(right);
+    : JSON.stringify(rights[0]);
   throw new PbError(
     'E_ASSERT',
     `expected ${JSON.stringify(left)} ${a.not ? 'not ' : ''}to ${heldWord(a.op ?? 'is')} ${shown}${because && !a.not ? ` (${because()})` : ''}`,
@@ -262,37 +280,31 @@ function typeOf(t: Target): string | undefined {
   return 'it' in t || listOf(t) ? undefined : (t as Description).category;
 }
 
+/** Does a text hold the claim of what something says (before `not`)? */
+const saysIt = (text: string, a: StepAction, v: Against | undefined): boolean =>
+  compareValues(comparedBy(a)!, text, written(a, 'value', v?.value ?? ''), { adverb: a.compare });
+
 /** Does what a person sees of an element hold the claim (before `not`)? */
-async function holdsOn(seen: Seen, a: StepAction, v: string | undefined, type?: string): Promise<boolean> {
+async function holdsOn(seen: Seen, a: StepAction, v: Against | undefined, type?: string): Promise<boolean> {
   const adverb = a.compare;
+  // A text of a line may stand between spaces that nothing shows; what is kept as a kind is as it was read.
+  const want = (trim = true): unknown => {
+    const value = v?.value ?? '';
+    return written(a, 'value', trim && typeof value === 'string' ? value.trim() : value);
+  };
   switch (a.expect) {
     case 'exists':
       return true;
     case 'contains':
-      return compareValues(
-        'contains',
-        seen.held?.trim() ?? seen.text,
-        (seen.held !== undefined ? v?.trim() : v) ?? '',
-        {
-          adverb,
-        },
-      );
-    case 'text':
-      return compareValues(
-        a.op ?? 'is',
-        seen.held?.trim() ?? seen.text,
-        written(a, 'value', (seen.held !== undefined ? v?.trim() : v) ?? ''),
-        {
-          adverb,
-        },
-      );
+    case 'text': {
+      const word = a.expect === 'contains' ? 'contains' : (a.op ?? 'is');
+      return compareValues(word, seen.held?.trim() ?? seen.text, want(seen.held !== undefined), { adverb });
+    }
     case 'value':
-      return compareValues('is', seen.value ?? '', written(a, 'value', v ?? ''), { adverb });
+      return compareValues('is', seen.value ?? '', want(false), { adverb });
     // is "x": a field's value, a dropdown's chosen options, else its text.
     case 'shows':
-      return compareValues('is', (seen.held ?? seen.text).trim(), written(a, 'value', (v ?? '').trim()), {
-        adverb,
-      });
+      return compareValues('is', (seen.held ?? seen.text).trim(), want(), { adverb });
     default:
       return seen.state(a.expect!, type);
   }
@@ -303,8 +315,22 @@ function said(seen: Seen): string {
   return seen.held !== undefined ? `it holds "${seen.held}"` : `it shows "${toldShort(seen.text, 80)}"`;
 }
 
+/**
+ * Whether a claim of what a dialog says may be about the browser's own (an alert, a question): `the Dialog`,
+ * with nothing that tells one on the page from another. That is what it names where the page shows none.
+ */
+const browsersToo = (a: StepAction, t: Target): boolean =>
+  !!comparedBy(a) &&
+  !('it' in t) &&
+  !listOf(t) &&
+  t.category === 'Dialog' &&
+  t.text === undefined &&
+  t.ordinal === undefined &&
+  !t.states.length &&
+  !t.context.length;
+
 /** A claim about one element: looked at again until it holds; a missing one fails saying so. */
-async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): Promise<void> {
+async function one(a: StepAction, t: Target, v: Against | undefined, k: DoKit): Promise<void> {
   const s = k.surface;
   const not = !!a.not;
   // `invisible` and `hidden` look for what is present but not shown, so they look in full.
@@ -318,8 +344,11 @@ async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): P
   let last: Seen | undefined;
   let found = false;
   let several = 0;
+  let dialog: string | undefined;
   const ok = await lookUntil(k, async () => {
     const hits = await s.now(a, t, mode);
+    dialog = hits.length || !browsersToo(a, t) ? undefined : s.page?.dialog?.();
+    if (dialog !== undefined) return saysIt(dialog, a, v) !== not;
     several = hits.length > 1 && !('it' in t) && !listOf(t) ? hits.length : 0;
     last = undefined;
     // `the` is the one meant, so two that fit answer nothing: they are looked at again, since a page
@@ -336,6 +365,7 @@ async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): P
     return last !== undefined || absent;
   });
   if (ok) return;
+  if (dialog !== undefined) throw new PbError('E_ASSERT', `the last dialog said "${dialog}"`);
   if (several && !absent) throw severalFit(several, targetLabel(t), `${stepSaid(a)}: `);
   if (!found && !presence) throw await missing(a, t, s, k);
   const showing = a.expect === 'visible' || a.expect === 'displayed';
@@ -347,7 +377,7 @@ async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): P
   // Why it is not shown, said beside what was expected.
   const extra = showing && !not ? await last?.why() : undefined;
   const elsewhere = last ? undefined : await s.elsewhere(t).catch(() => undefined);
-  throw failure(a, t, v, last, extra, elsewhere);
+  throw failure(a, t, v?.text, last, extra, elsewhere);
 }
 
 /** The failure of a claim about one element, saying what it saw. */
@@ -423,7 +453,7 @@ export async function missing(a: StepAction, t: Target, s: Surface, k: DoKit): P
 }
 
 /** A claim about several elements (`every Checkbox is checked`): each told, tallied by the one rule. */
-async function tally(a: StepAction, d: Description, v: string | undefined, k: DoKit): Promise<void> {
+async function tally(a: StepAction, d: Description, v: Against | undefined, k: DoKit): Promise<void> {
   const s = k.surface;
   const not = !!a.not;
   let n = 0;

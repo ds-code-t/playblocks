@@ -42,6 +42,7 @@ export {
   foundName,
   foundNothing,
   isNotThere,
+  itemsHeld,
   listHolds,
   pickPosition,
   severalFit,

@@ -948,6 +948,32 @@ export const CATALOG: Record<string, Category> = {
     roles: [],
     css: 'body',
   },
+  // The page, whole: its words are all that a person sees on it.
+  page: {
+    tags: ['context'],
+    about: 'The page a tab shows, with all that is on it, or a named page of the project.',
+    example: 'ensure no "Error" Match in the Page',
+    roles: [],
+    css: 'body',
+    where: 'anywhere',
+    routes: [],
+    members: {
+      title: {
+        read: 'builtin:title',
+        kind: 'text',
+        alone: 'Page',
+        about: 'The title of the page, as its tab shows it.',
+        example: 'ensure the title is "Checkout"',
+      },
+      url: {
+        read: 'builtin:url',
+        kind: 'text',
+        alone: 'Page',
+        about: 'The address of the page.',
+        example: 'ensure the url contains "/cart"',
+      },
+    },
+  },
   // The root: what does not live on a screen says `base: 'thing'` and so is not `placed`.
   thing: {
     about: 'Anything a step can name, on a screen or not: the root of the element types. It carries no tag.',

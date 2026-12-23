@@ -235,6 +235,11 @@ export interface StepAction {
   /** Sides of a comparison written as numbers without quotes (a quoted number is text). */
   numbers?: ('subject' | 'value')[];
   saveAs?: string;
+  /**
+   * `set {{x}} to …`: the name what it sets is kept under, where that holds no thing on the page. Told when
+   * the phrase runs (`settled` in `loop.ts`): one that holds a thing is set as a field is.
+   */
+  orSaved?: string;
   /** What it reads is `it`: what the phrase before gave, kept as it is (`save it as "x"`). */
   fromIt?: boolean;
   /**

@@ -41,6 +41,13 @@ test('a typed value is written with its type, its original and its plain form', 
   assert.equal(isWrittenValue({ $type: 'date', $original: 'x', more: 1 }), false);
 });
 
+test('a pattern is one again, with its flags, wherever it stands', () => {
+  const back = there({ of: [/a+/gi, /b/] }) as { of: RegExp[] };
+  assert.deepEqual(back.of, [/a+/gi, /b/]);
+  assert.deepEqual(writeKept(/a+/i), { $type: 'regex', $original: 'a+', $plain: 'i' });
+  assert.deepEqual(copyKept(back), back);
+});
+
 test('one written in one locale means the same in another', () => {
   useLocale(() => ({ dateOrder: 'month-first', decimal: 'point' }));
   const sent = toJson([convert('12/10/2026', 'date'), convert('$1,234.50', 'money')])!;

@@ -215,7 +215,7 @@ onSave((e) => {
     type: 'save',
     key: e.key,
     to: e.map.kind,
-    value: cutValue(maskValue(e.value)),
+    value: cutValue(maskValue(e.value instanceof RegExp ? e.value.source : e.value)),
     ...(as ? { as: as.type, original: cutValue(maskValue(as.original)) } : {}),
   });
 });

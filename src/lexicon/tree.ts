@@ -54,6 +54,8 @@ export interface ValueList {
    * says how many of the items must hold, in place of the joiner; the word is a row of quantity.ts.
    */
   how?: { word: string; n?: number };
+  /** Its names that hold a list are the items of it already (`Evaluator.counted`). */
+  counted?: true;
   items: Operand[];
 }
 

@@ -92,6 +92,7 @@ interface PageDeps {
  * references is filled.
  */
 function lexValue(v: Value): unknown {
+  if (v.filled) return v.filled.value;
   // A string that is one reference ("{{orders}}") is its value, resolved when reached; one among other
   // words ("Order {{id}}"), or several, is the text with each filled where it stands.
   if (v.quote === 'double' && hasReference(v.text)) {
@@ -100,7 +101,6 @@ function lexValue(v: Value): unknown {
     return f.missing ? undefined : f.value;
   }
   if (v.quote !== 'template') return v.text;
-  if (v.filled) return v.filled.value;
   let lazy: ReturnType<typeof lazyValue>;
   try {
     lazy = lazyValue(`{{${v.text}}}`);
@@ -454,8 +454,17 @@ async function lexRead(
   keep?: (many: boolean) => (k: number) => string,
 ): Promise<unknown> {
   const end = Date.now() + p.kit.timeout;
-  const byIt = toldByIt(what);
-  const q = withGiven(what, p.kit.gave());
+  const given = withGiven(what, p.kit.gave());
+  const q = await thingInSlot(given, p);
+  // What `it` tells, and what fills a slot, is no thing by the line's own words.
+  const byIt = toldByIt(what) || q !== given;
+  // A kept thing in a slot for one is that thing, there now.
+  const held = keep && q !== given && q.kind === 'value' && !q.vtype && (await p.ev.a.named?.(q, false));
+  if (held) {
+    const [n] = held.nodes as PageNode[];
+    if (!n) throw nothingFound(a);
+    return p.kept(n, nameElement(n.snap, n.node).thing ?? said(a), undefined, held.type);
+  }
   if (q.kind === 'found' || q.kind === 'sum') return madeRead(q, p, end);
   // How many there are is one value, of a set too.
   const many = isPlural(q) || (q.kind === 'thing' && !isCount(q.vtype) && (q.plural || q.quant === 'every'));
@@ -486,6 +495,10 @@ async function lexRead(
   // `them containing "A"` is as many as are so.
   return many || ((q.kind === 'it' || eachNamed(q)) && values.length > 1) ? values : values[0];
 }
+
+/** What fills a slot for a thing (`'Button: {{x}}'`): the thing its reference names or holds; anything else as it is. */
+const thingInSlot = async (o: Operand, p: LexPlace): Promise<Operand> =>
+  o.kind === 'value' && o.slot?.things ? p.ev.inSlot(o, !o.slot.values?.length) : o;
 
 /** What a value slot of a phrase names (`enter its label into …`), read before the phrase's word is done. */
 async function slotRead(
@@ -628,7 +641,8 @@ export async function lexFound(
  * several, or until none does, where the line or its type says so. What was found is `it` after it; a
  * wait that ends as something is gone gives back true.
  */
-async function lexWait(a: StepAction, q: Operand, p: LexPlace): Promise<true | undefined> {
+async function lexWait(a: StepAction, awaited: Operand, p: LexPlace): Promise<true | undefined> {
+  const q = await thingInSlot(awaited, p);
   const timeout = a.timeout ?? p.kit.timeout;
   const end = Date.now() + timeout;
   const shows: Claim = { kind: 'state', state: 'visible' };

@@ -1,6 +1,7 @@
-// The members of what a line names outside the page: the Page's title and address, what the Browser
-// keeps, how long a Step has taken. No frame holds these, so the evaluator asks here before it looks
-// for an element (`Adapter.outside`); which members each has, the grammar's words say (`OUTSIDE_MEMBERS`).
+// The members of what a line names outside the page: what the Browser keeps, how long a Step has taken.
+// No frame holds these, so the evaluator asks here before it looks for an element (`Adapter.outside`);
+// which members each has, the grammar's words say (`OUTSIDE_MEMBERS`). The Page's title and address are
+// asked here too: the tab has them now, and a frame as they were when it was taken.
 import { runNames, runOf } from '../data/index.ts';
 import type { Adapter, Thing } from '../lexicon/index.ts';
 import { PbError, withArticle } from '../registry/index.ts';
@@ -47,7 +48,7 @@ const READ: Record<
 > = {
   async Page(p, member) {
     const at = await p.where();
-    return member === 'url' ? at.url : at.title;
+    return at[member as keyof typeof at];
   },
   async Browser(p, member, name = '') {
     const at = p.browser?.();
@@ -69,7 +70,8 @@ const READ: Record<
 export function outsideOf(p: Place): NonNullable<Adapter<never>['outside']> {
   return async (thing: Thing, member, name) => {
     const read = thing.type ? READ[thing.type] : undefined;
-    if (!read) {
+    // The Page is found on the page too, and gives the rest of its members as any element does.
+    if (!read || (thing.type === 'Page' && !['title', 'url'].includes(member))) {
       if (thing.type && UNREAD[thing.type]?.[member])
         throw cannot(
           `the ${member} of ${withArticle(thing.type)} is not read in a step`,

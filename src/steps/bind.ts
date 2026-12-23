@@ -55,6 +55,7 @@ import type {
 } from '../lexicon/index.ts';
 import {
   type Slot,
+  isCount,
   readsMember,
   checkQuantifiedSlots,
   countWordOf,
@@ -136,6 +137,12 @@ function slotIn(tok: string, c: BindCtx): Slot | undefined {
     ...(things.length ? { things } : {}),
     ...(values.length ? { values } : {}),
   };
+}
+
+/** Whether a value of the line is a slot that a thing may fill, read as a kind of value or not (`'Textbox: {{x}}' value`). */
+function slotForThing(r: Reading | undefined, c: BindCtx): boolean {
+  const tok = isNode(r) && (idOf(r) === 'lit.typed' || idOf(r) === 'ref.typed') ? r.of : r;
+  return typeof tok === 'string' && !!slotIn(tok, c)?.things;
 }
 
 /** Whether what fills a slot has to be of a kind the line says. */
@@ -514,18 +521,24 @@ function filtersOfClaim(cl: Claim, at: N, c: BindCtx): Filter[] {
   }
 }
 
-/** What is kept under the name a line writes (`the "users" data`): the reference that name makes. */
-function keptUnder(r: N, c: BindCtx): Value {
+/** A name a line gives, or reads something by: nothing fills a reference in it, so none stands there. */
+function plainName(r: N, line: string): string {
   const name = textOf(r.name as string);
-  if (hasReference(name))
-    throw cannot(
-      r,
-      c.line,
-      'the name of what is kept is written as it is',
-      `this may be because the name comes from a reference; a reference reads what is kept itself ({{users}})`,
-    );
-  return { kind: 'value', quote: 'template', text: name };
+  if (!hasReference(name)) return name;
+  throw cannot(
+    r,
+    line,
+    'the name of what is kept is written as it is',
+    `this may be because the name comes from a reference; a reference reads what is kept itself ({{users}})`,
+  );
 }
+
+/** What is kept under the name a line writes (`the "users" data`): the reference that name makes. */
+const keptUnder = (r: N, c: BindCtx): Value => ({
+  kind: 'value',
+  quote: 'template',
+  text: plainName(r, c.line),
+});
 
 /** A noun or a value as the evaluator's operand. */
 function operand(r: Reading, c: BindCtx): Operand {
@@ -555,8 +568,12 @@ function operand(r: Reading, c: BindCtx): Operand {
       const named = operand(margin ? (plain as N) : of, c);
       const inner: Operand =
         named.kind === 'it' ? { kind: 'thing', states: [], filters: [], among: named } : named;
-      // So many of a list of values: `none of ("Save" and "Delete")`.
-      if (inner.kind === 'list' || inner.kind === 'value') {
+      // So many of a list of values: `none of ("Save" and "Delete")`, `any of (the "Color" Dropdown's options)`.
+      const readOff =
+        (inner.kind === 'thing' || inner.kind === 'of') &&
+        !!readsMember(inner.vtype) &&
+        !isCount(inner.vtype);
+      if (inner.kind === 'list' || inner.kind === 'value' || readOff) {
         const items = inner.kind === 'list' ? inner.items : [inner];
         const n = (x: unknown) => Number.parseInt(String(x), 10);
         const how: { word: string; n?: number } | undefined =
@@ -1419,17 +1436,20 @@ function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'noAction'> {
 
 /**
  * A value compared with a value by the runner's own comparison: the adverb it is compared by
- * (empty when none is written), when the two sides name one adverb at most. A pattern compared
- * with an adverb, or two adverbs, stay with the lexicon's check.
+ * (empty when none is written), when the two sides name one adverb at most. A pattern, which no text of the
+ * plan says is one, and two adverbs stay with the lexicon's check.
  */
 function heldValueCompare(subject: Operand, claim: Claim): string | undefined {
   if (subject.kind !== 'value' || claim.kind !== 'couple' || claim.object.kind !== 'value') return undefined;
-  if (subject.quote === 'kind' || claim.object.quote === 'kind') return undefined;
+  if (!asText(subject) || !asText(claim.object)) return undefined;
   const mods = new Set([subject.modifier, claim.object.modifier].filter((m): m is string => !!m));
-  if (mods.size && (subject.quote === 'regex' || claim.object.quote === 'regex')) return undefined;
   if (mods.size > 1) return undefined;
   return [...mods][0] ?? '';
 }
+
+const isPattern = (o: Operand): boolean => o.kind === 'value' && o.quote === 'regex';
+/** Whether a value stands in the plan as its text: a kind of value and a pattern are more than theirs. */
+const asText = (o: Operand): o is Value => o.kind === 'value' && o.quote !== 'kind' && !isPattern(o);
 
 /** Is it a value type, which reads and converts, and no word for something a thing holds? */
 const isType = (vtype: string | undefined): boolean => !!vtype && !!valueTypeDef(vtype);
@@ -1511,8 +1531,16 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     }
     // A value on its own is judged by its truth (the false-values rule).
     noKind(subject, r.subject as Reading, c);
-    if (subject.kind === 'value')
+    if (subject.kind === 'value') {
+      if (!asText(subject))
+        throw cannot(
+          r,
+          c.line,
+          'a pattern by itself is not true or false',
+          'this may be because what it is held against is missing (ensure "{{id}}" contains /R-\\d+/)',
+        );
       return { ...base, expect: 'compare', subject: valueText(subject), truth: 'true' };
+    }
     if (subject.kind === 'sum')
       return { ...base, lex: { check: { subject, claim: { kind: 'state', state: 'truthy' } } } };
     const popped = bareCheck(subject);
@@ -1526,6 +1554,12 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
   const subjR = r.subject as Reading;
   noKind(operand(subjR, c), subjR, c);
   const b = claimsOf(operand(subjR, c), r.claims as Reading, c);
+  if (
+    b.margin !== undefined &&
+    b.claim.kind === 'couple' &&
+    [operand(subjR, c), b.claim.object].some(isPattern)
+  )
+    throw cannot(r, c.line, 'a pattern is matched or not, so no margin says how near it is');
   // A comparison modifier the runner does not store is the lexicon's.
   // Ignoring case and as written are the runner's compare, so a margin stays with them.
   const held = heldValueCompare(operand(subjR, c), b.claim);
@@ -1604,12 +1638,12 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     if (
       !kept &&
       cl.kind === 'couple' &&
-      subject.kind === 'value' &&
+      asText(subject) &&
       !subject.modifier &&
       b.within === undefined &&
       obj?.kind === 'list' &&
       (obj.by === 'and' || obj.by === 'or') &&
-      obj.items.every((x) => x.kind === 'value' && !x.modifier) &&
+      obj.items.every((x) => asText(x) && !x.modifier) &&
       comparesValues(cl.word)
     ) {
       const values = obj.items.map((x) => valueText(x));
@@ -1633,7 +1667,6 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     b.within === undefined &&
     b.claim.kind === 'couple' &&
     b.claim.object.kind === 'value' &&
-    b.claim.object.quote !== 'kind' &&
     comparesValues(b.claim.word)
   ) {
     const mode = heldValueCompare(subject, b.claim);
@@ -1663,31 +1696,6 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
       subject: valueText(subject),
       ...(b.claim.not ? { not: true } : {}),
     };
-  // `ensure the Dialog is "Saved!"`: the native dialog's message, not an element on the page.
-  // A named Dialog (`the "Settings" Dialog is visible`) stays an element check.
-  if (
-    subject.kind === 'thing' &&
-    subject.type === 'Dialog' &&
-    !subject.name &&
-    !subject.states.length &&
-    !subject.filters.length &&
-    !subject.quant &&
-    !subject.count &&
-    b.within === undefined &&
-    b.claim.kind === 'couple' &&
-    (b.claim.is || b.claim.word === 'contains') &&
-    b.claim.object.kind === 'value' &&
-    !b.claim.object.modifier &&
-    b.claim.object.quote !== 'kind' &&
-    b.claim.object.quote !== 'regex'
-  )
-    return {
-      ...base,
-      expect: 'dialog',
-      op: b.claim.word === 'contains' ? 'contains' : 'is',
-      value: valueText(b.claim.object),
-      ...(b.claim.not ? { not: true } : {}),
-    };
   // A list of described things (`A or B is visible`, `none of (A and B) are visible`): the runner's
   // own list, so the message stays "none of the N items passed" / "it holds for …".
   const listed = b.within === undefined ? descriptionList(subject) : undefined;
@@ -1696,13 +1704,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     const no = cl.not ? { not: true } : {};
     if (cl.kind === 'state') return { ...base, target: listed, expect: cl.state, ...no };
     if (cl.kind === 'exists') return { ...base, target: listed, expect: 'exists', ...no };
-    if (
-      cl.kind === 'couple' &&
-      cl.object.kind === 'value' &&
-      !cl.object.modifier &&
-      cl.object.quote !== 'kind' &&
-      cl.object.quote !== 'regex'
-    ) {
+    if (cl.kind === 'couple' && asText(cl.object) && !cl.object.modifier) {
       if (cl.word === 'contains')
         return { ...base, target: listed, expect: 'contains', value: valueText(cl.object), ...no };
       if (cl.is)
@@ -1723,13 +1725,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     const no = cl.not ? { not: true } : {};
     if (cl.kind === 'state') return { ...base, target: d, expect: cl.state, ...no };
     if (cl.kind === 'exists') return { ...base, target: d, expect: 'exists', ...no };
-    if (
-      cl.kind === 'couple' &&
-      cl.object.kind === 'value' &&
-      !cl.object.modifier &&
-      cl.object.quote !== 'kind' &&
-      cl.object.quote !== 'regex'
-    ) {
+    if (cl.kind === 'couple' && asText(cl.object) && !cl.object.modifier) {
       if (cl.word === 'contains')
         return { ...base, target: d, expect: 'contains', value: valueText(cl.object), ...no };
       if (cl.is)
@@ -1773,11 +1769,10 @@ function numbersIn(subject: Operand, object: Operand): Pick<StepAction, 'numbers
   const numbers = [...(is(subject) ? ['subject' as const] : []), ...(is(object) ? ['value' as const] : [])];
   return numbers.length ? { numbers } : {};
 }
+/** A value as the plan's text, its references kept as written; what is more than its text is the evaluator's. */
 function valueText(o: Operand): string {
-  if (o.kind !== 'value') throw new PbError('E_INPUT', 'a value is compared with a value');
-  if (o.quote === 'template') return `{{${o.text}}}`;
-  if (o.quote === 'regex') return `/${o.text}/${o.flags ?? ''}`;
-  return o.text;
+  if (!asText(o)) throw new PbError('E_INPUT', 'a value is compared with a value');
+  return o.quote === 'template' ? `{{${o.text}}}` : o.text;
 }
 
 /** The first place word in what a line says that hangs on where things stood in the window. */
@@ -1817,9 +1812,10 @@ function pastOf2(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx
   if (cl.not) out.not = true;
   if (d && cl.kind === 'state') return { ...out, expect: cl.state };
   if (d && cl.kind === 'exists') return { ...out, expect: 'exists' };
-  if (d && cl.kind === 'couple' && cl.object.kind === 'value') {
-    if (cl.is || cl.word === 'equals') return { ...out, expect: 'shows', value: valueText(cl.object) };
-    if (cl.word === 'contains') return { ...out, expect: 'contains', value: valueText(cl.object) };
+  if (d && cl.kind === 'couple' && asText(cl.object)) {
+    const held = { value: valueText(cl.object), ...numbersIn(subject, cl.object) };
+    if (cl.is || cl.word === 'equals') return { ...out, expect: 'shows', ...held };
+    if (cl.word === 'contains') return { ...out, expect: 'contains', ...held };
   }
   // Any other thing or claim is the evaluator's to check: the runner asks it whether it held, `not` aside.
   const { target: _t, ...rest } = out;
@@ -1859,7 +1855,8 @@ const pointsBack = (r: Reading | undefined): r is N =>
 function valueSlot(r: Reading | undefined, v: VerbInput): string | undefined {
   if (r === undefined) return undefined;
   if (pointsBack(r)) return `{{${IT}}}`;
-  const text = slotText(r);
+  // What is read off a slot for a thing is that thing's, and what fills it is no value of its own.
+  const text = isNode(r) && slotForThing(r, v.ctx) ? undefined : slotText(r);
   if (text !== undefined) return text;
   const query = operand(r, v.ctx);
   const at = isNode(r) ? r : v.node;
@@ -1877,7 +1874,12 @@ function valueSlot(r: Reading | undefined, v: VerbInput): string | undefined {
       v.ctx.line,
       'a margin says how near a value has to be, so it stands where two are compared',
     );
-  v.reads.push({ query, reading: at });
+  return readFirst(query, at, v);
+}
+
+/** What the evaluator reads before a phrase's word is done, as the reference its slot holds. */
+function readFirst(query: Operand, reading: N, v: VerbInput): string {
+  v.reads.push({ query, reading });
   return `{{${readName(v.reads.length - 1)}}}`;
 }
 
@@ -1892,16 +1894,40 @@ const asNumber = (tok: Reading | undefined): NonNullable<StepAction['readAs']> =
 
 /** A value slot whose value is kept. */
 function keptSlot(r: Reading | undefined, v: VerbInput): string | undefined {
+  // A pattern is kept as one, which its text does not say.
+  const pattern = typeof r === 'string' ? litValue(r) : undefined;
+  if (pattern?.quote === 'regex') return readFirst(pattern, v.node, v);
   v.typed.push(...asNumber(r));
   return valueSlot(r, v);
 }
 
-/** A slot that holds the name of something saved (`insert "x" into "basket"`), as written. */
+/**
+ * The name a value is kept under, as written. A reference in it is filled when the phrase runs
+ * (`"total-{{user}}"`); one that is a reference and no more says neither what is kept under that name nor
+ * the name it holds.
+ */
+function nameWritten(name: string, line: string): string {
+  const ref = onlyReference(name);
+  if (ref === undefined) return name;
+  throw new PbError(
+    'E_INPUT',
+    `cannot read "${line}": a name is written as it is, and "${name}" is a reference`,
+    {
+      possibleCause: `this may be because what is kept as ${ref.trim()} is meant ("${ref.trim()}"); a name that is made of a value says more than the value ("total-${name}")`,
+    },
+  );
+}
+
+/** A slot that holds the name of something saved: `insert "x" into "basket"`, `into {{basket}}`. */
 function savedName(r: Reading | undefined, v: VerbInput): string {
-  const text = slotText(r);
-  if (text !== undefined) return text;
-  const o = isNode(r) && !pointsBack(r) ? operand(r, v.ctx) : undefined;
-  if (o?.kind === 'value' && o.quote === 'template' && !o.vtype) return o.text;
+  const o = r === undefined || pointsBack(r) ? undefined : operand(r, v.ctx);
+  if (o?.kind === 'value' && !o.vtype && !hasKinds(o)) {
+    if (o.quote === 'double' || o.quote === 'single') return nameWritten(o.text, v.ctx.line);
+    // A bare reference is what is kept under its name, or at its path.
+    const { source, layers, rest } = reference.readHead(o.text);
+    const named = o.quote === 'template' && !source && !layers && !isExpression(rest);
+    if (named && o.text.trim() !== IT) return o.text.trim();
+  }
   throw cannot(v.node, v.ctx.line, `"${v.word}" needs the name of what is saved ("basket")`);
 }
 
@@ -2147,6 +2173,9 @@ defineBinder('clear', (v) => {
 });
 
 defineBinder('set', (v) => {
+  // `{{it}}` is what the phrase before gave, as `it` is.
+  if (typeof v.a === 'string' && onlyReference(textOf(v.a))?.trim() === IT)
+    return { target: { it: true }, value: valueSlot(v.b, v) };
   const bp = browserPart(v.a);
   if (bp)
     return {
@@ -2157,14 +2186,15 @@ defineBinder('set', (v) => {
     };
   const t = typeOf(v.a);
   if (t === 'Clock') return { clock: 'set', value: valueSlot(v.b, v) };
-  if (typeof v.a === 'string' && !isNode(v.a))
+  if (typeof v.a === 'string' && !slotForThing(v.a, v.ctx)) {
     // A saved name, written clean: its history goes. A query into stored
     // data (`set "users[role='admin'].status" to "active"`) sets every match.
-    return {
-      value: keptSlot(v.b, v),
-      saveAs: textOf(v.a),
-      saveHow: { mode: 'set' },
-    };
+    const name = savedName(v.a, v);
+    const value = keptSlot(v.b, v);
+    // A bare reference is the thing it holds, where it holds one: told when the phrase runs.
+    if (litValue(v.a).quote === 'template') return { value, orSaved: name, ...el(v.a, v.ctx) };
+    return { value, saveAs: name, saveHow: { mode: 'set' } };
+  }
   return { value: valueSlot(v.b, v), ...el(v.a, v.ctx) };
 });
 defineBinder('select', (v) => {
@@ -2197,6 +2227,7 @@ const NAMED_ALONE = new Set(['Download', 'Request', 'Step']);
 
 /** What a line waits for: a length of time, a thing or several, or what comes to the page or the test under a name. */
 function waitFor(r: Reading, v: VerbInput): Unworded {
+  if (slotForThing(r, v.ctx)) return element(operand(r, v.ctx));
   const value = valueAwaited(r, v);
   if (value) return value;
   const ms = lengthOf(r, v);
@@ -2206,9 +2237,9 @@ function waitFor(r: Reading, v: VerbInput): Unworded {
     const items = r.items as Reading[];
     const rest = items.slice(0, -1);
     const last = items.at(-1)!;
-    const time = savedText(last) === undefined ? lengthOf(last, v) : undefined;
+    const time = savedText(last, v.ctx) === undefined ? lengthOf(last, v) : undefined;
     const noTime = (x: Reading) =>
-      savedText(x) === undefined ? lengthOf(x, v) === undefined : !saysLength(x);
+      savedText(x, v.ctx) === undefined ? lengthOf(x, v) === undefined : !saysLength(x, v.ctx);
     if (time !== undefined && rest.every(noTime))
       return {
         ...waitFor(rest.length > 1 ? { ...r, items: rest } : rest[0]!, v),
@@ -2216,7 +2247,7 @@ function waitFor(r: Reading, v: VerbInput): Unworded {
         orTime: true,
       };
   }
-  if (isNode(r) && idOf(r) === 'anys' && many(r.items).some((x) => savedText(x) !== undefined))
+  if (isNode(r) && idOf(r) === 'anys' && many(r.items).some((x) => savedText(x, v.ctx) !== undefined))
     throw oneValueAtATime(r, v);
   if (isNode(r) && idOf(r) === 'noun.group' && !many(r.filters).length) return waitFor(r.group as Reading, v);
   const t = typeOf(r);
@@ -2291,15 +2322,13 @@ function waitForNamed(n: N, type: string, v: VerbInput): Unworded {
 /** What a save, a get or a log reads: a thing, a part, a value, `it`. */
 function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
   if (pointsBack(r)) return { fromIt: true };
-  if (typeof r === 'string') {
-    // What fills a slot for a thing is read as the thing it is.
-    const slot = litValue(r, v.ctx);
-    return slot.slot?.things ? { lex: { query: slot } } : { value: keptSlot(r, v) };
-  }
+  // What fills a slot for a thing is read as the thing it is, and a pattern is kept as one.
+  const pattern = typeof r === 'string' && litValue(r).quote === 'regex';
+  if (pattern || slotForThing(r, v.ctx)) return { lex: { query: operand(r, v.ctx) } };
+  if (typeof r === 'string') return { value: keptSlot(r, v) };
   const o = operand(r, v.ctx);
   noKind(o, r, v.ctx);
-  if (isNode(r) && (idOf(r) === 'lit.typed' || idOf(r) === 'ref.typed') && !ofKept(o))
-    return { value: slotText(r) };
+  if ((idOf(r) === 'lit.typed' || idOf(r) === 'ref.typed') && !ofKept(o)) return { value: slotText(r) };
   if (o.kind === 'value' && o.quote === 'template' && !o.vtype) return { value: valueText(o) };
   // So many of a set (`save 2 Rows as "two"`) are the evaluator's to take, as an action takes them.
   const d = o.kind === 'thing' && o.count ? undefined : describeThing(o);
@@ -2484,11 +2513,8 @@ defineBinder('answer', (v) => {
 });
 defineBinder('forget', (v) => {
   const a = need(v.a, v, 'what it forgets');
-  const values =
-    isNode(a) && Array.isArray(a.items)
-      ? (a.items as Reading[]).map((x) => valueSlot(x, v) ?? '')
-      : [valueSlot(a, v) ?? ''];
-  return { values };
+  const all = isNode(a) && Array.isArray(a.items) ? (a.items as Reading[]) : [a];
+  return { values: all.map((x) => savedName(x, v)) };
 });
 defineBinder('pause', (v) => ({
   clock: 'pause',
@@ -2502,7 +2528,8 @@ defineBinder('resume', () => ({ clock: 'resume' }));
  */
 function lengthOf(r: Reading, v: VerbInput): number | undefined {
   if (isNode(r) && idOf(r) === 'lit.amount') return msOf(r);
-  if (typeof r === 'string' ? isReference(r) : !VALUE_NODES.has(idOf(r))) return undefined;
+  if (slotForThing(r, v.ctx)) return undefined;
+  if (typeof r === 'string' ? namesAThing(r, v.ctx) : !VALUE_NODES.has(idOf(r))) return undefined;
   const o = operand(r, v.ctx);
   if (o.kind !== 'value') return undefined;
   const written = o.quote === 'double' && !hasReference(o.text) && (!o.vtype || o.vtype === 'duration');
@@ -2527,9 +2554,9 @@ function lengthOf(r: Reading, v: VerbInput): number | undefined {
  * of time (`{{pause}} duration`). Undefined where a line waits for a thing, or for a time written out.
  */
 function valueAwaited(r: Reading, v: VerbInput): Unworded | undefined {
-  const written = savedText(r);
+  const written = savedText(r, v.ctx);
   if (written === undefined) return undefined;
-  if (saysLength(r)) return { msOf: written };
+  if (saysLength(r, v.ctx)) return { msOf: written };
   const no = (what: string, why: string) =>
     cannot(isNode(r) ? r : v.node, v.ctx.line, what, `this may be because ${why}`);
   const ref = onlyReference(written);
@@ -2565,12 +2592,21 @@ const oneValueAtATime = (list: N, v: VerbInput) =>
       : 'this may be because both are needed: each has a wait of its own (wait for "{{a}}", then wait for "{{b}}")',
   );
 
-/** Whether a saved value is said to be a length of time (`{{pause}} duration`). */
-const saysLength = (r: Reading): boolean => isNode(r) && typesOf(r).at(-1) === 'duration';
+/** Whether a saved value is said to be a length of time (`{{pause}} duration`, `'duration: {{pause}}'`). */
+const saysLength = (r: Reading, c: BindCtx): boolean =>
+  isNode(r)
+    ? typesOf(r).at(-1) === 'duration'
+    : typeof r === 'string' && slotIn(r, c)?.values?.join() === 'duration';
+
+/** Whether a reference stands for a thing where a line waits: a bare one, and a slot that says no kind. */
+const namesAThing = (r: string, c: BindCtx): boolean => {
+  const slot = slotIn(r, c);
+  return slot ? !slot.values : isReference(r);
+};
 
 /** A value written with a reference in it, as text; undefined for a thing, and for a value written out. */
-function savedText(r: Reading): string | undefined {
-  if (typeof r === 'string' ? isReference(r) || slotWritten(r) : !VALUE_NODES.has(idOf(r))) return undefined;
+function savedText(r: Reading, c: BindCtx): string | undefined {
+  if (typeof r === 'string' ? namesAThing(r, c) : !VALUE_NODES.has(idOf(r))) return undefined;
   const text = slotText(r);
   return hasReference(text) ? text : undefined;
 }
@@ -2581,7 +2617,8 @@ const LENGTH_SAVED = 'a saved length of time is said to be one ({{pause}} durati
 
 defineBinder('advance', (v) => {
   const b = need(v.b, v, 'how far');
-  if (savedText(b) !== undefined && saysLength(b)) return { clock: 'forward', msOf: savedText(b) };
+  const saved = savedText(b, v.ctx);
+  if (saved !== undefined && saysLength(b, v.ctx)) return { clock: 'forward', msOf: saved };
   const ms = lengthOf(b, v);
   if (ms === undefined)
     throw cannot(v.node, v.ctx.line, 'this is no length of time', `this may be because ${LENGTH_SAVED}`);
@@ -2770,10 +2807,12 @@ function orElse(xs: StepAction[]): StepAction {
  * of what it read; the key of what a step runs; a found thing's name otherwise, refused when the step names
  * no thing, before anything runs.
  */
-function keepName(s: StepAction, name: string, step: N, c: BindCtx, whole?: boolean): void {
-  if (s.word === 'save' || s.word === 'replace') s.saveAs = name;
-  else if (s.word === 'get' || waitsForValue(s)) s.nameAs = { name, whole: true };
-  else if (wordsTagged(c.engine.defs, 'keyed').includes(s.word)) s.as = name;
+function keepName(s: StepAction, naming: N, step: N, c: BindCtx, whole?: boolean): void {
+  const name = textOf(naming.name as string);
+  const saves = s.word === 'save' || s.word === 'replace';
+  if (saves) s.saveAs = nameWritten(name, c.line);
+  else if (s.word === 'get' || waitsForValue(s)) s.nameAs = { name: plainName(naming, c.line), whole: true };
+  else if (wordsTagged(c.engine.defs, 'keyed').includes(s.word)) s.as = plainName(naming, c.line);
   // A Browser opened `as "Tokyo"` is known by that name.
   else if (s.word === 'open' && s.kind === 'browser') s.value = name;
   // A screenshot `as "Total"` is kept under that name.
@@ -2793,7 +2832,7 @@ function keepName(s: StepAction, name: string, step: N, c: BindCtx, whole?: bool
         possibleCause: `this may be because what is named is a thing on the page or in data (click the "Save" Button as "${name}"), or what a step runs (run "Checkout" as "${name}")`,
       },
     );
-  else s.nameAs = { name, ...(whole ? { whole: true } : {}) };
+  else s.nameAs = { name: plainName(naming, c.line), ...(whole ? { whole: true } : {}) };
 }
 
 function bindStep(n: N, c: BindCtx): Built {
@@ -2803,7 +2842,7 @@ function bindStep(n: N, c: BindCtx): Built {
     const actor = actorOf(n.actor as Reading);
     for (const s of acts) {
       if (actor) s.actor = actor;
-      const name = isNode(n.naming) ? textOf(n.naming.name as string) : undefined;
+      const name = isNode(n.naming) ? n.naming : undefined;
       // A name after parentheses names the whole thing in them.
       const act = n.action as N;
       const obj = isNode(act) ? ((act.obj ?? act.a) as Reading) : undefined;
@@ -2827,7 +2866,7 @@ function bindStep(n: N, c: BindCtx): Built {
     });
     const out = idOf(checks) === 'checks' && checks.join === 'or' ? [orElse(asserts)] : asserts;
     // `ensure the "Save" Button is visible as "seen"`: what the check found is named.
-    if (isNode(n.naming)) keepName(out[out.length - 1], textOf(n.naming.name as string), n, c);
+    if (isNode(n.naming)) keepName(out[out.length - 1], n.naming, n, c);
     // How the failure counts is the mode word's meaning: a soft one is the check's own, one that
     // ignores it is the line's.
     const how = failureBy(mode, c);
@@ -2837,7 +2876,7 @@ function bindStep(n: N, c: BindCtx): Built {
     // A given line (`given "x" is <thing>`): it runs nothing and belongs to the step after it; a
     // value is kept as written (a template resolves when used), a thing is found when a step uses its name.
     const o = operand(n.value as Reading, c);
-    const name = textOf(n.name as string);
+    const name = plainName(n, c.line);
     // The thing as written, from where the reading puts it in the line (a template or quote reads as itself).
     const v = n.value as Reading;
     const text = isNode(v) ? c.line.slice(v.at, readingEnd(v) ?? c.line.length).trim() : String(v);
@@ -3037,7 +3076,7 @@ function condAction0(n: N, c: BindCtx): StepAction {
   const acts = bindAction(n.action as N, c);
   const actor = actorOf(n.actor as Reading);
   if (actor) acts[0].actor = actor;
-  if (isNode(n.naming)) keepName(acts[0], textOf(n.naming.name as string), n, c);
+  if (isNode(n.naming)) keepName(acts[0], n.naming, n, c);
   // The step tried is the step it is: its actor, its action and its name.
   acts[0].reading = {
     is: 'step.act',
@@ -3264,7 +3303,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
     }
     case 'chain.mode': {
       const mode = str(n.mode);
-      const name = isNode(n.naming) ? textOf(n.naming.name as string) : undefined;
+      const name = isNode(n.naming) ? plainName(n.naming, c.line) : undefined;
       const how = failureBy(mode, c);
       const head: StepAction = {
         word: word('group'),
@@ -3301,7 +3340,7 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
     return { word: word('group'), group: [], window: windowOf(f0.obj as N) };
   }
   const filters = many(head.filters);
-  const name = isNode(o.naming) ? textOf(o.naming.name as string) : undefined;
+  const name = isNode(o.naming) ? plainName(o.naming, c.line) : undefined;
   const colon = isNode(chain.mark) ? tagOf(chain.mark as N) === 'colon' : tagOf(chain) === 'block';
   // `for every Row`: once for each one, which is `it` there.
   if (filters.length === 1 && isNode(filters[0]) && filters[0].word === 'for') {

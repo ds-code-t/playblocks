@@ -45,7 +45,16 @@ import {
   trusted,
   wordsOn,
 } from './held.ts';
-import { asNode, inHeld, inMainArea, looksAnywhere, mainAreaOf, saysWhere, within } from './lookin.ts';
+import {
+  asNode,
+  inHeld,
+  inMainArea,
+  inWholePage,
+  looksAnywhere,
+  mainAreaOf,
+  saysWhere,
+  within,
+} from './lookin.ts';
 import { typeOf } from './naming.ts';
 import { profilesOn } from './packs.ts';
 import { hasPicture } from './pagequery.ts';
@@ -645,7 +654,8 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     }
     // An element held is itself wherever it is, and one says where to look in place of a context.
     const d0 = t as Description;
-    const st: DriverState = looksAnywhere(d0) || d0.held ? {} : inHeld(d0) ? { ...at, scope: undefined } : at;
+    const st: DriverState =
+      looksAnywhere(d0) || inWholePage(d0) || d0.held ? {} : inHeld(d0) ? { ...at, scope: undefined } : at;
     // The description itself, its references filled, placed where a context put it, in what a
     // context scoped; the snapshot query reads it. What a context left out is no match.
     const t1 = o.fill ? filledThing(t as Description, o.fill) : t;

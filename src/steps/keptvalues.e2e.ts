@@ -93,7 +93,8 @@ for (const how of ['page', 'session'] as const)
 const CONFIG = `import { defineConfig } from 'playblocks';
 export default defineConfig({ workers: 1 });
 `;
-const SPEC = `import { flow, pb, profile, test } from 'playblocks';
+const SPEC = `import { expect } from '@playwright/test';
+import { flow, pb, profile, test } from 'playblocks';
 const HTML = '<table><tr><td>Ada</td><td>12/10/2026</td></tr><tr><td>Bo</td><td>01/02/2027</td></tr></table>';
 flow('Look', { inputs: { of: { kind: 'data' } } }, async () => {
   await pb('ensure "{{of.row.type}}" is "Row"');
@@ -108,6 +109,8 @@ test('saves', async ({ page }) => {
   await pb('save the 2nd Cell date to the run as "due"');
   await pb('save "1,234.50" number to the run as "total"');
   await pb('save the 2nd Row to the run as "row"');
+  await pb('save "hush-55" mask to the run as "pin"');
+  await pb('save /ada|bo/i to the run as "who"');
   await pb('fail the test with "a new worker comes after this"');
 });
 test('reads', async ({ page }) => {
@@ -120,6 +123,13 @@ test('reads', async ({ page }) => {
   await pb('ensure "{{row.type}}: {{row.text}}" is "Row: Bo 01/02/2027"');
   await open(page);
   await pb('ensure {{row}} contains "Bo"');
+  await pb('ensure the Cells are visible, then ensure the 1st Cell is {{who}}');
+  await expect(pb('ensure the 1st Cell is not {{who}}', { timeout: 300 })).rejects.toThrow();
+  // A masked text of the run is that text to a step, and its key to nobody.
+  await page.setContent('<label>Password <input type="password"></label>');
+  await pb('set the "Password" Textbox to {{pin}}');
+  await expect(page.locator('input')).toHaveValue('hush-55');
+  await pb('ensure {{pin}} is "hush-55"');
   // In a map given to a flow it is the element still.
   await pb('run "Look" passing {{({"of": {"row": row} })}}');
 });
@@ -135,12 +145,15 @@ test('another worker, and the record, have a saved value with its type', async (
     .flatMap((f) => readFileSync(join(dir, f), 'utf8').split('\n').filter(Boolean))
     .map((l) => JSON.parse(l) as { k?: string; msg?: string; d?: Record<string, unknown> })
     .filter((e) => e.k === 'save' && / to run$/.test(e.msg ?? ''));
+  // What was masked is in the record by its key alone.
+  assert.match(JSON.stringify(saves.find((e) => /pin/.test(e.msg!))), /"value":"\[~mask: pbm-[^"]+~\]"/);
   assert.deepEqual(
-    saves.map((e) => [e.msg, e.d]),
+    saves.filter((e) => !/pin/.test(e.msg!)).map((e) => [e.msg, e.d]),
     [
       ['save due to run', { value: '12/10/2026', type: 'date', original: '12/10/2026' }],
       ['save total to run', { value: 1234.5, type: 'number', original: '1,234.50' }],
       ['save row to run', { value: 'Bo 01/02/2027', type: 'Row', original: 'the 2nd Row' }],
+      ['save who to run', { value: 'ada|bo', type: 'regex', original: '/ada|bo/i' }],
     ],
   );
 });

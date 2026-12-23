@@ -314,6 +314,8 @@ export function compare(word: string, have: unknown, want: unknown, o: CompareOp
   }
   const by = TEXT_WORDS[w];
   if (!by) throw new PbError('E_INPUT', `"${word}" does not compare values`);
+  // What is not there is no part of anything, where an empty text is one of every text.
+  if (w !== 'equals' && (want === undefined || want === null)) return false;
   // Line breaks follow the text written: with none in it, they count as spaces.
   const lines = typeof want === 'string' && hasLineBreak(want);
   const [h, t] = [seeText(have, o.adverb, lines, o.at), seeText(want, o.adverb, lines, o.at)];

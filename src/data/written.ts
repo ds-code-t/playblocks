@@ -18,6 +18,9 @@ export interface WrittenValue {
 
 const PARTS = new Set(['$type', '$original', '$plain', '$parts']);
 
+/** The value type of a pattern, whose plain form is its flags. */
+const PATTERN = 'regex';
+
 /** Whether plain data is a value written with its type: those keys and no other. */
 export function isWrittenValue(v: unknown): v is WrittenValue {
   if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
@@ -61,12 +64,15 @@ function holds(v: unknown, is: (v: object) => boolean, seen = new Set<object>())
 export const holdsElement = (v: unknown): boolean => holds(v, (x) => x instanceof NamedElement);
 
 const isMore = (v: object): boolean => v instanceof Kept || !!writtenByOf(v);
+/** A pattern is JavaScript's own, and JSON has no way of writing it. */
+const isSaidMore = (v: object): boolean => isMore(v) || v instanceof RegExp;
 
 /**
  * What a value was read as, or found as, and how it came: the type and the original its record says
  * beside it. Undefined for a value nothing says that of.
  */
 export function cameAs(v: unknown): { type: string; original: unknown } | undefined {
+  if (v instanceof RegExp) return { type: PATTERN, original: String(v) };
   const said = v instanceof NamedElement ? v : (readAsOf(v) ?? writtenByOf(v));
   return said && { type: said.type, original: said.original };
 }
@@ -106,6 +112,8 @@ export function writeKept(v: unknown): unknown {
       $parts: held,
     } satisfies WrittenValue;
   }
+  if (v instanceof RegExp)
+    return { $type: PATTERN, $original: v.source, $plain: v.flags } satisfies WrittenValue;
   const typed = readAsOf(v);
   if (typed)
     return {
@@ -113,7 +121,7 @@ export function writeKept(v: unknown): unknown {
       $original: typed.original,
       ...(survives(typed.plain) ? { $plain: typed.plain } : {}),
     } satisfies WrittenValue;
-  if (!holds(v, isMore)) return v;
+  if (!holds(v, isSaidMore)) return v;
   const read = writtenByOf(v);
   const plain = Array.isArray(v)
     ? v.map(writeKept)
@@ -136,6 +144,7 @@ export function readKept(v: unknown): unknown {
       value: readKept(plain),
       parts: Object.fromEntries(Object.entries(parts ?? {}).map(([k, x]) => [k, () => readKept(x)])),
     });
+  if (type === PATTERN && typeof plain === 'string') return new RegExp(String(original), plain);
   // One with no plain form is read again where it is used: a data file's, or one JSON cannot write.
   return plain === undefined ? v : keptAs({ type, original, plain: readKept(plain) });
 }

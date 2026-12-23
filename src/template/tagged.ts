@@ -52,11 +52,6 @@ function newMaskKey(): string {
   return `pbm-${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
 }
 
-/** True when text is a mask key this process knows. */
-export function isMaskKey(text: string): boolean {
-  return KEY.test(text) && maskStore.has(text);
-}
-
 /**
  * Who a masked text belongs to: the test that was running when it was
  * masked, or nobody, which means the whole run. A secret does not stay in memory longer than the
@@ -97,12 +92,33 @@ export function dropMaskStore(owner: object): void {
   }
 }
 
+/** The mask keys that stand in a value's texts. */
+function keysIn(v: unknown): string[] {
+  if (typeof v === 'string') return v.match(/pbm-[a-z0-9]+-[a-f0-9]{8}/g) ?? [];
+  return v && typeof v === 'object' ? Object.values(v).flatMap(keysIn) : [];
+}
+
 /** A value saved for the run keeps the masked texts inside it for the run. */
 export function keepMasksOf(v: unknown): void {
-  if (typeof v === 'string') {
-    for (const m of v.matchAll(/pbm-[a-z0-9]+-[a-f0-9]{8}/g)) maskOwners.delete(m[0]);
-  } else if (Array.isArray(v)) for (const x of v) keepMasksOf(x);
-  else if (v && typeof v === 'object') for (const x of Object.values(v)) keepMasksOf(x);
+  for (const key of keysIn(v)) maskOwners.delete(key);
+}
+
+/** The masked texts inside a value, by their keys: what another process needs to use the value. */
+export function maskedIn(v: unknown): Record<string, string> {
+  return Object.fromEntries(
+    keysIn(v).flatMap((key) => {
+      const text = maskStore.get(key);
+      return text === undefined ? [] : [[key, text]];
+    }),
+  );
+}
+
+/** A text another process masked under a key, which stands for it here too, for as long as this one lives. */
+export function knowMasked(key: string, text: string): void {
+  if (maskStore.has(key)) return;
+  maskStore.set(key, text);
+  if (!maskKeys.has(text)) maskKeys.set(text, key);
+  onMasked(text);
 }
 
 /** How many masked texts are held, and how many of them belong to a test (for tests and health). */
@@ -112,12 +128,13 @@ export function maskStoreSize(): { all: number; owned: number } {
 
 /**
  * Seal every `[~mask: secret~]` in a string: the secret goes into the mask store and the text keeps
- * only its key. A span that already holds a known key is left alone. Objects and lists are walked.
+ * only its key. A span that holds a key already is left alone, one of another process too: the key is no
+ * secret, and using it says that what it stands for is not known here. Objects and lists are walked.
  */
 export function sealMasks<T>(v: T): T {
   if (typeof v === 'string') {
     if (!v.includes('[~')) return v;
-    const spans = taggedSpans(v).filter((s) => s.tag === 'mask' && !isMaskKey(s.text));
+    const spans = taggedSpans(v).filter((s) => s.tag === 'mask' && !KEY.test(s.text));
     if (!spans.length) return v;
     let out = '';
     let i = 0;
@@ -138,7 +155,7 @@ function maskedText(key: string): string {
   if (!KEY.test(key)) return key;
   throw new PbError('E_STATE', `the masked value ${key} is not known in this process`, {
     possibleCause:
-      'this may be because it was masked in another worker or an earlier run; masked values live as long as the worker that masked them',
+      'this may be because it was masked in another worker or another run: a masked value is known where it was masked, and in every worker once it is saved to the run',
   });
 }
 

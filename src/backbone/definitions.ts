@@ -1880,20 +1880,6 @@ const LIKENESS: MemberDef = {
  * the runner reads their members where it keeps them (the browser, the run's record of a step).
  */
 const OUTSIDE_MEMBERS: Record<string, Record<string, MemberDef>> = {
-  Page: {
-    title: {
-      kind: 'text',
-      alone: 'Page',
-      about: 'The title of the page, as its tab shows it.',
-      example: 'ensure the title is "Checkout"',
-    },
-    url: {
-      kind: 'text',
-      alone: 'Page',
-      about: 'The address of the page.',
-      example: 'ensure the url contains "/cart"',
-    },
-  },
   Browser: {
     setting: {
       named: true,
@@ -2697,7 +2683,7 @@ export const WORDS: WordDef[] = [
   }),
   verb('insert', [puts('Value', 'into', 'Value')], 'data', {
     about: 'Puts a value into a saved list or map.',
-    example: 'insert "{{item}}" into "{{basket}}"',
+    example: 'insert "{{item}}" into {{basket}}',
     tags: ['quiet'],
   }),
   verb('log', [does('Value')], 'flow', {
@@ -3223,11 +3209,6 @@ export const WORDS: WordDef[] = [
         'A browser, with its tabs, settings, cookies and storage.',
         'open a new Browser',
         { tags: ['placed', 'windowed'] },
-      ],
-      Page: [
-        'A page of the browser, or a named page of the project.',
-        'navigate to the "Kitchen" Page',
-        { tags: ['placed'] },
       ],
       Clock: [
         "The page's clock, which a test may stop, set and move on.",

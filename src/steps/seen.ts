@@ -413,6 +413,8 @@ const READERS: Record<string, (snap: Snapshot, n: SNode, name?: string) => unkno
       'the page draws none that it says are its own (it may draw them only while the list is open)',
     );
   },
+  title: (snap) => snap.file.meta?.title,
+  url: (snap) => snap.file.meta?.url,
   // One nothing sets is none at all: `exists` tells it from an empty one.
   attribute: (snap, n, name) => attributeOf(snap, n, name ?? ''),
 };

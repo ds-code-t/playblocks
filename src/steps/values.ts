@@ -11,6 +11,7 @@ import { forUse, isKey, runQuery } from '../template/index.ts';
 import { defineDoer, type DoKit } from './doers.ts';
 import type { StepAction } from './grammar.ts';
 import { actedOnWords, memberWords } from './nameas.ts';
+import { nameFilled } from './slots.ts';
 import { isMany, notSeveral } from './tally.ts';
 import { track } from './tracked.ts';
 
@@ -52,7 +53,7 @@ for (const w of ['save', 'insert', 'replace'])
   defineDoer(w, async (a, k) => {
     const v = await valueRead(a, k);
     // A key is kept as the name it is; what the phrase gives stays a key, which `it` passes over.
-    k.keep(a, isKey(v) ? v.name : v, a.value === undefined ? undefined : k.came?.(a.value));
+    k.keep(nameFilled(a, k), isKey(v) ? v.name : v, a.value === undefined ? undefined : k.came?.(a.value));
     return v;
   });
 // A get keeps nothing: what it read is what the phrase gives, and its `as` names that for the line.

@@ -58,30 +58,40 @@ const mapCall = (r: RemoteMap, body: Record<string, unknown>): any => resultOf(s
 
 let remoteCache: { at: number; map: ValueMap } | undefined;
 
-/** The run's map as it is written, with the secrets in it: a worker that reads it knows them for what they are. */
-interface RunFile extends WrittenMap {
+/** What of saved values is secret, for a worker that reads them to know it for what it is. */
+interface StoredSecrets {
   secrets?: string[];
+  /** The masked texts in them, by the key that stands for each. */
+  masked?: Record<string, string>;
 }
 
-// Which secrets a value holds, and being told of one: the template module hands both in, which data
+/** The run's map as it is written, with the secrets in it. */
+interface RunFile extends WrittenMap, StoredSecrets {}
+
+// Which secrets a value holds, and being told of them: the template module hands both in, which data
 // cannot import.
-let secretsIn: (value: unknown) => string[] = () => [];
-let tellSecret: (value: string) => void = () => {};
-export function useStoredSecrets(inside: typeof secretsIn, tell: typeof tellSecret): void {
+let secretsIn: (value: unknown) => Required<StoredSecrets> = () => ({ secrets: [], masked: {} });
+let tellSecrets: (s: StoredSecrets) => void = () => {};
+export function useStoredSecrets(inside: typeof secretsIn, tell: typeof tellSecrets): void {
   secretsIn = inside;
-  tellSecret = tell;
+  tellSecrets = tell;
 }
 
 /** What was just read of the run's map: its secrets are secrets here too. */
 function known(d: RunFile): ValueMap {
-  for (const s of d.secrets ?? []) tellSecret(s);
+  tellSecrets(d);
   return ValueMap.from('run', d);
 }
 
 /** The secrets beside a map as it was, and those in what was put into it since. */
-const secretsBeside = (d: RunFile, put: unknown[]): Pick<RunFile, 'secrets'> => {
-  const secrets = [...new Set([...(d.secrets ?? []), ...put.flatMap((v) => secretsIn(writeKept(v)))])];
-  return secrets.length ? { secrets } : {};
+const secretsBeside = (d: RunFile, put: unknown[]): StoredSecrets => {
+  const more = put.map((v) => secretsIn(writeKept(v)));
+  const secrets = [...new Set([...(d.secrets ?? []), ...more.flatMap((x) => x.secrets)])];
+  const masked = Object.assign({}, d.masked, ...more.map((x) => x.masked)) as Record<string, string>;
+  return {
+    ...(secrets.length ? { secrets } : {}),
+    ...(Object.keys(masked).length ? { masked } : {}),
+  };
 };
 
 /** Where the run's map is kept: the run's folder in the results (PLAYBLOCKS_RESULTS_DIR), or the live sessions' own. */

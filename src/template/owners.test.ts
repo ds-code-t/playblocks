@@ -6,13 +6,18 @@ import { COMPILED_MAX, compiledCount, compileQuery } from './query.ts';
 import {
   asMask,
   dropMaskStore,
-  isMaskKey,
   keepMasksOf,
+  knowMasked,
+  maskedIn,
   maskStoreSize,
   resetMaskStore,
+  sealMasks,
   storeMasked,
+  unwrapped,
   useMaskOwner,
 } from './tagged.ts';
+
+const isKnown = (key: string): boolean => key in maskedIn(key);
 
 test("a masked text leaves the store when the test that masked it ends; the run's stay", () => {
   resetMaskStore();
@@ -34,18 +39,33 @@ test("a masked text leaves the store when the test that masked it ends; the run'
   assert.equal(storeMasked('another of A'), a2);
   assert.deepEqual(maskStoreSize(), { all: 5, owned: 2 });
   dropMaskStore(testA);
-  assert.equal(isMaskKey(a1), false, "A's own text is gone");
-  assert.equal(isMaskKey(a2), true, "shared with B: the run's");
-  assert.equal(isMaskKey(runKey), true);
-  assert.equal(isMaskKey(b1), true);
-  assert.equal(isMaskKey(/pbm-[a-z0-9]+-[a-f0-9]{8}/.exec(kept)![0]), true, 'saved for the run');
+  assert.equal(isKnown(a1), false, "A's own text is gone");
+  assert.equal(isKnown(a2), true, "shared with B: the run's");
+  assert.equal(isKnown(runKey), true);
+  assert.equal(isKnown(b1), true);
+  assert.equal(isKnown(/pbm-[a-z0-9]+-[a-f0-9]{8}/.exec(kept)![0]), true, 'saved for the run');
   dropMaskStore(testB);
-  assert.equal(isMaskKey(b1), false);
+  assert.equal(isKnown(b1), false);
   assert.deepEqual(maskStoreSize(), { all: 3, owned: 0 });
   // A text masked again after its key was dropped gets a new key.
   now = undefined;
   assert.notEqual(storeMasked('secret of A'), a1);
   useMaskOwner(() => undefined);
+  resetMaskStore();
+});
+
+test('a key stands for its text in another worker once it is told of it, and never for itself', () => {
+  resetMaskStore();
+  const kept = { note: `token ${asMask('hush-55')}` };
+  const masked = maskedIn(kept);
+  assert.deepEqual(Object.values(masked), ['hush-55']);
+  // Another worker: it knows none of them.
+  resetMaskStore();
+  assert.deepEqual(sealMasks(kept), kept, 'a key is no text to mask');
+  assert.throws(() => unwrapped(kept), /masked value pbm-\S+ is not known in this process/);
+  for (const [key, text] of Object.entries(masked)) knowMasked(key, text);
+  assert.deepEqual(unwrapped(kept), { note: 'token hush-55' });
+  assert.equal(`[~mask: ${storeMasked('hush-55')}~]`, kept.note.slice(6), 'the same text keeps its key');
   resetMaskStore();
 });
 

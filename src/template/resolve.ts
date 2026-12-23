@@ -54,6 +54,8 @@ import { type Begun, holdsValue, MASK, maskAll, type Masked } from './masking.ts
 import {
   displayTagged,
   keepMasksOf,
+  knowMasked,
+  maskedIn,
   sealMasks,
   templateNote,
   unwrapRaw,
@@ -380,11 +382,17 @@ useStoredSecrets(
       else if (v !== null && v !== undefined) texts.push(String(v));
     };
     walk(value);
-    return maskedValues()
-      .filter((m) => texts.some((t) => holdsValue(t, m)))
-      .map((m) => m.value);
+    return {
+      secrets: maskedValues()
+        .filter((m) => texts.some((t) => holdsValue(t, m)))
+        .map((m) => m.value),
+      masked: maskedIn(value),
+    };
   },
-  (value) => addSecret(value),
+  ({ secrets = [], masked = {} }) => {
+    for (const s of secrets) addSecret(s);
+    for (const [key, text] of Object.entries(masked)) knowMasked(key, text);
+  },
 );
 
 /** What is masked in free text, made once until that changes: every line that is told asks it, of hundreds of values. */

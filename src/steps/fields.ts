@@ -7,6 +7,7 @@ import { plainOf } from '../lexicon/index.ts';
 import { chooseIn } from './choose.ts';
 import { asHeld } from './datefields.ts';
 import { defineDoer, type DoKit } from './doers.ts';
+import { nameFilled } from './slots.ts';
 import { PARTLY } from './surface.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -20,7 +21,7 @@ const CHECKABLE = new Set(['checkbox', 'radio', 'switch', 'menuitemcheckbox']);
 defineDoer('set', async (a, k) => {
   if (a.saveAs !== undefined) {
     const v = k.value(a.value ?? '');
-    k.keep(a, v);
+    k.keep(nameFilled(a, k), v);
     return v;
   }
   if (!a.target) throw new PbError('E_INPUT', `"${a.word}" needs a field or a name`);

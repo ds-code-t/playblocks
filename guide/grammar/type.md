@@ -84,6 +84,7 @@ An element type PlayBlocks ships.
 - `Navigation`: The links that move around the site or the app. `in the Navigation, click the "Orders" Link`
 - `Notifications Button`: The button, often a bell, that shows notifications. `click the Notifications Button`
 - `Option`: One choice in a dropdown or a list. `click the "Express" Option`
+- `Page`: The page a tab shows, with all that is on it, or a named page of the project. `ensure no "Error" Match in the Page`
 - `Pagination`: The page numbers and next and previous controls of a long list. `click the "Next" Link in the Pagination`
 - `Pane`: A part of a window or a page with its own content, often beside another. `in the "Preview" Pane, click the "Print" Button`
 - `Parent`: The element that directly holds the one on its left. `click the Parent of the "Ada" Text`
@@ -163,7 +164,6 @@ A line can name it, and it is no part of what the screen shows (an app, a browse
 - `Download`: A file the browser downloaded, by its name. `wait for the "report.csv" Download`
 - `File`: A file, by its name. `attach a new "notes.txt" File containing "{{notes}}" to the File Upload`
 - `Frozen Page`: A copy of the page kept at a moment, to compare with later. `ensure the "Basket" Frozen Page is alike`
-- `Page`: A page of the browser, or a named page of the project. `navigate to the "Kitchen" Page`
 - `Passkey`: A passkey of the browser. `add a Passkey to the Browser`
 - `Profile`: A named profile of the project. `run "Checkout" using the "admin" Profile`
 - `Request`: A call the page made to a server. `wait for a Request containing "/api/orders"`

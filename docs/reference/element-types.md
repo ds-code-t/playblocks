@@ -98,7 +98,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Navigation` | The links that move around the site or the app. | `in the Navigation, click the "Orders" Link` | src/element-types/catalog.ts |
 | `Notifications Button` | The button, often a bell, that shows notifications. | `click the Notifications Button` | src/element-types/catalog.ts |
 | `Option` | One choice in a dropdown or a list. | `click the "Express" Option` | src/element-types/catalog.ts, profile ant (built in) |
-| `Page` | A page of the browser, or a named page of the project. | `navigate to the "Kitchen" Page` | src/backbone/definitions.ts |
+| `Page` | The page a tab shows, with all that is on it, or a named page of the project. | `ensure no "Error" Match in the Page` | src/element-types/catalog.ts |
 | `Pagination` | The page numbers and next and previous controls of a long list. | `click the "Next" Link in the Pagination` | src/element-types/catalog.ts |
 | `Pane` | A part of a window or a page with its own content, often beside another. | `in the "Preview" Pane, click the "Print" Button` | src/element-types/catalog.ts |
 | `Parent` | The element that directly holds the one on its left. | `click the Parent of the "Ada" Text` | src/element-types/catalog.ts |
