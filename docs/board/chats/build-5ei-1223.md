@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ei of docs/plan.md, urgent: them as the pass of 5cp found (findings 1 to 5, and a drop-down in its own label), to completion
 started: 2026-12-23T18:45:03Z
-last seen: 2026-12-23T22:05:10Z
+last seen: 2026-12-23T22:16:45Z
 inbox mark: 2026-12-23T21:40:32Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T21:40:32Z
 - 2026-12-23T19:20:01Z findings 1 to 5 and the drop-down in its label are mended with guards; the put-backs run, the neighbours' browser files and the whole check next
 - 2026-12-23T20:19:25Z built, rebased on 5cu, guards and eighteen neighbours green (examples and pastanew red on main too); the put-backs and the whole check run
 - 2026-12-23T22:05:10Z green on 5em's tree; holds for its turn in the row
+- 2026-12-23T22:16:45Z green; holds for its turn in the row
