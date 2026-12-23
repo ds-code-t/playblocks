@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5dn of docs/plan.md, urgent: a paste where a person types, and what else the pass of 5cd found (findings 3, 5 to 9), to completion
 started: 2026-12-23T19:12:23Z
-last seen: 2026-12-23T19:36:51Z
+last seen: 2026-12-23T20:00:14Z
 inbox mark: 2026-12-23T19:36:24Z
 
 ## Log
 - 2026-12-23T19:12:23Z started: Take step 5dn of docs/plan.md, urgent: a paste where a person types, and what else the pass of 5cd found (findings 3, 5 to 9), to completion
 - 2026-12-23T19:12:25Z claimed step-5dn
+- 2026-12-23T20:00:14Z findings 3, 6, 7 and 8 built with guards (a paste stands as a person's does in 444 cases over 30 kinds of field), the three guards of 9 too; 5 is 5cq's, proved; the neighbours' browser files next
