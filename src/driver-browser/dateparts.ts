@@ -108,16 +108,23 @@ async function pressPart(at: Locator | ElementHandle, i: number, timeout?: numbe
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** The field left the page before its value was in it. */
+const takenAway = (before: string): PbError =>
+  new PbError('E_STATE', `the page took the field away before ${before}`, {
+    possibleCause: 'this may be because the page draws the field anew as it is filled in',
+  });
+
 /**
  * Follow the numbers of a field's parts, as DevTools tells each change of one in its order, from
  * outside: what a page undoes in the same go is told too. `whole` says whether the last number
- * written made them all `want`, whatever was emptied since.
+ * written made them all `want`, whatever was emptied since; `allBut`, whether each but one holds its own;
+ * `there`, whether the field is on the page still, since DevTools tells the parts of one that is gone too.
  */
-async function follow({ cdp }: OutsideNode, parts: Part[], want: (number | undefined)[]) {
+async function follow({ cdp, backendNodeId }: OutsideNode, parts: Part[], want: (number | undefined)[]) {
   await cdp.send('DOM.enable');
   await cdp.send('DOM.getDocument', { depth: 0 });
   const { nodeIds } = await cdp.send('DOM.pushNodesByBackendIdsToFrontend', {
-    backendNodeIds: parts.map((p) => p.id),
+    backendNodeIds: [...parts.map((p) => p.id), backendNodeId],
   });
   const now = parts.map((p) => p.now);
   const isWhole = () => now.every((n, i) => n === want[i]);
@@ -132,6 +139,14 @@ async function follow({ cdp }: OutsideNode, parts: Part[], want: (number | undef
   cdp.on('DOM.attributeRemoved', changed);
   return {
     whole: () => whole,
+    allBut: (i: number) => now.every((n, k) => k === i || n === want[k]),
+    async there(): Promise<boolean> {
+      // DevTools forgets its number for one that is taken out, also where it is put elsewhere: that one is drawn.
+      const { node } = await cdp.send('DOM.describeNode', { backendNodeId });
+      if (node.nodeId) return true;
+      const at = await cdp.send('DOM.getContentQuads', { backendNodeId }).catch(() => undefined);
+      return !!at?.quads.length;
+    },
     stop: () => {
       cdp.off('DOM.attributeModified', changed);
       cdp.off('DOM.attributeRemoved', changed);
@@ -145,7 +160,8 @@ async function follow({ cdp }: OutsideNode, parts: Part[], want: (number | undef
  * is typed where the keys are, moved to with Tab; of one the page draws (no `type`), each part is
  * clicked. `value` is written as the field holds it. What the
  * field holds counts once it has held still, since a page may write it back a moment after each key;
- * where that undid the value it is typed again, each key given the time the page takes. `noted` hears of
+ * where that undid the value it is typed again, each key given the time the page takes. A field that goes
+ * with the last key has taken it: a page that draws one anew for the next date. `noted` hears of that, and of
  * a field the page emptied once it had the value: nothing on the page tells it from one never typed into.
  */
 export async function typeInParts(
@@ -205,7 +221,9 @@ export async function typeInParts(
   const inOrder = [...parts.keys()].sort(
     (a, b) => Number(parts[a]!.kind === 'ampm') - Number(parts[b]!.kind === 'ampm'),
   );
-  const look = () => partsOf(node, !type).catch(() => undefined);
+  const followed = await follow(node, parts, want);
+  const look = async () =>
+    (await followed.there()) ? partsOf(node, !type).catch(() => undefined) : undefined;
   /** What the field holds once it has held still; none where the page took the field away. */
   const settled = async (): Promise<Part[] | undefined> => {
     const start = Date.now();
@@ -224,6 +242,7 @@ export async function typeInParts(
   };
   /** Type a part, or empty it, waiting `pause` after each key. */
   const fill = async (i: number, pause: number) => {
+    if (!(await followed.there())) throw takenAway(`its ${parts[i]!.kind} was typed`);
     await goTo(i);
     if (!value) {
       // The browser's own part is emptied at once, a page's may lose a digit at a time.
@@ -254,15 +273,20 @@ export async function typeInParts(
   /** The first part that holds something else than was typed into it, and what it holds. */
   const wrong = async () => {
     const after = await settled();
-    if (!after) return undefined;
+    const last = inOrder.at(-1)!;
+    if (!after) {
+      if (!value) return undefined;
+      if (!followed.whole() && !followed.allBut(last)) throw takenAway(`it held "${value}"`);
+      noted?.(`the page took the field away as "${value}" was typed into it`);
+      return undefined;
+    }
     // A page that had the value whole and takes the field away, or empties it, has taken it.
-    if (followed?.whole() && after.every((p) => p.now === undefined)) {
+    if (value && followed.whole() && after.every((p) => p.now === undefined)) {
       noted?.(`the page emptied the field once it held "${value}"`);
       return undefined;
     }
     return after.find((p, k) => p.now !== want[k]);
   };
-  const followed = value ? await follow(node, parts, want) : undefined;
   try {
     for (const i of inOrder) await fill(i, 0);
     if (!(await wrong())) return;
@@ -277,6 +301,6 @@ export async function typeInParts(
         { possibleCause: 'this may be because the page changes the field while it is typed' },
       );
   } finally {
-    followed?.stop();
+    followed.stop();
   }
 }

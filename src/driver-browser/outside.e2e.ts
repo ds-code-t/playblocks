@@ -504,6 +504,8 @@ test('light words are seen on what is drawn under them, whatever it is, and not 
   const drawn = (colour: string) =>
     `<style>#x{color:#fff;position:relative;z-index:0;background:none;border:0}#x::before{content:"";position:absolute;inset:0;background:${colour};z-index:-1}</style><button id="x">Save</button>`;
   const far = '<div style="height:2000px"></div>';
+  const shaped = (under: string) =>
+    `<h2 id="x" style="background:${under};background-clip:text;color:transparent">Sail</h2>`;
   const seen = {
     "the button's own ::before": drawn('#06c'),
     'its own ::before over its own white box': drawn('#06c').replace('background:none', 'background:#fff'),
@@ -518,6 +520,19 @@ test('light words are seen on what is drawn under them, whatever it is, and not 
     'a box beside them': card(box('navy')),
     'a box beside them, below the window': card(box('navy'), far),
     'its own ::before, below the window': far + drawn('#06c'),
+    'a gradient cut to their shape': shaped('linear-gradient(#024, #036)'),
+    'a black one, in a word of it': shaped('#000')
+      .replace('Sail', '<b id="x">Sail</b>')
+      .replace('id="x"', ''),
+    'their own line alone':
+      '<body style="background:#000"><p id="x" style="color:transparent;-webkit-text-stroke:1px #fff">Sail</p>',
+    'their shadow alone': '<p id="x" style="color:transparent;text-shadow:0 0 2px #000">Sail</p>',
+    // The button shows, though its words do not.
+    'a spinner in their place':
+      '<style>#x{color:transparent;border:0;background:none;position:relative}#x::after{content:"";position:absolute;width:9px;height:9px;border:2px solid #333}</style><button id="x">Save</button>',
+    'a grey bar in their place': '<p id="x" style="color:transparent;background:#ccc">Sail</p>',
+    'a drawing, whose words take no colour':
+      '<svg width="90" height="30"><text id="x" y="20" style="color:transparent">Sail</text></svg>',
   };
   const trap = '<p id="x" style="color:#fff">Trap</p>';
   const unseen = {
@@ -526,6 +541,10 @@ test('light words are seen on what is drawn under them, whatever it is, and not 
     'a white box beside them': card(box('navy') + box('#fff')),
     'a white ::before of its own': drawn('#fff'),
     'the page, with a dark box over them': `${trap}<div style="position:absolute;left:0;top:300px;width:300px;height:50px;background:navy"></div>`,
+    'the page, in no colour': trap.replace('#fff', 'transparent'),
+    'the page, in next to none': trap.replace('#fff', 'oklch(0.5 0.1 200 / 0.03)'),
+    'the page, with no fill': trap.replace('#fff', '#000;-webkit-text-fill-color:transparent'),
+    'nothing cut to their shape': shaped('none'),
     'their own white box on a dark one': `<div style="background:navy;padding:20px">${trap.replace('#fff', '#fff;background:#fff')}</div>`,
   };
   for (const recipe of [RECIPES.step, { ...RECIPES.step, base: 'walker' as const }]) {

@@ -2,6 +2,7 @@
 // and what stands in it, from when until when. A state ends as the element changes, or leaves the
 // document; put together again for any moment (`past.ts`) they are the page as it was then, which a check
 // of the past is asked of. It reads styles and never a place, so nothing is laid out for it.
+import type { WordsStyle } from '../driver/index.ts';
 
 /** An element as it stood for a while. */
 export interface Stood {
@@ -36,7 +37,16 @@ export interface StoodRules {
   scoped: string;
   /** PlayBlocks' own marks in the markup, by what each says (`ATTR`), and the one of a shadow root's ids. */
   marks: Record<
-    'display' | 'hidden' | 'opacity' | 'value' | 'secret' | 'checked' | 'modal' | 'before' | 'after',
+    | 'display'
+    | 'hidden'
+    | 'opacity'
+    | 'inkless'
+    | 'value'
+    | 'secret'
+    | 'checked'
+    | 'modal'
+    | 'before'
+    | 'after',
     string
   >;
   scope: string;
@@ -67,6 +77,8 @@ export function stoodKeeper(
   styledLetters: (text: string, transform: string) => string,
   roots: () => ShadowRoot[],
   contentWords: (el: Element, content: string) => string | undefined,
+  /** Whether words drawn so are seen (`src/driver/ink.ts`). */
+  inInk: (styles: Iterable<WordsStyle>) => boolean,
 ): StoodKeeper {
   const DROPPED = new RegExp(rules.dropped, 'i');
   const SCOPED = new RegExp(rules.scoped, 'i');
@@ -135,13 +147,40 @@ export function stoodKeeper(
     }
     return out;
   };
+  /** What words are drawn with, by the style of what they are right on, then by those of what that stands in. */
+  function* stylesRound(el: Element): Generator<WordsStyle> {
+    for (let e: Element | null = el; e; e = around(e)) {
+      const css = getComputedStyle(e);
+      yield {
+        fill: css.webkitTextFillColor,
+        line: css.webkitTextStrokeWidth,
+        shadow: css.textShadow,
+        clip: css.backgroundClip,
+        ground: css.backgroundColor,
+        picture: css.backgroundImage,
+      };
+    }
+  }
+  /** That the words right on an element are in no ink, as the reader of the page marks it. */
+  const inkless = (el: Element): string => {
+    let says = false;
+    for (let n = el.firstChild; n && !says; n = n.nextSibling)
+      says = n.nodeType === 3 && /\S/.test((n as Text).data);
+    // A drawing's words take their colour as its shapes do.
+    if (!says || el.namespaceURI?.endsWith('/svg') || inInk(stylesRound(el))) return '';
+    return ` ${marks.inkless}="words"`;
+  };
   /** How an element shows, by the styles, in what it stands in, and what they draw in it. */
   const showing = (el: Element, up: Around): Around & { says: string } => {
     if (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true)
-      return { on: true, unseen: false, says: (up.unseen ? ` ${marks.hidden}="0"` : '') + drawn(el) };
+      return {
+        on: true,
+        unseen: false,
+        says: (up.unseen ? ` ${marks.hidden}="0"` : '') + drawn(el) + inkless(el),
+      };
     if (!up.on) return { ...up, says: '' };
     const style = getComputedStyle(el);
-    if (style.display === 'contents') return { ...up, says: up.unseen ? '' : drawn(el) };
+    if (style.display === 'contents') return { ...up, says: up.unseen ? '' : drawn(el) + inkless(el) };
     if (style.display !== 'none') {
       if (style.visibility !== 'visible')
         return { on: true, unseen: true, says: up.unseen ? '' : ` ${marks.hidden}="1"` };

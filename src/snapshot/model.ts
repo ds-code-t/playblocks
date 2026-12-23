@@ -248,6 +248,11 @@ export const ATTR = {
   against: 'data-pb-against',
   /** How it stays where it is while what is behind it scrolls (`fixed` or `sticky`): a bar, a banner. */
   stays: 'data-pb-stays',
+  /**
+   * Its own words are in no colour, so a person reads none of them: `all` where nothing else of it shows, `words`
+   * where its box does, or what its style draws in it (a grey bar while it loads, a button under its spinner).
+   */
+  inkless: 'data-pb-inkless',
   fg: 'data-pb-fg',
   bg: 'data-pb-bg',
   /** The colour of an accent bar down its left side (two pixels or wider). */
@@ -294,6 +299,7 @@ const NUMBERS = [
   ATTR.against,
   ATTR.stays,
   ATTR.hoverBy,
+  ATTR.inkless,
   ATTR.fg,
   ATTR.bg,
   ATTR.border,

@@ -276,7 +276,7 @@ draw();</script>`;
 const TURNING: Case[] = [
   [['click the 3rd "Pick" Button, then click it'], 'Cy, Cy'],
   [['ensure the 3rd "Pick" Button is visible, then click it, then click it'], 'Cy, Cy'],
-  [['click every "Pick" Button, then click it'], 'Ada, Bo, Cy, Di, Ed, Ed'],
+  [['click every "Pick" Button, then click them'], 'Ada, Bo, Cy, Di, Ed, Ada, Bo, Cy, Di, Ed'],
 ];
 
 /** After each press the table is another one again and again, so a press meets the moment of it. */

@@ -19,7 +19,16 @@ import { chooseIn } from './choose.ts';
 import { contextsOf } from './contexts.ts';
 import { driverSurface } from './driveradapter.ts';
 import { type DoKit, doerOf, testSide } from './doers.ts';
-import { type DriverHost, type DriverState, type Finder, finder, noIt, picked, tabNamed } from './finder.ts';
+import {
+  type DriverHost,
+  type DriverState,
+  type Finder,
+  finder,
+  itIn,
+  noIt,
+  picked,
+  tabNamed,
+} from './finder.ts';
 import { appOf, frameOn, HeldNode, heldQuery, placesStay } from './held.ts';
 import {
   asksValues,
@@ -55,7 +64,7 @@ import {
 } from './grammar.ts';
 import { givenDefinition, namesRead, workOutGiven } from './givenline.ts';
 import { pathOf } from './input.ts';
-import { type ListPlace, overList, waitForThings, waitShown } from './lists.ts';
+import { type ListPlace, overList, together, waitForThings, waitShown } from './lists.ts';
 import {
   doesNotHold,
   holds,
@@ -430,6 +439,7 @@ function onDriver(
   const key = (k: string) => {
     return surface.input(undefined, { keys: k });
   };
+  const itHere = itIn(h, () => st);
   /** An element found, as a query: what `it`, or a scope, is after the evaluator or a name found it. */
   const itself = ({ snap, node }: PageNode): Query => heldQuery(new HeldNode(h, snap, node));
   const elsewhere: LookElsewhere = async (at) => {
@@ -470,24 +480,29 @@ function onDriver(
       return surface.each(b, { it: true }, (hit) => surface.drag(hit, to.node, pathOf(b)));
     },
     them: (found) => find.them(found.map((n) => n.node)),
+    ...itHere,
     kept: async (n, words, member, type) => keptNode(h, n, words, keepPlace(st, member), type),
     idle: (why) => recordEvent({ type: 'noAction', text: said(a), why }),
   });
   /** How a list of things, and a wait for one of several, are looked for here. */
   const lists: ListPlace = {
+    ...itHere,
     timeout,
     one: (a) => does(a),
     holds: (a) => side.check(a, st),
     async first(ts, every) {
       const snap = await h.snap();
+      const them = together(itHere);
       for (const [i, { thing, gone }] of ts.entries()) {
         const q = words(thing);
         // What shows to a person, whatever the mode.
-        const shows = !!picked(q, await matchAll(snap, q, 'human')).length;
-        if (shows && !gone) st.prev = q;
-        if (shows === gone && every) return undefined;
-        if (shows !== gone && !every) return i;
+        const node = picked(q, await matchAll(snap, q, 'human'))[0];
+        if (node && !gone && !('it' in thing)) st.prev = itself({ snap, node });
+        them.turn();
+        if (!!node === gone && every) return undefined;
+        if (!!node !== gone && !every) return i;
       }
+      if (every) them.end();
       return every ? ts.length - 1 : undefined;
     },
     failSoftly: (a, err) => kit.failSoftly(a, err),

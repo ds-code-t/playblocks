@@ -2,8 +2,8 @@
 // its text box and of what is round it, one with no text box, one that is empty but for a sign of no width,
 // one whose words are called a prompt and a choice, one typed in that opens by its arrow, one whose list
 // goes to an option cut off that the mouse is over, one with words right beside its text box, one with a cross on each
-// of several, and one whose lines say of nothing that they are options. While its list is open there is
-// still one of its name.
+// of several, one whose lines say of nothing that they are options, and one with no text box whose place for what is
+// chosen is faded out while nothing is. While its list is open there is still one of its name.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
@@ -51,11 +51,15 @@ const PAGE = `<!doctype html><title>Lists</title><style>
   <div id="Inks" class="box"><span class="said"></span><input id="inks" role="combobox" aria-expanded="false" aria-controls="m-Inks" style="width: 60px"></div>
   <label for="moor">Moor</label>
   <div id="Moor" class="box clear"><input id="moor" role="combobox" readonly aria-expanded="false" aria-controls="m-Moor"><span class="said"></span></div>
+  <label for="glen">Glen</label>
+  <div id="Glen" class="box"><span id="glen" class="said" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-controls="m-Glen"></span><div class="arrow"></div></div>
+  <label id="ghost-l">Ghost</label>
+  <div><span role="combobox" tabindex="0" aria-expanded="false" aria-labelledby="ghost-l" style="opacity: 0">none</span></div>
 </main>
 <script>
   const has = { Town: ['Bath', 'York'], Ports: ['Cork', 'Bari', 'Oslo'], Ferry: ['Kiel', 'Oban'], River: ['Oder', 'Rhine'], Lake: ['Como', 'Garda'],
-    Hill: ['Kent', 'Down'], Year: Array.from({ length: 200 }, (_, i) => String(1900 + i)), Wood: ['Oak', 'Pine'], Inks: ['Red', 'Blue', 'Green'], Moor: ['Exmoor', 'Dartmoor'] };
-  const chosen = { Town: [], Ports: ['Cork', 'Bari'], Ferry: [], River: [], Lake: ['Como'], Hill: ['Kent'], Year: ['1950'], Wood: ['Oak'], Inks: ['Red', 'Blue'], Moor: ['Exmoor'] };
+    Hill: ['Kent', 'Down'], Year: Array.from({ length: 200 }, (_, i) => String(1900 + i)), Wood: ['Oak', 'Pine'], Inks: ['Red', 'Blue', 'Green'], Moor: ['Exmoor', 'Dartmoor'], Glen: ['Affric', 'Coe'] };
+  const chosen = { Town: [], Ports: ['Cork', 'Bari'], Ferry: [], River: [], Lake: ['Como'], Hill: ['Kent'], Year: ['1950'], Wood: ['Oak'], Inks: ['Red', 'Blue'], Moor: ['Exmoor'], Glen: [] };
   let turns = 0;
   const labelled = { Town: 'town-l', Ports: 'ports-l', Ferry: 'ferry-l', River: 'river-l' };
   const $ = (id) => document.getElementById(id);
@@ -71,6 +75,7 @@ const PAGE = `<!doctype html><title>Lists</title><style>
     else if (name === 'Ferry') said.innerHTML = all.length ? '<span>' + all[0] + '</span>' : '<span class="list-placeholder faint">Pick a ferry</span>';
     else if (name === 'River') said.innerHTML = all.length ? all[0] : '<i aria-hidden="true">\\u200b</i>';
     else if (name === 'Lake') { said.className = 'said selected-item list-placeholder' + (all.length ? '' : ' is-transparent faint'); said.textContent = all[0] ?? 'Pick a lake'; }
+    else if (name === 'Glen') { said.textContent = all[0] ?? 'nothing yet'; said.style.opacity = all.length ? 1 : 0; }
     else said.textContent = all[0] ?? '';
   };
   // River's list fades out: it stands there for a while with nothing that names it.
@@ -81,7 +86,7 @@ const PAGE = `<!doctype html><title>Lists</title><style>
     const list = document.createElement('div');
     list.id = 'list-' + name;
     const at = $(name).getBoundingClientRect();
-    const rows = (all, role) => all.map((v) => '<div class="row"' + (role ? ' role="option"' : '') + '>' + v + '</div>').join('');
+    const rows = (all, role) => all.map((v) => '<div class="row"' + (role ? ' role="option" aria-selected="' + chosen[name].includes(v) + '"' : '') + '>' + v + '</div>').join('');
     const by = labelled[name] ? ' aria-labelledby="' + labelled[name] + '"' : '';
     list.className = 'list';
     if (name === 'Moor') list.innerHTML = '<div id="m-Moor" role="listbox" class="none"><div role="option">Exmoor</div></div><div>' + rows(has.Moor) + '</div>';
@@ -97,7 +102,9 @@ const PAGE = `<!doctype html><title>Lists</title><style>
       if (!v) return;
       e.stopPropagation();
       const many = name === 'Ports' || name === 'Inks';
-      chosen[name] = many ? [...chosen[name], v] : [v];
+      // A press on one that is chosen beside others takes it away.
+      chosen[name] = !many ? [v] : chosen[name].includes(v) ? chosen[name].filter((x) => x !== v) : [...chosen[name], v];
+      if (many) for (const r of list.querySelectorAll('.row')) r.ariaSelected = chosen[name].includes(r.textContent);
       draw(name);
       document.title = name + ' ' + chosen[name].join() + (turns > 30 ? ' after ' + turns + ' turns of the wheel' : '');
       if (!many) shut(name);
@@ -133,7 +140,18 @@ const PAGE = `<!doctype html><title>Lists</title><style>
 
 /** Each on a fresh page: the lines, and what the page was told (its title), or how the last fails. */
 const LINES: [string[], (string | RegExp)?][] = [
-  [['ensure exactly 11 Dropdowns are visible']],
+  // Ghost has nothing that shows.
+  [['ensure exactly 12 Dropdowns are visible', 'ensure the "Ghost" Dropdown is not visible']],
+  [
+    [
+      'ensure the "Glen" Dropdown is empty',
+      'click the "Glen" Dropdown',
+      'click the "Affric" Option',
+      'ensure the "Glen" Dropdown is "Affric"',
+      'select "Coe" from the "Glen" Dropdown',
+    ],
+    'Glen Coe',
+  ],
   [['ensure the "Town" Dropdown is empty', 'select "York" from the "Town" Dropdown'], 'Town York'],
   [
     ['click the "Town" Dropdown', 'ensure the "Town" Dropdown is visible', 'click the "Bath" Option'],
@@ -143,6 +161,23 @@ const LINES: [string[], (string | RegExp)?][] = [
     [
       'ensure the "Ports" Dropdown is "Cork, Bari"',
       'select "Oslo" from the "Ports" Dropdown',
+      'ensure the "Ports" Dropdown is "Cork, Bari, Oslo"',
+    ],
+    'Ports Cork,Bari,Oslo',
+  ],
+  // Set to one, a list of several holds that one alone, chosen before or not.
+  [['set the "Ports" Dropdown to "Oslo"', 'ensure the "Ports" Dropdown is "Oslo"'], 'Ports Oslo'],
+  [
+    ['set the "Ports" Dropdown to "Bari", then set it to "Bari"', 'ensure the "Ports" Dropdown is "Bari"'],
+    'Ports Bari',
+  ],
+  [['set the "Lake" Dropdown to "Garda", then set it to "Garda"'], 'Lake Garda'],
+  // One that is chosen is not taken away by choosing it.
+  [
+    [
+      'select "Bari" from the "Ports" Dropdown',
+      'ensure the "Ports" Dropdown is "Cork, Bari"',
+      'select "Oslo" from the "Ports" Dropdown, then select "Cork" from it',
       'ensure the "Ports" Dropdown is "Cork, Bari, Oslo"',
     ],
     'Ports Cork,Bari,Oslo',

@@ -181,6 +181,11 @@ const GROUP: Case[] = [
   ],
   [['ensure (the 2nd Row or the 3rd Row) containing "Cy" is visible'], ''],
   [['ensure (the 2nd Row and the 3rd Row) containing "Ada" are visible'], /holds for 0/],
+  // None of several is as said: none of them is there.
+  [['ensure (the 2nd Row or the 3rd Row) containing "Zed" is not visible'], ''],
+  [['ensure (the 2nd Row and the 3rd Row) containing "Zed" are not visible'], ''],
+  [['ensure (the 2nd Row or the 3rd Row) containing "Cy" is not visible'], /holds for 0 of 1/],
+  [['ensure (the 2nd Row and the 3rd Row) containing "Zed" do not contain "Open"'], /holds for 0 of 0/],
 ];
 
 const OF: Case[] = [

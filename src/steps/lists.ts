@@ -5,8 +5,52 @@ import { getCategory } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { isCheck, listOf, said, type StepAction, type Target, targetLabel, word } from './grammar.ts';
 
+/** What `it` is where a phrase runs: on a page an element held for input, in an app a query. */
+export interface ItPlace<I = unknown> {
+  /** What `it` is now. */
+  it(): I | undefined;
+  /** One of several from here on: it is held by what tells it alone, with no frame of its own. */
+  among(it: I): void;
+  /** `it` is all of these, in turn. */
+  itIs(all: I[]): void;
+}
+
+/** Follows a phrase done on several, one after the other: after it, `it` is all it was done on. */
+export function together<I>(p: ItPlace<I>): { turn(): void; end(): void } {
+  const all: I[] = [];
+  let was = p.it();
+  return {
+    /** One of them is done. One that found nothing left `it` as it was. */
+    turn() {
+      const now = p.it();
+      if (now === undefined || now === was) return;
+      if (all.length) p.among(all.at(-1)!);
+      all.push((was = now));
+    },
+    end() {
+      if (all.length > 1) p.itIs(all);
+    },
+  };
+}
+
+/** Do something on each of several, in turn: `it` is all of them after it. It gives back what the last one gave. */
+export async function onEach<T>(
+  items: readonly T[],
+  p: ItPlace,
+  one: (x: T) => Promise<unknown>,
+): Promise<unknown> {
+  const them = together(p);
+  let last: unknown;
+  for (const x of items) {
+    last = await one(x);
+    them.turn();
+  }
+  them.end();
+  return last;
+}
+
 /** What a list needs of where the phrase runs. */
-export interface ListPlace {
+export interface ListPlace extends ItPlace {
   /** How long the phrase waits and looks (ms). */
   readonly timeout: number;
   /** Run the phrase, on one of the things. */
@@ -15,7 +59,8 @@ export interface ListPlace {
   holds(claim: StepAction): Promise<boolean>;
   /**
    * The first of the things that is as awaited now, by its place in the list: one that shows to a person,
-   * kept as `it`, or one that is to be gone and shows nowhere. With `every`, the last, once all of them are.
+   * kept as `it`, or one that is to be gone and shows nowhere. With `every`, the last, once all of them are:
+   * `it` is each that shows.
    */
   first(ts: Awaited[], every?: boolean): Promise<number | undefined>;
   /** Whether a failure of this phrase is soft here, and if so record it. */
@@ -105,11 +150,7 @@ export async function overList(a: StepAction, p: ListPlace): Promise<unknown> {
   const { quantifier, items } = listOf(a.target)!;
   const of = (t: Target): StepAction => ({ ...a, target: t });
   const claim = (t: Target): StepAction => ({ ...of(t), word: word('ensure'), ifItFails: undefined });
-  if (quantifier === 'all') {
-    let r: unknown;
-    for (const t of items) r = await p.one(of(t));
-    return r;
-  }
+  if (quantifier === 'all') return onEach(items, p, (t) => p.one(of(t)));
   // None of: a check holds when it holds for no item; an action cannot do "none".
   if (quantifier === 'none' && !isCheck(a))
     throw new PbError('E_INPUT', `"none of (...)" goes with a check, not with ${a.word}`, {

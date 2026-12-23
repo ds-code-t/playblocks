@@ -6,6 +6,7 @@ import { getCategory, rolesOfTypes, typeMembers, typesTelling } from '../element
 import { convert, isBlankValue, noMember, notComparable, readsMember } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
+  ATTR,
   byIdFrom,
   goesOn,
   labelTied,
@@ -14,6 +15,7 @@ import {
   memberWay,
   opensOf,
   query,
+  readings,
   type Snapshot,
   type SNode,
   stateOk,
@@ -86,12 +88,14 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
     if (is === undefined) throw cannotTell(word, n);
     return is;
   };
+  // Words in no colour are none that a person reads on it.
+  const read = !n.el.hasAttribute(ATTR.inkless) || readings(snap, n.el).some(Boolean);
   return {
     tag: n.tag,
     // What has no words on it reads as what it holds: a text field what is typed in it, a bar (a
     // Progressbar, a Slider) its number.
     get text() {
-      return (n.text || (field || BARS.has(n.role) ? (holdsNow(snap, n) ?? '') : '')).trim();
+      return ((read ? n.text : '') || (field || BARS.has(n.role) ? (holdsNow(snap, n) ?? '') : '')).trim();
     },
     get held() {
       return chosen ?? (field || n.list ? (holdsNow(snap, n) ?? '') : undefined);
@@ -194,10 +198,20 @@ export function shownList<H>(
   const inSight = options.filter((o) => o.level === 'visible');
   const over = inSight[inSight.length >> 1];
   const arrow = arrowOf(snap, n);
+  const chosen = (o: SNode) => o.states.includes('selected') || o.states.includes('checked');
+  const several =
+    options.filter(chosen).length > 1 ||
+    !!own?.[0]?.el.closest('[role="listbox"]')?.matches('[aria-multiselectable="true"]');
   return {
     ...(open !== undefined ? { open } : {}),
     own: !!own,
-    options: options.map((o) => ({ ref: o.ref, words: wordsOf([o])[0]!, hit: () => hit(o) })),
+    ...(several ? { several } : {}),
+    options: options.map((o) => ({
+      ref: o.ref,
+      words: wordsOf([o])[0]!,
+      chosen: chosen(o),
+      hit: () => hit(o),
+    })),
     ...goesOn(snap, n, options[0]),
     ...(over ? { over: () => hit(over) } : {}),
     ...(arrow ? { arrow: () => hit(arrow) } : {}),
@@ -237,8 +251,8 @@ export function lookOf(n: SNode, snap?: Snapshot): Look {
   const value = () => (snap ? holdsNow(snap, n) : n.value);
   const field = takesTyping(n);
   const states = [...n.states];
-  // A drop-down is typed in only where what it holds is what is typed.
-  const typed = field && !(n.role === 'combobox' && (n.list || states.includes('read-only')));
+  // A drop-down is typed in only where what it holds is what is typed, and a press on it is one on its text box.
+  const typed = field && !(n.role === 'combobox' && (n.list || n.press || states.includes('read-only')));
   if (typed && !states.includes('editable')) states.push('editable');
   if (tickedPartly(n.el)) states.push(PARTLY);
   const type = n.date ?? (n.tag === 'input' ? n.el.getAttribute('type') : null);

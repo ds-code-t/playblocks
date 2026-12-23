@@ -84,3 +84,15 @@ test('words far from a control do not call it, and a list drawn in place of one 
     <select id="own" data-pb-display="none"></select><div id="drawn" role="combobox" ${at(65, 0, 80)}></div>`);
   assert.equal(names(drawn).drawn, 'Country');
 });
+
+test('a label that names a box says it of the control in the box, and of no control beside it', () => {
+  const rail = (id: string, y: number, thumbs: string[]) =>
+    `<label for="${id}-rail" ${at(0, y, 60)}>${id}</label><div id="${id}-rail" ${at(80, y, 200)}>${thumbs
+      .map((t, i) => `<div role="slider" id="${t}" ${at(100 + i * 60, y, 12, 12)}></div>`)
+      .join('')}</div>`;
+  const s = page(`<main ${at(0, 0, 700, 400)}>
+    <div ${at(0, 0, 700)}>${rail('Volume', 0, ['loud'])}<div role="slider" id="other" ${at(400, 0, 12, 12)}></div></div>
+    <div ${at(0, 60, 700)}>${rail('Range', 60, ['low', 'high'])}</div></main>`);
+  const { loud, other, low, high } = names(s);
+  assert.deepEqual([loud, other, low, high], ['Volume', '', 'Range', 'Range']);
+});

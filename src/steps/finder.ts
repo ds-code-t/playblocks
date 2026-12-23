@@ -35,10 +35,11 @@ import type { StepAction, Target } from './grammar.ts';
 import type { Gave } from './itvalue.ts';
 import {
   frameOn,
+  eachHeld,
   heldBy,
-  heldGroup,
   HeldNode,
   heldQuery,
+  heldTogether,
   inputsTo,
   limits,
   noted,
@@ -47,6 +48,7 @@ import {
   trusted,
   wordsOn,
 } from './held.ts';
+import { type ItPlace, together } from './lists.ts';
 import {
   asNode,
   inHeld,
@@ -665,6 +667,21 @@ export interface Finder {
   root(): Promise<SNode | undefined>;
 }
 
+/** `it` where a finder finds: a query of what is held there. */
+export const itIn = (h: Pick<DriverHost, 'last'>, state: () => DriverState): ItPlace<Query> => ({
+  it: () => state().prev,
+  among(q) {
+    for (const held of eachHeld(q)) held.letGo(h.last);
+  },
+  itIs(all) {
+    const held = all.flatMap(eachHeld);
+    if (held.length < 2) return;
+    const q = heldTogether(held);
+    groups.add(q);
+    state().prev = q;
+  },
+});
+
 /** What the phrases that give a name acted on last, each by the name it gives. */
 const actedOn = new WeakMap<object, { snap: Snapshot; node: SNode }>();
 
@@ -796,14 +813,9 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     return held;
   };
   const them = (nodes: SNode[]) => {
-    const st = o.state();
-    if (nodes.length < 2) {
-      st.prev = nodes[0] && heldQuery(new HeldNode(h, h.last!, nodes[0]));
-      return;
-    }
-    const q = heldGroup(h, h.last!, nodes);
-    groups.add(q);
-    st.prev = q;
+    const held = nodes.map((n) => heldQuery(foundBy.get(n)?.held ?? new HeldNode(h, h.last!, n)));
+    o.state().prev = held[0];
+    if (held[1]) itIn(h, o.state).itIs(held);
   };
   const each = async (a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>) => {
     const q = desc(a, thing);
@@ -825,7 +837,10 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       const set = async () => {
         const snap = await look();
         const all = await matchAll(snap, q);
-        return { first: snap, all, nodes: picked(q, all) };
+        // A group is visited in the order the phrase before was on them.
+        const turns = group ? eachHeld(q).flatMap((x) => [...x.in(snap)]) : [];
+        const nodes = group ? all.toSorted((x, y) => turns.indexOf(x) - turns.indexOf(y)) : picked(q, all);
+        return { first: snap, all, nodes };
       };
       let { first, all, nodes } = await set();
       for (const end = Date.now() + timeout; !nodes.length && !any && Date.now() < end; ) {
@@ -844,11 +859,13 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       const ids = nodes.map((n) => identityOf(first, n.ref, { ...trusted(), live: live?.(n.ref) }));
       const places = new Map(all.map((n, i) => [n, i]));
       const given = inputsTo(h);
+      const done = together(itIn(h, o.state));
       for (const [i, id] of ids.entries()) {
         const place = places.get(nodes[i]!)!;
         // A set a phrase only reads is told from one frame: nothing was done, and nothing looked at, since it.
         if (!h.keepsFrames && a.word !== 'in' && h.last === first && inputsTo(h) === given) {
           await seen(nodes[i]!, place);
+          done.turn();
           continue;
         }
         const now = i ? await look() : first;
@@ -877,7 +894,11 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
           continue;
         }
         await seen(now.node(ref), place);
+        done.turn();
       }
+      // `it` after a phrase on several is all of them; a group is the group it was.
+      if (group) st.prev = q;
+      else done.end();
       return;
     }
     const n = await target(q);

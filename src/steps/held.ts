@@ -125,6 +125,11 @@ export class HeldNode implements Held {
     return this;
   }
 
+  /** One of several from here on: it holds on to no frame but the app's latest, which is kept anyway. */
+  letGo(latest: Snapshot | undefined): void {
+    if (this.#at && this.#at.snap !== latest) this.settle();
+  }
+
   /** Something was found in this place. */
   use(): void {
     this.#used = true;
@@ -221,18 +226,18 @@ export class HeldNode implements Held {
   }
 }
 
-/** Several elements held together: `them`, those a check found. */
+/** Several elements held together: `them`, those a phrase was on. One named twice is one of them. */
 class HeldGroup implements Held {
-  readonly #all: readonly HeldNode[];
+  readonly all: readonly HeldNode[];
 
   constructor(all: readonly HeldNode[]) {
-    this.#all = all;
+    this.all = all;
   }
   called(): Pick<Description, 'category' | 'text'> {
-    return this.#all[0]?.called() ?? {};
+    return this.all[0]?.called() ?? {};
   }
   in(frame: object): readonly SNode[] {
-    return this.#all.flatMap((x) => [...x.in(frame)]);
+    return [...new Set(this.all.flatMap((x) => [...x.in(frame)]))];
   }
 }
 
@@ -268,18 +273,23 @@ const heldNode = (held: HeldNode | HeldGroup, every: boolean): Node => {
 /** An element held, as a query: itself in whatever frame it is asked of. */
 export const heldQuery = (held: HeldNode): Node => heldNode(held, false);
 
-/** Several elements found, as one query for them together. */
-export const heldGroup = (h: DriverHost, snap: Snapshot, nodes: SNode[]): Node =>
-  heldNode(new HeldGroup(nodes.map((n) => new HeldNode(h, snap, n))), true);
-
 /** Several elements held already, as one query for them together. */
 export const heldTogether = (all: readonly HeldNode[]): Node => heldNode(new HeldGroup(all), true);
 
+const heldOf = (q: Query | undefined): Held | undefined =>
+  typeof q === 'object' && q.op === 'operand' ? (q.thing as Description | undefined)?.held : undefined;
+
 /** The element a query holds, when it is of one held and nothing more. */
 export function heldBy(q: Query | undefined): HeldNode | undefined {
-  const held =
-    typeof q === 'object' && q.op === 'operand' ? (q.thing as Description | undefined)?.held : undefined;
+  const held = heldOf(q);
   return held instanceof HeldNode ? held : undefined;
+}
+
+/** Each element a query holds: one, a group's, or none where it holds words to look for. */
+export function eachHeld(q: Query | undefined): readonly HeldNode[] {
+  const held = heldOf(q);
+  if (held instanceof HeldGroup) return held.all;
+  return held instanceof HeldNode ? [held] : [];
 }
 
 /** The elements that say where a line looks: its places, those they were looked for in, and those they left out. */

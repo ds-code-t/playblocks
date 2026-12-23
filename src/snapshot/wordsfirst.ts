@@ -336,6 +336,8 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
   };
 
   // ---- 2. routes from a hit to an element of the type ----
+  const CONTROL_SEL =
+    'button, a[href], input:not([type="hidden"]), select, textarea, option, [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="combobox"], [role="listbox"], [role="textbox"], [role="tab"], [role="option"], [role="menuitem"], [role="slider"]';
   const linked = (hit: Element): [Element | undefined, string] => {
     const label = hit.closest('label');
     if (label) {
@@ -343,6 +345,9 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       if (f) {
         const c = byIdFrom(label, f);
         if (c && isType(c)) return [c, 'label for'];
+        // A box round the control: the one in it.
+        const inside = c && !matches(c, CONTROL_SEL) ? [...c.querySelectorAll('*')].filter(isType) : [];
+        if (inside.length === 1) return [inside[0], 'label for the box round it'];
       }
       const c = [...label.querySelectorAll('*')].find(isType);
       if (c) return [c, 'wrapping label'];
@@ -764,8 +769,6 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
   const has = (r: string) => q.routes.includes(r);
   /** The ways a label with its colon calls something: never what the words themselves stand on. */
   const LABELS = ['linked', 'shared box', 'flat run', 'value beside'];
-  const CONTROL_SEL =
-    'button, a[href], input:not([type="hidden"]), select, textarea, option, [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="combobox"], [role="listbox"], [role="textbox"], [role="tab"], [role="option"], [role="menuitem"], [role="slider"]';
   const namesAnotherControl = (h: Element): boolean => {
     const own = h.closest(CONTROL_SEL);
     if (own && !isType(own)) return true;
@@ -773,7 +776,9 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     if (!label) return false;
     const f = label.getAttribute('for');
     const c = f ? byIdFrom(label, f) : label.querySelector(CONTROL_SEL);
-    return !!c && !isType(c);
+    // A box round controls (a slider's rail) stands for what is in it.
+    const named = f && c && !matches(c, CONTROL_SEL) ? [...c.querySelectorAll(CONTROL_SEL)] : c ? [c] : [];
+    return !!named.length && !named.some(isType);
   };
   if (q.words !== undefined && !q.columnOnly) {
     const hits = hitsFor();

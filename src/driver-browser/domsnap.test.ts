@@ -131,7 +131,10 @@ test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, cover
     'cover',
     'hidden',
     sheet,
+    '0px',
   ];
+  /** The line round the letters: none. */
+  const NO_LINE = 22;
   const st = (display: number, colour = 12) => [
     display,
     8,
@@ -141,7 +144,10 @@ test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, cover
     8,
     10,
     11,
+    NO_LINE,
+    10,
     colour,
+    10,
     10,
     10,
     14,

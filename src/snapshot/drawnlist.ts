@@ -148,9 +148,52 @@ function saidIn(tree: Tree, n: SNode): DrawnList | undefined {
   };
 }
 
+/** The labels of a control: what it stands in one of, those that name it, and those it names. */
+const labelsOf = (n: SNode, known: Known): Element[] =>
+  [
+    n.el.closest('label'),
+    ...known.labelsOf(n.el),
+    ...(n.el.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => known.byId(n.el, id)),
+  ].filter((l): l is Element => !!l);
+
+/** An element round a control that may still be that control: it holds no label of it and nothing else a person fills in. */
+function controlRound(tree: Tree, n: SNode, labels: Element[], e: Element | null): Shown | undefined {
+  const at = e ? tree.byEl.get(e) : undefined;
+  if (!e || !at || at.role === 'form' || labels.some((l) => e.contains(l))) return undefined;
+  // The options of a hidden list of the browser's own beside it are none of its parts.
+  const all = e.querySelectorAll(':not(option)');
+  if (all.length > MANY) return undefined;
+  for (const x of all) {
+    const o = tree.byEl.get(x);
+    if (o && o !== n && o.level !== 'hidden' && CONTROLS.has(o.role)) return undefined;
+  }
+  return shown(at) ? at : undefined;
+}
+
+/** Whether something is as big as a control of one line. */
+const isLine = ({ box }: Shown): boolean => box.w >= LEAST.w && box.h >= LEAST.h && box.h <= ONE_LINE;
+
+/**
+ * What a person sees of a drop-down with no text box while nothing is chosen, where its place for that is
+ * faded out (PrimeVue): the box round it, with the arrow in it.
+ */
+function emptyRound(tree: Tree, n: SNode, known: Known): DrawnList | undefined {
+  if (n.why !== 'transparent' || n.tag === 'select') return undefined;
+  const labels = labelsOf(n, known);
+  let e = n.el.parentElement;
+  for (let up = 0; up < UP && e; up++, e = e.parentElement) {
+    const at = controlRound(tree, n, labels, e);
+    if (!at || partsIn(tree, e).length) return undefined;
+    const beside = [...e.children].some((c) => !c.contains(n.el) && shown(tree.byEl.get(c)));
+    if (beside && isLine(at))
+      return { chosen: '', drawn: at, box: at.box, ...pressed(tree, n, at, []), ...opened(n, at) };
+  }
+  return undefined;
+}
+
 /** What the page draws for a combobox that shows nothing itself; undefined for any other element. */
 export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undefined {
-  if (n.role === 'combobox' && n.tag !== 'input') return saidIn(tree, n);
+  if (n.role === 'combobox' && n.tag !== 'input') return saidIn(tree, n) ?? emptyRound(tree, n, known);
   const away = n.level === 'hidden';
   if (n.role !== 'combobox' || n.tag !== 'input' || n.el.hasAttribute('list')) return undefined;
   if ((n.value && !away) || n.el.closest('[aria-hidden="true"]')) return undefined;
@@ -161,24 +204,8 @@ export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undef
   // One a person sees and types in: words drawn over it are a hint, a unit or a count, unless they are
   // called chosen or have a cross each.
   const typed = !away && !!n.box && n.box.w >= LEAST.w && !n.el.hasAttribute('readonly');
-  const labels = [
-    n.el.closest('label'),
-    ...known.labelsOf(n.el),
-    ...(n.el.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => known.byId(n.el, id)),
-  ].filter((l): l is Element => !!l);
-  /** An element that may still be the control: it holds no label of it and nothing else a person fills in. */
-  const control = (e: Element | null): Shown | undefined => {
-    const at = e ? tree.byEl.get(e) : undefined;
-    if (!e || !at || at.role === 'form' || labels.some((l) => e.contains(l))) return undefined;
-    // The options of a hidden list of the browser's own beside it are none of its parts.
-    const all = e.querySelectorAll(':not(option)');
-    if (all.length > MANY) return undefined;
-    for (const x of all) {
-      const o = tree.byEl.get(x);
-      if (o && o !== n && o.level !== 'hidden' && CONTROLS.has(o.role)) return undefined;
-    }
-    return shown(at) ? at : undefined;
-  };
+  const labels = labelsOf(n, known);
+  const control = (e: Element | null) => controlRound(tree, n, labels, e);
   const inPlace = n.why !== CLIPPED && n.box && n.box.w >= 1 && n.box.h >= LEAST.h;
   const field = inPlace ? n.box : undefined;
   /** Whether what is drawn is what the text box holds, out of sight: all that is chosen, one thing or several. */
@@ -198,7 +225,7 @@ export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undef
     }
     const parts = partsIn(tree, e);
     if (!parts.length) {
-      if (at.box.w >= LEAST.w && at.box.h >= LEAST.h && at.box.h <= ONE_LINE) bare ??= at;
+      if (isLine(at)) bare ??= at;
       continue;
     }
     const prompts = parts.filter((p) => asks(p, e!));

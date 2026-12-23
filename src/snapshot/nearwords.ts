@@ -5,10 +5,10 @@
 // else those over it.
 import { getCategory } from '../element-types/index.ts';
 import { isOf } from '../lexicon/index.ts';
-import { besides, calledBy, ligature, TICKED } from './besides.ts';
+import { besides, calledBy, ligature } from './besides.ts';
 import { NAME_LENGTH } from './clickable.ts';
 import type { Box, SNode, SnapshotFile } from './model.ts';
-import { INTERACTIVE, type Known, norm } from './roles.ts';
+import { INTERACTIVE, type Known, norm, TICKED } from './roles.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
 
 /** How far from a control the words that call it may be (CSS pixels). */

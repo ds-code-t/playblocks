@@ -20,7 +20,10 @@ import {
   DROPPED_ATTRIBUTE,
   isSecretField,
   secretFields,
+  inInk,
+  strengthOf,
   styledLetters,
+  type WordsStyle,
   WHOLE_ATTRIBUTE,
 } from '../driver/index.ts';
 import { keptShort } from '../registry/index.ts';
@@ -48,9 +51,13 @@ export const STYLES = [
   'overflow-x',
   'overflow-y',
   'contain',
-  'color',
+  // The colour words are filled with: `color`, where the style gives no other.
+  '-webkit-text-fill-color',
+  '-webkit-text-stroke-width',
+  'text-shadow',
   'background-color',
   'background-image',
+  'background-clip',
   'mix-blend-mode',
   'font-size',
   'clip',
@@ -240,6 +247,8 @@ const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'LINK', 'META',
 const CLICKED = /^(a|area|button|input|label|option|select|summary|textarea|html|body)$/;
 const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/;
 const CONTROL = /^(button|a|input|select|textarea|summary)$/;
+/** The elements of a drawing that hold words. */
+const SVG_WORDS = /^(text|tspan|textPath)$/;
 const CONTROL_ROLE = /^(button|link|tab|menuitem|checkbox|radio|switch|option|combobox)$/;
 const INTERESTING = /^(a|button|input|select|textarea|img|summary|label|option|iframe|frame)$/;
 
@@ -415,6 +424,8 @@ interface Nd {
   clipTo?: Box;
   /** Its opacity, multiplied down from the elements round it, once it was asked for. */
   fade?: number;
+  /** A text's or a piece's: whether its words are drawn in anything a person sees, once it was asked for. */
+  inked?: boolean;
 }
 
 /** What words stand on: a colour, a picture's own (`image`) where it is known; neither: a picture that tells none. */
@@ -1062,6 +1073,50 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   };
   const attr = (n: Nd, a: string) => n.attrs.find(([k]) => k.toLowerCase() === a)?.[1] ?? null;
   const styleOf = (n: Nd | undefined) => (n?.type === 1 ? n.style : ofEl(n?.parent)?.style);
+  /**
+   * Whether the words of a text, or of a piece a style draws, are drawn in anything a person sees: a colour, a
+   * line round the letters, their shadow, or the ground behind them cut to their shape (a heading in a gradient).
+   */
+  const inked = (n: Nd): boolean => (n.inked ??= drawsWords(n));
+  const drawsWords = (n: Nd): boolean =>
+    // A drawing's words take their colour as its shapes do.
+    SVG_WORDS.test(ofEl(n)?.name ?? '') || inInk(stylesRound(n), THRESHOLDS.opacity, strengthOf);
+  /** What words are drawn with, by the style nearest to them, then by those round it. */
+  function* stylesRound(n: Nd): Generator<WordsStyle> {
+    for (let e: Nd | undefined = n.pseudo ? n : ofEl(n); e; e = ofEl(e.parent))
+      if (e.style)
+        yield {
+          fill: e.style['-webkit-text-fill-color'],
+          line: e.style['-webkit-text-stroke-width'],
+          shadow: e.style['text-shadow'],
+          clip: e.style['background-clip'],
+          ground: e.style['background-color'],
+          picture: e.style['background-image'],
+        };
+  }
+  /** Whether a style gives a box a colour or a picture that shows. */
+  const hasGround = (st: Nd['style']): boolean =>
+    !!st &&
+    Math.max(strengthOf(st['background-color']), pictureTint(st['background-image'])) >= THRESHOLDS.opacity;
+  /** Whether a person reads a text of an element that is there itself: it is in ink, and not faded out. */
+  const readIn = (n: Nd, text: Nd): boolean =>
+    inked(text) && (fadeOf(text) >= THRESHOLDS.opacity || fadeOf(n) < THRESHOLDS.opacity);
+  /** What of an element shows with none of its own words: its ground, its line, or what its style draws in it. */
+  const showsBeside = (el: Nd): boolean => {
+    const st = el.style!;
+    const ground = rgb(st['background-color']);
+    const same = ground && `${ground.r},${ground.g},${ground.b}` === effectiveBg(el.parent).bg;
+    const lined = (s: Nd['style']) =>
+      (s?.['border-left-width'] ?? '0px') !== '0px' && strengthOf(s!['border-left-color']) > 0;
+    if (lined(st) || hasGround(same ? { ...st, 'background-color': 'rgba(0, 0, 0, 0)' } : st)) return true;
+    return el.kids.some(
+      (k) =>
+        k.pseudo &&
+        !!k.box?.w &&
+        !!k.box.h &&
+        (hasGround(k.style) || lined(k.style) || !!pseudoDrawn(k).trim()),
+    );
+  };
   /** A text in the letters a style draws: the nearest style's round it, since letters are inherited. */
   const styled = (n: Nd, text: string): string => {
     let e = ofEl(n);
@@ -1250,7 +1305,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
    */
   const pseudoDrawn = (p: Nd): string => {
     const st = p.style;
-    if (!p.box || gone(p) || (st && (st.visibility !== 'visible' || Number(st.opacity) === 0))) return '';
+    if (!p.box || gone(p) || !inked(p)) return '';
+    if (st && (st.visibility !== 'visible' || Number(st.opacity) === 0)) return '';
     if (st && Number.parseFloat(st['font-size']) === 0) return '';
     const parts: string[] = [];
     const walk = (m: Nd) => {
@@ -1277,8 +1333,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const drawn = n.kids.find((k) => k.box && /before|after/.test(k.pseudoKind ?? ''));
     return drawn && saysWords(pseudoDrawn(drawn)) ? drawn.box : n.box;
   };
-  /** Text drawn inside an element's box, in visible ink. */
-  const inkText = (n: Nd): string => {
+  /** Text drawn inside an element's box, in visible ink, as it is read on another (`of`: what a label calls). */
+  const inkText = (n: Nd, of = n): string => {
     const box = n.box;
     // Not laid out yet (inside a closed details, content-visibility): the words it will show.
     if (!box) return textOf(n).replace(/\s+/g, ' ').trim();
@@ -1297,7 +1353,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         if (!m.value.trim() || !m.box || (gone(m) && !gone(n))) return;
         const st = styleOf(m);
         if (st && (st.visibility !== 'visible' || Number(st.opacity) === 0)) return;
-        if (st && Number.parseFloat(st['font-size']) === 0) return;
+        if ((st && Number.parseFloat(st['font-size']) === 0) || !readIn(of, m)) return;
         const q = m.box;
         if (
           q.x + q.w > box.x + 1 &&
@@ -1323,12 +1379,13 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   };
   const shownWords = (n: Nd): string => {
     const parts = [inkText(n)];
-    for (const l of labelsOf(n)) parts.push(inkText(l));
+    for (const l of labelsOf(n)) parts.push(inkText(l, n));
     for (const id of (attr(n, 'aria-labelledby') ?? '').split(/\s+/).filter(Boolean)) {
       const t = byId[n.doc].get(idKey(n, id));
-      if (t) parts.push(inkText(t));
+      if (t) parts.push(inkText(t, n));
     }
-    parts.push(attributeWords(n));
+    // A button's words are in its own colour; a field's prompt has one of its own.
+    if (!/^(button|submit|reset)$/i.test(attr(n, 'type') ?? '') || inked(n)) parts.push(attributeWords(n));
     return parts.filter(Boolean).join(' | ').replace(/\s+/g, ' ').trim();
   };
   const fieldLike = (n: Nd) => ({
@@ -1450,19 +1507,28 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     while (top && !above.has(top)) top = top.parent;
     return boxed(a, top) || boxed(b, top);
   };
-  const drawnText = (n: Nd): string => {
-    const runs = runsIn(n);
-    if (!runs.length) return '';
+  /** Undefined where nothing is drawn, or where the words right on it are all that is not to be seen: they are its own. */
+  const drawnText = (n: Nd): string | undefined => {
+    const all = runsIn(n);
+    if (!all.length) return undefined;
+    let runs = all.every(({ node }) => readIn(n, node)) ? all : all.filter(({ node }) => readIn(n, node));
+    if (!runs.length) {
+      if (!all.some(({ node }) => node.parent === n)) return '';
+      runs = all;
+    }
     let out = runs[0].run.t;
     for (let i = 1; i < runs.length; i++) {
-      runs[i].join ??= joinOf(runs[i - 1], runs[i]);
-      out += runs[i].join + runs[i].run.t;
+      // Between two that follow each other in the page, it is the same in every element that holds both.
+      const join =
+        runs === all ? (runs[i].join ??= joinOf(all[i - 1], all[i])) : joinOf(runs[i - 1], runs[i]);
+      out += join + runs[i].run.t;
     }
-    return out
+    const text = out
       .split('\n')
       .map((line) => line.replace(/[ \t\u00a0]+/g, ' ').trim())
       .filter(Boolean)
       .join('\n');
+    return text || undefined;
   };
   const isControl = (n: Nd): boolean =>
     CONTROL.test(n.name.toLowerCase()) || CONTROL_ROLE.test(attr(n, 'role') ?? '');
@@ -1893,7 +1959,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     let by: Nd | undefined;
     for (const t of over) {
       const hides = t.words.some((r) => within(r, x, y))
-        ? Math.max(t.tint, (rgb(t.drawn.style?.color)?.a ?? 1) * fadeOf(t.drawn))
+        ? Math.max(t.tint, strengthOf(t.drawn.style?.['-webkit-text-fill-color'] ?? '') * fadeOf(t.drawn))
         : t.tint;
       through *= 1 - hides;
       if (hides > most) [most, by] = [hides, t.el];
@@ -1939,7 +2005,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     /** Looks where an element's own words stand, at five places of them at most, until one is told enough by. */
     const atWords = (el: Nd, look: (x: number, y: number, of: Nd) => boolean): void => {
       // Words in no colour (an icon button's, under the icon) are seen nowhere.
-      const runs = runsIn(el).filter(({ node }) => (rgb(styleOf(node)?.color)?.a ?? 1) >= THRESHOLDS.opacity);
+      const runs = runsIn(el).filter(({ node }) => inked(node));
       if (!runs.length) return;
       let long = 0;
       for (const { run } of runs) long += run.w;
@@ -2054,7 +2120,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       }
       if (write) {
         const drawn = drawnText(el);
-        if (drawn) held.drawn.set(ref, drawn);
+        if (drawn !== undefined) held.drawn.set(ref, drawn);
         const parts: string[] = [`<${tag} data-pb-id="${ref}"`];
         if (el.shadow === 'closed') parts.push(' data-pb-closed="1"');
         // Ids resolve inside their own shadow root, as in the page.
@@ -2117,8 +2183,12 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             if (bc) parts.push(` data-pb-border="${bc.r},${bc.g},${bc.b}"`);
           }
           const ownText = el.kids.some((k) => k.type === 3 && k.value.trim());
-          if (ownText && st) {
-            const fg = rgb(st.color);
+          if (ownText && st && !inked(el))
+            parts.push(` data-pb-inkless="${showsBeside(el) ? 'words' : 'all'}"`);
+          else if (ownText && st) {
+            const fill = st['-webkit-text-fill-color'];
+            // Letters drawn by their line, their shadow or the ground in their shape have no colour of their own.
+            const fg = strengthOf(fill) >= THRESHOLDS.opacity ? rgb(fill) : undefined;
             if (fg) {
               let f = `${fg.r},${fg.g},${fg.b}`;
               let { bg, image }: Ground = effectiveBg(el);

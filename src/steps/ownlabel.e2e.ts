@@ -53,6 +53,11 @@ test('a labelled field is not typed into, checked or ticked by other words near 
 
 /** What each line finds, by id: none is nothing. A page of its own for each layout. */
 const LAYOUTS: Record<string, [string, Record<string, string>]> = {
+  'a label that names the rail a thumb is in': [
+    `<style>i { display: inline-block; width: 12px; height: 12px; background: navy } div { display: inline-block; width: 90px; background: #eee }</style>
+    <label for="rail">Volume</label> <div id="rail"><i role="slider" id="loud"></i></div> <div><i role="slider" id="other"></i></div>`,
+    { 'the "Volume" Slider': 'loud' },
+  ],
   'a field with no label beside one that has its own': [
     '<label>Name <input id="name"></label> <span>Price</span> <input id="price">',
     { 'the "Name" Textbox': 'name', 'the "Price" Textbox': 'price' },
@@ -268,6 +273,14 @@ const LAYOUTS: Record<string, [string, Record<string, string>]> = {
     `<div>Dark mode <button aria-pressed="true" id="dark">On</button></div>
      <div><button aria-pressed="false" id="bold">Bold</button></div><p>Price</p>`,
     { 'the "Dark mode" Toggle': 'dark', 'the "Bold" Toggle': 'bold', 'the "Price" Toggle': 'none' },
+  ],
+  'a switch with words on it that say how it stands': [
+    '<label for="snd">Sound</label> <button role="switch" aria-checked="false" id="snd"><span>Off</span></button>',
+    { 'the "Sound" Switch': 'snd' },
+  ],
+  'an icon in a box in a box, each called an icon': [
+    `<span class="btn-icon" id="box"><span class="icon icon-search" id="sign"><svg id="glass" data-icon="search" width="14" height="14"><circle cx="6" cy="6" r="5"/></svg></span></span>`,
+    { 'the "search" Icon': 'glass' },
   ],
   'a Field is the value beside its label, never a box of another': [
     '<form><label>Name <input id="name"></label></form><div><span>Price</span> <b id="price">3</b></div>',

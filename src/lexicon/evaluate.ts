@@ -1679,6 +1679,9 @@ export class Evaluator<N> {
     this.#because = undefined;
     const each = eachNamed(subject);
     const absent = (meansOne(subject) || (each && !isPlural(subject))) && this.ofAbsence(claim);
+    // Of a group (`(the 2nd Row or the 3rd Row) containing "Zed"`), where none is as said, none is there.
+    const noneSo =
+      !found.length && subject.kind === 'thing' && !!subject.among && !how && this.ofAbsence(claim);
     // `a` in a check is any one that is as the check says.
     const members =
       absent || (meansOne(subject) && subject.article === 'a') ? found : this.meant(subject, found);
@@ -1724,8 +1727,8 @@ export class Evaluator<N> {
         : how
           ? howManyHolds(how, passed, n, this.countNumber(how.n))
           : absent || each || isPlural(subject)
-            ? (absent || n > 0) && passed === n
-            : passed > 0;
+            ? (absent || noneSo || n > 0) && passed === n
+            : noneSo || passed > 0;
     let pass: boolean;
     if (!own?.check && how?.row.word === 'every' && !n) {
       // every on nothing: the one setting (fail by default), for checks, actions and loops alike.

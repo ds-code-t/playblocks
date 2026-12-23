@@ -13,7 +13,7 @@ const PAGE = `<!doctype html><style>[role=group] { display: inline-flex; border:
 <h1>Trip</h1><div id="fields"></div><p id="said"></p><script>
 const PARTS = { month: [1, 12, 'MM'], day: [1, 31, 'DD'], year: [0, 9999, 'YYYY'], yy: [0, 99, 'YY'], hour: [1, 12, 'hh'], minute: [0, 59, 'mm'], half: [0, 1, 'aa'] };
 const told = {}, taken = [];
-function field(label, kinds, { off, keeps, late, takes, slips } = {}) {
+function field(label, kinds, { off, keeps, late, takes, slips, anew } = {}, at) {
   const group = document.createElement('div');
   group.setAttribute('role', 'group');
   group.setAttribute('aria-labelledby', 'l-' + label);
@@ -52,6 +52,8 @@ function field(label, kinds, { off, keeps, late, takes, slips } = {}) {
     part.write = (n) => {
       if (part.getAttribute('aria-valuenow') === n) return;
       typed = '';
+      // Written back between two digits, the first try is lost already: one more slip would lose the second.
+      slips = false;
       say(n ?? undefined);
     };
     part.onfocus = () => { typed = ''; };
@@ -65,6 +67,12 @@ function field(label, kinds, { off, keeps, late, takes, slips } = {}) {
       if (e.key === 'Backspace') say(now === null || now.length < 2 ? undefined : +now.slice(0, -1));
       if (!/^\\d$/.test(e.key) || kind === 'half') return;
       typed = +(typed + e.key) > max ? e.key : typed + e.key;
+      // One drawn anew at a moment of its filling: the field is another before its number is written.
+      if (anew && kind === anew.kind && typed.length === anew.at) {
+        const held = drawn.map((p, k) => (k === i ? typed : p.getAttribute('aria-valuenow')));
+        if (held.every(Boolean)) taken.push(held.join(' '));
+        return field(label, kinds, { anew }, row);
+      }
       if (+typed >= min) say(keeps === kind ? 1 : +typed);
       else if (late) say();
       if (late) store();
@@ -82,7 +90,8 @@ function field(label, kinds, { off, keeps, late, takes, slips } = {}) {
   const name = Object.assign(document.createElement('span'), { id: 'l-' + label, textContent: label });
   const row = document.createElement('div');
   row.append(name, ' ', group);
-  fields.append(row);
+  if (at) at.replaceWith(row);
+  else fields.append(row);
 }
 field('Start', ['month', 'day', 'year']);
 field('Geburt', ['day', 'month', 'year']);
@@ -92,6 +101,8 @@ field('Meeting', ['month', 'day', 'year', 'hour', 'minute', 'half']);
 for (const late of [1, 3, 8, 45, 190]) field('Back ' + late, ['month', 'day', 'year'], { late });
 field('Slips', ['month', 'day', 'year'], { late: 5, slips: true });
 for (const takes of [0, 60]) field('List ' + takes, ['month', 'day', 'year'], { takes });
+field('Anew', ['month', 'day', 'year'], { anew: { kind: 'year', at: 4 } });
+field('Early', ['month', 'day', 'year'], { anew: { kind: 'day', at: 2 } });
 field('Locked', ['month', 'day', 'year'], { off: true });
 field('Fixed', ['month', 'day', 'year'], { keeps: 'day' });
 field('Stay', ['month', 'day', 'year', 'month', 'day', 'year']);
@@ -150,6 +161,17 @@ for (const how of ['page', 'session'] as const)
       const emptied = 'the page emptied the field once it held "2027-03-14"';
       if (how === 'session') assert.deepEqual(noted.splice(0), [emptied], `emptied after ${takes} ms`);
     }
+    // Drawn anew for the next date as its last key is typed: it has the date, and it is typed once.
+    await run('enter "2030-10-10" into the "Anew" Date Box');
+    assert.deepEqual(await page.evaluate('taken.splice(0)'), ['10 10 2030']);
+    await run('ensure the "Anew" Date Box is empty');
+    if (how === 'session')
+      assert.match(noted.splice(0).join(), /the page took the field away as "2030-10-10" was typed into it/);
+    // Drawn anew before that, nobody can type the rest of it, and the failure says why.
+    await assert.rejects(
+      run('enter "2030-10-12" into the "Early" Date Box'),
+      /the page took the field away before its year was typed/,
+    );
     await run('ensure the "Start" Date Box is "2028-10-20"');
     await run('ensure the "Alarm" Textbox is "21:30"');
     await run('ensure the "Start" Date Box date is after "2028-10-19"');

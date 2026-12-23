@@ -127,6 +127,9 @@ export const isHeld = (l: Locator): boolean => !!heldOf(l);
 /** The frame each held element was found in, and its ref there. */
 const found = new WeakMap<Locator, { frame: () => Snapshot; ref: string }>();
 
+/** One of several from here on: the frame it was found in is let go, and its pin tells it. */
+export const letGo = (l: Locator): void => void found.delete(l);
+
 /** What a held element held when it was found, as the type given: all there is to say of it once it is gone. */
 export function whenFound(l: Locator, type?: string): ElementHeld | undefined {
   const at = found.get(l);

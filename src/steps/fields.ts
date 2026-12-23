@@ -4,7 +4,7 @@
 // its keys, and a text field is emptied and typed into (filled straight in full access).
 import { PbError } from '../registry/index.ts';
 import { plainOf } from '../lexicon/index.ts';
-import { chooseIn } from './choose.ts';
+import { setIn } from './choose.ts';
 import { asHeld } from './datefields.ts';
 import { defineDoer, type DoKit } from './doers.ts';
 import { nameFilled } from './slots.ts';
@@ -30,7 +30,7 @@ defineDoer('set', async (a, k) => {
     const look = await k.surface.look(hit);
     // A list a person chooses from (one that takes no typing).
     if (look.role === 'listbox' || (look.role === 'combobox' && !look.states.includes('editable')))
-      return chooseIn(hit, [want], k);
+      return setIn(hit, want, k);
     if (CHECKABLE.has(look.role)) {
       const on = !OFF.test(want.trim());
       const press = () => k.surface.input(hit, { pointer: 'press' });

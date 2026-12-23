@@ -5,7 +5,7 @@
 // each page it keeps (`src/records/screen.ts`). And the words a person reads in one element, each way a
 // step may write them, which a Text is called by.
 import { drawn } from '../element-types/index.ts';
-import type { SNode } from './model.ts';
+import { ATTR, type SNode } from './model.ts';
 import { INTERACTIVE, norm, SPACED } from './roles.ts';
 import type { Snapshot } from './snapshot.ts';
 import { styleWords } from './stylewords.ts';
@@ -55,6 +55,7 @@ export function pageWords(snap: Snapshot): PageWords {
     const n = snap.byEl.get(el);
     if (!n) return;
     const shows = drawn(n);
+    const inked = shows && !el.hasAttribute(ATTR.inkless);
     const spaced = SPACED.test(n.tag);
     if (spaced) apart();
     const field = shows ? fieldWords(n) : undefined;
@@ -69,7 +70,7 @@ export function pageWords(snap: Snapshot): PageWords {
           const before = c.previousSibling?.nodeType === 1 ? (c.previousSibling as Element) : undefined;
           if (before && readApart(snap.byEl.get(before), snap.byEl.get(c as Element))) apart();
           walk(c as Element);
-        } else if (c.nodeType === 3 && shows && n.tag !== 'select') add(n, (c as Text).data);
+        } else if (c.nodeType === 3 && inked && n.tag !== 'select') add(n, (c as Text).data);
       }
     if (style) add(n, style.after);
     if (spaced) apart();
@@ -103,9 +104,10 @@ export function readings(snap: Snapshot, el: Element): string[] {
     const own = snap.byEl.get(e);
     const hidden = own ? own.level === 'hidden' : around;
     const style = hidden ? undefined : styleWords(e);
+    const inked = !hidden && !e.hasAttribute(ATTR.inkless);
     add(style?.before ?? '', true);
     for (let c = e.firstChild; c; c = c.nextSibling) {
-      if (c.nodeType === 3 && !hidden) add((c as Text).data, false);
+      if (c.nodeType === 3 && inked) add((c as Text).data, false);
       if (c.nodeType !== 1) continue;
       const before = c.previousSibling?.nodeType === 1 ? (c.previousSibling as Element) : undefined;
       const spaced = SPACED.test((c as Element).localName);

@@ -139,6 +139,21 @@ test('a run in the background begins where the steps are, and moves nobody', asy
   assert.equal(at(ti), 'Own');
 });
 
+test('a run in the background that ends before the steps around it leaves them where they went', async () => {
+  const { ti, own, alice, orders, line } = begin();
+  const elsewhere = () => ownStrand(ti, () => line(alice).then(() => wait(20)), { background: true });
+  const run = elsewhere();
+  await wait(5);
+  assert.equal(browserOf(focusLeft(ti)), own, 'where the test is stopped is where its own steps are');
+  // Nothing runs beside them: where they go is sure.
+  assert.equal(await line(orders), 'Own > Orders');
+  assert.equal(at(ti), 'Own > Orders');
+  await run;
+  assert.equal(at(ti), 'Own > Orders');
+  await elsewhere();
+  assert.equal(at(ti), 'Own > Orders');
+});
+
 test('a page given that closes leaves the steps nowhere, until their own words lead elsewhere', async () => {
   const { ti, own, alice, line } = begin();
   let open = true;

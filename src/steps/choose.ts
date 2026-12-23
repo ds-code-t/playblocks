@@ -17,7 +17,13 @@ const TURNS = 200;
 
 type Option = ShownList<unknown>['options'][number];
 
-/** Choose the options named, in turn. */
+const isIt = (words: string, want: string): boolean => textMatches(words, want, undefined, 'equals');
+/** What a drop-down says is chosen in it, as a person reads it. */
+const holds = async (hit: unknown, s: Surface): Promise<string> => (await s.seen(hit))?.held ?? '';
+/** Whether an option is one of several a drop-down says are chosen. */
+const among = (held: string, want: string): boolean => held.split(/,\s*/).some((one) => isIt(one, want));
+
+/** Choose the options named, in turn; one that is chosen already stays so. */
 export async function chooseIn(
   hit: unknown,
   values: string[],
@@ -25,7 +31,39 @@ export async function chooseIn(
 ): Promise<void> {
   const s = k.surface;
   if (!(await s.list(hit))) return s.input(hit, { choose: values });
-  for (const want of values) await chooseShown(hit, want, s, k.timeout);
+  for (const want of values) if (!isIt(await holds(hit, s), want)) await chooseShown(hit, want, s, k.timeout);
+}
+
+/**
+ * Bring a list to one option and no other: one that is chosen stays so, and what else a list of several has
+ * chosen is pressed away. Which list takes several shows once the option is chosen beside another.
+ */
+export async function setIn(
+  hit: unknown,
+  want: string,
+  k: Pick<DoKit, 'surface' | 'timeout'>,
+): Promise<void> {
+  const s = k.surface;
+  await chooseIn(hit, [want], k);
+  if (!(await s.list(hit))) return;
+  let end = Date.now() + AGAIN;
+  for (let several = false; ; await sleep(GAP)) {
+    const now = await holds(hit, s);
+    if (isIt(now, want)) return;
+    const all = (await s.list(hit))?.options.filter((o) => o.chosen) ?? [];
+    const others = all.some((o) => isIt(o.words, want)) ? all.filter((o) => !isIt(o.words, want)) : [];
+    if (!several && (others.length || among(now, want))) {
+      several = true;
+      end = Date.now() + k.timeout;
+    }
+    const other = others[0] && (await held(others[0].hit));
+    if (other) await s.input(other, { pointer: 'press' });
+    if (Date.now() < end) continue;
+    if (!several) return;
+    throw new PbError('E_STATE', `the list holds "${now}", where it was set to "${want}"`, {
+      possibleCause: 'this may be because what is chosen in it is taken away by its cross alone',
+    });
+  }
 }
 
 /** Numbers by what they count, words by the alphabet. */
@@ -37,13 +75,15 @@ function firstWay(want: string, shown: Option[]): 'down' | 'up' {
   return inOrder(a, b) * inOrder(want, a) > 0 ? 'up' : 'down';
 }
 
+/** Press an option of a list the page draws; of a list of several, one that is chosen is left so. */
 async function chooseShown(hit: unknown, want: string, s: Surface, timeout: number): Promise<void> {
   let list = await s.list(hit);
   // Where nothing says whose the options that show are, those that showed before it opened are not its own.
   const others = new Set(list && !list.own && !list.open ? list.options.map((o) => o.ref) : []);
   const its = () => (list?.options ?? []).filter((o) => list!.own || !others.has(o.ref));
   /** The option, held; undefined where it does not show, or was drawn again since the look. */
-  const named = async () => held(its().find((o) => textMatches(o.words, want, undefined, 'equals'))?.hit);
+  const one = () => its().find((o) => isIt(o.words, want));
+  const named = async () => held(one()?.hit);
   let option = list?.open === false ? undefined : await named();
   const open = async () => s.input((await list?.arrow?.()) ?? hit, { pointer: 'press' });
   if (!option && !list?.open) await open();
@@ -77,14 +117,17 @@ async function chooseShown(hit: unknown, want: string, s: Surface, timeout: numb
       again = undefined;
       await open();
     }
-    if (Date.now() >= end)
+    if (Date.now() >= end) {
+      // One that is chosen may be on the list no more (react-select).
+      if (among(await holds(hit, s), want)) return;
       throw noOption(
         want,
         its().map((o) => o.words),
       );
+    }
     await sleep(GAP);
   }
-  await s.input(option, { pointer: 'press' });
+  if (!list?.several || !one()?.chosen) await s.input(option, { pointer: 'press' });
 }
 
 /** An option held to act on; undefined where the page drew it again since it was read. */

@@ -20,11 +20,16 @@ export function styleWords(el: Element): { before: string; after: string } {
 /** Whether what a style draws says something: a letter or a number, not a sign alone (a dot, an arrow). */
 export const saysWords = (drawn: string): boolean => /[\p{L}\p{N}]/u.test(drawn);
 
+/** The texts right on an element that a person reads: none where they are in no colour. */
+export const textsOn = (el: Element): string[] =>
+  el.hasAttribute(ATTR.inkless)
+    ? []
+    : [...el.childNodes].filter((c) => c.nodeType === 3).map((c) => (c as Text).data);
+
 /** The words right on an element: its own, and what its style draws beside them that says something. */
 export function wordsOn(el: Element): string {
   const { before, after } = styleWords(el);
-  const own = [...el.childNodes].filter((c) => c.nodeType === 3).map((c) => (c as Text).data);
-  return [saysWords(before) ? before : '', ...own, saysWords(after) ? after : '']
+  return [saysWords(before) ? before : '', ...textsOn(el), saysWords(after) ? after : '']
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim();

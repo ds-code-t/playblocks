@@ -6,7 +6,7 @@ import { rowsApart, TABLE } from './columns.ts';
 import { drawnDate } from './drawndate.ts';
 import { drawnList, pressedThrough } from './drawnlist.ts';
 import { faceOf } from './faces.ts';
-import { onlyStyleWords } from './stylewords.ts';
+import { onlyStyleWords, textsOn } from './stylewords.ts';
 import { heldRead } from './held.ts';
 import { keepsItsWords, nearWords } from './nearwords.ts';
 import {
@@ -303,6 +303,13 @@ interface Scroller extends Range {
 /** The window on a regular monitor (CSS pixels): what a person could make it as large as. */
 const MONITOR = { w: 1920, h: 1080 };
 
+/**
+ * An element's words as a read gives them drawn; without it, those of the markup. Where all that stands in
+ * it is out of sight (`''`), only what its style draws there is left.
+ */
+const textNow = (el: Element, drawn: string | undefined, known: Known): string =>
+  drawn || (drawn === '' ? '' : contentText(el, known)) || onlyStyleWords(el);
+
 export class Snapshot {
   readonly file: SnapshotFile;
   readonly doc: Document;
@@ -542,10 +549,7 @@ export class Snapshot {
         role,
         name: nameOf(el, role, known),
         // A read held in memory gives the text as drawn (`heldValue` gives its values in full).
-        text: (
-          buttonWords(el) ??
-          (held?.drawn.get(ref) || contentText(el, known) || onlyStyleWords(el))
-        ).slice(0, held ? undefined : 200),
+        text: (buttonWords(el) ?? textNow(el, held?.drawn.get(ref), known)).slice(0, held ? undefined : 200),
         value: controlValue(el),
         ...(el.hasAttribute(ATTR.secret) ? { secret: true } : {}),
         states: statesOf(el, role, at, known),
@@ -852,7 +856,9 @@ export class Snapshot {
         else hide('no size');
         return;
       }
-      if (n.contrast !== undefined && n.contrast < this.#cut.ink && n.text && !el.children.length) {
+      const inkless =
+        (n.contrast !== undefined && n.contrast < this.#cut.ink) || el.getAttribute(ATTR.inkless) === 'all';
+      if (inkless && n.text && !el.children.length) {
         hide(el.hasAttribute(ATTR.bgImage) ? 'no ink (the same colour as the image behind it)' : 'no ink');
         return;
       }
@@ -1280,8 +1286,7 @@ export class Snapshot {
   // ---------- pre-map: labels ----------
 
   #ownText(n: SNode): string {
-    const parts: string[] = [];
-    for (let c = n.el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) parts.push((c as Text).data);
+    const parts = textsOn(n.el);
     return parts.length ? norm(parts.join(' ')) : '';
   }
 
@@ -1297,6 +1302,20 @@ export class Snapshot {
       } else if (!c.el.hasAttribute('aria-label') && !c.el.hasAttribute('aria-labelledby')) bare.push(c);
     }
     if (!bare.length) return;
+    const names = (c: SNode, at: SNode, words: string) => {
+      c.label = { ref: at.ref, text: words, near: true };
+      const hint = norm(
+        c.el.getAttribute(ATTR.words) || c.el.getAttribute('placeholder') || c.el.getAttribute('title'),
+      );
+      if (!c.name || c.name === hint) c.name = words;
+    };
+    // A label of a box round a control says it of what is in the box (a slider's thumb in its rail).
+    for (const at of this.nodes) {
+      if (at.tag !== 'label' || at.level === 'hidden') continue;
+      const box = this.#labelled(at, known);
+      const words = box && !CONTROLS.has(box.role) && textsOn(at.el).length ? contentText(at.el, known) : '';
+      if (words) for (const c of bare) if (c.el !== box!.el && box!.el.contains(c.el)) names(c, at, words);
+    }
     /** What stands in a control or in the label of one is that control's: its words call none beside it. */
     const kept = new Set<string>();
     const texts = this.nodes.filter((n) => {
@@ -1312,22 +1331,22 @@ export class Snapshot {
       // editor is not its label. Neither do the words a drop-down shows as chosen.
       return n.level !== 'hidden' && !n.src && !this.#chosen.has(n.el) && !!this.#ownText(n);
     });
-    for (const [c, { at, words }] of nearWords(this, bare, texts, known)) {
-      c.label = { ref: at.ref, text: words, near: true };
-      const hint = norm(
-        c.el.getAttribute(ATTR.words) || c.el.getAttribute('placeholder') || c.el.getAttribute('title'),
-      );
-      if (!c.name || c.name === hint) c.name = words;
-    }
+    const left = bare.filter((c) => !c.label);
+    for (const [c, { at, words }] of nearWords(this, left, texts, known)) names(c, at, words);
   }
 
-  /** Whether a label says whose it is, and that one is there for a person to see. */
-  #ownedLabel(label: SNode, known: Known): boolean {
+  /** What a label says whose it is: what its `for` names, else the first control in it. */
+  #labelled(label: SNode, known: Known): SNode | undefined {
     const id = label.el.getAttribute('for');
     const el = id
       ? known.byId(label.el, id)
       : [...label.el.querySelectorAll('*')].find((e) => INTERACTIVE.has(this.byEl.get(e)?.role ?? ''));
-    const n = el && this.byEl.get(el);
+    return el ? this.byEl.get(el) : undefined;
+  }
+
+  /** Whether a label says whose it is, and that one is there for a person to see. */
+  #ownedLabel(label: SNode, known: Known): boolean {
+    const n = this.#labelled(label, known);
     return !!n && n.level !== 'hidden';
   }
 

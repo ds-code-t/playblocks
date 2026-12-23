@@ -10,7 +10,7 @@ import { isOf } from '../lexicon/index.ts';
 import { columns, parentOf, ROW, tableOf } from './columns.ts';
 import { IdBook } from './ids.ts';
 import { ATTR } from './model.ts';
-import { CONTROLS, INTERACTIVE } from './roles.ts';
+import { CONTROLS, INTERACTIVE, TICKED } from './roles.ts';
 import type { WordsEnv } from './wordsfirst.ts';
 
 /** Words found on the page: the element that holds them, and which of its texts they are. */
@@ -35,8 +35,6 @@ interface Types {
 /** The fields words name, none where they name nothing, and how. */
 type Beside = [Element[], string];
 
-/** What a person ticks: its words stand behind it as often as in front, and may say its state alone. */
-export const TICKED = /^(checkbox|radio|switch)$/;
 /** A line of a table or a list. */
 const LINE = 'tr, li, [role=row], [role=listitem]';
 const TITLE = 'th, [role=columnheader]';

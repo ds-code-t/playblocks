@@ -25,9 +25,9 @@ import {
 import type { MemberDef } from '../lexicon/index.ts';
 import { betweenWords, nearBy, PbError, withArticle } from '../registry/index.ts';
 import { NAME_LENGTH, VALUE_LENGTH } from './clickable.ts';
-import { contentText } from './roles.ts';
+import { contentText, NAME_FROM_CONTENT } from './roles.ts';
 import { HOOD_NAME, hoodName } from './hoodname.ts';
-import type { Box, Level, RevealAction, SNode } from './model.ts';
+import { ATTR, type Box, type Level, type RevealAction, type SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 import { isListOf, opensOf } from './belongs.ts';
 import { nearestFirst, placedBy } from './places.ts';
@@ -392,6 +392,25 @@ export function wordsIn(snap: Snapshot, n: SNode): string[] {
 }
 
 /**
+ * Whether what calls an element is words in it that nobody reads (faded out, in no colour: a heading or a row
+ * while it loads). A name the page gives it, and a picture's, are no words in it; and of a whole name whose
+ * first words show, what is out of sight goes with them (`Cart (3 items)`, its count for a screen reader).
+ */
+function calledUnseen(snap: Snapshot, n: SNode, d: Description): boolean {
+  if (snap.file.kind !== 'browser' || !NAME_FROM_CONTENT.has(n.role)) return false;
+  const read = readings(snap, n.el);
+  if (read.some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)))) return false;
+  if (d.exact && read.some(Boolean)) return false;
+  const given = '[aria-label], [aria-labelledby], [alt], title';
+  if (n.el.matches(given) || n.el.querySelector(given)) return false;
+  return [n.el, ...n.el.querySelectorAll('*')].some(
+    (e) =>
+      (e.hasAttribute(ATTR.inkless) || snap.byEl.get(e)?.level === 'hidden') &&
+      [...e.childNodes].some((c) => c.nodeType === 3 && (c as Text).data.trim()),
+  );
+}
+
+/**
  * Human mode names only what a person sees: a control captured with
  * the words it shows (data-pb-shown) matches only those; a name the project wrote (an override) and
  * element types that allow hidden names keep the rest. A type found by its text alone (a Text) is
@@ -417,7 +436,7 @@ function shownOk(snap: Snapshot, n: SNode, d: Description, cat: Category | undef
     // Named by its text alone: only the words a person can read in it count, never words held by
     // a part of it no one can see (too small, transparent, clipped).
     if ([n.name, n.label?.text ?? ''].some((f) => textMatches(f, d.text!, d.adverb, nameWord(d))))
-      return true;
+      return !calledUnseen(snap, n, d);
     return (
       !textMatches(n.text, d.text, d.adverb, nameWord(d)) ||
       readings(snap, n.el).some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)))
@@ -639,6 +658,8 @@ export function matchDescription(
           ? got
           : [...new Set([...list, ...got])];
       list = all.sort((a, b) => a.order - b.order);
+      // Of an icon in a box in a box, each called so by its class, the innermost is the thing.
+      if (cat.innermost && d.text !== undefined) list = innermost(list, marked);
     } else if (rowBand) {
       // With no words of its own it is told by the row alone.
       const { holds } = bandOf(snapshotWordsEnv(snap), rowWords(rowBand));

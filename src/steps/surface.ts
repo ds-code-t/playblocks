@@ -33,7 +33,9 @@ export interface ShownList<H> {
   open?: boolean;
   /** The options are in it, or in what it opens; else they are all that show, whosever they are. */
   own: boolean;
-  options: { ref: string; words: string; hit(): Promise<H> }[];
+  options: { ref: string; words: string; chosen: boolean; hit(): Promise<H> }[];
+  /** It holds several at once, where it says so or shows more than one chosen: a press on a chosen one takes that away. */
+  several?: true;
   /** How far the wheel takes it to its next options (CSS pixels), up and down, where it goes on. */
   up?: number;
   down?: number;

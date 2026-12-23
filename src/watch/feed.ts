@@ -18,10 +18,17 @@
 // A desktop feeds the same interface from its accessibility service's change events.
 import { randomBytes } from 'node:crypto';
 import type { CDPSession, Frame, Page } from '@playwright/test';
-import { contentWords, DROPPED_ATTRIBUTE, isSecretField, secretFields } from '../driver/index.ts';
+import {
+  contentWords,
+  DROPPED_ATTRIBUTE,
+  inInk,
+  isSecretField,
+  secretFields,
+  strengthOf,
+} from '../driver/index.ts';
 import { keptSessions, own } from '../own/index.ts';
 import { betweenWords } from '../registry/index.ts';
-import { ATTR, ID_SCOPED, pickSources, SCOPE_ATTR } from '../snapshot/index.ts';
+import { ATTR, ID_SCOPED, pickSources, SCOPE_ATTR, THRESHOLDS } from '../snapshot/index.ts';
 import { countSent, followAsks } from './asks.ts';
 import { masked, masker, type Typing } from './masker.ts';
 import {
@@ -128,7 +135,7 @@ const sourceOf = (parts: FeedParts): string => {
     },
     parts,
   };
-  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, ${betweenWords.toString()}, (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}))`;
+  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, ${betweenWords.toString()}, (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}, (styles) => (${inInk.toString()})(styles, ${THRESHOLDS.opacity}, ${strengthOf.toString()})))`;
 };
 const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.${call}(${arg})`;
 /** Asked of the element that holds a frame, by the observer of the document it stands in. */

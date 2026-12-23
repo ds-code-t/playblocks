@@ -70,6 +70,8 @@ test('a line that says something nothing reads is refused, not run without it', 
     ['click (no Row) containing "A"', /"no" does not say which things/],
     ['ensure "a" is any of ("a" and "b") containing "c"', /describes a thing, and this is a value/],
     ['click it in the "Alice" Browser', /`it` is where it was found/],
+    ['click the "Pay" Button or in the 2nd Row', /"or" stands between two things said, and here is one/],
+    ['click the "Pay" Button or in the "Alice" Browser, click the "Buy" Button', /"or" stands between two/],
   ] as const)
     assert.throws(() => bindLine(line, stepEngine()), why, line);
   // What a whenever line runs is read when it runs, and what an opener or a wait reads itself is read.
@@ -79,6 +81,7 @@ test('a line that says something nothing reads is refused, not run without it', 
     'attach a new "a.txt" File containing "hi" to the File Upload',
     'in the last 5 seconds, ensure the Toast was displayed',
     'for every Row containing "A" as "r", click the Button in {{r}}',
+    'click the "Pay" Button in the 1st Row or in the 2nd Row',
   ])
     assert.doesNotThrow(() => bindLine(line, stepEngine()), line);
   assert.equal(bindLine('wait for a Request containing "/api"', stepEngine()).actions[0]!.value, '/api');

@@ -139,10 +139,10 @@ const ownSteps: Doer = async (a, k) => {
   });
   let last: unknown;
   for (const hit of hits) {
-    // `it` is the element on every line of the way, and after it.
+    // `it` is the element on every line of the way.
     last = await k.lines(lines, () => k.surface.them([hit]));
-    await k.surface.them([hit]);
   }
+  if (hits.length) await k.surface.them(hits);
   // What it did it to is what it gives, unless its definition says that it gives something else.
   const { gives } = verbRead(a.word) ?? {};
   return gives && gives.shape !== 'the element' ? last : undefined;

@@ -187,7 +187,7 @@ test('what a page writes into a field while its value is typed is not taken for 
     const gone = await on(`day.oninput = () => { if (day.value > '2000') ${js}; };`, '');
     await gone.type('2027-03-14');
     assert.equal(await gone.page.locator('#day').count(), 0, js);
-    assert.deepEqual(gone.heard, [], js);
+    assert.deepEqual(gone.heard, ['the page took the field away as "2027-03-14" was typed into it'], js);
   }
 });
 

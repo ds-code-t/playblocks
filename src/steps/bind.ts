@@ -387,13 +387,22 @@ const take = <R extends Reading>(r: R): R => {
 
 /**
  * Refuse a line that says something of a thing that nothing has read: a step would act on what the line
- * rules out. What a `whenever` line runs is read when it runs.
+ * rules out. So does an `or` with one thing said of it: the other was meant to be tried too. What a `whenever`
+ * line runs is read when it runs.
  */
 function everythingRead(r: Reading, line: string): void {
   const look = (x: unknown): void => {
     if (Array.isArray(x)) x.forEach(look);
     if (!isNode(x)) return;
-    const left = many(x.filters).find((f) => isNode(f) && !taken.has(f)) as N | undefined;
+    const said = many(x.filters);
+    if (x.join === 'or' && said.length === 1)
+      throw cannot(
+        isNode(said[0]) ? said[0] : x,
+        line,
+        '"or" stands between two things said, and here is one',
+        'this may be because another thing was meant to be tried: each is named (the "Pay" Button or the "Buy" Button in the 2nd Row)',
+      );
+    const left = said.find((f) => isNode(f) && !taken.has(f)) as N | undefined;
     if (left)
       throw cannot(
         left,

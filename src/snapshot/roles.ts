@@ -258,6 +258,9 @@ export function buttonWords(el: Element): string | undefined {
   return norm(el.getAttribute(ATTR.words) ?? el.getAttribute('value') ?? UNNAMED_BUTTON[type]);
 }
 
+/** What a person ticks: its words stand behind it as often as in front, and those on it may say its state alone. */
+export const TICKED = /^(checkbox|radio|switch)$/;
+
 export function nameOf(el: Element, role: string, known: Known): string {
   const lb = el.getAttribute('aria-labelledby');
   if (lb) {
@@ -269,6 +272,11 @@ export function nameOf(el: Element, role: string, known: Known): string {
   const tag = el.tagName.toLowerCase();
   const onButton = buttonWords(el);
   if (onButton !== undefined) return onButton;
+  // What is switched or ticked is called by its label; the words on it say how it stands (On, Off).
+  if (TICKED.test(role)) {
+    const l = explicitLabel(el, known);
+    if (l) return l;
+  }
   if (tag === 'input' || tag === 'select' || tag === 'textarea') {
     // In the letters a style draws, where it draws others.
     const drawn = el.getAttribute(ATTR.words);

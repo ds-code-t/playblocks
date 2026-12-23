@@ -67,7 +67,7 @@ import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { isCheck, said, type StepAction, targetLabel, word } from './grammar.ts';
 import { type Asking, asksValues, type Gave, IT, saidValue, withValues } from './itvalue.ts';
-import { awaitedGone } from './lists.ts';
+import { awaitedGone, type ItPlace, onEach } from './lists.ts';
 import { thingSaysWhere } from './lookin.ts';
 import { truthOf } from './slots.ts';
 import { actedOnWords, membersRead, memberWords, toldByIt, wordsRead } from './nameas.ts';
@@ -472,11 +472,11 @@ async function lexCheck(
 }
 
 /** What a line the evaluator reads needs of where it runs: a page or an app. */
-export interface LexPlace {
+export interface LexPlace extends ItPlace {
   ev: Evaluator<PageNode | DataNode>;
   /** How a value is kept and said there, what the phrase before gave, and how long a phrase waits. */
   kit: DoKit;
-  /** Run the phrase on one element found, as `it`; after it, `it` is that element. */
+  /** Run the phrase on one element found, as `it`. */
   on(a: StepAction, found: PageNode): Promise<unknown>;
   /** Drag one element found to another. */
   drag(a: StepAction, from: PageNode, to: PageNode): Promise<unknown>;
@@ -817,11 +817,8 @@ export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Prom
   }
   if (a.word === word('wait for')) return lexWait(a, lx.query!, p);
   // Several things are taken in turn, each as it says itself, on the page as the one before left it.
-  if (lx.query!.kind === 'list' && !lx.to && lx.query!.by === 'and' && !lx.query!.how) {
-    let r: unknown;
-    for (const query of lx.query!.items) r = await lexPhrase({ ...a, lex: { ...lx, query } }, p, query);
-    return r;
-  }
+  if (lx.query!.kind === 'list' && !lx.to && lx.query!.by === 'and' && !lx.query!.how)
+    return onEach(lx.query!.items, p, (query) => lexPhrase({ ...a, lex: { ...lx, query } }, p, query));
   // An action waits for its members to appear, as Playwright's actions do.
   const from = await waitedTargets(lx.query!, p.ev, end);
   const to = lx.to && (await waitedTargets(lx.to, p.ev, end));
@@ -831,17 +828,17 @@ export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Prom
   if (!from.items.length)
     throw nothingFound(a, to ? 'nothing to drag was found' : sought && `no ${targetLabel(sought)} was found`);
   if (to && !to.items.length) throw nothingFound(a, 'no destination was found');
-  let r: unknown;
   if (to) {
     // Each member of the object is dragged to the destination; a quantified destination (`to every
     // Panel`) takes each one in turn (the one quantified slot rule keeps the other side to one
     // element), a plain one is the one it names.
-    for (const s of elementsOf(a, from.items)) for (const d of elementsOf(a, to.items)) await p.drag(a, s, d);
+    const ends = elementsOf(a, to.items);
+    await onEach(elementsOf(a, from.items), p, async (s) => {
+      for (const d of ends) await p.drag(a, s, d);
+    });
     return undefined;
   }
-  for (const n of elementsOf(a, from.items))
-    r = await p.on({ ...a, lex: undefined, target: { it: true } }, n);
-  return r;
+  return onEach(elementsOf(a, from.items), p, (n) => p.on({ ...a, lex: undefined, target: { it: true } }, n));
 }
 
 /** The elements a loop goes through; `named` says each by a reference of its own, where they are kept ones. */

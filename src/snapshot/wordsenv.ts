@@ -1,6 +1,6 @@
 // What the words-first locator, and what a control is called by the words near it, ask of a snapshot.
 import { drawnAs } from './drawing.ts';
-import type { SNode, SnapshotFile } from './model.ts';
+import { ATTR, type SNode, type SnapshotFile } from './model.ts';
 import { roleOf } from './roles.ts';
 import type { WordsEnv } from './wordsfirst.ts';
 
@@ -26,8 +26,9 @@ export function snapshotWordsEnv(snap: Tree, typeSet?: Set<SNode>): WordsEnv {
     }
     return true;
   };
-  // The words a control shows, where the capture recorded them (data-pb-shown).
+  // The words a person reads: none in no colour, and of a control those the capture says it shows (data-pb-shown).
   const inked = (t: Text) => {
+    if (t.parentElement?.hasAttribute(ATTR.inkless)) return false;
     for (let e: Element | null = t.parentElement; e; e = e.parentElement) {
       const w = e.getAttribute('data-pb-shown');
       if (w !== null) return w.replace(/\s+/g, ' ').includes(t.data.replace(/\s+/g, ' ').trim());

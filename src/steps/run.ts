@@ -104,6 +104,7 @@ import {
   holdLater,
   holdSame,
   isHeld,
+  letGo,
   nodeNow,
   pageFinder,
   pageOfHeld,
@@ -309,7 +310,7 @@ import {
   stepEvaluator,
   truthHere,
 } from './lexrun.ts';
-import { type ListPlace, overList, waitForThings, waitShown } from './lists.ts';
+import { type ItPlace, type ListPlace, overList, together, waitForThings, waitShown } from './lists.ts';
 import {
   asksValues,
   currentIt,
@@ -1196,6 +1197,7 @@ async function notFoundSaid<T>(a: StepAction, ctx: RunCtx, fn: () => Promise<T>)
 /** How a list of things, and a wait for one of several, are looked for on this page. */
 function listsOn(ctx: RunCtx): ListPlace {
   return {
+    ...itOn(ctx),
     timeout: waitOf(ctx),
     one: (a) => runAction(a, ctx),
     async holds(a) {
@@ -1211,6 +1213,7 @@ function listsOn(ctx: RunCtx): ListPlace {
       return true;
     },
     async first(ts, every) {
+      const them = together(itOn(ctx));
       for (const [i, { thing, gone }] of ts.entries()) {
         let shows: boolean;
         if ('it' in thing) {
@@ -1223,9 +1226,11 @@ function listsOn(ctx: RunCtx): ListPlace {
           shows = !!nodes.length;
           if (shows && !gone) setPrev(ctx, (await holdOn(ctx, host, nodes[0])).loc);
         }
+        them.turn();
         if (shows === gone && every) return undefined;
         if (shows !== gone && !every) return i;
       }
+      if (every) them.end();
       return every ? ts.length - 1 : undefined;
     },
     failSoftly: (a, err) => kitOf(ctx).failSoftly(a, err),
@@ -1239,8 +1244,9 @@ async function holdFound(ctx: RunCtx, { snap, node }: PageNode): Promise<Locator
 }
 
 /**
- * The groups checks found (`ensure every Checkbox is checked, then click them`), by the element `it`
- * holds first: a phrase on `it` or `them` visits each. The rest of a group is held only when one asks.
+ * The groups phrases were on (`ensure every Checkbox is checked, then click them`), by the one of them that
+ * `it` holds: a phrase on `it` or `them` visits each. The rest of a group a check found is held only when one
+ * asks.
  */
 const groups = new WeakMap<Locator, () => Promise<Locator[]>>();
 
@@ -1252,10 +1258,31 @@ function setThem(ctx: RunCtx, first: Locator | undefined, rest?: () => Promise<L
   groups.set(first, () => (all ??= rest().then((more) => [first, ...more])));
 }
 
-/** What `it` holds: the group a check found, or the one element. */
+/** `it` on this page, for a phrase that is on several: after it, it is all of them, and the last where one is meant. */
+const itOn = (ctx: RunCtx): ItPlace<Locator> => ({
+  it: () => ctx.prev,
+  among: letGo,
+  itIs(all) {
+    const parts = all.map((l) => groups.get(l) ?? (() => Promise.resolve([l])));
+    ctx.prev = all.at(-1)!;
+    groups.set(ctx.prev, async () => (await Promise.all(parts.map((of) => of()))).flat());
+  },
+});
+
+/** What `it` holds: the group a phrase was on, or the one element. */
 async function itNow(ctx: RunCtx): Promise<Locator[]> {
   if (!ctx.prev) throw noIt();
   return (await groups.get(ctx.prev)?.()) ?? [ctx.prev];
+}
+
+/** What `it` holds of what is there now, in the frame now: an element named twice is one of them. */
+async function itThereNow(ctx: RunCtx): Promise<PageNode[]> {
+  const there = new Map<string, PageNode>();
+  for (const l of await itNow(ctx)) {
+    const now = await nodeNow(l);
+    if (now) there.set(now.node.ref, now);
+  }
+  return [...there.values()];
 }
 
 /** What a check found, each held by its identity until a phrase asks for them; those gone by then are none of them. */
@@ -2696,7 +2723,7 @@ const pageEvaluator = (ctx: RunCtx) =>
   stepEvaluator(
     (d) => finderFor(ctx, d),
     async () => {
-      const all = (await Promise.all((await itNow(ctx)).map(nodeNow))).filter((n) => !!n);
+      const all = await itThereNow(ctx);
       return all.length ? all : undefined;
     },
     async (words, alone) => {
@@ -2802,6 +2829,7 @@ function lexOn(a: StepAction, ctx: RunCtx): LexPlace {
       await surface.each(b, { it: true }, (hit) => surface.drag(hit, at, pathOf(b)));
     },
     them: (found) => setFound(ctx, found),
+    ...itOn(ctx),
     kept: async (n, words, member, type) =>
       keptLocator(await holdFound(ctx, n), words, keepPlace(ctx.at, member), type),
     idle: (why) => noActionLabel(a, why),
@@ -3526,6 +3554,22 @@ async function itThere(loc: Locator, a: StepAction, timeout: number): Promise<vo
   }
 }
 
+/**
+ * Of several held, each that is there now, once: one that has gone by then is none of them. While none is
+ * there, the page may be drawing them again: they are waited for.
+ */
+async function stillThere(all: Locator[], a: StepAction, timeout: number): Promise<Locator[]> {
+  for (const end = Date.now() + timeout; ; await sleep(100)) {
+    const there = new Map<string, Locator>();
+    for (const l of all) {
+      const key = isHeld(l) ? (await nodeNow(l))?.node.ref : String(l);
+      if (key !== undefined && !there.has(key)) there.set(key, l);
+    }
+    if (there.size) return [...there.values()];
+    if (Date.now() >= end) await itThere(all[0]!, a, 0);
+  }
+}
+
 /** `the "Checkout" Clip is alike`: the screen now against a picture kept before. */
 async function checkKept(a: StepAction): Promise<unknown> {
   if (a.kept === 'Frozen Page')
@@ -4039,11 +4083,7 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
   return pageSurface(ctx.page, {
     each: (a, thing, visit) => eachOnPage(a, thing, visit, ctx),
     async count(thing) {
-      if ('it' in thing) {
-        let n = 0;
-        for (const l of await itNow(ctx)) if (await nodeNow(l)) n++;
-        return n;
-      }
+      if ('it' in thing) return (await itThereNow(ctx)).length;
       const { find, t: own } = await finderFor(ctx, thing);
       return find.count(finding(own), own);
     },
@@ -4185,14 +4225,15 @@ async function eachOnPage(
   };
   // `it`: the element the step before acted on, held by its identity.
   if ('it' in thing) {
+    const { prev } = ctx;
     const all = await itNow(ctx);
-    // One element, or each of the group a check found; after it, `it` is the same again.
-    for (const loc of all) {
+    // One element, or each of the group the phrase before was on; after it, `it` is the same again.
+    for (const loc of all.length > 1 ? await stillThere(all, a, waitOf(ctx)) : all) {
       if (isHeld(loc)) await itThere(loc, a, waitOf(ctx));
       const now = isHeld(loc) ? await nodeNow(loc) : undefined;
       await asAPerson(loc, now?.node);
     }
-    setThem(ctx, all[0], all.length > 1 ? async () => all.slice(1) : undefined);
+    ctx.prev = prev;
     return;
   }
   const d = thing as Description;
@@ -4232,13 +4273,16 @@ async function eachOnPage(
     }
     if (n < 2) throw notSeveral(d, n);
   }
+  const them = together(itOn(ctx));
   try {
     await notFoundSaid(a, ctx, () =>
       find.each(a, own, async (n) => {
         const at = await holdOn(ctx, host, n);
-        return asAPerson(at.loc, at.node, at.snap);
+        await asAPerson(at.loc, at.node, at.snap);
+        them.turn();
       }),
     );
+    them.end();
   } catch (e) {
     // every / all with nothing to act on is an error, as with "repeat for every" (the same word
     // means the same thing).
