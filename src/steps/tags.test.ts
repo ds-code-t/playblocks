@@ -258,6 +258,23 @@ test('a comparing word asks its need of a value; a thing stands for the value re
     refusal('ensure the "Total" Text is at least "x"')?.message ?? '',
     /which the value "x" does not carry/,
   );
+  // An amount in a unit is of the kind the unit measures, wherever it stands: 40 dollars is money.
+  for (const line of [
+    'ensure the "Total" Text is before 40 dollars',
+    'ensure the "Total" Text is not after about 40 dollars',
+    'click the Row containing a Cell before 40 dollars',
+    'ensure "2026-12-24" date is before 40 dollars plus 2 dollars',
+  ])
+    assert.match(
+      refusal(line)?.message ?? '',
+      /needs the tag dated, which the value "40 dollars" does not carry; what orders it is greater than or/,
+    );
+  for (const line of [
+    'ensure the "Total" Text is less than 40 dollars',
+    'ensure the "Total" Text is between 30 seconds and 5 minutes',
+    'ensure the "Due" Text date is after "2026-12-24" date plus 3 months',
+  ])
+    assert.equal(refusal(line), undefined, line);
   // `between` has no place for an adverb, so none is offered.
   assert.doesNotMatch(
     refusal('ensure the "Total" Text is between "a" and "b"')?.message ?? 'alphabetically',

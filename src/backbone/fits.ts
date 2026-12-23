@@ -38,11 +38,13 @@ export type SaidOf =
    * A value: its value type when one is named, its writing when it is written out, the member it is
    * and what has that (`the "Email" Textbox's label`; nothing said: the one type it is of when it
    * stands alone), and the thing it is read off (`owner`). `several`: the noun names several of them.
+   * `unit`: it is written as an amount in one.
    */
   | {
       is: 'value';
       type?: string;
       written?: string;
+      unit?: string;
       member?: string;
       holder?: SaidOf;
       owner?: SaidOf;
@@ -194,7 +196,10 @@ function carried(engine: Engine, of: SaidOf): string[] | undefined {
   // tags are known, so nothing is said of the others). A reference inside it is filled when the
   // step runs.
   if (said.written === undefined || hasReference(said.written)) return undefined;
-  const types = [defs.roots.value, ...(engine.valueTypesOf?.(said.written) ?? [])];
+  const own = engine.valueTypesOf?.(said.written) ?? [];
+  // What an amount is, whose unit no kind of value reads by itself, only the unit's meaning says.
+  if (said.unit && !own.length) return undefined;
+  const types = [defs.roots.value, ...own];
   const tags = [...new Set(types.flatMap((t) => tagsOf(defs, wordOf(defs, 'valuetype', t))))];
   return engine.valueTypesOf ? tags : [...tags, ANY_VALUE_TAG];
 }
@@ -296,12 +301,24 @@ export function saidOf(r: unknown): SaidOf[] {
     case 'lit.within':
     case 'lit.about':
       return saidOf(r.value);
+    // An amount in a unit says its kind by itself: `40 dollars` is money.
+    case 'lit.amount':
+    case 'lit.measure':
+      return [{ is: 'value', written: `${r.count} ${r.unit}`, unit: String(r.unit) }];
     // A sum is of the kind of its left side, and is no part of the thing that is read off.
     case 'sum':
       return saidOf(r.of).map((x) => (x.is === 'value' ? { ...x, owner: undefined } : x));
     default:
       return [{ is: 'unknown' }];
   }
+}
+
+/** An amount with its unit in the form that goes with its number (`40 dollars`), as a line writes it. */
+function agreed(defs: Definitions, said: SaidOf): SaidOf {
+  if (said.is !== 'value' || !said.unit || said.written === undefined) return said;
+  const unit = wordOf(defs, 'measure', said.unit) ?? wordOf(defs, 'unit', said.unit);
+  const count = said.written.slice(0, -said.unit.length);
+  return Number(count) === 1 ? said : { ...said, written: count + (unit?.forms?.many ?? said.unit) };
 }
 
 const named = (said: SaidOf): string =>
@@ -795,7 +812,9 @@ export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] 
       const written = said.is === 'value' ? (said.written ?? '') : '';
       // What is asked of a thing is asked of the thing a part is read from.
       const of = named(
-        said.is === 'value' && said.owner && defs.tags?.[lacked[0]]?.of !== 'value' ? said.owner : said,
+        said.is === 'value' && said.owner && defs.tags?.[lacked[0]]?.of !== 'value'
+          ? said.owner
+          : agreed(defs, said),
       );
       out.push({
         at,

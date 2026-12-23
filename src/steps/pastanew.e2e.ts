@@ -216,6 +216,13 @@ test('it and them', async ({ page }) => {
     await pb(all + n + ' visible');
   await expect(pb(all + 'exactly 3 of them containing "Saving" were visible')).rejects.toThrow(/: no \\(/);
 });
+test('it that is a value, which is no place to look in', async ({ page }) => {
+  await keepBob();
+  await drawn(page, team('Saving'), team('Idle'));
+  for (const was of ['was', 'was not'])
+    await expect(pb('get {{bob}}, then ' + LAST + 'the "Saving" Cell in it ' + was + ' visible'))
+      .rejects.toThrow(/"it" has nothing to refer to/);
+});
 `,
   );
 });
