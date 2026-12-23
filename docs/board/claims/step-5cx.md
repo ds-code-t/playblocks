@@ -1,3 +1,0 @@
-chat: build-5cx-1223
-since: 2026-12-23T11:03:10Z
-touches: src/driver-browser/domsnap.ts (hitTest: where an element with words right in it is pressed; placeOf: one of no size is where its own words are drawn; wordsMoved and one line of outOfSight; drawnText and a new less of the held read), driver.ts (write: less of each document), src/snapshot: held.ts (one field), model.ts (one mark), snapshot.ts (#textsShown and its one call, the start of #faces); src/watch/stood.ts (one mark: clipped); src/steps/bind.ts (the end of thingOf); tests: shown.test.ts, called.test.ts, windows.test.ts, the reader's kept markup; e2e: ownwords.e2e.ts, a new pressedwords.e2e.ts, groups.e2e.ts; READMEs, src/cli/grammarguide.ts; docs/plan.md, docs/open-items.md (5cx's lines)
