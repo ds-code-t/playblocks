@@ -191,26 +191,31 @@ test('a head in a table of its own may hold more than its titles, and the rows m
     `<tr data-pb-box="0,${y},160,20">${cells.map((c, i) => cell(tag, c, i, y)).join('')}</tr>`;
   const titles = row('th', ['Item', 'Qty'], 0);
   const undrawn = '<tr data-pb-display="none"><td></td><td></td><td></td><td></td></tr>';
+  // The rows begin right under the head, whose last line is at 40.
   const fields = `<tr>${[0, 1].map((i) => cell('td', `f${i}`, i, 20, `<input id="by${i}" data-pb-box="${i * 80},20,60,20">`)).join('')}</tr>`;
-  const body = [1, 2, 3].map((n) => row('td', [`i${n}`, `q${n}`], 40 + n * 20)).join('');
-  const grid = (head: string, rows = `<table><tbody>${body}</tbody></table>`) =>
+  const body = (y: number) =>
+    [0, 1, 2].map((n) => row('td', [`i${n + 1}`, `q${n + 1}`], y + n * 20)).join('');
+  const grid = (
+    head: string,
+    rows = `<table><tbody>${body(head === titles + fields ? 40 : 20)}</tbody></table>`,
+  ) =>
     page(
       `<div data-pb-box="0,0,200,120"><div><table><thead>${head}</thead></table></div><div>${rows}</div></div>`,
     );
   // The titles once more, behind the head: all but a line of a pixel of them is over the box of the rows.
   const again = ['Item', 'Qty']
-    .map((t, i) => `<th id="again${i}" data-pb-box="${i * 80},41,80,20">${t}</th>`)
+    .map((t, i) => `<th id="again${i}" data-pb-box="${i * 80},1,80,20">${t}</th>`)
     .join('');
-  const behind = `<div data-pb-box="0,60,200,60" data-pb-ov="auto" data-pb-scroll="0,0,160,80,160,60"><table><thead><tr>${again}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const behind = `<div data-pb-box="0,20,200,60" data-pb-ov="auto" data-pb-scroll="0,0,160,80,160,60"><table><thead><tr>${again}</tr></thead><tbody>${body(21)}</tbody></table></div>`;
   const grids: Record<string, Snapshot> = {
     'one more title with no words, over the scrollbar': grid(
       titles.replace('</tr>', `${cell('th', 'bar', 2, 0, '')}</tr>`),
     ),
     'fields to filter by': grid(titles + fields),
-    'a row that is not drawn': grid(titles + undrawn, `<table><tbody>${body}${undrawn}</tbody></table>`),
+    'a row that is not drawn': grid(titles + undrawn, `<table><tbody>${body(20)}${undrawn}</tbody></table>`),
     'the table of the rows in an element that says it is a grid': grid(
       titles,
-      `<div role="grid"><table role="presentation"><tbody>${body}</tbody></table></div>`,
+      `<div role="grid"><table role="presentation"><tbody>${body(20)}</tbody></table></div>`,
     ),
     'its titles once more behind it': grid(titles, behind),
   };
@@ -229,6 +234,93 @@ test('a head in a table of its own may hold more than its titles, and the rows m
     [],
   );
   assert.deepEqual(ids(grid(titles, behind.replace('>Item<', '>Lot<')), 'every "Item" Cell'), []);
+  // Outside a `thead`, one row of fields that stands with the titles filters by them (DevExtreme).
+  const inOne = (more = '') => {
+    const s = grid('', `<table><tbody>${body(40)}</tbody></table>`);
+    const html = s.file.html.replace('<thead></thead>', `<tbody>${titles}${fields}${more}</tbody>`);
+    return ids(page(html), 'every "Qty" Cell');
+  };
+  assert.deepEqual(inOne(), ['q1', 'q2', 'q3']);
+  assert.deepEqual(inOne(fields.replaceAll('"f', '"g')), ['f1', 'g1'], 'two rows of them are typed into');
+});
+
+test('a table whose cells hold only fields has rows of its own, and one further down or beside it is another', () => {
+  /** A table with titles, drawn from `y`: its rows by their names, a field in each other cell. */
+  const table = (name: string, y: number, { part = true, rows = 2, x = 0, who = '' } = {}) => {
+    const at = (i: number, r: number) => `data-pb-box="${x + i * 80},${y + r * 20},80,20"`;
+    const field = (id: string) => `<input id="${id}">`;
+    const first = (r: number) =>
+      who ? `<th scope="row" ${at(0, r)}>Ada</th>` : `<td ${at(0, r)}>${field(`w${name}${r}`)}</td>`;
+    const [head, body] = part ? ['thead', 'tbody'] : ['tbody', ''];
+    const row = (r: number) =>
+      `<tr>${first(r)}<td id="${name}${r}" ${at(1, r)}>${field(`f${name}${r}`)}</td></tr>`;
+    const typed = Array.from({ length: rows }, (_, r) => row(r + 1)).join('');
+    return `<table aria-label="${name}"><${head}><tr><th ${at(0, 0)}>Who</th><th ${at(1, 0)}>Read</th></tr>${body ? `</${head}><${body}>${typed}</${body}>` : `${typed}</${head}>`}</table>`;
+  };
+  const sums = (y: number, x = 0) =>
+    `<table><tr><td data-pb-box="${x},${y},80,20">Sum</td><td id="sum" data-pb-box="${x + 80},${y},80,20">3</td></tr></table>`;
+  const read = (html: string) => ids(page(`<div>${html}</div>`), 'every "Read" Cell');
+  // Two of them, one under the other: with a heading between, and with nothing.
+  for (const y of [100, 60])
+    for (const who of ['', 'names'])
+      assert.deepEqual(
+        read(table('A', 0, { who }) + table('B', y, { who })),
+        ['A1', 'A2', 'B1', 'B2'],
+        `${y} ${who}`,
+      );
+  // One whose lines are typed over a table of sums with no titles, right under it.
+  assert.deepEqual(read(table('A', 0) + sums(60)), ['A1', 'A2']);
+  assert.deepEqual(read(table('A', 0, { part: false }) + sums(60)), ['A1', 'A2']);
+  assert.deepEqual(read(table('A', 0, { part: false, rows: 1 }) + sums(40)), ['A1']);
+  const boxed = `<div>${table('A', 0, { rows: 1 })}</div><div>${sums(40)}</div>`;
+  assert.deepEqual(read(boxed), ['A1'], 'in a box of its own, but typed in a part of their own too');
+  // Titles with no rows are over none of a table further down, nor of one beside them.
+  const none = table('A', 0, { rows: 0 });
+  assert.deepEqual(read(none + sums(60)), []);
+  assert.deepEqual(read(none + sums(0, 200)), []);
+  assert.deepEqual(read(table('A', 0, { rows: 0, x: 200 }) + sums(0)), []);
+  assert.deepEqual(read(none + sums(22)), ['sum'], 'right under them, their rows');
+  assert.deepEqual(read('<table><tr><th></th></tr></table><table></table>'), [], 'one with nothing in it');
+});
+
+test('the tables of a page are looked through once, however many there are', () => {
+  const at = (y: number) => `data-pb-box="0,${y},80,20"`;
+  const one = `<div><table><tr><th ${at(0)}>Who</th></tr></table></div>`;
+  const last = `<table><tr><th id="who" ${at(40)}>Who</th></tr><tr><td ${at(60)}>Ada</td></tr></table>`;
+  const s = page(`<main>${one.repeat(50)}${last}</main>`);
+  const main = s.doc.querySelector('main')!;
+  const all = main.querySelectorAll.bind(main);
+  let looked = 0;
+  main.querySelectorAll = ((q: string) => {
+    if (q.startsWith('table')) looked++;
+    return all(q);
+  }) as typeof main.querySelectorAll;
+  assert.deepEqual(ids(s, 'every Column Header of the Cell containing "Ada"'), ['who']);
+  assert.ok(looked < 10, `looked through ${looked} times`);
+});
+
+test('the Column Header of a cell is one of its own table', () => {
+  const at = (tag: string, id: string, x: number, y: number) =>
+    `<${tag} id="${id}" data-pb-box="${x},${y},80,20">${id}</${tag}>`;
+  const table = (cells: string[][], y: number) =>
+    `<table>${cells.map((r, i) => `<tr>${r.map((c, k) => at(i ? 'td' : 'th', c, k * 80, y + i * 20)).join('')}</tr>`).join('')}</table>`;
+  const prices = table(
+    [
+      ['Item', 'Price'],
+      ['Tea', '3'],
+    ],
+    0,
+  );
+  const towns = table(
+    [
+      ['Who', 'Town'],
+      ['Ada', 'Rome'],
+    ],
+    60,
+  );
+  const s = page(prices + towns);
+  assert.deepEqual(ids(s, 'every Column Header of the Cell containing "Rome"'), ['Town']);
+  assert.deepEqual(ids(s, 'every Column Header of the Cell containing "Tea"'), ['Item']);
 });
 
 test('a title that its box cuts off comes with its rows as they scroll, and a row that only measures holds none', () => {
@@ -240,7 +332,7 @@ test('a title that its box cuts off comes with its rows as they scroll, and a ro
       `<tr>${cells.map((c, i) => at(tag, c, i * 80 - by, y)).join('')}</tr>`;
     const measure = `<tr aria-hidden="true">${'<th><div>&nbsp;</div></th>'.repeat(4)}</tr>`;
     return page(`<div data-pb-box="0,0,160,60">
-      <div data-pb-box="0,0,160,20" data-pb-ov="hidden"><table data-pb-box="${-head},0,320,20"><thead>${row('th', ['A', 'B', 'C', 'D'], 0, head)}</thead></table></div>
+      <div data-pb-box="0,0,160,20" data-pb-ov="hidden"><table id="head" data-pb-box="${-head},0,320,20"><thead>${row('th', ['A', 'B', 'C', 'D'], 0, head)}</thead></table></div>
       <div id="body" data-pb-box="0,20,160,40" ${rowsBox}><table data-pb-box="${-x},20,320,60"><tbody>${measure}${[
         1, 2, 3,
       ]
@@ -274,6 +366,27 @@ test('a title that its box cuts off comes with its rows as they scroll, and a ro
   assert.equal(level(grid(0, -2), 'D'), 'reachable');
   assert.equal(level(grid(80, 0), 'C'), 'hidden');
   assert.equal(level(grid(0, 0, 'data-pb-ov="hidden"'), 'D'), 'hidden');
+  // A press goes to the middle of a title that is cut at the edge, where it stands; where that is cut off its
+  // rows are scrolled for it first, and for a field wherever it is cut.
+  const cut = (x: number, id: string, field = false) => {
+    const { file } = grid(x);
+    const html = field
+      ? file.html.replace(
+          `>${id}<`,
+          `><input id="by" ${`data-pb-box="${'ABCD'.indexOf(id) * 80 - x},0,80,20"`}><`,
+        )
+      : file.html;
+    const s = page(html);
+    const n = s.byEl.get(s.doc.querySelector(field ? '#by' : `#${id}`)!)!;
+    return [n.level, n.spot ?? n.reveal?.map((r) => r.dx)];
+  };
+  assert.deepEqual(cut(20, 'A'), ['visible', { x: 40, y: 10 }]);
+  assert.deepEqual(cut(60, 'A'), ['reachable', [-60]]);
+  assert.deepEqual(cut(60, 'C'), ['visible', { x: 40, y: 10 }]);
+  assert.deepEqual(cut(20, 'C'), ['reachable', [100]]);
+  assert.deepEqual(cut(0, 'A'), ['visible', undefined]);
+  assert.equal(level(grid(160), 'head'), 'visible', 'all of the head, which is wider than its box');
+  assert.deepEqual(cut(20, 'A', true), ['reachable', [-20]]);
 });
 
 test('a Header Row is one that holds a title of a column, not one whose title is its own', () => {

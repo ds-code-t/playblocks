@@ -1688,17 +1688,28 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const lettersOf = ({ '-webkit-text-fill-color': fill }: NonNullable<Nd['style']>) =>
     strengthOf(fill) >= THRESHOLDS.opacity ? rgb(fill) : undefined;
   const clippedAway = ({ style: st }: Nd): boolean => !!st && clipsAll(st.clip, st['clip-path']);
+  /**
+   * Whether a column's title only went off with its rows: a box that no person scrolls cuts it off there,
+   * wherever on the page that box stands, and the page brings it back with them, by whatever way it moves it.
+   */
+  const alongRows = (el: Nd, at: Box): boolean => {
+    let title: Nd | undefined = el;
+    while (title && title.name !== 'TH' && attr(title, 'role') !== 'columnheader') title = ofEl(title.parent);
+    for (let e = title && ofEl(title.parent); e; e = ofEl(e.parent))
+      if (e.box && STILL.test(overflowOf(e)) && nothing(intersect(at, e.box)!)) return true;
+    return false;
+  };
   /** Whether an element's own words stand out of its box where nobody sees them (`text-indent: -999px`), as a picture in their place has it. */
   const wordsMoved = (el: Nd): boolean => {
     const runs = el.kids.flatMap((k) => (k.type === 3 ? (k.runs ?? []) : []));
     const at = roundAll(runs);
     if (!at || !el.box || clippedAway(el) || offPage(el, el.box)) return false;
-    const cut = STILL.test(overflowOf(el)) && !nothing(el.box);
-    if (offPage(el, at)) return true;
     const part = intersect(at, el.box)!;
+    const out = nothing(part);
+    if (offPage(el, at)) return out || !alongRows(el, at);
     // A line of one pixel at an edge shows nothing of a word (a box for screen readers alone).
     const sliver = (part.h <= 1 && part.h < at.h / 2) || (part.w <= 1 && part.w < at.w / 2);
-    return cut && (sliver || nothing(part));
+    return (out || sliver) && STILL.test(overflowOf(el)) && !nothing(el.box);
   };
   /** Whether the words right in an element are there for a browser that cannot show the thing (a film, a drawing). */
   const saidInstead = (el: Nd): boolean =>

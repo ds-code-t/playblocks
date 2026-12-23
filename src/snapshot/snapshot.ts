@@ -986,7 +986,14 @@ export class Snapshot {
         const part = shown(intersect(cur, a.box));
         const stays = fixed && c.frame;
         if (c.frame) fixed = c.fixed;
-        if (part && (still || a.box.w < least || a.box.h < least || !strip(part))) continue;
+        // What a head cuts off at its edge is pressed where it stands while its middle shows. Else, and for a
+        // field, which goes where its text does, the rows are scrolled for it first: the browser would move
+        // the head alone, and each title would stand over another column.
+        const cut = along && part && part.w < cur.w - 1 && cur.w <= a.box.w;
+        const [middle, edge] = [cur.x + cur.w / 2, a.box.x + a.box.w];
+        const moves = cut && (CONTROLS.has(n.role) || middle <= a.box.x || middle >= edge);
+        if (cut && !moves) n.spot ??= { x: b.w / 2, y: b.h / 2 };
+        if (part && !moves && (still || a.box.w < least || a.box.h < least || !strip(part))) continue;
         if (still || stays) {
           // A collapsed panel (zero or small height, clipped) that an expand control opens.
           const r = a.box.w < 1 || a.box.h < 1 || a.box.h < cur.h ? this.#revealer(a.el) : undefined;
