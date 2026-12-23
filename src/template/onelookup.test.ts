@@ -153,7 +153,12 @@ test('an index takes what is no list as a list of one, by either way of reading'
 
 test('a name asked of a list is asked of each item of it, by either way of reading', () =>
   withScope('test', 'lists', () => {
-    data.set('x', { rows: [{ a: 1, b: [2, 3] }, { a: { c: 4 } }, 'text', { b: [5] }], one: [{ a: 6 }] });
+    data.set('x', {
+      rows: [{ a: 1, b: [2, 3] }, { a: { c: 4 } }, 'text', { b: [5] }],
+      one: [{ a: 6 }],
+      none: [{ a: [] }],
+      deep: [[{ a: true }, [{ a: 7 }]]],
+    });
     for (const [path, is] of [
       ['x.rows.a', [1, { c: 4 }]],
       ['x.rows.b', [2, 3, 5]],
@@ -163,6 +168,8 @@ test('a name asked of a list is asked of each item of it, by either way of readi
       ['x.rows[1].a.c', 4],
       ['x.rows.d', null],
       ['x.one.a.b', null],
+      ['x.none.a', []],
+      ['x.deep.a[0]', true],
     ] as const) {
       assert.deepEqual(resolve(`{{${path}}}`), is, `{{${path}}}`);
       assert.deepEqual(data.get(path) ?? null, is, `data.get('${path}')`);

@@ -44,20 +44,30 @@ export function walk(value: unknown, parts: PathPart[]): unknown {
       cur = list[at];
     } else if (Array.isArray(cur) && !(p in cur)) {
       const next = parts.findIndex((x, k) => k > i && typeof x !== 'number');
-      const asked = parts.slice(i, next < 0 ? undefined : next);
-      const each = cur.flatMap((x) => {
-        const v = walk(x, asked);
-        return v === MISSING ? [] : v;
-      });
-      if (!each.length) return MISSING;
-      cur = each.length === 1 ? each[0] : each;
-      i += asked.length - 1;
+      const at = parts.slice(i + 1, next < 0 ? undefined : next);
+      const each = cur
+        .map((x) => (Array.isArray(x) ? ofItems(x, p) : walk(x, [p])))
+        .map((v) => (v === MISSING ? v : walk(v, at)))
+        .filter((v) => v !== MISSING);
+      // What one item alone has is that very value; of several, a list each has gives its items.
+      cur = each.length === 1 ? each[0] : asOne(each.flat());
+      if (cur === MISSING) return MISSING;
+      i += at.length;
     } else {
       if (typeof cur !== 'object' || !(p in cur)) return MISSING;
       cur = cur[p];
     }
   }
   return cur;
+}
+
+/** What came of several items: nothing, the one there is, or all of them. */
+const asOne = (all: unknown[]): unknown => (all.length > 1 ? all : all.length ? all[0] : MISSING);
+
+/** A name asked of a list that is an item itself: what each thing in it has under the name, however deep. */
+function ofItems(list: unknown[], name: PathPart): unknown {
+  const each = list.map((x) => (Array.isArray(x) ? ofItems(x, name) : walk(x, [name])));
+  return asOne(each.filter((v) => v !== MISSING).flat());
 }
 
 export function isMissing(v: unknown): boolean {
