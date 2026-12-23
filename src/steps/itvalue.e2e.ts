@@ -155,6 +155,8 @@ for (const how of ['page', 'session'] as const) {
         'ensure it is not visible',
         'ensure it is "Ada"',
         'if it is visible, log "x"',
+        // A place says where to look, and is no thing a phrase was on.
+        'in the 2nd Row, if it contains "A-2", log "x"',
         'click it',
       ])
         await assert.rejects(run(line), /"it" has nothing to refer to/, line);
