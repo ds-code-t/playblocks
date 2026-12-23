@@ -4,7 +4,7 @@
 // phrase's own thing when there is no relation or the thing was in parentheses. One way on a page
 // and in an app: where the phrase ran says what it found and how an element is kept hold of.
 import { actsOn, type Reading, type ReadingNode, writeNode } from '../backbone/index.ts';
-import { saveValue } from '../data/index.ts';
+import { saveValue, undefine } from '../data/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { type Check, DataNode, type Evaluator, type Operand, type Thing } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -55,6 +55,7 @@ export async function keepNamed<H>(a: StepAction, p: NamePlace<H>, found: ToName
   if ('value' in found) {
     const scope = namesHere();
     scope.map.forget(a.nameAs!.name);
+    undefine(a.nameAs!.name, scope);
     saveValue(scope, a.nameAs!.name, found.value);
   } else await p.store(a.nameAs!.name, found.held, found.what);
 }

@@ -137,6 +137,50 @@ test('set, insert and forget work on the value a read finds, where it is', async
   });
 });
 
+test('a name that is given stands over what is saved under it, for set, insert and forget as for a read', async () => {
+  const how = { overwrite: { how: 'overwrite' }, insert: { how: 'insert' } } as const;
+  await inTest(async () => {
+    /** What is read after a change of a name given in a step, and what the test has under it then. */
+    const after = async (given: unknown, change: (here: Scope) => void, read = 'x') => {
+      data.forget('x');
+      data.set('x', { p: 'a' });
+      let now: unknown;
+      const told: string[] = [];
+      onSave((e) => void told.push(e.key));
+      await step(
+        'a step',
+        async () => {
+          change(currentScope());
+          now = data.get(read);
+        },
+        { defines: { x: given } },
+      );
+      return [now, data.get('x'), told];
+    };
+    const ours = { p: 'a' };
+    assert.deepEqual(await after('G', (s) => changeValue(s, 'x', 'S', how.overwrite)), ['S', ours, ['x']]);
+    assert.deepEqual(await after('G', (s) => changeValue(s, 'x', 'S', how.insert), 'x[0]'), [
+      'G',
+      ours,
+      ['x'],
+    ]);
+    const part = await after(
+      () => ({ p: 'G' }),
+      (s) => changeValue(s, 'x.p', 'S', how.overwrite),
+    );
+    assert.deepEqual(part, [{ p: 'S' }, ours, ['x.p']]);
+    let forgot: boolean[] = [];
+    const twice = await after('G', (s) => (forgot = [data.forget('x.p'), data.forget('x')]) && s);
+    assert.deepEqual([twice[0], forgot], [ours, [false, true]], 'the name goes, and what is saved is read');
+    // What is refused leaves the name as it was given.
+    const cannot = (s: Scope) => {
+      const rules = { mark: { rules: ['numbers' as const] } };
+      assert.throws(() => changeValue(s, 'x', 'S', { ...how.overwrite, ...rules }), /numbers values only/);
+    };
+    assert.deepEqual(await after('G', cannot), ['G', ours, []]);
+  });
+});
+
 test('one name is one thing: a step and a value never share it, and the refusal names both', async () => {
   await inTest(async () => {
     await step('place an order', async () => data.set('id', 1), { name: 'order' });

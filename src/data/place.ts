@@ -2,7 +2,9 @@
 //
 // A plain save goes to the nearest root around it: the flow or group with a name of its own that it is
 // in, else the test. Groups, loops and `if` blocks with no name hold nothing back. `set`, `insert` and
-// `forget` work where a read finds the value, whichever map that is.
+// `forget` work where a read finds the value, whichever map that is; a name that a line gives (`given`) stands
+// over what is saved under it, for them as for a read.
+import { scopeDefinition, undefine } from './definitions.ts';
 import { rootOf } from './keyed.ts';
 import { ValueMap } from './map.ts';
 import { parsePath } from './path.ts';
@@ -14,17 +16,33 @@ import { letGo, refuseReadonly, Scope } from './scope.ts';
 export const savePlain = (from: Scope, path: string, value: unknown, opts: SaveOptions = {}): unknown[] =>
   saveValue(rootOf(from), path, value, opts, from);
 
-/** The scope whose map a name is read from here, past the line and the groups around it. */
+/** The scope a name is read from here, past the line and the groups around it: what is saved there, or given. */
 function holding(name: string, from: Scope): Scope | undefined {
-  for (let s: Scope | undefined = from; s; s = s.parent) if (s.map.has(name)) return s;
+  for (let s: Scope | undefined = from; s; s = s.parent)
+    if (s.map.has(name) || scopeDefinition(s, name)) return s;
   return undefined;
 }
 
-/** Change a saved value where a read finds it; one that nothing has is made where a plain save makes it. */
-export function changeValue(from: Scope, path: string, value: unknown, opts: SaveOptions = {}): unknown[] {
-  const name = String(parsePath(path.trim())[0]);
+/** The same scope, for a part of the value to be changed there: one that is worked out is a value from then on. */
+function changing(name: string, from: Scope): Scope | undefined {
   const there = holding(name, from);
-  if (there) return saveValue(there, path, value, opts);
+  if (!there || there.map.has(name)) return there;
+  const value = there.get(name);
+  undefine(name, there);
+  if (value !== undefined) there.map.put(name, value);
+  return there;
+}
+
+/** Change a value where a read finds it; one that nothing has is made where a plain save makes it. */
+export function changeValue(from: Scope, path: string, value: unknown, opts: SaveOptions = {}): unknown[] {
+  const [name, ...part] = parsePath(path.trim()).map(String);
+  const whole = !part.length && opts.how === 'overwrite';
+  const there = whole ? holding(name, from) : changing(name, from);
+  if (there) {
+    const saved = saveValue(there, path, value, opts);
+    undefine(name, there);
+    return saved;
+  }
   if (runMap().has(name)) return saveToRun(path, value, opts);
   return savePlain(from, path, value, opts);
 }
@@ -59,7 +77,7 @@ export function setValue(
   const dot = lastDot(path);
   const selector = path.slice(0, dot);
   const names = dot < 0 ? [] : read.roots(selector);
-  const here = names.some((n) => holding(n, from));
+  const here = names.filter((n) => changing(n, from)).length > 0;
   const shared = !here && names.some((n) => runMap().has(n));
   if (dot < 0 || inStepsMap(from, path) || !(here || shared)) {
     changeValue(from, path, value, { ...opts, how: 'overwrite', oneEntry: true });
@@ -92,7 +110,7 @@ function lastDot(path: string): number {
   return last;
 }
 
-/** Let a saved value go, with its history, where a read finds it; true when there was one. */
+/** Let a value go, with its history, where a read finds it, or the name a line gives there; true when there was one. */
 export function forgetValue(from: Scope, path: string): boolean {
   const [head, ...rest] = parsePath(path.trim()).map(String);
   const there = holding(head, from);
@@ -105,6 +123,10 @@ export function forgetValue(from: Scope, path: string): boolean {
       return [];
     });
     return true;
+  }
+  if (there && !map.has(head)) {
+    if (!rest.length) undefine(head, there);
+    return !rest.length;
   }
   // Under a step's name: what is in its map.
   let name = head;

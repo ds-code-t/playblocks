@@ -288,9 +288,12 @@ export function defines(defs: Record<string, unknown>, scope: Scope = currentSco
   scopeDefs.set(scope, m);
 }
 
-/** Let a definition a scope holds go: something else has its name there from now on. */
-export function undefine(name: string, scope: Scope): void {
-  scopeDefs.get(scope)?.delete(name);
+/** Let a definition a scope holds go: something else has its name there from now on. Gives what puts it back. */
+export function undefine(name: string, scope: Scope): () => void {
+  const defs = scopeDefs.get(scope);
+  const def = defs?.get(name);
+  defs?.delete(name);
+  return () => void (def && defs!.set(name, def));
 }
 
 /**

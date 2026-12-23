@@ -786,6 +786,40 @@ test('what a line on a session saves to the step ends with it, and a name it giv
     assert.equal(await is('y'), 'log: 3');
   }));
 
+test('set, insert and forget on a session work on the name a read finds, and what is saved under it stays', () =>
+  withScope('test', 'a session', async () => {
+    const { run } = await orders();
+    const is = async (name: string): Promise<string> => (await run(`log "{{${name}}}"`)).done[0]!;
+    await run('save "a" as "x"');
+    for (const name of ['given "x" is "G"', 'get "G" as "x"']) {
+      /** What is read after a line that changes the name, and once the name is let go. */
+      const after = async (line: string, read = 'x'): Promise<string[]> => {
+        await run(name);
+        await run(line);
+        const now = await is(read);
+        if (!line.startsWith('forget')) await run('forget "x"');
+        return [now, await is('x'), await is('$count($all(x))')];
+      };
+      assert.deepEqual(await after('set "x" to "S"'), ['log: S', 'log: a', 'log: 1'], name);
+      assert.deepEqual(await after('insert "S" into "x"', '$all(x)[0]'), ['log: G', 'log: a', 'log: 1'], name);
+      assert.deepEqual(await after('forget "x"'), ['log: a', 'log: a', 'log: 1'], name);
+    }
+    // A save that is refused leaves the name.
+    await run('given "n" is "G"');
+    await assert.rejects(run('save "word" requiring numbers as "n"'), /takes numbers values only/);
+    assert.equal(await is('n'), 'log: G');
+    // Given twice over, one name is let go at once.
+    await run('given "x" is "G"');
+    await run('get "N" as "x", then forget "x"');
+    assert.equal(await is('x'), 'log: a');
+    // A part is saved in what is saved, as in a test, where the next line has no such name.
+    await run('save "old" as "order.status"');
+    await run('get "N" as "order"');
+    await run('save "paid" as "order.status"');
+    assert.equal(await is('order.status'), 'log: paid');
+    assert.deepEqual(data.get('order'), { status: 'paid' });
+  }));
+
 test('a check on a session gives what it gives in a test, and one of an `it` that is nothing is refused', async () => {
   const { run } = await orders();
   assert.deepEqual((await run('ensure "1" is "1", then log it')).done.at(-1), 'log: true');

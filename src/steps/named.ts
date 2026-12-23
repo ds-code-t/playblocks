@@ -12,6 +12,7 @@ import {
   namedElement,
   nameElement,
   onNamedFallback,
+  pathHead,
   type Scope,
   testAround,
   thingKept,
@@ -326,11 +327,27 @@ export function lineOnSession(session: Scope, title: string): Scope {
 /** Where a name that a phrase gives goes (`as "row"`, `given "row" …`): the line's, which ends with it, or the session's. */
 export const namesHere = (): Scope => outlasting.get(currentScope()) ?? currentScope();
 
-/** A value is saved under a name: one a session's line gave before goes, and what is saved is read. */
-export function savedOver(name: string): void {
+/**
+ * Save a value under a name, or in a part of what has it: a name a session's line gave before goes, and what
+ * is saved is changed and read. It stays where nothing is saved.
+ */
+export function savingOver(path: string, save: () => void): void {
   const names = outlasting.get(currentScope());
-  names?.map.forget(name);
-  if (names) undefine(name, names);
+  if (!names) {
+    save();
+    return;
+  }
+  const name = pathHead(path);
+  const was = names.map.entries(name);
+  names.map.forget(name);
+  const putBack = undefine(name, names);
+  try {
+    save();
+  } catch (e) {
+    if (was) names.map.keep(name, [...was]);
+    putBack();
+    throw e;
+  }
 }
 
 /** Give a name to a thing that is not there yet, in its written words: a line that uses the name looks for it anew. */

@@ -109,7 +109,7 @@ import {
   nameKept,
   namedNow,
   namesHere,
-  savedOver,
+  savingOver,
 } from './named.ts';
 import { needDefinitions, warnIfDistrusted } from './profiles.ts';
 import { maskLine, maskUnread } from './readas.ts';
@@ -429,8 +429,9 @@ function onDriver(
     path: (p) => resolve(h.cwd, p),
     it: () => currentIt(),
     keep(a, v, read) {
-      slots.keep(a, v, read);
-      if (!a.saveHow?.mode && a.saveTo !== 'step') savedOver(a.saveAs!);
+      const save = () => slots.keep(a, v, read);
+      if (a.saveHow?.mode || a.saveTo === 'step') save();
+      else savingOver(a.saveAs!, save);
       noteSaved(a.saveAs!, v);
     },
     forget(name) {
