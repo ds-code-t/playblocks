@@ -55,21 +55,25 @@ function written(letters: string[]): string {
   ].join('|');
 }
 
-/** One letter as a pattern: as it is, and as JSON, a text in quotes, markup, YAML and an address write it, one in another too. */
+/**
+ * One letter as a pattern: as it is, and as JSON, a text in quotes, a pattern, markup, YAML and an address
+ * write it, one in another too: three texts deep in quotes a `\` is eight, and up to so many stand in front
+ * of any sign. In the path of an address a `\` is a `/`.
+ */
 export function letter(c: string): string {
   if (/[\w-]/.test(c)) return c;
   const ways = written([c]);
-  if (c === '\\') return `(?:${SLASH}{4}|${SLASH}{2}|${SLASH}|${ways})`;
-  if (c === '"') return `(?:${SLASH}{0,3}(?:${ways}))`;
-  if (c === "'") return `(?:''|${SLASH}{0,3}(?:${ways}))`;
-  return c === '/' ? `(?:${SLASH}?(?:${ways}))` : `(?:${ways})`;
+  if (c === '\\') return `(?:${SLASH}{8}|${SLASH}{4}|${SLASH}{2}|${SLASH}|/|${ways})`;
+  if (/[\p{L}\p{N}]/u.test(c)) return `(?:${ways})`;
+  return `(?:${c === "'" ? "''|" : ''}${SLASH}{0,8}(?:${ways}))`;
 }
 
 /**
  * White space of any kind, as it is and as each file writes it, the signs Playwright writes for a line
- * break and a tab, and how a line begins where two texts are compared (`-`; the `+` is a form's too).
+ * break and a tab, and how a line begins where two texts are compared (`-`; the `+` is a form's too). A mark
+ * nobody sees that the engine calls white (`\ufeff`) is no white space: it would be both.
  */
-export const WHITE = `(?:\\n-(?=\\s)|[\\s\\u21b5\\u21c6]|\\+|${SLASH}{1,4}[nrtfv]|%(?:25)*(?:20|2[bB]|0[9aAdD]|[cC]2%(?:25)*[aA]0)|${entity('nbsp', '32|160|9|10|13|[xX](?:20|[aA]0|0?[9aAdD])')}|${SLASH}{1,2}u00(?:20|0[9aAdD]|[aA]0))`;
+export const WHITE = `(?:\\n-(?=\\s)|[^\\S\\ufeff]|[\\u21b5\\u21c6]|\\+|${SLASH}{1,4}[nrtfv]|%(?:25)*(?:20|2[bB]|0[9aAdD]|[cC]2%(?:25)*[aA]0)|${entity('nbsp', '32|160|9|10|13|[xX](?:20|[aA]0|0?[9aAdD])')}|${SLASH}{1,2}u00(?:20|0[9aAdD]|[aA]0))`;
 
 /** What a page writes between two letters and nobody sees: a soft hyphen, spaces and joiners of no width. */
 const UNSEEN = '\u00ad\u200b\u200c\u200d\u2060\ufeff';
@@ -97,7 +101,7 @@ export interface ReadBack {
 }
 
 /** A text with each `written` part of it read `as` something no longer, or nothing where none is read otherwise. */
-function readAs(from: ReadBack, written: RegExp, as: (part: string) => string): ReadBack | undefined {
+export function readAs(from: ReadBack, written: RegExp, as: (part: string) => string): ReadBack | undefined {
   const { text } = from;
   let at: Int32Array | undefined;
   let said = '';
@@ -146,6 +150,21 @@ function letterOf(part: string): string {
   if (part.length > 2) return String.fromCharCode(Number.parseInt(part.slice(2), 16));
   return BREAKS[c] ?? (/\w/.test(c) ? part : c);
 }
+
+/** How a name that markup calls a letter by begins, each longer one first. */
+const NAME_BEGUN = Object.values(NAMES)
+  .flatMap((name) => Array.from({ length: name.length }, (_, i) => name.slice(0, name.length - i)))
+  .join('|');
+/** What stands at a cut of a sign that was written longer (`%5`, `&quo`, `\\u00`), and of a letter in several bytes. */
+const CUT_SIGN = new RegExp(
+  `(?:(?:%[89a-f][\\da-f])*(?:%[\\da-f]?)?|&(?:#(?:x[\\da-f]*|\\d*)|${NAME_BEGUN})?|\\\\(?:u[\\da-f]{0,3})?)$`,
+  'i',
+);
+/** A text read back up to where it was cut, without a sign that was cut in two. */
+export const withoutCutSign = ({ text, at }: ReadBack): ReadBack => ({
+  text: text.replace(CUT_SIGN, ''),
+  at,
+});
 
 /** How deep one writing is read in another: JSON in JSON in an attribute, in quotes, is four. */
 const DEEPEST = 5;

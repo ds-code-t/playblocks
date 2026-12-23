@@ -17,6 +17,7 @@ import {
   spacesAsOne,
   WORD,
 } from '../template/index.ts';
+import { toPosix } from './paths.ts';
 
 /**
  * The run's own key for what is told of secrets, made by the reporter and handed to its workers. It is
@@ -71,8 +72,11 @@ export function beginningsOf(value: string): string[] {
 
 /** Values as the reporter is told of them: it finds each wherever it stands, and each of the `words` by itself. */
 export function toldOf(told: readonly string[], words = told): ToldValues {
-  // One that looks written itself (`50%41`) as a text read back has it too, but for a sign or two.
-  const read = told.map(readThrough).filter((v) => v.length >= LEAST_CUT);
+  // One that looks written itself (`50%41`) as a text read back has it too, but for a sign or two; and an
+  // address writes a `\` in its path as `/`.
+  const read = told
+    .flatMap((v) => [readThrough(v), ...(v.includes('\\') ? [toPosix(v)] : [])])
+    .filter((v) => v.length >= LEAST_CUT);
   const values = [...new Set([...told, ...read])];
   const spaced = values.filter((v) => /\s/.test(v)).map((v) => spacesAsOne({ text: v }).text);
   return {
@@ -249,7 +253,7 @@ export class ToldSecrets {
       return this.has(word) || (plain !== word && this.has(plain));
     };
     // Of one cut between two words each word is known by itself.
-    return maskCut(text, (words, whole) => !whole && this.#begins(words)).replace(WORD, (word) =>
+    return maskCut(text, (words, at) => !at && this.#begins(words)).replace(WORD, (word) =>
       known(word)
         ? MASK
         : PARTS.test(word)

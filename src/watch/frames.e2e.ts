@@ -1,10 +1,12 @@
-// EventSource frames, and the frame-size setting for WebSocket text.
+// EventSource frames, and the frame-size setting for WebSocket text: a frame is masked while a secret in it
+// is whole, and cut between two words, so that one only a later line tells of stands whole or not at all.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import { test } from 'node:test';
 import { detectBrowsers } from '../config/index.ts';
+import { masker, setWatchMasker } from './masker.ts';
 import { Watch } from './watch.ts';
 
 function chrome() {
@@ -25,7 +27,7 @@ test('an EventSource frame reaches the watch', async (t) => {
         'cache-control': 'no-cache',
         connection: 'keep-alive',
       });
-      r.write('event: ping\ndata: hello-from-sse\n\n');
+      r.write('event: ping\ndata: hello from sse\n\n');
       return;
     }
     r.writeHead(200, { 'content-type': 'text/html' });
@@ -50,10 +52,13 @@ test('an EventSource frame reaches the watch', async (t) => {
   }
   const row = w.rows.find((r) => r.kind === 'net' && r.sub === 'eventsource');
   assert.ok(hit, JSON.stringify(w.rows.filter((r) => r.kind === 'net').slice(0, 8)));
-  assert.ok(String(row?.text).length <= 8);
+  assert.equal(row?.text, 'hello…');
 });
 
-test('a WebSocket frame keeps only the configured number of characters', async (t) => {
+test('a WebSocket frame keeps only the configured number of characters, cut after its secrets are masked', async (t) => {
+  const none = masker;
+  setWatchMasker({ ...none, mask: (text) => text.replaceAll('Qjo brimvel', '******') });
+  t.after(() => setWatchMasker(none));
   const server = createServer((_q, r) => {
     r.writeHead(200, { 'content-type': 'text/html' });
     r.end('<!doctype html><script>new WebSocket("ws://" + location.host + "/ws");</script>');
@@ -66,8 +71,10 @@ test('a WebSocket frame keeps only the configured number of characters', async (
     socket.write(
       `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
     );
-    const payload = Buffer.from('abcdefghijklmnopqrstuvwxyz');
-    socket.write(Buffer.concat([Buffer.from([0x81, payload.length]), payload]));
+    for (const said of ['abcde fghijklmnopqrstuvwxyz', 'is Qjo brimvel', 'abcdefghijklmnopqrstuvwxyz']) {
+      const payload = Buffer.from(said);
+      socket.write(Buffer.concat([Buffer.from([0x81, payload.length]), payload]));
+    }
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as { port: number }).port;
@@ -80,15 +87,14 @@ test('a WebSocket frame keeps only the configured number of characters', async (
   const w = new Watch({ frameBytes: 10 });
   await w.attach(page);
   await page.goto(`http://127.0.0.1:${port}/`);
-  let row: { text?: string; bytes?: number } | undefined;
-  for (let i = 0; i < 25; i++) {
-    await new Promise((r) => setTimeout(r, 100));
-    row = w.rows.find((r) => r.kind === 'ws' && r.sub === 'received') as
-      | { text?: string; bytes?: number }
-      | undefined;
-    if (row) break;
-  }
-  assert.ok(row, JSON.stringify(w.rows.filter((r) => r.kind === 'ws').slice(0, 6)));
-  assert.equal(row.bytes, 26);
-  assert.equal(row.text, 'abcdefghij');
+  const told = () => w.rows.filter((r) => r.kind === 'ws' && r.sub === 'received');
+  for (let i = 0; i < 25 && told().length < 3; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual(
+    told().map(({ text, bytes }) => [text, bytes]),
+    [
+      ['abcde…', 27],
+      ['is ******', 14],
+      ['…', 26],
+    ],
+  );
 });

@@ -107,11 +107,18 @@ export default defineConfig({ workers: 2, reporter: [['playblocks/reporter'],
   }
 });
 
-test('nor one in boxes the test did not type, or cut between two of its words by the watch', async (t) => {
+test('nor one the page shows in boxes, in parts or in capitals that the test did not type, or cut between two of its words by the watch', async (t) => {
   const words = 'Zebru qvilt 48 mqrbza';
   const boxes = ['LIC-TR4V', 'Q9ZK', '2MW7'].map(
     (part, i) => `<label>P${i + 1} <input value="${part}"></label>`,
   );
+  // Shown to whoever it was made for: in capitals, a group in each of some parts one may write in, and in
+  // fields that a style shows from the right.
+  const made = `<p>Key WD7K-Q3XP-9RB2 is yours</p><p id="parts">${['WD7K', 'Q3XP', '9RB2']
+    .map((part) => `<span contenteditable>${part}</span>`)
+    .join('')}</p><div style="display:flex;flex-direction:row-reverse">${['5FJ8', 'VN6T', 'MZ4P']
+    .map((part, i) => `<input aria-label="T${i}" value="${part}">`)
+    .join('')}</div>`;
   const nine = `${'word '.repeat(9)}${words} and more`;
   const dir = freshProject(t, {
     'playwright.config.ts': `import { defineConfig } from 'playblocks';
@@ -121,7 +128,7 @@ export default defineConfig({ workers: 1, reporter: [['playblocks/reporter'], ['
 test('boxes', async ({ page }) => {
   profile({ timeline: 'dense' });
   await page.setContent(process.env.PAGE);
-  await pb('log "{{secret:KEY}} {{secret:WORDS}}"');
+  await pb('log "{{secret:KEY}} {{secret:WORDS}} {{secret:MADE}} {{secret:TURNED}}"');
   await pb('click the 1st Button');
   await page.locator('textarea').fill('word '.repeat(37) + process.env.PLAYBLOCKS_SECRET_WORDS + ' and more');
   await page.locator('textarea').press('Tab');
@@ -136,13 +143,15 @@ test('boxes', async ({ page }) => {
     ...process.env,
     PLAYBLOCKS_SECRET_KEY: 'tr4v-q9zk-2mw7',
     PLAYBLOCKS_SECRET_WORDS: words,
+    PLAYBLOCKS_SECRET_MADE: 'wd7k-q3xp-9rb2',
+    PLAYBLOCKS_SECRET_TURNED: 'mz4p-vn6t-5fj8',
     // No piece of them stands in a file of the project.
-    PAGE: `<div>${boxes.join('')}</div><button onclick="said.className = 'on'">${nine}</button>
+    PAGE: `<div>${boxes.join('')}</div>${made}<button onclick="said.className = 'on'">${nine}</button>
       <label>Note <textarea></textarea></label><pre id="said">${nine}</pre>`,
   };
   await assert.rejects(runTests(dir, {}, env), /1 failed/);
   const files = filesLeft(dir);
-  assert.deepEqual(standsIn(files, /TR4V|Q9ZK|2MW7|Zebru|qvilt|mqrbza/gi), []);
+  assert.deepEqual(standsIn(files, /TR4V|Q9ZK|2MW7|Zebru|qvilt|mqrbza|WD7K|Q3XP|9RB2|MZ4P|VN6T|5FJ8/gi), []);
   const watched = files.find(([p]) => p.endsWith('watch.ndjson'))?.[1] ?? '';
   assert.match(watched, /"where":\["pre \\"(?:word ){9}\*{6}…\\" #said"/);
   assert.match(watched, /"value":"(?:word ){37}\*{6}…"/);

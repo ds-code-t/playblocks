@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { filesLeft, freshProject } from '../../scripts/testkit.ts';
+import { filesLeft, freshProject, standsIn } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
 const SECRET = 'ZQ7x-Vault9';
@@ -173,4 +173,36 @@ test("what a run leaves, Playwright's own report too, holds no secret a line mar
   const report = files.find(([p]) => p.endsWith('last-run.json'))![1];
   assert.match(report, /enter \\"\*{6}\\" mask into the \\"Note\\" Textbox/);
   assert.ok((report.match(/"message": "Error: card \*{6} refused/g) ?? []).length >= 4);
+});
+
+test('nor how a page says a card in groups to its console, at each key and later', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    't.spec.ts': `import { pb, test } from 'playblocks';
+const PAGE = \`<label>Card <input id="c"></label><p id="said">-</p><script>
+const c = document.getElementById('c');
+c.oninput = () => {
+  const groups = c.value.replace(/(.{4})(?=.)/g, '$1 ');
+  console.log('Card ' + groups);
+  console.log('order', { card: groups });
+  console.log('Split ' + groups.replaceAll(' ', ' | '));
+  setTimeout(() => console.log('Checked ' + groups), 700);
+};
+</script>\`;
+test('groups', async ({ page }) => {
+  await page.route('https://shop.test/**', (r) => r.fulfill({ contentType: 'text/html', body: PAGE }));
+  await page.goto('https://shop.test/');
+  await pb('enter "{{secret:CARD}}" into the "Card" Textbox');
+  await page.waitForTimeout(1200);
+  throw new Error('over');
+});
+`,
+  });
+  const env = { ...process.env, PLAYBLOCKS_SECRET_CARD: '4539148803436467' };
+  await assert.rejects(runTests(dir, {}, env), /1 failed/);
+  const files = filesLeft(dir);
+  assert.deepEqual(standsIn(files, /4539 \d|1488 0|0343 6|\*{6} \d|\| \d|4539148/g), []);
+  const watched = files.find(([p]) => p.endsWith('watch.ndjson'))![1];
+  assert.match(watched, /"text":"Checked \*{6}"/);
 });

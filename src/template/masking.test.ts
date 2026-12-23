@@ -31,6 +31,37 @@ test('a value is masked in each way a file writes it', () => {
   assert.equal(maskWhole('a.b axb', { value: 'a.b', anyCase: false }), '****** axb');
 });
 
+test('a value is masked in a pattern and three texts deep in quotes, and each way of a letter counts by itself', () => {
+  const mask = (text: string, value: string) => maskWhole(text, { value, anyCase: false });
+  const value = 'a.b*c+d?e^f$g{h}i(j)k|l[m]n';
+  const pattern = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  assert.equal(mask(`is no /${pattern}/`, value), 'is no /******/');
+  assert.equal(mask(JSON.stringify(`is no /${pattern}/`), value), '"is no /******/"');
+  let deep = 'dom\\user "x"';
+  for (let i = 0; i < 3; i++) deep = JSON.stringify(deep).slice(1, -1);
+  assert.equal(mask(`at ${deep}.`, 'dom\\user "x"'), 'at ******.');
+  assert.equal(mask('https://shop.test/dom/user?a', 'dom\\user'), 'https://shop.test/******?a');
+  for (const [c, ways] of Object.entries({
+    '\u00e9': ['\u00e9', '&#233;', '\\u00e9', '%C3%A9'],
+    "'": ["'", "''", '&apos;', '&#39;', "\\'", '%27'],
+    '/': ['/', '\\/', '%2F'],
+    ' ': [' ', '&nbsp;', '\\u0020', '\\u00a0', '%C2%A0', '%20', '+', '\u00a0'],
+  }))
+    for (const way of ways) assert.equal(mask(`(Kv7${way}abc)`, `Kv7${c}abc`), '(******)', way);
+  for (const way of ['&zwnj;', '&zwj;', '&NoBreak;', '&shy;', '&ZeroWidthSpace;'])
+    assert.equal(mask(`(Kv7${way}abc)`, 'Kv7abc'), '(******)', way);
+  // What nobody sees is no white space too: a run of it, of 30 or of thousands, is read once.
+  for (const many of [30, 3000]) {
+    const marks = `Vqltz${'\ufeff'.repeat(many)}.`;
+    const t0 = performance.now();
+    assert.equal(
+      maskAll(`${marks}<b>Vqltz xumbr</b>`, [{ value: 'Vqltz xumbr', anyCase: false }], []),
+      `${marks}<b>******</b>`,
+    );
+    assert.ok(performance.now() - t0 < 1000, `${performance.now() - t0} ms`);
+  }
+});
+
 test('how a value begins is masked, as many of its letters as stand there', () => {
   const begun = (text: string, value = 'ZQ7x-Vault9', least = 3) =>
     maskBegun(text, { value, anyCase: false, least });
@@ -40,6 +71,15 @@ test('how a value begins is masked, as many of its letters as stand there', () =
   assert.equal(begun('/find/P%26s%227', HARD), '/find/******');
   assert.equal(begun('<p>P&amp;s"7&lt;</p>', HARD), '<p>******</p>');
   assert.equal(begun('abc', 'abc'), 'abc', 'the whole of it is the mask of the value');
+  for (const [text, want] of [
+    ['Card 4539 148 of', 'Card ****** of'],
+    ['Card 4539-1488 03, 4 left', 'Card ******, 4 left'],
+    ['/check?card=4539%201488&n=9', '/check?card=******&n=9'],
+    ['4539&nbsp;1488', '******'],
+  ])
+    assert.equal(begun(text, '4539148803436467'), want, 'a long one in groups');
+  assert.equal(begun('for tr4v q9z', 'tr4v-q9zk-2mw7'), 'for ******', 'with other signs than its own');
+  assert.equal(begun('hun ter', 'hunter'), '****** ter', 'a word is in no groups');
   assert.equal(maskBegun('found ZQ7X-v', { value: 'zq7x-vault9', anyCase: true, least: 3 }), 'found ******');
   // A long one (a token of some thousand letters) costs one walk over the text.
   const token = Array.from({ length: 4000 }, (_, i) => (i * 7919).toString(36)).join('');
@@ -166,6 +206,12 @@ test('how a value begins is masked where Playwright cut a text inside it, and no
     'Search-2024',
     '7304-Farnok-1x',
     '5 of it',
+    'Vqltzarn\nxumbrmwq 31',
+    'Zvqkxjw%41Kwzqhxp&lt;9',
+    `"Jqxwzvk'&<Hzkqpfj>\\`,
+    'Fjordkelp & Vexquill99 zorbat',
+    'Wyzgrel&Vexquill99',
+    '\u9752\u3044\u9ce5\u306e\u79d8\u5bc6\u306e\u9375\u56db\u5341\u4e8c',
   ];
   const begins = beginningOf(values.map((value) => ({ value, anyCase: false })));
   const pad = (n: number) => 'word '.repeat(n).slice(0, n);
@@ -234,6 +280,27 @@ test('how a value begins is masked where Playwright cut a text inside it, and no
       "1) <p>…</p> aka getByText('Kv7-', { exact: true })",
       "1) <p>…</p> aka getByText('Kv7-', { exact: true })",
       'a name told whole',
+    ],
+    // As something else wrote it, a sign of that cut in two.
+    ['say {"key":"Vqltzarn\\nxumbrmwq…', 'say {"key":"******…', 'in JSON that a page shows'],
+    [
+      'say {"key":"Zvqkxjw%41Kwzqhxp&amp;…',
+      'say {"key":"******…',
+      'one that looks written itself, in markup',
+    ],
+    ["say &quot;Jqxwzvk'…", 'say ******…', "at a quote of the value's own"],
+    [
+      `<p>${pad(27)}Fjordkelp &amp; Vexq…</p>`,
+      `<p>${pad(27)}******…</p>`,
+      "in markup, at an element's 49th letter",
+    ],
+    [`<p>${pad(35)}Fjordkelp &am…</p>`, `<p>${pad(35)}******…</p>`, 'inside a sign'],
+    ['is "Wyzgrel&amp;…"', 'is "******…"', 'between two words, where a sign as markup writes it ends one'],
+    ['is "Wyzgrel…"', 'is "Wyzgrel…"', "a word of the page's own"],
+    [
+      'button "\u79c1\u305f\u3061\u306f\u9752\u3044\u9ce5\u306e\u79d8\u5bc6\u306e\u9375\u56db…"',
+      'button "\u79c1\u305f\u3061\u306f******…"',
+      'in a language that writes no spaces',
     ],
     ['Kv7-ab stands here', 'Kv7-ab stands here', 'nothing cut'],
   ])

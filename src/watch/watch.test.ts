@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { diagnose, redactText, Watch } from './index.ts';
+import { diagnose, redactText, setWatchMasker, Watch } from './index.ts';
+import { masker } from './masker.ts';
 
 test('rows are numbered, carry the step they are of, and read by cursor, kind, level, text and fields', async () => {
   const w = new Watch({ ring: 10 });
@@ -34,6 +35,29 @@ test('secrets are redacted before a row is kept', () => {
   const t = redactText('Authorization: Bearer abc.def password=hunter2 token: "xyz" ok', hit);
   assert.doesNotMatch(t, /abc\.def|hunter2|xyz/);
   assert.ok(hit.has('password'));
+});
+
+test('a secret is masked in every field of a row, one of a new name too, but for what PlayBlocks names a row by', (t) => {
+  const none = masker;
+  setWatchMasker({ ...none, mask: (text) => text.replaceAll('Zq7x', '******').replaceAll('net', '***') });
+  t.after(() => setWatchMasker(none));
+  const w = new Watch();
+  const row = w.push({
+    kind: 'net',
+    sub: 'finished',
+    ms: 12,
+    initiator: 'https://shop.test/moved?q=Zq7x:1',
+    stack: ['(anonymous) https://shop.test/moved?q=Zq7x:1'],
+    'a new one': { of: ['Zq7x'] },
+  });
+  assert.equal(row?.kind, 'net');
+  assert.equal(row?.initiator, 'https://shop.test/moved?q=******:1');
+  assert.deepEqual(row?.['a new one'], { of: ['******'] });
+  assert.doesNotMatch(JSON.stringify(w.rows), /Zq7x/);
+  // What is known to be one only later.
+  setWatchMasker({ ...none, mask: (text) => text.replaceAll('moved', '******') });
+  w.maskAgain();
+  assert.doesNotMatch(JSON.stringify(w.rows), /moved/);
 });
 
 test('diagnose summarises errors, failed requests, console problems and the last input', () => {

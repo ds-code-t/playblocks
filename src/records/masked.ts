@@ -29,14 +29,26 @@ const TOLD_BY: Record<string, RegExp> = {
 const OWN_NAME = /^[a-z]\w*$/i;
 
 /**
- * A record, or a part of one, with each of its texts masked, and its numbers as they are. Its own names
- * stay, since it is read by them, whatever a secret is (`steps`), and so do the words it is told apart by
- * (`passed`); those of a value it holds are masked.
+ * A number that may be a secret by itself (a card's, an account's), as it is written: one of eight digits or
+ * more. Of fewer, any time and size holds some.
+ */
+const LONG_NUMBER = /^-?(\d{8,})$/;
+const secretNumber = (written: string, mask: (text: string) => string): boolean => {
+  const digits = LONG_NUMBER.exec(written)?.[1];
+  return digits !== undefined && mask(digits) === MASK;
+};
+
+/**
+ * A record, or a part of one, with each of its texts masked, and each number that is a secret as a whole
+ * (`secretNumber`); any other stays as it is. Its own names stay, since it is read by them,
+ * whatever a secret is (`steps`), and so do the words it is told apart by (`passed`); those of a value it
+ * holds are masked.
  */
 export function maskedRecord<T>(value: T, mask: (text: string) => string): T {
   const theirs = askedOnce((name) => textOf(name, undefined, mask));
   const walk = (v: unknown, key?: string, held = false): unknown => {
     if (typeof v === 'string') return key && !held && TOLD_BY[key]?.test(v) ? v : textOf(v, key, mask);
+    if (typeof v === 'number') return secretNumber(String(v), mask) ? MASK : v;
     if (Array.isArray(v)) return v.map((x) => walk(x, key, held));
     if (!v || typeof v !== 'object') return v;
     return mapTold(
@@ -51,18 +63,31 @@ export function maskedRecord<T>(value: T, mask: (text: string) => string): T {
 /** What this process writes of a run beside its record (where it stands paused), without the secrets it knows. */
 export const toldRecord = <T>(value: T): T => maskedRecord(value, maskText);
 
-/** A JSON text with each text in it masked by itself: the rest of it, its numbers too, stays as it is written. */
+/** Whether a text is JSON, as whoever reads it reads one. */
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text.replace(/^\ufeff/, ''));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A JSON text with each text in it, and each number that is a secret as a whole, masked by itself: the rest
+ * of it stays as it is written. One that no reader takes for JSON (`{ card: '…' }`) is masked as any text is.
+ */
 export function maskedJson(json: string, mask: (text: string) => string): string {
+  if (!isJson(json)) return textOf(json, undefined, mask);
   let key: string | undefined;
-  return json.replace(/("(?:[^"\\]|\\.)*")(\s*:)?/g, (token, written: string, colon: string | undefined) => {
-    let text: string;
-    try {
-      text = JSON.parse(written) as string;
-    } catch {
-      return token;
-    }
-    const out = textOf(text, colon ? undefined : key, mask);
-    if (colon) key = text;
-    return out === text ? token : `${JSON.stringify(out)}${colon ?? ''}`;
-  });
+  return json.replace(
+    /("(?:[^"\\]|\\.)*")(\s*:)?|-?\d[\d.eE+-]*/g,
+    (token, written: string | undefined, colon: string | undefined) => {
+      if (written === undefined) return secretNumber(token, mask) ? `"${MASK}"` : token;
+      const text = JSON.parse(written) as string;
+      const out = textOf(text, colon ? undefined : key, mask);
+      if (colon) key = text;
+      return out === text ? token : `${JSON.stringify(out)}${colon ?? ''}`;
+    },
+  );
 }

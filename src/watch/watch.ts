@@ -18,7 +18,7 @@ import {
 import { dirname, join } from 'node:path';
 import type { BrowserContext, Page, Request } from '@playwright/test';
 import { openSession } from '../own/index.ts';
-import { toldShort } from '../registry/index.ts';
+import { betweenWords, cutBy, toldShort } from '../registry/index.ts';
 import { type CallStack, PageAsks } from './again.ts';
 import { feedOf } from './feed.ts';
 import { masked, masker, words } from './masker.ts';
@@ -125,6 +125,14 @@ interface NetBody {
   timing?: { dns?: number; conn?: number; tls?: number; ttfb?: number; dl?: number };
 }
 
+/** An answer's address, its headers and who asked for it hold a page's words as a row does, and are masked as one is. */
+function maskAnswer(b: NetBody): void {
+  b.url = String(words(b.url));
+  b.headers = words(b.headers) as NetBody['headers'];
+  if (b.initiator) b.initiator = String(words(b.initiator));
+  if (b.redirects) b.redirects = words(b.redirects) as string[];
+}
+
 /** How much of a WebSocket or EventSource frame is kept. The shipped default is 200 characters. */
 function frameBytes(override?: number): number {
   return override && override > 0 ? Math.floor(override) : 200;
@@ -227,14 +235,28 @@ function headers(h: Record<string, string>, hit: Set<string>): Record<string, st
   return out;
 }
 
-/** A page's text as a row holds it: masked while its secrets are whole, then cut. */
-const cap = (t: string, most = TEXT_CAP) => toldShort(masked(t), most);
+/**
+ * A page's text as a row holds it: masked while its secrets are whole, then cut. The page is heard first,
+ * since it may write a secret its own way (in groups), which a mask of how one begins would cut in two.
+ */
+const cap = (t: string, most = TEXT_CAP) => toldShort(String(words(t)), most);
 
-/** The fields of a row that hold a page's words, not PlayBlocks' own. */
-const WORDS = [
-  ...['text', 'args', 'where', 'stack', 'url', 'body', 'headers', 'redirects'],
-  ...['target', 'value', 'name', 'file'],
-];
+/** The same for what comes over a socket, a first word longer than that left out. */
+const capFrame = (t: string, most: number) => cutBy(betweenWords)(String(words(t)), most);
+
+/**
+ * The fields of a row that PlayBlocks or Chrome fills by itself: a kind, a number, a name from a list. Any
+ * other may hold a page's words and is masked, so a new one is until it is named here.
+ */
+const OWN_FIELDS = new Set([
+  ...['seq', 'at', 'kind', 'sub', 'level', 'step', 'stepRef', 'title', 'id', 't', 'ms', 'by', 'key', 'role'],
+  ...['method', 'type', 'mime', 'code', 'cause', 'protocol', 'via', 'renderBlocking'],
+]);
+/** A row, or a part of one, whose page's words are masked in place. */
+function maskWords(row: Record<string, unknown>): void {
+  for (const [k, v] of Object.entries(row))
+    if (!OWN_FIELDS.has(k) && (typeof v === 'string' || typeof v === 'object')) row[k] = words(v);
+}
 
 /** Those that hold the line a step says: masked as it came, and again with what was a secret in it all along. */
 const SAID = ['title', 'step'];
@@ -249,7 +271,7 @@ type Waiter = (row: WatchRow) => void;
  */
 function bodyOf(body: string | null, hit: Set<string>): { body?: string } {
   if (!body) return {};
-  let out = masked(body);
+  let out = body;
   try {
     const j = JSON.parse(body) as unknown;
     const mask = (v: unknown): unknown =>
@@ -266,7 +288,7 @@ function bodyOf(body: string | null, hit: Set<string>): { body?: string } {
               }),
             )
           : v;
-    out = masked(JSON.stringify(mask(j)));
+    out = JSON.stringify(mask(j));
   } catch {}
   return { body: cap(out, 4096) };
 }
@@ -431,15 +453,15 @@ export class Watch {
     const slot: NetBody & { pending?: Promise<void> } = {
       id,
       size: extra.bytes ?? 0,
-      // A body and its address hold a page's words as a row does, and are masked as one is.
-      url: String(words(redactUrl(r.url(), hit))),
+      url: redactUrl(r.url(), hit),
       headers: {},
       ...(extra.protocol ? { protocol: extra.protocol } : {}),
       ...(extra.via ? { via: extra.via } : {}),
       ...(extra.initiator ? { initiator: extra.initiator } : {}),
-      ...(extra.redirects?.length ? { redirects: words(extra.redirects) as string[] } : {}),
+      ...(extra.redirects?.length ? { redirects: extra.redirects } : {}),
       ...(extra.timing ? { timing: extra.timing } : {}),
     };
+    maskAnswer(slot);
     this.#bodies.set(id, slot);
     slot.pending = (async () => {
       const res = await r.response().catch(() => null);
@@ -447,7 +469,7 @@ export class Watch {
       slot.status = res.status();
       slot.mime = res.headers()['content-type']?.split(';')[0];
       const rawHeaders = await res.allHeaders().catch(() => res.headers());
-      slot.headers = words(headers(rawHeaders, hit)) as typeof slot.headers;
+      slot.headers = headers(rawHeaders, hit);
       const known = extra.bytes ?? 0;
       if (known > this.#bodyCap) {
         slot.size = known;
@@ -489,7 +511,7 @@ export class Watch {
       ...(step ? { step: step.title, stepRef: step.ref } : {}),
     } as WatchRow;
     for (const [k, v] of Object.entries(row)) if (v === undefined || v === '') delete row[k];
-    for (const k of WORDS) if (row[k] !== undefined) row[k] = words(row[k]);
+    maskWords(row);
     if (from) this.#from.set(row, from);
     this.rows.push(row);
     if (this.rows.length > this.#ring) this.rows.splice(0, this.rows.length - this.#ring);
@@ -512,15 +534,13 @@ export class Watch {
    */
   maskAgain(): void {
     const again = (row: WatchRow) => {
-      for (const k of WORDS) if (row[k] !== undefined) row[k] = words(row[k]);
+      maskWords(row);
       for (const k of SAID) if (typeof row[k] === 'string') row[k] = masked(row[k]);
       return row;
     };
     this.rows.forEach(again);
     for (const b of this.#bodies.values()) {
-      b.url = String(words(b.url));
-      b.headers = words(b.headers) as typeof b.headers;
-      if (b.redirects) b.redirects = words(b.redirects) as string[];
+      maskAnswer(b);
       const text = b.text && String(words(b.text));
       if (text === b.text) continue;
       b.text = text;
@@ -611,7 +631,7 @@ export class Watch {
         .filter(Boolean)
         .slice(0, 20);
       // As they may be kept now, not once the frame is mapped: a secret may be typed at this moment.
-      const text = words(cap(redactText(e.message.split('\n')[0], hit)));
+      const text = cap(redactText(e.message.split('\n')[0], hit));
       const said = words(frames) as string[];
       const first = frames[0];
       const step = this.#stepOf(page);
@@ -733,7 +753,7 @@ export class Watch {
           kind: 'ws',
           sub,
           url,
-          text: String(f.payload).slice(0, this.#frameBytes),
+          text: capFrame(String(f.payload), this.#frameBytes),
           bytes: f.payload.length,
         });
       ws.on('framesent', frame('sent'));
@@ -902,7 +922,7 @@ export class Watch {
           sub: 'eventsource',
           id: e.requestId,
           ...(e.eventName ? { name: e.eventName } : {}),
-          text: cap(String(e.data ?? '')).slice(0, this.#frameBytes),
+          text: capFrame(String(e.data ?? ''), this.#frameBytes),
         });
       });
       // A dedicated worker is a child of this page. Flattened events for a session Playwright
@@ -1046,7 +1066,7 @@ export function diagnose(
   const lines: string[] = [];
   if (failure) {
     lines.push(`failure: ${failure.title ?? ''}${failure.step ? ` at step "${failure.step}"` : ''}`.trim());
-    if (failure.message) lines.push(`message: ${cap(failure.message.split('\n')[0], 300)}`);
+    if (failure.message) lines.push(`message: ${toldShort(failure.message.split('\n')[0], 300)}`);
   }
   const reqs = new Map<number, WatchRow>();
   for (const r of rows) if (r.kind === 'net' && r.sub === 'request') reqs.set(r.id as number, r);
@@ -1078,7 +1098,7 @@ export function diagnose(
   if (consoleBad.length) {
     lines.push(`console errors and warnings (${consoleBad.length}):`);
     for (const c of consoleBad.slice(-6))
-      lines.push(`  #${c.seq} ${c.level} ${cap(String(c.text), 200)}${c.where ? ` @ ${c.where}` : ''}`);
+      lines.push(`  #${c.seq} ${c.level} ${toldShort(String(c.text), 200)}${c.where ? ` @ ${c.where}` : ''}`);
   }
   if (input.length) {
     // In a test run this is the test's own input; in the Workbench, the person's.

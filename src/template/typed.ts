@@ -14,10 +14,10 @@
 // And a page may write a secret its own way in the very field it is typed into: in capitals, in groups
 // of four (a licence key, a voucher, an IBAN), cut short. What that field holds is the secret all the
 // same, so the text it was made into is masked by value too, there and wherever else it stands. A long
-// one with a digit in it (`LONG`) is known by its letters and digits in any text: a page that takes a
-// card or a key says it again in groups or in capitals, whatever its field did with it.
+// one with a digit in it (`knownApart`) is known by its letters and digits in any text, typed or not: a page
+// that takes a card or a key, or was made for whoever has it, says it in groups or in capitals.
 import { getTestScope } from '../data/index.ts';
-import { type Begun, decoded, holdsValue, type Masked, maskAll } from './masking.ts';
+import { bareOf, type Begun, decoded, holdsValue, knownApart, type Masked, maskAll } from './masking.ts';
 import { fieldsTogether } from './pieces.ts';
 import { maskAs, maskBeginnings, maskedBeginnings, maskedValues } from './resolve.ts';
 
@@ -125,9 +125,6 @@ function cutByAnother(text: string): boolean {
   return known.some((value) => !whole.includes(value) && rest.includes(value));
 }
 
-/** A text's letters and digits alone, their case aside. */
-const bareOf = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
-
 /**
  * The secrets the running test typed into a page so far (outside a test: this process), each once. `kept`:
  * the letters and digits of it that a field kept, its own but where a mask drops some.
@@ -148,25 +145,53 @@ export function fieldsHold(texts: () => string[]): void {
     if (part.length >= 3) maskAs(value, part, getTestScope());
 }
 
-/**
- * From so many letters and digits on, one of them a digit, a secret is told by them alone in any text of
- * the page: fewer, or a word, are in other words too.
- */
-const LONG = 8;
-/** What may stand between two of them where a page writes them in groups. */
+/** What may stand between two letters of a secret where a page writes them in groups. */
 const APART = '[^\\p{L}\\p{N}<>]{0,3}';
+/** The most letters a secret is known by alone: a whole reply that is one is said in no groups. */
+const MOST_LETTERS = 200;
+
+/** A secret known by its letters alone. */
+interface Lettered {
+  value: string;
+  owner?: object;
+  letters: string;
+}
+/** Those of every secret, made once for as long as what is masked stays: a page's every line asks them. */
+let lettered: { of?: readonly Masked[]; all: Lettered[] } = { all: [] };
+function allLettered(): Lettered[] {
+  const of = maskedValues();
+  if (lettered.of === of) return lettered.all;
+  // A secret and the ways a page writes it have the same letters: the first of them stands for all.
+  const all = new Map<string, Lettered>();
+  for (const { value } of of) {
+    const letters = value.length < 2 * MOST_LETTERS ? bareOf(value) : '';
+    if (knownApart(letters) && letters.length <= MOST_LETTERS && !all.has(letters))
+      all.set(letters, { value, letters });
+  }
+  lettered = { of, all: [...all.values()] };
+  return lettered.all;
+}
+
+/** The secrets a page may say in groups: those the test typed, by what its fields kept of each too, and every other. */
+function saidApart(): Lettered[] {
+  const typed = [...typedSecrets.values()].flatMap(({ value, owner, kept }) =>
+    [...kept].filter(knownApart).map((letters) => ({ value, owner, letters })),
+  );
+  const all = allLettered();
+  if (!typed.length && !all.length) return [];
+  const had = new Set(typed.map((t) => t.letters));
+  // A page of this test says it: masked so while the test runs, though the secret may be one of the whole run.
+  const owner = getTestScope();
+  return [...typed, ...all.filter((a) => !had.has(a.letters)).map((a) => ({ ...a, owner }))];
+}
 
 /**
- * What a page says: each other way it writes a long secret the test typed is that secret from now on.
- * `rows`: what stands in a row there with a part of it in each (buttons, the attributes of one element),
- * where each group of three letters or more is one by itself, as it is in fields.
+ * What a page says: each other way it writes a long secret is that secret from now on. `rows`: what stands
+ * in a row there with a part of it in each (buttons, the attributes of one element), where each group of
+ * three letters or more is one by itself, as it is in fields.
  */
 export function pageSays(text: () => string, rows: () => string[][] = () => []): void {
-  const long = [...typedSecrets.values()].flatMap(({ value, owner, kept }) =>
-    [...kept]
-      .filter((letters) => letters.length >= LONG && /\p{N}/u.test(letters))
-      .map((letters) => ({ value, owner, letters })),
-  );
+  const long = saidApart();
   if (!long.length) return;
   // An address writes a space between two groups as `%20`.
   const said = decoded(text());
@@ -175,10 +200,12 @@ export function pageSays(text: () => string, rows: () => string[][] = () => []):
     if (bare.includes(letters))
       for (const [as] of said.matchAll(new RegExp([...letters].join(APART), 'giu')))
         if (as !== value) maskAs(value, as, owner);
-  for (const row of rows())
-    for (const { value, owner, letters } of long)
+  for (const row of rows()) {
+    const together = bareOf(row.join(''));
+    for (const { value, owner, letters } of long.filter((l) => together.includes(l.letters)))
       for (const { part } of fieldsTogether(row, [{ value: letters }]).values())
         if (part.length >= 3) maskAs(value, part, owner);
+  }
 }
 
 /** Give a text to a page by typing it: `type` is told of the masked values in it, if any. */

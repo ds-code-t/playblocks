@@ -48,6 +48,7 @@ import { Templates } from './entries.ts';
 import { keepLogAgain, writeEvidence } from './evidence.ts';
 import { type History, openHistory } from './logindex.ts';
 import { maskedJson, maskedRecord } from './masked.ts';
+import { changedFile, changedText } from './textfile.ts';
 import { hashSecret, RUN_KEY, ToldSecrets, type ToldValues } from './told.ts';
 import { encodePng } from '../select/index.ts';
 import { RUNNERS_PICTURE, TIMELINE_PICTURE } from './moments.ts';
@@ -169,12 +170,31 @@ const newAttempt = (): AttemptState => ({
   refOf: stepRefs(),
 });
 
-/** The files with a text in a folder and in those in it; the file itself, where it is one. */
-const textFilesIn = (at: string): string[] =>
+/** The files in a folder and in those in it; the file itself, where it is one. */
+const filesIn = (at: string): string[] =>
   (statSync(at, { throwIfNoEntry: false })?.isDirectory()
     ? readdirSync(at, { recursive: true, encoding: 'utf8' }).map((f) => join(at, f))
     : [at]
-  ).filter((f) => /\.(?:json|jsonl|ndjson|md|txt|ya?ml|html|ts)$/.test(f));
+  ).filter((f) => statSync(f, { throwIfNoEntry: false })?.isFile());
+
+/** The folder of the test's own output that a file stands in, itself where it stands in none there; undefined for one of anywhere else. */
+function outputOf(test: TestCase, file: string): string | undefined {
+  const outDir = test.parent.project()?.outputDir;
+  const at = outDir ? relative(outDir, file) : '..';
+  return isAbsolute(at) || at.startsWith('..') ? undefined : join(outDir!, at.split(sep)[0]!);
+}
+
+/** What is known of a text: what it is attached as, where it stands, and its kind. */
+interface TextKind {
+  name?: string;
+  path?: string;
+  contentType?: string;
+}
+/** Whether it may be JSON: it is called so, or not called a text of another kind. */
+const mayBeJson = ({ path = '', contentType }: TextKind): boolean =>
+  contentType
+    ? /json/.test(contentType) || !/^text\/|markdown|xml/.test(contentType)
+    : !/\.(?:md|txt|ya?ml|html|ts)$/.test(path);
 
 /** What a file is called for a text, as Playwright writes it. */
 const inName = (text: string): string => text.replace(/[^-0-9A-Za-z\u0080-\uffff]+/g, '-');
@@ -185,9 +205,6 @@ function endOf(name: string): string {
   while (Buffer.byteLength(signs.join('')) > 240) signs.shift();
   return signs.join('');
 }
-
-/** The kinds of file a text is in. */
-const TEXT_FILE = /^text\/|json|markdown|xml/;
 
 /** Playwright's kinds of step that a record's steps are of. */
 const STEP = /^(test\.step|expect)$/;
@@ -216,6 +233,8 @@ export default class PlayBlocksReporter implements Reporter {
   #toldPaths = false;
   /** The files such a report reads then under the names they had. */
   readonly #oldNames: { was: string; now: string }[] = [];
+  /** The project's own files among those, and where that report was told each stands (`#standIn`). */
+  readonly #standIns = new Map<TestResult['attachments'][number], { told: string; path: string }>();
   /** What the secret fields held as the test read last failed, by hash. */
   readonly #held = new ToldSecrets();
   /** How much was told of secrets as each test first began (`ToldSecrets.learned`). */
@@ -346,10 +365,7 @@ export default class PlayBlocksReporter implements Reporter {
       const was = a.name;
       a.name = this.#mask(was);
       if (a.name !== was && !this.#called.has(a)) this.#called.set(a, was);
-      if (!a.body || !TEXT_FILE.test(a.contentType)) continue;
-      const text = a.body.toString('utf8');
-      const masked = this.#maskFile(text, { json: /json/.test(a.contentType) });
-      if (masked !== text) a.body = Buffer.from(masked, 'utf8');
+      a.body &&= changedText(a.body, (text) => this.#maskFile(text, a), a.contentType) ?? a.body;
     }
   }
 
@@ -367,9 +383,12 @@ export default class PlayBlocksReporter implements Reporter {
       : undefined;
   }
 
-  /** What a record calls its copy of an attached file, or of a text attached, without the secrets in its name. */
-  #keptAs({ name, path, contentType }: TestResult['attachments'][number]): string {
-    if (path && existsSync(path)) return endOf(this.#nameOf(basename(path)));
+  /** What a record calls its copy of an attached file (`file`: its name), or of a text attached, without the secrets in its name. */
+  #keptAs(
+    { name, path, contentType }: TestResult['attachments'][number],
+    file = path && existsSync(path) ? basename(path) : undefined,
+  ): string {
+    if (file) return endOf(this.#nameOf(file));
     const ext = /gzip/.test(contentType)
       ? 'gz'
       : /json/.test(contentType)
@@ -380,23 +399,52 @@ export default class PlayBlocksReporter implements Reporter {
     return `${slug(this.#nameOf(name)).slice(0, 40) || 'attachment'}.${ext}`;
   }
 
-  /** Give each such copy that name: the test is over, and no report has read it yet. */
+  /**
+   * Give each such copy that name: the test is over, and no report has read it yet. One Playwright did not
+   * keep (`preserveOutput`) is told by it too.
+   */
   #renameCopies(attachments: TestResult['attachments']): void {
     /** One file attached twice under one name is one copy. */
     const now = new Map<string, string>();
     for (const a of attachments) {
       const was = a.path;
-      const name = was && this.#called.has(a) && existsSync(was) && this.#copyName(a);
+      const name = was && this.#called.has(a) && this.#copyName(a);
       if (name && !now.has(was)) {
         // Two names may differ in their secrets alone.
+        const taken = (path: string) => existsSync(path) || [...now.values()].includes(path);
         let to = join(dirname(was), endOf(name));
-        for (let n = 2; existsSync(to); n++) to = join(dirname(was), `${n}-${endOf(name)}`);
+        for (let n = 2; taken(to); n++) to = join(dirname(was), `${n}-${endOf(name)}`);
         now.set(was, to);
-        renameSync(was, to);
-        // The report several machines' runs are merged from was told where the file is, and reads it at the end.
-        if (this.#toldPaths) this.#oldNames.push({ was, now: to });
+        if (existsSync(was)) {
+          renameSync(was, to);
+          // The report several machines' runs are merged from was told where the file is, and reads it at the end.
+          if (this.#toldPaths) this.#oldNames.push({ was, now: to });
+        }
       }
       if (was) a.path = now.get(was) ?? was;
+    }
+  }
+
+  /**
+   * A file of the project's own, attached where it stands, is not PlayBlocks' to change, and the report of
+   * the shards reads each where it was told it stands. So it is told of a place in the run's folder, where
+   * what the reports show of the file stands by the time it reads it.
+   */
+  #standIn(test: TestCase, attached: TestResult['attachments']): void {
+    if (!this.#toldPaths) return;
+    for (const a of attached) {
+      if (!a.path || outputOf(test, a.path)) continue;
+      const told = join(this.#dir, 'attached', `${this.#standIns.size}-${basename(a.path)}`);
+      this.#standIns.set(a, { told, path: a.path });
+      a.path = told;
+    }
+  }
+
+  /** Each of these told where it stands again, for every other reader. */
+  #standBack(attached: Iterable<TestResult['attachments'][number]>): void {
+    for (const a of attached) {
+      const s = this.#standIns.get(a);
+      if (s && a.path === s.told) a.path = s.path;
     }
   }
 
@@ -456,28 +504,37 @@ export default class PlayBlocksReporter implements Reporter {
   #maskFiles({ test, result, dir, kept }: Over): void {
     const at = join(dir, 'record.json');
     const record = JSON.parse(readFileSync(at, 'utf8')) as RunRecord;
-    for (const { of, file } of kept) {
-      const to = file.replace(/(?<=^attachments\/\d+-).*/, () => this.#keptAs(of));
-      if (to === file) continue;
-      renameSync(join(dir, file), join(dir, to));
-      for (const a of record.attachments) if (a.file === file) a.file = to;
+    for (const k of kept) {
+      const shown = k.of.path === join(dir, k.file);
+      const as = shown ? k.file.replace(/^attachments\/\d+-/, '') : undefined;
+      const to = k.file.replace(/(?<=^attachments\/\d+-).*/, () => this.#keptAs(k.of, as));
+      if (to === k.file) continue;
+      renameSync(join(dir, k.file), join(dir, to));
+      if (shown) k.of.path = join(dir, to);
+      for (const a of record.attachments) if (a.file === k.file) a.file = to;
+      k.file = to;
     }
+    // Its own folder in the output, told by what it attached.
+    const own = result.attachments.flatMap((a) => (a.path && outputOf(test, a.path)) || []);
+    const files = [dir, ...new Set(own)].flatMap(filesIn);
     const outDir = test.parent.project()?.outputDir;
-    // Its own folder there, told by what it attached.
-    const own = result.attachments.flatMap((a) => {
-      const at = outDir && a.path ? relative(outDir, a.path) : '..';
-      return isAbsolute(at) || at.startsWith('..') ? [] : [join(outDir!, at.split(sep)[0]!)];
-    });
-    const files = [dir, ...new Set(own)].flatMap(textFilesIn);
     if (outDir) files.push(eventsFile(outDir, test.id, result.retry));
+    const kinds = new Map(record.attachments.map((a) => [join(dir, a.file ?? ''), a.type]));
+    for (const a of result.attachments) if (a.path) kinds.set(a.path, a.contentType);
     for (const file of files) {
       // The record is written after the rest: it says where each part of the log stands.
       if (!existsSync(file) || file === at || file === join(dir, 'log.jsonl')) continue;
-      const text = readFileSync(file, 'utf8');
-      const masked = /\.(ndjson|jsonl)$/.test(file)
-        ? this.#maskRows(text)
-        : this.#maskFile(text, { json: file.endsWith('.json') });
-      if (masked !== text) writeFileSync(file, masked);
+      const contentType = kinds.get(file);
+      const masked = changedFile(
+        file,
+        (text) => this.#maskFile(text, { path: file, contentType }),
+        contentType,
+      );
+      if (!masked) continue;
+      writeFileSync(file, masked);
+      // A file of the project's own is not PlayBlocks' to change: the reports show the record's copy of it.
+      const { of } = kept.find((k) => join(dir, k.file) === file) ?? {};
+      if (of?.path && !outputOf(test, of.path)) of.path = file;
     }
     const masked = this.#mask(record);
     if (record.files) masked.files = keepLogAgain(dir, masked.files!, (entries) => this.#mask(entries));
@@ -525,9 +582,10 @@ export default class PlayBlocksReporter implements Reporter {
     if (step.category === 'test.step' && step.location) st.byRef.set(st.refOf(step.location, titles), step);
   }
 
-  /** A text file without its secrets, by its kind; the runner's own page of a failure was masked by nobody yet. */
-  #maskFile(text: string, kind: { json?: boolean; name?: string }): string {
-    if (kind.json) return maskedJson(text, this.#maskWords);
+  /** A text without its secrets, by its kind; the runner's own page of a failure was masked by nobody yet. */
+  #maskFile(text: string, kind: TextKind): string {
+    if (/\.(ndjson|jsonl)$/.test(kind.path ?? '')) return this.#maskRows(text);
+    if (mayBeJson(kind)) return maskedJson(text, this.#maskWords);
     // The runner's own page of a failure names nothing of PlayBlocks'.
     return kind.name === 'error-context' ? this.#maskWords(text) : this.#mask(text);
   }
@@ -692,6 +750,7 @@ export default class PlayBlocksReporter implements Reporter {
     if (says) this.#maskStep(step);
     // The report that is merged from several machines is told of them now.
     if (this.#secrets.size) this.#maskAttached(attached);
+    this.#standIn(test, attached);
     if (step.category === 'pw:api') {
       // Every Playwright call through the reporter's public steps: its title, source line,
       // time and error; the call's waiting log is added from a trace when the project keeps one.
@@ -800,6 +859,7 @@ export default class PlayBlocksReporter implements Reporter {
   onTestEnd(test: TestCase, result: TestResult): void {
     const st = this.#attempts.get(result) ?? newAttempt();
     this.#attempts.delete(result);
+    this.#standBack(result.attachments);
     const outcome = test.outcome();
     if (result.status === 'passed') this.#counts.passed++;
     else if (result.status === 'skipped') this.#counts.skipped++;
@@ -925,16 +985,17 @@ export default class PlayBlocksReporter implements Reporter {
         const name = `${attachments.length}-${this.#keptAs(a)}`;
         mkdirSync(join(dir, 'attachments'), { recursive: true });
         const target = join(dir, 'attachments', name);
-        if (TEXT_FILE.test(a.contentType)) {
-          const raw = readFileSync(a.path, 'utf8');
-          const text = /\.(ndjson|jsonl)$/.test(a.path)
-            ? this.#maskRows(raw)
-            : this.#maskFile(raw, { json: /json/.test(a.contentType), name: a.name });
-          // Playwright's page of the failure shows what a password field holds; the record's copy does not.
-          writeFileSync(target, a.name === 'error-context' ? this.#withoutHeld(text) : text);
+        const masked = changedFile(a.path, (text) => this.#maskFile(text, a), a.contentType);
+        if (masked) {
+          writeFileSync(target, masked);
           // The test's own output folder keeps no clear-text secrets either (error-context.md).
-          if (text !== raw) writeFileSync(a.path, text);
+          // A file of the project's own is not PlayBlocks' to change: the reports show the record's copy of it.
+          if (outputOf(test, a.path)) writeFileSync(a.path, masked);
+          else a.path = target;
         } else copyFileSync(a.path, target);
+        // Playwright's page of the failure shows what a password field holds; the record's copy does not.
+        if (a.name === 'error-context')
+          writeFileSync(target, this.#withoutHeld(readFileSync(target, 'utf8')));
         attachments.push({ name: a.name, file: `attachments/${name}`, type: a.contentType });
         kept.push({ of: a, file: `attachments/${name}` });
       } else if (a.body) {
@@ -957,13 +1018,10 @@ export default class PlayBlocksReporter implements Reporter {
       if (basename(out) === 'attachments' || basename(out) === 'diagnosis') out = dirname(out);
       const from = join(out, 'diagnosis');
       if (existsSync(from)) {
-        for (const f of readdirSync(from))
-          if (/\.(ya?ml|json|md|txt)$/.test(f)) {
-            const p = join(from, f);
-            const text = readFileSync(p, 'utf8');
-            const masked = this.#maskFile(text, { json: f.endsWith('.json') });
-            if (masked !== text) writeFileSync(p, masked);
-          }
+        for (const path of filesIn(from)) {
+          const masked = changedFile(path, (text) => this.#maskFile(text, { path }));
+          if (masked) writeFileSync(path, masked);
+        }
         cpSync(from, join(dir, 'diagnosis'), { recursive: true });
       }
     }
@@ -1096,6 +1154,7 @@ export default class PlayBlocksReporter implements Reporter {
     writeFileSync(join(dir, 'record.json.tmp'), JSON.stringify(masked, null, 1));
     renameSync(join(dir, 'record.json.tmp'), join(dir, 'record.json'));
     this.#over.push({ test, result, dir, frames, kept, known: this.#secrets.learned });
+    this.#standIn(test, result.attachments.slice(st.attached));
     // Whole-run mode: the finished test's records go back to the initiator now.
     if (process.env.PLAYBLOCKS_RUN_MAP)
       void later(() => import('./streamback.ts'))
@@ -1132,10 +1191,13 @@ export default class PlayBlocksReporter implements Reporter {
   async onEnd(result: FullResult): Promise<void> {
     // Its last test is over, so nobody reads it again.
     this.#dropShared();
+    this.#standBack(this.#standIns.keys());
     this.#maskEarlier();
     // The report that reads these files now finds them where it was told, without the secrets in them: one that
     // lost its name twice under each it had.
     for (const { was, now } of this.#oldNames.toReversed()) if (existsSync(now)) copyFileSync(now, was);
+    if (this.#standIns.size) mkdirSync(join(this.#dir, 'attached'), { recursive: true });
+    for (const [{ path }, { told }] of this.#standIns) if (existsSync(path!)) copyFileSync(path!, told);
     this.#launch.endedAt = new Date().toISOString();
     this.#launch.status = result.status;
     this.#launch.counts = this.#counts;
@@ -1178,6 +1240,7 @@ export default class PlayBlocksReporter implements Reporter {
   /** Every report is written now, and each secret of the run told. */
   onExit(): Promise<void> {
     for (const { was } of this.#oldNames) rmSync(was, { force: true });
+    rmSync(join(this.#dir, 'attached'), { recursive: true, force: true });
     if (this.#secrets.size)
       for (const file of this.#blobs()) {
         let why = 'it cannot be read';

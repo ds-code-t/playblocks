@@ -188,6 +188,15 @@ test('a group of a secret that boxes in a row hold is that secret, though nobody
   assert.equal(maskText('HJ6M then X2PT'), 'HJ6M then X2PT', 'not all of it');
   fieldsHold(() => ['Ada', 'LIC-HJ6M', 'X2PT', '8VDE', '12']);
   assert.equal(maskText('Ada: LIC-HJ6M, X2PT, 8VDE, 12'), 'Ada: LIC-******, ******, ******, 12');
+  addSecret('kq7x-m29d');
+  fieldsHold(() => ['KQ', '7X', 'M2', '9D']);
+  assert.equal(maskText('KQ, 7X'), 'KQ, 7X', 'two letters are in other words too');
+});
+
+test('a secret of two lines is one as each of them parts it, and without its line break', () => {
+  addSecret('Vqltzarn\nxumbrmwq 31');
+  for (const said of ['Vqltzarn\nxumbrmwq 31', 'Vqltzarn xumbrmwq 31', 'Vqltzarnxumbrmwq 31'])
+    assert.equal(maskText(`(${said})`), '(******)');
 });
 
 test('a long secret that a page says again in groups is it in an address too, as that writes a space', async () => {
@@ -200,6 +209,13 @@ test('a long secret that a page says again in groups is it in an address too, as
   // A sign in it that is none of an address leaves the rest as it is.
   pageSays(() => '%E9 100% TR4V.Q9ZK.2MW7');
   assert.equal(maskText('for TR4V.Q9ZK.2MW7'), 'for ******');
+});
+
+test('a long secret that nobody typed is it in any text of a page, in capitals and in groups, and a short one is not', () => {
+  addSecret('gx4n-t8wc-5rbz');
+  addSecret('ab12-cd');
+  pageSays(() => 'Yours: GX4N T8WC-5RBZ and AB12 CD');
+  assert.equal(maskText('Yours: GX4N T8WC-5RBZ and AB12 CD'), 'Yours: ****** and AB12 CD');
 });
 
 test('what stands in a row on a page with a group of a long secret in each is that group, a letter or a word alone is not', async () => {

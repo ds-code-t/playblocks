@@ -89,12 +89,40 @@ const unwritten = (text: string): string =>
 
 /** A field of a page's markup that holds something. */
 const FIELD = /<[^<>]* data-pb-value="([^"]+)"[^<>]*>/g;
-/** What a page's fields hold, as its markup has it. */
-const fieldTexts = (html: string): string[] => Array.from(html.matchAll(FIELD), ([, v]) => unwritten(v));
+/** What a field of a page holds, which one of them it is in the markup, and where its box begins. */
+interface FieldText {
+  text: string;
+  at: number;
+  x: number;
+  y: number;
+  h: number;
+}
+/**
+ * What a page's fields hold, as its markup has them, and once more in the order they stand on the screen,
+ * line by line, where that is another: a style may show a row from its end.
+ */
+function fieldTexts(html: string): FieldText[][] {
+  const fields = Array.from(html.matchAll(FIELD), ([tag, v], at): FieldText => {
+    const [x = 0, y = 0, , h = 0] = (/ data-pb-box="([^"]*)"/.exec(tag)?.[1] ?? '').split(',').map(Number);
+    return { text: unwritten(v), at, x, y, h };
+  });
+  const lines: FieldText[][] = [];
+  for (const f of fields.toSorted((a, b) => a.y - b.y)) {
+    const line = lines.at(-1);
+    if (line && f.y < line[0].y + line[0].h / 2) line.push(f);
+    else lines.push([f]);
+  }
+  const shown = lines.flatMap((line) => line.sort((a, b) => a.x - b.x));
+  return shown.every((f, i) => f.at === i) ? [fields] : [fields, shown];
+}
 
 /** A page's markup without what fields hold that hold a secret together, a group or a letter of it each. */
 function withoutBoxes(html: string): string {
-  const together = fieldsTogether(fieldTexts(html));
+  const together = new Set(
+    fieldTexts(html).flatMap((fields) =>
+      [...fieldsTogether(fields.map((f) => f.text)).keys()].map((i) => fields[i].at),
+    ),
+  );
   let i = 0;
   return together.size
     ? html.replace(FIELD, (tag) =>
@@ -131,11 +159,11 @@ function rowsOn(html: string): string[][] {
 /**
  * A page as it is kept: known secrets masked in its markup, its address and its title. A field that
  * says a typed secret another way (in a closed shadow root, say, where nothing else sees it) makes that
- * text one first, and so does any text of the page for a long one, in an attribute or in cells too, and what
- * stands in a row there with a group of it in each.
+ * text one first, and so does any text of the page for a long one, typed or not, in an attribute or in cells
+ * too, and what stands in a row there with a group of it in each.
  */
 export function maskedFile(file: SnapshotFile): SnapshotFile {
-  fieldsHold(() => fieldTexts(file.html));
+  for (const fields of fieldTexts(file.html)) fieldsHold(() => fields.map((f) => f.text));
   pageSays(
     () => saidOn(file.html),
     () => rowsOn(file.html),

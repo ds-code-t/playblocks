@@ -488,8 +488,8 @@ export const maskedBeginnings = (): readonly Begun[] => maskedNow().begun;
 export const maskKnown = (text: string): string => {
   const now = maskedNow();
   if (!now.whole.length) return text;
-  return maskCut(maskAll(text, now.whole, now.begun), (words, whole) =>
-    (now.begins ??= beginningOf(now.whole))(words, whole),
+  return maskCut(maskAll(text, now.whole, now.begun), (words, at) =>
+    (now.begins ??= beginningOf(now.whole))(words, at),
   );
 };
 

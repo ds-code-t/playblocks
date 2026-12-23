@@ -169,7 +169,7 @@ test('a test has its record, and the report of a shard no secret, where Playwrig
     parent: { project: () => ({ name: '', outputDir }) },
     outcome: () => 'expected',
     expectedStatus: 'passed',
-    annotations: [{ type: 'about', description: `for ${key}` }],
+    annotations: ['about', 'skip'].map((type) => ({ type, description: `for ${key}` })),
     tags: [],
   };
   const text = (body: string) => ({ name: 'note', contentType: 'text/plain', body: Buffer.from(body) });
@@ -199,7 +199,7 @@ test('a test has its record, and the report of a shard no secret, where Playwrig
   rep.onTestBegin(tc as unknown as R[0], result as unknown as R[1]);
   const events = eventsFile(outputDir, tc.id, 0);
   mkdirSync(dirname(events), { recursive: true });
-  writeFileSync(events, `${JSON.stringify({ type: 'secrets', ...toldOf([key]) })}\n`);
+  writeFileSync(events, `${JSON.stringify({ type: 'secrets', ...toldOf([key, 'skip']) })}\n`);
   // What that report was told as the test ended, the notes with the test and the attached with its result.
   const row = {
     method: 'onTestEnd',
@@ -231,6 +231,10 @@ test('a test has its record, and the report of a shard no secret, where Playwrig
       .get('report.jsonl')!
       .toString(),
   ) as typeof row;
-  assert.deepEqual(params.test.annotations, [{ type: 'about', description: 'for ******' }]);
+  // The runner's own word for a note is no secret, whatever one is.
+  assert.deepEqual(
+    params.test.annotations,
+    ['about', 'skip'].map((type) => ({ type, description: 'for ******' })),
+  );
   assert.equal(Buffer.from(params.result.attachments[0].base64, 'base64').toString(), 'it is ******');
 });

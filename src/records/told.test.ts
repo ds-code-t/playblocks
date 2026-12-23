@@ -105,11 +105,29 @@ test('a text is masked by what is told of secrets however a file writes one, and
     [`<i data-props="${attr(json)}">`, `<i data-props="${attr('{"a":"******"}')}">`],
     [encodeURIComponent(json), '%7B%22a%22%3A%22******%22%7D'],
     // What one goes on as past a written sign, by itself.
+    // YAML in quotes, and white space that markup names.
+    ["- text: 'to Mjol''rit now'", "- text: 'to ****** now'"],
+    ['<b>4929&nbsp;zebra&nbsp;5528</b>', '<b>******</b>'],
     ["getByText('Mjol\\'x')", "getByText('******\\'x')"],
     ['"C:\\\\dom\\\\kestrel\\\\at%41\\\\x9"', '"C:\\\\******\\\\******"'],
     ['x &lt; y < z', 'x ****** y < z'],
   ])
     assert.equal(secrets.maskIn(text), want);
+});
+
+test('how a secret begins is masked where Playwright cut a text inside it, however that writes it', () => {
+  const secrets = told(
+    'Fjordkelp & Vexquill99 zorbat',
+    'CORP\\Wyzgrel66',
+    '\u9752\u3044\u9ce5\u306e\u79d8\u5bc6',
+  );
+  const pad = 'word '.repeat(6);
+  assert.equal(secrets.maskIn(`<p>${pad}Fjordkelp &amp; Vexq\u2026</p>`), `<p>${pad}******\u2026</p>`);
+  assert.equal(secrets.maskIn('at https://shop.test/CORP/Wyzgrel66/x'), 'at https://shop.test/******/x');
+  assert.equal(
+    secrets.maskIn('button "\u79c1\u305f\u3061\u9752\u3044\u9ce5\u306e\u2026"'),
+    'button "\u79c1\u305f\u3061******\u2026"',
+  );
 });
 
 test('a text is masked in a time that goes by its length, one of one long word too', () => {
@@ -233,4 +251,26 @@ test('a JSON file is masked text by text, and stays JSON written as it was', () 
     maskedJson(json, (text) => text),
     json,
   );
+});
+
+test('a number that is a secret as a whole is masked where it is long, and JSON that no reader takes as a text is', () => {
+  const secrets = told('4929187655283071', '608', '20261223');
+  const known = (text: string) => secrets.maskIn(text);
+  assert.deepEqual(
+    maskedRecord(
+      { order: { card: 4929187655283071, of: [-20261223], n: 608 }, at: 49291876552830710 },
+      known,
+    ),
+    { order: { card: '******', of: ['******'], n: 608 }, at: 49291876552830710 },
+  );
+  assert.equal(
+    maskedJson(
+      '{ "card": 4929187655283071, "n":608,"x":[20261223, 20261223.5, 120261223,2026122300] }',
+      known,
+    ),
+    '{ "card": "******", "n":608,"x":["******", 20261223.5, 120261223,2026122300] }',
+  );
+  assert.equal(maskedJson('4929187655283071', known), '"******"');
+  assert.equal(maskedJson("{ card: '4929187655283071', n: 608 }", known), "{ card: '******', n: ****** }");
+  assert.equal(maskedJson('\ufeff{"n":608}', known), '\ufeff{"n":608}');
 });

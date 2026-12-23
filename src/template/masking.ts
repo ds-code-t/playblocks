@@ -10,7 +10,18 @@
 // shows its first letters, and no mask of the whole finds those. Nor does it where Playwright cut a text
 // inside a value before anybody masked it (`maskCut`): there alone any beginning is masked. A text that
 // PlayBlocks cut before anyone knew the value ends between two words of it: so many of its words are masked.
-import { letter, seenLetters, UNSEEN_WRITTEN, WHITE } from './written.ts';
+import {
+  letter,
+  type ReadBack,
+  readAs,
+  readings,
+  readThrough,
+  seenLetters,
+  spacesAsOne,
+  UNSEEN_WRITTEN,
+  WHITE,
+  withoutCutSign,
+} from './written.ts';
 
 /** What stands in place of a masked value. */
 export const MASK = '******';
@@ -136,6 +147,32 @@ function inTurn(letters: string[], parted: boolean, many = letters.length): stri
   return source;
 }
 
+/** A text's letters and digits alone, their case aside. */
+export const bareOf = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
+
+/**
+ * Whether a value is known by its letters and digits alone, whatever signs part them, as a page writes a
+ * card or a key in groups: eight or more, one of them a digit. Fewer, or a word, are in other words too.
+ */
+export const knownApart = (letters: string): boolean => letters.length >= 8 && /\p{N}/u.test(letters);
+
+/** What parts two groups: white space, a dot or a dash; a comma parts two words. */
+const GROUPS = `${WHITE}{0,3}[-._/\\u00b7\\u2010-\\u2015\\u2022]?${WHITE}{0,3}`;
+
+/** Where a value known by its letters alone goes on to, its first `many` letters ending at `end`, in groups. */
+function goesOn(text: string, value: string, many: number, end: number, flags: string): number {
+  let at = end;
+  // A sign of its own may be another one there.
+  for (const c of [...seenLetters(value).text].slice(many)) {
+    if (!/[\p{L}\p{N}]/u.test(c)) continue;
+    const next = pattern(`${GROUPS}${letter(c)}`, flags);
+    next.lastIndex = at;
+    if (!next.test(text)) break;
+    at = next.lastIndex;
+  }
+  return at;
+}
+
 /** The letters of a value that stand in a text from `at` on: how many, where they end, and the tags between. */
 function run(
   text: string,
@@ -209,7 +246,10 @@ function inOwnWord(text: string): (at: number, end: number) => boolean {
   };
 }
 
-/** A text with a value's letters masked from its first on, wherever at least so many of them stand and are not left (`leaves`). */
+/**
+ * A text with a value's letters masked from its first on, wherever at least so many of them stand and are not
+ * left (`leaves`), and on to where they end (`until`).
+ */
 function maskFrom(
   text: string,
   letters: string[],
@@ -218,6 +258,7 @@ function maskFrom(
   as: string,
   shown: string | null,
   leaves?: (at: number, end: number) => boolean,
+  until = (_many: number, end: number): number => end,
 ): string {
   const head = Math.min(least, IN_ONE);
   const flags = anyCase ? 'gi' : 'g';
@@ -232,7 +273,7 @@ function maskFrom(
       continue;
     }
     out += text.slice(from, m.index) + as + got.tags;
-    from = start.lastIndex = got.end;
+    from = start.lastIndex = until(got.many, got.end);
   }
   return from ? out + text.slice(from) : text;
 }
@@ -279,7 +320,12 @@ export function maskBegun(
 ): string {
   const letters = lettersOf(value);
   if (letters.length <= least) return text;
-  return maskFrom(text, letters, least, anyCase, MASK, shown, own ? inOwnWord(text) : undefined);
+  const leaves = own ? inOwnWord(text) : undefined;
+  // A page writes a long one in groups as it is typed (`4539 148`).
+  const until = knownApart(bareOf(value))
+    ? (many: number, end: number) => goesOn(text, value, many, end, anyCase ? 'yi' : 'y')
+    : undefined;
+  return maskFrom(text, letters, least, anyCase, MASK, shown, leaves, until);
 }
 
 /** A text with every value masked in it, the longest first, and every beginning of those that a page repeats. */
@@ -300,14 +346,14 @@ export function maskAll(
 /** The fewest letters of a beginning that are masked where a text was cut: fewer tell next to nothing. */
 export const LEAST_CUT = 3;
 
-/** A text with any white space in it as one space, the signs Playwright writes for a line break and a tab too. */
-const oneSpaced = (text: string): string => text.replace(/[\s\u21b5\u21c6]+/g, ' ');
-
 /**
- * Letters as how a secret begins is compared: any white space as one space, and a sign without the `\`
- * in front of it, as a text in quotes and a pattern write one.
+ * Letters as how a secret begins is compared: any white space as one space, the signs Playwright writes for
+ * a line break and a tab too, and a sign without the `\` in front of it, as a text in quotes and a pattern
+ * write one.
  */
-const begunAs = (text: string): string => oneSpaced(text.replace(/\\(?=[^\w\s])/g, ''));
+const asBegun = (said: ReadBack): ReadBack =>
+  readAs(said, /\\(?=[^\w\s])|[\s\u21b5\u21c6]+/g, (part) => (part === '\\' ? '' : ' ')) ?? said;
+const begunAs = (text: string): string => asBegun({ text }).text;
 
 /** A word of an address as it was before it was written into one. */
 export const decoded = (word: string): string =>
@@ -322,14 +368,14 @@ export const decoded = (word: string): string =>
 /** In front of a value whose number was left out: letters no text of Playwright's has there. */
 const PAST = '\u2026';
 /**
- * What a value is known by where Playwright may have cut it: how it begins and, where it begins with a
- * number and a sign, how it goes on after those (`7304-Farnok-1` is `-Farnok-1` in a locator it suggests).
+ * What a value is known by where Playwright may have cut it: how it begins, one that looks written itself
+ * (`50%41`) as a text read back has it too, and, where it begins with a number and a sign, how it goes on
+ * after those (`7304-Farnok-1` is `-Farnok-1` in a locator it suggests).
  */
 export const cutForms = (value: string): string[] => {
   const rest = value.replace(/^[\d.,]+(?=[^.,\w])/, '').trimStart();
-  return [value, ...(rest !== value.trimStart() && rest.length >= LEAST_CUT ? [PAST + rest] : [])].map(
-    begunAs,
-  );
+  const past = rest !== value.trimStart() && rest.length >= LEAST_CUT ? [PAST + rest] : [];
+  return [...new Set([value, readThrough(value), ...past].map(begunAs))];
 };
 
 /** Where a text of Playwright's may be cut inside a word: `at`, and how far back what it cut may start. */
@@ -411,8 +457,12 @@ function cutsIn(text: string): Cut[] {
 
 /** What ends a word where PlayBlocks cuts a text (`betweenWords`). */
 const WORD_END = /[\s"'`<>()[\]{},;=]/;
-/** Whether some letters (`begunAs`) begin a secret; `whole`: and end where a word of it does. */
-type Begins = (words: string, whole?: boolean) => boolean;
+/**
+ * Whether some letters (`begunAs`) begin a secret. Where PlayBlocks cut the text, between two words of it:
+ * `word`, the secret has to end a word there too; `sign`, what stands there is a sign as something writes it
+ * (`&amp;`), which ends one in no other writing.
+ */
+type Begins = (words: string, at?: 'word' | 'sign') => boolean;
 
 /** Whether some letters (`begunAs`) begin one of these values, each found by its first few. */
 export function beginningOf(values: readonly Masked[]): Begins {
@@ -424,31 +474,36 @@ export function beginningOf(values: readonly Masked[]): Begins {
       if (like) like.push({ words, anyCase });
       else by.set(first(words), [{ words, anyCase }]);
     }
-  return (begun, whole) =>
+  return (begun, at) =>
     !!by
       .get(first(begun))
       ?.some(
         ({ words, anyCase }) =>
           (anyCase ? words.toLowerCase().startsWith(begun.toLowerCase()) : words.startsWith(begun)) &&
-          (!whole || WORD_END.test(words.charAt(begun.length)) || WORD_END.test(begun.slice(-1))),
+          (at !== 'word' || WORD_END.test(words.charAt(begun.length)) || WORD_END.test(begun.slice(-1))),
       );
 }
 
-/** An address up to where it was cut, as it was before it was written into one: a sign cut in two is none. */
-const asAddressed = (text: string): string => begunAs(decoded(text.replace(/%[\da-f]?$/i, '')));
-/** The same of a form's, which writes a space as `+`. */
-const asForm = (text: string): string => asAddressed(text.replaceAll('+', ' '));
-
-/** From where on the letters up to a cut are how a secret begins, read as `plain` reads them. */
-function begunIn(text: string, begins: Begins, plain: (text: string) => string): number | undefined {
-  const words = plain(text);
-  for (let k = 0; k <= words.length - LEAST_CUT; k++) {
-    const begun = words.slice(k);
-    if (!begins(begun)) continue;
-    // Where it stands in the text as it is written, which has these letters and maybe more.
-    for (let i = k; i < text.length; i++) if (plain(text.slice(i)) === begun) return i;
+/**
+ * From where on the letters up to a cut are how a secret begins: as they are written, and as they were before
+ * they were written into an address, markup or quotes, a sign that was cut in two left out.
+ */
+function begunIn(cut: string, begins: (words: string) => boolean): number | undefined {
+  const from = (said: ReadBack): number | undefined => {
+    const { text, at } = asBegun(said);
+    for (let k = 0; k <= text.length - LEAST_CUT; k++) if (begins(text.slice(k))) return at ? at[k] : k;
+    return undefined;
+  };
+  const whole: ReadBack = { text: cut };
+  let found = from(whole);
+  for (const read of [whole, ...readings(cut)]) {
+    if (found !== undefined) break;
+    const said = withoutCutSign(read);
+    if (said.text !== cut) found = from(said);
+    // A form's address writes a space as `+`.
+    if (said.text.includes('+')) found ??= from(spacesAsOne(said));
   }
-  return undefined;
+  return found;
 }
 
 /** How many letters a name in a locator begins with that a secret goes on with after its number. */
@@ -475,15 +530,9 @@ export function maskCut(text: string, begins: Begins): string {
     if (past) mask(from, from + past);
     const start = Math.max(from, done);
     const cut = text.slice(start, at);
-    if (words) {
-      const i = begunIn(cut, (said) => begins(said, true), begunAs);
-      if (i !== undefined) mask(start + i, at);
-      continue;
-    }
-    const i =
-      begunIn(cut, begins, begunAs) ??
-      (cut.includes('%') ? begunIn(cut, begins, asAddressed) : undefined) ??
-      (cut.includes('+') ? begunIn(cut, begins, asForm) : undefined);
+    // Some languages write no spaces: there PlayBlocks cuts anywhere, but in no word of plain letters.
+    const ends = !words || /[^!-~]$/.test(cut) ? undefined : WORD_END.test(cut.slice(-1)) ? 'sign' : 'word';
+    const i = begunIn(cut, (said) => begins(said, ends));
     if (i !== undefined) mask(start + i, at);
   }
   return done ? out + text.slice(done) : text;

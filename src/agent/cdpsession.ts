@@ -3,7 +3,7 @@
 // subscription listens on this session.
 import type { CDPSession } from '@playwright/test';
 import { openSession } from '../own/index.ts';
-import { PbError } from '../registry/index.ts';
+import { betweenWords, cutBy, masked, PbError } from '../registry/index.ts';
 import type { WatchInput } from '../watch/index.ts';
 import { cdpFailure, protocolCandidates, protocolIndex } from './protocol.ts';
 import type { Session } from './sessions.ts';
@@ -48,7 +48,8 @@ function cdpRow(event: string, params: unknown): WatchInput {
     sub: event,
     ...(typeof p.requestId === 'string' ? { id: p.requestId } : {}),
     ...(typeof p.type === 'string' ? { type: p.type } : {}),
-    ...(url ? { url: url.slice(0, 200) } : {}),
+    // Masked while a secret in it is whole.
+    ...(url ? { url: cutBy(betweenWords)(masked(url), 200, 2000) } : {}),
   };
 }
 
