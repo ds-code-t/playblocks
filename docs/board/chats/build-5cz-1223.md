@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cz of docs/plan.md, urgent: what the pass of 5bn found, but the masks (findings 3 to 7 and 9), to completion
 started: 2026-12-23T11:35:11Z
-last seen: 2026-12-23T13:28:36Z
+last seen: 2026-12-23T14:09:46Z
 inbox mark: 2026-12-23T13:58:19Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-23T13:58:19Z
 - 2026-12-23T13:26:43Z 5cz: rebased on 5ch; running the browser files that have rows; holding to the row, after 5ct
 - 2026-12-23T13:27:18Z 5cz: rebased on 5ch; running the browser files that have rows; holding to the row, after 5ct
 - 2026-12-23T13:28:36Z 5cz: rebased on 5cm; running the browser files that have rows in a scratch copy; holding to the row, after 5ct
+- 2026-12-23T14:09:46Z 5cz: rebased on 5cx, units green; browser guards run again there; waiting for 5cp and 5ct
