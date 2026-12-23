@@ -119,7 +119,7 @@ type LookElsewhere = NonNullable<Parameters<typeof stepEvaluator>[4]>;
 
 interface DriverRunOptions {
   mode?: 'human' | 'full';
-  /** ms for waits and checks. */
+  /** ms for waits and checks; none: the setting waitTime, 5000 where nothing sets it. */
   timeout?: number;
   /** ms a dialog phrase waits for a desktop dialog (the dialogWait setting; 3000). */
   dialogWait?: number;
@@ -327,7 +327,9 @@ function onDriver(
   line: LineSoFar = { done: [], saved: {} },
 ): OnDriver {
   const mode = opts.mode ?? 'human';
-  const timeout = opts.timeout ?? 5000;
+  /** How long its phrases wait: as the line says, else as the setting stands when the line, or a phrase of it, begins. */
+  const timeNow = () => opts.timeout ?? currentSettings().waitTime ?? 5000;
+  const timeout = timeNow();
   /** The place the phrase in progress runs in: what a context scoped, what `it` is. */
   let st: DriverState = opts.state ?? {};
   /** Where the line is, while a phrase is where its own thing says. */
@@ -363,8 +365,9 @@ function onDriver(
       tell(msg);
     },
   );
-  /** What the phrase in progress said in the log. */
+  /** What the phrase in progress said in the log, and what it says of itself in the reply. */
   let logged = '';
+  let replied: string | undefined;
   const kit: DoKit = {
     mode,
     timeout,
@@ -389,6 +392,9 @@ function onDriver(
     say(level, msg) {
       logged = msg;
       recordEvent({ type: 'log', level: level as 'info', msg });
+    },
+    reply(msg) {
+      replied = msg;
     },
     ...opts.kit,
     // In a test's app the line keeps what its phrases give, but on the lines of a verb's own way.
@@ -599,7 +605,8 @@ function onDriver(
     if (a.level !== undefined) done.push(`log: ${maskText(logged)}`);
     else if (a.word === 'return')
       done.push(`return: ${maskText(it === undefined ? 'nothing' : textOf(maskValue(it)))}`);
-    else done.push(a.define ? 'given' : a.word);
+    else done.push(a.define ? 'given' : replied === undefined ? a.word : `${a.word}: ${replied}`);
+    replied = undefined;
     opts.ran?.({ nth: nthOf(a) });
     return it;
   };
@@ -627,6 +634,8 @@ function onDriver(
     phrase: (a, c) => {
       // One that says `immediately` waits for nothing.
       if (a.once && timeout) return onDriver(h, { ...opts, timeout: 0 }, line).side.phrase(a, c);
+      // A line may have changed how long since.
+      if (timeNow() !== timeout) return onDriver(h, opts, line).side.phrase(a, c);
       st = c;
       placesStay(st);
       return phrase(a);

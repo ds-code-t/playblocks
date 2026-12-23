@@ -584,7 +584,13 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
         if (word.needs)
           for (const x of acted)
             if (x.is === 'value' && x.member !== undefined)
-              out.push({ at: r.at, kind: 'member', key: x.member, of: [], changedBy: word.key });
+              out.push({
+                at: r.at,
+                kind: 'member',
+                key: x.member,
+                of: x.holder ? [x.holder] : [],
+                changedBy: word.key,
+              });
       }
     }
     // A how-many word says how many of what stands after it must pass or are taken.
@@ -799,15 +805,20 @@ type NoFit = Pick<Misfit, 'tag' | 'of' | 'message'>;
 function memberMisfit(engine: Engine, q: Asked, word: WordDef | undefined): NoFit | undefined {
   const { key } = q;
   const no = (of: string, message: string): NoFit => ({ tag: '', of, message });
-  if (q.changedBy !== undefined)
-    return word?.held?.changes?.includes(q.changedBy)
+  if (q.changedBy !== undefined) {
+    const [holder] = q.of;
+    const of = holder?.is === 'thing' ? holder.type : undefined;
+    const own = of === undefined ? undefined : word?.held?.changesOf?.[of];
+    const changes = own ?? word?.held?.changes;
+    return changes?.includes(q.changedBy)
       ? undefined
       : no(
           `the member ${key}`,
-          word?.held?.changes
-            ? `a step may ${word.held.changes.join(' or ')} ${withArticle(key)}, not ${q.changedBy} it`
+          changes?.length
+            ? `a step may ${changes.join(' or ')} ${own ? `the ${of}'s ${key}` : withArticle(key)}, not ${q.changedBy} it`
             : `${withArticle(key)} is read, never changed: "${q.changedBy}" acts on the thing itself`,
         );
+  }
   if (q.alone && !word?.held?.alone)
     return no('nothing named', `"${key}" is a member: the line says whose it is (the "…" Element's ${key})`);
   for (const said of q.of) {

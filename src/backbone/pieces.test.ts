@@ -67,3 +67,16 @@ test('a colon after the if: the tail holds it, so the nested steps are the C', (
   assert.equal(l.tail, ' then:');
   assert.equal(cut('in the 2nd Row:').tail, ':');
 });
+
+test('a setting a line names is told apart in its piece, quotes and all, so its name can be picked', () => {
+  const settings = (line: string) => {
+    const l = cut(line);
+    assert.equal(lineText(l), line);
+    return l.phrases.flatMap((p) => p.pieces.flatMap((x) => (x.t === 'query' ? [x.q.setting] : [])));
+  };
+  assert.deepEqual(settings(`set the "waitTime" setting to 5, then clear the 'level' setting`), [
+    '"waitTime"',
+    "'level'",
+  ]);
+  assert.deepEqual(settings('ensure the "Name" Textbox is visible'), [undefined]);
+});

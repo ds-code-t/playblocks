@@ -27,7 +27,7 @@ function ownWay(a: StepAction): Level {
   if (a.kept) return a.kept === 'Frozen Page' ? sourceLevel('frame-drawing') : 'outside';
   // The page's own dialogs are answered from outside; a dialog on the page is found there.
   if (a.dialog) return a.target ? 'isolated' : 'outside';
-  if (a.mouse || a.browserOp || a.passkey || a.download) return 'outside';
+  if (a.mouse || a.browserOp || a.passkey || a.download || a.setting !== undefined) return 'outside';
   if (a.kind !== undefined && a.kind !== 'element') return 'outside';
   const def = VERB_DEFS.get(a.word);
   if (!def || !(def.tags ?? []).some((t) => t === 'input' || t === 'outcome')) return 'outside';

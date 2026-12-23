@@ -89,6 +89,7 @@ export const actsOnElement = (a: StepAction): boolean =>
   givesShape(a) === 'the element' &&
   !verbRead(a.word)?.ends &&
   !a.browserOp &&
+  a.setting === undefined &&
   !a.clock &&
   !(a.word === 'set' && a.saveAs !== undefined);
 
@@ -214,6 +215,8 @@ export interface StepAction {
   store?: 'cookie' | 'local' | 'session';
   site?: string;
   props?: [string, string][];
+  /** set, clear: the setting it changes from here on, by its key (a part by its path: `reveal.expand`). */
+  setting?: string;
   /** A picture kept before that the check compares the screen with (`the "Checkout" Clip is alike`). */
   kept?: 'Clip' | 'Frozen Page';
   /** check the frozen page "Receipt" [at least 70% alike]: closeness from 0 to 1. */

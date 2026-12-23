@@ -82,17 +82,16 @@ export function actAs(name: string, group: Scope): void {
     });
 }
 
-/** The user a block says acts here is one there is. */
-export function needActing(): void {
-  const name = userActing();
+/** The user a block or a line says acts here is one there is. */
+export function needActing(name = userActing()): void {
   if (name !== SELF) needUser(name);
 }
 
 /** The users a line names that there are none of, as far as its words tell before it runs. */
 export function unknownUsers(plan: Plan): string[] {
-  const named = allActions(plan.actions).flatMap(({ actor }) =>
-    actor === undefined || actor === SELF || hasReference(actor) ? [] : [actor],
-  );
+  const named = allActions(plan.actions)
+    .flatMap(({ actor, setting, value }) => [actor, setting === 'user' ? value : undefined])
+    .filter((name): name is string => name !== undefined && name !== SELF && !hasReference(name));
   return [...new Set(named)].flatMap((name) => {
     try {
       needUser(name);

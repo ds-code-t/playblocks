@@ -44,6 +44,7 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
       'plural-means-two',
       'reference-does-not-read',
       'unknown-key',
+      'setting-from-here',
       'it-reach',
     ],
   );

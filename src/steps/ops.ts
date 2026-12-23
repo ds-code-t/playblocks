@@ -60,6 +60,7 @@ import {
   TEMPLATES,
   wordsOffMenus,
 } from '../backbone/index.ts';
+import { effectiveSignals } from '../records/index.ts';
 import { OPERANDS } from '../select/index.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { projectFunctions } from './functions.ts';
@@ -72,6 +73,7 @@ import {
   AUDIT_CATEGORIES,
   refused,
   settingEntries,
+  settingNames,
   panelRows,
   settingWords,
   type SettingsPatch,
@@ -84,6 +86,7 @@ import {
 import { MASTER_FILE, readMaster, sourceOf, writeMasterHeader } from '../settings/index.ts';
 import { machinesOps } from './machinesops.ts';
 import { hintKinds, hintsFor } from './hints.ts';
+import { type PlacedStep, settingsBefore } from './settingplaces.ts';
 import { appFolders, flowNamesIn, testTitlesIn } from './appfolders.ts';
 import { grammarCardOps } from './grammarcard.ts';
 import { relativePosix } from '../paths/index.ts';
@@ -198,16 +201,51 @@ const hintsOp = defineOp({
   params: {
     sentences: { type: 'strings', pos: 0, desc: 'the steps, in order' },
     nested: { type: 'json', desc: 'how many steps are nested under each, in the same order ([0, 2, 0, 0])' },
+    around: {
+      type: 'json',
+      desc: 'where they stand: { flow: the flow they are in, steps: for each { in: the number of the step it is nested in, settings: what its own block sets } }',
+    },
     off: { type: 'strings', desc: 'kinds of hint turned off' },
     kinds: { type: 'boolean', desc: 'list the kinds instead' },
   },
-  async run(i: { sentences?: string[]; nested?: number[]; off?: string[]; kinds?: boolean }, ctx) {
+  async run(
+    i: {
+      sentences?: string[];
+      nested?: number[];
+      around?: Parameters<typeof hintsFor>[4];
+      off?: string[];
+      kinds?: boolean;
+    },
+    ctx,
+  ) {
     if (i.kinds) return hintKinds();
     const kinds = hintKinds().map((k) => k.id);
     const odd = (i.off ?? []).find((k) => !kinds.includes(k));
     if (odd) throw new PbError('E_INPUT', `there is no kind of hint "${odd}"`, { candidates: kinds });
     loadDefinitions(ctx.cwd);
-    return hintsFor(i.sentences ?? [], i.off ?? [], stepEngine(ctx.cwd), i.nested);
+    return hintsFor(i.sentences ?? [], i.off ?? [], stepEngine(ctx.cwd), i.nested, i.around);
+  },
+});
+
+const settingsLinesOp = defineOp({
+  name: 'settings.lines',
+  group: 'setup',
+  summary:
+    'What the lines before a step have set there (`set the "waitTime" setting to 10 seconds`), read off the steps as they are written: for each setting the value, the step that set it, whether that step runs only sometimes, and the one that holds where it did not run',
+  example:
+    'npx playblocks settings.lines --steps \'[{"sentence":"set the \\"waitTime\\" setting to 10 seconds"},{"sentence":"click the \\"Save\\" Button"}]\' --at 1',
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: {
+    steps: {
+      type: 'json',
+      required: true,
+      desc: 'the steps of one test or flow, in order: { sentence, in: the number of the step it is nested in, settings: what its own block sets, sometimes: its steps may not run }',
+    },
+    at: { type: 'number', required: true, desc: 'the number of the step, from 0' },
+  },
+  async run(i: { steps: PlacedStep[]; at: number }, ctx) {
+    loadDefinitions(ctx.cwd);
+    return settingsBefore(i.steps, i.at, stepEngine(ctx.cwd));
   },
 });
 
@@ -281,6 +319,10 @@ const schemaOp = defineOp({
       settingRows: panelRows(),
       // The settings whose word alone stands for one part of their map (timeline: 'dense').
       settingWords: settingWords(),
+      // The settings a line names (`the "waitTime" setting`), each with whether a line sets it, and the
+      // verbs that change one.
+      settingNames: settingNames(signalsHere(ctx.cwd)),
+      settingVerbs: settingVerbs(ctx.cwd),
       // Every kind of definition in force, as it describes itself: its name for people, the tab
       // and group it is listed in, what one is made of (the form of a new one draws exactly these
       // parts), and whether one can be added or switched off. The profile editor reads only this.
@@ -333,6 +375,21 @@ const schemaOp = defineOp({
     };
   },
 });
+
+/** The signals looked for in the project; PlayBlocks' own where its settings do not read (the settings panel says why). */
+function signalsHere(cwd: string): ReturnType<typeof effectiveSignals> {
+  try {
+    return effectiveSignals(runSettings(cwd).signals);
+  } catch {
+    return effectiveSignals();
+  }
+}
+
+/** The verbs that change a setting from a line on: what the member says may be done to it, of a step's. */
+const settingVerbs = (cwd: string): readonly string[] => {
+  const held = stepDefinitions(cwd).members?.find((w) => w.key === 'setting')?.held;
+  return held?.changesOf?.[held.alone ?? ''] ?? held?.changes ?? [];
+};
 
 /** The places a save may name in the project's grammar, without those a tag keeps out of the menus. */
 function offeredSavePlaces(cwd: string): string[] {
@@ -1198,6 +1255,7 @@ export const ops: OpDef[] = [
   phrasesOp,
   schemaOp,
   hintsOp,
+  settingsLinesOp,
   settingsShowOp,
   settingsSetOp,
   profileRowsOp,

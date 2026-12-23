@@ -251,7 +251,11 @@ interface Moment {
 }
 
 /** The address of the page and the words of the step, and of those around it, at a moment of a test. */
-type PlaceOf = (at: Moment) => { url?: string; steps: string[] };
+interface PlaceOf {
+  (at: Moment): { url?: string; steps: string[] };
+  /** Whether a signal was switched off there, by a block below the test's own or by a line. */
+  off?(signal: string, at: Moment): boolean;
+}
 
 /** Where a test was, from its log: the page each phrase ran on and each page kept, and its steps. */
 export function placesOf(entries: Entry[]): PlaceOf {
@@ -264,7 +268,20 @@ export function placesOf(entries: Entry[]): PlaceOf {
     if (typeof url === 'string') pages.push({ t: e.t, url });
   }
   pages.sort((a, b) => a.t - b.t);
-  return ({ st, t, url }) => {
+  const phrases = new Map<number, Entry[]>();
+  for (const e of entries) if (e.k === 'phrase' && e.st) phrases.set(e.st, [...(phrases.get(e.st) ?? []), e]);
+  const offIn = (e: Entry | undefined): string[] => (e?.d as { off?: string[] } | undefined)?.off ?? [];
+  const everOff = entries.some((e) => offIn(e).length);
+  /** Each phrase says which were off for it: the one that ran then, or the last of its step; a step with none is as the one around it. */
+  const off = (signal: string, { st, t }: Moment): boolean => {
+    if (!everOff) return false;
+    for (let e = st ? steps.get(st) : undefined; e?.k === 'step'; e = e.p ? byId.get(e.p) : undefined) {
+      const ran = phrases.get(e.st!);
+      if (ran) return offIn(ran.find((p) => t !== undefined && t <= p.t) ?? ran.at(-1)).includes(signal);
+    }
+    return false;
+  };
+  const place = ({ st, t, url }: Moment) => {
     // With no time given, a step's end: what it left.
     const own = st ? steps.get(st) : undefined;
     const when = t ?? (own && own.t + (own.ms ?? 0));
@@ -274,10 +291,12 @@ export function placesOf(entries: Entry[]): PlaceOf {
     const on = url ?? last?.url;
     return { steps: said, ...(on ? { url: on } : {}) };
   };
+  return Object.assign(place, { off });
 }
 
-/** Whether a signal is looked for at a moment, by its `where`. */
-export function lookedForAt(s: SignalDef, at: Moment, places?: PlaceOf): boolean {
+/** Whether a signal is looked for at a moment: not where it was switched off, and by its `where`. */
+export function lookedForAt(name: string, s: SignalDef, at: Moment, places?: PlaceOf): boolean {
+  if (places?.off?.(name, at)) return false;
   if (!s.where) return true;
   const { url, step } = s.where;
   const here = places?.(at) ?? { steps: [], ...(at.url ? { url: at.url } : {}) };
@@ -336,7 +355,7 @@ export function scanLog(
       if (l.status && !statusOk(l.status, (e.d as { status?: unknown } | undefined)?.status ?? e.msg))
         continue;
       const m = tm ? tm(`${e.msg} ${JSON.stringify(e.d ?? '')}`) : e.msg;
-      if (!m || !lookedForAt(s, e, places)) continue;
+      if (!m || !lookedForAt(name, s, e, places)) continue;
       out.push({
         sig: name,
         src: 'log',
@@ -371,7 +390,7 @@ export function scanOwn(
       const pages = new Set<string | undefined>();
       for (const { own, page, st, e, t } of cost.phrases) {
         if (pages.has(page) || !(on.ms === 'budget' ? own.over : own.ms > on.ms)) continue;
-        if (!lookedForAt(s, { st, t, ...(page ? { url: page } : {}) }, places)) continue;
+        if (!lookedForAt(sig, s, { st, t, ...(page ? { url: page } : {}) }, places)) continue;
         pages.add(page);
         out.push({
           sig,
@@ -387,7 +406,7 @@ export function scanOwn(
     }
     const { lows, bytes } = climbOf(cost);
     if (lows.length <= (on.stretches ?? STRETCHES) || bytes <= on.climbs * 1_000_000) continue;
-    if (!lookedForAt(s, {}, places)) continue;
+    if (!lookedForAt(sig, s, {}, places)) continue;
     const mb = (n: number) => Math.round(n / 1_000_000);
     out.push({
       sig,
@@ -429,7 +448,7 @@ export function scanText(
     const ms = s.on.text.map(textMatcher);
     for (const p of pages) {
       const said = saidOn(p, (s) => ms.map((f) => f(s)).find(Boolean));
-      if (!said || !lookedForAt(s, p, places)) continue;
+      if (!said || !lookedForAt(name, s, p, places)) continue;
       out.push({
         sig: name,
         src: 'text',
@@ -494,7 +513,7 @@ export function scanPictures(
     if (s.on.blank) {
       for (let i = 1; i < shots.length; i++) {
         const r = shots[i];
-        if (r.same || !lookedForAt(s, { st: r.st, t: r.at }, places)) continue;
+        if (r.same || !lookedForAt(name, s, { st: r.st, t: r.at }, places)) continue;
         const p = load(r.img);
         if (p && blankShare(p) >= s.on.blank) {
           out.push({ sig: name, src: 'blank', st: r.st, img: `img:${r.img}`, m: 'blank screen', scan });
@@ -518,7 +537,7 @@ export function scanPictures(
       }
       // Only what changed is searched: the changed boxes of a new picture (grown a little), or
       // the whole first picture.
-      if (r.same || !lookedForAt(s, { st: r.st, t: r.at }, places)) continue;
+      if (r.same || !lookedForAt(name, s, { st: r.st, t: r.at }, places)) continue;
       const p = load(r.img);
       if (!p) continue;
       const areas: Box[] =

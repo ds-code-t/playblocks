@@ -2,10 +2,22 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { currentScope, data, defineValue, flow, Scope, undefineValue, withScope } from '../data/index.ts';
+import {
+  currentScope,
+  data,
+  defineValue,
+  flow,
+  getWorkerScope,
+  runInScope,
+  Scope,
+  undefineValue,
+  withScope,
+} from '../data/index.ts';
 import { registerSource, resolve, takeHoles } from '../template/index.ts';
 import { MASTER_FILE, masterPath, readMaster } from './master.ts';
 import {
+  clearByLine,
+  currentSettings,
   envLayer,
   LAUNCH_ENV,
   launchRows,
@@ -14,8 +26,11 @@ import {
   reachOf,
   rowsInForce,
   neededSetting,
+  onBlockProfile,
   runReachOf,
   runSettings,
+  setByLine,
+  settingsByBlocks,
   settingsWithSources,
   startProfile,
   startSettings,
@@ -843,4 +858,171 @@ test("a variable, and a run's own choices, hold no reference: they give the valu
     () => envLayer({ PLAYBLOCKS_WAIT_TIME: '{{slow}}' }),
     /PLAYBLOCKS_WAIT_TIME takes no reference: it is given from outside the run already/,
   );
+});
+
+// ---------- a setting changed by a line ----------
+
+/** A line sets a setting where the code stands. */
+const line = (key: string, given: unknown, from = 'line 1') =>
+  setByLine(key, { given, written: String(given), from });
+const waitNow = () => currentSettings().waitTime;
+
+test('a line changes a setting on the nearest block that sets it itself, else on the test; a flow keeps it to itself', async () => {
+  await runInScope(new Scope('test', 't'), async () => {
+    withScope('step', 'a group', () => {
+      const c = withScope('step', 'the line', () => line('waitTime', '10 seconds', 'line 4'));
+      assert.deepEqual(
+        [c.key, c.was, c.now, c.block.name, c.held],
+        ['waitTime', undefined, 10_000, 't', undefined],
+      );
+      assert.equal(settingsWithSources().sources.waitTime, 'line 4');
+    });
+    assert.equal(waitNow(), 10_000, 'to the end of the test, after the group too');
+    withScope('step', 'its own', () => {
+      profile({ waitTime: 300 });
+      withScope('step', 'inside', () => assert.equal(line('waitTime', 400).block.name, 'its own'));
+      assert.equal(waitNow(), 400);
+    });
+    assert.equal(waitNow(), 10_000, 'the group had its own');
+    // Another setting of the group's, or another part of the same map, hides nothing.
+    withScope('step', 'other', () => {
+      profile({ reveal: { scroll: false } });
+      assert.equal(line('reveal.expand', 'true').block.name, 't');
+      assert.deepEqual([currentSettings().reveal.expand, currentSettings().reveal.scroll], [true, false]);
+    });
+    assert.deepEqual([currentSettings().reveal.expand, currentSettings().reveal.scroll], [true, true]);
+    // A word alone and the part it stands for are one setting.
+    withScope('step', 'level', () => {
+      profile({ level: 'page' });
+      assert.equal(line('level.steps', 'outside').block.name, 'level');
+      assert.equal(line('level.softFailure', 'page').block.name, 't');
+    });
+    const inFlow = flow('Slow', async () => {
+      assert.equal(line('waitTime', 50).block.name, 'Slow');
+      return waitNow();
+    });
+    assert.equal(await inFlow({}), 50);
+    assert.equal(waitNow(), 10_000, 'its caller keeps its own');
+  });
+});
+
+test("what a named profile sets where a block switches it on is that block's: a line there changes it there", (t) => {
+  inProject(t, (dir) => {
+    mkdirSync(join(dir, 'profiles', 'Slow'), { recursive: true });
+    writeFileSync(
+      join(dir, 'profiles', 'Slow', 'profile.ts'),
+      "import { profile } from 'playblocks';\nexport default profile({ waitTime: 9000 });\n",
+    );
+    withScope('test', 't', () => {
+      withScope('step', 'group', () => {
+        profile('Slow');
+        assert.equal(waitNow(), 9000);
+        assert.equal(line('waitTime', 20).block.name, 'group');
+        assert.equal(waitNow(), 20);
+      });
+      assert.equal(waitNow(), undefined);
+    });
+  });
+});
+
+test('clear takes off what a line set, and the value is again what the blocks give', () => {
+  withScope('test', 't', () => {
+    profile({ waitTime: 700, reveal: { expand: true } });
+    line('waitTime', 1);
+    line('waitTime', 2, 'line 9');
+    line('reveal.open', 'true');
+    assert.deepEqual([waitNow(), currentSettings().reveal.open], [2, true]);
+    const c = clearByLine('waitTime');
+    assert.deepEqual([c.was, c.wasFrom, c.now, c.nowFrom], [2, 'line 9', 700, 'test "t"']);
+    assert.deepEqual(
+      [waitNow(), currentSettings().reveal.open],
+      [700, true],
+      'and nothing else of the lines',
+    );
+    assert.equal(clearByLine('waitTime').held, 'no line set it here');
+    assert.equal(waitNow(), 700);
+    // A block below cannot take off what the test's line set where it sets its own.
+    line('waitTime', 3);
+    withScope('step', 'own', () => {
+      profile({ waitTime: 5 });
+      assert.equal(clearByLine('waitTime').held, 'no line set it here');
+    });
+    assert.equal(waitNow(), 3);
+    // What the block itself sets again is the block's.
+    profile({ waitTime: 800 });
+    assert.equal(waitNow(), 800);
+    assert.equal(clearByLine('waitTime').held, 'no line set it here');
+  });
+});
+
+test('a pin holds against a line, which passes and says what holds it', (t) => {
+  inProject(t, () => {
+    withScope('test', 't', () => {
+      profile({ waitTime: 5000 });
+      withScope('step', 'pinned', () => {
+        profile({ pin: 'waitTime' });
+        const c = line('waitTime', 10);
+        assert.deepEqual([c.now, c.held], [5000, 'it is pinned by the step "pinned"']);
+        assert.match(clearByLine('waitTime').held!, /pinned/);
+      });
+      assert.equal(line('waitTime', 10).now, 10, 'outside it nothing holds');
+      process.env.PLAYBLOCKS_PIN = 'waitTime';
+      try {
+        assert.equal(line('waitTime', 20).held, 'it is pinned by the launch block (PLAYBLOCKS_PIN)');
+      } finally {
+        delete process.env.PLAYBLOCKS_PIN;
+      }
+      // Pinned after a line set it, it keeps what the line gave.
+      line('waitTime', 30);
+      profile({ pin: 'waitTime' });
+      assert.equal(waitNow(), 30);
+      profile({ waitTime: 40 });
+      assert.equal(waitNow(), 30);
+    });
+  });
+});
+
+test('a line that no test is there for, or that a setting does not take, is refused and changes nothing', () => {
+  assert.throws(
+    () => runInScope(getWorkerScope(), () => line('waitTime', 5)),
+    /there is no test here to set "waitTime" for/,
+  );
+  withScope('test', 't', () => {
+    assert.throws(() => line('runOn', 'x'), /a line does not set "runOn": it is read once/);
+    assert.throws(
+      () => line('waitTime', 'soon'),
+      /"waitTime" in line 1 is a number of ms; it is given "soon"/,
+    );
+    assert.equal(waitNow(), undefined);
+  });
+});
+
+test('what a test started with is told without what lines changed since', () => {
+  const test = new Scope('test', 't');
+  runInScope(test, () => {
+    profile({ timeline: 'light' });
+    line('timeline', 'dense');
+    line('signals.page-not-found', 'off');
+    assert.equal(timelineOf(currentSettings()).density, 'dense');
+    assert.equal(timelineOf(settingsByBlocks(test)).density, 'light');
+    assert.deepEqual(settingsByBlocks(test).signals, {});
+  });
+});
+
+test('whoever follows the settings hears what a block or a line changed, each piece once, with where it came from', () => {
+  const heard: unknown[] = [];
+  onBlockProfile((block, changes, by) =>
+    heard.push([block.name, by, ...changes.map((c) => [c.key, c.was, c.now, c.wasFrom])]),
+  );
+  withScope('test', 'heard', () => {
+    profile({ waitTime: 7, reveal: { expand: true, scroll: true } });
+    line('waitTime', 8);
+    clearByLine('waitTime');
+    clearByLine('waitTime');
+  });
+  assert.deepEqual(heard, [
+    ['heard', undefined, ['waitTime', undefined, 7, 'default'], ['reveal.expand', false, true, 'default']],
+    ['heard', 'set', ['waitTime', 7, 8, 'test "heard"']],
+    ['heard', 'clear', ['waitTime', 8, 7, 'line 1']],
+  ]);
 });

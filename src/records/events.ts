@@ -84,6 +84,12 @@ export function eventsFile(outputDir: string, testId: string, retry: number): st
 /** Titles of the running steps, outermost first, joined with " > ". */
 export const currentStepPath = (): string => runningStep()?.path ?? '';
 
+let keepsDeep = (): boolean => false;
+/** Who says whether the deep log is kept here whatever comes of the test (the setting timeline of the block in force). */
+export function useKeepDeep(fn: () => boolean): void {
+  keepsDeep = fn;
+}
+
 /** This moment, for an event written later. */
 export function whenNow(): When {
   const step = runningStep();
@@ -112,6 +118,7 @@ function append(ti: TestInfo, event: PbEvent, when = whenNow()): void {
     // A hash that happens to hold a secret of a few digits is a hash all the same.
     ...(event.type === 'secrets' ? told : maskedRecord(told, maskText)),
     type: event.type,
+    ...(event.type === 'deep' && keepsDeep() ? { keep: true } : {}),
     ...when,
   };
   appendFileSync(file, JSON.stringify(stamped) + '\n');

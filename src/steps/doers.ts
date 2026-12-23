@@ -12,6 +12,7 @@ import type { Painted } from './pictured.ts';
 import { verbRead } from './core.ts';
 import { type StepAction, type Target, word } from './grammar.ts';
 import { lastTypeOf, textReadAs, valueReadAs } from './readas.ts';
+import { changeSetting } from './settingline.ts';
 import type { Gave } from './itvalue.ts';
 import type { Surface } from './surface.ts';
 
@@ -48,6 +49,8 @@ export interface DoKit {
   forget(name: string): void;
   /** A line in the run log, at a level. */
   say(level: string, msg: string): void;
+  /** Say in a session's reply what a phrase did: a session keeps no log. */
+  reply?(msg: string): void;
   /** Run step lines one after another, each with `it` as it is now; what the last one gave. */
   lines(lines: string[], it?: () => unknown): Promise<unknown>;
   /** What only a test reaches (its places, its output folder), where the phrase runs in one. */
@@ -144,7 +147,12 @@ const ownSteps: Doer = async (a, k) => {
 
 /** The doer of a phrase's word, if it has one for what the phrase acts on. */
 export function doerOf(a: StepAction): Doer | undefined {
-  const x = a.way === undefined ? doers.get(a.word) : { d: ownWay, takes: undefined };
+  const x =
+    a.way !== undefined
+      ? { d: ownWay, takes: undefined }
+      : a.setting !== undefined
+        ? { d: changeSetting, takes: undefined }
+        : doers.get(a.word);
   if (!x || (x.takes && !x.takes(a))) return undefined;
   const need = bareNeed(a);
   return (p, k) => {

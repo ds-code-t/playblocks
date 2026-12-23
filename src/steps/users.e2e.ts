@@ -124,6 +124,25 @@ test('a flow acts as its caller, or as the user its own block says; the group ar
   expect(await refused('User "Bob" sets the "Name" Textbox to "{{$USER.rule}}"')).toContain('nothing of that name is known of the user "Bob" (profiles/default/users/bob.ts)');
 });
 
+test('a line sets who acts from there on, as it sets any setting', async ({ page }) => {
+  await open(page);
+  await pb('set the "user" setting to "Alice", then set the "Name" Textbox to "{{$USER.role}}"');
+  expect(await named(page)).toBe('admin');
+  await step('inside', async () => {
+    await pb('User "Bob" clicks the "Save" Button');
+    // A line that names a user says who acts in its group, and a line here changes it there alone.
+    await pb('set the "user" setting to "I"');
+    expect(resolve('{{$USER.name}}')).toBe(null);
+    await pb('User "Bob" clicks the "Save" Button');
+    expect(resolve('{{$USER.name}}')).toBe('Bob');
+  });
+  await pb('ensure the "user" setting is "Alice"');
+  await expect(pb('set the "user" setting to "Alicia"')).rejects.toThrow('there is no user "Alicia"; did you mean "Alice"?');
+  expect(resolve('{{$USER.name}}')).toBe('Alice');
+  await pb('clear the "user" setting');
+  expect(resolve('{{$USER.name}}')).toBe(null);
+});
+
 test('a block that names nobody there is stops its steps', async ({ page }) => {
   await open(page);
   profile({ user: 'Alicia' });
@@ -235,7 +254,7 @@ export default define('user', 'Half', { values: ${HALF} });
     {},
     { ...process.env, PLAYBLOCKS_SECRET_BOB_PASSWORD: SECRET },
   );
-  assert.deepEqual({ failures, passed }, { failures: [], passed: 13 });
+  assert.deepEqual({ failures, passed }, { failures: [], passed: 14 });
   const told = filesLeft(dir).filter(([, text]) => text.includes(SECRET));
   assert.deepEqual(
     told.map(([file]) => file),

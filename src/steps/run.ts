@@ -181,6 +181,7 @@ import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.t
 import { nthOf, numberPhrases } from './nth.ts';
 import './convert.ts';
 import { readStep, saveIt, type SavePlaces, slotKit, text, written, writtenText } from './slots.ts';
+import { signalsOff } from './settingline.ts';
 import { watchDensity, watchPage } from './watching.ts';
 import { noteFailingElement, recordPage } from './recording.ts';
 import { syncAudit } from './auditblock.ts';
@@ -1006,7 +1007,7 @@ async function finderFor<T extends Target>(
   return {
     ...pageFinder(ctx.page, {
       mode,
-      timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
+      timeout: waitOf(ctx),
       state: () => state,
       ...(reveal ? { reveal } : {}),
       opened: (said) => {
@@ -1042,8 +1043,14 @@ async function holdNamed(ref: NamedTarget, ctx: RunCtx): Promise<HeldNode> {
   return heldAt(now);
 }
 
+/**
+ * The time a phrase has: the step's own where it gives one, else the setting `waitTime` as it stands when
+ * the phrase asks, since a line may have changed it; none: Playwright's own.
+ */
+const timeOf = (ctx: RunCtx): number | undefined => ctx.timeout ?? currentSettings().waitTime;
+
 /** How long a phrase waits here. */
-const waitOf = (ctx: RunCtx): number => ctx.timeout ?? currentSettings().waitTime ?? 5000;
+const waitOf = (ctx: RunCtx): number => timeOf(ctx) ?? 5000;
 
 type RevealAllow = () => Partial<Record<RevealAction['action'], boolean>>;
 
@@ -1163,7 +1170,7 @@ async function notFoundSaid<T>(a: StepAction, ctx: RunCtx, fn: () => Promise<T>)
 /** How a list of things, and a wait for one of several, are looked for on this page. */
 function listsOn(ctx: RunCtx): ListPlace {
   return {
-    timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
+    timeout: waitOf(ctx),
     one: (a) => runAction(a, ctx),
     async holds(a) {
       // One look; `it` after it is the thing it holds for.
@@ -1787,7 +1794,7 @@ const inAppOptions = (ctx: RunCtx, state: DriverState) => ({
     return from.there || from.inApp || (home && !atHome(home, ctx)) ? runAction(from, ctx) : undefined;
   },
   mode: ctx.mode,
-  timeout: ctx.timeout,
+  timeout: timeOf(ctx),
   dialogWait: currentSettings().dialogWait,
   kit: testKit(ctx),
   state,
@@ -2037,6 +2044,7 @@ async function runPhraseCounted(
   const kit = phraseKit(a, ctx);
   // The level the phrase runs at (the setting in force for steps) and the level it needs.
   const level = phraseLevel(a, ctx);
+  const off = signalsOff();
   await runHooks('beforePhrase', hookInfo({}), kit);
   ctx.acted = undefined;
   const softBefore = outcome().softs.length;
@@ -2088,6 +2096,7 @@ async function runPhraseCounted(
         ms: Date.now() - t0,
         ...(await countersNow()),
         own: costNow(),
+        ...off,
       });
       // A certificate or proxy error is named as the likely root cause, here and on the timeouts
       // that follow it in the same test.
@@ -2193,6 +2202,7 @@ async function runPhraseCounted(
     ...(value === undefined ? {} : { value: maskValue(value) }),
     ...(await counters),
     own: costNow(),
+    ...off,
   });
   return r;
 }
@@ -2370,6 +2380,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       value: holds,
       // Which of the two it is, for the log view: the words of a branch go on to what it covers.
       branch: a.word,
+      ...signalsOff(),
     });
   },
   // An `else` on a line of its own runs only after an `if` none of whose branches was taken.
@@ -3483,8 +3494,8 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
 const operates = (w: string): boolean => carriesTag('verb', w, 'operates');
 
 /** Wait for the element `it` holds; when it never comes back, fail saying it was removed. */
-async function itThere(loc: Locator, a: StepAction, timeout?: number): Promise<void> {
-  const end = Date.now() + (timeout ?? currentSettings().waitTime ?? 5000);
+async function itThere(loc: Locator, a: StepAction, timeout: number): Promise<void> {
+  const end = Date.now() + timeout;
   while (!(await nodeNow(loc))) {
     // "it" is the element the step before acted on: never found again by position or likeness.
     if (Date.now() >= end)
@@ -3543,12 +3554,12 @@ async function browserStep(a: StepAction, ctx: RunCtx): Promise<unknown> {
  * the moment it opened (a test answers dialogs at once): say so.
  */
 async function dialogStep(a: StepAction, ctx: RunCtx): Promise<void> {
-  const timeout = ctx.timeout;
+  const timeout = timeOf(ctx);
   const s = ctx.session;
   if (!s) throw new PbError('E_STATE', "dialogs need PlayBlocks' test (or usePage)");
   const seen = s.dialogs ?? 0;
   s.armed = { action: a.dialog!, text: a.value !== undefined ? writtenText(a) : undefined };
-  const end = Date.now() + (timeout ?? currentSettings().waitTime ?? 5000);
+  const end = Date.now() + (timeout ?? 5000);
   while (s.armed && Date.now() < end) await sleep(100);
   if (!s.armed) return;
   s.armed = undefined;
@@ -3815,7 +3826,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     if (waitsForArrival(a)) {
       const arrivals = ctx.arrivals ?? new LineArrivals();
       try {
-        return await arrivals.wait(a, ctx.page, a.timeout ?? ctx.timeout ?? 30_000, ctx.ti);
+        return await arrivals.wait(a, ctx.page, a.timeout ?? timeOf(ctx) ?? 30_000, ctx.ti);
       } finally {
         if (arrivals !== ctx.arrivals) arrivals.stop();
       }
@@ -3845,7 +3856,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     throw noBrowser(ctx);
   const { mode } = ctx;
   const page = ctx.page;
-  const timeout = ctx.timeout;
+  const timeout = timeOf(ctx);
   const _human = mode === 'human';
   switch (a.word) {
     case 'log in': {
@@ -4049,7 +4060,7 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
     root: () => ctx.root,
     mode: ctx.mode,
     // What a phrase that looks once found takes the time its input needs.
-    timeout: ctx.once ? currentSettings().waitTime : ctx.timeout,
+    timeout: ctx.once ? currentSettings().waitTime : timeOf(ctx),
     once: ctx.once,
   });
 }
@@ -4067,7 +4078,7 @@ function kitOf(ctx: RunCtx): DoKit {
       return openSurface(ctx);
     },
     mode: ctx.mode,
-    timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
+    timeout: waitOf(ctx),
     lines: (lines, it) => linesOn(lines, it, ctx),
     handed: (from) => runAction(from, ctx),
   };
@@ -4157,7 +4168,7 @@ async function eachOnPage(
     const all = await itNow(ctx);
     // One element, or each of the group a check found; after it, `it` is the same again.
     for (const loc of all) {
-      if (isHeld(loc)) await itThere(loc, a, ctx.timeout);
+      if (isHeld(loc)) await itThere(loc, a, waitOf(ctx));
       const now = isHeld(loc) ? await nodeNow(loc) : undefined;
       await asAPerson(loc, now?.node);
     }
@@ -4193,7 +4204,7 @@ async function eachOnPage(
   }
   if (!('it' in thing) && d.plural && !d.every && d.quantity !== 'any') {
     // More than one is part of what it says: wait a little for the first, then count.
-    const end = Date.now() + (ctx.timeout ?? currentSettings().waitTime ?? 5000);
+    const end = Date.now() + waitOf(ctx);
     let n = await find.count(a, own);
     while (!n && Date.now() < end) {
       await sleep(200);
@@ -4264,7 +4275,7 @@ async function tabOf(a: StepAction, ctx: RunCtx): Promise<Page> {
     }
     return a.tab ? fromHere(s.pages, current, a.tab, 'Tab', named) : named[0];
   };
-  const end = Date.now() + (ctx.timeout ?? currentSettings().waitTime ?? 5000);
+  const end = Date.now() + waitOf(ctx);
   for (;;) {
     try {
       const t = await pick();
@@ -4655,7 +4666,6 @@ async function lineStep(
             await recordPage(ti, ctx.page).catch(() => undefined);
             await syncAudit(ti, ctx.page);
             if (opts.table) useTable(opts.table, data.scope);
-            if (opts.timeout === undefined) ctx.timeout = currentSettings().waitTime;
             for (const [k, v] of Object.entries(opts.with ?? {})) data.scope.set(k, v);
             recordEvent({
               type: 'plan',

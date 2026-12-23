@@ -1,6 +1,7 @@
 // The settings in force and where each came from: PlayBlocks' defaults (the table's), the master
 // block, the launch block, then each block's own profile. What a setting is, is its row (table.ts).
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { setCallNetwork } from '../calls/index.ts';
 import { callProxy, chooseCertificate, playwrightProxy } from '../config/index.ts';
 import {
@@ -14,7 +15,7 @@ import {
 } from '../data/index.ts';
 import { PACKS, readInclude } from '../element-types/index.ts';
 import { editDistance, PbError, type Reach } from '../registry/index.ts';
-import { type LiveTarget, recordEvent, useLiveTarget } from '../records/index.ts';
+import { type LiveTarget, recordEvent, useKeepDeep, useLiveTarget } from '../records/index.ts';
 import { refreshReserved, registerSource, settling, useMaskShort } from '../template/index.ts';
 import {
   MASTER_FILE,
@@ -31,28 +32,54 @@ import { holdsReference } from './kinds.ts';
 import {
   checkSettings,
   fillSettings,
+  inForceAt,
   joinSettings,
+  overlaps,
+  pieceOf,
   piecesOf,
   refusal,
   type Settings,
   SETTINGS_DEFAULTS,
   type SettingsPatch,
+  settingFrom,
   settingKeys,
   settingVariables,
   settingWords,
+  sets,
+  timelineOf,
   unsetSays,
   valueAt,
   workbenchDefaults,
 } from './table.ts';
 import { HOOK_MOMENTS, type HookItem, type Hooks, type HooksPatch, type Triggers } from './whenever.ts';
 
+/** What each block sets: its own settings, with what a line changed of them. */
 const marks = new WeakMap<Scope, SettingsPatch>();
+/** What lines changed on a block: the settings, and by the piece the line that set each. */
+interface Lines {
+  patch: SettingsPatch;
+  from: Record<string, string>;
+}
+const byLine = new WeakMap<Scope, Lines>();
+/** What a block set itself, where a line has changed some of it. */
+const blocksOwn = new WeakMap<Scope, SettingsPatch>();
 /** How many times what a block sets has changed, for what is asked too often to look at every layer. */
 let changes = 0;
-function setMarks(scope: Scope, patch: SettingsPatch): void {
-  marks.set(scope, patch);
+function setMarks(scope: Scope, block: SettingsPatch, lines = byLine.get(scope)): void {
+  if (lines && Object.keys(lines.from).length) {
+    byLine.set(scope, lines);
+    blocksOwn.set(scope, block);
+    marks.set(scope, joinSettings(block, lines.patch, false));
+  } else {
+    byLine.delete(scope);
+    blocksOwn.delete(scope);
+    marks.set(scope, block);
+  }
   changes++;
 }
+
+/** What a block set itself, with nothing a line changed. */
+const setByBlock = (scope: Scope): SettingsPatch | undefined => blocksOwn.get(scope) ?? marks.get(scope);
 
 /**
  * The launch block: it always sits between the
@@ -239,7 +266,7 @@ export function writeMasterSettings(patch: SettingsPatch, root = process.cwd()):
   return writeMasterHeader(root, { ...parts, ...(patch as Record<string, unknown>) });
 }
 
-/** The settings a scope set itself (not inherited). */
+/** The settings a scope sets itself (not inherited), with what a line changed on it. */
 export function ownSettings(scope: Scope): SettingsPatch | undefined {
   return marks.get(scope);
 }
@@ -248,7 +275,7 @@ export function ownSettings(scope: Scope): SettingsPatch | undefined {
 const givenBy = new WeakMap<Scope, Record<string, string>>();
 
 /** A block, as a failure names it. */
-const blockName = (sc: Scope): string =>
+export const blockName = (sc: Scope): string =>
   sc.name === MASTER_NAME
     ? `the ${MASTER_NAME}`
     : sc.kind === 'run' || sc.kind === 'worker'
@@ -278,7 +305,7 @@ export function setRows(scope: Scope, rows: { hooks?: HooksPatch; triggers?: Tri
 
 /** Take named whenever rows off a scope again (rows that fuse into the next whenever block). */
 export function takeRows(scope: Scope, names: string[]): void {
-  const had = marks.get(scope);
+  const had = setByBlock(scope);
   if (!had) return;
   const next = { ...had } as SettingsPatch & { triggers?: Triggers };
   if (next.triggers)
@@ -298,7 +325,7 @@ const unheld = (p: SettingsPatch, held: readonly string[]): SettingsPatch =>
   held.length ? Object.fromEntries(Object.entries(p).filter(([k]) => !held.includes(k))) : p;
 
 function putOnScope(scope: Scope, patch: SettingsPatch, by: Record<string, string> = {}): void {
-  const had = marks.get(scope);
+  const had = setByBlock(scope);
   // A pin holds on its own block too, from the call that sets it.
   const { hooks, ...rest } = unheld(patch, (had as Settings | undefined)?.pin ?? []);
   const given = { ...givenBy.get(scope) };
@@ -321,7 +348,9 @@ function putOnScope(scope: Scope, patch: SettingsPatch, by: Record<string, strin
   }
   if (Object.keys(hp).length) merged.hooks = hp;
   else delete merged.hooks;
-  setMarks(scope, merged);
+  // What the block sets again is the block's from here on.
+  const again = Object.entries(rest).flatMap(([k, v]) => piecesOf(k, v).map(([path]) => path));
+  setMarks(scope, merged, withoutPieces(byLine.get(scope), again));
 }
 
 /**
@@ -363,20 +392,53 @@ function blockProfile(p: string | Record<string, unknown>, where: string): Setti
   return p as SettingsPatch;
 }
 
-const profileListeners: ((scope: Scope) => void)[] = [];
+/** One setting as a block's start or a line changed it: what it was and is, a definition or a map as it is written. */
+export interface SettingChange {
+  key: string;
+  was: unknown;
+  now: unknown;
+  /** Where the old value came from, and the new one. */
+  wasFrom: string;
+  nowFrom: string;
+}
 
-/** Told each time a block's own profile is put on a scope (the watch follows the timeline in force). */
-export function onBlockProfile(fn: (scope: Scope) => void): void {
+/** Every piece of the settings two joins say differently. */
+function changed(before: Joined, after: Joined): SettingChange[] {
+  if (before === after) return [];
+  const pieces = (j: Joined): Map<string, unknown> =>
+    new Map(settingKeys().flatMap((k) => piecesOf(k, inForceAt(j.settings, k))));
+  const [was, now] = [pieces(before), pieces(after)];
+  return [...new Set([...was.keys(), ...now.keys()])]
+    .filter((key) => !isDeepStrictEqual(was.get(key), now.get(key)))
+    .map((key) => ({
+      key,
+      was: was.get(key),
+      now: now.get(key),
+      wasFrom: before.sources[key] ?? 'default',
+      nowFrom: after.sources[key] ?? 'default',
+    }));
+}
+
+type ProfileListener = (scope: Scope, changes: SettingChange[], line?: 'set' | 'clear') => void;
+const profileListeners: ProfileListener[] = [];
+
+/**
+ * Told each time a block's own profile is put on a scope, or a `line` changes a setting there, with what
+ * changed (the watch follows the timeline in force).
+ */
+export function onBlockProfile(fn: ProfileListener): void {
   profileListeners.push(fn);
 }
 
 /** Put a block's own profile on a scope: everything inside it inherits it. */
 function useProfile(scope: Scope, p: string | Record<string, unknown>): void {
   const where = blockName(scope);
+  const before = joinedFor(scope);
   setSettings(scope, blockProfile(p, where), where);
   // A named profile's own settings are filled here too, where it is switched on.
   if (typeof p === 'string') filledOrStop(scope);
-  for (const fn of profileListeners) fn(scope);
+  const what = changed(before, joinedFor(scope));
+  for (const fn of profileListeners) fn(scope, what);
   // A named profile's body (its standalone whenever lines) runs in this block before its next step.
   if (typeof p === 'string') wantProfileBody(scope, p.trim());
 }
@@ -589,6 +651,10 @@ interface Layer {
   from: string;
   /** What gave each piece of a block's own settings, where a reference did. */
   by?: Record<string, string>;
+  /** What lines changed on the block, by the piece the line that set it. */
+  lines?: Record<string, string>;
+  /** The block that sets it; none: what is above every block. */
+  block?: Scope;
   /** The environment's: the variable each setting, or part of one, came from. */
   vars?: Record<string, string>;
   /** A profile's file, whose references are filled where it is switched on (`at`; none: outside every test). */
@@ -623,13 +689,14 @@ function fillFile(patch: SettingsPatch, file: NonNullable<Layer['file']>, reach:
  * Every layer of the settings, outermost first: PlayBlocks' defaults, the root profile (its locale
  * under it), the launch block (the environment, then the Workbench), then each block's own. A named
  * profile comes in where it is switched on, each level once, under what the block that switched it on
- * sets itself. `start`: before the launch block applies.
+ * sets itself. `start`: before the launch block applies. `blocksAlone`: without what lines changed.
  */
 function* layersOf(
   chain: Scope[],
   root: string,
   moment: 'start' | 'launch',
   names: string[],
+  blocksAlone = false,
 ): Generator<Layer> {
   // The run, the worker and the master block's body come before the launch block; the test and
   // its steps after it.
@@ -637,16 +704,21 @@ function* layersOf(
   const after = chain.filter((sc) => !before.includes(sc));
   // The root profile is filled for each test: its master block's scope, or its own.
   const test = chain.find((sc) => sc.name === MASTER_NAME) ?? chain.find((sc) => sc.kind === 'test');
-  function* named(p: SettingsPatch | undefined, at = test): Generator<Layer> {
+  function* named(p: SettingsPatch | undefined, at = test, block?: Scope): Generator<Layer> {
     if (typeof p?.profile !== 'string') return;
     for (const n of namedLevels(p.profile)) {
       if (names.includes(n)) continue;
       names.push(n);
       const where = `profiles/${n}/profile.ts`;
-      yield { patch: namedProfileLocale(root, n), from: `the locale of profile ${n}` };
+      yield { patch: namedProfileLocale(root, n), from: `the locale of profile ${n}`, block };
       const header = headerOf(profileFile(root, n), where);
       if (header)
-        yield { patch: namedProfileSettings(root, n), from: `profile ${n}`, file: { header, where, at } };
+        yield {
+          patch: namedProfileSettings(root, n),
+          from: `profile ${n}`,
+          file: { header, where, at },
+          block,
+        };
     }
   }
   const { header } = readMaster(root);
@@ -656,10 +728,11 @@ function* layersOf(
   yield { patch: master, from: 'master', file: { header, where: MASTER_FILE, at: test } };
   function* blocks(scopes: Scope[]): Generator<Layer> {
     for (const sc of scopes) {
-      const patch = marks.get(sc);
-      yield* named(patch, sc);
+      const patch = blocksAlone ? setByBlock(sc) : marks.get(sc);
+      yield* named(patch, sc, sc);
       const from = sc.name === MASTER_NAME ? 'master' : `${sc.kind} "${sc.name}"`;
-      yield { patch, from, by: givenBy.get(sc) };
+      const lines = blocksAlone ? undefined : byLine.get(sc)?.from;
+      yield { patch, from, by: givenBy.get(sc), lines, block: sc };
     }
   }
   yield* blocks(before);
@@ -676,6 +749,7 @@ function joinLayers(
   scope: Scope | undefined,
   root = process.cwd(),
   moment: 'start' | 'launch' = 'launch',
+  blocksAlone = false,
 ): Joined {
   const chain = chainOf(scope);
   const from: Pick<Joined, 'chain' | 'own' | 'root' | 'env'> = {
@@ -687,14 +761,19 @@ function joinLayers(
   const sources: Record<string, string> = {};
   // A setting says the last layer that set any of it, and each piece set by itself (a part, an
   // entry, a row: as the table's row joins) says its own, with the reference that gave it.
-  const note = (p: SettingsPatch | undefined, from: string, by: Record<string, string> = {}) => {
+  const note = (
+    p: SettingsPatch | undefined,
+    from: string,
+    { by = {}, lines = {} }: Pick<Layer, 'by' | 'lines'> = {},
+  ) => {
     for (const [k, v] of Object.entries(p ?? {})) {
       if (v === undefined) continue;
-      sources[k] = from;
-      for (const [path] of piecesOf(k, v)) {
+      const pieces = piecesOf(k, v).map(([path]) => path);
+      sources[k] = pieces.map((path) => lines[path]).find(Boolean) ?? from;
+      for (const path of pieces) {
         // A piece set whole again ('off' over a map) leaves nothing of the ones inside it.
         for (const old of Object.keys(sources)) if (old.startsWith(`${path}.`)) delete sources[old];
-        sources[path] = by[path] ? `${from} (${by[path]})` : from;
+        sources[path] = lines[path] ?? (by[path] ? `${from} (${by[path]})` : from);
       }
     }
   };
@@ -703,7 +782,7 @@ function joinLayers(
   const problems: Problem[] = [];
   const names: string[] = [];
   let until = Number.POSITIVE_INFINITY;
-  for (const layer of layersOf(chain, root, moment, names)) {
+  for (const layer of layersOf(chain, root, moment, names, blocksAlone)) {
     let { patch, by } = layer;
     if (!patch) continue;
     if (layer.file && holdsReference(patch)) {
@@ -727,7 +806,7 @@ function joinLayers(
     // A setting pinned above keeps its value and where it came from.
     const own = unheld(patch, s.pin);
     s = joinSettings(s, own);
-    if (!layer.vars) note(own, layer.from, by);
+    if (!layer.vars) note(own, layer.from, { by, lines: layer.lines });
     // A setting's own variable, then those of its parts.
     for (const [k, name] of Object.entries(layer.vars ?? {})) {
       const [top, part] = k.split('.') as [keyof SettingsPatch, string?];
@@ -800,6 +879,126 @@ export function rowsInForce(s: Settings): { hooks: Hooks; triggers: Triggers } {
 /** The settings in force here. */
 export function currentSettings(scope?: Scope, driver?: 'browser' | 'windows'): Settings {
   return settingsWithSources(scope, driver).settings;
+}
+
+/** The settings of a block by what blocks say alone, whatever a line changed since: what a test started with. */
+export const settingsByBlocks = (scope: Scope): Settings =>
+  joinLayers(scope, process.cwd(), 'launch', true).settings;
+
+// ---------- a setting changed by a line ----------
+
+/** What a line did to a setting: what it was and is, and how far the change reaches. */
+export interface LineChange extends SettingChange {
+  /** The block it holds to the end of. */
+  block: Scope;
+  /** Nothing changed: a pin holds it, by the layer that says so, or no line had set it. */
+  held?: string;
+}
+
+/** What lines changed on a block, without the pieces that are set again. */
+function withoutPieces(lines: Lines | undefined, keys: string[]): Lines | undefined {
+  if (!lines) return undefined;
+  const from = Object.fromEntries(
+    Object.entries(lines.from).filter(([path]) => !keys.some((k) => overlaps(path, k))),
+  );
+  if (Object.keys(from).length === Object.keys(lines.from).length) return lines;
+  const kept = Object.entries(lines.patch)
+    .flatMap(([k, v]) => piecesOf(k, v))
+    .filter(([path]) => path in from);
+  return {
+    from,
+    patch: kept.reduce<SettingsPatch>((p, [path, v]) => joinSettings(p, nested(path, v), false), {}),
+  };
+}
+
+/** One piece of the settings, as a block writes it (`reveal.scroll` and true: `{ reveal: { scroll: true } }`). */
+const nested = (path: string, value: unknown): SettingsPatch =>
+  path.split('.').reduceRight<unknown>((v, name) => ({ [name]: v }), value) as SettingsPatch;
+
+/**
+ * The block a line changes a setting on: the nearest around it that sets this one itself, since its value
+ * would hide a change made further out; when none does, the test, or the flow the line is in, which
+ * reaches its caller only on purpose. Undefined where no test has begun.
+ */
+function blockOfLine(scope: Scope, key: string): Scope | undefined {
+  const setters = new Set<Scope>();
+  for (const { block, patch } of layersOf(chainOf(scope), process.cwd(), 'launch', []))
+    if (block && sets(patch, key)) setters.add(block);
+  for (let s: Scope | undefined = scope; s; s = s.parent) {
+    // Only a flow takes its settings from elsewhere than the block it is in.
+    if (setters.has(s) || s.kind === 'test' || s.settingsParent || s.name === MASTER_NAME) return s;
+    if (s.kind !== 'step') return undefined;
+  }
+  return undefined;
+}
+
+/** The layer that pins a setting, as a line's log says it. */
+function pinnedBy(scope: Scope, key: string): string | undefined {
+  const top = key.split('.')[0]!;
+  for (const { patch, block, from, vars } of layersOf(chainOf(scope), process.cwd(), 'launch', [])) {
+    const { pin } = (patch ?? {}) as { pin?: string | string[] };
+    if (![pin ?? []].flat().includes(top)) continue;
+    if (block) return from.startsWith('profile') ? from : blockName(block);
+    if (vars) return `the launch block (${vars.pin})`;
+    return from === 'Workbench' ? 'the launch block' : from === 'master' ? `the ${MASTER_NAME}` : from;
+  }
+  return undefined;
+}
+
+/** Change what lines set on the block a line reaches, and say what came of it. */
+function byALine(
+  scope: Scope,
+  key: string,
+  line: 'set' | 'clear',
+  change: (lines: Lines, piece: string) => Lines | string,
+): LineChange {
+  const no = refusal(key, 'line');
+  if (no) throw new PbError('E_INPUT', `a line does not set "${key}": ${no}`);
+  const block = blockOfLine(scope, key);
+  if (!block)
+    throw new PbError('E_STATE', `there is no test here to set "${key}" for`, {
+      possibleCause:
+        'this may be because the line runs before the first test: a beforeEach line belongs to its test',
+    });
+  const piece = pieceOf(key);
+  const now = (): [unknown, string] => {
+    const j = joinedFor(scope);
+    return [inForceAt(j.settings, piece), j.sources[piece] ?? 'default'];
+  };
+  const [was, wasFrom] = now();
+  const pin = pinnedBy(scope, key);
+  const next = pin ? `it is pinned by ${pin}` : change(byLine.get(block) ?? { patch: {}, from: {} }, piece);
+  if (typeof next !== 'string') setMarks(block, setByBlock(block) ?? {}, next);
+  const [value, nowFrom] = now();
+  const what = { key, was, wasFrom, now: value, nowFrom };
+  if (typeof next === 'string') return { ...what, block, held: next };
+  for (const fn of profileListeners) fn(block, [what], line);
+  return { ...what, block };
+}
+
+/**
+ * Set a setting from a line on (`set the "waitTime" setting to 10 seconds`), to the end of the block it
+ * reaches. `given` is the value, read as the kind the setting takes; `written` as the line says it;
+ * `from` names the line. A pin above holds: nothing changes, and it says so.
+ */
+export function setByLine(
+  key: string,
+  { given, written, from }: { given: unknown; written: string; from: string },
+  scope: Scope = currentScope(),
+): LineChange {
+  return byALine(scope, key, 'set', (lines, piece) => {
+    const patch = settingFrom(piece, given, written, from);
+    const kept = withoutPieces(lines, [piece])!;
+    return { patch: joinSettings(kept.patch, patch, false), from: { ...kept.from, [piece]: from } };
+  });
+}
+
+/** Take off what a line set (`clear the "waitTime" setting`): the value is again what the blocks give. */
+export function clearByLine(key: string, scope: Scope = currentScope()): LineChange {
+  return byALine(scope, key, 'clear', (lines, piece) => {
+    const kept = withoutPieces(lines, [piece])!;
+    return kept === lines ? 'no line set it here' : kept;
+  });
 }
 
 // The short-value rule follows the settings where the masking happens. It is asked for every text, so
@@ -914,6 +1113,9 @@ onHeapRelief((moved, use) =>
     msg: `memory ${Math.round(use * 100)}% full: ${moved.length} saved value${moved.length === 1 ? '' : 's'} moved to disk (${moved.map((m) => `${m.key}, ${Math.round(m.bytes / 1024)} KB`).join('; ')})`,
   }),
 );
+
+// A deep entry is kept where the timeline of its block keeps them always.
+useKeepDeep(() => timelineOf(currentSettings()).keepDeep === 'always');
 
 // Live reporting reads the setting of the block in force, at most once a second while no block sets
 // anything.

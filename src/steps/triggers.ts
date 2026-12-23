@@ -377,7 +377,7 @@ async function* signalSeen(
   for (const page of pages) {
     const open = page && !page.isClosed() ? page : undefined;
     const at = { ...(open ? { url: open.url() } : {}) };
-    if (!lookedForAt(def, at, () => ({ ...at, steps: currentStepPath().split(' > ') }))) continue;
+    if (!lookedForAt(name, def, at, () => ({ ...at, steps: currentStepPath().split(' > ') }))) continue;
     const said = ofNone ?? (page && logged((p) => p === page)) ?? (open && (await shownOn(open, one, on)));
     ofNone = undefined;
     if (said !== undefined) yield { page: open, said };

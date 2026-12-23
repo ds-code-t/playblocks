@@ -12,6 +12,7 @@ export {
   recordError,
   recordEvent,
   shortHash,
+  useKeepDeep,
   type When,
   whenNow,
 } from './events.ts';

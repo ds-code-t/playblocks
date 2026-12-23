@@ -14,6 +14,7 @@ import {
   SETTINGS_DEFAULTS,
   type SettingsPatch,
   settingEntries,
+  settingFrom,
   settingVariables,
   valueAt,
   workbenchDefaults,
@@ -161,6 +162,21 @@ test('the panel draws a row for each setting or part that is one field, in its g
   for (const [key, label, field] of rows) assert.ok(key && label && field, key);
 });
 
+/** The settings read each time that are a map or a list: a line sets a part of one, or an entry. */
+const SEVERAL = [
+  'focus',
+  'reveal',
+  'visibility',
+  'whenever',
+  'signals',
+  'names',
+  'builtInProfiles',
+  'serviceValues',
+  'currencySigns',
+  'blanks',
+  'identity',
+];
+
 /** The settings by when their rows say they are read. */
 const readAt = (when: string) =>
   Object.entries(SETTINGS as Record<string, { when?: string; rows?: number }>)
@@ -184,17 +200,21 @@ test('a setting is given only in the ways its row allows, by when it is read: on
     for (const k of readAt(when))
       assert.deepEqual(
         (['block', 'line', 'reference'] as const).map((way) => !refusal(k, way)),
-        // A pin names settings: it is the one that says so for itself.
-        k === 'pin' ? [true, false, false] : may,
+        // A pin names settings: it is the one that says so for itself. A line gives one value.
+        k === 'pin' ? [true, false, false] : SEVERAL.includes(k) ? [true, false, true] : may,
         k,
       );
   }
+  assert.deepEqual(
+    refused('line').filter((k) => /^it (is|holds)/.test(refusal(k, 'line')!) && readAt('needed').includes(k)),
+    SEVERAL,
+  );
   assert.deepEqual(
     refused('block'),
     Object.keys(SETTINGS).filter((k) => readAt('run').includes(k)),
   );
   assert.deepEqual(readAt('start'), ['desktop', 'desktopLease', 'exclusive', 'network', 'priority', 'runOn']);
-  assert.deepEqual(readAt('end'), ['reportPortal', 'signalScan', 'signals', 'visual']);
+  assert.deepEqual(readAt('end'), ['reportPortal', 'signalScan', 'visual']);
   assert.deepEqual(readAt('reading'), ['grammar', 'profile']);
   // A part may be read at another time than its setting is.
   assert.equal(refusal('visual.score', 'line'), undefined);
@@ -202,6 +222,14 @@ test('a setting is given only in the ways its row allows, by when it is read: on
   assert.match(refusal('level.agents', 'line') ?? '', /no step of a test reads it/);
   assert.equal(refusal('level.steps', 'line'), undefined);
   assert.match(refusal('runOn', 'line') ?? '', /the block that opens the browser or the app/);
+  // One value: a part of a map, an entry by its name, never a whole one, nor a part of what is set whole.
+  for (const k of ['reveal.expand', 'whenever.screenshot', 'signals.page-not-found', 'timeline.diagnosis'])
+    assert.equal(refusal(k, 'line'), undefined, k);
+  assert.match(refusal('reveal', 'line') ?? '', /it is a map: set one part of it \(reveal\.scroll, /);
+  assert.match(refusal('whenever', 'line') ?? '', /by its name \(whenever\.<name>\)/);
+  assert.match(refusal('blanks', 'line') ?? '', /it is a list: use the settings block/);
+  assert.match(refusal('timeline.diagnosis.window', 'line') ?? '', /"timeline\.diagnosis" is set whole/);
+  assert.match(refusal('signals.page-not-found.on', 'line') ?? '', /"signals\.page-not-found" is set whole/);
   assert.match(refusal('nope', 'line') ?? '', /unknown setting "nope"/);
   assert.match(refusal('hooks', 'line') ?? '', /unknown setting "hooks"/, 'whenever rows are no setting');
 });
@@ -301,4 +329,26 @@ test('a setting read by a reference: a part by its path, and what no step reads 
     () => valueAt(s, 'level.step'),
     (e: { candidates?: string[] }) => !!e.candidates?.includes('level.steps'),
   );
+});
+
+test('what a line gives a setting is read as the kind it takes, and an entry a block only switches off is switched off', () => {
+  const given = (key: string, v: unknown) => settingFrom(key, v, String(v), 'this line');
+  assert.deepEqual(given('waitTime', '10 seconds'), { waitTime: 10_000 });
+  assert.deepEqual(given('waitTime', 1200), { waitTime: 1200 });
+  assert.deepEqual(given('level', ' page '), { level: 'page' });
+  assert.deepEqual(given('level.softFailure', 'page'), { level: { softFailure: 'page' } });
+  assert.deepEqual(given('reveal.expand', 'true'), { reveal: { expand: true } });
+  assert.deepEqual(given('heapValve', '0.5'), { heapValve: 0.5 });
+  assert.deepEqual(given('heapValve', 'off'), { heapValve: 'off' });
+  assert.deepEqual(given('signals.page-not-found', 'off'), { signals: { 'page-not-found': 'off' } });
+  assert.throws(() => given('signals.page-not-found', 'on'), /is off; it is given "on"$/);
+  assert.throws(
+    () => given('level', 'pgae'),
+    /"level" in this line is outside, isolated, page or anything; it is given "pgae"$/,
+  );
+  assert.throws(
+    () => settingFrom('waitTime', 'soon', '{{x}}', 'line 3'),
+    /a number of ms; \{\{x\}\} gave "soon"$/,
+  );
+  assert.throws(() => given('waitTme', 5), /did you mean "waitTime"/);
 });

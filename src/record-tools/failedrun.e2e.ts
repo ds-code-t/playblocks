@@ -63,7 +63,8 @@ test('an agent reaches what a failed run saw from its pointer, by the calls the 
   );
   for (const said of told) assert.match(said, /new on the page since step 2: "Card declined"/);
   assert.match(told[1], /^signal: none$/m);
-  assert.doesNotMatch(launch + told[0], /signals:|first sign:/);
+  // What PlayBlocks' own work cost is told of any run where it passed its budget, as on a slow machine.
+  assert.doesNotMatch(launch + told[0], /signals: (?!playblocks-slow ×\d+$)|first sign:/m);
 
   // What was on screen is what a person saw: not the words of the closed dialog.
   const seen = async (q: string) => ((await cli('shots', 'find', run, '--q', q)) as string[])[0]!;

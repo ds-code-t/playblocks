@@ -705,7 +705,7 @@ a part that a thing or a value names, read off it with a possessive
 | `number` | one: `number` |  |  |  | its house number Of: loose-address (text). |
 | `street` | one: `street` |  |  |  | its street Of: loose-address (text). |
 | `city` | one: `city` |  |  |  | its city Of: loose-address (text). |
-| `setting` | one: `setting`, many: `settings` |  |  |  | A setting of the browser, by name. Of: Browser (data). |
+| `setting` | one: `setting`, many: `settings` |  |  |  | Of Browser: A setting of the browser, by name. Of Step: A setting in force where the line stands, by the name a settings block gives it, a part by its path (`set the "reveal.expand" setting to "true"`). `set` changes it from the line on, to the end of the nearest block around the line that sets it itself, else of the flow or the test; `clear` takes off what a line set. Of: Browser (data), Step (data). |
 | `cookie` | one: `cookie`, many: `cookies` |  |  |  | A cookie of the browser, by name. Of: Browser (data). |
 | `local-storage` | one: `local-storage`, many: `local-storages` |  |  |  | A value the page keeps in its local storage, by name. Of: Browser (data). |
 | `session-storage` | one: `session-storage`, many: `session-storages` |  |  |  | A value the page keeps in its session storage, by name. Of: Browser (data). |

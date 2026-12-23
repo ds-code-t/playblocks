@@ -24,6 +24,8 @@ type QueryPiece = {
   type?: string;
   /** Whether the head is exactly `det pos name type` joined by single spaces (so it can be edited by part). */
   parts: boolean;
+  /** The setting it names (`the "waitTime" setting`): its name as the head has it, quotes and all. */
+  setting?: string;
   filters: { word: string; obj: Piece; rest: string }[];
 };
 
@@ -184,7 +186,10 @@ function queryOf(line: string, n: N, words: Span[]): QueryPiece {
   const filters = Array.isArray(n.filters) ? (n.filters as unknown[]).filter(isNode) : [];
   const b = base(n);
   const structured = (b === 'noun.thing' || b === 'noun.value') && filters.every((f) => f.at > n.at);
-  if (!structured) return { head: line.slice(n.at, end), parts: false, filters: [] };
+  if (!structured) {
+    const setting = b === 'noun.member' && n.member === 'setting' && typeof n.name === 'string' && n.name;
+    return { head: line.slice(n.at, end), parts: false, ...(setting ? { setting } : {}), filters: [] };
+  }
   const headEnd = filters.length ? filters[0].at : end;
   const head = line.slice(n.at, headEnd).trimEnd();
   const q: QueryPiece = { head, parts: false, filters: [] };

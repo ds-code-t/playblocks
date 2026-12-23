@@ -41,6 +41,7 @@ import {
   parts,
   type Ref,
   type References,
+  isOne,
   piecesOf as piecesOfKind,
   shaped,
   text,
@@ -48,10 +49,11 @@ import {
   type ValueOf,
   type When,
 } from './kinds.ts';
-import { fillValue } from './fill.ts';
+import { fillValue, valueFrom } from './fill.ts';
 import { MASTER_FILE } from './master.ts';
 import {
   DEFAULT_HOOKS,
+  DEFAULT_ROWS,
   DEFAULT_TRIGGERS,
   type Hooks,
   type HooksPatch,
@@ -400,7 +402,7 @@ export const SETTINGS = {
   },
   user: {
     about:
-      "Who the steps act as: a user of the project by the name its definition gives (`define('user', 'Alice', …)`), or `I`, the person running the test, who is no user. What is known of the user is read as {{$USER.email}}. A line that names a user (`User \"Alice\" clicks …`) sets it for the rest of its group; a block, a flow included, sets it for all that is in it.",
+      'Who the steps act as: a user of the project by the name its definition gives (`define(\'user\', \'Alice\', …)`), or `I`, the person running the test, who is no user. What is known of the user is read as {{$USER.email}}. A line that names a user (`User "Alice" clicks …`) sets it for the rest of its group, and `set the "user" setting to "Alice"` from there on; a block, a flow included, sets it for all that is in it.',
     example: "user: 'Alice'",
     value: text({ label: 'The user the steps act as (I: no user)', default: 'I', filled: true }),
   },
@@ -432,7 +434,7 @@ export const SETTINGS = {
   },
   pin: {
     about:
-      'Settings held from this block down: a setting named here keeps the value it has here, whatever a block, a step or a layer below sets. Pins add up and are never taken off below. On the launch block (PLAYBLOCKS_PIN=timeline, or a JSON list) it holds a whole run, CI included. Run-wide settings and whenever rows are never pinned.',
+      'Settings held from this block down: a setting named here keeps the value it has here, whatever a block, a step or a layer below sets. Pins add up and are never taken off below; a line that sets a pinned setting changes nothing, and the log says so. On the launch block (PLAYBLOCKS_PIN=timeline, or a JSON list) it holds a whole run, CI included. Run-wide settings and whenever rows are never pinned.',
     example: "pin: ['timeline']",
     when: 'block',
     noReference: 'it names settings, which are known before anything is filled',
@@ -1017,7 +1019,6 @@ export const SETTINGS = {
       "Signals to flag, by name: { about, level: info | warn | error, on: { text: ['\"Exact\"', \"'any case'\", '/regex/'], image: { builtin | file, likeness }, blank: 0.99995, log: { source, level, status: '>=500', text }, own: { ms: 'budget' } | { climbs: 50, stretches: 3 } }, where: { url: words of the page's address, step: words of the step } (only there) }. PlayBlocks' own are on (page-not-found, something-went-wrong, server-5xx, ...; playblocks-slow and playblocks-memory flag PlayBlocks' own cost). What a signal is is defined in a profile (the root profile or a named one); any block switches one off for itself with name: 'off'. Signals never change what a test does.",
     example:
       "signals: { 'out-of-stock': { about: 'The shop ran out', level: 'warn', on: { text: ['\"Out of stock\"'] } } }",
-    when: 'end',
     value: named(
       shaped<SignalDef>()(
         parts(
@@ -1250,28 +1251,67 @@ export function workbenchDefaults(run: WorkbenchRun): SettingsPatch {
   );
 }
 
-/** The part of a setting a dotted key names (`visibility.opacity`), its row and the kind of its value. */
-function rowAt(key: string): { row: Row; kind: Kind; when: When } | undefined {
+/** The part of a setting a dotted key names (`visibility.opacity`). */
+interface SettingAt {
+  row: Row;
+  kind: Kind;
+  when: When;
+  /** The one around it that a block replaces whole, so that the part is never set by itself. */
+  within?: string;
+}
+
+function rowAt(key: string): SettingAt | undefined {
   const [top, ...path] = key.split('.');
   const row = ROWS[top!];
   if (!row || row.rows) return undefined;
   let kind = row.value;
   let when = row.when ?? 'needed';
-  for (const p of path) {
+  let within: string | undefined;
+  let defined = false;
+  for (const [i, p] of path.entries()) {
     // What only its own check knows holds what it holds.
     const inner: Kind | undefined = kind.kind === 'any' ? kind : (kind.of ?? partsOf(kind)[p]);
-    if (!inner) return undefined;
-    kind = inner;
+    if (!inner || !p) return undefined;
+    if (defined || (kind.join !== 'parts' && kind.join !== 'named'))
+      within ??= [top, ...path.slice(0, i)].join('.');
+    // Below a definition, everything is the definition's.
+    defined = !!inner.asWritten;
+    kind = kind.off ? offOr(inner) : inner;
     when = kind.when ?? when;
   }
-  return { row, kind, when };
+  return { row, kind, when, ...(within ? { within } : {}) };
 }
+
+/** An entry of a map in which the word 'off' switches one off. */
+const offOr = (k: Kind): Kind => either([choice(['off']), k]);
+
+/** A setting as it is set and told, piece by piece: the word alone is the part it stands for (`level`: `level.steps`). */
+export const pieceOf = (key: string): string => {
+  const word = ROWS[key]?.value.word;
+  return word ? `${key}.${word}` : key;
+};
+
+/** Whether two keys name one setting, or one a part of the other. */
+export const overlaps = (a: string, b: string): boolean => {
+  const [x, y] = [`${pieceOf(a)}.`, `${pieceOf(b)}.`];
+  return x.startsWith(y) || y.startsWith(x);
+};
+
+/** Whether a block's settings set one, any part of it, or what it is a part of. */
+export const sets = (p: SettingsPatch | undefined, key: string): boolean => {
+  const top = key.split('.')[0]!;
+  const v = (p as Record<string, unknown> | undefined)?.[top];
+  return v !== undefined && piecesOf(top, v).some(([path]) => overlaps(path, key));
+};
 
 /** Every setting's key (the whenever rows a block carries beside its settings are none). */
 export const settingKeys = (): string[] => Object.keys(ROWS).filter((k) => !ROWS[k]!.rows);
 
+/** Whether a dotted key names a setting, or a part of one. */
+export const isSetting = (key: string): boolean => !!rowAt(key);
+
 /** An unknown setting: the name closest to it, and the names it could have been. */
-function unknownSetting(key: string, where?: string): PbError {
+export function unknownSetting(key: string, where?: string): PbError {
   const above = key.split('.').slice(0, -1).join('.');
   const at = above ? rowAt(above) : undefined;
   const names = at ? Object.keys(partsOf(at.kind)).map((p) => `${above}.${p}`) : settingKeys();
@@ -1295,7 +1335,18 @@ export function refusal(key: string, way: 'block' | 'line' | 'reference' | 'read
       ? 'it changes only what is kept for after the run, so a test never depends on it'
       : undefined;
   if (way === 'reference' && at.row.noReference) return at.row.noReference;
-  return WHEN[at.when][way];
+  return WHEN[at.when][way] ?? (way === 'line' ? notOne(key, at) : undefined);
+}
+
+/** Why a line, which gives one value, does not set a setting: it is a list or a map, or a part of what is set whole. */
+function notOne(key: string, { kind, within }: SettingAt): string | undefined {
+  if (within) return `"${within}" is set whole: use the settings block`;
+  if (isOne(kind)) return undefined;
+  if (kind.kind === 'list') return 'it is a list: use the settings block';
+  const names = Object.keys(kind.parts ?? {});
+  return names.length
+    ? `it is a map: set one part of it (${names.map((n) => `${key}.${n}`).join(', ')})`
+    : `it holds one for each name: set one by its name (${key}.<name>)`;
 }
 
 /** The settings not given in a way (`refusal`). */
@@ -1330,6 +1381,24 @@ export function checkSettings(p: unknown, where: string, refs: References = {}):
     );
   }
   return p as SettingsPatch;
+}
+
+/**
+ * One setting, or a part of one, set to what a line gives it, as a block would write it: read as the kind
+ * its row takes, and checked. `written` is the value as the line says it, for what a failure says.
+ */
+export function settingFrom(key: string, given: unknown, written: string, where: string): SettingsPatch {
+  const at = rowAt(key);
+  if (!at) throw unknownSetting(key);
+  // Of an entry that is a word or a map, a line gives the word (a signal is switched off; what one is, a profile says).
+  const word = at.kind.forms?.filter(isOne);
+  const kind = word && word.length < at.kind.forms!.length ? either(word) : at.kind;
+  const value = valueFrom(kind, given, key, where, written);
+  const patch = key.split('.').reduceRight<unknown>((v, name) => ({ [name]: v }), value) as Record<
+    string,
+    unknown
+  >;
+  return checkSettings(patch, where, { filled: true });
 }
 
 /** Fill the references in a settings map, and say what each piece was given by, under its path. */
@@ -1456,6 +1525,55 @@ export function panelRows(): [string, string, Field, string?][] {
   return out;
 }
 
+/** A setting a line may name (`the "waitTime" setting`), for the menu of its name and the field of its value. */
+interface NamedSetting {
+  key: string;
+  label: string;
+  about: string;
+  /** What a person fills in for it: a field's kind, or its choices; none: any text. */
+  field?: Field;
+  group?: string;
+  /** Whether a line may set it, and whether a step may read it. */
+  set: boolean;
+  read: boolean;
+}
+
+/**
+ * Every setting a line may name, as the settings panel has them: its rows, the settings it draws no row
+ * for, PlayBlocks' whenever rows and the signals in force. The menus offer only what `refusal` lets by.
+ */
+export function settingNames(signals: Record<string, { about: string }>): NamedSetting[] {
+  const about = Object.fromEntries(settingEntries().map((e) => [e.key, e.about]));
+  const drawn = panelRows();
+  const others = settingKeys().filter((k) => !drawn.some(([key]) => key.split('.')[0] === k));
+  const rows: Omit<NamedSetting, 'set' | 'read'>[] = [
+    ...drawn.map(([key, label, field, group]) => ({
+      // The part a word alone stands for is named by the word's setting (`level`).
+      key: pieceOf(key.split('.')[0]!) === key ? key.split('.')[0]! : key,
+      label,
+      about: about[key] ?? about[key.split('.')[0]!]!,
+      field,
+      ...(group ? { group } : {}),
+    })),
+    ...others.map((key) => ({ key, label: key, about: about[key]!, field: fieldOf(ROWS[key]!.value) })),
+    ...Object.entries(DEFAULT_ROWS).map(([name, row]) => ({
+      key: `whenever.${name}`,
+      label: name,
+      about: row.about,
+      field: ['on', 'off'] as const,
+      group: 'Whenever rows',
+    })),
+    ...Object.entries(signals).map(([name, s]) => ({
+      key: `signals.${name}`,
+      label: name,
+      about: s.about,
+      field: ['off'] as const,
+      group: 'Signals',
+    })),
+  ];
+  return rows.map((r) => ({ ...r, set: !refusal(r.key, 'line'), read: !refusal(r.key, 'read') }));
+}
+
 /** What a setting does, then what its row says of when it is read and of what holds while it is unset. */
 const saidOf = (about: string, when: When | undefined, unset?: string): string =>
   [about, WHEN[when ?? 'needed'].says, unset && `Unset, ${unset}.`].filter(Boolean).join(' ');
@@ -1481,11 +1599,16 @@ export function valueAt(s: Settings, key: string): unknown {
   if (!rowAt(key)) throw unknownSetting(key);
   const no = refusal(key, 'read');
   if (no) throw new PbError('E_INPUT', `the setting "${key}" is not read by a step: ${no}`);
+  return inForceAt(s, key);
+}
+
+/** What stands under a dotted key, whoever may read it; the timeline's parts are filled from its density. */
+export function inForceAt(s: Settings, key: string): unknown {
   return key
     .split('.')
     .reduce<unknown>(
       (v, p) => (v !== null && typeof v === 'object' ? (v as Record<string, unknown>)[p] : undefined),
-      s,
+      key.startsWith('timeline.') ? { ...s, timeline: timelineOf(s) } : s,
     );
 }
 

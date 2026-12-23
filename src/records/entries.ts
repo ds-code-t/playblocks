@@ -156,7 +156,7 @@ function signatureOf(message: string, stack = '', phrase = ''): string {
 }
 
 /** Kinds whose entries each say something of their own, however alike their messages are. */
-const OWN = new Set(['step', 'phrase', 'pw', 'input', 'delta', 'save', 'entity']);
+const OWN = new Set(['step', 'phrase', 'pw', 'input', 'delta', 'save', 'entity', 'setting']);
 
 /** Group consecutive entries with the same template under the same parent into one (n, last). */
 function fold(entries: Entry[]): Entry[] {
@@ -322,13 +322,15 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           // The level the phrase ran at and the level it needed (level.steps), and what
           // PlayBlocks' own work in it came to.
           // The tab it ran in, or the app.
-          ...(ev.level || ev.counters || ev.own || ev.tab
+          // The signals that were switched off for it.
+          ...(ev.level || ev.counters || ev.own || ev.tab || ev.off
             ? {
                 d: {
                   ...(ev.tab ? { tab: String(ev.tab) } : {}),
                   ...(ev.level ? { level: ev.level, needs: ev.needs } : {}),
                   ...(ev.counters ? { counters: ev.counters } : {}),
                   ...(ev.own ? { own: ownOf(ev.own as PhraseCost) } : {}),
+                  ...(ev.off ? { off: ev.off } : {}),
                 },
               }
             : {}),
@@ -349,6 +351,15 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           k: 'log',
           msg: clip(String(ev.msg ?? '')),
           ...(ev.level && ev.level !== 'info' ? { lvl: String(ev.level) } : {}),
+        };
+        break;
+      case 'setting':
+        // A block's own settings as it starts, or one a line changed: what each was and is.
+        e = {
+          ...base,
+          k: 'setting',
+          msg: clip(String(ev.msg ?? '')),
+          d: { keys: ev.keys, ...(ev.line ? { line: true } : {}) },
         };
         break;
       case 'error':

@@ -7,6 +7,7 @@ import { categoryWord } from '../element-types/index.ts';
 import { isCount } from '../lexicon/index.ts';
 import { type Engine, read, type ReadingNode, unknownNames, writeReading } from '../backbone/index.ts';
 import { checkItReach } from './itreach.ts';
+import { type LineOfSetting, linesOfSettings, type PlacedStep } from './settingplaces.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction, waitsForValue } from './grammar.ts';
 import { allActions } from './bind.ts';
@@ -92,6 +93,16 @@ interface StepInfo {
   error?: string;
   /** How many steps are nested under it, where that is known. */
   nested?: number;
+  /** The lines of the list that change a setting, each with the block it reaches. */
+  settings: LineOfSetting[];
+  /** The block of code the steps are in: a flow by its name, else a test. */
+  flow?: string;
+}
+
+/** What is known of where the steps stand, beside their order: the step each is nested in, what its block sets, the flow they are in. */
+interface Around {
+  steps?: Omit<PlacedStep, 'sentence'>[];
+  flow?: string;
 }
 
 const rules = new Map<string, HintRule>();
@@ -116,16 +127,21 @@ function asked(r: HintRule, steps: StepInfo[], i: number): Omit<Hint, 'id' | 'st
 
 /**
  * The hints for a list of steps in order (one test, flow or block body), read with a project's grammar;
- * `nested` says how many steps are nested under each, where the caller knows.
+ * `nested` says how many steps are nested under each, and `around` where each stands, where the caller knows.
  */
 export function hintsFor(
   sentences: string[],
   off: string[] = [],
   engine: Engine = stepEngine(),
   nested: number[] = [],
+  around: Around = {},
 ): Hint[] {
+  const settings = linesOfSettings(
+    sentences.map((sentence, i) => ({ ...around.steps?.[i], sentence })),
+    engine,
+  );
   const steps: StepInfo[] = sentences.map((sentence, i) => {
-    const step = { engine, sentence, nested: nested[i] };
+    const step = { engine, sentence, nested: nested[i], settings, flow: around.flow };
     try {
       return { ...step, actions: parseSentence(sentence, engine).actions };
     } catch (e) {
@@ -379,6 +395,27 @@ defineHint({
     if (!steps.some((st) => st.actions.some((a) => a.saveAs))) return undefined;
     return {
       message: `${unknown.map((u) => `{{${u}}}`).join(', ')} ${unknown.length > 1 ? 'are' : 'is'} not saved before this step and not checked: a typo reads as nothing`,
+    };
+  },
+});
+
+// A setting a line changes holds past the line, unlike one on a settings block.
+defineHint({
+  id: 'setting-from-here',
+  about: 'a setting changed by a line, from there on',
+  check(steps, i) {
+    const lines = steps[i]!.settings.filter((l) => l.step === i && l.value !== undefined);
+    if (!lines.length) return undefined;
+    const { block } = lines[0]!;
+    const until =
+      block !== undefined
+        ? `the block "${steps[block]!.sentence}"`
+        : steps[i]!.flow !== undefined
+          ? `the flow "${steps[i]!.flow}"`
+          : 'the test';
+    const says = lines.map((l) => `${l.name} is ${l.value}`).join(' and ');
+    return {
+      message: `From here on ${says}, to the end of ${until}. For a stretch only, put a settings block around its steps.`,
     };
   },
 });

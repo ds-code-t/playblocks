@@ -48,7 +48,7 @@ import { finishAudits } from './auditblock.ts';
 import { runMasterBody, startSettings } from '../settings/index.ts';
 import { releaseTestLocks } from './lock.ts';
 import { dropNewFiles } from './newfile.ts';
-import { currentSettings, timelineOf, triggersInForce } from '../settings/index.ts';
+import { currentSettings, settingsByBlocks, timelineOf, triggersInForce } from '../settings/index.ts';
 import { feedOf } from '../watch/index.ts';
 import { closeMachineClients, remoteConnectOptions, remoteTestEnd, remoteTestStart } from './remote.ts';
 import {
@@ -279,9 +279,10 @@ export const test: TestType<
         await finishPictures(info).catch(() => {});
         recordForSuite(info);
         // What the reporter needs to keep and scan this test: its timeline (the density the record
-        // states, and what it keeps), the signals and the visual settings, as the test has them.
+        // states), the signals and the visual settings, as the test's own blocks have them; what a line
+        // changed on the way is told where it did.
         try {
-          const st = currentSettings(testScope);
+          const st = settingsByBlocks(testScope);
           const tl = timelineOf(st);
           recordEvent({
             type: 'signals-settings',

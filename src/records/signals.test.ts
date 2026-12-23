@@ -92,3 +92,24 @@ test('a signal is flagged only where its `where` says: on an address, in a step 
   for (const wrong of [{}, { page: '/basket' }, { url: 3 }, 'basket'])
     assert.match(whereProblem(wrong) ?? '', /^where is \{ url:/, JSON.stringify(wrong));
 });
+
+test('a signal is not looked for in a phrase it was switched off for, nor in a step inside that one', () => {
+  const low = { low: { about: 'x', on: { log: { text: "'stock is low'" } } } };
+  const other = { other: low.low };
+  const off = (n: number, name = 'low') =>
+    RUN.map((e) => (e.id === n ? { ...e, d: { ...(e.d as object), off: [name] } } : e)) as Entry[];
+  const first = (log: Entry[], of: Record<string, SignalDef> = low) =>
+    scanLog(of, log, 'end', placesOf(log))[0]?.st;
+  assert.equal(first(RUN), 2);
+  assert.equal(first(off(4)), 3, 'the next place it shows is the one that counts');
+  assert.equal(first(off(4), other), 2, 'another signal is looked for as ever');
+  // A step with no phrase of its own is as the one around it; within a step, a phrase is as it said itself.
+  const nested = [
+    ...off(4),
+    { id: 9, t: 26, k: 'step', st: 4, p: 3, msg: 'plain code' },
+    { id: 10, t: 27, k: 'log', st: 4, p: 9, lvl: 'warn', msg: 'stock is low' },
+  ] as Entry[];
+  assert.equal(first(nested.filter((e) => e.id !== 8)), undefined);
+  const later = [...off(4), { id: 11, t: 30, k: 'phrase', st: 2, p: 3, msg: 'then log', d: {} }] as Entry[];
+  assert.equal(first(later), 2, 'a line gave it back before the log line came');
+});

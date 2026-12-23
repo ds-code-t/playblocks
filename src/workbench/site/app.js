@@ -331,7 +331,8 @@
   const optionHelp = (o) => window.pbRef?.OPTIONS[o] ?? '';
   /**
    * The value picker, grown from a value on the canvas. `io`: where the value is read and written
-   * (one reference chip of a value block), and whether that write makes its own undo event.
+   * (one reference chip of a value block), and whether that write makes its own undo event. With `field`
+   * it is grown from a field of the settings panel instead.
    */
   function editReference(block, io) {
     const st = P.parse(io.get());
@@ -822,7 +823,7 @@
     let applied = io.get();
     const apply = () => {
       const text = P.write(st);
-      if (text === applied || block.isDisposed?.()) return;
+      if (text === applied || block?.isDisposed?.()) return;
       if (io.ownEvents) {
         Blockly.Events.setGroup(group);
         try {
@@ -859,7 +860,7 @@
     };
     // Grown from the pill itself, where it is on the canvas.
     const place = () => {
-      const r = block.getSvgRoot().getBoundingClientRect();
+      const r = (io.field ?? block.getSvgRoot()).getBoundingClientRect();
       mag.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - 380))}px`;
       mag.style.top = `${Math.max(4, r.top - 4)}px`;
       mag.style.minWidth = `${Math.max(r.width, 260)}px`;
@@ -870,6 +871,7 @@
       document.removeEventListener('pointerdown', outside, true);
       document.removeEventListener('keydown', esc, true);
       window.pbPillOpen = null;
+      if (io.field) return io.field.focus();
       // Focus goes back to the canvas, so Ctrl+Z reaches it at once.
       try {
         Blockly.getFocusManager?.().focusTree(ws);
@@ -889,7 +891,7 @@
       }
     };
     window.pbPillOpen?.close();
-    mag.dataset.block = block.id;
+    mag.dataset.block = block?.id ?? '';
     mag.hidden = false;
     place();
     window.pbPillOpen = { close, block };
@@ -1907,10 +1909,40 @@
         ]),
       ),
   ];
+  /**
+   * The steps before a block, in its test or flow, and the block itself last, as the program is asked
+   * about them: each with the one it is nested in and what it sets itself.
+   */
+  function stepsUpTo(block) {
+    const about = (b) => window.pbStructures?.find((x) => x.block === b.type);
+    let root = block;
+    while (root.getSurroundParent() && about(root)?.group !== 'file') root = root.getSurroundParent();
+    const steps = [];
+    const at = new Map();
+    for (const b of root.getDescendants(true)) {
+      if (!b.previousConnection || b.isInsertionMarker?.() || about(b)?.group === 'file') continue;
+      const { settings } = window.pbBlocks.getData(b);
+      const holder = at.get(b.getSurroundParent());
+      at.set(b, steps.length);
+      steps.push({
+        sentence: logView.sentenceOf(b) ?? '',
+        ...(holder === undefined ? {} : { in: holder }),
+        ...(settings ? { settings } : {}),
+        ...(b.type === 'pb_if' || about(b)?.runsAgain ? { sometimes: true } : {}),
+      });
+      if (b === block) break;
+      // A whenever block's rows each run a step of their own.
+      for (let i = 0; i < (b.rows_ ?? 0); i++)
+        steps.push({ sentence: b.getFieldValue(`STEP_${i}`) ?? '', in: at.get(b), sometimes: true });
+    }
+    return steps;
+  }
   async function inherited(block) {
     const [info] = await call('settings.show');
     const out = {};
     const from = {};
+    // What a row shows of a value a line above gave: as the line writes it, and where it may.
+    const says = {};
     for (const [k] of rowsOf(info)) {
       const d = getPath(info.defaults, k);
       if (d !== undefined) [out[k], from[k]] = [d, 'default'];
@@ -1940,10 +1972,29 @@
         if (v !== undefined) [out[k], from[k]] = [v, blockTitle(x)];
       }
     }
-    return { info, values: out, from };
+    if (block) {
+      const steps = stepsUpTo(block);
+      const [set] = steps.length > 1 ? await call('settings.lines', { steps, at: steps.length - 1 }) : [{}];
+      const words = SETTING_WORDS();
+      for (const [k] of rowsOf(info)) {
+        const last = set[words[k] ? `${k}.${words[k]}` : k];
+        if (!last) continue;
+        const line = (l) => `the line "${steps[l.step].sentence}"`;
+        const perhaps = [];
+        let l = last;
+        for (; l?.sometimes; l = l.else)
+          perhaps.unshift(
+            `; may be ${l.value === undefined ? 'cleared' : `set to ${l.value}`} by ${line(l)}`,
+          );
+        if (l) [out[k], from[k]] = [l.is, line(l)];
+        const shown = l ? l.value : out[k];
+        says[k] = (shown === undefined ? 'unset' : `${shown} (${from[k]})`) + perhaps.join('');
+      }
+    }
+    return { info, values: out, from, says };
   }
   async function editSettings(block) {
-    const { info, values, from } = await inherited(block);
+    const { info, values, from, says } = await inherited(block);
     // The project's own values when editing the project; the block's own when editing a block.
     const own = structuredClone(
       block ? (window.pbBlocks.getData(block).settings ?? {}) : (info.project ?? {}),
@@ -1958,11 +2009,28 @@
     const help = (k) => info.help[k] ?? info.help[k.split('.')[0]] ?? '';
     // The rows a person gives by a reference, while its text is not one yet.
     const byReference = new Set();
-    /** A row's value as a reference: its text, set once it is one (the program checks what it gives). */
-    const referenceField = (k, mine) =>
-      html`<input type="text" data-setting=${k} data-by-reference placeholder="{{shop.value}}" .value=${live(
-        window.pbRef.hasReference(mine) ? mine : '',
-      )} @input=${(e) => setPath(own, k, window.pbRef.hasReference(e.target.value) ? e.target.value.trim() : undefined)}>`;
+    /**
+     * A row's value as a reference: its text, set once it is one (the program checks what it gives), and the
+     * picker a step's value has, opened on it.
+     */
+    const referenceField = (k, mine) => {
+      const given = window.pbRef.hasReference(mine) ? mine : '';
+      const put = (text) => setPath(own, k, window.pbRef.hasReference(text) ? text.trim() : undefined);
+      const pick = (e) =>
+        editReference(undefined, {
+          field: e.target.parentElement.querySelector('input'),
+          get: () => getPath(own, k) ?? '{{name}}',
+          set: (text) => {
+            byReference.add(k);
+            put(text);
+            redraw();
+          },
+          ownEvents: true,
+        });
+      return html`<input type="text" data-setting=${k} data-by-reference placeholder="{{shop.value}}" .value=${live(
+        given,
+      )} @input=${(e) => put(e.target.value)}> <button type="button" class="by-reference" data-pick-reference=${k} title="Pick what gives it, as for a step's value" @click=${pick}>Pick…</button>`;
+    };
     const referenceSwitch = (k, given) =>
       html` <button type="button" class="by-reference" data-reference-switch=${k} aria-pressed=${given ? 'true' : 'false'} title=${
         given ? 'Write the value itself' : 'Give it by a reference, filled when this block starts'
@@ -1984,7 +2052,7 @@
                 ? raw.recipe
                 : raw.level
           : raw;
-      const faint = values[k] === undefined ? 'unset' : `${values[k]} (${from[k]})`;
+      const faint = says[k] ?? (values[k] === undefined ? 'unset' : `${values[k]} (${from[k]})`);
       const given = window.pbRef.hasReference(mine) || byReference.has(k);
       const mayRefer =
         kind !== 'secret' && kind !== 'text' && !(info.noReference ?? []).includes(k.split('.')[0]);
@@ -2005,7 +2073,7 @@
               ? html`<select data-setting=${k} @change=${(e) => {
                   setPath(own, k, e.target.value === '' ? undefined : e.target.value === 'on');
                   redraw();
-                }}><option value="" ?selected=${mine === undefined}>inherit: ${values[k] === undefined ? 'unset' : `${values[k] ? 'on' : 'off'} (${from[k]})`}</option>${[
+                }}><option value="" ?selected=${mine === undefined}>inherit: ${says[k] ?? (values[k] === undefined ? 'unset' : `${values[k] ? 'on' : 'off'} (${from[k]})`)}</option>${[
                   'on',
                   'off',
                 ].map(
@@ -4633,6 +4701,19 @@
       },
     };
   })();
+  /** Where the steps asked about stand: the step each is nested in, past blocks that are no steps, what is set there, and their flow. */
+  function aroundOf(blocks) {
+    const steps = blocks.map((b) => {
+      let at = -1;
+      const settings = window.pbBlocks.getData(b).settings;
+      for (let x = b.getSurroundParent(); x && at < 0; x = x.getSurroundParent()) at = blocks.indexOf(x);
+      return { ...(at < 0 ? {} : { in: at }), ...(settings ? { settings } : {}) };
+    });
+    let flow;
+    for (let x = blocks[0]; x; x = x.getSurroundParent())
+      if (x.type === 'pb_flow') flow = x.getFieldValue('NAME') ?? '';
+    return { steps, ...(flow === undefined ? {} : { flow }) };
+  }
   const hints = {
     timer: 0,
     schedule() {
@@ -4653,7 +4734,12 @@
           return !!around && (around === b || isIn(around, b));
         };
         const nested = blocks.map((b) => blocks.filter((x) => isIn(x, b)).length);
-        const list = await call('hints', { sentences, nested, off: [...hintStore.off] });
+        const list = await call('hints', {
+          sentences,
+          nested,
+          around: aroundOf(blocks),
+          off: [...hintStore.off],
+        });
         blocks.forEach((b, i) => {
           const mine = (list ?? []).filter(
             (h) => h.step === i && !hintStore.dismissed.has(`${h.id}|${sentences[i]}`),

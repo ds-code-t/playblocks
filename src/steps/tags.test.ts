@@ -224,7 +224,10 @@ test('a member is read off what has it: another type, a missing name and a chang
   assert.match(says(`save the Browser's cookies as "x"`), /which cookie is not said/);
   assert.match(says(`ensure the "Home" Link's "x" label is "y"`), /"label" takes no name in front of it/);
   assert.match(says(`set the "Email" Textbox's label to "x"`), /a label is read, never changed/);
-  assert.match(says(`clear the Browser's "Locale" setting`), /a step may set a setting, not clear it/);
+  assert.match(
+    says(`clear the Browser's "Locale" setting`),
+    /a step may set the Browser's setting, not clear it/,
+  );
   assert.match(says('ensure the label is "x"'), /the line says whose it is/);
   assert.match(
     says('ensure the "Upload" Step duration is less than 5 seconds'),

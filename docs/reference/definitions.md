@@ -277,7 +277,7 @@ Where a template reads a value from by a prefix: {{env: HOME}}.
 | `settings:` | A setting in force where the line stands, nearest block first; a part by its path (visibility.opacity). A setting nothing sets has no value: $default gives one. | `{{settings: waitTime}}` |
 | `suite:` | In an ordered suite, the suite map: each test with its status, and the counts. | `{{suite: tests.Login.status}}` |
 
-## Kinds of hint (10)
+## Kinds of hint (11)
 
 A kind of hint the editor gives on steps in order; a hint never stops a step.
 
@@ -289,6 +289,7 @@ A kind of hint the editor gives on steps in order; a hint never stops a step.
 | `plural-means-two` | a plain plural, which needs at least two | `npx playblocks hints "<step>" "<step>" --off plural-means-two` |
 | `reference-does-not-read` | a reference that cannot be read | `npx playblocks hints "<step>" "<step>" --off reference-does-not-read` |
 | `repeat-without-count` | a repeat for every item with no count check before it | `npx playblocks hints "<step>" "<step>" --off repeat-without-count` |
+| `setting-from-here` | a setting changed by a line, from there on | `npx playblocks hints "<step>" "<step>" --off setting-from-here` |
 | `step-save-unread` | a value saved to the step, with nothing nested under it to read it | `npx playblocks hints "<step>" "<step>" --off step-save-unread` |
 | `unknown-key` | a {{key}} that nothing saves, and nothing checks | `npx playblocks hints "<step>" "<step>" --off unknown-key` |
 | `unknown-type` | a type's name nothing defines, spelt nearly like one there is | `npx playblocks hints "<step>" "<step>" --off unknown-type` |

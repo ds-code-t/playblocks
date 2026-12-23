@@ -253,7 +253,7 @@ export const stepOp = defineOp({
   host: 'session',
   params: {
     sentence: { type: 'string', required: true, pos: 0 },
-    timeout: { type: 'number', default: 5000, desc: 'ms for waits and checks' },
+    timeout: { type: 'number', desc: 'ms for waits and checks (default: the setting waitTime, else 5000)' },
     session: { type: 'string', desc: 'session id (default: current)' },
     counters: {
       type: 'string',
@@ -264,7 +264,7 @@ export const stepOp = defineOp({
   async run(
     i: {
       sentence: string;
-      timeout: number;
+      timeout?: number;
       session?: string;
       counters?: string | boolean;
       profile?: SettingsPatch;
@@ -284,7 +284,7 @@ async function stepOn(
   s: Session,
   i: {
     sentence: string;
-    timeout: number;
+    timeout?: number;
     counters?: string | boolean;
     profile?: SettingsPatch;
   },

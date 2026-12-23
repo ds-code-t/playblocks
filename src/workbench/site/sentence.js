@@ -66,9 +66,17 @@ window.pbSentence = (() => {
     if (b.type === T.query) return queryText(b);
     return '';
   }
+  /** A query's head as the line says it: by its parts, whole, or with the setting it names picked from a menu. */
+  function headText(b) {
+    const f = (n) => (b.getField(n) ? b.getFieldValue(n) : '');
+    if (b.parts_) return [f('DET'), f('POS'), f('NAME'), f('TYPE')].filter(Boolean).join(' ');
+    return b.getField('SETTING') ? b.around_.join(settingName(b)) : f('HEAD');
+  }
+  /** The setting a query names, in the quotes its line wrote it in. */
+  const settingName = (b) => `${b.quote_}${b.getFieldValue('SETTING')}${b.quote_}`;
   function queryText(b) {
     const f = (n) => (b.getField(n) ? b.getFieldValue(n) : '');
-    const head = b.parts_ ? [f('DET'), f('POS'), f('NAME'), f('TYPE')].filter(Boolean).join(' ') : f('HEAD');
+    const head = headText(b);
     return (
       head +
       b.filters_
@@ -182,6 +190,68 @@ window.pbSentence = (() => {
     });
     return f;
   }
+  // ---- a setting named in a line: its name from a menu, its value by the setting's own field ----
+  /** Whether a query is the setting a phrase changes: what its verb, one that changes settings, acts on. */
+  const changes = (query, phrase = query?.getParent()) =>
+    phrase?.type === T.do &&
+    phrase.getInputTargetBlock('X0') === query &&
+    !!query.getField('SETTING') &&
+    (schema().settingVerbs || []).includes(phrase.getFieldValue('W0')?.trim());
+  /**
+   * The menu of a setting's name: the settings a line may set where one is set or cleared, else those a
+   * step may read, by the settings panel's groups, each saying what it is when it is pointed at.
+   */
+  function settingMenu(query, current, changed) {
+    const rows = () => {
+      const way = changes(query) ? 'set' : 'read';
+      return (schema().settingNames || []).filter((r) => r[way]);
+    };
+    const options = () => {
+      const groups = [...new Set(rows().map((r) => r.group))];
+      return groups.flatMap((g) => [
+        ...(g ? [[`── ${g} ──`, NOT_HERE]] : []),
+        ...rows()
+          .filter((r) => r.group === g)
+          .map((r) => [r.label === r.key ? r.key : `${r.key}: ${r.label}`, r.key]),
+      ]);
+    };
+    const f = openDropdown(options, current, (v) => {
+      later(() => drawChoices(query.getParent()));
+      return changed(v);
+    });
+    // Closed, it shows the setting as the line names it.
+    f.getText_ = () => f.getValue();
+    f.setTooltip(() => (schema().settingNames || []).find((r) => r.key === f.getValue())?.about ?? '');
+    const show = f.showEditor_;
+    f.showEditor_ = function (...given) {
+      show.apply(this, given);
+      const about = Object.fromEntries(rows().map((r) => [r.key, r.about]));
+      const items = B.DropDownDiv.getContentDiv().querySelectorAll('[role="option"], .blocklyMenuItem');
+      this.getOptions(true).forEach(([, key], i) => {
+        if (about[key]) items[i]?.setAttribute('title', about[key]);
+      });
+    };
+    return f;
+  }
+  /** What a value may be where a line gives it to a setting that takes one of a few; none for any other. */
+  function choicesOf(value) {
+    const phrase = value.getParent();
+    const query = isPhrase(phrase) ? phrase.getInputTargetBlock('X0') : undefined;
+    if (query?.type !== T.query || !changes(query, phrase)) return undefined;
+    const key = query.getFieldValue('SETTING');
+    const { field } = (schema().settingNames || []).find((r) => r.key === key) ?? {};
+    return field === 'boolean' ? ['true', 'false'] : Array.isArray(field) ? field : undefined;
+  }
+  /** The value of a setting a phrase sets is drawn as the setting's own choices, again when the setting changes. */
+  function drawChoices(phrase) {
+    if (!isPhrase(phrase) || phrase.isDeadOrDying?.()) return;
+    for (const v of phrase.getChildren(false).filter((b) => b.type === T.value)) {
+      if (JSON.stringify(choicesOf(v)) === JSON.stringify(v.choices_)) continue;
+      v.layout_();
+      if (v.rendered) render(v);
+    }
+  }
+
   const NOT_HERE = '\u0000not-here';
   const NOT_HERE_LABEL = '──── not here ────';
   const NOT_YET_LABEL = '──── still being read ────';
@@ -728,6 +798,7 @@ window.pbSentence = (() => {
       const row = this.appendDummyInput('VAL');
       const cut = segmentsOf(this.raw_);
       this.cut_ = cut;
+      this.choices_ = choicesOf(this);
       // A true-or-false value is a switch: 'true' or 'false', else undefined.
       const sw = switchOf(cut);
       this.switch_ = sw ? String(sw.on) : undefined;
@@ -764,6 +835,19 @@ window.pbSentence = (() => {
             const f = field(x.v, (v) => R()?.onlyReference(v) ?? String(v).trim());
             if (sw) f.switch_ = { on: sw.on, flip: () => this.flipSwitch_() };
             row.appendField(f, `R${i}`);
+          } else if (this.choices_ && cut.segs.length === 1) {
+            const pick = openDropdown(
+              () => this.choices_,
+              x.v,
+              (v) => {
+                // A choice is a word, in quotes whatever stood there (a number stands without).
+                const [open, close] = cut.open ? [cut.open, cut.close] : ['"', '"'];
+                later(() => this.setValue_(rawOf({ open, close, segs: [{ t: 'text', v }] })));
+                return v;
+              },
+            );
+            pick.SERIALIZABLE = false;
+            row.appendField(pick, `T${i}`);
           } else row.appendField(field(x.v), `T${i}`);
         });
       }
@@ -946,7 +1030,10 @@ window.pbSentence = (() => {
         parts: this.parts_,
         head: this.parts_
           ? { det: f('DET'), pos: f('POS'), name: f('NAME'), type: f('TYPE') }
-          : { text: f('HEAD') },
+          : {
+              text: headText(this),
+              ...(f('SETTING') === undefined ? {} : { setting: settingName(this) }),
+            },
         filters: this.filters_.map((x, k) => ({
           word: f(`FW${k}`) ?? x.word,
           rest: x.rest ?? '',
@@ -980,6 +1067,13 @@ window.pbSentence = (() => {
         if (h.pos !== undefined) head.appendField(openDropdown(POSITIONS, h.pos, changed), 'POS');
         if (h.name !== undefined) head.appendField(new WordsField(h.name, changed), 'NAME');
         if (h.type !== undefined) head.appendField(openDropdown(TYPES, h.type, changed), 'TYPE');
+      } else if (this.head_.setting) {
+        // The words around the name are the line's own; the name is picked from the settings there are.
+        this.around_ = this.head_.text.split(this.head_.setting);
+        this.quote_ = this.head_.setting[0];
+        head.appendField(new B.FieldLabel(this.around_[0].trim()));
+        head.appendField(settingMenu(this, this.head_.setting.slice(1, -1), changed), 'SETTING');
+        head.appendField(new B.FieldLabel(this.around_[1].trim()));
       } else head.appendField(new B.FieldTextInput(this.head_.text ?? '', changed), 'HEAD');
       this.filters_.forEach((x, k) => {
         const inp = this.appendValueInput(`F${k}`).setCheck('Operand');
@@ -1000,10 +1094,7 @@ window.pbSentence = (() => {
     },
     /** The head's text, for the folded pill: `the "Save" Button  +1`. */
     toString() {
-      const f = (n) => (this.getField(n) ? this.getFieldValue(n) : '');
-      const head = this.parts_
-        ? [f('DET'), f('POS'), f('NAME'), f('TYPE')].filter(Boolean).join(' ')
-        : f('HEAD');
+      const head = headText(this);
       const n = this.filters_.length;
       return n ? `${head}  +${n} ${n === 1 ? 'part' : 'parts'}` : head;
     },
@@ -1310,7 +1401,7 @@ window.pbSentence = (() => {
               ...(q.name !== undefined ? { name: q.name } : {}),
               ...(q.type !== undefined ? { type: q.type } : {}),
             }
-          : { text: q.head },
+          : { text: q.head, ...(q.setting ? { setting: q.setting } : {}) },
         filters: q.filters.map((f) => ({
           word: f.word,
           rest: f.rest,
@@ -1344,6 +1435,7 @@ window.pbSentence = (() => {
         const c = operandBlock(b.workspace, p);
         b.getInput(`X${k}`)?.connection.connect(c.outputConnection);
       });
+    drawChoices(b);
   }
   function phraseBlock(ws, ph) {
     const b = newBlock(ws, phraseType(ph.kind));
@@ -1422,6 +1514,7 @@ window.pbSentence = (() => {
   function lineChanged(b) {
     const line = lineOf(b);
     if (!line || line.isInFlyout) return;
+    for (const { p } of phrasesOf(line)) drawChoices(p);
     clearTimeout(pending.get(line.id));
     pending.set(
       line.id,
@@ -1561,11 +1654,7 @@ window.pbSentence = (() => {
     for (const m of schema().whose ?? []) out.push([`whose ${m} is …`, `${now} whose ${m} is "…"`]);
     return out;
   }
-  const headLen = (q) => {
-    const f = (n) => (q.getField(n) ? q.getFieldValue(n) : '');
-    return (q.parts_ ? [f('DET'), f('POS'), f('NAME'), f('TYPE')].filter(Boolean).join(' ') : f('HEAD'))
-      .length;
-  };
+  const headLen = (q) => headText(q).length;
 
   // ---- changing the structure ----
   /** Read a new line text and lay the line out again from it (a part clipped on or taken off). */
@@ -2209,7 +2298,10 @@ window.pbSentence = (() => {
       ])
         if (f(n) !== undefined) q[k] = f(n);
       q.head = [q.det, q.pos, q.name, q.type].filter(Boolean).join(' ');
-    } else q.head = f('HEAD') ?? '';
+    } else {
+      q.head = headText(b);
+      if (f('SETTING') !== undefined) q.setting = settingName(b);
+    }
     b.filters_.forEach((x, k) => {
       const c = b.getInputTargetBlock(`F${k}`);
       q.filters.push({
@@ -2368,7 +2460,7 @@ window.pbSentence = (() => {
                 ([, v]) => v !== undefined,
               ),
             )
-          : { text: q.head },
+          : { text: q.head, ...(q.setting ? { setting: q.setting } : {}) },
         filters: q.filters.map((f) => ({
           word: f.word,
           rest: f.rest,

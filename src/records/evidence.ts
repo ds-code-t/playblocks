@@ -192,7 +192,6 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     signals?: SignalMap;
     signalScan?: SignalScan;
     visual?: ShotSettings;
-    timeline?: { density?: string; keepDeep?: string };
   };
   const failed = inp.status !== 'passed' && inp.status !== 'skipped';
   // 1. Entries.
@@ -203,7 +202,8 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
       startedAt: inp.startedAt,
       ms: inp.ms,
       steps: inp.steps,
-      events: inp.events,
+      // Deep entries are kept only where they may matter: a failed test, or where the timeline kept them always.
+      events: failed ? inp.events : inp.events.filter((e) => e.type !== 'deep' || e.keep),
       errors: inp.errors,
       watch: readWatch(inp.watchFile)?.map((w) => ({ ...w, st: inp.numberOf(w.stepRef) })),
       linkOf: requestLinker(inp.launchDir, inp.events),
@@ -217,8 +217,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     | undefined;
   if (style?.fp) files.style = { fp: style.fp, parts: style.parts ?? {} };
   files.log = writeLog(join(inp.runDir, 'log.jsonl'), entries);
-  // Deep entries are kept only where they may matter: a failed test, or timeline.keepDeep: always.
-  if (deep.length && (failed || settings.timeline?.keepDeep === 'always'))
+  if (deep.length)
     files.deep = {
       file: 'deep.jsonl.gz',
       count: deep.length,

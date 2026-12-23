@@ -5,7 +5,7 @@
 import { AsyncDefinitionNeeded } from '../data/index.ts';
 import { isNotComparable, plainOf } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
-import { apart, forUse, maskText, resolve, takeHoles } from '../template/index.ts';
+import { apart, forUse, hasReference, maskText, resolve, takeHoles } from '../template/index.ts';
 import { checkValue, fits, holdsReference, isOne, type Kind } from './kinds.ts';
 
 /** A value with its references filled, and the text each piece of it was given by, under its path. */
@@ -43,6 +43,18 @@ function readAs(k: Kind, given: unknown): { value: unknown } | { why?: string } 
       return { why: (e as PbError).possibleCause };
     }
   return fits(k, v) ? { value: v } : {};
+}
+
+/** What was given for a value of a kind, read as it; `written` is how it stands, for the failure of one that is not of it. */
+export function valueFrom(k: Kind, given: unknown, name: string, where: string, written: string): unknown {
+  const got = readAs(k, given);
+  if ('value' in got) return got.value;
+  const said = maskText(JSON.stringify(given) ?? 'nothing');
+  throw new PbError(
+    'E_INPUT',
+    `setting "${name}" in ${where} is ${k.says}; ${hasReference(written) ? `${written} gave ${said}` : `it is given ${said}`}`,
+    got.why ? { possibleCause: got.why } : {},
+  );
 }
 
 /**
@@ -83,18 +95,11 @@ export function fillValue(k: Kind, value: unknown, name: string, where: string, 
   const fill = (kind: Kind, v: unknown, path: string): unknown => {
     if (kind.asWritten || !holdsReference(v)) return v;
     if (typeof v === 'string' && isOne(kind)) {
-      const given = from(v, path);
-      const got = readAs(kind, given);
-      if (!('value' in got))
-        throw new PbError(
-          'E_INPUT',
-          `setting "${path}" in ${where} is ${kind.says}; ${v} gave ${maskText(JSON.stringify(given) ?? 'nothing')}`,
-          got.why ? { possibleCause: got.why } : {},
-        );
+      const value = valueFrom(kind, from(v, path), path, where, v);
       by[path] = v;
       // A word alone is the part of its map it stands for.
       if (kind.word) by[`${path}.${kind.word}`] = v;
-      return got.value;
+      return value;
     }
     if (kind.kind === 'any' || typeof v === 'string') {
       const used: string[] = [];

@@ -25,7 +25,8 @@ export const runsOwn = defineOp({
     const { reply } = await import('./logtools.ts');
     const results = resultsDir(ctx.cwd);
     const r = runOf(results, i.run);
-    const c = runCost(readLog(join(results, r.id)));
+    const log = readLog(join(results, r.id));
+    const c = runCost(log);
     if (c.own === undefined) return reply([`${ptrOf(r)} says nothing of PlayBlocks' own cost`], i.tok);
     const rest = c.steps.filter((s) => s.ms > i.over);
     return reply(
@@ -38,6 +39,10 @@ export const runsOwn = defineOp({
         ...(c.steps.length > rest.length
           ? [`${c.steps.length - rest.length} more steps, none past ${timeText(i.over)}`]
           : []),
+        // A line may have changed what the steps after it cost (how long they wait, what is kept).
+        ...log
+          .filter((e) => e.k === 'setting' && (e.d as { line?: true } | undefined)?.line)
+          .map((e) => `set by step ${e.st}: ${e.msg}`),
       ],
       i.tok,
     );

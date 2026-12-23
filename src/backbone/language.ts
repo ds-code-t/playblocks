@@ -183,11 +183,13 @@ export interface WordDef {
   /**
    * A member's: whether it takes a name in front (`"token" cookie`), what a step may do to it beside
    * reading it, the form a verb takes every one of them in with no name (`clear the Browser's
-   * cookies`), and the type it is of when a line names none (`the title` is the Page's).
+   * cookies`), and the type it is of when a line names none (`the title` is the Page's). Where the
+   * types that have it are changed in different ways, `changesOf` says each one's.
    */
   held?: {
     named?: true;
     changes?: readonly string[];
+    changesOf?: Record<string, readonly string[]>;
     whole?: Record<string, 'one' | 'many'>;
     alone?: string;
   };

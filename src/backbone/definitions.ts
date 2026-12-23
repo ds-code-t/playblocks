@@ -1828,10 +1828,17 @@ export function memberWords(
         ? abouts.map((x) => `Of ${x.of}: ${x.def.about?.replace(/\.$/, '')}.`).join(' ')
         : abouts[0]?.def.about;
     const example = said.find((x) => x.def.example)?.def.example;
-    const { named, changes, whole, alone } = said[0].def;
+    const { named, whole } = said[0].def;
+    const alone = said.find((x) => x.def.alone)?.def.alone;
+    const changes = [...new Set(said.flatMap((x) => x.def.changes ?? []))];
+    // Where one type's may be changed in fewer ways than another's, each says its own.
+    const differs = said.some((x) => (x.def.changes ?? []).length !== changes.length);
     const held = {
       ...(named ? { named } : {}),
-      ...(changes ? { changes } : {}),
+      ...(changes.length ? { changes } : {}),
+      ...(changes.length && differs
+        ? { changesOf: Object.fromEntries(said.map((x) => [x.of, x.def.changes ?? []])) }
+        : {}),
       ...(whole ? { whole } : {}),
       ...(alone ? { alone } : {}),
     };
@@ -1910,6 +1917,14 @@ const OUTSIDE_MEMBERS: Record<string, Record<string, MemberDef>> = {
     },
   },
   Step: {
+    setting: {
+      named: true,
+      alone: 'Step',
+      changes: ['set', 'clear'],
+      about:
+        'A setting in force where the line stands, by the name a settings block gives it, a part by its path (`set the "reveal.expand" setting to "true"`). `set` changes it from the line on, to the end of the nearest block around the line that sets it itself, else of the flow or the test; `clear` takes off what a line set.',
+      example: 'set the "waitTime" setting to 10 seconds',
+    },
     duration: {
       kind: 'duration',
       about: 'How long it has taken, until now while it runs.',

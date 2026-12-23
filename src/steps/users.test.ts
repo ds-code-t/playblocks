@@ -141,6 +141,9 @@ test('a user is found by the exact name; one there is not is refused with the na
   assert.deepEqual(wrong('User "Alicia" clicks the "Save" Button, then User "Bob" clicks it'), [
     'there is no user "Alicia"; did you mean "Alice"?',
   ]);
+  assert.deepEqual(wrong('set the "user" setting to "Alicia", then set the "user" setting to "I"'), [
+    'there is no user "Alicia"; did you mean "Alice"?',
+  ]);
   assert.deepEqual(wrong('User "{{who}}" clicks the "Save" Button, then I click it'), []);
 });
 

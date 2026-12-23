@@ -81,6 +81,7 @@ import {
   whyNot,
 } from '../lexicon/index.ts';
 import { editDistance, PbError, withArticle } from '../registry/index.ts';
+import { isSetting, refusal, settingFrom, unknownSetting } from '../settings/index.ts';
 import { byBoxes } from '../snapshot/index.ts';
 import {
   type Plan,
@@ -881,12 +882,65 @@ function partsOn(of: Operand, parts: Reading | undefined, at: N, c: BindCtx): Op
       cur = { kind: 'value', quote: 'template', text: '$loop' };
       continue;
     }
+    if (p.member === 'setting' && cur.kind === 'thing' && cur.type === 'Step') {
+      if (!isPlainStep(cur))
+        throw cannot(
+          at,
+          c.line,
+          'only the step the line is in is asked for a setting (the "waitTime" setting)',
+        );
+      cur = settingRead(p, c);
+      continue;
+    }
     if (cur.kind === 'thing' && !cur.vtype)
       cur = { ...cur, vtype, ...(p.member === 'description' ? { said: writtenText(at.of as N, c) } : {}) };
     else if (cur.kind === 'value' && !cur.vtype) cur = { ...cur, vtype };
     else cur = { kind: 'of', vtype, inside: cur };
   }
   return cur;
+}
+
+/**
+ * The setting a line names (`the "waitTime" setting`), by its name as the settings block has it. It is
+ * written out, so what a line may do to it, and what it takes, is known as the line is read.
+ */
+function settingKey(r: N, c: BindCtx): string {
+  const key = textOf(r.name as string).trim();
+  if (hasReference(key)) throw cannot(r, c.line, 'a setting is named as it is written, never by a reference');
+  if (!isSetting(key)) {
+    const { message, candidates } = unknownSetting(key);
+    throw new PbError('E_INPUT', `cannot read "${c.line}": ${message}`, { candidates });
+  }
+  return key;
+}
+
+/** A setting in force, as a value: what `{{settings: waitTime}}` gives. */
+function settingRead(r: N, c: BindCtx): Value {
+  const key = settingKey(r, c);
+  const no = refusal(key, 'read');
+  if (no) throw cannot(r, c.line, 'no step reads this setting', `this may be because ${no}`);
+  return { kind: 'value', quote: 'template', text: `settings: ${key}` };
+}
+
+/** The setting a step changes from here on, where that is what it acts on; one no line changes is refused, with where to set it. */
+function settingChanged(r: Reading | undefined, v: VerbInput): string | undefined {
+  const part = (x: Reading | undefined): N | undefined => {
+    if (!isNode(x)) return undefined;
+    if (idOf(x) === 'noun.member') return x.member === 'setting' ? x : undefined;
+    const p =
+      idOf(x) === 'noun.part' && typeOf(x.of as Reading) === 'Step' ? many(x.parts).at(-1) : undefined;
+    return isNode(p) && p.member === 'setting' && isPlainStep(operand((x as N).of as Reading, v.ctx))
+      ? p
+      : undefined;
+  };
+  if (isNode(r) && many(r.items).some(part))
+    throw cannot(r, v.ctx.line, `one setting is ${v.word === 'clear' ? 'cleared' : 'set'} at a time`);
+  const p = part(r);
+  if (!p) return undefined;
+  const key = settingKey(p, v.ctx);
+  const no = refusal(key, 'line');
+  if (no) throw cannot(p, v.ctx.line, 'a line does not set this setting', `this may be because ${no}`);
+  return key;
 }
 
 /**
@@ -898,7 +952,9 @@ function ofItsOwn(r: N, c: BindCtx, member: string, name?: string): Operand {
   if (!type) throw cannot(r, c.line, `nothing says whose ${member} this is`);
   const [f, more] = many(r.filters);
   const place = f && isNode(f) && c.leads ? placeIn(f) : undefined;
-  if (more || (f && !place)) throw cannot(r, c.line, `the ${member} is the ${type}'s, and only one`);
+  if (more || (f && (!place || type === 'Step')))
+    throw cannot(r, c.line, `the ${member} is the ${type}'s, and only one`);
+  if (type === 'Step') return settingRead(r, c);
   return {
     kind: 'thing',
     states: [],
@@ -2189,6 +2245,8 @@ function browserPart(r: Reading | undefined): { prop?: string; store?: StepActio
 }
 
 defineBinder('clear', (v) => {
+  const setting = settingChanged(v.a, v);
+  if (setting !== undefined) return { setting };
   const bp = browserPart(v.a);
   if (bp?.store)
     return {
@@ -2203,6 +2261,20 @@ defineBinder('set', (v) => {
   // `{{it}}` is what the phrase before gave, as `it` is.
   if (typeof v.a === 'string' && onlyReference(textOf(v.a))?.trim() === IT)
     return { target: { it: true }, value: valueSlot(v.b, v) };
+  const setting = settingChanged(v.a, v);
+  if (setting !== undefined) {
+    const value = valueSlot(v.b, v);
+    // What the line writes out is asked now whether the setting takes it, as the settings block asks.
+    const plain = typeof v.b === 'string' || (isNode(v.b) && idOf(v.b) === 'lit.amount');
+    if (plain && value !== undefined && !hasReference(value))
+      try {
+        settingFrom(setting, value, value, 'this line');
+      } catch (e) {
+        const { message, possibleCause } = e as PbError;
+        throw new PbError('E_INPUT', `cannot read "${v.ctx.line}": ${message}`, { possibleCause });
+      }
+    return { setting, value };
+  }
   const bp = browserPart(v.a);
   if (bp)
     return {
