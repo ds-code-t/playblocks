@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ap of docs/plan.md: the rest of what pass 5ae found, to completion
 started: 2026-12-22T18:43:47Z
-last seen: 2026-12-23T00:54:56Z
+last seen: 2026-12-23T01:10:32Z
 inbox mark: 2026-12-23T00:46:59Z
 
 ## Log
@@ -21,3 +21,4 @@ inbox mark: 2026-12-23T00:46:59Z
 - 2026-12-22T23:09:18Z ready, rebased on 6a.4; waits for its place in the row (after 5au)
 - 2026-12-22T23:34:01Z ready, rebased on 5ao part 3 (3dbf634c); the whole check once more meanwhile; waits for its place (after 5au)
 - 2026-12-23T00:00:08Z ready, green on 5ao part 3, rebased on 5ba (0f5e535d); waits for its place (after 5au)
+- 2026-12-23T01:10:32Z ready, green on 6b-3b, rebased on 5ar (b57f2bc4); 5au, 5bf, then this
