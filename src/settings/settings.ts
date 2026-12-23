@@ -536,10 +536,17 @@ function useProfile(scope: Scope, p: string | Record<string, unknown>): void {
   if (typeof p === 'string') wantProfileBody(scope, p);
 }
 
+/** What a block waits for as it begins, before anything in it runs: the code of what its profile defines, which the steps module knows. */
+let blockBegins: () => Promise<void> = async () => {};
+export function onBlockBegins(wait: typeof blockBegins): void {
+  blockBegins = wait;
+}
+
 /**
  * A step, a group or a flow starts with a profile of its own: as `useProfile`, waiting for what a
- * reference needs worked out first (a definition worked out by async code, `{{$BROWSER.url}}`), and for
- * the body of one that is named, so its guards are there for all that is inside.
+ * reference needs worked out first (a definition worked out by async code, `{{$BROWSER.url}}`), for the
+ * code of what the profile defines, and for the body of one that is named, so its guards are there for all
+ * that is inside.
  */
 export async function startProfile(scope: Scope, p: string | Record<string, unknown>): Promise<void> {
   const root = process.cwd();
@@ -547,7 +554,9 @@ export async function startProfile(scope: Scope, p: string | Record<string, unkn
     typeof p === 'string' ? namedLevels(root, p).map((n) => headerOf(profileFile(root, n))) : p,
     () => useProfile(scope, p),
   );
-  if (typeof p === 'string') await runProfileBodies(scope, root);
+  if (typeof p !== 'string') return;
+  await runInScope(scope, blockBegins);
+  await runProfileBodies(scope, root);
 }
 
 /**
@@ -567,10 +576,11 @@ export function readWithProfile<T>(p: string | Record<string, unknown>, read: ()
   return runInScope(place, read);
 }
 
-/** A test starts: the settings of the root profile, and of the one it switches on, are filled for it. */
+/** A test starts: the settings of the root profile, and of the one it switches on, are filled for it, and their code is there. */
 export async function startSettings(scope: Scope): Promise<void> {
   const files = [...layersOf(chainOf(scope), process.cwd(), 'launch', [])].map((l) => l.file?.header);
   await waitedFor(files, () => filledOrStop(scope));
+  await runInScope(scope, blockBegins);
 }
 
 /** Fill what holds references, once what they read has been worked out. */

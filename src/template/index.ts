@@ -65,6 +65,7 @@ export {
   resolveRaw,
   resolveAsync,
   settling,
+  stopsAt,
   onFill,
   setResolveDepthLimit,
   t,

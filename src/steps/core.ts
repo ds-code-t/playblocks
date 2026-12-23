@@ -70,7 +70,7 @@ import {
 } from './profilefiles.ts';
 import { loadValueTypes } from './valuetypedef.ts';
 import { MEANING_OF } from './wordkinds.ts';
-import { currentSettings } from '../settings/index.ts';
+import { currentSettings, onBlockBegins } from '../settings/index.ts';
 
 let given: ProjectDefinitions | undefined;
 const built = new LastUsed<Engine>(KEPT_GRAMMARS);
@@ -698,6 +698,22 @@ export const valueTypesRefused = (cwd: string, chain: string[]): RefusedDefiniti
 /** The kinds whose code a value may reach that no line names: a value type's, a template function's. */
 const REACHED = new Set(['valuetype', 'template function']);
 
+const unreadIn = (layers: DefinitionLayer[]): HeldDefinition[] =>
+  innermost(layers).filter((h) => h.parts && codeUnread(h).length);
+
+/**
+ * Import the code any value may reach as a block begins, so what the test's own code reads there first
+ * (`resolve('{{$fee()}}')`) has it as every line has. A file that cannot be run is told by what reads it: a
+ * block that reads none of it goes on.
+ */
+onBlockBegins(async () => {
+  const reached = unreadIn(layersOf(process.cwd(), profileChain())).filter((h) => REACHED.has(h.kind));
+  for (const h of reached) await importCode([h]).catch(() => undefined);
+});
+
+/** The layers whose value types were asked for their examples with the code of each here. */
+const examined = new WeakSet<DefinitionLayer[]>();
+
 /**
  * Import the code a line needs before it is read: that of a word it says, or a slot of it may be filled
  * with (in any of its forms, or as the adverb the `comparison` setting names), and that of the value
@@ -705,8 +721,9 @@ const REACHED = new Set(['valuetype', 'template function']);
  */
 export async function codeReady(line: string): Promise<void> {
   const cwd = process.cwd();
-  const unread = innermost(layersOf(cwd, profileChain())).filter((h) => h.parts && codeUnread(h).length);
-  if (!unread.length) return;
+  const layers = layersOf(cwd, profileChain());
+  const unread = unreadIn(layers);
+  if (!unread.length && examined.has(layers)) return;
   const said = line.toLowerCase();
   const engine = stepEngine(cwd);
   const { forms } = engine.compiled;
@@ -723,8 +740,9 @@ export async function codeReady(line: string): Promise<void> {
   );
   await importCode(needs);
   // A value type's examples are asked of its code once that is here.
-  const [wrong] = needs.some((h) => h.kind === 'valuetype') ? valueTypesRefused(cwd, profileChain()) : [];
+  const [wrong] = examined.has(layers) ? [] : valueTypesRefused(cwd, profileChain());
   if (wrong) throw wrong.error;
+  examined.add(layers);
 }
 
 /**

@@ -1,12 +1,19 @@
 // The code of a definition. A definition's file is read, never run, so a part that is code is its text
 // everywhere (the Workbench, an agent, `check`). A run imports the file for it, once, when a step needs
 // the part; until then, and in every tool, the code is there and cannot be called.
-import type { CodeFrom } from '../data/index.ts';
+import {
+  AsyncDefinitionNeeded,
+  type CodeFrom,
+  type Definition as WorkedOut,
+  workedOut,
+} from '../data/index.ts';
 import { type CodeText, type Definition, holdsCode, importFile, isCode, PbError } from '../registry/index.ts';
 import type { HeldDefinition } from './profilefiles.ts';
 
 /** The definitions whose files this process has imported, by file. */
 const imported = new Map<string, Definition>();
+/** Why the files that could not be imported could not, each as it was tried last. */
+const failed = new Map<string, PbError>();
 
 /** The definition whose file writes a part: this one, or the one it starts from. */
 const writes = (h: HeldDefinition, part: string): HeldDefinition =>
@@ -41,10 +48,16 @@ export async function importCode(held: HeldDefinition[]): Promise<void> {
   for (const { own } of held.flatMap((h) => codeUnread(h).map((part) => writes(h, part)))) {
     if (imported.has(own.path)) continue;
     const def = (await importFile(own.path).catch((e: unknown) => {
-      throw new PbError('E_CONFIG', `${own.file} cannot be run: ${(e as Error)?.message ?? String(e)}`, {
-        possibleCause:
-          'this may be because what the file imports is not there, or because it fails as it is read: the code of each definition in force is imported with the first line a run reads',
-      });
+      const why = new PbError(
+        'E_CONFIG',
+        `${own.file} cannot be run: ${(e as Error)?.message ?? String(e)}`,
+        {
+          possibleCause:
+            'this may be because what the file imports is not there, or because it fails as it is read: a line imports the code of each definition it may reach before it is read',
+        },
+      );
+      failed.set(own.path, why);
+      throw why;
     })) as Definition | undefined;
     if (!def?.parts) throw new PbError('E_CONFIG', `${own.file} exports no definition`);
     imported.set(own.path, def);
@@ -58,12 +71,12 @@ export function withCode(h: HeldDefinition, part: string): unknown {
   if (!holdsCode(said) || !holdsCode(own.parts[part])) return said;
   const ran = imported.get(own.path);
   if (ran) return ran.parts[part];
-  const notHere = () => {
+  const unmeant = () => {
     throw onlyInATest(h, 'what', 'means');
   };
   const closed = (v: unknown): unknown =>
     isCode(v)
-      ? notHere
+      ? unmeant
       : Array.isArray(v)
         ? v.map(closed)
         : v && typeof v === 'object'
@@ -82,6 +95,29 @@ const onlyInATest = (h: HeldDefinition, what: string, does: string): PbError =>
     },
   );
 
+const inATest = process.env.TEST_WORKER_INDEX !== undefined;
+
+/** The files whose code something in a test read before it was here, each as what brings it. */
+const coming = new Map<string, WorkedOut>();
+
+/**
+ * Why code that is asked for is not here. In a test it is waited for as what an async definition works out is, by
+ * whoever can wait; who cannot is told how it comes, or why its file cannot be run. A tool never has it.
+ */
+function notHere(h: HeldDefinition, part: string): PbError {
+  if (!inATest) return onlyInATest(h, `the \`${part}\` of`, '');
+  const { path, file } = writes(h, part).own;
+  const why = failed.get(path);
+  if (why) return why;
+  let def = coming.get(path);
+  if (!def) coming.set(path, (def = { ...workedOut(file, () => importCode([h])), async: true }));
+  return new AsyncDefinitionNeeded(def, {
+    msg: `the \`${part}\` of "${h.key}" is code (${file}), and it is not here yet`,
+    possibleCause:
+      'this may be because no line has run under its profile yet: a line waits for the code it reads, and so does `await resolveAsync(…)`; a group, a flow or a line that is given a profile has the code of its functions from its start',
+  });
+}
+
 const WAITS = Symbol('waits for its code');
 /** Whether a value holds code of a definition that this process has not imported, at any depth. */
 export const waitsForCode = (v: unknown): boolean =>
@@ -91,7 +127,7 @@ export const waitsForCode = (v: unknown): boolean =>
 
 /**
  * A part of a definition whose code is asked for each time it is called: a function (or a map of them)
- * that is there from the start, does its work once the file is imported, and says why it cannot before.
+ * that is there from the start, does its work once the file is imported, and before that says what it waits for.
  */
 export function liveCode(h: HeldDefinition, part: string): unknown {
   const said = h.parts?.[part];
@@ -100,7 +136,7 @@ export function liveCode(h: HeldDefinition, part: string): unknown {
     if (isCode(v)) {
       const call = (...args: unknown[]) => {
         const ran = imported.get(own.path);
-        if (!ran) throw onlyInATest(h, `the \`${part}\` of`, '');
+        if (!ran) throw notHere(h, part);
         const at = path.reduce<unknown>((x, k) => (x as Record<string, unknown>)?.[k], ran.parts[part]);
         return typeof at === 'function' ? at(...args) : at;
       };

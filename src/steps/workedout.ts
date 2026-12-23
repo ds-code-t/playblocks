@@ -6,15 +6,17 @@ import {
   currentScope,
   definitionsWait,
   globalDefinition,
+  holdDefinition,
   holdDefinitions,
   holdUsed,
+  isNeverAsked,
   runMap,
   scopeDefinition,
   type Scope,
   treeValue,
   ValueMap,
 } from '../data/index.ts';
-import { lookFor, referenceRoots, references } from '../template/index.ts';
+import { lookFor, referenceRoots, references, stopsAt } from '../template/index.ts';
 import { phraseStrings } from './itvalue.ts';
 import { codeOfUsers, isOfUser } from './users.ts';
 
@@ -54,13 +56,25 @@ export async function withWorkedOut<T>(said: unknown, run: () => Promise<T>): Pr
   if (!refs.size) return run();
   const users = codeOfUsers();
   if (!users && !definitionsWait()) return run();
-  const names = new Set<string>();
-  const ofUsers = [...refs].filter((ref) => readsUser(ref, names));
-  const releases = [await holdDefinitions([...names])];
+  const read = [...refs].map((ref) => {
+    const names = new Set<string>();
+    return { ref, user: readsUser(ref, names), names: [...names] };
+  });
+  const releases: (() => void)[] = [];
   try {
+    // Code that was never asked is, in the places the reference reads it, to know whether it waits.
+    for (const { ref, names } of read)
+      while (names.some((n) => isNeverAsked(n))) {
+        const { def, release } = stopsAt(ref);
+        releases.push(release);
+        if (!def) break;
+        releases.push(await holdDefinition(def));
+      }
+    releases.push(await holdDefinitions(read.flatMap((r) => r.names)));
     if (users)
-      for (const ref of ofUsers)
-        await lookFor(ref, false, (uses) => releases.push(holdUsed(uses.filter((u) => isOfUser(u.def)))));
+      for (const { ref, user } of read)
+        if (user)
+          await lookFor(ref, false, (uses) => releases.push(holdUsed(uses.filter((u) => isOfUser(u.def)))));
     return await run();
   } finally {
     for (const release of releases) release();

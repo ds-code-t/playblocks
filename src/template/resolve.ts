@@ -26,6 +26,7 @@ import {
   writeKept,
   AsyncDefinitionNeeded,
   beginDefinitionAttempt,
+  type Definition,
   endDefinitionAttempt,
   settleDefinition,
   useSaveSeal,
@@ -1637,21 +1638,38 @@ export function lookFor(
   tell = true,
   used?: (uses: DefinitionUses) => void,
 ): Promise<{ value: unknown; missing: boolean }> {
-  const look = () =>
-    apart(() => {
-      const told = resolveListeners.splice(0);
-      const heard: ResolveEvent[] = [];
-      resolveListeners.push((e) => heard.push(e));
-      let got: ReturnType<typeof resolveReference>;
-      try {
-        got = resolveReference(raw);
-      } finally {
-        resolveListeners.splice(0, resolveListeners.length, ...told);
-      }
-      if (tell && !got.missing) for (const e of heard) for (const fn of told) fn(e);
-      return got;
-    });
-  return settling(look, used);
+  return settling(() => lookOnce(raw, tell), used);
+}
+
+const lookOnce = (raw: string, tell: boolean): ReturnType<typeof resolveReference> =>
+  apart(() => {
+    const told = resolveListeners.splice(0);
+    const heard: ResolveEvent[] = [];
+    resolveListeners.push((e) => heard.push(e));
+    let got: ReturnType<typeof resolveReference>;
+    try {
+      got = resolveReference(raw);
+    } finally {
+      resolveListeners.splice(0, resolveListeners.length, ...told);
+    }
+    if (tell && !got.missing) for (const e of heard) for (const fn of told) fn(e);
+    return got;
+  });
+
+/**
+ * Read a reference ahead of who reads it without waiting: the definition it stops at, if one waits. What it was
+ * given by the others is theirs who read it next (`release` lets go of what they did not), and what else is wrong
+ * with it they say.
+ */
+export function stopsAt(raw: string): { def?: Definition; release: () => void } {
+  const uses = beginDefinitionAttempt();
+  let def: Definition | undefined;
+  try {
+    lookOnce(raw, false);
+  } catch (e) {
+    if (e instanceof AsyncDefinitionNeeded) def = e.definition;
+  }
+  return { def, release: endDefinitionAttempt(uses, true) };
 }
 
 /** Tell the fill listeners about a text filled outside resolve() (the template forms of a step). */

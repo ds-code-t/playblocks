@@ -66,8 +66,8 @@ export interface Definition {
   made: number;
   /** A promise made by a read that could not wait for it (settleDefinition awaits it). */
   pending?: Promise<unknown>;
-  /** Values waiting for the next reads (a settled async value, or a replay after a retry). */
-  settled?: unknown[];
+  /** Values waiting for the next reads (a settled async value, or what a read before them made, `told` with it). */
+  settled?: { value: unknown; told?: boolean }[];
   /**
    * A value held for one phrase of a step (holdDefinitions): every read while it is held gives it,
    * the first one fresh and the rest cached, so an async definition settled before the phrase is
@@ -146,12 +146,13 @@ export function onDefinitionUse(fn: (e: { name: string; cached: boolean }) => vo
 export function useDefinition(def: Definition, from: Scope = currentScope()): DefinitionUse {
   let value: unknown;
   let cached = false;
+  let told = false;
   if (def.held) {
     value = def.held.value;
     cached = def.held.used;
     def.held.used = true;
   } else if (def.settled?.length) {
-    value = def.settled.shift();
+    ({ value, told = false } = def.settled.shift()!);
   } else {
     // A known async definition is never started by a synchronous read.
     if (def.async) throw new AsyncDefinitionNeeded(def);
@@ -185,18 +186,22 @@ export function useDefinition(def: Definition, from: Scope = currentScope()): De
     }
   }
   attempt?.push({ def, value });
-  for (const fn of useListeners) fn({ name: def.name, cached });
+  if (!told) for (const fn of useListeners) fn({ name: def.name, cached });
   return { value, cached };
 }
 
-/** Thrown when a template reads an async definition (a subflow) that is not settled yet. */
+/** Thrown when a template reads an async definition (a subflow) that is not settled yet; `told` where it has a better reason. */
 export class AsyncDefinitionNeeded extends PbError {
   readonly definition: Definition;
-  constructor(def: Definition) {
-    super('E_TEMPLATE', `{{${def.name}}} is worked out by an async definition`, {
+  constructor(
+    def: Definition,
+    told = {
+      msg: `{{${def.name}}} is worked out by an async definition`,
       possibleCause:
         'this may be because an async definition (a subflow) is read synchronously; it is read with resolveAsync, or by a step, which settles it first',
-    });
+    },
+  ) {
+    super('E_TEMPLATE', told.msg, { possibleCause: told.possibleCause });
     this.definition = def;
   }
 }
@@ -209,10 +214,23 @@ export function beginDefinitionAttempt(): { def: Definition; value: unknown }[] 
   attempt = [];
   return attempt;
 }
-/** Stop noting; with `replay`, every value made in the attempt is handed back again on the next reads. */
-export function endDefinitionAttempt(log: { def: Definition; value: unknown }[], replay: boolean): void {
+/**
+ * Stop noting; with `replay`, every value made in the attempt is handed back again on the next reads. What
+ * none of them takes is let go by what this returns.
+ */
+export function endDefinitionAttempt(
+  log: { def: Definition; value: unknown }[],
+  replay: boolean,
+): () => void {
   attempt = undefined;
-  if (replay) for (const u of log) (u.def.settled ??= []).push(u.value);
+  // One that is held is there for every read as it is.
+  const back = replay
+    ? log.flatMap(({ def, value }) => (def.held ? [] : [{ def, its: { value, told: true } }]))
+    : [];
+  for (const { def, its } of back) (def.settled ??= []).push(its);
+  return () => {
+    for (const { def, its } of back) def.settled = def.settled?.filter((x) => x !== its);
+  };
 }
 
 /**
@@ -235,14 +253,14 @@ export async function settleDefinition(def: Definition, from: Scope = currentSco
   def.pending = undefined;
   const out = await (p ?? def.fn(ctx));
   if (out === KEEP) {
-    (def.settled ??= []).push(def.last);
+    (def.settled ??= []).push({ value: def.last });
     return;
   }
   def.last = made(def, out);
   def.lastAt = ctx.now;
   def.lastKeys = keys;
   def.made++;
-  (def.settled ??= []).push(def.last);
+  (def.settled ??= []).push({ value: def.last });
 }
 
 const scopeDefs = new WeakMap<Scope, Map<string, Definition>>();
@@ -253,10 +271,21 @@ const WAITS = Symbol('waits');
 const waits = (v: unknown): boolean =>
   typeof v === 'function' && (v.constructor.name === 'AsyncFunction' || WAITS in v);
 
-/** Whether a definition read from a scope is async: what is read there is looked through for one only then. */
+/**
+ * Whether code was never asked for a value yet: only its first one tells whether it waits, since a plain function
+ * may hand on what an async one gives (`() => load()`).
+ */
+const neverAsked = (d: Definition): boolean => !d.made && !d.async && !d.pending && d.says === undefined;
+/** Whether the definition a name reads from here was never asked for a value. */
+export function isNeverAsked(name: string, from: Scope = currentScope()): boolean {
+  const d = findDefinition(name, from);
+  return !!d && neverAsked(d);
+}
+
+/** Whether a definition read from a scope is async, or may be: what is read there is looked through for one only then. */
 export function definitionsWait(from: Scope = currentScope()): boolean {
   const some = (defs?: Map<string, Definition>) =>
-    !!defs && [...defs.values()].some((d) => d.async || d.pending);
+    !!defs && [...defs.values()].some((d) => d.async || d.pending || neverAsked(d));
   for (let s: Scope | undefined = from; s; s = s.parent) if (some(scopeDefs.get(s))) return true;
   return some(globalDefs);
 }
@@ -348,17 +377,23 @@ function findDefinition(name: string, from: Scope = currentScope()): Definition 
  * reaches it. Returns the release, called when the phrase ends.
  */
 export async function holdDefinitions(names: string[], from: Scope = currentScope()): Promise<() => void> {
-  const held: Definition[] = [];
+  const releases: (() => void)[] = [];
   for (const n of [...new Set(names)]) {
     const d = findDefinition(n, from);
-    if (!d || d.held) continue;
-    if (!d.async && !d.pending) continue;
-    if (!d.settled?.length) await settleDefinition(d, from);
-    d.held = { value: d.settled!.shift(), used: false };
-    held.push(d);
+    if (d?.async || d?.pending) releases.push(await holdDefinition(d, from));
   }
   return () => {
-    for (const d of held) d.held = undefined;
+    for (const release of releases) release();
+  };
+}
+
+/** Work out one async definition and hold its value, as `holdDefinitions` does. */
+export async function holdDefinition(d: Definition, from: Scope = currentScope()): Promise<() => void> {
+  if (d.held) return () => {};
+  if (!d.settled?.length) await settleDefinition(d, from);
+  d.held = { value: d.settled!.shift()!.value, used: false };
+  return () => {
+    d.held = undefined;
   };
 }
 

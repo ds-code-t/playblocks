@@ -49,6 +49,7 @@ export {
   onBlockProfile,
   settingsWithSources,
   splitProfile,
+  onBlockBegins,
   startProfile,
   startSettings,
   takeRows,

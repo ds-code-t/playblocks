@@ -30,7 +30,7 @@ import {
   resolve,
 } from '../template/index.ts';
 import { allActions } from './bind.ts';
-import { importCode, liveCode, waitsForCode } from './definitioncode.ts';
+import { liveCode } from './definitioncode.ts';
 import type { Plan } from './grammar.ts';
 import { type HeldDefinition, profileSettings } from './profilefiles.ts';
 import { profileDefinitions } from './profiles.ts';
@@ -141,16 +141,9 @@ const noSuch = (names: string[]): string[] =>
 
 // ---------- what is known of a user ----------
 
-/** A piece of a user's values that code works out. */
-interface Worked {
-  def: Definition;
-  /** Its code is here; before that it is imported, which a read cannot wait for. */
-  ready: () => void;
-}
+/** Each piece of a user's values that code works out. */
 const worked = new WeakSet<object>();
-const isWorked = (v: unknown): v is Worked => !!v && typeof v === 'object' && worked.has(v);
-/** The definitions of every such piece. */
-const ofUsers = new WeakSet<Definition>();
+const isWorked = (v: unknown): v is Definition => !!v && typeof v === 'object' && worked.has(v);
 
 /** The code of a user's file as definitions, each where it stands: what each gave last is remembered with the file. */
 const written = new WeakMap<object, unknown>();
@@ -160,15 +153,9 @@ function valuesWritten(h: HeldDefinition): unknown {
     const parts = h.own.parts;
     // The file's own values alone: what it starts from is another file's.
     const code = liveCode({ ...h, parts, base: undefined }, 'values');
-    const importing = workedOut(`$USERS.\`${h.key}\``, () => importCode([{ ...h, parts, base: undefined }]));
     const walk = (v: unknown, at: string): unknown => {
       if (typeof v === 'function') {
-        const def = workedOut(at, v as Definition['fn']);
-        const ready = () => {
-          if (process.env.TEST_WORKER_INDEX !== undefined && waitsForCode(v)) useDefinition(importing);
-        };
-        ofUsers.add(def);
-        const piece: Worked = { def, ready };
+        const piece = workedOut(at, v as Definition['fn']);
         worked.add(piece);
         return piece;
       }
@@ -184,10 +171,7 @@ function valuesWritten(h: HeldDefinition): unknown {
 
 /** What a piece of the values holds now: code is asked, a map or a list with some in it part by part. */
 function now(v: unknown, at: string): unknown {
-  if (isWorked(v)) {
-    v.ready();
-    return useDefinition(v.def).value;
-  }
+  if (isWorked(v)) return useDefinition(v).value;
   if (Array.isArray(v)) return v.map((x, i) => now(x, `${at}[${i}]`));
   if (v && typeof v === 'object' && holdsWorked(v))
     return partsOf(() => new Map(Object.entries(v).map(([k, x]) => [k, () => now(x, `${at}.${k}`)])), at);
@@ -295,4 +279,4 @@ function mapWritten(h: HeldDefinition): Record<string, unknown> | undefined {
 export const codeOfUsers = (): boolean =>
   usersInForce().some((h) => standing(h).some((x) => holdsWorked(valuesWritten(x))));
 /** Whether a definition is a piece of what is known of a user. */
-export const isOfUser = (def: Definition): boolean => ofUsers.has(def);
+export const isOfUser = (def: Definition): boolean => worked.has(def);

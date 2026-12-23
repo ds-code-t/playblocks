@@ -1,7 +1,7 @@
 // What code works out without a line waiting for it (a user's values, a value of the project's own) is there
 // wherever something reads it: in a phrase, in a condition, in what a loop goes through, among the words of the
 // line, in the name of who acts, in the answer to a dialog, in a service's own file, in a lock and a repeat.
-// The same lines read a plain value and one of code alike.
+// The same lines read a plain value and one of code alike, one that a plain function hands on from an async one too.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { codeText } from '../registry/index.ts';
@@ -27,8 +27,14 @@ defineValue('plain', () => values);
 defineValue('co', slow);
 defineValue('kept', cache.oncePerTest(slow));
 
+// Made anew for each test, so the first line of each is the first that asks them: nothing of a plain function says that it waits.
+test.beforeEach(() => {
+  defineValue('handed', () => slow());
+  defineValue('handedOnce', cache.oncePerTest(() => slow()));
+});
+
 /** What the lines below read of: a user by who acts, by name, and values of the project's own. */
-const FROM = { Plain: '$USER', Coded: '$USER', 'a user by name': '$USERS.Coded', plain: 'plain', co: 'co', kept: 'kept' };
+const FROM = { Plain: '$USER', Coded: '$USER', 'a user by name': '$USERS.Coded', plain: 'plain', co: 'co', kept: 'kept', handed: 'handed', 'handed on, once': 'handedOnce' };
 /** Each kind of line, in a test of its own, so nothing is worked out before it; what it leaves to look at. */
 const LINES: Record<string, (v: string, page: Page) => Promise<unknown>> = {
   'a phrase': async (v) => { await pb(\`save "{{\${v}.email}}" as "x"\`); return data.get('x') === 'ada@x.com'; },
@@ -90,6 +96,30 @@ test('a value that is made anew each time it is read is so beside one of a user'
   expect(Number(second)).toBe(Number(first) + 1);
 });
 
+test('code that was never asked is asked where a line reads it, once, in turn', async () => {
+  let made = 0;
+  let asked = 0;
+  defineValue('order', () => { made++; return slow(); });
+  defineValue('next', () => ++asked);
+  defineValue('never', () => { throw new Error('nothing reads it'); });
+  // Two that a line reads are one value of an async function, and two of one that is there at once.
+  await pb('save "{{order.name}} {{(false ? never : next)}} {{next}} {{order.email}}" as "x"');
+  expect(data.get('x')).toBe('Ada 1 2 ada@x.com');
+  expect(made).toBe(1);
+  await pb('save "{{next}}" as "x"');
+  expect(data.get('x')).toBe(3);
+  defineValue('stamp', () => ++asked);
+  // What the line did not come to is made for the line that does.
+  await pb('if "a" is "b" then save "{{stamp}}" as "x"');
+  await pb('save "{{stamp}} {{next}}" as "x"');
+  expect(data.get('x')).toBe('4 5');
+  defineValue('mine', cache.oncePerStep(() => ++asked));
+  await pb('save "{{mine}} {{mine}}" as "x"');
+  expect(data.get('x')).toBe('6 6');
+  defineValue('lost', () => Promise.reject(new Error('the service is down')));
+  await expect(pb('save "{{lost}}" as "x"')).rejects.toThrow('the service is down');
+});
+
 test('a desktop app may be named by what code works out', async () => {
   for (const line of ['open the "Tool" App', 'switch to the "Tool" App']) {
     const said = await pb(\`User "Coded" waits for 1 millisecond, then \${line}\`).then(() => '', (e: Error) => e.message);
@@ -126,5 +156,5 @@ test('what code works out is there for every kind of line that reads it', async 
   defineIn(dir, 'user', 'Ada', { values: { role: 'reader' } });
   defineIn(dir, 'user', 'Three', { values: { num: 3 } });
   const { failures, passed } = await runTests(dir, {});
-  assert.deepEqual({ failures, passed }, { failures: [], passed: 93 });
+  assert.deepEqual({ failures, passed }, { failures: [], passed: 124 });
 });
