@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5eh of docs/plan.md, urgent: secrets the pass of 5cw found in clear, to completion
 started: 2026-12-23T18:52:30Z
-last seen: 2026-12-23T18:52:32Z
+last seen: 2026-12-23T18:54:29Z
 inbox mark: 2026-12-23T18:52:30Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T18:52:30Z
 - 2026-12-23T18:45:37Z ended: Claimed 5eh while the claim of 5ed was refused as main moved; given back within minutes, nothing done. This chat works as build-5ed-1223.
 - 2026-12-23T18:52:30Z started: Take step 5eh of docs/plan.md, urgent: secrets the pass of 5cw found in clear, to completion
 - 2026-12-23T18:52:32Z claimed step-5eh
+- 2026-12-23T18:54:29Z changed what step-5eh touches
