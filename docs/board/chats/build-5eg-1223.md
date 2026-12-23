@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5eg of docs/plan.md, urgent, to completion
 started: 2026-12-23T18:44:49Z
-last seen: 2026-12-23T19:21:39Z
+last seen: 2026-12-23T20:14:37Z
 inbox mark: 2026-12-23T20:01:32Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T20:01:32Z
 - 2026-12-23T18:44:52Z claimed step-5eg
 - 2026-12-23T18:46:16Z changed what step-5eg touches
 - 2026-12-23T19:21:39Z findings 1, 2, 3, 5, 7 and 8 written with their guards; browser neighbours run; 4 and 6 next
+- 2026-12-23T20:14:37Z changed what step-5eg touches
