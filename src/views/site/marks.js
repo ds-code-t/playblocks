@@ -27,11 +27,11 @@ export function pictureMarks(moment) {
 }
 
 /**
- * The steps that acted on the page of the moment while it stayed at one address: the run of kept
- * pages around it, each with its step and the element it acted on.
+ * The steps that acted on the page of the moment while it stayed at one address: the run of pages kept
+ * around it in its tab, each with its step and the element it acted on.
  */
 export function stepsOnPage(moments, page) {
-  const all = moments.pages;
+  const all = moments.pages.filter((p) => p.tab === page.tab);
   const i = all.indexOf(page);
   if (i < 0 || page.st === undefined) return [];
   let a = i;

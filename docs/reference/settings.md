@@ -122,12 +122,12 @@ Something to do when a condition happens while steps run.
 
 | Name | What it is | Example |
 | --- | --- | --- |
-| `accessibility snapshot` | The page as a screen reader sees it, attached as text after each step. Off by default. | `whenever: { 'accessibility snapshot': 'on' }` |
-| `audit snapshot` | A Lighthouse snapshot of the page after each step, in the test's audit report. Workbench runs only; off by default. | `whenever: { 'audit snapshot': 'on' }` |
-| `keep page` | The page before each element action, kept in the run record as a frame (its tree, and the style sheets and pictures a drawing of it needs, all read from outside the page), for picture mode and the Run view. On by default. | `whenever: { 'keep page': 'off' }` |
+| `accessibility snapshot` | The page as a screen reader sees it, attached as text after each step that ends on one. Off by default. | `whenever: { 'accessibility snapshot': 'on' }` |
+| `audit snapshot` | A Lighthouse snapshot of the page after each step that ends on one, in the test's audit report. Workbench runs only; off by default. | `whenever: { 'audit snapshot': 'on' }` |
+| `keep page` | The page before each element action, kept in the run record as a frame (its tree, and the style sheets and pictures a drawing of it needs, all read from outside the page), for picture mode and the Run view; in a desktop app, its window's tree. On by default. | `whenever: { 'keep page': 'off' }` |
 | `loop limit` | Stops a loop that runs too long: more than 1000 passes or 10 minutes fails the step. On by default. | `whenever: { 'loop limit': 'off' }` |
 | `pause` | Stops after each step like a breakpoint until Continue. Workbench runs only; off by default. | `whenever: { pause: 'on' }` |
-| `screenshot` | A screenshot after each page interaction (a phrase that navigates, clicks or types), captioned "after: <phrase>". On by default. | `whenever: { screenshot: 'off' }` |
+| `screenshot` | A screenshot after each page interaction (a phrase that navigates, clicks or types), of the page or the app's window it was in, captioned "after: <phrase>". On by default. | `whenever: { screenshot: 'off' }` |
 | `wait for loading` | Waits for loading to finish (the Loading element type) before each phrase. Off by default. | `whenever: { 'wait for loading': 'on' }` |
 
 ## Services (1)

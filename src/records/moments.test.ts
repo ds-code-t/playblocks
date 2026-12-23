@@ -132,6 +132,44 @@ test('what was in force at a time is the latest at or before it, never a later o
   assert.equal(pictureOfStep(m, 9), undefined);
 });
 
+test("a tab's or an app's own picture, page and presses, where the steps go from one to the other", () => {
+  const phrase = (id: number, t: number, tab: string) =>
+    entry({ id, t, k: 'phrase', st: id, msg: `click ${id}`, d: { tab } });
+  const shot = (id: number, t: number, tab: string) =>
+    entry({
+      id,
+      t,
+      k: 'shot',
+      msg: `after: ${id}`,
+      ref: [`img:${String(id).padStart(12, '0')}`],
+      d: { tab },
+    });
+  const kept = (id: number, t: number, tab: string) =>
+    entry({ id, t, k: 'frame', st: id, msg: `click ${id}`, ref: [`frame:${id}`], d: { tab } });
+  const press = (id: number, t: number, x: number) =>
+    entry({ id, t, k: 'input', msg: `press ${id}`, d: { sub: 'press', x, y: 1 } });
+  // A press on the page, one in the app, and one on the page again.
+  const m = momentsOf([
+    ...[kept(1, 10, 't1'), press(2, 20, 11), shot(3, 30, 't1'), phrase(4, 40, 't1')],
+    ...[kept(5, 50, 'a1'), press(6, 60, 22), shot(7, 70, 'a1'), phrase(8, 80, 'a1')],
+    ...[kept(9, 90, 't1'), press(10, 100, 33), shot(11, 110, 't1'), phrase(12, 120, 't1')],
+  ]);
+  assert.deepEqual(m.tabs, [
+    [40, 't1'],
+    [80, 'a1'],
+    [120, 't1'],
+  ]);
+  const at = (t: number) => {
+    const { picture, page, before, marks, pointer } = momentAt(m, t);
+    return [picture?.name, page?.frame, before?.frame, marks.map((x) => x.msg), pointer?.[1]];
+  };
+  // The page's picture has no press of the app on it, nor the app's one of the page.
+  assert.deepEqual(at(35), ['after: 3', '1', undefined, [], 11]);
+  assert.deepEqual(at(75), ['after: 7', '5', undefined, [], 22]);
+  // What changed on a page is told against the page kept before it in its own tab.
+  assert.deepEqual(at(115), ['after: 11', '9', '1', [], 33]);
+});
+
 test('a window keeps the span, in time order, and only the kinds asked for', () => {
   const entries = [
     entry({ id: 1, t: 0, k: 'step', msg: 'open' }),

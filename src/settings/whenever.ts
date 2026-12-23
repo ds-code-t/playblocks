@@ -131,12 +131,12 @@ export function mergeTriggers(into: Triggers, p: Triggers | undefined): Triggers
 export const DEFAULT_ROWS: Record<string, { about: string; example: string }> = {
   screenshot: {
     about:
-      'A screenshot after each page interaction (a phrase that navigates, clicks or types), captioned "after: <phrase>". On by default.',
+      'A screenshot after each page interaction (a phrase that navigates, clicks or types), of the page or the app\'s window it was in, captioned "after: <phrase>". On by default.',
     example: "whenever: { screenshot: 'off' }",
   },
   'keep page': {
     about:
-      'The page before each element action, kept in the run record as a frame (its tree, and the style sheets and pictures a drawing of it needs, all read from outside the page), for picture mode and the Run view. On by default.',
+      "The page before each element action, kept in the run record as a frame (its tree, and the style sheets and pictures a drawing of it needs, all read from outside the page), for picture mode and the Run view; in a desktop app, its window's tree. On by default.",
     example: "whenever: { 'keep page': 'off' }",
   },
   'loop limit': {
@@ -149,12 +149,13 @@ export const DEFAULT_ROWS: Record<string, { about: string; example: string }> = 
     example: "whenever: { 'wait for loading': 'on' }",
   },
   'accessibility snapshot': {
-    about: 'The page as a screen reader sees it, attached as text after each step. Off by default.',
+    about:
+      'The page as a screen reader sees it, attached as text after each step that ends on one. Off by default.',
     example: "whenever: { 'accessibility snapshot': 'on' }",
   },
   'audit snapshot': {
     about:
-      "A Lighthouse snapshot of the page after each step, in the test's audit report. Workbench runs only; off by default.",
+      "A Lighthouse snapshot of the page after each step that ends on one, in the test's audit report. Workbench runs only; off by default.",
     example: "whenever: { 'audit snapshot': 'on' }",
   },
   pause: {

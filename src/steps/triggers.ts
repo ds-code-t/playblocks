@@ -214,7 +214,12 @@ interface TriggerKit {
   page?: Page;
   /** At a step's end, the other pages its phrases were on, in turn. */
   others?: Page[];
-  /** Run a trigger's action (its sentence, flow or built-in item) on a page, as a step titled "trigger: name". */
+  /** The steps are in an app, over that page: what is of no page is of there. */
+  inApp?: boolean;
+  /**
+   * Run a trigger's action (its sentence, flow or built-in item), as a step titled "trigger: name": on the
+   * page its condition was met on, else where the steps are.
+   */
   fire: (name: string, item: TriggerItem, page: Page | undefined) => Promise<void>;
 }
 
@@ -296,10 +301,12 @@ export async function fireTriggersAt(
         p.print = shown.print;
         break;
       }
-      case 'every':
-        holds = !!s.due;
+      case 'every': {
+        const { due } = s;
         s.due = false;
+        if (due) await fire(name, item, kit.inApp ? undefined : kit.page);
         break;
+      }
       case 'signal': {
         if (point !== 'step' || !item.signal) break;
         const { currentSettings } = await later(() => import('../settings/index.ts'));
@@ -316,7 +323,7 @@ export async function fireTriggersAt(
           unknown.add(s);
           break;
         }
-        for await (const { page, said } of signalSeen(item.signal, def, s, ti, [
+        for await (const { page, said, none } of signalSeen(item.signal, def, s, ti, [
           kit.page,
           ...(kit.others ?? []),
         ])) {
@@ -325,7 +332,7 @@ export async function fireTriggersAt(
             level: 'warn',
             msg: `signal ${item.signal} seen live (trigger ${name}): ${said}`,
           });
-          await fire(name, item, page);
+          await fire(name, item, none && kit.inApp ? undefined : page);
         }
         // What this line writes and does is no sign of the signal itself.
         s.read = readTo(ti);
@@ -344,7 +351,7 @@ const unknown = new WeakSet<State>();
  * the last look, a line logged since then (PlayBlocks' log, the page's console, errors and requests), words
  * on the page, or the screen itself (a picture on it, or nothing). Each is asked as the signals of a run are
  * after it, and only what the signal is on is read. What no page of these logged is told once, on the first
- * where the signal is looked for.
+ * where the signal is looked for (`none`).
  */
 async function* signalSeen(
   name: string,
@@ -352,7 +359,7 @@ async function* signalSeen(
   s: State,
   ti: TestInfo,
   pages: (Page | undefined)[],
-): AsyncGenerator<{ page?: Page; said: string }> {
+): AsyncGenerator<{ page?: Page; said: string; none: boolean }> {
   const { on } = def;
   const one = { [name]: { ...def, where: undefined } };
   let ofNone: string | undefined;
@@ -378,9 +385,10 @@ async function* signalSeen(
     const open = page && !page.isClosed() ? page : undefined;
     const at = { ...(open ? { url: open.url() } : {}) };
     if (!lookedForAt(name, def, at, () => ({ ...at, steps: currentStepPath().split(' > ') }))) continue;
+    const none = ofNone !== undefined;
     const said = ofNone ?? (page && logged((p) => p === page)) ?? (open && (await shownOn(open, one, on)));
     ofNone = undefined;
-    if (said !== undefined) yield { page: open, said };
+    if (said !== undefined) yield { page: open, said, none };
   }
 }
 

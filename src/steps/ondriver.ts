@@ -140,6 +140,8 @@ interface DriverRunOptions {
   noted?: (message: string) => void;
   /** Hears each phrase of the line that ran, in turn. */
   ran?: (phrase: PhraseRan) => void;
+  /** Hears each element a phrase is about to act on, in the look it was found in. */
+  acts?: (found: PageNode) => void;
   state?: DriverState;
   /** What a test gives its phrases in an app, as on its page. */
   kit?: TestKit;
@@ -369,7 +371,9 @@ function onDriver(
       ...find,
       each: (a, thing, visit) =>
         each(a, thing, async (n) => {
-          await nameBefore(a, { snap: h.last!, node: n });
+          const found = { snap: h.last!, node: n };
+          await nameBefore(a, found);
+          opts.acts?.(found);
           return visit(n);
         }),
     },

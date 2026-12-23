@@ -282,7 +282,7 @@ async function noteDesktopChanges(
     const { attachPicture } = await later(() => import('./run.ts'));
     const was = ofWindow(now);
     const png = keptWindow(await driver.screenshot(), now);
-    await attachPicture(() => toldShort(`appeared: ${shown.role} ${shown.name}`, 160), png, was);
+    await attachPicture(() => toldShort(`appeared: ${shown.role} ${shown.name}`, 160), png, was, { tab });
   }
 }
 
@@ -363,28 +363,30 @@ export async function openApp(
   return app;
 }
 
+/** An app the test has, as a line names it: by its name, else by how its window's title begins; or the desktop. */
+export function knownApp(info: TestInfo | undefined, { name = '', desktop }: AppRef): App | undefined {
+  const { apps } = stateOf(info);
+  if (desktop) return apps.find((a) => a.desktop);
+  const low = name.toLowerCase();
+  return (
+    apps.findLast((a) => a.name.toLowerCase() === low) ??
+    apps.findLast((a) => (a.title ?? '').toLowerCase().startsWith(low))
+  );
+}
+
 /**
- * An app by name: one the test opened (by its name or its window's title), else an open window
- * whose title starts with the name (found, not launched: it stays open when the test ends), or
- * the desktop itself.
+ * An app by name: one the test has (`knownApp`), else an open window whose title starts with the name
+ * (found, not launched: it stays open when the test ends), or the desktop itself.
  */
 export async function findApp(
   info: TestInfo | undefined,
   ref: AppRef,
   o: { by: string; step?: string; cwd: string; window?: string },
 ): Promise<App> {
-  const st = stateOf(info);
-  if (ref.desktop) {
-    const had = st.apps.find((a) => a.desktop);
-    if (had) return had;
-    return adopt(info, { desktop: true }, { name: 'desktop', ...o, launched: false });
-  }
-  const name = ref.name ?? '';
-  const low = name.toLowerCase();
-  const mine =
-    [...st.apps].reverse().find((a) => a.name.toLowerCase() === low) ??
-    [...st.apps].reverse().find((a) => (a.title ?? '').toLowerCase().startsWith(low));
+  const mine = knownApp(info, ref);
   if (mine) return mine;
+  if (ref.desktop) return adopt(info, { desktop: true }, { name: 'desktop', ...o, launched: false });
+  const name = ref.name ?? '';
   try {
     return await adopt(info, { window: o.window ?? name }, { name, ...o, launched: false });
   } catch (e) {

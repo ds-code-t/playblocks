@@ -39,6 +39,8 @@ interface RunPicture {
   dur: number;
   st?: number;
   name: string;
+  /** The tab it is of, or the app. */
+  tab?: string;
   /** Share of the screen changed since the picture before, 0 to 1. */
   chg: number;
   /** The changed areas, in the picture's pixels. */
@@ -61,6 +63,8 @@ interface RunPage {
   target?: string;
   /** The element the phrase acted on, by its ref in this frame. */
   acted?: string;
+  /** The tab it is of, or the app. */
+  tab?: string;
   url?: string;
   /** The Frozen Page check that saw it, when that check failed. */
   check?: string;
@@ -74,8 +78,10 @@ interface RunMark {
   /** What kind of input it was: `down`, `click`, `key`, `wheel` ... */
   sub?: string;
   msg: string;
+  /** Where on the window it was given, and in which tab or app. */
   x?: number;
   y?: number;
+  tab?: string;
 }
 
 interface RunStep {
@@ -100,6 +106,8 @@ interface Moments {
   marks: RunMark[];
   /** Where the pointer was: [ms, x, y], in order. */
   pointer: [number, number, number][];
+  /** The tab or the app the steps were in: [until, tab], in order. */
+  tabs: [number, string][];
 }
 
 /** The entries of a log's text, one a line. */
@@ -124,6 +132,11 @@ export function failedStep(entries: readonly Entry[]): Entry | undefined {
 const refOf = (e: Entry, kind: string): string | undefined =>
   e.ref?.[0]?.startsWith(`${kind}:`) ? e.ref[0].slice(kind.length + 1) : undefined;
 const inStep = (e: Entry) => (e.st === undefined ? {} : { st: e.st });
+const inTab = (tab: string | undefined) => (tab ? { tab } : {});
+
+/** The tab or the app the steps were in at a time: that of the phrase that ran then, which is logged as it ends. */
+const tabAt = (tabs: Moments['tabs'], t: number): string | undefined =>
+  tabs.find(([until]) => until >= t)?.[1];
 
 /** The run's moments, from its log's entries. */
 export function momentsOf(entries: Entry[]): Moments {
@@ -134,6 +147,10 @@ export function momentsOf(entries: Entry[]): Moments {
   const pages: RunPage[] = [];
   const marks: RunMark[] = [];
   const pointer: [number, number, number][] = [];
+  const tabs = entries
+    .flatMap((e): Moments['tabs'] => (e.k === 'phrase' && detail(e).tab ? [[e.t, detail(e).tab]] : []))
+    .sort((a, b) => a[0] - b[0])
+    .filter(([, tab], i, all) => all[i + 1]?.[1] !== tab);
   const stepOf = new Map<number, number>();
   for (const e of entries) {
     const d = detail(e);
@@ -161,6 +178,7 @@ export function momentsOf(entries: Entry[]): Moments {
         dur: 0,
         ...inStep(e),
         name: e.msg,
+        ...inTab(d.tab),
         chg: typeof d.chg === 'number' ? d.chg : 0,
         ...(d.boxes?.length ? { boxes: d.boxes } : {}),
         ...(d.w ? { w: d.w, h: d.h } : {}),
@@ -178,6 +196,7 @@ export function momentsOf(entries: Entry[]): Moments {
         ...(d.sentence ? { sentence: d.sentence } : {}),
         ...(d.target ? { target: d.target } : {}),
         ...(d.acted ? { acted: d.acted } : {}),
+        ...inTab(d.tab),
         ...(d.url ? { url: d.url } : {}),
         ...(d.check ? { check: d.check } : {}),
       });
@@ -191,7 +210,7 @@ export function momentsOf(entries: Entry[]): Moments {
         k: e.k === 'dom' ? 'appeared' : (e.k as 'delta' | 'input'),
         ...(typeof d.sub === 'string' ? { sub: d.sub } : {}),
         msg: e.msg,
-        ...(typeof d.x === 'number' ? { x: d.x, y: d.y } : {}),
+        ...(typeof d.x === 'number' ? { x: d.x, y: d.y, ...inTab(tabAt(tabs, e.t)) } : {}),
       });
     }
   }
@@ -203,8 +222,12 @@ export function momentsOf(entries: Entry[]): Moments {
     p.dur = Math.max(0, (pictures[i + 1]?.t ?? ms) - p.t);
   });
   const failed = failedStep(entries)?.st;
-  return { ms, ...(failed ? { failed } : {}), steps, pictures, pages, marks, pointer };
+  return { ms, ...(failed ? { failed } : {}), steps, pictures, pages, marks, pointer, tabs };
 }
+
+/** Whether two things are of one tab or app; one that does not say is taken to be. */
+const sameTab = (a?: { tab?: string }, b?: { tab?: string }): boolean =>
+  !a?.tab || !b?.tab || a.tab === b.tab;
 
 const lastBy = <T extends { t: number }>(list: T[], t: number): T | undefined => {
   let hit: T | undefined;
@@ -221,11 +244,14 @@ interface Moment {
   step?: RunStep;
   picture?: RunPicture;
   page?: RunPage;
-  /** The page kept before that one. */
+  /** The page kept before that one in its tab. */
   before?: RunPage;
-  /** What happened from the picture in force until the next one, or the run's end. */
+  /**
+   * What happened from the picture in force until the next one, or the run's end; but for what was given
+   * in another tab or app than the picture is of, which stands nowhere on it.
+   */
   marks: RunMark[];
-  /** Where the pointer last was by then: [ms, x, y]. */
+  /** Where the pointer last was by then in the picture's tab: [ms, x, y]. */
   pointer?: [number, number, number];
   /** When the page was first scrolled after the picture: what was given later stands elsewhere on it. */
   scrolled?: number;
@@ -247,14 +273,14 @@ export function momentAt(m: Moments, t: number): Moment {
   const last = own ?? latest;
   const held = last?.st && m.pages.findLast((p) => p.check && p.st === last.st && p.t <= last.t);
   const page = held || last;
-  const before = page && m.pages[m.pages.indexOf(page) - 1];
+  const before = page && m.pages.slice(0, m.pages.indexOf(page)).findLast((p) => p.tab === page.tab);
   // Steps nest: the innermost one still running then, else the last one that had started.
   const started = m.steps.filter((s) => s.t <= t);
   const step = [...started].reverse().find((s) => s.t + s.ms >= t) ?? started.at(-1);
   const from = picture?.t ?? 0;
   const to = m.pictures.find((p) => p.t > from)?.t ?? Number.POSITIVE_INFINITY;
-  const pointer = [...m.pointer].reverse().find((p) => p[0] < to);
-  const marks = m.marks.filter((x) => x.t >= from && x.t < to);
+  const pointer = m.pointer.findLast((p) => p[0] < to && sameTab(picture, { tab: tabAt(m.tabs, p[0]) }));
+  const marks = m.marks.filter((x) => x.t >= from && x.t < to && sameTab(picture, x));
   const scrolled = picture && marks.find((x) => x.sub === 'wheel')?.t;
   return {
     t,

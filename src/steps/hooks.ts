@@ -2,7 +2,9 @@
 // block's own rows, whenever a phrase ends, …), and PlayBlocks' default rows, each named and
 // switched on or off by name: the screenshot after each page interaction and the page kept before
 // each element action (on), wait for loading, the accessibility snapshot, the audit snapshot and
-// pause (off). Every item carries three tags (`TAG_AXES` in the registry):
+// pause (off). They work where the phrase does: in a desktop app the picture and what is kept are of its
+// window, a row's line runs there, and what only a page has (the two snapshots) is left out.
+// Every item carries three tags (`TAG_AXES` in the registry):
 //   where it can run: everywhere (plain Playwright) or Workbench only;
 //   its impact: passive (only watches) or active (part of the test);
 //   its level: how far it reaches into the app, checked against the level in force for steps.
@@ -50,13 +52,15 @@ export const HOOK_CATALOG: Record<string, HookKind> = {
     where: 'everywhere',
     impact: 'passive',
     level: sourceLevel('pixels'),
-    summary: 'a screenshot of the visible page (caption: its name; default "after: <phrase>")',
+    summary:
+      'a screenshot of the visible page, or of the app\'s window (caption: its name; default "after: <phrase>")',
   },
   'keep page': {
     where: 'everywhere',
     impact: 'passive',
     level: sourceLevel('frame-drawing'),
-    summary: 'the page kept in the run record as a frame, for picture mode (before element actions)',
+    summary:
+      "the page, or the app's window, kept in the run record as a frame, for picture mode (before element actions)",
   },
   'accessibility snapshot': {
     where: 'everywhere',
@@ -128,6 +132,7 @@ export interface HookInfo {
 
 /** What the steps give the hooks to work with (kept here as an interface, so this file needs no runner). */
 export interface HookKit {
+  /** The page the hook is about; none in an app. */
   page?: Page;
   ti?: TestInfo;
   /** The phrase's verb group, for `when.kinds`. */
