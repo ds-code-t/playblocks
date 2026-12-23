@@ -1,9 +1,9 @@
 # Chat "pass-5bt-1222"
 
-status: active
+status: ended
 purpose: Finding 4 of the pass of 5bi: a kept thing in another worker, on its page
 started: 2026-12-23T09:10:18Z
-last seen: 2026-12-23T09:25:58Z
+last seen: 2026-12-23T09:26:01Z
 inbox mark: 2026-12-23T09:23:25Z
 
 ## Log
@@ -24,3 +24,4 @@ inbox mark: 2026-12-23T09:23:25Z
 - 2026-12-23T09:10:18Z started: Finding 4 of the pass of 5bi: a kept thing in another worker, on its page
 - 2026-12-23T09:10:20Z claimed 5bt-finding-4
 - 2026-12-23T09:25:58Z released 5bt-finding-4: another worker on the page of 5bt; the default of namedFallback is asked of the lead and Dan
+- 2026-12-23T09:26:01Z ended: finding 4 of the pass of 5bi is whole on its page; step 5cf builds it
