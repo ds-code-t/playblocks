@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ct of docs/plan.md, urgent: typing into a field whose mask shows its blanks, and a kept thing of the last row, to completion
 started: 2026-12-23T10:16:29Z
-last seen: 2026-12-23T14:22:10Z
+last seen: 2026-12-23T14:33:47Z
 inbox mark: 2026-12-23T14:10:19Z
 
 ## Log
