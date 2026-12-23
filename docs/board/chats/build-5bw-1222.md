@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5bw of docs/plan.md, urgent: secrets the pass of 5bf found in clear (findings 21 to 24 of the 5bj second passes), to completion
 started: 2026-12-23T06:27:14Z
 last seen: 2026-12-23T08:31:05Z
-inbox mark: 2026-12-23T08:27:23Z
+inbox mark: 2026-12-23T08:37:39Z
 
 ## Log
 - 2026-12-23T06:27:14Z started: Take step 5bw of docs/plan.md, urgent: secrets the pass of 5bf found in clear (findings 21 to 24 of the 5bj second passes), to completion
