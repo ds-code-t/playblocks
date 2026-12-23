@@ -1,3 +1,3 @@
 chat: build-5do-1223
 since: 2026-12-23T14:47:43Z
-touches: docs/review/2026-12-23-5bv-second-pass.md findings 4 to 10: src/driver-browser/domsnap.ts and src/snapshot/shown.ts (after 5dj), src/watch/past.ts, src/driver-windows/driver.ts (act select); files named exactly once read; docs/plan.md, docs/open-items.md (5do's lines)
+touches: docs/review/2026-12-23-5bv-second-pass.md findings 4 to 10: src/steps: loop.ts (runPlan: the phrase after goes with the one a mode word or an or covers), run.ts (ahead: an answer taken back; runTensedCheck), tense.ts (a moment that cannot be compared), slots.ts (readFilled: one line), bind.ts (one refusal's cause); src/lexicon/evaluate.ts (leavesOpen, two lines); src/watch/stood.ts (putAway in two, showing); src/snapshot/query.ts (wordsIn) and shown.ts, src/driver-browser/domsnap.ts (words drawn in place of an element's own; after 5dj); src/driver-windows/driver.ts (act select); guards; docs/plan.md, docs/open-items.md (5do's lines)
