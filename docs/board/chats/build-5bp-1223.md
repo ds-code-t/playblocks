@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5bp of docs/plan.md: set on a drop-down that can be typed in (findings 11 and 12 of the pass of 5ap), to completion
 started: 2026-12-23T08:45:42Z
 last seen: 2026-12-23T15:47:46Z
-inbox mark: 2026-12-23T18:27:45Z
+inbox mark: 2026-12-23T18:49:29Z
 
 ## Log
 - 2026-12-23T08:45:42Z started: Take step 5bp of docs/plan.md: set on a drop-down that can be typed in (findings 11 and 12 of the pass of 5ap), to completion
