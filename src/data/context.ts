@@ -438,12 +438,34 @@ export const tellsTitles = (playwright: string): boolean =>
   playwright.localeCompare('1.55', undefined, { numeric: true }) >= 0;
 const refsOf = new WeakMap<TestInfo, ReturnType<typeof stepRefs>>();
 
-let softFailures: () => Failure[] = () => [];
 let softEnd: (why: string) => void = () => {};
-/** The step library tells a block the soft failures so far, and how to add one. */
-export function setSoftHooks(soFar: () => Failure[], add: (why: string) => void): void {
-  softFailures = soFar;
-  softEnd = add;
+/** The step library says how a block that ends as soft failed fails softly. */
+export function useSoftEnd(fail: typeof softEnd): void {
+  softEnd = fail;
+}
+
+/** What hears of the soft failures in what runs here, and what does around it. */
+interface Hearing {
+  softs: Failure[];
+  around?: Hearing;
+}
+const hearing = new AsyncLocalStorage<Hearing | undefined>();
+/** Do something, each soft failure in it noted in `softs`: none of what goes on beside it. */
+export const hearSofts = <T>(softs: Failure[], fn: () => T): T =>
+  hearing.run({ softs, around: hearing.getStore() }, fn);
+/** Do something whose soft failures are its own to tell: nothing around it hears of them. */
+export const unheard = <T>(fn: () => T): T => hearing.run(undefined, fn);
+/** Whatever this happens in, the innermost first. */
+function* hearers(): Generator<Hearing> {
+  for (let h = hearing.getStore(); h; h = h.around) yield h;
+}
+/** Tell all that this happens in of a soft failure. */
+export function tellSoft(failure: Failure): void {
+  for (const h of hearers()) h.softs.push(failure);
+}
+/** What failed softly in all that this happens in counts no more. */
+export function forgiveSofts(): void {
+  for (const h of hearers()) h.softs.length = 0;
 }
 
 interface StepMeta {
@@ -603,7 +625,7 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
     flows: outer.flows + (opts.isFlow ? 1 : 0),
     step: outer.step,
   };
-  const softBefore = softFailures().length;
+  const softs: Failure[] = [];
   let forced = false;
   const body = () =>
     blockChain.run(chain, () =>
@@ -658,7 +680,6 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
             throw e;
           }
           // Passed means no error and no soft failure inside (unless an end step forced a pass).
-          const softs = softFailures().slice(softBefore);
           const soft = softs.length > 0 && !forced;
           if (run)
             run.tell(
@@ -676,14 +697,10 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
       ),
     ) as Promise<T>;
   // Awaited, here and in `reported`: Playwright tells where in the test's code a step failed by who waits for it.
-  return await runSteps(() =>
-    reported(title, body, {
-      box: opts.box,
-      begun: (me) => {
-        chain.step = me;
-      },
-    }),
-  );
+  const begun = (me: RunningStep) => {
+    chain.step = me;
+  };
+  return await runSteps(() => hearSofts(softs, () => reported(title, body, { box: opts.box, begun })));
 }
 
 /**

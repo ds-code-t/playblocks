@@ -21,12 +21,15 @@ import {
   failedLate,
   type Failure,
   onStepRecord,
-  setSoftHooks,
+  forgiveSofts,
+  hearSofts,
   softError,
   step,
   type Run,
   runAs,
+  tellSoft,
   testAround,
+  useSoftEnd,
   useTable,
   maskError,
 } from '../data/index.ts';
@@ -67,11 +70,8 @@ onStepRecord((name, record) => {
     recordEvent({ type: 'step-record', name, record: maskValue(JSON.parse(small)) });
 });
 
-// Blocks (data's step) keep the soft failures inside them on their records, and the end step adds one.
-setSoftHooks(
-  () => outcome().softs,
-  (why) => softFail(new Error(why)),
-);
+// A block (data's step) that an end step ends as soft failed fails softly.
+useSoftEnd((why) => softFail(new Error(why)));
 
 /** True when checks here are soft (inside softly(), or a sentence that starts with "softly"). */
 export function isSoft(): boolean {
@@ -99,7 +99,9 @@ export function softFail(err: Error): void {
   const late = failedLate(err);
   if (late) throw late;
   maskError(err);
-  outcome().softs.push({ message: err.message, ...(err instanceof PbError ? { code: err.code } : {}) });
+  const failure: Failure = { message: err.message, ...(err instanceof PbError ? { code: err.code } : {}) };
+  outcome().softs.push(failure);
+  tellSoft(failure);
   recordEvent({ type: 'soft-failure', message: err.message });
   // Playwright marks the test failed and lists the message, and the test carries on.
   expect.soft(false, err.message).toBeTruthy();
@@ -206,16 +208,16 @@ interface Guarded<T> {
 export async function guarded<T>(how: IfItFails, fn: () => Promise<T>): Promise<Guarded<T>> {
   const began = testAround();
   const o = outcome();
-  const softBefore = o.softs.length;
+  const softs: Failure[] = [];
   const hardBefore = o.hard;
   try {
-    const value =
+    const value = await hearSofts(softs, () =>
       how === 'stop'
-        ? await fn()
-        : await groupZone.run(true, () => (how === 'soft' ? softZone.run(true, fn) : throwing(fn)));
+        ? fn()
+        : groupZone.run(true, () => (how === 'soft' ? softZone.run(true, fn) : throwing(fn))),
+    );
     if (o.hard !== hardBefore)
       return { ok: false, value, status: 'failed', error: { message: o.hard!.message } };
-    const softs = o.softs.slice(softBefore);
     if (softs.length) return { ok: false, value, status: 'soft-failed', error: softError(softs) };
     return { ok: true, value, status: 'passed' };
   } catch (e) {
@@ -230,8 +232,8 @@ export async function guarded<T>(how: IfItFails, fn: () => Promise<T>): Promise<
     };
     if (how === 'stop') throw e;
     if (how === 'soft') {
-      softFail(e as Error);
-      return { ok: false, error: softError(o.softs.slice(softBefore)), status: 'soft-failed' };
+      hearSofts(softs, () => softFail(e as Error));
+      return { ok: false, error: softError(softs), status: 'soft-failed' };
     }
     recordEvent({ type: 'attempt-failed', message: error.message });
     return { ok: false, error, status: 'failed' };
@@ -403,6 +405,7 @@ export function endTest(why = '', anyway = false): void {
     level: 'info',
   });
   o.softs = [];
+  forgiveSofts();
   ti.errors.length = 0;
   ti.status = 'passed';
 }

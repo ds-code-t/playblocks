@@ -8,7 +8,6 @@ import {
   hardFail,
   type IfItFails,
   isSoft,
-  outcome,
   skipping,
   softFail,
   answered,
@@ -24,6 +23,8 @@ import {
   refuseLeftOver,
   data,
   gather,
+  type Failure,
+  hearSofts,
   mapNamed,
   matching,
   beginRun,
@@ -2223,11 +2224,11 @@ async function runPhraseCounted(
   let off = signalsOff();
   await runHooks('beforePhrase', hookInfo({}), kit);
   ctx.acted = undefined;
-  const softBefore = outcome().softs.length;
+  const softs: Failure[] = [];
   let keys: Promise<void> | undefined;
   try {
     mayRun(`"${phraseText(a)}"`, level.needs, level.reach);
-    r = await run();
+    r = await hearSofts(softs, run);
     // What a line switches off is off for the work it brings too.
     if (a.setting !== undefined) off = signalsOff();
     // After a step on an element, its keys are taken again where it is now, while the phrase ends.
@@ -2238,8 +2239,8 @@ async function runPhraseCounted(
       keys = retake(ctx.acted, drop);
     }
     // A check that failed softly: the test carries on, so the page is kept as it is now.
-    if (isCheck(a) && ctx.ti && outcome().softs.length > softBefore) {
-      const soft = outcome().softs.at(-1);
+    const soft = softs.at(-1);
+    if (isCheck(a) && ctx.ti && soft) {
       noteFailedPage(ctx.ti, soft, ctx.page, appOfPhrase(a, ctx));
       for (const app of ctx.readIn) await keepFailedApp(app, soft, ctx.ti);
       await keepSoftPage(a, ctx, soft);
@@ -5053,11 +5054,13 @@ async function lineStep(
       }));
   const parent = namedStack.getStore();
   const me = { name: opts.name ?? opts.id, children: [] as string[] };
-  const softBefore = outcome().softs.length;
+  const softs: Failure[] = [];
   let result: unknown;
   let myScope: Scope | undefined;
+  const inStep = <T>(fn: () => Promise<T>) =>
+    namedStack.run(me.name ? me : parent, () => hearSofts(softs, fn));
   try {
-    result = await namedStack.run(me.name ? me : parent, () =>
+    result = await inStep(() =>
       step(
         told,
         () =>
@@ -5206,7 +5209,6 @@ async function lineStep(
   }
   if (myScope) unwatchStep(myScope);
   // What it returned is its $RETURN: {{createOrder}} on its own gives it.
-  const softs = outcome().softs.slice(softBefore);
   const status = softs.length ? 'soft-failed' : 'passed';
   // The pause between steps (a setting; none by default).
   const gap = lead ? 0 : currentSettings().stepPause;

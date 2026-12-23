@@ -17,6 +17,7 @@ import {
   runAs,
   runInScope,
   runOf,
+  unheard,
   type ValueMap,
 } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -91,7 +92,10 @@ export function inBackground(
   entry.promise = runInScope(own, async () => {
     // It begins where the steps are now, and leaves them there.
     const go = () => runAs([run], () => ownStrand(currentTestInfo(), fn, { background: true }));
-    const r = await (how === 'stop' ? guarded('ignore', () => unanswered(go)) : guarded(how, go));
+    // Where nothing around it answers for it, nothing around it hears of what fails softly in it either.
+    const r = await (how === 'stop'
+      ? unheard(() => guarded('ignore', () => unanswered(go)))
+      : guarded(how, go));
     entry.over = true;
     run.tell({
       $status: r.ok ? 'passed' : how === 'soft' ? 'soft-failed' : 'failed',

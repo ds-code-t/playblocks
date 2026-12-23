@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { flow, runOf, step, withScope } from '../data/index.ts';
 import { inBackground, waitFor } from './background.ts';
+import { attempt, log, softFail, verify } from './outcome.ts';
 
 /** A run that goes on until it is told how to end. */
 function held(): { run: () => Promise<string>; pass(v: string): void; fail(why: string): void } {
@@ -95,4 +96,80 @@ test('runs of one key inside two others are two, each with its own end', () =>
       ['first', 'second'].map((k) => (runOf(k)!.pay as { $status: string }).$status),
       ['passed', 'failed'],
     );
+  }));
+
+/** A check that fails softly: outside a test Playwright's own `expect.soft` throws what it would note. */
+function failsSoftly(why: string): void {
+  try {
+    softFail(new Error(why));
+  } catch (e) {
+    if (!(e as Error).message.includes(why)) throw e;
+  }
+}
+const later = () => new Promise((r) => setTimeout(r, 5));
+
+test('a run is told of the soft failures in it, and of none that goes on beside it', () =>
+  withScope('test', 'beside each other', async () => {
+    const [ends, wait] = [held(), held()];
+    // In the background, a flow with a key, a step with a name, and a block with one: each passes.
+    inBackground('Export', ends.run);
+    const pay = flow('Pay', () => ends.run());
+    const beside: Promise<unknown>[] = [
+      pay({}, { as: 'pay' }),
+      step('a step', ends.run, { name: 'step' }),
+      log('a block', ends.run, { name: 'block', type: 'container' }),
+      attempt('a try', ends.run, { name: 'tried' }),
+    ];
+    // And one in which a check fails softly, two runs deep.
+    const outer = flow('Outer', () =>
+      step(
+        'inner',
+        async () => {
+          failsSoftly('expected "$4" to be "$5"');
+          await wait.run();
+        },
+        { name: 'inner' },
+      ),
+    );
+    beside.push(outer({}, { as: 'outer' }));
+    await later();
+    failsSoftly('of the test itself');
+    wait.pass('');
+    ends.pass('done');
+    await Promise.all(beside);
+    assert.equal(await waitFor('Export'), 'done');
+    for (const name of ['Export', 'pay', 'step', 'block', 'tried'])
+      assert.deepEqual(told(name).slice(0, 2), ['passed', true], name);
+    for (const name of ['outer', 'inner'])
+      assert.deepEqual(told(name), ['soft-failed', false, undefined, 'expected "$4" to be "$5"', 1], name);
+  }));
+
+test('what fails softly in a run in the background is told of that run, and of what answers for it alone', () =>
+  withScope('test', 'its own', async () => {
+    const run = held();
+    const checks = async () => {
+      failsSoftly('the total is "$4"');
+      await run.run();
+    };
+    // Nothing answers for it: it fails where something waits on it, and the flow that began it is none of it.
+    const start = flow('Start', async () => {
+      inBackground('Totals', checks);
+      await later();
+    });
+    await start({}, { as: 'start' });
+    assert.deepEqual(told('start').slice(0, 2), ['passed', true]);
+    // A `verify` around it answers for it.
+    await verify(
+      'the totals',
+      async () => {
+        inBackground('Soft totals', checks);
+        await later();
+        run.pass('');
+        await waitFor('Soft totals');
+      },
+      { name: 'block' },
+    );
+    assert.deepEqual(told('Soft totals').slice(0, 2), ['soft-failed', false]);
+    assert.deepEqual(told('block').slice(0, 2), ['soft-failed', false]);
+    assert.equal((runOf('start')!.Totals as { $status: string }).$status, 'failed');
   }));
