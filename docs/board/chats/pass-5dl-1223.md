@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dl of docs/plan.md: the second pass of step 5bx (a kept thing taken for another), to completion
 started: 2026-12-23T13:56:58Z
-last seen: 2026-12-23T16:34:24Z
+last seen: 2026-12-23T16:47:23Z
 inbox mark: 2026-12-23T14:22:10Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-23T14:22:10Z
 - 2026-12-23T15:14:13Z 5dl: mends of the urgent find and of two more stand with the guards green; histories, time and the page itself next
 - 2026-12-23T16:12:05Z 5dl: five mends tried together, the neighbours' browser files run on them; the page is being written
 - 2026-12-23T16:34:24Z 5dl: the check runs, then the page goes in
+- 2026-12-23T16:47:23Z 5dl: the check is green (exit 0); the mends' cases run once more, then the page goes in
