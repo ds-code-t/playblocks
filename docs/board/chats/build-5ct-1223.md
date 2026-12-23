@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5ct of docs/plan.md, urgent: typing into a field whose mask shows its blanks, and a kept thing of the last row, to completion
 started: 2026-12-23T10:16:29Z
 last seen: 2026-12-23T10:36:48Z
-inbox mark: 2026-12-23T10:27:30Z
+inbox mark: 2026-12-23T10:47:40Z
 
 ## Log
 - 2026-12-23T10:16:29Z started: Take step 5ct of docs/plan.md, urgent: typing into a field whose mask shows its blanks, and a kept thing of the last row, to completion
