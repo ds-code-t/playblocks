@@ -1,10 +1,10 @@
 # Chat "pass-5bt-1222"
 
-status: ended
-purpose: Dan's answer to finding 4 of the pass of 5bi: on its page as a finding to build
-started: 2026-12-23T08:02:30Z
-last seen: 2026-12-23T08:22:30Z
-inbox mark: 2026-12-23T08:21:14Z
+status: active
+purpose: Dan's further answers to finding 4 of the pass of 5bi: on its page
+started: 2026-12-23T08:30:56Z
+last seen: 2026-12-23T08:30:56Z
+inbox mark: 2026-12-23T08:30:56Z
 
 ## Log
 - 2026-12-23T05:49:17Z started: Take step 5bt of docs/plan.md: the second pass of step 5bi, to completion
@@ -17,3 +17,4 @@ inbox mark: 2026-12-23T08:21:14Z
 - 2026-12-23T08:02:33Z claimed 5bt-finding-4
 - 2026-12-23T08:22:16Z released 5bt-finding-4: finding 4 is to build, as Dan answered; its table corrected; build-5cf-1223 and the lead are told
 - 2026-12-23T08:22:30Z ended: finding 4 of the pass of 5bi is to build, as Dan answered; step 5cf has it
+- 2026-12-23T08:30:56Z started: Dan's further answers to finding 4 of the pass of 5bi: on its page
