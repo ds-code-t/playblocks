@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5az of docs/plan.md: the rest of what pass 5an found (findings 4 to 6), to completion
 started: 2026-12-22T21:27:00Z
-last seen: 2026-12-23T00:34:41Z
+last seen: 2026-12-23T00:35:15Z
 inbox mark: 2026-12-23T00:14:41Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T00:14:41Z
 - 2026-12-22T22:11:43Z 5az: rebased on 5at (5feeef60); its browser files run now
 - 2026-12-22T23:47:56Z 5az: rebased on 5ao's part 3 (3dbf634c), ready
 - 2026-12-23T00:15:10Z 5az: rebased on 6b-2 (9cf464f4), ready; waits for its place after 5ap
+- 2026-12-23T00:35:15Z 5az: still here, ready; rebasing on what is on main now
