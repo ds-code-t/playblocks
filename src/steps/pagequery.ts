@@ -66,7 +66,7 @@ function engineSource(): string {
     let e = el;
     for (; e.parentNode && e.parentNode.nodeType === 1; e = e.parentNode);
     const t = book.take(el);
-    Object.assign(p, { el, tag: el.tagName, top: e, home: el.getRootNode(), kind: t.kind, group: t.group, groupEl: t.groupEl, want: { ...factsOf(el), at: t.at, keys: t.keys } });
+    Object.assign(p, { el, tag: el.tagName, top: e, home: el.getRootNode(), kind: t.kind, called: t.called, group: t.group, groupEl: t.groupEl, want: { ...factsOf(el), at: t.at, keys: t.keys, own: t.own } });
   }
   function pinSet(el, id, cfg) {
     // Chained on every match, the first in reading order is held.
@@ -95,6 +95,7 @@ function engineSource(): string {
       const home = p.home && (p.home === document || p.home.isConnected !== false) ? p.home : document;
       const group = p.groupEl && p.groupEl.isConnected ? p.groupEl : book.groupBy(home, p.group);
       const held = book.holders(home, p.want.keys, p.kind, group, inside);
+      const others = new Set([...held.values()].filter((m) => book.isOther(m, p.called)));
       const members = new Map();
       cands.forEach((c, i) => {
         const pl = book.placeOf(c);
@@ -102,6 +103,7 @@ function engineSource(): string {
         facts[i].member = members.get(pl.member);
         facts[i].at = pl.at;
         facts[i].holds = p.want.keys.filter((k) => held.get(k) === pl.member);
+        facts[i].other = others.has(pl.member);
       });
     }
     const r = sameOf(p.want, facts, p.order);

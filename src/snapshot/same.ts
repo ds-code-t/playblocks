@@ -12,6 +12,12 @@
 //      the member's spots that no other member shares (the whole member's text first), which must
 //      agree; a lower entry pointing elsewhere is a note, not a failure.
 //
+// Of what tells a member, only an attribute of its own says which it is whatever it is called. The rest
+// (its texts, the only one of its kind, an id on a button in it) is as true of the next one that takes its
+// place, so it counts only while the member is still called what it was: a box by its heading, a dialog by
+// its heading and its first words (its own id too says only which dialog of the app it is, not what it asks),
+// a row by its first words that no other row of the table has. What a button is called names no box.
+//
 // An element in no row, list item or card is its own member, its group the nearest container
 // around it (a section, a form, a dialog, a list, or anything with a trusted attribute). A group is
 // found again by its own keys (a trusted attribute, its heading). Position never counts, and
@@ -80,10 +86,14 @@ export interface SameFacts {
   at?: string;
   /** What is looked for: its member's keys, as `keyBook` takes them. */
   keys?: string[];
+  /** Those of them that say which it is whatever it is called. */
+  own?: string[];
   /** A candidate: which member it sits in (the same number for every candidate in one member). */
   member?: number;
   /** A candidate: those of the wanted keys whose one holder now is its member. */
   holds?: string[];
+  /** A candidate: what is looked for was called something else than its member is. */
+  other?: boolean;
 }
 
 /** Which candidate is the element, and by which link of the chain; or several; or none. */
@@ -140,6 +150,14 @@ export function sameOf(want: SameFacts, cands: SameFacts[], order: string[]): Sa
     if (!members.size) continue;
     if (members.size > 1) return { several: [...members].flatMap(inside) };
     const m = [...members][0];
+    // Another one has it now: the next of its kind, come in its place.
+    if (
+      cands.some(
+        (c) =>
+          c.member === m && c.other && !c.holds?.some((x) => keyEntry(x) === entry && want.own?.includes(x)),
+      )
+    )
+      continue;
     const hits = inside(m);
     if (hits.length !== 1) return { none: true };
     // A lower entry pointing to another member is noted.
@@ -167,6 +185,17 @@ export interface GroupKey {
   at: string;
 }
 
+/** What a member was called when it was picked: of a dialog's button, what its dialog was. */
+export interface Called {
+  /** `h=hash` for its heading, `way=hash` for the words at a spot of it. */
+  says: string[];
+  /** It has no name, so any of its words that is there still is enough. */
+  any?: true;
+  dialog?: true;
+  /** The only row of its table, with no key of its own: its first words may be the next one's too. */
+  alone?: true;
+}
+
 /** The keys of an element's member, taken when it is picked. */
 interface KeysTaken {
   /** Its place inside its member. */
@@ -179,6 +208,9 @@ interface KeysTaken {
    * spaces and punctuation stripped, hashed).
    */
   keys: string[];
+  /** Those of them that say which it is whatever it is called: the attributes of the member itself. */
+  own: string[];
+  called?: Called;
   /** Its group, where its box's keys say which it is. */
   group?: GroupKey;
   /** Its group, live (the page keeps it for as long as it is there). */
@@ -208,6 +240,16 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
   const clip = (t: string | null) => (t || '').replace(/\s+/g, ' ').trim();
   const up = (e: Element) => e.tagName.toUpperCase();
   const isMember = (e: Element) => !!e.matches && e.matches(cfg.member);
+  const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"]';
+  const BUTTON = 'button, [role="button"]';
+  const HEADING = 'h1, h2, h3, h4, h5, h6, legend, caption, [role="heading"]';
+  const BOX = `${DIALOG}, section, form, fieldset, aside, table, ul, ol, [role="region"], [role="group"], [role="form"], [role="tabpanel"], [role="list"], [role="grid"], [role="table"], [role="alert"], [role="status"]`;
+  // What holds others and is told from its like by what it is called: never a control, whose words are what it
+  // says now, nor a part a page has one of (its main area, its header), nor an app's window.
+  const isBox = (e: Element) =>
+    e.matches(DIALOG) ||
+    (!/^(A|BUTTON|LABEL|SELECT|SUMMARY|MAIN|NAV|HEADER|FOOTER|PB-.*)$/.test(up(e)) &&
+      (e.matches(BOX) || (!e.getAttribute('role') && !!e.querySelector(`${BUTTON}, ${HEADING}`))));
   // A spot's text, spaces and punctuation stripped, as a short hash.
   const hash = (t: string) => {
     const n = t.replace(/[\s\p{P}]+/gu, '');
@@ -244,6 +286,16 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
   };
   const rootOf = (e: Element): Document | DocumentFragment =>
     (e.getRootNode ? e.getRootNode() : e.ownerDocument) as Document | DocumentFragment;
+  /** The text an element is labelled by. */
+  const labelledBy = (e: Element): string => {
+    const root = rootOf(e) as Document;
+    return (e.getAttribute('aria-labelledby') || '')
+      .split(/\s+/)
+      .map((id) => (id && root.getElementById ? root.getElementById(id) : null))
+      .filter((x) => !!x)
+      .map((x) => clip(x!.textContent))
+      .join(' ');
+  };
   /**
    * What a spot reads as: what a person sees (its text, its label, the text it is labelled by, its
    * placeholder), and only where nothing shows (an icon button) a hidden name: alt, aria-label, title.
@@ -252,18 +304,12 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
     const t = clip(e.textContent);
     if (t) return t;
     const root = rootOf(e) as Document;
-    const by = (e.getAttribute('aria-labelledby') || '')
-      .split(/\s+/)
-      .map((id) => (id && root.getElementById ? root.getElementById(id) : null))
-      .filter((x) => !!x)
-      .map((x) => clip(x!.textContent))
-      .join(' ');
     const id = e.getAttribute('id');
     const label =
       (e.closest && e.closest('label')) ||
       (id ? root.querySelector(`label[for="${id.replace(/["\\]/g, '\\$&')}"]`) : null);
     return clip(
-      by ||
+      labelledBy(e) ||
         (label ? label.textContent : '') ||
         e.getAttribute('placeholder') ||
         e.getAttribute('alt') ||
@@ -385,20 +431,97 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
    * markup, its id made new at each redraw) is known by its words when nothing else names it.
    */
   const headingOf = (box: Element) => {
-    const root = rootOf(box) as Document;
-    const by = (box.getAttribute('aria-labelledby') || '')
-      .split(/\s+/)
-      .map((id) => (id && root.getElementById ? root.getElementById(id) : null))
-      .filter((x) => !!x)
-      .map((x) => clip(x!.textContent))
-      .join(' ');
-    const h = box.querySelector('h1, h2, h3, h4, h5, h6, legend, caption, [role="heading"]');
+    const h = box.querySelector(HEADING);
     return hash(
-      by ||
+      labelledBy(box) ||
         (h ? clip(h.textContent) : '') ||
         clip(box.getAttribute('aria-label')) ||
         (keyed(box) && !(box.matches && box.matches(cfg.container)) ? clip(box.textContent) : ''),
     );
+  };
+  /** Whether an element stands in a member or a box inside this one, whose own it is then. */
+  const nested = (e: Element, top: Element) => {
+    for (let x = e.parentElement; x && x !== top; x = x.parentElement)
+      if (isMember(x) || x.matches(BOX)) return true;
+    return false;
+  };
+  /**
+   * What a member or a box is headed by, never the heading of something in it. A count in brackets is how much it
+   * holds, not its name (`Cart (2)`); a member's label may be its place (`Card 3 of 20`).
+   */
+  const headOf = (m: Element): string => {
+    const of = (t: string | null) => hash(clip(t).replace(/[([]\s*[\d.,+]+\s*[)\]]/g, ''));
+    const h = [...m.querySelectorAll(HEADING)].find((e) => !nested(e, m) && of(e.textContent));
+    const head = h ? of(h.textContent) : '';
+    return isMember(m) ? head : of(labelledBy(m)) || head || of(m.getAttribute('aria-label'));
+  };
+  const ownWords = (e: Element) =>
+    clip([...e.childNodes].map((n) => (n.nodeType === 3 ? n.nodeValue : '')).join(' '));
+  /** The words of a member in reading order, each with its way and its kind: 0 words, 1 figures alone, 2 a button's. */
+  const wordsOf = (m: Element) =>
+    remember(m, 'words', rootOf(m), () => {
+      const out: { at: string; kind: number }[] = [];
+      let n = 0;
+      const go = (e: Element, way: string, button: boolean) => {
+        if (n++ >= cfg.spotMax || /^(SCRIPT|STYLE|TEMPLATE)$/.test(up(e))) return;
+        const t = ownWords(e);
+        const says = hash(t);
+        if (says) out.push({ at: `${way}=${says}`, kind: button ? 2 : /\p{L}/u.test(t) ? 0 : 1 });
+        for (const c of e.children)
+          if (!isMember(c)) go(c, `${way ? `${way}/` : ''}${stepOf(c)}`, button || c.matches(BUTTON));
+      };
+      go(m, '', false);
+      return out;
+    });
+  /** What a row, list item or card is called: its heading, else its first words, each where no other one has it. */
+  const memberCalled = (m: Element, mates: Element[]): Called | undefined => {
+    const words = wordsOf(m);
+    const first = (tells: (at: string) => boolean) =>
+      [0, 1, 2].flatMap((k) => words.filter((w) => w.kind === k)).find((w) => tells(w.at))?.at;
+    if (mates.length > cfg.groupMax) return undefined;
+    const head = headOf(m);
+    if (head && !mates.some((x) => x !== m && headOf(x) === head)) return { says: [`h=${head}`] };
+    const column = (at: string) => {
+      const way = at.slice(0, at.indexOf('='));
+      return remember(mates, `words ${way}`, null, () => {
+        const seen = new Map<string, number>();
+        for (const x of mates) {
+          const e = walk(x, way);
+          const t = e && hash(ownWords(e));
+          if (t) seen.set(t, (seen.get(t) ?? 0) + 1);
+        }
+        return { seen, apart: [...seen.values()].every((c) => c === 1) };
+      });
+    };
+    // The first words of a column that tells every one from every other, else the first no other one has.
+    const at =
+      first((w) => column(w).apart) ?? first((w) => column(w).seen.get(w.slice(w.indexOf('=') + 1)) === 1);
+    return at === undefined ? undefined : { says: [at] };
+  };
+  const boxCalled = (box: Element): Called | undefined => {
+    const head = headOf(box);
+    const heads = head ? [`h=${head}`] : [];
+    if (!box.matches(DIALOG) && head) return { says: heads };
+    const words = wordsOf(box)
+      .filter((w) => w.kind < 2)
+      .sort((a, b) => a.kind - b.kind)
+      .map((w) => w.at);
+    if (!box.matches(DIALOG)) return words.length ? { says: words, any: true } : undefined;
+    // What it asks stands under its heading, which many share ("Confirm").
+    const asks = words.find((w) => {
+      const e = walk(box, w.slice(0, w.indexOf('=')))!;
+      return !e.closest(HEADING);
+    });
+    const says = asks ? [...heads, asks] : heads;
+    return says.length ? { says } : undefined;
+  };
+  /** What says which it is besides its keys: the member's name, or that of the dialog an element stands in. */
+  const calledOf = (m: Element, isLone: boolean, mates: Element[] | null): Called | undefined => {
+    if (!isLone) return memberCalled(m, mates ?? [m]);
+    if (isBox(m)) return boxCalled(m);
+    const dialog = m.closest?.(DIALOG);
+    const called = dialog && boxCalled(dialog);
+    return called ? { ...called, dialog: true } : undefined;
   };
   /** The group's keys: those of its box (itself or the nearest container or keyed element above it). */
   const groupKeyOf = (g: Element): GroupKey | undefined => {
@@ -437,6 +560,7 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
       const page = ofKind(root, kind);
       const mates = group ? inGroup(group, kind) : null;
       const spots: string[] = [];
+      const ids = new Set<string>();
       const queue: [Element, string][] = [[member, '']];
       for (let n = 0; queue.length && n < cfg.spotMax; n++) {
         const [e, way] = queue.shift()!;
@@ -449,6 +573,7 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
           const v = e.getAttribute(a);
           // PlayBlocks' own marks (`pb-c-n6` on a desktop pane) are not the app's.
           if (v && !v.startsWith('pb-')) spots.push(`i:${a}=${v}`);
+          if (v && e === member) ids.add(`i:${a}=${v}`);
         }
         for (const c of e.children) queue.push([c, `${way ? `${way}/` : ''}${stepOf(c)}`]);
       }
@@ -470,7 +595,32 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
       }
       // One group's keys are the same for each of its members.
       const gk = group ? remember(group, 'keys', rootOf(group), () => groupKeyOf(group)) : undefined;
-      return { at, kind, keys, ...(gk ? { group: gk } : {}), ...(group ? { groupEl: group } : {}) };
+      const called = remember(member, 'called', root, () => calledOf(member, isLone, mates));
+      // What an app calls a dialog in its code is one name for many of them.
+      const named = !called?.dialog && !member.matches(DIALOG);
+      const own = named ? keys.filter((k) => ids.has(k.slice(2))) : [];
+      const alone = called && !isLone && mates?.length === 1 && !own.length;
+      return {
+        at,
+        kind,
+        keys,
+        own,
+        ...(called ? { called: alone ? { ...called, alone } : called } : {}),
+        ...(gk ? { group: gk } : {}),
+        ...(group ? { groupEl: group } : {}),
+      };
+    },
+    /** Whether a member is called something else than the one looked for was. */
+    isOther(member: Element, called: Called | undefined): boolean {
+      if (!called) return false;
+      const m = called.dialog ? member.closest(DIALOG) : member;
+      const reads = (at: string) => {
+        if (at.startsWith('h=')) return headOf(m!) === at.slice(2);
+        const eq = at.indexOf('=');
+        const e = walk(m!, at.slice(0, eq));
+        return !!e && hash(ownWords(e)) === at.slice(eq + 1);
+      };
+      return !m || !(called.any ? called.says.some(reads) : called.says.every(reads));
     },
     /** Its group now: by its box's keys, in order, and the way down. */
     groupBy(root: Document | DocumentFragment, g: GroupKey | undefined): Element | null {

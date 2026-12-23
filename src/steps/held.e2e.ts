@@ -180,6 +180,95 @@ const ANEW: [html: string, Case][] = [
   ],
 ];
 
+/** Boxes one after the other, each drawn once a button of the one before was pressed: what is pressed is noted with whose it is. */
+const queue = (
+  boxes: [whose: string, html: string][],
+) => `<div id="t"></div><script>const log = [];
+const boxes = ${JSON.stringify(boxes)};
+const draw = () => { t.innerHTML = '<h1>Work</h1>' + (boxes[0]?.[1] ?? ''); };
+t.onclick = (e) => {
+  if (!e.target.matches('button')) return;
+  log.push(e.target.textContent + ' ' + boxes.shift()[0]);
+  t.innerHTML = '';
+  setTimeout(draw, 30);
+};
+draw();</script>`;
+const both = (box: (what: string) => string, one = 'Drop', two = 'Pay') =>
+  queue([one, two].map((what) => [what, box(what)]));
+const OK = '<button data-testid="ok">OK</button><button title="Close">x</button>';
+const titled = (what: string) => `<div role="dialog"><h2>${what}</h2><p>No way back.</p>${OK}</div>`;
+const byLabel = (what: string) => `<dialog open aria-label="${what}"><p>No way back.</p>${OK}</dialog>`;
+/** The one dialog of an app, under one id, whatever it asks. */
+const shared = (what: string) =>
+  `<div role="dialog" id="ask" data-testid="ask"><h2>Confirm</h2><p>${what}</p>${OK}</div>`;
+const rowOf = (cells: string[]) =>
+  `<table><tr>${cells.map((c) => `<td>${c}</td>`).join('')}<td><button>OK</button></td></tr></table>`;
+const twice = (place: string) => [`in the ${place}, click the "OK" Button, then click the "OK" Button`];
+const once = (what: string) => new RegExp(`^(?!.*OK ${what}).*removed`, 's');
+
+/** The next of its kind, in the place of the one that has gone, is not it: what they share tells neither. */
+const NEXT: [html: string, Case][] = [
+  [both(titled), [twice('"Drop" Dialog'), once('Pay')]],
+  [both(byLabel), [twice('"Drop" Dialog'), once('Pay')]],
+  [both(shared), [twice('Dialog containing "Drop"'), once('Pay')]],
+  [both(titled), [['click the "OK" Button in the "Drop" Dialog, then click it'], once('Pay')]],
+  [both(titled), [twice('Dialog'), 'OK Drop, OK Pay']],
+  [both(titled, 'Drop', 'Drop'), [twice('"Drop" Dialog'), 'OK Drop, OK Drop']],
+  [
+    both((what) => `<section><h2>${what} to</h2><button>OK</button></section>`),
+    [twice('"Drop to" Section'), once('Pay')],
+  ],
+  [
+    both((n) => `<section><h2>Cart (${n})</h2><button>OK</button></section>`, '1', '2'),
+    [twice('Section containing "Cart"'), 'OK 1, OK 2'],
+  ],
+  [both((what) => rowOf([what, 'New'])), [twice('Row containing "Drop"'), once('Pay')]],
+  [both((what) => rowOf(['New', what])), [twice('Row containing "Drop"'), once('Pay')]],
+  [
+    both((what) => rowOf([what, 'New'])),
+    [['click the "OK" Button in the Row containing "Drop", then click it'], once('Pay')],
+  ],
+  [
+    both((state) => rowOf(['Order 1', state]), 'Open', 'Closed'),
+    [twice('Row containing "Order 1"'), 'OK Open, OK Closed'],
+  ],
+];
+
+/** Rows a press takes one of, and what is on it another has then: its number, how many, how it stands. */
+const taken = (
+  rows: string[][],
+  next: string[],
+  numbered = false,
+) => `<div id="t"></div><script>const log = [];
+const rows = ${JSON.stringify(rows)};
+const draw = () => { t.innerHTML = '<table>' + rows.map((r, i) => '<tr>' + [...${numbered ? '[i + 1]' : '[]'}, ...r].map((c) => '<td>' + c + '</td>').join('') + '<td><button onclick="take(' + i + ')">Take</button></td></tr>').join('') + '</table>'; };
+function take(i) { log.push(rows[i][0]); rows.splice(i, 1); rows.push(${JSON.stringify(next)}); draw(); }
+draw();</script>`;
+const TAKE = ['in the Row containing "Ada", click the "Take" Button, then click the "Take" Button'];
+const TAKEN_ON: [html: string, Case][] = [
+  [
+    taken(
+      [
+        ['Ada', '3'],
+        ['Bo', '4'],
+      ],
+      ['Cy', '3'],
+    ),
+    [TAKE, /removed/],
+  ],
+  [
+    taken(
+      [
+        ['Ada', 'New'],
+        ['Bo', 'Done'],
+      ],
+      ['Cy', 'New'],
+    ),
+    [TAKE, /removed/],
+  ],
+  [taken([['Ada'], ['Bo']], ['Cy'], true), [TAKE, /removed/]],
+];
+
 /** A list whose last item comes to the top at each press. */
 const TURNED = `<ul id="t"></ul><script>const log = [];
 let names = ['Ada', 'Bo', 'Cy', 'Di', 'Ed'];
@@ -242,7 +331,7 @@ for (const how of ['page', 'session'] as const)
     const one = 'in the Row containing "Open", click the "Close" Button, then click the "Note" Button';
     await runs(orders(WORD, [2]), [[one], 'Close 2, Note 2']);
     for (const c of GONE) await runs(orders(TAKEN), c);
-    for (const [html, c] of ANEW) await runs(html, c);
+    for (const [html, c] of [...ANEW, ...NEXT, ...TAKEN_ON]) await runs(html, c);
     for (const c of TURNING) await runs(TURNED, c);
     for (const c of RESTLESSLY) await runs(RESTLESS, c);
   });

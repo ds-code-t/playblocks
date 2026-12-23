@@ -6,6 +6,7 @@ import { keptShort, PbError, toldShort } from '../registry/index.ts';
 import { ATTR, type Box, type SNode } from './model.ts';
 import {
   type BookConfig,
+  type Called,
   CONTAINER_SEL,
   type GroupKey,
   ID_ATTRS,
@@ -52,6 +53,9 @@ interface Fingerprint {
   kind: string;
   /** Its member's keys: ids and texts no other member shares (`same.ts`). */
   keys: string[];
+  /** Those that say which it is whatever it is called now, and what it was called. */
+  own: string[];
+  called?: Called;
   /** Its group, where its box's keys say which it is. */
   group?: GroupKey;
   /** The trusted list it was picked under, in its order. */
@@ -185,7 +189,7 @@ export const ofThisDocument = (snap: Snapshot, id: Identity): boolean => {
 export function reanchor(snap: Snapshot, id: Identity, ref: string, live?: string): Identity {
   const n = snap.node(ref);
   const f = id.fingerprint;
-  const { group: _group, ...rest } = f;
+  const { group: _group, called: _called, ...rest } = f;
   const { groupEl: _live, ...taken } = bookOf(snap, f.order).take(n.el);
   return { ...id, ref, fingerprint: { ...rest, ...taken, ...liveIn(snap, live) } };
 }
@@ -334,6 +338,7 @@ function wantOf(id: Identity): SameFacts {
     tag: f.tag,
     at: f.at,
     keys: f.keys,
+    own: f.own,
     ...(f.visible ? {} : { hidden: true }),
   };
 }
@@ -378,6 +383,7 @@ export function replay(
     // Which member holds each key now; each candidate says its member and its place in it.
     const book = bookOf(snap, f.order, opts);
     const held = book.holders(snap.doc, f.keys, f.kind, book.groupBy(snap.doc, f.group));
+    const others = new Set([...held.values()].filter((m) => book.isOther(m, f.called)));
     const members = new Map<Element, number>();
     nodes.forEach((n, i) => {
       const { member, at } = book.placeOf(n.el);
@@ -387,6 +393,7 @@ export function replay(
         member: members.get(member),
         at,
         holds: f.keys.filter((k) => held.get(k) === member),
+        ...(others.has(member) ? { other: true } : {}),
       };
     });
   }

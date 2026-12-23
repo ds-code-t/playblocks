@@ -67,6 +67,44 @@ test('a key shared now drops out; keys left that disagree fail the step', () => 
   assert.throws(() => replay(gone, id), /not on the page now/);
 });
 
+test('what another one may have too tells nothing once the thing is called something else', () => {
+  const found = (before: string, after: string, tag: string) => {
+    const [was, now] = [page(before), page(after)];
+    const box = was.nodes.find((n) => n.tag === tag)!;
+    try {
+      return now.node(replay(now, identityOf(was, box.ref)).ref).tag === tag;
+    } catch {
+      return false;
+    }
+  };
+  const [ada, bo, cy] = [row('Ada', 'New'), row('Bo', 'Done'), row('Cy', 'New')];
+  // The only row of its table, and one whose state no other row had, gone: the next one has its state.
+  assert.equal(found(table([ada]), table([cy]), 'tr'), false);
+  assert.equal(found(table([ada, bo]), table([bo, cy]), 'tr'), false);
+  assert.equal(found(table([ada]), table([row('Ada', 'Done')]), 'tr'), true);
+  // The first words that tell every row from every other are its name, where a state comes first.
+  const states = (first: string) =>
+    table([row(first, 'Order 1'), row('Shut', 'Order 2'), row('Shut', 'Order 3')]);
+  assert.equal(found(states('Open'), states('Shut'), 'tr'), true);
+  // A dialog by what it asks, whatever the app's own name for it; any other box by its heading.
+  const ask = (what: string, head = 'Confirm', attrs = ' id="ask"') =>
+    `<div><div role="dialog"${attrs}><h2>${head}</h2><p>${what}</p><button id="ok">OK</button></div></div>`;
+  const dialog = (before: string, after: string) => found(`<p>x</p>${before}`, `<p>x</p>${after}`, 'div');
+  const only = (html: string) => html.replace(/^<div>|<\/div>$/g, '');
+  assert.equal(dialog(only(ask('Drop it?')), only(ask('Pay it?'))), false);
+  assert.equal(dialog(only(ask('Drop it?', 'Drop')), only(ask('Drop it?', 'Pay'))), false);
+  assert.equal(dialog(only(ask('Drop it?')), only(ask('Drop it?', 'Confirm', ''))), true);
+  const cart = (head: string, attrs = '') =>
+    `<section${attrs}><h2>${head}</h2><p>Tea</p><button>Add</button></section>`;
+  assert.equal(found(cart('Cart (1)'), cart('Cart (2)'), 'section'), true, 'a count is no name');
+  assert.equal(found(cart('Ship to'), cart('Bill to'), 'section'), false);
+  assert.equal(found(cart('Ship to', ' id="to"'), cart('Bill to', ' id="to"'), 'section'), true);
+  // One with no name is there while any of its words is.
+  const form = (error: string) => `<form>${error}<label>Email</label><button>Send</button></form>`;
+  assert.equal(found(form(''), form('<p>Email is missing</p>'), 'form'), true);
+  assert.equal(found(form(''), '<form><label>Card</label><button>Send</button></form>', 'form'), false);
+});
+
 test("a row's id follows the element inside the row, before any text", () => {
   const before = page(table([row('Alice', 'Open', ' data-id="7"'), row('Bob', 'Open', ' data-id="8"')]));
   const id = identityOf(before, deleteIn(before, 'Bob').ref);

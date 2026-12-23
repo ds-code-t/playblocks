@@ -89,13 +89,15 @@ export class HeldNode implements Held {
   #said = { text: '', role: '' };
   /** A place's words, for as long as they may stand for it. */
   #by: PlaceWords | undefined;
+  /** The same words, for as long as they are true of it. */
+  #led: PlaceWords | undefined;
   /** A place something was found in, and one that is that very element since. */
   #used = false;
   #stays = false;
 
   constructor(h: ReadBy, snap: Snapshot, node: SNode, by?: PlaceWords) {
     this.#app = appOf(h);
-    this.#by = by;
+    this.#by = this.#led = by;
     frameOn(h, snap);
     this.#stands({ snap, node });
   }
@@ -169,12 +171,19 @@ export class HeldNode implements Held {
   /** What tells it in a frame: its identity, or a place's words, where they may stand for it. */
   #tell(snap: Snapshot): SNode | undefined {
     try {
-      const { ref } = noted(replay(snap, this.#who(), { ...limits(), liveOf: live.get(snap) }));
-      return snap.node(ref);
+      const who = this.#who();
+      const { ref, by } = noted(replay(snap, who, { ...limits(), liveOf: live.get(snap) }));
+      const node = snap.node(ref);
+      // The only row of a table drawn anew has no other to be told from: it is still the one it was led by.
+      if (!who.fingerprint.called?.alone || !this.#led || this.#led.find(snap) === node) return node;
+      if (by === 'live') {
+        this.#led = undefined;
+        return node;
+      }
     } catch {
       // Gone from this frame, or not told from others.
-      return this.#by?.find(snap);
     }
+    return this.#by?.find(snap);
   }
 
   in(frame: object): readonly SNode[] {
