@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dj of docs/plan.md, to completion
 started: 2026-12-23T14:47:17Z
-last seen: 2026-12-23T15:12:39Z
+last seen: 2026-12-23T15:26:27Z
 inbox mark: 2026-12-23T15:11:14Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T15:11:14Z
 - 2026-12-23T14:47:20Z claimed step-5dj
 - 2026-12-23T14:50:51Z changed what step-5dj touches
 - 2026-12-23T15:12:10Z 5dj: grounds (see-through, oklch and the like, gradients, a dark canvas, frames), a password's prompt and a dialog's answer are built with their guards; running the e2e files they touch
+- 2026-12-23T15:26:27Z 5dj: 21 browser files green on b5d5ad8f with it (outside.e2e.ts 15 and 16 are 5dh's, red on main); the rest run
