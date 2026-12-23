@@ -69,6 +69,7 @@ import { identityFallback } from './profiles.ts';
 import { needDefinitions } from './profiles.ts';
 import { isMany, needsOne, noneWillDo, notSeveral } from './tally.ts';
 import { eachOfThem } from './them.ts';
+import { heldTurns, inTurn } from './turns.ts';
 
 /** What a sentence needs from where it runs: a driver, fresh snapshots, and a way to give input. */
 export interface DriverHost {
@@ -956,12 +957,18 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
           })
         );
       }
-      const live = h.driver.liveOf?.();
-      const ids = nodes.map((n) => identityIn(first, n, live, ledOf(n)?.()));
       const places = new Map(all.map((n, i) => [n, i]));
+      const held = nodes.map((n) => holdOn(n, q, places.get(n)!));
+      const turns = heldTurns(h, held, timeout);
+      const goes = {
+        what: 'every: element',
+        level: 'info',
+        found: nodes,
+        now: () => matchAll(h.last!, q),
+      } as const;
       const given = inputsTo(h);
       const done = together(itIn(h, o.state));
-      for (const [i, id] of ids.entries()) {
+      for (const [i, x] of held.entries()) {
         const place = places.get(nodes[i]!)!;
         // A set a phrase only reads is told from one frame: nothing was done, and nothing looked at, since it.
         if (!h.keepsFrames && a.word !== 'in' && h.last === first && inputsTo(h) === given) {
@@ -969,33 +976,12 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
           done.turn();
           continue;
         }
-        const now = i ? await look() : first;
-        let ref: string;
-        try {
-          ref = noted(replay(now, id, { ...limits(), liveOf: h.driver.liveOf?.() })).ref;
-          if (i && id.fallback) identityFallback(`every: element ${i + 1} of ${ids.length}`);
-        } catch (e) {
-          // Gone before its turn: skipped. Others like it still there, none surely it (a list drawn
-          // again with nothing to tell its items apart): stop rather than guess.
-          const like = (await matchAll(now, q, 'full')).filter((m) => m.name === id.fingerprint.name);
-          if (/could be any of/.test((e as Error).message) || like.length)
-            throw new PbError(
-              'E_AMBIGUOUS',
-              `every: the page changed and the element ${i + 1} of ${ids.length} cannot be told apart: ${(e as Error).message}`,
-              {
-                possibleCause:
-                  'this may be because the page drew its elements again with nothing that tells them apart (no id, no row key, no text of their own); a step that names each one (by its text, its row or its place) finds it',
-              },
-            );
-          recordEvent({
-            type: 'log',
-            level: 'info',
-            msg: `every: element ${i + 1} of ${ids.length} is gone; skipped`,
-          });
-          continue;
-        }
-        ledTo(now.node(ref), () => id);
-        await seen(now.node(ref), place);
+        const byLooks = i > 0 && !!x.known.fallback;
+        const now = await inTurn(turns, i, { ...goes, looked: !i });
+        if (!now) continue;
+        if (byLooks) identityFallback(`every: element ${i + 1} of ${held.length}`);
+        foundBy.set(now.node, { held: x, snap: now.snap, q, i: place });
+        await turns.during(() => seen(now.node, place));
         done.turn();
       }
       // `it` after a phrase on several is all of them.

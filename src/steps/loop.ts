@@ -124,12 +124,13 @@ export const switchedOn = (item: unknown): boolean =>
   !(item && typeof item === 'object' && (item as { $skip?: unknown }).$skip);
 
 /**
- * A loop with nothing to go through (`what`, as the line says it: `written`): it fails, or runs nothing where
- * the setting lets it (`emptyEvery`).
+ * A loop with nothing to go through (`what`, as the line says it: `written`), also where each of those `found`
+ * was gone by its turn: it fails, or runs nothing where the setting lets it (`emptyEvery`).
  */
-export function noneForEvery(what: string, written = `for every ${what}`): void {
+export function noneForEvery(what: string, written = `for every ${what}`, found = 0): void {
   if (noneWillDo(written)) return;
-  throw new PbError('E_NOT_FOUND', `${written}: there is nothing to repeat for`, {
+  const none = found ? `each of the ${found} found was gone by its turn` : 'there is nothing to repeat for';
+  throw new PbError('E_NOT_FOUND', `${written}: ${none}`, {
     possibleCause: `this may be because a loop needs at least one; "for any ${isReference(what) ? 'of ' : ''}${what}" is the form that allows none`,
   });
 }

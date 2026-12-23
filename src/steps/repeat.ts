@@ -11,7 +11,7 @@ import { currentTestInfo, data, step } from '../data/index.ts';
 import { durationMs } from '../lexicon/index.ts';
 import { later, PbError, valueShort } from '../registry/index.ts';
 import { hasReference, isReference, resolveAsync, truthy } from '../template/index.ts';
-import { startPass, switchedOn } from './loop.ts';
+import { noneForEvery, startPass, switchedOn } from './loop.ts';
 import { inPlace, itemsOf, pb } from './run.ts';
 import { readQuery } from './bind.ts';
 import { currentSettings, rowsInForce, type SettingsPatch, startProfile } from '../settings/index.ts';
@@ -189,6 +189,7 @@ export async function repeat(
     markLoop(currentScope());
     if (o.profile) await startProfile(currentScope(), o.profile);
     let pass = 0;
+    let gone = 0;
     const started = Date.now();
     for (;;) {
       if (!bottom && !(await go())) break;
@@ -230,10 +231,12 @@ export async function repeat(
         if (o.context && list?.at) {
           const here = await list.at(pass - 1);
           if (here) await inPlace(here, () => fn({ pass, item }));
+          else gone++;
         } else await fn({ pass, item: item ?? rows?.[pass - 1] });
       });
       if (bottom && !(await go())) break;
     }
+    if (o.forEvery !== undefined && gone && gone === pass) noneForEvery(`${o.forEvery}`, title, gone);
     return pass;
   });
 }

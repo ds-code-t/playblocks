@@ -847,13 +847,18 @@ function withGiven<T>(tree: T, gave: Gave | undefined): T {
   return swap(tree, false, false) as T;
 }
 
-/** Asked again while a thing it reads is not there yet, or not all of it, and there is time. */
-async function whileComing<T>(live: boolean, end: number, look: () => Promise<T>): Promise<T> {
+/**
+ * Asked again while a thing it reads is not there yet, or not all of it, and there is time; where the phrase
+ * `acts`, also while the `it` it looks in is away, as `click it` waits for one.
+ */
+async function whileComing<T>(live: boolean, end: number, look: () => Promise<T>, acts = false): Promise<T> {
   for (;;)
     try {
       return await look();
     } catch (e) {
-      if (!live || (e as PbError).code !== 'E_NOT_FOUND' || Date.now() >= end) throw e;
+      const { code } = e as PbError;
+      const comes = code === 'E_NOT_FOUND' || (acts && code === 'E_STALE_REF');
+      if (!live || !comes || Date.now() >= end) throw e;
       await pause();
     }
 }
@@ -903,7 +908,7 @@ async function waitedTargets(
 ): ReturnType<Evaluator<PageNode | DataNode>['targets']> {
   const live = q.kind !== 'thing' || !isDataType(q.type);
   for (;;) {
-    const t = await whileComing(live, end, () => ev.targets(q, undefined, false, acts));
+    const t = await whileComing(live, end, () => ev.targets(q, undefined, false, acts), acts);
     if (t.items.length || t.noAction || Date.now() >= end) return t;
     await pause();
   }
@@ -1149,4 +1154,10 @@ export async function lexMembers(
   return {
     nodes: found.flatMap((x) => ('node' in x && !(x.node instanceof DataNode) ? [x.node as PageNode] : [])),
   };
+}
+
+/** The elements a set's words name now, with no wait: none of those a name keeps, which no words name. */
+export async function membersNow(q: Operand, ev: Evaluator<PageNode | DataNode>): Promise<SNode[]> {
+  const all = q.kind === 'thing' && (await lexMembers({ ...q, count: undefined }, ev));
+  return all && 'nodes' in all ? all.nodes.map((x) => x.node) : [];
 }

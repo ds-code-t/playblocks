@@ -48,6 +48,7 @@ import {
   askingOn,
   lexFound,
   lexMembers,
+  membersNow,
   lexPhrase,
   type LexPlace,
   type PageNode,
@@ -71,6 +72,7 @@ import { onEachHeld } from './inownwords.ts';
 import { pathOf } from './input.ts';
 import { browserNeeds } from './levels.ts';
 import { isMany } from './tally.ts';
+import { heldTurns, inTurn } from './turns.ts';
 import { firstShown, type ListPlace, overList, waitForThings, waitShown } from './lists.ts';
 import {
   doesNotHold,
@@ -777,7 +779,9 @@ function onDriver(
         const got = await members(many, true);
         const nodes = got && 'nodes' in got ? got.nodes : [];
         if (!nodes.length) throw nothingToGoThrough(many);
-        return eachMember(nodes, (n) => rest({ ...c, scope: itself(n), prev: undefined }));
+        const inIt = (n: PageNode) => rest({ ...c, scope: itself(n), prev: undefined });
+        if (!(await eachMember(many, nodes, inIt))) throw nothingToGoThrough(many);
+        return;
       }
       const each1 = { word: 'in', target: many } as StepAction;
       const placed = await atKept(many, holdNamed);
@@ -801,7 +805,8 @@ function onDriver(
           possibleCause:
             'this may be because it names neither elements nor the members of a list a step saved (for every Data Row in {{orders}})',
         });
-      const nodes = 'nodes' in got ? firstOf(got.nodes, e.first, e.what) : [];
+      const nodes = 'nodes' in got ? got.nodes : [];
+      const first = firstOf(nodes, 'nodes' in got ? e.first : undefined, e.what).length;
       const values = 'values' in got ? firstOf(got.values.filter(switchedOn), e.first, e.what) : [];
       if (e.need === 'every' && !nodes.length && !values.length) noneForEvery(e.what, e.written);
       for (const [i, item] of values.entries()) {
@@ -809,14 +814,17 @@ function onDriver(
         if (e.as) namesHere().set(e.as, item);
         await body({ ...c, gave: { value: item } });
       }
-      await eachMember(nodes, async (n, k) => {
+      if (!nodes.length) return;
+      const pass = async (n: PageNode, k: number) => {
         startPass(copyOf(n.snap, n.node), k + 1, false);
         const named = 'named' in got ? got.named?.[k] : undefined;
         const member = named ? { of: named, k: 0 } : { of: a.lex!.query!, k };
         if (e.as) nameKept(e.as, keptNode(h, n, e.what, keepPlace(c, member)));
         const ref = itself(n);
         await body({ ...c, ...(e.context || e.as ? { scope: ref } : {}), prev: ref, gave: undefined });
-      });
+      };
+      const passes = await eachMember(a.lex!.query!, nodes, pass, first);
+      if (e.need === 'every' && !passes) noneForEvery(e.what, e.written, first);
     },
     pass: (k) => data.scope.set('$loop', k),
     inPass: (c) => ({ ...c }),
@@ -928,17 +936,34 @@ function onDriver(
     });
   }
 
-  /** Each member in turn, held from the start by its identity; one that is gone by its turn is skipped. */
+  /** Each member of a set in turn, or the `first` so many, held from the start by its identity (`inTurn`); how many were there. */
   async function eachMember(
+    q: Operand,
     nodes: PageNode[],
     visit: (n: PageNode, k: number) => Promise<unknown>,
-  ): Promise<void> {
+    first = nodes.length,
+  ): Promise<number> {
     const held = nodes.map((n) => new HeldNode(h, n.snap, n.node));
-    for (const [i, x] of held.entries()) {
-      const now = await x.now(h);
-      if (now) await visit(now, i);
-      else recordEvent({ type: 'log', level: 'warn', msg: `repeat: item ${i + 1} is gone; skipped` });
+    const turns = heldTurns(h, held, timeout);
+    // They are asked for where the loop stands, not in the pass that is over.
+    const here = st;
+    const goes = {
+      what: 'repeat: item',
+      level: 'warn',
+      found: nodes.map((n) => n.node),
+      now() {
+        st = here;
+        return membersNow(q, ev);
+      },
+    } as const;
+    let done = 0;
+    for (let i = 0; i < first; i++) {
+      const at = await inTurn(turns, i, goes);
+      if (!at) continue;
+      await turns.during(() => visit({ snap: at.snap, node: at.node }, i));
+      done++;
     }
+    return done;
   }
 
   /**

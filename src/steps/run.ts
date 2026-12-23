@@ -327,6 +327,7 @@ import {
   askingOn,
   lexFound,
   lexMembers,
+  membersNow,
   listMembers,
   lexPhrase,
   type LexPlace,
@@ -391,6 +392,7 @@ import { nameElement } from './naming.ts';
 import { operates, refuseOutOfView, staysStill, withoutScroll } from './still.ts';
 import { isMany, needsOne } from './tally.ts';
 import { eachOfThem, itRemoved, type Stands } from './them.ts';
+import { heldTurns, inTurn, Turns } from './turns.ts';
 
 import {
   type StepMode,
@@ -683,6 +685,8 @@ type Place = OnPage | InApp;
 interface OfFlow {
   /** The flow whose steps it was made for, none for a test's own: one that begins in it looks there, and has no `it` there. */
   flow?: Scope;
+  /** The loop a pass of which is in it. */
+  loop?: { during<R>(fn: () => R): R };
 }
 
 interface OnPage extends OfFlow {
@@ -748,13 +752,14 @@ function noActionLabel(a: StepAction, why: 'no' | 'not' | 'empty'): void {
 /** Run fn with the phrases in it looking in a place (the current item of a repeat with context). */
 export function inPlace<T>(place: Place, fn: () => T | Promise<T>): Promise<T> {
   place.flow = flowAround();
-  return insideOf.run(place, async () => fn());
+  const run = () => insideOf.run(place, async () => fn());
+  return place.loop ? place.loop.during(run) : run();
 }
 
 /** An element of the page as a place: found in the frame now, or none where it is gone. */
-async function placeOnPage(page: Page, loc: Locator): Promise<OnPage | undefined> {
+async function placeOnPage(page: Page, loc: Locator): Promise<(OnPage & { node: SNode }) | undefined> {
   const now = await nodeNow(loc);
-  return now && { page, loc, state: { scope: heldQuery(heldAt(now)) } };
+  return now && { page, loc, node: now.node, state: { scope: heldQuery(heldAt(now)) } };
 }
 
 interface EachOptions {
@@ -793,7 +798,7 @@ async function itemsNow(what: string | LexOperand | Description, ctxIn?: RunCtx)
     if (!('kind' in what)) {
       const ctx = ctxIn ?? (await newCtx({}, info()));
       const all: Description = { ...what, every: true, plural: false, ordinal: undefined };
-      return elementItems((await nodesNow(all, ctx)).nodes, ctx);
+      return describedItems(all, ctx);
     }
     const set = await lexItems(what, ctxIn);
     if (set) return set;
@@ -822,7 +827,7 @@ async function itemsNow(what: string | LexOperand | Description, ctxIn?: RunCtx)
   const ctx = ctxIn ?? (await newCtx({}, info()));
   if (of) {
     const all: Target = 'it' in of ? of : { ...of, every: true, ordinal: undefined };
-    return elementItems((await nodesNow(all, ctx)).nodes, ctx);
+    return describedItems(all, ctx);
   }
   // `it` in it is what the phrase before gave, as in any phrase: the thing it was on, and no note of the step.
   ctx.gave ??= gaveAtStart(ctx);
@@ -837,7 +842,7 @@ async function itemsNow(what: string | LexOperand | Description, ctxIn?: RunCtx)
     : items();
 }
 
-/** What a repeat goes through; `at` gives an element's place at its turn, undefined when it is gone. */
+/** What a repeat goes through; `at` gives an element's place at its turn, undefined when it is gone, which the log says. */
 interface Items {
   items: unknown[];
   /** Values of what may still come (a list that loads). */
@@ -853,43 +858,67 @@ async function lexItems(q: LexOperand, ctxIn?: RunCtx): Promise<Items | undefine
   const ctx = ctxIn ?? (await newCtx({}, info()));
   const found = await lexMembers(q, lexEvaluator(ctx), Date.now() + waitOf(ctx));
   // Data elements go through as their values: `for every Data Row in {{orders}}:`.
-  return found && loopItems(found, ctx);
+  return found && loopItems(found, ctx, () => membersNow(q, lexEvaluator(ctx)));
 }
 
 /** What a loop goes through, as its items: values as they are, and elements each held as itself. */
 async function loopItems(
   found: NonNullable<Awaited<ReturnType<typeof lexMembers>>>,
   ctx: RunCtx,
+  now?: () => Promise<SNode[]>,
 ): Promise<Items> {
   if ('values' in found) return { items: found.values, ...('live' in found ? { live: found.live } : {}) };
-  return { ...(await elementItems(found.nodes, ctx)), ...(found.named ? { named: found.named } : {}) };
+  return { ...(await elementItems(found.nodes, ctx, now)), ...(found.named ? { named: found.named } : {}) };
 }
 
 /**
  * Elements as a repeat's items: what each shows, as a plain copy, and the element itself held by its
  * identity (nothing is written into the app). A pass finds the same element, or, redrawn, the one
- * its ids and its row's text keys point to; gone, it is skipped.
+ * its ids and its row's text keys point to; one that stays away is skipped, or stops the line (`inTurn`).
+ * `now` asks for them anew.
  */
-async function elementItems(nodes: PageNode[], ctx: RunCtx): Promise<Items> {
+async function elementItems(nodes: PageNode[], ctx: RunCtx, now?: () => Promise<SNode[]>): Promise<Items> {
   const items = nodes.map((n) => copyOf(n.snap, n.node));
+  const goes = {
+    what: 'repeat: item',
+    level: 'warn' as const,
+    found: nodes.map((n) => n.node),
+    now,
+  };
+  const timeout = waitOf(ctx);
   const app = appInFocus(ctx);
   if (app) {
     const held = nodes.map((n) => new HeldNode(app.host, n.snap, n.node));
+    const loop = heldTurns(app.host, held, timeout);
     return {
       items,
       async at(k) {
-        const node = await held[k].now(app.host);
+        const x = await inTurn(loop, k, goes);
         const itself = heldQuery(held[k]);
-        return node && { app, node, state: { scope: itself, prev: itself } };
+        return x && { app, node: x, loop, state: { scope: itself, prev: itself } };
       },
     };
   }
+  const { page } = ctx;
   const locs = await Promise.all(nodes.map((n) => holdFound(ctx, n)));
+  const loop = new Turns(locs, {
+    timeout,
+    stands: async (loc) => (await placeOnPage(page, loc)) ?? ((await hides(loc)) ? 'hidden' : 'gone'),
+  });
   return {
     items,
-    at: (k) => placeOnPage(ctx.page, locs[k]),
+    async at(k) {
+      const place = await inTurn(loop, k, goes);
+      return place && { ...place, loop };
+    },
   };
 }
+
+/** What a described thing names now, as a repeat's items. */
+const describedItems = async (t: Target, ctx: RunCtx): Promise<Items> =>
+  elementItems((await nodesNow(t, ctx)).nodes, ctx, async () =>
+    (await nodesNow(t, ctx)).nodes.map((n) => n.node),
+  );
 
 /** The elements a thing names now where the phrases are, on the page or in the app in focus. */
 async function nodesNow(t: Target, ctx: RunCtx): Promise<{ snap: Snapshot; nodes: PageNode[] }> {
@@ -916,7 +945,7 @@ async function foundSet(
 
 /**
  * Run body once per item, in order (`startPass` saves what a pass gives its steps). With context, an
- * element's queries search inside it. Gives back how many passes ran.
+ * element's queries search inside it.
  */
 async function forEachItem(
   what: string | unknown[] | LexOperand | Description,
@@ -928,7 +957,7 @@ async function forEachItem(
     named: LexOperand | undefined,
   ) => unknown | Promise<unknown>,
   ctx?: RunCtx,
-): Promise<number> {
+): Promise<void> {
   let got = await itemsOf(what, ctx);
   // "every" needs one: the first is waited for, as a step waits for its thing.
   const end = Date.now() + (ctx?.timeout ?? currentSettings().waitTime ?? 5000);
@@ -943,6 +972,7 @@ async function forEachItem(
   const items = firstOf(at ? got.items : got.items.filter(switchedOn), o.first, shown);
   if (o.need === 'every' && !items.length) noneForEvery(shown, o.written);
   const from = ctx && at && focusHere(ctx.ti);
+  let passes = 0;
   for (let k = 0; k < items.length; k++) {
     const item = items[k];
     // A pass looks in its own element, wherever a step of the pass before went and stayed.
@@ -950,11 +980,12 @@ async function forEachItem(
     startPass(item, k + 1, !!o.context && !at);
     if (o.context && at) {
       const here = await at(k);
-      if (here) await inPlace(here, () => body(item, here, k, named?.[k]));
-      else recordEvent({ type: 'log', level: 'warn', msg: `repeat: item ${k + 1} is gone; skipped` });
+      if (!here) continue;
+      await inPlace(here, () => body(item, here, k, named?.[k]));
     } else await body(item, undefined, k, undefined);
+    passes++;
   }
-  return items.length;
+  if (o.need === 'every' && items.length && !passes) noneForEvery(shown, o.written, items.length);
 }
 
 // ---------- running ----------
