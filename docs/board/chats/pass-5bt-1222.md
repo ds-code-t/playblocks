@@ -3,7 +3,7 @@
 status: active
 purpose: Dan's further answers to finding 4 of the pass of 5bi: on its page
 started: 2026-12-23T08:30:56Z
-last seen: 2026-12-23T09:00:14Z
+last seen: 2026-12-23T09:00:16Z
 inbox mark: 2026-12-23T08:55:20Z
 
 ## Log
@@ -19,3 +19,4 @@ inbox mark: 2026-12-23T08:55:20Z
 - 2026-12-23T08:22:30Z ended: finding 4 of the pass of 5bi is to build, as Dan answered; step 5cf has it
 - 2026-12-23T08:30:56Z started: Dan's further answers to finding 4 of the pass of 5bi: on its page
 - 2026-12-23T08:30:59Z claimed 5bt-finding-4
+- 2026-12-23T09:00:16Z released 5bt-finding-4: finding 4 whole on the page: the rule under the lead's name, the table for a thing that is gone
