@@ -1,3 +1,0 @@
-chat: build-6a8-1223
-since: 2026-12-23T12:23:09Z
-touches: second commit, finding 6 (a name of several things): src/lexicon: evaluate.ts (Adapter.things, eachThing, eachUnder, takesEvery; counted, thingOf, heldIn, set, check's first line, ofSeveral, targets), data.ts (one line), compare.ts (byLength); src/steps: named.ts (thingsHeld; referenceOf and togetherIn exported), inownwords.ts (onEachHeld), lexrun.ts (lexRead, namesSeveral, isGone), run.ts (one line of onPage, keptThings, pastThing), ondriver.ts (two lines of does), loop.ts (settled), givenline.ts (any of none), finder.ts (wordsFilled); src/backbone/definitions.ts (one sentence of step.define); new src/steps/givenseveral.e2e.ts; docs/plan.md, docs/open-items.md (6a.8's lines)
