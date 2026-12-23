@@ -201,3 +201,96 @@ test('has a value: an empty field has none; as a claim and as a filter', async (
   assert.deepEqual(await find('Textbox that has a value'), ['Name', 'Email']);
   assert.deepEqual(await find('Textbox that has no value'), ['Notes']);
 });
+
+test('a part is read off what stands in parentheses, found first by what it holds', async () => {
+  // The words in the parentheses are the box's, and never the label's that is read.
+  assert.deepEqual(await find(`(the Textbox containing "ada@")'s label`), ['Email']);
+  assert.deepEqual(await find(`(the Textbox containing "Email")'s label`), []);
+  assert.deepEqual(await find(`(every Textbox containing "a")'s label`), ['Name', 'Email']);
+  assert.equal(await check(`(the Textbox starting with "Ada")'s label is "Name"`), true);
+  // With none, what is said after the part is said of the part.
+  assert.deepEqual(await find(`the Textbox's label containing "mail"`), ['Email']);
+  assert.deepEqual(await find(`the Textbox's label containing "ada@"`), []);
+});
+
+// Words that run over elements: a Total with its amount in it, a note, and a cell that holds both.
+interface W {
+  words: string[];
+  in?: W;
+  states?: string[];
+}
+const cell: W = { words: ['Total 40 Paid late'] };
+const total: W = { words: ['Total 40', 'Total 40 kg'], in: cell, states: ['red'] };
+const amount: W = { words: ['40'], in: total };
+const note: W = { words: ['Paid late'], in: cell, states: ['red'] };
+const TEXTS = [cell, total, amount, note];
+const holdsOne = (n: W): boolean => {
+  for (const x of TEXTS) for (let up = x.in; up; up = up.in) if (up === n) return true;
+  return false;
+};
+
+test('of Texts one in another, the innermost that says all the line says is the one meant', async () => {
+  let looks = 0;
+  const nested: Adapter<W> = {
+    async find(_type, { so }) {
+      looks++;
+      if (!so) return TEXTS.filter((n) => !holdsOne(n));
+      const held: W[] = [];
+      for (const n of TEXTS) if (await so(n)) held.push(n);
+      const over = new Set(held.flatMap((n) => [n.in, n.in?.in]));
+      return held.filter((n) => !over.has(n));
+    },
+    nests: () => true,
+    words: (n) => n.words,
+    state: async (n, s) => !!n.states?.includes(s) || s === 'visible',
+    relate: async () => false,
+    text: async (n) => n.words[0],
+    same: (a, b) => a === b,
+  };
+  const texts = async (src: string) =>
+    (await new Evaluator(nested).set(readQuery(src, engine))).map((x) =>
+      'node' in x ? x.node.words[0] : x.value,
+    );
+  for (const [src, found] of [
+    ['every Text containing "Total"', ['Total 40']],
+    ['every Text containing "40"', ['40']],
+    ['every Text starting with "Total" that contains "40"', ['Total 40']],
+    ['every Text containing ("40" and "late")', ['Total 40 Paid late']],
+    ['every Text containing ("40" or "late")', ['40', 'Paid late']],
+    ['every Text containing /l 4/', ['Total 40']],
+    ['every Text containing "40 kg"', ['Total 40']],
+    ['every Text that is "Total 40"', ['Total 40']],
+    ['every Text containing a number', ['40']],
+    ['(the Text containing "Total") text', ['Total 40']],
+    // What is denied is asked of those no other is in: a cell without the words says nothing of its own.
+    ['every Text not containing "40"', ['Paid late']],
+    ['every Text containing none of ("40" or "x")', ['Paid late']],
+    ['every Text', ['40', 'Paid late']],
+  ] as const)
+    assert.deepEqual(await texts(src), found, src);
+  const holds = async (src: string) => {
+    const c = readCheck(src, engine);
+    return new Evaluator(nested).check(c.subject, c.claim);
+  };
+  for (const [src, pass] of [
+    ['no Text contains "Total 40"', false],
+    ['no Text is "Total 40"', false],
+    ['no Text contains "Tax"', true],
+    ['any Text is "Total 40"', true],
+    ['at least 1 Text starts with "Total"', true],
+    ['exactly 2 Texts contain "40"', false],
+    ['exactly 2 Texts contain "a"', true],
+    ['no Text contains "Total" and is visible', false],
+    ['no Text contains "Total" and does not contain "40"', true],
+    ['any Text contains "Total" and contains "40"', true],
+    ['any Text does not contain "40"', true],
+    ['every Text contains "4"', false],
+  ] as const)
+    assert.equal((await holds(src)).pass, pass, src);
+  // It is told how many there are, and the one that says so is `it` for what follows.
+  const said = await holds('no Text contains "Total 40"');
+  assert.deepEqual([said.passed, said.members, said.held], [1, 2, [{ node: total }]]);
+  looks = 0;
+  await texts('every Text containing "Total"');
+  assert.equal(looks, 1, 'the page is looked over once');
+});

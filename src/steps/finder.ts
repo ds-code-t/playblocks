@@ -22,6 +22,7 @@ import {
   type SnapshotFile,
   type SNode,
   type SourceRecord,
+  isOfType,
   thingQuery,
 } from '../snapshot/index.ts';
 import { formatQuery, type Node, parseQuery } from '../select/index.ts';
@@ -929,11 +930,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     async isA(n, types) {
       const at = await again(n);
       if (!at) return undefined;
-      for (const type of types) {
-        const all = thingQuery({ category: type, states: [], context: [], exact: false, every: true });
-        if ((await matchAll(at.snap, all, 'full')).includes(at.node)) return type;
-      }
-      return undefined;
+      return types.find((type) => isOfType(at.snap, at.node, type));
     },
     async inside(n, q) {
       const at = await again(n);

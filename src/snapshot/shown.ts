@@ -8,7 +8,7 @@ import { drawn } from '../element-types/index.ts';
 import type { SNode } from './model.ts';
 import { INTERACTIVE, norm, SPACED } from './roles.ts';
 import type { Snapshot } from './snapshot.ts';
-import { STYLED, styleWords } from './stylewords.ts';
+import { styleWords } from './stylewords.ts';
 
 /** What a person reads on a page. */
 export interface PageWords {
@@ -77,23 +77,6 @@ export function pageWords(snap: Snapshot): PageWords {
   walk(snap.root);
   const [text, beyond] = [norm(said.text), norm(said.beyond)];
   return { text, ...(beyond ? { beyond } : {}) };
-}
-
-const INTO = new WeakMap<Snapshot, Set<Element>>();
-
-/** The elements whose styles draw words in them or in what they hold, up to the page's body. */
-export function drawnInto(snap: Snapshot): Set<Element> {
-  let into = INTO.get(snap);
-  if (into) return into;
-  into = new Set();
-  INTO.set(snap, into);
-  for (const el of snap.doc.querySelectorAll(STYLED)) {
-    const { before, after } = styleWords(el);
-    if (!before && !after) continue;
-    for (let e: Element | null = el; e && e.localName !== 'body' && !into.has(e); e = e.parentElement)
-      into.add(e);
-  }
-  return into;
 }
 
 const READ = new WeakMap<Snapshot, Map<Element, string[]>>();

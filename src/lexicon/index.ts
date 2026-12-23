@@ -44,6 +44,7 @@ export {
   isNotThere,
   itemsHeld,
   listHolds,
+  ofWords,
   pickPosition,
   severalFit,
   thingIsNoValue,

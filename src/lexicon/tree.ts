@@ -97,8 +97,8 @@ export interface Thing {
   vtype?: string;
   /** A comparison modifier, by its adverb: how the value read off it is compared (`loosely equals the 1st Cell text`). */
   modifier?: string;
-  /** `(the Cells containing "5")'s count`: the count of the whole description, written after it. */
-  countAfter?: true;
+  /** `(the Link containing "Docs")'s "href" attribute`: found by all in the parentheses first, then read; its filters ask nothing of what is read. */
+  readAfter?: true;
   /** An in-chain quantifier's own test (`Row with every Cell checked`: checked). */
   test?: Claim;
   filters: Filter[];

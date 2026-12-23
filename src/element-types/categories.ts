@@ -1121,6 +1121,14 @@ export function getCategory(name: string, holds?: Holds): Category | undefined {
 }
 
 /**
+ * Whether what a type finds may stand in all that is round it (words in a cell and in its row), so that the
+ * innermost is the one meant. What a role or a type's own rule finds is each one of it, unless the rule
+ * guesses (`innermost`).
+ */
+export const nests = (cat: Category | undefined): boolean =>
+  !cat?.roles.length && (!(cat?.query || cat?.css) || !!cat.innermost);
+
+/**
  * The editor's guess at the plural of a type name nobody confirmed: the dictionary's, or the rules'.
  * The rules' is unsure, unless the last word ends a type PlayBlocks ships, whose plural the grammar
  * already makes by them (`Gadget Box` is sure, as `Date Box` is).

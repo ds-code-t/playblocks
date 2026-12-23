@@ -5,7 +5,7 @@ import { ligature } from './besides.ts';
 import { ATTR } from './model.ts';
 
 /** Every element whose style draws words before or after what stands in it, or an icon. */
-export const STYLED = `[${ATTR.before}],[${ATTR.after}]`;
+const STYLED = `[${ATTR.before}],[${ATTR.after}]`;
 
 /** An icon font's signs: letters no page is written in. */
 const SIGNS = /[\uE000-\uF8FF\u{F0000}-\u{FFFFD}\u{100000}-\u{10FFFD}]/gu;

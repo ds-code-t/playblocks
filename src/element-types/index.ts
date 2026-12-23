@@ -25,6 +25,7 @@ export {
   unsureTypeForms,
   guessPlural,
   getCategory,
+  nests,
   categoryWord,
   holdsValue,
   namedApart,

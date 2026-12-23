@@ -91,6 +91,7 @@ export { shortened } from './clickable.ts';
 export { nodeFp, useKeptWords } from './fp.ts';
 export { type Change, changesBetween, sameDocument, snapshotChanges } from './diff.ts';
 export {
+  isOfType,
   matchDescription,
   type Query,
   query,
@@ -100,6 +101,7 @@ export {
   stateWay,
   thingQuery,
   useNameLists,
+  wordsIn,
 } from './query.ts';
 export { INTERACTIVE, SPACED, tickedPartly, UNNAMED_BUTTON } from './roles.ts';
 export { labelTied, opensOf } from './belongs.ts';

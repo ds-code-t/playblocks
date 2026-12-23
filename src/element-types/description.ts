@@ -89,6 +89,11 @@ export interface Description {
    * The rest of the description only says in a message which they are.
    */
   held?: Held;
+  /**
+   * What else is asked of each element, before the innermost of those one in another is taken: what the
+   * evaluator reads of its words (`(the Text containing "Total") text`).
+   */
+  so?(n: object): boolean;
 }
 
 /**

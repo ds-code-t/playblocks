@@ -8,6 +8,7 @@ import {
   getCategory,
   namedApart,
   hasProjectCategory,
+  nests,
   nameWord,
   textMatches,
   thingReader,
@@ -32,7 +33,7 @@ import { nearestFirst, placedBy } from './places.ts';
 import { markedBy, type Pins, platformsOf } from './platforms.ts';
 import { hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
-import { drawnInto, readings } from './shown.ts';
+import { readings } from './shown.ts';
 import { frameCss, snapshotBackend, XPATH3_RE, xpathEngine } from './select.ts';
 import { formatQuery, type Node, select, tokenize as tokenizeQuery } from '../select/index.ts';
 
@@ -225,9 +226,20 @@ export function memberWay(
   };
 }
 
-/** Whether an element is one of a type, whatever it was found by. */
-function isOfType(snap: Snapshot, n: SNode, type: string): boolean {
-  const all = thingQuery({ category: type, exact: true, states: [], context: [], every: true });
+/**
+ * Whether an element is one of a type, whatever it was found by. Of a type whose innermost is meant (a Text),
+ * one is when nothing in it says all that it says.
+ */
+export function isOfType(snap: Snapshot, n: SNode, type: string): boolean {
+  const said = nests(getCategory(type)) && n.text;
+  const all = thingQuery({
+    category: type,
+    exact: true,
+    states: [],
+    context: [],
+    every: true,
+    ...(said ? { so: (x) => (x as SNode).text === said } : {}),
+  });
   return query(snap, all, { mode: 'full' }).some((m) => m.ref === n.ref);
 }
 
@@ -264,7 +276,10 @@ const couldBeEither = (n: SNode, means: string[]): PbError =>
 
 /** Keep only the innermost of nested matches (text found in a cell and its row), but for those that are each a thing of their own. */
 function innermost(list: SNode[], own?: Set<SNode>): SNode[] {
-  return list.filter((n) => own?.has(n) || !list.some((o) => o !== n && n.el.contains(o.el)));
+  const holds = new Set<Element>();
+  for (const n of list)
+    for (let e = n.el.parentElement; e && !holds.has(e); e = e.parentElement) holds.add(e);
+  return list.filter((n) => own?.has(n) || !holds.has(n.el));
 }
 
 /** Roles named by a heading or label near them, not by ink of their own (human-mode names). */
@@ -305,9 +320,31 @@ const behind = (n: SNode) =>
     (r) => r.action === 'hover' || r.action === 'expand' || r.action === 'open' || r.action === 'select',
   );
 
-/** Whether an element not shown yet is called what a description says by its own words (its text, its label, its name). */
+/** What an element says by its own words: its text, its label, its name. */
+const ownWords = (n: SNode): string[] => [n.text, n.label?.text ?? '', n.name];
+
+/** Whether an element not shown yet is called what a description says by its own words. */
 function reachableNamed(n: SNode, d: Description): boolean {
-  return [n.text, n.label?.text ?? '', n.name].some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)));
+  return ownWords(n).some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)));
+}
+
+/**
+ * Each way a step may write what a person reads in an element, which a Text is called by: its words with
+ * those its styles draw and without, what a field holds, what a drop-down the page draws shows as chosen
+ * or says while nothing is, the name the project gives it. One not shown yet says its own.
+ */
+export function wordsIn(snap: Snapshot, n: SNode): string[] {
+  if (snap.file.kind !== 'browser' || n.level === 'hidden' || behind(n)) return ownWords(n);
+  const shown = n.el.getAttribute('data-pb-shown');
+  // Of a control, what its words show, a part of them too: `7 new`, drawn after a button's own.
+  const inked = shown?.replace(/\s+/g, ' ');
+  return [
+    ...readings(snap, n.el).filter((f) => inked === undefined || inked.includes(f)),
+    ...(shown === null ? [] : [shown, ...shown.split(' | ')]),
+    snap.heldValue(n) ?? n.value ?? '',
+    ...(n.list ? [n.list.chosen, n.list.prompt ?? ''] : []),
+    ...(n.from?.name === 'override' ? [n.name] : []),
+  ];
 }
 
 /**
@@ -320,7 +357,8 @@ function reachableNamed(n: SNode, d: Description): boolean {
 function shownOk(snap: Snapshot, n: SNode, d: Description, cat: Category | undefined): boolean {
   const byText = !!cat?.textOnly && snap.file.kind === 'browser';
   if (cat?.hiddenNames || d.text === undefined || n.from?.name === 'override') return true;
-  if (!byText && CONTAINERS.has(n.role)) return true;
+  if (byText) return wordsIn(snap, n).some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)));
+  if (CONTAINERS.has(n.role)) return true;
   // Not shown yet, but a person can bring it into view (a hover, a tab): named by the words it
   // shows then, its own.
   if (behind(n)) return reachableNamed(n, d);
@@ -331,14 +369,6 @@ function shownOk(snap: Snapshot, n: SNode, d: Description, cat: Category | undef
     [n.list.chosen, n.list.prompt ?? ''].some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)))
   )
     return true;
-  if (byText) {
-    // Of a control, what its words show, a part of them too: `7 new`, drawn after a button's own.
-    const inked = shown?.replace(/\s+/g, ' ');
-    const read = readings(snap, n.el).filter((f) => inked === undefined || inked.includes(f));
-    const says = [...read, ...(shown?.split(' | ') ?? []), snap.heldValue(n) ?? n.value ?? ''];
-    if (says.some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)))) return true;
-    if (shown === null) return false;
-  }
   if (shown === null) {
     // Named by its text alone: only the words a person can read in it count, never words held by
     // a part of it no one can see (too small, transparent, clipped).
@@ -488,6 +518,18 @@ export function matchDescription(
   const shows = stateWay(snap, d.category);
   /** A state nothing tells of an element describes it neither way. */
   const has = (n: SNode) => (s: string) => stateOk(n, s, shows(s, n), snap) === true;
+  // What it has to hold is asked of each before the innermost is taken, found once for all of them.
+  const holding = !nests(cat)
+    ? []
+    : d.context.flatMap(({ rel, target }) => {
+        if (rel !== 'contains') return [];
+        const held = new Map<Element, number>();
+        for (const h of matchDescription(snap, { ...target, ordinal: undefined }, ctxPool))
+          for (let e = h.el.parentElement; e; e = e.parentElement) held.set(e, (held.get(e) ?? 0) + 1);
+        return [(n: SNode) => (held.get(n.el) ?? 0) >= Math.max(1, target.ordinal ?? 1)];
+      });
+  const fits = (n: SNode): boolean =>
+    d.states.every(has(n)) && (!d.so || d.so(n)) && holding.every((holds) => holds(n));
   /** Whether an element is of the type by the type's own rule. */
   const byItself = (n: SNode) =>
     (!fromQuery || fromQuery.has(n)) &&
@@ -499,22 +541,18 @@ export function matchDescription(
   const marked = platformCss ? markedBy(snap, platformCss) : undefined;
   const round = [here?.boxes[kind], cat?.round && frameCss(cat.round)].filter(Boolean).join(', ');
   const boxes = round ? markedBy(snap, round) : undefined;
-  // A Text is called by the words its styles draw in it too.
-  const withDrawn = cat?.textOnly && d.text !== undefined ? drawnInto(snap) : undefined;
-  const drawnSo = (n: SNode): boolean =>
-    !!withDrawn?.has(n.el) &&
-    readings(snap, n.el).some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)));
+  // A Text is called by each way its words are read: pieces that touch as one word, and what styles draw.
+  const readSo = (n: SNode): boolean =>
+    !!cat?.textOnly && readings(snap, n.el).some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)));
   let list = pool.filter((n) => {
     if (n.tag === 'html' || n.tag === 'head' || (n.tag === 'body' && !page)) return false;
     if (!marked?.has(n) && !byItself(n)) return false;
-    if (d.text !== undefined && !nodeTextMatches(n, d.text, d, snap, readsHeld) && !drawnSo(n)) return false;
+    if (d.text !== undefined && !nodeTextMatches(n, d.text, d, snap, readsHeld) && !readSo(n)) return false;
     // What a field holds is what a person sees in it.
     if (human && !readsHeld && !shownOk(snap, n, d, cat)) return false;
-    return d.states.every(has(n));
+    return fits(n);
   });
-  // Words found in a thing stand in all that is round it; what a type's own rule finds is each one of it.
-  const guessed = !(cat?.query || cat?.css) || cat.innermost;
-  if (guessed && !cat?.roles.length && !relative) list = innermost(list, marked);
+  if (nests(cat) && !relative) list = innermost(list, marked);
   // Words first: the type's routes from the quoted words join the set, page order (not where the
   // words are compared with what the element holds).
   if (cat && !readsHeld) {
@@ -545,7 +583,7 @@ export function matchDescription(
             // In human mode an element not shown yet is called only by its own words, never by
             // words a route found elsewhere on the page.
             (!human || !behind(n) || d.text === undefined || reachableNamed(n, d)) &&
-            d.states.every(has(n)),
+            fits(n),
         );
       // A type whose own words count only where nothing else names it (a Cell under a column
       // header is called by the header) is found by its routes alone.
@@ -564,9 +602,7 @@ export function matchDescription(
   if (boxes?.size) {
     const itself = (n: SNode) =>
       (boxes.has(n) && pool.find((o) => o !== n && n.el.contains(o.el) && !boxes.has(o) && byItself(o))) || n;
-    list = [...new Set(list.map(itself))]
-      .filter((n) => d.states.every(has(n)))
-      .sort((a, b) => a.order - b.order);
+    list = [...new Set(list.map(itself))].filter(fits).sort((a, b) => a.order - b.order);
   }
   // A field drawn in parts is the whole of it: its label names no part of it.
   const dates = list.filter((n) => n.date);
@@ -580,9 +616,7 @@ export function matchDescription(
     const inPool = new Set(pool);
     const extra = (select(snapshotBackend(snap, { mode: 'full' }), cat.unrestricted).nodes as SNode[]).filter(
       (n) =>
-        inPool.has(n) &&
-        (d.text === undefined || nodeTextMatches(n, d.text, d, snap, readsHeld)) &&
-        d.states.every(has(n)),
+        inPool.has(n) && (d.text === undefined || nodeTextMatches(n, d.text, d, snap, readsHeld)) && fits(n),
     );
     list = [...new Set([...list, ...extra])].sort((a, b) => a.order - b.order);
   }

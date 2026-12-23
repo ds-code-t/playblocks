@@ -66,6 +66,7 @@ import {
   pageWords,
   query,
   sourceLevel,
+  isOfType,
   thingQuery,
   type Query,
   type RevealAction,
@@ -3971,11 +3972,7 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
     async isA(l, types) {
       const at = await nodeNow(l);
       if (!at) return undefined;
-      for (const type of types) {
-        const all = thingQuery({ category: type, states: [], context: [], exact: false, every: true });
-        if (query(at.snap, all, { mode: 'full' }).some((m) => m.ref === at.node.ref)) return type;
-      }
-      return undefined;
+      return types.find((type) => isOfType(at.snap, at.node, type));
     },
     dialog: () => ctx.session?.lastDialog,
     root: () => ctx.root,

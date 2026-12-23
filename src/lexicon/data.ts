@@ -146,7 +146,8 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
           const want = String(inner.value?.(opts.name) ?? opts.name.text);
           got = got.filter((n) => (n.header ?? dataText(n)) === want);
         }
-        return got;
+        const so = opts.so && (await Promise.all(got.map(opts.so)));
+        return so ? got.filter((_, i) => so[i]) : got;
       }
       return (await inner.find(type, {
         ...opts,
@@ -179,6 +180,8 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
     async text(n) {
       return isData(n) ? dataText(n) : inner.text(n);
     },
+    nests: (type) => !isDataType(type) && !!inner.nests?.(type),
+    words: inner.words && ((n, type) => (isData(n) ? [dataText(n)] : inner.words!(n, type))),
     async read(n, vtype, type) {
       if (isData(n)) {
         const m = readsMember(vtype)?.member;

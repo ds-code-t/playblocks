@@ -46,6 +46,7 @@ import { asksThing, isKindOfValue, ofValues, placesThing } from './stands.ts';
 import { eachNamed, isCount, isPlural, isValue, meansOne } from './tree.ts';
 import { definitionOf } from './definitions.ts';
 import { fillsSlot, noneOfSlot } from './slot.ts';
+import { TEXT_WORDS } from './text.ts';
 import { asksTruth, countsAs, DataNode, isAnyThing, isDataType } from './data.ts';
 
 /** What a relation is told of its two sides: their types, and whether the other side is several things named together. */
@@ -60,12 +61,20 @@ export interface Adapter<N> {
   /** Every element of a type (any element when undefined), in page order, inside `within` when given. */
   /**
    * `how` is a comparison word for the name (`whose name contains "Case"`: contain, start with, end
-   * with, match); with none, the name is matched the way the text in front of a type is.
+   * with, match); with none, the name is matched the way the text in front of a type is. `so` is asked
+   * of each before the innermost of those one in another is taken (`nests`).
    */
   find(
     type: string | undefined,
-    opts: { name?: Value; within?: N; how?: string; query?: string },
+    opts: { name?: Value; within?: N; how?: string; query?: string; so?: (n: N) => Promise<boolean> },
   ): Promise<N[]>;
+  /**
+   * Whether elements of the type stand one in another and only the innermost is meant (the Text `Total 40`
+   * and the Text `40` in it): which one that is hangs on what is said of its words, so that is asked first.
+   */
+  nests?(type: string | undefined): boolean;
+  /** Each way the words of an element of the type are read, where there are several (a Text's); its `text` is one. */
+  words?(n: N, type?: string): string[];
   /** A state of an element (checked, visible, red, empty, blank...). */
   state(n: N, state: string): Promise<boolean>;
   /**
@@ -297,6 +306,27 @@ const heldName = (o: Operand | undefined): string =>
     : o?.kind === 'thing' && o.type
       ? `the ${o.name ? `"${o.name.text}" ` : ''}${o.type} it is held against`
       : 'what it is held against';
+
+/** Whether a filter or a claim says what a thing's words are or hold; one that denies it, or that nothing meets, does not. */
+export function ofWords(f: Filter | Claim): f is Extract<Filter, { kind: 'couple' }> {
+  if (f.kind !== 'couple' || f.not || f.and || !TEXT_WORDS[f.word]) return false;
+  const { object } = f;
+  const plain = (o: Operand): boolean => isValue(o) && !(isNoun(o) && quantityIn(o));
+  if (object.kind !== 'list') return plain(object);
+  const none = object.items.map(() => false);
+  return object.items.every(plain) && !listHolds(object, none);
+}
+
+/** A claim on a thing's words, alone or with more joined by `and`, as the filters that say the same; undefined for any other. */
+function wordFilters(c: Claim): Filter[] | undefined {
+  const all = c.kind === 'all' && !c.not ? c.items : [c];
+  const filters = all.filter((x): x is Filter & Claim => !['exists', 'same', 'all', 'any'].includes(x.kind));
+  return filters.length === all.length && all.some(ofWords) ? filters : undefined;
+}
+
+/** What a thing is read as before its filters that compare a value are asked (`the Cell number containing "4"`). */
+const filtersRead = (th: Thing): string | undefined =>
+  th.readAfter || isCount(th.vtype) ? undefined : th.vtype;
 
 /** How the finder matches a name: `is` and `equals` are its exact match (no mode). */
 function nameHow(word: string | undefined): string | undefined {
@@ -933,21 +963,30 @@ export class Evaluator<N> {
           filters = filters.filter((_, j) => j !== k);
         }
       }
-      const find = (type: string | undefined): Promise<N[]> =>
-        this.a.find(type, {
-          ...(name ? { name } : {}),
-          ...(how ? { how } : {}),
-          ...(th.query ? { query: th.query } : {}),
-          ...(scope !== undefined ? { within: scope } : {}),
-        });
-      set = th.among ? await this.named(th.among, scope) : await find(th.oneOf ? th.oneOf[0] : th.type);
-      // One of several types: what two of them find alike is found once.
-      for (const type of th.oneOf?.slice(1) ?? [])
-        for (const n of await find(type)) {
-          let seen = false;
-          for (const x of set) seen ||= await this.a.same(x, n);
-          if (!seen) set.push(n);
-        }
+      const find = async (so?: (n: N) => Promise<boolean>): Promise<N[]> => {
+        const of = (type: string | undefined): Promise<N[]> =>
+          this.a.find(type, {
+            ...(name ? { name } : {}),
+            ...(how ? { how } : {}),
+            ...(th.query ? { query: th.query } : {}),
+            ...(scope !== undefined ? { within: scope } : {}),
+            ...(so ? { so } : {}),
+          });
+        const all = await of(th.oneOf ? th.oneOf[0] : th.type);
+        // One of several types: what two of them find alike is found once.
+        for (const type of th.oneOf?.slice(1) ?? [])
+          for (const n of await of(type)) {
+            let seen = false;
+            for (const x of all) seen ||= await this.a.same(x, n);
+            if (!seen) all.push(n);
+          }
+        return all;
+      };
+      const said = th.among ? undefined : await this.saidOf({ ...th, filters }, scope);
+      set = th.among ? await this.named(th.among, scope) : await find(said?.so);
+      if (said && (set.length || !said.off())) filters = filters.filter((f) => !ofWords(f));
+      // Why none could be compared is told of those no other of the type is in.
+      else if (said) set = await find();
     }
     for (const s of th.states)
       set = await this.keep(set, async (n) => (await this.a.state(n, s.state)) !== !!s.not);
@@ -955,7 +994,7 @@ export class Evaluator<N> {
     // A type word applies before the filters (the Cell number greater than 5, the Cell duration less
     // than 2 hours, the Textbox label matching /Name|Email/): a filter that compares a value is asked
     // of the thing read as that type, or of the part named.
-    const typed = th.vtype && !isCount(th.vtype) ? th.vtype : undefined;
+    const typed = filtersRead(th);
     for (const written of filters) {
       const f = set.length > 1 ? await this.foundOnce(written, scope) : written;
       set =
@@ -969,6 +1008,62 @@ export class Evaluator<N> {
     if (th.nth) set = everyNth(set, th.nth);
     else if (th.position) set = pickPosition(set, th.position, (m) => this.warn(m));
     return set;
+  }
+
+  /**
+   * What a line says of the words of a thing that stands in others of its type, and of its states, as one
+   * question asked of each element: of those it holds for, the innermost is the one meant. Undefined where
+   * no words are said, or the type's elements are each a thing of their own. `off`: whether the words of
+   * one could not be compared.
+   */
+  async saidOf(
+    th: Thing,
+    scope?: N,
+  ): Promise<{ so: (n: N) => Promise<boolean>; off: () => boolean } | undefined> {
+    const words = th.filters.filter(ofWords);
+    const typed = filtersRead(th);
+    if (!words.length || readsMember(typed) || !this.a.nests?.(th.type)) return undefined;
+    const lost: Lost = {};
+    const asks = await Promise.all(words.map((f) => this.asked(f.word, f.object, scope, th.type, lost)));
+    if (lost.thing) this.#because ??= () => `${lost.thing} is not there`;
+    const states = [...th.states, ...th.filters.filter((f) => f.kind === 'state')];
+    let off = false;
+    const so = async (n: N): Promise<boolean> => {
+      const ways = this.a.words?.(n, th.type) ?? [await this.a.text(n)];
+      for (const ask of asks) {
+        let held = false;
+        for (const way of ways) {
+          const r: boolean | PbError =
+            held || (await this.tryHolds(way, async (w) => ask(typed ? readAs(w, typed) : w)));
+          held = r === true;
+          off ||= typeof r !== 'boolean';
+        }
+        if (!held) return false;
+      }
+      for (const s of states) if ((await this.a.state(n, s.state)) === !!s.not) return false;
+      return true;
+    };
+    return { so, off: () => off };
+  }
+
+  /** What a comparing word asks of a text, what it is held against read once for all that are asked. */
+  async asked(
+    word: string,
+    object: Operand | Fixed<N>,
+    scope?: N,
+    type?: string,
+    lost?: Lost,
+  ): Promise<(have: unknown) => Promise<boolean>> {
+    const by = word === 'with' ? 'contains' : word;
+    const how = this.compareOpts(object, type);
+    if ((object.kind === 'value' || object.kind === 'list') && hasKind(object))
+      return async (have) => listHolds(object, await this.kindResults(by, have, object, how));
+    const wants = await this.wants(by, object, scope, lost);
+    return async (have) =>
+      this.objectHolds(
+        object,
+        wants.map((w) => this.answer(() => compare(by, have, w, how))),
+      );
   }
 
   /**
@@ -1289,24 +1384,11 @@ export class Evaluator<N> {
       );
       return listHolds(object, parts);
     }
-    if ((object.kind === 'value' || object.kind === 'list') && hasKind(object)) {
-      const how = this.compareOpts(object, type);
-      return listHolds(
-        object,
-        await this.kindResults(word === 'with' ? 'contains' : word, await this.a.text(n), object, how),
-      );
-    }
     if (word === 'between' && object.kind !== 'fixed' && isValue(object) && and && isValue(and))
       return this.within(await this.a.text(n), object, and, scope, type, undefined, lost);
     // A value read off a thing is a text to hold against, and no thing to look for in this one.
-    if (object.kind === 'list' || (object.kind !== 'fixed' && isValue(object))) {
-      const by = word === 'with' ? 'contains' : word;
-      const wants = await this.wants(by, object, scope, lost);
-      const have = await this.a.text(n);
-      const how = this.compareOpts(object, type);
-      const res = wants.map((w) => this.answer(() => compare(by, have, w, how)));
-      return this.objectHolds(object, res);
-    }
+    if (object.kind === 'list' || (object.kind !== 'fixed' && isValue(object)))
+      return (await this.asked(word, object, scope, type, lost))(await this.a.text(n));
     if (word === 'with' || word === 'contains') {
       // Looking inside the candidate: the quantifier or a count says how many must pass.
       if (object.kind === 'fixed') {
@@ -1577,7 +1659,16 @@ export class Evaluator<N> {
     const type = subject.kind === 'thing' ? subject.type : undefined;
     const once = members.length > 1 ? await this.foundOnce(claim, scope) : claim;
     const nodes = members.flatMap((m) => ('node' in m ? [m.node] : []));
-    const stand = nodes.length === members.length ? await this.standing(nodes, once, type) : undefined;
+    // How many of them say so: one whose words run over others in it is one too (the Text `Total 40`), and
+    // stands for those.
+    const howMany = how && how.row.word !== 'every' && inner.kind === 'thing' && !readsAs;
+    const say = howMany && this.a.nests?.(type) ? wordFilters(claim) : undefined;
+    const stand =
+      howMany && say
+        ? await this.nodes({ ...inner, filters: [...inner.filters, ...say] }, scope)
+        : nodes.length === members.length
+          ? await this.standing(nodes, once, type)
+          : undefined;
     // Members that no comparison can be made of: each may count or not.
     const off: PbError[] = [];
     if (stand) held.push(...stand.map((node) => ({ node })));

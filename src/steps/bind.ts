@@ -39,7 +39,7 @@ function failureBy(mode: string | undefined, c: BindCtx): 'soft' | 'ignore' | un
 }
 import { modifierOf, saysWhen } from './adverbs.ts';
 import type { Description } from '../element-types/index.ts';
-import { getCategory, stateAskedOf } from '../element-types/index.ts';
+import { getCategory, nests, stateAskedOf } from '../element-types/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';
 import type {
   Check,
@@ -62,6 +62,7 @@ import {
   DURATION_UNITS,
   foundName,
   comparesValues,
+  ofWords,
   convert,
   isBareNumber,
   ORDER_WORDS,
@@ -858,7 +859,9 @@ const isPlainStep = (o: Operand): boolean =>
 
 /** What is read off a thing or a value, left to right (`the Row address's zip`). */
 function partsOn(of: Operand, parts: Reading | undefined, at: N, c: BindCtx): Operand {
-  let cur = of;
+  // What stands in parentheses is found first, then read.
+  const first = isNode(at.of) && idOf(at.of) === 'noun.group';
+  let cur: Operand = first && of.kind === 'thing' && of.filters.length ? { ...of, readAfter: true } : of;
   for (const p of many(parts)) {
     if (!isNode(p)) continue;
     if (p.dotted !== undefined) {
@@ -1250,7 +1253,7 @@ function saidOf(r: Reading, c: BindCtx): Bound {
 
 /** A lexicon thing as the runner's description, where one says it all. */
 export function describeThing(o: Operand): Description | undefined {
-  if (o.kind !== 'thing' || o.vtype || o.nth || o.test || o.countAfter || o.among) return undefined;
+  if (o.kind !== 'thing' || o.vtype || o.nth || o.test || o.among) return undefined;
   // A comparison modifier is the lexicon's: such a thing is found by the lexicon.
   if (JSON.stringify(o).includes('"modifier"')) return undefined;
   // Data elements (row 16) are found in stored data by the lexicon, never on the page.
@@ -1719,7 +1722,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     }
   }
   // A plain check on one described thing: the runner's own check, which every driver runs.
-  const d = runnerTarget(subject);
+  const d = countsWords(subject, b.claim) ? undefined : runnerTarget(subject);
   if (d && b.within === undefined) {
     const cl = b.claim;
     const no = cl.not ? { not: true } : {};
@@ -1786,13 +1789,25 @@ export function placeWordIn(x: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * Whether a check asks how many of a type say something, where they stand one in another (`no Text contains
+ * "Total 40"`): the evaluator's to tell, since one whose words run over others in it is one of them.
+ */
+const countsWords = (o: Operand, claim: Claim): boolean =>
+  o.kind === 'thing' &&
+  (!!o.count || (!!o.quant && o.quant !== 'every')) &&
+  nests(getCategory(o.type ?? '')) &&
+  ofWords({ ...claim, not: false });
+
 /** A claim in the past: the runner looks back over what the page did (two tenses). */
 function pastOf2(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx): StepAction {
   // An element kept under a name, as an action takes it.
   const d =
     subject.kind === 'value' && subject.quote === 'template' && !subject.vtype
       ? element(subject).target
-      : runnerTarget(subject);
+      : countsWords(subject, b.claim)
+        ? undefined
+        : runnerTarget(subject);
   if (!d && subject.kind !== 'thing' && subject.kind !== 'of' && subject.kind !== 'list')
     throw cannot(at, c.line, 'a past check looks back at a described thing');
   const place = placeWordIn([subject, b.claim]);

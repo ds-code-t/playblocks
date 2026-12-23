@@ -8,6 +8,7 @@ import {
   type Description,
   getCategory,
   memberShows,
+  nests,
   seeksUnseen,
   typesWithMember,
 } from '../element-types/index.ts';
@@ -41,14 +42,14 @@ import { PbError, valueShort } from '../registry/index.ts';
 import { parseQuery } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
+  isOfType,
   nearestFirst,
   placedBy,
-  type Query,
-  query,
   type Snapshot,
   type SNode,
   thingQuery,
   tickedPartly,
+  wordsIn,
 } from '../snapshot/index.ts';
 import { forUse, hasReference, isReference, lazyValue, resolve, truthy } from '../template/index.ts';
 import { profilesInForce } from './core.ts';
@@ -74,8 +75,11 @@ export interface PageNode {
 }
 
 interface PageDeps {
-  /** Every element a description names now, inside `within` when given (else where the step looks). */
-  find(d: Description, within?: PageNode): Promise<PageNode[]>;
+  /**
+   * Every element a description names now, inside `within` when given (else where the step looks). `so` is
+   * asked of each before the innermost of those one in another is taken.
+   */
+  find(d: Description, within?: PageNode, so?: (n: PageNode) => Promise<boolean>): Promise<PageNode[]>;
   /** What `it` and `them` stand for; undefined where that is nothing. */
   it?(): Promise<PageNode[] | undefined>;
   /** The element a reference's words name, there now; none when it is gone, undefined when they name no element. */
@@ -130,7 +134,12 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     return seen.held ?? (n.node.el.matches('input, textarea') ? (seen.value ?? '') : undefined);
   };
   return {
-    async find(typed, { name, within, how, query: named }) {
+    nests: (type) => nests(getCategory(type ?? '')),
+    words: (n, type) => [
+      typed(n) ?? shown(n),
+      ...(getCategory(type ?? '')?.textOnly ? wordsIn(n.snap, n.node) : []),
+    ],
+    async find(typed, { name, within, how, query: named, so }) {
       // A comparison word on the name (`whose name contains "Case"`) is the finder's
       // own name match in that mode, so the type's definition of what it is found by decides, as it
       // does for the text in front of a type. A pattern (`the /^Case/ Field`, `whose name is /Case/`)
@@ -177,13 +186,13 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       // the place it is looked for in (`the "Amount" Cell in the "Bread" Row`: the header is not in
       // the Row), so it is found on the whole page and kept when it is inside.
       if (name && within && typed && getCategory(typed)?.routes?.includes('on it without a header')) {
-        const all = await deps.find(d);
+        const all = await deps.find(d, undefined, so);
         return all.filter((n) => {
           const w = inFrameOf(n, within);
           return !!w && w.el !== n.node.el && w.el.contains(n.node.el);
         });
       }
-      return deps.find(d, within);
+      return deps.find(d, within, so);
     },
     state: async (n, s) => seenOf(n.snap, n.node).state(s),
     async relate(n, word, other, types) {
@@ -238,23 +247,26 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       return !!el.querySelector(CONTROL);
     },
     same: (a, b) => inFrameOf(a, b) === a.node,
-    async isType(n, type) {
-      const all = query(
-        n.snap,
-        thingQuery({ category: type, exact: true, states: [], context: [], every: true }),
-        {
-          mode: 'full',
-        },
-      );
-      return all.some((m) => m.ref === n.node.ref);
-    },
+    isType: async (n, type) => isOfType(n.snap, n.node, type),
     value: lexValue,
     holdsReference: hasReference,
     nothing: ranWithNoKey,
     truth: truthy,
     async whole(th) {
-      const d = th.type === 'Item' ? describeThing({ ...th, vtype: undefined }) : undefined;
-      return d?.item ? deps.find({ ...d, every: true }) : undefined;
+      // A Text by a thing it holds: which one is the innermost hangs on that, as it does on its words.
+      const holds =
+        nests(getCategory(th.type ?? '')) &&
+        (!th.vtype || th.readAfter) &&
+        th.filters.some(
+          (f) =>
+            f.kind === 'couple' &&
+            (f.word === 'contains' || f.word === 'with') &&
+            f.object.kind === 'thing' &&
+            !f.object.vtype,
+        );
+      if (!holds && th.type !== 'Item') return undefined;
+      const d = describeThing({ ...th, vtype: undefined, quant: undefined, count: undefined });
+      return d && (holds || d.item) ? deps.find({ ...d, every: true }) : undefined;
     },
     it: () => deps.it?.(),
     named: async (v, itself) => (v.quote === 'template' ? deps.named?.(v.text, itself) : undefined),
@@ -279,14 +291,23 @@ export function stepEvaluator(
   elsewhere?: PageDeps['elsewhere'],
 ): Evaluator<PageNode | DataNode> {
   const adapter = pageAdapter({
-    async find(d, within) {
+    async find(d, within, so) {
       const { find, host } = await on(d);
-      if (within) {
-        const q: Query = { op: 'within', scope: parseQuery(`ref=${within.node.ref}`), inner: thingQuery(d) };
-        return (await find.matchAll(within.snap, q)).map((node) => ({ snap: within.snap, node }));
-      }
-      const snap = await host.snap();
-      return (await find.matchAll(snap, find.words(d))).map((node) => ({ snap, node }));
+      const snap = within ? within.snap : await host.snap();
+      const named = (x: Description): Promise<SNode[]> =>
+        find.matchAll(
+          snap,
+          within
+            ? { op: 'within', scope: parseQuery(`ref=${within.node.ref}`), inner: thingQuery(x) }
+            : find.words(x),
+        );
+      if (!so) return (await named(d)).map((node) => ({ snap, node }));
+      // Each one the description could name, in another or not, is asked; then it names those it holds for.
+      const each = new Set<SNode>();
+      await named({ ...d, so: (n) => !each.add(n as SNode) });
+      const held = new Set<object>();
+      for (const node of each) if (await so({ snap, node })) held.add(node);
+      return (await named({ ...d, so: (n) => held.has(n) })).map((node) => ({ snap, node }));
     },
     it,
     named,
