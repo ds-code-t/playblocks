@@ -45,7 +45,7 @@ import { runAfterTest } from './pacing.ts';
 import { diagnoseUpTo, finishWatch, watchPage } from './watching.ts';
 import { finishRecording } from './recording.ts';
 import { finishAudits } from './auditblock.ts';
-import { runMasterBody, startSettings } from '../settings/index.ts';
+import { launchProfile, runMasterBody, startSettings } from '../settings/index.ts';
 import { releaseTestLocks } from './lock.ts';
 import { dropNewFiles } from './newfile.ts';
 import { currentSettings, settingsByBlocks, timelineOf, triggersInForce } from '../settings/index.ts';
@@ -252,8 +252,9 @@ export const test: TestType<
       warnIfNoRecords(info);
       // The root profile's settings given by references are filled for this test, or it does not start.
       await startSettings(getTestScope(info)!);
-      // The master block's body runs first, inside the master block: every test runs nested in it.
-      await runMasterBody(info);
+      // The master block's body runs first, inside the master block, then that of a profile the launch
+      // switches on, in the launch block: every test runs nested in both.
+      await runMasterBody(info, launchProfile());
       // Which proxy and certificates this test uses, and where they came from.
       await noteNetwork();
       // On a machine: the test's slot by priority, and its desktop when it controls one.

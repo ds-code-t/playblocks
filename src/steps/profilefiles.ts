@@ -35,6 +35,7 @@ import {
   PbError,
   withArticle,
 } from '../registry/index.ts';
+import { spelledProfile } from '../settings/index.ts';
 import { resolve, unreadReferences } from '../template/index.ts';
 import { wordKind } from './wordkinds.ts';
 
@@ -115,9 +116,8 @@ export function profileFolders(cwd: string): string[] {
 
 /** A profile by its name, in any letter case. */
 function profileOf(cwd: string, name: string): ProfileFiles | undefined {
-  const want = name.trim().split(/[\\/]/).filter(Boolean).join('/').toLowerCase();
-  for (const p of layout(cwd).profiles.values()) if (p.name.toLowerCase() === want) return p;
-  return undefined;
+  const { profiles } = layout(cwd);
+  return profiles.get(name) ?? profiles.get(spelledProfile(cwd, name));
 }
 
 /** A profile's folder; undefined when there is no such profile. */

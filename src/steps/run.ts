@@ -127,7 +127,7 @@ import {
   startProfile,
   triggersInForce,
 } from '../settings/index.ts';
-import { runProfileBodies } from '../settings/index.ts';
+import { runProfileBodies, useBodyRunner } from '../settings/index.ts';
 import { answerWhileBlock } from './blocked.ts';
 import { holdFailedPage, holdRead, noteFailedPage } from './failedpage.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
@@ -2702,6 +2702,22 @@ function addFused(a: StepAction, sentence: string): undefined {
  */
 const pendingWhenever = new WeakMap<Scope, { name: string; rows: ReturnType<typeof rowsOf> }[]>();
 
+// A profile's body runs in the block that switches it on, and its lines are its own: the block's next
+// whenever line does not take them into its block, nor do they take the given lines waiting there.
+useBodyRunner(async (scope, body) => {
+  const [given, above] = [pendingFused.get(scope), pendingWhenever.get(scope)];
+  pendingFused.delete(scope);
+  pendingWhenever.delete(scope);
+  try {
+    await body();
+  } finally {
+    pendingFused.delete(scope);
+    pendingWhenever.delete(scope);
+    if (given) pendingFused.set(scope, given);
+    if (above) pendingWhenever.set(scope, above);
+  }
+});
+
 /** The hooks or trigger a whenever row puts in force. */
 function rowsOf(row: WheneverRow): { hooks?: HooksPatch; triggers?: Triggers } {
   const moment = (WHENEVER_ON.find((x) => x.on === row.on) as { hook?: string } | undefined)?.hook as
@@ -4942,15 +4958,15 @@ async function lineStep(
             noteBlockStart(ti);
             await recordChanges(ctx.page);
             await canvasTextHere(ctx.page);
-            // Watchdog triggers on this step's time (running alongside).
             myScope = data.scope;
             ctx.line = myScope;
+            if (opts.profile) await startProfile(data.scope, opts.profile);
+            // Watchdog triggers on this step's time (running alongside).
             {
               const { triggers, definedAt } = triggersInForce();
               const dogs = triggersHere(triggers, definedAt).filter((x) => x.item.on === 'step time');
               if (dogs.length) watchTriggers(data.scope, dogs, ti);
             }
-            if (opts.profile) await startProfile(data.scope, opts.profile);
             await watchDensity(ti);
             // A block or step may raise the failure recording for itself, and the audit
             // follows the block the step is in.
@@ -5265,6 +5281,7 @@ pb.test = (sentence: string, opts: { page?: Page; timeout?: number } = {}): Prom
 
 async function lineAsked(sentence: string, timeout = 1000): Promise<boolean> {
   refuseLeftOver('the check');
+  await runProfileBodies(data.scope);
   ensureProfile(currentSettings().profile);
   await codeReady(sentence);
   const plan = readClaim(sentence);

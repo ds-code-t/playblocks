@@ -15,12 +15,14 @@ import {
 } from '../data/index.ts';
 import { registerSource, resolve, takeHoles } from '../template/index.ts';
 import { MASTER_FILE, masterPath, readMaster } from './master.ts';
+import { spelledProfile } from './profilefolder.ts';
 import {
   clearByLine,
   currentSettings,
   envLayer,
   holdSettings,
   LAUNCH_ENV,
+  launchProfile,
   launchRows,
   masterSettings,
   profile,
@@ -404,6 +406,87 @@ test('liveReport: a block names the server its events go to; off sends nothing',
     profile({ liveReport: 'https://dashboard.example.com' });
     assert.deepEqual(liveTargetNow(), { url: 'https://dashboard.example.com' });
     assert.throws(() => profile({ liveReport: 'dashboard' as never }), /off, an http\(s\) address/);
+  });
+});
+
+test('a named profile is found in any letter case, the folder called just that first', (t) => {
+  inProject(t, (dir) => {
+    const make = (name: string, header: string): void => {
+      mkdirSync(join(dir, 'profiles', ...name.split('/')), { recursive: true });
+      writeFileSync(
+        join(dir, 'profiles', ...name.split('/'), 'profile.ts'),
+        `export default profile(${header});\n`,
+      );
+    };
+    const here = () => settingsWithSources();
+    withScope('test', 'spelled', () => {
+      profile('shop/TILL');
+      assert.equal(here().settings.stepPause, SETTINGS_DEFAULTS.stepPause);
+      // One made after its name was asked for is there too.
+      make('Shop', '{ stepPause: 30, dialogWait: 900 }');
+      make('Shop/Till', '{ stepPause: 40 }');
+      assert.deepEqual([here().settings.stepPause, here().settings.dialogWait], [40, 900]);
+      assert.equal(here().sources.stepPause, 'profile Shop/Till');
+      // A level a block around has given, in whatever case, is given once.
+      withScope('step', 'inner', () => {
+        profile({ dialogWait: 100 });
+        withScope('step', 'innermost', () => {
+          profile('SHOP');
+          assert.equal(here().settings.dialogWait, 100);
+        });
+      });
+    });
+    assert.deepEqual(
+      [' shop / till ', 'Shop\\Till', 'none/till', 'DEFAULT'].map((n) => spelledProfile(dir, n)),
+      ['Shop/Till', 'Shop/Till', 'none/till', 'DEFAULT'],
+    );
+    // Two folders that differ in the case alone, where the system tells them apart.
+    mkdirSync(join(dir, 'profiles', 'shop'), { recursive: true });
+    if (readdirSync(join(dir, 'profiles')).includes('shop'))
+      assert.deepEqual(
+        ['shop', 'Shop', 'SHOP'].map((n) => spelledProfile(dir, n)),
+        ['shop', 'Shop', 'Shop'],
+      );
+  });
+});
+
+test("the launch switches one named profile on: the Workbench's, else the variable's", (t) => {
+  inProject(t, (dir) => {
+    for (const [name, pause] of [
+      ['Shop', 30],
+      ['Other', 40],
+    ] as const) {
+      mkdirSync(join(dir, 'profiles', name), { recursive: true });
+      writeFileSync(
+        join(dir, 'profiles', name, 'profile.ts'),
+        `export default profile({ stepPause: ${pause}${name === 'Other' ? ', dialogWait: 700' : ''} });\n`,
+      );
+    }
+    writeMasterSettings({ stepPause: 10 });
+    const was = { env: process.env.PLAYBLOCKS_PROFILE, own: process.env[LAUNCH_ENV] };
+    t.after(() => {
+      for (const [k, v] of [
+        ['PLAYBLOCKS_PROFILE', was.env],
+        [LAUNCH_ENV, was.own],
+      ] as const)
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+    });
+    process.env.PLAYBLOCKS_PROFILE = 'Other';
+    assert.equal(launchProfile(), 'Other');
+    withScope('test', 'by the variable', () =>
+      assert.deepEqual(
+        [settingsWithSources().settings.stepPause, settingsWithSources().settings.dialogWait],
+        [40, 700],
+      ),
+    );
+    process.env[LAUNCH_ENV] = JSON.stringify({ profile: 'Shop' });
+    assert.equal(launchProfile(), 'Shop');
+    withScope('test', 'by the Workbench', () => {
+      const { settings, sources } = settingsWithSources();
+      assert.deepEqual([settings.stepPause, sources.stepPause], [30, 'profile Shop']);
+      assert.equal(settings.dialogWait, SETTINGS_DEFAULTS.dialogWait);
+    });
   });
 });
 

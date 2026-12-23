@@ -1,6 +1,5 @@
 // The settings in force and where each came from: PlayBlocks' defaults (the table's), the master
 // block, the launch block, then each block's own profile. What a setting is, is its row (table.ts).
-import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { setCallNetwork } from '../calls/index.ts';
 import { callProxy, chooseCertificate, playwrightProxy } from '../config/index.ts';
@@ -18,6 +17,9 @@ import { editDistance, PbError, type Reach } from '../registry/index.ts';
 import { type LiveTarget, recordEvent, useKeepDeep, useLiveTarget } from '../records/index.ts';
 import { refreshReserved, registerSource, settling, useMaskShort } from '../template/index.ts';
 import {
+  aboveTests,
+  blockAround,
+  LAUNCH_NAME,
   MASTER_FILE,
   MASTER_NAME,
   masterPath,
@@ -25,10 +27,12 @@ import {
   type ProfileBodyInput,
   profileBlock,
   readMaster,
+  runProfileBodies,
   wantProfileBody,
   writeMasterHeader,
 } from './master.ts';
 import { holdsReference } from './kinds.ts';
+import { namedLevels, profileFile, spelledProfile } from './profilefolder.ts';
 import {
   checkSettings,
   fillSettings,
@@ -86,9 +90,6 @@ const heldBy = new WeakMap<Scope, Map<Scope, Marks | undefined>>();
 let changes = 0;
 /** What says, compared with what it said before, that no block has set anything since. */
 export const settingsStamp = (): number => changes;
-
-/** A flow is in its caller's blocks for its settings, unless it runs with its own. */
-const blockAround = (scope: Scope): Scope | undefined => scope.settingsParent ?? scope.parent;
 
 /** The blocks a scope is in, itself first, each with what it sets as seen from there: a line goes by what it holds. */
 function* blocksFrom(scope: Scope | undefined): Generator<[Scope, Marks | undefined]> {
@@ -250,6 +251,9 @@ function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPatch {
   }
 }
 
+/** The named profile the launch switches on: it is one, the Workbench's, else the environment's. */
+export const launchProfile = (): string | undefined => workbenchLayer().profile ?? envLayer().patch.profile;
+
 /** Keys of a profile's map that say how a named profile is made, not settings. */
 export const PROFILE_PARTS = ['includes', 'ordered', 'winners', 'under', 'attributes', 'learned'];
 
@@ -322,8 +326,8 @@ export function ownSettings(scope: Scope): SettingsPatch | undefined {
 
 /** A block, as a failure names it. */
 export const blockName = (sc: Scope): string =>
-  sc.name === MASTER_NAME
-    ? `the ${MASTER_NAME}`
+  aboveTests(sc)
+    ? `the ${sc.name}`
     : sc.kind === 'run' || sc.kind === 'worker'
       ? 'a block outside every test'
       : `the ${sc.kind} "${sc.name}"`;
@@ -494,21 +498,21 @@ function useProfile(scope: Scope, p: string | Record<string, unknown>): void {
   const what = changed(before, joinedFor(scope));
   for (const fn of profileListeners) fn(scope, what);
   // A named profile's body (its standalone whenever lines) runs in this block before its next step.
-  if (typeof p === 'string') wantProfileBody(scope, p.trim());
+  if (typeof p === 'string') wantProfileBody(scope, p);
 }
 
 /**
  * A step, a group or a flow starts with a profile of its own: as `useProfile`, waiting for what a
- * reference needs worked out first (a definition worked out by async code, `{{$BROWSER.url}}`).
+ * reference needs worked out first (a definition worked out by async code, `{{$BROWSER.url}}`), and for
+ * the body of one that is named, so its guards are there for all that is inside.
  */
 export async function startProfile(scope: Scope, p: string | Record<string, unknown>): Promise<void> {
   const root = process.cwd();
   await waitedFor(
-    typeof p === 'string'
-      ? namedLevels(p).map((n) => headerOf(profileFile(root, n), `profiles/${n}/profile.ts`))
-      : p,
+    typeof p === 'string' ? namedLevels(root, p).map((n) => headerOf(profileFile(root, n))) : p,
     () => useProfile(scope, p),
   );
+  if (typeof p === 'string') await runProfileBodies(scope, root);
 }
 
 /** A test starts: the settings of the root profile, and of the one it switches on, are filled for it. */
@@ -560,19 +564,9 @@ export function profile(
   return typeof p === 'string' ? undefined : profileBlock(p, body);
 }
 
-/** The levels of a named profile, outermost first: Pega/Claims is Pega, then Pega/Claims. */
-const namedLevels = (name: string): string[] => {
-  const parts = name.split(/[/]/).filter(Boolean);
-  return parts.map((_, i) => parts.slice(0, i + 1).join('/')).filter((n) => n.toLowerCase() !== 'default');
-};
-
-/** The file a named profile's settings block is in. */
-const profileFile = (root: string, name: string): string =>
-  join(root, 'profiles', ...name.split('/'), 'profile.ts');
-
 /** The locale a named profile includes, as settings. */
 function namedProfileLocale(root: string, name: string): SettingsPatch | undefined {
-  const header = headerOf(profileFile(root, name), `profiles/${name}/profile.ts`);
+  const header = headerOf(profileFile(root, name));
   return header && localeOf(header);
 }
 
@@ -581,8 +575,8 @@ function namedProfileLocale(root: string, name: string): SettingsPatch | undefin
  * is made), checked: a named profile holds no run-wide setting and switches no other profile on.
  */
 function namedProfileSettings(root: string, name: string): SettingsPatch {
-  const rel = `profiles/${name}/profile.ts`;
-  const header = headerOf(profileFile(root, name), rel);
+  const { file, rel } = profileFile(root, name);
+  const header = headerOf({ file, rel });
   if (!header) return {};
   const { settings } = splitProfile(header);
   if ('profile' in settings)
@@ -661,13 +655,14 @@ interface Joined {
   chain: Block[];
   root: string;
   /** The profiles' files read, each as its header was. */
-  files: { file: string; rel: string; header?: Record<string, unknown> }[];
+  files: { file: string; rel: string; header?: Record<string, unknown>; name?: string }[];
   /** The environment's variables that say a setting. */
   env: (string | undefined)[];
 }
 const joined = new WeakMap<Scope, Joined>();
 
-const headerOf = (file: string, rel: string) => readBlockFile(file, 'profile', rel)?.header;
+const headerOf = ({ file, rel }: { file: string; rel: string }) =>
+  readBlockFile(file, 'profile', rel)?.header;
 
 let layerVariables: string[] | undefined;
 /** What each variable the environment's and the Workbench's layers read says now. */
@@ -689,7 +684,9 @@ function stands(j: Joined, scope: Scope): boolean {
   }
   if (i !== j.chain.length || j.root !== process.cwd()) return false;
   // A file's header is the same object while the file is as it was (`readBlockFile`).
-  if (j.files.some((f) => headerOf(f.file, f.rel) !== f.header)) return false;
+  if (j.files.some((f) => headerOf(f) !== f.header)) return false;
+  // A named one that had no file may have a folder now, in another letter case than its name is written.
+  if (j.files.some((f) => !f.header && f.name && spelledProfile(j.root, f.name) !== f.name)) return false;
   return envNow().every((v, k) => v === j.env[k]);
 }
 
@@ -755,24 +752,26 @@ function* layersOf(
   // The run, the worker and the master block's body come before the launch block; the test and
   // its steps after it.
   const isBefore = ([sc]: Block) => sc.kind === 'run' || sc.kind === 'worker' || sc.name === MASTER_NAME;
+  const isLaunch = ([sc]: Block) => sc.name === LAUNCH_NAME;
   const before = chain.filter(isBefore);
-  const after = chain.filter((b) => !isBefore(b));
+  const launch = chain.filter(isLaunch);
+  const after = chain.filter((b) => !isBefore(b) && !isLaunch(b));
   // The root profile is filled for each test: its master block's scope, or its own.
   const [test] =
     chain.find(([sc]) => sc.name === MASTER_NAME) ?? chain.find(([sc]) => sc.kind === 'test') ?? [];
   function* named(p: SettingsPatch | undefined, at = test, block?: Scope): Generator<Layer> {
     if (typeof p?.profile !== 'string') return;
-    for (const n of namedLevels(p.profile)) {
+    for (const n of namedLevels(root, p.profile)) {
       if (names.includes(n)) continue;
       names.push(n);
-      const where = `profiles/${n}/profile.ts`;
+      const f = profileFile(root, n);
       yield { patch: namedProfileLocale(root, n), from: `the locale of profile ${n}`, block };
-      const header = headerOf(profileFile(root, n), where);
+      const header = headerOf(f);
       if (header)
         yield {
           patch: namedProfileSettings(root, n),
           from: `profile ${n}`,
-          file: { header, where, at },
+          file: { header, where: f.rel, at },
           block,
         };
     }
@@ -786,7 +785,12 @@ function* layersOf(
     for (const [sc, its] of some) {
       const patch = blocksAlone ? its?.block : its?.all;
       yield* named(patch, sc, sc);
-      const from = sc.name === MASTER_NAME ? 'master' : `${sc.kind} "${sc.name}"`;
+      const from =
+        sc.name === MASTER_NAME
+          ? 'master'
+          : sc.name === LAUNCH_NAME
+            ? LAUNCH_NAME
+            : `${sc.kind} "${sc.name}"`;
       const lines = blocksAlone ? undefined : its?.lines.from;
       yield { patch, from, by: its?.by, lines, block: sc };
     }
@@ -794,9 +798,14 @@ function* layersOf(
   yield* blocks(before);
   if (moment === 'start') return;
   const env = envLayer();
-  yield* named(env.patch);
-  yield { patch: env.patch, from: 'environment', vars: env.from };
-  yield { patch: workbenchLayer(), from: 'Workbench' };
+  // The master block's own body stands around the launch block and not in it: the profile the launch
+  // switches on is not in force there, so its lines are read by the words of the root profile's.
+  const outside = !launch.length && before.some(([sc]) => sc.name === MASTER_NAME);
+  const given = (p: SettingsPatch): SettingsPatch => (outside ? { ...p, profile: undefined } : p);
+  if (!outside) yield* named({ profile: launchProfile() });
+  yield* blocks(launch);
+  yield { patch: given(env.patch), from: 'environment', vars: env.from };
+  yield { patch: given(workbenchLayer()), from: 'Workbench' };
   yield* blocks(after);
 }
 
@@ -872,8 +881,8 @@ function joinLayers(
   }
   const files = [
     { file: masterPath(root), rel: MASTER_FILE },
-    ...names.map((n) => ({ file: profileFile(root, n), rel: `profiles/${n}/profile.ts` })),
-  ].map((f) => ({ ...f, header: headerOf(f.file, f.rel) }));
+    ...names.map((name) => ({ ...profileFile(root, name), name })),
+  ].map((f) => ({ ...f, header: headerOf(f) }));
   // Shared by every read until a layer changes: nothing writes into it.
   return { settings: Object.freeze(s), sources: Object.freeze(sources), problems, until, ...from, files };
 }
@@ -980,7 +989,7 @@ function blockOfLine(scope: Scope, key: string): Scope | undefined {
     if (block && sets(patch, key)) setters.add(block);
   for (let s: Scope | undefined = scope; s; s = s.parent) {
     // Only a flow and a background run say where their settings come from.
-    if (setters.has(s) || s.kind === 'test' || s.settingsParent || s.name === MASTER_NAME) return s;
+    if (setters.has(s) || s.kind === 'test' || s.settingsParent || aboveTests(s)) return s;
     if (s.kind !== 'step') return undefined;
   }
   return undefined;
@@ -1089,8 +1098,7 @@ export function triggersInForce(scope: Scope = currentScope()): {
 } {
   const definedAt: Record<string, Scope | undefined> = {};
   for (const [sc, its] of chainOf(scope))
-    for (const n of Object.keys(its?.all.triggers ?? {}))
-      definedAt[n] = sc.name === MASTER_NAME ? undefined : sc;
+    for (const n of Object.keys(its?.all.triggers ?? {})) definedAt[n] = aboveTests(sc) ? undefined : sc;
   return { triggers: rowsInForce(currentSettings(scope)).triggers, definedAt };
 }
 

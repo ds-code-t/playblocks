@@ -10,8 +10,10 @@ export {
   runMasterBody,
   runProfileBodies,
   sourceOf,
+  useBodyRunner,
   writeMasterHeader,
 } from './master.ts';
+export { spelledProfile } from './profilefolder.ts';
 export {
   blockName,
   clearByLine,
@@ -21,6 +23,7 @@ export {
   LAUNCH_ENV,
   type LineChange,
   launchNameOf,
+  launchProfile,
   launchRows,
   masterSettings,
   neededSetting,
