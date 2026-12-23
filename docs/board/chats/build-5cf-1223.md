@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cf of docs/plan.md, urgent: what pass 5bt found (findings 1 to 5), to completion
 started: 2026-12-23T08:03:18Z
-last seen: 2026-12-23T11:12:36Z
+last seen: 2026-12-23T11:25:50Z
 inbox mark: 2026-12-23T11:24:44Z
 
 ## Log
