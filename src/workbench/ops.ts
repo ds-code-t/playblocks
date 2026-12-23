@@ -55,6 +55,7 @@ import {
   blockLabel,
   emitSpec,
   importedFlows,
+  notAName,
   parseSpec,
   quote,
   type RunShown,
@@ -601,9 +602,11 @@ const specSave = defineOp({
   tags: SPEC_WRITE,
   params: { file: { type: 'string', required: true, pos: 0 }, model: { type: 'json', required: true } },
   run(i: { file: string; model: SpecModel }, ctx) {
-    // Data blocks must parse before they are written.
+    // Data blocks must parse before they are written, and names be names: else the file would not run.
     const check = (bs: SpecModel['blocks']) => {
       for (const b of bs) {
+        const bad = notAName(b);
+        if (bad) throw new PbError('E_INPUT', `${blockLabel(b)}: ${bad}`);
         if (b.kind === 'data' && b.format === 'yaml') {
           try {
             yaml(b.text);

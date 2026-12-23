@@ -84,6 +84,21 @@ window.pbSentence = (() => {
     });
     return mine;
   }
+  /** Do something nothing is told of: how it looks alone changes. */
+  function untold(fn) {
+    B.Events.disable();
+    try {
+      return fn();
+    } finally {
+      B.Events.enable();
+    }
+  }
+  // What lies loose near a block drawn anew is pushed aside, whenever that is: never a step to undo, and
+  // never one in the middle of another.
+  const push = B.BlockSvg.prototype.bumpNeighbours;
+  B.BlockSvg.prototype.bumpNeighbours = function () {
+    untold(() => push.call(this));
+  };
   /** What an event brings about goes with it: undone in the same step, and no step where the event is an undo. */
   function comesOf(e, fn) {
     // The event stands in the undo stack itself, so one of no group is given the one they share.
@@ -95,13 +110,7 @@ window.pbSentence = (() => {
    * is at that moment, and done again it makes that.
    */
   function whole(make) {
-    B.Events.disable();
-    let b;
-    try {
-      b = make();
-    } finally {
-      B.Events.enable();
-    }
+    const b = untold(make);
     if (B.Events.isEnabled()) B.Events.fire(new B.Events.BlockCreate(b));
     return b;
   }
@@ -114,7 +123,8 @@ window.pbSentence = (() => {
     });
   /**
    * Lay a block out anew: its extra state says all of its layout, so that is what an undo brings back,
-   * and what is moved on the way is no step of its own.
+   * and what is moved on the way is no step of its own. That has a group to itself: Blockly makes one move
+   * of two of a block that follow each other in a group, recorded or not, and an undo would miss the other.
    */
   function reshape(b, fn) {
     const state = () => JSON.stringify(b.saveExtraState());
@@ -122,7 +132,7 @@ window.pbSentence = (() => {
     b.reshaping_ = true;
     const old = state();
     try {
-      inGroup(B.Events.getGroup(), false, fn);
+      inGroup(true, false, fn);
     } finally {
       b.reshaping_ = false;
     }
@@ -858,33 +868,37 @@ window.pbSentence = (() => {
       } else this.cut_ = now;
       later(() => lineChanged(this));
     },
+    /** Its value written a moment after a field took one, in the same step to undo. */
+    setLater_(raw) {
+      const group = openStep();
+      later(() => {
+        if (!this.isDeadOrDying?.()) inGroup(group, true, () => this.setValue_(raw()));
+      });
+    },
     /** An edit ended: an emptied reference goes, the value is written again and the line read again. */
     commit_() {
-      later(() => {
-        if (this.isDeadOrDying?.()) return;
+      this.setLater_(() => {
         const cut = this.cut_;
         const [q] = quotes();
         if (!cut) {
           // Words in a slot of a custom step are a value as they are; any typed in their place stand in quotes.
           const typed = this.value_();
           const words = typed !== this.raw_ && this.getParent()?.custom_ && !/["'{}]/.test(typed);
-          return this.setValue_(
-            words && !segmentsOf(typed)
-              ? rawOf({ open: q, close: q, segs: [{ t: 'text', v: typed }] })
-              : typed,
-          );
+          return words && !segmentsOf(typed)
+            ? rawOf({ open: q, close: q, segs: [{ t: 'text', v: typed }] })
+            : typed;
         }
         let segs = this.liveSegs_().filter((x) => x.t !== 'ref' || x.v.trim());
         if (!segs.length) segs = [{ t: 'text', v: '' }];
-        if (cut.slot) return this.setValue_(rawOf({ ...cut, segs }));
+        if (cut.slot) return rawOf({ ...cut, segs });
         const quoted = cut.open || segs.length > 1 || segs.some((x) => x.t === 'text');
         const open = cut.open || (quoted ? '"' : '');
         const close = cut.open ? cut.close : open;
         const raw = rawOf({ open, close, segs });
-        if (!S().readsAsStep(raw)) return this.setValue_(raw);
+        if (!S().readsAsStep(raw)) return raw;
         // A text wholly in parentheses goes in double quotes.
         const inside = segs.map((x) => (x.t === 'text' ? { ...x, v: R().inQuotes(x.v) } : x));
-        this.setValue_(rawOf({ open: q, close: q, segs: inside }));
+        return rawOf({ open: q, close: q, segs: inside });
       });
     },
     /** One field per word run and per reference; a value the cut does not take is one text field. */
@@ -938,7 +952,7 @@ window.pbSentence = (() => {
               (v) => {
                 // A choice is a word, in quotes whatever stood there (a number stands without).
                 const [open, close] = cut.open ? [cut.open, cut.close] : ['"', '"'];
-                later(() => this.setValue_(rawOf({ open, close, segs: [{ t: 'text', v }] })));
+                this.setLater_(() => rawOf({ open, close, segs: [{ t: 'text', v }] }));
                 return v;
               },
             );
@@ -1308,6 +1322,16 @@ window.pbSentence = (() => {
         joins,
       );
     },
+    /** A drag is over (its group): the gap it left among the phrases closes in the same step, and a line left with none goes. */
+    dragOver_(group) {
+      const e = { group, recordUndo: true };
+      this.tidying_ = true;
+      try {
+        comesOf(e, () => this.tidy_(e));
+      } finally {
+        this.tidying_ = false;
+      }
+    },
     /** Its phrases in this order with these joins: each that stands elsewhere is moved to its slot. */
     place_(ps, joins) {
       const moved = ps.filter((p, i) => this.getInputTargetBlock(`P${i}`) !== p);
@@ -1650,6 +1674,7 @@ window.pbSentence = (() => {
           line.setWarningText(null);
           line.warn_?.();
           line.getSvgRoot?.()?.classList.remove('sb-unread');
+          if (line.looks_) applyLooks(line, { phrases: line.looks_ });
           return;
         }
         try {
@@ -2473,6 +2498,8 @@ window.pbSentence = (() => {
   /** Fill a line block from the model spec.open gives (its pieces), keeping its data for a byte-exact save. */
   function fromModel(line, m) {
     buildLine(line, m.pieces);
+    // How the grammar has the line of the file drawn: undone to what the file says, it is not read again.
+    line.looks_ = m.pieces.phrases.map(({ look }) => ({ look }));
     line.refresh_();
   }
 
@@ -2680,6 +2707,8 @@ window.pbSentence = (() => {
     // How it is undone: the step a change belongs to, a new layout as one state, a block told of whole.
     making,
     inGroup,
+    comesOf,
+    untold,
     asOne,
     openStep,
     reshape,

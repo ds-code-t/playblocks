@@ -197,3 +197,65 @@ ${three('Group', '        ')}
     assert.equal(text, want, says);
   }
 });
+
+test('what comes loose is not lost: a thing goes to the slot left free, a phrase is a line, and a save says what it leaves out', async (t) => {
+  const lines = (...said: string[]) =>
+    `import { pb, test } from 'playblocks';\n\ntest('p', async () => {\n${said.map((l) => `  await pb('${l}');\n`).join('')}});\n`;
+  const { page, save } = await open(
+    t,
+    lines('enter "Ada" into the "Name" Textbox, then click the "Save" Button', 'click the "Go" Button'),
+  );
+  const slot = (says: string, phrase: number, k: number) =>
+    `stepOf('${says}').getInputTargetBlock('P${phrase}').getInputTargetBlock('X${k}')`;
+  const [from, by] = (await page.evaluate(`(() => {
+    const [a, b] = [${slot('"Save"', 1, 0)}, ${slot('"Go"', 0, 0)}].map((x) => x.getSvgRoot().getBoundingClientRect());
+    return [[a.x + a.width - 12, a.y + 4], [b.x - a.x + 3, b.y - a.y + 3]];
+  })()`)) as [[number, number], [number, number]];
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(from[0] + 15, from[1] + 5, { steps: 4 });
+  await page.mouse.move(from[0] + by[0], from[1] + by[1], { steps: 10 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  const swapped = [
+    'enter "Ada" into the "Name" Textbox, then click the "Go" Button',
+    'click the "Save" Button',
+  ];
+  assert.deepEqual(await save(), { said: `Saved ${FILE}`, text: lines(...swapped) });
+  /** Copied and pasted, as a person does it with a block selected. */
+  const paste = async (find: string) => {
+    await page.evaluate(`window.Blockly.getFocusManager().focusNode(${find})`);
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Control+v');
+    await page.waitForTimeout(500);
+  };
+  // A thing lives in a slot alone, so one that lies in none is not in the file, and that is said.
+  await paste(slot('"Ada"', 1, 0));
+  assert.deepEqual(await save(), {
+    said: 'No changes; left out, in no slot: the "Go" Button',
+    text: lines(...swapped),
+  });
+  await paste(`stepOf('"Ada"').getInputTargetBlock('P1')`);
+  const { said, text } = await save();
+  assert.equal(said, `Saved ${FILE}`);
+  assert.equal(text.split(`click the "Go" Button`).length, 3, text);
+  assert.ok(!text.includes(`pb('')`), text);
+});
+
+test('a name that code cannot have is refused as the test is saved, and the file stays as it is', async (t) => {
+  const spec = `import { pb, test } from 'playblocks';\n\ntest('p', async () => {\n  const total = await pb('run "tests/pay.spec.ts > Pays"');\n});\n`;
+  const { page, save } = await open(t, spec);
+  const call = (to: string) =>
+    page.evaluate(
+      `window.pbWorkspace.getAllBlocks(true).find((b) => b.type === 'pb_run').setFieldValue('${to}', 'SAVEAS')`,
+    );
+  for (const name of ['two words', 'new', '1st']) {
+    await call(name);
+    await page.click('#save');
+    await page.waitForFunction(
+      `document.querySelector('#status').textContent.includes('"${name}" is no name in code')`,
+    );
+  }
+  await call('sum');
+  assert.equal((await save()).text, spec.replace('total', 'sum'));
+});

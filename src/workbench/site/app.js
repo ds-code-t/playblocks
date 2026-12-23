@@ -3244,6 +3244,7 @@
   /** Another test of the open file (or its setup): the canvas's edits stay in the file's model. */
   async function switchTest(name) {
     if (!state.file) throw new Error('no file is open');
+    const left = saidLeftOut();
     state.full = fullModel();
     window.pbSelection.keepFor(viewKey());
     state.test = pickTest(state.full, name);
@@ -3251,7 +3252,7 @@
     await window.pbTabs?.opened(state.file, true);
     window.pbSelection.restoreFor(viewKey());
     await Blockly.renderManagement?.finishQueuedRenders?.();
-    status(`${state.file}: ${state.test === TV.SETUP ? 'the file setup' : state.test.label}`);
+    status(`${state.file}: ${state.test === TV.SETUP ? 'the file setup' : state.test.label}${left}`);
     window.pbReportGui?.();
     return { file: state.file, test: viewName() };
   }
@@ -3322,10 +3323,16 @@
     };
   }
   const currentModel = () => fullModel();
+  /** What the file's model has no place for, said with what is done: a value that lies in no slot. */
+  function saidLeftOut() {
+    const left = window.pbBlocks.leftOut(ws);
+    return left.length ? `; left out, in no slot: ${left.join(', ')}` : '';
+  }
   async function save() {
+    const left = saidLeftOut();
     const [r] = await call('spec.save', { file: state.file, model: currentModel() });
     await open(state.file, true, viewName(), true);
-    status(r.changed ? `Saved ${state.file}` : 'No changes');
+    status(`${r.changed ? `Saved ${state.file}` : 'No changes'}${left}`);
     return r;
   }
   $('#save').addEventListener('click', () => save().catch((e) => status(e.message, true)));

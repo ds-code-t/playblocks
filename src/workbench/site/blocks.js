@@ -1396,35 +1396,53 @@ window.pbBlocks = (() => {
     }
   }
   /**
-   * Watch a work area that has a root: loose stacks are greyed as they come and go, and a value block
-   * dropped loose goes back to the slot it came from (one from the toolbox is taken off again), so
-   * nothing loose is ever lost on save. A work area that keeps everything as it lies (the scratch
-   * area, kept whole in browser storage) says so with keepsLoose.
+   * Watch a work area that has a root: loose stacks are greyed as they come and go, a phrase that comes
+   * loose (dropped beside every slot, pasted) is a line of its own, and a value block dropped loose goes
+   * back to the slot it came from (one from the toolbox is taken off again). What a dropped one pushes
+   * out of its slot goes to the slot the dropped one left, if that takes it. A work area that keeps
+   * everything as it lies (the scratch area, kept whole in browser storage) says so with keepsLoose.
    */
   function watchRoot(ws, opts = {}) {
     if (ws.pbWatched) return;
     ws.pbWatched = true;
     const slotOf = new Map();
     let queued = false;
+    /** The value blocks in no slot; a phrase is not one of them. */
+    const values = () =>
+      ws.getTopBlocks(false).filter((t) => t.outputConnection && !window.pbSentence?.isPhrase(t));
+    let lay = new Set();
+    /** A value block in no slot put in this one, or else taken off, and said. */
+    const settle = (b, was, said) => {
+      const conn = was && ws.getBlockById(was.parent)?.getInput(was.input)?.connection;
+      if (conn && !conn.targetBlock() && ws.connectionChecker.canConnect(conn, b.outputConnection, false))
+        conn.connect(b.outputConnection);
+      else {
+        b.dispose(false);
+        opts.note?.(said);
+      }
+    };
     ws.addChangeListener((e) => {
+      const S = window.pbSentence;
       if (e.type === B.Events.BLOCK_MOVE && e.oldParentId && !e.newParentId) {
         const b = ws.getBlockById(e.blockId);
         if (b?.outputConnection) slotOf.set(e.blockId, { parent: e.oldParentId, input: e.oldInputName });
       }
+      // One pasted, or made a copy of; one dragged out of the toolbox is let go somewhere yet.
+      if (e.type === B.Events.BLOCK_CREATE && e.recordUndo && !ws.isDragging()) {
+        const b = ws.getBlockById(e.blockId);
+        if (S?.isPhrase(b) && !b.getParent()) S.comesOf(e, () => S.dropLoose(b));
+      }
+      if (e.type === B.Events.BLOCK_DRAG && e.isStart) lay = new Set(values().map((t) => t.id));
       if (e.type === B.Events.BLOCK_DRAG && !e.isStart) {
         const b = ws.getBlockById(e.blockId);
         // What becomes of a block dropped loose is undone with the drag.
-        window.pbSentence?.inGroup(e.group || true, true, () => {
-          if (window.pbSentence.isPhrase(b) && !b.getParent()) window.pbSentence.dropLoose(b);
-          else if (b?.outputConnection && !b.getParent() && rootsOf(ws).length && !opts.keepsLoose) {
-            const was = slotOf.get(b.id);
-            const conn = was && ws.getBlockById(was.parent)?.getInput(was.input)?.connection;
-            if (conn && !conn.targetBlock()) conn.connect(b.outputConnection);
-            else {
-              b.dispose(false);
-              opts.note?.('A value goes in a slot: drop it on one');
-            }
-          }
+        S?.inGroup(e.group || true, true, () => {
+          if (S.isPhrase(b) && !b.getParent()) S.dropLoose(b);
+          if (!rootsOf(ws).length || opts.keepsLoose) return;
+          const was = slotOf.get(e.blockId);
+          for (const t of values())
+            if (t === b) settle(b, was, 'A value goes in a slot: drop it on one');
+            else if (!lay.has(t.id)) settle(t, was, `${t} gave up its slot and is gone; undo brings it back`);
         });
         slotOf.delete(e.blockId);
       }
@@ -1436,6 +1454,12 @@ window.pbBlocks = (() => {
       }, 0);
     });
   }
+  /** What a save leaves out, as a value lives in a slot alone: each value block that lies in none, as a line writes it. */
+  const leftOut = (ws) =>
+    ws
+      .getTopBlocks(true)
+      .filter((t) => t.outputConnection)
+      .map(String);
   /** A loose stack as the file keeps it: parked(async () => { ... }), its text kept when it came from the file. */
   function parkedModel(top) {
     const d = getData(top).parked;
@@ -2054,28 +2078,38 @@ window.pbBlocks = (() => {
   function enableNesting(ws) {
     // The blocks that were given a place for the time of the drag.
     const opened = new Set();
-    ws.addChangeListener((e) => {
-      if (e.type !== B.Events.BLOCK_DRAG) return;
+    // A step line takes nested steps only where its colon says so (its C is always there then).
+    const open = (e) => {
       const dragged = ws.getBlockById(e.blockId);
       const moving = new Set(dragged ? dragged.getDescendants(false).map((x) => x.id) : []);
       for (const b of ws.getAllBlocks(false)) {
-        if (!NESTABLE.has(b.type) || moving.has(b.id)) continue;
-        // A step line takes nested steps only where its colon says so (its C is always there then).
-        if (b.type === 'pb_line') continue;
-        if (e.isStart) {
-          if (!b.getInput('THEN')) {
-            opened.add(b.id);
-            thenInput(b);
-            b.render?.();
-          }
-        } else if (b.getInput('THEN') && !b.getInputTargetBlock('THEN')) {
-          // Where the drag took the last step out, its place goes in the same step to undo.
-          const { inGroup, reshape } = window.pbSentence;
-          inGroup(e.group, !opened.has(b.id), () => reshape(b, () => holdUnder(b, false)));
-          b.render?.();
-        }
+        if (!NESTABLE.has(b.type) || b.type === 'pb_line' || moving.has(b.id) || b.getInput('THEN')) continue;
+        opened.add(b.id);
+        thenInput(b);
+        b.render?.();
       }
-      if (!e.isStart) opened.clear();
+    };
+    // Where the drag took the last step out, its place goes in the same step to undo.
+    const close = (e) => {
+      const { inGroup, reshape, untold } = window.pbSentence;
+      const loose = ws.getBlockById(e.blockId);
+      const at = loose && !loose.getParent() && loose.getRelativeToSurfaceXY();
+      for (const b of ws.getAllBlocks(false)) {
+        if (!NESTABLE.has(b.type)) continue;
+        if (b.type === 'pb_line') b.dragOver_(e.group);
+        if (!b.getInput('THEN') || b.getInputTargetBlock('THEN')) continue;
+        inGroup(e.group, !opened.has(b.id), () =>
+          b.type === 'pb_line' ? b.refresh_() : reshape(b, () => holdUnder(b, false)),
+        );
+        b.render?.();
+      }
+      opened.clear();
+      // What was let go loose stays where it was let go: what it becomes there goes by its place.
+      const now = at && loose.getRelativeToSurfaceXY();
+      if (now) untold(() => loose.moveBy(at.x - now.x, at.y - now.y));
+    };
+    ws.addChangeListener((e) => {
+      if (e.type === B.Events.BLOCK_DRAG) (e.isStart ? open : close)(e);
     });
   }
 
@@ -2687,6 +2721,7 @@ window.pbBlocks = (() => {
     rootOf,
     rootsOf,
     isLoose,
+    leftOut,
     looseOf,
     refreshParked,
     placeLoose,

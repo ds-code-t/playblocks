@@ -437,7 +437,18 @@ test("a flow's block has a row for each input: its name, its kind, its default a
   assert.ok(text.includes('async ({ size }) => {'), "the function's own parameters stay");
   // A kind that is none is said on the block.
   await page.evaluate(`${flow}.setFieldValue('Rwo', 'K_1')`);
+  const saying = (k: number, kind: string, re: RegExp) =>
+    page
+      .evaluate(`${flow}.setFieldValue('${kind}', 'K_${k}')`)
+      .then(() => page.waitForFunction(`${re}.test(${flow}.getIcon('warning')?.getText?.() ?? '')`));
   await page.waitForFunction(`/no kind is called Rwo/.test(${flow}.getIcon('warning')?.getText?.() ?? '')`);
+  // Of two, each is said, and a right one in one row takes back what is said of that row alone.
+  await saying(0, 'Lnik', /(?=[\s\S]*no kind is called Rwo)[\s\S]*no kind is called Lnik/);
+  await saying(0, 'text', /^(?=[\s\S]*no kind is called Rwo)(?![\s\S]*Lnik)/);
+  await page.evaluate(`${flow}.addInput_()`);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(`/no kind is called Rwo/.test(${flow}.getIcon('warning')?.getText?.() ?? '')`);
+  await saying(1, 'Row', /^$/);
 });
 
 test('an input called something else is saved under that name alone; one with no name of its own is said, and never lost', async (t) => {
@@ -460,6 +471,22 @@ test('an input called something else is saved under that name alone; one with no
   await said(/An input has no name: it is saved as "buyer2"/);
   await name(1, 'buyer');
   await said(/^Two inputs are called "buyer": it is saved as "paid"/);
+  // What was typed stays when a row comes or goes, and so does what is said of it.
+  await page.evaluate(`${flow}.addInput_()`);
+  await page.keyboard.press('Escape');
+  const typed = () => page.evaluate(`${flow}.said_()`);
+  assert.deepEqual(await typed(), ['how big', 'buyer', 'buyer', 'input']);
+  await said(/^Two inputs are called "buyer": it is saved as "paid"/);
+  await page.evaluate(`${flow}.dropInput_(3)`);
+  assert.deepEqual(await typed(), ['how big', 'buyer', 'buyer']);
+  // Undone and done again too.
+  await page.evaluate('window.pbWorkspace.undo(false)');
+  assert.deepEqual(await typed(), ['how big', 'buyer', 'buyer', 'input']);
+  await page.evaluate('window.pbWorkspace.undo(true)');
+  assert.deepEqual(await typed(), ['how big', 'buyer', 'buyer']);
+  // A number is no name: code would put it in front of all the others.
+  await name(2, '2');
+  await said(/^"2" is a number and no name for an input: it is saved as "paid"/);
   await save(page);
   // The rest of the file, its comment and its steps, stays as it is written.
   assert.equal(readFileSync(file, 'utf8'), FLOW.replace("size: { kind: 'text'", "'how big': { kind: 'text'"));

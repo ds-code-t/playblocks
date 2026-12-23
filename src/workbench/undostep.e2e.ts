@@ -38,8 +38,11 @@ test('p', async () => {
 
 type Line = { sentence: string; body?: Line[] };
 
-async function open(t: { after(fn: () => unknown): void }): Promise<{ page: Page; dir: string }> {
-  const dir = freshProject(t as never, { 'package.json': '{ "type": "module" }\n', [FILE]: SPEC });
+async function open(
+  t: { after(fn: () => unknown): void },
+  spec = SPEC,
+): Promise<{ page: Page; dir: string }> {
+  const dir = freshProject(t as never, { 'package.json': '{ "type": "module" }\n', [FILE]: spec });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
   const page = await browser.newPage({ viewport: { width: 1400, height: 1100 } });
@@ -98,6 +101,24 @@ async function eachWay(page: Page, acts: [name: string, act: () => Promise<unkno
 /** Focus a block, as a click on it does. */
 const focus = (page: Page, find: string) =>
   page.evaluate(`window.Blockly.getFocusManager().focusNode(${find})`);
+/** What is drawn at a point taken there and let go so far from it, the way a mouse does it. */
+async function carry(page: Page, from: [number, number], x: number, y: number) {
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(from[0] + 20, from[1] + 5, { steps: 4 });
+  await page.mouse.move(from[0] + x, from[1] + y, { steps: 10 });
+  await page.mouse.up();
+}
+/** Something drawn taken by its middle. */
+const drop = async (page: Page, find: string, x: number, y: number) =>
+  carry(
+    page,
+    (await page.evaluate(
+      `(() => { const r = ${find}.getSvgRoot().getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`,
+    )) as [number, number],
+    x,
+    y,
+  );
 async function save(page: Page): Promise<string> {
   await page.evaluate(() => {
     document.querySelector('#status')!.textContent = '';
@@ -112,16 +133,6 @@ async function save(page: Page): Promise<string> {
 test('a line changed, undone and done again', async (t) => {
   const { page, dir } = await open(t);
   const run = (code: string) => page.evaluate(`(async () => { const S = window.pbSentence; ${code} })()`);
-  const drop = async (find: string, x: number, y: number) => {
-    const at = (await page.evaluate(
-      `(() => { const r = ${find}.getSvgRoot().getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`,
-    )) as [number, number];
-    await page.mouse.move(...at);
-    await page.mouse.down();
-    await page.mouse.move(at[0] + 20, at[1] + 5, { steps: 4 });
-    await page.mouse.move(at[0] + x, at[1] + y, { steps: 10 });
-    await page.mouse.up();
-  };
   const claim = (says: string) =>
     `const p = stepOf('"Ada"').getInputTargetBlock('P1'); p.setFieldValue('${says}', 'W' + p.tpl_.findIndex((x) => x.joint));`;
   await focus(page, `stepOf('"Save"')`);
@@ -175,7 +186,7 @@ test('a line changed, undone and done again', async (t) => {
     ],
     [
       'a phrase dropped loose, a line of its own',
-      () => drop(`stepOf('"Ada"').getInputTargetBlock('P1').getField('W0')`, 300, 400),
+      () => drop(page, `stepOf('"Ada"').getInputTargetBlock('P1').getField('W0')`, 300, 400),
       /"enter \\"Ada\\" into the \\"Name\\" Textbox".*"ensure the/,
     ],
     [
@@ -262,4 +273,116 @@ test('a verb changed before a claim stays when the claim is undone; what is done
       )
       .replace(`, async () => {\n    await pb('click the "Under" Button');\n  });`, ');'),
   );
+});
+
+test('a phrase, the steps under a line and a value are each one act, by the mouse and the keys', async (t) => {
+  // With a run line that holds no steps: it gets a place for some while something is dragged.
+  const spec = SPEC.replace(
+    `async () => {\n`,
+    `async () => {\n  await pb('run "tests/pay.spec.ts > Pays"');\n`,
+  )
+    .replace(
+      /\}\);\n$/,
+      `  await pb('click the "One" Button, then click the "Two" Button, then click the "Three" Button');\n});\n`,
+    )
+    .replace(
+      `    await pb('click the "Under" Button');\n`,
+      `    await pb('click the "Under" Button');\n    await pb('click the "Lower" Button');\n`,
+    );
+  const { page, dir } = await open(t, spec);
+  /** Where a block or a field is drawn. */
+  const at = (find: string) =>
+    page.evaluate(
+      `(() => { const r = ${find}.getSvgRoot().getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()`,
+    ) as Promise<{ x: number; y: number; w: number; h: number }>;
+  const phrase = (says: string, k: number) => `stepOf('${says}').getInputTargetBlock('P${k}')`;
+  /** A line taken by its edge, with those below it, and let go so far from there. */
+  const pull = async (says: string, x: number, y: number) => {
+    const r = await at(`stepOf('${says}')`);
+    await carry(page, [r.x + 5, r.y + 8], x, y);
+  };
+  /** From one block's corner to another's. */
+  const between = async (one: string, other: string) => {
+    const [a, b] = [await at(one), await at(other)];
+    return [b.x - a.x + 2, b.y - a.y - 2] as const;
+  };
+  /** How far the lines below the run line stand down while it has a place for steps. */
+  const DOWN = 24;
+  await focus(page, `stepOf('"Save"')`);
+  await eachWay(page, [
+    [
+      'a phrase dropped in front of the first one of its line',
+      async () => {
+        const [x, y] = await between(phrase('"Ada"', 1), phrase('"Ada"', 0));
+        await drop(page, `${phrase('"Ada"', 1)}.getField('W0')`, x, y + DOWN);
+      },
+      /"ensure the \\"Total\\" Text is visible, then enter \\"Ada\\" into the \\"Name\\" Textbox"/,
+    ],
+    [
+      'the last of three phrases dropped in front of the first',
+      async () => {
+        const [x, y] = await between(phrase('"One"', 2), phrase('"One"', 0));
+        await drop(page, `${phrase('"One"', 2)}.getField('W0')`, x, y + DOWN);
+      },
+      /"click the \\"Three\\" Button, then click the \\"One\\" Button, then click the \\"Two\\" Button"/,
+    ],
+    [
+      'a phrase let go on the run line, a line of its own after it',
+      async () => {
+        const [x, y] = await between(phrase('"Ada"', 1), `stepOf('pay.spec')`);
+        await drop(page, `${phrase('"Ada"', 1)}.getField('W0')`, x + 14, y + 30);
+      },
+      /Pays\\""\},\{"sentence":"ensure the \\"Total\\" Text is visible"\},\{"sentence":"click the \\"Save\\"/,
+    ],
+    [
+      'the only phrase of a line dropped into another: the line goes',
+      async () => {
+        const [x, y] = await between(phrase('"Save"', 0), phrase('"Ada"', 0));
+        await drop(page, `${phrase('"Save"', 0)}.getField('W0')`, x, y + DOWN);
+      },
+      /Pays\\""\},\{"sentence":"click the \\"Save\\" Button with the \\"x\\" Text, then enter \\"Ada\\"/,
+    ],
+    [
+      'all steps under a line dragged off, loose',
+      () => pull('"Under"', 500, 300),
+      /"click the \\"Top\\" Button"\}.*\{"sentence":"click the \\"Under\\" Button"\},\{"sentence":"click the \\"Lower\\" Button"\}\]$/,
+    ],
+    [
+      'all steps under a line dragged two lines up',
+      async () => {
+        const [x, y] = await between(`stepOf('"Under"')`, `stepOf('"Ada"')`);
+        await pull('"Under"', x, y + DOWN);
+      },
+      /with the \\"x\\" Text"\},\{"sentence":"click the \\"Under\\" Button"\},\{"sentence":"click the \\"Lower\\" Button"\},\{"sentence":"enter/,
+    ],
+    [
+      'a value typed in a slot',
+      async () => {
+        const f = await at(`slotOf('"Ada"', 0, 0).getField('T0')`);
+        await page.mouse.click(f.x + f.w / 2, f.y + f.h / 2);
+        await page.keyboard.press('Control+a');
+        await page.keyboard.type('Bob');
+        await page.keyboard.press('Enter');
+      },
+      /enter \\"Bob\\" into/,
+    ],
+  ]);
+  assert.match(await save(page), /^No changes/);
+  assert.equal(readFileSync(join(dir, FILE), 'utf8'), spec, 'all of it taken back, the file stays as it was');
+});
+
+test('a line taken back to what the file says is drawn as it was, without being read again', async (t) => {
+  const { page } = await open(t);
+  const quiet = () =>
+    page.evaluate(`!!stepOf('"Save"').getInputTargetBlock('P0').getSvgRoot().closest('.sb-r-rest')`);
+  assert.equal(await quiet(), false);
+  await page.evaluate(`stepOf('"Save"').getInputTargetBlock('P0').setFieldValue('get ', 'W0')`);
+  await page.waitForFunction(
+    `!!stepOf('"Save"').getInputTargetBlock('P0').getSvgRoot().closest('.sb-r-rest')`,
+  );
+  await focus(page, `stepOf('"Save"')`);
+  await page.keyboard.press('Control+z');
+  await settle(page);
+  assert.match(JSON.stringify(await steps(page)), /"click the \\"Save\\"/);
+  assert.equal(await quiet(), false);
 });

@@ -1526,6 +1526,15 @@ function parseStatement(stmt: string): Block {
   return container({ kind: 'code', code: code.replace(/\s+$/, '') }, stmt);
 }
 
+/** Why a name a block has in code is none ("two words", "new"); undefined for a block whose name is right, or that has none. */
+export function notAName(b: Block): string | undefined {
+  // A table's name is a key it is saved under, not one of code.
+  const name =
+    b.kind === 'flow' || b.kind === 'data' ? b.name : b.kind !== 'table' && 'saveAs' in b ? b.saveAs : '';
+  if (!name || (/^\w+$/.test(name) && babel(`const ${name} = 1;`))) return undefined;
+  return `"${name}" is no name in code: write it in letters, digits and _, not beginning with a digit, and none of the language's own words`;
+}
+
 /** Every list of steps a block holds, in the order they are written. */
 export function stepLists(b: Block): Block[][] {
   return STEP_PLACES.map((place) => (b as Held)[place]).filter((l): l is Block[] => !!l);

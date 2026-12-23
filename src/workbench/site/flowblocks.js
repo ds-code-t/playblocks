@@ -514,6 +514,9 @@
     }
   };
 
+  /** A name that is a number: a map in code gives those first, whatever stands in front of them. */
+  const isNumber = (name) => /^\d+$/.test(name);
+
   /** Rows of the flow's block: each input by its name, its kind, its default and what it is. */
   const flow = B.Blocks.pb_flow;
   const shape = flow.init;
@@ -521,27 +524,31 @@
     init() {
       shape.call(this);
       this.inputs_ = [];
+      // What is wrong with each kind that is none, by the kind as it is written.
+      this.noKinds_ = new Map();
       this.getInput('HEAD')?.appendField(
         button(PICK, 'add an input', () => this.addInput_()),
         'MORE',
       );
     },
     saveExtraState() {
-      const [inputs, from] = [this.readInputs_(), this.from_()];
+      const [inputs, from, typed] = [this.readInputs_(), this.from_(), this.typed_()];
       return {
         ...(inputs ? { inputs } : {}),
         ...(from ? { from } : {}),
+        ...(typed ? { typed } : {}),
         ...(this.code_ ? { code: this.code_ } : {}),
       };
     },
     loadExtraState(st) {
-      this.showInputs_(st.inputs, st.code, st.from);
+      this.showInputs_(st.inputs, st.code, st.from, st.typed);
     },
     /**
-     * Lay a row out for each input (`from`: the name in the file of each that has another); what only
-     * running the file tells is shown as the code it is.
+     * Lay a row out for each input (`from`: the name in the file of each that has another; `typed`: what
+     * stands in the field of each that is not saved under it); what only running the file tells is shown
+     * as the code it is.
      */
-    showInputs_(inputs, code, from = {}) {
+    showInputs_(inputs, code, from = {}, typed = {}) {
       for (const inp of [...this.inputList]) if (/^IN_/.test(inp.name)) this.removeInput(inp.name);
       this.code_ = code;
       this.inputs_ = Object.entries(inputs ?? {}).map(([name, def]) => ({
@@ -549,7 +556,6 @@
         def,
         from: from[name] ?? name,
       }));
-      this.setWarningText(null, 'name');
       this.getField('MORE')?.setVisible(!code);
       const place = (inp) => this.moveInputBefore(inp.name, 'BODY');
       if (code) {
@@ -573,12 +579,14 @@
           `X_${k}`,
         );
         row.appendField('takes');
-        text('N', name, 'Its name: the steps read it as {{name}}, and a call fills it by it').setValidator(
-          (v) => {
-            later(() => this.askNames_());
-            return v;
-          },
-        );
+        text(
+          'N',
+          typed[name] ?? name,
+          'Its name: the steps read it as {{name}}, and a call fills it by it',
+        ).setValidator((v) => {
+          later(() => this.askNames_());
+          return v;
+        });
         text(
           'K',
           def.kind,
@@ -601,20 +609,35 @@
         text('H', def.help ?? '', 'What it is, in a sentence');
         place(row);
       });
+      this.askNames_();
+      this.sayKinds_();
     },
     /**
-     * The name each row is saved under: its own, and for a row with none, or with one that another row
-     * has, the one it had. So no input is lost over its name.
+     * The name each row is saved under: its own, and for a row with none, with one that another row has or
+     * with a number (code puts those in front of all others), the one it had. So no input is lost over its
+     * name.
      */
     names_() {
-      const said = this.inputs_.map((_, k) => String(this.getFieldValue(`N_${k}`) ?? '').trim());
+      const said = this.said_();
       const out = said.map((n, k) => (n === this.inputs_[k].name ? n : undefined));
       said.forEach((n, k) => {
         if (out[k] === undefined)
           out[k] =
-            n && !out.includes(n) ? n : freeName(this.inputs_[k].name, (x) => [...out, ...said].includes(x));
+            n && !isNumber(n) && !out.includes(n)
+              ? n
+              : freeName(this.inputs_[k].name, (x) => [...out, ...said].includes(x));
       });
       return out;
+    },
+    /** What stands in the field of each row's name. */
+    said_() {
+      return this.inputs_.map((_, k) => String(this.getFieldValue(`N_${k}`) ?? '').trim());
+    },
+    /** What stands in the name's field of each input that is saved under another, by the name it is saved under. */
+    typed_() {
+      const said = this.said_();
+      const other = this.names_().flatMap((n, k) => (n === said[k] ? [] : [[n, said[k]]]));
+      return other.length ? Object.fromEntries(other) : undefined;
     },
     /** The name in the file of each input that has another now; undefined for none. */
     from_() {
@@ -626,11 +649,13 @@
     /** Say which rows are not saved under the name they show. */
     askNames_() {
       if (this.isDeadOrDying?.()) return;
-      const wrong = this.names_().flatMap((n, k) => {
-        const said = String(this.getFieldValue(`N_${k}`) ?? '').trim();
-        if (said === n) return [];
-        const why = said ? `Two inputs are called "${said}"` : 'An input has no name';
-        return [`${why}: it is saved as "${n}" until it has a name of its own`];
+      const wrong = Object.entries(this.typed_() ?? {}).map(([n, said]) => {
+        const why = isNumber(said)
+          ? `"${said}" is a number and no name for an input`
+          : said
+            ? `Two inputs are called "${said}"`
+            : 'An input has no name';
+        return `${why}: it is saved as "${n}" until it has a name of its own`;
       });
       this.setWarningText(wrong.length ? wrong.join('\n') : null, 'name');
     },
@@ -654,26 +679,32 @@
     addInput_() {
       const now = this.readInputs_() ?? {};
       const name = freeName('input', (n) => n in now);
-      const from = this.from_();
-      reshape(this, () => this.showInputs_({ ...now, [name]: { kind: 'text' } }, undefined, from));
+      const [from, typed] = [this.from_(), this.typed_()];
+      reshape(this, () => this.showInputs_({ ...now, [name]: { kind: 'text' } }, undefined, from, typed));
       S.render(this);
       this.getField(`N_${this.inputs_.length - 1}`)?.showEditor?.();
     },
     dropInput_(k) {
       const gone = this.names_()[k];
       const left = Object.entries(this.readInputs_() ?? {}).filter(([name]) => name !== gone);
-      const from = this.from_();
-      reshape(this, () => this.showInputs_(Object.fromEntries(left), undefined, from));
+      const [from, typed] = [this.from_(), this.typed_()];
+      reshape(this, () => this.showInputs_(Object.fromEntries(left), undefined, from, typed));
       S.render(this);
     },
-    /** Say what is wrong with a kind that is none. */
+    /** Ask whether a kind is one. */
     async askKind_(kind) {
       try {
         if (kind.trim()) await window.pbApi.call('sentence.fills', { kind });
-        this.setWarningText(null, 'kind');
+        this.noKinds_.delete(kind.trim());
       } catch (e) {
-        this.setWarningText(e.message, 'kind');
+        this.noKinds_.set(kind.trim(), e.message);
       }
+      if (!this.isDeadOrDying?.()) this.sayKinds_();
+    },
+    /** Say what is wrong with the kind of each row whose kind is none. */
+    sayKinds_() {
+      const wrong = this.inputs_.map((_, k) => this.noKinds_.get(this.getFieldValue(`K_${k}`)?.trim()));
+      this.setWarningText([...new Set(wrong.filter(Boolean))].join('\n') || null, 'kind');
     },
     /** The kinds there are, by what each is; one that is picked goes beside those the input has, or is taken off. */
     offerKinds_(k) {
