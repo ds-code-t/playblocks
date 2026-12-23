@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bi of docs/plan.md: the rest of what pass 5bd found (findings 3 to 8), to completion
 started: 2026-12-23T00:59:15Z
-last seen: 2026-12-23T02:45:05Z
+last seen: 2026-12-23T02:59:11Z
 inbox mark: 2026-12-23T02:44:42Z
 
 ## Log
@@ -19,3 +19,4 @@ inbox mark: 2026-12-23T02:44:42Z
 - 2026-12-23T02:12:30Z all six findings mended with their tests, docs written; the whole check runs, then the browser files
 - 2026-12-23T02:19:53Z the whole check passes; eight browser files green, the rest running; then I wait for my turn in the row
 - 2026-12-23T02:45:05Z a wait follows a phrase that says its own place; the browser files are green; ready for my turn
+- 2026-12-23T02:59:11Z a session's short lines put nothing on the page again; green on 5bg, waiting for my turn
