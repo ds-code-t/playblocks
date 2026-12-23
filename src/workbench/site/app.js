@@ -1523,14 +1523,16 @@
       await window.pbSentence.appendPhrase(t.phrase, e.sentence);
       return;
     }
+    // Made and put in its place in one step to undo.
+    const place = (x) => placeBlock(x, t.after);
     let b;
-    if (e.block) b = ws.newBlock(e.block);
-    else if (e.sentence && !e.text) b = await window.pbSentence.lineFromText(ws, e.sentence);
-    else {
-      b = ws.newBlock('pb_step');
-      b.setFieldValue(e.sentence, 'SENTENCE');
-    }
-    placeBlock(b, t.after);
+    if (!e.block && e.sentence && !e.text) b = await window.pbSentence.lineFromText(ws, e.sentence, place);
+    else
+      window.pbSentence.asOne(() => {
+        b = ws.newBlock(e.block || 'pb_step');
+        if (!e.block) b.setFieldValue(e.sentence, 'SENTENCE');
+        place(b);
+      });
     b.select?.();
     status(`Added: ${e.label}`);
   }
@@ -1561,8 +1563,9 @@
     if (!state.file) throw new Error('Open a test first');
     let sel = Blockly.getSelected?.();
     while (sel?.outputConnection) sel = sel.getParent();
-    const b = await window.pbSentence.lineFromText(ws, sentence);
-    placeBlock(b, sel && sel.workspace === ws ? sel : null);
+    const b = await window.pbSentence.lineFromText(ws, sentence, (x) =>
+      placeBlock(x, sel && sel.workspace === ws ? sel : null),
+    );
     b.select?.();
     return b;
   }
@@ -2781,35 +2784,42 @@
     weight: 4,
   });
   async function toggleText(b) {
+    const S = window.pbSentence;
     const m = window.pbBlocks.toModel(b);
-    let fresh;
-    if (b.type === 'pb_line') {
-      fresh = ws.newBlock('pb_step');
-      fresh.setFieldValue(m.sentence, 'SENTENCE');
-      fresh.setFieldValue(m.saveAs || '', 'SAVEAS');
-      window.pbBlocks.setData(fresh, { ...window.pbBlocks.getData(b) });
-    } else {
-      const [r] = await call('sentence.read', { lines: [m.sentence] });
-      if (!r.ok) {
-        status(`Stays text: ${r.message}`, true);
-        return;
+    /** The new block in the place of the old one, whose next steps close the gap first. */
+    const swap = (fresh) => {
+      for (const d of fresh.getDescendants(false)) d.initSvg();
+      fresh.render();
+      const prev = b.previousConnection?.targetConnection;
+      const xy = b.getRelativeToSurfaceXY();
+      const under = b.getInputTargetBlock('THEN');
+      if (under) {
+        S.reshape(fresh, () => window.pbBlocks.holdUnder(fresh, true));
+        fresh.getInput('THEN').connection.connect(under.previousConnection);
       }
-      fresh = await window.pbSentence.lineFromText(ws, m.sentence);
-      window.pbBlocks.setData(fresh, {
-        ...window.pbBlocks.getData(b),
-        sentence: m.sentence,
-        saveAs: m.saveAs,
-      });
+      b.unplug(true);
+      b.dispose(false);
+      if (prev) prev.connect(fresh.previousConnection);
+      else fresh.moveBy(xy.x, xy.y);
+    };
+    if (b.type === 'pb_line') {
+      const make = () => {
+        const fresh = ws.newBlock('pb_step');
+        fresh.setFieldValue(m.sentence, 'SENTENCE');
+        fresh.setFieldValue(m.saveAs || '', 'SAVEAS');
+        window.pbBlocks.setData(fresh, { ...window.pbBlocks.getData(b) });
+        return fresh;
+      };
+      S.asOne(() => swap(S.whole(make)));
+      return;
     }
-    for (const d of fresh.getDescendants(false)) d.initSvg();
-    fresh.render();
-    const prev = b.previousConnection?.targetConnection;
-    const xy = b.getRelativeToSurfaceXY();
-    // Take the block out (its next steps close the gap), then put the new one in its place.
-    b.unplug(true);
-    b.dispose(false);
-    if (prev) prev.connect(fresh.previousConnection);
-    else fresh.moveBy(xy.x, xy.y);
+    const [r] = await call('sentence.read', { lines: [m.sentence] });
+    if (!r.ok) {
+      status(`Stays text: ${r.message}`, true);
+      return;
+    }
+    const kept = { ...window.pbBlocks.getData(b), sentence: m.sentence, saveAs: m.saveAs };
+    await S.lineFromText(ws, m.sentence, swap, kept);
   }
   window.pbToggleText = toggleText;
 
@@ -3365,19 +3375,21 @@
         const inputs = values.filter((_, n) => st.picked[n]);
         const [r] = await call('make.into', { kind: st.kind, name: st.name, sentences, inputs });
         if (st.kind === 'flow') {
-          // The steps are replaced by a run of the new flow.
-          const prev = first.previousConnection?.targetConnection;
-          const last = blocks.at(-1);
-          const next = last.nextConnection?.targetConnection;
-          const xy = first.getRelativeToSurfaceXY();
-          last.nextConnection?.disconnect();
-          first.unplug();
+          // The steps are replaced by a run of the new flow, in one step to undo.
           const [read] = await call('sentence.read', { lines: [r.run] });
-          const run = window.pbBlocks.fromModel(ws, { kind: 'step', sentence: r.run, run: read.run });
-          first.dispose(false);
-          if (prev) prev.connect(run.previousConnection);
-          else run.moveBy(xy.x, xy.y);
-          if (next) run.nextConnection.connect(next);
+          window.pbSentence.asOne(() => {
+            const prev = first.previousConnection?.targetConnection;
+            const last = blocks.at(-1);
+            const next = last.nextConnection?.targetConnection;
+            const xy = first.getRelativeToSurfaceXY();
+            last.nextConnection?.disconnect();
+            first.unplug();
+            const run = window.pbBlocks.fromModel(ws, { kind: 'step', sentence: r.run, run: read.run });
+            first.dispose(false);
+            if (prev) prev.connect(run.previousConnection);
+            else run.moveBy(xy.x, xy.y);
+            if (next) run.nextConnection.connect(next);
+          });
         }
         status(`Made ${r.file}${st.kind === 'flow' ? '; save this file to keep the run step' : ''}`);
       } catch (e) {

@@ -57,6 +57,79 @@ window.pbSentence = (() => {
   /** Whether a block holds one line: a line of phrases, or one that gives each part of its line a place (`holdsLine_`). */
   const holdsLine = (b) => isLine(b) || !!b?.holdsLine_;
 
+  // ---- what is undone and done again ----
+  /** Whether a change is being made; one loaded, undone or done again brings what came with it. */
+  const making = () => B.Events.isEnabled() && B.Events.getRecordUndo();
+  /** Do something in a group of events, recorded to be undone or not. */
+  function inGroup(group, recorded, fn) {
+    const was = [B.Events.getGroup(), B.Events.getRecordUndo()];
+    B.Events.setGroup(group);
+    B.Events.setRecordUndo(recorded);
+    try {
+      return fn();
+    } finally {
+      B.Events.setGroup(was[0]);
+      B.Events.setRecordUndo(was[1]);
+    }
+  }
+  /** Several changes as one step to undo. */
+  const asOne = (fn) => inGroup(B.Events.getGroup() || true, B.Events.getRecordUndo(), fn);
+  /** A field is taking a value: that change and what comes with it are one step, by the group given back. */
+  function openStep() {
+    if (B.Events.getGroup()) return B.Events.getGroup();
+    B.Events.setGroup(true);
+    const mine = B.Events.getGroup();
+    setTimeout(() => {
+      if (B.Events.getGroup() === mine) B.Events.setGroup(false);
+    });
+    return mine;
+  }
+  /** What an event brings about goes with it: undone in the same step, and no step where the event is an undo. */
+  function comesOf(e, fn) {
+    // The event stands in the undo stack itself, so one of no group is given the one they share.
+    if (e.recordUndo && !e.group) e.group = B.utils.idGenerator.genUid();
+    return inGroup(e.group, e.recordUndo, fn);
+  }
+  /**
+   * Make a block with all it holds, and only then tell of it: a creation is told with the block as it
+   * is at that moment, and done again it makes that.
+   */
+  function whole(make) {
+    B.Events.disable();
+    let b;
+    try {
+      b = make();
+    } finally {
+      B.Events.enable();
+    }
+    if (B.Events.isEnabled()) B.Events.fire(new B.Events.BlockCreate(b));
+    return b;
+  }
+  const newBlock = (ws, type, state, d) =>
+    whole(() => {
+      const b = ws.newBlock(type);
+      if (d) setData(b, d);
+      b.loadExtraState(state);
+      return b;
+    });
+  /**
+   * Lay a block out anew: its extra state says all of its layout, so that is what an undo brings back,
+   * and what is moved on the way is no step of its own.
+   */
+  function reshape(b, fn) {
+    const state = () => JSON.stringify(b.saveExtraState());
+    if (b.reshaping_ || !B.Events.isEnabled()) return fn();
+    b.reshaping_ = true;
+    const old = state();
+    try {
+      inGroup(B.Events.getGroup(), false, fn);
+    } finally {
+      b.reshaping_ = false;
+    }
+    const now = state();
+    if (old !== now) B.Events.fire(new B.Events.BlockChange(b, 'mutation', null, old, now));
+  }
+
   // ---- text of the blocks ----
   /** A filter the grammar read with nothing after its word ("that is finished") has no slot to fill. */
   const bare = (obj) => !obj || (obj.t === 'value' && !obj.text);
@@ -337,8 +410,11 @@ window.pbSentence = (() => {
         );
       },
       saveExtraState() {
+        const tpl = this.tpl_.map((x, i) =>
+          x.slot === undefined ? { ...x, text: this.getFieldValue(`W${i}`) ?? x.text } : x,
+        );
         return {
-          tpl: this.tpl_,
+          tpl,
           ...(this.look_ ? { look: this.look_ } : {}),
           ...(this.custom_ ? { custom: this.custom_ } : {}),
         };
@@ -405,25 +481,28 @@ window.pbSentence = (() => {
       },
       /** A new claim: a value slot after it when it compares with one, none when it does not. */
       jointChanged_(i, v) {
-        if (this.tpl_[i]?.text === v) return v;
+        if (!making() || this.getFieldValue(`W${i}`) === v) return v;
         const takes = claims().find(([w]) => w === v)?.[1];
-        const tpl = this.tpl_.map((x, k) => (k === i ? { ...x, text: v } : x));
-        const after = tpl[i + 1];
+        const group = openStep();
         later(() => {
-          if (takes && after?.slot === undefined) {
-            const slot = Math.max(-1, ...tpl.filter((x) => x.slot !== undefined).map((x) => x.slot)) + 1;
-            tpl.splice(i + 1, 0, { slot });
-            this.setTemplate_(tpl);
-            const v2 = this.workspace.newBlock(T.value);
-            v2.loadExtraState({ raw: '"…"' });
-            v2.initSvg?.();
-            v2.render?.();
-            this.getInput(`X${slot}`).connection.connect(v2.outputConnection);
-          } else if (takes === false && after?.slot !== undefined) {
-            this.getInputTargetBlock(`X${after.slot}`)?.dispose(false);
-            tpl.splice(i + 1, 1);
-            this.setTemplate_(tpl);
-          }
+          if (this.isDeadOrDying?.()) return;
+          const tpl = this.saveExtraState().tpl;
+          const after = tpl[i + 1];
+          inGroup(group, true, () => {
+            if (takes && after?.slot === undefined) {
+              const slot = Math.max(-1, ...tpl.filter((x) => x.slot !== undefined).map((x) => x.slot)) + 1;
+              tpl.splice(i + 1, 0, { slot });
+              reshape(this, () => this.setTemplate_(tpl));
+              const v2 = newBlock(this.workspace, T.value, { raw: '"…"' });
+              v2.initSvg?.();
+              v2.render?.();
+              this.getInput(`X${slot}`).connection.connect(v2.outputConnection);
+            } else if (takes === false && after?.slot !== undefined) {
+              this.getInputTargetBlock(`X${after.slot}`)?.dispose(false);
+              tpl.splice(i + 1, 1);
+              reshape(this, () => this.setTemplate_(tpl));
+            }
+          });
           lineChanged(this);
         });
         return v;
@@ -1132,31 +1211,41 @@ window.pbSentence = (() => {
       this.appendDummyInput('END').appendField(new B.FieldLabelSerializable(''), 'TAIL');
       this.setSlots_([]);
     },
+    /** All of its layout: its words, the join of each slot, and whether steps may nest under it. */
     saveExtraState() {
+      const joins = [];
+      for (let k = 1; this.getInput(`P${k}`); k++) joins.push(this.getField(`J${k}`).getValue());
       return {
         lead: this.lead_,
         tail: this.tail_,
         colon: this.colon_,
-        joins: phrasesOf(this)
-          .slice(1)
-          .map(({ k }) => this.getField(`J${k}`)?.getValue() ?? ', then '),
+        joins,
+        slots: joins.length,
+        ...(this.nest_ ? { nest: true } : {}),
+        ...(this.getInput('THEN') ? { under: true } : {}),
       };
     },
     loadExtraState(st) {
       this.lead_ = st.lead ?? '';
       this.tail_ = st.tail ?? '';
       this.colon_ = !!st.colon;
-      if (st.build) buildLine(this, st.build);
-      else this.setSlots_(st.joins ?? [], (st.joins?.length ?? -1) + 1);
+      this.nest_ = !!st.nest;
+      const joins = st.joins ?? [];
+      this.setSlots_(joins, st.slots ?? (st.joins ? joins.length + 1 : 0));
       this.refresh_();
+      // The steps nested under it come in after.
+      if (st.under) this.openThen_();
     },
     /**
      * One slot per phrase with the join in front of it, and one empty slot at the end that takes a
-     * dropped phrase. `count` slots are made for phrases (their blocks come in after).
+     * dropped phrase. `count` slots are made for phrases (their blocks come in after); a phrase whose
+     * slot is there already stays in it.
      */
     setSlots_(joins, count = joins.length + 1) {
-      for (const inp of [...this.inputList]) if (/^P\d+$/.test(inp.name)) this.removeInput(inp.name);
       const n = Math.max(0, count);
+      const held = phrasesOf(this).filter(({ k }) => k <= n);
+      for (const { p } of held) p.outputConnection.disconnect();
+      for (const inp of [...this.inputList]) if (/^P\d+$/.test(inp.name)) this.removeInput(inp.name);
       for (let k = 0; k <= n; k++) {
         const inp = this.appendValueInput(`P${k}`).setCheck('Phrase');
         // A grip at the start of the line: what to grab to move the whole step.
@@ -1171,7 +1260,7 @@ window.pbSentence = (() => {
           );
         this.moveInputBefore(`P${k}`, 'END');
       }
-      this.slotsShown_();
+      for (const { k, p } of held) this.getInput(`P${k}`).connection.connect(p.outputConnection);
     },
     /** Only joins between two phrases show; the last slot is an empty place to drop one. */
     slotsShown_() {
@@ -1179,8 +1268,8 @@ window.pbSentence = (() => {
       for (let k = 1; this.getInput(`P${k}`); k++)
         this.getField(`J${k}`)?.setVisible(filled.includes(k) && filled.some((j) => j < k));
     },
-    /** Close gaps and keep one empty slot at the end, after a phrase was dropped in or taken out. */
-    tidy_() {
+    /** Close gaps and keep one empty slot at the end, after a phrase was dropped in or taken out (the event). */
+    tidy_(e) {
       const ps = phrasesOf(this);
       const joins = ps
         .slice(1)
@@ -1198,18 +1287,22 @@ window.pbSentence = (() => {
       if (!ps.length && !this.getInputTargetBlock('THEN') && !this.isInFlyout) {
         later(() => {
           if (!phrasesOf(this).length && !this.getInputTargetBlock('THEN') && !this.isDeadOrDying?.())
-            this.dispose(true);
+            comesOf(e, () => this.dispose(true));
         });
         return;
       }
-      if (tight) {
-        this.slotsShown_();
-        return;
-      }
-      for (const { p } of ps) p.outputConnection.disconnect();
-      this.setSlots_(joins, ps.length);
-      for (const [i, { p }] of ps.entries()) this.getInput(`P${i}`).connection.connect(p.outputConnection);
-      this.slotsShown_();
+      if (tight) return;
+      this.place_(
+        ps.map(({ p }) => p),
+        joins,
+      );
+    },
+    /** Its phrases in this order with these joins: each that stands elsewhere is moved to its slot. */
+    place_(ps, joins) {
+      const moved = ps.filter((p, i) => this.getInputTargetBlock(`P${i}`) !== p);
+      for (const p of moved) p.outputConnection.disconnect();
+      reshape(this, () => this.setSlots_(joins, ps.length));
+      for (const p of moved) this.getInput(`P${ps.indexOf(p)}`).connection.connect(p.outputConnection);
     },
     sentence_() {
       return lineText(this);
@@ -1260,27 +1353,9 @@ window.pbSentence = (() => {
       if (this.rendered) this.render();
     },
     refresh_() {
-      const last = lastPhrase(this);
-      const opener = last && [T.if, T.else, T.within].includes(last.type);
-      const nested = !!this.getInputTargetBlock('THEN');
-      // The colon passes on what the line found or holds; steps nested under a plain action have
-      // none (they run after it, inside its step).
-      const colon = opener || this.colon_;
-      const showThen = colon || nested || this.nest_;
-      const typed = this.tail_ ?? '';
-      let tail = typed;
-      if (colon && !/:\s*$/.test(typed)) tail = last?.type === T.if ? ' then:' : ':';
-      if (!colon && /:\s*$/.test(typed)) tail = typed.replace(/\s*(then\s*)?:\s*$/, '');
-      this.tail_ = tail;
-      this.setFieldValue(tail.trim(), 'TAIL');
-      if (showThen && !this.getInput('THEN')) {
-        this.appendStatementInput('THEN');
-        if (this.getInput('GHOST')) this.moveInputBefore('THEN', 'GHOST');
-      }
-      // While a block is dragged other steps may open an L to take it; an empty one closes after.
-      if (!showThen && this.getInput('THEN') && !nested && !this.workspace.isDragging?.())
-        this.removeInput('THEN');
-      this.ghostElse_(last?.type === T.if && colon);
+      reshape(this, () => this.fit_());
+      this.slotsShown_();
+      this.ghostElse_();
       this.foldMark_();
       decorate(this);
       // Under the hood (human mode reaches past what a person sees): a light bluish outline and why.
@@ -1294,11 +1369,37 @@ window.pbSentence = (() => {
         if (hood) this.setTooltip(`Under the hood: ${hood}`);
       });
     },
-    /** The faint "+ else" at the foot of an if's C: a click adds the else line beneath. */
-    ghostElse_(show) {
+    /** A place for steps under it. */
+    openThen_() {
+      if (this.getInput('THEN')) return;
+      this.appendStatementInput('THEN');
+      if (this.getInput('GHOST')) this.moveInputBefore('THEN', 'GHOST');
+    },
+    /** Its colon and its C, as its last phrase and the steps under it have them. */
+    fit_() {
+      const last = lastPhrase(this);
+      const opener = last && [T.if, T.else, T.within].includes(last.type);
+      const nested = !!this.getInputTargetBlock('THEN');
+      // The colon passes on what the line found or holds; steps nested under a plain action have
+      // none (they run after it, inside its step).
+      const colon = opener || this.colon_;
+      const showThen = colon || nested || this.nest_;
+      const typed = this.tail_ ?? '';
+      let tail = typed;
+      if (colon && !/:\s*$/.test(typed)) tail = last?.type === T.if ? ' then:' : ':';
+      if (!colon && /:\s*$/.test(typed)) tail = typed.replace(/\s*(then\s*)?:\s*$/, '');
+      this.tail_ = tail;
+      this.setFieldValue(tail.trim(), 'TAIL');
+      if (showThen) this.openThen_();
+      // While a block is dragged other steps may open an L to take it; an empty one closes after.
+      if (!showThen && this.getInput('THEN') && !nested && !this.workspace.isDragging?.())
+        this.removeInput('THEN');
+    },
+    /** The faint "+ else" at the foot of an if's C (one always ends in a colon): a click adds the else line beneath. */
+    ghostElse_() {
       const next = this.getNextBlock();
       const hasElse = isLine(next) && next.getInputTargetBlock('P0')?.type === T.else;
-      const want = show && !hasElse;
+      const want = lastPhrase(this)?.type === T.if && !hasElse;
       if (want && !this.getInput('GHOST')) {
         this.appendDummyInput('GHOST').appendField(
           new B.FieldImage(GHOST_ELSE, 70, 22, '+ else'),
@@ -1317,20 +1418,25 @@ window.pbSentence = (() => {
       joins.splice(Math.max(0, at - 1), 0, defaultJoin(ps[at - 1]));
       this.tidying_ = true;
       try {
-        for (const p of ps) if (p !== b) p.outputConnection.disconnect();
-        this.setSlots_(joins, ps.length);
-        for (const [i, p] of ps.entries()) this.getInput(`P${i}`).connection.connect(p.outputConnection);
-        this.slotsShown_();
+        this.place_(ps, joins);
       } finally {
         this.tidying_ = false;
       }
     },
     onchange(e) {
       if (this.isInFlyout || e.isUiEvent || this.tidying_) return;
+      // Made with all it holds (a copy, a line brought back): what stands in it came in untold.
+      if (e.type === B.Events.BLOCK_CREATE && e.ids?.includes(this.id)) {
+        comesOf(e, () => this.refresh_());
+        for (const { p } of phrasesOf(this)) drawChoices(p);
+        lineChanged(this);
+        return;
+      }
       // A phrase dropped on a filled slot goes in front of the one there, which moves one along.
       // (A phrase the person drags out is theirs to place; one pushed out by a drop comes back.)
       if (
         e.type === B.Events.BLOCK_MOVE &&
+        e.recordUndo &&
         e.oldParentId === this.id &&
         !e.newParentId &&
         /^P\d+$/.test(String(e.oldInputName)) &&
@@ -1342,11 +1448,11 @@ window.pbSentence = (() => {
           later(() => {
             const taker = this.getInputTargetBlock(`P${at}`);
             if (!bumped.getParent() && taker && taker !== bumped) {
-              B.Events.setGroup(e.group || true);
-              this.insertAt_(bumped, at + 1);
-              this.refresh_();
+              comesOf(e, () => {
+                this.insertAt_(bumped, at + 1);
+                this.refresh_();
+              });
               render(this);
-              B.Events.setGroup(false);
               lineChanged(this);
             }
           });
@@ -1373,8 +1479,11 @@ window.pbSentence = (() => {
         ) {
           this.tidying_ = true;
           try {
-            if (mine && !this.workspace.isDragging?.()) this.tidy_();
-            this.refresh_();
+            comesOf(e, () => {
+              // One undone or done again brings its own places.
+              if (mine && e.recordUndo && !this.workspace.isDragging?.()) this.tidy_(e);
+              this.refresh_();
+            });
           } finally {
             this.tidying_ = false;
           }
@@ -1390,15 +1499,10 @@ window.pbSentence = (() => {
     );
 
   // ---- building blocks from the server's pieces ----
-  function newBlock(ws, type) {
-    const b = ws.newBlock(type);
-    return b;
-  }
   function operandBlock(ws, piece) {
     if (piece.t === 'query') {
       const q = piece.q;
-      const b = newBlock(ws, T.query);
-      b.loadExtraState({
+      return newBlock(ws, T.query, {
         parts: q.parts,
         head: q.parts
           ? {
@@ -1415,11 +1519,8 @@ window.pbSentence = (() => {
         })),
         build: q.filters.map((f) => f.obj),
       });
-      return b;
     }
-    const b = newBlock(ws, T.value);
-    b.loadExtraState({ raw: piece.text });
-    return b;
+    return newBlock(ws, T.value, { raw: piece.text });
   }
   function buildFilters(q, objs) {
     objs.forEach((o, k) => {
@@ -1443,25 +1544,28 @@ window.pbSentence = (() => {
       });
     drawChoices(b);
   }
-  function phraseBlock(ws, ph) {
-    const b = newBlock(ws, phraseType(ph.kind));
-    b.loadExtraState({ tpl: templateOf(ph.pieces), build: ph.pieces, look: ph.look, custom: ph.custom });
-    return b;
-  }
+  const phraseBlock = (ws, ph) =>
+    newBlock(ws, phraseType(ph.kind), {
+      tpl: templateOf(ph.pieces),
+      build: ph.pieces,
+      look: ph.look,
+      custom: ph.custom,
+    });
   /** Fill a line from its pieces: the phrases chained, the joins between them, the lead and the tail. */
   function buildLine(line, pieces) {
     const ws = line.workspace;
     for (const { p } of phrasesOf(line)) p.dispose(false);
-    line.lead_ = pieces.lead ?? '';
-    line.tail_ = pieces.tail ?? '';
-    line.colon_ = /:\s*$/.test(line.tail_);
     line.tidying_ = true;
     try {
-      line.setSlots_(pieces.joins ?? [], pieces.phrases.length);
+      reshape(line, () => {
+        line.lead_ = pieces.lead ?? '';
+        line.tail_ = pieces.tail ?? '';
+        line.colon_ = /:\s*$/.test(line.tail_);
+        line.setSlots_(pieces.joins ?? [], pieces.phrases.length);
+      });
       pieces.phrases.forEach((ph, i) => {
         line.getInput(`P${i}`).connection.connect(phraseBlock(ws, ph).outputConnection);
       });
-      line.slotsShown_();
     } finally {
       line.tidying_ = false;
     }
@@ -1483,6 +1587,8 @@ window.pbSentence = (() => {
 
   // ---- folding: a query with parts is one tidy pill; a click opens it in place ----
   const LONG = 34;
+  /** Folded by the page itself: a view, so no step to undo. */
+  const fold = (q, on) => inGroup(B.Events.getGroup(), false, () => q.setCollapsed(on));
   function foldQueries(root) {
     for (const d of root.getDescendants(false))
       if (
@@ -1490,7 +1596,7 @@ window.pbSentence = (() => {
         d.getParent()?.type !== T.query &&
         (d.filters_.length || queryText(d).length > LONG)
       )
-        d.setCollapsed(true);
+        fold(d, true);
   }
   /** The block that holds the line a block is a piece of, itself among them. */
   function lineOf(b) {
@@ -1510,8 +1616,8 @@ window.pbSentence = (() => {
           !q.getDescendants(false).includes(d) &&
           !d.getDescendants(false).includes(q)
         )
-          if (d.filters_.length || queryText(d).length > LONG) d.setCollapsed(true);
-    q.setCollapsed(false);
+          if (d.filters_.length || queryText(d).length > LONG) fold(d, true);
+    fold(q, false);
   }
 
   // ---- checking with the grammar ----
@@ -1670,16 +1776,13 @@ window.pbSentence = (() => {
       window.pbStatus?.(`The grammar does not read that: ${r.message}`, true);
       return false;
     }
-    B.Events.setGroup(true);
-    try {
+    asOne(() => {
       if (isLine(line)) {
         buildLine(line, r.pieces);
         line.refresh_();
       } else line.lay_(r);
       render(line);
-    } finally {
-      B.Events.setGroup(false);
-    }
+    });
     lineChanged(line);
     return true;
   }
@@ -1730,14 +1833,13 @@ window.pbSentence = (() => {
   }
   function addElse(line) {
     const ws = line.workspace;
-    B.Events.setGroup(true);
-    try {
-      const e = newBlock(ws, T.line);
-      const el = newBlock(ws, T.else);
-      el.loadExtraState({ tpl: [{ text: 'else' }] });
-      e.loadExtraState({ lead: '', tail: ':', colon: true, joins: [] });
-      e.getInput('P0').connection.connect(el.outputConnection);
-      setData(e, { sentence: '' });
+    asOne(() => {
+      const e = whole(() => {
+        const made = newBlock(ws, T.line, { lead: '', tail: ':', colon: true, joins: [] }, { sentence: '' });
+        const word = newBlock(ws, T.else, { tpl: [{ text: 'else' }] });
+        made.getInput('P0').connection.connect(word.outputConnection);
+        return made;
+      });
       const next = line.nextConnection.targetBlock();
       if (next) next.previousConnection.disconnect();
       line.nextConnection.connect(e.previousConnection);
@@ -1745,18 +1847,14 @@ window.pbSentence = (() => {
       render(e);
       line.refresh_();
       e.select?.();
-    } finally {
-      B.Events.setGroup(false);
-    }
+    });
   }
   /** A phrase dropped loose becomes a line of its own, snapped to the nearest step when one is close. */
   function dropLoose(b) {
     const ws = b.workspace;
     const xy = b.getRelativeToSurfaceXY();
-    B.Events.setGroup(true);
-    try {
-      const line = newBlock(ws, T.line);
-      setData(line, { sentence: '' });
+    return asOne(() => {
+      const line = newBlock(ws, T.line, {}, { sentence: '' });
       line.initSvg?.();
       line.render?.();
       line.moveBy(xy.x - 14, xy.y);
@@ -1774,9 +1872,7 @@ window.pbSentence = (() => {
       }
       lineChanged(line);
       return line;
-    } finally {
-      B.Events.setGroup(false);
-    }
+    });
   }
 
   // ---- the context menus ----
@@ -1929,18 +2025,16 @@ window.pbSentence = (() => {
     (b) =>
       isLine(b) && !b.getInputTargetBlock('THEN') && ![T.if, T.else, T.within].includes(lastPhrase(b)?.type),
     async (b) => {
-      if (b.colon_ || b.nest_) {
-        b.colon_ = false;
-        b.nest_ = false;
-      } else {
-        // A colon where the grammar takes one (after a phrase that finds something, or one an
-        // inline if guards): the nested steps act inside it. Otherwise they run after it, in its step.
-        const text = b.sentence_().replace(/\s*$/, '');
-        const [r] = await readLines([`${text}:`], b).catch(() => [{ ok: false }]);
-        if (r.ok) b.colon_ = true;
-        else b.nest_ = true;
-      }
-      b.refresh_();
+      const off = b.colon_ || b.nest_;
+      // A colon where the grammar takes one (after a phrase that finds something, or one an
+      // inline if guards): the nested steps act inside it. Otherwise they run after it, in its step.
+      const text = b.sentence_().replace(/\s*$/, '');
+      const [r] = off ? [] : await readLines([`${text}:`], b).catch(() => [{ ok: false }]);
+      reshape(b, () => {
+        b.colon_ = !off && r.ok;
+        b.nest_ = !off && !r.ok;
+        b.refresh_();
+      });
       lineChanged(b);
     },
     -3,
@@ -2342,20 +2436,27 @@ window.pbSentence = (() => {
     };
   }
 
-  /** Make a line block from a sentence (the add-step picker, the scratch area, the gallery). */
-  async function lineFromText(ws, text) {
+  /**
+   * Make a line block from a sentence (the add-step picker, the scratch area, the gallery), with the data
+   * it carries; `place` puts it where it belongs, in the same step to undo.
+   */
+  async function lineFromText(ws, text, place, d = { sentence: '' }) {
     const [r] = await call('sentence.read', { lines: [text] });
-    const line = newBlock(ws, T.line);
-    setData(line, { sentence: '' });
-    if (r.ok) buildLine(line, r.pieces);
-    else {
-      const o = newBlock(ws, KEPT_AS_WORDS);
-      o.loadExtraState({ tpl: [{ text }] });
-      line.getInput('P0').connection.connect(o.outputConnection);
-    }
-    line.refresh_();
-    render(line);
-    return line;
+    return asOne(() => {
+      const line = whole(() => {
+        const made = newBlock(ws, T.line, {}, d);
+        if (r.ok) buildLine(made, r.pieces);
+        else
+          made
+            .getInput('P0')
+            .connection.connect(newBlock(ws, KEPT_AS_WORDS, { tpl: [{ text }] }).outputConnection);
+        made.refresh_();
+        return made;
+      });
+      render(line);
+      place?.(line);
+      return line;
+    });
   }
   /** Fill a line block from the model spec.open gives (its pieces), keeping its data for a byte-exact save. */
   function fromModel(line, m) {
@@ -2564,5 +2665,12 @@ window.pbSentence = (() => {
     KIND_GROUPS,
     readLines,
     render,
+    // How it is undone: the step a change belongs to, a new layout as one state, a block told of whole.
+    making,
+    inGroup,
+    asOne,
+    openStep,
+    reshape,
+    whole,
   };
 })();

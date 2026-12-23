@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
+import type { Inputs } from '../data/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { type Block, emitSpec, importedFlows, parkedLines, parseSpec, splitStatements } from './index.ts';
 import { isInside } from './ops.ts';
@@ -308,10 +309,15 @@ export const pay = flow(
   );
   // The steps, and all else around the inputs, stay as they are laid out.
   assert.ok(written({ buyer }).includes("    box: true,\n  },\n  async ({ size }) => {\n    await pb('log"));
-  // Under another name in front of one that stays, they are written anew.
+  // In front of one that stays a new one goes in there, and one in another order has them written anew.
+  assert.ok(
+    written({ big: { kind: 'date' }, size, buyer }).includes(
+      "    inputs: {\n      big: { kind: 'date' },\n      // How big.\n      size: {",
+    ),
+  );
   assert.match(
-    written({ big: size, buyer }),
-    /inputs: \{ big: \{ kind: 'text', default: 'Small' \}, buyer: /,
+    written({ buyer, size: { kind: 'text' } }),
+    /inputs: \{ buyer: \{ kind: 'Row', help: 'Who buys' \}, size: \{ kind: 'text' \} \},/,
   );
   assert.ok(written(undefined).includes("  'Pay',\n  {\n    box: true,\n  },\n  async ("));
   // A flow with none gets them, before its steps.
@@ -322,6 +328,130 @@ export const pay = flow(
       "const go = flow('Go', { inputs: { 'full name': { kind: 'text' } } }, async () => {",
     ),
   );
+});
+
+test('an edit of one input leaves the ones beside it as they are written, with what is said of each', () => {
+  const inputs = `inputs: {
+      // How big.
+      size: { kind: 'text', default: 'Small' }, // as sold
+      n: { kind: 'number', default: 2, help: 'How many' }, // pieces
+    }`;
+  const src = `// Sells.
+export const pay = flow('Pay', { ${inputs} }, async () => {
+  await pb('log "x"'); // say it
+});
+`;
+  /** The inputs in the file once the block's are these (`from`: the name in the file of one that has another). */
+  const written = (now: Inputs, inputsFrom?: Record<string, string>, of = src) => {
+    const model = parseSpec(of);
+    const flow = model.blocks.find((b) => b.kind === 'flow') as Extract<Block, { kind: 'flow' }>;
+    Object.assign(flow, { inputs: now, ...(inputsFrom ? { inputsFrom } : {}) });
+    const out = emitSpec(model);
+    assert.ok(
+      out.includes('// Sells.\nexport const pay') && out.includes(`log "x"'); // say it\n});\n`),
+      out,
+    );
+    return out;
+  };
+  const size = { kind: 'text', default: 'Small' };
+  const n = { kind: 'number', help: 'How many', default: 2 };
+  // As its block gives them, the parts of each in another order than the file has them.
+  assert.equal(written({ size, n }), src);
+  assert.equal(written({ big: size, n }, { big: 'size' }), src.replace('size:', 'big:'));
+  assert.equal(written({ size, 'how many': n }, { 'how many': 'n' }), src.replace('n: {', "'how many': {"));
+  // Two that change names with each other.
+  assert.equal(
+    written({ n: size, size: n }, { n: 'size', size: 'n' }),
+    src.replace('size:', 'X:').replace('n: {', 'size: {').replace('X:', 'n:'),
+  );
+  const large = { ...size, default: 'Large' };
+  assert.equal(written({ size: large, n }), src.replace('Small', 'Large'));
+  assert.equal(
+    written({ size, n: { ...n, help: 'Pieces', default: 3 } }),
+    src.replace('default: 2', 'default: 3').replace('How many', 'Pieces'),
+  );
+  assert.equal(written({ size, n: { kind: 'number', help: n.help } }), src.replace(' default: 2,', ''));
+  assert.equal(
+    written({ size: { ...size, help: 'How big' }, n }),
+    src.replace("'Small' }", "'Small', help: 'How big' }"),
+  );
+  // A new one goes under what is said beside the last, and one that goes takes what is said of it along.
+  const more = { kind: 'text' };
+  assert.equal(
+    written({ size, n, more }),
+    src.replace('// pieces\n', "// pieces\n      more: { kind: 'text' },\n"),
+  );
+  assert.equal(
+    written({ n }),
+    src.replace("      // How big.\n      size: { kind: 'text', default: 'Small' }, // as sold\n", ''),
+  );
+  assert.equal(
+    written({ size, more }),
+    src.replace("n: { kind: 'number', default: 2, help: 'How many' }, // pieces", "more: { kind: 'text' },"),
+  );
+  // On one line, with no comma behind the last, or with one.
+  for (const [as, becomes] of [
+    [
+      "a: { kind: 'text' }, b: { kind: 'date' } /* when */",
+      "a: { kind: 'text' }, b: { kind: 'date' }, /* when */ more: { kind: 'text' }",
+    ],
+    [
+      "a: { kind: 'text' }, b: { kind: 'date' },",
+      "a: { kind: 'text' }, b: { kind: 'date' }, more: { kind: 'text' },",
+    ],
+  ]) {
+    const of = src.replace(inputs, `inputs: { ${as} }`);
+    const [a, b] = [{ kind: 'text' }, { kind: 'date' }];
+    assert.equal(written({ a, b, more }, undefined, of), of.replace(as, becomes));
+    assert.match(written({ b }, undefined, of), /inputs: \{ b: \{ kind: 'date' \}/);
+    assert.match(written({ a }, undefined, of), /inputs: \{ a: \{ kind: 'text' \},? \}/);
+  }
+});
+
+test('a flow with no inputs stays as it is written, and its first ones, or another title, change nothing around them', () => {
+  const around = (head: string) => `import { flow, pb } from 'playblocks';
+
+// The shop's.
+
+${head}
+  // First.
+  await pb('log "x"'); // say it
+  // Last.
+});
+`;
+  const first = { a: { kind: 'text' } };
+  /** The file once the block of its flow says this. */
+  const written = (head: string, now: object) => {
+    const model = parseSpec(around(head));
+    Object.assign(model.blocks.find((b) => b.kind === 'flow') as object, now);
+    return emitSpec(model);
+  };
+  const empty = "export const a = flow('A', { inputs: {} }, async () => {";
+  // As its block gives it: no inputs at all.
+  assert.equal(written(empty, { inputs: undefined }), around(empty));
+  assert.equal(
+    written(empty, { inputs: first }),
+    around("export const a = flow('A', { inputs: { a: { kind: 'text' } } }, async () => {"),
+  );
+  for (const [head, becomes] of [
+    [
+      "const a = flow('A', async () => {",
+      "const a = flow('A', { inputs: { a: { kind: 'text' } } }, async () => {",
+    ],
+    [
+      "const a = flow(\n  'A',\n  async () => {",
+      "const a = flow(\n  'A',\n  { inputs: { a: { kind: 'text' } } },\n  async () => {",
+    ],
+  ]) {
+    assert.equal(written(head, { inputs: first }), around(becomes));
+    // Taken off again, the call is as it was.
+    assert.equal(written(becomes, { inputs: undefined }), around(head));
+    assert.equal(written(head, { title: 'B' }), around(head.replace("'A'", "'B'")));
+    assert.equal(
+      written(head, { name: 'b', exported: true }),
+      around(head.replace('const a = flow(', 'export const b = flow(')),
+    );
+  }
 });
 
 test('inputs that code works out are kept as that code', () => {
@@ -777,6 +907,35 @@ test('t', async () => {
   (lg.failedSteps![0] as Extract<Block, { kind: 'step' }>).sentence = 'log "kept"';
   delete (lg.failedSteps![0] as { raw?: string }).raw;
   assert.match(emitSpec(m), /failed: async \(\) => \{\n {4}await pb\('log "kept"'\);\n {2}\}/);
+});
+
+test('a step whose last nested step was taken out is written with none, and one that never held any as it was', () => {
+  const src = `import { test, pb } from 'playblocks';
+
+test('t', async () => {
+  await pb('click the "A" Button', async () => {
+    await pb('click the "B" Button');
+  });
+  await pb('click the "C" Button', async () => {});
+});
+`;
+  const m = parseSpec(src);
+  const t = m.blocks.find((b) => b.kind === 'test') as Extract<Block, { kind: 'test' }>;
+  const [a, c] = t.body as Extract<Block, { kind: 'step' }>[];
+  // As the blocks give a step with nothing under it: no list at all.
+  delete c.body;
+  assert.equal(emitSpec(m), src);
+  delete a.body;
+  assert.equal(
+    emitSpec(m),
+    src.replace(`, async () => {\n    await pb('click the "B" Button');\n  });`, ');'),
+  );
+  // A comment that stood under the step is no step: it stays, and its place with it.
+  const noted = src.replace(`"B" Button');\n`, `"B" Button');\n    // later\n`);
+  const n = parseSpec(noted);
+  const [with_] = (n.blocks.find((b) => b.kind === 'test') as Extract<Block, { kind: 'test' }>).body;
+  delete (with_ as { body?: Block[] }).body;
+  assert.equal(emitSpec(n), noted.replace(`\n    await pb('click the "B" Button');`, ''));
 });
 
 test('the lock block round-trips: its key, slots, gap and weight, and the steps it holds', () => {

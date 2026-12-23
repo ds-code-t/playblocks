@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { defineIn, tempDir } from '../../scripts/testkit.ts';
 import { parseSentence, runPartsOf, runWords, stepEngine } from './index.ts';
 import { type RunParts, runText } from './runtext.ts';
 
@@ -37,6 +38,14 @@ test('the line of every set of parts reads back as those parts, for each verb th
     for (const p of every as unknown as RunParts[])
       assert.deepEqual(partsOf(runText(w, p)), p, runText(w, p));
   }
+});
+
+test('a run option that nothing says what it does is no part of a line, and the shipped ones stay', (t) => {
+  const dir = tempDir(t, 'pb-runline');
+  defineIn(dir, 'run option', 'quietly', {});
+  const project = stepEngine(dir);
+  assert.ok(project.defs.words.some((w) => w.key === 'quietly'));
+  assert.deepEqual(runWords(project), words);
 });
 
 test('a line that says more than its parts, or runs nothing by itself, has none', () => {

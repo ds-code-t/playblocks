@@ -68,6 +68,8 @@ const says = (page: Page, line: string) =>
   );
 /** Open the menu of a field of a line's block, the last of its kind there, and give what it offers. */
 async function menu(page: Page, line: number, type: string, name: string): Promise<string[]> {
+  // What the last pick draws anew is drawn a moment after it: a press before that is lost with the old field.
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 50)));
   const at = await page.evaluate(
     ([k, kind, field]) => {
       const line = (window as any).pbWorkspace.getAllBlocks(true).filter((b: any) => b.type === 'pb_line')[
@@ -87,6 +89,10 @@ async function menu(page: Page, line: number, type: string, name: string): Promi
   );
   await page.mouse.click(at.x, at.y);
   await page.locator('.blocklyDropDownDiv .blocklyMenuItem').first().waitFor();
+  // A menu open before the grammar has answered says so, and takes the answer when it comes.
+  await page.waitForFunction(
+    () => !/still being read/.test(document.querySelector('.blocklyDropDownDiv')?.textContent ?? ''),
+  );
   return page.locator('.blocklyDropDownDiv .blocklyMenuItem').allTextContents();
 }
 const pick = (page: Page, text: RegExp) =>

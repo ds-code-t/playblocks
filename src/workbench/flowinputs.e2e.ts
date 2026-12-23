@@ -225,6 +225,108 @@ test('the menu of a slot offers what its kind may be set to, and the line is wri
   for (const line of LINES.slice(3)) assert.ok(text.includes(`await pb('${line}');`), line);
 });
 
+test('a value picked and nothing else changed is saved; undone, the line is as it was, and done again as it became', async (t) => {
+  const { page, dir } = await open(t, 'tests/p.spec.ts');
+  const file = join(dir, 'tests/p.spec.ts');
+  // A line whose parts stand in the order the block writes them, with a set.
+  const SET =
+    'run "Checkout" passing "size" set to "Large" and "buyer" set to the "Ada" Row using the "admin" Profile';
+  // The verb is the flow's, and what it runs a test: an undo brings back that verb, as it is written.
+  const PATH = 'run "tests/pay.spec.ts > Pays" as "paid"';
+  const FROM = [SET, PATH, ...LINES.slice(4)];
+  const reopen = async () => {
+    writeFileSync(file, spec(FROM));
+    await page.reload();
+    await page.waitForSelector('body[data-ready][data-opened="tests/p.spec.ts"]');
+    await page.evaluate(() => {
+      const w = window as any;
+      w.runs = () => w.pbWorkspace.getAllBlocks(true).filter((b: any) => b.type === 'pb_run');
+      w.Blockly.getFocusManager().focusNode(w.runs()[0]);
+    });
+  };
+  const settle = () => page.waitForTimeout(600);
+  const fill = (input: string, text: string) => async () => {
+    await page.evaluate((name) => {
+      const b = (window as any).runs()[0];
+      return b.offerFills_(b.rows_.findIndex((r: any) => r.name === name));
+    }, input);
+    await pick(page, text);
+  };
+  const verb = (n: number, to: string) => () =>
+    page.evaluate(([k, v]) => (window as any).runs()[k as number].setFieldValue(v, 'KIND'), [n, to] as const);
+  const admin = 'using the "admin" Profile';
+  const both = '"size" set to "Large" and "buyer" set to the "Ada" Row';
+  const acts: [act: () => Promise<unknown>, n: number, becomes: string][] = [
+    [fill('paid', '"yes"'), 0, `run "Checkout" passing ${both} and "paid" set to "yes" ${admin}`],
+    [fill('size', 'leave it out'), 0, `run "Checkout" passing "buyer" set to the "Ada" Row ${admin}`],
+    [
+      fill('buyer', 'the "…" Row'),
+      0,
+      `run "Checkout" passing "size" set to "Large" and "buyer" set to the "…" Row ${admin}`,
+    ],
+    // A verb with no place for a set says none.
+    [verb(0, 'call'), 0, `call the "Checkout" Service passing ${both}`],
+    [verb(1, 'call'), 1, 'call the "tests/pay.spec.ts > Pays" Service as "paid"'],
+  ];
+  for (const [act, n, becomes] of acts) {
+    await reopen();
+    await settle();
+    await act();
+    await settle();
+    assert.equal(await lineOf(page, n), becomes);
+    await page.keyboard.press('Control+z');
+    await settle();
+    assert.equal(await lineOf(page, n), FROM[n], 'undone');
+    await page.keyboard.press('Control+Shift+z');
+    await settle();
+    assert.equal(await lineOf(page, n), becomes, 'done again');
+    await save(page);
+    assert.equal(readFileSync(file, 'utf8'), spec(FROM.map((l, k) => (k === n ? becomes : l))), 'saved');
+  }
+  // A verb and back keeps the set, the line laid out anew on the way too.
+  await reopen();
+  await verb(0, 'call')();
+  await settle();
+  await page.evaluate(() => {
+    const w = window as any;
+    return w.pbSentence.relayLine(w.runs()[0], w.runs()[0].sentence_().replace('"Large"', '"Big"'));
+  });
+  await verb(0, 'flow')();
+  await settle();
+  assert.equal(await lineOf(page, 0), SET.replace('"Large"', '"Big"'));
+  // Another name and what was changed before it, undone at once: each value is in its own slot again.
+  await reopen();
+  await fill('buyer', 'the "…" Row')();
+  await settle();
+  writeFileSync(
+    join(dir, 'flows/pay.ts'),
+    `import { flow } from 'playblocks';\n\nexport const pay = flow('Pay', { inputs: { when: { kind: 'date', default: '2026-12-01' }, buyer: { kind: 'Row' } } }, async () => {});\n`,
+  );
+  await page.evaluate(() => (window as any).runs()[0].setFieldValue('Pay', 'NAME'));
+  await page.waitForFunction(() => (window as any).runs()[0].rows_[0].name === 'when');
+  await page.evaluate(() => {
+    (window as any).pbWorkspace.undo(false);
+    (window as any).pbWorkspace.undo(false);
+  });
+  await settle();
+  assert.equal(await lineOf(page, 0), SET);
+  // A block brought back is still the line as it is written, whatever order its parts stand in.
+  writeFileSync(file, FILES['tests/p.spec.ts']);
+  await page.reload();
+  await page.waitForSelector('body[data-ready][data-opened="tests/p.spec.ts"]');
+  await page.evaluate(() => {
+    const w = window as any;
+    const b = w.pbWorkspace.getAllBlocks(true).filter((x: any) => x.type === 'pb_run')[1];
+    w.Blockly.getFocusManager().focusNode(b);
+  });
+  await page.keyboard.press('Delete');
+  await settle();
+  await page.keyboard.press('Control+z');
+  await settle();
+  await save(page);
+  assert.equal(readFileSync(file, 'utf8'), FILES['tests/p.spec.ts']);
+});
+
 test('another name brings the slots of what it names; an input it does not take stays, with what is wrong of it', async (t) => {
   const { page, dir } = await open(t, 'tests/p.spec.ts');
   const file = join(dir, 'flows/checkout.ts');
@@ -336,6 +438,31 @@ test("a flow's block has a row for each input: its name, its kind, its default a
   // A kind that is none is said on the block.
   await page.evaluate(`${flow}.setFieldValue('Rwo', 'K_1')`);
   await page.waitForFunction(`/no kind is called Rwo/.test(${flow}.getIcon('warning')?.getText?.() ?? '')`);
+});
+
+test('an input called something else is saved under that name alone; one with no name of its own is said, and never lost', async (t) => {
+  const { page, dir } = await open(t, 'flows/checkout.ts');
+  const file = join(dir, 'flows/checkout.ts');
+  const flow = `window.pbWorkspace.getAllBlocks(true).find((b) => b.type === 'pb_flow')`;
+  const name = (k: number, to: string) =>
+    page.evaluate(`${flow}.setFieldValue(${JSON.stringify(to)}, 'N_${k}')`);
+  const said = (re: RegExp) =>
+    page.waitForFunction(`${re}.test(${flow}.getIcon('warning')?.getText?.() ?? '')`);
+  await name(0, 'how big');
+  // An input added and taken back leaves the names as they are.
+  await page.evaluate(`${flow}.addInput_()`);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  await page.evaluate(`${flow}.dropInput_(3)`);
+  await name(2, 'buyer');
+  await said(/^Two inputs are called "buyer": it is saved as "paid" until it has a name of its own$/);
+  await name(1, '');
+  await said(/An input has no name: it is saved as "buyer2"/);
+  await name(1, 'buyer');
+  await said(/^Two inputs are called "buyer": it is saved as "paid"/);
+  await save(page);
+  // The rest of the file, its comment and its steps, stays as it is written.
+  assert.equal(readFileSync(file, 'utf8'), FLOW.replace("size: { kind: 'text'", "'how big': { kind: 'text'"));
 });
 
 test('a flow run from code has a field for each input, and one for how it runs; a test left opens again as it was', async (t) => {

@@ -61,7 +61,11 @@ const SHAPE: Record<
       }),
     map: (input) => made({ is: 'runopt.input/map', input }),
     inputs: (inputs) => made({ is: 'runopt.input/named', inputs }),
-    alone: ({ defs }) => defs.words.filter((w) => w.kind === 'runoption').map((w) => w.key),
+    // One that nothing says what it does stands in no line.
+    alone: ({ defs, meansNothing }) =>
+      defs.words
+        .filter((w) => w.kind === 'runoption' && !meansNothing?.({ kind: w.kind, key: w.key, at: 0, of: [] }))
+        .map((w) => w.key),
   },
   CallOpts: {
     what: (name) => thing({ type: 'Service', name: name }),

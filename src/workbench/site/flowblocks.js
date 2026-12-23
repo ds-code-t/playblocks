@@ -28,35 +28,7 @@
   };
 
   // ---- rows that come and go ----
-  /** Do what lays a block out anew with no step of its own to undo: what brought it about is the step. */
-  const unrecorded = (fn) => {
-    const was = B.Events.getRecordUndo();
-    B.Events.setRecordUndo(false);
-    try {
-      return fn();
-    } finally {
-      B.Events.setRecordUndo(was);
-    }
-  };
-  /** Change a block's rows as one step that can be undone: its extra state says what rows it has. */
-  function reshape(b, fn) {
-    const state = () => JSON.stringify(b.saveExtraState());
-    const old = state();
-    unrecorded(fn);
-    const now = state();
-    if (old !== now) B.Events.fire(new B.Events.BlockChange(b, 'mutation', null, old, now));
-  }
-
-  /** Several changes as one step to undo. */
-  function asOne(fn) {
-    const group = B.Events.getGroup();
-    if (!group) B.Events.setGroup(true);
-    try {
-      fn();
-    } finally {
-      B.Events.setGroup(group);
-    }
-  }
+  const { reshape, asOne } = S;
   /** A name nothing has yet: `input`, `input2` … */
   const freeName = (name, taken) => {
     let out = name;
@@ -121,7 +93,10 @@
       this.appendDummyInput('HEAD')
         .appendField(
           new B.FieldDropdown(RUNS, (v) => {
-            if (!this.laying_) this.setWord_(verbFor(v));
+            if (!this.laying_ && S.making()) {
+              S.openStep();
+              reshape(this, () => this.setWord_(verbFor(v)));
+            }
             return changed(v);
           }),
           'KIND',
@@ -169,22 +144,31 @@
       return {
         word: this.word_,
         was: { word, name, profile, as },
+        loaded: this.loaded_,
         takes: this.takes_,
         rows: this.rows_.map((r, k) => ({ ...r, name: this.rowName_(k) })),
-        options: this.options_(),
-        set: this.getFieldValue('SET') ?? '',
+        ticked: [...this.ticked_],
+        set: this.set_(),
+        ...(this.getInput('THEN') ? { under: true } : {}),
       };
     },
     loadExtraState(st) {
       this.was_ = st.was ?? {};
+      this.loaded_ = st.loaded;
       this.takes_ = st.takes;
-      this.setWord_(st.word ?? this.word_, st.options, st.set);
+      window.pbBlocks.holdUnder(this, !!st.under);
+      this.setWord_(st.word ?? this.word_, st.ticked, st.set);
       this.layRows_(st.rows ?? []);
     },
+    /** The named set it runs with; one its verb has no place for is kept for a verb that has. */
+    set_() {
+      return (this.getField('SET') ? this.getFieldValue('SET') : this.kept_) ?? '';
+    },
     /** The verb of its line, with the options and the named set that verb takes. */
-    setWord_(word, options, set = this.getFieldValue('SET') ?? '') {
+    setWord_(word, ticked, set = this.set_()) {
       this.word_ = word;
-      if (options) this.ticked_ = new Set(options);
+      if (ticked) this.ticked_ = new Set(ticked);
+      this.kept_ = set;
       const w = WORDS()[word] ?? { options: {} };
       for (const inp of [...this.inputList]) if (/^HOW/.test(inp.name)) this.removeInput(inp.name);
       const has = !!this.getInput('THEN');
@@ -298,18 +282,22 @@
     /** What the flow of its name takes: a slot for each input it declares, and those the line sets kept. */
     setTakes_(takes) {
       if (JSON.stringify(takes ?? null) === JSON.stringify(this.takes_ ?? null)) return;
-      this.takes_ = takes;
       const declared = Object.keys(takes?.inputs ?? {});
       const more = this.rows_
         .map((r, k) => ({ name: this.rowName_(k), filled: !!this.getInputTargetBlock(`IN_${k}`), r }))
         .filter((x) => !declared.includes(x.name) && (x.filled || !x.r.declared));
-      unrecorded(() => {
+      const lay = () => {
+        this.takes_ = takes;
         this.layRows_([
           ...declared.map((name) => ({ name, declared: true })),
           ...more.map(({ name }) => ({ name })),
         ]);
         this.setWord_(this.word_);
-      });
+      };
+      // The slots another name brings are undone with that name, where it is the last change made.
+      const last = this.workspace.getUndoStack().at(-1)?.group;
+      if (last && last === this.named_) S.inGroup(last, true, () => reshape(this, lay));
+      else S.inGroup('', false, lay);
       S.render(this);
     },
     /** A slot for one more input, its name to be written. */
@@ -371,21 +359,25 @@
     fill_(run) {
       this.laying_ = true;
       try {
-        this.was_ = run;
-        this.takes_ = run.takes;
-        const runs = WORDS()[run.word]?.runs;
+        const { runs, profile, options = {} } = WORDS()[run.word] ?? {};
         this.setFieldValue(runs === 'flow' && TEST_PATH.test(run.name) ? 'test' : runs, 'KIND');
         this.setFieldValue(plain(run.name), 'NAME');
         this.setFieldValue(plain(run.as), 'AS');
-        this.setWord_(run.word, run.options, plain(run.profile));
         for (const inp of this.inputList)
           if (/^(IN_\d+|MAP)$/.test(inp.name)) inp.connection?.targetBlock()?.dispose(false);
         const declared = Object.keys(run.takes?.inputs ?? {});
         const set = new Map(run.inputs.map((i) => [plain(i.name), i]));
-        this.layRows_([
-          ...declared.map((name) => ({ name, declared: true })),
-          ...[...set.keys()].filter((n) => !declared.includes(n)).map((name) => ({ name })),
-        ]);
+        reshape(this, () => {
+          this.was_ = run;
+          this.takes_ = run.takes;
+          // What its verb has no place for is no part of the line, so it stays as it was.
+          const kept = [...this.ticked_].filter((o) => !(o in options));
+          this.setWord_(run.word, [...run.options, ...kept], profile ? plain(run.profile) : this.set_());
+          this.layRows_([
+            ...declared.map((name) => ({ name, declared: true })),
+            ...[...set.keys()].filter((n) => !declared.includes(n)).map((name) => ({ name })),
+          ]);
+        });
         const put = (input, piece) =>
           this.getInput(input).connection.connect(S.operandBlock(this.workspace, piece).outputConnection);
         this.rows_.forEach((r, k) => {
@@ -394,7 +386,7 @@
         });
         if (run.map) put('MAP', { t: 'value', text: run.map });
         this.fold_();
-        this.loaded_ = this.readLast_ = this.sentence_();
+        this.readLast_ = this.sentence_();
       } finally {
         this.laying_ = false;
       }
@@ -488,6 +480,11 @@
     },
     onchange(e) {
       if (this.isInFlyout || e.isUiEvent || this.laying_) return;
+      if (e.type === B.Events.BLOCK_CHANGE && e.blockId === this.id && e.name === 'NAME' && e.recordUndo) {
+        e.group ||= B.utils.idGenerator.genUid();
+        this.named_ = e.group;
+      }
+      if (e.type === B.Events.BLOCK_CREATE && e.ids?.includes(this.id)) this.changed_();
       if (e.type === B.Events.BLOCK_MOVE && (e.newParentId === this.id || e.oldParentId === this.id))
         this.changed_();
     },
@@ -530,17 +527,29 @@
       );
     },
     saveExtraState() {
-      const inputs = this.readInputs_();
-      return { ...(inputs ? { inputs } : {}), ...(this.code_ ? { code: this.code_ } : {}) };
+      const [inputs, from] = [this.readInputs_(), this.from_()];
+      return {
+        ...(inputs ? { inputs } : {}),
+        ...(from ? { from } : {}),
+        ...(this.code_ ? { code: this.code_ } : {}),
+      };
     },
     loadExtraState(st) {
-      this.showInputs_(st.inputs, st.code);
+      this.showInputs_(st.inputs, st.code, st.from);
     },
-    /** Lay a row out for each input; what only running the file tells is shown as the code it is. */
-    showInputs_(inputs, code) {
+    /**
+     * Lay a row out for each input (`from`: the name in the file of each that has another); what only
+     * running the file tells is shown as the code it is.
+     */
+    showInputs_(inputs, code, from = {}) {
       for (const inp of [...this.inputList]) if (/^IN_/.test(inp.name)) this.removeInput(inp.name);
       this.code_ = code;
-      this.inputs_ = Object.entries(inputs ?? {}).map(([name, def]) => ({ name, def }));
+      this.inputs_ = Object.entries(inputs ?? {}).map(([name, def]) => ({
+        name,
+        def,
+        from: from[name] ?? name,
+      }));
+      this.setWarningText(null, 'name');
       this.getField('MORE')?.setVisible(!code);
       const place = (inp) => this.moveInputBefore(inp.name, 'BODY');
       if (code) {
@@ -564,7 +573,12 @@
           `X_${k}`,
         );
         row.appendField('takes');
-        text('N', name, 'Its name: the steps read it as {{name}}, and a call fills it by it');
+        text('N', name, 'Its name: the steps read it as {{name}}, and a call fills it by it').setValidator(
+          (v) => {
+            later(() => this.askNames_());
+            return v;
+          },
+        );
         text(
           'K',
           def.kind,
@@ -588,19 +602,51 @@
         place(row);
       });
     },
+    /**
+     * The name each row is saved under: its own, and for a row with none, or with one that another row
+     * has, the one it had. So no input is lost over its name.
+     */
+    names_() {
+      const said = this.inputs_.map((_, k) => String(this.getFieldValue(`N_${k}`) ?? '').trim());
+      const out = said.map((n, k) => (n === this.inputs_[k].name ? n : undefined));
+      said.forEach((n, k) => {
+        if (out[k] === undefined)
+          out[k] =
+            n && !out.includes(n) ? n : freeName(this.inputs_[k].name, (x) => [...out, ...said].includes(x));
+      });
+      return out;
+    },
+    /** The name in the file of each input that has another now; undefined for none. */
+    from_() {
+      const moved = this.names_().flatMap((n, k) =>
+        n === this.inputs_[k].from ? [] : [[n, this.inputs_[k].from]],
+      );
+      return moved.length ? Object.fromEntries(moved) : undefined;
+    },
+    /** Say which rows are not saved under the name they show. */
+    askNames_() {
+      if (this.isDeadOrDying?.()) return;
+      const wrong = this.names_().flatMap((n, k) => {
+        const said = String(this.getFieldValue(`N_${k}`) ?? '').trim();
+        if (said === n) return [];
+        const why = said ? `Two inputs are called "${said}"` : 'An input has no name';
+        return [`${why}: it is saved as "${n}" until it has a name of its own`];
+      });
+      this.setWarningText(wrong.length ? wrong.join('\n') : null, 'name');
+    },
     /** The inputs as their rows say them; undefined for none. */
     readInputs_() {
-      const rows = this.inputs_.flatMap(({ def }, k) => {
+      const names = this.names_();
+      const rows = this.inputs_.map(({ def }, k) => {
         const f = (key) => String(this.getFieldValue(`${key}_${k}`) ?? '');
-        const name = f('N').trim();
         const kind = f('K').trim();
-        if (!name) return [];
         // One whose field was not touched keeps its value, whatever kind of value it is.
         const as = f('D') === showDefault(def.default, def.kind) ? def.default : readDefault(f('D'), kind);
         const { kind: _k, help: _h, default: _d, ...rest } = def;
         const help = f('H').trim();
         return [
-          [name, { kind, ...(help ? { help } : {}), ...rest, ...(as === undefined ? {} : { default: as }) }],
+          names[k],
+          { kind, ...(help ? { help } : {}), ...rest, ...(as === undefined ? {} : { default: as }) },
         ];
       });
       return rows.length ? Object.fromEntries(rows) : undefined;
@@ -608,14 +654,16 @@
     addInput_() {
       const now = this.readInputs_() ?? {};
       const name = freeName('input', (n) => n in now);
-      reshape(this, () => this.showInputs_({ ...now, [name]: { kind: 'text' } }));
+      const from = this.from_();
+      reshape(this, () => this.showInputs_({ ...now, [name]: { kind: 'text' } }, undefined, from));
       S.render(this);
       this.getField(`N_${this.inputs_.length - 1}`)?.showEditor?.();
     },
     dropInput_(k) {
-      const gone = String(this.getFieldValue(`N_${k}`) ?? '').trim();
+      const gone = this.names_()[k];
       const left = Object.entries(this.readInputs_() ?? {}).filter(([name]) => name !== gone);
-      reshape(this, () => this.showInputs_(Object.fromEntries(left)));
+      const from = this.from_();
+      reshape(this, () => this.showInputs_(Object.fromEntries(left), undefined, from));
       S.render(this);
     },
     /** Say what is wrong with a kind that is none. */

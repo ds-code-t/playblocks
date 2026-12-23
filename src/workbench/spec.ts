@@ -3,6 +3,7 @@
 // flows, loops, conditions, data), and anything else becomes a code block that is
 // kept exactly. Unchanged blocks are written back byte for byte; edited blocks are
 // written in a predictable shape.
+import { isDeepStrictEqual } from 'node:util';
 import { parse as parseBabel, parseExpression } from '@babel/parser';
 import type { Inputs } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -132,6 +133,8 @@ export type Block =
       opts?: string;
       /** What it takes: each input by its name, with its kind, what it is and its default. */
       inputs?: Inputs;
+      /** Each input called something else than in the file: the name it has there. */
+      inputsFrom?: Record<string, string>;
       /** What it takes where only running the file tells, as written. */
       inputsCode?: string;
       /** Named sets of values for its inputs: { admin: { who: 'Alice' } }. */
@@ -688,26 +691,67 @@ function toLiteral(v: unknown): string {
   return parts.length ? `{ ${parts.join(', ')} }` : '{}';
 }
 
-/** The properties of an object literal written in code: key -> [value start, value end, property start, end]. */
-/** The head of a flow's definition, up to the brace its steps open with; undefined where a statement is none. */
-function flowHead(
-  code: string,
-): { 0: string; exported: boolean; name: string; title: string; opts?: string; params: string } | undefined {
+/** The head of a flow's definition, up to the brace its steps open with. */
+interface FlowHead {
+  0: string;
+  /** What stands before its title: `const pay = flow(`, and a line break where the call has one. */
+  start: string;
+  exported: boolean;
+  name: string;
+  title: string;
+  opts?: string;
+  params: string;
+  /** What stands between its parts: its title and its options (or its function), and those and its function. */
+  gaps: [string, string];
+  /** Its function, up to the brace. */
+  fn: string;
+}
+/** A flow's head; undefined where a statement is none. */
+function flowHead(code: string): FlowHead | undefined {
   const m = RE.flow.exec(code);
   if (!m) return undefined;
   let at = m[0].length;
+  const title = m[0].lastIndexOf(m[3]);
+  const gaps: [string, string] = [m[0].slice(title + m[3].length), ''];
   let opts: string | undefined;
   if (code[at] === '{') {
     const end = matchBracket(code, at) + 1;
     opts = code.slice(at, end);
-    at = end + (/^\s*,\s*/.exec(code.slice(end))?.[0].length ?? 0);
+    gaps[1] = /^\s*,\s*/.exec(code.slice(end))?.[0] ?? '';
+    at = end + gaps[1].length;
   }
   const fn = /^async\s*\(([^)]*)\)\s*=>\s*\{/.exec(code.slice(at));
   if (!fn) return undefined;
-  const head = code.slice(0, at + fn[0].length);
-  return { 0: head, exported: !!m[1], name: m[2], title: m[3], ...(opts ? { opts } : {}), params: fn[1] };
+  return {
+    0: code.slice(0, at + fn[0].length),
+    start: m[0].slice(0, title),
+    exported: !!m[1],
+    name: m[2],
+    title: m[3],
+    ...(opts ? { opts } : {}),
+    params: fn[1],
+    gaps,
+    fn: fn[0],
+  };
 }
 
+/** A flow's head with what its block says now: each part that did not change, and what stands between them, as written. */
+function withHead(
+  had: FlowHead,
+  b: { name: string; title: string; exported?: boolean; params: string },
+  opts: string | undefined,
+): string {
+  const same = had.name === b.name && had.exported === !!b.exported;
+  const start = same
+    ? had.start
+    : `${b.exported ? 'export ' : ''}const ${b.name} = flow(${had.start.split('(')[1]}`;
+  const title = unquote(had.title) === b.title ? had.title : quote(b.title);
+  const fn = had.params.trim() === b.params ? had.fn : `async (${b.params}) => {`;
+  const [first, second] = had.gaps;
+  return `${start}${title}${first}${opts ? `${opts}${second || first}` : ''}${fn}`;
+}
+
+/** The properties of an object literal written in code: key -> [value start, value end, property start, end]. */
 function objectProps(
   text: string,
 ): Map<string, { value: Lit; vs: number; ve: number; ps: number; pe: number }> | undefined {
@@ -797,29 +841,92 @@ function tableIn(opts: string | undefined): BlockTable | undefined {
   }
 }
 
+/** What is said of a part of a map written in code, from the part's end: its comma, and a comment on its line. */
+function beside(text: string, at: number): { end: number; comma: boolean } {
+  let [end, comma] = [at, false];
+  for (;;) {
+    const from = end + (/^[ \t]*/.exec(text.slice(end)) as RegExpExecArray)[0].length;
+    const rest = text.slice(from);
+    const note = /^(?:\/\/[^\r\n]*|\/\*[^\r\n]*?\*\/)/.exec(rest)?.[0];
+    if (rest[0] === ',' && !comma) {
+      comma = true;
+      end = from + 1;
+    }
+    // After the comma a comment is of this part only where the line ends with it.
+    else if (note && (!comma || /^[ \t]*(?:\r?\n|$)/.test(rest.slice(note.length)))) end = from + note.length;
+    else return { end, comma };
+  }
+}
+
+/** A part of a map as it is to be: its name, the one it has in the text (none: it is new), and its value from the value written there. */
+interface MapPart {
+  name: string;
+  from?: string;
+  value: (written?: string) => string;
+}
+/**
+ * A map written in code with its parts as they are now: one that stays keeps how it is written and what is
+ * said beside it and above it, one that goes takes that along, and a new one stands after the one in
+ * front of it. Those that stay are in the order they have there.
+ */
+function withParts(text: string, parts: MapPart[]): string {
+  const props = objectProps(text) ?? new Map();
+  const entry = (p: MapPart) => `${toLiteral({ [p.name]: 0 }).slice(2, -5)}: ${p.value()}`;
+  const stay = parts.filter((p) => p.from !== undefined);
+  if (!stay.length) return parts.length ? `{ ${parts.map(entry).join(', ')} }` : '{}';
+  /** The line break and the indent a part stands behind; none for one on the line of what is before it. */
+  const line = (at: number) => /\r?\n[ \t]*$/.exec(text.slice(0, at))?.[0];
+  const edits: { at: number; to: number; put: string }[] = [];
+  for (const [name, p] of props)
+    if (!stay.some((x) => x.from === name)) {
+      const above = line(p.ps)
+        ? /(?:\r?\n[ \t]*(?:\/\/[^\r\n]*|\/\*(?:(?!\*\/)[\s\S])*\*\/))*\r?\n[ \t]*$/
+        : /[ \t]*$/;
+      const at = (above.exec(text.slice(0, p.ps)) as RegExpExecArray).index;
+      edits.push({ at, to: beside(text, p.pe).end, put: '' });
+    }
+  for (const x of stay) {
+    const p = props.get(x.from as string)!;
+    if (x.name !== x.from) edits.push({ at: p.ps, to: p.vs, put: entry({ ...x, value: () => '' }) });
+    const [was, now] = [text.slice(p.vs, p.ve), x.value(text.slice(p.vs, p.ve))];
+    if (was !== now) edits.push({ at: p.vs, to: p.ve, put: now });
+  }
+  // The new ones, by the part each stands after: none for those in front of every one that stays.
+  const after = new Map<string | undefined, string[]>();
+  let before: string | undefined;
+  for (const x of parts)
+    if (x.from !== undefined) before = x.from;
+    else after.set(before, [...(after.get(before) ?? []), entry(x)]);
+  for (const [name, fresh] of after) {
+    const p = name === undefined ? undefined : props.get(name)!;
+    const { end, comma } = beside(text, p?.pe ?? 1);
+    const own = line(p?.ps ?? [...props.values()][0].ps) ?? ' ';
+    if (p && !comma) edits.push({ at: p.pe, to: p.pe, put: ',' });
+    const last = !p || comma ? ',' : '';
+    edits.push({ at: end, to: end, put: `${fresh.map((x) => own + x).join(',')}${last}` });
+  }
+  // From the end; at one place what went is out first, and what stands behind another goes in before it.
+  let out = text;
+  for (const e of edits.reverse().sort((a, b) => b.at - a.at || b.to - a.to))
+    out = out.slice(0, e.at) + e.put + out.slice(e.to);
+  const closed = beside(text, [...props.values()].at(-1)!.pe).comma;
+  return closed ? out : out.replace(/,(\s*\})$/, '$1');
+}
+
 /** opts with one property's value text replaced, added, or removed (text undefined). */
 function withProp(opts: string | undefined, key: string, text: string | undefined): string | undefined {
   const props = opts ? objectProps(opts) : undefined;
   if (!opts || !props) return text !== undefined ? `{ ${key}: ${text} }` : opts;
   const cur = props.get(key);
+  if (cur && text !== undefined) return opts.slice(0, cur.vs) + text + opts.slice(cur.ve);
   if (cur) {
-    if (text !== undefined) return opts.slice(0, cur.vs) + text + opts.slice(cur.ve);
-    // Remove the property and one comma next to it; on a line of its own, the line with what is said beside it.
-    let a = cur.ps;
-    let b = cur.pe;
-    const start = /\n[ \t]*$/.exec(opts.slice(0, a));
-    const line = start && /^,?[ \t]*(?:\/\/[^\n]*)?(?=\n)/.exec(opts.slice(b));
-    const after = /^\s*,\s*/.exec(opts.slice(b));
-    if (start && line) {
-      a -= start[0].length;
-      b += line[0].length;
-    } else if (after) b += after[0].length;
-    else {
-      const before = /,\s*$/.exec(opts.slice(0, a));
-      if (before) a -= before[0].length;
-    }
-    const out = opts.slice(0, a) + opts.slice(b);
-    return /^\{\s*\}$/.test(out) ? undefined : out;
+    const rest = [...props.keys()].filter((k) => k !== key);
+    return rest.length
+      ? withParts(
+          opts,
+          rest.map((k) => ({ name: k, from: k, value: (written) => written as string })),
+        )
+      : undefined;
   }
   if (text === undefined) return opts;
   const inner = opts.slice(1).trimStart();
@@ -832,6 +939,7 @@ function inputsIn(opts: string | undefined): { inputs?: Inputs; inputsCode?: str
   if (!opts || !p) return {};
   try {
     const inputs = fromLiteral(p.value) as Record<string, { kind?: unknown } | null>;
+    if (!Object.keys(inputs).length) return {};
     if (Object.values(inputs).every((x) => typeof x?.kind === 'string')) return { inputs: inputs as Inputs };
   } catch {
     // Worked out in code: kept as it is.
@@ -839,30 +947,49 @@ function inputsIn(opts: string | undefined): { inputs?: Inputs; inputsCode?: str
   return { inputsCode: opts.slice(p.vs, p.ve) };
 }
 
+/** Whether a flow takes the same inputs, in the same order; an empty map of them is none. */
+const sameInputs = (a: Inputs = {}, b: Inputs = {}): boolean =>
+  isDeepStrictEqual(Object.keys(a), Object.keys(b)) && isDeepStrictEqual(a, b);
+
 /**
- * opts with a flow's inputs as they are now: one that did not change stays as it is written, a new one goes
- * after the last, and inputs that stand in another order, or that all go, are written anew.
+ * opts with a flow's inputs as they are now, each part of one that did not change as it is written; `from`:
+ * the name in the text of each that has another name now. Inputs that stand in another order are written anew.
  */
-function withInputs(opts: string | undefined, inputs: Inputs | undefined): string | undefined {
-  const names = Object.keys(inputs ?? {});
+function withInputs(
+  opts: string | undefined,
+  inputs: Inputs | undefined,
+  from: Record<string, string> = {},
+): string | undefined {
   const cur = opts ? objectProps(opts)?.get('inputs') : undefined;
-  if (!inputs || !names.length) return withProp(opts, 'inputs', undefined);
-  if (!opts || !cur) return withProp(opts, 'inputs', toLiteral(inputs));
+  if (!inputs || !Object.keys(inputs).length) return withProp(opts, 'inputs', undefined);
   const was = inputsIn(opts).inputs ?? {};
-  const stay = Object.keys(was).filter((n) => n in inputs);
-  if (!stay.length || stay.some((n, i) => n !== names[i])) return withProp(opts, 'inputs', toLiteral(inputs));
-  let text = opts.slice(cur.vs, cur.ve);
-  for (const n of Object.keys(was)) if (!(n in inputs)) text = withProp(text, n, undefined) ?? '{}';
-  for (const n of stay)
-    if (JSON.stringify(was[n]) !== JSON.stringify(inputs[n]))
-      text = withProp(text, n, toLiteral(inputs[n])) as string;
-  for (const n of names.slice(stay.length)) {
-    const last = [...(objectProps(text) as NonNullable<ReturnType<typeof objectProps>>).values()].at(-1)!;
-    // On a line of its own where the one before it is.
-    const own = /\n[ \t]*$/.exec(text.slice(0, last.ps))?.[0] ?? ' ';
-    text = `${text.slice(0, last.pe)},${own}${toLiteral({ [n]: inputs[n] }).slice(2, -2)}${text.slice(last.pe)}`;
-  }
-  return withProp(opts, 'inputs', text);
+  const moved = new Set(Object.values(from));
+  const parts = Object.entries(inputs).map(([name, now]): MapPart => {
+    const old = from[name] ?? (moved.has(name) ? undefined : name);
+    if (old === undefined || !(old in was)) return { name, value: () => toLiteral(now) };
+    const [a, b] = [was[old], now] as unknown as Record<string, unknown>[];
+    /** Its own parts, those it had first: the order they are in says nothing. */
+    const own = [...Object.keys(a).filter((k) => k in b), ...Object.keys(b).filter((k) => !(k in a))];
+    const value = (written = '{}') =>
+      isDeepStrictEqual(a, b)
+        ? written
+        : withParts(
+            written,
+            own.map((k) => ({
+              name: k,
+              ...(k in a ? { from: k } : {}),
+              value: (w) => (w !== undefined && isDeepStrictEqual(a[k], b[k]) ? w : toLiteral(b[k])),
+            })),
+          );
+    return { name, from: old, value };
+  });
+  const [stay, order] = [parts.flatMap((p) => p.from ?? []), Object.keys(was)];
+  const kept = stay.length && stay.every((n, i) => !i || order.indexOf(stay[i - 1]) < order.indexOf(n));
+  return withProp(
+    opts,
+    'inputs',
+    opts && cur && kept ? withParts(opts.slice(cur.vs, cur.ve), parts) : toLiteral(inputs),
+  );
 }
 
 /** opts with its unnamed profile replaced, added, or removed (an empty one). */
@@ -1535,11 +1662,19 @@ function emitBody(blocks: Block[], depth: number): string {
   return blocks.map((b) => emitBlock(b, depth)).join('');
 }
 
+/** A step whose last nested step was taken out: it holds none, where its own text still does. */
+function emptied(b: Block): boolean {
+  if (b.kind !== 'step' || b.tail === undefined || b.body?.length || b.raw === undefined) return false;
+  const was = parseStatement(b.raw);
+  return was.kind === 'step' && !!was.body?.length;
+}
+
 function bodyChanged(blocks: Block[] | undefined): boolean {
   return (blocks ?? []).some(
     (b) =>
       b.raw === undefined ||
       sigOf(b) !== b.sig ||
+      emptied(b) ||
       ('body' in b && (bodyChanged(b.body) || bodyChanged((b as { else?: Block[] }).else))),
   );
 }
@@ -1570,6 +1705,7 @@ function emitBlock(b: Block, depth: number): string {
       : !list?.length || b.raw!.includes(list.map((x) => x.raw ?? '').join(''));
   if (
     own &&
+    !emptied(b) &&
     (!isContainer ||
       (!bodyChanged((b as Container).body) &&
         !bodyChanged((b as { else?: Block[] }).else) &&
@@ -1590,9 +1726,10 @@ function emitBlock(b: Block, depth: number): string {
           opts = withProp(opts, 'table', b.table?.rows.length ? tableCode(b.table) : undefined);
         if (!!b.skip !== skipIn(b.opts)) opts = withProp(opts, 'skip', b.skip ? 'true' : undefined);
         const head = `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quoteLine(line)}${opts ? `, ${opts}` : ''}`;
-        // Steps nested under it run after the sentence, inside its step.
-        if (b.body?.length)
-          return `${head}, async (${b.params ?? ''}) => {${emitBody(b.body, depth + 1)}${own && b.tail !== undefined ? b.tail : `\n${ind}`}});`;
+        // Steps nested under it run after the sentence, inside its step; a comment that stands there stays.
+        const said = /\S/.test(b.tail ?? '');
+        if (b.body?.length || said)
+          return `${head}, async (${b.params ?? ''}) => {${emitBody(b.body ?? [], depth + 1)}${(own || said) && b.tail !== undefined ? b.tail : `\n${ind}`}});`;
         return `${head});`;
       }
     }
@@ -1728,25 +1865,25 @@ function emitBlock(b: Block, depth: number): string {
           return undefined;
         }
       };
-      if (JSON.stringify(inputsIn(opts).inputs ?? null) !== JSON.stringify(b.inputs ?? null) && !b.inputsCode)
-        opts = withInputs(opts, b.inputs);
+      if (!b.inputsCode && !sameInputs(inputsIn(opts).inputs, b.inputs))
+        opts = withInputs(opts, b.inputs, b.inputsFrom);
       if (!!was('box') !== !!b.box) opts = withProp(opts, 'box', b.box ? 'true' : undefined);
       if (JSON.stringify(was('sets') ?? null) !== JSON.stringify(b.sets ?? null))
         opts = withProp(opts, 'sets', b.sets && Object.keys(b.sets).length ? toLiteral(b.sets) : undefined);
       if (!!was('test') !== !!b.asTest) opts = withProp(opts, 'test', b.asTest ? 'true' : undefined);
-      // Where its options alone changed, all around them stays as it is written.
-      const had = c.head ? flowHead(`${lead(c.head).code}})`) : undefined;
-      const same =
-        had?.exported === !!b.exported &&
-        had.name === b.name &&
-        unquote(had.title) === b.title &&
-        had.params.trim() === b.params;
-      if (c.head && (keepFrame || (same && had.opts && opts))) {
-        // Its steps stand under the line its function starts on, however its call is laid out.
-        const under = /(?:^|\n)( *)[^\n]*$/.exec(c.head)?.[1] ?? '';
+      const over = c.head ? lead(c.head) : undefined;
+      const had = over && flowHead(over.code);
+      if (over && had) {
+        // Its steps stand under the line its function closes on, however its call is laid out; one with
+        // none has them under the line it starts on.
+        const under =
+          /\n( *)$/.exec(c.tail ?? '')?.[1] ?? /(?:^|\n)( *)[^\n]*$/.exec(c.head as string)?.[1] ?? '';
         const steps = emitBody(c.body, Math.floor(under.length / 2) + 1);
-        const top = keepFrame ? c.head : c.head.replace(had?.opts as string, () => opts as string);
-        return `${top}${steps}${c.tail ?? `\n${under}`}${c.close}`;
+        // Options that stand after its steps stay there until they change: then they go before them.
+        const after = !had.opts && opts === b.opts;
+        const top = keepFrame ? c.head : `${over.lead}${withHead(had, b, after ? undefined : opts)}`;
+        const close = had.opts || after || !b.opts ? c.close : c.close?.replace(/,\s*\{[\s\S]*\}/, '');
+        return `${top}${steps}${c.tail ?? `\n${under}`}${close}`;
       }
       // What it takes stands before its steps.
       return `${nl}${b.exported ? 'export ' : ''}const ${b.name} = flow(${quote(b.title)}, ${opts ? `${opts}, ` : ''}async (${b.params}) => {${inner}\n${ind}});`;

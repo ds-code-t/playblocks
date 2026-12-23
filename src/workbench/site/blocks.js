@@ -280,6 +280,16 @@ window.pbBlocks = (() => {
       });
     });
   B.defineBlocksWithJsonArray(defs);
+  // A typed step has a place for steps under it only where it holds some; it is saved with the block.
+  B.Blocks.pb_step = {
+    ...B.Blocks.pb_step,
+    saveExtraState() {
+      return this.getInput('THEN') ? { under: true } : null;
+    },
+    loadExtraState(st) {
+      holdUnder(this, !!st?.under);
+    },
+  };
   // The if block's else is there only when asked for; it is saved with the block.
   {
     const base = B.Blocks.pb_if;
@@ -1403,16 +1413,19 @@ window.pbBlocks = (() => {
       }
       if (e.type === B.Events.BLOCK_DRAG && !e.isStart) {
         const b = ws.getBlockById(e.blockId);
-        if (window.pbSentence?.isPhrase(b) && !b.getParent()) window.pbSentence.dropLoose(b);
-        else if (b?.outputConnection && !b.getParent() && rootsOf(ws).length && !opts.keepsLoose) {
-          const was = slotOf.get(b.id);
-          const conn = was && ws.getBlockById(was.parent)?.getInput(was.input)?.connection;
-          if (conn && !conn.targetBlock()) conn.connect(b.outputConnection);
-          else {
-            b.dispose(false);
-            opts.note?.('A value goes in a slot: drop it on one');
+        // What becomes of a block dropped loose is undone with the drag.
+        window.pbSentence?.inGroup(e.group || true, true, () => {
+          if (window.pbSentence.isPhrase(b) && !b.getParent()) window.pbSentence.dropLoose(b);
+          else if (b?.outputConnection && !b.getParent() && rootsOf(ws).length && !opts.keepsLoose) {
+            const was = slotOf.get(b.id);
+            const conn = was && ws.getBlockById(was.parent)?.getInput(was.input)?.connection;
+            if (conn && !conn.targetBlock()) conn.connect(b.outputConnection);
+            else {
+              b.dispose(false);
+              opts.note?.('A value goes in a slot: drop it on one');
+            }
           }
-        }
+        });
         slotOf.delete(e.blockId);
       }
       if (e.isUiEvent || queued) return;
@@ -1863,6 +1876,8 @@ window.pbBlocks = (() => {
           extra.table = { rows: encodeRows(m.table.rows), ...(m.table.header ? { header: 'side' } : {}) };
         if (type === 'pb_run') {
           b.fill_(m.run);
+          // The line nobody has edited yet, which keeps its sentence as it is written.
+          b.loaded_ = b.sentence_();
           b.setFieldValue(m.saveAs || '', 'SAVEAS');
           extra.sentence = m.sentence;
           break;
@@ -1889,7 +1904,7 @@ window.pbBlocks = (() => {
         b.setFieldValue(m.name, 'NAME');
         b.setFieldValue(m.title, 'TITLE');
         b.setFieldValue(m.box ? 'TRUE' : 'FALSE', 'BOX');
-        b.showInputs_(m.inputs, m.inputsCode);
+        b.showInputs_(m.inputs, m.inputsCode, m.inputsFrom);
         extra.params = m.params;
         if (m.opts) extra.opts = m.opts;
         if (m.sets) extra.sets = m.sets;
@@ -2027,11 +2042,18 @@ window.pbBlocks = (() => {
     }
     return inp;
   }
+  /** Give a block a place for steps under it, or take off one that holds none. */
+  function holdUnder(b, on) {
+    if (on) thenInput(b);
+    else if (b.getInput('THEN') && !b.getInputTargetBlock('THEN')) b.removeInput('THEN');
+  }
   function nestedFrom(b) {
     const first = b.getInputTargetBlock?.('THEN');
     return first ? { body: listFrom(first) } : {};
   }
   function enableNesting(ws) {
+    // The blocks that were given a place for the time of the drag.
+    const opened = new Set();
     ws.addChangeListener((e) => {
       if (e.type !== B.Events.BLOCK_DRAG) return;
       const dragged = ws.getBlockById(e.blockId);
@@ -2042,16 +2064,18 @@ window.pbBlocks = (() => {
         if (b.type === 'pb_line') continue;
         if (e.isStart) {
           if (!b.getInput('THEN')) {
+            opened.add(b.id);
             thenInput(b);
             b.render?.();
           }
         } else if (b.getInput('THEN') && !b.getInputTargetBlock('THEN')) {
-          // A line that ends in an if, an else or `in …` keeps its C: the colon is its own.
-          if (b.refresh_) b.refresh_();
-          else b.removeInput('THEN');
+          // Where the drag took the last step out, its place goes in the same step to undo.
+          const { inGroup, reshape } = window.pbSentence;
+          inGroup(e.group, !opened.has(b.id), () => reshape(b, () => holdUnder(b, false)));
           b.render?.();
         }
       }
+      if (!e.isStart) opened.clear();
     });
   }
 
@@ -2184,6 +2208,7 @@ window.pbBlocks = (() => {
           title: f('TITLE'),
           params: d.params ?? '',
           ...(b.readInputs_() ? { inputs: b.readInputs_() } : {}),
+          ...(b.from_() ? { inputsFrom: b.from_() } : {}),
           ...(b.code_ ? { inputsCode: b.code_ } : {}),
           ...(d.exported ? { exported: true } : {}),
           ...(f('BOX') === 'TRUE' ? { box: true } : {}),
@@ -2666,7 +2691,7 @@ window.pbBlocks = (() => {
     refreshParked,
     placeLoose,
     watchRoot,
-    fromModel: toBlockly,
+    fromModel: (ws, m) => window.pbSentence.whole(() => toBlockly(ws, m)),
     save,
     toModel,
     getData,
@@ -2692,6 +2717,7 @@ window.pbBlocks = (() => {
     showRefTable,
     showFlowExtras,
     enableNesting,
+    holdUnder,
     refKey,
     decodeRows,
   };
