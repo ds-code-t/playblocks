@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5du of docs/plan.md: the second pass of step 5ct (secrets), to completion
 started: 2026-12-23T14:46:27Z
-last seen: 2026-12-23T16:55:10Z
+last seen: 2026-12-23T17:21:55Z
 inbox mark: 2026-12-23T16:01:48Z
 
 ## Log
