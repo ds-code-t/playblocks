@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dr of docs/plan.md, urgent: what the pass of 5bz found, in an app, to completion
 started: 2026-12-23T19:34:46Z
-last seen: 2026-12-23T19:52:03Z
+last seen: 2026-12-23T20:09:13Z
 inbox mark: 2026-12-23T19:57:52Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T19:57:52Z
 - 2026-12-23T19:34:48Z claimed step-5dr
 - 2026-12-23T19:36:59Z changed what step-5dr touches
 - 2026-12-23T19:48:54Z findings 1 to 5 and most small points are written with unit guards; the app's e2e guards next
+- 2026-12-23T20:09:13Z guards hold, put-backs run; docs written; neighbours and the whole check next
