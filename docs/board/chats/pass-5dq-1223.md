@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5dq of docs/plan.md: the second pass of step 5cw (a secret as an address, markup or quotes write it), to completion
 started: 2026-12-23T14:45:56Z
-last seen: 2026-12-23T14:45:59Z
+last seen: 2026-12-23T14:51:33Z
 inbox mark: 2026-12-23T14:45:56Z
 
 ## Log
 - 2026-12-23T14:45:56Z started: Take step 5dq of docs/plan.md: the second pass of step 5cw (a secret as an address, markup or quotes write it), to completion
 - 2026-12-23T14:45:59Z claimed step-5dq
+- 2026-12-23T14:51:33Z the unit guards pass and each of their put-backs fails; writtensecret.e2e.ts is red now and then on main (a secret of two lines in JSON, cut by the watch); writers of every sign next
