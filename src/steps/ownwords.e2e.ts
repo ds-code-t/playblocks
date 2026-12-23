@@ -1,6 +1,7 @@
 // What a check of how many Texts say something counts: the words a person reads now, and no others. Words in a
 // tab that is not open, in a shut part or a menu say nothing yet; the words right in a place (an Alert, an
-// Item, a Cell, the page itself) are a Text in it. On a page and on a live session, now and in the past.
+// Item, a Cell, the page itself) are a Text in it, and those a style puts out of sight are in nothing. On a
+// page and on a live session, now and in the past.
 import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
 import { chromium } from '@playwright/test';
@@ -76,6 +77,31 @@ test('words that something has to be opened for are said by no Text yet', async 
   }
 });
 
+const MORE = `<section aria-label="Order"><details><summary>More</summary><p>Refund <b>denied</b></p></details><p>All well</p></section>
+<div role="tablist"><button role="tab" aria-selected="false" aria-controls="two">Two</button></div>
+<div role="tabpanel" id="two" style="display: none"><p>Money <i style="display: none">not</i> back</p></div>
+<p style="color: transparent">Faint <b style="color: black">dark</b></p>
+<div style="content-visibility: hidden; height: 20px">Left out</div>
+<iframe srcdoc="<p>Framed</p><p style='display: none'>Gone there</p><details><summary>More</summary>Shut there</details>"></iframe>`;
+
+test('nor are words that nobody sees counted, in a place, in a frame or in no colour', async (t) => {
+  for (const [way, run] of await ways(t, MORE)) {
+    for (const line of [
+      'ensure no 1st Text in every Section contains "denied"',
+      'ensure no Text contains "Faint"',
+      'ensure any Text contains "dark"',
+      'ensure no Text contains "Left out"',
+      'ensure any Text contains "Framed"',
+      'ensure no Text contains "Gone there"',
+      'ensure no Text contains "Shut there"',
+      // Once it is open it says this, and never the word that stays hidden.
+      'ensure the Text containing "Money back" exists',
+    ])
+      await run(line);
+    await assert.rejects(run('ensure the Text containing "Money not back" exists'), /nothing matches/, way);
+  }
+});
+
 const PLACES = `Welcome to the shop
 <div role="dialog" aria-label="Note" style="width: 300px">Order kept <button>OK</button></div>
 <div role="alert">Card <b>declined</b></div>
@@ -89,6 +115,7 @@ test('the words right in a place are a Text in it', async (t) => {
       'in the "Note" Dialog, ensure any Text contains "Order kept"',
       'in the Alert, ensure exactly 1 Text contains "Card declined"',
       'in the Alert, ensure exactly 1 Text contains "declined"',
+      'ensure exactly 1 Element contains the "Card declined" Text',
       'in the "Sum" Section, ensure the "Total due" Text is visible',
       'in the "Sum" Section, not in the Alert, ensure any Text is "Total due"',
       'in the "Fruit" List, in the 2nd Item, ensure any Text is "Pears"',
@@ -150,6 +177,53 @@ test('how many Texts hold a thing counts the ones it is found in', async (t) => 
   }
 });
 
+const CUT = `<style>.sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap }
+.fold { max-height: 0; overflow: hidden } .zone { width: 200px; height: 20px }</style>
+<p>Shop</p><div class="zone"><div role="dialog" style="display: none"><p>Payment refused</p></div></div>
+<div class="zone"><b style="visibility: hidden">Order lost</b></div>
+<div role="alert" class="zone"><i style="display: none">Card declined</i></div>
+<section aria-label="Cart"><span style="margin-right: 20px">Total</span><span>12</span> <span class="sr">pounds sterling</span><button>Delete<span class="sr"> order 5</span></button><div class="fold"><p>Refund denied</p></div><div class="fold">Refund late</div></section>
+<div style="position: absolute; left: -9999px">Far off</div><a style="display: block; width: 90px; overflow: hidden; text-indent: -999px">Logo</a>
+<table><tr><td><select><option>Open</option><option selected>Shut</option></select></td></tr></table>
+<span style="display: contents">Contents <b>here</b></span><div style="line-height: 0">Low line</div><div style="width: 0; white-space: nowrap">Thin line</div>`;
+
+test('words that a style puts out of sight are said by nothing they stand in', async (t) => {
+  for (const [way, run] of await ways(t, CUT)) {
+    for (const words of [
+      'Payment refused',
+      'Order lost',
+      'Card declined',
+      'pounds sterling',
+      'order 5',
+      'Refund denied',
+      'Refund late',
+      'Far off',
+      'Logo',
+    ]) {
+      await run(`ensure no Text contains "${words}"`);
+      await run(`ensure no Element contains "${words}"`);
+      await run(`ensure the Page does not contain "${words}"`);
+      for (const line of [`ensure any Text contains "${words}"`, `ensure the Page contains "${words}"`])
+        await assert.rejects(run(line), /it holds for 0 of \d+|it shows/, `${way}: ${line}`);
+    }
+    for (const line of [
+      'ensure no Alert contains "declined"',
+      'ensure (the "Cart" Section) text is "Total 12 Delete"',
+      'ensure no Button contains "order"',
+      // It is called so by who cannot see it, too.
+      'ensure the "Delete order 5" Button is visible',
+      'ensure the 1st Cell contains "Shut"',
+      'ensure the 1st Cell does not contain "Open"',
+      // A thing of no size cuts off nothing by that alone.
+      'ensure any Text contains "Contents here"',
+      'ensure the "Low line" Text is visible',
+      'ensure the "Thin line" Text is visible',
+      'ensure the Page contains "Contents here" and contains "Low line"',
+    ])
+      await run(line);
+  }
+});
+
 test('so it is of what a page showed, too', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
@@ -157,10 +231,10 @@ test('so it is of what a page showed, too', async (t) => {
     'past.spec.ts': `import { expect, pb, test } from 'playblocks';
 const LAST = ' in the last 1 minute';
 test('what went', async ({ page }) => {
-  await page.setContent('<section aria-label="Order"><div role="alert" id="a">Card <b>declined</b></div><details><summary>More</summary><p>Refund <b>denied</b></p>Loose</details><div hidden>Payment refused</div></section><button id="Paid" onclick="a.textContent = this.id">Go</button>');
+  await page.setContent('<section aria-label="Order"><div role="alert" id="a">Card <b>declined</b></div><details><summary>More</summary><p>Refund <b>denied</b></p>Loose</details><div hidden>Payment refused</div><i style="position: absolute; clip: rect(0, 0, 0, 0)">for a reader</i></section><button id="Paid" onclick="a.textContent = this.id">Go</button>');
   await pb('click the "Go" Button');
   await pb('in the Alert, ensure any Text contains "Paid"');
-  for (const held of ['any Text contained "Card declined"', 'any Text was "Paid"', 'no Text contained "Refund denied"', 'no Text contained "Payment refused"', 'no Text contained "Loose"', 'the "Order" Section contained "Card declined"', 'the "Order" Section did not contain "Payment refused"', 'the "Order" Section did not contain "Refund"'])
+  for (const held of ['any Text contained "Card declined"', 'any Text was "Paid"', 'no Text contained "Refund denied"', 'no Text contained "Payment refused"', 'no Text contained "Loose"', 'the "Order" Section contained "Card declined"', 'the "Order" Section did not contain "Payment refused"', 'the "Order" Section did not contain "Refund"', 'the "Order" Section did not contain "for a reader"', 'no Text contained "for a reader"'])
     await pb('ensure ' + held + LAST);
   await pb('in the Alert, ensure any Text contained "Card declined"' + LAST);
   for (const not of ['ensure no Text contained "Card declined"', 'ensure any Text contained "Refund denied"', 'in the Alert, ensure no Text contained "Card declined"'])

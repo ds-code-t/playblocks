@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { graftHost, graftPage } from './graft.ts';
-import { heldRead, holdRead } from './held.ts';
+import { type HeldRead, heldRead, holdRead } from './held.ts';
 import { queryOne } from './query.ts';
 import { Snapshot } from './snapshot.ts';
 // A description in words is read by the project's grammar, which the steps module hands in.
@@ -79,4 +79,20 @@ test('what the reads of the window and of its page hold goes with the graft, eac
   );
   assert.equal(new Snapshot(merged).node('w0n1').text, 'SHOP');
   assert.equal(heldRead(graftPage(desktop, page, 'w0', at)), undefined, 'neither was read just now');
+});
+
+test('words nobody sees in the page of a window are in the text of nothing round them', () => {
+  const read: HeldRead = {
+    values: new Map(),
+    drawn: new Map([
+      ['n1', 'Total pounds'],
+      ['n2', 'pounds'],
+    ]),
+    less: (away) => (away.has('n2') ? [['n1', 'Total']] : []),
+  };
+  const html = `<html><body><p data-pb-id="n1" data-pb-box="10,10,200,30">Total <i data-pb-id="n2" data-pb-clipped="1" data-pb-box="10,10,1,1">pounds</i></p></body></html>`;
+  const s = new Snapshot(
+    graftPage(desktop, holdRead({ ...page, html }, read), 'w0', { host: 'n2', x: 0, y: 40, scale: 1 }),
+  );
+  assert.deepEqual([s.node('w0n1').text, s.node('w0n2').text], ['Total', 'pounds']);
 });

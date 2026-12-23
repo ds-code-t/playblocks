@@ -93,6 +93,27 @@ test('groups, Sections, items and between', async () => {
     const item = snap.node(query(snap, 'the Item of the 3rd "Open" Button')[0].ref);
     assert.equal(item.el.getAttribute('class'), 'wrap');
     assert.equal(snap.node(query(snap, 'the Parent of the "Orders" Section')[0].ref).tag, 'main');
+    // Which Item, or how many, is said of the thing that holds them.
+    await page.setContent(
+      '<ul aria-label="Fruit"><li>Apples</li><li>Pears</li><li>Kiwis</li></ul><output id="out"></output><script>onclick = (e) => { out.textContent += e.target.textContent + " " }</script>',
+    );
+    for (const [line, pressed] of [
+      ['click the 1st Item of the "Fruit" List', 'Apples '],
+      ['click the last Item of the "Fruit" List', 'Kiwis '],
+      ['click an Item of the "Fruit" List', 'Apples '],
+      ['click 2 Items of the "Fruit" List', 'Apples Pears '],
+      ['click every Item of the "Fruit" List', 'Apples Pears Kiwis '],
+      ['for every Item of the "Fruit" List: click it', 'Apples Pears Kiwis '],
+      ['click the Item of the "Pears" Text', 'Pears '],
+    ] as const) {
+      await page.locator('#out').evaluate((e) => void (e.textContent = ''));
+      await run(line);
+      assert.equal(await out(), pressed, line);
+    }
+    await run('ensure the 2nd Item of the "Fruit" List is "Pears"');
+    await run('ensure exactly 3 Items of the "Fruit" List are visible');
+    const fruit = new Snapshot(await new BrowserDriver(page).snapshot());
+    assert.equal(fruit.node(query(fruit, 'the 2nd Item of the "Fruit" List')[0].ref).text, 'Pears');
   } finally {
     await browser.close();
   }

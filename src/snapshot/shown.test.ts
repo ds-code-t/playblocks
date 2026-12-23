@@ -2,7 +2,16 @@
 // hold; nothing of a closed dialog, a closed list's options or what only a screen reader says.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { calledWithout, pageWords, type SNode, Snapshot, wordsRead } from './index.ts';
+import {
+  calledWithout,
+  heldRead,
+  holdRead,
+  pageWords,
+  type SNode,
+  Snapshot,
+  type SnapshotFile,
+  wordsRead,
+} from './index.ts';
 
 const taken = (body: string, kind: 'browser' | 'desktop' = 'browser') =>
   new Snapshot({
@@ -68,12 +77,55 @@ test('a page that was stored says of a place what showed in it, and of a shut pa
     html:
       '<section id="o"><h2>Order</h2><div id="h" data-pb-display="none">Payment <b>refused</b></div>' +
       '<details id="d"><summary>More</summary><p>Refund</p>Loose</details>' +
-      '<div data-pb-hidden="1">Faded<i data-pb-hidden="0">Lit</i></div><p data-pb-inkless="1">Clear</p></section>',
+      '<div data-pb-hidden="1">Faded<i data-pb-hidden="0">Lit</i></div><p data-pb-inkless="1">Clear</p></section>' +
+      '<details id="l"><summary>More</summary>Loose</details><div id="c">Seen<p data-pb-inkless="1">Clear</p></div>' +
+      '<select id="s"><option>Red</option><option data-pb-display="none">Blue</option></select>' +
+      '<div role="tablist"><button role="tab" aria-selected="false" aria-controls="t">Two</button></div>' +
+      '<div role="tabpanel" id="t" data-pb-display="none"><p id="p">Refund <i data-pb-display="none">not</i> denied</p></div>',
   });
   const text = (id: string) => s.byEl.get(s.doc.getElementById(id)!)?.text;
   assert.equal(text('o'), 'Order More Lit');
   assert.equal(text('d'), 'More');
   assert.equal(text('h'), 'Payment refused');
+  // Words right in a shut part, and in no colour, with nothing else out of sight beside them.
+  assert.equal(text('l'), 'More');
+  assert.equal(text('c'), 'Seen');
+  // A list says its options, those that are taken out of it too.
+  assert.equal(text('s'), 'Red Blue');
+  // What is still to be opened says what shows once it is.
+  assert.equal(text('p'), 'Refund denied');
+});
+
+test('a list shut says of what it stands in the option it shows', () => {
+  const cell = (more: string) =>
+    taken(
+      `<div role="cell" ${box(0)}><select ${box(0)} ${more}><option>Open</option><option selected>Shut</option></select></div>`,
+    ).nodes.find((n) => n.role === 'cell')?.text;
+  assert.equal(cell(''), 'Shut');
+  assert.equal(cell('data-pb-display="none"'), '');
+});
+
+test('a page read as drawn says what nobody sees in nothing round it', () => {
+  const file: SnapshotFile = {
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 800, height: 600 },
+    html: `<body data-pb-id="b" ${box(0)}><p data-pb-id="p" ${box(0)}>total<i data-pb-id="i" data-pb-clipped="1" ${box(0, 1, 1)}>pounds</i> <b data-pb-id="n" ${box(0)}>12</b></p><div data-pb-id="d" ${box(40)}><i data-pb-id="g" data-pb-display="none">gone</i></div></body>`,
+  };
+  const drawn = Object.entries({ b: 'TOTAL pounds 12', p: 'TOTAL pounds 12', i: 'pounds', n: '12' });
+  const asked: string[][] = [];
+  const less = (away: ReadonlySet<string>): [string, string][] => {
+    asked.push([...away]);
+    return ['b', 'p'].map((ref) => [ref, 'TOTAL 12']);
+  };
+  holdRead(file, { values: new Map(), drawn: new Map(drawn), less });
+  const texts = (s: Snapshot) => ['b', 'p', 'i', 'n', 'd', 'g'].map((ref) => s.node(ref).text);
+  const seen = ['TOTAL 12', 'TOTAL 12', 'pounds', '12', '', 'gone'];
+  assert.deepEqual(texts(new Snapshot(file)), seen);
+  // Asked once, of what is drawn and not seen; the read is let go, and says the same from then on.
+  assert.deepEqual(asked, [['i']]);
+  assert.equal(heldRead(file)?.less, undefined);
+  assert.deepEqual(texts(new Snapshot(file)), seen);
 });
 
 test('the words of one element are those that are seen, and without a part of it where one is named', () => {

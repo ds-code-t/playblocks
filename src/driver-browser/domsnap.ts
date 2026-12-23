@@ -1397,9 +1397,15 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       }
     return out;
   };
-  /** Where an element is: one of no size that holds nothing is where its style draws its words (a count at a corner). */
+  /**
+   * Where an element is: one of no size is where the words right in it are drawn, unless it cuts them off
+   * itself, and one that holds nothing where its style draws its words (a count at a corner).
+   */
   const placeOf = (n: Nd): Box | undefined => {
-    if (n.box && n.box.w >= 1 && n.box.h >= 1) return n.box;
+    if (n.box && !nothing(n.box)) return n.box;
+    const words =
+      overflowOf(n) === 'visible' && roundAll(n.kids.flatMap((k) => (k.type === 3 ? runsOf(k) : [])));
+    if (words && !nothing(words)) return words;
     if (n.kids.some((k) => !k.pseudo && (k.type !== 3 || k.value.trim()))) return n.box;
     const drawn = n.kids.find((k) => k.box && /before|after/.test(k.pseudoKind ?? ''));
     return drawn && saysWords(pseudoDrawn(drawn)) ? drawn.box : n.box;
@@ -1578,10 +1584,15 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     while (top && !above.has(top)) top = top.parent;
     return boxed(a, top) || boxed(b, top);
   };
-  /** Undefined where nothing is drawn, or where the words right on it are all that is not to be seen: they are its own. */
-  const drawnText = (n: Nd): string | undefined => {
-    const all = runsIn(n);
-    if (!all.length) return undefined;
+  /** The element a drawn run is right in. */
+  const holderOf = ({ node }: Drawn): Nd | undefined => (node.pseudo ? node.parent : ofEl(node));
+  /**
+   * Undefined where nothing is drawn, or where the words right on it are all that is not to be seen: they are
+   * its own. Less the words right in any of `away`.
+   */
+  const drawnText = (n: Nd, away?: ReadonlySet<Nd>): string | undefined => {
+    const all = away ? runsIn(n).filter((r) => !away.has(holderOf(r)!)) : runsIn(n);
+    if (!all.length) return away && '';
     let runs = all.every(({ node }) => readIn(n, node)) ? all : all.filter(({ node }) => readIn(n, node));
     if (!runs.length) {
       if (!all.some(({ node }) => node.parent === n)) return '';
@@ -1785,6 +1796,28 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   /** Whether a node stands in a line: a text, or a box of a line that does not float. */
   const inLine = (k: Nd): boolean =>
     k.type === 3 || !k.style || (/^inline/.test(k.style.display) && !/left|right/.test(k.style.float));
+  /**
+   * Whether something an element holds is pressed as itself, not as the element: a control, what listens for a
+   * click, a label but the element's own, or a block of its own (`blocks`: not where a control holds them both).
+   */
+  const isApart = (k: Nd, el: Nd, blocks: boolean): boolean => {
+    if (isControl(k)) return !(el.name === 'LABEL' && labelsOf(k).includes(el));
+    return k.name === 'LABEL' || !!k.clickable || (blocks && !inLine(k));
+  };
+  /** Where the words right in an element are drawn, and where what it holds apart from them is. */
+  const linesOf = (el: Nd, blocks: boolean): { words: Run[]; others: Box[] } => {
+    const words: Run[] = [];
+    const others: Box[] = [];
+    const placed = (n: Nd): Box[] => (n.box ? [n.box] : n.kids.flatMap(placed));
+    const gather = (n: Nd) => {
+      for (const k of n.kids)
+        if (k.type === 3) words.push(...(inked(k) ? runsOf(k).filter((r) => r.t.trim()) : []));
+        else if (k.type === 1 && !k.pseudo && isApart(k, el, blocks)) others.push(...placed(k));
+        else if (!k.pseudo) gather(k);
+    };
+    gather(el);
+    return { words, others };
+  };
   /** Whether an element is part of a line and holds a block or a float (a link round a heading). */
   const roundBlock = (n: Nd): boolean =>
     n.style?.display === 'inline' && !n.clientR?.[2] && n.kids.some((k) => !inLine(k) || roundBlock(k));
@@ -2086,11 +2119,54 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         let k = 0;
         let from = 0;
         while (k < runs.length - 1 && from + runs[k].run.w < long * part) from += runs[k++].run.w;
-        const { run, node } = runs[k];
-        const of = node.pseudo ? node.parent : ofEl(node);
+        const { run } = runs[k];
+        const of = holderOf(runs[k]);
         const [x, y] = [run.x + long * part - from, run.y + run.h / 2];
         if (of && inWindow(x, y) && look(x, y, of)) return;
       }
+    };
+    /** What a pointer lands on at a point, but for PlayBlocks' own overlay, which is no part of the page. */
+    const topAt = ([x, y]: [number, number]): Nd | undefined => {
+      const top = place.top(di, x, y);
+      return top && !overlayed(top) ? top : undefined;
+    };
+    /**
+     * Where a person presses an element that has words right in it, where the middle of it is something else
+     * it holds (a button in it, a card on the page) or cannot be told, since only a part of it is in the window:
+     * on those words, the longest that nothing lies over.
+     */
+    const onWords = (el: Nd, box: Box): [number, number] | undefined => {
+      if (!el.kids.some((k) => k.type === 1 && !k.pseudo)) return undefined;
+      let blocks = true;
+      let { words, others } = linesOf(el, blocks);
+      if (!others.length || !words.length) return undefined;
+      for (let e: Nd | undefined = el; e && blocks; e = ofEl(e.parent))
+        blocks = !isControl(e) && e.name !== 'LABEL';
+      if (!blocks) ({ words, others } = linesOf(el, blocks));
+      const parts = partsOf(el);
+      if (!others.length || parts?.length === 0) return undefined;
+      /** Whether a pointer lands there on the element: on its box, or on what stands in its lines. */
+      const itself = (at: [number, number]): boolean => {
+        let n = topAt(at);
+        while (n && n !== el) n = isApart(n, el, blocks) ? undefined : ofEl(n.parent);
+        return !!n;
+      };
+      const at = words
+        .toSorted((p, q) => q.w - p.w)
+        .slice(0, 5)
+        .map((r): [number, number] => [r.x + r.w / 2, r.y + r.h / 2]);
+      const here = at.filter((p) => inWindow(...p));
+      const free = here.find(itself);
+      const b = parts?.[0] ?? box;
+      const middle: [number, number] = [b.x + b.w / 2, b.y + b.h / 2];
+      const shows = intersect({ x: 0, y: 0, w: dvw, h: dvh }, b)!;
+      if (shows.w >= b.w && shows.h >= b.h) {
+        if (itself(middle)) return undefined;
+      } else if ((shows.w <= 0 || shows.h <= 0) && b.w <= dvw && b.h <= dvh) {
+        if (!others.some((o) => within(o, ...middle))) return undefined;
+      }
+      // Nothing says what lies over words that are out of the window; where all of them are covered, the rest of it is left.
+      return free ?? (here.length ? spotOn(shows, here, itself) : at[0]);
     };
     const hitTest = (el: Nd, b: Box, ownText: boolean) => {
       const five = (b: Box): [number, number][] => [
@@ -2108,13 +2184,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           : five(b)
       ).filter(([x, y]) => inWindow(x, y));
       // Where its parts cannot be told, what is found behind it is taken as itself.
-      const loose = parts?.length === 0 || roundBlock(el);
+      const loose = parts?.length === 0 || roundBlock(el) || !el.box || nothing(el.box);
       let count = 0;
       let taker: Nd | undefined;
       for (const [x, y] of pts) {
-        let top = place.top(di, x, y);
-        // PlayBlocks' own overlay is not part of the page: look through it.
-        if (top && overlayed(top)) top = undefined;
+        const top = topAt([x, y]);
         if (!top) continue;
         if (top === el || isAncestor(el, top) || (loose && isAncestor(top, el))) count++;
         else taker ??= top;
@@ -2129,9 +2203,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       if (ownText) atWords(el, (x, y, of) => look(place.over(of, x, y, { words: true })));
       if (!veil) pts.some(([x, y]) => look(place.over(el, x, y, { loose })));
       // Where its middle is covered and it takes the pointer beside that, a person presses there.
-      const mine = ([x, y]: [number, number]): boolean => {
-        const top = place.top(di, x, y);
-        return !!top && !overlayed(top) && (top === el || isAncestor(el, top));
+      const mine = (at: [number, number]): boolean => {
+        const top = topAt(at);
+        return !!top && (top === el || isAncestor(el, top));
       };
       const middle = pts[0];
       const spot =
@@ -2240,6 +2314,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         if (past) parts.push(` data-pb-against="${past.by ? refFor(prefix, past.by.backend) : ''}"`);
         if (boxed && b) {
           parts.push(` data-pb-box="${r1(b.x + off.x)},${r1(b.y + off.y)},${r1(b.w)},${r1(b.h)}"`);
+          if (b !== el.box) parts.push(' data-pb-flat="1"');
           const ov = overflowOf(el);
           if (ov !== 'visible') {
             parts.push(` data-pb-ov="${ov}"`);
@@ -2256,7 +2331,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             if (bc) parts.push(` data-pb-border="${bc.r},${bc.g},${bc.b}"`);
           }
           const ownText = el.kids.some((k) => k.type === 3 && k.value.trim());
-          if (ownText && wordsMoved(el)) parts.push(' data-pb-moved="1"');
+          // What the browser is told to leave out (`content-visibility: hidden`) is drawn nowhere.
+          if (ownText && (cvHidden || wordsMoved(el))) parts.push(' data-pb-moved="1"');
           if (ownText && st && !inked(el))
             parts.push(` data-pb-inkless="${showsBeside(el) ? 'words' : 'all'}"`);
           else if (ownText && st) {
@@ -2279,6 +2355,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           }
           const inView = b.x + b.w > 0 && b.y + b.h > 0 && b.x < dvw && b.y < dvh;
           const interesting = ownText || styleSays || INTERESTING.test(tag) || attr(el, 'role') !== null;
+          let spot = b.w >= 1 && b.h >= 1 ? onWords(el, b) : undefined;
           if (inView && interesting && hits >= opts.maxHits && b.w >= 1 && b.h >= 1) {
             skipped++;
             parts.push(' data-pb-cut="hit"');
@@ -2292,11 +2369,12 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
               if (much || (h.veil && !h.count)) parts.push(` data-pb-veil="${much}"`);
               if (cover) parts.push(refOf('cover', cover));
               if (h.veil && !h.count && h.taker && h.taker !== cover) parts.push(refOf('taker', h.taker));
-              if (h.spot) {
-                const [left = 0, top = 0] = el.clientR ?? [];
-                parts.push(` data-pb-spot="${r1(h.spot[0] - b.x - left)},${r1(h.spot[1] - b.y - top)}"`);
-              }
+              spot ??= h.spot;
             }
+          }
+          if (spot) {
+            const [left = 0, top = 0] = el.clientR ?? [];
+            parts.push(` data-pb-spot="${r1(spot[0] - b.x - left)},${r1(spot[1] - b.y - top)}"`);
           }
         }
         if (tag === 'input' || tag === 'textarea' || tag === 'select') {
@@ -2394,6 +2472,19 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
 
   const origin = opts.offset ?? { x: 0, y: 0 };
   serDoc(0, prefix0, origin, false);
+  held.less = (refs) => {
+    const away = new Set<Nd>();
+    const round = new Set<Nd>();
+    for (const n of docs.flat()) if (n.ref && refs.has(n.ref)) away.add(n);
+    for (const n of away)
+      if (n.kids.some((k) => !!k.runs?.length))
+        for (let p = ofEl(n.parent); p && !round.has(p); p = ofEl(p.parent)) round.add(p);
+    const texts = [...round].flatMap((n): [string, string][] =>
+      n.ref && !away.has(n) && held.drawn.has(n.ref) ? [[n.ref, drawnText(n, away)!]] : [],
+    );
+    runsMemo.clear();
+    return texts;
+  };
   let markup: { html: string; skippedHits: number; held: HeldRead } | undefined;
   /** The markup with these hit tests, each element's cover still to be named. */
   const serWith = (at: Place): string => {

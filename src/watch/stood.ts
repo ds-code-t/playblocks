@@ -43,6 +43,7 @@ export interface StoodRules {
     | 'display'
     | 'hidden'
     | 'opacity'
+    | 'clipped'
     | 'inkless'
     | 'value'
     | 'secret'
@@ -209,12 +210,16 @@ export function stoodKeeper(
   };
   /** How an element shows, by the styles, in what it stands in, and what they draw in it. */
   const showing = (el: Element, up: Around): Around & { says: string } => {
-    if (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true)
+    if (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true) {
+      const { clip, clipPath } = getComputedStyle(el);
+      // Words for a screen reader alone.
+      const cut = clipsAll(clip, clipPath) ? ` ${marks.clipped}="1"` : '';
       return {
         on: true,
         unseen: false,
-        says: (up.unseen ? ` ${marks.hidden}="0"` : '') + drawn(el) + inkless(el),
+        says: (up.unseen ? ` ${marks.hidden}="0"` : '') + cut + drawn(el) + inkless(el),
       };
+    }
     if (!up.on) return { ...up, says: '' };
     const style = getComputedStyle(el);
     if (style.display === 'contents') return { ...up, says: up.unseen ? '' : drawn(el) + inkless(el) };

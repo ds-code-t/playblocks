@@ -603,12 +603,18 @@ export class BrowserDriver implements Driver {
     const write = (): SnapshotFile => {
       const w0 = performance.now();
       // What only the step's read holds, of every document read here.
-      const held: HeldRead = { values: new Map(), drawn: new Map() };
+      const less: NonNullable<HeldRead['less']>[] = [];
+      const held: HeldRead = {
+        values: new Map(),
+        drawn: new Map(),
+        less: (away) => less.flatMap((of) => [...of(away)]),
+      };
       let skipped = 0;
       const markupOf = (l: Laid): string => {
         const own = l.tree.write(l.met);
         for (const [ref, v] of own.held.values) held.values.set(ref, v);
         for (const [ref, t] of own.held.drawn) held.drawn.set(ref, t);
+        if (own.held.less) less.push(own.held.less);
         skipped += own.skippedHits;
         return own.html.replace(
           /\u0002([^\u0002]+)\u0002/g,

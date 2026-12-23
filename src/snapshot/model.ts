@@ -213,7 +213,7 @@ export const ATTR = {
   /** The words its style draws before what stands in it, and after (`::before`, `::after`). */
   before: 'data-pb-before',
   after: 'data-pb-after',
-  /** Its own words stand out of its box, where nobody sees them. */
+  /** Its own words stand out of its box, where nobody sees them, or are not drawn at all. */
   moved: 'data-pb-moved',
   /** The size text is drawn at (px), when under 8. */
   font: 'data-pb-font',
@@ -230,8 +230,10 @@ export const ATTR = {
   click: 'data-pb-click',
   /** What hides the most of it there. */
   cover: 'data-pb-cover',
-  /** Where on it a pointer lands on it, from the corner inside its border: only where its middle is covered. */
+  /** Where on it a press goes, from the corner inside its border: only where that is not its middle (it is covered, or something else it holds). */
   spot: 'data-pb-spot',
+  /** It has no size of its own: its box is where its words are drawn. */
+  flat: 'data-pb-flat',
   /** What a pointer lands on in its place, where that is not what hides it. */
   taker: 'data-pb-taker',
   /** An open modal dialog (`:modal`): everything outside it is inert until it closes. */

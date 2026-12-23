@@ -71,6 +71,19 @@ test('levels and reveal on desktop markup: collapsed items, scrolled lists, disa
   assert.match(outline(s), /option "Device 15" ~scroll n\d+ dy=300/);
 });
 
+test('a shut menu, a shut tree and a shut list say in nothing round them what they hold', () => {
+  const text = (file: string, k: number, name: string) => {
+    const c = uiaToMarkup(states(file)[k]!);
+    const s = new Snapshot({ v: 1, kind: 'desktop', viewport: c.viewport, html: c.html });
+    return s.nodes.find((n) => n.name === name)?.text;
+  };
+  assert.equal(text('notepad.uia.json', 0, 'File'), 'File');
+  assert.equal(text('notepad.uia.json', 0, 'Application'), 'File Edit Help');
+  assert.equal(text('notepad.uia.json', 0, 'New'), 'New');
+  assert.equal(text('settings.uia.json', 0, 'Folders'), 'Documents Pictures');
+  assert.doesNotMatch(text('settings.uia.json', 0, 'Settings') ?? '', /Deutsch|Reports/);
+});
+
 test('a label named "Status" shows its own caption as its text', () => {
   const root: UiaNode = {
     type: 'Window',

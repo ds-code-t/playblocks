@@ -6,9 +6,9 @@ import { rowsApart, TABLE } from './columns.ts';
 import { drawnDate } from './drawndate.ts';
 import { drawnList, pressedThrough } from './drawnlist.ts';
 import { faceOf } from './faces.ts';
-import { showsNow } from './shown.ts';
+import { behind, showsNow } from './shown.ts';
 import { onlyStyleWords, textsOn, wordsUnseen } from './stylewords.ts';
-import { heldRead } from './held.ts';
+import { type HeldRead, heldRead } from './held.ts';
 import { keepsItsWords, nearWords } from './nearwords.ts';
 import {
   ATTR,
@@ -613,28 +613,44 @@ export class Snapshot {
     this.#frameLevels(within);
     this.#chainReveals();
     this.#modalLevels();
-    if (!held?.drawn.size && this.file.kind === 'browser') this.#textsShown(cut);
+    this.#textsShown(held, cut);
     this.#sections(within);
     this.#labels(known);
   }
 
   /**
-   * The text of what shows on a page that was stored, less the parts of it that do not (a shut tab's, a
-   * menu's items): a page read with its text as drawn says so by itself.
+   * The text of what shows, less the parts of it that do not: a shut tab's, a menu's items, what a style cuts
+   * away or takes off the page. Of a page read with its text as drawn, that read says it without them.
    */
-  #textsShown(cut?: number): void {
-    const known = new Known(this.doc);
-    const unseen = new Set(this.nodes.filter((n) => !showsNow(n)).map((n) => n.el));
-    known.unseen = unseen;
-    const holding = new Set<Element>();
-    for (const { el } of this.nodes) {
-      const from = shut(el) || wordsUnseen(el) ? el : unseen.has(el) ? el.parentElement : null;
-      for (let e = from; e && !holding.has(e); e = e.parentElement) holding.add(e);
+  #textsShown(held: HeldRead | undefined, cut?: number): void {
+    // What a list shows as chosen is seen, open or shut.
+    const chosen = (n: SNode) => n.tag === 'option' && n.states.includes('selected');
+    const shows = (n: SNode) => showsNow(n) || (n.level !== 'hidden' && chosen(n));
+    const unseen = new Set(this.nodes.filter((n) => !shows(n)).map((n) => n.el));
+    if (held?.less) {
+      const away = this.nodes.filter((n) => held.drawn.get(n.ref) && (unseen.has(n.el) || wordsUnseen(n.el)));
+      if (away.length)
+        for (const [ref, text] of held.less(new Set(away.map((n) => n.ref)))) held.drawn.set(ref, text);
+      held.less = undefined;
     }
-    // A list's own text is its options, open or shut.
-    for (const n of this.nodes)
-      if (n.text && holding.has(n.el) && !unseen.has(n.el) && n.tag !== 'select')
-        n.text = (contentText(n.el, known) || onlyStyleWords(n.el)).slice(0, cut);
+    /** The texts of some, less the words of these. */
+    const without = (away: ReadonlySet<Element>, of: (n: SNode) => boolean) => {
+      const known = new Known(this.doc);
+      known.unseen = away;
+      const holding = new Set<Element>();
+      for (const { el } of this.nodes) {
+        const from = shut(el) || wordsUnseen(el) ? el : away.has(el) ? el.parentElement : null;
+        for (let e = from; e && !holding.has(e); e = e.parentElement) holding.add(e);
+      }
+      // A list's own text is its options, open or shut.
+      for (const n of this.nodes)
+        if (n.text && holding.has(n.el) && of(n) && n.tag !== 'select')
+          n.text = textNow(n.el, held?.drawn.get(n.ref), known).slice(0, cut);
+    };
+    without(unseen, shows);
+    // What is still to be opened says what shows once it is.
+    if (this.nodes.some(behind))
+      without(new Set(this.nodes.filter((n) => n.level === 'hidden').map((n) => n.el)), behind);
   }
 
   /** What an element is in, from what its parent is in and what it says itself. */
@@ -1176,6 +1192,16 @@ export class Snapshot {
   #faces(known: Known): void {
     if (!this.hasGeometry) return;
     for (const n of this.nodes) {
+      // The words of one of no size are pressed where they are, on the nearest it stands in that is there.
+      if (n.box && n.el.hasAttribute(ATTR.flat)) {
+        const [x, y] = [n.box.x + n.box.w / 2, n.box.y + n.box.h / 2];
+        const round = (b: Box) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h;
+        const on = this.ancestors(n).find((a) => a.box && !a.el.hasAttribute(ATTR.flat) && round(a.box));
+        if (on) {
+          n.press = on.ref;
+          n.pressAt = { x: x - on.box!.x, y: y - on.box!.y };
+        }
+      }
       const list = drawnList(this, n, known);
       if (list) {
         const { drawn, chosen, prompt, box, press, open } = list;

@@ -5,7 +5,7 @@
 // Pure: no driver, no Playwright.
 import type * as Linkedom from 'linkedom';
 import { lazyModule } from '../registry/index.ts';
-import { heldRead, holdRead } from './held.ts';
+import { type HeldRead, heldRead, holdRead } from './held.ts';
 import { ATTR, type SnapshotFile } from './model.ts';
 
 const linkedom = lazyModule<typeof Linkedom>('linkedom');
@@ -75,6 +75,12 @@ export function graftPage(
       ...[...(ours?.[part] ?? [])].filter(([ref]) => ref !== at.host),
       ...[...(its?.[part] ?? [])].map(([ref, text]): [string, string] => [`${prefix}${ref}`, text]),
     ]);
+  const own = (away: ReadonlySet<string>) =>
+    new Set([...away].filter((ref) => ref.startsWith(prefix)).map((ref) => ref.slice(prefix.length)));
+  const less: HeldRead['less'] = (away) => [
+    ...(ours?.less?.(away) ?? []),
+    ...[...(its?.less?.(own(away)) ?? [])].map(([ref, text]): [string, string] => [`${prefix}${ref}`, text]),
+  ];
   const html = d.body.innerHTML;
   const grafted: SnapshotFile = {
     ...desktop,
@@ -94,7 +100,14 @@ export function graftPage(
       },
     ],
   };
-  return holdRead(grafted, (ours || its) && { values: both('values'), drawn: both('drawn') });
+  return holdRead(
+    grafted,
+    (ours || its) && {
+      values: both('values'),
+      drawn: both('drawn'),
+      ...(ours?.less || its?.less ? { less } : {}),
+    },
+  );
 }
 
 /** Which desktop node shows a page of this size: a document (or pane) as big as its viewport. */

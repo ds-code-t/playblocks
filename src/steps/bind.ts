@@ -1084,6 +1084,13 @@ function thingOf(r: N, c: BindCtx): Operand {
     t.count.within = Number(r.within.by);
   }
   described(t, r, c, type);
+  // An Item is what stands round the thing it is of (`the Item of the "Pears" Text`); one that says which, or how
+  // many, is in it: `the 2nd Item of the "Fruit" List`.
+  if (
+    type === 'Item' &&
+    (t.article === 'a' || t.position || t.quant || t.count || t.plural || t.pick !== undefined)
+  )
+    for (const f of t.filters) if (f.kind === 'couple' && f.word === 'of') f.word = 'in';
   // A value type in front (`the number Cell`).
   const kind = str(r.kind);
   if (kind)
