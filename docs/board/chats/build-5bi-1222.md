@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bi of docs/plan.md: the rest of what pass 5bd found (findings 3 to 8), to completion
 started: 2026-12-23T00:59:15Z
-last seen: 2026-12-23T02:12:30Z
+last seen: 2026-12-23T02:19:53Z
 inbox mark: 2026-12-23T02:08:45Z
 
 ## Log
@@ -17,3 +17,4 @@ inbox mark: 2026-12-23T02:08:45Z
 - 2026-12-23T01:23:08Z finding 6 (keys on every keyboard) mended; waits for a file or a request (5) next
 - 2026-12-23T01:32:18Z finding 5 (what stands between a click and a wait) mended; the small points (8) next, then the first push
 - 2026-12-23T02:12:30Z all six findings mended with their tests, docs written; the whole check runs, then the browser files
+- 2026-12-23T02:19:53Z the whole check passes; eight browser files green, the rest running; then I wait for my turn in the row
