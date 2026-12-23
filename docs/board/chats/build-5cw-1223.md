@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5cw of docs/plan.md, urgent: secrets the pass of 5bw found in clear (findings 1 to 6 of the 5bw second pass), to completion
 started: 2026-12-23T11:34:52Z
-last seen: 2026-12-23T11:34:54Z
+last seen: 2026-12-23T11:35:52Z
 inbox mark: 2026-12-23T11:34:52Z
 
 ## Log
 - 2026-12-23T11:34:52Z started: Take step 5cw of docs/plan.md, urgent: secrets the pass of 5bw found in clear (findings 1 to 6 of the 5bw second pass), to completion
 - 2026-12-23T11:34:54Z claimed step-5cw
+- 2026-12-23T11:35:52Z changed what step-5cw touches
