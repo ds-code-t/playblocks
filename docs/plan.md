@@ -38,7 +38,6 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 - **5bp. `set` on a drop-down that can be typed in (S).** Waits on: nothing. `docs/review/2026-12-22-5bj-second-passes.md`, the pass of 5ap, findings 11, but for its part on Vuetify, and 12: `set` types into a drop-down that can be typed in (an autocomplete), chooses nothing, and passes; the small points.
 - **5dl. Passes: step 5bx.** Waits on: nothing. Its line under "Second pass".
 - **5dq. Passes: step 5cw.** Waits on: nothing. Its line under "Second pass".
-- **5ds. Passes: step 5cx.** Waits on: nothing. Its line under "Second pass".
 - **5dt. Passes: step 5cp.** Waits on: nothing. Its line under "Second pass".
 - **5du. Passes: step 5ct.** Waits on: nothing. Its line under "Second pass".
 - **5dw. Passes: step 5cg.** Waits on: nothing. Its two lines under "Second pass".
