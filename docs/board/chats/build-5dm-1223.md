@@ -1,9 +1,9 @@
 # Chat "build-5dm-1223"
 
-status: active
+status: ended
 purpose: Take step 5dm of docs/plan.md, urgent: secrets in Playwright's own trace, to completion
 started: 2026-12-23T18:44:00Z
-last seen: 2026-12-23T20:48:58Z
+last seen: 2026-12-23T20:49:01Z
 inbox mark: 2026-12-23T20:47:43Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-23T20:47:43Z
 - 2026-12-23T19:13:05Z changed what step-5dm touches
 - 2026-12-23T19:59:55Z the whole check green on 6c-8's tree, its browser neighbours green; waits for its place in the row
 - 2026-12-23T20:48:58Z released step-5dm: on main (0875b4071): Playwright's trace holds no secret of the run, its pictures are grey while a page shows one, on Playwright 1.50 to 1.65
+- 2026-12-23T20:49:01Z ended: step 5dm is on main (0875b4071) with its unit and browser guards; three older finds and seven calls are in docs/open-items.md
