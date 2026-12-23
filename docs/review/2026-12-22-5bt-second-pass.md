@@ -82,8 +82,9 @@ My recommendation: in a field on a Mac, what Alt types with a digit is what the 
 
 - What contains `{{k}}` contains the thing itself, always. The rule covers every kept thing, however it was kept, not only a saved one.
 - Several kept things (`contains any of {{$all(ks)}}`) are each the thing itself.
-- A kept thing that is gone from the page is not found, and its words are never used in its place.
-- In another worker, a line that acts on a kept thing, or asks what contains it, fails: that worker runs its own browser, which never held the thing, and the same words can be another's. The message says that the thing belongs to the first worker's page, and that `{{k.text}}` asks for its words.
+- A kept thing that is gone from its own page is found again as the setting `namedFallback` says: by its looks, with a warning, by default. `docs/principles.md` has it so: a fallback is logged.
+- On another page, in another worker or in the next test of the same worker, a kept thing is never found by its words: that page never held it, and the same words can be another's. A line there that acts on it or asks about it (`is visible`, `exists`, `is in the 2nd Row`, what contains it) fails, and the message says that the thing belongs to the page of the test that saved it, and that `{{k.text}}` asks for its words. `{{k.query}}` still works.
+- `{{run: k}}` is the same kept thing as `{{k}}`, with the same kind: one answer for both.
 - A line that means the words says `{{k.text}}`. `"{{k}}"` in quotes is a text, so it means the words too.
 - A saved value that is no thing on the page (`save "Ada" as "w"`) is looked for in the words.
 - A comparison of values (`{{k}} is "Pick"`) uses the value as it was saved, as today, in any worker.
@@ -109,7 +110,7 @@ It is the same after `save the 2nd "Pick" Button as "k"`, `click the 2nd "Pick" 
 
 Where it stands in the code: `HOLDS` in `src/lexicon/stands.ts` leaves `contains` and `with` out of the words after which a reference is the element; `atKept` in `src/steps/named.ts` says that what a thing holds is told by its words; and a plain check goes by the value's text in `src/steps/bind.ts` (`expect: 'contains'`). `contains it` asks for the element since step 5bi. Not tried.
 
-Once the kept Button is gone from the page, and the 1st Row still has one of the same words:
+Once the kept Button is gone from its page, and the 1st Row still has one of the same words (kept by its place, `the 2nd "Pick" Button`, for which nothing stands in):
 
 | The line | Today | To be |
 | --- | --- | --- |
@@ -121,17 +122,18 @@ Once the kept Button is gone from the page, and the 1st Row still has one of the
 | `ensure {{k}} does not exist` | holds | holds |
 | `ensure {{k}} is "Pick"`, `ensure the 1st Row contains {{k.text}}` | hold, by what was saved | hold |
 
-Here the Button was kept by its place (`the 2nd "Pick" Button`), and then nothing stands in for it. Kept by words that fit another, something does: with `save the "Send" Button as "k"`, the button taken away and another "Send" put elsewhere,
+Kept by words that fit another, something stands in. With `save the "Send" Button as "k"`, the button taken away and another "Send" put into the "Side" Section:
 
-| The line | Today |
-| --- | --- |
-| `click {{k}}` | **presses the new one, and passes** |
-| `ensure {{k}} is visible`, `ensure {{k}} is in the "Side" Section` | **hold, of the new one** |
-| `ensure {{k}} does not exist` | holds, beside the two above |
+| The line | Today | To be, with `namedFallback` at `'warn'` |
+| --- | --- | --- |
+| `click {{k}}` | presses the new one, with a warning | the same |
+| `ensure {{k}} is visible`, `ensure {{k}} is in the "Side" Section` | hold, of the new one | the same |
+| `ensure the "Side" Section contains {{k}}` | holds, by the words | holds, by the new one, with the warning |
+| `ensure {{k}} does not exist` | **holds, beside the lines above** | not decided |
 
-That is the setting `namedFallback`, whose default is a warning in the run's log (`findKept` in `src/steps/named.ts`). What contains `{{k}}` asks for the element alone (`itself` of `named` in `src/lexicon/evaluate.ts`), whatever the setting says. A thing the page has drawn anew, which the identity check still knows, is the thing. That `does not contain {{k}}` holds for a thing that is gone is this chat's reading: what is not found is in no Row.
+So what contains `{{k}}` finds it as `click {{k}}` does (`findKept` in `src/steps/named.ts`), and at `'error'` fails as that does. A thing the page has drawn anew, which the identity check still knows, is the thing. That `does not contain {{k}}` holds where nothing is found is this chat's reading: what is not found is in no Row.
 
-**Open, for the lead and Dan:** by the letter of the rule, `click {{k}}` fails there too. My recommendation: `namedFallback` is `'error'` by default, and stays a setting for who wants the other.
+Whether a gone thing should fail by default is on Dan's list. This chat recommends it: in the table above `click {{k}}` presses another button and passes. What speaks against it is a page that puts a new button in the place of the old, which the identity check does not know: a test on it works today, and would fail.
 
 A thing saved `to the run`, asked for by another worker on a page of the same markup:
 
@@ -140,18 +142,20 @@ A thing saved `to the run`, asked for by another worker on a page of the same ma
 | `click {{k}}`, `hover over {{k}}` | **works on what fits its description, with a warning** | fails |
 | `ensure the 1st Row contains {{k}}` | **holds, by the words** | fails |
 | `ensure the Row with {{k}} …` | by the words | fails |
-| `ensure {{k}} is visible`, `is in the 2nd Row`, `{{k}}'s label is "Pick"` | hold | fail, as this chat reads it: they ask of the thing as it is now |
-| `ensure {{k}} exists`, and `does not exist` | the first fails, the second holds, beside `is visible` | fail, as this chat reads it: nothing there can tell |
+| `ensure {{k}} is visible`, `is in the 2nd Row` | hold | fail |
+| `ensure {{k}}'s label is "Pick"` (read now; `{{k.label}}` is what was saved) | holds | fails, as this chat reads it |
+| `ensure {{k}} exists` | fails: 0 of 0 | fails, with the message |
+| `ensure {{k}} does not exist` | **holds, beside `is visible`** | fails, as this chat reads it: nothing there can tell |
 | `ensure {{k}} is "Pick"`, `contains "Pi"`, `is not "Zed"` | hold | hold |
 | `log {{k}}`, `save {{k}} as "again"`, `{{k.text}}`, `{{k.type}}` | work | the same |
-| `click {{k.query}}` | works | the same, as this chat reads it: the line itself asks for the description |
+| `click {{k.query}}` | works | the same: the line itself asks for the description |
 
 Two things to build with it:
 
-- **The next test in the same worker does what another worker does,** in all 22 lines tried: its page is another as well. The same reason holds, so it fails too, and the message is true for both if it says that the thing is of the page of the test that saved it.
-- **Written `{{run: k}}`, the thing loses its type:** `click {{run: k}}` looks for `Element "Pick"` and finds three, and `ensure {{run: k}} is visible` says that `"visible" is a state of elements, not of values`. One answer for both ways to write it.
+- **The next test in the same worker does today what another worker does,** in all 22 lines tried. It counts as another worker, so the guard wants both.
+- **Written `{{run: k}}`, the thing loses its type:** `click {{run: k}}` looks for `Element "Pick"` and finds three, and `ensure {{run: k}} is visible` says that `"visible" is a state of elements, not of values`. The guard wants the lines written both ways.
 
-`docs/open-items.md` lists the rule ("Another worker does not find a kept thing by its words"). The last test of `src/steps/keptvalues.e2e.ts` is the place for the guard.
+`docs/open-items.md` lists the rule ("Another worker, or the next test of the same worker, does not find a kept thing by its words"). The last test of `src/steps/keptvalues.e2e.ts` is the place for the guard.
 
 ### 5. Small points
 
