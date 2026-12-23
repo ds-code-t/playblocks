@@ -33,7 +33,7 @@ test('while paused: names only by default, named keys on asking, edits ride alon
           in: 'test',
           title: 'the test',
           values: [
-            { ...value('total', 'v2', [11, 12]), earlier: 3 },
+            { ...value('total', 'v2', [11, 12]), earlier: 3, covered: 'Pay' },
             value('password', 'v3', ['****']),
             {
               name: 'checkout',
@@ -51,13 +51,13 @@ test('while paused: names only by default, named keys on asking, edits ride alon
   );
   const names = pauseValues.run({}, c) as Record<string, unknown>[];
   assert.deepEqual(
-    names.map((e) => [e.in, e.key, e.saves]),
+    names.map((e) => [e.in, e.key, e.saves, e.covered]),
     [
-      ['1', 'total', 1],
-      ['test', 'total', 5],
-      ['test', 'password', 1],
-      ['test', 'checkout', undefined],
-      ['test', 'checkout.total', 1],
+      ['1', 'total', 1, undefined],
+      ['test', 'total', 5, 'Pay'],
+      ['test', 'password', 1, undefined],
+      ['test', 'checkout', undefined, undefined],
+      ['test', 'checkout.total', 1, undefined],
     ],
   );
   assert.ok(names.every((e) => !('value' in e)));
@@ -65,10 +65,12 @@ test('while paused: names only by default, named keys on asking, edits ride alon
   assert.equal(some[0].value, '****');
   assert.deepEqual([some[1].holds, some[1].told], [['checkout.total'], { $status: 'passed' }]);
   const edits = [{ key: 'total', value: 13, in: 'test' }];
-  assert.throws(
-    () => pauseResume.run({ action: 'continue', edits: [{ ...edits[0], in: 'the test' }] }, c),
-    /no place/,
-  );
+  // A title is no place, and neither is a number that none has.
+  for (const at of ['the test', '9'])
+    assert.throws(
+      () => pauseResume.run({ action: 'continue', edits: [{ ...edits[0], in: at }] }, c),
+      /no place/,
+    );
   pauseResume.run({ action: 'continue', edits }, c);
   const r = JSON.parse(readFileSync(join(dir, '.playblocks', 'resume.json'), 'utf8'));
   assert.deepEqual(r, { action: 'continue', edits });

@@ -5,6 +5,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { defineIn, tempDir } from '../../scripts/testkit.ts';
+import { main } from '../cli/index.ts';
+import { flow, getWorkerScope, resetScopes, runInScope, Scope } from '../data/index.ts';
+import { pb } from '../steps/index.ts';
 import { sentenceRead, specNew } from './ops.ts';
 
 const ctxOf = (cwd: string) => ({ cwd }) as never;
@@ -55,6 +58,31 @@ test('sentence.read reads with the grammar of the project it is asked in', async
     ctxOf(dir),
   )) as Read[];
   assert.equal(read.ok, true, read.message);
+});
+
+test('what may fill an input of several kinds is what a run of the flow takes, each once', async (t) => {
+  const cwd = tempDir(t, 'pb-fills-');
+  const offers = async (kind: string) =>
+    (await main(['sentence.fills', kind], { out: () => {}, cwd, env: {} })).items as {
+      group: string;
+      text: string;
+    }[];
+  assert.deepEqual(
+    (await offers('text/number')).map((x) => x.text),
+    ['"Ada Lovelace"', '"42" number', '"-3.5" number', '"1,234.50" number'],
+  );
+  for (const kind of ['date', 'Row/date', 'red/text', '@dated', '@orderable']) {
+    const all = await offers(kind);
+    assert.equal(new Set(all.map((x) => x.text)).size, all.length, kind);
+    assert.ok(all.some((x) => x.group === 'values'));
+    flow('Fill', { inputs: { x: { kind } } }, async () => {});
+    for (const { text } of all.filter((x) => x.group !== 'things')) {
+      resetScopes();
+      await runInScope(new Scope('test', 'a test', getWorkerScope()), () =>
+        pb(`run "Fill" passing "x" set to ${text}`),
+      );
+    }
+  }
 });
 
 test('spec.new makes a test file named after its title, and never writes over one', (t) => {

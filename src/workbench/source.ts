@@ -66,9 +66,17 @@ function paramsOf(fn: N | undefined): { name: string }[] {
   });
 }
 
-/** Every `flow(…)` call in a tree, with what it declares. */
-function flowCalls(ast: N): { title: string; declares: Partial<FlowDeclared> }[] {
-  const out: { title: string; declares: Partial<FlowDeclared> }[] = [];
+/** A flow as its file writes it: what it declares, each part where it is written out. */
+interface FlowWritten extends Partial<FlowDeclared> {
+  title: string;
+  line: number;
+}
+
+/** Every `flow(…)` call of a file, with what it declares. */
+export function flowsWritten(src: string): FlowWritten[] {
+  const ast = src.includes('flow(') ? parse(src) : undefined;
+  if (!ast) return [];
+  const out: FlowWritten[] = [];
   const visit = (n: unknown): void => {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) {
@@ -78,7 +86,8 @@ function flowCalls(ast: N): { title: string; declares: Partial<FlowDeclared> }[]
     const node = n as N;
     if (node.type === 'CallExpression' && (node.callee as N).name === 'flow') {
       const title = literal((node.arguments as N[])[0]);
-      if (typeof title === 'string') out.push({ title, declares: declared(node.arguments as N[]) });
+      const line = node.loc?.start.line ?? 1;
+      if (typeof title === 'string') out.push({ title, line, ...declared(node.arguments as N[]) });
     }
     for (const [k, v] of Object.entries(node)) if (k !== 'loc' && !/Comments$/.test(k)) visit(v);
   };
@@ -90,16 +99,23 @@ function flowCalls(ast: N): { title: string; declares: Partial<FlowDeclared> }[]
 function declared(args: N[]): Partial<FlowDeclared> {
   const opts = args.slice(1).find((x) => x.type === 'ObjectExpression');
   if (!opts && args.slice(1).some((x) => !/Function/.test(x.type))) return {};
-  const part = (name: string): Record<string, never> | undefined => {
+  const part = <T>(name: string): Record<string, T> | undefined => {
     const props = (opts?.properties ?? []) as N[];
     if (props.some((p) => p.type !== 'ObjectProperty' && p.type !== 'ObjectMethod')) return undefined;
     const p = props.find((x) => ((x.key as N).name ?? (x.key as N).value) === name);
     // What only running the file tells stands as null: it is there, and no more is known of it.
     const v = p ? plainValue((p.value ?? p) as never, () => null) : {};
-    return v && typeof v === 'object' ? (v as Record<string, never>) : undefined;
+    // One input, or one set, that only the run tells leaves all of them to it.
+    return v && typeof v === 'object' && !Object.values(v).includes(null)
+      ? (v as Record<string, T>)
+      : undefined;
   };
-  const [inputs, sets] = [part('inputs'), part('sets')];
-  return { ...(inputs ? { inputs } : {}), ...(sets ? { sets } : {}) };
+  const [inputs, sets] = [
+    part<FlowDeclared['inputs'][string]>('inputs'),
+    part<FlowDeclared['sets'][string]>('sets'),
+  ];
+  const known = inputs && Object.values(inputs).every((x) => (x.kind as unknown) !== null);
+  return { ...(known ? { inputs } : {}), ...(sets ? { sets } : {}) };
 }
 
 /** The flows of a project, as its files say them. */
@@ -124,20 +140,44 @@ function keptAsData(name: string, cwd: string): boolean {
 /** The names a file gives what a line may run beside a flow: a step, a line, a run in the background. */
 const NAMES_GIVEN = /(?:\bname:\s*|\binBackground\(\s*|\bas\s+\\?)(["'`])((?:(?!\1)[^\\])+)/g;
 
+/** What a file says of flows, and the names it gives what a line may run beside one. */
+interface FileFlows {
+  flows: FlowWritten[];
+  others: string[];
+}
+/**
+ * Read once for as long as the file stands as it is: the block of a line that runs a flow asks at each
+ * change of the line.
+ */
+const filesRead = new Map<string, FileFlows & { stamp: string }>();
+function flowsOf(file: string): FileFlows {
+  const { mtimeMs, ctimeMs, size } = statSync(file);
+  const stamp = `${mtimeMs} ${ctimeMs} ${size}`;
+  const known = filesRead.get(file);
+  if (known?.stamp === stamp) return known;
+  const src = readFileSync(file, 'utf8');
+  const read = {
+    stamp,
+    flows: flowsWritten(src),
+    others: [...src.matchAll(NAMES_GIVEN)].map(([, , name]) => name),
+  };
+  filesRead.set(file, read);
+  return read;
+}
+
 export function flowsDeclared(cwd: string): FlowsDeclared {
-  const found = new Map<string, Partial<FlowDeclared>[]>();
+  const found = new Map<string, FlowWritten[]>();
   const titles = new Set<string>();
   const others = new Set<string>();
   for (const f of sourceFiles(cwd)) {
-    const src = readFileSync(f, 'utf8');
-    for (const [, , name] of src.matchAll(NAMES_GIVEN)) others.add(name);
-    const ast = src.includes('flow(') ? parse(src) : undefined;
+    const read = flowsOf(f);
+    for (const name of read.others) others.add(name);
     const path = toPosix(relative(cwd, f));
-    const flows = ast ? flowCalls(ast) : [];
-    for (const { title } of flows) titles.add(title);
-    for (const { title, declares } of flows)
-      for (const ref of [title, `${path} > ${title}`, ...(flows.length === 1 ? [path] : [])])
-        found.set(ref, [...(found.get(ref) ?? []), declares]);
+    for (const flow of read.flows) {
+      titles.add(flow.title);
+      for (const ref of [flow.title, `${path} > ${flow.title}`, ...(read.flows.length === 1 ? [path] : [])])
+        found.set(ref, [...(found.get(ref) ?? []), flow]);
+    }
   }
   const declared = new Map(
     [...found].flatMap(([title, [{ inputs, sets }, ...more]]): [string, FlowDeclared][] =>

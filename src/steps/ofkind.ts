@@ -2,7 +2,7 @@
 // input), written as a slot of a line writes them and read by the one reader there is (the grammar's).
 import { type Definitions, kindsWritten, slotWritten, takes, wordsFor } from '../backbone/index.ts';
 import { getTestScope, globalDefinition, NamedElement, onGives, onInput, thingKept } from '../data/index.ts';
-import { asKind, type OfKind, standsFor } from '../lexicon/index.ts';
+import { asKind, convert, type OfKind, standsFor, valueTypeDef } from '../lexicon/index.ts';
 import { PbError, withArticle } from '../registry/index.ts';
 import { addSecret, hasReference } from '../template/index.ts';
 import { onGivenKinds, stepEngine } from './core.ts';
@@ -14,7 +14,7 @@ import { secretName } from './secretname.ts';
 const read = new WeakMap<Definitions, Map<string, OfKind>>();
 
 /** The kinds a definition writes, by the grammar in force. */
-function kindsOf(written: string): OfKind {
+export function kindsOf(written: string): OfKind {
   const { defs, compiled } = stepEngine();
   let by = read.get(defs);
   if (!by) read.set(defs, (by = new Map()));
@@ -72,6 +72,44 @@ onGives((v, gives, name) => ofKind(v, gives, `${name} gives`, true));
 /** What a run gives an input of what it runs, as the kind that says it is. */
 export const inputOf = (v: unknown, { name, kind, what }: { name: string; kind: string; what: string }) =>
   ofKind(v, kind, `the ${name} of ${what} is`);
+/** One thing an input may be set to, as a line writes it: a word written out, a value of a type, a thing of one. */
+interface Fill {
+  group: 'words' | 'values' | 'things';
+  kind: string;
+  text: string;
+}
+
+/**
+ * What an input of a kind may be set to: each value type as it says it is written, three of its ways at
+ * most. Where the input takes several kinds, a text may be of more than one of them: it stands there with its
+ * type behind it, and one that no type settles is left out.
+ */
+export function fillsOf(written: string): Fill[] {
+  const { listed = [], values = [], things = [] } = kindsOf(written);
+  const text = (x: string) => JSON.stringify(x);
+  const fits = (v: unknown): boolean => {
+    try {
+      inputOf(v, { name: '', kind: written, what: '' });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const fills = [
+    ...listed.map((w): Fill => ({ group: 'words', kind: w, text: text(w) })),
+    ...values.flatMap((kind) => {
+      const ways = Object.keys(valueTypeDef(kind)?.reads ?? {}).slice(0, 3);
+      return (ways.length ? ways : ['…']).flatMap((w): Fill[] => {
+        if (values.length + things.length + listed.length === 1 || fits(w))
+          return [{ group: 'values', kind, text: text(w) }];
+        return fits(convert(w, kind)) ? [{ group: 'values', kind, text: `${text(w)} ${kind}` }] : [];
+      });
+    }),
+    ...things.map((kind): Fill => ({ group: 'things', kind, text: `the "…" ${kind}` })),
+  ];
+  return fills.filter((f, i) => fills.findIndex((x) => x.text === f.text) === i);
+}
+
 /**
  * What a line gives a definition under a name, handed on as a secret where the name says it is one; `as` gives
  * it the kind it says there. Several things (`every Row …`) are each of the kind.

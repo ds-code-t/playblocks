@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { inspect, types } from 'node:util';
 import { TIME_FUNCTIONS } from './times.ts';
 import {
   applyChanges,
@@ -561,8 +562,28 @@ function secretNumbers(): Set<unknown> {
 }
 
 /**
+ * What JavaScript has and JSON has no way of writing (it writes `{}`, or refuses), in the words JavaScript
+ * writes it; `told` tells what is in it. Undefined for any other value.
+ */
+function inWords(v: unknown, told: (x: unknown) => unknown): string | undefined {
+  if (typeof v === 'bigint') return `${v}n`;
+  if (typeof v === 'number') return Number.isFinite(v) ? undefined : String(v);
+  if (v === null || typeof v !== 'object' || Object.getPrototypeOf(v) === Object.prototype) return undefined;
+  if (types.isRegExp(v)) return String(v);
+  if (types.isDate(v)) return Number.isNaN(v.getTime()) ? String(v) : v.toISOString();
+  if (types.isNativeError(v)) return `${v.name}: ${v.message}`;
+  if (types.isAnyArrayBuffer(v) || ArrayBuffer.isView(v))
+    return `${v.constructor.name} (${v.byteLength} bytes)`;
+  const written = (x: unknown) => inspect(x, { depth: 5, breakLength: Number.POSITIVE_INFINITY });
+  if (types.isMap(v)) return written(new Map([...v].map(([k, x]) => [told(k), told(x)])));
+  if (types.isSet(v)) return written(new Set([...v].map(told)));
+  return undefined;
+}
+
+/**
  * The same for a value a test holds. Its names are the test's or the app's, and may be secrets as its texts
- * are (`{ [card]: 1 }`), and so may its numbers (`{{$mask(48151623)}}`): each a whole one.
+ * are (`{ [card]: 1 }`), and so may its numbers (`{{$mask(48151623)}}`): each a whole one. A value JSON does
+ * not write is told in words.
  */
 export function maskValue<T>(value: T): T {
   // A reply read from a secret holds hundreds: a text that is one as a whole is told by asking once.
@@ -571,9 +592,11 @@ export function maskValue<T>(value: T): T {
   const text = (t: string) => (whole.has(t) ? MASK : maskText(t));
   const name = askedOnce(text);
   const walk = (v: unknown): unknown => {
-    if (typeof v === 'number') return numbers.has(v) ? MASK : v;
+    if (numbers.has(typeof v === 'bigint' ? Number(v) : v)) return MASK;
     if (Array.isArray(v)) return v.map(walk);
     if (v instanceof Kept) return walk(standsFor(v));
+    const words = inWords(v, walk);
+    if (words !== undefined) return text(words);
     if (v && typeof v === 'object') return mapTold(v, name, walk);
     return typeof v === 'string' ? text(v) : v;
   };

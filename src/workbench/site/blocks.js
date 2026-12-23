@@ -1858,8 +1858,18 @@ window.pbBlocks = (() => {
     !m.ifItFails &&
     !m.name &&
     !m.saveAs;
-  /** Model block -> Blockly block (recursively). */
-  function toBlockly(ws, m) {
+  /**
+   * Model block -> Blockly block, with all it holds, drawn; the page is told of it once, whole: every line
+   * hears each event, so a long test told of a block at a time costs the square of its length.
+   */
+  const fromModel = (ws, m) =>
+    window.pbSentence.whole(() => {
+      const b = built(ws, m);
+      b.render();
+      return b;
+    });
+  /** The block of a model block with those it holds, joined and not drawn yet. */
+  function built(ws, m) {
     // A line that runs one thing opens as the run block; any other the grammar reads is a line of phrase
     // blocks, cut by the grammar's own reading.
     const type =
@@ -1931,7 +1941,7 @@ window.pbBlocks = (() => {
         b.showInputs_(m.inputs, m.inputsCode, m.inputsFrom);
         extra.params = m.params;
         if (m.opts) extra.opts = m.opts;
-        if (m.sets) extra.sets = m.sets;
+        if (m.sets) extra.sets = b.keptSets_(m.sets);
         if (m.asTest) extra.asTest = true;
         setTimeout(() => showFlowExtras(b));
         break;
@@ -2026,6 +2036,16 @@ window.pbBlocks = (() => {
     if (extra.ifItFails) showFails(b);
     if (extra.trueWhen || m.kind === 'if') showTrueWhen(b);
     showFused(b, extra);
+    // Its words are measured while it stands alone: the browser works out the look of each one anew, at a
+    // cost that grows with how deep it stands (a step stands inside the one before it).
+    for (const d of b.getDescendants(false)) {
+      d.initSvg();
+      // A folded one has a field for the words it is folded to.
+      if (d.isCollapsed()) d.updateCollapsed();
+      for (const inp of d.inputList) for (const f of inp.fieldRow) f.getSize();
+      // Every block is queued to draw: a phrase put into a line before the line drew is drawn too.
+      d.queueRender?.();
+    }
     if (m.body && m.kind === 'step') {
       // Steps nested under a step: the step opens into an L.
       if (m.body.length) connectList(ws, thenInput(b).connection, m.body);
@@ -2047,10 +2067,6 @@ window.pbBlocks = (() => {
       b.moveInputBefore('QUESTION', 'BODY');
       if (m.question?.length) connectList(ws, b.getInput('QUESTION').connection, m.question);
     }
-    for (const d of b.getDescendants(false)) d.initSvg();
-    // Every block is queued to draw: a phrase put into a line before the line drew is drawn too.
-    for (const d of b.getDescendants(false)) d.queueRender?.();
-    b.render();
     return b;
   }
 
@@ -2113,6 +2129,35 @@ window.pbBlocks = (() => {
     });
   }
 
+  /**
+   * What holds a block: the block it stands in, past those before it in its stack. For a pass over many of
+   * them: each stack is walked once, however long it is.
+   */
+  function holders() {
+    const known = new Map();
+    return (b) => {
+      const passed = [];
+      let up;
+      for (let x = b; ; x = up) {
+        if (known.has(x)) {
+          up = known.get(x);
+          break;
+        }
+        passed.push(x);
+        up = x.getParent();
+        if (up?.getNextBlock() !== x) break;
+      }
+      for (const x of passed) known.set(x, up);
+      return up;
+    };
+  }
+  /** What stands in a block: its pieces and the steps under it, never the steps after it. */
+  const heldBy = (b) =>
+    b
+      .getChildren(false)
+      .filter((c) => c !== b.getNextBlock())
+      .flatMap((c) => c.getDescendants(false));
+
   function setDisabled(b, off) {
     if (b.setDisabledReason) b.setDisabledReason(off, 'MANUALLY_DISABLED');
     else b.setEnabled?.(!off);
@@ -2138,11 +2183,11 @@ window.pbBlocks = (() => {
   }
 
   function connectList(ws, conn, list) {
-    // Built, then joined from the last up: each join is at the top of a short stack, since joining at
-    // the foot of a long one walks the whole stack (opening a long test grew with its square).
-    const kids = (window.pbFused ? window.pbFused.fold(list) : list).map((m) => toBlockly(ws, m));
-    for (let k = kids.length - 1; k > 0; k--) kids[k - 1].nextConnection.connect(kids[k].previousConnection);
-    if (kids.length) conn.connect(kids[0].previousConnection);
+    const kids = (window.pbFused ? window.pbFused.fold(list) : list).map((m) => built(ws, m));
+    for (const b of kids) {
+      conn.connect(b.previousConnection);
+      conn = b.nextConnection;
+    }
   }
 
   function listFrom(first) {
@@ -2247,7 +2292,7 @@ window.pbBlocks = (() => {
           ...(d.exported ? { exported: true } : {}),
           ...(f('BOX') === 'TRUE' ? { box: true } : {}),
           ...(d.opts ? { opts: d.opts } : {}),
-          ...(d.sets ? { sets: d.sets } : {}),
+          ...(d.sets ? { sets: b.sets_() } : {}),
           ...(d.asTest ? { asTest: true } : {}),
           body: body(),
         });
@@ -2408,14 +2453,14 @@ window.pbBlocks = (() => {
     const tops = [];
     for (const m of window.pbFused ? window.pbFused.fold(body) : body) {
       if (m.kind !== 'parked') {
-        tops.push(toBlockly(ws, m));
+        tops.push(fromModel(ws, m));
         continue;
       }
       // A parked block is a loose stack again, greyed; its text is kept for an unchanged save.
       let first = null;
       let last = null;
       for (const x of window.pbFused ? window.pbFused.fold(m.body ?? []) : (m.body ?? [])) {
-        const b = toBlockly(ws, x);
+        const b = fromModel(ws, x);
         if (last) last.nextConnection.connect(b.previousConnection);
         else first = b;
         last = b;
@@ -2726,7 +2771,7 @@ window.pbBlocks = (() => {
     refreshParked,
     placeLoose,
     watchRoot,
-    fromModel: (ws, m) => window.pbSentence.whole(() => toBlockly(ws, m)),
+    fromModel,
     save,
     toModel,
     getData,
@@ -2753,6 +2798,8 @@ window.pbBlocks = (() => {
     showFlowExtras,
     enableNesting,
     holdUnder,
+    holders,
+    heldBy,
     refKey,
     decodeRows,
   };

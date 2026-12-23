@@ -28,31 +28,55 @@ export function onInput(read: ReadInput): void {
 
 const written = (names: readonly string[]): string => names.map((n) => JSON.stringify(n)).join(', ');
 
-/** Refuse a declaration that says no kind for an input, or a set that fills what is no input. `what` names it (`flow "Checkout"`). */
-export function checkInputs(what: string, inputs: Inputs, sets: InputSets): void {
+/** What is wrong with a declaration, by the input or the set it is of. */
+interface DeclaredWrong {
+  input?: string;
+  set?: string;
+  wrong: PbError;
+}
+
+/** What a declaration gets wrong, whatever a call gives: a name that is none, an input that says no kind, a set that fills what is no input. `what` names it (`flow "Checkout"`). */
+export function declarationWrongs(what: string, inputs: Inputs, sets: InputSets): DeclaredWrong[] {
+  const out: DeclaredWrong[] = [];
   for (const [name, def] of Object.entries(inputs)) {
     if (!name.trim() || /[.[\]"{}]/.test(name))
-      throw new PbError('E_INPUT', `${what}: ${JSON.stringify(name)} is no name of an input`, {
-        possibleCause: 'this may be because an input has a plain name, read as {{name}} in the steps',
+      out.push({
+        input: name,
+        wrong: new PbError('E_INPUT', `${what}: ${JSON.stringify(name)} is no name of an input`, {
+          possibleCause: 'this may be because an input has a plain name, read as {{name}} in the steps',
+        }),
       });
     if (typeof def?.kind !== 'string' || !def.kind.trim())
-      throw new PbError('E_INPUT', `${what}: its input ${JSON.stringify(name)} says no kind`, {
-        possibleCause: `this may be because each input says what it takes ({ ${name}: { kind: 'text' } }); data takes any value`,
+      out.push({
+        input: name,
+        wrong: new PbError('E_INPUT', `${what}: its input ${JSON.stringify(name)} says no kind`, {
+          possibleCause: `this may be because each input says what it takes ({ ${name}: { kind: 'text' } }); data takes any value`,
+        }),
       });
   }
   for (const [set, values] of Object.entries(sets)) {
     const extra = Object.keys(values).filter((n) => !(n in inputs));
     if (extra.length)
-      throw new PbError(
-        'E_INPUT',
-        `${what}: the set "${set}" fills ${written(extra)}, which it does not take`,
-        {
-          candidates: Object.keys(inputs),
-          possibleCause:
-            'this may be because a set fills inputs alone, and this one is not declared among them',
-        },
-      );
+      out.push({
+        set,
+        wrong: new PbError(
+          'E_INPUT',
+          `${what}: the set "${set}" fills ${written(extra)}, which it does not take`,
+          {
+            candidates: Object.keys(inputs),
+            possibleCause:
+              'this may be because a set fills inputs alone, and this one is not declared among them',
+          },
+        ),
+      });
   }
+  return out;
+}
+
+/** Refuse a declaration that gets something wrong. */
+export function checkInputs(what: string, inputs: Inputs, sets: InputSets): void {
+  const [first] = declarationWrongs(what, inputs, sets);
+  if (first) throw first.wrong;
 }
 
 /** The refusal of a set that a flow has not; `what` names the flow. */

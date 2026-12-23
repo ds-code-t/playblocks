@@ -167,6 +167,31 @@ test('one is made from what was typed, placed with a field for each slot, and ed
   assert.deepEqual(readdirSync(join(dir, 'profiles/default/custom-steps')), [basename(file)]);
 });
 
+test('it is a custom step still when another test of the file was shown', async (t) => {
+  const line = `'(tidy (the "A" Row))'`;
+  const { dir, start } = await open(t, {
+    'a.spec.ts': `${SPEC.replace(`'click the "Save" Button'`, () => `\`${line}, then log "tidied"\``)}
+test('the next one', async () => {
+  await pb('click the "Next" Button');
+});
+`,
+  });
+  defineIn(dir, 'custom step', 'tidy (order: Row)', { about: 'Tidies', run: codeText('async () => {}') });
+  const page = await start();
+  /** What its line says of itself: its words' field, what its menu opens, the quiet look of its log. */
+  const drawn = () =>
+    page.evaluate(() => {
+      const w = window as any;
+      const [b, log] = w.pbWorkspace.getAllBlocks(true).filter((x: any) => x.type === 'sb_do');
+      const { preconditionFn } = w.Blockly.ContextMenuRegistry.registry.getItem('sb_ph_custom');
+      return [typeof b.getField('W0').getOptions, preconditionFn({ block: b }), log.look_?.quiet];
+    });
+  assert.deepEqual(await drawn(), ['undefined', 'enabled', true]);
+  await page.evaluate(() => (window as any).pbSwitchTest('the next one'));
+  await page.evaluate(() => (window as any).pbSwitchTest('the orders of today'));
+  assert.deepEqual(await drawn(), ['undefined', 'enabled', true]);
+});
+
 test('its definition opens from the step; one from above is edited in place or as a copy', async (t) => {
   const line = `'(tidy (the "A" Row))'`;
   const { dir, start } = await open(t, {

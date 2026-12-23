@@ -2005,27 +2005,31 @@
    * Every step of the test or flow a block is in, as the program is asked about them, and the number of each
    * block among them: each with the one it is nested in, the branch of it, and what it sets itself.
    */
-  function stepsAround(block) {
+  function stepsAround(block, holderOf = window.pbBlocks.holders()) {
     const about = (b) => window.pbStructures?.find((x) => x.block === b.type);
     let root = block;
     while (root.getSurroundParent() && about(root)?.group !== 'file') root = root.getSurroundParent();
     const steps = [];
     const at = new Map();
     const off = new Set();
-    /** The input of its holder a block stands in, at whatever place in the row of blocks there. */
-    const branchOf = (b) => {
-      let first = b;
-      while (first.getPreviousBlock() && first.getPreviousBlock() !== b.getSurroundParent())
-        first = first.getPreviousBlock();
-      return b.getSurroundParent()?.getInputWithBlock(first)?.name;
+    const branches = new Map();
+    /** The input of its holder a block stands in: that of the block before it in the row there. */
+    const branchOf = (b, holder) => {
+      const before = b.getPreviousBlock();
+      const name = before && before !== holder ? branches.get(before) : holder?.getInputWithBlock(b)?.name;
+      branches.set(b, name);
+      return name;
     };
     for (const b of root.getDescendants(true)) {
-      if (!b.previousConnection || b.isInsertionMarker?.() || about(b)?.group === 'file') continue;
+      if (!b.previousConnection || about(b)?.group === 'file') continue;
+      const held = holderOf(b);
+      const branch = branchOf(b, held);
+      if (b.isInsertionMarker?.()) continue;
       const { settings, skip } = window.pbBlocks.getData(b);
-      const holder = at.get(b.getSurroundParent());
+      const holder = at.get(held);
       const role = about(b)?.role;
       // A disabled step runs nothing, nor does what is in it.
-      if (skip || off.has(b.getSurroundParent())) off.add(b);
+      if (skip || off.has(held)) off.add(b);
       at.set(b, steps.length);
       steps.push({
         sentence: off.has(b) ? '' : (logView.sentenceOf(b) ?? ''),
@@ -2037,7 +2041,7 @@
             : {}),
         ...(role === 'code-if' || role === 'loop' ? { sometimes: true } : {}),
         ...(role === 'loop' ? { again: true } : {}),
-        ...(holder !== undefined && steps[holder].sometimes ? { branch: branchOf(b) } : {}),
+        ...(holder !== undefined && steps[holder].sometimes ? { branch } : {}),
       });
       // A whenever block's rows each run a step of their own.
       for (let i = 0; !off.has(b) && i < (b.rows_ ?? 0); i++)
@@ -2684,7 +2688,7 @@
   function editSets(b) {
     const P = window.pbBlocks;
     const d = P.getData(b);
-    const sets = d.sets ?? {};
+    const sets = b.sets_() ?? {};
     // A column for each input the flow takes, and for what a set fills beside them (a user).
     const keys = [
       ...new Set([
@@ -2717,12 +2721,13 @@
           });
           out[String(row[0])] = v;
         }
-        if (Object.keys(out).length) nd.sets = out;
+        if (Object.keys(out).length) nd.sets = b.keptSets_(out);
         else delete nd.sets;
       }
       P.setData(b, nd);
       if (b.getInput('TABLE')) b.removeInput('TABLE');
       P.showFlowExtras(b);
+      b.ask_();
       changed(b);
     };
   }
@@ -3241,11 +3246,20 @@
     if (state.test === TV.SETUP) return { ...saved, blocks: TV.placeParked(state.full.blocks, saved.blocks) };
     return { ...TV.merge(state.full, state.test.path, saved.blocks), trailer: state.trailer };
   }
+  /** The canvas's test, where its title was edited, goes on by the title it has now, in its tab too. */
+  function followTitle(model) {
+    if (!state.test || state.test === TV.SETUP) return;
+    const now = TV.tests(model).find((t) => String(t.path) === String(state.test.path));
+    if (!now || now.label === state.test.label) return;
+    window.pbTabs?.renamed(viewKey(), now.label);
+    state.test = now;
+  }
   /** Another test of the open file (or its setup): the canvas's edits stay in the file's model. */
   async function switchTest(name) {
     if (!state.file) throw new Error('no file is open');
     const left = saidLeftOut();
     state.full = fullModel();
+    followTitle(state.full);
     window.pbSelection.keepFor(viewKey());
     state.test = pickTest(state.full, name);
     await showView();
@@ -3330,7 +3344,9 @@
   }
   async function save() {
     const left = saidLeftOut();
-    const [r] = await call('spec.save', { file: state.file, model: currentModel() });
+    const model = currentModel();
+    const [r] = await call('spec.save', { file: state.file, model });
+    followTitle(model);
     await open(state.file, true, viewName(), true);
     status(`${r.changed ? `Saved ${state.file}` : 'No changes'}${left}`);
     return r;
@@ -3540,7 +3556,15 @@
     // Play selection shows for two or more steps (one block with steps nested in it counts).
     $('#play-sel').hidden = !window.pbPlaySel.buttons(stepsOf(ids)).selection;
   };
-  ws.addChangeListener(() => setTimeout(placePlayBar, 0));
+  let placing = false;
+  ws.addChangeListener(() => {
+    if (placing) return;
+    placing = true;
+    setTimeout(() => {
+      placing = false;
+      placePlayBar();
+    });
+  });
   const drawTrail = async () => {
     try {
       const [t] = await call('trail.state', {});
@@ -4831,13 +4855,24 @@
       },
     };
   })();
-  /** Where the steps asked about stand: the steps of their test or flow, which of them each is, and their flow. */
-  function aroundOf(blocks) {
-    const { steps, at } = stepsAround(blocks[0]);
+  /**
+   * Where the steps asked about stand: how many of them are nested under each, the steps of their test or flow,
+   * which of them each is, and their flow.
+   */
+  function standing(blocks) {
+    const holderOf = window.pbBlocks.holders();
+    const place = new Map(blocks.map((b, i) => [b, i]));
+    const nested = blocks.map(() => 0);
+    for (const b of blocks)
+      for (let x = holderOf(b); x; x = holderOf(x)) if (place.has(x)) nested[place.get(x)]++;
+    const { steps, at } = stepsAround(blocks[0], holderOf);
     let flow;
-    for (let x = blocks[0]; x; x = x.getSurroundParent())
+    for (let x = blocks[0]; x; x = holderOf(x))
       if (x.type === 'pb_flow') flow = x.getFieldValue('NAME') ?? '';
-    return { steps, at: blocks.map((b) => at.get(b)), ...(flow === undefined ? {} : { flow }) };
+    return {
+      nested,
+      around: { steps, at: blocks.map((b) => at.get(b)), ...(flow === undefined ? {} : { flow }) },
+    };
   }
   const hints = {
     timer: 0,
@@ -4854,17 +4889,7 @@
       }
       for (const blocks of groups.values()) {
         const sentences = blocks.map((b) => logView.sentenceOf(b) ?? '');
-        const isIn = (x, b) => {
-          const around = x.getSurroundParent();
-          return !!around && (around === b || isIn(around, b));
-        };
-        const nested = blocks.map((b) => blocks.filter((x) => isIn(x, b)).length);
-        const list = await call('hints', {
-          sentences,
-          nested,
-          around: aroundOf(blocks),
-          off: [...hintStore.off],
-        });
+        const list = await call('hints', { sentences, ...standing(blocks), off: [...hintStore.off] });
         blocks.forEach((b, i) => {
           const mine = (list ?? []).filter(
             (h) => h.step === i && !hintStore.dismissed.has(`${h.id}|${sentences[i]}`),
@@ -4877,12 +4902,12 @@
           b.getSvgRoot()?.classList.toggle('pb-hinted', mine.length > 0);
           // A hint about a reference marks it where it stands, with what it says.
           const about = mine.find((h) => h.refs);
-          for (const d of b.getDescendants(false)) d.setUnread_?.(about?.refs, about?.message);
+          const held = window.pbBlocks.heldBy(b);
+          for (const d of [b, ...held]) d.setUnread_?.(about?.refs, about?.message);
           // Steps that can never run are shaded: this step, or the steps nested under it.
           const dead = mine.find((h) => h.shade);
-          const under = b.getDescendants(false).slice(1);
           b.getSvgRoot()?.classList.toggle('pb-dead', dead?.shade === 'this');
-          for (const d of under)
+          for (const d of held)
             d.getSvgRoot()?.classList.toggle('pb-dead', dead?.shade === 'nested' || dead?.shade === 'this');
         });
       }
@@ -5550,13 +5575,18 @@
     })
     .catch(() => {});
   const markFullMode = () => {
+    const holderOf = window.pbBlocks.holders();
+    const known = new Map();
+    const setOn = (b) => {
+      if (!known.has(b)) known.set(b, window.pbBlocks.getData(b)?.settings?.humanMode);
+      return known.get(b);
+    };
     for (const b of ws.getAllBlocks(false)) {
       const root = b.getSvgRoot?.();
       if (!root) continue;
-      const own = window.pbBlocks.getData(b)?.settings?.humanMode;
+      const own = setOn(b);
       let mode = own;
-      for (let x = b.getSurroundParent(); mode === undefined && x; x = x.getSurroundParent())
-        mode = window.pbBlocks.getData(x)?.settings?.humanMode;
+      for (let x = holderOf(b); mode === undefined && x; x = holderOf(x)) mode = setOn(x);
       mode ??= masterMode;
       root.classList.toggle('pb-full', mode === 'full');
       root.classList.toggle('pb-full-source', own === 'full');

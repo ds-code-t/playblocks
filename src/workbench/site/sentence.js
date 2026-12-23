@@ -791,6 +791,14 @@ window.pbSentence = (() => {
   /** The style of a reference by its name (external, constant, live …), from the value-style dictionary. */
   const refStyle = (name) => window.pbPills?.styleOf?.(`{{${name}}}`) ?? 'normal';
   const styleDef = (id) => window.pbPills?.STYLES?.[id] ?? { label: '', glyph: '', dash: '', width: 1 };
+  /** A reference's field takes its style, with the mark before its name; whether that changed it. */
+  function markStyle(f) {
+    const id = refStyle(f.getValue());
+    if (f.style_ === id) return false;
+    f.style_ = id;
+    f.glyph_ = id === 'normal' ? '' : styleDef(id).glyph;
+    return true;
+  }
   const VALUE_TIP =
     'A value: text, a number, or a reference (the teal chip). Right-click to insert a reference.';
   B.Blocks.sb_value = {
@@ -943,6 +951,8 @@ window.pbSentence = (() => {
         cut.segs.forEach((x, i) => {
           if (x.t === 'ref') {
             const f = field(x.v, (v) => R()?.onlyReference(v) ?? String(v).trim());
+            // Its style as it is made, so it is not drawn a second time for it.
+            markStyle(f);
             if (sw) f.switch_ = { on: sw.on, flip: () => this.flipSwitch_() };
             row.appendField(f, `R${i}`);
           } else if (this.choices_ && cut.segs.length === 1) {
@@ -1015,14 +1025,9 @@ window.pbSentence = (() => {
         if (x.t !== 'ref') return;
         const f = this.getField(`R${i}`);
         if (!f) return;
-        const id = refStyle(f.getValue());
+        if (markStyle(f)) f.forceRerender?.();
+        const id = f.style_;
         const st = styleDef(id);
-        const glyph = id === 'normal' ? '' : st.glyph;
-        if (f.style_ !== id) {
-          f.style_ = id;
-          f.glyph_ = glyph;
-          f.forceRerender?.();
-        }
         const unread = this.unread_?.refs.includes(f.getValue()) ? this.unread_.why : undefined;
         f.setTooltip?.(
           unread ?? (id !== 'normal' ? `${st.label}: ${st.help}` : this.switch_ ? SWITCH_TIP : VALUE_TIP),
@@ -1201,6 +1206,18 @@ window.pbSentence = (() => {
       });
       for (let k = this.filters_.length; k < kept.length; k++) kept[k]?.dispose(false);
       decorate(this);
+    },
+    /**
+     * Blockly writes the words of a folded block at every draw, and measures them anew each time, at a cost
+     * that grows with how deep the block stands: they are written where they changed.
+     */
+    updateCollapsed() {
+      const { COLLAPSED_FIELD_NAME, COLLAPSED_INPUT_NAME } = B.constants;
+      const said =
+        this.isCollapsed() &&
+        this.getFieldValue(COLLAPSED_FIELD_NAME) === this.toString() &&
+        this.inputList.every((i) => i.name === COLLAPSED_INPUT_NAME || !i.isVisible());
+      if (!said) B.BlockSvg.prototype.updateCollapsed.call(this);
     },
     /** The head's text, for the folded pill: `the "Save" Button  +1`. */
     toString() {
@@ -1579,13 +1596,13 @@ window.pbSentence = (() => {
       });
     drawChoices(b);
   }
-  const phraseBlock = (ws, ph) =>
-    newBlock(ws, phraseType(ph.kind), {
-      tpl: templateOf(ph.pieces),
-      build: ph.pieces,
-      look: ph.look,
-      custom: ph.custom,
-    });
+  /** What a phrase's block holds beside what stands in its slots. */
+  const phraseState = (ph) => ({
+    tpl: templateOf(ph.pieces),
+    ...(ph.look ? { look: ph.look } : {}),
+    ...(ph.custom ? { custom: ph.custom } : {}),
+  });
+  const phraseBlock = (ws, ph) => newBlock(ws, phraseType(ph.kind), { ...phraseState(ph), build: ph.pieces });
   /** Fill a line from its pieces: the phrases chained, the joins between them, the lead and the tail. */
   function buildLine(line, pieces) {
     const ws = line.workspace;
@@ -2468,6 +2485,9 @@ window.pbSentence = (() => {
             ? operandPieces(p.getInputTargetBlock(`X${x.slot}`))
             : { t: 'word', text: p.getFieldValue(`W${i}`) ?? x.text, ...(x.joint ? { joint: true } : {}) },
         ),
+        // How it is drawn, and the custom steps it writes, are the reading's.
+        ...(p.look_ ? { look: p.look_ } : {}),
+        ...(p.custom_ ? { custom: p.custom_ } : {}),
       })),
     };
   }
@@ -2629,7 +2649,7 @@ window.pbSentence = (() => {
       inputs[`X${k}`] = { block: operandJson(p) };
     return {
       type: phraseType(ph.kind),
-      extraState: { tpl: templateOf(ph.pieces), ...(ph.look ? { look: ph.look } : {}) },
+      extraState: phraseState(ph),
       inputs,
     };
   }

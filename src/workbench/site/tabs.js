@@ -115,6 +115,15 @@
       await close(old.key, true).catch(() => {});
     }
   }
+  /** A test has another title: its tab goes on as that test's. */
+  function renamed(key, test) {
+    const t = tabs.find((x) => x.key === key);
+    if (!t) return;
+    t.test = test;
+    t.key = `${t.file}#${test}`;
+    if (active === key) active = t.key;
+    draw();
+  }
   /** After a test of a file opened on the canvas: add or select its tab; bring back edits its file held. */
   async function opened(file, sameModel = false) {
     hideDocs();
@@ -403,6 +412,7 @@
   window.pbTabs = {
     dialogTab,
     opened,
+    renamed,
     recheck,
     holdActive,
     close,

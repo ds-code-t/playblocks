@@ -275,3 +275,14 @@ test("the window's script lists none of the choices its arrangement is made from
     assert.doesNotMatch(js, new RegExp(`=== ${one}\\s*\\|\\|[^;\\n]*=== ${one}`), `${of}: a comparison`);
   }
 });
+
+test('no style hangs on the role of what holds an element', () => {
+  // Blockly writes the role of each block as it draws it, and a step stands inside the one before it: with
+  // such a rule the browser goes through every later step at each of them.
+  for (const f of readdirSync(SITE).filter((n) => n.endsWith('.css'))) {
+    const css = readFileSync(join(SITE, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const selectors = [...css.matchAll(/([^{}]+)\{/g)].flatMap(([, s]) => s.split(','));
+    for (const s of selectors)
+      assert.doesNotMatch(s.trim(), /\[role[^\]]*\][^\s>+~]*[\s>+~]+\S/, `${f}: ${s.trim()}`);
+  }
+});

@@ -61,7 +61,15 @@ export {
   onFlowFail,
   onFlowStart,
 } from './flow.ts';
-export { type Inputs, type InputSets, matching, noSet, onInput, wrongNames } from './inputs.ts';
+export {
+  declarationWrongs,
+  type Inputs,
+  type InputSets,
+  matching,
+  noSet,
+  onInput,
+  wrongNames,
+} from './inputs.ts';
 export { beginRun, onStepRecord, putBack, rootOf, type Run, runAround, runAs } from './keyed.ts';
 export { lookUp, useFill } from './lookup.ts';
 export { keyedOf, recordOf, returned, ValueMap, type WrittenMap } from './map.ts';

@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operations (387)
+## Operations (388)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -45,7 +45,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `chat.send` | Send the person a chat message (in the page, or the Workbench chat window) | `npx playblocks chat.send <text>` |
 | `chat.share` | The person shares a picture of a window or the screen with the agent (chat window) | `npx playblocks chat.share --data <data>` |
 | `chat.wait` | Wait for the person's next reply (other operations keep working meanwhile) | `npx playblocks chat.wait` |
-| `check` | Check every spec, every flow and every definition: pb() sentences the grammar does not read (those in a definition's code too, under its profile), a line that runs a flow with inputs it does not declare or names a user there is none of, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, leads nowhere (a query, a role, a value type), or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is, a {{name}} that nothing in the project saves or that was another line's own, a selector, a type or a picture that nothing gives, and what stands beside a definition in its file | `npx playblocks check [file]` |
+| `check` | Check every spec, every flow and every definition: pb() sentences the grammar does not read (those in a definition's code too, under its profile), a line that runs a flow with inputs it does not declare or names a user there is none of, a flow whose declaration its own runs would refuse, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, leads nowhere (a query, a role, a value type), or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is, a {{name}} that nothing in the project saves or that was another line's own, a selector, a type or a picture that nothing gives, and what stands beside a definition in its file | `npx playblocks check [file]` |
 | `clip.list` | The project's clips (clips/<name>/clip.json) | `npx playblocks clip.list` |
 | `clip.make` | Keep a stretch of a run (its pictures, the page it ended on, what was entered and changed) as a clip in clips/<name>/, for the step: check the clip "<name>" | `npx playblocks clip.make <run> --name <name>` |
 | `code.definition` | A project function's or flow's real TypeScript, by name, to open in the code editor | `npx playblocks code.definition <name>` |
@@ -94,6 +94,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `fields.suggest` | The fields of a named step, to reach into its value: the base fields every step has, what its action returns (the schema), and fields seen in past runs with a sample value (records are only read) | `npx playblocks fields.suggest <name>` |
 | `find` | Find elements by description, role=, text=, css=, or XPath (reachable ones include reveal actions) | `npx playblocks find <q>` |
 | `find.explain` | Run a query on the session with an explanation: the grouping read, and how many elements each part keeps | `npx playblocks find.explain <q>` |
+| `flows.check` | What a flow's declaration gets wrong, for which its runs are refused: a name that is none, a kind there is none of, a default or a set's value of another kind, a set that fills what the flow does not take | `npx playblocks flows.check Pay '{ "n": { "kind": "text", "default": 2 } }'` |
 | `flows.map` | The project as a graph of tests, flows and run steps, with a Mermaid version for docs | `npx playblocks flows.map` |
 | `flows.tests` | Write the spec file that runs flows marked `test: true` as top-level tests (tests/flows.spec.ts) | `npx playblocks flows.tests` |
 | `frames.page` | One kept page drawn as HTML with its pictures and styles inlined (the Drawable copy): a run's frame (launch and frame), or a Frozen Page check's saved page (check) | `npx playblocks frames.page` |
@@ -197,7 +198,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `pause.request` | Pause (before the next step, as a breakpoint does) or stop a running Workbench test from outside | `npx playblocks pause.request <action>` |
 | `pause.resume` | Go on from a breakpoint: continue, step (to the next step), or stop the test | `npx playblocks pause.resume <action>` |
 | `pause.state` | Where the running test is paused at a breakpoint, or null | `npx playblocks pause.state` |
-| `pause.values` | While a test is paused: the names of the values it holds, by the place that holds each (around the step, the test, the run) and with how many saves it had; with keys, those values and their saves, a key of a run giving what it saved (masked ones stay masked). Change them with pause.resume --edits | `npx playblocks pause.values [keys]` |
+| `pause.values` | While a test is paused: the names of the values it holds, by the place that holds each (around the step, the test, the run) and with how many saves it had; with keys, those values and their saves, a key of a run giving what it saved (masked ones stay masked). A name that a place nearer the step has too is `covered` by that one, which is what the step reads. Change them with pause.resume --edits | `npx playblocks pause.values [keys]` |
 | `payload.patch` | Edit an original JSON, YAML or XML body: only the parts touched change, everything else stays byte for byte | `npx playblocks payload.patch [file] --changes <changes>` |
 | `payload.tree` | A JSON, YAML or XML body as one tree (XML: @attributes, #text, _comment, _cdata, _pi, _declaration, _doctype) | `npx playblocks payload.tree [file]` |
 | `perf.insights` | The top insights of a performance trace: at most five lines, under 2 KB. The trace stays in its file | `npx playblocks perf.insights` |

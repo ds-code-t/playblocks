@@ -488,8 +488,53 @@ test('an input called something else is saved under that name alone; one with no
   await name(2, '2');
   await said(/^"2" is a number and no name for an input: it is saved as "paid"/);
   await save(page);
-  // The rest of the file, its comment and its steps, stays as it is written.
-  assert.equal(readFileSync(file, 'utf8'), FLOW.replace("size: { kind: 'text'", "'how big': { kind: 'text'"));
+  // The rest of the file, its comment and its steps, stays as it is written; what the sets give it goes along.
+  assert.equal(
+    readFileSync(file, 'utf8'),
+    FLOW.replaceAll('{ size:', "{ 'how big':").replace("size: { kind: 'text'", "'how big': { kind: 'text'"),
+  );
+});
+
+test("what a flow's runs would refuse of it is said on its block, and another title is saved with its tab", async (t) => {
+  const { page, dir } = await open(t, 'flows/checkout.ts');
+  const flow = `window.pbWorkspace.getAllBlocks(true).find((b) => b.type === 'pb_flow')`;
+  const set = (field: string, to: string) =>
+    page.evaluate(`${flow}.setFieldValue(${JSON.stringify(to)}, '${field}')`);
+  const warning = `(${flow}.getIcon('warning')?.getText?.() ?? '')`;
+  const said = (re: RegExp) => page.waitForFunction(`${re}.test(${warning})`);
+  await set('N_0', 'n.x');
+  await said(/^flow "Checkout": "n\.x" is no name of an input$/);
+  await set('N_0', 'size');
+  await set('K_2', '');
+  await said(/^flow "Checkout": its input "paid" says no kind$/);
+  await set('K_2', 'number');
+  await said(/^the paid of "Checkout" is a number, and this is "no" \(its default\)$/);
+  await set('D_2', '5');
+  await page.waitForFunction(`!${warning}`);
+  await page.evaluate(`${flow}.dropInput_(0)`);
+  await said(/the set "guest" fills "size", which it does not take/);
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(`!${warning}`);
+  // Its title, and that of its tab, with an edit of another test between.
+  await set('TITLE', 'Buy');
+  await page.evaluate(() => (window as any).pbSwitchTest('Worked out'));
+  await page.click('#tabs [role="tab"]:has-text("Buy")');
+  await page.waitForFunction(`${flow}.getFieldValue('TITLE') === 'Buy'`);
+  await set('TITLE', 'Buy now');
+  await save(page);
+  assert.match((await page.textContent('#status')) ?? '', /^Saved/);
+  assert.deepEqual(await page.locator('#tabs [role="tab"] > span:first-child').allTextContents(), [
+    'Buy now',
+    'Worked out',
+  ]);
+  const text = readFileSync(join(dir, 'flows/checkout.ts'), 'utf8');
+  assert.equal(
+    text,
+    FLOW.replace("'Checkout'", "'Buy now'").replace(
+      "{ kind: 'yes/no', default: 'no' }",
+      "{ kind: 'number', default: 5 }",
+    ),
+  );
 });
 
 test('a flow run from code has a field for each input, and one for how it runs; a test left opens again as it was', async (t) => {

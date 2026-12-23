@@ -107,11 +107,13 @@ window.pbLook = (() => {
   const runsAgain = (b) => !!structureOf(b)?.runsAgain;
   /** A block a file holds (a test, a group of tests, a flow): no region reaches past it. */
   const heldByFile = (b) => structureOf(b)?.group === 'file';
+  /** What one pass over the lines has worked out: the regions known so far, and what holds each block. */
+  const newPass = () => Object.assign(new Map(), { holderOf: window.pbBlocks.holders() });
   /** The region a step stands in, from what holds it: the colon of the step above, a loop, a code if. */
   function inherited(line, memo) {
     if (memo.has(line)) return memo.get(line);
     let out = null;
-    const holder = line.getSurroundParent?.();
+    const holder = memo.holderOf(line);
     if (holder) {
       if (isLine(holder)) out = regionsOf(holder, memo).colon;
       else if (runsAgain(holder)) out = 'loop';
@@ -129,7 +131,7 @@ window.pbLook = (() => {
   }
   /** A step inside a container (a group, a log block) stands in the region the container stands in. */
   function inheritedThrough(b, memo) {
-    for (let p = b; p; p = p.getSurroundParent?.()) {
+    for (let p = b; p; p = memo.holderOf(p)) {
       if (isLine(p)) return regionsOf(p, memo).colon;
       if (runsAgain(p)) return 'loop';
       if (heldByFile(p)) return null;
@@ -381,7 +383,7 @@ window.pbLook = (() => {
   }
   function paintAll(ws) {
     if (!ws.rendered) return;
-    const memo = new Map();
+    const memo = newPass();
     for (const b of ws.getAllBlocks(false)) if (isLine(b) && !b.isDeadOrDying?.()) paintLine(b, memo);
     ws.pbRelight?.();
   }

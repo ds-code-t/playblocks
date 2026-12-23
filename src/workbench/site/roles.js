@@ -3,7 +3,15 @@
    colour of each role as a variable, `--role-<id>`. A page script asks here for a colour and never
    holds one. */
 window.pbRole = (() => {
-  const colour = (id) => getComputedStyle(document.documentElement).getPropertyValue(`--role-${id}`).trim();
+  // Read off the sheet once in each theme: every read has the browser work out the style of all that
+  // changed on the page since the last, and a long test asks some thousand times as it is drawn.
+  const read = {};
+  const colour = (id) => {
+    const root = document.documentElement;
+    const known = (read[root.dataset.theme] ??= {});
+    known[id] ??= getComputedStyle(root).getPropertyValue(`--role-${id}`).trim();
+    return known[id];
+  };
   const blocks = () => window.pbBlockCatalog.blocks;
   /** The colour of the role a block of the catalog is drawn in. */
   colour.ofBlock = (type) => colour(blocks().find((b) => b.type === type).role);

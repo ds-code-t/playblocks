@@ -270,6 +270,19 @@ test('what a line masks where it writes it is a secret before the line runs', ()
   maskWritten('{{$mask("4000001234567899019")}}');
   const [card] = JSON.parse('[4000001234567899019]') as number[];
   assert.deepEqual(maskValue([card, '4000001234567899019', '8,417', 12]), [MASK, MASK, MASK, 12]);
+  // What JSON has no way of writing is told in words, and what is a secret in it is masked.
+  const odd = [/a+/gi, new Date(0), new Map([['wr1tten-a', 48151623]]), new Set(['x']), 10n, 48151623n];
+  assert.deepEqual(maskValue([...odd, Number.NaN, new Uint8Array(3), new TypeError('no wr1tten-a')]), [
+    '/a+/gi',
+    '1970-01-01T00:00:00.000Z',
+    `Map(1) { '${MASK}' => '${MASK}' }`,
+    "Set(1) { 'x' }",
+    '10n',
+    MASK,
+    'NaN',
+    'Uint8Array (3 bytes)',
+    `TypeError: no ${MASK}`,
+  ]);
   // The names in a value are the test's too, and two that are secrets stay two.
   assert.deepEqual(maskValue({ 'wr1tten-a': 1, by: [{ 'of wr1tten-b': 2, 'wr1tten-b': 3, 48151623: 4 }] }), {
     [MASK]: 1,

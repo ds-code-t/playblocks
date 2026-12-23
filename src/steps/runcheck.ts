@@ -1,11 +1,12 @@
 // What a line that runs a flow gets wrong of it, as far as the flow's declaration tells before anything
 // runs: an input it does not take, one that is left out, a value that is not of its kind, a set it has not.
-import { type Inputs, type InputSets, noSet, wrongNames } from '../data/index.ts';
+// And what a flow's declaration itself gets wrong, for which its runs are refused.
+import { declarationWrongs, type Inputs, type InputSets, noSet, wrongNames } from '../data/index.ts';
 import type { PbError } from '../registry/index.ts';
 import { hasReference } from '../template/index.ts';
 import { allActions } from './bind.ts';
 import type { Plan, StepAction } from './grammar.ts';
-import { inputOf } from './ofkind.ts';
+import { inputOf, kindsOf } from './ofkind.ts';
 
 /** A flow as its file declares it. */
 export interface FlowDeclared {
@@ -32,6 +33,42 @@ function refusal(read: () => unknown): PbError | undefined {
   } catch (e) {
     return e as PbError;
   }
+}
+
+/** What a flow's declaration gets wrong, by the input or the set it is of. */
+export interface DeclaredProblem {
+  input?: string;
+  set?: string;
+  problem: string;
+}
+
+/**
+ * What a flow's declaration gets wrong, for which its runs are refused: a name that is none, a kind there is
+ * none of, a default or a set's value that is not of its input's kind, a set that fills what the flow does
+ * not take.
+ */
+export function declaredProblems(name: string, { inputs, sets }: FlowDeclared): DeclaredProblem[] {
+  const what = JSON.stringify(name);
+  const out = declarationWrongs(`flow ${what}`, inputs, sets).map(
+    ({ wrong, ...of }): DeclaredProblem => ({ ...of, problem: wrong.message }),
+  );
+  const said = new Set(out.map((x) => x.input));
+  for (const [input, { kind, default: usual }] of Object.entries(inputs)) {
+    if (said.has(input)) continue;
+    const noKind = refusal(() => kindsOf(kind));
+    if (noKind) {
+      out.push({ input, problem: `flow ${what}: its input ${JSON.stringify(input)}: ${noKind.message}` });
+      continue;
+    }
+    const tell = (v: unknown, where: string, set?: string) => {
+      const value = declaredValue(v);
+      const no = value === undefined ? undefined : refusal(() => inputOf(value, { name: input, kind, what }));
+      if (no) out.push({ input, ...(set === undefined ? {} : { set }), problem: `${no.message} (${where})` });
+    };
+    tell(usual, 'its default');
+    for (const [set, values] of Object.entries(sets)) tell(values[input], `in its set "${set}"`, set);
+  }
+  return out;
 }
 
 /** What one run of a flow gets wrong. */

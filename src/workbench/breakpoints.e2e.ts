@@ -80,8 +80,10 @@ test('holds values', async () => {
   await pb('run "Add up" passing "size" set to "Large" as "first"');
   await pb('run "Add up" passing "size" set to "Small" as "first"');
   await pb('save "hunter2" kept secret as "pin"');
+  await pb('save "90210" as "zip"');
   await pb('log "stop here"');
   await pb('ensure "{{note}} {{first.total}}" is "three Huge"');
+  await pb('run "Add up" passing "size" set to {{zip}}, then ensure "{{total}}" is "90211"');
 });
 `;
 
@@ -123,6 +125,7 @@ test('while it stops, the values are one tree: a branch for a key, each save wit
       note: value('note'),
       total: value('first.total'),
       pin: value('pin'),
+      zip: value('zip'),
     };
   });
   assert.deepEqual(tree.places, ['the test']);
@@ -132,6 +135,9 @@ test('while it stops, the values are one tree: a branch for a key, each save wit
   assert.deepEqual(tree.note, ['two', false, ['one']]);
   assert.deepEqual(tree.total, ['Small', false, ['Large']]);
   assert.deepEqual(tree.pin, ['******', true, []]);
+  // A text of digits is told from a number, and is a text still once it is changed.
+  assert.deepEqual(tree.zip, ['"90210"', false, []]);
+  await page.fill('#pause-tree input[data-key="zip"]', '"90211"');
   await page.fill('#pause-tree input[data-key="note"]', 'three');
   await page.fill('#pause-tree input[data-key="first.total"]', 'Huge');
   await page.click('#pause-continue');
@@ -141,4 +147,50 @@ test('while it stops, the values are one tree: a branch for a key, each save wit
     { timeout: 60_000 },
   );
   assert.match((await page.textContent('#status')) ?? '', /1 passed/);
+});
+
+test('a value that a nearer place covers is told as not the one the step reads', async (t) => {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  const told = await page.evaluate(() => {
+    const value = (key: string, more = {}) => ({
+      name: key.split('.').at(-1),
+      key,
+      saves: [],
+      value: 1,
+      ...more,
+    });
+    const host = document.createElement('div');
+    (window as any).pbValueTree.show(host, [
+      { in: '2', title: 'what "Pay" saved as "first"', values: [value('total')] },
+      {
+        in: 'test',
+        title: 'the test',
+        values: [
+          value('total', { covered: 'what "Pay" saved as "first"' }),
+          { ...value('first', { covered: 'elsewhere' }), values: [value('first.total')] },
+          value('note'),
+        ],
+      },
+    ]);
+    const words = (e: Element) => (e.textContent ?? '').replace(/\s+/g, ' ').trim();
+    return {
+      names: [...host.querySelectorAll('.vt-name')].map((e) => e.getAttribute('title')),
+      said: [...host.querySelectorAll('.vt-value, .vt-key > summary')].map((e) =>
+        /not the one the step reads/.test(words(e)),
+      ),
+    };
+  });
+  assert.deepEqual(told.names, [
+    '{{total}}',
+    '{{total}} reads another there: that of what "Pay" saved as "first"',
+    '{{first.total}} reads another there: that of elsewhere',
+    '{{note}}',
+  ]);
+  assert.deepEqual(told.said, [false, true, true, false, false]);
 });

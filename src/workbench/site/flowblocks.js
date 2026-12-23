@@ -517,6 +517,16 @@
   /** A name that is a number: a map in code gives those first, whatever stands in front of them. */
   const isNumber = (name) => /^\d+$/.test(name);
 
+  /** Named sets of values with their inputs called otherwise (`names`: each name that changes, and what it becomes). */
+  const named = (sets, names) =>
+    sets &&
+    Object.fromEntries(
+      Object.entries(sets).map(([set, values]) => [
+        set,
+        Object.fromEntries(Object.entries(values ?? {}).map(([n, v]) => [names[n] ?? n, v])),
+      ]),
+    );
+
   /** Rows of the flow's block: each input by its name, its kind, its default and what it is. */
   const flow = B.Blocks.pb_flow;
   const shape = flow.init;
@@ -524,8 +534,6 @@
     init() {
       shape.call(this);
       this.inputs_ = [];
-      // What is wrong with each kind that is none, by the kind as it is written.
-      this.noKinds_ = new Map();
       this.getInput('HEAD')?.appendField(
         button(PICK, 'add an input', () => this.addInput_()),
         'MORE',
@@ -556,6 +564,11 @@
         def,
         from: from[name] ?? name,
       }));
+      this.ask_();
+      const asked = (v) => {
+        this.ask_();
+        return v;
+      };
       this.getField('MORE')?.setVisible(!code);
       const place = (inp) => this.moveInputBefore(inp.name, 'BODY');
       if (code) {
@@ -583,18 +596,12 @@
           'N',
           typed[name] ?? name,
           'Its name: the steps read it as {{name}}, and a call fills it by it',
-        ).setValidator((v) => {
-          later(() => this.askNames_());
-          return v;
-        });
+        ).setValidator(asked);
         text(
           'K',
           def.kind,
           'Its kind: a value type (date), an element type (Row), a tag (@typeable) or words written out (red/blue), several with slashes',
-        ).setValidator((v) => {
-          later(() => this.askKind_(v));
-          return v;
-        });
+        ).setValidator(asked);
         row.appendField(
           button(MENU, 'pick a kind', () => this.offerKinds_(k)),
           `KM_${k}`,
@@ -604,13 +611,12 @@
           'D',
           showDefault(def.default, def.kind),
           'Its value where a call leaves it out; empty: a call has to fill it',
-        );
+        ).setValidator(asked);
         row.appendField('–');
         text('H', def.help ?? '', 'What it is, in a sentence');
         place(row);
       });
       this.askNames_();
-      this.sayKinds_();
     },
     /**
      * The name each row is saved under: its own, and for a row with none, with one that another row has or
@@ -646,9 +652,30 @@
       );
       return moved.length ? Object.fromEntries(moved) : undefined;
     },
+    /**
+     * Its named sets of values, each value by the name its input has now. The block keeps them by the names in
+     * the file, so an input that gets another name takes along what the sets give it.
+     */
+    sets_() {
+      const now = Object.entries(this.from_() ?? {}).map(([name, was]) => [was, name]);
+      return named(window.pbBlocks.getData(this).sets, Object.fromEntries(now));
+    },
+    /** Sets whose values go by the names the inputs have now, as the block keeps them. */
+    keptSets_(sets) {
+      return named(sets, this.from_() ?? {});
+    },
+    /** Its rows changed: what is wrong of them is said once they stand. */
+    ask_() {
+      if (this.isInFlyout) return;
+      clearTimeout(this.asking_);
+      this.asking_ = setTimeout(() => {
+        if (this.isDeadOrDying?.()) return;
+        this.askNames_();
+        this.askDeclared_();
+      });
+    },
     /** Say which rows are not saved under the name they show. */
     askNames_() {
-      if (this.isDeadOrDying?.()) return;
       const wrong = Object.entries(this.typed_() ?? {}).map(([n, said]) => {
         const why = isNumber(said)
           ? `"${said}" is a number and no name for an input`
@@ -658,6 +685,26 @@
         return `${why}: it is saved as "${n}" until it has a name of its own`;
       });
       this.setWarningText(wrong.length ? wrong.join('\n') : null, 'name');
+    },
+    /** Say what its runs would refuse of what it takes and of its sets, in the words `check` says of it once it is saved. */
+    async askDeclared_() {
+      const [inputs, sets] = [this.readInputs_(), this.sets_()];
+      const profile = window.pbProfiles?.profileAt?.(this);
+      const asking = this.asking_;
+      let wrong = [];
+      if ((inputs || sets) && !this.code_)
+        try {
+          wrong = await window.pbApi.call('flows.check', {
+            title: this.getFieldValue('TITLE') ?? '',
+            inputs: inputs ?? {},
+            ...(sets ? { sets } : {}),
+            ...(profile ? { profile } : {}),
+          });
+        } catch (e) {
+          window.pbStatus?.(e.message, true);
+        }
+      if (this.isDeadOrDying?.() || this.asking_ !== asking) return;
+      this.setWarningText(wrong.length ? wrong.map((x) => x.problem).join('\n') : null, 'declared');
     },
     /** The inputs as their rows say them; undefined for none. */
     readInputs_() {
@@ -690,21 +737,6 @@
       const [from, typed] = [this.from_(), this.typed_()];
       reshape(this, () => this.showInputs_(Object.fromEntries(left), undefined, from, typed));
       S.render(this);
-    },
-    /** Ask whether a kind is one. */
-    async askKind_(kind) {
-      try {
-        if (kind.trim()) await window.pbApi.call('sentence.fills', { kind });
-        this.noKinds_.delete(kind.trim());
-      } catch (e) {
-        this.noKinds_.set(kind.trim(), e.message);
-      }
-      if (!this.isDeadOrDying?.()) this.sayKinds_();
-    },
-    /** Say what is wrong with the kind of each row whose kind is none. */
-    sayKinds_() {
-      const wrong = this.inputs_.map((_, k) => this.noKinds_.get(this.getFieldValue(`K_${k}`)?.trim()));
-      this.setWarningText([...new Set(wrong.filter(Boolean))].join('\n') || null, 'kind');
     },
     /** The kinds there are, by what each is; one that is picked goes beside those the input has, or is taken off. */
     offerKinds_(k) {

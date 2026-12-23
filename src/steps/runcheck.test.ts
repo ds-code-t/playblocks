@@ -1,7 +1,7 @@
 // What a line that runs a flow gets wrong of it, told from the flow's declaration before anything runs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type FlowDeclared, parseSentence, runProblems } from './index.ts';
+import { declaredProblems, type FlowDeclared, parseSentence, runProblems } from './index.ts';
 
 const FLOWS: Record<string, FlowDeclared> = {
   Checkout: {
@@ -108,4 +108,31 @@ test('a set of a flow that has none, in the words of the run', () => {
   assert.deepEqual(wrong('run "Plain" using the "x" Profile'), [
     'flow "Plain" has no set of values named "x" (it has none; an input is filled by its name)',
   ]);
+});
+
+test('what a declaration gets wrong, for which no run of it goes', () => {
+  const told = (inputs: FlowDeclared['inputs'], sets: FlowDeclared['sets'] = {}) =>
+    declaredProblems('Pay', { inputs, sets }).map((x) => [x.input ?? x.set, x.problem]);
+  for (const name of ['Checkout', 'Greet', 'Plain', 'Worked'])
+    assert.deepEqual(declaredProblems(name, FLOWS[name]), [], name);
+  assert.deepEqual(told({ 'n.x': { kind: 'text' }, page: { kind: 'text' } }), [
+    ['n.x', 'flow "Pay": "n.x" is no name of an input'],
+  ]);
+  assert.deepEqual(told({ n: { kind: ' ' }, by: { kind: 'Rowe' } }), [
+    ['n', 'flow "Pay": its input "n" says no kind'],
+    [
+      'by',
+      'flow "Pay": its input "by": no kind is called Rowe: with a capital it is an element type (did you mean Row?)',
+    ],
+  ]);
+  assert.deepEqual(told({ n: { kind: 'text', default: 2 } }), [
+    ['n', 'the n of "Pay" is a text, and this is the number 2 (its default)'],
+  ]);
+  assert.deepEqual(
+    told({ who: { kind: 'text' }, n: { kind: 'number' } }, { a: { size: 'L' }, b: { n: 'x' } }),
+    [
+      ['a', 'flow "Pay": the set "a" fills "size", which it does not take'],
+      ['n', 'the n of "Pay" is a number, and this is "x" (in its set "b")'],
+    ],
+  );
 });

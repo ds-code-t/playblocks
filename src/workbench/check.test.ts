@@ -410,10 +410,47 @@ test('t', async () => {
     [
       [3, 'nothing to run called "Chekcout" (did you mean "Checkout"?)'],
       [4, 'no flow called "Checkuot" (did you mean "Checkout"?)'],
-      // A default of another kind than its input fails each run that does not fill it.
+      // A default of another kind than its input fails each run that does not fill it: said there, and at the flow.
       [6, 'the note of "Checkout" is a text, and this is the number 5'],
       [7, 'nothing to run called "Uplod" (did you mean "Upload"?)'],
+      [2, 'the note of "Checkout" is a text, and this is the number 5 (its default)'],
     ],
+  );
+});
+
+test('check says at a flow what its declaration gets wrong, whichever profile reads its kinds', async (t) => {
+  const cwd = tempDir(t, 'pb-flows-');
+  writeFileSync(join(cwd, 'package.json'), '{"name":"x"}');
+  defineIn(cwd, 'element type', 'Ticket', { query: 'css=.ticket' }, 'Shop');
+  mkdirSync(join(cwd, 'flows'));
+  writeFileSync(
+    join(cwd, 'flows', 'pay.ts'),
+    `import { flow, pb } from 'playblocks';
+import { KIND, SETS } from './shared.ts';
+const steps = async () => pb('log "x"');
+flow('Names', { inputs: { 'n.x': { kind: 'text' }, page: { kind: 'text' } } }, steps);
+flow('Kinds', { inputs: { a: { kind: '' }, b: { kind: 'Tickte' }, c: { kind: 'Ticket' } } }, steps);
+flow('Sets', { inputs: { n: { kind: 'number' } }, sets: { one: { size: 1 }, two: { n: 'x' } } }, steps);
+flow('Worked', { inputs: { n: { kind: KIND, default: 2 }, m: { kind: 'number', default: 'x' } } }, steps);
+flow('Shared', { inputs: { n: { kind: 'number' } }, sets: SETS }, steps);
+flow('Right', { inputs: { n: { kind: 'text', default: '2' } }, sets: { a: { n: 'x' } } }, steps);
+`,
+  );
+  const ask = async (...a: string[]) => (await main(a, { out: () => {}, cwd, env: {} })).items!;
+  assert.deepEqual(
+    ((await ask('check')) as CheckProblem[]).map((p) => [p.line, p.problem]),
+    [
+      [4, 'flow "Names": "n.x" is no name of an input'],
+      [5, 'flow "Kinds": its input "a" says no kind'],
+      [5, 'flow "Kinds": its input "b": no kind is called Tickte: with a capital it is an element type'],
+      [6, 'flow "Sets": the set "one" fills "size", which it does not take'],
+      [6, 'the n of "Sets" is a number, and this is "x" (in its set "two")'],
+    ],
+  );
+  // The flow's own block asks the same of its rows as they stand.
+  assert.deepEqual(
+    await ask('flows.check', 'Pay', '{ "n": { "kind": "text", "default": 2 }, "t": { "kind": "Ticket" } }'),
+    [{ input: 'n', problem: 'the n of "Pay" is a text, and this is the number 2 (its default)' }],
   );
 });
 

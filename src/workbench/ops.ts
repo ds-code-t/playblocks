@@ -39,16 +39,13 @@ import {
 } from '../registry/index.ts';
 import {
   kindsThatRead,
-  kindsWritten,
   newStepWords,
   readingEnd,
   type ReadingNode,
   readThing,
-  takes,
-  wordsFor,
   wordsThatRead,
 } from '../backbone/index.ts';
-import { readValue, valueTypeDef } from '../lexicon/index.ts';
+import { readValue } from '../lexicon/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
 import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
 import {
@@ -77,6 +74,10 @@ import {
   ERROR_KINDS,
   parseSentence,
   readClaim,
+  type DeclaredProblem,
+  declaredProblems,
+  type FlowDeclared,
+  fillsOf,
   runProblems,
   nameProblems,
   namesKept,
@@ -257,6 +258,7 @@ import {
   definitionSource,
   type FlowsDeclared,
   flowsDeclared,
+  flowsWritten,
   projectDefinitions,
   sourceFiles,
 } from './source.ts';
@@ -443,22 +445,9 @@ const sentenceFills = defineOp({
     },
     profile: { type: 'string', desc: 'the profile the line is under (default: the one in force)' },
   },
-  async run(i: { kind: string; profile?: string }, ctx) {
-    const { defs, compiled } = grammarUnder(ctx.cwd, i.profile);
-    const t = takes(defs, kindsWritten(defs, i.kind));
-    const text = (x: string) => JSON.stringify(x);
-    return [
-      ...[...t.listed, ...wordsFor(compiled.forms, t)].map((w) => ({
-        group: 'words',
-        kind: w,
-        text: text(w),
-      })),
-      ...t.values.flatMap((kind) => {
-        const written = Object.keys(valueTypeDef(kind)?.reads ?? {}).slice(0, 3);
-        return (written.length ? written : ['…']).map((w) => ({ group: 'values', kind, text: text(w) }));
-      }),
-      ...t.things.map((kind) => ({ group: 'things', kind, text: `the "…" ${kind}` })),
-    ];
+  run(i: { kind: string; profile?: string }, ctx) {
+    loadDefinitions(ctx.cwd);
+    return readUnder(ctx.cwd, i.profile, () => fillsOf(i.kind));
   },
 });
 
@@ -671,6 +660,25 @@ function definitionsRefused(): string | undefined {
 }
 
 /**
+ * What a flow's declaration gets wrong under every profile of the project: its inputs are read under its
+ * caller's, so what one of them reads is right.
+ */
+function wrongDeclared(cwd: string, title: string, flow: FlowDeclared, profile?: string): DeclaredProblem[] {
+  // Where the project's definitions do not load, no kind reads: that is said for the project.
+  if (definitionsRefused()) return [];
+  let out = readUnder(cwd, profile, () => declaredProblems(title, flow));
+  for (const name of out.length ? profileFolders(cwd) : []) {
+    try {
+      const there = readUnder(cwd, name, () => declaredProblems(title, flow));
+      out = out.filter((x) => there.some((y) => y.input === x.input && y.set === x.set));
+    } catch {
+      // A profile that does not load reads nothing, and is told of itself.
+    }
+  }
+  return out;
+}
+
+/**
  * Every step sentence and {{ }} template in a file, checked; problems with their line. `told`: what is
  * said once for the project, whatever its steps are, so no step says it again. `profile`: the one its steps are
  * under, but for those it switches another on for.
@@ -726,6 +734,10 @@ function checkSpecText(
       out.push({ line: its[0]!.line, problem: (e as Error).message });
     }
   }
+  for (const { title, line, inputs, sets } of flowsWritten(text))
+    if (inputs && sets)
+      for (const { problem } of wrongDeclared(cwd, title, { inputs, sets }, profile))
+        out.push({ line, problem });
   out.push(...nameProblems(text, kept, cwd));
   return out.sort((a, b) => a.line - b.line);
 }
@@ -796,7 +808,7 @@ const checkOp = defineOp({
   name: 'check',
   group: 'sentences',
   summary:
-    "Check every spec, every flow and every definition: pb() sentences the grammar does not read (those in a definition's code too, under its profile), a line that runs a flow with inputs it does not declare or names a user there is none of, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, leads nowhere (a query, a role, a value type), or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is, a {{name}} that nothing in the project saves or that was another line's own, a selector, a type or a picture that nothing gives, and what stands beside a definition in its file",
+    "Check every spec, every flow and every definition: pb() sentences the grammar does not read (those in a definition's code too, under its profile), a line that runs a flow with inputs it does not declare or names a user there is none of, a flow whose declaration its own runs would refuse, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, leads nowhere (a query, a role, a value type), or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is, a {{name}} that nothing in the project saves or that was another line's own, a selector, a type or a picture that nothing gives, and what stands beside a definition in its file",
   tags: SPEC_READ,
   params: { file: { type: 'string', pos: 0, desc: 'one file (default: all)' } },
   async run(i: { file?: string }, ctx) {
@@ -1601,6 +1613,26 @@ const flowsMap = defineOp({
   },
 });
 
+/** What the flow's block says of its rows: the words `check` says of the flow once it is saved. */
+const flowsCheck = defineOp({
+  name: 'flows.check',
+  group: 'data',
+  summary:
+    "What a flow's declaration gets wrong, for which its runs are refused: a name that is none, a kind there is none of, a default or a set's value of another kind, a set that fills what the flow does not take",
+  example: `npx playblocks flows.check Pay '{ "n": { "kind": "text", "default": 2 } }'`,
+  tags: SPEC_READ,
+  params: {
+    title: { type: 'string', required: true, pos: 0, desc: 'what the flow is called' },
+    inputs: { type: 'json', required: true, pos: 1, desc: 'its inputs, as it declares them' },
+    sets: { type: 'json', desc: 'its named sets of values' },
+    profile: { type: 'string', desc: 'the profile it is under (default: the one in force)' },
+  },
+  run: (
+    i: { title: string; inputs: FlowDeclared['inputs']; sets?: FlowDeclared['sets']; profile?: string },
+    ctx,
+  ) => wrongDeclared(ctx.cwd, i.title, { inputs: i.inputs, sets: i.sets ?? {} }, i.profile),
+});
+
 /**
  * Flows that run as tests: write the spec file that imports every flows
  * file and calls flowTests(). It lives in tests/ when the project has that folder, else at the root.
@@ -1757,6 +1789,13 @@ const runTrail = defineOp({
 
 type ValueNode = ValuePlace['values'][number];
 
+/** The values the paused test holds, by the place that holds each. */
+function pausedValues(cwd: string): ValuePlace[] {
+  const f = join(cwd, '.playblocks', 'paused.json');
+  if (!existsSync(f)) throw new PbError('E_STATE', 'no test is paused');
+  return (JSON.parse(readFileSync(f, 'utf8')) as { values?: ValuePlace[] }).values ?? [];
+}
+
 /** Go on from a breakpoint: continue, step (stop at the next step) or stop the test. */
 export const pauseResume = defineOp({
   name: 'pause.resume',
@@ -1773,10 +1812,12 @@ export const pauseResume = defineOp({
   run(i: { action: string; edits?: { key: string; value: unknown; in?: string }[] }, ctx) {
     if (!['continue', 'step', 'stop'].includes(i.action))
       throw new PbError('E_INPUT', `"${i.action}" is not continue, step or stop`);
-    const odd = i.edits?.find((e) => e.in !== undefined && !/^(test|run|[1-9]\d*)$/.test(e.in))?.in;
+    // The test and the run take a value whether or not they hold one yet.
+    const there = ['test', 'run', ...(i.edits?.length ? pausedValues(ctx.cwd) : []).map((p) => p.in)];
+    const odd = i.edits?.find((e) => e.in !== undefined && !there.includes(e.in))?.in;
     if (odd !== undefined)
       throw new PbError('E_INPUT', `"${odd}" is no place a value is held in`, {
-        candidates: ['test', 'run'],
+        candidates: [...new Set(there)],
         possibleCause: 'this may be a title: pause.values gives the name of each place (`in`)',
       });
     mkdirSync(join(ctx.cwd, '.playblocks'), { recursive: true });
@@ -1796,15 +1837,13 @@ export const pauseValues = defineOp({
   name: 'pause.values',
   group: 'collab',
   summary:
-    'While a test is paused: the names of the values it holds, by the place that holds each (around the step, the test, the run) and with how many saves it had; with keys, those values and their saves, a key of a run giving what it saved (masked ones stay masked). Change them with pause.resume --edits',
+    'While a test is paused: the names of the values it holds, by the place that holds each (around the step, the test, the run) and with how many saves it had; with keys, those values and their saves, a key of a run giving what it saved (masked ones stay masked). A name that a place nearer the step has too is `covered` by that one, which is what the step reads. Change them with pause.resume --edits',
   tags: SPEC_READ,
   params: {
     keys: { type: 'strings', pos: 0, desc: 'the names to read, as a step reads them (checkout.total)' },
   },
   run(i: { keys?: string[] }, ctx) {
-    const f = join(ctx.cwd, '.playblocks', 'paused.json');
-    if (!existsSync(f)) throw new PbError('E_STATE', 'no test is paused');
-    const { values = [] } = JSON.parse(readFileSync(f, 'utf8')) as { values?: ValuePlace[] };
+    const values = pausedValues(ctx.cwd);
     const every = (nodes: ValueNode[]): ValueNode[] => nodes.flatMap((n) => [n, ...every(n.values ?? [])]);
     return values.flatMap((place) =>
       every(place.values)
@@ -1813,7 +1852,13 @@ export const pauseValues = defineOp({
           in: place.in,
           ...(i.keys?.length
             ? { ...n, ...(inside ? { holds: inside.map((x) => x.key) } : { saves }) }
-            : { key: n.key, id: n.id, attrs: n.attrs, ...(inside ? {} : { saves: saves.length + earlier }) }),
+            : {
+                key: n.key,
+                id: n.id,
+                attrs: n.attrs,
+                ...(n.covered ? { covered: n.covered } : {}),
+                ...(inside ? {} : { saves: saves.length + earlier }),
+              }),
         })),
     );
   },
@@ -3469,6 +3514,7 @@ export const ops: OpDef[] = [
   runsLog,
   runsFlip,
   flowsMap,
+  flowsCheck,
   flowsTests,
   pauseState,
   pauseResume,

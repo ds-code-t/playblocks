@@ -406,6 +406,64 @@ export const pay = flow('Pay', { ${inputs} }, async () => {
     assert.match(written({ b }, undefined, of), /inputs: \{ b: \{ kind: 'date' \}/);
     assert.match(written({ a }, undefined, of), /inputs: \{ a: \{ kind: 'text' \},? \}/);
   }
+  // A comment to the end of its line takes in nothing that is put behind it, or that is left when what stood between goes.
+  const [a, b] = [{ kind: 'text' }, { kind: 'date' }];
+  for (const [as, now, becomes] of [
+    ['{ a: A, b: B // when\n    }', { a, b, more }, '{ a: A, b: B, // when\n      more: A\n    }'],
+    ['{ // all\n      a: A, b: B }', { b }, '{ // all\n      b: B }'],
+    ['{\n      a: A, // one\n      b: B }', { a }, '{\n      a: A, // one\n      }'],
+    ['{\n      a: A, b: B,\n    }', { b }, '{\n      b: B,\n    }'],
+    ['{\n      a: A,\n      b: B }', { a }, '{\n      a: A }'],
+  ] as [string, Inputs, string][]) {
+    const laid = (x: string) =>
+      src.replace(
+        inputs,
+        `inputs: ${x.replace(/\bA\b/g, "{ kind: 'text' }").replace(/\bB\b/g, "{ kind: 'date' }")}`,
+      );
+    assert.equal(written(now, undefined, laid(as)), laid(becomes));
+  }
+});
+
+test('an edited set of values keeps what is said around the others, and an input takes its new name to them', () => {
+  const src = `flow('Pay', {
+  inputs: { size: { kind: 'text' }, n: { kind: 'number' } },
+  sets: {
+    // What most buy.
+    usual: { size: 'M', n: 1 }, // one
+    // A shop's.
+    bulk: {
+      n: 40, // a box
+      size: 'L',
+    },
+  },
+}, async () => {
+  await pb('log "x"');
+});
+`;
+  type Flow = Extract<Block, { kind: 'flow' }>;
+  const [usual, bulk] = [
+    { size: 'M', n: 1 },
+    { n: 40, size: 'L' },
+  ];
+  const written = (now: Partial<Flow>) => {
+    const model = parseSpec(`const pay = ${src}`);
+    Object.assign(model.blocks.find((b) => b.kind === 'flow') as Flow, now);
+    return emitSpec(model).slice('const pay = '.length);
+  };
+  assert.equal(written({ sets: { usual, bulk } }), src);
+  assert.equal(written({ sets: { usual, bulk: { ...bulk, n: 50 } } }), src.replace('40', '50'));
+  assert.equal(
+    written({ sets: { usual, bulk, none: {} } }),
+    src.replace("size: 'L',\n    },\n", "size: 'L',\n    },\n    none: {},\n"),
+  );
+  assert.equal(
+    written({
+      inputs: { fit: { kind: 'text' }, n: { kind: 'number' } },
+      inputsFrom: { fit: 'size' },
+      sets: { usual: { fit: 'M', n: 1 }, bulk: { n: 40, fit: 'L' } },
+    }),
+    src.replaceAll('size:', 'fit:'),
+  );
 });
 
 test('a flow with no inputs stays as it is written, and its first ones, or another title, change nothing around them', () => {
@@ -1188,4 +1246,142 @@ test('a step moved from beside another gets a line of its own where it cannot fo
 })
 `,
   );
+});
+
+test('an edit keeps what stands around it: comments, blank lines, the indent and the line ends of the file', () => {
+  const src = `import { pb, test } from 'playblocks';
+
+// The first.
+test('a', async () => {
+  // about one
+  await pb('log "1"'); // beside one
+
+  /* about two */
+  await pb('click the "A" Button', async () => {
+    await pb('log "2"');
+
+    // about three
+    await pb('log "3"');
+    // at the end
+  });
+
+  for (const x of [1]) {
+
+    await pb('log "4"');
+  }
+});
+
+test(
+  'laid out',
+  async () => {
+    await pb('log "5"');
+
+    await pb('log "6"');
+  }
+);
+`;
+  /** Every layout a file may have: its indent (none of its own is two spaces) and its line ends. */
+  const layouts: [string, (text: string) => string][] = [
+    ['two spaces', (x) => x],
+    ['four spaces', (x) => x.replace(/^ +/gm, (w) => w + w)],
+    ['tabs', (x) => x.replace(/^ +/gm, (w) => '\t'.repeat(w.length / 2))],
+    ['Windows line ends', (x) => x.replaceAll('\n', '\r\n')],
+  ];
+  type Any = Block & { sentence?: string; title?: string; head_?: string; body?: Any[] };
+  const every = (blocks: Any[]): Any[] => blocks.flatMap((b) => [b, ...every(b.body ?? [])]);
+  for (const [layout, laid] of layouts) {
+    const text = laid(src);
+    assert.equal(emitSpec(parseSpec(text)), text, layout);
+    const edit = (change: (all: Any[]) => void) => {
+      const model = parseSpec(text);
+      change(every(model.blocks as Any[]));
+      return emitSpec(model);
+    };
+    // Each step, and what holds steps, changed alone.
+    for (const k of ['1', '2', '3', '4', '5', '6'])
+      assert.equal(
+        edit((all) => {
+          const step = all.find((b) => b.sentence === `log "${k}"`) as Any;
+          step.sentence = 'log "x"';
+        }),
+        text.replace(`log "${k}"`, 'log "x"'),
+        `${layout}: ${k}`,
+      );
+    assert.equal(
+      edit((all) => {
+        const step = all.find((b) => /^click/.test(b.sentence ?? '')) as Any;
+        step.sentence = 'click the "B" Button';
+      }),
+      text.replace('"A" Button', '"B" Button'),
+      layout,
+    );
+    assert.equal(
+      edit((all) => {
+        (all.find((b) => b.title === 'a') as Any).title = 'b';
+        (all.find((b) => b.kind === 'loop') as Any).head_ = 'const y of [2]';
+      }),
+      text.replace("'a'", "'b'").replace('const x of [1]', 'const y of [2]'),
+      layout,
+    );
+    // A new step stands as the others do, and one taken away takes what is said of it along.
+    assert.equal(
+      edit((all) => {
+        const at = all.find((b) => /^click/.test(b.sentence ?? '')) as Any;
+        at.body = [at.body![0], { kind: 'step', sentence: 'log "new"' } as Any, at.body![1]];
+        const test = all.find((b) => b.title === 'a') as Any;
+        test.body = test.body!.slice(1);
+      }),
+      laid(
+        src
+          .replace(`  // about one\n  await pb('log "1"'); // beside one\n\n`, '\n')
+          .replace(`await pb('log "2"');\n`, `await pb('log "2"');\n    await pb('log "new"');\n`),
+      ),
+      layout,
+    );
+  }
+  // A comment to the end of its line takes in no step put behind it, and no brace; a new step stands on a line of its own.
+  const tight = `test('t', async () => {
+    await pb('log "1"'); // one
+    await step('g', async () => { await pb('log "2"'); await pb('log "3"'); });
+});
+`;
+  const moved = (change: (all: Any[], group: Any) => void) => {
+    const model = parseSpec(tight);
+    const all = model.blocks as Any[];
+    change(all[0].body!, all[0].body![1]);
+    return emitSpec(model).replace(/^import .*\n/, '');
+  };
+  const [one, three] = [`await pb('log "1"'); // one`, `await pb('log "3"');`];
+  assert.equal(
+    moved((all, group) => group.body!.splice(1, 0, ...all.splice(0, 1))),
+    tight.replace(`    ${one}\n`, '').replace(` ${three}`, `\n        ${one}\n        ${three}`),
+  );
+  assert.equal(
+    moved((all, group) => group.body!.push(...all.splice(0, 1))),
+    tight.replace(`    ${one}\n`, '').replace(`${three} }`, `${three}\n        ${one}\n    }`),
+  );
+  assert.equal(
+    moved((_, group) => group.body!.push({ kind: 'step', sentence: 'log "new"' } as Any)),
+    tight.replace(`${three} }`, `${three}\n        await pb('log "new"');\n    }`),
+  );
+  const rows = [['a'], [1]];
+  assert.ok(
+    moved((all) => all.push({ kind: 'table', saveAs: 't', rows } as Any)).endsWith(`
+    await pb('save "{{table}}" as "t"', {
+        with: {
+            table: table([
+                ["a"],
+                [1],
+            ]),
+        },
+    });
+});
+`),
+    moved((all) => all.push({ kind: 'table', saveAs: 't', rows } as Any)),
+  );
+  // A name of the package in a text of the file's own is no use of it.
+  const own = src.replace('// The first.', 'const PAGE = `<script>log(1)</script>`;');
+  const model = parseSpec(own);
+  (every(model.blocks as Any[]).find((b) => b.sentence === 'log "1"') as Any).sentence = 'log "x"';
+  assert.equal(emitSpec(model), own.replace('log "1"', 'log "x"'));
 });

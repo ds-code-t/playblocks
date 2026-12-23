@@ -56,9 +56,101 @@ test('what stands around a step comes first, the nearest at the front; a flow in
       ],
     );
     assert.equal(place('test', seen).unread, undefined);
+    // The step reads the nearest of two of one name.
+    const [size, total] = place('test', seen).values;
+    assert.deepEqual([size.covered, total.covered, seen[0].values[0].covered], ['Pay', undefined, undefined]);
     await pay({ size: 'L' }, { isolated: true });
     assert.equal(place('test', seen).unread, true);
-    assert.deepEqual(names(seen[1]), ['total'], 'what it saves stays with it');
+    assert.deepEqual([seen[1].title, names(seen[1])], ['what "Pay" saved', ['total']]);
+    assert.equal(place('test', seen).values[0].covered, undefined, 'nothing of it is read');
+  });
+});
+
+test('in a run with a key, what it saved is a place of its own, by the names its steps read', async () => {
+  const told = () => seen.map((p) => [p.title, names(p)]);
+  await inTest(async () => {
+    data.set('total', 'of the test');
+    await pay({ size: 'S' }, { as: 'first' });
+    assert.deepEqual(told(), [
+      ['Pay', ['size']],
+      ['what "Pay" saved as "first"', ['total']],
+      ['the test', ['total', 'first']],
+    ]);
+    const [, mine, test] = seen;
+    assert.deepEqual([mine.values[0].value, mine.values[0].covered], ['S', undefined]);
+    assert.deepEqual([test.values[0].covered, test.values[1].values?.[0].key], [mine.title, 'first.total']);
+    // In isolation too, where the test is not read at all; and in one run from another in isolation.
+    await pay({ size: 'M' }, { as: 'second', isolated: true });
+    assert.deepEqual(told().slice(0, 2), [
+      ['Pay', ['size']],
+      ['what "Pay" saved as "second"', ['total']],
+    ]);
+    const outer = flow('Outer', async () => pay({ size: 'L' }, { as: 'in it', isolated: true }));
+    await outer({}, { isolated: true });
+    assert.deepEqual(told()[1], ['what "Pay" saved as "in it"', ['total']]);
+    // What each name of a place the step reads says is what the step reads by it.
+    const change = flow('Change', async () => {
+      data.set('total', 1);
+      const [at] = valueMap();
+      assert.deepEqual([at.title, at.values[0].key], ['what "Change" saved as "mine"', 'total']);
+      editValue({ key: 'total', value: 2, in: at.in });
+      return data.get('total');
+    });
+    assert.equal(await change({}, { as: 'mine' }), 2);
+    assert.deepEqual([data.get('mine.total'), data.get('total')], [2, 'of the test']);
+  });
+});
+
+test('a key inside the same key is read as the nearest', async () => {
+  await inTest(async () => {
+    let read: unknown;
+    const inner = flow('Inner', async () => {
+      data.set('x', 'inner');
+      seen = valueMap();
+      read = data.get('j.x');
+    });
+    const outer = flow('Outer', async () => {
+      data.set('x', 'outer');
+      await flow('Middle', () => inner({}, { as: 'j' }))({}, { as: 'k' });
+    });
+    await outer({}, { as: 'j' });
+    const j = seen.filter((p) => p.values.some((n) => n.name === 'j'));
+    assert.deepEqual(
+      j.map((p) => [p.in === 'test', !!p.values.find((n) => n.name === 'j')?.covered]),
+      [
+        [false, false],
+        [true, true],
+      ],
+    );
+    assert.equal(read, 'inner');
+    assert.equal(j[0].values[0].values?.[0].value, 'inner');
+  });
+});
+
+test('what JSON does not write is told in words, and never edited; a place there is none of changes nothing', async () => {
+  await inTest(async () => {
+    data.set('odd', { of: [/a+/g, new Map([['a', 1]])] });
+    data.set('day', new Date(0));
+    data.set('plain', { a: 1 });
+    data.set('big', 10n);
+    const [odd, day, plain, big] = place('test').values;
+    assert.deepEqual([big.value, big.masked], ['10n', true]);
+    assert.deepEqual([odd.value, odd.masked], [{ of: ['/a+/g', "Map(1) { 'a' => 1 }"] }, true]);
+    assert.deepEqual([day.value, day.masked], ['1970-01-01T00:00:00.000Z', true]);
+    assert.deepEqual([plain.value, plain.masked], [{ a: 1 }, undefined]);
+    assert.throws(() => editValue({ key: 'day', value: 'x', in: '9' }), /"9" is no place/);
+  });
+  // One number JSON refuses takes nothing else away.
+  await inTest(async () => {
+    const big = flow('Big', { inputs: { n: { kind: 'data' }, m: { kind: 'text' } } }, async () => valueMap());
+    const [given] = await big({ n: { id: 10n }, m: 'M' });
+    assert.deepEqual(
+      given.values.map((n) => [n.value, n.masked]),
+      [
+        [{ id: '10n' }, true],
+        ['M', undefined],
+      ],
+    );
   });
 });
 

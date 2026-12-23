@@ -203,10 +203,20 @@
         else root.removeAttribute('data-pb-sel');
       }
     };
+    // Once for all the blocks that came in together: a test opened makes many.
+    let asked = false;
+    const drawSoon = () => {
+      if (asked) return;
+      asked = true;
+      setTimeout(() => {
+        asked = false;
+        draw();
+      });
+    };
     ws.addChangeListener((e) => {
       if (e.type === window.Blockly.Events.BLOCK_DELETE) sel.prune((id) => !!ws.getBlockById(id));
       if (e.type === window.Blockly.Events.BLOCK_CREATE || e.type === window.Blockly.Events.FINISHED_LOADING)
-        setTimeout(draw, 0);
+        drawSoon();
     });
     sel.onChange((who) => {
       lastWho = who;

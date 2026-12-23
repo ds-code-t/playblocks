@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
-import { definitionsIn, definitionSource, projectDefinitions } from './source.ts';
+import { definitionsIn, definitionSource, flowsDeclared, projectDefinitions } from './source.ts';
 
 const SRC = `import { flow, pb } from 'playblocks';
 
@@ -76,4 +76,24 @@ test("a project's template functions are listed with its flows, each with what i
     text,
     /\n {2}run: \(\{ first, size \}\) => \{\n {4}return first\[0\] \+ size;\n {2}\},\n\}\);\n$/,
   );
+});
+
+test('the flows of a file are read once for as long as it stands as it is', (t) => {
+  const cwd = tempDir(t, 'pb-flows-');
+  const file = join(cwd, 'pay.ts');
+  const write = (kind: string) =>
+    writeFileSync(
+      file,
+      `import { flow } from 'playblocks';\nflow('Pay', { inputs: { n: { kind: '${kind}' } } }, async () => {});\n`,
+    );
+  const inputs = () => flowsDeclared(cwd).declared.get('Pay')?.inputs;
+  write('text');
+  const first = inputs();
+  assert.equal(first?.n.kind, 'text');
+  assert.equal(inputs(), first);
+  write('number');
+  assert.equal(inputs()?.n.kind, 'number');
+  // What only running the file tells of one input leaves all of them to it.
+  writeFileSync(file, `flow('Pay', { inputs: { n: N, m: { kind: 'text' } } }, async () => {});\n`);
+  assert.equal(inputs(), undefined);
 });
