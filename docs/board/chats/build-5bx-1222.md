@@ -1,9 +1,9 @@
 # Chat "build-5bx-1222"
 
-status: active
+status: ended
 purpose: Take step 5bx of docs/plan.md, urgent: a kept thing taken for another (findings 25 to 28 of the 5bj second passes and pass 5bq's urgent finding), to completion
 started: 2026-12-23T06:27:23Z
-last seen: 2026-12-23T13:23:43Z
+last seen: 2026-12-23T13:23:46Z
 inbox mark: 2026-12-23T13:01:24Z
 
 ## Log
@@ -19,3 +19,4 @@ inbox mark: 2026-12-23T13:01:24Z
 - 2026-12-23T10:00:32Z 5bx: 40 browser files green on the final tree, the rest run; I follow 5cb in the row
 - 2026-12-23T10:36:21Z 5bx: the whole check green on 5cb (b37c984e, exit 0 at 02:25), every put-back caught; waiting for my turn in the row
 - 2026-12-23T13:23:43Z released step-5bx: A kept thing is told from the next one that comes in its place by its own key, by what it is called and by what the line said to find it; e4310228, the whole check exit 0; the calls and the second pass are in docs/open-items.md
+- 2026-12-23T13:23:46Z ended: Step 5bx is on main (e4310228): backbone, tsc and the whole check exit 0 on 6c-7's tree; 70 browser files green before the last rebases, 13 again on main after the push; every put-back tried fails a guard. Its pass is free: its line under Second pass takes in what was left of 5bc, 5bg and 5ap.
