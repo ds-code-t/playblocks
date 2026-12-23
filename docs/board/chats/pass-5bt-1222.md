@@ -3,7 +3,7 @@
 status: active
 purpose: Finding 4 of the pass of 5bi: a kept thing in another worker, on its page
 started: 2026-12-23T09:10:18Z
-last seen: 2026-12-23T09:10:18Z
+last seen: 2026-12-23T09:10:20Z
 inbox mark: 2026-12-23T09:10:18Z
 
 ## Log
@@ -22,3 +22,4 @@ inbox mark: 2026-12-23T09:10:18Z
 - 2026-12-23T09:00:16Z released 5bt-finding-4: finding 4 whole on the page: the rule under the lead's name, the table for a thing that is gone
 - 2026-12-23T09:00:23Z ended: finding 4 of the pass of 5bi stands whole on its page; step 5cf builds it
 - 2026-12-23T09:10:18Z started: Finding 4 of the pass of 5bi: a kept thing in another worker, on its page
+- 2026-12-23T09:10:20Z claimed 5bt-finding-4
