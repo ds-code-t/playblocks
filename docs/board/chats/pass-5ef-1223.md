@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ef of docs/plan.md: the second pass of step 5cq, by a chat that did not build it, to completion
 started: 2026-12-23T18:42:53Z
-last seen: 2026-12-23T21:23:47Z
+last seen: 2026-12-23T21:23:51Z
 inbox mark: 2026-12-23T21:21:29Z
 
 ## Log
@@ -20,3 +20,4 @@ inbox mark: 2026-12-23T21:21:29Z
 - 2026-12-23T20:42:09Z The page is being written; the mends' neighbours pass
 - 2026-12-23T20:57:21Z Writing the page; a beginning of a secret in launch.json and record.json found too
 - 2026-12-23T21:11:55Z The page is written; npm run check runs before the push
+- 2026-12-23T21:23:51Z released step-5ef: The second pass of step 5cq is on main (4de05c728): docs/review/2026-12-23-5cq-second-pass.md; mends of 1 to 6 tried but for the trace and the time
