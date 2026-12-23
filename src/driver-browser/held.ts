@@ -118,6 +118,107 @@ export async function askDocuments<T>(
   return undefined;
 }
 
+/** What is asked of the element with the focus is kept under this name, let go at once. */
+const FOCUSED = 'pb-focused';
+
+/** The element with the focus in a document, or in the shadow root it is called on, down through the roots open to scripts. It is serialized. */
+function focusOf(this: unknown): Element | undefined {
+  if (!document.hasFocus()) return undefined;
+  const root = this instanceof ShadowRoot ? this : undefined;
+  let at = root ? root.activeElement : (document.activeElement ?? document.body);
+  while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+  return at ?? undefined;
+}
+
+/** The element with the focus in a world's document, as DevTools holds it; undefined where the focus is in none, or in a frame. */
+async function focusedIn(cdp: CDPSession, executionContextId: number): Promise<string | undefined> {
+  const focus = async (where: { objectId: string } | { executionContextId: number }) =>
+    (
+      await cdp.send('Runtime.callFunctionOn', {
+        ...where,
+        functionDeclaration: focusOf.toString(),
+        objectGroup: FOCUSED,
+      })
+    ).result.objectId;
+  let at = await focus({ executionContextId });
+  for (let inner = at; inner; ) {
+    at = inner;
+    const { node } = await cdp.send('DOM.describeNode', { objectId: at });
+    if (/^i?frame$/i.test(node.nodeName)) return undefined;
+    // A root closed to scripts: only DevTools goes on into it.
+    const closed = node.shadowRoots?.find((r) => r.shadowRootType === 'closed');
+    if (!closed) break;
+    const { object } = await cdp.send('DOM.resolveNode', {
+      backendNodeId: closed.backendNodeId,
+      executionContextId,
+      objectGroup: FOCUSED,
+    });
+    inner = await focus({ objectId: object.objectId! });
+  }
+  return at;
+}
+
+/** The element that has the focus, to be asked something in an isolated world of its document. */
+export interface Focused {
+  cdp: CDPSession;
+  /** DevTools' name of the frame it stands in. */
+  frame: string;
+  /** Ask it, and let it go; `{}` where the page went away over it. The question is serialized: nothing outside it is used. */
+  ask<A extends unknown[], T>(
+    ask: (this: Element, ...of: A) => T | Promise<T>,
+    ...of: A
+  ): Promise<{ said?: T }>;
+}
+
+/**
+ * The element that has the focus, wherever it stands: in a frame, in a shadow root closed to scripts. Undefined
+ * where nothing of the page has it, and in a browser without DevTools.
+ */
+export async function focused(page: Page): Promise<Focused | undefined> {
+  const others = page.frames().filter((f) => f !== page.mainFrame());
+  const all = await Promise.all([page, ...others].map((of) => worldsOf(of).catch(() => undefined)));
+  for (const w of all) {
+    const asked = new Set<string>();
+    for (const [world, frame] of w?.frames ?? []) {
+      if (asked.has(frame)) continue;
+      const { cdp } = w!;
+      const free = () =>
+        void cdp.send('Runtime.releaseObjectGroup', { objectGroup: FOCUSED }).catch(() => {});
+      const objectId = await focusedIn(cdp, world).then(
+        (id) => {
+          asked.add(frame);
+          return id;
+        },
+        // A document gone meanwhile.
+        () => undefined,
+      );
+      if (!objectId) {
+        free();
+        continue;
+      }
+      return {
+        cdp,
+        frame,
+        ask: (ask, ...of) =>
+          cdp
+            .send('Runtime.callFunctionOn', {
+              objectId,
+              functionDeclaration: ask.toString(),
+              arguments: of.map((value) => ({ value })),
+              returnByValue: true,
+              awaitPromise: true,
+            })
+            .then(
+              ({ result }) => ({ said: result.value }),
+              () => ({}),
+            )
+            .finally(free),
+      };
+    }
+  }
+  return undefined;
+}
+
 /** The world of a frame that holds the engine's store, among those open now. */
 async function storeOf(w: Worlds, frameId: string): Promise<number | undefined> {
   const ids = [...w.frames].filter(([, f]) => f === frameId).map(([id]) => id);

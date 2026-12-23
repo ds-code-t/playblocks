@@ -649,8 +649,8 @@ export class WindowsDriver implements Driver {
       });
     if (ref === 'page') {
       if ('keys' in g) return b.keys(g.keys);
-      // Pasting with no element: into whatever has the keyboard focus.
-      if ('text' in g && g.how === 'paste') {
+      // Pasting with no element, or putting a text in at once: into whatever has the keyboard focus.
+      if ('text' in g && (g.how === 'paste' || g.how === 'set')) {
         await b.front?.();
         const focusedRid = findFocused(await b.tree(this.root).catch(() => undefined))?.runtimeId;
         if (focusedRid) return this.#paste(focusedRid, g.text);

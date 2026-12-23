@@ -18,7 +18,8 @@ export type MousePath = string;
  * - `keys`: press a key or a chord (`Enter`, `Control+A`), at the element or wherever the focus is;
  *   with `hold`, only hold one key down or let it go (a chord held while others are pressed).
  * - `text`: `type` it key by key, `paste` it at once, `replace` what is there (select all, delete,
- *   then type), or `set` the value straight (control tier: no key is pressed).
+ *   then type), or `set` the value straight (control tier: no key is pressed); with no element, `set` puts
+ *   it in at once where the caret is.
  * - `choose`: pick options of the browser's own list, or an app's, by their labels.
  * - `scroll`: turn the wheel over it by so many pixels.
  * - `files`: give a file input these files.
@@ -51,6 +52,8 @@ export type Gesture = { on?: Spot } & (
       untold?: boolean;
       /** Hears what the page did with it that the field does not tell afterwards. */
       noted?: (said: string) => void;
+      /** Hears that the page wrote a pasted text into its fields itself: the one it was pasted into may hold what it held. */
+      filled?: () => void;
     }
   | {
       choose: string[];

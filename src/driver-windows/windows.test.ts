@@ -432,6 +432,9 @@ test('paste: the exact text must arrive (text already there does not count); the
   const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
   await d.act(editor, { text: ' ok', how: 'paste' });
   assert.equal(b.text, 'hello world ok');
+  // A text put in at once where the focus is goes the same way.
+  await d.act('page', { text: '!', how: 'set' });
+  assert.equal(b.text, 'hello world ok!');
   const calls = b.calls.map((c) => c.fn);
   assert.ok(
     calls.indexOf('pasteDone') > calls.indexOf('paste'),

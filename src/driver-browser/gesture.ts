@@ -4,10 +4,11 @@
 import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { buttonGesture, type Gesture, gestureKind, styledLetters } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
+import { norm } from '../snapshot/index.ts';
 import { heardOn } from './caret.ts';
 import { inParts, type OutsideNode, typeInParts } from './dateparts.ts';
 import { engineIn, withEngines, worldEngine } from './engines.ts';
-import { tookPaste } from './pasted.ts';
+import { pasteText } from './pasted.ts';
 import { kept } from './session.ts';
 import { pageTime, typeReadBack } from './typedin.ts';
 import { giveUntold } from './untold.ts';
@@ -33,12 +34,13 @@ const DROPDOWN = worldEngine(
   'pb-dropdown',
   `(() => {
   const styledLetters = ${styledLetters};
+  const norm = ${norm};
   const all = (root, body) => {
     if (root.localName !== 'select') return [];
     const letters = getComputedStyle(root).textTransform;
     const drawn = letters !== 'none';
-    const norm = (s) => s.replace(/\\s+/g, ' ').trim();
-    // As the page wrote them, Playwright goes by an option's label.
+    // Playwright goes by an option's label as the page wrote it, its spacing aside.
+    const label = (s) => s.replace(/\\s+/g, ' ').trim();
     const words = (o) => (drawn ? styledLetters(norm(o.text), letters) : norm(o.label));
     const isOff = (o) => o.disabled || (o.parentElement.localName === 'optgroup' && o.parentElement.disabled);
     const { choose, unseen } = JSON.parse(body);
@@ -49,7 +51,7 @@ const DROPDOWN = worldEngine(
     for (const want of choose) {
       const named = there.filter((o) => words(o) === norm(want));
       const o = named.find((x) => !isOff(x));
-      given ||= !!o && o !== named[0];
+      given ||= !!o && (o !== named[0] || label(o.label) !== label(want));
       if (o) found.push(o);
       else (named.length ? off : none).push(want);
     }
@@ -193,9 +195,8 @@ export async function giveGesture(
   const insert = async (text: string) => {
     if (!untold || !(await giveUntold(page, text, 'paste'))) await page.keyboard.insertText(text);
   };
-  // A person's paste, which the page may take itself.
   const paste = async (text: string) => {
-    if (!(await tookPaste(page, text))) await insert(text);
+    if (!(await pasteText(page, text, 'text' in g ? g.filled : undefined))) await insert(text);
   };
   // Holding a key down or letting it go, wherever the focus is.
   if ('keys' in g && g.hold) {
@@ -220,6 +221,8 @@ export async function giveGesture(
     }
     if ('text' in g && g.how === 'type') return g.pressed ? typeThere(g) : type(g.text, g.signal);
     if ('text' in g && g.how === 'paste') return paste(g.text);
+    // Where the caret is, at once.
+    if ('text' in g && g.how === 'set') return insert(g.text);
     // A point on the page, as a person's pointer goes there.
     if ('pointer' in g && g.at) {
       const [x, y] = g.at;

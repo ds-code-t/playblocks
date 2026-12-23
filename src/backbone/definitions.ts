@@ -2634,7 +2634,7 @@ export const WORDS: WordDef[] = [
     tags: ['operates'],
     needs: 'typeable',
     about:
-      'Pastes a value into it, as from the clipboard: a page that takes a paste itself, or wants none there, is told of it.',
+      'Pastes a value into it, as from the clipboard: the page is told of a paste and may take it itself; one that keeps it out fails the step.',
     example: 'paste "{{address}}" into the "Address" Textarea',
     gives: element('value'),
   }),

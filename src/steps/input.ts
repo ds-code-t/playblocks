@@ -155,13 +155,15 @@ async function tookIt(hit: unknown, had: Look, text: string, a: StepAction, k: D
 
 /**
  * Text goes in after what a field holds: the field is pressed, the caret goes to the end, and the
- * text is typed (pasted at once with `paste`, and in full access). Full access sets a named field's
- * value straight to what it held and the text. A field drawn in parts (a date, a time) holds one
- * value and no text, so what goes in is that value whole.
+ * text is typed, or pasted with `paste`. Full access sets a named field's value straight to what it held
+ * and the text, and puts a text for any other place in at once where the caret is, which no page takes for a
+ * paste. A field drawn in parts (a date, a time) holds one value and no text, so what goes in is that
+ * value whole.
  */
 async function textIn(a: StepAction, k: DoKit, how: 'type' | 'paste'): Promise<void> {
   let typed = k.text(a.value, 'typed');
   const straight = k.mode === 'full';
+  const given = straight && how === 'type' ? 'set' : how;
   /** Into a field, by the way it is drawn. */
   const into = async (hit: unknown): Promise<void> => {
     const look = await k.surface.look(hit);
@@ -170,19 +172,20 @@ async function textIn(a: StepAction, k: DoKit, how: 'type' | 'paste'): Promise<v
       return k.surface.input(hit, { text, how: straight ? 'set' : 'replace' });
     }
     typed = asTaken(typed, look);
-    if (straight && how === 'type' && a.target)
+    if (given === 'set' && a.target)
       return k.surface.input(hit, { text: (look.list ? '' : (look.value ?? '')) + typed, how: 'set' });
     await k.surface.input(hit, { pointer: 'press', toType: blanksIn(look.value ?? '') ? CARET_IN : 0 });
     await toItsPlace(hit, look.value, k);
-    const text = { text: typed, how: straight && !a.target ? 'paste' : how } as const;
-    await k.surface.input(undefined, { ...text, pressed: true });
-    await tookIt(hit, look, typed, a, k);
+    let filled = false;
+    const heard = { filled: () => void (filled = true) };
+    await k.surface.input(undefined, { text: typed, how: given, pressed: true, ...heard });
+    if (!filled) await tookIt(hit, look, typed, a, k);
   };
   if (a.target) return k.surface.each(a, a.target, into);
   // Into the element the context gives, else wherever the focus is.
   const here = await k.surface.here();
   if (here) return into(here);
-  return k.surface.input(undefined, { text: typed, how: straight ? 'paste' : how });
+  return k.surface.input(undefined, { text: typed, how: given });
 }
 defineDoer('enter', (a, k) => textIn(a, k, 'type'));
 defineDoer('paste', (a, k) => textIn(a, k, 'paste'));

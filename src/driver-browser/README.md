@@ -40,6 +40,16 @@ A mask of a field puts the caret itself, and some do it by a timer, so keys that
 - A text typed into a field whose scripts hear its keys is read back (`typedin.ts`), and typed once more at a hand's pace where not all of its letters are in it in their order.
 - Both wait by the page's own clock (`pageTime`): a page runs its timers in the order they are due, so a mask's is over by then on a slow machine too.
 
+## A paste
+
+A paste (`pasted.ts`) stands as a person's does, and the computer's clipboard is not touched. What has the focus is found from outside (`focused` in `held.ts`), down into shadow roots closed to scripts and out of frames in them, and is asked in an isolated world of its document:
+
+- The page is told of it by the events of a real one, with the text in them: the paste, then an input of the kind `insertFromPaste` before it goes in. Where the page stops either, it takes the text itself or wants none. It has a second to do something, anything that changes in its fields, its document or its focus; a page that does nothing keeps the paste out, which is an error (`E_STATE`).
+- Else the text goes in by the browser's own editing, as Chrome writes a pasted one: a line's end is a letter of a text area, of what is `plaintext-only` and where white space counts, and a block like the caret's elsewhere; a tab and two spaces stand as they are. The page hears of one input, not of one for each line.
+- A page whose rules take no markup from a script (Trusted Types), or no style in it, is told so by DevTools first, and is given the plain text: a try would be told to the page.
+
+A text that is `set` with no element goes in at once where the caret is, and is no paste.
+
 ## Pictures
 
 The module is the one pixel source for a browser page, a shared utility (`docs/reference/shared-utilities.md`).
