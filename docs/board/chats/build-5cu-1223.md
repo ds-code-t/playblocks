@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cu of docs/plan.md: labels, a hidden option and the rest of what the pass of 5bb found, to completion
 started: 2026-12-23T10:50:17Z
-last seen: 2026-12-23T17:15:59Z
+last seen: 2026-12-23T17:41:26Z
 inbox mark: 2026-12-23T17:37:17Z
 
 ## Log
@@ -17,3 +17,4 @@ inbox mark: 2026-12-23T17:37:17Z
 - 2026-12-23T15:59:28Z holding in the row; rebased on 5cz, units and the browser files near it green
 - 2026-12-23T16:48:24Z holding in the row after 6a.8's second; rebased on 5cq, units and the browser files near it green
 - 2026-12-23T17:15:59Z holding in the row after 6c-10's second; rebased on 5ca
+- 2026-12-23T17:41:26Z holding in the row after 6c-10's second; rebased on 6c-9, near tests green
