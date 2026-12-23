@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cu of docs/plan.md: labels, a hidden option and the rest of what the pass of 5bb found, to completion
 started: 2026-12-23T10:50:17Z
-last seen: 2026-12-23T19:54:47Z
+last seen: 2026-12-23T19:54:54Z
 inbox mark: 2026-12-23T19:33:43Z
 
 ## Log
@@ -20,3 +20,4 @@ inbox mark: 2026-12-23T19:33:43Z
 - 2026-12-23T17:41:26Z holding in the row after 6c-10's second; rebased on 6c-9, near tests green
 - 2026-12-23T18:16:50Z holding in the row after 6c-10's second; rebased on 6d-4, near tests green
 - 2026-12-23T18:48:10Z holding in the row after 6c-10's second; rebased on 6b-9, near tests green
+- 2026-12-23T19:54:54Z released step-5cu: Built whole and on main (df57d883): labels of a box, starred labels, prompts and letters nobody sees, options the page hides, so many things in a drag, a margin in a failed check
