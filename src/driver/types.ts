@@ -35,8 +35,8 @@ export type Gesture = { on?: Spot } & (
       count?: 1 | 2;
       hold?: string[];
       at?: [number, number];
-      /** A text comes after it: the scripts of the page have this long with the press at least (ms) before the first key, and longer where one hears it on the field. */
-      toType?: number;
+      /** A text comes after it: a page's scripts get the time they need with the press, and the caret goes to where the text goes on. */
+      toType?: true;
     }
   | { pointer: 'move'; path?: MousePath; at?: [number, number]; by?: { x: number; y: number } }
   | { pointer: 'down' | 'up' }

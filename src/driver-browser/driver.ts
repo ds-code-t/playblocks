@@ -885,12 +885,9 @@ export class BrowserDriver implements Driver {
   async outsideNode(ref: string): Promise<OutsideNode | undefined> {
     const backendNodeId = this.#refs ? backendOf(ref) : undefined;
     if (backendNodeId === undefined) return undefined;
-    const cdp = await kept(
-      processOf(ref, this.#frames, this.page.mainFrame()),
-      'reading the parts of a field',
-      'parts',
-    );
-    return { cdp, backendNodeId };
+    const frame = processOf(ref, this.#frames, this.page.mainFrame());
+    const cdp = await kept(frame, 'reading the parts of a field', 'parts');
+    return { frame, cdp, backendNodeId };
   }
 
   /** Drag an element onto another one, or by an offset in pixels, with the real mouse. */

@@ -34,11 +34,12 @@ A ref names its element by DevTools' backend id; Playwright takes a locator or a
 
 ## A text and the caret
 
-A mask of a field puts the caret itself, and some do it by a timer, so keys that come faster than a hand's go in turned or are lost. Which scripts listen on a field is read from outside (`heardOn` in `caret.ts`), and a field with none is typed into at once.
+A mask of a field puts the caret itself, and some do it by a timer or write the field anew a moment after each key, so keys that come faster than a hand's go in turned or are lost. The element that was pressed is held from outside (`heldToAsk` in `held.ts`, in an isolated world of its document, inside a closed shadow root too), and asked what it holds and where its caret stands.
 
-- After a press that a text follows (`toType`, and the press of a text given at an element), a field whose scripts hear the press has 20 ms. `caretKey` says which key brings the caret on to where the text goes on: the next blank its mask shows (`blanksIn` in `src/driver/blanks.ts`), else the end.
-- A text typed into a field whose scripts hear its keys is read back (`typedin.ts`), and typed once more at a hand's pace where not all of its letters are in it in their order.
-- Both wait by the page's own clock (`pageTime`): a page runs its timers in the order they are due, so a mask's is over by then on a slow machine too.
+- A press that a text follows (`toType`, and the press of a text given at an element) gives the field's scripts 20 ms where one listens for it, and 50 ms where the field shows blanks (`blanksIn` in `src/driver/blanks.ts`). Then the caret goes to where the text goes on (`toItsPlace` in `caret.ts`): behind the last letter, or at the next blank. Where a script hears the click on the field, it has put the caret there itself.
+- A text typed there is read back (`typedin.ts`). A field may leave letters out, hand them on or write them its own way; where they were lost or turned (`wentIn`), what was typed is taken out and typed once more at a hand's pace. A field for a phone's number gets each key in a turn of its page from the start.
+- A field emptied for a text it is to hold (`replace`) fails where it holds none of it.
+- All of it waits by the page's own clock (`pageTime`): a page runs its timers in the order they are due, so a mask's is over by then on a slow machine too.
 
 ## A paste
 

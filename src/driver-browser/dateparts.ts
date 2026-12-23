@@ -3,12 +3,13 @@
 // each part holds a number of its own, and a click lands on one of them. Which parts there are and in
 // what order is a language's, so they are read from outside, as they are drawn; each is then typed in
 // turn, as a person types it.
-import type { CDPSession, ElementHandle, Locator, Page } from '@playwright/test';
+import type { CDPSession, ElementHandle, Frame, Locator, Page } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
 import { type NumberPart, partKinds } from '../snapshot/index.ts';
 
-/** An element as DevTools knows it: the session of its process, and its id there. */
+/** An element as DevTools knows it: the frame its process starts at, the session of that, and its id there. */
 export interface OutsideNode {
+  frame: Frame;
   cdp: CDPSession;
   backendNodeId: number;
 }

@@ -2626,7 +2626,7 @@ export const WORDS: WordDef[] = [
   verb('enter', [maybePuts('Value', 'into', 'Thing')], 'input', {
     tags: ['operates'],
     needs: 'typeable',
-    about: 'Types a value into it; with no target, into the Active Element.',
+    about: 'Types a value into it, behind what it holds; with no target, into the Active Element.',
     example: 'enter "Ada" into the "Name" Textbox',
     gives: element('value'),
   }),
@@ -2704,7 +2704,8 @@ export const WORDS: WordDef[] = [
   verb('set', [puts('Any', 'to', 'Value')], 'outcome', {
     tags: ['operates'],
     needs: { thing: 'settable' },
-    about: 'Brings it to a value, however its type is set.',
+    about:
+      'Brings it to a value, however its type is set, and fails where a field takes none of a text (a box of tags hands on what is typed: that is `enter`).',
     example: 'set the "Volume" Slider to "80"',
     gives: element('value'),
   }),

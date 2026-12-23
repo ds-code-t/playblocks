@@ -58,7 +58,7 @@ Gives the page input as a person does: the mouse, the keyboard, the address bar.
 - `control-click`: Clicks it with Control held. `control-click the 3rd Row`
 - `double-click`: Clicks it twice quickly. `double-click the "Report" Row`
 - `drag`: Drags it to another thing, or by an offset read by its shape. `drag the "Card" Drag Handle to the "Done" List`
-- `enter`: Types a value into it; with no target, into the Active Element. `enter "Ada" into the "Name" Textbox`
+- `enter`: Types a value into it, behind what it holds; with no target, into the Active Element. `enter "Ada" into the "Name" Textbox`
 - `go back`: Goes back a page, as the browser's back button does. `go back`
 - `go forward`: Goes forward a page, as the browser's forward button does. `go forward`
 - `hover over`: Moves the mouse over it and leaves it there. `hover over the "Account" Menu`
@@ -94,6 +94,6 @@ Brings a thing to a state, however its type gets there.
 - `minimize`: Hides a window to the taskbar. `minimize the "Notepad" Window`
 - `open`: Opens it: an app, a browser, a new tab, a menu. A Browser may be opened with settings. `open a new Browser having "Device" set to "iPhone 13" as "Phone"`
 - `select`: Chooses a written value from a list or a dropdown. `select "Blue" from the "Colour" Dropdown`
-- `set`: Brings it to a value, however its type is set. `set the "Volume" Slider to "80"`
+- `set`: Brings it to a value, however its type is set, and fails where a field takes none of a text (a box of tags hands on what is typed: that is `enter`). `set the "Volume" Slider to "80"`
 - `switch to`: Makes it the current one: a tab, a browser, a window, a frame. `switch to the new Tab`
 - `wait for`: Waits until it is there, a thing on the page or a value nothing has saved yet, or until a time has passed. `wait for the "Saved" Toast`

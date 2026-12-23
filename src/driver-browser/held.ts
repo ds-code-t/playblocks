@@ -6,6 +6,7 @@
 // element inside a closed shadow root or a sandboxed frame is reached the same way.
 import { randomBytes } from 'node:crypto';
 import type { CDPSession, Frame, Page } from '@playwright/test';
+import type { OutsideNode } from './dateparts.ts';
 import { engineIn, withEngines, worldEngine } from './engines.ts';
 import { outside } from './session.ts';
 
@@ -87,45 +88,41 @@ async function worldsOf(target: Page | Frame): Promise<Worlds | undefined> {
 }
 
 /**
- * Ask a page's documents something of a text, one after the other, each in an isolated world of its own:
- * the first answer that is one, now or in a while. Undefined where none has any, and in a browser without DevTools.
+ * Call a function on an element that DevTools holds in a world: undefined where the page went away over it. The
+ * function is serialized: nothing outside it is used.
  */
-export async function askDocuments<T>(
-  page: Page,
-  ask: (text: string) => T | undefined | Promise<T>,
-  text: string,
-): Promise<T | undefined> {
-  const others = page.frames().filter((f) => f !== page.mainFrame());
-  const all = await Promise.all([page, ...others].map((of) => worldsOf(of).catch(() => undefined)));
-  for (const w of all) {
-    const asked = new Set<string>();
-    for (const [executionContextId, frame] of w?.frames ?? [])
-      if (!asked.has(frame))
-        try {
-          const { result } = await w!.cdp.send('Runtime.callFunctionOn', {
-            executionContextId,
-            functionDeclaration: ask.toString(),
-            arguments: [{ value: text }],
-            returnByValue: true,
-            awaitPromise: true,
-          });
-          asked.add(frame);
-          if (result.value !== undefined) return result.value as T;
-        } catch {
-          // A document gone meanwhile.
-        }
-  }
-  return undefined;
-}
+const callOn = (
+  cdp: CDPSession,
+  objectId: string,
+  what: { toString(): string },
+  of: unknown[] = [],
+  how: { returnByValue?: boolean; objectGroup?: string } = { returnByValue: true },
+) =>
+  cdp
+    .send('Runtime.callFunctionOn', {
+      objectId,
+      functionDeclaration: what.toString(),
+      arguments: of.map((value) => ({ value })),
+      awaitPromise: true,
+      ...how,
+    })
+    .then(
+      ({ result }) => result,
+      () => undefined,
+    );
 
 /** What is asked of the element with the focus is kept under this name, let go at once. */
 const FOCUSED = 'pb-focused';
 
-/** The element with the focus in a document, or in the shadow root it is called on, down through the roots open to scripts. It is serialized. */
+/**
+ * The element with the focus in a document, in the shadow root it is called on, or where the element it is called on
+ * stands, down through the roots open to scripts. It is serialized.
+ */
 function focusOf(this: unknown): Element | undefined {
   if (!document.hasFocus()) return undefined;
-  const root = this instanceof ShadowRoot ? this : undefined;
-  let at = root ? root.activeElement : (document.activeElement ?? document.body);
+  const root = this instanceof Element ? this.getRootNode() : this;
+  let at = root instanceof ShadowRoot ? root.activeElement : undefined;
+  if (!(this instanceof ShadowRoot)) at ??= document.activeElement ?? document.body;
   while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
   return at ?? undefined;
 }
@@ -200,23 +197,62 @@ export async function focused(page: Page): Promise<Focused | undefined> {
         cdp,
         frame,
         ask: (ask, ...of) =>
-          cdp
-            .send('Runtime.callFunctionOn', {
-              objectId,
-              functionDeclaration: ask.toString(),
-              arguments: of.map((value) => ({ value })),
-              returnByValue: true,
-              awaitPromise: true,
-            })
-            .then(
-              ({ result }) => ({ said: result.value }),
-              () => ({}),
-            )
+          callOn(cdp, objectId, ask, of)
+            .then((result) => (result ? { said: result.value } : {}))
             .finally(free),
       };
     }
   }
   return undefined;
+}
+
+/** How long an element is waited for that gives no answer (a dialog stands over its page), in ms. */
+const NO_ANSWER = 1000;
+
+/** An element held in an isolated world of its document, to be asked from outside as often as it takes. */
+export interface AskedElement {
+  /**
+   * Ask it something, now or in a while: undefined where its document is gone, or gives no answer. The question
+   * is serialized: nothing outside it is used.
+   */
+  ask<A extends unknown[], T>(
+    what: (this: Element, ...of: A) => T | Promise<T>,
+    ...of: A
+  ): Promise<T | undefined>;
+  /** The element that has the focus where this one stands. */
+  focus(): Promise<AskedElement | undefined>;
+  free(): void;
+}
+
+function asked(cdp: CDPSession, objectId: string): AskedElement {
+  /** What is asked, or nothing once it is late. */
+  const inTime = async <T>(answer: Promise<T>): Promise<T | undefined> => {
+    let late: NodeJS.Timeout | undefined;
+    const no = new Promise<undefined>((ok) => (late = setTimeout(() => ok(undefined), NO_ANSWER)));
+    return Promise.race([answer, no]).finally(() => clearTimeout(late));
+  };
+  return {
+    ask: async (what, ...of) => (await inTime(callOn(cdp, objectId, what, of)))?.value,
+    async focus() {
+      const at = await inTime(callOn(cdp, objectId, focusOf, [], {}));
+      return at?.objectId === undefined ? undefined : asked(cdp, at.objectId);
+    },
+    free: () => void cdp.send('Runtime.releaseObject', { objectId }).catch(() => {}),
+  };
+}
+
+/** An element as DevTools knows it, held to be asked; undefined where it is gone. */
+export async function heldToAsk({ frame, backendNodeId }: OutsideNode): Promise<AskedElement | undefined> {
+  const page = frame.page();
+  const w = (frame === page.mainFrame() ? undefined : await worldsOf(frame)) ?? (await worldsOf(page));
+  if (!w) return undefined;
+  // One world of each document: only that of its own takes the element.
+  const each = new Map([...w.frames].map(([world, f]) => [f, world]));
+  const tried = [...each.values()].map(async (executionContextId) => {
+    const { object } = await w.cdp.send('DOM.resolveNode', { backendNodeId, executionContextId });
+    return asked(w.cdp, object.objectId!);
+  });
+  return Promise.any(tried).catch(() => undefined);
 }
 
 /** The world of a frame that holds the engine's store, among those open now. */

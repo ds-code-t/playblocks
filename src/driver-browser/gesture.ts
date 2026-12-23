@@ -5,12 +5,12 @@ import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { buttonGesture, type Gesture, gestureKind, styledLetters } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import { norm } from '../snapshot/index.ts';
-import { heardOn } from './caret.ts';
+import { type PressedField, pressForText, toItsPlace } from './caret.ts';
 import { inParts, type OutsideNode, typeInParts } from './dateparts.ts';
 import { engineIn, withEngines, worldEngine } from './engines.ts';
 import { pasteText } from './pasted.ts';
 import { kept } from './session.ts';
-import { pageTime, typeReadBack } from './typedin.ts';
+import { emptied, typeReadBack } from './typedin.ts';
 import { giveUntold } from './untold.ts';
 
 /** Around what the engine says of the options a dropdown has none of, or that nobody can choose now. */
@@ -117,14 +117,8 @@ async function extraFunctionKey(page: Page, chord: string): Promise<void> {
   await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
 }
 
-/**
- * How long the scripts that hear a field pressed have before the first key comes, in ms, as they have it when a
- * hand types: a mask puts its caret by a timer of 10 ms, and letters that are in before it end up turned.
- */
-const HEARD_IN = 20;
-
-/** Whether the field each page was last pressed at for a text (`toType`) has a script that hears its keys. */
-const hearsKeys = new WeakMap<Page, boolean>();
+/** The field each page was last pressed at for a text (`toType`), till the text is in it. */
+const forText = new WeakMap<Page, PressedField>();
 
 /** Whether a locator's field takes a text letter by letter, not a value of its own kind (a date, a colour). */
 async function takesText(at: Locator): Promise<boolean> {
@@ -147,6 +141,7 @@ export async function giveGesture(
   // A handle and a locator take the same calls.
   const at = el as Locator | undefined;
   const untold = 'text' in g && g.untold;
+  const signal = 'text' in g ? g.signal : undefined;
   // Where on the element the mouse goes: its middle, or the spot of it that shows.
   const mouse = { timeout, ...(g.on ? { position: g.on } : {}) };
   // An unknown key name is the caller's mistake (E_INPUT), as on the desktop, not an internal error.
@@ -164,13 +159,12 @@ export async function giveGesture(
     });
   };
   /** Press a field that a text goes into. */
-  const pressToType = async (press: () => Promise<void>, least = 0) => {
-    const field = await node?.();
-    const heard = field && (await heardOn(field));
-    await press();
-    hearsKeys.set(page, !!heard?.keys);
-    const wait = Math.max(least, heard?.press ? HEARD_IN : 0);
-    if (wait) await pageTime(page, wait);
+  const pressToType = async (press: () => Promise<void>): Promise<PressedField> => {
+    forText.get(page)?.field?.free();
+    forText.delete(page);
+    const pressed = await pressForText(await node?.(), press);
+    forText.set(page, pressed);
+    return pressed;
   };
   // Long text goes in pieces, so a caller that has gone away stops it between them.
   const type = async (text: string, signal?: AbortSignal) => {
@@ -185,11 +179,18 @@ export async function giveGesture(
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
     await page.keyboard.press('Backspace');
   };
+  const keys = {
+    type: (text: string, between?: () => Promise<void>) =>
+      between ? giveUntold(page, text, 'type', signal, between) : type(text, signal),
+    empty,
+  };
   /** The text goes into the field that was pressed for it, its caret in place. */
-  const typeThere = (g: Extract<Gesture, { text: string }>) => {
-    const keys = (text: string, between?: () => Promise<void>) =>
-      between ? giveUntold(page, text, 'type', g.signal, between) : type(text, g.signal);
-    return hearsKeys.get(page) ? typeReadBack(page, g.text, keys, empty, g.noted) : type(g.text, g.signal);
+  const typeThere = async (g: Extract<Gesture, { text: string }>, before?: string) => {
+    const pressed = forText.get(page);
+    if (!pressed) return type(g.text, g.signal);
+    await typeReadBack(page, pressed, g.text, keys, { before, noted: g.noted });
+    pressed.field?.free();
+    forText.delete(page);
   };
   /** The text arrives at once, as one input event, where the caret is. */
   const insert = async (text: string) => {
@@ -237,7 +238,10 @@ export async function giveGesture(
     if (g.pointer === 'move') return at.hover(mouse);
     const modifiers = g.hold?.map(browserKey) as ('Alt' | 'Control' | 'Meta' | 'Shift')[] | undefined;
     const o = { button: g.button ?? 'left', ...mouse, ...(modifiers?.length ? { modifiers } : {}) } as const;
-    if (g.toType !== undefined) return pressToType(() => at.click(o), g.toType);
+    if (g.toType) {
+      await toItsPlace(page, await pressToType(() => at.click(o)));
+      return;
+    }
     return g.count === 2 ? at.dblclick(o) : at.click(o);
   }
   if ('focus' in g) return at.focus();
@@ -268,11 +272,10 @@ export async function giveGesture(
       const digits = (d: string) => type(d, g.signal);
       return typeInParts(page, at, kind, g.text, outer, digits, timeout, g.noted);
     }
-    await pressToType(() => at.click(mouse));
+    const pressed = await pressToType(() => at.click(mouse));
     if (g.how === 'paste') return paste(g.text);
     if (g.how === 'type') return type(g.text, g.signal);
-    await empty();
-    return typeThere(g);
+    return typeThere(g, await emptied(pressed, keys));
   }
   if ('choose' in g) {
     // Asked in Playwright's isolated world, where an element found in the frame is held.
