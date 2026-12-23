@@ -13,10 +13,10 @@ The tree under test is main at `3fd4a1da`, on Linux with the installed Chrome (1
 | what the scan of 50 pictures costs | 1.2 to 2.3 s with each picture looked through whole, half of it to unpack them; 7.3 s at a density of 2. It may take 2 s, and says what it did not reach. A run asks only what changed, which is far less |
 | (3) names on 17 pages | each of 147 cut names is marked, and an action refused by one gives the whole, which works for 130. **Not clean: a check never gives it, and a check that something is gone holds (finding 6)** |
 | a marked guess is no name a step takes | holds: 171 of 185 are refused, and 14 are the real name of a neighbour, which is what the step finds |
-| (4) `{{name}}` with 18 kinds of thing in it, in 64 wordings | holds: a page and a session give one answer in some 1,500 runs, but for a check of the past, which a session refuses. **What the answer says is not always so (findings 1 and 4)** |
+| (4) `{{name}}` with 18 kinds of thing in it, in 64 wordings | holds: a page and a session give one answer in some 1,500 runs, but for a check of the past, which a session refuses. **What the answer says is not always so (findings 1, 4 and 7)** |
 | (5) ten real input masks | holds for a text, a list of marked groups, the title, the console and a request, and the value typed after it is told as it is. **Not clean: an attribute, and groups in cells (finding 2)** |
 
-The line cannot be struck yet. **To fix first: 2, a secret in clear, with a mend of a few lines that was tried; and 1, a check that always passes, which step 5ar brought.** Findings 3 and 4 are older, and in both a step passes having done nothing, or a part, of what it says.
+The line cannot be struck yet. **To fix first: 2, a secret in clear, with a mend of a few lines that was tried; and 1, a check that always passes, which step 5ar brought.** Findings 3, 4 and 7 are older, and in each a step passes having done nothing, a part, or something else than it says.
 
 ## Findings, most important first
 
@@ -117,13 +117,24 @@ A check is what an agent writes from an outline, and the last row is what it wri
 
 And the whole one is not always whole: a page is read with 200 letters of each name, so of a longer one the refusal gives the first 200 with no mark, and the step refuses that as `an aria-label or another hidden name`. The call says up to 500 letters.
 
-### 7. Small points
+### 7. A row named by its place, once gone, is the next row (older, and so with step 5bg in)
+
+Four rows; `save the last Row as "x"`, and that row is taken away. At `a18e68c2`:
+
+| The line | What it does |
+| --- | --- |
+| `click {{x}}`, `click the 1st "Pick" Button in {{x}}`, `in {{x}}, …`, `for {{x}}, …` | **presses in the third row, and passes** |
+| `ensure {{x}} is visible`, and `ensure {{x}} does not exist` | **both hold** |
+| the same with `save the Row containing "Dee" as "x"` | right: `{{x}} is found neither by its identity nor by its description` |
+
+What is not found by its identity is looked for by the words that named it, and `the last Row` fits whichever is last now. My recommendation: words that say only a place in an order (`the last`, `the 4th`) find nothing again; the row's own words or its keys do. Then the first two lines of the table stop as the third does. Not tried.
+
+### 8. Small points
 
 - **A place in `{{x}}` that is a value:** `in {{x}}, click the "Pick" Button` says `a value cannot be acted on`. `click the "Pick" Button in {{x}}` looks for an `Element "["a","b"]"`, and so `ensure no "Pick" Button in {{x}} is visible` holds for a list, a map and an empty text.
 - **An empty text names everything:** `wait for {{x}}` passes at once, and `click {{x}}` finds ten.
 - **Of a name nobody saved, `is empty`, `equals ""`, `is not "Zed"` and `does not contain "Zed"` hold** (older; the last two are with step 5az).
 - **`for {{x}}` runs once for a text, an empty text, `false` and a map,** where `for "Save"` is refused since a text is nothing to go through.
-- **A kept thing that has gone:** `{{x}} does not exist` holds, and `click {{x}}` presses the row that came in its place. That is step 5bg's.
 - **A field that drops letters of the secret** (a mask of digits alone, given an IBAN with a bank's letters in it): what the page says of it with other signs between is told in clear, in the log too. The field's own way is masked.
 - **The whole name of a Cell under a heading** is offered by the refusal, and the step refuses it, since such a cell is called by its column. The refusal could say so.
 
