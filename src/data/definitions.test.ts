@@ -62,6 +62,12 @@ test('ready-made caching: once per test, per step, per pass, for a time; the tra
         setLoopPass(currentScope(), 1);
         const p1 = resolve('{{pbPerPass}}');
         assert.equal(resolve('{{pbPerPass}}'), p1);
+        // A loop inside has values of its own, and leaves this pass its one.
+        withScope('step', 'inner loop', () => {
+          setLoopPass(currentScope(), 1);
+          assert.notEqual(resolve('{{pbPerPass}}'), p1);
+        });
+        assert.equal(resolve('{{pbPerPass}}'), p1);
         setLoopPass(currentScope(), 2);
         assert.notEqual(resolve('{{pbPerPass}}'), p1);
       });

@@ -122,6 +122,16 @@ test('a save tells its listeners what a number came as; a part of one value is n
   assert.equal(readAsOf((s.get('order') as { due: unknown }).due)?.original, '2027-01-02');
 });
 
+test('a copy of what holds a function or a live object has those very ones, and data of its own', () => {
+  class Live {
+    go = () => 1;
+  }
+  const was = { list: ['a'], go: () => 1, live: new Live() };
+  const copy = copyKept(was);
+  copy.list.push('b');
+  assert.deepEqual([was.list, copy.go === was.go, copy.live === was.live], [['a'], true, true]);
+});
+
 test('what holds itself is refused by name, never walked for ever', () => {
   const s = new Scope('test', 't');
   const ring: Record<string, unknown> = { n: 1 };

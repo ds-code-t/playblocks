@@ -2,21 +2,33 @@
 // goes, and what is told of it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { resolve, rootNames, runQuery } from '../template/index.ts';
 import {
   asItStands,
+  cache,
+  changeValue,
   currentScope,
   data,
+  defines,
+  defineValue,
   type Flow,
   type FlowCall,
   flow,
+  flowAround,
   getWorkerScope,
+  onSave,
   onStepRecord,
   resetScopes,
   runInScope,
   runNames,
   runOf,
+  savePlain,
+  saveValue,
   Scope,
+  setLoopPass,
+  setValue,
   step,
+  undefineValue,
 } from './index.ts';
 
 /** Run in a test of its own. */
@@ -132,6 +144,29 @@ test('the current context, passed: the flow reads what the groups around its cal
   });
 });
 
+test('a value a line gives by name fills an input as one that is saved does, worked out as the run begins', async () => {
+  const read = flow('Read', { inputs: { id: { kind: 'text', default: 'none' } } }, async ({ id }) => id);
+  await inTest(async () => {
+    await step('a group', async () => {
+      let made = 0;
+      data.step.set('n', 7);
+      // Through a plain function too, and with one more to wait for in what it gives.
+      const load = async () => `${++made}-{{more}}`;
+      defines({ id: () => load(), more: async () => '{{n}}' });
+      assert.equal(await read(), 'none');
+      assert.equal(await read({ id: 'said' }, { context: true }), 'said');
+      assert.equal(made, 0);
+      assert.equal(await read({}, { context: true }), '1-7');
+      // The nearest has it: a value saved in a group inside is in front.
+      await step('inside', async () => {
+        data.step.set('id', 'near');
+        assert.equal(await read({}, { context: true }), 'near');
+      });
+      assert.equal(made, 1);
+    });
+  });
+});
+
 test('the context as it stands: what goes on past its line reads what the groups around it held then', async () => {
   const see = flow('See', async () => ['id', 'list', 'mine', 'given'].map((n) => data.get(n)));
   await inTest(async () => {
@@ -164,6 +199,191 @@ test('the context as it stands: what goes on past its line reads what the groups
       },
       { defines: { given: () => 'its own' } },
     );
+  });
+});
+
+test('the context as it stands: a name first saved after the line is not in it, a value further out is', async () => {
+  const see = flow('See', { inputs: { id: { kind: 'text', default: 'none' } } }, async ({ id }) => [
+    id,
+    data.get('near'),
+    data.get('mine'),
+  ]);
+  await inTest(async () => {
+    data.set('near', 'the test');
+    await step('outer', async () => {
+      data.step.set('id', 'outer');
+      await step('inner', async () => {
+        const inner = currentScope();
+        const now = asItStands(inner.child('step', 'a line'));
+        for (const name of ['id', 'near', 'mine']) inner.set(name, 'later');
+        assert.deepEqual(await runInScope(now, () => see({}, { context: true })), [
+          'outer',
+          'the test',
+          undefined,
+        ]);
+        // A line in the group reads what it holds by now, and one of the test is read as it is by then.
+        assert.deepEqual(await see({}, { context: true }), ['later', 'later', 'later']);
+        inner.find('test')!.set('mine', 'at last');
+        assert.equal((await runInScope(now, () => see({}, { context: true })))[2], 'at last');
+      });
+    });
+  });
+});
+
+/** What reads a query into stored data, as `set` has it. */
+const QUERY = { run: runQuery, roots: (q: string): string[] => rootNames(q).map((r) => r.name) };
+
+let saves = 0;
+onSave(() => saves++);
+
+/** What a run may do to what the group around its line holds, and what the group has then. */
+const CHANGES: Record<string, { does: (from: Scope) => unknown; has: Record<string, unknown> }> = {
+  'a value': { does: (from) => changeValue(from, 'id', 'new', { how: 'overwrite' }), has: { id: 'new' } },
+  'a value more': { does: (from) => changeValue(from, 'id', 'new'), has: { '$all(id)': ['old', 'new'] } },
+  'an item into a list': {
+    does: (from) => changeValue(from, 'order.items', 'pen', { how: 'insert' }),
+    has: { 'order.items': ['cap', 'pen'], 'order.status': 'open' },
+  },
+  'a part, by a plain save': {
+    does: (from) => savePlain(from, 'order.status', 'paid'),
+    has: { 'order.items': ['cap'], 'order.status': 'paid' },
+  },
+  'what a query finds': {
+    does: (from) => setValue(from, "users[role='admin'].on", false, QUERY),
+    has: { 'users.on': [false, true] },
+  },
+  'a name let go': { does: () => data.forget('id'), has: { id: null } },
+  'a name a line gives': {
+    does: (from) => changeValue(from, 'who', 'Bo', { how: 'overwrite' }),
+    has: { who: 'Bo' },
+  },
+  'an item into a list a line gives': {
+    does: (from) => changeValue(from, 'many', 'b', { how: 'insert' }),
+    has: { many: ['a', 'b'] },
+  },
+  'a name a line gives, let go': { does: () => data.forget('who'), has: { who: null } },
+};
+
+test('what a run changes in the context it is passed as it stood is changed where it stands too', async () => {
+  for (const [what, { does, has }] of Object.entries(CHANGES))
+    await inTest(async () => {
+      const group = currentScope().child('step', 'a group');
+      group.set('id', 'old');
+      defines({ who: 'Ada', many: () => ['a'] }, group);
+      group.set('order', { status: 'open', items: ['cap'] });
+      saveValue(group, 'users', [{ role: 'admin', on: true }, { on: true }], { oneEntry: true });
+      // Left by a run that was handed them so itself.
+      const run = asItStands(group.child('step', 'a line'));
+      const now = asItStands(run.child('step', 'a line of the run'));
+      const before = saves;
+      await runInScope(now, () => flow('Does', async () => void does(currentScope()))({}, { context: true }));
+      assert.equal(saves - before, what.endsWith('let go') ? 0 : 1, `${what}: told of once`);
+      for (const [ref, want] of Object.entries(has))
+        for (const [where, scope] of Object.entries({ 'the group': group, 'the run': run, 'its own': now }))
+          assert.deepEqual(
+            runInScope(scope, () => resolve(`{{${ref}}}`)),
+            want,
+            `${what}: ${ref} in ${where}`,
+          );
+    });
+});
+
+test('runs that change one value of the group: each adds to what is there by then, and none brings back what the group let go', async () => {
+  await inTest(async () => {
+    const group = currentScope().child('step', 'a group');
+    group.set('order', { items: ['a'] });
+    group.set('gone', 1);
+    savePlain(currentScope(), 'mine', 1);
+    const [one, two] = [1, 2].map(() => asItStands(group.child('step', 'a line')));
+    changeValue(one, 'order.items', 'b', { how: 'insert' });
+    changeValue(two, 'order.items', 'c', { how: 'insert' });
+    assert.deepEqual(group.get('order.items'), ['a', 'b', 'c']);
+    assert.deepEqual(
+      [one.get('order.items'), two.get('order.items')],
+      [
+        ['a', 'b'],
+        ['a', 'c'],
+      ],
+    );
+    // Each has a value of its own: what is changed in one of them later is changed once in the other.
+    changeValue(one, 'order', { items: [] }, { how: 'overwrite' });
+    changeValue(one, 'order.items', 'd', { how: 'insert' });
+    assert.deepEqual([one.get('order.items'), group.get('order.items')], [['d'], ['d']]);
+    group.map.forget('gone');
+    changeValue(one, 'gone', 2);
+    assert.deepEqual([one.get('gone'), group.has('gone')], [2, false]);
+    // What the group said of a name holds in the run: how many it keeps, and that it is a constant.
+    saveValue(group, 'last', 'a', { mark: { keep: 1 } });
+    const keeps = asItStands(group);
+    changeValue(keeps, 'last', 'b');
+    assert.deepEqual([keeps.map.all('last'), group.map.all('last')], [['b'], ['b']]);
+    saveValue(group, 'fixed', { n: 1 }, { mark: { constant: true } });
+    const run = asItStands(group);
+    assert.throws(() => changeValue(run, 'fixed.n', 2), /"fixed\.n" is a constant/);
+    assert.deepEqual([run.get('fixed.n'), group.get('fixed.n')], [1, 1]);
+  });
+});
+
+test('a line of a flow is still one of that flow where it goes on as it stood', async () => {
+  const whose = flow(
+    'Outer',
+    async () => flowAround(asItStands(currentScope().child('step', 'a line')))?.name,
+  );
+  await inTest(async () => {
+    assert.equal(await whose(), 'Outer');
+  });
+});
+
+test('a value kept for a pass of a loop is, in the context a pass hands over, the one of that pass', async () => {
+  let n = 0;
+  const made = cache.oncePerPass(() => ++n);
+  defineValue('ticket', made);
+  const see = flow('See', async () => [data.get('ticket'), data.get('own')]);
+  await inTest(async () => {
+    const loop = currentScope().child('step', 'a loop');
+    const passes: { now: Scope; ticket?: unknown }[] = [];
+    for (const pass of [1, 2, 3]) {
+      setLoopPass(loop, pass);
+      const at = loop.child('step', `pass ${pass}`);
+      defines({ own: made }, at);
+      const now = asItStands(at.child('step', 'a line'));
+      // The line may come before the first use of the value.
+      passes.push({ now, ticket: at.get('ticket') });
+      at.get('own');
+    }
+    const seen = await Promise.all(
+      passes.map(({ now }) => runInScope(now, () => see({}, { context: true }))),
+    );
+    assert.deepEqual(seen, [
+      [1, 2],
+      [3, 4],
+      [5, 6],
+    ]);
+    assert.equal(loop.get('ticket'), 5, 'what a run of an earlier pass reads changes nothing for this one');
+    assert.equal(n, 6);
+  });
+  undefineValue('ticket');
+});
+
+test('one that waits is kept for its pass too, while the next pass makes its own', async () => {
+  let n = 0;
+  const slow = cache.oncePerPass(async () => {
+    const mine = ++n;
+    await new Promise((r) => setTimeout(r, 10));
+    return mine;
+  });
+  const see = flow('See', { inputs: { ticket: { kind: 'number' } } }, async ({ ticket }) => ticket);
+  await inTest(async () => {
+    const loop = currentScope().child('step', 'a loop');
+    defines({ ticket: slow }, loop);
+    const run = (from: Scope) => runInScope(from, () => see({}, { context: true }));
+    setLoopPass(loop, 1);
+    const first = asItStands(loop.child('step', 'pass 1'));
+    assert.deepEqual(await Promise.all([run(first), run(first)]), [1, 1]);
+    setLoopPass(loop, 2);
+    const second = asItStands(loop.child('step', 'pass 2'));
+    assert.deepEqual(await Promise.all([run(second), run(first), run(second)]), [2, 1, 2]);
+    assert.equal(n, 2);
   });
 });
 

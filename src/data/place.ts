@@ -4,7 +4,7 @@
 // in, else the test. Groups, loops and `if` blocks with no name hold nothing back. `set`, `insert` and
 // `forget` work where a read finds the value, whichever map that is; a name that a line gives (`given`) stands
 // over what is saved under it, for them as for a read.
-import { scopeDefinition, undefine } from './definitions.ts';
+import { givenAlike, scopeDefinition, undefine } from './definitions.ts';
 import { rootOf } from './keyed.ts';
 import { ValueMap } from './map.ts';
 import { parsePath } from './path.ts';
@@ -28,11 +28,14 @@ function holding(name: string, from: Scope): Scope | undefined {
 function changing(name: string, from: Scope): Scope | undefined {
   const there = holding(name, from);
   if (!there || there.map.has(name)) return there;
-  const value = copyKept(there.get(name));
-  undefine(name, there);
+  const value = there.get(name);
   // A list it gave is one value: what is inserted under the name goes into it.
   const list = Array.isArray(value) ? { list: true as const } : {};
-  if (value !== undefined) there.map.keep(name, [{ ...entryNow(there.map, name, value), ...list }]);
+  for (const scope of givenAlike(name, there)) {
+    undefine(name, scope);
+    if (value !== undefined)
+      scope.map.keep(name, [{ ...entryNow(scope.map, name, copyKept(value)), ...list }]);
+  }
   return there;
 }
 
@@ -42,8 +45,9 @@ export function changeValue(from: Scope, path: string, value: unknown, opts: Sav
   const whole = !part.length && opts.how === 'overwrite';
   const there = whole ? holding(name, from) : changing(name, from);
   if (there) {
+    const given = givenAlike(name, there);
     const saved = saveValue(there, path, value, opts);
-    undefine(name, there);
+    for (const scope of given) undefine(name, scope);
     return saved;
   }
   if (runMap().has(name)) return saveToRun(path, value, opts);
@@ -128,7 +132,7 @@ export function forgetValue(from: Scope, path: string): boolean {
     return true;
   }
   if (there && !map.has(head)) {
-    if (!rest.length) undefine(head, there);
+    if (!rest.length) for (const scope of givenAlike(head, there)) undefine(head, scope);
     return !rest.length;
   }
   // Under a step's name: what is in its map.

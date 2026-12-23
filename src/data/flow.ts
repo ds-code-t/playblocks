@@ -7,7 +7,7 @@ import {
   flowScopes,
   getTestScope,
   getWorkerScope,
-  parentMap,
+  handedAs,
   type StepOptions,
   step,
 } from './context.ts';
@@ -180,17 +180,19 @@ export function flow<R>(
   checkInputs(`flow "${name}"`, inputs, sets);
   const run = async (passed: FlowInput | PlainStep = {}, call: FlowCall = {}): Promise<R> => {
     const input: FlowInput = isPlainStep(passed) ? {} : passed;
-    const context = call.context ? parentMap() : {};
+    const caller = currentScope();
     /** What it is given: what the call says, over what the context it is passed has, over its set's values. */
-    const given = (): Record<string, unknown> => {
+    const given = async (): Promise<Record<string, unknown>> => {
       if (input === null || typeof input !== 'object' || Array.isArray(input)) throw notAMap(name);
-      const known = Object.fromEntries(Object.keys(inputs).map((k) => [k, context[k]]));
+      const known: Record<string, unknown> = {};
+      for (const k of Object.keys(call.context ? inputs : {}))
+        if (input[k] === undefined) known[k] = await handedAs(k, caller);
       const all = [setOf(name, sets, call.set), known, input].flatMap((from) => Object.entries(from));
       return Object.fromEntries(all.filter(([, v]) => v !== undefined));
     };
     const body = async (): Promise<R> => {
       const scope = currentScope();
-      const values = await filledInputs(`"${name}"`, inputs, given());
+      const values = await filledInputs(`"${name}"`, inputs, await given());
       for (const [k, v] of Object.entries(values)) scope.set(k, v);
       for (const h of flowHooks) await h(scope, opts);
       try {

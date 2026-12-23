@@ -207,6 +207,7 @@ test('a time that is waited is read before the test runs, and what is no time is
     ['wait for "{{n}} seconds"', '"{{n}} seconds" duration'],
     ['wait for "{{n}}" seconds', 'wait for "{{n}} seconds" duration'],
     ['wait for {{n}} seconds', 'wait for "{{n}} seconds" duration'],
+    ["wait for '{{n}}' seconds", 'wait for "{{n}} seconds" duration'],
     ['wait for the "Done" Text or "{{n}} seconds"', '"{{n}} seconds" duration'],
     ['wait for the "Done" Text or {{n}} seconds', 'wait for the "Done" Text or "{{n}} seconds" duration'],
   ] as const) {
@@ -222,8 +223,15 @@ test('a time that is waited is read before the test runs, and what is no time is
     'wait for 5 seconds or the "Done" Text',
     'wait for {{pause}} duration or 2 seconds',
     'wait for the "Done" Text and 5 seconds',
+    // What would be advised is no step either: the reason is told at once.
+    'wait for {{n}} seconds or the "Done" Text',
+    'wait for "{{a}}", "{{b}}" and 2 seconds',
   ])
     assert.throws(() => bindLine(line, e), /is one time, and stands at its end/, line);
+  assert.throws(() => bindLine('wait for -2 seconds', e), {
+    message: /^cannot read "wait for -2 seconds": this is no length of time/,
+    possibleCause: 'this may be because time runs on, never back',
+  });
 });
 
 test('a wait for a value is for one reference, and what is none says what to write instead', () => {

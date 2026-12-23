@@ -106,10 +106,18 @@ function each(v: object, make: (x: unknown) => unknown): unknown {
   return writtenAlike(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, make(x)])), v);
 }
 
-/** A copy of a value, so that changing it never changes the one it was made from. What is kept as more than its text never changes, and stays itself. */
+/**
+ * A copy of a value, so that changing it never changes the one it was made from. What is kept as more than its
+ * text never changes, and stays itself, as a function in it does and a live object.
+ */
 export function copyKept<T>(v: T): T {
   if (v === null || typeof v !== 'object' || v instanceof Kept) return v;
-  return (holds(v, isMore) ? each(v, copyKept) : structuredClone(v)) as T;
+  if (holds(v, isMore)) return each(v, copyKept) as T;
+  try {
+    return structuredClone(v);
+  } catch {
+    return isPlain(v) ? (each(v, copyKept) as T) : v;
+  }
 }
 
 /** Whether a plain form is the same once it has been written as JSON and read. */

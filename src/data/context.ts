@@ -1,5 +1,12 @@
 // Scope chain for the current run, worker, test, and step.
-import { defines, scopeDefinition } from './definitions.ts';
+import {
+  AsyncDefinitionNeeded,
+  defines,
+  definesAlike,
+  type Definition,
+  scopeDefinition,
+  withDefinitionsReady,
+} from './definitions.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { basename, dirname, isAbsolute, sep } from 'node:path';
@@ -23,7 +30,7 @@ import { recordOf, type ValueMap } from './map.ts';
 import { saveToRun } from './runstore.ts';
 import { useWriter } from './save.ts';
 import { maskError, onForget, onSave, type Saved, Scope, type ScopeKind, useSavingFrom } from './scope.ts';
-import { copyKept, fromJson, toJson } from './written.ts';
+import { fromJson, toJson } from './written.ts';
 
 export const RUN_DATA_ENV = 'PLAYBLOCKS_RUN_DATA';
 
@@ -702,35 +709,52 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
   return await runSteps(() => hearSofts(softs, () => reported(title, body, { box: opts.box, begun })));
 }
 
+/** Whether a name of a group is handed over: a loop's own ($current, $loop) and its row itself are not. */
+const isHanded = (name: string): boolean => !name.startsWith('$') && name !== 'row' && name !== 'rows';
+
 /**
  * What a call is nested in, to pass into a flow, a test or a service call: the values of the groups
- * around it, out to the root they are in (inside a repeat for every row, the current row's). Names
- * starting with $ ($current, $loop) and the row itself are left out.
+ * around it, out to the root they are in (inside a repeat for every row, the current row's).
  */
 export function parentMap(scope: Scope = currentScope()): Record<string, unknown> {
   const maps = [scope.map];
   for (let s = scope; !s.root && s.parent; s = s.parent) maps.unshift(s.parent.map);
   const handed = maps.flatMap((m) => Object.entries(m.values()));
-  return Object.fromEntries(handed.filter(([k]) => !k.startsWith('$') && k !== 'row' && k !== 'rows'));
+  return Object.fromEntries(handed.filter(([k]) => isHanded(k)));
+}
+
+/** What a scope hands over under a name (`parentMap`), what a line gives it among it (`given "id" is …`), worked out now. */
+export async function handedAs(name: string, scope: Scope): Promise<unknown> {
+  if (!isHanded(name)) return undefined;
+  for (let s = scope; !s.root && s.parent; s = s.parent) {
+    if (s.map.has(name)) return scope.get(name);
+    if (!scopeDefinition(s, name)) continue;
+    // What it is worked out from may be async in its turn (`{{order.id}}`): each is made ready as it is met.
+    return withDefinitionsReady(async (ready) => {
+      for (const met = new Set<Definition>(); ; )
+        try {
+          return scope.get(name);
+        } catch (e) {
+          if (!(e instanceof AsyncDefinitionNeeded) || met.has(e.definition)) throw e;
+          met.add(e.definition);
+          await ready.settle([e.definition]);
+        }
+    }, scope);
+  }
+  return undefined;
 }
 
 /**
- * A scope inside this one that holds what the lines and groups around it hold now, out to the root they are
- * in: for a run that is passed them and goes on when they hold something else (a loop's next pass).
+ * The line and the groups around it as they stand, out to the root they are in, which is itself: for a run that
+ * is passed them and goes on when they hold something else (a loop's next pass). What is saved in them later is
+ * not there, and what the run changes there is changed in them too. Its settings are those of what it is a copy of.
  */
 export function asItStands(scope: Scope = currentScope()): Scope {
-  const now = scope.child('step', scope.name);
-  /** The scopes gone past: what one of them defines stands in front of a value further out. */
-  const nearer: Scope[] = [];
-  for (let s = scope; !s.root && s.parent; s = s.parent) {
-    for (const name of s.map.names()) {
-      const saved = s.map.entries(name);
-      if (!saved || now.map.has(name) || nearer.some((x) => scopeDefinition(x, name))) continue;
-      const copies = saved.map((e) => ({ ...e, value: copyKept(e.value) }));
-      now.map.keep(name, copies);
-    }
-    nearer.push(s);
-  }
+  if (scope.root || !scope.parent) return scope;
+  const now = new Scope(scope.kind, scope.name, asItStands(scope.parent), scope.map.asItStands());
+  now.settingsParent = scope;
+  if (flowScopes.has(scope)) flowScopes.add(now);
+  definesAlike(now, scope);
   return now;
 }
 

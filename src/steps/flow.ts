@@ -23,7 +23,7 @@ import { standsFor } from '../lexicon/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { later, PbError, withArticle } from '../registry/index.ts';
 import { currentSettings, setSettings } from '../settings/index.ts';
-import { resolve } from '../template/index.ts';
+import { lookFor, onlyReference, resolve } from '../template/index.ts';
 import { inBackground } from './background.ts';
 import { defineDoer, type DoKit, type TestSide, testSide } from './doers.ts';
 import { isPathRef, loadFlows, pathTarget, runTestByPath, testNamed } from './flows.ts';
@@ -114,7 +114,18 @@ async function passedBy(a: StepAction, k: DoKit, key: string): Promise<Passed> {
       possibleCause: `this may be because what follows \`passing\` is not a map of named values: an input is set by its name (${a.word} "${key}" passing "name" set to "Ada"), or a saved map is passed whole (passing "{{buyer}}")`,
     });
   const named: Passed['named'] = {};
-  for (const { name, from } of a.passing ?? []) named[k.text(name)] = await k.handed(from);
+  for (const { name, from } of a.passing ?? []) {
+    const input = k.text(name);
+    named[input] = await k.handed(from);
+    // An input that may be left out is nothing then, and the run goes on: a misspelt name would show nowhere.
+    const ref = named[input] === null ? onlyReference(from.value) : undefined;
+    if (ref !== undefined && (await lookFor(ref, false)).missing)
+      recordEvent({
+        type: 'log',
+        level: 'warn',
+        msg: `the ${input} of "${key}" is nothing: {{${ref.trim()}}} found nothing`,
+      });
+  }
   const around = a.passContext ? testSide(k, a.word, 'passing the current context').parent() : {};
   return { map: map as Record<string, unknown>, named, around };
 }

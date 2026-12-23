@@ -2,11 +2,13 @@
 // runs: an input it does not take, one that is left out, a value that is not of its kind, a set it has not.
 // And what a flow's declaration itself gets wrong, for which its runs are refused.
 import { declarationWrongs, type Inputs, type InputSets, noSet, wrongNames } from '../data/index.ts';
+import { readThrough } from '../lexicon/index.ts';
 import type { PbError } from '../registry/index.ts';
 import { hasReference } from '../template/index.ts';
 import { allActions } from './bind.ts';
 import type { Plan, StepAction } from './grammar.ts';
 import { inputOf, kindsOf } from './ofkind.ts';
+import { valueReadAs } from './readas.ts';
 
 /** A flow as its file declares it. */
 export interface FlowDeclared {
@@ -14,12 +16,18 @@ export interface FlowDeclared {
   sets: InputSets;
 }
 
-/** What an input is set to as it is written; a thing, a reference and a value of a type say more when they are read. */
-function written({ value, readAs }: StepAction): unknown {
+/** What an input is set to as it is written, a value read as the type it says; a thing and a reference say more when they are read. */
+function written(a: StepAction): unknown {
+  const said = a.lex?.query;
+  const typed = said?.kind === 'value' && said.vtype && !said.slot ? said : undefined;
+  const value = a.value ?? typed?.text;
   if (value === undefined || hasReference(value)) return undefined;
-  const number =
-    readAs?.length === 1 && readAs[0].types.join() === 'number' && String(Number(value)) === value;
-  return number ? Number(value) : readAs ? undefined : value;
+  try {
+    return typed ? readThrough(value, [typed.vtype!]) : valueReadAs(a, value, value);
+  } catch {
+    // The line itself is told that it is no such value.
+    return undefined;
+  }
 }
 
 /** A value a flow's file writes out, as far as it says one: what only running the file tells stands as null. */

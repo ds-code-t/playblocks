@@ -659,14 +659,17 @@ function heldIn(t: TemplateDef): Record<string, 'thing' | 'value' | { choice: st
   let out = partsHold.get(t);
   if (out) return out;
   out = {};
+  // What a value type or a member is read off may be a thing, and so may a part another form has a noun for.
+  const either = new Set(['of']);
   for (const form of parsePattern(t.pattern.replaceAll('@', t.shapes?.[0] ?? '')))
-    for (const p of form.parts)
-      if (p.type === 'choice') out[p.label ?? p.name.toLowerCase()] = { choice: p.name };
-      else if (p.type === 'slot') {
-        const alone = holdsAlone(p.name);
-        // What a value type or a member is read off may be a thing.
-        if (alone && p.label !== 'of') out[p.label ?? p.name.toLowerCase()] = alone;
-      }
+    for (const p of form.parts) {
+      if (p.type !== 'choice' && p.type !== 'slot') continue;
+      const label = p.label ?? p.name.toLowerCase();
+      const holds = p.type === 'choice' ? { choice: p.name } : holdsAlone(p.name);
+      if (holds) out[label] = holds;
+      else if (/^Noun/.test(p.name)) either.add(label);
+    }
+  for (const label of either) delete out[label];
   partsHold.set(t, out);
   return out;
 }

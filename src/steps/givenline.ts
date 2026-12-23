@@ -45,8 +45,7 @@ export function givenDefinition(a: StepAction): () => unknown {
   }
   const fn = () => {
     throw new PbError('E_INPUT', `"${d.name}" names a thing, found when a step uses {{${d.name}}}`, {
-      possibleCause:
-        'this may be because the name was read outside a step (a thing is found by the step that uses it)',
+      possibleCause: `this may be because the name was read outside a step: a thing is found by the step that uses it, and a run is handed it by its name (passing "${d.name}" set to {{${d.name}}})`,
     });
   };
   // Found as a place is found: nothing is done to it. What the evaluator reads is not the `it` beside it.

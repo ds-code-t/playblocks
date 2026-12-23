@@ -805,7 +805,7 @@ const ENDERS = new Set(["'.'", "';'", "'->'", "':'", "','"]);
  */
 function amountWhole(text: string, count: Token | undefined, unit: Token): string | undefined {
   const family = /^(?:unit|measure)$/.test(String(unit.info?.kind)) ? unitFamily(unit.text) : undefined;
-  const number = count && (/^"(.*)"$/s.exec(count.text)?.[1] ?? count.text);
+  const number = count && (/^(["'])(.*)\1$/s.exec(count.text)?.[2] ?? count.text);
   if (!family || !number || !(hasReference(number) || isBareNumber(number))) return undefined;
   const rest = text.slice(unit.at + unit.text.length);
   return `${text.slice(0, count.at)}"${number} ${unit.text}" ${family.vtype}${rest}`;
@@ -891,6 +891,13 @@ function repairs(
   };
   const amount = got && amountWhole(text, tokens[idx - 1], got);
   if (amount !== undefined) return keep([amount]);
+  // A comma that another member of a list stands after: its joiner belongs there, and no verb.
+  const comma = got && tokens[idx - 1];
+  if (got && comma?.text === ',') {
+    const joined = defs.joiners.map((j) => `${text.slice(0, comma.at).trimEnd()} ${j} ${text.slice(got.at)}`);
+    const lists = keep(joined);
+    if (lists.length) return lists;
+  }
   const tries: string[] = [];
   if (got) {
     const before = text.slice(0, got.at);

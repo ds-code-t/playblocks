@@ -85,13 +85,32 @@ test('a value written out is of the kind the flow says', () => {
   assert.deepEqual(wrong(`run "Checkout" ${buyer} and "how" set to "quick"`), [
     'the how of "Checkout" is "fast" or "slow", and this is "quick"',
   ]);
+  // One that says its type is that value, as the run has it.
+  assert.deepEqual(wrong('run "Checkout" passing "buyer" set to 2 seconds'), [
+    'the buyer of "Checkout" is a Row, and this is the duration "2 seconds"',
+  ]);
+  assert.deepEqual(wrong(`run "Checkout" ${buyer} and "count" set to "2026-01-02" date`), [
+    'the count of "Checkout" is a number, and this is the date "2026-01-02"',
+  ]);
+  assert.deepEqual(wrong(`run "Checkout" ${buyer} and "size" set to "true" boolean`), [
+    'the size of "Checkout" is a text, and this is the boolean true',
+  ]);
+  right(
+    `run "Checkout" ${buyer} and "count" set to "3" number`,
+    `run "Checkout" ${buyer} and "size" set to 2 seconds`,
+    'run "Worked" passing "day" set to "2026-01-02" date',
+    `run "Checkout" ${buyer} and "count" set to "{{n}}" number`,
+  );
 });
 
 test('a text is no thing, where the flow says a type', () => {
   assert.deepEqual(wrong('run "Checkout" passing "buyer" set to "Ada"'), [
     'the buyer of "Checkout" is a Row, and this is the text "Ada"',
   ]);
-  right('run "Checkout" passing "buyer" set to {{row}}');
+  right(
+    'run "Checkout" passing "buyer" set to {{row}}',
+    `run "Checkout" passing "buyer" set to 'Row: {{row}}'`,
+  );
 });
 
 test('what the flow itself declares is of its kinds, and a set fills what has no default', () => {

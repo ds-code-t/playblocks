@@ -72,6 +72,7 @@ export function onForget(fn: (map: ValueMap, name: string) => void): void {
 
 /** Let a saved value go, with its history, and tell of it; true when it was here. */
 export function letGo(map: ValueMap, name: string): boolean {
+  if (map.of?.has(name)) letGo(map.of, name);
   const was = map.forget(name);
   if (was) for (const fn of forgetListeners) fn(map, name);
   return was;

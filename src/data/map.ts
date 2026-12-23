@@ -55,13 +55,28 @@ export class ValueMap {
   readonly kind: ScopeKind;
   /** The key it has, the map it sits in under it, and the title of the step that gave it. */
   readonly under?: { map: ValueMap; key: string; title: string };
+  /**
+   * The map this one is a copy of, as that one stood (`asItStands`): a name is read here, and changed or let go
+   * in both.
+   */
+  readonly of?: ValueMap;
   /** What names (and paths under them) were marked as when they were saved. */
-  readonly marks = new Map<string, MarkSet>();
+  readonly marks: Map<string, MarkSet>;
   readonly #names = new Map<string, { id: string; entries: Entry[] }>();
 
-  constructor(kind: ScopeKind, under?: ValueMap['under']) {
+  constructor(kind: ScopeKind, under?: ValueMap['under'], of?: ValueMap) {
     this.kind = kind;
     this.under = under;
+    this.of = of;
+    this.marks = of?.marks ?? new Map();
+  }
+
+  /** A copy of what a group or a line holds, for a run that goes on when it holds something else. */
+  asItStands(): ValueMap {
+    const now = new ValueMap(this.kind, this.under, this);
+    for (const [name, { id, entries }] of this.#names)
+      now.#names.set(name, { id, entries: entries.map((e) => ({ ...e, value: copyKept(e.value) })) });
+    return now;
   }
 
   /** Every name in it, what a run's record works out of its times among them. */

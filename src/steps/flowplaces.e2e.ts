@@ -89,7 +89,7 @@ flow('Clean up', { inputs: { id: { kind: 'text', default: 'none' } } }, async ({
 test('left for the end, it reads and saves where its line stood', async () => {
   // Told last, once every one of them has run: the last that is left runs first.
   afterTest('see', () => {
-    expect(told).toEqual(['7 -', 'none -', 'none the group', 'b the test', 'a the test', 'none the test', '5 the test']);
+    expect(told).toEqual(['7 -', 'none the test', 'none -', 'none the group', 'b the test', 'a the test', 'none the test', '5 the test']);
     is('$all(cleaned)', ['gone b', 'gone a', 'gone none', 'gone 5']);
     is('session.cleaned', 'gone none');
     is('session.key.cleaned', null);
@@ -110,6 +110,8 @@ test('left for the end, it reads and saves where its line stood', async () => {
   await step('in isolation', async () => {
     profile({ isolated: true });
     await pb('run "Clean up" when the test ends');
+    // By the settings of its line, so this one leaves nothing in the test either.
+    await pb('run "Clean up" passing the current context when the test ends');
     await pb('run "Clean up" passing "id" set to "7" when the test ends as "kept"');
   });
 });
@@ -128,6 +130,38 @@ test('in the background, a pass of a loop reads what it was started with', async
   await pb('wait for the "a" Step, then wait for the "b" Step');
   expect(seen).toEqual(['a', 'b']);
 });
+
+flow('Change', async () => {
+  await pb('wait for "{{go}}"');
+  const before = [resolve('{{id}}'), resolve('{{late}}')];
+  await pb('set "id" to "changed", then insert "b" into {{order.items}}, then save "paid" as "order.status", then forget "old"');
+  return before;
+});
+for (const how of ['', ' in the background'])
+  test('what a run changes in the context it is passed is changed in the group' + how, async () => {
+    await step('a group', async () => {
+      await pb('save "1" to the parent as "id", then save "o" to the parent as "old"');
+      await pb('save {{({"items": ["a"], "status": "open"})}} to the parent as "order"');
+      if (!how) await pb('save "now" as "go"');
+      await pb('run "Change" passing the current context' + how + ' as "change"');
+      await pb('save "x" to the parent as "late"');
+      if (how) await pb('save "now" as "go"');
+      // It has what the group held as its line ran, and none of what came later.
+      expect(await pb('wait for "{{change.$RETURN}}"')).toEqual(['1', null]);
+      is('id', 'changed');
+      is('order', { items: ['a', 'b'], status: 'paid' });
+      is('old', null);
+    });
+  });
+
+test('a value a line gives by its name fills the input of a run that is passed the context', async () => {
+  await pb('given "what" is "2"');
+  expect(await pb('run "Size" passing the current context')).toBe('2');
+  await pb('given "what" is the 1st Row');
+  await expect(pb('run "Size" passing the current context')).rejects.toThrow(
+    /"what" names a thing.*handed it by its name \\(passing "what" set to \\{\\{what\\}\\}\\)/s,
+  );
+});
 `;
 
 test('what a run is handed from elsewhere, and what goes on past its line', async (t) => {
@@ -142,7 +176,7 @@ test('what a run is handed from elsewhere, and what goes on past its line', asyn
     console.log((e as Error).message);
     throw e;
   });
-  assert.deepEqual([s.passed, s.failed, s.flaky], [11, 0, 0], JSON.stringify(s.failures, null, 1));
+  assert.deepEqual([s.passed, s.failed, s.flaky], [14, 0, 0], JSON.stringify(s.failures, null, 1));
 });
 
 test('a test run by a line, in a new project that keeps no records', (t) => {

@@ -128,9 +128,23 @@ test('a hint puts in grammar words only: never a relation, a name, `not` or `as`
     }
 });
 
+test('a comma another member of a list stands after: its joiner is offered, and no verb of its own', () => {
+  assert.deepEqual(hints('wait for the "A" Text, the "B" Text and the "C" Text'), [
+    'wait for the "A" Text and the "B" Text and the "C" Text',
+  ]);
+  assert.deepEqual(hints('click the "A" Button, the "B" Button'), [
+    'click the "A" Button and the "B" Button',
+    'click the "A" Button or the "B" Button',
+  ]);
+  assert.deepEqual(hints('in the "A" Section, the "B" Button'), [
+    'in the "A" Section, ensure the "B" Button',
+  ]);
+});
+
 test('a unit after the number a reference holds: the two go in quotes, said to be of their kind', () => {
   assert.deepEqual(hints('wait for "{{n}}" seconds'), ['wait for "{{n}} seconds" duration']);
   assert.deepEqual(hints('wait for {{n}} minutes'), ['wait for "{{n}} minutes" duration']);
+  assert.deepEqual(hints("wait for '{{n}}' seconds"), ['wait for "{{n}} seconds" duration']);
   assert.deepEqual(hints('save "2.5" megabytes as "s"'), ['save "2.5 megabytes" size as "s"']);
   // Where that does not read either, no line without the unit is offered for it.
   assert.deepEqual(hints('click "{{n}}" seconds'), []);

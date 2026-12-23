@@ -191,6 +191,7 @@ export {
   cameAs,
   copyKept,
   fromJson,
+  holdsElement,
   isWrittenValue,
   toJson,
   writeKept,

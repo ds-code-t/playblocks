@@ -93,7 +93,8 @@ test('what is passed: by name, a whole map, a value of the page, each as the kin
   expect(await fails('run "Take"')).toMatch(/needs its input "what" \\(data\\)/);
   // What names nothing says so, whatever it is passed.
   expect(await fails('run "Tkae" passing "what" set to 1')).toMatch(/nothing to run called "Tkae"/);
-  // An input that may be left out is nothing then, and a bare number is a value of the kind.
+  // An input that may be left out is nothing then, also by a name that nothing has, and a bare number is a value of the kind.
+  expect(await pb('run "Bill" passing "price" set to "{{ordr.price}}"')).toBe(null);
   expect([await pb('run "Bill"'), await pb('run "Bill" passing "price" set to 5')]).toEqual([null, 5]);
   expect(await fails('run "Take" passing "what" set to "{{nobody}}"')).toMatch(/the what of "Take" is .*this is nothing/);
   expect(await fails('run "Checkout" passing "count" set to "many"')).toMatch(/the count of "Checkout" is a number, and this is "many"/);
@@ -107,6 +108,12 @@ test('a row passed is the row: the flow finds it again, kept before or found by 
   await pb('save the 1st Row as "row"');
   expect(await pb('run "Edit" passing "buyer" set to "{{row}}"')).toBe('Row: Ada Edit');
   await expect(page.locator('button').first()).toHaveText('Edited');
+  // A slot says what it is to be: the row kept, one of that name, and nothing else.
+  await page.setContent(HTML);
+  expect(await pb(\`run "Edit" passing "buyer" set to 'Row: {{row}}'\`)).toBe('Row: Ada Edit');
+  await pb('save "Bo Edit" as "word", then save the Table as "table"');
+  expect(await pb(\`run "Edit" passing "buyer" set to 'Row: {{word}}'\`)).toBe('Row: Bo Edit');
+  expect(await fails(\`run "Edit" passing "buyer" set to 'Row: {{table}}'\`)).toMatch(/takes a Row, and {{table}} holds a Table/);
   await page.setContent(HTML);
   await pb('save the 2nd Row as "buyer"');
   await pb('run "Edit" passing {{({"buyer": buyer})}}');
@@ -212,6 +219,7 @@ test('a flow, run: its inputs, its key, isolation, and what is told of it', asyn
   const said = (text: string) => rows.find((e) => e.k === 'log' && String(e.msg).includes(text))?.lvl;
   assert.equal(said('"Take" takes no input "colour" of the map it is passed'), 'debug');
   assert.equal(said('"Take" takes no input "nite" of the map it is passed (did you mean "note"'), 'warn');
+  assert.equal(said('the price of "Bill" is nothing: {{ordr.price}} found nothing'), 'warn');
   assert.equal(said('"See" runs without isolation: the setting "isolated" is pinned around it'), 'warn');
   // What the line, the input and the field were given is in no file.
   const all = files

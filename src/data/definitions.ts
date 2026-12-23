@@ -39,14 +39,22 @@ export interface DefinitionContext {
   lastAt?: number;
   /** Where the last value was made. */
   lastKeys?: DefinitionKeys;
+  /** The value it made last in this pass of the nearest loop, outside a loop in this test (undefined before the first). */
+  inPass?: Made;
   /** How many values it has made so far. */
   made: number;
   /** Where it is being used now. */
   keys: DefinitionKeys;
   /** Now (ms since the epoch). */
   now: number;
-  /** Hand back the last value (the trace says "cached"). */
-  keep(): unknown;
+  /** Hand back the last value, or the one it made in this pass (`keep(ctx.inPass)`): the trace says "cached". */
+  keep(made?: Made): unknown;
+}
+
+/** A value a definition made, and when (ms since the epoch). */
+interface Made {
+  value: unknown;
+  at: number;
 }
 
 export type DefinitionFn = (ctx: DefinitionContext) => unknown;
@@ -64,6 +72,8 @@ export interface Definition {
   last?: unknown;
   lastAt?: number;
   lastKeys?: DefinitionKeys;
+  /** What it made last in each pass, for as long as something is in that pass. */
+  inPass: WeakMap<object, Made>;
   made: number;
   /** A promise made by a read that could not wait for it (settleDefinition awaits it). */
   pending?: Promise<unknown>;
@@ -77,51 +87,86 @@ const idOf = (s: Scope): number => {
   return n;
 };
 
-/** Loops and their pass numbers (repeat and `for` mark their scope). */
-const loops = new WeakMap<Scope, { pass: number }>();
+/** The pass each loop is on (`repeat` marks its scope): the loop, and the pass number. */
+const loops = new WeakMap<Scope, { readonly loop: Scope; readonly pass: number }>();
 
 /** Mark a scope as a loop (its passes share it). */
 export function markLoop(scope: Scope): void {
-  if (!loops.has(scope)) loops.set(scope, { pass: 0 });
+  if (!loops.has(scope)) setLoopPass(scope, 0);
 }
 /** Set the pass a loop is on (from 1). */
 export function setLoopPass(scope: Scope, pass: number): void {
-  const l = loops.get(scope);
-  if (l) l.pass = pass;
-  else loops.set(scope, { pass });
-}
-/** The nearest loop around a scope, with its pass. */
-function nearestLoop(from: Scope = currentScope()): { scope: Scope; pass: number } | undefined {
-  for (let s: Scope | undefined = from; s; s = s.parent) {
-    const l = loops.get(s);
-    if (l) return { scope: s, pass: l.pass };
-  }
-  return undefined;
+  loops.set(scope, { loop: scope, pass });
 }
 
-/** The keys of where a name is being used now. */
-function definitionKeys(from: Scope = currentScope()): DefinitionKeys {
-  const loop = nearestLoop(from);
+/** The scope each copy was made of. */
+const copyOf = new WeakMap<Scope, Scope>();
+/** Where a name is given as a scope gives it: those it is a copy of that give it still, the first of them first, and itself. */
+export function givenAlike(name: string, scope: Scope): Scope[] {
+  const of = copyOf.get(scope);
+  const def = scopeDefinition(scope, name);
+  return [...(of && def && scopeDefinition(of, name) === def ? givenAlike(name, of) : []), scope];
+}
+
+/** A copy of a scope reads as it stands: by the definitions it holds, and in the pass it is on where it is a loop. */
+export function definesAlike(copy: Scope, of: Scope): void {
+  copyOf.set(copy, of);
+  const pass = loops.get(of);
+  if (pass) loops.set(copy, pass);
+  const defs = scopeDefs.get(of);
+  if (defs) scopeDefs.set(copy, new Map(defs));
+}
+
+/** The pass of what is in no loop and no test. */
+const OUTSIDE = {};
+
+/** What a definition is told as it is used, and the pass it is used in: the nearest loop's, else the test. */
+function usedIn(def: Definition, from: Scope): { ctx: DefinitionContext; pass: object } {
+  let loop: ReturnType<typeof loops.get>;
   let test: Scope | undefined;
-  for (let s: Scope | undefined = from; s; s = s.parent) if (s.kind === 'test') test = s;
+  for (let s: Scope | undefined = from; s; s = s.parent) {
+    loop ??= loops.get(s);
+    if (s.kind === 'test') test = s;
+  }
   test ??= getTestScope();
-  return {
+  const pass = loop ?? test ?? OUTSIDE;
+  const { name, last, lastAt, lastKeys, made } = def;
+  const keys = {
     step: idOf(from),
-    ...(loop ? { loop: idOf(loop.scope), pass: loop.pass } : {}),
+    ...(loop ? { loop: idOf(loop.loop), pass: loop.pass } : {}),
     ...(test ? { test: idOf(test) } : {}),
+  };
+  const keep = (again?: Made): unknown => new Again(again ? again.value : last);
+  return {
+    ctx: { name, last, lastAt, lastKeys, inPass: def.inPass.get(pass), made, keys, now: Date.now(), keep },
+    pass,
   };
 }
 
-const KEEP = Symbol('keep');
+/** What a definition gives where it hands back a value it made before. */
+class Again {
+  readonly value: unknown;
+  constructor(value: unknown) {
+    this.value = value;
+  }
+}
+
+/** Note a value a definition made, as the kind it says. */
+function noteMade(def: Definition, { ctx, pass }: ReturnType<typeof usedIn>, out: unknown): unknown {
+  const value = def.gives === undefined ? out : givenAs(out, def.gives, def.name);
+  def.inPass.set(pass, { value, at: ctx.now });
+  def.last = value;
+  def.lastAt = ctx.now;
+  def.lastKeys = ctx.keys;
+  def.made++;
+  return value;
+}
 
 /** What reads a value as the kind its definition says it gives: the steps module's, which knows the kinds. */
 let givenAs: (v: unknown, gives: string, name: string) => unknown = (v) => v;
 export function onGives(read: typeof givenAs): void {
   givenAs = read;
 }
-/** What a definition made, as the kind it says. */
-const made = (def: Definition, v: unknown): unknown =>
-  def.gives === undefined ? v : givenAs(v, def.gives, def.name);
 
 /** What one use of a definition gave, and whether it was the last value (cached) or a new one. */
 interface DefinitionUse {
@@ -153,34 +198,16 @@ export function useDefinition(def: Definition, from: Scope = currentScope()): De
   } else {
     // A known async definition is never started by a synchronous read.
     if (def.async) throw new AsyncDefinitionNeeded(def);
-    const keys = definitionKeys(from);
-    const ctx: DefinitionContext = {
-      name: def.name,
-      last: def.last,
-      lastAt: def.lastAt,
-      lastKeys: def.lastKeys,
-      made: def.made,
-      keys,
-      now: Date.now(),
-      keep: () => KEEP,
-    };
-    const out = def.fn(ctx);
+    const use = usedIn(def, from);
+    const out = def.fn(use.ctx);
     if (out instanceof Promise) {
       out.catch(() => {});
       def.pending = out;
       def.async = true;
       throw new AsyncDefinitionNeeded(def);
     }
-    if (out === KEEP) {
-      value = def.last;
-      cached = true;
-    } else {
-      value = made(def, out);
-      def.last = value;
-      def.lastAt = ctx.now;
-      def.lastKeys = keys;
-      def.made++;
-    }
+    cached = out instanceof Again;
+    value = out instanceof Again ? out.value : noteMade(def, use, out);
   }
   // Whoever has it handed back later is told of it no more.
   attempt?.uses.push({ def, value, told: true });
@@ -241,27 +268,11 @@ export function attemptRead<T>(
  * who asked: it is nobody else's. The function decides as always.
  */
 export async function settleDefinition(def: Definition, from: Scope = currentScope()): Promise<unknown> {
-  const keys = definitionKeys(from);
-  const ctx: DefinitionContext = {
-    name: def.name,
-    last: def.last,
-    lastAt: def.lastAt,
-    lastKeys: def.lastKeys,
-    made: def.made,
-    keys,
-    now: Date.now(),
-    keep: () => KEEP,
-  };
+  const use = usedIn(def, from);
   const p = def.pending;
   def.pending = undefined;
-  const out = await (p ?? def.fn(ctx));
-  if (out === KEEP) return def.last;
-  const value = made(def, out);
-  def.last = value;
-  def.lastAt = ctx.now;
-  def.lastKeys = keys;
-  def.made++;
-  return value;
+  const out = await (p ?? def.fn(use.ctx));
+  return out instanceof Again ? out.value : noteMade(def, use, out);
 }
 
 const scopeDefs = new WeakMap<Scope, Map<string, Definition>>();
@@ -298,6 +309,7 @@ function makeDef(name: string, v: unknown, async?: boolean): Definition {
   return {
     name: n,
     fn,
+    inPass: new WeakMap(),
     made: 0,
     says: typeof v === 'function' ? (v as { says?: unknown }).says : v,
     ...(async || waits(v) ? { async: true } : {}),
@@ -439,7 +451,12 @@ export async function withDefinitionsReady<T>(
  * A definition under no name of its own: what code works out in a file that defines something else. `name`
  * is how a failure and the trace say it.
  */
-export const workedOut = (name: string, fn: DefinitionFn): Definition => ({ name, fn, made: 0 });
+export const workedOut = (name: string, fn: DefinitionFn): Definition => ({
+  name,
+  fn,
+  inPass: new WeakMap(),
+  made: 0,
+});
 
 // ---------- ready-made caching ----------
 
@@ -450,20 +467,27 @@ interface CacheOptions {
 
 type Make = (ctx: DefinitionContext) => unknown;
 
+/** Whether a value made at a time is too old by now. */
+const tooOld = ({ now }: DefinitionContext, at: number | undefined, { maxAge }: CacheOptions): boolean =>
+  maxAge !== undefined && at !== undefined && now - at > durationMs(maxAge);
 const fresh = (ctx: DefinitionContext, o: CacheOptions): boolean =>
-  ctx.made === 0 ||
-  (o.maxAge !== undefined && ctx.lastAt !== undefined && ctx.now - ctx.lastAt > durationMs(o.maxAge));
+  ctx.made === 0 || tooOld(ctx, ctx.lastAt, o);
 
 /**
- * A maker that is asked for a new value only where `anew` says so. While one that waits is being made, whoever
+ * A maker that is asked for a new value only where `anew` says so, else one it made is handed back `again`. While one that waits is being made, whoever
  * asks where that one would do has it too: two lines at once are given one value, as two in turn are.
  */
-function caching(make: Make, anew: (ctx: DefinitionContext) => boolean): DefinitionFn {
+function caching(
+  make: Make,
+  anew: (ctx: DefinitionContext) => boolean,
+  again: (ctx: DefinitionContext) => unknown = (ctx) => ctx.keep(),
+): DefinitionFn {
   let making: { value: Promise<unknown>; at: number; keys: DefinitionKeys } | undefined;
   const fn: DefinitionFn = (ctx) => {
-    if (making && !anew({ ...ctx, made: ctx.made + 1, lastAt: making.at, lastKeys: making.keys }))
+    const { at: lastAt, keys: lastKeys } = making ?? {};
+    if (making && !anew({ ...ctx, made: ctx.made + 1, lastAt, lastKeys, inPass: undefined }))
       return making.value;
-    if (!anew(ctx)) return ctx.keep();
+    if (!anew(ctx)) return again(ctx);
     const value = make(ctx);
     if (value instanceof Promise) {
       const mine = { value, at: ctx.now, keys: ctx.keys };
@@ -488,10 +512,12 @@ export const cache = {
     caching(
       make,
       (ctx) =>
-        fresh(ctx, o) ||
-        ctx.lastKeys?.loop !== ctx.keys.loop ||
-        ctx.lastKeys?.pass !== ctx.keys.pass ||
-        ctx.lastKeys?.test !== ctx.keys.test,
+        (!ctx.inPass || tooOld(ctx, ctx.inPass.at, o)) &&
+        (fresh(ctx, o) ||
+          ctx.lastKeys?.loop !== ctx.keys.loop ||
+          ctx.lastKeys?.pass !== ctx.keys.pass ||
+          ctx.lastKeys?.test !== ctx.keys.test),
+      (ctx) => ctx.keep(ctx.inPass),
     ),
   /** One value per step using it (the parent step the name is read in). */
   oncePerStep: (make: Make, o: CacheOptions = {}): DefinitionFn =>

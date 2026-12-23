@@ -18,7 +18,7 @@ import { type Entry, type MarkSet, ValueMap } from './map.ts';
 import { parsePath, type PathPart } from './path.ts';
 import { entriesFor, entryNow, notifySave, refuseReadonly, type Scope, sealed } from './scope.ts';
 import { relieveHeap } from './valve.ts';
-import { refuseRing } from './written.ts';
+import { copyKept, refuseRing } from './written.ts';
 
 type SaveHow = 'append' | 'overwrite' | 'insert';
 type Rule = 'non-null' | 'non-blank' | 'numbers' | 'text';
@@ -213,6 +213,33 @@ export function saveValue(
   refuseRing(path, value);
   value = sealed(value, scope);
   const spot = spotOf(scope, path, from);
+  const { map, name } = spot;
+  // What a run holds as it stood is changed where it stands too. There first: a mark that refuses it does so
+  // before anything changed.
+  for (const of of map.has(name) ? originsOf(map, name) : copiedFrom(map))
+    saveAt({ ...spot, map: of, marked: [of, ...spot.marked] }, scope, path, copyKept(value), opts, false);
+  const saved = saveAt(spot, scope, path, value, opts, true);
+  // When memory runs low, the largest saved values move to disk (the heap safety valve).
+  relieveHeap(scope);
+  return saved;
+}
+
+/** The maps a copy was made from, the first of them first. */
+function copiedFrom({ of }: ValueMap): ValueMap[] {
+  return of ? [...copiedFrom(of), of] : [];
+}
+/** Those that have a name still: a group may have let it go since. */
+const originsOf = (map: ValueMap, name: string): ValueMap[] => copiedFrom(map).filter((m) => m.has(name));
+
+/** Save a value in its spot; `tell`: the save is told of, and what a rule skips. */
+function saveAt(
+  spot: Spot,
+  scope: Scope,
+  path: string,
+  value: unknown,
+  opts: SaveOptions,
+  tell: boolean,
+): unknown[] {
   const { map, name, part } = spot;
   refuseReadonly(scope, map);
   const had = entriesFor(map, name);
@@ -239,7 +266,7 @@ export function saveValue(
           possibleCause: `this may be because the value does not fit the rule saved with the name (a rule marked "ignore" skips such values instead, keeping ${broken} only)`,
         },
       );
-    for (const fn of skipListeners) fn({ key: path, value: v, rule: broken, scope: scope.name });
+    if (tell) for (const fn of skipListeners) fn({ key: path, value: v, rule: broken, scope: scope.name });
     return false;
   });
   if (!kept.length) return [];
@@ -253,7 +280,7 @@ export function saveValue(
     const entry = entries.at(-1)!;
     if (secret) entry.attrs = [...new Set([...entry.attrs, ...MASKED])];
     map.keep(name, entries);
-    notifySave({ key, value: told, map, name, entry, ...(opts.read ? { read: opts.read } : {}) });
+    if (tell) notifySave({ key, value: told, map, name, entry, ...(opts.read ? { read: opts.read } : {}) });
   };
   /** What is saved now, as an entry; a list saved as one value says so. */
   const made = (v: unknown, by?: Pick<Entry, 'writer' | 'nth'>): Entry => ({
@@ -303,8 +330,6 @@ export function saveValue(
       return true;
     });
   }
-  // When memory runs low, the largest saved values move to disk (the heap safety valve).
-  relieveHeap(scope);
   return saved;
 }
 
@@ -344,7 +369,7 @@ const asStored = (map: ValueMap): Record<string, unknown> =>
  * Write a value into every match of a query (users[role="admin"].status): the selector finds
  * stored objects and the last name is set on each. Only stored data can be written: if any match
  * is something the query built (a computed value), nothing changes and the error names it. A
- * query that finds nothing writes nothing.
+ * query that finds nothing writes nothing. What a run holds as it stood is written where it stands too.
  */
 export function writeMatches(
   scope: Scope,
@@ -354,6 +379,34 @@ export function writeMatches(
   run: (query: string, input: Record<string, unknown>) => unknown,
   roots: (query: string) => string[],
 ): number {
+  const around = mapsOf(scope);
+  const from = roots(selector).flatMap((name) => {
+    const map = around.find((m) => m.has(name));
+    return map ? [{ name, map }] : [];
+  });
+  const write = (names: typeof from, v: unknown): number | undefined =>
+    writeIn(names, selector, prop, v, (input) => run(selector, input));
+  let wrote: number | undefined;
+  const origins = from.map(({ name, map }) => originsOf(map, name));
+  for (let k = 0; origins.some((maps) => maps[k]); k++)
+    wrote = write(
+      from.map(({ name, map }, i) => ({ name, map: origins[i][k] ?? map })),
+      copyKept(value),
+    );
+  const matches = write(from, value) ?? wrote;
+  if (matches === undefined) return 0;
+  notifySave({ key: `${selector}.${prop}`, value, map: from[0]?.map ?? scope.map, name: prop });
+  return matches;
+}
+
+/** Write a value into every match of a query over these names; gives back how many, undefined where it finds none. */
+function writeIn(
+  names: readonly { name: string; map: ValueMap }[],
+  selector: string,
+  prop: string,
+  value: unknown,
+  run: (input: Record<string, unknown>) => unknown,
+): number | undefined {
   const input: Record<string, unknown> = {};
   const stored = new Set<unknown>();
   const collect = (v: unknown) => {
@@ -361,19 +414,15 @@ export function writeMatches(
     stored.add(v);
     for (const x of Object.values(v)) collect(x);
   };
-  let holds: ValueMap | undefined;
-  const around = mapsOf(scope);
-  for (const name of roots(selector)) {
-    const map = around.find((m) => m.has(name));
-    const v = map?.held(name);
+  for (const { name, map } of names) {
+    const v = map.held(name);
     if (v === undefined) continue;
-    holds ??= map;
     const step = v instanceof ValueMap ? asStored(v) : undefined;
     input[name] = step ?? v;
     for (const x of step ? Object.values(step) : [v]) collect(x);
   }
-  const found = run(selector, input);
-  if (found === undefined) return 0;
+  const found = run(input);
+  if (found === undefined) return undefined;
   const matches = Array.isArray(found) && !stored.has(found) ? found : [found];
   const bad = matches.filter((m) => !stored.has(m));
   if (bad.length)
@@ -391,6 +440,5 @@ export function writeMatches(
       throw new PbError('E_STATE', `a match of "${selector}" is a constant and cannot change`);
   }
   for (const m of matches) (m as Record<string, unknown>)[prop] = value;
-  notifySave({ key: `${selector}.${prop}`, value, map: holds ?? scope.map, name: prop });
   return matches.length;
 }

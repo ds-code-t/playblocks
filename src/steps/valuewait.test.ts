@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import { data, defineValue, saveToRun, withScope } from '../data/index.ts';
+import { data, defineValue, NamedElement, saveToRun, withScope } from '../data/index.ts';
+import { PbError } from '../registry/index.ts';
 import { onResolve } from '../template/index.ts';
 import { bindLine } from './bind.ts';
 import { stepEngine } from './core.ts';
@@ -50,6 +51,19 @@ test('it ends as the value comes, gives it, and tells of the look that found it 
     later(150, () => saveToRun('due', '2026-03-07'));
     const due = (await waits('wait for "{{run: due}}" date', 5000)) as { month: number };
     assert.equal(due.month, 3);
+  });
+});
+
+test('nothing, saved, is a value that came: as a condition it is no', async (t) => {
+  ownRun(t);
+  await withScope('test', 'a test', async () => {
+    data.scope.set('reply', null);
+    assert.equal(await waits('wait for "{{reply}}" or 1 second', 5000), null);
+    // A wait that has nothing to give back says that it ended.
+    assert.equal(
+      await inItsTime(phrase('wait for the "Done" Text or 1 second'), async () => undefined),
+      true,
+    );
   });
 });
 
@@ -106,5 +120,32 @@ test('a length of time a value holds, and a bare name that holds nothing', async
     await assert.rejects(refuseUnsaved(phrase('wait for {{nothing}}')), /names no thing to wait for/);
     await refuseUnsaved(phrase('wait for {{n}}'));
     await refuseUnsaved(phrase('wait for the "{{nothing}}" Text'));
+  });
+});
+
+test('a saved length of time that is not said to be one: among things it is refused, alone the time running out tells', async () => {
+  await withScope('test', 'a test', async () => {
+    data.scope.set('pause', '2 seconds');
+    data.scope.set('word', 'Done');
+    data.scope.set(
+      'row',
+      new NamedElement({ type: 'Row', description: 'the 1st Row', value: 'Ada', parts: {} }),
+    );
+    const beside = (ref: string) => refuseUnsaved(phrase(`wait for the "Done" Text or {{${ref}}}`));
+    await assert.rejects(beside('pause'), {
+      message: '{{pause}} holds "2 seconds", which is no thing to wait for',
+      possibleCause: /said to be one \(\{\{pause\}\} duration\)/,
+    });
+    await assert.rejects(beside('word'), { possibleCause: /the "\{\{word\}\}" Text/ });
+    await assert.rejects(beside('nothing'), /names no thing to wait for/);
+    await beside('row');
+    const late = async () => {
+      throw new PbError('E_TIMEOUT', 'it did not appear');
+    };
+    await assert.rejects(inItsTime(phrase('wait for {{pause}}'), late), {
+      message: 'it did not appear',
+      possibleCause: /said to be one \(\{\{pause\}\} duration\)/,
+    });
+    await assert.rejects(inItsTime(phrase('wait for {{word}}'), late), { possibleCause: undefined });
   });
 });

@@ -81,6 +81,7 @@ import { savedCount, savedEach, storedItems } from './loop.ts';
 import { nameElement, nth } from './naming.ts';
 import { readOn, seenOf } from './seen.ts';
 import { nameAsked, whyNothing } from './slots.ts';
+import { refuseUnsaved } from './valuewait.ts';
 
 /** An element of the page, as the frame it was found in has it. */
 export interface PageNode {
@@ -944,6 +945,7 @@ export async function lexFound(
  * wait that ends as something is gone gives back true.
  */
 async function lexWait(a: StepAction, awaited: Operand, p: LexPlace): Promise<true | undefined> {
+  await refuseUnsaved(a);
   const q = await thingInSlot(awaited, p);
   const timeout = a.timeout ?? p.kit.timeout;
   const end = Date.now() + timeout;

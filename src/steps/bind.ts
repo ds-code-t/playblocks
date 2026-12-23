@@ -3874,9 +3874,30 @@ export function readCheck(text: string, engine: Engine): Check {
   return check;
 }
 
+/** The lines a refusal may advise: those that are steps. Where none is, what a step may not say in one (`cannot`). */
+function advised(tries: readonly string[] | undefined, engine: Engine): { lines: string[]; no?: PbError } {
+  let no: PbError | undefined;
+  const lines = (tries ?? []).filter((line) => {
+    try {
+      bindLine(line, engine);
+      return true;
+    } catch (e) {
+      if (!(e instanceof PbError)) throw e;
+      if (e.code === 'E_UNSUPPORTED') no ??= e;
+      return false;
+    }
+  });
+  return { lines, ...(no && !lines.length ? { no } : {}) };
+}
+
 export function bindLine(line: string, engine: Engine): Plan {
   const r = read(engine, line);
   if (!r.ok) {
+    const { lines, no } = advised(r.tryThis, engine);
+    if (no)
+      throw new PbError('E_INPUT', `cannot read "${line}": ${no.message}`, {
+        ...(no.possibleCause ? { possibleCause: no.possibleCause } : {}),
+      });
     // A word or name the grammar does not know, as the reader states it: the nearest the grammar
     // has, from its own lookup.
     const { unknown } = r;
@@ -3884,8 +3905,8 @@ export function bindLine(line: string, engine: Engine): Plan {
     throw new PbError('E_INPUT', `cannot read "${line}": ${r.message}`, {
       possibleCause: r.unmeant
         ? r.unmeant.cause
-        : r.tryThis?.length
-          ? `this may be because a small change is needed: ${r.tryThis[0]}`
+        : lines.length
+          ? `this may be because a small change is needed: ${lines[0]}`
           : r.expected?.length
             ? `this may be because something else stands there: ${r.expected.slice(0, 8).join(', ')}`
             : near.length
@@ -3893,7 +3914,7 @@ export function bindLine(line: string, engine: Engine): Plan {
               : unknown
                 ? `the grammar has nothing like "${unknown}" (npx playblocks phrases lists the forms)`
                 : undefined,
-      ...(r.tryThis?.length ? { candidates: r.tryThis } : near.length ? { candidates: near } : {}),
+      ...(lines.length ? { candidates: lines } : near.length ? { candidates: near } : {}),
     });
   }
   const c: BindCtx = { line, engine, leads: true };

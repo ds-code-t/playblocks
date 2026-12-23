@@ -75,6 +75,10 @@ test('as a condition: the value that came, and no where the time ran out', async
   // It goes by the value where one came; to be able to wait for it is that it came.
   expect(await takes('wait for "{{flag}}" or 400 milliseconds')).toBe('no');
   expect(await takes('able to wait for "{{flag}}" or 400 milliseconds')).toBe('yes');
+  // Nothing, saved, came too: a part of an answer that holds none.
+  await pb('save {{({"reply": null})}} as "answer"');
+  expect(await takes('wait for "{{answer.reply}}" or 400 milliseconds')).toBe('no');
+  expect(await takes('able to wait for "{{answer.reply}}" or 400 milliseconds')).toBe('yes');
   // With no time beside it, one that does not come fails the test, as any step does.
   await expect(pb('if wait for "{{run: never}}", log "x"', { timeout: 300 })).rejects.toThrow(/has no value yet/);
 });
@@ -95,6 +99,13 @@ test('a bare name that holds nothing names no thing to wait for', async ({ page 
     expect(ms).toBeLessThan(3000);
   }
   await pb('save "Done" as "word", then wait for {{word}}');
+  // Beside a thing it is a thing that was kept: any other is refused before the page is looked at.
+  await pb('save "2 seconds" as "pause", then save the "Done" Text as "done"');
+  await pb('wait for the "Nope" Text or {{done}}');
+  await expect(pb('wait for the "Done" Text or {{pause}}')).rejects.toThrow(
+    /holds "2 seconds", which is no thing to wait for.*said to be one \\(\\{\\{pause\\}\\} duration\\)/s,
+  );
+  await expect(pb('wait for {{pause}}', { timeout: 300 })).rejects.toThrow(/timed out after 300 ms.*said to be one/s);
 });
 
 test('what a run in the background gives', async () => {

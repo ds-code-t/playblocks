@@ -2,8 +2,8 @@
 // step has given it a value, in this test or, for a name of the run, in another test, worker or machine.
 // The same on a page, in an app and on a live session: nothing here asks what the test is looking at.
 // And a saved length of time, `wait for {{pause}} duration`: how long, known when the phrase runs.
-import { currentTestInfo, followRunMap, parsePath, refuseLeftOver } from '../data/index.ts';
-import { cameSaid, isBareNumber, readAsOf, readValue, textOf } from '../lexicon/index.ts';
+import { currentTestInfo, followRunMap, holdsElement, parsePath, refuseLeftOver } from '../data/index.ts';
+import { cameSaid, isBareNumber, type Operand, readAsOf, readValue, textOf } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { lookFor, onlyReference, reference, resolve } from '../template/index.ts';
 import { backgroundEnd } from './background.ts';
@@ -12,36 +12,72 @@ import { until } from './lists.ts';
 import { valueReadAs } from './readas.ts';
 import { whyNothing, text } from './slots.ts';
 
+/** The reference a wait names its thing by, where it stands alone (`wait for {{row}}`). */
+function namedBy({ target: t }: StepAction): string | undefined {
+  return t && !('it' in t) && !t.category && !t.context.length ? onlyReference(t.text) : undefined;
+}
+
+/** The references that stand among several things a wait is for (`the "Done" Text or {{row}}`). */
+function amongThings(o: Operand | undefined): string[] {
+  if (o?.kind === 'list') return o.items.flatMap(amongSeveral);
+  return [];
+}
+const amongSeveral = (o: Operand): string[] =>
+  o.kind === 'value' && o.quote === 'template' && !o.slot && !o.vtype ? [o.text] : amongThings(o);
+
+/** How a saved length of time is said to be one, where that is what a value holds. */
+const saidLength = (said: string, v: unknown): string | undefined =>
+  lengthIn(v) === undefined
+    ? undefined
+    : `this may be because it holds a length of time, which is said to be one (${said} duration)`;
+
 /**
  * A bare reference names a thing by what it holds, so one that holds nothing yet names none, and the page
- * is not looked at for it. Said before the wait begins: no time it is given would bring it.
+ * is not looked at for it; among several things it is a thing that was kept. Said before the wait begins: no
+ * time it is given would bring it.
  */
 export async function refuseUnsaved(a: StepAction): Promise<void> {
-  const t = a.target;
-  const ref = t && !('it' in t) && !t.category && !t.context.length ? onlyReference(t.text) : undefined;
-  if (ref === undefined || !(await lookFor(ref, false)).missing) return;
-  const said = `{{${ref.trim()}}}`;
-  throw new PbError('E_TEMPLATE', `${said} found nothing, so it names no thing to wait for`, {
-    possibleCause:
-      whyNothing(ref) ??
-      `this may be because the wait is for the value itself: in quotes, the step waits until it is there (wait for "${said}")`,
-  });
+  const alone = namedBy(a);
+  for (const ref of alone === undefined ? amongThings(a.lex?.query) : [alone]) {
+    const said = `{{${ref.trim()}}}`;
+    const { value, missing } = await lookFor(ref, false);
+    if (missing)
+      throw new PbError('E_TEMPLATE', `${said} found nothing, so it names no thing to wait for`, {
+        possibleCause:
+          whyNothing(ref) ??
+          `this may be because the wait is for the value itself: in quotes, the step waits until it is there (wait for "${said}")`,
+      });
+    if (alone !== undefined || holdsElement(resolve(said, { whole: true }))) continue;
+    throw new PbError('E_INPUT', `${said} holds ${cameSaid(value)}, which is no thing to wait for`, {
+      possibleCause:
+        saidLength(said, value) ??
+        `this may be because it is a text of the thing: a thing is named with its kind (the "${said}" Text)`,
+    });
+  }
 }
 
 /** How long a phrase says, in milliseconds: written in it, or what a saved value holds; undefined where it says none. */
 export const lengthSaid = (a: StepAction): number | undefined =>
   a.msOf === undefined ? a.ms : savedLength(a.msOf);
 
+/** A number that says no unit. */
+const noUnit = (v: unknown): boolean => !readAsOf(v) && isBareNumber(textOf(v));
+
+/** The length of time a value is, in milliseconds; undefined for any other. */
+function lengthIn(v: unknown): number | undefined {
+  const read = readValue(v, 'duration');
+  return read.ok && !noUnit(v) && Number(read.plain) >= 0 ? Number(read.plain) : undefined;
+}
+
 /** What a saved length of time comes to, in milliseconds. */
 function savedLength(written: string): number {
   const v = resolve(written);
   // One reference that finds nothing stops the step, as wherever a step needs a value.
   if (v === null || v === undefined) text(written);
-  const read = readValue(v, 'duration');
-  const bare = !readAsOf(v) && isBareNumber(textOf(v));
-  if (read.ok && !bare && Number(read.plain) >= 0) return Number(read.plain);
+  const ms = lengthIn(v);
+  if (ms !== undefined) return ms;
   throw new PbError('E_INPUT', `${written} holds ${cameSaid(v)}, which is no length of time`, {
-    possibleCause: bare
+    possibleCause: noUnit(v)
       ? `this may be because its unit is missing (${textOf(v)} seconds)`
       : 'this may be because it holds another value: a length of time is a number and its unit, zero or more (2 minutes)',
   });
@@ -54,12 +90,16 @@ function savedLength(written: string): number {
  */
 export async function inItsTime(a: StepAction, wait: (a: StepAction) => Promise<unknown>): Promise<unknown> {
   const timed = a.timeoutOf === undefined ? a : { ...a, timeout: savedLength(a.timeoutOf) };
-  if (!a.orTime) return wait(timed);
   try {
-    return (await wait(timed)) ?? true;
+    const got = await wait(timed);
+    return got === undefined && a.orTime ? true : got;
   } catch (e) {
-    if ((e as PbError).code === 'E_TIMEOUT') return false;
-    throw e;
+    if (!(e instanceof PbError) || e.code !== 'E_TIMEOUT') throw e;
+    if (a.orTime) return false;
+    // The thing a saved length of time would name is looked for, and may be there: a clock's text.
+    const ref = a.word === 'wait for' && !e.possibleCause ? namedBy(a) : undefined;
+    const why = ref && saidLength(`{{${ref.trim()}}}`, (await lookFor(ref, false)).value);
+    throw why ? new PbError(e.code, e.message, { possibleCause: why, cause: e }) : e;
   }
 }
 

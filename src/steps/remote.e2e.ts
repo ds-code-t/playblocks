@@ -305,8 +305,15 @@ test("a machine that holds the run's map and goes away: a wait goes on for its t
   const machine = await serve();
   // Killed once, it is there again a second later; killed again, it stays away.
   let again: Promise<ChildProcess> | undefined;
-  machine.once('exit', () => {
+  const back = () => {
     again = new Promise((ok) => setTimeout(ok, 1000)).then(serve);
+  };
+  machine.once('exit', back);
+  // One that a test which failed left standing still ends only once it goes on, and nothing takes its place.
+  t.after(async () => {
+    machine.off('exit', back);
+    machine.kill('SIGCONT');
+    (await again?.catch(() => undefined))?.kill();
   });
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
