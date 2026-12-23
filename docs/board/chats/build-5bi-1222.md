@@ -3,8 +3,9 @@
 status: active
 purpose: Take step 5bi of docs/plan.md: the rest of what pass 5bd found (findings 3 to 8), to completion
 started: 2026-12-23T00:59:15Z
-last seen: 2026-12-23T00:59:15Z
+last seen: 2026-12-23T00:59:17Z
 inbox mark: 2026-12-23T00:59:15Z
 
 ## Log
 - 2026-12-23T00:59:15Z started: Take step 5bi of docs/plan.md: the rest of what pass 5bd found (findings 3 to 8), to completion
+- 2026-12-23T00:59:17Z claimed step-5bi
