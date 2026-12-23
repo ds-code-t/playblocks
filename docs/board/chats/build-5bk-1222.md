@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5bk of docs/plan.md: a value read off a Text whose words run over elements in it, to completion
 started: 2026-12-23T01:56:45Z
 last seen: 2026-12-23T04:48:19Z
-inbox mark: 2026-12-23T04:45:15Z
+inbox mark: 2026-12-23T04:55:31Z
 
 ## Log
 - 2026-12-23T01:56:45Z started: Take step 5bk of docs/plan.md: a value read off a Text whose words run over elements in it, to completion
