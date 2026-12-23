@@ -6,6 +6,7 @@ import { basename, dirname, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, type TestInfo } from '@playwright/test';
 import { type LeftOverBecame, leftOverSaid, masked, PbError } from '../registry/index.ts';
+import { placesAsWritten } from './aswritten.ts';
 import {
   beginNoKey,
   beginRun,
@@ -31,6 +32,8 @@ let workerScope: Scope | undefined;
 const testScopes = new WeakMap<TestInfo, Scope>();
 
 const inWorker = () => process.env.TEST_WORKER_INDEX !== undefined;
+// What says where a step stands is a stack.
+if (inWorker()) placesAsWritten();
 
 function readRunEnv(): Record<string, unknown> {
   const raw = process.env[RUN_DATA_ENV];

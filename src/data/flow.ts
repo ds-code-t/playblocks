@@ -90,7 +90,7 @@ const flows = new Map<string, Flow<unknown>>();
 const flowsByFile = new Map<string, Flow<unknown>[]>();
 
 /** One key for one file on this computer, however its path was written. */
-function fileKey(file: string): string {
+export function fileKey(file: string): string {
   let f = resolve(file);
   try {
     f = realpathSync(f);

@@ -2,9 +2,8 @@
 // its slots is read and asked for its kind, and its code runs with them, in the line's own step. It opens no
 // scope: the steps in its code read a slot by its name (`{{row}}`) until it ends, and what they save goes
 // where the line's own would. Running code belongs to a test, so on a live session it is refused.
-import { readFileSync } from 'node:fs';
 import { customKey } from '../backbone/index.ts';
-import { data, NamedElement, stepsFailed } from '../data/index.ts';
+import { data, fileKey, NamedElement, stepsFailed } from '../data/index.ts';
 import { type CustomStepKit, type Level, PbError } from '../registry/index.ts';
 import { isReference } from '../template/index.ts';
 import { addToError } from './adderror.ts';
@@ -61,22 +60,12 @@ async function withNames<T>(names: Record<string, unknown>, fn: () => Promise<T>
   }
 }
 
-/**
- * The line of a custom step's file that a step in its code is written on; the definition's own where the
- * step is put together there, or written twice. (Playwright tells the lines of a file it loads while a test
- * runs as they are after it is compiled.)
- */
-function lineIn({ own }: HeldDefinition, sentence: string | undefined): number | undefined {
-  const parts = sentence ? readFileSync(own.path, 'utf8').split(sentence) : [];
-  return parts.length === 2 ? parts[0].split('\n').length : own.line;
-}
-
 /** Say on an error which custom step it came from, where that is, and the step in its code that failed. */
 function tellWhere(e: unknown, h: HeldDefinition): void {
   if (!(e instanceof Error)) return;
   // The step that failed right under this one is the last the error came through.
   const inner = stepsFailed(e).at(-1);
-  const line = lineIn(h, inner?.title);
+  const line = inner && fileKey(inner.at.file) === fileKey(h.own.path) ? inner.at.line : h.own.line;
   addToError(
     e,
     `In the custom step "${h.key}" (${h.own.file}${line === undefined ? '' : `:${line}`})${inner ? `, at: ${inner.title}` : ''}`,

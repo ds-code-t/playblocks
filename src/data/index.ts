@@ -42,6 +42,7 @@ export {
 } from './context.ts';
 export {
   allFlows,
+  fileKey,
   type Flow,
   type FlowCall,
   type FlowInput,
