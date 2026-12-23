@@ -243,7 +243,7 @@ import {
   storedItems,
   switchedOn,
 } from './loop.ts';
-import { keptWindow, maskCover, mayShowMasked } from './maskshot.ts';
+import { keptWindow, maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { maskLine, maskUnread } from './readas.ts';
 import { wasForSecret } from './secretname.ts';
@@ -1023,6 +1023,8 @@ interface RunCtx {
   ti?: TestInfo;
   /** The pages the phrases of the line were on, in turn: its end looks at each of them. */
   been: Set<Page>;
+  /** While a condition is decided: where it last asked something, wherever a place it names has led that. */
+  decides?: { last?: Where };
   /** A drag's destination found by the lexicon, when both sides are locked-grammar queries. */
   /** "in the \"Calculator\" App," / "in the Root Context,": the app for the rest of this sentence. */
   app?: App;
@@ -1043,7 +1045,7 @@ interface RunCtx {
   /** The note of the page kept before this phrase: it says which element the phrase acted on. */
   kept?: { acted?: string };
   /** Keeps the app's window this phrase is done in, once it has found what it acts on there. */
-  keeps?: (found: PageNode) => void;
+  keeps?: (found: PageNode, app: App) => void;
   /** The app the phrase in progress ends with (`… in the "Orders" App`), found once for it and for its hooks. */
   itsApp?: { ref: AppRef; app: Promise<App> };
   /** The steps nested under the line's colon, given what the phrase before them gave. */
@@ -1988,6 +1990,9 @@ function whereNow(ctx: RunCtx): Where {
   return app ? { app } : { page: ctx.page };
 }
 
+/** For a line of the runner's own beside a line of the test: it runs where that one's steps are. */
+const besideLine = (ctx: RunCtx): PbOptions => (appInFocus(ctx) ? {} : { page: ctx.page });
+
 /** Where a phrase is done; for one that leads to another place, where the steps are now. */
 function whereDone(a: StepAction, ctx: RunCtx): Where {
   if (a.inApp) return { app: knownApp(ctx.ti, a.inApp) };
@@ -2002,11 +2007,9 @@ function whereDone(a: StepAction, ctx: RunCtx): Where {
   }
 }
 
-/** The tab or the app a phrase was done in, as the log names it. */
-function tabOfPhrase(a: StepAction, ctx: RunCtx): string | undefined {
-  const { app, page } = whereDone(a, ctx);
-  return app?.key ?? (page && tabKey(ctx.ti, page));
-}
+/** A tab or an app, as the log names it. */
+const placeKey = ({ app, page }: Where, ti: TestInfo | undefined): string | undefined =>
+  app?.key ?? (page && tabKey(ti, page));
 
 /** Where the phrases of this sentence look in an app: what a context there scoped, what `it` is. */
 function placeIn(app: App, ctx: RunCtx): DriverState {
@@ -2063,14 +2066,11 @@ async function keepFailedApp(app: App, e: unknown, ti: TestInfo | undefined): Pr
     .catch(() => false);
   const what = `${app.name}: the window at the failure`;
   const snap = await app.host.snap().catch(() => undefined);
-  const png = snap && (await app.driver.screenshot().catch(() => undefined));
+  const pic = snap && (await keptWindow(app.host, snap).catch(() => undefined));
   if (!snap) return;
   const tab = app.key;
   keepFrame(ti, readWindow(snap), { name: what, tab });
-  if (png)
-    await attachPicture(`failed: ${what}`, keptWindow(png, snap), ofWindow(snap), { ti, tab }).catch(
-      () => {},
-    );
+  if (pic) await attachPicture(`failed: ${what}`, pic.png, ofWindow(pic), { ti, tab }).catch(() => {});
 }
 
 /** Run one phrase in a desktop app, through its driver (src/steps/ondriver.ts). */
@@ -2079,7 +2079,7 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
   try {
     return await phraseOnDriver(app.host, a, {
       ...inAppOptions(app, ctx, state),
-      acts: (found) => ctx.keeps?.(found),
+      acts: (found) => ctx.keeps?.(found, app),
     });
   } catch (e) {
     if (a.target || a.lex || app.host.last !== before) await keepFailedApp(app, e, ctx.ti);
@@ -2256,7 +2256,9 @@ async function runPhraseCounted(
       : {}),
     ...extra,
   });
-  const kit = phraseKit(a, ctx);
+  /** Where it was done, once it was: a hook's line or a trigger's may take the test elsewhere. */
+  let done: Where | undefined;
+  const kit = phraseKit(a, ctx, () => done ?? whereDone(a, ctx));
   // The level the phrase runs at (the setting in force for steps) and the level it needs.
   const level = phraseLevel(a, ctx);
   let off = signalsOff();
@@ -2303,11 +2305,12 @@ async function runPhraseCounted(
       r = false;
       status = 'soft-failed';
     } else {
+      done = whereDone(a, ctx);
       recordEvent({
         type: 'phrase',
         phrase: phraseText(a),
         nth: numbersOf(a),
-        tab: tabOfPhrase(a, ctx),
+        tab: placeKey(done, ctx.ti),
         status: 'failed',
         // The line goes on: `or`, `try` or an `if able to` answers for it.
         ...(answered() ? { answered: true } : {}),
@@ -2389,6 +2392,7 @@ async function runPhraseCounted(
   }
   if (isCheck(a) && status === 'passed') r = true;
   const counters = countersNow();
+  const itsPlace = (done = whereDone(a, ctx));
   // Hooks after the phrase: by default, a picture of the page or the app's window after each interaction.
   await runHooks(
     'afterPhrase',
@@ -2403,7 +2407,7 @@ async function runPhraseCounted(
     kit,
   );
   // Triggers whose condition holds now fire here, a safe point after the phrase.
-  await fireTriggers('phrase', a, ctx);
+  await fireTriggers('phrase', a, ctx, () => itsPlace);
   await keys;
   // What a gesture gives is what the last of its phrases does.
   const by = gestures.get(a)?.did.at(-1) ?? a;
@@ -2417,7 +2421,7 @@ async function runPhraseCounted(
     type: 'phrase',
     phrase: phraseText(a),
     nth: numbersOf(a),
-    tab: tabOfPhrase(a, ctx),
+    tab: placeKey(itsPlace, ctx.ti),
     status,
     level: level.reach.level,
     needs: level.needs,
@@ -2585,6 +2589,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     // A condition reads like any phrase, at the level in force for steps.
     const level = phraseLevel(a, ctx);
     mayRun(`"${said(a)}"`, level.needs, level.reach);
+    ctx.decides = {};
   },
   async check(cond, ctx) {
     // A quick look, not a wait: the "condition look" setting (250 ms by default). `it` and `them`
@@ -2620,6 +2625,9 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   throwing,
   soft: (err) => softFail(err),
   decided(a, holds, ms, ctx) {
+    // Where the last thing it asked was looked at; one that asks nothing of a page is where the steps are.
+    const at = ctx.decides?.last ?? whereNow(ctx);
+    ctx.decides = undefined;
     recordEvent({ type: 'condition', text: said(a), holds });
     // The condition is a phrase of its own: the live sweep and the log view light it like any.
     const level = phraseLevel(a, ctx);
@@ -2627,7 +2635,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       type: 'phrase',
       phrase: said(a),
       nth: nthOf(a),
-      tab: tabOfPhrase(a, ctx),
+      tab: placeKey(at, ctx.ti),
       status: 'passed',
       level: level.reach.level,
       needs: level.needs,
@@ -2938,6 +2946,8 @@ async function addWhenever(
       // A test-time watchdog of this block stopped it: its step runs as the cleanup, and the test goes on.
       if (e instanceof TriggerStop && e.scope === block && e.item.cleanup) {
         recordEvent({ type: 'trigger', name: e.trigger, on: e.item.on, stopped: true });
+        // The block's own watch would stop that step too.
+        unwatchStep(block);
         await pb(e.item.cleanup);
         return undefined;
       }
@@ -3297,14 +3307,18 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
 
 const inTrigger = new AsyncLocalStorage<true>();
 
-/** Fire the triggers in force here whose condition holds (not from inside a trigger's own action). */
-async function fireTriggers(point: 'phrase' | 'step', a: StepAction, ctx: RunCtx): Promise<void> {
+/** Fire the triggers in force `here` whose condition holds (not from inside a trigger's own action). */
+async function fireTriggers(
+  point: 'phrase' | 'step',
+  a: StepAction,
+  ctx: RunCtx,
+  here = () => whereNow(ctx),
+): Promise<void> {
   if (inTrigger.getStore()) return;
   const { triggers, definedAt } = triggersInForce();
   const list = triggersHere(triggers, definedAt);
   if (!list.length) return;
   watchLoads(ctx.page);
-  const here = () => (point === 'step' ? whereNow(ctx) : whereDone(a, ctx));
   await fireTriggersAt(point, list, {
     ti: ctx.ti,
     page: ctx.page,
@@ -3321,7 +3335,7 @@ async function fireTriggers(point: 'phrase' | 'step', a: StepAction, ctx: RunCtx
  * What hooks around one phrase work with, where it is done: on its page, or in its app. That is asked for as
  * each is used, since the phrase may lead there (navigate, log in, open an app).
  */
-function phraseKit(a: StepAction, ctx: RunCtx, where = () => whereDone(a, ctx)): HookKit {
+function phraseKit(a: StepAction, ctx: RunCtx, where: () => Where): HookKit {
   const kinds = new Set<'page' | 'element' | 'check' | 'wait'>();
   if (movesOnPage(a)) kinds.add('page');
   if (actsOnElement(a)) kinds.add('element');
@@ -3345,22 +3359,23 @@ function phraseKit(a: StepAction, ctx: RunCtx, where = () => whereDone(a, ctx)):
       const target = a.target && !('it' in a.target) ? targetLabel(a.target) : undefined;
       if (!ti) return;
       if (app) {
-        const keep = (snap: Snapshot, acted?: string): void =>
+        const keep = (snap: Snapshot, { key: tab }: App, acted?: string): void =>
           keepFrame(ti, readWindow(snap), {
             name,
             sentence,
-            tab: app.key,
+            tab,
             ...(target ? { target } : {}),
             ...(acted ? { acted } : {}),
           });
         // The look a phrase finds its thing by is the window before it, so nothing is read for that.
         let kept = false;
         if (a.target || a.lex)
-          ctx.keeps = ({ snap, node }) => {
-            if (!kept) keep(snap, node.ref);
+          // Of the app it is done in then: a line at a phrase's start may have led the test to another.
+          ctx.keeps = ({ snap, node }, its) => {
+            if (!kept) keep(snap, its, node.ref);
             kept = true;
           };
-        else keep(await app.host.snap());
+        else keep(await app.host.snap(), app);
       } else if (page && typeof page.evaluate === 'function' && !page.isClosed?.())
         ctx.kept = await keepStepFrame(page, ti, sentence, name, target);
     },
@@ -3533,13 +3548,9 @@ export function attachScreenshot(page: Page | undefined, name: string | (() => s
 const attachWindow = (app: App, name: string): Promise<boolean> =>
   own('picture', () =>
     storePicture(name, async (file) => {
-      // A masked value may move or go while the picture is taken: it is covered where it stood on either side.
-      const before = mayShowMasked() ? [await app.host.snap()] : [];
-      const png = await app.driver.screenshot();
-      const snap = await app.host.snap();
-      const kept = [...before, snap].reduce(keptWindow, png);
-      writeFileSync(file, kept);
-      return { tab: app.key, was: ofWindow(snap), masked: kept !== png };
+      const pic = await keptWindow(app.host);
+      writeFileSync(file, pic.png);
+      return { tab: app.key, was: ofWindow(pic), masked: pic.covered };
     }),
   );
 
@@ -4153,6 +4164,7 @@ async function runWhereItIs(a: StepAction, ctx: RunCtx): Promise<unknown> {
     const { itsApp } = ctx;
     const app = await (itsApp?.ref === a.inApp ? itsApp.app : findApp(ctx.ti, a.inApp, appOpts()));
     const rest = await preResolve({ ...a, inApp: undefined }, ctx);
+    if (ctx.decides) ctx.decides.last = { app };
     // One that names what it found is asked for it where it looked.
     return runInApp(rest, app, ctx, a.nameAs ? placeIn(app, ctx) : {});
   }
@@ -4185,6 +4197,7 @@ async function runWhereItIs(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const app = appFor(a, ctx);
   const here = async () => {
     const at = homeOf(a, ctx) ?? (app ? { app } : { page: ctx.page });
+    if (ctx.decides) ctx.decides.last = at;
     const r = await (app
       ? runInApp(await preResolve(a, ctx), app, ctx, placeIn(app, ctx))
       : onItsPage(a, ctx));
@@ -4529,7 +4542,7 @@ function testKit(ctx: RunCtx, tab?: string): TestKit {
       named(name) {
         const sentence = namedSentences.get(name);
         if (sentence === undefined) return undefined;
-        return () => pb(sentence, appInFocus(ctx) ? {} : { page: ctx.page });
+        return () => pb(sentence, besideLine(ctx));
       },
       namedKeys: () => [...namedSentences.keys()],
       title: () => info()?.title,
@@ -5233,7 +5246,7 @@ async function lineStep(
     if (e instanceof TriggerStop && e.scope === myScope && e.item.onLimit === 'end step') {
       recordEvent({ type: 'trigger', name: e.trigger, ended: sentence });
       const { cleanup, names } = e.item;
-      if (cleanup) await pb(cleanup, { page: ctx.page, ...(names ? { defines: names } : {}) });
+      if (cleanup) await pb(cleanup, { ...besideLine(ctx), ...(names ? { defines: names } : {}) });
       return undefined;
     }
     // An end step aimed at a block around this one: this step did its job; the block handles it.

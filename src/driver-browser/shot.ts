@@ -194,7 +194,10 @@ export function coverOver(asked: Unshown[]): PictureBox[] {
  * where the two differ, or it came and went between them, the picture is taken again, and where it
  * never stands still, its whole way is covered.
  */
-async function covering(o: ShotOptions, take: () => Promise<Buffer>): Promise<[Buffer, PictureBox[]]> {
+export async function covering(
+  o: Pick<ShotOptions, 'cover'>,
+  take: () => Promise<Buffer>,
+): Promise<[Buffer, PictureBox[]]> {
   if (!o.cover) return [await take(), []];
   const asked = [await o.cover()];
   for (let tries = 1; ; tries++) {

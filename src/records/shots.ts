@@ -1,6 +1,6 @@
 // Screenshots kept light. Pictures identical as a person sees them are stored and sent once; every
-// step has a visual-change score against the step before (the share of the screen that changed,
-// shown as it is: no "big" cut-off and no noise drop by default, since both hide changes a person
+// step has a visual-change score against the picture before it in its tab or app (the share of the screen
+// that changed, shown as it is: no "big" cut-off and no noise drop by default, since both hide changes a person
 // sees); the changed areas are kept as boxes (JSON), never baked into pictures. A region that keeps
 // changing by itself (a clock, a caret) is learned and ignored, and the log says so. Pictures are
 // PNG (a reshoot is byte-identical). Nothing here touches the page: it runs after the test.
@@ -332,15 +332,17 @@ export interface ShotRow {
   /** The step's index, and when (ms from the attempt's start). */
   st?: number;
   at?: number;
+  /** The tab or the app it is of. */
+  tab?: string;
   /** The picture shown at this step (the earlier one's id when it looks the same). */
   img: string;
   /** This step's own file, when it was byte-different but looked the same. */
   own?: string;
-  /** Share of the screen changed since the step before, 0 to 1. */
+  /** Share of the screen changed since the picture before it in its tab or app, 0 to 1; all of it for the first. */
   chg: number;
   /** Only when visual.bigChange is set and reached. */
   big?: boolean;
-  /** The same bytes as the step before (the only "no change"). */
+  /** The same bytes as that one (the only "no change"). */
   same?: boolean;
   /** Part of chg that came from areas changing by themselves (learned). */
   self?: number;
@@ -357,6 +359,16 @@ export interface ShotRow {
   density?: number;
   ext?: string;
 }
+
+type InTab = { tab?: string; same?: boolean };
+
+/** Whether a picture is the very one just before it: the same bytes, of the same tab or app. */
+export const repeats = (all: readonly InTab[], i: number): boolean =>
+  !!all[i]?.same && all[i].tab === all[i - 1]?.tab;
+
+/** Whether a picture is the first of its tab or app: nothing says what changed since. */
+export const firstOfTab = (all: readonly InTab[], i: number): boolean =>
+  all.findIndex((x) => x.tab === all[i].tab) === i;
 
 /** A change share as people read it: never "0%" for a picture whose bytes changed. */
 export const pct = (x: number | undefined): string =>
@@ -391,17 +403,53 @@ function pixelChange(a: Pic, b: Pic): { share: number; box?: [number, number, nu
   return n ? { share, box: [x0, y0, x1 - x0 + 1, y1 - y0 + 1] } : { share };
 }
 
+/** A step's picture as a test took it. */
+interface StepPicture {
+  file: string;
+  st?: number;
+  at?: number;
+  tab?: string;
+  keep?: boolean;
+}
+
 /**
- * Score and store a test's step pictures, in order: exact repeats point at the first; a picture
+ * Score and store a test's step pictures, in order, those of each tab and app among themselves: a test that
+ * goes from a page to an app and back changed neither by it.
+ */
+export function processShots(
+  launchDir: string,
+  pics: StepPicture[],
+  v: VisualSettings = VISUAL_DEFAULTS,
+): { rows: ShotRow[]; notes: string[] } {
+  const rows: ShotRow[] = [];
+  const notes: string[] = [];
+  const tabs = [...new Set(pics.map((p) => p.tab))];
+  for (const tab of tabs) {
+    const own = pics.flatMap((p, i) => (p.tab === tab ? [i] : []));
+    const scored = scoreShots(
+      launchDir,
+      own.map((i) => pics[i]),
+      v,
+    );
+    own.forEach((i, k) => {
+      rows[i] = { ...scored.rows[k], ...(tab ? { tab } : {}) };
+    });
+    notes.push(...scored.notes.map((n) => (tab && tabs.length > 1 ? `${tab}: ${n}` : n)));
+  }
+  return { rows, notes };
+}
+
+/**
+ * The pictures of one tab or app: exact repeats point at the first; a picture
  * that only looks the same (the grid says so: a caret, a clock tick) points at the earlier one; a
  * changed one is stored once, with its change share and changed boxes. Each says itself whether it is
  * kept (timeline.keepPictures as its step had it); one that is not is scored alone.
  */
-export function processShots(
+function scoreShots(
   launchDir: string,
-  pics: { file: string; st?: number; at?: number; keep?: boolean }[],
-  v: VisualSettings = VISUAL_DEFAULTS,
-): { rows: ShotRow[]; volatile: Set<number>; notes: string[] } {
+  pics: StepPicture[],
+  v: VisualSettings,
+): { rows: ShotRow[]; notes: string[] } {
   const rows: ShotRow[] = [];
   const notes: string[] = [];
   const decoded: { id: string; pic?: Pic; grid?: Float32Array }[] = [];
@@ -495,7 +543,7 @@ export function processShots(
       ...(v.bigChange !== undefined && chg - self >= v.bigChange ? { big: true } : {}),
     });
   }
-  return { rows, volatile, notes };
+  return { rows, notes };
 }
 
 /** A visual line for the summary: big changes, and runs of steps that look the same. */
@@ -504,14 +552,14 @@ export function visualLine(rows: ShotRow[]): string {
   // The share is shown as it is: the largest changes first (no cut-off decides what matters).
   const top = rows
     .map((r, i) => ({ r, i }))
-    .filter(({ r, i }) => i > 0 && !r.same && r.chg > 0)
+    .filter(({ r, i }) => !firstOfTab(rows, i) && !r.same && r.chg > 0)
     .sort((a, b) => b.r.chg - a.r.chg)
     .slice(0, 3);
   if (top.length) parts.push(top.map(({ r }) => `step ${r.st ?? '?'} changed ${pct(r.chg)}`).join(', '));
   let i = 0;
   while (i < rows.length) {
     let j = i;
-    while (j + 1 < rows.length && rows[j + 1].same) j++;
+    while (repeats(rows, j + 1)) j++;
     if (j > i && j - i >= 2)
       parts.push(`steps ${rows[i + 1].st} to ${rows[j].st} look the same as step ${rows[i].st}`);
     i = j + 1;

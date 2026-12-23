@@ -1025,7 +1025,7 @@ const screenshotDiff = defineOp({
     }
     const s = live(i.a) || live(i.b) ? m.get(i.session) : undefined;
     const load = async (v?: string) => {
-      if (live(v)) return decodePng(await s!.driver.screenshot());
+      if (live(v)) return decodePng(await m.picture(s!));
       const file = resolve(ctx.cwd, v!);
       if (!existsSync(file))
         throw new PbError('E_NOT_FOUND', `no picture ${v}`, {

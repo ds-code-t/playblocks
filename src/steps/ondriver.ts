@@ -1094,15 +1094,14 @@ function onDriver(
           await surface.each(a, a.target, async (hit) => {
             box = hit.box;
           });
-        const snap = h.last && a.target ? h.last : await h.snap();
-        const was = ofWindow(snap);
-        const png = keptWindow(await h.driver.screenshot(), snap);
+        const pic = await keptWindow(h, a.target && h.last);
+        const was = ofWindow(pic);
         if (box)
-          await picture(`screenshot: ${caption}`, await partOf(png, box, a.around ?? 0), {
+          await picture(`screenshot: ${caption}`, await partOf(pic.png, box, a.around ?? 0), {
             ...was,
             shown: somewhereIn(was.shown),
           });
-        else await picture(`screenshot: ${caption}`, png, was);
+        else await picture(`screenshot: ${caption}`, pic.png, was);
         return caption;
       }
       default:

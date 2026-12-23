@@ -54,7 +54,7 @@ import { changedFile, changedText } from './textfile.ts';
 import { hashSecret, RUN_KEY, ToldSecrets, type ToldValues } from './told.ts';
 import { maskTrace } from './tracemask.ts';
 import { encodePng } from '../select/index.ts';
-import { RUNNERS_PICTURE, TIMELINE_PICTURE } from './moments.ts';
+import { LOGGED_PICTURE, RUNNERS_PICTURE } from './moments.ts';
 import { storePicture } from './shots.ts';
 import { keepFramesAgain, storeAsset, storeFrame } from '../snapshot/index.ts';
 import { RESULTS_DIR } from './model.ts';
@@ -1042,11 +1042,11 @@ export default class PlayBlocksReporter implements Reporter {
         storeAsset(this.#dir, a.name.slice(7), a.body);
         continue;
       }
-      // Step pictures are stored once per launch, by the hash of their bytes (shots/<id>.jpg).
+      // The pictures the log names are stored once per launch, by the hash of their bytes (shots/<id>.png).
       if (
         a.path &&
         existsSync(a.path) &&
-        TIMELINE_PICTURE.test(a.name) &&
+        LOGGED_PICTURE.test(a.name) &&
         /^image\/(png|jpeg)$/.test(a.contentType)
       ) {
         const ext = a.contentType === 'image/png' ? 'png' : 'jpg';

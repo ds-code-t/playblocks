@@ -108,6 +108,13 @@ test('soft in an app over a page', async ({ page }) => {
   await pb('open the "Orders" App');
   await pb('in the "Orders" App, verify the "Nope" Button is visible', { timeout: 300 });
 });
+test('soft in an app, then on a page', async ({ page }) => {
+  await page.goto(at('One'));
+  await pb('open the "Orders" App');
+  await pb('verify the "Nope" Button is visible', { timeout: 300 });
+  await pb('switch to the 1st Browser');
+  await pb('ensure the "Gone" Heading is visible', { timeout: 300 });
+});
 test('caught, then failed', async ({ page }) => {
   await page.goto(at('One'));
   const nope = () => pb('ensure the "Nope" Heading is visible', { timeout: 300 });
@@ -187,6 +194,11 @@ test('a failure of a step that was on no page is told as one, by every tool', as
     (await glanced('soft on none, then on a page', 5))[0]!,
     /^page: Two, step 5 ensure the "Gone" Heading is visible$/,
   );
+  assert.match(
+    (await glanced('soft in an app, then on a page', 4))[0]!,
+    /^page: One, step 4 ensure the "Gone" Heading is visible$/,
+  );
+  assert.match((await glanced('soft in an app, then on a page', 2))[0]!, /^page: .*Orders.*, step 2 verify /);
   assert.match(
     (await glanced('soft on a page, then on none', 1))[0]!,
     /^page: One, step 1 verify the "Nope" Heading is visible$/,

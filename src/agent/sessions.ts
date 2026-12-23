@@ -443,8 +443,8 @@ export class SessionManager {
    * covered as it is taken; an app's window by what its tree says stands there.
    */
   async picture(s: Session, o: { fullPage?: boolean } = {}): Promise<Buffer> {
-    const png = await s.driver.screenshot(o);
-    return s.kind === 'desktop' ? keptWindow(png, await this.snap(s)) : png;
+    if (s.kind !== 'desktop') return s.driver.screenshot(o);
+    return (await keptWindow({ snap: () => this.snap(s), driver: s.driver })).png;
   }
 
   /** The page now, as it may be told: every line and every file said of it is made from this one. */

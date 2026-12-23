@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import type { SnapshotFile } from '../snapshot/index.ts';
 import { seen } from './index.ts';
 // @ts-expect-error a page's own script, which has no types
-import { pageMarks, pictureMarks } from './site/marks.js';
+import { pageMarks, pictureMarks, stepsOnPage } from './site/marks.js';
 
 const page = (body: string, more: Partial<SnapshotFile> = {}): SnapshotFile => ({
   v: 1,
@@ -56,6 +56,20 @@ test("an app's window has no copy, and its elements stand where its picture show
   assert.equal(p.html, undefined);
   assert.deepEqual(p.elements[0]!.box, [110, 60, 80, 30]);
   assert.deepEqual([p.elements[0]!.shut, p.elements[1]!.shut], [undefined, true]);
+});
+
+test('the steps on a page are those of its own tab, whatever was done in another between them', () => {
+  const kept = (st: number, tab: string, url: string) => ({ st, tab, url, sentence: `click ${st}` });
+  const pages = [
+    kept(1, 't1', '/a'),
+    kept(2, 'a1', '/a'),
+    kept(3, 't1', '/a'),
+    kept(4, 't2', '/b'),
+    kept(5, 't1', '/a'),
+    kept(6, 't1', '/c'),
+  ];
+  const on = (i: number) => stepsOnPage({ pages }, pages[i]).map((p: { st: number }) => p.st);
+  assert.deepEqual([on(2), on(1), on(3), on(5)], [[1, 3, 5], [2], [4], [6]]);
 });
 
 test('the marks: a press the picture shows, and every element, those in the window first when they are too many', () => {

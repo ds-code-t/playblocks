@@ -49,6 +49,11 @@ test('no browser', async () => {
   await pb('click the "Save" Button');
   await pb('take a screenshot of the "Lines" Group');
 });
+test('two apps', async () => {
+  await pb('open the "Orders" App');
+  await pb('open the "Stock" App');
+  for (const app of ['Orders', 'Stock', 'Stock', 'Orders']) await pb('click the "Save" Button in the "' + app + '" App');
+});
 const seen = async (line, is) => {
   await pb(line);
   profile({ whenever: { [SEES]: 'off', [BEFORE]: 'off' } });
@@ -124,7 +129,7 @@ export default profile({ signals: { told: { about: 'x', on: { log: { kind: 'log'
     'hooks.spec.ts': SPEC,
   });
   // The soft failure is one, and nothing else fails.
-  await assert.rejects(runTests(dir, {}, env), /^\w*:? ?1 failed, 6 passed/);
+  await assert.rejects(runTests(dir, {}, env), /^\w*:? ?1 failed, 7 passed/);
   const cli = async (...argv: string[]): Promise<string[]> => {
     const e: Envelope = await main(argv, { out: () => {}, cwd: dir, env: {} });
     assert.ok(e.ok, `${argv.join(' ')}: ${JSON.stringify(e.err)}`);
@@ -181,6 +186,20 @@ export default profile({ signals: { told: { about: 'x', on: { log: { kind: 'log'
     ...new Set(momentAt(m, p.t).marks.flatMap((x) => (x.sub === 'press' ? ['app'] : []))),
   ]);
   assert.deepEqual(presses, [['t1'], ['a1', 'app'], ['t1'], ['a1', 'app'], ['t1']]);
+
+  // Every picture of the recorded window has the same bytes: one of another app is no repeat for that.
+  assert.deepEqual(
+    run('two apps').entries.flatMap((e) => {
+      const { chg, same } = (e.d ?? {}) as { chg?: number; same?: true };
+      return e.k === 'shot' ? [[tabOf(e), chg, !!same]] : [];
+    }),
+    [
+      ['a1', 1, false],
+      ['a2', 1, false],
+      ['a2', 0, true],
+      ['a1', 0, true],
+    ],
+  );
 
   // A secret the window shows is in nothing that is kept of it, from before it was one too.
   const secret = run('a secret in the window');

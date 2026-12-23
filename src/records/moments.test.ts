@@ -154,11 +154,6 @@ test("a tab's or an app's own picture, page and presses, where the steps go from
     ...[kept(5, 50, 'a1'), press(6, 60, 22), shot(7, 70, 'a1'), phrase(8, 80, 'a1')],
     ...[kept(9, 90, 't1'), press(10, 100, 33), shot(11, 110, 't1'), phrase(12, 120, 't1')],
   ]);
-  assert.deepEqual(m.tabs, [
-    [40, 't1'],
-    [80, 'a1'],
-    [120, 't1'],
-  ]);
   const at = (t: number) => {
     const { picture, page, before, marks, pointer } = momentAt(m, t);
     return [picture?.name, page?.frame, before?.frame, marks.map((x) => x.msg), pointer?.[1]];
@@ -168,6 +163,64 @@ test("a tab's or an app's own picture, page and presses, where the steps go from
   assert.deepEqual(at(75), ['after: 7', '5', undefined, [], 22]);
   // What changed on a page is told against the page kept before it in its own tab.
   assert.deepEqual(at(115), ['after: 11', '9', '1', [], 33]);
+});
+
+test('a press stands in the tab of its own step, whichever phrase ends next', () => {
+  const phrase = (t: number, st: number, tab: string) =>
+    entry({ id: t, t, k: 'phrase', st, msg: `click ${st}`, d: { tab } });
+  const input = (t: number, sub: string, st?: number, more = {}) =>
+    entry({ id: t, t, k: 'input', st, msg: `${sub} ${t}`, d: { sub, x: t, y: 1, ...more } });
+  const tabs = (entries: Entry[]) => {
+    const m = momentsOf(entries);
+    return { marks: m.marks.map((x) => x.tab), pointer: m.pointer.map((p) => p[3]) };
+  };
+  // Two lines at once, in two browsers: the second one's phrase ends while the first one's goes on.
+  const atOnce = tabs([
+    input(10, 'press', 1),
+    input(20, 'press', 2),
+    phrase(30, 2, 't2'),
+    phrase(40, 1, 't1'),
+  ]);
+  assert.deepEqual(atOnce, { marks: ['t1', 't2'], pointer: ['t1', 't2'] });
+  // A whenever line at a phrase's end, done in an app: it is logged before the phrase it follows.
+  const follows = tabs([
+    input(10, 'press', 1),
+    input(12, 'path', 1, { x: undefined, pts: [[11, 1, 2]] }),
+    phrase(20, 2, 'a1'),
+    phrase(30, 1, 't1'),
+  ]);
+  assert.deepEqual(follows, { marks: ['t1'], pointer: ['t1', 't1'] });
+  // One whose step says nothing more goes by the phrase that ran then.
+  assert.deepEqual(tabs([input(10, 'press'), input(15, 'press', 7), phrase(20, 2, 'a1')]).marks, [
+    'a1',
+    'a1',
+  ]);
+});
+
+test('a picture that looks as the last one of its tab stands on the timeline once another tab was pictured', () => {
+  const shot = (t: number, tab: string, img: string, same?: true) =>
+    entry({
+      id: t,
+      t,
+      k: 'shot',
+      msg: `after: ${t}`,
+      ref: [`img:${img}`],
+      d: { tab, chg: same ? 0 : 1, ...(same ? { same } : {}) },
+    });
+  const { pictures } = momentsOf([
+    shot(10, 't1', 'page'),
+    shot(20, 't1', 'page', true),
+    shot(30, 'a1', 'app'),
+    shot(40, 't1', 'page', true),
+  ]);
+  assert.deepEqual(
+    pictures.map((p) => [p.t, p.tab, p.img, p.chg]),
+    [
+      [10, 't1', 'page', 1],
+      [30, 'a1', 'app', 1],
+      [40, 't1', 'page', 0],
+    ],
+  );
 });
 
 test('a window keeps the span, in time order, and only the kinds asked for', () => {

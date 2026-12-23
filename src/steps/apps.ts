@@ -227,15 +227,20 @@ export async function desktopTurn<T>(fn: () => Promise<T>): Promise<T> {
 // ---------- apps ----------
 
 function hostFor(app: Omit<App, 'host'>, cwd: string): DriverHost {
+  /** The window's tree now, for whoever asks. */
+  const read = async (): Promise<Snapshot> => {
+    const snap = new Snapshot(withThresholds(applyOverrides(await app.driver.snapshot())));
+    windowHolds(appOf(h), snap);
+    return snap;
+  };
   const h: DriverHost = {
     driver: app.driver,
     kind: 'desktop',
     cwd,
     async snap() {
       const prev = h.last;
-      h.last = new Snapshot(withThresholds(applyOverrides(await app.driver.snapshot())));
-      windowHolds(appOf(h), h.last);
-      if (prev) await noteDesktopChanges(prev, h.last, app).catch(() => undefined);
+      h.last = await read();
+      if (prev) await noteDesktopChanges(prev, h.last, read, app).catch(() => undefined);
       const title = h.last.file.meta?.title;
       if (typeof title === 'string' && title) (app as App).title = title;
       return h.last;
@@ -257,6 +262,7 @@ const NOTABLE_DESKTOP = new Set(['dialog', 'alertdialog', 'alert', 'menu', 'tool
 async function noteDesktopChanges(
   prev: Snapshot,
   now: Snapshot,
+  read: () => Promise<Snapshot>,
   { key: tab, driver }: Pick<App, 'key' | 'driver'>,
 ): Promise<void> {
   const key = (n: SNode) => `${n.role}\u0001${n.name}`;
@@ -280,9 +286,10 @@ async function noteDesktopChanges(
   const shown = changes.find((c) => c.kind === 'appear' && NOTABLE_DESKTOP.has(c.role));
   if (shown) {
     const { attachPicture } = await later(() => import('./run.ts'));
-    const was = ofWindow(now);
-    const png = keptWindow(await driver.screenshot(), now);
-    await attachPicture(() => toldShort(`appeared: ${shown.role} ${shown.name}`, 160), png, was, { tab });
+    // Read beside its picture alone: what appears by then is noted at the next capture, as any change is.
+    const pic = await keptWindow({ snap: read, driver }, now);
+    const name = () => toldShort(`appeared: ${shown.role} ${shown.name}`, 160);
+    await attachPicture(name, pic.png, ofWindow(pic), { tab });
   }
 }
 

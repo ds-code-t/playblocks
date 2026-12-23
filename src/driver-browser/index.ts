@@ -22,6 +22,7 @@ export { backendOf, documentIn } from './refs.ts';
 export { backendOfFound } from './held.ts';
 export { kept, outside, windowOf } from './session.ts';
 export {
+  covering,
   coverOver,
   EVERYWHERE,
   paintedOver,

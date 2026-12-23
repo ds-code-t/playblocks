@@ -7,7 +7,15 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { encodePng } from '../select/index.ts';
-import { decodePicture, paletteCloseness, pct, processShots, regionDiff, VISUAL_DEFAULTS } from './shots.ts';
+import {
+  decodePicture,
+  paletteCloseness,
+  pct,
+  processShots,
+  regionDiff,
+  VISUAL_DEFAULTS,
+  visualLine,
+} from './shots.ts';
 
 const W = 128;
 const H = 72;
@@ -76,6 +84,59 @@ test('a picture that repeats one nobody kept is kept itself, and never told as a
     ],
   );
   assert.notEqual(rows[3]!.img, rows[0]!.img);
+});
+
+test('each tab and app is scored among its own pictures, in whatever order they were taken', (t) => {
+  const dir = tempDir(t, 'pb-shots-');
+  // A white page and a dark app, each with a clock in its corner; one line more on the page at the end.
+  const clock = (ground: number, at: number) => (x: number, y: number) =>
+    x < 4 && y < 4 ? (ground + 60 + 60 * at) % 256 : ground;
+  const page = (n: number) => pic(dir, `page${n}.png`, clock(255, n));
+  const app = (n: number) => pic(dir, `app${n}.png`, clock(0, n));
+  const more = pic(dir, 'more.png', (x, y) => (y > 40 && y < 50 ? 0 : clock(255, 2)(x, y)));
+  const taken: [string, string][] = [
+    ['t1', page(0)],
+    ['a1', app(0)],
+    ['t1', page(1)],
+    ['a1', app(1)],
+    ['t1', page(1)],
+    ['a1', app(2)],
+    ['t1', page(2)],
+    ['t1', more],
+  ];
+  const { rows, notes } = processShots(
+    dir,
+    taken.map(([tab, file], i) => ({ file, tab, st: i + 1 })),
+  );
+  const near = (x: number) => (x === 1 ? 'first' : x === 0 ? 'none' : x < 0.01 ? 'clock' : 'more');
+  assert.deepEqual(
+    rows.map((r) => [r.st, r.tab, near(r.chg), !!r.same]),
+    [
+      [1, 't1', 'first', false],
+      [2, 'a1', 'first', false],
+      [3, 't1', 'clock', false],
+      [4, 'a1', 'clock', false],
+      [5, 't1', 'none', true],
+      [6, 'a1', 'clock', false],
+      [7, 't1', 'clock', false],
+      [8, 't1', 'more', false],
+    ],
+  );
+  // What changes by itself is learned of each too.
+  assert.deepEqual(
+    notes.map((n) => n.replace(/: ignored \d+ .*/, '')),
+    ['t1', 'a1'],
+  );
+  // The first of a tab changed nothing.
+  assert.match(visualLine(rows), /^step 8 changed 1\d(\.\d)?%, step \d changed/);
+  assert.doesNotMatch(visualLine(rows), /100%/);
+  // A repeat of a tab is no repeat of what was on screen just before it, which another tab was.
+  const turns = ['t1', 'a1', 't1', 'a1', 't1', 't1', 't1'].map((tab, i) => ({
+    file: tab === 't1' ? page(0) : app(0),
+    tab,
+    st: i + 1,
+  }));
+  assert.equal(visualLine(processShots(dir, turns).rows), 'steps 6 to 7 look the same as step 5');
 });
 
 test('colour fingerprints: the same theme on another screen is close, another theme is not', (t) => {

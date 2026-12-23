@@ -22,12 +22,11 @@ import {
 } from '../driver-browser/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { COVER, decodePng, encodePng } from '../select/index.ts';
-import type { Snapshot } from '../snapshot/index.ts';
 import { maskStamp, screenMasks } from '../template/index.ts';
 import { type ChangeEntry, type FeedStamp, turnedIn, type Turns, turnsIn } from '../watch/index.ts';
 import { type Look, looksAt, pageStamp } from './capture.ts';
 import { keptAs } from './frames.ts';
-import { masking, sought, windowBoxes } from './maskshot.ts';
+import { type keptWindow, masking, sought, windowShows } from './maskshot.ts';
 
 /** What tells, at the test's end, where a picture shows a text. */
 export interface Shown {
@@ -51,10 +50,10 @@ export interface Painted {
   shown: Shown;
 }
 
-/** A picture of an app's window, painted over by the tree read beside it. */
-export const ofWindow = (snap: Snapshot): Painted => ({
-  masked: maskStamp(),
-  shown: { boxes: (text) => windowBoxes(snap, text) },
+/** A picture of an app's window, painted over by its tree as it was read just before it and just after. */
+export const ofWindow = ({ masked, looks }: Awaited<ReturnType<typeof keptWindow>>): Painted => ({
+  masked,
+  shown: { boxes: (text) => windowShows(looks, text) },
 });
 
 /** A picture that holds what another shows in a place nothing tells: covered whole where that shows a text. */

@@ -112,6 +112,22 @@ test("DevTools' capture and its screencast are called by the pixel source alone"
   );
 });
 
+test("an app's window is pictured with what must not show in it covered, whoever keeps the picture", () => {
+  const root = join(import.meta.dirname, '..', '..');
+  // The one way a window is kept, and the session's picture of a page, which is covered as it is taken.
+  const keepers = ['src/agent/sessions.ts', 'src/steps/maskshot.ts'];
+  const callers = sourceFiles(join(root, 'src'))
+    .filter((p) => !/\.(test|e2e)\.ts$/.test(p))
+    // One that is only measured is thrown away.
+    .filter((p) => /\bdriver\.screenshot\((?!\{ measured: true \}\))/.test(readFileSync(p, 'utf8')))
+    .map((p) => relative(root, p).split(sep).join('/'));
+  assert.deepEqual(
+    callers.sort(),
+    keepers,
+    'a picture of a window is taken with keptWindow (src/steps/maskshot.ts)',
+  );
+});
+
 test('the source check sees a call that does not go through shot', () => {
   const sample = [
     'await page.screenshot({ path });',

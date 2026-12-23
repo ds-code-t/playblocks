@@ -13,6 +13,7 @@ import { basename } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import {
   boxesShowing,
+  covering,
   coverOver,
   EVERYWHERE,
   outside,
@@ -36,6 +37,7 @@ import {
   holdsValue,
   MASK,
   maskedStretches,
+  maskStamp,
   maskText,
   screenMasks,
 } from '../template/index.ts';
@@ -80,7 +82,7 @@ function holdsMasked(): ((text: string | undefined) => boolean) | undefined {
  * Where a picture of an app's window shows what is sought: the innermost elements of its tree, read
  * beside it, that do (the boxes are the picture's own pixels).
  */
-export function windowBoxes(snap: Snapshot, sought: Sought): PictureBox[] {
+function windowBoxes(snap: Snapshot, sought: Sought): PictureBox[] {
   const holds = (text: string | undefined) => !!text && sought.holds(text);
   const values = snap.nodes.map((n) => snap.heldValue(n) ?? '');
   const together = new Set(sought.together?.(values));
@@ -93,11 +95,59 @@ export function windowBoxes(snap: Snapshot, sought: Sought): PictureBox[] {
   );
 }
 
-/** A picture of an app's window as it may be kept: painted over where a masked value shows. */
-export function keptWindow(png: Buffer, snap: Snapshot): Buffer {
-  const sought = masking() && hiding();
-  const boxes = sought ? windowBoxes(snap, sought) : [];
-  return boxes.length ? paintedOver(decodePng(png), boxes, 1) : png;
+/** What an app's window is pictured through: its tree, and its pixels. */
+interface AppWindow {
+  snap(): Promise<Snapshot>;
+  driver: { screenshot(): Promise<Buffer> };
+}
+
+/** A picture of an app's window as it may be kept. */
+interface WindowPicture {
+  png: Buffer;
+  /** Something was painted over in it. */
+  covered: boolean;
+  /** Which masks were known just before it was taken (`maskStamp`): it is painted over for these. */
+  masked: number;
+  /** Its tree just before the picture and just after it; none where nothing is ever hidden in pictures. */
+  looks: Snapshot[];
+}
+
+/**
+ * The one way an app's window is pictured to be kept: its tree is read just before and just after, and
+ * what shows a masked value is painted over as on a page. A window may glide while it is pictured, so
+ * where the two reads differ on that, it is pictured again, and one that never stands still loses the
+ * whole way between them (`covering`). `read` is its tree where it was read a moment ago.
+ */
+export async function keptWindow(app: AppWindow, read?: Snapshot): Promise<WindowPicture> {
+  if (!masking())
+    return { png: await app.driver.screenshot(), covered: false, masked: maskStamp(), looks: [] };
+  const asked: { snap: Snapshot; masked: number }[] = [];
+  const cover = async (): Promise<Unshown> => {
+    const snap = (!asked.length && read) || (await app.snap());
+    asked.push({ snap, masked: maskStamp() });
+    const sought = hiding();
+    return { boxes: sought ? windowBoxes(snap, sought) : [], passed: false };
+  };
+  const [png, boxes] = await covering({ cover }, () => app.driver.screenshot());
+  const [before, after] = asked.slice(-2);
+  return {
+    png: boxes.length ? paintedOver(decodePng(png), boxes, 1) : png,
+    covered: boxes.length > 0,
+    masked: before.masked,
+    looks: [before.snap, after.snap],
+  };
+}
+
+/**
+ * Where a picture of an app's window shows what is sought, by its tree before the picture and after it: the
+ * way between the two where it moved, and the whole picture where it came or went meanwhile.
+ */
+export function windowShows(looks: Snapshot[], sought: Sought): PictureBox[] {
+  const [was = [], then = []] = looks.map((snap) => windowBoxes(snap, sought));
+  if (samePlaces(was, then)) return then;
+  return was.length === then.length
+    ? coverOver([was, then].map((boxes) => ({ boxes, passed: false })))
+    : [EVERYWHERE];
 }
 
 /** Whether the page's change log says that a masked value came, went or changed since a moment. */

@@ -13,7 +13,10 @@ import type { Hit } from './signals.ts';
  * that appeared, and the one at a failure. Any other (a captioned one, a part of the screen) is an
  * extra.
  */
-export const TIMELINE_PICTURE = /^(after|appeared|failed): /;
+const TIMELINE_PICTURE = /^(after|appeared|failed): /;
+
+/** Every picture the log names (`img:<id>`): these, and one a line asked for. */
+export const LOGGED_PICTURE = /^(after|appeared|failed|screenshot): /;
 
 /** A file of the runner's own picture of a page as a test ended (`use: { screenshot }`). */
 export const RUNNERS_PICTURE = /(?:^|[\\/])test-(?:failed|finished)-\d+\.png$/;
@@ -24,7 +27,7 @@ export const RUNNERS_PICTURE = /(?:^|[\\/])test-(?:failed|finished)-\d+\.png$/;
  */
 export const AT_FAILURE = /(^|: )(the page|a page the step was not on,) at the failure$/;
 
-/** Those a step's change is scored by: each against the one before it. */
+/** Those a step's change is scored by: each against the one before it in its tab or app. */
 export const STEP_PICTURE = /^(after|appeared): /;
 
 /** A run's picture on its timeline. */
@@ -41,7 +44,7 @@ interface RunPicture {
   name: string;
   /** The tab it is of, or the app. */
   tab?: string;
-  /** Share of the screen changed since the picture before, 0 to 1. */
+  /** Share of the screen changed since the picture before it in its tab or app, 0 to 1. */
   chg: number;
   /** The changed areas, in the picture's pixels. */
   boxes?: [number, number, number, number][];
@@ -104,11 +107,11 @@ interface Moments {
   pictures: RunPicture[];
   pages: RunPage[];
   marks: RunMark[];
-  /** Where the pointer was: [ms, x, y], in order. */
-  pointer: [number, number, number][];
-  /** The tab or the app the steps were in: [until, tab], in order. */
-  tabs: [number, string][];
+  /** Where the pointer was: [ms, x, y], and the tab or the app it was in, in order. */
+  pointer: PointerAt[];
 }
+
+type PointerAt = [ms: number, x: number, y: number, tab?: string];
 
 /** The entries of a log's text, one a line. */
 export function entriesOf(text: string): Entry[] {
@@ -134,9 +137,20 @@ const refOf = (e: Entry, kind: string): string | undefined =>
 const inStep = (e: Entry) => (e.st === undefined ? {} : { st: e.st });
 const inTab = (tab: string | undefined) => (tab ? { tab } : {});
 
-/** The tab or the app the steps were in at a time: that of the phrase that ran then, which is logged as it ends. */
-const tabAt = (tabs: Moments['tabs'], t: number): string | undefined =>
-  tabs.find(([until]) => until >= t)?.[1];
+/**
+ * The tab or the app something was given in at a time: that of the phrase of its step that ran then, which is
+ * logged as it ends. Lines may run side by side, and a phrase's `whenever` line ends before it: another
+ * step's phrase is asked only where the step itself says nothing.
+ */
+function tabsOf(entries: Entry[]): (t: number, st: number | undefined) => string | undefined {
+  const ends = entries
+    .flatMap((e) => (e.k === 'phrase' && detail(e).tab ? [{ t: e.t, st: e.st, tab: detail(e).tab }] : []))
+    .sort((a, b) => a.t - b.t);
+  return (t, st) => {
+    const own = st !== undefined && ends.find((p) => p.st === st && p.t >= t);
+    return (own || ends.find((p) => p.t >= t))?.tab;
+  };
+}
 
 /** The run's moments, from its log's entries. */
 export function momentsOf(entries: Entry[]): Moments {
@@ -146,11 +160,8 @@ export function momentsOf(entries: Entry[]): Moments {
   const pictures: RunPicture[] = [];
   const pages: RunPage[] = [];
   const marks: RunMark[] = [];
-  const pointer: [number, number, number][] = [];
-  const tabs = entries
-    .flatMap((e): Moments['tabs'] => (e.k === 'phrase' && detail(e).tab ? [[e.t, detail(e).tab]] : []))
-    .sort((a, b) => a[0] - b[0])
-    .filter(([, tab], i, all) => all[i + 1]?.[1] !== tab);
+  const pointer: PointerAt[] = [];
+  const tabAt = tabsOf(entries);
   const stepOf = new Map<number, number>();
   for (const e of entries) {
     const d = detail(e);
@@ -168,8 +179,9 @@ export function momentsOf(entries: Entry[]): Moments {
       });
     } else if (e.k === 'shot' && TIMELINE_PICTURE.test(e.msg)) {
       const img = refOf(e, 'img');
-      // One that looks as the one before it adds nothing: that one stays in force.
-      if (!img || (pictures.length && d.same)) continue;
+      // One that looks as the one just before it adds nothing: that one stays in force.
+      const last = pictures.at(-1);
+      if (!img || (d.same && last?.img === img && sameTab(last, d))) continue;
       pictures.push({
         e: e.id,
         img,
@@ -201,7 +213,12 @@ export function momentsOf(entries: Entry[]): Moments {
         ...(d.check ? { check: d.check } : {}),
       });
     } else if (e.k === 'delta' || e.k === 'input' || (e.k === 'dom' && e.msg.startsWith('appeared:'))) {
-      if (e.k === 'input') pointer.push(...(d.pts ?? (typeof d.x === 'number' ? [[e.t, d.x, d.y]] : [])));
+      if (e.k === 'input')
+        for (const [t, x, y] of (d.pts ??
+          (typeof d.x === 'number' ? [[e.t, d.x, d.y]] : [])) as PointerAt[]) {
+          const tab = tabAt(t, e.st);
+          pointer.push(tab ? [t, x, y, tab] : [t, x, y]);
+        }
       // The pointer's way is the pointer's, not a mark each.
       if (d.sub === 'path') continue;
       marks.push({
@@ -210,7 +227,7 @@ export function momentsOf(entries: Entry[]): Moments {
         k: e.k === 'dom' ? 'appeared' : (e.k as 'delta' | 'input'),
         ...(typeof d.sub === 'string' ? { sub: d.sub } : {}),
         msg: e.msg,
-        ...(typeof d.x === 'number' ? { x: d.x, y: d.y, ...inTab(tabAt(tabs, e.t)) } : {}),
+        ...(typeof d.x === 'number' ? { x: d.x, y: d.y, ...inTab(tabAt(e.t, e.st)) } : {}),
       });
     }
   }
@@ -222,7 +239,7 @@ export function momentsOf(entries: Entry[]): Moments {
     p.dur = Math.max(0, (pictures[i + 1]?.t ?? ms) - p.t);
   });
   const failed = failedStep(entries)?.st;
-  return { ms, ...(failed ? { failed } : {}), steps, pictures, pages, marks, pointer, tabs };
+  return { ms, ...(failed ? { failed } : {}), steps, pictures, pages, marks, pointer };
 }
 
 /** Whether two things are of one tab or app; one that does not say is taken to be. */
@@ -251,8 +268,8 @@ interface Moment {
    * in another tab or app than the picture is of, which stands nowhere on it.
    */
   marks: RunMark[];
-  /** Where the pointer last was by then in the picture's tab: [ms, x, y]. */
-  pointer?: [number, number, number];
+  /** Where the pointer last was by then in the picture's tab. */
+  pointer?: PointerAt;
   /** When the page was first scrolled after the picture: what was given later stands elsewhere on it. */
   scrolled?: number;
 }
@@ -279,7 +296,7 @@ export function momentAt(m: Moments, t: number): Moment {
   const step = [...started].reverse().find((s) => s.t + s.ms >= t) ?? started.at(-1);
   const from = picture?.t ?? 0;
   const to = m.pictures.find((p) => p.t > from)?.t ?? Number.POSITIVE_INFINITY;
-  const pointer = m.pointer.findLast((p) => p[0] < to && sameTab(picture, { tab: tabAt(m.tabs, p[0]) }));
+  const pointer = m.pointer.findLast((p) => p[0] < to && sameTab(picture, { tab: p[3] }));
   const marks = m.marks.filter((x) => x.t >= from && x.t < to && sameTab(picture, x));
   const scrolled = picture && marks.find((x) => x.sub === 'wheel')?.t;
   return {

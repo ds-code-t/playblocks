@@ -37,6 +37,7 @@ import {
   spans,
   STEP_PICTURE,
   VISUAL_DEFAULTS,
+  firstOfTab,
   listLaunches,
   listRecords,
   inRun,
@@ -45,6 +46,7 @@ import {
   resultsDir,
   runOf,
   readScreen,
+  repeats,
   type Said,
   saidOn,
   type ScreenWords,
@@ -826,25 +828,32 @@ const shotsTimeline = defineOp({
     const results = resultsDir(ctx.cwd);
     const r = runOf(results, i.run);
     const shots = readLog(dirOf(results, r)).filter((e) => e.k === 'shot');
+    const said = shots.map(
+      (s) =>
+        (s.d ?? {}) as {
+          tab?: string;
+          chg?: number;
+          same?: boolean;
+          boxes?: unknown;
+          self?: number;
+          unscored?: boolean;
+        },
+    );
+    // A change is told against the picture before in the same tab or app, so where there are several each is named.
+    const several = new Set(said.flatMap((d) => d.tab ?? [])).size > 1;
     const lines: string[] = [];
     for (let k = 0; k < shots.length; k++) {
       const s = shots[k];
-      const d = (s.d ?? {}) as {
-        chg?: number;
-        same?: boolean;
-        boxes?: unknown;
-        self?: number;
-        unscored?: boolean;
-      };
-      if (d.same) {
+      const d = said[k];
+      if (repeats(said, k)) {
         let j = k;
-        while (j + 1 < shots.length && ((shots[j + 1].d ?? {}) as { same?: boolean }).same) j++;
+        while (repeats(said, j + 1)) j++;
         lines.push(`  steps ${s.st}${j > k ? ` to ${shots[j].st}` : ''}: same picture`);
         k = j;
         continue;
       }
       lines.push(
-        `  step ${s.st ?? '?'} ${s.ref?.[0] ?? ''}: ${k === 0 ? 'first picture' : `changed ${d.unscored ? '(not scored)' : pct(d.chg)}${d.self ? ` (${pct(d.self)} by itself)` : ''}`}${d.boxes ? ` at ${JSON.stringify(d.boxes)}` : ''}`,
+        `  step ${s.st ?? '?'} ${s.ref?.[0] ?? ''}${several && d.tab ? ` in ${d.tab}` : ''}: ${firstOfTab(said, k) ? 'first picture' : `changed ${d.unscored ? '(not scored)' : pct(d.chg)}${d.self ? ` (${pct(d.self)} by itself)` : ''}`}${d.boxes ? ` at ${JSON.stringify(d.boxes)}` : ''}`,
       );
     }
     const rec = r as { files?: { shots?: { notes?: string[] } } };
@@ -1030,17 +1039,13 @@ const shotsText = defineOp({
     let file: string;
     if (!i.ref) {
       const sessions = ctx.services.sessions as
-        | {
-            get: (id?: string) => {
-              driver: { screenshot: (o?: { fullPage?: boolean }) => Promise<Uint8Array> };
-            };
-          }
+        | { get: (id?: string) => object; picture: (session: object) => Promise<Uint8Array> }
         | undefined;
       if (!sessions)
         throw new PbError('E_STATE', 'shots.text needs a picture or a live session', {
           possibleCause: 'the call may pass a png path, or run where a session is open',
         });
-      const buf = await sessions.get(i.session).driver.screenshot();
+      const buf = await sessions.picture(sessions.get(i.session));
       const dir = join(ctx.cwd, '.playblocks', 'screens');
       mkdirSync(dir, { recursive: true });
       file = join(dir, `ocr-${Date.now()}.png`);

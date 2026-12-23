@@ -23,6 +23,7 @@ import {
   hamming,
   type Pic,
   processShots,
+  repeats,
   type ShotRow,
   VISUAL_DEFAULTS,
   type VisualSettings,
@@ -258,7 +259,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
       count: deep.length,
       ...writeDeep(join(inp.runDir, 'deep.jsonl.gz'), deep),
     };
-  // 2. Pictures: each step's shot, stored once, scored against the step before.
+  // 2. Pictures: each step's shot, stored once, scored against the one before it in its tab or app.
   const visual = settings.visual ?? VISUAL_DEFAULTS;
   // Only the step pictures (after: ...) make the timeline; a captioned picture or a picture of part
   // of the screen is an extra and is never compared.
@@ -279,7 +280,13 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
       return { e, file, keep: d.keep !== false };
     })
     .filter((x): x is typeof x & { file: string } => !!x.file);
-  const pics = stepShots.map((x) => ({ file: x.file, st: x.e.st, at: x.e.t, keep: x.keep }));
+  const pics = stepShots.map((x) => ({
+    file: x.file,
+    st: x.e.st,
+    at: x.e.t,
+    tab: (x.e.d as { tab?: string } | undefined)?.tab,
+    keep: x.keep,
+  }));
   const { rows: shots, notes } = processShots(inp.launchDir, pics, visual);
   for (const x of stepShots) if (!x.keep) rmSync(x.file, { force: true });
   if (shots.length)
@@ -297,6 +304,8 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     if (density) s.density = density;
     const d = { ...(e.d as object) } as Record<string, unknown>;
     delete d.file;
+    // The test said so of the picture just before, whatever tab that was of.
+    if (!s.unscored) delete d.same;
     e.d = {
       ...d,
       ...(s.unscored ? { unscored: true } : { chg: Math.round(s.chg * 100000) / 100000 }),
@@ -364,7 +373,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
         const k = shots.findIndex((s) => s.st === h.st);
         if (k >= 0) {
           let j = k;
-          while (j + 1 < shots.length && shots[j + 1].same) j++;
+          while (repeats(shots, j + 1)) j++;
           if (j > k && shots[j].st !== undefined) out.st = [h.st, shots[j].st as number];
         }
       }
