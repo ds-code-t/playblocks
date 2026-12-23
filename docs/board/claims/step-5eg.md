@@ -1,3 +1,3 @@
 chat: build-5eg-1223
 since: 2026-12-23T18:44:52Z
-touches: the findings and files the step names in docs/plan.md; said in full here once the step's page is read
+touches: docs/review/2026-12-23-5bx-second-pass.md findings 1 to 9: src/snapshot: same.ts (1: what a thing that stays says, taken with its keys; 3: memberCalled; 8: ownOf; groupsBy's own id), identity.ts (1), query.ts (matchDescription: a section headed by the words), wordsfirst.ts (linkedName: one condition, 7), same.test.ts; src/steps: stoodas.ts (2), pagequery.ts (resolvePin's first lines), named.ts (findKept: asks again till the time is up), input.ts, fields.ts, driveradapter.ts and src/driver-browser/driver.ts (4: an element drawn away as it is filled, a drag's time); tests and e2e of these; docs/plan.md, docs/open-items.md (5eg's lines)
