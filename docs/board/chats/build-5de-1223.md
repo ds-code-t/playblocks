@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5de of docs/plan.md, to completion
 started: 2026-12-23T18:45:21Z
-last seen: 2026-12-23T20:20:31Z
+last seen: 2026-12-23T20:40:04Z
 inbox mark: 2026-12-23T20:36:47Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-23T20:36:47Z
 - 2026-12-23T19:22:34Z built: what shows a secret is looked at frame by frame between two looks, the stamp tells view transitions, SVG, marquee, --x, attr(), slots, capitals and fields, a known secret written letter by letter is followed, a parted key in a kept frame is covered; 20 moving pages: 0 of 800 pictures show it (22 of 800 on main). The guards are being written
 - 2026-12-23T19:43:44Z guards written and green; put-backs are being tried on a scratch copy
 - 2026-12-23T20:17:27Z all 21 put-backs fail their guards; docs next, then the rebase and the runs over and over
+- 2026-12-23T20:40:04Z rebased on 5eh (b14db350); its browser neighbours and the runs over and over go now
