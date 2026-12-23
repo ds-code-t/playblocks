@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dx of docs/plan.md, urgent: a table of fields taken for the next one's head, a title left of the page, a press on a cut title, the title of a cell asked of every table above it, to completion
 started: 2026-12-23T18:44:31Z
-last seen: 2026-12-23T23:05:09Z
+last seen: 2026-12-23T23:34:14Z
 inbox mark: 2026-12-23T20:47:43Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-23T20:47:43Z
 - 2026-12-23T21:52:30Z green on 5eh's tree, rebased; holding for its turn after 5dv
 - 2026-12-23T22:25:40Z holding for its turn after 5dv
 - 2026-12-23T23:05:09Z holding for its turn after 5dv
+- 2026-12-23T23:34:14Z rebased on 5do, its guards green there; holding for its turn after 5dv
