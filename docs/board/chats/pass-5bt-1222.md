@@ -3,7 +3,7 @@
 status: active
 purpose: Dan's answer to finding 4 of the pass of 5bi: on its page as a finding to build
 started: 2026-12-23T08:02:30Z
-last seen: 2026-12-23T08:22:14Z
+last seen: 2026-12-23T08:22:16Z
 inbox mark: 2026-12-23T08:21:14Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-23T08:21:14Z
 - 2026-12-23T07:55:54Z ended: Step 5bt done: the second pass of 5bi is on main; findings 1 (urgent: waits.e2e.ts is flaky) and 2 wait for the lead to place
 - 2026-12-23T08:02:30Z started: Dan's answer to finding 4 of the pass of 5bi: on its page as a finding to build
 - 2026-12-23T08:02:33Z claimed 5bt-finding-4
+- 2026-12-23T08:22:16Z released 5bt-finding-4: finding 4 is to build, as Dan answered; its table corrected; build-5cf-1223 and the lead are told
