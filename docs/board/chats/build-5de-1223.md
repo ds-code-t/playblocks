@@ -1,9 +1,9 @@
 # Chat "build-5de-1223"
 
-status: active
+status: ended
 purpose: Take step 5de of docs/plan.md, to completion
 started: 2026-12-23T18:45:21Z
-last seen: 2026-12-23T22:52:45Z
+last seen: 2026-12-23T22:52:48Z
 inbox mark: 2026-12-23T22:45:14Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-23T22:45:14Z
 - 2026-12-23T21:39:47Z back after a restart of its workspace; the last leak, in one small picture of the recording in eight on a busy machine, is caught in a log and being mended
 - 2026-12-23T22:37:48Z the whole check runs on 6b-10's tree; its unit tests are under way
 - 2026-12-23T22:52:45Z released step-5de: built whole and on main (fabc3649d): a known secret is covered wherever it stood between two looks at a picture; its calls, what is left and its line for a second pass are in docs/open-items.md
+- 2026-12-23T22:52:48Z ended: Step 5de is on main; whole check green on its tree, its six browser guards green after the push
