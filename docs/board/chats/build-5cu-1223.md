@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cu of docs/plan.md: labels, a hidden option and the rest of what the pass of 5bb found, to completion
 started: 2026-12-23T10:50:17Z
-last seen: 2026-12-23T12:30:58Z
+last seen: 2026-12-23T13:14:27Z
 inbox mark: 2026-12-23T13:01:24Z
 
 ## Log
