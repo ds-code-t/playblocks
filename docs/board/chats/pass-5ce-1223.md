@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ce of docs/plan.md: the second pass of step 6c-3, to completion
 started: 2026-12-23T08:03:04Z
-last seen: 2026-12-23T08:25:47Z
+last seen: 2026-12-23T08:32:40Z
 inbox mark: 2026-12-23T08:23:16Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T08:23:16Z
 - 2026-12-23T08:11:56Z points 1 and 2 under way; first finding: after a custom step or a flow that gives a thing, 'in it' is the thing of an earlier phrase
 - 2026-12-23T08:19:21Z points 1, 2, 3 and 5 mostly run; the Workbench (4) next
 - 2026-12-23T08:25:47Z the Workbench's point under way; several findings in hand, page to be written next
+- 2026-12-23T08:32:40Z all five points run; mends of the findings being tried in a scratch copy, then the page
