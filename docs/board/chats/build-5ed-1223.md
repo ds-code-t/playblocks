@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ed of docs/plan.md, to completion
 started: 2026-12-23T18:44:47Z
-last seen: 2026-12-23T22:20:58Z
+last seen: 2026-12-23T22:44:02Z
 inbox mark: 2026-12-23T20:13:17Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-23T20:13:17Z
 - 2026-12-23T21:28:27Z green on 5em's tree; holds for its turn after 6c-11, as the lead's row of 13:18 has it
 - 2026-12-23T21:54:51Z green; holds for its turn after 5do and 6c-11
 - 2026-12-23T22:20:58Z green; rebased on 5dr; holds for its turn after 5do and 6c-11
+- 2026-12-23T22:44:02Z green; rebased on 5de; holds for its turn after 5do and 6c-11
