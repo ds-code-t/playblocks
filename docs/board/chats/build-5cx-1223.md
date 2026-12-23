@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5cx of docs/plan.md, urgent: a press on a Text goes to the middle of its place, and words hidden in a part are said, to completion
 started: 2026-12-23T11:03:08Z
 last seen: 2026-12-23T13:27:09Z
-inbox mark: 2026-12-23T13:21:15Z
+inbox mark: 2026-12-23T13:43:28Z
 
 ## Log
 - 2026-12-23T11:03:08Z started: Take step 5cx of docs/plan.md, urgent: a press on a Text goes to the middle of its place, and words hidden in a part are said, to completion
