@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bl of docs/plan.md, urgent: a secret in a screen block's file, a slow mask, and what Playwright cuts, to completion
 started: 2026-12-23T02:34:09Z
-last seen: 2026-12-23T04:45:15Z
+last seen: 2026-12-23T04:51:14Z
 inbox mark: 2026-12-23T04:48:19Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T04:48:19Z
 - 2026-12-23T02:55:23Z changed what step-5bl touches
 - 2026-12-23T03:05:08Z The screen block saves no secret and its test passes; the long text next, then unit tests, docs and the push
 - 2026-12-23T04:01:00Z Finding 2 of the 5bj pass is in too (a typed key said again in an attribute or in cells); the whole check runs on the newest main, then the browser files of secrets
+- 2026-12-23T04:51:14Z 26 browser files green (two that fail fail on main too); on 9737e6d4, the last whole check runs
