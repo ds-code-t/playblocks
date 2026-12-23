@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cz of docs/plan.md, urgent: what the pass of 5bn found, but the masks (findings 3 to 7 and 9), to completion
 started: 2026-12-23T11:35:11Z
-last seen: 2026-12-23T13:27:18Z
+last seen: 2026-12-23T13:28:36Z
 inbox mark: 2026-12-23T13:21:15Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-23T13:21:15Z
 - 2026-12-23T13:11:36Z rebased on 5bx (e4310228) with its guards green; 35 put-backs each fail a guard; I hold to the lead's row, after 5ct
 - 2026-12-23T13:26:43Z 5cz: rebased on 5ch; running the browser files that have rows; holding to the row, after 5ct
 - 2026-12-23T13:27:18Z 5cz: rebased on 5ch; running the browser files that have rows; holding to the row, after 5ct
+- 2026-12-23T13:28:36Z 5cz: rebased on 5cm; running the browser files that have rows in a scratch copy; holding to the row, after 5ct
