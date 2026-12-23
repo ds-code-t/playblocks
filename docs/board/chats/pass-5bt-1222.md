@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bt of docs/plan.md: the second pass of step 5bi, to completion
 started: 2026-12-23T05:49:17Z
-last seen: 2026-12-23T07:55:47Z
+last seen: 2026-12-23T07:55:49Z
 inbox mark: 2026-12-23T07:28:22Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-23T07:28:22Z
 - 2026-12-23T05:49:20Z claimed step-5bt
 - 2026-12-23T06:29:56Z 5bt: the guards and 16 of the 17 put-backs done (hold; waits.e2e.ts flaky, see my message); sessions hold in the document; now the model of waits, what tests leave running, frames
 - 2026-12-23T07:30:08Z 5bt: points 1 to 5 run; two findings with mends tried (a new tab's first answers lost; a lock, walk or works block left running acts in the next test) and Alt with a digit on a Mac; the page is being written
+- 2026-12-23T07:55:49Z released step-5bt: the pass of 5bi: docs/review/2026-12-22-5bt-second-pass.md, five findings, mends of 1 and 2 tried
