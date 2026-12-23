@@ -2,7 +2,8 @@
 // One way to find them, for a step that reads them, one that loops over them and one that puts something
 // else in their place. A value is looked through as it is written: a list, or keys and values, by each
 // text it holds.
-import { lookIn, type Span, textOf } from './reading.ts';
+import { BREAK, lookUnbroken, type Span } from './breaks.ts';
+import { lookIn, textOf } from './reading.ts';
 import { Kept, standsFor, writtenAlike } from './kept.ts';
 import { withArticle } from '../registry/index.ts';
 import { lineOf } from './valuetypes.ts';
@@ -41,13 +42,18 @@ function textsOf(v: unknown): string[] {
   return Object.values(v).flatMap(textsOf);
 }
 
+/** A pattern that says the sign where a word may break: it looks for it. */
+const SAYS_BREAK = /\u00ad|\\(?:u00ad|xad|u\{0*ad\})/i;
+
 /** The pieces of a text a pattern matches: the one group it captures, where it has one, else all of the match. */
 function matchedIn(text: string, pattern: RegExp): Span[] {
   const re = new RegExp(pattern.source, [...new Set(`${pattern.flags.replace('y', '')}gd`)].join(''));
-  return [...text.matchAll(re)].flatMap((m) => {
-    const [at, end] = m.indices?.[m.length === 2 ? 1 : 0] ?? [0, 0];
-    return end > at ? [{ at, end, text: text.slice(at, end) }] : [];
-  });
+  const look = (read: string): Span[] =>
+    [...read.matchAll(re)].flatMap((m) => {
+      const [at, end] = m.indices?.[m.length === 2 ? 1 : 0] ?? [0, 0];
+      return end > at ? [{ at, end, text: read.slice(at, end) }] : [];
+    });
+  return SAYS_BREAK.test(pattern.source) ? look(text) : lookUnbroken(text, look);
 }
 
 /** Everything looked for in a value, in the order it stands there. */
@@ -55,7 +61,10 @@ export function findIn(value: unknown, what: Sought): Place[] {
   return textsOf(value).flatMap((text, k) => {
     const spans =
       typeof what === 'string'
-        ? matchedIn(text, new RegExp(what.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')))
+        ? matchedIn(
+            text,
+            new RegExp((what.replace(BREAK, '') || what).replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')),
+          )
         : what instanceof RegExp
           ? matchedIn(text, what)
           : lookIn(text, what.type).kept;

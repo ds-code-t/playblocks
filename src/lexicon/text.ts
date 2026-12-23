@@ -18,11 +18,10 @@
 // A project's own adverb whose meaning is only code (`meaning: { compare: (have, want) => … }`) sees
 // text tidied and compares it by that code.
 import { PbError } from '../registry/index.ts';
+import { BREAK } from './breaks.ts';
 import { textOf } from './reading.ts';
 import { DEFAULT_MODIFIER, definitionOf, type Modifier, type Sees, type UseContext } from './definitions.ts';
 
-/** Where a word may break at a line's end: nobody reads it. */
-const BREAK = /\u00ad/g;
 const ODD_SPACE = /[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000\ufeff]/g;
 
 /** What each word that compares text does with two texts, by its key in the grammar. */

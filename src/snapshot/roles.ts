@@ -6,10 +6,17 @@ import { ATTR, type SNode } from './model.ts';
 import { wordsUnseen } from './stylewords.ts';
 import { type Written, writtenOf } from './written.ts';
 
-/** Signs of no width that only say where a line or a word may break, or keep an empty line its height: nobody reads them. */
-const UNSEEN = /[\u00ad\u200b\u2060\ufeff]/g;
-export const norm = (s: string | null | undefined): string =>
-  (s ?? '').replace(UNSEEN, '').replace(/\s+/g, ' ').trim();
+/**
+ * A text as a name of an element holds it: its spacing tidied, and without the signs of no width that only say where a
+ * line or a word may break, or keep an empty line its height: nobody reads them. It runs in the tab too
+ * (serialized: nothing outside it is used).
+ */
+export function norm(s: string | null | undefined): string {
+  return (s ?? '')
+    .replace(/[\u00ad\u200b\u2060\ufeff]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 export const INPUT_ROLES: Record<string, string> = {
   text: 'textbox',

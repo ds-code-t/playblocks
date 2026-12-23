@@ -39,6 +39,23 @@ test('what is found is put anew where it stands, and nothing else of the text mo
   );
 });
 
+test('a sign that says where a word may break is no letter of what is looked for', () => {
+  const text = 'Super\u00adcali to ada@exam\u00adple.com, 1\u00ad2 \u00adof them';
+  assert.deepEqual(words(text, 'Supercali'), ['Supercali']);
+  assert.deepEqual(words(text, 'Super\u00adcali'), ['Supercali'], 'nor of the words that say what');
+  assert.deepEqual(words(text, /Super\w+/), ['Supercali']);
+  assert.deepEqual(words(text, { type: 'email' }), ['ada@example.com']);
+  // What is put in its place takes the signs in it with it, and those beside it stay.
+  assert.equal(marked(text, 'Supercali'), '<Supercali> to ada@exam\u00adple.com, 1\u00ad2 \u00adof them');
+  assert.equal(marked(text, { type: 'integer' }), text.replace('1\u00ad2', '<12>'));
+  // One that is looked for itself is found, and keys and lists hold their texts as they are.
+  assert.equal(String(marked(text, /\u00ad/)).split('<').length, 5);
+  assert.deepEqual(words('x {"a":"Su\u00adper"} x', { type: 'json' }), ['{"a":"Su\u00adper"}']);
+  assert.equal(convert('1\u00ad2', 'number'), 12);
+  assert.deepEqual(convert('{"a":"Su\u00adper"}', 'json'), { a: 'Su\u00adper' });
+  assert.equal(convert('Super\u00adcali', 'text'), 'Super\u00adcali', 'text is as it is written');
+});
+
 test('keys, values and lists are looked through text by text, and keep their shape', () => {
   const order = { to: 'AZ 85003', lines: ['10001', { zip: '85701' }], count: 2, open: true, note: null };
   assert.deepEqual(words(order, { type: 'zip-code' }), ['85003', '10001', '85701']);

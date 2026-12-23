@@ -20,6 +20,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>Words over elements</t
 <section aria-label="Empty"><p>Un<b>paid</b><br>since May</p></section>
 <ul><li>One <i>x</i></li><li>Two <i>y</i></li></ul>
 <label>Name <input value="Sent"></label>
+<label>Pick <select><option>None</option><option>Super&shy;cali one</option></select></label>
 <p style="display: none">Gone <b>away</b></p>
 <a href="/docs">Docs <b>page</b></a>`;
 
@@ -53,6 +54,11 @@ test('a Text whose words run over elements is found by them wherever a line says
       'ensure (the "Supercalifragilistic" Text)\'s "id" attribute is "long"',
       'ensure (the Text containing "Super\u00adcali") text is "Supercalifragilistic"',
       'ensure (the Text containing "Supercali") text starts with "Super\u00adcali"',
+      'select "Supercali one" from the "Pick" Dropdown, then ensure the "Pick" Dropdown is "Supercali one"',
+      'set the "Pick" Dropdown to "None", then set the "Pick" Dropdown to "Super\u00adcali one", then ensure the "Pick" Dropdown is "Supercali one"',
+      'ensure any "Supercali" Match in "a Super\u00adcali b" exists',
+      'replace every "Supercali" Match in "a Super\u00adcali b" with "x" as "r", then ensure "{{r}}" is "a x b"',
+      'ensure "1\u00ad2" number is greater than 5',
       'ensure the Text containing "Unpaid since" is visible',
       'ensure (the Text containing "Unpaid since") text contains "May"',
       // By two things said of it, a pattern, a list, what another thing holds.

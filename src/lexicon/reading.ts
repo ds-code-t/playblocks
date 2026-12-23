@@ -27,6 +27,7 @@ import {
   writtenBy,
   writtenByOf,
 } from './kept.ts';
+import { BREAK, lookUnbroken, type Span } from './breaks.ts';
 import { noMember, readsMember } from './members.ts';
 import { PbError, valueShort, withArticle } from '../registry/index.ts';
 
@@ -148,8 +149,14 @@ function readBy(
   };
 }
 
-/** A text read by the nearest type on a line that is written so. */
+/** A text read by the nearest type on a line that is written so: as it is written, else as a person reads it. */
 function readText(line: ValueTypeDef[], text: string): Read | NotRead | undefined {
+  const r = readWritten(line, text);
+  const read = r?.ok ? text : text.replace(BREAK, '');
+  return read === text ? r : readWritten(line, read);
+}
+
+function readWritten(line: ValueTypeDef[], text: string): Read | NotRead | undefined {
   // Text takes anything, so it reads only for itself and for a variant that writes any text its own
   // way (lowercase); for one written its own way (an email) it says nothing.
   const reads = (d: ValueTypeDef, i: number) => i === 0 || d.name !== 'text' || !!line[0].write;
@@ -173,8 +180,9 @@ function comeDown(line: ValueTypeDef[], r: Read, text: string | undefined): Read
     if (why) return { ok: false, level: d.name, why };
     // Where the plain form is the text itself, a variant is what its own writings say.
     if (!d.narrows && !d.write && d.name !== r.level && d.writings && typeof r.plain === 'string') {
+      const read = text?.replace(BREAK, '');
       const own =
-        text !== undefined && patternsOf(d).some((p) => p.whole.test(text) || p.whole.test(text.trim()));
+        read !== undefined && patternsOf(d).some((p) => p.whole.test(read) || p.whole.test(read.trim()));
       if (!own) return { ok: false, level: d.name };
     }
   }
@@ -488,13 +496,6 @@ export function writtenAs(text: string): string[] {
   });
 }
 
-/** A piece of a text: where it stands, and its words. */
-export interface Span {
-  at: number;
-  end: number;
-  text: string;
-}
-
 /** Every value of a type in a text, in order, as written. */
 export const valuesIn = (text: string, name: string): string[] => lookIn(text, name).kept.map((s) => s.text);
 
@@ -507,22 +508,25 @@ export function lookIn(text: string, name: string): { kept: Span[]; dropped: Spa
   const line = lineOf(name);
   if (!line.length) throw new PbError('E_INPUT', `no value type "${name}"`);
   const by = line.find((d) => d.writings);
-  const spans = (by ? patternsOf(by) : [])
-    .flatMap((p) =>
-      [...text.matchAll(p.find)].map((m): Span => {
-        const own = m[0].trim();
-        const at = m.index + m[0].indexOf(own);
-        return { at, end: at + own.length, text: own };
-      }),
-    )
-    .filter((s) => s.text)
-    .sort((a, b) => a.at - b.at || b.end - a.end);
+  const spans = lookUnbroken(text, (read) =>
+    (by ? patternsOf(by) : [])
+      .flatMap((p) =>
+        [...read.matchAll(p.find)].map((m): Span => {
+          const own = m[0].trim();
+          const at = m.index + m[0].indexOf(own);
+          return { at, end: at + own.length, text: own };
+        }),
+      )
+      .filter((s) => s.text),
+  ).sort((a, b) => a.at - b.at || b.end - a.end);
   const kept: Span[] = [];
   const dropped: Span[] = [];
   for (const s of spans) {
     if (kept.some((k) => s.at < k.end && k.at < s.end)) continue;
     const r = readValue(s.text, name);
-    (r.ok || r.could ? kept : dropped).push(s);
+    // Keys and lists hold their texts as they are written.
+    const own = r.ok && plain(Object(r.plain)) ? { ...s, text: text.slice(s.at, s.end) } : s;
+    (r.ok || r.could ? kept : dropped).push(own);
   }
   const apart = dropped.filter(
     (s, i) => ![...kept, ...dropped.slice(0, i)].some((k) => s.at < k.end && k.at < s.end),

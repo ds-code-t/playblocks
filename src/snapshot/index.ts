@@ -121,6 +121,7 @@ export {
   holdsPointed,
   INTERACTIVE,
   NO_PROMPT,
+  norm,
   rolesLike,
   SPACED,
   tickedPartly,
