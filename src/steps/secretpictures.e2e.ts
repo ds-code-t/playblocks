@@ -284,3 +284,79 @@ test('the whole page', async ({ page }) => {
       tell,
     );
 });
+
+test("Playwright's own picture does not show a masked value that something moved between it and the looks", async (t) => {
+  // Each is away for a part of each round, with nothing written at that moment for the most.
+  const every = (does: string, ms: number) => `<script>setInterval(() => { ${does} }, ${ms})</script>`;
+  const PAGES = {
+    classed: `<style>#m { transition: transform 40ms } .on { transform: translateY(200px) }</style>${every('m.classList.toggle("on")', 130)}`,
+    placed: every('m.style.top = "200px"; setTimeout(() => { m.style.top = "" }, 60)', 170),
+    animated: every(
+      "m.animate([{ transform: 'translateY(200px)' }, { transform: 'translateY(200px)' }], 70)",
+      190,
+    ),
+    turning:
+      '<style>@keyframes go { 0%, 49.9% { transform: none } 50%, 100% { transform: translateY(200px) } } #m { animation: go 260ms infinite }</style>',
+  };
+  const dir = freshProject(t, {
+    'playwright.config.ts': `import { defineConfig } from 'playblocks';
+export default defineConfig({ workers: 1, reporter: [['playblocks/reporter']], use: { screenshot: 'on' } });
+`,
+    't.spec.ts': `import { expect, pb, profile, test } from 'playblocks';
+const pages = ${JSON.stringify(PAGES)};
+const open = async (page, more = '') => {
+  await pb('save "{{secret:CARD}}" kept secret as "card"');
+  await page.setContent('<!doctype html><body style="margin:0"><button>Go</button>' +
+    '<div id="m" style="position:relative"><p style="${RED}">' + process.env.PLAYBLOCKS_SECRET_CARD + '</p></div>' + more);
+};
+for (const [name, moves] of Object.entries(pages))
+  for (const wait of [0, 45, 90, 1500])
+    test(name + ' ' + wait, async ({ page }) => {
+      await open(page, moves);
+      await pb('click the "Go" Button');
+      await page.waitForTimeout(wait);
+    });
+// Of a failure it is taken before a hook moves the value, which stands still by the time anyone looks, with nobody
+// looking at it for a while before.
+const light = async (page, more) => {
+  profile({ timeline: 'light' });
+  await open(page, more);
+  await page.waitForTimeout(1700);
+  expect(1).toBe(2);
+};
+test.describe('moved since', () => {
+  test.afterEach(({ page }) => page.evaluate('m.style.top = "200px"'));
+  test('by a script', ({ page }) => light(page));
+});
+// One that is gone by then stood in it all the same.
+test.describe('gone since', () => {
+  test.afterEach(({ page }) => page.evaluate('m.remove()'));
+  test('taken out', ({ page }) => light(page));
+});
+test.describe('cleared since', () => {
+  test.afterEach(({ page }) => page.evaluate('f.value = ""'));
+  test('in a field', async ({ page }) => {
+    await open(page, '<label>Code <input id="f" style="${RED};margin-top:200px"></label>');
+    await pb('enter "{{secret:CARD}}" into the "Code" Textbox');
+    expect(1).toBe(2);
+  });
+});
+test.describe('turned since', () => {
+  test.afterEach(({ page }) => page.evaluate('document.getAnimations()[0].currentTime = 16000'));
+  test('by a style', ({ page }) => light(page, pages.turning.replace('260ms', '20s')));
+});
+`,
+  });
+  await assert.rejects(
+    runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: SECRET }),
+    /4 failed, 16 passed/,
+  );
+  const pictures = (await picturesOf(t, dir)).filter((p) =>
+    /^test-results\/.*test-(finished|failed)-/.test(p.name),
+  );
+  assert.equal(pictures.length, 20);
+  assert.deepEqual(
+    pictures.filter((p) => p.red),
+    [],
+  );
+});

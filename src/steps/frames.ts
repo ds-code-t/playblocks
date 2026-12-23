@@ -197,7 +197,20 @@ export function keptFrame(file: SnapshotFile, drawn?: Drawn, since = maskStamp()
     return masked === text ? name : as(Buffer.from(masked, 'utf8'), type);
   };
   const late = Object.keys(drawing.pictures).length ? screenMasks(since) : [];
-  const shows = (text: string) => late.some((m) => holdsValue(text, m));
+  // As it is written, as a person reads it over the elements it is parted by, or a part in each of several fields.
+  const shows = (html: string) => {
+    const said = saidOn(html);
+    return (
+      late.some((m) => holdsValue(html, m) || holdsValue(said, m)) ||
+      fieldTexts(html).some(
+        (fields) =>
+          fieldsTogether(
+            fields.map((f) => f.text),
+            late,
+          ).size > 0,
+      )
+    );
+  };
   const page = late.length && shows(file.html) ? new Snapshot(file) : undefined;
   const pictured = ([ref, name]: [string, string]): [string, string] => {
     const png = page && shows(page.byRef.get(ref)?.el.outerHTML ?? '') ? assets.get(name) : undefined;

@@ -223,12 +223,13 @@ export class IsolatedWorld {
   }
 
   /**
-   * What a function answers of an element of the page's own process, by DevTools' number for it, called on
-   * it in the world of each document until one answers (that of the document it stands in); undefined where it
-   * is gone.
+   * What a function answers of an element, by DevTools' number for it in its process (the page's own, or that
+   * of a `frame` which has one), called on it in the world of each document until one answers (that of the
+   * document it stands in); undefined where it is gone.
    */
-  async askElement(backendNodeId: number, fn: string): Promise<unknown> {
-    for (const w of this.worlds().filter((x) => x.cdp === this.#top?.cdp)) {
+  async askElement(backendNodeId: number, fn: string, frame?: Frame): Promise<unknown> {
+    const { cdp } = (frame ? this.#own.get(frame) : this.#top) ?? {};
+    for (const w of this.worlds().filter((x) => x.cdp === cdp)) {
       try {
         const { object } = await w.cdp.send('DOM.resolveNode', {
           backendNodeId,

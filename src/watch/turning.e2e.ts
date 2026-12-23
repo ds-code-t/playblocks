@@ -53,6 +53,43 @@ const TOLD: Record<string, { html: string; says: string[] }> = {
     html: `<style>${GO} p::after { content: "New"; display: block; animation: go 9s infinite }</style><p>Key</p>`,
     says: ['New'],
   },
+  'what a style writes in it, of an attribute': {
+    html: `<style>${GO} div { animation: go 9s infinite } p::before { content: "Key " attr(data-key) ": " } p::after { content: "!" }</style><div><p data-key="A-1">Yes</p></div>`,
+    says: ['Key A-1: Yes!'],
+  },
+  'what is drawn in capitals': {
+    html: `<style>${GO} div { animation: go 9s infinite } p { text-transform: uppercase }</style><div><p>Your key</p></div>`,
+    says: ['Your key'],
+  },
+  'a component with something in its slot': {
+    html: `<div id="h"><p>Key</p></div><script>h.attachShadow({ mode: 'open' }).innerHTML = '<style>${GO} div { animation: go 9s infinite }</style><div>Your <slot>none</slot>.</div>'</script>`,
+    says: ['Your Key.'],
+  },
+  'a component in it': {
+    html: `<style>${GO} div { animation: go 9s infinite }</style><div>Your <span id="h">none</span></div><script>h.attachShadow({ mode: 'open' }).innerHTML = '<i>Key</i>'</script>`,
+    says: ['Your Key'],
+  },
+  "one that sets a property of the page's own": {
+    html: '<style>@keyframes w { to { --high: 90px } } i { display: block; animation: w 9s infinite }</style><i>-</i><p>Key</p>',
+    says: ['?'],
+  },
+  'one that sets such a property beside another, in a part of a sheet': {
+    html: '<style>@media all { @keyframes w { to { opacity: .5; --high: 90px } } } i { display: block; animation: w 9s infinite }</style><i>-</i><p>Key</p>',
+    says: ['?'],
+  },
+  'a drawing that moves a part of itself': {
+    html: '<svg><g><text y="20">Key</text><animateTransform attributeName="transform" type="translate" values="0 0;0 90;0 0" dur="9s" repeatCount="indefinite"/></g><text y="50">None</text></svg>',
+    says: ['Key'],
+  },
+  'a drawing that grows': {
+    html: '<svg id="s" height="20"><animate attributeName="height" to="90" dur="9s"/></svg><p>Key</p>',
+    says: ['?'],
+  },
+  'a drawing whose move is over, and one whose has not begun': {
+    html: '<svg><text y="20">Key<animate attributeName="y" to="90" dur="1ms" fill="freeze"/></text><text y="50">Key<set attributeName="y" to="90" begin="9s"/></text></svg>',
+    says: [],
+  },
+  'a marquee': { html: '<marquee>Your <b>key</b></marquee>', says: ['Your key'] },
   'a frame in it': {
     html: `<style>${GO} iframe { animation: go 9s infinite }</style><iframe srcdoc="<p>Key</p>"></iframe>`,
     says: ['?'],
@@ -85,6 +122,62 @@ test('the stamp says what turns by itself on the page, in its frames and its ope
   }
   const field = await open(TOLD['a field in it']!.html);
   assert.deepEqual((await turns(field))[0]!.says, ['', 'Code', 'A-1', 'Seal']);
+  // A sheet of another site says nothing of its rules, so one whose animation says nothing either may move anything.
+  const page = await open('');
+  await page.route('https://*.test/**', (r) =>
+    r.request().url().endsWith('.css')
+      ? r.fulfill({ contentType: 'text/css', body: '@keyframes w { to { --high: 90px } }' })
+      : r.fulfill({
+          contentType: 'text/html',
+          body: '<link rel="stylesheet" href="https://cdn.test/a.css"><i style="display: block; animation: w 9s infinite">-</i>',
+        }),
+  );
+  await page.goto('https://shop.test/');
+  assert.deepEqual(await said(page), ['?']);
+  // In the letters a style draws too, whatever says them.
+  const capitals = await open(
+    `<style>${GO} div { animation: go 9s infinite; text-transform: uppercase } input { text-transform: inherit }</style><div>Your <b>key</b><input value="a-1"></div>`,
+  );
+  assert.deepEqual((await turns(capitals))[0]!.says, [
+    'Your key',
+    'Your  key',
+    'YOUR KEY',
+    'YOUR  KEY',
+    'a-1',
+    'A-1',
+  ]);
+  // What fields hold is told with those beside them, but for one whose letters nobody sees.
+  const boxes = await open(
+    `<style>${GO} i { display: block; animation: go 9s infinite }</style><input value="A"><input type="password" value="B"><i><input value="C"><input value="D"></i><input value="E">`,
+  );
+  assert.deepEqual((await turns(boxes))[0]!.fields, { texts: ['A', '', 'C', 'D', 'E'], from: 2, to: 4 });
+});
+
+test('while a view transition runs, waiting for its page too, anything may have moved at each moment', async (t) => {
+  const open = await pageOf(t);
+  const page = await open('<p id="p">Key</p><div id="d" style="contain: layout"><b>Key</b></div>');
+  assert.deepEqual(await said(page), []);
+  for (const what of ['document', 'd']) {
+    await page.evaluate(
+      `{ const { promise, resolve } = Promise.withResolvers(); const t = ${what}.startViewTransition(() => promise);
+        Object.assign(window, { go: resolve, over: t.finished, ready: t.ready }); undefined }`,
+    );
+    const waits = await turns(page);
+    assert.deepEqual([waits.length, waits[0]!.says], [1, undefined], what);
+    assert.notEqual((await turns(page))[0]!.leg, waits[0]!.leg);
+    await page.evaluate('go(); ready.then(() => {})');
+    assert.ok((await said(page)).includes('?'), what);
+    await page.evaluate('over.then(() => {})');
+    assert.deepEqual(await said(page), [], what);
+  }
+});
+
+test('of a page where more turns than is told of, anything may have moved', async (t) => {
+  const open = await pageOf(t);
+  const rows = (n: number) =>
+    `<style>${GO} p { animation: go 9s infinite }</style>${'<p>Row</p>'.repeat(n)}<p>Key</p>`;
+  assert.equal((await said(await open(rows(299)))).at(-1), 'Key');
+  assert.equal((await said(await open(rows(300)))).at(-1), '?');
 });
 
 test('a leg lasts from one keyframe to the next, in one round', async (t) => {
@@ -123,6 +216,45 @@ test('a leg lasts from one keyframe to the next, in one round', async (t) => {
     document.getAnimations()[0]!.currentTime = 200;
   });
   assert.notEqual((await turns(page))[0]!.leg, stopped!.leg);
+});
+
+test('one that goes by a scroll stands where that has it, and a drawing goes on by its own clock', async (t) => {
+  const open = await pageOf(t);
+  const scrolled = await open(
+    '<style>@keyframes go { to { transform: translateX(90px) } } p { animation: go linear; animation-timeline: scroll() } body { height: 5000px }</style><p>Key</p>',
+  );
+  const at = async (y: number) => {
+    await scrolled.evaluate(
+      (y) =>
+        new Promise((done) => (scrollTo(0, y), requestAnimationFrame(() => requestAnimationFrame(done)))),
+      y,
+    );
+    return (await turns(scrolled))[0]!.leg;
+  };
+  const first = await at(500);
+  assert.equal(await at(500), first);
+  assert.notEqual(await at(900), first, 'further on the same way');
+  const drawn = async (move: string) => {
+    const page = await open(`<svg id="s"><text y="20">Key${move}</text></svg>`);
+    const leg = async (s: number) => {
+      await page.evaluate(
+        (s) => (
+          document.querySelector('svg')!.pauseAnimations(), document.querySelector('svg')!.setCurrentTime(s)
+        ),
+        s,
+      );
+      return (await turns(page))[0]!.leg;
+    };
+    return [await leg(1), await leg(1), await leg(2), await leg(11)];
+  };
+  const [a, still, on, next] = await drawn(
+    '<animate attributeName="y" to="90" dur="9s" repeatCount="indefinite"/>',
+  );
+  assert.deepEqual([still === a, on === a, next === a], [true, true, false], 'one leg each time round');
+  const [b, same, further] = await drawn(
+    '<animate attributeName="y" values="0;90;0" dur="9s" repeatCount="indefinite"/>',
+  );
+  assert.deepEqual([same === b, further === b], [true, false], 'there and back');
 });
 
 test('one that goes round, or beyond its end and back, is on another leg at each moment', async (t) => {

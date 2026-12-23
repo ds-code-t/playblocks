@@ -830,7 +830,7 @@ test('a frame of another site is placed from outside: the page sees no listener 
   await deep.locator('#s').waitFor();
   const file = await new BrowserDriver(page).snapshot();
   assert.match(file.html, /pay here/, 'the frame is laid in');
-  const shown = await boxesShowing(page, { holds: (text) => text.includes('4111') });
+  const { boxes: shown } = await boxesShowing(page, { holds: (text) => text.includes('4111') });
   assert.equal(shown.length, 1);
   assert.equal(await page.evaluate(() => (window as unknown as { heard: number }).heard), 0);
   // Two borders and two frames down, the box is where the text is drawn: its ink is inside, none beside it.

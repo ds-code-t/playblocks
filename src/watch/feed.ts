@@ -53,6 +53,7 @@ import {
   type LeftLog,
   type ObserverApi,
   type ObserverConfig,
+  type Trail,
   type TurnRow,
 } from './observer.ts';
 import { ALWAYS, seenIn, type Spans, spansOf, type Turn } from './onshow.ts';
@@ -92,6 +93,12 @@ interface FeedPerfEntry {
   [field: string]: unknown;
 }
 
+/** A node by DevTools' number for it, in the page's process or in that of a frame which has one. */
+interface NodeAt {
+  backend: number;
+  frame?: Frame;
+}
+
 /** The change feed of one page or one app: all a consumer can do is ask it. */
 interface ChangeFeed {
   /** The page's stamp now; nothing when it cannot be told (the page is gone, the browser has no way). */
@@ -105,10 +112,25 @@ interface ChangeFeed {
   keep(part: keyof FeedParts): Promise<void>;
   /** What appeared, changed or went away since a moment (needs the log kept). */
   changes(since: number): Promise<ChangeEntry[]>;
+  /**
+   * What an element said or showed since a moment and no more (needs the log kept), each with how that element
+   * stands now: none where it was taken out or hidden. With `standing`, what stood there already at that moment too.
+   */
+  passed(since: number, standing?: boolean): Promise<{ was: ChangeEntry; now?: ChangeEntry }[]>;
   /** How the page stood at each moment since then (needs the log kept); undefined where nobody kept it. */
   past(since: number): Promise<PastPage | undefined>;
   /** An element there now, by DevTools' number for it, as the past page knows it (`PastPage.refOf`). */
   nameOf(backend: number): Promise<HolderName | undefined>;
+  /**
+   * Where each of these nodes stood in every frame since a moment, for as long as it was looked at: it is from
+   * now on, till nobody has asked for a second. Undefined of one that was not, or has gone.
+   */
+  trails(nodes: NodeAt[], since: number): Promise<(Trail | undefined)[]>;
+  /**
+   * Whether anything was written or scrolled on the page after a moment, or a style's move ended; true where
+   * nobody counts that.
+   */
+  changedSince(at: number): Promise<boolean>;
   /** Each row the observer sends up from now on (needs the input kept); returns the way to stop. */
   onRow(fn: (row: FeedRow) => void): () => void;
   /** Slow frames, layout shifts and slow interactions so far (needs them kept). */
@@ -162,6 +184,10 @@ const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.
  */
 const HOLDER = `function (el) { const e = el ?? this; return e.ownerDocument === document ? ${ask('holder', 'e')} : undefined; }`;
 
+/** Asked of a node, as `HOLDER` is of an element: it is looked at in each frame from now on, under this key. */
+const trailOf = (key: string): string =>
+  `function () { if (this.ownerDocument !== document) return; ${ask('trail', `this, ${JSON.stringify(key)}`)}; return true; }`;
+
 /** One document with an observer: the page's own first, then each frame's. */
 type Doc = WorldAt | Frame;
 
@@ -214,6 +240,9 @@ class PageFeed implements ChangeFeed {
   /** The element that holds each frame's document, by the document's name, and when each such element was on show. */
   readonly #holders = new Map<string, Promise<HolderName | undefined>>();
   readonly #turns = new Map<string, Turn[]>();
+  /** A number for each frame in a process of its own, whose nodes DevTools numbers anew. */
+  readonly #processes = new WeakMap<Frame, number>();
+  #lastProcess = 0;
   /** How many of them the page may still answer. */
   #unanswered = 0;
   /** What the observers go by to tell a field that holds a secret, and the definitions that brought it. */
@@ -512,10 +541,38 @@ class PageFeed implements ChangeFeed {
   }
 
   changes(since: number): Promise<ChangeEntry[]> {
-    return own('watch', () => this.#changes(since));
+    return own('watch', async () =>
+      (await this.#changes(since))
+        .flat()
+        .sort((a, b) => a.t - b.t)
+        .map(asTold),
+    );
   }
 
-  async #changes(since: number): Promise<ChangeEntry[]> {
+  passed(since: number, standing = false): Promise<{ was: ChangeEntry; now?: ChangeEntry }[]> {
+    return own('watch', async () =>
+      (await this.#changes(standing ? 0 : since)).flatMap((entries) => {
+        /** Each element's next entry, by the one before it. */
+        const next = new Map<KeptEntry, KeptEntry>();
+        const last = new Map<number, KeptEntry>();
+        for (const e of entries) {
+          const before = last.get(e.el);
+          if (before) next.set(before, e);
+          last.set(e.el, e);
+        }
+        return entries.flatMap((e) => {
+          const until = next.get(e)?.t ?? e.gone;
+          if (e.kind === 'hide' || until === undefined || until < since) return [];
+          const now = last.get(e.el)!;
+          const away = now.kind === 'hide' || now.gone !== undefined;
+          return [{ was: asTold(e), ...(away ? {} : { now: asTold(now) }) }];
+        });
+      }),
+    );
+  }
+
+  /** What each document kept since a moment, in the order of time. */
+  async #changes(since: number): Promise<KeptEntry[][]> {
     const docs = await this.#docs();
     const logs = await Promise.all(docs.map((d) => this.#log(d, since)));
     const here = docs.map(async (d, i) => {
@@ -529,13 +586,12 @@ class PageFeed implements ChangeFeed {
     const left = [...this.#left.values()]
       .filter((l) => !logs.some((log) => log?.doc === l.doc))
       .map(async ({ doc, entries, t }) =>
-        seenIn(maskedLog(entries.map((e) => ({ ...e, gone: e.gone ?? t }))).entries, await this.#onShow(doc)),
+        seenIn(
+          maskedLog({ doc, entries: entries.map((e) => ({ ...e, gone: e.gone ?? t })) }).entries,
+          await this.#onShow(doc),
+        ),
       );
-    return (await Promise.all([...left, ...here]))
-      .flat()
-      .filter((e) => e.t >= since)
-      .sort((a, b) => a.t - b.t)
-      .map(({ el, beside, written, gone, ...e }) => e);
+    return (await Promise.all([...left, ...here])).map((entries) => entries.filter((e) => e.t >= since));
   }
 
   past(since: number): Promise<PastPage | undefined> {
@@ -547,6 +603,34 @@ class PageFeed implements ChangeFeed {
     if (!(world instanceof IsolatedWorld)) return undefined;
     const said = await own('watch', () => world.askElement(backend, HOLDER));
     return typeof said === 'string' ? (JSON.parse(said) as HolderName) : undefined;
+  }
+
+  trails(nodes: NodeAt[], since: number): Promise<(Trail | undefined)[]> {
+    return own('watch', async () => {
+      const world = this.#world;
+      if (!nodes.length || !(world instanceof IsolatedWorld)) return [];
+      const said = await this.#tell('trails', String(Date.now() - since));
+      const trails = new Map(
+        said
+          .flatMap((s) => (typeof s === 'string' ? (JSON.parse(s) as Trail[]) : []))
+          .map((trail) => [trail.key, trail]),
+      );
+      return Promise.all(
+        nodes.map(async ({ backend, frame }) => {
+          if (frame && !this.#processes.has(frame)) this.#processes.set(frame, ++this.#lastProcess);
+          const key = `${(frame && this.#processes.get(frame)) ?? 0}.${backend}`;
+          const trail = trails.get(key);
+          if (!trail) await world.askElement(backend, trailOf(key), frame);
+          return trail;
+        }),
+      );
+    });
+  }
+
+  async changedSince(at: number): Promise<boolean> {
+    const said = await own('watch', () => this.#tell('changedAgo'));
+    const ago = said.filter((n) => typeof n === 'number');
+    return !ago.length || Math.min(...ago) < Date.now() - at;
   }
 
   async #past(since: number): Promise<PastPage | undefined> {
@@ -583,7 +667,7 @@ class PageFeed implements ChangeFeed {
     } catch {
       return undefined;
     }
-    const { entries, secret } = maskedLog(kept.entries);
+    const { entries, secret } = maskedLog(kept);
     // A field that held a known secret is a secret field from now on: what the log kept of it is
     // redacted there too, whatever was typed on the way to the secret.
     if (secret.size) await this.#ask(doc, 'secret', JSON.stringify([...secret]));
@@ -631,7 +715,9 @@ function withoutSecrets(states: Stood[]): Stood[] {
 }
 
 /** What a document kept, with every known secret masked, and the elements that held one, by number. */
-function maskedLog(kept: KeptEntry[]): { entries: KeptEntry[]; secret: Set<number> } {
+function maskedLog({ doc, entries: kept }: KeptLog): { entries: KeptEntry[]; secret: Set<number> } {
+  for (const { el, written, text, value } of kept)
+    for (const said of [written ?? text, value]) if (said) masker.follow(said, `${doc}.${el}`);
   const secret = new Set(
     kept.filter((e) => e.value !== undefined && masked(e.value) !== e.value).map((e) => e.el),
   );
@@ -649,6 +735,9 @@ function maskedLog(kept: KeptEntry[]): { entries: KeptEntry[]; secret: Set<numbe
   });
   return { entries, secret };
 }
+
+/** An entry of the log as whoever asks is told of it. */
+const asTold = ({ el, beside, written, gone, ...e }: KeptEntry): ChangeEntry => e;
 
 /** What an observer says of its document's changes alone (`ObserverApi.at`): its count and its start. */
 const treeOf = (at: string): string => {

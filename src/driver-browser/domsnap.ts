@@ -3066,6 +3066,8 @@ export interface Sought {
 
 /** Where a text that shows it stands, with the shadows its style casts and how far it is zoomed in its document. */
 interface Hit {
+  /** The node, by DevTools' number for it. */
+  backend: number;
   doc: number;
   box: Box;
   shadow: string;
@@ -3130,6 +3132,7 @@ export function textShowing(
       const b = L.bounds[li];
       if (b[2] > 0 && b[3] > 0)
         hits.push({
+          backend: N.backendNodeId[ni],
           doc,
           box: { x: b[0] - sx, y: b[1] - sy, w: b[2], h: b[3] },
           shadow: str(L.styles?.[li]?.[0]),

@@ -192,6 +192,16 @@ test('framed', async ({ page }) => {
   await pb('click the "Go" Button');
   await pb(KEEP);
 });
+// In a frame in pieces: of a word, and in boxes with a part in each.
+const pieces = { parted: '<b style=color:#f00>" + k.map((l) => "<i>" + l + "</i>").join("-") + "</b>',
+  boxed: '" + k.map((l) => "<input style=color:#f00;width:90px value=" + l + ">").join("") + "' };
+for (const [name, body] of Object.entries(pieces)) test(name, async ({ page }) => {
+  await open(page, '<h1>Shop</h1><button>Go</button><iframe id=f style="width:500px;height:120px"></iframe>' +
+    '<script>{ const k = ["Kv7", "' + name + '", "qZ9x"]; f.srcdoc = "' + body + '" }</script>');
+  await pb('click the "Go" Button');
+  await pb('click the "Go" Button');
+  await pb('save "' + keyOf(name) + '" kept secret as "key"');
+});
 test('elsewhere', async ({ page }) => {
   await page.route('https://bank.test/**', (r) => r.fulfill({ contentType: 'text/html',
     body: '<!doctype html><body style="font:20px sans-serif">' + cell('elsewhere') }));
@@ -251,7 +261,7 @@ test('big', async ({ page }) => {
   await pb('click the "Go" Button');
 });
 `,
-    ['framed', 'elsewhere', 'moved', 'turning', 'gone', 'popup', 'rooted', 'big'],
+    ['framed', 'parted', 'boxed', 'elsewhere', 'moved', 'turning', 'gone', 'popup', 'rooted', 'big'],
     /^passed$/,
   );
 });
@@ -263,10 +273,10 @@ test('nor where a style or a script moves it there and back between two looks, p
     t,
     `
 const JUMP = '@keyframes go { 0%,49.9% { transform: none } 50%,100% { transform: translateY(200px) } } ';
-const goes = (name, css, body) => test(name, async ({ page }) => {
+const goes = (name, css, body, key = keyOf(name)) => test(name, async ({ page }) => {
   await open(page, '<style>' + css + '</style><button>Go</button>' + body);
   for (let i = 0; i < 8; i++) await pb('click the "Go" Button');
-  await pb('save "' + keyOf(name) + '" kept secret as "key"');
+  await pb('save "' + key + '" kept secret as "key"');
 });
 const moving = (name) => '<div class=m>' + cell(name) + '</div>';
 const within = (mode, name) => '<div id=h></div><script>h.attachShadow({ mode: "' + mode + '" }).innerHTML = "<style>' + JUMP +
@@ -285,11 +295,29 @@ goes('written', '', '<div id=m>' + cell('written') + '</div>' + every('m.style.t
 goes('classed', '.on { position: relative; top: 200px }', '<div id=m>' + cell('classed') + '</div>' + every('m.className = on ? "" : "on"'));
 goes('scrolled', '#l { height: 120px; overflow: auto }', '<div id=l><p>One</p><p>Two</p>' + cell('scrolled') +
   '<div style="height:900px"></div></div>' + every('l.scrollTop = on ? 0 : 60'));
+// What a style moves by a property of the page's own, what it writes itself or draws in capitals, a part in each
+// of several fields, what stands in a slot; a drawing's own move, a marquee, and a picture of how the page was.
+const jumps = (body, css = '') => [JUMP + '.m { animation: go 240ms infinite } ' + css, '<div class=m>' + body + '</div>'];
+goes('owned', '@keyframes own { 0%,49.9% { --y: 0px } 50%,100% { --y: 200px } } .p { animation: own 240ms infinite } .p i { display: block; height: var(--y) }',
+  '<div class=p><i></i></div>' + cell('owned'));
+goes('styled', ...jumps('<p id=w style=color:#f00></p><script>w.dataset.key = ' + shown('styled') + '</script>', '#w::before { content: attr(data-key) }'));
+goes('capitals', ...jumps('<p id=c style="color:#f00;text-transform:uppercase"></p><script>c.textContent = ' + shown('capitals') +
+  '.toLowerCase()</script>'), keyOf('capitals').toUpperCase());
+goes('boxes', ...jumps(['Kv7', 'boxes', 'qZ9x'].map((part) => '<input style="color:#f00;width:90px" value=' + part + '>').join('')));
+goes('slotted', '', '<div id=h>' + cell('slotted') + '</div><script>h.attachShadow({ mode: "open" }).innerHTML = "<style>' + JUMP +
+  'section { animation: go 240ms infinite }</style><section><slot></slot></section>"</script>');
+goes('drawn', '', '<svg width=600 height=300><g><text y=30 fill="#f00" id=t></text><animateTransform attributeName=transform type=translate ' +
+  'calcMode=discrete values="0 0;0 200" dur=240ms repeatCount=indefinite /></g></svg><script>t.textContent = ' + shown('drawn') + '</script>');
+goes('marquee', '', '<marquee scrollamount=150 scrolldelay=60 truespeed><b style=color:#f00 id=t></b></marquee><script>t.textContent = ' +
+  shown('marquee') + '</script>');
+goes('transition', '', '<div id=m>' + cell('transition') + '</div><script>{ let on; const go = () => document.startViewTransition(() => {' +
+  'on = !on; m.style.marginTop = on ? "200px" : "" }).finished.then(() => setTimeout(go, 60)); go() }</script>');
 // One that stands still beside something that turns.
 goes('beside', '@keyframes go { to { opacity: .3 } } .s { animation: go .2s infinite alternate }', '<p class=s>Live</p>' + cell('beside'));
 `,
     [
       ...['jumping', 'pushed', 'lettered', 'passing', 'rooted', 'closed', 'written', 'classed', 'scrolled'],
+      ...['owned', 'styled', 'capitals', 'boxes', 'slotted', 'drawn', 'marquee', 'transition'],
       'beside',
     ],
     /^passed$/,
@@ -298,6 +326,35 @@ goes('beside', '@keyframes go { to { opacity: .3 } } .s { animation: go .2s infi
     p.startsWith('test-results/t-beside/pb-shots/') ? [darkIn(png)] : [],
   );
   assert.ok(dark.filter((part) => part > 0.001 && part < 0.1).length > dark.length / 2, dark.join(' '));
+});
+
+test('nor how one begins that the page writes letter by letter, known beforehand or only later', async (t) => {
+  // From three letters on, in a file and in a picture: what each held before that was found out too.
+  const dir = await leavesNone(
+    t,
+    `
+const letters = (name, over) => '<script>{ const p = document.querySelector(".k"); const k = [...' + shown(name) + ']; let n = 0;' +
+  'const go = setInterval(() => { n++; p.textContent = k.slice(0, n).join(""); if (n % 5 === 4) console.log("so far " + p.textContent);' +
+  'if (n > k.length + 3) { ' + (over ? 'n = 0' : 'clearInterval(go)') + ' } }, 30) }</script>';
+const writes = (name, over, first) => test(name, async ({ page }) => {
+  const keep = () => pb('save "' + keyOf(name) + '" kept secret as "key"');
+  if (first) await keep();
+  await open(page, '<button>Go</button><p role=status class=k style=color:#f00></p>' + letters(name, over));
+  for (let i = 0; i < 6; i++) await pb('click the "Go" Button');
+  if (!first) await keep();
+  await pb('click the "Go" Button');
+  await page.waitForTimeout(600);
+});
+writes('again', true, true);
+writes('once', false, true);
+writes('later', true, false);
+`,
+    ['again', 'once', 'later'],
+    /^passed$/,
+  );
+  const files = ran(dir);
+  for (const name of ['again', 'once', 'later'])
+    assert.deepEqual(holding(files, keyOf(name).slice(0, 5)), [], name);
 });
 
 test('nor where the test fails, before or after that line, or a cleanup says it', async (t) => {

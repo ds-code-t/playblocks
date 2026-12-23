@@ -3,7 +3,7 @@
 // chosen option), and the page itself is never written.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { type Browser, chromium, type TestInfo } from '@playwright/test';
+import { type Browser, chromium, type Frame, type Page, type TestInfo } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { EVERYWHERE, type PictureBox, shot } from '../driver-browser/index.ts';
 import { decodePng } from '../select/index.ts';
@@ -221,6 +221,9 @@ const JUMPING: Record<string, string> = {
   'each letter of it': `<style>${JUMP} i { display: inline-block; animation: go 3s infinite }</style><p>${LETTERS}</p>`,
   'what stands above it, which opens': `<style>@keyframes go ${HALF('height: 0 | height: 300px')} div { animation: go 3s infinite }</style><div></div><p>Moving-W9x</p>`,
   'whether it shows': `<style>@keyframes go ${HALF('opacity: 0 | opacity: 1')} p { animation: go 3s infinite }</style><p>Moving-W9x</p>`,
+  'whether it is there at all': `<style>@keyframes go ${HALF('display: none | display: block')} p { animation: go 3s infinite }</style><p>Moving-W9x</p>`,
+  'fields it stands in, a part in each': `<style>${JUMP} div { animation: go 3s infinite } input { width: 200px }</style><div><input value="Moving"><input value="W9x"></div>`,
+  "what reads a property of the page's own": `<style>@keyframes go ${HALF('--down: 0px | --down: 300px')} div { animation: go 3s infinite } i { display: block; height: var(--down) }</style><div><i></i></div><p>Moving-W9x</p>`,
   'the field it stands in': `<style>${JUMP} div { animation: go 3s infinite }</style><div><input value="Moving-W9x"></div>`,
   'something in an open shadow root': `<div id="h"></div><script>h.attachShadow({ mode: 'open' }).innerHTML =
     '<style>${JUMP} p { color: #f00; font: bold 40px sans-serif; animation: go 3s infinite }</style><p>Moving-W9x</p>'</script>`,
@@ -265,6 +268,131 @@ for (const [what, html] of Object.entries(JUMPING))
     assert.equal(red(png), 0);
   });
 
+/** Pages that show the value at the top, and what takes it 300 pixels down, where a script of theirs does so. */
+const AWAY = (on: boolean) => (on ? 'translateY(300px)' : 'none');
+const TAKEN: Record<string, { html: string; most: number; at?: (page: Page) => Frame }> = {
+  itself: { html: '<p id="p">Moving-W9x</p>', most: 0.4 },
+  'what it stands in, a letter of it by itself': {
+    html: `<div id="p"><p>${LETTERS}</p></div>`,
+    most: 0.4,
+  },
+  'something in a closed shadow root': {
+    html: `<div id="h"></div><script>{ const r = h.attachShadow({ mode: 'closed' });
+      r.innerHTML = '<p style="color: #f00; font: bold 40px sans-serif; margin: 0">Moving-W9x</p>'; window.p = r.querySelector('p') }</script>`,
+    most: 0.4,
+  },
+  'the frame it stands in': {
+    html: `<iframe id="p" style="border:0;height:80px" srcdoc="<b style='color:red;font:bold 40px sans-serif'>Moving-W9x</b>"></iframe>`,
+    most: 0.5,
+  },
+  'a frame of another site it stands in': {
+    html: `<iframe id="p" style="border:0;height:80px" src="https://pay.test/frame"></iframe>`,
+    most: 0.5,
+  },
+  'something in a frame of another site': {
+    html: `<iframe style="border:0;height:450px" src="https://pay.test/frame"></iframe>`,
+    most: 1,
+    at: (page) => page.frames()[1]!,
+  },
+  'something in a frame': {
+    html: `<iframe style="border:0;height:450px" srcdoc="<b id='p' style='display:block;color:red;font:bold 40px sans-serif'>Moving-W9x</b>"></iframe>`,
+    most: 1,
+    at: (page) => page.frames()[1]!,
+  },
+};
+
+for (const [what, { html, most, at = (page: Page) => page.mainFrame() }] of Object.entries(TAKEN))
+  test(`a script that takes a masked value away and back between two looks shows it in no picture: ${what}`, async (t) => {
+    const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+    t.after(() => page.close());
+    const owner = {};
+    addSecret('Moving-W9x', { owner });
+    t.after(() => dropMasks(owner));
+    await feedOf(page).keep('log');
+    const framed = '<b id="p" style="display:block;color:red;font:bold 40px sans-serif">Moving-W9x</b>';
+    await page.route('https://*.test/**', (r) =>
+      r.fulfill({
+        contentType: 'text/html',
+        body: r.request().url().includes('pay')
+          ? framed
+          : `<!doctype html><body style="margin:0"><style>p { color: #f00; font: bold 40px sans-serif; margin: 0 }</style>${html}`,
+      }),
+    );
+    await page.goto('https://shop.test/');
+    /** The page once it has drawn it there. */
+    const take = (on: boolean) =>
+      at(page).evaluate(
+        (to: string) =>
+          new Promise<void>((done) => {
+            (window as unknown as { p: HTMLElement }).p.style.transform = to;
+            requestAnimationFrame(() => requestAnimationFrame(() => done()));
+          }),
+        AWAY(on),
+      );
+    await take(true);
+    assert.ok(red(await shot(page, { measured: true })) > 0, 'the page does show it');
+    const masks = maskCover(page, true);
+    let looks = 0;
+    const png = await shot(page, {
+      cover: async () => {
+        looks++;
+        await take(false);
+        const said = await masks.cover();
+        await take(true);
+        return said;
+      },
+    });
+    assert.equal(looks, 4, 'taken again each time');
+    assert.equal(red(png), 0);
+    assert.ok(dark(png) <= most, dark(png).toFixed(2));
+    // Once it stands still, it is covered where it stands, at the first go.
+    await take(false);
+    await page.waitForTimeout(50);
+    const still = await shot(page);
+    assert.deepEqual([red(still), dark(still) < 0.15], [0, true], dark(still).toFixed(2));
+  });
+
+for (const [what, comes, goes] of [
+  ['an element', "at.innerHTML = '<p>Moving-W9x</p>'", "at.innerHTML = ''"],
+  ['the words of one', "at.firstChild.textContent = 'Moving-W9x'", "at.firstChild.textContent = '-'"],
+  ['one that is hidden again', 'at.hidden = false', 'at.hidden = true'],
+] as const)
+  test(`no picture shows a masked value that comes and goes between two looks, beside one that stands still: ${what}`, async (t) => {
+    const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+    t.after(() => page.close());
+    const owner = {};
+    addSecret('Moving-W9x', { owner });
+    t.after(() => dropMasks(owner));
+    await feedOf(page).keep('log');
+    const hides = comes.includes('hidden');
+    await page.setContent(
+      `<body style="margin:0"><style>p { color: #f00; font: bold 40px sans-serif; margin: 0 }</style><p>Moving-W9x</p>
+       <div id="at" style="position:absolute;top:300px;left:200px" ${hides ? 'hidden' : ''}><p>${hides ? 'Moving-W9x' : '-'}</p></div>`,
+    );
+    const now = async (does: string) => {
+      await page.evaluate(does);
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+    };
+    if (!hides) await now(goes);
+    const masks = maskCover(page, true);
+    let looks = 0;
+    const png = await shot(page, {
+      cover: async () => {
+        if (looks++) await now(goes);
+        const said = await masks.cover();
+        await now(comes);
+        return said;
+      },
+    });
+    assert.deepEqual([looks, red(png)], [4, 0]);
+    // What comes and stays is covered where it is, and so is what has gone for good.
+    assert.ok(dark(await shot(page)) < 0.2, 'come');
+    await now(goes);
+    assert.ok(dark(await shot(page)) < 0.1, 'gone');
+  });
+
 test('a read under the very stamp of a picture does not say where what a style moves stood in it', async (t) => {
   const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
   t.after(() => page.close());
@@ -287,6 +415,14 @@ test('a read under the very stamp of a picture does not say where what a style m
     still.every((boxes) => boxes.length === 1 && boxes[0]!.width <= 800),
     JSON.stringify(still),
   );
+  // Nothing tells what turns in a closed shadow root, so of one that shows it no read says where it stood.
+  await page.setContent(
+    `<div id="h"></div><script>h.attachShadow({ mode: 'closed' }).innerHTML = '<p>Moving-W9x</p>'</script>`,
+  );
+  await pageRead(page);
+  const closed = await besidePage({} as TestInfo, page);
+  await closed.taken(false);
+  assert.deepEqual(closed.shown.boxes(text), [EVERYWHERE]);
   const turning = await told(
     '@keyframes go { to { transform: translateY(300px) } } p { animation: go 1s linear infinite alternate }',
   );

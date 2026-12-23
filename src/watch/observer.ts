@@ -13,6 +13,7 @@
 
 import type { SecretFieldDef } from '../driver/index.ts';
 import type { StoodKeeper, StoodRules } from './stood.ts';
+import type { Turning } from './turning.ts';
 
 /** The parts of the observer a page may carry; a part costs nothing until something keeps it. */
 export interface FeedParts {
@@ -74,6 +75,17 @@ export interface TurnRow extends HolderName {
   on: boolean;
 }
 
+/** Where a node stood in each frame since a moment: the box round all its places, in its document's window. */
+export interface Trail {
+  key: string;
+  /** For so many ms it was looked at. */
+  ago: number;
+  /** It stood at one place alone. */
+  still: boolean;
+  /** Left, top, right and bottom. */
+  round: [number, number, number, number];
+}
+
 export interface ObserverConfig {
   /** The name the observer answers under in its own world. */
   name: string;
@@ -120,6 +132,15 @@ export interface ObserverApi {
   typed(): void;
   answered(): void;
   /**
+   * This node shows what no picture may: where it stands is noted in each frame, till nobody has asked for
+   * its trail (`trails`) for a second.
+   */
+  trail(node: Node, key: string): void;
+  /** Where each such node stood since so many ms ago, as JSON (`Trail`); one that has gone is left out. */
+  trails(ago: number): string;
+  /** So many ms ago something was last written or scrolled here, or a style's move ended. */
+  changedAgo(): number;
+  /**
    * Whether the field that has the focus in this document holds a secret, by the definitions of who asks; undefined where no field that takes text has it, or it is where nothing here sees (a closed
    * shadow root).
    */
@@ -137,7 +158,7 @@ export function feedObserver(
   cfg: ObserverConfig,
   isSecretField: (el: Element, fields: readonly SecretFieldDef[]) => boolean,
   begins: (text: string, typed: string, from: number, own?: number) => boolean,
-  repeated: (text: string, secret: string, seen: Map<string, number>) => boolean,
+  repeated: (text: string, secret: string, seen: Map<string, number[]>) => unknown,
   cutShort: (text: string, n: number, longest?: number) => string,
   stoodKeeper: (
     doc: string,
@@ -179,7 +200,7 @@ export function feedObserver(
   }
   let secrets: Secret[] = [];
   /** Those the page was not seen to repeat, each with the words that held letters of it (`repeated`). */
-  let followed: { typing: number; secret: string; seen: Map<string, number> }[] = [];
+  let followed: { typing: number; secret: string; seen: Map<string, number[]> }[] = [];
   let holding = false;
   let typingNow = 0;
   /** How the page stood, from the log's start: what a check of the past is asked of. */
@@ -271,6 +292,12 @@ export function feedObserver(
   // ---- every change of the document, counted ----
   let any = 0;
   let tree = 0;
+  /** When something was last written or scrolled, or a style's move ended. */
+  let changedAt = performance.now();
+  const count = () => {
+    any++;
+    changedAt = performance.now();
+  };
   // A document written in place (document.open) loses every listener: each is kept here and put
   // back when the document's own children change.
   const heard: [EventTarget, string, EventListener, AddEventListenerOptions][] = [];
@@ -289,7 +316,7 @@ export function feedObserver(
   let ready = document.readyState !== 'loading';
   const changed = (list: MutationRecord[]) => {
     if (!list.length) return;
-    any++;
+    count();
     if (followed.length) watchFor(written(list));
     let kids = false;
     let rewritten = false;
@@ -323,15 +350,13 @@ export function feedObserver(
   let scrolls = 0;
   const scrolled = (e: Event) => {
     if (e.target !== document) scrolls++;
+    changedAt = performance.now();
   };
   hear(document, 'scroll', scrolled, { passive: true });
   // One that fades in or out is drawn by the compositor, which moves no counter: a read made meanwhile
   // holds it half drawn, and is over once it has come or gone.
   const FADES = ['transitionend', 'animationend', 'transitioncancel', 'animationcancel'];
-  const faded = () => {
-    any++;
-  };
-  for (const type of FADES) hear(document, type, faded, { passive: true });
+  for (const type of FADES) hear(document, type, count, { passive: true });
   hear(document, 'input', (e: Event) => {
     const el = e.composedPath()[0];
     if (!(el instanceof Element)) return;
@@ -374,7 +399,7 @@ export function feedObserver(
   };
   const inRoots = new MutationObserver((list) => {
     if (!list.length) return;
-    any++;
+    count();
     if (followed.length) watchFor(written(list));
     rootsIn(list);
     if (parts.log && ready) logged(list);
@@ -387,7 +412,7 @@ export function feedObserver(
       openRoots.push(new WeakRef(r));
       inRoots.observe(r, every);
       r.addEventListener('scroll', scrolled, { capture: true, passive: true });
-      for (const type of FADES) r.addEventListener(type, faded, { capture: true, passive: true });
+      for (const type of FADES) r.addEventListener(type, count, { capture: true, passive: true });
       found = true;
       stood?.again(el);
     }
@@ -411,7 +436,7 @@ export function feedObserver(
   const upToDate = () => {
     const inside = inRoots.takeRecords();
     if (inside.length) {
-      any++;
+      count();
       rootsIn(inside);
       if (parts.log && ready) logged(inside);
     }
@@ -442,11 +467,42 @@ export function feedObserver(
       .split(',')
       .some((n, i) => i % 2 === 1 && (Number(n) < 0 || Number(n) > 1));
   /**
+   * The page's `@keyframes` that set a property of its own (`--x`), by name: an effect leaves that out of
+   * what it says it draws, and whatever reads the property moves by it. Looked for again once there are
+   * more rules or fewer; those of a sheet from elsewhere that the browser lets nobody read are not known.
+   */
+  let ownProperties: { rules: number; names: Set<string> } = { rules: -1, names: new Set() };
+  const setsOwnProperty = (name: string): boolean => {
+    const rulesOf = (of: { cssRules: CSSRuleList } | null | undefined): CSSRule[] => {
+      try {
+        return Array.from(of?.cssRules ?? []);
+      } catch {
+        return [];
+      }
+    };
+    const top = [document, ...rootsHere()]
+      .flatMap((r) => [...Array.from(r.styleSheets), ...Array.from(r.adoptedStyleSheets ?? [])])
+      .flatMap(rulesOf);
+    if (top.length !== ownProperties.rules) {
+      const names = new Set<string>();
+      const look = (rule: CSSRule): void => {
+        if (rule instanceof CSSKeyframesRule) {
+          const sets = rulesOf(rule).flatMap((k) => Array.from((k as CSSKeyframeRule).style));
+          if (sets.some((property) => property.startsWith('--'))) names.add(rule.name);
+        } else if (rule instanceof CSSImportRule) rulesOf(rule.styleSheet).forEach(look);
+        else if (rule instanceof CSSGroupingRule) rulesOf(rule).forEach(look);
+      };
+      top.forEach(look);
+      ownProperties = { rules: top.length, names };
+    }
+    return ownProperties.names.has(name);
+  };
+  /**
    * For each animation's effect: where its keyframes stand, whether it moves its element alone, and
    * whether it goes one way from each to the next.
    */
   const framed = new WeakMap<AnimationEffect, { stops: number[]; alone: boolean; oneWay: boolean }>();
-  const framesOf = (effect: KeyframeEffect) => {
+  const framesOf = (effect: KeyframeEffect, name: string | undefined) => {
     let f = framed.get(effect);
     if (!f) {
       const frames = effect.getKeyframes();
@@ -454,7 +510,8 @@ export function feedObserver(
       const easings = [effect.getTiming().easing ?? 'linear', ...frames.map((k) => k.easing)];
       f = {
         stops: frames.map((k) => k.computedOffset),
-        alone: drawn.every((p) => ALONE.test(p)),
+        // One that says nothing of what it draws sets a property of the page's own.
+        alone: drawn.length > 0 && drawn.every((p) => ALONE.test(p)) && !(name && setsOwnProperty(name)),
         oneWay:
           !easings.some(goesBeyond) &&
           !drawn.some((p) => /^(rotate|offset)/.test(p)) &&
@@ -464,60 +521,218 @@ export function feedObserver(
     }
     return f;
   };
-  /** What is drawn in an element: its words in a row, each by itself, and those of its fields and pictures; none where it is not told. */
-  const drawnIn = (el: Element): string[] | undefined => {
-    const all = [el, ...Array.from(el.querySelectorAll('*'))];
-    const words = textsOf(el);
-    if (all.length > 500 || words.length >= 300) return undefined;
-    const says = [words.join('')];
-    if (words.length > 1) says.push(words.join(' '));
-    for (const e of all) {
-      if (e.shadowRoot || /^(iframe|frame|object|embed)$/.test(e.localName)) return undefined;
+  /** What a style writes in front of an element, or behind it. */
+  const writtenBy = (el: Element, pseudo: string): string =>
+    (getComputedStyle(el, pseudo).content.match(/"(?:[^"\\]|\\.)*"/g) ?? [])
+      .map((text) => text.slice(1, -1).replace(/\\(.)/g, '$1'))
+      .join('');
+  /** What is drawn in something: its words in a row and each by itself, and what its fields hold in a row with those round it. */
+  type Drawn = Pick<Turning, 'says' | 'fields'>;
+  const FIELDS = 'input, textarea, select';
+  /** What a field shows; nothing of one that shows dots, or none. */
+  const shownBy = (e: Element): string => {
+    const { value, type } = e as HTMLInputElement;
+    return typeof value !== 'string' || /^(password|hidden)$/.test(type) ? '' : value;
+  };
+  /** What the fields of an element hold, among the nearest of those before and after it. */
+  const fieldsRound = (mine: Element[]): Turning['fields'] => {
+    if (!mine.length) return undefined;
+    const all = Array.from((mine[0].getRootNode() as Document | ShadowRoot).querySelectorAll(FIELDS));
+    const [first, last] = [all.indexOf(mine[0]), all.indexOf(mine[mine.length - 1])];
+    if (all.length < 2 || first < 0) return undefined;
+    const told = (of: Element[]) => of.map((e) => (secretEls.has(e) || isSecret(e) ? '' : shownBy(e)));
+    const before = told(all.slice(Math.max(0, first - 12), first));
+    const own = told(mine);
+    return {
+      texts: [...before, ...own, ...told(last < 0 ? [] : all.slice(last + 1, last + 13))],
+      from: before.length,
+      to: before.length + own.length,
+    };
+  };
+  /** An element's as it was last looked through, which stands until something is written. */
+  const drawnThen = new WeakMap<Element, { any: number; drawn: Drawn | undefined }>();
+  /**
+   * What is drawn in an element: the words in it as the page wrote them, and as a style draws them where that
+   * is in other letters, those a style writes among them, what stands in a component's own part and in its
+   * slots, and what its fields and pictures say. None where that is not told: a frame, a field that holds a
+   * secret, or more than is asked for.
+   */
+  const drawnIn = (el: Element): Drawn | undefined => {
+    const then = drawnThen.get(el);
+    if (then?.any === any) return then.drawn;
+    const words: string[] = [];
+    const styled: string[] = [];
+    const said: string[] = [];
+    const own: Element[] = [];
+    let many = 0;
+    let letters = 0;
+    const word = (text: string, transform: string) => {
+      if (!text) return;
+      letters += text.length;
+      words.push(text);
+      styled.push(styledLetters(text, transform));
+    };
+    /** Whether all of it could be told. */
+    const look = (n: Node, transform: string): boolean => {
+      if (n.nodeType === 3) word((n as Text).data, transform);
+      if (n.nodeType !== 1) return true;
+      const e = n as Element;
+      if (/^(script|style|template|noscript)$/.test(e.localName)) return true;
+      if (++many > 500 || letters > 2000 || /^(iframe|frame|object|embed)$/.test(e.localName)) return false;
+      const by = getComputedStyle(e).textTransform;
       for (const name of ['placeholder', 'alt', 'label']) {
         const text = e.getAttribute(name);
-        if (text) says.push(text);
+        if (text) said.push(text, styledLetters(text, by));
       }
-      const { value, type } = e as HTMLInputElement;
-      if (typeof value !== 'string' || !value || type === 'password') continue;
-      if (secretEls.has(e) || isSecret(e)) return undefined;
-      says.push(value);
+      if (e.matches(FIELDS)) {
+        const value = shownBy(e);
+        if (value && (secretEls.has(e) || isSecret(e))) return false;
+        own.push(e);
+        if (value) said.push(value, styledLetters(value, by));
+        if (e.localName !== 'select') return true;
+      }
+      const filled = e instanceof HTMLSlotElement ? e.assignedNodes() : [];
+      const inside = filled.length ? filled : Array.from((e.shadowRoot ?? e).childNodes);
+      word(writtenBy(e, '::marker') + writtenBy(e, '::before'), by);
+      const told = inside.every((k) => look(k, by));
+      word(writtenBy(e, '::after'), by);
+      return told;
+    };
+    const told = look(el, '');
+    const says = [words.join('')];
+    if (words.length > 1) says.push(words.join(' '));
+    if (styled.some((text, i) => text !== words[i])) says.push(styled.join(''), styled.join(' '));
+    says.push(...new Set(said));
+    const drawn = told ? { says, fields: fieldsRound(own) } : undefined;
+    drawnThen.set(el, { any, drawn });
+    return drawn;
+  };
+  /** A view transition in a document: while it runs the page shows a picture of how it was. */
+  const TRANSITION = ':active-view-transition';
+  const hasTransitions = CSS.supports(`selector(${TRANSITION})`);
+  /** What else no list of a document's animations has, a drawing's own (SVG) and a `<marquee>`: those here since something was last written. */
+  let unlistedThen: { any: number; all: Element[] } = { any: -1, all: [] };
+  const unlistedHere = (): Element[] => {
+    if (unlistedThen.any !== any) {
+      const all = [document, ...rootsHere()].flatMap((r) =>
+        Array.from(r.querySelectorAll('animate, animateTransform, animateMotion, set, marquee')),
+      );
+      unlistedThen = { any, all };
     }
-    return says.join('').length > 2000 ? undefined : says;
+    return unlistedThen.all;
+  };
+  /** What one of these moves, and the leg it is on; nothing where it moves nothing now. */
+  const unlisted = (e: Element): (Drawn & { leg: string | number }) | undefined => {
+    if (!(e instanceof SVGAnimationElement)) return { leg: performance.now(), ...drawnIn(e) };
+    const target = e.targetElement;
+    if (!target) return undefined;
+    const now = e.getCurrentTime();
+    let began: number;
+    try {
+      began = e.getStartTime();
+    } catch {
+      // It has not begun, or is over.
+      return undefined;
+    }
+    if (began > now) return undefined;
+    // One with no length puts a value in place, once.
+    let length = Number.POSITIVE_INFINITY;
+    try {
+      length = e.getSimpleDuration();
+    } catch {}
+    const oneWay =
+      (e.getAttribute('values') ?? '').split(';').length < 3 &&
+      e.localName !== 'animateMotion' &&
+      e.getAttribute('type') !== 'rotate';
+    const pass = length < Number.POSITIVE_INFINITY ? Math.floor((now - began) / length) : 0;
+    // A drawing moves nothing around it but by its own size.
+    const grows =
+      !target.ownerSVGElement && /^(width|height|style|class)$/.test(e.getAttribute('attributeName') ?? '');
+    return { leg: `${numberOf(e)}.${began}.${oneWay ? pass : now}`, ...(grows ? {} : drawnIn(target)) };
   };
   const turning = () => {
-    const out: { leg: string; says?: string[]; beside?: [string, string] }[] = [];
-    let n = 0;
-    for (const r of [document, ...rootsHere()])
+    const out: Turning[] = [];
+    /** Whether so many are told already; the last then says that the page may have moved anything. */
+    const add = (el: Element, leg: string | number, drawn: Drawn): boolean => {
+      const { says, fields } = drawn;
+      if (says && !says.some((text) => text.trim())) return false;
+      if (out.length === TURNING) {
+        out.push({ leg: `${doc}.${performance.now()}` });
+        return true;
+      }
+      out.push({
+        leg: `${doc}.${leg}`,
+        says,
+        ...(fields ? { fields } : {}),
+        ...(says && says[0]!.length < 100
+          ? { beside: [touching(el, 'previousSibling'), touching(el, 'nextSibling')] as [string, string] }
+          : {}),
+      });
+      return false;
+    };
+    for (const e of unlistedHere()) {
+      const moves = ours(e) ? undefined : unlisted(e);
+      if (moves && add(e, moves.leg, moves)) return out;
+    }
+    for (const r of [document, ...rootsHere()]) {
+      const transition = hasTransitions && r.querySelector(TRANSITION);
+      if (transition && add(transition, performance.now(), {})) return out;
       for (const a of r.getAnimations?.() ?? []) {
         const effect = a.effect as KeyframeEffect | null;
         const el = effect?.target;
         if (!effect || !el || a.playState === 'finished' || ours(el)) continue;
-        if (++n > TURNING) return [...out, { leg: `${doc}.${performance.now()}` }];
-        const { stops, alone, oneWay } = framesOf(effect);
+        const { stops, alone, oneWay } = framesOf(effect, (a as CSSAnimation).animationName);
         const { pseudoElement } = effect;
-        const style = () => getComputedStyle(el, pseudoElement);
         // One out of the flow moves nothing around it, whatever of it changes.
-        const says =
-          !alone && !/^(absolute|fixed)$/.test(style().position)
-            ? undefined
-            : pseudoElement
-              ? [style().content.replace(/^(none|normal)$|^"|"$/g, '')]
-              : drawnIn(el);
-        if (says && !says.some((text) => text.trim())) continue;
+        const inPlace = alone || /^(absolute|fixed)$/.test(getComputedStyle(el, pseudoElement).position);
+        const drawn = inPlace && (pseudoElement ? { says: [writtenBy(el, pseudoElement)] } : drawnIn(el));
         const { currentIteration, progress } = effect.getComputedTiming();
         const stop = stops.filter((at) => at <= (progress ?? -1)).length;
         // One that goes by a scroll, or stands still until a script goes on with it, is where it is.
         const clocked = oneWay && a.playState === 'running' && a.timeline === document.timeline;
-        const leg = [doc, numberOf(el), pseudoElement, a.startTime, currentIteration, stop];
-        out.push({
-          leg: [...leg, clocked ? '' : progress].join('.'),
-          says,
-          ...(says && says[0]!.length < 100
-            ? { beside: [touching(el, 'previousSibling'), touching(el, 'nextSibling')] }
-            : {}),
-        });
+        const leg = [
+          numberOf(el),
+          pseudoElement,
+          a.startTime,
+          currentIteration,
+          stop,
+          clocked ? '' : progress,
+        ];
+        if (add(el, leg.join('.'), drawn || {})) return out;
       }
+    }
     return out;
+  };
+
+  // ---- where what no picture may show stands, frame by frame ----
+  /** How long a node is looked at after its trail was last asked for (ms). */
+  const TRAILED = 1000;
+  type Placed = Trail['round'];
+  const trailed = new Map<
+    string,
+    { node: Node; of: Element | Range; began: number; been: { t: number; at: Placed }[] }
+  >();
+  let trailedTo = 0;
+  let trailing = false;
+  /** Where each of them stands now, noted where that is another place. */
+  const place = () => {
+    for (const trail of trailed.values()) {
+      const { node, of, been } = trail;
+      if (!node.isConnected) continue;
+      const { left, top, right, bottom } = of.getBoundingClientRect();
+      // Put away for a while, it stands nowhere.
+      if (left === right && top === bottom) continue;
+      const at: Placed = [left, top, right, bottom];
+      if (been.length && been[been.length - 1].at.every((n, i) => n === at[i])) continue;
+      been.push({ t: performance.now(), at });
+      if (been.length > 200) trail.began = been.splice(0, 100)[99]!.t;
+    }
+  };
+  const eachFrame = () => {
+    trailing = performance.now() < trailedTo;
+    if (!trailing) return trailed.clear();
+    place();
+    requestAnimationFrame(eachFrame);
   };
 
   // ---- log: what appeared, changed or went away ----
@@ -1140,6 +1355,42 @@ export function feedObserver(
       for (const el of late) pending.add(el);
       late.clear();
       later();
+    },
+    trail(node, key) {
+      let of: Element | Range;
+      if (node.nodeType === 1) of = node as Element;
+      else {
+        of = document.createRange();
+        of.selectNodeContents(node);
+      }
+      const began = performance.now();
+      trailed.set(key, { node, of, began, been: [] });
+      trailedTo = began + TRAILED;
+      place();
+      if (!trailing) eachFrame();
+    },
+    trails(ago) {
+      place();
+      const now = performance.now();
+      if (trailed.size) trailedTo = now + TRAILED;
+      const out: Trail[] = [];
+      for (const [key, { node, began, been }] of trailed) {
+        if (!node.isConnected) continue;
+        // The place it stood at then, and each since.
+        const since = been.filter(({ t }, i) => t > now - ago || (been[i + 1]?.t ?? now) > now - ago);
+        const side = (i: number, of: (...n: number[]) => number) => of(...since.map(({ at }) => at[i]));
+        out.push({
+          key,
+          ago: now - began,
+          still: since.length < 2,
+          round: [side(0, Math.min), side(1, Math.min), side(2, Math.max), side(3, Math.max)],
+        });
+      }
+      return JSON.stringify(out);
+    },
+    changedAgo() {
+      upToDate();
+      return performance.now() - changedAt;
     },
     secretFocus(fields) {
       // A frame that had the focus once still names what had it.

@@ -21,6 +21,7 @@ import {
   type PictureBox,
   samePlaces,
   setPictureCover,
+  type ShownNode,
   type SmallPicture,
   type Sought,
   type Unshown,
@@ -41,7 +42,7 @@ import {
   maskText,
   screenMasks,
 } from '../template/index.ts';
-import { feedOf, turnedIn, type Turns, turnsIn } from '../watch/index.ts';
+import { type ChangeEntry, feedOf, turnedIn, type Turns, turnsIn } from '../watch/index.ts';
 import { pageStamp } from './capture.ts';
 
 /** Where a text shows a masked value, one of `only` where they are given: from, and up to. */
@@ -49,6 +50,8 @@ const maskedParts = (text: string, only?: Hidden[]) =>
   maskedStretches(text, false, only).map(([from, to]): [number, number] => [from, to]);
 
 type Hidden = ReturnType<typeof screenMasks>[number];
+
+const isOne = (a: ShownNode, b: ShownNode) => a.backend === b.backend && a.frame === b.frame;
 
 /** What a page's texts are looked through for: any of these values. */
 export const sought = (values: Hidden[]): Sought => ({
@@ -150,11 +153,24 @@ export function windowShows(looks: Snapshot[], sought: Sought): PictureBox[] {
     : [EVERYWHERE];
 }
 
-/** Whether the page's change log says that a masked value came, went or changed since a moment. */
-async function cameOrWent(page: Page, since: number): Promise<boolean> {
-  const seen = await feedOf(page).changes(since);
-  return seen.some((e) => [e.text, e.name, e.value].some((said) => said?.includes(MASK)));
+/**
+ * What the page's change log says of masked values since a moment: whether one came, went or changed, and whether
+ * one came and was gone again, which no look at the page sees, nor where it was; with `standing`, one that stood
+ * there at that moment and is gone too.
+ */
+async function cameOrWent(
+  page: Page,
+  since: number,
+  standing = false,
+): Promise<{ passed: boolean; unseen: boolean }> {
+  const told = (e?: ChangeEntry) => [e?.text, e?.name, e?.value].some((said) => said?.includes(MASK));
+  const feed = feedOf(page);
+  const passed = (await feed.changes(since)).some(told);
+  if (!passed && !standing) return NONE;
+  const unseen = (await feed.passed(since, standing)).some((e) => told(e.was) && !told(e.now));
+  return { passed, unseen };
 }
+const NONE = { passed: false, unseen: false };
 
 /** Where each page's masked values stood a moment ago: one on its way may be read twice at one place. */
 const trails = new WeakMap<Page, { at: number; boxes: PictureBox[] }[]>();
@@ -168,36 +184,89 @@ function moving(page: Page, at: number, boxes: PictureBox[]): boolean {
 }
 
 /**
- * A picture's cover for masked values (`shot`'s `cover`, asked before the picture and after it):
- * where they show now, and whether one came, went or changed since it was asked before, or moved just now. An ask reads
- * the page again when its change feed says something changed since the last read, and always while a
- * value shows or stands in what a style moves, which it may with nothing changing; `shown` is how many
- * boxes the last read found.
+ * Where what shows a masked value stood in the frames since a moment, where that is not one place alone: a
+ * script, a style, a drawing or a `<marquee>` may take it away and back between two asks. These nodes are
+ * looked at from now on; in a frame, or where something is zoomed, nothing tells which part of the picture one
+ * that moved was in. `sure`: each of them was looked at all that time.
  */
-export function maskCover(page: Page, on: boolean): { cover: () => Promise<Unshown>; shown: () => number } {
-  let last: { at: number; stamp: string | undefined; boxes: PictureBox[]; turns: Turns[] } | undefined;
+async function strayed(
+  page: Page,
+  nodes: ShownNode[],
+  since: number,
+): Promise<{ been: PictureBox[]; sure: boolean }> {
+  const ago = Date.now() - since;
+  const trails = await feedOf(page).trails(nodes, since);
+  const sure = nodes.every((_, i) => (trails[i]?.ago ?? 0) >= ago);
+  const been = trails.flatMap((trail, i) => {
+    if (!trail || trail.still) return [];
+    const { out } = nodes[i];
+    if (!out) return [EVERYWHERE];
+    const [left, top, right, bottom] = trail.round;
+    return [
+      {
+        x: left - out.left,
+        y: top - out.top,
+        width: right - left + out.left + out.right,
+        height: bottom - top + out.top + out.bottom,
+      },
+    ];
+  });
+  return { been, sure };
+}
+
+/** So many of the nodes that show a masked value are looked at frame by frame. */
+const TRAILS = 50;
+
+/**
+ * A picture's cover for masked values (`shot`'s `cover`, asked before the picture and after it):
+ * where they show now, whether one came, went or changed since it was asked before, or moved just now, and
+ * where one stood meanwhile. An ask reads the page again when its change feed says something changed since the
+ * last read, and always while a value shows or stands in what a style moves, which it may with nothing
+ * changing; `shown` is how many boxes the last read found, and `nodes` what shows them. Of a picture that nobody
+ * asked for, and that may be older than the ask before, it is told when it was `taken`.
+ */
+export function maskCover(
+  page: Page,
+  on: boolean,
+): { cover: (taken?: number) => Promise<Unshown>; shown: () => number; nodes: () => ShownNode[] } {
+  let last:
+    | { at: number; stamp: string | undefined; boxes: PictureBox[]; nodes: ShownNode[]; turns: Turns[] }
+    | undefined;
   return {
     shown: () => last?.boxes.length ?? 0,
-    cover: async () => {
+    nodes: () => last?.nodes ?? [],
+    cover: async (taken = Infinity) => {
       if (!on || !hiding()) return { boxes: [], passed: false };
       const at = Date.now();
       // The stamp is taken before the read: a change in between only makes the next ask read again. With
       // it comes what a page's own script made of a secret, so what is looked for is asked after it.
       const now = await pageStamp(page).catch(() => undefined);
       const stamp = now?.any;
+      const changed = !!last && (stamp === undefined || stamp !== last.stamp);
+      const { passed, unseen } = changed ? await cameOrWent(page, last!.at).catch(() => NONE) : NONE;
       const sought = hiding();
       if (!sought) return { boxes: [], passed: false };
-      const changed = !!last && (stamp === undefined || stamp !== last.stamp);
-      const passed = changed && (await cameOrWent(page, last!.at).catch(() => false));
-      const turns = turnsIn(now?.turns, sought.holds);
-      const boxes =
-        !last || changed || turns || last.boxes.length ? await boxesShowing(page, sought) : last.boxes;
+      const turns = turnsIn(now?.turns, sought);
+      const { boxes, nodes } =
+        !last || changed || turns || last.boxes.length ? await boxesShowing(page, sought) : last;
+      const then = last?.nodes ?? [];
+      const both = [...then, ...nodes.slice(0, TRAILS).filter((n) => !then.some((t) => isOne(t, n)))];
+      const since = Math.min(last?.at ?? at, taken);
+      const { been, sure } = await strayed(page, both, since).catch(() => ({
+        been: [EVERYWHERE],
+        sure: true,
+      }));
+      const before = !sure && taken < Infinity;
       // What a style moves may end its way as it is read: which way it is on is asked again after it.
       const after = turns ? await pageStamp(page).catch(() => undefined) : now;
       const seen = [now?.turns, after?.turns];
-      const turned = turnedIn([...(last?.turns ?? []), ...seen], sought.holds);
-      last = { at, stamp, boxes, turns: seen };
-      return { boxes, passed: moving(page, at, boxes) || passed, ...(turned ? { turned } : {}) };
+      const turned = unseen || turnedIn([...(last?.turns ?? []), ...seen], sought);
+      const how = {
+        ...(turned ? { turned } : {}),
+        ...(last && been.length ? { been, ...(before ? { before } : {}) } : {}),
+      };
+      last = { at, stamp, boxes, nodes: nodes.slice(0, TRAILS), turns: seen };
+      return { boxes, passed: moving(page, at, boxes) || passed, ...how };
     },
   };
 }
@@ -214,8 +283,25 @@ export function masking(): boolean {
 /** Whether a masked value may show in a picture of a page now. */
 export const mayShowMasked = (): boolean => masking() && screenMasks().length > 0;
 
+/** When each page was last pictured for a step, or whoever else waits for its picture, and where a masked value showed. */
+const pictured = new WeakMap<Page, { at: number; boxes: PictureBox[] }[]>();
+
+/** The cover of a picture somebody waits for (`maskCover`): what it was asked is noted. */
+export function pictureCover(page: Page, on: boolean): ReturnType<typeof maskCover> {
+  const masks = maskCover(page, on);
+  return {
+    ...masks,
+    cover: async () => {
+      const at = Date.now();
+      const said = await masks.cover();
+      pictured.set(page, [...(pictured.get(page) ?? []).slice(-20), { at, boxes: said.boxes }]);
+      return said;
+    },
+  };
+}
+
 // Asked at each picture, also before any value is masked: a secret may be typed while it is taken.
-setPictureCover((page) => (masking() ? maskCover(page, true).cover : undefined));
+setPictureCover((page) => (masking() ? pictureCover(page, true).cover : undefined));
 
 // A kept page is masked by value: a masked text is written in it as the page holds it, not in the
 // letters a style draws.
@@ -235,7 +321,10 @@ const DOT = 'data:image/gif;base64,R0lGODlhAQABAIAAAICAgAAAACH5BAAAAAAALAAAAAABA
 export const keptReport = (html: string): string =>
   maskText(mayShowMasked() ? html.replace(/data:image\/(?:png|jpeg|webp);base64,[\w+/=]+/g, DOT) : html);
 
-const smallCovers = new WeakMap<Page, { cover: () => Promise<Unshown>; before: Unshown }>();
+const smallCovers = new WeakMap<Page, { cover: ReturnType<typeof maskCover>['cover']; before: Unshown }>();
+
+/** How long before it came Chrome may have taken a small picture (ms). */
+const COMING = 100;
 
 /**
  * A small picture Chrome sent of a page as it changed, as it may be kept: painted over where a masked
@@ -246,7 +335,7 @@ export async function keptSmall(page: Page, p: SmallPicture): Promise<Buffer> {
   let c = smallCovers.get(page);
   if (!c)
     smallCovers.set(page, (c = { cover: maskCover(page, true).cover, before: { boxes: [], passed: false } }));
-  const now = await c.cover();
+  const now = await c.cover(p.at - COMING);
   const boxes = coverOver([c.before, now]);
   c.before = { boxes: now.boxes, passed: false };
   return boxes.length ? paintedOver(p.image, boxes, p.scale) : p.png;
@@ -265,8 +354,14 @@ async function openedSince(page: Page, since: number): Promise<boolean> {
   return (at('Timestamp') - at('NavigationStart')) * 1000 < Date.now() - since;
 }
 
-/** Paint over in a picture the runner took of a page what shows there; undefined where it is another page's. */
-async function paintedAs(png: Buffer, page: Page, since: number): Promise<Buffer | undefined> {
+/**
+ * Paint over in a picture the runner took of a page what shows there; undefined where it is another page's.
+ * `written` is when its file was: it was taken a moment before, and after the last picture of the page that
+ * a step waited for.
+ */
+async function paintedAs(png: Buffer, page: Page, written: number): Promise<Buffer | undefined> {
+  const looked = pictured.get(page)?.findLast(({ at }) => at < written);
+  const since = Math.max(written - PICTURED, looked?.at ?? 0);
   const image = decodePng(png);
   const w = await windowOf(page);
   /** Its pixels for one CSS pixel, where it has the shape of this. */
@@ -277,14 +372,26 @@ async function paintedAs(png: Buffer, page: Page, since: number): Promise<Buffer
   const whole = scaleTo(w.width, w.height) === undefined;
   const px = scaleTo(w.width, w.height) ?? scaleTo(w.pageWidth, w.pageHeight);
   if (px === undefined) return undefined;
-  const { cover } = maskCover(page, true);
+  // What a page writes letter by letter is found to be a secret by its log, read first.
+  const { passed, unseen } = await cameOrWent(page, since, true);
+  const { cover, nodes } = maskCover(page, true);
   const asked = [await cover(), await cover()];
-  if ((await openedSince(page, since)) || (await cameOrWent(page, since)))
-    asked.push({ boxes: [], passed: true });
-  // Which way a style moved it when that picture was taken, nobody asked.
-  const holds = holdsMasked();
-  if (holds && turnsIn((await pageStamp(page))?.turns, holds))
+  // Where it stood in the picture before, it may be no more: something of the test's end may have cleared a field.
+  const stands = (box: PictureBox) => asked.some((a) => a.boxes.some((b) => samePlaces([b], [box])));
+  const left = looked?.boxes.filter((box) => !stands(box)) ?? [];
+  if (left.length) asked.push({ boxes: left, passed: false });
+  if (passed || (await openedSince(page, since))) asked.push({ boxes: [], passed: true });
+  // Which way a style moved it when that picture was taken, nobody asked. Nor is it known where one stood that
+  // something may have moved since, unless it was looked at from then on.
+  const sought = hiding();
+  const { been, sure } = await strayed(page, nodes(), since);
+  if (
+    unseen ||
+    (sought && turnsIn((await pageStamp(page))?.turns, sought)) ||
+    (!sure && (await feedOf(page).changedSince(since)))
+  )
     asked.push({ boxes: [], passed: true, turned: true });
+  else if (been.length) asked.push({ boxes: [], passed: false, been });
   const [dx, dy] = whole ? [w.scroll.x, w.scroll.y] : [0, 0];
   const boxes = coverOver(asked).map((b) => ({ ...b, x: b.x + dx, y: b.y + dy }));
   return boxes.length ? paintedOver(image, boxes, 1 / px) : png;
@@ -303,12 +410,12 @@ export async function coverRunnersPictures(info: TestInfo, pages: Page[]): Promi
   );
   const hides = mayShowMasked();
   for (const path of hides ? taken : []) {
-    const since = statSync(path).mtimeMs - PICTURED;
+    const written = statSync(path).mtimeMs;
     const was = readFileSync(path);
     let png: Buffer = was;
     let known = false;
     for (const page of pages) {
-      const painted = await paintedAs(png, page, since).catch(() => undefined);
+      const painted = await paintedAs(png, page, written).catch(() => undefined);
       if (painted) [png, known] = [painted, true];
     }
     if (!known) png = paintedOver(decodePng(was), [EVERYWHERE], 1);

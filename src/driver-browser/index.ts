@@ -16,7 +16,7 @@ export {
 } from './live.ts';
 export { PictureBell } from './small.ts';
 export type { Sought } from './domsnap.ts';
-export { boxesShowing } from './showing.ts';
+export { boxesShowing, type ShownNode } from './showing.ts';
 export { inMiddleOf } from './middle.ts';
 export { backendOf, documentIn } from './refs.ts';
 export { backendOfFound } from './held.ts';

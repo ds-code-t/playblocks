@@ -96,6 +96,7 @@ export {
 export {
   begins,
   fieldsHold,
+  followKnown,
   forgetTyped,
   pageSays,
   halfTyped,

@@ -90,8 +90,8 @@ test('a frame is read and acted on wherever it goes: empty, to another site and 
     await driver.act(ref, { pointer: 'press' });
     assert.equal(await page.frameLocator('iframe').locator('button').textContent(), `Done ${name}`, host);
     // What must not show in a picture is found in the frame too.
-    const shows = await boxesShowing(page, { holds: (text) => text === 'red words' });
-    assert.equal(shows.length, 1, `the words are found on ${host}`);
+    const { boxes } = await boxesShowing(page, { holds: (text) => text === 'red words' });
+    assert.equal(boxes.length, 1, `the words are found on ${host}`);
   }
 });
 

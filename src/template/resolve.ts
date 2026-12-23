@@ -341,17 +341,19 @@ export function onBeginnings(fn: BeginListener): void {
 const TOLD_LETTERS = 200;
 
 /**
- * A page repeats a masked value as it is typed: how it begins is masked too, from `least` letters on,
- * wherever the value is and while the test runs.
+ * A page writes a masked value letter by letter: how it begins is masked too, from `least` letters on,
+ * wherever the value is and while the test runs; `before`: in the pictures taken until now too, which may show
+ * one.
  */
-export function maskBeginnings(value: string, least: number, owner?: object): void {
+export function maskBeginnings(value: string, least: number, owner?: object, before = false): void {
   const m = masks.get(value);
   if (!m) return;
   const had = m.begun?.least ?? Infinity;
   if (least >= had || least >= value.length) return;
   m.begun = { least, ...(owner ? { owner } : {}) };
   maskTimes++;
-  for (const w of m.written ?? []) maskBeginnings(w, least, owner);
+  if (before && m.screens) m.hiddenAt = maskTimes;
+  for (const w of m.written ?? []) maskBeginnings(w, least, owner, before);
   const told = Array.from({ length: Math.min(value.length, TOLD_LETTERS) - least }, (_, i) =>
     value.slice(0, least + i),
   );

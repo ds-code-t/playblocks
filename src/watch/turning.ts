@@ -6,17 +6,23 @@
 // there all the while; over the end of a leg it may have been anywhere, and be back. One that goes round,
 // or beyond its end and back (an easing that does), is on another leg at each moment.
 //
-// Told of no script, so not told here: what turns in a closed shadow root, and a `<marquee>`.
+// A view transition is told as one that may have moved anything, on another leg at each moment: while it
+// runs the page shows a picture of how it was. So is what a style moves by a property of the page's own
+// (`--x`), which whatever reads that property goes with. Told of nobody, so not told here: what turns in a
+// closed shadow root, and such a property where its `@keyframes` stand in a sheet of another site.
 
 /** One thing that turns, at one moment. */
 export interface Turning {
   /** The leg it is on: its run, the round of it, and the keyframe behind it; and how far it is, where it does not go one way. */
   leg: string;
   /**
-   * What is drawn in it: its words in a row, each by itself, those of its fields and pictures; none where
-   * that is not known: it moves what stands around it, or holds more than is asked for.
+   * What is drawn in it: its words in a row, each by itself, both in the letters a style draws where those
+   * are others, those of its fields and pictures; none where that is not known: it moves what stands around
+   * it, or holds more than is asked for.
    */
   says?: string[];
+  /** What its fields hold, those from one to another of these: a text may stand in several, a part in each. */
+  fields?: { texts: string[]; from: number; to: number };
   /** What touches it on each side, up to a space: a word may be drawn letter by letter. */
   beside?: [before: string, after: string];
 }
@@ -24,26 +30,32 @@ export interface Turning {
 /** What turned at a moment; none where nobody told. */
 export type Turns = readonly Turning[] | undefined;
 
-type Holds = (text: string) => boolean;
+/** A text that is looked for, or one of several. */
+interface Looked {
+  /** Whether a text holds it. */
+  holds(text: string): boolean;
+  /** Which of the fields in a row hold it together, by what each holds. */
+  together?(fields: string[]): Iterable<number>;
+}
 
-/** Whether something that turns says a text, or a part of one that what touches it says the rest of. */
-const holdsIn = ({ says, beside }: Turning, holds: Holds): boolean =>
+/** Whether something that turns says a text, or a part of one that what stands beside it says the rest of. */
+const holdsIn = ({ says, beside, fields }: Turning, { holds, together }: Looked): boolean =>
   !!says?.some(holds) ||
-  (!!says && !!beside && holds(beside.join(says[0])) && !beside.some((side) => holds(side)));
+  (!!says && !!beside && holds(beside.join(says[0])) && !beside.some((side) => holds(side))) ||
+  (!!fields && [...(together?.(fields.texts) ?? [])].some((i) => i >= fields.from && i < fields.to));
 
 /** The same, where what it says may not be known. */
-const mayHold = (t: Turning, holds: Holds): boolean => !t.says || holdsIn(t, holds);
+const mayHold = (t: Turning, text: Looked): boolean => !t.says || holdsIn(t, text);
 
 /** Whether a text may stand in what turns at a moment, as it may where nobody told. */
-export const turnsIn = (turns: Turns, holds: Holds): boolean =>
-  !turns || turns.some((t) => mayHold(t, holds));
+export const turnsIn = (turns: Turns, text: Looked): boolean => !turns || turns.some((t) => mayHold(t, text));
 
 /**
  * Whether what may hold a text began or ended a leg between the first and the last of these moments.
  * One of which nobody told says nothing.
  */
-export function turnedIn(moments: readonly Turns[], holds: Holds): boolean {
+export function turnedIn(moments: readonly Turns[], text: Looked): boolean {
   const told = moments.filter((m) => m !== undefined);
   const legs = told.map((m) => new Set(m.map((t) => t.leg)));
-  return told.some((m) => m.some((t) => !legs.every((l) => l.has(t.leg)) && mayHold(t, holds)));
+  return told.some((m) => m.some((t) => !legs.every((l) => l.has(t.leg)) && mayHold(t, text)));
 }

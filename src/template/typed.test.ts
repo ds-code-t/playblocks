@@ -5,7 +5,9 @@ import {
   begins,
   dropMasks,
   fieldsHold,
+  followKnown,
   halfTyped,
+  maskStamp,
   maskText,
   onBeginnings,
   pageSays,
@@ -120,13 +122,40 @@ test('while the letters go in, what tells so far is known for a picture', async 
 
 test('the same words with another number of its letters say a secret again', () => {
   const says = (...texts: string[]) => {
-    const seen = new Map<string, number>();
-    return texts.map((t) => repeated(t, 'ZQ7x-Vault9', seen));
+    const seen = new Map<string, number[]>();
+    return texts.map((t) => !!repeated(t, 'ZQ7x-Vault9', seen));
   };
-  assert.deepEqual(says('for Z', 'for ZQ', 'for ZQ7', 'for ZQ7'), [false, false, true, false]);
+  assert.deepEqual(says('for Z', 'for ZQ', 'for ZQ7', 'for ZQ7'), [false, false, true, true]);
   assert.deepEqual(says('3 found for ZQ7', '12 found for ZQ7x'), [false, true], 'a count beside it');
   assert.deepEqual(says('for ZQ7', 'about ZQ7x', 'for ZQ7'), [false, false, false], 'other words');
   assert.deepEqual(says('a Zebra', 'a Zoo', 'nothing'), [false, false, false]);
+});
+
+test('a known secret that an element writes letter by letter is followed, and one it only shares a word with is not', () => {
+  const [KEY, WORD] = ['Jk8-Walnut7', 'Sunshine1'];
+  addSecret([KEY, WORD]);
+  const stamp = maskStamp();
+  const says = (text: string, element = 'p') => {
+    followKnown(text, element);
+    return maskText('it is Jk8-Wal');
+  };
+  // Twice is a text of its own that it shortens; a third time, with six letters or more, tells.
+  for (const text of ['Your key: Jk8', 'Your key: Jk8-W', 'Your key: Jk8-W', 'Another: Jk8-Wal'])
+    assert.equal(says(text), 'it is Jk8-Wal', text);
+  // Each row of a list says its own.
+  for (const row of ['Jk8', 'Jk8-W', 'Jk8-Wa', 'Jk8-Wal']) assert.equal(says(row, row), 'it is Jk8-Wal', row);
+  assert.equal(says('Your key: Jk8-Wa'), 'it is ******');
+  assert.equal(maskText('Jk8'), '******', 'from three letters on');
+  assert.deepEqual(
+    screenMasks(stamp).map((m) => m.value),
+    ['Jk8'],
+    'pictures taken before are held to it too',
+  );
+  // A page that writes a word of its own that the secret begins with tells nothing, until it writes that too.
+  for (let n = 1; n <= 8; n++) followKnown('Sunshine all day'.slice(0, n), 'p');
+  assert.equal(maskText('Sunshine all day'), 'Sunshine all day');
+  followKnown('Sunshine1', 'p');
+  assert.equal(maskText('Sunshine all day'), '****** all day');
 });
 
 test('what a page says long after a secret was typed is followed while the test runs', async () => {
@@ -247,9 +276,9 @@ test('a page may write how a secret begins in another case', () => {
   assert.ok(begins('for ZQ7', 'zq7x-vault', 0) && begins('typed zq', 'ZQ7x-Vault', 0));
   assert.ok(begins('KEY KESTREL-MOON', 'kestrel-moon', 0), 'the whole of it in capitals no mask knows yet');
   assert.ok(!begins('for kestrel-moon', 'kestrel-moon', 0), 'the whole of it as it is, which the mask finds');
-  const seen = new Map<string, number>();
+  const seen = new Map<string, number[]>();
   assert.deepEqual(
     ['for K', 'for KE', 'for KES'].map((t) => repeated(t, 'kestrel', seen)),
-    [false, false, true],
+    [undefined, undefined, [1, 2, 3]],
   );
 });

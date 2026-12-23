@@ -129,17 +129,20 @@ function plainPage(): {
 test('a consumer can only ask the feed, and say what it types', () => {
   const feed = feedOf(plainPage().page);
   assert.deepEqual(Object.getOwnPropertyNames(Object.getPrototypeOf(feed)).sort(), [
+    'changedSince',
     'changes',
     'constructor',
     'keep',
     'nameOf',
     'newRoots',
     'onRow',
+    'passed',
     'past',
     'perf',
     'secretFocus',
     'stamp',
     'tells',
+    'trails',
     'whileTyping',
   ]);
   assert.deepEqual(Object.keys(feed), []);
@@ -206,7 +209,8 @@ test('how the page stood is told of the pages there and of those that have gone,
     typed: <T>(_s: string, type: () => Promise<T>) => type(),
     withoutTyped: <T>(v: T) => v,
     begins: () => false,
-    repeated: () => false,
+    repeated: () => undefined,
+    follow: () => {},
   };
   setWatchMasker(masker);
   t.after(() => setWatchMasker({ ...masker, mask: (s) => s }));
@@ -258,7 +262,8 @@ test('the observer is told when a secret is typed, when it is whole and when the
     without: (s: string) => s,
     withoutTyped: <T>(v: T) => v,
     begins: () => false,
-    repeated: () => false,
+    repeated: () => undefined,
+    follow: () => {},
   };
   setWatchMasker({
     ...none,

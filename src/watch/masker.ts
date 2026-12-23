@@ -34,10 +34,12 @@ interface Masker {
    */
   begins(text: string, typed: string, from: number, own?: number): boolean;
   /**
-   * Whether a text says a secret again, with more or fewer of its first letters than the same words
-   * held before (`seen`). It runs in the tab too.
+   * How many of its first letters the same words held of a secret so far, this text's among them, where a text
+   * says it again with more of them or fewer (`seen`). It runs in the tab too.
    */
-  repeated(text: string, secret: string, seen: Map<string, number>): boolean;
+  repeated(text: string, secret: string, seen: Map<string, number[]>): number[] | undefined;
+  /** What an element of a page says, before it is masked: a known secret it writes letter by letter is found by it. */
+  follow(text: string, element: string): void;
 }
 
 export let masker: Masker = {
@@ -47,7 +49,8 @@ export let masker: Masker = {
   typed: (_text, type) => type(),
   withoutTyped: (value) => value,
   begins: () => false,
-  repeated: () => false,
+  repeated: () => undefined,
+  follow: () => {},
 };
 
 /** Mask known secrets in what the watch and the change feed keep. */

@@ -243,7 +243,7 @@ import {
   storedItems,
   switchedOn,
 } from './loop.ts';
-import { keptWindow, maskCover } from './maskshot.ts';
+import { keptWindow, pictureCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { maskLine, maskUnread } from './readas.ts';
 import { wasForSecret } from './secretname.ts';
@@ -3464,7 +3464,7 @@ async function attachPartScreenshot(
       if (still && i) break;
     }
   }
-  const masks = maskCover(page, currentSettings().maskScreenshots);
+  const masks = pictureCover(page, currentSettings().maskScreenshots);
   const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}-part.png`);
   const beside = await besidePage(ti, page);
   await shot(page, { path: file, timeout: 3000, clip: at.clip, cover: masks.cover });
@@ -3573,7 +3573,7 @@ async function takeScreenshot(page: Page | undefined, as: string | (() => string
     try {
       reach = timelineOf(currentSettings()).pictureReach;
     } catch {}
-    const masks = maskCover(page, mask);
+    const masks = pictureCover(page, mask);
     // A wider picture: the window or every screen, from outside. Where the page sits in it is not
     // known, so nothing can be painted over there: while a masked value shows, the picture is the
     // page's own.

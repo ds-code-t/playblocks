@@ -33,9 +33,19 @@ export interface Unshown {
   boxes: PictureBox[];
   /** It came, went, changed or moved just now: it may have stood elsewhere since it was asked before. */
   passed: boolean;
-  /** A style turned it round since then: at one place both times, it may have been anywhere between them. */
+  /**
+   * A style turned it round since then, or it came and was gone again: at one place both times, or at none, it may
+   * have been anywhere between them.
+   */
   turned?: boolean;
+  /** Where it stood in the frames since then, where that is not one place alone: a box round all of it. */
+  been?: PictureBox[];
+  /** The picture may be older than the first of those frames: it may show it beside that box, on its way there. */
+  before?: boolean;
 }
+
+/** Whether what must not show stood still, stayed and was all that there was since it was asked before. */
+const stood = (u: Unshown): boolean => !u.passed && !u.turned && !u.been?.length;
 
 interface ShotOptions {
   /** PNG unless JPEG is asked for. A picture that was cut, painted over or resized is always a PNG. */
@@ -90,11 +100,9 @@ function covered(page: Page, o: ShotOptions): ShotOptions {
     cover: async () => {
       const cdp = await outside(page);
       const at = cdp && (await cdp.send('Page.getLayoutMetrics')).cssVisualViewport;
-      const { boxes, ...how } = await cover();
-      return {
-        boxes: boxes.map((b) => ({ ...b, x: b.x + (at?.pageX ?? 0), y: b.y + (at?.pageY ?? 0) })),
-        ...how,
-      };
+      const { boxes, been, ...how } = await cover();
+      const inPage = (b: PictureBox) => ({ ...b, x: b.x + (at?.pageX ?? 0), y: b.y + (at?.pageY ?? 0) });
+      return { boxes: boxes.map(inPage), ...(been ? { been: been.map(inPage) } : {}), ...how };
     },
   };
 }
@@ -157,25 +165,29 @@ const samePlace = (a: PictureBox, b: PictureBox) =>
 export const samePlaces = (a: PictureBox[], b: PictureBox[]) =>
   a.length === b.length && a.every((box, i) => samePlace(box, b[i]));
 
+/** Whether a box is in another, but for what rounding makes of its edges. */
+const within = (a: PictureBox, b: PictureBox) =>
+  a.x > b.x - 1 && a.y > b.y - 1 && a.x + a.width < b.x + b.width + 1 && a.y + a.height < b.y + b.height + 1;
+
 /**
- * What to paint over by where a value stood each time it was asked. A place it stood at twice is that
- * place. One seen once is somewhere on its way: a value that moves along a line is covered from edge to
- * edge of that line, and one that moves both ways, or comes and goes unseen, wherever it may be: the
- * whole picture. Where a style turned one round, each place is one on a way, and all of them must have been
- * seen at two: nothing tells where the way of one that was not leads.
+ * What to paint over by where a value stood each time it was asked. A place it stood at twice is that place,
+ * and one that was looked at in all the frames between stood somewhere in the box round them. Any other
+ * seen once is somewhere on its way: a value that moves along a line is covered from edge to edge of that
+ * line, and one that moves both ways, or comes and goes unseen, wherever it may be: the whole picture. So it
+ * is where a style turned one round: nothing tells the way it went.
  */
 export function coverOver(asked: Unshown[]): PictureBox[] {
+  if (asked.some((a) => a.turned)) return [EVERYWHERE];
   const all = asked.flatMap((a, i) => a.boxes.map((box) => ({ box, i })));
-  const turned = asked.some((a) => a.turned);
-  const places: PictureBox[] = [];
-  const once: PictureBox[] = [];
+  const been = (before: boolean) => asked.flatMap((a) => (!!a.before === before ? (a.been ?? []) : []));
+  const places = been(false);
+  const once = been(true);
   for (const { box, i } of all) {
+    if (places.some((p) => within(box, p))) continue;
     const again = all.some((o) => o.i !== i && samePlace(o.box, box));
     if (!again) once.push(box);
-    else if (!places.some((p) => samePlace(p, box))) places.push(box);
+    else places.push(box);
   }
-  if (turned) once.push(...places.splice(0));
-  if (turned && once.length < 2 * Math.max(1, ...asked.map((a) => a.boxes.length))) return [EVERYWHERE];
   if (!once.length) return !places.length && asked.some((a) => a.passed) ? [EVERYWHERE] : places;
   const span = (from: 'x' | 'y', size: 'width' | 'height') => {
     const low = Math.min(...once.map((b) => b[from]));
@@ -205,7 +217,7 @@ export async function covering(
     const before = asked[asked.length - 1];
     const after = await o.cover();
     asked.push(after);
-    if (samePlaces(before.boxes, after.boxes) && !after.passed && !after.turned) return [pic, after.boxes];
+    if (samePlaces(before.boxes, after.boxes) && stood(after)) return [pic, after.boxes];
     if (tries === TRIES) return [pic, coverOver(asked)];
   }
 }
@@ -232,7 +244,7 @@ async function windowShot(cdp: CDPSession, o: ShotOptions): Promise<Buffer> {
   // show may come up as it is taken: then it is taken again.
   const shows = async () => {
     const now = await o.cover?.();
-    return !!now && (now.passed || !!now.turned || now.boxes.length > 0);
+    return !!now && (!stood(now) || now.boxes.length > 0);
   };
   if (o.type === 'jpeg' && (await asMade()) && !(await shows())) {
     const pic = await capture(true);

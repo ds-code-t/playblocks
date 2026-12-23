@@ -9,7 +9,15 @@ import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { decodePng } from '../select/index.ts';
 import { RECIPES, Snapshot, queryOne } from '../snapshot/index.ts';
-import { BrowserDriver, boxesShowing, livePicture, type PictureBox, shot } from './index.ts';
+import {
+  BrowserDriver,
+  boxesShowing,
+  livePicture,
+  type PictureBox,
+  setPictureCover,
+  shot,
+  type Unshown,
+} from './index.ts';
 // The grammar the queries read descriptions with is put together by the steps module.
 import '../steps/index.ts';
 
@@ -68,7 +76,7 @@ for (const deviceScaleFactor of [1, 2])
     assert.deepEqual([jpeg[0], jpeg[1]], [0xff, 0xd8], 'a whole picture asked as JPEG is one');
     const covered = decodePng(
       await shot(page, {
-        cover: async () => still(await boxesShowing(page, { holds: (text) => text === 'Ada' })),
+        cover: async () => still((await boxesShowing(page, { holds: (text) => text === 'Ada' })).boxes),
       }),
     );
     assert.deepEqual([...covered.data.subarray((30 * 400 + 60) * 4, (30 * 400 + 60) * 4 + 3)], [38, 38, 38]);
@@ -116,6 +124,31 @@ test('a part outside the window is refused; the whole page is the one picture a 
   assert.ok(!seen.some((s) => s.startsWith('mutation')), 'and still nothing is written into the page');
 });
 
+test('a picture asked for as JPEG, or of the whole page, is covered by all that its cover tells', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 300, height: 200 } });
+  await page.setContent('<body style="margin:0;height:900px"><p style="margin:0">Ada</p></body>');
+  await page.evaluate(() => scrollTo(0, 100));
+  t.after(() => setPictureCover(() => undefined));
+  const dark = (png: Buffer) => {
+    const { data, width } = decodePng(png);
+    return (x: number, y: number) => data[(y * width + x) * 4] === 38 && data[(y * width + x) * 4 + 1] === 38;
+  };
+  const told = async (how: Partial<Unshown>, options: Parameters<typeof shot>[1]) => {
+    setPictureCover(() => async () => ({ boxes: [], passed: false, ...how }));
+    return dark(await shot(page, options));
+  };
+  for (const options of [{ type: 'jpeg' }, { fullPage: true }] as const) {
+    const turned = await told({ turned: true }, options);
+    assert.ok(turned(5, 5) && turned(295, 195), JSON.stringify(options));
+    const been = await told({ been: [{ x: 50, y: 60, width: 40, height: 20 }] }, options);
+    // In the whole page the window begins 100 further down.
+    const y = 'fullPage' in options ? 170 : 70;
+    assert.ok(been(70, y) && !been(30, y) && !been(70, y - 20) && !been(70, y + 20), JSON.stringify(options));
+  }
+});
+
 test('on a screen scaled to 150%, pictures, parts, covers and boxes keep their places', async (t) => {
   const browser = await launch(['--force-device-scale-factor=1.5']);
   t.after(() => browser.close());
@@ -144,7 +177,7 @@ test('on a screen scaled to 150%, pictures, parts, covers and boxes keep their p
   const part = decodePng(await shot(page, { clip: { x: 100, y: 100, width: 200, height: 18 } }));
   assert.deepEqual([part.width, part.height], [300, 27]);
   // The cover lands on the text, in the window's CSS pixels, in the page and in its frame.
-  const boxes = await boxesShowing(page, { holds: (text) => text === 'hello' || text === 'inner' });
+  const { boxes } = await boxesShowing(page, { holds: (text) => text === 'hello' || text === 'inner' });
   assert.equal(boxes.length, 2);
   const [hello, inner] = boxes.sort((a, b) => a.y - b.y);
   assert.deepEqual([Math.round(hello.x), Math.round(hello.y)], [100, 100]);
@@ -238,7 +271,7 @@ test('where a text shows is found in a frame inside a frame and in a frame of an
     return n;
   };
   for (const text of ['deep word', 'far word']) {
-    const [box] = await boxesShowing(page, { holds: (s) => s === text });
+    const [box] = (await boxesShowing(page, { holds: (s) => s === text })).boxes;
     assert.ok(box, `${text} is found`);
     const within = ink(box.x, box.y, box.x + box.width, box.y + box.height);
     const around = ink(box.x - 25, box.y - 12, box.x + box.width + 25, box.y + box.height + 12);

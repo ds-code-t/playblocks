@@ -7,6 +7,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { currentTestInfo as testNow, onStepRun, runningStep } from '../data/index.ts';
 import {
   begins,
+  followKnown,
   maskPieces,
   maskStamp,
   maskText,
@@ -32,6 +33,7 @@ setWatchMasker({
   withoutTyped,
   begins,
   repeated,
+  follow: followKnown,
 });
 
 const watches = new WeakMap<TestInfo, Watch>();

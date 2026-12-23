@@ -11,6 +11,10 @@
 //   So it is followed for as long as the test runs, and from the moment it is seen, how the secret
 //   begins is masked by value too, wherever the secret is.
 //
+// A page may also write a secret the test knows letter by letter by itself, with nobody typing it (a key that
+// comes as if it were typed, a code read out). That is found out by what the page says of it, once it has said
+// enough to tell it from words of its own (`followKnown`).
+//
 // And a page may write a secret its own way in the very field it is typed into: in capitals, in groups
 // of four (a licence key, a voucher, an IBAN), cut short. What that field holds is the secret all the
 // same, so the text it was made into is masked by value too, there and wherever else it stands. A long
@@ -19,7 +23,7 @@
 import { getTestScope } from '../data/index.ts';
 import { bareOf, type Begun, decoded, holdsValue, knownApart, type Masked, maskAll } from './masking.ts';
 import { fieldsTogether } from './pieces.ts';
-import { maskAs, maskBeginnings, maskedBeginnings, maskedValues } from './resolve.ts';
+import { maskAs, maskBeginnings, maskedBeginnings, maskedValues, maskStamp } from './resolve.ts';
 
 /** A page still answers the last key this long after it, when it asked nothing (ms). */
 const TAIL_MS = 300;
@@ -57,8 +61,8 @@ interface Followed {
   value: string;
   owner?: object;
   own: number;
-  /** The words that held letters of it, and how many (`repeated`). */
-  seen: Map<string, number>;
+  /** The words that held letters of it, and how many each time (`repeated`). */
+  seen: Map<string, number[]>;
 }
 const followed = new Map<string, Followed>();
 
@@ -71,6 +75,46 @@ function repeats(f: Followed): void {
 /** A page's words (a console line, an error, an address): whether one says a typed secret again, a letter longer. */
 function follow(text: string): void {
   for (const f of followed.values()) if (repeated(text, f.value, f.seen)) repeats(f);
+}
+
+/** How many letters a secret nobody typed is followed from: so many of a shorter one are in words of the page's own. */
+const KNOWN = 6;
+/** Those the test knows that no page was seen to write letter by letter, by its masks as they are now. */
+let known: { stamp: number; owner?: object; all: { value: string; begins: string }[] } | undefined;
+/** The words that held letters of each in one element, and how many each time. */
+const knownSeen = new Map<string, Map<string, number[]>>();
+
+/**
+ * What an element of a page says, before it is masked: a secret the test knows that the page writes letter by
+ * letter by itself. It is told by three different beginnings in the same words of that element, the longest of
+ * them the whole of it, or six letters with a digit among them: fewer, or a word, may be the page's own
+ * (`Welcome`, of `Welcome1`), and so may be what each row of a list says (`item-1`, `item-12`). From then on how
+ * it begins is masked too, in what was kept before as well.
+ */
+export function followKnown(text: string, element: string): void {
+  if (known?.stamp !== maskStamp()) {
+    const owner = getTestScope();
+    if (known?.owner !== owner) knownSeen.clear();
+    const begun = new Set(maskedBeginnings().map((m) => m.value));
+    const all = maskedValues()
+      .filter(({ value }) => value.length >= KNOWN && !begun.has(value))
+      .map(({ value }) => ({ value, begins: value.slice(0, 3).toLowerCase() }));
+    known = { stamp: maskStamp(), owner, all };
+  }
+  if (!known.all.length) return;
+  const said = text.toLowerCase();
+  for (const { value, begins } of known.all) {
+    if (followed.has(value) || !said.includes(begins)) continue;
+    const at = `${element} ${value}`;
+    let seen = knownSeen.get(at);
+    if (!seen) knownSeen.set(at, (seen = new Map()));
+    const letters = repeated(text, value, seen);
+    if (!letters || letters.length < 3) continue;
+    const most = Math.max(...letters);
+    const digit = value.search(/\p{N}/u);
+    if (most === value.length || (most >= KNOWN && digit >= 0 && digit < most))
+      maskBeginnings(value, 3, known.owner, true);
+  }
 }
 
 /** A text's letters and digits, their case aside, each with where it stands. */
@@ -262,6 +306,8 @@ export async function typed<T>(text: string, type: (typing?: Typing) => Promise<
 export function forgetTyped(owner: object): void {
   for (const f of followed.values()) if (f.owner === owner) followed.delete(f.value);
   for (const m of typedSecrets.values()) if (m.owner === owner) typedSecrets.delete(m.value);
+  known = undefined;
+  knownSeen.clear();
 }
 
 /** Whether a page may tell of a secret now: one is typed into it, or it has not answered yet. */
@@ -337,12 +383,13 @@ export function begins(text: string, typed: string, from: number, own = 0): bool
 /**
  * Whether a text says a secret again, a letter more or less of it: the same words were seen with
  * another number of its first letters, three at least in one of them (`for hun`, then `for hunt`),
- * whatever their case. `seen` holds the words that held any. It runs in the tab too (serialized).
+ * whatever their case; then each such number so far. `seen` holds the words that held any. It runs in the tab
+ * too (serialized).
  */
-export function repeated(said: string, typed: string, seen: Map<string, number>): boolean {
+export function repeated(said: string, typed: string, seen: Map<string, number[]>): number[] | undefined {
   const text = said.toLowerCase();
   const secret = typed.toLowerCase();
-  if (!text.includes(secret[0])) return false;
+  if (!text.includes(secret[0])) return undefined;
   let most = 0;
   let words = '';
   for (let i = 0; i < text.length && i < 2000; ) {
@@ -354,10 +401,11 @@ export function repeated(said: string, typed: string, seen: Map<string, number>)
   }
   // A count beside it changes with it (3 found for ...).
   words = words.replace(/\d+/g, '0');
-  const had = seen.get(words);
+  const had = seen.get(words) ?? [];
+  const letters = had.includes(most) ? had : [...had, most];
   if (seen.size > 1000) seen.clear();
-  seen.set(words, most);
-  return had !== undefined && had !== most && Math.max(had, most) >= 3;
+  seen.set(words, letters);
+  return letters.length > 1 && Math.max(...letters) >= 3 ? letters : undefined;
 }
 
 /**
