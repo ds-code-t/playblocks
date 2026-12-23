@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5az of docs/plan.md: the rest of what pass 5an found (findings 4 to 6), to completion
 started: 2026-12-22T21:27:00Z
-last seen: 2026-12-23T01:08:35Z
+last seen: 2026-12-23T02:17:42Z
 inbox mark: 2026-12-23T02:17:20Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-23T02:17:20Z
 - 2026-12-22T23:47:56Z 5az: rebased on 5ao's part 3 (3dbf634c), ready
 - 2026-12-23T00:15:10Z 5az: rebased on 6b-2 (9cf464f4), ready; waits for its place after 5ap
 - 2026-12-23T00:35:15Z 5az: still here, ready; rebasing on what is on main now
+- 2026-12-23T02:17:42Z 5az: built, green on 5au (377d06d1), and only waiting its place in the row: 5bg, 5ap, 5az. Nothing hangs; each push ahead of it takes 10 to 40 minutes.
