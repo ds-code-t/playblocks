@@ -1,9 +1,9 @@
 # Chat "build-5az-1222"
 
-status: active
+status: ended
 purpose: Take step 5az of docs/plan.md: the rest of what pass 5an found (findings 4 to 6), to completion
 started: 2026-12-22T21:27:00Z
-last seen: 2026-12-23T03:16:03Z
+last seen: 2026-12-23T03:16:05Z
 inbox mark: 2026-12-23T03:03:41Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-23T03:03:41Z
 - 2026-12-23T00:35:15Z 5az: still here, ready; rebasing on what is on main now
 - 2026-12-23T02:17:42Z 5az: built, green on 5au (377d06d1), and only waiting its place in the row: 5bg, 5ap, 5az. Nothing hangs; each push ahead of it takes 10 to 40 minutes.
 - 2026-12-23T03:16:03Z released step-5az: on main: fbc89899
+- 2026-12-23T03:16:05Z ended: Step 5az is on main (fbc89899): findings 4 to 6 of pass 5an
