@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cx of docs/plan.md, urgent: a press on a Text goes to the middle of its place, and words hidden in a part are said, to completion
 started: 2026-12-23T11:03:08Z
-last seen: 2026-12-23T12:24:28Z
+last seen: 2026-12-23T13:27:09Z
 inbox mark: 2026-12-23T13:21:15Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-23T13:21:15Z
 - 2026-12-23T11:11:38Z changed what step-5cx touches
 - 2026-12-23T11:28:25Z 5cx: both parts are built with their guards (a press on the words right in a place; words out of sight, now and in the past); the neighbouring browser files run now
 - 2026-12-23T11:52:16Z changed what step-5cx touches
+- 2026-12-23T13:27:09Z 5cx: rebased on 5ch; its guards and ordinarypages and headapart are green there; holds for 5cm and 5cw
