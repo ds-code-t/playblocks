@@ -2,6 +2,7 @@
 // them, none, so many, for as long as it says; on a page and on a live session alike. A wait for a
 // download or a request takes the one it names, from the last phrase that worked the page on.
 import assert from 'node:assert/strict';
+import type { EventEmitter } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
@@ -92,6 +93,31 @@ for (const how of ['page', 'session'] as const)
     assert.equal(wrong.length, 0, `${wrong.length} wrong:\n  ${wrong.join('\n  ')}`);
   });
 
+test('a line that is over listens for nothing, whether what it waited for came or not', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(async () => {
+    clearLooseFlags();
+    await browser.close();
+  });
+  const page = await browser.newPage();
+  await page.setContent(HTML);
+  const run = (line: string) => withScope('test', 'waits', () => runSentence(page, line, { timeout: 300 }));
+  await run('click the "A" Button');
+  const listen = (to: object, event: string) => (to as EventEmitter).listenerCount(event);
+  const heard = () => [
+    listen(page, 'download'),
+    ...['page', 'response'].map((event) => listen(page.context(), event)),
+  ];
+  const before = heard();
+  await run('click the "A" Button, then wait for the "/nope" Request or 100 milliseconds');
+  assert.deepEqual(heard(), before);
+  await assert.rejects(run('click the "A" Button, then wait for the "a.csv" Download'), /did not come/);
+  assert.deepEqual(heard(), before);
+});
+
 test('a wait for a download or a request takes the one it names', async (t) => {
   const server = createServer((q, r) => {
     const { pathname } = new URL(q.url!, 'http://x');
@@ -171,9 +197,14 @@ for (const [i, line] of [
   'if able to click the "Now" Button, wait for the "now.csv" Download',
   'click the "Now" Button 2 times, then wait for the "now.csv" Download, then wait for the "now.csv" Download',
   '2 times, click the "Load" Button, then log "x", then wait for the "/api/users" Request',
-  'click the "Next" Link, then switch to the next Tab, then wait for the "/api/next" Request',
 ].entries())
   test('what comes at once, ' + (i + 1), () => pb(line));
+
+test('what a tab asks as it opens, and its own address, ten times over', async () => {
+  profile({ waitTime: 3000 });
+  const asks = String.raw\`wait for the /\\d\\/next$/ Request, then wait for the "/api/next" Request\`;
+  for (let i = 0; i < 10; i++) await pb('click the "Next" Link, then switch to the next Tab, then ' + asks);
+});
 
 test('what came before another phrase worked the page is not waited for', async () => {
   profile({ waitTime: 1500 });

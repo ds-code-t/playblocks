@@ -176,20 +176,37 @@ test('a wait for several ends when all are so, or one of them, each as its type 
   );
 });
 
-/** A page that answers requests, as far as a wait asks it, in a browser of its own. */
+/** A page that answers requests, as far as a wait asks it, and the browser it is in, which says its answers. */
 class FakePage extends EventEmitter {
   closed = false;
-  readonly browser = new EventEmitter();
+  /** Whether its browser has told of it: until then an answer names no page. */
+  open = true;
+  readonly browser: EventEmitter;
+  constructor(browser = new EventEmitter()) {
+    super();
+    this.browser = browser;
+  }
   isClosed = () => this.closed;
   context = () => this.browser;
   answer(...urls: string[]) {
+    const frame = () => {
+      if (!this.open) throw new Error('Frame for this navigation request is not available');
+      return { page: () => this };
+    };
+    const request = () => ({ isNavigationRequest: () => !this.open });
     for (const url of urls)
-      this.emit('response', { url: () => url, status: () => 200, text: async () => `"${url}"` });
+      this.browser.emit('response', {
+        url: () => url,
+        status: () => 200,
+        text: async () => `"${url}"`,
+        frame,
+        request,
+      });
   }
-  heard = () =>
-    ['download', 'response', 'close']
-      .map((x) => this.listenerCount(x))
-      .concat(this.browser.listenerCount('page'));
+  heard = () => [
+    ...['download', 'close'].map((x) => this.listenerCount(x)),
+    ...['page', 'response'].map((x) => this.browser.listenerCount(x)),
+  ];
 }
 const pageOf = (p: FakePage) => p as unknown as Page;
 const got = async (line: LineArrivals, wait: string, p: FakePage) =>
@@ -207,11 +224,17 @@ test('waits count from the last phrase that worked the page, and each takes one 
   line.begins(pageOf(p), 'click the "Next" Button');
   p.answer('x/f');
   assert.equal(await got(line, 'wait for a Request', p), 'x/f');
-  // One that opens beside it is heard from its start.
-  const next = new FakePage();
+  // One that opens beside it is heard from its start: its own document is answered before it is told of.
+  const next = new FakePage(p.browser);
+  next.open = false;
+  next.answer('x/itself');
+  next.open = true;
   p.browser.emit('page', next);
   next.answer('x/own');
-  assert.equal(await got(line, 'wait for a Request', next), 'x/own');
+  assert.equal(await got(line, 'wait for the "/own" Request', next), 'x/own');
+  assert.equal(await got(line, 'wait for a Request', next), 'x/itself');
+  // One that no line worked or saw open is not.
+  new FakePage(p.browser).answer('x/other');
   // A phrase that says a place of its own takes the waits after it there, until one works the line's page.
   line.begins(pageOf(next), 'click the "Get" Link in the 2nd Tab', pageOf(p));
   next.answer('x/there');
@@ -250,6 +273,16 @@ test('a wait for what does not come says what came, and when', async () => {
   assert.match(none.possibleCause ?? '', /counts from the last phrase of its line that worked the page/);
   const other = await failed((p) => p.answer('https://shop.test/users?token=abc'));
   assert.match(other.possibleCause ?? '', /another name: "https:\/\/shop\.test\/users" came/);
+  const beside = await failed((p, line) => {
+    const second = new FakePage(p.browser);
+    line.begins(pageOf(second), 'click the "Get" Button in the 2nd Tab', pageOf(p));
+    second.answer('x/orders');
+    line.begins(pageOf(p), 'click the "Go" Button');
+  });
+  assert.match(
+    beside.possibleCause ?? '',
+    /it came to another Tab, that of click the "Get" Button in the 2nd Tab: a wait is for the Tab/,
+  );
   const closed = await failed((p) => {
     p.closed = true;
     p.emit('close');

@@ -16,6 +16,14 @@ interface Came<T> {
   n: number;
 }
 
+/** A wait: what it is told by, the names that fit, for how long (ms), and the other pages the line hears. */
+interface Waiting {
+  what: string;
+  fits: (name: string) => boolean;
+  timeout: number;
+  elsewhere: () => Arrivals[];
+}
+
 /** What came to a page since a line that waits for some of it worked it, and no wait has taken. */
 class Arrivals {
   readonly #page: Page;
@@ -27,19 +35,22 @@ class Arrivals {
   #by = '';
   #wake: () => void = () => {};
   readonly #file = (d: Download) => this.#comes(this.#files, d, d.suggestedFilename());
-  readonly #answer = (r: Response) => this.#comes(this.#answers, r, r.url());
   readonly #closed = () => this.#wake();
 
   constructor(page: Page) {
     this.#page = page;
     page.on('download', this.#file);
-    page.on('response', this.#answer);
     page.on('close', this.#closed);
   }
 
   #comes<T>(came: Came<T>[], it: T, name: string): void {
     came.push({ it, name, n: this.#n++ });
     this.#wake();
+  }
+
+  /** An answer to a request of this page came. */
+  answered(r: Response): void {
+    this.#comes(this.#answers, r, r.url());
   }
 
   /** A phrase that works the page begins: waits count from it. */
@@ -50,23 +61,17 @@ class Arrivals {
 
   stop(): void {
     this.#page.off('download', this.#file);
-    this.#page.off('response', this.#answer);
     this.#page.off('close', this.#closed);
   }
 
-  file = (what: string, name: (x: string) => boolean, timeout: number): Promise<Download> =>
-    this.#take(what, this.#files, name, timeout);
+  file = (w: Waiting): Promise<Download> => this.#take(w, (x) => x.#files);
 
-  answer = (what: string, address: (x: string) => boolean, timeout: number): Promise<Response> =>
-    this.#take(what, this.#answers, address, timeout);
+  answer = (w: Waiting): Promise<Response> => this.#take(w, (x) => x.#answers);
 
   /** The first of these whose name is as asked, taken; waited for at most so long. */
-  async #take<T>(
-    what: string,
-    came: Came<T>[],
-    fits: (name: string) => boolean,
-    timeout: number,
-  ): Promise<T> {
+  async #take<T>(w: Waiting, of: (x: Arrivals) => Came<T>[]): Promise<T> {
+    const { what, fits, timeout } = w;
+    const came = of(this);
     const end = Date.now() + timeout;
     for (;;) {
       const i = came.findIndex((x) => x.n >= this.#from && fits(x.name));
@@ -84,14 +89,18 @@ class Arrivals {
     throw new PbError(
       'E_TIMEOUT',
       `${what} did not come: ${this.#page.isClosed() ? 'the page was closed' : `timed out after ${timeout} ms`}`,
-      { possibleCause: this.#why(came, fits) },
+      { possibleCause: this.#why(w, of) },
     );
   }
 
-  /** What came instead: one before the last phrase that worked the page, or others since. */
-  #why<T>(came: Came<T>[], fits: (name: string) => boolean): string {
+  /** What came instead: one before the last phrase that worked the page, one to another page, or others since. */
+  #why<T>({ fits, elsewhere }: Waiting, of: (x: Arrivals) => Came<T>[]): string {
     const counts = 'a wait counts from the last phrase of its line that worked the page';
+    const came = of(this);
     if (came.some((x) => fits(x.name))) return `this may be because it came before ${this.#by}: ${counts}`;
+    const there = elsewhere().find((at) => of(at).some((x) => fits(x.name)));
+    if (there)
+      return `this may be because it came to another Tab${there.#by && `, that of ${there.#by}`}: a wait is for the Tab the last phrase before it worked`;
     // What an address asks with says nothing of which it is.
     const others = came
       .filter((x) => x.n >= this.#from)
@@ -109,7 +118,18 @@ export class LineArrivals {
   /** The page a phrase worked by a place of its own, for the waits of the page the line stood on. */
   readonly #led = new WeakMap<Page, Page>();
   // A page that opens meanwhile is listened to from its start.
-  readonly #opened = (page: Page) => void this.#of(page);
+  readonly #opened = (page: Page) => {
+    this.#of(page);
+    for (const r of this.#early.splice(0)) this.#answered(r);
+  };
+  /** Answers of a page that has not opened yet: that to its own address comes before it. */
+  readonly #early: Response[] = [];
+  // The browser is asked for the answers of all its pages: a page asked for its own, once it opened, has had its first.
+  readonly #answered = (r: Response) => {
+    const page = pageOf(r);
+    if (page) this.#on.get(page)?.answered(r);
+    else if (r.request().isNavigationRequest()) this.#early.push(r);
+  };
 
   #of(page: Page): Arrivals {
     let its = this.#on.get(page);
@@ -134,24 +154,40 @@ export class LineArrivals {
     if (this.#contexts.has(context)) return;
     this.#contexts.add(context);
     context.on('page', this.#opened);
+    context.on('response', this.#answered);
   }
 
   /** The line is over: nothing is listened for. */
   stop(): void {
     for (const its of this.#on.values()) its.stop();
-    for (const context of this.#contexts) context.off('page', this.#opened);
+    for (const context of this.#contexts) {
+      context.off('page', this.#opened);
+      context.off('response', this.#answered);
+    }
     this.#on.clear();
     this.#contexts.clear();
   }
 
   /** Wait for the file or the answer a phrase names, and give what a line keeps of it. */
   async wait(a: StepAction, page: Page, timeout: number, ti: TestInfo | undefined): Promise<unknown> {
-    const its = this.#of(this.#led.get(page) ?? page);
+    const at = this.#led.get(page) ?? page;
+    this.listen(at);
+    const its = this.#of(at);
     const name = a.value === undefined ? undefined : writtenText(a, a.value);
     const what = `${a.download ? 'Download' : 'Request'}${name === undefined ? '' : ` "${name}"`}`;
-    return a.download
-      ? await fileOf(await its.file(what, nameFits(name, isNamed), timeout), ti)
-      : await answerOf(await its.answer(what, addressFits(name ?? ''), timeout));
+    const fits = a.download ? nameFits(name, isNamed) : addressFits(name ?? '');
+    const elsewhere = () => [...this.#on.values()].filter((x) => x !== its);
+    const w = { what, fits, timeout, elsewhere };
+    return a.download ? await fileOf(await its.file(w), ti) : await answerOf(await its.answer(w));
+  }
+}
+
+/** The page an answer is of; none for a page that has not opened yet, and for what no page asked. */
+function pageOf(r: Response): Page | undefined {
+  try {
+    return r.frame().page();
+  } catch {
+    return undefined;
   }
 }
 
