@@ -1,9 +1,9 @@
 # Chat "build-5bk-1222"
 
-status: active
+status: ended
 purpose: Take step 5bk of docs/plan.md: a value read off a Text whose words run over elements in it, to completion
 started: 2026-12-23T01:56:45Z
-last seen: 2026-12-23T05:13:43Z
+last seen: 2026-12-23T05:13:45Z
 inbox mark: 2026-12-23T05:04:58Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-23T05:04:58Z
 - 2026-12-23T03:55:43Z changed what step-5bk touches
 - 2026-12-23T04:25:32Z 5bk: whole check and 21 browser files green on 6c-1b; rebasing on what landed; ready for any gap
 - 2026-12-23T05:13:43Z released step-5bk: A Text whose words run over elements in it is found by them wherever a line says so, now and in the past; what stands in parentheses is found first, then read (d0821b7f)
+- 2026-12-23T05:13:45Z ended: Step 5bk is on main (d0821b7f): whole check and 23 browser files green; its calls, its second pass and one find are in docs/open-items.md
