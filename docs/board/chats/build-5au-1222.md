@@ -1,9 +1,9 @@
 # Chat "build-5au-1222"
 
-status: active
+status: ended
 purpose: Take step 5au of docs/plan.md: a check box drawn over, words a style draws, an emptied date's log line, a time after a value in quotes, and the board's guard, to completion
 started: 2026-12-22T19:34:15Z
-last seen: 2026-12-23T01:39:10Z
+last seen: 2026-12-23T01:39:12Z
 inbox mark: 2026-12-23T01:33:29Z
 
 ## Log
@@ -20,3 +20,4 @@ inbox mark: 2026-12-23T01:33:29Z
 - 2026-12-23T00:14:20Z 5au: green on 5ba; waits for 6b-2 and 6b-3b
 - 2026-12-23T00:30:32Z 5au: green on 6b-2 (whole check, browser files); goes after 6b-3b and 5ar, or at once where 5ar is not ready
 - 2026-12-23T01:39:10Z released step-5au: On main (377d06d1): a control under its drawing is pressed there; words a style draws are a Text, now and in the past; the log says when a page emptied a whole date; a time ends any claim that looks back; the board writes for a chat only from the checkout that started it
+- 2026-12-23T01:39:12Z ended: Step 5au done and on main (377d06d1); nothing left half done. Its judgment calls are in docs/open-items.md, its line stands under Second pass.
