@@ -93,7 +93,7 @@ test('naming elements, default values, .live and .query with the namedFallback s
 
 const ROWS = `<title>Rows</title><table>
   <tr><td>Bo</td><td><button onclick="told('bo')">Ada</button></td></tr>
-  <tr><td>Cy</td><td><button id="cy" onclick="told('cy')">Ada</button></td></tr>
+  <tr onclick="told('cy')"><td>Cy</td><td><button id="cy">Ada</button></td></tr>
   <tr><td>Di</td><td><button onclick="told('di')">Ada</button><button onclick="told('eve')">Eve</button></td></tr>
 </table><p id="told"></p>
 <script>function told(x) { document.getElementById('told').textContent += x + ' '; }</script>`;
