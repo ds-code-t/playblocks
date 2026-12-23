@@ -1,9 +1,9 @@
 # Chat "pass-5ce-1223"
 
-status: active
+status: ended
 purpose: Take step 5ce of docs/plan.md: the second pass of step 6c-3, to completion
 started: 2026-12-23T08:03:04Z
-last seen: 2026-12-23T09:11:29Z
+last seen: 2026-12-23T09:11:33Z
 inbox mark: 2026-12-23T09:10:32Z
 
 ## Log
@@ -17,3 +17,4 @@ inbox mark: 2026-12-23T09:10:32Z
 - 2026-12-23T08:43:15Z mends tried, guards pass on them; last Workbench point and a look at today's main, then the page
 - 2026-12-23T09:07:21Z the page is written; the whole check runs before the push
 - 2026-12-23T09:11:29Z released step-5ce: The pass of 6c-3 is on main: findings 19 to 28 of docs/review/2026-12-22-6c-second-passes.md; the step has left the plan
+- 2026-12-23T09:11:33Z ended: Step 5ce done: the second pass of step 6c-3, ten findings (19 to 28), the first urgent
