@@ -1565,7 +1565,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by the pass of 5ar (`docs/review/2026-12-22-5bj-second-passes.md`): 1 and 3 to 8, step 5bn's.
 - Found by the pass of 5ap (the same page, findings 10 to 12): 10 and Vuetify's part of 11, step 5bb's; the rest of 11 and 12, step 5bp's.
 - Found by the 6c pass of 6c-1a and 6c-1b (`docs/review/2026-12-22-6c-second-passes.md`): 1 to 11, step 6c-4's, urgent for 1.
-- Found by the pass of 6b-4 (its message to the lead, `docs/board/messages/20261223T053355Z-pass-6b4-1222-to-lead-1222.md`): a value picked on the run block is thrown away on Save; undone, the line loses its profile; done again, its values are "…". Step 6b-7's, urgent.
+- Found by the pass of 6b-4 (`docs/review/2026-12-22-6b4-second-pass.md`): 1 to 4 and 6, step 6b-7's, urgent (a value picked on the run block is thrown away on Save); 8, step 5bw's (a secret in `.playblocks/paused.json`); 5, 7, 9 and 10, step 6b-8's.
 - Found by the passes of 5au, 5az, 5bf and 5bg (`docs/review/2026-12-22-5bj-second-passes.md`, findings 13 to 28): 13 to 20, step 5bv's, urgent; 21 to 24, step 5bw's, urgent; 25 to 28, step 5bx's, urgent.
 - Found by pass 5bq (its message to the lead, `docs/board/messages/20261223T062323Z-pass-5bq-1222-to-lead-1222.md`): a kept row whose key is gone turns into another row with the same first word, and a press in it passes. Step 5bx's, urgent.
 - Found by pass 5bs (its message to the lead, `docs/board/messages/20261223T062735Z-pass-5bs-1222-to-lead-1222.md`): four secrets in clear that step 5bl's line covers. Step 5bw's, urgent.
