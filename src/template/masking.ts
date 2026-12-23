@@ -337,7 +337,7 @@ export const oneSpaced = (text: string): string => text.replace(/[\s\u21b5\u21c6
  * Letters as how a secret begins is compared: any white space as one space, and a sign without the `\`
  * in front of it, as a text in quotes and a pattern write one.
  */
-export const begunAs = (text: string): string => oneSpaced(text.replace(/\\(?=[^\w\s])/g, ''));
+const begunAs = (text: string): string => oneSpaced(text.replace(/\\(?=[^\w\s])/g, ''));
 
 /** A word of an address as it was before it was written into one. */
 export const decoded = (word: string): string =>

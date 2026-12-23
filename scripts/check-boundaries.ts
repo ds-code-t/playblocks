@@ -90,7 +90,7 @@ const NO_COPIES: Record<string, string[]> = {
     'words.slice(0, LEAST_CUT)',
     'sumOf(text.slice(0, n))',
   ],
-  'template/masking.ts': ['words.slice(0, LEAST_CUT)'],
+  'template/masking.ts': ['words.slice(0, LEAST_CUT)', 'begins(words.slice(0, n))'],
   // The most a page sends of an element, which is masked where it is kept, and cut short after.
   'workbench/ops.ts': ['a.value.slice(0, 5000)', 'v.slice(0, 5000)'],
   // What Chrome says of its own protocol, of a trace and of a page's styles; a certificate's number.
