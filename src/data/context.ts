@@ -98,8 +98,8 @@ const leftOvers = new WeakSet<object>();
  * It is told by its place: its words, and why it failed, may hold a secret, and what the test knew of its
  * secrets went with it.
  */
-function leftOver(what: string, became: string, test: TestInfo): PbError {
-  const { file, line } = callerLocation() ?? runningStep()?.at ?? test;
+function leftOver(what: string, became: string, test: TestInfo, at = callerLocation()): PbError {
+  const { file, line } = at ?? runningStep()?.at ?? test;
   const e = new PbError(
     'E_STATE',
     `${what} at ${basename(file)}:${line} ${became}: its test "${test.title}" was over`,
@@ -112,10 +112,10 @@ function leftOver(what: string, became: string, test: TestInfo): PbError {
   return e;
 }
 
-/** Refuse to begin what a test left running once that test is over. */
-export function refuseLeftOver(what: string): void {
+/** Refuse to begin what a test left running once that test is over; `at`: where it was called, where that is known. */
+export function refuseLeftOver(what: string, at?: Place): void {
   const { now, mine } = testsHere();
-  if (mine && mine !== now) throw leftOver(what, 'did not run', mine);
+  if (mine && mine !== now) throw leftOver(what, 'did not run', mine, at);
 }
 
 /** The test what begins here is of: the one a step or a scope of it is around, else the one that runs. */
@@ -128,10 +128,32 @@ export function testAround(): TestInfo | undefined {
  * What to say in place of a failure that came once the test it is of (`began`, where nothing around it says) was
  * over: the test that runs by then would be told of it, as if it were its own. Undefined for any other.
  */
-export function failedLate(err: unknown, began?: TestInfo): PbError | undefined {
+export function failedLate(
+  err: unknown,
+  began?: TestInfo,
+  { what = 'the step', at }: { what?: string; at?: Place } = {},
+): PbError | undefined {
   if (leftOvers.has(err as object)) return err as PbError;
   const { now, mine = began } = testsHere();
-  return mine && mine !== now ? leftOver('the step', 'failed too late', mine) : undefined;
+  return mine && mine !== now ? leftOver(what, 'failed too late', mine, at) : undefined;
+}
+
+/**
+ * Run a block that holds steps and is none of its own (a lock, `walk`, `works`) in the scope it stands in, the
+ * test's where no step is around it: so what it holds is known for that test's, however late it runs. `still`
+ * refuses to go on where that test is over by then.
+ */
+export function asHere<T>(what: string, fn: (still: () => void) => Promise<T>): Promise<T> {
+  const at = callerLocation();
+  const still = () => refuseLeftOver(what, at);
+  return als.run(currentScope(), async () => {
+    still();
+    try {
+      return await fn(still);
+    } catch (e) {
+      throw e instanceof EndSignal ? e : (failedLate(e, undefined, { what, at }) ?? e);
+    }
+  });
 }
 
 /**

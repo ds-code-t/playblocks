@@ -13,6 +13,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { expect } from '@playwright/test';
 import {
+  asHere,
   beginHere,
   currentScope,
   currentTestInfo,
@@ -140,18 +141,20 @@ export function hardFail(err: Error): boolean {
 }
 
 /** Run steps so that a hard failure skips (and lists) the rest instead of ending the test at once. */
-export async function walk<T>(fn: () => Promise<T>): Promise<T | undefined> {
-  const o = outcome();
-  const was = o.walking;
-  o.walking = true;
-  let r: T | undefined;
-  try {
-    r = await fn();
-  } finally {
-    o.walking = was;
-  }
-  if (o.hard && !was) throw o.hard;
-  return r;
+export function walk<T>(fn: () => Promise<T>): Promise<T | undefined> {
+  return asHere('the walk block', async () => {
+    const o = outcome();
+    const was = o.walking;
+    o.walking = true;
+    let r: T | undefined;
+    try {
+      r = await fn();
+    } finally {
+      o.walking = was;
+    }
+    if (o.hard && !was) throw o.hard;
+    return r;
+  });
 }
 
 function group<T>(title: string, when: () => boolean, fn: () => Promise<T>): Promise<T | undefined> {
@@ -379,7 +382,7 @@ export async function log(
 
 /** "True when ... works": true unless it throws; the error is suppressed, as a try. */
 export async function works(fn: () => Promise<unknown>): Promise<boolean> {
-  return (await guarded('ignore', fn)).ok;
+  return (await asHere('the works block', () => guarded('ignore', fn))).ok;
 }
 
 /**

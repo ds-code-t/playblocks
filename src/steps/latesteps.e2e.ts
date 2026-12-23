@@ -10,7 +10,7 @@ import { runTests } from '../config/index.ts';
 import { type RunRecord, readLog } from '../records/index.ts';
 
 const SPEC = `import { writeFileSync } from 'node:fs';
-import { afterTest, expect, flow, inBackground, pb, step, test } from 'playblocks';
+import { afterTest, expect, flow, inBackground, lock, pb, step, test, walk, works } from 'playblocks';
 
 const html = '<title>Shop</title><button onclick="n.textContent = +n.textContent.slice(6) + 1; n.textContent = \\'Added \\' + n.textContent">Add</button><p id="n">Added 0</p>';
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -26,6 +26,7 @@ const leave = (what: string, run: () => Promise<unknown>) =>
     () => (told[what] = 'ran'),
     (e: Error) => (told[what] = e.message),
   );
+const fail = () => { throw new Error('the code is hunter2'); };
 const later = (then: () => unknown) => () => step('mine', async () => (await wait(500), await then()));
 
 test('leaves work running', async () => {
@@ -37,6 +38,17 @@ test('leaves work running', async () => {
   leave('a check', later(() => pb.test('the "Add" Button is visible')));
   leave('a run', later(() => inBackground('Look', add)));
   leave('a cleanup', later(() => afterTest('put back', add)));
+  // A block that is no step of its own is its test's all the same.
+  leave('in a lock', () => lock({ key: 'late-in' }, async () => (await wait(500), await add())));
+  leave('in a walk', () => walk(async () => (await wait(500), await add())));
+  leave('in works', () => works(async () => (await wait(500), await add())));
+  leave('a lock', later(() => lock({ key: 'late' }, add)));
+  leave('a lock that waits', async () => {
+    void lock({ key: 'late-turn' }, () => wait(700));
+    await lock({ key: 'late-turn' }, () => (told.turn = 'came'));
+  });
+  leave('a failure in a lock', () => lock({ key: 'late-fails' }, async () => (await wait(500), fail())));
+  leave('a failure in a walk', () => walk(async () => (await wait(500), fail())));
   inBackground('Leaves one', async () =>
     leave('left by a run', async () => (await wait(500), await add())),
   );
@@ -94,6 +106,8 @@ test('what a test left running does nothing in the next, and says so', async (t)
   const line = (words: string) => SPEC.split('\n').findIndex((l) => l.includes(words)) + 1;
   const refused = (what: string, words: string, of = 'leaves work running') =>
     `${what} at late.spec.ts:${line(words)} did not run: its test "${of}" was over`;
+  const late = (what: string, words: string) =>
+    `${what} at late.spec.ts:${line(words)} failed too late: its test "leaves work running" was over`;
   assert.deepEqual(JSON.parse(readFileSync(join(dir, 'told.json'), 'utf8')), {
     // A line nothing awaits has only its test for a place.
     'a line': refused('the rest of the step', "test('leaves work"),
@@ -104,6 +118,13 @@ test('what a test left running does nothing in the next, and says so', async (t)
     'a check': refused('the check', "leave('a check'"),
     'a run': refused('the background run "Look"', "leave('a run'"),
     'a cleanup': refused('the cleanup "put back"', "leave('a cleanup'"),
+    'in a lock': refused('the step', 'const add ='),
+    'in a walk': refused('the step', 'const add ='),
+    'in works': refused('the step', 'const add ='),
+    'a lock': refused('the lock block', "leave('a lock',"),
+    'a lock that waits': refused('the lock block', "await lock({ key: 'late-turn' }"),
+    'a failure in a lock': late('the lock block', "leave('a failure in a lock'"),
+    'a failure in a walk': late('the walk block', "leave('a failure in a walk'"),
     'left by a run': refused('the step', 'const add ='),
     'left by a cleanup': refused('the step', 'const add ='),
   });

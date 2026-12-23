@@ -15,7 +15,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { currentTestInfo } from '../data/index.ts';
+import { asHere, currentTestInfo } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { defineBuiltIn, hasReference, resolve } from '../template/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -266,17 +266,18 @@ export async function acquire(o: LockOptions): Promise<Held> {
 }
 
 /** The lock block: hold the lock while fn runs; fn is told when it entered. */
-export async function lock<T>(
-  o: LockOptions,
-  fn: (entry: { enteredAt: number }) => T | Promise<T>,
-): Promise<T> {
-  const key = hasReference(o.key) ? String(resolve(o.key)) : o.key;
-  const held = await acquire({ ...o, key });
-  try {
-    return await fn({ enteredAt: held.enteredAt });
-  } finally {
-    held.release();
-  }
+export function lock<T>(o: LockOptions, fn: (entry: { enteredAt: number }) => T | Promise<T>): Promise<T> {
+  return asHere('the lock block', async (still) => {
+    const key = hasReference(o.key) ? String(resolve(o.key)) : o.key;
+    const held = await acquire({ ...o, key });
+    try {
+      // Its turn may come once its test is over.
+      still();
+      return await fn({ enteredAt: held.enteredAt });
+    } finally {
+      held.release();
+    }
+  });
 }
 
 const forTest = new WeakMap<object, Map<string, Held>>();

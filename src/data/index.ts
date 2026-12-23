@@ -7,6 +7,7 @@ export {
   setSoftHooks,
   type Failure,
   softError,
+  asHere,
   asItStands,
   currentScope,
   currentTestInfo,
