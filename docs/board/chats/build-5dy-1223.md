@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dy of docs/plan.md, urgent: a typed text read back in a field whose script hears its keys, to completion
 started: 2026-12-23T18:45:15Z
-last seen: 2026-12-23T21:32:59Z
+last seen: 2026-12-23T22:36:21Z
 inbox mark: 2026-12-23T21:56:00Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T21:56:00Z
 - 2026-12-23T19:29:37Z 1, 2, 4, 5, 8 and 9 are built and tried on some 40 fields of 25 libraries; set's own check, paste, guards and docs next. Found with it: enter into a Textarea of several lines goes in after the line that was pressed, not at the end (mended with it)
 - 2026-12-23T20:10:12Z built, and set asks whether its field holds any of the text; the masks of 25 libraries are right 125 of 125 and 168 of 168 over and over; guards and docs next
 - 2026-12-23T21:10:49Z 5dy is built and guarded (a text wiped behind two _, a tag or an order given twice, both new with 5ct, pass on main); rebased on 5dm; the whole check runs here
+- 2026-12-23T22:36:21Z rebased on 5dr (a219edcd3), its put-backs all noticed; its browser neighbours run here
