@@ -27,6 +27,8 @@ const KEYS = {
   'late number': '7304-Fqrnok-58-wumbxt',
   'late words': '58 Pxlqcan dwnzs 41 hqrbor',
 };
+/** One of several lines, with a quote and a backslash in it. */
+const LINES = 'Vqltz "9" xumbr\\\nmwqornz 31 drwzzk\nplqvenx';
 
 test('no beginning of a secret is left where Playwright cuts a text', async (t) => {
   const server = createServer((req, res) => {
@@ -38,9 +40,10 @@ test('no beginning of a secret is left where Playwright cuts a text', async (t) 
   t.after(() => server.close());
   const dir = freshProject(t, {
     'playwright.config.ts': CONFIG,
-    't.spec.ts': `import { expect, pb, test } from 'playblocks';
+    't.spec.ts': `import { data, expect, pb, test } from 'playblocks';
 // Put together from its letters, so that no piece of it stands in a file of the project.
 const KEYS = ${JSON.stringify(Object.fromEntries(Object.entries(KEYS).map(([way, key]) => [way, [...key]])))};
+const LINES = ${JSON.stringify([...LINES])};
 const pad = (n) => 'word '.repeat(n).slice(0, n);
 const T = { timeout: 200 };
 const open = async (page, body) => {
@@ -90,6 +93,17 @@ each('covered', async (page, key) => {
   await caught(() => page.locator('#a').click(T));
   await pb('click the "Go" Button', T);
 });
+// Of several lines, with a quote and a backslash in it: a check of the runner's own compares it line by line,
+// in colours, and its page of the failure writes it as JSON does.
+test('compared', async ({ page }) => {
+  const key = LINES.join('');
+  await open(page, '<button>for' + key.replaceAll('<', '&lt;') + 'end</button><pre>' + key + '</pre>');
+  expect.soft('one\\n' + key + '\\ntwo').toBe('one\\nother\\ntwo');
+  expect.soft('for' + key + 'end').toBe('x');
+  await expect.soft(page.locator('pre')).toHaveText('x', T);
+  data.set('raw', key);
+  await pb('save {{raw}} kept secret as "key"');
+});
 test('a reply', async ({ page }) => {
   await pb('save "' + KEYS.known.join('') + '" kept secret as "key"');
   await pb('save "' + KEYS.words.join('') + '" kept secret as "words"');
@@ -105,14 +119,14 @@ test('a reply', async ({ page }) => {
     () => 'passed',
     (e: Error) => e.message,
   );
-  assert.match(said, /^13 failed, 0 passed/);
+  assert.match(said, /^14 failed, 0 passed/);
   // Playwright's trace is its own, and holds what the test did as it was done.
   const files = filesLeft(dir)
     .filter(([p]) => !p.includes('trace.zip!'))
     // Any four letters stand somewhere in bytes written as text.
     .map(([p, text]) => [p, text.replace(/[\w+/=]{200,}/g, '')]);
   // Four letters of any of a key's words, wherever they stand.
-  const pieces = Object.values(KEYS).flatMap((key) =>
+  const pieces = [...Object.values(KEYS), LINES].flatMap((key) =>
     (key.match(/[a-z]{4,}/gi) ?? []).flatMap((word) =>
       Array.from({ length: word.length - 3 }, (_, i) => word.slice(i, i + 4)),
     ),
@@ -126,7 +140,7 @@ test('a reply', async ({ page }) => {
   assert.deepEqual(told.slice(0, 40), []);
   // Nor is anything left that was told of them from one process to the other.
   const left = files.filter(([p]) => p.includes('.playblocks-events/')).map(([, text]) => text);
-  assert.ok(left.length === 13 && left.every((text) => !text.includes('"type":"secrets"')));
+  assert.ok(left.length === 14 && left.every((text) => !text.includes('"type":"secrets"')));
   // What stood in front of the key is told as Playwright tells it.
   const page = files.find(([p]) => /t-known-waited-for\/error-context\.md$/.test(p))?.[1];
   assert.match(page ?? '', /locator resolved to <button id="a" disabled>(?:word ){7}\*{6}…<\/button>/);

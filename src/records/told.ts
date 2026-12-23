@@ -57,6 +57,9 @@ export function beginningsOf(value: string): string[] {
   );
 }
 
+/** A colour's code in a text for a terminal. */
+const COLOUR = /\u001b\[[\d;]*m/g;
+
 /** What parts a word: the signs of an address, and white space as a text in quotes writes it (`\n`). */
 const PARTS = /(\\[nrtfv]|[&?#/:@])/;
 
@@ -190,6 +193,16 @@ export class ToldSecrets {
    */
   maskIn(text: string): string {
     if (!this.size) return text;
+    const out = this.#maskPlain(text);
+    if (!out.includes('\u001b')) return out;
+    // Where the runner compares two texts it marks what differs in colours, in the middle of a word too:
+    // one that holds a secret so is told without them.
+    const plain = out.replace(COLOUR, '');
+    const masked = this.#maskPlain(plain);
+    return masked === plain ? out : masked;
+  }
+
+  #maskPlain(text: string): string {
     let out = this.replaceIn(text, MASK);
     if (!this.#spaced.empty && out.search(SPACED) >= 0) out = this.#maskSpaced(out);
     if (out.includes('%'))

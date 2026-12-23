@@ -68,6 +68,9 @@ test('a text is masked by what is told of secrets: whole, in an address, by a wo
     ['<p>then 4929\u21b5\u21c6zebra\u21b5  5528 end</p>', '<p>then ****** end</p>'],
     ['then 4929\n   zebra 5528\nend', 'then ******\nend'],
     ['"4929\\n zebra\\t5528"', '"******"'],
+    // In a text with colours, as a check of the runner's own compares two: they go where one parts its letters.
+    ['\u001b[32m+ 4929 zebra 5528\u001b[39m', '\u001b[32m+ ******\u001b[39m'],
+    ['\u001b[32mze\u001b[7mbra\u001b[27m\u001b[39m', '******'],
     // Without its number in front, in a locator that Playwright suggests.
     ["1) <p>…</p> aka getByText('zebra 5528')", "1) <p>…</p> aka getByText('******')"],
     ['Kv7-abc-q…', 'Kv7-abc-q…'],

@@ -234,8 +234,9 @@ const wordsOf = (value: string): string[] => [
   ...[value, JSON.stringify(value).slice(1, -1)].flatMap((v) => v.match(WORD) ?? []),
 ];
 
-/** Values as the reporter is told of them: it finds each word by itself, and each value wherever it stands. */
-const toldOf = (values: string[], words = values): ToldValues => {
+/** Values as the reporter is told of them: it finds each word by itself, and each value wherever it stands, as JSON writes it too. */
+const toldOf = (told: string[], words = told): ToldValues => {
+  const values = [...new Set(told.flatMap((v) => [v, JSON.stringify(v).slice(1, -1)]))];
   const spaced = values.filter((v) => /\s/.test(v)).map(oneSpaced);
   return {
     hashes: [...new Set([...values, ...words, ...spaced])].map(hashSecret),

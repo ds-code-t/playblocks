@@ -30,11 +30,11 @@ test('what is written of a paused run and of its trail holds no secret, in an ad
     const paused = maybePause(line, undefined, page, true);
     while (!existsSync(file('paused.json'))) await new Promise((r) => setTimeout(r, 10));
     const said = JSON.parse(readFileSync(file('paused.json'), 'utf8'));
+    writeFileSync(file('resume.json'), JSON.stringify({ action: 'continue' }));
+    await paused;
     assert.equal(said.url, `https://shop.test/in?token=${MASK}`);
     assert.equal(said.sentence, `log "${MASK}"`);
     assert.deepEqual(said.values[0].values[0].value, { [MASK]: 1 });
-    writeFileSync(file('resume.json'), JSON.stringify({ action: 'continue' }));
-    await paused;
   });
   assert.equal(JSON.parse(readFileSync(file('trail.json'), 'utf8')).trail[0].sentence, `log "${MASK}"`);
 });

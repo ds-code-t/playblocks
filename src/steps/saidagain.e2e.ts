@@ -34,7 +34,7 @@ test('a long secret with a digit in it is that secret however a page says it aga
   const lines = [
     'enter "{{secret:KEY}}" into the "Key" Textbox',
     'click the "Pay" Button',
-    'wait for the "nothing" Text to disappear',
+    'ensure no "nothing" Text exists',
     'ensure the "Key" Textbox is "wrong"',
   ];
   const GROUPS = 'v.toUpperCase().match(/.{1,4}/g)';
@@ -146,7 +146,7 @@ test('nor is it where the page says it again in an attribute, or in cells of a t
   const lines = [
     'enter "{{secret:KEY}}" into the "Key" Textbox',
     'click the "Pay" Button',
-    'wait for the "nothing" Text to disappear',
+    'ensure no "nothing" Text exists',
     'take a screenshot as "after"',
     'ensure the "Key" Textbox is "wrong"',
   ];
@@ -195,26 +195,51 @@ test('nor is it in fields of its own, one for each group or each letter of it', 
   const lines = [
     'enter "{{secret:KEY}}" into the "Key" Textbox',
     'click the "Pay" Button',
-    'wait for the "nothing" Text to disappear',
+    'ensure no "nothing" Text exists',
     'take a screenshot as "after"',
-    'ensure the "Part 1" Textbox is "wrong"',
+    'ensure the 2nd Textbox is "wrong"',
   ];
   const dir = freshProject(t, {
     'playwright.config.ts': CONFIG,
     't.spec.ts': spec({
       'by groups': { page: says('v.match(/.{1,4}/g)'), lines },
       'by letters': { page: says('[...v]'), lines },
+      // A code whose digits the page takes one box each, as they are typed.
+      'typed on': {
+        page: `<div style="color:#f00">${[1, 2, 3, 4, 5, 6]
+          .map(
+            (n) =>
+              `<input aria-label="Digit ${n}" maxlength="1" style="font:20px sans-serif;color:#f00;caret-color:#000;width:20px" oninput="this.nextElementSibling?.focus()">`,
+          )
+          .join('')}</div>`,
+        lines: [
+          'click the 1st Textbox',
+          'enter "{{secret:CODE}}"',
+          'take a screenshot as "after"',
+          'ensure the 6th Textbox is "wrong"',
+        ],
+      },
     }),
   });
   await assert.rejects(
-    runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_KEY: 'tr4vq9zk2mw7' }),
-    /2 failed/,
+    runTests(
+      dir,
+      {},
+      { ...process.env, PLAYBLOCKS_SECRET_KEY: 'tr4vq9zk2mw7', PLAYBLOCKS_SECRET_CODE: '482193' },
+    ),
+    /3 failed/,
   );
   const files = filesLeft(dir).filter(written);
   assert.deepEqual(standsIn(files, /tr4v|q9zk|2mw7/gi), []);
   // Nor letter by letter, whatever a file writes between two of them.
   const letters = [...'TR4VQ9ZK2MW7'].join('[^A-Z0-9]{1,400}?');
   assert.deepEqual(standsIn(files, new RegExp(letters, 'g')), []);
+  assert.deepEqual(standsIn(files, /4 8 2 1 9 3|"4"[^0-9]+"8"[^0-9]+"2"[^0-9]+"1"[^0-9]+"9"[^0-9]+"3"/g), []);
+  // The boxes are there, three, twelve and six of them, each covered.
+  const covered = files.flatMap(([p, text]) =>
+    p.includes('/frames/') ? [text.split('data-pb-value=\\"******\\"').length - 1] : [],
+  );
+  for (const n of [3, 12, 6]) assert.ok(covered.includes(n), `${n} boxes: ${covered}`);
   const red = picturesLeft(dir).filter(isRed);
   assert.deepEqual(
     red.map(([p]) => p),
