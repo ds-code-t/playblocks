@@ -27,6 +27,7 @@ import {
   onlyReference,
   reference,
   reservedWhy,
+  referenceRoots,
   resolve,
   rootNames,
   runQuery,
@@ -60,10 +61,74 @@ function filledText(src: string): string | undefined {
   return textOf(r);
 }
 
-/** Why a reference finds nothing, where that can be told: no user acts, or it reads by its name a run that nobody gave a key. */
-export function ranWithNoKey(ref: string): string | undefined {
-  const said = reservedWhy(ref);
-  if (said) return said;
+/** The names given with `as` in each test: a line's and a loop's own, which are over when it is. */
+const given = new WeakMap<Scope, Set<string>>();
+const testAround = (): Scope => data.scope.find('test') ?? rootOf(data.scope);
+/** A line or a loop gives a name to what it found (`as "row"`). */
+export function noteGiven(name: string): void {
+  const here = testAround();
+  const names = given.get(here) ?? new Set<string>();
+  given.set(here, names.add(name.trim()));
+}
+
+/** The names a reference may begin with: the first word of it, and all of it up to its first dot or bracket. */
+const beginnings = (ref: string): string[] =>
+  [...new Set([ref.trim().split(/[.[]/)[0]!.trim(), ...referenceRoots(`{{${ref}}}`).slice(0, 1)])].filter(
+    Boolean,
+  );
+
+/** Whether anything has a name; what a given line's name says is worked out by the step that uses it, and may be a thing. */
+function hasName(name: string): boolean {
+  try {
+    return data.has(name);
+  } catch {
+    return true;
+  }
+}
+
+/** Why a reference finds nothing, where it reads a name that was the name of a line, or of a loop, which is over. */
+function nameOver(ref: string): string | undefined {
+  const names = given.get(testAround());
+  const name = beginnings(ref).find((n) => names?.has(n) && !hasName(n));
+  return name === undefined
+    ? undefined
+    : `this may be because "${name}" was given with \`as\`, and such a name is known to its own line or loop and the steps nested under it alone: a line of its own keeps it for the steps after (save … as "${name}")`;
+}
+
+/**
+ * Whether anything has the name a reference begins with: something was saved under it, or a data file holds
+ * it. One that says where it looks (`{{run: token}}`) asks that place, and one that begins with no name
+ * asks for none.
+ */
+function nameKnown(ref: string): boolean {
+  const { layers, source } = reference.readHead(ref);
+  const names = beginnings(ref);
+  return (
+    !!(layers ?? source) ||
+    !referenceRoots(`{{${ref}}}`).length ||
+    names.some((n) => n === 'it' || hasName(n))
+  );
+}
+
+/**
+ * A question about a name (`{{token}} is empty`). In a condition it may be about any (`asked`), and so is one
+ * whether it has a value (`free`). Any other check of a name nothing was ever saved as, a misspelt one among
+ * them, would hold or fail whatever the page shows, and stops; so does every question about a name that was
+ * a line's own and is over.
+ */
+export function nameAsked(ref: string, asked: boolean | undefined, free = false): void {
+  const src = `{{${ref}}}`;
+  const stops = nameOver(ref) || (!asked && !free && (!nameKnown(ref) || reservedWhy(ref)));
+  // One that says what stands in for it (`$default`) finds something.
+  if (stops && filledText(src) === undefined) throw foundNothing(src);
+}
+
+/** Why a reference finds nothing, where that is known: no user acts, it names a run with no key, or a line's own name. */
+export const whyNothing = (ref: string): string | undefined =>
+  reservedWhy(ref) ?? ranWithNoKey(ref) ?? nameOver(ref);
+
+/** Why a reference finds nothing, where it reads by its name a run that nobody gave a key. */
+function ranWithNoKey(ref: string): string | undefined {
   const { name, rest } = /^`?(?<name>[^`.[\]]+)`?(?:\.(?<rest>.+))?$/.exec(ref.trim())?.groups ?? {};
   if (!name || !runWithNoKey(name)) return undefined;
   const key = name
@@ -79,7 +144,7 @@ export function foundNothing(src: string, needs = 'the step'): PbError {
   const ref = onlyReference(src.trim()) ?? '';
   return new PbError('E_TEMPLATE', `${needs} needs a value, and ${src.trim()} found nothing`, {
     possibleCause:
-      ranWithNoKey(ref) ??
+      whyNothing(ref) ??
       (reference.readHead(ref).layers?.join() === 'run'
         ? "this may be because the test that saves it ran in another worker, and workers run in no fixed order (a step with reuse: 'run' is shared)"
         : 'this may be because nothing saved that value before this step, and it has no default ({{$default(x, "...")}})'),
@@ -105,7 +170,7 @@ export const writtenText = (a: StepAction, v = a.value ?? ''): string =>
 
 /** Templates sent as written are a flag on the step, so a later failure names it. */
 const flagUnfilled = (how: string, unfilled: string[]): void => {
-  const [why] = unfilled.flatMap((x) => ranWithNoKey(onlyReference(x) ?? '') ?? []);
+  const [why] = unfilled.flatMap((x) => whyNothing(onlyReference(x) ?? '') ?? []);
   const detail = unfilledDetail(how, unfilled, currentStepPath() || undefined);
   flagStep('unfilled', why ? `${detail}; ${why}` : detail);
 };
@@ -133,7 +198,7 @@ const textOut = (v?: string, how = 'used', tell = flagUnfilled): string => {
       `${unfilled.join(', ')} ${unfilled.length > 1 ? 'are' : 'is'} not filled`,
       {
         possibleCause:
-          unfilled.map((x) => ranWithNoKey(onlyReference(x) ?? '')).find((x) => x) ??
+          unfilled.map((x) => whyNothing(onlyReference(x) ?? '')).find((x) => x) ??
           'nothing may have saved these values before this step, and they have no default ({{$default(x, "...")}}); a block that means to send them as written sets unresolved: off',
       },
     );

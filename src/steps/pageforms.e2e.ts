@@ -150,7 +150,7 @@ test('Data Table, Data Row and Data Cell in steps, beside the page', async (t) =
   await ok('ensure the "buyer" Data Cell of the Data Row #2 in {{orders}} equals "Bo"');
   await ok('ensure every Data Row in {{orders}} contains "O-"');
   await assert.rejects(ok('ensure the Data Row containing "Cy" in {{orders}} exists'));
-  await assert.rejects(ok('click the Data Row #1 in {{orders}}'), /a value cannot be acted on/);
+  await assert.rejects(ok('click the Data Row #1 in {{orders}}'), /a value \(.*\) is nothing on the page/);
 });
 
 test('what a type gives as its text is its own to say (a Textbox its value, a project type an attribute)', async (t) => {

@@ -361,6 +361,8 @@ export interface ShotRow {
   pal?: string;
   w?: number;
   h?: number;
+  /** How many of its pixels there are to one of the page's, where that is not one. */
+  density?: number;
   ext?: string;
 }
 

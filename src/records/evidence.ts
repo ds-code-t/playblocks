@@ -91,6 +91,17 @@ interface EvidenceOutput {
   hits: Hit[];
 }
 
+/** The pictures of a run that no step's change is scored by (the one at the failure, one asked for), the last first. */
+const picturesBeside = (entries: Entry[]): ShotRow[] =>
+  entries
+    .filter((e) => e.k === 'shot' && !STEP_PICTURE.test(e.msg) && e.ref?.[0])
+    .reverse()
+    .map((e) => {
+      const { density } = (e.d ?? {}) as { density?: number };
+      const img = e.ref![0].slice('img:'.length);
+      return { st: e.st, at: e.t, img, chg: 1, ...(density ? { density } : {}) };
+    });
+
 /** Median and median absolute deviation. */
 function medianMad(xs: number[]): { median: number; mad: number } {
   if (!xs.length) return { median: 0, mad: 0 };
@@ -258,6 +269,8 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
   shots.forEach((s, i) => {
     const e = stepShots[i]?.e;
     if (!e) return;
+    const { density } = (e.d ?? {}) as { density?: number };
+    if (density) s.density = density;
     const d = { ...(e.d as object) } as Record<string, unknown>;
     delete d.file;
     e.d = {
@@ -308,8 +321,16 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     };
     if (Date.now() < deadline) {
       const p = scanPictures(signals, shots, load, 'end', deadline, places);
-      hits.push(...p.hits);
-      notChecked.push(...p.notChecked);
+      // Of a step's pictures only what changed is looked through, and what fades in changes too little from
+      // one to the next. Those a failed test keeps beside them, the last of all above all, are looked through
+      // whole for what none of them showed.
+      const rung = new Set(p.hits.map((h) => h.sig));
+      const unseen = Object.fromEntries(
+        Object.entries(signals).filter(([name, s]) => s.on.image && !rung.has(name)),
+      );
+      const beside = scanPictures(unseen, picturesBeside(entries), load, 'end', deadline, places);
+      hits.push(...p.hits, ...beside.hits);
+      notChecked.push(...new Set([...p.notChecked, ...beside.notChecked]));
     } else notChecked.push('pictures (budget)');
     notChecked.push('on-screen text in pictures (no OCR engine in plain runs)');
     // A picture shared by several steps: the hit names the range.

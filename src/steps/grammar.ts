@@ -341,6 +341,8 @@ export interface StepAction {
    */
   each?: {
     need: 'every' | 'any' | 'no' | 'count';
+    /** So many of a stored list (`for 2 of {{orders}}`): the first ones. */
+    first?: number;
     what: string;
     context: boolean;
     as?: string;
@@ -510,6 +512,8 @@ export interface StepAction {
   orElse?: StepAction;
   /** This action's own failure mode, when the line has several steps (verify, try). */
   ifItFails?: 'soft' | 'ignore';
+  /** A check that is only asked, as a condition and `pb.test` ask one: no is an answer. */
+  asked?: true;
   /** A loop's condition, read by the grammar: checked before each pass. */
   untilAction?: StepAction;
   /** `in the last 5 seconds, …`: the window the checks of the group look back over, in ms. */

@@ -843,7 +843,7 @@ export class Evaluator<N> {
   /** A thing is asked for: a reference that names none and holds nothing is told as that, never as a value. */
   private noNothing(o: Operand | Fixed<N>): void {
     if (o.kind === 'value' && o.quote === 'template' && !o.filled && this.a.value?.(o) === undefined)
-      throw foundNothing(o, 'the step');
+      throw foundNothing(o, 'the step', this.a.nothing?.(o.text));
   }
 
   /**

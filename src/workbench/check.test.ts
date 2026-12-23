@@ -401,3 +401,56 @@ test('t', async () => {
     ],
   );
 });
+
+test('a name nothing in the project gives, and one that was another line’s own, are asked about', async (t) => {
+  const cwd = tempDir(t, 'pb-names-');
+  writeFileSync(join(cwd, 'package.json'), '{"name":"x"}');
+  mkdirSync(join(cwd, 'data'));
+  writeFileSync(join(cwd, 'data', 'shop.yaml'), 'name: Corner\n');
+  mkdirSync(join(cwd, 'flows'));
+  writeFileSync(
+    join(cwd, 'flows', 'login.ts'),
+    `import { flow, pb } from 'playblocks';
+export const login = flow('Log in', async () => {
+  await pb('save "A1" as "token"');
+});
+`,
+  );
+  const lines = [
+    `ensure the "Saving" Dialog is visible as "d"`,
+    `ensure {{d}} does not exist`, // over with the line before
+    `ensure {{eror}} does not exist`, // nowhere
+    `ensure {{token}} is not "x" and {{shop.name}} is "Corner"`,
+    `enter "{{shop.name}} {{token}} {{total}} {{$USER.name}}" into the "Note" Textbox`,
+    `ensure {{coupon}} has no value`,
+    `enter "{{$default(coupon, 'none')}}" into the "Code" Textbox`,
+    `click the "Go" Button as "b", then click {{b}}`,
+    `whenever a step ends, save "x" as "late"`,
+    `ensure "{{late}}" is "x"`,
+  ];
+  writeFileSync(
+    join(cwd, 'a.spec.ts'),
+    `import { data, pb, test } from 'playblocks';
+test('t', async () => {
+  data.set('total', 5);
+${lines.map((l) => `  await pb(${JSON.stringify(l)});`).join('\n')}
+  await pb('for every Row as "r":', async () => {
+    await pb('click the "Pick" Button in {{r}}');
+  });
+  await pb('click the "Pick" Button in {{r}}');
+});
+`,
+  );
+  const items = (await main(['check', 'a.spec.ts'], { out: () => {}, cwd, env: {} }))
+    .items as (CheckProblem & {
+    hint?: string;
+  })[];
+  assert.deepEqual(
+    items.filter((p) => p.hint === 'unknown-key').map((p) => [p.line, p.problem.slice(0, 44)]),
+    [
+      [5, '{{d}} is a name another line gave with `as`,'],
+      [6, 'nothing in the project saves "eror" or gives'],
+      [17, '{{r}} is a name another line gave with `as`,'],
+    ],
+  );
+});

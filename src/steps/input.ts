@@ -4,9 +4,10 @@
 import type { Gesture, MousePath } from '../driver/index.ts';
 import { customCategory, type Description, getCategory } from '../element-types/index.ts';
 import { convert } from '../lexicon/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, valueShort } from '../registry/index.ts';
 import { defineDoer, type DoKit, testSide } from './doers.ts';
-import { listOf, type StepAction, type Target } from './grammar.ts';
+import { listOf, said, type StepAction, type Target } from './grammar.ts';
+import type { Look } from './surface.ts';
 import { asHeld } from './datefields.ts';
 import { chooseIn } from './choose.ts';
 import { parseKeys } from './keys.ts';
@@ -100,6 +101,43 @@ defineDoer('press', async (a, k) => {
   });
 });
 
+const lettersOf = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, '');
+
+/**
+ * Whether a field shows blanks still to fill (`____ ____`, `+1 (___) ___-____`): as it is pressed, its mask
+ * puts the caret where the next letter goes, and past the end it takes none.
+ */
+function showsBlanks(value = ''): boolean {
+  const last = [...lettersOf(value)].at(-1);
+  if (last === undefined) return !!value;
+  return value.slice(value.lastIndexOf(last)).includes('__');
+}
+/** How long a field may take to show a text just typed, in ms. */
+const SHOWS_IN = 1000;
+
+/**
+ * A field of a page that holds just what it held before a text was given to it took none of it: its mask or
+ * its rules have no place for it. One that ends with the text's letters may hold them by it (`0` into
+ * `0.00`), and one that was empty and is may have handed the text on (a box of tags, a scanner's), but for a
+ * number's. A window of an app may tell late what its field holds, or never.
+ */
+async function tookIt(hit: unknown, had: Look, text: string, a: StepAction, k: DoKit): Promise<void> {
+  const { value, role } = had;
+  const letters = lettersOf(text);
+  if (!k.surface.tags.includes('browser')) return;
+  if (!letters || value === undefined || (!value && role !== 'spinbutton')) return;
+  if (lettersOf(value).endsWith(letters)) return;
+  for (const end = Date.now() + SHOWS_IN; ; await new Promise((ok) => setTimeout(ok, 100))) {
+    const now = await k.surface.look(hit).catch(() => undefined);
+    if (now?.value !== value) return;
+    if (Date.now() >= end) break;
+  }
+  const holds = value ? `it still holds ${valueShort(value)}` : 'it is still empty';
+  throw new PbError('E_STATE', `${said(a)}: the field took none of the text: ${holds}`, {
+    possibleCause: `this may be because its mask or its rules take no such text there${value ? '; `set` empties the field first, and gives it the text alone' : " (a number's field takes digits)"}`,
+  });
+}
+
 /**
  * Text goes in after what a field holds: the field is pressed, the caret goes to the end, and the
  * text is typed (pasted at once with `paste`, and in full access). Full access sets a named field's
@@ -109,31 +147,25 @@ defineDoer('press', async (a, k) => {
 async function textIn(a: StepAction, k: DoKit, how: 'type' | 'paste'): Promise<void> {
   const typed = k.text(a.value, 'typed');
   const straight = k.mode === 'full';
-  /** Into a field: true when that was all of it, false when the text is still to be typed there. */
-  const into = async (hit: unknown): Promise<boolean> => {
+  /** Into a field, by the way it is drawn. */
+  const into = async (hit: unknown): Promise<void> => {
     const look = await k.surface.look(hit);
     if (look.inParts) {
       const text = asHeld(typed, look.inParts);
-      await k.surface.input(hit, { text, how: straight ? 'set' : 'replace' });
-      return true;
+      return k.surface.input(hit, { text, how: straight ? 'set' : 'replace' });
     }
-    if (straight && how === 'type' && a.target) {
-      await k.surface.input(hit, { text: (look.list ? '' : (look.value ?? '')) + typed, how: 'set' });
-      return true;
-    }
+    if (straight && how === 'type' && a.target)
+      return k.surface.input(hit, { text: (look.list ? '' : (look.value ?? '')) + typed, how: 'set' });
     await k.surface.input(hit, { pointer: 'press' });
-    await k.surface.input(undefined, { keys: 'End' });
-    return false;
+    if (!showsBlanks(look.value)) await k.surface.input(undefined, { keys: 'End' });
+    await k.surface.input(undefined, { text: typed, how: straight && !a.target ? 'paste' : how });
+    await tookIt(hit, look, typed, a, k);
   };
-  if (!a.target) {
-    // Into the element the context gives, else wherever the focus is.
-    const here = await k.surface.here();
-    if (here && (await into(here))) return;
-    return k.surface.input(undefined, { text: typed, how: straight ? 'paste' : how });
-  }
-  await k.surface.each(a, a.target, async (hit) => {
-    if (!(await into(hit))) await k.surface.input(undefined, { text: typed, how });
-  });
+  if (a.target) return k.surface.each(a, a.target, into);
+  // Into the element the context gives, else wherever the focus is.
+  const here = await k.surface.here();
+  if (here) return into(here);
+  return k.surface.input(undefined, { text: typed, how: straight ? 'paste' : how });
 }
 defineDoer('enter', (a, k) => textIn(a, k, 'type'));
 defineDoer('paste', (a, k) => textIn(a, k, 'paste'));

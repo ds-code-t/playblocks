@@ -51,7 +51,15 @@ import {
   tickedPartly,
   wordsIn,
 } from '../snapshot/index.ts';
-import { forUse, hasReference, isReference, lazyValue, resolve, truthy } from '../template/index.ts';
+import {
+  forUse,
+  hasReference,
+  isReference,
+  lazyValue,
+  onlyReference,
+  resolve,
+  truthy,
+} from '../template/index.ts';
 import { profilesInForce } from './core.ts';
 import { describeThing } from './bind.ts';
 import { missing, noPast } from './checks.ts';
@@ -64,10 +72,10 @@ import { thingSaysWhere } from './lookin.ts';
 import { truthOf } from './slots.ts';
 import { actedOnWords, membersRead, memberWords, toldByIt, wordsRead } from './nameas.ts';
 import type { Member } from './named.ts';
-import { storedItems } from './loop.ts';
+import { savedEach, storedItems } from './loop.ts';
 import { nameElement, nth } from './naming.ts';
 import { readOn, seenOf } from './seen.ts';
-import { ranWithNoKey } from './slots.ts';
+import { nameAsked, whyNothing } from './slots.ts';
 
 /** An element of the page, as the frame it was found in has it. */
 export interface PageNode {
@@ -166,7 +174,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       const words = name && anchored === undefined ? lexValue(name) : undefined;
       // Every name holds an empty one: a reference that finds nothing names no element.
       if (name && anchored === undefined && words === undefined)
-        throw foundNothing(name, `the name of the ${typed ?? 'element'}`, ranWithNoKey(name.text));
+        throw foundNothing(name, `the name of the ${typed ?? 'element'}`, whyNothing(name.text));
       const d: Description = {
         ...(typed ? { category: typed } : {}),
         // A name no type has goes through Custom *.
@@ -252,7 +260,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     isType: async (n, type) => isOfType(n.snap, n.node, type),
     value: lexValue,
     holdsReference: hasReference,
-    nothing: ranWithNoKey,
+    nothing: whyNothing,
     truth: truthy,
     async whole(th) {
       // A Text by a thing it holds: which one is the innermost hangs on that, as it does on its words.
@@ -379,6 +387,22 @@ async function notThere(a: StepAction, kit: DoKit): Promise<PbError | undefined>
 const isLive = (...read: unknown[]): boolean =>
   /"kind":"(?:thing|it)"|"things":\[/.test(JSON.stringify(read));
 
+/** Whether a claim asks whether a value is there, or whether it is true, which one that is not there answers too. */
+const asksPresence = (claim: Claim): boolean =>
+  claim.kind === 'all' || claim.kind === 'any'
+    ? claim.items.every(asksPresence)
+    : claim.kind === 'valued' ||
+      (claim.kind === 'exists' && !claim.not) ||
+      (claim.kind === 'state' && (claim.state === 'true' || claim.state === 'false'));
+
+/** The names a check is of, each asked as `nameAsked` says. */
+function namesAsked(a: StepAction, about: Operand, claim: Claim): void {
+  if (about.kind === 'list') for (const x of about.items) namesAsked(a, x, claim);
+  if (about.kind !== 'value' || about.filled) return;
+  const ref = about.quote === 'template' ? about.text : about.quote === 'double' && onlyReference(about.text);
+  if (typeof ref === 'string') nameAsked(ref, a.asked, asksPresence(claim));
+}
+
 /**
  * A check in the grammar's words, asked again until it holds or the time is up: the elements it found
  * holding, or its failure.
@@ -390,6 +414,7 @@ async function lexCheck(
 ): Promise<{ found: PageNode[]; failed?: PbError }> {
   const { ev } = p;
   const { subject, claim } = a.lex!.check!;
+  namesAsked(a, subject, claim);
   // What a page shows may not be a value of the type yet (a total still loading), or may hold two of
   // what the claim is about while it changes: it is looked at again until the time is up.
   const live = isLive(subject, claim);
@@ -659,8 +684,13 @@ async function waitedTargets(
 /** The elements among what was found; a value is none to act on, or to look in. */
 const elementsOf = (a: StepAction, items: Awaited<ReturnType<typeof waitedTargets>>['items']): PageNode[] =>
   items.map((x) => {
-    if (!('node' in x) || x.node instanceof DataNode)
-      throw new PbError('E_INPUT', `${said(a)}: a value cannot be acted on`);
+    if (!('node' in x) || x.node instanceof DataNode) {
+      const holds = valueShort(forUse('node' in x ? (x.node as DataNode).value : x.value) ?? '');
+      throw new PbError('E_INPUT', `${said(a)}: a value (${holds}) is nothing on the page`, {
+        possibleCause:
+          'this may be because a thing is meant: a line that saves one (save the "…" Row as "row") keeps it under its name',
+      });
+    }
     return x.node as PageNode;
   });
 
@@ -814,6 +844,38 @@ export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Prom
   return r;
 }
 
+/** The elements a loop goes through; `named` says each by a reference of its own, where they are kept ones. */
+interface LoopNodes {
+  nodes: PageNode[];
+  named?: Value[];
+}
+
+/** What a loop over a reference goes through: the element it names, else the items of what is stored there. */
+async function namedMembers(
+  q: Value,
+  ev: Evaluator<PageNode | DataNode>,
+): Promise<{ values: unknown[] } | LoopNodes> {
+  const all = q.quote === 'template' && !q.vtype ? savedEach(q.text) : undefined;
+  if (!all) {
+    const nodes = (await ev.kept(q)) as PageNode[] | undefined;
+    return nodes ? { nodes, named: nodes.map(() => q) } : { values: storedItems(`{{${q.text}}}`) ?? [] };
+  }
+  const out: Required<LoopNodes> = { nodes: [], named: [] };
+  const gone: string[] = [];
+  for (const k of all.keys()) {
+    const one: Value = { ...q, text: `${q.text}[${k}]` };
+    const nodes = (await ev.kept(one)) as PageNode[] | undefined;
+    // Values, or some of each: every one is gone through as what it is kept as.
+    if (!nodes) return { values: all };
+    if (!nodes.length) gone.push(`{{${one.text}}}`);
+    out.nodes.push(...nodes);
+    out.named.push(...nodes.map(() => one));
+  }
+  if (gone.length && out.nodes.length)
+    recordEvent({ type: 'log', level: 'warn', msg: `repeat: ${gone.join(', ')} gone; skipped` });
+  return out;
+}
+
 /**
  * The members of a set a loop goes through, as the evaluator reads them for an action: elements,
  * or values read out of data. A count in the set says how many the loop takes; a wrapping word
@@ -822,16 +884,12 @@ export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Prom
 export async function lexMembers(
   q: Operand,
   ev: Evaluator<PageNode | DataNode>,
-): Promise<{ values: unknown[] } | { nodes: PageNode[] } | undefined> {
+): Promise<{ values: unknown[] } | LoopNodes | undefined> {
   if (q.kind === 'found') {
     const { items } = await ev.targets({ ...q, quant: q.quant && 'any' });
     return { values: items.map((x) => ('value' in x ? x.value : undefined)) };
   }
-  if (q.kind === 'value') {
-    // A reference: the element it names, else the items of what is stored there.
-    const nodes = (await ev.kept(q)) as PageNode[] | undefined;
-    return nodes ? { nodes } : { values: storedItems(`{{${q.text}}}`) ?? [] };
-  }
+  if (q.kind === 'value') return namedMembers(q, ev);
   if (q.kind !== 'thing') return undefined;
   const all = { ...q, quant: undefined };
   const found = q.count ? (await ev.targets(all)).items : await ev.set(all);

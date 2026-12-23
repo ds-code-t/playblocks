@@ -15,7 +15,8 @@ import {
 } from '../lexicon/index.ts';
 import { partSaid, PbError, toldShort, valueSaid } from '../registry/index.ts';
 import { HOOD_NAME } from '../snapshot/index.ts';
-import { forUse, truthy } from '../template/index.ts';
+import { forUse, onlyReference, truthy } from '../template/index.ts';
+import { nameAsked } from './slots.ts';
 import { statusIs, stepStatus } from './background.ts';
 import { type DoKit, defineDoer } from './doers.ts';
 import {
@@ -249,6 +250,8 @@ function holdsTrue(a: StepAction, k: DoKit): void {
 
 /** Two values compared (`"{{total}}" is greater than 5`), or one with a list of them. */
 function compare(a: StepAction, k: DoKit, given?: { value: unknown }): void {
+  const ref = given ? undefined : onlyReference(a.subject);
+  if (ref !== undefined) nameAsked(ref, a.asked);
   const left = comparedAs(given ? given.value : k.value(a.subject ?? ''));
   // A list of values (5 is greater than (6, 5, or 4)): each compared, joined by and or or. After a word
   // that says how many of them, a name that holds a list is its items.

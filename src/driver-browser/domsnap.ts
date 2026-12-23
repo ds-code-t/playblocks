@@ -2094,7 +2094,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         }
         if (isControl(el) && !hiddenAncestor) {
           const seen = shownWords(el);
-          parts.push(` data-pb-shown="${escA(keptShort(seen, 300))}"`);
+          parts.push(` data-pb-shown="${escA(keptShort(seen, 500))}"`);
         }
         // Of one with no size too: what it holds is placed with it.
         const past = !hidden && b ? placedPast(el) : undefined;

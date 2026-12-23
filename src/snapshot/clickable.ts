@@ -63,6 +63,8 @@ const HOLDERS = new Set([
 ]);
 /** A control's name is at most this long: its line shows no more. */
 export const NAME_LENGTH = 80;
+/** A value beside it, and a name in a list, at most this long. */
+export const VALUE_LENGTH = 60;
 /** Words as a line shows them: one too long is cut and ends with `…`, so it is not taken for the whole. */
 export const shortened = (words: string, most = NAME_LENGTH): string =>
   words.length > most ? `${words.slice(0, most).replace(/[\uD800-\uDBFF]$/, '')}…` : words;

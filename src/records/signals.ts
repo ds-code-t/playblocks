@@ -9,6 +9,7 @@
 //
 // Pure matching here; the reporter scans and writes `signals.jsonl` (records/evidence.ts).
 import { type Box, matchesInImage } from '../search-core/index.ts';
+import { resize } from '../select/index.ts';
 import { climbOf, costText, type Heap, type PhraseCost } from '../own/index.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -104,14 +105,14 @@ export const DEFAULT_SIGNALS: Record<string, SignalDef> = {
   'red-error-icon': {
     example: 'A red circle with a white cross appears beside a field.',
     about:
-      'A red error icon appeared on the screen: a circle, an octagon or a triangle with a cross or an exclamation mark, 14 pixels or larger.',
+      'A red error icon appeared on the screen: a circle, an octagon, a triangle or a diamond with a cross or an exclamation mark, 14 pixels or larger.',
     level: 'warn',
     on: { image: { builtin: 'error-icon' } },
   },
   'warning-icon': {
     example: 'A yellow warning triangle appears in a banner.',
     about:
-      'A yellow or orange triangle with an exclamation mark appeared on the screen, 14 pixels or larger.',
+      'A yellow or orange triangle or circle with an exclamation mark appeared on the screen, 14 pixels or larger.',
     level: 'info',
     on: { image: { builtin: 'warning-icon' } },
   },
@@ -498,6 +499,23 @@ function finderOf(im: NonNullable<SignalDef['on']['image']>): Finder | undefined
   return file && ((p, at, least) => matchesInImage(p, file, at, least));
 }
 
+/**
+ * A picture as it is looked through: in the page's pixels, as a live look is, so that a sign is as large in
+ * the one as in the other whatever screen it was taken on.
+ */
+function inPagePixels(load: (img: string) => Pic | undefined): (r: ShotRow) => Pic | undefined {
+  const made = new Map<string, Pic | undefined>();
+  return (r) => {
+    const { density: k } = r;
+    if (!k) return load(r.img);
+    if (!made.has(r.img)) {
+      const p = load(r.img);
+      made.set(r.img, p && (resize(p, Math.round(p.width / k), Math.round(p.height / k)) as Pic));
+    }
+    return made.get(r.img);
+  };
+}
+
 /** Picture matches: over the changed areas of new pictures only, and the blank screen. */
 export function scanPictures(
   signals: Record<string, SignalDef>,
@@ -509,12 +527,13 @@ export function scanPictures(
 ): { hits: Hit[]; notChecked: string[] } {
   const out: Hit[] = [];
   const notChecked: string[] = [];
+  const picture = inPagePixels(load);
   for (const [name, s] of Object.entries(signals)) {
     if (s.on.blank) {
       for (let i = 1; i < shots.length; i++) {
         const r = shots[i];
         if (r.same || !lookedForAt(name, s, { st: r.st, t: r.at }, places)) continue;
-        const p = load(r.img);
+        const p = picture(r);
         if (p && blankShare(p) >= s.on.blank) {
           out.push({ sig: name, src: 'blank', st: r.st, img: `img:${r.img}`, m: 'blank screen', scan });
           break;
@@ -538,11 +557,14 @@ export function scanPictures(
       // Only what changed is searched: the changed boxes of a new picture (grown a little), or
       // the whole first picture.
       if (r.same || !lookedForAt(name, s, { st: r.st, t: r.at }, places)) continue;
-      const p = load(r.img);
+      const p = picture(r);
       if (!p) continue;
+      const k = r.density ?? 1;
       const areas: Box[] =
         r.boxes?.length && r !== shots[0]
-          ? r.boxes.map((b) => [Math.max(0, b[0] - 16), Math.max(0, b[1] - 16), b[2] + 32, b[3] + 32])
+          ? r.boxes
+              .map((b) => b.map((v) => v / k))
+              .map(([x, y, w, h]) => [Math.max(0, x - 16), Math.max(0, y - 16), w + 32, h + 32])
           : [[0, 0, p.width, p.height]];
       for (const a of areas) {
         const hit = find(p, [a], im.likeness)[0];
@@ -552,7 +574,7 @@ export function scanPictures(
             src: 'image',
             st: r.st,
             img: `img:${r.img}`,
-            box: hit.box,
+            box: hit.box.map((v) => Math.round(v * k)) as Box,
             m: `${im.builtin ?? im.file} (${Math.round(hit.score * 100)}%)`,
             scan,
           });

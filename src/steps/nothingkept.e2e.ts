@@ -1,10 +1,12 @@
 // A reference on its own where a line goes through things, or asks one: a list a step saved is gone
-// through item by item, a kept element is the one place, and a name nothing was saved as is told as
-// that, never as a value, and is not there. On a page and on a live session alike.
+// through item by item, what a line saved is all gone through, a kept element is the one place, and a name
+// nothing was saved as is told as that, never as a value: a check that it is not there stops, since it could
+// never fail. On a page and on a live session alike, and in a test, where a name given with `as` is its line's.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
-import { detectBrowsers } from '../config/index.ts';
+import { freshProject } from '../../scripts/testkit.ts';
+import { detectBrowsers, runTests } from '../config/index.ts';
 import { data, withScope } from '../data/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
@@ -62,10 +64,27 @@ test('a loop over a reference, and a name nothing was saved as', async (t) => {
         'ensure {{nobody}} is visible',
         'ensure {{nobody}} is not visible',
         'if {{nobody}} is visible, click the 1st "Pick" Button',
+        'ensure {{nobody}} does not exist',
+        'ensure {{names}} and {{nobody}} do not exist',
+        'ensure {{nobody}} is empty',
+        'ensure "{{nobody}}" equals ""',
+        'ensure {{nobody}} is not "Zed"',
+        'ensure "{{nobody}}" does not contain "Zed"',
       ])
         await assert.rejects(run(line), nothing, `${where}: ${line}`);
-      await run('ensure {{nobody}} does not exist');
+      await assert.rejects(
+        run('ensure {{$USER.name}} is empty'),
+        /\{\{\$USER\.name\}\} found nothing/,
+        where,
+      );
+      // A part that is not there is asked of a value that is, and a question may be about any name.
       await run('ensure {{orders[0].paid}} does not exist');
+      await run('ensure {{orders[0].paid}} is empty');
+      await run('ensure {{nobody}} has no value');
+      await run('ensure {{$default(nobody, "")}} is empty');
+      await run('if {{nobody}} is not "Zed", ensure {{names}} exists');
+      await run('if {{nobody}} does not exist, click the 3rd "Pick" Button');
+      assert.equal(await pressed(), '001', where);
       await assert.rejects(run('ensure {{nobody}} exists'), /ensure \{\{nobody\}\} exists/, where);
       await run('if {{nobody}} exists, click the 1st "Pick" Button');
       await assert.rejects(
@@ -81,7 +100,96 @@ test('a loop over a reference, and a name nothing was saved as', async (t) => {
         where,
       );
       assert.equal(await pressed(), '000', where);
+
+      // A value names no place and no thing: that none is there, or in it, cannot be asked.
+      data.set('map', { a: 1 });
+      data.set('blank', '');
+      for (const [line, why] of [
+        ['ensure no "Pick" Button in {{names}} is visible', /\{\{names\}\} holds a value \(\["Bob","Cy"\]\)/],
+        ['ensure no "Pick" Button in {{map}} is visible', /\{\{map\}\} holds a value/],
+        ['ensure no "Pick" Button in {{blank}} is visible', /\{\{blank\}\} holds an empty text/],
+        ['wait for {{blank}}', /holds an empty text, which names no thing/],
+        ['click {{blank}}', /holds an empty text/],
+        [
+          'click the "Pick" Button in the Row containing "{{blank}}"',
+          /holds an empty text, which names no Row/,
+        ],
+        ['in {{names}}, click the 1st "Pick" Button', /a value \(\["Bob","Cy"\]\) is nothing on the page/],
+        [
+          'for {{orders[0].name}}, click the 1st "Pick" Button',
+          /it holds one value \("Cy"\), and a loop goes/,
+        ],
+        [
+          'for 3 of {{names}}, click the 1st "Pick" Button',
+          /for 3 of \{\{names\}\}: 2 found, and it needs 3/,
+        ],
+      ] as const)
+        await assert.rejects(run(line), why, `${where}: ${line}`);
+      await run('for 1 of {{names}}, click the "Pick" Button in the Row containing "{{$current}}"');
+      assert.equal(await pressed(), '010', where);
+      await run('for {{orders[name="Cy"].name}}, click the "Pick" Button in the Row containing "Ada"');
+      assert.equal(await pressed(), '200', where);
+
+      // What a line saved more than once, or of several things, is gone through whole.
+      await run('save every Row as "rows"');
+      for (const line of [
+        'for {{rows}} as "r", click the "Pick" Button in {{r}}',
+        'for all of {{rows}}, click the "Pick" Button',
+        'for any of {{rows}} as "r", click the "Pick" Button in {{r.query}}',
+      ]) {
+        await run(line);
+        assert.equal(await pressed(), '111', `${where}: ${line}`);
+      }
+      await run('for {{rows[1]}}, click the "Pick" Button');
+      assert.equal(await pressed(), '010', where);
+      await run('save "Ada" as "who"');
+      await run('save "Cy" as "who"');
+      await run('for {{who}} as "x", click the "Pick" Button in the Row containing "{{x}}"');
+      assert.equal(await pressed(), '101', where);
+      // One that is gone is passed over.
+      await page.evaluate(() => document.querySelector('tr')!.remove());
+      await run('for {{rows}} as "r", click the "Pick" Button in {{r}}');
+      assert.equal(await pressed(), '11', where);
     });
     await page.close();
   }
+});
+
+const SPEC = `import { pb, test } from 'playblocks';
+const HTML = '<div role="dialog" aria-label="Saving"><h2>Saving</h2></div><button onclick="document.title = 1">OK</button>';
+const lines = [
+  'ensure {{d}} does not exist',
+  'ensure {{d}} exists',
+  'if {{d}} does not exist, click the "OK" Button',
+  'if {{d}} exists, click the "OK" Button',
+  'ensure {{d}} is not visible',
+  'click {{d}}',
+];
+for (const line of lines)
+  test(line, async ({ page }) => {
+    await page.setContent(HTML);
+    await pb('ensure the "Saving" Dialog is visible as "d"');
+    const e = await pb(line).then(() => undefined, (x) => x);
+    test.expect(String(e?.message)).toMatch(/\\{\\{d\\}\\} found nothing[\\s\\S]*"d" was given with \`as\`/);
+    test.expect(await page.title()).toBe('');
+  });
+test('kept by a line of its own, and known to the steps nested under its line', async ({ page }) => {
+  await page.setContent(HTML);
+  await pb('ensure the "Saving" Dialog is visible as "d":', async () => {
+    await pb('ensure {{d}} exists');
+  });
+  await pb('save the "Saving" Dialog as "kept"');
+  await pb('ensure {{kept}} exists');
+  await page.setContent('<p>Done</p>');
+  await pb('ensure {{kept}} does not exist');
+});
+`;
+
+test('a name given with `as` is over with its line, and whatever asks for it says so', async (t) => {
+  const dir = freshProject(t, { 't.spec.ts': SPEC });
+  const { ok } = await runTests(dir, {}).then(
+    () => ({ ok: true }),
+    (e) => ({ ok: String((e as Error).message) }),
+  );
+  assert.equal(ok, true);
 });

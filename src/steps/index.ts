@@ -132,6 +132,7 @@ export {
   withBlockGrammar,
 } from './core.ts';
 export { typeSlips } from './hints.ts';
+export { nameProblems, namesKept } from './namecheck.ts';
 export { IF_FORMS, LOG_TYPES, REPEAT_SLOTS } from './modes.ts';
 export { WHENEVER_ON } from './whenon.ts';
 export { compareWords, pathWords } from './adverbs.ts';

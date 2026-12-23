@@ -23,14 +23,24 @@ import {
   memberVariants,
 } from '../element-types/index.ts';
 import type { MemberDef } from '../lexicon/index.ts';
-import { nearBy, PbError, withArticle } from '../registry/index.ts';
+import { betweenWords, nearBy, PbError, withArticle } from '../registry/index.ts';
+import { NAME_LENGTH, VALUE_LENGTH } from './clickable.ts';
+import { contentText } from './roles.ts';
 import { HOOD_NAME, hoodName } from './hoodname.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 import { isListOf, opensOf } from './belongs.ts';
 import { nearestFirst, placedBy } from './places.ts';
 import { markedBy, type Pins, platformsOf } from './platforms.ts';
-import { hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
+import {
+  hasWords,
+  NAME_NOISE,
+  NAME_PREFIXES,
+  rowBand as bandOf,
+  rowWords,
+  wordsFirst,
+  wordsQueryFor,
+} from './wordsfirst.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
 import { readings } from './shown.ts';
 import { frameCss, snapshotBackend, XPATH3_RE } from './select.ts';
@@ -50,13 +60,20 @@ export type Query = string | Node;
 export const thingQuery = (d: Description): Node => ({ op: 'operand', src: thingLabel(d), thing: d });
 
 /** What a message says of a query: its words, the name it looks for (alone: with no place or state), and the query without the name. */
-function aboutQuery(q: Query): { said: string; name?: string; alone?: boolean; typeOnly?: Query } {
+function aboutQuery(q: Query): {
+  said: string;
+  name?: string;
+  type?: string;
+  alone?: boolean;
+  typeOnly?: Query;
+} {
   if (typeof q !== 'string') {
     const d = q.op === 'operand' ? (q.thing as Description | undefined) : undefined;
     if (d?.text === undefined) return { said: formatQuery(q) };
     return {
       said: formatQuery(q),
       name: d.text,
+      ...(d.category ? { type: d.category } : {}),
       alone: !d.context.length && !d.states.length,
       typeOnly: thingQuery({ ...d, text: undefined, match: undefined }),
     };
@@ -622,6 +639,10 @@ export function matchDescription(
           ? got
           : [...new Set([...list, ...got])];
       list = all.sort((a, b) => a.order - b.order);
+    } else if (rowBand) {
+      // With no words of its own it is told by the row alone.
+      const { holds } = bandOf(snapshotWordsEnv(snap), rowWords(rowBand));
+      list = list.filter((n) => holds(n.el));
     }
   }
   // What a platform draws round an element of the type (a list round its text box) is that same thing:
@@ -877,24 +898,28 @@ export function queryOne(snap: Snapshot, q: Query, opts: QueryOptions = {}): Mat
     const called = snap.nodes.filter(
       (n) => about.alone && n.level === 'visible' && n.role && n.name.trim() === about.name,
     );
+    // Of the very type, it stands under a heading, which is what one there is called by.
+    const headed = called.some((n) => /^(cell|gridcell)$/.test(n.role)) && /^cell$/i.test(about.type ?? '');
     const others = [...new Set(called.map((n) => n.role))].slice(0, 3);
-    const whole = hidden.length || others.length ? [] : goesOn(snap, about.name);
-    const close = hidden.length || others.length || whole.length ? [] : closeNames(snap, about.name);
+    const whole = hidden.length || others.length ? undefined : cutName(snap, q);
+    const close = hidden.length || others.length || whole ? [] : closeNames(snap, about.name);
     throw new PbError(
       'E_NOT_FOUND',
       `nothing matches ${about.said}${snap.reduced ? ` (${snap.reduced})` : ''}`,
       {
         possibleCause: hidden.length
           ? hiddenWhy(snap, hidden)
-          : others.length
-            ? `the type may be another one: ${others.map(withArticle).join(' and ')} is called "${about.name}" there`
-            : whole.length
-              ? `the name is cut short: the page has ${whole.map((c) => `"${c}"`).join(' and ')}`
-              : close.length
-                ? caseOnly(about.name, close)
-                  ? `the step's words may differ only in letter case: the page says "${close[0]}"`
-                  : `the name may be misspelt: the page has ${close.map((c) => `"${c}"`).join(' and ')}, close to it but not the same`
-                : absentWhy(snap, about.typeOnly, opts),
+          : headed
+            ? `a Cell under a heading is called by that heading: its own words find it as \`the Cell containing ${JSON.stringify(about.name)}\``
+            : others.length
+              ? `the type may be another one: ${others.map(withArticle).join(' and ')} is called "${about.name}" there`
+              : whole
+                ? whole
+                : close.length
+                  ? caseOnly(about.name, close)
+                    ? `the step's words may differ only in letter case: the page says "${close[0]}"`
+                    : `the name may be misspelt: the page has ${close.map((c) => `"${c}"`).join(' and ')}, close to it but not the same`
+                  : absentWhy(snap, about.typeOnly, opts),
         ...(close.length ? { candidates: close } : {}),
       },
     );
@@ -961,6 +986,13 @@ function hiddenWhy(snap: Snapshot, hidden: Match[]): string {
 const caseOnly = (name: string | undefined, close: string[]): boolean =>
   !!name && close[0]?.toLowerCase() === name.trim().toLowerCase();
 
+/** What an element is called, in full: a page is read with the beginning of a long name alone. */
+function calledWhole(n: SNode): string {
+  const name = (n.name || n.text).trim();
+  const all = name.length > NAME_LENGTH ? contentText(n.el) : name;
+  return normText(all).startsWith(normText(name)) ? all : name;
+}
+
 /** The whole of a name that a line cut short (`…` at its end, or 60 letters of it and more), as the page has it. */
 function goesOn(snap: Snapshot, name: string | undefined): string[] {
   const said = normText(name ?? '').replace(/ ?…$/, '');
@@ -968,16 +1000,55 @@ function goesOn(snap: Snapshot, name: string | undefined): string[] {
   // The shortest first: what holds a text begins with it too.
   const whole: string[] = [];
   for (const words of snap.nodes
-    .filter((n) => n.level !== 'hidden')
-    .map((n) => (n.name || n.text).trim())
+    .filter((n) => n.level !== 'hidden' && normText(n.name || n.text).startsWith(said))
+    .map(calledWhole)
     .sort((a, b) => a.length - b.length))
-    if (
-      normText(words).startsWith(said) &&
-      normText(words) !== said &&
-      !whole.some((w) => words.startsWith(w))
-    )
-      whole.push(words);
-  return whole.filter((w) => w.length <= 500).slice(0, 3);
+    if (normText(words) !== said && !whole.some((w) => words.startsWith(w))) whole.push(words);
+  return whole.slice(0, 3);
+}
+
+/** The longest name a refusal says in full, and what one is found by that is longer. */
+const SAID_WHOLE = 500;
+const BEGINNING = 60;
+/** The refusal of a name cut short, with the whole one. */
+function cutSaid(whole: string[]): string {
+  const longer = whole.find((w) => w.length > SAID_WHOLE);
+  const said = whole.filter((w) => w.length <= SAID_WHOLE).map((w) => JSON.stringify(w));
+  return said.length
+    ? `the name is cut short: the page has ${said.join(' and ')}`
+    : `the name is cut short, and the page's own is ${longer!.length} letters long: \`whose name starts with ${JSON.stringify(betweenWords(longer!, BEGINNING))}\` finds it`;
+}
+
+/** The names a query looks for: its things' own, and those of what they are placed by. */
+function namesIn(q: Query): string[] {
+  if (typeof q === 'string') return aboutQuery(q).name === undefined ? [] : [aboutQuery(q).name!];
+  const of = (d: Description): string[] =>
+    d.held ? [] : [...(d.text !== undefined ? [d.text] : []), ...d.context.flatMap((c) => of(c.target))];
+  if (q.op === 'operand') return q.thing ? of(q.thing as Description) : [];
+  if (q.op === 'within') return [...namesIn(q.scope), ...namesIn(q.inner)];
+  return q.op === 'not' ? [] : q.args.flatMap(namesIn);
+}
+
+/** Whether a name is as long as an outline's cut leaves one, and marked so: a page's own `Loading…` is not. */
+const outlineCut = (name: string): boolean => {
+  const { length } = normText(name).replace(/…$/, '');
+  return (
+    name.trimEnd().endsWith('…') && [NAME_LENGTH, VALUE_LENGTH].some((n) => length <= n && length > n - 4)
+  );
+};
+
+/**
+ * Why a name of a query that finds nothing is none a step takes, where it says the whole one: an outline
+ * cuts a long name and marks it with `…`. `sure`: only a name cut as an outline cuts one, of which a line can
+ * ask nothing, not that it is there and not that it is gone.
+ */
+export function cutName(snap: Snapshot, q: Query, sure = false): string | undefined {
+  for (const name of namesIn(q)) {
+    if (sure && !outlineCut(name)) continue;
+    const whole = goesOn(snap, name);
+    if (whole.length) return cutSaid(whole);
+  }
+  return undefined;
 }
 
 /**

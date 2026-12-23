@@ -56,6 +56,7 @@ import {
   type SNode,
   tickedPartly,
   shortened,
+  VALUE_LENGTH,
   pressOn,
 } from '../snapshot/index.ts';
 import {
@@ -104,7 +105,7 @@ export function sessionsOf(ctx: OpContext): SessionManager {
 }
 
 function brief(snap: Snapshot, n: SNode): string {
-  let s = `${n.ref} ${n.role === 'generic' ? 'text' : n.role} ${JSON.stringify(shortened(n.name || n.text, 60))}`;
+  let s = `${n.ref} ${n.role === 'generic' ? 'text' : n.role} ${JSON.stringify(shortened(n.name || n.text, VALUE_LENGTH))}`;
   s += firstText(snap, n);
   if (n.level === 'hidden') s += ' !hidden';
   return s;

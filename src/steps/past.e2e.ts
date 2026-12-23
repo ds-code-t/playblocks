@@ -360,7 +360,7 @@ test('an element that is held', async ({ page }) => {
   await expect(pb('ensure {{word}} was not visible')).rejects.toThrow(/{{word}} is a value/);
   // Gone, it stood somewhere nobody can tell now.
   await press('Wipe');
-  await expect(pb('in the last minute, ensure {{bob}} was not visible')).rejects.toThrow(/{{bob}} is found neither/);
+  await expect(pb('in the last minute, ensure {{bob}} was not visible')).rejects.toThrow(/{{bob}} is there no more/);
   await was('the "Saving" Text in the Row containing "Bob"');
 });
 test('what a field held', async ({ page }) => {

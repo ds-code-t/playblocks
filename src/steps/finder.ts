@@ -5,7 +5,7 @@
 // and a Playwright page (`pagefind.ts`), which acts on the node found through Playwright.
 import type { Page } from '@playwright/test';
 import type { Driver, Gesture } from '../driver/index.ts';
-import { later, PbError } from '../registry/index.ts';
+import { later, PbError, valueShort } from '../registry/index.ts';
 import { type Description, getCategory } from '../element-types/index.ts';
 import {
   evidence,
@@ -14,6 +14,7 @@ import {
   mergeRecords,
   type Query,
   query,
+  cutName,
   queryOne,
   replay,
   type RevealAction,
@@ -26,7 +27,7 @@ import {
   thingQuery,
 } from '../snapshot/index.ts';
 import { formatQuery, type Node, parseQuery } from '../select/index.ts';
-import { hasReference } from '../template/index.ts';
+import { forUse, hasReference, onlyReference, resolve } from '../template/index.ts';
 import { own } from '../own/index.ts';
 import { currentSettings, timelineOf } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
@@ -587,9 +588,32 @@ export interface FinderOptions {
   fill?(text: string): string;
 }
 
+/**
+ * The words a reference puts in a thing's name. An empty text is in every name, and a list or a map is
+ * none, so what holds one names nothing: whether that is there cannot be asked.
+ */
+function wordsFilled(d: Description, fill: (text: string) => string): string {
+  const text = fill(d.text!);
+  const type = d.category ?? 'thing';
+  const ref = onlyReference(d.text!);
+  const holds = ref === undefined || d.category ? undefined : forUse(resolve(d.text!));
+  const none = (what: string, why: string) =>
+    new PbError('E_INPUT', `${d.text} holds ${what}, which names no ${type} on the page`, {
+      possibleCause: `this may be because ${why}`,
+    });
+  if ((typeof holds === 'object' && holds) || typeof holds === 'boolean')
+    throw none(
+      `a value (${valueShort(holds)})`,
+      'a thing is meant: a line that saves one (save the "…" Row as "row") keeps it under its name',
+    );
+  if (!text.trim())
+    throw none('an empty text', 'nothing was read into it, or what it was read from is empty');
+  return text;
+}
+
 /** A description with every reference in its words filled (its own and those of the things it is placed by). */
 function filledThing(d: Description, fill: (text: string) => string): Description {
-  const text = d.text !== undefined && hasReference(d.text) ? fill(d.text) : d.text;
+  const text = d.text !== undefined && hasReference(d.text) ? wordsFilled(d, fill) : d.text;
   const context = d.context.map((c) => ({ ...c, target: filledThing(c.target, fill) }));
   return { ...d, ...(text !== undefined ? { text } : {}), context };
 }
@@ -693,6 +717,11 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
         ? await pictureMatches(h, snap, placed, m)
         : query(snap, placed, { mode: m }).map((x) => snap.node(x.ref));
       if (nodes.length) wasFound(q);
+      else {
+        // Of a name an outline cut, nothing is there or not there: the page has the whole one.
+        const cut = cutName(snap, q, true);
+        if (cut) throw new PbError('E_INPUT', `${saidOf(q)} says a name cut short`, { possibleCause: cut });
+      }
       return inReadingOrder(h, snap, nodes);
     });
   const desc = (a: StepAction, t = a.target): Query => {
@@ -931,6 +960,8 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       const q = words(thing);
       const gone = placeGone(snap, q);
       if (gone) return `this may be because ${gone}`;
+      const cut = cutName(snap, q);
+      if (cut) return cut;
       const at = lookedIn(snap, q, mode);
       return at && (at.outside ?? `it is looked for ${at.place}, where a step looks when nothing says where`);
     },

@@ -128,10 +128,12 @@ function* textsIn(n: Node): Generator<Text> {
   else for (const c of n.childNodes) yield* textsIn(c);
 }
 
+/** Words with one space between each two, whatever white space the markup has. */
+const norm = (s: string | null | undefined) => (s ?? '').replace(/[\s ​]+/g, ' ').trim();
+
 /** Find elements of a type by the quoted words, words first. */
 export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
   const route: string[] = [];
-  const norm = (s: string | null | undefined) => (s ?? '').replace(/[\s ​]+/g, ' ').trim();
   const re = q.re ? new RegExp(q.re[0], q.re[1]) : undefined;
   const same = (t: string | null | undefined) => (re ? re.test(norm(t)) : false);
   const idOf = (el: Element) => {
@@ -964,29 +966,11 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       }
   }
   if (q.row) {
-    // Rows with no row markup (div grids): the row is the horizontal band of its label's words.
-    const rre = new RegExp(q.row[0], q.row[1]);
-    let label: Element | undefined;
-    for (const r of roots) {
-      if (label) break;
-      const doc = (r as Document).body ? (r as Document) : (r as ShadowRoot).ownerDocument;
-      const w = doc.createTreeWalker((r as Document).body ?? r, 4);
-      for (let n = w.nextNode(); n; n = w.nextNode()) {
-        const p = (n as Text).parentElement;
-        if (p && rre.test(norm((n as Text).data)) && env.shown(p)) {
-          label = p;
-          break;
-        }
-      }
-    }
-    const rb = label ? B(label) : undefined;
-    found = rb
-      ? found.filter((e) => {
-          const b = B(e);
-          return !!b && Math.abs(cy(b) - cy(rb)) < rb.height / 2 + 2;
-        })
-      : [];
-    route.push(rb ? `row band of "${norm(label!.textContent)}": ${found.length} left` : 'no row label');
+    const band = rowBand(env, q.row);
+    found = found.filter(band.holds);
+    route.push(
+      band.label ? `row band of "${norm(band.label.textContent)}": ${found.length} left` : 'no row label',
+    );
   }
   if (routeMore) route.push(`and ${routeMore} more by the same routes`);
   if (q.wordless) {
@@ -1296,6 +1280,42 @@ function typeSelector(roles: string[], css?: string): string {
   return [...parts].join(', ');
 }
 
+/**
+ * Rows with no row markup (div grids): the row is the horizontal band of its label's words. Nothing is in
+ * one whose words no person sees.
+ */
+export function rowBand(
+  env: WordsEnv,
+  words: [source: string, flags: string],
+): { label?: Element; holds: (e: Element) => boolean } {
+  const re = new RegExp(...words);
+  for (const r of env.roots) {
+    const doc = (r as Document).body ? (r as Document) : (r as ShadowRoot).ownerDocument;
+    const w = doc.createTreeWalker((r as Document).body ?? r, 4);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const label = (n as Text).parentElement;
+      if (!label || !re.test(norm((n as Text).data)) || !env.shown(label)) continue;
+      const at = env.box(label);
+      if (!at) return { label, holds: () => false };
+      const middle = (b: { top: number; height: number }) => b.top + b.height / 2;
+      return {
+        label,
+        holds(e) {
+          const b = env.box(e);
+          return !!b && Math.abs(middle(b) - middle(at)) < at.height / 2 + 2;
+        },
+      };
+    }
+  }
+  return { holds: () => false };
+}
+
+/** The words a row told by its band is known by, as a pattern. */
+export const rowWords = (row: Description): [source: string, flags: string] => {
+  const re = namePatternOf(row, row.text!);
+  return [re.source, re.flags];
+};
+
 interface WordsOptions {
   human: boolean;
   /** Attribute-name cleaning lists (settings names.prefixes and names.noise). */
@@ -1318,7 +1338,6 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
   if (d.text === undefined && !cat.look) return undefined;
   const re = d.text === undefined ? undefined : namePatternOf(d, d.text);
   const look = cat.look ? ICON_MEANINGS[cat.look] : undefined;
-  const rowRe = o.row?.text !== undefined ? namePatternOf(o.row, o.row.text) : undefined;
   return {
     ...(d.text !== undefined ? { words: d.text } : {}),
     ...(re ? { re: [re.source, re.flags] as [string, string] } : {}),
@@ -1328,7 +1347,7 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
     ...(cat.css ? { css: cat.css } : {}),
     ...(cat.wordless ? { wordless: true } : {}),
     ...(cat.columnOnly ? { columnOnly: true } : {}),
-    ...(rowRe ? { row: [rowRe.source, rowRe.flags] as [string, string] } : {}),
+    ...(o.row?.text !== undefined ? { row: rowWords(o.row) } : {}),
     human: o.human,
     ...(cat.hiddenNames ? { hiddenNames: true } : {}),
     ...(look && cat.look

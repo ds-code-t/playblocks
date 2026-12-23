@@ -78,6 +78,8 @@ import {
   parseSentence,
   readClaim,
   runProblems,
+  nameProblems,
+  namesKept,
   unknownUsers,
   typeSlips,
   tagFits,
@@ -650,7 +652,13 @@ function definitionsRefused(): string | undefined {
  * Every step sentence and {{ }} template in a spec, checked; problems with their line. `told`: what is
  * said once for the project, whatever its steps are, so no step says it again.
  */
-function checkSpecText(text: string, cwd: string, flows: FlowsDeclared, told?: string): SpecProblem[] {
+function checkSpecText(
+  text: string,
+  cwd: string,
+  flows: FlowsDeclared,
+  kept: () => ReturnType<typeof namesKept>,
+  told?: string,
+): SpecProblem[] {
   const out: SpecProblem[] = [];
   const known = projectFunctions(cwd);
   const calls = stepCalls(text, {
@@ -693,6 +701,7 @@ function checkSpecText(text: string, cwd: string, flows: FlowsDeclared, told?: s
       out.push({ line: its[0]!.line, problem: (e as Error).message });
     }
   }
+  out.push(...nameProblems(text, kept, cwd));
   return out.sort((a, b) => a.line - b.line);
 }
 
@@ -756,7 +765,7 @@ const checkOp = defineOp({
   name: 'check',
   group: 'sentences',
   summary:
-    "Check every spec and every definition: pb() sentences the grammar does not read, a line that runs a flow with inputs it does not declare or names a user there is none of, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, leads nowhere (a query, a role, a value type), or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is, a selector, a type or a picture that nothing gives, and what stands beside a definition in its file",
+    "Check every spec and every definition: pb() sentences the grammar does not read, a line that runs a flow with inputs it does not declare or names a user there is none of, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, leads nowhere (a query, a role, a value type), or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is, a {{name}} that nothing in the project saves or that was another line's own, a selector, a type or a picture that nothing gives, and what stands beside a definition in its file",
   tags: SPEC_READ,
   params: { file: { type: 'string', pos: 0, desc: 'one spec (default: all)' } },
   async run(i: { file?: string }, ctx) {
@@ -768,11 +777,14 @@ const checkOp = defineOp({
     const files = i.file ? [i.file] : specFiles(ctx.cwd);
     const told = definitionsRefused();
     const flows = flowsDeclared(ctx.cwd);
+    const read = (f: string) => readFileSync(safePath(ctx.cwd, f), 'utf8');
+    let all: ReturnType<typeof namesKept> | undefined;
+    const kept = () => (all ??= namesKept(specFiles(ctx.cwd).map(read), ctx.cwd));
     return [
       // One file is asked for: what keeps its steps from reading is said once, for its file or this one.
       ...(i.file && told ? [{ line: 0, ...byFile(told, i.file) }] : []),
       ...files.flatMap((f) =>
-        checkSpecText(readFileSync(safePath(ctx.cwd, f), 'utf8'), ctx.cwd, flows, told).map((p) => ({
+        checkSpecText(read(f), ctx.cwd, flows, kept, told).map((p) => ({
           file: f,
           ...p,
         })),

@@ -123,6 +123,21 @@ test('unknown-key: a key nothing saves or checks gets a hint; saved, checked or 
   assert.deepEqual(ids(['enter "{{name}}" into the "Name" Textbox']), []);
 });
 
+test("unknown-key: a name another line gave with `as` is that line's, and the steps' nested under it", () => {
+  const given = 'ensure the "Saving" Dialog is visible as "d"';
+  const over = (list: string[], nested?: number[]) =>
+    hintsFor(list, [], undefined, nested)
+      .filter((h) => h.id === 'unknown-key')
+      .map((h) => [h.step, /\{\{d\}\} is a name another line gave with `as`/.test(h.message)]);
+  assert.deepEqual(over([given, 'ensure {{d}} does not exist']), [[1, true]]);
+  assert.deepEqual(over([`${given}, then click {{d}}`]), []);
+  assert.deepEqual(over(['save the "Saving" Dialog as "d"', 'ensure {{d}} does not exist']), []);
+  // Nested under its line it is known: by the number of them, else to any after a colon.
+  assert.deepEqual(over([`${given}:`, 'click {{d}}', 'click {{d}}'], [1, 0, 0]), [[2, true]]);
+  assert.deepEqual(over([`${given}:`, 'click {{d}}', 'click {{d}}']), []);
+  assert.deepEqual(over(['for every Row as "d":', 'click {{d}}', 'click {{d}}'], [1, 0, 0]), [[2, true]]);
+});
+
 test('a reference that cannot be read says why, and no other hint reads a name out of it', () => {
   const list = hintsFor(['save "Ada" as "who"', 'enter "{{name | upper}} {{who}}" into the "Name" Textbox']);
   assert.deepEqual(

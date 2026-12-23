@@ -1,12 +1,12 @@
-// The signs a page warns with, found in a picture at whatever size they are drawn: a red circle,
-// octagon or triangle with a cross or an exclamation mark in it, and a yellow or orange triangle with
-// an exclamation mark. Every icon set draws the same few, filled or as an outline, so they are kept as
+// The signs a page warns with, found in a picture at whatever size they are drawn: a red circle, octagon,
+// triangle or diamond with a cross or an exclamation mark in it, and a yellow or orange triangle or circle
+// with an exclamation mark. Every icon set draws the same few, filled or as an outline, so they are kept as
 // shapes, not as pictures: what has the sign's colour is cut out of the picture, and its drawing is
 // compared with each shape drawn at that very size. How alike they are is the lower of two, the whole
 // sign's and its mark's alone, so a red circle with a number in it is no error.
 import { type Box, cropImg, type Img } from '../search-core/index.ts';
 
-type Shape = 'circle' | 'octagon' | 'triangle' | 'sharp triangle';
+type Shape = 'circle' | 'octagon' | 'diamond' | 'triangle' | 'sharp triangle';
 type Mark = 'cross' | 'exclamation';
 
 /** A sign known by name: its colour, a stretch of the colour wheel in degrees, and what is drawn. */
@@ -23,6 +23,7 @@ const SIGNS: Record<string, Sign> = {
       ['circle', 'exclamation'],
       ['octagon', 'cross'],
       ['octagon', 'exclamation'],
+      ['diamond', 'cross'],
       ['triangle', 'exclamation'],
       ['sharp triangle', 'exclamation'],
     ],
@@ -30,6 +31,7 @@ const SIGNS: Record<string, Sign> = {
   'warning-icon': {
     hues: [18, 62],
     drawn: [
+      ['circle', 'exclamation'],
       ['triangle', 'exclamation'],
       ['sharp triangle', 'exclamation'],
     ],
@@ -73,7 +75,14 @@ function inShape(shape: Shape, x: number, y: number): number {
   const [cx, cy] = [Math.abs(x - 0.5), Math.abs(y - 0.5)];
   if (shape === 'circle') return 0.5 - length(cx, cy);
   if (shape === 'octagon') return Math.min(0.5 - Math.max(cx, cy), (Math.SQRT1_2 - cx - cy) * Math.SQRT1_2);
-  // Round corners: a smaller triangle, and what is near it.
+  if (shape === 'diamond') {
+    // Round corners: a smaller one, and what is near it.
+    const [round, tip] = [0.1, 0.4];
+    const out = (cx + cy - tip) * Math.SQRT1_2;
+    if (out <= 0 || Math.abs(cx - cy) <= tip) return round - out;
+    return round - (cx > cy ? length(cx - tip, cy) : length(cx, cy - tip));
+  }
+  // The same of a triangle.
   const round = shape === 'triangle' ? 0.1 : 0.01;
   const [top, foot, half] = [round * 1.1, 1 - round, 0.5 - round];
   const slant = ((foot - top) * cx - half * (y - top)) / length(half, foot - top);
@@ -88,6 +97,7 @@ function inShape(shape: Shape, x: number, y: number): number {
 const MARKS: Record<Shape, [from: number, to: number, dot: number]> = {
   circle: [0.28, 0.52, 0.7],
   octagon: [0.28, 0.52, 0.7],
+  diamond: [0.28, 0.52, 0.7],
   triangle: [0.35, 0.57, 0.75],
   'sharp triangle': [0.41, 0.62, 0.79],
 };

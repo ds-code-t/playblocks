@@ -9,7 +9,7 @@
 // changes between two snapshots, the glance) cuts it here, by one slice.
 import { rolesOfTypes } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
-import { guessOf, isClickable, NAME_LENGTH, shortened } from './clickable.ts';
+import { guessOf, isClickable, NAME_LENGTH, shortened, VALUE_LENGTH } from './clickable.ts';
 import { nodeFp } from './fp.ts';
 import { hoodName } from './hoodname.ts';
 import type { RevealAction, SNode } from './model.ts';
@@ -191,7 +191,7 @@ export function saidOfNode(snap: Snapshot, n: SNode, mode: 'human' | 'full' = 'h
   if (own && n.role !== 'generic' && !INTERACTIVE.has(n.role) && !name.includes(own))
     line += ` says ${JSON.stringify(shortened(own))}`;
   if (n.value !== undefined && n.value !== '' && n.value !== name)
-    line += ` =${JSON.stringify(shortened(n.value, 60))}`;
+    line += ` =${JSON.stringify(shortened(n.value, VALUE_LENGTH))}`;
   // Closed is said only of what opens in place: the roles of the types that carry `expandable`.
   const st = n.states.filter((s) => s !== 'collapsed' || rolesOfTypes('expandable').has(n.role));
   if (tickedPartly(n.el)) st.push('partly checked');

@@ -65,6 +65,7 @@ import {
   noneForEvery,
   runPlan,
   startPass,
+  firstOf,
   storedItems,
   switchedOn,
 } from './loop.ts';
@@ -644,7 +645,7 @@ function onDriver(
     async check(cond, c) {
       const { gave } = c;
       try {
-        await quick(cond).phrase({ ...cond, word: word('ensure'), ifItFails: undefined }, c);
+        await quick(cond).phrase({ ...cond, word: word('ensure'), ifItFails: undefined, asked: true }, c);
         // A condition on a value is about no thing: `it` is what it was.
         if (!onThing(cond)) c.gave = gave;
         return true;
@@ -712,8 +713,8 @@ function onDriver(
           possibleCause:
             'this may be because it names neither elements nor the members of a list a step saved (for every Data Row in {{orders}})',
         });
-      const nodes = 'nodes' in got ? got.nodes : [];
-      const values = 'values' in got ? got.values.filter(switchedOn) : [];
+      const nodes = 'nodes' in got ? firstOf(got.nodes, e.first, e.what) : [];
+      const values = 'values' in got ? firstOf(got.values.filter(switchedOn), e.first, e.what) : [];
       if (e.need === 'every' && !nodes.length && !values.length) noneForEvery(e.what);
       for (const [i, item] of values.entries()) {
         startPass(item, i + 1, e.context || !!e.as);
@@ -722,7 +723,9 @@ function onDriver(
       }
       await eachMember(nodes, async (n, k) => {
         startPass(copyOf(n.snap, n.node), k + 1, false);
-        if (e.as) nameKept(e.as, keptNode(h, n, e.what, keepPlace(c, { of: a.lex!.query!, k })));
+        const named = 'named' in got ? got.named?.[k] : undefined;
+        const member = named ? { of: named, k: 0 } : { of: a.lex!.query!, k };
+        if (e.as) nameKept(e.as, keptNode(h, n, e.what, keepPlace(c, member)));
         const ref = itself(n);
         await body({ ...c, ...(e.context || e.as ? { scope: ref } : {}), prev: ref, gave: undefined });
       });

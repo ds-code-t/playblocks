@@ -386,13 +386,15 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           k: 'shot',
           msg: clip(String(ev.name ?? 'screenshot')),
           ref: [`img:${String(ev.img)}`],
-          ...(ev.same || ev.file || ev.masked || ev.bytes || ev.tab
+          ...(ev.same || ev.file || ev.masked || ev.bytes || ev.tab || ev.density
             ? {
                 d: {
                   ...(ev.tab ? { tab: String(ev.tab) } : {}),
                   ...(ev.bytes ? { bytes: ev.bytes } : {}),
                   ...(ev.same ? { same: true } : {}),
                   ...(ev.masked ? { masked: true } : {}),
+                  // More than one of its pixels to one of the page's.
+                  ...(ev.density ? { density: ev.density } : {}),
                   // Score only: the picture is scored, then dropped, never kept.
                   ...(ev.file ? { file: String(ev.file), keep: false } : {}),
                 },

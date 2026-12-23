@@ -1,7 +1,7 @@
 // A named or saved element keeps its description, what it is found again by and what it held; {{order}}
 // gives its value, {{order.text}} and {{order.label}} its parts as they were; .live finds the element itself wherever it moved, .query looks for its
 // description again where it was looked for the first time; one falls back to the other with a
-// warning (the namedFallback setting). A loop's member is found so inside its own loop too, on a page
+// warning (the namedFallback setting), but where the description says a place alone (`the last Row`). A loop's member is found so inside its own loop too, on a page
 // and on a live session alike.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -36,7 +36,7 @@ test('naming elements, default values, .live and .query with the namedFallback s
       <li data-key="b"><input id="qb" value="5"><span>Pear</span></li>
     </ul>
     <label id="lab">Total</label>
-    <input type="checkbox" id="agree" checked>`);
+    <p><label>Agree <input type="checkbox" id="agree" checked></label></p>`);
   const run = (s: string) => runSentence(page, s, { timeout: 600 });
   const typed = () =>
     page.locator('input[value]').evaluateAll((l) => l.map((e) => (e as HTMLInputElement).value));
@@ -63,18 +63,26 @@ test('naming elements, default values, .live and .query with the namedFallback s
     await run('enter " query" into {{qty.query}}');
     assert.deepEqual(await typed(), ['5 query', '3 live']);
     assert.deepEqual(fallbacks(), []);
-    // Gone: another field with none of its keys stands there, so its description is used, with a warning.
+    // Gone: another with none of its keys stands there. The words of a kind find the one
+    // there now, with a warning; a place says nothing of which it was, so only who asks for the place gets it.
+    await run('ensure the Checkbox is checked as "named"');
     await page.evaluate(() => {
       document.getElementById('list')!.innerHTML = '<li data-key="c"><input id="qc" value="7"></li>';
+      document.querySelector('p')!.innerHTML = '<label>Other <input type="checkbox" id="again"></label>';
     });
-    await run('enter " new" into {{qty}}');
+    await assert.rejects(run('enter " new" into {{qty}}'), /\{\{qty\}\} is there no more/);
+    assert.deepEqual(await typed(), ['7']);
+    assert.deepEqual(fallbacks(), []);
+    await run('enter " new" into {{qty.query}}');
     assert.deepEqual(await typed(), ['7 new']);
-    assert.match(String(fallbacks()[0]?.detail), /qty\.live/);
+    await run('click {{named}}');
+    assert.equal(await page.locator('#again').isChecked(), true);
+    assert.match(String(fallbacks()[0]?.detail), /named\.live/);
   });
   // The namedFallback setting: error fails instead of falling back.
   await withScope('test', 'named-error', async () => {
-    await page.setContent('<div><input id="z" value="1"></div>');
-    await run('ensure the 1st Textbox is visible as "z"');
+    await page.setContent('<div><input id="z" value="1" aria-label="Z" title="a"></div>');
+    await run('ensure the Textbox is visible as "z"');
     await page.evaluate(() => {
       document.querySelector('div')!.innerHTML = '<input id="y" value="2">';
     });
@@ -132,6 +140,55 @@ for (const how of ['page', 'session'] as const)
     if (how === 'session') return;
     // The place goes with the name: a later line, which looks in the whole page, finds the same one.
     await is('cy cy cy', 'in the 2nd Row, click the "Ada" Button as "b"', 'click {{b.query}}', 'click {{b}}');
+  });
+
+for (const how of ['page', 'session'] as const)
+  test(`one named by its place alone is no other once it is gone (${how})`, async (t) => {
+    const browser = await launch();
+    t.after(async () => {
+      clearLooseFlags();
+      await browser.close();
+    });
+    const page = await browser.newPage();
+    await page.setContent(ROWS);
+    clearLooseFlags();
+    await withScope('test', 'gone', async () => {
+      const host = driverHost(new BrowserDriver(page), process.cwd(), page);
+      const run = (s: string) =>
+        how === 'page' ? runs(page, how, s) : runOnDriver(host, s, { timeout: 600 });
+      await run('save the last Row as "x"');
+      await run('save the "Ada" Button in the last Row as "b"');
+      await run('save every Row as "rows"');
+      await run('save the Row containing "Eve" as "eve"');
+      await page.evaluate(() => document.querySelector('tr:last-child')!.remove());
+      for (const line of [
+        'click the 1st "Ada" Button in {{x}}',
+        'in {{x}}, click the 1st "Ada" Button',
+        'click {{b}}',
+        'click the 1st "Ada" Button in {{rows}}',
+      ])
+        await assert.rejects(run(line), /\{\{\w+\}\} is there no more/, line);
+      for (const name of ['x', 'b', 'rows', 'eve']) {
+        await assert.rejects(run(`ensure {{${name}}} is visible`), /is visible/, name);
+        await run(`ensure {{${name}}} does not exist`);
+      }
+      assert.equal(await page.locator('#told').textContent(), '');
+      await run('click the 1st "Ada" Button in {{x.query}}');
+      await run('click the 1st "Ada" Button in {{rows[0]}}');
+      assert.equal(await page.locator('#told').textContent(), 'cy bo ');
+      // Its words are shared out over two rows now: neither is known to be it, and its place says nothing.
+      const rows = (...of: string[][]) =>
+        page.evaluate((all) => {
+          document.querySelector('table')!.innerHTML = all
+            .map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}<td><button>Pick</button></td></tr>`)
+            .join('');
+        }, of);
+      await rows(['Bob', 'Open'], ['Di', 'Late']);
+      await run('save the 1st Row as "bob"');
+      await rows(['Cid', 'Open'], ['Bob', 'Paid'], ['Di', 'Late']);
+      await assert.rejects(run('click the "Pick" Button in {{bob}}'), /\{\{bob\}\} is there no more/);
+    });
+    assert.deepEqual(fallbacks(), []);
   });
 
 const KINDS = `<button onclick="this.remove()">Go</button>

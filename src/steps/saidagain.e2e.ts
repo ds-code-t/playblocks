@@ -43,6 +43,15 @@ test('a long secret with a digit in it is that secret however a page says it aga
         page: says(`echo.textContent = 'sent'; console.log('paid with ' + ${GROUPS}.join('-'))`),
         lines,
       },
+      // The field keeps the digits alone, and the page says them with other signs between.
+      'what its field kept of it': {
+        page:
+          says(
+            `const d = v.match(/\\d/g).join(''); echo.title = d; echo.textContent = 'for ' + d.match(/.{1,3}/g).join('. '); console.log('kept ' + d.match(/.{1,5}/g).join('/'))`,
+          ) +
+          `<script>key.addEventListener('input', () => { key.value = key.value.replace(/\\D/g, '').replace(/(....)(?=.)/g, '$1-'); });</script>`,
+        lines: ['enter "{{secret:IBAN}}" into the "Key" Textbox', ...lines.slice(1)],
+      },
       'a word': {
         page: says(`echo.textContent = 'Kestrelmoon is a bird'`),
         lines: ['enter "{{secret:WORD}}" into the "Key" Textbox', ...lines.slice(1)],
@@ -56,13 +65,17 @@ test('a long secret with a digit in it is that secret however a page says it aga
       {
         ...process.env,
         PLAYBLOCKS_SECRET_KEY: 'qx7rp2mk9vtz4hwd',
+        PLAYBLOCKS_SECRET_IBAN: 'DE89BANK370400440532',
         PLAYBLOCKS_SECRET_WORD: 'kestrelmoon',
       },
     ),
-    /4 failed/,
+    /5 failed/,
   );
   const files = filesLeft(dir).filter(written);
   assert.deepEqual(standsIn(files, /qx7r|p2mk|9vtz|4hwd/gi), []);
+  // Ten of its digits: fewer are in a trace's clock times by chance.
+  assert.deepEqual(standsIn(files, new RegExp([...'8937040044'].join('\\D{0,3}'), 'g')), []);
+  assert.ok(files.some(([p, text]) => p.endsWith('log.jsonl') && text.includes('kept ******')));
   assert.ok(files.some(([p, text]) => p.endsWith('log.jsonl') && text.includes('paid with ******')));
   assert.ok(files.some(([p, text]) => p.includes('/frames/') && text.includes('Kestrelmoon is a bird')));
 });

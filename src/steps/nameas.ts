@@ -24,6 +24,7 @@ import type { Gave } from './itvalue.ts';
 import type { PageNode } from './lexrun.ts';
 import { namesHere } from './named.ts';
 import { nameElement, nth } from './naming.ts';
+import { noteGiven } from './slots.ts';
 
 /** What naming needs of where the phrase ran. `H` is how an element is kept hold of there. */
 export interface NamePlace<H> {
@@ -49,6 +50,7 @@ export async function nameFound<H>(a: StepAction, p: NamePlace<H>): Promise<void
 
 /** Keep what was found under the name the phrase gives. */
 export async function keepNamed<H>(a: StepAction, p: NamePlace<H>, found: ToName<H>): Promise<void> {
+  noteGiven(a.nameAs!.name);
   // The name is the phrase's own: given again (a pass of a loop), it is what was found then alone.
   if ('value' in found) {
     const scope = namesHere();

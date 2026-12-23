@@ -36,6 +36,13 @@ export interface Shown {
   width?(): number | undefined;
 }
 
+/** How many of its pixels a picture has to one of the page's, for its log entry where that is not one. */
+export function densityIn(png: Buffer, shown: Shown): { density?: number } {
+  const wide = shown.width?.();
+  const density = wide && isPng(png) ? png.readUInt32BE(16) / wide : 1;
+  return density > 1.01 ? { density: Math.round(density * 1000) / 1000 } : {};
+}
+
 /** A picture as it was taken. */
 export interface Painted {
   /** Which masks it was painted over for (`maskStamp`). */

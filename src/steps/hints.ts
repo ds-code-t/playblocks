@@ -9,8 +9,9 @@ import { type Engine, read, type ReadingNode, unknownNames, writeReading } from 
 import { checkItReach } from './itreach.ts';
 import { type LineOfSetting, linesOfSettings, type PlacedStep } from './settingplaces.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
-import { parseSentence, type StepAction, waitsForValue } from './grammar.ts';
+import { parseSentence, type StepAction } from './grammar.ts';
 import { allActions } from './bind.ts';
+import { namesAsked, namesChecked, namesGiven, saidOver } from './namecheck.ts';
 import { carriesTag, stepEngine } from './core.ts';
 
 /** The check of a count, as the grammar reads it: its subject is the members it counts. */
@@ -61,20 +62,6 @@ function countsBefore(actions: StepAction[]): boolean {
       a.lex?.check?.subject.kind === 'thing' &&
       (isCount(a.lex.check.subject.vtype) || a.lex.check.subject.count !== undefined),
   );
-}
-
-/** The values a step checks for having a value (`has a value`, `has no value`, `is resolved`), as its plan says. */
-function valueChecked(actions: StepAction[]): string[] {
-  const out: string[] = [];
-  for (const a of allActions(actions)) {
-    const c = a.lex?.check;
-    if (c?.claim.kind === 'valued' && c.subject.kind === 'value') out.push(c.subject.text);
-    if (a.expect === 'resolved' && a.subject !== undefined) out.push(a.subject);
-    if (a.truth && a.truth !== 'true' && a.truth !== 'false' && a.value !== undefined) out.push(a.value);
-    // One that is waited for comes from somewhere else: another test, or a run in the background.
-    if (waitsForValue(a)) out.push(a.value!);
-  }
-  return out;
 }
 
 interface HintRule {
@@ -356,34 +343,28 @@ defineHint({
     const s = steps[i]!;
     if (s.error) return undefined;
     const saved = new Set<string>();
+    /** The names of lines before, which this one is not nested under. */
+    const over = new Set<string>();
     const checked = new Set<string>();
     const noKey = new Set<string>();
     for (const [k, st] of steps.entries()) {
+      const { saves, own } = namesGiven(st.actions);
+      // Where nobody says how many steps are nested under it, any after its colon may be.
+      const nested = st.nested ?? (st.sentence.trim().endsWith(':') ? steps.length : 0);
+      if (k < i) for (const n of saves) saved.add(n);
+      if (k <= i) for (const n of own) (i <= k + nested ? saved : over).add(n);
       for (const a of st.actions) {
-        if (k < i && a.saveAs) saved.add(pathHead(a.saveAs));
-        if (k < i && a.as) saved.add(a.as);
         // What a flow saves without a key is read as any other value: only its own name is known to be none.
         if (k < i && !a.as && carriesTag('verb', a.word, 'keyed') && a.value) noKey.add(a.value);
       }
-      for (const text of valueChecked(st.actions))
-        for (const r of references(text)) checked.add(pathHead(r.raw));
-      for (const m of st.sentence.matchAll(
-        /\$(?:default|hasValue|hasNoValue|ifEmpty|required)\(\s*([A-Za-z_][\w-]*)/g,
-      ))
-        checked.add(m[1]!);
+      for (const n of namesChecked(st.sentence, st.actions)) checked.add(n);
     }
-    const unknown: string[] = [];
-    const unread = new Set(unreadReferences(s.sentence).map((x) => x.raw));
-    for (const r of references(s.sentence)) {
-      // A name may hold spaces (`{{first name}}`): it ends at a dot, a bracket or the reference's end.
-      const head = /^[A-Za-z_][\w -]*(?=[.[]|$)/.exec(r.raw)?.[0].trim();
-      if (!head || unread.has(r.raw)) continue;
-      if (saved.has(head) || checked.has(head) || unknown.includes(head)) continue;
-      if (['it', 'true', 'false', 'null'].includes(head)) continue;
-      if (catalogEntry(head) || catalogEntry(head, 'call')) continue;
-      if (noKey.size && !noKey.has(head)) continue;
-      unknown.push(head);
-    }
+    const asked = namesAsked(s.sentence).filter(
+      (n) => !saved.has(n) && !catalogEntry(n) && !catalogEntry(n, 'call'),
+    );
+    const gone = asked.find((n) => over.has(n));
+    if (gone) return { message: saidOver(gone) };
+    const unknown = asked.filter((n) => !checked.has(n) && (!noKey.size || noKey.has(n)));
     // Only names this list could have saved: a list that saves nothing may read values saved by
     // its caller or an earlier test, so it gets no hint.
     if (!unknown.length) return undefined;

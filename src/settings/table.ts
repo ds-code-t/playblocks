@@ -810,7 +810,7 @@ export const SETTINGS = {
   },
   namedFallback: {
     about:
-      'A named element ({{order}}, from for every Row as "order": or a save) is found again by {{order.live}} (the same element by identity, wherever it moved) or {{order.query}} (its description run again where it was found the first time; for the member of a loop, the one at its place in the set). When one finds nothing it falls back to the other: warn (default; the step is flagged and the run log says which was used), error (the step fails), or silent.',
+      'A named element ({{order}}, from for every Row as "order": or a save) is found again by {{order.live}} (the same element by identity, wherever it moved) or {{order.query}} (its description run again where it was found the first time; for the member of a loop, the one at its place in the set). When one finds nothing it falls back to the other, though never from the element to a description that says its place alone (the last Row), which is true of another once it is gone: warn (default; the step is flagged and the run log says which was used), error (the step fails), or silent.',
     example: "namedFallback: 'error'",
     group: 'Advanced',
     value: choice(['warn', 'error', 'silent'], {

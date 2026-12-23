@@ -4,13 +4,13 @@
 // times) and hands every phrase to its side: the page's (`run.ts`, a test's `pb()` and
 // `runSentence`) or the driver's (`ondriver.ts`, desktops, remote machines and the Workbench's
 // `step`). A side gives mechanics and its own way of doing a phrase; it never runs a structure.
-import { data, EndSignal, tellRun, useRow } from '../data/index.ts';
+import { data, EndSignal, lookUp, tellRun, useRow, ValueMap } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, valueShort } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { type Operand, standsFor } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { isReference, resolve, truthy } from '../template/index.ts';
+import { forUse, isReference, onlyReference, resolve, truthy } from '../template/index.ts';
 import { listOf, said, type StepAction } from './grammar.ts';
 import type { IfItFails } from './modes.ts';
 import { namedTarget } from './named.ts';
@@ -30,13 +30,57 @@ export function startPass(item: unknown, pass: number, named: boolean): void {
 
 const toList = (v: unknown): unknown[] => (v === null || v === undefined ? [] : Array.isArray(v) ? v : [v]);
 
+/** A text, a number or a yes or no that a path leads to is one value and nothing to go through; what a name was saved as is one pass for each. */
+function refuseOne(ref: string, v: unknown): void {
+  if (v === null || v === undefined || typeof v === 'object') return;
+  const [head, ...rest] = ref.split(/[.[]/);
+  // A filter may leave one of a list, which it gives by itself.
+  if (!rest.length || !/^[\w$ .-]+(?:\[-?\d+\][\w$ .-]*)*$/.test(ref) || !data.has(ref)) return;
+  if (lookUp(head!.trim())?.value instanceof ValueMap) return;
+  throw new PbError(
+    'E_INPUT',
+    `for {{${ref}}}: it holds one value (${valueShort(forUse(v))}), and a loop goes through things or a list`,
+    {
+      possibleCause: 'this may be because the list itself is meant, one name before it',
+    },
+  );
+}
+
 /** The members of a stored list a loop names: a {{reference}}, or the key or path of saved data; undefined for anything else. */
 export function storedItems(what: string): unknown[] | undefined {
-  if (isReference(what)) return toList(resolve(what));
+  const ref = onlyReference(what);
+  if (ref !== undefined) {
+    const v = resolve(what);
+    refuseOne(ref, v);
+    return toList(v);
+  }
   // A key or a path of saved data: a name with no quotes or spaces.
   if (!/^[A-Za-z_$][\w$.-]*(?:\[[^\]]*\])*(?:\.[\w$-]+)*$/.test(what)) return undefined;
   const v = resolve(`{{${what}}}`);
   return v === null || v === undefined ? undefined : toList(v);
+}
+
+/**
+ * Everything saved under the name a loop goes over, oldest first, where a line saved it more than once
+ * (`save every Row as "rows"`): each is one pass. Undefined for any other reference, and for a name whose
+ * last value is a list, which is what the loop goes through.
+ */
+export function savedEach(ref: string): unknown[] | undefined {
+  const names = ref.trim().split('.');
+  if (!names.every((n) => /^[A-Za-z_][\w -]*$/.test(n))) return undefined;
+  const last = resolve(`{{${ref}}}`);
+  if (last === null || last === undefined || Array.isArray(last)) return undefined;
+  const all = resolve(`{{$all(${names.map((n) => `\`${n}\``).join('.')})}}`);
+  return Array.isArray(all) && all.length > 1 ? all : undefined;
+}
+
+/** The first so many of what a loop goes through, where it says how many: with fewer there it fails, as a count of things does. */
+export function firstOf<T>(items: T[], first: number | undefined, what: string): T[] {
+  if (first === undefined || items.length === first) return items;
+  if (items.length > first) return items.slice(0, first);
+  throw new PbError('E_NOT_FOUND', `for ${first} of ${what}: ${items.length} found, and it needs ${first}`, {
+    possibleCause: `this may be because fewer were saved than the step names; "for any of ${what}" takes whatever is there`,
+  });
 }
 
 /** Whether an item of a list is gone through: a row marked `$skip` is switched off. */

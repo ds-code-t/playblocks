@@ -10,7 +10,7 @@ import { backgroundEnd } from './background.ts';
 import type { StepAction } from './grammar.ts';
 import { until } from './lists.ts';
 import { valueReadAs } from './readas.ts';
-import { ranWithNoKey, text } from './slots.ts';
+import { whyNothing, text } from './slots.ts';
 
 /**
  * A bare reference names a thing by what it holds, so one that holds nothing yet names none, and the page
@@ -113,7 +113,7 @@ export async function waitForValue(a: StepAction, usual: number): Promise<unknow
         `"${reads}" ended (${end.status}), and ${said} has no value`,
         {
           possibleCause:
-            ranWithNoKey(ref) ??
+            whyNothing(ref) ??
             'this may be because the run gives nothing back, or saves it under another name',
         },
       );
@@ -122,7 +122,7 @@ export async function waitForValue(a: StepAction, usual: number): Promise<unknow
     const away = ofTheRun(ref) ? run.away() : undefined;
     throw new PbError('E_TIMEOUT', `${said} has no value yet: timed out after ${timeout} ms`, {
       possibleCause:
-        ranWithNoKey(ref) ??
+        whyNothing(ref) ??
         (away === undefined
           ? whyNot(ref)
           : `this may be because the machine that holds what is saved to the run is not reached: ${away}`),

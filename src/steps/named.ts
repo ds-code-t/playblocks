@@ -17,7 +17,7 @@ import {
   useNamedFallback,
 } from '../data/index.ts';
 import { categoryWord, type Description, thingReader, titled } from '../element-types/index.ts';
-import { type Operand, referencesToThings, type Value } from '../lexicon/index.ts';
+import { isPlural, type Operand, referencesToThings, type Value } from '../lexicon/index.ts';
 import { PbError, toldShort } from '../registry/index.ts';
 import { flagStep, recordEvent } from '../records/index.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -53,6 +53,22 @@ interface LookedIn {
   state: DriverState;
   what?: Member | Target;
 }
+
+/**
+ * Whether words say which it is by a place in an order, of the thing itself or of what it is in (`the last
+ * Row`, `the "Pick" Button in the 2nd Row`), or as one of a set (`every Row`): once it is gone they are true
+ * of another one.
+ */
+function toldByPlace(what: Member | Target): boolean {
+  const says = (x: unknown): boolean =>
+    !!x &&
+    typeof x === 'object' &&
+    Object.entries(x).some(([k, v]) => v !== undefined && (ORDERS.has(k) || (k !== 'held' && says(v))));
+  if (!('k' in what)) return says(what);
+  return isPlural(what.of) || !!(what.of as { quant?: string }).quant || says(what.of);
+}
+/** What a description and the evaluator's tree say a place in an order by. */
+const ORDERS = new Set(['ordinal', 'position', 'nth', 'pick']);
 
 /** The place a phrase looks in, kept with the element it found: the elements that say where stay held for as long as that is. */
 export function keepPlace(at: DriverState, what?: LookedIn['what']): LookedIn {
@@ -193,6 +209,8 @@ const outlasting = new WeakMap<Scope, Scope>();
 export function lineOnSession(session: Scope, title: string): Scope {
   const names = outlasting.get(session) ?? session.child('step', 'the names given here');
   outlasting.set(session, names);
+  // A given name is worked out in the scope that holds it, and what it says is saved over the given line.
+  outlasting.set(names, names);
   const line = names.child('step', title);
   outlasting.set(line, names);
   return line;
@@ -302,10 +320,18 @@ async function findKept<H, T>(ref: NamedTarget, p: NamedPlace<H, T>, alone?: boo
   // One kept in another worker is found here by its description alone.
   const by = keyOfNamed(ref) as NamedBy<H> | undefined;
   const byKey = async () => by && p.now(by.held);
+  const words = () => by?.from.what ?? readTarget(thingKept(el).description);
+  /** Words that only the evaluator reads find nothing here, whatever they say. */
+  const placeAlone = (): boolean => {
+    try {
+      return toldByPlace(words());
+    } catch {
+      return false;
+    }
+  };
   const byDescription = async () => {
     try {
-      const what = by?.from.what ?? readTarget(thingKept(el).description);
-      return await p.look(what, { ...by?.from.state });
+      return await p.look(words(), { ...by?.from.state });
     } catch (e) {
       if (e instanceof PbError) return undefined;
       throw e;
@@ -315,6 +341,14 @@ async function findKept<H, T>(ref: NamedTarget, p: NamedPlace<H, T>, alone?: boo
     const it = await (ref.via === 'live' ? byKey : byDescription)();
     if (it === undefined) throw new PbError('E_NOT_FOUND', `{{${ref.$named}}} is there no more`);
     return it;
+  }
+  if (by && ref.via === 'live') {
+    const it = await byKey();
+    if (it !== undefined) return it;
+    if (placeAlone())
+      throw new PbError('E_NOT_FOUND', `{{${ref.$named}}} is there no more`, {
+        possibleCause: `this may be because the element is gone from the page since it was named, or was drawn anew with nothing that tells it from others: its words (${thingKept(el).description}) say its place alone, where another may stand now ({{${ref.$named}.query}} is what stands there)`,
+      });
   }
   const got = await findNamed<T>(ref.$named, el, ref.via, { byKey, byDescription });
   if (got.warning) recordEvent({ type: 'log', level: 'warn', msg: got.warning });

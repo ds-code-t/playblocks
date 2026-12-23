@@ -13,6 +13,8 @@ const CELL = 64;
 const FILLED = {
   cross:
     '<svg viewBox="0 0 16 16"><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0M5.4 4.6a.5.5 0 1 0-.8.8L7.3 8l-2.7 2.6a.5.5 0 0 0 .8.8L8 8.7l2.6 2.7a.5.5 0 0 0 .8-.8L8.7 8l2.7-2.6a.5.5 0 0 0-.8-.8L8 7.3z"/></svg>',
+  diamond:
+    '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2.4" transform="rotate(45 12 12)"/><path d="M8.8 8.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>',
   octagon:
     '<svg viewBox="0 0 24 24"><path d="M15.7 3H8.3L3 8.3v7.4L8.3 21h7.4l5.3-5.3V8.3zM12 17.3a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6m1-4.3h-2V7h2z"/></svg>',
 };
@@ -65,12 +67,16 @@ test("the icon sets' error and warning signs are found at any size, and nothing 
       })),
     );
   const filled = Object.values(FILLED).map((html) => ({ html }));
+  // A circle with an exclamation mark warns in yellow, as it tells of an error in red.
+  const round = {
+    html: '<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22m-1 5.6h2v7h-2zm1 11.4a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8"/></svg>',
+  };
   const errors = [...drawn('error'), ...drawn('warning'), ...filled];
   // The larger ones are what a screen of two dots a pixel draws of the usual ones.
   const sizes = [18, 24, 32, 48];
   for (const [name, cells] of [
     ['error-icon', all(errors, red, sizes)],
-    ['warning-icon', all(drawn('warning'), yellow, sizes)],
+    ['warning-icon', all([...drawn('warning'), round], yellow, sizes)],
   ] as const)
     assert.deepEqual(
       await found(browser, name, cells),

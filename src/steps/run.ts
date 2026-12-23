@@ -171,6 +171,7 @@ import { checkPage, keepFrame, keepStepFrame } from './frames.ts';
 import {
   attachFile,
   besidePage,
+  densityIn,
   holdPicture,
   inFile,
   noteChanges,
@@ -183,7 +184,16 @@ import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.t
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
 import { nthOf, numberPhrases } from './nth.ts';
 import './convert.ts';
-import { readStep, saveIt, type SavePlaces, slotKit, text, written, writtenText } from './slots.ts';
+import {
+  noteGiven,
+  readStep,
+  saveIt,
+  type SavePlaces,
+  slotKit,
+  text,
+  written,
+  writtenText,
+} from './slots.ts';
 import { signalsOff } from './settingline.ts';
 import { watchDensity, watchPage } from './watching.ts';
 import { noteFailingElement, recordPage } from './recording.ts';
@@ -210,6 +220,7 @@ import {
   passable,
   runPlan,
   startPass,
+  firstOf,
   storedItems,
   switchedOn,
 } from './loop.ts';
@@ -667,6 +678,7 @@ async function nameMember(
   member: Member | undefined,
   ctx: RunCtx,
 ): Promise<void> {
+  noteGiven(name);
   if (!at) data.scope.set(name, item);
   else if ('app' in at) {
     const kept = at.node && keptNode(at.app.host, at.node, what, keepPlace(placeIn(at.app, ctx), member));
@@ -698,6 +710,8 @@ interface EachOptions {
    * itself starts with a count or `the only`, which says how many there must be (quantity.ts).
    */
   need?: 'every' | 'any' | 'count';
+  /** So many of them alone, the first ones. */
+  first?: number;
   /** The current item becomes the context: its properties read directly, element queries search inside it. */
   context?: boolean;
   /** The set as it was written, for messages. */
@@ -766,6 +780,8 @@ export async function itemsOf(
 interface Items {
   items: unknown[];
   at?: (k: number) => Promise<Place | undefined>;
+  /** Each by a reference of its own, where they are kept elements. */
+  named?: LexOperand[];
 }
 
 /** The members of a set of elements or of data, or undefined when the description is not one. */
@@ -774,7 +790,9 @@ async function lexItems(q: LexOperand, ctxIn?: RunCtx): Promise<Items | undefine
   const ctx = ctxIn ?? (await newCtx({}, info()));
   const found = await lexMembers(q, lexEvaluator(ctx));
   // Data elements go through as their values: `for every Data Row in {{orders}}:`.
-  return found && ('values' in found ? { items: found.values } : elementItems(found.nodes, ctx));
+  if (!found) return undefined;
+  if ('values' in found) return { items: found.values };
+  return { ...(await elementItems(found.nodes, ctx)), ...(found.named ? { named: found.named } : {}) };
 }
 
 /**
@@ -833,7 +851,12 @@ async function foundSet(
 async function forEachItem(
   what: string | unknown[] | LexOperand | Description,
   o: EachOptions,
-  body: (item: unknown, at: Place | undefined, k: number) => unknown | Promise<unknown>,
+  body: (
+    item: unknown,
+    at: Place | undefined,
+    k: number,
+    named: LexOperand | undefined,
+  ) => unknown | Promise<unknown>,
   ctx?: RunCtx,
 ): Promise<number> {
   let got = await itemsOf(what, ctx);
@@ -844,10 +867,10 @@ async function forEachItem(
     await sleep(200);
     got = await itemsOf(what, ctx);
   }
-  const { at } = got;
-  const items = at ? got.items : got.items.filter(switchedOn);
+  const { at, named } = got;
   const shown =
     o.shown ?? (typeof what === 'string' ? what : Array.isArray(what) ? 'the list' : 'what it names');
+  const items = firstOf(at ? got.items : got.items.filter(switchedOn), o.first, shown);
   if (o.need === 'every' && !items.length) noneForEvery(shown);
   const from = ctx && at && focusHere(ctx.ti);
   for (let k = 0; k < items.length; k++) {
@@ -857,9 +880,9 @@ async function forEachItem(
     startPass(item, k + 1, !!o.context && !at);
     if (o.context && at) {
       const here = await at(k);
-      if (here) await inPlace(here, () => body(item, here, k));
+      if (here) await inPlace(here, () => body(item, here, k, named?.[k]));
       else recordEvent({ type: 'log', level: 'warn', msg: `repeat: item ${k + 1} is gone; skipped` });
-    } else await body(item, undefined, k);
+    } else await body(item, undefined, k, undefined);
   }
   return items.length;
 }
@@ -2329,9 +2352,12 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     const look = quickLook(cond, ctx);
     placesStay(ctx.at);
     try {
-      await runAction({ ...cond, word: word('ensure'), ifItFails: undefined }, look);
+      await runAction({ ...cond, word: word('ensure'), ifItFails: undefined, asked: true }, look);
     } catch (e) {
       if (doesNotHold(cond, e)) return false;
+      // What breaks a condition says why in its message, as a phrase's failure does.
+      const why = (e as PbError).possibleCause;
+      if (why && !(e as Error).message.includes(why)) addToError(e as Error, `Possible cause: ${why}`);
       throw e;
     }
     ctx.prev = look.prev;
@@ -2442,9 +2468,10 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     const set = query?.kind === 'thing' || query?.kind === 'found' ? query : undefined;
     await forEachItem(
       query?.kind === 'value' ? query : (set ?? e.what),
-      { need: e.need, context: e.context || !!e.as, shown: e.what },
-      async (item, at, k) => {
-        if (e.as) await nameMember(e.as, item, e.what, at, set && { of: set, k }, ctx);
+      { need: e.need, first: e.first, context: e.context || !!e.as, shown: e.what },
+      async (item, at, k, named) => {
+        const member = named ? { of: named, k: 0 } : set && { of: set, k };
+        if (e.as) await nameMember(e.as, item, e.what, at, member, ctx);
         // An element is the place its pass looks in, and `it`; a value leaves the place as it is.
         return rest({
           ...PAGE_SIDE.inPass(ctx),
@@ -3126,7 +3153,7 @@ export async function attachPicture(
   const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.png`);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, png);
-  recordEvent({ type: 'shot', name: called(name), img: pictureId(png) }, when);
+  recordEvent({ type: 'shot', name: called(name), img: pictureId(png), ...densityIn(png, shown) }, when);
   keepPicture(ti, file, name, { masked, shown });
 }
 
@@ -3230,7 +3257,15 @@ async function takeScreenshot(page: Page | undefined, as: string | (() => string
     } catch {}
     const step = /^(after|appeared): /.test(name);
     if (step && !keep && score) {
-      recordEvent({ type: 'shot', name, tab, img: hash, bytes: png.length, file });
+      recordEvent({
+        type: 'shot',
+        name,
+        tab,
+        img: hash,
+        bytes: png.length,
+        ...densityIn(png, was.shown),
+        file,
+      });
       holdPicture(ti, { ...was, ...inFile(file) });
       return true;
     }
@@ -3244,6 +3279,7 @@ async function takeScreenshot(page: Page | undefined, as: string | (() => string
       tab,
       img: hash,
       bytes: png.length,
+      ...densityIn(png, was.shown),
       ...(masked ? { masked: true } : {}),
     });
     keepPicture(ti, file, as, was);
@@ -4286,7 +4322,7 @@ const askingSide = (timeout: number): LoopSide<RunCtx> => ({
   ...PAGE_SIDE,
   phrase: (a, ctx) =>
     isCheck(a)
-      ? waiting(a, ctx, () => runAction({ ...a, word: word('ensure') }, ctx), timeout)
+      ? waiting(a, ctx, () => runAction({ ...a, word: word('ensure'), asked: true }, ctx), timeout)
       : PAGE_SIDE.phrase(a, ctx),
   guard: async (how, fn) => (how === 'soft' ? { ok: true, value: await fn() } : PAGE_SIDE.guard(how, fn)),
   soft(err) {

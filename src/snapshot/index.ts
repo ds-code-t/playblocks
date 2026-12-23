@@ -87,13 +87,14 @@ export {
   saidOfNode,
   type Slice,
 } from './outline.ts';
-export { shortened } from './clickable.ts';
+export { shortened, VALUE_LENGTH } from './clickable.ts';
 export { nodeFp, useKeptWords } from './fp.ts';
 export { type Change, changesBetween, sameDocument, snapshotChanges } from './diff.ts';
 export {
   isOfType,
   matchDescription,
   type Query,
+  cutName,
   query,
   queryOne,
   selectorOf,

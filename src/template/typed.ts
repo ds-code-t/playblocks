@@ -107,7 +107,9 @@ function held(text: string, all: boolean, secrets: Masked[], owner?: object): vo
   const parts = secrets.map((m) => (holdsValue(text, m) ? m.value : saidAs(text, m.value, all)));
   secrets.forEach(({ value }, i) => {
     const as = all && parts.includes(undefined) ? text.trim() : parts[i];
-    if (as && as.length >= 3) maskAs(value, as, owner);
+    if (!as || as.length < 3) return;
+    maskAs(value, as, owner);
+    typedSecrets.get(value)?.kept.add(bareOf(as));
   });
 }
 
@@ -122,8 +124,14 @@ function cutByAnother(text: string): boolean {
   return known.some((value) => !whole.includes(value) && rest.includes(value));
 }
 
-/** The secrets the running test typed into a page so far (outside a test: this process), each once. */
-const typedSecrets = new Map<string, Masked & { owner?: object }>();
+/** A text's letters and digits alone, their case aside. */
+const bareOf = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
+
+/**
+ * The secrets the running test typed into a page so far (outside a test: this process), each once. `kept`:
+ * the letters and digits of it that a field kept, its own but where a mask drops some.
+ */
+const typedSecrets = new Map<string, Masked & { owner?: object; kept: Set<string> }>();
 
 /** What a page's fields hold, as a read of it says: one that says a typed secret's letters holds that secret. */
 export function fieldsHold(texts: () => string[]): void {
@@ -142,16 +150,17 @@ const APART = '[^\\p{L}\\p{N}<>]{0,3}';
 
 /** What a page says: each other way it writes a long secret the test typed is that secret from now on. */
 export function pageSays(text: () => string): void {
-  const long = [...typedSecrets.values()].flatMap((m) => {
-    const letters = lettersOf(m.value).map((l) => l.c);
-    return letters.length >= LONG && letters.some((c) => /\p{N}/u.test(c)) ? [{ ...m, letters }] : [];
-  });
+  const long = [...typedSecrets.values()].flatMap(({ value, owner, kept }) =>
+    [...kept]
+      .filter((letters) => letters.length >= LONG && /\p{N}/u.test(letters))
+      .map((letters) => ({ value, owner, letters })),
+  );
   if (!long.length) return;
   const said = text();
-  const bare = said.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
+  const bare = bareOf(said);
   for (const { value, owner, letters } of long)
-    if (bare.includes(letters.join('')))
-      for (const [as] of said.matchAll(new RegExp(letters.join(APART), 'giu')))
+    if (bare.includes(letters))
+      for (const [as] of said.matchAll(new RegExp([...letters].join(APART), 'giu')))
         if (as !== value) maskAs(value, as, owner);
 }
 
@@ -168,7 +177,10 @@ export async function typed<T>(text: string, type: (typing?: Typing) => Promise<
   // What another test typed ended with it.
   for (const f of followed.values()) if (f.owner !== owner) followed.delete(f.value);
   for (const m of typedSecrets.values()) if (m.owner !== owner) typedSecrets.delete(m.value);
-  for (const { value, anyCase } of now) typedSecrets.set(value, { value, anyCase, owner });
+  for (const { value, anyCase } of now) {
+    const kept = typedSecrets.get(value)?.kept ?? new Set([bareOf(value)]);
+    typedSecrets.set(value, { value, anyCase, owner, kept });
+  }
   const mine = now.map(({ value }): Followed => ({ value, owner, own: 0, seen: new Map() }));
   for (const f of mine) followed.set(f.value, f);
   const until = (at: number) => {

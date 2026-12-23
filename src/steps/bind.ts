@@ -3524,38 +3524,31 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
   // `for every Row`: once for each one, which is `it` there.
   if (filters.length === 1 && isNode(filters[0]) && filters[0].word === 'for') {
     const { obj: over } = take(filters[0]);
-    // `for {{rows}}:`: once for each item of a stored list, or in the one thing it names.
-    if (typeof over === 'string') {
-      if (!isReference(over))
-        throw cannot(filters[0], c.line, 'a loop goes through things, or a list a step saved');
+    // `for {{rows}}:`, `for all of {{orders}}:`: once for each item of a stored list, saved as {{$current}},
+    // for each of what was saved under the name, or in the one thing it names.
+    const { of, det: often } = (typeof over === 'string' ? { of: over } : over) as N;
+    if (typeof over === 'string' && !isReference(over))
+      throw cannot(filters[0], c.line, 'a loop goes through things, or a list a step saved');
+    if (
+      typeof of === 'string' &&
+      isReference(of) &&
+      (of === over || (idOf(over as N) === 'noun.of' && isNode(often)))
+    ) {
+      const w = isNode(often) ? str(often.word) : undefined;
       return {
         word: word('repeat'),
         each: {
-          need: 'every',
-          what: over,
+          need: w === 'any' ? 'any' : w === 'none' || w === 'no' ? 'no' : 'every',
+          ...(isNode(often) && often.count !== undefined ? { first: Number(often.count) } : {}),
+          what: of,
           context: true,
           ...(name ? { as: name } : {}),
           ...(colon ? { colon: true } : {}),
         },
-        lex: { query: operand(over, c) },
+        lex: { query: operand(of, c) },
       };
     }
     const obj = over as N;
-    // `for all of {{orders}}`: once for each item of a stored list, saved as {{$current}}.
-    if (idOf(obj) === 'noun.of' && typeof obj.of === 'string' && isReference(obj.of) && isNode(obj.det)) {
-      const w = str((obj.det as N).word);
-      const need = w === 'any' ? 'any' : w === 'none' || w === 'no' ? 'no' : 'every';
-      return {
-        word: word('repeat'),
-        each: {
-          need,
-          what: obj.of,
-          context: true,
-          ...(name ? { as: name } : {}),
-          ...(colon ? { colon: true } : {}),
-        },
-      };
-    }
     const what = operand(obj, c);
     const det = obj.det;
     const need: 'every' | 'any' | 'no' | 'count' =
