@@ -1,3 +1,3 @@
 chat: build-6d5-1223
 since: 2026-12-23T10:16:54Z
-touches: src/settings: master.ts (runMasterBody, runBody, runProfileBodies), settings.ts (layersOf, profileFile), a flow's scope; tests; docs/plan.md, docs/open-items.md (6d-5's lines)
+touches: src/settings: master.ts (runMasterBody, runLevels, runProfileBodies: bodies by the block, the launch block's scope), settings.ts (layersOf's launch block, startProfile's end, headerOf and the files of stands, blockName, blockOfLine, triggersInForce: one word each), a new profilefolder.ts (namedLevels, profileFile, spelledProfile), index.ts; src/steps: run.ts (useBodyRunner under pendingWhenever; lineStep: startProfile before the watchdogs; lineAsked: runProfileBodies), fixture.ts (one line), profilefiles.ts (profileOf); a new profilechosen.e2e.ts, settings.test.ts; READMEs, guide/library.md and running.md one sentence each; docs/plan.md, docs/open-items.md (6d-5's lines)
