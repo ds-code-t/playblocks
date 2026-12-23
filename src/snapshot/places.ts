@@ -3,7 +3,7 @@
 // the evaluator's claims and filters (the steps module), so what a check says and what a filter finds
 // never differ.
 import { nearPixels } from '../element-types/index.ts';
-import { belongsTo, isItsCells, type Sides, standsIn } from './belongs.ts';
+import { belongsTo, type Sides, standsIn } from './belongs.ts';
 import type { Box, SNode } from './model.ts';
 
 /** How many pixels two boxes may lie over each other and still only touch (a shared border). */
@@ -73,11 +73,12 @@ export const byBoxes = (word: string): boolean => word in PLACES && word !== 'be
 
 /**
  * Whether a thing stands so to any of these, as the word and the types of both say; undefined for a
- * word that places nothing. A thing is in a Column, which is its cells, where it is one of them.
+ * word that places nothing. A thing is in a Column, which is its cells, where it is one of them, and a Text
+ * in what says it.
  */
 export function placedBy(word: string, of: SNode[], types: Sides = {}): ((n: SNode) => boolean) | undefined {
   if (word === 'of') return belongsTo(of, types);
-  if (word === 'in') return standsIn(of, types.other, !!types.several || isItsCells(types.other));
+  if (word === 'in') return standsIn(of, types);
   const says = PLACES[word];
   return says && ((n) => of.some((to) => says(n, to, types)));
 }

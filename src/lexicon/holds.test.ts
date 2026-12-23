@@ -224,6 +224,8 @@ const total: W = { words: ['Total 40', 'Total 40 kg'], in: cell, states: ['red']
 const amount: W = { words: ['40'], in: total };
 const note: W = { words: ['Paid late'], in: cell, states: ['red'] };
 const TEXTS = [cell, total, amount, note];
+/** Words in a panel that is shut: there, and read by nobody yet. */
+const shut: W = { words: ['Refund'], states: ['shut'] };
 const holdsOne = (n: W): boolean => {
   for (const x of TEXTS) for (let up = x.in; up; up = up.in) if (up === n) return true;
   return false;
@@ -236,13 +238,13 @@ test('of Texts one in another, the innermost that says all the line says is the 
       looks++;
       if (!so) return TEXTS.filter((n) => !holdsOne(n));
       const held: W[] = [];
-      for (const n of TEXTS) if (await so(n)) held.push(n);
+      for (const n of [...TEXTS, shut]) if (await so(n)) held.push(n);
       const over = new Set(held.flatMap((n) => [n.in, n.in?.in]));
       return held.filter((n) => !over.has(n));
     },
     nests: () => true,
-    words: (n) => n.words,
-    state: async (n, s) => !!n.states?.includes(s) || s === 'visible',
+    words: (n, _type, now) => (now && n === shut ? [] : n.words),
+    state: async (n, s) => !!n.states?.includes(s) || (s === 'visible' && n !== shut),
     relate: async () => false,
     text: async (n) => n.words[0],
     same: (a, b) => a === b,
@@ -266,11 +268,13 @@ test('of Texts one in another, the innermost that says all the line says is the 
     ['every Text not containing "40"', ['Paid late']],
     ['every Text containing none of ("40" or "x")', ['Paid late']],
     ['every Text', ['40', 'Paid late']],
+    // One that shows only once something is opened is found, to be opened.
+    ['every Text containing "Refund"', ['Refund']],
   ] as const)
     assert.deepEqual(await texts(src), found, src);
   const holds = async (src: string) => {
     const c = readCheck(src, engine);
-    return new Evaluator(nested).check(c.subject, c.claim);
+    return new Evaluator(nested, { unseen: (s) => s === 'not visible' }).check(c.subject, c.claim);
   };
   for (const [src, pass] of [
     ['no Text contains "Total 40"', false],
@@ -285,6 +289,10 @@ test('of Texts one in another, the innermost that says all the line says is the 
     ['any Text contains "Total" and contains "40"', true],
     ['any Text does not contain "40"', true],
     ['every Text contains "4"', false],
+    // Nobody reads it yet, so it says nothing, but where the line asks for one that does not show.
+    ['any Text contains "Refund"', false],
+    ['no Text contains "Refund"', true],
+    ['any Text contains "Refund" and is not visible', true],
   ] as const)
     assert.equal((await holds(src)).pass, pass, src);
   // It is told how many there are, and the one that says so is `it` for what follows.

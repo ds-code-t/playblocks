@@ -13,6 +13,8 @@ export interface Backend<N> {
   all(): N[];
   /** Nodes inside any of these nodes (not the nodes themselves). */
   inside(nodes: N[]): N[];
+  /** Whether what an operand finds in a place may be the place itself (words, in the element that says them). */
+  itself?(src: string, thing?: unknown): boolean;
   /** Document order, for sorting results. */
   order(n: N): number;
   /** Short label for explain output (ref, role, name). */
@@ -152,6 +154,12 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
   const stack: string[] = [];
   const thresholds: number[] = [];
   let place: N[] | undefined;
+  /** The nodes that are the place, where a part of what is looked for in it may be one of them. */
+  let round = new Set<N>();
+  const mayBe = (n: Node): boolean =>
+    n.op === 'operand'
+      ? !!backend.itself?.(n.src, n.thing)
+      : (n.op === 'and' || n.op === 'or') && n.args.some(mayBe);
 
   const costOf = (n: Node): number => {
     if (n.op === 'operand') {
@@ -227,7 +235,9 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
       }
       case 'or': {
         const seen = new Set<N>();
-        for (const p of n.args) for (const x of run(p, scope, true)) seen.add(x);
+        // The place itself answers to the parts that may be it, and to no other.
+        const inner = round.size ? scope.filter((x) => !round.has(x)) : scope;
+        for (const p of n.args) for (const x of run(p, mayBe(p) ? scope : inner, true)) seen.add(x);
         out = [...seen];
         break;
       }
@@ -235,14 +245,15 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
         const outer = run(n.scope, scope, false);
         const inner = backend.inside(outer);
         const allowed = new Set(scope);
-        const around = place;
+        const around = { place, round };
         place = inner;
+        round = new Set(mayBe(n.inner) ? outer : []);
         out = run(
           n.inner,
-          inner.filter((x) => allowed.has(x)),
+          [...new Set([...round, ...inner])].filter((x) => allowed.has(x)),
           false,
         );
-        place = around;
+        ({ place, round } = around);
         break;
       }
     }

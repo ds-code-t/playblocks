@@ -6,6 +6,7 @@ import { rowsApart, TABLE } from './columns.ts';
 import { drawnDate } from './drawndate.ts';
 import { drawnList, pressedThrough } from './drawnlist.ts';
 import { faceOf } from './faces.ts';
+import { showsNow } from './shown.ts';
 import { onlyStyleWords, textsOn } from './stylewords.ts';
 import { heldRead } from './held.ts';
 import { keepsItsWords, nearWords } from './nearwords.ts';
@@ -35,6 +36,7 @@ import {
   nameOf,
   norm,
   roleOf,
+  shut,
   statesOf,
 } from './roles.ts';
 
@@ -521,6 +523,8 @@ export class Snapshot {
 
   #build(): void {
     const held = heldRead(this.file);
+    /** How much of its text an element of a page that was stored keeps. */
+    const cut = held ? undefined : 200;
     let i = 0;
     // Refs written by the capture win; generated ones never collide with them.
     let given: Set<string> | undefined;
@@ -549,7 +553,7 @@ export class Snapshot {
         role,
         name: nameOf(el, role, known),
         // A read held in memory gives the text as drawn (`heldValue` gives its values in full).
-        text: (buttonWords(el) ?? textNow(el, held?.drawn.get(ref), known)).slice(0, held ? undefined : 200),
+        text: (buttonWords(el) ?? textNow(el, held?.drawn.get(ref), known)).slice(0, cut),
         value: controlValue(el),
         ...(el.hasAttribute(ATTR.secret) ? { secret: true } : {}),
         states: statesOf(el, role, at, known),
@@ -598,8 +602,28 @@ export class Snapshot {
     this.#frameLevels(within);
     this.#chainReveals();
     this.#modalLevels();
+    if (!held?.drawn.size && this.file.kind === 'browser') this.#textsShown(cut);
     this.#sections(within);
     this.#labels(known);
+  }
+
+  /**
+   * The text of what shows on a page that was stored, less the parts of it that do not (a shut tab's, a
+   * menu's items): a page read with its text as drawn says so by itself.
+   */
+  #textsShown(cut?: number): void {
+    const known = new Known(this.doc);
+    const unseen = new Set(this.nodes.filter((n) => !showsNow(n)).map((n) => n.el));
+    known.unseen = unseen;
+    const holding = new Set<Element>();
+    for (const { el } of this.nodes) {
+      const from = shut(el) || el.hasAttribute(ATTR.inkless) ? el : unseen.has(el) ? el.parentElement : null;
+      for (let e = from; e && !holding.has(e); e = e.parentElement) holding.add(e);
+    }
+    // A list's own text is its options, open or shut.
+    for (const n of this.nodes)
+      if (n.text && holding.has(n.el) && !unseen.has(n.el) && n.tag !== 'select')
+        n.text = (contentText(n.el, known) || onlyStyleWords(n.el)).slice(0, cut);
   }
 
   /** What an element is in, from what its parent is in and what it says itself. */

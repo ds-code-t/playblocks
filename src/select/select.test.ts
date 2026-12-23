@@ -93,6 +93,22 @@ test('evaluate: AND, OR, NOT, AND NOT, >>', () => {
   assert.deepEqual(q('c >> c'), [9]);
 });
 
+test('evaluate: what an operand finds in a place may be the place itself, where the backend says so', () => {
+  const words: Backend<number> = { ...backend, itself: (src) => src === 'c' };
+  const w = (s: string) => select(words, s).nodes;
+  // 9 is in 8; 8 is one too.
+  assert.deepEqual(w('c >> c'), [4, 8, 9]);
+  assert.deepEqual(w('a AND b >> c'), [4]);
+  // It has to be all that is asked of it, and answers to no part that may not be it.
+  assert.deepEqual(w('a AND b >> c AND even'), [4]);
+  assert.deepEqual(w('a AND b >> c AND NOT even'), []);
+  assert.deepEqual(w('c >> even'), []);
+  assert.deepEqual(w('c >> NOT b'), [9]);
+  assert.deepEqual(w('c >> NOT c OR b'), []);
+  // The place of an inner search is its own.
+  assert.deepEqual(w('(a >> b) >> c'), [4]);
+});
+
 test('evaluate: AND runs the cheapest part first and stops when empty', () => {
   calls.length = 0;
   q('c AND b AND a');

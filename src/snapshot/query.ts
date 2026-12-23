@@ -29,7 +29,7 @@ import { contentText, NAME_FROM_CONTENT } from './roles.ts';
 import { HOOD_NAME, hoodName } from './hoodname.ts';
 import { ATTR, type Box, type Level, type RevealAction, type SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
-import { isListOf, opensOf } from './belongs.ts';
+import { isItsWords, isListOf, opensOf } from './belongs.ts';
 import { nearestFirst, placedBy } from './places.ts';
 import { markedBy, type Pins, platformsOf } from './platforms.ts';
 import {
@@ -42,7 +42,7 @@ import {
   wordsQueryFor,
 } from './wordsfirst.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
-import { readings } from './shown.ts';
+import { behind, readings } from './shown.ts';
 import { frameCss, snapshotBackend, XPATH3_RE } from './select.ts';
 import {
   formatQuery,
@@ -357,12 +357,9 @@ const CONTAINERS = new Set([
   'section',
 ]);
 
-/** Whether a person must open, hover or select something to see an element (scrolling to it, a cover and the window's size aside). */
-const behind = (n: SNode) =>
-  n.level === 'reachable' &&
-  !!n.reveal?.some(
-    (r) => r.action === 'hover' || r.action === 'expand' || r.action === 'open' || r.action === 'select',
-  );
+/** Whether words stand right in an element, in no other it holds. */
+const saysItself = (el: Element): boolean =>
+  [...el.childNodes].some((c) => c.nodeType === 3 && !!(c as Text).data.trim());
 
 /** What an element says by its own words: its text, its label, its name. */
 const ownWords = (n: SNode): string[] => [n.text, n.label?.text ?? '', n.name];
@@ -545,8 +542,13 @@ export function matchDescription(
   // A type told by where it sits (a Parent, a Child) is any element: what it is `of` says which.
   const tags = typeTags(d.category);
   const relative = tags.includes('relative');
-  // The page itself holds what stands on it, and is what a context starts in; it is no other type.
+  // The page itself holds what stands on it, and is what a context starts in; it is no other type, but for
+  // the words right on it.
   const page = relative || tags.includes('context');
+  const isPage = (n: SNode) =>
+    n.tag === 'html' ||
+    n.tag === 'head' ||
+    (n.tag === 'body' && !page && !(cat?.textOnly && saysItself(n.el)));
   // Called by the name of what it is in (a Dropdown Selection by its Dropdown): the words in front
   // name that one, and only what a comparison word reads is its own.
   const holder = d.text !== undefined && (d.exact || d.byName) ? cat?.namedBy : undefined;
@@ -581,6 +583,8 @@ export function matchDescription(
   const shows = stateWay(snap, d.category);
   /** A state nothing tells of an element describes it neither way. */
   const has = (n: SNode) => (s: string) => stateOk(n, s, shows(s, n), snap) === true;
+  /** Whether what it holds may be itself: the words it says are a Text in it, but where it is a Text too. */
+  const holdsItself = (target: Description) => isItsWords(target.category) && !isItsWords(d.category);
   // What it has to hold is asked of each before the innermost is taken, found once for all of them.
   const holding = !nests(cat)
     ? []
@@ -588,7 +592,8 @@ export function matchDescription(
         if (rel !== 'contains') return [];
         const held = new Map<Element, number>();
         for (const h of matchDescription(snap, { ...target, ordinal: undefined }, ctxPool))
-          for (let e = h.el.parentElement; e; e = e.parentElement) held.set(e, (held.get(e) ?? 0) + 1);
+          for (let e = holdsItself(target) ? h.el : h.el.parentElement; e; e = e.parentElement)
+            held.set(e, (held.get(e) ?? 0) + 1);
         return [(n: SNode) => (held.get(n.el) ?? 0) >= Math.max(1, target.ordinal ?? 1)];
       });
   const fits = (n: SNode): boolean =>
@@ -608,7 +613,7 @@ export function matchDescription(
   const readSo = (n: SNode): boolean =>
     !!cat?.textOnly && readings(snap, n.el).some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)));
   let list = pool.filter((n) => {
-    if (n.tag === 'html' || n.tag === 'head' || (n.tag === 'body' && !page)) return false;
+    if (isPage(n)) return false;
     if (!marked?.has(n) && !byItself(n)) return false;
     if (d.text !== undefined && !nodeTextMatches(n, d.text, d, snap, readsHeld) && !readSo(n)) return false;
     // What a field holds is what a person sees in it.
@@ -707,8 +712,9 @@ export function matchDescription(
     if (c.rel === 'contains') {
       // The elements that hold a match; a position in the inner description counts inside each, and so does
       // a place it says, unless it is one that none inside answers to (`the Row with a Button in the Dialog`).
+      const itself = holdsItself(c.target);
       list = list.filter((n) => {
-        const inside = ctxPool.filter((o) => o !== n && n.el.contains(o.el));
+        const inside = ctxPool.filter((o) => (itself || o !== n) && n.el.contains(o.el));
         return matchDescription(snap, c.target, inside, ctxPool, false, undefined, inside).length > 0;
       });
       continue;

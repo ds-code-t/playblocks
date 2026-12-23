@@ -193,15 +193,21 @@ export const SPACED =
  */
 export class Known extends IdBook {
   readonly words = new Map<Element, string>();
+  /** The elements nobody sees, whose own words say nothing in what holds them; none where words are asked as they stand. */
+  unseen?: ReadonlySet<Element>;
 }
+
+/** Whether an element is a part that opens, and shut: it is drawn, and the words right in it are not. */
+export const shut = (el: Element): boolean => el.localName === 'details' && !el.hasAttribute('open');
 
 /** An element's words as they stand, its block parts kept apart. */
 function wordsIn(el: Element, known?: Known): string {
   let out = known?.words.get(el);
   if (out !== undefined) return out;
   out = '';
+  const says = !known?.unseen || !(known.unseen.has(el) || shut(el) || el.hasAttribute(ATTR.inkless));
   for (let c = el.firstChild; c; c = c.nextSibling) {
-    if (c.nodeType === 3) out += (c as Text).data;
+    if (c.nodeType === 3) out += says ? (c as Text).data : '';
     else if (c.nodeType === 1) {
       const t = wordsIn(c as Element, known);
       out += SPACED.test((c as Element).localName.toLowerCase()) ? ` ${t} ` : t;

@@ -309,3 +309,33 @@ test('an icon shows the severity its library names, on it and in a message', () 
   ]);
   assert.deepEqual(ids(s, 'every Success Icon'), ['o']);
 });
+
+test('the words right in a place are a Text in it, and no other thing is in itself', () => {
+  const s = page(
+    '<div id="a" role="alert">Card declined</div><ul id="l"><li id="i1">Apples</li><li id="i2">Pears <b id="b">ripe</b></li></ul>' +
+      '<table><tr id="r"><td id="c">Ada</td><td>Paid</td></tr></table>',
+  );
+  assert.deepEqual(ids(s, 'the "Card declined" Text in the Alert'), ['a']);
+  assert.deepEqual(ids(s, 'the Alert >> the "Card declined" Text'), ['a']);
+  assert.deepEqual(ids(s, 'the Alert >> (the "Card declined" Text AND NOT the "Paid" Text)'), ['a']);
+  assert.deepEqual(ids(s, 'the Text of the 1st Item'), ['i1']);
+  assert.deepEqual(ids(s, 'the "Ada" Text in the "Ada" Cell'), ['c']);
+  // The innermost, as anywhere: the item itself says what no part of it says alone.
+  assert.deepEqual(ids(s, 'every Text in the 2nd Item'), ['b']);
+  assert.deepEqual(ids(s, 'the "Pears ripe" Text in the 2nd Item'), ['i2']);
+  assert.deepEqual(ids(s, 'the Item containing the "Apples" Text'), ['i1']);
+  assert.deepEqual(ids(s, 'the Row containing the "Ada" Text'), ['r']);
+  // Only words are in what says them.
+  assert.deepEqual(ids(s, 'every Item in the 1st Item'), []);
+  assert.deepEqual(ids(s, 'the Alert >> every Alert'), []);
+  assert.deepEqual(ids(s, 'the Alert >> NOT the "Paid" Text'), []);
+  assert.deepEqual(ids(s, 'the Alert >> NOT the "Paid" Text OR the "Lost" Text'), []);
+  assert.deepEqual(ids(s, 'the Text containing the "ripe" Text'), ['i2']);
+});
+
+test('words right on the page are a Text, and a page with none is no Text', () => {
+  assert.deepEqual(ids(page('Database error <a href="#">Back</a>'), 'the "Database error Back" Text'), [
+    'body',
+  ]);
+  assert.deepEqual(ids(page('<p>Two</p><p>parts</p>'), 'the "Two parts" Text'), []);
+});

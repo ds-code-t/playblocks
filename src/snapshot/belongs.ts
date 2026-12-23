@@ -16,7 +16,17 @@ export function labelTied(l: Element, el: Element): boolean {
 }
 
 /** Whether a type is its cells (a Column): what is in it, or of it, may be one of them itself. */
-export const isItsCells = (type: string | undefined): boolean => !!type && !!getCategory(type)?.columnOnly;
+const isItsCells = (type: string | undefined): boolean => !!type && !!getCategory(type)?.columnOnly;
+
+/**
+ * Whether a type is words, whatever element says them (a Text): it stands in what holds the words, also
+ * where that is the very element that says them (`<li>Pears</li>`, an Item with a Text in it).
+ */
+export const isItsWords = (type: string | undefined): boolean => !!type && !!getCategory(type)?.textOnly;
+
+/** Whether a thing may be the whole itself and stand in it. */
+const mayBeWhole = ({ self, other, several }: Sides): boolean =>
+  !!several || isItsCells(other) || isItsWords(self);
 
 type Stands = (n: SNode) => boolean;
 
@@ -72,7 +82,7 @@ export interface Sides {
 /** Whether a thing is one of any of these (`of`), as the type of the whole says a thing of its type belongs to it. */
 export function belongsTo(of: SNode[], types: Sides = {}): Stands {
   const how = types.self ? slotOf(types.other, 'of', types.self.toLowerCase())?.value : undefined;
-  return (how ? WAYS[how]?.(of) : undefined) ?? inside(els(of), isItsCells(types.other));
+  return (how ? WAYS[how]?.(of) : undefined) ?? inside(els(of), mayBeWhole({ ...types, several: false }));
 }
 
 /** What an element opens: the lists it names by aria-controls or aria-owns, wherever they are drawn. */
@@ -99,11 +109,11 @@ export const isListOf = (list: SNode, box: SNode): boolean =>
 
 /**
  * Whether a thing is in any of these (`in`): inside one, or, where the type of the whole says so
- * (its `relations` part, `in: opens`), in a list it opens. `itself` takes the whole itself too.
+ * (its `relations` part, `in: opens`), in a list it opens.
  */
-export function standsIn(of: SNode[], other: string | undefined, itself: boolean): Stands {
-  const within = inside(els(of), itself);
-  if (slotOf(other, 'relations', 'in')?.value !== 'opens') return within;
+export function standsIn(of: SNode[], types: Sides = {}): Stands {
+  const within = inside(els(of), mayBeWhole(types));
+  if (slotOf(types.other, 'relations', 'in')?.value !== 'opens') return within;
   const opened = inside(of.flatMap(opensOf), true);
   return (n) => within(n) || opened(n);
 }

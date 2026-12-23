@@ -121,7 +121,7 @@ export { xpath } from './xpath.ts';
 export { learnStructure, mergeFindings } from './structure.ts';
 export { focusOf } from './focus.ts';
 export { parseMarkup } from './snapshot.ts';
-export { type PageWords, pageWords, readings } from './shown.ts';
+export { type PageWords, pageWords, readings, showsNow } from './shown.ts';
 export { saysWords, wordsOn } from './stylewords.ts';
 export { styleFingerprint } from './style.ts';
 export { ICON_REFS } from './iconrefs.ts';

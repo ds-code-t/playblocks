@@ -45,6 +45,7 @@ import {
   isOfType,
   nearestFirst,
   placedBy,
+  showsNow,
   type Snapshot,
   type SNode,
   thingQuery,
@@ -144,10 +145,10 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
   };
   return {
     nests: (type) => nests(getCategory(type ?? '')),
-    words: (n, type) => [
-      typed(n) ?? shown(n),
-      ...(getCategory(type ?? '')?.textOnly ? wordsIn(n.snap, n.node) : []),
-    ],
+    words(n, type, now) {
+      if (now && !showsNow(n.node)) return [];
+      return [typed(n) ?? shown(n), ...(getCategory(type ?? '')?.textOnly ? wordsIn(n.snap, n.node) : [])];
+    },
     async find(typed, { name, within, how, query: named, so, by }) {
       // A comparison word on the name (`whose name contains "Case"`) is the finder's
       // own name match in that mode, so the type's definition of what it is found by decides, as it

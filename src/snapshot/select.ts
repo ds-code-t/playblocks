@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve as resolvePath } from 'node:path';
 import { crop, decodePng, type Image, imageThreshold, paintShare, ssim } from '../select/index.ts';
+import { isItsWords } from './belongs.ts';
 import type { Box, Level, SNode } from './model.ts';
 import { applyBox, type Transform } from './frame.ts';
 import { matchDescription } from './query.ts';
@@ -216,6 +217,9 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
   return {
     all: () => all,
     inside: (nodes) => all.filter((n) => nodes.some((o) => o !== n && o.el.contains(n.el))),
+    itself: (src, thing) =>
+      (thing !== undefined || operandKind(src.trim()).kind === 'desc') &&
+      isItsWords(((thing as Description | undefined) ?? thingReader()(src.trim())).category),
     order: (n) => n.order,
     label: (n) => `${n.ref} ${n.role}${n.name ? ` "${n.name}"` : ''}`,
     cost(src): Cost {

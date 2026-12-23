@@ -6,7 +6,7 @@
 // step may write them, which a Text is called by.
 import { drawn } from '../element-types/index.ts';
 import { ATTR, type SNode } from './model.ts';
-import { INTERACTIVE, norm, SPACED } from './roles.ts';
+import { INTERACTIVE, norm, shut, SPACED } from './roles.ts';
 import type { Snapshot } from './snapshot.ts';
 import { styleWords } from './stylewords.ts';
 
@@ -70,7 +70,7 @@ export function pageWords(snap: Snapshot): PageWords {
           const before = c.previousSibling?.nodeType === 1 ? (c.previousSibling as Element) : undefined;
           if (before && readApart(snap.byEl.get(before), snap.byEl.get(c as Element))) apart();
           walk(c as Element);
-        } else if (c.nodeType === 3 && inked && n.tag !== 'select') add(n, (c as Text).data);
+        } else if (c.nodeType === 3 && inked && n.tag !== 'select' && !shut(el)) add(n, (c as Text).data);
       }
     if (style) add(n, style.after);
     if (spaced) apart();
@@ -80,12 +80,23 @@ export function pageWords(snap: Snapshot): PageWords {
   return { text, ...(beyond ? { beyond } : {}) };
 }
 
+/** Whether a person must open, hover or select something to see an element (scrolling to it, a cover and the window's size aside). */
+export const behind = (n: SNode): boolean =>
+  n.level === 'reachable' &&
+  !!n.reveal?.some(
+    (r) => r.action === 'hover' || r.action === 'expand' || r.action === 'open' || r.action === 'select',
+  );
+
+/** Whether an element shows now, at most further down or under something: nothing need be opened to see it. */
+export const showsNow = (n: SNode): boolean => n.level !== 'hidden' && !behind(n);
+
 const READ = new WeakMap<Snapshot, Map<Element, string[]>>();
 
 /**
- * What a person reads in an element, less what stands in parts no one can see, each way a step may write
- * it: its pieces apart, or those that touch as one word (`Sek<b>ret</b>`); with the words its styles draw
- * in it and without them (`City *` and `City`); and what its own style draws, alone (`3 new`).
+ * What a person reads in an element, less what stands in parts no one can see (hidden, or, where the element
+ * itself shows, in what is still to be opened: the items of a menu), each way a step may write it: its
+ * pieces apart, or those that touch as one word (`Sek<b>ret</b>`); with the words its styles draw in it and
+ * without them (`City *` and `City`); and what its own style draws, alone (`3 new`).
  */
 export function readings(snap: Snapshot, el: Element): string[] {
   const known = READ.get(snap) ?? new Map<Element, string[]>();
@@ -100,14 +111,16 @@ export function readings(snap: Snapshot, el: Element): string[] {
     pieces.push({ words, apart, drawn });
     apart = false;
   };
+  const itself = snap.byEl.get(el);
+  const closed = !!itself && behind(itself);
   const walk = (e: Element, around: boolean) => {
     const own = snap.byEl.get(e);
-    const hidden = own ? own.level === 'hidden' : around;
+    const hidden = own ? !(closed ? own.level !== 'hidden' : showsNow(own)) : around;
     const style = hidden ? undefined : styleWords(e);
     const inked = !hidden && !e.hasAttribute(ATTR.inkless);
     add(style?.before ?? '', true);
     for (let c = e.firstChild; c; c = c.nextSibling) {
-      if (c.nodeType === 3 && inked) add((c as Text).data, false);
+      if (c.nodeType === 3 && inked && (closed || !shut(e))) add((c as Text).data, false);
       if (c.nodeType !== 1) continue;
       const before = c.previousSibling?.nodeType === 1 ? (c.previousSibling as Element) : undefined;
       const spaced = SPACED.test((c as Element).localName);
@@ -120,8 +133,7 @@ export function readings(snap: Snapshot, el: Element): string[] {
   walk(el, false);
   const own = pieces.filter((p) => !p.drawn);
   const ways = own.length < pieces.length ? [own, pieces] : [own];
-  const { before, after } =
-    snap.byEl.get(el)?.level === 'hidden' ? { before: '', after: '' } : styleWords(el);
+  const { before, after } = itself?.level === 'hidden' ? { before: '', after: '' } : styleWords(el);
   const said = [
     ...ways.flatMap((all) => [
       all.map((p) => p.words).join(' '),

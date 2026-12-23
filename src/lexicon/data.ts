@@ -181,7 +181,7 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
       return isData(n) ? dataText(n) : inner.text(n);
     },
     nests: (type) => !isDataType(type) && !!inner.nests?.(type),
-    words: inner.words && ((n, type) => (isData(n) ? [dataText(n)] : inner.words!(n, type))),
+    words: inner.words && ((n, type, now) => (isData(n) ? [dataText(n)] : inner.words!(n, type, now))),
     async read(n, vtype, type) {
       if (isData(n)) {
         const m = readsMember(vtype)?.member;

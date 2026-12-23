@@ -36,7 +36,7 @@ test('what is in the page and nobody sees is not read', () => {
   const closed = `<dialog data-pb-display="none"><p>Internal Server Error</p></dialog>`;
   const reader = `<span data-pb-clipped="1" ${box(0, 1, 1)}>Skip to the content</span>`;
   const list = `<select ${box(40)} data-pb-value="Small"><option selected>Small</option><option>Large</option></select>`;
-  const folded = `<details ${box(80)}><summary ${box(80)}>More</summary><p>Inside</p></details>`;
+  const folded = `<details ${box(80)}><summary ${box(80)}>More</summary><p>Inside</p>Loose</details>`;
   assert.deepEqual(
     words(`${closed}${reader}${list}${folded}<button ${box(120)} aria-label="Close">×</button>`),
     {
@@ -59,4 +59,20 @@ test("an app's control is read by its name, where a page's label for a screen re
   const button = `<button ${box(0)} aria-label="Save"></button>`;
   assert.equal(words(button, 'desktop').text, 'Save');
   assert.equal(words(button).text, '');
+});
+
+test('a page that was stored says of a place what showed in it, and of a shut part all it holds', () => {
+  const s = new Snapshot({
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 800, height: 600 },
+    html:
+      '<section id="o"><h2>Order</h2><div id="h" data-pb-display="none">Payment <b>refused</b></div>' +
+      '<details id="d"><summary>More</summary><p>Refund</p>Loose</details>' +
+      '<div data-pb-hidden="1">Faded<i data-pb-hidden="0">Lit</i></div><p data-pb-inkless="1">Clear</p></section>',
+  });
+  const text = (id: string) => s.byEl.get(s.doc.getElementById(id)!)?.text;
+  assert.equal(text('o'), 'Order More Lit');
+  assert.equal(text('d'), 'More');
+  assert.equal(text('h'), 'Payment refused');
 });

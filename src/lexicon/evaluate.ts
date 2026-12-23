@@ -81,8 +81,11 @@ export interface Adapter<N> {
    * and the Text `40` in it): which one that is hangs on what is said of its words, so that is asked first.
    */
   nests?(type: string | undefined): boolean;
-  /** Each way the words of an element of the type are read, where there are several (a Text's); its `text` is one. */
-  words?(n: N, type?: string): string[];
+  /**
+   * Each way the words of an element of the type are read, where there are several (a Text's); its `text` is
+   * one. `now`: none of one that something has to be opened for, since nobody reads it yet.
+   */
+  words?(n: N, type?: string, now?: boolean): string[];
   /** A state of an element (checked, visible, red, empty, blank...). */
   state(n: N, state: string): Promise<boolean>;
   /**
@@ -325,11 +328,22 @@ export function ofWords(f: Filter | Claim): f is Extract<Filter, { kind: 'couple
   return object.items.every(plain) && !listHolds(object, none);
 }
 
-/** A claim on a thing's words, alone or with more joined by `and`, as the filters that say the same; undefined for any other. */
-function wordFilters(c: Claim): Filter[] | undefined {
+/** Whether a filter or a claim says that a thing holds another; one that denies it, or says how many it holds, does not. */
+function ofHolding(f: Filter | Claim): f is Extract<Filter, { kind: 'couple' }> {
+  if (f.kind !== 'couple' || f.not || f.and || (f.word !== 'contains' && f.word !== 'with')) return false;
+  const object = f.object as Operand | Fixed<unknown>;
+  if (object.kind === 'thing') return !object.vtype && !object.test && !quantityIn(object);
+  return object.kind === 'fixed' || object.kind === 'it';
+}
+
+/**
+ * A claim on a thing's words or on what it holds, alone or with more joined by `and`, as the filters that say
+ * the same; undefined for any other.
+ */
+function innerFilters(c: Claim): Filter[] | undefined {
   const all = c.kind === 'all' && !c.not ? c.items : [c];
   const filters = all.filter((x): x is Filter & Claim => !['exists', 'same', 'all', 'any'].includes(x.kind));
-  return filters.length === all.length && all.some(ofWords) ? filters : undefined;
+  return filters.length === all.length && all.some((x) => ofWords(x) || ofHolding(x)) ? filters : undefined;
 }
 
 /** What a thing is read as before its filters that compare a value are asked (`the Cell number containing "4"`). */
@@ -886,9 +900,13 @@ export class Evaluator<N> {
     return { ...f, object: await to(f.object), ...(f.and ? { and: await to(f.and) } : {}) };
   }
 
-  /** The elements a thing finds (without its quantifier: that is how they tally). */
-  async nodes(given: Thing, scope?: N): Promise<N[]> {
-    if (given.elsewhere) return (await this.over(given)).nodes({ ...given, elsewhere: undefined });
+  /**
+   * The elements a thing finds (without its quantifier: that is how they tally). `now`: a check asks which
+   * say something, so of those told by their words the ones that show.
+   */
+  async nodes(given: Thing, scope?: N, now = false): Promise<N[]> {
+    if (given.elsewhere)
+      return (await this.over(given)).nodes({ ...given, elsewhere: undefined }, undefined, now);
     const placed: Filter[] = [];
     for (const f of given.filters) placed.push(await this.placedAt(f, true));
     const th = { ...given, filters: placed };
@@ -912,7 +930,7 @@ export class Evaluator<N> {
           const filters = th.filters.map((x, j) =>
             j === k ? ({ ...f, object: { kind: 'fixed', nodes: [m] } as unknown as Operand } as Filter) : x,
           );
-          const got = await this.nodes({ ...th, filters }, scope);
+          const got = await this.nodes({ ...th, filters }, scope, now);
           if (!got.length && obj.quant === 'every')
             this.warn(`one ${obj.type ?? 'member'} has no ${th.type ?? 'match'} at that position`);
           for (const g of got) {
@@ -926,7 +944,8 @@ export class Evaluator<N> {
     }
     // An Item is told by what it is the item of: the finder finds it whole.
     const whole = scope === undefined ? await this.a.whole?.(th) : undefined;
-    if (whole) return whole;
+    if (whole)
+      return this.saysNow(th, now) ? whole.filter((n) => this.a.words!(n, th.type, true).length) : whole;
     let set: N[];
     let filters = th.filters;
     // Data elements are found inside the value an `in` or `of` names (`the Data Row in
@@ -991,7 +1010,7 @@ export class Evaluator<N> {
           }
         return all;
       };
-      const said = th.among ? undefined : await this.saidOf({ ...th, filters }, scope);
+      const said = th.among ? undefined : await this.saidOf({ ...th, filters }, scope, now);
       set = th.among ? await this.named(th.among, scope) : await find(said?.so);
       if (said && (set.length || !said.off())) filters = filters.filter((f) => !ofWords(f));
       // Why none could be compared is told of those no other of the type is in.
@@ -1020,25 +1039,40 @@ export class Evaluator<N> {
   }
 
   /**
-   * What a line says of the words of a thing that stands in others of its type, and of its states, as one
-   * question asked of each element: of those it holds for, the innermost is the one meant. Undefined where
-   * no words are said, or the type's elements are each a thing of their own. `off`: whether the words of
-   * one could not be compared.
+   * Whether only the ones that show are meant, of a type told by its words (`nests`): a check asks which say
+   * something, and no word of the line asks for one out of sight.
+   */
+  private saysNow(th: Thing, now: boolean): boolean {
+    if (!now || !this.a.words || !this.a.nests?.(th.type)) return false;
+    const states = [...th.states, ...th.filters.filter((f) => f.kind === 'state')];
+    return !states.some((s) => this.ofAbsence({ ...s, kind: 'state' }));
+  }
+
+  /**
+   * What a line says of the words of a thing that stands in others of its type, of its states and of a kept
+   * thing in it, as one question asked of each element: of those it holds for, the innermost is the one
+   * meant. Undefined where none of it is said, or the type's elements are each a thing of their own. `off`:
+   * whether the words of one could not be compared. `now`: of those that show (`saysNow`).
    */
   async saidOf(
     th: Thing,
     scope?: N,
+    now = false,
   ): Promise<{ so: (n: N) => Promise<boolean>; off: () => boolean } | undefined> {
     const words = th.filters.filter(ofWords);
+    const kept = th.filters.filter((f) => ofHolding(f) && f.object.kind !== 'thing');
     const typed = filtersRead(th);
-    if (!words.length || readsMember(typed) || !this.a.nests?.(th.type)) return undefined;
+    if (!(words.length || kept.length) || readsMember(typed) || !this.a.nests?.(th.type)) return undefined;
     const lost: Lost = {};
     const asks = await Promise.all(words.map((f) => this.asked(f.word, f.object, scope, th.type, lost)));
     if (lost.thing) this.#because ??= () => `${lost.thing} is not there`;
     const states = [...th.states, ...th.filters.filter((f) => f.kind === 'state')];
+    const holds = await Promise.all(kept.map((f) => this.foundOnce(f, scope)));
+    const shows = this.saysNow(th, now);
     let off = false;
     const so = async (n: N): Promise<boolean> => {
-      const ways = this.a.words?.(n, th.type) ?? [await this.a.text(n)];
+      const ways = this.a.words?.(n, th.type, shows) ?? [await this.a.text(n)];
+      if (shows && !ways.length) return false;
       for (const ask of asks) {
         let held = false;
         for (const way of ways) {
@@ -1050,6 +1084,7 @@ export class Evaluator<N> {
         if (!held) return false;
       }
       for (const s of states) if ((await this.a.state(n, s.state)) === !!s.not) return false;
+      for (const f of holds) if (!(await this.filter(n, f, scope, th.type))) return false;
       return true;
     };
     return { so, off: () => off };
@@ -1430,7 +1465,13 @@ export class Evaluator<N> {
           }
         return false;
       }
-      let inner = await this.nodes({ ...object, quant: undefined, test: undefined, count: undefined }, n);
+      let inner = await this.nodes(
+        { ...object, quant: undefined, test: undefined, count: undefined },
+        n,
+        true,
+      );
+      // Nothing holds one of its own type by being it (a Text is in whatever else says its words).
+      if (object.type === type) inner = await this.keep(inner, async (m) => !(await this.a.same(m, n)));
       // One that says where it is was looked for all over that place.
       if (object.elsewhere) inner = await this.keep(inner, async (m) => this.a.relate(m, 'in', n));
       const test = object.test && (await this.placedAt(object.test, false));
@@ -1697,13 +1738,13 @@ export class Evaluator<N> {
     const type = subject.kind === 'thing' ? subject.type : undefined;
     const once = members.length > 1 ? await this.foundOnce(claim, scope) : claim;
     const nodes = members.flatMap((m) => ('node' in m ? [m.node] : []));
-    // How many of them say so: one whose words run over others in it is one too (the Text `Total 40`), and
-    // stands for those.
+    // How many of them say so, or hold what is said: one whose words run over others in it is one too (the
+    // Text `Total 40`, the one round a Link), and stands for those.
     const howMany = how && how.row.word !== 'every' && inner.kind === 'thing' && !readsAs;
-    const say = howMany && this.a.nests?.(type) ? wordFilters(claim) : undefined;
+    const say = howMany && this.a.nests?.(type) ? innerFilters(claim) : undefined;
     const stand =
       howMany && say
-        ? await this.nodes({ ...inner, filters: [...inner.filters, ...say] }, scope)
+        ? await this.nodes({ ...inner, filters: [...inner.filters, ...say] }, scope, true)
         : nodes.length === members.length
           ? await this.standing(nodes, once, type)
           : undefined;

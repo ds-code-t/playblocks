@@ -16,6 +16,7 @@ import {
   opensOf,
   query,
   readings,
+  showsNow,
   type Snapshot,
   type SNode,
   stateOk,
@@ -128,10 +129,6 @@ const allOf = (snap: Snapshot, category: string): SNode[] =>
   query(snap, thingQuery({ category, exact: true, states: [], context: [], every: true }), {
     mode: 'full',
   }).map((m) => snap.node(m.ref));
-
-/** Whether an option shows now, at most further down its list: nothing need be opened to see it. */
-const showsNow = (o: SNode): boolean =>
-  o.level !== 'hidden' && !o.reveal?.some((r) => /^(expand|open|select|hover)$/.test(r.action));
 
 /**
  * The options of a drop-down or a list: those in it, else those in what it opens, however the page draws
