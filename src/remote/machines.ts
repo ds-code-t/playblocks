@@ -20,7 +20,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { PbError } from '../registry/index.ts';
+import { PbError, toldShort } from '../registry/index.ts';
 import type { MachineEntry, MachineProblem } from './client.ts';
 
 interface BenchSetting {
@@ -132,13 +132,13 @@ export function noteProblem(
       if (!across) return undefined;
     }
     m.stats.problems[kind] = (m.stats.problems[kind] ?? 0) + 1;
-    m.streak.push({ at: now, kind, detail: detail.slice(0, 300), ...(o.test ? { test: o.test } : {}) });
+    m.streak.push({ at: now, kind, detail: toldShort(detail, 300), ...(o.test ? { test: o.test } : {}) });
     m.streak = m.streak.slice(-10);
     if (bench.after > 0 && m.streak.length >= bench.after && !m.benched) {
       const reason = `${bench.after} machine problems in a row: ${m.streak
         .slice(-bench.after)
         .map((p) => p.kind)
-        .join(', ')} (last: ${detail.slice(0, 120)})`;
+        .join(', ')} (last: ${toldShort(detail, 120)})`;
       m.benched = { at: now, reason };
       return reason;
     }

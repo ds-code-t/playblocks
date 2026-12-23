@@ -57,7 +57,7 @@ export { type DataFixtures, expect, test } from './fixture.ts';
 export { syncPost } from './syncpost.ts';
 export { type DataHandle, data, runData } from './handle.ts';
 export { isMissing, parsePath, pathHead, selectPath, walk } from './path.ts';
-export { maskError, onSave, type Saved, Scope, useTextMask, useSaveSeal } from './scope.ts';
+export { maskError, onSave, type Saved, Scope, useSaveSeal } from './scope.ts';
 export { yaml } from './yaml.ts';
 export {
   catalog,

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PbError } from '../registry/index.ts';
+import { PbError, toldShort } from '../registry/index.ts';
 import { buildConfig, findProjectConfig } from './project.ts';
 import { toPosix } from '../paths/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
@@ -159,12 +159,12 @@ export function failureText(
     .find((m) => m && !/node_modules/.test(m[1]));
   const loc = error?.location ?? (frame ? { file: frame[1], line: Number(frame[2]) } : undefined);
   if (loc) parts.push(`at ${toPosix(loc.file).split('/').slice(-2).join('/')}:${loc.line}`);
-  if (step) parts.push(`in "${step.slice(0, 160)}"`);
+  if (step) parts.push(`in "${toldShort(step, 160)}"`);
   else if (loc)
     try {
       const at = stepCalls(readFileSync(loc.file, 'utf8')).find((c) => c.line === loc.line);
       const sentence = at?.sentence ?? at?.pieces?.join('…');
-      if (sentence) parts.push(`in "${sentence.slice(0, 160)}"`);
+      if (sentence) parts.push(`in "${toldShort(sentence, 160)}"`);
     } catch {
       // the source may have moved
     }

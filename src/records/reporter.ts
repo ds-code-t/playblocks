@@ -46,7 +46,7 @@ import { storePicture } from './shots.ts';
 import { storeAsset, storeFrame } from '../snapshot/index.ts';
 import { RESULTS_DIR } from './model.ts';
 import { runPointer, testKey, titlePathFileIndex, toPosix } from './paths.ts';
-import { later } from '../registry/index.ts';
+import { later, toldShort } from '../registry/index.ts';
 
 export interface ReporterOptions {
   /** Folder for records. Default: <rootDir>/playblocks-results, or PLAYBLOCKS_RESULTS_DIR. */
@@ -483,7 +483,7 @@ export default class PlayBlocksReporter implements Reporter {
       if (!own && st.pw.length < 2000)
         st.pw.push({
           at: step.startTime.getTime(),
-          title: step.title.slice(0, 160),
+          title: step.title,
           ms: step.duration,
           ...(step.location
             ? { loc: `${toPosix(relative(this.#root, step.location.file))}:${step.location.line}` }
@@ -620,11 +620,14 @@ export default class PlayBlocksReporter implements Reporter {
           at: c.at,
           step: n ? steps[n - 1].path : '',
           ...(n ? { st: n } : {}),
-          title: c.title,
+          // Masked while a secret in it is whole.
+          title: toldShort(this.#maskWords(c.title), 160),
           ms: c.ms,
           ...(c.loc ? { loc: c.loc } : {}),
           ...(c.err ? { err: c.err } : {}),
-          ...(waits?.calls[k]?.length ? { waited: waits.calls[k].map((l) => this.#mask(l)) } : {}),
+          ...(waits?.calls[k]?.length
+            ? { waited: waits.calls[k].map((l) => toldShort(this.#mask(l), 200)) }
+            : {}),
         });
       }
     }

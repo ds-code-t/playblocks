@@ -1,7 +1,7 @@
 // What fills a slot (`'Button/number: {{x}}'`), checked against the kinds the line gives it. Exactly one
 // must fit: a text is read as each value type, or is the name of a thing; anything else must be of the
 // kind already, or a variant of it. The same is asked of a value a definition takes or gives back.
-import { PbError, withArticle } from '../registry/index.ts';
+import { PbError, valueShort, withArticle } from '../registry/index.ts';
 import { convert, handedOff, holdsSecret, isOf, readValue, textOf, typeOf, whyNot } from './reading.ts';
 import { lineOf } from './valuetypes.ts';
 
@@ -30,8 +30,7 @@ const kindsSaid = ({ things = [], values = [] }: Slot): string => {
 export const cameSaid = (v: unknown): string => {
   if (holdsSecret(v)) return 'a masked value';
   const type = typeof v === 'string' ? undefined : typeOf(v);
-  const text = JSON.stringify(typeof v === 'object' && v !== null ? textOf(v) : v) ?? String(v);
-  return `${type ? `the ${type} ` : ''}${text.length > 80 ? `${text.slice(0, 78)}…` : text}`;
+  return `${type ? `the ${type} ` : ''}${valueShort(typeof v === 'object' && v !== null ? textOf(v) : v)}`;
 };
 
 /** The refusal of a slot that nothing fills, as it stands in the line. */

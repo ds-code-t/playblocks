@@ -2,11 +2,8 @@
 // and what the run does. Each value is under the address it is read by (`checkout.total` for one in the map
 // of a step's name), with its fixed id, when it was saved, where from, which test saved it, and what is
 // said of it. Masked values stay masked here.
-import { currentScope, getTestScope, runMap, type Scope, useTextMask, ValueMap } from '../data/index.ts';
+import { currentScope, getTestScope, runMap, type Scope, ValueMap } from '../data/index.ts';
 import { maskText, maskValue } from '../template/index.ts';
-
-// A sentence a value was saved from, and a step's error, show with their secrets masked, as logs do.
-useTextMask(maskText);
 
 export interface ValueEntry {
   key: string;

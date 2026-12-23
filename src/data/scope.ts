@@ -1,4 +1,4 @@
-import { PbError } from '../registry/index.ts';
+import { masked, PbError } from '../registry/index.ts';
 import type { ReadAs } from '../lexicon/index.ts';
 import { type Entry, ValueMap } from './map.ts';
 import { relieveHeap } from './valve.ts';
@@ -14,20 +14,13 @@ export type ScopeKind = 'run' | 'worker' | 'test' | 'step';
 
 /** Set by context.ts: the step or flow a save is made from, and the current test's title. */
 let savingFrom: () => { from: string; test?: string } = () => ({ from: '' });
-// Where a value was saved from is a sentence, which may hold a secret typed into it, and so may a
-// step's error: the template module hands in its masking, which data cannot import.
-let maskWords: (s: string) => string = (s) => s;
-export function useTextMask(fn: (s: string) => string): void {
-  maskWords = fn;
-}
-export const masked = (s: string): string => maskWords(s);
 /** An error a step throws, with no secret in its words: Playwright's own reports show it as it is thrown. */
 export function maskError(e: unknown): void {
   if (!(e instanceof Error)) return;
   const words = e as unknown as Record<string, unknown>;
   for (const k of ['message', 'stack', 'possibleCause']) {
     const said = words[k];
-    if (typeof said === 'string' && maskWords(said) !== said) words[k] = maskWords(said);
+    if (typeof said === 'string' && masked(said) !== said) words[k] = masked(said);
   }
 }
 // A saved value's masked spans keep only their key: the template module hands in
@@ -71,7 +64,7 @@ export function entryNow(map: ValueMap, name: string, value: unknown, writer?: s
   return {
     value,
     at: new Date().toISOString(),
-    from: maskWords(by.from),
+    from: masked(by.from),
     ...(by.test ? { test: by.test } : {}),
     attrs: [...(map.latest(name)?.attrs ?? [])],
     ...(writer === undefined ? {} : { writer }),
@@ -84,7 +77,7 @@ export function entriesFor(map: ValueMap, name: string): Entry[] {
   if (!(has instanceof ValueMap)) return [...(map.entries(name) ?? [])];
   throw new PbError(
     'E_INPUT',
-    `"${map.address(name)}" is the name of a step (${maskWords(has.under?.title ?? name)}), so no value is saved under it`,
+    `"${map.address(name)}" is the name of a step (${masked(has.under?.title ?? name)}), so no value is saved under it`,
     { possibleCause: 'this may be because the step and the value were given one name' },
   );
 }

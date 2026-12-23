@@ -3,6 +3,7 @@
 // does, or the sources disagree, or something could not be checked, the gap is written into the run
 // record as a structured marker: what is known, what is not explained, and where the evidence is.
 // No intelligence here: agents read the markers later.
+import { toldShort } from '../registry/index.ts';
 import type { Evidence } from '../snapshot/index.ts';
 import { BUILTIN_CAUSES } from './causes.ts';
 
@@ -39,7 +40,7 @@ export function investigationOf(
   files: string[] = [],
 ): Investigation | undefined {
   const text = messages.join('\n');
-  const first = (messages[0] ?? '').split('\n')[0].slice(0, 300);
+  const first = toldShort((messages[0] ?? '').split('\n')[0], 300);
   const known: string[] = [];
   const why: string[] = [];
   for (const k of KNOWN_CAUSES) if (k.re.test(text)) known.push(k.cause);

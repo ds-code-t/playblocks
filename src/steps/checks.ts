@@ -11,7 +11,7 @@ import {
   severalFit,
   TypedValue,
 } from '../lexicon/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, toldShort } from '../registry/index.ts';
 import { HOOD_NAME } from '../snapshot/index.ts';
 import { forUse } from '../template/index.ts';
 import { statusIs, stepStatus } from './background.ts';
@@ -300,7 +300,7 @@ async function holdsOn(seen: Seen, a: StepAction, v: string | undefined, type?: 
 
 /** What a person sees of it, in a few words, for a failure. */
 function said(seen: Seen): string {
-  return seen.held !== undefined ? `it holds "${seen.held}"` : `it shows "${seen.text.trim().slice(0, 80)}"`;
+  return seen.held !== undefined ? `it holds "${seen.held}"` : `it shows "${toldShort(seen.text, 80)}"`;
 }
 
 /** A claim about one element: looked at again until it holds; a missing one fails saying so. */

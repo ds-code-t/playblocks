@@ -31,7 +31,7 @@ import { MASK, maskStamp, maskText, secretTyped } from '../template/index.ts';
 import { feedOf, type Watch } from '../watch/index.ts';
 import { frameForBell, lastFrame } from './capture.ts';
 import { tabKey } from './session.ts';
-import { later } from '../registry/index.ts';
+import { betweenWords, later } from '../registry/index.ts';
 
 /** How often the light bell reads the page's stamp while it listens (ms). */
 const BELL_MS = 250;
@@ -306,12 +306,7 @@ const CALLED = 60;
  * none. Of a long word nothing stands (a key, whose first letters no mask would find), but that one is there.
  */
 export function named(words: string): string {
-  if (words.length <= CALLED) return words && JSON.stringify(words);
-  const start = words.slice(0, CALLED + 1);
-  const space = start.lastIndexOf(' ');
-  // Some languages write no spaces.
-  const cut = /^[!-~]+$/.test(start) ? '…' : words.slice(0, CALLED);
-  return JSON.stringify(space > 0 ? words.slice(0, space) : cut);
+  return words && JSON.stringify(betweenWords(words, CALLED));
 }
 
 /** Roles that say nothing of what an element is: the bell names the nearest element with another. */

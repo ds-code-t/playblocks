@@ -136,6 +136,7 @@ export function feedObserver(
   isSecretField: (el: Element, fields: SecretFieldDef[]) => boolean,
   begins: (text: string, typed: string, from: number, own?: number) => boolean,
   repeated: (text: string, secret: string, seen: Map<string, number>) => boolean,
+  betweenWords: (text: string, n: number, longest?: number) => string,
   stoodKeeper: (
     doc: string,
     rules: StoodRules,
@@ -254,20 +255,6 @@ export function feedObserver(
       else for (const n of Array.from(m.addedNodes)) out.push(...textsOf(n));
     }
     return out;
-  };
-  /**
-   * A text cut between two words, never inside one: a mask cannot find a part of a secret. A first word
-   * that is longer itself (a token, a long address) stays whole up to `most` letters, and is told as `…`
-   * past it; some languages write no spaces.
-   */
-  const cut = (text: string, n: number, most = n) => {
-    if (text.length <= n) return text;
-    const start = text.slice(0, n + 1);
-    const words = start.replace(/\s+\S*$/, '');
-    if (words !== start) return words;
-    const word = /^\S*/.exec(text.slice(0, most + 1))![0];
-    if (!/^[!-~]+$/.test(start)) return text.slice(0, n);
-    return word.length > most ? '…' : word;
   };
 
   /** An element's number, its own for as long as it lives. */
@@ -510,7 +497,7 @@ export function feedObserver(
         ? (el as HTMLInputElement).value
         : undefined;
     // textContent, not innerText: no layout is forced for the log.
-    const said = (t: string) => cut(t.replace(/\s+/g, ' ').trim(), 200, 2000);
+    const said = (t: string) => betweenWords(t.replace(/\s+/g, ' '), 200, 2000);
     const text = said(el.textContent ?? '');
     const name =
       el.getAttribute('aria-label') ||
@@ -754,7 +741,7 @@ export function feedObserver(
       el.getAttribute('name') ||
       (holding || telling(el) ? '' : (el.textContent || '').trim());
     const role = el.getAttribute('role') || el.tagName.toLowerCase();
-    return role + (label ? ` "${cut(String(label).trim(), 60)}"` : '') + (el.id ? ` #${el.id}` : '');
+    return role + (label ? ` "${betweenWords(String(label), 60)}"` : '') + (el.id ? ` #${el.id}` : '');
   };
   let added = 0;
   let removed = 0;
@@ -801,7 +788,9 @@ export function feedObserver(
           row.y = Math.round((e as MouseEvent).clientY);
         }
         if (t === 'change' && 'value' in el)
-          row.value = isSecret(el) ? '[redacted]' : String((el as HTMLInputElement).value).slice(0, 200);
+          row.value = isSecret(el)
+            ? '[redacted]'
+            : betweenWords(String((el as HTMLInputElement).value), 200, 2000);
         send(row);
       });
     let typed: { target: Element; n: number; timer?: ReturnType<typeof setTimeout> } | null = null;

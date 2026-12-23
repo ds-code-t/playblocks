@@ -9,7 +9,7 @@ import { fires, mayFire, stopIfTold } from './triggers.ts';
 import { recordEvent } from '../records/index.ts';
 import { currentTestInfo, data, step } from '../data/index.ts';
 import { durationMs } from '../lexicon/index.ts';
-import { later, PbError } from '../registry/index.ts';
+import { later, PbError, valueShort } from '../registry/index.ts';
 import { hasReference, isReference, resolve, truthy } from '../template/index.ts';
 import { startPass, switchedOn } from './loop.ts';
 import { inPlace, itemsOf, pb } from './run.ts';
@@ -124,14 +124,10 @@ export async function repeat(
         ? resolve(hasReference(o.forEveryRow) ? o.forEveryRow : `{{${o.forEveryRow}}}`)
         : o.forEveryRow;
     if (!Array.isArray(r))
-      throw new PbError(
-        'E_INPUT',
-        `repeat for every row needs a table, got ${JSON.stringify(r)?.slice(0, 80)}`,
-        {
-          possibleCause:
-            "this may be because forEveryRow is given something other than a table or a table's key (table([...]), 'buyers')",
-        },
-      );
+      throw new PbError('E_INPUT', `repeat for every row needs a table, got ${valueShort(r)}`, {
+        possibleCause:
+          "this may be because forEveryRow is given something other than a table or a table's key (table([...]), 'buyers')",
+      });
     rows = (r as Record<string, unknown>[]).filter(switchedOn);
   }
   let list: Awaited<ReturnType<typeof itemsOf>> | undefined;

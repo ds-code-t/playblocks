@@ -18,6 +18,7 @@ import {
 import { dirname, join } from 'node:path';
 import type { Page, Request } from '@playwright/test';
 import { openSession } from '../own/index.ts';
+import { toldShort } from '../registry/index.ts';
 import { feedOf } from './feed.ts';
 import { masked, masker, words } from './masker.ts';
 import { secretsWritten } from './pagesource.ts';
@@ -220,12 +221,13 @@ function headers(h: Record<string, string>, hit: Set<string>): Record<string, st
     if (SECRET_HEADER.test(k) || SECRET_NAME.test(k)) {
       out[k] = '[redacted]';
       hit.add(k);
-    } else out[k] = v.length > 300 ? `${v.slice(0, 300)}…` : v;
+    } else out[k] = cap(v, 300);
   }
   return out;
 }
 
-const cap = (t: string) => (t.length > TEXT_CAP ? `${t.slice(0, TEXT_CAP)}…` : t);
+/** A page's text as a row holds it: masked while its secrets are whole, then cut. */
+const cap = (t: string, most = TEXT_CAP) => toldShort(masked(t), most);
 
 /** The fields of a row that hold a page's words, not PlayBlocks' own. */
 const WORDS = [
@@ -263,9 +265,9 @@ function bodyOf(body: string | null, hit: Set<string>): { body?: string } {
               }),
             )
           : v;
-    out = JSON.stringify(mask(j));
+    out = masked(JSON.stringify(mask(j)));
   } catch {}
-  return { body: out.length > 4096 ? `${out.slice(0, 4096)}…` : out };
+  return { body: cap(out, 4096) };
 }
 
 /** A page dialog (alert, confirm, prompt, beforeunload) that is open and not yet answered. */
@@ -580,7 +582,7 @@ export class Watch {
           (vals) => {
             const args = vals
               .filter((v) => v !== undefined && typeof v !== 'string')
-              .map((v) => JSON.stringify(v).slice(0, 80));
+              .map((v) => cap(JSON.stringify(v), 80));
             if (args.length) row.args = words(args);
           },
         );
@@ -1025,7 +1027,7 @@ export function diagnose(
   const lines: string[] = [];
   if (failure) {
     lines.push(`failure: ${failure.title ?? ''}${failure.step ? ` at step "${failure.step}"` : ''}`.trim());
-    if (failure.message) lines.push(`message: ${failure.message.split('\n')[0].slice(0, 300)}`);
+    if (failure.message) lines.push(`message: ${cap(failure.message.split('\n')[0], 300)}`);
   }
   const reqs = new Map<number, WatchRow>();
   for (const r of rows) if (r.kind === 'net' && r.sub === 'request') reqs.set(r.id as number, r);
@@ -1057,7 +1059,7 @@ export function diagnose(
   if (consoleBad.length) {
     lines.push(`console errors and warnings (${consoleBad.length}):`);
     for (const c of consoleBad.slice(-6))
-      lines.push(`  #${c.seq} ${c.level} ${String(c.text).slice(0, 200)}${c.where ? ` @ ${c.where}` : ''}`);
+      lines.push(`  #${c.seq} ${c.level} ${cap(String(c.text), 200)}${c.where ? ` @ ${c.where}` : ''}`);
   }
   if (input.length) {
     // In a test run this is the test's own input; in the Workbench, the person's.

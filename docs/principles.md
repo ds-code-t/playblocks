@@ -79,7 +79,7 @@ The reasons behind the design that are not part of the program itself. Everythin
 ## Values, data and services
 
 - Nothing fails while text is built, saved or passed around; it fails where the value leaves PlayBlocks (typed, selected, sent), naming each unfilled template.
-- Masking works by value, not by where it was typed, and a masked value stays masked everywhere. Values in password, card and one-time-code fields are never recorded.
+- Masking works by value, not by where it was typed, and a masked value stays masked everywhere. So a text is masked while it is whole and cut after, between two words: no mask finds a part of a secret. Values in password, card and one-time-code fields are never recorded.
 - Service call errors (HTTP 4xx and 5xx, database errors) are results, not failures; tests check them, or a definition declares the expected status.
 - Templates in SQL always become bound parameters, never text pasted into the SQL.
 - A flow reads what it is passed and what the test saved, never its caller's groups in between; its caller can run it in isolation, and then it reads only what it is passed. What it saves goes to the test, or under the key its caller gives it. Nested steps see their ancestors' values, nearest first.

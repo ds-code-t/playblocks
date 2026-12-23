@@ -1,4 +1,4 @@
-import { defineOp, type OpDef } from '../registry/index.ts';
+import { defineOp, type OpDef, valueShort } from '../registry/index.ts';
 import {
   chmodSync,
   existsSync,
@@ -347,10 +347,7 @@ const kind = (x: unknown): string => {
 
 /** One level of a value, for the click-in tree: name, kind and a short preview of each part. */
 function children(v: unknown): { name: string; kind: string; preview: string }[] {
-  const prev = (x: unknown) => {
-    const t = JSON.stringify(inFile(x)) ?? String(x);
-    return t.length > 60 ? `${t.slice(0, 58)}…` : t;
-  };
+  const prev = (x: unknown) => valueShort(inFile(x), 60);
   if (Array.isArray(v)) return v.map((x, n) => ({ name: String(n), kind: kind(x), preview: prev(x) }));
   if (v && typeof v === 'object')
     return Object.entries(v)

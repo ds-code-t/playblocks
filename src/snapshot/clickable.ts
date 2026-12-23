@@ -5,6 +5,7 @@
 // heading or text beside it, then its icon's name, then where it is. The next clue is added only
 // where two would read alike, and two that still do say so.
 import { meaningsOfName, withoutLibrary } from '../element-types/index.ts';
+import { toldShort } from '../registry/index.ts';
 import { ATTR, type Box, type SNode } from './model.ts';
 import { CONTROLS, contentText, INTERACTIVE, LANDMARKS } from './roles.ts';
 import { CONTAINER_SEL, MEMBER_SEL } from './same.ts';
@@ -192,7 +193,7 @@ function placeOf(snap: Snapshot, n: SNode): string | undefined {
     words[Math.min(2, Math.max(0, Math.floor(((at - start) / Math.max(1, size)) * 3)))]!;
   const y = third(n.box.y + n.box.h / 2, b.y, b.h, ['top', 'middle', 'bottom']);
   const x = third(n.box.x + n.box.w / 2, b.x, b.w, ['left', 'centre', 'right']);
-  return `${y} ${x} of ${around ? `the ${around.name.slice(0, 40)} ${around.role}` : 'the page'}`;
+  return `${y} ${x} of ${around ? `the ${toldShort(around.name, 40)} ${around.role}` : 'the page'}`;
 }
 
 function guessNames(snap: Snapshot, clickables: Set<SNode>): Map<SNode, Guess> {

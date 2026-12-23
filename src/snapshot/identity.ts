@@ -2,7 +2,7 @@
 // same live element, then the trusted list in its order (attributes, then what it shows); keys that
 // disagree are refused, none left is gone. A weighted score (role, tag, name, text, ids, place, size,
 // as the Similo study does) only names the closest element in a failure message.
-import { PbError } from '../registry/index.ts';
+import { keptShort, PbError, toldShort } from '../registry/index.ts';
 import { ATTR, type Box, type SNode } from './model.ts';
 import {
   type BookConfig,
@@ -123,7 +123,7 @@ export function identityOf(
   s.push({
     kind: 'visual',
     tag: n.tag,
-    text: n.text.slice(0, 80),
+    text: keptShort(n.text, 80),
     box: n.box,
     hash: el.getAttribute(ATTR.hash) ?? undefined,
   });
@@ -149,7 +149,7 @@ export function identityOf(
       tag: n.tag,
       role: n.role,
       name: n.name,
-      text: n.text.slice(0, 80),
+      text: keptShort(n.text, 80),
       box: n.box,
       section: n.section,
       ids,
@@ -262,7 +262,7 @@ function contextOf(snap: Snapshot, n: SNode): string | undefined {
   if (!box) return undefined;
   const own = n.text || n.name;
   const t = own ? box.text.replace(own, ' ') : box.text;
-  return t.replace(/\s+/g, ' ').trim().slice(0, 120) || undefined;
+  return keptShort(t.replace(/\s+/g, ' ').trim(), 120) || undefined;
 }
 
 /** Whether other nodes on the page share this one's role and name (or text). */
@@ -289,7 +289,7 @@ function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
   if (n.role === f.role) s += 1.5;
   if (n.tag === f.tag) s += 0.5;
   if (f.name) s += n.name === f.name ? 2 : 1.5 * similar(f.name, n.name);
-  if (f.text) s += similar(f.text, n.text.slice(0, 80));
+  if (f.text) s += similar(f.text, keptShort(n.text, 80));
   for (const [a, v] of Object.entries(f.ids)) {
     const w = n.el.getAttribute(a);
     if (w === v) s += a === 'name' ? 1 : 2;
@@ -341,7 +341,7 @@ function wantOf(id: Identity): SameFacts {
 /** How a node is named in a message: its ref, role and name, and the item it is in. */
 function said(snap: Snapshot, n: SNode): string {
   const where = contextOf(snap, n);
-  return `${n.ref} (${n.role}${n.name ? ` "${n.name}"` : ''}${where ? ` in "${where.slice(0, 40)}"` : ''})`;
+  return `${n.ref} (${n.role}${n.name ? ` "${n.name}"` : ''}${where ? ` in "${toldShort(where, 40)}"` : ''})`;
 }
 
 /**

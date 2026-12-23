@@ -1,5 +1,6 @@
 // Implicit ARIA roles, accessible names, values, and states for canonical markup.
 import { chosenByTick, rolesOfTypes } from '../element-types/index.ts';
+import { keptShort } from '../registry/index.ts';
 import { IdBook } from './ids.ts';
 import { ATTR } from './model.ts';
 
@@ -279,7 +280,7 @@ export function nameOf(el: Element, role: string, known: Known): string {
     const lg = el.querySelector('legend');
     if (lg) return contentText(lg, known);
   }
-  if (NAME_FROM_CONTENT.has(role)) return contentText(el, known).slice(0, 200);
+  if (NAME_FROM_CONTENT.has(role)) return keptShort(contentText(el, known), 200);
   return norm(el.getAttribute('title'));
 }
 

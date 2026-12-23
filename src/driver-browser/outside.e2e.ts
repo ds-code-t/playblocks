@@ -659,7 +659,7 @@ test('the read holds the text as drawn and every value in full; the kept frame m
     <label>Password <input id="pw" type="password"></label>
     <textarea id="long"></textarea>`);
   await page.fill('#pw', 's3cret-word');
-  const long = 'x'.repeat(620);
+  const long = 'word '.repeat(124);
   await page.fill('#long', long);
   const file = await new BrowserDriver(page).snapshot();
   const snap = new Snapshot(file);
@@ -688,7 +688,7 @@ test('the read holds the text as drawn and every value in full; the kept frame m
   // A long value: held in full, cut in the kept frame, which says so with the full length.
   const ta = byId('long');
   assert.equal(snap.heldValue(ta), long);
-  assert.equal(ta.value?.length, 500);
+  assert.equal(ta.value, long.slice(0, 499));
   assert.equal(ta.valueLength, 620);
   assert.equal(ta.cut, 'value');
   assert.match(file.html, /data-pb-value-length="620"/);

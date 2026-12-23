@@ -5,12 +5,12 @@ import { createHash } from 'node:crypto';
 import { basename, dirname, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, type TestInfo } from '@playwright/test';
-import { PbError } from '../registry/index.ts';
+import { masked, PbError } from '../registry/index.ts';
 import { keyedMap, link, noKeyRun, runNamed, runsAround, tell, toldOf } from './keyed.ts';
 import { recordOf, type ValueMap } from './map.ts';
 import { saveToRun } from './runstore.ts';
 import { useWriter } from './save.ts';
-import { maskError, masked, onSave, type Saved, Scope, type ScopeKind, useSavingFrom } from './scope.ts';
+import { maskError, onSave, type Saved, Scope, type ScopeKind, useSavingFrom } from './scope.ts';
 import { fromJson, toJson } from './written.ts';
 
 export const RUN_DATA_ENV = 'PLAYBLOCKS_RUN_DATA';

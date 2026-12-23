@@ -13,7 +13,7 @@
 //   its value). "keeping non-blank only" in a sentence is the ignore form; "requiring" throws.
 // - secret: the value works as usual and is masked wherever it could leak.
 import { isOf, Kept, type ReadAs, standsFor, typeOf } from '../lexicon/index.ts';
-import { PbError, withArticle } from '../registry/index.ts';
+import { PbError, valueShort, withArticle } from '../registry/index.ts';
 import { type Entry, type MarkSet, ValueMap } from './map.ts';
 import { parsePath, type PathPart } from './path.ts';
 import { entriesFor, entryNow, notifySave, refuseReadonly, type Scope, sealed } from './scope.ts';
@@ -365,7 +365,7 @@ export function writeMatches(
   if (bad.length)
     throw new PbError(
       'E_INPUT',
-      `${bad.length} match${bad.length === 1 ? ' is' : 'es are'} not stored data (the query computed ${JSON.stringify(bad[0]).slice(0, 80)}); nothing was changed`,
+      `${bad.length} match${bad.length === 1 ? ' is' : 'es are'} not stored data (the query computed ${valueShort(bad[0])}); nothing was changed`,
       {
         possibleCause:
           'this may be because the query computes its matches, so there is nothing stored to write to (a plain path or filter has)',

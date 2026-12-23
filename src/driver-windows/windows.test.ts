@@ -758,7 +758,7 @@ test('helper cuts reach the snapshot as cut marks', () => {
     rect: [0, 0, 400, 300],
     children: [
       { type: 'List', name: 'Rows', runtimeId: '2', rect: [0, 0, 400, 300], cut: 'children' },
-      { type: 'Edit', name: 'Log', runtimeId: '3', rect: [0, 0, 100, 20], value: 'x'.repeat(600) },
+      { type: 'Edit', name: 'Log', runtimeId: '3', rect: [0, 0, 100, 20], value: 'word '.repeat(120) },
     ],
   });
   const snap = new Snapshot({ v: 1, kind: 'desktop', viewport: c.viewport, html: c.html } as never);

@@ -1,7 +1,7 @@
 // Playwright browser driver. Actions with human input use real mouse and keyboard input.
 import type { CDPSession, ElementHandle, Frame, Locator, Page } from '@playwright/test';
 import type { Driver, Gesture, WaitCondition } from '../driver/index.ts';
-import { mayRun, PbError, type Reach } from '../registry/index.ts';
+import { keptShort, mayRun, PbError, type Reach } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
 import { backendOf, documentOf, framePrefix, iframeOf, ownerOf, processOf, publishRefs } from './refs.ts';
 import { engineIn, withEngines, type WorldEngine } from './engines.ts';
@@ -985,7 +985,7 @@ async function axNames(
       nodes?: { ignored?: boolean; name?: { value?: unknown } }[];
     };
     const name = ax.nodes?.find((n) => !n.ignored)?.name?.value;
-    if (typeof name === 'string' && name.trim()) out[ref] = name.trim().slice(0, 200);
+    if (typeof name === 'string' && name.trim()) out[ref] = keptShort(name.trim(), 200);
     if (at.objectId) void cdp.send('Runtime.releaseObject', { objectId: at.objectId }).catch(() => {});
   }
   await cdp.send('Accessibility.disable').catch(() => {});

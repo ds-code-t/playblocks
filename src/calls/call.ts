@@ -9,7 +9,7 @@ import {
   unfilledDetail,
   unresolvedMode,
 } from '../records/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, toldShort } from '../registry/index.ts';
 import {
   forUse,
   maskText,
@@ -189,7 +189,7 @@ function trimBody(body: unknown): { body: unknown; full?: string } {
   if (body === undefined) return { body };
   const text = typeof body === 'string' ? body : JSON.stringify(body);
   if (text.length <= BODY_LIMIT) return { body };
-  return { body: `${text.slice(0, BODY_LIMIT)}…(trimmed, ${text.length} chars)`, full: text };
+  return { body: `${toldShort(text, BODY_LIMIT)}(trimmed, ${text.length} chars)`, full: text };
 }
 
 async function capture(name: string, req: CallRequest, res: CallResponse, effect: string): Promise<void> {

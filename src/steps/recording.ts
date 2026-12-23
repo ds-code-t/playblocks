@@ -38,7 +38,7 @@ import {
   timelineOf,
 } from '../settings/index.ts';
 import { openSession } from '../own/index.ts';
-import { later, mayRun } from '../registry/index.ts';
+import { later, mayRun, toldShort } from '../registry/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';
 import { outside } from '../driver-browser/index.ts';
 import { onSmallPicture, stopBells } from './bell.ts';
@@ -176,7 +176,7 @@ export async function noteFailingElement(
           capture: l.useCapture,
           passive: l.passive,
           once: l.once,
-          handler: (l.handler?.description ?? '').replace(/\s+/g, ' ').slice(0, 160),
+          handler: toldShort((l.handler?.description ?? '').replace(/\s+/g, ' '), 160),
           ...(urls.get(l.scriptId)
             ? { at: `${urls.get(l.scriptId)}:${l.lineNumber + 1}:${l.columnNumber + 1}` }
             : {}),

@@ -9,7 +9,7 @@ import {
   resolveKeys,
   type WaitCondition,
 } from '../driver/index.ts';
-import { later, PbError } from '../registry/index.ts';
+import { later, masked, PbError, valueShort } from '../registry/index.ts';
 import { graftHost, graftPage, type RevealAction, type SnapshotFile } from '../snapshot/index.ts';
 import type { OverlayShape, UiaBackend, WindowInfo, WindowTarget } from './backend.ts';
 import { type ConvertResult, RuntimeRefs, type UiaNode, uiaToMarkup } from './uia.ts';
@@ -538,7 +538,7 @@ export class WindowsDriver implements Driver {
       if (++retries > 6)
         throw new PbError(
           'E_STATE',
-          `typed text did not arrive: ${k} of ${want.length} characters are right (the field has ${JSON.stringify(mid.length > 80 ? `${mid.slice(0, 80).join('')}...` : mid.join(''))})`,
+          `typed text did not arrive: ${k} of ${want.length} characters are right (the field has ${heldSaid(mid.join(''), text)})`,
           { possibleCause: 'the app may be busy or change what is typed; try again, or paste long text' },
         );
       if (mid.length > k) await b.type('\b'.repeat(mid.length - k), { slow: 1 });
@@ -602,7 +602,7 @@ export class WindowsDriver implements Driver {
         throw new PbError(
           'E_STATE',
           got
-            ? `the pasted text did not arrive as sent (${got.length} of ${want.length} characters, ${JSON.stringify(got.slice(0, 40))})`
+            ? `the pasted text did not arrive as sent (${got.length} of ${want.length} characters, ${heldSaid(got, text)})`
             : 'the pasted text did not arrive',
           { possibleCause: 'the field may refuse or change pasted text; use type instead' },
         );
@@ -848,6 +848,10 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 export function graphemes(text: string): string[] {
   return Array.from(segmenter.segment(text), (s) => s.segment);
 }
+
+/** What a field holds in place of the text typed into it, as a message says it: how a secret arrived is a part of it. */
+const heldSaid = (held: string, typed: string): string =>
+  masked(typed) === typed ? valueShort(held) : 'a part of a masked value';
 
 /** A grapheme that is not a whole character: a replacement character or a lone surrogate half. */
 export function broken(g: string): boolean {

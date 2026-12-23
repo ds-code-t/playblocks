@@ -541,6 +541,26 @@ test('boundary check: an element named by hand is refused, whatever the step', (
     assert.deepEqual(refused(line), [], line);
 });
 
+test('boundary check: a text cut short by hand in what is told is refused', (t) => {
+  const refused = boundaryOf(t, 'registry');
+  for (const line of [
+    'return `it shows "${v.trim().slice(0, 80)}"`;',
+    'return v.length > 80 ? `${v.slice(0, 78)}…` : v;',
+    'return `${v.slice(0, MOST - 1)}...`;',
+    'return `${v.slice(0, MOST).trimEnd()}…`;',
+    'return `got ${JSON.stringify(v)?.slice(0, 80)}`;',
+    "return `they are ${v.split(' ').slice(0, 5).join(', ')}…`;",
+  ])
+    assert.ok(refused(line).length, line);
+  // The short number of a commit, a day, and a text put together again are no text told short.
+  for (const line of [
+    'return `commit ${v.slice(0, 12)}`;',
+    'return `on ${new Date().toISOString().slice(0, 10)}`;',
+    'return `${v.slice(0, at)}new${v.slice(at)}`;',
+  ])
+    assert.deepEqual(refused(line), [], line);
+});
+
 test('boundary check: a value read by hand is refused however it is spelt', (t) => {
   const refused = boundaryOf(t, 'lexicon');
   for (const line of [

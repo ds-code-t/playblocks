@@ -66,9 +66,31 @@ const COPIES_TO_MOVE: Record<string, string> = {};
 
 /**
  * What is written like a copy and is none: it reads what a program wrote in one fixed form, never what
- * a person writes. Each by the file and the piece of the line; a piece no line holds any more goes.
+ * a person writes, or cuts what holds no secret of an app. Each by the file and the piece of the line; a
+ * piece no line holds any more goes.
  */
 const NO_COPIES: Record<string, string[]> = {
+  // What a run's record holds: every secret is masked in it, as it is known at the test's end, before it is cut.
+  'records/evidence.ts': ['`${s.title.slice(0, 40)}: '],
+  'record-tools/logtools.ts': [
+    ".summary?.line ?? r.errors[0]?.msg ?? '').slice(0, 120)}`",
+    '${comp.head.slice(0, 160)}`',
+    '${x.msg.slice(0, 100)}',
+    '${page.text.slice(0, 600)}`',
+    '${page.beyond.slice(0, 200)}`',
+  ],
+  'search/ops.ts': ['${l.text.slice(0, 140)}`'],
+  // What Chrome says of its own protocol, of a trace and of a page's styles; a certificate's number.
+  'agent/protocol.ts': ['`${t.slice(0, n - 1)}…`'],
+  'agent/trace.ts': ['`${text.slice(0, 1990)}…`'],
+  'agent/devtools.ts': ['`${text.slice(0, 1790)}…`'],
+  'remote/client.ts': ['${fp.slice(0, 23)}..., expected ${want.slice(0, 23)}...'],
+  // A name in a line of an outline, whose page is masked before it is read; a cut one is found again by its start.
+  'snapshot/clickable.ts': ["`${words.slice(0, most).replace(/[\\uD800-\\uDBFF]$/, '')}…`"],
+  // The project's own files, as its editor shows them.
+  'workbench/spec.ts': ['`${first.slice(0, 57)}…`'],
+  'workbench/specread.ts': ['`${one.slice(0, n - 1)}…`'],
+  'workbench/defsops.ts': ['`${s.slice(0, 79)}…`'],
   // A time PlayBlocks or Playwright put in a record: ISO, in UTC.
   'agent/ops.ts': ['Date.parse(String(rows[0].at))', 'Date.parse(String(at))'],
   'config/runner.ts': ['Date.parse(x.startTime)', 'Date.parse(report.stats.startTime)'],
@@ -76,11 +98,13 @@ const NO_COPIES: Record<string, string[]> = {
   'dashboard/indexer.ts': ['Date.parse(r.startedAt)'],
   'dashboard/triage.ts': ['Date.parse(firstFail.startedAt)', 'Date.parse(r.startedAt)'],
   'record-tools/trial.ts': ['Date.parse(meta.startedAt)'],
-  'records/entries.ts': ['Date.parse(w.at)'],
+  // A time, and a line of a run's log (its secrets are masked before it is cut).
+  'records/entries.ts': ['Date.parse(w.at)', '`${one.slice(0, n - 1)}…`'],
   'records/export.ts': ['Date.parse(run.startedAt)', 'Date.parse(r.startedAt)'],
   'records/prune.ts': ['Date.parse(l.startedAt)'],
   'sandbox/sandbox.ts': ['Date.parse(m.createdAt)'],
-  'steps/ledger.ts': ['Date.parse(e.at)'],
+  // A time, and an entry masked in the line above, which says how much of it was cut.
+  'steps/ledger.ts': ['Date.parse(e.at)', '`${t.slice(0, LONGEST)}… (cut: '],
   // A time as code counts it: milliseconds.
   'dashboard/fakerecords.ts': ['new Date(t)', 'new Date(startMs)'],
   'dashboard/query.ts': ['new Date(ms)'],

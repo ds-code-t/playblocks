@@ -23,6 +23,7 @@ import {
   styledLetters,
   WHOLE_ATTRIBUTE,
 } from '../driver/index.ts';
+import { keptShort } from '../registry/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
 import {
   contrastRatio,
@@ -193,10 +194,6 @@ export function useMaskedWords(holds: typeof holdsMasked, parts: typeof maskedPa
   holdsMasked = holds;
   maskedParts = parts;
 }
-
-/** A long text as it is written, cut; whole where it holds a masked value, which a cut would leave half of, in clear. */
-const cutAt = (text: string, most: number): string =>
-  text.length > most && !holdsMasked(text) ? text.slice(0, most) : text;
 
 /** A reply taken apart and walked: what the step reads live, and the markup when it is wanted. */
 export interface DomTree {
@@ -1926,7 +1923,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     let v = v0;
     if (k === 'value' && v && secret(el)) v = '******';
     if (k === 'src' && v.startsWith('data:')) v = 'data:…';
-    return WHOLE_ATTRIBUTE.test(k) ? v : cutAt(v, 500);
+    return WHOLE_ATTRIBUTE.test(k) ? v : keptShort(v, 500);
   };
 
   // One walk for both: reading (`write` false) gathers the lists, writing gives the markup.
@@ -2066,7 +2063,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           parts.push(` ${SCOPE_ATTR}="${refFor(prefix, host.backend)}"`);
         // Drawn pseudo content, on the owner: words, glyphs, required marks, units, counts.
         const styled = pseudoOf(el);
-        for (const [k, v] of Object.entries(styled)) parts.push(` data-pb-${k}="${escA(cutAt(v, 200))}"`);
+        for (const [k, v] of Object.entries(styled)) parts.push(` data-pb-${k}="${escA(keptShort(v, 200))}"`);
         const styleSays = saysWords(`${styled.before ?? ''}${styled.after ?? ''}`);
         for (const [k, v0] of el.attrs) {
           // An option says whether it is chosen now, not whether the markup chose it.
@@ -2076,7 +2073,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         }
         const own = attributeWords(el);
         if (own && own !== attr(el, 'value') && own !== attr(el, 'placeholder'))
-          parts.push(` data-pb-words="${escA(cutAt(own, 500))}"`);
+          parts.push(` data-pb-words="${escA(keptShort(own, 500))}"`);
         if (tag === 'option' && el.selected) parts.push(' selected=""');
         if (el.clickable && !CLICKED.test(tag)) parts.push(' data-pb-click="1"');
         if (displayNone && !hiddenAncestor) parts.push(' data-pb-display="none"');
@@ -2097,7 +2094,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         }
         if (isControl(el) && !hiddenAncestor) {
           const seen = shownWords(el);
-          parts.push(` data-pb-shown="${escA(cutAt(seen, 300))}"`);
+          parts.push(` data-pb-shown="${escA(keptShort(seen, 300))}"`);
         }
         // Of one with no size too: what it holds is placed with it.
         const past = !hidden && b ? placedPast(el) : undefined;
@@ -2172,8 +2169,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             const chosen = opts2.filter((o) => o.selected);
             if (!chosen.length && attr(el, 'multiple') === null && opts2[0]) chosen.push(opts2[0]);
             const picked = chosen.map((o) => textOf(o).replace(/\s+/g, ' ').trim()).join(', ');
-            parts.push(` data-pb-value="${escA(cutAt(picked, 500))}"`);
-            if (picked.length > 500) {
+            const kept = keptShort(picked, 500);
+            parts.push(` data-pb-value="${escA(kept)}"`);
+            if (kept !== picked) {
               parts.push(` data-pb-value-length="${picked.length}"`);
               held.values.set(ref, picked);
             }
@@ -2187,8 +2185,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
               parts.push(' data-pb-value="******"');
               held.values.set(ref, v);
             } else {
-              parts.push(` data-pb-value="${escA(cutAt(v, 500))}"`);
-              if (v.length > 500) {
+              const kept = keptShort(v, 500);
+              parts.push(` data-pb-value="${escA(kept)}"`);
+              if (kept !== v) {
                 parts.push(` data-pb-value-length="${v.length}"`);
                 held.values.set(ref, v);
               }

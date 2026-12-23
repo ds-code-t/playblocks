@@ -69,4 +69,5 @@ export {
 } from './tags.ts';
 export { asLines } from './lines.ts';
 export { type Params, type ParamSpec, validate } from './schema.ts';
+export { betweenWords, keptShort, masked, toldShort, useTextMask, valueShort } from './short.ts';
 export { noteTrialCall, type TrialCall } from './trial.ts';

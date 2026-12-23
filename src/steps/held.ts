@@ -4,6 +4,7 @@
 // take any thing (`Description.held`).
 import { type Description, type Held, thingLabel } from '../element-types/index.ts';
 import { recordEvent } from '../records/index.ts';
+import { toldShort } from '../registry/index.ts';
 import type { Node } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
@@ -225,8 +226,7 @@ class HeldGroup implements Held {
 /** What an element is known by in a message: its name, or the first words on it when it has none. */
 export function wordsOn(n: SNode): string {
   if (n.name) return n.name;
-  const words = n.text.replace(/\s+/g, ' ').trim();
-  return words.length > 60 ? `${words.slice(0, 61).replace(/\s\S*$/, '')}…` : words;
+  return toldShort(n.text.replace(/\s+/g, ' ').trim(), 60);
 }
 
 /** An element held, as the thing others are placed by ({{order}} after `in`, `near`, `below`): of the type its name was given. */

@@ -16,7 +16,7 @@ import {
 } from '../data/index.ts';
 import { categoryWord, type Description, thingReader, titled } from '../element-types/index.ts';
 import { type Operand, referencesToThings, type Value } from '../lexicon/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, toldShort } from '../registry/index.ts';
 import { flagStep, recordEvent } from '../records/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { onlyReference } from '../template/index.ts';
@@ -240,7 +240,7 @@ function elsewhere(ref: NamedTarget): PbError {
   const at = pageOfNamed(ref);
   return new PbError(
     'E_STATE',
-    `{{${ref.$named}}} was kept in another ${at ? `browser or tab, on ${at.url().slice(0, 120)}` : 'app'}, and this is looked for here`,
+    `{{${ref.$named}}} was kept in another ${at ? `browser or tab, on ${toldShort(at.url(), 120)}` : 'app'}, and this is looked for here`,
     {
       possibleCause: `this may be because a phrase looks in one place: a context in front leads there (in {{${ref.$named}}}, …)`,
     },

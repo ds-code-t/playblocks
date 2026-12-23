@@ -27,7 +27,7 @@ import {
 } from '../data/index.ts';
 import { type SettingsPatch, startProfile } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { later, PbError } from '../registry/index.ts';
+import { later, PbError, toldShort } from '../registry/index.ts';
 import { maskValue } from '../template/index.ts';
 
 interface Outcome {
@@ -57,9 +57,7 @@ export function outcome(of = currentTestInfo()): Outcome {
 // A named step's final record goes into the run record (small values only), so the Workbench can
 // suggest its fields with a sample from a past run.
 onStepRecord((name, record) => {
-  const small = JSON.stringify(record, (_k, v) =>
-    typeof v === 'string' && v.length > 300 ? `${v.slice(0, 300)}…` : v,
-  );
+  const small = JSON.stringify(record, (_k, v) => (typeof v === 'string' ? toldShort(v, 300) : v));
   if (small && small.length <= 20_000)
     recordEvent({ type: 'step-record', name, record: maskValue(JSON.parse(small)) });
 });

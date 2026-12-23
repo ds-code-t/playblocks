@@ -10,6 +10,7 @@
 import type { Page } from '@playwright/test';
 import { selectPath } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
+import { toldShort } from '../registry/index.ts';
 
 type VersionSpec = string | { meta?: string; text?: string; pattern?: string; url?: string; path?: string };
 
@@ -57,6 +58,6 @@ export async function noteAppVersion(
     v = undefined;
   }
   if (!v) return undefined;
-  recordEvent({ type: 'appVersion', app, version: v.slice(0, 200), at: Date.now() });
+  recordEvent({ type: 'appVersion', app, version: toldShort(v, 200), at: Date.now() });
   return v;
 }

@@ -47,7 +47,7 @@ import {
   writtenAlike,
 } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, useTextMask } from '../registry/index.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
 import { type Begun, holdsValue, MASK, maskAll, type Masked } from './masking.ts';
 
@@ -363,6 +363,9 @@ export function dropMasks(owner: object): void {
     if (m.owner === owner) masks.delete(v);
     else if (m.begun?.owner === owner) m.begun = undefined;
 }
+
+// What is told of an app or a value by the modules below this one is masked as a log is.
+useTextMask(maskText);
 
 // A value saved under a secret key is masked from then on, for as long
 // as the key's scope lives.

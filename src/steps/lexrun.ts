@@ -37,7 +37,7 @@ import {
   textOf,
 } from '../lexicon/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, valueShort } from '../registry/index.ts';
 import { parseQuery } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
@@ -320,9 +320,7 @@ const sawSaid = (saw: unknown[] = []): string => {
   const one = (x: unknown): string => {
     if (x === undefined || x === null) return 'not there';
     const v = forUse(x);
-    if (v === '') return 'empty';
-    const text = JSON.stringify(v);
-    return text.length > 80 ? `${text.slice(0, 78)}…` : text;
+    return v === '' ? 'empty' : valueShort(v);
   };
   // One list (a Dropdown's options) is said as the several it holds.
   const all = saw.length === 1 && Array.isArray(saw[0]) && saw[0].length ? (saw[0] as unknown[]) : saw;

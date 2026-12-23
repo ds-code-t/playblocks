@@ -21,7 +21,7 @@ import type { TestInfo } from '@playwright/test';
 import { currentTestInfo as currentInfo } from '../data/index.ts';
 import type { Driver } from '../driver/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { later, PbError } from '../registry/index.ts';
+import { later, PbError, toldShort } from '../registry/index.ts';
 import { applyOverrides, type SNode, Snapshot } from '../snapshot/index.ts';
 import { maskText } from '../template/index.ts';
 import type { AppRef } from './grammar.ts';
@@ -271,10 +271,10 @@ async function noteDesktopChanges(
   const changes: { t: number; kind: 'appear' | 'hide'; text: string; name: string; role: string }[] = [];
   for (const [k, ns] of b)
     for (const n of ns.slice((a.get(k) ?? []).length))
-      changes.push({ t, kind: 'appear', text: n.text.slice(0, 200), name: maskText(n.name), role: n.role });
+      changes.push({ t, kind: 'appear', text: toldShort(n.text, 200), name: maskText(n.name), role: n.role });
   for (const [k, ns] of a)
     for (const n of ns.slice((b.get(k) ?? []).length))
-      changes.push({ t, kind: 'hide', text: n.text.slice(0, 200), name: maskText(n.name), role: n.role });
+      changes.push({ t, kind: 'hide', text: toldShort(n.text, 200), name: maskText(n.name), role: n.role });
   if (!changes.length) return;
   recordEvent({ type: 'delta', tab, changes: changes.slice(0, 200) });
   const shown = changes.find((c) => c.kind === 'appear' && NOTABLE_DESKTOP.has(c.role));
@@ -282,7 +282,7 @@ async function noteDesktopChanges(
     const { attachPicture } = await later(() => import('./run.ts'));
     const was = ofWindow(now);
     const png = keptWindow(await driver.screenshot(), now);
-    await attachPicture(() => `appeared: ${shown.role} ${maskText(shown.name)}`.slice(0, 160), png, was);
+    await attachPicture(() => toldShort(`appeared: ${shown.role} ${shown.name}`, 160), png, was);
   }
 }
 

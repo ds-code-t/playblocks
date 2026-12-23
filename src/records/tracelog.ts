@@ -81,7 +81,7 @@ export function traceWaitLogs(
         starts.push(c);
       } else if (ev.type === 'log') {
         const c = byCall.get(String(ev.callId));
-        if (c && c.logs.length < 40) c.logs.push(String(ev.message ?? '').slice(0, 200));
+        if (c && c.logs.length < 40) c.logs.push(String(ev.message ?? ''));
       }
     }
   }

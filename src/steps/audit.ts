@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import { detectBrowsers } from '../config/index.ts';
-import { later, PbError } from '../registry/index.ts';
+import { later, PbError, toldShort } from '../registry/index.ts';
 import { AUDIT_CATEGORIES } from '../settings/index.ts';
 import { toPosix } from '../paths/index.ts';
 import { keptReport } from './maskshot.ts';
@@ -114,7 +114,7 @@ export function flaggedNodes(details: unknown, max = flaggedCap()): AuditNode[] 
     const node = o.node && typeof o.node === 'object' ? (o.node as Record<string, unknown>) : o;
     if (typeof node.selector === 'string' && node.selector && !seen.has(node.selector)) {
       seen.add(node.selector);
-      const snippet = typeof node.snippet === 'string' ? node.snippet.slice(0, 200) : undefined;
+      const snippet = typeof node.snippet === 'string' ? toldShort(node.snippet, 200) : undefined;
       out.push({ selector: node.selector, ...(snippet ? { snippet } : {}) });
     }
     for (const x of Object.values(o)) if (x && typeof x === 'object') walk(x, depth + 1);
