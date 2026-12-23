@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5cj of docs/plan.md: the second pass of step 5bn, to completion
 started: 2026-12-23T08:45:53Z
-last seen: 2026-12-23T08:45:55Z
+last seen: 2026-12-23T09:24:56Z
 inbox mark: 2026-12-23T08:45:53Z
 
 ## Log
 - 2026-12-23T08:45:53Z started: Take step 5cj of docs/plan.md: the second pass of step 5bn, to completion
 - 2026-12-23T08:45:55Z claimed step-5cj
+- 2026-12-23T09:24:56Z 5cj: the guards and the 15 put-backs hold; (2), (3) and (9) run, findings so far: an if on a line's own name that is over and names in backticks still answer, the check asks about names given in helper files and a profile's body; (4) and (5) run now
