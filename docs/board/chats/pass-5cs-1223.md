@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cs of docs/plan.md: the second pass of step 5cb, to completion
 started: 2026-12-23T10:19:50Z
-last seen: 2026-12-23T10:55:49Z
+last seen: 2026-12-23T11:12:44Z
 inbox mark: 2026-12-23T10:50:45Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-23T10:50:45Z
 - 2026-12-23T10:21:08Z reading 5cb's commit (b37c984e) and running its guards; then the put-backs, random pages, libraries
 - 2026-12-23T10:44:09Z all 11 put-backs fail a guard; 5274 random answers and Bootstrap/MUI hold; found (older, urgent): words in a display: none part count where nothing else is said there (Vuetify's shut dialog), and words cut off by a fold; a one-line mend tried
 - 2026-12-23T10:55:49Z two urgent finds told to the lead (a press on a place's own words presses the button in its middle, new; words nobody sees counted, older); their mends run on the browser files; then the page
+- 2026-12-23T11:12:44Z the page is written; the whole check runs, then a docs-only push
