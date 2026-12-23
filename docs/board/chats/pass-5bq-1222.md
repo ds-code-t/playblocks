@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5bq of docs/plan.md: the second passes of steps 5bc, 5bh, 5bo and 6a.6, to completion
 started: 2026-12-23T05:11:24Z
-last seen: 2026-12-23T05:11:59Z
+last seen: 2026-12-23T06:09:00Z
 inbox mark: 2026-12-23T05:11:24Z
 
 ## Log
 - 2026-12-23T05:11:24Z started: Take step 5bq of docs/plan.md: the second passes of steps 5bc, 5bh, 5bo and 6a.6, to completion
 - 2026-12-23T05:11:59Z claimed step-5bq
+- 2026-12-23T06:09:00Z 5bq: all put-backs of 5bc, 5bo, 6a.6 and 5bh run; a past check of a kept thing in a frame of the page's own site always says it cannot tell; model runs under way
