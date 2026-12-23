@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bo of docs/plan.md: a desktop app's failure keeps its frame as an attachment, to completion
 started: 2026-12-23T04:01:25Z
-last seen: 2026-12-23T04:17:08Z
+last seen: 2026-12-23T04:20:22Z
 inbox mark: 2026-12-23T04:16:18Z
 
 ## Log
