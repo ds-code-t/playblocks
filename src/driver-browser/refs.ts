@@ -92,6 +92,13 @@ export async function documentOf(cdp: CDPSession): Promise<string | undefined> {
   return frameTree?.frame.loaderId;
 }
 
+/** The document a page shows now (`documentOf`): undefined where the browser has no DevTools, or the page is gone. */
+export async function documentIn(page: Page): Promise<string | undefined> {
+  if (page.isClosed()) return undefined;
+  const cdp = await outside(page);
+  return cdp && documentOf(cdp);
+}
+
 /** The `<iframe>` a frame of another process sits in: its backend id, and the session of the process that numbers it. */
 interface FrameOwner {
   cdp: CDPSession;

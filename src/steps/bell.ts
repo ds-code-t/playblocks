@@ -23,7 +23,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Page, TestInfo } from '@playwright/test';
 import { runningStep } from '../data/index.ts';
 import type { PictureBox, SmallPicture } from '../driver-browser/index.ts';
-import { PictureBell } from '../driver-browser/index.ts';
+import { documentIn, PictureBell } from '../driver-browser/index.ts';
 import { drawn } from '../element-types/index.ts';
 import { own } from '../own/index.ts';
 import { currentSettings, timelineOf } from '../settings/index.ts';
@@ -77,9 +77,15 @@ interface PageBell {
   phrase: number;
   /** The listening running now. */
   running?: Promise<void>;
-  /** The stamp and the address the last picture was taken at. */
+  /** The stamp the last picture was taken at. */
   stamp?: string;
-  url?: string;
+  /**
+   * The document the page shows, and since when it may be there (ms): a read before that is of another. An
+   * address written anew with no load is of the same document. `asked`: whether it is still the one.
+   */
+  doc?: string;
+  since: number;
+  asked?: Promise<void>;
   /** When it last kept a picture of something that appeared (ms). */
   rung: number;
   /** Whether a capture is under way, and what is heard meanwhile. */
@@ -144,8 +150,26 @@ export function bellSaw(page: Page, read: StepRead): void {
   if (turn && !turn.acted) turn.found ??= () => snapshotOf(read);
 }
 
+/** Ask which document the page shows: of one that has loaded since, nothing is known yet. */
+function askDocument(b: PageBell): Promise<void> {
+  const t = Date.now();
+  const before = b.asked;
+  b.asked = (async () => {
+    await before;
+    const doc = await documentIn(b.page).catch(() => undefined);
+    if (b.doc !== undefined && doc !== b.doc) {
+      b.since = t;
+      b.known = b.seen = undefined;
+      b.pictures.forget();
+    }
+    b.doc = doc;
+  })();
+  return b.asked;
+}
+
 /** Listen while a step acts or waits: the light bell reads the stamp, the heavy one the live picture. */
 async function listen(b: PageBell, gen: number): Promise<void> {
+  if (!b.asked) void askDocument(b);
   let heavy = false;
   try {
     heavy = timelineOf(currentSettings()).bell === 'heavy';
@@ -198,24 +222,18 @@ const newer = (a?: Snapshot, b?: Snapshot): Snapshot | undefined =>
 /**
  * Keep the page as the steps read it: their newest read that is no newer than the last picture, or
  * the first one since. A later read (a check looking again) may already hold what the next picture
- * shows, and then nothing would be new in it.
+ * shows, and then nothing would be new in it. One of a document that has gone is no read of this page.
  */
 function remember(b: PageBell): void {
   const f = lastFrame(b.page);
-  if (!f || f.file.meta?.url !== b.page.url()) return;
+  if (!f || readAt(f) < b.since) return;
   if (!b.known || readAt(f) <= b.pictured) b.known = newer(b.known, f);
 }
 
-/** A small picture came: what newly changed in it rings, unless the page went somewhere else. */
+/** A small picture came: what newly changed in it rings. */
 function heard(b: PageBell, p: SmallPicture, turn: Turn): void {
   if (secretTyped()) return;
   for (const fn of takers) fn(b.ti, b.page, p);
-  const url = b.page.url();
-  if (url !== b.url) {
-    b.url = url;
-    b.pictures.forget();
-    b.known = b.seen = undefined;
-  }
   remember(b);
   const was = b.known;
   b.pictured = p.at;
@@ -297,9 +315,11 @@ async function captureAppeared(b: PageBell, all: Heard[], compare: Snapshot | un
   const { snap, read } = await frameForBell(page);
   if (secretTyped()) return;
   const { toldPage } = await later(() => import('./frames.ts'));
-  b.seen = snap;
-  // With no earlier read of the page to compare with, nothing can be told to be new.
-  if (!before) return;
+  // The page may have gone on to another document meanwhile.
+  await b.asked;
+  if (readAt(snap) >= b.since) b.seen = snap;
+  // With no earlier read of the document to compare with, nothing can be told to be new.
+  if (!before || readAt(before) < b.since) return;
   const shown = all.flatMap(({ box, turn }) => {
     const what = appearedIn(snap, box, before, toldPage(snap));
     return what ? [{ box, ...what, turn: turnOf(what.el, b.turns, turn) }] : [];
@@ -497,8 +517,13 @@ export function startBell(ti: TestInfo, watch: Watch, page: Page): void {
       rung: 0,
       pending: [],
       pictured: 0,
+      since: 0,
     };
     bellOf.set(page, bell);
+    const b = bell;
+    page.on('framenavigated', (f) => {
+      if (f === page.mainFrame() && b.asked) void askDocument(b);
+    });
   }
   let mine = bellsOf.get(ti);
   if (!mine) bellsOf.set(ti, (mine = new Set()));

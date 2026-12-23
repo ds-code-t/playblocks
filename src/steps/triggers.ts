@@ -16,7 +16,7 @@
 // the test goes on.
 import type { Page, TestInfo } from '@playwright/test';
 import { currentScope, type Scope } from '../data/index.ts';
-import { documentOf, outside, shot } from '../driver-browser/index.ts';
+import { documentIn, shot } from '../driver-browser/index.ts';
 import { costsNow } from '../own/index.ts';
 import {
   currentStepPath,
@@ -125,13 +125,6 @@ interface PhraseStart {
   read?: Read;
 }
 
-/** Which document a page shows, asked from outside: a new one after every load. */
-async function docOf(page: Page | undefined): Promise<string | undefined> {
-  if (!page || page.isClosed()) return undefined;
-  const cdp = await outside(page);
-  return cdp && documentOf(cdp);
-}
-
 /**
  * A phrase begins: note the page's address, how far the log goes when a trigger in force waits for a signal,
  * and, for one that has not looked at this page yet, which document it shows (a load) or what is on it (a
@@ -154,7 +147,7 @@ export async function notePhraseStart(
     url: page && !page.isClosed() ? page.url() : undefined,
     // No page yet: the first page this phrase opens and loads is a load, and a change of its address and content.
     ...(!page ? { doc: '', url: '', print: '' } : {}),
-    ...(on('page load', looksFirst) ? { doc: await docOf(page) } : {}),
+    ...(on('page load', looksFirst) ? { doc: page && (await documentIn(page)) } : {}),
     ...(on('page change', looksFirst) ? { print: (await pageNow(page))?.print } : {}),
   });
 }
@@ -285,7 +278,7 @@ export async function fireTriggersAt(
       case 'page load': {
         // Noticed at once (the load event), and read from the page too: Playwright's event can
         // arrive after the navigation returns, while a new document is there at once.
-        const d = await docOf(open);
+        const d = open && (await documentIn(open));
         const loads = open ? (loadCounts.get(open) ?? 0) : 0;
         holds =
           (p.doc !== undefined && d !== undefined && d !== p.doc) ||
