@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5be of docs/plan.md: a second pass over steps 5ao (with 5ax) and 5ay, by a chat that built neither; changes docs/review alone
 started: 2026-12-22T23:57:53Z
-last seen: 2026-12-23T01:16:16Z
+last seen: 2026-12-23T02:10:32Z
 inbox mark: 2026-12-23T01:14:13Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-23T01:14:13Z
 - 2026-12-23T00:58:35Z Guards of 5ao, 5ax and 5ay pass; put-backs nearly done; found so far: no title names a cell where a table's head stays in a table of its own (Ant Design, Kendo), and under a colon in a Row the Default Context finds nothing as a value, so 'does not equal' always holds
 - 2026-12-23T01:16:07Z 5ay's (3) holds over 3,840 lines, 1,350 random comparisons have one cause of failure; a worker's memory holds; now pages given that close, whose a page's rows are, and which step a failure names
 - 2026-12-23T01:16:16Z changed what step-5be touches
+- 2026-12-23T02:10:32Z All points run but the last look at the newest main; writing docs/review/2026-12-22-5be-second-passes.md now: eight findings, the first an answer of 500 told with another page's address in a failed test's diagnosis
