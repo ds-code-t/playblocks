@@ -1,3 +1,0 @@
-chat: build-6a6-1222
-since: 2026-12-23T00:31:08Z
-touches: src/steps: bind.ts (assertOf0's plain checks, valueText, set, savedName, readSlot, valueSlot, lengthOf for a slot, keepName, the dialog check), checks.ts (claim, compare, holdsOn, the dialog case), values.ts and fields.ts (the name a value is kept under), loop.ts (one line: what set is on), lexrun.ts (lexRead of a slot), grammar.ts (one field); src/lexicon/evaluate.ts (check's list, filled, 'same', lookedIn), src/data/written.ts (a pattern), src/data/runstore.ts and src/template/tagged.ts (a masked value of the run), src/snapshot/query.ts (the Page as a thing); src/backbone/definitions.ts (insert's example), proof.json; a new saidso.e2e.ts and unit tests; guide; docs/plan.md, docs/open-items.md (6a.6's lines)
