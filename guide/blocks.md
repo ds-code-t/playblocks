@@ -370,7 +370,7 @@ It writes `for`:
 
 ```ts
 for (const user of users) {
-  await pb('enter "{{user.name}}" into the "Name" Field');
+  await pb('enter "{{user.name}}" into the "Name" Field', { with: { user } });
 }
 ```
 

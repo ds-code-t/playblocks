@@ -83,6 +83,7 @@ import {
   resolve,
   resolveDeep,
   runQuery,
+  settling,
   scan as scanTemplate,
   defineBuiltIn,
   refreshReserved,
@@ -343,12 +344,6 @@ import {
   showTab,
   tabKey,
   type Session,
-  currentActor,
-  setActor,
-  keyOf,
-  actorDef,
-  loadActorFiles,
-  loadUsersFromData,
   allBrowsers,
   focusedBrowser,
   openBrowser,
@@ -357,10 +352,10 @@ import {
   findBrowser,
   fromHere,
   type BrowserPick,
-  userInfo,
   reuseFile,
   withLock,
 } from './session.ts';
+import { actAs, needActing, userActing, withUsers } from './users.ts';
 export type { StepMode };
 
 export interface PbOptions {
@@ -413,8 +408,16 @@ export interface PbOptions {
 
 const pages = new WeakMap<TestInfo, Page>();
 
-/** Tell pb() which page the current test uses (PlayBlocks' test does this automatically). */
+/**
+ * The steps from here on are in this page: the test's own (PlayBlocks' test says so by itself), or any other
+ * the test's code opened, in front of the flow or the steps that are to act there.
+ */
 export function usePage(page: Page, testInfo: TestInfo | undefined = info()): void {
+  const own = testInfo ? pages.get(testInfo) : defaultPage;
+  if (own && !own.isClosed?.()) {
+    goTo(testInfo, pagePlace(testInfo, page));
+    return;
+  }
   if (testInfo) pages.set(testInfo, page);
   else defaultPage = page;
   registerTestSession(testInfo, page);
@@ -424,11 +427,7 @@ let defaultPage: Page | undefined;
 
 // What a step does with the steps in it goes on where they are, and moves nobody beside it.
 useStepRunner((fn) => ownStrand(info(), fn));
-// A flow given a user on purpose acts as that user (otherwise the test's user), and one given a page is in it.
-onFlowStart(async ({ page, user }, scope, opts) => {
-  refuseClosed(page as Page | undefined);
-  if (page) beginAt(info(), pagePlace(info(), page as Page));
-  if (typeof user === 'string' && user) setActor(info(), keyOf(user), scope);
+onFlowStart(async (scope, opts) => {
   if (opts.profile) await startProfile(scope, opts.profile as string | SettingsPatch);
 });
 
@@ -1356,23 +1355,13 @@ async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
 }
 
 /**
- * Naming a user makes its information current ({{user.*}}) for this and the following steps; it
- * does not change the browser (users and browsers are separate entities, AGENTS.md principle 16).
+ * Who does a phrase, and where: a user it names acts for the rest of the group, in the browser the steps are
+ * in (users and browsers are separate entities, AGENTS.md principle 16).
  */
-async function pageForActor(a: StepAction, ctx: RunCtx): Promise<void> {
-  if (a.actor) {
-    setActor(ctx.ti, keyOf(a.actor), ctx.caller);
-    applyUser(ctx);
-  }
+function placeForActor(a: StepAction, ctx: RunCtx): void {
+  if (a.actor) actAs(text(a.actor), ctx.caller);
+  else needActing();
   focusCtx(ctx);
-}
-
-/** The current user's information as {{user.*}} in the running step ({{secret:...}} resolved). */
-function applyUser(ctx: RunCtx): void {
-  const key = currentActor(ctx.ti, ctx.caller);
-  data.scope.set('user', resolveDeep(userInfo(key)));
-  const mode = actorDef(key)?.mode;
-  if (mode) ctx.mode = mode;
 }
 
 /** The page steps act on here: the tab they are in of the browser in focus, else the test's page. */
@@ -1400,7 +1389,6 @@ function moveTo(ctx: RunCtx, page: Page, session = ctx.session): void {
 
 function browserPick(a: StepAction, ctx: RunCtx): BrowserPick {
   if (a.index !== undefined) return { index: a.index };
-  if (a.owner) return { user: keyOf(a.owner) };
   if (a.tab) return { which: a.tab };
   if (a.value !== undefined) return { name: writtenText(a, a.value) };
   // `the Browser`, with nothing that says which: the one in focus, an app over it or not.
@@ -1439,23 +1427,22 @@ async function restoreState(
 }
 
 /**
- * A named place: the current user's own definition first (users/alice.yaml apps: crm: ...), else
- * the data tree's apps/ or pages/ folder; a place nobody defined is an error. A place is a URL, or
- * an object with url (an app also its login steps); a page may give app and path instead.
+ * A named place: one of the data tree's apps/ or pages/ folder; a place nobody defined is an error. A place
+ * is a URL, or an object with url (an app also its login steps); a page may give app and path instead.
  */
-function placeOf(
+const placeOf = (
   kind: 'app' | 'page',
   name: string,
-  ctx: RunCtx,
-): { url: string; def: Record<string, unknown> } {
+): Promise<{ url: string; def: Record<string, unknown> }> => settling(() => placeNamed(kind, name));
+
+function placeNamed(kind: 'app' | 'page', name: string): { url: string; def: Record<string, unknown> } {
   const folder = kind === 'app' ? 'apps' : 'pages';
   const pick = (all: unknown): unknown => {
     if (!all || typeof all !== 'object') return undefined;
     const k = Object.keys(all).find((x) => x.toLowerCase() === name.toLowerCase());
     return k ? (all as Record<string, unknown>)[k] : undefined;
   };
-  const user = userInfo(currentActor(ctx.ti, ctx.caller));
-  let def = pick(user[folder]) ?? pick(resolve(`{{data:${folder}}}`));
+  let def = pick(resolve(`{{data:${folder}}}`));
   // An app folder (apps/<Name>/): its typed values and what its values flow worked out.
   if (def === undefined && kind === 'app') {
     const v = appValues(name);
@@ -1469,7 +1456,7 @@ function placeOf(
   const d = (typeof def === 'string' ? { url: def } : def) as Record<string, unknown>;
   let url = typeof d.url === 'string' ? d.url : '';
   if (!url && kind === 'page' && typeof d.app === 'string') {
-    const base = placeOf('app', d.app, ctx).url.replace(/\/$/, '');
+    const base = placeNamed('app', d.app).url.replace(/\/$/, '');
     url = `${base}/${String(d.path ?? '').replace(/^\//, '')}`;
   }
   if (!url) throw new PbError('E_INPUT', `the "${name}" ${kind === 'app' ? 'App' : 'Page'} has no url`);
@@ -1477,11 +1464,14 @@ function placeOf(
 }
 
 /**
- * A desktop app's own definition, if the project has one: data/apps/<name>.yaml (or the user's
- * apps:) with a program (and the window's title, when it differs from the name). An app with only
- * a url is a web app: it is navigated to, not opened.
+ * A desktop app's own definition, if the project has one: data/apps/<name>.yaml with a program (and the
+ * window's title, when it differs from the name). An app with only a url is a web app: it is navigated to,
+ * not opened.
  */
-function desktopDef(name: string, ctx: RunCtx): { program?: string; window?: string } {
+const desktopDef = (name: string): Promise<{ program?: string; window?: string }> =>
+  settling(() => desktopNamed(name));
+
+function desktopNamed(name: string): { program?: string; window?: string } {
   const pick = (all: unknown): unknown => {
     if (!all || typeof all !== 'object') return undefined;
     // "Test App" is data/apps/test-app.yaml (or test_app, TestApp).
@@ -1489,7 +1479,7 @@ function desktopDef(name: string, ctx: RunCtx): { program?: string; window?: str
     const k = Object.keys(all).find((x) => key(x) === key(name));
     return k ? (all as Record<string, unknown>)[k] : undefined;
   };
-  const def = pick(userInfo(currentActor(ctx.ti, ctx.caller)).apps) ?? pick(resolve('{{data:apps}}'));
+  const def = pick(resolve('{{data:apps}}'));
   if (!def || typeof def !== 'object') return {};
   const d = resolveDeep(def) as Record<string, unknown>;
   if (typeof d.program !== 'string' && typeof d.url === 'string')
@@ -1502,8 +1492,8 @@ function desktopDef(name: string, ctx: RunCtx): { program?: string; window?: str
   };
 }
 
-function appOpts(ctx: RunCtx): { by: string; step?: string; cwd: string } {
-  return { by: currentActor(ctx.ti, ctx.caller), step: data.scope.name, cwd: process.cwd() };
+function appOpts(): { by: string; step?: string; cwd: string } {
+  return { by: userActing(), step: data.scope.name, cwd: process.cwd() };
 }
 
 /**
@@ -2228,7 +2218,6 @@ const linesScope = (): object => data.scope.parent ?? data.scope;
 const phrasePos = new WeakMap<StepAction, { index: number; count: number }>();
 
 async function runActions(actions: StepAction[], ctx: RunCtx, nested = false): Promise<unknown> {
-  applyUser(ctx);
   ctx.gave ??= gaveAtStart(ctx);
   if (actions[0] && !phrasePos.has(actions[0])) {
     const real = actions.filter((x) => x.word !== 'if' && x.word !== 'else');
@@ -2473,7 +2462,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     // answers the dialog the moment it opens. In a desktop app the dialog is a window in the app's
     // tree, and the dialog phrase answers it there.
     if (!next.dialog || a.dialog || runsInApp(a, ctx)) return false;
-    await pageForActor(next.actor ? next : a, ctx);
+    placeForActor(next.actor ? next : a, ctx);
     const { session } = there;
     if (session) {
       const answer = () => (next.value === undefined ? undefined : writtenText(next));
@@ -2711,7 +2700,7 @@ useBlanks(() => {
 /** Keep what a phrase found under the name it gives (`nameas.ts`), where the phrase ran. */
 async function nameHere(a: StepAction, ctx: RunCtx): Promise<void> {
   if (runsInApp(a, ctx)) {
-    const app = a.inApp ? await findApp(ctx.ti, a.inApp, appOpts(ctx)) : appFor(a, ctx)!;
+    const app = a.inApp ? await findApp(ctx.ti, a.inApp, appOpts()) : appFor(a, ctx)!;
     return lookInApp(app, ctx).name(a, placeIn(app, ctx));
   }
   const early = ctx.toName?.by === a.nameAs ? ctx.toName?.found : undefined;
@@ -3647,7 +3636,7 @@ async function lookingIn(leads: StepAction[], ctx: RunCtx): Promise<RunCtx> {
       const start = startOf(ctx);
       Object.assign(at, { ...start, page: start.page ?? at.page });
       insideOf.run(ctx.started!.inside, () => useInside(at));
-    } else if (a.app) at.app = await findApp(ctx.ti, a.app, appOpts(ctx));
+    } else if (a.app) at.app = await findApp(ctx.ti, a.app, appOpts());
     else if (a.kind === 'browser') {
       const s = await findBrowser(ctx.ti, browserPick(a, ctx));
       Object.assign(at, { session: s, page: currentTab(ctx.ti, s) });
@@ -3698,19 +3687,24 @@ async function inItsPlace<T>(
   }
 }
 
-/** Run one phrase where it belongs: in the browser or app it names, the app in focus, or the page. */
+/** Run one phrase as the user it names, with what it reads of a user worked out. */
 async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // no and not with actions do nothing: the short no-action label.
   if (a.noAction) {
     noActionLabel(a, a.noAction);
     return undefined;
   }
-  await pageForActor(a, ctx);
+  placeForActor(a, ctx);
+  return withUsers(a, () => runWhereItIs(a, ctx));
+}
+
+/** Run one phrase where it belongs: in the browser or app it names, the app in focus, or the page. */
+async function runWhereItIs(a: StepAction, ctx: RunCtx): Promise<unknown> {
   if (a.there) return inItsPlace(a, ctx, runAction);
   if (a.onePage) onStartsPage(a, ctx.from ?? lineOf(ctx));
   // Desktop apps are contexts like browsers.
   if (a.inApp) {
-    const app = await findApp(ctx.ti, a.inApp, appOpts(ctx));
+    const app = await findApp(ctx.ti, a.inApp, appOpts());
     const rest = await preResolve({ ...a, inApp: undefined }, ctx);
     // One that names what it found is asked for it where it looked.
     return runInApp(rest, app, ctx, a.nameAs ? placeIn(app, ctx) : {});
@@ -3722,7 +3716,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     return;
   }
   if (a.word === 'in' && a.app) {
-    ctx.app = await findApp(ctx.ti, a.app, appOpts(ctx));
+    ctx.app = await findApp(ctx.ti, a.app, appOpts());
     ctx.appAt = undefined;
     return;
   }
@@ -3755,8 +3749,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
 }
 
 /** Which browser or tab it is, in its own words: its name, its place, whose it is. */
-const saysWhich = (a: StepAction): boolean =>
-  a.value !== undefined || !!a.tab || a.index !== undefined || !!a.owner;
+const saysWhich = (a: StepAction): boolean => a.value !== undefined || !!a.tab || a.index !== undefined;
 
 /** Closing a browser, or a tab of the one in focus, that it names: wherever the steps are. */
 const closesNamed = (a: StepAction, ctx: RunCtx): boolean =>
@@ -3789,7 +3782,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     // One is open where nothing says which it is in, or the page it was given is closed.
     if (placeNow(ctx.ti).unsure) throw noBrowser(ctx);
     const app = focusedApp(ctx.ti);
-    await openBrowser(ctx.ti, { step: data.scope.name, by: currentActor(ctx.ti, ctx.caller) });
+    await openBrowser(ctx.ti, { step: data.scope.name });
     if (app) switchApp(ctx.ti, app);
     focusCtx(ctx);
     countArrivals([a], ctx);
@@ -3841,8 +3834,8 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const _human = mode === 'human';
   switch (a.word) {
     case 'log in': {
-      // Logging in is ordinary steps: the app's login sentences, run with the
-      // current user's information ({{user.credentials.user}}) and the app's ({{app.url}}).
+      // Logging in is ordinary steps: the app's login sentences, which read who acts
+      // ({{$USER.credentials.user}}) and the app's own values ({{app.url}}).
       const name = writtenText(a, a.value);
       // An app folder's own "log in" flow: its steps, with those of the app's values it takes.
       const own = a.place ? appFlow(name, 'log in') : undefined;
@@ -3853,7 +3846,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
         await noteAppVersion(name, v, page, ctx.ti);
         return;
       }
-      const app = a.place ? placeOf('app', name, ctx) : { url: name, def: {} as Record<string, unknown> };
+      const app = a.place ? await placeOf('app', name) : { url: name, def: {} as Record<string, unknown> };
       await page.goto(app.url);
       const login = (app.def.login ?? {}) as { steps?: string[]; check?: string };
       if (!login.steps?.length)
@@ -3878,7 +3871,6 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
         await openBrowser(ctx.ti, {
           name: a.value !== undefined ? writtenText(a, a.value) : undefined,
           step: data.scope.name,
-          by: currentActor(ctx.ti, ctx.caller),
           ...(props.length
             ? { options: openOptions(props) as Record<string, unknown>, props: Object.fromEntries(props) }
             : {}),
@@ -3897,13 +3889,13 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       {
         const name = writtenText(a, a.value);
-        const d = desktopDef(name, ctx);
+        const d = await desktopDef(name);
         leaveApp(ctx);
         await openApp(ctx.ti, {
           name,
           program: d.program,
           window: d.window,
-          ...appOpts(ctx),
+          ...appOpts(),
         });
         return;
       }
@@ -3920,8 +3912,8 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'switch to':
       if (a.kind === 'app') {
         const app = await findApp(ctx.ti, a.app ?? { name: writtenText(a, a.value) }, {
-          ...appOpts(ctx),
-          window: a.value !== undefined ? desktopDef(writtenText(a, a.value), ctx).window : undefined,
+          ...appOpts(),
+          window: a.value !== undefined ? (await desktopDef(writtenText(a, a.value))).window : undefined,
         });
         switchApp(ctx.ti, app);
         leaveApp(ctx);
@@ -3946,7 +3938,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
       if (a.kind === 'app') {
         const app =
           a.value !== undefined
-            ? await findApp(ctx.ti, { name: writtenText(a, a.value) }, appOpts(ctx))
+            ? await findApp(ctx.ti, { name: writtenText(a, a.value) }, appOpts())
             : undefined;
         await closeApp(ctx.ti, app ?? ctx.app);
         leaveApp(ctx);
@@ -4096,7 +4088,7 @@ function testKit(ctx: RunCtx): TestKit {
       title: () => info()?.title,
       picture: attachPicture,
       async place(kind, name) {
-        const p = placeOf(kind, name, ctx);
+        const p = await placeOf(kind, name);
         return {
           url: p.url,
           arrived: async () => {
@@ -4307,11 +4299,10 @@ async function lineHolds(
 ): Promise<boolean> {
   const there = PAGE_SIDE.enter(ctx);
   try {
-    // In a scope of its own, as a step is: it reads the user of the moment, and leaves nothing behind.
-    await runInScope(data.scope.child('step', 'a line asked'), () => {
-      applyUser(there);
-      return throwing(() => runPlan(actions, askingSide(timeout), there));
-    });
+    // In a scope of its own, as a step is: it leaves nothing behind.
+    await runInScope(data.scope.child('step', 'a line asked'), () =>
+      throwing(() => runPlan(actions, askingSide(timeout), there)),
+    );
     return true;
   } catch (e) {
     if (!passable(e)) throw e;
@@ -4467,10 +4458,8 @@ async function lineStep(
     if (opts.name) tellRun(opts.name, { $status: 'skipped' });
     return undefined;
   }
-  await loadActorFiles(process.cwd());
   // A named profile switched on around here runs its body first (its standalone whenever lines).
   await runProfileBodies(data.scope);
-  await loadUsersFromData(process.cwd());
   // The profile in force before the sentence is read: its types are names the grammar knows.
   ensureProfile(currentSettings().profile);
   await codeReady(sentence);
@@ -4657,7 +4646,7 @@ async function lineStep(
               sentence,
               // What the plan does; the line it was read from is the sentence above.
               plan: JSON.parse(JSON.stringify(plan.actions, (k, v) => (k === 'reading' ? undefined : v))),
-              actor: currentActor(ti, ctx.caller),
+              user: userActing(),
               ...(opts.name ? { name: opts.name } : {}),
               ...(opts.tags?.length ? { tags: opts.tags } : {}),
               ...(opts.kind ? { kind: opts.kind } : {}),
@@ -4867,8 +4856,9 @@ function errorKind(e: unknown): string {
 /** The named step running now, so a named step inside it knows its parent. */
 const namedStack = new AsyncLocalStorage<{ name?: string; children: string[] } | undefined>();
 
-/** What a step kept for the run left: the browser's state, its map, and the names it saved in the root around it. */
+/** What a step kept for the run left: the browser's state, its map, the names it saved in the root around it, and the user it named. */
 interface KeptStep {
+  user?: string;
   state?: Parameters<typeof restoreState>[1];
   left: WrittenMap;
   past: string[];
@@ -4887,6 +4877,7 @@ async function reuseStep(sentence: string, name: string, opts: PbOptions, ctx: R
     if (existsSync(file)) {
       const kept = JSON.parse(readFileSync(file, 'utf8')) as KeptStep;
       putBack(mapNamed(name, sentence), kept.left, kept.past, getTestScope());
+      if (kept.user) actAs(kept.user, ctx.caller);
       return step(`${sentence} (kept from earlier in this run)`, async () => {
         const s = focusedBrowser(ctx.ti);
         if (s && kept.state) await restoreState(s, kept.state);
@@ -4903,6 +4894,7 @@ async function reuseStep(sentence: string, name: string, opts: PbOptions, ctx: R
   async function runAndKeep(): Promise<unknown> {
     const saved: Saved[] = [];
     const plan = await readLine(sentence);
+    const acting = userActing(ctx.caller);
     const own = mapNamed(name, sentence);
     // What a flow's run under the key tells of itself stands.
     const run = opts.name ? beginRun(own) : undefined;
@@ -4917,7 +4909,16 @@ async function reuseStep(sentence: string, name: string, opts: PbOptions, ctx: R
     const state = s ? await s.context.storageState() : undefined;
     mkdirSync(join(file, '..'), { recursive: true });
     const past = saved.filter((e) => e.map === own.under!.map).map((e) => e.name);
-    writeFileSync(file, JSON.stringify({ state, left: own.written(), past } satisfies KeptStep));
+    const user = userActing(ctx.caller);
+    writeFileSync(
+      file,
+      JSON.stringify({
+        state,
+        left: own.written(),
+        past,
+        ...(user === acting ? {} : { user }),
+      } satisfies KeptStep),
+    );
     return result;
   }
 }
@@ -4938,8 +4939,6 @@ pb.test = (sentence: string, opts: { page?: Page; timeout?: number } = {}): Prom
 
 async function lineAsked(sentence: string, timeout = 1000): Promise<boolean> {
   refuseLeftOver('the check');
-  await loadActorFiles(process.cwd());
-  await loadUsersFromData(process.cwd());
   ensureProfile(currentSettings().profile);
   await codeReady(sentence);
   const plan = readClaim(sentence);
@@ -4953,23 +4952,6 @@ async function lineAsked(sentence: string, timeout = 1000): Promise<boolean> {
   const ok = await lineHolds(plan, ctx, timeout);
   recordEvent({ type: 'check', sentence, result: ok });
   return ok;
-}
-
-/**
- * Run steps as an actor, then go back to the actor before, for example
- * await actingAs('alice', async () => { await pb('click the "Cart" Link'); }).
- */
-export async function actingAs<T>(actor: string, fn: () => Promise<T>): Promise<T> {
-  const ti = info();
-  await loadActorFiles(process.cwd());
-  await loadUsersFromData(process.cwd());
-  const key = actor === 'I' || actor === 'me' ? 'me' : actorDef(actor) ? actor : keyOf(actor);
-  const name = key === 'me' ? 'me' : (actorDef(key)?.name ?? key);
-  // The user holds for this group only: when it ends, the user of the level above is back.
-  return step(`as ${name}`, async () => {
-    setActor(ti, key, data.scope);
-    return fn();
-  });
 }
 
 // ---------- $BROWSERS and $BROWSER: live, read with the normal syntax ----------
@@ -5041,7 +5023,7 @@ defineBuiltIn(
   },
   {
     of: () => focusHere(info()),
-    example: "[owner = 'alice'].tab.title",
+    example: "[owner = 'Alice'].tab.title",
     about:
       'Every open browser in the test: name, owner, type, version, session, current, tab and tabs (index, title, url, current). Live: read again after each phrase.',
   },

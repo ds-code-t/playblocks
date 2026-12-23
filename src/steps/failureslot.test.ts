@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { allActions } from './bind.ts';
-import { ACTOR_KEYWORD, failureSlot, parseSentence, readClaim, withFailure } from './grammar.ts';
+import { failureSlot, parseSentence, readClaim, withFailure } from './grammar.ts';
 import { writeReading } from '../backbone/index.ts';
 import { stepEngine } from './core.ts';
 
@@ -18,8 +18,8 @@ test('the slot in front of a step: verify is soft, try is ignore; a check keeps 
     ifItFails: 'ignore',
   });
   // in front of the actor too
-  assert.deepEqual(failureSlot(`try ${ACTOR_KEYWORD} "Alice" clicks the "Save" Button`), {
-    rest: `${ACTOR_KEYWORD} "Alice" clicks the "Save" Button`,
+  assert.deepEqual(failureSlot('try User "Alice" clicks the "Save" Button'), {
+    rest: 'User "Alice" clicks the "Save" Button',
     ifItFails: 'ignore',
   });
   // try in front of a claim: a check whose failure is ignored

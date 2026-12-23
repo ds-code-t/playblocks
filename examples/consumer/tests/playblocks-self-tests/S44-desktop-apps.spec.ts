@@ -18,7 +18,7 @@ test('open an app, act in it, read $APPS, and go back to the browser', async ({ 
   // From here phrases act in the app, through its accessibility tree.
   await pb('enter "hello" into the "Text Editor" Textbox, then ensure the "Text Editor" Textbox is "hello"');
   await pb('ensure "{{$APP.name}}" is "Notepad", then ensure "{{$APP.title}}" ends with "Untitled - Notepad"');
-  await pb('ensure "{{$count($APPS)}}" is "1", then ensure "{{$APP.owner}}" is "me"');
+  await pb('ensure "{{$count($APPS)}}" is "1", then ensure "{{$APP.owner}}" is "I"');
   await pb('save the "Text Editor" Textbox as "typed"');
   await pb('ensure "{{typed}}" is "hello"');
   // Switching to a browser puts the browser back in focus; the app stays open.

@@ -9,7 +9,7 @@ import { flow, log, pb, profile, repeat, test } from 'playblocks';
 
 test('checkout', async ({ page }) => {
   await pb('navigate to the "Shop" Page');
-  await pb('enter "{{user.email}}" into the "Email" Textbox, then click the "Sign in" Button');
+  await pb('User "Alice" enters "{{$USER.email}}" into the "Email" Textbox, then click the "Sign in" Button');
   await pb('ensure the "Terms" Checkbox is checked, then ensure the "Pay" Button is enabled');
   await pb('save the "Order ID" Text to the test as "orderId"');
 });

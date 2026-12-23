@@ -63,7 +63,6 @@ import {
 import { OPERANDS } from '../select/index.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { projectFunctions } from './functions.ts';
-import { loadActorFiles } from './session.ts';
 import { runWords } from './runline.ts';
 import {
   launchRows,
@@ -99,7 +98,6 @@ const parseOp = defineOp({
     phrases: { type: 'boolean', desc: 'the phrases only, each as the line says it' },
   },
   async run(i: { sentence: string; phrases?: boolean }, ctx) {
-    await loadActorFiles(ctx.cwd);
     needDefinitions(ctx.cwd);
     // The project's grammar, from its folder (what it defines is read as it runs).
     const engine = stepEngine(ctx.cwd);
@@ -208,7 +206,6 @@ const hintsOp = defineOp({
     const kinds = hintKinds().map((k) => k.id);
     const odd = (i.off ?? []).find((k) => !kinds.includes(k));
     if (odd) throw new PbError('E_INPUT', `there is no kind of hint "${odd}"`, { candidates: kinds });
-    await loadActorFiles(ctx.cwd);
     loadDefinitions(ctx.cwd);
     return hintsFor(i.sentences ?? [], i.off ?? [], stepEngine(ctx.cwd), i.nested);
   },
@@ -218,10 +215,9 @@ const schemaOp = defineOp({
   name: 'phrases.schema',
   group: 'sentences',
   summary:
-    'The step grammar as data (verbs, slots, the words by kind, the claims a check can make, actors, categories), for building blocks',
+    'The step grammar as data (verbs, slots, the words by kind, the claims a check can make, categories), for building blocks',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   async run(_i, ctx) {
-    await loadActorFiles(ctx.cwd);
     const refused = loadDefinitions(ctx.cwd);
     const here = kindsHere(ctx.cwd);
     // The kinds whose entries a step writes, as a word or as a quoted name.

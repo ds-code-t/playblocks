@@ -26,6 +26,7 @@ import { toPosix } from '../paths/index.ts';
 import {
   checkDefinition,
   editDistance,
+  isCode,
   type KindDef,
   kinds,
   partsOfKind,
@@ -375,6 +376,9 @@ function withoutStanding(parts: Record<string, unknown>): Record<string, unknown
   return rest;
 }
 
+const isMap = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === 'object' && !Array.isArray(v) && !isCode(v);
+
 /** Parts given over the ones above: each takes the place of the one above, or adds to it (`adds`). */
 function partsOver(
   kind: KindDef,
@@ -390,9 +394,8 @@ function partsOver(
   for (const k of Object.keys(out)) if (placed.has(restsOn.get(k) ?? '')) delete out[k];
   for (const [k, v] of Object.entries(withoutStanding(given))) {
     const was = out[k];
-    if (!adds.has(k) || was === undefined) out[k] = v;
-    else if (Array.isArray(was) && Array.isArray(v)) out[k] = [...new Set([...was, ...v])];
-    else out[k] = { ...(was as object), ...(v as object) };
+    if (adds.has(k) && Array.isArray(was) && Array.isArray(v)) out[k] = [...new Set([...was, ...v])];
+    else out[k] = adds.has(k) && isMap(was) && isMap(v) ? { ...was, ...v } : v;
   }
   return out;
 }

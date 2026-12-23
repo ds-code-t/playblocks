@@ -56,7 +56,6 @@ import YAML from 'yaml';
 import { buildTables, type Engine, lex, lookup, parse as parseWords, read } from '../src/backbone/index.ts';
 import { makesOf } from '../src/backbone/lookup.ts';
 import {
-  loadActorFiles,
   needDefinitions,
   parseSentence,
   readClaim,
@@ -645,10 +644,7 @@ async function readAll(
   const was = process.cwd();
   process.chdir(at);
   try {
-    if (project) {
-      await loadActorFiles(at);
-      needDefinitions(at);
-    }
+    if (project) needDefinitions(at);
     const found: StepSentence[] = [];
     const pages: { file: string; text: string }[] = [];
     const teaching = new Set(teachingPages(files));

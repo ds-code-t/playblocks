@@ -27,7 +27,7 @@ test('checkout', async ({ page }) => {
 
 ```ts
 test('approval', async () => {
-  await pb('User "Alice" logs in to the "Shop" App');                                     // data/users, data/apps
+  await pb('User "Alice" logs in to the "Shop" App');                                     // profiles/default/users, data/apps
   await pb('User "Alice" clicks every "Approve" Button');
   await pb(`in the "Orders" Table, ensure the Rows' count is at least 2`);
   await pb('click the "Delete" Button that is enabled');                                // states narrow what is found
@@ -79,7 +79,7 @@ npx playblocks ops               # a short index of groups; ops <group>, ops <op
 | `dashboard` | Index from records and one static dashboard |
 | `workbench` | Blockly editor over `.spec.ts`, in-page overlay, chat, guides, recording, shared control |
 | `remote` | Remote machines: the machine server (`playblocks machine.serve`), the client and tunnels, the relay, slots and the desktop lease, benching and load balancing, the machine installer |
-| `steps` | `pb()` reusable step sentences (the phrase grammar as data), `pb.test`, actors, live-page queries |
+| `steps` | `pb()` reusable step sentences (the phrase grammar as data), `pb.test`, users, live-page queries |
 
 ReportPortal: install `@reportportal/agent-js-playwright` (optional), keep the API key in a secret, and set `reportPortal: { endpoint, project }` in the root profile, `profiles/default/profile.ts`; results stream live with each test's steps.
 

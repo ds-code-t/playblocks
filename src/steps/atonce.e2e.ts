@@ -12,7 +12,7 @@ import { loadSnapshot } from '../snapshot/index.ts';
 
 const AT_ONCE = `import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { flow, inBackground, pb, resolve, step, test, waitFor } from 'playblocks';
+import { flow, inBackground, pb, resolve, step, test, usePage, waitFor } from 'playblocks';
 
 const html = (name: string) => \`<title>\${name}</title><h1>\${name}</h1><output>0</output>
   <button onclick="const o = document.querySelector('output'); o.textContent = +o.textContent + 1">Save</button>\`;
@@ -66,7 +66,7 @@ const CASES: [string, () => Promise<unknown>, [number, number, number]][] = [
     step('the tab', async () => { await pb('switch to the 2nd Tab'); await three(); }),
     step('own', () => three()),
   ]), [3, 3, 3]],
-  ['a flow that is given a page', () => given({ page: alice }), [0, 0, 3]],
+  ['a flow in a page code says', () => { usePage(alice); return given(); }, [0, 0, 3]],
   ['the steps under a line that is given a page', () => pb('in the Default Context:', { page: alice }, () => three()), [0, 0, 3]],
   ['a line goes on where the flow it ran went', async () => { await pb(\`run "Goes to the tab", then \${SAVE}\`); await pb(SAVE); }, [0, 5, 0]],
 ];

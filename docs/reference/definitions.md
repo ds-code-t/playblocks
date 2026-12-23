@@ -197,7 +197,7 @@ A rule for what calls for attention, in the glance and in a reply: a row of the 
 | `wait-words` | A text that says to wait. | `{"id":"wait-words","on":true,"page":{"words":["loading","please wait","processing","in progress"]},"rank":"info","reason":"a text that says to wait","gone":"page ready"}` |
 | `warning-words` | A text that warns. | `{"id":"warning-words","on":true,"page":{"words":["warning","caution","attention","are you sure","unsaved"]},"rank":"warning","reason":"a text that warns"}` |
 
-## Reserved values (8)
+## Reserved values (10)
 
 A reserved object, in capitals: read in a template as {{$NAME.path}}, never clashing with data.
 
@@ -206,11 +206,13 @@ A reserved object, in capitals: read in a template as {{$NAME.path}}, never clas
 | `$APP` | The app in focus (or the last one opened): the same fields as one of $APPS. | `{{$APP.title}}` |
 | `$APPS` | Every desktop app the test opened or found: name, title, program, owner, session, current, launched, desktop, pid. Live: read again after each phrase. | `{{$APPS[name = 'Notepad'].title}}` |
 | `$BROWSER` | The browser in focus here: the same fields as one of $BROWSERS. | `{{$BROWSER.tab.title}}` |
-| `$BROWSERS` | Every open browser in the test: name, owner, type, version, session, current, tab and tabs (index, title, url, current). Live: read again after each phrase. | `{{$BROWSERS[owner = 'alice'].tab.title}}` |
+| `$BROWSERS` | Every open browser in the test: name, owner, type, version, session, current, tab and tabs (index, title, url, current). Live: read again after each phrase. | `{{$BROWSERS[owner = 'Alice'].tab.title}}` |
 | `$HOOK` | The hook running now, null outside a hook: its moment, whether it is on a phrase or a step, and the word, phrase and sentence it runs around. | `{{$HOOK.moment}}` |
 | `$INITIATOR` | The machine and the run, worked out once at the start: os.name, os.version, user, host, ip, ci, vars.HOME (secret-looking names masked), run.tags, run.project, run.startedAt, run.trigger. | `{{$INITIATOR.os.version}}` |
 | `$MACHINE` | The machine where the action takes place now, in the same shape as $INITIATOR (name, os, ip, screens, scaling, session); here is true when that is the initiator. | `{{$MACHINE.name}}` |
 | `$MACHINES` | Every machine in use across the run, read-only. | `{{$MACHINES[0].name}}` |
+| `$USER` | The user the steps act as here (the setting `user`): its name and every value its definition gives, each worked out as it is read. Nothing where none acts. | `{{$USER.email}}` |
+| `$USERS` | Every user of the project by its name, whoever acts: the same values as $USER. | `{{$USERS.Bob.email}}` |
 
 ## Template functions (42)
 

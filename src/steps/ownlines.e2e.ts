@@ -32,9 +32,10 @@ login:
 `;
 
 const SPEC = `import { expect } from '@playwright/test';
-import { actingAs, pb, profile, resolve, test } from 'playblocks';
+import { log, pb, profile, resolve, test } from 'playblocks';
 
 profile({ waitTime: 700 });
+const asAda = (fn: () => Promise<unknown>) => log('as Ada', async () => void (await fn()), { type: 'container', profile: { user: 'Ada' } });
 
 test('login steps with openers, a condition, a loop, a try and a dialog', async ({ page }) => {
   await pb('log in to the "Shop" App');
@@ -52,12 +53,12 @@ test('a login under a place starts on the page it opens', async ({ page }) => {
 for (const n of [1, 2])
   test('a reused step whose check has an opener and a condition: ' + n, async ({ page }) => {
     void page;
-    await actingAs('ada', () =>
+    await asAda(() =>
       pb('log in to the "Shop" App', {
         name: 'in',
         reuse: 'run',
         check:
-          'navigate to "{{env:PAGES}}/account?ada", if the "Show" Button is visible, click it, in the "Header" Region, ensure the Heading is "Hello {{user.name}}"',
+          'navigate to "{{env:PAGES}}/account?ada", if the "Show" Button is visible, click it, in the "Header" Region, ensure the Heading is "Hello {{$USER.login}}"',
       }),
     );
     if (n === 2) {
@@ -100,10 +101,10 @@ test('a claim asked with an opener, a condition, a loop and a mode word', async 
   await pb('ensure the "Show" Button is visible');
 });
 test('a claim asked reads the user of the moment', async () => {
-  await actingAs('ada', async () => {
-    expect(await pb.test('"{{user.name}}" is "ada"')).toBe(true);
+  await asAda(async () => {
+    expect(await pb.test('"{{$USER.login}}" is "ada"')).toBe(true);
   });
-  expect(await pb.test('"{{user.name}}" is "ada"')).toBe(false);
+  expect(await pb.test('"{{$USER.login}}" is "ada"')).toBe(false);
 });
 test('a verb of a type: each line of its way as a line of a test', async ({ page }) => {
   await page.goto(resolve('{{env:PAGES}}/account?ada') as string);
@@ -126,9 +127,9 @@ test('a line a definition holds runs as a line of a test does', async (t) => {
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
     'data/apps/shop.yaml': SHOP('in the "Header" Region, ensure the Heading is "Hello ada"'),
     'data/apps/wrong.yaml': SHOP('in the "Orders" Region, ensure the Heading is "Hello ada"'),
-    'data/users/ada.yaml': 'name: ada\n',
     't.spec.ts': SPEC,
   });
+  defineIn(dir, 'user', 'Ada', { values: { login: 'ada' } });
   defineIn(dir, 'element type', 'Peek', {
     query: 'role=button',
     verbs: { click: 'try click the "Nope" Button\nif it is visible, click it' },

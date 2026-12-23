@@ -1,7 +1,7 @@
 // The phrase vocabulary beyond the basics, and users and browsers, on the demo site's phrases page. Tests
 // in this file run in order: the run's map is written in one test and read in the next.
 import { expect } from '@playwright/test';
-import { actingAs, data, log, onPass, pb, resolve, test, walk } from 'playblocks';
+import { data, log, onPass, pb, resolve, test, walk } from 'playblocks';
 
 const site = `http://127.0.0.1:${process.env.PLAYBLOCKS_DEMO_PORT}`;
 
@@ -77,11 +77,15 @@ test('users and browsers: separate entities, login names its app, user scope by 
   await pb('switch to the 1st Browser, then ensure the "Signed out" Heading is visible');
   await pb('switch to the "Shop A" Browser, then ensure the title is "Account"');
   // The current user holds for its group, and the user of the level above comes back after it.
-  await pb('User "Bob" ensures "{{user.name}}" is "Bob"');
-  await actingAs('alice', async () => {
-    await pb('ensure "{{user.name}}" is "Alice"');
-  });
-  await pb('ensure "{{user.name}}" is "Bob"');
+  await pb('User "Bob" ensures "{{$USER.name}}" is "Bob"');
+  await log(
+    'as Alice',
+    async () => {
+      await pb('ensure "{{$USER.name}}" is "Alice"');
+    },
+    { type: 'container', profile: { user: 'Alice' } },
+  );
+  await pb('ensure "{{$USER.name}}" is "Bob"');
 });
 
 test('a named step reused within the run restores what it left', async () => {

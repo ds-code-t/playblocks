@@ -13,7 +13,7 @@ import { currentSettings } from '../settings/index.ts';
 import { applyOverrides, type Query, query, type SNode, Snapshot } from '../snapshot/index.ts';
 import { recordEvent, unfilledDetail } from '../records/index.ts';
 import { currentScope, data, defines, EndSignal, maskError, runInScope, type Scope } from '../data/index.ts';
-import { maskText, maskValue, resolveDeep } from '../template/index.ts';
+import { maskText, maskValue } from '../template/index.ts';
 import { stillLooks, withThresholds } from './capture.ts';
 import { chooseIn } from './choose.ts';
 import { contextsOf } from './contexts.ts';
@@ -69,7 +69,8 @@ import {
   storedItems,
   switchedOn,
 } from './loop.ts';
-import { fromHere, keyOf, loadActorFiles, userInfo } from './session.ts';
+import { fromHere } from './session.ts';
+import { actAs } from './users.ts';
 import type { IfItFails } from './modes.ts';
 import { windowHolds } from './given.ts';
 import { ofWindow, somewhereIn } from './pictured.ts';
@@ -94,7 +95,7 @@ import {
   namesHere,
   savedOver,
 } from './named.ts';
-import { warnIfDistrusted } from './profiles.ts';
+import { needDefinitions, warnIfDistrusted } from './profiles.ts';
 import { maskLine, maskUnread } from './readas.ts';
 import { outsideOf } from './outside.ts';
 import { copyOf } from './seen.ts';
@@ -256,6 +257,8 @@ export async function runOnDriver(
   opts: DriverRunOptions = {},
 ): Promise<{ done: string[]; saved: Record<string, string> }> {
   const scope = opts.scope ?? currentScope();
+  // A line may read what the project defines before anything is looked for on the page.
+  needDefinitions(h.cwd);
   return runInScope(scope, async () => {
     try {
       const plan = typeof sentence === 'string' ? masked(sentence) : { actions: sentence };
@@ -558,11 +561,8 @@ function onDriver(
   }
   /** One phrase of a line: done, said to be, and what it gave kept as `it`. */
   const phrase = async (a: StepAction): Promise<unknown> => {
-    // On a live session naming a user makes its information current, as in a test, or says there is none.
-    if (a.actor && !opts.kit) {
-      await loadActorFiles(h.cwd);
-      namesHere().set('user', resolveDeep(userInfo(keyOf(a.actor))));
-    }
+    // On a live session a user a line names acts from there on, as in a test, or is refused.
+    if (a.actor && !opts.kit) actAs(T(a.actor), places.group);
     // Named under the hood: allowed in human mode, and noted in the run log.
     const hood = mode === 'human' ? underTheHood(a) : undefined;
     if (hood) {

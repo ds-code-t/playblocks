@@ -62,8 +62,8 @@ import {
 import { answerBlockedPages } from './blocked.ts';
 
 interface StepFixtures {
-  /** Internal: remembers the browser so actors can open their own sessions. */
-  _pbActors: undefined;
+  /** Internal: what every test starts and ends with, whether it asks for a page or not. */
+  _pbTest: undefined;
   /** "human" (default) or "full"; set per project in playwright.config.ts: use: { playblocksMode: 'full' }. */
   playblocksMode: StepMode;
 }
@@ -238,7 +238,7 @@ export const test: TestType<
     },
     { scope: 'worker' },
   ],
-  _pbActors: [
+  _pbTest: [
     async ({ browser }, use, info) => {
       beginTest();
       registerBrowser(info, browser);

@@ -19,9 +19,6 @@ export type Inputs = Readonly<Record<string, InputDef>>;
 /** Named sets of values for the inputs, one of which a call picks by its name. */
 export type InputSets = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
-/** What every flow may be given beside its inputs, for its steps: a page to run in, and a user to act as (where it has no input of that name). */
-export const BESIDE = ['page', 'user'];
-
 /** What reads the value of an input as the kind it says: the steps module's, which knows the kinds. `what` names what is run. */
 type ReadInput = (v: unknown, input: { name: string; kind: string; what: string }) => unknown;
 let readInput: ReadInput = (v) => v;
@@ -34,12 +31,9 @@ const written = (names: readonly string[]): string => names.map((n) => JSON.stri
 /** Refuse a declaration that says no kind for an input, or a set that fills what is no input. `what` names it (`flow "Checkout"`). */
 export function checkInputs(what: string, inputs: Inputs, sets: InputSets): void {
   for (const [name, def] of Object.entries(inputs)) {
-    if (!name.trim() || /[.[\]"{}]/.test(name) || name === 'page')
+    if (!name.trim() || /[.[\]"{}]/.test(name))
       throw new PbError('E_INPUT', `${what}: ${JSON.stringify(name)} is no name of an input`, {
-        possibleCause:
-          name === 'page'
-            ? 'this may be because every flow may be given a page for its steps, which is no input of its own'
-            : 'this may be because an input has a plain name, read as {{name}} in the steps',
+        possibleCause: 'this may be because an input has a plain name, read as {{name}} in the steps',
       });
     if (typeof def?.kind !== 'string' || !def.kind.trim())
       throw new PbError('E_INPUT', `${what}: its input ${JSON.stringify(name)} says no kind`, {
@@ -47,7 +41,7 @@ export function checkInputs(what: string, inputs: Inputs, sets: InputSets): void
       });
   }
   for (const [set, values] of Object.entries(sets)) {
-    const extra = Object.keys(values).filter((n) => !(n in inputs) && !BESIDE.includes(n));
+    const extra = Object.keys(values).filter((n) => !(n in inputs));
     if (extra.length)
       throw new PbError(
         'E_INPUT',
@@ -78,9 +72,10 @@ export function matching(
   map: Readonly<Record<string, unknown>>,
 ): { given: Record<string, unknown>; left: { name: string; meant?: string }[] } {
   const names = Object.keys(map).filter((n) => !n.startsWith('$'));
-  const takes = (n: string): boolean => n in inputs || BESIDE.includes(n);
-  const given = Object.fromEntries(names.filter(takes).map((n) => [n, map[n]]));
-  const left = names.filter((n) => !takes(n)).map((name) => ({ name, meant: meant(name, inputs, given) }));
+  const given = Object.fromEntries(names.filter((n) => n in inputs).map((n) => [n, map[n]]));
+  const left = names
+    .filter((n) => !(n in inputs))
+    .map((name) => ({ name, meant: meant(name, inputs, given) }));
   return { given, left };
 }
 

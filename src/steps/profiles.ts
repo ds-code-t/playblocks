@@ -42,7 +42,7 @@ import {
 import { setProfileServices } from '../calls/index.ts';
 import { setNamedSelectors } from '../select/index.ts';
 import { type Override, setOverrides } from '../snapshot/index.ts';
-import { setProjectFunctions } from '../template/index.ts';
+import { onCommandReads, setProjectFunctions } from '../template/index.ts';
 import { typesReadOf, valueTypesRefused, withNamedProfile } from './core.ts';
 import { writeDefinitions } from './definitionstore.ts';
 import { functionsOf } from './functions.ts';
@@ -344,6 +344,9 @@ export function loadDefinitions(
   putInForce(name, cwd);
   return inForce?.refused ?? [];
 }
+
+// A command that reads a template knows the project's functions and users, as a line of a test does.
+onCommandReads((cwd) => void loadDefinitions(cwd));
 
 /** The same as a run loads them: one that is refused stops it. */
 export const needDefinitions = (cwd: string): void => void ensureProfile(profileSetting(), cwd);

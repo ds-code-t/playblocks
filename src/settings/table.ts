@@ -398,6 +398,12 @@ export const SETTINGS = {
       default: 'strict',
     }),
   },
+  user: {
+    about:
+      "Who the steps act as: a user of the project by the name its definition gives (`define('user', 'Alice', …)`), or `I`, the person running the test, who is no user. What is known of the user is read as {{$USER.email}}. A line that names a user (`User \"Alice\" clicks …`) sets it for the rest of its group; a block, a flow included, sets it for all that is in it.",
+    example: "user: 'Alice'",
+    value: text({ label: 'The user the steps act as (I: no user)', default: 'I', filled: true }),
+  },
   timeline: {
     about:
       "How much a run keeps for after it: light (the log, a picture after each step, the page kept before each phrase, and a failure explained), onFailure (plain runs: light, plus a dense ring in memory written only when the test or the block fails, so a flaky failure keeps its full record from the run that broke: the failure recording's small pictures of the window and Chrome's trace, and the deep log), or dense (everything written as it comes: the deep log of passing tests too, each request's async stack, and the failure recording's screen at full size; a Workbench run of one test, a switch in the Run menu, while a Workbench run of several tests is light). Or { density, and any of its parts }: a part set on a block wins over its density's. It never changes what a step sees, waits on or decides; every run record states it, and a difference between runs of different densities is flagged. PLAYBLOCKS_TIMELINE=dense for one run (each part has its variable too, PLAYBLOCKS_TIMELINE_DIAGNOSIS=full); pin: ['timeline'] on the launch block (PLAYBLOCKS_PIN=timeline) holds a whole run to it.",

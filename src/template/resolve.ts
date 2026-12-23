@@ -74,6 +74,7 @@ import {
 } from './query.ts';
 import { hasValue, isExpression, sourceName, toQuery, truthy } from './reading.ts';
 import { addSource, HISTORY_PICKS, LAYERS, readHead, SOURCES, scan } from './reference.ts';
+import { type Parts, useParts } from './reserved.ts';
 
 export interface ResolveOptions {
   /** Values looked up before the data scopes. */
@@ -86,6 +87,8 @@ export interface ResolveOptions {
   display?: boolean;
   /** Applied to each inserted value in text (an XML body escapes <, & and quotes). */
   escape?: (text: string) => string;
+  /** What is found is given as it is kept: each template in it is filled where it is read (`partsOf`). */
+  asKept?: boolean;
 }
 
 /** A source returns the value for a key, or undefined when it has none. */
@@ -974,7 +977,8 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
   /** Values handed in by the caller (request bodies, step data) and overrides are taken as they are. */
   const asWritten = (f: Found): boolean => f.layer === 'values' || f.layer === 'override';
   /** Everything resolves: a template held in a value resolves when JSONata reads it. */
-  const filled = (v: unknown, where: string) => lazyStored(v, o, where);
+  const inner = o.asKept ? { ...o, asKept: false } : o;
+  const filled = (v: unknown, where: string) => lazyStored(v, inner, where);
   const lookPicked = ({
     fn,
     path: [name, ...rest],
@@ -1042,7 +1046,7 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
   const got = runQuery(text, input);
   // A step's name on its own gives what it returned ($RETURN); a path reaches what it saved.
   const map = keyedOf(got);
-  const v = map ? returned(map, (x, at) => materialize(filled(x, at))) : materialize(got);
+  const v = map ? returned(map, (x, at) => materialize(filled(x, at))) : o.asKept ? got : materialize(got);
   // The number a secret is, read out of it (`$number(pin)`), is one in a text too.
   if (typeof v === 'number' && masks.size && secretNumbers().has(v)) {
     const owner = getTestScope();
@@ -1089,6 +1093,8 @@ function hasRefsSafe(v: string): boolean {
  * resolves now, a list or object is wrapped so each string inside resolves when it is reached.
  */
 function lazyStored(v: unknown, o: ResolveOptions, where: string): unknown {
+  // One whose parts are read one by one is lazy as it is.
+  if (v && typeof v === 'object' && (v as Record<symbol, unknown>)[LAZY]) return v;
   if (!holdsTemplate(v)) return v;
   if (typeof v === 'string' || isWrittenValue(v)) return resolveData(v, o, where);
   if (!v || typeof v !== 'object') return v;
@@ -1101,6 +1107,34 @@ function lazyStored(v: unknown, o: ResolveOptions, where: string): unknown {
     },
   });
 }
+
+/**
+ * A map whose parts are worked out as they are read, each once, and filled as a stored value's are.
+ * `where` names it. What it holds is asked for when the first of them is.
+ */
+export function partsOf(parts: () => Parts, where: string): object {
+  let all: Parts | undefined;
+  const read = new Map<string, unknown>();
+  const has = (k: string | symbol): k is string => typeof k === 'string' && (all ??= parts()).has(k);
+  return new Proxy({} as Record<string, unknown>, {
+    get(t, k, r) {
+      if (k === LAZY) return true;
+      if (!has(k)) return Reflect.get(t, k, r);
+      if (!read.has(k)) {
+        const o = { ...(optsStack.at(-1) ?? {}), display: false, asKept: false };
+        read.set(k, lazyStored(all!.get(k)!(), o, `${where}.${k}`));
+      }
+      return read.get(k);
+    },
+    has: (t, k) => has(k) || Reflect.has(t, k),
+    ownKeys: () => [...(all ??= parts()).keys()],
+    getOwnPropertyDescriptor: (t, k) =>
+      has(k)
+        ? { configurable: true, enumerable: true, writable: true, value: undefined }
+        : Reflect.getOwnPropertyDescriptor(t, k),
+  });
+}
+useParts(partsOf);
 
 /** A query's result as plain values: lazy parts read through (they resolve now) and copied. */
 function materialize(v: unknown, depth = 0): unknown {
@@ -1376,7 +1410,8 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
   const inputs = lastInputs;
   const prep = prepared;
   prepared = undefined;
-  for (const l of resolveListeners)
+  // One given as it is kept is told where its parts are read.
+  for (const l of o.asKept ? [] : resolveListeners)
     l({
       ref: inner,
       layers: v.layers,
@@ -1511,12 +1546,26 @@ export function resolveReference(
 }
 
 /**
+ * What a reference (the text inside the braces) leads to, as it is kept: a map or a list whose templates
+ * are filled where each is read. Undefined where it finds nothing.
+ */
+export function keptUnder(raw: string): unknown {
+  const r = resolveRef(raw.trim(), { ...(optsStack.at(-1) ?? {}), display: false, asKept: true });
+  return r.missing ? undefined : r.value;
+}
+
+/**
  * Look whether a reference finds something now, and what. One who waits looks again and again, so a look
  * that finds nothing is told to nobody and leaves nothing unfilled; the one that finds it is told as any is,
- * unless the look is only to know whether there is something (`tell` false).
+ * unless the look is only to know whether there is something (`tell` false). `used` is told what each
+ * definition it read gave.
  */
-export function lookFor(raw: string, tell = true): Promise<{ value: unknown; missing: boolean }> {
-  return settling(() =>
+export function lookFor(
+  raw: string,
+  tell = true,
+  used?: (uses: DefinitionUses) => void,
+): Promise<{ value: unknown; missing: boolean }> {
+  const look = () =>
     apart(() => {
       const told = resolveListeners.splice(0);
       const heard: ResolveEvent[] = [];
@@ -1529,8 +1578,8 @@ export function lookFor(raw: string, tell = true): Promise<{ value: unknown; mis
       }
       if (tell && !got.missing) for (const e of heard) for (const fn of told) fn(e);
       return got;
-    }),
-  );
+    });
+  return settling(look, used);
 }
 
 /** Tell the fill listeners about a text filled outside resolve() (the template forms of a step). */
@@ -1621,13 +1670,21 @@ export async function resolveAsync<T = unknown>(template: unknown, opts: Resolve
   return settling(() => resolve<T>(template, opts));
 }
 
-/** Do what reads templates, again each time an async definition it reached has been worked out. */
-export async function settling<T>(read: () => T): Promise<T> {
+/** What each definition gave that something read, in order. */
+type DefinitionUses = ReturnType<typeof beginDefinitionAttempt>;
+
+/**
+ * Do what reads templates, again each time an async definition it reached has been worked out. `used` is
+ * told what each definition it read in the end gave.
+ */
+export async function settling<T>(read: () => T, used?: (uses: DefinitionUses) => void): Promise<T> {
   for (let i = 0; i < 100; i++) {
     const log = beginDefinitionAttempt();
     let retry = false;
     try {
-      return read();
+      const got = read();
+      used?.(log);
+      return got;
     } catch (e) {
       if (!(e instanceof AsyncDefinitionNeeded)) throw e;
       retry = true;

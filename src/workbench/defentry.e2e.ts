@@ -10,6 +10,7 @@ import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { readDefinitionFile } from '../data/index.ts';
+import { codeText } from '../registry/index.ts';
 import { openChild, openKind } from './e2ereveal.ts';
 import { startWorkbench } from './index.ts';
 
@@ -134,6 +135,37 @@ test('a template function opens as a block per part, its code and what stands be
     /no tag is called @typable/.test(document.querySelector('#def-note')?.textContent ?? ''),
   );
   assert.match(readFileSync(file, 'utf8'), /rush: \{ kind: 'boolean'/);
+});
+
+test('a user opens with what is known of it, written there, kept in data or worked out by code; each is saved as it is written', async (t) => {
+  const { dir, page } = await open(t);
+  const at = (name: string) => join(dir, `profiles/default/users/${name}.ts`);
+  defineIn(dir, 'user', 'Ada', {
+    values: { role: 'admin', login: { user: 'ada' }, token: codeText('() => 7') },
+  });
+  defineIn(dir, 'user', 'Bob', { values: '{{users.bob}}' });
+  const text = readFileSync(at('ada'), 'utf8');
+  await page.reload();
+  await page.waitForSelector('body[data-ready]');
+  await entry(page, 'user', 'project/user/Ada', 'Ada');
+  assert.deepEqual((await state(page)).parts, ['values', 'codeat']);
+  assert.equal(await part(page, 'values'), '{"role":"admin","login":{"user":"ada"}}');
+  await page.click('#def-save');
+  await saved(page);
+  assert.equal(readFileSync(at('ada'), 'utf8'), text);
+  await entry(page, 'user', 'project/user/Bob', 'Bob');
+  assert.equal(await part(page, 'values'), '{{users.bob}}');
+  await part(page, 'values', '{{people.bob}}');
+  await page.click('#def-save');
+  await saved(page);
+  assert.equal(readDefinitionFile(at('bob'))!.parts.values, '{{people.bob}}');
+  await part(page, 'values', "cache.once(async () => (await call('bob')).body)");
+  await page.click('#def-save');
+  await page.waitForFunction(() => !document.querySelector('.tab.on .dot'));
+  assert.match(
+    readFileSync(at('bob'), 'utf8'),
+    /^import \{ cache, call, define \} from 'playblocks';[\s\S]*values: cache\.once\(async/,
+  );
 });
 
 test("a verb's way is its lines; a part taken off and one added are saved", async (t) => {

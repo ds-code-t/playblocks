@@ -51,7 +51,7 @@ export {
   onFlowFail,
   onFlowStart,
 } from './flow.ts';
-export { BESIDE, type Inputs, type InputSets, matching, onInput, wrongNames } from './inputs.ts';
+export { type Inputs, type InputSets, matching, onInput, wrongNames } from './inputs.ts';
 export { beginRun, onStepRecord, putBack, rootOf, type Run, runAs } from './keyed.ts';
 export { lookUp, useFill } from './lookup.ts';
 export { keyedOf, recordOf, returned, ValueMap, type WrittenMap } from './map.ts';
@@ -75,7 +75,6 @@ export { resetLayers, setOverride } from './layers.ts';
 export {
   dataFile,
   dataRoot,
-  KIND_FOLDERS,
   registerFileShape,
   resetTree,
   strictRoot,
@@ -146,6 +145,7 @@ export {
   beginDefinitionAttempt,
   cache,
   endDefinitionAttempt,
+  type Definition,
   type DefinitionContext,
   type DefinitionFn,
   defineValue,
@@ -158,8 +158,11 @@ export {
   setLoopPass,
   settleDefinition,
   holdDefinitions,
+  holdUsed,
   undefine,
   undefineValue,
+  useDefinition,
+  workedOut,
   defines,
 } from './definitions.ts';
 // Named and saved elements, and values as they leave the process.

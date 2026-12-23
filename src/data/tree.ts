@@ -1,7 +1,7 @@
 // The data tree. The data root (a `data/` folder at the top
 // of the project by default, or PLAYBLOCKS_DATA_ROOT, or setDataRoot) is one nested value: folder
 // and file names, without their extensions, are the names of its parts, so data/users/alice.yaml
-// is users.alice. Kind folders (users, apps, pages, calls, flows) that live
+// is users.alice. Kind folders (apps, pages, calls, flows) that live
 // elsewhere in the project are mounted under their usual name. Within one folder, two entries
 // whose names are the same after dropping the extension and ignoring letter case, spaces and
 // punctuation (a file and a folder too) are a hard error naming both; it is checked at load
@@ -23,15 +23,8 @@ import { parsePath, selectPath } from './path.ts';
 import { yaml } from './yaml.ts';
 import { toPosix } from '../paths/index.ts';
 
-/** The folders a kind word reads by default: User Alice -> users.alice. */
-export const KIND_FOLDERS: Record<string, string> = {
-  user: 'users',
-  app: 'apps',
-  page: 'pages',
-  service: 'calls',
-  call: 'calls',
-  flow: 'flows',
-};
+/** The folders a step's words read by default (the "Shop" App is apps.shop), wherever they are in the project. */
+const KIND_FOLDERS: ReadonlySet<string> = new Set(['apps', 'pages', 'calls', 'flows']);
 
 const DATA_ROOT_ENV = 'PLAYBLOCKS_DATA_ROOT';
 
@@ -181,7 +174,6 @@ function mountsOf(cwd: string): Map<string, string> {
   if (have && Date.now() - have.at < TTL) return have.mounts;
   const root = dataRoot(cwd);
   const mounts = new Map<string, string>();
-  const kinds = new Set(Object.values(KIND_FOLDERS));
   const walk = (dir: string, depth: number) => {
     if (depth > 6) return;
     let names: string[];
@@ -205,7 +197,7 @@ function mountsOf(cwd: string): Map<string, string> {
       // The project's apps/ folder holds app folders (apps/<Name>/), read by the app
       // loader; beside a data/apps of one-file apps it is not mounted, so the two do not clash.
       if (k === 'apps' && resolve(dir) === resolve(cwd) && hasEntry(root, 'apps')) continue;
-      if (kinds.has(k) && dir !== root) {
+      if (KIND_FOLDERS.has(k) && dir !== root) {
         const prev = mounts.get(k);
         if (prev && prev !== path) throw clashError(prev, path, cwd);
         mounts.set(k, path);

@@ -1,6 +1,6 @@
 // What a line that runs a flow gets wrong of it, as far as the flow's declaration tells before anything
 // runs: an input it does not take, one that is left out, a value that is not of its kind, a set it has not.
-import { BESIDE, type Inputs, type InputSets, wrongNames } from '../data/index.ts';
+import { type Inputs, type InputSets, wrongNames } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { hasReference } from '../template/index.ts';
 import { allActions } from './bind.ts';
@@ -36,7 +36,6 @@ function wrongWith(a: StepAction, name: string, { inputs, sets }: FlowDeclared):
     a.input !== undefined || a.passContext || a.set !== undefined || passed.length < (a.passing ?? []).length;
   const all = Object.keys(inputs).map((n): [string, unknown] => [n, true]);
   const given = { ...(unknown ? Object.fromEntries(all) : sets[names[0]]), ...byName };
-  for (const n of BESIDE) if (!(n in inputs)) delete given[n];
   const wrong = wrongNames(what, inputs, given);
   if (wrong) return wrong;
   for (const [n, from] of Object.entries(byName)) {

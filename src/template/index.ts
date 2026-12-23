@@ -1,5 +1,5 @@
 // Templating: {{path}}, source prefixes, nesting, filters, defaults, and masking.
-export { checkTemplate, ops, unreadReferences } from './ops.ts';
+export { checkTemplate, onCommandReads, ops, unreadReferences } from './ops.ts';
 export { hasNoValue, hasValue, isExpression, truthy } from './reading.ts';
 export { rewriteOperators } from './exprpre.ts';
 export {
@@ -50,7 +50,9 @@ export {
   registerFunction,
   onBeginnings,
   onSecret,
+  keptUnder,
   lookFor,
+  partsOf,
   type ResolveOptions,
   readSecret,
   registerSecretProvider,
@@ -88,8 +90,11 @@ export {
   defineBuiltIn,
   defineConstant,
   defineLive,
+  definePartsBuiltIn,
   freezeSystem,
+  type Parts,
   refreshReserved,
+  reservedWhy,
   staleReserved,
 } from './reserved.ts';
 export {

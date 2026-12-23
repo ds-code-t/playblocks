@@ -11,18 +11,13 @@ import {
   type StepOptions,
   step,
 } from './context.ts';
-import { BESIDE, checkInputs, filledInputs, type Inputs, type InputSets } from './inputs.ts';
+import { checkInputs, filledInputs, type Inputs, type InputSets } from './inputs.ts';
 import { keyedMap, rootOf, toldOf } from './keyed.ts';
 import { ValueMap } from './map.ts';
 import { Scope } from './scope.ts';
 
-/** What a flow is given: its inputs by name, and what every flow may be given for its steps. */
-export type FlowInput = Record<string, unknown> & {
-  /** A page for its steps; without one, they are where its caller's are. */
-  page?: unknown;
-  /** A user its steps act as; without one, they act as the test's. A flow with an input of that name is given that. */
-  user?: string;
-};
+/** What a flow is given: its inputs by name. Its steps are where its caller's are, and act as its caller's user. */
+export type FlowInput = Record<string, unknown>;
 
 export interface FlowOptions extends Pick<StepOptions, 'box' | 'id' | 'kind' | 'tags'> {
   /**
@@ -103,11 +98,7 @@ function fileKey(file: string): string {
   return process.platform === 'win32' ? f.toLowerCase() : f;
 }
 
-type FlowHook = (
-  beside: Pick<FlowInput, 'page' | 'user'>,
-  scope: Scope,
-  opts: FlowOptions,
-) => void | Promise<void>;
+type FlowHook = (scope: Scope, opts: FlowOptions) => void | Promise<void>;
 const flowHooks: FlowHook[] = [];
 const flowFailHooks: ((name: string, opts: FlowOptions, error: unknown) => void)[] = [];
 
@@ -116,7 +107,7 @@ export function onFlowFail(fn: (name: string, opts: FlowOptions, error: unknown)
   flowFailHooks.push(fn);
 }
 
-/** For the step library: be told when a flow starts, with the page and the user it is given and the scope its steps run in. */
+/** For the step library: be told when a flow starts, with the scope its steps run in. */
 export function onFlowStart(fn: FlowHook): void {
   flowHooks.push(fn);
 }
@@ -202,16 +193,11 @@ export function flow<R>(
     };
     const body = async (): Promise<R> => {
       const scope = currentScope();
-      const all = Object.entries(given());
-      const [beside, mine] = [true, false].map((is) =>
-        Object.fromEntries(all.filter(([k]) => (BESIDE.includes(k) && !(k in inputs)) === is)),
-      );
-      const values = await filledInputs(`"${name}"`, inputs, mine);
+      const values = await filledInputs(`"${name}"`, inputs, given());
       for (const [k, v] of Object.entries(values)) scope.set(k, v);
-      const its: FlowInput = { ...values, ...beside };
-      for (const h of flowHooks) await h(beside, scope, opts);
+      for (const h of flowHooks) await h(scope, opts);
       try {
-        return await fn(its);
+        return await fn(values);
       } catch (e) {
         for (const h of flowFailHooks) h(name, opts, e);
         throw e;

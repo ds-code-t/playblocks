@@ -168,7 +168,7 @@ export interface StepAction {
   word: Word;
   /** The piece of the line's reading this action was bound from: what it says, written back. */
   reading?: ReadingNode;
-  /** The actor doing this phrase ("I" or a registered actor name), when the phrase names one. */
+  /** Who does this phrase, when it says so: `I`, or a user's name as the line writes it. */
   actor?: string;
   target?: Target;
   /** Second element (drag ... to ...). */
@@ -448,8 +448,6 @@ export interface StepAction {
   kind?: 'tab' | 'window' | 'app' | 'browser' | 'element';
   /** The 2nd Browser, the last Tab: its place in the order they were opened (1-based, or -1 for the last). */
   index?: number;
-  /** A user's browser: the one that user opened ("switch to Alice's Browser"). */
-  owner?: string;
   /**
    * Where a phrase's own thing is ("... in the \"Admin\" Browser", "... in the 2nd Tab"), for this phrase
    * only: the contexts that lead there, the same ones that stand in front of a line (`in`, of the kind
@@ -605,56 +603,10 @@ export function withFailure(how: 'soft' | 'ignore', written: string): string {
 
 // ---------- the schema ----------
 
-// ---------- actors ----------
-
-const actors = new Map<string, string>(); // lower-case name -> key
-
-/** Register an actor name for sentences ("User Alice clicks ..."). I is always the default actor. */
-export function registerActorName(name: string, key: string = name.toLowerCase()): void {
-  const n = name.trim();
-  if (!/^[A-Z][\w-]*(?: [A-Z][\w-]*)*$/.test(n))
-    throw new PbError('E_INPUT', `actor names are capitalized words: "${name}"`);
-  const clash = WORDS.some((w) => w.kind === 'verb' && w.key.toLowerCase() === n.toLowerCase());
-  if (clash || ['then', 'and', 'the', 'it', 'i', 'user'].includes(n.toLowerCase()))
-    throw new PbError('E_INPUT', `actor name "${n}" is a sentence keyword`);
-  actors.set(n.toLowerCase(), key);
-}
-
-function actorNames(): { name: string; key: string }[] {
-  return [...actors].map(([n, key]) => ({ name: n.replace(/\b\w/g, (c) => c.toUpperCase()), key }));
-}
-
-export function actorKey(name: string): string | undefined {
-  // "I" and a plain "User" are the test's own default actor.
-  if (name === 'I' || name === 'User') return 'me';
-  return actors.get(name.toLowerCase());
-}
-
-/**
- * The subject keyword: "User Alice clicks..." names an actor, the way a quoted
- * name plus a category names an element; it is a context kind of element (a profile with its own
- * browser, settings and login) rather than a node on the page. The name is the capitalized words
- * after "User" ("User Mary Ann"); a plain "User" is the test's own default actor, like "I".
- * Without the keyword a capitalized first word is never taken for an actor, so it stays free for
- * elements and lists.
- */
-export const ACTOR_KEYWORD = 'User';
-
 /** A desktop app by name (its window's title or its program), or the desktop itself (taskbar, Start). */
 export interface AppRef {
   name?: string;
   desktop?: boolean;
-}
-
-/** The error for a user nobody defined, listing the known ones. */
-export function unknownUser(words: string): PbError {
-  const known = actorNames().map((a) => a.name);
-  return new PbError('E_INPUT', `unknown user "${words}"`, {
-    possibleCause: known.length
-      ? `the user may be misnamed; the known users are ${known.map((k) => `${ACTOR_KEYWORD} ${k}`).join(', ')} (and I / ${ACTOR_KEYWORD} for the test's own)`
-      : 'the project may have no users yet (data/users/<name>.yaml or data/users.yaml); a step with no subject needs none',
-    candidates: ['I', ACTOR_KEYWORD, ...known.map((k) => `${ACTOR_KEYWORD} ${k}`)],
-  });
 }
 
 // ---------- parsing ----------
@@ -810,6 +762,5 @@ export function schema() {
       openOnly: !!p.openOnly,
       help: p.help,
     })),
-    actors: actorNames(),
   };
 }

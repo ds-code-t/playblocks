@@ -109,6 +109,12 @@ function sourceFiles(root: string): string[] {
   return out;
 }
 
+/** Puts a project's definitions in force for a command that reads a template: the steps module's, which has them. */
+let inForce: (cwd: string) => void = () => {};
+export function onCommandReads(load: typeof inForce): void {
+  inForce = load;
+}
+
 const resolveOp = defineOp({
   name: 'resolve',
   group: 'sentences',
@@ -120,6 +126,7 @@ const resolveOp = defineOp({
     config: { type: 'json', desc: 'JSON object for config: references' },
   },
   run(i: { template: string; values?: Record<string, unknown>; config?: Record<string, unknown> }, ctx) {
+    inForce(ctx.cwd);
     const value = resolve(i.template, { values: i.values, config: i.config, cwd: ctx.cwd, display: true });
     return { value };
   },
@@ -198,6 +205,7 @@ const keysExplain = defineOp({
   tags: { ...READ, input: ['control'], view: ['full'] },
   params: { template: { type: 'string', required: true, pos: 0 } },
   run(i: { template: string }, ctx) {
+    inForce(ctx.cwd);
     const seen: { ref: string; layers: string[] }[] = [];
     capture = (e) => seen.push({ ref: e.ref, layers: e.layers });
     try {

@@ -647,7 +647,7 @@ export const STRUCTURES: readonly Structure[] = [
     kind: 'loop',
     call: 'for',
     about: 'A TypeScript loop, for or while, around the steps inside.',
-    example: `for (const user of users) {\n  await pb('enter "{{user.name}}" into the "Name" Field');\n}`,
+    example: `for (const user of users) {\n  await pb('enter "{{user.name}}" into the "Name" Field', { with: { user } });\n}`,
     group: 'more',
     role: 'loop',
     runsAgain: true,

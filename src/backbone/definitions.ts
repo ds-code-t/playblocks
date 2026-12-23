@@ -1671,7 +1671,7 @@ export const TEMPLATES: TemplateDef[] = [
     pass: true,
     pattern: 'REF',
     about: 'A stored value or thing.',
-    example: 'enter "{{user.name}}" into the "Name" Textbox',
+    example: 'enter "{{order.id}}" into the "Search" Textbox',
   },
   {
     id: 'ref.typed',
@@ -1990,12 +1990,13 @@ export const WORDS: WordDef[] = [
     forms: { cond: 'able to' },
   }),
   word('actor', 'I', {
-    about: 'The person running the test does the step.',
+    about: 'The person running the test does the step, and is no user of the project.',
     example: 'I click the "Save" Button',
     uses: [{ template: 'actor.self' }],
   }),
   word('actor', 'User', {
-    about: 'A named user does the step: `User "Ada" clicks …`.',
+    about:
+      'A user of the project does the step, and acts for the rest of the group the line is in: `User "Ada" clicks …`. What is known of the user is `{{$USER.email}}`.',
     example: 'User "Ada" clicks the "Save" Button',
     uses: [{ template: 'actor.named' }],
   }),

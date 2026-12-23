@@ -6,8 +6,9 @@ import { type OpDef, Registry } from '../registry/index.ts';
 type Loader = () => Promise<OpDef[]>;
 
 /**
- * A module whose operations read a description in words (a query, a search) reads it with the
- * project's grammar, which the steps module puts together and hands in as it loads.
+ * A module whose operations read a description in words (a query, a search) or a template reads it with
+ * what the project defines (its grammar, its functions, its users), which the steps module puts together
+ * and hands in as it loads.
  */
 const withGrammar =
   (load: Loader): Loader =>
@@ -27,7 +28,7 @@ const withRecords =
 export const MODULE_LOADERS: Record<string, Loader> = {
   cli: async () => (await import('./ops.ts')).ops,
   config: async () => (await import('../config/index.ts')).ops,
-  template: async () => (await import('../template/index.ts')).ops,
+  template: withGrammar(async () => (await import('../template/index.ts')).ops),
   'record-tools': async () => (await import('../record-tools/index.ts')).ops,
   calls: async () => (await import('../calls/index.ts')).ops,
   snapshot: withGrammar(withRecords(async () => (await import('../snapshot/index.ts')).ops)),

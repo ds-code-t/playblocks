@@ -63,10 +63,7 @@ export { type Tracked, type TrackRole, track, trackedValues } from './steps/inde
 // Locks and throttling: one lock block, keyed by ordinary logic.
 export { type LockOptions, lock } from './steps/index.ts';
 export {
-  actingAs,
-  type ActorDef,
   always,
-  defineActor,
   eachRow,
   longText,
   type IfItFails,
@@ -112,6 +109,7 @@ export {
   registerSecretProvider,
   registerSource,
   resolve,
+  resolveAsync,
   resolveDeep,
   t,
 } from './template/index.ts';

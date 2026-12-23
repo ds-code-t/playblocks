@@ -1,17 +1,17 @@
 // The Library's runner on a driver: what it says when a reveal does not work.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { data, getWorkerScope, Scope, withScope } from '../data/index.ts';
+import { defineIn, tempDir } from '../../scripts/testkit.ts';
+import { data, getWorkerScope, runInScope, Scope, withScope } from '../data/index.ts';
 import type { Driver } from '../driver/index.ts';
 import type { PbError } from '../registry/index.ts';
 import { useGrammar } from './core.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { registerCategory } from '../element-types/index.ts';
-import { resolve } from '../template/index.ts';
 import { setSettings } from '../settings/index.ts';
+import { resolve } from '../template/index.ts';
 
 const SHOP = JSON.parse(
   readFileSync(join(import.meta.dirname, '..', 'snapshot', 'fixtures', 'shop.json'), 'utf8'),
@@ -131,7 +131,6 @@ test('a reduced desktop tree: the step looks at the pixels before failing', asyn
 });
 
 test('a correction a profile defines fixes a bad desktop tree for steps', async (t) => {
-  const { defineIn, tempDir } = await import('../../scripts/testkit.ts');
   const { writeFileSync } = await import('node:fs');
   const dir = tempDir(t, 'pb-ovr-');
   writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
@@ -923,9 +922,8 @@ test('what narrows `anything` narrows it', async () => {
 });
 
 test('on a live session a user a line names is current after, or refused; full access has nothing to step out of', async (t) => {
-  const cwd = mkdtempSync(join(tmpdir(), 'pb-actors-'));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  writeFileSync(join(cwd, 'actors.yaml'), 'alice:\n  city: Oslo\n');
+  const cwd = tempDir(t, 'pb-users-');
+  defineIn(cwd, 'user', 'Alice', { values: { city: 'Oslo' } });
   const acted: string[] = [];
   const driver = {
     kind: 'browser',
@@ -934,14 +932,17 @@ test('on a live session a user a line names is current after, or refused; full a
     act: async (ref: string) => void acted.push(ref),
   } as unknown as Driver;
   const h = driverHost(driver, cwd);
-  await runOnDriver(h, 'User "Alice" clicks the 1st "Save" Button', { mode: 'full', timeout: 300 });
-  const said = await runOnDriver(h, 'log "{{user.city}}"', { mode: 'full', timeout: 300 });
-  assert.deepEqual(said.done, ['log: Oslo'], 'for the lines after it');
-  assert.equal(acted.length, 1);
-  await assert.rejects(
-    runOnDriver(h, 'User "Zed" clicks the 1st "Save" Button', { mode: 'full', timeout: 300 }),
-    /Zed/i,
+  const scope = new Scope('test', 'a session', getWorkerScope());
+  const line = (sentence: string) => runOnDriver(h, sentence, { mode: 'full', timeout: 300, scope });
+  await line('User "Alice" clicks the 1st "Save" Button');
+  // The lines after it are the same user's.
+  await line('save "{{$USER.city}}" as "city"');
+  assert.equal(
+    runInScope(scope, () => resolve('{{city}} {{$USER.name}}')),
+    'Oslo Alice',
   );
+  assert.equal(acted.length, 1);
+  await assert.rejects(line('User "Zed" clicks the 1st "Save" Button'), /there is no user "Zed"/);
   assert.equal(acted.length, 1);
   await runOnDriver(h, 'under the hood, click the 1st "Save" Button', { mode: 'full', timeout: 300 });
   assert.equal(acted.length, 2);

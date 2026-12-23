@@ -190,10 +190,6 @@ test('a declaration that says no kind, or a set that fills what is no input, is 
     /"a\.b" is no name of an input/,
   );
   assert.throws(
-    () => flow('Bad', { inputs: { page: { kind: 'data' } } }, none),
-    /"page" is no name of an input/,
-  );
-  assert.throws(
     () => flow('Bad', { inputs: { a: { kind: 'text' } }, sets: { one: { b: 1 } } }, none),
     /the set "one" fills "b", which it does not take/,
   );

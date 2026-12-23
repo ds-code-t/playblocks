@@ -26,6 +26,7 @@ import {
   lazyValue,
   onlyReference,
   reference,
+  reservedWhy,
   resolve,
   rootNames,
   runQuery,
@@ -59,8 +60,10 @@ function filledText(src: string): string | undefined {
   return textOf(r);
 }
 
-/** Why a reference finds nothing, where it reads by its name a run that nobody gave a key. */
+/** Why a reference finds nothing, where that can be told: no user acts, or it reads by its name a run that nobody gave a key. */
 export function ranWithNoKey(ref: string): string | undefined {
+  const said = reservedWhy(ref);
+  if (said) return said;
   const { name, rest } = /^`?(?<name>[^`.[\]]+)`?(?:\.(?<rest>.+))?$/.exec(ref.trim())?.groups ?? {};
   if (!name || !runWithNoKey(name)) return undefined;
   const key = name

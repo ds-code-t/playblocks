@@ -18,9 +18,10 @@
 //     import { define } from 'playblocks';
 //     export default define('shortcut', 'Save all', { otherwise: 'Control+Shift+S' });
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, extname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parse as parseBabel, parseExpression } from '@babel/parser';
-import { type CodeText, codeText, isCode, kindId, PbError } from '../registry/index.ts';
+import { type CodeText, codeText, holdsCode, isCode, kindId, PbError } from '../registry/index.ts';
 import { toPosix } from '../paths/index.ts';
 
 type Node = { type: string; start?: number | null; end?: number | null; [k: string]: unknown };
@@ -391,10 +392,73 @@ function importing(text: string, name: string): string {
   return imp ? text.replace(imp[0], line) : `${line}\n${text}`;
 }
 
+const isNode = (v: unknown): v is Node =>
+  !!v && typeof v === 'object' && typeof (v as Node).type === 'string';
+/** The nodes right inside one. */
+const inside = (n: Node): Node[] =>
+  Object.entries(n).flatMap(([k, v]) =>
+    k === 'loc' || k.endsWith('Comments') ? [] : [v].flat().filter(isNode),
+  );
+
+let library: Set<string> | undefined;
+/** The names playblocks gives code: what its index lets out, types left out. */
+function libraryNames(): Set<string> {
+  if (library) return library;
+  const index = fileURLToPath(new URL(`../index${extname(import.meta.url)}`, import.meta.url));
+  const names = new Set<string>();
+  for (const st of parsed(readFileSync(index, 'utf8'), index).body)
+    if (st.type === 'ExportNamedDeclaration' && st.exportKind !== 'type')
+      for (const x of st.specifiers as Node[])
+        if (x.exportKind !== 'type') names.add((x.exported as Node).name as string);
+  library = names;
+  return names;
+}
+
+/** The names a definition's code uses that playblocks gives and its file, whatever part of it, does not. */
+function namesMissing(text: string, shown: string): string[] {
+  const used = new Set<string>();
+  const made = new Set<string>(['undefined', 'arguments']);
+  const makes = (n: Node | null | undefined): void => {
+    if (n?.type === 'Identifier') made.add(n.name as string);
+    else if (n?.type === 'AssignmentPattern') makes(n.left as Node);
+    else if (n?.type === 'RestElement') makes(n.argument as Node);
+    else if (n?.type === 'ObjectProperty') makes(n.value as Node);
+    else if (n) for (const x of inside(n)) makes(x);
+  };
+  const walk = (n: Node): void => {
+    // A type is no value; what a cast is of is one.
+    if (n.type.startsWith('TS')) {
+      if (isNode(n.expression)) walk(n.expression);
+      return;
+    }
+    if (n.type === 'Identifier') {
+      used.add(n.name as string);
+      return;
+    }
+    if (n.type === 'ImportDeclaration') {
+      for (const s of n.specifiers as Node[]) makes(s.local as Node);
+      return;
+    }
+    for (const p of (n.params as Node[] | undefined) ?? []) makes(p);
+    if (/^(VariableDeclarator|Function|Class)/.test(n.type)) makes(n.id as Node | null);
+    if (n.type === 'CatchClause') makes(n.param as Node | null);
+    // The name of a member, of a property and of a method is no name of a value.
+    const named = n.computed ? undefined : (n.property ?? n.key);
+    for (const x of inside(n)) if (x !== named) walk(x);
+  };
+  const { body, call } = parsed(text, shown);
+  for (const st of body) walk(st);
+  // What stands beside the definition is not asked for: only what it makes counts.
+  used.clear();
+  if (call) walk(call);
+  return [...used].filter((name) => !made.has(name) && libraryNames().has(name));
+}
+
 /**
  * Write a definition into its file: a new file is the import and the call; in one that is there, only
- * what changed is put in place. Switched off, the parts it had are parked beside it. `parked`: the loose
- * parts kept beside it, a map each, in place of the ones there; left out, those stay.
+ * what changed is put in place. What its code names of playblocks' own (`cache`, `call`) is imported.
+ * Switched off, the parts it had are parked beside it. `parked`: the loose parts kept beside it, a map
+ * each, in place of the ones there; left out, those stay.
  */
 export function writeDefinitionFile(
   file: string,
@@ -408,14 +472,15 @@ export function writeDefinitionFile(
   shown = file,
 ): void {
   const head = `define(${sourceOf(d.kind)}, ${sourceOf(d.name)}, `;
-  if (!existsSync(file)) {
+  const before = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+  if (before === undefined) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(
       file,
       `${d.imports ?? "import { define } from 'playblocks';\n"}\nexport default ${head}${sourceOf(d.parts)});\n`,
     );
   } else {
-    const text = readFileSync(file, 'utf8');
+    const text = before;
     const was = definitionIn(text, shown);
     const at = was && ((parsed(text, shown).call?.arguments ?? []) as Node[])[2];
     if (!was || !at) throw new PbError('E_CONFIG', `${shown} holds no definition`);
@@ -429,6 +494,9 @@ export function writeDefinitionFile(
     }
     writeFileSync(file, next);
   }
+  const now = readFileSync(file, 'utf8');
+  const missing = now !== before && holdsCode(d.parts) ? namesMissing(now, shown) : [];
+  if (missing.length) writeFileSync(file, missing.reduce(importing, now));
   if (d.parked) writeFileSync(file, parkedAnew(readFileSync(file, 'utf8'), shown, d.parked));
   definitions.delete(file);
 }

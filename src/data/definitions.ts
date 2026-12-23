@@ -51,7 +51,7 @@ export interface DefinitionContext {
 export type DefinitionFn = (ctx: DefinitionContext) => unknown;
 
 /** A definition: its function and what it remembers between uses. */
-interface Definition {
+export interface Definition {
   name: string;
   fn: DefinitionFn;
   /** The kind of value it gives, written as a slot of a line writes it (`money`, `red/blue`). */
@@ -337,6 +337,25 @@ export async function holdDefinitions(names: string[], from: Scope = currentScop
     if (!d.settled?.length) await settleDefinition(d, from);
     d.held = { value: d.settled!.shift(), used: false };
     held.push(d);
+  }
+  return () => {
+    for (const d of held) d.held = undefined;
+  };
+}
+
+/**
+ * A definition under no name of its own: what code works out in a file that defines something else. `name`
+ * is how a failure and the trace say it.
+ */
+export const workedOut = (name: string, fn: DefinitionFn): Definition => ({ name, fn, made: 0 });
+
+/** Hold what definitions gave when they were read ahead, so a phrase reads that; returns the release. */
+export function holdUsed(uses: Iterable<{ def: Definition; value: unknown }>): () => void {
+  const held = new Set<Definition>();
+  for (const { def, value } of uses) {
+    if (def.held) continue;
+    def.held = { value, used: false };
+    held.add(def);
   }
   return () => {
     for (const d of held) d.held = undefined;

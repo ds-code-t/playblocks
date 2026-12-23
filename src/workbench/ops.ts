@@ -72,12 +72,12 @@ import {
   pickedNode,
   stepSaying,
   flowTestsFile,
-  loadActorFiles,
   loadDefinitions,
   ERROR_KINDS,
   parseSentence,
   readClaim,
   runProblems,
+  unknownUsers,
   typeSlips,
   tagFits,
   withBlockGrammar,
@@ -473,7 +473,6 @@ const specOpen = defineOp({
   async run(i: { file: string; outline?: boolean }, ctx) {
     const file = safePath(ctx.cwd, i.file);
     const model = parseSpec(readFileSync(file, 'utf8'), { flows: projectFlows(ctx.cwd, file) });
-    await loadActorFiles(ctx.cwd);
     loadDefinitions(ctx.cwd);
     if (!i.outline) {
       annotateSteps(model, ctx.cwd);
@@ -661,7 +660,7 @@ function checkSpecText(
       const slip = withBlockGrammar(c.grammar as never, () => {
         // A claim is asked about as the line it reads as.
         const plan = c.how === 'test' ? readClaim(sentence) : parseSentence(sentence);
-        for (const problem of runProblems(plan, (name) => flows.get(name)))
+        for (const problem of [...runProblems(plan, (name) => flows.get(name)), ...unknownUsers(plan)])
           out.push({ line: c.line, problem, sentence });
         return typeSlips(plan.sentence);
       });
@@ -743,11 +742,10 @@ const checkOp = defineOp({
   name: 'check',
   group: 'sentences',
   summary:
-    "Check every spec and every definition: pb() sentences the grammar does not read, a line that runs a flow with inputs it does not declare, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is and what stands beside a definition in its file",
+    "Check every spec and every definition: pb() sentences the grammar does not read, a line that runs a flow with inputs it does not declare or names a user there is none of, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is and what stands beside a definition in its file",
   tags: SPEC_READ,
   params: { file: { type: 'string', pos: 0, desc: 'one spec (default: all)' } },
   async run(i: { file?: string }, ctx) {
-    await loadActorFiles(ctx.cwd);
     try {
       loadDefinitions(ctx.cwd);
     } catch {
@@ -1520,7 +1518,6 @@ const flowsMap = defineOp({
   tags: SPEC_READ,
   params: { mermaid: { type: 'boolean', desc: 'Mermaid text only' } },
   async run(i: { mermaid?: boolean }, ctx) {
-    await loadActorFiles(ctx.cwd);
     loadDefinitions(ctx.cwd);
     const g = flowMap(ctx.cwd);
     const ids = new Map(g.nodes.map((n, k) => [n.id, `n${k}`]));

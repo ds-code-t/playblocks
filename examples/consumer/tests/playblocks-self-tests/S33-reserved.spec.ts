@@ -15,7 +15,7 @@ test('the system, the browsers and a project constant read like any other value'
   await pb('ensure "{{$BROWSER.tab.title}}" is "Account"');
   await pb('User "Alice" opens a new Browser as "Alice main"');
   await pb('ensure "{{$count($BROWSERS)}}" is "2"');
-  await pb('ensure "{{$BROWSERS[name = \'Alice main\'].owner}}" is "alice"');
+  await pb('ensure "{{$BROWSERS[name = \'Alice main\'].owner}}" is "Alice"');
   // $BROWSER is the browser in focus: the one just opened, until a switch.
   await pb('ensure "{{$BROWSER.name}}" is "Alice main"');
   await pb('switch to the 1st Browser, then ensure "{{$BROWSER.name}}" is "b1"');

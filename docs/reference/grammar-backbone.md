@@ -213,7 +213,7 @@ A kind is a category of words: the forms each word has, and what each must be ab
 | adds | Adds | `Add \| Adds Add` | What is added and taken away, in order. | `log "{{shipped}}" date plus 3 days minus 2 hours` |  |
 | add | Add | `[plus] 'plus' Amount:by \| [minus] 'minus' Amount:by` | One amount added, or taken away. | `log "{{total}}" money minus 5 dollars` |  |
 | amount | Amount | `Lit0 \| Ref \| NounP \| Group \| Pronoun` | What is added or taken away: a written or a stored value, what is read off a thing, what stands in parentheses, or what the phrase before gave. | `ensure the "Total" Cell money is the "Price" Cell money plus the "Tax" Cell money` |  |
-| ref | Ref | `REF` | A stored value or thing. | `enter "{{user.name}}" into the "Name" Textbox` |  |
+| ref | Ref | `REF` | A stored value or thing. | `enter "{{order.id}}" into the "Search" Textbox` |  |
 | ref.typed | Ref | `REF:of Parts:parts \| SLOT:of Parts:parts` | A stored value read as a kind of value, or one of its members. | `{{a}} number` |  |
 | ref.slot | Ref | `SLOT` | A slot: a stored value or thing whose kind the line says, checked against what fills it when its phrase runs. A slot for a word is filled before the line is read, and is that word. | `click 'Button/Link: {{target}}'` |  |
 
@@ -264,8 +264,8 @@ says who does the step
 
 | Key | Forms | Aliases | Fills | Tags | Note |
 |---|---|---|---|---|---|
-| `I` | word: `I` |  | actor.self |  | The person running the test does the step. |
-| `User` | word: `User` |  | actor.named |  | A named user does the step: `User "Ada" clicks …`. |
+| `I` | word: `I` |  | actor.self |  | The person running the test does the step, and is no user of the project. |
+| `User` | word: `User` |  | actor.named |  | A user of the project does the step, and acts for the rest of the group the line is in: `User "Ada" clicks …`. What is known of the user is `{{$USER.email}}`. |
 
 ### condition (grammar)
 

@@ -6,7 +6,8 @@
 // defineLive('CART', fn, { cache }) as {{$CART.items}}.
 //
 // Expressions are evaluated synchronously, so live and not-yet-known values are worked out before a
-// step reads them (refreshReserved, with the step's text) and read from that copy.
+// step reads them (refreshReserved, with the step's text) and read from that copy. One that holds parts
+// (`{{$USER}}`, `{{$USERS}}`) keeps no copy: each part is worked out as an expression reads it.
 import {
   arch,
   cpus,
@@ -21,6 +22,9 @@ import {
 import { PbError, withArticle } from '../registry/index.ts';
 
 type Fn = () => unknown | Promise<unknown>;
+
+/** Values by their names, each worked out only when it is read. */
+export type Parts = ReadonlyMap<string, () => unknown>;
 
 interface Reserved {
   kind: 'constant' | 'live';
@@ -38,6 +42,10 @@ interface Reserved {
   last?: Kept;
   /** Counts up as its values grow old before their time. */
   round: number;
+  /** What it holds now, asked each time an expression reads one of its parts; nothing where it holds none. */
+  parts?: () => (() => Parts) | undefined;
+  /** Why a reference to it finds nothing now. */
+  why?: () => string;
 }
 
 interface Kept {
@@ -101,6 +109,19 @@ export function defineBuiltIn(
   define(name, { kind, fn, builtIn: true, ...said });
 }
 
+/**
+ * PlayBlocks' own whose parts are read one by one, each filled as a data file's are: nothing is worked out
+ * that no expression reads. `parts` gives what it holds now, or nothing; `why` says why a reference to it
+ * finds nothing.
+ */
+export function definePartsBuiltIn(
+  name: string,
+  parts: NonNullable<Reserved['parts']>,
+  said: { about: string; example: string; why?: () => string },
+): void {
+  define(name, { kind: 'live', fn: () => undefined, parts, builtIn: true, ...said });
+}
+
 /** PlayBlocks' own reserved objects, each with what it holds and a path into it. */
 export function builtInReserved(): {
   name: string;
@@ -120,6 +141,15 @@ export function builtInReserved(): {
     }));
 }
 
+/** Why a reference finds nothing, where it reads a reserved object that can say. */
+export function reservedWhy(ref: string): string | undefined {
+  for (const name of reservedIn(ref)) {
+    const why = table.get(name)!.why?.();
+    if (why) return why;
+  }
+  return undefined;
+}
+
 /** The reserved names an expression or a sentence reads. */
 function reservedIn(text: string): string[] {
   const out = new Set<string>();
@@ -131,6 +161,7 @@ function reservedIn(text: string): string[] {
 export async function refreshReserved(text: string, liveCache = 250): Promise<void> {
   for (const name of reservedIn(text)) {
     const r = table.get(name)!;
+    if (r.parts) continue;
     const had = keptOf(r);
     const young = had?.round === r.round && Date.now() - had.at < (r.cache ?? liveCache);
     if (had && (r.kind === 'constant' || young)) continue;
@@ -143,11 +174,25 @@ export async function refreshReserved(text: string, liveCache = 250): Promise<vo
   }
 }
 
-/** The values to bind for an expression: those worked out so far (constants worked out now if they can be). */
+/** Makes the value of one whose parts are read one by one: the resolver's, which fills what they hold. */
+let asRead: (parts: () => Parts, name: string) => unknown = () => undefined;
+export function useParts(make: typeof asRead): void {
+  asRead = make;
+}
+
+/**
+ * The values to bind for an expression: those worked out so far (constants worked out now if they can be),
+ * and those whose parts are read as it reads them.
+ */
 export function reservedValues(src: string): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const name of reservedIn(src)) {
     const r = table.get(name)!;
+    if (r.parts) {
+      const parts = r.parts();
+      if (parts) out[name] = asRead(parts, `$${name}`);
+      continue;
+    }
     if (!r.last && r.kind === 'constant') {
       const v = r.fn();
       if (!(v instanceof Promise)) keep(r, v);

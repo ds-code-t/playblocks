@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import { isCode } from '../registry/index.ts';
+import { codeText, isCode } from '../registry/index.ts';
 import { importsOf, readDefinitionFile, writeDefinitionFile } from './index.ts';
 
 const FILE = `// The team's own word.
@@ -95,4 +95,25 @@ test('a definition written back changes only what changed; off parks its parts; 
     importsOf(own, join(dir, 'other', 'deep', 'x.ts')),
     /import \{ bare \} from '\.\.\/\.\.\/text\.ts';/,
   );
+});
+
+test('what the code of a definition names of playblocks and its file does not give is imported', (t) => {
+  const file = join(tempDir(t, 'pb-def-'), 'buyer.ts');
+  const code = `cache.oncePerTest(async ({ now }, ...rest) => {
+    const { body: made, id = now } = (await call('createBuyer', { at: rest })).body;
+    try { return { email: made.cache, id, when: new Date(), json: JSON.stringify(made) }; } catch (e) { throw e as TypeError; }
+  })`;
+  writeDefinitionFile(file, { kind: 'user', name: 'New buyer', parts: { values: codeText(code) } });
+  const head = () => readFileSync(file, 'utf8').split('\n').slice(0, 2);
+  assert.deepEqual(head(), ["import { cache, call, define } from 'playblocks';", '']);
+  // Written again with other code, it takes what that needs, once; plain parts need nothing, and a name
+  // playblocks does not have is left for whoever writes the file.
+  const { parts } = readDefinitionFile(file)!;
+  writeDefinitionFile(file, { kind: 'user', name: 'New buyer', parts: { ...parts, about: 'Somebody new.' } });
+  writeDefinitionFile(file, {
+    kind: 'user',
+    name: 'New buyer',
+    parts: { values: { id: codeText('ours(generate.guid())') } },
+  });
+  assert.deepEqual(head(), ["import { cache, call, define, generate } from 'playblocks';", '']);
 });

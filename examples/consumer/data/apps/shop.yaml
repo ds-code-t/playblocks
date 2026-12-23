@@ -3,4 +3,4 @@
 url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/login.html'
 login:
   steps:
-    - 'enter "{{user.credentials.user}}" into the "User" Textbox, then click the "Sign in" Button'
+    - 'enter "{{$USER.credentials.user}}" into the "User" Textbox, then click the "Sign in" Button'

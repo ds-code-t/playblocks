@@ -32,6 +32,7 @@ import { DEFAULT_SIGNALS, type SignalDef } from '../records/index.ts';
 import {
   defineKind,
   ERROR_CODES,
+  isCode,
   type KindDef,
   type KindEntry,
   type KindKeeping,
@@ -49,8 +50,15 @@ import {
   profileRows,
   removeWheneverLine,
   settingEntries,
+  SETTINGS_DEFAULTS,
 } from '../settings/index.ts';
-import { builtInReserved, functionEntries, sourceEntries } from '../template/index.ts';
+import {
+  builtInReserved,
+  functionEntries,
+  hasReference,
+  onlyReference,
+  sourceEntries,
+} from '../template/index.ts';
 import { BUILTIN_CAUSES } from './causes.ts';
 import { typePartsHere } from './core.ts';
 import { functionProblem } from './functions.ts';
@@ -631,6 +639,49 @@ const someSystem = (parts: Record<string, unknown>, what: string): string | unde
   Object.keys(parts).some((k) => !SHARED_PARTS.some((p) => p.key === k)) || parts.above !== undefined
     ? undefined
     : `it gives no ${what} for any system`;
+
+defineKind({
+  id: 'user',
+  label: 'Users',
+  tab: 'definitions',
+  step: 'name',
+  about:
+    'Someone the steps act as, by name. A user is information only (a role, an address, a login): naming one opens no browser and logs in nowhere.',
+  apart: true,
+  parts: [
+    { ...ABOUT, label: 'Who it is', about: 'Who it is, in a sentence.' },
+    { ...EXAMPLE, about: 'A step that names the user.' },
+    {
+      key: 'values',
+      label: 'What is known of the user',
+      kind: 'code',
+      adds: true,
+      first: true,
+      about:
+        "What is known of the user, each value by its name, read as {{$USER.email}} while the steps act as them: written here, one reference to a map of data ('{{users.bob}}'), or code that gives one, with its own caching (`cache.oncePerTest(async () => …)`). A value of the map may be code too.",
+      example: { role: 'admin', email: 'alice@example.com' },
+    },
+  ],
+  says: ({ values }) =>
+    typeof values === 'string'
+      ? `What ${values} holds.`
+      : values && typeof values === 'object' && !isCode(values)
+        ? `Known: ${Object.keys(values).join(', ')}.`
+        : '',
+  check: (key, parts) => {
+    if (key === SETTINGS_DEFAULTS.user)
+      return `no user is called "${key}": it is the person running the test, who is no user`;
+    if (!key.trim() || hasReference(key))
+      return `"${key}" is no name of a user: it is text, with no reference`;
+    const values = parts === 'off' ? undefined : parts.values;
+    return values === undefined ||
+      isCode(values) ||
+      (typeof values === 'string' && onlyReference(values) !== undefined) ||
+      (!!values && typeof values === 'object' && !Array.isArray(values))
+      ? undefined
+      : `"values" is a map, one reference to a map ('{{users.bob}}'), or code that gives one, not ${JSON.stringify(values)}`;
+  },
+});
 
 defineKind({
   id: 'shortcut',

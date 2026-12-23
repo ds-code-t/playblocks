@@ -342,7 +342,7 @@ window.pbBlocks = (() => {
 
   // ---- what the grammar's words mean (phrases.schema), for block info and the add-step picker ----
   // A step is a line of phrase blocks (sentence.js); its words come from the grammar's own schema.
-  const schema = () => window.pbSchema || { verbs: [], states: [], ops: [], actors: [], categories: [] };
+  const schema = () => window.pbSchema || { verbs: [], states: [], ops: [], categories: [] };
   /** What the words at the start of a text are, from the registry (phrases.schema's about): the longest word that fits. */
   const aboutOf = (text) => {
     const about = schema().about || {};
@@ -939,6 +939,8 @@ window.pbBlocks = (() => {
     // One that may be a map or a list instead is that where it is written as one.
     if (p.or && /^[[{]/.test(typed.trim())) return JSON.parse(typed);
     if (p.kind === 'text' || p.kind === 'choice') return typed;
+    // What a reference holds, in place of the code or the map that would give it (a user's values).
+    if (p.kind === 'code' && window.pbRef.onlyReference(typed) !== undefined) return typed.trim();
     if (p.kind === 'flag') return typed === 'true';
     try {
       return JSON.parse(typed);

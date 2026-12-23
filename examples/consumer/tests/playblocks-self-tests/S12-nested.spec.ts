@@ -1,7 +1,7 @@
 // Nesting: flows inside flows, named steps inside named steps, a flow run by a sentence,
 // describe blocks inside describe blocks, and test steps grouped with step().
 import { expect } from '@playwright/test';
-import { data, flow, pb, resolve, step, test } from 'playblocks';
+import { data, flow, pb, resolve, step, test, usePage } from 'playblocks';
 import { checkout, chooseAndFill } from '../../flows/checkout.ts';
 
 // A flow that reports what it can see: its input, what the test saved, what the group around its call holds.
@@ -51,10 +51,11 @@ test.describe('checkout', () => {
     await expect(pb('run "Peek" passing "nota" set to "x"')).rejects.toThrow(/takes no input "nota"/);
   });
 
-  test('a flow takes a page passed on purpose', async ({ browser }) => {
+  test('a flow acts where its caller is: code says which page that is', async ({ browser }) => {
     const other = await browser.newPage();
-    await pb('navigate to the "Kitchen" Page', { page: other });
-    await chooseAndFill({ name: 'Bo', page: other });
+    usePage(other);
+    await pb('navigate to the "Kitchen" Page');
+    await chooseAndFill({ name: 'Bo' });
     await expect(other.getByLabel('Full name')).toHaveValue('Bo');
     await other.close();
   });

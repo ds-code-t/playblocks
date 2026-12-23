@@ -54,14 +54,13 @@ export {
 } from './outcome.ts';
 export { hasPicture } from './pagequery.ts';
 export {
-  actingAs,
   type PbOptions,
   pb,
   runSentence,
   type StepMode,
   usePage,
 } from './run.ts';
-export { type ActorDef, defineActor, loadActorFiles } from './session.ts';
+export { unknownUsers } from './users.ts';
 export { auditPage } from './audit.ts';
 export { stillLooks } from './capture.ts';
 export { chooseOn, type DriverHost, type PhraseRan, runOnDriver } from './ondriver.ts';

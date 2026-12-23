@@ -28,7 +28,6 @@ test('a name the flow does not take, and an input that is left out', () => {
     'run "Checkout" passing "buyer" set to the "Ada" Row and "size" set to "Large" as "checkout"',
     'run "Greet"',
     'run "Greet" using the "admin" Profile',
-    'run "Greet" passing "who" set to "Bo" and "user" set to "Ada"',
     'run "Plain", then run "Worked"',
     'run "Nobody" passing "x" set to "1"',
     'run "tests/pay.spec.ts > Pay" passing "x" set to "1"',
@@ -36,6 +35,11 @@ test('a name the flow does not take, and an input that is left out', () => {
   assert.deepEqual(wrong('run "Checkout" passing "sise" set to "Large"'), [
     '"Checkout" takes no input "sise"',
   ]);
+  // No name is every flow's: who acts and where are no inputs.
+  for (const name of ['user', 'page'])
+    assert.deepEqual(wrong(`run "Greet" passing "who" set to "Bo" and "${name}" set to "Ada"`), [
+      `"Greet" takes no input "${name}"`,
+    ]);
   assert.deepEqual(wrong('run "Checkout" passing "size" set to "Large"'), [
     '"Checkout" needs its input "buyer" (Row)',
   ]);
