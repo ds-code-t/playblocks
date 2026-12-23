@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cz of docs/plan.md, urgent: what the pass of 5bn found, but the masks (findings 3 to 7 and 9), to completion
 started: 2026-12-23T11:35:11Z
-last seen: 2026-12-23T15:30:13Z
+last seen: 2026-12-23T15:30:15Z
 inbox mark: 2026-12-23T15:11:14Z
 
 ## Log
@@ -17,3 +17,4 @@ inbox mark: 2026-12-23T15:11:14Z
 - 2026-12-23T13:27:18Z 5cz: rebased on 5ch; running the browser files that have rows; holding to the row, after 5ct
 - 2026-12-23T13:28:36Z 5cz: rebased on 5cm; running the browser files that have rows in a scratch copy; holding to the row, after 5ct
 - 2026-12-23T14:09:46Z 5cz: rebased on 5cx, units green; browser guards run again there; waiting for 5cp and 5ct
+- 2026-12-23T15:30:15Z released step-5cz: Done, on main at edaebbdf: findings 3 to 7 and 9 of the pass of 5bn; the calls are in docs/open-items.md, small points under Bugs (Left by step 5cz), the guards and what to prove under Second pass
