@@ -1321,9 +1321,18 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const right = Math.max(...runs.map((r) => r.x + r.w));
     return { x, y, w: right - x, h: Math.max(...runs.map((r) => r.y + r.h)) - y };
   };
-  /** Above or left of where a page begins, no scroll brings it in. */
-  const offPage = ({ doc }: Nd, b: Box): boolean =>
-    b.x + b.w + scrollOf[doc].x <= 0 || b.y + b.h + scrollOf[doc].y <= 0;
+  /** Above or left of where a page begins, no scroll brings it in: neither the page's nor that of a box around it. */
+  const offPage = (n: Nd, b: Box): boolean => {
+    let { x, y } = scrollOf[n.doc];
+    if (b.x + b.w + x > 0 && b.y + b.h + y > 0) return false;
+    for (let e = ofEl(n.parent); e && e.name !== 'HTML'; e = ofEl(e.parent)) {
+      const [s, c] = [e.scrollR, e.clientR];
+      if (!e.box || !s || !c || STILL.test(overflowOf(e))) continue;
+      x += scrolled(e, e.box, 'x', s[0], s[2] - c[2]);
+      y += scrolled(e, e.box, 'y', s[1], s[3] - c[3]);
+    }
+    return b.x + b.w + x <= 0 || b.y + b.h + y <= 0;
+  };
   /** The colour letters are filled with; those drawn by their line, their shadow or the ground in their shape have none. */
   const lettersOf = ({ '-webkit-text-fill-color': fill }: NonNullable<Nd['style']>) =>
     strengthOf(fill) >= THRESHOLDS.opacity ? rgb(fill) : undefined;

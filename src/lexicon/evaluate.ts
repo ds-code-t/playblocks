@@ -191,10 +191,18 @@ export function thingIsNoValue(type: string): PbError {
   });
 }
 
+/** A value as its line writes it. */
+const writtenAs = (v: Value): string =>
+  v.slot?.written ??
+  (v.quote === 'template'
+    ? `{{${v.text}}}`
+    : v.quote === 'regex'
+      ? `/${v.text}/${v.flags ?? ''}`
+      : `"${v.text}"`);
+
 /** The refusal where `what` needs a value and the written one finds nothing, naming it as written. */
 export function foundNothing(v: Value, what: string, why?: string): PbError {
-  const written = v.slot?.written ?? (v.quote === 'template' ? `{{${v.text}}}` : `"${v.text}"`);
-  return new PbError('E_TEMPLATE', `${what} needs a value, and ${written} found nothing`, {
+  return new PbError('E_TEMPLATE', `${what} needs a value, and ${writtenAs(v)} found nothing`, {
     possibleCause:
       why ?? 'this may be because nothing saved that value before this step, and it has no default',
   });
@@ -221,8 +229,23 @@ export const foundName = (o: FoundValue): string =>
 /** A noun says how many of a set are meant, and which: of things on a page, or of what is found in a text. */
 const isNoun = (o: Operand | Fixed<unknown>): o is Thing | FoundValue =>
   o.kind === 'thing' || o.kind === 'found';
+/** A thing as a failure names it, or what is looked for in a text: its type, with the name it goes by (`Button "Save"`). */
 const nounName = (o: Thing | FoundValue): string =>
-  o.kind === 'found' ? foundName(o) : (o.type ?? 'element');
+  o.kind === 'found' ? foundName(o) : `${o.type ?? 'element'}${o.name ? ` ${writtenAs(o.name)}` : ''}`;
+
+/** The refusal of a plural where one is there: it means more than one, as in plain English. */
+export const notSeveral = (type: string, said: string, n: number, one = type): PbError =>
+  new PbError('E_NOT_FOUND', `"${type}" means more than one; ${n} found: ${said}`, {
+    possibleCause: n
+      ? `this may be because a plural asks for more than one, and only one is here (the ${one}, or any ${one}, takes one)`
+      : undefined,
+  });
+
+/** A plural alone says neither how many nor each of them, so an action takes none: it stops at several, and at one. */
+function refusePlural(o: Operand, n: number): void {
+  if (!n || o.kind !== 'thing' || !o.plural || !meansOne({ ...o, plural: undefined })) return;
+  throw n > 1 ? severalFit(n, nounName(o)) : notSeveral(o.type ?? 'element', nounName(o), n);
+}
 
 /** What a written value gives, before any kind of value reads it: undefined where its reference finds nothing. */
 function givenBy<N>(v: Value, a: Adapter<N>): unknown {
@@ -497,7 +520,7 @@ export class Evaluator<N> {
         possibleCause: `this may be because nothing says which is meant: a place does (the first ${foundName(o)} in …), "a" takes the first, and "every" all of them`,
       });
     if (o.filters.some((f) => f.kind === 'couple' && f.word === 'near' && !f.not)) return found.slice(0, 1);
-    throw severalFit(found.length, `the ${o.type ?? 'element'} it names`);
+    throw severalFit(found.length, nounName(o));
   }
 
   /**
@@ -1364,7 +1387,7 @@ export class Evaluator<N> {
     const msg = `every ${name}: none was found, and every needs at least one`;
     if (how === 'fail')
       throw new PbError('E_NOT_FOUND', msg, {
-        possibleCause: `this may be because nothing matched yet; "any ${name}" is the form that allows none (the empty-set setting can lower this)`,
+        possibleCause: `this may be because nothing matched yet (any ${name} allows none; the empty-set setting can lower this)`,
       });
     if (how === 'warn') this.warn(msg);
   }
@@ -1909,7 +1932,7 @@ export class Evaluator<N> {
     const nowhere = this.#notThere as Thing | undefined;
     if (pass && subject.kind === 'found' && nowhere)
       this.warn(
-        `no ${foundName(subject)} was found because nothing was there to look in: no ${nounName(nowhere)}${nowhere.name ? ` "${nowhere.name.text}"` : ''}`,
+        `no ${foundName(subject)} was found because nothing was there to look in: no ${nounName(nowhere)}`,
       );
     if (pass) this.lookedBy(subject, lostIn);
     // Those it does not hold of say why; where fewer would have to hold (`no`, `at most 2`), those it holds of.
@@ -1940,7 +1963,12 @@ export class Evaluator<N> {
    * What an action takes of several things, each as it says itself (`no "A" Button and 2 "B" Buttons`): all
    * of them, or, joined by `or`, the first there is. One that is not there yet leaves none, to be waited for.
    */
-  private async ofSeveral(o: ValueList, scope?: N, asked = false): ReturnType<Evaluator<N>['targets']> {
+  private async ofSeveral(
+    o: ValueList,
+    scope?: N,
+    asked = false,
+    acts = false,
+  ): ReturnType<Evaluator<N>['targets']> {
     const how = quantityOf(o.how?.word ?? (o.by === 'or' ? 'any' : 'every'));
     if (!how || (how.word !== 'every' && how.word !== 'any'))
       throw new PbError('E_INPUT', `"${o.how!.word} of (…)" goes with a check, not with an action`, {
@@ -1951,7 +1979,7 @@ export class Evaluator<N> {
     let idle: 'no' | 'empty' | undefined;
     let late = false;
     for (const x of o.items) {
-      const got = await this.targets(x, scope, asked).catch((e) => {
+      const got = await this.targets(x, scope, asked, acts).catch((e) => {
         if (how.word === 'every' || (e as PbError).code !== 'E_NOT_FOUND') throw e;
         return { items: [], noAction: undefined };
       });
@@ -1966,16 +1994,18 @@ export class Evaluator<N> {
 
   /**
    * What an action acts on: every and any act on each member; on an empty set every
-   * fails (the setting), any does nothing; no acts on nothing (the "no action" label). `asked`: as for `set`.
+   * fails (the setting), any does nothing; no acts on nothing (the "no action" label). `asked`: as for `set`;
+   * `acts`: for a word that acts, which takes no plural alone.
    */
   async targets(
     given: Operand,
     scope?: N,
     asked = false,
+    acts = false,
   ): Promise<{ items: Item<N>[]; noAction?: 'no' | 'empty' }> {
     const o = await this.thingOf(given);
     this.noNothing(o);
-    if (o.kind === 'list') return this.ofSeveral(o, scope, asked);
+    if (o.kind === 'list') return this.ofSeveral(o, scope, asked, acts);
     this.lostIn = undefined;
     const quant = isNoun(o) ? o.quant : undefined;
     const own = quant ? this.quantifier(quant, o.kind === 'thing' ? o.type : undefined) : undefined;
@@ -1989,6 +2019,7 @@ export class Evaluator<N> {
     const how = isNoun(o) ? quantityIn(o) : undefined;
     if (!how) {
       const items = this.meant(o, await this.set(o, scope, asked));
+      if (acts) refusePlural(o, items.length);
       // Of a group joined by `or`, the first that is as said.
       const one = o.kind === 'thing' && !!o.among && !eachNamed(o);
       return { items: one ? items.slice(0, 1) : items };

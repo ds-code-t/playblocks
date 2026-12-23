@@ -164,19 +164,19 @@ function keepFailureFrame(
 
 /**
  * At the end of a failed test: the frame and the composite of the page its failure was on, as it was
- * read then (`held`), else as it is now. Where the failing step was on no page, `aside` says why, and all
- * that is kept says that the page is another one. Never throws.
+ * read then (`held`), else as it is now. Where the failing step was on no page, `aside` says why and when,
+ * and all that is kept says that the page is another one. Never throws.
  */
 export async function keepFailureCopy(
   ti: TestInfo,
   page: Page | undefined,
-  { held, aside }: { held?: FailureRead; aside?: string } = {},
+  { held, aside }: { held?: FailureRead; aside?: { why: string; when: When } } = {},
 ): Promise<void> {
   if (ti.status === ti.expectedStatus || (!held && (!page || page.isClosed?.()))) return;
   if (!diagnosisOn(timelineOf(currentSettings(getTestScope(ti))).failureDiagnosis)) return;
   const name = aside ? ASIDE : AT_FAILURE;
   const out: string[] = aside
-    ? [`- The step was on no page (${aside}): what follows is of another page the test had open`]
+    ? [`- The step was on no page (${aside.why}): what follows is of another page the test had open`]
     : [];
   const kept = { evidence: [] as Evidence[], files: [] as string[] };
   found.set(ti, kept);
@@ -184,8 +184,10 @@ export async function keepFailureCopy(
   mkdirSync(dir, { recursive: true });
   // The level of the test that failed (this runs after its body, outside its scope).
   try {
-    const at = held ?? (await readFailure(ti, page, 'hardFailure', getTestScope(ti)));
-    if (!at) return;
+    const read = held ?? (await readFailure(ti, page, 'hardFailure', getTestScope(ti)));
+    if (!read) return;
+    // Read at the test's end, a page is kept with the step it is told for.
+    const at = aside ? { ...read, when: aside.when } : read;
     const ax = at.ax && writtenAxTree(at.ax);
     if (ax) {
       cutShown.set(at.page, ax.words);
@@ -211,7 +213,7 @@ export async function keepFailureCopy(
       const line = out.push('- No frame of the page: it could not be written') - 1;
       keepFailureFrame(ti, at, name, {
         snap,
-        aside,
+        aside: aside?.why,
         told: (id) => {
           out[line] =
             `- The page at the failure, kept as frame ${id} of the run record (its tree, style sheets and pictures; no scripts): \`playblocks frames.page --launch <launch> --frame ${id}\` draws it`;

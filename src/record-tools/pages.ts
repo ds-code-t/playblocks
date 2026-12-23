@@ -43,12 +43,14 @@ export interface RunPages {
   /** Every step, by its index in the test (1 first). */
   steps: Map<number, Entry>;
   pages: KeptPage[];
-  /** The page kept of the failure of a step that was on none: no step's page, and why. */
-  aside?: KeptPage & { why: string };
+  /** Why each step that was on no page as it failed was on none. */
+  nowhere: Map<number, string>;
+  /** The page kept of the failure of a step that was on none: no step's page. */
+  aside?: KeptPage;
 }
 
-/** Why a page kept of a failure is not the failing step's, which was on none. */
-const asideOf = (e: Entry): string | undefined => (e.d as { aside?: string } | undefined)?.aside;
+/** Whether a page kept of a failure is not the failing step's, which was on none. */
+const isAside = (p: KeptPage): boolean => !!(p.entry.d as { aside?: string } | undefined)?.aside;
 
 export function pagesOf(results: string, run: RunRecord): RunPages {
   const entries = readLog(join(results, run.id));
@@ -59,12 +61,16 @@ export function pagesOf(results: string, run: RunRecord): RunPages {
     return file && existsSync(file) ? [{ file, entry }] : [];
   });
   const steps = new Map(entries.flatMap((e) => (e.k === 'step' && e.st ? [[e.st, e] as const] : [])));
-  const [aside] = pages.flatMap((p) => ({ ...p, why: asideOf(p.entry) ?? '' })).filter((p) => p.why);
+  const nowhere = new Map(
+    entries.flatMap((e) => (e.k === 'nowhere' && e.st ? [[e.st, e.msg] as const] : [])),
+  );
+  const aside = pages.find(isAside);
   return {
     run,
     entries,
     steps,
-    pages: pages.filter((p) => !asideOf(p.entry)).sort((a, b) => a.entry.t - b.entry.t),
+    pages: pages.filter((p) => !isAside(p)).sort((a, b) => a.entry.t - b.entry.t),
+    nowhere,
     ...(aside ? { aside } : {}),
   };
 }
@@ -83,8 +89,9 @@ export function stepOf(r: RunPages, st: number, ref: string): Entry {
 const windowAt = (r: RunPages, st: number): KeptPage | undefined =>
   r.pages.findLast((p) => p.entry.st === st && /: the window at the failure$/.test(p.entry.msg));
 
-/** Whether a step was on no page as it failed, nor in an app, so that no page and no words on one are its. */
-const onNone = (r: RunPages, st: number): boolean => r.aside?.entry.st === st && !windowAt(r, st);
+/** Why a step was on no page as it failed, nor in an app, so that no page and no words on one are its. */
+export const onNone = (r: RunPages, st: number): string | undefined =>
+  windowAt(r, st) ? undefined : r.nowhere.get(st);
 
 /**
  * What a run kept of its failure, as `snap:<run>.failure` gives it: the window of the app the step that ended

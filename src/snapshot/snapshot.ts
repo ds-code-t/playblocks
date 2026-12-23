@@ -272,7 +272,7 @@ function intersect(a: Box, b: Box): Box | undefined {
  * scroll range does not reach: to the middle, as a person does, clear of the bars that stay at the
  * edges, as far as the range goes. The range never goes below zero: a page a scrollbar's width
  * narrower than the window has nothing to scroll sideways, not a negative amount (which would send
- * headed sessions to resize the window).
+ * headed sessions to resize the window). `short`: how much of it may still be cut off at the end of the range.
  */
 export function scrollDelta(
   b: Box,
@@ -280,6 +280,7 @@ export function scrollDelta(
   axis: 'x' | 'y',
   min: number,
   max: number,
+  short = 0.5,
 ): number | undefined {
   min = Math.min(0, min);
   max = Math.max(0, max);
@@ -288,7 +289,7 @@ export function scrollDelta(
   if (p < cp) d = p - cp;
   else if (p + size > cp + csize) d = Math.min(p - cp, p + size - (cp + csize));
   if (!d) return 0;
-  if (d < min - 0.5 || d > max + 0.5) return undefined;
+  if (d < min - short || d > max + short) return undefined;
   const middle = p + size / 2 - (cp + csize / 2);
   return Math.round(size < csize ? Math.min(max, Math.max(min, middle)) : d);
 }
@@ -901,11 +902,16 @@ export class Snapshot {
       /** A strip at an edge (under 8 px and under half the element) counts as out of sight. */
       const strip = (part: Box) =>
         (part.h < least && part.h < cur.h / 2) || (part.w < least && part.w < cur.w / 2);
+      /** What shows of it, but not a line of one pixel at an edge (the titles a grid keeps behind its head). */
+      const shown = (part: Box | undefined) =>
+        part && ((part.h <= 1 && part.h < cur.h / 2) || (part.w <= 1 && part.w < cur.w / 2))
+          ? undefined
+          : part;
       for (let c = at.cuts; c; c = c.out) {
         const a = c.node as SNode & { box: Box };
         const along = holdsStill(c.how) ? this.#movedAlong(n, a) : undefined;
         const still = holdsStill(c.how) && !along;
-        const part = intersect(cur, a.box);
+        const part = shown(intersect(cur, a.box));
         const stays = fixed && c.frame;
         if (c.frame) fixed = c.fixed;
         if (part && (still || a.box.w < least || a.box.h < least || !strip(part))) continue;
@@ -921,7 +927,8 @@ export class Snapshot {
           return;
         }
         const { min, max } = along ?? rangeOf(numbers(c.scroll), c.how);
-        const dx = scrollDelta(cur, a.box, 'x', min.x, max.x);
+        // The last title may stay cut at its edge: a head is a little wider than its rows (their borders).
+        const dx = scrollDelta(cur, a.box, 'x', min.x, max.x, along && Math.min(SCROLLBAR, cur.w / 2));
         const dy = scrollDelta(cur, a.box, 'y', min.y, max.y);
         if (dx === undefined || dy === undefined) {
           if (part) continue;

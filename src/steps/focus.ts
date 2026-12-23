@@ -327,11 +327,13 @@ export async function closing<T>(info: TestInfo | undefined, close: () => Promis
 const nowhere = new WeakSet<object>();
 /** Whether an error says that a step had no page to be on, or that nothing says which of several it is. */
 export const onNoPage = (e: unknown): boolean => nowhere.has(e as object);
-const leftNowhere = (...said: ConstructorParameters<typeof PbError>): PbError => {
-  const e = new PbError(...said);
-  nowhere.add(e);
+/** An error that leaves its step on no page. */
+export function ledNowhere<E>(e: E): E {
+  if (e && typeof e === 'object') nowhere.add(e);
   return e;
-};
+}
+const leftNowhere = (...said: ConstructorParameters<typeof PbError>): PbError =>
+  ledNowhere(new PbError(...said));
 
 /** A page given on purpose is where the steps go, or nowhere. */
 export const givenClosed = (): PbError =>

@@ -66,7 +66,7 @@ import {
 } from './trend.ts';
 import { matcherOf } from '../search-core/index.ts';
 import { runsOwn } from './owncost.ts';
-import { failureOf, inTabOf, looksAtFailure, newOnPage, pageAfter, pagesOf } from './pages.ts';
+import { failureOf, inTabOf, looksAtFailure, newOnPage, onNone, pageAfter, pagesOf } from './pages.ts';
 import { categoryTokens, entryInCategory, stepIndexes } from './sentence.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
@@ -460,8 +460,9 @@ interface Found {
   said?: Said;
 }
 
-/** Where a person read words: in the window, or further on the page. */
-const onScreen = (beyond?: boolean) => (beyond ? 'on the page, out of the window' : 'on screen');
+/** Where a person read words: in the window, or further on the page, and whether that page was the step's. */
+const onScreen = (page: ScreenWords, beyond?: boolean) =>
+  `${page.aside ? 'on another page of the test, ' : ''}${beyond ? 'on the page, out of the window' : 'on screen'}`;
 
 function scanRuns(results: string, runs: RunRecord[], q: string, inWhat: string[]): Found[] {
   const m = matcherOf(q);
@@ -505,7 +506,7 @@ const findText = defineOp({
       .map((h) =>
         h.e
           ? `${entryLine(h.e, ptrOf(h.r))}  [${h.m}]`
-          : `${ptrOf(h.r)} ${onScreen(h.said!.beyond)} at step ${h.page!.st ?? '?'} (${h.page!.at ?? ''}): …${snippet(h.said!.text, h.m)}…`,
+          : `${ptrOf(h.r)} ${onScreen(h.page!, h.said!.beyond)} at step ${h.page!.st ?? '?'} (${h.page!.at ?? ''}): …${snippet(h.said!.text, h.m)}…`,
       );
     return reply(
       hits.length
@@ -551,7 +552,7 @@ const findFirst = defineOp({
       .map(([k, h]) =>
         h.e
           ? `${k}: step ${h.e.st ?? '?'} ${ptrOf(r)}/e${h.e.id} at ${h.e.t} ms: ${h.e.msg}`
-          : `${onScreen(h.said!.beyond)}: step ${h.page!.st ?? '?'} (${h.page!.at ?? ''}) at ${t(h)} ms`,
+          : `${onScreen(h.page!, h.said!.beyond)}: step ${h.page!.st ?? '?'} (${h.page!.at ?? ''}) at ${t(h)} ms`,
       );
     return reply(lines.length ? lines : [`"${i.q}" does not appear in ${ptrOf(r)}`], i.tok);
   },
@@ -872,6 +873,9 @@ export const shotsAt = defineOp({
     const results = resultsDir(ctx.cwd);
     const r = runOf(results, i.run);
     const kept = pagesOf(results, r);
+    const none = i.step === undefined ? undefined : onNone(kept, i.step);
+    if (none)
+      return reply([`no picture by step ${i.step} in ${ptrOf(r)}: it was on no page (${none})`], i.tok);
     // What a step left is on the tab it was in: another one's picture and page are not of it.
     const m = momentsOf((i.step === undefined ? kept : inTabOf(kept, i.step)).entries);
     const f = i.step !== undefined ? pictureOfStep(m, i.step) : momentAt(m, i.t ?? 0).picture;
@@ -923,7 +927,7 @@ const shotsFind = defineOp({
     return reply(
       [
         hit
-          ? `first ${onScreen(hit.said.beyond)} at step ${hit.page.st ?? '?'} (${hit.page.at ?? ''}): …${snippet(hit.said.text, hit.said.m)}…`
+          ? `first ${onScreen(hit.page, hit.said.beyond)} at step ${hit.page.st ?? '?'} (${hit.page.at ?? ''}): …${snippet(hit.said.text, hit.said.m)}…`
           : `"${i.q}" was not seen on screen in ${ptrOf(r)} (what was kept: pages before element actions, the failure copy)`,
       ],
       i.tok,

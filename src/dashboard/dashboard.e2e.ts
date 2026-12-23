@@ -84,7 +84,7 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     await page.click('#runs tbody tr[data-run]');
     assert.match(
       await page.locator('#detail').innerText(),
-      /the test failed here: pay[\s\S]*boom[\s\S]*case=CASE-7/i,
+      /the test's first failure: pay[\s\S]*boom[\s\S]*case=CASE-7/i,
     );
     await page.selectOption('#f-status', '');
     await page.selectOption('#f-tag', '@smoke');

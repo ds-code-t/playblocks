@@ -395,12 +395,12 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     }
     return false;
   };
-  const { under, tableUnder, headed: underTitle } = columns(env.box);
+  const { under, tableUnder, tablesUnder, headed: underTitle } = columns(env.box);
   const underHeader = (h: Element): Element[] => {
     if (!B(h)) return [];
     const t = tableUnder(h);
     const inColumn = (e: Element) => under(h, e);
-    const typedIn = allOfType(t).filter(inColumn);
+    const typedIn = tablesUnder(h).flatMap(allOfType).filter(inColumn);
     if (typedIn.length) return typedIn;
     // A Field or a Column is a value cell under its header, whatever the type's own elements are.
     const cellsWanted =

@@ -187,6 +187,53 @@ test("a table in another's cell keeps its own columns, and titles in a table of 
   );
 });
 
+test('a head in a table of its own may hold more than its titles, and the rows more than their cells', () => {
+  const cell = (tag: string, id: string, i: number, y: number, holds = id) =>
+    `<${tag} id="${id}" data-pb-box="${i * 80},${y},80,20">${holds}</${tag}>`;
+  const row = (tag: string, cells: string[], y: number) =>
+    `<tr data-pb-box="0,${y},160,20">${cells.map((c, i) => cell(tag, c, i, y)).join('')}</tr>`;
+  const titles = row('th', ['Item', 'Qty'], 0);
+  const undrawn = '<tr data-pb-display="none"><td></td><td></td><td></td><td></td></tr>';
+  const fields = `<tr>${[0, 1].map((i) => cell('td', `f${i}`, i, 20, `<input id="by${i}" data-pb-box="${i * 80},20,60,20">`)).join('')}</tr>`;
+  const body = [1, 2, 3].map((n) => row('td', [`i${n}`, `q${n}`], 40 + n * 20)).join('');
+  const grid = (head: string, rows = `<table><tbody>${body}</tbody></table>`) =>
+    page(
+      `<div data-pb-box="0,0,200,120"><div><table><thead>${head}</thead></table></div><div>${rows}</div></div>`,
+    );
+  // The titles once more, behind the head: all but a line of a pixel of them is over the box of the rows.
+  const again = ['Item', 'Qty']
+    .map((t, i) => `<th id="again${i}" data-pb-box="${i * 80},41,80,20">${t}</th>`)
+    .join('');
+  const behind = `<div data-pb-box="0,60,200,60" data-pb-ov="auto" data-pb-scroll="0,0,160,80,160,60"><table><thead><tr>${again}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const grids: Record<string, Snapshot> = {
+    'one more title with no words, over the scrollbar': grid(
+      titles.replace('</tr>', `${cell('th', 'bar', 2, 0, '')}</tr>`),
+    ),
+    'fields to filter by': grid(titles + fields),
+    'a row that is not drawn': grid(titles + undrawn, `<table><tbody>${body}${undrawn}</tbody></table>`),
+    'the table of the rows in an element that says it is a grid': grid(
+      titles,
+      `<div role="grid"><table role="presentation"><tbody>${body}</tbody></table></div>`,
+    ),
+    'its titles once more behind it': grid(titles, behind),
+  };
+  for (const [what, s] of Object.entries(grids)) {
+    assert.deepEqual(ids(s, 'every "Qty" Cell'), ['q1', 'q2', 'q3'], what);
+    assert.deepEqual(ids(s, 'every "q2" Cell'), [], `${what}: called by its title`);
+    assert.deepEqual(ids(s, 'every Column Header of the Cell containing "q2"'), ['Qty'], what);
+    assert.deepEqual(ids(s, 'every "Qty" Column Header'), ['Qty'], what);
+  }
+  // What a column is filtered by is under its title.
+  assert.deepEqual(ids(grids['fields to filter by']!, 'the "Qty" Header Filter'), ['by1']);
+  assert.deepEqual(ids(grids['fields to filter by']!, 'the "Qty" Textbox'), ['by1']);
+  // One more title that says something is one of another table's, and so are other titles in the rows'.
+  assert.deepEqual(
+    ids(grid(titles.replace('</tr>', `${cell('th', 'More', 2, 0)}</tr>`)), 'every "Qty" Cell'),
+    [],
+  );
+  assert.deepEqual(ids(grid(titles, behind.replace('>Item<', '>Lot<')), 'every "Item" Cell'), []);
+});
+
 test('a title that its box cuts off comes with its rows as they scroll, and a row that only measures holds none', () => {
   const at = (tag: string, id: string, x: number, y: number) =>
     `<${tag} id="${id}" data-pb-box="${x},${y},80,20">${id}</${tag}>`;
@@ -226,6 +273,8 @@ test('a title that its box cuts off comes with its rows as they scroll, and a ro
   // Not where the head stands elsewhere than its rows, nor where these go no way either.
   const level = (g: Snapshot, id: string) => g.byEl.get(g.doc.querySelector(`#${id}`)!)!.level;
   assert.equal(level(grid(80), 'C'), 'visible');
+  // At the end of their way the last title may be cut at its edge: a head is a little wider than its rows.
+  assert.equal(level(grid(0, -2), 'D'), 'reachable');
   assert.equal(level(grid(80, 0), 'C'), 'hidden');
   assert.equal(level(grid(0, 0, 'data-pb-ov="hidden"'), 'D'), 'hidden');
 });

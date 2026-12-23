@@ -6,7 +6,7 @@
 // page is not asked for.
 import type { Page, TestInfo } from '@playwright/test';
 import { own } from '../own/index.ts';
-import { saidBy } from '../records/index.ts';
+import { recordEvent, saidBy, type When, whenNow } from '../records/index.ts';
 import type { FailureRead } from './failurecopy.ts';
 import { onNoPage } from './focus.ts';
 import { answered, outcome } from './outcome.ts';
@@ -20,8 +20,8 @@ interface Failed {
   page?: Page;
   /** Why it was on none, as the error said it then, or the app it was in. */
   nowhere?: string;
-  /** When, as the rows of its page's watch say it. */
-  at: string;
+  /** When, and in which step. */
+  when: When;
   /** The page as it was read then. */
   read?: FailureRead;
 }
@@ -31,7 +31,11 @@ const KEPT = 50;
 
 const firstLine = (s: string): string => s.replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0];
 
-/** Something failed on this page, or in an app over it; the first to say so for an error is the nearest to it. */
+/**
+ * Something failed on this page, or in an app over it; the first to say so for an error is the nearest to it.
+ * A page that is closed by then is none, and the record says of each step that failed on none that it did,
+ * and why.
+ */
 export function noteFailedPage(
   ti: TestInfo | undefined,
   error: unknown,
@@ -40,7 +44,8 @@ export function noteFailedPage(
 ): void {
   const says = (error as Failed['error'] | undefined)?.message;
   if (!ti || typeof says !== 'string') return;
-  const nowhere = app ? `it was in the "${app}" App` : onNoPage(error) ? firstLine(says) : undefined;
+  const gone = onNoPage(error) || !!on?.isClosed?.();
+  const nowhere = app ? `it was in the "${app}" App` : gone ? firstLine(says) : undefined;
   if (!nowhere && !on) return;
   const was = failures.get(ti) ?? [];
   if (was.some((f) => f.error === error)) return;
@@ -51,11 +56,16 @@ export function noteFailedPage(
       {
         error: error as Failed['error'],
         ...(nowhere ? { nowhere } : { page: on }),
-        at: new Date().toISOString(),
+        when: whenNow(),
       },
     ].slice(-KEPT),
   );
+  if (nowhere) recordEvent({ type: 'nowhere', why: nowhere });
 }
+
+/** The page something failed on; none where it was on none. */
+export const pageFailedOn = (ti: TestInfo | undefined, error: unknown): Page | undefined =>
+  ti && failures.get(ti)?.find((f) => f.error === error)?.page;
 
 /** Pages held as they were read, of the latest failures: a page of 5,000 elements is some 15 MB. */
 const HELD = 2;
@@ -98,8 +108,8 @@ export function holdRead(ti: TestInfo, error: unknown, read: FailureRead | undef
 interface FailedPages {
   /** The page its first error was on; for an error outside every step the page in focus, else the test's own. */
   page?: Page;
-  /** Why the step that failed was not on it: it was on no page, and this is one the test had open. */
-  aside?: string;
+  /** Why the step that failed was not on it, and when: it was on no page, and this is one the test had open. */
+  aside?: { why: string; when: When };
   /** What was read of it then. */
   read?: FailureRead;
   /** When the last of its errors was; not told where one was outside every step. */
@@ -125,11 +135,11 @@ export function failedPages(ti: TestInfo, own: Page | undefined): FailedPages {
   const hard = failed(ti.errors.find((e) => !softs.some((s) => says(e).includes(s))));
   return {
     page: first?.read?.page ?? [first?.page, tabLeft(ti), own].find((p) => p && !p.isClosed()),
-    ...(first?.nowhere ? { aside: first.nowhere } : {}),
+    ...(first?.nowhere ? { aside: { why: first.nowhere, when: first.when } } : {}),
     ...(first?.read ? { read: first.read } : {}),
     at: each.every((f) => f !== undefined)
       ? each
-          .map((f) => f.at)
+          .map((f) => new Date(f.when.at).toISOString())
           .sort()
           .at(-1)
       : undefined,

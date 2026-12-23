@@ -26,6 +26,7 @@ import {
   foundNothing,
   isNotThere,
   isCount,
+  isDataType,
   isNotComparable,
   isValue,
   eachNamed,
@@ -553,7 +554,8 @@ async function lexRead(
   const many = namesSeveral(q);
   // So many of a set (`save 2 Rows`): as many as an action takes.
   const counted = q.kind === 'thing' && !!q.count;
-  const look = async () => (counted ? (await p.ev.targets(q)).items : p.ev.meant(q, await p.ev.set(q)));
+  const look = async () =>
+    counted ? (await waitedTargets(q, p.ev, end)).items : p.ev.meant(q, await p.ev.set(q));
   let items = await look();
   // What the words name is waited for: one, or two where a plural names several. `any` may be none.
   const each = eachNamed(q);
@@ -709,18 +711,22 @@ const lostCause = (lostIn: string | undefined): string | undefined => lostIn && 
 const IT_NOT_SO =
   '`it` is what the step before found, and what the line says of it does not hold (what stands after `it` narrows it)';
 
-/** The members of what the evaluator reads, waited for as an action waits for its thing. */
+/**
+ * The members of what the evaluator reads, waited for as an action waits for its thing: until there are as
+ * many as it says (`2 Buttons`), and one of `every`. What stands in data is there or not.
+ */
 async function waitedTargets(
   q: Operand,
   ev: Evaluator<PageNode | DataNode>,
   end: number,
+  acts = false,
 ): ReturnType<Evaluator<PageNode | DataNode>['targets']> {
-  let t = await ev.targets(q);
-  while (!t.items.length && !t.noAction && Date.now() < end) {
+  const live = q.kind !== 'thing' || !isDataType(q.type);
+  for (;;) {
+    const t = await whileComing(live, end, () => ev.targets(q, undefined, false, acts));
+    if (t.items.length || t.noAction || Date.now() >= end) return t;
     await pause();
-    t = await ev.targets(q);
   }
-  return t;
 }
 
 /** The elements among what was found; a value is none to act on, or to look in. */
@@ -862,8 +868,8 @@ export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Prom
   if (lx.query!.kind === 'list' && !lx.to && lx.query!.by === 'and' && !lx.query!.how)
     return onEach(lx.query!.items, p, (query) => lexPhrase({ ...a, lex: { ...lx, query } }, p, query));
   // An action waits for its members to appear, as Playwright's actions do.
-  const from = await waitedTargets(lx.query!, p.ev, end);
-  const to = lx.to && (await waitedTargets(lx.to, p.ev, end));
+  const from = await waitedTargets(lx.query!, p.ev, end, true);
+  const to = lx.to && (await waitedTargets(lx.to, p.ev, end, true));
   const none = from.noAction ?? to?.noAction;
   if (none) return void p.idle(none);
   const sought = one && describeThing(one);
@@ -922,12 +928,14 @@ async function namedMembers(
 /**
  * The members of a set a loop goes through, as the evaluator reads them for an action: elements,
  * or values: read out of data, found in a text, or read off things (their labels, a Dropdown's options),
- * one by one. A count in the set says how many the loop takes; a wrapping word (every, any, no) is the
- * loop's own word, and the loop handles it. `live`: what they are read off may still come.
+ * one by one. A count in the set says how many the loop takes, waited for until `end`; a wrapping word
+ * (every, any, no) is the loop's own word, and the loop handles it. `live`: what they are read off may still
+ * come.
  */
 export async function lexMembers(
   q: Operand,
   ev: Evaluator<PageNode | DataNode>,
+  end = 0,
 ): Promise<{ values: unknown[]; live?: boolean } | LoopNodes | undefined> {
   if (q.kind === 'found') {
     const { items } = await ev.targets({ ...q, quant: q.quant && 'any' });
@@ -944,7 +952,7 @@ export async function lexMembers(
   if (q.kind === 'value') return namedMembers(q, ev);
   if (q.kind !== 'thing') return undefined;
   const all = { ...q, quant: undefined };
-  const found = q.count ? (await ev.targets(all)).items : await ev.set(all);
+  const found = q.count ? (await waitedTargets(all, ev, end)).items : await ev.set(all);
   if (found.some((x) => 'node' in x && x.node instanceof DataNode))
     return { values: found.map((x) => ('node' in x ? (x.node as DataNode).value : x.value)) };
   return {

@@ -1,7 +1,8 @@
 // How a check on several elements tallies: one rule for a page and a desktop, so `ensure no Dialog
 // is visible` means the same wherever it runs.
 import { categoryWord, type Description } from '../element-types/index.ts';
-import { PbError } from '../registry/index.ts';
+import { notSeveral as severalMeant } from '../lexicon/index.ts';
+import type { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { targetLabel } from './grammar.ts';
 
@@ -13,15 +14,7 @@ export function isMany(d: Description): boolean {
 /** A plural means more than one, as in plain English: the refusal where `n`, none or one, is there. */
 export function notSeveral(d: Description, n: number): PbError {
   const one = categoryWord(d.category ?? '')?.singular ?? 'element';
-  return new PbError(
-    'E_NOT_FOUND',
-    `"${d.category ?? 'elements'}" means more than one; ${n} found: ${targetLabel(d)}`,
-    {
-      possibleCause: n
-        ? `this may be because a plural asks for more than one, and only one is here (the ${one}, or any ${one}, takes one)`
-        : undefined,
-    },
-  );
+  return severalMeant(d.category ?? 'elements', targetLabel(d), n, one);
 }
 
 /**

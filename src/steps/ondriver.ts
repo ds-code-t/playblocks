@@ -852,7 +852,7 @@ function onDriver(
   async function members(q: Operand, need: boolean): ReturnType<typeof lexMembers> {
     const end = Date.now() + timeout;
     for (;;) {
-      const got = await lexMembers(q, ev);
+      const got = await lexMembers(q, ev, end);
       const some = !got || ('values' in got ? !got.live || got.values.length > 0 : got.nodes.length > 0);
       if (some || !need || Date.now() >= end) return got;
       await sleep(200);

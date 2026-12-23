@@ -422,7 +422,7 @@ export function besides(env: WordsEnv, types: Types) {
   };
 
   // ---- the title of a column ----
-  const { under, tableUnder } = columns(env.box);
+  const { under, tablesUnder } = columns(env.box);
   /**
    * The title cell of a table's column that words stand in: it names what stands under it, and nothing
    * beside the table or in another column. Not one with a field of the type on its own line, as a form
@@ -444,9 +444,9 @@ export function besides(env: WordsEnv, types: Types) {
     const next = titles.filter(
       (e) => first && e.closest(ROW) === first.closest(ROW) && (e === first || under(title, e)),
     );
-    const there = allOfType(tableUnder(title)).filter(
-      (c) => under(title, c) && !next.some((t) => under(t, c)),
-    );
+    const there = tablesUnder(title)
+      .flatMap(allOfType)
+      .filter((c) => under(title, c) && !next.some((t) => under(t, c)));
     const free = new Set([...there.filter(bare), ...labelledBy(title)]);
     return there.filter((c) => free.has(c));
   };

@@ -98,7 +98,7 @@ test('a Text whose words run over elements is found by them wherever a line says
       ['ensure (the Text containing "Total") text is "40"', /it is "Total 40"/],
       ['ensure (the Text containing "Gone") text is "Gone away"', /no Text was found/],
       ['get (the Text containing "Total") number', /"Total 40" cannot be read as number/],
-      ['get (the Text containing "e") text', /elements match the Text/],
+      ['get (the Text containing "e") text', /elements match Text/],
     ] as const)
       await assert.rejects(run(line), why, `${way}: ${line}`);
   }

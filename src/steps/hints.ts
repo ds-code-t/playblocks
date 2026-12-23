@@ -20,7 +20,7 @@ import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 import { allActions } from './bind.ts';
 import { namesAsked, namesChecked, namesGiven, saidOver } from './namecheck.ts';
-import { stepEngine } from './core.ts';
+import { carriesTag, stepEngine } from './core.ts';
 import { hasReference, references, unreadReferences } from '../template/index.ts';
 
 /** The template a piece of a reading is of; undefined for a word or a value as written. */
@@ -311,19 +311,24 @@ defineHint({
   },
 });
 
-// A plural means two or more, as in plain English: say "any" when one is enough.
+// A plural means two or more, as in plain English: say "any" when one is enough. It says neither how many nor
+// each of them, so an action stops at it.
 defineHint({
   id: 'plural-means-two',
-  about: 'a plain plural, which needs at least two',
+  about: 'a plain plural, which needs at least two, and which no action takes',
   check(steps, i) {
     for (const a of steps[i]!.actions) {
       // "the number of Rows" counts: the plural there is how people say it.
       for (const t of [a.target, a.to]) {
         if (!t || 'it' in t) continue;
-        if (t.plural && t.quantity === undefined && !t.every && t.category)
-          return {
-            message: `"${t.category}" in the plural means two or more. If one is enough, say "any ${cap(categoryWord(t.category)?.singular ?? t.category)}"; for each of them, "every".`,
-          };
+        if (!t.plural || t.quantity !== undefined || t.every || !t.category) continue;
+        const one = cap(categoryWord(t.category)?.singular ?? t.category);
+        const acts = ['input', 'mouse'].some((tag) => carriesTag('verb', a.word, tag));
+        return {
+          message: acts
+            ? `"${a.word}" takes no ${t.category} in the plural by itself: say "every ${one}" for each of them, or how many.`
+            : `"${t.category}" in the plural means two or more. If one is enough, say "any ${one}"; for each of them, "every".`,
+        };
       }
     }
     return undefined;

@@ -287,7 +287,7 @@ A kind of hint the editor gives on steps in order; a hint never stops a step.
 | `does-not-read` | a step the grammar cannot read | `npx playblocks hints "<step>" "<step>" --off does-not-read` |
 | `found-in-one` | values looked for in one thing, joined to another thing | `npx playblocks hints "<step>" "<step>" --off found-in-one` |
 | `it-reach` | "it" under a header with no subject | `npx playblocks hints "<step>" "<step>" --off it-reach` |
-| `plural-means-two` | a plain plural, which needs at least two | `npx playblocks hints "<step>" "<step>" --off plural-means-two` |
+| `plural-means-two` | a plain plural, which needs at least two, and which no action takes | `npx playblocks hints "<step>" "<step>" --off plural-means-two` |
 | `reference-does-not-read` | a reference that cannot be read | `npx playblocks hints "<step>" "<step>" --off reference-does-not-read` |
 | `repeat-without-count` | a repeat for every item with no count check before it | `npx playblocks hints "<step>" "<step>" --off repeat-without-count` |
 | `setting-from-here` | a setting changed by a line, from there on | `npx playblocks hints "<step>" "<step>" --off setting-from-here` |

@@ -7,7 +7,7 @@ import { tempDir } from '../../scripts/testkit.ts';
 import { type Entry, resultsDir, runOf } from '../records/index.ts';
 import type { PbError } from '../registry/index.ts';
 import { frameOf, loadSnapshot, outline, packFrame, storeFrame } from '../snapshot/index.ts';
-import { baselineOfSentences, baselineOfStep, pageAfter, pageBefore, pagesOf } from './index.ts';
+import { baselineOfSentences, baselineOfStep, onNone, pageAfter, pageBefore, pagesOf } from './index.ts';
 import { appearedAfter } from './pages.ts';
 
 const page = (words: string) =>
@@ -186,13 +186,15 @@ test('a step that was on no page left none, and no words, whatever is kept of th
     { t: 90, k: 'frame', st: 1, page: 'saved' },
     step(2, 200, 100),
     { t: 210, k: 'delta', st: 2, d: { changes: [{ t: 220, kind: 'text', text: 'later' }] } },
-    { t: 400, k: 'frame', st: 2, page: 'another', d: { aside: 'the page this step was given is closed' } },
+    { t: 290, k: 'nowhere', st: 2, msg: 'the page this step was given is closed' },
+    { t: 290, k: 'frame', st: 2, page: 'another', d: { aside: 'the page this step was given is closed' } },
   ]);
   assert.equal(pageAfter(pages, 2), undefined);
   assert.equal(pageBefore(pages, 2), undefined);
   assert.deepEqual(appearedAfter(pages, 2), []);
   assert.match(words(pages.aside)!, /"another"/);
-  assert.equal(pages.aside!.why, 'the page this step was given is closed');
+  assert.equal(onNone(pages, 2), 'the page this step was given is closed');
+  assert.equal(onNone(pages, 1), undefined);
   assert.match(words(pageAfter(pages, 1))!, /"saved"/, 'nor is it the page of the step before');
 });
 

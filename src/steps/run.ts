@@ -130,7 +130,7 @@ import {
 } from '../settings/index.ts';
 import { runProfileBodies, useBodyRunner } from '../settings/index.ts';
 import { answerWhileBlock } from './blocked.ts';
-import { holdFailedPage, holdRead, noteFailedPage } from './failedpage.ts';
+import { holdFailedPage, holdRead, noteFailedPage, pageFailedOn } from './failedpage.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
 import { addressFits, LineArrivals } from './arrivals.ts';
 import { waitForState } from './background.ts';
@@ -151,6 +151,7 @@ import {
   focusHere,
   givenClosed,
   goTo,
+  ledNowhere,
   ownStrand,
   tabIn,
 } from './focus.ts';
@@ -364,7 +365,7 @@ import {
   typeOfNamed,
 } from './named.ts';
 import { nameElement } from './naming.ts';
-import { isMany, notSeveral } from './tally.ts';
+import { isMany } from './tally.ts';
 
 import {
   type StepMode,
@@ -815,7 +816,7 @@ interface Items {
 async function lexItems(q: LexOperand, ctxIn?: RunCtx): Promise<Items | undefined> {
   if (q.kind !== 'thing' && !isValue(q)) return undefined;
   const ctx = ctxIn ?? (await newCtx({}, info()));
-  const found = await lexMembers(q, lexEvaluator(ctx));
+  const found = await lexMembers(q, lexEvaluator(ctx), Date.now() + waitOf(ctx));
   // Data elements go through as their values: `for every Data Row in {{orders}}:`.
   if (!found) return undefined;
   if ('values' in found) return { items: found.values, live: found.live };
@@ -2082,9 +2083,12 @@ async function listenOn({ ti, page }: RunCtx): Promise<void> {
   await recordChanges(page);
 }
 
-/** Keep the page a check failed softly on; of one in an app its window is kept (`runInApp`), and no page behind it. */
+/**
+ * Keep the page a check failed softly on, none where it was on none; of one in an app its window is kept
+ * (`runInApp`), and no page behind it.
+ */
 async function keepSoftPage(a: StepAction, ctx: RunCtx, error: unknown): Promise<void> {
-  const { page } = whereDone(a, ctx);
+  const page = whereDone(a, ctx).page && pageFailedOn(ctx.ti, error);
   if (ctx.ti && page) holdRead(ctx.ti, error, await keepSoftCopy(ctx.ti, page));
 }
 
@@ -2180,6 +2184,7 @@ async function runPhraseCounted(
     await listenOn(ctx);
     await canvasTextHere(ctx.page);
   } catch (e) {
+    if (a.word === word('in') && (a.kind === 'browser' || inTab(a))) ledNowhere(e);
     noteFailedPage(ctx.ti, e, ctx.page, appOfPhrase(a, ctx));
     // Its text went into no field, which would have told whether it is a secret, and every report quotes it.
     if (typesText(a) && a.value !== undefined) await maskLost(a, ctx).catch(() => undefined);
@@ -3885,7 +3890,10 @@ async function away<T>(
   const there = { ...PAGE_SIDE.enter(ctx), led: true };
   try {
     return await ownStrand(ctx.ti, async () => {
-      await go(there);
+      // Led to a place that is not there, it is on none, wherever the steps around it are.
+      await go(there).catch((e) => {
+        throw ledNowhere(e);
+      });
       // What the page does at the first press there is heard, also of a tab the test's own code opened.
       await listenOn(there);
       beginAt(ctx.ti, focusHere(ctx.ti));
@@ -4491,16 +4499,6 @@ async function eachOnPage(
         possibleCause:
           'this may be because the page must be scrolled to it first (scroll to it), or auto-scroll is meant to be on',
       });
-  }
-  if (!('it' in thing) && d.plural && !d.every && d.quantity !== 'any') {
-    // More than one is part of what it says: wait a little for the first, then count.
-    const end = Date.now() + waitOf(ctx);
-    let n = await find.count(a, own);
-    while (!n && Date.now() < end) {
-      await sleep(200);
-      n = await find.count(a, own);
-    }
-    if (n < 2) throw notSeveral(d, n);
   }
   const them = together(itOn(ctx));
   try {

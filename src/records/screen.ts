@@ -11,6 +11,8 @@ import type { Entry } from './entries.ts';
 export interface ScreenWords extends PageWords {
   /** The step the page was kept in. */
   st?: number;
+  /** Its step was on no page: this is another one the test had open. */
+  aside?: true;
   /** Its entry in the run's log (`e12`). */
   at?: string;
   t?: number;
@@ -31,6 +33,7 @@ export function screenWords(entries: Entry[], events: Record<string, unknown>[])
     return [
       {
         ...(e.st ? { st: e.st } : {}),
+        ...((e.d as { aside?: string } | undefined)?.aside ? { aside: true as const } : {}),
         at: `e${e.id}`,
         t: e.t,
         text: said.text.slice(0, MOST),

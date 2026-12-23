@@ -4,7 +4,7 @@ export { ops } from './ops.ts';
 export { trialReports } from './trial.ts';
 export { reply } from './logtools.ts';
 export { baselineOfSentences, baselineOfStep, type StepBaseline } from './baseline.ts';
-export { type KeptPage, pageAfter, pageBefore, pagesOf, type RunPages, stepOf } from './pages.ts';
+export { type KeptPage, onNone, pageAfter, pageBefore, pagesOf, type RunPages, stepOf } from './pages.ts';
 export { pickBaseline } from './trend.ts';
 export {
   categoryTokens,

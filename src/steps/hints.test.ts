@@ -21,7 +21,9 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
     insert: 'before',
     sentence: `ensure the Rows' count in the "Orders" Table is at least 1`,
   });
-  assert.match(h[1]!.message, /any Button/);
+  // An action stops at a plural; what reads one needs two.
+  assert.match(h[1]!.message, /takes no Button in the plural by itself: say "every Button"/);
+  assert.match(hintsFor(['ensure Buttons are visible'])[0]!.message, /any Button/);
   // With the check before it, no hint.
   assert.equal(
     hintsFor([

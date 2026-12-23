@@ -2,6 +2,7 @@
 // of a finished run. A run's is worked out from the pages and the log it kept.
 import {
   baselineOfStep,
+  onNone,
   pageAfter,
   pageBefore,
   pagesOf,
@@ -52,10 +53,13 @@ function runGlance(cwd: string, ref: string, step: number | undefined, lines: nu
   const flags = flagsOf(r, st, rules);
   const after = pageAfter(r, st);
   const { aside } = r;
-  if (!after && aside?.entry.st === st) {
+  const why = onNone(r, st);
+  if (why) {
     const ptr = `snap:${ptrOf(run)}.failure`;
+    const said = `step ${st} ${at.msg}: it was on no page (${why})`;
+    if (aside?.entry.st !== st) return [said, ...flags.map((f) => flagLine(f).line)];
     return [
-      `step ${st} ${at.msg}: it was on no page (${aside.why})`,
+      said,
       ...glance({
         now: loadSnapshot(aside.file, cwd),
         aside: true,

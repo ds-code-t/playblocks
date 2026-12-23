@@ -1,7 +1,9 @@
 // A failed run whose step was on no page: nothing said which of two tabs it meant, or the page it was given
-// had closed, or it was in an app over a page. The step says so, whatever it asks for (a title is of a page too), and what is kept of
-// another page is told as another page's by every tool. A request that failed is told with the address it
-// had, whichever page of the test sent it, and the step that ended the test is the one the dashboard says.
+// had closed, it was led to a tab that is not there, its tab closed under it, or it was in an app over a page.
+// The step says so, whatever it asks for (a title is of a page too), and what is kept of another page is told
+// as another page's by every tool, and of no step beside it, whether it let the test go on or ended it. A
+// request that failed is told with the address it had, whichever page of the test sent it, and the dashboard
+// says at which step the test's first failure was.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
@@ -61,6 +63,50 @@ test('in an app over a page', async ({ page }) => {
   await pb('ensure the "One" Heading is visible');
   await pb('open the "Orders" App');
   await pb('in the "Orders" App, click the "Nope" Button', { timeout: 300 });
+});
+const twoTabs = async (page, context) => {
+  await page.goto(at('One'));
+  await (await context.newPage()).goto(at('Two'));
+};
+const undecided = () => Promise.all([pb('switch to the 2nd Tab'), pb('ensure the "One" Heading is visible')]);
+const nope = 'verify the "Nope" Heading is visible';
+test('soft on none, then on a page', async ({ page, context }) => {
+  await twoTabs(page, context);
+  await undecided();
+  await pb(nope, { timeout: 300 });
+  await pb('switch to the 2nd Tab');
+  await pb('ensure the "Gone" Heading is visible', { timeout: 300 });
+});
+test('soft on a page, then on none', async ({ page, context }) => {
+  await twoTabs(page, context);
+  await pb(nope, { timeout: 300 });
+  await undecided();
+  await pb('click the "Save" Button', { timeout: 300 });
+});
+test('soft on none, then none', async ({ page, context }) => {
+  await twoTabs(page, context);
+  await undecided();
+  await pb(nope, { timeout: 300 });
+  await pb('switch to the 2nd Tab');
+  await pb('ensure the "Two" Heading is visible');
+});
+test('its tab closes under it', async ({ page, context }) => {
+  await page.goto(at('One'));
+  const other = await context.newPage();
+  await other.goto(at('Popup'));
+  // Once the step looks at it, however slow the machine is.
+  setTimeout(() => void other.close(), 2000);
+  await pb('wait for the "Never" Button', { page: other, timeout: 8000 });
+});
+for (const line of ['in the 4th Tab, click the "Save" Button', 'click the "Save" Button in the 4th Tab', 'in the "Zed" Browser, click the "Save" Button'])
+  test('led to no place: ' + line.replaceAll('"', ''), async ({ page }) => {
+    await page.goto(at('One'));
+    await pb(line, { timeout: 300 });
+  });
+test('soft in an app over a page', async ({ page }) => {
+  await page.goto(at('One'));
+  await pb('open the "Orders" App');
+  await pb('in the "Orders" App, verify the "Nope" Button is visible', { timeout: 300 });
 });
 test('caught, then failed', async ({ page }) => {
   await page.goto(at('One'));
@@ -130,6 +176,43 @@ test('a failure of a step that was on no page is told as one, by every tool', as
     assert.match(log, /"a page the step was not on, at the failure"/);
     assert.match(log, /failed: a page the step was not on, at the failure/);
   }
+  // Of several failures, each step's own is told of it: which of them the files are about changes nothing.
+  const glanced = async (title: string, step: number) =>
+    (await cli('glance', '--run', run(title).id, '--step', String(step))) as string[];
+  const none = /^step \d+ .*: it was on no page \(.*this line could be in/;
+  const first = await glanced('soft on none, then on a page', 3);
+  assert.match(first[0]!, none);
+  assert.match(first[1]!, /^another page of the test: /);
+  assert.match(
+    (await glanced('soft on none, then on a page', 5))[0]!,
+    /^page: Two, step 5 ensure the "Gone" Heading is visible$/,
+  );
+  assert.match(
+    (await glanced('soft on a page, then on none', 1))[0]!,
+    /^page: One, step 1 verify the "Nope" Heading is visible$/,
+  );
+  const later = await glanced('soft on a page, then on none', 4);
+  assert.match(later[0]!, none);
+  assert.doesNotMatch(later.join('\n'), /page of the test|"Save"\)/);
+  assert.match((await glanced('soft on none, then none', 3))[0]!, none);
+  assert.match((await glanced('soft on none, then none', 5))[0]!, /^step 5 .*: the run kept no page/);
+  for (const [title, why] of [
+    ['its tab closes under it', /it was on no page \(the tab is closed/],
+    ['led to no place: in the 4th Tab, click the Save Button', /it was on no page \(there is no tab 4/],
+    ['led to no place: click the Save Button in the 4th Tab', /it was on no page \(there is no tab 4/],
+    ['led to no place: in the Zed Browser, click the Save Button', /it was on no page \(no such Browser/],
+  ] as const) {
+    const { id } = run(title);
+    const [said, other] = (await cli('glance', '--run', id)) as string[];
+    assert.match(said!, why);
+    assert.match(other!, /^another page of the test: One$/);
+    assert.match(await diagnosisOf(id), /The step was on no page \(/);
+    // The other page's picture and its words are not the step's either.
+    const shot = (await cli('shots', 'at', id, '--step', '1')) as string[];
+    assert.match(shot.join('\n'), /^no picture by step 1 in \S+: it was on no page \(/);
+    const found = (await cli('search.first', 'Save', '--run', id)) as string[];
+    assert.match(found.join('\n'), /on another page of the test, on screen: step 1 /);
+  }
   // One in an app was at its window, which is what the run kept of the failure, not the page behind it.
   const inApp = run('in an app over a page').id;
   const outline = (await cli('snapshot.outline', `snap:${inApp}.failure`)) as string[];
@@ -142,6 +225,17 @@ test('a failure of a step that was on no page is told as one, by every tool', as
     /^page: .*Orders.*, step 3 in the "Orders" App/,
   );
   assert.match(await diagnosisOf(inApp), /The step was on no page \(it was in the "Orders" App\)/);
+  // So is one that failed there and let the test go on.
+  const softInApp = (await glanced('soft in an app over a page', 2)).join('\n');
+  assert.match(softInApp, /"Orders" App/);
+  assert.doesNotMatch(softInApp, /^page: One/);
+  // Neither keeps the page beside it as the one of its failure.
+  for (const title of ['soft on none, then none', 'soft in an app over a page'])
+    assert.doesNotMatch(
+      readFileSync(join(results, run(title).id, 'log.jsonl'), 'utf8'),
+      /the page at soft failure/,
+      title,
+    );
   // A step that was on its page is told as before.
   const own = (await cli('glance', '--run', run('caught, then failed').id)) as string[];
   assert.match(own[0]!, /^page: One, step 3 ensure the "Nope" Heading is visible$/);
@@ -152,7 +246,7 @@ test('a failure of a step that was on no page is told as one, by every tool', as
     /requests that failed or returned an error \(1\):\n {2}#\d+ GET \S+\/pay\/Alice -> 500/,
   );
 
-  // Two steps failed in the same words: the last one ended the test, the first the test had caught.
+  // Two steps failed in the same words: the first the test had caught, so its first failure is the last one's.
   await cli('dashboard.build', '--out', 'site');
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(join(dir, 'site', 'index.db'), { readOnly: true });
@@ -163,7 +257,7 @@ test('a failure of a step that was on no page is told as one, by every tool', as
     .all(run('caught, then failed').id) as { idx: number; ok: number; failed_idx: number }[];
   db.close();
   assert.deepEqual(
-    steps.map((s) => (s.ok ? 'held' : s.idx === s.failed_idx ? 'ended the test' : 'failed')),
-    ['failed', 'held', 'ended the test'],
+    steps.map((s) => (s.ok ? 'held' : s.idx === s.failed_idx ? 'first failure' : 'failed')),
+    ['failed', 'held', 'first failure'],
   );
 });

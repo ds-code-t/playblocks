@@ -64,7 +64,7 @@ import { profilesOn } from './packs.ts';
 import { hasPicture } from './pagequery.ts';
 import { identityFallback } from './profiles.ts';
 import { needDefinitions } from './profiles.ts';
-import { isMany } from './tally.ts';
+import { isMany, notSeveral } from './tally.ts';
 
 /** What a sentence needs from where it runs: a driver, fresh snapshots, and a way to give input. */
 export interface DriverHost {
@@ -927,6 +927,8 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       return;
     }
     const n = await target(q);
+    // A plural alone is no one thing, and says neither how many nor each of them: several stopped it by now.
+    if (!('it' in thing) && thing.plural && thing.quantity === undefined) throw notSeveral(thing, 1);
     if (heldBy(q)) namedNow.delete(n);
     else namedNow.set(n, q);
     await seen(n);

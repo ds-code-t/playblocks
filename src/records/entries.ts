@@ -288,7 +288,8 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
   for (const ev of b.events) {
     const at = typeof ev.at === 'number' ? ev.at : t0;
     const said = stepAt(ev.st);
-    const parent = (AT_FAILURE.test(String(ev.name ?? '')) ? failedIn(said, at - t0) : said) ?? test;
+    const failure = ev.type === 'nowhere' || AT_FAILURE.test(String(ev.name ?? ''));
+    const parent = (failure ? failedIn(said, at - t0) : said) ?? test;
     const base = { t: Math.max(0, at - t0), p: parent.id, ...(parent.st ? { st: parent.st } : {}) };
     const type = String(ev.type);
     if (type === 'deep') {
@@ -420,6 +421,10 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
             ...(ev.bytes ? { bytes: ev.bytes } : {}),
           },
         };
+        break;
+      case 'nowhere':
+        // Its step was on no page as it failed, and why.
+        e = { ...base, k: 'nowhere', msg: clip(String(ev.why)) };
         break;
       case 'entity':
         e = {
