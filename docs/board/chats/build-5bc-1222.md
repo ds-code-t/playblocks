@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5bc of docs/plan.md: checks of the past as pass 5av found them (findings 3, 6 and 8), to completion
 started: 2026-12-22T22:56:37Z
 last seen: 2026-12-23T00:46:01Z
-inbox mark: 2026-12-23T00:43:30Z
+inbox mark: 2026-12-23T00:54:56Z
 
 ## Log
 - 2026-12-22T22:56:37Z started: Take step 5bc of docs/plan.md: checks of the past as pass 5av found them (findings 3, 6 and 8), to completion
