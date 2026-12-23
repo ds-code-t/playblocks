@@ -288,11 +288,12 @@ test('a kept element after the page is redrawn or loaded again, and on another p
     await run('ensure the "Eve" Button is visible as "here"', second);
     await assert.rejects(run('ensure {{here}} and {{eve}} are visible', second), /kept in two browsers/);
     assert.deepEqual(fallbacks(), []);
-    // Its page closed, its description is used on the page in focus, and said to be.
+    // Its page closed, it is on no other: its description is looked for there only where the line says so.
     await page.close();
-    await run('click {{eve}}', second);
+    await assert.rejects(run('click {{eve}}', second), /{{eve}} belongs to a page that is closed/);
+    await run('click {{eve.query}}', second);
     assert.equal(await second.locator('#told').textContent(), 'eve eve ');
-    assert.match(String(fallbacks()[0]?.detail), /eve\.live/);
+    assert.deepEqual(fallbacks(), []);
   });
   assert.equal(data.get('cy'), undefined);
 });

@@ -3,9 +3,10 @@
 // type: `{ "$type": "date", "$original": "12/10/2026", "$plain": 20432 }`, its plain form with it, so
 // another locale never changes what it means. A data file types a value the same way, with no plain
 // form: `{ "$type": "number", "$original": "{{order.total}}" }`.
+import { randomUUID } from 'node:crypto';
 import { Kept, keptAs, readAsOf, writtenAlike, writtenByOf } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
-import { NamedElement, thingKept } from './element.ts';
+import { type ElementKey, NamedElement, thingKept } from './element.ts';
 
 /** A value written with its type. A type with a capital is an element's. */
 export interface WrittenValue {
@@ -14,9 +15,31 @@ export interface WrittenValue {
   $plain?: unknown;
   /** An element's parts, by name: what each was when it was kept. */
   $parts?: Record<string, unknown>;
+  /** What an element is found again by, as the process that wrote it knows it (`keysOf`). */
+  $held?: string;
 }
 
-const PARTS = new Set(['$type', '$original', '$plain', '$parts']);
+const PARTS = new Set(['$type', '$original', '$plain', '$parts', '$held']);
+
+/**
+ * What the elements written here are found again by, each kept for as long as where it is (its page), so that
+ * one read back there is itself, in the next test too where two share a page. Another worker has its parts alone.
+ */
+const keysOf = new WeakMap<object, Set<ElementKey>>();
+const keyNamed = new Map<string, WeakRef<ElementKey>>();
+const nameOfKey = new WeakMap<ElementKey, string>();
+const forgotten = new FinalizationRegistry<string>((name) => keyNamed.delete(name));
+function keyWritten(key: ElementKey): string {
+  let name = nameOfKey.get(key);
+  if (name) return name;
+  name = randomUUID();
+  nameOfKey.set(key, name);
+  keyNamed.set(name, new WeakRef(key));
+  forgotten.register(key, name);
+  const there = keysOf.get(key.where) ?? new Set();
+  keysOf.set(key.where, there.add(key));
+  return name;
+}
 
 /** The value type of a pattern, whose plain form is its flags. */
 const PATTERN = 'regex';
@@ -103,13 +126,14 @@ const survives = (v: unknown): boolean => {
 export function writeKept(v: unknown): unknown {
   if (v === null || typeof v !== 'object') return v;
   if (v instanceof NamedElement) {
-    const { type, description, value, parts } = thingKept(v);
+    const { type, description, value, key, parts } = thingKept(v);
     const held = writeKept(parts()) as Record<string, unknown>;
     return {
       $type: type,
       $original: description,
       $plain: writeKept(value),
       $parts: held,
+      ...(key ? { $held: keyWritten(key) } : {}),
     } satisfies WrittenValue;
   }
   if (v instanceof RegExp)
@@ -136,13 +160,14 @@ export function readKept(v: unknown): unknown {
   if (v === null || typeof v !== 'object') return v;
   if (!holds(v, isWrittenValue)) return v;
   if (!isWrittenValue(v)) return each(v, readKept);
-  const { $type: type, $original: original, $plain: plain, $parts: parts } = v;
+  const { $type: type, $original: original, $plain: plain, $parts: parts, $held: held } = v;
   if (/^[A-Z]/.test(type))
     return new NamedElement({
       type,
       description: String(original),
       value: readKept(plain),
       parts: Object.fromEntries(Object.entries(parts ?? {}).map(([k, x]) => [k, () => readKept(x)])),
+      key: held === undefined ? undefined : keyNamed.get(held)?.deref(),
     });
   if (type === PATTERN && typeof plain === 'string') return new RegExp(String(original), plain);
   // One with no plain form is read again where it is used: a data file's, or one JSON cannot write.

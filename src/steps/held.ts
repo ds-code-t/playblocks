@@ -168,6 +168,11 @@ export class HeldNode implements Held {
     return { ...(category ? { category } : {}), ...(text ? { text } : {}) };
   }
 
+  /** What tells its app from any other. */
+  get app(): object {
+    return this.#app;
+  }
+
   /** Whether it is in this app. */
   isIn(h: DriverHost): boolean {
     return this.#app === appOf(h);

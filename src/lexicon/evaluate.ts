@@ -11,7 +11,7 @@
 //   filters;
 // - as a check the two questions come in order: is the set empty, then how do the members tally.
 import { PbError, withArticle } from '../registry/index.ts';
-import { between, compare, type CompareOptions, kindsHeld, ORDER_WORDS } from './compare.ts';
+import { between, compare, type CompareOptions, comparesValues, kindsHeld, ORDER_WORDS } from './compare.ts';
 import { type MemberDef, memberRead, readsMember } from './members.ts';
 import { standsFor } from './kept.ts';
 import { plus } from './adding.ts';
@@ -42,7 +42,7 @@ import type {
   ValueList,
 } from './tree.ts';
 import { howManyHolds, howManyTaken, quantityIn, quantityOf } from './quantity.ts';
-import { asksThing, isKindOfValue, ofValues, placesThing } from './stands.ts';
+import { asksThing, isKindOfValue, looksInside, ofValues, placesThing } from './stands.ts';
 import { eachNamed, isCount, isPlural, isValue, meansOne } from './tree.ts';
 import { definitionOf } from './definitions.ts';
 import { fillsSlot, noneOfSlot } from './slot.ts';
@@ -177,6 +177,8 @@ interface Fixed<N> {
   nodes: N[];
   /** What they were found by: its type and its how-many word still say how a relation reads. */
   by?: Extract<Operand, { kind: 'thing' | 'it' }>;
+  /** The reference a kept thing stands for: held against a value, it is the value the thing had when it was kept. */
+  said?: Value;
 }
 
 // ---------- values ----------
@@ -349,6 +351,19 @@ function innerFilters(c: Claim): Filter[] | undefined {
   const filters = all.filter((x): x is Filter & Claim => !['exists', 'same', 'all', 'any'].includes(x.kind));
   return filters.length === all.length && all.some((x) => ofWords(x) || ofHolding(x)) ? filters : undefined;
 }
+
+/** What a value is held against by its words: a written one, a list, or a kept thing's as it was kept. */
+const readsWords = (o: Operand | Fixed<unknown>): boolean =>
+  o.kind === 'value' || o.kind === 'list' || (o.kind === 'fixed' && !!o.said);
+
+/** Whether a claim holds what a thing says against a value. */
+const asksWords = (c: Claim): boolean =>
+  c.kind === 'couple' &&
+  comparesValues(c.word) &&
+  (c.object.kind === 'value' ||
+    (c.object.kind === 'list' && c.object.items.every((x) => x.kind === 'value')));
+/** Of how many that a claim did not hold for it is told what they say. */
+const SAW = 6;
 
 /** What a thing is read as before its filters that compare a value are asked (`the Cell number containing "4"`). */
 const filtersRead = (th: Thing): string | undefined =>
@@ -862,6 +877,30 @@ export class Evaluator<N> {
     return { kind: 'fixed', nodes: kept.nodes, by } satisfies Fixed<N> as unknown as O;
   }
 
+  /**
+   * What a thing is said to hold: a kept thing is that very element, whatever others say its words; a
+   * reference to a value, one read as a kind of value, and one compared by its words are what they are.
+   */
+  async heldIn<O extends Operand | Fixed<N>>(given: O): Promise<O> {
+    const o = await this.filled(given);
+    if (o.kind === 'list') {
+      const items: Operand[] = [];
+      for (const x of o.items) items.push(await this.heldIn(x));
+      return { ...o, items };
+    }
+    if (o.kind !== 'value' || o.modifier) return o;
+    const kept = (await this.thingOf<Operand | Fixed<N>>(o)) as Operand | Fixed<N>;
+    return (kept.kind === 'fixed' ? { ...kept, said: o } : o) as O;
+  }
+
+  /** Whether a claim is that a kept thing is inside its own (`contains {{k}}`), which only a thing answers. */
+  holdsKept(c: Claim): boolean {
+    if (c.kind === 'all' || c.kind === 'any') return c.items.some((x) => this.holdsKept(x));
+    if (c.kind !== 'couple' || !looksInside(c.word)) return false;
+    const all = c.object.kind === 'list' ? c.object.items : [c.object];
+    return all.some((x) => (x as Operand | Fixed<N>).kind === 'fixed');
+  }
+
   /** The elements a reference names; undefined for one that holds a value. */
   async kept(q: Value): Promise<N[] | undefined> {
     const o = (await this.thingOf(q)) as Operand | Fixed<N>;
@@ -899,19 +938,26 @@ export class Evaluator<N> {
     );
   }
 
-  /** A filter or a claim with its slots filled, whose place words are to the elements its references name. */
-  async placedAt<R extends Filter | Claim>(f: R, described: boolean): Promise<R> {
+  /**
+   * A filter or a claim with its slots filled, whose place words, and those that look inside a thing, are to
+   * the elements its references name; `read`: it is of what is read off a thing, whose words alone it asks.
+   */
+  async placedAt<R extends Filter | Claim>(f: R, described: boolean, read = false): Promise<R> {
     if (f.kind === 'any' || f.kind === 'all') {
       const items: (Filter | Claim)[] = [];
-      for (const x of f.items) items.push(await this.placedAt(x, described));
+      for (const x of f.items) items.push(await this.placedAt(x, described, read));
       return { ...f, items } as R;
     }
-    if (f.kind === 'part') return { ...f, claim: await this.placedAt(f.claim, false) };
+    if (f.kind === 'part') return { ...f, claim: await this.placedAt(f.claim, false, true) };
     if (f.kind === 'same') return { ...f, object: await this.filled(f.object, true) };
     if (f.kind !== 'couple') return f;
     const places = placesThing(f.word, described);
     const to = (o: Operand): Promise<Operand> =>
-      places && this.a.named ? this.thingOf(o) : this.filled(o, places);
+      looksInside(f.word) && !read
+        ? this.heldIn(o)
+        : places && this.a.named
+          ? this.thingOf(o)
+          : this.filled(o, places);
     return { ...f, object: await to(f.object), ...(f.and ? { and: await to(f.and) } : {}) };
   }
 
@@ -1043,7 +1089,7 @@ export class Evaluator<N> {
       set =
         (await this.standing(set, f, th.type)) ??
         (await this.keep(set, async (n) =>
-          typed && f.kind === 'couple' && (f.object.kind === 'value' || f.object.kind === 'list')
+          typed && f.kind === 'couple' && readsWords(f.object)
             ? this.claim(await this.readItem({ node: n }, typed, th.type, orNone), f, scope, th.type)
             : this.filter(n, f, scope, th.type),
         ));
@@ -1261,7 +1307,7 @@ export class Evaluator<N> {
    * thing that is not there gives none, which `lost` hears.
    */
   async wants(word: string, given: Operand | Fixed<N>, scope?: N, lost?: Lost): Promise<unknown[]> {
-    const object = await this.filled(given);
+    const object = await this.filled(given.kind === 'fixed' && given.said ? given.said : given);
     if (object.kind === 'value') {
       const kept = await this.offKept(object, async (read) => ({ value: await read() }));
       if (!kept) return [plainValue(object, this.a, word)];
@@ -1509,6 +1555,12 @@ export class Evaluator<N> {
       // Looking inside the candidate: the quantifier or a count says how many must pass.
       if (object.kind === 'fixed') {
         for (const m of object.nodes) if (await this.a.relate(m, 'in', n)) return true;
+        const kept = object.said?.text;
+        if (kept !== undefined)
+          this.#because ??= () =>
+            object.nodes.length
+              ? `{{${kept}}} itself is looked for; {{${kept}.text}} is its words`
+              : `{{${kept}}} is there no more`;
         return false;
       }
       // What `it` stands for: an element that is inside the candidate, or a value that stands in its text.
@@ -1744,10 +1796,10 @@ export class Evaluator<N> {
       return this.eachAsked(asked, said, scope, stood);
     // A claim only a thing answers is made of the element a reference names; that it is not there, or
     // does not show, of that very element.
-    const about =
-      stood || asksThing(said) ? await this.thingOf(asked, this.ofPresence(said)) : await this.filled(asked);
-    if (asksThing(said) && said.kind !== 'exists') this.noNothing(about);
     const given = await this.placedAt(said, false);
+    const ofThing = stood || asksThing(said) || this.holdsKept(given);
+    const about = ofThing ? await this.thingOf(asked, this.ofPresence(said)) : await this.filled(asked);
+    if (asksThing(said) && said.kind !== 'exists') this.noNothing(about);
     const kept = (about as Operand | Fixed<N>).kind === 'fixed' ? (about as unknown as Fixed<N>) : undefined;
     const subject: Operand = kept?.by ?? about;
     // A subject read as a value type compares as that type: a value written on the other side with
@@ -1862,9 +1914,11 @@ export class Evaluator<N> {
     if (pass) this.lookedBy(subject, lostIn);
     // Those it does not hold of say why; where fewer would have to hold (`no`, `at most 2`), those it holds of.
     const tooMany = !pass && passed > 0 && !empty && tally(0);
-    const saw = pass
-      ? []
-      : members.flatMap((m) => ('value' in m && !m.none && held.includes(m) === tooMany ? [m.value] : []));
+    const saw: unknown[] = [];
+    for (const m of pass ? [] : members)
+      if (held.includes(m) !== tooMany) continue;
+      else if ('value' in m) saw.push(...(m.none ? [] : [m.value]));
+      else if (!stand && saw.length < SAW && asksWords(claim)) saw.push(await this.a.text(m.node));
     return {
       pass,
       members: n,

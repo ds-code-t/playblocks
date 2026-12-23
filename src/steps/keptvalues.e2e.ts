@@ -157,3 +157,91 @@ test('another worker, and the record, have a saved value with its type', async (
     ],
   );
 });
+
+const ELSEWHERE = `import { expect } from '@playwright/test';
+import { pb, test } from 'playblocks';
+const HTML = '<table>' + ['Ada', 'Bo'].map((n) => '<tr><td>' + n + '</td><td><button>Pick</button></td></tr>').join('') + '</table>';
+const open = async (page) => {
+  await page.route('https://shop.test/**', (r) => r.fulfill({ contentType: 'text/html', body: HTML }));
+  await page.goto('https://shop.test/');
+};
+/** What each line says of a page that draws the same things again: why it failed, or that it held. */
+async function asks(page, name, says) {
+  await open(page);
+  for (const line of [
+    'click {{k}}',
+    'ensure the 2nd Row contains {{k}}',
+    'ensure the 2nd Row does not contain {{k}}',
+    'ensure the Row with {{k}} is visible',
+    'ensure {{k}} is visible',
+    'ensure {{k}} is not visible',
+    'ensure {{k}} exists',
+    'ensure {{k}} does not exist',
+    'ensure {{k}} is in the 2nd Row',
+    "ensure {{k}}'s label is \\"Pick\\"",
+  ])
+    await expect(pb(line.replace('{{k', '{{' + name), { timeout: 300 }), line).rejects.toThrow(says);
+  for (const line of [
+    'ensure {{k}} is "Pick"',
+    'ensure {{k}} contains "Pi"',
+    'ensure the 1st Row contains {{k.text}}',
+    'ensure "{{k.type}}" is "Button"',
+    'ensure the 2nd Row contains {{k.query}}',
+    'ensure the 1st Row does not contain {{k.query}}',
+    'click {{k.query}}',
+  ])
+    await pb(line.replace('{{k', '{{' + name), { timeout: 300 });
+}
+const OTHER = /{{k}} belongs to the page of the test that saved it, and not to this one[^]*{{k\\.text}} is what it said/;
+test('keeps', async ({ page }) => {
+  await open(page);
+  await pb('save the 2nd "Pick" Button to the run as "k"');
+  // On its own page it is one thing, whichever way its name is written.
+  for (const name of ['k', 'run: k'])
+    for (const line of ['click {{k}}', 'ensure the 2nd Row contains {{k}}', 'ensure the 1st Row does not contain {{k}}', 'ensure {{k}} is visible'])
+      await pb(line.replace('{{k', '{{' + name));
+  // Another of the test's own under that name: each reference reads its layer.
+  await pb('save the 1st "Pick" Button as "k"');
+  await pb('ensure the 1st Row contains {{k}}, then ensure the 2nd Row contains {{run: k}}');
+});
+test('the next test of the same worker', async ({ page }) => {
+  await asks(page, 'k', OTHER);
+  await asks(page, 'run: k', OTHER);
+  await pb('fail the test with "a new worker comes after this"');
+});
+test('another worker', async ({ page }) => {
+  await asks(page, 'k', OTHER);
+  await asks(page, 'run: k', OTHER);
+});
+test.describe.serial('two tests of one page', () => {
+  let shared;
+  test.beforeAll(async ({ browser }) => {
+    shared = await browser.newPage();
+    await open(shared);
+  });
+  test.afterAll(() => shared.close());
+  test('keeps it there', () => pb('save the 2nd "Pick" Button to the run as "there"', { page: shared }));
+  test('has it there', async () => {
+    for (const line of ['ensure the 2nd Row contains {{there}}', 'ensure the 1st Row does not contain {{there}}', 'click {{there}}'])
+      await pb(line, { page: shared });
+  });
+});
+test('a page closed in the same test', async ({ page, context }) => {
+  await open(page);
+  await pb('save the 2nd "Pick" Button as "mine"');
+  const next = await context.newPage();
+  await page.close();
+  await open(next);
+  await expect(pb('click {{mine}}', { page: next, timeout: 300 })).rejects.toThrow(/{{mine}} belongs to a page that is closed/);
+});
+`;
+
+test('a kept thing is of its own page: another test or worker is told so, and never finds it by its words', async (t) => {
+  const dir = freshProject(t, { 'playwright.config.ts': CONFIG, 't.spec.ts': ELSEWHERE });
+  let said = '';
+  await runTests(dir, {}).catch((e) => (said = String((e as Error).message)));
+  assert.match(
+    said,
+    /^1 failed, 5 passed: t\.spec\.ts:\d+ the next test of the same worker: .*a new worker comes/,
+  );
+});

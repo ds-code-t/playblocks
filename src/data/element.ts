@@ -23,13 +23,18 @@ export interface ElementHeld {
   is?: (type: string) => boolean;
 }
 
+/** What an element is found again by, and where it is: its page or its app, which it lasts no longer than. */
+export interface ElementKey {
+  readonly where: object;
+}
+
 /** An element as it is kept. */
 interface ElementKept extends ElementHeld {
   type: string;
   /** The words it was found by. */
   description: string;
   /** What it is found again by: opaque here, given and used by the steps module; none in another process. */
-  key?: unknown;
+  key?: ElementKey;
 }
 
 const kept = new WeakMap<NamedElement, ElementKept>();

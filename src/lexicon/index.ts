@@ -53,7 +53,7 @@ export {
 export { notAdded, plus } from './adding.ts';
 export { neverFound } from './finding.ts';
 export { compare, comparesValues, kindsHeld, ORDER_WORDS } from './compare.ts';
-export { asksThing, isKindOfValue, placesThing, referencesToThings } from './stands.ts';
+export { asksThing, isKindOfValue, looksInside, placesThing, referencesToThings } from './stands.ts';
 export { countWordOf } from './quantity.ts';
 export {
   Kept,

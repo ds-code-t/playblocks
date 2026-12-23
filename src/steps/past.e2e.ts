@@ -369,6 +369,22 @@ test('put elsewhere', async () => {
   await was('the "Task A" List Item in the "Todo" List');
   await was('the "Task A" List Item in the "Done" List');
 });
+test('a kept thing, in what held it', async () => {
+  await pb('save the "Task A" List Item as "task", then save "Task A" as "words"');
+  const held = (list, what = 'contained {{task}}') => pb('in the last minute, ensure the "' + list + '" List ' + what);
+  await held('Todo');
+  await held('Done', 'did not contain {{task}}');
+  await expect(held('Done')).rejects.toThrow(/: no \\(looked/);
+  await press('Move');
+  // It stands in the one now, and stood in the other: the thing itself, wherever its words are.
+  for (const list of ['Todo', 'Done']) {
+    await was('{{task}}', 'in the "' + list + '" List');
+    await held(list);
+    await expect(held(list, 'did not contain {{task}}')).rejects.toThrow(/no, it did/);
+    await held(list, 'contained {{words}}');
+  }
+  await expect(held('Todo', 'contained "Task B"')).rejects.toThrow(/: no \\(looked/);
+});
 test('two of one name', async ({ page }) => {
   await press('Twice');
   await page.waitForTimeout(700);

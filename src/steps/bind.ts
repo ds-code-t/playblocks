@@ -75,6 +75,7 @@ import {
   readValue,
   saidRead,
   isValue,
+  looksInside,
   neverFound,
   notAdded,
   spanUnit,
@@ -1671,7 +1672,10 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
       closeness: n / 100,
     };
   }
-  const kept = ofKept(subject) || (b.claim.kind === 'couple' && ofKept(b.claim.object));
+  const kept =
+    ofKept(subject) ||
+    (b.claim.kind === 'couple' && ofKept(b.claim.object)) ||
+    (subject.kind === 'value' && subject.quote === 'template' && holdsNamed(b.claim));
   // A margin: two values compared, so far apart at most. An adverb on that comparison stays.
   if (b.margin !== undefined && b.claim.kind === 'couple') {
     const mode =
@@ -1761,7 +1765,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     if (cl.kind === 'state') return { ...base, target: listed, expect: cl.state, ...no };
     if (cl.kind === 'exists') return { ...base, target: listed, expect: 'exists', ...no };
     if (cl.kind === 'couple' && asText(cl.object) && !cl.object.modifier) {
-      if (cl.word === 'contains')
+      if (cl.word === 'contains' && !holdsNamed(cl))
         return { ...base, target: listed, expect: 'contains', value: valueText(cl.object), ...no };
       if (cl.is)
         return {
@@ -1782,7 +1786,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     if (cl.kind === 'state') return { ...base, target: d, expect: cl.state, ...no };
     if (cl.kind === 'exists') return { ...base, target: d, expect: 'exists', ...no };
     if (cl.kind === 'couple' && asText(cl.object) && !cl.object.modifier) {
-      if (cl.word === 'contains')
+      if (cl.word === 'contains' && !holdsNamed(cl))
         return { ...base, target: d, expect: 'contains', value: valueText(cl.object), ...no };
       if (cl.is)
         return {
@@ -1880,7 +1884,7 @@ function pastOf2(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx
   if (d && cl.kind === 'couple' && asText(cl.object) && !cl.object.modifier && b.margin === undefined) {
     const held = { value: valueText(cl.object), ...numbersIn(subject, cl.object) };
     if (cl.is || cl.word === 'equals') return { ...out, expect: 'shows', ...held };
-    if (cl.word === 'contains') return { ...out, expect: 'contains', ...held };
+    if (cl.word === 'contains' && !holdsNamed(cl)) return { ...out, expect: 'contains', ...held };
   }
   // Any other thing or claim is the evaluator's to check: the runner asks it whether it held, `not` aside.
   const { target: _t, ...rest } = out;
@@ -4026,8 +4030,17 @@ function onOnePage(o: Operand | Description, apart: (value: Operand) => void): P
 
 /** The word of a claim that asks whether two things are one (`is the "Kim" Cell`). */
 const IS_THE = 'is the';
-/** Words that look for a thing inside the one they are said of. */
-const looksInside = (word: string): boolean => word === 'contains' || word === 'with';
+
+/**
+ * Whether a claim says that what a reference names is in its thing (`contains {{k}}`): only as it runs is
+ * that a kept thing, looked for as itself, or a value, looked for in the words, so the evaluator asks it.
+ */
+const holdsNamed = (c: Claim): boolean =>
+  c.kind === 'couple' &&
+  looksInside(c.word) &&
+  (c.object.kind === 'list' ? c.object.items : [c.object]).some(
+    (o) => o.kind === 'value' && o.quote === 'template',
+  );
 
 /** What a claim or a filter holds its thing against, each by itself, and the word it does it with. */
 function heldAgainst(f: Filter | Claim): { of: Operand; by: string }[] {
@@ -4171,9 +4184,11 @@ function settlePlaces(a: StepAction, c: BindCtx): StepAction[] {
   return at ?? [];
 }
 
-/** Whether a claim asks if a thing is another one (`is the "Kim" Cell`). */
+/** Whether a claim asks if a thing is another one (`is the "Kim" Cell`), or holds a kept one. */
 export const asksWhichOne = (c: Claim): boolean =>
-  c.kind === 'same' || ((c.kind === 'all' || c.kind === 'any') && c.items.some(asksWhichOne));
+  c.kind === 'same' ||
+  holdsNamed(c) ||
+  ((c.kind === 'all' || c.kind === 'any') && c.items.some(asksWhichOne));
 
 /** Have a value read, or a thing found, where it is said to be; an empty place is where the line is. */
 function readThere(o: Operand, at: StepAction[]): void {

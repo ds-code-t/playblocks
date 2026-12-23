@@ -100,7 +100,7 @@ test('a kept element gives its value, as the reader of an element kept it', () =
   const el = new NamedElement({
     type: 'Price Cell',
     description: 'the Price Cell',
-    key: {},
+    key: { where: {} },
     value: 1200,
     parts: { text: () => 'Price $1,200' },
   });

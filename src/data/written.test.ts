@@ -67,12 +67,13 @@ test('keys and lists read as JSON, YAML or XML keep the text they came as, until
   assert.match(textOf(back), /^who: Bo\n/);
 });
 
-test('a kept element is written with what it held, and is found again by its words alone', () => {
+test('a kept element is written with what it held, and is itself again in the process that wrote it alone', () => {
   let read = 0;
+  const itself = { where: {} };
   const row = new NamedElement({
     type: 'Row',
     description: 'the 2nd Row',
-    key: { of: 'this process' },
+    key: itself,
     value: 'Ada $40',
     parts: {
       text: () => (read++, 'Ada $40'),
@@ -90,7 +91,11 @@ test('a kept element is written with what it held, and is found again by its wor
   assert.equal('label' in back.row, false);
   assert.equal(typeOf(back.row.cells[1]), 'money');
   const { key, ...kept } = thingKept(back.row);
-  assert.equal(key, undefined);
+  assert.equal(key, itself);
+  // Another worker knows nothing of what that names.
+  const far = fromJson(toJson(row)!.replace(/("\$held":)"[^"]+"/, '$1"of another"')) as NamedElement;
+  assert.equal(thingKept(far).key, undefined);
+  assert.equal(`${far}`, 'Ada $40');
   assert.equal(kept.description, 'the 2nd Row');
 });
 

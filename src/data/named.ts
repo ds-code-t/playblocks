@@ -17,11 +17,16 @@ export function nameElement(name: string, el: NamedElement, scope: Scope = curre
 
 /**
  * The named element a name reads from here, if it holds one; with an index, the one at that place in
- * what was saved under the name (`rows[1]`, the second of `save every Row as "rows"`).
+ * what was saved under the name (`rows[1]`, the second of `save every Row as "rows"`). `layers`: those the
+ * reference is pinned to (`{{run: order}}`).
  */
-export function namedElement(name: string, from: Scope = currentScope()): NamedElement | undefined {
+export function namedElement(
+  name: string,
+  from: Scope = currentScope(),
+  layers?: readonly string[],
+): NamedElement | undefined {
   const [head, at, ...rest] = parsePath(name);
-  const found = rest.length ? undefined : lookUp(String(head), from);
+  const found = rest.length ? undefined : lookUp(String(head), from, { layers });
   let v = found?.value;
   if (typeof at === 'number') {
     const saved = found?.entries ?? [];

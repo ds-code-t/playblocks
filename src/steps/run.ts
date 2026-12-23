@@ -351,6 +351,7 @@ import {
   type Member,
   memberNow,
   namedIn,
+  namesKept,
   namedInApp,
   namedNow,
   namedTarget,
@@ -3009,7 +3010,9 @@ const stoodNowhere = (a: StepAction, words: string): PbError =>
 /** The elements kept under a name that the evaluator is asked of, each held, by its reference. */
 async function keptThings(a: StepAction, ctx: RunCtx): Promise<Map<string, HeldNode>> {
   const held = new Map<string, HeldNode>();
-  for (const { text: words, slot } of a.lex?.check ? referencesToThings(a.lex) : []) {
+  for (const { text: words, slot } of a.lex?.check
+    ? referencesToThings({ ...a.lex, names: namesKept })
+    : []) {
     const ref = namedIn(words);
     if (ref) held.set(words, await holdNamed(ref, ctx));
     else if (!slot?.things) throw stoodNowhere(a, `{{${words}}}`);

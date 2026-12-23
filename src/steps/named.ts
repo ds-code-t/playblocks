@@ -12,6 +12,7 @@ import {
   nameElement,
   onNamedFallback,
   type Scope,
+  testAround,
   thingKept,
   undefine,
   useNamedFallback,
@@ -21,7 +22,7 @@ import { isPlural, type Operand, referencesToThings, type Value } from '../lexic
 import { PbError, toldShort } from '../registry/index.ts';
 import { flagStep, recordEvent } from '../records/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { onlyReference } from '../template/index.ts';
+import { onlyReference, reference } from '../template/index.ts';
 import type { DriverHost, DriverState } from './finder.ts';
 import { listOf, type StepAction, type Target, word } from './grammar.ts';
 import { HeldNode, heldThing, placesOf } from './held.ts';
@@ -89,6 +90,7 @@ export const lookedFrom = (a: StepAction, now: DriverState): DriverState =>
 class NamedBy<H> {
   readonly #held: H | undefined;
   readonly #from: LookedIn;
+  readonly #of = testAround();
 
   constructor(held: H | undefined, from: LookedIn) {
     this.#held = held;
@@ -100,11 +102,22 @@ class NamedBy<H> {
   get from(): LookedIn {
     return this.#from;
   }
+  /** The page or the app it is in; itself where it was not there as it was named. */
+  get where(): object {
+    const held: unknown = this.#held;
+    return held instanceof KeptOnPage ? held.page : held instanceof HeldNode ? held.app : this;
+  }
+  /** The test that kept it. */
+  get of(): ReturnType<typeof testAround> {
+    return this.#of;
+  }
 }
 
 /** A reference that is a phrase's whole target and names an element: {{order}}, {{order.live}}, {{order.query}}. */
 export interface NamedTarget {
   $named: string;
+  /** The layers its reference is pinned to ({{run: order}}). */
+  layers?: readonly string[];
   via: 'live' | 'query';
 }
 
@@ -117,15 +130,23 @@ export function namedTarget(t?: Target): NamedTarget | undefined {
 
 /** The element a reference's own words name (`order`, `order.live`, `rows[1]`), when they name one. */
 export function namedIn(ref: string | undefined): NamedTarget | undefined {
-  const m = /^([A-Za-z_$][\w$-]*(?:\[-?\d+\])?)(?:\.(live|query))?$/.exec(ref?.trim() ?? '');
-  if (!m || !namedElement(m[1])) return undefined;
-  return { $named: m[1], via: (m[2] as 'live' | 'query' | undefined) ?? 'live' };
+  const { layers, rest } = reference.readHead(ref ?? '');
+  // One of all that was saved under a name is that name's, by its place (`$all(rows)[1]`).
+  const said = rest.replace(/^\$all\(`?([\w$-]+)`?\)(?=\[)/, '$1');
+  const m = /^([A-Za-z_$][\w$-]*(?:\[-?\d+\])?)(?:\.(live|query))?$/.exec(said);
+  if (!m) return undefined;
+  const via = (m[2] as 'live' | 'query' | undefined) ?? 'live';
+  const named: NamedTarget = { $named: m[1]!, via, ...(layers ? { layers } : {}) };
+  return elementOf(named) && named;
 }
 
+/** The element a name keeps, read from where the line stands. */
+const elementOf = (ref: NamedTarget): NamedElement | undefined =>
+  namedElement(ref.$named, undefined, ref.layers);
+
 /**
- * A thing with every kept element it is placed by ({{order}} after `in`, `near`, `below` …) held as
- * itself; the same thing back where it is placed by none. What a thing holds (`containing {{order}}`) is
- * told by its words.
+ * A thing with every kept element it is told by ({{order}} after `in`, `near`, `with` …) held as itself; the
+ * same thing back where it is told by none.
  */
 export async function atKept<T extends Target>(
   t: T,
@@ -136,7 +157,7 @@ export async function atKept<T extends Target>(
   let any = false;
   const context: Description['context'] = [];
   for (const c of d.context) {
-    const ref = c.rel === 'contains' ? undefined : namedTarget(c.target);
+    const ref = namedTarget(c.target);
     const target = ref ? heldThing(await find(ref), typeOfNamed(ref)) : await atKept(c.target, find);
     any ||= target !== c.target;
     context.push(any ? { ...c, target } : c);
@@ -241,19 +262,21 @@ export function notThereYet(name: string, words: string, a: StepAction, start: D
 export const nameKept = (name: string, el: NamedElement): NamedElement => nameElement(name, el, namesHere());
 
 /** The type a kept element was found as. */
-export const typeOfNamed = (ref: NamedTarget): string => thingKept(namedElement(ref.$named)!).type;
+export const typeOfNamed = (ref: NamedTarget): string => thingKept(elementOf(ref)!).type;
 
 /** What a kept element is found again by; undefined for one of another process, and for a name nothing has. */
 function keyOfNamed(ref: NamedTarget): NamedBy<unknown> | undefined {
-  const el = namedElement(ref.$named);
+  const el = elementOf(ref);
   const key = el && thingKept(el).key;
   return key instanceof NamedBy ? key : undefined;
 }
 
 /** The kept elements that values read off a thing are read by (`the 1st Cell text in {{order}}`). */
 export const keptBy = (values: Operand[]): NamedTarget[] =>
-  namesOf(values.flatMap((query) => referencesToThings({ query, read: true })));
+  namesOf(values.flatMap((query) => referencesToThings({ query, read: true, names: namesKept })));
 
+/** Whether a reference names a kept element. */
+export const namesKept = (v: Value): boolean => !!namedIn(v.text);
 const namesOf = (refs: Value[]): NamedTarget[] => refs.flatMap((v) => namedIn(v.text) ?? []);
 
 /**
@@ -272,13 +295,19 @@ export function keptIn(a: StepAction, apart: Operand[] = []): NamedTarget[] {
     }
     const ref = namedTarget(t);
     if (ref) out.push(ref);
-    for (const c of (t as Description).context) if (c.rel !== 'contains') thing(c.target);
+    for (const c of (t as Description).context) thing(c.target);
   };
   thing(a.target);
   for (const c of a.contexts?.items ?? []) out.push(...keptIn(c, apart));
   if (a.lex) {
-    const not = new Set(apart.flatMap((query) => referencesToThings({ query, read: true })));
-    out.push(...namesOf(referencesToThings({ ...a.lex, read: readsValue(a) }).filter((v) => !not.has(v))));
+    const not = new Set(
+      apart.flatMap((query) => referencesToThings({ query, read: true, names: namesKept })),
+    );
+    out.push(
+      ...namesOf(
+        referencesToThings({ ...a.lex, read: readsValue(a), names: namesKept }).filter((v) => !not.has(v)),
+      ),
+    );
   }
   return out;
 }
@@ -323,13 +352,21 @@ export interface FindingNamed {
  * `namedFallback` setting says, unless it is asked of it `alone`.
  */
 async function findKept<H, T>(ref: NamedTarget, p: NamedPlace<H, T>, alone?: boolean): Promise<T> {
-  const el = namedElement(ref.$named);
+  const el = elementOf(ref);
   if (!el)
     throw new PbError('E_STATE', `nothing is named "${ref.$named}" here`, {
       possibleCause: `this may be because the name belongs to a loop or step that has finished (names live in the step that made them and the steps inside it)`,
     });
-  // One kept in another worker is found here by its description alone.
   const by = keyOfNamed(ref) as NamedBy<H> | undefined;
+  // On another page its words may say another thing: one of another test or worker, or of a page that is closed.
+  if (ref.via === 'live' && (!by || (by.held instanceof KeptOnPage && by.held.page.isClosed())))
+    throw new PbError(
+      'E_STATE',
+      `{{${ref.$named}}} belongs to ${by && by.of === testAround() ? 'a page that is closed' : 'the page of the test that saved it'}, and not to this one`,
+      {
+        possibleCause: `this may be because its words are meant: {{${ref.$named}.text}} is what it said, and {{${ref.$named}.query}} is what its description (${thingKept(el).description}) finds here`,
+      },
+    );
   const byKey = async () => (by?.held === undefined ? undefined : p.now(by.held));
   const words = () => by?.from.what ?? readTarget(thingKept(el).description);
   /** Words that only the evaluator reads find nothing here, whatever they say. */
