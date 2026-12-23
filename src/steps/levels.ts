@@ -7,6 +7,7 @@
 import { highest, type Level } from '../registry/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';
 import { WORDS } from '../backbone/index.ts';
+import { customLevel } from './customrun.ts';
 import type { StepAction } from './grammar.ts';
 
 /** The shipped grammar's verbs by key, for what each word is tagged and takes. */
@@ -19,6 +20,8 @@ const VERB_DEFS = new Map(WORDS.filter((w) => w.kind === 'verb').map((w) => [w.k
  * clock of the machine are reached from outside, and so is anything that only reads, saves or runs.
  */
 function ownWay(a: StepAction): Level {
+  // A custom step says how far its code reaches.
+  if (a.custom !== undefined) return customLevel(a);
   // Going offline and waiting for a request are what a person's network does; an answer made up,
   // or a request blocked, changes what the app gets.
   if (a.net) return a.net === 'offline' || a.net === 'online' || a.net === 'await' ? 'outside' : 'anything';

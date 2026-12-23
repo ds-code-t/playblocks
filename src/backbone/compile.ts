@@ -37,6 +37,10 @@ export const LEXEMES = [
   'TYPE',
   'POSSESSIVE',
   'MEMBER',
+  'CUSTOM',
+  'WORDS',
+  'PLAIN',
+  'CUSTOMEND',
 ];
 
 export interface Problem {
@@ -941,6 +945,10 @@ export function compile(defs: Definitions): Compiled {
     TYPE: 'Row',
     POSSESSIVE: "'s",
     MEMBER: 'label',
+    CUSTOM: "'(",
+    WORDS: 'the words of the custom step',
+    PLAIN: 'red',
+    CUSTOMEND: ")'",
     $end: 'the end of the line',
   };
   const termSample = new Map<string, string>();

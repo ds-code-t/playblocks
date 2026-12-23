@@ -4,7 +4,9 @@
 import { editDistance } from '../registry/index.ts';
 import { isReference } from '../template/index.ts';
 import { type Compiled, compile, type Filling, type FormRow } from './compile.ts';
+import { type CustomStep, customKey, customSlots, customStepsWritten } from './customstep.ts';
 import { DEFINITIONS } from './definitions.ts';
+import type { Engine } from './engine.ts';
 import { givesText, needsText } from './fits.ts';
 import { type Definitions, parsePattern, type TemplateDef } from './language.ts';
 import { slotWritten } from './slots.ts';
@@ -87,6 +89,7 @@ export type Hit =
     }
   | { is: 'slot'; name: string; what: string; madeBy: TemplateInfo[]; usedIn: string[] }
   | { is: 'lexeme'; name: string; what: string; example: string }
+  | { is: 'custom step'; key: string; slots: { name: string; kind: string }[] }
   | { is: 'joiner class'; name: string; what: string; begins: string[] };
 
 interface Answer {
@@ -101,7 +104,7 @@ const LEXEME_NOTES: Record<string, [string, string, { test(q: string): boolean }
   VALUE: [
     'A value, in single quotes; doubled quotes fence a value that holds one.',
     "'5'",
-    { test: (q) => /^'.*'$/.test(q) && !slotWritten(q) },
+    { test: (q) => /^'.*'$/.test(q) && !slotWritten(q) && !customStepsWritten(q).length },
   ],
   PATTERN: ['A pattern, between slashes.', '/^Case/', /^\/.+\/[a-z]*$/],
   REF: ['A stored value or thing, by name.', '{{total}}', { test: isReference }],
@@ -130,6 +133,22 @@ const LEXEME_NOTES: Record<string, [string, string, { test(q: string): boolean }
     /^$/,
   ],
   TYPE: ['A type name: one capitalised word or a run of them.', 'Row', /^$/],
+  CUSTOM: [
+    "Opens a custom step of the project's: its fixed words follow, with each slot in parentheses, up to the parenthesis and the quote mark that close it.",
+    `'(apply discount to (the "Ada" Row) in (red))'`,
+    { test: (q) => /^'\(.*\)'$/.test(q) && customStepsWritten(q).length === 1 },
+  ],
+  WORDS: [
+    'The fixed words of a custom step, up to its next slot: one piece, whatever words they hold.',
+    'apply discount to',
+    /^$/,
+  ],
+  PLAIN: [
+    'Plain lower-case words that fill a slot of a custom step and begin no thing: a value as they are written.',
+    'red',
+    /^$/,
+  ],
+  CUSTOMEND: ['Closes a custom step.', ")'", /^\)'$/],
 };
 
 /** What a template makes: one thing, or one per shape (`ClaimCore@` is ClaimCore1 and ClaimCores). */
@@ -177,6 +196,8 @@ function info(t: TemplateDef): TemplateInfo {
 interface Index {
   defs: Definitions;
   compiled: Compiled;
+  /** The custom steps in force, by their key. */
+  customSteps?: Engine['customSteps'];
 }
 let shipped: Index | undefined;
 /** The definitions compiled for lookup; the shipped ones are compiled once per process. */
@@ -189,7 +210,7 @@ export function indexOf(defs: Definitions = DEFINITIONS): Index {
 }
 
 export function lookup(query: string, index: Index = indexOf()): Answer {
-  const { defs, compiled } = index;
+  const { defs, compiled, customSteps = new Map() } = index;
   const q = query.trim();
   const hits: Hit[] = [];
   const templates = new Map(defs.templates.map((t) => [t.id, t]));
@@ -268,6 +289,11 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
   };
 
   const collect = (same: (a: string) => boolean): void => {
+    // A custom step: by a line that writes it, by its words and slots, or by its words alone.
+    const [written = customKey(q)] = customStepsWritten(q);
+    for (const step of customSteps.values() as Iterable<CustomStep>)
+      if (step.key === written || same(step.key.replaceAll('()', '').replace(/\s+/g, ' ').trim()))
+        hits.push({ is: 'custom step', key: step.key, slots: customSlots(step) });
     // Words: by any form, or by key.
     const seen = new Set<string>();
     for (const row of compiled.forms) {
@@ -368,6 +394,7 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
       ...defs.kinds.map((k) => k.id),
       ...madeNames,
       ...(defs.marks ?? []).map(([m]) => m),
+      ...customSteps.keys(),
     ]);
     const lower = q.toLowerCase();
     const scored = [...pool]

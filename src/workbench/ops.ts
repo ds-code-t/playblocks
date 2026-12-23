@@ -40,6 +40,7 @@ import {
 import {
   kindsThatRead,
   kindsWritten,
+  newStepWords,
   readingEnd,
   type ReadingNode,
   readThing,
@@ -357,8 +358,17 @@ export const sentenceRead = defineOp({
       // A word that does not fit what it is said of (a tag its type lacks) is refused by the reader
       // like any other line that is no line of the grammar.
       const r = readPieces(engine, line);
-      if (!r.ok)
-        return { ok: false, at: r.at, message: r.message, ...(r.unknown ? { unknown: r.unknown } : {}) };
+      if (!r.ok) {
+        // A custom step that no profile has: the words its definition would have.
+        const customStep = newStepWords(engine, line);
+        return {
+          ok: false,
+          at: r.at,
+          message: r.message,
+          ...(r.unknown ? { unknown: r.unknown } : {}),
+          ...(customStep ? { customStep } : {}),
+        };
+      }
       // What the line means is checked too (a colon only where nested steps can stand).
       try {
         const run = runShown(parseSentence(line, engine), engine, r.pieces, flows);

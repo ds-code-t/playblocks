@@ -30,6 +30,7 @@ import {
   isCode,
   type KindDef,
   kinds,
+  nameKey,
   partsOfKind,
   PbError,
   withArticle,
@@ -173,7 +174,7 @@ export interface OwnDefinition extends Omit<DefinitionText, 'name'> {
   path: string;
 }
 
-const idOf = (kind: string, key: string): string => `${kind}\u0000${key.toLowerCase()}`;
+const idOf = (kind: string, key: string): string => `${kind}\u0000${nameKey(kind, key)}`;
 interface ProfileDefinitions {
   stamp: string;
   defs: OwnDefinition[];
@@ -475,7 +476,7 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
         if (twice)
           throw new PbError(
             'E_CONFIG',
-            `the profile ${profile} defines the ${kind?.said ?? d.kind} "${d.key}" twice: ${twice.file} and ${d.file}`,
+            `the profile ${profile} defines the ${kind?.said ?? d.kind} "${d.key}" twice: ${twice.file} and ${d.file}${kind?.told ? ` (both are "${kind.told(d.key)}")` : ''}`,
           );
         if (!through) files.set(id, d);
         if (!kind) {

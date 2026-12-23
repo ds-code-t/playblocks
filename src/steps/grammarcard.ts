@@ -5,7 +5,9 @@
 // they never read or run a step, which only the grammar engine does.
 import { createHash } from 'node:crypto';
 import { defineOp, kindId, later, type OpContext, type Registry, SURFACES } from '../registry/index.ts';
-import { profileChain, stepDefinitions, stepEngine } from './core.ts';
+import { customStepsWritten, plainFill, slotsAlone } from '../backbone/index.ts';
+import { customForms, profileChain, stepDefinitions, stepEngine } from './core.ts';
+import { CUSTOM_STEP } from './customstep.ts';
 import {
   definitionsAnywhere,
   definitionsHere,
@@ -29,7 +31,7 @@ const BIG = new Set(['type', 'valuetype']);
 function grammarVersion(cwd: string, chain = profileChain()): string {
   const d = stepDefinitions(cwd, chain);
   return createHash('sha256')
-    .update(JSON.stringify([d.templates, d.words, d.members]))
+    .update(JSON.stringify([d.templates, d.words, d.members, customForms(cwd)]))
     .digest('hex')
     .slice(0, 12);
 }
@@ -38,7 +40,7 @@ const grammarCard = defineOp({
   name: 'grammar.card',
   group: 'grammar',
   summary:
-    'The whole step language in a few KB, from the registry of definitions in force (shipped, project and profile words): the step shapes with an example each, every word kind with its words, how many of each other kind there are, and a version code. Read it once and keep it; read it again only when the version code changes',
+    'The whole step language in a few KB, from the registry of definitions in force (shipped, project and profile words): the step shapes with an example each, the custom steps of the project, every word kind with its words, how many of each other kind there are, and a version code. Read it once and keep it; read it again only when the version code changes',
   example: 'npx playblocks grammar.card --since 3f2a9c1b7d4e',
   tags: READ,
   params: {
@@ -68,11 +70,12 @@ const grammarCard = defineOp({
     const wordKinds = new Set(d.kinds.map((k) => k.id));
     const others: Record<string, number> = {};
     for (const e of entries)
-      if (!wordKinds.has(e.kind) && e.kind !== 'template' && e.kind !== 'word kind')
+      if (!wordKinds.has(e.kind) && !['template', 'word kind', CUSTOM_STEP].includes(e.kind))
         others[e.kind] = (others[e.kind] ?? 0) + 1;
     const steps = entries.filter(
       (e) => e.kind === 'template' && d.templates.find((t) => t.id === e.key)?.makes === 'Step',
     );
+    const own = customForms(c.cwd);
     return {
       version,
       profiles: chain,
@@ -80,6 +83,10 @@ const grammarCard = defineOp({
         shape: d.templates.find((t) => t.id === e.key)!.pattern,
         example: e.example,
       })),
+      // The project's own steps, by their words and slots, each with a line that writes it.
+      ...(own.length
+        ? { customSteps: own.map(({ name, line, about }) => ({ step: name, example: line, about })) }
+        : {}),
       words,
       also: others,
       more: 'grammar.words --kind <kind> [--find <text>]; grammar.lookup <word|kind|template>; grammar.suggest <rough words>; grammar.read <line>',
@@ -137,7 +144,9 @@ const grammarSuggest = defineOp({
     const chain = profileChain();
     const d = stepDefinitions(c.cwd, chain);
     const wordKinds = new Set(d.kinds.map((k) => k.id));
-    const entries = definitionsHere(c.cwd, chain.at(-1)).filter((e) => wordKinds.has(e.kind));
+    const entries = definitionsHere(c.cwd, chain.at(-1)).filter(
+      (e) => wordKinds.has(e.kind) || e.kind === CUSTOM_STEP,
+    );
     const want = tokens(i.text).filter((t) => !STOP.has(t));
     const phrase = i.text.toLowerCase().trim();
     const kind = i.kind ? kindId(i.kind) : undefined;
@@ -263,17 +272,24 @@ const grammarExplain = defineOp({
   run(i: { text: string }, ctx) {
     const c = ctx as OpContext;
     const chain = profileChain();
-    const { compiled, ownsNext } = stepEngine(c.cwd, chain);
-    const { lexicon, capitals, members } = compiled;
+    const engine = stepEngine(c.cwd, chain);
+    const { ownsNext } = engine;
+    const { lexicon, capitals, members } = engine.compiled;
     const entries = new Map(definitionsHere(c.cwd, chain.at(-1)).map((e) => [`${e.kind}\u0000${e.key}`, e]));
     // The words outside quotes, patterns and references, each looked up by its longest spelling: a member
     // where one stands (after a possessive, `its`, `their` and `whose`), else the word it is.
-    const plain = mapReferences(i.text, () => ' ').replace(
-      /"(?:[^"\\]|\\.)*"|(?<![\w})])'[^']*'|\/(?:[^/\\]|\\.)+\//g,
-      ' ',
-    );
+    const plain = mapReferences(
+      slotsAlone(i.text, (said) => plainFill(engine, said)),
+      () => ' ',
+    ).replace(/"(?:[^"\\]|\\.)*"|(?<![\w})])'[^']*'|\/(?:[^/\\]|\\.)+\//g, ' ');
     const ws = plain.match(/[A-Za-z][\w-]*|(?<=\w)'s?(?![\w-])/g) ?? [];
-    const words: { text: string; word: string; kind: string; about: string; example: string }[] = [];
+    // A custom step is one piece, whatever words it is made of; what fills its slots is the line's own.
+    const own = customForms(c.cwd);
+    const words: { text: string; word: string; kind: string; about: string; example: string }[] =
+      customStepsWritten(i.text).flatMap((key) => {
+        const s = own.find((x) => x.key === key);
+        return s ? [{ text: key, word: s.name, kind: CUSTOM_STEP, about: s.about, example: s.line }] : [];
+      });
     for (let k = 0; k < ws.length; ) {
       let hit: { text: string; info: { key: string; kind: string } } | undefined;
       for (let n = Math.min(5, ws.length - k); n >= 1 && !hit; n--) {

@@ -327,6 +327,10 @@ export function lineOf(name: string, profiles?: string[]): ValueTypeDef[] {
   return out;
 }
 
+/** Whether of two value types one is a kind of the other, or they are the same (`integer` and `number`). */
+export const sameLine = (a: string, b: string): boolean =>
+  lineOf(a).some((d) => d.name === b) || lineOf(b).some((d) => d.name === a);
+
 /** A part of a type's definition, its own or the nearest one's it is a variant of. */
 export function partOf<K extends keyof ValueTypeDef>(name: string, key: K): ValueTypeDef[K] | undefined {
   return lineOf(name).find((d) => d[key] !== undefined)?.[key];

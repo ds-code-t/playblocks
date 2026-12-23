@@ -9,7 +9,7 @@ import { dirname, join, relative } from 'node:path';
 import { type CodeFrom, writeDefinitionFile } from '../data/index.ts';
 import { checkCategories, shippedType, titled } from '../element-types/index.ts';
 import { toPosix } from '../paths/index.ts';
-import { isCode, type KindDef, kinds, PbError } from '../registry/index.ts';
+import { isCode, type KindDef, kinds, nameKey, PbError } from '../registry/index.ts';
 import { isReference, references } from '../template/index.ts';
 import { stepEngine } from './core.ts';
 import { needNoQuietProblem } from './definitioncheck.ts';
@@ -54,7 +54,7 @@ const saidOf = (k: KindDef): string => k.said ?? k.id;
 /** The profile's own definition of a name, as its file gives it. */
 export function ownDefinition({ cwd, profile, kind, key }: DefinitionPlace): OwnDefinition | undefined {
   return definitionsOf(cwd, profile).find(
-    (d) => d.kind === kind.id && d.key.toLowerCase() === key.toLowerCase(),
+    (d) => d.kind === kind.id && nameKey(kind.id, d.key) === nameKey(kind.id, key),
   );
 }
 
@@ -313,7 +313,9 @@ export function definitionInForce(
   const held =
     profile === undefined
       ? undefined
-      : heldOf(cwd, chainTo(cwd, profile), kind.id).find((h) => h.key.toLowerCase() === key.toLowerCase());
+      : heldOf(cwd, chainTo(cwd, profile), kind.id).find(
+          (h) => nameKey(kind.id, h.key) === nameKey(kind.id, key),
+        );
   if (held)
     return (
       held.parts && {
@@ -362,7 +364,7 @@ export function writtenDefinition(
   kind: KindDef,
   key: string,
 ): WrittenDefinition | undefined {
-  const same = (k: string) => k.toLowerCase() === key.toLowerCase();
+  const same = (k: string) => nameKey(kind.id, k) === nameKey(kind.id, key);
   if (profile !== undefined) {
     const chain = chainTo(cwd, profile);
     const layers = layersOf(cwd, chain);

@@ -579,6 +579,38 @@ export const TEMPLATES: TemplateDef[] = [
     example: 'track "{{orderId}}" under "order" that was created',
   },
   {
+    id: 'action.custom',
+    makes: 'Action',
+    pattern: 'CUSTOM:skip CustomParts:parts CUSTOMEND:skip',
+    about:
+      "A custom step of the project's: its fixed words, with each slot in parentheses. The quote mark and the parenthesis open it together, and are closed together.",
+    example: `'(apply discount to (the "Ada" Row) in (red))'`,
+  },
+  {
+    id: 'custom.parts',
+    makes: 'CustomParts',
+    seq: true,
+    pattern: 'CustomPart | CustomParts CustomPart',
+    about: 'The fixed words and the slots of a custom step, in the order its definition gives them.',
+    example: `'(move (the 1st Row) to (the "Done" Table))'`,
+  },
+  {
+    id: 'custom.words',
+    makes: 'CustomPart',
+    pattern: 'WORDS:words',
+    about:
+      'Fixed words of a custom step, as one piece: they are its own, and never words of the grammar, whatever they are spelt like.',
+    example: `'(archive the order)'`,
+  },
+  {
+    id: 'custom.slot',
+    makes: 'CustomPart',
+    pattern: "'(' Any:fill ')' | [plain] '(' PLAIN:plain ')'",
+    about:
+      'A slot of a custom step: a thing or a value, read as anywhere else. Plain lower-case words that begin no thing are a value as they are written.',
+    example: `'(mark (every Row with a "Late" Cell) as (needs review))'`,
+  },
+  {
     id: 'sought',
     makes: 'Soughts',
     pattern: "ActNounV:what 'in' Whole:in | ActNounT:what 'in' Whole:in",
@@ -3344,6 +3376,10 @@ const MARKS: [string, string][] = [
   [
     "'…'",
     "A value, in single quotes; doubled single quotes fence a value that holds one. Around one reference they make a slot, with the kinds of what may fill it in front (`'number: {{x}}'`).",
+  ],
+  [
+    "'(…)'",
+    "A custom step of the project's: its fixed words, with each slot in parentheses. A value that is wholly in parentheses goes in double quotes (`\"(x)\"`) or a double fence (`''(x)''`).",
   ],
   ['[~raw: …~]', 'A tagged literal: a value with its kind written inside the brackets.'],
   ['/…/', 'A pattern.'],

@@ -29,7 +29,8 @@
 // Built-in lexemes, in capitals: TEXT "…", VALUE '…', PATTERN /…/, REF {{…}}, SLOT '… {{…}}', NUMBER 3,
 // COUNTOF `3 of`, ORDINAL 2nd, PICK #2, DOTTED .name, TYPE (a capitalised type name), POSSESSIVE
 // `'s`, MEMBER (a member's name: right after a possessive a word is a member, whatever else it is a
-// word for). Marks are fixed words: ','.
+// word for), and the pieces of a custom step: CUSTOM `'(`, WORDS its fixed words between two slots, PLAIN
+// plain words that fill a slot, CUSTOMEND `)'`. Marks are fixed words: ','.
 import { formByRule } from '../lexicon/index.ts';
 
 type Layer = 'structure' | 'grammar' | 'vocabulary';

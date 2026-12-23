@@ -6,10 +6,11 @@
 // reads: it is one sealed piece, filled when its phrase runs. One for a word is filled before the line
 // is read, since a verb decides what follows it, and what fills it is one of its words and never more.
 import { editDistance, PbError } from '../registry/index.ts';
-import { onlyReference, opensReference, referenceEnd, references } from '../template/index.ts';
+import { onlyReference, references } from '../template/index.ts';
 import type { FormRow } from './compile.ts';
 import { tagsOf } from './fits.ts';
 import { type Definitions, parsePattern, type TemplateDef, type WordDef } from './language.ts';
+import { quotedIn } from './quoted.ts';
 import { namesIn, quoteless, slotText, writeSlot } from './slottext.ts';
 
 /** The ways a kind is written, each with what it takes: the notation, for the reference pages and the lookup. */
@@ -62,7 +63,7 @@ export const SLOT_KINDS: { key: string; about: string; example: string }[] = [
 ];
 
 /** One kind as it is written. */
-type SlotKind =
+export type SlotKind =
   | { is: 'thing' | 'value' | 'tag' | 'listed'; name: string }
   /** `~verb`, `~claim`: the kinds of word it takes. */
   | { is: 'word'; name: string; kinds: string[] }
@@ -88,43 +89,6 @@ export function slotWritten(written: string): Slot | undefined {
   return ref === undefined || !text ? undefined : { written, ref, kinds: text.kinds };
 }
 
-/**
- * Where a text in single quotes that opens at `i` ends (one past its last quote), or -1 when it is never
- * closed. A run of quotes is a fence, closed by a run as long; a reference inside is one piece, whatever
- * quotes it holds.
- */
-export function quotedEnd(text: string, i: number): number {
-  const open = (/^'+/.exec(text.slice(i)) as RegExpExecArray)[0].length;
-  for (let j = i + open; j < text.length; ) {
-    if (text[j] === "'") {
-      const run = (/^'+/.exec(text.slice(j)) as RegExpExecArray)[0].length;
-      j += run;
-      if (run === open) return j;
-    } else {
-      const ref = opensReference(text, j) ? referenceEnd(text, j) : -1;
-      j = ref < 0 ? j + 1 : ref;
-    }
-  }
-  return -1;
-}
-
-/**
- * What stands in single quotes in a line, by its marks alone: in a line that may not read yet (a bare
- * reference in it still stands for words). It is sealed: no words are put in for a reference inside.
- */
-export function quotedIn(text: string): { at: number; end: number }[] {
-  const out: { at: number; end: number }[] = [];
-  for (let i = 0; i < text.length; ) {
-    const ref = opensReference(text, i) ? referenceEnd(text, i) : -1;
-    const word = /^"(?:\\.|[^"\\])*"/.exec(text.slice(i))?.[0];
-    // A mark right after a word is a possessive's.
-    const end = text[i] === "'" && !/[\w})]/.test(text[i - 1] ?? '') ? quotedEnd(text, i) : -1;
-    if (end > 0) out.push({ at: i, end });
-    i = end > 0 ? end : ref > 0 ? ref : i + (word?.length ?? 1);
-  }
-  return out;
-}
-
 /** The slots of a line, by their marks alone. */
 export const slotsIn = (text: string): { at: number; end: number; slot: Slot }[] =>
   quotedIn(text).flatMap(({ at, end }) => {
@@ -146,7 +110,8 @@ interface NoKind {
   kind?: true;
 }
 
-const plainOf = (text: string): string => `"${text.replace(/(["\\])/g, '\\$1')}"`;
+/** A text as a line writes it, in double quotes. */
+export const plainOf = (text: string): string => `"${text.replace(/(["\\])/g, '\\$1')}"`;
 
 /**
  * What a text in single quotes is in a line: a slot, a plain value (undefined), or neither, and why. Single

@@ -15,6 +15,7 @@ import {
   isCode,
   type KindDef,
   type KindWrite,
+  nameKey,
   type OpContext,
   type OpDef,
   partsOfKind,
@@ -117,7 +118,6 @@ async function read<T>(ctx: OpContext, op: string, input: Record<string, unknown
 
 /** A kind in a pointer: its id with dashes for spaces (secret-field). */
 const slug = (kind: string) => kind.replaceAll(' ', '-');
-const sameKey = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 const shipped = (from: string) => from === SHIPPED || from.endsWith('(built in)');
 /** The label of a profile's layer in an entry's where: project, or "profile Pega/Claims". */
 const labelOf = (profile: string) => (profile === 'default' ? PROJECT : `profile ${profile}`);
@@ -294,7 +294,9 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean, all 
   const entriesOf = async (kind: string, gone: Words['entries']) => {
     const refused = wrong.filter((r) => r.own.kind === kind);
     const list = here.entries
-      .filter((e) => e.kind === kind && !refused.some((r) => sameKey(r.own.key, e.key)))
+      .filter(
+        (e) => e.kind === kind && !refused.some((r) => nameKey(e.kind, r.own.key) === nameKey(e.kind, e.key)),
+      )
       .map((e) => entryNode(e, at.profile, `${base}/${slug(kind)}`));
     for (const { own, error } of refused)
       list.push({
@@ -340,7 +342,7 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean, all 
   for (const k of kinds) {
     const refused = wrong.filter((r) => r.own.kind === k.key);
     const es = here.entries.filter(
-      (e) => e.kind === k.key && !refused.some((r) => sameKey(r.own.key, e.key)),
+      (e) => e.kind === k.key && !refused.some((r) => nameKey(e.kind, r.own.key) === nameKey(e.kind, e.key)),
     );
     if (!es.length && !refused.length && !gone.some((e) => e.kind === k.key)) continue;
     let marks: Mark[] = [...es.map((e) => markOf(e, at.profile)), ...refused.map(() => 'own' as const)];
@@ -466,7 +468,7 @@ const defsUsage = defineOp({
         layers: true,
         kind: at.kind,
       });
-      const e = w.entries.find((x) => x.key.toLowerCase() === at.key!.toLowerCase());
+      const e = w.entries.find((x) => nameKey(at.kind!, x.key) === nameKey(at.kind!, at.key!));
       if (e?.where[0]?.from === owner) reached.push(n === 'default' ? PROJECT : n);
     }
     // Tests: every spec runs under the project's profile setting; counted as "at least" because a
@@ -476,9 +478,7 @@ const defsUsage = defineOp({
       entry: `${pointerOf(at.profile)}/${slug(at.kind)}/${at.key}`,
       profiles: reached,
       atLeast: { tests: reached.length ? specs.length : 0 },
-      ...(i.uses
-        ? { uses: await linesUsing(ctx, specs, at.key, kindOf(ctx, at.kind)?.step === 'name') }
-        : {}),
+      ...(i.uses ? { uses: await linesUsing(ctx, specs, at.key, kindOf(ctx, at.kind)) } : {}),
       note: 'tests counted as at least: a step may choose its profile when it runs',
     };
   },
@@ -490,9 +490,10 @@ const MOST_LINES = 200;
  * The step lines of the project's tests and flows whose reading holds a key: one rule for every
  * kind, a part of the reading (a word, a type, a state, a template) equal to the key, any case.
  * Quoted names keep their quotes in a reading, so a name matches only for a kind steps name in
- * quotes.
+ * quotes. A kind that no line writes by its name says itself which ones a line writes.
  */
-async function linesUsing(ctx: OpContext, files: string[], key: string, quoted = false) {
+async function linesUsing(ctx: OpContext, files: string[], key: string, kind?: KindDef) {
+  const quoted = kind?.step === 'name';
   const want = key.toLowerCase();
   const holds = (v: unknown): boolean =>
     typeof v === 'string'
@@ -527,7 +528,10 @@ async function linesUsing(ctx: OpContext, files: string[], key: string, quoted =
       } catch {
         continue;
       }
-      if (!holds(reading)) continue;
+      const uses = kind?.written
+        ? !!reading && kind.written(sentence).includes(nameKey(kind.id, key))
+        : holds(reading);
+      if (!uses) continue;
       lines.forEach((l, n) => {
         if (out.length < MOST_LINES && l.includes(sentence.slice(0, 40)))
           out.push({ file, line: n + 1, text: sentence });
@@ -772,7 +776,7 @@ const defsCopy = defineOp({
     const words = await inForce(ctx, at.profile === SHIPPED ? SHIPPED : at.profile);
     const kind = kindOf(ctx, at.kind, at.profile)!;
     const listed = words.entries.find(
-      (x) => x.kind === at.kind && x.key.toLowerCase() === at.key!.toLowerCase(),
+      (x) => x.kind === at.kind && nameKey(x.kind, x.key) === nameKey(x.kind, at.key!),
     );
     const from = kind.keeps
       ? undefined
@@ -789,7 +793,7 @@ const defsCopy = defineOp({
     if (!to || to.kind || to.profile === SHIPPED)
       throw new PbError('E_INPUT', `defs.copy copies into the project or a profile, not ${i.to}`);
     const key = i.key ?? e.key;
-    const renamed = key.toLowerCase() !== e.key.toLowerCase();
+    const renamed = nameKey(kind.id, key) !== nameKey(kind.id, e.key);
     // Its other names, and what is PlayBlocks' alone (a word's being fixed, a locked tag), stay with the
     // name they are of.
     const own = (value: Record<string, unknown>) => {
@@ -880,7 +884,7 @@ const defsChange = defineOp({
     const kind = kindOf(ctx, at.kind, profile)!;
     // The key as the registry spells it (Button for button): words and types are kept in that case.
     const all = await read<Words>(ctx, 'grammar.words', { kind: at.kind });
-    const key = all.entries.find((e) => e.key.toLowerCase() === at.key!.toLowerCase())?.key ?? at.key!;
+    const key = all.entries.find((e) => nameKey(e.kind, e.key) === nameKey(e.kind, at.key!))?.key ?? at.key!;
     if (kind.program)
       throw new PbError(
         'E_INPUT',

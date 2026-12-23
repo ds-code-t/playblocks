@@ -347,6 +347,26 @@ export const EXAMPLES: Example[] = [
     'replace any email in "{{note}}" with {{address}}, then save it as "note"',
     'get the "Notes" Textarea text, then replace every email in it with "x"',
   ]),
+  ...g('custom steps', [
+    `'(archive the order)'`,
+    `'(archive the order)' as "gone"`,
+    `'(archive the order)' 3 times`,
+    `try '(archive the order)'`,
+    `'(apply discount to (the "Ada" Row) in (red))'`,
+    `'(mark (every Row with a "Late" Cell) as (needs review))'`,
+    `'(pay ('$40.50') to ({{account}}) in (3) days)'`,
+    `'(open Ada's page)'`,
+    `User "Alice" '(approve (the 1st Row))'`,
+    `if '(archive the order)' then log "done", else log "no"`,
+    `for every Row: '(archive (it))'`,
+    `click the "Save" Button, then '(archive (it))'`,
+    `click the "Save" Button and '(archive the order)'`,
+    `whenever a step ends, '(tidy up)'`,
+    // A text that opens with a parenthesis and goes on after it, one in double quotes and one in a double fence.
+    `enter '(555) 123-4567' into the "Phone" Textbox`,
+    `enter "(555)" into the "Phone" Textbox`,
+    `enter ''(555)'' into the "Phone" Textbox`,
+  ]),
 ];
 
 /** Sentences that must not read, each with the rule that refuses it. */
@@ -490,5 +510,22 @@ export const REFUSED: { text: string; why: string }[] = [
   {
     text: `ensure the "Save" Button is '~verb: {{x}}'`,
     why: 'No word of the kind can stand there: after `is` comes a state, a relation or a value.',
+  },
+  { text: `'(approve ())'`, why: 'A slot of a custom step holds a thing or a value.' },
+  {
+    text: `'(approve (the red one))'`,
+    why: 'Words that begin a thing are read as one: a text that begins so goes in quotes.',
+  },
+  {
+    text: `'(approve (teh "Ada" Row))'`,
+    why: 'What is no thing and not plain words alone is never taken as a text.',
+  },
+  {
+    text: `ensure '(total of (the "Cart" Table))' is "5"`,
+    why: 'A custom step is an action and no value: what it gives is `it`.',
+  },
+  {
+    text: `enter '(555)' into the "Phone" Textbox`,
+    why: 'A value that is wholly in parentheses goes in double quotes or a double fence.',
   },
 ];

@@ -288,3 +288,14 @@ export default define('template function', 'fee', {
   );
   assert.equal(readFileSync(to, 'utf8'), taken);
 });
+
+test("a line that writes a custom step needs no backslash, and the step's code has what it calls", (t) => {
+  const step = join(tempDir(t, 'pb-def-'), 'step.ts');
+  const run = codeGiven("async () => pb('click the 1st Button')", 'run');
+  const said = { example: `'(tidy the "A" Row)'`, run };
+  writeDefinitionFile(step, { kind: 'custom step', name: 'tidy (row: Row)', parts: said });
+  const text = readFileSync(step, 'utf8');
+  assert.match(text, /^import \{ define, pb \} from 'playblocks';\n/);
+  assert.ok(text.includes('example: `\'(tidy the "A" Row)\'`,'), text);
+  assert.equal(readDefinitionFile(step)!.parts.example, said.example);
+});

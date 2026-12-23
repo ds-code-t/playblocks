@@ -3,7 +3,16 @@
 // again and never end, a kind no value is of, a default that is not of its kind, an example that is no
 // line, a query or a name that leads nowhere (`leadsto.ts`). A run waits until a step says the word;
 // `check`, and the writer of a definition, ask here.
-import { type Engine, kindsWritten, read } from '../backbone/index.ts';
+import {
+  customKey,
+  customSlots,
+  customStepsWritten,
+  customStepWords,
+  customTakes,
+  type Engine,
+  kindsWritten,
+  read,
+} from '../backbone/index.ts';
 import { relative } from 'node:path';
 import { unexportedDefinition } from '../data/index.ts';
 import { toPosix } from '../paths/index.ts';
@@ -11,6 +20,7 @@ import { PbError } from '../registry/index.ts';
 import { hasReference } from '../template/index.ts';
 import { readingUnder, stepEngine } from './core.ts';
 import { type Variants, variantList } from '../element-types/index.ts';
+import { CUSTOM_STEP, customLine, type CustomStepSays } from './customstep.ts';
 import type { FunctionSays } from './functions.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 import { ofKind } from './ofkind.ts';
@@ -38,6 +48,19 @@ function unreadLine(way: string, engine?: Engine): { line: string; why: string }
     }
   }
   return undefined;
+}
+
+/** Why a kind that a definition writes is none; undefined when it is one. */
+function noKind(engine: Engine, written: string): string | undefined {
+  try {
+    const kinds = kindsWritten(engine.defs, written);
+    // One word that is no kind reads as a list of one: most likely a kind misspelt.
+    return kinds.length === 1 && kinds[0].is === 'listed'
+      ? `is of no kind there is: ${JSON.stringify(written)} (a choice lists two words or more)`
+      : undefined;
+  } catch (e) {
+    return `is of no kind there is: ${(e as Error).message}`;
+  }
 }
 
 /** The words a line does whatever holds: not what stands after a condition, or in a loop that may have no pass. */
@@ -131,22 +154,30 @@ function problemsOf(cwd: string, chain: string[], inForce: boolean): QuietProble
       const round = roundTo(key, engine);
       if (round) says(`the way to ${key} never ends: ${round.join(' does ')}`);
     }
+    if (kind === CUSTOM_STEP) {
+      const step = customStepWords(key);
+      for (const slot of 'key' in step ? customSlots(step) : []) {
+        const none = noKind(engine, slot.kind);
+        if (none) {
+          says(`its slot "${slot.name}" ${none}`);
+          continue;
+        }
+        const takes = customTakes(engine, slot);
+        if ('problem' in takes) says(takes.problem);
+      }
+      const { gives } = own.parts as CustomStepSays;
+      const none = gives === undefined ? undefined : noKind(engine, gives);
+      if (none) says(`what it gives ${none}`);
+    }
     if (kind === 'template function') {
       const { inputs = {}, gives } = own.parts as FunctionSays;
       for (const [what, written] of [
         ...Object.entries(inputs).map(([n, i]) => [`its input "${n}"`, i.kind]),
         ...(gives ? [['what it gives', gives]] : []),
-      ])
-        try {
-          const kinds = kindsWritten(engine.defs, written);
-          // One word that is no kind reads as a list of one: most likely a kind misspelt.
-          if (kinds.length === 1 && kinds[0].is === 'listed')
-            says(
-              `${what} is of no kind there is: ${JSON.stringify(written)} (a choice lists two words or more)`,
-            );
-        } catch (e) {
-          says(`${what} is of no kind there is: ${(e as Error).message}`);
-        }
+      ]) {
+        const none = noKind(engine, written);
+        if (none) says(`${what} ${none}`);
+      }
       // What stands for an input that is left out is of its kind too.
       for (const [name, i] of Object.entries(inputs)) {
         if (i.default === undefined || (typeof i.default === 'string' && hasReference(i.default))) continue;
@@ -157,12 +188,17 @@ function problemsOf(cwd: string, chain: string[], inForce: boolean): QuietProble
         }
       }
     }
-    if (typeof example === 'string' && engine.defs.words.some((w) => w.kind === kind && w.key === key)) {
+    if (
+      typeof example === 'string' &&
+      (kind === CUSTOM_STEP || engine.defs.words.some((w) => w.kind === kind && w.key === key))
+    ) {
       const r = read(reads, example);
       // A value type's may be a value of it.
       if (!r.ok && kind !== 'valuetype') says(`its example does not read: "${example}" (${r.message})`);
       else if (!r.ok && isValueOf(key, example, chain) === false)
         says(`its example is no value of it, and no line: "${example}"`);
+      else if (kind === CUSTOM_STEP && !customStepsWritten(example).includes(customKey(key)))
+        says(`its example does not write it: "${example}" (${customLine(key)} does)`);
     }
   }
   return out;

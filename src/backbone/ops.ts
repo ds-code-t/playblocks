@@ -110,6 +110,8 @@ function brief(h: Hit): string {
       return `${h.name}: built by ${h.madeBy.map((t) => t.id).join(', ')}${h.usedIn.length ? ` · taken by: ${h.usedIn.join(', ')}` : ''}`;
     case 'lexeme':
       return `${h.name}: ${h.what} e.g. ${h.example}`;
+    case 'custom step':
+      return `${h.key}: a custom step of the project's, an action${h.slots.length ? ` · its slots: ${h.slots.map((s) => `${s.name} (${s.kind})`).join(', ')}` : ''}`;
     case 'joiner class':
       return `${h.name}: a joiner class · ${h.what} (${h.begins.join(', ')})`;
   }
@@ -172,7 +174,7 @@ const grammarLookup = defineOp({
   name: 'grammar.lookup',
   group: 'grammar',
   summary:
-    'Look up any word, form, alias, fixed word, mark, template, family, kind or slot of the grammar backbone: what it is, its forms, and the templates it fills',
+    'Look up any word, form, alias, fixed word, mark, template, family, kind, slot or custom step of the grammar backbone: what it is, its forms, and the templates it fills',
   example: 'npx playblocks grammar.lookup containing',
   tags: READ,
   params: {
@@ -185,7 +187,8 @@ const grammarLookup = defineOp({
     ...WHOSE,
   },
   run: async (i: Whose & { word: string }, ctx) => {
-    const a = lookup(i.word, indexOf((await engineOf(i, ctx)).defs));
+    const { defs, customSteps } = await engineOf(i, ctx);
+    const a = lookup(i.word, { ...indexOf(defs), customSteps });
     return {
       query: a.query,
       found: a.hits.length,

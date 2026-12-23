@@ -4,6 +4,7 @@
 // `page.ts` …).
 // A project may replace a shipped doer with `defineDoer` (principle 22).
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { Page } from '@playwright/test';
 import { categoryList, typeTags } from '../element-types/index.ts';
 import type { ReadAs } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -71,6 +72,8 @@ export interface TestSide {
   namedKeys(): string[];
   /** The running test's title. */
   title(): string | undefined;
+  /** The page the line is on; none where no browser is open. */
+  page(): Page | undefined;
   /** Keep a picture with the run, under its caption, as it was painted over. */
   picture(name: string, png: Buffer, was: Painted): Promise<void>;
 }

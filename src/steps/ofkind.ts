@@ -51,19 +51,36 @@ export function ofKind(v: unknown, written: string, says: string, named = false)
   );
 }
 
+/** Whether a value is of a kind, written as a definition writes one: an element by what it is, never by what it says. */
+export function holdsKind(v: unknown, written: string): boolean {
+  const kinds = kindsOf(written);
+  if (kinds.values?.includes('data')) return true;
+  if (v instanceof NamedElement) {
+    const { type, is } = thingKept(v);
+    return !!kinds.things?.some((t) => t === type || is?.(t));
+  }
+  try {
+    asKind(v, { ...kinds, things: [] }, '');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 onGives((v, gives, name) => ofKind(v, gives, `${name} gives`, true));
 /** What a run gives an input of what it runs, as the kind that says it is. */
 export const inputOf = (v: unknown, { name, kind, what }: { name: string; kind: string; what: string }) =>
   ofKind(v, kind, `the ${name} of ${what} is`);
-onInput(async (v, input) => {
+/** What a line gives a definition under a name, handed on as a secret where the name says it is one; `as` gives it the kind it says there. */
+export function handedIn<T>(v: unknown, name: string, as: () => T): T {
   // One called "password" is given a secret, as a field of that name is.
   const owner = getTestScope();
-  if (typeof v === 'string' && !hasReference(v) && secretName(input.name))
-    addSecret(v, owner ? { owner } : {});
+  if (typeof v === 'string' && !hasReference(v) && secretName(name)) addSecret(v, owner ? { owner } : {});
   // A type of the project's is a kind too, whether or not a line has read its types yet.
   needDefinitions(process.cwd());
-  return inputOf(v, input);
-});
+  return as();
+}
+onInput(async (v, input) => handedIn(v, input.name, () => inputOf(v, input)));
 onCall(ofKind);
 
 /** The call a reference is and nothing more (`$fee(order.total)`): the function's name. */

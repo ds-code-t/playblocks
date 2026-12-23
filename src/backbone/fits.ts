@@ -78,7 +78,7 @@ const wordOf = (defs: Definitions, kind: string, key: string): WordDef | undefin
   (kind === 'member' ? (defs.members ?? []) : defs.words).find((w) => w.kind === kind && w.key === key);
 
 /** Each thing and value that may fill a slot, as what a line names. */
-const mayFill = ({ defs }: Engine, slot: Slot): SaidOf[] => {
+export const mayFill = ({ defs }: Engine, slot: Slot): SaidOf[] => {
   const { things, values } = slotTakes(defs, slot);
   return [
     ...things.map((type) => ({ is: 'thing' as const, type })),
@@ -87,7 +87,7 @@ const mayFill = ({ defs }: Engine, slot: Slot): SaidOf[] => {
 };
 
 /** What a line names, a reference whose definition says what it gives as what fills a slot of those kinds. */
-function given(engine: Engine, said: SaidOf): SaidOf {
+export function given(engine: Engine, said: SaidOf): SaidOf {
   const slot = said.is === 'unknown' && said.ref !== undefined ? slotGiven(engine, said.ref) : undefined;
   return slot ? { is: 'slot', slot } : said;
 }
@@ -138,7 +138,7 @@ function membersOf(engine: Engine, of: SaidOf | undefined): Record<string, strin
 const LIST = 'structure';
 
 /** The value type a value is said to be: the one named, or its member's kind; undefined for any value at all. */
-function kindSaid(engine: Engine, said: SaidOf): string | undefined {
+export function kindSaid(engine: Engine, said: SaidOf): string | undefined {
   if (said.is !== 'value') return undefined;
   if (said.member === undefined) return said.type;
   const alone = wordOf(engine.defs, 'member', said.member)?.held?.alone;

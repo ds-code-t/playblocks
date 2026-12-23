@@ -1190,6 +1190,8 @@
     const kind = kindOf(S.kind);
     if (!kind?.canAdd) return;
     const parts = kind.parts ?? [];
+    // One that is code is written in the editor.
+    if (parts.some((p) => p.kind === 'code' && p.required)) return openNew(kind, '', S.at);
     const asked = parts.some((p) => p.first) ? parts.filter((p) => p.first) : parts;
     const rest = parts.filter((p) => !asked.includes(p));
     const { partValue, writtenPart: written } = window.pbBlocks;
@@ -1254,13 +1256,52 @@
     kindsNow()
       .filter((k) => k.layer === 'vocabulary' && k.canAdd)
       .map((k) => [k.id, `${k.said ?? k.id}${k.example ? ` (${k.example})` : ''}`]);
-  async function defineWord(word, block) {
+  const placesAt = (block) => {
     const here = block ? profileAt(block) : 'default';
     const chain = here === 'default' ? [] : here.split('/').map((_, k, a) => a.slice(0, k + 1).join('/'));
-    const places = [...chain.reverse(), 'default'].map((name, k) => [
+    return [...chain.reverse(), 'default'].map((name, k) => [
       ptrOf(name),
       `${name === 'default' ? 'the project' : `the ${name} profile`}${k ? ' (wider: every test under it)' : ''}`,
     ]);
+  };
+  /** A new definition of a kind in the editor, in a profile. */
+  const openNew = (kind, key, at) =>
+    window.pbDefEditor.openNew({
+      key,
+      kind: kind.id,
+      label: kind.said ?? kind.id,
+      at,
+      profile: at === ROOT ? undefined : nameOf(at),
+    });
+  /**
+   * A custom step typed in a step and in no profile yet: the editor opens on a new one with these words and
+   * slots, in the profile the step is under, or in one around it, asked where there is one.
+   */
+  async function defineStep(words, block) {
+    const kind = kindOf('custom step');
+    const places = placesAt(block);
+    if (places.length === 1) return openNew(kind, words, places[0][0]);
+    openDetails(undefined);
+    detailsHandler.label = 'New custom step';
+    const v = await window.pbInline.form(
+      box(),
+      'New custom step',
+      [
+        { name: 'key', label: kind.keyLabel, value: words },
+        { name: 'at', label: 'In', options: places },
+      ],
+      'Write it',
+    );
+    return v ? openNew(kind, v.key, v.at) : undefined;
+  }
+  /** Open the definition of a word or a step as it is in force at a block, to read or to edit. */
+  async function openDefinition(kind, key, block) {
+    await show(ptrOf(block ? profileAt(block) : 'default'), kind);
+    const n = kindEntries(kind).find((x) => x.name === key);
+    return n && openEntry(n);
+  }
+  async function defineWord(word, block) {
+    const places = placesAt(block);
     const wayPart = kindOf('verb')?.parts.find((p) => p.key === 'way');
     openDetails(undefined);
     detailsHandler.label = `Define ${word}`;
@@ -1777,7 +1818,7 @@
     if (!g) throw new Error(`no ${kindSlug} in ${labelOf(p)}`);
     await pickKind(g.defKind);
     if (rest.length < 2) return host()?.querySelector(`[data-branch="${CSS.escape(`kind:${g.defKind}`)}"]`);
-    const key = rest[1];
+    const key = rest.slice(1).join('/');
     const n =
       kindEntries().find((x) => x.name === key) ??
       kindEntries().find((x) => x.name.toLowerCase() === key.toLowerCase());
@@ -1906,6 +1947,8 @@
     current,
     dropLine,
     defineWord,
+    defineStep,
+    openDefinition,
     /** Show a profile by name (after it was made elsewhere, e.g. an export from a block's menu). */
     openProfile: async (name) => {
       await loadProfiles().catch(() => {});

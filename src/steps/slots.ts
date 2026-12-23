@@ -75,7 +75,7 @@ export function ranWithNoKey(ref: string): string | undefined {
 }
 
 /** The refusal of a slot whose one template found nothing. */
-function foundNothing(src: string, needs = 'the step'): PbError {
+export function foundNothing(src: string, needs = 'the step'): PbError {
   const ref = onlyReference(src.trim()) ?? '';
   return new PbError('E_TEMPLATE', `${needs} needs a value, and ${src.trim()} found nothing`, {
     possibleCause:

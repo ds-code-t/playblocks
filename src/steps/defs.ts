@@ -16,6 +16,7 @@ import {
   type KindEntry,
   kindId,
   kinds,
+  nameKey,
   type OpDef,
   opEntry,
 } from '../registry/index.ts';
@@ -85,6 +86,12 @@ class Book {
       return;
     }
     this.entries.set(id, { ...e, where: [at] });
+  }
+  /** A key as the entry there of the same one spells it. */
+  spelt(kind: string, key: string): string {
+    const same = nameKey(kind, key);
+    for (const e of this.entries.values()) if (e.kind === kind && nameKey(kind, e.key) === same) return e.key;
+    return key;
   }
   removed(kind: string, key: string, label: string): void {
     const e = this.entries.get(`${kind}\u0000${key}`);
@@ -222,7 +229,7 @@ function ownEntry(h: HeldDefinition, key: string, kind: KindDef | undefined): Om
     key,
     kind: h.kind,
     about: String(about),
-    example: String(parts.example ?? ''),
+    example: String(parts.example ?? kind?.shows?.(h.key) ?? ''),
     ...(group ? { group } : {}),
   };
 }
@@ -287,7 +294,9 @@ export function definitionsAnywhere(cwd: string, q: DefQuery = {}): DefEntry[] {
     const held = layersOf(cwd, l.chain).at(-1)?.held ?? [];
     for (const h of held) {
       // The key as the one above spells it: an entry is one, whatever its letters.
-      const as = before.find((e) => e.kind === h.kind && lower(e.key) === lower(h.key))?.key ?? h.key;
+      const as =
+        before.find((e) => e.kind === h.kind && lower(e.key) === lower(h.key))?.key ??
+        book.spelt(h.kind, h.key);
       if (h.parts) book.add(ownEntry(h, as, known.get(h.kind)), { from: l.label, file: h.own.file });
       else book.removed(h.kind, as, l.label);
     }

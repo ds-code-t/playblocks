@@ -187,6 +187,9 @@ export function sourceOf(v: unknown, indent = ''): string {
     if (!entries.length) return '{}';
     return `{\n${entries.map(([k, x]) => propertyOf(k, x, inner)).join('\n')}\n${indent}}`;
   }
+  // A text with both quote marks (a line that writes a custom step) stands in backticks, with nothing to escape.
+  if (typeof v === 'string' && v.includes("'") && v.includes('"') && !/[`\\\n]|\$\{/.test(v))
+    return `\`${v}\``;
   if (typeof v === 'string')
     return `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r')}'`;
   return String(v);

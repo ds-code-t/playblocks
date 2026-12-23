@@ -14,11 +14,22 @@ export {
   WORDS,
 } from './definitions.ts';
 export {
+  type CustomStep,
+  customKey,
+  customRead,
+  customSlots,
+  customStepsWritten,
+  customStepWords,
+  customTakes,
+  customText,
+} from './customstep.ts';
+export {
   build,
   type Engine,
   endAt,
   filledIn,
   lex,
+  plainFill,
   QUOTES,
   type Reading,
   type ReadingNode,
@@ -45,16 +56,18 @@ export {
 } from './project.ts';
 export { lookup } from './lookup.ts';
 export { ABOUT, EXAMPLE, TEMPLATE_PARTS, WORD_KIND_PARTS, WORD_PARTS } from './parts.ts';
+export { newStepWords } from './newstep.ts';
 export { phraseStarts, phraseText, readPieces } from './pieces.ts';
 export { buildTables, parse } from './lr.ts';
 export { onProjectGrammar, ops } from './ops.ts';
 export { checkExamples, engineFor, hashOf, prove, readStored } from './prove.ts';
+export { quotedIn, slotsAlone } from './quoted.ts';
 export { scopes } from './scope.ts';
 export {
   kindNames,
   kindsWritten,
   SLOT_KINDS,
-  quotedIn,
+  type SlotTakes,
   slotTakes,
   slotWritten,
   takes,

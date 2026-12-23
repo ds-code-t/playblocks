@@ -103,6 +103,7 @@ import { inItsTime, lengthSaid, refuseUnsaved, waitForValue } from './valuewait.
 import './input.ts';
 import './page.ts';
 import './fields.ts';
+import './customrun.ts';
 import './flow.ts';
 import './values.ts';
 import './checks.ts';

@@ -337,10 +337,16 @@ window.pbSentence = (() => {
         );
       },
       saveExtraState() {
-        return { tpl: this.tpl_, ...(this.look_ ? { look: this.look_ } : {}) };
+        return {
+          tpl: this.tpl_,
+          ...(this.look_ ? { look: this.look_ } : {}),
+          ...(this.custom_ ? { custom: this.custom_ } : {}),
+        };
       },
       loadExtraState(st) {
         this.look_ = st.look ?? null;
+        // The custom steps it writes, by name: their words are their definitions' own.
+        this.custom_ = st.custom ?? null;
         this.setTemplate_(st.tpl ?? []);
         if (st.build) buildSlots(this, st.build);
       },
@@ -370,7 +376,7 @@ window.pbSentence = (() => {
           const f =
             x.joint && kind !== 'other'
               ? openDropdown(claimOptions, x.text, (v) => this.jointChanged_(i, v))
-              : i === 0 && kind === 'do'
+              : i === 0 && kind === 'do' && !this.custom_
                 ? openDropdown(
                     () => VERBS().map((v) => `${v} `),
                     x.text,
@@ -1439,7 +1445,7 @@ window.pbSentence = (() => {
   }
   function phraseBlock(ws, ph) {
     const b = newBlock(ws, phraseType(ph.kind));
-    b.loadExtraState({ tpl: templateOf(ph.pieces), build: ph.pieces, look: ph.look });
+    b.loadExtraState({ tpl: templateOf(ph.pieces), build: ph.pieces, look: ph.look, custom: ph.custom });
     return b;
   }
   /** Fill a line from its pieces: the phrases chained, the joins between them, the lead and the tail. */
@@ -1599,7 +1605,7 @@ window.pbSentence = (() => {
         if (x.slot !== undefined) return;
         const list = x.joint
           ? claimOptions()
-          : i === 0 && block.type === T.do
+          : i === 0 && block.type === T.do && !block.custom_
             ? VERBS().map((v) => `${v} `)
             : [];
         for (const w of list) {
@@ -1818,6 +1824,13 @@ window.pbSentence = (() => {
     'Adverbs and options ▸',
     (b) => isPhrase(b) && !b.isInFlyout && !!lineOf(b),
     (b) => openOptionsMenu(b),
+    -2,
+  );
+  add(
+    'sb_ph_custom',
+    'Open the custom step',
+    (b) => isPhrase(b) && !!b.custom_,
+    (b) => window.pbProfiles.openDefinition('custom step', b.custom_[0], b),
     -2,
   );
   add(

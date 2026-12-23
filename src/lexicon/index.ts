@@ -109,6 +109,7 @@ export {
   refused,
   removeValueType,
   resetValueTypes,
+  sameLine,
   shippedValueType,
   shippedValueTypes,
   spanUnit,

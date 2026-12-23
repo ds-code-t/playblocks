@@ -23,6 +23,7 @@ import { WHENEVER_ON } from './whenon.ts';
 import { parseSentence, schema } from './grammar.ts';
 import { compareWords, pathWords } from './adverbs.ts';
 import {
+  customForms,
   profileChain,
   savePlaces,
   stepDefinitions,
@@ -53,6 +54,7 @@ import {
 } from './profilefiles.ts';
 import { loadDefinitions, needDefinitions, underProfile } from './profiles.ts';
 import {
+  customStepsWritten,
   DEFINITIONS,
   KIND_LABELS,
   kindNames,
@@ -175,22 +177,34 @@ function readableActions(actions: unknown): unknown {
 
 /**
  * The sentence forms of the grammar in force: each template whose own example reads as a whole line,
- * with that example. The phrases operation lists them and the Workbench's add-step picker offers them.
+ * with that example, and each custom step of the project's with its own and its name. The phrases operation lists them
+ * and the Workbench's add-step picker offers them.
  */
-export function phraseForms(cwd: string): { template: string; example: string; about: string }[] {
+export function phraseForms(
+  cwd: string,
+): { template: string; example: string; about: string; custom?: string }[] {
   const engine = stepEngine(cwd);
-  return engine.defs.templates.flatMap((t) =>
-    t.example && readLine(engine, t.example).ok
+  const forms = engine.defs.templates.flatMap((t) =>
+    t.example && !customStepsWritten(t.example).length && readLine(engine, t.example).ok
       ? [{ template: t.id, example: t.example, about: t.about }]
       : [],
   );
+  return [
+    ...forms,
+    ...customForms(cwd).map(({ name, line, about }) => ({
+      template: 'action.custom',
+      example: line,
+      about,
+      custom: name,
+    })),
+  ];
 }
 
 const phrasesOp = defineOp({
   name: 'phrases',
   group: 'sentences',
   summary:
-    'Every sentence form the step grammar reads: each template of the grammar in force whose own example is a whole line, with that example',
+    "Every sentence form the step grammar reads: each template of the grammar in force whose own example is a whole line, with that example, and each custom step of the project's with its own",
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   run: (_i, ctx) => phraseForms(ctx.cwd),
 });

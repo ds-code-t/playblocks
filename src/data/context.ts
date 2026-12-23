@@ -519,6 +519,9 @@ async function reported<T>(
       const ends = stepBegins(step);
       try {
         return await body();
+      } catch (e) {
+        if (e && typeof e === 'object') failedIn.set(e, [...(failedIn.get(e) ?? []), step]);
+        throw e;
       } finally {
         ends();
       }
@@ -526,6 +529,10 @@ async function reported<T>(
     { box, location: at },
   );
 }
+
+const failedIn = new WeakMap<object, RunningStep[]>();
+/** The steps an error came through on its way out so far, the innermost first. */
+export const stepsFailed = (e: object): readonly RunningStep[] => failedIn.get(e) ?? [];
 
 let runSteps = <T>(fn: () => Promise<T>): Promise<T> => fn();
 /** The step library runs what a step holds: where its steps are goes with them, and is nobody else's. */

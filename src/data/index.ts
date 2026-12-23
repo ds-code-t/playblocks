@@ -30,6 +30,7 @@ export {
   onScopeEnd,
   type StepOptions,
   step,
+  stepsFailed,
   withScope,
   gather,
   mapNamed,

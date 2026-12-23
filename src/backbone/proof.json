@@ -1,16 +1,16 @@
 {
-  "hash": "c321f0f90eca252c82c1fdaf258a5080d7b50bf3a7059eea7e5ab89566fa4462",
-  "engine": "backbone-7",
+  "hash": "cf0c5898a946683cd94c5846139c34c4bc650d4812cfd00a62a13962968d47fd",
+  "engine": "backbone-8",
   "mode": "lalr",
   "counts": {
     "kinds": 24,
-    "templates": 171,
+    "templates": 175,
     "words": 430,
     "forms": 987,
-    "productions": 1464,
-    "terminals": 281,
-    "states": 2534
+    "productions": 1470,
+    "terminals": 285,
+    "states": 2545
   },
-  "examples": 303,
-  "refused": 44
+  "examples": 320,
+  "refused": 49
 }

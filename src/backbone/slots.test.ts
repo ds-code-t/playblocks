@@ -6,8 +6,9 @@ import { filledIn, type Reading, type ReadingNode, read, show, wordsThatRead } f
 import { engineFor } from './prove.ts';
 import { readPieces } from './pieces.ts';
 import { kindsThatRead } from './readsas.ts';
+import { quotedIn } from './quoted.ts';
 import { slotText, writeSlot } from './slottext.ts';
-import { kindNames, kindsWritten, quotedIn, slotsIn, slotTakes, slotWritten, takes } from './slots.ts';
+import { kindNames, kindsWritten, slotsIn, slotTakes, slotWritten, takes } from './slots.ts';
 import { writeReading } from './write.ts';
 
 const engine = engineFor(DEFINITIONS);

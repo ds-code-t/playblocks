@@ -29,6 +29,7 @@ export {
   categoryWord,
   holdsValue,
   namedApart,
+  neverBoth,
   checkTypeName,
   lacksRule,
   memberShows,

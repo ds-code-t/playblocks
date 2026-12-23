@@ -4,6 +4,7 @@
 // defined; nothing here keeps a copy. This file holds the shape of an entry and the one way to make
 // a kind (`defineKind`); each kind is made where its definitions live, the steps module gathers the
 // entries, and `grammar.words` answers with them.
+import type { Page } from '@playwright/test';
 import { withArticle } from './article.ts';
 import { editDistance } from './distance.ts';
 import type { OpDef } from './registry.ts';
@@ -63,10 +64,29 @@ export const holdsCode = (v: unknown): boolean =>
 
 const DEFINITION = Symbol.for('playblocks.definition');
 
-/** The parts of a definition as a file writes them; `run` is code, and is given its inputs by their names. */
-interface DefinitionParts {
+type Trimmed<S extends string> = S extends ` ${infer T}` | `${infer T} ` ? Trimmed<T> : S;
+/** The names of the slots in the words of a custom step (`apply discount to (row: Row)`: `row`). */
+type SlotNames<Words extends string> = Words extends `${string}(${infer Name}:${string})${infer Rest}`
+  ? Trimmed<Name> | SlotNames<Rest>
+  : never;
+
+/** What the code of a custom step is given beside what fills its slots. */
+export interface CustomStepKit {
+  /** The page the line is on. */
+  page: Page;
+  /** Whether what fills a slot is of a kind, written as a slot writes one (`is(target, 'Button/Link')`). */
+  is: (value: unknown, kind: string) => boolean;
+}
+
+/**
+ * The parts of a definition as a file writes them; `run` is code, and is given its inputs by their names:
+ * those of a custom step are the slots in its words.
+ */
+interface DefinitionParts<Kind extends string, Name extends string> {
   [part: string]: unknown;
-  run?: (inputs: any) => unknown;
+  run?: Kind extends 'custom step'
+    ? (slots: Record<SlotNames<Name>, any>, kit: CustomStepKit) => unknown
+    : (inputs: any) => unknown;
 }
 
 /** A definition as its file exports it: its kind, its name and its parts, or that it is off here. */
@@ -88,7 +108,11 @@ export interface Definition {
  * switches the one from above off. The file is read without being run, so its parts are plain values,
  * but for a part that is code.
  */
-export function define(kind: string, name: string, parts: DefinitionParts | 'off'): Definition {
+export function define<const Kind extends string, const Name extends string>(
+  kind: Kind,
+  name: Name,
+  parts: DefinitionParts<Kind, Name> | 'off',
+): Definition {
   return {
     kind,
     name,
@@ -268,6 +292,15 @@ export interface KindDef {
    * (`above`), and what a copy of it writes.
    */
   shipped?: (key: string) => Record<string, unknown> | undefined;
+  /**
+   * What tells one from another, from its name, where that is not the whole name in any letter case: two of
+   * one profile that come to the same are one defined twice, and a profile's takes the place of an outer one's.
+   */
+  told?: (name: string) => string;
+  /** How one is written, from its name, where it gives no `example` of its own. */
+  shows?: (name: string) => string;
+  /** Which ones a line writes, each by what tells it from the others, where a line does not write one by its name. */
+  written?: (line: string) => string[];
   /** What one is, from its parts, where it gives no `about` of its own. */
   says?: (parts: Record<string, unknown>) => string;
   /** What else is wrong with a definition of the kind, beside its parts; nothing when it is right. */
@@ -281,7 +314,7 @@ export interface KindDef {
     parts: Record<string, unknown>,
     others: () => Iterable<[key: string, parts: Record<string, unknown>]>,
   ) => string | undefined;
-  /** The parts that give one its other names (its plural, its aliases): a copy under a new key has its own. */
+  /** The parts that hold its name, or its other names (its plural, its aliases): a copy under a new key has its own. */
   names?: string[];
   /** Part of the program: a project defines none of its own, and none is switched off. */
   program?: true;
@@ -353,6 +386,10 @@ export function kindId(name: string): string {
   return n;
 }
 
+/** What tells a definition of a kind from the others of it: its name in any letter case, or what the kind says of it. */
+export const nameKey = (kind: string, name: string): string =>
+  KINDS.get(kind)?.told?.(name) ?? name.toLowerCase();
+
 /** Whether a value holds code as a file writes it, at any depth: what PlayBlocks ships may hold functions. */
 const holdsText = (v: unknown): boolean =>
   isCode(v) || (!!v && typeof v === 'object' && Object.values(v).some(holdsText));
@@ -420,7 +457,18 @@ export function checkDefinition(kind: KindDef, value: Record<string, unknown>): 
 
 /** A kind as a page is served it: everything but its functions, and whether one can be added or switched off. */
 export function servedKind(k: KindDef) {
-  const { entries: _e, shipped: _s, says: _a, check: _c, among: _m, kept: _w, keeps: _k, ...own } = k;
+  const {
+    entries: _e,
+    shipped: _s,
+    told: _t,
+    shows: _x,
+    says: _a,
+    check: _c,
+    among: _m,
+    kept: _w,
+    keeps: _k,
+    ...own
+  } = k;
   const { program, ...rest } = own;
   // `file`: each of its definitions is a file of its own, which `defs.show` reads as it is written.
   return { ...rest, parts: partsOfKind(k), canAdd: !program, canSwitchOff: !program, file: !program && !_k };

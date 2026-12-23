@@ -1208,7 +1208,17 @@
   // the row it was added from; a new step after the selected block.
   async function pickerEntries() {
     const sc = window.pbSchema || {};
-    const out = [];
+    const phrases = sc.phrases || [];
+    // The project's custom steps, each as its example writes it: a field for each slot.
+    const out = phrases
+      .filter((p) => p.custom)
+      .map((p) => ({
+        group: 'Custom step',
+        label: p.example,
+        help: p.about,
+        sentence: p.example,
+        custom: slotsEmptied(p.custom).said,
+      }));
     // The project's own functions, read from source (never run), with their help.
     try {
       const defs = await call('blocks.list');
@@ -1288,7 +1298,7 @@
       out.push({ group: 'Control', label, help: h, block: type });
     // One example of each sentence form, each template's own: last, as there are many
     // and the list shows the first 80 (typing narrows it).
-    for (const p of sc.phrases || [])
+    for (const p of phrases.filter((x) => !x.custom))
       out.push({
         group: 'Phrase',
         label: p.example,
@@ -1297,7 +1307,38 @@
       });
     return out;
   }
+  /**
+   * The words of a custom step with each slot emptied (`send () by ()`), as far as they are typed, and
+   * whether they are closed; undefined where a parenthesis closes what is no custom step (`'(555) 123'`).
+   */
+  function slotsEmptied(text) {
+    let said = '';
+    let depth = 0;
+    let quote = '';
+    for (const [i, c] of [...text].entries()) {
+      if (quote) quote = c === quote ? '' : quote;
+      else if (depth && (c === '"' || c === "'")) quote = c;
+      else if (c === '(') said += depth++ ? '' : c;
+      else if (c === ')' && !depth)
+        return /^(?:'|$)/.test([...text].slice(i + 1).join(''))
+          ? { said: said.trim().toLowerCase(), closed: true }
+          : undefined;
+      else if (c === ')') said += --depth ? '' : c;
+      else if (!depth) said += c;
+    }
+    return { said: said.trimStart().toLowerCase(), closed: false };
+  }
+  /** What is typed of a custom step (`'(send (`), or undefined where none is begun. */
+  const stepTyped = (text) => {
+    const i = text.indexOf("'(");
+    return i < 0 ? undefined : slotsEmptied(text.slice(i + 2));
+  };
+  /** Whether a custom step's words are those typed, or go on from them. */
+  const stepFits = (e, typed) =>
+    !!e.custom && (typed.closed ? e.custom === typed.said : e.custom.startsWith(typed.said));
   let pickerTarget = null;
+  /** What was typed when the picker stepped aside for a definition to be written: there when it opens next. */
+  let pickerKept = '';
   // The selected step (Blockly 13 tracks selection through focus).
   const selectedStep = () => {
     const b = Blockly.getSelected?.();
@@ -1318,8 +1359,13 @@
     q.value = '';
     const shown = () => {
       const t = q.value.trim().toLowerCase();
+      const step = stepTyped(q.value);
       const hits = entries.filter(
-        (e) => !t || e.label.toLowerCase().includes(t) || e.group.toLowerCase().includes(t),
+        (e) =>
+          !t ||
+          e.label.toLowerCase().includes(t) ||
+          e.group.toLowerCase().includes(t) ||
+          (step && stepFits(e, step)),
       );
       return parsed ? [parsed, ...hits] : hits;
     };
@@ -1339,12 +1385,15 @@
     // become one, in the profile the step is under; a word another profile defines says where it lives.
     const at = pickerTarget.after ?? pickerTarget.phrase ?? null;
     let unknown;
+    // The words a custom step that is typed, and in no profile, would have.
+    let newStep;
     let timer;
     q.oninput = () => {
       clearTimeout(timer);
       const text = q.value.trim();
       parsed = null;
       unknown = undefined;
+      newStep = undefined;
       drawList();
       drawDefine();
       if (!text) return;
@@ -1372,7 +1421,10 @@
             lines: [text],
             ...(profile ? { profile } : {}),
           }).catch(() => []);
-          if (q.value.trim() === text) unknown = stop?.unknown;
+          if (q.value.trim() === text) {
+            unknown = stop?.unknown;
+            newStep = stop?.customStep;
+          }
         }
         drawList();
         drawDefine();
@@ -1390,8 +1442,26 @@
         drawDefine();
       })
       .catch(() => {});
+    const defineStep = () => {
+      pickerKept = q.value;
+      dlg.close();
+      window.pbProfiles.defineStep(newStep ?? '', at).catch((e) => status(e.message, true));
+    };
     const drawDefine = () => {
       const word = unknown;
+      const step = stepTyped(q.value);
+      if (step) {
+        const fits = entries.some((e) => stepFits(e, step));
+        draw(
+          fits && step.closed
+            ? ''
+            : html`<button type="button" class="define" title="Write a custom step of the project's own" @click=${defineStep}>${
+                fits || !newStep ? 'New custom step' : `define the custom step “${newStep}”`
+              }</button>`,
+          $('#picker-define'),
+        );
+        return;
+      }
       draw(
         word
           ? html`${
@@ -1430,6 +1500,11 @@
     dlg.returnValue = '';
     dlg.showModal();
     q.focus();
+    if (pickerKept) {
+      q.value = pickerKept;
+      pickerKept = '';
+      q.oninput();
+    }
   }
   async function choose(e) {
     $('#picker').close('ok');

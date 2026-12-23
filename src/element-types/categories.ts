@@ -1082,6 +1082,18 @@ export function rolesOfTypes(having: string): Set<string> {
   return roles;
 }
 
+/**
+ * Whether nothing is of both of two types: each is told by its roles and nothing else, and they share none
+ * (a Button is no Row). Of any other two, the page alone tells.
+ */
+export function neverBoth(a: string, b: string): boolean {
+  const [x, y] = [a, b].map((name) => {
+    const t = getCategory(name);
+    return t?.roles.length && !t.css && !t.query && !t.textOnly ? t.roles : undefined;
+  });
+  return !!x && !!y && !x.some((role) => y.includes(role));
+}
+
 /** How close `near` counts when nothing says otherwise: pixels between the centres. */
 const NEAR_PIXELS = 300;
 

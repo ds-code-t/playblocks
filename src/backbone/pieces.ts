@@ -1,6 +1,7 @@
 // A line cut into the pieces the Workbench's blocks show, from the grammar's one reading.
 // Nothing here reads text: every cut comes from where the reading's nodes start and end, and
 // joining the pieces' text gives the line back exactly.
+import { customsIn } from './customstep.ts';
 import { endAt, type Engine, type Reading, type ReadingNode, read } from './engine.ts';
 import { beforeReading, slotsIn, slotTakes } from './slots.ts';
 import { readingEnd } from './write.ts';
@@ -39,7 +40,13 @@ type PhraseKind = 'do' | 'check' | 'if' | 'else' | 'within' | 'other';
  */
 type PhraseLook = { quiet?: true; loop?: true };
 
-type PhrasePiece = { kind: PhraseKind; pieces: Piece[]; look?: PhraseLook };
+type PhrasePiece = {
+  kind: PhraseKind;
+  pieces: Piece[];
+  look?: PhraseLook;
+  /** The custom steps the phrase writes, by the names of their definitions. */
+  custom?: string[];
+};
 
 /** A line: its phrases, the text between each pair, and what stands before and after them. */
 type LinePieces = {
@@ -148,6 +155,12 @@ function piecesIn(
     }
     if (b.startsWith('noun.') || b === 'thing.selector') {
       spans.push({ at: x.at, end, piece: { t: 'query', q: queryOf(line, x, words) } });
+      return;
+    }
+    if (b === 'custom.slot' && typeof x.plain === 'string') {
+      // Plain words that fill a slot of a custom step are its value.
+      const at = line.indexOf(x.plain, x.at);
+      spans.push({ at, end: at + x.plain.length, piece: { t: 'value', text: x.plain } });
       return;
     }
     if (VALUE_LISTS.has(b) || b.startsWith('lit.')) {
@@ -314,8 +327,12 @@ function lookOf(n: N, defs: Definitions | undefined): PhraseLook | undefined {
   return Object.keys(look).length ? look : undefined;
 }
 
-/** Cut a reading of a line into its phrases and pieces (with its look, given the definitions). */
-export function piecesOf(line: string, reading: Reading, defs?: Definitions): LinePieces {
+/** Cut a reading of a line into its phrases and pieces (with its look, given the grammar). */
+export function piecesOf(
+  line: string,
+  reading: Reading,
+  { defs, customSteps }: Partial<Pick<Engine, 'defs' | 'customSteps'>> = {},
+): LinePieces {
   const tailM = /[\s:.]*$/.exec(line);
   const bodyEnd = tailM ? tailM.index : line.length;
   const flat: N[] = [];
@@ -343,10 +360,12 @@ export function piecesOf(line: string, reading: Reading, defs?: Definitions): Li
     const skip = base(n) === 'else' ? (k: string) => k === 'then' : undefined;
     const pieces = piecesIn(line, n, n.at, stop, words, skip);
     const look = lookOf(n, defs);
+    const custom = customsIn(kind === 'else' ? [] : n).flatMap((c) => customSteps?.get(c.key)?.name ?? []);
     phrases.push({
       kind,
       pieces: kind === 'check' || kind === 'if' ? markJoint(pieces, n.at, claimAt(n)) : pieces,
       ...(look ? { look } : {}),
+      ...(custom.length ? { custom } : {}),
     });
     prevEnd = stop;
   });
@@ -360,7 +379,7 @@ export function readPieces(
 ): { ok: true; pieces: LinePieces } | { ok: false; at: number; message: string; unknown?: string } {
   const r = read(engine, line);
   if (!r.ok) return { ok: false, at: r.at, message: r.message, ...(r.unknown ? { unknown: r.unknown } : {}) };
-  const pieces = piecesOf(line, r.reading, engine.defs);
+  const pieces = piecesOf(line, r.reading, engine);
   // The pieces always give the line back; a reading they cannot cut is one plain phrase.
   if (lineText(pieces) !== line)
     return {

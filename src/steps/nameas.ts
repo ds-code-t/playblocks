@@ -60,8 +60,9 @@ export async function keepNamed<H>(a: StepAction, p: NamePlace<H>, found: ToName
 /** The thing a phrase's name goes to. Asked before the phrase acts, it is what stood there then. */
 export async function toName<H>(a: StepAction, p: NamePlace<H>): Promise<ToName<H>> {
   const { name, whole } = a.nameAs!;
-  // A get names what it read, and a wait for a value what came.
-  if (a.word === word('get') || waitsForValue(a) || waitsForArrival(a)) return { value: p.gave()?.value };
+  // A get names what it read, a wait for a value what came, and a custom step what its code gave.
+  if (a.word === word('get') || a.custom !== undefined || waitsForValue(a) || waitsForArrival(a))
+    return { value: p.gave()?.value };
   const none = (what: string) =>
     new PbError(
       'E_NOT_FOUND',

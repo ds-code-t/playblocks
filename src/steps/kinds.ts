@@ -9,6 +9,8 @@
 // the tools load (`tools`), are made here too, and that module says the rest (`moreOfKind`).
 import {
   ABOUT,
+  customKey,
+  customStepsWritten,
   DEFINITIONS,
   EXAMPLE,
   KINDS,
@@ -39,6 +41,7 @@ import {
   type KindKeeping,
   type KindPart,
   type KindWrite,
+  LEVELS,
   partsOf,
   PbError,
   SHARED_PARTS,
@@ -63,6 +66,7 @@ import {
 } from '../template/index.ts';
 import { BUILTIN_CAUSES } from './causes.ts';
 import { typePartsHere } from './core.ts';
+import { CUSTOM_STEP, customLine, customStepProblem, USUAL_LEVEL } from './customstep.ts';
 import { functionProblem } from './functions.ts';
 import { parseSentence } from './grammar.ts';
 import { chainTo, profileFolders, profileSettings } from './profilefiles.ts';
@@ -310,9 +314,10 @@ defineKind({
   page: 'grammar-backbone.md',
   parts: TEMPLATE_PARTS,
   shipped: named(DEFINITIONS.templates, 'id'),
-  // What is done is always a verb's to say, so nothing would do what such a template reads.
+  // What is done is a verb's to say, or PlayBlocks' own for a template of its own (a custom step's), so
+  // nothing would do what another such template reads.
   check(key, parts) {
-    if (parts === 'off') return undefined;
+    if (parts === 'off' || key === 'action.custom') return undefined;
     // Given over the one above, what it does not say is that one's; a project's own was asked as it was made.
     const over = parts.above === undefined ? {} : DEFINITIONS.templates.find((t) => t.id === key);
     const { makes, boundTo } = { ...over, ...parts } as { makes?: string; boundTo?: string };
@@ -1065,6 +1070,59 @@ defineKind({
       example: `{{$${r.name}.${r.example}}}`.replace('.[', '['),
       group: r.kind,
     })),
+});
+
+defineKind({
+  id: CUSTOM_STEP,
+  label: 'Custom steps',
+  tab: 'definitions',
+  about:
+    "A step of the project's own, done by code: a sentence of its own words, with a slot in parentheses for each thing or value it takes. A line writes it between `'(` and `)'`, wherever an action stands.",
+  example: `'(apply discount to (the "Ada" Row) in (red))'`,
+  apart: true,
+  keyLabel: 'Its words and slots',
+  parts: [
+    { ...ABOUT, about: 'What it does, in a sentence.' },
+    { ...EXAMPLE, about: 'A line that writes it.' },
+    {
+      key: 'inputs',
+      label: 'What its slots are for',
+      kind: 'map',
+      about:
+        'What each slot is for, by its name: `{ row: { help: … } }`. What a slot takes is written in the words, `(row: Row)`.',
+      example: { row: { help: 'The order it marks down.' } },
+    },
+    {
+      key: 'gives',
+      label: 'What it gives',
+      kind: 'text',
+      about:
+        'The kind of value it gives back, written as a slot writes one; without it, whatever its code returns. It is `it` to the step after.',
+      example: 'money',
+    },
+    {
+      key: 'level',
+      label: 'How far it reaches',
+      kind: 'choice',
+      values: LEVELS,
+      about: `How far it reaches into the app, \`${USUAL_LEVEL}\` where it does not say: it is refused where the level in force for steps is less.`,
+    },
+    {
+      key: 'run',
+      label: 'What it does',
+      kind: 'code',
+      required: true,
+      first: true,
+      about:
+        'Its code, given what fills its slots by their names, and the page: `async ({ row }, { page, is }) => { … }`. The steps in it read a slot as `{{row}}`, and `is(row, "Row")` asks what fills it.',
+    },
+  ],
+  told: customKey,
+  shows: customLine,
+  written: customStepsWritten,
+  names: ['example'],
+  says: ({ gives }) => (gives ? `Gives ${String(gives)}.` : ''),
+  check: customStepProblem,
 });
 
 defineKind({

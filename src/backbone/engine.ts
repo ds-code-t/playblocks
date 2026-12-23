@@ -16,12 +16,14 @@ import { editDistance } from '../registry/index.ts';
 import { hasReference, opensReference, referenceEnd } from '../template/index.ts';
 import { type Compiled, compile, hashDefinitions, type Problem } from './compile.ts';
 import { ADVERB_SITES, type AdverbSite, type Definitions, type TemplateDef } from './language.ts';
+import { customProblem, type CustomStep } from './customstep.ts';
 import { type Asked, type Misfit, misfits, type Unmeant, unmeant } from './fits.ts';
+import { customStepAt, quotedEnd } from './quoted.ts';
 import { idleTime } from './times.ts';
 import { buildTables, type Node, parse, type Tables, type Token } from './lr.ts';
 import {
   beforeReading,
-  quotedEnd,
+  plainOf,
   readQuoted,
   type Slot,
   type SlotTakes,
@@ -37,7 +39,7 @@ import {
 export const QUOTES = { text: '"', value: "'" } as const;
 
 /** Bumped when the engine itself changes what it accepts, so a cached proof is not trusted. */
-export const ENGINE_VERSION = 'backbone-7';
+export const ENGINE_VERSION = 'backbone-8';
 
 export interface Engine {
   defs: Definitions;
@@ -50,6 +52,8 @@ export interface Engine {
   ownsNext: Set<string>;
   /** The marks a joiner looks past (an opening parenthesis), as terminals. */
   joinPast: Set<string>;
+  /** What a thing or a value may begin with, as terminals: any other plain word that fills a slot of a custom step is a value. */
+  thingStarts: Set<string>;
   /** `kind.role` -> what that form adds to the reading of its piece. */
   roleSets: Map<string, [string, string]>;
   /**
@@ -78,6 +82,16 @@ export interface Engine {
    * as a slot writes them, from whoever knows the definitions. Undefined: known only when the step runs.
    */
   givesOf?: (ref: string) => string[] | undefined;
+  /**
+   * The custom steps in force, by their key, from whoever reads the project's definitions. Absent: any
+   * words are taken to be one's.
+   */
+  customSteps?: ReadonlyMap<string, CustomStep>;
+  /**
+   * Whether a thing of a type, a value of a value type or a written value may be of the kinds a slot of a
+   * custom step takes, as far as a line tells, from whoever knows the types. Absent: nothing is said.
+   */
+  mayBe?: (said: { thing: string } | { type: string } | { written: string }, takes: SlotTakes) => boolean;
   problems: Problem[];
   hash: string;
 }
@@ -176,6 +190,7 @@ export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): 
     joinClass,
     ownsNext,
     joinPast,
+    thingStarts: new Set(tables.first.get('Any')),
     roleSets: new Map(
       defs.kinds.flatMap((k) =>
         k.roles.flatMap((r) => (r.sets ? [[`${k.id}.${r.id}`, r.sets] as [string, [string, string]]] : [])),
@@ -208,6 +223,8 @@ type LexResult =
   /** `unknown`: the written word or name at the stop, when the stop is that the grammar does not know it. */
   | { ok: false; at: number; message: string; unknown?: string; instead?: string[] };
 
+/** Plain lower-case words: a value as they are written, where they fill a slot of a custom step and begin no thing. */
+const PLAIN = /^[a-z][\w-]*(?:\s+[a-z][\w-]*)*$/;
 const PICK = /^#\d+( from last)?( to #\d+( from last)?)?/;
 
 export function lex(engine: Engine, text: string, words: Words = []): LexResult {
@@ -249,15 +266,23 @@ export function lex(engine: Engine, text: string, words: Words = []): LexResult 
   return { ok: true, tokens: out, slots };
 }
 
+/** Whether what fills a slot of a custom step is plain lower-case words that begin no thing: a value as they are written. */
+export function plainFill({ compiled, thingStarts }: Engine, said: string): boolean {
+  if (!PLAIN.test(said)) return false;
+  const first = compiled.lexicon.get(/^\S+/.exec(said)![0]);
+  return !first || !thingStarts.has(first.term);
+}
+
 /** A line cut into its words, a joiner not yet read with what follows it. */
 type Cut = { ok: true; tokens: Token[]; skips: boolean[]; slots: WordSlot[] };
 
-/** `after`: a member stands first, as it does where a slot after a possessive is filled. */
+/** `after`: a member stands first, as it does where a slot after a possessive is filled. `from`: where in the text to begin. */
 function cut(
   engine: Engine,
   text: string,
   words: Words = [],
   after = false,
+  from = 0,
 ): Cut | Extract<LexResult, { ok: false }> {
   const { lexicon, capitals, members } = engine.compiled;
   const tokens: Token[] = [];
@@ -272,7 +297,39 @@ function cut(
   };
   const push = (term: string, at: number, end: number, info?: Record<string, unknown>, skip = false): void =>
     add({ term, text: text.slice(at, end), at, info }, skip);
-  let i = 0;
+  /** A custom step: its marks, its fixed words a piece each, and each slot read as a thing or a value. */
+  const custom = (at: number, step: NonNullable<ReturnType<typeof customStepAt>>) => {
+    const no = (where: number, message: string) => ({ ok: false, at: where, message }) as const;
+    if (!step.pieces.length) return no(at, 'a custom step says its words between its parentheses');
+    push('CUSTOM', at, at + 2);
+    for (const p of step.pieces) {
+      if (!p.slot) {
+        push('WORDS', p.at, p.end);
+        continue;
+      }
+      const inside = text.slice(p.at + 1, p.end - 1);
+      const said = inside.trim();
+      if (!said) return no(p.at, 'a slot of a custom step holds a thing or a value, and this one is empty');
+      push("'('", p.at, p.at + 1);
+      if (!plainFill(engine, said)) {
+        const held = cut(engine, text.slice(0, p.end - 1), words.slice(slots.length), false, p.at + 1);
+        // Words that begin a thing and are none may be a value, which then stands in quotes.
+        if (!held.ok)
+          return PLAIN.test(said)
+            ? { ...held, instead: [`${text.slice(0, p.at)}(${plainOf(said)})${text.slice(p.end)}`] }
+            : held;
+        for (const [k, t] of held.tokens.entries()) add(t, held.skips[k]);
+        slots.push(...held.slots);
+      } else {
+        const start = p.at + 1 + inside.indexOf(said);
+        push('PLAIN', start, start + said.length);
+      }
+      push("')'", p.end - 1, p.end);
+    }
+    push('CUSTOMEND', step.end - 2, step.end);
+    return undefined;
+  };
+  let i = from;
   while (i < text.length) {
     const ch = text[i];
     if (/\s/.test(ch)) {
@@ -293,6 +350,13 @@ function cut(
       push('POSSESSIVE', i, i + mark.length);
       i += mark.length;
     } else if (ch === QUOTES.value) {
+      const step = customStepAt(text, i);
+      if (step) {
+        const no = custom(i, step);
+        if (no) return no;
+        i = step.end;
+        continue;
+      }
       let end = quotedEnd(text, i);
       if (end < 0) return { ok: false, at: i, message: 'a single quote is never closed' };
       const written = text.slice(i, end);
@@ -1090,6 +1154,25 @@ export function read(engine: Engine, text: string, opts: ReadOptions = {}): Read
   if (!parsed.ok) {
     const expected = [...new Set(parsed.expected.map((t) => engine.compiled.sample(t)))].sort();
     const at = parsed.at < 0 ? text.length : parsed.at;
+    // A custom step where a line has a value: what is written so was meant as a text, or as what the step gives.
+    const step = parsed.got?.term === 'CUSTOM' && customStepAt(text, at);
+    if (step) {
+      const said = text.slice(at, step.end);
+      const quoted = `${text.slice(0, at)}${plainOf(said.slice(1, -1))}${text.slice(step.end)}`;
+      return {
+        ok: false,
+        at,
+        message: `${said} is a custom step, and none stands here: it is an action, what it gives is \`it\` to the step after it, and a value in parentheses goes in double quotes`,
+        ...(hints && read(engine, quoted, { hints: false, words }).ok ? { tryThis: [quoted] } : {}),
+      };
+    }
+    if (parsed.got && lexed.tokens[lexed.tokens.indexOf(parsed.got) - 1]?.term === 'CUSTOMEND')
+      return {
+        ok: false,
+        at,
+        message: `"${parsed.got.text}" cannot stand after a custom step: it is an action, and what it gives is \`it\` to the step after it`,
+        expected,
+      };
     const tryThis = hints ? repairs(engine, text, lexed.tokens, parsed.got, parsed.expected, words) : [];
     return {
       ok: false,
@@ -1141,6 +1224,13 @@ export function read(engine: Engine, text: string, opts: ReadOptions = {}): Read
   if (misplaced) return { ok: false, ...misplaced };
   const idle = idleTime(reading);
   if (idle) return { ok: false, ...idle };
+  // A custom step is one of those in force, each slot filled with what it takes.
+  const other = opts.fits === false ? undefined : customProblem(engine, text, reading);
+  if (other) {
+    const { instead = [], ...no } = other;
+    const tryThis = hints ? instead.filter((line) => read(engine, line, { hints: false, words }).ok) : [];
+    return { ok: false, ...no, ...(tryThis.length ? { tryThis } : {}) };
+  }
   // A word fits only what carries the tag it needs: a line that pairs one with a thing or a value
   // that lacks it is no line of the grammar, whoever wrote it.
   const misfit = opts.fits === false ? undefined : misfits(engine, reading)[0];

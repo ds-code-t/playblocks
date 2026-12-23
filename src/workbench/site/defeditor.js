@@ -408,6 +408,8 @@
       // An edit marks the tab unsaved (its dot).
       ws.addChangeListener((e) => {
         if (e.type === window.Blockly.Events.BLOCK_MOVE) markEmpty();
+        if (e.type === window.Blockly.Events.BLOCK_CHANGE && e.name === 'KEY' && at?.entry?.isNew)
+          renamed(ws.getBlockById(e.blockId), e.oldValue, e.newValue);
         // A verb's line is read by the grammar as it is typed (a warning says why not).
         if (
           (e.type === window.Blockly.Events.BLOCK_CHANGE || e.type === window.Blockly.Events.BLOCK_CREATE) &&
@@ -857,10 +859,44 @@
   function openEntry(e) {
     return inTab(`def:entry:${e.kind}/${e.key}@${e.at}`, `${e.label} ${e.key}`, () => drawEntry(e));
   }
+  const pointerOf = (e, key) => `${e.at}/${e.kind.replaceAll(' ', '-')}/${key}`;
   async function drawEntry(e) {
     const [d] = e.file
-      ? await call('defs.show', { at: `${e.at}/${e.kind.replaceAll(' ', '-')}/${e.key}` })
+      ? await call('defs.show', { at: pointerOf(e, e.key) })
       : [{ parts: { about: e.about, example: e.example } }];
+    return layEntry(e, d);
+  }
+  /**
+   * A definition that is in no file yet, `e` as `openEntry` takes one: its name typed on its block, and the
+   * parts it starts from, the code it needs begun. Saved, it is in a file and opens as any other.
+   */
+  let made = 0;
+  async function openNew(e) {
+    const kind = window.pbSchema.kinds.find((k) => k.id === e.kind);
+    const codes = kind.parts.filter((p) => p.kind === 'code' && p.required).map((p) => p.key);
+    const start = Object.fromEntries(codes.map((k) => [k, codeFor(e.key)]));
+    const key = `def:new:${++made}`;
+    await inTab(key, `New ${e.label}`, () =>
+      layEntry({ ...e, isNew: true, codes, file: true }, { parts: { about: '' }, code: start }),
+    );
+    // It is nowhere but here until it is saved.
+    recs.get(key).changed = true;
+    window.pbTabs.docChanged(key);
+    return state();
+  }
+  /** Code to begin with: given what the name has slots for, by their names. */
+  function codeFor(name) {
+    const slots = [...name.matchAll(/\(\s*(\w+)\s*:/g)].map((m) => m[1]);
+    return `async (${slots.length ? `{ ${slots.join(', ')} }` : ''}) => {\n    \n  }`;
+  }
+  /** The name of a new one was typed: code not written yet is given the slots it has now. */
+  function renamed(root, was, now) {
+    for (const p of window.pbBlocks.ENTRY_PARTS[at.entry.kind])
+      for (let b = root.getInputTargetBlock('PARTS'); b; b = b.getNextBlock())
+        if (at.entry.codes.includes(p.key) && b.type === p.block && b.getFieldValue('V') === codeFor(was))
+          b.setFieldValue(codeFor(now), 'V');
+  }
+  function layEntry(e, d) {
     fresh();
     at = {
       entry: e,
@@ -873,6 +909,7 @@
       parked: d.parked ?? [],
     };
     const root = ws.newBlock('pb_defentry');
+    if (e.isNew) root.beNew();
     root.setFieldValue(e.label, 'KIND');
     root.setFieldValue(e.key, 'KEY');
     const { copied } = at.parts;
@@ -888,7 +925,7 @@
     window.pbBlocks.refreshParked(ws);
     ws.options.readOnly = at.readOnly;
     ws.getFlyout?.()?.setVisible?.(false);
-    $('#def-title').textContent = `${e.label} ${e.key}`;
+    $('#def-title').textContent = e.isNew ? `New ${e.label}` : `${e.label} ${e.key}`;
     whereFrom(e.file ? `read only (${e.from})` : `read only: ${e.where}`);
     ownButton(at.readOnly ? e.own : null);
     $('#def-parent').hidden = true;
@@ -982,25 +1019,39 @@
         parked.push(one.parts);
         Object.assign(code, one.code);
       }
+      const key = e.isNew ? String(top.getFieldValue('KEY')).trim() : e.key;
+      if (e.isNew) {
+        if (!key) throw new Error(`Its name is not typed yet: write it on the block, after "${e.label}"`);
+        const [there] = await call('defs.show', { at: pointerOf(e, key) }).catch(() => []);
+        if (there?.own) throw new Error(`There is one already: ${there.file}`);
+      }
       await call('defs.add', {
         at: e.at,
         kind: e.kind,
-        key: e.key,
+        key,
         value: ordered(parts, at.parts),
         ...(Object.keys(code).length ? { code } : {}),
         parked,
       });
       at.parts = parts;
-      saved(`Saved ${e.key}${e.profile ? ` in ${e.profile}` : ''}`);
+      // What a menu offers and a line reads with may be this one.
+      await window.pbReloadSchema?.();
+      saved(`Saved ${key}${e.profile ? ` in ${e.profile}` : ''}`);
       await window.pbProfiles?.refresh();
+      if (e.isNew) {
+        await window.pbTabs.close(current.key);
+        await openEntry({ ...e, isNew: undefined, key });
+        $('#def-note').textContent = SAVED;
+      }
     } catch (err) {
       // It is refused: the file is as it was; the blocks keep the edit to fix.
       $('#def-note').textContent = err.message;
       status(err.message, true);
     }
   }
+  const SAVED = 'Saved: the whole profile was tried with it.';
   function saved(said) {
-    $('#def-note').textContent = 'Saved: the whole profile was tried with it.';
+    $('#def-note').textContent = SAVED;
     status(said);
     if (!current) return;
     current.changed = false;
@@ -1191,6 +1242,7 @@
     open,
     openValueType,
     openEntry,
+    openNew,
     openCollection,
     openRef,
     save,

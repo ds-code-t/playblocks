@@ -100,7 +100,8 @@ export async function coverageMap(root: string): Promise<CoverageRow[]> {
   };
   // The grammar's templates and words, each with its own example: a sentence in a test covers every
   // template its parse went through and every word in it, as a token or as a value of its reading.
-  const engine = stepEngine(root);
+  // The custom steps a test writes are its own project's: any is read.
+  const { customSteps: _own, ...engine } = stepEngine(root);
   const templates = new Map<string, CoverageRow>(
     engine.defs.templates.map((t) => [
       t.id,

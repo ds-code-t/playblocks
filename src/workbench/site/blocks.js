@@ -1177,6 +1177,20 @@ window.pbBlocks = (() => {
       this.setDeletable(false);
       this.setMovable(false);
     },
+    /** One that is in no file yet: its name is typed on it. */
+    beNew() {
+      this.new_ = true;
+      const row = this.getInput('T');
+      const at = row.fieldRow.findIndex((f) => f.name === 'KEY');
+      row.removeField('KEY');
+      row.insertFieldAt(at, new B.FieldTextInput(''), 'KEY');
+    },
+    saveExtraState() {
+      return this.new_ ? { new: true } : null;
+    },
+    loadExtraState(x) {
+      if (x?.new) this.beNew();
+    },
     customContextMenu(options) {
       if (this.workspace.options.readOnly || !window.pbDefEditor?.addPart) return;
       options.push({ text: 'Add a part…', enabled: true, callback: () => window.pbDefEditor.addPart(this) });

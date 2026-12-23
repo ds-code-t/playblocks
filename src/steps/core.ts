@@ -10,6 +10,9 @@ import { isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
   type Compiled,
+  type CustomStep,
+  customKey,
+  customStepsWritten,
   DEFINITIONS,
   type Definitions,
   type Engine,
@@ -48,6 +51,7 @@ import {
 import { kinds, later, PbError, withArticle } from '../registry/index.ts';
 import { carriedType } from '../template/index.ts';
 import { readDefinitionFile } from '../data/index.ts';
+import { CUSTOM_STEP, customLine, type CustomStepSays, customStepsIn, mayBe } from './customstep.ts';
 import { codeUnread, importCode, withCode } from './definitioncode.ts';
 // The kinds are made before a profile's definitions are read: a definition names its kind.
 import './kinds.ts';
@@ -642,11 +646,26 @@ function engineOver(
       valueTypesOf: writtenAs,
       meansNothing: (word) => readingUnder(chain, () => meansNothing(word, { defs, types: typesOf === cwd })),
       givesOf: (ref) => givenKinds(ref),
+      customSteps: customStepsIn(innermost(held)),
+      mayBe: (said, takes) => readingUnder(chain, () => mayBe(said, takes)),
     };
     built.set(key, e);
   }
   return e;
 }
+
+/** The custom steps of the profiles in force, by their key. */
+export const customStepsNow = (cwd: string = process.cwd()): ReturnType<typeof customStepsIn> =>
+  customStepsIn(innermost(layersOf(cwd, profileChain())));
+
+/** The custom steps in force, each with its words, what it does and a line that writes it: what a list of forms and a menu offer. */
+export const customForms = (
+  cwd: string = process.cwd(),
+): (CustomStep & { name: string; line: string; about: string })[] =>
+  [...customStepsNow(cwd).values()].map(({ held, ...step }) => {
+    const { about = '', example = customLine(held.key) } = held.parts as CustomStepSays;
+    return { ...step, name: held.key, line: example, about };
+  });
 
 /** The value types of a chain that are refused, each with why. */
 export const valueTypesRefused = (cwd: string, chain: string[]): RefusedDefinition[] =>
@@ -670,9 +689,11 @@ export async function codeReady(line: string): Promise<void> {
   // A slot that takes a word of a kind may be filled with any of them.
   const kinds = new Set(wordSlots(engine, line).flatMap((s) => s.takes.words));
   const usual = String(currentSettings().comparison ?? '');
+  const steps = new Set(customStepsWritten(line));
   const needs = unread.filter(
     (h) =>
       REACHED.has(h.kind) ||
+      (h.kind === CUSTOM_STEP && steps.has(customKey(h.key))) ||
       h.key === usual ||
       forms.some((f) => f.key === h.key && (kinds.has(f.kind) || said.includes(f.text.toLowerCase()))),
   );

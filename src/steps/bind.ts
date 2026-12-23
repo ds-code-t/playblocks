@@ -8,6 +8,8 @@
 // meaning, and a line that uses it is refused. The plan is made here and nowhere else: a step
 // reaches the runner only as the binding of the backbone's reading.
 import {
+  customRead,
+  customSlots,
   endAt,
   type Engine,
   lookup,
@@ -1184,6 +1186,13 @@ function saidOf(r: Reading, c: BindCtx): Bound {
           past,
         };
       const wid = idOf(what);
+      // `is a Button or a Link`: each is a claim of its own.
+      const each = (what as N).items as Reading[] | undefined;
+      if (each?.some((x) => isNode(x) && idOf(x) === 'noun.a')) {
+        const { not: _n, ...one } = r;
+        const items = each.map((x) => claimOf({ ...one, what: x } as N, c).claim);
+        return { claim: not({ kind: (what as N).join === 'or' ? 'any' : 'all', items }, r.not), past };
+      }
       if (wid === 'lit.within')
         return {
           claim: not({ kind: 'couple', word: 'equals', is: true, object: mod(operand(what, c)) }, r.not),
@@ -2551,19 +2560,45 @@ function passed(o: N, v: VerbInput, out: Unworded): void {
     out.passing ??= [];
     if (out.passing.some((p) => p.name === name))
       throw cannot(x, v.ctx.line, `the input ${JSON.stringify(name)} is set twice`);
-    const value = x.value as Reading;
-    const typed: VerbInput['typed'] = [];
-    const slot = readSlot(value, { ...v, typed });
-    const as = [...(readAs(value, v.ctx).readAs ?? []), ...typed];
-    const from = {
-      word: word('get'),
-      ...slot,
-      whole: true,
-      ...(as.length ? { readAs: as } : {}),
-      reading: x,
-    };
-    out.passing.push({ name, from });
+    out.passing.push({ name, from: handedOn(x.value as Reading, x, v) });
   }
+}
+/** What a line hands on to what it runs, a value as it is written or a thing: a `get` of it, whole, done where the thing says it is. */
+function handedOn(r: Reading, at: N, v: VerbInput): StepAction {
+  const typed: VerbInput['typed'] = [];
+  const slot = readSlot(r, { ...v, typed });
+  const as = [...(readAs(r, v.ctx).readAs ?? []), ...typed];
+  return {
+    word: word('get'),
+    ...slot,
+    whole: true,
+    ...(as.length ? { readAs: as } : {}),
+    reading: at,
+  };
+}
+/** A custom step: which one it is, and what each of its slots is filled with, by the slot's name. */
+function customStep(n: N, c: BindCtx): StepAction {
+  const { key, fills } = customRead(n)!;
+  const step = c.engine.customSteps?.get(key);
+  const names = step ? customSlots(step).map((s) => s.name) : [];
+  const own = word('action.custom');
+  const v: VerbInput = { node: n, word: own, ctx: c, reads: [], typed: [] };
+  return {
+    word: own,
+    custom: key,
+    ...(fills.length
+      ? {
+          passing: fills.map((f, i) => ({
+            name: names[i] ?? String(i + 1),
+            from:
+              'plain' in f
+                ? { word: word('get'), value: f.plain, whole: true, reading: f.node }
+                : handedOn(f.piece, f.node, v),
+          })),
+        }
+      : {}),
+    ...looksOnce(n, c),
+  };
 }
 for (const k of ['run', 'run test', 'run flow'] as const)
   defineBinder(k, (v) => {
@@ -2884,6 +2919,7 @@ function ownVerb(v: VerbInput): Unworded {
 
 /** One action of a step, from its verb's binder. */
 function bindAction(n: N, c: BindCtx): StepAction[] {
+  if (idOf(n) === 'action.custom') return [customStep(n, c)];
   const words = n.word;
   const verbs = isNode(words) && Array.isArray(words.items) ? (words.items as string[]) : [words as string];
   const join = isNode(words) ? (words.join as string) : undefined;
@@ -2953,7 +2989,7 @@ function keepName(s: StepAction, naming: N, step: N, c: BindCtx, whole?: boolean
   const name = textOf(naming.name as string);
   const saves = s.word === 'save' || s.word === 'replace';
   if (saves) s.saveAs = nameWritten(name, c.line);
-  else if (s.word === 'get' || waitsForValue(s) || waitsForArrival(s))
+  else if (s.word === 'get' || s.custom !== undefined || waitsForValue(s) || waitsForArrival(s))
     s.nameAs = { name: plainName(naming, c.line), whole: true };
   else if (wordsTagged(c.engine.defs, 'keyed').includes(s.word)) s.as = plainName(naming, c.line);
   // A Browser opened `as "Tokyo"` is known by that name.

@@ -93,6 +93,7 @@ import {
   reference,
   isReference,
 } from '../template/index.ts';
+import { addToError } from './adderror.ts';
 import { causeLine, possibleCauses } from './causes.ts';
 import { newFile } from './newfile.ts';
 import { registerEngine } from './pagequery.ts';
@@ -161,6 +162,7 @@ import './outcomeverbs.ts';
 import { pathOf } from './input.ts';
 import './page.ts';
 import './fields.ts';
+import './customrun.ts';
 import { runKeyed } from './flow.ts';
 import { collect } from './values.ts';
 import { inItsTime, lengthSaid, refuseUnsaved, waitForValue } from './valuewait.ts';
@@ -1842,20 +1844,6 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
     }
     throw e;
   }
-}
-
-/**
- * Add a line to an error's message, and to its stack, which is what the test runner reports from
- * (Playwright reads the stack's first lines as the message).
- */
-function addToError(e: Error, line: string, first = false): void {
-  const old = e.message;
-  // Right under the first line: long messages (a call log) are cut in records after a few lines.
-  const [head, ...rest] = old.split('\n');
-  e.message = first ? `${line}\n${old}` : [head, line, ...rest].join('\n');
-  if (e.stack?.includes(old)) e.stack = e.stack.replace(old, e.message);
-  else if (e.stack)
-    e.stack = `${e.stack.split('\n')[0]}\n${line}\n${e.stack.split('\n').slice(1).join('\n')}`;
 }
 
 const networkCauses = new WeakMap<object, string>();
@@ -4109,6 +4097,7 @@ function testKit(ctx: RunCtx): TestKit {
       },
       namedKeys: () => [...namedSentences.keys()],
       title: () => info()?.title,
+      page: () => ctx.page,
       picture: attachPicture,
       async place(kind, name) {
         const p = await placeOf(kind, name);
@@ -4829,8 +4818,13 @@ function colonPlace(ctx: RunCtx): Place | undefined {
   return { page: ctx.page, loc: ctx.root, state: { scope, with: near, apart, from } };
 }
 
-/** The words that run steps written elsewhere: a flow, a test, a named step. */
-const RUN_WORDS: ReadonlySet<string> = new Set([word('run'), word('run flow'), word('run test')]);
+/** The words that run steps written elsewhere: a flow, a test, a named step, a custom step. */
+const RUN_WORDS: ReadonlySet<string> = new Set([
+  word('run'),
+  word('run flow'),
+  word('run test'),
+  word('action.custom'),
+]);
 
 /**
  * Run what a phrase runs where the line has led to (`in the "Orders" App, run "Check"`, `in the 2nd Row,
