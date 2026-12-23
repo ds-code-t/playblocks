@@ -23,7 +23,7 @@ import {
   memberVariants,
 } from '../element-types/index.ts';
 import type { MemberDef } from '../lexicon/index.ts';
-import { editDistance, PbError, withArticle } from '../registry/index.ts';
+import { nearBy, PbError, withArticle } from '../registry/index.ts';
 import { HOOD_NAME, hoodName } from './hoodname.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
@@ -988,15 +988,16 @@ function closeNames(snap: Snapshot, name: string | undefined): string[] {
   if (!name) return [];
   const want = name.toLowerCase();
   const names = [...new Set(snap.nodes.map((n) => (n.name || '').trim()).filter((n) => n && n.length <= 80))];
-  return names
-    .map((n) => ({ n, d: editDistance(want, n.toLowerCase()) }))
-    .filter(
-      ({ n, d }) =>
-        // A name that differs only in letter case is offered too (first: its distance is 0).
-        n.trim() !== name.trim() &&
-        (d <= Math.max(2, Math.floor(want.length / 3)) || n.toLowerCase().includes(want)),
-    )
-    .sort((a, b) => a.d - b.d)
-    .slice(0, 3)
-    .map(({ n }) => n);
+  return (
+    names
+      // A name that differs only in letter case is offered too (first: its distance is 0).
+      .filter((n) => n !== name.trim())
+      .flatMap((n) => {
+        const d = nearBy(want, n) ?? (n.toLowerCase().includes(want) ? n.length - want.length : undefined);
+        return d === undefined ? [] : [{ n, d }];
+      })
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 3)
+      .map(({ n }) => n)
+  );
 }

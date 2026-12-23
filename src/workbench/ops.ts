@@ -108,7 +108,7 @@ import {
   unexported,
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
-import { builtInReserved, checkTemplate, hasReference, maskKnown } from '../template/index.ts';
+import { builtInReserved, checkTemplate, hasReference } from '../template/index.ts';
 import { categoryNames, guessPlural, typeDefinition } from '../element-types/index.ts';
 import { momentsOf, readLog, RESULTS_DIR, type RunRecord } from '../records/index.ts';
 
@@ -1909,18 +1909,14 @@ async function paletteOf(s: Session, c: Collab, snap: Snapshot, node: SNode) {
     ? await live
         .handle(node.ref)
         .then((h) =>
-          h.evaluate((el) => {
+          h.evaluate((el, hides) => {
             const out: Record<string, string> = {};
             for (const a of Array.from(el.attributes)) out[a.name] = a.value.slice(0, 5000);
             const v = (el as HTMLInputElement).value;
-            if (typeof v === 'string') out.value = v.slice(0, 5000);
+            if (typeof v === 'string') out.value = hides ? '(hidden)' : v.slice(0, 5000);
             out.text = (el.textContent ?? '').trim().slice(0, 5000);
             return out;
-          }),
-        )
-        // Masked before it is cut: half a secret is no value a mask finds.
-        .then((all) =>
-          Object.fromEntries(Object.entries(all).map(([k, v]) => [k, maskKnown(v).slice(0, 200)])),
+          }, !!node.secret),
         )
         .catch(() => ({}))
     : {};

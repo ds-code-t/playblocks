@@ -71,8 +71,12 @@ const COPIES_TO_MOVE: Record<string, string> = {};
  */
 const NO_COPIES: Record<string, string[]> = {
   // What a run's record holds: every secret is masked in it, as it is known at the test's end, before it is cut.
-  'records/evidence.ts': ['`${s.title.slice(0, 40)}: '],
+  'records/evidence.ts': ['`${s.title.slice(0, 40)}: ', 'failEntry.msg.slice(0, 100)'],
+  'records/reporter.ts': ['g.msg.slice(0, 120)'],
+  'records/screen.ts': ['said.text.slice(0, MOST)'],
+  'record-tools/pages.ts': ['t.slice(0, TEXT_LENGTH)'],
   'record-tools/logtools.ts': [
+    'expand ? text : text.slice(0, 600)',
     ".summary?.line ?? r.errors[0]?.msg ?? '').slice(0, 120)}`",
     '${comp.head.slice(0, 160)}`',
     '${x.msg.slice(0, 100)}',
@@ -80,6 +84,15 @@ const NO_COPIES: Record<string, string[]> = {
     '${page.beyond.slice(0, 200)}`',
   ],
   'search/ops.ts': ['${l.text.slice(0, 140)}`'],
+  // How a secret begins, as it is told by hashes and looked for.
+  'records/told.ts': [
+    'hashSecret(words.slice(0, n))',
+    'words.slice(0, LEAST_CUT)',
+    'sumOf(text.slice(0, n))',
+  ],
+  'template/masking.ts': ['words.slice(0, LEAST_CUT)'],
+  // The most a page sends of an element, which is masked where it is kept, and cut short after.
+  'workbench/ops.ts': ['a.value.slice(0, 5000)', 'v.slice(0, 5000)'],
   // What Chrome says of its own protocol, of a trace and of a page's styles; a certificate's number.
   'agent/protocol.ts': ['`${t.slice(0, n - 1)}…`'],
   'agent/trace.ts': ['`${text.slice(0, 1990)}…`'],
@@ -124,7 +137,13 @@ const NO_COPIES: Record<string, string[]> = {
     'Number.parseFloat(own.getPropertyValue(`padding-${side}`))',
   ],
   'snapshot/raster.ts': ["Number.parseFloat(inherited(p, 'stroke-width') ?? '')"],
-  'workbench/overlay.ts': ['Number.parseFloat(css.paddingLeft)', 'Number.parseFloat(css.paddingTop)'],
+  'workbench/overlay.ts': [
+    'Number.parseFloat(css.paddingLeft)',
+    'Number.parseFloat(css.paddingTop)',
+    // The most it sends of an element, as above.
+    'a.value.slice(0, 5000)',
+    'v.slice(0, 5000)',
+  ],
   // The size of a screen, as the system's own tool prints it, and where a slider of a page stands.
   'remote/facts.ts': ['width: +m[2], height: +m[3]', 'width: +m[1]', 'height: +m[2],'],
   'steps/recording.ts': ['show(+at.value)'],

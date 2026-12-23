@@ -57,6 +57,9 @@ const decoded = (word: string): string =>
     }
   });
 
+/** What parts a word: the signs of an address, and white space as a text in quotes writes it (`\n`). */
+const PARTS = /(\\[nrtfv]|[&?#/:@])/;
+
 /** The values a worker told of. */
 export class ToldSecrets {
   readonly #hashes = new Set<string>();
@@ -112,8 +115,9 @@ export class ToldSecrets {
   /**
    * A text with each of the values masked: wherever it stands (`Your code is Kv7-abc.`, `CodeKv7-abc`),
    * how it begins where Playwright cut it, and each word of one that stands by itself (an address told
-   * without its `https://`), or as a part of an address (`?token=…&page=2`), as it was before it was
-   * written into one. Each part of this takes time by the text's length alone, a text of one word too.
+   * without its `https://`), as a part of an address (`?token=…&page=2`), as it was before it was
+   * written into one, or next to a line break written as `\n`. Each part of this takes time by the text's
+   * length alone, a text of one word too.
    */
   maskIn(text: string): string {
     if (!this.size) return text;
@@ -131,8 +135,11 @@ export class ToldSecrets {
     return maskCut(out, (words) => this.#begins(words)).replace(WORD, (word) =>
       known(word)
         ? MASK
-        : /[&?#/:@]/.test(word)
-          ? word.replace(/[^&?#/:@]{3,}/g, (part) => (known(part) ? MASK : part))
+        : PARTS.test(word)
+          ? word
+              .split(PARTS)
+              .map((part) => (part.length > 2 && known(part) ? MASK : part))
+              .join('')
           : word,
     );
   }

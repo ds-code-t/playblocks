@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { WORD } from '../template/index.ts';
 import { maskedJson, maskedRecord } from './masked.ts';
 import { beginningsOf, hashSecret, RUN_KEY, sumOf, ToldSecrets } from './told.ts';
 
-/** Secrets as a worker tells of them: none of their letters. */
+/** Secrets as a worker tells of them, each word of one of several too: none of their letters. */
 const told = (...values: string[]): ToldSecrets => {
   const t = new ToldSecrets();
-  t.add(values.map(hashSecret), values.map(sumOf), values.flatMap(beginningsOf));
+  const words = values.flatMap((v) => (/\s/.test(v) ? (v.match(WORD) ?? []) : []));
+  t.add([...values, ...words].map(hashSecret), values.map(sumOf), values.flatMap(beginningsOf));
   return t;
 };
 
@@ -43,7 +45,7 @@ test('a secret told by its hash is found wherever it stands in a text, the longe
 });
 
 test('a text is masked by what is told of secrets: whole, in an address, by a word of one, and as Playwright cut it', () => {
-  const secrets = told('Kv7-abc-qZ', 'p&s 1', 'https://a.test/kestrel');
+  const secrets = told('Kv7-abc-qZ', 'p&s 1', 'https://a.test/kestrel', '4929 zebra 5528');
   for (const [text, want] of [
     ['CodeKv7-abc-qZ!', 'Code******!'],
     ['/find?q=Kv7%2Dabc%2DqZ&page=2', '/find?q=******&page=2'],
@@ -52,6 +54,10 @@ test('a text is masked by what is told of secrets: whole, in an address, by a wo
     [`<p>${'word '.repeat(8)}Kv7-abc-q…</p>`, `<p>${'word '.repeat(8)}******…</p>`],
     // Of a beginning, as many letters are asked for as a few hashes tell.
     [`<p>${'word '.repeat(8)}Kv7-xbc-q…</p>`, `<p>${'word '.repeat(8)}Kv7-xbc-q…</p>`],
+    // The words of one that was cut between two of them, and beside a line break written as two signs.
+    ['it is "word zebra… 4929…"', 'it is "word ******… ******…"'],
+    ['"then\\n4929 zebra 5528\\nword"', '"then\\n******\\nword"'],
+    ['"then\\nzebra… or 5528\\nword"', '"then\\n******… or ******\\nword"'],
     ['Kv7-abc-q…', 'Kv7-abc-q…'],
   ])
     assert.equal(secrets.maskIn(text), want);
@@ -82,6 +88,14 @@ test('a text is masked in a time that goes by its length, one of one long word t
   }
 });
 
+test('a secret beside a written line break is none of the pointers of PlayBlocks, and those stay beside one', () => {
+  const secrets = told('4929 zebra 5528', '608');
+  const said = (text: string) => maskedRecord({ text }, (t) => secrets.maskIn(t)).text;
+  assert.equal(said('"then\\n4929 zebra 5528\\nword"'), '"then\\n******\\nword"');
+  assert.equal(said('"in\\r4929 zebra 5528"'), '"in\\r******"');
+  assert.equal(said('"at\\nn6081 and\\tr6085/e608 608"'), '"at\\nn6081 and\\tr6085/e608 ******"');
+});
+
 const mask = (text: string) => text.replaceAll('608', '******');
 
 test('a record loses a secret of a few digits in its words, and keeps what it names things by', () => {
@@ -103,6 +117,23 @@ test('a record loses a secret of a few digits in its words, and keeps what it na
   assert.deepEqual(
     maskedRecord({ msg: 'pin 608, order n6081', d: ['608'], entity: { id: '608' }, by: { n: 608 } }, mask),
     { msg: 'pin ******, order n6081', d: ['******'], entity: { id: '******' }, by: { n: 608 } },
+  );
+  // The names in a value are the test's, and a record's own are what it is read by, whatever a secret is.
+  const steps = (text: string) => text.replaceAll('steps', '******').replaceAll('608', '******');
+  assert.deepEqual(
+    maskedRecord(
+      {
+        steps: [{ title: 'steps', value: { steps: 1, a: [{ 608: 2 }] } }],
+        attrs: { by: { steps: { 'of steps': 3 } } },
+        counts: { 'pin 608': 4, 'pin ******': 5, 'at 20261222-060833-608f': 6 },
+      },
+      steps,
+    ),
+    {
+      steps: [{ title: '******', value: { '******': 1, a: [{ '******': 2 }] } }],
+      attrs: { by: { '******': { 'of ******': 3 } } },
+      counts: { 'pin ******': 4, 'pin ****** 2': 5, 'at 20261222-060833-608f': 6 },
+    },
   );
   // A secret that is written like a pointer is a secret.
   const like = (text: string) => text.replaceAll('n1234567', '******').replaceAll('608add9beaa1', '******');

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import { data, withScope } from '../data/index.ts';
+import { data, runStoreFile, saveToRun, withScope } from '../data/index.ts';
 import {
   MASK,
   maskText,
@@ -233,4 +233,28 @@ test('what a line masks where it writes it is a secret before the line runs', ()
   maskWritten('{{$mask("4000001234567899019")}}');
   const [card] = JSON.parse('[4000001234567899019]') as number[];
   assert.deepEqual(maskValue([card, '4000001234567899019', '8,417', 12]), [MASK, MASK, MASK, 12]);
+  // The names in a value are the test's too, and two that are secrets stay two.
+  assert.deepEqual(maskValue({ 'wr1tten-a': 1, by: [{ 'of wr1tten-b': 2, 'wr1tten-b': 3, 48151623: 4 }] }), {
+    [MASK]: 1,
+    by: [{ [`of ${MASK}`]: 2, [MASK]: 4, [`${MASK} 2`]: 3 }],
+  });
+});
+
+test('a secret that is a name in a value kept for the run is one there too, once the test that knew it is over', async (t) => {
+  const { addSecret, dropMasks } = await import('./resolve.ts');
+  const had = process.env.PLAYBLOCKS_RESULTS_DIR;
+  process.env.PLAYBLOCKS_RESULTS_DIR = tempDir(t, 'pb-run-');
+  t.after(() => {
+    if (had === undefined) delete process.env.PLAYBLOCKS_RESULTS_DIR;
+    else process.env.PLAYBLOCKS_RESULTS_DIR = had;
+  });
+  const owner = {};
+  addSecret('Kestrel-41', { owner });
+  const totals = { by: [{ 'Kestrel-41': 1 }] };
+  data.run.set('totals', totals);
+  saveToRun('totals', totals);
+  // Another worker is told of it with the value, and this one keeps it.
+  assert.deepEqual(JSON.parse(readFileSync(runStoreFile(), 'utf8')).secrets, ['Kestrel-41']);
+  dropMasks(owner);
+  assert.equal(maskText('of Kestrel-41'), `of ${MASK}`);
 });

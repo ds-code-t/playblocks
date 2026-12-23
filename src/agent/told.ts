@@ -4,7 +4,16 @@
 // where a value is masked before the line is cut; this is for everything else a page says: its console,
 // its addresses, what a script read in it, an answer of DevTools.
 import { withPointers } from '../snapshot/index.ts';
-import { maskKnown, maskName, maskSaid, maskTyping, maskValue, withoutTyped } from '../template/index.ts';
+import {
+  askedOnce,
+  mapTold,
+  maskKnown,
+  maskName,
+  maskSaid,
+  maskTyping,
+  maskValue,
+  withoutTyped,
+} from '../template/index.ts';
 
 /** A text with PlayBlocks' own pointers as they were: a secret of a few digits is in many a ref, and that leads somewhere. */
 const butPointers = (mask: (text: string) => string) => (text: string) => withPointers(text, mask);
@@ -15,14 +24,9 @@ const isMap = (v: unknown): v is Record<string, unknown> =>
 
 /** Each text of a value (a text, a list, a map) as `text` tells it, and each name in a map as `name` does. */
 function toldBy<T>(said: T, text: (t: string) => string, name: (t: string) => string): T {
+  const named = askedOnce(name);
   const walk = (v: unknown): unknown =>
-    typeof v === 'string'
-      ? text(v)
-      : Array.isArray(v)
-        ? v.map(walk)
-        : isMap(v)
-          ? Object.fromEntries(Object.entries(v).map(([k, x]) => [name(k), walk(x)]))
-          : v;
+    typeof v === 'string' ? text(v) : Array.isArray(v) ? v.map(walk) : isMap(v) ? mapTold(v, named, walk) : v;
   return walk(said) as T;
 }
 

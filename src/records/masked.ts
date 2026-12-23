@@ -2,6 +2,7 @@
 // element a step acted on, a page, a picture, a run, a moment. A secret of a few digits is in many of
 // them, and one that lost a part leads nowhere.
 import { withPointers, withWords } from '../snapshot/index.ts';
+import { askedOnce, mapTold } from '../template/index.ts';
 
 const HEX = /^[0-9a-f]{8,40}$/;
 /** What stands in a record under its own key alone, in a form the text around it does not tell. */
@@ -11,16 +12,27 @@ const NAMES: Record<string, RegExp> = { frame: HEX, img: HEX, fp: HEX, hash: HEX
 const textOf = (text: string, key: string | undefined, mask: (text: string) => string): string =>
   key && NAMES[key]?.test(text) ? text : key === 'html' ? withWords(text, mask) : withPointers(text, mask);
 
-/** A record, or a part of one, with each of its texts masked, and its numbers as they are. */
+/** What holds a value of the test's or the app's, whose names are theirs: any of them may be a secret. */
+const HELD = /^(?:value|before|after|original|record|attrs|params|query|headers|body|rows)$/;
+/** A name as PlayBlocks writes one; any other is the test's, wherever it stands. */
+const OWN_NAME = /^[a-z]\w*$/i;
+
+/**
+ * A record, or a part of one, with each of its texts masked, and its numbers as they are. Its own names
+ * stay, since it is read by them, whatever a secret is (`steps`); those of a value it holds are masked.
+ */
 export function maskedRecord<T>(value: T, mask: (text: string) => string): T {
-  const walk = (v: unknown, key?: string): unknown =>
-    typeof v === 'string'
-      ? textOf(v, key, mask)
-      : Array.isArray(v)
-        ? v.map((x) => walk(x, key))
-        : v && typeof v === 'object'
-          ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k)]))
-          : v;
+  const theirs = askedOnce((name) => textOf(name, undefined, mask));
+  const walk = (v: unknown, key?: string, held = false): unknown => {
+    if (typeof v === 'string') return textOf(v, key, mask);
+    if (Array.isArray(v)) return v.map((x) => walk(x, key, held));
+    if (!v || typeof v !== 'object') return v;
+    return mapTold(
+      v,
+      (k) => (held || !OWN_NAME.test(k) ? theirs(k) : k),
+      (x, k) => walk(x, k, held || HELD.test(k)),
+    );
+  };
   return walk(value) as T;
 }
 

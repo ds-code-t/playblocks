@@ -7,13 +7,18 @@ import type { Page } from '@playwright/test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry, main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
+import { addSecret } from '../template/index.ts';
 import { startWorkbench } from './index.ts';
 
+/** A secret that stands just where a picked element's text is cut short. */
+const KEY = 'Quokka-99-wombat-77';
+const NOTE = `${'word '.repeat(38)}${KEY} end`;
 const PAGE = `<!doctype html><html><head><title>Tools</title></head><body style="font-size:20px">
 <h1>Store</h1>
 <label>Email <input id="email" class="field wide" name="email" value="a@x.io"></label>
-<button id="buy" class="primary" onclick="document.getElementById('out').textContent='bought'">Buy</button>
+<button id="buy" class="primary" data-note="${NOTE}" onclick="document.getElementById('out').textContent='bought'">Buy</button>
 <p id="out">idle</p>
+<label>Password <input type="password" value="hunter2-pw"></label>
 <div style="width:120px;height:120px;background:rgb(255,0,0)" id="red"></div>
 </body></html>`;
 
@@ -23,6 +28,7 @@ test('pointing tools: magnifier, palette, pretend cursor, do it for me', async (
   t.after(() => server.close());
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });
+  addSecret(KEY);
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), overlay: 'open' });
   t.after(() => wb.stop());
   const agent = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd: dir, env: {} });
@@ -78,9 +84,14 @@ test('pointing tools: magnifier, palette, pretend cursor, do it for me', async (
   }[];
   assert.equal(pal[0].phrase, 'the "Buy" Button');
   assert.equal(pal[0].attrs.class, 'primary');
+  assert.equal(pal[0].attrs['data-note'], `${'word '.repeat(38)}****** end`);
   assert.equal(pal[1].phrase, 'the "Email" Textbox');
   assert.equal(pal[1].attrs.value, 'a@x.io');
   // The agent adds one too; the person removes one with ×.
+  // What a field holds that is a secret by its kind is told by neither.
+  const [field] = (await ok(agent('palette', 'add', 'the "Password" Textbox'))) as typeof pal;
+  assert.equal(field.attrs.value, '(hidden)');
+  await o(`[data-unpick="${field.id}"]`).click();
   await ok(agent('palette', 'add', 'the "Store" Heading'));
   await o(`[data-unpick="${pal[1].id}"]`).click();
   await page.waitForFunction(

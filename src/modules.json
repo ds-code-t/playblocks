@@ -19,13 +19,13 @@
     "side": "library",
     "deps": [],
     "shared": {
-      "about": "Every operation (`defineOp`: its parameters, tags and reply envelope), every axis of the tags with what each value means (`TAG_AXES`), the level of a part and the one rule that refuses one that needs more than the level in force (`mayRun`), every error a person or agent sees (`PbError`: a code, a message, and a tentative possible cause), how far one text is spelt from another, behind every \"did you mean\" (`editDistance`), whether a name is said with `a` or `an` (`withArticle`, `takesAn`), and a text of an app told short, in a message, a log or a record: its secrets masked while they are whole, then cut between two words (`toldShort`, `valueShort` for a value, `keptShort` for one that is looked for again as it stands).",
+      "about": "Every operation (`defineOp`: its parameters, tags and reply envelope), every axis of the tags with what each value means (`TAG_AXES`), the level of a part and the one rule that refuses one that needs more than the level in force (`mayRun`), every error a person or agent sees (`PbError`: a code, a message, and a tentative possible cause), how far one text is spelt from another, behind every \"did you mean\" (`editDistance`), whether a name of a page is near enough to be the one that was meant (`nearBy`), whether a name is said with `a` or `an` (`withArticle`, `takesAn`), and a text of an app told short, in a message, a log or a record: its secrets masked while they are whole, then cut between two words (`toldShort`, `valueShort` for a value, `keptShort` for one that is looked for again as it stands).",
       "copies": [
         "[i - 1] === b[j - 1]",
         "'an' : 'a'",
         {
-          "is": "a text cut short by hand in what is told (`${text.slice(0, 80)}…`)",
-          "pattern": "\\.slice\\(0, ?(?:[^()]|\\([^()]*\\))*\\)(?:\\.\\w+\\([^()]*\\))*\\}(?:…|\\.\\.\\.)|\\.slice\\(0, ?(?:[4-9]\\d|\\d{3,})\\)\\}"
+          "is": "a text cut short by hand in what is told (`${text.slice(0, 80)}…`, `text.slice(0, limit)`)",
+          "pattern": "\\.slice\\(0, ?(?:[^()]|\\([^()]*\\))*\\)(?:\\.\\w+\\([^()]*\\))*\\}(?:…|\\.\\.\\.)|\\.slice\\(0, ?(?:[4-9]\\d|\\d{3,})\\)\\}|\\b(?:text|said|words|message|msg|title|json|raw|body|line|reply|told|value|str|s|t|v)\\.slice\\(0, ?(?:[4-9]\\d|\\d[\\d_]{2,}|limit|most|max|cap|longest|n|[A-Z][A-Z_]+)(?: - \\d+)?\\)(?!\\.(?:join|map|flatMap|filter|some|every|find|reduce)\\b)"
         }
       ]
     }

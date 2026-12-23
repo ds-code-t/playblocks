@@ -813,11 +813,12 @@ function installOverlay(isSecretField: typeof secretFieldRule, secretDefs: Secre
   $('pb-pick').addEventListener('click', () => setPicking(!state.picking));
   const attrsOf = (el: Element) => {
     const out: Record<string, string> = {};
-    for (const a of Array.from(el.attributes)) out[a.name] = a.value.slice(0, 200);
+    // Whole, up to what a page may send: whoever hears of it masks it before it is cut short.
+    for (const a of Array.from(el.attributes)) out[a.name] = a.value.slice(0, 5000);
     const v = (el as HTMLInputElement).value;
-    if (typeof v === 'string' && !secret(el)) out.value = v.slice(0, 200);
+    if (typeof v === 'string' && !secret(el)) out.value = v.slice(0, 5000);
     else if (typeof v === 'string') out.value = '(hidden)';
-    out.text = (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 200);
+    out.text = (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 5000);
     return out;
   };
   const copyText = async (t: string) => {

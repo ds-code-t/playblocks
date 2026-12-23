@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { basename, dirname, join } from 'node:path';
 import { Hub, type HubEvent, type Session, type SessionManager } from '../agent/index.ts';
 import { shot } from '../driver-browser/index.ts';
-import { invokeActor, invokeSurface, PbError } from '../registry/index.ts';
+import { betweenWords, invokeActor, invokeSurface, masked, PbError } from '../registry/index.ts';
 import { nameElement, nameOfGone, notePersonInput, type PickedAct, stepSaying } from '../steps/index.ts';
 import { type Identity, identityOf, replay, type Snapshot, type SNode } from '../snapshot/index.ts';
 import { type FrameAt, FrameWorlds } from './frameworld.ts';
@@ -164,11 +164,13 @@ const q = (s: string) => JSON.stringify(s);
  * text or its tag.
  */
 function codeOf(n: SNode, act: PickedAct, value = '', key = 'Enter'): string {
+  // A long text is known by how it begins, which is no longer the whole of it.
+  const text = n.text ? betweenWords(n.text, 60, Number.POSITIVE_INFINITY) : '';
   const loc =
     n.name && n.role !== 'generic'
       ? `page.getByRole(${q(n.role)}, { name: ${q(n.name)}, exact: true })`
-      : n.text
-        ? `page.getByText(${q(n.text.slice(0, 60))}, { exact: true })`
+      : text
+        ? `page.getByText(${q(text)}${text === n.text?.trim() ? ', { exact: true }' : ''})`
         : `page.locator(${q(n.tag)})`;
   switch (act) {
     case 'fill':
@@ -425,7 +427,10 @@ export class Collab extends EventEmitter {
   }
 
   async addToPalette(item: Omit<PaletteItem, 'id'>): Promise<PaletteItem> {
-    const it = { id: this.id('e'), ...item };
+    // Masked before it is cut: half a secret is no value a mask finds.
+    const short = (v: string) => betweenWords(masked(v), 200, 2000);
+    const attrs = Object.fromEntries(Object.entries(item.attrs).map(([k, v]) => [k, short(v)]));
+    const it = { id: this.id('e'), ...item, attrs };
     this.palette.push(it);
     this.log('palette', { added: it.id, phrase: it.phrase ?? `${it.role} "${it.name}"` });
     this.emit('event', { type: 'palette', palette: this.palette });

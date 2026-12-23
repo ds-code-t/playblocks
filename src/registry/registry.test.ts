@@ -6,6 +6,7 @@ import {
   defineOp,
   inHost,
   editDistance,
+  nearBy,
   ERROR_CODES,
   gateLevels,
   highest,
@@ -272,4 +273,21 @@ test('what an operation on a live session says goes through one place, before it
   const failed = await invoke(reg, 'live', { fail: true }, { cwd });
   assert.deepEqual([failed.err?.code, failed.err?.msg, failed.err?.cause], ['E_STATE', 'no ***', 'the ***']);
   assert.deepEqual((await invoke(reg, 'files', {}, { cwd })).items, [said]);
+});
+
+test('a name is near one that matched nothing by a third of its letters, and never by most of them', () => {
+  for (const [want, name, far] of [
+    ['Archived', 'archive', 1],
+    ['Pay', 'Play', 1],
+    ['Save changes', 'Save chnages', 2],
+    ['Submit the order', 'Submit my orders', 4],
+    ['OK', 'Ok', 0],
+    ['No', 'Now', 1],
+    ['Go', 'OK', undefined],
+    ['A', 'R', undefined],
+    ['東京', 'J', undefined],
+    ['東京', '東京都', 1],
+    ['Save', 'Delete', undefined],
+  ] as const)
+    assert.equal(nearBy(want, name), far, `${want}, ${name}`);
 });

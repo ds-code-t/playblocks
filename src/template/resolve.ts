@@ -49,7 +49,17 @@ import {
 import { local as localPath } from '../paths/index.ts';
 import { PbError, useTextMask } from '../registry/index.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
-import { beginningOf, type Begun, holdsValue, MASK, maskAll, maskCut, type Masked } from './masking.ts';
+import {
+  askedOnce,
+  beginningOf,
+  type Begun,
+  holdsValue,
+  mapTold,
+  MASK,
+  maskAll,
+  maskCut,
+  type Masked,
+} from './masking.ts';
 
 import {
   displayTagged,
@@ -275,8 +285,10 @@ useSaveSeal((v, inTest) => {
   }
   return sealed;
 });
+/** The names in a map; a list has none of its own. */
+const namesIn = (v: object): string[] => (Array.isArray(v) ? [] : Object.keys(v));
 function keepSecretsIn(v: unknown): void {
-  if (v && typeof v === 'object') for (const x of Object.values(v)) keepSecretsIn(x);
+  if (v && typeof v === 'object') for (const x of [...namesIn(v), ...Object.values(v)]) keepSecretsIn(x);
   const m = typeof v === 'string' || typeof v === 'number' ? masks.get(String(v).trim()) : undefined;
   if (m) m.owner = undefined;
 }
@@ -387,8 +399,10 @@ useStoredSecrets(
   (value) => {
     const texts: string[] = [];
     const walk = (v: unknown): void => {
-      if (v && typeof v === 'object') Object.values(v).forEach(walk);
-      else if (v !== null && v !== undefined) texts.push(String(v));
+      if (v && typeof v === 'object') {
+        texts.push(...namesIn(v));
+        Object.values(v).forEach(walk);
+      } else if (v !== null && v !== undefined) texts.push(String(v));
     };
     walk(value);
     return {
@@ -485,7 +499,7 @@ export function maskDrawn(text: string): string {
   return maskAll(displayTagged(text), maskedValues().map(drawn), maskedBeginnings().map(drawn));
 }
 
-/** Mask secrets anywhere inside a JSON-like value. */
+/** Mask secrets anywhere inside a JSON-like value; the names in it are PlayBlocks' own, and stay. */
 export function maskDeep<T>(value: T): T {
   if (typeof value === 'string') return maskText(value) as T;
   if (Array.isArray(value)) return value.map(maskDeep) as T;
@@ -524,20 +538,24 @@ function secretNumbers(): Set<unknown> {
   return numbers.all;
 }
 
-/** The same for a value a test holds, whose numbers may be secrets too (`{{$mask(48151623)}}`): each a whole one. */
+/**
+ * The same for a value a test holds. Its names are the test's or the app's, and may be secrets as its texts
+ * are (`{ [card]: 1 }`), and so may its numbers (`{{$mask(48151623)}}`): each a whole one.
+ */
 export function maskValue<T>(value: T): T {
   // A reply read from a secret holds hundreds: a text that is one as a whole is told by asking once.
   const whole = maskedNow().values;
   const numbers = secretNumbers();
+  const text = (t: string) => (whole.has(t) ? MASK : maskText(t));
+  const name = askedOnce(text);
   const walk = (v: unknown): unknown => {
     if (typeof v === 'number') return numbers.has(v) ? MASK : v;
     if (Array.isArray(v)) return v.map(walk);
     if (v instanceof Kept) return walk(standsFor(v));
-    if (v && typeof v === 'object')
-      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
-    return typeof v === 'string' ? (whole.has(v) ? MASK : maskText(v)) : v;
+    if (v && typeof v === 'object') return mapTold(v, name, walk);
+    return typeof v === 'string' ? text(v) : v;
   };
-  return (whole.size ? walk(value) : maskDeep(value)) as T;
+  return walk(value) as T;
 }
 
 function testConfig(): Record<string, unknown> {

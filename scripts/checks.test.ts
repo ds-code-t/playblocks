@@ -550,6 +550,11 @@ test('boundary check: a text cut short by hand in what is told is refused', (t) 
     'return `${v.slice(0, MOST).trimEnd()}…`;',
     'return `got ${JSON.stringify(v)?.slice(0, 80)}`;',
     "return `they are ${v.split(' ').slice(0, 5).join(', ')}…`;",
+    // By a length that has a name, and wherever it goes.
+    'return { cut: true, head: text.slice(0, limit) };',
+    'return { said: said.text.slice(0, MOST) };',
+    'msg = msg.slice(0, 2_000);',
+    'log(value.slice(0, max - 1));',
   ])
     assert.ok(refused(line).length, line);
   // The short number of a commit, a day, and a text put together again are no text told short.
@@ -557,6 +562,9 @@ test('boundary check: a text cut short by hand in what is told is refused', (t) 
     'return `commit ${v.slice(0, 12)}`;',
     'return `on ${new Date().toISOString().slice(0, 10)}`;',
     'return `${v.slice(0, at)}new${v.slice(at)}`;',
+    // A list, and the first words of one.
+    'return rows.slice(0, limit);',
+    "return words.slice(0, n).join(' ');",
   ])
     assert.deepEqual(refused(line), [], line);
 });

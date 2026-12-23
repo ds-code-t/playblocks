@@ -24,7 +24,7 @@ import {
   runningStep,
 } from '../data/index.ts';
 import { own } from '../own/index.ts';
-import { PbError } from '../registry/index.ts';
+import { keptShort, PbError } from '../registry/index.ts';
 import {
   MASK,
   maskDeep,
@@ -166,11 +166,11 @@ export function eventsAfter(mark?: number): { events: Record<string, unknown>[];
   return { events: lines.map((l) => JSON.parse(l) as Record<string, unknown>), mark: end };
 }
 
-/** Values kept in records are cut at 2,000 characters, with their full size noted. */
+/** A value kept in a record: past 2,000 characters its beginning alone, cut between two words, and its full size. */
 function cutValue(v: unknown, limit = 2000): unknown {
   const text = typeof v === 'string' ? v : JSON.stringify(v);
   if (text === undefined || text.length <= limit) return v;
-  return { cut: true, size: text.length, head: text.slice(0, limit) };
+  return { cut: true, size: text.length, head: keptShort(text, limit) };
 }
 
 // Every resolved reference and every save is kept with its step.

@@ -76,7 +76,7 @@ import {
   useNameLists,
 } from '../snapshot/index.ts';
 import { type Account, counted, openSession, own } from '../own/index.ts';
-import { editDistance, highest, later, type Level, mayRun, PbError, reaches } from '../registry/index.ts';
+import { highest, later, type Level, mayRun, nearBy, PbError, reaches } from '../registry/index.ts';
 import { APP_NEEDS, browserNeeds } from './levels.ts';
 import {
   addSecret,
@@ -1571,14 +1571,13 @@ async function suggestNames(e: Error, a: StepAction, ctx: RunCtx): Promise<void>
   }
   const names = [...out];
   const close = names
-    .map((n) => ({ n, d: editDistance(want, n.toLowerCase()) }))
-    .filter(
-      ({ n, d }) =>
-        n.toLowerCase() !== want &&
-        (d <= Math.max(2, Math.floor(want.length / 3)) ||
-          n.toLowerCase().includes(want) ||
-          want.includes(n.toLowerCase())),
-    )
+    .flatMap((n) => {
+      const has = n.toLowerCase();
+      if (has === want) return [];
+      const part = has.includes(want) || want.includes(has);
+      const d = nearBy(want, n) ?? (part ? Math.abs(n.length - want.length) : undefined);
+      return d === undefined ? [] : [{ n, d }];
+    })
     .sort((x, y) => x.d - y.d)
     .slice(0, 3)
     .map(({ n }) => `"${n}"`);

@@ -23,6 +23,7 @@ test('a reply holds no known secret, in a text, a list, a map or the name of an 
       file: '.playblocks/snapshots/s1/frames/4821abc4821a.json.gz',
       ptr: 'watch:4821',
       'pin 4821': ['a 4821 b', { said: 'order n48210 of f4821n4821' }],
+      by: { '-4821': 1, ' 4821': 2, '-******': 3 },
       at,
     }),
     {
@@ -31,6 +32,7 @@ test('a reply holds no known secret, in a text, a list, a map or the name of an 
       file: '.playblocks/snapshots/s1/frames/4821abc4821a.json.gz',
       ptr: 'watch:4821',
       'pin ******': ['a ****** b', { said: 'order n48210 of f4821n4821' }],
+      by: { '-******': 1, ' ******': 2, '-****** 2': 3 },
       at,
     },
   );

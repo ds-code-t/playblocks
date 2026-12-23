@@ -69,7 +69,16 @@ export {
   setResolveDepthLimit,
   t,
 } from './resolve.ts';
-export { begunAs, holdsValue, LEAST_CUT, MASK, maskCut, withoutValue } from './masking.ts';
+export {
+  askedOnce,
+  begunAs,
+  holdsValue,
+  LEAST_CUT,
+  mapTold,
+  MASK,
+  maskCut,
+  withoutValue,
+} from './masking.ts';
 export { cutWords, maskedStretches, maskPieces, withoutWords, WORD } from './pieces.ts';
 export {
   begins,

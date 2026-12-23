@@ -13,6 +13,38 @@
 /** What stands in place of a masked value. */
 export const MASK = '******';
 
+/**
+ * A map as it may be told: each value by `value`, and each name by `name`, asked once for one that comes
+ * again (a list of rows has the same ones in each). Two names that say the same once they are masked stay
+ * two, the second with a number: `******` and `****** 2`.
+ */
+export function mapTold(
+  map: object,
+  name: (key: string) => string,
+  value: (v: unknown, key: string) => unknown,
+): Record<string, unknown> {
+  const said = new Set<string>();
+  return Object.fromEntries(
+    Object.entries(map).map(([key, v]) => {
+      const told = name(key);
+      let as = told;
+      for (let n = 2; said.has(as); n++) as = `${told} ${n}`;
+      said.add(as);
+      return [as, value(v, key)];
+    }),
+  );
+}
+
+/** What gives a text's answer again without asking twice. */
+export function askedOnce(ask: (text: string) => string): (text: string) => string {
+  const had = new Map<string, string>();
+  return (text) => {
+    let as = had.get(text);
+    if (as === undefined) had.set(text, (as = ask(text)));
+    return as;
+  };
+}
+
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 /** What markup and YAML write for a letter, as patterns, the longer first. */
