@@ -2,7 +2,7 @@
 
 Chat `pass-5bt-1222`, 2026-12-22. This chat built none of what it checks. It proves the line of step 5bi (the rest of what pass 5bd found: what a wait counts from, `contains it`, what a test leaves running, looks of a live session, keys of the Workbench) under "Second pass" in `docs/open-items.md`, by running the program as the line says (held call 57), and changes nothing but this page and its own step's line in `docs/plan.md`.
 
-The tree under test is main at `02c08258` (the code of `42e23fe0`), on Linux with the installed Chrome (159), Node 22.24, two cores. Findings 1, 2 and 4 were run again at `7e390832` (steps 6b-5, 6c-2, 5bm, 6b-6, 6d-1b and 6c-4 in it) and stand. "Older" means that the commit in front of step 5bi does the same. Each put-back was made alone in a scratch copy. The pages are this chat's own. No Mac and no Windows was at hand: their keys are those of the layouts VS Code ships.
+The tree under test is main at `02c08258` (the code of `42e23fe0`), on Linux with the installed Chrome (159), Node 22.24, two cores. Findings 1 and 2 were run again at `7e390832` (steps 6b-5, 6c-2, 5bm, 6b-6, 6d-1b and 6c-4 in it) and stand; 4 is of `eea3398bd`. "Older" means that the commit in front of step 5bi does the same. Each put-back was made alone in a scratch copy. The pages are this chat's own. No Mac and no Windows was at hand: their keys are those of the layouts VS Code ships.
 
 ## The answer in short
 
@@ -76,17 +76,36 @@ On the British one there is no other key for `#`. Seen in the real window, with 
 
 My recommendation: in a field on a Mac, what Alt types with a digit is what the person types, as with a letter; outside a field the commands stay. The press alone does not tell a Mac from a French Windows (Alt+1 gives `&` there), so it takes the system (`navigator.platform`). Not tried.
 
-### 4. `contains {{k}}` answers by how the name was given (older; a question for Dan)
+### 4. To build: what contains `{{k}}` contains the thing itself, however `k` was kept (older)
 
-With a "Pick" Button in the 1st and in the 2nd Row, and the one of the 2nd kept:
+**Dan, 2026-12-23: always the thing itself, however `k` was saved. A line that means the words says `{{k.text}}`. A comparison of values (`{{k}} is "Pick"`) uses the value as it was saved, as today.**
 
-| The line | `ensure … is visible as "k"` or a loop's `as "k"` | `save … as "k"` |
+A "Pick" Button in the 1st Row and in the 2nd, the one of the 2nd kept, and a "Side" Section with the plain word `Pick` in it. Today `contains {{k}}` and `with {{k}}` go by the words of the thing, in whichever way it got its name:
+
+| The line | Today | To be |
 | --- | --- | --- |
-| `ensure the 1st Row contains {{k}}` | fails, rightly | **holds** |
-| `ensure {{k}} is in the 1st Row` | fails, rightly | fails, rightly |
-| `in the Row with {{k}}, …` | the 2nd Row | **stops: 2 elements match** |
+| `ensure the 1st Row contains {{k}}` | **holds** | fails |
+| `ensure the 1st Row does not contain {{k}}` | **fails** | holds |
+| `ensure exactly 1 Row contains {{k}}` | **fails: 2 of 3** | holds |
+| `ensure the "Side" Section contains {{k}}` | **holds** | fails |
+| `ensure the Row with {{k}} contains "Bo"` | **stops: 2 elements match** | holds |
+| `if the 1st Row contains {{k}}, …` | **does what follows** | goes past |
+| `ensure the 2nd Row contains {{k}}` | holds | holds |
+| `ensure the 1st Row contains {{k.text}}` | holds | holds |
+| `ensure {{k}} is "Pick"`, `ensure {{k}} contains "Pi"` | hold | hold |
+| `ensure {{k}} is in the 2nd Row`, and not in the 1st | right | right |
 
-It follows from a listed call (`{{t}}` alone is its value, so a check compares the value it had). But `contains it` now asks for the element, `is in` always did, and the two lines above say one thing in two ways. My recommendation: after `contains` and `with`, a saved thing is that thing, and its words are `{{k.text}}`.
+It is the same after `save the 2nd "Pick" Button as "k"`, `click the 2nd "Pick" Button as "k"`, `ensure the 2nd "Pick" Button is visible as "k"` and `in the 2nd Row, click the "Pick" Button as "k"`, on a page and on a session. The guard wants the ten lines after each of the four, in both.
+
+`as` names the nearest thing before it, so `click the "Pick" Button in the 2nd Row as "k"` keeps the Row and not the Button: a guard has to name the Button, as the four above do.
+
+Where it stands in the code: `HOLDS` in `src/lexicon/stands.ts` leaves `contains` and `with` out of the words after which a reference is the element; `atKept` in `src/steps/named.ts` says that what a thing holds is told by its words; and a plain check goes by the value's text in `src/steps/bind.ts` (`expect: 'contains'`). `contains it` asks for the element since step 5bi. Not tried.
+
+Three cases Dan's answer does not name, as this chat reads it:
+
+- several kept things (`contains any of {{$all(ks)}}`) are each the thing itself; today the "Side" Section holds one of them, by the word;
+- a kept value (`save "Ada" as "w"`) is no thing, and is looked for in the words, as today;
+- `"{{k}}"` in quotes is a text, and stays the words.
 
 ### 5. Small points
 
@@ -104,4 +123,4 @@ It follows from a listed call (`{{t}}` alone is its value, so a check compares t
 - (3) 27 kinds of line, flow, step, check, block and wait, each begun as its test ends and 0.4 s after, with a test after it that counts what is pressed on its page and reads its record: in one worker and in two. Then 19 blocks with a click or a failure in them. With two workers the next test of the same worker is the one that is told, whichever it is.
 - (4) A line that checks one thing sixty times, with a read for each and with the looks kept, while the page changes by a text, a rule written, switched on or adopted, a colour, a fade by a class, an animation and `element.animate`, a value, a tick, the focus, a popover, a cover, a shadow root open and closed, a frame and another site's. Then nine openers over 30 rows, where the eighth press moves the table down, covers it, takes a row out, hides one by a rule, turns the order, changes the cells, draws all anew, renames the buttons or adds a row: at once on the page, and five of these 30 ms later in a frame and in a closed root. And the lines of a hundred rows by `step` on a real session: 2.2 to 4.5 s, and an emptied cell of the 90th row stops the line there.
 - (5) 22 Windows and 16 Mac layouts: each shipped key and nine more, in a field and out of one, and each sign the keyboard types, which no command may take. Then real presses on a virtual screen, with the layout set to US, British, German, French, Spanish, Italian, Swedish, Polish, Russian, Greek, Turkish and Dvorak.
-- Beyond the line, `contains it` and `with it` in 24 lines, with a thing, a value read and one written, on a page and on a session: right, but that `them` after `click every …` is the last one alone, which step 5bb has.
+- Beyond the line, `contains it` and `with it` in 24 lines, with a thing, a value read and one written, on a page and on a session: right, but that `them` after `click every …` is the last one alone, which step 5bb has. For finding 4, fourteen lines after each of the four ways to keep the thing, on both.
