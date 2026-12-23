@@ -588,7 +588,7 @@ function placeGone(snap: Snapshot, q: Query): string | undefined {
 function goneFrom(snap: Snapshot | undefined, q: Query): PbError | undefined {
   if (!snap || typeof q !== 'object') return undefined;
   const anew =
-    'drew it again with nothing that tells it from others (no id, no row key, no words of its own); a step that names it again finds it fresh';
+    'wrote another in its place, or drew it again with nothing that tells it from others (no id, no row key, no words of its own); a step that names it again finds it fresh';
   if (heldBy(q) && !heldBy(q)!.in(snap).length)
     return new PbError('E_STALE_REF', `${saidOf(q)} was removed`, {
       possibleCause: `this may be because the page removed it, or ${anew}`,

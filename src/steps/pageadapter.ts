@@ -8,7 +8,7 @@ import type { Locator, Page } from '@playwright/test';
 import type { NamedElement } from '../data/index.ts';
 import { aimed, type MousePath } from '../driver/index.ts';
 import { readsMember, saidRead } from '../lexicon/index.ts';
-import { giveGesture, goInHistory, turnWheel } from '../driver-browser/index.ts';
+import { dragIt, giveGesture, goInHistory, turnWheel } from '../driver-browser/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { mayRun, PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
@@ -18,7 +18,17 @@ import { switchedOff, usesEnabled } from './finder.ts';
 import { maskedFile } from './frames.ts';
 import { type StepAction, type Target, targetLabel } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
-import { drawnOff, foundNow, givenHeld, holdSame, nodeNow, pressedAt, ready, spotNow } from './pagefind.ts';
+import {
+  drawnAway,
+  drawnOff,
+  foundNow,
+  givenHeld,
+  holdSame,
+  nodeNow,
+  pressedAt,
+  ready,
+  spotNow,
+} from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { Seen, Surface } from './surface.ts';
 import { openAsks } from '../watch/index.ts';
@@ -171,32 +181,36 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     await ready(what);
     if (!('by' in to)) await ready(to);
     const from = pressedAt(what);
+    const drag = (reach: () => Promise<void>, carry: () => Promise<void>) =>
+      dragIt(page, from, { reach, carry }, timeout);
     if ('by' in to) {
       // By an offset: press at the centre, move in steps, let go.
-      const box = await from.boundingBox({ timeout });
-      if (!box) throw new PbError('E_STATE', 'the element has no box to drag');
-      const x = box.x + box.width / 2;
-      const y = box.y + box.height / 2;
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x + to.by.x, y + to.by.y, { steps: 8 });
-      await page.mouse.up();
-      mouseAt.set(page, { x: x + to.by.x, y: y + to.by.y });
+      let end = { x: 0, y: 0 };
+      await drag(
+        async () => {
+          const box = await from.boundingBox({ timeout });
+          if (!box) throw new PbError('E_STATE', 'the element has no box to drag');
+          const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+          end = { x: x + to.by.x, y: y + to.by.y };
+          await page.mouse.move(x, y);
+        },
+        () => page.mouse.move(end.x, end.y, { steps: 8 }),
+      );
+      mouseAt.set(page, end);
       return;
     }
-    if (turns(path)) {
+    if (turns(path) && (await centreOf(from, timeout)) && (await centreOf(to.first(), timeout)))
       // Along the path: press at the centre, move round the corner, let go.
-      const a = await centreOf(from, timeout);
-      const b = await centreOf(to.first(), timeout);
-      if (a && b) {
-        await moveAlong(page, a, 'straight');
-        await page.mouse.down();
-        await moveAlong(page, b, path);
-        await page.mouse.up();
-        return;
-      }
-    }
-    await from.dragTo(to, { timeout });
+      return drag(
+        async () => moveAlong(page, (await centreOf(from, timeout))!, 'straight'),
+        async () => moveAlong(page, (await centreOf(to.first(), timeout))!, path),
+      );
+    // What is dragged waits to be ready, as for a press; where it goes was found in sight, and what is in the hand
+    // may lie over it.
+    await drag(
+      () => from.hover({ timeout }),
+      () => to.hover({ timeout, force: true }),
+    );
   };
   return {
     // Found in the frame, acted on through Playwright, whose checks run in its own isolated world.
@@ -240,6 +254,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       wentTo(page, at?.node);
       return at ? lookOf(at.node, at.snap) : { role: '', states: [] };
     },
+    drawnAway,
     async list(l) {
       const at = await nodeNow(l);
       const until = () => Date.now() + (timeout ?? 0);

@@ -6,6 +6,7 @@ import { customCategory, type Description, getCategory } from '../element-types/
 import { convert } from '../lexicon/index.ts';
 import { PbError, valueShort } from '../registry/index.ts';
 import { defineDoer, type DoKit, testSide } from './doers.ts';
+import { filledIn } from './filledin.ts';
 import { listOf, said, type StepAction, type Target } from './grammar.ts';
 import type { Look } from './surface.ts';
 import { asHeld, asTaken } from './datefields.ts';
@@ -156,16 +157,23 @@ async function textIn(a: StepAction, k: DoKit, how: 'type' | 'paste'): Promise<v
     const look = await k.surface.look(hit);
     if (look.inParts) {
       const text = asHeld(typed, look.inParts);
-      return k.surface.input(hit, { text, how: straight ? 'set' : 'replace' });
+      const give = () => k.surface.input(hit, { text, how: straight ? 'set' : 'replace' });
+      return filledIn(hit, { whole: text }, k, give);
     }
     typed = asTaken(typed, look);
+    const after = look.list ? '' : (look.value ?? '');
+    const whole = after + typed;
     if (given === 'set' && a.target)
-      return k.surface.input(hit, { text: (look.list ? '' : (look.value ?? '')) + typed, how: 'set' });
-    await k.surface.input(hit, { pointer: 'press', toType: true });
-    if (!k.surface.tags.includes('browser')) await toItsEnd(look.value, k);
+      return filledIn(hit, { whole, text: whole }, k, () =>
+        k.surface.input(hit, { text: whole, how: 'set' }),
+      );
     let filled = false;
     const heard = { filled: () => void (filled = true) };
-    await k.surface.input(undefined, { text: typed, how: given, pressed: true, ...heard });
+    await filledIn(hit, { whole, text: typed, after }, k, async () => {
+      await k.surface.input(hit, { pointer: 'press', toType: true });
+      if (!k.surface.tags.includes('browser')) await toItsEnd(look.value, k);
+      await k.surface.input(undefined, { text: typed, how: given, pressed: true, ...heard });
+    });
     if (!filled) await tookIt(hit, look, typed, a, k);
   };
   if (a.target) return k.surface.each(a, a.target, into);
@@ -177,7 +185,13 @@ async function textIn(a: StepAction, k: DoKit, how: 'type' | 'paste'): Promise<v
 defineDoer('enter', (a, k) => textIn(a, k, 'type'));
 defineDoer('paste', (a, k) => textIn(a, k, 'paste'));
 
-defineDoer('clear', (a, k) => atEach(a, k, { text: '', how: k.mode === 'full' ? 'set' : 'replace' }));
+defineDoer('clear', (a, k) =>
+  k.surface.each(a, thing(a), (hit) =>
+    filledIn(hit, { whole: '', text: '' }, k, () =>
+      k.surface.input(hit, { text: '', how: k.mode === 'full' ? 'set' : 'replace' }),
+    ),
+  ),
+);
 
 defineDoer('select', (a, k) => {
   const values = (a.values ?? [a.value ?? '']).map((v) => k.text(v, 'selected'));

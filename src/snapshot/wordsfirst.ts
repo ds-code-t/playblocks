@@ -504,6 +504,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
 
   // ---- containers named from elsewhere ----
   const HEAD = 'h1, h2, h3, h4, h5, h6, [role=heading], legend, caption';
+  const PRESSED = 'a, button, [role=link], [role=button], [role=menuitem], [role=tab]';
   const linkedName = (hit: Element): [Element | undefined, string] => {
     const root = hit.getRootNode() as Document | ShadowRoot;
     const tab = hit.closest('[role=tab]');
@@ -537,7 +538,9 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     }
     const [l, how] = linked(hit);
     if (l) return [l, how];
-    const head = hit.closest(HEAD) ?? (norm(hit.textContent) && hit.children.length === 0 ? hit : undefined);
+    // What a person presses calls itself, and no box round it: the first link of a menu is no name of the menu.
+    const alone = norm(hit.textContent) && !hit.children.length && !hit.closest(PRESSED);
+    const head = hit.closest(HEAD) ?? (alone ? hit : undefined);
     if (head) {
       // A heading at the top of the container (its first words), or just before it.
       for (let a = parentOf(head), up = 0; a && up < 4; a = parentOf(a), up++) {

@@ -17,6 +17,7 @@ import {
   KEY_ATTRS,
   KEY_GROUP_MAX,
   KEY_SPOTS_MAX,
+  KIND_ATTRS,
   keyBook,
   keyEntry,
   type LedBy,
@@ -24,6 +25,8 @@ import {
   type SameFacts,
   type StandsIn,
   sameOf,
+  type Told,
+  type WasTold,
 } from './same.ts';
 import type { Snapshot } from './snapshot.ts';
 
@@ -62,6 +65,9 @@ interface Fingerprint {
   /** Those that say which it is whatever it is called now, and what it was called. */
   own: string[];
   called?: Called;
+  /** What it said, for the page may write another thing into it, and its member's live element. */
+  told?: Told;
+  member?: string;
   /** The boxes it stood in that say which it is, and what a line said to find it. */
   stands: StandsIn[];
   led?: LedBy;
@@ -140,6 +146,8 @@ export function identityOf(
     led?: SaidOf | Identity;
     /** The live element behind a ref, for the boxes it stands in. */
     liveOf?: (ref: string) => string | undefined;
+    /** It is called by all that tells it from its like, not by the first words that do. */
+    all?: boolean;
   } = {},
 ): Identity {
   const n = snap.node(ref);
@@ -185,7 +193,8 @@ export function identityOf(
   const led = Array.isArray(opts.led)
     ? ledBy(book, el, opts.led)
     : ledStill(snap, book, el, opts.led, opts.liveOf);
-  const taken = takenIn(snap, book, el, led, opts.liveOf);
+  const was = Array.isArray(opts.led) ? undefined : opts.led?.fingerprint;
+  const taken = takenIn(snap, book, el, led, opts.liveOf, was, opts.all);
   const alike = alikeIn(snap, book, n, { ...taken, ...memberKey(el, order), tag: n.tag, order }, opts.liveOf);
   return {
     ref,
@@ -240,14 +249,24 @@ const stillIn =
   };
 
 /** An element's keys, the boxes it stands in by their live elements where the capture knows them. */
-function takenIn(snap: Snapshot, book: Book, el: Element, led?: LedBy, liveOf?: LiveOf) {
-  const { groupEl: _group, standEls, ...taken } = book.take(el, led);
+function takenIn(
+  snap: Snapshot,
+  book: Book,
+  el: Element,
+  led?: LedBy,
+  liveOf?: LiveOf,
+  was?: WasTold,
+  all?: boolean,
+) {
+  const { memberEl, groupEl: _group, standEls, ...taken } = book.take(el, led, was, all);
+  const inLive = memberEl === el ? undefined : snap.byEl.get(memberEl);
+  const member = inLive && liveOf?.(inLive.ref);
   const stands = taken.stands.map((s, i) => {
     const n = liveOf && snap.byEl.get(standEls[i]!);
     const live = n && liveOf(n.ref);
     return live === undefined ? s : { ...s, live };
   });
-  return { ...taken, stands };
+  return { ...taken, stands, ...(member === undefined ? {} : { member }) };
 }
 
 /** What a line said to find an element, said of it in a frame it was found again in. */
@@ -283,9 +302,18 @@ export const ofThisDocument = (snap: Snapshot, id: Identity): boolean => {
 export function reanchor(snap: Snapshot, id: Identity, ref: string, liveOf?: LiveOf): Identity {
   const n = snap.node(ref);
   const f = id.fingerprint;
-  const { group: _group, called: _called, led: _led, boxed: _boxed, alike: _alike, ...rest } = f;
+  const {
+    group: _group,
+    called: _called,
+    told: _told,
+    member: _member,
+    led: _led,
+    boxed: _boxed,
+    alike: _alike,
+    ...rest
+  } = f;
   const book = bookOf(snap, f.order);
-  const taken = takenIn(snap, book, n.el, ledStill(snap, book, n.el, id, liveOf), liveOf);
+  const taken = takenIn(snap, book, n.el, ledStill(snap, book, n.el, id, liveOf), liveOf, f);
   const alike = alikeIn(snap, book, n, { ...rest, ...taken }, liveOf);
   return {
     ...id,
@@ -305,6 +333,7 @@ const bookUnder = (
   groupMax: o.rows ?? KEY_GROUP_MAX,
   spotMax: o.spots ?? KEY_SPOTS_MAX,
   badge: badgeCss(),
+  names: KIND_ATTRS,
 });
 
 /** What is a badge, as the type in force says it. */
@@ -478,19 +507,29 @@ function asked(
   const f = id.fingerprint;
   const want = wantOf(id);
   const liveOf = ofThisDocument(snap, id) ? opts.liveOf : undefined;
+  const book = bookOf(snap, f.order, opts);
+  const isThat = (e: Element, k?: number): boolean => {
+    const was = k === undefined ? f.member : f.stands[k]!.live;
+    const n = snap.byEl.get(e);
+    return was === undefined || (!!n && liveOf?.(n.ref) === was);
+  };
+  const nowOf = (n: SNode): SameFacts => {
+    const facts = factsOf(n, f.order, liveOf);
+    const over = want.live !== undefined && facts.live === want.live && book.isWrittenOver(n.el, f, isThat);
+    return over ? { ...facts, over } : facts;
+  };
   // The same live element still there, its member's key agreeing, answers before anything is looked for.
   const here = snap.byRef.get(id.ref);
   if (here && want.live !== undefined && liveOf?.(here.ref) === want.live) {
-    const live = sameOf(want, [factsOf(here, f.order, liveOf)], f.order);
+    const live = sameOf(want, [nowOf(here)], f.order);
     if ('at' in live) return { nodes: [here], answer: live };
   }
   // The candidates: the element's own tag, and its live element.
   const nodes = snap.nodes.filter(
     (n) => n.tag === f.tag || (want.live !== undefined && liveOf?.(n.ref) === want.live),
   );
-  let facts = nodes.map((n) => factsOf(n, f.order, liveOf));
+  let facts = nodes.map(nowOf);
   if (f.keys.length) {
-    const book = bookOf(snap, f.order, opts);
     const still = stillIn(snap, liveOf);
     const els = nodes.map((n) => n.el);
     const stand = book.standIn(els, snap.doc, f, book.groupsBy(snap.doc, f, still), still);

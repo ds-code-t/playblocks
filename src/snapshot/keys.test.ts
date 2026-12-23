@@ -9,6 +9,7 @@ import {
   couldBe,
   IDENTITY_KEYS,
   identityOf,
+  KIND_ATTRS,
   keyBook,
   MEMBER_SEL,
   phraseIn,
@@ -28,6 +29,7 @@ const { hash } = keyBook({
   groupMax: 3000,
   spotMax: 60,
   badge: '.badge',
+  names: KIND_ATTRS,
 });
 
 const page = (html: string) =>
@@ -179,6 +181,7 @@ test('what the key book read is kept while its root keeps its mark, and read aga
     groupMax: 3000,
     spotMax: 60,
     badge: '.badge',
+    names: KIND_ATTRS,
   };
   let mark = 1;
   const book = keyBook(cfg, () => mark);
@@ -324,6 +327,23 @@ test('one with no name is told by the words the line named it by, or by all of t
   );
 });
 
+test('a row that its place alone names is told by all its words that tell every row apart', () => {
+  const days = (...rows: [string, string][]) => page(table(rows.map(([day, what]) => row(day, what))));
+  const found = (words: string[] | undefined, ...after: [string, string][]) => {
+    const was = days(['12 Dec', 'Pears'], ['13 Dec', 'Figs']);
+    const n = was.nodes.find(isRow)!;
+    const id = identityOf(was, n.ref, { led: [{ el: n.el, ...(words ? { words } : {}) }] });
+    return pointedTo(days(...after), id).is?.text;
+  };
+  const next: [string, string][] = [
+    ['13 Dec', 'Figs'],
+    ['12 Dec', 'Plums'],
+  ];
+  assert.equal(found([], ...next), undefined, 'the next one of that day');
+  assert.match(found(undefined, ...next)!, /Plums/, 'nobody says how it was found');
+  assert.match(found([], ['13 Dec', 'Figs'], ['12 Dec', 'Pears'])!, /Pears/);
+});
+
 test('a button in a box the line named is of that box', () => {
   const isOk = (n: SNode) => n.role === 'button' && /Pears/.test(n.el.closest('.card')?.textContent ?? '');
   const inCard = (n: SNode) => {
@@ -339,6 +359,86 @@ test('a button in a box the line named is of that box', () => {
   // Its box is there with no button in it: the button of the next box is not it, though what lays both out says Pears.
   const bare = '<div class="card"><p>New</p><p>Pears</p></div>';
   assert.deepEqual(again(`<div>${pears}</div>`, `<div>${bare}${plums}</div>`, isOk, inCard), []);
+});
+
+test('one the page keeps is another once the next of its kind is written into it, and not while it changes', () => {
+  const liveOf = (ref: string) => ref;
+  /** Whether the element with this ref is the same one on each page after the first, each told from the one before. */
+  const goesOn = (words: string | undefined, first: string, ...then: string[]): boolean => {
+    let was = page(first);
+    let n = was.node('n9');
+    const said = words === undefined ? [] : [phraseIn(was, n, words)!];
+    let id = identityOf(was, 'n9', { live: 'n9', liveOf, led: [{ el: n.el, words: said }] });
+    for (const html of then) {
+      was = page(html);
+      const now = pointedTo(was, id, { liveOf }).is;
+      if (now?.ref !== 'n9') return false;
+      n = now;
+      id = identityOf(was, 'n9', { live: 'n9', liveOf, led: id });
+    }
+    return true;
+  };
+  const box = (html: string, attrs = '') =>
+    `<div class="card" data-pb-id="n9"${attrs}>${html}<button>OK</button></div>`;
+  const order = (n: string, who: string, state = 'Open') =>
+    box(`<h2>Order ${n}</h2><p>${who}</p><p>${state}</p>`);
+  assert.equal(goesOn('Order 12', order('12', 'Ann'), order('13', 'Bob')), false, 'its name and more of it');
+  assert.equal(goesOn('Order 12', order('12', 'Ann'), order('12', 'Bob', 'Paid')), true, 'its name stays');
+  assert.equal(goesOn('Open', order('12', 'Ann'), order('13', 'Bob')), true, 'the line named that');
+  assert.equal(goesOn('Order 12', order('12', 'Ann'), order('13', 'Ann')), true, 'its heading alone');
+  // While it loads it says nothing of which one it is; what it said before still does.
+  const loading = box('<p>Loading</p>');
+  assert.equal(goesOn('Order 12', order('12', 'Ann'), loading, order('12', 'Ann')), true);
+  assert.equal(goesOn('Order 12', order('12', 'Ann'), loading, order('13', 'Bob')), false);
+  // One with no name: all it said, but for what names a field.
+  const plain = (what: string, price: string) => box(`<b>${what}</b><label>Price</label><i>${price}</i>`);
+  assert.equal(goesOn('Pears', plain('Pears', '3.00'), plain('Plums', '4.00')), false);
+  assert.equal(goesOn('Pears', plain('Pears', '3.00'), plain('Pears', '4.00')), true);
+  assert.equal(
+    goesOn(undefined, box('<b>1</b><i>3.00</i>'), box('<b>2</b><i>6.00</i>')),
+    true,
+    'figures alone',
+  );
+  // An id is one's own, a test id is one name for many.
+  const with9 = (attr: string, n: string, who: string) => order(n, who).replace(' class', ` ${attr} class`);
+  assert.equal(goesOn('Order 12', with9('id="a"', '12', 'Ann'), with9('id="a"', '13', 'Bob')), true);
+  const stock = (what: string, attrs: string) => box(`<b>${what}</b><p>In stock</p>`, attrs);
+  assert.equal(goesOn('Pears', stock('Pears', ''), stock('Plums', '')), true, 'one text stays');
+  assert.equal(goesOn('Pears', stock('Pears', ' id="a"'), stock('Plums', ' id="b"')), false);
+  assert.equal(
+    goesOn('Order 12', with9('data-testid="a"', '12', 'Ann'), with9('data-testid="a"', '13', 'Bob')),
+    false,
+  );
+  // A message says how things stand.
+  const told = (a: string, b: string) => `<div role="alert" data-pb-id="n9"><b>${a}</b><p>${b}</p></div>`;
+  assert.equal(goesOn('Saving', told('Saving', 'Please wait'), told('Saved', 'All is well')), true);
+  // Rows: what the one beside it said is that one's, a new name is its own.
+  const rows = (...names: string[]) =>
+    table(names.map((n, i) => row(n, 'Open', i ? '' : ' data-pb-id="n9"')));
+  assert.equal(goesOn('Ann', rows('Ann', 'Bob', 'Cid'), rows('Bob', 'Cid')), false);
+  assert.equal(goesOn('Ann', rows('Ann', 'Bob', 'Cid'), rows('Zoe', 'Ann', 'Bob')), false);
+  assert.equal(goesOn('Ann', rows('Ann', 'Bob', 'Cid'), rows('Anna', 'Bob', 'Cid')), true);
+});
+
+test('an element moved into another row is that element, whatever the row says', () => {
+  const liveOf = (ref: string) => ref;
+  const two = (a: string, b: string) =>
+    page(
+      `<table><tbody><tr data-pb-id="n1"><td>Ada</td><td>${a}</td></tr><tr data-pb-id="n2"><td>Bo</td><td>${b}</td></tr></tbody></table>`,
+    );
+  const pick = '<button data-pb-id="n9">Pick</button>';
+  const before = two('', pick);
+  const id = identityOf(before, 'n9', { live: 'n9', liveOf });
+  assert.equal(pointedTo(two(pick, ''), id, { liveOf }).is?.ref, 'n9');
+});
+
+test('a group is found again by its heading less its count', () => {
+  const board = (...heads: string[]) =>
+    page(heads.map((h) => `<section><h3>${h}</h3><p>One</p><button>OK</button></section>`).join(''));
+  const [was, now] = [board('Plums (0)', 'Figs (0)'), board('Figs (1)', 'Plums (1)')];
+  const ok = was.nodes.find((n) => n.role === 'button')!;
+  const { is } = pointedTo(now, identityOf(was, ok.ref));
+  assert.equal(is?.el.closest('section')?.textContent, 'Plums (1)OneOK');
 });
 
 test('a count or a badge in a heading and a number in front of a row are no part of the name', () => {

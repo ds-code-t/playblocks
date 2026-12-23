@@ -103,6 +103,9 @@ interface NodeAt {
   frame?: Frame;
 }
 
+/** What a text is once it is in a field: so many letters typed or pasted, or the value of a field drawn in parts. */
+export type WentIn = { letters: number } | { value: string };
+
 /** The change feed of one page or one app: all a consumer can do is ask it. */
 interface ChangeFeed {
   /** The page's stamp now; nothing when it cannot be told (the page is gone, the browser has no way). */
@@ -145,6 +148,11 @@ interface ChangeFeed {
    * the page still answers what it asked meanwhile. `type` is told whether the text holds one.
    */
   whileTyping<T>(text: string, type: (secret: boolean) => Promise<T>): Promise<T>;
+  /**
+   * A text goes into a field from now on; what comes back says of the first field that had any of it whether it had
+   * it whole, and whether the page has drawn it away since. Undefined where none had any.
+   */
+  goesIn(): Promise<(it: WentIn) => Promise<{ whole: boolean; gone: boolean } | undefined>>;
   /** Whether a text tells how a known secret typed into the page begins, however long ago. */
   tells(text: string): boolean;
   /**
@@ -461,6 +469,16 @@ class PageFeed implements ChangeFeed {
   async secretFocus(): Promise<boolean | undefined> {
     const said = await own('watch', () => this.#tell('secretFocus', JSON.stringify(secretFields())));
     return said.includes(true) || (said.includes(false) ? false : undefined);
+  }
+
+  async goesIn(): ReturnType<ChangeFeed['goesIn']> {
+    await own('watch', () => this.#tell('begins'));
+    return async (it) => {
+      const asked = 'letters' in it ? `${it.letters}` : `null, ${JSON.stringify(it.value)}`;
+      const said = await own('watch', () => this.#tell('wentIn', asked));
+      const one = said.find((s) => typeof s === 'string');
+      return one === undefined ? undefined : JSON.parse(String(one));
+    };
   }
 
   whileTyping<T>(text: string, type: (secret: boolean) => Promise<T>): Promise<T> {

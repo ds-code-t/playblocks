@@ -7,6 +7,7 @@ import type { NamedElement } from '../data/index.ts';
 import type { Gesture, MousePath } from '../driver/index.ts';
 import { PbError, type Level } from '../registry/index.ts';
 import type { Snapshot } from '../snapshot/index.ts';
+import type { WentIn } from '../watch/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 
 /** Among a look's states: a box ticked partly (a dash), neither checked nor unchecked. */
@@ -154,6 +155,11 @@ export interface Surface<H = unknown> {
   drag(from: H, to: H | { by: { x: number; y: number } }, path: MousePath): Promise<void>;
   /** What a person sees of an element now: its role, its states and the value it holds. */
   look(hit: H): Promise<Look>;
+  /**
+   * Take note of the very element that a text is about to go into; what comes back says whether the page drew it
+   * away before it was in it. A browser's page alone tells it.
+   */
+  drawnAway?(hit: H): Promise<(it: WentIn) => Promise<boolean>>;
   /** The list an element is, or opens, where the page draws it itself; undefined for the system's own. */
   list(hit: H): Promise<ShownList<H> | undefined>;
   /**

@@ -1196,7 +1196,7 @@ const namedOnPage = (ref: NamedTarget, ctx: RunCtx, { wait, alone }: FindingName
       const n = await memberNow(what, pageEvaluator(there), waitOf(there));
       return n && holdFound(there, n);
     },
-    alone,
+    { wait: wait ?? waitOf(ctx), ...(alone ? { alone } : {}) },
   );
 
 /** The same, held by its identity in the frame now. */

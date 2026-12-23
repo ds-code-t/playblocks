@@ -8,6 +8,7 @@ import { plainOf } from '../lexicon/index.ts';
 import { setIn, setTyped } from './choose.ts';
 import { asHeld, asTaken } from './datefields.ts';
 import { defineDoer, type DoKit } from './doers.ts';
+import { filledIn } from './filledin.ts';
 import { nameFilled } from './slots.ts';
 import { PARTLY } from './surface.ts';
 
@@ -51,7 +52,8 @@ defineDoer('set', async (a, k) => {
     }
     if (look.role === 'slider') return slideTo(hit, Number(plainOf(want.trim(), 'number')), k);
     const text = look.inParts ? asHeld(want, look.inParts) : asTaken(want, look);
-    return k.surface.input(hit, { text, how });
+    const give = () => k.surface.input(hit, { text, how });
+    return filledIn(hit, { whole: text, ...(look.inParts ? {} : { text }) }, k, give);
   });
 });
 

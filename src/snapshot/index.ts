@@ -49,10 +49,12 @@ export {
   KEY_ATTRS,
   KEY_GROUP_MAX,
   KEY_SPOTS_MAX,
+  KIND_ATTRS,
   keyBook,
   keyEntry,
   MEMBER_SEL,
   sameOf,
+  type WasTold,
 } from './same.ts';
 export { applyBox, applyPoint, compose, IDENTITY, invert, pictureTransform } from './frame.ts';
 export {

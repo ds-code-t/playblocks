@@ -11,7 +11,7 @@ import { openAsks } from '../watch/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
 import { appOf, inputGiven } from './held.ts';
-import { followed, givenTo } from './pagefind.ts';
+import { drawnAwayRef, followed, givenTo } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { PageControls, Surface } from './surface.ts';
 
@@ -93,20 +93,23 @@ export function driverSurface(
     let nodes = at;
     for (const end = Date.now() + timeout; ; ) {
       try {
-        // A page's element is followed while its input waits for it to be ready.
-        const one = nodes.length === 1 ? nodes[0] : undefined;
-        const at =
-          one && page && 'actThrough' in h.driver
-            ? await followed(h.driver as BrowserDriver, h.last, where(one, 0).ref, timeout)
-            : undefined;
+        // A page's elements are followed while their input waits for them to be ready.
+        const follows = page && 'actThrough' in h.driver ? (h.driver as BrowserDriver) : undefined;
+        const at: { n: SNode; pin: Awaited<ReturnType<typeof followed>> }[] = [];
+        for (const [i, n] of nodes.entries())
+          if (n && follows) at.push({ n, pin: await followed(follows, h.last, where(n, i).ref, timeout) });
         return await h.input(() => {
           inputGiven(h);
           const given = () => give(nodes.map((n, i) => n && where(n, i)));
-          const named = async () => {
-            const now = await finding.named(one!);
-            return now && { snap: now.snap, node: now.snap.node(pressOn(now.snap, now.node).ref) };
-          };
-          return at ? givenTo(at, given, named) : given();
+          return at.reduce<() => Promise<void>>(
+            (inner, { n, pin }) =>
+              () =>
+                givenTo(pin, inner, async () => {
+                  const now = await finding.named(n);
+                  return now && { snap: now.snap, node: now.snap.node(pressOn(now.snap, now.node).ref) };
+                }),
+            given,
+          )();
         });
       } catch (e) {
         if ((e as PbError).code !== 'E_STALE_REF' || !nodes.some(Boolean) || Date.now() >= end) throw e;
@@ -178,6 +181,15 @@ export function driverSurface(
       const now = await finding.again(n);
       return lookOf(now?.node ?? n, now?.snap);
     },
+    ...(page && 'ask' in h.driver
+      ? {
+          async drawnAway(n: SNode) {
+            const from = (ref: string) => drawnAwayRef(h.driver as BrowserDriver, ref);
+            const now = (await from(n.ref)) ?? (await from((await finding.again(n))?.node.ref ?? n.ref));
+            return now ?? (async () => false);
+          },
+        }
+      : {}),
     async list(n) {
       const at = await finding.again(n);
       return at && shownList(at.snap, at.node, async (o) => o);

@@ -5,6 +5,7 @@ import { keptShort, mayRun, PbError, type Reach } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
 import { backendOf, documentOf, framePrefix, iframeOf, ownerOf, processOf, publishRefs } from './refs.ts';
 import { engineIn, withEngines, type WorldEngine } from './engines.ts';
+import { dragIt } from './dragged.ts';
 import { handOver } from './held.ts';
 import { type Image, decodePng } from '../select/index.ts';
 import type { DrawnParts } from './frame.ts';
@@ -165,8 +166,8 @@ export class BrowserDriver implements Driver {
   #frames = new Map<string, Frame>();
   /** The refs of the last capture, when it was built from DOMSnapshot (each names its live element). */
   #refs?: Set<string>;
-  /** The locator a ref's element is given its input through. */
-  #through?: { ref: string; at: Locator; timeout: number };
+  /** The locators that elements are given their input through, by their refs. */
+  readonly #through = new Map<string, { at: Locator; timeout: number }>();
   /**
    * The main frame's document the last DOMSnapshot capture read. Once the page shows another, the
    * capture's refs are forgotten: the renderer may number its elements again from the start.
@@ -427,7 +428,7 @@ export class BrowserDriver implements Driver {
     };
     layIn(await readIn(cdp, '', top));
     this.#refs = refs;
-    this.#through = undefined;
+    this.#through.clear();
     this.#document = shown;
     return this.#gathered(recipe, {
       top: { tree: top, reply, px: scale },
@@ -452,7 +453,7 @@ export class BrowserDriver implements Driver {
    */
   async #fromPage(recipe: Recipe, why: string, canvasText: boolean): Promise<PageRead> {
     this.#refs = undefined;
-    this.#through = undefined;
+    this.#through.clear();
     this.#document = undefined;
     const page = this.page;
     const main = page.mainFrame();
@@ -850,7 +851,7 @@ export class BrowserDriver implements Driver {
    */
   actThrough(ref: string, at: Locator, timeout?: number): void {
     // No time given is the driver's own, never none at all.
-    this.#through = { ref, at, timeout: timeout || this.timeout };
+    this.#through.set(ref, { at, timeout: timeout || this.timeout });
   }
 
   /**
@@ -859,7 +860,8 @@ export class BrowserDriver implements Driver {
    * page, which only the page's world has.
    */
   async #at(ref: string): Promise<Locator | ElementHandle<Element>> {
-    if (this.#through?.ref === ref) return this.#through.at;
+    const through = this.#through.get(ref);
+    if (through) return through.at;
     if (!this.#refs) return this.handle(ref);
     const { frame, selector } = await this.#handed(ref);
     return frame.locator(selector);
@@ -867,7 +869,7 @@ export class BrowserDriver implements Driver {
 
   async act(ref: string, g: Gesture): Promise<void> {
     const at = ref === 'page' ? undefined : await this.#at(ref);
-    const timeout = this.#through?.ref === ref ? this.#through.timeout : this.timeout;
+    const timeout = this.#through.get(ref)?.timeout ?? this.timeout;
     return giveGesture(this.page, at, g, timeout, () => this.outsideNode(ref));
   }
 
@@ -891,20 +893,32 @@ export class BrowserDriver implements Driver {
 
   /** Drag an element onto another one, or by an offset in pixels, with the real mouse. */
   async drag(ref: string, to: { ref?: string; dx?: number; dy?: number }): Promise<void> {
+    const timeout = this.#through.get(ref)?.timeout ?? this.timeout;
     const centre = async (r: string) => {
-      const el = await this.#at(r);
-      await el.scrollIntoViewIfNeeded().catch(() => {});
-      const b = await el.boundingBox();
-      if (!b) throw new PbError('E_STATE', `element ${r} is not on screen`);
-      return [b.x + b.width / 2, b.y + b.height / 2] as const;
+      const el = (await this.#at(r)) as Locator;
+      // One the page draws anew between the two is asked again.
+      for (const end = Date.now() + timeout; ; await this.page.waitForTimeout(40)) {
+        await el.scrollIntoViewIfNeeded({ timeout }).catch(() => {});
+        const b = await el.boundingBox({ timeout });
+        if (b) return [b.x + b.width / 2, b.y + b.height / 2] as const;
+        if (Date.now() >= end) throw new PbError('E_STATE', `element ${r} is not on screen`);
+      }
     };
-    const [x1, y1] = await centre(ref);
-    const [x2, y2] = to.ref ? await centre(to.ref) : [x1 + (to.dx ?? 0), y1 + (to.dy ?? 0)];
     const m = this.page.mouse;
-    await m.move(x1, y1);
-    await m.down();
-    await m.move(x2, y2, { steps: 12 });
-    await m.up();
+    let end: readonly [number, number];
+    await dragIt(
+      this.page,
+      await this.#at(ref),
+      {
+        reach: async () => {
+          const [x, y] = await centre(ref);
+          end = to.ref ? await centre(to.ref) : [x + (to.dx ?? 0), y + (to.dy ?? 0)];
+          await m.move(x, y);
+        },
+        carry: () => m.move(...end, { steps: 12 }),
+      },
+      timeout,
+    );
   }
 
   async reveal(steps: RevealAction[]): Promise<void> {

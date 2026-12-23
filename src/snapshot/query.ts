@@ -788,7 +788,13 @@ export function matchDescription(
       const f = filledBy(snap, n);
       return f !== n && pool.includes(f) && fits(f) ? f : n;
     };
-    const all = [...new Set(list.map(itself))];
+    const all = [
+      ...new Set(
+        d.text === undefined || d.exact || d.byName
+          ? list.map(itself)
+          : inSections(snap, d, list, itself, (n) => pool.includes(n) && fits(n)),
+      ),
+    ];
     list = all
       .filter((n) => n.role !== 'main' || !all.some((o) => o !== n && n.el.contains(o.el)))
       .sort((a, b) => a.order - b.order);
@@ -992,6 +998,45 @@ function filledBy(snap: Snapshot, box: SNode): SNode {
     at = next;
   }
   return section ?? last;
+}
+
+/**
+ * What some words mean of the boxes that say them (`found`) and of each `<section>` with a heading, whose markup says
+ * no role: in a box, the sections in it that are headed by the words, else those that say them where nothing else in the
+ * box does; the box itself, or the one it is filled by (`itself`), where that is none.
+ */
+function inSections(
+  snap: Snapshot,
+  d: Description,
+  found: SNode[],
+  itself: (n: SNode) => SNode,
+  may: (n: SNode) => boolean,
+): SNode[] {
+  const says = wordsFit(d);
+  const heads = new Map<SNode, SNode>();
+  for (const h of snap.nodes) {
+    const el = h.role === 'heading' && h.level !== 'hidden' && h.el.closest('section');
+    const n = el && snap.byEl.get(el);
+    if (n && !heads.has(n) && may(n)) heads.set(n, h);
+  }
+  const saying = [...heads.keys()].filter((n) => says(n.text));
+  if (!saying.length) return found.map(itself);
+  const words = innermost(snap.nodes.filter((n) => n.text && says(n.text)));
+  const within = (box: SNode, n: SNode) => n !== box && box.el.contains(n.el);
+  const headed = (all: SNode[]) => innermost(all.filter((n) => says(heads.get(n)!.text)));
+  const meant = (box: SNode): SNode[] => {
+    const inside = saying.filter((n) => within(box, n));
+    const first = headed(inside);
+    if (first.length) return first;
+    const own = words.filter((w) => within(box, w)).every((w) => inside.some((n) => n.el.contains(w.el)));
+    return inside.length && own ? innermost(inside) : [itself(box)];
+  };
+  // Those that stand in none of these: headed by the words, or the only ones there that say them.
+  const apart = saying.filter((n) => !found.some((f) => f === n || within(f, n) || within(n, f)));
+  return [
+    ...found.flatMap(meant),
+    ...(found.length || headed(apart).length ? headed(apart) : innermost(apart)),
+  ];
 }
 
 /**

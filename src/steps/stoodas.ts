@@ -16,12 +16,17 @@ import { limits, trusted } from './held.ts';
 
 /**
  * An element's identity; one that does not show counts too, since whether it showed is what is asked. `as` is one
- * whose line found it by words of its own; a place alone says nothing of how it stood before.
+ * whose line found it by words of its own; a place alone says nothing of how it stood before. Between two pages far
+ * apart all that one says may have changed, a text at a time, so one the page kept is that one whatever it says. One
+ * followed from page to page, for proof of what it became, is told by all (`all`) that told it from the others: two
+ * of one name may have changed places in what else they say.
  */
-function whoIs(snap: Snapshot, ref: string, as?: Identity): Identity {
+function whoIs(snap: Snapshot, ref: string, { as, all }: { as?: Identity; all?: true } = {}): Identity {
   const words = as?.fingerprint.led?.some((l) => l.up === 0 && l.words?.length);
-  const id = identityOf(snap, ref, { ...trusted(), live: ref, ...(words ? { led: as } : {}) });
-  return { ...id, fingerprint: { ...id.fingerprint, visible: false } };
+  const id = identityOf(snap, ref, { ...trusted(), live: ref, all, ...(words ? { led: as } : {}) });
+  const { told: _told, ...is } = id.fingerprint;
+  const stands = is.stands.map(({ told: _box, ...box }) => box);
+  return { ...id, fingerprint: { ...is, stands, visible: false } };
 }
 
 const pointed = (snap: Snapshot, id: Identity) => pointedTo(snap, id, { ...limits(), liveOf: (ref) => ref });
@@ -46,7 +51,7 @@ export class StoodAs {
   on(snap: Snapshot, ref: string, as?: Identity): { told?: SNode; perhaps: SNode[] } {
     if (!this.#who.has(ref)) {
       const now = this.#now();
-      this.#who.set(ref, now.byRef.has(ref) ? whoIs(now, ref, as) : undefined);
+      this.#who.set(ref, now.byRef.has(ref) ? whoIs(now, ref, { as }) : undefined);
     }
     const id = this.#who.get(ref);
     if (!id) return { told: snap.byRef.get(ref), perhaps: [] };
@@ -69,16 +74,16 @@ export class StoodAs {
       const at = pointed(page, mine).is;
       if (!at) continue;
       stood.set(page, at);
-      mine = whoIs(page, at.ref, mine);
+      mine = whoIs(page, at.ref, { as: mine, all: true });
     }
     // From then on: where that one went.
-    let its = whoIs(snap, node.ref);
+    let its = whoIs(snap, node.ref, { all: true });
     for (const page of pages) {
       const at = pointed(page, its).is;
       if (!at) continue;
       const here = stood.get(page);
       if (here && here !== at) return true;
-      its = whoIs(page, at.ref);
+      its = whoIs(page, at.ref, { all: true });
     }
     return false;
   }
@@ -86,7 +91,7 @@ export class StoodAs {
   /** Whether one of an earlier page is this one now; undefined where nobody can tell. */
   became(snap: Snapshot, node: SNode, ref: string): boolean | undefined {
     if (this.isAnother(snap, node, ref)) return false;
-    const { is, may } = pointed(this.#now(), whoIs(snap, node.ref));
+    const { is, may } = pointed(this.#now(), whoIs(snap, node.ref, { all: true }));
     if (is && is.ref !== ref) return false;
     if (!is) return may.length && !may.some((n) => n.ref === ref) ? false : undefined;
     const id = this.#who.get(ref);

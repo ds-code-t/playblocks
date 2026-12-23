@@ -27,7 +27,9 @@ import {
   type Snapshot,
   type SNode,
   pressOn,
+  type WasTold,
 } from '../snapshot/index.ts';
+import { feedOf, type WentIn } from '../watch/index.ts';
 import { onlyScrolled, pageFrame } from './capture.ts';
 import { pinEngine } from './pagequery.ts';
 import { standInFor } from './canvasfind.ts';
@@ -104,7 +106,7 @@ let pinSeq = 0;
  * profile's order over `IDENTITY_KEYS`) and the identity setting's limits. `anew`, a number higher than any
  * before, has a pin that is set hold another element.
  */
-function pinSetter(id: string, led?: Identity['fingerprint']['led'], anew = 0): string {
+function pinSetter(id: string, is?: Identity, anew = 0): string {
   const set = currentSettings().identity as Partial<{ rows: number; spots: number }> | undefined;
   const lim = { rows: set?.rows ?? 3000, spots: set?.spots ?? 60 };
   return JSON.stringify({
@@ -115,10 +117,17 @@ function pinSetter(id: string, led?: Identity['fingerprint']['led'], anew = 0): 
       spotMax: lim.spots,
       badge: badgeCss(),
     },
-    ...(led ? { led } : {}),
+    ...(is ? { led: is.fingerprint.led, was: wasTold(is) } : {}),
     ...(anew ? { anew } : {}),
   });
 }
+
+/** What an element said in the frame it was found in: the page may have written another thing into it since. */
+const wasTold = ({ fingerprint: { own, told, stands } }: Identity): WasTold => ({
+  own,
+  ...(told ? { told } : {}),
+  stands: stands.map(({ kind, up, own, told }) => ({ kind, up, own, ...(told ? { told } : {}) })),
+});
 
 /** The pin a locator made here holds its element by, or undefined for any other. */
 const pinOf = (l: Locator): string | undefined => /\{"pin":"(p\d+)"\}/.exec(String(l))?.[1];
@@ -229,7 +238,7 @@ async function pin(
   is: Identity | undefined,
   id = `p${++pinSeq}`,
 ): Promise<{ id: string; frame: Frame; loc: Locator }> {
-  const { frame, count } = await driver.ask(ref, pinEngine(), pinSetter(id, is?.fingerprint.led));
+  const { frame, count } = await driver.ask(ref, pinEngine(), pinSetter(id, is));
   if (!count)
     throw new PbError('E_STALE_REF', `${ref} is gone`, {
       possibleCause: 'the page may have changed since it was found (it is found again on the next step)',
@@ -292,7 +301,7 @@ export async function givenTo<T>(at: Pinned, give: () => Promise<T>, named: Name
       if (given || !now) continue;
       const driver = await at.driver();
       const is = identityNow({ ...now, driver });
-      await driver.ask(now.node.ref, pinEngine(), pinSetter(at.id, is.fingerprint.led, ++pinSeq));
+      await driver.ask(now.node.ref, pinEngine(), pinSetter(at.id, is, ++pinSeq));
       const kept = HELD.get(at.loc.page())?.get(at.id);
       if (kept) keep(at.id, { ...kept, ref: now.node.ref, id: is, acted: false });
       gone = 0;
@@ -500,6 +509,34 @@ async function follow(l: Locator, h: Held): Promise<NodeNow | undefined> {
   ledTo(node, () => is);
   h.acted = false;
   return { snap, node, driver };
+}
+
+/** Whether the page draws an element away, from here on, before a text is in it: `Surface.drawnAway`. */
+type DrawnAway = (it: WentIn) => Promise<boolean>;
+async function drawnAwayFrom(frame: Frame, id: string): Promise<DrawnAway> {
+  const asked = (body: object) =>
+    own('hold', () => frame.locator(`${engineIn(pinEngine(), frame)}=${JSON.stringify(body)}`).count());
+  await asked({ pinNote: id }).catch(() => 0);
+  const wentIn = await feedOf(frame.page()).goesIn();
+  return async (it) => {
+    // The parts of a date that a page draws itself are typed one by one, and whoever types them says what was lost.
+    const input = 'value' in it;
+    if (!(await asked({ pinGone: id, input }).catch(() => 0))) return false;
+    const went = await wentIn(it);
+    return !went || (!went.whole && (went.gone || input));
+  };
+}
+
+/** The same of a held locator's element. */
+export async function drawnAway(l: Locator): Promise<DrawnAway> {
+  const [id, h] = [pinOf(l), heldOf(await ready(l))];
+  return id === undefined || !h ? async () => false : drawnAwayFrom(h.frame, id);
+}
+
+/** The same of a session's element; undefined where the page has it no more. */
+export async function drawnAwayRef(driver: BrowserDriver, ref: string): Promise<DrawnAway | undefined> {
+  const at = await pin(driver, ref, undefined).catch(() => undefined);
+  return at && drawnAwayFrom(at.frame, at.id);
 }
 
 /**

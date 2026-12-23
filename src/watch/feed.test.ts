@@ -132,6 +132,7 @@ test('a consumer can only ask the feed, and say what it types', () => {
     'changedSince',
     'changes',
     'constructor',
+    'goesIn',
     'keep',
     'nameOf',
     'newRoots',

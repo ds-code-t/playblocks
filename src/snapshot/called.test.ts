@@ -528,6 +528,64 @@ test('of a box and the one section that fills it, the section is the one found',
   }
 });
 
+test('a menu is not called by its first link', () => {
+  const links = (tag: string, ...names: string[]) =>
+    names.map((n) => `<${tag}>${n}</${tag.split(' ')[0]}>`).join('');
+  const shop = (menu: string) =>
+    page(`${menu}<main><section id="s"><h2>Pears</h2><p>One</p></section></main>`);
+  for (const nav of ['nav id="n"', 'nav id="n" aria-label="Pages"'])
+    for (const link of ['a href="#"', 'button', 'span role="link"'])
+      assert.deepEqual(
+        ids(shop(`<${nav}>${links(link, 'Pears', 'Plums')}</nav>`), 'every "Pears" Section'),
+        ['s'],
+        `${nav} ${link}`,
+      );
+  // A text or a heading in front of its links calls it, a heading that is a link too.
+  for (const head of ['<p>Fruit</p>', '<h3><a href="#">Fruit</a></h3>'])
+    assert.deepEqual(ids(shop(`<nav id="n">${head}${links('a', 'Pears')}</nav>`), 'every "Fruit" Section'), [
+      'n',
+    ]);
+});
+
+test('of a box and a section with a heading in it, the words mean the section they head or stand in', () => {
+  const section = (id: string, head: string, more = 'One') =>
+    `<section id="${id}"><h2>${head}</h2><p>${more}</p><button>OK</button></section>`;
+  const boxes = {
+    main: (x: string) => `<main id="b">${x}</main>`,
+    section: (x: string) => `<section id="b">${x}</section>`,
+    region: (x: string) => `<section id="b" aria-label="Work">${x}</section>`,
+    form: (x: string) => `<form id="b">${x}</form>`,
+    aside: (x: string) => `<aside id="b">${x}</aside>`,
+    fieldset: (x: string) => `<fieldset id="b"><legend>Work</legend>${x}</fieldset>`,
+  };
+  for (const [name, box] of Object.entries(boxes)) {
+    const holding = (inside: string) =>
+      ids(page(box(`<p>Hello</p>${inside}`)), 'every Section containing "Pears"');
+    assert.deepEqual(holding(section('s', 'Pears')), ['s'], name);
+    assert.deepEqual(holding(section('r', 'Figs') + section('s', 'Fresh Pears')), ['s'], name);
+    assert.deepEqual(holding(section('r', 'Figs') + section('s', 'Fruit', 'Pears')), ['s'], name);
+    assert.deepEqual(holding(section('r', 'Pears') + section('s', 'Pears')), ['r', 's'], name);
+    assert.deepEqual(holding(`<section id="r"><h2>Figs</h2>${section('s', 'Pears')}</section>`), ['s'], name);
+    assert.deepEqual(
+      holding(`${section('r', 'Figs', 'Pears')}<div>${section('s', 'Pears')}</div>`),
+      ['s'],
+      name,
+    );
+  }
+  assert.deepEqual(ids(page(section('s', 'Fruit', 'Pears')), 'every Section containing "Pears"'), ['s']);
+  // Words of the box's own, beside those of a section in it, are the box's.
+  const { form, aside } = boxes;
+  for (const box of [form, aside])
+    assert.deepEqual(
+      ids(
+        page(box(`<h2>Pears</h2>${section('s', 'More', 'Pears soon')}`)),
+        'every Section containing "Pears"',
+      ),
+      ['b'],
+    );
+  assert.deepEqual(ids(page(form(section('s', 'Figs'))), 'every Section containing "Hello"'), []);
+});
+
 test('a drop-down whose text box says nothing of it is open as the one arrow in it says', () => {
   const box = (arrow: string, says = '') =>
     page(`<div data-pb-box="0,0,200,30"><div style="opacity: 0" data-pb-box="0,0,1,1"><input id="x" role="combobox" readonly ${says} aria-label="Fruit" data-pb-box="0,0,0,0"></div>

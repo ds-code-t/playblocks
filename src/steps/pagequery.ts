@@ -6,6 +6,7 @@ import {
   KEY_ATTRS,
   KEY_GROUP_MAX,
   KEY_SPOTS_MAX,
+  KIND_ATTRS,
   keyBook,
   keyEntry,
   MEMBER_SEL,
@@ -34,6 +35,7 @@ function engineSource(): string {
     groupMax: KEY_GROUP_MAX,
     spotMax: KEY_SPOTS_MAX,
     badge: badgeCss(),
+    names: KIND_ATTRS,
   })};
   // A document's own tree is as it was while the feed's count stands; a shadow root's insides are read
   // again in each task (the count holds no change in a closed root, nor in one made late and not looked for).
@@ -60,20 +62,23 @@ function engineSource(): string {
     if (key) f.key = key;
     return f;
   }
-  function take(p, el, led) {
+  function take(p, el, led, was) {
     useCfg(p.cfg);
     let e = el;
     for (; e.parentNode && e.parentNode.nodeType === 1; e = e.parentNode);
-    const t = book.take(el, led);
+    const t = book.take(el, led, was);
     Object.assign(p, { el, tag: el.tagName, top: e, home: el.getRootNode(), was: t, want: { ...factsOf(el, p.order), keys: t.keys, own: t.own } });
   }
-  function pinSet(el, id, cfg, led, anew = 0) {
+  /** Hold an element, as the frame it was found in says it (\`was\`): one written over since is not it, and is not held. */
+  function pinSet(el, { pinSet: id, cfg, led, was, anew = 0 }) {
     // Chained on every match, the first in reading order is held.
-    if ((PINS.get(id)?.anew ?? -1) >= anew) return;
+    if ((PINS.get(id)?.anew ?? -1) >= anew) return true;
     const p = { cfg, anew, order: useCfg(cfg).order };
-    take(p, el, led);
+    if (was && book.isWrittenOver(el, was)) return false;
+    take(p, el, led, was);
     PINS.set(id, p);
     if (PINS.size > 5000) PINS.delete(PINS.keys().next().value);
+    return true;
   }
   function within(root, el) {
     for (let e = el; e; e = e.parentNode || e.host) if (e === root) return true;
@@ -82,10 +87,13 @@ function engineSource(): string {
   /** The held element now, by the one check (only the members inside \`inside\`, where it was dropped). */
   function resolvePin(p, inside) {
     const el = p.el;
-    // Still in the page, its row's key agreeing: the same element.
-    if (!inside && el.isConnected && 'at' in sameOf({ ...p.want, live: '0' }, [{ ...factsOf(el, p.order), live: '0' }], p.order))
-      return el;
     useCfg(p.cfg);
+    // Still in the page, its row's key agreeing and nothing else written into it: the same element.
+    if (!inside && el.isConnected) {
+      const isThat = (e, k) => e === (k === undefined ? p.was.memberEl : p.was.standEls[k]);
+      const here = { ...factsOf(el, p.order), live: '0', over: book.isWrittenOver(el, p.was, isThat) };
+      if ('at' in sameOf({ ...p.want, live: '0' }, [here], p.order)) return el;
+    }
     const top = inside || (p.top && p.top.isConnected ? p.top : document.documentElement);
     const cands = [...top.getElementsByTagName(p.tag)].slice(0, 20000);
     const facts = cands.map((c) => factsOf(c, p.order));
@@ -114,14 +122,17 @@ function engineSource(): string {
     const el = resolvePin(p) || (root.nodeType === 1 && root !== document.documentElement ? resolvePin(p, root) : null);
     if (!el) return [];
     const { stands, standEls } = p.was;
-    take(p, el, book.ledNow(el, p.was, (e, s) => e === standEls[stands.indexOf(s)]));
+    take(p, el, book.ledNow(el, p.was, (e, s) => e === standEls[stands.indexOf(s)]), p.was);
     return [el];
   }
   function queryAll(root, body) {
     const t = JSON.parse(body);
+    // The very element a pin gives now, to be asked for later: whether the page has drawn it away.
+    if (t.pinNote) { const [el] = pinGet(root, t.pinNote); if (el) PINS.get(t.pinNote).noted = el; return el ? [el] : []; }
+    if (t.pinGone) { const el = PINS.get(t.pinGone)?.noted; return el && !el.isConnected && (!t.input || el.localName === 'input') ? [document.documentElement] : []; }
     if (t.pin) return pinGet(root, t.pin);
     if (t.pinRetake) return pinRetake(root, t.pinRetake);
-    if (t.pinSet) { if (root.nodeType === 1) pinSet(root, t.pinSet, t.cfg, t.led, t.anew); return root.nodeType === 1 ? [root] : []; }
+    if (t.pinSet) return root.nodeType === 1 && pinSet(root, t) ? [root] : [];
     return [];
   }
   return {

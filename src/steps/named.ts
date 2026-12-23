@@ -522,7 +522,7 @@ interface NamedPlace<H, T> {
 
 /** How long finding a named element may take, and whether its other way stands in for one that finds nothing. */
 export interface FindingNamed {
-  /** ms its description waits to match. */
+  /** ms its description waits to match, or it to be there again where its words say no more than how it stood. */
   wait?: number;
   /** Only the way the reference says: itself, or what its description finds. */
   alone?: boolean;
@@ -531,9 +531,14 @@ export interface FindingNamed {
 /**
  * Find a named element again for a step: `via` live (itself, by its identity) or query (its
  * description, looked for where it was found the first time). Falls back to the other as the
- * `namedFallback` setting says, unless it is asked of it `alone`.
+ * `namedFallback` setting says, unless it is asked of it `alone`. One whose words say its place or its state, which
+ * another may have by now, is waited for as itself: the page may be loading.
  */
-async function findKept<H, T>(ref: NamedTarget, p: NamedPlace<H, T>, alone?: boolean): Promise<T> {
+async function findKept<H, T>(
+  ref: NamedTarget,
+  p: NamedPlace<H, T>,
+  { wait, alone }: FindingNamed & { wait: number },
+): Promise<T> {
   const el = elementOf(ref);
   if (!el)
     throw new PbError('E_STATE', `nothing is named "${ref.$named}" here`, {
@@ -593,12 +598,18 @@ async function findKept<H, T>(ref: NamedTarget, p: NamedPlace<H, T>, alone?: boo
     throw await missing(new PbError('E_NOT_FOUND', `{{${ref.$named}}} is there no more`));
   }
   if (by && ref.via === 'live') {
-    const it = await byKey();
-    if (it !== undefined) return it;
-    if (asItStood())
+    const end = Date.now() + wait;
+    const stood = asItStood();
+    for (;;) {
+      const it = await byKey();
+      if (it !== undefined) return it;
+      if (!stood || Date.now() >= end) break;
+      await new Promise((r) => setTimeout(r, AGAIN_MS));
+    }
+    if (stood)
       throw await missing(
         new PbError('E_NOT_FOUND', `{{${ref.$named}}} is there no more`, {
-          possibleCause: `this may be because the element is gone from the page since it was named: its words (${thingKept(el).description}) say its place or its state, which another may have by now ({{${ref.$named}.query}} is that one)`,
+          possibleCause: `this may be because the element is gone from the page since it was named, or was drawn anew with nothing that tells it from others: its words (${thingKept(el).description}) say its place or its state, which another may have by now ({{${ref.$named}.query}} is that one)`,
         }),
       );
   }
@@ -618,18 +629,21 @@ export function pageOfNamed(ref: NamedTarget): Page | undefined {
   return page?.isClosed() ? undefined : page;
 }
 
+/** How often a kept thing that is not there is looked for (ms). */
+const AGAIN_MS = 100;
+
 /** Find an element named in an app again. */
 export function findNamedNode(
   ref: NamedTarget,
   h: DriverHost,
   look: NamedPlace<HeldNode, PageNode>['look'],
-  alone?: boolean,
+  how: FindingNamed & { wait: number },
 ): Promise<PageNode> {
   if (keyOfNamed(ref)?.held !== undefined && !namedInApp(ref)?.isIn(h)) throw elsewhere(ref);
   return findKept<HeldNode, PageNode>(
     ref,
     { now: (held) => held.now(h), may: async (held) => held.mayBe(frameOn(h, await h.snap())), look },
-    alone,
+    how,
   );
 }
 
@@ -651,14 +665,14 @@ export function findNamedLocator(
   ref: NamedTarget,
   page: Page,
   look: NamedPlace<KeptOnPage, Locator>['look'],
-  alone?: boolean,
+  how: FindingNamed & { wait: number },
 ): Promise<Locator> {
   const its = pageOfNamed(ref);
   if (namedInApp(ref) || (its && its !== page)) throw elsewhere(ref);
   return findKept<KeptOnPage, Locator>(
     ref,
     { now: (held) => held.now(page), may: (held) => held.mayBe(), look },
-    alone,
+    how,
   );
 }
 

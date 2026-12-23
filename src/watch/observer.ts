@@ -131,6 +131,13 @@ export interface ObserverApi {
   typing(typing: number, secrets: { text: string; from: number }[]): string;
   typed(): void;
   answered(): void;
+  /** A text goes into a field from now on. */
+  begins(): void;
+  /**
+   * Of the first field that had any of it since: whether it had it whole, by its letters or, where they are not told,
+   * by the value it holds, and whether the page has drawn it away; as JSON, undefined where none had any.
+   */
+  wentIn(letters: number | null, value?: string): string | undefined;
   /**
    * This node shows what no picture may: where it stands is noted in each frame, till nobody has asked for
    * its trail (`trails`) for a second.
@@ -357,9 +364,30 @@ export function feedObserver(
   // holds it half drawn, and is over once it has come or gone.
   const FADES = ['transitionend', 'animationend', 'transitioncancel', 'animationcancel'];
   for (const type of FADES) hear(document, type, count, { passive: true });
+  // The first field that had any of a text since one began to go in, and how many letters of it.
+  let into: { el: Element; letters: number } | undefined;
+  const goesInto = (el: Element, letters: number) => {
+    into ??= { el, letters: 0 };
+    if (into.el === el) into.letters += letters;
+  };
+  // A paste that the page takes itself puts nothing in: it has it whole. Kept from when a text goes in until that is asked.
+  let pastes: { el: Element; e: Event }[] | undefined;
+  for (const type of ['paste', 'beforeinput'])
+    hear(document, type, (e: Event) => {
+      const el = e.composedPath()[0];
+      const pasted = type === 'paste' || (e as InputEvent).inputType === 'insertFromPaste';
+      if (pasted && el instanceof Element) pastes?.push({ el, e });
+    });
   hear(document, 'input', (e: Event) => {
     const el = e.composedPath()[0];
     if (!(el instanceof Element)) return;
+    const { inputType: how, data } = e as InputEvent;
+    const breaks = /^insert(LineBreak|Paragraph)$/.test(how);
+    // A value set by a script comes whole, with no word of how.
+    goesInto(
+      el,
+      /^delete/.test(how) ? 0 : data ? Array.from(data).length : breaks ? 1 : Number.POSITIVE_INFINITY,
+    );
     const got = given.get(el);
     if (holding) given.set(el, { typing: typingNow, all: 'value' in el, told: '' });
     else if (got && e.isTrusted) got.all = false;
@@ -1391,6 +1419,18 @@ export function feedObserver(
     changedAgo() {
       upToDate();
       return performance.now() - changedAt;
+    },
+    begins() {
+      into = undefined;
+      pastes = [];
+    },
+    wentIn(letters, value) {
+      for (const { el, e } of pastes ?? []) if (e.defaultPrevented) goesInto(el, Number.POSITIVE_INFINITY);
+      pastes = undefined;
+      if (!into) return undefined;
+      const { el } = into;
+      const has = letters === null ? (el as HTMLInputElement).value === value : into.letters >= letters;
+      return JSON.stringify({ whole: has, gone: !el.isConnected });
     },
     secretFocus(fields) {
       // A frame that had the focus once still names what had it.

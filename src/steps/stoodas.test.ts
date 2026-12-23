@@ -97,6 +97,24 @@ test('one that stood beside it on a page in between is another, though they shar
   const led = [{ el: row.el, words: [phraseIn(now, row, '103')!] }];
   const were = new StoodAs(() => now);
   const { told, perhaps } = were.on(first, 'n1001', identityOf(now, 'n1001', { led }));
-  assert.deepEqual([told, refs(perhaps)], [undefined, ['n1011']]);
+  assert.deepEqual([told?.ref, refs(perhaps)], [undefined, ['n1011']]);
+  assert.equal(were.became(first, perhaps[0]!, 'n1001'), undefined);
+});
+
+test('of two that share a name one is not taken for the other by a state that has passed between them', () => {
+  const orders = (k: number, one: string, two: string) =>
+    page(`n${k}1 Ann: #101: ${one}`, `n${k}2 Ann: #102: ${two}`);
+  const [first, between, now] = [
+    orders(101, 'Idle', 'Done'),
+    orders(102, 'Done', 'Idle'),
+    orders(100, 'Failed', 'Idle'),
+  ];
+  const were = new StoodAs(
+    () => now,
+    () => [between],
+  );
+  const { told, perhaps } = were.on(first, 'n1001');
+  assert.deepEqual([told?.ref, refs(perhaps)], [undefined, ['n1011']]);
+  assert.equal(were.isAnother(first, perhaps[0]!, 'n1001'), false);
   assert.equal(were.became(first, perhaps[0]!, 'n1001'), undefined);
 });

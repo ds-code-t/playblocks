@@ -580,7 +580,7 @@ function onDriver(
       const node = await there.target(there.desc(finding(what), what));
       return { snap: h.last!, node };
     };
-    return findNamedNode(ref, h, look, alone);
+    return findNamedNode(ref, h, look, { wait, ...(alone ? { alone } : {}) });
   };
   const holdNamed = async (ref: NamedTarget, wait?: number): Promise<HeldNode> => {
     const n = await named(ref, { wait });
