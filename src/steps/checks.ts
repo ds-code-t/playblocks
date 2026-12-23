@@ -480,7 +480,9 @@ async function tally(a: StepAction, d: Description, v: Against | undefined, k: D
       : `${stepSaid(a)}: it holds for ${ok.length} of ${n} ${d.category ?? 'elements'}`,
     d.every && n === 0
       ? {
-          possibleCause: `this may be because the check needs at least one; when none is fine, the check is what must not be there (ensure no ${kind} is not ...)`,
+          possibleCause:
+            (await s.elsewhere(d).catch(() => undefined)) ??
+            `this may be because the check needs at least one; when none is fine, the check is what must not be there (ensure no ${kind} is not ...)`,
         }
       : undefined,
   );

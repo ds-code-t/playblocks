@@ -4,7 +4,14 @@
 import { getWorkerScope, Scope } from '../data/index.ts';
 import type { Driver, Gesture } from '../driver/index.ts';
 import { defineOp, type OpContext, PbError, raceSignal } from '../registry/index.ts';
-import { type DriverHost, parseSentence, type PhraseRan, runOnDriver as runOnHost } from '../steps/index.ts';
+import {
+  type DriverHost,
+  parseSentence,
+  type PhraseRan,
+  runOnDriver as runOnHost,
+  stillLooks,
+} from '../steps/index.ts';
+import type { BrowserDriver } from '../driver-browser/index.ts';
 import { captureStepCounters } from './counters.ts';
 import { sessionsOf } from './ops.ts';
 import {
@@ -43,7 +50,7 @@ async function runNoted(
   m: SessionManager,
   s: Session,
   sentence: string,
-  opts: { mode?: 'human' | 'full'; timeout?: number },
+  opts: { mode?: 'human' | 'full'; timeout?: number; aside?: <T>(fn: () => Promise<T>) => Promise<T> },
   doings?: Doings,
 ): Promise<Ran> {
   const base = sessionHost(m, s);
@@ -81,6 +88,16 @@ async function runNoted(
         : v;
     },
   }) as Driver;
+  const read = () => base.snap();
+  const look = base.page
+    ? stillLooks({
+        page: base.page,
+        read,
+        shadow: () => (raw as BrowserDriver).lastShadow,
+        latest: () => base.last,
+        aside: opts.aside,
+      })
+    : read;
   const host: DriverHost = {
     driver,
     session: base.session,
@@ -92,7 +109,9 @@ async function runNoted(
     },
     async snap() {
       stopped();
-      const page = await base.snap();
+      // A page that waits for its dialog answers nothing, its stamp neither.
+      blockedBy(s);
+      const page = await look();
       if (doings) notePage(doings, page);
       return page;
     },
@@ -119,8 +138,10 @@ async function runNoted(
   s.values ??= new Scope('test', s.id, getWorkerScope());
   const noted: string[] = [];
   const ran: PhraseRan[] = [];
+  const { mode, timeout } = opts;
   const run = runOnHost(host, sentence, {
-    ...opts,
+    mode,
+    timeout,
     scope: s.values,
     noted: (m) => noted.push(m),
     ran: (p) => ran.push(p),
@@ -291,7 +312,13 @@ async function stepOn(
   const doings = noteDoings(s, ctx, { call: i.profile, sentence: i.sentence });
   try {
     const result = await raceSignal(
-      runNoted(m, s, i.sentence, { mode: ctx.mode ?? 'human', timeout: i.timeout }, doings),
+      runNoted(
+        m,
+        s,
+        i.sentence,
+        { mode: ctx.mode ?? 'human', timeout: i.timeout, aside: cap?.aside },
+        doings,
+      ),
       ctx.signal,
     );
     // A dialog the step opened is the step's result state: the page waits, and is not read.

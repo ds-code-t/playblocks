@@ -298,10 +298,15 @@ defineKind({
   parts: TEMPLATE_PARTS,
   shipped: named(DEFINITIONS.templates, 'id'),
   // What is done is always a verb's to say, so nothing would do what such a template reads.
-  check: (_key, parts) =>
-    parts !== 'off' && parts.makes === 'Action' && parts.boundTo !== 'verb'
+  check(key, parts) {
+    if (parts === 'off') return undefined;
+    // Given over the one above, what it does not say is that one's; a project's own was asked as it was made.
+    const over = parts.above === undefined ? {} : DEFINITIONS.templates.find((t) => t.id === key);
+    const { makes, boundTo } = { ...over, ...parts } as { makes?: string; boundTo?: string };
+    return makes === 'Action' && boundTo !== 'verb' && (over || boundTo !== undefined)
       ? "a template that makes an Action is filled by a verb (boundTo: 'verb'): words of its own do nothing, and a verb of the project's says the steps it runs (its `way`)"
-      : undefined,
+      : undefined;
+  },
 });
 
 defineKind({

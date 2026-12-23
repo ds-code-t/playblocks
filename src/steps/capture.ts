@@ -307,6 +307,52 @@ export async function onlyScrolled(page: Page, snap: Snapshot): Promise<boolean>
   return (await pageStamp(page))?.tree === k.tree;
 }
 
+/** How many times a line on a live session reads its page before it asks whether the page changed at all. */
+const PLAIN_LOOKS = 4;
+
+/** What the looks of a line on a live session are made of. */
+interface SessionLooks {
+  page: Page;
+  /** The session's own way to read its page, and what that read found of shadow roots. */
+  read(): Promise<Snapshot>;
+  shadow(): BrowserDriver['lastShadow'];
+  /** The session's last read, whoever asked for it. */
+  latest(): Snapshot | undefined;
+  /** Runs what puts the feed's observer on the page, which is PlayBlocks' own doing and not the line's. */
+  aside?<T>(fn: () => Promise<T>): Promise<T>;
+}
+
+/**
+ * How a line on a live session looks at its page: once it has read it a few times, a look stands until the
+ * page changes, as a test's does, so a line that goes through a hundred rows of a still page does not read
+ * it for each. A line that looks a few times puts nothing on the page.
+ */
+export function stillLooks({ page, read, shadow, latest, aside = (fn) => fn() }: SessionLooks) {
+  let last: { snap: Snapshot; stamp: string; under: string; at: number } | undefined;
+  let looks = 0;
+  return async (): Promise<Snapshot> => {
+    if (++looks <= PLAIN_LOOKS) return read();
+    const { level } = reachOf('steps');
+    if (counting.get(page) !== level) await aside(() => countChanges(page, level));
+    const under = readUnder();
+    const before = await pageStamp(page);
+    if (
+      last?.snap === latest() &&
+      last?.under === under &&
+      last.stamp === before?.any &&
+      Date.now() - last.at <= CAPTURE_REUSE_MS
+    )
+      return last.snap;
+    const snap = await read();
+    // As in `readOnce`: it stands under the stamp after it, where nothing but the reading moved one.
+    const { open, closed } = shadow() ?? { closed: true };
+    const after = await pageStamp(page);
+    const still = before?.content === after?.content && !(open && (await feedOf(page).newRoots()));
+    last = after?.exact && still && !closed ? { snap, stamp: after.any, under, at: Date.now() } : undefined;
+    return snap;
+  };
+}
+
 /** The page as the last step's read saw it, where its snapshot was built: what was there before. */
 export function lastFrame(page: Page): Snapshot | undefined {
   const k = kept.get(page);

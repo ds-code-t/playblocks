@@ -5311,12 +5311,13 @@
   // but outside any text box and outside Blockly (Blockly handles its own): after the pill
   // magnifier or a panel took focus, the person's undo must still reach the canvas.
   document.addEventListener('keydown', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'z') return;
+    const redo = window.pbKeys.is(e, 'Ctrl+Shift+Z');
+    if (!redo && !window.pbKeys.is(e, 'Ctrl+Z')) return;
     const t = document.activeElement;
     if (t?.closest?.('input, textarea, select, [contenteditable="true"], .injectionDiv, dialog[open]'))
       return;
     e.preventDefault();
-    ws.undo(e.shiftKey);
+    ws.undo(redo);
   });
   // A dialog that opens or closes, however it was opened, is reported at once, so wb.state lists
   // what is open now, the shortcuts dialog opened by script included.

@@ -8,7 +8,7 @@ import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
 
 const PAGE = `<!doctype html><title>Counters</title><button id="add">Add</button><div id="box"></div>
-<script>
+<ol>${'<li>Item</li>'.repeat(8)}</ol><script>
 document.getElementById('add').addEventListener('click', function () {
   var d = document.createElement('div');
   d.textContent = 'n';
@@ -46,6 +46,13 @@ test('ten steps record node and listener growth', { timeout: 120_000 }, async (t
     const median = times[4];
     t.diagnostic(`counter ms min=${times[0]} median=${median} max=${times[9]} grew=${grew}`);
     assert.ok(grew >= 8, `expected growth on most steps; ms=${times.join(',')}`);
+    // A line that only looks is told no growth, one that looks so often that its changes are counted too.
+    for (const line of ['ensure the "Add" Button is visible', 'for every List Item, ensure it is visible']) {
+      const e = await cli('step', line, '--counters', 'true');
+      assert.ok(e.ok, JSON.stringify(e.err));
+      const { counters } = e.items![0] as { counters?: { listeners?: number; flag?: string } };
+      assert.deepEqual([counters?.listeners, counters?.flag], [undefined, undefined], line);
+    }
   } finally {
     await cli('host', 'stop');
   }

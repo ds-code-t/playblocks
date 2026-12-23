@@ -694,8 +694,9 @@ const ENDERS = new Set(["'.'", "';'", "'->'", "':'", "','"]);
 
 /**
  * One small change near the place a line stops, for each change that makes the whole line read:
- * a comma put before a joiner or taken away, `that` after it, two words swapped, a grammar word put
- * in at the stop or one word before it, or the word at the stop taken out.
+ * a comma put before a joiner or taken away, `that` after it, parentheses round what another joiner
+ * joined, two words swapped, a grammar word put in at the stop or one word before it, or the word at the
+ * stop taken out.
  */
 function repairs(
   engine: Engine,
@@ -771,6 +772,14 @@ function repairs(
       if (got.term.startsWith(',')) tries.push(`${before.trimEnd()} ${word}${rest}`);
       else tries.push(`${before.trimEnd()}, ${word}${rest}`);
       tries.push(`${before}${got.text} that${rest}`);
+      // A list uses one joiner: what the other one joined so far, as a group.
+      const other = tokens.findLastIndex(
+        (t, k) => k < idx && defs.joiners.includes(t.text) && t.text !== word && defs.joiners.includes(word),
+      );
+      for (let k = other - 1; k > 0; k--)
+        tries.push(
+          `${text.slice(0, tokens[k]!.at)}(${text.slice(tokens[k]!.at, got.at).trimEnd()}) ${text.slice(got.at)}`,
+        );
     }
     // A comma where a joiner belongs.
     if (got.term === "','") for (const j of defs.joiners) tries.push(`${before.trimEnd()} ${j}${rest}`);

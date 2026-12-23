@@ -334,6 +334,11 @@ test('a mistake that only a step would show is told where the definition is writ
   const round = await add('project', 'verb', 'tidy', { uses, way: 'sweep it' });
   assert.match(String(round.err?.msg), /the way to tidy never ends: tidy does sweep does tidy/);
   for (const v of ['tidy', 'sweep']) assert.ok((await change(`project/verb/${v}`, 'inherit')).ok, v);
+  // A template given over PlayBlocks' own is asked as the whole it makes: what it does not say is there above.
+  const over = (parts: object) => add('project', 'template', 'action.do', { above: true, ...parts });
+  assert.ok((await over({ makes: 'Action' })).ok);
+  assert.match(String((await over({ boundTo: 'noun' })).err?.msg), /is filled by a verb/);
+  assert.ok((await change('project/template/action.do', 'inherit')).ok);
   // A kind of word with its roles is one.
   assert.ok((await add('project', 'word kind', 'gesture', { layer: 'vocabulary', about: 'x', roles })).ok);
   assert.ok((await change('project/word-kind/gesture', 'inherit')).ok);

@@ -358,33 +358,20 @@
     } catch {}
     return c.shortcut;
   }
-  /** A key pressed, as the program names one (`windowKey` in tables.ts): the Shift that types a sign is no part of it. */
-  function keyName(e) {
-    const digit = /^Digit\d$/.test(e.code || '');
-    const parts = [];
-    if (e.ctrlKey || e.metaKey) parts.push('Ctrl');
-    if (e.altKey) parts.push('Alt');
-    if (e.shiftKey && (digit || e.key.length > 1 || /[\p{L} ]/u.test(e.key))) parts.push('Shift');
-    let k = e.key;
-    if (digit) k = e.code.slice(5);
-    else if (k === ' ') k = 'Space';
-    else if (k.length === 1) k = k.toUpperCase();
-    parts.push(k);
-    return parts.join('+');
-  }
   function wireKeys() {
     document.addEventListener('keydown', (e) => {
       const typing = e.target.closest?.('input, textarea, select, [contenteditable=true]');
-      const name = keyName(e);
-      if (name === 'Escape') {
+      const names = window.pbKeys.names(e, !!typing);
+      if (names.includes('Escape')) {
         closeMenus();
         $('#search-results') && ($('#search-results').hidden = true);
         return;
       }
-      const c = commands().find((x) => shortcutOf(x) === name);
+      const c = names
+        // A plain "?" typed into a field is a character, not the shortcuts list.
+        .filter((name) => !typing || /^(Ctrl|Alt|(Shift\+)?F\d)/.test(name))
+        .flatMap((name) => commands().find((x) => shortcutOf(x) === name) ?? [])[0];
       if (!c) return;
-      // A plain "?" typed into a field is a character, not the shortcuts list.
-      if (typing && !/^(Ctrl|Alt|(Shift\+)?F\d)/.test(name)) return;
       e.preventDefault();
       try {
         run(c.id);

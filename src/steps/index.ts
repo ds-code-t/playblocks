@@ -63,6 +63,7 @@ export {
 } from './run.ts';
 export { type ActorDef, defineActor, loadActorFiles } from './session.ts';
 export { auditPage } from './audit.ts';
+export { stillLooks } from './capture.ts';
 export { chooseOn, type DriverHost, type PhraseRan, runOnDriver } from './ondriver.ts';
 export { locateOn, revealOn } from './finder.ts';
 export {

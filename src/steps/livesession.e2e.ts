@@ -11,7 +11,7 @@ import { BrowserDriver } from '../driver-browser/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
 import { feedOf } from '../watch/index.ts';
 import type { DriverHost } from './finder.ts';
-import { runOnDriver } from './ondriver.ts';
+import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
 
 /** A page of its own; `kept` leaves a page it goes away from in the back-forward cache. */
@@ -191,4 +191,44 @@ test('a live session goes back and forward to a page the browser kept, at once',
   await run('go back');
   assert.equal(page.url(), 'https://shop.test/two');
   await assert.rejects(run('go forward, then go forward'), /there is no page to go forward to/);
+});
+
+test('a line that goes through rows does not read a still page for each, and one that changes as it goes anew', async (t) => {
+  const page = await newPage(t);
+  const row = (n: number) => `<tr>${[1, 2, 3, 4].map((c) => `<td>${n}-${c}</td>`).join('')}</tr>`;
+  const table = `<table>${Array.from({ length: 12 }, (_, i) => row(i + 1)).join('')}</table>`;
+  await page.setContent(`${table}<button onclick="n.textContent++">More</button><b id="n">0</b>`);
+  const driver = new BrowserDriver(page);
+  let reads = 0;
+  const snapshot = driver.snapshot.bind(driver);
+  driver.snapshot = (...a) => {
+    reads++;
+    return snapshot(...a);
+  };
+  const h = driverHost(driver, process.cwd(), page);
+  const readsOf = async (line: string): Promise<number> => {
+    reads = 0;
+    await runOnDriver(h, line, { timeout: 900 });
+    return reads;
+  };
+  for (const line of [
+    'for every Row, ensure the 1st Cell in it is visible',
+    'for every Row as "r", ensure the 2nd Cell in {{r}} is not empty',
+    'in every Row, ensure the 3rd Cell is not empty, then ensure the 4th Cell is not empty',
+  ]) {
+    // A few looks of its own, and again after some seconds at the latest, should the machine be that slow.
+    const n = await readsOf(line);
+    assert.ok(n <= 7, `${line}: ${n} reads`);
+  }
+  // What a press changes is seen by the next phrase of the line, and so is what the page does by itself.
+  await runOnDriver(h, '3 times, click the "More" Button, then ensure the "{{$loop}}" Text is visible', {
+    timeout: 900,
+  });
+  await page.evaluate("setTimeout(() => (document.querySelector('td').textContent = ''), 300)");
+  await assert.rejects(
+    runOnDriver(h, '3 times, ensure the 1st Cell is not empty, then wait for "0.2 seconds"', {
+      timeout: 300,
+    }),
+    /Cell #1 is empty/,
+  );
 });

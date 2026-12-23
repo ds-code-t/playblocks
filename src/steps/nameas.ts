@@ -11,7 +11,15 @@ import { PbError } from '../registry/index.ts';
 import type { SNode, Snapshot } from '../snapshot/index.ts';
 import { namedThing, setOf } from './bind.ts';
 import { stepEngine } from './core.ts';
-import { listOf, said, type StepAction, targetLabel, waitsForValue, word } from './grammar.ts';
+import {
+  listOf,
+  said,
+  type StepAction,
+  targetLabel,
+  waitsForArrival,
+  waitsForValue,
+  word,
+} from './grammar.ts';
 import type { Gave } from './itvalue.ts';
 import type { PageNode } from './lexrun.ts';
 import { nameElement, nth } from './naming.ts';
@@ -52,7 +60,7 @@ export async function keepNamed<H>(a: StepAction, p: NamePlace<H>, found: ToName
 export async function toName<H>(a: StepAction, p: NamePlace<H>): Promise<ToName<H>> {
   const { name, whole } = a.nameAs!;
   // A get names what it read, and a wait for a value what came.
-  if (a.word === word('get') || waitsForValue(a)) return { value: p.gave()?.value };
+  if (a.word === word('get') || waitsForValue(a) || waitsForArrival(a)) return { value: p.gave()?.value };
   const none = (what: string) =>
     new PbError(
       'E_NOT_FOUND',

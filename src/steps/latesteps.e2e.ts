@@ -1,6 +1,6 @@
 // What a test left running without waiting for it does not act once the test is over: each step, phrase,
-// background run and cleanup it would begin then is refused, by the place it was called from, and nothing
-// of it reaches the test that runs by that time, nor that test's record.
+// background run and cleanup it would begin then is refused, by the place it was called from, one that fails
+// by then says so, and nothing of it reaches the test that runs by that time, nor that test's record.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -56,6 +56,18 @@ test('the one after it', async ({ page }) => {
   await page.setContent(html);
   await wait(1200);
 });
+test('leaves a verify under way', async ({ browser }) => {
+  const page = await browser.newPage();
+  await page.setContent(html);
+  void pb('click the "Add" Button, then verify the "Nope" Button is visible', { page, timeout: 3000 });
+  await expect(page.locator('#n')).toHaveText('Added 1');
+  await wait(1500);
+});
+test('the third', () => wait(4000));
+test('leaves a line at its very end', async ({ browser }) => {
+  void pb('try click the "Nope" Button', { page: await browser.newPage(), timeout: 300 });
+});
+test('the last one', () => wait(1500));
 `;
 
 test('what a test left running does nothing in the next, and says so', async (t) => {
@@ -109,4 +121,10 @@ test('what a test left running does nothing in the next, and says so', async (t)
     ],
     log: [],
   });
+  // What fails by then is told as left over too, whatever word stands in front of it, never as the next test's own.
+  const told = (words: string, became: string) =>
+    `PbError: the step at late.spec.ts:${line(words)} ${became}: its test "${words}" was over`;
+  const after = (title: string) => [runs[title]?.status, runs[title]?.errors];
+  assert.deepEqual(after('the third'), ['failed', [told('leaves a verify under way', 'failed too late')]]);
+  assert.deepEqual(after('the last one'), ['failed', [told('leaves a line at its very end', 'did not run')]]);
 });

@@ -64,6 +64,9 @@ export const isCheck = (a: { word: Word }): boolean => a.word === 'ensure';
 export const waitsForValue = (a: StepAction): boolean =>
   a.word === 'wait for' && a.value !== undefined && !a.download && !a.stepState && !a.net;
 
+/** Whether a phrase waits for what comes to the page: a download, the answer to a request. */
+export const waitsForArrival = (a: StepAction): boolean => !!a.download || a.net === 'await';
+
 const LEADING: ReadonlySet<string> = new Set(['in', 'opener.hood', 'repeat', 'group', 'if', 'else']);
 
 /** Is this what leads to the rest of a line: where it runs, how often and whether? */
@@ -107,6 +110,18 @@ export const isGesture = (a: StepAction): boolean => {
     ? !a.download && !a.net
     : gives !== 'the address' && !!verbRead(a.word)?.tags?.includes('input');
 };
+
+/**
+ * Whether a phrase may work the page, so that what comes to it next is of its doing: any but a check, what
+ * leads to others, a word tagged `quiet`, a name given or set, and one that does nothing.
+ */
+export const worksPage = (a: StepAction): boolean =>
+  !isCheck(a) &&
+  !leads(a) &&
+  !verbRead(a.word)?.tags?.includes('quiet') &&
+  !a.define &&
+  !a.noAction &&
+  !(a.word === 'set' && a.saveAs !== undefined);
 
 /** The key of the word a reading holds, as the binder takes it from the line (the project's own verbs too). */
 export const wordRead = (key: string): Word => key as Word;
@@ -343,6 +358,8 @@ export interface StepAction {
     by?: Operand;
     as?: string;
   };
+  /** One of a phrase repeated so many times, after the first: with it, one phrase. */
+  again?: true;
   /** The sentence ends with a colon after this phrase (a header of nested steps): written back with it. */
   endsColon?: boolean;
   /** no and not with actions: nothing is done; the report carries a short "no action" label. */

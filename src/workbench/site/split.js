@@ -17,22 +17,22 @@
     document.addEventListener(
       'keydown',
       (e) => {
-        if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+        const is = (key) => window.pbKeys.is(e, key);
+        if (!['Ctrl+C', 'Ctrl+X', 'Ctrl+V'].some(is)) return;
         const t = e.target;
         if (/^(input|textarea|select)$/i.test(t?.tagName ?? '') || t?.isContentEditable) return;
         const B = window.Blockly;
         const ws = window.pbWorkspace;
         const shared = store();
         if (!B || !ws || !shared) return;
-        const k = e.key.toLowerCase();
-        if (k === 'c' || k === 'x') {
+        if (!is('Ctrl+V')) {
           const b = B.common?.getSelected?.() ?? B.getSelected?.();
           if (b?.workspace === ws && b.type)
             shared.setClip({
               from: me,
               json: B.serialization.blocks.save(b, { addCoordinates: false, addNextBlocks: false }),
             });
-        } else if (k === 'v') {
+        } else {
           const c = shared.clip();
           if (!c || c.from === me) return;
           e.preventDefault();

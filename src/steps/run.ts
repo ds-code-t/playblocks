@@ -126,7 +126,7 @@ import { runProfileBodies } from '../settings/index.ts';
 import { answerWhileBlock } from './blocked.ts';
 import { holdFailedPage, holdRead, noteFailedPage } from './failedpage.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
-import { addressFits, arrived, listenFor, stopListening, waitsForArrival } from './arrivals.ts';
+import { addressFits, LineArrivals } from './arrivals.ts';
 import { waitForState } from './background.ts';
 import {
   clearStored,
@@ -247,8 +247,10 @@ import {
   parseSentence,
   readClaim,
   typesText,
+  waitsForArrival,
   waitsForValue,
   word,
+  worksPage,
   type StepAction,
   said,
   type Target,
@@ -894,6 +896,8 @@ interface RunCtx {
   nested?: (value: unknown, gave?: Gave) => unknown;
   /** What the phrase before gave the next one as a value; undefined at the start of a line, or of a pass of its own. */
   gave?: Gave;
+  /** What comes to the pages the line works, where a phrase of it waits for some of that. */
+  arrivals?: LineArrivals;
 }
 
 /**
@@ -1881,6 +1885,8 @@ function lightValue(v: unknown): unknown {
  */
 async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   refuseLeftOver('the rest of the step');
+  // Several joined by an arrow are one.
+  countArrivals(gestures.get(a)?.group ?? [a], ctx);
   placesStay(ctx.at);
   const names = namesRead(a);
   if (names.length)
@@ -2209,12 +2215,39 @@ async function runActions(actions: StepAction[], ctx: RunCtx, nested = false): P
     const real = actions.filter((x) => x.word !== 'if' && x.word !== 'else');
     for (const [i, x] of real.entries()) phrasePos.set(x, { index: i + 1, count: real.length });
   }
+  if (ctx.arrivals || !awaitsArrival(actions)) return runPlan(actions, PAGE_SIDE, ctx, nested);
+  ctx.arrivals = new LineArrivals();
   try {
     return await runPlan(actions, PAGE_SIDE, ctx, nested);
   } finally {
     // A line that stops before its wait leaves nothing listening.
-    for (const x of allActions(actions)) stopListening(x);
+    ctx.arrivals.stop();
+    ctx.arrivals = undefined;
   }
+}
+
+/** Whether a phrase of these, one that is a condition among them, waits for a download or an answer. */
+const awaitsArrival = (actions: StepAction[]): boolean =>
+  actions.some(
+    (a) =>
+      waitsForArrival(a) ||
+      awaitsArrival([
+        ...(a.group ?? []),
+        ...[a.orElse, a.works, a.untilAction, ...(a.chain?.items.map((x) => x.works) ?? [])].flatMap(
+          (x) => x ?? [],
+        ),
+      ]),
+  );
+
+/** Phrases that are one begin: what comes to the page they work from here on is what the line's waits are for. */
+function countArrivals(phrases: StepAction[], ctx: RunCtx): void {
+  if (!ctx.arrivals || !ctx.page || !phrases.some((x) => worksPage(x) && !x.again)) return;
+  // One that leads to another place works no page, and may open one there.
+  ctx.arrivals.listen(ctx.page);
+  const page = pageOfPhrase(phrases[0]!, ctx);
+  // Where the line is, when the phrase says a place of its own (`click … in the 2nd Tab, then wait for …`).
+  if (page)
+    ctx.arrivals.begins(page, phrases.map(phraseText).join(' -> '), (ctx.from?.ctx ?? ctx).page ?? page);
 }
 
 /** What a place gives the phrases of a line that look in it: where they look, and `it`, its element. */
@@ -2417,8 +2450,6 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     // What a phrase opens or asks for comes in the browser it acts in.
     const its = a.there && !next.there && !runsInApp(a, ctx) && (await lookingIn(a.there, ctx));
     const there = its || ctx;
-    // "click X, then wait for the Download": what comes is listened for from before the click.
-    if (waitsForArrival(next) && there.page) listenFor(next, there.page, a);
     // "click X and accept the Dialog" on a page: the page's handler is armed before the click, and
     // answers the dialog the moment it opens. In a desktop app the dialog is a window in the app's
     // tree, and the dialog phrase answers it there.
@@ -3742,6 +3773,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     await openBrowser(ctx.ti, { step: data.scope.name, by: currentActor(ctx.ti, ctx.caller) });
     if (app) switchApp(ctx.ti, app);
     focusCtx(ctx);
+    countArrivals([a], ctx);
   }
   // One definition block per type, its verbs branching by the variant that matched ("depending
   // on"): the variant's own way for this verb, or the usual.
@@ -3753,7 +3785,14 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // picture, the Browser's storage, a Dialog. Each needs a browser.
   if (a.download || a.net || a.clock || a.passkey || a.kept || a.dialog) {
     if (!ctx.page) throw noBrowser(ctx);
-    if (waitsForArrival(a)) return arrived(a, ctx.page, a.timeout ?? ctx.timeout ?? 30_000, ctx.ti);
+    if (waitsForArrival(a)) {
+      const arrivals = ctx.arrivals ?? new LineArrivals();
+      try {
+        return await arrivals.wait(a, ctx.page, a.timeout ?? ctx.timeout ?? 30_000, ctx.ti);
+      } finally {
+        if (arrivals !== ctx.arrivals) arrivals.stop();
+      }
+    }
     if (a.net) return runNetwork(a, ctx);
     if (a.clock) return runClock(a, ctx);
     if (a.passkey) return runPasskey(a, ctx);
@@ -4151,7 +4190,9 @@ async function eachOnPage(
     // means the same thing).
     if ((e as PbError).code === 'E_NOT_FOUND' && !('it' in thing) && d.every)
       throw new PbError('E_NOT_FOUND', `${label}: there is nothing to ${a.word}`, {
-        possibleCause: `this may be because a plural needs at least one (any ${categoryWord(d.category ?? '')?.singular ?? 'element'} acts on one if there is one, and on none without failing)`,
+        possibleCause:
+          (await find.elsewhere(own).catch(() => undefined)) ??
+          `this may be because a plural needs at least one (any ${categoryWord(d.category ?? '')?.singular ?? 'element'} acts on one if there is one, and on none without failing)`,
       });
     throw e;
   }
@@ -4370,10 +4411,12 @@ function refuseClosed(page: Page | undefined): void {
 /** Steps that go on by themselves from where the steps around them are, or in the page they are given. */
 function stepsOn<T>(page: Page | undefined, fn: () => Promise<T>): Promise<T> {
   const ti = info();
-  if (!page) return ownStrand(ti, fn);
+  // They are of the test they are called in, from here on: nothing around them says so where nobody waits.
+  const run = ti ? () => runInScope(data.scope, fn) : fn;
+  if (!page) return ownStrand(ti, run);
   // An app that a colon above it scoped is not where a line given a page looks.
   const place = insideOf.getStore();
-  const go = place && 'app' in place ? () => insideOf.run(undefined, fn) : fn;
+  const go = place && 'app' in place ? () => insideOf.run(undefined, run) : run;
   return ownStrand(ti, go, { at: pagePlace(ti, page) });
 }
 

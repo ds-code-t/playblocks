@@ -628,7 +628,7 @@ export function matchDescription(
   }
   // A Section is found by its label too, unless the project defines it.
   if (d.text !== undefined && kind === 'section' && !hasProjectCategory('section'))
-    for (const n of sectionsByLabel(snap, d, pool)) if (!list.includes(n)) list.push(n);
+    for (const n of sectionsByLabel(snap, d, pool, list)) if (!list.includes(n)) list.push(n);
   let sortByDistance: SNode[] | undefined;
   for (const c of d.context) {
     if (c.rel === 'in' && c.target.group !== undefined) {
@@ -636,10 +636,11 @@ export function matchDescription(
       continue;
     }
     if (c.rel === 'contains') {
-      // The elements that hold a match; a position in the inner description counts inside each.
+      // The elements that hold a match; a position in the inner description counts inside each, and so does
+      // a place it says, unless it is one that none inside answers to (`the Row with a Button in the Dialog`).
       list = list.filter((n) => {
         const inside = ctxPool.filter((o) => o !== n && n.el.contains(o.el));
-        return matchDescription(snap, c.target, inside).length > 0;
+        return matchDescription(snap, c.target, inside, ctxPool, false, undefined, inside).length > 0;
       });
       continue;
     }
@@ -711,8 +712,12 @@ function inGroup(list: SNode[], g: Description): SNode[] {
   return list.filter((_, k) => idx[k] === want);
 }
 
-/** Sections found by their label: the biggest container the label still starts (see run.ts). */
-function sectionsByLabel(snap: Snapshot, d: Description, pool: SNode[]): SNode[] {
+/**
+ * Sections found by their label: the biggest container the label still starts (see run.ts). A label in one
+ * that is called so already (`found`) is that one's own, and starts no other round it.
+ */
+function sectionsByLabel(snap: Snapshot, d: Description, pool: SNode[], found: SNode[]): SNode[] {
+  const own = new Set(found.map((n) => n.el));
   const words = (e: Element) => (snap.byEl.get(e)?.text || e.textContent || '').replace(/\s+/g, ' ').trim();
   const ACT = new Set([
     'button',
@@ -745,7 +750,8 @@ function sectionsByLabel(snap: Snapshot, d: Description, pool: SNode[]): SNode[]
       a && a.tagName !== 'BODY' && a.tagName !== 'HTML';
       a = a.parentElement
     ) {
-      if (!words(a).startsWith(want)) break;
+      if (own.has(a)) best = undefined;
+      if (own.has(a) || !words(a).startsWith(want)) break;
       const before = Array.from(a.querySelectorAll('*')).some((x) => {
         const n = snap.byEl.get(x);
         return !!n && ACT.has(n.role) && !label.contains(x) && n.order < l.order;

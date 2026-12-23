@@ -28,6 +28,19 @@ test('a joiner in the wrong place: the hint puts the comma in, takes it out, or 
   ]);
 });
 
+test('two joiners in one list: the hint puts what the first joined in parentheses', () => {
+  assert.deepEqual(hints('wait for the "A" Button and the "B" Button or 1 second'), [
+    'wait for (the "A" Button and the "B" Button) or 1 second',
+  ]);
+  assert.deepEqual(hints('ensure the Row is visible and checked or enabled'), [
+    'ensure the Row is (visible and checked) or enabled',
+  ]);
+  assert.deepEqual(hints('click the Row with the "A" Button or the "B" Button and the "C" Button'), [
+    'click the Row with (the "A" Button or the "B" Button) and the "C" Button',
+    'click (the Row with the "A" Button or the "B" Button) and the "C" Button',
+  ]);
+});
+
 test('a missing grammar word: the hint puts it in where the line stops, or one word before', () => {
   assert.deepEqual(hints(`ensure the Rows' count is greater 5`), [
     `ensure the Rows' count is greater than 5`,

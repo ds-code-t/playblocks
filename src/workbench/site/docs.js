@@ -1001,18 +1001,19 @@
     (e) => {
       const doc = tabs()?.activeDoc?.();
       if (!doc || !(e.ctrlKey || e.metaKey)) return;
-      const k = e.key.toLowerCase();
-      if (k === 's') {
+      const is = (...keys) => keys.some((k) => window.pbKeys.is(e, k));
+      if (is('Ctrl+S')) {
         e.preventDefault();
         e.stopImmediatePropagation();
         doc.save().catch(() => {});
         return;
       }
       if (doc.kind !== 'data' || e.target.closest?.('input, textarea, [contenteditable]')) return;
-      if (k === 'z' || k === 'y') {
+      const redo = is('Ctrl+Y', 'Ctrl+Shift+Z');
+      if (redo || is('Ctrl+Z')) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        undo(k === 'y' || e.shiftKey).catch((err) => status(err.message, true));
+        undo(redo).catch((err) => status(err.message, true));
       }
     },
     true,

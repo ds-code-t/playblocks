@@ -29,6 +29,7 @@ test("the menus, the keys and the Blocks tab follow the project's commands and b
     do: 'theme:dark',
     shortcut: 'Alt+N',
   });
+  defineIn(dir, 'command', 'mine.day', { title: 'By day', menu: 'View', do: 'theme:light', shortcut: '!' });
   defineIn(dir, 'block', 'pb_table', 'off');
   defineIn(dir, 'block', 'pb_log', { above: true, name: 'message' });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
@@ -48,7 +49,7 @@ test("the menus, the keys and the Blocks tab follow the project's commands and b
     said.join(' | '),
   );
   assert.ok(said.includes('Ask the agent Alt+J'), said.join(' | '));
-  assert.equal(said.at(-1), 'Theme at night Alt+N');
+  assert.deepEqual(said.slice(-2), ['By day !', 'Theme at night Alt+N']);
   await page.keyboard.press('Escape');
   // Its key does it; the key it had does nothing, and the one of the project's own command does that.
   const layout = () => page.evaluate(() => (window as any).pbShell.state());
@@ -58,7 +59,20 @@ test("the menus, the keys and the Blocks tab follow the project's commands and b
   await page.keyboard.press('Alt+j');
   assert.equal((await layout()).chat.collapsed, !was);
   await page.keyboard.press('Alt+n');
-  assert.equal(await page.getAttribute('html', 'data-theme'), 'dark');
+  const theme = () => page.getAttribute('html', 'data-theme');
+  assert.equal(await theme(), 'dark');
+  // As other keyboards send them: a sign on a digit's key, and Alt with a letter on a Mac and in Russian.
+  const press = (keys: { key: string; code: string; altKey?: true; shiftKey?: true }, at = 'body') =>
+    page.locator(at).dispatchEvent('keydown', { ...keys, bubbles: true, cancelable: true });
+  await press({ key: '!', code: 'Digit1', shiftKey: true });
+  assert.equal(await theme(), 'light');
+  await press({ key: '˜', code: 'KeyN', altKey: true });
+  assert.equal(await theme(), 'dark');
+  await press({ key: '!', code: 'Digit1', shiftKey: true }, '#search');
+  assert.equal(await theme(), 'dark', 'typed into a field, it is a letter of the text');
+  await press({ key: '!', code: 'Digit1', shiftKey: true });
+  await press({ key: 'т', code: 'KeyN', altKey: true }, '#search');
+  assert.equal(await theme(), 'dark');
   // The palette lists the same, and an agent runs none that is off.
   await page.fill('#search', '>theme');
   assert.deepEqual(

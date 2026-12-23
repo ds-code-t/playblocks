@@ -182,6 +182,8 @@ export class BrowserDriver implements Driver {
   #document?: string;
   /** How the last snapshot was built. */
   lastBase?: BaseChoice;
+  /** Whether anything stood in a shadow root of the page the last snapshot is of. */
+  lastShadow?: PageRead['shadow'];
   /** The style sheets the last capture's page applies, as text, in order (for a frame's drawing). */
   lastSheets: string[] = [];
   timeout: number;
@@ -204,7 +206,9 @@ export class BrowserDriver implements Driver {
     recipe: Recipe = RECIPES.step,
     opts: { reach?: Reach; canvasText?: boolean } = {},
   ): Promise<SnapshotFile> {
-    return (await this.read(recipe, opts)).file();
+    const read = await this.read(recipe, opts);
+    this.lastShadow = read.shadow;
+    return read.file();
   }
 
   /**

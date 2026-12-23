@@ -1,0 +1,44 @@
+/* A key pressed, by the names the program has for it (`windowKey` in tables.ts): the one reader of a press for
+   the window's commands and the editors' own keys. */
+(() => {
+  const SIGN = /^[^\p{L}\p{N}\s]$/u;
+  const LATIN = /^\p{Script=Latin}$/u;
+  /**
+   * The names a press answers to, the nearest first. A digit goes by the place of its key, and the sign typed
+   * there is a key as well (`Shift+1` and `!`); a letter goes by what is typed, and by the place of its key
+   * where that is no Latin letter: on a keyboard of another script, and with Alt on a Mac, which types a sign
+   * (`˙` for Alt+H). `typing`: in a field, such a sign is what the person types, and names no command.
+   */
+  function names(e, typing = false) {
+    const { key = '' } = e;
+    // What the third level types (AltGr) is a sign, whatever key it stands on.
+    const third = !!e.getModifierState?.('AltGraph');
+    const [, digit, letter] = (!third && /^(?:Digit(\d)|Key([A-Z]))$/.exec(e.code || '')) || [];
+    const held = (k, shift) =>
+      [
+        ...(e.ctrlKey || e.metaKey ? ['Ctrl'] : []),
+        ...(e.altKey ? ['Alt'] : []),
+        ...(shift ? ['Shift'] : []),
+        k,
+      ].join('+');
+    const out = [];
+    if (digit) out.push(held(digit, e.shiftKey));
+    // The Shift that types a sign is no part of it.
+    if (!digit || SIGN.test(key))
+      out.push(
+        held(
+          key === ' ' ? 'Space' : key.length === 1 ? key.toUpperCase() : key,
+          e.shiftKey && !SIGN.test(key),
+        ),
+      );
+    const other = /^\p{L}$/u.test(key) && !LATIN.test(key);
+    const byAlt = e.altKey && !/^[a-z]$/i.test(key) && !typing;
+    if (letter && (other || byAlt)) out.push(held(letter, e.shiftKey));
+    return out;
+  }
+  window.pbKeys = {
+    names,
+    /** Whether a press is this key (`Ctrl+S`). */
+    is: (e, name) => names(e).includes(name),
+  };
+})();

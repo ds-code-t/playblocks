@@ -133,7 +133,7 @@ export interface LoopSide<C> {
   inPass(c: C): C;
   /** Run the steps nested under the line's colon, in the place the line has led to by its last phrase. */
   under?(c: C, last: StepAction | undefined, value: unknown): Promise<void>;
-  /** Before a phrase, set up what the next phrase answers (a Dialog, a wait); true when the next is done by it. */
+  /** Before a phrase, set up what the next phrase answers (a Dialog); true when the next is done by it. */
   ahead?(a: StepAction, next: StepAction, c: C): Promise<boolean>;
   /** Phrases joined by `->`: one gesture, nothing between them. */
   gesture?(group: StepAction[], c: C): Promise<unknown>;
@@ -241,7 +241,7 @@ export async function runPlan<C>(
       continue;
     }
     const next = actions[i + 1];
-    /** What the phrase after waits for or answers is made ready; true where that phrase is done by it. */
+    /** What the phrase after answers is made ready; true where that phrase is done by it. */
     const readied = async () => !!next && !!(await side.ahead?.(a, next, c));
     // A phrase with its own failure slot on a line of several (`verify`, `try`).
     if (a.ifItFails) {
@@ -312,7 +312,7 @@ export async function runPlan<C>(
       // `click the Button 3 times`: only this phrase repeats.
       const n = timesOf(a.repeatTimes);
       const once = { ...a, repeatTimes: undefined };
-      for (let k = 0; k < n; k++) result = await side.phrase(once, c);
+      for (let k = 0; k < n; k++) result = await side.phrase(k ? { ...once, again: true } : once, c);
     } else result = await side.phrase(a, c);
     await side.after?.(a, next, c);
   }

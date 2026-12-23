@@ -1589,7 +1589,7 @@ The last column is the nearest line that does read, found by the reader itself (
 | `select "Red", "Blue" from the "Colors" Dropdown` | `, "Blue" from the ` | A comma ends a piece; it never joins. | `select "Red" and "Blue" from the "Colors" Dropdown` |
 | `press and click the "Save" Button` | `click the "Save" B` | Verbs are a list only when they fill their template alike: `press` takes a key, `click` a thing. | `press it and click the "Save" Button` |
 | `ensure the Row is checked, the Cell is visible` | `the Cell is visibl` | A comma ends the step; the next check needs its mode word, or `and`. | `ensure the Row is checked, ensure the Cell is visible` |
-| `ensure the Row is visible and checked or enabled` | `or enabled` | A list uses one joiner; mixing `and` with `or` needs a group. |  |
+| `ensure the Row is visible and checked or enabled` | `or enabled` | A list uses one joiner; mixing `and` with `or` needs a group. | `ensure the Row is (visible and checked) or enabled` |
 | `ensure "a" and "b" or "c" are visible` | `or "c" are visible` | A list uses one joiner. |  |
 | `click the Row that is checked and is enabled` | `and is enabled` | After `that`, a second claim repeats `that`: `and that is enabled`. | `click the Row that is checked and that is enabled` |
 | `click the Row with a Cell and with a Link or in the Table` | `or in the Table` | All that describes one thing is one list, and a list uses one joiner. |  |

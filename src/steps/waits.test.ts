@@ -7,10 +7,10 @@ import type { Page } from '@playwright/test';
 import { withScope } from '../data/index.ts';
 import type { PbError } from '../registry/index.ts';
 import { profile } from '../settings/index.ts';
-import { arrived, listenFor, stopListening } from './arrivals.ts';
-import { bindLine } from './bind.ts';
+import { LineArrivals } from './arrivals.ts';
+import { allActions, bindLine } from './bind.ts';
 import { stepEngine } from './core.ts';
-import type { StepAction } from './grammar.ts';
+import { type StepAction, worksPage } from './grammar.ts';
 import { runHooks, type HookKit } from './hooks.ts';
 import { type Awaited, waitForThings } from './lists.ts';
 
@@ -176,59 +176,136 @@ test('a wait for several ends when all are so, or one of them, each as its type 
   );
 });
 
-/** A page that answers requests, as far as a wait asks it. */
+/** A page that answers requests, as far as a wait asks it, in a browser of its own. */
 class FakePage extends EventEmitter {
   closed = false;
+  readonly browser = new EventEmitter();
   isClosed = () => this.closed;
-  answer(url: string) {
-    this.emit('response', { url: () => url, status: () => 200, text: async () => `"${url}"` });
+  context = () => this.browser;
+  answer(...urls: string[]) {
+    for (const url of urls)
+      this.emit('response', { url: () => url, status: () => 200, text: async () => `"${url}"` });
   }
-  listeners3 = () => ['download', 'response', 'close'].map((x) => this.listenerCount(x));
+  heard = () =>
+    ['download', 'response', 'close']
+      .map((x) => this.listenerCount(x))
+      .concat(this.browser.listenerCount('page'));
 }
 const pageOf = (p: FakePage) => p as unknown as Page;
+const got = async (line: LineArrivals, wait: string, p: FakePage) =>
+  ((await line.wait(actionsOf(wait)[0]!, pageOf(p), 50, undefined)) as { url: string }).url;
 
-test('waits in a row count from the phrase in front of the first, and each takes its own', async () => {
+test('waits count from the last phrase that worked the page, and each takes one of its own', async () => {
   const p = new FakePage();
-  const [click, a, b, c] = actionsOf(
-    'click the "Go" Button, then wait for the "/b" Request, then wait for the "/a" Request, then wait for a Request',
+  const line = new LineArrivals();
+  line.begins(pageOf(p), 'click the "Go" Button');
+  p.answer('x/a?key=1', 'x/b', 'x/c');
+  assert.equal(await got(line, 'wait for the "/b" Request', p), 'x/b');
+  assert.equal(await got(line, 'wait for the "/a" Request', p), 'x/a?key=1');
+  assert.equal(await got(line, 'wait for a Request', p), 'x/c');
+  p.answer('x/d', 'x/e');
+  line.begins(pageOf(p), 'click the "Next" Button');
+  p.answer('x/f');
+  assert.equal(await got(line, 'wait for a Request', p), 'x/f');
+  // One that opens beside it is heard from its start.
+  const next = new FakePage();
+  p.browser.emit('page', next);
+  next.answer('x/own');
+  assert.equal(await got(line, 'wait for a Request', next), 'x/own');
+  // A phrase that says a place of its own takes the waits after it there, until one works the line's page.
+  line.begins(pageOf(next), 'click the "Get" Link in the 2nd Tab', pageOf(p));
+  next.answer('x/there');
+  p.answer('x/here');
+  assert.equal(await got(line, 'wait for a Request', p), 'x/there');
+  line.begins(pageOf(p), 'click the "Go" Button');
+  p.answer('x/back');
+  assert.equal(await got(line, 'wait for a Request', p), 'x/back');
+  line.stop();
+  assert.deepEqual(
+    [p.heard(), next.heard()],
+    [
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
   );
-  listenFor(a!, pageOf(p), click);
-  for (const url of ['x/a?key=1', 'x/b', 'x/c']) p.answer(url);
-  const got = async (x: StepAction, next?: StepAction) => {
-    if (next) listenFor(next, pageOf(p), x);
-    return ((await arrived(x, pageOf(p), 50, undefined)) as { url: string }).url;
-  };
-  assert.equal(await got(a!, b), 'x/b');
-  assert.equal(await got(b!, c), 'x/a?key=1');
-  assert.equal(await got(c!), 'x/c');
-  assert.deepEqual(p.listeners3(), [0, 0, 0]);
 });
 
-test('a wait for what does not come says what came, and listens no more', async () => {
-  const p = new FakePage();
-  const [a] = actionsOf('wait for the "/orders" Request');
-  const failed = async (come: () => void): Promise<PbError> => {
-    const waiting = arrived(a!, pageOf(p), 60, undefined);
-    come();
-    return waiting.then(
+test('a wait for what does not come says what came, and when', async () => {
+  const failed = async (come: (p: FakePage, line: LineArrivals) => void): Promise<PbError> => {
+    const p = new FakePage();
+    const line = new LineArrivals();
+    line.begins(pageOf(p), 'click the "Go" Button');
+    const waiting = got(line, 'wait for the "/orders" Request', p);
+    come(p, line);
+    const e = await waiting.then(
       () => assert.fail('it came'),
-      (e: PbError) => e,
+      (x: PbError) => x,
     );
+    line.stop();
+    assert.deepEqual(p.heard(), [0, 0, 0, 0]);
+    return e;
   };
   const none = await failed(() => {});
-  assert.equal(none.message.split('\n')[0], 'Request "/orders" did not come: timed out after 60 ms');
-  assert.match(none.possibleCause ?? '', /counts from the phrase in front of it/);
-  const other = await failed(() => p.answer('https://shop.test/users?token=abc'));
+  assert.equal(none.message.split('\n')[0], 'Request "/orders" did not come: timed out after 50 ms');
+  assert.match(none.possibleCause ?? '', /counts from the last phrase of its line that worked the page/);
+  const other = await failed((p) => p.answer('https://shop.test/users?token=abc'));
   assert.match(other.possibleCause ?? '', /another name: "https:\/\/shop\.test\/users" came/);
-  const closed = await failed(() => {
+  const closed = await failed((p) => {
     p.closed = true;
     p.emit('close');
   });
   assert.match(closed.message, /did not come: the page was closed/);
-  assert.deepEqual(p.listeners3(), [0, 0, 0]);
-  // A line that stops before its wait.
-  listenFor(a!, pageOf(p));
-  assert.deepEqual(p.listeners3(), [1, 1, 1]);
-  stopListening(a!);
-  assert.deepEqual(p.listeners3(), [0, 0, 0]);
+  const p = new FakePage();
+  const line = new LineArrivals();
+  line.begins(pageOf(p), 'click the "Load" Button');
+  p.answer('x/orders');
+  line.begins(pageOf(p), 'click the "Next" Button');
+  await assert.rejects(got(line, 'wait for the "/orders" Request', p), {
+    possibleCause: /it came before click the "Next" Button: a wait counts from the last phrase/,
+  });
+});
+
+test('a phrase works the page, or what comes next is not of its doing', () => {
+  const works = (line: string) => allActions(actionsOf(line)).map((a) => worksPage(a));
+  for (const line of [
+    'click the "A" Button',
+    'hover over the "A" Button',
+    'enter "x" into the "A" Textbox',
+    'press "Enter"',
+    'navigate to "/x"',
+    'reload the page',
+    'run "Export"',
+    'accept the Dialog',
+    'set the "A" Textbox to "x"',
+  ])
+    assert.deepEqual(works(line), [true], line);
+  for (const line of [
+    'ensure the "A" Button is visible',
+    'wait for the "A" Button',
+    'wait for the Download',
+    'save "5" as "x"',
+    'get "5"',
+    'set "x" to "5"',
+    'log "x"',
+    'take a screenshot',
+    'given "x" is the "A" Button',
+  ])
+    assert.deepEqual(works(line), [false], line);
+  assert.deepEqual(works('if the "B" Button is visible, click it'), [false, true]);
+});
+
+test('a file or an answer waited for takes a name, and one step does not', () => {
+  for (const line of [
+    'wait for the "a.csv" Download as "f"',
+    'wait for the "/api" Request or 1 second as "f"',
+  ])
+    assert.deepEqual(actionsOf(line)[0]!.nameAs, { name: 'f', whole: true }, line);
+  // What a name could not go to is refused as the line is read, before anything is waited for or pressed.
+  for (const line of [
+    'wait for the "Upload" Step as "s"',
+    'wait for the "A" Button and the "B" Button as "s"',
+    'click it as "s"',
+    'accept the Dialog as "s"',
+  ])
+    assert.throws(() => actionsOf(line), /names the thing a step finds, and this step finds none/, line);
 });

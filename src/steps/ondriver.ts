@@ -5,6 +5,7 @@
 import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { type Driver, resolveKeys } from '../driver/index.ts';
+import type { BrowserDriver } from '../driver-browser/index.ts';
 import { later, PbError } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { type Operand, textOf } from '../lexicon/index.ts';
@@ -13,7 +14,7 @@ import { applyOverrides, type Query, query, type SNode, Snapshot } from '../snap
 import { recordEvent, unfilledDetail } from '../records/index.ts';
 import { currentScope, data, defines, EndSignal, maskError, runInScope, type Scope } from '../data/index.ts';
 import { maskText, maskValue, resolveDeep } from '../template/index.ts';
-import { withThresholds } from './capture.ts';
+import { stillLooks, withThresholds } from './capture.ts';
 import { chooseIn } from './choose.ts';
 import { contextsOf } from './contexts.ts';
 import { driverSurface } from './driveradapter.ts';
@@ -137,16 +138,24 @@ export type TestKit = Omit<DoKit, 'surface' | 'mode' | 'timeout' | 'copies' | 'l
 
 /** A host over a bare driver (tests, scripts): snapshots kept in memory, input given straight away. */
 export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): DriverHost {
+  const read = async () => {
+    h.last = new Snapshot(withThresholds(applyOverrides(await driver.snapshot())));
+    windowHolds(appOf(h), h.last);
+    return h.last;
+  };
   const h: DriverHost = {
     driver,
     kind: driver.kind,
     cwd,
     page,
-    async snap() {
-      h.last = new Snapshot(withThresholds(applyOverrides(await driver.snapshot())));
-      windowHolds(appOf(h), h.last);
-      return h.last;
-    },
+    snap: page
+      ? stillLooks({
+          page,
+          read,
+          shadow: () => (driver as BrowserDriver).lastShadow,
+          latest: () => h.last,
+        })
+      : read,
     input: (fn) => fn(),
   };
   return h;

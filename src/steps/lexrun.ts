@@ -414,6 +414,13 @@ async function lexCheck(
   const none = r.empty === 'fail';
   const gone = !none && !r.members && !r.because && (await notThere(a, p.kit));
   if (gone) return { found: [], failed: gone };
+  // Where every one of them was looked for may be gone.
+  const place =
+    none && subject.kind === 'thing' && subject.type
+      ? await p.kit.surface
+          .elsewhere({ category: subject.type, exact: true, states: [], context: [], every: true })
+          .catch(() => undefined)
+      : undefined;
   const read = subject.kind === 'thing' || subject.kind === 'of' ? readsMember(subject.vtype) : undefined;
   const cause =
     read && ev.a.member?.(read.member, subject.kind === 'thing' ? subject.type : undefined)?.cause;
@@ -427,6 +434,7 @@ async function lexCheck(
       none
         ? {
             possibleCause:
+              place ??
               'this may be because the set is empty; the emptyEvery setting can lower this, or "any" allows none',
           }
         : cause

@@ -1149,7 +1149,7 @@
     if (at) open(at.type, { path: at.path.slice(0, -1), profile: at.profile, readOnly: at.readOnly });
   });
   panel.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    if (window.pbKeys.is(e, 'Ctrl+S')) {
       e.preventDefault();
       save();
     }

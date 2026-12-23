@@ -798,9 +798,12 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       }
       if (!nodes.length && any) return;
       if (!nodes.length)
-        throw new PbError('E_NOT_FOUND', `nothing matches ${saidOf(q)}`, {
-          possibleCause: `none may have appeared within ${timeout} ms (snap shows what is there)`,
-        });
+        throw (
+          goneFrom(first, q) ??
+          new PbError('E_NOT_FOUND', `nothing matches ${saidOf(q)}`, {
+            possibleCause: `none may have appeared within ${timeout} ms (snap shows what is there)`,
+          })
+        );
       const live = h.driver.liveOf?.();
       const ids = nodes.map((n) => identityOf(first, n.ref, { ...trusted(), live: live?.(n.ref) }));
       const places = new Map(all.map((n, i) => [n, i]));

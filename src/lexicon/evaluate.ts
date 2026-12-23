@@ -161,8 +161,8 @@ interface Lost {
 interface Fixed<N> {
   kind: 'fixed';
   nodes: N[];
-  /** The thing they were found by: its type and its how-many word still say how a relation reads. */
-  by?: Thing;
+  /** What they were found by: its type and its how-many word still say how a relation reads. */
+  by?: Extract<Operand, { kind: 'thing' | 'it' }>;
 }
 
 // ---------- values ----------
@@ -850,7 +850,7 @@ export class Evaluator<N> {
     if (!readsMember(first)) return undefined;
     const kept = (await this.thingOf({ ...o, via: undefined, vtype: undefined })) as Operand | Fixed<N>;
     if (kept.kind !== 'fixed') return undefined;
-    const type = kept.by?.type;
+    const type = kept.by?.kind === 'thing' ? kept.by.type : undefined;
     const kind = this.memberKind(readsMember(first)?.member as string, type);
     return Promise.all(
       kept.nodes.map(async (node) => {
@@ -1067,16 +1067,31 @@ export class Evaluator<N> {
   }
 
   /**
+   * What a thing is placed by: looked for where the thing is, so that its order counts there, and where that
+   * holds none, among all (`the Row with exactly 2 Cells in the "Orders" Section`).
+   */
+  async beside(o: Thing, scope?: N): Promise<N[]> {
+    const own = await this.nodes(o, scope);
+    return own.length || scope === undefined ? own : this.nodes(o);
+  }
+
+  /**
    * A relation with what it is to already found: a set asked how each member stands to other things
-   * (`in`, `of`, `near`) finds those things once, not once for each member.
+   * (`in`, `of`, `near`), or to what `it` stands for, finds those things once, not once for each member.
    */
   async foundOnce<R extends Filter | Claim>(f: R, scope?: N): Promise<R> {
-    if (f.kind !== 'couple' || f.word === 'with' || f.word === 'contains') return f;
+    if (f.kind !== 'couple') return f;
+    const inside = f.word === 'with' || f.word === 'contains';
     const found = async (o: Operand): Promise<Operand> => {
-      if (o.kind !== 'thing' || o.vtype) return o;
+      const fixed = (nodes: N[], by: Fixed<N>['by']) => ({ kind: 'fixed', nodes, by }) as unknown as Operand;
+      if (o.kind === 'it') {
+        const all = await this.set(o, scope);
+        const nodes = all.flatMap((x) => ('node' in x ? [x.node] : []));
+        return nodes.length === all.length ? fixed(nodes, o) : o;
+      }
+      if (inside || o.kind !== 'thing' || o.vtype) return o;
       const plain = f.word === 'between' ? o : { ...o, quant: undefined, test: undefined };
-      const at: Fixed<N> = { kind: 'fixed', nodes: await this.nodes(plain, scope), by: o };
-      return at as unknown as Operand;
+      return fixed(await this.beside(plain, scope), o);
     };
     return { ...f, object: await found(f.object), ...(f.and ? { and: await found(f.and) } : {}) };
   }
@@ -1088,7 +1103,7 @@ export class Evaluator<N> {
   async standing(set: N[], f: Filter | Claim, type?: string): Promise<N[] | undefined> {
     if (f.kind !== 'couple' || !this.a.standing) return undefined;
     const to = f.object as Operand | Fixed<N>;
-    if (to.kind !== 'fixed' || !to.by || quantityIn(to.by)) return undefined;
+    if (to.kind !== 'fixed' || !to.by || (to.by.kind === 'thing' && quantityIn(to.by))) return undefined;
     const hit = await this.a.standing(set, f.word, to.nodes, sidesOf(type, to.by));
     if (!hit || !f.not) return hit;
     const standing = new Set(hit);
@@ -1395,7 +1410,17 @@ export class Evaluator<N> {
         for (const m of object.nodes) if (await this.a.relate(m, 'in', n)) return true;
         return false;
       }
-      if (object.kind !== 'thing') return false;
+      // What `it` stands for: an element that is inside the candidate, or a value that stands in its text.
+      if (object.kind !== 'thing') {
+        for (const x of await this.set(object, scope))
+          if ('node' in x && (await this.a.relate(x.node, 'in', n))) return true;
+          else if ('value' in x) {
+            const have = await this.a.text(n);
+            if (this.answer(() => compare('contains', have, x.value, this.compareOpts(object, type))))
+              return true;
+          }
+        return false;
+      }
       let inner = await this.nodes({ ...object, quant: undefined, test: undefined, count: undefined }, n);
       // One that says where it is was looked for all over that place.
       if (object.elsewhere) inner = await this.keep(inner, async (m) => this.a.relate(m, 'in', n));
@@ -1418,21 +1443,22 @@ export class Evaluator<N> {
       object.kind === 'fixed'
         ? object.nodes
         : object.kind === 'thing'
-          ? await this.nodes({ ...object, quant: undefined, test: undefined }, scope)
+          ? await this.beside({ ...object, quant: undefined, test: undefined }, scope)
           : (await this.set(object, scope)).flatMap((x) => ('node' in x ? [x.node] : []));
     const said = object.kind === 'fixed' ? object.by : object.kind === 'thing' ? object : undefined;
     const sides = sidesOf(type, said ?? object);
     const rel = async (o: N) => word !== 'between' && this.a.relate(n, word, o, sides);
     if (word === 'between') {
-      const ends = object.kind === 'thing' ? await this.nodes(object, scope) : others;
+      const ends = object.kind === 'thing' ? await this.beside(object, scope) : others;
       const to = and as Operand | Fixed<N> | undefined;
-      const after = to?.kind === 'fixed' ? to.nodes : to?.kind === 'thing' ? await this.nodes(to, scope) : [];
+      const after =
+        to?.kind === 'fixed' ? to.nodes : to?.kind === 'thing' ? await this.beside(to, scope) : [];
       for (const x of ends)
         if (await this.a.relate(n, 'after', x))
           for (const y of after) if (await this.a.relate(n, 'before', y)) return true;
       return false;
     }
-    const how = said ? quantityIn(said) : undefined;
+    const how = said?.kind === 'thing' ? quantityIn(said) : undefined;
     if (!how) {
       for (const o of others) if (await rel(o)) return true;
       return false;

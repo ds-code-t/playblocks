@@ -1,6 +1,6 @@
 // A wait waits for what its line says: the loading mark it names and no other, all of several or one of
 // them, none, so many, for as long as it says; on a page and on a live session alike. A wait for a
-// download or a request takes the one it names, from the phrase in front of it on.
+// download or a request takes the one it names, from the last phrase that worked the page on.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -103,7 +103,8 @@ test('a wait for a download or a request takes the one it names', async (t) => {
     r.writeHead(200, { 'content-type': 'text/html' }).end(`
 <script>const get = (...names) => names.forEach((n, i) => setTimeout(() => { const a = document.createElement('a'); a.href = n; a.download = ''; a.click(); }, i * 300))</script>
 <button onclick="get('a.csv', 'b.csv')">Both</button><button onclick="get('report-7.csv')">Report</button>
-<button onclick="get('same.csv')">Same</button>
+<button onclick="get('same.csv')">Same</button><button onclick="get('now.csv', 'soon.csv')">Now</button>
+<a href="/next" target="_blank">Next</a><script>if (location.pathname === '/next') fetch('/api/next')</script>
 <button onclick="fetch('/api/users?key=1').then(() => fetch('/api/orders'))">Load</button>
 <div class="spinner" aria-label="Orders" id="o" style="width: 40px; height: 40px"></div>
 <button onclick="setTimeout(() => o.remove(), 700)">Hide</button>`);
@@ -160,6 +161,25 @@ test('two requests of one click, the second named first', async () => {
   expect(resolve('{{users.body.at}}')).toBe('/api/users');
 });
 
+for (const [i, line] of [
+  'hover over the "Now" Button -> click the "Now" Button, then wait for the "now.csv" Download',
+  'click the "Now" Button, then if the "Now" Button is visible, wait for the "now.csv" Download',
+  'click the "Now" Button, then in the Default Context, wait for the "now.csv" Download',
+  'click the "Now" Button, then log "x", then ensure the "Both" Button is visible, then wait for the "now.csv" Download',
+  'click the "Now" Button, then wait for the "soon.csv" Download as "s", then wait for the "now.csv" Download as "n", then ensure "{{n.name}} {{s.name}}" is "now.csv soon.csv"',
+  'click the "Now" Button, then wait for the "now.csv" Download, then save it as "n", then wait for the "soon.csv" Download, then ensure "{{it.name}}" is "soon.csv"',
+  'if able to click the "Now" Button, wait for the "now.csv" Download',
+  'click the "Now" Button 2 times, then wait for the "now.csv" Download, then wait for the "now.csv" Download',
+  '2 times, click the "Load" Button, then log "x", then wait for the "/api/users" Request',
+  'click the "Next" Link, then switch to the next Tab, then wait for the "/api/next" Request',
+].entries())
+  test('what comes at once, ' + (i + 1), () => pb(line));
+
+test('what came before another phrase worked the page is not waited for', async () => {
+  profile({ waitTime: 1500 });
+  expect(await failure('click the "Now" Button, then wait for "1 second", then click the "Report" Button, then wait for the "now.csv" Download')).toMatch(/Download "now.csv" did not come[^]*it came before click the "Report" Button/);
+});
+
 test('the hook that waits for loading waits before each phrase', async () => {
   await pb('click the "Hide" Button');
   profile({ whenever: { 'wait for loading': 'on' } });
@@ -171,5 +191,5 @@ test('the hook that waits for loading waits before each phrase', async () => {
 `,
   });
   const s = await runTests(dir, {});
-  assert.deepEqual([s.passed, s.failed, s.flaky], [6, 0, 0], JSON.stringify(s.failures, null, 1));
+  assert.deepEqual([s.passed, s.failed, s.flaky], [17, 0, 0], JSON.stringify(s.failures, null, 1));
 });

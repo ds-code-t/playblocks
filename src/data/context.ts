@@ -81,22 +81,47 @@ export function currentTestInfo(): TestInfo | undefined {
   return mine && mine !== now ? undefined : now;
 }
 
+/** What is told of what a test left running, in place of anything of its own. */
+const leftOvers = new WeakSet<object>();
+
 /**
- * Refuse to begin what a test left running once that test is over. It is told by its place: its words may
- * hold a secret, and what the test knew of its secrets went with it.
+ * It is told by its place: its words, and why it failed, may hold a secret, and what the test knew of its
+ * secrets went with it.
  */
-export function refuseLeftOver(what: string): void {
-  const { now, mine } = testsHere();
-  if (!mine || mine === now) return;
-  const { file, line } = callerLocation() ?? runningStep()?.at ?? mine;
-  throw new PbError(
+function leftOver(what: string, became: string, test: TestInfo): PbError {
+  const { file, line } = callerLocation() ?? runningStep()?.at ?? test;
+  const e = new PbError(
     'E_STATE',
-    `${what} at ${basename(file)}:${line} did not run: its test "${mine.title}" was over`,
+    `${what} at ${basename(file)}:${line} ${became}: its test "${test.title}" was over`,
     {
       possibleCause:
         'this may be because the test did not wait for it (an `await` missing in front of it, or of what runs it)',
     },
   );
+  leftOvers.add(e);
+  return e;
+}
+
+/** Refuse to begin what a test left running once that test is over. */
+export function refuseLeftOver(what: string): void {
+  const { now, mine } = testsHere();
+  if (mine && mine !== now) throw leftOver(what, 'did not run', mine);
+}
+
+/** The test what begins here is of: the one a step or a scope of it is around, else the one that runs. */
+export function testAround(): TestInfo | undefined {
+  const { now, mine } = testsHere();
+  return mine ?? now;
+}
+
+/**
+ * What to say in place of a failure that came once the test it is of (`began`, where nothing around it says) was
+ * over: the test that runs by then would be told of it, as if it were its own. Undefined for any other.
+ */
+export function failedLate(err: unknown, began?: TestInfo): PbError | undefined {
+  if (leftOvers.has(err as object)) return err as PbError;
+  const { now, mine = began } = testsHere();
+  return mine && mine !== now ? leftOver('the step', 'failed too late', mine) : undefined;
 }
 
 /**
@@ -544,7 +569,8 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
               forced = end.force;
               out = end.value as T;
             }
-          } catch (e) {
+          } catch (failure) {
+            const e = failure instanceof EndSignal ? failure : (failedLate(failure) ?? failure);
             maskError(e);
             if (told)
               tell(told, {

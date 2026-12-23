@@ -89,6 +89,8 @@ import {
   type WheneverRow,
   isCheck,
   leads,
+  listOf,
+  waitsForArrival,
   waitsForValue,
   word,
   wordRead,
@@ -2817,16 +2819,24 @@ function orElse(xs: StepAction[]): StepAction {
   return xs.reduceRight((rest, x) => ({ ...x, orElse: rest }));
 }
 
+/** Whether a phrase finds one thing by its words, which a name can go to: not `it`, a list, a Dialog's answer or a Step. */
+function findsOne(s: StepAction): boolean {
+  if (s.stepState || s.dialog) return false;
+  if (s.lex) return s.word === 'in' || (s.lex.check?.subject ?? s.lex.query)?.kind === 'thing';
+  return !!s.target && !('it' in s.target) && !listOf(s.target);
+}
+
 /**
- * `as "name"`: a save key for save and a stored browser value; for a get and a wait for a value, the name
- * of what it read; the key of what a step runs; a found thing's name otherwise, refused when the step names
- * no thing, before anything runs.
+ * `as "name"`: a save key for save and a stored browser value; for a get, and a wait for a value, a file or
+ * an answer, the name of what it read or what came; the key of what a step runs; a found thing's name
+ * otherwise, refused when the step names no thing, before anything runs.
  */
 function keepName(s: StepAction, naming: N, step: N, c: BindCtx, whole?: boolean): void {
   const name = textOf(naming.name as string);
   const saves = s.word === 'save' || s.word === 'replace';
   if (saves) s.saveAs = nameWritten(name, c.line);
-  else if (s.word === 'get' || waitsForValue(s)) s.nameAs = { name: plainName(naming, c.line), whole: true };
+  else if (s.word === 'get' || waitsForValue(s) || waitsForArrival(s))
+    s.nameAs = { name: plainName(naming, c.line), whole: true };
   else if (wordsTagged(c.engine.defs, 'keyed').includes(s.word)) s.as = plainName(naming, c.line);
   // A Browser opened `as "Tokyo"` is known by that name.
   else if (s.word === 'open' && s.kind === 'browser') s.value = name;
@@ -2839,7 +2849,7 @@ function keepName(s: StepAction, naming: N, step: N, c: BindCtx, whole?: boolean
       'a name is given to what is found on a page, not to a Tab, a Browser or an App',
       'this may be because a Browser is named as it is opened (open a new Browser as "Admin"), a Tab is told by its title or its place, and an App by its name',
     );
-  else if (!nearestThing(step, !!whole, c.engine))
+  else if (!findsOne(s) || !nearestThing(step, !!whole, c.engine))
     throw new PbError(
       'E_INPUT',
       `cannot read "${c.line}": as ${JSON.stringify(name)} names the thing a step finds, and this step finds none`,

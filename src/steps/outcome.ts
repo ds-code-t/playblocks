@@ -16,12 +16,14 @@ import {
   currentScope,
   currentTestInfo,
   EndSignal,
+  failedLate,
   type Failure,
   onStepRecord,
   setSoftHooks,
   softError,
   step,
   tellRun,
+  testAround,
   useTable,
   maskError,
 } from '../data/index.ts';
@@ -89,8 +91,10 @@ export function unanswered<T>(fn: () => Promise<T>): Promise<T> {
 /** Whether a word around what runs answers for a failure in it (`try`, `or`, `if able to`). */
 export const answered = (): boolean => softZone.getStore() === false;
 
-/** Record a failed check without stopping the test. */
+/** Record a failed check without stopping the test. One that failed after its test was over is thrown, as such. */
 export function softFail(err: Error): void {
+  const late = failedLate(err);
+  if (late) throw late;
   maskError(err);
   outcome().softs.push({ message: err.message, ...(err instanceof PbError ? { code: err.code } : {}) });
   recordEvent({ type: 'soft-failure', message: err.message });
@@ -195,6 +199,7 @@ interface Guarded<T> {
  * the error only on the record, also where a `verify` stands around it.
  */
 export async function guarded<T>(how: IfItFails, fn: () => Promise<T>): Promise<Guarded<T>> {
+  const began = testAround();
   const o = outcome();
   const softBefore = o.softs.length;
   const hardBefore = o.hard;
@@ -211,6 +216,9 @@ export async function guarded<T>(how: IfItFails, fn: () => Promise<T>): Promise<
   } catch (e) {
     // An end step passes through: it is not a failure, and the block it names handles it.
     if (e instanceof EndSignal) throw e;
+    // What a test left running is told whatever word stands in front of it.
+    const late = failedLate(e, began);
+    if (late) throw late;
     const error: Guarded<T>['error'] = {
       message: (e as Error).message,
       ...(e instanceof PbError ? { code: e.code } : {}),

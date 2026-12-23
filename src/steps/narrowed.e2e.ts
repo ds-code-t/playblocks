@@ -8,6 +8,7 @@ import { detectBrowsers } from '../config/index.ts';
 import { withScope } from '../data/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { clearLooseFlags } from '../records/index.ts';
+import type { PbError } from '../registry/index.ts';
 import { resolve } from '../template/index.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
@@ -15,8 +16,56 @@ import { runSentence } from './run.ts';
 const row = (name: string, state: string) =>
   `<tr><td>${name}</td><td>${state}</td><td>${['Pick', 'More'].map((b) => `<button onclick="log.push('${b} ${name}')">${b}</button>`).join('')}</td></tr>`;
 const HTML = `<script>const log = [];</script>
+<section aria-label="Tips" id="tips"><button onclick="tips.remove()">Close</button><button>Tip</button></section>
+<div id="main"><section aria-label="Billing"><h3>Billing</h3><button onclick="log.push('Next')">Next</button></section></div>
 <table aria-label="Orders">${row('Ada', 'Open')}${row('Bo', 'Shut')}${row('Cy', 'Open')}${row('Di', 'Shut')}</table>
 <section aria-label="Notes"><label>Name <input></label><label>City <input></label></section>`;
+
+const REMOVED = /"Tips", where it is looked for, was removed/;
+const PICK = 'click the "Pick" Button in the 2nd Row';
+/** What holds it: a thing that contains it, one with it, and none that does. */
+const HOLDS: Case[] = [
+  [[`${PICK}, then ensure the 2nd Row contains it`], 'Pick Bo'],
+  [[`${PICK}, then ensure the 3rd Row does not contain it`], 'Pick Bo'],
+  [[`${PICK}, then ensure the 2nd Row does not contain it`], /holds for 0 of 1/, 'Pick Bo'],
+  [[`${PICK}, then ensure the 3rd Row contains it`], /holds for 0 of 1/, 'Pick Bo'],
+  [[`${PICK}, then ensure no Row contains it`], /holds for 1 of 4/, 'Pick Bo'],
+  [[`${PICK}, then click the "More" Button in the Row containing it`], 'Pick Bo, More Bo'],
+  [[`${PICK}, then click the "More" Button in the Row with it`], 'Pick Bo, More Bo'],
+  [[`${PICK}, then if the 2nd Row contains it, click the "Pick" Button in the 3rd Row`], 'Pick Bo, Pick Cy'],
+  [
+    [`${PICK}, then in every Row that does not contain it, click the "More" Button`],
+    'Pick Bo, More Ada, More Cy, More Di',
+  ],
+  [['ensure the 2nd Row does not contain it'], /nothing to refer to/, ''],
+];
+/** A place said after a thing that is inside another: one inside that too, or one that holds both. */
+const PLACED: Case[] = [
+  [['click the "Pick" Button in the 1st Row with exactly 3 Cells in the "Orders" Table'], 'Pick Ada'],
+  [['ensure every Row with exactly 3 Cells in the "Orders" Table is visible'], ''],
+  [['ensure the 2nd Row with a "Pick" Button in the "Orders" Table is visible'], ''],
+  [['ensure no Row with a "Pick" Button in the "Notes" Section exists'], ''],
+  // A Section labelled as its heading is one, whatever box it stands in.
+  [['in the "Billing" Section, click the "Next" Button'], 'Next'],
+  [['ensure no Row with a "Pick" Button in the 1st Cell exists'], ''],
+  [['ensure the 1st Row with a "Pick" Button in the 3rd Cell is visible'], ''],
+];
+/** Every one in a place that is gone: it says so. */
+const GONE: Case[] = [
+  [['in the "Tips" Section, click the "Close" Button, then click every "Tip" Button'], REMOVED, ''],
+  [
+    ['in the "Tips" Section, click the "Close" Button, then ensure every "Tip" Button is visible'],
+    REMOVED,
+    '',
+  ],
+  [
+    [
+      'in the "Tips" Section, click the "Close" Button, then ensure every Button with exactly 9 Cells is visible',
+    ],
+    REMOVED,
+    '',
+  ],
+];
 
 /** Lines, one after the other, with what they press or what the names they save hold; or how the last one fails, pressing nothing more. */
 type Case = [lines: string[], pressed: string | RegExp, before?: string];
@@ -186,13 +235,21 @@ for (const how of ['page', 'session'] as const)
               ? runSentence(page, line, { timeout: 900 })
               : runOnDriver(host, line, { timeout: 900 }));
           } catch (e) {
-            return { failed: (e as Error).message };
+            return { failed: `${(e as Error).message}\n${(e as PbError).possibleCause ?? ''}` };
           }
         return { got: then?.() };
       });
     };
     const past = how === 'page' ? PAST : PAST.map(([lines]): Case => [lines, NO_PAST, '']);
-    for (const [lines, want, before = ''] of [...IT, ...GROUP, ...OF, ...past]) {
+    for (const [lines, want, before = ''] of [
+      ...IT,
+      ...HOLDS,
+      ...PLACED,
+      ...GONE,
+      ...GROUP,
+      ...OF,
+      ...past,
+    ]) {
       const { failed } = await on(lines);
       const pressed = ((await page.evaluate('log')) as string[]).join(', ');
       const said = lines.at(-1);
