@@ -5,6 +5,7 @@
 // Pure: no driver, no Playwright.
 import type * as Linkedom from 'linkedom';
 import { lazyModule } from '../registry/index.ts';
+import { heldRead, holdRead } from './held.ts';
 import { ATTR, type SnapshotFile } from './model.ts';
 
 const linkedom = lazyModule<typeof Linkedom>('linkedom');
@@ -23,7 +24,8 @@ const ID_ATTRS = [ATTR.id, ATTR.cover, ATTR.taker, ATTR.against] as const;
 /**
  * Put a page's capture into a desktop snapshot. Its refs get the prefix (`w0` + `n12` = `w0n12`),
  * its boxes are moved into the window's coordinates, and the host's own children (the same content
- * as the accessibility tree saw it) give way to it. The grafted root says where it came from.
+ * as the accessibility tree saw it) give way to it. The grafted root says where it came from. What
+ * the reads of both hold in memory goes with it.
  */
 export function graftPage(
   desktop: SnapshotFile,
@@ -66,8 +68,15 @@ export function graftPage(
     }
     host.replaceWith(root);
   } else host.appendChild(root);
+  const [ours, its] = [heldRead(desktop), heldRead(page)];
+  const both = (part: 'values' | 'drawn') =>
+    new Map([
+      // The host's own value was the tree's word for the page.
+      ...[...(ours?.[part] ?? [])].filter(([ref]) => ref !== at.host),
+      ...[...(its?.[part] ?? [])].map(([ref, text]): [string, string] => [`${prefix}${ref}`, text]),
+    ]);
   const html = d.body.innerHTML;
-  return {
+  const grafted: SnapshotFile = {
     ...desktop,
     html,
     // The page is a space of its own inside the window: its own units to the window's.
@@ -85,6 +94,7 @@ export function graftPage(
       },
     ],
   };
+  return holdRead(grafted, (ours || its) && { values: both('values'), drawn: both('drawn') });
 }
 
 /** Which desktop node shows a page of this size: a document (or pane) as big as its viewport. */

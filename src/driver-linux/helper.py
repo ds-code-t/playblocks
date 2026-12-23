@@ -81,9 +81,7 @@ def node(acc, id, budget):
     if n['role'] in ('entry', 'text', 'password text', 'spin button', 'slider', 'progress bar', 'document text', 'label', 'combo box'):
         v = value_of(acc)
         if v is not None:
-            n['value'] = v[:2000]
-            if len(v) > 2000:
-                n['cut'] = 'value'
+            n['value'] = v
     kids = []
     try:
         count = acc.get_child_count()

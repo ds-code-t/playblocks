@@ -19,7 +19,16 @@
 // A desktop feeds the same interface from its accessibility service's change events.
 import { randomBytes } from 'node:crypto';
 import type { CDPSession, Frame, Page } from '@playwright/test';
-import { clipsAll, contentWords, inInk, isSecretField, secretFields, strengthOf } from '../driver/index.ts';
+import {
+  BUTTON_INPUT,
+  clipsAll,
+  contentWords,
+  inInk,
+  isSecretField,
+  secretFields,
+  strengthOf,
+  WHOLE_ATTRIBUTE,
+} from '../driver/index.ts';
 import { keptSessions, own } from '../own/index.ts';
 import { betweenWords } from '../registry/index.ts';
 import {
@@ -133,6 +142,8 @@ const sourceOf = (parts: FeedParts): string => {
     secretFields: secretFields(),
     stood: {
       dropped: DROPPED_ATTRIBUTE.source,
+      whole: WHOLE_ATTRIBUTE.source,
+      buttons: BUTTON_INPUT.source,
       scoped: ID_SCOPED.source,
       scope: SCOPE_ATTR,
       marks: ATTR,

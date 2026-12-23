@@ -67,10 +67,7 @@ function node(el, id, budget) {
     const v = attr(el, 'AXValue');
     if (v !== undefined && v !== null) value = v;
   }
-  if (value !== undefined && value !== null && typeof value !== 'object') {
-    n.value = String(value).slice(0, 2000);
-    if (String(value).length > 2000) n.cut = 'value';
-  }
+  if (value !== undefined && value !== null && typeof value !== 'object') n.value = String(value);
   const ident = attr(el, 'AXIdentifier');
   if (ident) n.identifier = String(ident);
   if (p.position && p.size) n.rect = [p.position[0], p.position[1], p.size[0], p.size[1]];

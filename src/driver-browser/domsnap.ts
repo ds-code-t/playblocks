@@ -17,6 +17,7 @@
 // reader in the page knows no paint order: its hit tests are asked of the page instead (`points`).
 import type { CDPSession } from '@playwright/test';
 import {
+  BUTTON_INPUT,
   clipsAll,
   isSecretField,
   secretFields,
@@ -1205,7 +1206,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const tag = n.name.toLowerCase();
     const type = (attr(n, 'type') ?? '').toLowerCase();
     const text =
-      tag === 'input' && /^(button|submit|reset)$/.test(type)
+      tag === 'input' && BUTTON_INPUT.test(type)
         ? attr(n, 'value') === null && UNNAMED_BUTTON[type]
           ? (opts.fields?.words.get(n.backend) ?? UNNAMED_BUTTON[type])
           : (n.inputValue ?? attr(n, 'value'))
@@ -1455,7 +1456,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       if (t) parts.push(inkText(t, n));
     }
     // A button's words are in its own colour; a field's prompt has one of its own.
-    if (!/^(button|submit|reset)$/i.test(attr(n, 'type') ?? '') || inked(n)) parts.push(attributeWords(n));
+    if (!BUTTON_INPUT.test(attr(n, 'type') ?? '') || inked(n)) parts.push(attributeWords(n));
     return parts.filter(Boolean).join(' | ').replace(/\s+/g, ' ').trim();
   };
   const fieldLike = (n: Nd) => ({
@@ -2059,8 +2060,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     if (DROPPED_ATTRIBUTE.test(k)) return undefined;
     let v = v0;
     if (k === 'value' && v && secret(el)) v = '******';
-    if (k === 'src' && v.startsWith('data:')) v = 'data:…';
-    return WHOLE_ATTRIBUTE.test(k) ? v : keptShort(v, 500);
+    if (v.startsWith('data:') && (k === 'src' || v.length > 500)) v = 'data:…';
+    const words = k === 'value' && BUTTON_INPUT.test(attr(el, 'type') ?? '');
+    return words || WHOLE_ATTRIBUTE.test(k) ? v : keptShort(v, 500);
   };
 
   // One walk for both: reading (`write` false) gathers the lists, writing gives the markup.
@@ -2200,7 +2202,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           parts.push(` ${SCOPE_ATTR}="${refFor(prefix, host.backend)}"`);
         // Drawn pseudo content, on the owner: words, glyphs, required marks, units, counts.
         const styled = pseudoOf(el);
-        for (const [k, v] of Object.entries(styled)) parts.push(` data-pb-${k}="${escA(keptShort(v, 200))}"`);
+        for (const [k, v] of Object.entries(styled)) parts.push(` data-pb-${k}="${escA(v)}"`);
         const styleSays = saysWords(`${styled.before ?? ''}${styled.after ?? ''}`);
         for (const [k, v0] of el.attrs) {
           // An option says whether it is chosen now, not whether the markup chose it.
@@ -2210,7 +2212,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         }
         const own = attributeWords(el);
         if (own && own !== attr(el, 'value') && own !== attr(el, 'placeholder'))
-          parts.push(` data-pb-words="${escA(keptShort(own, 500))}"`);
+          parts.push(` data-pb-words="${escA(own)}"`);
         if (tag === 'option' && el.selected) parts.push(' selected=""');
         if (el.clickable && !CLICKED.test(tag)) parts.push(' data-pb-click="1"');
         if (displayNone && !hiddenAncestor) parts.push(' data-pb-display="none"');
@@ -2231,7 +2233,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         }
         if (isControl(el) && !hiddenAncestor) {
           const seen = shownWords(el);
-          parts.push(` data-pb-shown="${escA(keptShort(seen, 500))}"`);
+          parts.push(` data-pb-shown="${escA(seen)}"`);
         }
         // Of one with no size too: what it holds is placed with it.
         const past = !hidden && b ? placedPast(el) : undefined;

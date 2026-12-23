@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  applyOverrides,
+  holdRead,
   independent,
   iou,
   mergeRecords,
@@ -95,6 +97,24 @@ test('merge: match by id then box, keep conflicts, add what the tree lacks, reco
   assert.match(outline(snap, { mode: 'full' }), /"Open" \?name/);
   assert.doesNotMatch(outline(snap), /@pixels|\?name/);
   assert.equal(query(snap, 'the "Opem" Button').length, 0, 'the losing name is kept as an alternative only');
+});
+
+test('merge: a value the markup cut is still held whole, and a correction of it takes its place', () => {
+  const whole = `${'word '.repeat(200)}done`;
+  const file = holdRead(
+    desktop(`<pb-window aria-label="App" data-pb-id="n0" data-pb-box="0,0,400,300">
+      <input data-pb-id="n1" aria-label="Log" data-pb-box="10,10,80,30" data-pb-value="word word" data-pb-value-length="1004">
+    </pb-window>`),
+    { values: new Map([['n1', whole]]), drawn: new Map() },
+  );
+  const holds = (f: SnapshotFile) => {
+    const snap = new Snapshot(f);
+    return snap.heldValue(snap.node('n1'));
+  };
+  const read = [{ source: 'ocr', key: 'w1', name: 'Save', box: { x: 200, y: 200, w: 70, h: 26 } }];
+  assert.equal(holds(mergeRecords(file, read).file), whole);
+  assert.equal(holds(applyOverrides(file, [{ find: 'css=input', name: 'Diary' }])), whole);
+  assert.equal(holds(applyOverrides(file, [{ find: 'css=input', value: 'none' }])), 'none');
 });
 
 test('iou', () => {

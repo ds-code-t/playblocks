@@ -35,6 +35,9 @@ export interface StoodRules {
   /** The attributes the markup leaves out (`DROPPED_ATTRIBUTE`), and those that hold or name an id (`ID_SCOPED`). */
   dropped: string;
   scoped: string;
+  /** Those it keeps whole (`WHOLE_ATTRIBUTE`), and the inputs whose value is their words (`BUTTON_INPUT`). */
+  whole: string;
+  buttons: string;
   /** PlayBlocks' own marks in the markup, by what each says (`ATTR`), and the one of a shadow root's ids. */
   marks: Record<
     | 'display'
@@ -85,6 +88,8 @@ export function stoodKeeper(
 ): StoodKeeper {
   const DROPPED = new RegExp(rules.dropped, 'i');
   const SCOPED = new RegExp(rules.scoped, 'i');
+  const WHOLE = new RegExp(rules.whole, 'i');
+  const BUTTONS = new RegExp(rules.buttons, 'i');
   const { marks } = rules;
   const LEFT_OUT = new Set(['script', 'style', 'noscript', 'template', 'link', 'meta', 'base']);
   /** Attributes that say something, or draw a shape, and show or hide nothing. */
@@ -176,7 +181,7 @@ export function stoodKeeper(
       if (css.display === 'none' || css.visibility !== 'visible' || Number(css.opacity) === 0) continue;
       const words = contentWords(el, content);
       if (words?.trim() && !putAway(css) && inInk(stylesRound(el, css)))
-        out += ` ${marks[at]}="${safe(styledLetters(words, css.textTransform).slice(0, 200))}"`;
+        out += ` ${marks[at]}="${safe(styledLetters(words, css.textTransform))}"`;
     }
     return out;
   };
@@ -276,10 +281,14 @@ export function stoodKeeper(
       const all =
         name === 'value' && value && isSecret(el)
           ? '******'
-          : name === 'src' && value.startsWith('data:')
+          : value.startsWith('data:') && (name === 'src' || value.length > 500)
             ? 'data:…'
             : value;
-      out += ` ${name}="${safe(all.length > 500 ? all.slice(0, 500) : all)}"`;
+      const whole =
+        all.length <= 500 ||
+        WHOLE.test(name) ||
+        (name === 'value' && BUTTONS.test(el.getAttribute('type') ?? ''));
+      out += ` ${name}="${safe(whole ? all : all.slice(0, 500))}"`;
     }
     const root = named ? el.getRootNode() : undefined;
     const host = (root as ShadowRoot | undefined)?.host;

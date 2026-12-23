@@ -10,7 +10,14 @@ import {
   type WaitCondition,
 } from '../driver/index.ts';
 import { later, masked, PbError, valueShort } from '../registry/index.ts';
-import { graftHost, graftPage, type RevealAction, type SnapshotFile } from '../snapshot/index.ts';
+import {
+  graftHost,
+  graftPage,
+  holdRead,
+  type RevealAction,
+  Snapshot,
+  type SnapshotFile,
+} from '../snapshot/index.ts';
 import type { OverlayShape, UiaBackend, WindowInfo, WindowTarget } from './backend.ts';
 import { type ConvertResult, RuntimeRefs, type UiaNode, uiaToMarkup } from './uia.ts';
 
@@ -158,18 +165,16 @@ export class WindowsDriver implements Driver {
     try {
       pages = await this.#webPages();
     } catch (e) {
-      return {
-        ...file,
-        sources: [
-          ...(file.sources ?? []),
-          {
-            name: 'cdp',
-            ms: 0,
-            nodes: 0,
-            note: `port ${this.graft?.port} not reachable: ${(e as Error).message.split('\n')[0]}`,
-          },
-        ],
-      };
+      file.sources = [
+        ...(file.sources ?? []),
+        {
+          name: 'cdp',
+          ms: 0,
+          nodes: 0,
+          note: `port ${this.graft?.port} not reachable: ${(e as Error).message.split('\n')[0]}`,
+        },
+      ];
+      return file;
     }
     if (!pages.length) return file;
     const { BrowserDriver } = await later(() => import('../driver-browser/index.ts'));
@@ -306,6 +311,7 @@ export class WindowsDriver implements Driver {
       const aware = AWARENESS[info.aware];
       if (aware) file.meta.dpiAware = aware;
     }
+    holdRead(file, c.held);
     return this.graft ? this.#graft(file, tree, c) : file;
   }
 
@@ -776,8 +782,10 @@ export class WindowsDriver implements Driver {
     }
     const end = Date.now() + timeoutMs;
     for (;;) {
-      const html = (await this.snapshot()).html;
-      const found = html.includes(c.text);
+      const snap = new Snapshot(await this.snapshot());
+      const found = snap.nodes.some((n) =>
+        [n.name, n.text, snap.heldValue(n)].some((said) => said?.includes(c.text)),
+      );
       if (found !== !!c.gone) return;
       if (Date.now() > end)
         throw new PbError('E_TIMEOUT', `text "${c.text}" did not ${c.gone ? 'disappear' : 'appear'}`);

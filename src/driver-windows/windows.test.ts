@@ -767,6 +767,34 @@ test('helper cuts reach the snapshot as cut marks', () => {
   assert.match(outline(snap, { mode: 'full' }), /"Rows" cut:children/);
 });
 
+test('a wait for a text reads all of a long value, and the words as they are written', async () => {
+  const d = new WindowsDriver(
+    new RecordedUiaBackend([
+      {
+        type: 'Window',
+        name: 'Log',
+        className: 'LogView',
+        runtimeId: '1',
+        rect: [0, 0, 400, 300],
+        children: [
+          {
+            type: 'Document',
+            name: 'Lines',
+            runtimeId: '2',
+            rect: [0, 0, 400, 200],
+            value: `${'word '.repeat(200)}saved & closed`,
+          },
+        ],
+      },
+    ]),
+    { app: 'log.exe' },
+  );
+  await d.wait({ text: 'saved & closed' }, 0);
+  await assert.rejects(d.wait({ text: 'saved & closed', gone: true }, 0), /did not disappear/);
+  // What the window's own code calls its parts is no text of it.
+  await assert.rejects(d.wait({ text: 'LogView' }, 0), /did not appear/);
+});
+
 test('MSAA roles type bare Windows Forms panes', () => {
   const cls = 'WindowsForms10.BUTTON.app.0.34f5582_r7_ad1';
   const c = uiaToMarkup({

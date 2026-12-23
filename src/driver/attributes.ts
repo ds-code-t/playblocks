@@ -4,5 +4,12 @@
 // beside those a query reads. What is left out is `DROPPED_ATTRIBUTE` (`src/snapshot/framecss.ts`: a
 // selector that asks one is refused).
 
-/** An attribute kept whole however long (a drawing needs all of it); any other is cut at 500 characters. */
-export const WHOLE_ATTRIBUTE = /^(?:style|d|points|transform|srcset|viewbox)$/i;
+/**
+ * An attribute kept whole however long: a drawing needs all of it, or a step asks all of it (words, what
+ * tells one element from another, an address). Any other holds data of the page's own, or what a hidden
+ * field sends, and is cut at 500 characters.
+ */
+export const WHOLE_ATTRIBUTE =
+  /^(?:style|d|points|transform|srcset|viewbox|class|id|for|part|href|src|alt|title|label|placeholder|aria-[\w-]+)$/i;
+/** What draws the value of an input as its words, which are kept whole too. */
+export const BUTTON_INPUT = /^(?:button|submit|reset)$/i;

@@ -12,7 +12,7 @@ export interface AtspiNode {
   states?: string[];
   value?: string;
   children?: AtspiNode[];
-  /** What the helper cut here: "children" (over its node budget), "value" (over its length). */
+  /** What the helper left out here: "children" (over its node budget). */
   cut?: string;
 }
 

@@ -8,6 +8,7 @@
 //      it, marked with its source (data-pb-src): structure owns the nodes, pixels and OCR only add
 //      what the tree does not have, and never rebuild its hierarchy.
 // Pure: no driver, no Playwright; the same input gives the same output.
+import { heldRead, holdRead } from './held.ts';
 import { ATTR, type Box, type SnapshotFile } from './model.ts';
 import { type Candidate, type Field, resolve } from './policy.ts';
 import { roleOf } from './roles.ts';
@@ -145,7 +146,10 @@ export function mergeRecords(
         from.set(f, res.from);
         if (f === 'name') el.setAttribute('aria-label', String(res.value));
         if (f === 'role') el.setAttribute('role', String(res.value));
-        if (f === 'value') el.setAttribute(ATTR.value, String(res.value));
+        if (f === 'value') {
+          el.setAttribute(ATTR.value, String(res.value));
+          el.removeAttribute(ATTR.valueLength);
+        }
       }
     }
     if (from.size) el.setAttribute('data-pb-from', [...from].map(([k, v]) => `${k}=${v}`).join(';'));
@@ -157,7 +161,7 @@ export function mergeRecords(
     html: /<html[\s>]/i.test(file.html) ? doc.documentElement.outerHTML : doc.body.innerHTML,
     sources: [...(file.sources ?? []), ...(report ? [report] : [])],
   };
-  return { file: out, matched, added, conflicts };
+  return { file: holdRead(out, heldRead(file)), matched, added, conflicts };
 }
 
 function sameish(a: unknown, b: unknown): boolean {

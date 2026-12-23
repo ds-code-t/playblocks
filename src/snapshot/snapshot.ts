@@ -498,7 +498,9 @@ export class Snapshot {
    */
   heldValue(n: SNode): string | undefined {
     if (n.list || n.date || buttonWords(n.el) !== undefined) return n.value;
-    return heldRead(this.file)?.values.get(n.ref) ?? n.value;
+    // One a correction gave in its place is neither masked nor cut.
+    const hid = n.secret || n.valueLength !== undefined;
+    return (hid ? heldRead(this.file)?.values.get(n.ref) : undefined) ?? n.value;
   }
 
   /**

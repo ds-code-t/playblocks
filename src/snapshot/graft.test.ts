@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { graftHost, graftPage } from './graft.ts';
+import { heldRead, holdRead } from './held.ts';
 import { queryOne } from './query.ts';
 import { Snapshot } from './snapshot.ts';
 // A description in words is read by the project's grammar, which the steps module hands in.
@@ -46,4 +47,36 @@ test('the embedded web graft: the page replaces the tree view of it, moved and s
   assert.equal(merged.node('w0n2').reveal?.[0]?.target, 'w0n3');
   assert.equal(merged.file.sources?.at(-1)?.name, 'cdp');
   assert.ok(merged.nodes.some((n) => n.src === 'cdp'));
+});
+
+test('what the reads of the window and of its page hold goes with the graft, each under its own ref', () => {
+  const read = (values: [string, string][], drawn: [string, string][] = []) => ({
+    values: new Map(values),
+    drawn: new Map(drawn),
+  });
+  const at = { host: 'n2', x: 0, y: 40, scale: 2 };
+  const merged = graftPage(
+    holdRead(
+      { ...desktop },
+      read([
+        ['n1', 'the whole of a value'],
+        ['n2', "the tree's word for the page"],
+      ]),
+    ),
+    holdRead({ ...page }, read([['n2', 'a secret']], [['n1', 'SHOP']])),
+    'w0',
+    at,
+  );
+  assert.deepEqual(
+    heldRead(merged),
+    read(
+      [
+        ['n1', 'the whole of a value'],
+        ['w0n2', 'a secret'],
+      ],
+      [['w0n1', 'SHOP']],
+    ),
+  );
+  assert.equal(new Snapshot(merged).node('w0n1').text, 'SHOP');
+  assert.equal(heldRead(graftPage(desktop, page, 'w0', at)), undefined, 'neither was read just now');
 });

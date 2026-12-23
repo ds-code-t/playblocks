@@ -23,7 +23,10 @@ test('a desktop app with a DevTools port: its page is grafted in and acted on th
   t.after(() => app.close());
   const own = await app.newPage({ viewport: { width: 800, height: 520 } });
   await own.setContent(
-    '<title>Shop</title><h1>Shop</h1><p id="o">nothing</p><button onclick="o.textContent=\'bought\'">Buy</button>',
+    `<title>Shop</title><h1>Shop</h1><p id="o">nothing</p><button onclick="o.textContent='bought'">Buy</button>
+     <label>Order log <textarea id="log"></textarea></label>
+     <label>Password <input type="password" value="tulip-42-river"></label>
+     <script>log.value = 'one more line, '.repeat(60) + 'done'</script>`,
   );
   // The window as an accessibility tree sees it: a title bar and a document as big as the page.
   const probe = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
@@ -66,4 +69,9 @@ test('a desktop app with a DevTools port: its page is grafted in and acted on th
   await driver.act(buy[0].ref, { pointer: 'press' });
   const after = new Snapshot(await driver.snapshot());
   assert.equal(query(after, 'text="bought"').length, 1);
+  // The step's read has what the page's fields hold in full, as in a browser; what is kept of the window does not.
+  const held = (thing: string) => after.heldValue(after.node(query(after, thing, { mode: 'human' })[0].ref));
+  assert.match(held('the "Order log" Textbox') ?? '', /^one more line, .*done$/);
+  assert.equal(held('the "Password" Textbox'), 'tulip-42-river');
+  assert.doesNotMatch(JSON.stringify(after.file), /tulip|done/);
 });

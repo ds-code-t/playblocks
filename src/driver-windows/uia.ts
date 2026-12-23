@@ -1,5 +1,6 @@
 // UI Automation tree shape and conversion into the canonical markup.
 import { keptShort } from '../registry/index.ts';
+import type { HeldRead } from '../snapshot/index.ts';
 
 /** One UI Automation element as dumped by a backend. Rectangles are screen pixels [x, y, w, h]. */
 export interface UiaNode {
@@ -28,7 +29,7 @@ export interface UiaNode {
   bulk?: string;
   /** On the root: whether UI Automation's client-side providers loaded, or why not. */
   providers?: string;
-  /** What the helper cut here: "children" (a budget), "value" (a length). */
+  /** What the helper left out here: "children" (over its budget). */
   cut?: string;
   /** The MSAA role of a bare Pane's window (oleacc accRole), when the helper could read it. */
   msaaRole?: number;
@@ -233,6 +234,8 @@ export class RuntimeRefs {
 
 export interface ConvertResult {
   html: string;
+  /** What the markup cuts, in full, for the step that read the window. */
+  held: HeldRead;
   /** Ref -> runtime id, for acting on elements later. */
   refs: Map<string, string>;
   /** Ref -> screen rectangle. */
@@ -249,6 +252,7 @@ export function uiaToMarkup(root: UiaNode, ids: RuntimeRefs = new RuntimeRefs())
   const [ox, oy, ww, wh] = root.rect ?? [0, 0, 1280, 720];
   const refs = new Map<string, string>();
   const rects = new Map<string, [number, number, number, number]>();
+  const held: HeldRead = { values: new Map(), drawn: new Map() };
   const number = ids.begin();
   const out: string[] = [];
   const walk = (n: UiaNode, path: string, siblings: UiaNode[]) => {
@@ -315,7 +319,10 @@ export function uiaToMarkup(root: UiaNode, ids: RuntimeRefs = new RuntimeRefs())
     if (value !== undefined) {
       const kept = n.password ? '******' : keptShort(value, 500);
       a.push(`data-pb-value="${escA(kept)}"`);
-      if (!n.password && kept !== value) a.push(`data-pb-value-length="${value.length}"`);
+      if (!n.password && kept !== value) {
+        a.push(`data-pb-value-length="${value.length}"`);
+        held.values.set(ref, value);
+      }
     }
     if (n.password) a.push('data-pb-secret="1"');
     if (n.cut && !a.some((x) => x.startsWith('data-pb-cut='))) a.push(`data-pb-cut="${escA(n.cut)}"`);
@@ -352,5 +359,5 @@ export function uiaToMarkup(root: UiaNode, ids: RuntimeRefs = new RuntimeRefs())
   };
   walk(root, '', [root]);
   number.done();
-  return { html: out.join(''), refs, rects, viewport: { width: ww, height: wh }, origin: [ox, oy] };
+  return { html: out.join(''), held, refs, rects, viewport: { width: ww, height: wh }, origin: [ox, oy] };
 }
