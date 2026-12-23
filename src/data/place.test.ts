@@ -171,6 +171,19 @@ test('a name that is given stands over what is saved under it, for set, insert a
       (s) => changeValue(s, 'x.p', 'S', how.overwrite),
     );
     assert.deepEqual(part, [{ p: 'S' }, ours, ['x.p']]);
+    // A list it gives is one value, which an item goes into, and is nobody else's.
+    const own = ['a', 'b'];
+    const into = await after(
+      () => own,
+      (s) => changeValue(s, 'x', 'c', how.insert),
+    );
+    assert.deepEqual(
+      [into[0], own],
+      [
+        ['a', 'b', 'c'],
+        ['a', 'b'],
+      ],
+    );
     let forgot: boolean[] = [];
     const twice = await after('G', (s) => (forgot = [data.forget('x.p'), data.forget('x')]) && s);
     assert.deepEqual([twice[0], forgot], [ours, [false, true]], 'the name goes, and what is saved is read');

@@ -10,7 +10,8 @@ import { ValueMap } from './map.ts';
 import { parsePath } from './path.ts';
 import { runMap, saveToRun, updateRunMap } from './runstore.ts';
 import { type SaveOptions, saveValue, writeMatches } from './save.ts';
-import { letGo, refuseReadonly, Scope } from './scope.ts';
+import { entryNow, letGo, refuseReadonly, Scope } from './scope.ts';
+import { copyKept } from './written.ts';
 
 /** Save a value into the nearest root around a scope, or, under a path, where its first name is. */
 export const savePlain = (from: Scope, path: string, value: unknown, opts: SaveOptions = {}): unknown[] =>
@@ -27,9 +28,11 @@ function holding(name: string, from: Scope): Scope | undefined {
 function changing(name: string, from: Scope): Scope | undefined {
   const there = holding(name, from);
   if (!there || there.map.has(name)) return there;
-  const value = there.get(name);
+  const value = copyKept(there.get(name));
   undefine(name, there);
-  if (value !== undefined) there.map.put(name, value);
+  // A list it gave is one value: what is inserted under the name goes into it.
+  const list = Array.isArray(value) ? { list: true as const } : {};
+  if (value !== undefined) there.map.keep(name, [{ ...entryNow(there.map, name, value), ...list }]);
   return there;
 }
 

@@ -97,6 +97,10 @@ for (const how of ['page', 'session'] as const) {
       await assert.rejects(run('get the Cell or the "Delete" Button'), /4 elements match the Cell/);
       // A value in front is no thing to click.
       await assert.rejects(run('get "x" or the 1st Cell, then click it'), /"it" has nothing to refer to/);
+      const both = 'the "Archive" Button and the "Delete" Button';
+      assert.deepEqual(await did(`get ${both}, then click them`), ['Archive', 'Delete']);
+      assert.deepEqual(await did(`save ${either} as "b"`), []);
+      assert.equal(resolve('{{b.text}}'), 'Archive', 'it is kept as the thing it is');
       // Both of them are waited for, and nothing is read of one alone.
       await assert.rejects(
         run('get the "Archive" Button and the "Nope" Button, then click them'),
