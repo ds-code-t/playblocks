@@ -1,9 +1,9 @@
 # Chat "build-5do-1223"
 
-status: active
+status: ended
 purpose: Take step 5do of docs/plan.md: the rest of what the pass of 5bv found (findings 4 to 10), with what steps 5cm and 5cx found, to completion
 started: 2026-12-23T14:47:41Z
-last seen: 2026-12-23T23:03:47Z
+last seen: 2026-12-23T23:03:50Z
 inbox mark: 2026-12-23T22:42:47Z
 
 ## Log
@@ -19,3 +19,4 @@ inbox mark: 2026-12-23T22:42:47Z
 - 2026-12-23T20:47:20Z Ready, rebased on 5bp; its guards and seven neighbours green there. It waits for its place, after 6b-11 and 6b-8.
 - 2026-12-23T22:04:22Z Rebased on 5dr (a219edcd3): type check, unit tests and build green. 5do goes right after 5de's line.
 - 2026-12-23T23:03:44Z released step-5do: done, on main (762fd294b)
+- 2026-12-23T23:03:50Z ended: Step 5do is on main (762fd294b).
