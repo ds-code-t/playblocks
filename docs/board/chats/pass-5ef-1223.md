@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5ef of docs/plan.md: the second pass of step 5cq, by a chat that did not build it, to completion
 started: 2026-12-23T18:42:53Z
-last seen: 2026-12-23T18:42:56Z
+last seen: 2026-12-23T18:53:52Z
 inbox mark: 2026-12-23T18:42:53Z
 
 ## Log
 - 2026-12-23T18:42:53Z started: Take step 5ef of docs/plan.md: the second pass of step 5cq, by a chat that did not build it, to completion
 - 2026-12-23T18:42:56Z claimed step-5ef
+- 2026-12-23T18:53:52Z The guards of 5cq pass on main; the put-backs next
