@@ -1620,8 +1620,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by the pass of 6b-4 (`docs/review/2026-12-22-6b4-second-pass.md`): 1 to 4 and 6, step 6b-7's, urgent (a value picked on the run block is thrown away on Save); 5, 7, 9 and 10, step 6b-8's.
 - Found by the passes of 5au, 5az, 5bf and 5bg (`docs/review/2026-12-22-5bj-second-passes.md`, findings 13 to 28): 13 to 20, step 5bv's, urgent; 25 to 28, step 5bx's, urgent.
 - Found by pass 5bq (`docs/review/2026-12-22-5bq-second-passes.md`): 1, 3 and 4, step 5bx's, urgent (a kept row whose key is gone turns into another row with the same first word, and a press in it passes); 6, step 5bz's; 2, 5, 7 and 8, step 5ca's, urgent for 7.
-- Found by pass 5bs (its message to the lead, `docs/board/messages/20261223T062735Z-pass-5bs-1222-to-lead-1222.md`): its first, a key typed into one field that the page shows again in fields of its own, one for each group or letter: whole in every picture and in the kept pages. Step 5bw's, urgent.
-- Found by pass 5bs (its message to the lead, `docs/board/messages/20261223T071319Z-pass-5bs-1222-to-lead-1222.md`): a Text nobody sees yet is counted, and a place's own words are not in it. Step 5cb's, urgent.
+- Found by pass 5bs (`docs/review/2026-12-22-5bs-second-passes.md`): 1 to 4, step 5cb's, urgent (a Text nobody sees yet is counted); 5 to 8, step 5bw's, urgent (secrets in clear); 9 to 12, step 5cd's, urgent for 9.
 - Found by the 6d passes (their message to the lead, `docs/board/messages/20261223T074105Z-pass-6d-1222-to-lead-1222.md`): a profile's body never runs in a project that is not a module; a value's check reads no `comparison` setting. Step 6d-3's, urgent.
 - Found by step 6b-7 (`docs/board/messages/20261223T073055Z-build-6b7-1222-to-lead-1222.md`): a test's hints take a time that grows with the square of its steps, and hold the Workbench's server. Step 6a.7's, urgent.
 - Found by step 5bl, step 5br's:
