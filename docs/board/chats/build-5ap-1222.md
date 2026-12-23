@@ -1,9 +1,9 @@
 # Chat "build-5ap-1222"
 
-status: active
+status: ended
 purpose: Take step 5ap of docs/plan.md: the rest of what pass 5ae found, to completion
 started: 2026-12-22T18:43:47Z
-last seen: 2026-12-23T03:04:42Z
+last seen: 2026-12-23T03:04:44Z
 inbox mark: 2026-12-23T03:03:41Z
 
 ## Log
@@ -24,3 +24,4 @@ inbox mark: 2026-12-23T03:03:41Z
 - 2026-12-23T01:10:32Z ready, green on 6b-3b, rebased on 5ar (b57f2bc4); 5au, 5bf, then this
 - 2026-12-23T01:41:54Z rebased on 5au (377d06d1), proved; its browser files run again
 - 2026-12-23T03:04:42Z released step-5ap: on main (0c388677): drop-downs of seven libraries, frames in frames of other sites, each of two things of one type, a named profile's types in check, titles in a table of their own, a label cut by a link, words too far to name a field; the whole check and 23 browser files green
+- 2026-12-23T03:04:44Z ended: Step 5ap is on main (0c388677) and off the plan; its calls, two open lines and its second pass are in docs/open-items.md
