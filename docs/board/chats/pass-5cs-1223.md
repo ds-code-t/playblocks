@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cs of docs/plan.md: the second pass of step 5cb, to completion
 started: 2026-12-23T10:19:50Z
-last seen: 2026-12-23T11:22:31Z
+last seen: 2026-12-23T11:22:33Z
 inbox mark: 2026-12-23T11:21:43Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T11:21:43Z
 - 2026-12-23T10:44:09Z all 11 put-backs fail a guard; 5274 random answers and Bootstrap/MUI hold; found (older, urgent): words in a display: none part count where nothing else is said there (Vuetify's shut dialog), and words cut off by a fold; a one-line mend tried
 - 2026-12-23T10:55:49Z two urgent finds told to the lead (a press on a place's own words presses the button in its middle, new; words nobody sees counted, older); their mends run on the browser files; then the page
 - 2026-12-23T11:12:44Z the page is written; the whole check runs, then a docs-only push
+- 2026-12-23T11:22:33Z released step-5cs: the second pass of step 5cb is on main: docs/review/2026-12-23-5cb-second-pass.md, four findings, the first two urgent; the step is off the plan
