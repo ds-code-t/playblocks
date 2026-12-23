@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5bx of docs/plan.md, urgent: a kept thing taken for another (findings 25 to 28 of the 5bj second passes and pass 5bq's urgent finding), to completion
 started: 2026-12-23T06:27:23Z
-last seen: 2026-12-23T09:28:14Z
+last seen: 2026-12-23T09:30:58Z
 inbox mark: 2026-12-23T09:27:16Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-23T09:27:16Z
 - 2026-12-23T08:38:45Z changed what step-5bx touches
 - 2026-12-23T08:44:39Z 5bx: pass 5bq's findings 1, 3 and 4 are built too with their guards; neighbours' browser files run, docs next
 - 2026-12-23T09:01:17Z 5bx built with its guards and docs, rebased on 5bw; its browser files and the neighbours' run once more, then the whole check
+- 2026-12-23T09:30:58Z 5bx: its browser files and the neighbours' run on the final tree; the whole check follows
