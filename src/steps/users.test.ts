@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { defineIn, tempDir } from '../../scripts/testkit.ts';
+import { main } from '../cli/index.ts';
 import { data, resetTree, runInScope, Scope } from '../data/index.ts';
 import { codeText, type PbError } from '../registry/index.ts';
 import { currentSettings, setSettings } from '../settings/index.ts';
@@ -12,6 +13,7 @@ import { definitionProblem, heldOf } from './profilefiles.ts';
 import { kindsHere } from './defs.ts';
 import { ensureProfile, loadDefinitions, underProfile } from './profiles.ts';
 import { parseSentence } from './grammar.ts';
+import { whyNothing } from './slots.ts';
 import { actAs, needActing, unknownUsers, userActing } from './users.ts';
 
 /** A project with files, in force and the current folder until the test ends. */
@@ -145,6 +147,12 @@ test('a user is found by the exact name; one there is not is refused with the na
     'there is no user "Alicia"; did you mean "Alice"?',
   ]);
   assert.deepEqual(wrong('User "{{who}}" clicks the "Save" Button, then I click it'), []);
+  // One that is read is as much of a slip as one who acts.
+  assert.deepEqual(wrong('log "{{$USERS.Boob.role}} {{$uppercase($USERS.`Alicia`.role)}}"'), [
+    'there is no user "Boob"; did you mean "Bob"?',
+    'there is no user "Alicia"; did you mean "Alice"?',
+  ]);
+  assert.deepEqual(wrong('log "{{$USERS.Bob.role}} {{$USERS.{{who}}.role}} {{$keys($USERS)}}"'), []);
 });
 
 test('one user over another in a profile inside: its values are added to the ones above, or it stands alone', (t) => {
@@ -200,4 +208,57 @@ test('a tool reads the code of a user and never runs it; the rest of the user is
   assert.throws(() => resolve('{{$USERS.`New buyer`.email}}'), /runs only in a test/);
   assert.equal(resolve('{{$USERS.Half.role}}'), 'admin');
   assert.throws(() => resolve('{{$USERS.Half.token}}'), /runs only in a test/);
+});
+
+test('a value of a user that is there and leads nowhere is told apart from one there is not', (t) => {
+  const dir = project(t, { 'data/people.yaml': 'pat: { town: "", home: { street: "{{nowhere}}" } }\n' });
+  defineIn(dir, 'user', 'Pat', {
+    values: { pw: '{{secret: noSuch}}', login: { password: '{{nowhere.pw}}' }, token: codeText('() => 1') },
+  });
+  defineIn(dir, 'user', 'Data', { values: '{{people.pat}}' });
+  ensureProfile('');
+  const file = '(profiles/default/users/pat.ts)';
+  const why = (ref: string) => whyNothing(ref)?.replace('this may be because ', '');
+  group(() => {
+    actAs('Pat', data.scope);
+    assert.equal(
+      why('$USER.pw'),
+      `"pw" of the user "Pat" ${file} is there as {{secret: noSuch}}, and that finds nothing`,
+    );
+    assert.equal(
+      why('$USER.login.password'),
+      `"login.password" of the user "Pat" ${file} is there as {{nowhere.pw}}, and that finds nothing`,
+    );
+    assert.equal(why('$USER.login.name'), `"login" of the user "Pat" ${file} has no "name"`);
+    assert.equal(why('$USER.paw'), `nothing of that name is known of the user "Pat" ${file}`);
+    assert.equal(why('$USER.token'), `the code of "token" of the user "Pat" ${file} gives nothing there`);
+    assert.match(why('$USERS.Data.home.street')!, /^"home\.street" of .* is there and holds nothing$/);
+    assert.match(why('$USERS.`Data`.town')!, /is there and holds nothing$/);
+    assert.equal(why('$USERS.Pet.pw'), 'no user of the project goes by that name');
+  });
+});
+
+test('`check` tells of a user a settings block names and there is none of, and a command knows the users', async (t) => {
+  const dir = project(t, {
+    'profiles/default/profile.ts':
+      "import { profile } from 'playblocks';\n\nexport default profile({ user: 'Bobb' });\n",
+    'profiles/Shop/profile.ts':
+      "import { profile } from 'playblocks';\n\nexport default profile({ user: 'Sam' });\n",
+    'tests/a.spec.ts':
+      "import { pb, test } from 'playblocks';\ntest('a', () => pb('log \"{{$USERS.Bobb.role}}\"'));\n",
+  });
+  defineIn(dir, 'user', 'Bob', { values: { role: 'viewer' } });
+  defineIn(dir, 'user', 'Sam', {}, 'Shop');
+  const cli = async (...argv: string[]) => main(argv, { out: () => {}, cwd: dir, env: {} });
+  // The first command there is, with nothing of the project in force before it.
+  assert.match(JSON.stringify(await cli('resolve', '{{$USERS.Bob.role}}')), /"viewer"/);
+  const { items } = (await cli('check')) as { items: { file: string; problem: string }[] };
+  const none = 'there is no user "Bobb"; did you mean "Bob"?';
+  assert.deepEqual(
+    items.map((x) => [x.file, x.problem]),
+    [
+      ['tests/a.spec.ts', none],
+      ['profiles/default/profile.ts', none],
+    ],
+  );
 });

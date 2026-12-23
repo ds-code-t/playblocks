@@ -2457,7 +2457,7 @@ export const WORDS: WordDef[] = [
         'run "Checkout" passing "size" set to "Large" in isolation',
       ],
       'with own settings': [
-        "The flow runs with the settings its own blocks say, not the caller's.",
+        "The flow runs with the settings its own blocks say, not the caller's. A user the same phrase names runs it.",
         'run "Checkout" with own settings',
       ],
       'when the test ends': [

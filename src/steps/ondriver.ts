@@ -79,7 +79,7 @@ import {
   switchedOn,
 } from './loop.ts';
 import { fromHere } from './session.ts';
-import { actAs } from './users.ts';
+import { actAs, needActing } from './users.ts';
 import type { IfItFails } from './modes.ts';
 import { windowHolds } from './given.ts';
 import { ofWindow, somewhereIn } from './pictured.ts';
@@ -104,7 +104,7 @@ import {
   namesHere,
   savedOver,
 } from './named.ts';
-import { needDefinitions, warnIfDistrusted } from './profiles.ts';
+import { needDefinitions, profileHere, warnIfDistrusted } from './profiles.ts';
 import { maskLine, maskUnread } from './readas.ts';
 import { outsideOf } from './outside.ts';
 import { copyOf } from './seen.ts';
@@ -157,7 +157,9 @@ export type TestKit = Omit<DoKit, 'surface' | 'mode' | 'timeout' | 'copies' | 'l
 /** A host over a bare driver (tests, scripts): snapshots kept in memory, input given straight away. */
 export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): DriverHost {
   const read = async () => {
-    h.last = new Snapshot(withThresholds(applyOverrides(await driver.snapshot())));
+    const read = await driver.snapshot();
+    profileHere();
+    h.last = new Snapshot(withThresholds(applyOverrides(read)));
     windowHolds(appOf(h), h.last);
     return h.last;
   };
@@ -594,8 +596,9 @@ function onDriver(
   }
   /** One phrase of a line: done, said to be, and what it gave kept as `it`. */
   const phrase = async (a: StepAction): Promise<unknown> => {
-    // On a live session a user a line names acts from there on, as in a test, or is refused.
-    if (a.actor && !opts.kit) actAs(T(a.actor), places.group);
+    // On a live session a user a line names acts from there on, as in a test, or is refused; and so is one the
+    // project's settings name.
+    if (!opts.kit) a.actor ? actAs(T(a.actor), places.group) : needActing();
     // Named under the hood: allowed in human mode, and noted in the run log.
     const hood = mode === 'human' ? underTheHood(a) : undefined;
     if (hood) {

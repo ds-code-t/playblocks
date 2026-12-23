@@ -415,7 +415,7 @@ says how a flow or a test is run
 | `passing the current context` | word: `passing the current context` |  |  |  | The flow reads all that the calling step can read, what the groups around the call hold included. |
 | `in the background` | word: `in the background` |  |  |  | The flow runs alongside the steps after it. |
 | `in isolation` | word: `in isolation` |  |  |  | The flow reads only what it is passed, never what the test saved, and what it saves stays in it. |
-| `with own settings` | word: `with own settings` |  |  |  | The flow runs with the settings its own blocks say, not the caller's. |
+| `with own settings` | word: `with own settings` |  |  |  | The flow runs with the settings its own blocks say, not the caller's. A user the same phrase names runs it. |
 | `when the test ends` | word: `when the test ends` |  |  |  | The flow runs when the test ends, whatever happened, while its pages are still open. |
 
 ### endoption (grammar)

@@ -11,12 +11,9 @@
 import {
   currentScope,
   type Definition,
-  holdUsed,
-  runMap,
+  runInScope,
   type Scope,
-  treeValue,
   useDefinition,
-  ValueMap,
   workedOut,
 } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
@@ -26,18 +23,16 @@ import {
   definePartsBuiltIn,
   hasReference,
   keptUnder,
-  lookFor,
   onlyReference,
   type Parts,
   partsOf,
-  referenceRoots,
   references,
+  resolve,
 } from '../template/index.ts';
 import { allActions } from './bind.ts';
 import { importCode, liveCode, waitsForCode } from './definitioncode.ts';
-import type { Plan, StepAction } from './grammar.ts';
-import { phraseStrings } from './itvalue.ts';
-import type { HeldDefinition } from './profilefiles.ts';
+import type { Plan } from './grammar.ts';
+import { type HeldDefinition, profileSettings } from './profilefiles.ts';
 import { profileDefinitions } from './profiles.ts';
 
 /** Who acts where no user does: the person running the test. */
@@ -82,17 +77,60 @@ export function actAs(name: string, group: Scope): void {
     });
 }
 
+/**
+ * A line with a word or a number that is read of who acts (`{{$USER.num}} times`) is read as the user it names
+ * acts. What stands among its words is read before any of it runs, so in a line of several users nothing says
+ * whose it is.
+ */
+export function readAsNamed(line: string, read: () => Plan): Plan {
+  const plan = read();
+  const ofActing = (text: string) => references(text).filter(({ raw }) => /\$USER\b/.test(raw));
+  const [among] = ofActing(line);
+  if (!among || ofActing(line).length === ofActing(plan.sentence).length) return plan;
+  const acting = userActing();
+  let now = acting;
+  const phrases = allActions(plan.actions).filter((a) => a.word !== 'group');
+  const who = new Set(phrases.map(({ actor }) => (now = actor === undefined ? now : String(resolve(actor)))));
+  if (who.size > 1)
+    throw new PbError(
+      'E_INPUT',
+      `{{${among.raw}}} stands among the words of a line in which ${[...who].join(' and ')} act`,
+      {
+        possibleCause: `this may be because such a word is read before the line runs, when nothing says whose it is ({{${among.raw.replace('$USER', '$USERS.<name>')}}} does, or a line for each)`,
+      },
+    );
+  const [name = acting] = who;
+  if (name === acting) return plan;
+  const scope = currentScope().child('step', line);
+  setSettings(scope, { user: name });
+  return runInScope(scope, read);
+}
+
 /** The user a block or a line says acts here is one there is. */
 export function needActing(name = userActing()): void {
   if (name !== SELF) needUser(name);
 }
 
-/** The users a line names that there are none of, as far as its words tell before it runs. */
+/** The users a line names, to act or to be read, that there are none of, as far as its words tell before it runs. */
 export function unknownUsers(plan: Plan): string[] {
-  const named = allActions(plan.actions)
+  const acting = allActions(plan.actions)
     .flatMap(({ actor, setting, value }) => [actor, setting === 'user' ? value : undefined])
     .filter((name): name is string => name !== undefined && name !== SELF && !hasReference(name));
-  return [...new Set(named)].flatMap((name) => {
+  const read = references(plan.sentence).flatMap(({ raw }) =>
+    [...raw.matchAll(/\$USERS\.(?:`([^`{]*)`|([\w-]+))/g)].map(([, quoted, bare]) => quoted ?? bare!),
+  );
+  return noSuch([...acting, ...read]);
+}
+
+/** Who acts by what a profile's own settings say, where there is no such user in it. */
+export function unknownActing(cwd: string, profile: string): string[] {
+  const { user } = profileSettings(cwd, profile);
+  return typeof user === 'string' && user !== SELF && !hasReference(user) ? noSuch([user]) : [];
+}
+
+/** What is said of each name there is no user of. */
+const noSuch = (names: string[]): string[] =>
+  [...new Set(names)].flatMap((name) => {
     try {
       needUser(name);
       return [];
@@ -100,7 +138,6 @@ export function unknownUsers(plan: Plan): string[] {
       return [(e as Error).message];
     }
   });
-}
 
 // ---------- what is known of a user ----------
 
@@ -112,7 +149,7 @@ interface Worked {
 }
 const worked = new WeakSet<object>();
 const isWorked = (v: unknown): v is Worked => !!v && typeof v === 'object' && worked.has(v);
-/** The definitions of every such piece: what a phrase holds once it has been read ahead. */
+/** The definitions of every such piece. */
 const ofUsers = new WeakSet<Definition>();
 
 /** The code of a user's file as definitions, each where it stands: what each gave last is remembered with the file. */
@@ -194,11 +231,11 @@ definePartsBuiltIn(
     example: 'email',
     about:
       'The user the steps act as here (the setting `user`): its name and every value its definition gives, each worked out as it is read. Nothing where none acts.',
-    why() {
+    why(ref) {
       const name = userActing();
       return name === SELF
         ? `this may be because no user acts here: a line names one (User "Alice" clicks …), or a block does (profile: { user: 'Alice' })`
-        : `this may be because nothing of that name is known of the user "${name}" (${needUser(name).own.file})`;
+        : whyNothingOf(needUser(name), pathIn(ref));
     },
   },
 );
@@ -209,45 +246,53 @@ definePartsBuiltIn(
   {
     example: 'Bob.email',
     about: 'Every user of the project by its name, whoever acts: the same values as $USER.',
+    why(ref) {
+      const [name = '', ...path] = pathIn(ref);
+      const user = usersInForce().find((h) => h.key === name);
+      return user ? whyNothingOf(user, path) : 'this may be because no user of the project goes by that name';
+    },
   },
 );
 
-/** What is stored under a name, as it is written: nothing is worked out for it. */
-function stored(name: string): unknown {
-  for (let s: Scope | undefined = currentScope(); s; s = s.parent)
-    if (s.map.has(name)) return s.map.read(name);
-  return runMap().has(name) ? runMap().read(name) : treeValue(name);
-}
+/** The names a path into a user is made of; none for an expression, which says no one place. */
+const pathIn = (ref: string): string[] =>
+  /^\$USERS?(?:\.(?:`[^`]*`|[\w-]+))+$/.test(ref.trim())
+    ? [...ref.matchAll(/\.(?:`([^`]*)`|([\w-]+))/g)].map(([, quoted, bare]) => quoted ?? bare!)
+    : [];
 
-/** Whether a reference reads a user, itself or through what is stored under the names it reads. */
-function readsUser(ref: string, seen: Set<string>): boolean {
-  if (/\$USERS?\b/.test(ref)) return true;
-  return referenceRoots(`{{${ref}}}`).some((name) => {
-    if (seen.has(name)) return false;
-    seen.add(name);
-    const v = stored(name);
-    const texts = phraseStrings(v instanceof ValueMap ? v.values() : v);
-    return texts.some((t) => references(t).some((r) => readsUser(r.raw, seen)));
-  });
-}
-
-/**
- * Do a phrase, which reads what it says without waiting, with what code works out of a user worked out
- * before it: each reference of the phrase that comes to a user is read ahead, and what the code gave is
- * held until the phrase is done.
- */
-export async function withUsers<T>(a: StepAction, run: () => Promise<T>): Promise<T> {
-  const refs = new Set(phraseStrings(a).flatMap((t) => references(t).map((r) => r.raw)));
-  // A phrase that reads nothing, and a project whose users are plain values, pay nothing.
-  if (!refs.size || !usersInForce().some((h) => standing(h).some((x) => holdsWorked(valuesWritten(x)))))
-    return run();
-  const releases: (() => void)[] = [];
-  try {
-    for (const ref of refs)
-      if (readsUser(ref, new Set()))
-        await lookFor(ref, false, (uses) => releases.push(holdUsed(uses.filter((u) => ofUsers.has(u.def)))));
-    return await run();
-  } finally {
-    for (const release of releases) release();
+/** Why a path into a user finds nothing: no such value, or one that is there and leads nowhere. */
+function whyNothingOf(h: HeldDefinition, path: string[]): string {
+  const of = `of the user "${h.key}" (${h.own.file})`;
+  const [first, ...inside] = path;
+  // The file that says it, the innermost: its value there is whole.
+  const files = standing(h).reverse().map(mapWritten);
+  const at = files.find((m) => first !== undefined && m && Object.hasOwn(m, first));
+  let v: unknown = at?.[first!];
+  let name = first ?? '';
+  for (const part of inside) {
+    if (typeof v !== 'object' || v === null || isWorked(v)) break;
+    if (!Object.hasOwn(v, part)) return `this may be because "${name}" ${of} has no "${part}"`;
+    v = (v as Record<string, unknown>)[part];
+    name = `${name}.${part}`;
   }
+  if (!at) return `this may be because nothing of that name is known ${of}`;
+  return isWorked(v)
+    ? `this may be because the code of "${name}" ${of} gives nothing there`
+    : typeof v === 'string' && hasReference(v)
+      ? `this may be because "${name}" ${of} is there as ${v}, and that finds nothing`
+      : `this may be because "${name}" ${of} is there and holds nothing`;
 }
+
+/** The map of values a file writes for a user, or leads to; undefined where its code gives them. */
+function mapWritten(h: HeldDefinition): Record<string, unknown> | undefined {
+  const v = valuesWritten(h);
+  const ref = typeof v === 'string' ? onlyReference(v) : undefined;
+  const all = ref !== undefined ? keptUnder(ref) : v;
+  return all && typeof all === 'object' && !isWorked(all) ? (all as Record<string, unknown>) : undefined;
+}
+
+/** Whether code works out some of what is known of a user in force: only then is it looked for in what a line reads. */
+export const codeOfUsers = (): boolean =>
+  usersInForce().some((h) => standing(h).some((x) => holdsWorked(valuesWritten(x))));
+/** Whether a definition is a piece of what is known of a user. */
+export const isOfUser = (def: Definition): boolean => ofUsers.has(def);

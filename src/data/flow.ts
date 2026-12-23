@@ -54,6 +54,8 @@ export interface FlowCall {
   context?: boolean;
   /** Its steps take the settings its own blocks say, not its caller's. */
   ownSettings?: boolean;
+  /** Told of the scope its steps run in before they do: what the step that runs it says of it (internal). */
+  begins?: (scope: Scope) => void;
 }
 
 /**
@@ -136,6 +138,7 @@ function placeOfRun(name: string, call: FlowCall): { scope: Scope; told: ValueMa
   const scope = new Scope('step', name, within);
   scope.settingsParent = call.ownSettings ? master : caller;
   flowScopes.add(scope);
+  call.begins?.(scope);
   return { scope, told: call.as !== undefined ? own! : toldOf(name, caller, own) };
 }
 

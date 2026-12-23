@@ -953,13 +953,15 @@ function substituteNested(raw: string, o: ResolveOptions): string {
         if (quote) {
           if (c === '\\') i++;
           else if (c === quote) quote = '';
-        } else if (c === '"' || c === "'") quote = c;
+        } else if (c === '"' || c === "'" || c === '`') quote = c;
       }
       out += p.text;
       continue;
     }
     const v = resolveRef(p.raw, { ...o, display: false }).value;
-    if (quote) out += textOf(v).replace(/[\\"']/g, '\\$&');
+    // Between backticks stands a name already.
+    if (quote === '`') out += textOf(v);
+    else if (quote) out += textOf(v).replace(/[\\"']/g, '\\$&');
     else if (typeof v === 'number' || /\[\s*$/.test(out))
       out += typeof v === 'number' ? String(v) : JSON.stringify(v);
     else out += queryName(textOf(v));
@@ -1529,12 +1531,22 @@ function resolveTemplate(src: string, o: ResolveOptions): unknown {
   return out;
 }
 
+let definitionsHere = (): void => {};
+/** Told before a template that names a function or a user is read: they are those of the profile in force where it is read. */
+export function onDefinedRead(putInForce: typeof definitionsHere): void {
+  definitionsHere = putInForce;
+}
+const asDefinedHere = (text: string): void => {
+  if (/\$[A-Za-z]/.test(text)) definitionsHere();
+};
+
 /**
  * Resolve a template. A template that is exactly one reference keeps the value's
  * type; otherwise the result is text. Non-strings pass through unchanged.
  */
 export function resolve<T = unknown>(template: unknown, opts: ResolveOptions = {}): T {
   if (typeof template !== 'string') return template as T;
+  asDefinedHere(template);
   const top = holeDepth === 0;
   if (top) {
     holes = [];
@@ -1570,6 +1582,7 @@ export function resolveReference(
   raw: string,
   opts: ResolveOptions = {},
 ): { value: unknown; missing: boolean } {
+  asDefinedHere(raw);
   const top = holeDepth === 0;
   if (top) {
     holes = [];

@@ -36,6 +36,7 @@ export {
   memberVariants,
   typesWithMember,
   checkCategories,
+  onTypesRead,
   registerCategory,
   rolesOfTypes,
   slotOf,

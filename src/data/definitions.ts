@@ -56,6 +56,8 @@ export interface Definition {
   fn: DefinitionFn;
   /** The kind of value it gives, written as a slot of a line writes it (`money`, `red/blue`). */
   gives?: string;
+  /** What it gives as it is written, where that is no code's to say: its references are read with it. */
+  says?: unknown;
   /** Async definitions (a subflow) are worked out by settleDefinitions before a template reads them. */
   async?: boolean;
   last?: unknown;
@@ -246,6 +248,19 @@ export async function settleDefinition(def: Definition, from: Scope = currentSco
 const scopeDefs = new WeakMap<Scope, Map<string, Definition>>();
 const globalDefs = new Map<string, Definition>();
 
+/** What a ready-made caching carries where its maker does not give the value at once. */
+const WAITS = Symbol('waits');
+const waits = (v: unknown): boolean =>
+  typeof v === 'function' && (v.constructor.name === 'AsyncFunction' || WAITS in v);
+
+/** Whether a definition read from a scope is async: what is read there is looked through for one only then. */
+export function definitionsWait(from: Scope = currentScope()): boolean {
+  const some = (defs?: Map<string, Definition>) =>
+    !!defs && [...defs.values()].some((d) => d.async || d.pending);
+  for (let s: Scope | undefined = from; s; s = s.parent) if (some(scopeDefs.get(s))) return true;
+  return some(globalDefs);
+}
+
 function makeDef(name: string, v: unknown, async?: boolean): Definition {
   const n = name.trim();
   if (!n || /[.[\]]/.test(n)) throw new PbError('E_INPUT', `bad definition name "${name}": use a plain name`);
@@ -254,7 +269,8 @@ function makeDef(name: string, v: unknown, async?: boolean): Definition {
     name: n,
     fn,
     made: 0,
-    ...(async || (typeof v === 'function' && v.constructor.name === 'AsyncFunction') ? { async: true } : {}),
+    says: typeof v === 'function' ? (v as { says?: unknown }).says : v,
+    ...(async || waits(v) ? { async: true } : {}),
   };
 }
 
@@ -375,46 +391,42 @@ const fresh = (ctx: DefinitionContext, o: CacheOptions): boolean =>
   ctx.made === 0 ||
   (o.maxAge !== undefined && ctx.lastAt !== undefined && ctx.now - ctx.lastAt > durationMs(o.maxAge));
 
+const asItsMaker = (make: Make, fn: DefinitionFn): DefinitionFn =>
+  waits(make) ? Object.assign(fn, { [WAITS]: true }) : fn;
+
 /**
  * Ready-made caching definitions. Each wraps a maker:
  * `cache.oncePerPass(generate.guid())`.
  */
 export const cache = {
   /** Made once, then the same value whenever it is used. */
-  once:
-    (make: Make, o: CacheOptions = {}): DefinitionFn =>
-    (ctx) =>
-      fresh(ctx, o) ? make(ctx) : ctx.keep(),
+  once: (make: Make, o: CacheOptions = {}): DefinitionFn =>
+    asItsMaker(make, (ctx) => (fresh(ctx, o) ? make(ctx) : ctx.keep())),
   /** One value per pass of the nearest loop (a new one each pass, and when the loop runs again); outside a loop, one per test. */
-  oncePerPass:
-    (make: Make, o: CacheOptions = {}): DefinitionFn =>
-    (ctx) =>
+  oncePerPass: (make: Make, o: CacheOptions = {}): DefinitionFn =>
+    asItsMaker(make, (ctx) =>
       fresh(ctx, o) ||
       ctx.lastKeys?.loop !== ctx.keys.loop ||
       ctx.lastKeys?.pass !== ctx.keys.pass ||
       ctx.lastKeys?.test !== ctx.keys.test
         ? make(ctx)
         : ctx.keep(),
+    ),
   /** One value per step using it (the parent step the name is read in). */
-  oncePerStep:
-    (make: Make, o: CacheOptions = {}): DefinitionFn =>
-    (ctx) =>
+  oncePerStep: (make: Make, o: CacheOptions = {}): DefinitionFn =>
+    asItsMaker(make, (ctx) =>
       fresh(ctx, o) || ctx.lastKeys?.step !== ctx.keys.step ? make(ctx) : ctx.keep(),
+    ),
   /** One value per test. */
-  oncePerTest:
-    (make: Make, o: CacheOptions = {}): DefinitionFn =>
-    (ctx) =>
+  oncePerTest: (make: Make, o: CacheOptions = {}): DefinitionFn =>
+    asItsMaker(make, (ctx) =>
       fresh(ctx, o) || ctx.lastKeys?.test !== ctx.keys.test ? make(ctx) : ctx.keep(),
+    ),
   /** The same value for a time, then a new one. */
-  forTime:
-    (time: number | string, make: Make): DefinitionFn =>
-    (ctx) =>
-      fresh(ctx, { maxAge: time }) ? make(ctx) : ctx.keep(),
+  forTime: (time: number | string, make: Make): DefinitionFn =>
+    asItsMaker(make, (ctx) => (fresh(ctx, { maxAge: time }) ? make(ctx) : ctx.keep())),
   /** A new value every time it is used (what a plain function does; written out for reading). */
-  never:
-    (make: Make): DefinitionFn =>
-    (ctx) =>
-      make(ctx),
+  never: (make: Make): DefinitionFn => asItsMaker(make, (ctx) => make(ctx)),
 };
 
 // ---------- generators ----------

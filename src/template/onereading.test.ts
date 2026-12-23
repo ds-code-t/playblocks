@@ -87,6 +87,21 @@ test('a `|` in a name of a path is told how a path writes it, and what is told t
   assert.equal(resolve('{{a.`x|y`.z}}', { values: { a: { 'x|y': { z: 7 } } } }), 7);
 });
 
+test('a name in backticks is read whole, whatever is in it, and may come from a reference', () => {
+  const people = {
+    "O'Neil": { email: 'o' },
+    'a"b': { email: 'q' },
+    'c}}d': { email: 'b' },
+    'A B': { email: 's' },
+  };
+  const values = { people, who: "O'Neil", ab: 'A B' };
+  const read = (text: string) => resolve(text, { values });
+  assert.equal(read("to {{people.`O'Neil`.email}} and {{who}}"), "to o and O'Neil");
+  assert.equal(read('{{people.`a"b`.email}}{{people.`c}}d`.email}}'), 'qb');
+  assert.equal(read('{{people.`{{who}}`.email}}{{people.`{{ab}}`.email}}'), 'os');
+  assert.equal(read("{{$join([people.`O'Neil`.email, '{{ab}}'], '-')}}"), 'o-A B');
+});
+
 test('the head of a reference has one reading: layers, a source, or none', () => {
   assert.deepEqual(reference.readHead('run,test: x.y'), { layers: ['run', 'test'], rest: 'x.y', at: 9 });
   assert.equal(reference.readHead('env:HOME').source, 'env');

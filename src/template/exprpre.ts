@@ -43,7 +43,7 @@ function refEnd(src: string, at: number): number {
       depth--;
       i++;
       if (!depth) return i + 1;
-    } else if (depth > 1 && (c === '"' || c === "'")) q = c;
+    } else if (depth > 1 && (c === '"' || c === "'" || c === '`')) q = c;
   }
   return -1;
 }

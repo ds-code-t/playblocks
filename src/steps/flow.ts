@@ -16,12 +16,13 @@ import {
   onFlowCall,
   runInScope,
   runOf,
+  type Scope,
   step,
 } from '../data/index.ts';
 import { standsFor } from '../lexicon/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { later, PbError, withArticle } from '../registry/index.ts';
-import { currentSettings } from '../settings/index.ts';
+import { currentSettings, setSettings } from '../settings/index.ts';
 import { resolve } from '../template/index.ts';
 import { inBackground } from './background.ts';
 import { defineDoer, type DoKit, type TestSide, testSide } from './doers.ts';
@@ -29,6 +30,7 @@ import { isPathRef, loadFlows, pathTarget, runTestByPath, testNamed } from './fl
 import type { StepAction } from './grammar.ts';
 import { endTest, softFail } from './outcome.ts';
 import { afterTest, skipCleanups } from './pacing.ts';
+import { userActing } from './users.ts';
 
 /** `run test "…"` that found a flow, or `run flow "…"` that found a test. */
 function notA(want: 'test' | 'flow', key: string, got: string): PbError {
@@ -170,6 +172,10 @@ async function found(
         set,
         isolated: a.isolated,
         ownSettings: a.ownSettings,
+        // Its settings are its own; the user this very phrase names is who runs it.
+        ...(a.ownSettings && a.actor
+          ? { begins: (scope: Scope) => setSettings(scope, { user: userActing() }) }
+          : {}),
         context: a.passContext,
       }),
     tells: true,

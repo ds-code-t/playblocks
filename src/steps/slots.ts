@@ -2,6 +2,7 @@
 // phrase runs, and one it saves goes by the saving rules to the scope its line names. One way for a
 // test's page, a desktop app in it and a live session (an agent's `step`, the Workbench's Try a step).
 import {
+  AsyncDefinitionNeeded,
   changeValue,
   data,
   rootOf,
@@ -38,6 +39,7 @@ import { stepEngine } from './core.ts';
 import type { DoKit } from './doers.ts';
 import { type Plan, parseSentence, type StepAction } from './grammar.ts';
 import { asText, intoField, textReadAs, valueReadAs } from './readas.ts';
+import { readAsNamed } from './users.ts';
 
 /** A value that is one bare reference as the data side's lazy value (undefined when it is not one form). */
 function oneLazy(src: string): ReturnType<typeof lazyValue> | undefined {
@@ -333,7 +335,9 @@ function wordsFilled(sentence: string): string {
  * text, so a bare {{x}} can stand for a word (`click {{which}} Button`, `is {{not}} checked`). Filled
  * when the step runs, never at a save check.
  */
-export function readStep(line: string): Plan {
+export const readStep = (line: string): Plan => readAsNamed(line, () => readFilled(line));
+
+function readFilled(line: string): Plan {
   const sentence = wordsFilled(line);
   try {
     return parseSentence(sentence);
@@ -346,8 +350,9 @@ export function readStep(line: string): Plan {
       if (!f.filled.length || f.text === sentence) throw e;
       recordEvent({ type: 'deep', kind: 'fill', msg: `${sentence} -> ${f.text}` });
       return parseSentence(f.text);
-    } catch {
-      throw e;
+    } catch (why) {
+      // One that code still has to work out is waited for, and the line is read again.
+      throw why instanceof AsyncDefinitionNeeded ? why : e;
     }
   }
 }

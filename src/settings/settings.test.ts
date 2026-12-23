@@ -19,6 +19,7 @@ import {
   clearByLine,
   currentSettings,
   envLayer,
+  holdSettings,
   LAUNCH_ENV,
   launchRows,
   masterSettings,
@@ -30,6 +31,7 @@ import {
   runReachOf,
   runSettings,
   setByLine,
+  setSettings,
   settingsByBlocks,
   settingsWithSources,
   startProfile,
@@ -1024,4 +1026,55 @@ test('whoever follows the settings hears what a block or a line changed, each pi
     ['heard', 'set', ['waitTime', 7, 8, 'test "heard"']],
     ['heard', 'clear', ['waitTime', 8, 7, 'line 1']],
   ]);
+});
+
+test('a line goes by the settings it began with and by what is set from inside it; the others see both', (t) => {
+  inProject(t, () => {
+    withScope('test', 't', () => {
+      const block = currentScope();
+      const wait = () => currentSettings().waitTime;
+      const set = (n: number) => setByLine('waitTime', { given: n, written: String(n), from: 'a line' });
+      const line = (name: string) => {
+        const hold = holdSettings();
+        const scope = new Scope('step', name, block);
+        hold(scope);
+        return <T>(fn: () => T): T => runInScope(scope, fn);
+      };
+      profile({ waitTime: 100, stepPause: 1 });
+      const [a, b] = [line('a'), line('b')];
+      a(() => set(200));
+      // What a sets is the block's, and a's own; b goes on as it began.
+      assert.deepEqual([wait(), a(wait), b(wait)], [200, 200, 100]);
+      b(() => set(300));
+      assert.deepEqual([wait(), a(wait), b(wait)], [300, 200, 300]);
+      // Of what it did not set itself, each has what it began with; one that begins now has it all.
+      profile({ stepPause: 2 });
+      const pause = () => currentSettings().stepPause;
+      assert.deepEqual([pause(), a(pause), b(pause), line('c')(pause)], [2, 1, 1, 2]);
+      // A line inside a line began in it: what it sets reaches both, and no line beside them.
+      a(() => {
+        const hold = holdSettings();
+        const inner = new Scope('step', 'inner', currentScope());
+        hold(inner);
+        runInScope(inner, () => {
+          assert.equal(wait(), 200);
+          set(400);
+          assert.equal(wait(), 400);
+        });
+      });
+      assert.deepEqual([wait(), a(wait), b(wait)], [400, 400, 300]);
+      // To clear is for what the line itself finds set there.
+      const d = line('d');
+      d(() => clearByLine('waitTime'));
+      assert.deepEqual([wait(), a(wait), b(wait), d(wait)], [100, 400, 300, 100]);
+      // What runs on after its line, a flow left in the background, is in the line's blocks still.
+      const left = b(() => {
+        const flowScope = new Scope('step', 'a flow', block);
+        flowScope.settingsParent = currentScope();
+        return flowScope;
+      });
+      setSettings(block, { waitTime: 500 });
+      assert.deepEqual([wait(), runInScope(left, wait)], [500, 300]);
+    });
+  });
 });

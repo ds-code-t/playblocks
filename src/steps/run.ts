@@ -40,7 +40,6 @@ import {
   step,
   EndSignal,
   flowAround,
-  holdDefinitions,
   runInScope,
   useStepRunner,
 } from '../data/index.ts';
@@ -111,9 +110,10 @@ import {
   ready,
   retake,
 } from './pagefind.ts';
-import { ensureProfile, profileDefinitions, warnIfDistrusted } from './profiles.ts';
+import { ensureProfile, profileDefinitions, profileHere, warnIfDistrusted } from './profiles.ts';
 import {
   currentSettings,
+  holdSettings,
   runSettings,
   SETTINGS_DEFAULTS,
   type Settings,
@@ -276,7 +276,7 @@ import {
   underTheHood,
   type WheneverRow,
 } from './grammar.ts';
-import { givenDefinition, givesName, namesRead, workOutGiven } from './givenline.ts';
+import { givenDefinition, givesName, workOutGiven } from './givenline.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import {
   allActions,
@@ -372,7 +372,8 @@ import {
   reuseFile,
   withLock,
 } from './session.ts';
-import { actAs, needActing, userActing, withUsers } from './users.ts';
+import { actAs, needActing, userActing } from './users.ts';
+import { withWorkedOut } from './workedout.ts';
 export type { StepMode };
 
 export interface PbOptions {
@@ -734,6 +735,11 @@ export async function itemsOf(
   ctxIn?: RunCtx,
 ): Promise<Items> {
   if (Array.isArray(what)) return { items: what };
+  profileHere();
+  return withWorkedOut(what, () => itemsNow(what, ctxIn));
+}
+
+async function itemsNow(what: string | LexOperand | Description, ctxIn?: RunCtx): Promise<Items> {
   if (typeof what !== 'string') {
     if (!('kind' in what)) {
       const ctx = ctxIn ?? (await newCtx({}, info()));
@@ -912,6 +918,10 @@ interface RunCtx {
   caller: Scope;
   /** The line's own scope: what a save `to the step` goes into. */
   line?: Scope;
+  /** The group a user it names acts in to its end, where that is not the caller's: a line that is asked leaves nobody acting. */
+  asked?: Scope;
+  /** What the line has said of who acts, one for all its places. */
+  says: { user?: boolean };
   prev?: Locator;
   /** The element a leading context phrase scoped the following phrases to. */
   root?: Locator;
@@ -1423,9 +1433,12 @@ async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
  * Who does a phrase, and where: a user it names acts for the rest of the group, in the browser the steps are
  * in (users and browsers are separate entities, AGENTS.md principle 16).
  */
-function placeForActor(a: StepAction, ctx: RunCtx): void {
-  if (a.actor) actAs(text(a.actor), ctx.caller);
+async function placeForActor(a: StepAction, ctx: RunCtx): Promise<void> {
+  // The name is read as whoever acts before it.
+  const { actor } = a;
+  if (actor) actAs(await withWorkedOut(actor, async () => text(actor)), ctx.asked ?? ctx.caller);
   else needActing();
+  if (a.actor || a.setting === 'user') ctx.says.user = true;
   focusCtx(ctx);
 }
 
@@ -1949,24 +1962,16 @@ function lightValue(v: unknown): unknown {
  * what it collected. The full value is kept until the next phrase ({{it}}, a bare "save as"); the
  * phrase's light record (status, time, a small value) goes to the run log.
  */
-/**
- * A phrase runs with the async definitions it names worked out first and held for it (a `where`
- * entry that is an async function, a subflow, works in steps): the runner's resolves are
- * synchronous, so each async definition among the names the phrase's templates read is settled
- * before the phrase and gives that one value for the whole phrase.
- */
 async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   refuseLeftOver('the rest of the step');
+  profileHere();
   // Several joined by an arrow are one.
-  countArrivals(gestures.get(a)?.group ?? [a], ctx);
+  const group = gestures.get(a)?.group;
+  countArrivals(group ?? [a], ctx);
   placesStay(ctx.at);
-  const names = (gestures.get(a)?.group ?? [a]).flatMap(namesRead);
-  const release = names.length ? await holdDefinitions(names) : undefined;
-  try {
-    return await runPhraseHeld(a, ctx, run);
-  } finally {
-    release?.();
-  }
+  // Nothing waits between the phrases of a gesture: what they read is worked out before the first.
+  const go = () => runPhraseHeld(a, ctx, run);
+  return group ? withWorkedOut(group, go) : go();
 }
 
 /**
@@ -2410,9 +2415,11 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     return true;
   },
   truth: (a, ctx) =>
-    truthHere(
-      a,
-      askingOn(a, gaveHere(ctx), () => lexOn(a, ctx)),
+    withWorkedOut(a, () =>
+      truthHere(
+        a,
+        askingOn(a, gaveHere(ctx), () => lexOn(a, ctx)),
+      ),
     ),
   attempt: (a, ctx, quick) =>
     a.there
@@ -2547,12 +2554,14 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     // answers the dialog the moment it opens. In a desktop app the dialog is a window in the app's
     // tree, and the dialog phrase answers it there.
     if (!next.dialog || a.dialog || runsInApp(a, ctx)) return false;
-    placeForActor(next.actor ? next : a, ctx);
+    await placeForActor(next.actor ? next : a, ctx);
     const { session } = there;
     if (session) {
       const answer = () => (next.value === undefined ? undefined : writtenText(next));
       const asking = askingOn(next, ctx.gave, () => lexOn(next, there));
-      const text = asksValues(next) ? await withValues(next, asking, async () => answer()) : answer();
+      const text = await withWorkedOut(next, async () =>
+        asksValues(next) ? withValues(next, asking, async () => answer()) : answer(),
+      );
       session.armed = { action: next.dialog, text };
     }
     return true;
@@ -3442,7 +3451,7 @@ registerFileShape(isSnapshotFile, (v) => snapshotData(new Snapshot(v as Snapshot
 /** Read a line a definition or a value holds as a step of a test is read: its references filled, its secrets known. */
 async function readLine(line: string): Promise<Plan> {
   await codeReady(line);
-  const plan = readStep(line);
+  const plan = await settling(() => readStep(line));
   maskLine(line, plan);
   return plan;
 }
@@ -3486,20 +3495,22 @@ async function linesOn(lines: string[], it: (() => unknown) | undefined, ctx: Ru
 /** Actions already handed to a variant's own way (so "usual" and nested steps do not loop). */
 const ownWay = new WeakSet<StepAction>();
 
+/** Whether what runs here is a verb's own way: a line beside it looks its verbs up as ever. */
+const inAWay = new AsyncLocalStorage<boolean>();
+
 /**
  * "Depending on": when the target's type has variants with their own way for this
  * verb, find which variant the element matched (the first, in order) and run that way: a step
  * sentence with "it" standing for the element (`run "<key>"` for a flow or step by key), or "usual"
  * for the default. The run log says which branch ran.
  */
-let verbDepth = 0;
 async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean; value?: unknown }> {
   const t = a.target;
   if (!t || 'it' in t || listOf(t) || ownWay.has(a) || !ctx.page || isMany(t)) return { done: false };
   // A verb is looked up by name like everything else: the matched variant's, then the type's, then
   // the profile's verb way (a click done the profile's way for every element). A verb's own
   // sentence does not look its verbs up again.
-  if (verbDepth > 0) return { done: false };
+  if (inAWay.getStore()) return { done: false };
   const cat = t.category ? getCategory(t.category) : undefined;
   // A verb way switched off in the profiles is none: the verb is done the usual way again.
   const general = profileDefinitions('verb way').find((h) => h.key === a.word)?.parts?.way as
@@ -3574,30 +3585,27 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   });
   ctx.prev = loc;
   ownWay.add(a);
-  verbDepth++;
-  try {
-    // A way is one line or several, each a step sentence (`run "<key>"` runs a flow or step by key),
-    // run in order as one step.
-    // The value the step typed or chose is {{value}} in each sentence.
-    const sentences = wayLines(way, a.value !== undefined ? String(resolve(a.value)) : '');
-    const title =
-      sentences.length === 1 ? sentences[0] : `${sentences[0]} (and ${sentences.length - 1} more lines)`;
-    const value = await step(
+  // A way is one line or several, each a step sentence (`run "<key>"` runs a flow or step by key),
+  // run in order as one step.
+  // The value the step typed or chose is {{value}} in each sentence.
+  const sentences = wayLines(way, a.value !== undefined ? String(resolve(a.value)) : '');
+  const title =
+    sentences.length === 1 ? sentences[0] : `${sentences[0]} (and ${sentences.length - 1} more lines)`;
+  const value = await inAWay.run(true, () =>
+    step(
       title,
       // `it` is the element on every line of the way.
       () => linesOn(sentences, () => void (ctx.prev = loc), ctx),
       { box: true },
-    );
-    // A way gives back what the verb promises, whatever its last line gave: a verb acting on the
-    // element gives the element (`it` after it is the element), as the built-in one does.
-    if (verbRead(a.word)?.gives?.shape === 'the element') {
-      ctx.prev = loc;
-      return { done: true, value: undefined };
-    }
-    return { done: true, value };
-  } finally {
-    verbDepth--;
+    ),
+  );
+  // A way gives back what the verb promises, whatever its last line gave: a verb acting on the
+  // element gives the element (`it` after it is the element), as the built-in one does.
+  if (verbRead(a.word)?.gives?.shape === 'the element') {
+    ctx.prev = loc;
+    return { done: true, value: undefined };
   }
+  return { done: true, value };
 }
 
 /** Does a word work the thing it acts on (the tag `operates`), which an inert one refuses? */
@@ -3841,15 +3849,15 @@ async function inItsPlace<T>(
   }
 }
 
-/** Run one phrase as the user it names, with what it reads of a user worked out. */
+/** Run one phrase as the user it names, with what it reads worked out. */
 async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // no and not with actions do nothing: the short no-action label.
   if (a.noAction) {
     noActionLabel(a, a.noAction);
     return undefined;
   }
-  placeForActor(a, ctx);
-  return withUsers(a, () => runWhereItIs(a, ctx));
+  await placeForActor(a, ctx);
+  return withWorkedOut(a, () => runWhereItIs(a, ctx));
 }
 
 /** Run one phrase where it belongs: in the browser or app it names, the app in focus, or the page. */
@@ -4450,12 +4458,12 @@ async function lineHolds(
   ctx: RunCtx,
   timeout: number,
 ): Promise<boolean> {
-  const there = PAGE_SIDE.enter(ctx);
+  // In a scope of its own, as a step is: it leaves nothing behind, nor the user it names acting.
+  const asked = data.scope.child('step', 'a line asked');
+  holdSettings()(asked);
+  const there = { ...PAGE_SIDE.enter(ctx), asked, says: {} };
   try {
-    // In a scope of its own, as a step is: it leaves nothing behind.
-    await runInScope(data.scope.child('step', 'a line asked'), () =>
-      throwing(() => runPlan(actions, askingSide(timeout), there)),
-    );
+    await runInScope(asked, () => throwing(() => runPlan(actions, askingSide(timeout), there)));
     return true;
   } catch (e) {
     if (!passable(e)) throw e;
@@ -4509,7 +4517,16 @@ async function newCtx(
   // Steps act in the browser in focus: the test's own page, or one a step opened. A sentence may
   // open its first browser itself.
   const page = currentPage() as Page;
-  const ctx: RunCtx = { page, mode, timeout: opts.timeout, caller: data.scope, ti, at: {}, been: new Set() };
+  const ctx: RunCtx = {
+    page,
+    mode,
+    timeout: opts.timeout,
+    caller: data.scope,
+    ti,
+    at: {},
+    been: new Set(),
+    says: {},
+  };
   focusCtx(ctx);
   useInside(ctx);
   ctx.started = { focus: focusHere(ti), inside: insideOf.getStore() };
@@ -4528,7 +4545,7 @@ export async function runSentence(
   // The failure-mode slot: verify in front of an action is soft, try is
   // ignore; a try gives back whether the step worked.
   const slot = failureSlot(sentence);
-  const plan = readStep(slot?.rest ?? sentence); // one that cannot be read is refused, never tried and ignored
+  const plan = await settling(() => readStep(slot?.rest ?? sentence)); // one that cannot be read is refused, never tried and ignored
   // A mode word that only shows once the line is filled counts as one that is written.
   const mode = slot ?? (plan.ifItFails ? failureSlot(plan.sentence) : undefined);
   if (mode) {
@@ -4545,6 +4562,7 @@ export async function runSentence(
     caller: data.scope,
     at: {},
     been: new Set(),
+    says: {},
   };
   Object.assign(ctx, {
     session: browserOf(at),
@@ -4616,6 +4634,7 @@ async function lineStep(
   }
   // A named profile switched on around here runs its body first (its standalone whenever lines).
   await runProfileBodies(data.scope);
+  const hold = holdSettings();
   // The profile in force before the sentence is read: its types are names the grammar knows.
   ensureProfile(currentSettings().profile);
   await codeReady(sentence);
@@ -4668,8 +4687,10 @@ async function lineStep(
   // templates only ever fill values.
   if (/\$[A-Z]/.test(sentence)) await refreshReserved(sentence, currentSettings().liveCache);
   let plan: Plan;
+  profileHere();
   try {
-    plan = readStep(opts.dynamic ? String(resolve(sentence)) : sentence);
+    // A word or a number of the line may be one that code works out ({{$USER.num}} times).
+    plan = await settling(() => readStep(opts.dynamic ? String(resolve(sentence)) : sentence));
   } catch (e) {
     // A line that is refused is a step that failed, in the report and the record as any other.
     maskUnread(sentence);
@@ -4741,7 +4762,7 @@ async function lineStep(
         possibleCause:
           'this may be because the step has no name, and only a named step can be reused (pb(sentence, { name: \'logIn\', reuse: \'run\' }), or run "Log in" as "logIn")',
       });
-    return reuseStep(sentence, name, opts, ctx);
+    return reuseStep(sentence, name, opts, ctx, hold);
   }
   // What is told of a named step is live: running now, and how many times it has run.
   const own = await mapsOfStep(opts, told).catch((e) =>
@@ -4776,6 +4797,8 @@ async function lineStep(
         () =>
           gather({ own }, async () => {
             refuseClosed(opts.page);
+            // What a line beside it sets meanwhile, who acts there too, is not this one's.
+            hold(data.scope);
             // "Since the last block" starts at the step before this one (past checks).
             noteBlockStart(ti);
             await recordChanges(ctx.page);
@@ -5031,7 +5054,13 @@ interface KeptStep {
  * optional check passes. Workers take turns through a lock; the reporter deletes kept results when
  * a run starts, so nothing carries to the next run.
  */
-async function reuseStep(sentence: string, name: string, opts: PbOptions, ctx: RunCtx): Promise<unknown> {
+async function reuseStep(
+  sentence: string,
+  name: string,
+  opts: PbOptions,
+  ctx: RunCtx,
+  hold: ReturnType<typeof holdSettings>,
+): Promise<unknown> {
   const file = reuseFile(name);
   return withLock(file, async () => {
     if (existsSync(file)) {
@@ -5054,11 +5083,18 @@ async function reuseStep(sentence: string, name: string, opts: PbOptions, ctx: R
   async function runAndKeep(): Promise<unknown> {
     const saved: Saved[] = [];
     const plan = await readLine(sentence);
-    const acting = userActing(ctx.caller);
+    let user: string | undefined;
     const own = mapNamed(name, sentence);
     // What a flow's run under the key tells of itself stands.
     const run = opts.name ? beginRun(own) : undefined;
-    const go = () => gather({ saved, own: run ? [own] : [] }, () => runLine(plan, ctx));
+    const go = () =>
+      gather({ saved, own: run ? [own] : [] }, async () => {
+        hold(data.scope);
+        const r = await runLine(plan, ctx);
+        // Kept whoever acted before it: a test that finds the step done goes on as the user its line says.
+        if (ctx.says.user) user = userActing();
+        return r;
+      });
     const how = { box: opts.box ?? true, kind: opts.kind, tags: opts.tags };
     const result = await step(sentence, go, how).catch((e) => {
       run?.tell({ $status: 'failed', $passed: false, $error: { message: (e as Error).message } }, true);
@@ -5069,16 +5105,7 @@ async function reuseStep(sentence: string, name: string, opts: PbOptions, ctx: R
     const state = s ? await s.context.storageState() : undefined;
     mkdirSync(join(file, '..'), { recursive: true });
     const past = saved.filter((e) => e.map === own.under!.map).map((e) => e.name);
-    const user = userActing(ctx.caller);
-    writeFileSync(
-      file,
-      JSON.stringify({
-        state,
-        left: own.written(),
-        past,
-        ...(user === acting ? {} : { user }),
-      } satisfies KeptStep),
-    );
+    writeFileSync(file, JSON.stringify({ state, left: own.written(), past, user } satisfies KeptStep));
     return result;
   }
 }

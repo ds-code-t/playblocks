@@ -10,7 +10,7 @@ import { recordEvent } from '../records/index.ts';
 import { currentTestInfo, data, step } from '../data/index.ts';
 import { durationMs } from '../lexicon/index.ts';
 import { later, PbError, valueShort } from '../registry/index.ts';
-import { hasReference, isReference, resolve, truthy } from '../template/index.ts';
+import { hasReference, isReference, resolveAsync, truthy } from '../template/index.ts';
 import { startPass, switchedOn } from './loop.ts';
 import { inPlace, itemsOf, pb } from './run.ts';
 import { readQuery } from './bind.ts';
@@ -63,7 +63,7 @@ const MAX_TIME = 10 * 60_000;
 async function holds(c: RepeatCondition): Promise<boolean> {
   if (typeof c === 'function') return truthy(await c());
   const t = c.trim();
-  if (isReference(t)) return truthy(resolve(t));
+  if (isReference(t)) return truthy(await resolveAsync(t));
   // A condition check looks once, briefly, like an inline if's (the "condition look" setting).
   return pb.test(t, { timeout: currentSettings().conditionLook });
 }
@@ -121,7 +121,7 @@ export async function repeat(
   if (o.forEveryRow !== undefined) {
     const r =
       typeof o.forEveryRow === 'string'
-        ? resolve(hasReference(o.forEveryRow) ? o.forEveryRow : `{{${o.forEveryRow}}}`)
+        ? await resolveAsync(hasReference(o.forEveryRow) ? o.forEveryRow : `{{${o.forEveryRow}}}`)
         : o.forEveryRow;
     if (!Array.isArray(r))
       throw new PbError('E_INPUT', `repeat for every row needs a table, got ${valueShort(r)}`, {
@@ -147,7 +147,7 @@ export async function repeat(
     });
   let left: number | undefined = rows?.length ?? list?.items.length;
   if (o.times !== undefined) {
-    const n = Number(typeof o.times === 'string' ? resolve(o.times) : o.times);
+    const n = Number(typeof o.times === 'string' ? await resolveAsync(o.times) : o.times);
     if (!Number.isFinite(n))
       throw new PbError('E_INPUT', `repeat needs a number of times, got ${JSON.stringify(o.times)}`);
     left = Math.floor(n);

@@ -105,7 +105,8 @@ function closeOfRef(src: string, from: number): number {
       if (c === quote) quote = '';
       continue;
     }
-    if (c === "'" || c === '"') quote = c;
+    // In backticks stands a name, whatever is in it (`O'Neil`).
+    if (c === "'" || c === '"' || c === '`') quote = c;
     else if (src.startsWith('{{', i)) {
       depth++;
       i++;
@@ -804,7 +805,7 @@ export function splitArgs(t: any) {
       else if (c === qq) qq = '';
       continue;
     }
-    if (c === '"' || c === "'") qq = c;
+    if (c === '"' || c === "'" || c === '`') qq = c;
     else if ('([{'.includes(c)) depth++;
     else if (')]}'.includes(c)) depth--;
     else if (c === ',' && !depth) {

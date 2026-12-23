@@ -79,6 +79,9 @@ export function useGrammar(defs: ProjectDefinitions | undefined): void {
   given = defs;
 }
 
+/** The definitions used in place of the project's profiles, if any are. */
+export const givenGrammar = (): ProjectDefinitions | undefined => given;
+
 /** The named profile a check reads a file's steps with, in place of the one the settings in force name. */
 let readingNamed: string | undefined;
 

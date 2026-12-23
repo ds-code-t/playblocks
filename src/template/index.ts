@@ -64,6 +64,7 @@ export {
   resolveDeep,
   resolveRaw,
   resolveAsync,
+  onDefinedRead,
   settling,
   onFill,
   setResolveDepthLimit,

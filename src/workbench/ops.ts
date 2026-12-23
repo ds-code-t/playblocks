@@ -80,6 +80,7 @@ import {
   runProblems,
   nameProblems,
   namesKept,
+  unknownActing,
   unknownUsers,
   typeSlips,
   tagFits,
@@ -745,7 +746,13 @@ function definitionProblems(cwd: string): (SpecProblem & { file: string })[] {
           ...(p.asks ? { hint: 'leads nowhere' } : {}),
         });
       // It is put in force as a run under it does, and refused with it.
-      for (const r of underProfile(cwd, name, (refused) => refused)) wrong(r.error, r.own.file);
+      for (const r of underProfile(cwd, name, (refused) => {
+        // Who acts by its settings is a user of it: every test under it stops otherwise.
+        for (const problem of unknownActing(cwd, name))
+          out.push({ file: `profiles/${name}/profile.ts`, line: 0, problem });
+        return refused;
+      }))
+        wrong(r.error, r.own.file);
       for (const d of definitionsOf(cwd, name))
         for (const x of d.outside)
           out.push({

@@ -23,6 +23,7 @@ import {
   clashMessage,
   includeName,
   onActiveBranch,
+  onTypesRead,
   PACKS,
   readInclude,
   registerCategory,
@@ -42,8 +43,8 @@ import {
 import { setProfileServices } from '../calls/index.ts';
 import { setNamedSelectors } from '../select/index.ts';
 import { type Override, setOverrides } from '../snapshot/index.ts';
-import { onCommandReads, setProjectFunctions } from '../template/index.ts';
-import { typesReadOf, valueTypesRefused, withNamedProfile } from './core.ts';
+import { onCommandReads, onDefinedRead, setProjectFunctions } from '../template/index.ts';
+import { givenGrammar, typesReadOf, valueTypesRefused, withNamedProfile } from './core.ts';
 import { writeDefinitions } from './definitionstore.ts';
 import { functionsOf } from './functions.ts';
 import { checkType } from './tags.ts';
@@ -67,8 +68,8 @@ import {
   stopsARun,
 } from './profilefiles.ts';
 import { recordEvent, tagTest } from '../records/index.ts';
-import { readBlockFile, writeBlockFile } from '../data/index.ts';
-import { checkSettings, currentSettings, splitProfile } from '../settings/index.ts';
+import { currentScope, currentTestInfo, readBlockFile, type Scope, writeBlockFile } from '../data/index.ts';
+import { checkSettings, currentSettings, settingsStamp, splitProfile } from '../settings/index.ts';
 import { kinds, PbError } from '../registry/index.ts';
 import { toPosix } from '../paths/index.ts';
 
@@ -113,6 +114,7 @@ let inForceNow: { cwd: string; chain: string[] } | undefined;
  * with its parts worked out; one with no parts is switched off.
  */
 export function profileDefinitions(kind: string): HeldDefinition[] {
+  profileHere();
   return inForceNow ? heldOf(inForceNow.cwd, inForceNow.chain, kind) : [];
 }
 
@@ -146,8 +148,41 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
   return shown;
 }
 
+/** Where in a test the profile in force was last asked for. */
+let askedAt: { scope: Scope; settings: number; inForce: typeof inForce } | undefined;
+const inWorker = process.env.TEST_WORKER_INDEX !== undefined;
+/** A profile is being put in force, or a tool has one of its own there: what is read meanwhile takes that one. */
+let settled = 0;
+
+/**
+ * In a test, the profile of the block this stands in, put in force before something of it is read. The
+ * definitions in force are one set for the whole process, so a flow of another profile leaves its own there,
+ * and a block that runs beside this one puts its own there at any wait of either. So whoever reads some asks
+ * first: a type looked up, a template that names a function or a user, a definition by its kind, a phrase.
+ */
+export function profileHere(): void {
+  if (!inWorker || settled) return;
+  const scope = currentScope();
+  const settings = settingsStamp();
+  if (askedAt?.scope === scope && askedAt.settings === settings && askedAt.inForce === inForce) return;
+  if (!currentTestInfo()) return;
+  putInForce(profileSetting(), process.cwd());
+  askedAt = { scope, settings, inForce };
+}
+onDefinedRead(profileHere);
+onTypesRead(profileHere);
+
 /** The same with every definition that loads: those refused are kept with the profile (`inForce.refused`). */
 function putInForce(name: string | undefined, cwd: string): string | undefined {
+  settled++;
+  try {
+    return handInForce(name, cwd);
+  } finally {
+    settled--;
+  }
+}
+
+function handInForce(name: string | undefined, cwd: string): string | undefined {
   const want = (name ?? '').trim();
   const chain = profileChain(want, cwd);
   // Whatever it defines, what a type of the project's says is known from here on.
@@ -189,14 +224,9 @@ function putInForce(name: string | undefined, cwd: string): string | undefined {
   // A type holds a type's parts, and carries tags and says how states show, of the grammar in force
   // under its chain.
   const holds = (t: TypeEntry): boolean => {
-    try {
-      checkType(t.name, t.def, t.held.own.file, cwd, chain);
-      return true;
-    } catch (e) {
-      if (!(e instanceof PbError)) throw e;
-      refused.push({ own: t.held.own, error: e });
-      return false;
-    }
+    const error = wrongWith(layers, t, () => checkType(t.name, t.def, t.held.own.file, cwd, chain));
+    if (error) refused.push({ own: t.held.own, error });
+    return !error;
   };
   for (const t of fromDefault) unregisterCategory(t);
   fromDefault = [];
@@ -238,13 +268,48 @@ function putInForce(name: string | undefined, cwd: string): string | undefined {
   inForce = { sig, name: shown, refused };
   typesFor = layers;
   const ways = profileDefinitions('verb way').filter((h) => h.parts);
-  recordEvent({
-    type: 'log',
-    level: 'info',
-    msg: `profile "${chain.join(' > ')}" in force: ${inside.length + fromDefault.length} element types${ways.length ? `, verbs ${ways.map((h) => h.key).join(', ')}` : ''}`,
-  });
+  tellOnce(
+    `profile "${chain.join(' > ')}" in force: ${inside.length + fromDefault.length} element types${ways.length ? `, verbs ${ways.map((h) => h.key).join(', ')}` : ''}`,
+  );
   return want ? shown : undefined;
 }
+
+const toldIn = new WeakMap<object, Set<string>>();
+/** What a profile brings is told once in a test, however often blocks of others run beside or between its steps. */
+function tellOnce(msg: string): void {
+  const test = currentTestInfo();
+  const told = (test && toldIn.get(test)) ?? new Set();
+  if (told.has(msg)) return;
+  if (test) toldIn.set(test, told.add(msg));
+  recordEvent({ type: 'log', level: 'info', msg });
+}
+
+const checked = new WeakMap<
+  DefinitionLayer[],
+  { given: unknown; found: Map<HeldDefinition, PbError | undefined> }
+>();
+/**
+ * What is wrong with a type of these layers, asked once while they stand: blocks of two profiles that take
+ * turns put each in force again and again.
+ */
+function wrongWith(layers: DefinitionLayer[], { held }: TypeEntry, check: () => void): PbError | undefined {
+  const given = givenGrammar();
+  let its = checked.get(layers);
+  if (!its || its.given !== given) checked.set(layers, (its = { given, found: new Map() }));
+  const { found: had } = its;
+  if (!had.has(held)) {
+    let error: PbError | undefined;
+    try {
+      check();
+    } catch (e) {
+      if (!(e instanceof PbError)) throw e;
+      error = e;
+    }
+    had.set(held, error);
+  }
+  return had.get(held);
+}
+
 /** The layers whose element types are in force. */
 let typesFor: DefinitionLayer[] | undefined;
 
@@ -325,10 +390,12 @@ export function underProfile<T>(
   look: (refused: RefusedDefinition[]) => T,
 ): T {
   const before = inForce?.name;
+  settled++;
   try {
     putInForce(name, cwd);
     return look(inForce?.refused ?? []);
   } finally {
+    settled--;
     putInForce(before === ROOT_PROFILE ? '' : before, cwd);
   }
 }

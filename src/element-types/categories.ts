@@ -379,6 +379,11 @@ function namesOf(own: string, c: Category): { singular: string[]; plural: string
 }
 
 let index: Map<string, { own: string; plural: boolean }> | undefined;
+let typesHere = (): void => {};
+/** Told before a type is looked up: the types in force are those of the profile where it is looked up. */
+export function onTypesRead(putInForce: typeof typesHere): void {
+  typesHere = putInForce;
+}
 
 /** A type's name as a step writes it: each word with a capital (`sort control` is `Sort Control`). */
 export const titled = (own: string): string =>
@@ -393,6 +398,7 @@ export const titled = (own: string): string =>
  * alias, a plural) that two types answer to is refused here, as the set that brings it loads.
  */
 function names(): Map<string, { own: string; plural: boolean }> {
+  typesHere();
   if (index) return index;
   const m = new Map<string, { own: string; plural: boolean }>();
   const sources = [Object.entries(builtins), branchTypes, custom, profileTypes];

@@ -44,8 +44,8 @@ interface Reserved {
   round: number;
   /** What it holds now, asked each time an expression reads one of its parts; nothing where it holds none. */
   parts?: () => (() => Parts) | undefined;
-  /** Why a reference to it finds nothing now. */
-  why?: () => string;
+  /** Why a reference to it, as it is written, finds nothing now. */
+  why?: (ref: string) => string;
 }
 
 interface Kept {
@@ -117,7 +117,7 @@ export function defineBuiltIn(
 export function definePartsBuiltIn(
   name: string,
   parts: NonNullable<Reserved['parts']>,
-  said: { about: string; example: string; why?: () => string },
+  said: { about: string; example: string; why?: Reserved['why'] },
 ): void {
   define(name, { kind: 'live', fn: () => undefined, parts, builtIn: true, ...said });
 }
@@ -144,7 +144,7 @@ export function builtInReserved(): {
 /** Why a reference finds nothing, where it reads a reserved object that can say. */
 export function reservedWhy(ref: string): string | undefined {
   for (const name of reservedIn(ref)) {
-    const why = table.get(name)!.why?.();
+    const why = table.get(name)!.why?.(ref);
     if (why) return why;
   }
   return undefined;

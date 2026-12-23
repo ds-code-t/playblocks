@@ -25,10 +25,11 @@ export function givenDefinition(a: StepAction): () => unknown {
   const d = a.define!;
   if (d.value !== undefined) {
     const value = d.value;
-    return () => {
+    const fn = () => {
       recordEvent({ type: 'definition', name: d.name, worked: true });
       return a.readAs ? valueReadAs(a, value, resolve(value)) : value;
     };
+    return Object.assign(fn, { says: value });
   }
   const fn = () => {
     throw new PbError('E_INPUT', `"${d.name}" names a thing, found when a step uses {{${d.name}}}`, {
@@ -64,7 +65,7 @@ export function givesName(a: StepAction): void {
 }
 
 /** The names a phrase's templates read. */
-export const namesRead = (a: StepAction): string[] => phraseStrings(a).flatMap(referenceRoots);
+const namesRead = (a: StepAction): string[] => phraseStrings(a).flatMap(referenceRoots);
 
 /** Whether a claim says that a thing is not there, or does not show. */
 const ofAbsence = (c: Claim): boolean =>

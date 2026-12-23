@@ -60,7 +60,7 @@ export {
   type StepMode,
   usePage,
 } from './run.ts';
-export { unknownUsers } from './users.ts';
+export { unknownActing, unknownUsers } from './users.ts';
 export { auditPage } from './audit.ts';
 export { stillLooks } from './capture.ts';
 export { chooseOn, type DriverHost, type PhraseRan, runOnDriver } from './ondriver.ts';

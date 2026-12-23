@@ -18,6 +18,7 @@ import {
   resolve,
   resolveDeep,
   scan,
+  settling,
   takeHoles,
 } from '../template/index.ts';
 import { getAdapter } from './adapters.ts';
@@ -265,7 +266,7 @@ export async function call(
       req = { protocol: 'code' };
       res = { ...(await def.run(values, opts)), ms: 0 };
     } else {
-      req = resolveRequest(def, ropts, opts.unresolved);
+      req = await settling(() => resolveRequest(def, ropts, opts.unresolved));
       const adapter = getAdapter(protocolOf(req));
       effect = adapter.effect(req);
       if (opts.readOnly && effect === 'write') {

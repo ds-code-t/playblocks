@@ -20,6 +20,7 @@ import {
   type ValueMap,
 } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
+import { holdSettings } from '../settings/index.ts';
 import { ownStrand } from './focus.ts';
 import { guarded, type IfItFails, isSoft, unanswered } from './outcome.ts';
 
@@ -81,11 +82,16 @@ export function inBackground(
   // Started inside a `verify`, its failure counts softly, as any step's there.
   const how = opts.ifItFails ?? (isSoft() ? 'soft' : 'stop');
   const entry: Pending = { name, root, run, how, promise: Promise.resolve() };
-  // In the scope it was started from: that says whose run it is, however long it goes on.
-  entry.promise = runInScope(currentScope(), async () => {
+  // In the scope it was started from: that says whose run it is, however long it goes on. It is a group of its
+  // own there, as a flow is: who acts in it, and what a line of it sets, is its own, and the test's stays the test's.
+  const from = currentScope();
+  const own = from.child('step', name);
+  own.settingsParent = from;
+  holdSettings()(own);
+  entry.promise = runInScope(own, async () => {
     // It begins where the steps are now, and leaves them there.
-    const own = () => runAs([run], () => ownStrand(currentTestInfo(), fn, { background: true }));
-    const r = await (how === 'stop' ? guarded('ignore', () => unanswered(own)) : guarded(how, own));
+    const go = () => runAs([run], () => ownStrand(currentTestInfo(), fn, { background: true }));
+    const r = await (how === 'stop' ? guarded('ignore', () => unanswered(go)) : guarded(how, go));
     entry.over = true;
     run.tell({
       $status: r.ok ? 'passed' : how === 'soft' ? 'soft-failed' : 'failed',

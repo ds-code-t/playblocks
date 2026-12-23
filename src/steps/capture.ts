@@ -16,6 +16,7 @@ import { currentSettings, reachOf } from '../settings/index.ts';
 import { type FeedStamp, feedOf } from '../watch/index.ts';
 import { bellListens, bellSaw, phraseBegins } from './bell.ts';
 import { sayProfiles } from './packs.ts';
+import { profileHere } from './profiles.ts';
 import { later } from '../registry/index.ts';
 
 /** How long a read is kept while an exact stamp holds (ms): a safety net, not a timer. */
@@ -103,6 +104,7 @@ export function looksAt(page: Page, next: (look: Look) => void): Look | undefine
 
 /** What decides how a page is read, by the settings and the corrections in force: a read under others is another one. */
 function readUnder(): string {
+  profileHere();
   const { composite, visibility, canvasText, profile, level } = currentSettings();
   return JSON.stringify([composite, visibility, canvasText, profile, level.steps, overridesNow()]);
 }

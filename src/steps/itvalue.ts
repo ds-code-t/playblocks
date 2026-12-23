@@ -129,8 +129,12 @@ export function phraseStrings(x: unknown, out: string[] = [], depth = 0): string
   if (typeof x === 'string') {
     if (hasReference(x)) out.push(x);
   } else if (Array.isArray(x)) for (const v of x) phraseStrings(v, out, depth + 1);
-  else if (x && typeof x === 'object')
+  else if (x && typeof x === 'object') {
+    // A value the evaluator reads holds its reference without the braces.
+    const { quote, text } = x as { quote?: unknown; text?: unknown };
+    if (quote === 'template' && typeof text === 'string') out.push(`{{${text}}}`);
     for (const v of Object.values(x as Record<string, unknown>)) phraseStrings(v, out, depth + 1);
+  }
   return out;
 }
 

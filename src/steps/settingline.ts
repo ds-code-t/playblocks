@@ -3,7 +3,7 @@
 // its own as it starts. Where a line's change goes and what a pin holds is the settings module's.
 import { basename } from 'node:path';
 import type { TestInfo } from '@playwright/test';
-import { currentTestInfo, getTestScope, runningStep, type Scope } from '../data/index.ts';
+import { currentTestInfo, flowScopes, getTestScope, runningStep, type Scope } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError, toldShort } from '../registry/index.ts';
 import {
@@ -27,9 +27,9 @@ const shown = (v: unknown): string =>
 
 /** A block a line's change holds to the end of, in a word. */
 const blockWords = (block: Scope): string =>
-  // Only a flow takes its settings from elsewhere than the block it is in.
+  // Two take their settings by a way of their own: a flow, and what runs in the background.
   block.settingsParent
-    ? `the flow "${block.name}"`
+    ? `the ${flowScopes.has(block) ? 'flow' : 'background run'} "${block.name}"`
     : block.kind === 'test'
       ? currentTestInfo()
         ? 'the test'
