@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dd of docs/plan.md: the second pass of step 5ck (a secret in the picture of a page that moves by itself), to completion
 started: 2026-12-23T12:19:53Z
-last seen: 2026-12-23T13:58:31Z
+last seen: 2026-12-23T13:58:33Z
 inbox mark: 2026-12-23T13:50:15Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-23T13:50:15Z
 - 2026-12-23T12:56:54Z Guards and put-backs done; several pages leave a key in pictures (view transitions, words a style writes, keys in several fields, four corners, a key written letter by letter, a kept page's frame); causes and mends under way
 - 2026-12-23T13:29:15Z The page is being written; the last put-backs and the main cases on the newest main are running
 - 2026-12-23T13:51:07Z The page is done; the whole check runs before the push
+- 2026-12-23T13:58:33Z released step-5dd: The second pass of 5ck is on main: docs/review/2026-12-23-5ck-second-pass.md
