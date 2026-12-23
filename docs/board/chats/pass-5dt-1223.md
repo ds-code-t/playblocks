@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5dt of docs/plan.md: the second pass of step 5cp, to completion
 started: 2026-12-23T14:46:17Z
-last seen: 2026-12-23T14:46:19Z
+last seen: 2026-12-23T15:44:31Z
 inbox mark: 2026-12-23T14:46:17Z
 
 ## Log
 - 2026-12-23T14:46:17Z started: Take step 5dt of docs/plan.md: the second pass of step 5cp, to completion
 - 2026-12-23T14:46:19Z claimed step-5dt
+- 2026-12-23T15:44:31Z 5cp's guards pass, all 22 put-backs of its line fail one; some 1,100 lines run on a page and a session; found so far: on a session them after a verb whose way has a condition is the first alone, after a plain check a page stops on them that were away and are back
