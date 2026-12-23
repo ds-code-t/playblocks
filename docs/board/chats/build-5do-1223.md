@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5do of docs/plan.md: the rest of what the pass of 5bv found (findings 4 to 10), with what steps 5cm and 5cx found, to completion
 started: 2026-12-23T14:47:41Z
-last seen: 2026-12-23T20:47:20Z
+last seen: 2026-12-23T21:28:07Z
 inbox mark: 2026-12-23T21:19:54Z
 
 ## Log
