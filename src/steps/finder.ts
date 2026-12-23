@@ -684,6 +684,8 @@ export interface Finder {
   them(nodes: SNode[]): void;
   /** How many of those `it` stands for the last look, which gave these, did not give. */
   gone(nodes: SNode[]): number;
+  /** Of how many in the last look one of those it did not give could be any, where nothing tells which. */
+  mayBe(nodes: SNode[]): number;
   /** How many elements a thing names now. */
   count(a: StepAction, thing: Target): Promise<number>;
   /** The elements a thing names now, without waiting or revealing. */
@@ -884,8 +886,9 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     o.state().prev = held[0];
     if (held[1]) itIn(h, o.state).itIs(held);
   };
-  const gone = (nodes: SNode[]): number =>
-    eachHeld(o.state().prev).filter((x) => !x.in(h.last!).some((n) => nodes.includes(n))).length;
+  const notIn = (nodes: SNode[]) =>
+    eachHeld(o.state().prev).filter((x) => !x.in(h.last!).some((n) => nodes.includes(n)));
+  const gone = (nodes: SNode[]): number => notIn(nodes).length;
   /** `them`: each of several held that is there, by its identity; after it `it` is those it was on. */
   const eachHeldNow = async (a: StepAction, q: Query, visit: (n: SNode) => Promise<unknown>) => {
     const all = eachHeld(q);
@@ -1064,6 +1067,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     acted: (a) => a.nameAs && actedOn.get(a.nameAs),
     them,
     gone,
+    mayBe: (nodes) => notIn(nodes).reduce((n, x) => n || x.mayBe(h.last!), 0),
     async count(a, thing) {
       const q = desc(a, thing);
       const snap = await look();

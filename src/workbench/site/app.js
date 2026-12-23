@@ -5241,12 +5241,13 @@
     },
     { passive: false },
   );
-  // Keys: a printable character is typed; any other key (or one with Ctrl, Alt or Meta) is pressed.
+  // Keys: a printable character is typed, whatever types it; any other key (or one with Ctrl, Alt or Meta) is pressed.
   $('#mirror').addEventListener('keydown', (e) => {
     if (e.key === 'Tab' && e.shiftKey === false && e.target !== $('#mirror')) return;
     e.preventDefault();
     const mods = [e.ctrlKey && 'Control', e.altKey && 'Alt', e.metaKey && 'Meta'].filter(Boolean);
-    if (e.key.length === 1 && !mods.length) return mirror.send({ action: 'type', text: e.key });
+    if (window.pbKeys.typesSign(e) || (e.key.length === 1 && !mods.length))
+      return mirror.send({ action: 'type', text: e.key });
     if (['Control', 'Alt', 'Meta', 'Shift'].includes(e.key)) return;
     const key = e.key === ' ' ? 'Space' : e.key;
     mirror.send({

@@ -11,6 +11,7 @@ import {
   type Identity,
   IDENTITY_KEYS,
   identityOf,
+  mayBe,
   outOfSight,
   type Query,
   replay,
@@ -228,7 +229,12 @@ export class HeldNode implements Held {
 
   /** Whether it is in a frame still, out of sight there. */
   hides(snap: Snapshot): boolean {
-    return !this.in(snap).length && outOfSight(snap, this.#who(), { ...limits(), liveOf: live.get(snap) });
+    return !this.in(snap).length && !!outOfSight(snap, this.#who(), { ...limits(), liveOf: live.get(snap) });
+  }
+
+  /** Of how many in a frame it could be any, where nothing tells which; 0 where it is told, or gone. */
+  mayBe(snap: Snapshot): number {
+    return mayBe(snap, this.#who(), { ...limits(), liveOf: live.get(snap) }).length;
   }
 
   /**

@@ -10,6 +10,21 @@ import { said, type StepAction } from './grammar.ts';
 export const itRemoved = (a: StepAction): PbError =>
   new PbError('E_STALE_REF', `${said(a)}: ${goneSaid(1, 1)}`, { possibleCause: WHY_GONE });
 
+/**
+ * What has no answer for a thing the page drew anew beside others just like it: whether it is there. `n`: of how
+ * many it could be any.
+ */
+export const untold = (what: string, n: number, way: string): PbError =>
+  new PbError(
+    'E_AMBIGUOUS',
+    `nobody can tell whether ${what} is there: ${n > 1 ? `it could be any of ${n} elements` : 'what is there may be it, or another one like it'}`,
+    {
+      possibleCause: `this may be because the page drew it anew with nothing that tells it from others like it (no id, no row key, no words of its own); ${way}`,
+    },
+  );
+export const itUntold = (n: number): PbError =>
+  untold('it', n, 'a step that names the ones meant, or counts them, finds them');
+
 /** How one of them stands now: there, with what tells it from the others, still on the page out of sight, or gone. */
 export type Stands<H> = { at: H; key: unknown } | 'hidden' | 'gone';
 

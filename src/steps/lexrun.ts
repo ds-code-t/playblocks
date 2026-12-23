@@ -496,8 +496,8 @@ async function lexCheck(
   const live = isLive(subject, claim);
   const look = () =>
     ev.check(subject, claim, undefined, stood).catch((e) => {
-      const maySettle = isNotComparable(e) || isNotThere(e) || e.code === 'E_AMBIGUOUS';
-      if (live && maySettle && Date.now() < end) return undefined;
+      const maySettle = e.code === 'E_AMBIGUOUS' || (live && (isNotComparable(e) || isNotThere(e)));
+      if (maySettle && Date.now() < end) return undefined;
       throw e;
     });
   let r = await look();

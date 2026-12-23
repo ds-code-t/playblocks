@@ -67,6 +67,15 @@ function around(name: string, from: Scope, only?: string): NameFound | undefined
   return undefined;
 }
 
+/** The map that a saved name is read from, where nothing nearer defines it. */
+export function mapHolding(name: string, from: Scope): ValueMap | undefined {
+  for (let s: Scope | undefined = from; s; s = s.parent) {
+    if (s.map.has(name)) return s.map;
+    if (scopeDefinition(s, name)) return undefined;
+  }
+  return runMap().has(name) ? runMap() : undefined;
+}
+
 /** What the run holds past its scopes: what is saved to it by any test, then the project's definitions. */
 function ofRun(name: string, from: Scope): NameFound | undefined {
   const found = saved(runMap(), name, 'run', true);

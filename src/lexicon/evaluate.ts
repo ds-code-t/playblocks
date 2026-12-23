@@ -449,6 +449,22 @@ function saysName(
   return { word: c.is ? 'is' : c.word, names, object: c.object, ...(f.front ? { front: true } : {}) };
 }
 
+/** The words that look for a part of a text. */
+const PARTS_OF_TEXT = new Set(['contains', 'starts with', 'ends with']);
+/** Whether what is read is words, and no list or map written out. */
+const isPlainText = (v: unknown): boolean => typeof v === 'string' && !/^\s*[[{]/.test(v);
+/**
+ * A list as it is written stands in no words, so a check of it would say the same whatever the page shows: a
+ * how-many word says which of the list are meant.
+ */
+function noListInText(word: string, o: Operand | Fixed<unknown>): PbError {
+  const said = o.kind === 'value' ? (o.quote === 'template' ? `{{${o.text}}}` : `"${o.text}"`) : 'a list';
+  const each = (how: string) => `${word} ${how} of ${said}`;
+  return new PbError('E_INPUT', `${said} is a list, and no text ${word} a list`, {
+    possibleCause: `this may be because one of the list is meant, or each: ${each('any')}, ${each('all')}, ${each('none')}`,
+  });
+}
+
 /** Why `it`, or one of `them`, is not there. */
 export const WHY_GONE =
   'this may be because the page removed, hid or redrew it, and neither its ids nor the texts of its row point to an element now; a step that names it again finds it fresh';
@@ -1325,12 +1341,15 @@ export class Evaluator<N> {
       return async (have) =>
         this.objectHolds(object, await this.kindResults(by, have, object, how, scope, lost), lost);
     const wants = await this.wants(by, object, scope, lost);
-    return async (have) =>
-      this.objectHolds(
+    return async (have) => {
+      const list = wants.some(Array.isArray) && PARTS_OF_TEXT.has(by) && isPlainText(have);
+      if (list) throw noListInText(by, object);
+      return this.objectHolds(
         object,
         wants.map((w) => this.answer(() => compare(by, have, w, how))),
         lost,
       );
+    };
   }
 
   /**
@@ -2119,7 +2138,10 @@ export class Evaluator<N> {
     const because = pass
       ? undefined
       : ((this.#because as (() => string) | undefined)?.() ??
-        (gone > goneSo && tally(n) ? goneSaid(gone, n) : undefined));
+        (gone > goneSo && tally(n) ? goneSaid(gone, n) : undefined) ??
+        (kept && !kept.nodes.length && asked.kind === 'value'
+          ? `{{${asked.text}}} is there no more`
+          : undefined));
     // `no email in the "Contact" Section` is so of a page with no such Section, and its name may be wrong.
     const nowhere = this.#notThere as Thing | undefined;
     if (pass && subject.kind === 'found' && nowhere)

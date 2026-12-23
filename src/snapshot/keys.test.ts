@@ -206,15 +206,20 @@ test('an identity points to one, to several or to none, and then it could be any
   const before = page(table([row('Ann', 'Open'), row('Bob', 'Closed')]));
   const id = identityOf(before, deleteIn(before, 'Bob').ref);
   const at = (rows: string[], more = '') => page(table(rows) + more);
-  assert.deepEqual(said(pointedTo(at([row('Bob', 'Sent'), row('Ann', 'Open')]), id)), ['BobSentDelete']);
+  const { is } = pointedTo(at([row('Bob', 'Sent'), row('Ann', 'Open')]), id);
+  assert.deepEqual(said([is!]), ['BobSentDelete']);
   const two = at([row('Bob', 'Sent'), row('Ann', 'Closed')]);
-  assert.deepEqual(said(pointedTo(two, id)), ['BobSentDelete', 'AnnClosedDelete'], 'each holds a key of it');
+  assert.deepEqual(
+    said(pointedTo(two, id).may),
+    ['BobSentDelete', 'AnnClosedDelete'],
+    'each holds a key of it',
+  );
   // Its words stand in two rows now, so neither is told; a row that shares none of them is another.
   const others = at(
     [row('Cid', 'Closed'), row('Dee', 'Closed'), row('Eve', 'Open')],
     '<button>Delete</button>',
   );
-  assert.deepEqual(pointedTo(others, id), []);
+  assert.deepEqual(pointedTo(others, id), { may: [] });
   assert.deepEqual(said(couldBe(others, id)), ['CidClosedDelete', 'DeeClosedDelete']);
   // One that is a single text may have said anything else.
   const item = page('<ul><li>Bob: Idle</li><li>Ann: Idle</li></ul>');
@@ -254,7 +259,8 @@ const again = (
   const [was, now] = [page(before), page(after)];
   const n = was.nodes.find(is)!;
   const id = identityOf(was, n.ref, { trusted, led: said(n) });
-  return pointedTo(now, id).map((x) => x.el.closest('tr, li, .card, section')!.textContent);
+  const found = pointedTo(now, id);
+  return (found.is ? [found.is] : found.may).map((x) => x.el.closest('tr, li, .card, section')!.textContent);
 };
 const card = (...says: string[]) =>
   `<div class="card">${says.map((t) => `<p>${t}</p>`).join('')}<button>OK</button></div>`;
@@ -361,4 +367,91 @@ test('a count or a badge in a heading and a number in front of a row are no part
   } finally {
     unregisterCategory('Badge');
   }
+});
+
+/** What a thing in a row is once the row is drawn anew: what it says now, `?` before each it only may be, or nothing. */
+const inRow = (was: string, is: (n: SNode) => boolean, now: string): string => {
+  const at = (cells: string) => page(`<table><tbody><tr><td>Milk</td>${cells}</tr></tbody></table>`);
+  const [before, after] = [at(was), at(now)];
+  const found = pointedTo(after, identityOf(before, before.nodes.find(is)!.ref));
+  const says = (n: SNode) => n.el.textContent || n.el.getAttribute('aria-label') || n.el.id;
+  return found.is ? says(found.is) : found.may.map((n) => `?${says(n)}`).join(' ');
+};
+const b = (...says: string[]) => says.map((t) => `<button>${t}</button>`).join(' ');
+const box = (...names: string[]) => names.map((n) => `<input type="checkbox" id="${n}">`).join('');
+const cells = (...all: string[]) => all.map((c) => `<td>${c}</td>`).join('');
+
+test('in its row an element is told by what stands beside it: the next one in its place is not it', () => {
+  const button = (name: string, nth = 0) => {
+    let k = 0;
+    return (n: SNode) => n.role === 'button' && n.name === name && k++ === nth;
+  };
+  const cell = (t: string) => (n: SNode) => n.role === 'cell' && n.text === t;
+  const wrong: string[] = [];
+  for (const [was, which, now, so] of [
+    // Gone, with the next one of its tag in its place.
+    [cells(b('Edit', 'Delete')), button('Edit'), cells(b('Delete')), ''],
+    [cells(b('Edit', 'Delete')), button('Edit'), cells(b('Delete', 'Undo')), ''],
+    [cells(b('Edit', 'Copy', 'Copy')), button('Edit'), cells(b('Copy', 'Copy', 'Copy')), 'Copy'],
+    [cells(`red ${b('Remove')} blue ${b('Remove')}`), button('Remove'), cells(`blue ${b('Remove')}`), ''],
+    [
+      cells(`red ${b('Remove')} blue ${b('Remove')}`),
+      button('Remove'),
+      cells(`blue ${b('Remove', 'Undo')}`),
+      '',
+    ],
+    [
+      cells(`<i>${b('Edit')}</i><i>${b('Delete')}</i>`),
+      button('Edit'),
+      cells(`<i>${b('Delete')}</i><i>${b('Undo')}</i>`),
+      '',
+    ],
+    // Moved, or with others beside it.
+    [cells(b('Edit', 'Delete')), button('Edit'), cells(b('Delete', 'Edit')), 'Edit'],
+    [cells(b('Edit')), button('Edit'), cells(b('Undo', 'Edit')), 'Edit'],
+    [cells(b('Edit', 'Delete')), button('Delete'), cells(b('Delete')), 'Delete'],
+    [
+      cells(`red ${b('x')} blue ${b('x')} green ${b('x')}`),
+      button('x'),
+      cells(`red ${b('x')} green ${b('x')}`),
+      'x',
+    ],
+    // Called something else where it stands.
+    [cells(b('Edit', 'Delete')), button('Edit'), cells(b('Save', 'Delete')), 'Save'],
+    [cells(b('Edit', 'Delete')), button('Edit'), cells(b('Save', 'Cancel')), 'Save'],
+    [cells(b('Off', 'Off', 'Off')), button('Off', 1), cells(b('Off', 'On', 'Off')), 'On'],
+    // Nobody can tell.
+    [cells(b('Remove', 'Remove')), button('Remove'), cells(b('Remove')), '?Remove'],
+    [
+      cells(b('Go', 'Remove', 'Remove', 'End')),
+      button('Remove', 1),
+      cells(b('Go', 'Remove', 'End')),
+      '?Remove',
+    ],
+    [cells(b('Remove', 'End')), button('Remove'), cells(b('Remove', 'Remove', 'End')), '?Remove ?Remove'],
+    [cells(b('Move', 'Move', 'Share')), button('Move'), cells(b('Move', 'Share', 'Move')), '?Move'],
+    [
+      cells(`<button id="n"></button>${b('Edit', 'Copy')}`),
+      (n: SNode) => n.el.id === 'n',
+      cells(`${b('Edit', 'Copy')}<button id="m"></button>`),
+      '?m',
+    ],
+    [cells(b('Edit', 'Delete')), button('Edit'), cells(b('Save', 'Cancel', 'Delete')), '?Save ?Cancel'],
+    [cells(b('Edit', 'Delete')), button('Edit'), cells(b('Restore')), '?Restore'],
+    [cells(box('a', 'b')), (n) => n.el.id === 'a', cells(box('b')), '?b'],
+    // What a cell says is data, and its column says which it is.
+    [cells('3', '4'), cell('3'), cells('4', '4'), '4'],
+    [cells('Yes', 'No'), cell('Yes'), cells('No', 'Yes'), 'No'],
+    [cells('Yes', b('Go')), button('Go'), cells('New', 'Yes', b('Go')), 'Go'],
+    [
+      cells('<span>3</span><button>+</button><span>4</span>'),
+      button('+'),
+      cells('<span>4</span><button>+</button><span>5</span>'),
+      '+',
+    ],
+  ] as [string, (n: SNode) => boolean, string, string][]) {
+    const got = inRow(was, which, now);
+    if (got !== so) wrong.push(`${was}\n    ${now}\n    is "${got}", not "${so}"`);
+  }
+  assert.deepEqual(wrong, []);
 });

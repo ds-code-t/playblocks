@@ -112,8 +112,12 @@ const leftOvers = new WeakSet<object>();
 function leftOver(what: string, became: LeftOverBecame, test: TestInfo, at = callerLocation()): PbError {
   const { file, line } = at ?? runningStep()?.at ?? test;
   const e = new PbError('E_STATE', leftOverSaid(what, `${basename(file)}:${line}`, became, test.title), {
-    possibleCause:
-      'this may be because the test did not wait for it (an `await` missing in front of it, or of what runs it)',
+    possibleCause: `this may be because the test did not wait for it (an \`await\` missing in front of it, or of what runs it)${
+      // Nothing says which code a fixture runs, so what stands behind its `use` in a block is its first test's.
+      testsHere().now
+        ? ''
+        : ', or because it stands after `use` in a block of a fixture that lives as long as its worker: behind that block, it runs as the worker ends'
+    }`,
   });
   leftOvers.add(e);
   return e;

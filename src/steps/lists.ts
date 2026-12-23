@@ -2,8 +2,10 @@
 // for one of several things to show: one way on a page and in an app. Where it runs says how one
 // thing is looked for; the list's own rules are here.
 import { getCategory } from '../element-types/index.ts';
+import { severalFit } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { isCheck, listOf, said, type StepAction, type Target, targetLabel, word } from './grammar.ts';
+import { isMany } from './tally.ts';
 
 /** What `it` is where a phrase runs: on a page an element held for input, in an app a query. */
 export interface ItPlace<I = unknown> {
@@ -98,6 +100,11 @@ export async function firstShown<I>(
   return every ? ts.length - 1 : undefined;
 }
 
+/** Of a thing that `the` says is one, several that show are no answer to which is waited for. */
+export function oneMeant(thing: Target, shown: number): void {
+  if (shown > 1 && !('it' in thing) && !isMany(thing)) throw severalFit(shown, targetLabel(thing));
+}
+
 /** A thing looked for until it shows, or, `gone`, until it shows nowhere. */
 export interface Awaited {
   thing: Target;
@@ -128,8 +135,18 @@ async function awaited(
   timeout: number,
   every = false,
 ): Promise<number> {
-  const i = await until(timeout, () => p.first(ts, every));
+  // A page that changes may show two for a moment where one is meant.
+  let several: PbError | undefined;
+  const i = await until(timeout, () => {
+    several = undefined;
+    return p.first(ts, every).catch((e: PbError) => {
+      if (e.code !== 'E_AMBIGUOUS') throw e;
+      several = e;
+      return undefined;
+    });
+  });
   if (i !== undefined) return i;
+  if (several) throw several;
   // Of several that all had to be, those that are not.
   const missing: Awaited[] = [];
   if (every) for (const t of ts) if ((await p.first([t])) === undefined) missing.push(t);

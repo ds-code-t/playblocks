@@ -1,11 +1,12 @@
 // Named and saved elements: keeping one under a name, and finding it again. What one is, and what it
 // holds, is in `element.ts`.
 import { PbError } from '../registry/index.ts';
-import { currentScope } from './context.ts';
+import { currentScope, withScope } from './context.ts';
 import { NamedElement, thingKept } from './element.ts';
-import { lookUp } from './lookup.ts';
-import { parsePath } from './path.ts';
+import { lookUp, mapHolding } from './lookup.ts';
+import { type PathPart, parsePath, pathHead, selectPath } from './path.ts';
 import type { Scope } from './scope.ts';
+import { copyKept } from './written.ts';
 
 /** Name an element in a scope (the current step by default), as `as "order"` does. */
 export function nameElement(name: string, el: NamedElement, scope: Scope = currentScope()): NamedElement {
@@ -17,23 +18,32 @@ export function nameElement(name: string, el: NamedElement, scope: Scope = curre
 
 /**
  * The named element a name reads from here, if it holds one; with an index, the one at that place in
- * what was saved under the name (`rows[1]`, the second of `save every Row as "rows"`). `layers`: those the
- * reference is pinned to (`{{run: order}}`).
+ * what was saved under the name (`rows[1]`, the second of `save every Row as "rows"`), and with a path the part
+ * of a map that is one (`order.buyer`). `layers`: those the reference is pinned to (`{{run: order}}`).
  */
 export function namedElement(
   name: string,
   from: Scope = currentScope(),
   layers?: readonly string[],
 ): NamedElement | undefined {
-  const [head, at, ...rest] = parsePath(name);
-  const found = rest.length ? undefined : lookUp(String(head), from, { layers });
+  const [head, ...path] = parsePath(name);
+  const found = lookUp(String(head), from, { layers });
   let v = found?.value;
+  const [at] = path;
   if (typeof at === 'number') {
     const saved = found?.entries ?? [];
     const all = saved.length > 1 || !Array.isArray(v) ? saved : v;
     v = all[at < 0 ? all.length + at : at];
-  } else if (at !== undefined) v = undefined;
+    path.shift();
+  }
+  v = within(v, path);
   return v instanceof NamedElement ? v : undefined;
+}
+/** What stands at a path in a map or a list, and nothing where that leads into a kept thing, whose parts are values. */
+function within(value: unknown, path: readonly PathPart[]): unknown {
+  let v = value;
+  for (const part of path) v = v instanceof NamedElement ? undefined : selectPath(v, [part]);
+  return v;
 }
 
 /**
@@ -46,10 +56,37 @@ export function keptTogether(
   scope: Scope = currentScope(),
   layers?: readonly string[],
 ): { values: unknown[]; from: number } | undefined {
-  const found = lookUp(String(parsePath(name)[0]), scope, { layers });
-  if (Array.isArray(found?.value)) return { values: found.value, from: 0 };
-  const from = found?.together;
+  const [head, ...path] = parsePath(name);
+  const found = lookUp(String(head), scope, { layers });
+  const value = within(found?.value, path);
+  if (Array.isArray(value)) return { values: value, from: 0 };
+  const from = path.length ? undefined : found?.together;
   return from === undefined ? undefined : { values: found!.entries!.slice(from), from };
+}
+
+/**
+ * Names as they stand here now, for what is written with them to be read so later on, whatever is saved under
+ * them by then: gives what runs a function where they hold what they hold now. A name nothing is saved under is
+ * read as it stands by then.
+ */
+export function asTheyStand(names: readonly string[], from: Scope = currentScope()): <T>(fn: () => T) => T {
+  const then = names.flatMap((name) => {
+    const map = mapHolding(name, from);
+    const entries = map?.entries(name)?.map((e) => ({ ...e, value: copyKept(e.value) }));
+    return entries
+      ? [{ name, entries, marks: [...map!.marks].filter(([path]) => pathHead(path) === name) }]
+      : [];
+  });
+  if (!then.length) return (fn) => fn();
+  return (fn) =>
+    withScope('step', 'names as they stood', () => {
+      const { map } = currentScope();
+      for (const { name, entries, marks } of then) {
+        map.keep(name, [...entries]);
+        for (const [path, mark] of marks) map.marks.set(path, mark);
+      }
+      return fn();
+    });
 }
 
 /** What happens when `.live` or `.query` falls back to the other: a warning (default), an error, or quietly. */

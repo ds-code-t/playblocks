@@ -43,6 +43,7 @@ test('the page mirrored in Page and Record: its picture live, a click and typing
   const target = wb.sessions.get().page as Page;
   const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
   t.after(() => page.close());
+  await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }));
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
   await clickMoved(page, '#menu-view + .menu-list [data-command="view.page"]');
@@ -85,6 +86,25 @@ test('the page mirrored in Page and Record: its picture live, a click and typing
   await page.mouse.click(field.x, field.y);
   await page.keyboard.type('Ada');
   await target.waitForFunction(() => (document.querySelector('#name') as HTMLInputElement).value === 'Ada');
+  // A sign that a Mac types by Alt is typed there too, and is no command of the window (Alt+3 is a panel).
+  const layout = () => page.evaluate(() => JSON.stringify((window as any).pbShell.state()));
+  const was = await layout();
+  for (const [key, code] of [
+    ['@', 'KeyL'],
+    ['#', 'Digit3'],
+    ['€', 'Digit2'],
+  ])
+    await page.dispatchEvent('#mirror', 'keydown', {
+      key,
+      code,
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+  await target.waitForFunction(
+    () => (document.querySelector('#name') as HTMLInputElement).value === 'Ada@#€',
+  );
+  assert.equal(await layout(), was);
   // Pick, then a click on the button: it is on Picked on the page.
   await page.click('#mirror-pick');
   await page.mouse.click(buy.x, buy.y);

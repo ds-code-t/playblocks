@@ -49,6 +49,8 @@ interface Finding {
   them(nodes: SNode[]): void;
   /** How many of those `it` stands for the last look, which gave these, did not give. */
   gone(nodes: SNode[]): number;
+  /** Of how many that are there one of those could be any, where nothing tells which. */
+  mayBe(nodes: SNode[]): number;
   /** The same element in a fresh snapshot, and that snapshot; undefined when it is gone. */
   again(n: SNode): Promise<{ snap: Snapshot; node: SNode } | undefined>;
   /** The element in the frame it was found in. */
@@ -129,6 +131,7 @@ export function driverSurface(
     now: finding.now,
     them: async (nodes) => finding.them(nodes),
     gone: async (nodes) => finding.gone(nodes),
+    mayBe: async (nodes) => finding.mayBe(nodes),
     elsewhere: finding.elsewhere,
     async seen(n) {
       const got = await finding.again(n);

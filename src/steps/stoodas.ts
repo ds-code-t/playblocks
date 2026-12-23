@@ -24,8 +24,7 @@ function whoIs(snap: Snapshot, ref: string, as?: Identity): Identity {
   return { ...id, fingerprint: { ...id.fingerprint, visible: false } };
 }
 
-const pointed = (snap: Snapshot, id: Identity): SNode[] =>
-  pointedTo(snap, id, { ...limits(), liveOf: (ref) => ref });
+const pointed = (snap: Snapshot, id: Identity) => pointedTo(snap, id, { ...limits(), liveOf: (ref) => ref });
 
 /** The elements of the page now, looked for in the pages before it. */
 export class StoodAs {
@@ -51,9 +50,9 @@ export class StoodAs {
     }
     const id = this.#who.get(ref);
     if (!id) return { told: snap.byRef.get(ref), perhaps: [] };
-    const all = pointed(snap, id);
-    if (all.length === 1) return { told: all[0]!, perhaps: [] };
-    return { perhaps: all.length ? all : couldBe(snap, id, limits()) };
+    const { is, may } = pointed(snap, id);
+    if (is) return { told: is, perhaps: [] };
+    return { perhaps: may.length ? may : couldBe(snap, id, limits()) };
   }
 
   /**
@@ -67,16 +66,16 @@ export class StoodAs {
     // From now back: where this one stood on each.
     const stood = new Map<Snapshot, SNode>();
     for (const page of pages.toReversed()) {
-      const [at, more] = pointed(page, mine);
-      if (!at || more) continue;
+      const at = pointed(page, mine).is;
+      if (!at) continue;
       stood.set(page, at);
       mine = whoIs(page, at.ref, mine);
     }
     // From then on: where that one went.
     let its = whoIs(snap, node.ref);
     for (const page of pages) {
-      const [at, more] = pointed(page, its);
-      if (!at || more) continue;
+      const at = pointed(page, its).is;
+      if (!at) continue;
       const here = stood.get(page);
       if (here && here !== at) return true;
       its = whoIs(page, at.ref);
@@ -87,9 +86,10 @@ export class StoodAs {
   /** Whether one of an earlier page is this one now; undefined where nobody can tell. */
   became(snap: Snapshot, node: SNode, ref: string): boolean | undefined {
     if (this.isAnother(snap, node, ref)) return false;
-    const now = pointed(this.#now(), whoIs(snap, node.ref));
-    if (!now.some((n) => n.ref === ref)) return now.length ? false : undefined;
+    const { is, may } = pointed(this.#now(), whoIs(snap, node.ref));
+    if (is && is.ref !== ref) return false;
+    if (!is) return may.length && !may.some((n) => n.ref === ref) ? false : undefined;
     const id = this.#who.get(ref);
-    return (now.length === 1 && !(id && isCalledElse(snap, node, id))) || undefined;
+    return !(id && isCalledElse(snap, node, id)) || undefined;
   }
 }

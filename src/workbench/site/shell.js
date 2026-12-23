@@ -360,7 +360,7 @@
   }
   function wireKeys() {
     document.addEventListener('keydown', (e) => {
-      const typing = e.target.closest?.('input, textarea, select, [contenteditable=true]');
+      const typing = e.target.closest?.('input, textarea, select, [contenteditable=true], #mirror');
       const names = window.pbKeys.names(e, !!typing);
       if (names.includes('Escape')) {
         closeMenus();

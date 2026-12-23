@@ -7,6 +7,7 @@ import { getCategory } from '../element-types/index.ts';
 import { keptShort, PbError, toldShort } from '../registry/index.ts';
 import { ATTR, type Box, type SNode } from './model.ts';
 import {
+  type Beside,
   type BookConfig,
   type Called,
   CONTAINER_SEL,
@@ -51,8 +52,9 @@ interface Fingerprint {
   context?: string;
   /** A stable key of its member (row id, data-key, the grid's row index). */
   key?: string;
-  /** Its place inside its member (its row, list item or card): '' for the member itself. */
+  /** Its place inside its member (its row, list item or card): '' for the member itself; and what stands beside it. */
   at: string;
+  beside?: Beside[];
   /** Its member's kind, as the key book says it. */
   kind: string;
   /** Its member's keys: ids and texts no other member shares (`same.ts`). */
@@ -66,12 +68,20 @@ interface Fingerprint {
   boxed?: number;
   /** Its group, where its box's keys say which it is. */
   group?: GroupKey;
+  /** Where others stood there just like it and no key tells them apart: what each of them says. */
+  alike?: Alike;
   /** The trusted list it was picked under, in its order. */
   order: string[];
   /** The live element it was: DevTools' backend node id, when the capture knows it. */
   live?: string;
   /** The document it was in, when the capture says: another one may start the numbers of its elements again. */
   document?: string;
+}
+
+/** Elements that nothing tells apart: what the member of each says in all, and the live elements they were. */
+interface Alike {
+  whole: string;
+  live: readonly (string | undefined)[];
 }
 
 export interface Identity {
@@ -176,6 +186,7 @@ export function identityOf(
     ? ledBy(book, el, opts.led)
     : ledStill(snap, book, el, opts.led, opts.liveOf);
   const taken = takenIn(snap, book, el, led, opts.liveOf);
+  const alike = alikeIn(snap, book, n, { ...taken, ...memberKey(el, order), tag: n.tag, order }, opts.liveOf);
   return {
     ref,
     strategies: s,
@@ -194,6 +205,7 @@ export function identityOf(
       ...(hasLookalikes(snap, n) ? { context: contextOf(snap, n) } : {}),
       ...memberKey(el, order),
       ...taken,
+      ...(alike ? { alike } : {}),
       order,
       ...liveIn(snap, opts.live),
     },
@@ -271,10 +283,15 @@ export const ofThisDocument = (snap: Snapshot, id: Identity): boolean => {
 export function reanchor(snap: Snapshot, id: Identity, ref: string, liveOf?: LiveOf): Identity {
   const n = snap.node(ref);
   const f = id.fingerprint;
-  const { group: _group, called: _called, led: _led, boxed: _boxed, ...rest } = f;
+  const { group: _group, called: _called, led: _led, boxed: _boxed, alike: _alike, ...rest } = f;
   const book = bookOf(snap, f.order);
   const taken = takenIn(snap, book, n.el, ledStill(snap, book, n.el, id, liveOf), liveOf);
-  return { ...id, ref, fingerprint: { ...rest, ...taken, ...liveIn(snap, liveOf?.(ref)) } };
+  const alike = alikeIn(snap, book, n, { ...rest, ...taken }, liveOf);
+  return {
+    ...id,
+    ref,
+    fingerprint: { ...rest, ...taken, ...(alike ? { alike } : {}), ...liveIn(snap, liveOf?.(ref)) },
+  };
 }
 
 /** What a key book is made with: the trusted list in force, and the limits. */
@@ -427,7 +444,6 @@ function wantOf(id: Identity): SameFacts {
     ...(f.live !== undefined ? { live: f.live } : {}),
     ...(f.key ? { key: f.key } : {}),
     tag: f.tag,
-    at: f.at,
     keys: f.keys,
     own: f.own,
     ...(f.visible ? {} : { hidden: true }),
@@ -472,25 +488,13 @@ function asked(
   const nodes = snap.nodes.filter(
     (n) => n.tag === f.tag || (want.live !== undefined && liveOf?.(n.ref) === want.live),
   );
-  const facts = nodes.map((n) => factsOf(n, f.order, liveOf));
+  let facts = nodes.map((n) => factsOf(n, f.order, liveOf));
   if (f.keys.length) {
-    // Which member holds each key now; each candidate says its member and its place in it.
     const book = bookOf(snap, f.order, opts);
     const still = stillIn(snap, liveOf);
-    const held = book.holders(snap.doc, f.keys, f.kind, book.groupsBy(snap.doc, f, still));
-    const others = new Set([...held.values()].filter((m) => book.isOther(m, f, still)));
-    const members = new Map<Element, number>();
-    nodes.forEach((n, i) => {
-      const { member, at } = book.placeOf(n.el);
-      if (!members.has(member)) members.set(member, members.size);
-      facts[i] = {
-        ...facts[i],
-        member: members.get(member),
-        at,
-        holds: f.keys.filter((k) => held.get(k) === member),
-        ...(others.has(member) ? { other: true } : {}),
-      };
-    });
+    const els = nodes.map((n) => n.el);
+    const stand = book.standIn(els, snap.doc, f, book.groupsBy(snap.doc, f, still), still);
+    facts = facts.map((x, i) => ({ ...x, ...stand[i] }));
   }
   let answer = sameOf(want, facts, f.order);
   // The last link is the step's query as written, when the step gives it.
@@ -504,11 +508,63 @@ function asked(
   return { nodes, answer };
 }
 
-/** The elements of a snapshot an identity points to: the one it is, several where it could be any of them, or none. */
-export function pointedTo(snap: Snapshot, id: Identity, opts: Looking = {}): SNode[] {
+/**
+ * What an identity points to in a snapshot: the element it is; or those it may be, one alone too where that
+ * could as well be another; or nothing, where it is gone.
+ */
+export function pointedTo(snap: Snapshot, id: Identity, opts: Looking = {}): { is?: SNode; may: SNode[] } {
   const { nodes, answer } = asked(snap, id, opts);
-  if ('at' in answer) return [nodes[answer.at]!];
-  return 'several' in answer ? answer.several.map((i) => nodes[i]!) : [];
+  if ('at' in answer) return { is: nodes[answer.at]!, may: [] };
+  return { may: 'several' in answer ? answer.several.map((i) => nodes[i]!) : [] };
+}
+
+/** What says of what kind an element is, and where one of them stands. */
+type Kind = Pick<Fingerprint, 'tag' | 'at' | 'kind' | 'keys' | 'group' | 'order' | 'key'>;
+
+/** The elements of a kind, by what the member of each says in all: read once for a page. */
+const alikes = new WeakMap<Snapshot, Map<string, Map<string, SNode[]>>>();
+function byWhole(snap: Snapshot, f: Kind): Map<string, SNode[]> {
+  const kinds = alikes.get(snap) ?? new Map<string, Map<string, SNode[]>>();
+  alikes.set(snap, kinds);
+  const kind = JSON.stringify([f.tag, f.at, f.kind, f.group]);
+  let all = kinds.get(kind);
+  if (!all) {
+    const book = bookOf(snap, f.order);
+    all = new Map();
+    for (const n of couldBeOf(snap, { ...f, keys: [] })) {
+      const whole = book.wholeOf(book.placeOf(n.el).member);
+      const like = all.get(whole);
+      if (like) like.push(n);
+      else all.set(whole, [n]);
+    }
+    kinds.set(kind, all);
+  }
+  return all;
+}
+/** Those just like one that no key tells from others. */
+function alikeIn(snap: Snapshot, book: Book, n: SNode, f: Kind, liveOf?: LiveOf): Alike | undefined {
+  // An attribute tells it, or no other says all that its member says.
+  if (f.key || f.keys.some((k) => /^.\|(?:i:|t:=)/.test(k))) return undefined;
+  const whole = book.wholeOf(book.placeOf(n.el).member);
+  const all = byWhole(snap, f).get(whole) ?? [];
+  return all.length > 1 ? { whole, live: all.map((x) => liveOf?.(x.ref)) } : undefined;
+}
+
+/**
+ * Those on the page an element may be, where nobody can tell whether it is one of them: told by nothing any
+ * more, or drawn anew where others stood that are just like it. None where it is told, and where it is gone.
+ */
+export function mayBe(snap: Snapshot, id: Identity, opts: Looking = {}): SNode[] {
+  const { is, may } = pointedTo(snap, id, opts);
+  const f = id.fingerprint;
+  if (is || may.length || !f.alike) return is ? [] : may;
+  // One that stood beside it as another is another still.
+  const { whole, live } = f.alike;
+  const liveOf = ofThisDocument(snap, id) ? opts.liveOf : undefined;
+  return (byWhole(snap, f).get(whole) ?? []).filter((n) => {
+    const now = liveOf?.(n.ref);
+    return !(f.visible && n.level === 'hidden') && (now === undefined || !live.includes(now));
+  });
 }
 
 /** Whether an element is called something else than one was, by its words or by those a line named it by. */
@@ -518,10 +574,10 @@ export function isCalledElse(snap: Snapshot, n: SNode, id: Identity): boolean {
   return book.isOther(book.placeOf(n.el).member, { called, stands: [] });
 }
 
-/** Whether an element the identity check did not give is on the page all the same: hidden or covered since, or just back. */
-export function outOfSight(snap: Snapshot, id: Identity, opts: Looking = {}): boolean {
+/** An element the identity check did not give, where it is on the page all the same: hidden or covered since, or just back. */
+export function outOfSight(snap: Snapshot, id: Identity, opts: Looking = {}): SNode | undefined {
   const unseen = { ...id, fingerprint: { ...id.fingerprint, visible: false } };
-  return pointedTo(snap, unseen, opts).length === 1;
+  return pointedTo(snap, unseen, opts).is;
 }
 
 /** Find an element of an older snapshot in a newer one, by the one identity check. */
@@ -563,8 +619,16 @@ export function replay(snap: Snapshot, id: Identity, opts: Looking = {}): Replay
  * at its place in its row, list item or card, and in its group where that is told, but for those of a member
  * with another key, or of several texts that shares none with its own.
  */
-export function couldBe(snap: Snapshot, id: Identity, opts: { rows?: number; spots?: number } = {}): SNode[] {
-  const { tag, at, kind, group, order, key, keys } = id.fingerprint;
+export const couldBe = (
+  snap: Snapshot,
+  id: Identity,
+  opts: { rows?: number; spots?: number } = {},
+): SNode[] => couldBeOf(snap, id.fingerprint, opts);
+function couldBeOf(
+  snap: Snapshot,
+  { tag, at, kind, group, order, key, keys }: Kind,
+  opts: { rows?: number; spots?: number } = {},
+): SNode[] {
   const book = bookOf(snap, order, opts);
   const box = book.groupBy(snap.doc, group);
   return snap.nodes.filter((n) => {

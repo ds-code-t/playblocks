@@ -20,6 +20,7 @@ import {
   type Identity,
   IDENTITY_KEYS,
   ofThisDocument,
+  mayBe,
   outOfSight,
   reanchor,
   replay,
@@ -352,9 +353,28 @@ export type NodeNow = { snap: Snapshot; node: SNode; driver: BrowserDriver };
 /** Whether a held element that is not there now is on the page still, out of sight. */
 export async function hides(l: Locator): Promise<boolean> {
   const h = heldOf(l);
-  if (!h) return false;
+  return !!h && !!(await hidNow(h));
+}
+async function hidNow(h: Held): Promise<NodeNow | undefined> {
   const { snap, driver } = await pageFrame(h.page);
-  return outOfSight(snap, keysOf(h), { ...trusted(), liveOf: driver.liveOf?.() });
+  const node = outOfSight(snap, keysOf(h), { ...trusted(), liveOf: driver.liveOf?.() });
+  return node && { snap, node, driver };
+}
+
+/** The node a held locator stands for, one that hid since too: what a check of the past looks back from. */
+export async function nodeLeft(l: Locator): Promise<NodeNow | undefined> {
+  const h = heldOf(l);
+  return h && ((await nodeOf(l, h)) ?? hidNow(h));
+}
+
+/** Of how many on the page now a held element could be any, where nothing tells which; 0 where it is told, or gone. */
+export async function mayBeNow(l: Locator): Promise<number> {
+  const h = heldOf(l);
+  return h ? couldBeAny(h) : 0;
+}
+async function couldBeAny(h: Held): Promise<number> {
+  const { snap, driver } = await pageFrame(h.page);
+  return mayBe(snap, keysOf(h), { ...trusted(), liveOf: driver.liveOf?.() }).length;
 }
 
 /** An element of the page's frame, held by its identity. */
@@ -472,7 +492,8 @@ async function follow(l: Locator, h: Held): Promise<NodeNow | undefined> {
   }
   const ref = backend === undefined ? undefined : h.ref.replace(/n\d+$/, `n${backend}`);
   const node = ref === undefined ? undefined : snap.byRef.get(ref);
-  if (!node) return undefined;
+  // One that hid since is there no more, as in an app, until it shows again.
+  if (!node || (node.level === 'hidden' && keysOf(h).fingerprint.visible)) return undefined;
   h.ref = node.ref;
   const is = own('find', () => reanchor(snap, keysOf(h), node.ref, driver.liveOf?.()));
   h.id = is;
@@ -538,6 +559,16 @@ export class KeptOnPage {
     const at = held?.page === page ? await nodeOf(this.#loc, held) : undefined;
     if (at) held!.id = identityNow(at);
     return at;
+  }
+  /** The same where it hid since: only the past is asked of it then. */
+  async left(page: Page): Promise<NodeNow | undefined> {
+    const held = this.#held;
+    return (await this.seen(page)) ?? (held?.page === page ? hidNow(held) : undefined);
+  }
+
+  /** Of how many on the page now it could be any, where nothing tells which; 0 where it is told, or gone. */
+  async mayBe(): Promise<number> {
+    return this.#held ? couldBeAny(this.#held) : 0;
   }
 
   /** The element as a phrase holds it, where it is now; one that is gone is held as gone. */

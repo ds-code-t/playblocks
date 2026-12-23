@@ -33,6 +33,7 @@ export {
   identityOf,
   isCalledElse,
   keysAcrossRuns,
+  mayBe,
   ofThisDocument,
   outOfSight,
   phraseIn,

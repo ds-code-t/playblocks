@@ -104,10 +104,12 @@ import {
   holdLater,
   holdSame,
   hides,
+  mayBeNow,
   type Named,
   isHeld,
   letGo,
   type NodeNow,
+  nodeLeft,
   nodeNow,
   pageFinder,
   pageOfHeld,
@@ -228,7 +230,7 @@ import {
 } from './apps.ts';
 import { type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
 import { asMeantNow, type DriverHost, type DriverState, noIt, picked } from './finder.ts';
-import { HeldNode, heldQuery, heldThing, placesStay } from './held.ts';
+import { frameOn, HeldNode, heldQuery, heldThing, placesStay } from './held.ts';
 import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondriver.ts';
 import {
   doesNotHold,
@@ -339,6 +341,7 @@ import {
 } from './lexrun.ts';
 import {
   firstShown,
+  oneMeant,
   type ItPlace,
   type ListPlace,
   overList,
@@ -378,6 +381,7 @@ import {
   namedBy,
   namesKept,
   namedInApp,
+  namedLeft,
   namedSeen,
   namedNow,
   namedTarget,
@@ -392,7 +396,7 @@ import {
 import { nameElement } from './naming.ts';
 import { operates, refuseOutOfView, staysStill, withoutScroll } from './still.ts';
 import { isMany, needsOne } from './tally.ts';
-import { eachOfThem, itRemoved, type Stands } from './them.ts';
+import { eachOfThem, itRemoved, itUntold, type Stands } from './them.ts';
 import { heldTurns, inTurn, Turns } from './turns.ts';
 
 import {
@@ -1352,6 +1356,7 @@ function listsOn(ctx: RunCtx): ListPlace {
         const snap = await host.snap();
         const q = find.words(own);
         const nodes = picked(q, await find.matchAll(snap, q, 'human'));
+        if (keep) oneMeant(thing, nodes.length);
         if (keep && nodes.length) {
           if (isMany(thing))
             await setFound(
@@ -1420,15 +1425,36 @@ async function itNow(ctx: RunCtx): Promise<OfIt[]> {
 }
 
 /** What `it` holds of what is there now, in the frame now, an element named twice once, and how many are not. */
-async function itThereNow(ctx: RunCtx): Promise<{ there: NodeNow[]; gone: number }> {
+async function itThereNow(ctx: RunCtx, find = nodeNow): Promise<{ there: NodeNow[]; gone: number }> {
   const there = new Map<string, NodeNow>();
   let gone = 0;
   for (const x of await itNow(ctx)) {
-    const now = x instanceof HeldNode ? undefined : await nodeNow(x);
+    const now = x instanceof HeldNode ? undefined : await find(x);
     if (now) there.set(now.node.ref, now);
     else if (x instanceof HeldNode || isHeld(x)) gone++;
   }
   return { there: [...there.values()], gone };
+}
+
+/** Of how many that are there one of those `it` holds could be any, where nothing tells which: 0 where each is told, or gone. */
+async function itMayBe(ctx: RunCtx): Promise<number> {
+  for (const x of await itNow(ctx)) {
+    const n =
+      x instanceof HeldNode
+        ? await pageFrame(ctx.page).then(({ snap, driver }) => x.mayBe(frameOn({ driver, last: snap }, snap)))
+        : (await nodeNow(x))
+          ? 0
+          : await mayBeNow(x);
+    if (n) return n;
+  }
+  return 0;
+}
+/** The same for what asks whether it is there. */
+async function itAsked(ctx: RunCtx): ReturnType<typeof itThereNow> {
+  const now = await itThereNow(ctx);
+  const may = now.gone ? await itMayBe(ctx) : 0;
+  if (may) throw itUntold(may);
+  return now;
 }
 
 /** What a check found, each held by its identity until a phrase asks for them, and those gone by then when they are back. */
@@ -3009,7 +3035,7 @@ const fromLine = <T>({ ctx, focus, inside }: LineAt, look: () => Promise<T>): Pr
 const pageEvaluator = (ctx: RunCtx) =>
   stepEvaluator(
     (d) => finderFor(ctx, d),
-    () => itThereNow(ctx),
+    () => itAsked(ctx),
     async (v, alone) => {
       const ref = namedBy(v);
       const found = async () => nodeNow(await namedOnPage(ref!, ctx, { wait: ONCE_MS, alone }));
@@ -3179,17 +3205,23 @@ async function inFullMode(a: StepAction, ctx: RunCtx): Promise<unknown> {
 const stoodNowhere = (a: StepAction, words: string): PbError =>
   new PbError('E_INPUT', `${said(a)}: a past check looks back at an element, and ${words} is a value`);
 
+/** A kept thing for a check of the past: one that is hidden by now stood there all the same. */
+async function holdThen(ref: NamedTarget, ctx: RunCtx, wait?: number): Promise<HeldNode> {
+  const at = await namedLeft(ref, ctx.page);
+  return at ? heldAt(at) : holdNamed(ref, ctx, wait);
+}
+
 /** The elements kept under a name that the evaluator is asked of, each held, by its reference. */
 async function keptThings(a: StepAction, ctx: RunCtx): Promise<Map<string, HeldNode>> {
   const held = new Map<string, HeldNode>();
   for (const v of a.lex?.check ? referencesToThings({ ...a.lex, names: namesKept }) : []) {
     const ref = namedBy(v);
-    if (ref) held.set(v.text, await holdNamed(ref, ctx));
+    if (ref) held.set(v.text, await holdThen(ref, ctx));
     else if (!v.slot?.things && !thingsHeld(v)) throw stoodNowhere(a, `{{${v.text}}}`);
     // Several kept together are looked in, each held by the name it goes by there.
     for (const one of eachKept(v) ?? []) {
       const el = namedBy(one);
-      if (el) held.set(one.text, await holdNamed(el, ctx));
+      if (el) held.set(one.text, await holdThen(el, ctx));
     }
   }
   return held;
@@ -3208,11 +3240,11 @@ async function pastThing(a: StepAction, ctx: RunCtx): Promise<Target | undefined
   const t = a.target;
   if (!t || listOf(t)) return t;
   const kept = namedTarget(t);
-  if (kept) return heldThing(await holdNamed(kept, ctx), typeOfNamed(kept));
+  if (kept) return heldThing(await holdThen(kept, ctx), typeOfNamed(kept));
   const { category, text: words } = t as Description;
   if (!category && words && isReference(words)) throw stoodNowhere(a, words);
-  if (!('it' in t)) return atKept(t, (ref, wait) => holdNamed(ref, ctx, wait));
-  const { there, gone } = await itThereNow(ctx);
+  if (!('it' in t)) return atKept(t, (ref, wait) => holdThen(ref, ctx, wait));
+  const { there, gone } = await itThereNow(ctx, nodeLeft);
   const now = there.length === 1 && !gone ? there[0] : undefined;
   if (!now)
     throw new PbError('E_INPUT', `${said(a)}: a past check looks back at one element that is there`, {
@@ -3269,7 +3301,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     return;
   }
   const t = await pastThing(a, ctx);
-  const it = a.lex?.check && toldByIt(a.lex.check) ? await itThereNow(ctx) : undefined;
+  const it = a.lex?.check && toldByIt(a.lex.check) ? await itThereNow(ctx, nodeLeft) : undefined;
   if (it && (it.gone || !it.there.length))
     throw new PbError('E_STATE', `${said(a)}: a past check looks back at what is there, and \`it\` is gone`);
   const kept = await keptThings(a, ctx);
@@ -4494,6 +4526,7 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
       const all = await itNow(ctx);
       return all.length - pinned(all).length;
     },
+    mayBe: () => itMayBe(ctx),
     kept: (l, words, type) => keptLocator(l, words, keepPlace(ctx.at), type),
     inside: (l, q) =>
       holdInside(l, ({ snap, node }) => {

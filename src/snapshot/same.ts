@@ -21,6 +21,12 @@
 // the line named it by its place alone, by all its words. An element is of the dialog it stands in, and of
 // each box a line looked for it in: where that is another one, so is the element.
 //
+// Inside its member an element is told by what stands beside it: at each step of the way down, the one of its
+// tag at its place, as long as as many stand there and none of them is a neighbour that moved up; else the one
+// that is called what it was, or that stands between the neighbours it stood between. A button may change its
+// words where it stands; one that says what the button beside it said is that one. Where fewer are left of
+// several alike, nobody can tell which.
+//
 // An element in no row, list item or card is its own member, its group the nearest container
 // around it (a section, a form, a dialog, a list, or anything with a trusted attribute). A group is
 // found again by its own keys (a trusted attribute, its heading). Position never counts, and
@@ -85,21 +91,21 @@ export interface SameFacts {
   tag: string;
   /** Not drawn: a hidden copy is never the element that was on screen. */
   hidden?: boolean;
-  /** Its place inside its member: '' for the member itself, else the way down (`td:2/span:0`). */
-  at?: string;
   /** What is looked for: its member's keys, as `keyBook` takes them. */
   keys?: string[];
   /** Those of them that say which it is whatever it is called. */
   own?: string[];
   /** A candidate: which member it sits in (the same number for every candidate in one member). */
   member?: number;
+  /** A candidate: it stands in its member where the one looked for stood (`it`), or may be that one or not (`may`). */
+  here?: 'it' | 'may';
   /** A candidate: those of the wanted keys whose one holder now is its member. */
   holds?: string[];
   /** A candidate: what is looked for, or what it stood in, was called something else than this one's is. */
   other?: boolean;
 }
 
-/** Which candidate is the element, and by which link of the chain; or several; or none. */
+/** Which candidate is the element, and by which link of the chain; or those it may be, one of them even; or none. */
 type SameAnswer =
   | { at: number; by: 'live' | 'key' | 'text' | 'query'; via?: string; note?: string }
   | { several: number[] }
@@ -151,8 +157,7 @@ export function sameOf(want: SameFacts, cands: SameFacts[], order: string[]): Sa
     const words = pointed(keys.filter((k) => k.slice(2).startsWith('t:')));
     return words.size ? words : pointed(keys);
   };
-  const inside = (m: number) =>
-    only((c) => c.member === m && c.at === want.at && c.tag === want.tag && shown(c));
+  const inside = (m: number) => only((c) => c.member === m && !!c.here && c.tag === want.tag && shown(c));
   // 2. The trusted list, in its order.
   for (const [k, entry] of order.entries()) {
     const members = ofEntry(entry);
@@ -168,7 +173,8 @@ export function sameOf(want: SameFacts, cands: SameFacts[], order: string[]): Sa
     )
       continue;
     const hits = inside(m);
-    if (hits.length !== 1) return { none: true };
+    if (!hits.length) return { none: true };
+    if (hits.length > 1 || cands[hits[0]]!.here === 'may') return { several: hits };
     // A lower entry pointing to another member is noted.
     const other = order.slice(k + 1).find((e) => {
       const ms = ofEntry(e);
@@ -239,10 +245,21 @@ export type LedBy = {
   words?: string[];
 }[];
 
+/** One step of the way down to an element in its member: all that stands side by side there, and which of it leads on. */
+export interface Beside {
+  /** Each as `<tag>:<words>`, the words as a hash, a text that stands by itself as `#:<words>`. */
+  all: string[];
+  /** Those the page calls by their words (a button, a link, what holds nothing but these); of the others the words are data. */
+  called: number[];
+  at: number;
+}
+
 /** The keys of an element's member, taken when it is picked. */
 interface KeysTaken {
   /** Its place inside its member. */
   at: string;
+  /** What stands beside it there, at each step of the way down; where nobody kept that, its place alone says it. */
+  beside?: Beside[];
   /** Its member's kind: the member's tag, and for an element in no member, `|` and its role. */
   kind: string;
   /**
@@ -302,7 +319,8 @@ export function keyBook(
   const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"]';
   const BUTTON = 'button, [role="button"]';
   const HEADING = 'h1, h2, h3, h4, h5, h6, legend, caption, [role="heading"]';
-  const HOLDS = `${BUTTON}, ${HEADING}, a[href], input, select, textarea, [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="textbox"], [role="combobox"]`;
+  const CONTROL = `${BUTTON}, a[href], input, select, textarea, summary, [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="textbox"], [role="combobox"], [role="tab"], [role="menuitem"]`;
+  const HOLDS = `${CONTROL}, ${HEADING}`;
   const BOX = `${DIALOG}, section, form, fieldset, aside, table, ul, ol, [role="region"], [role="group"], [role="form"], [role="tabpanel"], [role="list"], [role="grid"], [role="table"], [role="alert"], [role="status"]`;
   // What holds others and is told from its like by what it is called: never a control, whose words are what it
   // says now, nor a part a page has one of (its main area, its header), nor an app's window.
@@ -714,6 +732,128 @@ export function keyBook(
       if (s.kind === LAYOUT ? still?.(e, s) : isBoxOf(e, s, still)) return true;
     return false;
   };
+  /** What stands side by side in an element, each with its tag and what it says. */
+  const sideBySide = (p: Element) =>
+    remember(p, 'beside', rootOf(p), () => {
+      const all: { node: Node; is: string; called: boolean; words: boolean }[] = [];
+      for (const node of p.childNodes) {
+        const e = node.nodeType === 1 ? (node as Element) : undefined;
+        if (e ? /^(SCRIPT|STYLE|TEMPLATE)$/.test(up(e)) : node.nodeType !== 3 || !hash(clip(node.nodeValue)))
+          continue;
+        // What holds nothing but buttons and links is called what they are.
+        const inner =
+          e && !e.matches(CONTROL)
+            ? [...e.querySelectorAll(CONTROL)].filter((c) => !c.parentElement!.closest(CONTROL))
+            : [];
+        const long = (t: string | null) => clip(t).replace(/\s/g, '').length;
+        const only =
+          !!e && !!inner.length && long(e.textContent) === inner.reduce((n, c) => n + long(c.textContent), 0);
+        const says = !e ? clip(node.nodeValue) : only ? inner.map(readsAs).join(' ') : readsAs(e);
+        all.push({
+          node,
+          is: `${e ? e.tagName.toLowerCase() : '#'}:${hash(says)}`,
+          called: !!e && (only || e.matches(CONTROL)),
+          words: /\p{L}/u.test(says),
+        });
+      }
+      return all;
+    });
+  /** What stands beside an element at each step of the way down to it. */
+  const besideOf = (m: Element, el: Element): Beside[] => {
+    const out: Beside[] = [];
+    for (let e = el; e !== m; e = e.parentElement!) {
+      const all = sideBySide(e.parentElement!);
+      out.unshift({
+        all: all.map((x) => x.is),
+        called: all.flatMap((x, i) => (x.called ? [i] : [])),
+        at: all.findIndex((x) => x.node === e),
+      });
+    }
+    return out;
+  };
+  /** Which of what stands side by side in an element now is the one that stood so: it, or those it may be. */
+  const stillBeside = (p: Element, { all: was, called, at }: Beside): { it: boolean; of: Element[] } => {
+    const now = sideBySide(p);
+    type Side = (typeof now)[number];
+    const it = (x: Side) => ({ it: true, of: [x.node as Element] });
+    const may = (l: Side[]) => ({ it: false, of: l.map((x) => x.node as Element) });
+    const me = was[at]!;
+    const tag = me.slice(0, me.indexOf(':') + 1);
+    const nowIs = now.map((x) => x.is);
+    const count = (l: string[], is: string) => l.filter((x) => x === is).length;
+    const like = (i: number) => was[i]!.startsWith(tag);
+    const mine = now.filter((x) => x.is.startsWith(tag));
+    const wasMine = was.flatMap((_, i) => (like(i) ? [i] : []));
+    // A cell is its column's, whatever it says.
+    if (/^t[dh]:/.test(tag) && mine.length === wasMine.length) return it(mine[wasMine.indexOf(at)]!);
+    const [had, has] = [count(was, me), count(nowIs, me)];
+    const said = !me.endsWith(':');
+    // Called by its words, which nothing else there says, then or now.
+    if (said && called.includes(at) && had === 1 && has === 1) return it(now[nowIs.indexOf(me)]!);
+    // The neighbours known again, each by what as many there say now as did, in their order: it stands between the
+    // same two.
+    const known = was.flatMap((is, i) => {
+      const k = nowIs.flatMap((x, n) => (x === is ? [n] : []))[count(was.slice(0, i), is)];
+      return is !== me && k !== undefined && now[k]!.words && count(was, is) === count(nowIs, is)
+        ? [{ i, k, called: now[k]!.called }]
+        : [];
+    });
+    type Known = (typeof known)[number];
+    /** The nearest on each side; `crossed` where they changed places. */
+    const round = (all: Known[]) => {
+      const [before, after] = [all.findLast((n) => n.i < at), all.find((n) => n.i > at)];
+      return { before, after, crossed: !!before && !!after && before.k > after.k };
+    };
+    /** Of several alike, the one right beside a neighbour, where the next on its other side was no other of them. */
+    const beside = ({ before, after }: { before?: Known; after?: Known }): Side | undefined => {
+      const x =
+        before?.i === at - 1 && was[at + 1] !== me
+          ? now[before.k + 1]
+          : after?.i === at + 1 && was[at - 1] !== me
+            ? now[after.k - 1]
+            : undefined;
+      return said && x?.is === me ? x : undefined;
+    };
+    let ends = round(known);
+    if (ends.crossed) {
+      const x = has <= had && beside(ends);
+      if (x) return it(x);
+      // Where data changed places, only what is called something counts.
+      ends = round(known.filter((n) => n.called));
+    }
+    const { before, after } = ends.crossed ? {} : ends;
+    const slot = mine.filter((x) => {
+      const k = now.indexOf(x);
+      return k > (before?.k ?? -1) && k < (after?.k ?? now.length);
+    });
+    const wasSlot = wasMine.filter((i) => i > (before?.i ?? -1) && i < (after?.i ?? was.length));
+    /** Called what one beside it was, all of which are there still. */
+    const isNeighbour = (x: Side) =>
+      x.called && x.is !== me && was.includes(x.is) && count(nowIs, x.is) <= count(was, x.is);
+    const there = slot.length === wasSlot.length ? slot[wasSlot.indexOf(at)] : undefined;
+    if (there && !isNeighbour(there)) return it(there);
+    const alike = slot.filter((x) => x.is === me);
+    const wasAlike = wasSlot.filter((i) => was[i] === me).length;
+    if (said && alike.length === 1 && wasAlike === 1) return it(alike[0]!);
+    const next = alike.length <= wasAlike && beside({ before, after });
+    if (next) return it(next);
+    const left = said && alike.length ? alike : slot.filter((x) => !isNeighbour(x));
+    // It may have gone past its neighbours, where as many say what it said.
+    return may(left.length || has < had ? left : now.filter((x) => x.is === me));
+  };
+  /** The element of a member that stood so in it, or those that may be it. */
+  const standing = (m: Element, { at, beside }: Pick<KeysTaken, 'at' | 'beside'>) => {
+    if (!beside) {
+      const e = walk(m, at);
+      return { it: true, of: e ? [e] : [] };
+    }
+    let now = { it: true, of: [m] };
+    for (const b of beside) {
+      const each = now.of.map((e) => stillBeside(e, b));
+      now = { it: now.it && each.every((x) => x.it), of: each.flatMap((x) => x.of) };
+    }
+    return now;
+  };
   /** The group's keys: those of its box (itself or the nearest container or keyed element above it). */
   const groupKeyOf = (g: Element): GroupKey | undefined => {
     const root = rootOf(g);
@@ -838,6 +978,7 @@ export function keyBook(
       const own = named ? keys.filter((k) => ids.has(k.slice(2))) : [];
       return {
         at,
+        beside: besideOf(member, el),
         kind,
         keys,
         own,
@@ -894,6 +1035,8 @@ export function keyBook(
         return [{ up: far(el, box), kind: l.kind, ...(said ? { words: l.words } : {}) }];
       });
     },
+    /** All a member says, as one hash: two alike say the same. */
+    wholeOf: (member: Element): string => hash(readsAs(member)),
     /** Its group now: by its box's keys, in order, and the way down. */
     groupBy(root: Document | DocumentFragment, g: GroupKey | undefined): Element | null {
       if (!g) return null;
@@ -957,6 +1100,40 @@ export function keyBook(
         if (hits.size === 1) out.set(k, [...hits][0]!);
       }
       return out;
+    },
+    /**
+     * What the one check reads of each candidate: its member, the wanted keys that one holds now, whether it is
+     * another by now, and whether the candidate stands in it where the one looked for stood. `within` as in
+     * `holders`: where it was dropped, it stands in another box than it did.
+     */
+    standIn(
+      cands: Element[],
+      root: Document | DocumentFragment,
+      was: Pick<KeysTaken, 'keys' | 'kind' | 'at' | 'beside' | 'called' | 'stands'>,
+      groups: readonly Element[],
+      still?: IsStill,
+      within?: Element,
+    ): Pick<SameFacts, 'member' | 'here' | 'holds' | 'other'>[] {
+      const held = this.holders(root, was.keys, was.kind, groups, within);
+      const theirs = { called: was.called, stands: within ? [] : was.stands };
+      const of = new Map(
+        [...new Set(held.values())].map((m) => {
+          const { it, of: all } = standing(m, was);
+          return [m, { it, all, other: this.isOther(m, theirs, still) }];
+        }),
+      );
+      const members = new Map<Element, number>();
+      return cands.map((c) => {
+        const { member } = placeOf(c);
+        if (!members.has(member)) members.set(member, members.size);
+        const m = of.get(member);
+        return {
+          member: members.get(member)!,
+          holds: was.keys.filter((k) => held.get(k) === member),
+          ...(m?.all.includes(c) ? { here: m.it ? ('it' as const) : ('may' as const) } : {}),
+          ...(m?.other ? { other: true } : {}),
+        };
+      });
     },
   };
 }

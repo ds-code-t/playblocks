@@ -43,6 +43,7 @@ test('leaves work running', async () => {
   leave('in a walk', () => walk(async () => (await wait(500), await add())));
   leave('in works', () => works(async () => (await wait(500), await add())));
   leave('a lock', later(() => lock({ key: 'late' }, add)));
+  leave('a walk', later(() => walk(async () => { told.walk = 'began'; })));
   leave('a lock that waits', async () => {
     void lock({ key: 'late-turn' }, () => wait(700));
     await lock({ key: 'late-turn' }, () => (told.turn = 'came'));
@@ -122,6 +123,7 @@ test('what a test left running does nothing in the next, and says so', async (t)
     'in a walk': refused('the step', 'const add ='),
     'in works': refused('the step', 'const add ='),
     'a lock': refused('the lock block', "leave('a lock',"),
+    'a walk': refused('the walk block', "leave('a walk',"),
     'a lock that waits': refused('the lock block', "await lock({ key: 'late-turn' }"),
     'a failure in a lock': late('the lock block', "leave('a failure in a lock'"),
     'a failure in a walk': late('the walk block', "leave('a failure in a walk'"),
@@ -148,6 +150,34 @@ test('what a test left running does nothing in the next, and says so', async (t)
   const after = (title: string) => [runs[title]?.status, runs[title]?.errors];
   assert.deepEqual(after('the third'), ['failed', [told('leaves a verify under way', 'failed too late')]]);
   assert.deepEqual(after('the last one'), ['failed', [told('leaves a line at its very end', 'did not run')]]);
+});
+
+test('a worker holds a lock for all its tests, and what it does at its end stands behind the lock', async (t) => {
+  const account = (inside: string, behind: string) => ({
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'shop.spec.ts': `import { appendFileSync } from 'node:fs';
+import { lock, pb, test as base } from 'playblocks';
+const out = async (page) => { await pb('click the "Log out" Button', { page }); appendFileSync('out.txt', 'out'); };
+const test = base.extend<object, { account: string }>({
+  account: [async ({ browser }, use) => {
+    const page = await browser.newPage();
+    await page.setContent('<button>Log out</button>');
+    await lock({ key: 'account' }, async () => { await use('ada'); ${inside} });
+    ${behind}
+  }, { scope: 'worker' }],
+});
+test('one', async ({ account }) => { if (account !== 'ada') throw new Error(account); });
+test('two', async ({ account }) => { if (account !== 'ada') throw new Error(account); });
+`,
+  });
+  const dir = freshProject(t, account('', 'await out(page);'));
+  assert.equal((await runTests(dir, {}, process.env)).passed, 2);
+  assert.equal(readFileSync(join(dir, 'out.txt'), 'utf8'), 'out');
+  await assert.rejects(runTests(freshProject(t, account('await out(page);', '')), {}, process.env), {
+    message: /its test "one" was over; 0 failed, 2 passed/,
+    possibleCause: /it stands after `use` in a block of a fixture that lives as long as its worker/,
+  });
 });
 
 test('what is refused while no test runs is told as that, with the test Playwright skips for it', async (t) => {

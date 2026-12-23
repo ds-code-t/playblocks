@@ -189,7 +189,10 @@ for (const how of ['page', 'session'] as const)
       await rows(['Bob', 'Open'], ['Di', 'Late']);
       await run('save the 1st Row as "bob"');
       await rows(['Cid', 'Open'], ['Bob', 'Paid'], ['Di', 'Late']);
-      await assert.rejects(run('click the "Pick" Button in {{bob}}'), /\{\{bob\}\} is there no more/);
+      await assert.rejects(
+        run('click the "Pick" Button in {{bob}}'),
+        /whether \{\{bob\}\} is there: it could be any of 2/,
+      );
       // The place a line led to is the element it was, whichever way the thing in it was named.
       await rows(['Ada', 'Open'], ['Bo', 'Late']);
       await page.evaluate(() => void (document.getElementById('told')!.textContent = ''));

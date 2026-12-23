@@ -250,7 +250,10 @@ export function loadError(
     return new PbError(
       'E_STATE',
       `what a test left running stopped between two tests: ${first}${more}; ${st.unexpected ?? 0} failed, ${st.expected ?? 0} passed${lost ? `, ${lost} did not run` : ''}`,
-      { possibleCause: 'this may be because a test did not wait for it (an `await` missing)' },
+      {
+        possibleCause:
+          'this may be because a test did not wait for it (an `await` missing), or because it stands after `use` in a block of a fixture that lives as long as its worker: behind that block, it runs as the worker ends',
+      },
     );
   }
   const e = noReport(code, errors.map((x) => x.message).join('\n'));

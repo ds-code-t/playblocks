@@ -65,7 +65,7 @@ function engineSource(): string {
     let e = el;
     for (; e.parentNode && e.parentNode.nodeType === 1; e = e.parentNode);
     const t = book.take(el, led);
-    Object.assign(p, { el, tag: el.tagName, top: e, home: el.getRootNode(), was: t, want: { ...factsOf(el, p.order), at: t.at, keys: t.keys, own: t.own } });
+    Object.assign(p, { el, tag: el.tagName, top: e, home: el.getRootNode(), was: t, want: { ...factsOf(el, p.order), keys: t.keys, own: t.own } });
   }
   function pinSet(el, id, cfg, led, anew = 0) {
     // Chained on every match, the first in reading order is held.
@@ -90,23 +90,11 @@ function engineSource(): string {
     const cands = [...top.getElementsByTagName(p.tag)].slice(0, 20000);
     const facts = cands.map((c) => factsOf(c, p.order));
     if (p.want.keys.length) {
-      // Which member holds each key now; each candidate says its member and its place in it.
       const home = p.home && (p.home === document || p.home.isConnected !== false) ? p.home : document;
-      const { kind, called, stands, standEls, groupEl } = p.was;
+      const { stands, standEls, groupEl } = p.was;
       const still = (e, s) => e === standEls[stands.indexOf(s)];
       const groups = groupEl && groupEl.isConnected ? [groupEl] : book.groupsBy(home, p.was, still);
-      const held = book.holders(home, p.want.keys, kind, groups, inside);
-      // Where it was dropped, it stands in another box than it did.
-      const others = new Set([...held.values()].filter((m) => book.isOther(m, { called, stands: inside ? [] : stands }, still)));
-      const members = new Map();
-      cands.forEach((c, i) => {
-        const pl = book.placeOf(c);
-        if (!members.has(pl.member)) members.set(pl.member, members.size);
-        facts[i].member = members.get(pl.member);
-        facts[i].at = pl.at;
-        facts[i].holds = p.want.keys.filter((k) => held.get(k) === pl.member);
-        facts[i].other = others.has(pl.member);
-      });
+      book.standIn(cands, home, p.was, groups, still, inside).forEach((x, i) => Object.assign(facts[i], x));
     }
     const r = sameOf(p.want, facts, p.order);
     return 'at' in r ? cands[r.at] : null;

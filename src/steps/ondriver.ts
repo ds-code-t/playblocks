@@ -71,9 +71,8 @@ import { givesName, workOutGiven } from './givenline.ts';
 import { onEachHeld } from './inownwords.ts';
 import { pathOf } from './input.ts';
 import { browserNeeds } from './levels.ts';
-import { isMany } from './tally.ts';
 import { heldTurns, inTurn } from './turns.ts';
-import { firstShown, type ListPlace, overList, waitForThings, waitShown } from './lists.ts';
+import { firstShown, type ListPlace, oneMeant, overList, waitForThings, waitShown } from './lists.ts';
 import {
   doesNotHold,
   holds,
@@ -114,6 +113,7 @@ import {
   namesHere,
   savingOver,
 } from './named.ts';
+import { itUntold } from './them.ts';
 import { needDefinitions, warnIfDistrusted } from './profiles.ts';
 import { maskLine, maskUnread } from './readas.ts';
 import { outsideOf } from './outside.ts';
@@ -498,7 +498,11 @@ function onDriver(
       if (!st.prev && !h.past) throw noIt();
       const there = await find.held();
       // Asked of the past, one that was not there yet is none of them.
-      return { there, gone: h.past ? 0 : find.gone(there.map((n) => n.node)) };
+      if (h.past) return { there, gone: 0 };
+      const nodes = there.map((n) => n.node);
+      const may = find.mayBe(nodes);
+      if (may) throw itUntold(may);
+      return { there, gone: find.gone(nodes) };
     },
     async (v, alone) => {
       const ref = namedBy(v);
@@ -550,7 +554,8 @@ function onDriver(
         // What shows to a person, whatever the mode.
         const nodes = picked(q, await matchAll(snap, q, 'human'));
         if ('it' in thing) return !!nodes.length && !find.gone(nodes);
-        if (keep && nodes.length) find.them(isMany(thing) ? nodes : nodes.slice(0, 1));
+        if (keep) oneMeant(thing, nodes.length);
+        if (keep && nodes.length) find.them(nodes);
         return !!nodes.length;
       });
     },

@@ -43,6 +43,10 @@
   }
   window.pbKeys = {
     names,
+    /** Whether a press types a sign its key has on another level: by AltGr, and on a Mac by Alt (`@`, `#`, `€`). */
+    typesSign: (e) =>
+      e.key.length === 1 &&
+      (!!e.getModifierState?.('AltGraph') || (MAC && e.altKey && !e.ctrlKey && !e.metaKey)),
     /** Whether a press is this key (`Ctrl+S`). */
     is: (e, name) => names(e).includes(name),
   };

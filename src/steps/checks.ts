@@ -37,7 +37,7 @@ import { carriesTag, profilesInForce, stepEngine, wordFormsOf } from './core.ts'
 import { saidValue } from './itvalue.ts';
 import type { Seen, Surface } from './surface.ts';
 import { isMany, quantityHolds } from './tally.ts';
-import { itRemoved } from './them.ts';
+import { itRemoved, itUntold } from './them.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** How long a check waits between looks. */
@@ -74,7 +74,7 @@ export async function lookUntil(k: DoKit, test: () => Promise<boolean>): Promise
   const end = Date.now() + k.timeout;
   for (;;) {
     const held = await test().catch((e) => {
-      if (isNotComparable(e) && Date.now() < end) return false;
+      if ((isNotComparable(e) || e.code === 'E_AMBIGUOUS') && Date.now() < end) return false;
       throw e;
     });
     if (held) return true;
@@ -459,6 +459,10 @@ async function one(a: StepAction, t: Target, v: Against | undefined, k: DoKit): 
       last = seen;
       const kind = saying.length ? seen.isA(saying) : type;
       if ((await holdsOn(seen, a, v, kind)) === not) return false;
+    }
+    if (absent && 'it' in t) {
+      const n = await s.mayBe(hits);
+      if (n) throw itUntold(n);
     }
     if (absent || !last) return absent;
     // One of them that is gone answers as it would alone: that it is not there, or not shown, and no more.

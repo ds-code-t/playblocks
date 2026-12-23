@@ -5,6 +5,7 @@
 // frame, and finds them again: one way, on a page and in an app.
 import type { Locator, Page } from '@playwright/test';
 import {
+  asTheyStand,
   currentScope,
   findNamed,
   keptTogether,
@@ -12,6 +13,7 @@ import {
   namedElement,
   nameElement,
   onNamedFallback,
+  parsePath,
   pathHead,
   type Scope,
   testAround,
@@ -20,17 +22,18 @@ import {
   useNamedFallback,
 } from '../data/index.ts';
 import { categoryWord, type Description, thingReader, titled } from '../element-types/index.ts';
-import { isPlural, type Operand, referencesToThings, type Value } from '../lexicon/index.ts';
+import { isPlural, type Operand, placesThing, referencesToThings, type Value } from '../lexicon/index.ts';
 import { PbError, toldShort } from '../registry/index.ts';
 import { flagStep, recordEvent } from '../records/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { onlyReference, reference } from '../template/index.ts';
+import { onlyReference, reference, referenceRoots, references } from '../template/index.ts';
 import type { DriverHost, DriverState } from './finder.ts';
 import { listOf, type StepAction, type Target, word } from './grammar.ts';
-import { HeldNode, heldThing, heldThings, placesOf } from './held.ts';
+import { frameOn, HeldNode, heldThing, heldThings, placesOf } from './held.ts';
 import { lexMembers, type PageNode, readsValue } from './lexrun.ts';
 import { KeptOnPage, nodeNow, whenFound } from './pagefind.ts';
 import { nameElement as thingOfNode } from './naming.ts';
+import { untold } from './them.ts';
 import { elementHeld } from './seen.ts';
 
 useNamedFallback(() => {
@@ -58,9 +61,10 @@ interface LookedIn {
 }
 
 /**
- * Whether words say which it is by how things stand: by a place in an order, or a state, of the thing itself or
- * of what it is in or holds (`the last Row`, `the checked Checkbox`, `the "Pick" Button in the 2nd Row`), or as
- * one of a set (`every Row`). Once it is gone they are true of another one.
+ * Whether words say which it is by how things stand: by a place in an order or beside another thing, or a state,
+ * of the thing itself or of what it is in or holds (`the last Row`, `the Row below the Row containing "Di"`,
+ * `the checked Checkbox`, `the "Pick" Button in the 2nd Row`), or as one of a set (`every Row`). Once it is gone
+ * they are true of another one.
  */
 function toldAsItStood(what: Member | Target): boolean {
   const says = (x: unknown): boolean =>
@@ -69,11 +73,17 @@ function toldAsItStood(what: Member | Target): boolean {
     Object.entries(x).some(
       ([k, v]) =>
         v !== undefined &&
-        (ORDERS.has(k) || (k === 'states' && (v as unknown[]).length > 0) || (k !== 'held' && says(v))),
+        (ORDERS.has(k) ||
+          (k === 'states' && (v as unknown[]).length > 0) ||
+          (k === 'kind' && (v === 'state' || v === 'valued')) ||
+          ((k === 'rel' || k === 'word') && isBeside(v as string)) ||
+          (k !== 'held' && says(v))),
     );
   if (!('k' in what)) return says(what);
   return isPlural(what.of) || !!(what.of as { quant?: string }).quant || says(what.of);
 }
+/** Whether a word puts a thing beside another (`below`, `near`, `between`), and not inside it. */
+const isBeside = (word: string): boolean => placesThing(word, true) && word !== 'in' && word !== 'of';
 /** What a description and the evaluator's tree say a place in an order by. */
 const ORDERS = new Set(['ordinal', 'position', 'nth', 'pick']);
 
@@ -103,16 +113,22 @@ class NamedBy<H> {
   readonly #held: H | undefined;
   readonly #from: LookedIn;
   readonly #of = testAround();
+  readonly #asKept: ReturnType<typeof asTheyStand>;
 
-  constructor(held: H | undefined, from: LookedIn) {
+  constructor(held: H | undefined, from: LookedIn, asKept: ReturnType<typeof asTheyStand>) {
     this.#held = held;
     this.#from = from;
+    this.#asKept = asKept;
   }
   get held(): H | undefined {
     return this.#held;
   }
   get from(): LookedIn {
     return this.#from;
+  }
+  /** Run what reads its words, with the names in them as they stood when it was kept. */
+  asKept<T>(fn: () => T): T {
+    return this.#asKept(fn);
   }
   /** The page or the app it is in; itself where it was not there as it was named. */
   get where(): object {
@@ -149,27 +165,31 @@ export function referenceOf(t?: Target): string | undefined {
 export const namedTarget = (t?: Target): NamedTarget | undefined => namedIn(referenceOf(t));
 const togetherIn = (t?: Target): NamedTarget[] | undefined => namedTogether(referenceOf(t));
 
-/** A name as a reference writes it: any word or words, in backticks where a path would be cut inside it. */
-const NAME = '(?:`[^`]+`|[^.[\\](){}`\'"]+)';
-const NAME_ALONE = new RegExp(`^${NAME}$`);
-const NAMED = new RegExp(`^(${NAME}(?:\\[-?\\d+\\])?)(?:\\.(live|query))?$`);
+/** Whether a reference is a name alone, or a path to a part of what it holds (`order.buyer`, `rows[1]`). */
+function isName(ref: string): boolean {
+  if (/[(){}'"]|^\s*$/.test(ref.replace(/`[^`]+`/g, 'x'))) return false;
+  try {
+    return typeof parsePath(ref)[0] === 'string';
+  } catch {
+    return false;
+  }
+}
 
-/** The element a reference's own words name (`order`, `order.live`, `rows[1]`), when they name one. */
+/** The element a reference's own words name (`order`, `order.live`, `rows[1]`, `order.buyer`), when they name one. */
 export function namedIn(ref: string | undefined): NamedTarget | undefined {
   const { layers, rest } = reference.readHead(ref ?? '');
   // One of all that was saved under a name is that name's, by its place (`$all(rows)[1]`).
   const said = rest.replace(/^\$all\((`[^`]+`|[^()`]+)\)(?=\[)/, '$1');
-  const m = NAMED.exec(said);
-  if (!m) return undefined;
-  const via = (m[2] as 'live' | 'query' | undefined) ?? 'live';
-  const named: NamedTarget = { $named: m[1]!, via, ...(layers ? { layers } : {}) };
+  const [, name = '', way = 'live'] = /^(.*?)(?:\.(live|query))?$/s.exec(said)!;
+  if (!isName(name)) return undefined;
+  const named: NamedTarget = { $named: name, via: way as NamedTarget['via'], ...(layers ? { layers } : {}) };
   return elementOf(named) && named;
 }
 
 /** What the name a reference is keeps together (`save every Row as "rows"`, a list); undefined for any other reference. */
 export function underName(ref: string | undefined): ReturnType<typeof keptTogether> {
   const { layers, rest } = reference.readHead(ref ?? '');
-  return NAME_ALONE.test(rest) ? keptTogether(rest, undefined, layers) : undefined;
+  return isName(rest) ? keptTogether(rest, undefined, layers) : undefined;
 }
 
 /** Each of what a reference's name keeps together, by a reference of its own. */
@@ -273,6 +293,20 @@ function typeNamed(what: string, known?: string): string {
   return titled(type ? (categoryWord(type)?.singular ?? type) : 'element');
 }
 
+/** The names that what is kept is told by (`the "Pick" Button in {{r}}`), as they stand now. */
+const namesSaid = (words: string | undefined) =>
+  asTheyStand([
+    ...new Set(references(words ?? '').flatMap(({ raw }) => [...referenceRoots(`{{${raw}}}`), headOf(raw)])),
+  ]);
+/** The name a reference starts with, whatever it is written in; one that is no path has none of its own. */
+const headOf = (raw: string): string => {
+  try {
+    return pathHead(reference.readHead(raw).rest);
+  } catch {
+    return raw;
+  }
+};
+
 /** An element that no words say. */
 const ELEMENT = 'the Element';
 
@@ -289,7 +323,7 @@ export function keptNode(
 ): NamedElement {
   const words = said ?? thingOfNode(n.snap, n.node).thing ?? ELEMENT;
   const type = typeNamed(words, known);
-  const key = new NamedBy(new HeldNode(h, n.snap, n.node).settle(), from);
+  const key = new NamedBy(new HeldNode(h, n.snap, n.node).settle(), from, namesSaid(said));
   return new NamedElement({ type, description: words, key, ...elementHeld(n.snap, n.node, type) });
 }
 
@@ -304,6 +338,7 @@ export async function keptLocator(
   from: LookedIn,
   known?: string,
 ): Promise<NamedElement> {
+  const asKept = namesSaid(said);
   const now = await nodeNow(loc).catch(() => undefined);
   const words = said ?? (now && thingOfNode(now.snap, now.node).thing) ?? ELEMENT;
   const type = typeNamed(words, known);
@@ -311,7 +346,12 @@ export async function keptLocator(
     value: undefined,
     parts: {},
   };
-  return new NamedElement({ type, description: words, key: new NamedBy(new KeptOnPage(loc), from), ...has });
+  return new NamedElement({
+    type,
+    description: words,
+    key: new NamedBy(new KeptOnPage(loc), from, asKept),
+    ...has,
+  });
 }
 
 /**
@@ -356,9 +396,12 @@ export function savingOver(path: string, save: () => void): void {
   }
 }
 
-/** Give a name to a thing that is not there yet, in its written words: a line that uses the name looks for it anew. */
+/**
+ * Give a name to a thing that is not there yet, in its written words: a line that uses the name looks for it anew,
+ * with the names in them as they stand by then.
+ */
 export function notThereYet(name: string, words: string, what: Member | Target, start: DriverState): void {
-  const key = new NamedBy(undefined, keepPlace(start, what));
+  const key = new NamedBy(undefined, keepPlace(start, what), (fn) => fn());
   nameKept(
     name,
     new NamedElement({ type: typeNamed(words), description: words, key, value: undefined, parts: {} }),
@@ -471,6 +514,8 @@ function elsewhere(ref: NamedTarget): PbError {
 interface NamedPlace<H, T> {
   /** The element held, there now. */
   now(held: H): Promise<T | undefined>;
+  /** Of how many now it could be any, where nothing tells which. */
+  may(held: H): Promise<number>;
   /** What its description names, looked for in a place: a thing, or a loop's member by its place in the set. */
   look(what: Target | Member, state: DriverState): Promise<T | undefined>;
 }
@@ -516,11 +561,23 @@ async function findKept<H, T>(ref: NamedTarget, p: NamedPlace<H, T>, alone?: boo
   };
   const byDescription = async () => {
     try {
-      return await p.look(words(), { ...by?.from.state });
+      const look = () => p.look(words(), { ...by?.from.state });
+      return await (by ? by.asKept(look) : look());
     } catch (e) {
       if (e instanceof PbError) return undefined;
       throw e;
     }
+  };
+  /** Why it is not there: gone, or one of several that nobody can tell it from, which is no answer to either. */
+  const missing = async (gone: PbError): Promise<PbError> => {
+    const n = by?.held === undefined ? 0 : await p.may(by.held);
+    if (!n) return gone;
+    const { description } = thingKept(el);
+    return untold(
+      `{{${ref.$named}}}`,
+      n,
+      `{{${ref.$named}.query}} is what its words (${description}) find now`,
+    );
   };
   // One that was not there as it was named is what its words find, however it is asked for.
   const later = !!by && by.held === undefined;
@@ -528,20 +585,28 @@ async function findKept<H, T>(ref: NamedTarget, p: NamedPlace<H, T>, alone?: boo
     const it = await (ref.via === 'live' && !later ? byKey : byDescription)();
     if (it !== undefined) return it;
     const { description } = thingKept(el);
-    throw new PbError(
-      'E_NOT_FOUND',
-      later ? `{{${ref.$named}}} is not there: ${description}` : `{{${ref.$named}}} is there no more`,
-    );
+    if (later || ref.via !== 'live')
+      throw new PbError(
+        'E_NOT_FOUND',
+        later ? `{{${ref.$named}}} is not there: ${description}` : `{{${ref.$named}}} is there no more`,
+      );
+    throw await missing(new PbError('E_NOT_FOUND', `{{${ref.$named}}} is there no more`));
   }
   if (by && ref.via === 'live') {
     const it = await byKey();
     if (it !== undefined) return it;
     if (asItStood())
-      throw new PbError('E_NOT_FOUND', `{{${ref.$named}}} is there no more`, {
-        possibleCause: `this may be because the element is gone from the page since it was named, or was drawn anew with nothing that tells it from others: its words (${thingKept(el).description}) say its place or its state, which another may have by now ({{${ref.$named}.query}} is that one)`,
-      });
+      throw await missing(
+        new PbError('E_NOT_FOUND', `{{${ref.$named}}} is there no more`, {
+          possibleCause: `this may be because the element is gone from the page since it was named: its words (${thingKept(el).description}) say its place or its state, which another may have by now ({{${ref.$named}.query}} is that one)`,
+        }),
+      );
   }
-  const got = await findNamed<T>(ref.$named, el, ref.via, { byKey, byDescription });
+  const got = await findNamed<T>(ref.$named, el, ref.via, { byKey, byDescription }).catch(
+    async (e: PbError) => {
+      throw e.code === 'E_NOT_FOUND' ? await missing(e) : e;
+    },
+  );
   if (got.warning) recordEvent({ type: 'log', level: 'warn', msg: got.warning });
   return got.found;
 }
@@ -561,13 +626,24 @@ export function findNamedNode(
   alone?: boolean,
 ): Promise<PageNode> {
   if (keyOfNamed(ref)?.held !== undefined && !namedInApp(ref)?.isIn(h)) throw elsewhere(ref);
-  return findKept<HeldNode, PageNode>(ref, { now: (held) => held.now(h), look }, alone);
+  return findKept<HeldNode, PageNode>(
+    ref,
+    { now: (held) => held.now(h), may: async (held) => held.mayBe(frameOn(h, await h.snap())), look },
+    alone,
+  );
 }
 
 /** An element named on this page as its frame has it now, by its identity: enough to read it, or to look in it. */
 export async function namedSeen(ref: NamedTarget, page: Page): ReturnType<KeptOnPage['seen']> {
+  return keptHere(ref)?.seen(page);
+}
+/** The same, one that hid since too: what a check of the past looks back from. */
+export async function namedLeft(ref: NamedTarget, page: Page): ReturnType<KeptOnPage['left']> {
+  return keptHere(ref)?.left(page);
+}
+function keptHere(ref: NamedTarget): KeptOnPage | undefined {
   const held = ref.via === 'live' ? keyOfNamed(ref)?.held : undefined;
-  return held instanceof KeptOnPage ? held.seen(page) : undefined;
+  return held instanceof KeptOnPage ? held : undefined;
 }
 
 /** Find an element named on a page again, on the page in focus. */
@@ -579,7 +655,11 @@ export function findNamedLocator(
 ): Promise<Locator> {
   const its = pageOfNamed(ref);
   if (namedInApp(ref) || (its && its !== page)) throw elsewhere(ref);
-  return findKept<KeptOnPage, Locator>(ref, { now: (held) => held.now(page), look }, alone);
+  return findKept<KeptOnPage, Locator>(
+    ref,
+    { now: (held) => held.now(page), may: (held) => held.mayBe(), look },
+    alone,
+  );
 }
 
 /** A named element as the evaluator asks for it: there now, of the type its name was given, or gone. */

@@ -39,6 +39,8 @@ const AFTER: [line: string, holds: boolean][] = [
   ['ensure the 1st Row does not contain {{k}}', true],
   ['ensure exactly 1 Row contains {{k}}', true],
   ['ensure the "Side" Section contains {{k}}', false],
+  ['ensure the "Side" Section loosely contains {{k}}', true],
+  ['ensure exactly 2 Rows text containing {{k}} exist', true],
   ['ensure the Row with {{k}} contains "Bo"', true],
   ['ensure the 2nd Row contains {{k}}', true],
   ['ensure the 1st Row contains {{k.text}}', true],
@@ -191,6 +193,8 @@ for (const how of ['page', 'session'] as const)
     // Why not is said: what the things say, or that the kept one is looked for, or is gone.
     for (const [line, says] of [
       ['save "Bo" as "w", then ensure every Row contains {{w}}', /1 of 3; they are "Ada Pick", "Cy Only"/],
+      ['ensure the 1st Row contains ("Bo" or "Cy")', /it is "Ada Pick"/],
+      ['ensure at most 1 Row contains ("Bo" or "Cy")', /2 of 3; they are "Bo Pick", "Cy Only"/],
       [
         `${KEPT[0]}, then ensure the 1st Row contains {{k}}`,
         /{{k}} itself is looked for; {{k\.text}} is its words/,
@@ -222,6 +226,7 @@ test('a thing kept in another tab is asked for there alone, where the line says 
     ['ensure the 2nd Row contains {{k}}', /nothing says that both are in one place/],
     ['ensure the 2nd Row does not contain {{k}}', /nothing says that both are in one place/],
     ['save the 2nd Row as "r", then ensure {{r}} contains {{k}}', /are kept in two browsers or apps/],
+    ['enter the 1st Cell text in the Row with {{k}} into the "Email" Textbox', undefined],
     ['in the 1st Tab, ensure the 2nd Row contains {{k}}', undefined],
     ['in the 1st Tab, ensure the 1st Row does not contain {{k}}', undefined],
     ['ensure the 2nd Row contains {{k.text}}', undefined],

@@ -198,6 +198,7 @@ export {
   type WrittenValue,
 } from './written.ts';
 export {
+  asTheyStand,
   findNamed,
   keptTogether,
   nameElement,
