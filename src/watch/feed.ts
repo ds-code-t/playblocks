@@ -23,6 +23,7 @@ import {
   BUTTON_INPUT,
   clipsAll,
   contentWords,
+  holdsFixed,
   inksOf,
   isSecretField,
   type SecretFieldDef,
@@ -175,7 +176,7 @@ const sourceOf = (parts: FeedParts, fields: readonly SecretFieldDef[]): string =
     },
     parts,
   };
-  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, (${cutBy.toString()})(${betweenWords.toString()}), (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}, ${clipsAll.toString()}, (styles) => (${inksOf.toString()})(styles, ${THRESHOLDS.opacity}, ${strengthOf.toString()}).length > 0, ${wroteIn.toString()}))`;
+  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, (${cutBy.toString()})(${betweenWords.toString()}), (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}, ${clipsAll.toString()}, (styles) => (${inksOf.toString()})(styles, ${THRESHOLDS.opacity}, ${strengthOf.toString()}).length > 0, ${wroteIn.toString()}, ${holdsFixed.toString()}))`;
 };
 const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.${call}(${arg})`;
 /**

@@ -12,9 +12,10 @@ export interface HeldRead {
   drawn: Map<string, string>;
   /**
    * That text of each element round these, less the words right in them: asked once, by the snapshot made of the
-   * read, which says what nobody sees (cut away by a style, off the page). It holds on to the whole read till then.
+   * read, which says what nobody sees (cut away by a style, off the page); and that of each of these that is
+   * `shown`, without the words right in it. It holds on to the whole read till then.
    */
-  less?: (away: ReadonlySet<string>) => Iterable<[ref: string, text: string]>;
+  less?: (away: ReadonlySet<string>, shown: ReadonlySet<string>) => Iterable<[ref: string, text: string]>;
 }
 
 const held = new WeakMap<SnapshotFile, HeldRead>();

@@ -1,8 +1,9 @@
 // How a page stood, kept in the page by its one observer (`observer.ts`): each element by its own markup
 // and what stands in it, from when until when. A state ends as the element changes, or leaves the
 // document; put together again for any moment (`past.ts`) they are the page as it was then, which a check
-// of the past is asked of. It reads styles and never a place, so nothing is laid out for it.
-import type { WordsStyle } from '../driver/index.ts';
+// of the past is asked of. It reads styles, and a place of those alone that a style moves far off or fixes to
+// the window.
+import type { HoldingStyle, WordsStyle } from '../driver/index.ts';
 import type { wroteIn as WroteIn, Writes } from '../snapshot/index.ts';
 
 /** An element as it stood for a while. */
@@ -46,6 +47,8 @@ export interface StoodRules {
     | 'opacity'
     | 'clipped'
     | 'inkless'
+    | 'moved'
+    | 'words'
     | 'value'
     | 'secret'
     | 'checked'
@@ -93,6 +96,8 @@ export function stoodKeeper(
   /** Whether words drawn so are seen (`src/driver/ink.ts`). */
   inInk: (styles: Iterable<WordsStyle>) => boolean,
   wroteIn: typeof WroteIn,
+  /** Whether an element holds what is fixed in it (`src/driver/fixed.ts`). */
+  holdsFixed: (style: HoldingStyle) => boolean,
 ): StoodKeeper {
   const DROPPED = new RegExp(rules.dropped, 'i');
   const SCOPED = new RegExp(rules.scoped, 'i');
@@ -114,10 +119,17 @@ export function stoodKeeper(
   /** So many elements are looked at as something changes; more of them a moment later, all at once. */
   const AT_ONCE = 300;
 
-  /** What an element is in: whether what is in it can show, and whether its `visibility` hides it. */
+  /** What cuts an element away with all that stands in it, but for what is placed past it. */
+  interface Cut {
+    /** Whether what is placed `absolute` in it, or `fixed`, stands against something round it, and shows still. */
+    absolute: boolean;
+    fixed: boolean;
+  }
+  /** What an element is in: whether what is in it can show, whether its `visibility` hides it, and what cuts it away. */
   interface Around {
     on: boolean;
     unseen: boolean;
+    cuts: readonly Cut[];
   }
   interface Kept extends Around {
     el: Element | undefined;
@@ -146,41 +158,110 @@ export function stoodKeeper(
 
   /** What a slot is given to show. */
   const assigned = (el: Element): Node[] => (el as HTMLSlotElement).assignedNodes?.() ?? [];
-  const OPEN: Around = { on: true, unseen: false };
+  const OPEN: Around = { on: true, unseen: false, cuts: [] };
   const inside = (el: Element): Around => {
     const up = around(el);
     return (up && keptOf(up)) || OPEN;
   };
   /** So far (px) off its place, what a style draws is off the page. */
   const FAR = -999;
+  /** A length of a style (px); 0 for one that is none (`auto`). */
+  const px = (v: string): number => Number.parseFloat(v) || 0;
+  /** How a style turns and squeezes what it draws, and how far it moves it. */
+  const movedBy = ({ transform }: CSSStyleDeclaration): number[] =>
+    transform.startsWith('matrix(')
+      ? transform.slice(7).split(',').map(Number.parseFloat)
+      : [1, 0, 0, 1, 0, 0];
+  /** Whether a style leaves nothing of what it draws, nor of what stands in it: cut away, or squeezed to nothing. */
+  const cutAway = (css: CSSStyleDeclaration): boolean => {
+    const [a, b, c, d] = movedBy(css) as [number, number, number, number];
+    return !(a * d - b * c) || /^0(?: |$)/.test(css.scale) || clipsAll(css.clip, css.clipPath);
+  };
+  /**
+   * Whether a box has no room for what it cuts off, a part folded up: `all`, or but for what is `placed` in it, since
+   * what stands in it by itself begins below the room its style leaves above.
+   */
+  const foldedUp = (css: CSSStyleDeclaration): 'all' | 'placed' | undefined => {
+    if (css.display === 'inline') return undefined;
+    const room = (overflow: string, size: string, before: string, after: string) =>
+      overflow === 'visible' || !size.endsWith('px') || px(size) + px(after) > 1
+        ? undefined
+        : px(before) < 1
+          ? 'all'
+          : 'placed';
+    const down = room(css.overflowY, css.height, css.paddingTop, css.paddingBottom);
+    const along = room(css.overflowX, css.width, css.paddingLeft, css.paddingRight);
+    return down === 'all' || along === 'all' ? 'all' : (down ?? along);
+  };
+  /** Whether a style puts the words right on what it draws where nobody sees them: too small, or far out of their box. */
+  const wordsAway = (css: CSSStyleDeclaration): boolean =>
+    px(css.fontSize) < rules.least || px(css.textIndent) <= FAR;
   /**
    * Whether its style puts what it draws where nobody sees it: squeezed to nothing, cut away, moved off the
    * page or beside the window, or too small to read.
    */
   const putAway = (css: CSSStyleDeclaration): boolean => {
-    const [a = 1, b = 0, c = 0, d = 1, x = 0, y = 0] = css.transform.startsWith('matrix(')
-      ? css.transform.slice(7).split(',').map(Number.parseFloat)
-      : [];
-    if (!(a * d - b * c) || /^0(?: |$)/.test(css.scale) || clipsAll(css.clip, css.clipPath)) return true;
-    const [font, left, top, w, h, indent] = [
-      css.fontSize,
-      css.left,
-      css.top,
-      css.width,
-      css.height,
-      css.textIndent,
-    ].map((v) => Number.parseFloat(v) || 0) as [number, number, number, number, number, number];
-    if (font < rules.least || indent <= FAR || x <= FAR || y <= FAR) return true;
-    if (
-      css.overflow === 'hidden' &&
-      css.display !== 'inline' &&
-      (css.width === '0px' || css.height === '0px')
-    )
-      return true;
+    const [x, y] = movedBy(css).slice(4) as [number, number];
+    if (cutAway(css) || wordsAway(css) || x <= FAR || y <= FAR) return true;
+    if (foldedUp(css)) return true;
+    const [left, top] = [px(css.left), px(css.top)];
     if (css.position === 'absolute') return left <= FAR || top <= FAR;
     if (css.position !== 'fixed') return false;
-    return left + w <= 0 || top + h <= 0 || left >= innerWidth || top >= innerHeight;
+    return left + px(css.width) <= 0 || top + px(css.height) <= 0 || left >= innerWidth || top >= innerHeight;
   };
+  /**
+   * Whether a style moves an element where no scroll brings it in: above or left of where the page begins, with
+   * all that runs out of it (a row of slides moved along shows the next one), or beside the window it is fixed to.
+   */
+  const movedOff = (el: Element, css: CSSStyleDeclaration): boolean => {
+    const { position } = css;
+    const fixed = position === 'fixed';
+    const [x, y] = movedBy(css).slice(4) as [number, number];
+    const far =
+      x <= FAR || y <= FAR || (position === 'absolute' && (px(css.left) <= FAR || px(css.top) <= FAR));
+    if (!fixed && !far) return false;
+    const { left, top, right, bottom, width, height } = el.getBoundingClientRect();
+    if (fixed)
+      return (
+        width > 1 && height > 1 && (right <= 0 || bottom <= 0 || left >= innerWidth || top >= innerHeight)
+      );
+    return (
+      left + Math.max(width, el.scrollWidth) + scrollX <= 0 ||
+      top + Math.max(height, el.scrollHeight) + scrollY <= 0
+    );
+  };
+  /** Those that are out of sight by their size or their place, which what stands beside them may change with nothing told of it. */
+  const placedOff = new Set<Element>();
+  /** What the page's own two cut off goes to the window; a picture has its size as it comes, and holds nothing. */
+  const HOLDS_NOTHING = /^(?:html|body|img|video|canvas|embed|object)$/;
+  /** What cuts an element away, of what cuts away what it stands in and what its own style does. */
+  const cutsOn = (el: Element, css: CSSStyleDeclaration, around: readonly Cut[]): readonly Cut[] => {
+    const { position } = css;
+    const cut = cutAway(css);
+    const off = !cut && movedOff(el, css);
+    const folded = cut || off || HOLDS_NOTHING.test(el.localName) ? undefined : foldedUp(css);
+    if (off || folded) placedOff.add(el);
+    else placedOff.delete(el);
+    if (!cut && !off && !folded && !around.length) return around;
+    const still = around.filter(
+      (c) => !(position === 'absolute' && c.absolute) && !(position === 'fixed' && c.fixed),
+    );
+    const holds = css.display !== 'inline' && holdsFixed(css as unknown as HoldingStyle);
+    /** Whether what is placed so in it is placed against something round it. */
+    const past = { absolute: !holds && position === 'static', fixed: !holds };
+    const cuts: Cut[] = still.map((c) => ({
+      absolute: c.absolute && past.absolute,
+      fixed: c.fixed && past.fixed,
+    }));
+    if (cut) cuts.push({ absolute: false, fixed: false });
+    else if (off) cuts.push({ absolute: false, fixed: past.fixed });
+    else if (folded === 'placed') cuts.push({ absolute: true, fixed: true });
+    else if (folded) cuts.push(past);
+    return cuts;
+  };
+  /** The marks of an element that is cut away in what is not, and of one that shows still in what is. */
+  const cutMark = (cuts: readonly Cut[], around: readonly Cut[]): string =>
+    !cuts.length === !around.length ? '' : ` ${marks.clipped}="${cuts.length ? 1 : 0}"`;
   /** The words its style draws before and after what stands in an element, where they show. */
   const drawn = (el: Element): string => {
     let out = '';
@@ -202,15 +283,16 @@ export function stoodKeeper(
     if (drawnBy) yield styleOf(drawnBy);
     for (let e: Element | null = el; e; e = around(e)) yield styleOf(getComputedStyle(e));
   }
-  /** That the words right on an element are in no ink, as the reader of the page marks it. */
-  const inkless = (el: Element): string => {
+  /** That nobody sees the words right on an element, as the reader of the page marks it: in no ink, or put away. */
+  const wordsUnseen = (el: Element, css: CSSStyleDeclaration): string => {
     // The words of an <input> that is a button are its value.
     let says = el.localName === 'input' && /^(submit|button|reset)$/.test((el as HTMLInputElement).type);
     for (let n = el.firstChild; n && !says; n = n.nextSibling)
       says = n.nodeType === 3 && /\S/.test((n as Text).data);
     // A drawing's words take their colour as its shapes do.
-    if (!says || el.namespaceURI?.endsWith('/svg') || inInk(stylesRound(el))) return '';
-    return ` ${marks.inkless}="words"`;
+    if (!says || el.namespaceURI?.endsWith('/svg')) return '';
+    if (wordsAway(css)) return ` ${marks.moved}="1"`;
+    return inInk(stylesRound(el)) ? '' : ` ${marks.inkless}="words"`;
   };
   /** That a field's placeholder is one nobody sees, as the reader of the page marks it. */
   const unprompted = (el: Element): string => {
@@ -222,21 +304,34 @@ export function stoodKeeper(
   /** How an element shows, by the styles, in what it stands in, and what they draw in it. */
   const showing = (el: Element, up: Around): Around & { says: string } => {
     if (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true) {
-      const { clip, clipPath } = getComputedStyle(el);
-      // Words for a screen reader alone.
-      const cut = clipsAll(clip, clipPath) ? ` ${marks.clipped}="1"` : '';
+      const css = getComputedStyle(el);
+      const cuts = cutsOn(el, css, up.cuts);
       return {
         on: true,
         unseen: false,
-        says: (up.unseen ? ` ${marks.hidden}="0"` : '') + cut + drawn(el) + inkless(el) + unprompted(el),
+        cuts,
+        says:
+          (up.unseen ? ` ${marks.hidden}="0"` : '') +
+          cutMark(cuts, up.cuts) +
+          drawn(el) +
+          wordsUnseen(el, css) +
+          unprompted(el),
       };
     }
     if (!up.on) return { ...up, says: '' };
     const style = getComputedStyle(el);
-    if (style.display === 'contents') return { ...up, says: up.unseen ? '' : drawn(el) + inkless(el) };
+    if (style.display === 'contents')
+      return { ...up, says: up.unseen ? '' : drawn(el) + wordsUnseen(el, style) };
     if (style.display !== 'none') {
+      const instead = style.visibility === 'visible' || Number(style.opacity) === 0 ? '' : drawn(el);
+      // Hidden itself, with words its style draws in the place of its own: they are seen, and so is it.
+      if (instead) {
+        const cuts = cutsOn(el, style, up.cuts);
+        const says = `${up.unseen ? ` ${marks.hidden}="0"` : ''}${cutMark(cuts, up.cuts)}${instead} ${marks.moved}="1"`;
+        return { on: true, unseen: false, cuts, says };
+      }
       if (style.visibility !== 'visible')
-        return { on: true, unseen: true, says: up.unseen ? '' : ` ${marks.hidden}="1"` };
+        return { ...up, on: true, unseen: true, says: up.unseen ? '' : ` ${marks.hidden}="1"` };
       if (Number(style.opacity) === 0) return { ...up, on: false, says: ` ${marks.opacity}="0"` };
       // An option of a list, and what a shut disclosure holds: the markup says so already.
       if (/^opt(ion|group)$/.test(el.localName) || el.parentElement?.localName === 'details')
@@ -254,11 +349,15 @@ export function stoodKeeper(
     const field = el as HTMLInputElement;
     if (tag === 'input' && /^(checkbox|radio)$/.test(field.type))
       return ` ${marks.checked}="${field.indeterminate ? 'mixed' : field.checked}"`;
+    // The words on a button, and a prompt, in the letters its style draws.
+    const own = tag === 'select' ? '' : BUTTONS.test(field.type) ? field.value : field.placeholder;
+    const inLetters = own && styledLetters(own, getComputedStyle(el).textTransform);
+    const words = inLetters === own ? '' : ` ${marks.words}="${safe(inLetters)}"`;
     const chosen =
       tag === 'select'
         ? Array.from((el as HTMLSelectElement).selectedOptions, (o) => o.text).join(', ')
         : field.value;
-    if (tag === 'select' || !isSecret(el)) return ` ${marks.value}="${safe(chosen)}"`;
+    if (tag === 'select' || !isSecret(el)) return `${words} ${marks.value}="${safe(chosen)}"`;
     return ` ${marks.secret}="1"${chosen ? ` ${marks.value}="******"` : ''}`;
   };
   /** What each attribute's name says of it: left out, kept, or kept with whose id it is. */
@@ -403,10 +502,11 @@ export function stoodKeeper(
     const kept = here.get(k);
     const was = kept?.state;
     if (kept && was!.is === is && was!.has.length === has.length && has.every((x, i) => x === was!.has[i]))
-      return Object.assign(kept, { on: how.on, unseen: how.unseen, says });
+      return Object.assign(kept, { on: how.on, unseen: how.unseen, cuts: how.cuts, says });
     if (was) ends(was);
     const own = was?.is === is ? { own: was.own ?? was.t } : {};
-    const next = { el, state: { el: k, t: now, is, has, ...own }, on: how.on, unseen: how.unseen, says };
+    const { on, unseen, cuts } = how;
+    const next = { el, state: { el: k, t: now, is, has, ...own }, on, unseen, cuts, says };
     here.set(k, next);
     return next;
   };
@@ -425,6 +525,7 @@ export function stoodKeeper(
     // What is in one that shows no more, as before, shows no more either.
     const same = kept.on === how.on && kept.unseen === how.unseen && kept.says === how.says;
     if (!same) stands(k, kept.el, markup(kept.el, how.says), kept.state.has, how, how.says);
+    kept.cuts = how.cuts;
     let n = 1;
     if (same && !how.on) return n;
     for (const x of here.get(k)!.state.has) {
@@ -459,6 +560,28 @@ export function stoodKeeper(
     if (look(numberOf(el), inside(el), AT_ONCE) < AT_ONCE) return;
     large.add(el);
     lookSoon(50);
+  };
+  /** When those out of sight by their place were looked at last. */
+  let lookedOff = 0;
+  let offDue: ReturnType<typeof setTimeout> | undefined;
+  /** Look whether one that was out of sight by its size or its place has come into it: twenty times a second at most, never left out. */
+  const lookOff = () => {
+    if (!placedOff.size || offDue !== undefined) return;
+    const early = lookedOff + 50 - now;
+    if (early > 0) {
+      offDue = setTimeout(() => {
+        offDue = undefined;
+        now = Date.now();
+        if (!held) lookOff();
+      }, early);
+      return;
+    }
+    lookedOff = now;
+    for (const el of [...placedOff]) {
+      const kept = keptOf(el);
+      if (!kept || !el.isConnected) placedOff.delete(el);
+      else if (cutsOn(el, getComputedStyle(el), inside(el).cuts).length !== kept.cuts.length) shown(el);
+    }
   };
   const again = (el: Element) => {
     // A list says what is chosen by its options.
@@ -515,6 +638,7 @@ export function stoodKeeper(
       large.add(document.documentElement);
       lookSoon(0);
     }
+    lookOff();
     const all = [document, ...roots()].flatMap((r) => r.getAnimations?.() ?? []);
     for (const a of all.slice(0, 100)) {
       const el = (a.effect as KeyframeEffect | null)?.target;
@@ -573,6 +697,7 @@ export function stoodKeeper(
         // One that was put elsewhere may show there.
         for (const n of m.addedNodes) if (isElement(n) && keptOf(n)) mayShow.add(n);
       }
+      lookOff();
       for (const el of gone) leaves(numberOf(el));
       if (root) atRoot();
       for (const el of rewrite) again(el);

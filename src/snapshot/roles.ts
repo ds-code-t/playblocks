@@ -255,6 +255,9 @@ export function explicitLabel(el: Element, known: Known): string {
 /** What a browser draws on a button the page gives no value, in English: where the browser was not asked. */
 export const UNNAMED_BUTTON: Readonly<Record<string, string>> = { submit: 'Submit', reset: 'Reset' };
 
+/** The types of input that draw no prompt, whatever their `placeholder` says: the browser shows parts of its own in them. */
+export const NO_PROMPT = /^(?:date|time|month|week|datetime-local)$/;
+
 /**
  * What a person reads on a button made of an `<input>`: its value in the letters a style draws, or
  * what the browser draws where the page gives none; undefined for any other element.

@@ -641,8 +641,10 @@ export class Snapshot {
     const unseen = new Set(this.nodes.filter((n) => !shows(n)).map((n) => n.el));
     if (held?.less) {
       const away = this.nodes.filter((n) => held.drawn.get(n.ref) && (unseen.has(n.el) || wordsUnseen(n.el)));
+      const shown = away.filter((n) => !unseen.has(n.el));
+      const refs = (some: SNode[]) => new Set(some.map((n) => n.ref));
       if (away.length)
-        for (const [ref, text] of held.less(new Set(away.map((n) => n.ref)))) held.drawn.set(ref, text);
+        for (const [ref, text] of held.less(refs(away), refs(shown))) held.drawn.set(ref, text);
       held.less = undefined;
     }
     /** The texts of some, less the words of these. */
@@ -670,6 +672,7 @@ export class Snapshot {
     const tag = el.localName.toLowerCase();
     const mark = el.getAttribute(ATTR.hidden);
     const fades = el.getAttribute(ATTR.opacity);
+    const cut = el.getAttribute(ATTR.clipped);
     const parent = el.parentElement;
     return {
       ...around,
@@ -685,7 +688,7 @@ export class Snapshot {
         notDisplayed(el),
       unseen: mark === null ? around.unseen : mark !== '0',
       opacity: fades === null ? around.opacity : around.opacity * Number(fades),
-      clipped: around.clipped || el.hasAttribute(ATTR.clipped),
+      clipped: cut === null ? around.clipped : cut !== '0',
       cuts: around.cuts && this.#cutsOn(el, around.cuts),
     };
   }
@@ -1224,7 +1227,7 @@ export class Snapshot {
         n.taker = undefined;
         n.box = box;
         n.value = chosen;
-        n.list = { chosen, ...(prompt ? { prompt } : {}) };
+        n.list = { chosen, ...(prompt ? { prompt } : {}), drawn: drawn.ref };
         if (press) n.press = press.ref;
         if (open !== undefined) n.states.push(open ? 'expanded' : 'collapsed');
         for (const e of [drawn.el, ...drawn.el.querySelectorAll('*')]) this.#chosen.add(e);

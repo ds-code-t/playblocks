@@ -34,7 +34,7 @@ import { nearestFirst, placedBy } from './places.ts';
 import { markedBy, type Pins, platformsOf } from './platforms.ts';
 import { asRead, hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
-import { behind, fieldWords, labelReadings, readings } from './shown.ts';
+import { behind, fieldWords, labelReadings, readings, showsNow } from './shown.ts';
 import { textsOn, wordsOn } from './stylewords.ts';
 import { cssIs, cssRead } from './framecss.ts';
 import { snapshotBackend, XPATH3_RE } from './select.ts';
@@ -359,12 +359,29 @@ const eitherLine = (snap: Snapshot, row: Description, lines: Line[]): PbError =>
     },
   );
 
-/** Keep only the innermost of nested matches (text found in a cell and its row), but for those that are each a thing of their own. */
-function innermost(list: SNode[], own?: Set<SNode>): SNode[] {
+/** Every element round one of these. */
+function roundThese(list: SNode[]): Set<Element> {
   const holds = new Set<Element>();
   for (const n of list)
     for (let e = n.el.parentElement; e && !holds.has(e); e = e.parentElement) holds.add(e);
+  return holds;
+}
+
+/** Keep only the innermost of nested matches (text found in a cell and its row), but for those that are each a thing of their own. */
+function innermost(list: SNode[], own?: Set<SNode>): SNode[] {
+  const holds = roundThese(list);
   return list.filter((n) => own?.has(n) || !holds.has(n.el));
+}
+
+/**
+ * The innermost that say something: one that shows its words is not passed over for one in it that does not,
+ * and what a list shut shows as chosen is said by the list, not once more by the option in it.
+ */
+function innermostSaying(list: SNode[], own?: Set<SNode>): SNode[] {
+  const [any, shown] = [roundThese(list), roundThese(list.filter(showsNow))];
+  const saying = list.filter((n) => own?.has(n) || !(showsNow(n) ? shown : any).has(n.el));
+  const lists = new Set(saying.filter((n) => n.tag === 'select').map((n) => n.el));
+  return saying.filter((n) => n.tag !== 'option' || showsNow(n) || !lists.has(n.el.closest('select')!));
 }
 
 /** Roles named by a heading or label near them, not by ink of their own (human-mode names). */
@@ -663,7 +680,7 @@ export function matchDescription(
     if ((human || cat?.textOnly) && !readsHeld && !shownOk(snap, n, d, cat)) return false;
     return fits(n);
   });
-  if (nests(cat) && !relative) list = innermost(list, marked);
+  if (nests(cat) && !relative) list = (cat?.textOnly ? innermostSaying : innermost)(list, marked);
   // Words first: the type's routes from the quoted words join the set, page order (not where the
   // words are compared with what the element holds).
   if (cat && !readsHeld) {
@@ -721,6 +738,12 @@ export function matchDescription(
   // A field drawn in parts is the whole of it: its label names no part of it.
   const dates = list.filter((n) => n.date);
   if (dates.length) list = list.filter((n) => !dates.some((o) => o !== n && o.el.contains(n.el)));
+  // What a drop-down the page draws says is a Text where it is drawn, and not once more as its text box; of what
+  // is drawn in pieces (`Small`, `Medium`), the box alone says all of it.
+  if (cat?.textOnly && list.some((n) => n.list)) {
+    const drawnFor = (n: SNode) => n.list && snap.byRef.get(n.list.drawn)?.el;
+    list = list.filter((n) => !list.some((o) => o !== n && drawnFor(n)?.contains(o.el)));
+  }
   if (holders)
     list = list.filter((n) =>
       holders.some((h) => h.el.contains(n.el) || opensOf(h).some((o) => o.contains(n.el))),

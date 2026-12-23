@@ -217,6 +217,11 @@ export interface LoopSide<C> {
   under?(c: C, last: StepAction | undefined, value: unknown): Promise<void>;
   /** Before a phrase, make the answer ready that the next phrase gives to a Dialog it opens; undefined where none is. */
   ahead?(a: StepAction, next: StepAction, c: C): Promise<Readied | undefined>;
+  /**
+   * Do a phrase once more than the one that is answered: a Dialog it opens is dismissed, where the browser does
+   * not do that by itself.
+   */
+  unanswered?<T>(fn: () => Promise<T>): Promise<T>;
   /** Phrases joined by `->`: one gesture, nothing between them. `run` does them, by the side of what is in one. */
   gesture?(group: StepAction[], c: C, run: (inside: LoopSide<C>, c: C) => Promise<unknown>): Promise<unknown>;
   /** After a phrase, before the next (a name kept, focus dropped, a pause). */
@@ -460,7 +465,8 @@ export async function runPlan<C>(
     const once = a.repeatTimes === undefined ? a : { ...a, repeatTimes: undefined };
     for (let k = 1; k <= times; k++) {
       const run = () => side.phrase(k > 1 ? { ...once, again: true } : once, at);
-      result = after && k === times ? await withAnswer(a, after, side, c, run) : await run();
+      if (after && k === times) result = await withAnswer(a, after, side, c, run);
+      else result = after && side.unanswered ? await side.unanswered(run) : await run();
     }
     if (at !== c) side.leave(c, at);
     goOn(after);

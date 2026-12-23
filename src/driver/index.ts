@@ -1,6 +1,7 @@
 // The driver interface shared by every target, and the rules every reader of a page keeps.
 export { BUTTON_INPUT, WHOLE_ATTRIBUTE } from './attributes.ts';
 export { clipsAll } from './clip.ts';
+export { holdsFixed, type HoldingStyle } from './fixed.ts';
 export { inksOf, strengthOf, type WordsStyle } from './ink.ts';
 export { blanksIn } from './blanks.ts';
 export { contentWords, styledLetters } from './letters.ts';

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getCategory, registerCategory, unregisterCategory } from '../element-types/index.ts';
-import { query, severityOf, Snapshot } from './index.ts';
+import { pageWords, query, severityOf, Snapshot } from './index.ts';
 // A description in words is read by the project's grammar, which the steps module hands in.
 import '../steps/index.ts';
 
@@ -429,4 +429,35 @@ test('a drop-down whose text box says nothing of it is open as the one arrow in 
   assert.deepEqual(states(box(arrow(false))), ['collapsed']);
   assert.deepEqual(states(box('')), [], 'nothing says');
   assert.deepEqual(states(box(arrow(true), 'aria-expanded="false"')), ['collapsed'], 'the box says itself');
+});
+
+test('what a drop-down the page draws shows is one Text, where it is drawn, and is read once', () => {
+  const drawn = (words: string, value: string) =>
+    page(`<div data-pb-box="0,0,200,30"><div style="opacity: 0" data-pb-box="0,0,1,1"><input id="x" role="combobox" readonly value="${value}" aria-label="Fruit" data-pb-box="0,0,0,0"></div>
+      ${words}</div>`);
+  const kiwi = drawn('<span id="s" data-pb-box="10,5,60,20">Kiwi</span>', '');
+  for (const line of ['every Text containing "Kiwi"', 'every "Kiwi" Text'])
+    assert.deepEqual(ids(kiwi, line), ['s'], line);
+  assert.equal(pageWords(kiwi).text, 'Kiwi');
+  const asks = drawn('<span id="s" class="placeholder" data-pb-box="10,5,60,20">Pick a fruit</span>', '');
+  assert.deepEqual(ids(asks, 'every Text containing "Pick a fruit"'), ['s']);
+  // Of several, each is a Text, and all of them together are what the drop-down says.
+  const chip = (id: string, x: number, words: string) =>
+    `<span data-pb-box="${x},5,60,20"><span id="${id}" data-pb-box="${x},5,40,20">${words}</span><i class="remove" data-pb-box="${x + 45},5,10,20"></i></span>`;
+  const two = drawn(chip('a', 10, 'Kiwi') + chip('b', 80, 'Plum'), '');
+  assert.deepEqual(ids(two, 'every Text containing "Kiwi"'), ['a']);
+  assert.deepEqual(ids(two, 'every Text containing "Kiwi, Plum"'), ['x']);
+});
+
+test('what a plain list shut shows as chosen is a Text of the list, in every mode', () => {
+  const s = page(
+    '<select id="s" data-pb-box="0,0,90,20" data-pb-value="Large"><option id="a">Small</option><option id="b" selected>Large</option></select>',
+  );
+  assert.deepEqual(ids(s, 'the "Large" Text'), ['s']);
+  assert.deepEqual(ids(s, 'every Text containing "Large"'), ['s']);
+  const full = query(s, 'every Text containing "Large"', { mode: 'full' });
+  assert.deepEqual(
+    full.map((m) => s.node(m.ref).tag),
+    ['select'],
+  );
 });

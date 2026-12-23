@@ -650,7 +650,10 @@ function onDriver(
       recordEvent({ type: 'log', level: 'info', msg: `under the hood: names ${hood}` });
       warnIfDistrusted(hood);
     }
-    const gave = await inItsTime(a, does).catch((e) => {
+    const { prev } = st;
+    const gave = await inItsTime(a, does).catch(async (e) => {
+      // Where nothing it names is there, `it` is what it was, as in a test (`click the "Pay" Button or click it`).
+      if (prev && st.prev !== prev && !(await find.held().catch(() => [])).length) st.prev = prev;
       // One that failed gave nothing, a check that it did not hold: what was given before it is no `it`.
       if (!opts.kit)
         st.gave = { ...(isCheck(a) ? { value: false, check: true } : { value: undefined }), by: a };
@@ -844,6 +847,16 @@ function onDriver(
           return true;
         },
       };
+    },
+    async unanswered(fn) {
+      if (h.kind === 'desktop') return fn();
+      const no = { action: 'dismiss' as const };
+      h.armed = no;
+      try {
+        return await fn();
+      } finally {
+        if (h.armed === no) h.armed = undefined;
+      }
     },
     async after(a, next, c) {
       if (a.nameAs) await name(a, c);

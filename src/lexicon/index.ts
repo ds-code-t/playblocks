@@ -46,6 +46,7 @@ export {
   foundNothing,
   goneSaid,
   isNotThere,
+  leavesOpen,
   itemsHeld,
   listHolds,
   notSeveral,

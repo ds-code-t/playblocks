@@ -116,7 +116,15 @@ export {
   useNameLists,
   wordsIn,
 } from './query.ts';
-export { holdsPointed, INTERACTIVE, rolesLike, SPACED, tickedPartly, UNNAMED_BUTTON } from './roles.ts';
+export {
+  holdsPointed,
+  INTERACTIVE,
+  NO_PROMPT,
+  rolesLike,
+  SPACED,
+  tickedPartly,
+  UNNAMED_BUTTON,
+} from './roles.ts';
 export { labelTied, opensOf } from './belongs.ts';
 export { type NumberPart, partKinds } from './drawndate.ts';
 export { goesOn, wordsDrawn } from './drawnlist.ts';

@@ -11,6 +11,7 @@
 // `z-index`) is numbered after the layer it is behind, and is drawn after that layer's own
 // background alone. And an element that only cuts off what overflows it (every field is one) has a
 // number of its own, and is drawn with the elements round it.
+import { holdsFixed } from '../driver/index.ts';
 
 interface Rect {
   x: number;
@@ -67,16 +68,6 @@ const LINE_BOX = /^inline-/;
 
 /** Whether a style value says something else than what it is without one ('' where it was not read). */
 const says = (v: string | undefined, none: string): boolean => !!v && v !== none;
-
-/**
- * Whether an element holds what is placed `fixed` in it, as the window does (a moved, filtered or
- * contained element), and so what is placed `absolute` too.
- */
-export const holdsFixed = (st: PaintedNode['style']): boolean =>
-  says(st?.transform, 'none') ||
-  says(st?.filter, 'none') ||
-  (says(st?.['will-change'], 'auto') && /transform|filter|perspective|contain/.test(st!['will-change']!)) ||
-  (says(st?.contain, 'none') && /\b(paint|layout|strict|content)\b/.test(st!.contain!));
 
 /** The boxes of a table that take no pointer and are drawn by their cells: rows, their groups, columns. */
 export const TABLE_PART = /^table-(row|column|header|footer)/;

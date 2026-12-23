@@ -1,10 +1,14 @@
 // The answer a line has ready for the Dialog its phrase opens, on Chrome: it is given to that one, however late it
 // opens; where none does the line fails; and no line leaves an answer behind for a Dialog that opens later.
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { type TestContext, test } from 'node:test';
 import { chromium, type Page } from '@playwright/test';
+import { tempDir } from '../../scripts/testkit.ts';
+import { main } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
+import type { Envelope } from '../registry/index.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
 
@@ -88,5 +92,38 @@ test('on a session a line that fails takes its answer back', async (t) => {
   ]) {
     await assert.rejects(runOnDriver(host, line, { timeout: 300 }), line);
     assert.equal(host.armed, undefined, line);
+  }
+});
+
+test('on a live session a phrase done several times has the Dialogs before the last dismissed, as in a test', {
+  timeout: 90_000,
+}, async (t) => {
+  const cwd = tempDir(t, 'pb-readyanswer-');
+  const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
+  const server = createServer((_q, r) => {
+    r.writeHead(200, { 'content-type': 'text/html' });
+    r.end(PAGE);
+  });
+  await new Promise<void>((res) => server.listen(0, '127.0.0.1', res));
+  t.after(() => server.close());
+  const { port } = server.address() as { port: number };
+  t.after(async () => {
+    await cli('session', 'stop', '--all').catch(() => {});
+    await cli('host', 'stop').catch(() => {});
+  });
+  const started = await cli('session', 'start', `http://127.0.0.1:${port}/`);
+  assert.ok(started.ok, JSON.stringify(started.err));
+  for (const line of [
+    'click the "Ask" Button 3 times, then accept the Dialog',
+    'try click the "Ask" Button 3 times, then accept the Dialog',
+  ]) {
+    const r = await cli('step', line, '--timeout', '3000');
+    assert.ok(r.ok, JSON.stringify(r.err));
+    const told = await cli('eval', '() => all.splice(0).join(" ")', '--mode', 'full');
+    assert.equal(
+      (told.items?.[0] as { value?: string } | undefined)?.value,
+      'ask false ask false ask true',
+      line,
+    );
   }
 });

@@ -619,7 +619,7 @@ export class BrowserDriver implements Driver {
       const held: HeldRead = {
         values: new Map(),
         drawn: new Map(),
-        less: (away) => less.flatMap((of) => [...of(away)]),
+        less: (away, shown) => less.flatMap((of) => [...of(away, shown)]),
       };
       let skipped = 0;
       const markupOf = (l: Laid): string => {

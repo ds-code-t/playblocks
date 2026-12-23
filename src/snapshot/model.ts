@@ -164,9 +164,9 @@ export interface SNode {
   pressAt?: { x: number; y: number };
   /**
    * A drop-down the page draws round its text box (`drawnlist.ts`): what it shows as chosen (`value` says it
-   * too), and what it says while nothing is.
+   * too), what it says while nothing is, and the element all that is drawn in.
    */
-  list?: { chosen: string; prompt?: string };
+  list?: { chosen: string; prompt?: string; drawn: string };
   /** The list it has open, where the page does not say which one that is (`listBeside`). */
   opens?: Element;
   /** A date or a time the page draws in parts (`drawndate.ts`): the kind of the browser's own field it is as. */

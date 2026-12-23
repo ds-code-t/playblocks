@@ -56,9 +56,11 @@ const unescaped = (s: string): string =>
 
 const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/;
 /** An element that shows nothing of what is in it. */
-const UNSEEN = new RegExp(` (?:${ATTR.display}="none"|${ATTR.hidden}="1"|${ATTR.opacity}="0")`);
-/** An element whose own words are drawn in no colour a person sees; what stands in it may be in one. */
-const INKLESS = new RegExp(` ${ATTR.inkless}="`);
+const UNSEEN = new RegExp(
+  ` (?:${ATTR.display}="none"|${ATTR.hidden}="1"|${ATTR.opacity}="0"|${ATTR.clipped}="1")`,
+);
+/** An element of whose own words nobody sees any (in no colour, too small, out of its box); what stands in it may be seen. */
+const WORDS_UNSEEN = new RegExp(` (?:${ATTR.inkless}|${ATTR.moved})="`);
 /** The words its style draws before and after what stands in it, as markup. */
 const [BEFORE, AFTER] = [ATTR.before, ATTR.after].map((mark) => new RegExp(` ${mark}="([^"]*)"`));
 /** The marks of what the page wrote in it, where that stands elsewhere or nowhere in the markup. */
@@ -219,11 +221,11 @@ export class PastPage {
         .map((p) => (typeof p === 'string' ? lettersOf(unescaped(p)) : p[which]))
         .join('');
     const seen = !UNSEEN.test(s.is);
-    const inked = INKLESS.test(s.is) ? inside : parts;
+    const legible = WORDS_UNSEEN.test(s.is) ? inside : parts;
     const all = words('all');
-    const shown = seen ? words('shown', inked) : '';
+    const shown = seen ? words('shown', legible) : '';
     const read = seen
-      ? [before && `${before} `, ...inked, after && ` ${after}`]
+      ? [before && `${before} `, ...legible, after && ` ${after}`]
           .map((p) => (typeof p === 'string' ? p : p!.read))
           .join('')
       : ' ';
@@ -231,7 +233,7 @@ export class PastPage {
     if (!s.is) return { ...this.#joined(inside), html: content, all, shown, read };
     const tag = /^<([^\s]+)/.exec(s.is)![1]!;
     const reads =
-      (PRESSED.test(s.is) && !/ aria-labelledby="/.test(s.is)) || (tag === 'input' && inked !== parts)
+      (PRESSED.test(s.is) && !/ aria-labelledby="/.test(s.is)) || (tag === 'input' && legible !== parts)
         ? ` data-pb-shown="${read.replace(/\s+/g, ' ').trim().replace(/"/g, '&quot;')}"`
         : '';
     const ref = refOf(i, s.el);

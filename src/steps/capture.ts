@@ -260,8 +260,8 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
     shows: raw.shows,
   };
   // The reading lays the page out, which moves Chrome's counters, so it is kept under the stamp after it;
-  // where the page's content moved meanwhile, or a shadow root was not counted, under the one before it,
-  // so the next look reads again.
+  // where the page's content moved meanwhile, or a shadow root was not counted, under none, so the next look
+  // reads again: a page scrolled away and back has the stamp it had before.
   const [after, late] = await Promise.all([
     pageStamp(page),
     raw.shadow?.open ? feedOf(page).newRoots() : false,
@@ -283,7 +283,7 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
     kept.set(page, {
       look,
       closed: !!raw.shadow?.closed,
-      stamp: stands.any,
+      stamp: still ? stands.any : '',
       exact,
       ...(exact ? { tree: stands.tree } : {}),
       moment,

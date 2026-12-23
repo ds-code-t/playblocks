@@ -19,6 +19,7 @@ import type { CDPSession } from '@playwright/test';
 import {
   BUTTON_INPUT,
   clipsAll,
+  holdsFixed,
   isSecretField,
   secretFields,
   inksOf,
@@ -36,6 +37,7 @@ import {
   DROPPED_ATTRIBUTE,
   type HeldRead,
   ID_SCOPED,
+  NO_PROMPT,
   saysWords,
   SCOPE_ATTR,
   THRESHOLDS,
@@ -45,7 +47,7 @@ import {
 } from '../snapshot/index.ts';
 import { ADDRESS_ATTRIBUTE, type DrawnPart, UNDRAWABLE } from './frame.ts';
 import { backsOf } from './facing.ts';
-import { holdsFixed, PaintOrder, TABLE_PART } from './paint.ts';
+import { PaintOrder, TABLE_PART } from './paint.ts';
 import { framePrefix, refFor } from './refs.ts';
 
 /** Styles read for every laid-out node, in this order. */
@@ -1389,21 +1391,29 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   /** Whether a person reads a text of an element that is there itself: it is in ink, and not faded out. */
   const readIn = (n: Nd, text: Nd): boolean =>
     inked(text) && (fadeOf(text) >= THRESHOLDS.opacity || fadeOf(n) < THRESHOLDS.opacity);
+  const linedBy = (s: Nd['style']): boolean =>
+    (s?.['border-left-width'] ?? '0px') !== '0px' && strengthOf(s!['border-left-color']) > 0;
+  /** Whether a style draws something in an element that shows with none of its own words, or in their place. */
+  const drawsIn = (el: Nd): boolean =>
+    el.kids.some(
+      (k) =>
+        k.pseudo &&
+        !!k.box?.w &&
+        !!k.box.h &&
+        k.style?.visibility !== 'hidden' &&
+        (hasGround(k.style) || linedBy(k.style) || !!pseudoDrawn(k).trim()),
+    );
+  /** Whether an element is hidden itself (`visibility`), and its style draws something there that is not. */
+  const drawnInPlace = (el: Nd): boolean =>
+    /^(?:hidden|collapse)$/.test(el.style?.visibility ?? '') && drawsIn(el);
   /** What of an element shows with none of its own words: its ground, its line, or what its style draws in it. */
   const showsBeside = (el: Nd): boolean => {
     const st = el.style!;
     const ground = rgb(st['background-color']);
     const under = effectiveBg(el.parent).bg;
     const same = ground && laid(ground, under) === under;
-    const lined = (s: Nd['style']) =>
-      (s?.['border-left-width'] ?? '0px') !== '0px' && strengthOf(s!['border-left-color']) > 0;
-    if (lined(st) || hasGround(same ? { ...st, 'background-color': 'rgba(0, 0, 0, 0)' } : st)) return true;
-    return el.kids.some(
-      (k) =>
-        k.pseudo &&
-        !!k.box?.w &&
-        !!k.box.h &&
-        (hasGround(k.style) || lined(k.style) || !!pseudoDrawn(k).trim()),
+    return (
+      linedBy(st) || hasGround(same ? { ...st, 'background-color': 'rgba(0, 0, 0, 0)' } : st) || drawsIn(el)
     );
   };
   /** A text in the letters a style draws: the nearest style's round it, since letters are inherited. */
@@ -1514,7 +1524,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         ? attr(n, 'value') === null && UNNAMED_BUTTON[type]
           ? (opts.fields?.words.get(n.backend) ?? UNNAMED_BUTTON[type])
           : (n.inputValue ?? attr(n, 'value'))
-        : (tag === 'input' || tag === 'textarea') && !unprompted(n)
+        : ((tag === 'input' && !NO_PROMPT.test(type)) || tag === 'textarea') && !unprompted(n)
           ? attr(n, 'placeholder')
           : '';
     if (!text) return '';
@@ -1648,7 +1658,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const at = roundAll(runs);
     if (!at || !el.box || clippedAway(el) || offPage(el, el.box)) return false;
     const cut = STILL.test(overflowOf(el)) && !nothing(el.box);
-    return offPage(el, at) || (cut && nothing(intersect(at, el.box)!));
+    if (offPage(el, at)) return true;
+    const part = intersect(at, el.box)!;
+    // A line of one pixel at an edge shows nothing of a word (a box for screen readers alone).
+    const sliver = (part.h <= 1 && part.h < at.h / 2) || (part.w <= 1 && part.w < at.w / 2);
+    return cut && (sliver || nothing(part));
   };
   /**
    * Whether no person sees the words a style draws in an element, for where they stand and how they look, as
@@ -1684,13 +1698,28 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     }
     const size = Number.parseFloat(st['font-size']) * (p.offsetH ? p.box.h / p.offsetH : 1);
     if (size < THRESHOLDS.text) return true;
-    if (blendOf(p)) return false;
-    const ink = lettersOf(st);
-    const letters = ink && `${ink.r},${ink.g},${ink.b}`;
-    let { bg }: Ground = effectiveBg(p);
-    if (letters && bg && faint(letters, bg)) ({ bg } = groundUnder(p, letters));
-    const fg = bg && shownIn(p, letters, bg);
-    return !!fg && contrastOf(fg, bg!) < THRESHOLDS.ink;
+    const ink = blendOf(p) ? undefined : inkOn(p);
+    return !!ink?.bg && contrastOf(ink.fg, ink.bg) < THRESHOLDS.ink;
+  };
+  /** The colour an element's own words show in, and what they stand on, as the page blends them; none where no colour says that they do. */
+  const inkOn = (el: Nd): (Ground & { fg: string }) | undefined => {
+    const own = el.style && lettersOf(el.style);
+    let fg = own && `${own.r},${own.g},${own.b}`;
+    let { bg, image }: Ground = effectiveBg(el);
+    const blend = blendOf(el);
+    if (blend) {
+      fg &&= mix(fg, blend.backdrop, blend.f);
+      bg = mix(bg!, blend.backdrop, blend.f);
+    } else {
+      if (fg && faint(fg, bg!)) ({ bg, image } = groundUnder(el, fg));
+      if (bg) fg = shownIn(el, fg, bg);
+    }
+    return fg ? { fg, bg, image } : undefined;
+  };
+  /** Whether an element's own words have the colour of what they stand on, where its style draws something in their place. */
+  const lostInGround = (el: Nd): boolean => {
+    const { fg, bg } = (drawsIn(el) && inkOn(el)) || {};
+    return !!fg && !!bg && contrastOf(fg, bg) < THRESHOLDS.ink;
   };
   /** An element's drawn pseudo content by kind: { before, after, marker }. */
   const pseudoOf = (n: Nd): Record<string, string> => {
@@ -1704,9 +1733,15 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   };
   /**
    * Where an element is: one of no size is where the words right in it are drawn, unless it cuts them off
-   * itself, and one that holds nothing where its style draws its words (a count at a corner).
+   * itself, and one that holds nothing where its style draws its words (a count at a corner). One that is hidden
+   * but for what its style draws in its place is where that is.
    */
   const placeOf = (n: Nd): Box | undefined => {
+    if (drawnInPlace(n)) {
+      const seen = (k: Nd) => k.style?.visibility === 'visible' && !!k.box && !nothing(k.box);
+      const inIt = n.kids.filter(seen);
+      if (inIt.every((k) => k.pseudo)) return inIt[0]?.box ?? n.box;
+    }
     if (n.box && !nothing(n.box)) return n.box;
     const words =
       overflowOf(n) === 'visible' && roundAll(n.kids.flatMap((k) => (k.type === 3 ? runsOf(k) : [])));
@@ -1749,6 +1784,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         const st = styleOf(m);
         if (st && (st.visibility !== 'visible' || Number(st.opacity) === 0)) return;
         if ((st && Number.parseFloat(st['font-size']) === 0) || !readIn(of, m)) return;
+        const on = ofEl(m);
+        if (on && lostInGround(on)) return;
         const q = m.box;
         if (
           q.x + q.w > box.x + 1 &&
@@ -2749,7 +2786,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         if (displayNone && !hiddenAncestor) parts.push(' data-pb-display="none"');
         const parentSt = ofEl(el.parent)?.style;
         const vis = st?.visibility;
-        if (vis === 'hidden' || vis === 'collapse') parts.push(' data-pb-hidden="1"');
+        // What its style draws in the place of its words is seen, and so is the element, without them.
+        const inPlace = drawnInPlace(el);
+        if ((vis === 'hidden' || vis === 'collapse') && !inPlace) parts.push(' data-pb-hidden="1"');
         else if (st && (parentSt?.visibility === 'hidden' || parentSt?.visibility === 'collapse'))
           parts.push(' data-pb-hidden="0"');
         if (st) {
@@ -2788,30 +2827,23 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             if (bc) parts.push(` data-pb-border="${bc.r},${bc.g},${bc.b}"`);
           }
           const ownText = el.kids.some((k) => k.type === 3 && k.value.trim());
+          const px =
+            st && el.offsetH && b.h ? Number.parseFloat(st['font-size']) * (b.h / el.offsetH) : undefined;
+          // Words too small to read in an element that shows something beside them are put out of sight alone.
+          const tiny = px !== undefined && px < THRESHOLDS.text && showsBeside(el);
           // What the browser is told to leave out (`content-visibility: hidden`) is drawn nowhere.
-          if (ownText && (cvHidden || wordsMoved(el))) parts.push(' data-pb-moved="1"');
-          if (ownText && st && !inked(el))
-            parts.push(` data-pb-inkless="${showsBeside(el) ? 'words' : 'all'}"`);
+          if (ownText && (cvHidden || inPlace || tiny || wordsMoved(el))) parts.push(' data-pb-moved="1"');
+          if (ownText && !inked(el))
+            parts.push(` data-pb-inkless="${st && showsBeside(el) ? 'words' : 'all'}"`);
           else if (ownText && st) {
-            const own = lettersOf(st);
-            let f = own && `${own.r},${own.g},${own.b}`;
-            let { bg, image }: Ground = effectiveBg(el);
-            const blend = blendOf(el);
-            if (blend) {
-              f &&= mix(f, blend.backdrop, blend.f);
-              bg = mix(bg!, blend.backdrop, blend.f);
-            } else {
-              if (f && faint(f, bg!)) ({ bg, image } = groundUnder(el, f));
-              if (bg) f = shownIn(el, f, bg);
+            const ink = inkOn(el);
+            if (ink && lostInGround(el)) parts.push(' data-pb-inkless="words"');
+            else if (ink) {
+              parts.push(` data-pb-fg="${ink.fg}"`);
+              if (ink.bg) parts.push(` data-pb-bg="${ink.bg}"${ink.image ? ' data-pb-bgimg="1"' : ''}`);
             }
-            if (f) {
-              parts.push(` data-pb-fg="${f}"`);
-              if (bg) parts.push(` data-pb-bg="${bg}"${image ? ' data-pb-bgimg="1"' : ''}`);
-            }
-            if (el.offsetH && el.offsetH > 0 && b.h > 0) {
-              const px = Number.parseFloat(st['font-size']) * (b.h / el.offsetH);
-              if (px < 8) parts.push(` data-pb-font="${Math.round(px * 10) / 10}"`);
-            }
+            if (px !== undefined && px < 8 && !tiny)
+              parts.push(` data-pb-font="${Math.round(px * 10) / 10}"`);
           }
           const inView = b.x + b.w > 0 && b.y + b.h > 0 && b.x < dvw && b.y < dvh;
           const interesting = ownText || styleSays || INTERESTING.test(tag) || attr(el, 'role') !== null;
@@ -2933,15 +2965,19 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
 
   const origin = opts.offset ?? { x: 0, y: 0 };
   serDoc(0, prefix0, origin, false);
-  held.less = (refs) => {
+  held.less = (refs, shown) => {
     const away = new Set<Nd>();
     const round = new Set<Nd>();
     for (const n of docs.flat()) if (n.ref && refs.has(n.ref)) away.add(n);
     for (const n of away)
       if (n.kids.some((k) => !!k.runs?.length))
         for (let p = ofEl(n.parent); p && !round.has(p); p = ofEl(p.parent)) round.add(p);
+    // One that shows without its own words says the rest of what stands in it.
+    for (const n of away) if (shown.has(n.ref!)) round.add(n);
     const texts = [...round].flatMap((n): [string, string][] =>
-      n.ref && !away.has(n) && held.drawn.has(n.ref) ? [[n.ref, drawnText(n, away)!]] : [],
+      n.ref && (!away.has(n) || shown.has(n.ref)) && held.drawn.has(n.ref)
+        ? [[n.ref, drawnText(n, away)!]]
+        : [],
     );
     runsMemo.clear();
     return texts;

@@ -128,7 +128,10 @@ const NO_COPIES: Record<string, string[]> = {
     "Number.parseFloat(st['border-left-width'])",
   ],
   'driver/clip.ts': ['.map((x) => Number.parseFloat(x))'],
-  'watch/stood.ts': [".split(',').map(Number.parseFloat)", '.map((v) => Number.parseFloat(v) || 0)'],
+  'watch/stood.ts': [
+    ".split(',').map(Number.parseFloat)",
+    '(v: string): number => Number.parseFloat(v) || 0',
+  ],
   'driver-browser/inpage.ts': [
     'Number.parseFloat(css.getPropertyValue(name))',
     'Number.parseFloat(own.getPropertyValue(`padding-${side}`))',

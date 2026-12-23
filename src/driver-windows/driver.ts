@@ -720,13 +720,13 @@ export class WindowsDriver implements Driver {
     if ('choose' in g) {
       // Open the list the way a person would, then click the option by name.
       await b.click(x, y);
-      const snap = uiaToMarkup(await b.tree(this.root));
+      const { html, viewport, rects } = uiaToMarkup(await b.tree(this.root));
       const want = g.choose[0] ?? '';
-      const ref2 = [
-        ...snap.html.matchAll(/data-pb-id="(n\d+)"[^>]*role="option"[^>]*aria-label="([^"]*)"/g),
-      ].find((m) => m[2] === want)?.[1];
-      if (!ref2) throw new PbError('E_NOT_FOUND', `no option "${want}"`);
-      const r = snap.rects.get(ref2)!;
+      const option = new Snapshot({ v: 1, kind: 'desktop', viewport, html }).nodes.find(
+        (n) => n.role === 'option' && n.name === want,
+      );
+      if (!option) throw new PbError('E_NOT_FOUND', `no option "${want}"`);
+      const r = rects.get(option.ref)!;
       return b.click(Math.round(r[0] + r[2] / 2), Math.round(r[1] + r[3] / 2));
     }
     return b.wheel(x, y, g.scroll.dx, g.scroll.dy);

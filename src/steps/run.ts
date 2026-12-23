@@ -311,6 +311,7 @@ import {
 import {
   coreOverrides,
   dateOf,
+  isNotComparable,
   plainOf,
   referencesToThings,
   type Operand as LexOperand,
@@ -3252,13 +3253,19 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   if (!page) throw new PbError('E_STATE', 'there is no browser to look back in');
   const apart = eachStood(a);
   if (apart) {
-    for (const [k, one] of apart.items.entries())
+    let off: unknown;
+    let no: unknown;
+    for (const one of apart.items)
       try {
         await runTensedCheck(one, ctx);
         if (apart.by === 'or') return;
       } catch (e) {
-        if (apart.by === 'and' || !passable(e) || k === apart.items.length - 1) throw e;
+        // One that no moment tells stops the check only where the others leave it open.
+        if (isNotComparable(e)) off ??= e;
+        else if (apart.by === 'and' || !passable(e)) throw e;
+        else no = e;
       }
+    if (off ?? no) throw off ?? no;
     return;
   }
   const t = await pastThing(a, ctx);
@@ -3277,9 +3284,15 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   };
   await preResolve(asked, ctx);
   const places = placesAsked(ctx.at);
+  const compared: { once: boolean; not?: PbError } = { once: false };
   // What holds now held a moment ago too.
+  const now = await lineHolds({ actions: [asked] }, ctx, 200).catch((e) => {
+    if (!isNotComparable(e)) throw e;
+    compared.not = e as PbError;
+    return false;
+  });
   const held =
-    (await lineHolds({ actions: [asked] }, ctx, 200)) ||
+    now ||
     (await heldSince(asked, since, {
       page,
       place: ctx.at,
@@ -3289,6 +3302,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       run: { kit: testKit(ctx), mode: ctx.mode, scope: ctx.caller, elsewhere: thenElsewhere(a, ctx) },
       text,
       none,
+      compared,
       async nameOf(held) {
         const { host } = await finderFor(ctx, t ?? heldThing(held));
         const now = await held.now(host);

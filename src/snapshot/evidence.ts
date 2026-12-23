@@ -55,7 +55,7 @@ export function evidence(snap: Snapshot, ref: string): Evidence {
     if (v !== null) opacity *= Number(v);
   }
   if (opacity < 1) fact('opacity', Math.round(opacity * 1000) / 1000);
-  if (el.closest(`[${ATTR.clipped}]`)) fact('clipped', true);
+  if ((el.closest(`[${ATTR.clipped}]`)?.getAttribute(ATTR.clipped) ?? '0') !== '0') fact('clipped', true);
   if (el.hasAttribute(ATTR.away)) fact('turned away', true);
   if (el.closest('[inert]')) fact('inert', true);
   if (a(ATTR.hit) !== null) fact('hit points', Number(a(ATTR.hit)));

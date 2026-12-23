@@ -86,11 +86,14 @@ export function graftPage(
       ...[...(ours?.[part] ?? [])].filter(([ref]) => ref !== at.host),
       ...[...(its?.[part] ?? [])].map(([ref, text]): [string, string] => [`${prefix}${ref}`, text]),
     ]);
-  const own = (away: ReadonlySet<string>) =>
-    new Set([...away].filter((ref) => ref.startsWith(prefix)).map((ref) => ref.slice(prefix.length)));
-  const less: HeldRead['less'] = (away) => [
-    ...(ours?.less?.(away) ?? []),
-    ...[...(its?.less?.(own(away)) ?? [])].map(([ref, text]): [string, string] => [`${prefix}${ref}`, text]),
+  const own = (refs: ReadonlySet<string>) =>
+    new Set([...refs].filter((ref) => ref.startsWith(prefix)).map((ref) => ref.slice(prefix.length)));
+  const less: HeldRead['less'] = (away, shown) => [
+    ...(ours?.less?.(away, shown) ?? []),
+    ...[...(its?.less?.(own(away), own(shown)) ?? [])].map(([ref, text]): [string, string] => [
+      `${prefix}${ref}`,
+      text,
+    ]),
   ];
   const html = d.body.innerHTML;
   const grafted: SnapshotFile = {

@@ -61,6 +61,8 @@ test('a field is read as it shows, and dots are no words', () => {
   const input = (attrs: string) => `<input ${box(0)} ${attrs}>`;
   assert.equal(words(input('data-pb-value="Ada" placeholder="Name"')).text, 'Ada');
   assert.equal(words(input('data-pb-value="" placeholder="Name"')).text, 'Name');
+  // A date's field shows parts of the browser's own, and no prompt.
+  assert.equal(words(input('type="date" data-pb-value="" placeholder="Pick a day"')).text, '');
   assert.equal(words(input('type="submit" value="Pay now"')).text, 'Pay now');
   assert.equal(words(`<textarea ${box(0)}>Two\nlines</textarea>`).text, 'Two lines');
   for (const type of ['password', 'checkbox', 'range'])

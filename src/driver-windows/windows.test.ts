@@ -1040,3 +1040,33 @@ test('the Mac and Linux helpers draw no overlay: the driver says so', async () =
   const d = new WindowsDriver(hb, { window: 'x' });
   await assert.rejects(d.overlay([{ kind: 'highlight' }]), (e: PbError) => e.code === 'E_UNSUPPORTED');
 });
+
+test('an option of an app is chosen by its name as it reads, whatever letters it holds', async () => {
+  const option = (name: string, y: number, id: string) =>
+    ({ type: 'ListItem', name, runtimeId: id, rect: [10, y, 100, 20] }) as UiaNode;
+  const app = {
+    type: 'Window',
+    name: 'Orders',
+    runtimeId: '1',
+    rect: [0, 0, 400, 300],
+    children: [
+      {
+        type: 'ComboBox',
+        name: 'Team',
+        runtimeId: '2',
+        rect: [10, 10, 100, 20],
+        children: [option('Sales', 40, '3'), option('R&D "Lab" <new>', 60, '4')],
+      },
+    ],
+  } as UiaNode;
+  const b = new RecordedUiaBackend([app]);
+  const d = await new WindowsDriver(b, { app: 'orders.exe' }).attach();
+  const team = queryOne(new Snapshot(await d.snapshot()), 'the "Team" Combobox');
+  await d.act(team.ref, { choose: ['R&D "Lab" <new>'] });
+  const clicks = b.calls.filter((c) => c.fn === 'click').map((c) => c.args.slice(0, 2));
+  assert.deepEqual(clicks, [
+    [60, 20],
+    [60, 70],
+  ]);
+  await assert.rejects(d.act(team.ref, { choose: ['R&amp;D'] }), { code: 'E_NOT_FOUND' });
+});

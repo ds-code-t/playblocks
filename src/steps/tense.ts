@@ -22,6 +22,7 @@ import {
   thingLabel,
   typeTags,
 } from '../element-types/index.ts';
+import { isNotComparable, leavesOpen } from '../lexicon/index.ts';
 import { type ChangeEntry, feedOf, type HolderName, lettersOf, type Sought } from '../watch/index.ts';
 import { PbError, reaches } from '../registry/index.ts';
 import { applyOverrides, holdRead, Snapshot, type SNode, sourceLevel } from '../snapshot/index.ts';
@@ -151,13 +152,16 @@ interface AskedOf {
   nameOf(held: HeldNode): Promise<HolderName | undefined>;
   /** Whether no person can see what the claim names now, and not because something lies over it. */
   unseen(): Promise<boolean>;
+  /** Whether what it compares could be compared at any moment, and why not where it could not. */
+  compared: { once: boolean; not?: PbError };
 }
 
 /**
  * Whether a claim held at some moment since then: the claim itself, asked of the page as it stood at each
  * moment something changed that it can hang on. The words of its things say what that is: where they stand
  * as they stood, so does the answer. Styles say what showed; what stood unchanged all along is as the page
- * shows it now, unless it lies under something, which may have come since.
+ * shows it now, unless it lies under something, which may have come since. A moment whose value is plainly none
+ * of the type it is read as (`Loading` as a number) is passed over, and the check stops where every one is.
  */
 export async function heldSince(a: StepAction, since: number, p: AskedOf): Promise<boolean> {
   const place = placeWordIn([p.place.with, p.place.apart]);
@@ -276,7 +280,7 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
       )
         unsure.push(t);
     } catch (e) {
-      if ((e as PbError).code !== 'E_AMBIGUOUS') throw e;
+      if ((e as PbError).code !== 'E_AMBIGUOUS' && !isNotComparable(e)) throw e;
       // Two that fit both showed: none was seen is not so. Any other claim leaves open which is meant.
       if (p.none && aboutPresence(a.expect)) return true;
       doubt ??= e;
@@ -295,6 +299,7 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
           'this may be because the page drew it anew since, with nothing that tells it from others (no id, no row key, no words that stayed as they were)',
       });
   }
+  if (p.compared.not && !p.compared.once) throw p.compared.not;
   if (past.from > since)
     throw new PbError(
       'E_STATE',
@@ -334,7 +339,7 @@ function standsThen({ thing, ref, open }: Stood, snap: Snapshot, were: StoodAs):
 /** Whether a claim holds of any of several, asked in one go. */
 const heldOfAny = (holds: Promise<boolean>): Promise<boolean> =>
   holds.catch((e) => {
-    if ((e as PbError).code === 'E_AMBIGUOUS') return true;
+    if ((e as PbError).code === 'E_AMBIGUOUS' || isNotComparable(e)) return true;
     throw e;
   });
 
@@ -403,7 +408,7 @@ const asStood = (html: string, page: Page): Snapshot => {
   return new Snapshot(holdRead(file, { values: new Map(), drawn: new Map() }));
 };
 
-/** Whether a claim holds on a page as it stood. */
+/** Whether a claim holds on a page as it stood; what could not be compared there is noted (`compared`). */
 async function holdsOn(snap: Snapshot, a: StepAction, p: AskedOf): Promise<boolean> {
   const host: DriverHost = {
     // Nothing is done there, and nothing of it is live.
@@ -418,9 +423,21 @@ async function holdsOn(snap: Snapshot, a: StepAction, p: AskedOf): Promise<boole
   const state: DriverState = { ...p.place, prev: p.it.length ? heldTogether(p.it) : undefined };
   try {
     await phraseOnDriver(host, a, { ...p.run, timeout: 0, state, stood: p.kept });
+    p.compared.once = true;
     return true;
   } catch (e) {
-    if (!passable(e) || (e as PbError).code === 'E_AMBIGUOUS') throw e;
+    const { code } = e as PbError;
+    if (isNotComparable(e) && !leavesOpen(e)) {
+      p.compared.not ??= e as PbError;
+      return false;
+    }
+    if (!passable(e) || code === 'E_AMBIGUOUS') throw e;
+    // That nothing is there compares nothing, but where whether it is there is what is asked.
+    const claim = a.lex?.check?.claim;
+    p.compared.once ||=
+      code !== 'E_NOT_FOUND' ||
+      claim?.kind === 'exists' ||
+      aboutPresence(claim?.kind === 'state' ? claim.state : a.expect);
   }
   // What a secret field held is told to nobody, so neither is that it held something else.
   if (a.value !== undefined && a.target && !listOf(a.target)) {

@@ -9,7 +9,7 @@ import { keptShort } from '../registry/index.ts';
 import { calledBy } from './besides.ts';
 import { IdBook } from './ids.ts';
 import { ATTR, type SNode } from './model.ts';
-import { contentText, INTERACTIVE, norm, shut, SPACED } from './roles.ts';
+import { contentText, INTERACTIVE, NO_PROMPT, norm, shut, SPACED } from './roles.ts';
 import type { Snapshot } from './snapshot.ts';
 import { styleWords, wordsUnseen } from './stylewords.ts';
 
@@ -32,6 +32,7 @@ export function fieldWords(n: SNode): string | undefined {
   if (/^(submit|button|reset)$/.test(type)) return n.name;
   // What is typed into a password box is dots.
   if (n.value) return type === 'password' ? '' : n.value;
+  if (NO_PROMPT.test(type)) return '';
   return n.el.getAttribute(ATTR.words) ?? n.el.getAttribute('placeholder') ?? '';
 }
 
@@ -62,7 +63,8 @@ export function pageWords(snap: Snapshot): PageWords {
     const shows = drawn(n);
     const spaced = SPACED.test(n.tag);
     if (spaced) apart();
-    const field = shows ? fieldWords(n) : undefined;
+    // What a drop-down the page draws shows is read where it is drawn, not once more in its text box.
+    const field = !shows ? undefined : n.list && n.tag === 'input' ? '' : fieldWords(n);
     const style = shows ? styleWords(el) : undefined;
     if (style) add(n, style.before);
     if (field !== undefined) add(n, ` ${field} `);

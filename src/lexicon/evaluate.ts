@@ -186,6 +186,8 @@ type Item<N> =
 interface Lost {
   thing?: string;
   n?: number;
+  /** The others of the list decide it, whatever those that are not there would say. */
+  decided?: boolean;
 }
 
 interface Fixed<N> {
@@ -314,11 +316,24 @@ class NoneCompared extends PbError {
       ...(why.possibleCause ? { possibleCause: why.possibleCause } : {}),
     });
     this.root = why;
+    this.open = off.some(leavesOpen);
     Object.assign(this, { notComparable: true, ...(off.every(isBlankValue) ? { blank: true } : {}) });
   }
   /** What could not be compared, and why. */
   readonly root: PbError;
+  /** Whether one of them leaves the answer open. */
+  readonly open: boolean;
 }
+
+/**
+ * Whether a comparison that cannot be made leaves the answer open: of a value that could be two, or that has no
+ * such order. One of a value that is plainly none of the type (`Loading` as a number) says nothing either way.
+ */
+export const leavesOpen = (e: unknown): boolean =>
+  e instanceof NoneCompared ? e.open : isNotComparable(e) && !isNoneOfIt(e);
+
+/** What a check of several stops with where those it cannot compare would decide it: first one that leaves it open. */
+const undecided = (off: PbError[]): PbError => off.find(leavesOpen) ?? off[0]!;
 
 const hasKind = (o: Value | ValueList): boolean =>
   o.kind === 'value' ? o.quote === 'kind' : o.items.some((x) => x.kind === 'value' && x.quote === 'kind');
@@ -923,7 +938,12 @@ export class Evaluator<N> {
     const out: Operand[] = [];
     for (const x of o.items) {
       if (x.kind !== 'value' && isValue(x)) {
-        for (const value of await this.readOff(x))
+        const read = await this.readOff(x).catch((e) => {
+          if (!isNotThere(e)) throw e;
+        });
+        // One read off what is not there is asked as it is, as in a list with no such word.
+        if (!read) out.push(x);
+        for (const value of read ?? [])
           out.push({ kind: 'value', quote: 'template', text: '', filled: { value } });
         continue;
       }
@@ -1033,6 +1053,23 @@ export class Evaluator<N> {
           ? member(() => readThrough(read.value, [...(kind ? [kind] : []), ...rest]))
           : read;
       }),
+    );
+  }
+
+  /**
+   * What is read off a name as a kind of value (`{{total}} number`), read off the thing the name holds: of how
+   * things stood, what was kept of it tells nothing. A member is read off that thing as it is (`offKept`).
+   */
+  private async offThing(o: Operand): Promise<Operand> {
+    if (o.kind !== 'value' || !o.vtype) return o;
+    const { vtype, via = [], ...bare } = o;
+    const kept = readsMember(via[0] ?? vtype)
+      ? undefined
+      : ((await this.thingOf(bare)) as Operand | Fixed<N>);
+    if (kept?.kind !== 'fixed') return o;
+    return [...via, vtype].reduce<Operand>(
+      (inside, kind) => ({ kind: 'of', vtype: kind, inside }),
+      kept as unknown as Operand,
     );
   }
 
@@ -1473,14 +1510,18 @@ export class Evaluator<N> {
 
   /**
    * Whether a claim holds, by what each value its object gives came to. One of a list that is not there could
-   * be like it or not: where that would decide it (a list joined by `and`, `none of (…)`), it does not hold.
+   * be like it or not: where that would decide it (a list joined by `and`, `none of (…)`), it does not hold,
+   * and `lost` hears where the others decide it (`decided`).
    */
-  objectHolds(o: Operand | Fixed<N>, results: boolean[], { n }: Lost = {}): boolean {
-    if (n)
-      return (
-        this.objectHolds(o, results) &&
-        [true, false].every((like) => this.objectHolds(o, [...results, ...Array(n).fill(like)]))
+  objectHolds(o: Operand | Fixed<N>, results: boolean[], lost: Lost = {}): boolean {
+    const { n } = lost;
+    if (n) {
+      const [first, ...more] = Array.from({ length: n + 1 }, (_, like) =>
+        this.objectHolds(o, [...results, ...Array.from({ length: n }, (_, k) => k < like)]),
       );
+      lost.decided = more.every((r) => r === first);
+      return lost.decided && !!first;
+    }
     const how = isNoun(o) ? quantityIn(o) : undefined;
     const passed = results.filter(Boolean).length;
     if (how) return howManyHolds(how, passed, results.length, this.countNumber(how.n));
@@ -1558,7 +1599,10 @@ export class Evaluator<N> {
       if (o.kind === 'list' && !(whole && o.by === 'and' && !o.how)) {
         const each = await Promise.all(o.items.map(holds));
         const known = each.filter((r) => r !== undefined);
-        return this.objectHolds(o, known, { n: each.length - known.length });
+        const held: Lost = { n: each.length - known.length };
+        const r = this.objectHolds(o, known, held);
+        if (o === c.object && lost) lost.decided = held.decided;
+        return r;
       }
       if (o.kind === 'value' && o.quote === 'kind') {
         const of = have.filter((x) => kindsHeld('equals', x, o.text).length > 0);
@@ -1597,7 +1641,7 @@ export class Evaluator<N> {
     if (f.kind === 'part') return (await this.partHolds({ node: n }, f, scope, type)) !== !!f.not;
     const lost: Lost = {};
     const r = await this.couple(n, f.word, f.object, f.and, scope, type, lost);
-    if (lost.thing && !r) {
+    if (lost.thing && !r && !lost.decided) {
       this.lostIn ??= lost.thing;
       return false;
     }
@@ -1686,7 +1730,10 @@ export class Evaluator<N> {
         }),
       );
       const known = parts.filter((r) => r !== undefined);
-      return this.objectHolds(object, known, { n: parts.length - known.length });
+      const held: Lost = { n: parts.length - known.length };
+      const r = this.objectHolds(object, known, held);
+      if (lost) lost.decided = held.decided;
+      return r;
     }
     if (word === 'between' && object.kind !== 'fixed' && isValue(object) && and && isValue(and))
       return this.within(await this.holds(n, word, type), object, and, scope, type, undefined, lost);
@@ -1888,7 +1935,7 @@ export class Evaluator<N> {
         break;
     }
     // Held against what is not there, it is neither like it nor unlike it.
-    if (lost.thing && !r) {
+    if (lost.thing && !r && !lost.decided) {
       this.#because ??= () => `${lost.thing} is not there`;
       this.lostIn ??= lost.thing;
       return false;
@@ -1902,20 +1949,30 @@ export class Evaluator<N> {
     // One that no comparison can be made of may count or not.
     const off: PbError[] = [];
     let none: string | undefined;
+    // What is read off a thing that is not there might be as said or not (`none of (the "A" Cell text and …)`).
+    let gone = 0;
     for (const x of await this.counted(asked)) {
       const r = await this.check(x, said, scope, stood).catch((e) => {
         if (!isNotComparable(e)) throw e;
         off.push(e as PbError);
       });
       if (r) each.push(r);
-      if (r && !r.pass && !r.members && isNoun(x)) none ??= noneSaid(x);
+      if (r && !r.pass && !r.members && isNoun(x)) {
+        none ??= noneSaid(x);
+        if (isValue(x)) gone++;
+      }
     }
+    const held = each.filter((r) => r.pass).length;
     const tally = (more: number): boolean =>
-      listHolds(asked, [...each.map((r) => r.pass), ...off.map((_, k) => k < more)]);
-    const pass = tally(0);
-    if (off.some((_, k) => tally(k + 1) !== pass)) throw off[0];
+      listHolds(
+        asked,
+        Array.from({ length: each.length + off.length }, (_, k) => k < held + more),
+      );
+    const told = tally(0);
+    if (off.some((_, k) => tally(k + 1) !== told)) throw undecided(off);
+    const pass = told && Array.from({ length: gone }, (_, k) => tally(k + 1)).every(Boolean);
     // Where none may hold, those that did not say nothing of why.
-    const not = pass || asked.how?.word === 'no' ? [] : each.filter((r) => !r.pass);
+    const not = pass || (asked.how?.word === 'no' && !told) ? [] : each.filter((r) => !r.pass);
     const because = not.find((r) => r.because)?.because ?? (not.length ? none : undefined);
     const saw = not.flatMap((r) => r.saw ?? []);
     return {
@@ -1944,6 +2001,7 @@ export class Evaluator<N> {
     // does not show, of that very element.
     const given = await this.placedAt(said, false);
     const ofThing = stood || asksThing(said) || this.holdsKept(given);
+    if (stood) asked = await this.offThing(asked);
     const about = ofThing ? await this.thingOf(asked, this.ofPresence(said)) : await this.filled(asked);
     if (asksThing(said) && said.kind !== 'exists') this.noNothing(about);
     const kept = (about as Operand | Fixed<N>).kind === 'fixed' ? (about as unknown as Fixed<N>) : undefined;
@@ -2056,7 +2114,7 @@ export class Evaluator<N> {
     } else {
       pass = tally(passed);
       // A check stops only where what cannot be compared would decide it.
-      if (off.some((_, k) => tally(passed + k + 1) !== pass)) throw off[0];
+      if (off.some((_, k) => tally(passed + k + 1) !== pass)) throw undecided(off);
     }
     const because = pass
       ? undefined
