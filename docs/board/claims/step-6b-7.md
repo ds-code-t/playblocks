@@ -1,3 +1,3 @@
 chat: build-6b7-1222
 since: 2026-12-23T05:48:52Z
-touches: docs/board/messages/20261223T053355Z-pass-6b4-1222-to-lead-1222.md: src/workbench/site/flowblocks.js (fill_), src/workbench/site/sentence.js (newBlock, undo), their tests, flowinputs.e2e.ts; docs/plan.md, docs/open-items.md (6b-7's lines)
+touches: src/workbench/site: flowblocks.js (what is saved, undone and done again), sentence.js (new helpers for one step to undo above 'text of the blocks'; the extra state of a phrase and a line; setSlots_, tidy_, place_, refresh_, onchange; newBlock and who calls it; lineFromText, addElse, dropLoose), blocks.js (toBlockly: one line, fromModel, pb_step's extra state, enableNesting, watchRoot's drop), app.js (the picker's add, addLine, toggleText, makeInto: each one step to undo); src/workbench/spec.ts (emptied: a step whose last nested step was taken out) and spec.test.ts; flowinputs.e2e.ts, a new undostep.e2e.ts; docs/plan.md, docs/open-items.md (6b-7's lines)
