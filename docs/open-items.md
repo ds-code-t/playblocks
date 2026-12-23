@@ -1339,6 +1339,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by step 5af, step 5ap's, on real pages of PrimeReact 10:
   - The list of a drop-down that can be typed in (`editable`) opens by its arrow alone, not by a press on its text box, so `select "Rome" from the "Editable" Dropdown` says that the list has no option "Rome". The arrow says what it opens (`role="button"`, `aria-haspopup="listbox"`), so `chooseShown` in `src/steps/choose.ts` could press it where a press on the box opens nothing.
   - A list of 500 options drawn a few at a time (`virtualScrollerOptions`) goes back towards its top as the wheel turns with the mouse over an option, so `select "Item 480" from the "Big" Dropdown` turns it for 50 seconds and says that there is no such option. Most likely the library's own way of keeping the option under the mouse in view, not proved. The same list drawn whole is chosen from in 2 seconds.
+- Found by pass 5bd, step 5bg's, urgent: a place in front that has gone leads on to the next of its kind (a dialog, a row), presses there and passes (`src/snapshot/same.ts`, brought by step 5aq); a wait for two things in a list waits for the wrong one.
 - Found by the 6a passes (`docs/review/2026-12-22-6a-second-passes.md`): 1, step 5bf's, urgent; 2 to 9, step 6a.6's; 10 to 16, step 6a.7's.
 - Found by pass 5av (`docs/review/2026-12-22-5av-second-passes.md`): 2, 4, 7, 9 and 10, step 5bb's; 3, 6 and 8, step 5bc's.
 - Found by pass 5an (`docs/review/2026-12-22-5an-second-passes.md`): 4 to 6, step 5az's.

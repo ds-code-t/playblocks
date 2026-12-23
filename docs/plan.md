@@ -44,6 +44,7 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 - **5bd. Passes: steps 5aq, 5as, 5at and 5aw.** Waits on: nothing. Their lines under "Second pass".
 - **5be. Passes: steps 5ao (with 5ax), 5ay and 5ba.** Waits on: nothing. Their lines under "Second pass".
 - **5bf. A failure's message is cut before it is masked (S), urgent.** Waits on: nothing. `docs/review/2026-12-22-6a-second-passes.md`, finding 1: a failure's message is cut before it is masked, so a piece of a secret stands in the run's files (`sawSaid` in `src/steps/lexrun.ts`, `said` in `src/steps/checks.ts`; a mend that worked is on the page). A test that plants the secret and finds no piece of it in any file of the run.
+- **5bg. A place that has gone leads on to the next of its kind (S), urgent.** Waits on: nothing. Found by pass 5bd, brought by step 5aq: `in the "Delete the draft" Dialog, click the "OK" Button, then click the "OK" Button` goes on in the next dialog, whatever it is called, presses OK there and passes, on a page and a session; `in the Row containing "Ada"`, two deletes delete the next row. The cause is in `src/snapshot/same.ts`: what a button inside a box is called counts as what tells the box, and so does being the only one of its kind (a mend tried there passes `held.e2e.ts`). And, found by the same pass, from 5aw: in a list, `wait for no "A" Button and the "B" Button` waits until A shows, and a number is dropped.
 
 ### Then, one at a time
 
