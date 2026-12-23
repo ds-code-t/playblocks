@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5cb of docs/plan.md, urgent: a Text nobody sees yet is counted, a field's label counted twice, a place's own words, to completion
 started: 2026-12-23T07:20:35Z
-last seen: 2026-12-23T07:55:44Z
+last seen: 2026-12-23T08:00:39Z
 inbox mark: 2026-12-23T07:56:47Z
 
 ## Log
