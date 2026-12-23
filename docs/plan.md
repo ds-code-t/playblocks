@@ -48,6 +48,8 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 - **5bs. Passes: steps 5bk and 5bl.** Waits on: nothing. Their lines under "Second pass".
 - **5bt. Passes: step 5bi.** Waits on: nothing. Its line under "Second pass".
 - **5bu. Passes: step 6b-5.** Waits on: nothing. Its line under "Second pass".
+- **5by. Passes: step 5bm.** Waits on: nothing. Its line under "Second pass".
+- **5bz. A phrase that acts in an app keeps the page behind it (S).** Waits on: nothing. `docs/open-items.md`, "Found by step 5bo": where a page is open, a phrase in an app gives its hooks the page (`phraseKit` in `src/steps/run.ts`), so its frame and its picture `after: …` are of the page, with the app's thing as their target, and the flip book draws the wrong surface for the step. The demo's recorded Notepad shows it. Rebase over 5bv where both touch `run.ts`.
 
 ### Then, one at a time
 
