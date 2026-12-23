@@ -40,7 +40,7 @@ import {
   textOf,
 } from '../lexicon/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { PbError, valueShort } from '../registry/index.ts';
+import { PbError, valueSaid, valueShort } from '../registry/index.ts';
 import { parseQuery } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
@@ -373,19 +373,26 @@ export function stepEvaluator(
   });
 }
 
-/** What was read of the members a claim did not hold for, in a failure's words: the first few. */
-const sawSaid = (saw: unknown[] = []): string => {
+/**
+ * What was read of the members a claim did not hold for, in a failure's words: one as the failure of any
+ * check says a value, by its end where that was asked, and of several the first few.
+ */
+const sawSaid = (saw: unknown[] = [], claim?: Claim): string => {
   if (!saw.length) return '';
-  const one = (x: unknown): string => {
+  const ends = claim?.kind === 'couple' && claim.word === 'ends with';
+  const one = (x: unknown, say: (v: unknown) => string): string => {
     if (x === undefined || x === null) return 'not there';
     const v = forUse(x);
-    return v === '' ? 'empty' : valueShort(v);
+    return v === '' ? 'empty' : say(v);
   };
   // One list (a Dropdown's options) is said as the several it holds.
   const all = saw.length === 1 && Array.isArray(saw[0]) && saw[0].length ? (saw[0] as unknown[]) : saw;
   return saw.length === 1 && all === saw
-    ? `; it is ${one(saw[0])}`
-    : `; they are ${all.slice(0, 5).map(one).join(', ')}${all.length > 5 ? ' …' : ''}`;
+    ? `; it is ${one(saw[0], (v) => valueSaid(v, ends))}`
+    : `; they are ${all
+        .slice(0, 5)
+        .map((x) => one(x, (v) => valueShort(v, 80, ends)))
+        .join(', ')}${all.length > 5 ? ' …' : ''}`;
 };
 
 /** The failure of a check of a thing that is not there, saying so as every check does; undefined for what is no thing of the page. */
@@ -519,7 +526,7 @@ async function lexCheck(
       'E_ASSERT',
       none
         ? `${said(a)}: nothing was found, and every needs at least one`
-        : `${said(a)}: it holds for ${r.passed} of ${r.members}${r.because ? ` (${r.because})` : ''}${sawSaid(r.saw)}`,
+        : `${said(a)}: it holds for ${r.passed} of ${r.members}${r.because ? ` (${r.because})` : ''}${sawSaid(r.saw, claim)}`,
       none
         ? {
             possibleCause:

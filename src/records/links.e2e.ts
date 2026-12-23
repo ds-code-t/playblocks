@@ -29,6 +29,21 @@ document.getElementById('later').onclick = function onLaterClick() {
 };
 </script></body>`;
 
+/** A page that asks again by itself in three ways, with a button that asks nothing and a search that waits until one has typed. */
+const POLLS = `<!doctype html><body>
+<button>Nothing</button> <label>Search <input id="q"></label>
+<script>
+(function poll() { fetch('/status'); setTimeout(poll, 300); })();
+(function ask() { fetch('/slow').then(() => ask()); })();
+(async function loop() { for (;;) { await fetch('/loop'); await new Promise((r) => setTimeout(r, 300)); } })();
+let timer, last;
+const late = () => {
+  if (Date.now() - last >= 200) { timer = undefined; fetch('/search?q=' + document.getElementById('q').value); }
+  else timer = setTimeout(late, 50);
+};
+document.getElementById('q').oninput = function typed() { last = Date.now(); timer ??= setTimeout(late, 50); };
+</script></body>`;
+
 const SPEC = `import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { pb, profile, test } from 'playblocks';
@@ -36,6 +51,8 @@ import { pb, profile, test } from 'playblocks';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const server = createServer((req, res) => {
   if (req.url === '/') return res.writeHead(200, { 'content-type': 'text/html' }).end(${JSON.stringify(PAGE)});
+  if (req.url === '/polls') return res.writeHead(200, { 'content-type': 'text/html' }).end(${JSON.stringify(POLLS)});
+  if (req.url === '/slow') return void setTimeout(() => res.end('ok'), 300);
   if (req.url === '/pic.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(PNG);
   res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
 });
@@ -58,6 +75,18 @@ test('plain', async ({ page }) => {
 test('dense', async ({ page }) => {
   profile({ timeline: 'dense' });
   await walk(page);
+});
+
+test('polls', async ({ page }) => {
+  profile({ timeline: 'dense' });
+  await ready;
+  await page.goto('http://127.0.0.1:' + (server.address() as AddressInfo).port + '/polls');
+  // Its loop is told by its third round, sent with no input since the second.
+  await page.waitForTimeout(1500);
+  await pb('click the "Nothing" Button');
+  await page.waitForTimeout(1500);
+  await pb('enter "Ada Lane" into the "Search" Textbox');
+  await page.waitForTimeout(700);
 });
 
 test('two browsers', async ({ page }) => {
@@ -106,7 +135,7 @@ test('a record states its density; requests link to their element at every densi
   });
   const run = await runTests(dir, {});
   const recs = records(dir);
-  assert.equal(recs.size, 3, JSON.stringify(run).slice(0, 400));
+  assert.equal(recs.size, 4, JSON.stringify(run).slice(0, 400));
   // A plain run is onFailure.
   const plain = recs.get('plain')!;
   const dense = recs.get('dense')!;
@@ -137,6 +166,16 @@ test('a record states its density; requests link to their element at every densi
     save.stack.join(' | '),
   );
   assert.equal(from('dense', 'pollTimer').cause, 'background');
+  // A page that asks again by itself does so after a click that asks nothing too; what one types is the step's.
+  const polls = causedIn('polls').map(({ d }) => `${d.stack[0]!.split(' ')[0]} ${d.cause}`);
+  for (const fn of ['poll', 'ask', 'loop']) {
+    assert.ok(polls.filter((x) => x === `${fn} background`).length > 3, polls.join(', '));
+    assert.ok(!polls.includes(`${fn} step`), polls.join(', '));
+  }
+  assert.deepEqual(
+    polls.filter((x) => /^late/.test(x)),
+    ['late step'],
+  );
   // The step that runs by then is not what sent it.
   assert.equal(from('two browsers', 'onLaterClick').cause, 'background');
   // Nor is an input what another browser's page sends.

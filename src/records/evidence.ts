@@ -6,7 +6,7 @@ import { runCost } from '../own/index.ts';
 import { requestLinker } from './links.ts';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import {
   buildEntries,
   type Entry,
@@ -15,8 +15,8 @@ import {
   type Templates,
   templateOf,
 } from './entries.ts';
-import type { History, HistoryRun } from './logindex.ts';
-import { failedStep, STEP_PICTURE } from './moments.ts';
+import { type History, type HistoryRun, readLog } from './logindex.ts';
+import { entriesOf, failedStep, STEP_PICTURE } from './moments.ts';
 import { saidOn, screenWords, writeScreen } from './screen.ts';
 import {
   decodePicture,
@@ -196,6 +196,30 @@ function writeLog(file: string, entries: Entry[]): { entries: number; offsets: [
   });
   writeFileSync(file, lines.join(''));
   return { entries: entries.length, offsets };
+}
+
+/**
+ * Write a try's log again, each entry as `as` gives it: a value may be known for a secret only once the try is
+ * over. Gives what its record says of its files, where in them each part stands now.
+ */
+export function keepLogAgain(
+  runDir: string,
+  files: Record<string, unknown>,
+  as: (entries: Entry[]) => Entry[],
+): Record<string, unknown> {
+  const [log, deep] = [join(runDir, 'log.jsonl'), join(runDir, 'deep.jsonl.gz')];
+  return {
+    ...files,
+    ...(files.log ? { log: writeLog(log, as(readLog(runDir))) } : {}),
+    ...(files.deep
+      ? {
+          deep: {
+            ...(files.deep as object),
+            ...writeDeep(deep, as(entriesOf(gunzipSync(readFileSync(deep)).toString('utf8')))),
+          },
+        }
+      : {}),
+  };
 }
 
 export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: History): EvidenceOutput {

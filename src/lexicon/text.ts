@@ -18,7 +18,7 @@
 // A project's own adverb whose meaning is only code (`meaning: { compare: (have, want) => … }`) sees
 // text tidied and compares it by that code; it says no way of seeing text, so it cannot name an
 // element on a page that is found by a pattern.
-import { PbError } from '../registry/index.ts';
+import { lettersIn, PbError } from '../registry/index.ts';
 import { textOf } from './reading.ts';
 import { DEFAULT_MODIFIER, definitionOf, type Modifier, type Sees, type UseContext } from './definitions.ts';
 
@@ -93,6 +93,9 @@ export function textMatches(actual: unknown, expected: unknown, adverb?: string,
   return m.sees ? by(a, e) : m(a, e, word, by);
 }
 
+/** How many letters a name may have that a pattern is made of: an engine stops at a longer one. */
+const LONGEST_NAME = 10_000;
+
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
@@ -109,6 +112,15 @@ export function namePattern(expected: string, adverb?: string, word = 'equals'):
       {
         possibleCause:
           'this may be because the adverb is a function only; give its definition `sees` to name elements with it',
+      },
+    );
+  if (expected.length > LONGEST_NAME)
+    throw new PbError(
+      'E_INPUT',
+      `nothing is found by a name of ${lettersIn(expected)} letters: ${LONGEST_NAME} is the most`,
+      {
+        possibleCause:
+          'this may be because the name is a whole text; a thing is found by some words of it too (the Row containing "…")',
       },
     );
   textWord(word);

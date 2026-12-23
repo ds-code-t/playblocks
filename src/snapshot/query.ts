@@ -465,6 +465,14 @@ function shownOk(snap: Snapshot, n: SNode, d: Description, cat: Category | undef
   )
     return true;
   if (shown === null) {
+    // Called by its label: by what a person reads there.
+    const label =
+      snap.file.kind === 'browser' && n.label && n.label.ref !== n.ref
+        ? snap.byRef.get(n.label.ref)
+        : undefined;
+    const called = (f: string) => textMatches(f, d.text!, d.adverb, nameWord(d));
+    if (label && n.name === n.label!.text && called(n.name) && !readings(snap, label.el).some(called))
+      return false;
     // Named by its text alone: only the words a person can read in it count, never words held by
     // a part of it no one can see (too small, transparent, clipped).
     if ([n.name, n.label?.text ?? ''].some((f) => textMatches(f, d.text!, d.adverb, nameWord(d))))

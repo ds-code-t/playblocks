@@ -168,3 +168,22 @@ test('a question of an element held hangs on that element, whatever it says and 
 test('two ways to write a name have their letters in common', () => {
   assert.equal(lettersOf('  Café &  Crème-brûlée No. 7 '), 'cafecremebruleeno7');
 });
+
+test('what is pressed is called by the words a person reads on it, none in no colour among them', () => {
+  const button = (is: string, words: Stood['has'] = ['Save ', 5]) =>
+    new PastPage([
+      page('b', [
+        state(0, 1, '', [1]),
+        state(1, 1, '<body', [4]),
+        state(4, 1, is, words),
+        state(5, 1, '<b', ['now']),
+      ]),
+    ]).at(1);
+  const shown = (html: string) => / data-pb-shown="([^"]*)"/.exec(html)?.[1];
+  assert.equal(shown(button('<button')), 'Save now');
+  assert.equal(shown(button('<button data-pb-inkless="words"')), 'now');
+  assert.equal(shown(button('<div role="tab" data-pb-inkless="words"', ['Save'])), '');
+  // An <input> that is a button says its value.
+  assert.equal(shown(button('<input type="submit" value="Save"', [])), undefined);
+  assert.equal(shown(button('<input type="submit" value="Save" data-pb-inkless="words"', [])), '');
+});

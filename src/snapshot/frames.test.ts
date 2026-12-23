@@ -1,6 +1,6 @@
 // Frames: one way a page is stored, and the Drawable copy drawn from one.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
@@ -13,6 +13,7 @@ import {
   drawFrame,
   frameFile,
   frameOf,
+  keepFramesAgain,
   packFrame,
   readFrame,
   savedFrame,
@@ -187,6 +188,24 @@ test('a frame is stored as its changes against the frame before it, read back wh
   assert.equal(second.id, packFrame(b).id);
   // Another address is a navigation: whole.
   assert.ok(packFrame(rows(4, 'https://app.test/other'), { id: second.id, frame: b, depth: 1 }).whole);
+  // One of a try written again keeps its id, and those kept as changes against it read as they were, one of
+  // another try that shares it too.
+  const other = rows(5);
+  const third = packFrame(other, { id: first.id, frame: a, depth: first.depth });
+  storeFrame(store, third.bytes);
+  const without = (f: SnapshotFile) => ({ ...f, html: f.html.replace('Row 7 ', '****** ') });
+  const tries = [[first.id, second.id], [first.id, third.id], [third.id]];
+  const written = keepFramesAgain(store, [[first.id]], tries, without);
+  assert.deepEqual([...written.keys()], [first.id, second.id, third.id]);
+  // Read from another place, as a later process does: nothing of it is remembered there.
+  const later = tempDir(t, 'pb-frames-');
+  cpSync(store, later, { recursive: true });
+  const read = (id: string) => JSON.stringify(readFrame(frameFile(later, id)));
+  assert.deepEqual(
+    [first.id, second.id, third.id].map(read),
+    [without(a), b, other].map((f) => JSON.stringify(f)),
+  );
+  assert.equal(keepFramesAgain(store, [[second.id]], tries, (f) => f).size, 0);
   // Changes against a frame the store does not hold are refused.
   assert.throws(() => storeFrame(tempDir(t, 'pb-frames-'), second.bytes), /no frame|ENOENT|not/);
 });

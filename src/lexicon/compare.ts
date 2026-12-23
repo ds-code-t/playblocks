@@ -10,7 +10,7 @@
 // 3. neither has a type: they are two texts, seen as the adverb says (spacing tidied, case counted);
 // 4. an order word needs a type: two texts with none named take the one ordered type both are
 //    wholly written as.
-import { PbError, withArticle } from '../registry/index.ts';
+import { lettersIn, PbError, withArticle } from '../registry/index.ts';
 import { definitionOf, type Holds, type UseContext } from './definitions.ts';
 import { isOf, plainOf, readValue, shown, textOf, typeOf, valuesIn, whyNot, writtenAs } from './reading.ts';
 import { readAsOf } from './kept.ts';
@@ -230,7 +230,7 @@ function orderedAs(word: string, have: unknown, want: unknown): string {
  */
 function byLength(word: string, have: unknown, want: unknown): boolean {
   const length = (v: unknown) =>
-    Array.isArray(v) ? v.length : typeof v === 'string' || readAsOf(v) ? [...textOf(v)].length : undefined;
+    Array.isArray(v) ? v.length : typeof v === 'string' || readAsOf(v) ? lettersIn(textOf(v)) : undefined;
   const h = length(have);
   if (h === undefined)
     throw notComparable(`"${word}" compares values with a length (text, a list): ${shown(have)} has none`);

@@ -281,6 +281,37 @@ export function keepSessionAgain(
 }
 
 /**
+ * Write frames of a run's store again where `as` changes them: a value may be known for a secret only once
+ * the test that showed it is over. Each keeps its id, by which the run's files tell of it. `again`: the frames
+ * of the tries to look through; `tries`: those of every try, each in its order. One is kept as changes against
+ * another of its own try, so a try with one that changes is written whole. Gives the bytes of each written.
+ */
+export function keepFramesAgain(
+  store: string,
+  again: string[][],
+  tries: string[][],
+  as: (file: SnapshotFile) => SnapshotFile,
+): Map<string, Buffer> {
+  const said = (f: SnapshotFile) => JSON.stringify([f.html, f.meta]);
+  const now = new Map<string, SnapshotFile>();
+  for (const id of new Set(again.flat())) {
+    const was = readFrame(frameFile(store, id));
+    const f = as(was);
+    if (said(f) !== said(was)) now.set(id, f);
+  }
+  const whole = new Map(now);
+  for (const ids of tries)
+    if (ids.some((id) => now.has(id)))
+      for (const id of ids) if (!whole.has(id)) whole.set(id, readFrame(frameFile(store, id)));
+  const out = new Map([...whole].map(([id, f]) => [id, gzipSync(JSON.stringify(f))]));
+  for (const [id, bytes] of out) {
+    writeFileSync(frameFile(store, id), bytes);
+    remember(frameFile(store, id), whole.get(id)!);
+  }
+  return out;
+}
+
+/**
  * The file of a session's snapshot by its id: `s1-3` is the third snapshot of session `s1`, a frame
  * of its store; `s1-3.focus-n12` a focus view written beside them.
  */

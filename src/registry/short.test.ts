@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { betweenWords, keptShort, partSaid, toldShort, useTextMask, valueSaid, valueShort } from './short.ts';
+import {
+  betweenWords,
+  keptShort,
+  lettersIn,
+  toldShort,
+  useTextMask,
+  valueSaid,
+  valueShort,
+} from './short.ts';
 
 const KEY = 'Quokka-99-wombat-77';
 afterEach(() => useTextMask((text) => text));
@@ -95,19 +103,34 @@ test('a value is said as JSON says it, cut between its parts', () => {
   assert.equal(toldShort('short', 80), 'short');
 });
 
-test('a failed check says how long a value is that it cuts, and where two part that begin the same', () => {
+test('a failed check says how long a value is that it cuts, and the end of one asked how it ends', () => {
   assert.equal(valueSaid(words(500)), JSON.stringify(words(500)));
   assert.equal(valueSaid(`${words(500)}more`), `"${words(499)}…" (504 letters)`);
   assert.equal(valueSaid([1, 'a']), '[1,"a"]');
   assert.match(valueSaid(Array(400).fill(7)), /^\[ 7, .*7,… \(400 items\)$/);
-  assert.match(valueSaid({ note: words(600) }), /^\{ "note": "word .*…$/);
-  assert.equal(partSaid(`${words(700)}Ada`, `${words(700)}Bo`), ' (they differ from letter 701 on)');
-  assert.equal(partSaid([words(700), 1], [words(700), 2]), ' (they differ from letter 705 on)');
-  // What is said of them tells them apart, or they are the same.
-  assert.equal(partSaid(`Ada ${words(700)}`, `Bo ${words(700)}`), '');
-  assert.equal(partSaid(words(700), words(700)), '');
-  // A secret in one is masked first, and tells nothing of itself.
+  assert.match(valueSaid({ note: words(600) }), /^\{ "note": "word .*… \(1 key\)$/);
+  assert.match(valueSaid({ note: words(600), id: 4 }), /… \(2 keys\)$/);
+  // One kept with its kind is the text it is written as.
+  assert.equal(valueSaid({ toJSON: () => words(504) }), `"${words(499)}…" (504 letters)`);
+  // A letter is one sign, as `is longer than` counts them.
+  assert.equal(lettersIn('a😀é'), 3);
+  assert.match(valueSaid('😀'.repeat(400)), / \(400 letters\)$/);
+  assert.equal(valueSaid(`${words(600)}Ada gone`, true), `"…${words(490)}Ada gone" (608 letters)`);
+  assert.equal(valueSaid('Ada gone', true), '"Ada gone"');
   useTextMask((text) => text.replaceAll(KEY, '******'));
   assert.equal(valueSaid(`${words(600)}${KEY}`), `"${words(499)}…" (606 letters)`);
-  assert.equal(partSaid(`${words(700)}${KEY}`, `${words(700)}******`), '');
+  assert.match(valueSaid(`${words(600)}${KEY}`, true), / \*{6}" \(606 letters\)$/);
+});
+
+test('the end of a text is cut between two words too, wherever a word stands', () => {
+  neverInside(
+    (t) => toldShort(t, 80, true),
+    (n) => `more and ${KEY} ${words(n)}`,
+  );
+  neverInside(
+    (t) => toldShort(t, 80, true),
+    (n) => `{"id":[2${',1'.repeat(n / 2)}],"key":"${KEY}","at":[2${',1'.repeat(n / 2)}]}`,
+  );
+  assert.equal(toldShort(`${'😀'.repeat(200)}`, 80, true), `…${'😀'.repeat(40)}`);
+  assert.equal(toldShort(`Ada ${'k'.repeat(400)}`, 80, true), '…');
 });

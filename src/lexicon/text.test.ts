@@ -28,6 +28,9 @@ test('a name pattern compares by each adverb, and an adverb whose meaning is cod
   assert.ok(namePattern('Save', 'loosely').test('SAVE'));
   assert.ok(namePattern('Save', 'alphanumerically').test('Sa-ve!'));
   assert.ok(namePattern('Sa', 'loosely', 'starts with').test('save'));
+  // One no engine makes a pattern of is refused, saying how long it is.
+  assert.ok(namePattern('k'.repeat(10_000)).test('k'.repeat(10_000)));
+  assert.throws(() => namePattern('k'.repeat(300_000)), /a name of 300000 letters: 10000 is the most/);
   const compare = (h: string, w: string) => h.normalize('NFD').replace(/\p{M}/gu, '') === w;
   defineMeaning('modifier:accent-blindly', { compare }, { from: 'a test' });
   t.after(resetDefinitions);

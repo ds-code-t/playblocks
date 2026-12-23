@@ -10,12 +10,14 @@ import {
   isNotComparable,
   itemsHeld,
   listHolds,
+  partSaid,
   severalFit,
   textOf,
+  thereSaid,
   TypedValue,
   WHY_GONE,
 } from '../lexicon/index.ts';
-import { partSaid, PbError, toldShort, valueSaid } from '../registry/index.ts';
+import { PbError, valueSaid, valueShort } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { HOOD_NAME, outlineCut } from '../snapshot/index.ts';
 import { forUse, references, truthy } from '../template/index.ts';
@@ -243,15 +245,37 @@ const written = (a: StepAction, side: 'subject' | 'value', v: unknown): unknown 
 
 /** How many of several values a failure says. */
 const SAID_ITEMS = 10;
+/** How many of those that decided it, where not all are said. */
+const SAID_DECIDED = 3;
 
 /** Several values as a failure says them, the first of many: `("a", or "b")`, `none of ("a", "b")`. */
 function joinedSaid({ by, how }: Joined, values: unknown[]): string {
-  const items = values.slice(0, SAID_ITEMS).map(valueSaid);
+  const items = values.slice(0, SAID_ITEMS).map((v) => valueSaid(v));
   if (values.length > SAID_ITEMS) items.push(`… ${values.length} items`);
   if (!how) return `(${items.join(by === 'or' ? ', or ' : ', and ')})`;
   // Rows of the how-many table, by the words a step writes in front of a list.
   const word = { no: 'none', every: 'all' }[how.word] ?? how.word;
   return `${word}${how.n === undefined ? '' : ` ${how.n}`} of (${items.join(', ')})`;
+}
+
+/**
+ * What decided a check of so many values that not all are said: those it holds for where it had to hold for
+ * fewer, those it does not where it had to for all; else those it holds for, too few of them.
+ */
+function decidedSaid(list: Joined, values: unknown[], each: boolean[], not: boolean): string {
+  if (values.length <= SAID_ITEMS) return '';
+  /** Whether the check would hold, did so many of them. */
+  const would = (n: number): boolean =>
+    listHolds(
+      list,
+      each.map((_, i) => i < n),
+    ) !== not;
+  const needsAll = would(values.length) && !would(values.length - 1);
+  const those = values.filter((_, i) => each[i] !== needsAll).map((v) => valueShort(v));
+  if (!those.length) return '';
+  const more = those.length - SAID_DECIDED;
+  const said = `${those.slice(0, SAID_DECIDED).join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
+  return `; it ${needsAll ? 'does not hold' : 'holds'} for ${said}`;
 }
 
 /** The word a claim compares what a thing says by; undefined for a claim of anything else (a state, whether it is there). */
@@ -299,12 +323,28 @@ function compare(a: StepAction, k: DoKit, given?: { value: unknown }): void {
   );
   const ok = a.valueList ? listHolds(a.valueList, each) : each[0];
   if (ok !== !!a.not) return;
-  const shown = a.valueList ? joinedSaid(a.valueList, rights) : valueSaid(rights[0]);
-  const why = a.not ? '' : because ? ` (${because()})` : a.valueList ? '' : partSaid(left, rights[0]);
+  // Of one asked how it ends, the end is said.
+  const ends = a.op === 'ends with';
+  const shown = a.valueList
+    ? `${joinedSaid(a.valueList, rights)}${decidedSaid(a.valueList, rights, each, !!a.not)}`
+    : valueSaid(rights[0], ends);
+  const why = a.valueList || ends ? '' : whereSaid(a.op ?? 'is', !!a.not, left, rights[0], by);
   throw new PbError(
     'E_ASSERT',
-    `expected ${valueSaid(left)} ${a.not ? 'not ' : ''}to ${heldWord(a.op ?? 'is')} ${shown}${why}`,
+    `expected ${valueSaid(left, ends)} ${a.not ? 'not ' : ''}to ${heldWord(a.op ?? 'is')} ${shown}${
+      because && !a.not ? ` (${because()})` : why
+    }`,
   );
+}
+
+/** Where in two values the failure lies, where what it says of them does not show it. */
+function whereSaid(
+  word: string | undefined,
+  not: boolean,
+  ...held: [have: unknown, want: unknown, by: ReturnType<typeof comparesBy>]
+): string {
+  if (!not) return word ? partSaid(...held) : '';
+  return word === 'contains' ? thereSaid(...held) : '';
 }
 
 /** The type a claim's thing names, for a type's own way of telling a state. */
@@ -341,12 +381,9 @@ async function holdsOn(seen: Seen, a: StepAction, v: Against | undefined, type?:
   }
 }
 
-/** What a person sees of it, in a few words, for a failure. */
-function said(seen: Seen): string {
-  return seen.held !== undefined
-    ? `it holds "${toldShort(seen.held, 80)}"`
-    : `it shows "${toldShort(seen.text, 80)}"`;
-}
+/** What a person sees of it, for a failure. */
+const said = (seen: Seen): string =>
+  seen.held !== undefined ? `it holds ${valueSaid(seen.held)}` : `it shows ${valueSaid(seen.text)}`;
 
 /**
  * Whether a claim of what a dialog says may be about the browser's own (an alert, a question): `the Dialog`,
@@ -407,7 +444,10 @@ async function one(a: StepAction, t: Target, v: Against | undefined, k: DoKit): 
     return !gone;
   });
   if (ok) return;
-  if (dialog !== undefined) throw new PbError('E_ASSERT', `the last dialog said ${valueSaid(dialog)}`);
+  if (dialog !== undefined) {
+    const where = whereSaid(comparedBy(a), not, dialog, v?.text, comparesBy(a, type));
+    throw new PbError('E_ASSERT', `the last dialog said ${valueSaid(dialog)}${where}`);
+  }
   if (several && !absent) throw severalFit(several, targetLabel(t), `${stepSaid(a)}: `);
   if (gone)
     throw new PbError(presence ? 'E_ASSERT' : 'E_STALE_REF', `${stepSaid(a)}: ${goneSaid(gone, 2)}`, {
@@ -438,12 +478,14 @@ function failure(
   const not = !!a.not;
   const what = targetLabel(t);
   const vs = valueSaid(v);
+  /** Where in what it says or holds the failure lies. */
+  const where = (is: string): string => whereSaid(comparedBy(a), not, is, v, comparesBy(a, typeOf(t)));
   switch (a.expect) {
     case 'contains':
       if (seen?.held !== undefined)
         return new PbError(
           'E_ASSERT',
-          `${what} holds ${valueSaid(seen.held)}; expected it ${not ? 'not ' : ''}to ${heldWord('contains')} ${vs}`,
+          `${what} holds ${valueSaid(seen.held)}; expected it ${not ? 'not ' : ''}to ${heldWord('contains')} ${vs}${where(seen.held)}`,
           {
             possibleCause:
               'this may be because a comparison reads what the element holds (what is typed in a field, the option chosen in a dropdown); its label is read as a member (its possessive and "label")',
@@ -452,10 +494,7 @@ function failure(
       break;
     case 'shows': {
       const is = (seen?.held ?? seen?.text ?? '').trim();
-      return new PbError(
-        'E_ASSERT',
-        `${what} is ${valueSaid(is)}${not ? '' : `, not ${vs}${partSaid(is, v)}`}`,
-      );
+      return new PbError('E_ASSERT', `${what} is ${valueSaid(is)}${not ? '' : `, not ${vs}${where(is)}`}`);
     }
     case 'exists':
       break;
@@ -468,7 +507,7 @@ function failure(
   }
   return new PbError(
     'E_ASSERT',
-    `expected ${stepSaid(a)}${seen ? `, but ${said(seen)}` : ', but nothing matches it'}`,
+    `expected ${stepSaid(a)}${seen ? `, but ${said(seen)}${where(seen.held ?? seen.text)}` : ', but nothing matches it'}`,
     elsewhere ? { possibleCause: elsewhere } : undefined,
   );
 }

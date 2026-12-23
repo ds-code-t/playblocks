@@ -269,6 +269,29 @@ test("the browser's own dialog is the Dialog where the page shows none", async (
   await pb('click the "Save" Button');
   await pb('ensure the Dialog is "Saved!"');
   await fails('ensure the Dialog does not contain "Saved"', /the last dialog said "Saved!"/);
+  // A long one is told by how it begins, how long it is, and where the words stand.
+  await page.setContent(\`<button onclick="alert('word '.repeat(300) + 'Saved!')">Save</button>\`);
+  await pb('click the "Save" Button');
+  await fails('ensure the Dialog does not contain "Saved"', /^the last dialog said "(word ?){100}…" \\(1506 letters\\) \\(it is there from letter 1501 on\\)$/m);
+  // So are a long field and a long text on the page.
+  await page.setContent('<h1></h1><label>Note <textarea></textarea></label>');
+  await page.evaluate(() => {
+    const long = 'word '.repeat(300) + 'zebra';
+    document.querySelector('h1').textContent = long;
+    document.querySelector('textarea').value = long;
+  });
+  const said = '"(word ?){100}…" \\\\(1505 letters\\\\)', there = ' \\\\(it is there from letter 1501 on\\\\)';
+  for (const [line, why] of [
+    ['ensure the "Note" Textbox is "x"', 'is ' + said + ', not "x"'],
+    ['ensure the "Note" Textbox contains "x"', 'holds ' + said + '; expected it to contain "x"'],
+    ['ensure the "Note" Textbox does not contain "zebra"', 'holds ' + said + '; expected it not to contain "zebra"' + there],
+    ['ensure the "Note" Textbox does not exist', 'but it holds ' + said],
+    ['ensure the Heading contains "x"', 'but it shows ' + said],
+    ['ensure the Heading does not contain "zebra"', 'but it shows ' + said + there],
+    ['ensure the Heading ends with "x"', 'it holds for 0 of 1; it is "…(word ?)+zebra" \\\\(1505 letters\\\\)'],
+    ['ensure the "Note" Textbox ends with "x"', 'it holds for 0 of 1; it is "…(word ?)+zebra" \\\\(1505 letters\\\\)'],
+  ]) await fails(line, new RegExp(why + '$', 'm'));
+  await pb('ensure the Heading contains "zebra"');
   // One the page draws comes before it.
   await page.setContent('<div role="dialog" aria-label="Sign in">Wrong password</div>');
   await pb('ensure the Dialog contains "Wrong"');

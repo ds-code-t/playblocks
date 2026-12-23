@@ -93,8 +93,9 @@ test('what a step reads of such a field is a secret from then on, and the test u
         ],
       },
       'a password': { page: FIELDS, lines: ['ensure the "Pass" Textbox is "wrong"'] },
-      'a card number': { page: FIELDS, lines: ['ensure the "Card number" Textbox contains "wrong"'] },
-      'a code': { page: FIELDS, lines: ['ensure the "Code" Textbox is "wrong"'] },
+      // What a line holds against a card's number is taken for one, in every test of the run.
+      'a card number': { page: FIELDS, lines: ['ensure the "Card number" Textbox contains "other"'] },
+      'a code': { page: FIELDS, lines: ['ensure the "Code" Textbox is "third"'] },
     }),
   });
   await assert.rejects(runTests(dir, {}), (e: Error) => {

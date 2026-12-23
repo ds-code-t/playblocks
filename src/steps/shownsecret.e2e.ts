@@ -8,9 +8,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
 import { filesLeft, freshProject, picturesLeft } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 import { decodePng } from '../select/index.ts';
+import { frameFile, readFrame } from '../snapshot/index.ts';
 
 /** Every report Playwright has that writes files, the one a run on several machines is merged from among them. */
 const CONFIG = `import { defineConfig } from 'playblocks';
@@ -506,5 +508,78 @@ test('codes', async ({}, info) => {
     const [record] = files.filter(([p]) => p.endsWith('/record.json')).at(-1)!;
     const kept = files.filter(([p]) => p.startsWith(record.replace(/record\.json$/, 'attachments/')));
     assert.deepEqual(kept.map(([, text]) => text).sort(), [...want].sort());
+  }
+});
+
+test('what only a second try, or a later test, says is a secret is in no text of the tries before it', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG.replace('workers: 1', 'workers: 1, retries: 1'),
+    'note.txt': 'a file',
+    't.spec.ts': `${HEAD}
+const made = async (page, name) => {
+  await open(page, make(name));
+  await pb('click the "Make" Button');
+  await expect(page.locator('td')).toBeVisible();
+  return await page.locator('td').textContent();
+};
+test('twice', async ({ page }) => {
+  const key = await made(page, 'twice');
+  await pb('enter "' + key + '" into the "Note" Textbox');
+  console.log('it is ' + key);
+  await test.info().attach('key ' + key, { body: 'a note of ' + key, contentType: 'text/plain' });
+  await test.info().attach('file ' + key, { path: 'note.txt' });
+  if (!test.info().retry) await pb('ensure the "Key" Cell is "x"', { timeout: 300 });
+  await pb(KEEP);
+});
+test('shows', async ({ page }) => {
+  await pb('ensure the "Key" Cell contains "' + await made(page, 'told') + '"');
+});
+test('tells', async ({ page }) => {
+  await made(page, 'told');
+  await pb(KEEP);
+});
+`,
+  });
+  await runTests(dir, {});
+  // The project's library is a history: what it held first stays in it.
+  const files = ran(dir).filter(([p]) => p !== '.playblocks/library.db');
+  // The shards' report holds each page as bytes.
+  const shards = files.find(([p]) => p === 'blob/report.zip!report.jsonl')![1];
+  const pages = [...shards.matchAll(/"name":"frame: [^}]*?"base64":"([^"]+)"/g)].map(
+    ([, bytes], i): [string, string] => [
+      `page ${i} of the shards`,
+      gunzipSync(Buffer.from(bytes!, 'base64')).toString('utf8'),
+    ],
+  );
+  assert.ok(pages.length > 4, `${pages.length}`);
+  for (const name of ['twice', 'told'])
+    for (const key of [keyOf(name), keyOf(name).toLowerCase()])
+      assert.deepEqual(holding([...files, ...pages], key), [], key);
+  // A file attached under its name is where every report says it is, the shards' too.
+  const own = files.find(([p]) => p === 'own.json')![1];
+  const at = [...own.matchAll(/"path": (".*")/g)].map(([, path]) => JSON.parse(path!) as string);
+  assert.ok(
+    at.every((path) => existsSync(path)),
+    at.join('\n'),
+  );
+  assert.equal(at.filter((path) => readFileSync(path, 'utf8') === 'a file').length, 2);
+  assert.ok(files.some(([p, text]) => p.startsWith('blob/report.zip!resources/') && text === 'a file'));
+  // Each record says where the parts of its log stand now, and its pages are read as they were.
+  const results = join(dir, 'playblocks-results');
+  const launch = join(results, readdirSync(results)[0]!);
+  const tries = readdirSync(launch).filter((d) => existsSync(join(launch, d, 'record.json')));
+  assert.equal(tries.length, 4);
+  for (const d of tries) {
+    const record = JSON.parse(readFileSync(join(launch, d, 'record.json'), 'utf8'));
+    for (const a of record.attachments) assert.ok(!a.file || existsSync(join(launch, d, a.file)), a.file);
+    const log = readFileSync(join(launch, d, 'log.jsonl'));
+    for (const [id, at] of record.files.log.offsets)
+      assert.equal(JSON.parse(log.subarray(at, log.indexOf(10, at)).toString('utf8')).id, id);
+    const frames = [...log.toString('utf8').matchAll(/"frame:([0-9a-f]{12})"/g)].map(([, id]) => id!);
+    assert.ok(frames.length > 0, d);
+    assert.ok(
+      frames.some((id) => readFrame(frameFile(launch, id)).html.includes('Your key')),
+      d,
+    );
   }
 });

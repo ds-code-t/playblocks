@@ -43,7 +43,9 @@ export class History {
     const f = join(root, '.playblocks', 'history.db');
     mkdirSync(dirname(f), { recursive: true });
     const db = new m!.DatabaseSync(f);
-    db.exec(`CREATE TABLE IF NOT EXISTS runs (run TEXT PRIMARY KEY, launch TEXT, test_id TEXT, title TEXT, status TEXT, at TEXT, ms INTEGER,
+    // What is written over is wiped: it may have held a secret.
+    db.exec(`PRAGMA secure_delete = ON;
+      CREATE TABLE IF NOT EXISTS runs (run TEXT PRIMARY KEY, launch TEXT, test_id TEXT, title TEXT, status TEXT, at TEXT, ms INTEGER,
       steps TEXT, tpls TEXT, shots TEXT, sig TEXT, machine TEXT, branch TEXT);
       CREATE INDEX IF NOT EXISTS runs_test ON runs (test_id, at);`);
     return new History(db);
@@ -82,6 +84,16 @@ export class History {
         r.machine ?? null,
         r.branch ?? null,
       );
+  }
+  /** Write a run's row again, each of its texts as `as` gives it: a value may be known for a secret only later. */
+  again(run: string, as: (json: string) => string): void {
+    const row = this.db.prepare('SELECT title, steps, tpls FROM runs WHERE run = ?').get(run) as
+      | { title: string; steps: string; tpls: string }
+      | undefined;
+    if (row)
+      this.db
+        .prepare('UPDATE runs SET title = ?, steps = ?, tpls = ? WHERE run = ?')
+        .run(JSON.parse(as(JSON.stringify(row.title))), as(row.steps), as(row.tpls), run);
   }
   /** The last passes of a test (the baseline), newest first. */
   baseline(testId: string, before: string, n = 10): HistoryRun[] {

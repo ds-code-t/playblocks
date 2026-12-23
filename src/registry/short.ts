@@ -57,15 +57,30 @@ const cutShort = cutBy(betweenWords);
 /** The longest first word a message says whole: an address is, a picture written as text is not. */
 const LONGEST_WORD = 300;
 
-/** A text as a message says it: its secrets masked, and at most about `most` letters of it, `…` after what is cut. */
-export function toldShort(text: string, most: number): string {
+/** A text from its end to its start, a sign that is written as two kept whole. */
+const turned = (text: string): string => [...text].reverse().join('');
+
+/**
+ * A text as a message says it: its secrets masked, and at most about `most` letters of it, `…` after what is
+ * cut. `end`: how it ends, `…` in front.
+ */
+export function toldShort(text: string, most: number, end = false): string {
   const all = masked(text);
-  return all.length <= most ? all : cutShort(all, most, Math.max(most, LONGEST_WORD));
+  if (all.length <= most) return all;
+  const longest = Math.max(most, LONGEST_WORD);
+  if (!end) return cutShort(all, most, longest);
+  const said = turned(betweenWords(turned(all.trimEnd().slice(-longest - 2)), most, longest));
+  return said === all.trim() || said === '…' ? said : `…${said}`;
 }
 
-/** A value as a message says it: a text in quotes, anything else as JSON, told short. */
-export function valueShort(value: unknown, most = 80): string {
-  if (typeof value === 'string') return JSON.stringify(toldShort(value, most));
+/** What JSON writes of a value: one kept with its kind (an amount, a date) is the text it is written as. */
+const asWritten = (v: unknown): unknown =>
+  v instanceof Object && 'toJSON' in v ? (v as { toJSON(): unknown }).toJSON() : v;
+
+/** A value as a message says it: a text in quotes, anything else as JSON, told short; `end`: how a text ends. */
+export function valueShort(given: unknown, most = 80, end = false): string {
+  const value = asWritten(given);
+  if (typeof value === 'string') return JSON.stringify(toldShort(value, most, end));
   const json = JSON.stringify(value) ?? String(value);
   // What is cut is written with a space between its parts, to be cut there.
   return json.length <= most || typeof value !== 'object'
@@ -73,24 +88,36 @@ export function valueShort(value: unknown, most = 80): string {
     : toldShort(JSON.stringify(value, null, 1).replace(/\n\s*/g, ' '), most);
 }
 
+/** How many letters a text has, as `is longer than` counts them: a sign that is written as two is one. */
+export function lettersIn(text: string): number {
+  let n = text.length;
+  for (let i = 1; i < text.length; i++)
+    if ((text.charCodeAt(i) & 0xfc00) === 0xdc00 && (text.charCodeAt(i - 1) & 0xfc00) === 0xd800) n--;
+  return n;
+}
+
 /** How many letters of a value the failure of a check says. */
 const VALUE_LETTERS = 500;
 
-/** A value as the failure of a check says it: told short, and how long one that is cut is. */
-export function valueSaid(value: unknown): string {
-  const said = valueShort(value, VALUE_LETTERS);
+/**
+ * A value as the failure of a check says it: told short, and how long one that is cut is (the letters of a
+ * text, the items of a list, the keys of a map). `end`: how a text ends, where that was asked.
+ */
+export function valueSaid(given: unknown, end = false): string {
+  const value = asWritten(given);
+  const said = valueShort(value, VALUE_LETTERS, end);
+  const long = (n: number, what: string) => `${said} (${n} ${what}${n === 1 ? '' : 's'})`;
   if (typeof value === 'string') {
-    const { length } = masked(value);
-    return length > VALUE_LETTERS ? `${said} (${length} letters)` : said;
+    const all = masked(value);
+    return all.length > VALUE_LETTERS ? long(lettersIn(all), 'letter') : said;
   }
-  return Array.isArray(value) && !said.endsWith(']') ? `${said} (${value.length} items)` : said;
+  if (!said.endsWith('…')) return said;
+  return Array.isArray(value) ? long(value.length, 'item') : long(Object.keys(value as object).length, 'key');
 }
 
-/** Where two values part of which the same is said, being cut; empty where what is said tells them apart. */
-export function partSaid(a: unknown, b: unknown): string {
-  const [x, y] = [a, b].map((v) => masked(typeof v === 'string' ? v : (JSON.stringify(v) ?? '')));
-  if (x === y || valueShort(a, VALUE_LETTERS) !== valueShort(b, VALUE_LETTERS)) return '';
-  let at = 0;
-  while (x[at] === y[at]) at++;
-  return ` (they differ from letter ${at + 1} on)`;
+/** How far into a text whose secrets are masked the failure of a check says it; past its end where it is said whole. */
+export function saidTo(text: string): number {
+  const said = toldShort(text, VALUE_LETTERS);
+  const before = text.length - text.trimStart().length;
+  return said === text || said === text.trim() ? text.length + 1 : before + said.length - 1;
 }

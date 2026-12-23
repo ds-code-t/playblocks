@@ -119,8 +119,31 @@ test('then', async ({ page }) => {
   await pb('ensure the "Nobody read it" Text was not visible in the last 20 seconds');
   await expect(pb('ensure the "Nobody read it" Text was visible in the last 20 seconds', { timeout: 500 })).rejects.toThrow();
 });
+// What is pressed is named by the words a person reads on it, whether they stand right on it or in something in it.
+const controls = (words) => \`<style>.bar, .bar * { color: transparent }</style>
+<button class="bar">\${words('Save')}</button> <a href="#x" class="bar">\${words('Terms')}</a>
+<div role="tablist"><div role="tab" class="bar">\${words('Details')}</div></div>
+<input type="submit" class="bar" value="Pay"> <label class="bar" for="n">\${words('Name')}</label><input id="n">
+<label class="bar"><input type="checkbox"> \${words('Agree')}</label>
+<button onclick="const all = document.querySelectorAll('.bar'); for (const e of all) e.className = ''; setTimeout(() => { for (const e of all) e.className = 'bar'; }, 600)">Show</button>
+<button>Other</button>\`;
+const THINGS = ['"Save" Button', '"Pay" Button', '"Save" Text', '"Terms" Link', '"Details" Tab', '"Name" Textbox', '"Agree" Checkbox'];
+for (const [how, words] of Object.entries({ right: (w) => w, inside: (w) => '<span>' + w + '</span>' }))
+  for (const press of ['Other', 'Show'])
+    test(press + ' ' + how, async ({ page }) => {
+      await page.setContent(controls(words));
+      await pb('click the "' + press + '" Button, then wait for 1 second');
+      const wrong = [];
+      const holds = (line) => pb(line, { timeout: 300 }).then(() => true, () => false);
+      for (const thing of THINGS)
+        for (const [was, want] of [['was', press === 'Show'], ['was not', press === 'Other']]) {
+          const line = 'ensure the ' + thing + ' ' + was + ' visible in the last 20 seconds';
+          if ((await holds(line)) !== want) wrong.push(line);
+        }
+      expect(wrong).toEqual([]);
+    });
 `,
   });
   const r = await runTests(dir, {}, process.env);
-  assert.equal(r.passed, 1, JSON.stringify(r));
+  assert.equal(r.passed, 5, JSON.stringify(r));
 });

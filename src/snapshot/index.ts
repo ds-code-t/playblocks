@@ -11,6 +11,7 @@ export {
   frameFile,
   frameOf,
   type FrameBase,
+  keepFramesAgain,
   keepSessionAgain,
   keepSessionIndex,
   packFrame,

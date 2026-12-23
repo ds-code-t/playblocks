@@ -201,7 +201,8 @@ export function stoodKeeper(
   }
   /** That the words right on an element are in no ink, as the reader of the page marks it. */
   const inkless = (el: Element): string => {
-    let says = false;
+    // The words of an <input> that is a button are its value.
+    let says = el.localName === 'input' && /^(submit|button|reset)$/.test((el as HTMLInputElement).type);
     for (let n = el.firstChild; n && !says; n = n.nextSibling)
       says = n.nodeType === 3 && /\S/.test((n as Text).data);
     // A drawing's words take their colour as its shapes do.

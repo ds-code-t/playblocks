@@ -19,6 +19,7 @@ import { dirname, join } from 'node:path';
 import type { BrowserContext, Page, Request } from '@playwright/test';
 import { openSession } from '../own/index.ts';
 import { toldShort } from '../registry/index.ts';
+import { type CallStack, PageAsks } from './again.ts';
 import { feedOf } from './feed.ts';
 import { masked, masker, words } from './masker.ts';
 import { secretsWritten } from './pagesource.ts';
@@ -285,6 +286,8 @@ export class Watch {
   /** PlayBlocks' own input running now (an agent's, or a step's), and when the last one ended. */
   #ownInputs = 0;
   #ownInputEnded = 0;
+  /** When any input was seen last, a person's too. */
+  #quietSince = 0;
   /** When each browser was last given such input. */
   #inputAt = new WeakMap<BrowserContext, number>();
   #own: 'agent' | 'step';
@@ -298,7 +301,7 @@ export class Watch {
   /** PlayBlocks' own input ended. Rows that arrive within 300 ms after it are still its own. */
   ownInputEnd(): void {
     this.#ownInputs = Math.max(0, this.#ownInputs - 1);
-    this.#ownInputEnded = Date.now();
+    this.#ownInputEnded = this.#quietSince = Date.now();
   }
 
   #byOwn(now: number): boolean {
@@ -306,17 +309,15 @@ export class Watch {
   }
 
   /**
-   * Who started a request, from its async stack: the step's own input, or the background. The step's when
-   * its browser was given PlayBlocks' own input at most 5 s ago, by the step that runs there or, where
-   * none does, by one that is over, and its stack has at most 4 async hops and none that repeats (a timer
-   * set with setInterval, an animation frame); anything else is the background (a poll, the page's own
-   * start, a timer from an earlier step than the one that runs).
+   * Who started a request: the step's own input, or the background. The step's when its browser was given
+   * PlayBlocks' own input at most 5 s ago, by the step that runs there or, where none does, by one that is
+   * over, and its async stack may come of that (`PageAsks`); anything else is the background (a poll, the
+   * page's own start, a timer from an earlier step than the one that runs).
    */
-  #causeOf(page: Page, hops: string[]): 'step' | 'background' {
+  #causeOf(page: Page, led: boolean): 'step' | 'background' {
     const given = this.#inputAt.get(page.context()) ?? 0;
     const fresh = Date.now() - given <= 5000 && given >= (this.#stepOf(page)?.at ?? 0);
-    const repeats = hops.some((h) => /^(setInterval|requestAnimationFrame)\b/.test(h));
-    return fresh && hops.length <= 4 && !repeats ? 'step' : 'background';
+    return fresh && led ? 'step' : 'background';
   }
 
   #cdps = new Set<CrSession>();
@@ -774,6 +775,7 @@ export class Watch {
         // The agent's own input is marked as the agent's, and its pointer path is not kept:
         // only the person's input is `person: true`, with its path.
         const own = r.kind === 'input' && this.#byOwn(now);
+        if (r.kind === 'input') this.#quietSince = now;
         if (own && r.sub === 'path') return;
         push({
           ...r,
@@ -842,16 +844,18 @@ export class Watch {
       await cdp.send('Network.enable').catch(() => {});
       this.#cdps.add(cdp);
       if (this.#stacks) await asyncStacks(cdp, true);
+      const asks = new PageAsks();
       cdp.on('Network.requestWillBeSent', (e) => {
         const ev = e as { request: { url: string }; initiator?: { type?: string; stack?: CallStack } };
         const frame = ev.initiator?.stack?.callFrames?.[0];
         const prev = netMeta.get(ev.request.url) ?? {};
         // At the density dense the async stack says who started it: the step's input, or the background.
-        const stack = this.#stacks && ev.initiator?.stack ? stackLines(ev.initiator.stack) : undefined;
+        const sent = this.#stacks ? ev.initiator?.stack : undefined;
+        const led = sent && asks.led(sent, ev.request.url, this.#ownInputs ? Infinity : this.#quietSince);
         netMeta.set(ev.request.url, {
           ...prev,
           initiator: frame ? `${frame.url}:${frame.lineNumber + 1}` : ev.initiator?.type,
-          ...(stack ? { stack, cause: this.#causeOf(page, stack.slice(1)) } : {}),
+          ...(sent ? { stack: stackLines(sent), cause: this.#causeOf(page, !!led) } : {}),
         });
       });
       cdp.on('Network.responseReceived', (e) => {
@@ -1085,13 +1089,6 @@ export function diagnose(
   if (lines.length <= (failure ? 2 : 0))
     lines.push('nothing unusual in the page: no errors, failed requests or console errors');
   return `${lines.join('\n')}\n`;
-}
-
-/** A request's stack as DevTools gives it: frames, and the async step before it. */
-interface CallStack {
-  description?: string;
-  callFrames?: { functionName?: string; url: string; lineNumber: number }[];
-  parent?: CallStack;
 }
 
 /**

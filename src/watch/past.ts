@@ -57,6 +57,8 @@ const unescaped = (s: string): string =>
 const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/;
 /** An element that shows nothing of what is in it. */
 const UNSEEN = new RegExp(` (?:${ATTR.display}="none"|${ATTR.hidden}="1"|${ATTR.opacity}="0")`);
+/** An element whose own words are drawn in no colour a person sees; what stands in it may be in one. */
+const INKLESS = new RegExp(` ${ATTR.inkless}="`);
 /** The words its style draws before and after what stands in it, as markup. */
 const [BEFORE, AFTER] = [ATTR.before, ATTR.after].map((mark) => new RegExp(` ${mark}="([^"]*)"`));
 const CONTROL =
@@ -210,15 +212,16 @@ export class PastPage {
   #written(i: number, s: Stood, parts: (string | Built)[], inside: Built[]): Built {
     const content = parts.map((p) => (typeof p === 'string' ? p : p.html)).join('');
     const [before, after] = [BEFORE!, AFTER!].map((drawn) => drawn.exec(s.is)?.[1] ?? '');
-    const words = (which: 'all' | 'shown') =>
-      [before!, ...parts, after!]
+    const words = (which: 'all' | 'shown', of = parts) =>
+      [before!, ...of, after!]
         .map((p) => (typeof p === 'string' ? lettersOf(unescaped(p)) : p[which]))
         .join('');
     const seen = !UNSEEN.test(s.is);
+    const inked = INKLESS.test(s.is) ? inside : parts;
     const all = words('all');
-    const shown = seen ? words('shown') : '';
+    const shown = seen ? words('shown', inked) : '';
     const read = seen
-      ? [before && `${before} `, ...parts, after && ` ${after}`]
+      ? [before && `${before} `, ...inked, after && ` ${after}`]
           .map((p) => (typeof p === 'string' ? p : p!.read))
           .join('')
       : ' ';
@@ -226,7 +229,7 @@ export class PastPage {
     if (!s.is) return { ...this.#joined(inside), html: content, all, shown, read };
     const tag = /^<([^\s]+)/.exec(s.is)![1]!;
     const reads =
-      PRESSED.test(s.is) && !/ aria-labelledby="/.test(s.is)
+      (PRESSED.test(s.is) && !/ aria-labelledby="/.test(s.is)) || (tag === 'input' && inked !== parts)
         ? ` data-pb-shown="${read.replace(/\s+/g, ' ').trim().replace(/"/g, '&quot;')}"`
         : '';
     const ref = refOf(i, s.el);
