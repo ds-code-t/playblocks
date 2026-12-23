@@ -30,7 +30,15 @@ import { recordEvent, RUNNERS_PICTURE } from '../records/index.ts';
 import { decodePng } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { type Snapshot, useKeptWords } from '../snapshot/index.ts';
-import { halfTyped, holdsValue, MASK, maskedStretches, maskText, screenMasks } from '../template/index.ts';
+import {
+  fieldsTogether,
+  halfTyped,
+  holdsValue,
+  MASK,
+  maskedStretches,
+  maskText,
+  screenMasks,
+} from '../template/index.ts';
 import { feedOf } from '../watch/index.ts';
 import { pageStamp } from './capture.ts';
 
@@ -44,12 +52,19 @@ type Hidden = ReturnType<typeof screenMasks>[number];
 export const sought = (values: Hidden[]): Sought => ({
   holds: (text) => values.some((m) => holdsValue(text, m)),
   across: (texts) => maskedParts(texts, values),
+  together: (fields) => fieldsTogether(fields, values).keys(),
 });
 
 /** What a page's texts are looked through for: a masked value, or the letters of one typed at this moment. */
 function hiding(): Sought | undefined {
   const holds = holdsMasked();
-  return holds && { holds, across: (texts) => maskedParts(texts) };
+  return (
+    holds && {
+      holds,
+      across: (texts) => maskedParts(texts),
+      together: (fields) => fieldsTogether(fields, screenMasks()).keys(),
+    }
+  );
 }
 
 /** Whether a text shows a masked value; nothing to ask when no value is masked. */
@@ -65,8 +80,13 @@ function holdsMasked(): ((text: string | undefined) => boolean) | undefined {
  * Where a picture of an app's window shows what is sought: the innermost elements of its tree, read
  * beside it, that do (the boxes are the picture's own pixels).
  */
-export function windowBoxes(snap: Snapshot, holds: (text: string | undefined) => boolean): PictureBox[] {
-  const all = snap.nodes.filter((n) => holds(n.name) || holds(n.text) || holds(snap.heldValue(n)));
+export function windowBoxes(snap: Snapshot, sought: Sought): PictureBox[] {
+  const holds = (text: string | undefined) => !!text && sought.holds(text);
+  const values = snap.nodes.map((n) => snap.heldValue(n) ?? '');
+  const together = new Set(sought.together?.(values));
+  const all = snap.nodes.filter(
+    (n, i) => holds(n.name) || holds(n.text) || holds(values[i]) || together.has(i),
+  );
   const outer = new Set(all.flatMap((n) => snap.ancestors(n)));
   return all.flatMap((n) =>
     n.box && !outer.has(n) ? [{ x: n.box.x, y: n.box.y, width: n.box.w, height: n.box.h }] : [],
@@ -75,8 +95,8 @@ export function windowBoxes(snap: Snapshot, holds: (text: string | undefined) =>
 
 /** A picture of an app's window as it may be kept: painted over where a masked value shows. */
 export function keptWindow(png: Buffer, snap: Snapshot): Buffer {
-  const holds = masking() && holdsMasked();
-  const boxes = holds ? windowBoxes(snap, holds) : [];
+  const sought = masking() && hiding();
+  const boxes = sought ? windowBoxes(snap, sought) : [];
   return boxes.length ? paintedOver(decodePng(png), boxes, 1) : png;
 }
 

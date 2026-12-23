@@ -44,6 +44,7 @@ import {
 } from '../snapshot/index.ts';
 import {
   fieldsHold,
+  fieldsTogether,
   holdsValue,
   MASK,
   maskDeep,
@@ -51,6 +52,7 @@ import {
   maskText,
   pageSays,
   screenMasks,
+  withoutTogether,
 } from '../template/index.ts';
 import type { FeedStamp } from '../watch/index.ts';
 import { handOn, pageRead, pageStamp, readBefore, snapshotOf, type StepRead } from './capture.ts';
@@ -84,9 +86,21 @@ const unwritten = (text: string): string =>
     (_, n: string) => ({ quot: '"', lt: '<', gt: '>', nbsp: ' ' })[n] ?? '&',
   );
 
+/** A field of a page's markup that holds something. */
+const FIELD = /<[^<>]* data-pb-value="([^"]+)"[^<>]*>/g;
 /** What a page's fields hold, as its markup has it. */
-const fieldTexts = (html: string): string[] =>
-  Array.from(html.matchAll(/ data-pb-value="([^"]+)"/g), ([, v]) => unwritten(v));
+const fieldTexts = (html: string): string[] => Array.from(html.matchAll(FIELD), ([, v]) => unwritten(v));
+
+/** A page's markup without what fields hold that hold a secret together, a group or a letter of it each. */
+function withoutBoxes(html: string): string {
+  const together = fieldsTogether(fieldTexts(html));
+  let i = 0;
+  return together.size
+    ? html.replace(FIELD, (tag) =>
+        together.has(i++) ? tag.replace(/ (data-pb-value|value)="[^"]*"/g, ` $1="${MASK}"`) : tag,
+      )
+    : html;
+}
 
 /**
  * What a page says, as one text whose parts nothing reads together (`<>` stands between them): its words
@@ -108,7 +122,7 @@ export function maskedFile(file: SnapshotFile): SnapshotFile {
   pageSays(() => saidOn(file.html));
   return {
     ...file,
-    html: withWords(file.html, maskText),
+    html: withWords(withoutBoxes(file.html), maskText),
     ...(file.meta ? { meta: maskDeep(file.meta) } : {}),
   };
 }
@@ -406,6 +420,12 @@ export function keepFrame(
   makeRoom(ti);
 }
 
+/** The words of a page without its known secrets, one that fields hold a part of each too. */
+const wordsTold = ({ text, beyond }: PageWords): PageWords => {
+  const told = (said: string) => maskText(withoutTogether(said));
+  return { text: told(text), ...(beyond === undefined ? {} : { beyond: told(beyond) }) };
+};
+
 /** Hand a page to the reporter, with what a drawing of it needs. */
 async function send(ti: TestInfo, { packed, note, when, told }: Waiting, assets: TestPages['assets']) {
   const { id, bytes, depth, url, words } = packed!;
@@ -421,7 +441,7 @@ async function send(ti: TestInfo, { packed, note, when, told }: Waiting, assets:
   }
   const name = typeof note.name === 'function' ? note.name() : note.name;
   recordEvent(
-    { type: 'frame', frame: id, bytes: bytes.length, ...note, name, url, words: maskDeep(words) },
+    { type: 'frame', frame: id, bytes: bytes.length, ...note, name, url, words: wordsTold(words) },
     when,
   );
   told?.(id);

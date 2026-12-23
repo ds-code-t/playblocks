@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addSecret, cutWords, maskPieces, typed } from './index.ts';
+import { addSecret, cutWords, fieldsTogether, maskPieces, typed, withoutTogether } from './index.ts';
 
 test('a masked value shown in pieces loses each of them, and nothing else goes', async () => {
   addSecret('Sekret-W9x');
@@ -32,4 +32,19 @@ test('a masked value shown in pieces loses each of them, and nothing else goes',
   addSecret('ZQ7x-Vault9');
   await typed('ZQ7x-Vault9', async (t) => t!.repeats());
   assert.deepEqual(maskPieces(['about ZQ', '7x-V', ' is']), ['about ******', '******', ' is']);
+});
+
+test('fields that hold a value together are known by what they hold in a row, and no others are', () => {
+  const key = [{ value: 'tr4v-q9zk-2mw7' }];
+  const at = (...fields: string[]) => [...fieldsTogether(fields, key).keys()];
+  assert.deepEqual(at('Ada', 'TR4V', 'Q9ZK', '2MW7', '41'), [1, 2, 3], 'a group in each');
+  assert.deepEqual(at(...'tr4vq9zk2mw7').length, 12, 'a letter in each');
+  assert.deepEqual(at('tr4v-', '', 'q9zk-2mw7'), [0, 1, 2], 'an empty one between two');
+  assert.deepEqual(at('tr4vq9zk2mw7', 'Ada'), [], 'one that holds it whole is masked as any text');
+  assert.deepEqual(at('xtr4v', 'q9zk', '2mw7'), [], 'more than the value');
+  assert.deepEqual(at('tr4v', 'q9zk'), [], 'less than the value');
+  assert.deepEqual([...fieldsTogether(['4', '1'], [{ value: '41' }])], [], 'too few letters to tell');
+  addSecret('48-21');
+  assert.equal(withoutTogether('Code 4 8 2 1 Pay 4 8'), 'Code ****** Pay 4 8');
+  assert.equal(withoutTogether('Code 48 Pay 21'), 'Code 48 Pay 21');
 });

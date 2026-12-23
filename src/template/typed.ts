@@ -18,6 +18,7 @@
 // card or a key says it again in groups or in capitals, whatever its field did with it.
 import { getTestScope } from '../data/index.ts';
 import { type Begun, holdsValue, type Masked, maskAll } from './masking.ts';
+import { fieldsTogether } from './pieces.ts';
 import { maskAs, maskBeginnings, maskedBeginnings, maskedValues } from './resolve.ts';
 
 /** A page still answers the last key this long after it, when it asked nothing (ms). */
@@ -133,11 +134,15 @@ const bareOf = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, '').to
  */
 const typedSecrets = new Map<string, Masked & { owner?: object; kept: Set<string> }>();
 
-/** What a page's fields hold, as a read of it says: one that says a typed secret's letters holds that secret. */
+/** What a page's fields hold in a row, as a read of it says: one that says a typed secret's letters holds that secret. */
 export function fieldsHold(texts: () => string[]): void {
   if (!typedSecrets.size) return;
-  for (const text of texts())
+  const all = texts();
+  for (const text of all)
     for (const m of typedSecrets.values()) if (!holdsValue(text, m)) held(text, false, [m], m.owner);
+  // And one that holds a group of it, beside those that hold the others.
+  for (const [i, value] of fieldsTogether(all, [...typedSecrets.values()]))
+    if (all[i].trim().length >= 3) maskAs(value, all[i], typedSecrets.get(value)?.owner);
 }
 
 /**

@@ -2436,6 +2436,8 @@ export interface Sought {
   holds(text: string): boolean;
   /** Where in a page's texts, read in a row, it stands: a tag may cut it in two (`Sek<b>ret</b>`). */
   across?(texts: string): [from: number, to: number][];
+  /** Which of a page's fields hold it together, a part each, by what they hold in a row. */
+  together?(fields: string[]): Iterable<number>;
 }
 
 /** Where a text that shows it stands, with the shadows its style casts and how far it is zoomed in its document. */
@@ -2550,10 +2552,11 @@ export function textShowing(
     L.text?.forEach((t, li) => {
       if (t >= 0 && sought.holds(str(t))) add(L.nodeIndex[li]);
     });
-    for (const rare of [N.inputValue, N.textValue])
-      rare?.index.forEach((ni, k) => {
-        if (sought.holds(str(rare.value[k]))) add(ni);
-      });
+    const fields = [N.inputValue, N.textValue]
+      .flatMap((rare) => rare?.index.map((ni, k) => ({ ni, text: str(rare.value[k]) })) ?? [])
+      .sort((a, b) => a.ni - b.ni);
+    for (const { ni, text } of fields) if (sought.holds(text)) add(ni);
+    for (const i of sought.together?.(fields.map((f) => f.text)) ?? []) add(fields[i].ni);
     N.attributes?.forEach((pairs, ni) => {
       for (let k = 0; k + 1 < pairs.length; k += 2)
         if (

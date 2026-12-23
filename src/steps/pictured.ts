@@ -53,7 +53,7 @@ export interface Painted {
 /** A picture of an app's window, painted over by the tree read beside it. */
 export const ofWindow = (snap: Snapshot): Painted => ({
   masked: maskStamp(),
-  shown: { boxes: (text) => windowBoxes(snap, (t) => !!t && text.holds(t)) },
+  shown: { boxes: (text) => windowBoxes(snap, text) },
 });
 
 /** A picture that holds what another shows in a place nothing tells: covered whole where that shows a text. */

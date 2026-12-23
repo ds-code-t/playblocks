@@ -81,7 +81,15 @@ export {
   oneSpaced,
   withoutValue,
 } from './masking.ts';
-export { cutWords, maskedStretches, maskPieces, withoutWords, WORD } from './pieces.ts';
+export {
+  cutWords,
+  fieldsTogether,
+  maskedStretches,
+  maskPieces,
+  withoutTogether,
+  withoutWords,
+  WORD,
+} from './pieces.ts';
 export {
   begins,
   fieldsHold,

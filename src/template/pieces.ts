@@ -67,6 +67,52 @@ function cut(texts: string[], drawn: boolean): Stretch[][] {
   );
 }
 
+/** The fewest letters and digits of a value that fields are known to hold together: fewer stand in two fields by chance. */
+const LEAST_TOGETHER = 4;
+/** The letters and digits of a text alone, their case aside: how boxes show a key, whatever signs part its groups. */
+const lettersIn = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
+
+/**
+ * Fields in a row that hold a masked value together, one for each group or letter of it (a licence key's
+ * boxes, a code's), by their place in the row, each with that value. No mask finds it in any of them.
+ */
+export function fieldsTogether(
+  fields: readonly string[],
+  only: readonly { value: string }[] = maskedValues(),
+): Map<number, string> {
+  const found = new Map<number, string>();
+  /** Where each field that holds something begins in what they hold in a row, and where it ends. */
+  const starts = new Map<number, number>();
+  const ends = new Map<number, number>();
+  let row = '';
+  fields.forEach((text, i) => {
+    const letters = lettersIn(text);
+    if (!letters) return;
+    starts.set(row.length, i);
+    row += letters;
+    ends.set(row.length, i);
+  });
+  if (starts.size < 2) return found;
+  for (const { value } of only) {
+    const sought = lettersIn(value);
+    if (sought.length < LEAST_TOGETHER) continue;
+    for (let at = row.indexOf(sought); at >= 0; at = row.indexOf(sought, at + 1)) {
+      const [first, last] = [starts.get(at), ends.get(at + sought.length)];
+      if (first === undefined || last === undefined || first === last) continue;
+      for (let i = first; i <= last; i++) found.set(i, value);
+    }
+  }
+  return found;
+}
+
+/** What a person reads on a page as one text, without the words that hold a masked value together: what such fields hold is there too. */
+export function withoutTogether(text: string): string {
+  const words = text.split(/(\s+)/);
+  // White space is in the list too, and holds no letter: it goes with the words around it.
+  const together = fieldsTogether(words);
+  return words.map((word, i) => (!together.has(i) ? word : together.has(i - 1) ? '' : MASK)).join('');
+}
+
 /** Texts that stand in a row on a page, each without its part of a masked value they show together. */
 export function maskPieces(texts: string[], drawn = false): string[] {
   const parts = cut(texts, drawn);

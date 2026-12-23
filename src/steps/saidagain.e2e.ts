@@ -1,6 +1,6 @@
 // A secret the test typed that a page says again its own way, in groups, in capitals or in its console,
-// is in no file of the run; and a field that was cleared holds none, though its mask leaves it never
-// empty. Every file a run leaves is read.
+// or puts into boxes of its own, is in no file of the run; and a field that was cleared holds none, though
+// its mask leaves it never empty. Every file a run leaves is read.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { filesLeft, freshProject, picturesLeft, standsIn } from '../../scripts/testkit.ts';
@@ -18,6 +18,13 @@ for (const [name, { page: body, lines }] of Object.entries(tests))
     for (const line of lines) await pb(line, { timeout: 700 });
   });
 `;
+/** Whether a picture shows something red. */
+const isRed = ([, png]: [string, Buffer]): boolean => {
+  const { data } = decodePng(png);
+  for (let i = 0; i < data.length; i += 4)
+    if (data[i] > 180 && data[i + 1] < 110 && data[i + 2] < 110) return true;
+  return false;
+};
 /** What the run itself wrote: not the copy of the spec in the record, which says what these pages hold. */
 const written = ([p]: [string, string]) => !p.endsWith('spec.ts');
 
@@ -76,7 +83,13 @@ test('a long secret with a digit in it is that secret however a page says it aga
   // Ten of its digits: fewer are in a trace's clock times by chance.
   assert.deepEqual(standsIn(files, new RegExp([...'8937040044'].join('\\D{0,3}'), 'g')), []);
   assert.ok(files.some(([p, text]) => p.endsWith('log.jsonl') && text.includes('kept ******')));
-  assert.ok(files.some(([p, text]) => p.endsWith('log.jsonl') && text.includes('paid with ******')));
+  // A line that comes just after the last key may still tell how the secret begins, and goes as a whole.
+  assert.ok(
+    files.some(
+      ([p, text]) =>
+        p.endsWith('log.jsonl') && /"console",.*"msg":"(?:paid with \*{6}|\[redacted\])"/.test(text),
+    ),
+  );
   assert.ok(files.some(([p, text]) => p.includes('/frames/') && text.includes('Kestrelmoon is a bird')));
 });
 
@@ -158,17 +171,53 @@ test('nor is it where the page says it again in an attribute, or in cells of a t
   assert.deepEqual(standsIn(files, /tr4v|q9zk|2mw7/gi), []);
   for (const attribute of [/title=\\"\*{6}\\"/, /data-key=\\"\*{6}\\"/])
     assert.ok(files.some(([p, text]) => p.includes('/frames/') && attribute.test(text)));
-  const red = ([, png]: [string, Buffer]) => {
-    const { data } = decodePng(png);
-    for (let i = 0; i < data.length; i += 4)
-      if (data[i] > 180 && data[i + 1] < 110 && data[i + 2] < 110) return true;
-    return false;
-  };
   const pictures = picturesLeft(dir);
   const pictured = pictures.flatMap(([p]) => /^test-results\/([^/]+)\/pb-shots\//.exec(p)?.[1] ?? []);
   assert.equal(new Set(pictured).size, Object.keys(ways).length, pictured.join(' '));
   assert.deepEqual(
-    pictures.filter(red).map(([p]) => p),
+    pictures.filter(isRed).map(([p]) => p),
+    [],
+  );
+});
+
+test('nor is it in fields of its own, one for each group or each letter of it', async (t) => {
+  /** The key put into boxes, a group in each, in red, which nothing else here is. */
+  const says = (parts: string) =>
+    `<label>Key <input id="key"></label><p id="echo">nothing</p><div id="boxes" style="color:#f00"></div><button onclick="
+      const v = key.value.toUpperCase(); key.value = ''; echo.textContent = 'sent';
+      for (const [i, part] of (${parts}).entries()) {
+        const box = document.createElement('input');
+        box.setAttribute('aria-label', 'Part ' + (i + 1));
+        box.style = 'font:20px sans-serif;color:#f00;width:80px';
+        box.value = part;
+        boxes.append(box);
+      }">Pay</button>`;
+  const lines = [
+    'enter "{{secret:KEY}}" into the "Key" Textbox',
+    'click the "Pay" Button',
+    'wait for the "nothing" Text to disappear',
+    'take a screenshot as "after"',
+    'ensure the "Part 1" Textbox is "wrong"',
+  ];
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    't.spec.ts': spec({
+      'by groups': { page: says('v.match(/.{1,4}/g)'), lines },
+      'by letters': { page: says('[...v]'), lines },
+    }),
+  });
+  await assert.rejects(
+    runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_KEY: 'tr4vq9zk2mw7' }),
+    /2 failed/,
+  );
+  const files = filesLeft(dir).filter(written);
+  assert.deepEqual(standsIn(files, /tr4v|q9zk|2mw7/gi), []);
+  // Nor letter by letter, whatever a file writes between two of them.
+  const letters = [...'TR4VQ9ZK2MW7'].join('[^A-Z0-9]{1,400}?');
+  assert.deepEqual(standsIn(files, new RegExp(letters, 'g')), []);
+  const red = picturesLeft(dir).filter(isRed);
+  assert.deepEqual(
+    red.map(([p]) => p),
     [],
   );
 });
