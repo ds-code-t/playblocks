@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ce of docs/plan.md: the second pass of step 6c-3, to completion
 started: 2026-12-23T08:03:04Z
-last seen: 2026-12-23T08:57:13Z
+last seen: 2026-12-23T09:07:21Z
 inbox mark: 2026-12-23T08:41:41Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-23T08:41:41Z
 - 2026-12-23T08:25:47Z the Workbench's point under way; several findings in hand, page to be written next
 - 2026-12-23T08:32:40Z all five points run; mends of the findings being tried in a scratch copy, then the page
 - 2026-12-23T08:43:15Z mends tried, guards pass on them; last Workbench point and a look at today's main, then the page
+- 2026-12-23T09:07:21Z the page is written; the whole check runs before the push
