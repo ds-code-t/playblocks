@@ -1,3 +1,0 @@
-chat: build-5bk-1222
-since: 2026-12-23T01:56:46Z
-touches: src/lexicon/evaluate.ts (nodes, saidOf, asked, check's stand, couple's compare of words), src/snapshot/query.ts (fits, readSo, wordsIn, innermost, isOfType), shown.ts (drawnInto goes), stylewords.ts (one export), src/element-types (nests, one field of a description), src/steps/lexrun.ts (pageAdapter: find, isType, whole), src/steps/finder.ts (isA alone), src/lexicon/data.ts (two hooks), src/steps/bind.ts (partsOn, countsWords), runover.e2e.ts, holds.test.ts, src/cli/grammarguide.ts (two lines); docs/plan.md, docs/open-items.md (5bk's lines)
