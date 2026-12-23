@@ -1,9 +1,9 @@
 # Chat "build-5cq-1223"
 
-status: active
+status: ended
 purpose: Take step 5cq of docs/plan.md: the rest of what the pass of 5br found (findings 4 to 7 and 9), and words in no colour on what is pressed in a check of the past, to completion
 started: 2026-12-23T10:02:53Z
-last seen: 2026-12-23T16:28:02Z
+last seen: 2026-12-23T16:28:09Z
 inbox mark: 2026-12-23T16:27:49Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-23T16:27:49Z
 - 2026-12-23T14:06:11Z rebased on 5cx by hand (reporter.ts, short.ts), guards green there; holds its place in the lead's row (after 5ca)
 - 2026-12-23T14:54:26Z holds its place in the lead's row (after 5ca), rebased on each step that lands
 - 2026-12-23T16:27:59Z released step-5cq: on main (d0644bf2): findings 4 to 7 and 9 of the 5br pass and finding 4 of the 5bb pass, with guards, calls and a second-pass line
+- 2026-12-23T16:28:09Z ended: Step 5cq is on main (d0644bf2): where two long values part as the comparison sees them, what of many decided a check, a poll is the page's own, a secret only a later try tells is masked in the tries before it, a check of the past counts no words in no colour on what is pressed. Its second pass is open.
