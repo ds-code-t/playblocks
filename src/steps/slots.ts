@@ -332,9 +332,13 @@ function wordsFilled(sentence: string): string {
  * The line is read as it then stands, where a bare {{x}} stands as a value; when that does not read,
  * the bare forms are filled in (the data side's fillWildcards) and the step is read from the filled
  * text, so a bare {{x}} can stand for a word (`click {{which}} Button`, `is {{not}} checked`). Filled
- * when the step runs, never at a save check.
+ * when the step runs, never at a save check. A line that is filled whole
+ * before it is read comes with what it was filled to (`filled`), and is filled anew for a user it names.
  */
-export const readStep = (line: string): Plan => readAsNamed(line, () => readFilled(line));
+export const readStep = (line: string, filled?: string): Plan =>
+  readAsNamed(line, (again) =>
+    readFilled(filled === undefined ? line : again ? String(resolve(line)) : filled),
+  );
 
 function readFilled(line: string): Plan {
   const sentence = wordsFilled(line);

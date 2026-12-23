@@ -153,9 +153,8 @@ export {
 // Definitions with their own caching, and a step's own definitions (`given` lines in a spec).
 export {
   AsyncDefinitionNeeded,
-  beginDefinitionAttempt,
+  attemptRead,
   cache,
-  endDefinitionAttempt,
   type Definition,
   type DefinitionContext,
   type DefinitionFn,
@@ -169,10 +168,9 @@ export {
   setLoopPass,
   settleDefinition,
   definitionsWait,
-  holdDefinition,
-  holdDefinitions,
   isNeverAsked,
-  holdUsed,
+  type DefinitionUsed,
+  withDefinitionsReady,
   undefine,
   undefineValue,
   useDefinition,

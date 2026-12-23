@@ -11,6 +11,7 @@
 // on their own; their names belong to that step and its nested steps, gone when the step finishes;
 // they are referenced the normal way ({{A}}) and, like every definition, worked out only when used.
 // A profile is a collection of the same definition blocks (`defineValue` here, project-wide).
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes, randomInt } from 'node:crypto';
 import { durationMs } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -58,7 +59,7 @@ export interface Definition {
   gives?: string;
   /** What it gives as it is written, where that is no code's to say: its references are read with it. */
   says?: unknown;
-  /** Async definitions (a subflow) are worked out by settleDefinitions before a template reads them. */
+  /** Async definitions (a subflow) are worked out by settleDefinition before a template reads them. */
   async?: boolean;
   last?: unknown;
   lastAt?: number;
@@ -66,14 +67,6 @@ export interface Definition {
   made: number;
   /** A promise made by a read that could not wait for it (settleDefinition awaits it). */
   pending?: Promise<unknown>;
-  /** Values waiting for the next reads (a settled async value, or what a read before them made, `told` with it). */
-  settled?: { value: unknown; told?: boolean }[];
-  /**
-   * A value held for one phrase of a step (holdDefinitions): every read while it is held gives it,
-   * the first one fresh and the rest cached, so an async definition settled before the phrase is
-   * read by the phrase's synchronous resolves without running again.
-   */
-  held?: { value: unknown; used: boolean };
 }
 
 const ids = new WeakMap<Scope, number>();
@@ -146,13 +139,17 @@ export function onDefinitionUse(fn: (e: { name: string; cached: boolean }) => vo
 export function useDefinition(def: Definition, from: Scope = currentScope()): DefinitionUse {
   let value: unknown;
   let cached = false;
-  let told = false;
-  if (def.held) {
-    value = def.held.value;
-    cached = def.held.used;
-    def.held.used = true;
-  } else if (def.settled?.length) {
-    ({ value, told = false } = def.settled.shift()!);
+  let told: boolean | undefined;
+  const held = readyHere((r) => r.held.get(def));
+  const again = held
+    ? undefined
+    : (attempt?.again.get(def)?.shift() ?? readyHere((r) => r.ahead.get(def)?.shift()));
+  if (held) {
+    value = held.value;
+    cached = held.used;
+    held.used = true;
+  } else if (again) {
+    ({ value, told } = again);
   } else {
     // A known async definition is never started by a synchronous read.
     if (def.async) throw new AsyncDefinitionNeeded(def);
@@ -185,7 +182,8 @@ export function useDefinition(def: Definition, from: Scope = currentScope()): De
       def.made++;
     }
   }
-  attempt?.push({ def, value });
+  // Whoever has it handed back later is told of it no more.
+  attempt?.uses.push({ def, value, told: true });
   if (!told) for (const fn of useListeners) fn({ name: def.name, cached });
   return { value, cached };
 }
@@ -206,38 +204,43 @@ export class AsyncDefinitionNeeded extends PbError {
   }
 }
 
-/** Uses of definitions during one attempt at a template (resolveAsync replays them on a retry). */
-let attempt: { def: Definition; value: unknown }[] | undefined;
-
-/** Start noting definition uses (resolveAsync). */
-export function beginDefinitionAttempt(): { def: Definition; value: unknown }[] {
-  attempt = [];
-  return attempt;
+/** What one definition gave to one read; `told` once the trace has it. */
+export interface DefinitionUsed {
+  def: Definition;
+  value: unknown;
+  told?: true;
 }
-/**
- * Stop noting; with `replay`, every value made in the attempt is handed back again on the next reads. What
- * none of them takes is let go by what this returns.
- */
-export function endDefinitionAttempt(
-  log: { def: Definition; value: unknown }[],
-  replay: boolean,
-): () => void {
-  attempt = undefined;
-  // One that is held is there for every read as it is.
-  const back = replay
-    ? log.flatMap(({ def, value }) => (def.held ? [] : [{ def, its: { value, told: true } }]))
-    : [];
-  for (const { def, its } of back) (def.settled ??= []).push(its);
-  return () => {
-    for (const { def, its } of back) def.settled = def.settled?.filter((x) => x !== its);
-  };
-}
+/** An attempt at something that reads without waiting: what each definition gave it, and what they give it again. */
+let attempt: { uses: DefinitionUsed[]; again: Map<Definition, DefinitionUsed[]> } | undefined;
 
 /**
- * Work out an async definition now (a step does it before it resolves its templates), so the next
- * read hands the value back synchronously. The function decides as always.
+ * Read once without waiting. What definitions gave an attempt before this one (`given`) they give again, in the
+ * same order, so nothing is made twice; it is this reader's alone. Gives what each gave now, and the async
+ * definition it stopped at, where it did.
  */
-export async function settleDefinition(def: Definition, from: Scope = currentScope()): Promise<void> {
+export function attemptRead<T>(
+  given: readonly DefinitionUsed[],
+  read: () => T,
+): { uses: DefinitionUsed[]; got: T; needs?: undefined } | { uses: DefinitionUsed[]; needs: Definition } {
+  const around = attempt;
+  const again = new Map<Definition, DefinitionUsed[]>();
+  for (const u of given) again.set(u.def, [...(again.get(u.def) ?? []), u]);
+  const { uses } = (attempt = { uses: [], again });
+  try {
+    return { uses, got: read() };
+  } catch (e) {
+    if (e instanceof AsyncDefinitionNeeded) return { uses, needs: e.definition };
+    throw e;
+  } finally {
+    attempt = around;
+  }
+}
+
+/**
+ * Work out an async definition now (a step does it before it resolves its templates), and give its value to
+ * who asked: it is nobody else's. The function decides as always.
+ */
+export async function settleDefinition(def: Definition, from: Scope = currentScope()): Promise<unknown> {
   const keys = definitionKeys(from);
   const ctx: DefinitionContext = {
     name: def.name,
@@ -252,15 +255,13 @@ export async function settleDefinition(def: Definition, from: Scope = currentSco
   const p = def.pending;
   def.pending = undefined;
   const out = await (p ?? def.fn(ctx));
-  if (out === KEEP) {
-    (def.settled ??= []).push({ value: def.last });
-    return;
-  }
-  def.last = made(def, out);
+  if (out === KEEP) return def.last;
+  const value = made(def, out);
+  def.last = value;
   def.lastAt = ctx.now;
   def.lastKeys = keys;
   def.made++;
-  (def.settled ??= []).push({ value: def.last });
+  return value;
 }
 
 const scopeDefs = new WeakMap<Scope, Map<string, Definition>>();
@@ -370,31 +371,68 @@ function findDefinition(name: string, from: Scope = currentScope()): Definition 
   return globalDefs.get(name);
 }
 
-/**
- * Work out the async definitions among these names (a phrase's references) and hold each one's value
- * while the phrase runs, so the runner's synchronous resolves read it (async `where` entries in
- * steps). Only async definitions are touched; a plain one is still worked out when the resolve
- * reaches it. Returns the release, called when the phrase ends.
- */
-export async function holdDefinitions(names: string[], from: Scope = currentScope()): Promise<() => void> {
-  const releases: (() => void)[] = [];
-  for (const n of [...new Set(names)]) {
-    const d = findDefinition(n, from);
-    if (d?.async || d?.pending) releases.push(await holdDefinition(d, from));
+/** What a phrase has ready for what it reads without waiting; one that is done has nothing. */
+interface Ready {
+  /** A value for every read, and whether something has read it. */
+  held: Map<Definition, { value: unknown; used: boolean }>;
+  /** Values made before the phrase came to them, each for one read, in turn. */
+  ahead: Map<Definition, DefinitionUsed[]>;
+}
+/** What the phrases around this place have ready, the innermost first. */
+const readyFor = new AsyncLocalStorage<readonly Ready[]>();
+function readyHere<T>(of: (r: Ready) => T | undefined): T | undefined {
+  for (const r of readyFor.getStore() ?? []) {
+    const its = of(r);
+    if (its !== undefined) return its;
   }
-  return () => {
-    for (const release of releases) release();
-  };
+  return undefined;
 }
 
-/** Work out one async definition and hold its value, as `holdDefinitions` does. */
-export async function holdDefinition(d: Definition, from: Scope = currentScope()): Promise<() => void> {
-  if (d.held) return () => {};
-  if (!d.settled?.length) await settleDefinition(d, from);
-  d.held = { value: d.settled!.shift()!.value, used: false };
-  return () => {
-    d.held = undefined;
+/** How a phrase makes ready what it reads. */
+interface MakeReady {
+  /**
+   * Work out the async definitions among these (by name, or themselves), and hold what each gave: the phrase
+   * reads the same value however often. A plain one is left to be worked out when a resolve reaches it.
+   */
+  settle(defs: Iterable<string | Definition>): Promise<void>;
+  /** Hold what definitions gave when they were read ahead. */
+  hold(uses: Iterable<DefinitionUsed>): void;
+  /** Hand back what plain ones gave when they were read ahead, each to one read, so nothing is made twice. */
+  ahead(uses: Iterable<DefinitionUsed>): void;
+}
+
+/**
+ * Do something (a phrase of a line) that reads definitions without waiting, with what waits made ready before.
+ * What is ready is this phrase's alone: a line beside it has its own, and what it leaves running, or did not
+ * come to, has none of it.
+ */
+export async function withDefinitionsReady<T>(
+  run: (ready: MakeReady) => Promise<T>,
+  from: Scope = currentScope(),
+): Promise<T> {
+  const own: Ready = { held: new Map(), ahead: new Map() };
+  const isHeld = (def: Definition) => !!readyHere((r) => r.held.get(def));
+  const ready: MakeReady = {
+    async settle(defs) {
+      for (const d of new Set(defs)) {
+        const def = typeof d === 'string' ? findDefinition(d, from) : d;
+        if (def && !isHeld(def) && (def.async || def.pending))
+          own.held.set(def, { value: await settleDefinition(def, from), used: false });
+      }
+    },
+    hold(uses) {
+      for (const { def, value } of uses) if (!isHeld(def)) own.held.set(def, { value, used: false });
+    },
+    ahead(uses) {
+      for (const u of uses) if (!isHeld(u.def)) own.ahead.set(u.def, [...(own.ahead.get(u.def) ?? []), u]);
+    },
   };
+  try {
+    return await readyFor.run([own, ...(readyFor.getStore() ?? [])], () => run(ready));
+  } finally {
+    own.held.clear();
+    own.ahead.clear();
+  }
 }
 
 /**
@@ -402,19 +440,6 @@ export async function holdDefinition(d: Definition, from: Scope = currentScope()
  * is how a failure and the trace say it.
  */
 export const workedOut = (name: string, fn: DefinitionFn): Definition => ({ name, fn, made: 0 });
-
-/** Hold what definitions gave when they were read ahead, so a phrase reads that; returns the release. */
-export function holdUsed(uses: Iterable<{ def: Definition; value: unknown }>): () => void {
-  const held = new Set<Definition>();
-  for (const { def, value } of uses) {
-    if (def.held) continue;
-    def.held = { value, used: false };
-    held.add(def);
-  }
-  return () => {
-    for (const d of held) d.held = undefined;
-  };
-}
 
 // ---------- ready-made caching ----------
 
@@ -429,8 +454,27 @@ const fresh = (ctx: DefinitionContext, o: CacheOptions): boolean =>
   ctx.made === 0 ||
   (o.maxAge !== undefined && ctx.lastAt !== undefined && ctx.now - ctx.lastAt > durationMs(o.maxAge));
 
-const asItsMaker = (make: Make, fn: DefinitionFn): DefinitionFn =>
-  waits(make) ? Object.assign(fn, { [WAITS]: true }) : fn;
+/**
+ * A maker that is asked for a new value only where `anew` says so. While one that waits is being made, whoever
+ * asks where that one would do has it too: two lines at once are given one value, as two in turn are.
+ */
+function caching(make: Make, anew: (ctx: DefinitionContext) => boolean): DefinitionFn {
+  let making: { value: Promise<unknown>; at: number; keys: DefinitionKeys } | undefined;
+  const fn: DefinitionFn = (ctx) => {
+    if (making && !anew({ ...ctx, made: ctx.made + 1, lastAt: making.at, lastKeys: making.keys }))
+      return making.value;
+    if (!anew(ctx)) return ctx.keep();
+    const value = make(ctx);
+    if (value instanceof Promise) {
+      const mine = { value, at: ctx.now, keys: ctx.keys };
+      making = mine;
+      const over = () => void (making === mine && (making = undefined));
+      value.then(over, over);
+    }
+    return value;
+  };
+  return waits(make) ? Object.assign(fn, { [WAITS]: true }) : fn;
+}
 
 /**
  * Ready-made caching definitions. Each wraps a maker:
@@ -438,33 +482,28 @@ const asItsMaker = (make: Make, fn: DefinitionFn): DefinitionFn =>
  */
 export const cache = {
   /** Made once, then the same value whenever it is used. */
-  once: (make: Make, o: CacheOptions = {}): DefinitionFn =>
-    asItsMaker(make, (ctx) => (fresh(ctx, o) ? make(ctx) : ctx.keep())),
+  once: (make: Make, o: CacheOptions = {}): DefinitionFn => caching(make, (ctx) => fresh(ctx, o)),
   /** One value per pass of the nearest loop (a new one each pass, and when the loop runs again); outside a loop, one per test. */
   oncePerPass: (make: Make, o: CacheOptions = {}): DefinitionFn =>
-    asItsMaker(make, (ctx) =>
-      fresh(ctx, o) ||
-      ctx.lastKeys?.loop !== ctx.keys.loop ||
-      ctx.lastKeys?.pass !== ctx.keys.pass ||
-      ctx.lastKeys?.test !== ctx.keys.test
-        ? make(ctx)
-        : ctx.keep(),
+    caching(
+      make,
+      (ctx) =>
+        fresh(ctx, o) ||
+        ctx.lastKeys?.loop !== ctx.keys.loop ||
+        ctx.lastKeys?.pass !== ctx.keys.pass ||
+        ctx.lastKeys?.test !== ctx.keys.test,
     ),
   /** One value per step using it (the parent step the name is read in). */
   oncePerStep: (make: Make, o: CacheOptions = {}): DefinitionFn =>
-    asItsMaker(make, (ctx) =>
-      fresh(ctx, o) || ctx.lastKeys?.step !== ctx.keys.step ? make(ctx) : ctx.keep(),
-    ),
+    caching(make, (ctx) => fresh(ctx, o) || ctx.lastKeys?.step !== ctx.keys.step),
   /** One value per test. */
   oncePerTest: (make: Make, o: CacheOptions = {}): DefinitionFn =>
-    asItsMaker(make, (ctx) =>
-      fresh(ctx, o) || ctx.lastKeys?.test !== ctx.keys.test ? make(ctx) : ctx.keep(),
-    ),
+    caching(make, (ctx) => fresh(ctx, o) || ctx.lastKeys?.test !== ctx.keys.test),
   /** The same value for a time, then a new one. */
   forTime: (time: number | string, make: Make): DefinitionFn =>
-    asItsMaker(make, (ctx) => (fresh(ctx, { maxAge: time }) ? make(ctx) : ctx.keep())),
+    caching(make, (ctx) => fresh(ctx, { maxAge: time })),
   /** A new value every time it is used (what a plain function does; written out for reading). */
-  never: (make: Make): DefinitionFn => asItsMaker(make, (ctx) => make(ctx)),
+  never: (make: Make): DefinitionFn => caching(make, () => true),
 };
 
 // ---------- generators ----------

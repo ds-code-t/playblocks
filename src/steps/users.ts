@@ -77,33 +77,54 @@ export function actAs(name: string, group: Scope): void {
     });
 }
 
+/** The users the phrases of a line act as, each once: the one it begins with, then whom it names or sets. */
+function actingIn(plan: Plan): string[] {
+  let now = userActing();
+  const who = new Set<string>();
+  for (const { word, actor, setting, value } of allActions(plan.actions)) {
+    if (word === 'group') continue;
+    if (actor !== undefined) now = String(resolve(actor));
+    // Setting the user reads nothing among its words; the phrases after it are that user's.
+    if (setting === 'user' && value !== undefined) now = String(resolve(value));
+    else who.add(now);
+  }
+  return [...who];
+}
+
 /**
- * A line with a word or a number that is read of who acts (`{{$USER.num}} times`) is read as the user it names
- * acts. What stands among its words is read before any of it runs, so in a line of several users nothing says
- * whose it is.
+ * A line with a word or a number that a reference gives (`{{$USER.num}} times`, or `{{n}} times` where that is
+ * stored as one) is read as the user it names acts. What stands among its words is read before any of it runs,
+ * so in a line of several users that reads otherwise for one than for another, nothing says whose it is. `read`
+ * is told where it reads the line again, for another user.
  */
-export function readAsNamed(line: string, read: () => Plan): Plan {
-  const plan = read();
-  const ofActing = (text: string) => references(text).filter(({ raw }) => /\$USER\b/.test(raw));
-  const [among] = ofActing(line);
-  if (!among || ofActing(line).length === ofActing(plan.sentence).length) return plan;
+export function readAsNamed(line: string, read: (again: boolean) => Plan): Plan {
+  const plan = read(false);
+  const left = references(plan.sentence).map(({ raw }) => raw);
+  const among = references(line).filter(({ raw }) => {
+    const at = left.indexOf(raw);
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
+  if (!among.length) return plan;
   const acting = userActing();
-  let now = acting;
-  const phrases = allActions(plan.actions).filter((a) => a.word !== 'group');
-  const who = new Set(phrases.map(({ actor }) => (now = actor === undefined ? now : String(resolve(actor)))));
-  if (who.size > 1)
-    throw new PbError(
-      'E_INPUT',
-      `{{${among.raw}}} stands among the words of a line in which ${[...who].join(' and ')} act`,
-      {
-        possibleCause: `this may be because such a word is read before the line runs, when nothing says whose it is ({{${among.raw.replace('$USER', '$USERS.<name>')}}} does, or a line for each)`,
-      },
-    );
-  const [name = acting] = who;
-  if (name === acting) return plan;
-  const scope = currentScope().child('step', line);
-  setSettings(scope, { user: name });
-  return runInScope(scope, read);
+  const who = actingIn(plan);
+  if (who.every((name) => name === acting)) return plan;
+  const plans = who.map((name) => {
+    if (name === acting) return plan;
+    const scope = currentScope().child('step', line);
+    setSettings(scope, { user: name });
+    return runInScope(scope, () => read(true));
+  });
+  if (new Set(plans.map((p) => p.sentence)).size === 1) return plans[0];
+  const [{ raw }] = among;
+  const own = raw.replace('$USER', '$USERS.<name>');
+  throw new PbError(
+    'E_INPUT',
+    `{{${raw}}} stands among the words of a line in which ${who.join(' and ')} act`,
+    {
+      possibleCause: `this may be because such a word is read before the line runs, when nothing says whose it is (${own === raw ? '' : `{{${own}}} does, or `}a line for each)`,
+    },
+  );
 }
 
 /** The user a block or a line says acts here is one there is. */

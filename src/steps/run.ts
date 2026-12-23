@@ -118,6 +118,7 @@ import { phraseAt } from './branch.ts';
 import { ensureProfile, profileDefinitions, profileHere, warnIfDistrusted } from './profiles.ts';
 import {
   currentSettings,
+  holdForFlow,
   holdSettings,
   runSettings,
   SETTINGS_DEFAULTS,
@@ -485,6 +486,7 @@ let defaultPage: Page | undefined;
 // What a step does with the steps in it goes on where they are, and moves nobody beside it.
 useStepRunner((fn) => ownStrand(info(), fn));
 onFlowStart(async (scope, opts) => {
+  await holdForFlow(scope);
   if (opts.profile) await startProfile(scope, opts.profile as string | SettingsPatch);
 });
 
@@ -2176,11 +2178,14 @@ async function runPhraseCounted(
     const c = await counting?.finish().catch(() => undefined);
     return c ? { counters: c } : {};
   };
-  phraseAt(data.scope, ctx.ti, { app: !!appInFocus(ctx), page: ctx.page });
+  const page = pageOfPhrase(a, ctx);
+  phraseAt(data.scope, ctx.ti, {
+    app: !page && !!(appOfPhrase(a, ctx) ?? appInFocus(ctx)),
+    page: page ?? ctx.page,
+  });
   noteCoreOverrides();
   openedNow = [];
   watchLoads(ctx.page);
-  const page = pageOfPhrase(a, ctx);
   if (page) ctx.been.add(page);
   ctx.readIn = new Set();
   newMoment(page);
@@ -4868,28 +4873,40 @@ export async function pb(
 }
 
 /**
- * How a line is read: with the words of the profile in force there, whose types are names the grammar knows, or
- * of the one it is given for itself.
+ * How a line is read, before it has a scope of its own: as its settings stood when it began, and with the words
+ * of the profile in force there, whose types are names the grammar knows, or of the one it is given for itself.
  */
-function readerOf({ profile }: PbOptions): <T>(read: () => T) => T {
+function readerOf(
+  sentence: string,
+  { profile }: PbOptions,
+  hold: (scope: Scope) => void,
+): <T>(read: () => T) => T {
+  const place = data.scope.child('step', sentence);
+  hold(place);
+  const inForce = () => ensureProfile(currentSettings().profile);
   if (profile !== undefined)
     return (read) =>
-      readWithProfile(profile, () => {
-        ensureProfile(currentSettings().profile);
-        return read();
-      });
-  ensureProfile(currentSettings().profile);
-  return (read) => {
-    // A line beside this one may have put its own there meanwhile.
-    profileHere();
-    return read();
-  };
+      runInScope(place, () =>
+        readWithProfile(profile, () => {
+          inForce();
+          return read();
+        }),
+      );
+  runInScope(place, inForce);
+  return (read) =>
+    runInScope(place, () => {
+      // A line beside this one may have put its own there meanwhile.
+      profileHere();
+      return read();
+    });
 }
 
 async function lineStep(
   sentence: string,
   opts: PbOptions,
   then?: (result: unknown) => unknown | Promise<unknown>,
+  /** What it held as it began, where it is the rest of a line. */
+  held?: (scope: Scope) => void,
 ): Promise<unknown> {
   refuseLeftOver('the step');
   if (opts.skip) {
@@ -4901,8 +4918,8 @@ async function lineStep(
   }
   // A named profile switched on around here runs its body first (its standalone whenever lines).
   await runProfileBodies(data.scope);
-  const hold = holdSettings();
-  const reading = readerOf(opts);
+  const hold = held ?? holdSettings();
+  const reading = readerOf(sentence, opts, hold);
   await reading(() => codeReady(sentence));
   // Apps as folders: an app the sentence names is loaded, its values worked out.
   for (const n of appsNamedIn(sentence)) await prepareApp(n, info());
@@ -4915,7 +4932,7 @@ async function lineStep(
   // The failure-mode slot: verify or try in front of a step is its "if it
   // fails" written as one word (verify: soft, try: ignore).
   const slot = reading(() => failureSlot(sentence));
-  if (slot) return pb(slot.rest, { ...opts, ifItFails: slot.ifItFails }, then);
+  if (slot) return lineStep(slot.rest, { ...opts, ifItFails: slot.ifItFails }, then, hold);
   // `softly …` and `try to …` are dropped: `verify` / `try` in front (failureSlot).
   const how = opts.ifItFails ?? 'stop';
   if (how !== 'stop') {
@@ -4923,7 +4940,9 @@ async function lineStep(
     if (skipping()) return passOver(sentence, opts.name);
     // The line itself is the same run, and tells of it first.
     const runs = (await mapsOfStep(opts, sentence).catch(() => [])).map((map) => beginRun(map));
-    const r = await guarded(how, () => runAs(runs, () => pb(sentence, { ...opts, ifItFails: 'stop' }, then)));
+    const r = await guarded(how, () =>
+      runAs(runs, () => lineStep(sentence, { ...opts, ifItFails: 'stop' }, then, hold)),
+    );
     for (const run of runs)
       run.tell(
         {
@@ -4955,11 +4974,11 @@ async function lineStep(
   let plan: Plan;
   try {
     // A word or a number of the line may be one that code works out ({{$USER.num}} times).
-    const written = opts.dynamic ? await settling(() => String(resolve(sentence))) : sentence;
-    if (opts.dynamic) await reading(() => codeReady(written));
-    plan = await settling(() => reading(() => readStep(written)));
+    const written = opts.dynamic ? await settling(() => reading(() => String(resolve(sentence)))) : undefined;
+    if (written !== undefined) await reading(() => codeReady(written));
+    plan = await settling(() => reading(() => readStep(sentence, written)));
     // A line that a reference fills says its words only once it is read.
-    if (plan.sentence !== written) await reading(() => codeReady(plan.sentence));
+    if (plan.sentence !== (written ?? sentence)) await reading(() => codeReady(plan.sentence));
   } catch (e) {
     // A line that is refused is a step that failed, in the report and the record as any other.
     maskUnread(sentence);
@@ -4996,7 +5015,7 @@ async function lineStep(
   // step above, or bare templates filled by readStep) counts here.
   if (plan.ifItFails) {
     const late = reading(() => failureSlot(plan.sentence));
-    if (late) return pb(late.rest, { ...opts, dynamic: false, ifItFails: late.ifItFails }, then);
+    if (late) return lineStep(late.rest, { ...opts, dynamic: false, ifItFails: late.ifItFails }, then, hold);
   }
   const ti = info();
   const ctx = await newCtx(opts, ti, allActions(plan.actions)[0]);
@@ -5033,7 +5052,7 @@ async function lineStep(
         possibleCause:
           'this may be because the step has no name, and only a named step can be reused (pb(sentence, { name: \'logIn\', reuse: \'run\' }), or run "Log in" as "logIn")',
       });
-    return reuseStep(sentence, name, opts, ctx, hold);
+    return reuseStep(sentence, plan, name, opts, ctx, hold);
   }
   // What is told of a named step is live: running now, and how many times it has run.
   const own = await mapsOfStep(opts, told).catch((e) =>
@@ -5329,6 +5348,7 @@ interface KeptStep {
  */
 async function reuseStep(
   sentence: string,
+  plan: Plan,
   name: string,
   opts: PbOptions,
   ctx: RunCtx,
@@ -5355,7 +5375,6 @@ async function reuseStep(
   });
   async function runAndKeep(): Promise<unknown> {
     const saved: Saved[] = [];
-    const plan = await readerOf(opts)(() => readLine(sentence));
     let user: string | undefined;
     const own = mapNamed(name, sentence);
     // What a flow's run under the key tells of itself stands.

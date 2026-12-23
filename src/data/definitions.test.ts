@@ -155,7 +155,7 @@ test('an async definition (a subflow) is worked out when reached, nothing runs t
 });
 
 test('an async definition held for a phrase is read synchronously, once made', async () => {
-  const { holdDefinitions } = await import('./index.ts');
+  const { withDefinitionsReady } = await import('./index.ts');
   await withScope('step', 'held', async () => {
     let calls = 0;
     defines({
@@ -165,14 +165,22 @@ test('an async definition held for a phrase is read synchronously, once made', a
       },
     });
     assert.throws(() => resolve('{{order.id}}'), /async definition/);
-    const release = await holdDefinitions(['order', 'nothing']);
-    assert.equal(resolve('{{order.id}}'), 'O-1');
-    assert.equal(resolve('{{order.id}} again'), 'O-1 again', 'held for the whole phrase');
-    release();
-    assert.equal(calls, 1);
+    // A phrase beside it has one of its own.
+    await Promise.all(
+      ['O-1', 'O-2'].map((id) =>
+        withDefinitionsReady(async (ready) => {
+          await ready.settle(['order', 'nothing']);
+          assert.equal(resolve('{{order.id}}'), id);
+          await new Promise((r) => setTimeout(r, id === 'O-1' ? 20 : 5));
+          assert.equal(resolve('{{order.id}} again'), `${id} again`, 'held for the whole phrase');
+        }),
+      ),
+    );
+    assert.equal(calls, 2);
     assert.throws(() => resolve('{{order.id}}'), /async definition/, 'released after the phrase');
-    const r2 = await holdDefinitions(['order']);
-    assert.equal(resolve('{{order.id}}'), 'O-2', 'the next phrase asks the definition again');
-    r2();
+    await withDefinitionsReady(async (ready) => {
+      await ready.settle(['order']);
+      assert.equal(resolve('{{order.id}}'), 'O-3', 'the next phrase asks the definition again');
+    });
   });
 });

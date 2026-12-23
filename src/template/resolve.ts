@@ -25,9 +25,9 @@ import {
   type WrittenValue,
   writeKept,
   AsyncDefinitionNeeded,
-  beginDefinitionAttempt,
+  attemptRead,
   type Definition,
-  endDefinitionAttempt,
+  type DefinitionUsed,
   settleDefinition,
   useSaveSeal,
   walk,
@@ -1636,7 +1636,7 @@ export function keptUnder(raw: string): unknown {
 export function lookFor(
   raw: string,
   tell = true,
-  used?: (uses: DefinitionUses) => void,
+  used?: (uses: DefinitionUsed[]) => void,
 ): Promise<{ value: unknown; missing: boolean }> {
   return settling(() => lookOnce(raw, tell), used);
 }
@@ -1657,19 +1657,18 @@ const lookOnce = (raw: string, tell: boolean): ReturnType<typeof resolveReferenc
   });
 
 /**
- * Read a reference ahead of who reads it without waiting: the definition it stops at, if one waits. What it was
- * given by the others is theirs who read it next (`release` lets go of what they did not), and what else is wrong
- * with it they say.
+ * Read a reference ahead of who reads it without waiting: the definition it stops at, if one waits, and what the
+ * others gave, for who reads it next. What else is wrong with it they say.
  */
-export function stopsAt(raw: string): { def?: Definition; release: () => void } {
-  const uses = beginDefinitionAttempt();
-  let def: Definition | undefined;
-  try {
-    lookOnce(raw, false);
-  } catch (e) {
-    if (e instanceof AsyncDefinitionNeeded) def = e.definition;
-  }
-  return { def, release: endDefinitionAttempt(uses, true) };
+export function stopsAt(raw: string): { def?: Definition; uses: DefinitionUsed[] } {
+  const { uses, needs } = attemptRead([], () => {
+    try {
+      lookOnce(raw, false);
+    } catch (e) {
+      if (e instanceof AsyncDefinitionNeeded) throw e;
+    }
+  });
+  return { def: needs, uses };
 }
 
 /** Tell the fill listeners about a text filled outside resolve() (the template forms of a step). */
@@ -1760,28 +1759,18 @@ export async function resolveAsync<T = unknown>(template: unknown, opts: Resolve
   return settling(() => resolve<T>(template, opts));
 }
 
-/** What each definition gave that something read, in order. */
-type DefinitionUses = ReturnType<typeof beginDefinitionAttempt>;
-
 /**
  * Do what reads templates, again each time an async definition it reached has been worked out. `used` is
  * told what each definition it read in the end gave.
  */
-export async function settling<T>(read: () => T, used?: (uses: DefinitionUses) => void): Promise<T> {
+export async function settling<T>(read: () => T, used?: (uses: DefinitionUsed[]) => void): Promise<T> {
+  let given: DefinitionUsed[] = [];
   for (let i = 0; i < 100; i++) {
-    const log = beginDefinitionAttempt();
-    let retry = false;
-    try {
-      const got = read();
-      used?.(log);
-      return got;
-    } catch (e) {
-      if (!(e instanceof AsyncDefinitionNeeded)) throw e;
-      retry = true;
-      endDefinitionAttempt(log, true);
-      await settleDefinition(e.definition);
-    } finally {
-      if (!retry) endDefinitionAttempt(log, false);
+    const { uses, needs: def, ...r } = attemptRead(given, read);
+    if (def) given = [...uses, { def, value: await settleDefinition(def) }];
+    else {
+      used?.(uses);
+      return (r as { got: T }).got;
     }
   }
   throw new PbError('E_TEMPLATE', 'too many async definitions in one template');

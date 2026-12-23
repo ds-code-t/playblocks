@@ -25,7 +25,7 @@ const as = (user: string, fn: () => Promise<unknown>) =>
 
 const LATER = 'then wait for 200 milliseconds, then save "{{$USER.role}}" as';
 flow('One line', async () => pb(\`wait for 1 millisecond, \${LATER} "one"\`));
-flow('Some lines', async () => {
+const someLines = flow('Some lines', async () => {
   await pb('wait for 150 milliseconds');
   await pb('save "{{$USER.role}}" as "some"');
 });
@@ -72,6 +72,80 @@ test('code in the background is a group of its own', async () => {
   await waitFor('b');
   expect(seen).toEqual(['admin', 'viewer', 1234]);
   expect([role(), resolve('{{settings: $default(waitTime, 0)}}')]).toEqual(['owner', 0]);
+});
+
+test('a flow the code of a test leaves running goes on as it began', async () => {
+  await pb('User "Alice" saves "1" as "x"');
+  const running = someLines();
+  await pb('User "Bob" saves "1" as "x"');
+  await running;
+  expect([data.get('some'), role()]).toEqual(['admin', 'viewer']);
+});
+
+test('code a run in the background has reads who acted as it began', async () => {
+  await pb('User "Alice" saves "1" as "x"');
+  const seen: unknown[] = [];
+  inBackground('b', async () => {
+    seen.push(role());
+    await new Promise((r) => setTimeout(r, 300));
+    seen.push(role());
+  });
+  await pb('User "Bob" saves "1" as "x"');
+  await waitFor('b');
+  expect(seen).toEqual(['admin', 'admin']);
+});
+
+test('a step kept for the run goes on as it began', async () => {
+  await pb('User "Alice" waits for 1 millisecond');
+  await Promise.all([
+    pb('wait for 300 milliseconds, then save "{{$USER.role}}" as "whoKept"', { name: 'waited', reuse: 'run' }),
+    pb('User "Bob" saves "1" as "b"'),
+  ]);
+  expect(data.get('whoKept')).toBe('admin');
+});
+
+for (const front of ['', 'try ', 'verify '])
+  test(\`a line whose app takes a while goes on as it began (\${front || 'plain'})\`, async () => {
+    await pb('User "Alice" waits for 1 millisecond');
+    await Promise.all([
+      pb(\`\${front}save "{{Slow.mode}} {{$USER.role}}" as "mine"\`),
+      pb('User "Bob" saves "1" as "b"'),
+    ]);
+    expect(data.get('mine')).toBe('slow admin');
+  });
+
+test('so does the reading of its words', async ({ page }) => {
+  await open(page);
+  await pb('User "Bob" waits for 1 millisecond');
+  await Promise.all([
+    pb('save "{{Slow.mode}}" as "mode", then click the "mine" Button {{$USER.num}} times'),
+    pb('User "Carol" saves "1" as "c"'),
+  ]);
+  expect(await page.title()).toBe('Mainmm');
+});
+
+test('what stands among the words of a line is that of the user it names, stored or not', async ({ page }) => {
+  await open(page);
+  data.set('n', '{{$USER.num}}');
+  data.set('two', '2');
+  const pressed = async (line: string) => {
+    await pb('User "Bob" waits for 1 millisecond');
+    await page.evaluate(() => void (document.title = ''));
+    await pb(line);
+    return (await page.title()).length;
+  };
+  expect(await pressed('User "Carol" clicks the "mine" Button {{n}} times')).toBe(3);
+  expect(await pressed('set the "user" setting to "Carol", then click the "mine" Button {{$USER.num}} times')).toBe(3);
+  expect(await pressed('User "Carol" clicks the "mine" Button {{two}} times, then User "Bob" clicks it')).toBe(3);
+  await expect(pressed('User "Carol" clicks the "mine" Button {{n}} times, then User "Bob" clicks it')).rejects.toThrow('Carol and Bob act');
+  await pb('User "Bob" waits for 1 millisecond');
+  await pb('User "Carol" ensures exactly {{n}} Buttons are visible');
+});
+
+test('a line that is filled before it is read is filled as the user it names acts', async () => {
+  await pb('User "Alice" saves "1" as "x"');
+  await pb('User "Bob" saves "{{$USER.role}}" as "d"', { dynamic: true });
+  expect(data.get('d')).toBe('viewer');
 });
 
 test('a setting a line sets is its own too', async () => {
@@ -178,13 +252,19 @@ test('who acts and in which profile, for each line by itself', async (t) => {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
     'tests/whoacts.spec.ts': SPEC,
+    'apps/Slow/flows.ts': `import { flow } from 'playblocks';
+export const values = flow('values', async () => {
+  await new Promise((r) => setTimeout(r, 250));
+  return { mode: 'slow' };
+});
+`,
   });
-  for (const [name, role] of [
-    ['Alice', 'admin'],
-    ['Bob', 'viewer'],
-    ['Carol', 'owner'],
+  for (const [name, role, num] of [
+    ['Alice', 'admin', 1],
+    ['Bob', 'viewer', 2],
+    ['Carol', 'owner', 3],
   ] as const)
-    defineIn(dir, 'user', name, { values: { role } });
+    defineIn(dir, 'user', name, { values: { role, num } });
   defineIn(dir, 'type', 'Buy Mark', { css: '.ours' });
   defineIn(dir, 'template function', 'fee', { about: 'A fee.', run: codeText('() => 1') });
   const shop = 'Shop';
@@ -195,7 +275,7 @@ test('who acts and in which profile, for each line by itself', async (t) => {
   defineIn(dir, 'verb way', 'click', { way: 'hover over it, then click it' });
   defineIn(dir, 'verb way', 'click', { way: 'click it, then click it' }, shop);
   const { failures, passed } = await runTests(dir, {});
-  assert.deepEqual({ failures, passed }, { failures: [], passed: 12 });
+  assert.deepEqual({ failures, passed }, { failures: [], passed: 21 });
   assert.equal(readFileSync(join(dir, 'cleaned'), 'utf8'), 'admin');
   const runs = listRecords(resultsDir(dir));
   const run = (title: string) => runs.find((r) => r.test.title.includes(title))!;

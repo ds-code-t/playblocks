@@ -28,6 +28,7 @@ export {
   launchRows,
   masterSettings,
   neededSetting,
+  holdForFlow,
   holdSettings,
   ownSettings,
   PROFILE_PARTS,

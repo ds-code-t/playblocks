@@ -41,16 +41,16 @@ for (const n of [1, 2, 3])
     ]);
   });
 
-const FILLS = '<label>Shopcode <input name=shopcode></label><button>Fill</button><button>Other</button><script>' +
-  'document.querySelector("button").onclick = () => { const f = document.querySelector("input"); f.focus();' +
-  'f.value = ["Kv7", "fill", "qZ9x"].join(""); for (const e of ["input", "change"]) f.dispatchEvent(new Event(e, { bubbles: true })); };</script>';
-test('a page that fills one by itself, once a block of its profile is on it', async ({ page }) => {
+const FILLS = '<label>Maincode <input name=maincode></label><label>Shopcode <input name=shopcode></label><button>Fill</button><button>Other</button><script>' +
+  'document.querySelector("button").onclick = () => { for (const f of document.querySelectorAll("input")) { f.focus();' +
+  'f.value = ["Kv7", f.name, "qZ9x"].join(""); for (const e of ["input", "change"]) f.dispatchEvent(new Event(e, { bubbles: true })); } };</script>';
+test('a page that fills one of each by itself, once blocks of both are on it', async ({ page }) => {
   await open(page, FILLS);
   await pb('click the "Other" Button');
   await Promise.all([
     block('shop', page, 'Shop', async () => {
       await pb('click the "Fill" Button, then wait for 200 milliseconds');
-      await page.locator('input').evaluate((f) => f.remove());
+      await page.evaluate(() => document.querySelectorAll('input').forEach((f) => f.remove()));
     }),
     block('main', page, undefined, () => pb('wait for 1 millisecond, then wait for 1 millisecond')),
   ]);
@@ -139,23 +139,31 @@ test('a page beside an app', async ({ page }) => {
     }),
     log('app', async () => {
       await pb('switch to the "Orders" App');
-      while (looking) await pb('ensure the "Bread" Text is visible');
-    }, { type: 'container' }),
+      while (looking) await pb('ensure the Loaf is visible');
+    }, { type: 'container', profile: 'Desk' }),
   ]);
+});
+test('an app in front of a phrase, from a page', async ({ page }) => {
+  await open(page, MARK);
+  await pb('open the "Orders" App, then switch to the 1st Browser');
+  await block('page', page, 'Desk', () => pb('in the "Orders" App, ensure the Loaf is visible'));
 });
 `;
 
-test('a profile for pages alone is in force on a page while another block is in an app', async (t) => {
+test('a profile for pages alone is in force on a page, and one for apps alone in an app, at once', async (t) => {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'playwright.config.ts': CONFIG,
     'tests/places.spec.ts': PLACES,
     'profiles/Web/profile.ts':
       "import { profile } from 'playblocks';\nexport default profile({ under: 'browser' });\n",
+    'profiles/Desk/profile.ts':
+      "import { profile } from 'playblocks';\nexport default profile({ under: 'desktop' });\n",
   });
   defineIn(dir, 'type', 'Buy Mark', { css: '.ours' }, 'Web');
+  defineIn(dir, 'type', 'Loaf', { query: 'text=Bread' }, 'Desk');
   // The app is a recorded window, so this runs on every machine.
   const window = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
   const { failures, passed } = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_UIA_FIXTURE: window });
-  assert.deepEqual({ failures, passed }, { failures: [], passed: 1 });
+  assert.deepEqual({ failures, passed }, { failures: [], passed: 2 });
 });

@@ -119,6 +119,17 @@ export function holdSettings(around: Scope = currentScope()): (line: Scope) => v
   return (line) => void heldBy.set(line, now);
 }
 
+/**
+ * A flow begins: what the blocks it is called in say then holds to its end, as for one a line runs, so one the
+ * test's own code leaves running goes on by it. What a profile of theirs says in its body is there first.
+ */
+export async function holdForFlow(scope: Scope): Promise<void> {
+  const around = blockAround(scope);
+  if (!around) return;
+  await runProfileBodies(around);
+  holdSettings(around)(scope);
+}
+
 /** Change what a block sets, from a place inside it: as it is now, and as the lines around that place hold it. */
 function change(block: Scope, how: (had: Marks) => Marks, from: Scope = currentScope()): void {
   const had = marks.get(block);

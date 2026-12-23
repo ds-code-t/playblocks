@@ -6,17 +6,15 @@ import {
   currentScope,
   definitionsWait,
   globalDefinition,
-  holdDefinition,
-  holdDefinitions,
-  holdUsed,
   isNeverAsked,
   runMap,
   scopeDefinition,
   type Scope,
   treeValue,
   ValueMap,
+  withDefinitionsReady,
 } from '../data/index.ts';
-import { lookFor, referenceRoots, references, stopsAt } from '../template/index.ts';
+import { lookFor, namesOf, referenceRoots, references, stopsAt } from '../template/index.ts';
 import { phraseStrings } from './itvalue.ts';
 import { codeOfUsers, isOfUser } from './users.ts';
 
@@ -36,7 +34,8 @@ function stored(name: string): unknown {
  */
 function readsUser(ref: string, names: Set<string>): boolean {
   let user = /\$USERS?\b/.test(ref);
-  for (const name of referenceRoots(`{{${ref}}}`)) {
+  // However a name is written (backticks, accents, a hyphen), and those of a reference or a filter inside it.
+  for (const name of new Set([...namesOf(ref), ...referenceRoots(`{{${ref}}}`)])) {
     if (names.has(name)) continue;
     names.add(name);
     const v = stored(name);
@@ -60,23 +59,19 @@ export async function withWorkedOut<T>(said: unknown, run: () => Promise<T>): Pr
     const names = new Set<string>();
     return { ref, user: readsUser(ref, names), names: [...names] };
   });
-  const releases: (() => void)[] = [];
-  try {
+  return withDefinitionsReady(async (ready) => {
     // Code that was never asked is, in the places the reference reads it, to know whether it waits.
     for (const { ref, names } of read)
       while (names.some((n) => isNeverAsked(n))) {
-        const { def, release } = stopsAt(ref);
-        releases.push(release);
+        const { def, uses } = stopsAt(ref);
+        ready.ahead(uses);
         if (!def) break;
-        releases.push(await holdDefinition(def));
+        await ready.settle([def]);
       }
-    releases.push(await holdDefinitions(read.flatMap((r) => r.names)));
+    await ready.settle(read.flatMap((r) => r.names));
     if (users)
       for (const { ref, user } of read)
-        if (user)
-          await lookFor(ref, false, (uses) => releases.push(holdUsed(uses.filter((u) => isOfUser(u.def)))));
-    return await run();
-  } finally {
-    for (const release of releases) release();
-  }
+        if (user) await lookFor(ref, false, (uses) => ready.hold(uses.filter((u) => isOfUser(u.def))));
+    return run();
+  });
 }

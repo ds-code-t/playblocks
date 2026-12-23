@@ -120,6 +120,66 @@ test('code that was never asked is asked where a line reads it, once, in turn', 
   await expect(pb('save "{{lost}}" as "x"')).rejects.toThrow('the service is down');
 });
 
+test('lines at once each have a value to their end, and one of their own where it is made anew', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => void setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<button>Late</button>'), 700));
+  let n = 0;
+  const tick = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  defineValue('late', async () => { await tick(5); return { name: 'Late' }; });
+  defineValue('turn', async () => { const mine = ++n; await tick(5); return mine; });
+  let made = 0;
+  defineValue('once', cache.oncePerTest(async () => { await tick(20); return ++made; }));
+  const saves = async (what: string, as: string) => { for (let i = 0; i < 6; i++) await pb(\`save "{{\${what}}}" as "\${as}\${i}"\`); };
+  await Promise.all([
+    pb('wait for the "{{late.name}}" Button, then click the "{{late.name}}" Button'),
+    saves('late.name', 'l'),
+    saves('turn', 'a'),
+    saves('turn', 'b'),
+    saves('once', 'c'),
+    saves('once', 'd'),
+  ]);
+  const all = (as: string) => Array.from({ length: 6 }, (_, i) => String(data.get(as + i)));
+  expect(all('l')).toEqual(Array(6).fill('Late'));
+  expect(new Set([...all('a'), ...all('b')]).size).toBe(12);
+  expect(new Set([...all('c'), ...all('d')])).toEqual(new Set(['1']));
+});
+
+test('lines at once that wait keep the value each began to wait with', async ({ page }) => {
+  await open(page);
+  // They come after a while, so every line still waits with its number when the others have theirs.
+  await page.evaluate(() => void setTimeout(() => {
+    for (const n of [1, 2, 3]) document.body.insertAdjacentHTML('beforeend', '<button>N' + n + '</button>');
+  }, 900));
+  let n = 0;
+  defineValue('next', async () => ++n);
+  await Promise.all([1, 2, 3].map((i) => pb('save the "N{{next}}" Button text as "read' + i + '"')));
+  expect([1, 2, 3].map((i) => data.get('read' + i)).sort()).toEqual(['N1', 'N2', 'N3']);
+});
+
+test('a value of code may have any name', async () => {
+  for (const name of ['my order', 'größe', 'order-no']) {
+    defineValue(name, async () => ({ id: 'o1' }));
+    const ref = name === 'größe' ? name : '\`' + name + '\`';
+    await pb('save "{{' + ref + '.id}}" as "x"');
+    expect(data.get('x')).toBe('o1');
+  }
+});
+
+test('the phrases of a gesture read one value', async ({ page }) => {
+  await open(page);
+  let n = 0;
+  defineValue('turn', async () => ({ box: 'Name', n: ++n }));
+  await pb('click the "{{turn.box}}" Textbox -> enter "{{turn.n}}"');
+  expect([await page.getByLabel('Name').inputValue(), n]).toEqual(['1', 1]);
+});
+
+test('a step kept for the run reads a number that code works out, and so does the check of it', async ({ page }) => {
+  await open(page);
+  for (let i = 0; i < 2; i++)
+    await pb('click the "Save" Button {{co.num}} times', { name: 'twice', reuse: 'run', check: 'ensure exactly {{co.num}} Cells are visible' });
+  expect(await shown(page)).toBe('xx');
+});
+
 test('a desktop app may be named by what code works out', async () => {
   for (const line of ['open the "Tool" App', 'switch to the "Tool" App']) {
     const said = await pb(\`User "Coded" waits for 1 millisecond, then \${line}\`).then(() => '', (e: Error) => e.message);
@@ -156,5 +216,5 @@ test('what code works out is there for every kind of line that reads it', async 
   defineIn(dir, 'user', 'Ada', { values: { role: 'reader' } });
   defineIn(dir, 'user', 'Three', { values: { num: 3 } });
   const { failures, passed } = await runTests(dir, {});
-  assert.deepEqual({ failures, passed }, { failures: [], passed: 124 });
+  assert.deepEqual({ failures, passed }, { failures: [], passed: 129 });
 });
