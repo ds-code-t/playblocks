@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5gu of docs/plan.md, urgent for 1 and 2: words a style draws as dots, a label written round its field, and what else step 5gb left, to completion
 started: 2026-12-24T08:45:19Z
 last seen: 2026-12-24T11:57:33Z
-inbox mark: 2026-12-24T11:34:32Z
+inbox mark: 2026-12-24T12:07:48Z
 
 ## Log
 - 2026-12-24T08:45:19Z started: Take step 5gu of docs/plan.md, urgent for 1 and 2: words a style draws as dots, a label written round its field, and what else step 5gb left, to completion
