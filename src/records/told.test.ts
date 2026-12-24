@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { maskedJson, maskedRecord } from './masked.ts';
-import { beginningsOf, lettersToldOf, RUN_KEY, toldOf, ToldSecrets, wordsOf } from './told.ts';
+import {
+  beginningsOf,
+  lettersToldOf,
+  partsAcross,
+  replaced,
+  RUN_KEY,
+  toldOf,
+  ToldSecrets,
+  wordsOf,
+} from './told.ts';
 
 /** Secrets as a worker tells of them, each word of one too: none of their letters. */
 const told = (...values: string[]): ToldSecrets => {
@@ -322,4 +331,73 @@ test('fields in a row that hold a secret together are known by its letters and d
   assert.deepEqual(secrets.acrossFields(['TR4V-8KQ2', 'x']), []);
   assert.deepEqual(secrets.acrossFields(['xTR4V', '8KQ2', 'a', 'b']), []);
   assert.deepEqual(new ToldSecrets().acrossFields(['739', '146']), []);
+});
+
+test('a long secret is found in other groups, in capitals and with signs nobody sees, and a short one or a word is not', () => {
+  const secrets = told('4168-2350-6383-6792', 'Kx9QzTr4Wm', '739146', 'open sesame', 'hunter');
+  for (const [text, want] of [
+    ['card 4168235063836792.', 'card *.'],
+    ['card 4168 2350 6383 6792.', 'card *.'],
+    ['card 4168 \u2013 2350 \u2013 6383\u00a06792', 'card *'],
+    ['?card=4168%202350%206383%206792&n=1', '?card=*&n=1'],
+    ['card=4168+2350+6383+6792&n=1', 'card=*&n=1'],
+    ['KX9QZTR4WM or kx9q-ztr4-wm', '* or *'],
+    ['Kx9Q\u00adzTr4\u200bWm, hun\u200bter, open\u200b \u200bses\u00adame', '*, *, *'],
+    // A comma parts two words, and so does a line of its own between two.
+    ['4168, 2350, 6383, 6792', '4168, 2350, 6383, 6792'],
+    ['4168 / / 2350 6383 6792', '4168 / / 2350 6383 6792'],
+    ['4168 2350 6383', '4168 2350 6383'],
+    ['739 146', '739 146'],
+    ['Open Sesame, HUNTER', 'Open Sesame, HUNTER'],
+  ])
+    assert.equal(secrets.replaceIn(text, '*'), want, text);
+  // A long text is looked through piece by piece: one that stands over the edge of two is found once.
+  for (const before of [2 ** 20 - 8, 2 ** 20 + 4090])
+    assert.equal(
+      secrets
+        .replaceIn(`${'x '.repeat(before / 2)}4168 2350 6383 6792${' y'.repeat(2 ** 19)}`, '*')
+        .indexOf('*'),
+      before,
+    );
+  // One of more letters than anybody writes in groups is known as it is alone.
+  const reply = `a1${'b'.repeat(200)}`;
+  assert.equal(told(reply).replaceIn(`${reply} ${reply.toUpperCase()}`, '*'), `* ${reply.toUpperCase()}`);
+});
+
+test('a secret in base64 goes with all of it where the text says that it is base64', () => {
+  const secrets = told('hunter-two', 'caf\u00e9 1');
+  const b64 = (text: string, as: BufferEncoding = 'utf8') => Buffer.from(text, as).toString('base64');
+  const part = (text: string) => Buffer.from(text).toString('base64url');
+  const token = [part('{"alg":"none"}'), part('{"sub":"hunter-two"}'), 'c2ln-_X'].join('.');
+  const plain = [part('{"alg":"none"}'), part('{"sub":"Ada"}'), 'c2ln'].join('.');
+  const login = b64('me:hunter-two?>');
+  for (const [text, want] of [
+    [`  authorization: Basic ${login}\n  accept: */*`, '  authorization: Basic ******\n  accept: */*'],
+    [`basic ${b64('me:caf\u00e9 1', 'latin1')}`, 'basic ******'],
+    [
+      `src="data:image/svg+xml;base64,${b64('<b>hunter-two</b>')}" x`,
+      'src="data:image/svg+xml;base64,******" x',
+    ],
+    [`u=data:;base64,${encodeURIComponent(b64('hunter-two?>~'))}&x`, 'u=data:;base64,******&x'],
+    [`{"a":"Bearer ${token}","b":1}`, '{"a":"Bearer ******","b":1}'],
+    [`{"a":"data:;base64,${b64('hunter-two?>~~').replaceAll('/', '\\/')}"}`, '{"a":"data:;base64,******"}'],
+    // Another's, a picture, and a word that only looks so.
+    [`Basic ${b64('me:other')} Bearer ${plain}`, `Basic ${b64('me:other')} Bearer ${plain}`],
+    [
+      `;base64,${b64('\u0089PNG\0hunter-two', 'latin1')}`,
+      `;base64,${b64('\u0089PNG\0hunter-two', 'latin1')}`,
+    ],
+    [`Basic information of ${b64('hunter-two')}`, `Basic information of ${b64('hunter-two')}`],
+  ])
+    assert.equal(secrets.maskIn(text), want, text);
+});
+
+test('texts that follow each other each lose their part of a secret cut between them', () => {
+  const secrets = told('Kv7-abc-qZ');
+  const without = (...texts: string[]) => {
+    const parts = partsAcross(texts, (whole) => secrets.stretchesIn(whole));
+    return texts.map((text, i) => replaced(text, parts[i], '*'));
+  };
+  assert.deepEqual(without('a Kv7-', 'abc', '-qZ b', 'c'), ['a *', '*', '* b', 'c']);
+  assert.deepEqual(without('a Kv7-abc-qZ', 'Kv7-', 'abc'), ['a Kv7-abc-qZ', 'Kv7-', 'abc'], 'whole in one');
 });

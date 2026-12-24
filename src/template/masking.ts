@@ -11,6 +11,7 @@
 // shows its first letters, and no mask of the whole finds those. Nor does it where Playwright cut a text
 // inside a value before anybody masked it (`maskCut`): there alone any beginning is masked. A text that
 // PlayBlocks cut before anyone knew the value ends between two words of it: so many of its words are masked.
+import { withoutPacked } from './packed.ts';
 import {
   letter,
   type ReadBack,
@@ -350,8 +351,8 @@ export function maskAll(
   own = false,
 ): string {
   if (!whole.length && !begun.length) return text;
-  const shown = bare(text);
-  let out = text;
+  let out = withoutPacked(text, (said) => whole.some((m) => holdsValue(said, m)), MASK);
+  const shown = bare(out);
   for (const m of whole) out = maskWhole(out, m, MASK, shown);
   for (const m of begun) out = maskBegun(out, m, shown, own);
   return out;

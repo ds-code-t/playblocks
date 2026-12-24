@@ -76,6 +76,8 @@ const NO_COPIES: Record<string, string[]> = {
     'String(e.msg).slice(0, 200)',
     'Date.parse(r.startedAt)',
   ],
+  // When a row of a page came, a time PlayBlocks wrote: ISO, in UTC.
+  'records/reporter.ts': ['Date.parse(t)'],
   'record-tools/pages.ts': ['t.slice(0, TEXT_LENGTH)'],
   'record-tools/logtools.ts': [
     'expand ? text : text.slice(0, 600)',

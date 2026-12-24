@@ -32,7 +32,8 @@ export interface BlobRow {
     result?: { annotations?: Note[]; attachments?: BlobAttachment[] };
     error?: TestError;
     attachments?: BlobAttachment[];
-    /** What was printed, and whether as bytes. */
+    /** What was printed, where (`stdout`), and whether as bytes. */
+    type?: string;
     data?: string;
     isBase64?: boolean;
   };

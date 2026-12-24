@@ -70,6 +70,8 @@ export {
   setResolveDepthLimit,
   t,
 } from './resolve.ts';
+export { apartAt, bareIn } from './apart.ts';
+export { packedIn } from './packed.ts';
 export {
   askedOnce,
   bareOf,
@@ -77,6 +79,7 @@ export {
   cutForms,
   decoded,
   holdsValue,
+  knownApart,
   LEAST_CUT,
   mapTold,
   MASK,
@@ -113,7 +116,15 @@ export {
   withoutBeginnings,
   withoutTyped,
 } from './typed.ts';
-export { type ReadBack, readings, readThrough, spacesAsOne, spacesLeftOut, textsIn } from './written.ts';
+export {
+  asSeen,
+  type ReadBack,
+  readings,
+  readThrough,
+  spacesAsOne,
+  spacesLeftOut,
+  textsIn,
+} from './written.ts';
 export { compileQuery, queryFunctionNames, rootNames, runQuery, useProjectFunctions } from './query.ts';
 export {
   builtInReserved,

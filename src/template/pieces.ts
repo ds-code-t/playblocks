@@ -1,6 +1,7 @@
 // A masked value that a page shows in pieces: `Sek<b>ret</b>-W9x` is one word to a person and three
 // texts to whoever reads the page, and no mask finds the value in any of them. So the texts are looked
 // at in a row, as they stand on the page, and each loses its part.
+import { WORDS } from './apart.ts';
 import { bareOf, MASK, type Masked, mayTouch } from './masking.ts';
 import { maskedBeginnings, maskedValues } from './resolve.ts';
 import { seenLetters } from './written.ts';
@@ -81,9 +82,6 @@ interface Held {
   /** The field's own text from the first word of it to the last: a group of the value, or a letter. */
   part: string;
 }
-
-/** The words of a text: letters and digits with nothing between them. */
-const WORDS = /[\p{L}\p{N}]+/gu;
 
 /**
  * Fields in a row that hold a masked value together, one for each group or letter of it (a licence key's

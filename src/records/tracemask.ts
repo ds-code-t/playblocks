@@ -9,15 +9,17 @@
 //   (`Sek<b>ret</b>`) loses each piece, and so do fields that hold one together.
 // - A field that held a secret may hold, on another page, how far it was typed, or its letters in another
 //   order (a mask that moved the caret): nothing finds those by value, so they are known by their letters.
+// - A secret that a test types in parts, a letter in each of a code's boxes, is known by its calls in a row.
 // - A picture is masked nowhere, since nothing says where in it a text stands: it is one grey dot where
-//   the page before it or the one after it shows a secret, and where one went in and nothing says where to.
+//   the page before it or the one after it shows a secret, where one went in and nothing says where to, and
+//   where nobody saw the page it is of.
 import { createHash } from 'node:crypto';
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import { askedOnce, bareOf, MASK } from '../template/index.ts';
 import { type RowAt, rowsOf, withRows } from './jsonrows.ts';
 import { changedText } from './textfile.ts';
-import { replaced } from './told.ts';
+import { partsAcross, replaced } from './told.ts';
 import { openZip, type Unopened } from './zip.ts';
 
 /** How a run's secrets are found, for a trace of it. */
@@ -37,11 +39,22 @@ export interface TraceMasks {
   /** What stands in the place of a file now that the trace has as it was, by the SHA-1 of its bytes. */
   now: ReadonlyMap<string, Buffer>;
   /** When PlayBlocks saw a secret on a page of the test: one may come and go between two calls. */
-  seen: readonly number[];
+  seen: readonly Seen[];
+  /** The pages of the test that PlayBlocks watched, by Playwright's names of them. */
+  watched: ReadonlySet<string>;
+  /** Whether the test told of a secret. */
+  told: boolean;
   /** The picture in the place of one that may show a secret. */
   grey: Buffer;
   /** Files of the run's traces with no secret in them, by what they are (`Unopened.is`): the same page has the same ones in every test. */
   clean: Set<string>;
+}
+
+/** A moment at which a secret was seen, and from when until when it may have stood there. */
+export interface Seen {
+  at: number;
+  from: number;
+  until: number;
 }
 
 /** What Playwright finds its things by, and says of its own: never the test's or the page's. */
@@ -66,11 +79,15 @@ const BUTTON = /^(?:submit|button|reset)$/i;
 /** Elements that stand in a line of text. */
 const INLINE =
   /^(?:A|ABBR|B|BDI|BDO|BIG|CITE|CODE|DATA|DEL|DFN|EM|FONT|I|INS|KBD|LABEL|MARK|NOBR|Q|S|SAMP|SMALL|SPAN|STRONG|SUB|SUP|TIME|TT|U|VAR|WBR)$/i;
+/** Elements whose text nobody reads on the page. */
+const UNSAID = /^(?:SCRIPT|STYLE|TITLE|TEMPLATE|NOSCRIPT)$/i;
 const VALUE = '__playwright_value_';
 const SHEET = '__playwright_style_sheet_';
 
-/** The longest line of text that is looked through for a value in pieces. */
-const LINE = 20_000;
+/** The longest line of text that is looked through for a value in pieces: a log coloured in one `<pre>` is one. */
+const LINE = 2_000_000;
+/** The most letters of a text that may be a part of a value which elements beside each other hold together. */
+const PART = 60;
 /** From so many letters on, what a field made of a secret is told by them in any text of the trace. */
 const LONG = 6;
 
@@ -107,6 +124,8 @@ interface Kept {
   was?: string;
   /** The texts of an element in a line; none where it breaks the line. */
   line?: Kept[];
+  /** What it says, text by text, for whoever asks what stands beside it; null for more than a part of a value. */
+  says: (Kept | null)[];
   fields: Field[];
   /** It holds a secret, and a person sees it. */
   holds: boolean;
@@ -179,11 +198,19 @@ class Said {
     if (!this.#made.includes(text)) this.#made.push(text);
   }
 
+  /** Whether a text of the trace was masked, now or before. */
+  masked = false;
+
   words(text: string): string {
-    // A name and a password as a request sends them.
-    const [, sent] = /^Basic ([\w+/]{4,}=*)$/i.exec(text) ?? [];
-    const said = sent && Buffer.from(sent, 'base64').toString('utf8');
-    return said && this.#words(said) !== said ? `Basic ${MASK}` : this.#words(text);
+    const now = this.#words(text);
+    this.masked ||= now.includes(MASK);
+    return now;
+  }
+
+  /** Bytes that the trace writes in base64, masked where they are a text. */
+  #bytes(packed: string): string {
+    const now = changedText(Buffer.from(packed, 'base64'), (text) => this.words(text));
+    return now ? now.toString('base64') : packed;
   }
 
   /** A row, or a part of one; the very same where nothing in it is masked. */
@@ -191,10 +218,7 @@ class Said {
     const as = (v: unknown): unknown => {
       if (typeof v === 'string') {
         if ((!held && ITS_OWN.has(key)) || GUID.test(v)) return v;
-        if (held || key !== 'base64') return this.words(v);
-        const printed = Buffer.from(v, 'base64').toString('utf8');
-        const now = this.words(printed);
-        return now === printed ? v : Buffer.from(now, 'utf8').toString('base64');
+        return !held && key === 'base64' ? this.#bytes(v) : this.words(v);
       }
       if (typeof v === 'number') return held && this.words(String(v)) === MASK ? MASK : v;
       // Where in the code a call is.
@@ -204,9 +228,15 @@ class Said {
         return now.some((x, i) => x !== v[i]) ? now : v;
       }
       let changed = false;
+      // An answer a test gives as bytes says so, and so does a frame of a socket (2: of bytes).
+      const { isBase64, opcode } = v as { isBase64?: unknown; opcode?: unknown };
+      const bytes = isBase64 === true ? 'body' : opcode === 2 ? 'data' : undefined;
       const now = Object.entries(v).map(([name, x]) => {
         const told = held ? this.words(name) : name;
-        const is = this.in(x, name, held || HELD.test(name));
+        const is =
+          name === bytes && typeof x === 'string'
+            ? this.#bytes(x)
+            : this.in(x, name, held || HELD.test(name));
         changed ||= told !== name || is !== x;
         return [told, is];
       });
@@ -277,10 +307,11 @@ class Pages {
     const visit = (inn: Node[], at: number, tag: string): Kept | undefined => {
       const n = inn[at];
       if (isNamed(n)) return named(n);
-      const kept: Kept = { row, in: inn, at, fields: [], holds: false, shows: false };
+      const kept: Kept = { row, in: inn, at, says: [], fields: [], holds: false, shows: false };
       if (isText(n)) {
         kept.was = n;
         kept.line = [kept];
+        if (n.trim()) kept.says = [n.length <= PART ? kept : null];
         this.#rewrite(kept, tag === 'STYLE' ? this.#said.values(n) : this.#said.words(n), tag !== 'TITLE');
       } else this.#element(n, kept, visit);
       now.push(kept);
@@ -350,15 +381,45 @@ class Pages {
       if (!child) continue;
       kept.holds ||= child.holds;
       kept.shows ||= child.shows;
-      kept.fields.push(...child.fields);
-      if (child.line) line.push(...child.line);
+      for (const f of child.fields) kept.fields.push(f);
+      // A line may have more texts than one call takes.
+      if (!UNSAID.test(tag)) for (const t of child.says) kept.says.push(t);
+      if (child.line) for (const t of child.line) line.push(t);
       else {
         ends();
         one = false;
       }
     }
-    if (one && INLINE.test(tag)) kept.line = line;
-    else ends();
+    if (one && INLINE.test(tag)) {
+      kept.line = line;
+      return;
+    }
+    ends();
+    if (this.#beside(kept.says)) kept.holds = kept.shows = true;
+    if (kept.says.length > 1) kept.says = [null];
+  }
+
+  /**
+   * Elements beside each other with one short text in each, the cells of a row, lose those that hold a value
+   * together, a group or a sign of it in each. Whether any did.
+   */
+  #beside(says: (Kept | null)[]): boolean {
+    let any = false;
+    for (let from = 0; from < says.length; from++) {
+      const more = says.indexOf(null, from);
+      const row = says.slice(from, more < 0 ? undefined : more) as Kept[];
+      from += row.length;
+      if (row.length < 2) continue;
+      const texts = row.map((t) => t.was!);
+      const said = texts.join('\0');
+      if (this.#whole.has(said)) continue;
+      const parts = this.#masks.together(texts);
+      if (!parts.length) this.#whole.add(said);
+      // One that lost its piece of a line has the rest of its words.
+      for (const i of parts) if (row[i].in[row[i].at] === row[i].was) this.#rewrite(row[i], MASK, true, true);
+      any ||= parts.length > 0;
+    }
+    return any;
   }
 
   /** Texts in a line that hold a value together lose their pieces of it. Whether any did. */
@@ -366,23 +427,145 @@ class Pages {
     if (line.length < 2) return false;
     const all = line.map((t) => t.was).join('');
     if (all.length > LINE || this.#whole.has(all)) return false;
-    let from = 0;
-    const placed = line.map((text) => {
-      const at = from;
-      from += text.was!.length;
-      return { text, at, end: from };
+    const parts = partsAcross(
+      line.map((t) => t.was!),
+      this.#masks.stretches,
+    );
+    const any = parts.some((mine) => mine.length);
+    if (!any) this.#whole.add(all);
+    line.forEach((text, i) => {
+      if (parts[i].length)
+        this.#rewrite(text, this.#said.words(replaced(text.was!, parts[i], MASK)), true, true);
     });
-    const parted = this.#masks
-      .stretches(all)
-      .filter(([a, b]) => !placed.some(({ at, end }) => at <= a && b <= end));
-    if (!parted.length) this.#whole.add(all);
-    for (const { text, at, end } of placed) {
-      const mine = parted
-        .filter(([a, b]) => a < end && b > at)
-        .map(([a, b]): [number, number] => [Math.max(a, at) - at, Math.min(b, end) - at]);
-      if (mine.length) this.#rewrite(text, this.#said.words(replaced(text.was!, mine, MASK)), true, true);
-    }
-    return parted.length > 0;
+    return any;
+  }
+}
+
+/** A word that a call types: what it is given, or, of the test's own part of a trace, what it is titled by. */
+function wordTyped({ type, method, params = {}, title, apiName }: Row['said']): string | undefined {
+  if (type !== 'before' || method === 'keyboardUp') return undefined;
+  if (/^(?:press|keyboardPress|keyboardDown)$/.test(method)) return asKey(params.key);
+  const given = /^(?:fill|type|keyboard\w+)$/.test(method) ? (params.value ?? params.text) : undefined;
+  return given === undefined ? wordTitled(title ?? apiName ?? '') : asWord(given);
+}
+/** What the title of one of Playwright's calls says it types, where that is one word. */
+export function wordTitled(title: string): string | undefined {
+  const [, call, text] = /^(Fill|Type|Insert|Press) "(.+?)"/.exec(title) ?? [];
+  return call === 'Press' ? asKey(text) : asWord(text);
+}
+/** A key that is a letter, and no `Tab` or `Enter`. */
+const asKey = (key: unknown): string | undefined =>
+  typeof key === 'string' && [...key].length === 1 ? asWord(key) : undefined;
+const asWord = (text: unknown): string | undefined =>
+  typeof text === 'string' && text.length <= PART && /^[\p{L}\p{N}]+$/u.test(text) ? text : undefined;
+
+/** A text that says what such a call typed, without it. */
+export const withoutTyped = (said: string, part: string): string => said.replaceAll(`"${part}"`, `"${MASK}"`);
+
+/** A part of a trace, the test's own or a context's, with a clock of its own. */
+interface Part {
+  name: string;
+  data: Buffer;
+  rows: Row[];
+  /** What the clock on the wall said at a time of its own. */
+  wall(time: number): number;
+}
+function partOf(name: string, data: Buffer): Part {
+  const rows = rowsIn(data);
+  /** What the clock said as the trace began. */
+  const { wallTime = 0, monotonicTime = 0 } = rows.find((r) => r.said.type === 'context-options')?.said ?? {};
+  return { name, data, rows, wall: (time) => wallTime + time - monotonicTime };
+}
+
+/** A secret typed in parts: when, and what each call typed. */
+export interface InParts extends RowAt {
+  parts: string[];
+}
+/** Calls in a row as what they typed in parts: which of them hold one together (`held`), and when each was. */
+export function inPartsOf(
+  calls: readonly { word: string; from: number; end: number }[],
+  held: ReadonlySet<number>,
+): InParts[] {
+  const all: InParts[] = [];
+  calls.forEach(({ word, from, end }, i) => {
+    if (!held.has(i)) return;
+    if (!held.has(i - 1)) all.push({ from, end, parts: [] });
+    const last = all.at(-1)!;
+    last.parts.push(word.toLowerCase());
+    last.end = end;
+  });
+  return all;
+}
+/**
+ * Whether what a field holds at a time is how far one of them was typed by then, in one field or in a field for
+ * each part. The last part may stand in its field, and be told of, for longer.
+ */
+export function howFar(all: readonly InParts[], at: number, held: string): boolean {
+  const letters = bareOf(held);
+  return (
+    letters !== '' &&
+    all.some(({ from, end, parts }) =>
+      at < from
+        ? false
+        : at <= end + LATE
+          ? parts.includes(letters) || parts.join('').startsWith(letters)
+          : parts.at(-1) === letters,
+    )
+  );
+}
+
+/** What calls in a row type goes from them where it is a secret together, a part of it each. */
+function maskTyped({ rows, wall }: Part, masks: TraceMasks): InParts[] {
+  const typed = rows.flatMap(({ said }) => {
+    const word = wordTyped(said);
+    return word ? [{ word, id: said.callId, from: wall(said.startTime) }] : [];
+  });
+  const held = new Set(masks.together(typed.map((t) => t.word)));
+  if (!held.size) return [];
+  const of = new Map(typed.flatMap((t, i) => (held.has(i) ? [[t.id, t]] : [])));
+  const ends = new Map<string, number>();
+  for (const row of rows) {
+    const { callId, type, endTime } = row.said;
+    const t = of.get(callId);
+    if (!t) continue;
+    if (type === 'after') ends.set(callId, wall(endTime));
+    row.said = withoutPart(row.said, t.word);
+    row.changed = true;
+  }
+  return inPartsOf(
+    typed.map((t) => ({ ...t, end: ends.get(t.id) ?? Infinity })),
+    held,
+  );
+}
+
+/** A row of a call without the part it types: what it is given, and where its title and its log say it. */
+function withoutPart(said: Row['said'], part: string): Row['said'] {
+  const walk = (v: unknown): unknown =>
+    typeof v === 'string'
+      ? withoutTyped(v, part)
+      : Array.isArray(v)
+        ? v.map(walk)
+        : v && typeof v === 'object'
+          ? Object.fromEntries(Object.entries(v).map(([name, x]) => [name, walk(x)]))
+          : v;
+  const now = walk(said) as Row['said'];
+  for (const name of ['value', 'text', 'key']) if (now.params?.[name] === part) now.params[name] = MASK;
+  return now;
+}
+
+/** What a test printed in two goes, a secret cut between them, is without both parts. */
+function maskPrinted({ rows }: Part, masks: TraceMasks): void {
+  for (const type of ['stdout', 'stderr']) {
+    const printed = rows.filter((r) => r.said.type === type && typeof r.said.text === 'string');
+    partsAcross(
+      printed.map((r) => r.said.text),
+      masks.stretches,
+    ).forEach((parts, i) => {
+      if (!parts.length) return;
+      const { said } = printed[i];
+      printed[i].said = { ...said, text: replaced(said.text, parts, MASK) };
+      printed[i].changed = true;
+    });
   }
 }
 
@@ -413,19 +596,40 @@ function maskFields(fields: Field[], pages: Pages, said: Said, masks: TraceMasks
 /** A page draws what changed some time after, and the clocks of its parts are a little apart. */
 const LATE = 50;
 
-/** The times in which a page's pictures may show a secret. */
-function shownTimes(moments: Moment[], calls: RowAt[], seen: readonly number[]): RowAt[] {
+/** The times in which a page's pictures may show a secret: a page that has none any more is drawn a little later. */
+function shownTimes(moments: Moment[], calls: RowAt[], seen: readonly Seen[]): RowAt[] {
+  const drawn = (m: Moment | undefined) => (m ? m.to + LATE : Infinity);
   const times = moments.flatMap((m, i) =>
-    m.shows ? [{ from: moments[i - 1]?.from ?? -Infinity, end: moments[i + 1]?.to ?? Infinity }] : [],
+    m.shows ? [{ from: moments[i - 1]?.from ?? -Infinity, end: drawn(moments[i + 1]) }] : [],
   );
   // One went in, and the page has it nowhere after: it may have stood there for a moment (a code that sends itself).
   for (const c of calls) {
     const after = moments.find((m) => m.from >= c.end);
-    if (!after?.holds) times.push({ from: c.from, end: after?.to ?? Infinity });
+    if (!after?.holds) times.push({ from: c.from, end: drawn(after) });
   }
-  for (const at of seen)
-    times.push({ from: at - LATE, end: moments.find((m) => m.from >= at)?.to ?? Infinity });
+  for (const { at, from, until } of seen) {
+    const next = moments.find((m) => m.from >= at);
+    times.push({ from: from - LATE, end: Math.max(drawn(next), until + LATE) });
+  }
   return times;
+}
+
+/**
+ * What was seen, each as long as it may have stood there: where a page of the trace has a secret then, the
+ * trace tells itself how long, and it counts for that moment; where none does, as of a closed shadow root,
+ * which Playwright leaves out of its pages, for all the time between the pages PlayBlocks saw without it.
+ */
+function seenApart(seen: readonly Seen[], inOrder: Moment[]): Seen[] {
+  const pages = [...new Set(inOrder.map((m) => m.page))].map((page) =>
+    inOrder.filter((m) => m.page === page),
+  );
+  return seen.map((s) => {
+    const { at } = s;
+    const told = pages.some(
+      (of) => of.findLast((m) => m.from <= at)?.holds || of.find((m) => m.from >= at)?.holds,
+    );
+    return told ? { at, from: at, until: at } : s;
+  });
 }
 
 /** Mask a trace in its place, and say whether it changed; undefined where nothing here can read the file. A zip that is no trace stays as it is. */
@@ -436,18 +640,22 @@ export function maskTrace(file: string, masks: TraceMasks): boolean | undefined 
   if (!traces.length) return false;
   const said = new Said(masks);
   const changed = new Map<string, Buffer>();
-  const parts = traces.map((f) => {
-    const data = f.data();
-    return { name: f.name, data, rows: rowsIn(data) };
-  });
+  const parts = traces.map((f) => partOf(f.name, f.data()));
 
   const drawn = () => (names ??= drawnNames(zip.files, parts));
   let names: Set<string> | undefined;
   const pages = new Pages(masks, said, drawn);
   // The fields first: what one made of a secret is looked for in every text.
-  const shots = parts.flatMap((p) => p.rows).filter((r) => r.said.type === 'frame-snapshot');
+  const inParts = parts.flatMap((p) => maskTyped(p, masks));
+  for (const p of parts) maskPrinted(p, masks);
+  const fields = parts.flatMap(({ rows, wall }) =>
+    rows
+      .filter((r) => r.said.type === 'frame-snapshot')
+      .flatMap((r) => pages.fieldsOf(r).map((field) => ({ field, at: wall(r.said.snapshot.timestamp) }))),
+  );
+  for (const { field, at } of fields) if (howFar(inParts, at, field.was)) pages.hide(field);
   maskFields(
-    shots.flatMap((r) => pages.fieldsOf(r)),
+    fields.map((f) => f.field),
     pages,
     said,
     masks,
@@ -458,11 +666,7 @@ export function maskTrace(file: string, masks: TraceMasks): boolean | undefined 
   const pictures: { name: string; page: string; from: number; to: number }[] = [];
   const attached = new Map<string, { name: string; contentType: string }>();
   const fileOf = (of: { file?: string; sha1?: string }) => of.file ?? `resources/${of.sha1}`;
-  for (const { rows } of parts) {
-    /** What the clock said as the trace began: each part has a clock of its own. */
-    const { wallTime = 0, monotonicTime = 0 } =
-      rows.find((r) => r.said.type === 'context-options')?.said ?? {};
-    const wall = (time: number) => wallTime + time - monotonicTime;
+  for (const { rows, wall } of parts) {
     /** Calls that a secret was given to, and the steps that others stand in. */
     const given = new Map<string, number>();
     const around = new Set(rows.flatMap((r) => (r.said.method === 'test.step' ? [r.said.parentId] : [])));
@@ -511,12 +715,12 @@ export function maskTrace(file: string, masks: TraceMasks): boolean | undefined 
   }
 
   const inOrder = [...moments.values()].sort((a, b) => a.from - b.from);
+  const seen = seenApart(masks.seen, inOrder);
   for (const page of new Set(pictures.map((p) => p.page))) {
-    const times = shownTimes(
-      inOrder.filter((m) => m.page === page),
-      calls,
-      masks.seen,
-    );
+    const mine = inOrder.filter((m) => m.page === page);
+    // Where Playwright kept no page and PlayBlocks saw none, nothing says what its pictures show.
+    const unknown = !mine.length && !masks.watched.has(page) && (masks.told || said.masked);
+    const times = unknown ? [{ from: -Infinity, end: Infinity }] : shownTimes(mine, calls, seen);
     for (const p of pictures)
       if (p.page === page && times.some((t) => p.to >= t.from && p.from <= t.end))
         changed.set(p.name, masks.grey);
@@ -533,6 +737,8 @@ export function maskTrace(file: string, masks: TraceMasks): boolean | undefined 
   }
   if (!changed.size) return false;
   writeFileSync(`${file}.tmp`, zip.withChanged(changed));
+  // Windows puts nothing in the place of a file that nobody may write to.
+  chmodSync(file, statSync(file).mode | 0o200);
   renameSync(`${file}.tmp`, file);
   return true;
 }

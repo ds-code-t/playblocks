@@ -77,7 +77,7 @@ export const WHITE = `(?:\\n-(?=\\s)|[^\\S\\ufeff]|[\\u21b5\\u21c6]|\\+|${SLASH}
 
 /** What a page writes between two letters and nobody sees: a soft hyphen, spaces and joiners of no width. */
 const UNSEEN = '\u00ad\u200b\u200c\u200d\u2060\ufeff';
-const UNSEEN_CHAR = new RegExp(`[${UNSEEN}]`, 'g');
+export const UNSEEN_CHAR = new RegExp(`[${UNSEEN}]`, 'g');
 /** The same, as each file writes it. */
 export const UNSEEN_WRITTEN = `(?:${written([...UNSEEN])})`;
 
@@ -125,6 +125,9 @@ export function readAs(from: ReadBack, written: RegExp, as: (part: string) => st
   at = at.subarray(0, said.length + 1);
   return { text: said, at: from.at ? at.map((i) => from.at![i]) : at };
 }
+
+/** A text without what nobody sees in it (`seenLetters`), as one read back; undefined where it holds none. */
+export const asSeen = (said: ReadBack): ReadBack | undefined => readAs(said, UNSEEN_CHAR, () => '');
 
 /** What an address, markup and a text in quotes write for a letter. */
 const WRITTEN =

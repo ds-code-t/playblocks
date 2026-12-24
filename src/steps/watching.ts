@@ -19,7 +19,7 @@ import {
   withoutValue,
   withoutWords,
 } from '../template/index.ts';
-import { eventsAfter, onCutSecrets } from '../records/index.ts';
+import { eventsAfter, onCutSecrets, recordEvent } from '../records/index.ts';
 import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
 import { diagnose, setWatchMasker, Watch, type WatchRow, type WatchStep } from '../watch/index.ts';
 import { bellListens, startBell } from './bell.ts';
@@ -75,12 +75,19 @@ function testWatch(ti: TestInfo | undefined): Watch | undefined {
   return w;
 }
 
+/** The pages the reporter was told of. */
+const toldOf = new WeakSet<Page>();
+
 /** Watch a page the test uses (its own, or one a step opened). Safe to call again. */
 export async function watchPage(ti: TestInfo | undefined, page: Page | undefined): Promise<void> {
   if (!page || typeof page.on !== 'function') return;
   const w = testWatch(ti);
   const step = runningStep();
   if (step && !openedIn.has(page)) openedIn.set(page, step.ref);
+  // Playwright's trace calls the page so: the reporter asks there which of its pages somebody saw.
+  if (ti && w && !toldOf.has(page))
+    recordEvent({ type: 'watched', page: (page as Page & { _guid?: string })._guid, in: ti.outputPath() });
+  toldOf.add(page);
   await w?.attach(page);
   // The timeline in force for the test from its page's start (the master block, the launch block).
   await watchDensity(ti);

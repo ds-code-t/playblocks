@@ -194,6 +194,18 @@ test('a value whose letters are parted by what nobody sees is masked, however a 
   assert.ok(performance.now() - t0 < 1000, `${performance.now() - t0} ms`);
 });
 
+test('a value in base64 is masked where the text says that it is base64, with all that is packed with it', () => {
+  const all = (text: string) => maskAll(text, [{ value: 'ZW4v"Orchid', anyCase: false }], []);
+  const packed = Buffer.from('me:ZW4v"Orchid').toString('base64');
+  assert.equal(all(`  authorization: Basic ${packed}\n x`), '  authorization: Basic ******\n x');
+  assert.equal(all(`url(data:text/css;base64,${packed})`), 'url(data:text/css;base64,******)');
+  const signs = Buffer.from('???>>>ZW4v"Orchid').toString('base64');
+  assert.match(signs, /\/.*\+/);
+  for (const as of [encodeURIComponent(signs), signs.replaceAll('/', '\\/')])
+    assert.equal(all(`u=data:;base64,${as}&x`), 'u=data:;base64,******&x');
+  assert.equal(all(`Basic bWU6b3RoZXI= ${packed}`), `Basic bWU6b3RoZXI= ${packed}`);
+});
+
 test('a whole reply is masked however long it is, and hundreds of values cost a line little', () => {
   const reply = JSON.stringify(Array.from({ length: 900 }, (_, i) => ({ id: i, name: `Ada "${i}" & Bo` })));
   const m = { value: reply, anyCase: false };

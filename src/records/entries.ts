@@ -306,6 +306,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
     if (
       type === 'plan' ||
       type === 'secrets' ||
+      type === 'watched' ||
       type === 'network' ||
       type === 'signals-settings' ||
       type === 'style' ||

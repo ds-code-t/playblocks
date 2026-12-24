@@ -6,14 +6,19 @@
 // hashes more, for what Playwright cut in its middle (`maskCut`).
 import { createHash, createHmac } from 'node:crypto';
 import {
+  apartAt,
+  asSeen,
+  bareIn,
+  bareOf,
   cutForms,
   decoded,
   fieldsAcross,
+  knownApart,
   LEAST_CUT,
-  bareOf,
   MASK,
   maskCut,
   mayTouch,
+  packedIn,
   type ReadBack,
   readings,
   readThrough,
@@ -77,12 +82,22 @@ export interface ToldValues {
   beginnings?: string[];
   /** The letters and digits of each value alone, their case aside: how a code's boxes hold it together. */
   letters?: ToldValues;
+  /** Of letters alone, the sums of those that are the value however a text parts them (`knownApart`). */
+  apart?: ToldSum[];
 }
+
+/** The most letters a value is known by alone: nobody parts a whole reply in groups. */
+const MOST_APART = 200;
+/** How much of a text is looked through for those at a time, and how far on into the next, where one may end. */
+const PIECE = 1 << 20;
+const OVERLAP = 1 << 12;
 
 /** Of values, their letters and digits alone (`ToldValues.letters`): fewer than four stand in two fields by chance. */
 export function lettersToldOf(values: readonly string[]): ToldValues {
-  const { hashes, sums } = toldOf([...new Set(values.map(bareOf))].filter((v) => v.length >= 4));
-  return { hashes, sums };
+  const letters = [...new Set(values.map(bareOf))].filter((v) => v.length >= 4);
+  const { hashes, sums } = toldOf(letters);
+  const apart = letters.filter((v) => knownApart(v) && v.length <= MOST_APART);
+  return { hashes, sums, ...(apart.length ? { apart: apart.map(sumOf) } : {}) };
 }
 
 /** How a value begins, and how it goes on after a number, as hashes. */
@@ -126,6 +141,8 @@ const LOW = 0xffff;
 /** Values by their lengths, each with the quick sum of its letters. */
 class Sums {
   readonly #of = new Map<number, Set<number>>();
+  /** What each letter's place counts for in these sums. */
+  #by = 0;
   /** A mark for how each value begins, by the low end of its first sum: nearly every place of a text is told apart by it. */
   #marks = new Uint8Array(LOW + 1);
 
@@ -139,6 +156,7 @@ class Sums {
   }
 
   add(told: ToldSum[]): void {
+    this.#by = factorNow();
     for (const [n, sum, first] of told) {
       this.#of.set(n, (this.#of.get(n) ?? new Set()).add(sum));
       this.#marks[first & LOW] = 1;
@@ -146,9 +164,12 @@ class Sums {
   }
 
   /** Where these values stand in a text, the longest first and none over another; `has` asks a stretch its hash. */
-  foundIn(text: string, has: (value: string) => boolean): [from: number, to: number][] {
+  foundIn(
+    text: string,
+    has: (value: string, from: number, to: number) => boolean,
+  ): [from: number, to: number][] {
     if (this.empty) return [];
-    const by = factorNow();
+    const by = this.#by;
     /** The sum of all letters up to each place, which gives that of any stretch between two. */
     const upTo = new Int32Array(text.length + 1);
     for (let i = 0; i < text.length; i++) upTo[i + 1] = (Math.imul(upTo[i], by) + text.charCodeAt(i)) | 0;
@@ -168,7 +189,7 @@ class Sums {
     }
     const found: [from: number, to: number][] = [];
     for (const [at, end] of maybe.sort((a, b) => b[1] - b[0] - (a[1] - a[0])))
-      if (found.every(([from, to]) => end <= from || at >= to) && has(text.slice(at, end)))
+      if (found.every(([from, to]) => end <= from || at >= to) && has(text.slice(at, end), at, end))
         found.push([at, end]);
     return found;
   }
@@ -192,6 +213,28 @@ export function replaced(text: string, found: [from: number, to: number][], as: 
   return from ? out + text.slice(from) : text;
 }
 
+/**
+ * What each of some texts that follow each other has of the values cut between them: where these stand in the
+ * whole is told by `stretches`, and one that stands in one text alone is masked as any is.
+ */
+export function partsAcross(
+  texts: readonly string[],
+  stretches: (whole: string) => [from: number, to: number][],
+): [from: number, to: number][][] {
+  let at = 0;
+  const placed = texts.map((text) => {
+    const from = at;
+    at += text.length;
+    return { from, to: at };
+  });
+  const cut = stretches(texts.join('')).filter(([a, b]) => !placed.some((t) => t.from <= a && b <= t.to));
+  return placed.map(({ from, to }) =>
+    cut
+      .filter(([a, b]) => a < to && b > from)
+      .map(([a, b]) => [Math.max(a, from) - from, Math.min(b, to) - from]),
+  );
+}
+
 /** The values a worker told of. */
 export class ToldSecrets {
   readonly #hashes = new Set<string>();
@@ -205,6 +248,8 @@ export class ToldSecrets {
   readonly #touching = new Sums();
   /** The letters and digits of each alone. */
   #letters?: ToldSecrets;
+  /** Where this is of letters alone: those that are the value however a text parts them. */
+  readonly #apart = new Sums();
   #learned = 0;
 
   get size(): number {
@@ -224,16 +269,11 @@ export class ToldSecrets {
     this.#spaced.clear();
     this.#touching.clear();
     this.#letters = undefined;
+    this.#apart.clear();
   }
 
-  add({
-    hashes = [],
-    sums = [],
-    spaced = [],
-    touching = [],
-    beginnings = [],
-    letters,
-  }: Partial<ToldValues>): void {
+  add(told: Partial<ToldValues>): void {
+    const { hashes = [], sums = [], spaced = [], touching = [], beginnings = [], letters, apart = [] } = told;
     if (hashes.some((h) => !this.#hashes.has(h)) || beginnings.some((h) => !this.#beginnings.has(h)))
       this.#learned++;
     for (const h of hashes) this.#hashes.add(h);
@@ -242,6 +282,7 @@ export class ToldSecrets {
     this.#sums.add(sums);
     this.#spaced.add(spaced);
     this.#touching.add(touching);
+    this.#apart.add(apart);
     if (letters) (this.#letters ??= new ToldSecrets()).add(letters);
   }
 
@@ -270,7 +311,7 @@ export class ToldSecrets {
    * word too.
    */
   maskIn(text: string): string {
-    if (!this.size) return text;
+    if (!this.size && !this.#letters) return text;
     const whole = this.#inColours(text, (t) => this.replaceIn(t, MASK));
     return this.#inColours(whole, (t) => this.#maskWords(t));
   }
@@ -320,28 +361,52 @@ export class ToldSecrets {
 
   /**
    * Where the values stand in a text, the longest first: as they are, with other white space between their
-   * words or, in a longer one, none, and as an address, markup or a text in quotes writes them.
+   * words or, in a longer one, none, as an address, markup, a text in quotes or base64 writes them, with what
+   * nobody sees between their letters, and a long one in other groups or in capitals.
    */
   stretchesIn(text: string): [from: number, to: number][] {
     const has = (value: string) => this.has(value);
-    const found = this.#sums.foundIn(text, has);
-    const look = (sums: Sums, { text: said, at }: ReadBack) => {
-      for (const [from, to] of sums.foundIn(said, has)) found.push(at ? [at[from], at[to]] : [from, to]);
+    const found: [from: number, to: number][] = [];
+    const add = (stretches: [from: number, to: number][], at?: Int32Array) => {
+      for (const [from, to] of stretches) found.push(at ? [at[from], at[to]] : [from, to]);
     };
-    const spaced = (said: ReadBack) => {
-      if (!this.#spaced.empty) look(this.#spaced, spacesAsOne(said));
+    const look = (said: ReadBack) => {
+      add(this.#sums.foundIn(said.text, has), said.at);
+      if (!this.#spaced.empty) {
+        const one = spacesAsOne(said);
+        add(this.#spaced.foundIn(one.text, has), one.at);
+      }
       if (this.#touching.empty) return;
       const { text: close, at } = spacesLeftOut({ text: said.text });
-      for (const [from, to] of this.#touching.foundIn(close, has)) {
-        // What stands after the last letter is no part of it.
-        const [first, last] = at ? [at[from], at[to - 1] + 1] : [from, to];
-        found.push(said.at ? [said.at[first], said.at[last]] : [first, last]);
-      }
+      // What stands after the last letter is no part of it.
+      for (const [from, to] of this.#touching.foundIn(close, has))
+        add([at ? [at[from], at[to - 1] + 1] : [from, to]], said.at);
     };
-    spaced({ text });
-    for (const said of readings(text)) {
-      look(this.#sums, said);
-      spaced(said);
+    for (const said of [{ text }, ...readings(text)]) {
+      look(said);
+      const seen = asSeen(said);
+      if (seen) look(seen);
+      add(this.#letters?.apartIn(said.text) ?? [], said.at);
+      for (const { from, to, said: unpacked } of packedIn(said.text))
+        if (this.stretchesIn(unpacked).length) add([[from, to]], said.at);
+    }
+    return found;
+  }
+
+  /** Of letters alone (`ToldValues.letters`): where a text has those of a long value, in whatever case and groups. */
+  apartIn(text: string): [from: number, to: number][] {
+    const found: [from: number, to: number][] = [];
+    if (this.#apart.empty) return found;
+    // A long text is read piece by piece, so what is kept of its letters takes little room.
+    for (let from = 0; from < text.length; from += PIECE) {
+      const piece = text.length > PIECE ? text.slice(from, from + PIECE + OVERLAP) : text;
+      if (!/\p{N}/u.test(piece)) continue;
+      const bare = bareIn(piece);
+      const has = (value: string, a: number, b: number) => !!apartAt(piece, bare, a, b) && this.has(value);
+      for (const [a, b] of this.#apart.foundIn(bare.letters, has)) {
+        const [at, end] = apartAt(piece, bare, a, b)!;
+        found.push([from + at, from + end]);
+      }
     }
     return found;
   }
