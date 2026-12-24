@@ -5,12 +5,13 @@ import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { buttonGesture, type Gesture, gestureKind, styledLetters } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import { norm } from '../snapshot/index.ts';
-import { type PressedField, pressForText, toItsPlace } from './caret.ts';
+import { HANDS_PACE, heldNow, type PressedField, pageTime, pressForText, toItsPlace } from './caret.ts';
 import { inParts, type OutsideNode, typeInParts } from './dateparts.ts';
 import { engineIn, withEngines, worldEngine } from './engines.ts';
+import { inFront, unitOf } from './ownway.ts';
 import { pasteText } from './pasted.ts';
 import { kept } from './session.ts';
-import { emptied, typeReadBack } from './typedin.ts';
+import { emptied, type Keys, typeReadBack } from './typedin.ts';
 import { giveUntold } from './untold.ts';
 
 /** Around what the engine says of the options a dropdown has none of, or that nobody can choose now. */
@@ -233,13 +234,14 @@ async function giving(
   };
   /** The mouse pressed on a field a text goes into, or, where no pointer gets there, the focus put on it. */
   const pressField = (press: () => Promise<void>) => pressToType(g.away === undefined ? press : focus);
+  const choose = () => page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
   const empty = async () => {
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+    await choose();
     await page.keyboard.press('Backspace');
   };
-  const keys = {
-    type: (text: string, between?: () => Promise<void>) =>
-      between ? giveUntold(page, text, 'type', signal, between) : type(text, signal),
+  const keys: Keys = {
+    type: (text, between) => (between ? giveUntold(page, text, 'type', signal, between) : type(text, signal)),
+    choose,
     empty,
   };
   /** The text goes into the field that was pressed for it, its caret in place. */
@@ -256,6 +258,21 @@ async function giving(
   };
   const paste = async (text: string) => {
     if (!(await pasteText(page, text, 'text' in g ? g.filled : undefined))) await insert(text);
+  };
+  /** The same into the field that was pressed for it: one that takes nothing behind its unit gets it in front of that. */
+  const pasteThere = async (text: string) => {
+    const pressed = forText.get(page);
+    const had = await heldNow(pressed?.field);
+    const unit = had && !had.inPlace ? unitOf(inFront(had), text) : '';
+    if (!pressed || !unit) return paste(text);
+    let refused: unknown;
+    await paste(text).catch((e) => void (refused = e));
+    await pageTime(pressed.field, HANDS_PACE);
+    if ((await heldNow(pressed.field))?.text === had!.text) {
+      await toItsPlace(page, pressed, { unit, masked: true });
+      return paste(text);
+    }
+    if (refused) throw refused;
   };
   // Holding a key down or letting it go, wherever the focus is.
   if ('keys' in g && g.hold) {
@@ -279,7 +296,7 @@ async function giving(
       return;
     }
     if ('text' in g && g.how === 'type') return g.pressed ? typeThere(g) : type(g.text, g.signal);
-    if ('text' in g && g.how === 'paste') return paste(g.text);
+    if ('text' in g && g.how === 'paste') return g.pressed ? pasteThere(g.text) : paste(g.text);
     // Where the caret is, at once.
     if ('text' in g && g.how === 'set') return insert(g.text);
     // A point on the page, as a person's pointer goes there.
@@ -352,7 +369,7 @@ async function giving(
       return typeInParts(page, at, kind, g.text, outer, digits, timeout, g.noted);
     }
     const pressed = await pressField(() => at.click(mouse));
-    if (g.how === 'paste') return paste(g.text);
+    if (g.how === 'paste') return pasteThere(g.text);
     if (g.how === 'type') return type(g.text, g.signal);
     return typeThere(g, await emptied(pressed, keys));
   }

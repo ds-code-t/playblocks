@@ -2623,7 +2623,8 @@ export const WORDS: WordDef[] = [
   verb('clear', [does('Any')], 'outcome', {
     tags: ['operates'],
     needs: { thing: 'typeable' },
-    about: 'Empties it: a field, or a part of the Browser such as a cookie.',
+    about:
+      'Empties it: a field, or a part of the Browser such as a cookie. A field that still holds a text fails the step.',
     example: 'clear the "Search" Textbox',
     gives: element('value'),
   }),

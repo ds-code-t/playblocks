@@ -3,8 +3,9 @@
 // lost: the field holds the text jumbled. What was typed is taken out then, and typed once more as a hand types.
 import type { Page } from '@playwright/test';
 import { blanksIn } from '../driver/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, valueShort } from '../registry/index.ts';
 import {
+  arrow,
   endKey,
   HANDS_PACE,
   type Held,
@@ -15,54 +16,31 @@ import {
   toItsPlace,
 } from './caret.ts';
 import type { AskedElement } from './held.ts';
+import {
+  inFront,
+  isEmpty,
+  isItsOwn,
+  isLettersAlone,
+  lettersOf,
+  showsDots,
+  unitOf,
+  wentIn,
+  within,
+} from './ownway.ts';
 
 /** The longest text a mask takes, about. */
 const OF_A_MASK = 64;
 
-/** The letters and digits of a text, without the accents that a field may take off. */
-const lettersOf = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/[^\p{L}\p{N}]+/gu, '')
-    .toLowerCase();
-
-/** Whether the letters of one text are all in another, in their order. */
-function within(some: string, all: string): boolean {
-  let at = 0;
-  for (const c of all) if (c === some[at]) at++;
-  return at === some.length;
-}
-
 /** Whether two texts hold the same letters, in whatever order. */
 const sameLetters = (a: string, b: string) => [...a].sort().join('') === [...b].sort().join('');
 
-/** What a field held in front of its caret. */
-const inFront = ({ text, at }: Held) => text.slice(0, at?.[0]);
-
-/** Whether a field handed on all of a text but its last piece, as a box of tags does. */
-function handedOn(text: string, left: string): boolean {
-  const piece = left.trim();
-  return text.endsWith(piece) && /[\s,;|]$/.test(text.slice(0, -piece.length));
-}
-
-/**
- * Whether a text went into a field as it does by hand: all its letters, in their order, or as many as it takes. A
- * field of digits leaves the letters out, and a box of tags hands on all but the last piece.
- */
-export function wentIn(had: Held, text: string, has: Held): boolean {
-  // A number's own zeros in front go as it is typed into (`0.00`).
-  const want = lettersOf(inFront(had)).replace(/^0+/, '') + lettersOf(text);
-  const got = lettersOf(has.text);
-  if (within(want, got) || (has.full && want.startsWith(got))) return true;
-  if (has.text === had.text) return false;
-  return handedOn(text, has.text) || (/^\d+$/.test(got) && within(want.replace(/\D/g, ''), got));
-}
-
-/** The keys, as Playwright names them, that a text is taken out by. */
-interface Keys {
+/** The keys, as Playwright names them, that a text goes in and out by. */
+export interface Keys {
   /** Type a text; `between` is waited for after each key. */
   type(text: string, between?: () => Promise<void>): Promise<unknown>;
-  /** Choose all that the field holds, and take it out. */
+  /** Choose all that the field holds. */
+  choose(): Promise<void>;
+  /** Choose it, and take it out. */
   empty(): Promise<void>;
 }
 
@@ -82,31 +60,52 @@ export async function emptied({ field }: PressedField, { empty }: Keys): Promise
   return before;
 }
 
-/** How long a field that is to hold a text may take to show any of it, in ms. */
+/** How long a field that is to hold a text, or none, may take to show it, in ms. */
 const SHOWS_IN = 1000;
 
-/**
- * A field that was emptied for a text it is to hold, and holds none of it: it stays empty, or its script put back
- * what it held `before`. It says so itself, but for what is edited in place.
- */
-async function holdsSome(field: AskedElement | undefined, text: string, before: string, own: string) {
-  const letters = lettersOf(text);
-  if (!letters) return;
+/** Whether a field comes to hold what it is to; one edited in place says nothing of it. What it holds in the end, else. */
+async function comesTo(
+  field: AskedElement | undefined,
+  is: (now: Held) => boolean,
+): Promise<string | undefined> {
   for (const end = Date.now() + SHOWS_IN; ; await pageTime(field, 100)) {
     const now = await heldNow(field);
-    if (!now || now.inPlace) return;
-    const got = lettersOf(now.text);
-    if (within(letters, got) || (now.text !== before && now.text !== own && got)) return;
-    if (Date.now() < end) continue;
-    throw new PbError(
-      'E_STATE',
-      `the field took none of the text: ${lettersOf(before) && now.text === before ? 'it holds what it held before' : 'it is still empty'}`,
-      {
-        possibleCause:
-          'this may be because its mask or its rules take no such text, or it hands on what is typed (a box of tags, a scanner), for which `enter` is the word',
-      },
-    );
+    if (!now || now.inPlace || is(now)) return undefined;
+    if (Date.now() >= end) return now.text;
   }
+}
+
+/**
+ * A field that was emptied for a text it is to hold, and holds none of it: it stays empty (its `own` signs alone),
+ * or its script put back what it held `before`. Over that very value, its own way of writing the text is the text.
+ */
+async function holdsSome(field: AskedElement | undefined, text: string, before: string, own: string) {
+  if (!lettersOf(text)) return;
+  const holds = await comesTo(
+    field,
+    (now) => isItsOwn(text, now, own) || (now.text !== before && now.text !== own && !!lettersOf(now.text)),
+  );
+  if (holds === undefined) return;
+  const why =
+    holds === before && lettersOf(before)
+      ? 'it holds what it held before'
+      : isLettersAlone(holds)
+        ? `the page puts ${valueShort(holds)} there`
+        : 'it is still empty';
+  throw new PbError('E_STATE', `the field took none of the text: ${why}`, {
+    possibleCause:
+      'this may be because its mask or its rules take no such text, or it hands on what is typed (a box of tags, a scanner), for which `enter` is the word',
+  });
+}
+
+/** A field that was emptied, and holds a text all the same: what it held, or what its page puts there. */
+async function holdsNone(field: AskedElement | undefined, before: string) {
+  const holds = await comesTo(field, (now) => isEmpty(now.text, before));
+  if (holds === undefined) return;
+  throw new PbError('E_STATE', `the field is not empty: it holds ${valueShort(holds)}`, {
+    possibleCause:
+      'this may be because a script of the page puts a text there where the field has none; `set` gives another in its place',
+  });
 }
 
 /**
@@ -123,13 +122,26 @@ export async function typeReadBack(
   { before, noted }: { before?: string; noted?: (said: string) => void },
 ): Promise<void> {
   const { field } = pressed;
-  const had = await heldNow(field);
+  let had = await heldNow(field);
+  if (!text && before !== undefined) return holdsNone(field, before);
+  // The page puts a text there where the field has none (a 1): it is typed over, as by hand.
+  if (had && !had.inPlace && before !== undefined && isLettersAlone(had.text)) {
+    await keys.choose();
+    had = { ...had, at: [0, had.text.length] };
+  }
   await keys.type(text, had?.phone && (() => pageTime(field, 0)));
   if (!had || had.inPlace) return;
   if (text.length <= OF_A_MASK && had.text.length <= OF_A_MASK)
     await typeAgain(page, pressed, had, text, keys, before !== undefined, noted);
   if (before !== undefined) await holdsSome(field, text, before, had.text);
 }
+
+/** The refusal of a field whose page works against the keys. */
+const stops = (why: string) =>
+  new PbError('E_STATE', why, {
+    possibleCause:
+      'this may be because a script of the page writes the field anew, or moves its caret, while a text is typed',
+  });
 
 /** Look at a text just typed, and type it once more where it did not go in as by hand. */
 async function typeAgain(
@@ -150,58 +162,81 @@ async function typeAgain(
   await pause();
   has = await heldNow(field);
   if (!has || isIn(has)) return;
-  // A mask that took nothing has its caret past the blanks; any other field is emptied for it.
-  const kept = has.text === had.text && had.line && blanksIn(had.text);
-  const again = kept ? '' : await takeOut(page, pressed, had, has, keys);
-  if (again === undefined) return;
+  // A mask that took nothing has its caret past the blanks, or behind its unit; any other field is emptied for it.
+  const unit = unitOf(inFront(had), text);
+  const kept = has.text === had.text && had.line && (unit || blanksIn(had.text));
+  const out = kept
+    ? { masked: true, front: '' }
+    : await takeOut(page, pressed, inFront(had), unit, has, keys);
+  if (!out) return;
   noted?.(
     'the text stood otherwise in the field than it was typed: taken out, and typed again as a hand types',
   );
-  await toItsPlace(page, pressed, true);
-  await keys.type(again + text, pause);
-  const now = (await heldNow(field))?.text;
-  if (!now) return;
-  const stops = (why: string) =>
-    new PbError('E_STATE', why, {
-      possibleCause:
-        'this may be because a script of the page writes the field anew, or moves its caret, while a text is typed',
-    });
+  await toItsPlace(page, pressed, { unit, masked: out.masked });
+  await keys.type(out.front + text, pause);
+  const now = await heldNow(field);
+  if (!now?.text) return;
   await pause();
   if (await isRestless(field, 2 * HANDS_PACE))
     throw stops('the field goes on changing what it holds, with nothing typed any more');
-  const [want, got] = [lettersOf(inFront(had) + text), lettersOf(now)];
-  if (now !== has.text && !within(want, got) && sameLetters(want, got))
+  if (
+    now.text !== has.text &&
+    !wentIn(had, text, now) &&
+    sameLetters(lettersOf(inFront(had) + text), lettersOf(now.text))
+  )
     throw stops('the letters of the text stand in another order in the field than they were typed');
+}
+
+/** Choose what a field holds from a place in it to its end; whether it is chosen so. */
+async function chooseFrom(
+  page: Page,
+  field: AskedElement | undefined,
+  { text, line, rtl }: Held,
+  from: number,
+): Promise<boolean> {
+  await page.keyboard.press(endKey(line));
+  // An arrow goes over a letter as it is drawn (an emoji, one with its accent), so the caret is asked after each.
+  for (let n = text.length - from; n >= 0; n--) {
+    const { at } = (await heldNow(field)) ?? {};
+    if (!at) return false;
+    if (at[0] === from) return true;
+    await page.keyboard.press(`Shift+${arrow(true, rtl)}`);
+  }
+  return false;
 }
 
 /**
  * Take out what was typed: what stands behind what the field held in front of the caret, or, where that stands
- * there no more, all of it. What is to be typed again of what it held; undefined where nothing is to be: of
- * several lines a new one may send them.
+ * there no more, all of it, so that what it shows then is its mask's alone (`masked`). The `front` is what is to be
+ * typed again of what it held, without its unit. Undefined where nothing is to be typed: of several lines a new one may
+ * send them.
  */
 async function takeOut(
   page: Page,
   pressed: PressedField,
-  had: Held,
+  front: string,
+  unit: string,
   has: Held,
   keys: Keys,
-): Promise<string | undefined> {
+): Promise<{ front: string; masked: boolean } | undefined> {
   const { field } = pressed;
-  const front = inFront(had);
   const pause = () => pageTime(field, HANDS_PACE);
-  const more = has.text.length - front.length;
-  if (has.at && has.text.startsWith(front) && more && (lettersOf(front) || !has.line)) {
-    await page.keyboard.press(endKey(has.line));
-    for (let n = more; n > 0; n--) await page.keyboard.press('Shift+ArrowLeft');
-    await page.keyboard.press('Backspace');
-    await pause();
-    const left = (await heldNow(field))?.text;
-    if (left?.startsWith(front) && !lettersOf(left.slice(front.length))) return '';
+  if (has.at && has.text.startsWith(front) && has.text !== front) {
+    if (await chooseFrom(page, field, has, front.length)) {
+      await page.keyboard.press('Backspace');
+      await pause();
+      const left = (await heldNow(field))?.text;
+      if (left?.startsWith(front) && !lettersOf(left.slice(front.length)))
+        return { front: '', masked: false };
+    } else await page.keyboard.press(endKey(has.line));
   }
   if (!has.line) return undefined;
   await emptied(pressed, keys);
   await pause();
   // The signs that the mask itself writes stand there again.
   const own = (await heldNow(field))?.text ?? '';
-  return [...front].filter((c, i) => c !== own[i]).join('');
+  if (showsDots(front) && !showsDots(own))
+    throw stops('the text went astray, and what the field held shows as dots, so it cannot be typed again');
+  const held = [...front.slice(0, front.length - unit.length)];
+  return { front: held.filter((c, i) => c !== own[i]).join(''), masked: true };
 }

@@ -85,7 +85,7 @@ Brings a thing to a state, however its type gets there.
 
 - `accept`: Accepts a dialog, as its OK button does: a prompt keeps the text it has. After a phrase it is for the dialog that phrase opens, on each of the things it is on. `accept the Dialog`
 - `attach`: Gives a file to a file upload: a file by its name, or a new File made first. `attach "report.pdf" to the File Upload`
-- `clear`: Empties it: a field, or a part of the Browser such as a cookie. `clear the "Search" Textbox`
+- `clear`: Empties it: a field, or a part of the Browser such as a cookie. A field that still holds a text fails the step. `clear the "Search" Textbox`
 - `close`: Closes it, whatever closing takes for its type. `close the "Welcome" Dialog`
 - `collapse`: Closes it so what it holds is hidden. `collapse the "Details" Expandable Section`
 - `dismiss`: Dismisses a dialog or a message, as its cancel or close does. `dismiss the Dialog`

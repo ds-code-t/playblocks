@@ -137,7 +137,7 @@ test('a text goes in where a mask has room for it, and one a field does not take
         ['(555) 123-4567', '(4539) 1488-0343-6467', '(9999) 8888-7777-6666'],
         where,
       );
-      assert.deepEqual(emptied!.filter((id) => id !== 'each').sort(), ['card', 'code', 'marks'], where);
+      assert.deepEqual(emptied!.filter((id) => id !== 'each').sort(), ['card', 'code'], where);
       for (const [line, why] of [
         [
           'enter "9" into the "Phone" Textbox',
