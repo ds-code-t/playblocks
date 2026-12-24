@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ga of docs/plan.md, urgent for 1 and 2: secrets in an app's pictures (the pass of 5dr), to completion
 started: 2026-12-24T04:51:58Z
-last seen: 2026-12-24T06:07:11Z
+last seen: 2026-12-24T06:25:38Z
 inbox mark: 2026-12-24T06:09:29Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-24T06:09:29Z
 - 2026-12-24T05:32:35Z built with guards; full check and the app and limit files on Chrome run now
 - 2026-12-24T05:41:43Z the unit tests of the whole check run; the browser files after them
 - 2026-12-24T05:58:58Z check green on eb35f1246; browser files run, the first 7 green
+- 2026-12-24T06:25:38Z rebased on 5ft's main; 31 browser files green before; the whole check runs on this tree
