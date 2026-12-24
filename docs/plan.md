@@ -35,7 +35,6 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 ### Free now
 
 - **5ej. Passes: step 5ca.** Waits on: nothing. Its line under "Second pass".
-- **5eu. Passes: step 5eh (secrets in clear).** Waits on: nothing. Its line under "Second pass".
 - **5ev. Passes: step 5dm (a secret in Playwright's trace).** Waits on: nothing. Its line under "Second pass".
 - **5ex. Passes: step 5em (every loop on a list that reloads).** Waits on: nothing. Its line under "Second pass".
 - **5ez. Passes: step 6b-11 (steps lost in the Workbench).** Waits on: nothing. Its line under "Second pass".
