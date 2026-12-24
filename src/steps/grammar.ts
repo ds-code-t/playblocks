@@ -122,6 +122,15 @@ export const goesOn = (a: StepAction): boolean =>
   !!a.gesture || ((!!a.chained || !a.target) && a.word !== 'wait for' && isGesture(a, verbRead(a.word)));
 
 /**
+ * Whether a phrase gives an input itself, to its thing or where the focus is: no wait, no answer to a Dialog, and
+ * nothing that runs others.
+ */
+export const givesInput = (a: StepAction): boolean =>
+  a.word !== 'wait for' &&
+  !a.dialog &&
+  (isGesture(a, verbRead(a.word)) || (!!a.target && !!verbRead(a.word)?.tags?.includes('operates')));
+
+/**
  * Whether a phrase may work the page, so that what comes to it next is of its doing: any but a check, what
  * leads to others, a word tagged `quiet`, a name given or set, a setting, and one that does nothing.
  */

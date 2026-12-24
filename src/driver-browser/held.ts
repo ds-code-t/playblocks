@@ -113,6 +113,8 @@ const callOn = (
 
 /** What is asked of the element with the focus is kept under this name, let go at once. */
 const FOCUSED = 'pb-focused';
+/** What is held of it for longer: DevTools has it under the name of what it was made of, where none is given. */
+const HOLDS = 'pb-holds';
 
 /**
  * The element with the focus in a document, in the shadow root it is called on, or where the element it is called on
@@ -165,6 +167,8 @@ export interface Focused {
     ask: (this: Element, ...of: A) => T | Promise<T>,
     ...of: A
   ): Promise<{ said?: T }>;
+  /** What a question makes of it there, held to be asked something else; undefined where the page went away over it. */
+  hold<T extends object>(make: (this: Element) => T): Promise<AskedElement<T> | undefined>;
 }
 
 /**
@@ -175,15 +179,15 @@ export async function focused(page: Page): Promise<Focused | undefined> {
   const others = page.frames().filter((f) => f !== page.mainFrame());
   const all = await Promise.all([page, ...others].map((of) => worldsOf(of).catch(() => undefined)));
   for (const w of all) {
-    const asked = new Set<string>();
+    const seen = new Set<string>();
     for (const [world, frame] of w?.frames ?? []) {
-      if (asked.has(frame)) continue;
+      if (seen.has(frame)) continue;
       const { cdp } = w!;
       const free = () =>
         void cdp.send('Runtime.releaseObjectGroup', { objectGroup: FOCUSED }).catch(() => {});
       const objectId = await focusedIn(cdp, world).then(
         (id) => {
-          asked.add(frame);
+          seen.add(frame);
           return id;
         },
         // A document gone meanwhile.
@@ -200,6 +204,12 @@ export async function focused(page: Page): Promise<Focused | undefined> {
           callOn(cdp, objectId, ask, of)
             .then((result) => (result ? { said: result.value } : {}))
             .finally(free),
+        hold: (make) =>
+          callOn(cdp, objectId, make, [], { objectGroup: HOLDS })
+            .then((it) =>
+              it?.objectId === undefined ? undefined : asked<ReturnType<typeof make>>(cdp, it.objectId),
+            )
+            .finally(free),
       };
     }
   }
@@ -210,21 +220,18 @@ export async function focused(page: Page): Promise<Focused | undefined> {
 const NO_ANSWER = 1000;
 
 /** An element held in an isolated world of its document, to be asked from outside as often as it takes. */
-export interface AskedElement {
+export interface AskedElement<E extends object = Element> {
   /**
    * Ask it something, now or in a while: undefined where its document is gone, or gives no answer. The question
    * is serialized: nothing outside it is used.
    */
-  ask<A extends unknown[], T>(
-    what: (this: Element, ...of: A) => T | Promise<T>,
-    ...of: A
-  ): Promise<T | undefined>;
+  ask<A extends unknown[], T>(what: (this: E, ...of: A) => T | Promise<T>, ...of: A): Promise<T | undefined>;
   /** The element that has the focus where this one stands. */
   focus(): Promise<AskedElement | undefined>;
   free(): void;
 }
 
-function asked(cdp: CDPSession, objectId: string): AskedElement {
+function asked<E extends object = Element>(cdp: CDPSession, objectId: string): AskedElement<E> {
   /** What is asked, or nothing once it is late. */
   const inTime = async <T>(answer: Promise<T>): Promise<T | undefined> => {
     let late: NodeJS.Timeout | undefined;

@@ -23,8 +23,13 @@ export async function betweenPhrases(
   // Dropping focus is a script of PlayBlocks' own in its isolated world: it needs the level isolated.
   if (rule === 'any' || (rule === 'text' && typesText(a))) {
     mayRun('dropping focus between phrases (the setting focus)', 'isolated', reachOf('steps'));
-    // Where another line had the hands since, the focus is where that one put it.
-    await withHands(page, async ({ waited }) => (waited ? undefined : dropFocus(page)));
+    await withHands(page, async (hands) => {
+      const left = hands.left();
+      if (!left) return dropFocus(page);
+      // Another line had the hands since, and the focus is where that one put it: this one has it nowhere.
+      left.focus = () => dropFocus(page).then(() => true);
+      hands.none();
+    });
   }
   const pause = next.chained ? st.chainedPause : st.phrasePause;
   if (pause > 0) await new Promise((r) => setTimeout(r, pause));

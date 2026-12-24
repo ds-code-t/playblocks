@@ -426,6 +426,9 @@ async function windowPixels(h: DriverHost): Promise<string> {
     : "the window's picture shows content the tree does not: text from the picture needs the OCR plugin";
 }
 
+/** Something that a step may not close came over an element as it was brought into view: it is waited for, as one that was there before. */
+class CameOver extends Error {}
+
 /**
  * Perform reveal actions, re-snapshot, and find the same element again. Revealing can uncover
  * new steps (expanding a section can push content below the fold), so this repeats a few times.
@@ -440,43 +443,11 @@ export async function revealOn(
 ): Promise<{ snap: Snapshot; node: SNode; did: string }> {
   const did: string[] = [];
   let cur = { snap, node };
-  for (let round = 0; round < 4; round++) {
-    if (cur.node.level === 'visible' || !cur.node.reveal) return { ...cur, did: did.join(', ') };
+  const shows = () => cur.node.level === 'visible' || !cur.node.reveal;
+  /** The same element in a look of now. */
+  const lookAgain = async () => {
     const at = cur;
     const id = own('find', () => identityIn(at.snap, at.node, h.driver.liveOf?.(), ledOf(at.node)?.()));
-    const steps = cur.node.reveal;
-    // What a step may do on its own (setting "reveal"): a reveal that is off is the test's to say.
-    const off = allow ? steps.filter((s) => allow[s.action] === false) : [];
-    if (off.length) {
-      const say = off.map((s) => revealWords(cur.snap, s)).join(', then ');
-      const allowLine = `reveal: { ${[...new Set(off.map((s) => `${s.action}: true`))].join(', ')} } would let steps do it on their own`;
-      throw new PbError(
-        'E_STATE',
-        `${describeNode(cur.snap, cur.node)} is not visible: a person would first ${say}`,
-        {
-          // Hover-only content is not displayed until hovered: "appears on hover".
-          possibleCause: off.some((s) => s.action === 'hover')
-            ? `appears on hover: it may show only while the mouse is over it, and the test may not ${say} first (${allowLine})`
-            : `the test may not ${say} first, and the setting reveal keeps steps from doing it on their own (${allowLine})`,
-        },
-      );
-    }
-    // Each time a step opens something by itself, the run log says so; a
-    // failure below says what it tried ("still not visible after: ...").
-    const opens = steps.filter((x) => x.action !== 'scroll');
-    if (opens.length) {
-      const said = opens.map((x) => revealWords(cur.snap, x)).join(', then ');
-      recordEvent({
-        type: 'log',
-        level: 'warn',
-        msg: `opened by itself (reveal: ${[...new Set(opens.map((x) => x.action))].join(', ')} on): ${said}`,
-      });
-      opened?.(said);
-    }
-    await h.input(() => h.driver.reveal(steps));
-    did.push(revealText(cur.node.reveal));
-    if (steps.every((s) => s.action === 'scroll') && (await h.scrolledTo?.(cur.snap, cur.node)))
-      return { ...cur, did: did.join(', ') };
     const fresh = frameOn(h, await h.snap());
     const again = (asWritten?: SNode[]) =>
       own('find', () => replay(fresh, id, { ...limits(), liveOf: h.driver.liveOf?.(), query: asWritten }));
@@ -491,6 +462,64 @@ export async function revealOn(
     }
     cur = { snap: fresh, node: fresh.node(noted(found).ref) };
     ledTo(cur.node, () => id);
+  };
+  /** What a step may do on its own (setting "reveal"): a reveal that is off is the test's to say. */
+  const mayDo = () => {
+    const steps = cur.node.reveal!;
+    const off = allow ? steps.filter((s) => allow[s.action] === false) : [];
+    if (!off.length) return steps;
+    if (cur.snap !== snap && coverOn(cur, 0, allow)) throw new CameOver();
+    const say = off.map((s) => revealWords(cur.snap, s)).join(', then ');
+    const allowLine = `reveal: { ${[...new Set(off.map((s) => `${s.action}: true`))].join(', ')} } would let steps do it on their own`;
+    throw new PbError(
+      'E_STATE',
+      `${describeNode(cur.snap, cur.node)} is not visible: a person would first ${say}`,
+      {
+        // Hover-only content is not displayed until hovered: "appears on hover".
+        possibleCause: off.some((s) => s.action === 'hover')
+          ? `appears on hover: it may show only while the mouse is over it, and the test may not ${say} first (${allowLine})`
+          : `the test may not ${say} first, and the setting reveal keeps steps from doing it on their own (${allowLine})`,
+      },
+    );
+  };
+  const bringUp = async (steps: RevealAction[]) => {
+    // Each time a step opens something by itself, the run log says so; a
+    // failure below says what it tried ("still not visible after: ...").
+    const opens = steps.filter((x) => x.action !== 'scroll');
+    if (opens.length) {
+      const said = opens.map((x) => revealWords(cur.snap, x)).join(', then ');
+      recordEvent({
+        type: 'log',
+        level: 'warn',
+        msg: `opened by itself (reveal: ${[...new Set(opens.map((x) => x.action))].join(', ')} on): ${said}`,
+      });
+      opened?.(said);
+    }
+    await h.driver.reveal(steps);
+    did.push(revealText(steps));
+  };
+  for (let round = 0; round < 4; round++) {
+    if (shows()) return { ...cur, did: did.join(', ') };
+    mayDo();
+    // How far to scroll, the scroll and the look after it are one input: a line beside this one scrolls the page too.
+    const stands = await h.input(async (hands) => {
+      const now = async () => {
+        if (hands.waited) await lookAgain();
+        return shows() ? [] : mayDo();
+      };
+      const steps = await now().catch((e) => {
+        hands.none();
+        throw e;
+      });
+      const scrolls = steps.every((s) => s.action === 'scroll');
+      // Nothing goes on from a scroll: what comes over the thing meanwhile is waited for with the hands free.
+      if (scrolls) hands.none();
+      if (!steps.length) return;
+      await bringUp(steps);
+      if (scrolls && (await h.scrolledTo?.(cur.snap, cur.node))) return true;
+      await lookAgain();
+    });
+    if (stands) return { ...cur, did: did.join(', ') };
   }
   if (cur.node.level === 'visible') return { ...cur, did: did.join(', ') };
   // Never suggest what was just tried and failed ("try: dismiss n40" after four dismisses had
@@ -555,9 +584,23 @@ export function revealWords(snap: Snapshot, s: RevealAction): string {
 export const usesEnabled = (g: Gesture): boolean =>
   !('focus' in g || 'scroll' in g || ('pointer' in g && g.pointer === 'move'));
 
-/** Whether a person gets to a node as it stands, or would once the wheel brings it into view, where `scrolls`. */
-export const inReach = (n: SNode, scrolls: boolean): boolean =>
-  n.level === 'visible' || (scrolls && !!n.reveal?.length && n.reveal.every((r) => r.action === 'scroll'));
+/**
+ * Whether something clear lies over a node, or over what the page draws for it, that a press there lands on: a
+ * dialog's backdrop that dims nothing. What holds the node is none: the press may be the node's all the same.
+ */
+function underClear(snap: Snapshot, n: SNode): boolean {
+  const drawn = n.press === undefined ? undefined : snap.byRef.get(n.press);
+  return [n, drawn].some((x) => {
+    const taker = x?.taker === undefined ? undefined : snap.byRef.get(x.taker)?.el;
+    return !!taker && !taker.contains(x!.el) && !(drawn && drawn.el.contains(taker));
+  });
+}
+
+/** Whether a press gets to a node as it stands, or would once the wheel brings it into view, where `scrolls`. */
+export function inReach({ snap, node: n }: { snap: Snapshot; node: SNode }, scrolls: boolean): boolean {
+  if (n.level === 'visible') return !underClear(snap, n);
+  return scrolls && !!n.reveal?.length && n.reveal.every((r) => r.action === 'scroll');
+}
 
 /** Why one that stayed disabled took no input, as the line calls it. */
 export const switchedOff = (said: string): PbError =>
@@ -882,8 +925,13 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       // Covered by something a step may not close on its own: a cover often goes by itself, so it
       // is waited for until the step's time, then said.
       const covered = coverOn(loc, timeout, allow, () => saidOf(q));
-      if (!covered) return (await revealOn(h, loc.snap, loc.node, allow, asWritten, o.opened)).node;
-      if (Date.now() >= end) throw covered;
+      if (!covered)
+        try {
+          return (await revealOn(h, loc.snap, loc.node, allow, asWritten, o.opened)).node;
+        } catch (e) {
+          if (!(e instanceof CameOver)) throw e;
+        }
+      if (covered && Date.now() >= end) throw covered;
       await sleep(Math.min(200, end - Date.now()));
     }
   };
@@ -1158,10 +1206,10 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       return usesEnabled(g) ? enabled(n, q) : Promise.resolve(n);
     },
     async takes(n, g) {
-      const node = (await again(n))?.node;
-      if (!node || (usesEnabled(g) && node.states.includes('disabled'))) return undefined;
+      const at = await again(n);
+      if (!at || (usesEnabled(g) && at.node.states.includes('disabled'))) return undefined;
       // On a page a press brings its element into view.
-      return mode !== 'human' || inReach(node, !!h.page) ? node : undefined;
+      return mode !== 'human' || inReach(at, !!h.page) ? at.node : undefined;
     },
     root: async () => {
       const scope = o.state().scope;

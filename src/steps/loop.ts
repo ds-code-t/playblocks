@@ -17,7 +17,7 @@ import {
 } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError, valueShort } from '../registry/index.ts';
-import { inLine } from '../driver/index.ts';
+import { inLine, type Phrases } from '../driver/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { type Operand, rangeOf, saysOne, standsFor, type Value } from '../lexicon/index.ts';
 import { currentSettings, type TriggerItem } from '../settings/index.ts';
@@ -32,7 +32,7 @@ import {
   truthy,
 } from '../template/index.ts';
 import { noDialog } from './answers.ts';
-import { goesOn, isCheck, listOf, said, type StepAction } from './grammar.ts';
+import { givesInput, goesOn, isCheck, listOf, said, type StepAction } from './grammar.ts';
 import { onlyPlaces } from './itvalue.ts';
 import type { IfItFails } from './modes.ts';
 import { onEachHeld } from './inownwords.ts';
@@ -288,7 +288,7 @@ export interface LoopSide<C> {
    * Do a phrase once more than the one that is answered: a Dialog it opens is dismissed, where the browser does
    * not do that by itself, or another line has an answer ready.
    */
-  unanswered?<T>(fn: () => Promise<T>, c: C): Promise<T>;
+  unanswered?<T>(a: StepAction, fn: () => Promise<T>, c: C): Promise<T>;
   /** Phrases joined by `->`: one gesture, nothing between them. `run` does them, by the side of what is in one. */
   gesture?(group: StepAction[], c: C, run: (inside: LoopSide<C>, c: C) => Promise<unknown>): Promise<unknown>;
   /** After a phrase, before the next (a name kept, focus dropped, a pause). */
@@ -325,12 +325,40 @@ function answering(actions: readonly StepAction[], from: number): Follows | unde
   return end > from ? { phrases: actions.slice(from, end), done: 0 } : undefined;
 }
 
+/**
+ * How long a line keeps the mouse and the keyboard for a Dialog that is to come of its input (ms), so that one
+ * that comes late is not taken for another line's. Then it may be another line that brings it.
+ */
+const DIALOG_IN = 1000;
+
+/** Wait for a Dialog that what stands before opens: past `DIALOG_IN` the others have their turn. */
+async function forDialog<T>(line: Phrases, fn: () => Promise<T>): Promise<T> {
+  const late = setTimeout(() => line.letsGo(), DIALOG_IN);
+  try {
+    return await fn();
+  } finally {
+    clearTimeout(late);
+  }
+}
+
+/**
+ * Whether the phrase at a place in a line goes on from the one before it. An answer to a Dialog goes on from the
+ * input that opens it.
+ */
+function staysWith(actions: readonly StepAction[], at: number): boolean {
+  const a = actions[at];
+  if (!a?.dialog) return !!a && goesOn(a);
+  const opens = actions.slice(0, at).findLast((x) => !x.dialog);
+  return !!opens && givesInput(opens);
+}
+
 /** Run a phrase with the answers made ready that those after it give to its Dialogs, and keep how that went. */
 async function withAnswer<C>(
   a: StepAction,
   after: Follows,
   side: LoopSide<C>,
   c: C,
+  line: Phrases,
   run: () => Promise<unknown>,
 ): Promise<unknown> {
   const { phrases } = after;
@@ -367,7 +395,9 @@ async function withAnswer<C>(
     a.turn = undefined;
   }
   if (readied.told) return result;
-  while (after.done < phrases.length && (await readied.given(after.done))) after.done++;
+  await forDialog(line, async () => {
+    while (after.done < phrases.length && (await readied.given(after.done))) after.done++;
+  });
   after.none = after.done < phrases.length;
   if (after.none) readied.back();
   return result;
@@ -430,8 +460,7 @@ export const runPlan = <C>(
   c: C,
   nested = false,
   follows?: Follows,
-): Promise<unknown> =>
-  inPhrases(() => inLine((begins) => runPhrases(actions, side, c, nested, follows, begins)));
+): Promise<unknown> => inPhrases(() => inLine((line) => runPhrases(actions, side, c, nested, follows, line)));
 
 async function runPhrases<C>(
   actions: StepAction[],
@@ -439,7 +468,7 @@ async function runPhrases<C>(
   c: C,
   nested: boolean,
   follows: Follows | undefined,
-  begins: (goesOn: boolean, nextDoes: boolean) => void,
+  line: Phrases,
 ): Promise<unknown> {
   let result: unknown;
   /** The last action ran the nested steps itself, at its own end. */
@@ -457,7 +486,7 @@ async function runPhrases<C>(
   for (let i = 0; i < actions.length; i++) {
     phraseBegins();
     let a = actions[i] === unopened ? { ...actions[i], unopened: true as const } : actions[i];
-    begins(goesOn(a), !!actions[i + 1] && goesOn(actions[i + 1]!));
+    line.begins(staysWith(actions, i), staysWith(actions, i + 1));
     /** The phrase after gave its answer, so it is done, or no Dialog came for it. */
     const goOn = (after?: Follows) => {
       if (after) i += after.done;
@@ -576,8 +605,9 @@ async function runPhrases<C>(
     for (let k = 1; k <= times; k++) {
       const one = k > 1 ? { ...once, again: true as const } : once;
       const run = () => side.phrase(one, at);
-      if (after && k === times) result = await withAnswer(one, after, side, c, run);
-      else result = after && side.unanswered ? await side.unanswered(run, c) : await run();
+      if (after && k === times) result = await withAnswer(one, after, side, c, line, run);
+      else if (after && side.unanswered) result = await side.unanswered(one, run, c);
+      else result = await (a.dialog ? forDialog(line, run) : run());
     }
     if (at !== c) side.leave(c, at);
     // What asks or says where to look does nothing: a thing that goes after it is as one that went before.

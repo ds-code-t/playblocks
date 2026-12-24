@@ -1,6 +1,6 @@
 // Running reusable steps on a Playwright page. pb() is an ordinary function call that
 // wraps the plan in test.step, so reports show the sentence.
-import { withHands } from '../driver/index.ts';
+import { asOne, withHands } from '../driver/index.ts';
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import './ofkind.ts';
@@ -301,6 +301,7 @@ import {
   actsOnElement,
   type AppRef,
   endsDialog,
+  givesInput,
   failureSlot,
   isCheck,
   leads,
@@ -514,8 +515,9 @@ export function usePage(page: Page, testInfo: TestInfo | undefined = info()): vo
 
 let defaultPage: Page | undefined;
 
-// What a step does with the steps in it goes on where they are, and moves nobody beside it.
-useStepRunner((fn) => ownStrand(info(), fn));
+// What a step does with the steps in it goes on where they are, and moves nobody beside it. They share the mouse and
+// the keyboard as one, beside other lines at once.
+useStepRunner((fn) => ownStrand(info(), () => asOne(fn)));
 onFlowStart(async (scope, opts) => {
   await holdForFlow(scope);
   if (opts.profile) await startProfile(scope, opts.profile as string | SettingsPatch);
@@ -2941,15 +2943,15 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       );
       answers.push({ action: p.dialog!, text });
     }
-    const readied = readyAll(session!.answers, answers);
+    const readied = readyAll(session!.answers, answers, givesInput(a));
     return {
       ...readied,
       given: (k) => waiting(next[k]!, ctx, () => readied.given(k, waitOf(ctx))),
     };
   },
-  unanswered(fn, { session }) {
+  unanswered(a, fn, { session }) {
     // The browser dismisses it by itself, but where an answer is ready for another line's.
-    return session?.answers.ready ? unspoken(session.answers, fn) : fn();
+    return session?.answers.ready ? unspoken(session.answers, fn, givesInput(a)) : fn();
   },
   async gesture(group, ctx, run) {
     const a = group[0];
@@ -4249,7 +4251,7 @@ async function dialogStep(a: StepAction, ctx: RunCtx): Promise<void> {
   const seen = s.dialogs ?? 0;
   if (!a.unopened) {
     const answer: Answer = { action: a.dialog!, text: a.value !== undefined ? writtenText(a) : undefined };
-    s.answers.add(answer);
+    s.answers.add([answer]);
     if (await s.answers.givenIn(answer, waitOf(ctx))) return;
   }
   throw noDialog(

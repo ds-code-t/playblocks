@@ -7,6 +7,7 @@ export { CalledOff, giveGesture, noPointer, orCalledOff } from './gesture.ts';
 export { turnWheel } from './wheel.ts';
 export { goInHistory } from './history.ts';
 export { inParts } from './dateparts.ts';
+export { keepFocus } from './refocus.ts';
 export { openCopy } from './copy.ts';
 export {
   livePicture,

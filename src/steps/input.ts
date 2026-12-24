@@ -94,15 +94,17 @@ async function keysOf(a: StepAction, k: DoKit): Promise<void> {
   }
 }
 
-// Keys go to the element, focused first, or to whatever has the focus.
+// Keys go to the element, focused first: the one the phrase names, or the field the context gives. Else they go to
+// whatever has the focus.
 defineDoer('press', async (a, k) => {
-  if (!a.target) return giveKeys(a, k);
-  await k.surface.each(a, a.target, (hit) =>
+  const on = (hit: unknown) =>
     inOneGo(async () => {
       await k.surface.input(hit, { focus: true });
       await giveKeys(a, k);
-    }),
-  );
+    });
+  if (a.target) return k.surface.each(a, a.target, on);
+  const here = await k.surface.here();
+  return here ? on(here) : giveKeys(a, k);
 });
 
 const lettersOf = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, '');

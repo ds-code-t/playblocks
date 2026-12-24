@@ -151,9 +151,9 @@ export interface Driver {
   /**
    * Press on an element and move to another element (to.ref) or by an offset (to.dx, to.dy), then
    * let go, the way a person drags. `from` and `on`: where on the one and on the other, when that is not
-   * its middle.
+   * its middle. What is dragged is waited for in `waits`, as for a press.
    */
-  drag?(ref: string, to: DragTo): Promise<void>;
+  drag?(ref: string, to: DragTo, waits?: MayWait): Promise<void>;
   /** Perform reveal actions the way a person would. */
   reveal(steps: RevealAction[]): Promise<void>;
   wait(cond: WaitCondition, timeoutMs?: number): Promise<void>;

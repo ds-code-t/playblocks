@@ -1,7 +1,7 @@
 // Reusable step sentences run on any driver (browser or desktop) through the snapshot
 // engine: each phrase finds its element in a fresh snapshot and acts by ref. This is how
 // pb() sentences run on desktop targets, where there are no Playwright locators.
-import type { Driver, Gesture, MayWait } from '../driver/index.ts';
+import type { DragTo, Driver, Gesture, MayWait } from '../driver/index.ts';
 import { defineOp, type OpContext, PbError, raceSignal } from '../registry/index.ts';
 import { EndSignal } from '../data/index.ts';
 import {
@@ -80,10 +80,10 @@ async function runNoted(
           return target.act(ref, gesture, waits);
         };
       if (prop === 'drag' && typeof target.drag === 'function')
-        return (ref: string, to: { ref?: string; dx?: number; dy?: number }) => {
+        return (ref: string, to: DragTo, waits?: MayWait) => {
           stopped();
           if (doings) noteActed(doings, ref, base.last);
-          return target.drag!(ref, to);
+          return target.drag!(ref, to, waits);
         };
       const v = Reflect.get(target, prop, receiver);
       return typeof v === 'function'
@@ -158,7 +158,10 @@ async function runNoted(
     timer = setInterval(() => {
       if (!s.watch?.openDialog || answering) return;
       // An answer a dialog phrase has ready (`click …, then dismiss the Dialog`) is given at once, and the step goes on.
-      if (s.answers.ready) {
+      const next = s.answers.next(s.page);
+      // That of another step at once on the session gives it itself, and tells of it.
+      if (next?.by && next.by !== host) return;
+      if (next) {
         answering = true;
         void answerOpen(s)
           .then((a) => a && answered.push(a))
@@ -226,7 +229,7 @@ function firstDialogPhrase(sentence: string): Answer | undefined {
 /** Answer the open page dialog with the answer that is ready, if one is. Returns what was done. */
 async function answerOpen(s: Session): Promise<string | undefined> {
   const open = s.watch?.openDialog;
-  const own = open && s.answers.give();
+  const own = open && s.answers.give(s.page);
   if (!own) return undefined;
   s.watch!.openDialog = undefined;
   await answerDialog(open.answer, own);
@@ -295,10 +298,10 @@ async function stepOn(
   // A sentence that starts by answering the dialog open now (`accept the Dialog`, `answer "Ava" to the
   // Dialog`) answers it before anything else; then the page is free for the rest: a dialog step answers
   // the dialog that is open.
-  if (s.watch?.openDialog && !s.answers.ready) {
+  if (s.watch?.openDialog && !s.answers.next(s.page)) {
     const first = firstDialogPhrase(i.sentence);
     if (first) {
-      s.answers.add(first);
+      s.answers.add([first]);
       s.answeredEarly = true;
     }
   }

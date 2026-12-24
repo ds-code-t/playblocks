@@ -12,7 +12,7 @@ import type { DrawnParts } from './frame.ts';
 import { kept, outside, screenScale } from './session.ts';
 import { type PictureBox, shot } from './shot.ts';
 import { boxesRead, type ReadReply } from './showing.ts';
-import { giveGesture } from './gesture.ts';
+import { giveGesture, orCalledOff } from './gesture.ts';
 import { turnWheel } from './wheel.ts';
 import type { OutsideNode } from './dateparts.ts';
 import {
@@ -907,35 +907,43 @@ export class BrowserDriver implements Driver {
     return { frame, cdp, backendNodeId };
   }
 
-  /** Drag an element onto another one, or by an offset in pixels, with the real mouse. */
-  async drag(ref: string, to: DragTo): Promise<void> {
+  /**
+   * Drag an element onto another one, or by an offset in pixels, with the real mouse. What is dragged has to take a
+   * press where it stands; where it goes may lie under what is in the hand.
+   */
+  async drag(ref: string, to: DragTo, waits?: MayWait): Promise<void> {
     const timeout = this.#through.get(ref)?.timeout ?? this.timeout;
-    /** The spot of an element, or its middle. */
-    const spotOf = async (r: string, spot: DragTo['on']) => {
+    /** The spot of an element, or its middle; `taken`: the mouse goes there, once a press gets to it. */
+    const spotOf = async (r: string, spot: DragTo['on'], taken?: true) => {
       const el = (await this.#at(r)) as Locator;
       // One the page draws anew between the two is asked again.
       for (const end = Date.now() + timeout; ; await this.page.waitForTimeout(40)) {
         const was = await el.boundingBox({ timeout });
         const position = was ? (spot ?? { x: was.width / 2, y: was.height / 2 }) : undefined;
         // It is brought in where that very place is out of sight, and no further.
-        await el.hover({ timeout, position, force: true, trial: true }).catch(() => {});
+        if (taken) await orCalledOff(waits, (o) => el.hover({ timeout, position, ...o }));
+        else await el.hover({ timeout, position, force: true, trial: true }).catch(() => {});
         const b = was && (await el.boundingBox({ timeout }));
         if (b) return [b.x + position!.x, b.y + position!.y] as const;
         if (Date.now() >= end) throw new PbError('E_STATE', `element ${r} is not on screen`);
       }
     };
     const m = this.page.mouse;
-    let end: readonly [number, number];
+    /** Where it was taken hold of. */
+    let [x, y] = [0, 0];
     await dragIt(
       this.page,
       await this.#at(ref),
       {
+        // Where it goes is brought in sight first: nothing stands between the mouse on what is dragged and its press.
         reach: async () => {
-          const [x, y] = await spotOf(ref, to.from);
-          end = to.ref ? await spotOf(to.ref, to.on) : [x + (to.dx ?? 0), y + (to.dy ?? 0)];
-          await m.move(x, y);
+          if (to.ref) await spotOf(to.ref, to.on);
+          [x, y] = await spotOf(ref, to.from, true);
         },
-        carry: () => m.move(...end, { steps: 12 }),
+        carry: async () => {
+          const [endX, endY] = to.ref ? await spotOf(to.ref, to.on) : [x + (to.dx ?? 0), y + (to.dy ?? 0)];
+          await m.move(endX, endY, { steps: 12 });
+        },
         on: to.from,
       },
       timeout,

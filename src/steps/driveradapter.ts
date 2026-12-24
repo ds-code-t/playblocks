@@ -7,6 +7,7 @@ import {
   type Driver,
   type Gesture,
   gestureKind,
+  type Hands,
   type MayWait,
 } from '../driver/index.ts';
 import { type BrowserDriver, goInHistory, noPointer } from '../driver-browser/index.ts';
@@ -19,11 +20,12 @@ import type { DriverHost } from './finder.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
 import { appOf, inputGiven } from './held.ts';
+import { focusBack } from './leftoff.ts';
 import { drawnAwayRef, followed, givenTo } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { OwnDialog, PageControls, Surface } from './surface.ts';
 import { workedHere } from './turns.ts';
-import { givenInTurn } from './whenfree.ts';
+import { givenInTurn, lastTry } from './whenfree.ts';
 
 /** What the adapter needs of the host a sentence runs on. */
 interface DriverSide {
@@ -122,12 +124,13 @@ export function driverSurface(
       nodes = still;
       return true;
     };
-    const giveNow = async (waits?: MayWait): Promise<void> => {
+    const giveNow = async (hands: Hands, waits?: MayWait, within = timeout): Promise<void> => {
+      if (!nodes.some(Boolean) && ('keys' in g || 'text' in g)) await focusBack(hands);
       // A page's elements are followed while their input waits for them to be ready.
       const follows = page && 'actThrough' in h.driver ? (h.driver as BrowserDriver) : undefined;
       const at: { n: SNode; pin: Awaited<ReturnType<typeof followed>> }[] = [];
       for (const [i, n] of nodes.entries())
-        if (n && follows) at.push({ n, pin: await followed(follows, h.last, where(n, i).ref, timeout) });
+        if (n && follows) at.push({ n, pin: await followed(follows, h.last, where(n, i).ref, within) });
       inputGiven(h);
       await at.reduce<() => Promise<void>>(
         (inner, { n, pin }) =>
@@ -147,7 +150,11 @@ export function driverSurface(
     for (;;) {
       try {
         const given = await h.input(
-          (hands) => (Date.now() < end ? givenInTurn(hands, ready, giveNow) : giveNow().then(() => true)),
+          (hands) =>
+            Date.now() < end
+              ? givenInTurn(hands, ready, (waits) => giveNow(hands, waits))
+              : // Its time is up: the page says what it waited for.
+                lastTry(timeout, (within) => giveNow(hands, undefined, within)).then(() => true),
           button,
         );
         if (given) return workedHere();
@@ -226,13 +233,14 @@ export function driverSurface(
         onto ? [from, onto] : [from],
         // It is let go over the thing itself, where a press on it would go.
         (x, i) => (i ? { ref: x.ref, ...(nowOf(x).press ? {} : { spot: pressed(x).spot }) } : pressed(x)),
-        ([at, over]) => {
+        ([at, over], waits) => {
           const from = at!.spot;
           return drag(
             at!.ref,
             'by' in to
               ? { dx: to.by.x, dy: to.by.y, path, from }
               : { ref: over!.ref, path, from, on: over!.spot },
+            waits,
           );
         },
       );

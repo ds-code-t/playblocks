@@ -13,12 +13,15 @@ const PAGE = `<!doctype html><button onclick="did('A')">A</button><button onclic
   <button onclick="did('one', confirm('One?')); did('name', prompt('Name?', 'Bo'))">Two</button>
   <button onclick="did('delete', confirm('Delete all?'))">Delete</button>
   <button onclick="window.open('/tab')">Tab</button>
+  ${['Ada', 'Bo'].map((who) => `<button onclick="did('${who}', confirm('${who}?'))">Delete ${who}</button>`).join(' ')}
+  ${['Ada', 'Bo'].map((who, i) => `<button onclick="setTimeout(() => did('${who}', confirm('${who}?')), ${300 - 200 * i})">Late ${who}</button>`).join(' ')}
+  ${['Ada', 'Bo'].map((who) => `<button onclick="did('${who}', prompt('${who}?'))">Name ${who}</button>`).join(' ')}
   <script>window.all = []; var did = (...x) => all.push(...x.map(String));</script>`;
 
 const TAB = `<title>New</title><script>opener.did('tab', confirm('In?'))</script>`;
 
 const SPEC = `import { expect } from '@playwright/test';
-import { flow, pb, test } from 'playblocks';
+import { flow, pb, test, waitFor } from 'playblocks';
 
 const NONE = /no dialog opened to accept/;
 const quick = { timeout: 1000 };
@@ -26,6 +29,7 @@ flow('Its own', async () => pb('click the "Ask" Button, then dismiss the Dialog'
 flow('Two of its own', async () => {
   await pb('click the "Two" Button, then accept the Dialog', quick);
 });
+flow('Keeps Bo', () => pb('click the "Late Bo" Button, then dismiss the Dialog'));
 flow('Twice', async () => pb('click the "Ask" Button 2 times, then dismiss the Dialog', quick));
 
 test.beforeEach(async ({ page }) => {
@@ -60,6 +64,32 @@ test('of two lines at once the one with no Dialog says so', async ({ page }) => 
   await noneLeft(page);
 });
 
+test('each of two lines at once has the Dialog it opened', async ({ page }) => {
+  const both = async (a, b) => {
+    await Promise.all([a, b]);
+    // A page goes on a moment after its Dialog has its answer.
+    await expect.poll(() => page.evaluate('all.length')).toBe(4);
+    const [who, did, other, too] = await page.evaluate('all.splice(0)');
+    return [who + ' ' + did, other + ' ' + too].sort().join();
+  };
+  for (const what of ['Delete', 'Late']) {
+    const lines = ['Ada" Button, then accept the Dialog', 'Bo" Button, then dismiss the Dialog'].map((x) => 'click the "' + what + ' ' + x);
+    for (const [a, b] of [[0, 1], [1, 0]]) expect(await both(pb(lines[a]), pb(lines[b]))).toBe('Ada true,Bo false');
+  }
+  expect(await both(
+    pb('click the "Name Ada" Button, then answer "one" to the Dialog'),
+    pb('click the "Name Bo" Button, then answer "two" to the Dialog'),
+  )).toBe('Ada one,Bo two');
+  await pb('run "Keeps Bo" in the background');
+  expect(await both(pb('click the "Late Ada" Button, then accept the Dialog'), waitFor('Keeps Bo'))).toBe('Ada true,Bo false');
+  // One that opens for no line that speaks of it takes nobody's answer: that line has not pressed anything yet.
+  await page.evaluate("[...document.querySelectorAll('button')].find((b) => b.textContent === 'Delete Ada').disabled = true");
+  const later = pb('click the "Delete Ada" Button, then accept the Dialog');
+  await pb('click the "Delete Bo" Button, then wait for 200 milliseconds');
+  await page.evaluate("[...document.querySelectorAll('button')].forEach((b) => (b.disabled = false))");
+  expect(await both(later)).toBe('Ada true,Bo false');
+});
+
 test('a tab that asks as it loads is heard', async ({ page }) => {
   test.setTimeout(90_000);
   for (let i = 0; i < 20; i++) {
@@ -89,7 +119,7 @@ test('in a test each Dialog has the answer of the line that speaks of it', {
     'lines.spec.ts': SPEC,
   });
   const run = await runTests(dir, {});
-  assert.deepEqual([run.passed, run.failed], [4, 0], JSON.stringify(run.failures, null, 1));
+  assert.deepEqual([run.passed, run.failed], [5, 0], JSON.stringify(run.failures, null, 1));
 });
 
 /** A live session on the page, as an agent has one. */
@@ -159,6 +189,7 @@ test('on a live session answers that follow each other are ready together, and a
       'one false name Ava',
     ],
     ['click the "Ask" Button and the "Delete" Button, then accept the Dialog', 'ask true delete true'],
+    ['click the "Ask" Button 2 times, then accept the Dialog', 'ask false ask true'],
     ...Array.from(
       { length: 12 },
       () => ['click the "Tab" Button, then accept the Dialog', 'tab true'] as const,
@@ -167,5 +198,33 @@ test('on a live session answers that follow each other are ready together, and a
     const r = await s.step(line);
     assert.ok(r.ok, `${line}: ${JSON.stringify(r.err)}`);
     assert.equal(await s.told(), does, line);
+  }
+});
+
+test('on a live session each of two lines at once has the Dialog it opened, and tells of it alone', {
+  timeout: 120_000,
+}, async (t) => {
+  const s = await live(t);
+  for (const what of ['Delete', 'Late', 'Delete', 'Late']) {
+    const lines = [
+      ['Ada', 'accept', 'accepted'],
+      ['Bo', 'dismiss', 'dismissed'],
+    ];
+    if (what === 'Late') lines.reverse();
+    await Promise.all(
+      lines.map(async ([who, does, did]) => {
+        const r = await s.step(`click the "${what} ${who}" Button, then ${does} the Dialog`);
+        assert.deepEqual(
+          (r.items?.[0] as { dialogs?: string[] })?.dialogs,
+          [`${did} confirm "${who}?"`],
+          JSON.stringify(r),
+        );
+      }),
+    );
+    let told = '';
+    // A page goes on a moment after its Dialog has its answer.
+    for (let i = 0; i < 20 && told.split(' ').length < 5; i++) told += `${await s.told()} `;
+    const [who, did, other, too] = told.split(' ').filter(Boolean);
+    assert.deepEqual([`${who} ${did}`, `${other} ${too}`].sort(), ['Ada true', 'Bo false'], what);
   }
 });

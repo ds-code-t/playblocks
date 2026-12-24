@@ -44,6 +44,8 @@ A mask of a field puts the caret itself, and some do it by a timer or write the 
 
 ## A paste
 
+What has the focus is kept and given back the same way (`keepFocus` in `refocus.ts`), with what is chosen in a text that is edited in place, for a line that goes on after another had the keyboard.
+
 A paste (`pasted.ts`) stands as a person's does, and the computer's clipboard is not touched. What has the focus is found from outside (`focused` in `held.ts`), down into shadow roots closed to scripts and out of frames in them, and is asked in an isolated world of its document:
 
 - The page is told of it by the events of a real one, in their order and with the text in them: the paste, an input of the kind `insertFromPaste` before it goes in, the browser's older `textInput` (React's `onBeforeInput` goes by it), and once it is in one input of that kind. A field hears them itself; in a text that is edited the element round the caret does, a cell or a paragraph, and the last goes to the whole text. The browser's own input, which tells of typed text and of each line by itself, is held back in the isolated world (a page that listens on its window in the capture phase hears it first).

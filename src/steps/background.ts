@@ -22,6 +22,7 @@ import {
   unheard,
   type ValueMap,
 } from '../data/index.ts';
+import { asOne } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import { holdSettings } from '../settings/index.ts';
 import { ownStrand } from './focus.ts';
@@ -104,20 +105,18 @@ export function inBackground(
   const hold = holdSettings();
   hold(own);
   entry.promise = runInScope(own, async () => {
-    // It begins where the steps are now, and leaves them there.
+    const does = () => {
+      const first = hold.bodies();
+      // What a time limit watched may be over by now, and answers for nothing beside it.
+      return (first ? first.then(fn) : fn()).catch((e) => {
+        throw e instanceof TriggerStop ? new PbError('E_TIMEOUT', e.message) : e;
+      });
+    };
+    // It begins where the steps are now, and leaves them there. It is no part of the line that began it: the two
+    // take turns with the mouse and the keyboard.
     const go = () =>
       runAs([run], () =>
-        ownStrand(
-          currentTestInfo(),
-          () => {
-            const first = hold.bodies();
-            // What a time limit watched may be over by now, and answers for nothing beside it.
-            return (first ? first.then(fn) : fn()).catch((e) => {
-              throw e instanceof TriggerStop ? new PbError('E_TIMEOUT', e.message) : e;
-            });
-          },
-          { background: true },
-        ),
+        ownStrand(currentTestInfo(), () => asOne(does, { apart: true }), { background: true }),
       );
     const runs = () => (how === 'stop' ? guarded('ignore', () => unanswered(go)) : guarded(how, go));
     // Where nothing around it answers for it, nothing around it hears of what fails softly in it either.

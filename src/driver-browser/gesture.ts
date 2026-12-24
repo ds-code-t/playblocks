@@ -340,9 +340,12 @@ async function giving(
     if (g.pointer === 'move') return orCalledOff(waits, (o) => at.hover({ ...mouse, ...o }));
     const modifiers = g.hold?.map(browserKey) as ('Alt' | 'Control' | 'Meta' | 'Shift')[] | undefined;
     const o = { button: g.button ?? 'left', ...mouse, ...(modifiers?.length ? { modifiers } : {}) } as const;
-    // Keys held round a press would stay down were it called off.
-    const press = (give: (o: { signal?: AbortSignal }) => Promise<void>) =>
-      orCalledOff(modifiers?.length ? undefined : waits, give);
+    const press = async (give: (o: { signal?: AbortSignal }) => Promise<void>) => {
+      if (!modifiers?.length) return orCalledOff(waits, give);
+      // Keys held round a press would stay down were it called off: it is waited for with none, and given then.
+      if (waits) await orCalledOff(waits, (off) => at.click({ ...mouse, ...off, trial: true }));
+      return give({});
+    };
     if (g.toType) {
       await toItsPlace(page, await pressField(() => press((off) => at.click({ ...o, ...off }))));
       return;

@@ -59,6 +59,7 @@ import {
 } from './lexrun.ts';
 import {
   endsDialog,
+  givesInput,
   isCheck,
   listOf,
   type Plan,
@@ -400,6 +401,7 @@ function onDriver(
   /** The answers ready for a page's dialogs, on this session. */
   const answers = (h.answers ??= new Answers());
   const answerOf = (a: StepAction): Answer => ({
+    by: h,
     action: a.dialog!,
     text: a.value !== undefined ? T(a.value) : undefined,
   });
@@ -899,7 +901,7 @@ function onDriver(
       // "click X, then accept the Dialog": the answer is set before the click, so the dialog the
       // click opens is answered the moment it opens (as a test run does).
       if (a.dialog || h.kind === 'desktop') return undefined;
-      const readied = readyAll(answers, next.map(answerOf));
+      const readied = readyAll(answers, next.map(answerOf), givesInput(a));
       const back = () => {
         const given = readied.back();
         // A phrase whose answer was taken back makes its own ready.
@@ -921,7 +923,7 @@ function onDriver(
         },
       };
     },
-    unanswered: (fn) => (h.kind === 'desktop' ? fn() : unspoken(answers, fn)),
+    unanswered: (a, fn) => (h.kind === 'desktop' ? fn() : unspoken(answers, fn, givesInput(a), h)),
     stop: () => h.stopped?.(),
     async after(a, next, c) {
       if (a.nameAs) await name(a, c);
@@ -1145,7 +1147,7 @@ function onDriver(
           const ready = a.readied;
           a.readied = undefined;
           const answer = ready?.answer ?? answerOf(a);
-          if (!ready) answers.add(answer);
+          if (!ready) answers.add([answer]);
           if (await answers.givenIn(answer, timeout)) break;
           // Those after it wait for none that opens later.
           ready?.back();

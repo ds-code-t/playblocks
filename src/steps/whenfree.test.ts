@@ -3,11 +3,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { MayWait } from '../driver/index.ts';
 import { CalledOff, orCalledOff } from '../driver-browser/index.ts';
-import { givenInTurn } from './whenfree.ts';
+import { givenInTurn, lastTry } from './whenfree.ts';
 
 /** Hands as an input is told of them, and whether it gave them back. */
 const hands = (waited: boolean, wanted: boolean) => {
-  const h = { waited, wanted: () => wanted, none: () => void (h.back = true), back: false };
+  const h = {
+    waited,
+    wanted: () => wanted,
+    none: () => void (h.back = true),
+    left: () => undefined,
+    back: false,
+  };
   return h;
 };
 /** A press that waits for its element so many ms, or till it is called off; `log`, what it did by then. */
@@ -50,7 +56,10 @@ test('one that waits in vain is called off where others want the hands, and only
     [hands(false, false), false],
     [hands(false, true), true],
   ] as const)
-    assert.equal(await givenInTurn(h, async () => ready, press(500)), true);
+    assert.equal(await givenInTurn(h, async () => ready, press(300)), true);
+  // Half a second is long for one whose thing is ready, whatever keeps it.
+  assert.equal(await givenInTurn(hands(false, true), async () => true, press(5000)), false);
+  assert.equal(await givenInTurn(hands(false, false), async () => true, press(800)), true);
   // What goes wrong by itself is said as it is.
   await assert.rejects(
     givenInTurn(
@@ -60,6 +69,19 @@ test('one that waits in vain is called off where others want the hands, and only
     ),
     /gone/,
   );
+});
+
+test('one whose time is up is given a moment more, and says that it waited all that time', async () => {
+  let had = 0;
+  const late = (within: number) => {
+    had = within;
+    return Promise.reject(
+      Object.assign(new Error(`click: Timeout ${within}ms exceeded.`), { name: 'TimeoutError' }),
+    );
+  };
+  await assert.rejects(lastTry(4000, late), /^TimeoutError: click: Timeout 4000ms exceeded/);
+  assert.equal(had, 1000);
+  await assert.rejects(lastTry(300, late), /Timeout 300ms/);
 });
 
 test('the page is looked at only while a part of the input waits', async () => {

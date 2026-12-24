@@ -19,7 +19,10 @@ const asks = (after: number) =>
   button('Del', `log.push('Del'); setTimeout(() => sure.hidden = false, ${after})`) +
   '<style>#sure:not([hidden]) { position: fixed; inset: 0; background: #fff }</style>' +
   `<div id="sure" hidden>Sure? ${button('Yes', "log.push('Yes'); sure.hidden = true")}</div>`;
+/** A press on Ask has a dialog open, with a clear backdrop over the whole page: all under it is seen as before. */
+const dialog = `${button('Ask', "log.push('Ask'); sure.hidden = false")}<style>#sure:not([hidden]) { position: fixed; inset: 0; display: grid; place-items: center } #sure > div { width: 200px; border: 1px solid; background: #fff }</style><div id="sure" hidden><div role="dialog">Sure? ${button('Yes', "log.push('Yes'); sure.hidden = true")}</div></div>`;
 const NAMES = ['N1', 'N2', 'N3'];
+const EIGHT = Array.from({ length: 8 }, (_, i) => `N${i + 1}`);
 const LONG = 'Ada '.repeat(150);
 /** What was pressed, in any order. */
 const PRESSED = 'log.sort().join()';
@@ -91,6 +94,52 @@ const CASES: Record<string, [html: string, lines: string[], know: string, want: 
     '[log, a.value, b.value].join()',
     'N1,Ada,defx',
   ],
+  // Between two phrases of it another line had the keyboard: it goes on where it was, wherever its own keys led.
+  'a key where a line left the focus, after what gives no input': [
+    field('Name', 'a') + field('City', 'b', 'value="de"') + field('Zip', 'c'),
+    [
+      'click the "City" Textbox; press "End", then ensure it is visible, then 2 times, press "x"',
+      'wait for 50 milliseconds, then enter "Ada" into the "Name" Textbox',
+    ],
+    '[a.value, b.value].join()',
+    'Ada,dexx',
+  ],
+  'a key where a key of its own led, in a text edited in place': [
+    field('Name', 'a') +
+      field('City', 'b') +
+      '<div contenteditable role="textbox" aria-label="Note" id="note">abc</div>',
+    [
+      'click the "City" Textbox; press "Tab"; press "ArrowRight", then wait for 300 milliseconds, then enter "x"',
+      'wait for 50 milliseconds, then enter "Ada" into the "Name" Textbox',
+    ],
+    '[a.value, b.value, note.textContent].join()',
+    'Ada,,axbc',
+  ],
+  'a key once the line has let go of the focus itself': [
+    field('Name', 'a') + field('City', 'b'),
+    [
+      'enter "Bologna" into the "City" Textbox, then wait for 300 milliseconds, then press "x"',
+      'enter "Ada" into the "Name" Textbox; press "Shift"',
+    ],
+    '[a.value, b.value].join()',
+    'Ada,Bologna',
+  ],
+  'texts and keys in the field a context gives': [
+    field('Name', 'a') + field('City', 'b') + field('Zip', 'c'),
+    [
+      'in the "Name" Textbox, enter "Ada Lovelace"',
+      'in the "City" Textbox, enter "Bologna"',
+      'in the "Zip" Textbox, press "x"',
+    ],
+    '[a.value, b.value, c.value].join()',
+    'Ada Lovelace,Bologna,x',
+  ],
+  'a key on each of three fields': [
+    field('Name', 'a') + field('City', 'b') + field('Zip', 'c'),
+    ['press "x" on the "Name" Textbox', 'press "y" on the "City" Textbox', 'press "z" on the "Zip" Textbox'],
+    '[a.value, b.value, c.value].join()',
+    'x,y,z',
+  ],
   'a field that is left once its text is in, and one that keeps the focus': [
     field('Name', 'a') + field('City', 'b', 'onblur="log.push(\'left\')"'),
     [
@@ -139,6 +188,19 @@ const CASES: Record<string, [html: string, lines: string[], know: string, want: 
     '[box.textContent, log].join()',
     'Blue,N1',
   ],
+  'two lists that each shut where another thing is pressed': [
+    ['Colour', 'Size']
+      .map(
+        (name, i) =>
+          `<span id="name${i}">${name}</span><button role="combobox" aria-expanded="false" aria-controls="list${i}" id="box${i}" aria-labelledby="name${i}" onclick="open_(${i}, this.nextElementSibling.hidden)">None</button><ul role="listbox" id="list${i}" hidden>${['Red', 'Blue'].map((x) => `<li role="option" onclick="box${i}.textContent = '${x}'; open_(${i}, false)">${x}</li>`).join('')}</ul>`,
+      )
+      .join('') +
+      `<script>const open_ = (i, is) => { window['list' + i].hidden = !is; window['box' + i].setAttribute('aria-expanded', is); };
+    addEventListener('mousedown', (e) => { for (const i of [0, 1]) if (!window['list' + i].contains(e.target) && e.target !== window['box' + i]) open_(i, false); });</script>`,
+    ['select "Blue" from the "Colour" Dropdown', 'select "Red" from the "Size" Dropdown'],
+    '[box0.textContent, box1.textContent].join()',
+    'Blue,Red',
+  ],
   'every one of a set, and a text': [
     NAMES.map((n) => button(n)).join('') + field('Name', 'a'),
     ['click every Button', 'enter "Ada Lovelace" into the "Name" Textbox'],
@@ -166,18 +228,63 @@ const CASES: Record<string, [html: string, lines: string[], know: string, want: 
     PRESSED,
     'Go,Start',
   ],
+  'a wait that is chained to a press': [
+    button('Start', "log.push('Start'); go.hidden = false") +
+      `<button id="go" hidden onclick="log.push('Go'); said.textContent = 'Done'">Go</button><p id="said"></p>`,
+    ['click the "Start" Button; wait for the "Done" Text', 'click the "Go" Button'],
+    PRESSED,
+    'Go,Start',
+  ],
+  'a press that goes on from another, of a thing that another line brings': [
+    button('Start') +
+      button('Show', 'go.hidden = false') +
+      '<button id="go" hidden onclick="log.push(\'Go\')">Go</button>',
+    ['click the "Start" Button; click the "Go" Button', 'click the "Show" Button'],
+    'log.join()',
+    'Start,Go',
+  ],
+  "a press under a dialog's clear backdrop, a text and a switch": [
+    `${dialog}${button('N1')}${field('City', 'b')}<style>.box input { position: absolute; opacity: 0 } .box i { display: inline-block; width: 30px; height: 16px; background: #888 } .box input:checked + i { background: #080 }</style><label class="box"><input id="c" type="checkbox" role="switch"><i></i> Wifi</label>`,
+    [
+      'click the "Ask" Button, then click the "Yes" Button',
+      'click the "N1" Button',
+      'enter "Bologna" into the "City" Textbox',
+      'click the "Wifi" Switch',
+    ],
+    '[log.sort(), b.value, c.checked].join()',
+    'Ask,N1,Yes,Bologna,true',
+  ],
+  'a drag of a thing that a sheet covers': [
+    `${asks(60)}<ul><li draggable="true" style="width: 100px" ondragstart="event.dataTransfer.setData('text', 'c')">Card</li></ul><section aria-label="Bin" style="position: absolute; left: 300px; top: 100px; width: 200px; height: 200px" ondragover="event.preventDefault()" ondrop="event.preventDefault(); log.push('dropped')"></section>`,
+    ['click the "Del" Button, then click the "Yes" Button', 'drag the "Card" List Item to the "Bin" Section'],
+    PRESSED,
+    'Del,Yes,dropped',
+  ],
+  'eight presses, each far from the others': [
+    EIGHT.map((n) => button(n)).join('<div style="height: 1200px"></div>'),
+    EIGHT.map((n) => `click the "${n}" Button`),
+    PRESSED,
+    EIGHT.join(),
+  ],
   ...Object.fromEntries(
     [0, 40, 100].map((ms) => [
       `a sheet that comes ${ms} ms after a press`,
       [
-        asks(ms) + field('Name', 'a') + button('N1'),
+        asks(ms) +
+          field('Name', 'a') +
+          button('N1') +
+          '<div style="height: 1500px"></div>' +
+          button('Low', "log.push('Low' + event.shiftKey)") +
+          field('City', 'b'),
         [
           'click the "Del" Button, then click the "Yes" Button',
           'enter "Ada" into the "Name" Textbox',
           'click the "N1" Button',
+          'shift-click the "Low" Button',
+          'click the "City" Textbox; press "x"',
         ],
-        '[log.sort(), a.value].join()',
-        'Del,N1,Yes,Ada',
+        '[log.sort(), a.value, b.value].join()',
+        'Del,Lowtrue,N1,Yes,Ada,x',
       ],
     ]),
   ),
@@ -233,6 +340,32 @@ for (const how of ['page', 'session'] as const)
     assert.deepEqual(wrong, []);
   });
 
+test('lines that wait in vain end soon after their time', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(
+    `${NAMES.map((n) => button(n)).join('')}<div style="position: fixed; inset: 0"></div>`,
+  );
+  const began = Date.now();
+  const ends = await withScope('test', 'in vain', () =>
+    Promise.all(
+      NAMES.map((n) =>
+        runSentence(page, `click the "${n}" Button`, { timeout: 3000 }).then(
+          () => 'it passed',
+          (e: Error) => e.message,
+        ),
+      ),
+    ),
+  );
+  const took = Date.now() - began;
+  for (const said of ends) assert.match(said, /Timeout 3000ms exceeded|timed out after 3000 ms/);
+  assert.ok(took < 8000, `three lines of 3 seconds each took ${took} ms`);
+});
+
 const SPEC = `import { expect } from '@playwright/test';
 import { flow, inBackground, pb, test, waitFor } from 'playblocks';
 const button = (name: string, does = "log.push('" + name + "')") => '<button onclick="' + does + '">' + name + '</button> ';
@@ -242,6 +375,11 @@ const press = (n: string) => pb('click the "' + n + '" Button');
 flow('Types', async () => {
   await pb('enter "Ada Lovelace" into the "Name" Textbox');
   await pb('enter "Bologna" into the "City" Textbox');
+});
+flow('Late', () => pb('wait for 250 milliseconds, then click the "N3" Button'));
+flow('Keys', async () => {
+  await pb('click the "City" Textbox');
+  for (const key of ['x', 'y', 'z']) await pb('wait for 150 milliseconds, then press "' + key + '"');
 });
 flow('Clears', () => pb('if the "Fine" Button is visible, click it'));
 test.beforeEach(({ page }) => page.setContent(PAGE));
@@ -279,6 +417,36 @@ test('the lines under a colon hold the button down together', async ({ page }) =
   ]);
   expect(await pressed(page)).toBe('N1,N2,down,up');
 });
+const CARD = '<p id="pad" style="width: 200px">Pad</p><script>pad.onmousedown = (e) => { log.push("down"); e.preventDefault(); }; addEventListener("mouseup", (e) => { if (log.includes("down") && !log.includes("up")) log.push(e.target.id === "b" ? "up" : "lost"); });</script>';
+const CARRY = 'press the mouse on the "Pad" Text, then wait for 400 milliseconds, then move the mouse to the "Name" Textbox, then move the mouse to the "City" Textbox, then release the mouse';
+test('a line that holds the button down beside others under one colon, and beside a run it began', async ({ page }) => {
+  await page.setContent(PAGE + CARD);
+  await pb('in the Default Context:', () => Promise.all([pb(CARRY), pb('wait for 250 milliseconds, then click the "N1" Button'), press('N2')]));
+  expect(await pressed(page)).toBe('N1,N2,down,up');
+  await page.evaluate('log.length = 0');
+  await pb('run "Late" in the background, then ' + CARRY);
+  await waitFor('Late');
+  expect(await pressed(page)).toBe('N3,down,up');
+});
+test('the lines of a flow in the background go on where the one before left the focus, and the mouse', async ({ page }) => {
+  await page.setContent(PAGE + '<div id="pad" style="width: 100px; height: 100px">Pad</div><script>addEventListener("mousemove", (e) => (window.at = [e.clientX, e.clientY]));</script>');
+  await pb('run "Keys" in the background');
+  await pb('wait for 100 milliseconds, then enter "Ada" into the "Name" Textbox; press "Shift"');
+  await waitFor('Keys');
+  expect(await typed(page)).toBe('Ada,xyz');
+  const middle = await page.evaluate('(({ x, y }) => [x + 60, y + 60].map(Math.round))(pad.getBoundingClientRect())');
+  await Promise.all([pb("hover over the \\"Pad\\" Text, then wait for 300 milliseconds, then move the mouse by '10, 10'"), pb('wait for 100 milliseconds, then click the "N1" Button')]);
+  expect(await page.evaluate('window.at.map(Math.round)')).toEqual(middle);
+});
+test('two lines over two tabs, one in each first', async ({ page }) => {
+  const other = await page.context().newPage();
+  await page.setContent('<title>First</title>' + PAGE);
+  await other.setContent('<title>Second</title>' + PAGE);
+  for (const and of ['; ', ' -> '])
+    await Promise.all([['First', 'Second'], ['Second', 'First']].map(([a, b], i) =>
+      pb('click the "N' + (i + 1) + '" Button in the "' + a + '" Tab' + and + 'click the "N' + (i + 1) + '" Button in the "' + b + '" Tab')));
+  expect([await pressed(page), await pressed(other)]).toEqual(['N1,N1,N2,N2', 'N1,N1,N2,N2']);
+});
 test('what a whenever line does between them', async ({ page }) => {
   await page.setContent(PAGE + button('Show', "log.push('Show'); fine.hidden = false") + '<style>#fine:not([hidden]) { position: fixed; inset: 0; background: #fff }</style><div id="fine" hidden>News ' + button('Fine', "log.push('Fine'); fine.hidden = true") + '</div>');
   await pb('whenever the page changes, run "Clears"', async () => {
@@ -295,5 +463,5 @@ test('the lines of a test, its runs in the background, a Dialog and a whenever l
     'tests/lines.spec.ts': SPEC,
   });
   const s = await runTests(dir, {});
-  assert.deepEqual([s.passed, s.failed, s.flaky], [5, 0, 0], JSON.stringify(s.failures, null, 1));
+  assert.deepEqual([s.passed, s.failed, s.flaky], [8, 0, 0], JSON.stringify(s.failures, null, 1));
 });

@@ -10,6 +10,7 @@ import {
   aimed,
   buttonGesture,
   type Gesture,
+  type Hands,
   type MayWait,
   type MousePath,
   withHands,
@@ -32,6 +33,7 @@ import { isStandIn } from './canvasfind.ts';
 import { inReach, switchedOff, usesEnabled } from './finder.ts';
 import { type StepAction, type Target, targetLabel } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
+import { focusBack, mouseAt, mousePoint } from './leftoff.ts';
 import {
   drawnAway,
   drawnOff,
@@ -50,22 +52,9 @@ import {
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { OwnDialog, Seen, Surface } from './surface.ts';
 import { workedHere } from './turns.ts';
-import { givenInTurn } from './whenfree.ts';
+import { givenInTurn, lastTry } from './whenfree.ts';
 import { openAsks } from '../watch/index.ts';
 import { stepInput } from './watching.ts';
-
-/**
- * Where the mouse is, per page: a point, or the element it last clicked or hovered (its centre is
- * read only when a mouse path needs it, so ordinary steps pay nothing).
- */
-const mouseAt = new WeakMap<Page, { x: number; y: number } | Locator>();
-
-async function mousePoint(page: Page): Promise<{ x: number; y: number } | undefined> {
-  const m = mouseAt.get(page);
-  if (!m || 'x' in m) return m;
-  const b = await m.boundingBox({ timeout: 300 }).catch(() => null);
-  return b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : undefined;
-}
 
 /** Whether a path turns a corner: `horizontally` and `vertically` do; any other goes straight. */
 function turns(path: MousePath): boolean {
@@ -137,6 +126,13 @@ const called = new WeakMap<Locator, string>();
 /** How often one that is switched off is looked at again (ms). */
 const GAP = 100;
 
+/** How an input is given once the hands are free: `waits` round the part of it that waits for its thing, for so long at most (`within`, ms). */
+interface InTurn {
+  hands: Hands;
+  waits?: MayWait;
+  within?: number;
+}
+
 /** What the page did with an input, as a line of the step's log. */
 const logs = (msg: string): void => void recordEvent({ type: 'log', level: 'info', msg });
 
@@ -166,32 +162,30 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   const takes = async (l: Locator, g: Gesture): Promise<boolean> => {
     if (!isHeld(l)) return true;
     const at = await nodeOn(l);
-    return !!at && (full || inReach(at.node, true)) && !(usesEnabled(g) && (await isOff(l)));
+    return !!at && (full || inReach(at, true)) && !(usesEnabled(g) && (await isOff(l)));
   };
   /**
    * Give an input once the page's mouse and keyboard are free. Where another line had them first the page may be
    * another by then, so what the input goes to is asked again, and waited for with the hands free.
    */
-  const whenFree = async (
-    to: Locator[],
-    g: Gesture,
-    give: (waits?: MayWait) => Promise<void>,
-  ): Promise<void> => {
+  const whenFree = async (to: Locator[], g: Gesture, give: (how: InTurn) => Promise<void>): Promise<void> => {
     const ready = async () => {
       for (const l of to) if (!(await takes(l, g))) return false;
       return true;
     };
     const button = buttonGesture(g) ? g.pointer : undefined;
-    const now = (waits?: MayWait) => stepInput(page, () => give(waits));
-    const first = await withHands(page, (hands) => givenInTurn(hands, ready, now), button);
-    if (first) return;
-    const until = Date.now() + (timeout ?? 5000);
+    const now = (how: InTurn) => stepInput(page, () => give({ within: timeout, ...how }));
+    const inTurn = () =>
+      withHands(page, (hands) => givenInTurn(hands, ready, (waits) => now({ hands, waits })), button);
+    if (await inTurn()) return;
+    const time = timeout ?? 5000;
+    const until = Date.now() + time;
     while (Date.now() < until) {
       if (!(await ready())) await page.waitForTimeout(GAP);
-      else if (await withHands(page, (hands) => givenInTurn(hands, ready, now))) return;
+      else if (await inTurn()) return;
     }
-    // Its time is up: Playwright says what it waited for.
-    await withHands(page, () => now());
+    // Its time is up: Playwright says what it waited for, all that time.
+    await withHands(page, (hands) => lastTry(time, (within) => now({ hands, within })));
   };
   /** Its pin is set first: one the page draws away before that is waited for, as its input is after it. */
   const there = async (l: Locator) => {
@@ -208,10 +202,15 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     if (to && side.once && usesEnabled(given) && !(await to.first().isEnabled({ timeout })))
       throw new PbError('E_STATE', 'it is disabled now');
     if (to && usesEnabled(given) && (wasOff(to) || (await awayNow(to)) !== undefined)) await enabled(to);
-    await whenFree(to ? [to] : [], given, (waits) => giveNow(to, given, waits));
+    await whenFree(to ? [to] : [], given, (how) => giveNow(to, given, how));
   };
   /** The same with the hands on the page: where it goes is told as the page is now. */
-  const giveNow = async (to: Locator | undefined, given: Gesture, waits?: MayWait): Promise<void> => {
+  const giveNow = async (
+    to: Locator | undefined,
+    given: Gesture,
+    { hands, waits, within }: InTurn,
+  ): Promise<void> => {
+    if (!to && ('keys' in given || 'text' in given)) await focusBack(hands);
     // Keys go one by one: some may be in where the rest find nothing.
     if (!('pointer' in given)) workedHere();
     // What full mode reaches where no pointer does is given its press itself, never silently one that lands
@@ -222,18 +221,18 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     if (to) wentTo(page, foundNow(to)?.node);
     const at = to && 'pointer' in g && away === undefined ? pressedAt(to) : to;
     if ('pointer' in g && g.pointer === 'move' && g.by) {
-      const from = (await mousePoint(page)) ?? { x: 0, y: 0 };
+      const from = (await mousePoint(page, hands)) ?? { x: 0, y: 0 };
       return moveAlong(page, { x: from.x + g.by.x, y: from.y + g.by.y }, 'straight');
     }
     if (at && 'pointer' in g && g.pointer === 'move' && !g.at && turns(g.path ?? 'straight')) {
-      if (await moveTurning(page, at, g.path ?? 'straight', timeout)) return;
+      if (await moveTurning(page, at, g.path ?? 'straight', within)) return;
     }
     const node = async () => {
       const found = at && (await nodeOn(at));
       return found?.driver.outsideNode(found.node.ref);
     };
     const give = (what: typeof g) => {
-      const giving = () => giveGesture(page, at, what, timeout, node, waits);
+      const giving = () => giveGesture(page, at, what, within, node, waits);
       return at && at === to ? givenHeld(at, giving) : giving();
     };
     if ('text' in g) {
@@ -254,15 +253,15 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   const giveDrag: NonNullable<Surface<Locator>['drag']> = async (what, to, path) => {
     await there(what);
     if (!('by' in to)) await there(to);
-    await whenFree('by' in to ? [what] : [what, to], { pointer: 'move' }, (waits) =>
-      dragNow(what, to, path, waits),
+    await whenFree('by' in to ? [what] : [what, to], { pointer: 'move' }, (how) =>
+      dragNow(what, to, path, how),
     );
   };
   const dragNow = async (
     what: Locator,
     to: Locator | { by: { x: number; y: number } },
     path: MousePath,
-    waits?: MayWait,
+    { waits, within: timeout }: InTurn,
   ): Promise<void> => {
     // Said before the button goes down: nothing would let it go.
     const away = (await awayNow(what)) ?? ('by' in to ? undefined : await awayNow(to));

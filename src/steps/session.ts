@@ -118,7 +118,7 @@ const sessions = new WeakMap<BrowserContext, Session>();
 async function answer(d: Dialog, s: Session): Promise<void> {
   s.lastDialog = d.message();
   s.dialogs = (s.dialogs ?? 0) + 1;
-  const own = s.answers.give();
+  const own = s.answers.give(d.page() ?? undefined);
   const given = own ?? blockedAnswer(d.page() ?? undefined, { type: d.type(), message: d.message() });
   const left = !given && heardByTest(d, s.context);
   s.lastDialogBy = own ? 'step' : given ? 'trigger' : left ? 'test' : 'default';
