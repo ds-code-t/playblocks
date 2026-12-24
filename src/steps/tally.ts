@@ -3,7 +3,7 @@
 import { categoryWord, type Description } from '../element-types/index.ts';
 import { isPluralAlone, nounName, notSeveral as severalMeant, type Operand } from '../lexicon/index.ts';
 import { recordEvent } from '../records/index.ts';
-import type { PbError } from '../registry/index.ts';
+import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { targetLabel } from './grammar.ts';
 
@@ -31,6 +31,19 @@ const isTree = (q: unknown): q is Operand => !!q && typeof q === 'object' && 'ki
 export function refusePluralOfOne(q: unknown, n: number): void {
   if (n && isTree(q) && isPluralAlone(q) && tooFew(q, n, true))
     throw severalMeant(q.kind === 'thing' ? (q.type ?? 'elements') : 'values', nounName(q), n);
+}
+
+/** A line that says how many (`click 3 Buttons`) is done on as many, or stops: `done` were, and the others were gone. */
+export function refuseFewer(what: string, done: number, least: number): void {
+  if (done < least)
+    throw new PbError(
+      'E_STATE',
+      `${what}: ${done} done, and it needs ${least}: the others were gone by their turn`,
+      {
+        possibleCause:
+          'this may be because what was done on one took another away; "any" in place of the number does those that are there at their turn',
+      },
+    );
 }
 
 /** Whether `every` has to find one: with the setting `emptyEvery` otherwise, a step goes on where there is none. */

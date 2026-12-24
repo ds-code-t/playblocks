@@ -15,6 +15,7 @@ import {
 import { NamedElement } from '../data/index.ts';
 import {
   type Adapter,
+  allOfIt,
   asksThing,
   type Claim,
   convert,
@@ -76,7 +77,7 @@ import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { isCheck, said, type StepAction, targetLabel, word } from './grammar.ts';
 import { type Asking, asksValues, type Gave, IT, saidValue, withValues } from './itvalue.ts';
-import { awaitedGone, type ItPlace, onEach } from './lists.ts';
+import { awaitedGone, type ItPlace, onEach, together } from './lists.ts';
 import { thingSaysWhere } from './lookin.ts';
 import { truthOf } from './slots.ts';
 import { foundBy, type FoundBy, foundByOne, toldByIt, wordsFound, wordsRead } from './nameas.ts';
@@ -86,6 +87,8 @@ import { nameElement, nth } from './naming.ts';
 import { readOn, seenOf } from './seen.ts';
 import type { PageControls } from './surface.ts';
 import { nameAsked, whyNothing } from './slots.ts';
+import { refuseFewer } from './tally.ts';
+import { inTurn, type turnsOn } from './turns.ts';
 import { refuseUnsaved } from './valuewait.ts';
 
 /** An element of the page, as the frame it was found in has it. */
@@ -617,6 +620,8 @@ export interface LexPlace extends ItPlace {
   kit: DoKit;
   /** Run the phrase on one element found, as `it`. */
   on(a: StepAction, found: PageNode): Promise<unknown>;
+  /** The turns of several found together; `named`: what the words that found them name now. */
+  turns(found: PageNode[], named: () => Promise<PageNode[]>): Promise<ReturnType<typeof turnsOn>>;
   /** Drag one element found to another, or, where none is given, each that `it` is as it stands. */
   drag(a: StepAction, from: PageNode | undefined, to: PageNode): Promise<unknown>;
   /** What a check found holding: `it` and `them` for the phrase after. */
@@ -1115,7 +1120,43 @@ export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Prom
   const sought = one && describeThing(one);
   if (!items.length)
     throw nothingFound(a, sought && `no ${targetLabel(sought)} was found`, lostCause(p.ev.lostIn));
-  return onEach(a, elementsOf(a, items), p, (n) => p.on({ ...a, lex: undefined, target: { it: true } }, n));
+  const nodes = elementsOf(a, items);
+  const on = (n: PageNode) => p.on({ ...a, lex: undefined, target: { it: true } }, n);
+  return nodes.length > 1 ? onEachFound(a, nodes, p, on) : onEach(a, nodes, p, on);
+}
+
+/** Several of a set found together, each at its turn, as `every` has them: what was done on one may take the next away. */
+async function onEachFound(
+  a: StepAction,
+  nodes: PageNode[],
+  p: LexPlace,
+  on: (n: PageNode) => Promise<unknown>,
+): Promise<unknown> {
+  const q = a.lex!.query!;
+  const turns = await p.turns(nodes, () => membersNow(q, p.ev));
+  const goes = { what: `${said(a)}: element`, any: q.kind === 'thing' && q.quant === 'any' };
+  const them = together(p);
+  let done = 0;
+  let last: unknown;
+  for await (const k of turns.order()) {
+    await a.turn?.next();
+    for (let looked = !k; ; looked = false) {
+      // They are looked for where the phrase stands, not by the `it` the one before was.
+      them.front();
+      const at = await inTurn(turns, k, { ...goes, looked });
+      if (!at) break;
+      const does = async () => {
+        last = await on({ snap: at.snap, node: at.node });
+      };
+      if (!(await turns.tried(k, does, a))) continue;
+      them.turn();
+      done++;
+      break;
+    }
+  }
+  refuseFewer(said(a), done, p.ev.leastDone(q));
+  them.end();
+  return last;
 }
 
 /**
@@ -1129,7 +1170,7 @@ async function lexDrag(a: StepAction, what: Operand, where: Operand, p: LexPlace
   let idle: 'no' | 'empty' | undefined;
   for (const x of several ? what.items : [what]) {
     // `it` and `them` are gone through as any phrase on them does: one out of sight is waited for, or stops it.
-    if (x.kind === 'it') {
+    if (allOfIt(x)) {
       from.push(undefined);
       continue;
     }
@@ -1149,10 +1190,13 @@ async function lexDrag(a: StepAction, what: Operand, where: Operand, p: LexPlace
   return undefined;
 }
 
-/** The elements a loop goes through; `named` says each by a reference of its own, where they are kept ones. */
-interface LoopNodes {
+/** The elements a loop goes through. */
+export interface LoopNodes {
   nodes: PageNode[];
+  /** Each by a reference of its own, where they are kept ones. */
   named?: Value[];
+  /** Of `them`, which were waited for: how many have left. */
+  gone?: number;
 }
 
 /** What a loop over a reference goes through: the element it names, else the items of what is stored there. */
@@ -1174,7 +1218,7 @@ export async function listMembers(
   ev: Evaluator<PageNode | DataNode>,
 ): Promise<{ values: unknown[] } | LoopNodes> {
   if (!values.length || !values.every((v) => v instanceof NamedElement)) return { values };
-  const out: Required<LoopNodes> = { nodes: [], named: [] };
+  const out = { nodes: [] as PageNode[], named: [] as Value[] };
   const gone: string[] = [];
   for (const [k, value] of values.entries()) {
     const one: Value = { kind: 'value', quote: 'template', text: `${name}[${k}]`, filled: { value } };
@@ -1192,14 +1236,16 @@ export async function listMembers(
  * The members of a set a loop goes through, as the evaluator reads them for an action: elements,
  * or values: read out of data, found in a text, or read off things (their labels, a Dropdown's options),
  * one by one. A count in the set says how many the loop takes, waited for until `end`; a wrapping word
- * (every, any, no) is the loop's own word, and the loop handles it. `live`: what they are read off may still
- * come.
+ * (every, any, no) is the loop's own word, and the loop handles it. `them` are what `theirs` gives, as a
+ * phrase on them has them. `live`: what they are read off may still come.
  */
 export async function lexMembers(
   q: Operand,
   ev: Evaluator<PageNode | DataNode>,
   end = 0,
+  theirs?: () => Promise<LoopNodes>,
 ): Promise<{ values: unknown[]; live?: boolean } | LoopNodes | undefined> {
+  if (theirs && allOfIt(q)) return theirs();
   if (q.kind === 'found') {
     const { items } = await ev.targets({ ...q, quant: q.quant && 'any' });
     return { values: items.map((x) => ('value' in x ? x.value : undefined)), live: isLive(q) };
@@ -1213,12 +1259,13 @@ export async function lexMembers(
     return { values: values.filter((v) => v !== undefined && v !== null), live: isLive(q) };
   }
   if (q.kind === 'value') return namedMembers(q, ev);
-  if (q.kind !== 'thing') return undefined;
-  const all = { ...q, quant: undefined };
-  const found = q.count ? (await waitedTargets(all, ev, end)).items : await ev.set(all);
+  if (q.kind !== 'thing' && q.kind !== 'it') return undefined;
+  const all = q.kind === 'it' ? q : { ...q, quant: undefined };
+  const found =
+    all.kind === 'thing' && all.count ? (await waitedTargets(all, ev, end)).items : await ev.set(all);
   if (found.some((x) => 'node' in x && x.node instanceof DataNode)) {
     const values = found.map((x) => ('node' in x ? (x.node as DataNode).value : x.value));
-    const [name] = q.filters.flatMap((f) =>
+    const [name] = (all.kind === 'thing' ? all.filters : []).flatMap((f) =>
       f.kind === 'couple' && f.object.kind === 'value' ? [f.object.text] : [],
     );
     return listMembers(name ?? '', values, ev);
@@ -1228,8 +1275,8 @@ export async function lexMembers(
   };
 }
 
-/** The elements a set's words name now, with no wait: none of those a name keeps, which no words name. */
+/** The elements a set's words name now, with no wait: none of `them`, nor of those a name keeps, which no words name. */
 export async function membersNow(q: Operand, ev: Evaluator<PageNode | DataNode>): Promise<PageNode[]> {
-  const all = q.kind === 'thing' && (await lexMembers({ ...q, count: undefined }, ev));
+  const all = q.kind === 'thing' && !allOfIt(q) && (await lexMembers({ ...q, count: undefined }, ev));
   return all && 'nodes' in all ? all.nodes : [];
 }

@@ -8,7 +8,7 @@ import { type Driver, resolveKeys } from '../driver/index.ts';
 import type { BrowserDriver } from '../driver-browser/index.ts';
 import { later, mayRun, PbError, valueReplied } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
-import { type Operand, textOf } from '../lexicon/index.ts';
+import { allOfIt, type Operand, textOf } from '../lexicon/index.ts';
 import { currentSettings, reachOf, runReachOf, setSettings, type SettingsPatch } from '../settings/index.ts';
 import { applyOverrides, type Query, query, type SNode, Snapshot } from '../snapshot/index.ts';
 import { recordEvent, unfilledDetail } from '../records/index.ts';
@@ -73,8 +73,8 @@ import { givesName, workOutGiven } from './givenline.ts';
 import { onEachHeld } from './inownwords.ts';
 import { pathOf } from './input.ts';
 import { browserNeeds } from './levels.ts';
-import { needsOne, refusePluralOfOne, tooFew } from './tally.ts';
-import { heldTurns, inTurn } from './turns.ts';
+import { needsOne, refuseFewer, refusePluralOfOne, tooFew } from './tally.ts';
+import { inTurn, turnsOn } from './turns.ts';
 import { firstShown, type ListPlace, oneMeant, overList, waitForThings, waitShown } from './lists.ts';
 import {
   doesNotHold,
@@ -331,7 +331,7 @@ export function phraseOnDriver(h: DriverHost, a: StepAction, opts: DriverRunOpti
 export function lookOnDriver(
   h: DriverHost,
   opts: DriverRunOptions = {},
-): Pick<OnDriver, 'ev' | 'every' | 'it' | 'name'> {
+): Pick<OnDriver, 'ev' | 'every' | 'it' | 'name' | 'theirs'> {
   return onDriver(h, opts);
 }
 
@@ -343,6 +343,8 @@ interface OnDriver {
   every(t: Target): Promise<{ snap: Snapshot; nodes: SNode[] }>;
   /** What `it` is in the place the options' state gives, one or several, each kept as it is now. */
   it(words: Gave['words']): Promise<unknown>;
+  /** What a loop over `them` goes through in that place. */
+  theirs: Finder['theirs'];
   /** Keep what a phrase found under the name it gives (`… as "b"`). */
   name(a: StepAction, c: DriverState): Promise<void>;
   done: string[];
@@ -551,6 +553,7 @@ function onDriver(
       st.prev = itself(n);
       return does(b);
     },
+    turns: async (found, named) => turnsOn(h, found, timeout, named),
     drag(b, from, to) {
       if (from) st.prev = itself(from);
       // Where it is now: the page may have drawn it anew while what is dragged was waited for.
@@ -821,11 +824,11 @@ function onDriver(
         // A how-many word says itself how many there are to be; `any` takes what there is.
         const need = needOf(many);
         const got = await members(many, need === 'every');
-        const nodes = got && 'nodes' in got ? got.nodes : [];
-        const inOne = (n: PageNode, k: number) => visit(n, { of: many, k });
-        const done = nodes.length && (await eachMember(many, nodes, need === 'any', inOne));
+        const { nodes = [], gone = 0 } = got && 'nodes' in got ? got : {};
+        const inOne = (n: PageNode, k: number) => visit(n, allOfIt(many) ? undefined : { of: many, k });
+        const done = nodes.length && (await eachMember(many, nodes, need === 'any', inOne, written));
         if (done) return;
-        doneInNone(many, written, nodes.length);
+        doneInNone(many, written, nodes.length || gone);
         recordEvent({ type: 'noAction', text: written, why: 'empty' });
         return;
       }
@@ -850,9 +853,11 @@ function onDriver(
             'this may be because it names neither elements nor the members of a list a step saved (for every Data Row in {{orders}})',
         });
       const nodes = 'nodes' in got ? got.nodes : [];
-      const first = firstOf(nodes, 'nodes' in got ? e.first : undefined, e.what).length;
+      const so = 'nodes' in got ? e.first : undefined;
+      firstOf(nodes, so, e.what);
       const values = 'values' in got ? firstOf(got.values.filter(switchedOn), e.first, e.what) : [];
-      if (e.need === 'every' && !nodes.length && !values.length) noneForEvery(e.what, e.written);
+      if (e.need === 'every' && !nodes.length && !values.length)
+        noneForEvery(e.what, e.written, 'nodes' in got ? got.gone : 0);
       for (const [i, item] of values.entries()) {
         startPass(item, i + 1, e.context || !!e.as);
         if (e.as) namesHere().set(e.as, item);
@@ -862,13 +867,15 @@ function onDriver(
       const pass = async (n: PageNode, k: number) => {
         startPass(copyOf(n.snap, n.node), k + 1, false);
         const named = 'named' in got ? got.named?.[k] : undefined;
-        const member = named ? { of: named, k: 0 } : { of: a.lex!.query!, k };
-        if (e.as) nameKept(e.as, keptNode(h, n, e.what, keepPlace(c, member)));
+        // What `them` are is over with the line: each is found again by its own words.
+        const theirs = allOfIt(a.lex!.query!);
+        const member = named ? { of: named, k: 0 } : theirs ? undefined : { of: a.lex!.query!, k };
+        if (e.as) nameKept(e.as, keptNode(h, n, theirs ? undefined : e.what, keepPlace(c, member)));
         const ref = itself(n);
         await body({ ...c, ...(e.context || e.as ? { scope: ref } : {}), prev: ref, gave: undefined });
       };
-      const passes = await eachMember(a.lex!.query!, nodes, e.need === 'any', pass, first);
-      if (e.need === 'every' && !passes) noneForEvery(e.what, e.written, first);
+      const passes = await eachMember(a.lex!.query!, nodes, e.need === 'any', pass, e.written, so);
+      if (e.need === 'every' && !passes) noneForEvery(e.what, e.written, so ?? nodes.length);
     },
     pass: (k) => data.scope.set('$loop', k),
     inPass: (c) => ({ ...c }),
@@ -972,16 +979,16 @@ function onDriver(
     st.prev = prev;
     return { snap: h.last!, nodes };
   };
-  return { side, ev, every, it, name, done, saved };
+  return { side, ev, every, it, theirs: find.theirs, name, done, saved };
 
   /** What a loop goes through: elements, the first waited for where it needs one, or values; undefined when it is no set. */
   async function members(q: Operand, need: boolean): ReturnType<typeof lexMembers> {
     const end = Date.now() + timeout;
     for (;;) {
-      const got = await lexMembers(q, ev, end);
+      const got = await lexMembers(q, ev, end, find.theirs);
       const n = !got ? 0 : 'values' in got ? got.values.length : got.nodes.length;
       const few = !!got && need && tooFew(q, n, needsOne());
-      if (!few || Date.now() >= end || ('values' in got && !got.live)) {
+      if (!few || Date.now() >= end || ('values' in got ? !got.live : got.gone !== undefined)) {
         if (few) refusePluralOfOne(q, n);
         return got;
       }
@@ -989,28 +996,37 @@ function onDriver(
     }
   }
 
-  /** Each member of a set in turn, or the `first` so many, held from the start by its identity (`inTurn`); how many were there. */
+  /**
+   * Each member of a set in turn, or the `first` so many, held from the start by its identity (`inTurn`); how many
+   * were there. `written`: the loop or the context, which says of how many there it is to be.
+   */
   async function eachMember(
     q: Operand,
     nodes: PageNode[],
     any: boolean,
     visit: (n: PageNode, k: number) => Promise<unknown>,
-    first = nodes.length,
+    written: string,
+    first?: number,
   ): Promise<number> {
-    const held = nodes.map((n) => new HeldNode(h, n.snap, n.node));
     // They are asked for where the loop stands, not in the pass that is over.
     const here = st;
-    const turns = heldTurns(h, held, timeout, () => {
+    const turns = turnsOn(h, nodes, timeout, () => {
       st = here;
       return membersNow(q, ev);
     });
     let done = 0;
     for await (const i of turns.order(first)) {
-      const at = await inTurn(turns, i, { what: 'repeat: item', any });
-      if (!at) continue;
-      await turns.during(() => visit({ snap: at.snap, node: at.node }, i));
-      done++;
+      for (;;) {
+        const at = await inTurn(turns, i, { what: 'repeat: item', any });
+        if (!at) break;
+        if (!(await turns.tried(i, () => visit({ snap: at.snap, node: at.node }, i)))) continue;
+        done++;
+        break;
+      }
     }
+    // `every` says itself where none was there.
+    if (first !== undefined || (q.kind === 'thing' && q.count))
+      refuseFewer(written, done, first ?? ev.leastDone(q));
     return done;
   }
 

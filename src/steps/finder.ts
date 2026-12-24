@@ -44,6 +44,7 @@ import {
   heldTogether,
   identityIn,
   inputsTo,
+  labelIn,
   limits,
   noted,
   placesOf,
@@ -70,7 +71,9 @@ import { hasPicture } from './pagequery.ts';
 import { identityFallback } from './profiles.ts';
 import { needDefinitions } from './profiles.ts';
 import { isMany, needsOne, noneWillDo, notSeveral } from './tally.ts';
-import { eachOfThem } from './them.ts';
+import { eachOfThem, type Stands, themInLoop } from './them.ts';
+import type { LoopNodes, PageNode } from './lexrun.ts';
+import { operates } from './still.ts';
 import { heldTurns, inTurn } from './turns.ts';
 
 /** What a sentence needs from where it runs: a driver, fresh snapshots, and a way to give input. */
@@ -578,6 +581,31 @@ function coveredBy(n: SNode, allow: Partial<Record<RevealAction['action'], boole
   return steps.every((x) => x.action === 'dismiss' || x.action === 'scroll') ? cover : undefined;
 }
 
+/**
+ * Why a node takes nothing, where something a step may not close is still over it once it was waited for that long
+ * (ms); `what`, as the line calls it.
+ */
+export function coverOn(
+  at: { snap: Snapshot; node: SNode },
+  timeout: number,
+  allow: Parameters<typeof coveredBy>[1] = currentSettings().reveal,
+  what = () => labelIn(at),
+): PbError | undefined {
+  const { snap, node: n } = at;
+  const cover = coveredBy(n, allow);
+  if (!cover) return undefined;
+  return new PbError(
+    'E_TIMEOUT',
+    `timed out after ${timeout} ms: ${what()}. The composite: ${n.ref} (${n.role}${n.name ? ` "${n.name}"` : ''}) is covered by ${coverSaid(snap, cover, n)}: a person would wait for it to go${cover === n.ref ? '' : ', or close it first'}`,
+    {
+      possibleCause:
+        cover === n.ref
+          ? 'the page may still be at work on it, or its style always hides its words'
+          : 'what covers it may not go away by itself; the setting reveal keeps steps from closing it on their own (reveal: { dismiss: true } would let steps do it on their own)',
+    },
+  );
+}
+
 /** The place a query was looked for in, as a message says that it is on the page no more; undefined while it is there. */
 function placeGone(snap: Snapshot, q: Query): string | undefined {
   const at = typeof q === 'object' ? madeIn.get(q) : undefined;
@@ -682,6 +710,8 @@ export interface Finder {
   it(): Promise<{ snap: Snapshot; node: SNode } | undefined>;
   /** Every element `it` or `them` holds now: the group a check found, or the one element. */
   held(): Promise<{ snap: Snapshot; node: SNode }[]>;
+  /** What a loop over `them` goes through: each of what `it` is, waited for as a phrase on them waits. */
+  theirs(): Promise<LoopNodes>;
   /** The element a thing names, or each one of a set (each found again by its identity before its turn). */
   each(a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>): Promise<void>;
   /** The element a phrase that gives a name acted on, the last of a set, in the frame it was found in. */
@@ -852,21 +882,9 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       const allow = o.reveal?.() ?? currentSettings().reveal;
       // Covered by something a step may not close on its own: a cover often goes by itself, so it
       // is waited for until the step's time, then said.
-      const cover = coveredBy(loc.node, allow);
-      if (!cover) return (await revealOn(h, loc.snap, loc.node, allow, asWritten, o.opened)).node;
-      if (Date.now() >= end) {
-        const n = loc.node;
-        throw new PbError(
-          'E_TIMEOUT',
-          `timed out after ${timeout} ms: ${saidOf(q)}. The composite: ${n.ref} (${n.role}${n.name ? ` "${n.name}"` : ''}) is covered by ${coverSaid(loc.snap, cover, n)}: a person would wait for it to go${cover === n.ref ? '' : ', or close it first'}`,
-          {
-            possibleCause:
-              cover === n.ref
-                ? 'the page may still be at work on it, or its style always hides its words'
-                : 'what covers it may not go away by itself; the setting reveal keeps steps from closing it on their own (reveal: { dismiss: true } would let steps do it on their own)',
-          },
-        );
-      }
+      const covered = coverOn(loc, timeout, allow, () => saidOf(q));
+      if (!covered) return (await revealOn(h, loc.snap, loc.node, allow, asWritten, o.opened)).node;
+      if (Date.now() >= end) throw covered;
       await sleep(Math.min(200, end - Date.now()));
     }
   };
@@ -895,36 +913,40 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
   const notIn = (nodes: SNode[]) =>
     eachHeld(o.state().prev).filter((x) => !x.in(h.last!).some((n) => nodes.includes(n)));
   const gone = (nodes: SNode[]): number => notIn(nodes).length;
-  /** `them`: each of several held that is there, by its identity; after it `it` is those it was on. */
-  const eachHeldNow = async (a: StepAction, q: Query, visit: (n: SNode) => Promise<unknown>) => {
-    const all = eachHeld(q);
+  /** Why one of several takes nothing from a phrase that works it, while something is over it. */
+  const covered = (a: StepAction, at: PageNode): PbError | undefined =>
+    mode === 'human' && operates(a.word) ? coverOn(at, timeout, o.reveal?.()) : undefined;
+  /** Several held, as a phrase (`a`) or a loop on them looks at them. */
+  const looksAt = (q: Query, a?: StepAction) => {
     let snap: Snapshot | undefined;
     let shows = new Set<SNode>();
     let given = 0;
-    const on = await eachOfThem(
-      a,
-      all,
-      {
-        timeout,
-        async look(again) {
-          // What a phrase only reads is told from one frame: nothing was done, and nothing looked at, since it.
-          if (!again && !h.keepsFrames && a.word !== 'in' && h.last === snap && inputsTo(h) === given) return;
-          snap = await look();
-          given = inputsTo(h);
-          shows = new Set(await matchAll(snap, q));
-        },
-        async stands(x) {
-          const n = x.in(snap!)[0];
-          if (n && shows.has(n)) return { at: { x, n }, key: n };
-          return n || x.hides(snap!) ? 'hidden' : 'gone';
-        },
+    return {
+      timeout,
+      async look(again: boolean) {
+        // What a phrase only reads is told from one frame: nothing was done, and nothing looked at, since it.
+        if (!again && !h.keepsFrames && a?.word !== 'in' && h.last === snap && inputsTo(h) === given) return;
+        snap = await look();
+        given = inputsTo(h);
+        shows = new Set(await matchAll(snap, q));
       },
-      ({ x, n }) => {
-        foundBy.set(n, { held: x, snap: snap!, q: heldQuery(x), i: 0 });
-        if (a.nameAs) actedOn.set(a.nameAs, { snap: snap!, node: n });
-        return visit(n);
+      async stands(x: HeldNode): Promise<Stands<PageNode & { x: HeldNode }>> {
+        const node = x.in(snap!)[0];
+        if (!node || !shows.has(node)) return node || x.hides(snap!) ? 'hidden' : 'gone';
+        const at = { snap: snap!, node, x };
+        return { at, key: node, covered: a && covered(a, at) };
       },
-    );
+      mayBe: async (x: HeldNode) => x.mayBe(snap!),
+    };
+  };
+  /** `them`: each of several held that is there, by its identity; after it `it` is those it was on. */
+  const eachHeldNow = async (a: StepAction, q: Query, visit: (n: SNode) => Promise<unknown>) => {
+    const all = eachHeld(q);
+    const on = await eachOfThem(a, all, looksAt(q, a), ({ x, snap, node }) => {
+      foundBy.set(node, { held: x, snap, q: heldQuery(x), i: 0 });
+      if (a.nameAs) actedOn.set(a.nameAs, { snap, node });
+      return visit(node);
+    });
     if (on.length === all.length) o.state().prev = q;
     else itIn(h, o.state).itIs(on.map(heldQuery));
   };
@@ -980,14 +1002,22 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
         const place = places.get(nodes[i]!)!;
         // A set a phrase only reads is told from one frame: nothing was done, and nothing looked at, since it.
         const still = !h.keepsFrames && a.word !== 'in' && h.last === first && inputsTo(h) === given;
-        const looked = !i || still;
-        const byLooks = !looked && !!held[i]!.known.fallback;
-        const now = await inTurn(turns, i, { what: 'every: element', any, looked });
-        if (!now) continue;
-        if (byLooks) identityFallback(`every: element ${i + 1} of ${held.length}`);
-        foundBy.set(now.node, { held: now.held, snap: now.snap, q, i: place });
-        await turns.during(() => seen(now.node, place));
-        done.turn();
+        for (let looked = !i || still, end = Date.now() + timeout; ; looked = false) {
+          const byLooks = !looked && !!held[i]!.known.fallback;
+          const now = await inTurn(turns, i, { what: 'every: element', any, looked });
+          if (!now) break;
+          const over = covered(a, now);
+          if (over) {
+            if (Date.now() >= end) throw over;
+            await sleep(100);
+            continue;
+          }
+          if (byLooks) identityFallback(`every: element ${i + 1} of ${held.length}`);
+          foundBy.set(now.node, { held: now.held, snap: now.snap, q, i: place });
+          if (!(await turns.tried(i, () => seen(now.node, place), a))) continue;
+          done.turn();
+          break;
+        }
       }
       // `it` after a phrase on several is all of them.
       done.end();
@@ -1068,6 +1098,12 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     },
     it: async () => (await held())[0],
     held,
+    async theirs() {
+      const q = o.state().prev;
+      if (!q) throw noIt();
+      const all = eachHeld(q);
+      return all.length ? themInLoop(all, looksAt(q)) : { nodes: await held() };
+    },
     each,
     acted: (a) => a.nameAs && actedOn.get(a.nameAs),
     them,
@@ -1116,8 +1152,12 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       const hit = at && query(at.snap, within(`ref=${at.node.ref}`, q), { mode: 'full' })[0];
       return hit && at.snap.node(hit.ref);
     },
-    ready: (n, g) =>
-      usesEnabled(g) ? enabled(n, foundBy.get(n)?.q ?? o.state().prev ?? n.ref) : Promise.resolve(n),
+    ready: (n, g) => {
+      const f = foundBy.get(n);
+      // One of a set is asked for by itself: its words name them all.
+      const q = namedNow.get(n) ?? (f && heldQuery(f.held)) ?? o.state().prev ?? n.ref;
+      return usesEnabled(g) ? enabled(n, q) : Promise.resolve(n);
+    },
     root: async () => {
       const scope = o.state().scope;
       return scope ? target(scope) : undefined;

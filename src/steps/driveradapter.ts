@@ -14,6 +14,7 @@ import { appOf, inputGiven } from './held.ts';
 import { drawnAwayRef, followed, givenTo } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { OwnDialog, PageControls, Surface } from './surface.ts';
+import { workedHere } from './turns.ts';
 
 /** What the adapter needs of the host a sentence runs on. */
 interface DriverSide {
@@ -100,7 +101,7 @@ export function driverSurface(
         const at: { n: SNode; pin: Awaited<ReturnType<typeof followed>> }[] = [];
         for (const [i, n] of nodes.entries())
           if (n && follows) at.push({ n, pin: await followed(follows, h.last, where(n, i).ref, timeout) });
-        return await h.input(() => {
+        await h.input(() => {
           inputGiven(h);
           const given = () => give(nodes.map((n, i) => n && where(n, i)));
           return at.reduce<() => Promise<void>>(
@@ -113,6 +114,7 @@ export function driverSurface(
             given,
           )();
         });
+        return workedHere();
       } catch (e) {
         if ((e as PbError).code !== 'E_STALE_REF' || !nodes.some(Boolean) || Date.now() >= end) throw e;
         const found: (SNode | undefined)[] = [];
@@ -165,6 +167,8 @@ export function driverSurface(
         giving([n], to, ([at]) => h.driver.act(at?.ref ?? 'page', { ...aimed(g, at?.spot), ...more }));
       const where = page ? { page } : { app: { key: appOf(h), read: () => h.snap() } };
       wentTo(page ?? appOf(h), n);
+      // Keys go one by one: some may be in where the rest find nothing.
+      if (!('pointer' in g)) workedHere();
       if ('text' in g) await giveText(g.text, { ...where, to: n }, (untold) => give({ untold, noted }));
       else await give();
     },

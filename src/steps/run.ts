@@ -233,7 +233,7 @@ import {
   switchApp,
 } from './apps.ts';
 import { type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
-import { asMeantNow, type DriverHost, type DriverState, noIt, picked } from './finder.ts';
+import { asMeantNow, coverOn, type DriverHost, type DriverState, noIt, picked } from './finder.ts';
 import { frameOn, HeldNode, heldQuery, heldThing, placesStay } from './held.ts';
 import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondriver.ts';
 import {
@@ -321,6 +321,7 @@ import {
   readsPage,
 } from './bind.ts';
 import {
+  allOfIt,
   coreOverrides,
   dateOf,
   isNotComparable,
@@ -344,6 +345,7 @@ import {
   listMembers,
   lexPhrase,
   type LexPlace,
+  type LoopNodes,
   type PageNode,
   readsValue,
   stepEvaluator,
@@ -405,9 +407,9 @@ import {
 } from './named.ts';
 import { nameElement } from './naming.ts';
 import { operates, refuseOutOfView, staysStill, withoutScroll } from './still.ts';
-import { isMany, needsOne, refusePluralOfOne, tooFew } from './tally.ts';
-import { eachOfThem, itRemoved, itUntold, type Stands } from './them.ts';
-import { heldTurns, inTurn } from './turns.ts';
+import { isMany, needsOne, refuseFewer, refusePluralOfOne, tooFew } from './tally.ts';
+import { eachOfThem, itRemoved, itUntold, type Stands, themInLoop } from './them.ts';
+import { inTurn, turnsOn } from './turns.ts';
 
 import {
   type StepMode,
@@ -851,10 +853,14 @@ async function itemsNow(what: string | LexOperand | Description, ctxIn?: RunCtx)
     : items();
 }
 
-/** The turns a repeat has with elements: whose it is, one after the other, and its place, undefined where it is not there (`inTurn`). */
+/**
+ * The turns a repeat has with elements: whose it is, one after the other, and its place, undefined where it is not
+ * there (`inTurn`). `tried`: a pass of a line's own phrases, false where its element went before they did anything.
+ */
 interface ItemTurns {
   order(first: number): AsyncIterable<number>;
   at(k: number): Promise<Place | undefined>;
+  tried: ReturnType<typeof turnsOn>['tried'];
 }
 
 /** What a repeat goes through; elements have turns, in which `any` takes those that are there. */
@@ -862,6 +868,8 @@ interface Items {
   items: unknown[];
   /** Values of what may still come (a list that loads). */
   live?: boolean;
+  /** Of `them`, which were waited for: how many have left. */
+  gone?: number;
   turns?: (any: boolean) => ItemTurns;
   /** Each by a reference of its own, where they are kept elements. */
   named?: LexOperand[];
@@ -869,9 +877,9 @@ interface Items {
 
 /** The members of a set of elements or of data, or undefined when the description is not one. */
 async function lexItems(q: LexOperand, ctxIn?: RunCtx): Promise<Items | undefined> {
-  if (q.kind !== 'thing' && !isValue(q)) return undefined;
+  if (q.kind !== 'thing' && q.kind !== 'it' && !isValue(q)) return undefined;
   const ctx = ctxIn ?? (await newCtx({}, info()));
-  const found = await lexMembers(q, lexEvaluator(ctx), Date.now() + waitOf(ctx));
+  const found = await lexMembers(q, lexEvaluator(ctx), Date.now() + waitOf(ctx), () => theirsHere(ctx));
   // Data elements go through as their values: `for every Data Row in {{orders}}:`.
   return found && loopItems(found, ctx, () => membersNow(q, lexEvaluator(ctx)));
 }
@@ -883,7 +891,28 @@ async function loopItems(
   now?: () => Promise<PageNode[]>,
 ): Promise<Items> {
   if ('values' in found) return { items: found.values, ...('live' in found ? { live: found.live } : {}) };
-  return { ...(await elementItems(found.nodes, ctx, now)), ...(found.named ? { named: found.named } : {}) };
+  const { nodes, named, gone } = found;
+  return { ...(await elementItems(nodes, ctx, now)), ...(named ? { named } : {}), gone };
+}
+
+/** How many of what a loop or a context goes through it has to run for at least. */
+const leastOf = (what: unknown, ctx: RunCtx | undefined): number =>
+  ctx && typeof what === 'object' && what && 'kind' in what
+    ? lexEvaluator(ctx).leastDone(what as LexOperand)
+    : 0;
+
+/** What a loop over `them` goes through, on the page or in the app in focus. */
+async function theirsHere(ctx: RunCtx): Promise<LoopNodes> {
+  const app = appInFocus(ctx);
+  if (app) return lookInApp(app, ctx).theirs();
+  const looks = looksAtThem(ctx);
+  return themInLoop(await itNow(ctx), {
+    ...looks,
+    async stands(x) {
+      const at = await looks.now(x);
+      return typeof at === 'string' ? at : { at, key: at.node };
+    },
+  });
 }
 
 /**
@@ -897,13 +926,13 @@ async function elementItems(nodes: PageNode[], ctx: RunCtx, now?: () => Promise<
   const app = appInFocus(ctx);
   const { page } = ctx;
   const host = app ? app.host : await hostOf(page);
-  const held = nodes.map((n) => new HeldNode(host, n.snap, n.node));
   return {
     items,
     turns(any) {
-      const loop = heldTurns(host, held, waitOf(ctx), now);
+      const loop = turnsOn(host, nodes, waitOf(ctx), now);
       return {
         order: (first) => loop.order(first),
+        tried: (k, fn) => loop.tried(k, fn),
         async at(k) {
           for (let until = 0; ; ) {
             const x = await inTurn(loop, k, { what: 'repeat: item', any });
@@ -972,7 +1001,7 @@ async function forEachItem(
   const end = Date.now() + (ctx?.timeout ?? currentSettings().waitTime ?? 5000);
   const needed = o.need === 'every' && needsOne();
   const few = () => o.need === 'every' && tooFew(what, got.items.length, needed);
-  while ((got.turns || got.live) && few() && Date.now() < end) {
+  while ((got.turns || got.live) && got.gone === undefined && few() && Date.now() < end) {
     await sleep(200);
     got = await itemsOf(what, ctx);
   }
@@ -981,7 +1010,7 @@ async function forEachItem(
   const shown =
     o.shown ?? (typeof what === 'string' ? what : Array.isArray(what) ? 'the list' : 'what it names');
   const items = firstOf(got.turns ? got.items : got.items.filter(switchedOn), o.first, shown);
-  if (o.need === 'every' && !items.length) noneForEvery(shown, o.written);
+  if (o.need === 'every' && !items.length) noneForEvery(shown, o.written, got.gone);
   const from = ctx && got.turns && focusHere(ctx.ti);
   const turns = o.context ? got.turns?.(o.need === 'any') : undefined;
   let passes = 0;
@@ -990,14 +1019,20 @@ async function forEachItem(
     // A pass looks in its own element, wherever a step of the pass before went and stayed.
     if (from && passes) await returnTo(ctx, from);
     startPass(item, k + 1, !!o.context && !turns);
-    if (turns) {
-      const here = await turns.at(k);
+    if (!turns) await body(item, undefined, k, undefined);
+    else {
+      const pass = async (here: Place) =>
+        inPlace({ ...here, loop: undefined }, () => body(item, here, k, named?.[k]));
+      let here = await turns.at(k);
+      while (here && !(await turns.tried(k, () => pass(here!)))) here = await turns.at(k);
       if (!here) continue;
-      await inPlace(here, () => body(item, here, k, named?.[k]));
-    } else await body(item, undefined, k, undefined);
+    }
     passes++;
   }
   if (o.need === 'every' && items.length && !passes) noneForEvery(shown, o.written, items.length);
+  // So many of a list are as many as were there; of elements each has its turn.
+  if (turns && (o.need === 'count' || o.first !== undefined))
+    refuseFewer(o.written ?? shown, passes, o.first ?? leastOf(what, ctx));
   return items.length;
 }
 
@@ -1357,8 +1392,9 @@ function listsOn(ctx: RunCtx): ListPlace {
     first: (ts, every) =>
       firstShown(ts, !!every, itOn(ctx), async (thing, keep) => {
         if ('it' in thing) {
+          // As any thing shows: what is over it does not take it away.
           const { there, gone } = await itThereNow(ctx);
-          return !gone && !!there.length && there.every(({ node }) => node.level === 'visible');
+          return !gone && !!there.length && there.every(({ node }) => node.level !== 'hidden');
         }
         const { find, host, t: own } = await finderFor(ctx, thing, 'human');
         const snap = await host.snap();
@@ -1418,10 +1454,8 @@ const itOn = (ctx: RunCtx): ItPlace<Locator> => ({
   },
   asNow() {
     const { prev } = ctx;
-    const q = ctx.at.prev;
     return () => {
       ctx.prev = prev;
-      ctx.at.prev = q;
     };
   },
 });
@@ -1492,10 +1526,10 @@ async function setFound(ctx: RunCtx, found: PageNode[]): Promise<void> {
   );
 }
 
-/** `it` for the phrase after: the element held, and the query that found it (for `the Button after it`). */
-function setPrev(ctx: RunCtx, loc: Locator | undefined, q?: Query): void {
+/** `it` for the phrase after: the element held. */
+function setPrev(ctx: RunCtx, loc: Locator | undefined): void {
   ctx.prev = loc;
-  ctx.at = { ...ctx.at, prev: q };
+  ctx.at = { ...ctx.at, prev: undefined };
 }
 
 /** Answers and blocks per page and pattern, so "stop answering" can remove them. */
@@ -2725,7 +2759,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       'kind' in named
         ? comparedWhereKept({ word: word('in'), lex: { query: named } }, ctx).lex!.query!
         : named;
-    const thing = 'kind' in many ? (many.kind === 'thing' ? many : undefined) : undefined;
+    const thing = 'kind' in many && many.kind === 'thing' && !allOfIt(many) ? many : undefined;
     const written = said(a);
     let passes = 0;
     const found = await forEachItem(
@@ -2754,14 +2788,16 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       return;
     }
     const { query } = comparedWhereKept(a, ctx).lex ?? {};
-    const set = query && (query.kind === 'thing' || isValue(query)) ? query : undefined;
+    const set =
+      query && (query.kind === 'thing' || query.kind === 'it' || isValue(query)) ? query : undefined;
     await forEachItem(
       set ?? e.what,
       { need: e.need, first: e.first, context: e.context || !!e.as, shown: e.what, written: e.written },
       async (item, at, k, named) => {
-        const own = set?.kind === 'value' ? undefined : set;
+        // What `them` are is over with the line: each is found again by its own words.
+        const own = !set || set.kind === 'value' || allOfIt(set) ? undefined : set;
         const member = named ? { of: named, k: 0 } : own && { of: own, k };
-        if (e.as) await nameMember(e.as, item, e.what, at, member, ctx);
+        if (e.as) await nameMember(e.as, item, set && allOfIt(set) ? undefined : e.what, at, member, ctx);
         // An element is the place its pass looks in, and `it`; a value leaves the place as it is.
         return rest({
           ...PAGE_SIDE.inPass(ctx),
@@ -3130,6 +3166,7 @@ function lexOn(a: StepAction, ctx: RunCtx): LexPlace {
       ctx.prev = await holdFound(ctx, n);
       return onPage(b, ctx);
     },
+    turns: async (found, named) => turnsOn(await hostOf(ctx.page), found, waitOf(ctx), named),
     async drag(b, from, to) {
       if (from) ctx.prev = await holdFound(ctx, from);
       const at = await holdFound(ctx, to);
@@ -3966,30 +4003,41 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   return { done: true, value };
 }
 
-/** Wait for the element `it` holds; when it never comes back, fail saying it was removed. */
-async function itThere(loc: Locator, a: StepAction, timeout: number): Promise<void> {
-  for (const end = Date.now() + timeout; !(await nodeNow(loc)); await sleep(100))
-    if (Date.now() >= end) throw itRemoved(a);
+/** Why an element takes nothing from a phrase that works it, while something is over it. */
+const coveredFor = (a: StepAction, ctx: RunCtx, at: NodeNow): PbError | undefined =>
+  ctx.mode === 'human' && operates(a.word) ? coverOn(at, waitOf(ctx)) : undefined;
+
+/**
+ * Wait for the element `it` holds, and for what is over it to go; when it never comes back, fail saying it was
+ * removed.
+ */
+async function itThere(loc: Locator, a: StepAction, ctx: RunCtx): Promise<void> {
+  for (const end = Date.now() + waitOf(ctx); ; await sleep(100)) {
+    const now = await nodeNow(loc);
+    const covered = now && coveredFor(a, ctx, now);
+    if (now && !covered) return;
+    if (Date.now() >= end) throw covered ?? itRemoved(a);
+  }
 }
 
-/** How one of several `it` stands for is on the page in a look: an element, held for input. */
-async function standsOn(
-  ctx: RunCtx,
-  x: OfIt,
-  look: PageLook,
-): Promise<Stands<{ loc: Locator; node?: SNode }>> {
-  if (x instanceof HeldNode) {
-    const { snap, driver } = look;
-    const node = x.in(snap)[0];
-    if (!node) return x.hides(snap) ? 'hidden' : 'gone';
-    const { loc } = await holdSame(ctx.page, { snap, node, driver }, Date.now() + waitOf(ctx));
-    return { at: { loc, node }, key: node.ref };
-  }
-  if (!isHeld(x)) return { at: { loc: x }, key: String(x) };
-  const node = (await nodeNow(x, look))?.node;
-  if (node && (ctx.mode === 'full' || node.level !== 'hidden'))
-    return { at: { loc: x, node }, key: node.ref };
-  return node || (await hides(x, look)) ? 'hidden' : 'gone';
+/** How a phrase or a loop on several that `it` stands for looks at them: each as it is in one look. */
+function looksAtThem(ctx: RunCtx) {
+  let seen: PageLook;
+  return {
+    timeout: waitOf(ctx),
+    async look() {
+      seen = await pageFrame(ctx.page);
+    },
+    async now(x: OfIt): Promise<NodeNow | 'hidden' | 'gone'> {
+      const { snap, driver } = seen;
+      const held = x instanceof HeldNode ? x.in(frameOn({ driver, last: snap }, snap))[0] : undefined;
+      const at = x instanceof HeldNode ? held && { snap, node: held, driver } : await nodeNow(x, seen);
+      if (at && (ctx.mode === 'full' || at.node.level !== 'hidden')) return at;
+      const hid = at || (x instanceof HeldNode ? x.hides(snap) : await hides(x, seen));
+      return hid ? 'hidden' : 'gone';
+    },
+    mayBe: async (x: OfIt) => (x instanceof HeldNode ? x.mayBe(seen.snap) : mayBeNow(x)),
+  };
 }
 
 /** `the "Checkout" Clip is alike`: the screen now against a picture kept before. */
@@ -4672,26 +4720,25 @@ async function eachOnPage(
     if (all.length > 1) {
       if (still) for (const x of all) if (!(x instanceof HeldNode)) await inView(x);
       const on: Locator[] = [];
-      let seen: PageLook;
-      const look = async () => {
-        seen = await pageFrame(ctx.page);
+      const looks = looksAtThem(ctx);
+      const stands = async (x: OfIt): Promise<Stands<{ loc: Locator; node?: SNode }>> => {
+        if (!(x instanceof HeldNode) && !isHeld(x)) return { at: { loc: x }, key: String(x) };
+        const at = await looks.now(x);
+        if (typeof at === 'string') return at;
+        const loc = x instanceof HeldNode ? (await holdSame(ctx.page, at, Date.now() + waitOf(ctx))).loc : x;
+        return { at: { loc, node: at.node }, key: at.node.ref, covered: coveredFor(a, ctx, at) };
       };
-      await eachOfThem(
-        a,
-        all,
-        { timeout: waitOf(ctx), look, stands: (x) => standsOn(ctx, x, seen) },
-        async ({ loc, node }) => {
-          await asAPerson(loc, node);
-          on.push(loc);
-        },
-      );
+      await eachOfThem(a, all, { ...looks, stands }, async ({ loc, node }) => {
+        await asAPerson(loc, node);
+        on.push(loc);
+      });
       // After it, `it` is what it was on: the same again, but for those left out.
       ctx.prev = prev;
       const [first, ...rest] = on;
       if (on.length < all.length) setThem(ctx, first, rest.length ? () => Promise.resolve(rest) : undefined);
       return;
     }
-    if (isHeld(prev!)) await itThere(prev!, a, waitOf(ctx));
+    if (isHeld(prev!)) await itThere(prev!, a, ctx);
     if (still) await inView(prev!);
     await asAPerson(prev!, (await nodeNow(prev!))?.node);
     ctx.prev = prev;

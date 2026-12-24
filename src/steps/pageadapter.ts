@@ -32,6 +32,7 @@ import {
 } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { OwnDialog, Seen, Surface } from './surface.ts';
+import { workedHere } from './turns.ts';
 import { openAsks } from '../watch/index.ts';
 import { stepInput } from './watching.ts';
 
@@ -179,10 +180,14 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     if (at && 'pointer' in g) mouseAt.set(page, at);
   };
   /** Input on an element that Playwright waited for in vain, since it is switched off, says so. */
-  const given: Surface<Locator>['input'] = (to, g) =>
-    giveInput(to, g).catch(async (e: Error) => {
+  const given: Surface<Locator>['input'] = async (to, g) => {
+    // Keys go one by one: some may be in where the rest find nothing.
+    if (!('pointer' in g)) workedHere();
+    await giveInput(to, g).catch(async (e: Error) => {
       throw to && e.name === 'TimeoutError' && /is not enabled/.test(e.message) ? await off(to) : e;
     });
+    workedHere();
+  };
   const giveDrag: NonNullable<Surface<Locator>['drag']> = async (what, to, path) => {
     await there(what);
     if (!('by' in to)) await there(to);
@@ -254,7 +259,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     isA: (l, types) => side.isA(l, types),
     // The step's input: the rows and requests it causes are the step's on the test's watch.
     input: (at, g) => stepInput(page, () => given(at, g)),
-    drag: (from, to, path) => stepInput(page, () => giveDrag(from, to, path)),
+    drag: (from, to, path) => stepInput(page, () => giveDrag(from, to, path).then(workedHere)),
     async look(l) {
       const at = await nodeNow(l);
       wentTo(page, at?.node);

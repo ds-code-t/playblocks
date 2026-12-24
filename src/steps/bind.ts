@@ -56,6 +56,7 @@ import type {
   ValueList,
 } from '../lexicon/index.ts';
 import {
+  allOfIt,
   areValues,
   type Slot,
   isCount,
@@ -1481,7 +1482,7 @@ const saysHowMany = (o: Operand): boolean => o.kind === 'thing' && (!!o.count ||
 
 /** An element slot: the runner's description where one says it all, the evaluator's query otherwise. */
 export function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'noAction'> {
-  if (o.kind === 'it') return { target: { it: true } };
+  if (allOfIt(o)) return { target: { it: true } };
   // How many of each there are, or that there is none, the evaluator says, as of one alone.
   if (o.kind === 'list' && o.items.some(saysHowMany)) return { target: { it: true }, lex: { query: o } };
   const listed = descriptionList(o);
@@ -3564,11 +3565,13 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
     }
     const obj = over as N;
     const what = operand(obj, c);
-    // What is read off things has the how-many word of the things.
+    // What is read off things has the how-many word of the things; `all of` is `every`, of what is after it.
     const det = (idOf(obj) === 'noun.part' && isNode(obj.of) ? obj.of : obj).det;
+    const ofSet = isNode(det) && idOf(det) === 'of.quant.act' && isNode(obj.of) ? obj.of : undefined;
+    const said = ofSet ? str((det as N).word) : det;
     const need: 'every' | 'any' | 'no' | 'count' =
-      det === 'every' || det === 'any' || det === 'no'
-        ? (det as 'every' | 'any' | 'no')
+      said === 'every' || said === 'any' || said === 'no'
+        ? (said as 'every' | 'any' | 'no')
         : isNode(det)
           ? 'count'
           : 'every';
@@ -3577,7 +3580,7 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
       each: {
         need,
         // The members as the runner finds them: the noun after its how-many word, which `need` carries.
-        what: afterDet(c.line.slice(obj.at, readingEnd(obj) ?? obj.at), det),
+        what: afterDet(c.line.slice((ofSet ?? obj).at, readingEnd(obj) ?? obj.at), det),
         written,
         context: true,
         ...(name ? { as: name } : {}),

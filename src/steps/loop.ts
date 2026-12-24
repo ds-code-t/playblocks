@@ -20,13 +20,15 @@ import {
   truthy,
 } from '../template/index.ts';
 import { noDialog } from './answers.ts';
-import { listOf, said, type StepAction } from './grammar.ts';
+import { isCheck, listOf, said, type StepAction } from './grammar.ts';
+import { onlyPlaces } from './itvalue.ts';
 import type { IfItFails } from './modes.ts';
 import { onEachHeld } from './inownwords.ts';
 import { namedTarget } from './named.ts';
 import { timesOf } from './slots.ts';
 import { noneWillDo } from './tally.ts';
 import { TriggerStop } from './triggerstop.ts';
+import { workedHere } from './turns.ts';
 
 /**
  * What a pass of a loop saves for its steps: the item as {{$current}}, its place as {{$loop}} (from 1),
@@ -126,7 +128,13 @@ export const switchedOn = (item: unknown): boolean =>
   !(item && typeof item === 'object' && (item as { $skip?: unknown }).$skip);
 
 /** What a context over several is in, as it stands after its how-many word (`in every "A" Group`: `"A" Group`). */
-export const placeWords = (written: string): string => written.replace(/^in (?:(?:every|all|of|the) )*/, '');
+export const placeWords = (written: string): string => written.replace(/^in (?:every |all of )?/, '');
+
+/** A loop or a context said with `any`, which allows none: `for any Row`, `in any of the Rows`, `for any of them`. */
+function withAny(written: string, what: string): string {
+  const [, word, of] = /^(for|in) (?:every |all of )?(.*)$/s.exec(written) ?? ['', 'for', what];
+  return `${word} any ${isReference(of!) || /^(?:the|them|it)\b|^\(/.test(of!) ? 'of ' : ''}${of}`;
+}
 
 /**
  * A loop, or a context over several, with nothing to go through (`what`, as the line says it: `written`), also
@@ -135,10 +143,9 @@ export const placeWords = (written: string): string => written.replace(/^in (?:(
  */
 export function noneForEvery(what: string, written = `for every ${what}`, found = 0): void {
   if (noneWillDo(written)) return;
-  const any = `${written.startsWith('in ') ? 'in' : 'for'} any ${isReference(what) ? 'of ' : ''}${what}`;
   const none = found ? `each of the ${found} found was gone by its turn` : 'there is nothing to repeat for';
   throw new PbError('E_NOT_FOUND', `${written}: ${none}`, {
-    possibleCause: `this may be because it is to be at least one; "${any}" is the form that allows none`,
+    possibleCause: `this may be because it is to be at least one; "${withAny(written, what)}" is the form that allows none`,
   });
 }
 
@@ -533,11 +540,17 @@ export async function runPlan<C>(
       else result = after && side.unanswered ? await side.unanswered(run, c) : await run();
     }
     if (at !== c) side.leave(c, at);
+    // What asks or says where to look does nothing: a thing that goes after it is as one that went before.
+    if (!isCheck(a) && !onlyPlaces(a)) workedHere();
     goOn(after);
     await side.after?.(a, actions[i + 1], c);
   }
   over();
-  if (nested && !ran && (active || !inIf)) await side.under?.(c, actions.at(-1), result);
+  if (nested && !ran && (active || !inIf)) {
+    // The steps under it are the test's own code.
+    workedHere();
+    await side.under?.(c, actions.at(-1), result);
+  }
   return result;
 }
 

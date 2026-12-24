@@ -209,17 +209,25 @@ export async function overList(a: StepAction, p: ListPlace): Promise<unknown> {
     });
   if (isCheck(a)) {
     let holding: Target[] = [];
+    let several: PbError | undefined;
     const ok = await until(p.timeout, async () => {
       holding = [];
+      several = undefined;
       for (const t of items) {
-        if (!(await p.holds(claim(t)))) continue;
-        // Any (or): one that holds is enough.
+        // Any (or): one that holds is enough, wherever it stands: which of several another names matters no more.
+        const holds = await p.holds(claim(t)).catch((e: PbError) => {
+          if (quantifier !== 'any' || e.code !== 'E_AMBIGUOUS') throw e;
+          several ??= e;
+          return false;
+        });
+        if (!holds) continue;
         if (quantifier === 'any') return true;
         holding.push(t);
       }
       return quantifier === 'none' && !holding.length ? true : undefined;
     });
     if (ok) return true;
+    if (several) throw several;
     const err = new PbError(
       'E_ASSERT',
       quantifier === 'none'

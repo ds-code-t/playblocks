@@ -4,7 +4,7 @@
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
 import { categoryWord } from '../element-types/index.ts';
-import { inAllAtOnce, isCount, type Thing } from '../lexicon/index.ts';
+import { allOfIt, inAllAtOnce, isCount, type Thing } from '../lexicon/index.ts';
 import {
   type Engine,
   read,
@@ -18,7 +18,7 @@ import { checkItReach } from './itreach.ts';
 import { type LineOfSetting, linesOfSettings, type PlacedStep } from './settingplaces.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
-import { allActions } from './bind.ts';
+import { allActions, setOf } from './bind.ts';
 import { namesAsked, namesChecked, namesGiven, saidOver } from './namecheck.ts';
 import { carriesTag, stepEngine } from './core.ts';
 import { hasReference, references, unreadReferences } from '../template/index.ts';
@@ -39,8 +39,9 @@ function countCheck(rep: StepAction, engine: Engine): string | undefined {
   const opener = rep.reading;
   const head = opener?.head as ReadingNode | undefined;
   const obj = (head?.filters as ReadingNode[] | undefined)?.[0]?.obj as ReadingNode | undefined;
-  // Of what is read off things (`every Button's label`), the things.
-  const members = base(obj) === 'noun.part' ? (obj!.of as ReadingNode) : obj;
+  // Of what is read off things (`every Button's label`), the things; of `all of the Rows`, the Rows.
+  const things = base(obj) === 'noun.part' ? (obj!.of as ReadingNode) : obj;
+  const members = typeof things === 'object' ? (setOf(things) as ReadingNode) : things;
   const model = read(engine, COUNT_CHECK);
   if (!members || typeof members !== 'object' || !model.ok) return undefined;
   const step = model.reading as ReadingNode;
@@ -237,7 +238,8 @@ defineHint({
   about: 'a repeat for every item with no count check before it',
   check(steps, i) {
     const rep = allActions(steps[i]!.actions).find((a) => a.word === 'repeat' && a.each?.need === 'every');
-    if (!rep?.each) return undefined;
+    // What the phrase in front was on was there: `for all of them` needs no count of its own.
+    if (!rep?.each || (rep.lex?.query && allOfIt(rep.lex.query))) return undefined;
     if (countsBefore(steps[i - 1]?.actions ?? [])) return undefined;
     // The members' count, written by the grammar (`the Rows' count in the "Orders" Table is at
     // least 1`); data as it is, with its count after it (`{{orders}}'s count`).

@@ -21,6 +21,10 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
     insert: 'before',
     sentence: `ensure the Rows' count in the "Orders" Table is at least 1`,
   });
+  // `all of the Rows` is every one of them; `them` were there for the phrase in front.
+  const all = hintsFor(['for all of the Rows in the "Orders" Table: ensure the "Paid" Text is visible']);
+  assert.deepEqual([all.length, all[0]?.fix], [1, h[0]!.fix]);
+  assert.deepEqual(hintsFor(['ensure every Row is visible, then for all of them, click it']), []);
   // An action stops at a plural; what reads one needs two.
   assert.match(h[1]!.message, /takes no Button in the plural by itself: say "every Button"/);
   assert.match(hintsFor(['ensure Buttons are visible'])[0]!.message, /any Button/);

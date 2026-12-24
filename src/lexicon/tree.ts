@@ -286,6 +286,10 @@ export function ofIt(o: Operand): boolean {
   return o.kind === 'sum' ? ofIt(o.of) : o.kind === 'it';
 }
 
+/** Does the operand mean every one `it` stands for: `it`, `them`, `all of them`? */
+export const allOfIt = (o: Operand): boolean =>
+  o.kind === 'it' || (o.kind === 'thing' && o.quant === 'every' && !o.vtype && ofIt(o));
+
 /** Is the operand several things (the claim agrees with it)? */
 export function isPlural(o: Operand): boolean {
   // What is read off things together (`the Rows' count`) is one value.

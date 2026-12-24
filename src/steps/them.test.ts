@@ -1,15 +1,18 @@
 // How a phrase that acts goes through `them`: who is waited for, who is left out, and what stops it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { PbError } from '../registry/index.ts';
 import type { StepAction } from './grammar.ts';
 import { eachOfThem, type Stands } from './them.ts';
 
 const CLICK = { word: 'click', target: { it: true } } as StepAction;
 
-/** Go through some things, each told by how it stands in each look (the last goes on); which were acted on, and in which look. */
-async function through(them: Record<string, string>, timeout = 1000) {
+/**
+ * Go through some things, each told by how it stands in each look (the last goes on): `.` gone, `h` hidden, `#` with
+ * something over it, `2` gone where two may be it; which were acted on, and in which look.
+ */
+async function through(them: Record<string, string>, timeout = 1000, did: string[] = []) {
   let look = -1;
-  const did: string[] = [];
   const on = await eachOfThem(
     CLICK,
     Object.keys(them),
@@ -21,8 +24,13 @@ async function through(them: Record<string, string>, timeout = 1000) {
       async stands(name): Promise<Stands<string>> {
         const how = them[name]!;
         const now = how[Math.min(look, how.length - 1)];
-        return now === '.' ? 'gone' : now === 'h' ? 'hidden' : { at: name, key: now };
+        if (now === '.' || now === '2') return 'gone';
+        if (now === 'h') return 'hidden';
+        return now === '#'
+          ? { at: name, key: name, covered: new PbError('E_TIMEOUT', `${name} is covered`) }
+          : { at: name, key: now };
       },
+      mayBe: async (name) => (them[name]![Math.min(look, them[name]!.length - 1)] === '2' ? 2 : 0),
     },
     async (name) => did.push(name),
   );
@@ -59,4 +67,18 @@ test('one that goes by its turn is waited for; once one did not come back, the n
   const all = Date.now();
   assert.equal((await through({ A: 'a.', B: 'b.', C: 'c.', D: 'd.' }, 400)).did, 'A');
   assert.ok(Date.now() - all < 1000, 'where all are gone for good, too');
+});
+
+test('one under a cover, or not told from others like it, is waited for, and stops it before any is acted on', async () => {
+  const did: string[] = [];
+  assert.deepEqual(await through({ A: 'a', B: '##b' }), { on: 'A B', did: 'A B', looks: 4 });
+  assert.deepEqual(await through({ A: 'a', B: '22b' }), { on: 'A B', did: 'A B', looks: 4 });
+  await assert.rejects(through({ A: 'a', B: '#' }, 250, did), /B is covered/);
+  await assert.rejects(through({ A: 'a', B: '2' }, 250, did), /it could be any of 2 elements/);
+  assert.deepEqual(did, []);
+  // By its turn too.
+  assert.equal((await through({ A: 'a', B: 'b##b' })).did, 'A B');
+  await assert.rejects(through({ A: 'a', B: 'b#' }, 250, did), /B is covered/);
+  await assert.rejects(through({ A: 'a', B: 'b2' }, 250, did), /it could be any of 2 elements/);
+  assert.deepEqual(did, ['A', 'A']);
 });

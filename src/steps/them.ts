@@ -5,6 +5,7 @@ import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { goneSaid, WHY_GONE } from '../lexicon/index.ts';
 import { said, type StepAction } from './grammar.ts';
+import type { LoopNodes, PageNode } from './lexrun.ts';
 import { Turns } from './turns.ts';
 
 /** `it` is the element the step before acted on: never found again by position or likeness. */
@@ -26,8 +27,11 @@ export const untold = (what: string, n: number, way: string): PbError =>
 export const itUntold = (n: number): PbError =>
   untold('it', n, 'a step that names the ones meant, or counts them, finds them');
 
-/** How one of them stands now: there, with what tells it from the others, still on the page out of sight, or gone. */
-export type Stands<H> = { at: H; key: unknown } | 'hidden' | 'gone';
+/**
+ * How one of them stands now: there, with what tells it from the others (and, where something is over it that the
+ * phrase has to wait for, what says so), still on the page out of sight, or gone.
+ */
+export type Stands<H> = { at: H; key: unknown; covered?: PbError } | 'hidden' | 'gone';
 
 /** How a side looks at them. */
 interface Looks<M, H> {
@@ -37,58 +41,109 @@ interface Looks<M, H> {
   look(again: boolean): Promise<void>;
   /** One of them in that look. */
   stands(m: M): Promise<Stands<H>>;
+  /** Of how many there one that is gone could be any, where nothing tells which. */
+  mayBe?(m: M): Promise<number>;
 }
 
 const GAP = 100;
 
-/** Do something on each of them, one named twice once; it gives back those it was done on. */
+/** Some of them are on the page and out of sight; `what`: the phrase or the loop on them, as a message says it. */
+const outOfSight = (what: string, n: number): PbError =>
+  new PbError('E_STATE', `${what}: ${n} of them ${n > 1 ? 'are' : 'is'} out of sight`, {
+    possibleCause:
+      'this may be because the page hid it, or shows it only after something else is done; a line that names the ones meant leaves it out',
+  });
+
+/**
+ * Those of them that are there as a phrase or a loop on them begins, one named twice once, and how many have left.
+ * One that is out of sight, covered, or not told from others like it is waited for and then stops it, before
+ * anything is done.
+ */
+async function thoseThere<M, H>(
+  what: string,
+  them: readonly M[],
+  side: Looks<M, H>,
+): Promise<{ there: { m: M; at: H }[]; gone: number }> {
+  await side.look(false);
+  let gone = 0;
+  for (const end = Date.now() + side.timeout; ; ) {
+    const there = new Map<unknown, { m: M; at: H }>();
+    const not = { hidden: 0, gone: 0 };
+    let stopped: PbError | undefined;
+    for (const m of them) {
+      const s = await side.stands(m);
+      if (typeof s === 'string') {
+        not[s]++;
+        const may = s === 'gone' && ((await side.mayBe?.(m)) ?? 0);
+        if (may) stopped ??= itUntold(may);
+        continue;
+      }
+      stopped ??= s.covered;
+      if (!there.has(s.key)) there.set(s.key, { m, at: s.at });
+    }
+    // While none is there the page may be drawing them again, and while they are looked at one by one it may be
+    // done with it: that some are gone is so once two looks in a row say it.
+    const sure = !not.gone || not.gone === gone;
+    gone = not.gone;
+    const wait = end - Date.now();
+    if ((there.size && !not.hidden && !stopped && sure) || wait <= 0) {
+      if (not.hidden) throw outOfSight(what, not.hidden);
+      if (stopped) throw stopped;
+      return { there: [...there.values()], gone };
+    }
+    await new Promise((r) => setTimeout(r, Math.min(GAP, wait)));
+    await side.look(true);
+  }
+}
+
+/** Those of them a loop goes through: each has its turn there (`heldTurns`). */
+export async function themInLoop<M>(them: readonly M[], side: Looks<M, PageNode>): Promise<LoopNodes> {
+  const { there, gone } = await thoseThere('repeat', them, side);
+  if (gone && there.length)
+    recordEvent({
+      type: 'log',
+      level: 'warn',
+      msg: `repeat: ${gone} of them ${gone > 1 ? 'are' : 'is'} gone; skipped`,
+    });
+  return { nodes: there.map((x) => x.at), gone };
+}
+
+/** Do something on each of them; it gives back those it was done on. */
 export async function eachOfThem<M, H>(
   a: StepAction,
   them: readonly M[],
   side: Looks<M, H>,
   visit: (at: H) => Promise<unknown>,
 ): Promise<M[]> {
-  const outOfSight = (n: number): PbError =>
-    new PbError('E_STATE', `${said(a)}: ${n} of them ${n > 1 ? 'are' : 'is'} out of sight`, {
-      possibleCause:
-        'this may be because the page hid it, or shows it only after something else is done; a line that names the ones meant leaves it out',
-    });
-  await side.look(false);
-  let turns: M[] = [];
-  let left = 0;
-  for (const end = Date.now() + side.timeout; ; ) {
-    const there = new Map<unknown, M>();
-    const not = { hidden: 0, gone: 0 };
-    for (const m of them) {
-      const s = await side.stands(m);
-      if (typeof s === 'string') not[s]++;
-      else if (!there.has(s.key)) there.set(s.key, m);
-    }
-    // While none is there the page may be drawing them again, and while they are looked at one by one it may be
-    // done with it: that some are gone is so once two looks in a row say it.
-    const sure = !not.gone || not.gone === left;
-    left = not.gone;
-    turns = [...there.values()];
-    const wait = end - Date.now();
-    if ((turns.length && !not.hidden && sure) || wait <= 0) {
-      if (not.hidden) throw outOfSight(not.hidden);
-      break;
-    }
-    await new Promise((r) => setTimeout(r, Math.min(GAP, wait)));
-    await side.look(true);
-  }
+  const { there, gone } = await thoseThere(said(a), them, side);
+  let left = gone;
+  const turns = there.map((x) => x.m);
   const on: M[] = [];
-  const inOrder = new Turns(turns, side);
+  const mayBe = async (k: number) => (await side.mayBe?.(turns[k]!)) ?? 0;
+  const inOrder = new Turns(turns, { ...side, mayStand: async (k) => !!(await mayBe(k)) });
   for await (const i of inOrder.order()) {
     await a.turn?.next();
-    const s = await inOrder.at(i, !i);
-    if (s === 'hidden') throw outOfSight(1);
-    if (typeof s === 'object') {
-      on.push(turns[i]!);
-      await inOrder.during(() => visit(s.at));
-    } else if (s !== 'later') {
-      if (s === 'with its place') inOrder.leaveOut(i, `${said(a)}: one of them`);
-      left++;
+    for (let looked = !i, end = Date.now() + side.timeout; ; looked = true) {
+      const s = await inOrder.at(i, looked);
+      if (s === 'hidden') throw outOfSight(said(a), 1);
+      if (s === 'strange') throw itUntold(await mayBe(i));
+      if (typeof s === 'object') {
+        if (!s.covered) {
+          if (!(await inOrder.tried(i, () => visit(s.at), a))) continue;
+          on.push(turns[i]!);
+          break;
+        }
+        // Something came over it since.
+        if (Date.now() >= end) throw s.covered;
+        await new Promise((r) => setTimeout(r, GAP));
+        await side.look(true);
+        continue;
+      }
+      if (s !== 'later') {
+        if (s === 'with its place') inOrder.leaveOut(i, `${said(a)}: one of them`);
+        left++;
+      }
+      break;
     }
   }
   if (!on.length) throw itRemoved(a);

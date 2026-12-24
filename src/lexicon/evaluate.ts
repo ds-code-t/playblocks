@@ -1734,6 +1734,12 @@ export class Evaluator<N> {
     return this.a.holds ? this.a.holds(n, word, type) : this.a.text(n);
   }
 
+  /** How many a set has to be done on at least where it is acted on: as many as its number says, and one of any other. */
+  leastDone(o: Operand): number {
+    const how = isNoun(o) ? quantityIn(o) : undefined;
+    return how ? howManyTaken(how, this.countNumber(how.n)).atLeast : 1;
+  }
+
   /** The number a count names: written, or a template filled in now. */
   countNumber(n: unknown): number {
     if (n === undefined) return 0;
@@ -2187,14 +2193,14 @@ export class Evaluator<N> {
   /** A check of a list whose items are asked one by one: how many of them held says whether it does. */
   async eachAsked(asked: ValueList, said: Claim, scope?: N, stood?: true): Promise<CheckResult<N>> {
     const each: CheckResult<N>[] = [];
-    // One that no comparison can be made of may count or not.
+    // One that no comparison can be made of, or that could be two of what it names, may count or not.
     const off: PbError[] = [];
     let none: string | undefined;
     // What is read off a thing that is not there might be as said or not (`none of (the "A" Cell text and …)`).
     let gone = 0;
     for (const x of await this.counted(asked)) {
       const r = await this.check(x, said, scope, stood).catch((e) => {
-        if (!isNotComparable(e)) throw e;
+        if (!isNotComparable(e) && (e as PbError).code !== 'E_AMBIGUOUS') throw e;
         off.push(e as PbError);
       });
       if (r) each.push(r);

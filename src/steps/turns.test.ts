@@ -10,8 +10,11 @@ import type { DriverHost } from './finder.ts';
 import type { StepAction } from './grammar.ts';
 import type { HeldNode } from './held.ts';
 import { lexFound, type LexPlace, lexPhrase } from './lexrun.ts';
+import { noneForEvery } from './loop.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
-import { heldTurns, inTurn, Turns } from './turns.ts';
+import { readStep } from './slots.ts';
+import { refuseFewer } from './tally.ts';
+import { heldTurns, inTurn, Turns, workedHere } from './turns.ts';
 
 type There = { name: string };
 
@@ -237,6 +240,8 @@ const row = (words: string): HeldNode =>
     words: words.replace('?', ''),
     in: (snap: Snapshot) => snap.nodes.filter((n) => n.name === words),
     hides: (snap: Snapshot) => snap.nodes.some((n) => n.name === `hidden ${words}`),
+    // `twin A`: two that are alike, either of which may be A.
+    mayBe: (snap: Snapshot) => snap.nodes.filter((n) => n.name === `twin ${words}`).length,
   }) as unknown as HeldNode;
 
 /**
@@ -286,6 +291,8 @@ test('a line leaves out one that is gone, and stops at one out of sight or not t
   assert.equal(await line('A,B?,C', ['A,C,B']), `A | item 2 of 3 ${untold}`);
   // None is told: the page drew them all again, and nothing says which they are.
   assert.equal(await line('A,B,C', ['X,Y,Z']), `A | item 2 of 3 ${untold}`);
+  // Two there are like it, and nothing tells which it is.
+  assert.equal(await line('A,B,C', ['A,C,twin B,twin B']), `A | item 2 of 3 ${untold}`);
   // They are held against one another in one frame, whatever the last look saw.
   assert.equal(await line('A,B,C', ['A,C'], { named: () => 'A,B,C' }), 'A | C');
 });
@@ -309,6 +316,40 @@ test('one put off that did not come back is asked for once the rest are done, be
   assert.equal(await put('A,C,X,E'), 'A | C | E | item 4 of 5 cannot be told apart since the page changed');
   // The rest have left, and what is there by itself (`No orders`) says nothing of it.
   assert.equal(await put('X'), 'A | C | E');
+});
+
+test('one that goes while a phrase waits to work it has its turn still, but where something was done to it', async () => {
+  const stale = () => {
+    throw new PbError('E_STALE_REF', 'it was removed');
+  };
+  const p = page('ABC', 300);
+  // B goes once its turn began: nothing was done to it.
+  const goes = (work = () => {}) =>
+    p.turns.tried(1, async () => {
+      work();
+      p.press((n) => n !== 'B');
+      stale();
+    });
+  assert.equal(await p.turns.tried(0, async () => {}), true);
+  assert.equal(await goes(), false);
+  assert.equal(p.turns.done, 1);
+  // It was waited for, so the others go first at once.
+  assert.equal(await p.at('B'), 'later 3');
+  await assert.rejects(goes(workedHere), /it was removed/);
+  // Input inside a loop in its turn is done to it as well.
+  const inner = () => void page('X').turns.during(workedHere);
+  await assert.rejects(goes(inner), /it was removed/);
+  // What another thing does not find is no turn of its own, nor is any other failure.
+  p.press(() => true);
+  await assert.rejects(
+    p.turns.tried(2, async () => stale()),
+    /it was removed/,
+  );
+  const fails = async () => {
+    p.press((n) => n !== 'C');
+    throw new PbError('E_ASSERT', 'it is not checked');
+  };
+  await assert.rejects(p.turns.tried(2, fails), /not checked/);
 });
 
 test('a phrase that acts waits for the thing it looks in, which the page took away as it began', async () => {
@@ -350,6 +391,44 @@ test('a phrase that acts waits for the thing it looks in, which the page took aw
   assert.equal(looks, 1);
 });
 
+test('a loop needs as many as its how-many word says, in front of `of` too, and says the form that allows none', () => {
+  const each = (line: string) => readStep(`${line}, click it`).actions[0]!.group![0]!.each!;
+  const needs = Object.entries({
+    'every Row': 'every',
+    'the Rows': 'every',
+    'all of the Rows': 'every',
+    'all of them': 'every',
+    them: 'every',
+    'any Row': 'any',
+    'any of the Rows': 'any',
+    'any of them': 'any',
+    'no Row': 'no',
+    'none of the Rows': 'no',
+    '2 Rows': 'count',
+    '2 of the Rows': 'count',
+  });
+  for (const [what, need] of needs) assert.equal(each(`for ${what}`).need, need, what);
+  const allows = (line: string) => {
+    const { what, written } = each(line);
+    try {
+      noneForEvery(what, written);
+    } catch (e) {
+      return /"([^"]*(?:"[^"]*"[^"]*)*)" is the form/.exec((e as PbError).possibleCause ?? '')?.[1];
+    }
+    return undefined;
+  };
+  assert.equal(allows('for every "Open" Row'), 'for any "Open" Row');
+  assert.equal(allows('for all of the "Open" Rows'), 'for any of the "Open" Rows');
+  assert.equal(allows('for the Rows'), 'for any of the Rows');
+  assert.equal(allows('for all of them'), 'for any of them');
+  assert.equal(allows('for all of {{rows}}'), 'for any of {{rows}}');
+});
+
+test('a line that says how many stops where fewer were done', () => {
+  refuseFewer('click 3 Buttons', 3, 3);
+  assert.throws(() => refuseFewer('click 3 Buttons', 2, 3), /click 3 Buttons: 2 done, and it needs 3/);
+});
+
 /** The app of a list of three orders, whose rows are away in the looks `gone` tells: how many presses there were by then. */
 async function orders(gone: (presses: number, look: number) => boolean) {
   const file = join(import.meta.dirname, '..', 'driver-windows', 'fixtures', 'orders.uia.json');
@@ -380,6 +459,21 @@ test('in an app whose list goes for a moment at each press, each has its turn', 
     const { h, clicks } = await orders((presses, look) => presses > 0 && look < 3);
     await runOnDriver(h, line, { timeout: 20_000 });
     assert.deepEqual(clicks(), ['270,372', '270,402', '270,432'], line);
+  }
+});
+
+test('in an app a loop and a phrase on them wait for a list that is away as they begin, and say where it stays away', async () => {
+  const OPENS = 'ensure every "Open" Button is visible, then ';
+  for (const [line, none] of [
+    ['for all of them, click it', /each of the 3 found was gone by its turn/],
+    ['click all of them', /it was removed/],
+  ] as const) {
+    const { h, clicks } = await orders((presses, look) => !presses && look > 0 && look < 4);
+    await runOnDriver(h, OPENS + line, { timeout: 20_000 });
+    assert.deepEqual(clicks(), ['270,372', '270,402', '270,432'], line);
+    const away = await orders((_, look) => look > 0);
+    await assert.rejects(runOnDriver(away.h, OPENS + line, { timeout: 250 }), none);
+    assert.deepEqual(away.clicks(), []);
   }
 });
 

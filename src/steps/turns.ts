@@ -9,7 +9,8 @@ import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Snapshot, SNode } from '../snapshot/index.ts';
 import type { DriverHost } from './finder.ts';
-import { frameOn, type HeldNode, wordsOn } from './held.ts';
+import type { StepAction } from './grammar.ts';
+import { frameOn, HeldNode, wordsOn } from './held.ts';
 import type { PageNode } from './lexrun.ts';
 import { needsOne } from './tally.ts';
 
@@ -54,6 +55,9 @@ interface LeftOut {
   isThere(): Promise<boolean>;
 }
 
+/** Input was given to the page or the app: what is in its turn here was worked, whatever becomes of it. */
+export const workedHere = (): void => turnNow.getStore()?.worked();
+
 /** What all that go through things inside one another share. */
 interface Line {
   /** One did not come back. */
@@ -76,6 +80,8 @@ export class Turns<M, T extends object> {
   #last = false;
   #turn = 0;
   #done = 0;
+  /** Input was given in the turn that is on. */
+  #worked = false;
 
   constructor(all: readonly M[], side: Side<M, T>) {
     this.#all = all;
@@ -119,6 +125,34 @@ export class Turns<M, T extends object> {
   during<R>(fn: () => R): R {
     this.#done++;
     return turnNow.run(this as unknown as Turns<unknown, object>, fn);
+  }
+
+  worked(): void {
+    this.#worked = true;
+    this.#around?.worked();
+  }
+
+  /**
+   * The same for a phrase on one alone. False where the page took that one away while the phrase waited to work it:
+   * nothing was done to it, so it is as one that went before its turn, which is still to come, and no Dialog of its
+   * is waited for (`a`: the phrase).
+   */
+  async tried(k: number, fn: () => Promise<unknown>, a?: Pick<StepAction, 'turn'>): Promise<boolean> {
+    this.#worked = false;
+    try {
+      await this.during(fn);
+      return true;
+    } catch (e) {
+      const { code } = e as PbError;
+      if (this.#worked || (code !== 'E_STALE_REF' && code !== 'E_NOT_FOUND')) throw e;
+      await this.#side.look(true);
+      if (await this.#isThere(k)) throw e;
+      this.#done--;
+      if (a?.turn) a.turn.did = false;
+      // It was waited for as long as a phrase waits.
+      this.#line.missed = true;
+      return false;
+    }
   }
 
   /** The line goes on without one that went with its place: it is looked for once more at the line's end. */
@@ -281,6 +315,8 @@ export function heldTurns(
       return x.hides(snap) ? 'hidden' : 'gone';
     },
     async mayStand(k, last) {
+      // There are several like it, and nothing tells which it is.
+      if (held[k]!.mayBe(frameOn(h, h.last!))) return true;
       // Where the place they stood in is gone, none is there.
       const now = (await named?.().catch(() => undefined)) ?? [];
       return [...new Set(now.map((x) => x.snap))].some((snap) =>
@@ -294,6 +330,20 @@ export function heldTurns(
     },
   });
 }
+
+/** The same of elements just found, each held as itself from here on. */
+export const turnsOn = (
+  h: DriverHost,
+  nodes: readonly PageNode[],
+  timeout: number,
+  named?: () => Promise<readonly PageNode[]>,
+): ReturnType<typeof heldTurns> =>
+  heldTurns(
+    h,
+    nodes.map((n) => new HeldNode(h, n.snap, n.node)),
+    timeout,
+    named,
+  );
 
 /**
  * Whether one that is not told any more may be among those its words name in a frame: one that is none of the

@@ -187,10 +187,8 @@ export class HeldNode implements Held {
 
   /** It as a message names it: its type and its words (its role, once its frame is let go). */
   called(): Pick<Description, 'category' | 'text'> {
-    const { text, role } = this.#said;
     const type = this.#at ? typeOf(this.#at.snap, this.#at.node) : undefined;
-    const category = type ?? (role && role[0]!.toUpperCase() + role.slice(1));
-    return { ...(category ? { category } : {}), ...(text ? { text } : {}) };
+    return calledBy(this.#said, type);
   }
 
   /** What tells its app from any other. */
@@ -265,6 +263,24 @@ export class HeldNode implements Held {
     return node && { snap, node };
   }
 }
+
+/** An element as a message names it: its type, or its role where nothing tells one, and its words. */
+const calledBy = (
+  { role, text }: { role: string; text: string },
+  type: string | undefined,
+): Pick<Description, 'category' | 'text'> => {
+  const category = type ?? (role && role[0]!.toUpperCase() + role.slice(1));
+  return { ...(category ? { category } : {}), ...(text ? { text } : {}) };
+};
+
+/** The same of one in a frame, as words of a message. */
+export const labelIn = ({ snap, node }: Stood): string =>
+  thingLabel({
+    exact: true,
+    states: [],
+    context: [],
+    ...calledBy({ role: node.role, text: wordsOn(node) }, typeOf(snap, node)),
+  });
 
 /** Several elements held together: `them`, those a phrase was on. One named twice is one of them. */
 class HeldGroup implements Held {
