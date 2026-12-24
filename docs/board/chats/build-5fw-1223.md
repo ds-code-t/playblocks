@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5fw of docs/plan.md, urgent for the first: a loop over them by one look, the small points of the pass of 5cp, and what step 5ft left, to completion
 started: 2026-12-24T06:11:30Z
-last seen: 2026-12-24T07:03:11Z
+last seen: 2026-12-24T07:11:06Z
 inbox mark: 2026-12-24T06:56:01Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-24T06:56:01Z
 - 2026-12-24T06:39:24Z the loop over them, all of them, covers, counts and one that goes while its press waits are built and right on a page and a session; loops the same next, then the small points and the guards
 - 2026-12-24T06:54:38Z all points built; unit tests of steps, lexicon and backbone green but a fake; writing the guards
 - 2026-12-24T07:03:11Z guards written, themturns.e2e.ts green but for wording; trimming it, then neighbours
+- 2026-12-24T07:11:06Z rebased on 5ga (9018c944e); the unit tests and neighbours on Chrome run now
