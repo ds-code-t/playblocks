@@ -1,9 +1,9 @@
 # Chat "build-5hb-1224"
 
-status: active
+status: ended
 purpose: Take step 5hb of docs/plan.md, urgent: a file a test writes into its own output folder keeps a secret in clear, to completion
 started: 2026-12-24T11:42:45Z
-last seen: 2026-12-24T13:37:21Z
+last seen: 2026-12-24T13:37:23Z
 inbox mark: 2026-12-24T13:30:58Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-24T13:30:58Z
 - 2026-12-24T12:46:19Z 5hb: static parts green on d-main of 12:45Z, every unit test runs now
 - 2026-12-24T13:18:31Z 5hb: rebased on 5gx (f7c52a5fa); the whole of npm run check runs on that tree, then the push
 - 2026-12-24T13:37:16Z released step-5hb: on main (962bc3aac): a file a test wrote into its own output folder and attached is masked there too
+- 2026-12-24T13:37:23Z ended: Step 5hb on main: a file that a test wrote into its own output folder and attached is masked there too, and the project's own files behind a link are left alone
