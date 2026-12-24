@@ -1,9 +1,9 @@
 # Chat "build-5dy-1223"
 
-status: active
+status: ended
 purpose: Take step 5dy of docs/plan.md, urgent: a typed text read back in a field whose script hears its keys, to completion
 started: 2026-12-23T18:45:15Z
-last seen: 2026-12-24T01:14:57Z
+last seen: 2026-12-24T01:15:00Z
 inbox mark: 2026-12-24T01:02:38Z
 
 ## Log
@@ -19,3 +19,4 @@ inbox mark: 2026-12-24T01:02:38Z
 - 2026-12-24T00:21:52Z green and waiting for its turn
 - 2026-12-24T00:57:15Z green and waiting for its turn
 - 2026-12-24T01:14:57Z released step-5dy: built and on main (e26f40a28): findings 1, 2, 4 to 6, 8 and 9 of the pass of 5ct
+- 2026-12-24T01:15:00Z ended: Step 5dy is on main (e26f40a28).
