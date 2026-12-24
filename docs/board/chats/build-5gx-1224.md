@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5gx of docs/plan.md, urgent: a kept thing in a list drawn anew is itself, and what else the pass of 5dv found, to completion
 started: 2026-12-24T09:20:08Z
-last seen: 2026-12-24T12:26:27Z
+last seen: 2026-12-24T12:34:43Z
 inbox mark: 2026-12-24T12:34:11Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-24T12:34:11Z
 - 2026-12-24T11:24:10Z changed what step-5gx touches
 - 2026-12-24T12:00:22Z rebased on 6c-13; docs written; neighbours on Chrome run, then the whole check
 - 2026-12-24T12:26:27Z neighbours on Chrome run
+- 2026-12-24T12:34:43Z neighbours green but for reloadlist 3 (red now and then on main, step 5dh); rebasing on 5gu, then the whole check
