@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dv of docs/plan.md: what is left of what the pass of 5cf found, to completion
 started: 2026-12-24T13:11:36Z
-last seen: 2026-12-24T16:14:21Z
+last seen: 2026-12-24T16:14:24Z
 inbox mark: 2026-12-24T16:05:57Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-24T16:05:57Z
 - 2026-12-24T13:59:44Z changed what step-5dv touches
 - 2026-12-24T14:20:19Z all of 5dv's points built: past of what is gone, values asked once, async functions waited for, each walk its own failure, Alt+2 and Alt+4, two guards; neighbours and the whole check next
 - 2026-12-24T14:43:38Z rebased on 5hg, its guards green there, neighbours on Chrome run now, then the whole check
+- 2026-12-24T16:14:24Z released step-5dv: on main (53d95375c): the past of what is gone, what the project's code gives asked once a phrase, async functions waited for, each walk block's own failure, the panels' keys, two guards
