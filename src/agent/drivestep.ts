@@ -3,7 +3,10 @@
 // pb() sentences run on desktop targets, where there are no Playwright locators.
 import type { Driver, Gesture } from '../driver/index.ts';
 import { defineOp, type OpContext, PbError, raceSignal } from '../registry/index.ts';
+import { EndSignal } from '../data/index.ts';
 import {
+  type Answer,
+  answerDialog,
   type DriverHost,
   parseSentence,
   type PhraseRan,
@@ -39,7 +42,7 @@ interface Ran {
   saved: Record<string, string>;
   /** What the line let pass: a soft failure, a step tried that did not work, a reference with no value. */
   noted: string[];
-  /** Page dialogs the step answered with an armed answer. */
+  /** Page dialogs the step answered with an answer it had ready. */
   dialogs?: string[];
 }
 
@@ -65,10 +68,8 @@ async function runNoted(
   const stop = { on: false };
   const raw = base.driver;
   const stopped = () => {
-    if (stop.on)
-      throw new PbError('E_STATE', 'the step stopped at a page dialog', {
-        possibleCause: 'a page dialog may have opened during the step (it was reported as blocking)',
-      });
+    // No `try` and no `or` of the line goes on from here.
+    if (stop.on) throw new EndSignal('the line', 'fail', undefined, 'the step stopped at a page dialog');
   };
   const driver = new Proxy(raw, {
     get(target, prop, receiver) {
@@ -126,12 +127,8 @@ async function runNoted(
     },
     settingChanged: base.settingChanged,
     lastDialog: base.lastDialog,
-    get armed() {
-      return base.armed;
-    },
-    set armed(v) {
-      base.armed = v;
-    },
+    answers: base.answers,
+    stopped,
     // The dialog open before the sentence ran, answered by the host: the runner's dialog phrase
     // sees it here and does not wait for another one.
     get answeredEarly() {
@@ -160,10 +157,10 @@ async function runNoted(
     if (!s.watch) return;
     timer = setInterval(() => {
       if (!s.watch?.openDialog || answering) return;
-      // An answer armed by a dialog phrase (`click …, then dismiss the Dialog`) is given at once, and the step goes on.
-      if (s.armed) {
+      // An answer a dialog phrase has ready (`click …, then dismiss the Dialog`) is given at once, and the step goes on.
+      if (s.answers.ready) {
         answering = true;
-        void answerArmed(s)
+        void answerOpen(s)
           .then((a) => a && answered.push(a))
           .catch(() => undefined)
           .finally(() => {
@@ -182,7 +179,7 @@ async function runNoted(
   }
   if (result === 'dialog') {
     stop.on = true;
-    // The unfinished run ends with E_STATE once the dialog is answered; nobody waits for it.
+    // The unfinished run ends once the dialog is answered; nobody waits for it.
     run.catch(() => undefined);
     if (doings) doings.input = true;
     return { done: [], ran, saved: {}, noted };
@@ -205,12 +202,7 @@ export function sessionHost(m: SessionManager, s: Session): DriverHost {
     input: (fn) => m.input(s, fn),
     settingChanged: () => keepTimeline(s),
     lastDialog: s.watch?.lastDialog,
-    get armed() {
-      return s.armed;
-    },
-    set armed(v) {
-      s.armed = v;
-    },
+    answers: s.answers,
     get answeredEarly() {
       return s.answeredEarly;
     },
@@ -221,7 +213,7 @@ export function sessionHost(m: SessionManager, s: Session): DriverHost {
 }
 
 /** The answer a sentence's first phrase gives, when that phrase answers a dialog. */
-function firstDialogPhrase(sentence: string): { action: 'accept' | 'dismiss'; text?: string } | undefined {
+function firstDialogPhrase(sentence: string): Answer | undefined {
   try {
     const a = parseSentence(sentence).actions[0];
     if (!a?.dialog) return undefined;
@@ -231,16 +223,14 @@ function firstDialogPhrase(sentence: string): { action: 'accept' | 'dismiss'; te
   }
 }
 
-/** Answer the open page dialog with the armed answer, if one is armed. Returns what was done. */
-async function answerArmed(s: Session): Promise<string | undefined> {
+/** Answer the open page dialog with the answer that is ready, if one is. Returns what was done. */
+async function answerOpen(s: Session): Promise<string | undefined> {
   const open = s.watch?.openDialog;
-  const arm = s.armed;
-  if (!open || !arm) return undefined;
-  s.armed = undefined;
+  const own = open && s.answers.give();
+  if (!own) return undefined;
   s.watch!.openDialog = undefined;
-  if (arm.action === 'accept') await open.answer.accept(arm.text);
-  else await open.answer.dismiss();
-  return `${arm.action === 'accept' ? 'accepted' : 'dismissed'} ${open.type} ${JSON.stringify(open.message)}`;
+  await answerDialog(open.answer, own);
+  return `${own.action === 'accept' ? 'accepted' : 'dismissed'} ${open.type} ${JSON.stringify(open.message)}`;
 }
 
 export const stepOp = defineOp({
@@ -302,15 +292,14 @@ async function stepOn(
   // A sentence that starts by answering the dialog open now (`accept the Dialog`, `answer "Ava" to the
   // Dialog`) answers it before anything else; then the page is free for the rest: a dialog step answers
   // the dialog that is open.
-  if (s.watch?.openDialog && !s.armed) {
+  if (s.watch?.openDialog && !s.answers.ready) {
     const first = firstDialogPhrase(i.sentence);
     if (first) {
-      s.armed = first;
+      s.answers.add(first);
       s.answeredEarly = true;
     }
   }
-  // A dialog already open, with an answer armed by an earlier step, is answered first.
-  const early = await answerArmed(s).catch(() => undefined);
+  const early = await answerOpen(s).catch(() => undefined);
   if (!early) s.answeredEarly = false;
   blockedBy(s);
   const c = String(i.counters ?? 'short');
@@ -408,8 +397,7 @@ export const dialogOp = defineOp({
       });
     const doings = noteDoings(s, ctx, { call: i.profile });
     s.watch!.openDialog = undefined;
-    if (i.answer === 'accept') await open.answer.accept(i.text);
-    else await open.answer.dismiss();
+    await answerDialog(open.answer, { action: i.answer, text: i.text });
     // What the page missed while the dialog held it (a chat message, a question) reaches it now.
     await (ctx.services.collab as { push?(s?: unknown): Promise<void> } | undefined)
       ?.push?.(s)

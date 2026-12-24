@@ -54,7 +54,7 @@ import {
   wroteIn,
 } from '../snapshot/index.ts';
 import { type DrawnPart, UNDRAWABLE } from './frame.ts';
-import { backsOf } from './facing.ts';
+import { backsOf, isAslant } from './facing.ts';
 import { PaintOrder, TABLE_PART } from './paint.ts';
 import { framePrefix, refFor } from './refs.ts';
 
@@ -97,6 +97,8 @@ export const STYLES = [
   'rotate',
   'transform-style',
   'backface-visibility',
+  // Light or dark: the browser's own canvas, and whether a frame's page lets what is round it show through.
+  'color-scheme',
 ] as const;
 type StyleName = (typeof STYLES)[number];
 
@@ -484,6 +486,16 @@ interface Layer {
   colours?: Rgba[];
   some?: boolean;
   image?: boolean;
+}
+
+/** Whether a box is cut to a shape, or stands aslant: it is not drawn at every place in it. */
+const isShaped = (st: Nd['style']): boolean =>
+  !!st && (!/^(?:none|inset\((?:0(?:px|%)? ?)+(?:round [^)]*)?\))?$/.test(st['clip-path']) || isAslant(st));
+
+/** What colours an element, and all in it, gives together with what is behind it (`mix-blend-mode`). */
+interface Blend {
+  f: (a: number, b: number) => number;
+  by: Nd;
 }
 
 /** What stands at a place in the window: an element, or what its style draws before or after it, and the boxes it is at. */
@@ -1752,7 +1764,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     }
     const size = Number.parseFloat(st['font-size']) * (p.offsetH ? p.box.h / p.offsetH : 1);
     if (size < THRESHOLDS.text) return true;
-    const ink = blendOf(p) ? undefined : inkOn(p);
+    const ink = inkOn(p);
     return !!ink?.bg && contrastOf(ink.fg, ink.bg) < THRESHOLDS.ink;
   };
   /** The colour an element's own words show in, and what they stand on, as the page blends them; none where no colour says that they do. */
@@ -1761,13 +1773,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     let fg = own && `${own.r},${own.g},${own.b}`;
     let { bg, image }: Ground = effectiveBg(el);
     const blend = blendOf(el);
-    if (blend) {
-      fg &&= mix(fg, blend.backdrop, blend.f);
-      bg = mix(bg!, blend.backdrop, blend.f);
-    } else {
-      if (fg && faint(fg, bg!)) ({ bg, image } = groundUnder(el, fg));
-      if (bg) fg = shownIn(el, fg, bg);
-    }
+    if (fg && blend) return { fg, ...groundUnder(el, fg, blend) };
+    if (fg && faint(fg, bg!)) ({ bg, image } = groundUnder(el, fg));
+    if (bg) fg = shownIn(el, fg, bg);
     return fg ? { fg, bg, image } : undefined;
   };
   /** Whether an element's own words have the colour of what they stand on, where its style draws something in their place. */
@@ -2125,15 +2133,39 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   /** The element each document stands in, where it is a frame of another one read here. */
   const frameOf = new Map<number, Nd>();
   for (const list of docs) for (const n of list) if (n.contentDoc !== undefined) frameOf.set(n.contentDoc, n);
+  const rootOf = (di: number): Nd | undefined => docs[di]?.find((n) => n.name === 'HTML');
+  /** The schemes an element is drawn in, as its style says, else as its page does for all that say none. */
+  const schemesOf = (n: Nd): { light: boolean; dark: boolean } => {
+    const own = n.style?.['color-scheme'];
+    const page = () =>
+      docs[n.doc]!.find((m) => m.name === 'META' && /^color-scheme$/i.test(attr(m, 'name') ?? ''));
+    const says = (own && own !== 'normal' ? own : attr(page() ?? n, 'content')) ?? '';
+    return { light: /\blight\b/i.test(says), dark: /\bdark\b/i.test(says) };
+  };
+  /** Whether the person likes pages dark: one that has both schemes has light words by itself then. */
+  let likesDark: boolean | undefined;
+  const isDark = (n: Nd | undefined): boolean => {
+    const { light, dark } = n ? schemesOf(n) : { light: true, dark: false };
+    if (!light || !dark) return dark;
+    return (likesDark ??= docs.some((_, di) => {
+      const root = rootOf(di);
+      const both = root && schemesOf(root);
+      const words = both?.light && both.dark && rgb(root!.style?.['-webkit-text-fill-color']);
+      return !!words && contrastOf(plain(words), '0,0,0') > contrastOf(plain(words), '255,255,255');
+    }));
+  };
   /**
-   * What is under everything in a document: the browser's own canvas, or in a frame what the frame stands on. The
-   * canvas is dark where the page's scheme is, and there the words of the root are white unless told otherwise.
+   * The element a document stands in where what is round that shows through it: a frame whose page is in the same
+   * scheme. One in another has a canvas of its own.
    */
-  const canvasOf = (di: number): Ground & { bg: string } => {
+  const showsThrough = (di: number): Nd | undefined => {
     const frame = frameOf.get(di);
-    if (frame) return effectiveBg(frame);
-    const words = rgb(docs[di]?.find((n) => n.name === 'HTML')?.style?.['-webkit-text-fill-color']);
-    return { bg: words && plain(words) === '255,255,255' ? '18,18,18' : '255,255,255' };
+    return frame && isDark(frame) === isDark(rootOf(di)) ? frame : undefined;
+  };
+  /** What is under everything in a document: the browser's own canvas, or in a frame what the frame stands on. */
+  const canvasOf = (di: number): Ground & { bg: string } => {
+    const frame = showsThrough(di);
+    return frame ? effectiveBg(frame) : { bg: isDark(rootOf(di)) ? '18,18,18' : '255,255,255' };
   };
   const grounded = new Map<Nd | number, Ground & { bg: string }>();
   /** The colour behind an element: what the boxes round it are filled with, each laid over the one round it. */
@@ -2207,44 +2239,80 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   /**
    * What an element's words stand on: what is drawn last under them, which may be no box round them (a
    * button's own ::before, a box beside them, a photo), and what shows through that. Of several places,
-   * the one that shows them best.
+   * the one that shows them best. Of words the page blends with what is behind them, their colour there too.
    */
-  const groundUnder = (el: Nd, fg: string): Ground => {
+  const groundUnder = (el: Nd, fg: string, blend?: Blend): Ground & { fg?: string } => {
+    cutOff();
     const order = orderOf(el.doc);
     const inFrame = el.contentDoc !== undefined && !!el.box;
     /** The window's own is under everything, wherever it ends. */
     const window = (n: Nd) => n.name === 'HTML' || n.name === 'BODY';
     const last: Layer[] = [];
-    for (let e: Nd | undefined = el; e; e = ofEl(e.parent)) if (window(e)) last.push(...layersOf(e));
-    const frame = frameOf.get(el.doc);
-    // Of a frame read by itself nobody knows here what it stands on.
-    const { bg, image }: Ground = frame ? groundUnder(frame, fg) : opts.prefix ? {} : canvasOf(el.doc);
+    let dialog: Nd | undefined;
+    for (let e: Nd | undefined = el; e && !dialog; e = ofEl(e.parent))
+      if (opts.topLayer?.has(e.backend)) dialog = e;
+      else if (window(e)) last.push(...layersOf(e));
+    const frame = showsThrough(el.doc);
+    // Nobody knows here what a frame read by itself stands on, nor how a dialog's backdrop dims the page under it.
+    const { bg, image }: Ground = frame
+      ? groundUnder(frame, fg)
+      : dialog || (opts.prefix && !el.doc)
+        ? {}
+        : canvasOf(el.doc);
     last.push(bg ? { colours: [rgb(`rgb(${bg})`)!], image } : {});
-    /** How strong a thing is drawn beside the words: what fades the both of them counts for neither. */
-    const strength = (n: Nd): number => {
-      let much = 1;
+    /**
+     * How strong a thing is drawn beside the words: what fades the both of them counts for neither. And whether it
+     * may be drawn round a place and not at it: cut to a shape, or turned, where its box says less than that.
+     */
+    const drawnAs = (n: Nd): { much: number; some: boolean } => {
+      let [much, some] = [1, false];
       for (let e: Nd | undefined = n; e && !order.holds(e, el); e = e.parent)
-        if (e.type === 1) much *= opacityOf(e.style);
-      return much;
+        if (e.type === 1) {
+          much *= opacityOf(e.style);
+          some ||= isShaped(e.style);
+        }
+      return { much, some };
     };
-    const at = (x: number, y: number): Ground => {
+    const at = (x: number, y: number): Ground & { fg?: string } => {
+      const cut = (n: Nd) => !!n.clipTo && !within(n.clipTo, x, y);
+      const away = cut(el);
       const under = groundsAt(el.doc, y).filter((n) => {
         const parts = partsOf(n);
         if (window(n) || !(parts?.length ? parts : [n.box!]).some((b) => within(b, x, y))) return false;
+        // A box round it cuts it off there, and not the words; and what a dialog lies over shows through it as dimmed.
+        if ((!away && cut(n)) || (dialog && !order.holds(dialog, n))) return false;
         // The reader in the page knows no layers: what is placed behind says so.
         const behind = n.paint === undefined && Number(n.style?.['z-index']) < 0;
         return behind || order.compare(n, el, x, y) <= 0;
       });
       under.sort((a, b) => order.compare(b, a));
-      const layers = under.flatMap((n) => {
-        const much = strength(n);
-        if (much < THRESHOLDS.opacity) return [];
-        // A picture's colour is taken from the window as it is drawn, faded and all.
-        return (n === el && inFrame ? layersOf(n, true) : given.get(n)!).map((l) =>
-          l.colours && !l.image ? { ...l, colours: l.colours.map((c) => ({ ...c, a: c.a * much })) } : l,
-        );
-      });
-      return standing([...layers, ...last], fg);
+      const layers = (of: Nd[]): Layer[] =>
+        of.flatMap((n) => {
+          const { much, some } = drawnAs(n);
+          if (much < THRESHOLDS.opacity) return [];
+          // A picture's colour is taken from the window as it is drawn, faded and all.
+          return (n === el && inFrame ? layersOf(n, true) : given.get(n)!).map((l) => ({
+            ...l,
+            colours: l.image ? l.colours : l.colours?.map((c) => ({ ...c, a: c.a * much })),
+            some: l.some || some,
+          }));
+        });
+      const along = (n: Nd) => !!blend && order.holds(blend.by, n);
+      const beyond = blend ? [...layers(under.filter((n) => !along(n))), ...last] : [];
+      // The browser's own canvas is no part of the page: over that alone there is nothing to blend with.
+      if (!blend || beyond.length < 2) return standing([...layers(under), ...last], fg);
+      // The words and the grounds blended with them are held against what is behind them all. Where the canvas
+      // shows through that, they are blended in part: with which colour is not told.
+      const solid = beyond.slice(0, -1).some((l) => !l.some && l.colours?.[0]?.a === 1);
+      const behind = solid ? standing(beyond, fg) : {};
+      if (!behind.bg) return {};
+      const blended = (c: Rgba): Rgba => ({ ...rgb(`rgb(${mix(plain(c), behind.bg!, blend.f)})`)!, a: c.a });
+      const own = layers(under.filter(along)).map((l) => ({ ...l, colours: l.colours?.map(blended) }));
+      const ink = mix(fg, behind.bg, blend.f);
+      return {
+        ...standing([...own, { colours: [rgb(`rgb(${behind.bg})`)!], image: behind.image }], ink),
+        fg: ink,
+      };
     };
     // What a style draws holds its words itself; the page in a frame is all over it.
     const runs: Box[] = el.pseudo
@@ -2254,13 +2322,14 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         : runsIn(el).flatMap(({ node, run }) => (node.parent === el ? [run] : []));
     const places = runs.slice(0, 5).map((run) => at(run.x + run.w / 2, run.y + run.h / 2));
     if (!places.length) return { bg: effectiveBg(el).bg };
-    return places.reduce((a, b) => (!a.bg || (b.bg && contrastOf(fg, b.bg) <= contrastOf(fg, a.bg)) ? a : b));
+    const shows = (g: Ground & { fg?: string }) => contrastOf(g.fg ?? fg, g.bg!);
+    return places.reduce((a, b) => (!a.bg || (b.bg && shows(b) <= shows(a)) ? a : b));
   };
-  const blendOf = (n: Nd): { f: (a: number, b: number) => number; backdrop: string } | undefined => {
+  /** How the page blends an element's words with what is behind them, and the element all of which it blends so. */
+  const blendOf = (n: Nd): Blend | undefined => {
     for (let e: Nd | undefined = n; e; e = ofEl(e.parent)) {
       const m = e.style?.['mix-blend-mode'];
-      if (m && m !== 'normal' && BLEND[m]) return { f: BLEND[m], backdrop: effectiveBg(e.parent).bg };
-      if (m && m !== 'normal') return undefined;
+      if (m && m !== 'normal') return BLEND[m] && { f: BLEND[m], by: e };
     }
     return undefined;
   };

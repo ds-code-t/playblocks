@@ -2597,7 +2597,8 @@ export const WORDS: WordDef[] = [
   }),
   verb('accept', [does('Thing')], 'outcome', {
     tags: ['operates'],
-    about: 'Accepts a dialog, as its OK button does.',
+    about:
+      'Accepts a dialog, as its OK button does: a prompt keeps the text it has. After a phrase it is for the dialog that phrase opens, on each of the things it is on.',
     example: 'accept the Dialog',
     gives: { shape: "the dialog's text" },
   }),

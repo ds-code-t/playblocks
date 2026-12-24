@@ -88,6 +88,20 @@ function turnOf(st: Turned): Matrix {
   return st.rotate && st.rotate !== 'none' ? times(rotated(st.rotate), own) : own;
 }
 
+/** Whether an element's own turn stands its box aslant: the box round it holds places it is not drawn at. */
+export function isAslant(st: Turned): boolean {
+  const flat = /^matrix\(([^)]*)\)/
+    .exec(st.transform ?? '')?.[1]
+    .split(',')
+    .map(Number);
+  const own = flat && [flat[0], flat[1], 0, 0, flat[2], flat[3], 0, 0, ...FLAT.slice(8)];
+  const turn = plain(st.rotate, 'none')
+    ? (own ?? turnOf(st))
+    : times(rotated(st.rotate!), own ?? turnOf({ transform: st.transform }));
+  const none = (...at: number[]) => at.every((k) => Math.abs(turn[k]) < 1e-4);
+  return !none(3, 7) || !(none(1, 4) || none(0, 5));
+}
+
 const plain = (v: string | undefined, none: string): boolean => !v || v === none;
 
 /** Whether what stands in an element shares its space: said by its style, and not undone by one that draws it flat. */

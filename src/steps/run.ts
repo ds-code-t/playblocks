@@ -141,6 +141,7 @@ import { type Held, refuseOutsideTest, runProfileBodies } from '../settings/inde
 import { standsIn } from './blocked.ts';
 import { holdFailedPage, holdRead, noteFailedPage } from './failedpage.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
+import { type Answer, noDialog, readyAll, unspoken } from './answers.ts';
 import { addressFits, LineArrivals } from './arrivals.ts';
 import { waitForState } from './background.ts';
 import {
@@ -2469,7 +2470,7 @@ async function runPhraseCounted(
   return r;
 }
 
-/** Run every action of a plan in order; dialog phrases are armed before the actions they follow. */
+/** Run every action of a plan in order; the answers of dialog phrases are ready before the actions they follow. */
 
 /** Where the phrases after a line's contexts look on this page (`contexts.ts`). */
 async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: RunCtx): Promise<void> {
@@ -2785,26 +2786,33 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   },
   async ahead(a, next, ctx) {
     // What a phrase opens or asks for comes in the browser it acts in.
-    const its = a.there && !next.there && !runsInApp(a, ctx) && (await lookingIn(a.there, ctx));
+    const its = a.there && !next[0]!.there && !runsInApp(a, ctx) && (await lookingIn(a.there, ctx));
     const there = its || ctx;
-    // "click X and accept the Dialog" on a page: the page's handler is armed before the click, and
-    // answers the dialog the moment it opens. In a desktop app the dialog is a window in the app's
+    // "click X and accept the Dialog" on a page: the answer is ready before the click, and the page's
+    // handler gives it the moment the dialog opens. In a desktop app the dialog is a window in the app's
     // tree, and the dialog phrase answers it there.
-    if (!next.dialog || a.dialog || runsInApp(a, ctx)) return undefined;
-    await placeForActor(next.actor ? next : a, ctx);
+    if (a.dialog || runsInApp(a, ctx)) return undefined;
     const { session } = there;
-    if (!session) return undefined;
-    const written = () => (next.value === undefined ? undefined : writtenText(next));
-    const asking = askingOn(next, ctx.gave, () => lexOn(next, there));
-    const text = await withWorkedOut(next, async () =>
-      asksValues(next) ? withValues(next, asking, async () => written()) : written(),
-    );
-    const answer = { action: next.dialog, text };
-    session.armed = answer;
+    const answers: Answer[] = [];
+    for (const p of next) {
+      await placeForActor(p.actor ? p : a, ctx);
+      if (!session) return undefined;
+      const written = () => (p.value === undefined ? undefined : writtenText(p));
+      const asking = askingOn(p, ctx.gave, () => lexOn(p, there));
+      const text = await withWorkedOut(p, async () =>
+        asksValues(p) ? withValues(p, asking, async () => written()) : written(),
+      );
+      answers.push({ action: p.dialog!, text });
+    }
+    const readied = readyAll(session!.answers, answers);
     return {
-      given: () => waiting(next, ctx, () => answerGiven(session, answer, ctx)),
-      back: () => takeBack(session, answer),
+      ...readied,
+      given: (k) => waiting(next[k]!, ctx, () => readied.given(k, waitOf(ctx))),
     };
+  },
+  unanswered(fn, { session }) {
+    // The browser dismisses it by itself, but where an answer is ready for another line's.
+    return session?.answers.ready ? unspoken(session.answers, fn) : fn();
   },
   async gesture(group, ctx, run) {
     const a = group[0];
@@ -4011,22 +4019,6 @@ async function browserStep(a: StepAction, ctx: RunCtx): Promise<unknown> {
   return v;
 }
 
-type Answer = NonNullable<Session['armed']>;
-
-/** Take back an answer no dialog has had; false where one has it. */
-function takeBack(s: Session, answer: Answer): boolean {
-  if (s.armed !== answer) return false;
-  s.armed = undefined;
-  return true;
-}
-
-/** Whether a dialog takes the answer in the step's time; the answer is taken back where none does. */
-async function answerGiven(s: Session, answer: Answer, ctx: RunCtx): Promise<boolean> {
-  const end = Date.now() + waitOf(ctx);
-  while (s.armed === answer && Date.now() < end) await sleep(100);
-  return !takeBack(s, answer);
-}
-
 /**
  * A dialog answered on its own (no phrase before it in the sentence to open it, or one that opened none): the
  * answer for a dialog that opens within the step's wait. A dialog the step before opened was already answered
@@ -4037,16 +4029,16 @@ async function dialogStep(a: StepAction, ctx: RunCtx): Promise<void> {
   if (!s) throw new PbError('E_STATE', "dialogs need PlayBlocks' test (or usePage)");
   const seen = s.dialogs ?? 0;
   if (!a.unopened) {
-    const answer = { action: a.dialog!, text: a.value !== undefined ? writtenText(a) : undefined };
-    s.armed = answer;
-    if (await answerGiven(s, answer, ctx)) return;
+    const answer: Answer = { action: a.dialog!, text: a.value !== undefined ? writtenText(a) : undefined };
+    s.answers.add(answer);
+    if (await s.answers.givenIn(answer, waitOf(ctx))) return;
   }
-  throw new PbError('E_NOT_FOUND', `no dialog opened to ${a.dialog}`, {
-    possibleCause:
-      seen && s.lastDialogBy === 'default'
-        ? `a dialog opened earlier ("${s.lastDialog}") and was dismissed at once; write the step that opens it and the answer in one sentence: click the "Delete" Button, then ${a.dialog} the Dialog, or answer every dialog with a trigger on "page blocked"`
-        : 'this may be because nothing opened a dialog: the step that opens it goes before the answer, in the same sentence',
-  });
+  throw noDialog(
+    a.dialog!,
+    seen && s.lastDialogBy === 'default'
+      ? `a dialog opened earlier ("${s.lastDialog}") and was dismissed at once; write the step that opens it and the answer in one sentence: click the "Delete" Button, then ${a.dialog} the Dialog, or answer every dialog with a trigger on "page blocked"`
+      : undefined,
+  );
 }
 
 /** A step that needs a browser where none is open, or where nothing says which it is in. */
@@ -4652,6 +4644,7 @@ async function eachOnPage(
     if (n && ctx.kept) ctx.kept.acted ??= n.ref;
     if (n && found) await nameBefore(a, ctx, { loc, snap: found, node: n });
     await visit(loc);
+    if (a.turn) a.turn.did = true;
   };
   const still = staysStill(a);
   const inView = async (loc: Locator): Promise<void> => {
@@ -4699,9 +4692,11 @@ async function eachOnPage(
   const { find, host, t: own } = await finderFor(ctx, thing, ctx.mode, still ? withoutScroll : undefined);
   if (still) refuseOutOfView(a, await find.now(a, own), host);
   const them = together(itOn(ctx));
+  let found = false;
   try {
     await notFoundSaid(a, ctx, () =>
       find.each(a, own, async (n) => {
+        found = true;
         const at = await holdOn(ctx, host, n, find.named);
         await asAPerson(at.loc, at.node, at.snap);
         them.turn();
@@ -4711,7 +4706,7 @@ async function eachOnPage(
   } catch (e) {
     // every / all with nothing to act on is an error, as with "repeat for every" (the same word
     // means the same thing).
-    if ((e as PbError).code === 'E_NOT_FOUND' && !('it' in thing) && d.every)
+    if ((e as PbError).code === 'E_NOT_FOUND' && !('it' in thing) && d.every && !found)
       throw new PbError('E_NOT_FOUND', `${label}: there is nothing to ${a.word}`, {
         possibleCause:
           (await find.elsewhere(own).catch(() => undefined)) ??

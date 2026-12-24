@@ -1217,8 +1217,9 @@ export function severityOf(el: Element): Severity | undefined {
       return [
         e.getAttribute('fill'),
         e.getAttribute('data-pb-border'),
-        e.getAttribute('data-pb-bg'),
+        // Its letters say more than its ground, which may be the card it stands on.
         e.getAttribute('data-pb-fg'),
+        e.getAttribute('data-pb-bg'),
       ].filter(Boolean) as string[];
     };
     for (const e of [...icons, el])

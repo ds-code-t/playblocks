@@ -1108,7 +1108,7 @@ export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Prom
   if (a.word === word('wait for')) return lexWait(a, lx.query!, p);
   // Several things are taken in turn, each as it says itself, on the page as the one before left it.
   if (lx.query!.kind === 'list' && !lx.to && lx.query!.by === 'and' && !lx.query!.how)
-    return onEach(lx.query!.items, p, (query) => lexPhrase({ ...a, lex: { ...lx, query } }, p, query));
+    return onEach(a, lx.query!.items, p, (query) => lexPhrase({ ...a, lex: { ...lx, query } }, p, query));
   if (lx.to) return lexDrag(a, lx.query!, lx.to, p, end);
   // An action waits for its members to appear, as Playwright's actions do.
   const { items, noAction } = await waitedTargets(lx.query!, p.ev, end, true);
@@ -1116,7 +1116,7 @@ export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Prom
   const sought = one && describeThing(one);
   if (!items.length)
     throw nothingFound(a, sought && `no ${targetLabel(sought)} was found`, lostCause(p.ev.lostIn));
-  return onEach(elementsOf(a, items), p, (n) => p.on({ ...a, lex: undefined, target: { it: true } }, n));
+  return onEach(a, elementsOf(a, items), p, (n) => p.on({ ...a, lex: undefined, target: { it: true } }, n));
 }
 
 /**
@@ -1144,7 +1144,7 @@ async function lexDrag(a: StepAction, what: Operand, where: Operand, p: LexPlace
   if (none) return void p.idle(none);
   if (!to.items.length) throw nothingFound(a, 'no destination was found');
   const ends = elementsOf(a, to.items);
-  await onEach(from, p, async (s) => {
+  await onEach(a, from, p, async (s) => {
     for (const d of ends) await p.drag(a, s, d);
   });
   return undefined;

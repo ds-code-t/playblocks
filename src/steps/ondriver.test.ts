@@ -237,7 +237,7 @@ test('a desktop dialog already open is answered by "the Dialog"; with none open 
   const h = driverHost(driver, process.cwd());
   await runOnDriver(h, 'dismiss the Dialog', { mode: 'human' });
   assert.deepEqual(keys, ['Escape']);
-  assert.equal(h.armed, undefined);
+  assert.equal(h.answers?.ready, false);
   await assert.rejects(
     runOnDriver(h, 'accept the Dialog', { mode: 'human', settings: { dialogWait: 300 } }),
     /no dialog is open to accept/,

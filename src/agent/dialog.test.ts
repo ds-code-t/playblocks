@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { OpContext } from '../registry/index.ts';
 import { dialogOp, stepOp } from './drivestep.ts';
+import { Answers } from '../steps/index.ts';
 import { snap } from './ops.ts';
 import { blockedBy } from './sessions.ts';
 
@@ -16,6 +17,7 @@ test('an open page dialog is a blocking state: snap names it, a step fails at on
         throw new Error('the page must not be read while the dialog is open');
       },
     },
+    answers: new Answers(),
     watch: {
       rows: [],
       openDialog: {
@@ -23,6 +25,7 @@ test('an open page dialog is a blocking state: snap names it, a step fails at on
         message: 'Delete it?',
         seq: 7,
         answer: {
+          defaultValue: () => 'Bo',
           accept: async (t?: string) => {
             answered.push(`accept${t ? `:${t}` : ''}`);
           },
@@ -33,6 +36,7 @@ test('an open page dialog is a blocking state: snap names it, a step fails at on
       },
     },
   };
+  const prompt = s.watch.openDialog;
   const m = { get: () => s, snap: async () => blockedBy(s as never), cwd: '.' };
   const ctx = { services: { sessions: m }, cwd: '.', mode: 'human' } as unknown as OpContext;
 
@@ -60,6 +64,12 @@ test('an open page dialog is a blocking state: snap names it, a step fails at on
     () => dialogOp.run({ answer: 'accept' }, ctx) as Promise<unknown>,
     (e: { code: string }) => e.code === 'E_NOT_FOUND',
   );
+  // A prompt accepted with nothing typed keeps the text it has, as OK does; a text given takes its place.
+  for (const text of [undefined, 'Ava', '']) {
+    Object.assign(s.watch, { openDialog: prompt });
+    await dialogOp.run({ answer: 'accept', ...(text === undefined ? {} : { text }) }, ctx);
+  }
+  assert.deepEqual(answered, ['dismiss', 'accept:Bo', 'accept:Ava', 'accept']);
 });
 
 test('a step whose click opens a dialog replies at once with the blocking line, and its run stops', async () => {
@@ -75,6 +85,7 @@ test('a step whose click opens a dialog replies at once with the blocking line, 
   const s: Record<string, unknown> & { watch: { rows: unknown[]; openDialog?: unknown } } = {
     id: 's1',
     kind: 'browser',
+    answers: new Answers(),
     watch: { rows: [] },
   };
   s.driver = {
@@ -87,7 +98,7 @@ test('a step whose click opens a dialog replies at once with the blocking line, 
         type: 'confirm',
         message: 'Delete it?',
         seq: 3,
-        answer: { accept: async () => release(), dismiss: async () => release() },
+        answer: { defaultValue: () => '', accept: async () => release(), dismiss: async () => release() },
       };
       return new Promise<void>((r) => {
         release = () => {
@@ -135,6 +146,7 @@ test('"click …, then dismiss the Dialog" answers the confirm the click opens a
   const s: Record<string, unknown> & { watch: { rows: unknown[]; openDialog?: unknown } } = {
     id: 's1',
     kind: 'browser',
+    answers: new Answers(),
     watch: { rows: [] },
   };
   s.driver = {
@@ -147,6 +159,7 @@ test('"click …, then dismiss the Dialog" answers the confirm the click opens a
           message: 'Delete it?',
           seq: 4,
           answer: {
+            defaultValue: () => '',
             accept: async () => {
               answers.push('accept');
               r();

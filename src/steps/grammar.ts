@@ -18,6 +18,7 @@ import {
   writeReading,
 } from '../backbone/index.ts';
 import type { KeysBySystem, MousePath } from '../driver/index.ts';
+import type { Answer, Turn } from './answers.ts';
 import type { StepState } from './background.ts';
 import type { Tense } from './tense.ts';
 import { afterFailureSlot, bindLine, describeText, wheneverReading } from './bind.ts';
@@ -493,8 +494,10 @@ export interface StepAction {
   level?: 'trace' | 'debug' | 'info' | 'warn' | 'error';
   /** dialog: accept or dismiss the dialog that is open or that the phrase before opens; value is the prompt text. */
   dialog?: 'accept' | 'dismiss';
-  /** Of a phrase that answers a Dialog, on a session: its answer was made ready before the phrase that opens it. */
-  readied?: true;
+  /** Of a phrase that answers a Dialog, on a session: its answer was made ready before the phrase that opens it, with those after it. */
+  readied?: { answer: Answer; back(): number };
+  /** Of a phrase whose Dialogs the ones after it answer, where it is on several things. */
+  turn?: Turn;
   /** Of a phrase that answers a Dialog: the one before it opened none in the step's time. */
   unopened?: true;
   /** run and call, `as "checkout"`: the key of what is run, which what is saved in it is read by. */

@@ -64,6 +64,7 @@ import {
   within,
 } from './lookin.ts';
 import { typeOf } from './naming.ts';
+import type { Answers } from './answers.ts';
 import { profilesOn } from './packs.ts';
 import { hasPicture } from './pagequery.ts';
 import { identityFallback } from './profiles.ts';
@@ -98,8 +99,10 @@ export interface DriverHost {
   input<T>(fn: () => Promise<T>): Promise<T>;
   /** A phrase changed a setting: what the host itself does by the settings follows. */
   settingChanged?(): Promise<unknown>;
-  /** A dialog phrase on a desktop: the answer for the dialog that opens. */
-  armed?: { action: 'accept' | 'dismiss'; text?: string };
+  /** The answers its lines have ready for a page's dialogs. */
+  answers?: Answers;
+  /** Ends the line where it stands, once it was stopped at a page's dialog: nothing it does counts any more. */
+  stopped?(): void;
   /** The page's own last dialog, on a live session. */
   lastDialog?: LastDialog;
   /** A dialog the step's host answered before the sentence ran (it was open already). */
@@ -973,6 +976,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       const given = inputsTo(h);
       const done = together(itIn(h, o.state));
       for await (const i of turns.order()) {
+        await a.turn?.next();
         const place = places.get(nodes[i]!)!;
         // A set a phrase only reads is told from one frame: nothing was done, and nothing looked at, since it.
         const still = !h.keepsFrames && a.word !== 'in' && h.last === first && inputsTo(h) === given;

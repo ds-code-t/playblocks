@@ -22,6 +22,7 @@ export { ops, phraseForms } from './ops.ts';
 export { afterTest, throttle } from './pacing.ts';
 export { captureScreen, type ScreenOptions, screen } from './screen.ts';
 export { inBackground, waitFor } from './background.ts';
+export { type Answer, answerDialog, Answers } from './answers.ts';
 export { type RepeatOptions, repeat } from './repeat.ts';
 export { keyOf } from './keys.ts';
 export { fillsOf } from './ofkind.ts';

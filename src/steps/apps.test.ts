@@ -74,7 +74,7 @@ test('drag, tabs and dialogs on a desktop app', async () => {
     /no dialog is open to accept/,
   );
   assert.ok(Date.now() - t0 < 2500, `looked ${Date.now() - t0} ms`);
-  assert.equal(h.armed, undefined);
+  assert.equal(h.answers?.ready, false);
   assert.ok(b.calls.some((c) => c.fn === 'click'));
 });
 

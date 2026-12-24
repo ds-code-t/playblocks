@@ -134,7 +134,7 @@ const ownSteps: Doer = async (a, k) => {
   if (!a.target) return k.lines(lines);
   // Found first, then done: looking for a thing tries again, and a step of the way is never done twice.
   const hits: unknown[] = [];
-  await k.surface.each(a, a.target, async (hit) => {
+  await k.surface.each({ ...a, turn: undefined }, a.target, async (hit) => {
     hits.push(hit);
   });
   let last: unknown;

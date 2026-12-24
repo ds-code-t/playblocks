@@ -8,6 +8,8 @@ test('a clip that leaves nothing to paint is told from one that leaves something
   for (const path of [
     'inset(50%)',
     'inset(100% 0% 0%)',
+    'inset(0px 100% 0px 0px)',
+    'inset(0px 30% 0px 70% round 4px)',
     'circle(0px at 50% 50%)',
     'polygon(0px 0px, 0px 0px, 0px 0px)',
     'polygon(evenodd, 0px 0px, 100% 0px, 50% 0px)',
@@ -16,6 +18,9 @@ test('a clip that leaves nothing to paint is told from one that leaves something
   for (const path of [
     'none',
     'inset(10%)',
+    // Half of a picture beside its other half.
+    'inset(0px 50% 0px 0px)',
+    'inset(60% 20px 0px)',
     'circle(40%)',
     'polygon(0px 0px, 100% 0px, 50% 100%)',
     'polygon(calc(10px + 1%) 0px, 100% 0px, 50% 100%)',

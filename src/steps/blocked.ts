@@ -14,6 +14,7 @@ import {
 } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { onBlockProfile, type TriggerItem, triggersInForce } from '../settings/index.ts';
+import type { Answer } from './answers.ts';
 import { parseSentence } from './grammar.ts';
 import { maskLine } from './readas.ts';
 import { onPageBlocked } from './session.ts';
@@ -21,9 +22,7 @@ import { writtenText } from './slots.ts';
 import { fires, mayFire, type Placed, triggersHere } from './triggers.ts';
 
 /** The answer a "page blocked" trigger gives: its step read as one dialog phrase; undefined where it is none. */
-export function dialogAnswerOf(
-  item: TriggerItem,
-): { action: 'accept' | 'dismiss'; text?: string } | undefined {
+export function dialogAnswerOf(item: TriggerItem): Answer | undefined {
   const sentence = (item as { step?: string }).step;
   if (typeof sentence !== 'string') return undefined;
   let plan: ReturnType<typeof parseSentence>;
@@ -77,11 +76,11 @@ function around(scope: Scope | undefined): Scope[] {
 }
 
 /** The "page blocked" rows in force where a dialog of a page finds the steps of its test, the innermost block's first. */
-function answersOn(page: Page, ti: TestInfo, test: Scope): Placed[] {
+function answersOn(page: Page | undefined, ti: TestInfo, test: Scope): Placed[] {
   const { lines, last } = standing.get(ti) ?? {};
   const now = stillAround(last ?? test) ?? test;
   // Of lines at once it is the one on that page, with what runs in it.
-  const line = lines?.get(page);
+  const line = page && lines?.get(page);
   const at = line && stillAround(line) === line && !around(now).includes(line) ? line : now;
   const { triggers, definedAt } = triggersInForce(at);
   return triggersHere(triggers, definedAt)

@@ -135,7 +135,7 @@ const NO_COPIES: Record<string, string[]> = {
     "Number.parseFloat(st['font-size'])",
     "Number.parseFloat(st['border-left-width'])",
   ],
-  'driver/clip.ts': ['.map((x) => Number.parseFloat(x))'],
+  'driver/clip.ts': ['? Number.parseFloat(x) : 0'],
   'watch/stood.ts': [
     ".split(',').map(Number.parseFloat)",
     '(v: string): number => Number.parseFloat(v) || 0',

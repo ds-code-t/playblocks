@@ -11,6 +11,7 @@ export {
   type WatchStep,
 } from './watch.ts';
 export { openAsks } from './asks.ts';
+export { heardByTest, hearDialogs } from './dialogs.ts';
 export { setWatchMasker } from './masker.ts';
 export { type FeedStamp, feedMarksSource, feedOf, type WentIn } from './feed.ts';
 export { turnedIn, type Turns, turnsIn } from './turning.ts';

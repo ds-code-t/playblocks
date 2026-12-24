@@ -16,10 +16,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { BrowserContext, Page, Request } from '@playwright/test';
+import type { BrowserContext, Dialog, Page, Request } from '@playwright/test';
 import { openSession } from '../own/index.ts';
 import { betweenWords, cutBy, toldShort } from '../registry/index.ts';
 import { type CallStack, PageAsks } from './again.ts';
+import { hearDialogs } from './dialogs.ts';
 import { feedOf } from './feed.ts';
 import { masked, masker, words } from './masker.ts';
 import { secretsWritten } from './pagesource.ts';
@@ -297,12 +298,15 @@ function bodyOf(body: string | null, hit: Set<string>): { body?: string } {
   return { body: cap(out, 4096) };
 }
 
+/** The pages that any watch is on. */
+const watched = new WeakSet<Page>();
+
 /** A page dialog (alert, confirm, prompt, beforeunload) that is open and not yet answered. */
 interface OpenDialog {
   type: string;
   message: string;
   seq: number;
-  answer: { accept(text?: string): Promise<void>; dismiss(): Promise<void> };
+  answer: Pick<Dialog, 'accept' | 'dismiss' | 'defaultValue'>;
 }
 
 /** The browser's own last dialog: what it said stands until something else is done, and then it is over. */
@@ -407,6 +411,8 @@ export class Watch {
   #waiters = new Set<Waiter>();
   #stepOf: (page: Page) => WatchStep | undefined;
   #pages = new WeakSet<Page>();
+  /** The browsers whose Dialogs it hears. */
+  #hears = new WeakSet<BrowserContext>();
   /** The page each row comes from. */
   #from = new WeakMap<WatchRow, Page>();
   /** The page that opened each of its popups. */
@@ -617,12 +623,38 @@ export class Watch {
   }
 
   /**
+   * A Dialog opened in a browser of a page it watches. That page waits for an answer: a session says that it is
+   * blocked until one is given. A tab so new that nobody was told of it yet is one that a watched page opened.
+   */
+  async #dialog(d: Dialog): Promise<void> {
+    const page = d.page() ?? undefined;
+    if (page && this.#own === 'agent' && !this.#pages.has(page)) {
+      const opener = await page.opener().catch(() => null);
+      if (!opener || !this.#pages.has(opener)) {
+        // In a person's own browser the other tabs are none of the session's: Playwright leaves none of them asking.
+        if (!watched.has(page) && !(opener && watched.has(opener))) await d.dismiss().catch(() => {});
+        return;
+      }
+    }
+    const row = this.push(
+      { kind: 'dialog', sub: d.type(), text: cap(d.message()) },
+      page && this.#stepOf(page),
+      page,
+    );
+    this.openDialog = { type: d.type(), message: cap(d.message()), seq: row?.seq ?? 0, answer: d };
+    this.lastDialog.now = { said: d.message() };
+  }
+
+  /**
    * Watch a page: Playwright events, the change feed, and Chromium's own log. A row is of the step that
    * runs on the page as it comes, and all that a request brings is of the step that sent it.
    */
   async attach(page: Page, o: { page?: boolean } = {}): Promise<void> {
     if (this.#pages.has(page)) return;
     this.#pages.add(page);
+    watched.add(page);
+    if (!this.#hears.has(page.context())) hearDialogs(page.context(), (d) => this.#dialog(d));
+    this.#hears.add(page.context());
     const req = new WeakMap<Request, { id: number; t0: number; step?: WatchStep }>();
     const push = (r: WatchInput) => this.push(r, this.#stepOf(page), page);
     const pushNet = (r: Request, row: WatchInput) => {
@@ -795,13 +827,6 @@ export class Watch {
         push({ kind: 'log', sub: 'crash', level: 'error', text: 'the page crashed' }),
       ),
     );
-    page.on('dialog', (d) => {
-      // With a listener, Playwright leaves the dialog open: the page waits for an answer, and the
-      // session reports it as a blocking state until `dialog accept|dismiss` answers it.
-      const row = push({ kind: 'dialog', sub: d.type(), text: cap(d.message()) });
-      this.openDialog = { type: d.type(), message: cap(d.message()), seq: row?.seq ?? 0, answer: d };
-      this.lastDialog.now = { said: d.message() };
-    });
     page.on('download', (d) =>
       push({ kind: 'download', sub: 'started', file: d.suggestedFilename(), url: d.url() }),
     );

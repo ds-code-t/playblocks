@@ -24,6 +24,10 @@ async function open(t: TestContext): Promise<Page> {
 const PAGE = `<button onclick="did('A')">A</button><button onclick="did('ask', confirm('Sure?'))">Ask</button>
   <button onclick="did('late'); setTimeout(() => did(confirm('Late?')), 300)">Late</button>
   <button onclick="did('name', prompt('Name?'))">Name</button><button onclick="did('delete', confirm('Delete all?'))">Delete</button>
+  <button onclick="did('nick', prompt('Nick?', 'Bo'))">Nick</button><button onclick="did('one', confirm('One?')); did('two', confirm('Two?'))">Twice</button>
+  <button onclick="did('slow', confirm('Slow?')); for (const t = Date.now(); Date.now() - t < 1500; );">Slow</button>
+  <button class="drop" onclick="did('d1', confirm('1st?'))">Drop</button><button class="drop" onclick="did('d2'); setTimeout(() => did(confirm('2nd?')), 200)">Drop</button><button class="drop" onclick="did('d3', confirm('3rd?'))">Drop</button>
+  <button onclick="did('q1')">Quiet</button><button onclick="did('q2', confirm('Quiet?'))">Quiet</button>
   <script>window.all = []; var did = (...x) => all.push(...x.map(String));</script>`;
 const NONE = /no dialog opened to accept/;
 
@@ -47,6 +51,34 @@ const LINES: [line: string, told: string, fails?: RegExp][] = [
     'A ask false ask true',
   ],
   ['2 times, click the "Ask" Button, then accept the Dialog', 'ask true ask true'],
+  // A prompt accepted with nothing typed keeps the text it has.
+  ['click the "Nick" Button, then accept the Dialog', 'nick Bo'],
+  ['click the "Nick" Button, then answer "" to the Dialog', 'nick '],
+  // Two that one press opens after each other have their answers in turn.
+  ['click the "Twice" Button, then accept the Dialog, then dismiss the Dialog', 'one true two false'],
+  ['click the "Twice" Button, then accept the Dialog, then click the "A" Button', 'one true two false A'],
+  [
+    'click the "Twice" Button, then dismiss the Dialog, then accept the Dialog, then click the "A" Button',
+    'one false two true A',
+  ],
+  ['click the "Ask" Button, then accept the Dialog, then accept the Dialog', 'ask true', NONE],
+  // Each of several things a phrase is on has its own.
+  ['click every "Drop" Button, then accept the Dialog', 'd1 true d2 true d3 true'],
+  ['click the 1st "Drop" Button and the 3rd "Drop" Button, then accept the Dialog', 'd1 true d3 true'],
+  [
+    'ensure the 1st "Drop" Button and the 2nd "Drop" Button are visible, then click them, then accept the Dialog',
+    'd1 true d2 true',
+  ],
+  ['click every "Quiet" Button, then accept the Dialog', 'q1', NONE],
+  ['click the "Ask" Button and the "Twice" Button, then accept the Dialog', 'ask true one true two false'],
+  // Another that is tried has answers of its own, whatever the first was given.
+  [
+    'click the "Slow" Button or click the "Twice" Button, then accept the Dialog, then dismiss the Dialog',
+    'slow true one true two false',
+  ],
+  ['click the "Slow" Button or click the "A" Button, then accept the Dialog', 'slow true A', NONE],
+  // One that failed after its Dialog was answered says so: the answer is given, and the line goes on.
+  ['try click the "Slow" Button, then accept the Dialog, then click the "A" Button', 'slow true A'],
   // None opened, or another phrase's.
   ['click the "A" Button, then accept the Dialog, then click the "Ask" Button', 'A', NONE],
   ['click the "A" Button -> click the "A" Button, then accept the Dialog', 'A A', NONE],
@@ -91,7 +123,7 @@ test('on a session a line that fails takes its answer back', async (t) => {
     'try click the "Nope" Button, then accept the Dialog',
   ]) {
     await assert.rejects(runOnDriver(host, line, { timeout: 300 }), line);
-    assert.equal(host.armed, undefined, line);
+    assert.equal(host.answers?.ready, false, line);
   }
 });
 

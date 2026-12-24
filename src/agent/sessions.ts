@@ -34,7 +34,15 @@ import {
   sessionStore,
   storeFrame,
 } from '../snapshot/index.ts';
-import { keptFrame, keptWindow, maskedFile, toldPage, windowHolds, withThresholds } from '../steps/index.ts';
+import {
+  Answers,
+  keptFrame,
+  keptWindow,
+  maskedFile,
+  toldPage,
+  windowHolds,
+  withThresholds,
+} from '../steps/index.ts';
 import { halfTyped, maskStamp, onBeginnings } from '../template/index.ts';
 import { Watch } from '../watch/index.ts';
 import { armDenseExceptions } from './livepage.ts';
@@ -122,8 +130,8 @@ export interface Session {
   lastScreen?: string;
   /** The step's dialog phrase answered the dialog that was open before the sentence ran. */
   answeredEarly?: boolean;
-  /** An answer armed by a dialog step (or the phrase before it) for the page dialog (live step). */
-  armed?: { action: 'accept' | 'dismiss'; text?: string };
+  /** What the line that runs has ready for the page dialogs its phrases open. */
+  readonly answers: Answers;
   /** Locals from the last uncaught pause. The pageerror row consumes them. */
   exceptionLocals?: string;
   /** Debugger.enable has been sent, and a pause always resumes. */
@@ -265,6 +273,7 @@ export class SessionManager {
       driver,
       snaps: 0,
       frames: [],
+      answers: new Answers(),
       logs: [],
       network: [],
       cdpOpens: 0,

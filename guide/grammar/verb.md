@@ -83,7 +83,7 @@ Gives the page input as a person does: the mouse, the keyboard, the address bar.
 
 Brings a thing to a state, however its type gets there.
 
-- `accept`: Accepts a dialog, as its OK button does. `accept the Dialog`
+- `accept`: Accepts a dialog, as its OK button does: a prompt keeps the text it has. After a phrase it is for the dialog that phrase opens, on each of the things it is on. `accept the Dialog`
 - `attach`: Gives a file to a file upload: a file by its name, or a new File made first. `attach "report.pdf" to the File Upload`
 - `clear`: Empties it: a field, or a part of the Browser such as a cookie. `clear the "Search" Textbox`
 - `close`: Closes it, whatever closing takes for its type. `close the "Welcome" Dialog`

@@ -80,6 +80,7 @@ export async function eachOfThem<M, H>(
   const on: M[] = [];
   const inOrder = new Turns(turns, side);
   for await (const i of inOrder.order()) {
+    await a.turn?.next();
     const s = await inOrder.at(i, !i);
     if (s === 'hidden') throw outOfSight(1);
     if (typeof s === 'object') {

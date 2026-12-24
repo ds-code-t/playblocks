@@ -469,6 +469,21 @@ test('an icon shows the severity its library names, on it and in a message', () 
   assert.deepEqual(ids(s, 'every Success Icon'), ['o']);
 });
 
+test('a message is as severe as its letters say, else as its ground does', () => {
+  const says = (fg: string, bg: string) =>
+    severityOf(
+      page(
+        `<div id="m" role="status" data-pb-fg="${fg}" data-pb-bg="${bg}">Payment</div>`,
+      ).doc.getElementById('m')!,
+    );
+  const card = '23,37,84';
+  assert.deepEqual(
+    [says('248,113,113', card), says('251,191,36', card), says('74,222,128', card)],
+    ['error', 'warning', 'success'],
+  );
+  assert.deepEqual([says('255,255,255', '185,28,28'), says('255,255,255', card)], ['error', 'info']);
+});
+
 test('the words right in a place are a Text in it, and no other thing is in itself', () => {
   const s = page(
     '<div id="a" role="alert">Card declined</div><ul id="l"><li id="i1">Apples</li><li id="i2">Pears <b id="b">ripe</b></li></ul>' +

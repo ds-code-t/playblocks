@@ -14,6 +14,7 @@ import { applyOverrides, type Query, query, type SNode, Snapshot } from '../snap
 import { recordEvent, unfilledDetail } from '../records/index.ts';
 import { currentScope, data, EndSignal, maskError, runInScope, type Scope } from '../data/index.ts';
 import { maskText, maskValue } from '../template/index.ts';
+import { type Answer, Answers, noDialog, readyAll, unspoken } from './answers.ts';
 import { betweenPhrases } from './between.ts';
 import { stillLooks, withThresholds } from './capture.ts';
 import { canvasTextOn, recordCanvasText } from './canvastext.ts';
@@ -386,6 +387,12 @@ function onDriver(
   const places = { line: currentScope(), group: opts.scope ?? currentScope() };
   const slots = slotKit(places, (how, unfilled) => tell(`unfilled: ${unfilledDetail(how, unfilled)}`));
   const T = opts.kit?.text ?? slots.text;
+  /** The answers ready for a page's dialogs, on this session. */
+  const answers = (h.answers ??= new Answers());
+  const answerOf = (a: StepAction): Answer => ({
+    action: a.dialog!,
+    text: a.value !== undefined ? T(a.value) : undefined,
+  });
   /** The phrase in progress. */
   let doing: StepAction | undefined;
   const find = finder(h, {
@@ -410,7 +417,8 @@ function onDriver(
           const found = { snap: h.last!, node: n };
           await nameBefore(a, found);
           opts.acts?.(found);
-          return visit(n);
+          await visit(n);
+          if (a.turn) a.turn.did = true;
         }),
     },
     () => st,
@@ -653,6 +661,12 @@ function onDriver(
   }
   /** One phrase of a line: done, said to be, and what it gave kept as `it`. */
   const phrase = async (a: StepAction): Promise<unknown> => {
+    const it = await phraseDone(a);
+    // What comes after it (a name for what it was on, the next pass of a loop) is no more of a line that was stopped.
+    h.stopped?.();
+    return it;
+  };
+  const phraseDone = async (a: StepAction): Promise<unknown> => {
     doing = a;
     if (!opts.kit) {
       // On a live session a user a line names acts from there on, as in a test, or is refused; and so is one the
@@ -861,30 +875,31 @@ function onDriver(
     async ahead(a, next) {
       // "click X, then accept the Dialog": the answer is set before the click, so the dialog the
       // click opens is answered the moment it opens (as a test run does).
-      if (!next.dialog || a.dialog || h.kind === 'desktop') return undefined;
-      const answer = { action: next.dialog, text: next.value !== undefined ? T(next.value) : undefined };
-      h.armed = answer;
-      next.readied = true;
+      if (a.dialog || h.kind === 'desktop') return undefined;
+      const readied = readyAll(answers, next.map(answerOf));
+      const back = () => {
+        const given = readied.back();
+        // A phrase whose answer was taken back makes its own ready.
+        for (const x of next.slice(given)) x.readied = undefined;
+        return given;
+      };
+      const tellThem = () => {
+        for (const [k, x] of next.entries()) x.readied = { answer: readied.at(k), back };
+      };
+      tellThem();
       return {
-        // Whether it was given the phrase after sees to: it is one of its own in what the session tells.
-        back() {
-          if (h.armed !== answer) return false;
-          h.armed = undefined;
-          next.readied = undefined;
-          return true;
+        // Whether it was given each phrase sees to itself: it is one of its own in what the session tells.
+        told: true,
+        given: (k) => readied.given(k, timeout),
+        back,
+        again() {
+          readied.again();
+          tellThem();
         },
       };
     },
-    async unanswered(fn) {
-      if (h.kind === 'desktop') return fn();
-      const no = { action: 'dismiss' as const };
-      h.armed = no;
-      try {
-        return await fn();
-      } finally {
-        if (h.armed === no) h.armed = undefined;
-      }
-    },
+    unanswered: (fn) => (h.kind === 'desktop' ? fn() : unspoken(answers, fn)),
+    stop: () => h.stopped?.(),
     async after(a, next, c) {
       if (a.nameAs) await name(a, c);
       // In a test the page's loop does it.
@@ -1080,27 +1095,23 @@ function onDriver(
         });
       case 'answer':
         // A browser's own dialogs: a saved test's page handler answers them (pb()). On a live session
-        // the answer is armed on the host, and the agent's step answers the next page dialog the
-        // moment it opens. An open dialog is answered with `dialog`.
+        // the answer is made ready on the host, and the agent's step gives it to the next page dialog
+        // the moment it opens. An open dialog is answered with `dialog`.
         if (h.kind !== 'desktop') {
-          // The dialog open now (answered by the host before the sentence ran), the one the phrase
-          // before opened (armed before it), or one that opens within the step's wait.
+          // The dialog open now (answered by the host before the sentence ran), one the phrase before
+          // opened (its answer was ready before it), or one that opens within the step's wait.
           if (h.answeredEarly) {
             h.answeredEarly = false;
             break;
           }
-          if (a.readied) a.readied = undefined;
-          else h.armed = { action: a.dialog!, text: a.value !== undefined ? T(a.value) : undefined };
-          const end = Date.now() + timeout;
-          while (h.armed && Date.now() < end) await sleep(100);
-          if (h.armed) {
-            h.armed = undefined;
-            throw new PbError('E_NOT_FOUND', `no dialog opened to ${a.dialog}`, {
-              possibleCause:
-                'this may be because the step that opens it goes after the answer; it goes before the answer, in the same sentence: click the "Delete" Button, then accept the Dialog',
-            });
-          }
-          break;
+          const ready = a.readied;
+          a.readied = undefined;
+          const answer = ready?.answer ?? answerOf(a);
+          if (!ready) answers.add(answer);
+          if (await answers.givenIn(answer, timeout)) break;
+          // Those after it wait for none that opens later.
+          ready?.back();
+          throw noDialog(a.dialog!);
         }
         // One already open is answered now; otherwise the step waits for one, and fails when none shows.
         if (!(await answerDialog(a.dialog!, a.value !== undefined ? T(a.value) : undefined)))

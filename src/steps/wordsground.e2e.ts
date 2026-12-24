@@ -9,10 +9,11 @@ import { BrowserDriver } from '../driver-browser/index.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
 
-async function open(t: TestContext): Promise<Page> {
+async function open(t: TestContext, ...args: string[]): Promise<Page> {
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+    args,
   });
   t.after(() => browser.close());
   return browser.newPage();
@@ -39,6 +40,9 @@ const GROUNDS: Record<string, [ground: string, words: string, seen: boolean]> = 
   gradient: ['background: linear-gradient(rgba(0, 0, 0, 0.4), oklch(0 0 0 / 0.3))', '#fff', true],
   'light gradient': ['background: linear-gradient(rgba(255, 255, 255, 0.4), #fff)', '#fff', false],
   faded: ['background: #000; opacity: 0.4', '#fff', true],
+  // Taken for a solid colour, or for none, the first two would be told the other way round.
+  'weak dark': ['background: rgba(0, 0, 0, 0.1)', 'rgb(230, 230, 230)', false],
+  'strong dark': ['background: rgba(0, 0, 0, 0.9)', 'rgb(26, 26, 26)', false],
 };
 const all = Object.entries(GROUNDS);
 const PAGE = `<!doctype html><meta charset="utf-8"><style>
@@ -66,6 +70,8 @@ test('words are held against all that shows under them, their own ground and a s
   for (const [k, [name, [, , seen]]] of all.entries())
     for (const way of ['own', 'drawn', 'beside']) {
       const said = `${way} ${k}.`;
+      // Words that show on the page and not on the sheet over it are held against the page.
+      if (way === 'beside' && /weak|strong/.test(name)) continue;
       const is = await holds(runSentence(page, `ensure the "${said}" Text is visible`, quick));
       const none = await holds(runOnDriver(host, `ensure no Text contains "${said}"`, quick));
       if (is !== seen || none === seen) wrong.push(`${way}, ${name}: ${is ? 'seen' : 'not seen'}, ${none}`);
@@ -106,4 +112,138 @@ test("the browser's own canvas, what a frame stands in, and a sheet in a colour 
     '<button>Under</button><div style="position: fixed; inset: 0; background: oklch(0.3 0 0 / 0.75)"></div>',
   );
   assert.equal(await holds(runSentence(page, 'ensure the "Under" Button is visible', quick)), false);
+});
+
+/** Pages of one word or more each (`<b>`), and whether a person sees them. */
+const word = (says: string, css: string) => `<b style="color: ${css}">${says}</b> `;
+const inFrame = (page: string, css = '') =>
+  `<iframe style="border: 0; height: 60px; ${css}" srcdoc="${page.replace(/"/g, '&quot;')}"></iframe>`;
+const scheme = (of: string) => `<style>:root { color-scheme: ${of}; }</style>`;
+const DARK = '<i style="background: #102"></i>';
+const SHEETS = `<style>div { position: relative; width: 300px; height: 60px; } i { position: absolute; inset: 0; } b { position: relative; font-weight: normal; }</style>`;
+const backdrop = (ground: string, says: string) =>
+  `<main style="position: absolute; inset: 0; background: #fff"><p>under</p></main><style>dialog { border: 0; padding: 4px; color: #fff; } ::backdrop { background: rgba(0, 0, 0, 0.85); }</style>
+   <dialog style="background: ${ground}"><b>${says}</b></dialog><script>document.querySelector('dialog').showModal();</script>`;
+const PLACES: Record<string, [page: string, seen: string[], lost?: string[]]> = {
+  'a frame of another scheme has a canvas of its own': [
+    `${scheme('dark')}<style>body { background: #000; }</style>${inFrame(word('black in light', '#000') + word('white in light', '#fff'))}
+     ${inFrame(`${scheme('dark')}${word('white in dark', '#fff')}${word('black in dark', '#000')}`)}
+     ${inFrame(word('black in none', '#000') + word('white in none', '#fff'), 'color-scheme: light')}`,
+    ['black in light', 'white in dark'],
+    ['white in light', 'black in dark', 'black in none'],
+  ],
+  'a dark page in a light one': [
+    inFrame(`${scheme('dark')}${word('white', '#fff')}${word('as dark', '#121212')}`),
+    ['white'],
+    ['as dark'],
+  ],
+  'a dark page whose words are not quite white': [
+    `<meta name="color-scheme" content="dark"><style>html { color: #fafafa; }</style><p>by itself</p>${word('as dark', '#121212')}`,
+    ['by itself'],
+    ['as dark'],
+  ],
+  'a page of both schemes, drawn light': [
+    `${scheme('light dark')}<p>by itself</p>${word('white', '#fff')}`,
+    ['by itself'],
+    ['white'],
+  ],
+  'a page of both schemes, drawn dark': [
+    `${scheme('light dark')}<p>by itself</p>${word('as dark', '#121212')}${inFrame(`${scheme('light dark')}${word('in both', '#fff')}`)}`,
+    ['by itself', 'in both'],
+    ['as dark'],
+  ],
+  'a light page whose root has white words': [
+    `<style>html { color: #fff; } body { color: #111; }</style><p>by itself</p>${word('white', '#fff')}`,
+    ['by itself'],
+    ['white'],
+  ],
+  'over the backdrop of a dialog': [backdrop('none', 'caption'), ['caption']],
+  'on a dialog in the colour of the words': [backdrop('#fff', 'on white'), [], ['on white']],
+  'blended with a sheet beside them': [
+    `<style>body { background: #fff; }</style>${SHEETS}<div>${DARK}<b style="color: #fff; mix-blend-mode: screen">screen</b></div>
+     <div>${DARK}<b style="color: #fff; mix-blend-mode: multiply">multiply</b></div><b style="color: #fff; mix-blend-mode: difference">difference</b>
+     <div>${DARK}<div style="mix-blend-mode: multiply; background: #fff"><b style="color: #fff">cut out</b></div></div>`,
+    ['screen', 'difference'],
+    ['multiply', 'cut out'],
+  ],
+  'blended with nothing but the canvas': [
+    word('as white', '#fff; mix-blend-mode: difference') +
+      word('as black', '#000; mix-blend-mode: difference'),
+    ['as black'],
+    ['as white'],
+  ],
+  'under a sheet that ends beside them': [
+    `${SHEETS}<div>${DARK}<div style="position: absolute; left: -300px; top: 0; overflow: hidden"><i style="width: 600px; background: #fff"></i></div><b style="color: #fff">cut off</b></div>
+     <div>${DARK}<i style="background: #fff; clip-path: polygon(0 60%, 100% 60%, 100% 100%, 0 100%)"></i><b style="color: #fff">a shape</b></div>
+     <div>${DARK}<i style="background: #fff; clip-path: inset(0 0 0 50%)"></i><b style="color: #fff">half</b></div>
+     <div style="overflow: hidden">${DARK}<i style="background: #fff; top: 40px; transform: rotate(-9deg)"></i><b style="color: #fff; top: 14px">aslant</b></div>
+     <div>${DARK}<i style="background: #fff; transform: rotate(180deg)"></i><b style="color: #fff">covered</b></div>`,
+    ['cut off', 'a shape', 'half', 'aslant'],
+    ['covered'],
+  ],
+};
+
+test('words on a canvas, a backdrop, a blend and a sheet that ends beside them are seen where a person sees them', async (t) => {
+  const page = await open(t);
+  const wrong: string[] = [];
+  for (const [where, [html, seen, lost = []]] of Object.entries(PLACES)) {
+    await page.emulateMedia({ colorScheme: where.endsWith('drawn dark') ? 'dark' : 'light' });
+    await page.goto('about:blank');
+    await page.setContent(`<!doctype html>${html}`);
+    for (const f of page.frames().slice(1)) await f.waitForSelector('b');
+    for (const text of [...seen, ...lost]) {
+      const is = await holds(runSentence(page, `ensure the "${text}" Text is visible`, quick));
+      const none = await holds(runSentence(page, `ensure no Text contains "${text}"`, quick));
+      if (is !== seen.includes(text) || none === is)
+        wrong.push(`${where}: "${text}" ${is ? 'seen' : 'not seen'}, ${none}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('a message on a dark blue card is as severe as its words are coloured', async (t) => {
+  const page = await open(t);
+  const alert = (says: string, colour: string) =>
+    `<div style="background: #172554; padding: 8px"><div role="alert" style="color: ${colour}; width: 300px">${says}</div></div>`;
+  await page.setContent(
+    `${alert('Payment failed', 'oklch(0.704 0.191 22.216)')}${alert('Trial ends', '#fbbf24')}`,
+  );
+  await runSentence(page, 'ensure the "Payment failed" Error Banner is visible', quick);
+  await runSentence(page, 'ensure the "Trial ends" Warning Banner is visible', quick);
+  await runSentence(page, 'ensure no Info Banner exists', quick);
+});
+
+test('a frame of another site, a picture under words, and a ground with none on it', async (t) => {
+  const page = await open(t, '--site-per-process');
+  const seen = (what: string) => holds(runSentence(page, `ensure ${what} is visible`, quick));
+  // Nobody knows there what the frame stands on, so its words are never said to be lost.
+  await page.route('http://**', (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body: r.request().url().includes('other.test')
+        ? '<p style="color: #fff">from elsewhere</p>'
+        : '<style>body { background: #024; }</style><iframe src="http://other.test/"></iframe>',
+    }),
+  );
+  await page.goto('http://shop.test/');
+  await page.frames()[1]!.waitForSelector('p');
+  assert.equal(await seen('the "from elsewhere" Text'), true);
+  await page.goto('about:blank');
+  await page.setContent(
+    `<style>body { background: #000; } p { color: #fff; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><rect width='9' height='9' fill='%23ffffff'/></svg>"); }
+       button { border: 0; color: transparent; width: 90px; }</style><p>on a photo</p>
+     <div style="background: #fff"><button aria-label="Shade" style="background: rgba(0, 0, 0, 0.5)">x</button><button aria-label="Ghost" style="background: rgba(253, 253, 253, 0.15)">x</button></div>`,
+  );
+  await assert.rejects(
+    runSentence(page, 'ensure the "on a photo" Text is visible', quick),
+    /colour as the image behind it/,
+  );
+  // A ground shows by what it comes to on the one under it, not by its colour: the second is not there at all.
+  const why = (what: string) =>
+    runSentence(page, `ensure ${what} is visible`, quick).then(
+      () => '',
+      (e: Error) => e.message,
+    );
+  assert.doesNotMatch(await why('the "Shade" Button'), /no ink/);
+  assert.match(await why('the "Ghost" Button'), /no ink/);
 });

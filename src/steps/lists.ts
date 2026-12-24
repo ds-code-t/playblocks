@@ -46,6 +46,7 @@ export function together<I>(p: ItPlace<I>): { front(): void; turn(): void; end()
 
 /** Do something on each of several, in turn: `it` is all of them after it. It gives back what the last one gave. */
 export async function onEach<T>(
+  a: StepAction,
   items: readonly T[],
   p: ItPlace,
   one: (x: T) => Promise<unknown>,
@@ -53,6 +54,7 @@ export async function onEach<T>(
   const them = together(p);
   let last: unknown;
   for (const x of items) {
+    await a.turn?.next();
     them.front();
     last = await one(x);
     them.turn();
@@ -198,7 +200,7 @@ export async function overList(a: StepAction, p: ListPlace): Promise<unknown> {
   const { quantifier, items } = listOf(a.target)!;
   const of = (t: Target): StepAction => ({ ...a, target: t });
   const claim = (t: Target): StepAction => ({ ...of(t), word: word('ensure'), ifItFails: undefined });
-  if (quantifier === 'all') return onEach(items, p, (t) => p.one(of(t)));
+  if (quantifier === 'all') return onEach(a, items, p, (t) => p.one(of(t)));
   // None of: a check holds when it holds for no item; an action cannot do "none".
   if (quantifier === 'none' && !isCheck(a))
     throw new PbError('E_INPUT', `"none of (...)" goes with a check, not with ${a.word}`, {

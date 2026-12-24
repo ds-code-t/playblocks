@@ -7,6 +7,7 @@ import { currentSettings } from '../settings/index.ts';
 import { closeSync, mkdirSync, openSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser, BrowserContext, Dialog, Page, TestInfo } from '@playwright/test';
+import { type Answer, answerDialog, Answers } from './answers.ts';
 import { canvasTextHere } from './canvastext.ts';
 import {
   appOfFocus,
@@ -27,6 +28,7 @@ import {
 import { PbError } from '../registry/index.ts';
 import type { OwnDialog } from './surface.ts';
 import { userActing } from './users.ts';
+import { heardByTest, hearDialogs } from '../watch/index.ts';
 
 export type StepMode = 'human' | 'full';
 
@@ -47,10 +49,11 @@ export interface Session {
   first: Page;
   /** It is closed: it is no browser of the test any more. */
   closed?: true;
-  armed?: { action: 'accept' | 'dismiss'; text?: string };
-  /** How many page dialogs opened, and who answered the last: the step, a trigger, or the default. */
+  /** What the lines have ready for the page dialogs their phrases open. */
+  readonly answers: Answers;
+  /** How many page dialogs opened, and who answered the last: the step, a trigger, the test's own code, or the default. */
   dialogs?: number;
-  lastDialogBy?: 'step' | 'trigger' | 'default';
+  lastDialogBy?: 'step' | 'trigger' | 'test' | 'default';
   lastDialog?: string;
   /** Properties given when it opened or set since (Screen size, Device, ...), as written. */
   props?: Record<string, string>;
@@ -99,31 +102,32 @@ export function tabKey(info: TestInfo | undefined, page: Page | undefined): stri
 
 /** A dialog's standing answer from a "page blocked" trigger (blocked.ts gives it). */
 type BlockedAnswer = (
-  page: Page,
+  page: Page | undefined,
   dialog: { type: string; message: string },
-) => { action: 'accept' | 'dismiss'; text?: string } | undefined;
+) => Answer | undefined;
 let blockedAnswer: BlockedAnswer = () => undefined;
 export function onPageBlocked(f: BlockedAnswer): void {
   blockedAnswer = f;
 }
 
+/** The browser of the test that runs, by its context: one may outlive its test. */
+const sessions = new WeakMap<BrowserContext, Session>();
+
+/** A dialog opened: a line's answer that is ready, else a "page blocked" trigger's, else the test's own code sees to it, else it is dismissed. */
+async function answer(d: Dialog, s: Session): Promise<void> {
+  s.lastDialog = d.message();
+  s.dialogs = (s.dialogs ?? 0) + 1;
+  const own = s.answers.give();
+  const given = own ?? blockedAnswer(d.page() ?? undefined, { type: d.type(), message: d.message() });
+  const left = !given && heardByTest(d, s.context);
+  s.lastDialogBy = own ? 'step' : given ? 'trigger' : left ? 'test' : 'default';
+  // The dialog may be closed already.
+  if (!left) await answerDialog(d, given ?? { action: 'dismiss' }).catch(() => {});
+}
+
 function watch(page: Page, s: Session): void {
   if ((page as Page & { __pbWatched?: boolean }).__pbWatched) return;
   (page as Page & { __pbWatched?: boolean }).__pbWatched = true;
-  page.on('dialog', async (d: Dialog) => {
-    s.lastDialog = d.message();
-    s.dialogs = (s.dialogs ?? 0) + 1;
-    // The answer armed by the step, else a "page blocked" trigger's standing answer, else dismiss.
-    const arm = s.armed ?? blockedAnswer(page, { type: d.type(), message: d.message() });
-    s.lastDialogBy = s.armed ? 'step' : arm ? 'trigger' : 'default';
-    s.armed = undefined;
-    try {
-      if (arm?.action === 'accept') await d.accept(arm.text);
-      else await d.dismiss();
-    } catch {
-      // the dialog may already be closed
-    }
-  });
   page.on('close', () => {
     s.pages = s.pages.filter((p) => p !== page);
   });
@@ -164,8 +168,11 @@ function makeSession(
     context,
     pages: [...context.pages()],
     first: page,
+    answers: new Answers(),
     ...extra,
   };
+  if (!sessions.has(context)) hearDialogs(context, (d) => answer(d, sessions.get(context)!));
+  sessions.set(context, s);
   if (!s.pages.includes(page)) s.pages.push(page);
   for (const p of s.pages) watch(p, s);
   context.on('page', (p) => {

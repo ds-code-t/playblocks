@@ -19,6 +19,7 @@ import {
   resolve,
   truthy,
 } from '../template/index.ts';
+import { noDialog } from './answers.ts';
 import { listOf, said, type StepAction } from './grammar.ts';
 import type { IfItFails } from './modes.ts';
 import { onEachHeld } from './inownwords.ts';
@@ -245,13 +246,13 @@ export interface LoopSide<C> {
   inPass(c: C): C;
   /** Run the steps nested under the line's colon, in the place the line has led to by its last phrase. */
   under?(c: C, last: StepAction | undefined, value: unknown): Promise<void>;
-  /** Before a phrase, make the answer ready that the next phrase gives to a Dialog it opens; undefined where none is. */
-  ahead?(a: StepAction, next: StepAction, c: C): Promise<Readied | undefined>;
+  /** Before a phrase, make the answers ready that the next phrases give to the Dialogs it opens; undefined where none is. */
+  ahead?(a: StepAction, next: readonly StepAction[], c: C): Promise<Readied | undefined>;
   /**
    * Do a phrase once more than the one that is answered: a Dialog it opens is dismissed, where the browser does
-   * not do that by itself.
+   * not do that by itself, or another line has an answer ready.
    */
-  unanswered?<T>(fn: () => Promise<T>): Promise<T>;
+  unanswered?<T>(fn: () => Promise<T>, c: C): Promise<T>;
   /** Phrases joined by `->`: one gesture, nothing between them. `run` does them, by the side of what is in one. */
   gesture?(group: StepAction[], c: C, run: (inside: LoopSide<C>, c: C) => Promise<unknown>): Promise<unknown>;
   /** After a phrase, before the next (a name kept, focus dropped, a pause). */
@@ -260,29 +261,35 @@ export interface LoopSide<C> {
   stop?(): void;
 }
 
-/** An answer made ready for the Dialog a phrase opens, before it opens it. */
+/** The answers made ready for the Dialogs a phrase opens, before it opens them: one for each of the phrases after it. */
 interface Readied {
-  /**
-   * Once the phrase is done, whether a Dialog came in the step's time and has the answer: the phrase that gives
-   * it is done then. Left out where that phrase sees to it itself.
-   */
-  given?(): Promise<boolean>;
-  /** Take the answer back where no Dialog has it, so none that opens later is answered by it; false where one has. */
-  back(): boolean;
+  /** Whether a Dialog came in the step's time and has the answer of one of them, by its place. */
+  given(k: number): Promise<boolean>;
+  /** The phrases that give them see to that themselves: each is one of its own in what a session tells. */
+  told?: true;
+  /** Take those back that no Dialog has, so none that opens later is answered by them; it says how many were given. */
+  back(): number;
+  /** Make them all ready once more. */
+  again(): void;
 }
 
-/** The phrase after a plan's last, for whose Dialog the last of them makes the answer ready, and how that went. */
+/** The phrases after a plan's last that answer the Dialogs it opens, one after the other, and how that went. */
 interface Follows {
-  phrase: StepAction;
-  /** Its Dialog came and was answered. */
-  done?: boolean;
-  /** None came in the time it has: it says so at once. */
+  phrases: readonly StepAction[];
+  /** The Dialogs of so many of them came and were answered: they are done. */
+  done: number;
+  /** None came for the next in the time it has: it says so at once. */
   none?: boolean;
 }
 
-const answering = (a: StepAction | undefined): Follows | undefined => (a?.dialog ? { phrase: a } : undefined);
+/** The phrases from a place on that answer Dialogs, up to the first that does something else. */
+function answering(actions: readonly StepAction[], from: number): Follows | undefined {
+  let end = from;
+  while (actions[end]?.dialog) end++;
+  return end > from ? { phrases: actions.slice(from, end), done: 0 } : undefined;
+}
 
-/** Run a phrase with the answer made ready that the one after it gives to its Dialog, and keep how that went. */
+/** Run a phrase with the answers made ready that those after it give to its Dialogs, and keep how that went. */
 async function withAnswer<C>(
   a: StepAction,
   after: Follows,
@@ -290,21 +297,43 @@ async function withAnswer<C>(
   c: C,
   run: () => Promise<unknown>,
 ): Promise<unknown> {
+  const { phrases } = after;
+  // Another may have been tried before it (`or`), with answers of its own.
+  Object.assign(after, { done: 0, none: false });
   // An answer is read before the phrase that opens the Dialog.
-  await side.given?.(after.phrase, c, false);
-  const readied = await side.ahead?.(a, after.phrase, c);
+  for (const p of phrases) await side.given?.(p, c, false);
+  const readied = await side.ahead?.(a, phrases, c);
   if (!readied) return run();
+  // Of several things the phrase is on, the Dialogs of each have the answers.
+  a.turn = {
+    did: false,
+    async next() {
+      if (!this.did) return;
+      this.did = false;
+      for (const [k, p] of phrases.entries())
+        if (!(await readied.given(k)))
+          throw noDialog(
+            p.dialog!,
+            `this may be because one of the things in "${said(a)}" opened none; a line that names the ones that ask leaves the others out`,
+          );
+      readied.again();
+    },
+  };
   let result: unknown;
   try {
     result = await run();
   } catch (e) {
     // One that opened its Dialog and failed after that has it answered all the same.
-    if (!readied.back() && readied.given) after.done = true;
+    const given = readied.back();
+    if (!readied.told) after.done = given;
     throw e;
+  } finally {
+    a.turn = undefined;
   }
-  if (!readied.given) return result;
-  after.done = await readied.given();
-  after.none = !after.done;
+  if (readied.told) return result;
+  while (after.done < phrases.length && (await readied.given(after.done))) after.done++;
+  after.none = after.done < phrases.length;
+  if (after.none) readied.back();
   return result;
 }
 
@@ -383,8 +412,8 @@ export async function runPlan<C>(
     let a = actions[i] === unopened ? { ...actions[i], unopened: true as const } : actions[i];
     /** The phrase after gave its answer, so it is done, or no Dialog came for it. */
     const goOn = (after?: Follows) => {
-      if (after?.done) i++;
-      else if (after?.none) unopened = after.phrase;
+      if (after) i += after.done;
+      if (after?.none) unopened = after.phrases[after.done];
     };
     if (a.word === 'if' || a.word === 'else') {
       const elseIf = a.word === 'else' && !!(a.cond || a.works || a.truth || a.chain);
@@ -432,14 +461,14 @@ export async function runPlan<C>(
       const group = actions.slice(from, i + 1);
       side.stop?.();
       // A Dialog that the last of them opens is answered before anything goes on.
-      const after = answering(actions[i + 1]);
+      const after = answering(actions, i + 1);
       result = await side.gesture(group, c, (inside, there) => runPlan(group, inside, there, false, after));
       goOn(after);
       await side.after?.(group.at(-1)!, actions[i + 1], c);
       continue;
     }
-    /** The phrase after, where it answers a Dialog: it is done with this one, or says that none came. */
-    const after = next ? answering(next) : follows;
+    /** The phrases after, where they answer Dialogs: they are done with this one, or the first says that none came. */
+    const after = next ? answering(actions, i + 1) : follows;
     // A phrase with its own failure slot on a line of several (`verify`, `try`).
     if (a.ifItFails) {
       const g = await side.guard(a.ifItFails, () =>
@@ -498,9 +527,10 @@ export async function runPlan<C>(
     const times = a.repeatTimes === undefined ? 1 : timesOf(a.repeatTimes);
     const once = a.repeatTimes === undefined ? a : { ...a, repeatTimes: undefined };
     for (let k = 1; k <= times; k++) {
-      const run = () => side.phrase(k > 1 ? { ...once, again: true } : once, at);
-      if (after && k === times) result = await withAnswer(a, after, side, c, run);
-      else result = after && side.unanswered ? await side.unanswered(run) : await run();
+      const one = k > 1 ? { ...once, again: true as const } : once;
+      const run = () => side.phrase(one, at);
+      if (after && k === times) result = await withAnswer(one, after, side, c, run);
+      else result = after && side.unanswered ? await side.unanswered(run, c) : await run();
     }
     if (at !== c) side.leave(c, at);
     goOn(after);
