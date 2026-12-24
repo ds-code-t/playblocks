@@ -2459,7 +2459,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
   - Where the page's rules list its Trusted Types policies, several lines go into a text that is no text area line by line: 3,000 of them take some 10 seconds, and in one that is `plaintext-only` an empty line between two becomes two.
   - A zero-width space is left out of the names of controls and options, as the soft hyphen is, and stops a value from being found in a text: `the first email in …` finds none that has one in it.
   - An editor with no role of its own is no Textbox (Quill's, TinyMCE's), so no line names it; a click on its words and `paste "…"` alone reaches it.
-- Found by the pass of 5dv (`docs/review/2026-12-23-5dv-second-pass.md`): a kept thing in a list drawn anew is pressed or checked as another; 1 to 6 step 5gx's, urgent; a row put in front of a list with no keys, step 5gy's, urgent.
+- Found by the pass of 5dv (`docs/review/2026-12-23-5dv-second-pass.md`): a kept thing in a list drawn anew is pressed or checked as another; 1 to 6 step 5gx's, urgent; a row put in front of a list with no keys, step 5gx's too (it takes it along), urgent.
 - Found by the pass of 5dy (`docs/review/2026-12-23-5dy-second-pass.md`): typing into fields that write the text their own way; step 5gz's, urgent.
 - Seen by step 5eg (`docs/board/messages/20261223T202038Z-build-5eg-1223-to-lead-1222.md`): `pastanew.e2e.ts`, its fifth test, red on main. Step 5dh's.
 - Found by the pass of 6c-6 (`docs/review/2026-12-23-6c6-second-pass.md`): 1 to 11, step 6c-13's, urgent for 1 to 3.
