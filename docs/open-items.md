@@ -2530,7 +2530,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
   - A selector stops at a comment in it, at an `:is()` with nothing in it and at `:dir()`, which a browser reads; `[xmlns]` finds an `<svg>`, which a browser does not.
   - From outside, a blank given to a component that has no slot for it is not told, so that one is `:empty`.
   - One line of 1,000 small components with no blank between them took the reader in the page 55 seconds in the pass of 6c-9, and 0.2 from outside; tried again with components of another kind, it took 0.1.
-  - A type of a project's own whose selector finds the `<body>` finds nothing, so `ensure no Dark Page exists` holds with `body.dark` there: only the shipped Page is the body (`isPage` in `src/snapshot/query.ts`), and nothing says so.
+  - A type of a project's own whose selector finds the `<body>` finds nothing, so `ensure no Dark Page exists` holds with `body.dark` there: only the shipped Page is the body (`isPage` in `src/snapshot/query.ts`), and nothing says so. Step 5hf's, urgent.
 - Left by step 6d-10, a small leftover for Dan's later review:
   - `wait for 3 "Go" Buttons` in a test waits 5 seconds where nothing sets the time, and `wait for the "Go" Button` 30: what the evaluator reads asks the kit's time (`lexWait` in `src/steps/lexrun.ts`), a plain thing the wait's own (`waitForThings` in `src/steps/run.ts`).
 - Found by the pass of 5ca (`docs/review/2026-12-23-5ca-second-pass.md`): 1 to 5 and 7, step 6b-12's, urgent for 1 and 3; 6, step 5dh's.
