@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5gd of docs/plan.md, urgent for 1 to 3: a key written letter by letter in a picture, and what else the pass of 5de found, to completion
 started: 2026-12-24T06:11:15Z
-last seen: 2026-12-24T07:53:23Z
+last seen: 2026-12-24T08:06:30Z
 inbox mark: 2026-12-24T07:51:19Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-24T07:51:19Z
 - 2026-12-24T06:15:03Z changed what step-5gd touches
 - 2026-12-24T06:56:54Z findings 1 to 5 and 7 built, bench of 15 ways to write a key letter by letter: from 426 of 1438 pictures to next to none; checking files, then the trace
 - 2026-12-24T07:46:00Z bench: from 426 of 1438 pictures and every file to none; guards run one by one on 6b-15's tree; then the whole check, behind 5es and 5gb in the row
+- 2026-12-24T08:06:30Z rebased on 5es; static checks green; the touched browser files run again one by one, then the whole check behind 5gb
