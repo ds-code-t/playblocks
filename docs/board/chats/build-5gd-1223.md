@@ -1,9 +1,9 @@
 # Chat "build-5gd-1223"
 
-status: active
+status: ended
 purpose: Take step 5gd of docs/plan.md, urgent for 1 to 3: a key written letter by letter in a picture, and what else the pass of 5de found, to completion
 started: 2026-12-24T06:11:15Z
-last seen: 2026-12-24T10:51:44Z
+last seen: 2026-12-24T10:51:49Z
 inbox mark: 2026-12-24T10:49:14Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-24T10:49:14Z
 - 2026-12-24T08:31:42Z one commit on f5b747ae7; whole check running; I go behind 5gb
 - 2026-12-24T08:58:21Z rebased on 5gb; found one more way: a field that a script writes over and over, in Playwright's own picture, late; looking into it; 5fw, 5gj and 6d-10 go before me
 - 2026-12-24T10:51:44Z released step-5gd: On main (93dd9ba8b): a key that a page writes in parts is covered in every picture and masked in every file however it is written; closed shadow roots are followed as open ones; an accordion is a move
+- 2026-12-24T10:51:49Z ended: Step 5gd on main (93dd9ba8b)
