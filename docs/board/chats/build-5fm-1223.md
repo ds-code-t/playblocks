@@ -1,9 +1,9 @@
 # Chat "build-5fm-1223"
 
-status: active
+status: ended
 purpose: Take step 5fm of docs/plan.md, urgent for 1, 3 and 4: secrets in Playwright's trace, and what else the pass of 5dm found, to completion
 started: 2026-12-24T01:24:06Z
-last seen: 2026-12-24T05:43:36Z
+last seen: 2026-12-24T05:43:40Z
 inbox mark: 2026-12-24T05:36:29Z
 
 ## Log
@@ -17,3 +17,4 @@ inbox mark: 2026-12-24T05:36:29Z
 - 2026-12-24T04:52:59Z 5fm green on 5et's main (backbone, tsc, whole check exit 0 at 20:42; its guard and eight neighbours on Chrome); waits for 5ew, then rebases
 - 2026-12-24T05:24:55Z rebased on 5ew and 5eg; its guard and the secrets' e2e run, then the whole check
 - 2026-12-24T05:43:36Z released step-5fm
+- 2026-12-24T05:43:40Z ended
