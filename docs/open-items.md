@@ -2359,6 +2359,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by the pass of 5de (`docs/review/2026-12-23-5de-second-pass.md`): a key written letter by letter stands in pictures; step 5gd's, urgent for 1 to 3.
 - Found by the pass of 5ed (`docs/review/2026-12-23-5ed-second-pass.md`): long values in the past, on a stored page and to an agent; step 5gj's, urgent for 1 (2 step 5gb's).
 - Found by the pass of 6c-12 (`docs/review/2026-12-23-6c12-second-pass.md`): 1 to 3 and its small points, step 5gn's, urgent for 1 and 2; 4, step 5go's.
+- Found by the pass of 5dn (`docs/review/2026-12-23-5dn-second-pass.md`): a paste a page is told of; step 5gs's, urgent for 1 and 2.
 - Left by step 5ft, small points of the pass of 5em (`docs/review/2026-12-23-5em-second-pass.md`): under `every` and on a session, one that goes a moment after its turn began, while its press waits for it, stops the line (`Button "Pick" was removed`), where one that went a moment before is left out; a press is lost where the page draws the list between the mouse's button going down and up (2 of some 1,700 on lists drawn anew every 0.1 s), and the line passes, as any press's (it meets step 6c-15). Step 5fw's.
 - Seen by step 5eg (`docs/board/messages/20261223T202038Z-build-5eg-1223-to-lead-1222.md`): `pastanew.e2e.ts`, its fifth test, red on main. Step 5dh's.
 - Found by the pass of 6c-6 (`docs/review/2026-12-23-6c6-second-pass.md`): 1 to 11, step 6c-13's, urgent for 1 to 3.
