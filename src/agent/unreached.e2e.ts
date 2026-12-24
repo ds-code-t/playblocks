@@ -35,6 +35,7 @@ const shape = ([k, style]: [string, string]) =>
 const PAGE = `<script>window.got = []</script>
 <form onsubmit="got.push('sent'); return false"><label>Name <input autofocus oninput="got.push('name')"></label></form>
 ${Object.entries(SHAPES).map(shape).join('\n')}
+<ul><li draggable="true" style="display:none">Milk</li><li draggable="true">Eggs</li></ul>
 <div style="position:relative;height:60px"><div style="width:0;height:0;overflow:hidden"><p ${says('onclick', 'words')}>Order 42</p></div>
 <button style="position:absolute;left:0;top:0;width:300px;height:60px" ${says('onclick', 'other')}>Other</button></div>`;
 
@@ -103,7 +104,8 @@ test('full mode presses what no pointer gets to itself, once, and gives a key or
     await passes('right-click the "B off" Button', 'right off');
     await fails('hover over the "B cut" Button', /no pointer gets to it \(clipped to nothing\)/);
     // A drag says so before the button goes down, whichever of the two it is.
-    await fails('drag the "Order 42" Text to the "Name" Textbox', /no pointer gets to it/);
+    await fails('drag the "Milk" Item to the "Name" Textbox', /no pointer gets to it \(display none\)/);
+    await fails('drag the "Eggs" Item to the "B none" Button', /no pointer gets to it \(display none\)/);
   }
   for (const k of ['none', 'off', 'clear']) {
     const target = `the "B ${k}" Button`;

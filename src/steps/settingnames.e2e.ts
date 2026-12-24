@@ -1,6 +1,6 @@
-// A name in the settings that nothing goes by (a comparison, a composite recipe, a signal switched off) stops the test where the
-// settings start to hold: the root profile's before its first step, a named profile's and a block's as they
-// begin. A comparison a profile defines itself is one there is.
+// A name in the settings that nothing goes by (a comparison, a composite recipe, a signal switched off) stops
+// the test where the settings start to hold: the root profile's before its first step, a named profile's and a
+// block's as they begin. A comparison a profile defines itself is one there is.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,9 +19,9 @@ test('names', async () => {
   await expect(block({ comparison: 'losely' })).rejects.toThrow('no comparison is called "losely"; did you mean "loosely"?');
   await expect(block('Losely')).rejects.toThrow('no comparison is called "losely"');
   await expect(block('Fond')).rejects.toThrow('"signals.page-not-fond" in profiles/Fond/profile.ts: there is no signal "page-not-fond"; did you mean "page-not-found"?');
-  expect(() => profile({ comparison: 'losely' })).toThrow('no comparison is called "losely"');
   await expect(block({ composite: 'nosuch' })).rejects.toThrow('there is no composite recipe "nosuch"');
   await expect(block({ composite: { recipe: 'nosuch' } })).rejects.toThrow('there is no composite recipe "nosuch"');
+  expect(() => profile({ comparison: 'losely' })).toThrow('no comparison is called "losely"');
 });
 test('there', async () => {
   await block('Shop', () => pb('ensure "Ada" is "ada"'));
@@ -29,7 +29,7 @@ test('there', async () => {
 });
 `;
 
-test('a comparison or a signal nobody has is refused where the settings that name it begin to hold', async (t) => {
+test('a comparison, a recipe or a signal nobody has is refused where the settings that name it begin to hold', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
