@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 5hk of docs/plan.md: lines at once, what the pass of 6c-15 found, to completion
 started: 2026-12-24T19:06:04Z
-last seen: 2026-12-24T19:32:37Z
+last seen: 2026-12-24T20:22:51Z
 inbox mark: 2026-12-24T19:06:04Z
 
 ## Log
 - 2026-12-24T19:06:04Z started: Take step 5hk of docs/plan.md: lines at once, what the pass of 6c-15 found, to completion
 - 2026-12-24T19:06:07Z claimed step-5hk
 - 2026-12-24T19:32:37Z all nine findings mended in my checkout, cases for each in linesatonce and dialoglines pass; proving them now
+- 2026-12-24T20:22:51Z random pages of lines at once: 180 of 180 right; guards, neighbours and put-backs running
