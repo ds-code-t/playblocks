@@ -1,3 +1,0 @@
-chat: build-5gd-1223
-since: 2026-12-24T06:11:18Z
-touches: src/template: resolve.ts (screenMasks, maskKnown), typed.ts (followKnown, repeated), masking.ts (one new function beside beginningOf), pieces.ts (stretches and fields of what has begun); src/watch: observer.ts, feed.ts (closed shadow roots taken up, accordions), stood.ts (moves; a root by its host); src/steps: maskshot.ts (the page's part: sought, hiding, maskCover, paintedAs), capture.ts (exact with a closed root), pageadapter.ts (closedInside); src/driver-browser: domsnap.ts, driver.ts (the closed roots a read lists); src/records: reporter.ts (#maskEarlier), tracemask.ts; their tests, e2e and READMEs; docs/plan.md, docs/open-items.md (5gd's lines)
