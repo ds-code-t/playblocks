@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5es of docs/plan.md, urgent for 1 to 4: a frame on a dark page, a line stopped at a Dialog, an answer that another takes the place of, a red alert on a dark blue card, and what else the pass of 5dj found, to completion
 started: 2026-12-24T03:44:05Z
-last seen: 2026-12-24T07:18:56Z
+last seen: 2026-12-24T07:40:33Z
 inbox mark: 2026-12-24T07:30:19Z
 
 ## Log
@@ -21,3 +21,4 @@ inbox mark: 2026-12-24T07:30:19Z
 - 2026-12-24T06:34:46Z rebased on 5fk (e626e61be), waiting for 6d-9's line
 - 2026-12-24T07:12:10Z the whole check runs on 6d-9's tree (unit tests left); rebasing on 5ga
 - 2026-12-24T07:18:56Z the whole check on 6d-9's tree: every part and every unit test green, its one complaint a folder my own browser run left in /tmp meanwhile; it runs once more, alone, on 5ga's tree, then the push
+- 2026-12-24T07:40:33Z whole check exit 0 on 5ga's tree at 23:38; rebased on 6b-15, the static parts, the unit tests it meets and its guards, then the push
