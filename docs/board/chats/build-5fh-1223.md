@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5fh of docs/plan.md, urgent: the reporter stopped by a large text, and a text with a zero byte or in an old charset kept in clear, to completion
 started: 2026-12-24T00:55:41Z
 last seen: 2026-12-24T02:04:19Z
-inbox mark: 2026-12-24T01:52:54Z
+inbox mark: 2026-12-24T02:16:35Z
 
 ## Log
 - 2026-12-24T00:55:41Z started: Take step 5fh of docs/plan.md, urgent: the reporter stopped by a large text, and a text with a zero byte or in an old charset kept in clear, to completion
