@@ -1,3 +1,0 @@
-chat: build-5er-1223
-since: 2026-12-24T07:38:43Z
-touches: docs/review/2026-12-23-5cz-second-pass.md findings 1 to 8: src/snapshot: lines.ts (all), query.ts (the rowCtx branch of matchDescription, rowsMarked, anyRow, linesFor, eitherLine, unmarkedRow), lines.test.ts; src/steps: lexrun.ts (rowsThere and whole of the adapter, namesAsked), checks.ts (claim's first lines), named.ts (underName), namecheck.ts, plainrows.e2e.ts, nothingkept.e2e.ts, hints.test.ts; src/lexicon/evaluate.ts (nodes' use of whole, two lines); src/workbench/source.ts (sourceFiles), check.test.ts; READMEs of snapshot and steps; docs/plan.md, docs/open-items.md (5er's lines). Beside 6d-10 in query.ts, 5fw and 5gb in lexrun.ts, 5gn in checks.ts: other functions, the second to push keeps both sides
