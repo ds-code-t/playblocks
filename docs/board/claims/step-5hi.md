@@ -1,3 +1,0 @@
-chat: build-5hi-1224
-since: 2026-12-24T16:50:06Z
-touches: src/data/ledger.ts (ids, a file for each process, a closed file is added to, keys.json goes), src/steps/ledger.ts (a failed flow names its test), src/steps/runsetup.ts and runteardown.ts and src/records/reporter.ts (the run's folder is cleared by the run's own start and end), src/workbench/site/sentence.js (optionOffers) and what serves the options' tags, src/steps/checks.ts (chain: whether a name was saved is told once), their tests and READMEs; docs/plan.md, docs/open-items.md (5hi's lines). 5dh holds checks.ts too: the second to push keeps both sides
