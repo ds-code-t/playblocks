@@ -37,6 +37,7 @@ import { runProfileBodies, type SettingsPatch, startProfile } from '../settings/
 import { recordEvent } from '../records/index.ts';
 import { later, PbError, toldShort } from '../registry/index.ts';
 import { maskValue } from '../template/index.ts';
+import { TriggerStop } from './triggerstop.ts';
 
 interface Outcome {
   /** The soft failures so far, first to last. */
@@ -221,8 +222,9 @@ export async function guarded<T>(how: IfItFails, fn: () => Promise<T>): Promise<
     if (softs.length) return { ok: false, value, status: 'soft-failed', error: softError(softs) };
     return { ok: true, value, status: 'passed' };
   } catch (e) {
-    // An end step passes through: it is not a failure, and the block it names handles it.
-    if (e instanceof EndSignal) throw e;
+    // An end step passes through: it is not a failure, and the block it names handles it. So does the stop of a
+    // time limit, which what it watches answers for.
+    if (e instanceof EndSignal || e instanceof TriggerStop) throw e;
     // What a test left running is told whatever word stands in front of it.
     const late = failedLate(e, began);
     if (late) throw late;

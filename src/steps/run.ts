@@ -275,12 +275,12 @@ import {
   notePhraseStart,
   stopIfTold,
   stopOverTime,
-  TriggerStop,
   triggersHere,
   unwatchStep,
   watchLoads,
   watchStep as watchTriggers,
 } from './triggers.ts';
+import { TriggerStop } from './triggerstop.ts';
 import type { TriggerItem, Triggers } from '../settings/index.ts';
 import {
   actsOnElement,
@@ -1976,10 +1976,10 @@ async function goHome(home: Home, there: RunCtx): Promise<void> {
   if (there.page !== home.page) await goToTab(there, home.page);
 }
 
-/** A phrase on the page: where the elements it names are kept, or in focus. The page in focus stays so. */
+/** A phrase on the page: the one the elements it names are kept on, with an app in focus over it or not, else the one in focus. What is in focus stays so. */
 async function onItsPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const home = homeOf(a, ctx);
-  if (!home || !('page' in home) || home.page === ctx.page) return onPage(a, ctx);
+  if (!home || !('page' in home) || atHome(home, ctx)) return onPage(a, ctx);
   const { page, session, focus, root, at } = ctx;
   const there = pagePlace(ctx.ti, home.page);
   Object.assign(ctx, { page: home.page, session: browserOf(there), focus: there, root: undefined, at: {} });
@@ -5351,7 +5351,8 @@ async function runRead({ sentence, plan, opts, ctx, hold, lead, then }: ReadLine
       ...(parent?.name ? { $parent: parent.name } : {}),
     });
     if (me.name && parent) parent.children.push(me.name);
-    if (hardFail(e as Error)) return undefined;
+    // A limit's stop is what it watches to answer for, whatever goes on after a failure in it.
+    if (!(e instanceof TriggerStop && e.scope) && hardFail(e as Error)) return undefined;
     throw e;
   }
   if (myScope) unwatchStep(myScope);

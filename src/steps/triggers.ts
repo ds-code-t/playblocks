@@ -37,6 +37,7 @@ import type { HookItem, TriggerItem, Triggers } from '../settings/index.ts';
 import { pageWords } from '../snapshot/index.ts';
 import { pageFrame } from './capture.ts';
 import { tabOpenedAt } from './session.ts';
+import { TriggerStop } from './triggerstop.ts';
 import { pageOfRow, watchRows } from './watching.ts';
 import { later } from '../registry/index.ts';
 
@@ -466,22 +467,6 @@ async function shownOn(
 }
 
 // ---------- running alongside: the watchdogs ----------
-
-/** Thrown at the next phrase or loop pass once a watchdog stopped the step, the block or the test. */
-export class TriggerStop extends Error {
-  readonly trigger: string;
-  readonly item: TriggerItem;
-  readonly ms: number;
-  /** What the watchdog watched, and stops: a step, or the steps of a whenever block; none for the whole test. */
-  readonly scope?: Scope;
-  constructor(trigger: string, item: TriggerItem, ms: number, scope?: Scope) {
-    super(`took too long: the "${trigger}" trigger stopped it after ${Math.round(ms / 100) / 10} s`);
-    this.trigger = trigger;
-    this.item = item;
-    this.ms = ms;
-    this.scope = scope;
-  }
-}
 
 interface Watch {
   stop?: TriggerStop;

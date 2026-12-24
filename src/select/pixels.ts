@@ -122,6 +122,32 @@ export function crop(img: Image, x: number, y: number, w: number, h: number): Im
   return { width: W, height: H, data };
 }
 
+/** Where two pictures of one size differ: a box round every pixel that is not the same in both; undefined with none. */
+export function whereUnlike(
+  a: Image,
+  b: Image,
+): { x: number; y: number; width: number; height: number } | undefined {
+  const { width, height } = a;
+  const [of, to] = [a, b].map(({ data }) => Buffer.from(data.buffer, data.byteOffset, data.byteLength));
+  const stride = width * 4;
+  const row = (y: number) => of.compare(to, y * stride, (y + 1) * stride, y * stride, (y + 1) * stride) !== 0;
+  let top = 0;
+  while (top < height && !row(top)) top++;
+  if (top === height) return undefined;
+  let bottom = height - 1;
+  while (!row(bottom)) bottom--;
+  let [left, right] = [width, -1];
+  const unlike = (x: number, y: number) => {
+    const i = y * stride + x * 4;
+    return of[i] !== to[i] || of[i + 1] !== to[i + 1] || of[i + 2] !== to[i + 2] || of[i + 3] !== to[i + 3];
+  };
+  for (let y = top; y <= bottom; y++) {
+    for (let x = 0; x < left; x++) if (unlike(x, y)) left = x;
+    for (let x = width - 1; x > right; x--) if (unlike(x, y)) right = x;
+  }
+  return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
+
 /** The image at another size, each new pixel the average of the area it covers. */
 export function resize(img: Image, w: number, h: number): Image {
   const W = Math.max(1, Math.round(w));

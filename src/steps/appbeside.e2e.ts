@@ -1,6 +1,6 @@
 // What a run keeps beside a line says the place it was of, where a page is open behind an app: a step that a
 // time limit runs, a condition, a line of the test that leads elsewhere at a phrase's end or start, a picture of
-// what appeared. The app is a recorded window (a tree of UI Automation), whose confirmation opens at its first
+// what appeared, what the page does as a thing kept of it is pressed. The app is a recorded window (a tree of UI Automation), whose confirmation opens at its first
 // press, so this runs on every machine.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -30,7 +30,14 @@ const ASKED: [from: 'app' | 'page', condition: string, tab: string][] = [
   ['page', 'if able to click the "Nope" Button in the "Orders" App', 'a1'],
 ];
 
-const SPEC = `import { pb, test } from 'playblocks';
+/** Lines whose failure a word in them answers for, and a time limit's stop is none. */
+const SOFT = [
+  'verify the "Cancel" Button is visible',
+  'try click the "Cancel" Button',
+  'click the "Nope" Button or click the "Cancel" Button',
+];
+
+const SPEC = `import { inBackground, pb, test, walk } from 'playblocks';
 const web = (page) => page.setContent(${JSON.stringify(PAGE)});
 test('limits', async ({ page }) => {
   await web(page);
@@ -45,6 +52,45 @@ test('limits', async ({ page }) => {
   await pb('whenever a step takes over 1 second, click the "Two" Button', async () => {
     await pb('in the "Orders" App, wait for 1500 milliseconds, then click the "Save" Button');
   });
+});
+${['app', 'page']
+  .map(
+    (where) => `test('limits over a soft line, in the ${where}', async ({ page }) => {
+  await web(page);
+  await pb('open the "Orders" App');
+  ${where === 'app' ? '' : `await pb('switch to the 1st Browser');`}
+  for (const line of ${JSON.stringify(SOFT)})
+    await pb('whenever the test takes over 100 milliseconds, click the "Cancel" Button', async () => {
+      await pb(line);
+      await pb('click the "Nope" Button');
+    });
+  for (const line of ${JSON.stringify(SOFT)})
+    await pb('whenever a step takes over 100 milliseconds, click the "Cancel" Button', async () => {
+      await pb('wait for 200 milliseconds, then ' + line);
+    });
+  await walk(async () => {
+    await pb('whenever the test takes over 100 milliseconds, click the "Cancel" Button', async () => {
+      await pb('click the "Nope" Button');
+    });
+    await pb('log "goes on"');
+  });
+});`,
+  )
+  .join('\n')}
+test('a limit over a run in the background', async ({ page }) => {
+  await web(page);
+  await pb('whenever the test takes over 100 milliseconds, log "late"', async () => {
+    inBackground('beside', () => pb('click the "Two" Button'), { ifItFails: 'ignore' });
+    await new Promise((done) => setTimeout(done, 500));
+  });
+  await pb('log "goes on"');
+});
+test('a kept thing, from an app', async ({ page }) => {
+  await page.setContent(\`<button onclick="console.error('pressed Two')">Two</button>\`);
+  await pb('save the "Two" Button as "two"');
+  await pb('open the "Orders" App');
+  await pb('click {{two}}');
+  await pb('click the "Cancel" Button');
 });
 test('conditions', async ({ page, context }) => {
   await web(page);
@@ -120,7 +166,7 @@ test('what a run keeps beside a line is of the place it was done in', async (t) 
     JSON.stringify({ states: [orders, { ...orders, children: [...orders.children, dialog] }] }),
   );
   const env = { ...process.env, PLAYBLOCKS_UIA_FIXTURE: window };
-  await assert.rejects(runTests(dir, {}, env), /1 failed, 4 passed/);
+  await assert.rejects(runTests(dir, {}, env), /1 failed, 8 passed/);
   const cli = async (...argv: string[]): Promise<string[]> => {
     const e: Envelope = await main(argv, { out: () => {}, cwd: dir, env: {} });
     assert.ok(e.ok, `${argv.join(' ')}: ${JSON.stringify(e.err)}`);
@@ -143,6 +189,38 @@ test('what a run keeps beside a line is of the place it was done in', async (t) 
     ['click the "Remove" Button', 'a1'],
     ['click the "Two" Button', 't1'],
   ]);
+
+  // No word on the line answers for the limit's stop: its step runs, once for each block, and the test goes on.
+  for (const [where, tab] of [
+    ['app', 'a1'],
+    ['page', 't1'],
+  ]) {
+    const title = `limits over a soft line, in the ${where}`;
+    assert.deepEqual(
+      phrases(title, /^click/),
+      Array.from({ length: 2 * SOFT.length + 1 }, () => ['click the "Cancel" Button', tab]),
+    );
+    assert.ok(log(title).some((e) => e.k === 'step' && e.msg === 'log "goes on"'));
+    assert.deepEqual(
+      log(title).filter((e) => /trying the next/.test(e.msg)),
+      [],
+    );
+  }
+
+  // Of one beside the block that is a failure of its own, as its word has it, and nobody else's.
+  assert.deepEqual(phrases('a limit over a run in the background', /^click/), []);
+
+  // What the page says as a thing kept of it is pressed is of that step, though an app is in focus over it.
+  const kept = log('a kept thing, from an app');
+  const press = kept.find((e) => e.k === 'phrase' && /^click \{\{two\}\}/.test(e.msg))!;
+  assert.deepEqual(
+    kept.filter((e) => /pressed Two/.test(e.msg)).map((e) => e.st),
+    [press.st],
+  );
+  assert.deepEqual(
+    phrases('a kept thing, from an app', /^click/).map(([, tab]) => tab),
+    ['t1', 'a1'],
+  );
 
   // A condition is of where it was asked.
   const asked = phrases('conditions', /^if /);

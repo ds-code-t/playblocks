@@ -1,16 +1,18 @@
 // A picture of a desktop app's window is kept with every masked value painted over, where the app's
-// tree shows it: also while the window glides, and for a value that only a later line keeps secret.
+// tree shows it: also while the window glides, where something is away and back between two reads of the
+// tree, and for a value that only a later line keeps secret.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import type { TestInfo } from '@playwright/test';
 import { paintedOver } from '../driver-browser/index.ts';
 import { RecordedUiaBackend, WindowsDriver } from '../driver-windows/index.ts';
 import { decodePng, encodePng } from '../select/index.ts';
 import { addSecret, screenMasks } from '../template/index.ts';
 import { keptWindow, sought } from './maskshot.ts';
 import { driverHost } from './ondriver.ts';
-import { ofWindow } from './pictured.ts';
+import { finishPictures, holdPicture, ofWindow } from './pictured.ts';
 
 type Uia = ReturnType<typeof tree>;
 const tree = () =>
@@ -22,29 +24,46 @@ const named = (at: Uia, name: string): Uia =>
 
 const [W, H] = [800, 600];
 
+type Rect = [x: number, y: number, width: number, height: number];
+
+/** A white picture, W by H, red where these stand. */
+function drawn(rects: Rect[]): Buffer {
+  const data = new Uint8Array(W * H * 4).fill(255);
+  for (const [left, top, w, h] of rects)
+    for (let y = Math.max(0, top); y < Math.min(H, top + h); y++)
+      for (let x = Math.max(0, left); x < Math.min(W, left + w); x++)
+        data.set([255, 0, 0, 255], (y * W + x) * 4);
+  return encodePng({ width: W, height: H, data });
+}
+
 /**
  * The Orders window, whose Due box stands at each of `way` in turn, one for each time the window is read
  * or pictured, and at the last from then on; `undefined` is not there. Its picture is white, and red
- * where that box stands.
+ * where that box stands. `slides` is where the window itself stands on the screen, which its picture is cut from.
  */
-async function gliding(way: (number | undefined)[]) {
+async function gliding(way: (number | undefined)[], slides = [0]) {
   let at = 0;
-  const now = () => way[Math.min(at++, way.length - 1)];
+  const now = () => {
+    const i = at++;
+    return { y: way[Math.min(i, way.length - 1)], left: slides[Math.min(i, slides.length - 1)] };
+  };
   const { rect } = named(tree(), 'Due');
   class Gliding extends RecordedUiaBackend {
     override async tree() {
       const root = tree();
-      const y = now();
+      const { y, left } = now();
       if (y === undefined) root.children = root.children.filter((c: Uia) => c.name !== 'Due');
-      else named(root, 'Due').rect = [rect[0], y, rect[2], rect[3]];
+      else Object.assign(named(root, 'Due'), { name: 'Due by hand', rect: [rect[0], y, rect[2], rect[3]] });
+      const slide = (n: Uia) => {
+        if (n.rect) n.rect[0] += left;
+        for (const c of n.children ?? []) slide(c);
+      };
+      slide(root);
       return root;
     }
-    override async screenshot() {
-      const data = new Uint8Array(W * H * 4).fill(255);
-      const y = now() ?? H;
-      for (let r = y; r < Math.min(H, y + rect[3]); r++)
-        for (let x = rect[0]; x < rect[0] + rect[2]; x++) data.set([255, 0, 0, 255], (r * W + x) * 4);
-      return encodePng({ width: W, height: H, data });
+    override async screenshot(cut?: Rect) {
+      const { y = H, left } = now();
+      return drawn([[rect[0] + left - (cut?.[0] ?? 0), y, rect[2], rect[3]]]);
     }
   }
   const d = await new WindowsDriver(new Gliding([tree()]), { app: 'orders.exe' }).attach();
@@ -66,9 +85,17 @@ function pixels(png: Buffer): { red: number; over: number } {
 
 const GLIDES = [420, 380, 340, 300, 260, 220, 180, 140];
 
+/** Its tree says one place before the picture and after it, and the picture was drawn at another. */
+const ASTRAY: Record<string, [way: number[], slides?: number[]]> = {
+  'pushed down and back': [[200, 230, 200]],
+  'still on its way there': [[200, 320, 200, 260, 200]],
+  'the window slides over the screen': [[200], [0, 40, 80, 120]],
+  'the window is away and back': [[200], [0, 40, 0]],
+};
+
 test('a value that is found later to be a secret is told where it stood on its way', async () => {
-  const later = async (way: (number | undefined)[]) => {
-    const pic = await keptWindow(await gliding(way));
+  const later = async (...how: Parameters<typeof gliding>) => {
+    const pic = await keptWindow(await gliding(...how));
     assert.equal(pic.covered, false);
     const { shown } = ofWindow(pic);
     const boxes = () => shown.boxes(sought(screenMasks(pic.masked)));
@@ -78,6 +105,8 @@ test('a value that is found later to be a secret is told where it stood on its w
   const moved = await later([420, 380, 340]);
   const came = await later([undefined, 380, 340]);
   const never = await later([undefined]);
+  const astray: [string, typeof still][] = [];
+  for (const [what, how] of Object.entries(ASTRAY)) astray.push([what, await later(...how)]);
   assert.ok(pixels(moved.png).red > 0);
   assert.deepEqual(still.boxes(), []);
   addSecret('2026-03-01');
@@ -88,6 +117,114 @@ test('a value that is found later to be a secret is told where it stood on its w
   assert.ok(kept(still).over < kept(moved).over && kept(moved).over < kept(came).over);
   assert.equal(kept(came).over, W * H);
   assert.deepEqual(never.boxes(), []);
+  for (const [what, one] of astray) {
+    assert.equal(kept(one).red, 0, what);
+    assert.ok(kept(one).over < (W * H) / 2, what);
+  }
+});
+
+/** An element of a window, on the screen where the window's corner is. */
+const el = (type: string, name: string, rect?: Rect, more: Partial<Uia> = {}, ...children: Uia[]): Uia => ({
+  type,
+  name,
+  ...(rect ? { rect } : {}),
+  ...more,
+  children,
+});
+const LINE: Rect = [100, 100, 200, 24];
+const ENTRY: Rect = [100, 124, 200, 20];
+const AWAY = { offscreen: true };
+
+/** How a window that stands still holds a value, and where that is drawn. */
+const HELD: Record<string, [holds: (key: string) => Uia, drawn: Rect[]]> = {
+  'a closed drop-down, whose entries stand nowhere': [
+    (key) =>
+      el(
+        'ComboBox',
+        'Account',
+        LINE,
+        { value: key, expand: 'Collapsed' },
+        el('ListItem', key, undefined, { selected: true, ...AWAY }),
+        el('ListItem', 'Other', undefined, AWAY),
+      ),
+    [LINE],
+  ],
+  'one that does not say it is closed, whose entry is told where it stood': [
+    (key) => el('ComboBox', 'Account', LINE, { value: key }, el('ListItem', key, ENTRY, AWAY)),
+    [LINE],
+  ],
+  'one whose entry is told to stand on its line, narrower': [
+    (key) =>
+      el(
+        'ComboBox',
+        'Account',
+        LINE,
+        { value: key, expand: 'Collapsed' },
+        el('ListItem', key, [100, 100, 60, 24], AWAY),
+      ),
+    [LINE],
+  ],
+  'an open drop-down, over its list': [
+    (key) =>
+      el(
+        'ComboBox',
+        'Account',
+        LINE,
+        { value: key, expand: 'Expanded' },
+        el('ListItem', key, ENTRY, { selected: true }),
+        el('ListItem', 'Other', [100, 144, 200, 20]),
+      ),
+    [LINE, ENTRY],
+  ],
+  'a tab': [
+    (key) => el('Tab', '', [100, 100, 400, 24], {}, el('TabItem', key, LINE, {}, el('Text', key))),
+    [LINE],
+  ],
+  'a button': [(key) => el('Button', key, LINE, {}, el('Text', key, undefined, AWAY)), [LINE]],
+  'a cell': [
+    (key) => el('DataItem', 'Row 1', LINE, {}, el('Cell', '', LINE, { value: key }, el('Text', key))),
+    [LINE],
+  ],
+};
+/** A drop-down that holds it and shows another. */
+const SHOWS_ANOTHER = (key: string): Uia =>
+  el(
+    'ComboBox',
+    'Account',
+    LINE,
+    { value: 'Other', expand: 'Collapsed' },
+    el('ListItem', key, undefined, AWAY),
+    el('ListItem', 'Other', undefined, { selected: true, ...AWAY }),
+  );
+
+test('what draws a masked value itself is painted over, though what is in it says the same', async () => {
+  /** A window that holds this, pictured to be kept. */
+  const kept = async (holds: Uia, at: Rect[]) => {
+    let id = 0;
+    const numbered = (n: Uia): Uia => ({ ...n, runtimeId: `9.${id++}`, children: n.children.map(numbered) });
+    class Still extends RecordedUiaBackend {
+      override screenshot = async () => drawn(at);
+    }
+    const root = numbered(el('Window', 'Accounts', [0, 0, W, H], {}, holds));
+    return keptWindow(
+      driverHost(await new WindowsDriver(new Still([root]), { app: 'accounts.exe' }).attach()),
+    );
+  };
+  for (const [i, [what, [holds, at]]] of Object.entries(HELD).entries()) {
+    const key = `Kx9QzTr4-secret-${i}`;
+    const before = await kept(holds(key), at);
+    assert.ok(pixels(before.png).red > 0, what);
+    addSecret(key);
+    const boxes = ofWindow(before).shown.boxes(sought(screenMasks(before.masked)));
+    const { png, covered } = await kept(holds(key), at);
+    for (const one of [png, paintedOver(decodePng(before.png), boxes, 1)]) {
+      assert.equal(pixels(one).red, 0, what);
+      assert.ok(pixels(one).over < W * 60, `${what}: nothing else is`);
+    }
+    assert.ok(covered, what);
+  }
+  const other = await kept(SHOWS_ANOTHER('Kx9QzTr4-secret-0'), []);
+  assert.equal(other.covered, false, 'a drop-down that shows another');
 });
 
 test("a masked value in an app's window is painted over, and nothing else is", async () => {
@@ -120,4 +257,52 @@ test('nor does it show where the window glides as it is pictured', async () => {
     assert.deepEqual([covered, pixels(png).red], [true, 0], String(way));
   }
   assert.ok(pixels((await keptWindow(await gliding(GLIDES))).png).over < (W * H) / 2);
+});
+
+test('nor where the tree says one place before the picture and after it, and it was drawn at another', async () => {
+  for (const [what, how] of Object.entries(ASTRAY)) {
+    const { png, covered } = await keptWindow(await gliding(...how));
+    assert.deepEqual([covered, pixels(png).red], [true, 0], what);
+    assert.ok(pixels(png).over < (W * H) / 2, what);
+  }
+  // A window that has closed by then is kept as it was, with nothing told of what stirred in it.
+  const host = await gliding([200]);
+  const take = host.driver.screenshot.bind(host.driver);
+  let taken = 0;
+  host.driver.screenshot = async () => {
+    if (taken++) throw new Error('the window has closed');
+    return take();
+  };
+  assert.equal(pixels((await keptWindow(host)).png).over, W * H);
+});
+
+test('a value found later is told by the two reads the picture kept was taken between', async () => {
+  // Known by what it holds, it is pictured again until it stands still, at 300.
+  const pic = await keptWindow(await gliding([420, 380, 340, 320, 300]));
+  addSecret('Due by hand');
+  const [box, ...more] = ofWindow(pic).shown.boxes(sought(screenMasks(pic.masked)));
+  assert.deepEqual([box.y, more], [300, []]);
+});
+
+test('what a test holds to tell this by is little, and past a limit the oldest picture is covered whole', async () => {
+  const ti = { attachments: [] } as unknown as TestInfo;
+  const files: Buffer[] = [];
+  let one = 0;
+  for (let i = 0; i < 3; i++) {
+    const pic = await keptWindow(await gliding([500]));
+    const was = ofWindow(pic);
+    one = was.shown.held!();
+    files.push(pic.png);
+    holdPicture(ti, { ...was, picture: () => files[i], put: (png) => void (files[i] = png) }, 2 * one);
+  }
+  assert.ok(one > 0 && one < 4000, `${one} bytes`);
+  // Two reads that are alike are held once.
+  const two = ofWindow(await keptWindow(await gliding([460, 440, 420, 400, 380, 360, 340, 320, 300])));
+  assert.ok(two.shown.held!() > 1.5 * one);
+  const { over: was } = pixels(files[0]);
+  addSecret('Total 12.50');
+  await finishPictures(ti);
+  const [first, ...rest] = files.map((png) => pixels(png).over);
+  assert.equal(first, W * H);
+  for (const over of rest) assert.ok(over > was && over < (W * H) / 2, `${over}, ${was} before`);
 });

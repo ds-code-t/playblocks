@@ -25,6 +25,7 @@ import { onEachHeld } from './inownwords.ts';
 import { namedTarget } from './named.ts';
 import { timesOf } from './slots.ts';
 import { noneWillDo } from './tally.ts';
+import { TriggerStop } from './triggerstop.ts';
 
 /**
  * What a pass of a loop saves for its steps: the item as {{$current}}, its place as {{$loop}} (from 1),
@@ -317,10 +318,11 @@ const settled = (a: StepAction): StepAction =>
 const heard = <C, T>(side: LoopSide<C>, fn: () => Promise<T>): Promise<T> =>
   side.throwing ? side.throwing(fn) : fn();
 
-/** Whether a failure is one `or` passes over, and a no to what is asked: a line that cannot be read or run here is not. */
+/** Whether a failure is one `or` passes over, and a no to what is asked: a line that cannot be read or run here is not, nor one a time limit stopped. */
 export function passable(e: unknown): boolean {
   return !(
     e instanceof EndSignal ||
+    e instanceof TriggerStop ||
     (e instanceof PbError && (e.code === 'E_INPUT' || e.code === 'E_UNSUPPORTED'))
   );
 }

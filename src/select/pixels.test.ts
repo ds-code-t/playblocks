@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { test } from 'node:test';
 import { pictureTransform, Snapshot, snapshotBackend } from '../snapshot/index.ts';
-import { COVER, crop, decodePng, encodePng, type Image, resize, select, ssim } from './index.ts';
+import { COVER, crop, decodePng, encodePng, type Image, resize, select, ssim, whereUnlike } from './index.ts';
 import { putDefinitions } from '../registry/index.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 
@@ -217,4 +217,26 @@ test('decodePng undoes every row filter, with and without transparency', () => {
       );
     assert.deepEqual([...img.data], want, `${channels} channels`);
   }
+});
+
+test('where two pictures differ is a box round every pixel that is not the same in both', () => {
+  const was = blank(40, 30);
+  assert.equal(whereUnlike(was, blank(40, 30)), undefined);
+  const dot = (...at: [x: number, y: number][]) => {
+    const img = blank(40, 30);
+    for (const [x, y] of at) img.data[(y * 40 + x) * 4 + 2] = 254;
+    return img;
+  };
+  for (const [x, y] of [
+    [0, 0],
+    [39, 29],
+    [17, 4],
+  ])
+    assert.deepEqual(whereUnlike(was, dot([x!, y!])), { x, y, width: 1, height: 1 });
+  // Of several, the one furthest each way, on whichever row it is; a pixel that differs in its strength alone too.
+  const far = dot([20, 3], [5, 10], [31, 12], [18, 25]);
+  assert.deepEqual(whereUnlike(far, was), { x: 5, y: 3, width: 27, height: 23 });
+  const clear = blank(40, 30);
+  clear.data[3] = 0;
+  assert.deepEqual(whereUnlike(was, clear), { x: 0, y: 0, width: 1, height: 1 });
 });

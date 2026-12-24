@@ -26,6 +26,7 @@ import { PbError } from '../registry/index.ts';
 import { holdSettings } from '../settings/index.ts';
 import { ownStrand } from './focus.ts';
 import { guarded, type IfItFails, isSoft, unanswered } from './outcome.ts';
+import { TriggerStop } from './triggerstop.ts';
 
 interface Pending {
   name: string;
@@ -109,7 +110,10 @@ export function inBackground(
           currentTestInfo(),
           () => {
             const first = hold.bodies();
-            return first ? first.then(fn) : fn();
+            // What a time limit watched may be over by now, and answers for nothing beside it.
+            return (first ? first.then(fn) : fn()).catch((e) => {
+              throw e instanceof TriggerStop ? new PbError('E_TIMEOUT', e.message) : e;
+            });
           },
           { background: true },
         ),

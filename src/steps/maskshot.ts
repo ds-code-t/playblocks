@@ -29,9 +29,9 @@ import {
   windowOf,
 } from '../driver-browser/index.ts';
 import { recordEvent, RUNNERS_PICTURE } from '../records/index.ts';
-import { decodePng } from '../select/index.ts';
+import { decodePng, whereUnlike } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { type Snapshot, useKeptWords } from '../snapshot/index.ts';
+import { showsNow, type Snapshot, useKeptWords } from '../snapshot/index.ts';
 import {
   fieldsTogether,
   halfTyped,
@@ -81,21 +81,74 @@ function holdsMasked(): ((text: string | undefined) => boolean) | undefined {
   return (text) => !!text && (masks.some((m) => holdsValue(text, m)) || half(text));
 }
 
+/** An element of an app's window as it was read, as far as a picture of the window asks. */
+interface WindowPart {
+  /** What it is called, what it holds, and the words in it. */
+  name: string;
+  value: string;
+  text: string;
+  /** Where it stands on the screen. */
+  box?: PictureBox;
+  /** It shows now: nothing need be opened to see it. */
+  shows: boolean;
+  /** What it is in, by its place among them. */
+  in?: number;
+}
+
+/** What an app's window held as it was read: a picture of it is painted over by this. */
+export interface WindowLook {
+  /** Where its top left corner stood on the screen. */
+  corner: { x: number; y: number };
+  parts: WindowPart[];
+}
+
+const by = (boxes: PictureBox[], dx: number, dy: number): PictureBox[] =>
+  boxes.map((b) => ({ ...b, x: b.x + dx, y: b.y + dy }));
+
+/** What a window holds, by its tree. */
+function lookAt(snap: Snapshot): WindowLook {
+  const corner = snap.file.frame?.origin ?? { x: 0, y: 0 };
+  const place = new Map(snap.nodes.map((n, i) => [n.ref, i]));
+  const parts = snap.nodes.map((n): WindowPart => {
+    const { name, text, box } = n;
+    const around = n.parent === undefined ? undefined : place.get(n.parent);
+    return {
+      name,
+      value: snap.heldValue(n) ?? '',
+      text,
+      ...(box ? { box: { x: box.x + corner.x, y: box.y + corner.y, width: box.w, height: box.h } } : {}),
+      shows: showsNow(n),
+      ...(around === undefined ? {} : { in: around }),
+    };
+  });
+  return { corner, parts };
+}
+
+/** Whether the middle of a box is in another. */
+const middleIn = (a: PictureBox, b: PictureBox): boolean => {
+  const [x, y] = [a.x + a.width / 2, a.y + a.height / 2];
+  return x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;
+};
+
 /**
- * Where a picture of an app's window shows what is sought: the innermost elements of its tree, read
- * beside it, that do (the boxes are the picture's own pixels).
+ * Where on the screen a window shows what is sought: the innermost of its elements that do. One that holds it in
+ * an element with no place, or one that is closed, draws it itself (a closed drop-down, a tab), and so does one
+ * that is called so or holds it where the element in it stands beside it (an open drop-down over its list).
  */
-function windowBoxes(snap: Snapshot, sought: Sought): PictureBox[] {
-  const holds = (text: string | undefined) => !!text && sought.holds(text);
-  const values = snap.nodes.map((n) => snap.heldValue(n) ?? '');
-  const together = new Set(sought.together?.(values));
-  const all = snap.nodes.filter(
-    (n, i) => holds(n.name) || holds(n.text) || holds(values[i]) || together.has(i),
-  );
-  const outer = new Set(all.flatMap((n) => snap.ancestors(n)));
-  return all.flatMap((n) =>
-    n.box && !outer.has(n) ? [{ x: n.box.x, y: n.box.y, width: n.box.w, height: n.box.h }] : [],
-  );
+function windowBoxes({ parts }: WindowLook, sought: Sought): PictureBox[] {
+  const holds = (text: string) => !!text && sought.holds(text);
+  const together = new Set(sought.together?.(parts.map((p) => p.value)));
+  const own = new Set(parts.filter((p, i) => holds(p.name) || holds(p.value) || together.has(i)));
+  const all = parts.filter((p) => own.has(p) || holds(p.text));
+  const outer = new Set<WindowPart>();
+  for (const { box, shows, in: around } of all) {
+    if (!box || !shows) continue;
+    for (let at = around; at !== undefined; at = parts[at].in) {
+      const round = parts[at];
+      if (!own.has(round) || (round.box && middleIn(box, round.box))) outer.add(round);
+    }
+  }
+  return all.flatMap((p) => (p.box && !outer.has(p) ? [p.box] : []));
 }
 
 /** What an app's window is pictured through: its tree, and its pixels. */
@@ -104,53 +157,81 @@ interface AppWindow {
   driver: { screenshot(): Promise<Buffer> };
 }
 
+/** What tells where a picture of an app's window shows a text. */
+interface WindowMoment {
+  /** The window just before the picture and just after it; none where nothing is ever hidden in pictures. */
+  looks: WindowLook[];
+  /** What was drawn otherwise a moment later, in the picture's own pixels: a box round all of it. */
+  stirred?: PictureBox;
+}
+
 /** A picture of an app's window as it may be kept. */
-interface WindowPicture {
+interface WindowPicture extends WindowMoment {
   png: Buffer;
   /** Something was painted over in it. */
   covered: boolean;
   /** Which masks were known just before it was taken (`maskStamp`): it is painted over for these. */
   masked: number;
-  /** Its tree just before the picture and just after it; none where nothing is ever hidden in pictures. */
-  looks: Snapshot[];
 }
+
+/** What differs between two pictures of a window: a box round all of it, nothing where they are the same. */
+function stirredIn(was: Buffer, then: Buffer): PictureBox | undefined {
+  if (was.equals(then)) return undefined;
+  const [a, b] = [decodePng(was), decodePng(then)];
+  return a.width === b.width && a.height === b.height ? whereUnlike(a, b) : EVERYWHERE;
+}
+
+/** Boxes on the screen, set into a picture of the window that was cut there where it stood at a look, with what stirred. */
+const setInto = ({ corner }: WindowLook, boxes: PictureBox[], stirred?: PictureBox): PictureBox[] =>
+  boxes.length ? [...by(boxes, -corner.x, -corner.y), ...(stirred ? [stirred] : [])] : [];
 
 /**
  * The one way an app's window is pictured to be kept: its tree is read just before and just after, and
  * what shows a masked value is painted over as on a page. A window may glide while it is pictured, so
  * where the two reads differ on that, it is pictured again, and one that never stands still loses the
- * whole way between them (`covering`). `read` is its tree where it was read a moment ago.
+ * whole way between them (`covering`). Its tree is slow to read, and says at once where a thing ends its way:
+ * what goes and comes back between two reads, or is still drawn on its way, is in neither. So the window is
+ * pictured once more after them, and what differs is covered with the value. `read` is its tree where it was
+ * read a moment ago.
  */
 export async function keptWindow(app: AppWindow, read?: Snapshot): Promise<WindowPicture> {
   if (!masking())
     return { png: await app.driver.screenshot(), covered: false, masked: maskStamp(), looks: [] };
-  const asked: { snap: Snapshot; masked: number }[] = [];
+  const asked: { look: WindowLook; masked: number }[] = [];
   const cover = async (): Promise<Unshown> => {
-    const snap = (!asked.length && read) || (await app.snap());
-    asked.push({ snap, masked: maskStamp() });
+    const look = lookAt((!asked.length && read) || (await app.snap()));
+    asked.push({ look, masked: maskStamp() });
     const sought = hiding();
-    return { boxes: sought ? windowBoxes(snap, sought) : [], passed: false };
+    return { boxes: sought ? windowBoxes(look, sought) : [], passed: false };
   };
-  const [png, boxes] = await covering({ cover }, () => app.driver.screenshot());
+  const [png, shown] = await covering({ cover }, () => app.driver.screenshot());
+  // One that has closed since is told of by nobody.
+  const stirred = await app.driver.screenshot().then(
+    (then) => stirredIn(png, then),
+    () => EVERYWHERE,
+  );
   const [before, after] = asked.slice(-2);
+  const boxes = setInto(before.look, shown, stirred);
   return {
     png: boxes.length ? paintedOver(decodePng(png), boxes, 1) : png,
     covered: boxes.length > 0,
     masked: before.masked,
-    looks: [before.snap, after.snap],
+    looks: [before.look, after.look],
+    ...(stirred ? { stirred } : {}),
   };
 }
 
 /**
- * Where a picture of an app's window shows what is sought, by its tree before the picture and after it: the
+ * Where a picture of an app's window shows what is sought, by the window before the picture and after it: the
  * way between the two where it moved, and the whole picture where it came or went meanwhile.
  */
-export function windowShows(looks: Snapshot[], sought: Sought): PictureBox[] {
-  const [was = [], then = []] = looks.map((snap) => windowBoxes(snap, sought));
-  if (samePlaces(was, then)) return then;
-  return was.length === then.length
-    ? coverOver([was, then].map((boxes) => ({ boxes, passed: false })))
-    : [EVERYWHERE];
+export function windowShows({ looks, stirred }: WindowMoment, sought: Sought): PictureBox[] {
+  const [was = [], then = []] = looks.map((look) => windowBoxes(look, sought));
+  if (was.length !== then.length) return [EVERYWHERE];
+  if (!was.length) return [];
+  const still = samePlaces(was, then);
+  const boxes = still ? then : coverOver([was, then].map((boxes) => ({ boxes, passed: false })));
+  return setInto(looks[0], boxes, stirred);
 }
 
 /**

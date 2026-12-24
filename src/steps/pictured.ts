@@ -12,6 +12,7 @@
 // is covered, since nothing tells where.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import type { Page, TestInfo } from '@playwright/test';
 import {
   EVERYWHERE,
@@ -26,7 +27,7 @@ import { maskStamp, screenMasks } from '../template/index.ts';
 import { type ChangeEntry, type FeedStamp, turnedIn, type Turns, turnsIn } from '../watch/index.ts';
 import { type Look, looksAt, pageStamp } from './capture.ts';
 import { keptAs } from './frames.ts';
-import { type keptWindow, masking, sought, windowShows } from './maskshot.ts';
+import { type keptWindow, masking, sought, type WindowLook, windowShows } from './maskshot.ts';
 
 /** What tells, at the test's end, where a picture shows a text. */
 export interface Shown {
@@ -34,6 +35,10 @@ export interface Shown {
   boxes(text: Sought): PictureBox[];
   /** How many CSS pixels wide the picture is; its own pixels where it is not said. */
   width?(): number | undefined;
+  /** What it holds of its own to tell this by, in bytes, where that is let go of when a test holds too much. */
+  held?(): number;
+  /** Let go of that: the picture is taken to show whatever is asked. */
+  letGo?(): void;
 }
 
 /** How many of its pixels a picture has to one of the page's, for its log entry where that is not one. */
@@ -50,15 +55,34 @@ export interface Painted {
   shown: Shown;
 }
 
-/** A picture of an app's window, painted over by its tree as it was read just before it and just after. */
-export const ofWindow = ({ masked, looks }: Awaited<ReturnType<typeof keptWindow>>): Painted => ({
-  masked,
-  shown: { boxes: (text) => windowShows(looks, text) },
-});
+/**
+ * A picture of an app's window, painted over by its tree as it was read just before it and just after: what it
+ * asks of the two is held packed, once where they are alike, some 30 bytes for an element.
+ */
+export function ofWindow({ masked, looks, stirred }: Awaited<ReturnType<typeof keptWindow>>): Painted {
+  const said = [...new Set(looks.map((look) => JSON.stringify(look)))];
+  let packed: Buffer[] | undefined = said.map((look) => deflateRawSync(look, { level: 1 }));
+  return {
+    masked,
+    shown: {
+      boxes(text) {
+        if (!packed) return [EVERYWHERE];
+        const held = packed.map((look): WindowLook => JSON.parse(inflateRawSync(look).toString()));
+        return windowShows({ looks: [held[0], held.at(-1)].flatMap((l) => l ?? []), stirred }, text);
+      },
+      held: () => packed?.reduce((n, look) => n + look.length, 0) ?? 0,
+      letGo() {
+        packed = undefined;
+      },
+    },
+  };
+}
 
 /** A picture that holds what another shows in a place nothing tells: covered whole where that shows a text. */
-export const somewhereIn = (shown: Shown): Shown => ({
-  boxes: (text) => (shown.boxes(text).length ? [EVERYWHERE] : []),
+export const somewhereIn = ({ boxes, held, letGo }: Shown): Shown => ({
+  boxes: (text) => (boxes(text).length ? [EVERYWHERE] : []),
+  held,
+  letGo,
 });
 
 /** A picture a test keeps. */
@@ -72,12 +96,24 @@ interface Pictured extends Painted {
 
 const kept = new WeakMap<TestInfo, Pictured[]>();
 
+/**
+ * How much the pictures of a test hold of their own at most, in bytes: some 250 of a window of 8,000 elements.
+ * The oldest past it are covered whole where a later line keeps something secret.
+ */
+const HOLD_BYTES = 64 * 1024 * 1024;
+
 /** Hold a picture a test wrote to what the test knows at its end; to nothing where the setting hides nothing in pictures. */
-export function holdPicture(ti: TestInfo, picture: Pictured): void {
+export function holdPicture(ti: TestInfo, picture: Pictured, most = HOLD_BYTES): void {
   if (!masking()) picture = { ...picture, masked: Infinity };
-  const list = kept.get(ti);
-  if (list) list.push(picture);
-  else kept.set(ti, [picture]);
+  const list = kept.get(ti) ?? [];
+  kept.set(ti, list);
+  list.push(picture);
+  let bytes = list.reduce((n, p) => n + (p.shown.held?.() ?? 0), 0);
+  for (const { shown } of list) {
+    if (bytes <= most) break;
+    bytes -= shown.held?.() ?? 0;
+    shown.letGo?.();
+  }
 }
 
 /**
