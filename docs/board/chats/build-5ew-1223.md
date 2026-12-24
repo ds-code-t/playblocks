@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5ew of docs/plan.md, urgent: a secret in the library's history, in an earlier test's watch.ndjson and in the change feed's rows, to completion
 started: 2026-12-24T02:26:09Z
 last seen: 2026-12-24T03:15:58Z
-inbox mark: 2026-12-24T03:15:18Z
+inbox mark: 2026-12-24T03:16:01Z
 
 ## Log
 - 2026-12-24T02:26:09Z started: Take step 5ew of docs/plan.md, urgent: a secret in the library's history, in an earlier test's watch.ndjson and in the change feed's rows, to completion
