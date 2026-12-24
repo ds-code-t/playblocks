@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5eg of docs/plan.md, urgent, to completion
 started: 2026-12-23T18:44:49Z
-last seen: 2026-12-24T01:09:20Z
+last seen: 2026-12-24T01:20:33Z
 inbox mark: 2026-12-24T01:15:56Z
 
 ## Log
@@ -25,3 +25,4 @@ inbox mark: 2026-12-24T01:15:56Z
 - 2026-12-24T00:14:44Z holds for its turn
 - 2026-12-24T00:39:48Z rebased on 5dn (e942ed11c), its paste and mine joined, guards green; holds for its turn after 5dv
 - 2026-12-24T00:53:35Z rebased over 5dv (0dd60d565), the joined key book's units green; the browser files of both run; holds for its turn after 5dy, 5dz, 5dx, 5ec
+- 2026-12-24T01:20:33Z rebased over 5dy (e26f40a28) by hand; its browser files and mine run; holds for its turn after 5dz, 5dx, 5ec
