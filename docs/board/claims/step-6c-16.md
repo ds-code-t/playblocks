@@ -1,3 +1,3 @@
 chat: build-6c16-1224
 since: 2026-12-24T14:17:09Z
-touches: what is switched off while the Workbench is open: src/workbench (source.ts flowsDeclared, the change feed of definitions, site); docs/plan.md, docs/open-items.md (6c-16's lines)
+touches: what is switched off (or changed) while the Workbench is open: src/workbench: server.ts (the definitions watched), site/app.js (events, loadSchema), site/profiles.js (refresh), site/sentence.js (lines read again), site/defeditor.js; src/steps/profilefiles.ts (profilesStamp, only read); and a way that runs a flow there is none of: src/steps/definitioncheck.ts (quietProblems' ways, NO_STEP), src/steps/runcheck.ts, src/workbench/source.ts (flowsDeclared), ops.ts (definitionProblems); their tests, one e2e file, READMEs, guide; docs/plan.md, docs/open-items.md (6c-16's lines)
