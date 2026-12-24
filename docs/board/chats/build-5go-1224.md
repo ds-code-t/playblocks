@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 5go of docs/plan.md, urgent but for the hover rules: what the pass of 5dz found, a drawing a frame shows as a page of its own, and hover rules as Tailwind 4, nested styles and :is(a, b) write them, to completion
 started: 2026-12-24T12:07:41Z
-last seen: 2026-12-24T12:21:16Z
+last seen: 2026-12-24T12:34:09Z
 inbox mark: 2026-12-24T12:17:58Z
 
 ## Log
 - 2026-12-24T12:07:41Z started: Take step 5go of docs/plan.md, urgent but for the hover rules: what the pass of 5dz found, a drawing a frame shows as a page of its own, and hover rules as Tailwind 4, nested styles and :is(a, b) write them, to completion
 - 2026-12-24T12:08:14Z claimed step-5go
 - 2026-12-24T12:21:16Z findings 1 (one in every one of several), 2, 3 and 7 are built, the drag, the drawing in a frame and the hover rules next
+- 2026-12-24T12:34:09Z changed what step-5go touches
