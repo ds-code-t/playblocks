@@ -269,6 +269,15 @@ export const meansOne = (o: Operand): o is Thing | FoundValue =>
   !o.position &&
   (o.kind === 'found' || (o.pick === undefined && !o.among && !isCount(o.vtype)));
 
+/**
+ * How many a range says are meant: `the first 2 Rows` are two, from the one place to the other. Undefined for one
+ * place, and for a range counted from both ends (`the 2nd to last Rows`), which holds as many as there are.
+ */
+export const rangeOf = (o: Operand): number | undefined => {
+  const p = o.kind === 'thing' || o.kind === 'found' ? o.position : undefined;
+  return p?.to && !p.fromEnd === !p.to.fromEnd ? Math.abs(p.n - p.to.n) + 1 : undefined;
+};
+
 /** Is it a plural alone (`the Rows`), which says that there are several, and neither how many nor which? */
 export const isPluralAlone = (o: Operand): o is Thing | FoundValue =>
   (o.kind === 'thing' || o.kind === 'found') && !!o.plural && meansOne({ ...o, plural: undefined });

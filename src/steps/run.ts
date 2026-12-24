@@ -25,6 +25,7 @@ import {
   data,
   gather,
   type Failure,
+  endedAs,
   hearSofts,
   mapNamed,
   matching,
@@ -36,7 +37,6 @@ import {
   type WrittenMap,
   getTestScope,
   putBack,
-  softError,
   registerFileShape,
   type Scope,
   step,
@@ -5406,10 +5406,11 @@ async function runRead({ sentence, plan, opts, ctx, hold, lead, then }: ReadLine
   const parent = namedStack.getStore();
   const me = { name: opts.name ?? opts.id, children: [] as string[] };
   const softs: Failure[] = [];
+  const hards: Failure[] = [];
   let result: unknown;
   let myScope: Scope | undefined;
   const inStep = <T>(fn: () => Promise<T>) =>
-    namedStack.run(me.name ? me : parent, () => hearSofts(softs, fn));
+    namedStack.run(me.name ? me : parent, () => hearSofts(softs, fn, hards));
   try {
     result = await inStep(() =>
       step(
@@ -5567,16 +5568,13 @@ async function runRead({ sentence, plan, opts, ctx, hold, lead, then }: ReadLine
   }
   if (myScope) unwatchStep(myScope);
   // What it returned is its $RETURN: {{createOrder}} on its own gives it.
-  const status = softs.length ? 'soft-failed' : 'passed';
   // The pause between steps (a setting; none by default).
   const gap = lead ? 0 : currentSettings().stepPause;
   if (gap > 0) await new Promise((r) => setTimeout(r, gap));
   record({
     ...(result === undefined ? {} : { $RETURN: result }),
-    $status: status,
-    // Passed: with no soft failure inside.
-    $passed: status === 'passed',
-    ...(softs.length ? { $error: softError(softs) } : {}),
+    // Passed: with no failure inside.
+    ...endedAs(softs, hards),
     ...(parent?.name ? { $parent: parent.name } : {}),
     ...(me.children.length ? { $children: me.children } : {}),
   });

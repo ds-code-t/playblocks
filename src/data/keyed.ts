@@ -48,10 +48,14 @@ export function keyedMap(key: string, from: Scope, title = key): ValueMap {
   return map;
 }
 
-/** A run nobody gave a key: what is told of it, and the map of its own that it ran in, where it ran in isolation. */
+/**
+ * A run nobody gave a key: what is told of it, the map of its own that it ran in, where it ran in isolation, and
+ * the scope it was called from, which is none its steps read.
+ */
 interface NoKey {
   told: ValueMap;
   inside?: ValueMap;
+  caller?: Scope;
 }
 type NoKeys = Map<string, NoKey>;
 const noKeys = new WeakMap<ValueMap, NoKeys>();
@@ -86,8 +90,13 @@ export function toldOf(name: string, from: Scope, inside?: ValueMap): ValueMap {
   const before = runs.get(name)?.told.read('$runs');
   const told = new ValueMap('step');
   if (before !== undefined) told.put('$runs', before);
-  for (let s: Scope | undefined = from; s; s = s.parent) {
-    const around = ranBy.get(s);
+  // Out by who called whom, so one that runs itself through another flow is known.
+  for (
+    let s: Scope | undefined = from, around: (NoKey & { name?: string }) | undefined;
+    s;
+    s = around?.caller ?? s.parent
+  ) {
+    around = ranBy.get(s);
     if (around?.name !== name || rootOf(s).map !== root) continue;
     beganIn.set(told, { name, around, runs });
     break;
@@ -169,9 +178,11 @@ export function runIn(map: ValueMap): Run {
   return run;
 }
 
-/** Do what a run that has begun is of: what begins in it for the same record is that run. */
-export const runAs = <T>(runs: readonly Run[], fn: () => T): T =>
-  doing.run([...runs, ...(doing.getStore() ?? [])], fn);
+/** Do what a run that has begun is of: what begins in it for the same record is that run, handed on by who took it before. */
+export function runAs<T>(runs: readonly Run[], fn: () => T): T {
+  for (const r of runs as readonly Begun[]) r.taken = false;
+  return doing.run([...runs, ...(doing.getStore() ?? [])], fn);
+}
 
 /** Whether two maps are one: what is saved to the run is read into another map each time. */
 export const sameMap = (a: ValueMap, b: ValueMap): boolean =>

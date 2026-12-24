@@ -627,6 +627,15 @@ test('what a drop-down the page draws shows is one Text, where it is drawn, and 
   assert.equal(pageWords(kiwi).text, 'Kiwi');
   const asks = drawn('<span id="s" class="placeholder" data-pb-box="10,5,60,20">Pick a fruit</span>', '');
   assert.deepEqual(ids(asks, 'every Text containing "Pick a fruit"'), ['s']);
+  // One with no text box says itself that it only asks, with a mark or with the very words (Radix, React Aria).
+  const alone = (mark: string, words = 'Pick a fruit') =>
+    page(
+      `<button id="x" role="combobox" ${mark} data-pb-box="0,0,200,30"><span id="s" data-pb-box="10,5,60,20">${words}</span></button>`,
+    ).nodes.find((x) => x.el.id === 'x')!.list;
+  for (const mark of ['data-placeholder=""', 'data-placeholder="true"', 'data-placeholder="Pick a fruit"'])
+    assert.deepEqual([alone(mark)?.chosen, alone(mark)?.prompt], ['', 'Pick a fruit'], mark);
+  assert.equal(alone('data-placeholder="Pick a fruit"', 'Kiwi'), undefined);
+  assert.equal(alone(''), undefined);
   // Of several, each is a Text, and all of them together are what the drop-down says.
   const chip = (id: string, x: number, words: string) =>
     `<span data-pb-box="${x},5,60,20"><span id="${id}" data-pb-box="${x},5,40,20">${words}</span><i class="remove" data-pb-box="${x + 45},5,10,20"></i></span>`;

@@ -4,6 +4,7 @@
 // quoted from there: a piece of a text's middle could be the end of a secret that only a later line says is one.
 import { lettersIn, masked, saidTo, valueSaid, valueShort } from '../registry/index.ts';
 import type { CompareOptions } from './compare.ts';
+import { standsFor } from './kept.ts';
 import { readValue, textOf } from './reading.ts';
 import { hasLineBreak, seeText } from './text.ts';
 import { partOf } from './valuetypes.ts';
@@ -15,16 +16,34 @@ const seenBy = (want: unknown, o: CompareOptions): See => {
   return (text) => seeText(text, o.adverb, lines, o.at);
 };
 
+/** A place where a text may be cut and each part seen by itself: in front of a plain sign that follows one, or a space. */
+const CUT = /[\t\n -~][!-~]/;
+/** The last such place before `end`, after `from`; `from` where there is none. */
+function cutBefore(text: string, from: number, end: number): number {
+  for (let at = end - 1; at > from; at--) if (CUT.test(text.slice(at - 1, at + 1))) return at;
+  return from;
+}
+
 /** Up to where a text goes, as it is written, with the letter that stands at `k` of what is seen of it. */
 function endOf(text: string, k: number, see: See, seen: string): number {
   if (seen === text) return k + 1;
   // The space it is seen by, or its end, comes right after the word before.
   if (k >= seen.length || /\s/.test(seen[k]!)) return k ? endOf(text, k - 1, see, seen) + 1 : 1;
   let [least, most] = [1, text.length];
+  // What stands before `from` is read once: `known` letters are seen of it, the space after it among them.
+  let [from, known] = [0, 0];
   while (least < most) {
     const mid = (least + most) >> 1;
-    if (see(text.slice(0, mid)).length > k) most = mid;
-    else least = mid + 1;
+    if (known + see(text.slice(from, mid)).length > k) {
+      most = mid;
+      continue;
+    }
+    least = mid + 1;
+    const cut = cutBefore(text, from, mid);
+    const more = see(text.slice(from, cut)).length;
+    const blanks = /\s*$/.exec(text.slice(from, cut))![0];
+    known += more && more + see(`a${blanks}a`).length - 2;
+    from = cut;
   }
   return least;
 }
@@ -83,15 +102,30 @@ export function partSaid(have: unknown, want: unknown, o: CompareOptions = {}): 
   return at.length ? ` (they differ ${at.join(', ')})` : '';
 }
 
-/** From which letter on a text holds what it was not to, where the failure does not say it so far. */
+/**
+ * From which letter on a text holds what it was not to, where the failure does not say it so far; of a list, in
+ * which item, and of keys and values, under which key.
+ */
 export function thereSaid(have: unknown, want: unknown, o: CompareOptions = {}): string {
   const [text, see] = [textOf(have), seenBy(want, o)];
-  const [seen, words] = [see(text), want instanceof RegExp ? want : see(textOf(want))];
-  const k = words instanceof RegExp ? seen.search(words) : words ? seen.indexOf(words) : -1;
+  const words = want instanceof RegExp ? want : see(textOf(want));
+  const found = (seen: string): number =>
+    words instanceof RegExp ? seen.search(words) : words ? seen.indexOf(words) : -1;
+  const seen = see(text);
+  const k = found(seen);
   if (k < 0) return '';
   const last = typeof words === 'string' ? k + words.length - 1 : k;
   const upTo = (at: number): string => masked(text.slice(0, endOf(text, at, see, seen) - 1));
-  return upTo(last).length < saidTo(masked(text))
-    ? ''
-    : ` (it is there from letter ${lettersIn(upTo(k)) + 1} on)`;
+  if (upTo(last).length < saidTo(masked(text))) return '';
+  const held = standsFor(have);
+  const holds = (v: unknown): boolean => found(see(textOf(v))) >= 0;
+  if (Array.isArray(held)) {
+    const at = held.findIndex(holds);
+    return at < 0 ? '' : ` (it is there in item ${at + 1})`;
+  }
+  if (isKeys(held)) {
+    const at = Object.keys(held).find((key) => holds(held[key]));
+    return at === undefined ? '' : ` (it is there in ${valueShort(at)})`;
+  }
+  return ` (it is there from letter ${lettersIn(upTo(k)) + 1} on)`;
 }

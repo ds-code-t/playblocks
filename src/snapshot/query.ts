@@ -267,8 +267,9 @@ function pickable(snap: Snapshot, n: SNode): boolean {
 /**
  * How each state shows for a type in this snapshot, when something nearer than its shipped row
  * says: by the variant an element matches first, as the page's engine reads it, else by the type.
- * Where no type is said (`it`, a kept element) or the one said does not tell the state, by a type
- * the element is that does. Undefined: the shipped row (`stateOk` without a way).
+ * Where no type is said (`it`, a kept element), by a type the element is that says it its own way, a
+ * project's before one shipped; and by one that tells it where the type said does not. Undefined: the
+ * shipped row (`stateOk` without a way).
  */
 export function stateWay(
   snap: Snapshot,
@@ -288,11 +289,15 @@ export function stateWay(
       const k = finds.findIndex((f) => f.has(n));
       if (k >= 0 && ways.own.has(vs[k].name)) return stateShows(st, type, vs[k].name)?.value;
     }
-    const way = stateShows(st, type)?.value;
-    if (way !== undefined || stateRow(st)?.snapshot) return way;
-    for (const own of typesTelling(st))
-      if (own !== type && isOfType(snap, n, own)) return stateWay(snap, own)(state, n);
-    return undefined;
+    const asOwn = (): string | undefined => {
+      for (const own of typesTelling(st).reverse()) {
+        const way = own !== type && isOfType(snap, n, own) ? stateWay(snap, own)(state, n) : undefined;
+        if (way !== undefined) return way;
+      }
+      return undefined;
+    };
+    const way = (type === undefined ? asOwn() : undefined) ?? stateShows(st, type)?.value;
+    return way !== undefined || type === undefined || stateRow(st)?.snapshot ? way : asOwn();
   };
 }
 

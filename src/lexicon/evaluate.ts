@@ -52,7 +52,7 @@ import type {
 } from './tree.ts';
 import { howManyHolds, howManyTaken, quantityIn, quantityOf } from './quantity.ts';
 import { asksThing, isKindOfValue, looksInside, ofValues, placesThing } from './stands.ts';
-import { eachNamed, isCount, isPlural, isPluralAlone, isValue, meansOne, ofIt } from './tree.ts';
+import { eachNamed, isCount, isPlural, isPluralAlone, isValue, meansOne, ofIt, rangeOf } from './tree.ts';
 import { definitionOf, typesSaying } from './definitions.ts';
 import { fillsSlot, noneOfSlot } from './slot.ts';
 import { TEXT_WORDS } from './text.ts';
@@ -136,8 +136,8 @@ export interface Adapter<N> {
    * Dialog`): where there is none, a claim of what the thing says is asked of that, and its words are read there.
    */
   saidLast?(th: Thing): string | undefined;
-  /** A state of an element (checked, visible, red, empty, blank...). */
-  state(n: N, state: string): Promise<boolean>;
+  /** A state of an element (checked, visible, red, empty, blank...), as its `type` says it shows; with none, as one it is of does. */
+  state(n: N, state: string, type?: string): Promise<boolean>;
   /**
    * A relation between two elements, defined by the whole (hard rule): in, of, near, before, after,
    * above, below, left of, right of, overlaps. `of` falls back to `in` where a type defines nothing.
@@ -171,7 +171,7 @@ export interface Adapter<N> {
    * something is typed or chosen in it, anything else when it shows text or holds a field that has
    * one. Without this, an element has a value when its text is not empty.
    */
-  hasValue?(n: N): Promise<boolean>;
+  hasValue?(n: N, type?: string): Promise<boolean>;
   /** A value as the run sees it ({{x}} resolved lazily, when reached; undefined when it finds nothing). */
   value?(v: Value): unknown;
   /** True when a double-quoted text holds a reference, which `value` fills (the lexicon reads none). */
@@ -226,6 +226,19 @@ interface EvalOptions {
 type Item<N> =
   | { node: N }
   | { value: unknown; none?: PbError; doubt?: PbError; as?: string; several?: true; at?: Place };
+
+/** A comparison as it was made: what was read, and what it was held against, each with its answer, before `not`. */
+export interface Compared {
+  word: string;
+  have: unknown;
+  wants: unknown[];
+  each: boolean[];
+  /** Where it was held against several, how many of them had to be so. */
+  list?: ValueList;
+  how: CompareOptions;
+  /** The check fails where it is so. */
+  not?: boolean;
+}
 
 /** Told of the thing that a comparison is held against when it is not there, and how many of a list are not. */
 interface Lost {
@@ -323,6 +336,24 @@ export const notSeveral = (type: string, said: string, n: number, one = type): P
       ? `this may be because a plural asks for more than one, and only one is here (the ${one}, or any ${one}, takes one)`
       : undefined,
   });
+
+/** What a range names, as a failure says it: `the first 2 Row`, `Row 2 to 4`. */
+const rangeName = (o: Thing | FoundValue, many: number): string => {
+  const { n, to, fromEnd } = o.position!;
+  const [first, last] = [Math.min(n, to!.n), Math.max(n, to!.n)];
+  if (first === 1) return `the ${fromEnd ? 'last' : 'first'} ${many} ${nounName(o)}`;
+  return `${nounName(o)} ${first} to ${last}${fromEnd ? ' from the end' : ''}`;
+};
+
+/** A range says how many are meant (`the first 2 Rows`): one that holds fewer is not there yet, and never passed over. */
+function refuseShort(o: Operand, n: number): void {
+  const many = rangeOf(o);
+  if (many === undefined || n >= many) return;
+  throw new NotThere(
+    `${rangeName(o as Thing | FoundValue, many)}: ${n} found, and it needs ${many}`,
+    'fewer are there than the line names; "any" takes whatever is there, and "at most" takes up to a number',
+  );
+}
 
 /** A plural alone says neither how many nor each of them, so an action takes none: it stops at several, and at one. */
 function refusePlural(o: Operand, n: number): void {
@@ -625,6 +656,21 @@ export class Evaluator<N> {
   /** What the description of the last check or action was held against and is not there, by its name. */
   lostIn: string | undefined;
 
+  /** The last comparison made with what a claim is held against, for a failure to say more of. */
+  #compared: Compared | undefined;
+  /** What was read, held against each of what an object gave. */
+  private each(
+    word: string,
+    have: unknown,
+    wants: unknown[],
+    how: CompareOptions,
+    of: Operand | Fixed<N>,
+  ): boolean[] {
+    const each = wants.map((w) => this.answer(() => compare(word, have, w, how)));
+    this.#compared = { word, have, wants, each, how, ...(of.kind === 'list' ? { list: of } : {}) };
+    return each;
+  }
+
   /** Why the first member asked whether it is the same as a value is none of that value's type. */
   #because: (() => string) | undefined;
 
@@ -741,6 +787,7 @@ export class Evaluator<N> {
       }
       case 'of': {
         const found = await this.set(o.inside, scope, asked && o.inside.kind === 'it');
+        if (!asked && !isCount(o.vtype)) refuseShort(o.inside, found.length);
         const inside = this.meant(o.inside, found);
         const at = this.kindOf(o.inside);
         const type = o.inside.kind === 'thing' ? o.inside.type : undefined;
@@ -1262,6 +1309,7 @@ export class Evaluator<N> {
           const got = await this.nodes({ ...th, filters }, scope, now);
           if (!got.length && obj.quant === 'every')
             this.warn(`one ${obj.type ?? 'member'} has no ${th.type ?? 'match'} at that position`);
+          if (got.length) refuseShort(th, got.length);
           for (const g of got) {
             let seen = false;
             for (const x of out) if (await this.a.same(x, g)) seen = true;
@@ -1367,7 +1415,7 @@ export class Evaluator<N> {
       else if (said) set = await find();
     }
     for (const s of th.states)
-      set = await this.keep(set, async (n) => (await this.a.state(n, s.state)) !== !!s.not);
+      set = await this.keep(set, async (n) => (await this.a.state(n, s.state, th.type)) !== !!s.not);
     if (th.pick !== undefined) set = set.length >= th.pick ? [set[th.pick - 1]] : [];
     for (const written of filters) {
       if (!set.length) break;
@@ -1440,7 +1488,7 @@ export class Evaluator<N> {
         }
         if (!held) return false;
       }
-      for (const s of states) if ((await this.a.state(n, s.state)) === !!s.not) return false;
+      for (const s of states) if ((await this.a.state(n, s.state, th.type)) === !!s.not) return false;
       for (const f of holds) if (!(await this.filter(n, f, scope, th.type))) return false;
       return true;
     };
@@ -1565,12 +1613,7 @@ export class Evaluator<N> {
       return async (have) =>
         this.objectHolds(object, await this.kindResults(by, have, object, how, scope, lost), lost);
     const wants = await this.wants(by, object, scope, lost);
-    return async (have) =>
-      this.objectHolds(
-        object,
-        wants.map((w) => this.answer(() => compare(by, have, w, how))),
-        lost,
-      );
+    return async (have) => this.objectHolds(object, this.each(by, have, wants, how, object), lost);
   }
 
   /**
@@ -1579,7 +1622,9 @@ export class Evaluator<N> {
    */
   async beside(o: Thing, scope?: N): Promise<N[]> {
     const own = await this.nodes(o, scope);
-    return own.length || scope === undefined ? own : this.nodes(o);
+    const all = own.length || scope === undefined ? own : await this.nodes(o);
+    if (all.length) refuseShort(o, all.length);
+    return all;
   }
 
   /**
@@ -1723,9 +1768,10 @@ export class Evaluator<N> {
     const said = object.kind === 'fixed' ? object.by : object;
     const may =
       (said?.kind === 'thing' || said?.kind === 'found') && (quantityIn(said) || said.article === 'a');
-    if (!found.length && lost && !may) {
+    const missing = found.length ? ((said && rangeOf(said as Operand)) ?? 0) - found.length : 1;
+    if (missing > 0 && lost && !may) {
       lost.thing ??= heldName(said);
-      lost.n = (lost.n ?? 0) + 1;
+      lost.n = (lost.n ?? 0) + missing;
     }
     // Held against `a zip-code in …`, any of them will do.
     const any = object.kind === 'fixed' || (object.kind === 'found' && object.article === 'a');
@@ -1745,7 +1791,7 @@ export class Evaluator<N> {
   /** How many a set has to be done on at least where it is acted on: as many as its number says, and one of any other. */
   leastDone(o: Operand): number {
     const how = isNoun(o) ? quantityIn(o) : undefined;
-    return how ? howManyTaken(how, this.countNumber(how.n)).atLeast : 1;
+    return how ? howManyTaken(how, this.countNumber(how.n)).atLeast : (rangeOf(o) ?? 1);
   }
 
   /** The number a count names: written, or a template filled in now. */
@@ -1867,8 +1913,9 @@ export class Evaluator<N> {
   }
 
   /** has a value: unset, null and empty text are no value; 0, false and spaces are values. */
-  async valued(it: Item<N>): Promise<boolean> {
-    if ('node' in it) return this.a.hasValue ? this.a.hasValue(it.node) : (await this.a.text(it.node)) !== '';
+  async valued(it: Item<N>, type?: string): Promise<boolean> {
+    if ('node' in it)
+      return this.a.hasValue ? this.a.hasValue(it.node, type) : (await this.a.text(it.node)) !== '';
     return ![undefined, null, ''].includes(standsFor(it.value) as string);
   }
 
@@ -1881,9 +1928,9 @@ export class Evaluator<N> {
         if ((await this.tryHolds(n, (m) => this.filter(m, x, scope, type))) === true) hit = true;
       return hit !== !!f.not;
     }
-    if (f.kind === 'state') return (await this.a.state(n, f.state)) !== !!f.not;
+    if (f.kind === 'state') return (await this.a.state(n, f.state, type)) !== !!f.not;
     if (f.kind === 'type') return (await this.ofType({ node: n }, f.type)) !== !!f.not;
-    if (f.kind === 'valued') return (await this.valued({ node: n })) !== !!f.not;
+    if (f.kind === 'valued') return (await this.valued({ node: n }, type)) !== !!f.not;
     if (f.kind === 'part') return (await this.partHolds({ node: n }, f, scope, type)) !== !!f.not;
     const lost: Lost = {};
     const r = await this.couple(n, f.word, f.object, f.and, scope, type, lost);
@@ -2114,14 +2161,14 @@ export class Evaluator<N> {
         r = true;
         break;
       case 'state':
-        if ('node' in it) r = await this.a.state(it.node, c.state);
+        if ('node' in it) r = await this.a.state(it.node, c.state, type);
         else r = valueState(it.value, c.state, this.a.truth);
         break;
       case 'type':
         r = await this.ofType(it, c.type);
         break;
       case 'valued':
-        r = await this.valued(it);
+        r = await this.valued(it, type);
         break;
       case 'part':
         r = await this.partHolds(it, c, scope, type);
@@ -2135,11 +2182,7 @@ export class Evaluator<N> {
             r = await this.listed(it.value as unknown[], said, scope, type, lost);
           } else {
             const wants = await this.wants('is', c.object, scope, lost);
-            r = this.objectHolds(
-              c.object,
-              wants.map((w) => this.answer(() => compare('is', it.value, w, held))),
-              lost,
-            );
+            r = this.objectHolds(c.object, this.each('is', it.value, wants, held, c.object), lost);
           }
           break;
         }
@@ -2184,14 +2227,11 @@ export class Evaluator<N> {
           const by = c.is ? 'is' : c.word;
           const how = { ...typed, ...this.compareOpts(c.object, type) };
           const wants = await this.wants(by, c.object, scope, lost);
-          r = this.objectHolds(
-            c.object,
-            wants.map((w) => this.answer(() => compare(by, it.value, w, how))),
-            lost,
-          );
+          r = this.objectHolds(c.object, this.each(by, it.value, wants, how, c.object), lost);
         }
         break;
     }
+    if ((c.kind === 'couple' || c.kind === 'same') && this.#compared) this.#compared.not = !!c.not;
     // Held against what is not there, it is neither like it nor unlike it.
     if (lost.thing && !r && !lost.decided) {
       this.#because ??= () => `${lost.thing} is not there`;
@@ -2233,6 +2273,7 @@ export class Evaluator<N> {
     const not = pass || (asked.how?.word === 'no' && !told) ? [] : each.filter((r) => !r.pass);
     const because = not.find((r) => r.because)?.because ?? (not.length ? none : undefined);
     const saw = not.flatMap((r) => r.saw ?? []);
+    const compared = not.length === 1 ? not[0].compared : undefined;
     return {
       pass,
       members: each.length + off.length,
@@ -2240,6 +2281,7 @@ export class Evaluator<N> {
       held: each.flatMap((r) => r.held),
       ...(because ? { because } : {}),
       ...(saw.length ? { saw } : {}),
+      ...(compared ? { compared } : {}),
     };
   }
 
@@ -2307,17 +2349,20 @@ export class Evaluator<N> {
     // `a` in a check is any one that is as the check says.
     const members =
       absent || (meansOne(subject) && subject.article === 'a') ? found : this.meant(subject, found);
+    // A range names so many (`the first 2 Rows`): a claim of fewer holds only where it is that they are not there.
+    const range = isCount(readsAs) ? undefined : rangeOf(subject.kind === 'of' ? subject.inside : subject);
+    const few = range && members.length < range && !this.ofGone(claim) ? range : 0;
     if (claim.kind === 'exists' && !how) {
       // What is not there reads as nothing: an attribute nothing sets, a cookie never kept, a name nothing was saved as.
       const names = readsMember(readsAs) || (subject.kind === 'value' && subject.quote === 'template');
       const there = members.filter((m) => 'node' in m || !names || m.value !== undefined);
-      const pass = claim.not ? !there.length : there.length > 0 && !gone;
+      const pass = claim.not ? !there.length : there.length > 0 && !gone && !few;
       const held = claim.not ? [] : there;
       const lacks = !pass && !there.length && members.length > 0;
       if (pass) this.lookedBy(subject, lostIn, !there.length);
       return {
         pass,
-        members: there.length,
+        members: there.length && (few || there.length),
         passed: held.length,
         held,
         ...(lostIn ? { lostIn } : {}),
@@ -2325,7 +2370,8 @@ export class Evaluator<N> {
       };
     }
     const held: Item<N>[] = [];
-    const type = subject.kind === 'thing' ? subject.type : undefined;
+    // A kept thing is asked as what it is, as `it` is, whatever type it was found by.
+    const type = subject.kind === 'thing' && !kept ? subject.type : undefined;
     const once = members.length > 1 ? await this.foundOnce(claim, scope) : claim;
     const nodes = members.flatMap((m) => ('node' in m ? [m.node] : []));
     // How many of them say so, or hold what is said: one whose words run over others in it is one too (the
@@ -2340,12 +2386,16 @@ export class Evaluator<N> {
           : undefined;
     // Members that no comparison can be made of: each may count or not.
     const off: PbError[] = [];
+    /** What was compared of the first it holds for, and of the first it does not. */
+    const told: { held?: Compared; not?: Compared } = {};
     if (stand) held.push(...stand.map((node) => ({ node })));
     else
       for (const m of members) {
+        this.#compared = undefined;
         const r = await this.tryHolds(m, (x) => this.claim(x, once, scope, type));
         if (r === true) held.push(m);
         else if (r) off.push(r);
+        if (typeof r === 'boolean') told[r ? 'held' : 'not'] ??= this.#compared as Compared | undefined;
       }
     const passed = held.length + goneSo;
     const n = members.length + gone;
@@ -2368,14 +2418,15 @@ export class Evaluator<N> {
       pass = onNone !== 'fail';
       if (onNone === 'warn') this.warn(`every ${nounName(subject as Thing | FoundValue)}: none was found`);
     } else {
-      pass = tally(passed);
+      pass = !few && tally(passed);
       // A check stops only where what cannot be compared would decide it.
-      if (off.some((_, k) => tally(passed + k + 1) !== pass)) throw undecided(off);
+      if (!few && off.some((_, k) => tally(passed + k + 1) !== pass)) throw undecided(off);
     }
     const because = pass
       ? undefined
       : ((this.#because as (() => string) | undefined)?.() ??
         (gone > goneSo && tally(n) ? goneSaid(gone, n) : undefined) ??
+        (few && n ? `only ${n} of ${few} ${n > 1 ? 'are' : 'is'} there` : undefined) ??
         (kept && !kept.nodes.length && asked.kind === 'value'
           ? `{{${asked.text}}} is there no more`
           : undefined));
@@ -2395,13 +2446,15 @@ export class Evaluator<N> {
       else if (!stand && saw.length < SAW && asksWords(claim)) saw.push(await this.a.text(m.node));
     return {
       pass,
-      members: n,
+      members: n && (few || n),
       passed,
       held,
       ...(empty ? { empty } : {}),
       ...(because ? { because } : {}),
       ...(lostIn ? { lostIn } : {}),
       ...(saw.length ? { saw } : {}),
+      ...(!pass && tooMany && told.held ? { compared: { ...told.held, not: !told.held.not } } : {}),
+      ...(!pass && !tooMany && told.not ? { compared: told.not } : {}),
     };
   }
 
@@ -2491,6 +2544,7 @@ export class Evaluator<N> {
     const how = isNoun(o) ? quantityIn(o) : undefined;
     if (!how) {
       const items = this.meant(o, await this.set(o, scope, asked));
+      refuseShort(o, items.length);
       if (acts) refusePlural(o, items.length);
       // Of a group joined by `or`, the first that is as said.
       const one = o.kind === 'thing' && !!o.among && !eachNamed(o);
@@ -2547,6 +2601,8 @@ interface CheckResult<N> {
   lostIn?: string;
   /** It does not hold, and values were compared: what was read, for the failure to say. */
   saw?: unknown[];
+  /** The comparison that tells why, of the first of them; `not`: it was not to be so. */
+  compared?: Compared;
   /** The thing is there, and what is asked of it (an attribute, a cookie) is not. */
   lacks?: true;
 }

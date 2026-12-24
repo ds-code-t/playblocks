@@ -320,7 +320,9 @@ function agreed(defs: Definitions, said: SaidOf): SaidOf {
   if (said.is !== 'value' || !said.unit || said.written === undefined) return said;
   const unit = wordOf(defs, 'measure', said.unit) ?? wordOf(defs, 'unit', said.unit);
   const count = said.written.slice(0, -said.unit.length);
-  return Number(count) === 1 ? said : { ...said, written: count + (unit?.forms?.many ?? said.unit) };
+  // The units of time are told in the plural by an `s` alone.
+  const many = unit?.forms?.many ?? (unit?.kind === 'unit' ? `${unit.key}s` : said.unit);
+  return Number(count) === 1 ? said : { ...said, written: count + many };
 }
 
 const named = (said: SaidOf): string =>

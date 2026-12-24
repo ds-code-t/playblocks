@@ -124,6 +124,31 @@ test('of many values, a failed check names those that decided it', async (t) => 
   });
 });
 
+test('a check of what values are says where two part and what decided it, as a check of their words does', async (t) => {
+  const rows = (at: number) =>
+    JSON.stringify({ rows: Array.from({ length: 300 }, (_, i) => ({ id: i === at ? 'x' : i })) }, null, 1);
+  const ids = Array.from({ length: 12 }, (_, i) => `n${i}`);
+  const many = Array.from({ length: 5000 }, (_, i) => `n${i}`);
+  await onWindow(
+    t,
+    { a: rows(-1), b: rows(200), reply: `${reply}zebra`, ids, many },
+    async (said) => {
+      const field = 'the "Note" Textbox';
+      for (const [line, end] of [
+        ['ensure "{{a}}" json is "{{b}}" json', '(they differ in "rows", from item 201 on)'],
+        [`ensure ${field} text is "{{reply}}"`, '(they differ from letter 320004 on)'],
+        [`ensure ${field} is loosely "{{reply}}"`, '(they differ from letter 320004 on)'],
+        [`ensure ${field} text does not contain "zebu"`, '(it is there from letter 320001 on)'],
+        [`ensure ${field} contains all of ({{ids}})`, 'it does not hold for "n0", "n1", "n2" and 9 more'],
+        ['ensure {{many}} does not contain "n3210"', '(it is there in item 3211)'],
+        ['ensure {{ids}} contains none of ("zed" and "n7")', 'to contain none of ("zed", "n7")'],
+      ])
+        assert.equal((await said(line!)).slice(-end!.length), end, line);
+    },
+    { NoteBox: { value: `${reply}zebu` } },
+  );
+});
+
 test('a text stays on one line of the message, and a name too long to look for is refused', async (t) => {
   await onWindow(
     t,

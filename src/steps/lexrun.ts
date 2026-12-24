@@ -38,6 +38,7 @@ import {
   isPlural,
   nothingLeft,
   placesThing,
+  rangeOf,
   readsMember,
   type Operand,
   type Thing,
@@ -61,7 +62,6 @@ import {
   type Snapshot,
   type SNode,
   thingQuery,
-  tickedPartly,
   waysCalled,
   wordsIn,
 } from '../snapshot/index.ts';
@@ -76,7 +76,7 @@ import {
 } from '../template/index.ts';
 import { profilesInForce } from './core.ts';
 import { describeThing } from './bind.ts';
-import { hadDialog, isAnyDialog, missing, noPast, refuseCut, stillSaid } from './checks.ts';
+import { comparedSaid, hadDialog, isAnyDialog, missing, noPast, refuseCut, stillSaid } from './checks.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { isCheck, said, type StepAction, targetLabel, word } from './grammar.ts';
@@ -88,7 +88,7 @@ import { foundBy, type FoundBy, foundByOne, toldByIt, wordsFound, wordsRead } fr
 import { eachKept, type Member, namesKept, thingsHeld } from './named.ts';
 import { savedCount, savedEach, storedItems } from './loop.ts';
 import { nameElement, nth } from './naming.ts';
-import { readOn, seenOf } from './seen.ts';
+import { isTicked, readOn, seenOf } from './seen.ts';
 import type { PageControls } from './surface.ts';
 import { nameAsked, refuseGap, whyNothing } from './slots.ts';
 import { refuseFewer } from './tally.ts';
@@ -326,7 +326,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       const d = describeThing(th);
       return d && isAnyDialog(d) ? stillSaid(deps.dialog?.()) : undefined;
     },
-    state: async (n, s) => seenOf(n.snap, n.node).state(s),
+    state: async (n, s, type) => seenOf(n.snap, n.node).state(s, type),
     async relate(n, word, other, types) {
       const o = inFrameOf(n, other);
       if (!o) return false;
@@ -364,21 +364,14 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         .map((t) => memberShows(member, t)?.def)
         .find(Boolean),
     ...(deps.outside ? { outside: deps.outside } : {}),
-    async hasValue(n) {
+    async hasValue(n, type) {
       // A control has a value when something is set in it: typed, chosen, ticked (an empty Textbox
       // has none). A container has one when it holds any text or any control at all (empty Cells
       // and Rows do not count).
-      const el = n.node.el;
-      if (el.matches(CONTROL)) {
-        if (
-          /^(checkbox|radio|switch)$/.test(n.node.role) ||
-          el.matches('input[type=checkbox], input[type=radio]')
-        )
-          return n.node.states.includes('checked') || tickedPartly(el);
-        return words(n) !== '';
-      }
+      if (isTicked(n.node, type) || n.node.el.matches(CONTROL))
+        return seenOf(n.snap, n.node).state('filled', type);
       if (words(n).trim() !== '') return true;
-      return !!el.querySelector(CONTROL);
+      return !!n.node.el.querySelector(CONTROL);
     },
     same: (a, b) => inFrameOf(a, b) === a.node,
     isType: async (n, type) => isOfType(n.snap, n.node, type),
@@ -663,7 +656,7 @@ async function lexCheck(
       'E_ASSERT',
       none
         ? `${said(a)}: nothing was found, and every needs at least one`
-        : `${said(a)}: it holds for ${r.passed} of ${r.members}${r.because ? ` (${r.because})` : ''}${sawSaid(r.saw, claim)}`,
+        : `${said(a)}: it holds for ${r.passed} of ${r.members}${r.because ? ` (${r.because})` : ''}${sawSaid(r.saw, claim)}${r.compared && !r.because ? comparedSaid(r.compared) : ''}`,
       none
         ? {
             possibleCause:
@@ -815,6 +808,7 @@ async function readHere(
     const items: ReadOne[] = [];
     const late: (() => void)[] = [];
     const gone: string[] = [];
+    let nothing: ReadOne[] | undefined;
     for (const [k, written] of q.items.entries()) {
       const x = a.whole ? asItself(written, p) : written;
       // One or another is what is there of them: a kept thing that is gone is none.
@@ -829,7 +823,10 @@ async function readHere(
         (await readHere(a, await eachRead(filled, p), p, by && foundByOne(by, k), true));
       if (!got.items.length && (await isGone(x, p))) gone.push(`{{${(x as Value).text}}}`);
       const each = own ? got.items.map((i): ReadOne => ({ ...i, own })) : got.items;
-      if (q.by === 'or' && each.length && !got.late) return { items: each };
+      // Of one or another, a name that nothing was saved as is passed over, too.
+      const empty = q.by === 'or' && each.length > 0 && each.every((i) => holdsNothing(i.x));
+      if (empty) nothing ??= each;
+      else if (q.by === 'or' && each.length && !got.late) return { items: each };
       if (q.by === 'and') items.push(...each);
       if (got.late) late.push(got.late);
     }
@@ -839,6 +836,7 @@ async function readHere(
       late.push(() => {
         throw nothingLeft(gone);
       });
+    if (nothing && !late.length) return { items: nothing };
     const said = () => {
       if (q.by === 'or') throw nothingFound(a, 'none of them was found');
       for (const say of late) say();
@@ -875,8 +873,8 @@ async function heldHere(a: StepAction, o: Operand, p: LexPlace, by: FoundBy): Pr
 /** The same of one operand: one thing, or two where a plural names several; `any` may be none. */
 async function foundHere(a: StepAction, q: Operand, p: LexPlace, one: boolean) {
   if (q.kind === 'found' || q.kind === 'sum') return { items: await madeHere(q, p) };
-  // So many of a set (`save 2 Rows`): as many as an action takes.
-  if (q.kind === 'thing' && q.count) return { items: (await p.ev.targets(q)).items };
+  // So many of a set (`save 2 Rows`, `save the first 2 Rows`): as many as an action takes.
+  if (q.kind === 'thing' && (q.count || rangeOf(q))) return { items: (await p.ev.targets(q)).items };
   const items = p.ev.meant(q, await p.ev.set(q));
   if (q.kind !== 'thing' || (q.quant && q.quant !== 'every')) return { items };
   const several = namesSeveral(q) && !q.quant && !eachNamed(q);
@@ -899,6 +897,9 @@ async function foundHere(a: StepAction, q: Operand, p: LexPlace, one: boolean) {
   };
   return { items, late };
 }
+
+/** Whether what is read is a reference that found nothing. */
+const holdsNothing = (x: ReadOne['x']): boolean => !('node' in x) && standsFor(x.value) === undefined;
 
 /** What is read as each of several: a name that holds several things, and what `all of` and `any of` count. */
 async function eachRead(o: Operand, p: LexPlace): Promise<Operand> {
@@ -1321,17 +1322,19 @@ export async function listMembers(
  * or values: read out of data, found in a text, or read off things (their labels, a Dropdown's options),
  * one by one. A count in the set says how many the loop takes, waited for until `end`; a wrapping word
  * (every, any, no) is the loop's own word, and the loop handles it. `them` are what `theirs` gives, as a
- * phrase on them has them. `live`: what they are read off may still come.
+ * phrase on them has them. `live`: what they are read off may still come. With no `end`, those that are there
+ * now, however few.
  */
 export async function lexMembers(
   q: Operand,
   ev: Evaluator<PageNode | DataNode>,
-  end = 0,
+  end?: number,
   theirs?: () => Promise<LoopNodes>,
 ): Promise<{ values: unknown[]; live?: boolean } | LoopNodes | undefined> {
   if (theirs && allOfIt(q)) return theirs();
   if (q.kind === 'found') {
-    const { items } = await ev.targets({ ...q, quant: q.quant && 'any' });
+    const look = () => ev.targets({ ...q, quant: q.quant && 'any' });
+    const { items } = await whileComing(isLive(q), end ?? 0, look);
     return { values: items.map((x) => ('value' in x ? x.value : undefined)), live: isLive(q) };
   }
   if (isValue(q) && (q.kind !== 'value' || readsMember(q.via?.[0] ?? q.vtype))) {
@@ -1345,8 +1348,10 @@ export async function lexMembers(
   if (q.kind === 'value') return namedMembers(q, ev);
   if (q.kind !== 'thing' && q.kind !== 'it') return undefined;
   const all = q.kind === 'it' ? q : { ...q, quant: undefined };
-  const found =
-    all.kind === 'thing' && all.count ? (await waitedTargets(all, ev, end)).items : await ev.set(all);
+  const many = all.kind === 'thing' && end !== undefined && (all.count || rangeOf(all));
+  const found = many
+    ? (await waitedTargets(all, ev, end)).items
+    : await ev.set(all.kind === 'thing' ? { ...all, count: undefined } : all);
   if (found.some((x) => 'node' in x && x.node instanceof DataNode)) {
     const values = found.map((x) => ('node' in x ? (x.node as DataNode).value : x.value));
     const [name] = (all.kind === 'thing' ? all.filters : []).flatMap((f) =>
@@ -1361,6 +1366,6 @@ export async function lexMembers(
 
 /** The elements a set's words name now, with no wait: none of `them`, nor of those a name keeps, which no words name. */
 export async function membersNow(q: Operand, ev: Evaluator<PageNode | DataNode>): Promise<PageNode[]> {
-  const all = q.kind === 'thing' && !allOfIt(q) && (await lexMembers({ ...q, count: undefined }, ev));
+  const all = q.kind === 'thing' && !allOfIt(q) && (await lexMembers(q, ev));
   return all && 'nodes' in all ? all.nodes : [];
 }

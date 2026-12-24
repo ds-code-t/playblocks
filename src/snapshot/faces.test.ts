@@ -114,6 +114,41 @@ test('a row is pressed where nothing that stands in it takes the press', () => {
   const drawn =
     '<label data-pb-box="70,4,39,16"><input type="checkbox" data-pb-box="70,4,0,0" data-pb-hidden="opacity"><i data-pb-box="80,4,16,16"></i></label>';
   assert.deepEqual(halves(drawn), { x: 150.5, y: 10 });
+  // A label hands the press to its field, and a frame or a player with keys keeps it; one of no field does not.
+  const on = (tag: string, more = '', inside = '') =>
+    `<${tag} ${more} data-pb-box="70,4,39,16">${inside}</${tag.split(' ')[0]}>`;
+  for (const [taker, why] of [
+    [on('label', '', '<input type="checkbox" data-pb-box="70,4,9,9">Active'), 'a label round its box'],
+    [on('label', 'for="b"', 'Active'), 'a label beside its box'],
+    [on('iframe'), 'a frame'],
+    [on('video', 'controls'), 'a player'],
+  ])
+    assert.deepEqual(halves(taker!), { x: 150.5, y: 10 }, why);
+  for (const nothing of [on('label', '', 'Active'), on('video')])
+    assert.deepEqual(halves(nothing), { x: 49.5, y: 10 });
+  // A button that begins right at the middle of a cell has it: boxes are told to the pixel.
+  assert.deepEqual(halves(go('90,4,20,16')), { x: 150.5, y: 10 });
+});
+
+test('a row of a grid drawn with no table is pressed as one of a table is', () => {
+  const grid = (...cells: string[]) => {
+    const snap = new Snapshot(
+      file(
+        `<div role="grid"><div role="row" data-pb-id="r" data-pb-box="40,2,210,20">${cells
+          .map((x, i) => `<div><div role="gridcell" data-pb-box="${40 + i * 70},2,60,20">${x}</div></div>`)
+          .join('')}</div></div>`,
+      ),
+    );
+    return pressOn(snap, snap.node('r')).spot;
+  };
+  const go = (at: string) => `<button data-pb-box="${at}">Delete</button>`;
+  assert.equal(grid('Ada', 'Admin', 'Rome'), undefined);
+  assert.deepEqual(grid('Ada', go('120,4,50,16'), 'Rome'), { x: 170, y: 10 });
+  assert.deepEqual(grid('Ada', go('120,4,50,16'), go('185,4,50,16')), { x: 30, y: 10 });
+  // The row itself takes a press between two of its cells.
+  assert.equal(grid('Ada', 'Admin'), undefined);
+  // Something takes it in each.
+  assert.equal(grid(go('45,4,50,16'), go('115,4,60,16'), go('185,4,50,16')), undefined);
 });
 
 test('no pointer gets to what is not drawn, cut away or off the page; to what only looks like nothing one does', () => {

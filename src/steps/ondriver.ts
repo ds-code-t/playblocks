@@ -8,7 +8,7 @@ import { type Driver, resolveKeys } from '../driver/index.ts';
 import type { BrowserDriver } from '../driver-browser/index.ts';
 import { later, mayRun, PbError, valueReplied } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
-import { allOfIt, type Operand, textOf } from '../lexicon/index.ts';
+import { allOfIt, type Operand, rangeOf, textOf } from '../lexicon/index.ts';
 import { currentSettings, reachOf, runReachOf, setSettings, type SettingsPatch } from '../settings/index.ts';
 import { applyOverrides, type LookMode, type Query, query, type SNode, Snapshot } from '../snapshot/index.ts';
 import { recordEvent, unfilledDetail } from '../records/index.ts';
@@ -1033,7 +1033,7 @@ function onDriver(
       }
     }
     // `every` says itself where none was there.
-    if (first !== undefined || (q.kind === 'thing' && q.count))
+    if (first !== undefined || (q.kind === 'thing' && (q.count || rangeOf(q))))
       refuseFewer(written, done, first ?? ev.leastDone(q));
     return done;
   }

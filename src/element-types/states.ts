@@ -80,13 +80,26 @@ const ticked = (n: StoredNode, how: 'checked' | 'unchecked'): boolean =>
   chosenByTick(n.role) && n.states.includes(how);
 
 /**
- * Whether something is set in an element: a box, a radio button or a switch is ticked, if only partly (neither
- * checked nor unchecked); a field holds what is typed or chosen in it, and anything else its text.
+ * The option of a browser's own drop-down that only asks for a choice (`Pick a town`): the first, with no value,
+ * which nobody can choose.
  */
-const filled = (n: StoredNode): boolean =>
-  rolesOfTypes('value:checked').has(n.role)
-    ? !n.states.includes('unchecked')
-    : !!(n.list ? n.list.chosen : n.value || n.text.trim());
+export function promptOption(select: Element): Element | undefined {
+  const first = select.querySelector('option');
+  const asks =
+    !!first && !first.getAttribute('value') && ['disabled', 'hidden'].some((a) => first.hasAttribute(a));
+  return asks ? first : undefined;
+}
+
+/**
+ * Whether something is set in an element: a box, a radio button or a switch is ticked, if only partly (neither
+ * checked nor unchecked); a field holds what is typed or chosen in it, a drop-down none where it only asks for a
+ * choice, and anything else its text.
+ */
+const filled = (n: StoredNode): boolean => {
+  if (rolesOfTypes('value:checked').has(n.role)) return !n.states.includes('unchecked');
+  if (n.tag === 'select') return !!n.value && !promptOption(n.el)?.hasAttribute('selected');
+  return !!(n.list ? n.list.chosen : n.value || n.text.trim());
+};
 
 /** How each of the grammar's states shows. */
 export const STATE_TABLE: Record<string, StateRow> = {

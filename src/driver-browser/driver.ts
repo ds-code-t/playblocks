@@ -1,6 +1,6 @@
 // Playwright browser driver. Actions with human input use real mouse and keyboard input.
 import type { CDPSession, ElementHandle, Frame, Locator, Page } from '@playwright/test';
-import type { Driver, Gesture, WaitCondition } from '../driver/index.ts';
+import type { DragTo, Driver, Gesture, WaitCondition } from '../driver/index.ts';
 import { keptShort, mayRun, PbError, type Reach } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
 import { backendOf, documentOf, framePrefix, iframeOf, ownerOf, processOf, publishRefs } from './refs.ts';
@@ -907,15 +907,19 @@ export class BrowserDriver implements Driver {
   }
 
   /** Drag an element onto another one, or by an offset in pixels, with the real mouse. */
-  async drag(ref: string, to: { ref?: string; dx?: number; dy?: number }): Promise<void> {
+  async drag(ref: string, to: DragTo): Promise<void> {
     const timeout = this.#through.get(ref)?.timeout ?? this.timeout;
-    const centre = async (r: string) => {
+    /** The spot of an element, or its middle. */
+    const spotOf = async (r: string, spot: DragTo['on']) => {
       const el = (await this.#at(r)) as Locator;
       // One the page draws anew between the two is asked again.
       for (const end = Date.now() + timeout; ; await this.page.waitForTimeout(40)) {
-        await el.scrollIntoViewIfNeeded({ timeout }).catch(() => {});
-        const b = await el.boundingBox({ timeout });
-        if (b) return [b.x + b.width / 2, b.y + b.height / 2] as const;
+        const was = await el.boundingBox({ timeout });
+        const position = was ? (spot ?? { x: was.width / 2, y: was.height / 2 }) : undefined;
+        // It is brought in where that very place is out of sight, and no further.
+        await el.hover({ timeout, position, force: true, trial: true }).catch(() => {});
+        const b = was && (await el.boundingBox({ timeout }));
+        if (b) return [b.x + position!.x, b.y + position!.y] as const;
         if (Date.now() >= end) throw new PbError('E_STATE', `element ${r} is not on screen`);
       }
     };
@@ -926,11 +930,12 @@ export class BrowserDriver implements Driver {
       await this.#at(ref),
       {
         reach: async () => {
-          const [x, y] = await centre(ref);
-          end = to.ref ? await centre(to.ref) : [x + (to.dx ?? 0), y + (to.dy ?? 0)];
+          const [x, y] = await spotOf(ref, to.from);
+          end = to.ref ? await spotOf(to.ref, to.on) : [x + (to.dx ?? 0), y + (to.dy ?? 0)];
           await m.move(x, y);
         },
         carry: () => m.move(...end, { steps: 12 }),
+        on: to.from,
       },
       timeout,
     );

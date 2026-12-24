@@ -1,7 +1,8 @@
 // Several things kept together under one name: what one save keeps (`save every Row as "rows"`), a group in
 // parentheses, a list kept whole. A loop goes through them as the things they are, a thing is in the name
 // where it is one of them or in one, and a name saved again with one thing is that one alone. Several that a
-// `get` or a given line names are each itself, and `them`. On a page and on a live session alike; in a test, what a flow or a custom step is handed, and things kept in another tab too.
+// `get`, a `save` or a given line names are each itself, and `them`. On a page and on a live session alike; in a
+// test, what a flow or a custom step is handed, and things kept in another tab too.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
@@ -105,6 +106,19 @@ const LINES: [keeps: string, line: string, pressed: string][] = [
   ],
   [`${BOB_CY}; given "both" is ({{bob}} and {{cy}})`, 'click every "Pick" Button in {{both}}', '0110'],
   [`${BOB_CY}; given "both" is ({{bob}} and the "Di" Row)`, 'click every "Pick" Button in {{both}}', '0101'],
+  // Saved, they are what they are, in that line and the next.
+  ...(
+    [
+      ['{{bob}}', '0100'],
+      ['{{bob}} and {{cy}}', '0110'],
+      ['the "Cy" Row and {{bob}}', '0110'],
+      ['{{bob}} or the "Cy" Row', '0100'],
+      ['the "Zed" Row or {{bob}}', '0100'],
+    ] as const
+  ).flatMap(([what, pressed]): [string, string, string][] => [
+    [BOB_CY, `get the "Ada" Row, then save ${what} as "k", then click every "Pick" Button in them`, pressed],
+    [`${BOB_CY}; save ${what} as "k"`, 'click every "Pick" Button in {{k}}', pressed],
+  ]),
 ];
 
 const HOLDS: [keeps: string, line: string, no: string][] = [

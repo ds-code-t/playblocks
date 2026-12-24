@@ -40,6 +40,8 @@ const BELL_MS = 250;
 const BELL_TAIL_MS = 2000;
 /** At most one picture of something that appeared for each page in this long (ms). */
 const RING_GAP_MS = 300;
+/** How long a page may take to come whole (ms): what stands on it until it says that it has is told as nothing new. */
+const LOADS_MS = 10_000;
 /** How many of a page's last turns are known: what a ring reads may be of one a few phrases back. */
 const TURNS = 4;
 
@@ -80,11 +82,13 @@ interface PageBell {
   /** The stamp the last picture was taken at. */
   stamp?: string;
   /**
-   * The document the page shows, and since when it may be there (ms): a read before that is of another. An
-   * address written anew with no load is of the same document. `asked`: whether it is still the one.
+   * The document the page shows, and since when it is there whole (ms): a read before that is of another, or of
+   * a part of it, as a slow server sends it. An address written anew with no load is of the same document.
+   * `asked`: whether it is still the one; `loaded`: when one last came whole.
    */
   doc?: string;
   since: number;
+  loaded: number;
   asked?: Promise<void>;
   /** When it last kept a picture of something that appeared (ms). */
   rung: number;
@@ -157,14 +161,17 @@ function askDocument(b: PageBell): Promise<void> {
   b.asked = (async () => {
     await before;
     const doc = await documentIn(b.page).catch(() => undefined);
-    if (b.doc !== undefined && doc !== b.doc) {
-      b.since = t;
-      b.known = b.seen = undefined;
-      b.pictures.forget();
-    }
+    if (b.doc !== undefined && doc !== b.doc) knownSince(b, b.loaded >= t ? b.loaded : t + LOADS_MS);
     b.doc = doc;
   })();
   return b.asked;
+}
+
+/** What is known of a page begins anew at a time: all there was before it is another document, or a part of this one. */
+function knownSince(b: PageBell, t: number): void {
+  b.since = t;
+  b.known = b.seen = undefined;
+  b.pictures.forget();
 }
 
 /** Listen while a step acts or waits: the light bell reads the stamp, the heavy one the live picture. */
@@ -518,11 +525,16 @@ export function startBell(ti: TestInfo, watch: Watch, page: Page): void {
       pending: [],
       pictured: 0,
       since: 0,
+      loaded: 0,
     };
     bellOf.set(page, bell);
     const b = bell;
     page.on('framenavigated', (f) => {
       if (f === page.mainFrame() && b.asked) void askDocument(b);
+    });
+    page.on('domcontentloaded', () => {
+      b.loaded = Date.now();
+      if (b.asked) knownSince(b, b.loaded);
     });
   }
   let mine = bellsOf.get(ti);

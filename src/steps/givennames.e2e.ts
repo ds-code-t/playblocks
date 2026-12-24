@@ -188,3 +188,52 @@ both('a wait for a name sees what it names come, whatever that is', LATE, async 
   await run('if wait for {{z}} or 1 second then save "came" as "how", else save "never" as "how"');
   assert.equal(saved('how'), 'never');
 });
+
+both('a name that a line gives is changed and forgotten, read before or not', ROWS, async (run, fresh) => {
+  const given = async (what: string, read: boolean, line: string) => {
+    await fresh();
+    await run(`given "x" is ${what}`);
+    if (read) await run('get {{x}}');
+    await run(line);
+  };
+  for (const read of [false, true]) {
+    await given('every Button text in the Table', read, 'insert "c" into "x"');
+    await run('save {{x}} as "now"');
+    assert.deepEqual(resolve('{{$all(now)}}'), ['Pick', 'Pick', 'Pick', 'c'], `read before: ${read}`);
+    await run('forget "now"');
+    await given('the 1st Cell text in the 3rd Row', read, 'set "x" to "c"');
+    await run('ensure {{x}} is "c"');
+    // Forgotten, it is not worked out again.
+    for (const what of [
+      'the 1st Cell text in the 3rd Row',
+      'the 3rd Row',
+      'the 2nd number in "4 and 7"',
+      '"Bo"',
+    ]) {
+      await given(what, read, 'forget "x"');
+      await run('ensure {{x}} does not exist', 100);
+    }
+  }
+});
+
+both('a name given a map or a list by a reference is that map or list', ROWS, async (run, fresh) => {
+  await run('save {{["Ada", "Cy"]}} as "two"');
+  await run('set "users.ada.name" to "Ada"');
+  await run('set "users.ada.age" to 36');
+  for (const read of [false, true]) {
+    await run('given "buyer" is {{users.ada}}');
+    if (read) await run('get {{buyer}}');
+    await run('ensure {{buyer.name}} is "Ada"');
+    await run('set "buyer.name" to "Bo"');
+    await run('save {{buyer}} as "now"');
+    assert.deepEqual(resolve('{{now}}'), { name: 'Bo', age: 36 });
+    // What it was given from stays as it was saved.
+    assert.equal(saved('users.ada.name'), 'Ada');
+  }
+  for (const list of ['{{["Ada", "Cy"]}}', '{{$all(two)}}']) {
+    await fresh();
+    await run(`given "who" is ${list}`);
+    await run('for all of {{who}} as "one", click the "Pick" Button in the Row containing {{one}}');
+    assert.equal(await pressed(), 'Ada Cy', list);
+  }
+});

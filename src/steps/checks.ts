@@ -6,6 +6,7 @@ import { runNames } from '../data/index.ts';
 import { type Description, categoryWord, seeksUnseen } from '../element-types/index.ts';
 import {
   compare as compareValues,
+  type Compared,
   goneSaid,
   isNotComparable,
   itemsHeld,
@@ -279,6 +280,17 @@ function decidedSaid(list: Joined, values: unknown[], each: boolean[], not: bool
   return `; it ${needsAll ? 'does not hold' : 'holds'} for ${said}`;
 }
 
+/** The words that hold a value against another, of which a failure says where the two part. */
+const PARTS = new Set(['is', 'equals', 'contains', 'starts with']);
+/**
+ * What a comparison the evaluator made tells of its failure, beside the value: where the two part, or where what was
+ * not to be there stands; of many it was held against, which of them decided it.
+ */
+export function comparedSaid({ word, have, wants, each, list, how, not = false }: Compared): string {
+  if (list && (list.how || wants.length > 1)) return decidedSaid(list, wants, each, not);
+  return wants.length === 1 && PARTS.has(word) ? whereSaid(word, not, have, wants[0], how) : '';
+}
+
 /** The word a claim compares what a thing says by; undefined for a claim of anything else (a state, whether it is there). */
 function comparedBy(a: StepAction): string | undefined {
   return a.expect === 'contains' ? 'contains' : a.expect === 'shows' ? 'is' : undefined;
@@ -344,15 +356,15 @@ function compare(a: StepAction, k: DoKit, given?: { value: unknown }): void {
 function whereSaid(
   word: string | undefined,
   not: boolean,
-  ...held: [have: unknown, want: unknown, by: ReturnType<typeof comparesBy>]
+  ...held: [have: unknown, want: unknown, by: Compared['how']]
 ): string {
   if (!not) return word ? partSaid(...held) : '';
   return word === 'contains' ? thereSaid(...held) : '';
 }
 
-/** The type a claim's thing names, for a type's own way of telling a state. */
+/** The type a claim names its thing by, for a type's own way of telling a state; none for a kept thing, which is what it is, as `it` is. */
 function typeOf(t: Target): string | undefined {
-  return 'it' in t || listOf(t) ? undefined : (t as Description).category;
+  return 'it' in t || listOf(t) || (t as Description).held ? undefined : (t as Description).category;
 }
 
 /** Does a text hold the claim of what something says (before `not`)? */
@@ -390,9 +402,13 @@ async function holdsOn(seen: Seen, a: StepAction, v: Against | undefined, type?:
   }
 }
 
+/** The words a failure says of it: what it holds, or the words on it, those of a box in its label. */
+const wordsOf = (seen: Seen, type?: string): unknown =>
+  seen.held ?? seen.holds('contains', type) ?? seen.text;
+
 /** What a person sees of it, for a failure. */
-const said = (seen: Seen): string =>
-  seen.held !== undefined ? `it holds ${valueSaid(seen.held)}` : `it shows ${valueSaid(seen.text)}`;
+const said = (seen: Seen, type?: string): string =>
+  `it ${seen.held !== undefined ? 'holds' : 'shows'} ${valueSaid(wordsOf(seen, type))}`;
 
 /**
  * Whether a description is of a dialog with nothing that tells one on the page from another (`the Dialog`,
@@ -543,7 +559,7 @@ function failure(
   }
   return new PbError(
     'E_ASSERT',
-    `expected ${stepSaid(a)}${seen ? `, but ${said(seen)}${where(seen.held ?? seen.text)}` : ', but nothing matches it'}`,
+    `expected ${stepSaid(a)}${seen ? `, but ${said(seen, typeOf(t))}${where(wordsOf(seen, typeOf(t)))}` : ', but nothing matches it'}`,
     elsewhere ? { possibleCause: elsewhere } : undefined,
   );
 }

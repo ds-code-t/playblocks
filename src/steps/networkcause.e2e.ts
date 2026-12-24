@@ -23,14 +23,25 @@ async function listening(t: TestContext, s: Server): Promise<number> {
   return (s.address() as AddressInfo).port;
 }
 
-/** Each test's line, and which of the two its failure is told as, if either. */
-const TESTS: Record<string, [line: string, cause?: 'certificate' | 'proxy']> = {
+/**
+ * Each test's line, and which of the two its failure is told as, if either; `later`: it fails a line after what
+ * the network said, which a signal alone tells.
+ */
+const TESTS: Record<string, [line: string, cause?: 'certificate' | 'proxy', later?: true]> = {
   'an order numbered 407': ['ensure the 1st Cell is "Order 408"'],
   'words of a certificate': ['ensure the 2nd Cell is "certificate has expired, net::ERR_CERT_X"'],
   'words of a proxy': ['ensure the 3rd Cell is "Proxy Authentication Required"'],
   'a call that is not the proxy’s': ['call "busy407"'],
   'a call the proxy stops': ['call "login"', 'proxy'],
   'a call to a server nobody trusts': ['call "secure"', 'certificate'],
+  'a call that says nothing of what it expects': [
+    'call "bare", then ensure the 1st Cell is "in stock"',
+    'certificate',
+    true,
+  ],
+  'what a value quotes of such a call': [
+    'save "{\\"status\\":0,\\"error\\":\\"a.b: self-signed certificate\\"}" as "x", then ensure the 1st Cell is "{{x}}"',
+  ],
   'a page of a server nobody trusts': ['navigate to "https://127.0.0.1:SECURE/"', 'certificate'],
   'a page behind a proxy that asks': ['navigate to "http://shop.test/"', 'proxy'],
 };
@@ -55,6 +66,7 @@ export default profile({ network: { proxies: { office: { url: 'http://127.0.0.1:
     'data/calls/busy407.yaml': call(`http://127.0.0.1:${plain}/busy-407`),
     'data/calls/login.yaml': call(`http://127.0.0.1:${plain}/x`),
     'data/calls/secure.yaml': call(`https://127.0.0.1:${secure}/`),
+    'data/calls/bare.yaml': `endpoint: https://127.0.0.1:${secure}/\n`,
     't.spec.ts': `import { pb, test } from 'playblocks';
 const tests = ${JSON.stringify(TESTS)} as Record<string, [string, string?]>;
 for (const [name, [line]] of Object.entries(tests))
@@ -64,7 +76,7 @@ for (const [name, [line]] of Object.entries(tests))
   });
 `,
   });
-  await assert.rejects(runTests(dir, {}), /8 failed/);
+  await assert.rejects(runTests(dir, {}), /10 failed/);
   const cli = async (...argv: string[]) =>
     (await main(argv, { out: () => {}, cwd: dir, env: {} })).items ?? [];
   const runs = (await cli('records', 'list')) as { id: string; title: string }[];
@@ -81,9 +93,9 @@ for (const [name, [line]] of Object.entries(tests))
     ];
     return [title, said];
   });
-  const meant = Object.entries(TESTS).map(([title, [, cause]]) => [
+  const meant = Object.entries(TESTS).map(([title, [, cause, later]]) => [
     title,
-    Array(3).fill(cause ? [cause] : []),
+    [!later, !later, true].map((says) => (says && cause ? [cause] : [])),
   ]);
   assert.deepEqual(told.sort(), meant.sort());
 });

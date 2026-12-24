@@ -1,10 +1,10 @@
 // Windows UI Automation driver behind the shared driver interface.
 import {
   buttonGesture,
+  type DragTo,
   type Driver,
   type Gesture,
   gestureKind,
-  type MousePath,
   type OverlayItem,
   resolveKeys,
   type WaitCondition,
@@ -734,7 +734,7 @@ export class WindowsDriver implements Driver {
   }
 
   /** Drag an element onto another one, or by an offset in pixels. */
-  async drag(ref: string, to: { ref?: string; dx?: number; dy?: number; path?: MousePath }): Promise<void> {
+  async drag(ref: string, to: DragTo): Promise<void> {
     const b = this.backend;
     if (!b.drag) throw new PbError('E_UNSUPPORTED', `the ${b.name} backend cannot drag`);
     const [x1, y1] = await this.#point(ref);

@@ -44,6 +44,15 @@ const late = () => {
 document.getElementById('q').oninput = function typed() { last = Date.now(); timer ??= setTimeout(late, 50); };
 </script></body>`;
 
+/** A list that loads more as it is scrolled to its end, and one that is asked for as its last item comes into view. */
+const SCROLLS = `<!doctype html><body>
+<ul id="a" aria-label="Orders" style="height:80px;overflow:auto">${'<li>Order</li>'.repeat(40)}<li>Oldest order</li></ul>
+<div style="height:2000px"></div><p id="end">The end</p>
+<script>
+document.getElementById('a').onscroll = function onListScroll() { fetch('/more-orders'); };
+new IntersectionObserver(function onEndSeen(all) { if (all.some((x) => x.isIntersecting)) fetch('/more-news'); }).observe(document.getElementById('end'));
+</script></body>`;
+
 const SPEC = `import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { pb, profile, test } from 'playblocks';
@@ -52,6 +61,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const server = createServer((req, res) => {
   if (req.url === '/') return res.writeHead(200, { 'content-type': 'text/html' }).end(${JSON.stringify(PAGE)});
   if (req.url === '/polls') return res.writeHead(200, { 'content-type': 'text/html' }).end(${JSON.stringify(POLLS)});
+  if (req.url === '/scrolls') return res.writeHead(200, { 'content-type': 'text/html' }).end(${JSON.stringify(SCROLLS)});
   if (req.url === '/slow') return void setTimeout(() => res.end('ok'), 300);
   if (req.url === '/pic.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(PNG);
   res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
@@ -87,6 +97,17 @@ test('polls', async ({ page }) => {
   await page.waitForTimeout(1500);
   await pb('enter "Ada Lane" into the "Search" Textbox');
   await page.waitForTimeout(700);
+});
+
+test('scrolls', async ({ page }) => {
+  profile({ timeline: 'dense' });
+  await ready;
+  await page.goto('http://127.0.0.1:' + (server.address() as AddressInfo).port + '/scrolls');
+  await page.waitForTimeout(500);
+  await pb('scroll to the "Oldest order" List Item');
+  await page.waitForTimeout(500);
+  await pb('scroll to the "The end" Text');
+  await page.waitForTimeout(500);
 });
 
 test('two browsers', async ({ page }) => {
@@ -135,7 +156,7 @@ test('a record states its density; requests link to their element at every densi
   });
   const run = await runTests(dir, {});
   const recs = records(dir);
-  assert.equal(recs.size, 4, JSON.stringify(run).slice(0, 400));
+  assert.equal(recs.size, 5, JSON.stringify(run).slice(0, 400));
   // A plain run is onFailure.
   const plain = recs.get('plain')!;
   const dense = recs.get('dense')!;
@@ -165,7 +186,12 @@ test('a record states its density; requests link to their element at every densi
     save.stack.some((l) => /^setTimeout /.test(l)),
     save.stack.join(' | '),
   );
-  assert.equal(from('dense', 'pollTimer').cause, 'background');
+  // A timer that repeats is the page's own from its second round on: a library sets a wait that way too.
+  const timer = causedIn('dense').filter((e) => e.d.stack.some((l) => l.includes('pollTimer')));
+  assert.ok(
+    timer.length > 2 && timer.slice(1).every((e) => e.d.cause === 'background'),
+    JSON.stringify(timer),
+  );
   // A page that asks again by itself does so after a click that asks nothing too; what one types is the step's.
   const polls = causedIn('polls').map(({ d }) => `${d.stack[0]!.split(' ')[0]} ${d.cause}`);
   for (const fn of ['poll', 'ask', 'loop']) {
@@ -176,6 +202,8 @@ test('a record states its density; requests link to their element at every densi
     polls.filter((x) => /^late/.test(x)),
     ['late step'],
   );
+  // What a list loads as it is scrolled, by its event or as an item of it comes into view.
+  for (const fn of ['onListScroll', 'onEndSeen']) assert.equal(from('scrolls', fn).cause, 'step', fn);
   // The step that runs by then is not what sent it.
   assert.equal(from('two browsers', 'onLaterClick').cause, 'background');
   // Nor is an input what another browser's page sends.

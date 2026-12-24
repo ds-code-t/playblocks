@@ -7,7 +7,7 @@ import { seeksUnseen } from '../element-types/index.ts';
 import { type Claim, isPlural, isValue, type Operand } from '../lexicon/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { onlyReference, referenceRoots, resolve } from '../template/index.ts';
+import { hasReference, onlyReference, referenceRoots, resolve } from '../template/index.ts';
 import { element } from './bind.ts';
 import type { DriverState } from './finder.ts';
 import { isCheck, listOf, type StepAction, word } from './grammar.ts';
@@ -37,9 +37,13 @@ export function givenDefinition(a: StepAction): () => unknown {
   const d = a.define!;
   if (d.value !== undefined) {
     const value = d.value;
+    // A reference on its own is what it names, a map or a list whole; what nothing gives stays as it is written.
+    const names = typeof value === 'string' ? onlyReference(value) : undefined;
+    const itself = names !== undefined && !referenceRoots(value).includes(d.name);
     const fn = () => {
       recordEvent({ type: 'definition', name: d.name, worked: true });
-      return a.readAs ? valueReadAs(a, value, resolve(value)) : value;
+      if (a.readAs) return valueReadAs(a, value, resolve(value));
+      return itself ? resolve(value) : value;
     };
     return Object.assign(fn, { says: value });
   }
@@ -78,8 +82,17 @@ export function givesName(a: StepAction): void {
   defines({ [a.define!.name]: givenDefinition(a) }, names);
 }
 
-/** The names a phrase's templates read; what `insert … into {{x}}` goes into stands in its reading alone. */
-const namesRead = (a: StepAction): string[] => phraseStrings(a).flatMap(referenceRoots);
+/**
+ * The names a phrase reads, by its templates (what `insert … into {{x}}` goes into stands in its reading alone),
+ * and by what it changes a part of (`insert … into "x"`, `set "x.p" to …`).
+ */
+const namesRead = (a: StepAction): string[] => {
+  const { saveAs, saveHow } = a;
+  const into = saveHow?.mode === 'insert' || saveHow?.mode === 'set' ? saveAs : undefined;
+  const changed = into === undefined || hasReference(into) ? [] : referenceRoots(`{{${into}}}`);
+  const whole = saveHow?.mode === 'set' && changed[0] === into;
+  return [...phraseStrings(a).flatMap(referenceRoots), ...(whole ? [] : changed)];
+};
 
 /** Whether a value, or a list of them alone, is what a line names: it is made, found or read off a thing. */
 const isRead = (o: Operand): boolean => (o.kind === 'list' ? o.items.every(isValue) : isValue(o));

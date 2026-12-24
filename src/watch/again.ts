@@ -19,8 +19,13 @@ interface CallFrame {
 
 /** How far back what one click led to goes. */
 const MOST_HOPS = 4;
-/** What runs over and over by itself. */
+/**
+ * What may run over and over by itself, or once: a library sets every wait as a timer that repeats (RxJS), and a
+ * page puts a load off to the next frame. So one of these is a poll's where the same was asked before by this way.
+ */
 const REPEATS = /^(?:setInterval|requestAnimationFrame)\b/;
+/** Who drew an element, as React's development build tells it beside what ran (`<App>`): nothing that ran. */
+const DREW = /^<.*>$/;
 /** How long after the last one the same request is another round, and no second of a pair sent at once. */
 const ROUND = 100;
 /** How many requests of a page are remembered. */
@@ -39,7 +44,7 @@ interface Hop {
 const hopsOf = (stack: CallStack): Hop[] => {
   const out: Hop[] = [];
   for (let s = stack.parent; s; s = s.parent)
-    out.push({ by: s.description ?? '', frames: s.callFrames ?? [] });
+    if (!DREW.test(s.description ?? '')) out.push({ by: s.description ?? '', frames: s.callFrames ?? [] });
   return out;
 };
 const keyOf = ({ by, frames }: Hop): string => `${by} ${frames[0] ? placeOf(frames[0]) : ''}`;
@@ -52,6 +57,8 @@ interface Sent {
   at: number;
   /** It was sent again with no input since the last. */
   polls?: true;
+  /** What an input led to, this one the last of them, where it may be: the addresses asked since. */
+  since?: string[];
 }
 
 /** The hops a way has more than another, whose own stand in it in their order: those of one round; else undefined. */
@@ -94,19 +101,29 @@ export class PageAsks {
         .filter((h) => h.frames[0] && known.has(functionOf(h.frames[0])));
       return again.length ? [{ url: x.url, timed: more.some((i) => hops[i]!.by === 'setTimeout') }] : [];
     });
-    const same = before.find((x) => x.url === url && x.way.join('\n') === way.join('\n'));
+    const isWay = (x: Sent, of = way): boolean => x.way.join('\n') === of.join('\n');
+    const same = before.find((x) => x.url === url && isWay(x));
     // A loop that waits tells nothing of the round before on its way back.
     if (same && same.at >= quiet && now - same.at >= ROUND) same.polls = true;
+    const alike = (x: string): boolean => numbersAside(x) === numbersAside(url);
+    // Sent as the answer to another came that an input led to, for something not asked since: it goes on from that.
+    const [hop] = hops;
+    const asker = hop?.frames[0] && placeOf(hop.frames[0]);
+    const after = this.#sent.findLast((x) => x.from === asker && isWay(x, way.slice(1)));
+    const goesOn = !!after?.since && !after.since.includes(url);
     const polls =
-      hops.some((h) => REPEATS.test(h.by)) ||
-      rounds.some((r) => (r.timed ? numbersAside(r.url) === numbersAside(url) : r.url === url)) ||
-      !!same?.polls;
-    if (same) same.at = now;
-    else this.#sent.push({ from, way, url, at: now });
-    if (this.#sent.length > KEPT) this.#sent.shift();
-    if (polls) return false;
+      !goesOn &&
+      ((hops.some((h) => REPEATS.test(h.by)) && before.some((x) => alike(x.url) && isWay(x))) ||
+        rounds.some((r) => (r.timed ? alike(r.url) : r.url === url)) ||
+        !!same?.polls);
     // A timer set again until one has typed to the end is one.
     const far = rounds.length ? way : way.filter((hop, i) => hop !== way[i - 1]);
-    return far.length <= MOST_HOPS;
+    const is = !polls && far.length <= MOST_HOPS;
+    const sent = same ?? { from, way, url, at: now };
+    sent.at = now;
+    sent.since = is ? [...((goesOn && after.since) || []), url] : undefined;
+    if (!same) this.#sent.push(sent);
+    if (this.#sent.length > KEPT) this.#sent.shift();
+    return is;
   }
 }

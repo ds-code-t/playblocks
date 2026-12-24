@@ -402,11 +402,13 @@ export function offByFieldset(el: Element, page: Written): boolean {
 
 /**
  * Whether a box is ticked partly (a dash: some of what it stands for is chosen), so neither checked
- * nor unchecked: the page's own tick says so, or, on what has none or an empty one, `aria-checked`.
+ * nor unchecked: the page's own tick says so, or, on what has none or an empty one, `aria-checked`, or
+ * `aria-pressed` on a button that is pressed or not.
  */
 export function tickedPartly(el: Element): boolean {
   const own = el.getAttribute(ATTR.checked);
-  return own === 'mixed' || (own !== 'true' && el.getAttribute('aria-checked') === 'mixed');
+  const says = (a: string) => el.getAttribute(a) === 'mixed';
+  return own === 'mixed' || (own !== 'true' && (says('aria-checked') || says('aria-pressed')));
 }
 
 /**

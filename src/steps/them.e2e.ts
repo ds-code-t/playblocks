@@ -37,9 +37,10 @@ draw();</script>`;
 /**
  * Three rows drawn anew by a key (F9: the table is empty for a while) or by each press on `Pick`, one of them
  * hidden (F2), away for a while (F4) or taken off (F6) by a key, a press on `Oust` that takes the next row off, and
- * a box they are dragged to, which a key draws anew with them (F8).
+ * a box they are dragged to, which a key draws anew with them (F8). No word of theirs is selected on the way, as
+ * pages that drag by hand have it.
  */
-const MOVES = `<style>td, section { border: 1px solid; } section { width: 300px; height: 120px; }</style>
+const MOVES = `<style>table { user-select: none; } td, section { border: 1px solid; } section { width: 300px; height: 120px; }</style>
 <script>const log = [];</script><table id="t"></table><section aria-label="Bin"><h2>Bin</h2></section><script>
 let names = ${JSON.stringify([...NAMES, 'Di'])}, held;
 const cell = (n, does) => '<td><button onclick="' + does + '(\\'' + n + '\\', this)">' + (does === 'pick' ? 'Pick' : 'Oust') + '</button></td>';

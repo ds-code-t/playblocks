@@ -8,7 +8,7 @@ import { type CallStack, PageAsks } from './again.ts';
 const stack = (...parts: string[]): CallStack | undefined => {
   const [first, ...rest] = parts;
   if (first === undefined) return undefined;
-  const [, how, frames] = /^(?:([\w.]+): )?(.*)$/.exec(first)!;
+  const [, how, frames] = /^(?:([\w.<>]+): )?(.*)$/.exec(first)!;
   return {
     ...(how ? { description: how } : {}),
     callFrames: frames!.split(', ').map((f) => {
@@ -74,8 +74,28 @@ test("a poll is the page's own from its second round on", () => {
   const page = new PageAsks();
   const at = (now: number, quiet: number) => page.led(stack(loop[1], loop[2])!, loop[0], quiet, now);
   assert.deepEqual([at(1000, 0), at(1400, 0), at(1800, 1500)], [true, false, false]);
-  assert.equal(led([['/orders', 'tick 1', 'setInterval: start 2']]), '-');
-  assert.equal(led([['/orders', 'draw 1', 'requestAnimationFrame: draw 2']]), '-');
+  // A timer that repeats, whatever input is given between two of its rounds, and one that says when it asks.
+  const tick = (url: string): [string, ...string[]] => [url, 'tick 1', 'setInterval: start 2'];
+  assert.equal(led([1, 2, 3].map(() => tick('/orders'))), 's--');
+  assert.equal(
+    led(
+      [1, 2, 3].map((n) => tick(`/orders?at=${n}`)),
+      400,
+      Infinity,
+    ),
+    's--',
+  );
+  assert.equal(led(rounds(4, orders, 'draw 1', 'requestAnimationFrame: draw 2')), 's---');
+  // Two addresses in turn, each asked as the answer to the other comes.
+  assert.equal(
+    led([
+      ['/a', 'askA 1'],
+      ['/b', 'askB 2', 'XHR: askA 1'],
+      ['/a', 'askA 1', 'XHR: askB 2', 'XHR: askA 1'],
+      ['/b', 'askB 2', 'XHR: askA 1', 'XHR: askB 2', 'XHR: askA 1'],
+    ]),
+    'ss--',
+  );
 });
 
 test('what one input leads to is not', () => {
@@ -121,6 +141,19 @@ test('what one input leads to is not', () => {
     ),
     'ss',
   );
+  // The same page built for development: React tells who drew the button beside what ran.
+  const drew = ['<button>: Row 30', '<Row>: List 20', '<List>: App 10', '<App>: - 0'];
+  const drawn = (url: string, ...way: string[]): [string, ...string[]] => [url, 'load 1', ...way];
+  const first = drawn('/orders', '<App>: - 0');
+  assert.equal(led([first, drawn('/orders', ...drew)], 400, 10_300), 'ss');
+  assert.equal(led([first, drawn('/orders', 'await: save 5', ...drew)], 400, 10_300), 'ss');
+  // One place sends all of a library's requests: what is loaded again as the answer to a save comes.
+  const all = (url: string, ...way: string[]): [string, ...string[]] => [url, 'send 1, issue 2', ...way];
+  assert.equal(led([all('/list'), all('/save'), all('/list', 'XHR: send 1')]), 'sss');
+  // A library that sets each wait as a timer that repeats, and a load put off to the next frame.
+  const late = (url: string, by: string): [string, ...string[]] => [url, 'send 1', `${by}: later 2, typed 3`];
+  assert.equal(led(['a', 'ab', 'abc'].map((q) => late(`/search?q=${q}`, 'setInterval'))), 'sss');
+  assert.equal(led([late('/list', 'requestAnimationFrame')]), 's');
   // A search that waits until one has typed to the end: its timer is set again and again.
   const typed = (word: string, n: number): [string, ...string[]] => [
     `/search?q=${word}`,

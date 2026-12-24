@@ -56,8 +56,8 @@ const RUN = [
 ] as Entry[];
 
 test('a certificate and a proxy are flagged by what the network said, never by what a line or a page quotes', () => {
-  const rings = (k: Entry['k'], msg: string) =>
-    scanLog(DEFAULT_SIGNALS, [{ id: 1, t: 0, k, msg } as Entry], 'end')
+  const rings = (k: Entry['k'], msg: string, d?: object) =>
+    scanLog(DEFAULT_SIGNALS, [{ id: 1, t: 0, k, msg, ...(d ? { d } : {}) } as Entry], 'end')
       .map((h) => h.sig)
       .filter((s) => s === 'certificate' || s === 'proxy');
   for (const [k, msg, sig] of [
@@ -68,6 +68,10 @@ test('a certificate and a proxy are flagged by what the network said, never by w
     ['log', 'likely root cause (proxy): the proxy asked for a login', 'proxy'],
   ] as const)
     assert.deepEqual(rings(k, msg), [sig], msg);
+  // A call that came back with an error says it in its reply, which a text that says the same is not.
+  const reply = { status: 0, error: 'apiRequestContext.fetch: self-signed certificate', ms: 4 };
+  assert.deepEqual(rings('save', 'save bare to test', { value: reply }), ['certificate']);
+  assert.deepEqual(rings('save', 'save x to test', { value: JSON.stringify(reply) }), []);
   for (const [k, msg] of [
     ['step', 'ensure the 1st Cell is "net::ERR_CERT_DATE_INVALID"'],
     ['error', 'PbError: Cell #1 is "certificate has expired", not "407 Proxy Authentication Required"'],

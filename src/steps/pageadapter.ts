@@ -66,12 +66,16 @@ async function moveAlong(page: Page, to: { x: number; y: number }, path: MousePa
   mouseAt.set(page, to);
 }
 
-/** The centre of an element on the page, scrolled into view; undefined for a stand-in with no box. */
-async function centreOf(l: Locator, timeout?: number): Promise<{ x: number; y: number } | undefined> {
+/** The spot `on` an element of the page, or its centre, scrolled into view; undefined for a stand-in with no box. */
+async function centreOf(
+  l: Locator,
+  timeout?: number,
+  on?: { x: number; y: number },
+): Promise<{ x: number; y: number } | undefined> {
   try {
     await l.scrollIntoViewIfNeeded({ timeout });
     const b = await l.boundingBox({ timeout });
-    return b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : undefined;
+    return b ? { x: b.x + (on?.x ?? b.width / 2), y: b.y + (on?.y ?? b.height / 2) } : undefined;
   } catch {
     return undefined;
   }
@@ -198,16 +202,19 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     const away = (await awayNow(what)) ?? ('by' in to ? undefined : await awayNow(to));
     if (away !== undefined) throw noPointer(away);
     const from = pressedAt(what);
+    // It is taken hold of, and let go, where a press on each would go.
+    const on = await spotNow(what);
+    const over = 'by' in to || pressedAt(to) !== to ? undefined : await spotNow(to);
     const drag = (reach: () => Promise<void>, carry: () => Promise<void>) =>
-      dragIt(page, from, { reach, carry }, timeout);
+      dragIt(page, from, { reach, carry, on }, timeout);
     if ('by' in to) {
-      // By an offset: press at the centre, move in steps, let go.
+      // By an offset: press, move in steps, let go.
       let end = { x: 0, y: 0 };
       await drag(
         async () => {
           const box = await from.boundingBox({ timeout });
           if (!box) throw new PbError('E_STATE', 'the element has no box to drag');
-          const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+          const [x, y] = [box.x + (on?.x ?? box.width / 2), box.y + (on?.y ?? box.height / 2)];
           end = { x: x + to.by.x, y: y + to.by.y };
           await page.mouse.move(x, y);
         },
@@ -217,16 +224,25 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       return;
     }
     if (turns(path) && (await centreOf(from, timeout)) && (await centreOf(to.first(), timeout)))
-      // Along the path: press at the centre, move round the corner, let go.
+      // Along the path: press, move round the corner, let go.
       return drag(
-        async () => moveAlong(page, (await centreOf(from, timeout))!, 'straight'),
-        async () => moveAlong(page, (await centreOf(to.first(), timeout))!, path),
+        async () => moveAlong(page, (await centreOf(from, timeout, on))!, 'straight'),
+        async () => moveAlong(page, (await centreOf(to.first(), timeout, over))!, path),
       );
+    // Told its place, a thing that shows in part is not brought in whole, which would move what stands with it.
+    const placeOn = async (l: Locator, spot: typeof on) => {
+      const box = await l.boundingBox({ timeout });
+      return { box, position: spot ?? (box ? { x: box.width / 2, y: box.height / 2 } : undefined) };
+    };
     // What is dragged waits to be ready, as for a press; where it goes was found in sight, and what is in the hand
-    // may lie over it.
+    // may lie over it. A list that is dragged by hand wants more than one move on the way.
     await drag(
-      () => from.hover({ timeout }),
-      () => to.hover({ timeout, force: true }),
+      async () => from.hover({ timeout, position: (await placeOn(from, on)).position }),
+      async () => {
+        const { box, position } = await placeOn(to.first(), over);
+        if (box) await page.mouse.move(box.x + position!.x, box.y + position!.y, { steps: 8 });
+        await to.hover({ timeout, force: true, position });
+      },
     );
   };
   return {
@@ -288,7 +304,10 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     },
     asks: (counts) => openAsks(page, counts),
     async show(l) {
-      if (full) return (await ready(l, full)).scrollIntoViewIfNeeded({ timeout });
+      if (full) {
+        const at = await ready(l, full);
+        return stepInput(page, () => at.scrollIntoViewIfNeeded({ timeout }));
+      }
       // A person turns the wheel over each box that keeps it out of view, from the page inwards, until
       // it shows: the frame says over which (the page, a list, a frame's window) and how far.
       let before: string | undefined;
@@ -317,8 +336,11 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
           turn.own && box
             ? (await holdSame(page, { ...at, node: box }, Date.now() + (timeout ?? 0))).loc
             : undefined;
-        await turnWheel(page, turn.dx ?? 0, turn.dy ?? 0, own);
-        await page.waitForTimeout(30);
+        // A page may load what comes into view: that is the step's, as what any input brings is.
+        await stepInput(page, async () => {
+          await turnWheel(page, turn.dx ?? 0, turn.dy ?? 0, own);
+          await page.waitForTimeout(30);
+        });
       }
     },
     async here() {

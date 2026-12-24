@@ -131,10 +131,13 @@ export function forgetValue(from: Scope, path: string): boolean {
     });
     return true;
   }
-  if (there && !map.has(head)) {
-    if (!rest.length) for (const scope of givenAlike(head, there)) undefine(head, scope);
-    return !rest.length;
+  // A name that a line gives goes with what was worked out of it.
+  const given = !rest.length && there && scopeDefinition(there, head) ? givenAlike(head, there) : [];
+  for (const scope of given) {
+    undefine(head, scope);
+    letGo(scope.map, head, true);
   }
+  if (given.length || !map.has(head)) return given.length > 0;
   // Under a step's name: what is in its map.
   let name = head;
   for (const next of rest) {

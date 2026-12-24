@@ -18,10 +18,14 @@ const LOOKS = 80;
 /** The most goes a drag has, and the most times the mouse is brought on one that moves. */
 const GOES = 3;
 
-/** Where a drag starts and goes: `reach` brings the mouse on the element, `carry` brings it, pressed, where it goes. */
+/**
+ * Where a drag starts and goes: `reach` brings the mouse on the element, `carry` brings it, pressed, where it goes.
+ * `on`: where on the element it is taken hold of, from the corner of its box, where that is not its middle.
+ */
 interface Parts {
   reach(): Promise<void>;
   carry(): Promise<void>;
+  on?: { x: number; y: number };
 }
 
 /** How far the mouse goes for Chrome to begin a drag of its own (px). */
@@ -52,8 +56,9 @@ async function isInHand(
   what: Locator | ElementHandle,
   held: ElementHandle,
   at: Box,
+  on = { x: at.width / 2, y: at.height / 2 },
 ): Promise<boolean> {
-  await page.mouse.move(at.x + at.width / 2 + BEGINS, at.y + at.height / 2);
+  await page.mouse.move(at.x + on.x + BEGINS, at.y + on.y);
   if (await held.boundingBox()) return true;
   const now = await what.boundingBox({ timeout: LOOKS }).catch(() => null);
   return sameSpot(at, now);
@@ -105,7 +110,7 @@ async function letGoOf(
 export async function dragIt(
   page: Page,
   what: Locator | ElementHandle,
-  { reach, carry }: Parts,
+  { reach, carry, on }: Parts,
   timeout?: number,
 ): Promise<void> {
   for (let go = 1; go <= GOES; go++) {
@@ -113,7 +118,7 @@ export async function dragIt(
     try {
       const itself = await held.$('xpath=ancestor-or-self::*[@draggable="true"]');
       await page.mouse.down();
-      if (itself && at && !(await isInHand(page, what, held, at))) {
+      if (itself && at && !(await isInHand(page, what, held, at, on))) {
         await page.mouse.up();
         continue;
       }

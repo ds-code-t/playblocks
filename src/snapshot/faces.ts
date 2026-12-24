@@ -52,29 +52,46 @@ export function unreached(n: SNode): string | undefined {
   return n.box.x + n.box.w + sx <= 0 || n.box.y + n.box.h + sy <= 0 ? 'off the page' : undefined;
 }
 
+/** The cells of a row. */
+const CELL = new Set(['cell', 'gridcell', 'columnheader', 'rowheader']);
+
+/** Whether an element takes a press for itself: a control, what listens for a click, a label, which hands it to its field, a page or a player in this one. */
+const takesPress = (e: Element, s: SNode): boolean =>
+  INTERACTIVE.has(s.role) ||
+  e.hasAttribute(ATTR.click) ||
+  /^(?:iframe|object|embed|summary)$/.test(e.localName) ||
+  (/^(?:video|audio)$/.test(e.localName) && e.hasAttribute('controls')) ||
+  (e.localName === 'label' &&
+    (e.hasAttribute('for') || !!e.querySelector('input, select, textarea, button')));
+
 /**
- * Where a row of a table is pressed, when not in its middle: the browser gives it no pointer between its
- * cells, and what stands in one (a button, a link, a field) takes the press for itself. It is the middle of
- * the cell nearest to the row's own, of those where nothing takes it; where something does in each, a press
- * goes where it would.
+ * Where a row is pressed, and taken hold of, when not in its middle: the browser gives one of a table no pointer
+ * between its cells, and what stands in one (a button, a link, a field, a label) takes the press for itself. It
+ * is the middle of the cell nearest to the row's own, of those where nothing takes it; where something does in
+ * each, a press goes where it would.
  */
 function onCell(snap: Pick<Tree, 'byRef' | 'byEl'>, n: SNode): SNode['spot'] {
-  if (n.el.localName !== 'tr' || !n.box) return undefined;
+  const inTable = n.el.localName === 'tr';
+  if (!(inTable || n.role === 'row') || !n.box) return undefined;
   const row = n.box;
   const at = middle(row);
-  const cells = [...n.el.children].map((e) => snap.byEl.get(e)).filter(shown);
-  const taking = [...n.el.querySelectorAll('*')].flatMap((e) => {
-    const s = snap.byEl.get(e);
-    if (!s || !(INTERACTIVE.has(s.role) || e.hasAttribute(ATTR.click))) return [];
+  const inside = [...n.el.querySelectorAll('*')].flatMap((e) => snap.byEl.get(e) ?? []);
+  const own = inside.filter(
+    (c) => CELL.has(c.role) && c.el.parentElement?.closest('tr, [role="row"]') === n.el,
+  );
+  const cells = (own.length ? own : inside.filter((c) => c.el.parentElement === n.el)).filter(shown);
+  const taking = inside.flatMap((s) => {
+    if (!takesPress(s.el, s)) return [];
     const on = s.press ? snap.byRef.get(s.press) : s;
-    return shown(on) ? [on.box] : [];
+    // Boxes are told to the pixel: one that begins right there has it.
+    return shown(on) ? [{ x: on.box.x - 1, y: on.box.y - 1, w: on.box.w + 2, h: on.box.h + 2 }] : [];
   });
   const free = (p: Point): boolean => !taking.some((b) => covers(b, p));
-  const onOne = cells.some((c) => covers(c.box, at));
-  if (onOne && free(at)) return undefined;
+  const gets = !inTable || cells.some((c) => covers(c.box, at));
+  if (gets && free(at)) return undefined;
   const far = (p: Point): number => Math.hypot(p.x - at.x, p.y - at.y);
   const middles = cells.map((c) => middle(c.box)).sort((a, b) => far(a) - far(b));
-  const near = middles.find(free) ?? (onOne ? undefined : middles[0]);
+  const near = middles.find(free) ?? (gets ? undefined : middles[0]);
   return near && { x: near.x - row.x, y: near.y - row.y };
 }
 interface Point {

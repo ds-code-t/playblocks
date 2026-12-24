@@ -67,6 +67,16 @@ export type Gesture = { on?: Spot; away?: string } & (
 );
 type Spot = NonNullable<SNode['spot']>;
 
+/** Where a drag goes, and where on what it starts and ends on the mouse is. */
+export interface DragTo {
+  ref?: string;
+  dx?: number;
+  dy?: number;
+  path?: MousePath;
+  from?: Spot;
+  on?: Spot;
+}
+
 /** A gesture given to an element whose middle something lies over: its mouse goes to the spot of it that shows. */
 export function aimed(g: Gesture, spot: Spot | undefined): Gesture {
   return spot && !('at' in g && g.at) && !buttonGesture(g) ? { ...g, on: spot } : g;
@@ -131,9 +141,10 @@ export interface Driver {
   act(ref: string, gesture: Gesture): Promise<void>;
   /**
    * Press on an element and move to another element (to.ref) or by an offset (to.dx, to.dy), then
-   * let go, the way a person drags.
+   * let go, the way a person drags. `from` and `on`: where on the one and on the other, when that is not
+   * its middle.
    */
-  drag?(ref: string, to: { ref?: string; dx?: number; dy?: number; path?: MousePath }): Promise<void>;
+  drag?(ref: string, to: DragTo): Promise<void>;
   /** Perform reveal actions the way a person would. */
   reveal(steps: RevealAction[]): Promise<void>;
   wait(cond: WaitCondition, timeoutMs?: number): Promise<void>;

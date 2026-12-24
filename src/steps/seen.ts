@@ -2,7 +2,13 @@
 // check (`Seen`) and a doer that asks what an element is (`Look`). The page adapter and the driver
 // adapter differ only in how they find the element's node in the frame.
 import { type ElementHeld, getTestScope } from '../data/index.ts';
-import { getCategory, rolesOfTypes, typeMembers, typesTelling } from '../element-types/index.ts';
+import {
+  getCategory,
+  promptOption,
+  rolesOfTypes,
+  typeMembers,
+  typesTelling,
+} from '../element-types/index.ts';
 import { convert, isBlankValue, asksPart, noMember, notComparable, readsMember } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
@@ -136,9 +142,12 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
     },
     holds(word, type) {
       if (dotsAlone(n, type)) return '';
-      if (!asksPart(word) && (ticks(n) || getCategory(type ?? '')?.value === 'checked')) return ticked(n);
-      // A control that is no field and shows no words (a color picker) holds the value the app has.
-      const words = this.held ?? (this.text || (n.tag === 'input' && this.value) || '');
+      if (!asksPart(word) && isTicked(n, type)) return ticked(n);
+      // A box and a radio button say what stands in their label, as they are found by it. A control that is no
+      // field and shows no words (a color picker) holds the value the app has.
+      const beside = () =>
+        ticks(n) ? !isItsWords(type) && labelRead(snap, n) : n.tag === 'input' && this.value;
+      const words = this.held ?? (this.text || beside() || '');
       return words || !DRAWN.has(n.role) ? words : undefined;
     },
     ...(n.states.includes('expanded')
@@ -344,6 +353,9 @@ const DRAWN = new Set(['img', 'image', 'graphics-symbol', 'separator', 'canvas',
 
 /** Whether an element is one that is ticked or not, as its value: a box, a radio button, a switch. */
 const ticks = (n: SNode): boolean => rolesOfTypes('value:checked').has(n.role);
+/** The same of one a line gives a type: a pressed button is ticked as a Toggle. */
+export const isTicked = (n: SNode, type?: string): boolean =>
+  ticks(n) || getCategory(type ?? '')?.value === 'checked';
 
 /** Ticked, not ticked, or neither (partly). */
 const ticked = (n: SNode): boolean | string =>
@@ -419,12 +431,7 @@ const wordsOfLabel = (snap: Snapshot, l: Element): string => wordsRead(snap, l, 
 
 /** What a dropdown shows while nothing is chosen, when it is none of its options. */
 function promptOf(snap: Snapshot, n: SNode): string | undefined {
-  if (n.tag === 'select') {
-    const first = n.el.querySelector('option');
-    const prompt =
-      !!first && !first.getAttribute('value') && ['disabled', 'hidden'].some((a) => first.hasAttribute(a));
-    return prompt ? (first.textContent ?? '').trim() : undefined;
-  }
+  if (n.tag === 'select') return promptOption(n.el)?.textContent?.trim();
   if (n.list || !n.text) return n.list?.prompt;
   const options = wordsOf(snap, optionsOf(snap, n));
   if (!options.length)
@@ -468,15 +475,21 @@ function labelOf(snap: Snapshot, n: SNode): string {
   );
 }
 
+/** The label of an element, where it has one. */
+const labelRead = (snap: Snapshot, n: SNode): string => {
+  try {
+    return labelOf(snap, n);
+  } catch (e) {
+    if (!isBlankValue(e)) throw e;
+    return '';
+  }
+};
+
 /** What an element is called: what the words in front of its type are matched with, first its name. */
 function nameOn(snap: Snapshot, n: SNode): string {
   // A field is called by what a person reads as its label.
   if (n.name && !takesTyping(n) && !/^(?:select|input)$/.test(n.tag)) return calledWithout(snap, n);
-  try {
-    return labelOf(snap, n);
-  } catch {
-    return n.name || n.text;
-  }
+  return labelRead(snap, n) || n.name || n.text;
 }
 
 /** What PlayBlocks reads of an element itself, by the name a member's definition says (`builtin:label`). */

@@ -143,7 +143,7 @@ function placeOfRun(name: string, call: FlowCall): { scope: Scope; told: ValueMa
   call.begins?.(scope);
   if (call.as !== undefined) return { scope, told: own! };
   const told = toldOf(name, caller, own);
-  runsStepsOf(scope, name, { told, inside: own });
+  runsStepsOf(scope, name, { told, inside: own, caller });
   return { scope, told };
 }
 

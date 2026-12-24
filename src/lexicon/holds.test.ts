@@ -124,6 +124,33 @@ test('every comparison word reads what the element holds; the name picks it', as
   assert.deepEqual(await find('Button containing "order"'), ['Save order']);
 });
 
+test('between, and one of several, ask what a thing holds and not the words on it', async () => {
+  // A box holds whether it is ticked, a field what is typed; the words on them are others.
+  const things: F[] = [
+    { type: 'Textbox', label: '900', holds: '3' },
+    { type: 'Checkbox', label: 'News', holds: 'true' },
+  ];
+  const ev = new Evaluator<F>({
+    ...adapter,
+    find: async (type) => things.filter((n) => n.type === type),
+    text: async (n) => n.label,
+    holds: async (n) => n.holds,
+  });
+  const holds = async (src: string) => {
+    const c = parseCheck(src, P);
+    return (await ev.check(c.subject, c.claim)).pass;
+  };
+  for (const [src, pass] of [
+    ['the Textbox is between 1 and 5', true],
+    ['the Textbox is between 800 and 1000', false],
+    ['the Textbox is any of (3 and 4)', true],
+    ['the Textbox is any of (900 and 901)', false],
+    ['the Checkbox is any of ("true" and "maybe")', true],
+    ['the Checkbox is none of ("false" and "News")', true],
+  ] as const)
+    assert.equal(await holds(src), pass, src);
+});
+
 test('the identifier and the label are compared by naming them', async () => {
   assert.deepEqual(await find('"Email" Textbox'), ['Email']);
   assert.deepEqual(await find(box(where('.name', undefined, V('Email')))), ['Email']);

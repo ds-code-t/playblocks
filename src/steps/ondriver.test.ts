@@ -829,8 +829,11 @@ test('set, insert and forget on a session work on the name a read finds, and wha
     }
     // A save that is refused leaves the name.
     await run('given "n" is "G"');
-    await assert.rejects(run('save "word" requiring numbers as "n"'), /takes numbers values only/);
-    assert.equal(await is('n'), 'log: G');
+    await run('get "G" as "m"');
+    for (const name of ['n', 'm']) {
+      await assert.rejects(run(`save "word" requiring numbers as "${name}"`), /takes numbers values only/);
+      assert.equal(await is(name), 'log: G', name);
+    }
     // Given twice over, one name is let go at once.
     await run('given "x" is "G"');
     await run('get "N" as "x", then forget "x"');

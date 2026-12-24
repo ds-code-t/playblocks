@@ -61,6 +61,7 @@ import {
   type Slot,
   isCount,
   isPluralAlone,
+  rangeOf,
   readsMember,
   checkQuantifiedSlots,
   countWordOf,
@@ -2425,7 +2426,7 @@ function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
 defineBinder('save', (v) => {
   const a = need(v.a, v, 'what it saves');
   if (typeOf(a) === 'Passkey') return { passkey: 'save' };
-  const out: Unworded = collected(operand(a, v.ctx)) ?? { ...readSlot(a, v) };
+  const out: Unworded = { ...readWhole(a, v) };
   for (const o of many(v.node.options)) applySaveOption(out, o, v);
   return out;
 });
@@ -2476,12 +2477,15 @@ function collected(o: Operand): Pick<StepAction, 'get' | 'fromIt'> | undefined {
     : { get: { query }, fromIt: true };
 }
 
-defineBinder('get', (v) => {
-  const a = need(v.a, v, 'what it gets');
+defineBinder('get', (v) => readWhole(need(v.a, v, 'what it gets'), v));
+/**
+ * What a get reads and a save keeps. A name with no quotes stands for what it names, one of several too: a kept
+ * thing is that thing, as in `click {{row}}`.
+ */
+function readWhole(a: Reading, v: VerbInput): Partial<StepAction> {
   const got: Partial<StepAction> = collected(operand(a, v.ctx)) ?? readSlot(a, v);
-  // A name with no quotes stands for what it names, one of several too: a kept thing is that thing, as in `click {{row}}`.
   return got.lex || (typeof a === 'string' && isReference(a)) ? { ...got, whole: true } : got;
-});
+}
 // `replace every zip-code in "{{note}}" with "XXXXX"`: a new value, made of the one it looks in.
 defineBinder('replace', (v) => {
   const { what: noun, in: inside, that } = need(v.a, v, 'what it replaces') as N;
@@ -3572,7 +3576,7 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
     const need: 'every' | 'any' | 'no' | 'count' =
       said === 'every' || said === 'any' || said === 'no'
         ? (said as 'every' | 'any' | 'no')
-        : isNode(det)
+        : isNode(det) || rangeOf(what)
           ? 'count'
           : 'every';
     return {

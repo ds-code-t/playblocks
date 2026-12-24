@@ -27,6 +27,7 @@ import {
   step,
   type Run,
   runAs,
+  tellHard,
   tellSoft,
   testAround,
   useSoftEnd,
@@ -102,12 +103,18 @@ export function unanswered<T>(fn: () => Promise<T>): Promise<T> {
 /** Whether a word around what runs answers for a failure in it (`try`, `or`, `if able to`). */
 export const answered = (): boolean => softZone.getStore() === false;
 
+/** What a record says of an error. */
+const failureOf = (err: Error): Failure => ({
+  message: err.message,
+  ...(err instanceof PbError ? { code: err.code } : {}),
+});
+
 /** Record a failed check without stopping the test. One that failed after its test was over is thrown, as such. */
 export function softFail(err: Error): void {
   const late = failedLate(err);
   if (late) throw late;
   maskError(err);
-  const failure: Failure = { message: err.message, ...(err instanceof PbError ? { code: err.code } : {}) };
+  const failure = failureOf(err);
   outcome().softs.push(failure);
   tellSoft(failure);
   recordEvent({ type: 'soft-failure', message: err.message });
@@ -147,6 +154,7 @@ export function hardFail(err: Error): boolean {
   const o = outcome();
   if (!o.walking || groupZone.getStore()) return false;
   o.hard ??= err;
+  tellHard(failureOf(err));
   return true;
 }
 
@@ -215,17 +223,18 @@ interface Guarded<T> {
  */
 export async function guarded<T>(how: IfItFails, fn: () => Promise<T>): Promise<Guarded<T>> {
   const began = testAround();
-  const o = outcome();
   const softs: Failure[] = [];
-  const hardBefore = o.hard;
+  const hards: Failure[] = [];
   try {
-    const value = await hearSofts(softs, () =>
-      how === 'stop'
-        ? fn()
-        : groupZone.run(true, () => (how === 'soft' ? softZone.run(true, fn) : throwing(fn))),
+    const value = await hearSofts(
+      softs,
+      () =>
+        how === 'stop'
+          ? fn()
+          : groupZone.run(true, () => (how === 'soft' ? softZone.run(true, fn) : throwing(fn))),
+      hards,
     );
-    if (o.hard !== hardBefore)
-      return { ok: false, value, status: 'failed', error: { message: o.hard!.message } };
+    if (hards.length) return { ok: false, value, status: 'failed', error: hards[0] };
     if (softs.length) return { ok: false, value, status: 'soft-failed', error: softError(softs) };
     return { ok: true, value, status: 'passed' };
   } catch (e) {
@@ -235,10 +244,7 @@ export async function guarded<T>(how: IfItFails, fn: () => Promise<T>): Promise<
     // What a test left running is told whatever word stands in front of it.
     const late = failedLate(e, began);
     if (late) throw late;
-    const error: Guarded<T>['error'] = {
-      message: (e as Error).message,
-      ...(e instanceof PbError ? { code: e.code } : {}),
-    };
+    const error: Guarded<T>['error'] = failureOf(e as Error);
     if (how === 'stop') throw e;
     if (how === 'soft') {
       hearSofts(softs, () => softFail(e as Error));

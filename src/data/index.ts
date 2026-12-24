@@ -9,6 +9,8 @@ export {
   hearSofts,
   unheard,
   tellSoft,
+  tellHard,
+  endedAs,
   forgiveSofts,
   type Failure,
   softError,

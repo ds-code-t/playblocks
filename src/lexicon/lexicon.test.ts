@@ -773,6 +773,23 @@ describe('positions', () => {
     );
     assert.equal(warned.length, 1);
   });
+  test('a range wants as many as it says, and one that holds fewer is not there', async () => {
+    const page = tree({ type: 'Page', kids: [row('a', 'b'), row('c')] });
+    const ev = new Evaluator(adapter(page));
+    const take = async (src: string) =>
+      (await ev.targets(actionQuery(src).query)).items.map((x) => ('node' in x ? textOf(x.node) : x.value));
+    assert.deepEqual(await take('the first 2 Cells'), ['a', 'b']);
+    assert.deepEqual(await take('the last 3 Cells'), ['a', 'b', 'c']);
+    // Counted from both ends, it says no number.
+    assert.deepEqual(await take('the 2nd to last Cells'), ['b', 'c']);
+    await assert.rejects(take('the first 4 Cells'), /the first 4 Cell: 3 found, and it needs 4/);
+    await assert.rejects(take('the last 4 Cells'), /the last 4 Cell: 3 found, and it needs 4/);
+    await assert.rejects(take('the 2nd to 5th Cells'), /Cell 2 to 5: 2 found, and it needs 4/);
+    await assert.rejects(take('any Cell in the first 3 Rows'), /the first 3 Row: 2 found, and it needs 3/);
+    const { pass, passed, members } = await check(page, 'the first 4 Cells exist');
+    assert.deepEqual([pass, passed, members], [false, 3, 4]);
+    assert.equal((await check(page, 'the first 3 Cells exist')).pass, true);
+  });
   test('every Nth, from either end, counting restarting in a range', async () => {
     assert.deepEqual(await find(cells, 'every 2nd Cell'), ['2', '4', '6', '8', '10', '12', '14', '16']);
     assert.deepEqual(everyNth([1, 2, 3, 4, 5, 6], { n: 2, fromEnd: true }), [5, 3, 1]);

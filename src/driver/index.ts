@@ -14,6 +14,7 @@ export { contentWords, styledLetters } from './letters.ts';
 export {
   aimed,
   buttonGesture,
+  type DragTo,
   type Driver,
   type Gesture,
   gestureKind,

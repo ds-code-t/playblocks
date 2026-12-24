@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { flow, runOf, step, withScope } from '../data/index.ts';
 import { inBackground, waitFor } from './background.ts';
-import { attempt, log, softFail, verify } from './outcome.ts';
+import { attempt, hardFail, log, softFail, verify, walk } from './outcome.ts';
 
 /** A run that goes on until it is told how to end. */
 function held(): { run: () => Promise<string>; pass(v: string): void; fail(why: string): void } {
@@ -172,17 +172,84 @@ test('what fails softly in a run in the background is told of that run, and of w
     assert.deepEqual(told('Soft totals').slice(0, 2), ['soft-failed', false]);
     assert.deepEqual(told('block').slice(0, 2), ['soft-failed', false]);
     assert.equal((runOf('start')!.Totals as { $status: string }).$status, 'failed');
+    // One that says itself what its failure is worth is its own too, whichever is over first.
+    for (const ifItFails of ['ignore', 'soft'] as const)
+      for (const first of ['the run', 'the flow'] as const) {
+        const more = held();
+        const begin = flow('Begin', async () => {
+          inBackground('Own', first === 'the run' ? checks : () => more.run().then(checks), { ifItFails });
+          await later();
+        });
+        const as = `${ifItFails}, ${first}`;
+        await begin({}, { as });
+        more.pass('');
+        await later();
+        assert.deepEqual(told(as).slice(0, 2), ['passed', true], as);
+      }
   }));
 
-test('a flow that runs itself is told of until the outer run is over', () =>
+test('a hard failure under walk is told of what it is in, and of none that goes on beside it', () =>
+  withScope('test', 'walk', async () => {
+    const [ends, wait] = [held(), held()];
+    const fails = async () => {
+      await wait.run();
+      assert.equal(hardFail(new Error('no Save Button')), true);
+    };
+    const walked = walk(() =>
+      Promise.all([
+        log('a block', ends.run, { name: 'block', type: 'container' }),
+        flow('Export', () => ends.run())({}, { as: 'export' }),
+        log('the block', () => step('in it', fails, { name: 'in it' }), {
+          name: 'its block',
+          type: 'container',
+        }),
+      ]),
+    );
+    await later();
+    wait.pass('');
+    await later();
+    ends.pass('done');
+    await assert.rejects(walked, /no Save Button/);
+    for (const name of ['block', 'export']) assert.deepEqual(told(name).slice(0, 2), ['passed', true], name);
+    for (const name of ['in it', 'its block'])
+      assert.deepEqual([...told(name).slice(0, 2), told(name)[3]], ['failed', false, 'no Save Button'], name);
+  }));
+
+test('a block that runs in the background under its own name is one run', () =>
+  withScope('test', 'a block', async () => {
+    const wrong = () => Promise.reject(new Error('no stock'));
+    const blocks = { attempt, verify, log } as const;
+    for (const [how, block] of Object.entries(blocks) as [string, typeof attempt][]) {
+      const run = held();
+      inBackground(how, () => block('ship it', run.run, { name: how }));
+      let over = false;
+      const waits = waitFor(how).then(() => (over = true));
+      await later();
+      assert.deepEqual([over, told(how)[0], told(how)[4]], [false, 'running', 1], how);
+      run.pass('');
+      await waits;
+      assert.deepEqual(told(how), ['passed', true, true, undefined, 1], how);
+    }
+    inBackground('Up', () => attempt('ship it', wrong, { name: 'Up' }));
+    assert.equal(await waitFor('Up'), false);
+    assert.deepEqual([told('Up')[2], told('Up')[4]], [false, 1]);
+  }));
+
+test('a flow that runs itself, by itself or through another, is told of until the outer run is over', () =>
   withScope('test', 'itself', async () => {
-    for (const how of ['in front', 'in the background'] as const) {
+    for (const [how, through] of [
+      ['in front', false],
+      ['in the background', false],
+      ['in front', true],
+      ['in the background', true],
+    ] as const) {
       const [inner, outer] = [held(), held()];
       const pay: () => Promise<unknown> = flow('Pay', async () => {
         if (told('Pay')[4] === 2) return inner.run();
-        await pay();
+        await (through ? checkout() : pay());
         return outer.run();
       });
+      const checkout = flow('Checkout', () => pay());
       await withScope('test', how, async () => {
         const run =
           how === 'in front' ? pay() : (inBackground('Pay', pay, { ...soft, noKey: true }), waitFor('Pay'));

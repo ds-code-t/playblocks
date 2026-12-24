@@ -19,7 +19,7 @@ export type {
   Value,
   ValueList,
 } from './tree.ts';
-export { allOfIt, areValues, eachNamed, isCount, isPlural, isPluralAlone, isValue } from './tree.ts';
+export { allOfIt, areValues, eachNamed, isCount, isPlural, isPluralAlone, isValue, rangeOf } from './tree.ts';
 export { asKind, cameSaid, fillsSlot, notFilled, type OfKind, type Slot } from './slot.ts';
 export {
   coreOverrides,
@@ -40,6 +40,7 @@ import './types/index.ts';
 export { numberTyped, pointedNumber } from './types/number.ts';
 export {
   type Adapter,
+  type Compared,
   Evaluator,
   everyNth,
   foundName,

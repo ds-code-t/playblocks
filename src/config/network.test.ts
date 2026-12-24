@@ -117,6 +117,7 @@ test('a certificate or proxy error is named as the likely root cause where the n
   // Who asked for a login is told only where a proxy stands between.
   const office = net({ proxies: { office: { url: 'http://office:1' } }, proxy: 'office' });
   assert.match(says(page('ERR_INVALID_AUTH_CREDENTIALS'), office)!, /the proxy, or the site itself, asked/);
+  assert.equal(says(page('ERR_INVALID_AUTH_CREDENTIALS')), undefined);
   const call = (cause: object) => new PbError('E_ASSERT', 'call x: expected status 200, got 407', { cause });
   assert.match(says(call({ status: 407 }))!, /the proxy asked for a login/);
   assert.match(

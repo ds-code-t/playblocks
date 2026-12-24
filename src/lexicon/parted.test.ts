@@ -89,6 +89,24 @@ test('the words a text was not to hold stand at a letter of it', () => {
   assert.equal(thereSaid('Ada Lane', 'Lane'), '');
   assert.equal(thereSaid(text, 'Bo'), '');
   assert.equal(thereSaid(text, ''), '');
+  // Of a list the item, of keys and values the key: nobody is shown the letters of either.
+  const names = Array.from({ length: 5000 }, (_, i) => (i === 3210 ? 'zed' : `n${i}`));
+  assert.equal(thereSaid(names, 'zed'), ' (it is there in item 3211)');
+  assert.equal(thereSaid(names, 'n2'), '');
+  assert.equal(thereSaid({ first: text, note: 'zed' }, 'zed'), ' (it is there in "note")');
+});
+
+test('where two texts part, laid out in two ways, is where the first of them that differ begins', () => {
+  const lines = Array.from({ length: 4000 }, (_, i) => `  row  ${i} is here`);
+  for (const at of [900, 2500, 3999]) {
+    const [a, b] = [[...lines], lines.map((l) => l.trim().replace('  ', ' '))];
+    a[at] = `  row  ${at} is there`;
+    const [upTo, other] = [a.slice(0, at), b.slice(0, at)].map((x) => x.join('\n').length + 1);
+    const n = `  row  ${at} is `.length;
+    const said = `from letter ${upTo! + n + 1} of the first and ${other! + n - 3 + 1} of the second on`;
+    for (const adverb of [undefined, 'loosely'])
+      assert.equal(partSaid(a.join('\n'), b.join('\n'), { adverb }), ` (they differ ${said})`, `${at}`);
+  }
 });
 
 test('a secret tells nothing of itself where two part', () => {

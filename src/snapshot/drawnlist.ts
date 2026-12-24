@@ -134,6 +134,18 @@ function* callings(p: Part, control: Element): Generator<string> {
   while (e !== control && (e = e.parentElement) && e !== control);
 }
 
+/**
+ * Whether an element from the words of a part up to the control says that it shows what asks for a choice
+ * (`data-placeholder`, as Radix marks it while nothing is chosen): with no words, or with those very ones.
+ */
+function marksPrompt(p: Part, control: Element): boolean {
+  for (let e: Element | null = p.at.el; e; e = e === control ? null : e.parentElement) {
+    const says = e.getAttribute('data-placeholder');
+    if (says !== null && (/^(?:true)?$/.test(says) || norm(says) === norm(p.words))) return true;
+  }
+  return false;
+}
+
 const isChosen = (p: Part, control: Element): boolean =>
   [...callings(p, control)].some((c) => CHOSEN.test(c));
 
@@ -143,7 +155,8 @@ const isChosen = (p: Part, control: Element): boolean =>
  */
 const asks = (p: Part, control: Element, chosen: Set<string>): boolean =>
   !chosen.has(norm(p.words)) &&
-  [...callings(p, control)].some((c) => PROMPT.test(c) && (!CHOSEN.test(c) || FAINT.test(c)));
+  (marksPrompt(p, control) ||
+    [...callings(p, control)].some((c) => PROMPT.test(c) && (!CHOSEN.test(c) || FAINT.test(c))));
 
 /** Whether parts are several things chosen, a chip each: each stands alone in a box made as those beside it are. */
 function inChips(parts: Part[]): boolean {

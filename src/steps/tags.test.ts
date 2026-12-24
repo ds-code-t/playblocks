@@ -275,6 +275,12 @@ test('a comparing word asks its need of a value; a thing stands for the value re
     'ensure the "Due" Text date is after "2026-12-24" date plus 3 months',
   ])
     assert.equal(refusal(line), undefined, line);
+  assert.match(
+    refusal('ensure the "Due" Text is before about 40 seconds')?.message ?? '',
+    /needs the tag dated, which the value "40 seconds" does not carry/,
+  );
+  // Months are no kind of value that a text alone is read as: what they are, their unit says as the line runs.
+  assert.equal(refusal('ensure the "Term" Text is at least 3 months'), undefined);
   // `between` has no place for an adverb, so none is offered.
   assert.doesNotMatch(
     refusal('ensure the "Total" Text is between "a" and "b"')?.message ?? 'alphabetically',

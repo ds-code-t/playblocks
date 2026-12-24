@@ -190,9 +190,17 @@ export function driverSurface(
       if (away !== undefined) throw noPointer(away);
       await giving(
         onto ? [from, onto] : [from],
-        (x, i) => (i ? x : pressed(x)),
-        ([at, over]) =>
-          drag(at!.ref, 'by' in to ? { dx: to.by.x, dy: to.by.y, path } : { ref: over!.ref, path }),
+        // It is let go over the thing itself, where a press on it would go.
+        (x, i) => (i ? { ref: x.ref, ...(nowOf(x).press ? {} : { spot: pressed(x).spot }) } : pressed(x)),
+        ([at, over]) => {
+          const from = at!.spot;
+          return drag(
+            at!.ref,
+            'by' in to
+              ? { dx: to.by.x, dy: to.by.y, path, from }
+              : { ref: over!.ref, path, from, on: over!.spot },
+          );
+        },
       );
     },
     // As it is now: an element held says what it was when it was found.

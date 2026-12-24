@@ -70,10 +70,13 @@ export function onForget(fn: (map: ValueMap, name: string) => void): void {
   forgetListeners.push(fn);
 }
 
-/** Let a saved value go, with its history, and tell of it; true when it was here. */
-export function letGo(map: ValueMap, name: string): boolean {
+/**
+ * Let a saved value go, with its history, and tell of it; true when it was here. A name that a line gives (`given`)
+ * is told of where nothing is kept under it yet, too.
+ */
+export function letGo(map: ValueMap, name: string, given = false): boolean {
   if (map.of?.has(name)) letGo(map.of, name);
-  const was = map.forget(name);
+  const was = map.forget(name) || given;
   if (was) for (const fn of forgetListeners) fn(map, name);
   return was;
 }

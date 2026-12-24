@@ -91,8 +91,9 @@ export function inBackground(
     });
   // Running now. What the named step or flow it runs tells of itself is told of this run.
   const run = beginHere(name, { noKey: opts.noKey });
-  // Started inside a `verify`, its failure counts softly, as any step's there.
-  const how = opts.ifItFails ?? (isSoft() ? 'soft' : 'stop');
+  // Started inside a `verify`, which answers for it, its failure counts softly, as any step's there.
+  const answersFor = isSoft();
+  const how = opts.ifItFails ?? (answersFor ? 'soft' : 'stop');
   const entry: Pending = { name, root, run, how, promise: Promise.resolve() };
   // In the scope it was started from: that says whose run it is, however long it goes on. It is a group of its
   // own there, as a flow is: who acts in it, and what a line of it sets, is its own, and the test's stays the test's.
@@ -118,10 +119,9 @@ export function inBackground(
           { background: true },
         ),
       );
+    const runs = () => (how === 'stop' ? guarded('ignore', () => unanswered(go)) : guarded(how, go));
     // Where nothing around it answers for it, nothing around it hears of what fails softly in it either.
-    const r = await (how === 'stop'
-      ? unheard(() => guarded('ignore', () => unanswered(go)))
-      : guarded(how, go));
+    const r = await (answersFor && how !== 'stop' ? runs() : unheard(runs));
     entry.over = true;
     endScope(own);
     run.tell({

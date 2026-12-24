@@ -160,8 +160,8 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
         within: isData(opts.within) ? undefined : opts.within,
       })) as N[];
     },
-    async state(n, s) {
-      if (!isData(n)) return inner.state(n, s);
+    async state(n, s, type) {
+      if (!isData(n)) return inner.state(n, s, type);
       if (inner.truth && asksTruth(s)) return countsAs(n.value, s, inner.truth);
       const t = dataText(n);
       if (s === 'empty') return t === '';
@@ -231,9 +231,9 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
     },
     // has a value: the page's own rule; a data element's
     // value is unset, null or empty text when it has none.
-    async hasValue(n) {
+    async hasValue(n, type) {
       if (isData(n)) return !(n.value === undefined || n.value === null || n.value === '');
-      return inner.hasValue ? inner.hasValue(n) : (await inner.text(n)) !== '';
+      return inner.hasValue ? inner.hasValue(n, type) : (await inner.text(n)) !== '';
     },
     value: inner.value?.bind(inner),
     holdsReference: inner.holdsReference?.bind(inner),

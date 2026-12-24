@@ -59,10 +59,13 @@ export type SignalMap = Record<string, SignalDef | 'off'>;
 /**
  * A line of the log, or a failure's message, that says what the network said: PlayBlocks' own naming of the
  * cause, the error of a page that did not load, of a request or of a service call, by its code or its words.
- * What a step or a check quotes stands after a quotation mark, and is no word of the network's.
+ * What a step or a check quotes stands after a quotation mark, and is no word of the network's, but in the reply of
+ * a call that came back with an error, as the log keeps it: a quoted text would have its marks escaped.
  */
-const byNetwork = (kind: string, codes: string, words: string): string =>
-  `/^(?:\\w*Error: )?(?:likely root cause \\(${kind}\\)|\\w+\\.\\w+: (?:${words})|[^"'\\n]*\\bnet::ERR_(?:${codes}))/im`;
+const byNetwork = (kind: string, codes: string, words: string): string => {
+  const asked = `\\w+\\.\\w+: (?:${words})`;
+  return `/^(?:\\w*Error: )?(?:likely root cause \\(${kind}\\)|${asked}|[^"'\\n]*\\bnet::ERR_(?:${codes}))|\\{"status":0,"error":"${asked}/im`;
+};
 
 /** What says that a certificate, or the proxy, is what stopped the test: a signal and a possible cause alike. */
 export const NETWORK_SAYS = {

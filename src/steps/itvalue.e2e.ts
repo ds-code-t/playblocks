@@ -110,6 +110,19 @@ for (const how of ['page', 'session'] as const) {
         `setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<button>Late</button>'), 200)`,
       );
       assert.deepEqual(await did('get the "Later" Button or the "Late" Button, then click it'), ['Late']);
+      // Where only a part of the first is there, the next is taken.
+      const group = '((the "Archive" Button and the "Nope" Button) or the "Delete" Button)';
+      assert.deepEqual(await did(`get ${group}, then click it`), ['Delete']);
+      // The first is a list where it says so, of values too; and a name that nothing was saved as is none.
+      await run(`get every number in "a 12" or "lit", then save "{{$type(it)}}" as "t"`);
+      assert.equal(resolve('{{t}}'), 'array');
+      await run('get {{nickname}} or "none" as "nick", then save {{nick}} as "called"');
+      assert.equal(resolve('{{called}}'), 'none');
+      assert.deepEqual(await did('save {{nickname}} or the "Delete" Button as "b", then click it'), [
+        'Delete',
+      ]);
+      await run('save "Al" as "nickname", then save {{nickname}} or "none" as "called"');
+      assert.equal(resolve('{{called}}'), 'Al');
       // One in every row is one of each.
       await run('save the 1st Cell in every Row as "firsts"');
       assert.deepEqual(resolve('{{$all(firsts).text}}'), ['A-1', 'A-2']);

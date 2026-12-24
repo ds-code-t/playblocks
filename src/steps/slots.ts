@@ -71,7 +71,7 @@ function filledText(src: string, typed = false): string | undefined {
 
 /** The names given with `as` in each test: a line's and a loop's own, which are over when it is. */
 const given = new WeakMap<Scope, Set<string>>();
-/** The names each test let go of (`forget`): something was saved under them. */
+/** The names each test let go of (`forget`): something was saved under them, or a line gave them. */
 const forgotten = new WeakMap<Scope, Set<string>>();
 const testAround = (): Scope => data.scope.find('test') ?? rootOf(data.scope);
 const note = (of: typeof given, name: string): void => {
@@ -80,7 +80,10 @@ const note = (of: typeof given, name: string): void => {
 };
 /** A line or a loop gives a name to what it found (`as "row"`). */
 export const noteGiven = (name: string): void => note(given, name);
-onForget((_map, name) => note(forgotten, name));
+onForget((_map, name) => {
+  note(forgotten, name);
+  given.get(testAround())?.delete(name.trim());
+});
 
 /** Whether anything has a name; what a given line's name says is worked out by the step that uses it, and may be a thing. */
 function hasName(name: string): boolean {

@@ -8,7 +8,7 @@ import { data, EndSignal, lookUp, parsePath, tellRun, useRow, ValueMap } from '.
 import { recordEvent } from '../records/index.ts';
 import { PbError, valueShort } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
-import { type Operand, saysOne, standsFor } from '../lexicon/index.ts';
+import { type Operand, rangeOf, saysOne, standsFor } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
   forUse,
@@ -153,7 +153,7 @@ export function noneForEvery(what: string, written = `for every ${what}`, found 
 export const needOf = (many: Description | Operand): 'every' | 'count' | 'any' =>
   !('kind' in many) || many.kind !== 'thing'
     ? 'every'
-    : many.count
+    : many.count || rangeOf(many)
       ? 'count'
       : many.quant === 'any'
         ? 'any'

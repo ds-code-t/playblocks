@@ -496,15 +496,26 @@ export function useSoftEnd(fail: typeof softEnd): void {
   softEnd = fail;
 }
 
-/** What hears of the soft failures in what runs here, and what does around it. */
+/** How a step went that came to its end, by the failures in it: what its record says. */
+export function endedAs(softs: Failure[], hards: Failure[]): Record<string, unknown> {
+  const $status = hards.length ? 'failed' : softs.length ? 'soft-failed' : 'passed';
+  const $error = hards.length ? { ...hards[0], soft: false } : softs.length ? softError(softs) : undefined;
+  return { $status, $passed: !$error, ...($error ? { $error } : {}) };
+}
+
+/** What hears of the failures in what runs here, and what does around it. */
 interface Hearing {
   softs: Failure[];
+  hards: Failure[];
   around?: Hearing;
 }
 const hearing = new AsyncLocalStorage<Hearing | undefined>();
-/** Do something, each soft failure in it noted in `softs`: none of what goes on beside it. */
-export const hearSofts = <T>(softs: Failure[], fn: () => T): T =>
-  hearing.run({ softs, around: hearing.getStore() }, fn);
+/**
+ * Do something, each soft failure in it noted in `softs`, and in `hards` each that stopped a step and was kept
+ * for the end (`walk`): none of what goes on beside it.
+ */
+export const hearSofts = <T>(softs: Failure[], fn: () => T, hards: Failure[] = []): T =>
+  hearing.run({ softs, hards, around: hearing.getStore() }, fn);
 /** Do something whose soft failures are its own to tell: nothing around it hears of them. */
 export const unheard = <T>(fn: () => T): T => hearing.run(undefined, fn);
 /** Whatever this happens in, the innermost first. */
@@ -514,6 +525,10 @@ function* hearers(): Generator<Hearing> {
 /** Tell all that this happens in of a soft failure. */
 export function tellSoft(failure: Failure): void {
   for (const h of hearers()) h.softs.push(failure);
+}
+/** Tell the same of a failure that stops the steps after it, and not what is around them (`walk`). */
+export function tellHard(failure: Failure): void {
+  for (const h of hearers()) h.hards.push(failure);
 }
 /** What failed softly in all that this happens in counts no more. */
 export function forgiveSofts(): void {
@@ -679,6 +694,7 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
     step: outer.step,
   };
   const softs: Failure[] = [];
+  const hards: Failure[] = [];
   let forced = false;
   const body = () =>
     blockChain.run(chain, () =>
@@ -732,16 +748,13 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
               });
             throw e;
           }
-          // Passed means no error and no soft failure inside (unless an end step forced a pass).
-          const soft = softs.length > 0 && !forced;
+          // Passed means no error and no failure inside (unless an end step forced a pass).
           if (run)
             run.tell(
               {
                 ...(out === undefined ? {} : { $RETURN: out }),
-                $status: soft ? 'soft-failed' : 'passed',
+                ...endedAs(forced ? [] : softs, forced ? [] : hards),
                 $endedAt: Date.now(),
-                $passed: !soft,
-                ...(soft ? { $error: softError(softs) } : {}),
               },
               true,
             );
@@ -753,7 +766,7 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
   const begun = (me: RunningStep) => {
     chain.step = me;
   };
-  return await runSteps(() => hearSofts(softs, () => reported(title, body, { box: opts.box, begun })));
+  return await runSteps(() => hearSofts(softs, () => reported(title, body, { box: opts.box, begun }), hards));
 }
 
 /** Whether a name of a group is handed over: a loop's own ($current, $loop) and its row itself are not. */

@@ -39,6 +39,7 @@ import { ledOf, ledTo } from './led.ts';
 import { holdFrame } from './heldframe.ts';
 import { trustedKeys } from './profiles.ts';
 import { elementHeld } from './seen.ts';
+import { stepInput } from './watching.ts';
 
 /** A page as the finder's host: its frame is the page's one capture of the moment (`pageFrame`). */
 function pageHost(page: Page): DriverHost {
@@ -63,7 +64,8 @@ function pageHost(page: Page): DriverHost {
       const at = hit === undefined ? undefined : snap.byRef.get(`n${hit}`);
       return !!at && n.el.contains(at.el);
     },
-    input: (fn) => fn(),
+    // What it scrolls or opens to show a thing is the step's input too: a page may load what comes into view.
+    input: (fn) => stepInput(page, fn),
   };
   return h;
 }

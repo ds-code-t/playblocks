@@ -954,11 +954,15 @@ export function tellsState(state: string, type?: string): boolean {
   return !!stateRow(state)?.snapshot || stateByVariant(state, type).own.size > 0;
 }
 
-/** The types in force that say for themselves how a state shows, in their own part or a variant's. */
+/** The types in force that say how a state shows where that is not said of every element, by themselves or by a variant. */
 export function typesTelling(state: string): string[] {
+  const ofAll = slotOf(undefined, 'states', state)?.from;
   return typeNames('in force')
     .map((t) => t.name)
-    .filter((t) => !!slotOf(t, 'states', state) || stateByVariant(state, t).own.size > 0);
+    .filter((t) => {
+      const way = slotOf(t, 'states', state);
+      return (!!way && way.from !== ofAll) || stateByVariant(state, t).own.size > 0;
+    });
 }
 
 /** Whether a definition in force says how a state shows, on any type at all. */

@@ -106,3 +106,34 @@ test('a kept thing', async ({ page }) => {
 `,
   );
 });
+
+test('a pressed button is told as a Toggle was, and a box by its label, kept or not', async (t) => {
+  await run(
+    t,
+    `
+test('pressed for a moment', async ({ page }) => {
+  await page.setContent('<button aria-pressed="false">Bold</button><button aria-pressed="false">Never</button>'
+    + '<label><input type="checkbox">News</label>');
+  await page.waitForTimeout(150);
+  await pb('save the "Bold" Button as "bold"');
+  await pb('save the "Never" Button as "never"');
+  const set = (on) => page.evaluate((x) => {
+    document.querySelector('button').setAttribute('aria-pressed', String(x));
+    document.querySelector('input').checked = x;
+  }, on);
+  await set(true);
+  await page.waitForTimeout(150);
+  await set(false);
+  await page.waitForTimeout(150);
+  for (const what of ['the "Bold" Toggle', '{{bold}}', 'the "News" Checkbox'])
+    for (const how of ['checked', 'filled', 'unchecked']) await holds(what + ' was ' + how);
+  for (const what of ['the "Never" Toggle', '{{never}}']) {
+    await holds(what + ' was unchecked');
+    for (const how of ['checked', 'filled']) await no(what + ' was ' + how);
+  }
+  await holds('the "News" Checkbox contained "News"');
+  await no('no Checkbox contained "News"');
+});
+`,
+  );
+});

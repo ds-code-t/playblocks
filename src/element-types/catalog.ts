@@ -103,7 +103,22 @@ export const CATALOG: Record<string, Category> = {
     example: 'ensure the "Dark mode" Toggle is checked',
     value: 'checked',
     roles: [],
-    variants: [{ usual: 'checkbox' }, { query: 'role=switch OR css=[aria-pressed]' }],
+    variants: [
+      { usual: 'checkbox' },
+      { query: 'role=switch' },
+      {
+        name: 'pressed button',
+        query: 'css=[aria-pressed]',
+        // It is ticked by being pressed; one pressed partly is neither, and not empty.
+        states: {
+          checked: 'builtin:pressed',
+          unchecked: 'builtin:unpressed',
+          empty: 'builtin:unpressed',
+          blank: 'builtin:unpressed',
+          filled: 'css=:not([aria-pressed="false"])',
+        },
+      },
+    ],
     routes: CONTROL,
   },
   switch: {

@@ -146,8 +146,10 @@ test('a line that asks more of a thing it finds by its words answers as one that
     ['ensure no Checkbox containing "Forget" is visible and checked', true],
     ['get every Checkbox, then ensure exactly 1 of them that contains "Remember" is checked', true],
     ['get every Textbox, then ensure exactly 1 of them that contains "Email" is visible', false],
-    // A check of the thing is of what it holds, and not of its label.
-    ['ensure the 1st Checkbox contains "Remember"', false],
+    // A box says what stands in its label, in a check of it as where it is found by it; a field, what it holds.
+    ['ensure the 1st Checkbox contains "Remember"', true],
+    ['ensure no Checkbox contains "Remember"', false],
+    ['ensure no Textbox contains "Email"', true],
     ['ensure exactly 1 Element contains "Remember me"', true],
     ['ensure no Element contains "trash"', true],
     ['ensure no Element contains "Quiet"', true],
