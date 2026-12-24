@@ -1,9 +1,9 @@
 # Chat "pass-5fd-1223"
 
-status: active
+status: ended
 purpose: Take step 5fd of docs/plan.md: the second pass of step 5de (a secret in the picture of a page that moves)
 started: 2026-12-24T01:40:21Z
-last seen: 2026-12-24T05:27:18Z
+last seen: 2026-12-24T05:27:21Z
 inbox mark: 2026-12-24T05:25:11Z
 
 ## Log
@@ -17,3 +17,4 @@ inbox mark: 2026-12-24T05:25:11Z
 - 2026-12-24T04:48:17Z 5fd: all runs done, the page is being written; a last look at the newest main (79f7ebd58) stands
 - 2026-12-24T05:10:49Z 5fd: the page is written and committed here; every part of npm run check but the unit tests is green, those run now, then it goes on main (a page alone)
 - 2026-12-24T05:27:18Z released step-5fd: the second pass of step 5de is on main (3d0be5d32): guards and 24 put-backs hold; seven finds, one of them new and urgent
+- 2026-12-24T05:27:21Z ended: Step 5fd done: docs/review/2026-12-23-5de-second-pass.md is on main; its finds are with lead-1222
