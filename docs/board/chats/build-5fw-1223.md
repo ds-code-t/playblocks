@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5fw of docs/plan.md, urgent for the first: a loop over them by one look, the small points of the pass of 5cp, and what step 5ft left, to completion
 started: 2026-12-24T06:11:30Z
 last seen: 2026-12-24T06:39:24Z
-inbox mark: 2026-12-24T06:25:52Z
+inbox mark: 2026-12-24T06:36:11Z
 
 ## Log
 - 2026-12-24T06:11:31Z started: Take step 5fw of docs/plan.md, urgent for the first: a loop over them by one look, the small points of the pass of 5cp, and what step 5ft left, to completion
