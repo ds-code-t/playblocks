@@ -71,7 +71,12 @@ test('what may fill an input of several kinds is what a run of the flow takes, e
     (await offers('text/number')).map((x) => x.text),
     ['"Ada Lovelace"', '"42" number', '"-3.5" number', '"1,234.50" number'],
   );
-  for (const kind of ['date', 'Row/date', 'red/text', '@dated', '@orderable']) {
+  // One that a tag takes as it came is no number: the offer under a type is of that type.
+  const orders = (await offers('@orderable')).map((x) => x.text);
+  assert.ok(orders.includes('"42" number') && !orders.includes('"42"'), orders.join());
+  assert.ok(orders.includes('"$12.50"'), orders.join());
+  assert.ok((await offers('size/text')).some((x) => x.text === '"2 MB" size'));
+  for (const kind of ['date', 'Row/date', 'red/text', '@dated', '@orderable', '@sized', 'size/text']) {
     const all = await offers(kind);
     assert.equal(new Set(all.map((x) => x.text)).size, all.length, kind);
     assert.ok(all.some((x) => x.group === 'values'));

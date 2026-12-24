@@ -2,7 +2,7 @@
 // input), written as a slot of a line writes them and read by the one reader there is (the grammar's).
 import { type Definitions, kindsWritten, slotWritten, takes, wordsFor } from '../backbone/index.ts';
 import { getTestScope, globalDefinition, NamedElement, onGives, onInput, thingKept } from '../data/index.ts';
-import { asKind, convert, type OfKind, standsFor, valueTypeDef } from '../lexicon/index.ts';
+import { asKind, convert, type OfKind, standsFor, textOf, typeOf, valueTypeDef } from '../lexicon/index.ts';
 import { PbError, withArticle } from '../registry/index.ts';
 import { addSecret, hasReference } from '../template/index.ts';
 import { onGivenKinds, stepEngine } from './core.ts';
@@ -81,18 +81,19 @@ interface Fill {
 
 /**
  * What an input of a kind may be set to: each value type as it says it is written, three of its ways at
- * most. Where the input takes several kinds, a text may be of more than one of them: it stands there with its
- * type behind it, and one that no type settles is left out.
+ * most. Where the input takes several types, a text may be of more than one of them, or be taken for
+ * another or for none: it stands there with its type behind it, and one that no type settles is left out.
  */
 export function fillsOf(written: string): Fill[] {
   const { listed = [], values = [], things = [] } = kindsOf(written);
   const text = (x: string) => JSON.stringify(x);
-  const fits = (v: unknown): boolean => {
+  /** What the input holds once it is set to a value: which type it is of, and its text. */
+  const held = (v: unknown): string | undefined => {
     try {
-      inputOf(v, { name: '', kind: written, what: '' });
-      return true;
+      const got = inputOf(v, { name: '', kind: written, what: '' });
+      return JSON.stringify([typeOf(got) ?? 'text', textOf(got)]);
     } catch {
-      return false;
+      return undefined;
     }
   };
   const fills = [
@@ -100,9 +101,11 @@ export function fillsOf(written: string): Fill[] {
     ...values.flatMap((kind) => {
       const ways = Object.keys(valueTypeDef(kind)?.reads ?? {}).slice(0, 3);
       return (ways.length ? ways : ['…']).flatMap((w): Fill[] => {
-        if (values.length + things.length + listed.length === 1 || fits(w))
+        if (values.length + things.length + listed.length === 1)
           return [{ group: 'values', kind, text: text(w) }];
-        return fits(convert(w, kind)) ? [{ group: 'values', kind, text: `${text(w)} ${kind}` }] : [];
+        const typed = held(convert(w, kind));
+        if (typed === undefined) return [];
+        return [{ group: 'values', kind, text: held(w) === typed ? text(w) : `${text(w)} ${kind}` }];
       });
     }),
     ...things.map((kind): Fill => ({ group: 'things', kind, text: `the "…" ${kind}` })),

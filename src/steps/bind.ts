@@ -149,11 +149,12 @@ function cannot(n: N | undefined, line: string, what: string, cause?: string): P
 function slotIn(tok: string, c: BindCtx): Slot | undefined {
   const slot = slotWritten(tok);
   if (!slot) return undefined;
-  const { things, values } = slotTakes(c.engine.defs, slot);
+  const { things, values, by } = slotTakes(c.engine.defs, slot);
   return {
     written: slot.written,
     ...(things.length ? { things } : {}),
     ...(values.length ? { values } : {}),
+    ...(by ? { by } : {}),
   };
 }
 

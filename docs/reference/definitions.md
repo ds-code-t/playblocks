@@ -327,7 +327,7 @@ A way a slot says what may fill it, in front of its colon (`'number: {{x}}'`): w
 | --- | --- | --- |
 | `~none` | Beside other kinds: the slot may be filled with nothing, and then vanishes from the line. | `ensure the "Name" Text '~adverb/~none: {{how}}' equals "ada"` |
 | `a kind of word` | One word of that kind, or of what such words build (`~claim`: a state, a claim verb, a relation or an order word): the mark ~ and its name. `~any` takes any one word. It is filled before the line is read. | `'~verb: {{how}}' the "Save" Button` |
-| `a tag` | Anything that carries the tag: the mark @ and its name. | `enter "Ada" into '@typeable: {{field}}'` |
+| `a tag` | Anything that carries the tag: the mark @ and its name. A plain text is the name of a thing, or is read as a value type that carries the tag where it can be only that one; where it could be several it stays a text. | `enter "Ada" into '@typeable: {{field}}'` |
 | `a value type` | A value of that type or a variant of it, written in lowercase; a plain text that fills it is read as one. `data` takes any value. | `enter 'number: {{amount}}' into the "Amount" Textbox` |
 | `an element type` | A thing of that type or a variant of it, written with its capital; a plain text that fills it is its name. | `click 'Button: {{target}}'` |
 | `listed words` | One of the words written out, and no other. It is filled before the line is read, and each reads. | `'click/double-click: {{how}}' the "Report" Row` |

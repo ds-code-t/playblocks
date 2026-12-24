@@ -34,7 +34,8 @@ export const SLOT_KINDS: { key: string; about: string; example: string }[] = [
   },
   {
     key: 'a tag',
-    about: 'Anything that carries the tag: the mark @ and its name.',
+    about:
+      'Anything that carries the tag: the mark @ and its name. A plain text is the name of a thing, or is read as a value type that carries the tag where it can be only that one; where it could be several it stays a text.',
     example: `enter "Ada" into '@typeable: {{field}}'`,
   },
   {
@@ -80,6 +81,8 @@ export interface Slot {
 }
 
 const NONE = '~none';
+/** The value type every value is of. */
+const ANY_VALUE = 'data';
 const ANY = '~any';
 
 /** The slot a text in single quotes is; undefined for any other text. */
@@ -312,8 +315,10 @@ function wordKinds(defs: Definitions): Map<string, string[]> {
 export interface SlotTakes {
   /** The element types a thing that fills it may be; a tag's are those that carry it. */
   things: string[];
-  /** The value types a value that fills it may be. */
+  /** The value types a value that fills it may be; a tag's are those that carry it. */
   values: string[];
+  /** The same by the kinds that name them, where one is a tag: a type itself, or the tag with those types. */
+  by?: { kind: string; types: string[] }[];
   /** The words written out. */
   listed: string[];
   /** The kinds of word one of whose words may fill it. */
@@ -325,17 +330,23 @@ export interface SlotTakes {
 /** What may fill a slot, from its kinds. */
 export function takes(defs: Definitions, kinds: readonly SlotKind[]): SlotTakes {
   const out: SlotTakes = { things: [], values: [], listed: [], words: [], none: false };
+  const by: NonNullable<SlotTakes['by']> = [];
   for (const k of kinds)
     if (k.is === 'thing') out.things.push(k.name);
-    else if (k.is === 'value') out.values.push(k.name);
+    else if (k.is === 'value') by.push({ kind: k.name, types: [k.name] });
     else if (k.is === 'listed') out.listed.push(k.name);
     else if (k.is === 'word') out.words.push(...k.kinds);
     else if (k.is === 'none') out.none = true;
-    else
-      for (const w of defs.words)
-        if ((w.kind === 'type' || w.kind === 'valuetype') && tagsOf(defs, w).includes(k.name))
-          out[w.kind === 'type' ? 'things' : 'values'].push(w.key);
-  return out;
+    else {
+      const carry = (kind: string) =>
+        defs.words.filter((w) => w.kind === kind && tagsOf(defs, w).includes(k.name)).map((w) => w.key);
+      out.things.push(...carry('type'));
+      // `data` carries a tag for what is written with no type said, and that is a text.
+      const types = carry('valuetype').filter((t) => t !== ANY_VALUE);
+      if (types.length) by.push({ kind: `@${k.name}`, types });
+    }
+  out.values = [...new Set(by.flatMap((b) => b.types))];
+  return by.some((b) => b.kind.startsWith('@')) ? { ...out, by } : out;
 }
 
 /** What may fill a slot of a line in force: its kinds were read with the line. */

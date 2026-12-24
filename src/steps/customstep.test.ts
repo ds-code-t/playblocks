@@ -316,3 +316,15 @@ test('a live session runs none, and says where one runs', async () => {
     process.chdir(was);
   }
 });
+
+test('a slot that is a tag: what a line writes carries it, or the line does not read', async () => {
+  await run('profile.new', 'Scales');
+  const says = (line: string) => why(line, ['default', 'Scales']);
+  assert.ok(
+    (await add('project/Scales', 'weigh (what: @sized) up to (most: @orderable)', { run: '() => 1' })).ok,
+  );
+  assert.equal(says(`'(weigh ("Ada") up to (5))'`), 'it reads');
+  assert.equal(says(`'(weigh ({{names}}) up to ("$5"))'`), 'it reads');
+  assert.equal(says(`'(weigh (5) up to (5))'`), '(what) takes what carries @sized, and this is the number 5');
+  assert.match(says(`'(weigh ("Ada") up to ("lots"))'`), /^\(most\) takes what carries @orderable/);
+});

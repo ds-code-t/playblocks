@@ -115,7 +115,7 @@ export function customStepsIn(
  */
 export function mayBe(
   said: { thing: string } | { type: string } | { written: string } | { number: string },
-  { things, values, listed }: SlotTakes,
+  { things, values, listed, by }: SlotTakes,
 ): boolean {
   const aValue = values.length > 0 || listed.length > 0;
   if ('thing' in said) return aValue || things.some((t) => t === said.thing || !neverBoth(t, said.thing));
@@ -125,9 +125,16 @@ export function mayBe(
     return (
       aValue && (said.type === 'text' || listed.length > 0 || values.some((v) => sameLine(v, said.type)))
     );
-  // A bare number is no text: one that is meant as its digits stands in quotes.
+  // A bare number is no text: one that is meant as its digits stands in quotes. For a tag it is a number alone.
   if ('number' in said)
-    return listed.includes(said.number) || values.some((v) => v !== 'text' && mayRead(said.number, v));
+    return (
+      listed.includes(said.number) ||
+      (by ?? [{ kind: '', types: values }]).some(({ kind, types }) =>
+        kind.startsWith('@')
+          ? types.some((v) => sameLine(v, 'number'))
+          : types.some((v) => v !== 'text' && mayRead(said.number, v)),
+      )
+    );
   return listed.includes(said.written) || values.some((v) => mayRead(said.written, v));
 }
 

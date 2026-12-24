@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { data, withScope } from '../data/index.ts';
+import { data, flow, withScope } from '../data/index.ts';
 import { runSentence } from './run.ts';
 
 let browser: Browser;
@@ -123,6 +123,39 @@ test('a slot for a value: a text is read as its kind, anything else is of it alr
     data.set('t', 'Save');
     await run(`click the 'text: {{t}}' Button`);
     assert.equal(await page.title(), 'button Save');
+  }));
+
+flow('Weigh', { inputs: { most: { kind: '@orderable' } } }, async ({ most }) => most);
+
+test('a slot, and an input, whose kind is a tag of value types takes whatever carries it', () =>
+  inTest(async () => {
+    // A number, an amount of money or a length of time: it stays the text it is.
+    data.set('a', '0420');
+    await run(`enter '@orderable: {{a}}' into the "Amount" Textbox`);
+    assert.equal(await amount(), '0420');
+    await run(`ensure '@orderable: {{a}}' is greater than 5`);
+    await run(`ensure '@orderable: {{a}}' equals "0420"`);
+    // One type and its variants: it is of that type, with its members.
+    data.set('a', '$5');
+    await run(`ensure '@orderable: {{a}}'s amount is 5`);
+    data.set('d', '2026-12-24');
+    await run(`ensure '@dated: {{d}}' is before "2027-01-01"`);
+    await run(`ensure '@dated: {{d}}'s month is 12`);
+    data.set('a', 'Ada');
+    await run(`ensure '@sized: {{a}}' is "Ada"`);
+    await assert.rejects(
+      run(`ensure '@orderable: {{a}}' is greater than 5`),
+      /takes what carries @orderable \(a number, .* and more\), and \{\{a\}\} holds "Ada"/,
+    );
+    await run(`run "Weigh" passing "most" set to "42" as "w"`);
+    assert.equal(data.get('w'), '42');
+    // What a thing holds is asked as a text is.
+    await run(`run "Weigh" passing "most" set to the "5" Button as "w"`);
+    assert.equal(data.get('w'), '5');
+    await assert.rejects(
+      run(`run "Weigh" passing "most" set to the "Save" Button as "w"`),
+      /the most of .*Weigh.* is what carries @orderable .*, and this is "Save"/,
+    );
   }));
 
 test('a thing or a value: where it stands says which, and a text that could be both is refused', () =>

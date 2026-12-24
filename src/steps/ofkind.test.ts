@@ -7,6 +7,7 @@ import { putDefinitions } from '../registry/index.ts';
 import { resolve, resolveAsync } from '../template/index.ts';
 import { stepEngine } from './core.ts';
 import type { FunctionSays } from './functions.ts';
+import { holdsKind } from './ofkind.ts';
 import './index.ts';
 
 const stops = (template: string, why: RegExp) => assert.throws(() => resolve(template), why);
@@ -65,6 +66,27 @@ test('an input is read as its kind; a value that is none names the input and the
   stops('{{$pbTimes()}}', /the size of \$pbTimes is a number, and this is nothing/);
   stops('{{$pbTimes(5, "sideways")}}', /the how of \$pbTimes is "up" or "down", and this is "sideways"/);
   stops('{{$pbTimes(5, "up", 1, 9)}}', /\$pbTimes takes 3 \(size, how, by\), and this call gives 4/);
+});
+
+test('an input whose kind is a tag takes what carries it, and hands it on', (t) => {
+  functions(t, {
+    pbMore: { inputs: { of: { kind: '@orderable' } }, run: ({ of }) => `${typeof of} ${of}` },
+    pbDay: { inputs: { of: { kind: '@dated' } }, run: ({ of }) => of.day },
+    pbSize: { inputs: { of: { kind: '@sized' } }, gives: '@orderable', run: ({ of }) => of.length },
+  });
+  assert.equal(resolve('{{$pbMore("042")}}'), 'string 042');
+  assert.equal(resolve('{{$pbMore(42)}}'), 'number 42');
+  assert.equal(resolve('{{$pbMore("$5")}}'), 'object $5');
+  assert.equal(resolve('{{$pbDay("2026-12-24")}}'), 24);
+  assert.equal(resolve('{{$pbSize("Ada")}}'), 3);
+  assert.equal(resolve('{{$pbSize([1, 2])}}'), 2);
+  stops('{{$pbMore("many")}}', /the of of \$pbMore is what carries @orderable \(.*\), and this is "many"/);
+  stops('{{$pbSize(5)}}', /the of of \$pbSize is what carries @sized \(.*\), and this is the number 5/);
+  // The code of a custom step asks the same.
+  assert.deepEqual(
+    [holdsKind('42', '@orderable'), holdsKind('Ada', '@orderable'), holdsKind(5, '@sized')],
+    [true, false, false],
+  );
 });
 
 test('an input that is a type is given the thing, and one that is a value what the thing holds', async (t) => {
