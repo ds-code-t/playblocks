@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5gx of docs/plan.md, urgent: a kept thing in a list drawn anew is itself, and what else the pass of 5dv found, to completion
 started: 2026-12-24T09:20:08Z
-last seen: 2026-12-24T11:04:20Z
+last seen: 2026-12-24T11:24:10Z
 inbox mark: 2026-12-24T10:57:18Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-24T10:57:18Z
 - 2026-12-24T09:52:16Z mends of 1 to 5 stand and pass on a page and a session; now the guards of the neighbours, React and Vue, cost
 - 2026-12-24T10:21:12Z findings 1 to 5 mended and green on their cases; neighbours on Chrome under way, then guards (finding 6), React and Vue, cost
 - 2026-12-24T11:04:20Z React, Vue, Ant Design and Material UI right on a page and a session; measuring cost, then the guards
+- 2026-12-24T11:24:10Z changed what step-5gx touches
