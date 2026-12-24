@@ -12,7 +12,7 @@ import { allOfIt, type Operand, rangeOf, textOf } from '../lexicon/index.ts';
 import { currentSettings, reachOf, runReachOf, setSettings, type SettingsPatch } from '../settings/index.ts';
 import { applyOverrides, type LookMode, type Query, query, type SNode, Snapshot } from '../snapshot/index.ts';
 import { recordEvent, unfilledDetail } from '../records/index.ts';
-import { currentScope, data, EndSignal, maskError, runInScope, type Scope } from '../data/index.ts';
+import { currentScope, EndSignal, maskError, runInScope, type Scope } from '../data/index.ts';
 import { maskText, maskValue } from '../template/index.ts';
 import { type Answer, Answers, noDialog, readyAll, unspoken } from './answers.ts';
 import { betweenPhrases } from './between.ts';
@@ -92,6 +92,7 @@ import {
   storedItems,
   switchedOn,
 } from './loop.ts';
+import type { Loop } from './passes.ts';
 import { fromHere } from './session.ts';
 import { actAs, needActing } from './users.ts';
 import type { IfItFails } from './modes.ts';
@@ -851,7 +852,7 @@ function onDriver(
       const placed = await atKept(many, keptHere);
       await each(each1, { ...placed, every: true, plural: false }, (n) => visit({ snap: h.last!, node: n }));
     },
-    async repeatEach(a, c, body) {
+    async repeatEach(a, c, loop, body) {
       st = c;
       const e = a.each!;
       if (e.need === 'no') {
@@ -874,13 +875,14 @@ function onDriver(
       if (e.need === 'every' && !nodes.length && !values.length)
         noneForEvery(e.what, e.written, 'nodes' in got ? got.gone : 0);
       for (const [i, item] of values.entries()) {
-        startPass(item, i + 1, e.context || !!e.as);
+        startPass(item, i + 1, e.context || !!e.as, loop);
+        if (!(await loop.goesOn(i))) return;
         if (e.as) namesHere().set(e.as, item);
         await body({ ...c, gave: { value: item } });
       }
       if (!nodes.length) return;
       const pass = async (n: PageNode, k: number) => {
-        startPass(copyOf(n.snap, n.node), k + 1, false);
+        startPass(copyOf(n.snap, n.node), k + 1, false, loop);
         const named = 'named' in got ? got.named?.[k] : undefined;
         // What `them` are is over with the line: each is found again by its own words.
         const theirs = allOfIt(a.lex!.query!);
@@ -889,10 +891,9 @@ function onDriver(
         const ref = itself(n);
         await body({ ...c, ...(e.context || e.as ? { scope: ref } : {}), prev: ref, gave: undefined });
       };
-      const passes = await eachMember(a.lex!.query!, nodes, e.need === 'any', pass, e.written, so);
+      const passes = await eachMember(a.lex!.query!, nodes, e.need === 'any', pass, e.written, so, loop);
       if (e.need === 'every' && !passes) noneForEvery(e.what, e.written, so ?? nodes.length);
     },
-    pass: (k) => data.scope.set('$loop', k),
     inPass: (c) => ({ ...c }),
     async ahead(a, next) {
       // "click X, then accept the Dialog": the answer is set before the click, so the dialog the
@@ -1014,7 +1015,8 @@ function onDriver(
 
   /**
    * Each member of a set in turn, or the `first` so many, held from the start by its identity (`inTurn`); how many
-   * were there. `written`: the loop or the context, which says of how many there it is to be.
+   * were there. `written`: the loop or the context, which says of how many there it is to be; `loop`: whose passes
+   * they are, where it is a loop.
    */
   async function eachMember(
     q: Operand,
@@ -1023,6 +1025,7 @@ function onDriver(
     visit: (n: PageNode, k: number) => Promise<unknown>,
     written: string,
     first?: number,
+    loop?: Loop,
   ): Promise<number> {
     // They are asked for where the loop stands, not in the pass that is over.
     const here = st;
@@ -1035,6 +1038,7 @@ function onDriver(
       for (;;) {
         const at = await inTurn(turns, i, { what: 'repeat: item', any });
         if (!at) break;
+        if (loop && !(await loop.goesOn(done))) return done;
         if (!(await turns.tried(i, () => visit({ snap: at.snap, node: at.node }, i)))) continue;
         done++;
         break;

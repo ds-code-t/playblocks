@@ -48,6 +48,13 @@ test('the loop limit is a default whenever row: a loop row of a block stops a lo
   });
   expect(passes).toBe(3);
   expect(data.get('loop')).toBe('stopped');
+  // A loop in a line is a loop too.
+  await pb('whenever a loop runs over 3 passes, save "cut" to the test as "line"', async () => {
+    passes = 0;
+    await pb('6 times:', async () => void passes++);
+  });
+  expect(passes).toBe(3);
+  expect(data.get('line')).toBe('cut');
   profile({ whenever: { 'loop limit': 'off' } });
   expect(await repeat(5, async () => {})).toBe(5);
 });

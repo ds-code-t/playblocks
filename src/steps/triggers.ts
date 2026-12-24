@@ -14,6 +14,7 @@
 // or the test while it runs. Past its limit it stops the step at the next phrase or loop pass (never
 // with the browser half-acting), and the row's step runs: failing the test, or a cleanup after which
 // the test goes on.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Page, TestInfo } from '@playwright/test';
 import { cleaningUp, currentScope, hasEnded, type Scope } from '../data/index.ts';
 import { documentIn, shot } from '../driver-browser/index.ts';
@@ -73,6 +74,9 @@ const readTo = (ti: TestInfo): Read => ({
   mark: eventsAfter().mark,
   row: watchRows(ti).at(-1)?.seq ?? 0,
 });
+
+/** Inside a whenever line's own step: what that step does fires none of them. */
+export const inTrigger = new AsyncLocalStorage<true>();
 
 const started = new WeakMap<object, number>();
 /** How often each whenever line of a test has fired, and when it last did. */

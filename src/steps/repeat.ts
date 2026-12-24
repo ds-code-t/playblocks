@@ -4,24 +4,16 @@
 // or the bottom (checked after each pass, so the steps run once before the first check). Every
 // pass gives its steps a counter (the pass number, from 1). A safety limit (passes and time) makes
 // a condition that never comes true an error instead of an endless loop: running out always throws.
-import type { TriggerItem } from '../settings/index.ts';
-import { fires, mayFire, stopIfTold } from './triggers.ts';
-import { recordEvent } from '../records/index.ts';
-import { currentTestInfo, data, step } from '../data/index.ts';
+import { stopIfTold } from './triggers.ts';
+import { currentScope, data, step, withScope } from '../data/index.ts';
 import { durationMs } from '../lexicon/index.ts';
 import { later, PbError, valueShort } from '../registry/index.ts';
 import { hasReference, isReference, resolveAsync, truthy } from '../template/index.ts';
 import { noneForEvery, startPass, switchedOn } from './loop.ts';
-import { inPlace, itemsOf, pb, stopIfLate } from './run.ts';
+import { Loop } from './passes.ts';
+import { inPlace, itemsOf, pb, rowStep, stopIfLate } from './run.ts';
 import { readQuery } from './bind.ts';
-import {
-  currentSettings,
-  rowsInForce,
-  runProfileBodies,
-  type SettingsPatch,
-  startProfile,
-} from '../settings/index.ts';
-import { currentScope, markLoop, setLoopPass, withScope } from '../data/index.ts';
+import { currentSettings, runProfileBodies, type SettingsPatch, startProfile } from '../settings/index.ts';
 
 /** A condition: a function (its value read by the false-values rule), a value ({{x}}), or a check phrase. */
 type RepeatCondition = string | (() => unknown | Promise<unknown>);
@@ -51,9 +43,9 @@ export interface RepeatOptions {
   check?: 'top' | 'bottom';
   /** The name the pass number (from 1, of elements the place among them, `{{$loop}}` in every loop) is saved under, for the steps inside (default "pass"). */
   counter?: string;
-  /** Safety limit: the most passes (default 1000). */
+  /** Safety limit: the most passes (default: what the whenever row `loop limit` says, 1000). */
   max?: number;
-  /** Safety limit: the most time, in ms or as text ("5 minutes"; default 10 minutes). */
+  /** Safety limit: the most time, in ms or as text ("5 minutes"; default: what that row says, 10 minutes). */
   maxTime?: number | string;
   /** The step title in the report (default: what the slot says). */
   title?: string;
@@ -62,9 +54,6 @@ export interface RepeatOptions {
   /** Disabled: kept in the code and skipped, with the steps inside. */
   skip?: boolean;
 }
-
-const MAX_PASSES = 1000;
-const MAX_TIME = 10 * 60_000;
 
 async function holds(c: RepeatCondition): Promise<boolean> {
   if (typeof c === 'function') return truthy(await c());
@@ -186,63 +175,28 @@ export async function repeat(
     return o.while !== undefined ? holds(o.while) : !(await holds(o.until!));
   };
   return step(title, async () => {
-    // "Remember within the loop" finds this scope.
-    markLoop(currentScope());
     if (o.profile) await startProfile(currentScope(), o.profile);
+    // What the block says itself holds in place of what the `loop limit` row says.
+    const own = {
+      ...(o.max === undefined ? {} : { passes: o.max }),
+      ...(o.maxTime === undefined ? {} : { over: durationMs(o.maxTime) }),
+    };
+    const loop = new Loop(title, { own, stopped: (row) => rowStep(row) });
     /** How many passes ran. */
     let ran = 0;
     let gone = false;
-    const started = Date.now();
-    // The loop limit is PlayBlocks' default whenever row "loop limit", switched off by name
-    // (whenever: { 'loop limit': 'off' }). The block's own max and maxTime still win.
-    const limit = rowsInForce(currentSettings()).triggers['loop limit'] ?? 'off';
-    const lim = limit !== 'off' && limit.on === 'loop' ? limit : undefined;
-    const max = o.max ?? (limit === 'off' ? Number.POSITIVE_INFINITY : (lim?.passes ?? MAX_PASSES));
-    const until =
-      started +
-      (o.maxTime !== undefined
-        ? durationMs(o.maxTime ?? MAX_TIME)
-        : limit === 'off'
-          ? Number.POSITIVE_INFINITY
-          : (lim?.over ?? MAX_TIME));
     for (;;) {
       if (!bottom && !(await go())) break;
-      if (ran >= max || Date.now() > until)
-        throw new PbError(
-          'E_TIMEOUT',
-          `${title} ran out: ${ran} passes${Date.now() > until ? ', out of time' : ''}`,
-          {
-            possibleCause: 'this may be because the condition never ended the loop before its max or maxTime',
-          },
-        );
       // A watchdog trigger stopped the step this loop is in, or the test: stop between passes.
       stopIfTold();
       await stopIfLate();
-      // A loop watchdog in force (whenever a loop runs over …), one that a pass switched on too: past it, the
-      // loop stops between passes and the row's step runs (failing the test, or a cleanup the test goes on from).
-      const dog = Object.entries(rowsInForce(currentSettings()).triggers).find(
-        (e): e is [string, TriggerItem] => {
-          const [name, d] = e;
-          if (name === 'loop limit' || d === 'off' || d.on !== 'loop') return false;
-          const over = d.over !== undefined && Date.now() - started > d.over;
-          return ((d.passes !== undefined && ran >= d.passes) || over) && mayFire(currentTestInfo(), name, d);
-        },
-      );
-      if (dog) {
-        fires(currentTestInfo(), dog[0]);
-        recordEvent({ type: 'trigger', name: dog[0], on: 'loop', stopped: true });
-        const { cleanup, names } = dog[1];
-        if (cleanup) await pb(cleanup, names ? { defines: names } : {});
-        break;
-      }
+      if (!(await loop.goesOn(ran))) return ran;
       // An element's pass is numbered by its place among them.
       const pass = (one ?? ran) + 1;
-      // Per-pass caching in definitions sees the pass.
-      setLoopPass(currentScope(), pass);
+      loop.pass(pass);
       // The condition reads the counter too; a pass is a group of its own, which its row and what is
       // saved `to the parent` in it end with.
       data.scope.set(counter, pass);
-      data.scope.set('$loop', pass);
       await withScope('step', `pass ${pass}`, async () => {
         if (rows) startPass(rows[pass - 1], pass, true);
         const item = list?.items[pass - 1];

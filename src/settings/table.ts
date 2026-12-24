@@ -1028,7 +1028,7 @@ export const SETTINGS = {
     about:
       "Switch named whenever rows for this block and what is inside it: name: 'off' switches one off (PlayBlocks' default rows: screenshot after each page interaction, keep page before each element action, loop limit; or a row from above, named by its line), name: 'on' switches on a default that is off by default (accessibility snapshot, audit snapshot, wait for loading, pause). Whenever rows themselves are whenever lines, never settings.",
     example: "whenever: { screenshot: 'off' }",
-    session: { why: 'whenever rows run in a test' },
+    session: { why: 'whenever rows run in a test', but: 'whenever.loop limit' },
     value: named(choice(['on', 'off']), {
       // A row of the project's own goes by its line.
       check: known(

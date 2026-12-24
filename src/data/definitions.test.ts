@@ -8,17 +8,15 @@ import {
   type Definition,
   type DefinitionContext,
   type DefinitionUsed,
-  currentScope,
   data,
   defineValue,
   generate,
   inPhrases,
   keptTogether,
-  markLoop,
+  loopIn,
   namedElement,
   onDefinitionUse,
   phraseBegins,
-  setLoopPass,
   undefineValue,
   useCall,
   defines,
@@ -67,17 +65,17 @@ test('ready-made caching: once per test, per step, per pass, for a time; the tra
       assert.notEqual(s2, s1[0]);
       // Per pass of the nearest loop.
       await withScope('step', 'loop', () => {
-        markLoop(currentScope());
-        setLoopPass(currentScope(), 1);
+        const pass = loopIn();
+        pass(1);
         const p1 = resolve('{{pbPerPass}}');
         assert.equal(resolve('{{pbPerPass}}'), p1);
         // A loop inside has values of its own, and leaves this pass its one.
         withScope('step', 'inner loop', () => {
-          setLoopPass(currentScope(), 1);
+          loopIn()(1);
           assert.notEqual(resolve('{{pbPerPass}}'), p1);
         });
         assert.equal(resolve('{{pbPerPass}}'), p1);
-        setLoopPass(currentScope(), 2);
+        pass(2);
         assert.notEqual(resolve('{{pbPerPass}}'), p1);
       });
     });
@@ -101,6 +99,30 @@ test('ready-made caching: once per test, per step, per pass, for a time; the tra
     assert.equal(resolve('{{pbForTime}}'), 2);
   } finally {
     undefineValue('pbForTime');
+  }
+});
+
+test('a loop inside another in one scope is a loop of its own each time it runs', () => {
+  let n = 0;
+  defineValue(
+    'pbShared',
+    cache.oncePerPass(() => ++n),
+  );
+  const seen: unknown[] = [];
+  try {
+    withScope('test', 'shared', () => {
+      const outer = loopIn();
+      for (const k of [1, 2]) {
+        outer(k);
+        // Of one pass alone, so nothing but which loop it is tells the two apart.
+        const inner = loopIn();
+        inner(1);
+        seen.push(resolve('{{pbShared}}'), resolve('{{pbShared}}'), resolve('{{$loop}}'));
+      }
+    });
+    assert.deepEqual(seen, [1, 1, 1, 2, 2, 1]);
+  } finally {
+    undefineValue('pbShared');
   }
 });
 

@@ -22,7 +22,7 @@ import type { Scope } from './scope.ts';
 interface DefinitionKeys {
   /** The scope the name is read from (the step using it). */
   step: number;
-  /** The nearest loop's scope, if any. */
+  /** The nearest loop, if any: each time one runs it is another. */
   loop?: number;
   /** That loop's pass number (from 1). */
   pass?: number;
@@ -81,24 +81,28 @@ export interface Definition {
   call?: string;
 }
 
-const ids = new WeakMap<Scope, number>();
+const ids = new WeakMap<object, number>();
 let idSeq = 0;
-const idOf = (s: Scope): number => {
+const idOf = (s: object): number => {
   let n = ids.get(s);
   if (n === undefined) ids.set(s, (n = ++idSeq));
   return n;
 };
 
-/** The pass each loop is on (`repeat` marks its scope): the loop, and the pass number. */
-const loops = new WeakMap<Scope, { readonly loop: Scope; readonly pass: number }>();
+/** The pass a scope is in: the loop that runs there, and the pass number. */
+const loops = new WeakMap<Scope, { readonly loop: object; readonly pass: number }>();
 
-/** Mark a scope as a loop (its passes share it). */
-export function markLoop(scope: Scope): void {
-  if (!loops.has(scope)) setLoopPass(scope, 0);
-}
-/** Set the pass a loop is on (from 1). */
-export function setLoopPass(scope: Scope, pass: number): void {
-  loops.set(scope, { loop: scope, pass });
+/**
+ * A loop begins in a scope; what is given back says which pass (from 1) its steps are in from there on:
+ * `{{$loop}}`, and what is made once for a pass. Each time a loop runs it is one of its own, also where one line
+ * holds several, whose scope is in the pass that began last.
+ */
+export function loopIn(scope: Scope = currentScope()): (pass: number) => void {
+  const loop = {};
+  return (pass) => {
+    loops.set(scope, { loop, pass });
+    scope.set('$loop', pass);
+  };
 }
 
 /** The scope each copy was made of. */
@@ -110,7 +114,7 @@ export function givenAlike(name: string, scope: Scope): Scope[] {
   return [...(of && def && scopeDefinition(of, name) === def ? givenAlike(name, of) : []), scope];
 }
 
-/** A copy of a scope reads as it stands: by the definitions it holds, and in the pass it is on where it is a loop. */
+/** A copy of a scope reads as it stands: by the definitions it holds, and in the pass it is in. */
 export function definesAlike(copy: Scope, of: Scope): void {
   copyOf.set(copy, of);
   const pass = loops.get(of);

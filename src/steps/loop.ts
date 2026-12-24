@@ -20,7 +20,7 @@ import { PbError, valueShort } from '../registry/index.ts';
 import { inLine } from '../driver/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { type Operand, rangeOf, saysOne, standsFor, type Value } from '../lexicon/index.ts';
-import { currentSettings } from '../settings/index.ts';
+import { currentSettings, type TriggerItem } from '../settings/index.ts';
 import {
   forUse,
   isExpression,
@@ -37,18 +37,20 @@ import { onlyPlaces } from './itvalue.ts';
 import type { IfItFails } from './modes.ts';
 import { onEachHeld } from './inownwords.ts';
 import { namedTarget } from './named.ts';
+import { Loop } from './passes.ts';
 import { timesOf } from './slots.ts';
 import { noneWillDo } from './tally.ts';
 import { TriggerStop } from './triggerstop.ts';
 import { workedHere } from './turns.ts';
 
 /**
- * What a pass of a loop saves for its steps: the item as {{$current}}, its place as {{$loop}} (from 1),
- * and, where `named` says so, a map's properties by their names.
+ * What a pass saves for its steps: the item as {{$current}}, its place as {{$loop}} (from 1), and, where
+ * `named` says so, a map's properties by their names. `loop`: the loop whose pass it is.
  */
-export function startPass(item: unknown, pass: number, named: boolean): void {
+export function startPass(item: unknown, pass: number, named: boolean, loop?: Loop): void {
   data.scope.set('$current', item);
-  data.scope.set('$loop', pass);
+  if (loop) loop.pass(pass);
+  else data.scope.set('$loop', pass);
   // A kept date or element is one value, whose parts are read by its own name.
   const row = named ? standsFor(item) : undefined;
   if (row && typeof row === 'object' && !Array.isArray(row)) useRow(row as Record<string, unknown>);
@@ -269,10 +271,13 @@ export interface LoopSide<C> {
     c: C,
     rest: (c: C) => Promise<unknown>,
   ): Promise<void>;
-  /** A `repeat` over each item a thing or a value names; the body is the rest of the line, and the steps nested under it. */
-  repeatEach(a: StepAction, c: C, body: (c: C) => Promise<unknown>): Promise<void>;
-  /** A loop's pass begins (from 1): `{{$loop}}`. */
-  pass(k: number): void;
+  /**
+   * A `repeat` over each item a thing or a value names, whose passes `loop` counts; the body is the rest of the
+   * line, and the steps nested under it.
+   */
+  repeatEach(a: StepAction, c: C, loop: Loop, body: (c: C) => Promise<unknown>): Promise<void>;
+  /** Do the step of a whenever line that stopped a loop; none where no whenever line is in force. */
+  stopped?(row: TriggerItem, c: C): Promise<unknown>;
   /** The place of one pass of a loop of times: what the pass scopes ends with it. */
   inPass(c: C): C;
   /** Run the steps nested under the line's colon, in the place the line has led to by its last phrase. */
@@ -558,8 +563,7 @@ async function runPhrases<C>(
     if (there || many || a.word === 'repeat') {
       if (there) result = await there(rest);
       else if (many) await side.eachContext(a, many, c, rest);
-      else if (a.loop) result = await loopPasses(a, side, c, (inner) => rest(side.inPass(inner)));
-      else await side.repeatEach(a, c, rest);
+      else result = await inPasses(a, side, c, rest);
       over();
       return result;
     }
@@ -612,45 +616,53 @@ async function guardGroup<C>(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** How long a loop runs at most, where the line says so (`until …, or the Step's round is greater than 5`). */
+const limitsOf = ({ loop }: StepAction) => (loop && 'limits' in loop ? loop.limits : undefined);
+
+/** Run the rest of a line in each pass of its loop: over things, so many times, or until a claim holds. */
+function inPasses<C>(
+  a: StepAction,
+  side: LoopSide<C>,
+  c: C,
+  rest: (c: C) => Promise<unknown>,
+): Promise<unknown> {
+  const { stopped } = side;
+  const loop = new Loop(a.each?.written ?? said(a), {
+    // A line that says itself how long its loop runs is held to that, not to what the `loop limit` row says.
+    ...(limitsOf(a) ? { own: { passes: undefined, over: undefined } } : {}),
+    ...(stopped ? { stopped: (row) => stopped(row, c) } : {}),
+  });
+  return a.loop
+    ? loopPasses(a, side, c, loop, (inner) => rest(side.inPass(inner)))
+    : side.repeatEach(a, c, loop, rest);
+}
+
 /**
- * `repeat N times` and `repeat until|while <claim> [or limits]`. A named limit ends the loop
- * quietly with true or false; with none, the safety limits (1000 passes, 10 minutes) apply and
- * running out fails (the wait rule, applied to repeat).
+ * `N times`, which gives how many ran, and `until <claim>`, which gives whether the claim came true: false where
+ * the line's own limit ended it, or a whenever line on loops.
  */
 async function loopPasses<C>(
   a: StepAction,
   side: LoopSide<C>,
   c: C,
+  loop: Loop,
   body: (c: C) => Promise<unknown>,
 ): Promise<unknown> {
   const h = a.loop!;
-  if (h.kind === 'times') {
-    const n = timesOf(h.times);
-    for (let k = 1; k <= n; k++) {
-      side.pass(k);
-      side.stop?.();
-      await body(c);
-    }
-    return n;
-  }
-  const limited = h.limits !== undefined;
-  const maxPasses = h.limits?.times ?? 1000;
-  const end = Date.now() + (h.limits?.ms ?? 10 * 60_000);
-  for (let pass = 1; ; pass++) {
-    side.pass(pass);
+  const n = h.kind === 'times' ? timesOf(h.times) : undefined;
+  const { times = Number.POSITIVE_INFINITY, ms = Number.POSITIVE_INFINITY } = limitsOf(a) ?? {};
+  const began = Date.now();
+  for (let ran = 0; ran !== n; ran++) {
+    if (n === undefined && ran) await sleep(currentSettings().checkGap ?? 200);
+    loop.pass(ran + 1);
     side.stop?.();
-    // The claim is checked before each pass.
+    // The claim is asked before each pass, and once more after the last that the line's own limit lets run.
     if (a.untilAction && (await holds(a.untilAction, side, c))) return true;
+    if (ran && (ran >= times || Date.now() - began > ms)) return false;
+    if (!(await loop.goesOn(ran))) return n === undefined ? false : ran;
     await body(c);
-    if (pass >= maxPasses || Date.now() > end) {
-      if (limited) return false;
-      throw new PbError('E_TIMEOUT', `${said(a)}: ran out (${pass} passes) before the claim came true`, {
-        possibleCause:
-          'this may be because the claim never came true; name a limit with or (or 3 minutes, or 5 times) to end it quietly with false',
-      });
-    }
-    await sleep(currentSettings().checkGap ?? 200);
   }
+  return n;
 }
 
 /** Does a condition hold now: a claim, a step that runs, a value's truth, or a chain of them. */

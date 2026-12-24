@@ -19,6 +19,20 @@ test('once per pass: the same value all through a pass, a new one each pass', as
   expect(new Set([seen[0], seen[2], seen[4]]).size).toBe(3);
 });
 
+test('once per pass of a loop written in a line, whatever the loop goes by', async () => {
+  data.set('orders', [{ id: 'A' }, { id: 'B' }, { id: 'C' }]);
+  for (const loop of ['3 times:', 'for every Data Row in {{orders}}:', 'until "{{$loop}}" is "4":']) {
+    const seen: string[] = [];
+    await pb(loop, async () => {
+      seen.push(String(resolve('{{passId}}')));
+      await pb('save "{{passId}}" as "again"');
+      expect(resolve('{{again}}')).toBe(seen.at(-1));
+    });
+    expect(seen.length).toBe(3);
+    expect(new Set(seen).size).toBe(3);
+  }
+});
+
 test('once per test: the same value all through the test; for a time: a new one once it is older', async () => {
   await pb('save "{{orderId}}" to the test as "order"');
   const first = data.get('order');

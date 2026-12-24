@@ -266,6 +266,7 @@ import {
   storedItems,
   switchedOn,
 } from './loop.ts';
+import type { Loop } from './passes.ts';
 import { keptWindow, pictureCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { maskLine, maskUnread } from './readas.ts';
@@ -284,6 +285,7 @@ import {
 import { feedOf, IsolatedWorld } from '../watch/index.ts';
 import {
   fireTriggersAt,
+  inTrigger,
   limitsItsSteps,
   notePhraseStart,
   stopIfTold,
@@ -795,6 +797,8 @@ interface EachOptions {
   shown?: string;
   /** The whole loop as the line says it. */
   written?: string;
+  /** The loop whose passes they are; none: a context over several. */
+  loop?: Loop;
 }
 
 /**
@@ -1008,16 +1012,21 @@ async function forEachItem(
   const from = ctx && got.turns && focusHere(ctx.ti);
   const turns = o.context ? got.turns?.(o.need === 'any') : undefined;
   let passes = 0;
+  /** A whenever line on loops ends this one before its next pass. */
+  const ended = async () => !!o.loop && !(await o.loop.goesOn(passes));
   for await (const k of turns?.order(items.length) ?? items.keys()) {
     const item = items[k];
     // A pass looks in its own element, wherever a step of the pass before went and stayed.
     if (from && passes) await returnTo(ctx, from);
-    startPass(item, k + 1, !!o.context && !turns);
-    if (!turns) await body(item, undefined, k, undefined);
-    else {
+    startPass(item, k + 1, !!o.context && !turns, o.loop);
+    if (!turns) {
+      if (await ended()) return items.length;
+      await body(item, undefined, k, undefined);
+    } else {
       const pass = async (here: Place) =>
         inPlace({ ...here, loop: undefined }, () => body(item, here, k, named?.[k]));
       let here = await turns.at(k);
+      if (here && (await ended())) return items.length;
       while (here && !(await turns.tried(k, () => pass(here!)))) here = await turns.at(k);
       if (!here) continue;
     }
@@ -2872,7 +2881,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     doneInNone(many, written, found);
     noActionLabel(a, 'empty');
   },
-  async repeatEach(a, ctx, rest) {
+  async repeatEach(a, ctx, loop, rest) {
     const e = a.each!;
     if (e.need === 'no') {
       // for no Row: runs nothing: the no-action label.
@@ -2884,7 +2893,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       query && (query.kind === 'thing' || query.kind === 'it' || isValue(query)) ? query : undefined;
     await forEachItem(
       set ?? e.what,
-      { need: e.need, first: e.first, context: e.context || !!e.as, shown: e.what, written: e.written },
+      { need: e.need, first: e.first, context: e.context || !!e.as, shown: e.what, written: e.written, loop },
       async (item, at, k, named) => {
         // What `them` are is over with the line: each is found again by its own words.
         const own = !set || set.kind === 'value' || allOfIt(set) ? undefined : set;
@@ -2900,7 +2909,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       ctx,
     );
   },
-  pass: (k) => data.scope.set('$loop', k),
+  stopped: rowStep,
   inPass: (ctx) => ({ ...PAGE_SIDE.enter(ctx), prev: undefined }),
   async under(ctx, last, value) {
     const { nested } = ctx;
@@ -3515,19 +3524,20 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   throw new PbError('E_ASSERT', `${said(a)}: no${none ? ', it did' : ''} (looked back to ${clock(since)})`);
 }
 
-const inTrigger = new AsyncLocalStorage<true>();
-
 /** A limit on the test's time in force here that is over stops what runs, its step done where the steps are. */
 export async function stopIfLate(ctx?: RunCtx): Promise<void> {
   if (inTrigger.getStore()) return;
   const { triggers, definedAt } = triggersInForce();
   const limits = triggersHere(triggers, definedAt).filter((x) => x.item.on === 'test time');
   if (!limits.length) return;
-  await stopOverTime(limits, info(), async ({ cleanup, names }) => {
-    if (!cleanup) return;
-    const how = { ...(ctx ? besideLine(ctx) : {}), ...(names ? { defines: names } : {}) };
-    await inTrigger.run(true, () => pb(cleanup, how));
-  });
+  await stopOverTime(limits, info(), (row) => rowStep(row, ctx));
+}
+
+/** Do the step of a whenever line whose limit is over, where the steps are: those of a line (`ctx`), or of the code. */
+export async function rowStep({ cleanup, names }: TriggerItem, ctx?: RunCtx): Promise<void> {
+  if (!cleanup) return;
+  const how = { ...(ctx ? besideLine(ctx) : {}), ...(names ? { defines: names } : {}) };
+  await inTrigger.run(true, () => pb(cleanup, how));
 }
 
 /** Fire the triggers in force `here` whose condition holds (not from inside a trigger's own action). */

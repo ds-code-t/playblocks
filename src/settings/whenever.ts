@@ -142,7 +142,7 @@ export const DEFAULT_ROWS: Record<string, { about: string; example: string }> = 
   },
   'loop limit': {
     about:
-      'Stops a loop that runs too long: more than 1000 passes or 10 minutes fails the step. On by default.',
+      "Stops a loop that runs too long, in a line or in code: more than 1000 passes or 10 minutes fails the step. One that says itself how long it runs (`or the Step's round is greater than 5000` after until, max and maxTime of a repeat) goes by that. On by default.",
     example: "whenever: { 'loop limit': 'off' }",
   },
   'wait for loading': {

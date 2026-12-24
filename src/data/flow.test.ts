@@ -25,7 +25,7 @@ import {
   savePlain,
   saveValue,
   Scope,
-  setLoopPass,
+  loopIn,
   setValue,
   step,
   undefineValue,
@@ -341,9 +341,10 @@ test('a value kept for a pass of a loop is, in the context a pass hands over, th
   const see = flow('See', async () => [data.get('ticket'), data.get('own')]);
   await inTest(async () => {
     const loop = currentScope().child('step', 'a loop');
+    const begin = loopIn(loop);
     const passes: { now: Scope; ticket?: unknown }[] = [];
     for (const pass of [1, 2, 3]) {
-      setLoopPass(loop, pass);
+      begin(pass);
       const at = loop.child('step', `pass ${pass}`);
       defines({ own: made }, at);
       const now = asItStands(at.child('step', 'a line'));
@@ -375,12 +376,13 @@ test('one that waits is kept for its pass too, while the next pass makes its own
   const see = flow('See', { inputs: { ticket: { kind: 'number' } } }, async ({ ticket }) => ticket);
   await inTest(async () => {
     const loop = currentScope().child('step', 'a loop');
+    const begin = loopIn(loop);
     defines({ ticket: slow }, loop);
     const run = (from: Scope) => runInScope(from, () => see({}, { context: true }));
-    setLoopPass(loop, 1);
+    begin(1);
     const first = asItStands(loop.child('step', 'pass 1'));
     assert.deepEqual(await Promise.all([run(first), run(first)]), [1, 1]);
-    setLoopPass(loop, 2);
+    begin(2);
     const second = asItStands(loop.child('step', 'pass 2'));
     assert.deepEqual(await Promise.all([run(second), run(first), run(second)]), [2, 1, 2]);
     assert.equal(n, 2);

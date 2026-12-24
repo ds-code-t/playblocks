@@ -123,10 +123,18 @@ test('each setting a line may set is read by the lines of a session, or its row 
     ).split(' '),
   );
   assert.deepEqual(
-    ['level', 'level.softFailure', 'timeline', 'timeline.bell', 'visual.score', 'network', 'signals.x'].map(
-      (key) => !!unreadOnSession(key),
-    ),
-    [false, true, false, true, true, true, true],
+    [
+      'level',
+      'level.softFailure',
+      'timeline',
+      'timeline.bell',
+      'visual.score',
+      'network',
+      'signals.x',
+      'whenever.loop limit',
+      'whenever.screenshot',
+    ].map((key) => !!unreadOnSession(key)),
+    [false, true, false, true, true, true, true, false, true],
   );
   assert.deepEqual(await onSession(['set the "stepPause" setting to 5']), [
     'set: stepPause 0 → 5, to the end of the session; no line of a session reads it: its lines come one call at a time',
