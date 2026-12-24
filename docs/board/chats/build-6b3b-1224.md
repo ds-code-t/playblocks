@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 6b-3b of docs/plan.md: the ledger as a map, to completion
 started: 2026-12-24T12:08:36Z
-last seen: 2026-12-24T13:45:00Z
+last seen: 2026-12-24T14:02:41Z
 inbox mark: 2026-12-24T13:59:46Z
 
 ## Log
