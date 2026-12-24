@@ -73,8 +73,17 @@ const steps = (page: Page) =>
       );
     return said(w.pbBlocks.save(w.pbWorkspace, '').blocks);
   }) as Promise<Line[]>;
-/** Let what an edit brings about happen: the line is read again a moment after it changes. */
-const settle = (page: Page) => page.waitForTimeout(600);
+/** Let what an edit brings about happen: the line is read again a moment after it changes, on a busy machine a longer one. */
+async function settle(page: Page): Promise<void> {
+  await page.waitForTimeout(600);
+  let was: string | undefined;
+  for (;;) {
+    const now = JSON.stringify(await steps(page));
+    if (now === was) return;
+    was = now;
+    await page.waitForTimeout(200);
+  }
+}
 const undone = (page: Page) => page.evaluate(() => (window as any).pbWorkspace.getUndoStack().length);
 
 /** Each act in turn: what it makes of the steps, one undo that takes all of it back, and one redo that brings it again. */

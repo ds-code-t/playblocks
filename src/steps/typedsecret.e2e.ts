@@ -206,7 +206,9 @@ test('groups', async ({ page }) => {
   const env = { ...process.env, PLAYBLOCKS_SECRET_CARD: '4539148803436467' };
   await assert.rejects(runTests(dir, {}, env), /1 failed/);
   const files = filesLeft(dir);
-  assert.deepEqual(standsIn(files, /4539 \d|1488 0|0343 6|\*{6} \d|\| \d|4539148/g), []);
+  // The digits of a time in Chrome's own trace are none of the card's.
+  const card = /4539 \d|1488 0|0343 6|\*{6} \d|\| \d|(?<!"(?:ts|tts|dur|tdur)":\d*)4539148/g;
+  assert.deepEqual(standsIn(files, card), []);
   const watched = files.find(([p]) => p.endsWith('watch.ndjson'))![1];
   assert.match(watched, /"text":"Checked \*{6}"/);
 });

@@ -1,4 +1,4 @@
-// A failed run, as an agent reaches it: a card the bank declines 300 ms after the click, and a check
+// A failed run, as an agent reaches it: a card the bank declines a while after the click, and a check
 // for the order that never comes. The record keeps what the click started, in words and in a
 // picture, the glance tells the page it left, and every next call a reply names can be made as it is
 // written. A second test of the same title in the file keeps a record of its own, and each run's
@@ -13,11 +13,11 @@ import { runTests } from '../config/index.ts';
 import type { Envelope } from '../registry/index.ts';
 
 // A closed dialog holds the texts most apps keep in their pages: nobody saw them, and no sign is made of them.
-const PAGE = readFileSync(
-  join(import.meta.dirname, '../../scripts/agent-tasks/checkout.html'),
-  'utf8',
-).replace('</main>', '<dialog><h2>Internal Server Error</h2><p>Page not found</p></dialog></main>');
-assert.match(PAGE, /<dialog>/);
+// The bank takes longer here than the click's own step does on a slow machine, so its answer is seen to come.
+const PAGE = readFileSync(join(import.meta.dirname, '../../scripts/agent-tasks/checkout.html'), 'utf8')
+  .replace('</main>', '<dialog><h2>Internal Server Error</h2><p>Page not found</p></dialog></main>')
+  .replace('}, 300);', '}, 2000);');
+assert.match(PAGE, /<dialog>[\s\S]*, 2000\);/);
 
 const SPEC = `import { pb, test } from 'playblocks';
 

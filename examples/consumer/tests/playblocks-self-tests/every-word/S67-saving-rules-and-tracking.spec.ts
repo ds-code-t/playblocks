@@ -133,6 +133,8 @@ test('every Thing in a list handed to the step', async () => {
   data.set('orders', [{ id: 'O-1' }, { id: 'O-2' }]);
   await pb('ensure every Thing in {{orders}} contains "O-"');
   await expect(pb('ensure every Thing in {{orders}} contains "O-1"', { timeout: 300 })).rejects.toThrow(/1 of 2/);
+  await pb('ensure no Thing in {{orders}} contains "O-3"');
+  await expect(pb('ensure no Thing in {{orders}} contains "O-1"', { timeout: 300 })).rejects.toThrow(/1 of 2/);
 });
 
 test('how many times a loop has gone round', async () => {

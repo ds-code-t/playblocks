@@ -1,6 +1,6 @@
 // A failed run whose step was on no page: nothing said which of two tabs it meant, or the page it was given
 // had closed, it was led to a tab that is not there, its tab closed under it, or it was in an app over a page.
-// The step says so, whatever it asks for (a title is of a page too), and what is kept of another page is told
+// The step says so, whatever it asks for (a title is of a page too, stored data of none), and what is kept of another page is told
 // as another page's by every tool, and of no step beside it, whether it let the test go on or ended it. A
 // request that failed is told with the address it had, whichever page of the test sent it, and the dashboard
 // says at which step the test's first failure was.
@@ -17,7 +17,7 @@ import { runTests } from '../config/index.ts';
 import type { Envelope } from '../registry/index.ts';
 
 const SPEC = `import { expect } from '@playwright/test';
-import { pb, test } from 'playblocks';
+import { data, pb, test } from 'playblocks';
 
 const at = (name) => process.env.SHOP + name;
 const fails = (line, opts = {}) => pb(line, { timeout: 300, ...opts }).then(() => 'holds', (e) => e.message);
@@ -48,6 +48,19 @@ test('given a page that closed', async ({ page, context }) => {
 });
 test('no browser', async () => {
   for (const line of OF_PAGE) expect(await fails(line), line).toMatch(/there is no browser to act in/);
+});
+test('stored data, with no browser', async () => {
+  data.set('orders', [{ id: 'O-1' }, { id: 'O-2' }]);
+  data.set('none', []);
+  for (const [line, says] of [
+    ['no Thing in {{orders}} contains "O-3"', /^holds$/],
+    ['no Thing in {{orders}} contains "O-…"', /^holds$/],
+    ['no Thing in {{orders}} contains "O-1"', /it holds for 1 of 2/],
+    ['every Data Row in {{orders}} contains "O-1"', /it holds for 1 of 2/],
+    ['every Data Row in {{none}} contains "O-1"', /nothing was found, and every needs at least one/],
+    ['the 5th Data Row in {{orders}} contains "O-1"', /no Data Row was found/],
+  ])
+    expect(await fails('ensure ' + line), line).toMatch(says);
 });
 test('two pages ask', async ({ page }) => {
   await page.goto(at('One'));
@@ -156,7 +169,8 @@ test('a failure of a step that was on no page is told as one, by every tool', as
     records.find((x) => x.title === title) ?? assert.fail(`no run of "${title}"`);
   const diagnosisOf = async (id: string) =>
     ((await cli('records', 'open', id)) as { diagnosis: { text: string } }[])[0]!.diagnosis.text;
-  assert.equal(run('no browser').status, 'passed');
+  for (const title of ['no browser', 'stored data, with no browser'])
+    assert.equal(run(title).status, 'passed', title);
 
   for (const [title, why, step] of [
     ['one of two tabs', /could be in the (1st|2nd) Tab or the (1st|2nd) Tab/, /click the "Save" Button/],

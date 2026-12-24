@@ -220,7 +220,7 @@ test('it that is a value, which is no place to look in', async ({ page }) => {
   await keepBob();
   await drawn(page, team('Saving'), team('Idle'));
   for (const was of ['was', 'was not'])
-    await expect(pb('get {{bob}}, then ' + LAST + 'the "Saving" Cell in it ' + was + ' visible'))
+    await expect(pb('get {{bob.text}}, then ' + LAST + 'the "Saving" Cell in it ' + was + ' visible'))
       .rejects.toThrow(/"it" has nothing to refer to/);
 });
 `,

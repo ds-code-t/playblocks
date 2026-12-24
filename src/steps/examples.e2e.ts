@@ -11,6 +11,7 @@ import { DEFINITIONS } from '../backbone/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { currentScope, data } from '../data/index.ts';
 import { plainOf, readValue, valueTypeDef, valueTypeNames } from '../lexicon/index.ts';
+import { putDefinitions } from '../registry/index.ts';
 import { setSettings } from '../settings/index.ts';
 import { runSentence } from './run.ts';
 
@@ -23,7 +24,7 @@ after(async () => {
   await browser?.close();
 });
 
-/** What the things the examples name hold, each named by its label under the hood (full mode). */
+/** What the Texts the examples name hold. A Text is called by its words, so the project gives each its name. */
 const HOLDS: Record<string, string> = {
   Total: '$40',
   Fee: '$0.50',
@@ -77,9 +78,17 @@ const words = DEFINITIONS.words.filter(
       (w.kind === 'relation' && ['after', 'between'].includes(w.key))),
 );
 
-test('the example of every word that reads or compares a value holds when it is run', async () => {
+test('the example of every word that reads or compares a value holds when it is run', async (t) => {
   const page = await browser.newPage();
   setSettings(currentScope(), { level: 'page' });
+  putDefinitions(
+    Object.keys(HOLDS).map((name) => ({
+      kind: 'tree correction',
+      key: name,
+      parts: { find: `css=p[data-is="${name}"]`, name },
+    })),
+  );
+  t.after(() => putDefinitions([]));
   const failed: string[] = [];
   let ran = 0;
   for (const w of words) {
@@ -94,7 +103,7 @@ test('the example of every word that reads or compares a value holds when it is 
       other[label as keyof typeof other]?.test(w.example!) === false
         ? ''
         : `<label>${label} ${control}</label>`;
-    await page.setContent(`${texts.map(([k, v]) => `<p aria-label="${k}">${v}</p>`).join('')}
+    await page.setContent(`${texts.map(([k, v]) => `<p data-is="${k}">${v}</p>`).join('')}
       <table>${other.Total.test(w.example!) ? `<tr><td aria-label="Total">${holds.Total}</td></tr>` : ''}</table>
       <table aria-label="People"><tr><td>Ada</td><td><input type="checkbox" checked></td></tr>
         <tr><td>Bo</td><td>Ada</td></tr></table>

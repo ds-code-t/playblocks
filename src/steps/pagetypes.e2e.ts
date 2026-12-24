@@ -117,7 +117,13 @@ test('a variant is matched by itself; a type of its own names one kind in a step
       <label><input type="checkbox" checked> Sound</label>`);
     await ok('ensure the "Wifi" Toggle Box is checked');
     await ok('ensure the "Sound" Toggle Box is checked');
-    await ok('ensure the 1st checked Toggle Box is "Wifi"');
+    // What it holds is whether it is ticked, by that slot too; what it is called is its label.
+    await ok('ensure the "Wifi" Toggle Box is "true"');
+    await bad('ensure the "Wifi" Toggle Box is "false"', /is true, not "false"/);
+    await ok('ensure the "Wifi" Toggle Box value is "true"');
+    await ok('ensure every Toggle Box is "true"');
+    await ok(`ensure the 1st checked Toggle Box's label is "Wifi"`);
+    await ok('save the "Wifi" Toggle Box as "k", then ensure {{k}} is "true"');
   } finally {
     for (const t of ['Pick List', 'Filter Box', 'Toggle box']) unregisterCategory(t);
     await browser.close();

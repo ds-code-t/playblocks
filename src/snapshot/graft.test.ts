@@ -116,6 +116,6 @@ test('the words of a frame in the page of a window are in what stands round it, 
       scale: 1,
     }),
   );
-  assert.equal(whole.node('w0n1').text, 'Pay by card Kept');
+  assert.equal(whole.node('w0n1').text, 'Pay\nby card\nKept');
   assert.deepEqual(pressOn(whole, whole.node('w0n3')), { ref: 'w0n1', spot: { x: 30, y: 75 } });
 });

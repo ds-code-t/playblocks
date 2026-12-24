@@ -142,3 +142,16 @@ test('what appeared is told of the last phrase that did not find it there alread
   // All found it there, or none is known any more: the one it was heard in.
   assert.equal(of(1, 'Order 12 sent', 'Order 12 sent'), 1);
 });
+
+test('what a ring told of is told once, and what had come elsewhere as it read the page is told by its own box', () => {
+  const box = { x: 64, y: 192, width: 64, height: 64 };
+  const now = frame('Card declined');
+  const after = (...boxes: (typeof box)[]) => appearedIn(now, box, frame(''), now, [{ snap: now, boxes }]);
+  // It rang for the button alone: the page it read held the message, which no picture had shown yet.
+  assert.equal(after({ x: 0, y: 128, width: 192, height: 64 })?.words, 'Card declined');
+  assert.equal(after(box), undefined);
+  // New words in it since then are new.
+  const other = frame('Try another card');
+  const again = appearedIn(other, box, frame(''), other, [{ snap: now, boxes: [box] }]);
+  assert.equal(again?.words, 'Try another card');
+});

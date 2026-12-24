@@ -52,7 +52,8 @@ const placed = new WeakSet<Error>();
 
 /**
  * Say where the project's code threw an error, once: the step around that code is reported where the test calls
- * it, and one that threw between its own steps has no step that says its line.
+ * it, and one that threw between its own steps has no step that says its line. One whose own words say that place
+ * (a refusal of PlayBlocks) needs no line more.
  */
 export function tellThrown(e: unknown, whose: string): void {
   if (!(e instanceof Error) || e instanceof EndSignal) return;
@@ -60,6 +61,8 @@ export function tellThrown(e: unknown, whose: string): void {
   const at = placeThrown(e);
   if (!at) return;
   placed.add(e);
-  addToError(e, `Thrown at ${toPosix(relative(process.cwd(), at.file))}:${at.line}, in ${whose}`);
+  const place = `${toPosix(relative(process.cwd(), at.file))}:${at.line}`;
+  const [, ...after] = e.message.split(place);
+  if (!after.some((rest) => !/^\d/.test(rest))) addToError(e, `Thrown at ${place}, in ${whose}`);
 }
 onFlowFail((name, _, e) => tellThrown(e, `the flow "${name}"`));

@@ -77,7 +77,16 @@ import {
 } from '../template/index.ts';
 import { profilesInForce } from './core.ts';
 import { describeThing } from './bind.ts';
-import { comparedSaid, hadDialog, isAnyDialog, missing, noPast, refuseCut, stillSaid } from './checks.ts';
+import {
+  comparedSaid,
+  foundElsewhere,
+  hadDialog,
+  isAnyDialog,
+  missing,
+  noPast,
+  refuseCut,
+  stillSaid,
+} from './checks.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { isCheck, said, type StepAction, targetLabel, word } from './grammar.ts';
@@ -544,12 +553,13 @@ async function notThere(a: StepAction, kit: DoKit, lostIn?: string): Promise<PbE
   let on = a.lex!.check!.subject;
   while (on.kind === 'of' || on.kind === 'sum') on = on.kind === 'sum' ? on.of : on.inside;
   if (on.kind !== 'thing' || !on.type) return undefined;
-  // A plain name is looked for once more, also where no person can see it; anything more said of the thing is not.
-  if (!on.name || on.name.quote === 'regex' || on.filters.length)
+  // A plain name is looked for once more, also where no person can see it; anything more said of the thing is not,
+  // and what stands in data is on no page.
+  if (!on.name || on.name.quote === 'regex' || on.filters.length || isDataType(on.type))
     return nothingFound(
       a,
       `no ${on.type} was found`,
-      lostCause(lostIn) ?? inAllAtOnce(on) ?? hadDialog(on.type, kit.surface),
+      lostCause(lostIn) ?? inAllAtOnce(on) ?? hadDialog(on.type, kit),
     );
   return missing(
     a,
@@ -660,7 +670,7 @@ async function lexCheck(
   r = r!;
   recordEvent({ type: 'condition', text: said(a), holds: r.pass });
   if (live && (!r.pass || saysNot(subject, claim)))
-    await refuseCut(textsOf([subject, claim]), said(a), p.kit.surface);
+    await refuseCut(textsOf([subject, claim]), said(a), p.kit);
   if (r.pass)
     return {
       found: r.held.flatMap((x) =>
@@ -680,9 +690,10 @@ async function lexCheck(
   // Where every one of them was looked for may be gone.
   const place =
     none && subject.kind === 'thing' && subject.type
-      ? await p.kit.surface
-          .elsewhere({ category: subject.type, exact: true, states: [], context: [], every: true })
-          .catch(() => undefined)
+      ? await foundElsewhere(
+          { category: subject.type, exact: true, states: [], context: [], every: true },
+          p.kit,
+        )
       : undefined;
   const read = subject.kind === 'thing' || subject.kind === 'of' ? readsMember(subject.vtype) : undefined;
   const cause =

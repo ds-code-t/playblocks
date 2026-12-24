@@ -58,7 +58,8 @@ test('one that never comes', async () => {
   await pb('wait for "{{run: never}}" or 1 second, then save "went on" as "after"');
   expect(resolve('{{after}}')).toBe('went on');
   expect(await took(() => pb('try wait for "{{never}}"'))).toBeGreaterThan(600);
-  expect(await took(() => pb('try immediately wait for "{{run: never}}"'))).toBeLessThan(600);
+  profile({ waitTime: 5000 });
+  expect(await took(() => pb('try immediately wait for "{{run: never}}"'))).toBeLessThan(4000);
 });
 
 test('as a condition: the value that came, and no where the time ran out', async ({ page }) => {

@@ -155,16 +155,17 @@ test('said something else', async ({ page }) => {
 test('a time after what it is said to be, and one for all the line asks', async ({ page }) => {
   await press('Add');
   await page.waitForTimeout(100);
-  await pb('ensure the Text containing "Total" was "Total 40" in the last 5 seconds');
-  await pb('ensure the Text containing "Total" was not "Total 41" in the last 5 seconds');
-  await pb('ensure the "Cart" Section contained the "Total 40" Text in the last 5 seconds');
-  await pb('ensure the "Units" Section number was between 10 and 14 in the last 5 seconds');
-  await pb('ensure the "Units" Section number was not between 20 and 30 in the last 5 seconds');
-  await expect(pb('ensure the "Units" Section number was between 20 and 30 in the last 5 seconds')).rejects.toThrow(/: no \\(looked/);
-  await pb('ensure the "Units" Section number was 7 plus 5 in the last 5 seconds');
-  await pb('ensure the "Units" Section number was not the "Units" Section number plus 1 in the last 5 seconds');
-  await expect(pb('ensure the Text containing "Total" was "Total 41" in the last 5 seconds')).rejects.toThrow(/: no \\(looked/);
-  await expect(pb('ensure the Text containing "Total" is "Total 40" in the last 5 seconds')).rejects.toThrow(/a claim about now/);
+  // A minute: one that does not hold waits to its end, and the next line looks back over that too.
+  await pb('ensure the Text containing "Total" was "Total 40" in the last 1 minute');
+  await pb('ensure the Text containing "Total" was not "Total 41" in the last 1 minute');
+  await pb('ensure the "Cart" Section contained the "Total 40" Text in the last 1 minute');
+  await pb('ensure the "Units" Section number was between 10 and 14 in the last 1 minute');
+  await pb('ensure the "Units" Section number was not between 20 and 30 in the last 1 minute');
+  await expect(pb('ensure the "Units" Section number was between 20 and 30 in the last 1 minute')).rejects.toThrow(/: no \\(looked/);
+  await pb('ensure the "Units" Section number was 7 plus 5 in the last 1 minute');
+  await pb('ensure the "Units" Section number was not the "Units" Section number plus 1 in the last 1 minute');
+  await expect(pb('ensure the Text containing "Total" was "Total 41" in the last 1 minute')).rejects.toThrow(/: no \\(looked/);
+  await expect(pb('ensure the Text containing "Total" is "Total 40" in the last 1 minute')).rejects.toThrow(/a claim about now/);
   await page.waitForTimeout(1500);
   await pb('ensure the Text containing "Total" was not "Total 40" in the last second');
   await pb('wait for 1 second');

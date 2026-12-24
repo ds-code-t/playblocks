@@ -166,18 +166,27 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
   );
   const none = many && (t as Description).quantity === 'no';
   if (failed ? asserted(failed) : not || none)
-    await refuseCut(comparedBy(a) && v ? [v.text] : [], stepSaid(a), k.surface);
+    await refuseCut(comparedBy(a) && v ? [v.text] : [], stepSaid(a), k);
   if (failed) throw failed;
+}
+
+/** Where a thing that was not found is after all; nothing where no page is open to ask, as for a line on stored data. */
+export async function foundElsewhere(d: Description, k: Pick<DoKit, 'surface'>): Promise<string | undefined> {
+  try {
+    return await k.surface.elsewhere(d);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
  * Refuse a claim held against a text that an outline cut short (`…`), where the page has the whole of it:
  * nothing there says the cut one, so that a thing does not say it would hold with the words on the page.
  */
-export async function refuseCut(texts: string[], line: string, s: Surface): Promise<void> {
+export async function refuseCut(texts: string[], line: string, k: Pick<DoKit, 'surface'>): Promise<void> {
   for (const text of texts.filter(outlineCut)) {
     const thing: Description = { exact: true, text, states: [], context: [], everywhere: true };
-    const why = await s.elsewhere(thing).catch(() => undefined);
+    const why = await foundElsewhere(thing, k);
     if (why) throw new PbError('E_INPUT', `${line}: its text is cut short`, { possibleCause: why });
   }
 }
@@ -427,8 +436,8 @@ const browserSaid = (a: StepAction, t: Target, s: Surface): string | undefined =
   comparedBy(a) && !('it' in t) && !listOf(t) && isAnyDialog(t) ? stillSaid(s.page?.dialog?.()) : undefined;
 
 /** Why no Dialog, or no Alert, is there, where the browser has had a dialog of its own. */
-export function hadDialog(type: string | undefined, s: Surface): string | undefined {
-  const own = type === 'Dialog' || type === 'Alert' ? s.page?.dialog?.() : undefined;
+export function hadDialog(type: string | undefined, k: Pick<DoKit, 'surface'>): string | undefined {
+  const own = type === 'Dialog' || type === 'Alert' ? k.surface.page?.dialog?.() : undefined;
   if (!own || (type === 'Dialog' && !own.over)) return undefined;
   const why = type === 'Alert' ? 'is a Dialog' : 'is over: a phrase since then has done something else';
   return `the browser's own, which said ${valueShort(own.said)}, ${why}`;
@@ -579,7 +588,7 @@ export async function missing(a: StepAction, t: Target, s: Surface, k: DoKit): P
       possibleCause: hiddenName
         ? HOOD_NAME
         : ((await s.elsewhere(t).catch(() => undefined)) ??
-          `this may be because ${hadDialog(d.category, s) ?? 'nothing on the page matches the description yet'}`),
+          `this may be because ${hadDialog(d.category, k) ?? 'nothing on the page matches the description yet'}`),
     },
   );
 }

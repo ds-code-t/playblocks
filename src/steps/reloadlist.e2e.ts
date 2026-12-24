@@ -122,8 +122,9 @@ const CASES: Case[] = [
       'in every Row, for every "Pick" Button, click it',
     ],
     pressed: EACH,
-    time: 2000,
-    most: 8000,
+    // Three waits, and two more where each row had one.
+    time: 3000,
+    most: 14_000,
   },
   // One whose first press has it load itself anew, slower than the others: its second button is back at the end.
   {
@@ -230,8 +231,9 @@ test('each has its turn where a press loads the whole page anew, also a while af
         const page = await browser.newPage();
         await page.goto(`http://127.0.0.1:${port}/${kind}`);
         const failed = await run(page, how, line, 5000);
-        await page.waitForLoadState();
-        const pressed = await page.evaluate('sessionStorage.log');
+        // The last press loads the page once more: asked as it goes, it is asked again.
+        const log = () => page.waitForLoadState().then(() => page.evaluate('sessionStorage.log'));
+        const pressed = await log().catch(log);
         if (failed || pressed !== EACH) wrong.push(`${kind}, ${how}: ${line}: "${pressed}": ${failed}`);
         await page.close();
       }

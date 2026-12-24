@@ -316,7 +316,8 @@ test('the words of a label are a Text where they stand, and not in the field the
   for (const [html, city, bath] of [
     ['<label id="l" for="f">City</label><input id="f" value="Bath">', 'l', 'f'],
     ['<label id="l" for="f">City</label><textarea id="f">Bath</textarea>', 'l', 'f'],
-    ['<label id="l" for="f">City</label><select id="f"><option id="o">Bath</option></select>', 'l', 'o'],
+    // Shut, a list shows what is chosen in it: that is one Text, the list's.
+    ['<label id="l" for="f">City</label><select id="f"><option id="o">Bath</option></select>', 'l', 'f'],
     ['<label id="l" for="f">City</label><button id="f">Bath</button>', 'l', 'f'],
     ['<input type="checkbox" id="f"><label id="l" for="f">City</label>', 'l', 'none'],
     ['<label id="l">City <input id="f" value="Bath"></label>', 'l', 'f'],

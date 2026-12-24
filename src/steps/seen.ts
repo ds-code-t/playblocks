@@ -146,7 +146,7 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
     },
     holds(word, type) {
       if (dotsAlone(n, type)) return '';
-      if (asTicked(word, type)) return ticked(n);
+      if (asTicked(word, type)) return ticked(snap, n, type);
       // A box and a radio button say what stands in their label, as they are found by it. A control that is no
       // field and shows no words (a color picker) holds the value the app has.
       const beside = () =>
@@ -368,13 +368,17 @@ const ticks = (n: SNode): boolean => rolesOfTypes('value:checked').has(n.role);
 export const isTicked = (n: SNode, type?: string): boolean =>
   ticks(n) || getCategory(type ?? '')?.value === 'checked';
 
-/** Ticked, not ticked, or neither (partly). */
-const ticked = (n: SNode): boolean | string =>
-  tickedPartly(n.el) ? PARTLY : n.states.includes('checked') || n.states.includes('pressed');
+/** Ticked, not ticked, or neither (partly): as `checked` shows on it, where its type says so in a way of its own. */
+const ticked = (snap: Snapshot, n: SNode, type?: string): boolean | string => {
+  const way = stateWay(snap, type)('checked', n);
+  if (way && stateOk(n, 'checked', way, snap)) return true;
+  if (tickedPartly(n.el)) return PARTLY;
+  return !way && (n.states.includes('checked') || n.states.includes('pressed'));
+};
 
 /** What is in a field now: typed, chosen or ticked, or how far along it is; undefined for what is no field. */
-function inField(snap: Snapshot, n: SNode): unknown {
-  if (ticks(n)) return ticked(n);
+function inField(snap: Snapshot, n: SNode, type?: string): unknown {
+  if (ticks(n)) return ticked(snap, n, type);
   const { held } = seenOf(snap, n);
   if (held !== undefined) return held;
   // A bar, and a list the page draws itself, hold what the snapshot tells of them.
@@ -405,9 +409,9 @@ function drawnOn(snap: Snapshot, n: SNode): string {
 }
 
 /** What a type says it gives (`field`, `checked`, `text`, `attribute:<name>`), read. */
-function given(snap: Snapshot, n: SNode, as: string): unknown {
-  if (as === 'field') return inField(snap, n) ?? drawnOn(snap, n);
-  if (as === 'checked') return ticked(n);
+function given(snap: Snapshot, n: SNode, as: string, type?: string): unknown {
+  if (as === 'field') return inField(snap, n, type) ?? drawnOn(snap, n);
+  if (as === 'checked') return ticked(snap, n, type);
   if (as === 'text') return drawnOn(snap, n);
   return attributeOf(snap, n, as.replace(/^attribute:/, '')) ?? '';
 }
@@ -419,8 +423,8 @@ function given(snap: Snapshot, n: SNode, as: string): unknown {
 function valueHeld(snap: Snapshot, n: SNode, type?: string): Read {
   if (dotsAlone(n, type)) return { value: '', by: 'the text on it' };
   const own = type ? getCategory(type)?.value : undefined;
-  if (own) return { value: given(snap, n, own), by: `its type (${own})` };
-  const field = inField(snap, n);
+  if (own) return { value: given(snap, n, own, type), by: `its type (${own})` };
+  const field = inField(snap, n, type);
   if (field !== undefined) return { value: field, by: 'what is in the field' };
   const access =
     n.el.getAttribute('aria-valuetext') ??
@@ -434,7 +438,7 @@ function valueHeld(snap: Snapshot, n: SNode, type?: string): Read {
 function textOn(snap: Snapshot, n: SNode, type?: string): string {
   if (dotsAlone(n, type)) return '';
   const own = type ? getCategory(type)?.text : undefined;
-  return own ? String(given(snap, n, own)) : drawnOn(snap, n);
+  return own ? String(given(snap, n, own, type)) : drawnOn(snap, n);
 }
 
 /** The words a person reads in a label, without the control it is wrapped round (`<label>Size <select>…</select></label>`). */
@@ -575,7 +579,9 @@ export function readOn(snap: Snapshot, n: SNode, as?: string, type?: string): Re
   if (m) return { value: memberOn(snap, n, m.member, m.name, type) };
   if (as === 'text') return { value: textOn(snap, n, type) };
   if (as === 'content')
-    return { value: textOn(snap, n, type) || (dotsAlone(n, type) ? '' : String(inField(snap, n) ?? '')) };
+    return {
+      value: textOn(snap, n, type) || (dotsAlone(n, type) ? '' : String(inField(snap, n, type) ?? '')),
+    };
   return valueHeld(snap, n, type);
 }
 

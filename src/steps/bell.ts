@@ -61,6 +61,15 @@ interface Heard {
   turn: Turn;
 }
 
+/**
+ * A ring: the page as it read it, and the boxes of the window that it told of. What had come elsewhere by then, before
+ * any picture showed it, is still to be told.
+ */
+interface Ring {
+  snap: Snapshot;
+  boxes: PictureBox[];
+}
+
 /** The bell of one page of a test. */
 interface PageBell {
   /** The listening that runs out last, so the test's end waits for it; and a capture under way. */
@@ -102,8 +111,8 @@ interface PageBell {
   known?: Snapshot;
   /** The same, as of the picture before the ones waiting in `pending`. */
   compare?: Snapshot;
-  /** The page as its last ring read it. */
-  seen?: Snapshot;
+  /** Its last rings, for as long as they are newer than what the next one is compared with. */
+  rings: Ring[];
 }
 
 const bellOf = new WeakMap<Page, PageBell>();
@@ -170,7 +179,8 @@ function askDocument(b: PageBell): Promise<void> {
 /** What is known of a page begins anew at a time: all there was before it is another document, or a part of this one. */
 function knownSince(b: PageBell, t: number): void {
   b.since = t;
-  b.known = b.seen = undefined;
+  b.known = undefined;
+  b.rings = [];
   b.pictures.forget();
 }
 
@@ -308,8 +318,8 @@ export function turnOf<T extends Pick<Turn, 'found'>>(el: SNode, turns: readonly
  * outside, what each box holds is named and logged, and the picture is kept at once, while it
  * shows, named by the first; the page is kept as a frame of the run record at most once every 2 s,
  * where what says what it is (a toast, a dialog) does not wait behind a plain text.
- * What is new is told against `compare`, the page as it was before the boxes changed, or the last
- * ring's read where that is newer.
+ * What is new is told against `compare`, the page as it was before the boxes changed, less what a ring since
+ * then has told of.
  * What the keyboard's focus is on changing (typing, a button pressed) is the step's own input, not
  * something that appeared.
  */
@@ -317,20 +327,24 @@ async function captureAppeared(b: PageBell, all: Heard[], compare: Snapshot | un
   const { page } = b;
   if (page.isClosed()) return;
   const t = Date.now();
-  const before = newer(compare ?? b.known, b.seen);
+  const { known } = b;
   // Read from outside, within the level in force for steps: never taken in the page quietly.
   const { snap, read } = await frameForBell(page);
   if (secretTyped()) return;
   const { toldPage } = await later(() => import('./frames.ts'));
   // The page may have gone on to another document meanwhile.
   await b.asked;
-  if (readAt(snap) >= b.since) b.seen = snap;
+  const before = [compare, known].find((s) => s && readAt(s) >= b.since);
   // With no earlier read of the document to compare with, nothing can be told to be new.
-  if (!before || readAt(before) < b.since) return;
-  const shown = all.flatMap(({ box, turn }) => {
-    const what = appearedIn(snap, box, before, toldPage(snap));
+  if (!before) return;
+  const rings = b.rings.filter((r) => readAt(r.snap) > readAt(before));
+  const found = all.flatMap(({ box, turn }) => {
+    const what = appearedIn(snap, box, before, toldPage(snap), rings);
     return what ? [{ box, ...what, turn: turnOf(what.el, b.turns, turn) }] : [];
   });
+  // Two boxes may lead to one thing: what pushed the one is in the other.
+  const shown = found.filter(({ el }, i) => found.findIndex((f) => f.el === el) === i);
+  b.rings = [...rings, { snap, boxes: [...all, ...shown].map(({ box }) => box) }];
   if (!shown.length) return;
   b.rung = t;
   for (const { role, words, box, turn } of shown)
@@ -425,19 +439,25 @@ function isNew(n: SNode, before: Snapshot, exactly = false): boolean {
  * a text too small for the picture pushed it: the new element nearest to it, with the box it is in.
  * Nothing when every one was there before (a toast going away, a spinner turning) or where the
  * keyboard's focus is (the step typing or pressing). Its name is told from the page as it may be kept
- * (`told`), where a masked value is masked over the elements that show it together.
+ * (`told`), where a masked value is masked over the elements that show it together. What stood in a box that one
+ * of `rings` told of is nothing new since then.
  */
 export function appearedIn(
   snap: Snapshot,
   box: PictureBox,
   before: Snapshot,
   told = snap,
+  rings: readonly Ring[] = [],
 ): { el: SNode; role: string; words: string; box?: PictureBox } | undefined {
   const inFocus = (n: SNode) => !!n.el.closest?.('[data-pb-focused="1"]');
   const known = new Map<SNode, boolean>();
+  const rang = (n: SNode, { snap: then, boxes }: Ring): boolean => {
+    const was = then.byRef.get(n.ref);
+    return !!was?.box && !isNew(n, then) && boxes.some((b) => shares(sharedBy(was, b)));
+  };
   const newHere = (n: SNode): boolean => {
     let is = known.get(n);
-    if (is === undefined) known.set(n, (is = isNew(n, before)));
+    if (is === undefined) known.set(n, (is = isNew(n, before) && !rings.some((r) => rang(n, r))));
     return is;
   };
   const newAt = (x: number, y: number) => {
@@ -447,7 +467,7 @@ export function appearedIn(
   /** What is new at the middle of the part of an element that a box shows. */
   const newOf = (n: SNode, within: PictureBox) => {
     const [x0, y0, x1, y1] = sharedBy(n, within);
-    return x1 > x0 && y1 > y0 ? newAt((x0 + x1) / 2, (y0 + y1) / 2) : [];
+    return shares([x0, y0, x1, y1]) ? newAt((x0 + x1) / 2, (y0 + y1) / 2) : [];
   };
   let fresh = newAt(box.x + box.width / 2, box.y + box.height / 2);
   let own: PictureBox | undefined;
@@ -455,7 +475,7 @@ export function appearedIn(
     const shown = snap.nodes.filter((n) => n.box && n.level === 'visible' && newHere(n) && !inFocus(n));
     const area = (n: SNode) => {
       const [x0, y0, x1, y1] = sharedBy(n, box);
-      return x1 > x0 && y1 > y0 ? (x1 - x0) * (y1 - y0) : 0;
+      return shares([x0, y0, x1, y1]) ? (x1 - x0) * (y1 - y0) : 0;
     };
     for (const n of shown
       .filter(area)
@@ -497,14 +517,16 @@ const sharedBy = (n: SNode, box: PictureBox): [number, number, number, number] =
   Math.min(box.x + box.width, n.box!.x + n.box!.w),
   Math.min(box.y + box.height, n.box!.y + n.box!.h),
 ];
+const shares = ([x0, y0, x1, y1]: [number, number, number, number]): boolean => x1 > x0 && y1 > y0;
 
 /** Whether something a person sees in a box stood elsewhere in the window before. */
 function movedIn(snap: Snapshot, box: PictureBox, before: Snapshot): boolean {
   return snap.nodes.some((n) => {
     if (!n.box || n.level !== 'visible') return false;
-    const [x0, y0, x1, y1] = sharedBy(n, box);
     const was = before.byRef.get(n.ref)?.box;
-    return x1 > x0 && y1 > y0 && !!was && (Math.abs(was.x - n.box.x) >= 1 || Math.abs(was.y - n.box.y) >= 1);
+    return (
+      shares(sharedBy(n, box)) && !!was && (Math.abs(was.x - n.box.x) >= 1 || Math.abs(was.y - n.box.y) >= 1)
+    );
   });
 }
 
@@ -521,6 +543,7 @@ export function startBell(ti: TestInfo, watch: Watch, page: Page): void {
       turns: [],
       gen: 0,
       phrase: -1,
+      rings: [],
       rung: 0,
       pending: [],
       pictured: 0,

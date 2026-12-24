@@ -197,7 +197,7 @@ for (const host of ['127.0.0.1', 'localhost'])
   const files = filesLeft(dir);
   assert.deepEqual(
     files.flatMap(([p, text]) =>
-      [...`${p}\n${text}`.matchAll(/.{0,30}ZQ7.{0,20}/g)].map((m) => `${p}: ${m[0]}`),
+      [...`${p}\n${text}`.matchAll(/.{0,30}ZQ7x-.{0,20}/gi)].map((m) => `${p}: ${m[0]}`),
     ),
     [],
   );

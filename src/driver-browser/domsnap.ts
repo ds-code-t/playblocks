@@ -1640,11 +1640,18 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   }
   /** Whether a box's ground is cut to the shape of its words: it is their colour, and none behind them. */
   const isTheirs = (st: Nd['style']): boolean => /\btext$/.test(st?.['background-clip'] ?? '');
-  /** Whether a style gives a box a colour or a picture that shows. */
-  const hasGround = (st: Nd['style']): boolean =>
-    !!st &&
-    !isTheirs(st) &&
-    Math.max(strengthOf(st['background-color']), pictureTint(st['background-image'])) >= THRESHOLDS.opacity;
+  /**
+   * Whether a style gives a box a picture, or a colour that shows on what it is laid on: one of the very colour
+   * that lies under it is told from nothing.
+   */
+  const hasGround = (n: Nd): boolean => {
+    if (!n.style || isTheirs(n.style)) return false;
+    if (pictureTint(n.style['background-image']) >= THRESHOLDS.opacity) return true;
+    if (strengthOf(n.style['background-color']) < THRESHOLDS.opacity) return false;
+    const own = rgb(n.style['background-color']);
+    const lost = (under?: string) => !!own && !!under && laid(own, under) === under;
+    return !lost(effectiveBg(n.parent).bg) || !lost(groundUnder(n, plain(own!), undefined, true).bg);
+  };
   /** Whether a person reads a text of an element that is there itself: it is in ink, and not faded out. */
   const readIn = (n: Nd, text: Nd): boolean =>
     inked(text) && (fadeOf(text) >= THRESHOLDS.opacity || fadeOf(n) < THRESHOLDS.opacity);
@@ -1658,21 +1665,13 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         !!k.box?.w &&
         !!k.box.h &&
         k.style?.visibility !== 'hidden' &&
-        (hasGround(k.style) || linedBy(k.style) || !!pseudoDrawn(k).trim()),
+        (hasGround(k) || linedBy(k.style) || !!pseudoDrawn(k).trim()),
     );
   /** Whether an element is hidden itself (`visibility`), and its style draws something there that is not. */
   const drawnInPlace = (el: Nd): boolean =>
     /^(?:hidden|collapse)$/.test(el.style?.visibility ?? '') && drawsIn(el);
   /** What of an element shows with none of its own words: its ground, its line, or what its style draws in it. */
-  const showsBeside = (el: Nd): boolean => {
-    const st = el.style!;
-    const ground = rgb(st['background-color']);
-    const under = effectiveBg(el.parent).bg;
-    const same = ground && laid(ground, under) === under;
-    return (
-      linedBy(st) || hasGround(same ? { ...st, 'background-color': 'rgba(0, 0, 0, 0)' } : st) || drawsIn(el)
-    );
-  };
+  const showsBeside = (el: Nd): boolean => linedBy(el.style) || hasGround(el) || drawsIn(el);
   /** The style that says how the letters in a node are drawn: the nearest round it, since that is inherited. */
   const lettersOn = (n: Nd): Nd['style'] => {
     let e = ofEl(n);
@@ -2550,8 +2549,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
    * What an element's words stand on: what is drawn last under them, which may be no box round them (a
    * button's own ::before, a box beside them, a photo), and what shows through that. Of several places,
    * the one that shows them best. Of words the page blends with what is behind them, their colour there too.
+   * `box`: what the element's own box is laid on, in the place of its words.
    */
-  const groundUnder = (el: Nd, fg: string, blend?: Blend): Ground & { fg?: string } => {
+  const groundUnder = (el: Nd, fg: string, blend?: Blend, box = false): Ground & { fg?: string } => {
     cutOff();
     const order = orderOf(el.doc);
     const inFrame = el.contentDoc !== undefined && !!el.box;
@@ -2585,7 +2585,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       const cut = (n: Nd) => !!n.clipTo && !within(n.clipTo, x, y);
       const away = cut(el);
       const under = near.filter((n) => {
-        if (!isAt(n, x, y)) return false;
+        if (!isAt(n, x, y) || (box && n === el)) return false;
         // A box round it cuts it off there, and not the words; and what a dialog lies over shows through it as dimmed.
         if ((!away && cut(n)) || (dialog && !order.holds(dialog, n))) return false;
         // The reader in the page knows no layers: what is placed behind says so.
@@ -2621,7 +2621,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         fg: ink,
       };
     };
-    const places = ownLines(el).flatMap((line) => {
+    const places = (box ? [el.box!] : ownLines(el)).flatMap((line) => {
       const [y, end] = [line.y + line.h / 2, line.x + line.w];
       const near = groundsAt(el.doc, y).filter(
         (n) => !isWindow(n) && n.box!.x < end && line.x < n.box!.x + n.box!.w,

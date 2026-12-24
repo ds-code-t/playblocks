@@ -368,12 +368,15 @@ interface Scroller extends Range {
 /** The window on a regular monitor (CSS pixels): what a person could make it as large as. */
 const MONITOR = { w: 1920, h: 1080 };
 
+/** A text as it is drawn, each line of it tidied by itself: a line's end is one that a person sees. */
+const linesOf = (drawn: string): string => drawn.split('\n').map(norm).filter(Boolean).join('\n');
+
 /**
  * An element's words as a read gives them drawn; without it, those of the markup. Where all that stands in
  * it is out of sight (`''`), only what its style draws there is left.
  */
 const textNow = (el: Element, drawn: string | undefined, known: Known): string =>
-  norm(drawn) || (drawn === '' ? '' : contentText(el, known)) || onlyStyleWords(el);
+  linesOf(drawn ?? '') || (drawn === '' ? '' : contentText(el, known)) || onlyStyleWords(el);
 
 /** Whether an element is taken off the page (`display: none`, `hidden`): an option of a list is then not offered. */
 export function notDisplayed(el: Element): boolean {
@@ -745,7 +748,7 @@ export class Snapshot {
         if (page?.localName === FRAMED.html) return this.byEl.get(page)!.text;
         return at.tag === 'object' ? '' : at.text;
       });
-      if (said !== n.text) n.text = norm(said);
+      if (said !== n.text) n.text = linesOf(said);
     }
   }
 
