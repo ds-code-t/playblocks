@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5et of docs/plan.md, urgent: each beginning of a typed secret kept in the record, a message cut in the middle of a secret, what a try before keeps, and beginnings kept by test, to completion
 started: 2026-12-24T01:54:32Z
 last seen: 2026-12-24T03:04:56Z
-inbox mark: 2026-12-24T02:58:59Z
+inbox mark: 2026-12-24T03:16:01Z
 
 ## Log
 - 2026-12-24T01:54:32Z started: Take step 5et of docs/plan.md, urgent: each beginning of a typed secret kept in the record, a message cut in the middle of a secret, what a try before keeps, and beginnings kept by test, to completion
