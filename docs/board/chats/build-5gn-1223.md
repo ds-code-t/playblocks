@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5gn of docs/plan.md, urgent for 1 and 2: a page of frames, a thing that goes as it is looked for, and what else the pass of 6c-12 found, to completion
 started: 2026-12-24T07:38:23Z
-last seen: 2026-12-24T08:57:53Z
+last seen: 2026-12-24T09:53:46Z
 inbox mark: 2026-12-24T09:12:44Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-24T09:12:44Z
 - 2026-12-24T08:15:42Z changed what step-5gn touches
 - 2026-12-24T08:33:22Z 1 to 3 mended and guarded; a page in an object or an embed is a Frame; a frame of another site is read with its style sheets as the tab's page is (driver.ts besideTree); now the small points in defs and custom steps
 - 2026-12-24T08:57:37Z built whole; the check is green on the tree of f0be0c0a2; rebasing, then the neighbours on Chrome
+- 2026-12-24T09:53:46Z neighbours on Chrome run, green so far but for two that step 5dh has as red
