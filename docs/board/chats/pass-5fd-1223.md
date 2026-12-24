@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5fd of docs/plan.md: the second pass of step 5de (a secret in the picture of a page that moves)
 started: 2026-12-24T01:40:21Z
-last seen: 2026-12-24T05:27:16Z
+last seen: 2026-12-24T05:27:18Z
 inbox mark: 2026-12-24T05:25:11Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-24T05:25:11Z
 - 2026-12-24T04:07:46Z 5fd: main cases stand on 223261c5; mends of six finds hold in my tests, their guards run now; then the page
 - 2026-12-24T04:48:17Z 5fd: all runs done, the page is being written; a last look at the newest main (79f7ebd58) stands
 - 2026-12-24T05:10:49Z 5fd: the page is written and committed here; every part of npm run check but the unit tests is green, those run now, then it goes on main (a page alone)
+- 2026-12-24T05:27:18Z released step-5fd: the second pass of step 5de is on main (3d0be5d32): guards and 24 put-backs hold; seven finds, one of them new and urgent
