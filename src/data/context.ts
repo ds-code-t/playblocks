@@ -102,6 +102,28 @@ export function currentTestInfo(): TestInfo | undefined {
   return mine && mine !== now ? undefined : now;
 }
 
+/** What Playwright runs of a test beside its body, by its own word; the fixture that is given up, too. */
+type Around = 'beforeAll' | 'beforeEach' | 'afterEach' | 'afterAll' | 'teardown';
+
+/** Which hook of the running test it is now, or that a fixture of it is given up; undefined in its body. */
+export function hookNow(): Around | undefined {
+  // Playwright tells it to its own fixtures alone.
+  const info = currentTestInfo() as
+    | (TestInfo & {
+        _currentHookType?(): Around | undefined;
+        _timeoutManager?: { _running?: { runnable?: { fixture?: { phase?: string } } } };
+      })
+    | undefined;
+  const phase = info?._timeoutManager?._running?.runnable?.fixture?.phase;
+  return info?._currentHookType?.() ?? (phase === 'teardown' ? 'teardown' : undefined);
+}
+
+/** Whether what runs now cleans up after a test: that runs whatever became of the test. */
+export const cleaningUp = (): boolean => {
+  const hook = hookNow();
+  return hook === 'afterEach' || hook === 'afterAll' || hook === 'teardown';
+};
+
 /** What is told of what a test left running, in place of anything of its own. */
 const leftOvers = new WeakSet<object>();
 
@@ -260,9 +282,29 @@ export function currentScope(): Scope {
   return als.getStore() ?? getTestScope() ?? getWorkerScope();
 }
 
+/** The blocks and steps that are over. */
+const ended = new WeakSet<Scope>();
+export function endScope(scope: Scope): void {
+  ended.add(scope);
+}
+export const hasEnded = (scope: Scope): boolean => ended.has(scope);
+
+/** The innermost of a scope and the blocks around it, a flow's caller's among them, that still runs. */
+export function stillAround(scope: Scope): Scope | undefined {
+  let at: Scope | undefined = scope;
+  for (let s: Scope | undefined = scope; s; s = s.settingsParent ?? s.parent)
+    if (ended.has(s)) at = s.settingsParent ?? s.parent;
+  return at;
+}
+
 /** Run fn in a new child scope without a Playwright step. */
 export function withScope<T>(kind: ScopeKind, name: string, fn: () => T, parent: Scope = currentScope()): T {
-  return als.run(parent.child(kind, name), fn);
+  const scope = parent.child(kind, name);
+  const out = als.run(scope, fn);
+  const over = () => endScope(scope);
+  if (out instanceof Promise) out.then(over, over);
+  else over();
+  return out;
 }
 
 /** What the phrases of a line, or everything in a block with an ID, have saved past themselves so far. */
@@ -542,6 +584,7 @@ async function endingScope<T>(scope: Scope, fn: () => Promise<T>): Promise<T> {
     const list = scopeEnders.get(scope);
     scopeEnders.delete(scope);
     for (const e of list ?? []) await e().catch(() => undefined);
+    endScope(scope);
   }
 }
 

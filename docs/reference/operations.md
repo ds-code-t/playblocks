@@ -129,7 +129,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `keys.show` | The value of a data key from the files layer | `npx playblocks keys.show users.ada` |
 | `keys.where` | Where a key is defined and where specs and data use it | `npx playblocks keys.where <key>` |
 | `keys.write` | Change a value in a data file by key path (users.admin.name), keeping the file's comments and layout; other files are untouched | `npx playblocks keys.write users.ada.name '"Ada"'` |
-| `launch.set` | Change your own choices for Workbench runs (the launch block's Workbench layer, never saved to a file): projects, headed, base URL, workers, and settings such as the pace between steps (stepPause) | `npx playblocks launch.set --headed --baseUrl http://localhost:3000` |
+| `launch.set` | Change your own choices for Workbench runs (the launch block's Workbench layer, never saved to a file, kept while the Workbench is open): projects, headed, base URL, workers, and settings such as the pace between steps (stepPause) | `npx playblocks launch.set --headed --baseUrl http://localhost:3000` |
 | `launch.show` | The launch block: each setting's value for the next Workbench run with the layer it comes from (master, a named profile, environment, Workbench), whether this launch alone sets it, and every layer underneath, plus your own choices for Workbench runs (projects, headed, base URL, workers) | `npx playblocks launch.show` |
 | `library.branch` | Start a branch at a launch, for edits made from one of its runs | `npx playblocks library.branch <launch> <name>` |
 | `library.diff` | What a launch changed against its Git commit (the uncommitted changes it ran with) | `npx playblocks library.diff <launch>` |

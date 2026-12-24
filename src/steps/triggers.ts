@@ -15,7 +15,7 @@
 // with the browser half-acting), and the row's step runs: failing the test, or a cleanup after which
 // the test goes on.
 import type { Page, TestInfo } from '@playwright/test';
-import { currentScope, type Scope } from '../data/index.ts';
+import { cleaningUp, currentScope, hasEnded, type Scope } from '../data/index.ts';
 import { documentIn, shot } from '../driver-browser/index.ts';
 import { costsNow } from '../own/index.ts';
 import {
@@ -96,19 +96,54 @@ export function fires(ti: TestInfo | undefined, name: string): number {
   return fired;
 }
 
-const states = new WeakMap<object, Map<string, State>>();
+/**
+ * What each trigger last saw, by the block it stands on (the test, for one above every block): in another block
+ * of the same profile it begins anew, since what happened between the two is nothing it watched.
+ */
+type States = Map<object, Map<string, State>>;
+const states = new WeakMap<object, States>();
+const statesOf = (ti: TestInfo): States => {
+  const its = states.get(ti) ?? new Map();
+  states.set(ti, its);
+  return its;
+};
+/** Every block the steps here are in: those whose settings hold there, and those around them whose do not. */
+function blocksHere(scope: Scope | undefined, into = new Set<object>()): Set<object> {
+  if (!scope || into.has(scope)) return into;
+  into.add(scope);
+  for (const s of [scope.settingsParent, scope.runsIn, scope.parent]) blocksHere(s, into);
+  return into;
+}
+
+/** Let go of what a trigger saw that is in force no more: its block is over, or the steps in it are where it is off. */
+function letGoOver(ti: TestInfo, list: Placed[]): void {
+  const here = blocksHere(currentScope()).add(ti);
+  for (const [block, seen] of statesOf(ti)) {
+    const over = block !== ti && hasEnded(block as Scope);
+    if (!over && !here.has(block)) continue;
+    for (const [name, s] of seen) {
+      if (!over && list.some((x) => x.name === name && (x.at ?? ti) === block)) continue;
+      if (s.timer) clearInterval(s.timer);
+      seen.delete(name);
+    }
+    if (over) statesOf(ti).delete(block);
+  }
+}
+
 const loadCounts = new WeakMap<Page, number>();
 const watched = new WeakSet<Page>();
 
-/** A test started (for delays and the test time). */
+/** A test started (for delays and the test time): what fired and was seen in a `beforeAll` in front of it is not the test's. */
 export function triggerTestStart(ti: TestInfo): void {
+  triggerTestEnd(ti);
+  turns.delete(ti);
   started.set(ti, Date.now());
-  states.set(ti, new Map());
 }
 
 /** A test ended: its timers stop. */
 export function triggerTestEnd(ti: TestInfo): void {
-  for (const s of states.get(ti)?.values() ?? []) if (s.timer) clearInterval(s.timer);
+  for (const its of states.get(ti)?.values() ?? [])
+    for (const s of its.values()) if (s.timer) clearInterval(s.timer);
   states.delete(ti);
 }
 
@@ -133,13 +168,20 @@ interface PhraseStart {
 export async function notePhraseStart(
   ti: TestInfo | undefined,
   page: Page | undefined,
-  inForce: Triggers,
+  inForce: Placed[],
 ): Promise<void> {
   if (!ti) return;
-  const on = (kind: TriggerItem['on'], more = (_name: string, _item: TriggerItem) => true) =>
-    Object.entries(inForce).some(([name, t]) => t !== 'off' && t.on === kind && more(name, t));
-  const looksFirst = (name: string, item: TriggerItem) =>
-    !!page && mayFire(ti, name, { ...item, gap: undefined }) && !states.get(ti)?.get(name)?.pages.has(page);
+  letGoOver(ti, inForce);
+  const on = (kind: TriggerItem['on'], more = (_: Placed) => true) =>
+    inForce.some((t) => t.item.on === kind && more(t));
+  const looksFirst = ({ name, item, at }: Placed) =>
+    !!page &&
+    mayFire(ti, name, { ...item, gap: undefined }) &&
+    !states
+      .get(ti)
+      ?.get(at ?? ti)
+      ?.get(name)
+      ?.pages.has(page);
   phraseStart.set(ti, {
     at: Date.now(),
     page,
@@ -190,10 +232,10 @@ function seenPage(s: State, page: Page, base: PhraseStart | undefined): SeenPage
   return seen;
 }
 
-/** A trigger in force, with the scope its whenever block put it on. */
-type Placed = { name: string; item: TriggerItem; at?: Scope };
+/** A trigger in force, with the block it stands on: none for one above every block of the test. */
+export type Placed = { name: string; item: TriggerItem; at?: Scope };
 
-/** The triggers in force here, with the scope each was put on. */
+/** The triggers in force here, with the block each stands on. */
 export function triggersHere(effective: Triggers, definedAt: Record<string, Scope | undefined>): Placed[] {
   const out: Placed[] = [];
   for (const [name, item] of Object.entries(effective))
@@ -232,6 +274,9 @@ async function pageNow(page: Page | undefined): Promise<{ text: string; print: s
   }
 }
 
+/** The triggers of a test whose step has failed. */
+const failedBy = new WeakMap<TestInfo, Set<string>>();
+
 /** At a safe point (after a phrase or a step): fire every trigger whose condition holds now. */
 export async function fireTriggersAt(
   point: 'phrase' | 'step',
@@ -240,15 +285,24 @@ export async function fireTriggersAt(
 ): Promise<void> {
   const ti = kit.ti;
   if (!ti) return;
-  const st = states.get(ti) ?? new Map<string, State>();
-  states.set(ti, st);
+  letGoOver(ti, list);
   const fire = async (name: string, item: TriggerItem, page: Page | undefined) => {
     if (!mayFire(ti, name, item)) return;
+    // One that has failed the test does not stop what cleans up after it.
+    const told = failedBy.get(ti) ?? new Set<string>();
+    if (told.has(name) && cleaningUp()) return;
     recordEvent({ type: 'trigger', name, on: item.on, fired: fires(ti, name) });
-    await kit.fire(name, item, page);
+    try {
+      await kit.fire(name, item, page);
+    } catch (e) {
+      failedBy.set(ti, told.add(name));
+      throw e;
+    }
   };
-  for (const { name, item } of list) {
+  for (const { name, item, at = ti } of list) {
     if (['step time', 'test time', 'loop', 'page blocked'].includes(item.on)) continue;
+    const st = statesOf(ti).get(at) ?? new Map<string, State>();
+    statesOf(ti).set(at, st);
     let s = st.get(name);
     const base = phraseStart.get(ti);
     if (!s) {
@@ -413,14 +467,14 @@ async function shownOn(
 
 // ---------- running alongside: the watchdogs ----------
 
-/** Thrown at the next phrase or loop pass once a watchdog stopped the step. */
+/** Thrown at the next phrase or loop pass once a watchdog stopped the step, the block or the test. */
 export class TriggerStop extends Error {
   readonly trigger: string;
   readonly item: TriggerItem;
   readonly ms: number;
-  /** The step (or test) the watchdog watched: the one that stops. */
-  readonly scope: Scope;
-  constructor(trigger: string, item: TriggerItem, ms: number, scope: Scope) {
+  /** What the watchdog watched, and stops: a step, or the steps of a whenever block; none for the whole test. */
+  readonly scope?: Scope;
+  constructor(trigger: string, item: TriggerItem, ms: number, scope?: Scope) {
     super(`took too long: the "${trigger}" trigger stopped it after ${Math.round(ms / 100) / 10} s`);
     this.trigger = trigger;
     this.item = item;
@@ -436,33 +490,22 @@ interface Watch {
 
 const watches = new WeakMap<Scope, Watch>();
 
-/** Start the watchdogs of a step (step time) and keep the test's (test time). */
+/** Start the watchdogs on a step's time. */
 export function watchStep(scope: Scope, list: Placed[], ti?: TestInfo): void {
   const w: Watch = { timers: [] };
   for (const { name, item } of list) {
-    if (item.on === 'step time') {
-      const t0 = Date.now();
-      w.timers.push(
-        setTimeout(() => {
-          if (w.stop || !mayFire(ti, name, item)) return;
-          fires(ti, name);
-          w.stop = new TriggerStop(name, item, Date.now() - t0, scope);
-          recordEvent({ type: 'trigger', name, on: item.on, stopped: true });
-        }, item.over),
-      );
-    }
-    if (item.on === 'test time' && ti) {
-      const t0 = started.get(ti) ?? Date.now();
-      const left = (item.over ?? 0) - (Date.now() - t0);
-      const fire = () => {
-        w.stop ??= new TriggerStop(name, item, Date.now() - t0, scope);
+    if (item.on !== 'step time') continue;
+    const t0 = Date.now();
+    w.timers.push(
+      setTimeout(() => {
+        if (w.stop || !mayFire(ti, name, item)) return;
+        fires(ti, name);
+        w.stop = new TriggerStop(name, item, Date.now() - t0, scope);
         recordEvent({ type: 'trigger', name, on: item.on, stopped: true });
-      };
-      if (left <= 0) fire();
-      else w.timers.push(setTimeout(fire, left));
-    }
+      }, item.over),
+    );
   }
-  if (w.timers.length || w.stop) watches.set(scope, w);
+  if (w.timers.length) watches.set(scope, w);
 }
 
 /** The step's watchdogs are done. */
@@ -477,5 +520,44 @@ export function stopIfTold(scope: Scope = currentScope()): void {
   for (let s: Scope | undefined = scope; s; s = s.parent) {
     const w = watches.get(s);
     if (w?.stop) throw w.stop;
+  }
+}
+
+/** The whenever blocks with steps under them: a limit on the test's time there stops those alone. */
+const wheneverBlocks = new WeakSet<Scope>();
+export function limitsItsSteps(block: Scope): void {
+  wheneverBlocks.add(block);
+}
+
+/** Why each limit on the test's time that is over stopped what it watches: a whenever block, or the test. */
+const overTime = new WeakMap<object, Map<string, unknown>>();
+
+/**
+ * As a phrase or a loop pass begins: a limit on the test's time that is over stops what it watches, wherever on
+ * the way it came in force. Of a whenever block that is its steps, and the block runs the row's step after them.
+ * Else it is the test: the row's step runs first, once (`act`), and whatever goes on all the same under that
+ * row is told so again. What cleans up after the test is not stopped.
+ */
+export async function stopOverTime(
+  list: Placed[],
+  ti: TestInfo | undefined,
+  act: (item: TriggerItem) => Promise<unknown>,
+): Promise<void> {
+  const from = ti && started.get(ti);
+  if (from === undefined) return;
+  for (const { name, item, at } of list) {
+    const ms = Date.now() - from;
+    if (item.on !== 'test time' || ms <= (item.over ?? 0) || !mayFire(ti, name, item)) continue;
+    if (cleaningUp()) return;
+    const block = at && wheneverBlocks.has(at) ? at : undefined;
+    const of: object = block ?? ti!;
+    const why = overTime.get(of) ?? new Map<string, unknown>();
+    overTime.set(of, why);
+    if (!why.has(name)) {
+      why.set(name, new TriggerStop(name, item, ms, block));
+      recordEvent({ type: 'trigger', name, on: item.on, stopped: true });
+      if (!block) await act(item).catch((e: unknown) => why.set(name, e));
+    }
+    throw why.get(name);
   }
 }

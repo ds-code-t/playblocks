@@ -34,7 +34,7 @@ login:
 const SPEC = `import { expect } from '@playwright/test';
 import { log, pb, profile, resolve, test } from 'playblocks';
 
-profile({ waitTime: 700 });
+test.beforeEach(() => profile({ waitTime: 700 }));
 const asAda = (fn: () => Promise<unknown>) => log('as Ada', async () => void (await fn()), { type: 'container', profile: { user: 'Ada' } });
 
 test('login steps with openers, a condition, a loop, a try and a dialog', async ({ page }) => {

@@ -1124,7 +1124,9 @@ const launchShow = defineOp({
   group: 'running',
   summary:
     "The launch block: each setting's value for the next Workbench run with the layer it comes from (master, a named profile, environment, Workbench), whether this launch alone sets it, and every layer underneath, plus your own choices for Workbench runs (projects, headed, base URL, workers)",
-  tags: SPEC_READ,
+  // The choices live where the Workbench runs.
+  host: 'session',
+  tags: { ...SPEC_READ, level: 'outside' },
   params: {},
   run(_i: Record<string, never>, ctx) {
     const own = workbenchLaunch(ctx.cwd);
@@ -1142,9 +1144,10 @@ const launchSet = defineOp({
   name: 'launch.set',
   group: 'running',
   summary:
-    "Change your own choices for Workbench runs (the launch block's Workbench layer, never saved to a file): projects, headed, base URL, workers, and settings such as the pace between steps (stepPause)",
+    "Change your own choices for Workbench runs (the launch block's Workbench layer, never saved to a file, kept while the Workbench is open): projects, headed, base URL, workers, and settings such as the pace between steps (stepPause)",
   example: 'npx playblocks launch.set --headed --baseUrl http://localhost:3000',
-  tags: SPEC_WRITE,
+  host: 'session',
+  tags: { ...SPEC_WRITE, level: 'outside' },
   params: {
     projects: { type: 'strings', desc: 'Playwright projects to run (empty: as the config says)' },
     headed: { type: 'boolean' },

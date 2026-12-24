@@ -33,7 +33,7 @@ import {
   useTable,
   maskError,
 } from '../data/index.ts';
-import { type SettingsPatch, startProfile } from '../settings/index.ts';
+import { runProfileBodies, type SettingsPatch, startProfile } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { later, PbError, toldShort } from '../registry/index.ts';
 import { maskValue } from '../template/index.ts';
@@ -320,6 +320,7 @@ export async function log(
   }
   const inside = async () => {
     if (opts.profile) await startProfile(currentScope(), opts.profile);
+    else await runProfileBodies(currentScope());
     if (opts.table) useTable(opts.table, currentScope());
     if (!container) recordEvent({ type: 'log', msg: message, level });
     if (opts.screenshot) await captioned(message, opts.screenshot);

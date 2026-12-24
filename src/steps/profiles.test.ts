@@ -2,7 +2,7 @@
 // includes by reference or copy, its own definitions first, a clash between includes a hard failure
 // until settled (profile.settle), and the profile in force through the `profile` setting.
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { defineIn, tempDir } from '../../scripts/testkit.ts';
@@ -447,6 +447,9 @@ test("a named profile's body runs where it is switched on: its standalone whenev
     ),
     ['log "pega"'],
   );
+  // The profile is the folder's, however its name is written: a second folder beside it would hold half of it.
+  assert.equal(addWheneverLine(dir, 'pega', 'whenever a step ends, log "pega"'), 'profiles/Pega/profile.ts');
+  assert.deepEqual(readdirSync(join(dir, 'profiles')), ['Pega']);
   // A unit test has no installed package: the file imports PlayBlocks from its source here.
   const { pathToFileURL } = await import('node:url');
   writeFileSync(

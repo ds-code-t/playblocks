@@ -9,14 +9,15 @@
 //   export default profile({ dialogWait: 3000 }, async ({ system }) => {
 //     if (system.os === 'windows') profile({ dialogWait: 5000 });
 //   });
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stepCalls } from '../spec-steps/index.ts';
 import {
   blockCall,
-  getTestScope,
+  cleaningUp,
+  endScope,
   getWorkerScope,
+  letGo,
   readBlockFile,
   runInScope,
   Scope,
@@ -85,6 +86,12 @@ export function writeMasterHeader(root: string, header: Record<string, unknown>)
 
 const above = new WeakMap<object, { master: Scope; launch: Scope }>();
 
+/** The named profile the launch switches on, as the settings' layers have it (`launchProfile`). */
+let launched: () => string | undefined = () => undefined;
+export function useLaunchProfile(fn: typeof launched): void {
+  launched = fn;
+}
+
 /**
  * Each test's master block and launch block scopes: the parents of the test's own, under the worker's.
  * What a body sets there (settings, hooks, saved values) every step of the test inherits, as from any
@@ -97,67 +104,109 @@ useMasterScope((info) => {
     const master = new Scope('step', MASTER_NAME, getWorkerScope(), undefined, true);
     s = { master, launch: new Scope('step', LAUNCH_NAME, master, undefined, true) };
     above.set(info, s);
+    wantBodies(s);
   }
   return s.launch;
 });
 
+/** The bodies every test runs inside: the root profile's and that of the named one it switches on, then the launch's. */
+function wantBodies({ master, launch }: { master: Scope; launch: Scope }): void {
+  wanting.set(master, async (root) => {
+    const { profile } = readMaster(root).header;
+    if (typeof profile === 'string') await runLevels(master, profile, root);
+    await runBody(master, ROOT_LEVEL, { file: masterPath(root), rel: MASTER_FILE }, root);
+  });
+  wanting.set(launch, async (root) => {
+    const name = launched();
+    if (name) await runLevels(launch, name, root);
+  });
+}
+
+/**
+ * The two blocks around a test as it starts, as they were made: the lines of a `beforeAll` have run in those of
+ * the first test, by the bodies of both, and each test runs them for itself.
+ */
+export function blocksAnew(info: object): Scope[] {
+  const s = above.get(info);
+  if (!s) return [];
+  for (const block of [s.master, s.launch]) {
+    bodies.delete(block);
+    failed.delete(block);
+    for (const name of block.map.names()) letGo(block.map, name);
+  }
+  wantBodies(s);
+  return [s.master, s.launch];
+}
+
 const osName = () =>
   process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'mac' : 'linux';
 
-/** How a body is run in a scope: the step library keeps the lines waiting there and the body's own apart. */
-let bodyRunner: (scope: Scope, body: () => Promise<void>) => Promise<void> = (_, body) => body();
-export function useBodyRunner(run: typeof bodyRunner): void {
-  bodyRunner = run;
+// ---------- the bodies of the profiles ----------
+
+/** The level the root profile's own body is of, among those of the named profiles. */
+export const ROOT_LEVEL = 'default';
+
+/**
+ * A body runs in a block of its own, inside the one its profile is in force for: what it sets, its whenever
+ * lines and the profiles it switches on are that block's, so they are in force where the profile is, and go
+ * with it. What it saves is saved where it stands.
+ */
+const bodyOf = new WeakMap<Scope, { block: Scope; level: string }>();
+/** The bodies that have run, or run now, in each block: by the level of the profile each is of. */
+const bodies = new WeakMap<Scope, Map<string, Scope>>();
+/** What a block is to run before its next line: the bodies of the profile it switched on last. */
+const wanting = new WeakMap<Scope, (root: string) => Promise<void>>();
+/** The named profile a block switched on last. */
+const latest = new WeakMap<Scope, string>();
+/** A block's bodies while they run, one after the other: a line beside them waits for them. */
+const running = new WeakMap<Scope, Promise<void>>();
+/** Why a block's bodies did not run to their end. */
+const failed = new WeakMap<Scope, unknown>();
+
+/** The block and the level of the profile a scope is the body of; undefined for any other. */
+export const bodyAt = (scope: Scope): { block: Scope; level: string } | undefined => bodyOf.get(scope);
+
+/** Whether a scope is the body that its block has now of its level: not where the block has switched to another profile. */
+export function bodyStands(scope: Scope): boolean {
+  const at = bodyOf.get(scope);
+  return !!at && bodies.get(at.block)?.get(at.level) === scope;
 }
 
-/** Run the body of a profile's file, its second argument, in a scope; a file with none runs nothing. */
-async function runBody(scope: Scope, file: string, rel: string): Promise<void> {
+/** The block that what a scope sets is said to be set in: for a profile's body the one the profile is in force for. */
+export function blockSaid(scope: Scope): Scope {
+  const at = bodyOf.get(scope);
+  return at ? blockSaid(at.block) : scope;
+}
+
+/** Run the body of a profile's file, its second argument; a file with none runs nothing. */
+async function runBody(
+  block: Scope,
+  level: string,
+  { file, rel }: { file: string; rel: string },
+  root: string,
+): Promise<void> {
+  const mine = bodies.get(block) ?? new Map<string, Scope>();
+  const scope = new Scope('step', `profile ${level}`, block, block.map, false);
+  bodyOf.set(scope, { block, level });
+  bodies.set(block, mine.set(level, scope));
   const b = readBlockFile(file, 'profile', rel);
   if (!b || b.args < 2) return;
-  const block = (await importFile(file)) as ProfileBlock | undefined;
+  const made = (await importFile(file)) as ProfileBlock | undefined;
   // What is written there is not what the run was given: a body left out would leave out its guards.
-  if (!block?.[PROFILE_BLOCK])
+  if (!made?.[PROFILE_BLOCK])
     throw new PbError('E_CONFIG', `${rel} has a body, and no profile came of running the file`, {
       possibleCause:
         "this may be because `profile` there is not PlayBlocks' own (import { profile } from 'playblocks')",
     });
-  const { body } = block;
-  if (body)
-    await bodyRunner(scope, () =>
-      runInScope(scope, async () => void (await body({ system: { os: osName() } }))),
-    );
-}
-
-/**
- * The bodies every test runs inside, before its steps: the root profile's in the test's master block, with
- * the one of the named profile it switches on, then, in the launch block, the one of the named profile the
- * launch switches on (`launched`).
- */
-export async function runMasterBody(info: object, launched?: string, root = process.cwd()): Promise<void> {
-  getTestScope(info as never);
-  const blocks = above.get(info);
-  if (!blocks) return;
-  await runBody(blocks.master, masterPath(root), MASTER_FILE);
-  const { profile } = readMaster(root).header;
-  if (typeof profile === 'string') await runLevels(blocks.master, profile, root);
-  if (launched) wantProfileBody(blocks.launch, launched);
-  await runProfileBodies(blocks.launch, root);
-}
-
-// ---------- a named profile's body ----------
-
-/** The named profile each block switched on whose body has not run yet. */
-const wanting = new WeakMap<Scope, string>();
-/** The levels of a named profile whose bodies a block has run. */
-const ran = new WeakMap<Scope, Set<string>>();
-/** A block's bodies while they run: a line beside them waits for them. */
-const running = new WeakMap<Scope, Promise<void>>();
-/** The blocks whose bodies the lines here are of: they do not wait for themselves. */
-const inBody = new AsyncLocalStorage<Scope[]>();
-
-/** A block switched a named profile on: its body (and each level's above it) runs before its next step. */
-export function wantProfileBody(scope: Scope, name: string): void {
-  wanting.set(scope, name);
+  const { body } = made;
+  if (!body) return;
+  try {
+    await runInScope(scope, async () => void (await body({ system: { os: osName() } })));
+    // One it switched on at its end is part of it.
+    await runProfileBodies(scope, root);
+  } finally {
+    endScope(scope);
+  }
 }
 
 /** A flow is in its caller's blocks for its settings, unless it runs with its own. */
@@ -170,38 +219,80 @@ function blocksOf(scope: Scope): Scope[] {
   return out;
 }
 
+/** Whether the body of a level has run in a block, or in the body of a profile there. */
+const hasRun = (block: Scope, level: string): boolean =>
+  [...(bodies.get(block) ?? [])].some(([of, scope]) => of === level || hasRun(scope, level));
+
 /** The body of each level of a named profile in turn (Pega, then Pega/Claims), but for one that is in force here already. */
-async function runLevels(scope: Scope, name: string, root: string): Promise<void> {
-  const levels = namedLevels(root, name);
-  // What the block switched on before and does not now counts no more, as with its settings.
-  ran.set(scope, new Set([...(ran.get(scope) ?? [])].filter((n) => levels.includes(n))));
-  for (const level of levels) {
-    if (blocksOf(scope).some((s) => ran.get(s)?.has(level))) continue;
-    ran.get(scope)!.add(level);
-    const { file, rel } = profileFile(root, level);
-    await runBody(scope, file, rel);
+async function runLevels(block: Scope, name: string, root: string): Promise<void> {
+  for (const level of namedLevels(root, name)) {
+    // The block has switched to another one meanwhile.
+    if ((latest.get(block) ?? name) !== name) return;
+    if (blocksOf(block).some((s) => hasRun(s, level))) continue;
+    await runBody(block, level, profileFile(root, level), root);
   }
 }
 
 /**
- * The bodies of the named profiles switched on around here and not run yet, outermost block first: where
- * a profile's settings are in force, so are its standalone whenever lines. The blocks are the ones the
- * settings come from, so a flow has the bodies of the blocks it is called in.
+ * A block switched a named profile on: its body (and each level's above it) runs before its next step. The
+ * name takes the place of the one before it, whose body goes with it.
+ */
+export function wantProfileBody(block: Scope, name: string, root = process.cwd()): void {
+  const levels = namedLevels(root, name);
+  const had = latest.get(block);
+  if (had !== undefined && namedLevels(root, had).join() === levels.join()) return;
+  for (const level of [...(bodies.get(block)?.keys() ?? [])])
+    if (!levels.includes(level)) bodies.get(block)!.delete(level);
+  latest.set(block, name);
+  failed.delete(block);
+  wanting.set(block, (at) => runLevels(block, name, at));
+}
+
+/** Begin what a block is to run, once what it runs already has ended. */
+function begin(block: Scope, run: (root: string) => Promise<void>, root: string): void {
+  wanting.delete(block);
+  const before = running.get(block);
+  const now = (async () => {
+    // A body that failed is told to the lines that waited for it.
+    if (before) await before.catch(() => undefined);
+    await run(root);
+  })();
+  running.set(block, now);
+  const over = (): void => {
+    if (running.get(block) === now) running.delete(block);
+  };
+  now.then(over, (e: unknown) => {
+    // Not of a profile the block has switched away from.
+    if (running.get(block) === now) failed.set(block, e);
+    over();
+  });
+}
+
+/** Whether a body around here is still to run, runs now, or failed. */
+export const bodiesWait = (scope: Scope): boolean =>
+  blocksOf(scope).some((s) => wanting.has(s) || running.has(s) || failed.has(s));
+
+/**
+ * The bodies of the profiles switched on around here and not run yet, outermost block first: where a
+ * profile's settings are in force, so are its standalone whenever lines. The blocks are the ones the
+ * settings come from, so a flow has the bodies of the blocks it is called in. Where one failed its guards
+ * are not there, so nothing runs in its block but what cleans up, and each line says why.
  */
 export async function runProfileBodies(scope: Scope, root = process.cwd()): Promise<void> {
-  const mine = inBody.getStore() ?? [];
-  for (const s of blocksOf(scope).reverse()) {
-    if (mine.includes(s)) continue;
-    const name = wanting.get(s);
-    if (name !== undefined) {
-      wanting.delete(s);
-      const run = inBody.run([...mine, s], () => runLevels(s, name, root));
-      running.set(
-        s,
-        run.finally(() => running.delete(s)),
-      );
+  const around = blocksOf(scope);
+  // A line of a body does not wait for the body it is in.
+  const mine = new Set(around.map((s) => bodyOf.get(s)?.block));
+  for (const s of around.reverse()) {
+    if (mine.has(s)) continue;
+    // A body may switch another profile on, and so may what stands beside it: till none is wanted.
+    for (;;) {
+      const wants = wanting.get(s);
+      if (wants) begin(s, wants, root);
+      const now = running.get(s);
+      if (!now) break;
+      await now.catch(() => undefined);
     }
-    await running.get(s);
+    if (failed.has(s) && !cleaningUp()) throw failed.get(s);
   }
 }
 

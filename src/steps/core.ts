@@ -812,7 +812,12 @@ const unreadIn = (layers: DefinitionLayer[]): HeldDefinition[] =>
  * (`resolve('{{$fee()}}')`) has it as every line has. A file that cannot be run is told by what reads it: a
  * block that reads none of it goes on.
  */
-onBlockBegins(async () => {
+onBlockBegins(async (named) => {
+  // A name there is no profile of is said by the block that switches it on, also where no line stands in it.
+  if (named !== undefined) {
+    const { ensureProfile } = await later(() => import('./profiles.ts'));
+    ensureProfile(currentSettings().profile);
+  }
   const reached = unreadIn(layersOf(process.cwd(), profileChain())).filter((h) => REACHED.has(h.kind));
   for (const h of reached) await importCode([h]).catch(() => undefined);
 });

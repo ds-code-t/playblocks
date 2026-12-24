@@ -12,9 +12,15 @@ import { durationMs } from '../lexicon/index.ts';
 import { later, PbError, valueShort } from '../registry/index.ts';
 import { hasReference, isReference, resolveAsync, truthy } from '../template/index.ts';
 import { noneForEvery, startPass, switchedOn } from './loop.ts';
-import { inPlace, itemsOf, pb } from './run.ts';
+import { inPlace, itemsOf, pb, stopIfLate } from './run.ts';
 import { readQuery } from './bind.ts';
-import { currentSettings, rowsInForce, type SettingsPatch, startProfile } from '../settings/index.ts';
+import {
+  currentSettings,
+  rowsInForce,
+  runProfileBodies,
+  type SettingsPatch,
+  startProfile,
+} from '../settings/index.ts';
 import { currentScope, markLoop, setLoopPass, withScope } from '../data/index.ts';
 
 /** A condition: a function (its value read by the false-values rule), a value ({{x}}), or a check phrase. */
@@ -109,6 +115,8 @@ export async function repeat(
     await step(`${o.title ?? (await slotText(o))}`, () => 0, { skip: true });
     return 0;
   }
+  // What a profile switched on around here says in its body holds for what the slot reads, too.
+  await runProfileBodies(currentScope());
   const kinds = [
     o.times !== undefined,
     o.while !== undefined,
@@ -153,23 +161,6 @@ export async function repeat(
     left = Math.floor(n);
   }
   const bottom = o.check === 'bottom';
-  // The loop limit is PlayBlocks' default whenever row "loop limit", switched off by name
-  // (whenever: { 'loop limit': 'off' }). The block's own max and maxTime still win.
-  const limit = rowsInForce(currentSettings()).triggers['loop limit'] ?? 'off';
-  const lim = limit && limit !== 'off' && limit.on === 'loop' ? limit : undefined;
-  const max = o.max ?? (limit === 'off' ? Number.POSITIVE_INFINITY : (lim?.passes ?? MAX_PASSES));
-  const until =
-    Date.now() +
-    (o.maxTime !== undefined
-      ? durationMs(o.maxTime ?? MAX_TIME)
-      : limit === 'off'
-        ? Number.POSITIVE_INFINITY
-        : (lim?.over ?? MAX_TIME));
-  // A loop watchdog of a whenever block in force (whenever a loop runs over …): past it, the loop
-  // stops between passes and the row's step runs (failing the test, or a cleanup the test goes on from).
-  const dogs = Object.entries(rowsInForce(currentSettings()).triggers).filter(
-    (e): e is [string, TriggerItem] => e[0] !== 'loop limit' && e[1] !== 'off' && e[1].on === 'loop',
-  );
   const counter = o.counter ?? 'pass';
   const title = o.title ?? (await slotText(o));
   // The slot: a number is decremented each time it is reached, and the loop ends at zero. At the
@@ -191,6 +182,18 @@ export async function repeat(
     let pass = 0;
     let gone = 0;
     const started = Date.now();
+    // The loop limit is PlayBlocks' default whenever row "loop limit", switched off by name
+    // (whenever: { 'loop limit': 'off' }). The block's own max and maxTime still win.
+    const limit = rowsInForce(currentSettings()).triggers['loop limit'] ?? 'off';
+    const lim = limit !== 'off' && limit.on === 'loop' ? limit : undefined;
+    const max = o.max ?? (limit === 'off' ? Number.POSITIVE_INFINITY : (lim?.passes ?? MAX_PASSES));
+    const until =
+      started +
+      (o.maxTime !== undefined
+        ? durationMs(o.maxTime ?? MAX_TIME)
+        : limit === 'off'
+          ? Number.POSITIVE_INFINITY
+          : (lim?.over ?? MAX_TIME));
     for (;;) {
       if (!bottom && !(await go())) break;
       if (pass >= max || Date.now() > until)
@@ -201,14 +204,20 @@ export async function repeat(
             possibleCause: 'this may be because the condition never ended the loop before its max or maxTime',
           },
         );
-      // A watchdog trigger stopped the step this loop is in: stop between passes.
+      // A watchdog trigger stopped the step this loop is in, or the test: stop between passes.
       stopIfTold();
-      const t0 = started;
-      const dog = dogs.find(
-        ([name, d]) =>
-          ((d.passes !== undefined && pass >= d.passes) ||
-            (d.over !== undefined && Date.now() - t0 > d.over)) &&
-          mayFire(currentTestInfo(), name, d),
+      await stopIfLate();
+      // A loop watchdog in force (whenever a loop runs over …), one that a pass switched on too: past it, the
+      // loop stops between passes and the row's step runs (failing the test, or a cleanup the test goes on from).
+      const dog = Object.entries(rowsInForce(currentSettings()).triggers).find(
+        (e): e is [string, TriggerItem] => {
+          const [name, d] = e;
+          if (name === 'loop limit' || d === 'off' || d.on !== 'loop') return false;
+          const over = d.over !== undefined && Date.now() - started > d.over;
+          return (
+            ((d.passes !== undefined && pass >= d.passes) || over) && mayFire(currentTestInfo(), name, d)
+          );
+        },
       );
       if (dog) {
         fires(currentTestInfo(), dog[0]);

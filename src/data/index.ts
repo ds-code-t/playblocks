@@ -17,7 +17,12 @@ export {
   currentScope,
   currentTestInfo,
   failedLate,
+  cleaningUp,
+  endScope,
+  hasEnded,
+  hookNow,
   refuseLeftOver,
+  stillAround,
   testAround,
   parentMap,
   getTestScope,
@@ -78,7 +83,15 @@ export { type DataFixtures, expect, test } from './fixture.ts';
 export { syncPost } from './syncpost.ts';
 export { type DataHandle, data, runData } from './handle.ts';
 export { isMissing, parsePath, pathHead, pathName, selectPath, walk } from './path.ts';
-export { maskError, onForget, onSave, type Saved, Scope, useSaveSeal } from './scope.ts';
+export {
+  letGo,
+  maskError,
+  onForget,
+  onSave,
+  type Saved,
+  Scope,
+  useSaveSeal,
+} from './scope.ts';
 export { yaml } from './yaml.ts';
 export {
   catalog,

@@ -456,7 +456,7 @@ export const TEMPLATES: TemplateDef[] = [
     pattern:
       "[steptime] 'a' 'step' 'takes' 'over' Span:span | [testtime] 'the' 'test' 'takes' 'over' Span:span",
     about:
-      'A watchdog, running alongside: a step (or the test) takes longer than this. It is stopped at the next phrase or loop pass, never half-acting, and the step runs: failing the test, or a cleanup after which the test goes on.',
+      "A watchdog, running alongside: a step (or the test) takes longer than this. It is stopped at the next phrase or loop pass, never half-acting, and the line's step runs: failing the test, or a cleanup. After a step that was stopped the test goes on. A limit on the test ends the steps nested under its line, after which the test goes on too; standing alone, as in a profile, it stops the test.",
     example: 'whenever a step takes over 30 seconds, fail the test with "too slow"',
   },
   {

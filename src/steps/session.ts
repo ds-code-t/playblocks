@@ -94,11 +94,11 @@ export function tabKey(info: TestInfo | undefined, page: Page | undefined): stri
   return key;
 }
 
-/** A dialog's standing answer from a "page blocked" trigger (triggers.ts sets it). */
-type BlockedAnswer = (d: {
-  type: string;
-  message: string;
-}) => { action: 'accept' | 'dismiss'; text?: string } | undefined;
+/** A dialog's standing answer from a "page blocked" trigger (blocked.ts gives it). */
+type BlockedAnswer = (
+  page: Page,
+  dialog: { type: string; message: string },
+) => { action: 'accept' | 'dismiss'; text?: string } | undefined;
 let blockedAnswer: BlockedAnswer = () => undefined;
 export function onPageBlocked(f: BlockedAnswer): void {
   blockedAnswer = f;
@@ -111,7 +111,7 @@ function watch(page: Page, s: Session): void {
     s.lastDialog = d.message();
     s.dialogs = (s.dialogs ?? 0) + 1;
     // The answer armed by the step, else a "page blocked" trigger's standing answer, else dismiss.
-    const arm = s.armed ?? blockedAnswer({ type: d.type(), message: d.message() });
+    const arm = s.armed ?? blockedAnswer(page, { type: d.type(), message: d.message() });
     s.lastDialogBy = s.armed ? 'step' : arm ? 'trigger' : 'default';
     s.armed = undefined;
     try {

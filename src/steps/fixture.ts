@@ -45,21 +45,13 @@ import { runAfterTest } from './pacing.ts';
 import { diagnoseUpTo, finishWatch, watchPage } from './watching.ts';
 import { finishRecording } from './recording.ts';
 import { finishAudits } from './auditblock.ts';
-import { launchProfile, runMasterBody, startSettings } from '../settings/index.ts';
+import { startTest } from '../settings/index.ts';
 import { releaseTestLocks } from './lock.ts';
 import { dropNewFiles } from './newfile.ts';
-import { currentSettings, settingsByBlocks, timelineOf, triggersInForce } from '../settings/index.ts';
+import { currentSettings, settingsByBlocks, timelineOf } from '../settings/index.ts';
 import { feedOf } from '../watch/index.ts';
 import { closeMachineClients, remoteConnectOptions, remoteTestEnd, remoteTestStart } from './remote.ts';
-import {
-  triggerTestEnd,
-  triggerTestStart,
-  triggersHere,
-  unwatchStep,
-  watchLoads,
-  watchStep,
-} from './triggers.ts';
-import { answerBlockedPages } from './blocked.ts';
+import { triggerTestEnd, triggerTestStart, watchLoads } from './triggers.ts';
 
 interface StepFixtures {
   /** Internal: what every test starts and ends with, whether it asks for a page or not. */
@@ -163,7 +155,6 @@ async function endOfTest(info: TestInfo, own?: Page, context = own?.context()): 
   const first = !ended.has(info);
   ended.add(info);
   if (first) {
-    unwatchStep(getTestScope(info)!);
     triggerTestEnd(info);
     // What Playwright pictured of the open pages as the test ended, while they are as it saw them.
     const open = [...(context?.pages() ?? []), ...openPages(info)];
@@ -250,26 +241,18 @@ export const test: TestType<
       beginTest();
       registerBrowser(info, browser);
       warnIfNoRecords(info);
-      // The root profile's settings given by references are filled for this test, or it does not start.
-      await startSettings(getTestScope(info)!);
-      // The master block's body runs first, inside the master block, then that of a profile the launch
-      // switches on, in the launch block: every test runs nested in both.
-      await runMasterBody(info, launchProfile());
+      // The root profile's settings given by references are filled for this test, or it does not start. Then
+      // the master block's body runs, inside the master block, and that of a profile the launch switches on,
+      // in the launch block: every test runs nested in both.
+      await startTest(info);
       // Which proxy and certificates this test uses, and where they came from.
       await noteNetwork();
       // On a machine: the test's slot by priority, and its desktop when it controls one.
       await remoteTestStart(info);
       pruneOldRecords(info);
-      // Triggers: delays count from here; a "test time" watchdog watches the test.
+      // Triggers: delays, and the test's time, count from here.
       const testScope = getTestScope(info)!;
-      {
-        const { triggers, definedAt } = triggersInForce(testScope);
-        const placed = triggersHere(triggers, definedAt);
-        triggerTestStart(info);
-        answerBlockedPages(info, placed);
-        const dogs = triggersHere(triggers, definedAt).filter((x) => x.item.on === 'test time');
-        if (dogs.length) watchStep(testScope, dogs, info);
-      }
+      triggerTestStart(info);
       try {
         await use(undefined);
       } finally {

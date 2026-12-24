@@ -9,6 +9,7 @@ import {
   beginHere,
   currentScope,
   currentTestInfo,
+  endScope,
   keyedOf,
   maskError,
   refuseLeftOver,
@@ -97,15 +98,28 @@ export function inBackground(
   const from = currentScope();
   const own = from.child('step', name);
   own.settingsParent = from;
-  holdSettings()(own);
+  // It goes by what the blocks around it say now, with what the bodies of their profiles do, which run first.
+  const hold = holdSettings();
+  hold(own);
   entry.promise = runInScope(own, async () => {
     // It begins where the steps are now, and leaves them there.
-    const go = () => runAs([run], () => ownStrand(currentTestInfo(), fn, { background: true }));
+    const go = () =>
+      runAs([run], () =>
+        ownStrand(
+          currentTestInfo(),
+          () => {
+            const first = hold.bodies();
+            return first ? first.then(fn) : fn();
+          },
+          { background: true },
+        ),
+      );
     // Where nothing around it answers for it, nothing around it hears of what fails softly in it either.
     const r = await (how === 'stop'
       ? unheard(() => guarded('ignore', () => unanswered(go)))
       : guarded(how, go));
     entry.over = true;
+    endScope(own);
     run.tell({
       $status: r.ok ? 'passed' : how === 'soft' ? 'soft-failed' : 'failed',
       $passed: r.ok,

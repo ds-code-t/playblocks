@@ -1,11 +1,14 @@
 // The settings in force and where each came from: PlayBlocks' defaults (the table's), the master
 // block, the launch block, then each block's own profile. What a setting is, is its row (table.ts).
 import { isDeepStrictEqual } from 'node:util';
+import type { TestInfo } from '@playwright/test';
 import { setCallNetwork } from '../calls/index.ts';
 import { callProxy, chooseCertificate, playwrightProxy } from '../config/index.ts';
 import {
   AsyncDefinitionNeeded,
   currentScope,
+  getTestScope,
+  hookNow,
   onHeapRelief,
   readBlockFile,
   runInScope,
@@ -25,6 +28,11 @@ import { refreshReserved, registerSource, settling, useMaskShort } from '../temp
 import {
   aboveTests,
   blockAround,
+  blockSaid,
+  blocksAnew,
+  bodiesWait,
+  bodyAt,
+  bodyStands,
   LAUNCH_NAME,
   MASTER_FILE,
   MASTER_NAME,
@@ -33,7 +41,9 @@ import {
   type ProfileBodyInput,
   profileBlock,
   readMaster,
+  ROOT_LEVEL,
   runProfileBodies,
+  useLaunchProfile,
   wantProfileBody,
   writeMasterHeader,
 } from './master.ts';
@@ -72,8 +82,8 @@ interface Lines {
 }
 const NO_LINES: Lines = { patch: {}, from: {} };
 
-/** What a block sets, never written into: a change makes it anew. */
-interface Marks {
+/** What is set in one place, never written into: a change makes it anew. */
+interface Own {
   /** All of it: its own settings, with what lines changed of them. */
   all: SettingsPatch;
   /** What it set itself, with nothing a line changed. */
@@ -82,8 +92,12 @@ interface Marks {
   /** What gave each piece of its own settings, where a reference did (`level.steps`: `{{shop.level}}`). */
   by: Record<string, string>;
 }
-const NO_MARKS: Marks = { all: {}, block: {}, lines: NO_LINES, by: {} };
-const marksOf = (block: SettingsPatch, lines: Lines, by: Record<string, string>): Marks => ({
+/** What a block sets, and what the bodies of the profiles in force from there set, by the level each is of. */
+interface Marks extends Own {
+  bodies: ReadonlyMap<string, { scope: Scope; its: Marks }>;
+}
+const NO_MARKS: Marks = { all: {}, block: {}, lines: NO_LINES, by: {}, bodies: new Map() };
+const marksOf = (block: SettingsPatch, lines: Lines, by: Record<string, string>): Own => ({
   all: Object.keys(lines.from).length ? joinSettings(block, lines.patch, false) : block,
   block,
   lines,
@@ -108,30 +122,50 @@ function* blocksFrom(scope: Scope | undefined): Generator<[Scope, Marks | undefi
   }
 }
 
+/** What a line, a flow or a run in the background holds from its beginning: given its scope, it is told of it there. */
+export interface Held {
+  (line: Scope): void;
+  /** The bodies of the profiles around it run first, and it holds what they set; undefined where none is to run. */
+  bodies(): Promise<void> | undefined;
+}
+/** What is held by those that wait for the bodies around them. */
+const waiting = new Set<Map<Scope, Marks | undefined>>();
+
 /**
  * A line begins here: what it gives is told of the scope the line gets in this one. To its end, and in all it
  * runs or leaves running, the blocks around it say what they say now: of what is set there meanwhile, only
  * what is set from inside the line reaches it. So of two lines at once each acts as its own user and waits as
- * long as its own settings say.
+ * long as its own settings say. What a profile around it says in its body is there first (`bodies`).
  */
-export function holdSettings(around: Scope = currentScope()): (line: Scope) => void {
+export function holdSettings(around: Scope = currentScope()): Held {
   const now = new Map(blocksFrom(around));
-  return (line) => void heldBy.set(line, now);
+  return Object.assign((line: Scope) => void heldBy.set(line, now), {
+    bodies() {
+      if (!bodiesWait(around)) return undefined;
+      waiting.add(now);
+      return runProfileBodies(around).finally(() => waiting.delete(now));
+    },
+  });
 }
 
 /**
  * A flow begins: what the blocks it is called in say then holds to its end, as for one a line runs, so one the
- * test's own code leaves running goes on by it. What a profile of theirs says in its body is there first.
+ * test's own code leaves running goes on by it.
  */
 export async function holdForFlow(scope: Scope): Promise<void> {
   const around = blockAround(scope);
   if (!around) return;
-  await runProfileBodies(around);
-  holdSettings(around)(scope);
+  const hold = holdSettings(around);
+  await hold.bodies();
+  hold(scope);
 }
 
 /** Change what a block sets, from a place inside it: as it is now, and as the lines around that place hold it. */
-function change(block: Scope, how: (had: Marks) => Marks, from: Scope = currentScope()): void {
+function change(block: Scope, own: (had: Own) => Own, from: Scope = currentScope()): void {
+  setMarks(block, (had) => ({ ...had, ...own(had) }), from);
+}
+
+function setMarks(block: Scope, how: (had: Marks) => Marks, from: Scope = currentScope()): void {
   const had = marks.get(block);
   const now = how(had ?? NO_MARKS);
   marks.set(block, now);
@@ -142,6 +176,26 @@ function change(block: Scope, how: (had: Marks) => Marks, from: Scope = currentS
     held.set(block, its === had ? now : how(its ?? NO_MARKS));
   }
   changes++;
+  const body = bodyAt(block);
+  if (body) bodySets(block, body, now, from);
+}
+
+/** What the body of a profile sets is set where the profile is in force, and for those that wait there for it. */
+function bodySets(
+  scope: Scope,
+  { block, level }: { block: Scope; level: string },
+  its: Marks,
+  from: Scope,
+): void {
+  const told = (had: Marks): Marks => ({ ...had, bodies: new Map(had.bodies).set(level, { scope, its }) });
+  if (bodyStands(scope)) setMarks(block, told, from);
+  for (const held of waiting) {
+    const had = held.get(block);
+    const { profile } = had?.all ?? {};
+    // It may hold another profile than the one switched on there since, or before.
+    if (!held.has(block) || (profile && !namedLevels(process.cwd(), profile).includes(level))) continue;
+    held.set(block, told(had ?? NO_MARKS));
+  }
 }
 
 /** What a block sets, as seen from a place inside it. */
@@ -273,6 +327,7 @@ function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPatch {
 /** The named profile the launch switches on: it is one, the Workbench's, else the environment's. */
 export const launchProfile = (env?: NodeJS.ProcessEnv): string | undefined =>
   workbenchLayer(env).profile ?? envLayer(env).patch.profile;
+useLaunchProfile(launchProfile);
 
 /** Keys of a profile's map that say how a named profile is made, not settings. */
 export const PROFILE_PARTS = ['includes', 'ordered', 'winners', 'under', 'attributes', 'learned'];
@@ -339,18 +394,29 @@ export function writeMasterSettings(patch: SettingsPatch, root = process.cwd()):
   return writeMasterHeader(root, { ...parts, ...(patch as Record<string, unknown>) });
 }
 
-/** The settings a scope sets itself (not inherited), with what a line changed on it. */
+/** The settings a scope sets itself (not inherited), with what a line, or the body of a profile there, set on it. */
 export function ownSettings(scope: Scope): SettingsPatch | undefined {
-  return seenOn(scope)?.all;
+  const its = seenOn(scope);
+  return its && [...bodiesIn(its)].reduceRight((p, b) => joinSettings(b.all, p, false), its.all);
+}
+
+/** What the bodies of the profiles in force from a block set, each as a block inside the ones before it. */
+function* bodiesIn(its: Marks): Generator<Marks> {
+  for (const { its: body } of its.bodies.values()) {
+    yield* bodiesIn(body);
+    yield body;
+  }
 }
 
 /** A block, as a failure names it. */
 export const blockName = (sc: Scope): string =>
-  aboveTests(sc)
-    ? `the ${sc.name}`
-    : sc.kind === 'run' || sc.kind === 'worker'
-      ? 'a block outside every test'
-      : `the ${sc.kind} "${sc.name}"`;
+  bodyAt(sc)
+    ? `the body of ${sc.name}`
+    : aboveTests(sc)
+      ? `the ${sc.name}`
+      : sc.kind === 'run' || sc.kind === 'worker'
+        ? 'a block outside every test'
+        : `the ${sc.kind} "${sc.name}"`;
 
 /**
  * Set settings on a scope (a test, a flow, a block or a step); they apply to everything inside it. A
@@ -410,10 +476,10 @@ const putOnScope = (scope: Scope, patch: SettingsPatch, by?: Record<string, stri
   change(scope, (had) => withPatch(had, patch, by));
 
 function withPatch(
-  { block: had, lines, by: gave }: Marks,
+  { block: had, lines, by: gave }: Own,
   patch: SettingsPatch,
   by: Record<string, string> = {},
-): Marks {
+): Own {
   // A pin holds on its own block too, from the call that sets it.
   const held = (had as Settings).pin ?? [];
   const { hooks, ...rest } = unheld(patch, held);
@@ -539,16 +605,27 @@ function useProfile(scope: Scope, p: string | Record<string, unknown>): void {
   const own = blockProfile(p, where);
   refuseUnknownSignals(Object.keys(own.signals ?? {}), scope, where);
   setSettings(scope, own, where);
-  // A named profile's own settings are filled here too, where it is switched on.
-  if (typeof p === 'string') filledOrStop(scope);
+  if (typeof p === 'string') {
+    // Its body (its standalone whenever lines) runs before the block's next step, and what the one before it
+    // set in its body goes with that one.
+    wantProfileBody(scope, p);
+    const levels = namedLevels(process.cwd(), p);
+    setMarks(scope, (had) => ({
+      ...had,
+      bodies: new Map([...had.bodies].filter(([level]) => levels.includes(level))),
+    }));
+    // Its own settings are filled here too, where it is switched on.
+    filledOrStop(scope);
+  }
   const what = changed(before, joinedFor(scope));
-  for (const fn of profileListeners) fn(scope, what);
-  // A named profile's body (its standalone whenever lines) runs in this block before its next step.
-  if (typeof p === 'string') wantProfileBody(scope, p);
+  for (const fn of profileListeners) fn(blockSaid(scope), what);
 }
 
-/** What a block waits for as it begins, before anything in it runs: the code of what its profile defines, which the steps module knows. */
-let blockBegins: () => Promise<void> = async () => {};
+/**
+ * What a block waits for as it begins, before anything in it runs: the code of what its profile defines, which
+ * the steps module knows, as it knows whether there is one of the name the block switches on (`named`).
+ */
+let blockBegins: (named?: string) => Promise<void> = async () => {};
 export function onBlockBegins(wait: typeof blockBegins): void {
   blockBegins = wait;
 }
@@ -566,7 +643,7 @@ export async function startProfile(scope: Scope, p: string | Record<string, unkn
     () => useProfile(scope, p),
   );
   if (typeof p !== 'string') return;
-  await runInScope(scope, blockBegins);
+  await runInScope(scope, () => blockBegins(p));
   await runProfileBodies(scope, root);
 }
 
@@ -587,11 +664,19 @@ export function readWithProfile<T>(p: string | Record<string, unknown>, read: ()
   return runInScope(place, read);
 }
 
-/** A test starts: the settings of the root profile, and of the one it switches on, are filled for it, and their code is there. */
+/** A test starts, in blocks as they were made: its settings are filled, then the bodies every test runs inside run. */
+export async function startTest(info: TestInfo): Promise<void> {
+  const scope = getTestScope(info)!;
+  for (const block of blocksAnew(info)) setMarks(block, () => NO_MARKS);
+  await startSettings(scope);
+  await runProfileBodies(scope);
+}
+
+/** The settings of the root profile, and of the one it switches on, are filled for a test, and their code is there. */
 export async function startSettings(scope: Scope): Promise<void> {
   const files = [...layersOf(chainOf(scope), process.cwd(), 'launch', [])].map((l) => l.file?.header);
   await waitedFor(files, () => filledOrStop(scope));
-  await runInScope(scope, blockBegins);
+  await runInScope(scope, () => blockBegins());
 }
 
 /** Fill what holds references, once what they read has been worked out. */
@@ -605,6 +690,21 @@ async function waitedFor(texts: unknown, fill: () => void): Promise<void> {
 function filledOrStop(scope: Scope): void {
   const [first] = joinedFor(scope).problems;
   if (first) throw first.error;
+}
+
+/**
+ * Refuse what would hold for the rest of a test where there is none: before the first test and after the last
+ * (`beforeAll`, `afterAll`), and as a file is read (its top, right in a `describe`). There it would be the
+ * first test's alone, or that of every test the worker runs from then on.
+ */
+export function refuseOutsideTest(what: string, instead: string): void {
+  const { kind } = currentScope();
+  const hook = kind === 'test' ? hookNow() : undefined;
+  const reading = kind === 'worker' && process.env.TEST_WORKER_INDEX !== undefined;
+  if (!reading && hook !== 'beforeAll' && hook !== 'afterAll') return;
+  throw new PbError('E_STATE', `${what} ${hook ? `in ${hook}` : 'outside a test'} has no test to hold for`, {
+    possibleCause: `this may be because it is meant for every test: ${instead}`,
+  });
 }
 
 /**
@@ -626,6 +726,10 @@ export function profile(
   // other call is the current block's own profile.
   if (!body)
     try {
+      refuseOutsideTest(
+        typeof p === 'string' ? `profile('${p}')` : 'profile({ … })',
+        "every test has it from the root profile, or from beforeEach (test.beforeEach(() => profile('Shop'))); the lines of one hook from a group (log('Set up', async () => { … }, { type: 'container', profile: 'Shop' }))",
+      );
       useProfile(currentScope(), p);
     } catch (e) {
       if (!(e instanceof AsyncDefinitionNeeded)) throw e;
@@ -865,9 +969,17 @@ function* layersOf(
   // The root profile is filled for each test: its master block's scope, or its own.
   const [test] =
     chain.find(([sc]) => sc.name === MASTER_NAME) ?? chain.find(([sc]) => sc.kind === 'test') ?? [];
-  function* named(p: SettingsPatch | undefined, at = test, block?: Scope): Generator<Layer> {
-    if (typeof p?.profile !== 'string') return;
-    for (const n of namedLevels(root, p.profile)) {
+  const set = (its: Marks | undefined) => (blocksAlone ? its?.block : its?.all);
+  /** What the body of a profile sets: a block inside the profile's header, and inside the block it is in force from. */
+  function* body(its: Marks | undefined, level: string, from: string, at?: Scope, block?: Scope) {
+    const own = its?.bodies.get(level)?.its;
+    if (!own) return;
+    yield* named(set(own)?.profile, at, block, own);
+    yield { patch: set(own), from, by: own.by, lines: blocksAlone ? undefined : own.lines.from, block };
+  }
+  function* named(profile: string | undefined, at = test, block?: Scope, its?: Marks): Generator<Layer> {
+    if (typeof profile !== 'string') return;
+    for (const n of namedLevels(root, profile)) {
       if (names.includes(n)) continue;
       names.push(n);
       const f = profileFile(root, n);
@@ -880,22 +992,26 @@ function* layersOf(
           file: { header, where: f.rel, at },
           block,
         };
+      yield* body(its, n, `profile ${n}`, at, block);
     }
   }
   const { header } = readMaster(root);
   const master = masterSettings(root);
-  yield* named(master);
+  const around = chain.find(([sc]) => sc.name === MASTER_NAME)?.[1];
+  yield* named(master.profile, test, undefined, around);
   yield { patch: localeOf(header), from: "the master block's locale" };
   yield { patch: master, from: 'master', file: { header, where: MASTER_FILE, at: test } };
+  yield* body(around, ROOT_LEVEL, 'master', test);
   function* blocks(some: Block[]): Generator<Layer> {
     for (const [sc, its] of some) {
-      const patch = blocksAlone ? its?.block : its?.all;
-      yield* named(patch, sc, sc);
+      const patch = set(its);
+      yield* named(patch?.profile, sc, sc, its);
+      const level = bodyAt(sc)?.level;
       const from =
-        sc.name === MASTER_NAME
+        sc.name === MASTER_NAME || level === ROOT_LEVEL
           ? 'master'
-          : sc.name === LAUNCH_NAME
-            ? LAUNCH_NAME
+          : sc.name === LAUNCH_NAME || level
+            ? sc.name
             : `${sc.kind} "${sc.name}"`;
       const lines = blocksAlone ? undefined : its?.lines.from;
       yield { patch, from, by: its?.by, lines, block: sc };
@@ -904,11 +1020,13 @@ function* layersOf(
   yield* blocks(before);
   if (moment === 'start') return;
   const { patch: byEnv, from: vars } = envLayer(env);
-  // The master block's own body stands around the launch block and not in it: the profile the launch
-  // switches on is not in force there, so its lines are read by the words of the root profile's.
+  // The bodies of the master block stand around the launch block and not in it: the profile the launch
+  // switches on is not in force there, so their lines are read by the words of the root profile's.
   const outside = !launch.length && before.some(([sc]) => sc.name === MASTER_NAME);
   const given = (p: SettingsPatch): SettingsPatch => (outside ? { ...p, profile: undefined } : p);
-  if (!outside) for (const layer of named({ profile: launchProfile(env) })) yield { ...layer, launch: true };
+  if (!outside)
+    for (const layer of named(launchProfile(env), test, undefined, launch[0]?.[1]))
+      yield { ...layer, launch: true };
   yield* blocks(launch);
   yield { patch: given(byEnv), from: 'environment', vars, launch: true };
   yield { patch: given(workbenchLayer(env)), from: 'Workbench', launch: true };
@@ -1106,8 +1224,8 @@ function blockOfLine(scope: Scope, key: string): Scope | undefined {
   for (const { block, patch } of layersOf(chainOf(scope), process.cwd(), 'launch', []))
     if (block && sets(patch, key)) setters.add(block);
   for (let s: Scope | undefined = scope; s; s = s.parent) {
-    // Only a flow and a background run say where their settings come from.
-    if (setters.has(s) || s.kind === 'test' || s.settingsParent || aboveTests(s)) return s;
+    // Only a flow and a background run say where their settings come from; what a body sets is its profile's.
+    if (setters.has(s) || s.kind === 'test' || s.settingsParent || aboveTests(s) || bodyAt(s)) return s;
     if (s.kind !== 'step') return undefined;
   }
   return undefined;
@@ -1136,6 +1254,12 @@ function byALine(
   const no = refusal(key, 'line');
   if (no) throw new PbError('E_INPUT', `a line does not set "${key}": ${no}`);
   const block = blockOfLine(scope, key);
+  const hook = block?.kind === 'test' ? hookNow() : undefined;
+  if (hook === 'beforeAll' || hook === 'afterAll')
+    throw new PbError('E_STATE', `a line in ${hook} has no test to change a setting for`, {
+      possibleCause:
+        'this may be because it is meant for every test: a setting for them all goes on the root profile, and a beforeEach line belongs to its test',
+    });
   if (!block)
     throw new PbError('E_STATE', `there is no test here to set "${key}" for`, {
       possibleCause:
@@ -1159,10 +1283,11 @@ function byALine(
       scope,
     );
   const [value, nowFrom] = now();
+  const said = blockSaid(block);
   const what = { key, was, wasFrom, now: value, nowFrom };
-  if (typeof done === 'string') return { ...what, block, held: done };
-  for (const fn of profileListeners) fn(block, [what], line);
-  return { ...what, block };
+  if (typeof done === 'string') return { ...what, block: said, held: done };
+  for (const fn of profileListeners) fn(said, [what], line);
+  return { ...what, block: said };
 }
 
 /**
@@ -1217,7 +1342,8 @@ export function triggersInForce(scope: Scope = currentScope()): {
 } {
   const definedAt: Record<string, Scope | undefined> = {};
   for (const [sc, its] of chainOf(scope))
-    for (const n of Object.keys(its?.all.triggers ?? {})) definedAt[n] = aboveTests(sc) ? undefined : sc;
+    for (const { all } of its ? [...bodiesIn(its), its] : [])
+      for (const n of Object.keys(all.triggers ?? {})) definedAt[n] = aboveTests(sc) ? undefined : sc;
   return { triggers: rowsInForce(currentSettings(scope)).triggers, definedAt };
 }
 

@@ -17,7 +17,7 @@ const SPEC = `import { expect } from '@playwright/test';
 import { flow, inBackground, pb, profile, test } from 'playblocks';
 
 // The page kept is asked for alone, without the recording beside it.
-profile({ timeline: { diagnosis: 'off' } });
+test.beforeEach(() => profile({ timeline: { diagnosis: 'off' } }));
 
 flow('Look', () => pb('click the "Nope" Button', { timeout: 300 }));
 flow('Look there', () => pb('in the "Alice" Browser, click the "Nope" Button', { timeout: 300 }));

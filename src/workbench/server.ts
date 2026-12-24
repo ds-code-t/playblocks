@@ -6,6 +6,7 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } 
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { createHost, Hub, hostFile, hubMounts, readHost, SessionManager } from '../agent/index.ts';
+import { openWorkbenchLaunch } from '../config/index.ts';
 import type { Registry } from '../registry/index.ts';
 import { queryOne } from '../snapshot/index.ts';
 import { parseSentence, runSentence } from '../steps/index.ts';
@@ -172,6 +173,7 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
   // A page that can't pop its chat panel out gets the Workbench's chat window instead.
   collab.onPopout = () => openWindow(`http://127.0.0.1:${port}/chat?t=${token}&popout=1`, o.cwd, 'app');
   const becameHost = o.host !== false;
+  const closeLaunch = openWorkbenchLaunch(o.cwd);
   let settle = (): void => {};
   const stopped = new Promise<void>((r) => {
     settle = r;
@@ -180,6 +182,7 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
   const stop = (): Promise<void> =>
     (stopping ??= (async () => {
       try {
+        closeLaunch();
         collab.close();
         hub.close();
         await sessions.stopAll();

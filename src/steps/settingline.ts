@@ -2,7 +2,6 @@
 // (`set the "waitTime" setting to 10 seconds`) or takes off what a line set (`clear …`), and a block sets
 // its own as it starts. Where a line's change goes and what a pin holds is the settings module's.
 import { basename } from 'node:path';
-import type { TestInfo } from '@playwright/test';
 import { currentTestInfo, flowScopes, getTestScope, runningStep, type Scope } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError, toldShort } from '../registry/index.ts';
@@ -72,18 +71,6 @@ const lineHere = (): string => {
   return at ? `line ${at.line} of ${basename(at.file)}` : 'a line of the session';
 };
 
-/** Before the first test and after the last there is no test whose setting a line could change. */
-function refuseOutside(): void {
-  const hook = (
-    currentTestInfo() as (TestInfo & { _currentHookType?: () => string | undefined }) | undefined
-  )?._currentHookType?.();
-  if (hook !== 'beforeAll' && hook !== 'afterAll') return;
-  throw new PbError('E_STATE', `a line in ${hook} has no test to change a setting for`, {
-    possibleCause:
-      'this may be because it is meant for every test: a setting for them all goes on the root profile, and a beforeEach line belongs to its test',
-  });
-}
-
 /** What the line gives the setting; a reference that finds nothing stops it, whatever `unresolved` says. */
 function given(a: StepAction, k: DoKit): unknown {
   const written = a.value ?? '';
@@ -121,7 +108,6 @@ export function signalsOff(): { off?: string[] } {
 
 /** `set` and `clear` of a setting: it holds from here on, for the next phrase of the line too. Gives the value in force. */
 export async function changeSetting(a: StepAction, k: DoKit): Promise<unknown> {
-  refuseOutside();
   const key = a.setting!;
   const change =
     a.word === 'clear'

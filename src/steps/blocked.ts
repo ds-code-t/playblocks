@@ -1,16 +1,24 @@
-// The "page blocked" trigger's answers: a dialog that freezes the
-// page (alert, confirm, prompt, "leave this page?") is answered the moment it opens by the first
-// "page blocked" trigger in force whose step is one dialog phrase. Kept apart from triggers.ts,
-// which settings.ts imports, so reading the step does not import the grammar into that cycle.
-import type { TestInfo } from '@playwright/test';
-import { defines, runInScope, type Scope } from '../data/index.ts';
+// The "page blocked" trigger's answers: a dialog that freezes the page (alert, confirm, prompt, "leave this
+// page?") is answered the moment it opens, by the first "page blocked" trigger in force where the steps are
+// whose step is one dialog phrase. Which are in force is asked then, as for every trigger, so a profile
+// switched on on the way answers as one the launch switches on. Kept apart from triggers.ts, whose readers
+// need no grammar.
+import type { Page, TestInfo } from '@playwright/test';
+import {
+  currentTestInfo,
+  defines,
+  getTestScope,
+  runInScope,
+  type Scope,
+  stillAround,
+} from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
+import { onBlockProfile, type TriggerItem, triggersInForce } from '../settings/index.ts';
 import { parseSentence } from './grammar.ts';
 import { maskLine } from './readas.ts';
 import { onPageBlocked } from './session.ts';
 import { writtenText } from './slots.ts';
-import type { TriggerItem } from '../settings/index.ts';
-import { fires, mayFire } from './triggers.ts';
+import { fires, mayFire, type Placed, triggersHere } from './triggers.ts';
 
 /** The answer a "page blocked" trigger gives: its step read as one dialog phrase; undefined where it is none. */
 export function dialogAnswerOf(
@@ -34,62 +42,80 @@ export function dialogAnswerOf(
   };
 }
 
-/** A row that answers, and where it stands: what its step reads is read there. */
-interface Answers {
-  name: string;
-  item: TriggerItem;
-  at?: Scope;
-}
-
 /** The answer a row gives, its values read where it stands, with what given lines named for it. */
-function answerOf({ name, item, at }: Answers): ReturnType<typeof dialogAnswerOf> {
-  if (!at) return dialogAnswerOf(item);
-  const here = item.names ? at.child('step', name) : at;
+function answerOf({ name, item, at }: Placed, test: Scope): ReturnType<typeof dialogAnswerOf> {
+  const stands = at ?? test;
+  const here = item.names ? stands.child('step', name) : stands;
   if (item.names) defines(item.names, here);
   return runInScope(here, () => dialogAnswerOf(item));
 }
 
-/** The "page blocked" rows of the whenever blocks running now, innermost last. */
-const blockAnswers: Answers[][] = [];
+/** Where the steps of a test are, for a dialog that asks: the line that was on a page last, and what began last. */
+interface Standing {
+  lines: WeakMap<Page, Scope>;
+  last?: Scope;
+}
+const standing = new WeakMap<TestInfo, Standing>();
 
-/** A whenever block's "page blocked" rows answer while its steps run; the function it gives back ends that. */
-export function answerWhileBlock(list: { name: string; item: TriggerItem }[], at: Scope): () => void {
-  const rows = list.filter((x) => x.item.on === 'page blocked').map((x) => ({ ...x, at }));
-  blockAnswers.push(rows);
-  return () => {
-    const at = blockAnswers.lastIndexOf(rows);
-    if (at >= 0) blockAnswers.splice(at, 1);
-  };
+/** Steps are in a scope from here on, on a page where that is known. */
+export function standsIn(ti: TestInfo | undefined, scope: Scope, page?: Page): void {
+  if (!ti) return;
+  const its = standing.get(ti) ?? { lines: new WeakMap() };
+  standing.set(ti, its);
+  its.last = scope;
+  if (page) its.lines.set(page, scope);
+}
+onBlockProfile((block, _changes, line) => {
+  if (!line) standsIn(currentTestInfo(), block);
+});
+
+/** A scope and the blocks around it, itself first. */
+function around(scope: Scope | undefined): Scope[] {
+  const out: Scope[] = [];
+  for (let s = scope; s; s = s.settingsParent ?? s.parent) out.push(s);
+  return out;
 }
 
-/** For one test: the "page blocked" rows in force (the test's and the running blocks', innermost first) answer its page dialogs. */
-export function answerBlockedPages(ti: TestInfo, inForce: Answers[]): void {
-  const base = inForce.filter((x) => x.item.on === 'page blocked');
-  onPageBlocked((d) => {
-    for (const row of [...[...blockAnswers].reverse().flat(), ...base]) {
-      const { name, item } = row;
-      if (!mayFire(ti, name, item)) continue;
-      let why =
-        'its step is not one dialog phrase (accept the Dialog, dismiss the Dialog, answer "…" to the Dialog)';
-      let a: ReturnType<typeof answerOf>;
-      try {
-        a = answerOf(row);
-      } catch (e) {
-        // What it answers with cannot be read while the page stands still (a thing given for its text).
-        why = (e as Error).message;
-      }
-      if (!a) {
-        recordEvent({ type: 'log', level: 'warn', msg: `trigger "${name}": ${why}` });
-        continue;
-      }
-      fires(ti, name);
-      recordEvent({
-        type: 'log',
-        level: 'info',
-        msg: `trigger: ${name} (page blocked: ${d.type} "${d.message}"): ${a.action}`,
-      });
-      return a;
+/** The "page blocked" rows in force where a dialog of a page finds the steps of its test, the innermost block's first. */
+function answersOn(page: Page, ti: TestInfo, test: Scope): Placed[] {
+  const { lines, last } = standing.get(ti) ?? {};
+  const now = stillAround(last ?? test) ?? test;
+  // Of lines at once it is the one on that page, with what runs in it.
+  const line = lines?.get(page);
+  const at = line && stillAround(line) === line && !around(now).includes(line) ? line : now;
+  const { triggers, definedAt } = triggersInForce(at);
+  return triggersHere(triggers, definedAt)
+    .filter((x) => x.item.on === 'page blocked')
+    .sort((a, b) => around(b.at).length - around(a.at).length);
+}
+
+onPageBlocked((page, d) => {
+  const ti = currentTestInfo();
+  const test = getTestScope(ti);
+  if (!ti || !test) return undefined;
+  for (const row of answersOn(page, ti, test)) {
+    const { name, item } = row;
+    if (!mayFire(ti, name, item)) continue;
+    let why =
+      'its step is not one dialog phrase (accept the Dialog, dismiss the Dialog, answer "…" to the Dialog)';
+    let a: ReturnType<typeof answerOf>;
+    try {
+      a = answerOf(row, test);
+    } catch (e) {
+      // What it answers with cannot be read while the page stands still (a thing given for its text).
+      why = (e as Error).message;
     }
-    return undefined;
-  });
-}
+    if (!a) {
+      recordEvent({ type: 'log', level: 'warn', msg: `trigger "${name}": ${why}` });
+      continue;
+    }
+    fires(ti, name);
+    recordEvent({
+      type: 'log',
+      level: 'info',
+      msg: `trigger: ${name} (page blocked: ${d.type} "${d.message}"): ${a.action}`,
+    });
+    return a;
+  }
+  return undefined;
+});

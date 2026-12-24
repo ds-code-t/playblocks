@@ -136,8 +136,8 @@ import {
   startProfile,
   triggersInForce,
 } from '../settings/index.ts';
-import { runProfileBodies, useBodyRunner } from '../settings/index.ts';
-import { answerWhileBlock } from './blocked.ts';
+import { type Held, refuseOutsideTest, runProfileBodies } from '../settings/index.ts';
+import { standsIn } from './blocked.ts';
 import { holdFailedPage, holdRead, noteFailedPage } from './failedpage.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
 import { addressFits, LineArrivals } from './arrivals.ts';
@@ -269,8 +269,10 @@ import {
 import { feedOf, IsolatedWorld } from '../watch/index.ts';
 import {
   fireTriggersAt,
+  limitsItsSteps,
   notePhraseStart,
   stopIfTold,
+  stopOverTime,
   TriggerStop,
   triggersHere,
   unwatchStep,
@@ -2169,6 +2171,7 @@ function lightValue(v: unknown): unknown {
  */
 async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   refuseLeftOver('the rest of the step');
+  await stopIfLate(ctx);
   profileHere();
   // Several joined by an arrow are one.
   const group = gestures.get(a)?.group;
@@ -2254,11 +2257,11 @@ async function runPhraseCounted(
   if (page) ctx.been.add(page);
   ctx.readIn = new Set();
   newMoment(page);
+  standsIn(ctx.ti, data.scope, page ?? ctx.page);
   if (!inTrigger.getStore()) {
-    const { triggers } = triggersInForce();
+    const { triggers, definedAt } = triggersInForce();
     // Before its first phrase a step has no page of its own yet: the test's page is the one.
-    if (Object.values(triggers).some((t) => t !== 'off'))
-      await notePhraseStart(ctx.ti, ctx.page ?? currentPage(), triggers);
+    await notePhraseStart(ctx.ti, ctx.page ?? currentPage(), triggersHere(triggers, definedAt));
   }
   // Live reserved objects the step reads are worked out again (within their cache) before each phrase.
   if (ctx.sentence && /\$[A-Z]/.test(ctx.sentence))
@@ -2879,22 +2882,6 @@ function addFused(a: StepAction, sentence: string): undefined {
  */
 const pendingWhenever = new WeakMap<Scope, WheneverRow[]>();
 
-// A profile's body runs in the block that switches it on, and its lines are its own: the block's next
-// whenever line does not take them into its block, nor do they take the given lines waiting there.
-useBodyRunner(async (scope, body) => {
-  const [given, above] = [pendingFused.get(scope), pendingWhenever.get(scope)];
-  pendingFused.delete(scope);
-  pendingWhenever.delete(scope);
-  try {
-    await body();
-  } finally {
-    pendingFused.delete(scope);
-    pendingWhenever.delete(scope);
-    if (given) pendingFused.set(scope, given);
-    if (above) pendingWhenever.set(scope, above);
-  }
-});
-
 /** The hooks or trigger a whenever row puts in force; `names`, what given lines above it named for its step. */
 function rowsOf(
   row: WheneverRow,
@@ -2953,6 +2940,10 @@ async function addWhenever(
         possibleCause:
           'this may be because they are meant for the steps it watches: nest those under it, or set them on the block around it',
       });
+    refuseOutsideTest(
+      `a whenever line with no steps under it (${sentence})`,
+      "every test has it from the root profile's body, or from beforeEach; the lines of one hook, nested under it",
+    );
     setRows(here, rowsOf(row, pendingFused.get(here)));
     pendingWhenever.set(here, [...above, row]);
     return undefined;
@@ -2973,28 +2964,16 @@ async function addWhenever(
     for (const [k, v] of Object.entries(opts.with ?? {})) block.set(k, v);
     const all = [...above, row].map((x) => rowsOf(x));
     for (const a of all) setRows(block, a);
-    const placed = all.flatMap((a) =>
-      Object.entries(a.triggers ?? {}).flatMap(([name, item]) => (item === 'off' ? [] : [{ name, item }])),
-    );
-    // Its dialog answers and its test-time watchdogs run alongside the block's steps, and end with it.
-    const stopAnswering = answerWhileBlock(placed, block);
-    const dogs = placed.filter((x) => x.item.on === 'test time');
-    if (dogs.length) watchTriggers(block, dogs, info());
+    limitsItsSteps(block);
+    standsIn(info(), block);
     try {
       return await then(undefined);
     } catch (e) {
-      // A test-time watchdog of this block stopped it: its step runs as the cleanup, and the test goes on.
-      if (e instanceof TriggerStop && e.scope === block && e.item.cleanup) {
-        recordEvent({ type: 'trigger', name: e.trigger, on: e.item.on, stopped: true });
-        // The block's own watch would stop that step too.
-        unwatchStep(block);
-        await pb(e.item.cleanup);
-        return undefined;
-      }
-      throw e;
-    } finally {
-      stopAnswering();
-      unwatchStep(block);
+      // A limit of this block on the test's time stopped its steps: the row's step runs, and the test goes on.
+      if (!(e instanceof TriggerStop && e.scope === block && e.item.cleanup)) throw e;
+      const { cleanup } = e.item;
+      await inTrigger.run(true, () => pb(cleanup));
+      return undefined;
     }
   };
   return step(`whenever: ${n} trigger${n === 1 ? '' : 's'}`, inside, { name, id, tags, kind, box, defines });
@@ -3365,6 +3344,19 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
 }
 
 const inTrigger = new AsyncLocalStorage<true>();
+
+/** A limit on the test's time in force here that is over stops what runs, its step done where the steps are. */
+export async function stopIfLate(ctx?: RunCtx): Promise<void> {
+  if (inTrigger.getStore()) return;
+  const { triggers, definedAt } = triggersInForce();
+  const limits = triggersHere(triggers, definedAt).filter((x) => x.item.on === 'test time');
+  if (!limits.length) return;
+  await stopOverTime(limits, info(), async ({ cleanup, names }) => {
+    if (!cleanup) return;
+    const how = { ...(ctx ? besideLine(ctx) : {}), ...(names ? { defines: names } : {}) };
+    await inTrigger.run(true, () => pb(cleanup, how));
+  });
+}
 
 /** Fire the triggers in force `here` whose condition holds (not from inside a trigger's own action). */
 async function fireTriggers(
@@ -5017,7 +5009,7 @@ async function lineStep(
   opts: PbOptions,
   then?: (result: unknown) => unknown | Promise<unknown>,
   /** What it held as it began, where it is the rest of a line. */
-  held?: (scope: Scope) => void,
+  held?: Held,
 ): Promise<unknown> {
   refuseLeftOver('the step');
   if (opts.skip) {
@@ -5028,8 +5020,8 @@ async function lineStep(
     return undefined;
   }
   // A named profile switched on around here runs its body first (its standalone whenever lines).
-  await runProfileBodies(data.scope);
   const hold = held ?? holdSettings();
+  await hold.bodies();
   const reading = readerOf(sentence, opts, hold);
   await reading(() => codeReady(sentence));
   // Apps as folders: an app the sentence names is loaded, its values worked out.
@@ -5163,8 +5155,27 @@ async function lineStep(
         possibleCause:
           'this may be because the step has no name, and only a named step can be reused (pb(sentence, { name: \'logIn\', reuse: \'run\' }), or run "Log in" as "logIn")',
       });
-    return reuseStep(sentence, plan, name, opts, ctx, hold);
+    return reuseStep(name, { sentence, plan, opts, ctx, hold, lead, then });
   }
+  return runRead({ sentence, plan, opts, ctx, hold, lead, then });
+}
+
+/** A line that has been read, with all that it is given: what is left is to run it. */
+interface ReadLine {
+  sentence: string;
+  plan: Plan;
+  opts: PbOptions;
+  ctx: RunCtx;
+  hold: Held;
+  /** It is before the playhead of a Workbench run, and runs quickly. */
+  lead: boolean;
+  /** The steps nested under it. */
+  then?: (result: unknown) => unknown | Promise<unknown>;
+}
+
+async function runRead({ sentence, plan, opts, ctx, hold, lead, then }: ReadLine): Promise<unknown> {
+  const { ti } = ctx;
+  const told = maskText(sentence);
   // What is told of a named step is live: running now, and how many times it has run.
   const own = await mapsOfStep(opts, told).catch((e) =>
     // A name something else has: the line is a step that failed, in the report and the record as any other.
@@ -5310,8 +5321,13 @@ async function lineStep(
   } catch (e) {
     if (myScope) unwatchStep(myScope);
     // A watchdog trigger ended just this step: its cleanup runs and the test goes on.
-    if (e instanceof TriggerStop && e.scope === myScope && e.item.onLimit === 'end step') {
+    if (myScope && e instanceof TriggerStop && e.scope === myScope && e.item.onLimit === 'end step') {
       recordEvent({ type: 'trigger', name: e.trigger, ended: sentence });
+      record({
+        $status: 'failed',
+        $passed: false,
+        $error: { message: e.message, kind: 'timed-out', soft: false },
+      });
       const { cleanup, names } = e.item;
       if (cleanup) await pb(cleanup, { ...besideLine(ctx), ...(names ? { defines: names } : {}) });
       return undefined;
@@ -5457,14 +5473,8 @@ interface KeptStep {
  * optional check passes. Workers take turns through a lock; the reporter deletes kept results when
  * a run starts, so nothing carries to the next run.
  */
-async function reuseStep(
-  sentence: string,
-  plan: Plan,
-  name: string,
-  opts: PbOptions,
-  ctx: RunCtx,
-  hold: ReturnType<typeof holdSettings>,
-): Promise<unknown> {
+async function reuseStep(name: string, line: ReadLine): Promise<unknown> {
+  const { sentence, opts, ctx } = line;
   const file = reuseFile(name);
   return withLock(file, async () => {
     if (existsSync(file)) {
@@ -5484,32 +5494,15 @@ async function reuseStep(
     }
     return runAndKeep();
   });
+  /** It runs as any line does, and what it leaves is kept: all but one that failed. */
   async function runAndKeep(): Promise<unknown> {
     const saved: Saved[] = [];
-    let user: string | undefined;
     const own = mapNamed(name, sentence);
-    // What a flow's run under the key tells of itself stands.
-    const run = opts.name ? beginRun(own) : undefined;
-    const go = () =>
-      gather({ saved, own: run ? [own] : [] }, async () => {
-        hold(data.scope);
-        if (opts.profile) await startProfile(data.scope, opts.profile);
-        const r = await runLine(plan, ctx);
-        // Kept whoever acted before it: a test that finds the step done goes on as the user its line says.
-        if (ctx.says.user) user = userActing();
-        return r;
-      });
-    const how = { box: opts.box ?? true, kind: opts.kind, tags: opts.tags };
-    const softs: Failure[] = [];
-    const result = await hearSofts(softs, () => step(sentence, go, how)).catch((e) => {
-      run?.tell({ $status: 'failed', $passed: false, $error: { message: (e as Error).message } }, true);
-      throw e;
-    });
-    const status = softs.length ? 'soft-failed' : 'passed';
-    run?.tell(
-      { $status: status, $passed: !softs.length, ...(softs.length ? { $error: softError(softs) } : {}) },
-      true,
-    );
+    const result = await gather({ saved, block: true }, () => runRead(line));
+    // One that failed in a `walk`, or that a limit on its time ended, gives its answer and leaves nothing.
+    if (own.read('$passed') === false && own.read('$status') !== 'soft-failed') return result;
+    // Kept whoever acted before it: a test that finds the step done goes on as the user its line says.
+    const user = ctx.says.user ? userActing(ctx.line) : undefined;
     const s = focusedBrowser(ctx.ti);
     const state = s ? await s.context.storageState() : undefined;
     mkdirSync(join(file, '..'), { recursive: true });
