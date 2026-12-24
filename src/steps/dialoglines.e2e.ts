@@ -90,6 +90,11 @@ test('each of two lines at once has the Dialog it opened', async ({ page }) => {
   expect(await both(later)).toBe('Ada true,Bo false');
 });
 
+test('a Dialog that another line brings has the answer of the one that waits for it', async ({ page }) => {
+  await Promise.all([pb('click the "A" Button, then accept the Dialog'), pb('wait for 300 milliseconds, then click the "Ask" Button')]);
+  expect(await told(page)).toBe('A ask true');
+});
+
 test('a tab that asks as it loads is heard', async ({ page }) => {
   test.setTimeout(90_000);
   for (let i = 0; i < 20; i++) {
@@ -119,7 +124,7 @@ test('in a test each Dialog has the answer of the line that speaks of it', {
     'lines.spec.ts': SPEC,
   });
   const run = await runTests(dir, {});
-  assert.deepEqual([run.passed, run.failed], [5, 0], JSON.stringify(run.failures, null, 1));
+  assert.deepEqual([run.passed, run.failed], [6, 0], JSON.stringify(run.failures, null, 1));
 });
 
 /** A live session on the page, as an agent has one. */
