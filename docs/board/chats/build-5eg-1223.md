@@ -1,9 +1,9 @@
 # Chat "build-5eg-1223"
 
-status: active
+status: ended
 purpose: Take step 5eg of docs/plan.md, urgent, to completion
 started: 2026-12-23T18:44:49Z
-last seen: 2026-12-24T04:59:47Z
+last seen: 2026-12-24T04:59:49Z
 inbox mark: 2026-12-24T04:51:39Z
 
 ## Log
@@ -35,3 +35,4 @@ inbox mark: 2026-12-24T04:51:39Z
 - 2026-12-24T04:25:19Z second commit (a drag of each row): whole check runs on 6d-8's tree; holds for its place
 - 2026-12-24T04:48:57Z second commit green on 5et's tree (20:39); goes right after 5ew's line
 - 2026-12-24T04:59:47Z released step-5eg: done: c902c28c5 and 0147e672d are on main
+- 2026-12-24T04:59:49Z ended: step 5eg is on main in two commits (c902c28c5, 0147e672d), its judgment calls and what it leaves in docs/open-items.md
