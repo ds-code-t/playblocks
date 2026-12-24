@@ -1276,6 +1276,21 @@ export class Evaluator<N> {
     const typed = filtersRead(th);
     let set: N[];
     let filters = th.filters;
+    // whose name is "Name" on a thing with no name in front is that name: one search, the same one
+    // `the "Name" Textbox` makes. So is `whose name contains "Case"` and a pattern in front: the
+    // finder's own name match in that mode.
+    let called: { name?: Value; how?: string } = th.name ? { name: th.name } : {};
+    // What is named already is searched for no more: each is asked what it is called.
+    if (!th.name && !th.among) {
+      const k = filters.findIndex(
+        (f) => f.kind === 'part' && !f.not && !f.claim.not && saysName(f)?.object.kind === 'value',
+      );
+      const said = k >= 0 ? saysName(filters[k]) : undefined;
+      if (said && !this.isEmpty(said.names[0])) {
+        called = this.calledBy(said, said.names[0]);
+        filters = filters.filter((_, j) => j !== k);
+      }
+    }
     // Data elements are found inside the value an `in` or `of` names (`the Data Row in
     // {{orders}}`), or inside the data elements it names (`the Data Cell of the 2nd Data Row in …`).
     // Any Thing in a stored value is one of the items it holds.
@@ -1298,24 +1313,8 @@ export class Evaluator<N> {
             ? await this.nodes(f.object, scope)
             : [];
       set = [];
-      for (const r of roots)
-        set.push(...(await this.a.find(th.type, { ...(th.name ? { name: th.name } : {}), within: r as N })));
+      for (const r of roots) set.push(...(await this.a.find(th.type, { ...called, within: r as N })));
     } else {
-      // whose name is "Name" on a thing with no name in front is that name: one search, the same one
-      // `the "Name" Textbox` makes. So is `whose name contains "Case"` and a pattern in front: the
-      // finder's own name match in that mode.
-      let called: { name?: Value; how?: string } = th.name ? { name: th.name } : {};
-      // What is named already is searched for no more: each is asked what it is called.
-      if (!th.name && !th.among) {
-        const k = filters.findIndex(
-          (f) => f.kind === 'part' && !f.not && !f.claim.not && saysName(f)?.object.kind === 'value',
-        );
-        const said = k >= 0 ? saysName(filters[k]) : undefined;
-        if (said && !this.isEmpty(said.names[0])) {
-          called = this.calledBy(said, said.names[0]);
-          filters = filters.filter((_, j) => j !== k);
-        }
-      }
       const find = async (so?: (n: N) => Promise<boolean>): Promise<N[]> => {
         const of = (type: string | undefined): Promise<N[]> =>
           this.a.find(type, {

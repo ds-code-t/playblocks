@@ -99,7 +99,7 @@ export { dateOf } from './types/dates.ts';
 export { DURATION_UNITS, durationMs, durationWords, sizeBytes } from './types/measures.ts';
 export { useStructures } from './types/structure.ts';
 export { zipExists, zipState } from './types/address.ts';
-export { adverbDef, seeText, TEXT_WORDS, textMatches } from './text.ts';
+export { TEXT_WORDS, textMatches } from './text.ts';
 export {
   checkQuantifiedSlots,
   type LoopHead,

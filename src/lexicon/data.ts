@@ -8,6 +8,7 @@
 // The core: plain values, no pages (principle 21). `withData` wraps any adapter so a query can mix
 // data and elements; the evaluator finds data members inside a value named by `in` or `of`.
 import { PbError } from '../registry/index.ts';
+import { compare } from './compare.ts';
 import type { Adapter } from './evaluate.ts';
 import { Kept } from './kept.ts';
 import { readsMember } from './members.ts';
@@ -143,8 +144,13 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
         if (!isData(root)) return [];
         let got = dataFind(type!, undefined, root);
         if (opts.name) {
-          const want = String(inner.value?.(opts.name) ?? opts.name.text);
-          got = got.filter((n) => (n.header ?? dataText(n)) === want);
+          const { quote, text, flags, modifier } = opts.name;
+          const pattern = quote === 'regex' ? new RegExp(text, flags) : undefined;
+          const want = pattern ?? String(inner.value?.(opts.name) ?? text);
+          // In front of the type it is the name, or a pattern that a part of the name fits.
+          const word = opts.how ?? (pattern ? 'contains' : 'equals');
+          const by = opts.how ? { adverb: modifier } : { shipped: true as const };
+          got = got.filter((n) => compare(word, n.header ?? dataText(n), want, by));
         }
         const so = opts.so && (await Promise.all(got.map(opts.so)));
         return so ? got.filter((_, i) => so[i]) : got;
