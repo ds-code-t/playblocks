@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5es of docs/plan.md, urgent for 1 to 4: a frame on a dark page, a line stopped at a Dialog, an answer that another takes the place of, a red alert on a dark blue card, and what else the pass of 5dj found, to completion
 started: 2026-12-24T03:44:05Z
-last seen: 2026-12-24T04:37:17Z
+last seen: 2026-12-24T04:48:28Z
 inbox mark: 2026-12-24T04:31:46Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-24T04:31:46Z
 - 2026-12-24T04:25:31Z answers to Dialogs are one stack (answers.ts), a session's stopped line ends; writing the guards
 - 2026-12-24T04:32:54Z the Dialog guards pass (tests, sessions, flows, tabs); grounds' guards and put-backs next
 - 2026-12-24T04:37:17Z guards of the grounds and Dialogs written, they fail on main; put-backs and neighbours next
+- 2026-12-24T04:48:28Z unit tests green; neighbours running on Chrome; docs next
