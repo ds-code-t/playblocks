@@ -1,3 +1,0 @@
-chat: build-5fo-1223
-since: 2026-12-24T02:58:16Z
-touches: docs/review/2026-12-23-5eh-second-pass.md findings 4, 5, 10, its first small point and what is left of 6 (3 is 5fm's), and what 5eh and 5fh left: src/template: typed.ts (withoutTyped, followKnown, fieldsHold's guard), masking.ts (beginningOf, goesOn), written.ts (letter forms), their tests; src/steps: fixture.ts (endOfTest), watching.ts (finishWatch), frames.ts (a kept page's address, title, ::before and ::after), their tests; src/records: told.ts (ToldSecrets.has: each word asked once; maskIn's last quote), textfile.ts (two rare ways), their tests; e2e typedsecret or a new file; READMEs; docs/plan.md, docs/open-items.md (5fo's lines)
