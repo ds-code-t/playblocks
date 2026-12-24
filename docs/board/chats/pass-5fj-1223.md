@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5fj of docs/plan.md: the second pass of step 5dv (a kept thing, and it, is itself or nothing)
 started: 2026-12-24T07:12:48Z
-last seen: 2026-12-24T08:53:20Z
+last seen: 2026-12-24T09:00:56Z
 inbox mark: 2026-12-24T08:53:35Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-24T08:53:35Z
 - 2026-12-24T08:01:42Z Five finds sent to the lead, mends of all tried; browser guards on the mended copy go on (9 files, one red being looked into), then the timing and the page
 - 2026-12-24T08:21:02Z All finds stand on main at e3839baea; mends narrowed, their guards run again; then the timing, the page and the check
 - 2026-12-24T08:53:20Z Timing done but for the loop over 1,000 rows; then the page and the check
+- 2026-12-24T09:00:56Z The page is written; the last put-backs and the check run, then it goes to main
