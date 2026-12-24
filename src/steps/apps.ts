@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import type { TestInfo } from '@playwright/test';
 import { currentTestInfo as currentInfo } from '../data/index.ts';
-import type { Driver } from '../driver/index.ts';
+import { type Driver, type Hands, withHands } from '../driver/index.ts';
 import { onTextRows, recordEvent } from '../records/index.ts';
 import { later, PbError, toldShort } from '../registry/index.ts';
 import { applyOverrides, Snapshot } from '../snapshot/index.ts';
@@ -185,19 +185,35 @@ function personBusyFor(): number {
 /** Inside a turn already (a nested call in the same chain of calls shares it). */
 const inTurn = new AsyncLocalStorage<boolean>();
 
+/** The machine a driver acts on: another one (remote mode), or this one in whole-run mode; none for this computer. */
+const machineOf = (driver: Driver | undefined): string | undefined =>
+  (driver as { machine?: string } | undefined)?.machine ?? localMachineName();
+
+/** The desktop a driver acts on: all its apps share one mouse and one keyboard. */
+export const desktopOf = (driver: Driver | undefined): string =>
+  `desktop:${machineOf(driver) ?? machineName()}`;
+
 /**
  * Give desktop input in turn: one at a time per machine (a lock file every worker shares), and
- * not while the person is using the machine. Nested calls in the same worker share the turn.
+ * not while the person is using the machine. Nested calls in the same worker share the turn, and the lines of a
+ * test that run at once take theirs one after the other (`withHands`).
  */
-export async function desktopTurn<T>(fn: () => Promise<T>): Promise<T> {
-  if (inTurn.getStore()) return fn();
+export async function desktopTurn<T>(fn: (hands: Hands) => Promise<T>, button?: 'down' | 'up'): Promise<T> {
+  // The machine the step acts on is the focused app's.
+  const driver = focusedApp(currentInfo())?.driver;
+  return withHands(
+    desktopOf(driver),
+    (hands) => (inTurn.getStore() ? fn(hands) : lockedTurn(driver, () => fn(hands))),
+    button,
+  );
+}
+
+async function lockedTurn<T>(driver: Driver | undefined, fn: () => Promise<T>): Promise<T> {
   const maxWait = Number(process.env.PLAYBLOCKS_DESKTOP_WAIT_MS ?? 600_000);
   // Tests take the machine's desktop for the whole test (a lock on the machine, exclusive), so two
   // tests never mix their input; outside a test (the Workbench) one action holds it.
   const ti = currentInfo();
-  // The machine the step acts on: the focused app's (remote mode), this one in whole-run mode.
-  const remote = (focusedApp(ti)?.driver as { machine?: string } | undefined)?.machine ?? localMachineName();
-  const key = `desktop:${remote ?? machineName()}`;
+  const [key, remote] = [desktopOf(driver), machineOf(driver)];
   // On a machine, the test's desktop lease is refreshed, or the step fails at once with none reserved.
   if (remote) await desktopGate(ti, remote);
   const held = ti ? undefined : await acquire({ key, slots: 1, maxWait });
@@ -244,7 +260,7 @@ function hostFor(app: Omit<App, 'host'>, cwd: string): DriverHost {
       if (typeof title === 'string' && title) (app as App).title = title;
       return h.last;
     },
-    input: (fn) => desktopTurn(fn),
+    input: (fn, button) => desktopTurn(fn, button),
   };
   return h;
 }

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { currentScope, getWorkerScope, ownRunFolder, runInScope, Scope } from '../data/index.ts';
-import type { Driver } from '../driver/index.ts';
+import { type Driver, type Hands, withHands } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
@@ -36,6 +36,7 @@ import {
 } from '../snapshot/index.ts';
 import {
   Answers,
+  desktopOf,
   keptFrame,
   keptWindow,
   maskedFile,
@@ -232,33 +233,30 @@ export class SessionManager {
     if (pub) await pub.call(s.driver).catch(() => 0);
   }
 
-  readonly #chains = new Map<string, Promise<unknown>>();
-
   /**
-   * Run agent input through the wrapper, if any, one at a time per session: a second caller's
-   * input waits for the first instead of interleaving with it (checked typing reads back and
-   * retypes in a loop). Input whose caller has gone away while it waited is dropped. Reads
+   * Run agent input through the wrapper, if any, in turn with whatever else gives input on the page or the
+   * desktop (`withHands`): a second caller's waits for the first instead of interleaving with it (checked typing
+   * reads back and retypes in a loop). Input whose caller has gone away while it waited is dropped. Reads
    * (snap, find) and waits are not queued.
    */
-  input<T>(s: Session, fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-    const run = async (): Promise<T> => {
+  input<T>(
+    s: Session,
+    fn: (hands: Hands) => Promise<T>,
+    signal?: AbortSignal,
+    button?: 'down' | 'up',
+  ): Promise<T> {
+    const run = async (hands: Hands): Promise<T> => {
       if (signal?.aborted) throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
       // Input rows the page reports while this runs are the agent's, not the person's.
       s.watch?.ownInputStart(s.page);
       try {
-        return await (this.wrapInput ? this.wrapInput(s, fn) : fn());
+        const give = () => fn(hands);
+        return await (this.wrapInput ? this.wrapInput(s, give) : give());
       } finally {
         s.watch?.ownInputEnd();
       }
     };
-    const prev = this.#chains.get(s.id) ?? Promise.resolve();
-    const p = prev.then(run, run);
-    const tail = p.catch(() => {});
-    this.#chains.set(s.id, tail);
-    void tail.then(() => {
-      if (this.#chains.get(s.id) === tail) this.#chains.delete(s.id);
-    });
-    return p;
+    return withHands(s.page ?? desktopOf(s.driver), run, button);
   }
 
   constructor(cwd = process.cwd()) {

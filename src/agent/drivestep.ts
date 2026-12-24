@@ -1,7 +1,7 @@
 // Reusable step sentences run on any driver (browser or desktop) through the snapshot
 // engine: each phrase finds its element in a fresh snapshot and acts by ref. This is how
 // pb() sentences run on desktop targets, where there are no Playwright locators.
-import type { Driver, Gesture } from '../driver/index.ts';
+import type { Driver, Gesture, MayWait } from '../driver/index.ts';
 import { defineOp, type OpContext, PbError, raceSignal } from '../registry/index.ts';
 import { EndSignal } from '../data/index.ts';
 import {
@@ -74,10 +74,10 @@ async function runNoted(
   const driver = new Proxy(raw, {
     get(target, prop, receiver) {
       if (prop === 'act')
-        return (ref: string, gesture: Gesture) => {
+        return (ref: string, gesture: Gesture, waits?: MayWait) => {
           stopped();
           if (doings) noteActed(doings, ref, base.last);
-          return target.act(ref, gesture);
+          return target.act(ref, gesture, waits);
         };
       if (prop === 'drag' && typeof target.drag === 'function')
         return (ref: string, to: { ref?: string; dx?: number; dy?: number }) => {
@@ -121,9 +121,9 @@ async function runNoted(
       if (doings) notePage(doings, page);
       return page;
     },
-    input(fn) {
+    input(fn, button) {
       if (doings) doings.input = true;
-      return base.input(fn);
+      return base.input(fn, button);
     },
     settingChanged: base.settingChanged,
     lastDialog: base.lastDialog,
@@ -199,7 +199,7 @@ export function sessionHost(m: SessionManager, s: Session): DriverHost {
       return s.last;
     },
     snap: () => m.snap(s),
-    input: (fn) => m.input(s, fn),
+    input: (fn, button) => m.input(s, fn, undefined, button),
     settingChanged: () => keepTimeline(s),
     lastDialog: s.watch?.lastDialog,
     answers: s.answers,

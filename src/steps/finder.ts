@@ -4,7 +4,7 @@
 // (`identityOf` and `replay`). Both adapters find this way: a driver acting by ref (`ondriver.ts`)
 // and a Playwright page (`pagefind.ts`), which acts on the node found through Playwright.
 import type { Page } from '@playwright/test';
-import type { Driver, Gesture } from '../driver/index.ts';
+import type { Driver, Gesture, Hands } from '../driver/index.ts';
 import { later, PbError, valueShort } from '../registry/index.ts';
 import { atPlace, compares, type Description, getCategory } from '../element-types/index.ts';
 import {
@@ -100,8 +100,11 @@ export interface DriverHost {
    * now shows whole, so the snapshot still stands. Where a host cannot tell, a fresh one is taken.
    */
   scrolledTo?(snap: Snapshot, n: SNode): Promise<boolean>;
-  /** Give input: the place to take turns (the desktop lock) or check shared control. */
-  input<T>(fn: () => Promise<T>): Promise<T>;
+  /**
+   * Give input, in turn with whatever else gives any there (`withHands`): also the place for the desktop's lock and
+   * for shared control. `button` is what it does with the mouse's.
+   */
+  input<T>(fn: (hands: Hands) => Promise<T>, button?: 'down' | 'up'): Promise<T>;
   /** A phrase changed a setting: what the host itself does by the settings follows. */
   settingChanged?(): Promise<unknown>;
   /** The answers its lines have ready for a page's dialogs. */
@@ -552,6 +555,10 @@ export function revealWords(snap: Snapshot, s: RevealAction): string {
 export const usesEnabled = (g: Gesture): boolean =>
   !('focus' in g || 'scroll' in g || ('pointer' in g && g.pointer === 'move'));
 
+/** Whether a person gets to a node as it stands, or would once the wheel brings it into view, where `scrolls`. */
+export const inReach = (n: SNode, scrolls: boolean): boolean =>
+  n.level === 'visible' || (scrolls && !!n.reveal?.length && n.reveal.every((r) => r.action === 'scroll'));
+
 /** Why one that stayed disabled took no input, as the line calls it. */
 export const switchedOff = (said: string): PbError =>
   new PbError('E_STATE', `${said} is disabled`, {
@@ -736,6 +743,8 @@ export interface Finder {
   inside(n: SNode, q: string): Promise<SNode | undefined>;
   /** The element as it is when it may take a gesture: a disabled one is waited for until it is enabled. */
   ready(n: SNode, g: Gesture): Promise<SNode>;
+  /** The element in a fresh frame, where it would take a gesture as it stands there; undefined where it would not. */
+  takes(n: SNode, g: Gesture): Promise<SNode | undefined>;
   /** The context's element, if any. */
   root(): Promise<SNode | undefined>;
 }
@@ -1147,6 +1156,12 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       // One of a set is asked for by itself: its words name them all.
       const q = namedNow.get(n) ?? (f && heldQuery(f.held)) ?? o.state().prev ?? n.ref;
       return usesEnabled(g) ? enabled(n, q) : Promise.resolve(n);
+    },
+    async takes(n, g) {
+      const node = (await again(n))?.node;
+      if (!node || (usesEnabled(g) && node.states.includes('disabled'))) return undefined;
+      // On a page a press brings its element into view.
+      return mode !== 'human' || inReach(node, !!h.page) ? node : undefined;
     },
     root: async () => {
       const scope = o.state().scope;

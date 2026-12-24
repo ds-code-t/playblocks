@@ -8,10 +8,12 @@ import {
   backendOf,
   backendOfFound,
   type BrowserDriver,
+  CalledOff,
   engineIn,
   inMiddleOf,
 } from '../driver-browser/index.ts';
 import type { ElementHeld } from '../data/index.ts';
+import { withHands } from '../driver/index.ts';
 import { own } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -65,7 +67,7 @@ function pageHost(page: Page): DriverHost {
       return !!at && n.el.contains(at.el);
     },
     // What it scrolls or opens to show a thing is the step's input too: a page may load what comes into view.
-    input: (fn) => stepInput(page, fn),
+    input: (fn, button) => withHands(page, (hands) => stepInput(page, () => fn(hands)), button),
   };
   return h;
 }
@@ -188,6 +190,12 @@ export function drawnOff(l: Locator): boolean {
   const at = found.get(l);
   const n = at?.frame().node(at.ref);
   return !!n && n.role === 'combobox' && !!(n.list || n.press) && n.states.includes('disabled');
+}
+
+/** Whether a held element was switched off when it was found: told by that frame, with no look at the page. */
+export function wasOff(l: Locator): boolean {
+  const at = found.get(l);
+  return !!at?.frame().node(at.ref).states.includes('disabled');
 }
 
 /** The held drawing of a control the page draws itself, by the control's locator. */
@@ -368,7 +376,7 @@ export async function givenTo<T>(at: Pinned, give: () => Promise<T>, now: Named)
   try {
     return await give();
   } catch (e) {
-    if (gone < GONE.looks) throw e;
+    if (gone < GONE.looks || e instanceof CalledOff) throw e;
     throw new PbError('E_STALE_REF', 'it was removed while its input waited for it to be ready', {
       possibleCause:
         'this may be because the page removed it, or drew it again with nothing that tells it from others (no id, no row key, no words of its own); a step that names it again finds it fresh',

@@ -7,6 +7,7 @@ import { type TestContext, test } from 'node:test';
 import { chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { runInScope, Scope } from '../data/index.ts';
+import { withHands } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
 import { feedOf } from '../watch/index.ts';
@@ -38,7 +39,7 @@ function hostOf(page: Page): DriverHost {
       h.last = new Snapshot(await driver.snapshot());
       return h.last;
     },
-    input: (fn) => fn(),
+    input: (fn) => withHands(page, fn),
   };
   return h;
 }

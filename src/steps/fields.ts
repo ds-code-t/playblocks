@@ -3,6 +3,7 @@
 // is chosen from, by typing where it is typed in, a box that is checked or not is pressed until it is
 // as said, a slider is moved by its keys, and a text field is emptied and typed into (filled straight in
 // full access).
+import { inOneGo } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import { plainOf } from '../lexicon/index.ts';
 import { setIn, setTyped } from './choose.ts';
@@ -28,7 +29,7 @@ defineDoer('set', async (a, k) => {
   }
   if (!a.target) throw new PbError('E_INPUT', `"${a.word}" needs a field or a name`);
   const want = k.text(a.value, 'typed');
-  await k.surface.each(a, a.target, async (hit) => {
+  const setTo = async (hit: unknown): Promise<unknown> => {
     const look = await k.surface.look(hit);
     // A list a person chooses from; one that is typed in is searched by typing.
     const how = k.mode === 'full' ? 'set' : 'replace';
@@ -54,7 +55,8 @@ defineDoer('set', async (a, k) => {
     const text = look.inParts ? asHeld(want, look.inParts) : asTaken(want, look);
     const give = () => k.surface.input(hit, { text, how });
     return filledIn(hit, { whole: text, ...(look.inParts ? {} : { text }) }, k, give);
-  });
+  };
+  await k.surface.each(a, a.target, (hit) => inOneGo(() => setTo(hit)));
 });
 
 /** How long a slider that has not moved yet is waited for after a key (ms). */

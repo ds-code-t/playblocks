@@ -1,6 +1,7 @@
 // What stands between two phrases of a line: a pause for the page to react, and the focus a person's next
 // move would take away.
 import type { Page } from '@playwright/test';
+import { withHands } from '../driver/index.ts';
 import { mayRun } from '../registry/index.ts';
 import { currentSettings, reachOf } from '../settings/index.ts';
 import { IsolatedWorld } from '../watch/index.ts';
@@ -16,13 +17,14 @@ export async function betweenPhrases(
   next: StepAction | undefined,
   page: Page | undefined,
 ): Promise<void> {
-  if (!next || !page || !movesOnPage(a)) return;
+  if (!next || next.gesture || !page || !movesOnPage(a)) return;
   const st = currentSettings();
   const rule = next.chained ? st.focus.chained : st.focus.normal;
   // Dropping focus is a script of PlayBlocks' own in its isolated world: it needs the level isolated.
   if (rule === 'any' || (rule === 'text' && typesText(a))) {
     mayRun('dropping focus between phrases (the setting focus)', 'isolated', reachOf('steps'));
-    await dropFocus(page);
+    // Where another line had the hands since, the focus is where that one put it.
+    await withHands(page, async ({ waited }) => (waited ? undefined : dropFocus(page)));
   }
   const pause = next.chained ? st.chainedPause : st.phrasePause;
   if (pause > 0) await new Promise((r) => setTimeout(r, pause));

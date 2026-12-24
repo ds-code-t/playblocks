@@ -1,7 +1,7 @@
 // The doers of the pointer and the keys: pressing (the clicks), moving over, pressing keys,
 // typing, pasting, clearing, choosing and scrolling. Each word's meaning is written once here and
 // done the same way on a page and on a driver; the surface gives the gestures.
-import { blanksIn, type Gesture, type MousePath } from '../driver/index.ts';
+import { blanksIn, type Gesture, inOneGo, type MousePath } from '../driver/index.ts';
 import { customCategory, type Description, getCategory } from '../element-types/index.ts';
 import { convert } from '../lexicon/index.ts';
 import { PbError, valueShort } from '../registry/index.ts';
@@ -76,8 +76,9 @@ export function keyGestures(a: StepAction, k: Pick<DoKit, 'text'>): Gesture[] {
   );
 }
 
-/** Keys given where the focus is, `times` over; a key held when something fails is let go. */
-async function giveKeys(a: StepAction, k: DoKit): Promise<void> {
+/** Keys given where the focus is, `times` over, in one go; a key held when something fails is let go. */
+const giveKeys = (a: StepAction, k: DoKit): Promise<void> => inOneGo(() => keysOf(a, k));
+async function keysOf(a: StepAction, k: DoKit): Promise<void> {
   const keys = keyGestures(a, k);
   const held: string[] = [];
   try {
@@ -96,10 +97,12 @@ async function giveKeys(a: StepAction, k: DoKit): Promise<void> {
 // Keys go to the element, focused first, or to whatever has the focus.
 defineDoer('press', async (a, k) => {
   if (!a.target) return giveKeys(a, k);
-  await k.surface.each(a, a.target, async (hit) => {
-    await k.surface.input(hit, { focus: true });
-    await giveKeys(a, k);
-  });
+  await k.surface.each(a, a.target, (hit) =>
+    inOneGo(async () => {
+      await k.surface.input(hit, { focus: true });
+      await giveKeys(a, k);
+    }),
+  );
 });
 
 const lettersOf = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, '');
@@ -176,10 +179,10 @@ async function textIn(a: StepAction, k: DoKit, how: 'type' | 'paste'): Promise<v
     });
     if (!filled) await tookIt(hit, look, typed, a, k);
   };
-  if (a.target) return k.surface.each(a, a.target, into);
+  if (a.target) return k.surface.each(a, a.target, (hit) => inOneGo(() => into(hit)));
   // Into the element the context gives, else wherever the focus is.
   const here = await k.surface.here();
-  if (here) return into(here);
+  if (here) return inOneGo(() => into(here));
   return k.surface.input(undefined, { text: typed, how: given });
 }
 defineDoer('enter', (a, k) => textIn(a, k, 'type'));
@@ -187,15 +190,17 @@ defineDoer('paste', (a, k) => textIn(a, k, 'paste'));
 
 defineDoer('clear', (a, k) =>
   k.surface.each(a, thing(a), (hit) =>
-    filledIn(hit, { whole: '', text: '' }, k, () =>
-      k.surface.input(hit, { text: '', how: k.mode === 'full' ? 'set' : 'replace' }),
+    inOneGo(() =>
+      filledIn(hit, { whole: '', text: '' }, k, () =>
+        k.surface.input(hit, { text: '', how: k.mode === 'full' ? 'set' : 'replace' }),
+      ),
     ),
   ),
 );
 
 defineDoer('select', (a, k) => {
   const values = (a.values ?? [a.value ?? '']).map((v) => k.text(v, 'selected'));
-  return k.surface.each(a, thing(a), (hit) => chooseIn(hit, values, k));
+  return k.surface.each(a, thing(a), (hit) => inOneGo(() => chooseIn(hit, values, k)));
 });
 
 // Scrolling to a thing brings it into view as a person does; with none, the page scrolls by an
@@ -236,14 +241,18 @@ defineDoer('drag', async (a, k) => {
 
 // The mouse on its own: its button pressed on a thing (moved there first), let go (on a thing, or
 // where it is), and moved to a thing or by an offset.
-defineDoer('press the mouse on', async (a, k) => {
-  await atEach(a, k, { pointer: 'move', path: pathOf(a) });
-  await k.surface.input(undefined, { pointer: 'down' });
-});
-defineDoer('release the mouse', async (a, k) => {
-  if (a.target) await atEach(a, k, { pointer: 'move', path: pathOf(a) });
-  await k.surface.input(undefined, { pointer: 'up' });
-});
+defineDoer('press the mouse on', (a, k) =>
+  inOneGo(async () => {
+    await atEach(a, k, { pointer: 'move', path: pathOf(a) });
+    await k.surface.input(undefined, { pointer: 'down' });
+  }),
+);
+defineDoer('release the mouse', (a, k) =>
+  inOneGo(async () => {
+    if (a.target) await atEach(a, k, { pointer: 'move', path: pathOf(a) });
+    await k.surface.input(undefined, { pointer: 'up' });
+  }),
+);
 defineDoer('move the mouse', (a, k) =>
   a.by
     ? k.surface.input(undefined, { pointer: 'move', by: a.by })

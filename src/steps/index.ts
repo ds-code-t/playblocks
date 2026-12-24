@@ -81,7 +81,7 @@ export {
   pickedNode,
   stepSaying,
 } from './naming.ts';
-export { makeDriver as desktopDriver, notePersonInput } from './apps.ts';
+export { desktopOf, makeDriver as desktopDriver, notePersonInput } from './apps.ts';
 export { type KeysBySystem, shortcutList } from '../driver/index.ts';
 export { type ValuePlace, valueMap } from './valuemap.ts';
 export { type Tracked, type TrackRole, track, trackedValues } from './tracked.ts';

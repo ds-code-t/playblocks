@@ -115,6 +115,13 @@ export const isGesture = (a: StepAction, verb: ReturnType<typeof verbRead>): boo
 };
 
 /**
+ * Whether a phrase goes on where the one before it left the mouse and the focus: one of a gesture (`->`), and an
+ * input that keeps the focus (`;`) or names no thing of its own (`press "Enter"`, `release the mouse`).
+ */
+export const goesOn = (a: StepAction): boolean =>
+  !!a.gesture || ((!!a.chained || !a.target) && a.word !== 'wait for' && isGesture(a, verbRead(a.word)));
+
+/**
  * Whether a phrase may work the page, so that what comes to it next is of its doing: any but a check, what
  * leads to others, a word tagged `quiet`, a name given or set, a setting, and one that does nothing.
  */

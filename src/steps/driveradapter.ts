@@ -1,13 +1,21 @@
 // The surface given by a driver acting by ref, from outside: desktops, remote machines and the
 // Workbench's `step`. Input goes to the driver as gestures, in the host's turn (the desktop lock).
 import type { Page } from '@playwright/test';
-import { aimed, type Driver, type Gesture, gestureKind } from '../driver/index.ts';
+import {
+  aimed,
+  buttonGesture,
+  type Driver,
+  type Gesture,
+  gestureKind,
+  type MayWait,
+} from '../driver/index.ts';
 import { type BrowserDriver, goInHistory, noPointer } from '../driver-browser/index.ts';
 import type { NamedElement } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type LookMode, pressOn, type Snapshot, type SNode, unreached } from '../snapshot/index.ts';
 import { openAsks } from '../watch/index.ts';
+import type { DriverHost } from './finder.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
 import { appOf, inputGiven } from './held.ts';
@@ -15,6 +23,7 @@ import { drawnAwayRef, followed, givenTo } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { OwnDialog, PageControls, Surface } from './surface.ts';
 import { workedHere } from './turns.ts';
+import { givenInTurn } from './whenfree.ts';
 
 /** What the adapter needs of the host a sentence runs on. */
 interface DriverSide {
@@ -28,7 +37,7 @@ interface DriverSide {
   /** The page's own last dialog. */
   lastDialog?: { now?: OwnDialog };
   snap(): Promise<Snapshot>;
-  input<T>(fn: () => Promise<T>): Promise<T>;
+  input: DriverHost['input'];
 }
 
 /** What the adapter is given by the runner: its finding by the snapshot engine, and the context in force. */
@@ -36,6 +45,8 @@ interface Finding {
   each(a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>): Promise<void>;
   /** The element as it is when it may take a gesture (a disabled one is waited for until it is enabled). */
   ready(n: SNode, g: Gesture): Promise<SNode>;
+  /** The element in a fresh frame, where it would take a gesture as it stands there; undefined where it would not. */
+  takes(n: SNode, g: Gesture): Promise<SNode | undefined>;
   /** The same element found anew: the page drew it again since it was found. */
   same(n: SNode): Promise<SNode>;
   /** The same element now, or what the phrase that found it names, where nothing tells which one it is since. */
@@ -88,42 +99,64 @@ export function driverSurface(
   const awayNow = (n: SNode): string | undefined => (page && full ? unreached(nowOf(n)) : undefined);
   /**
    * Input to elements found: one that is gone when it is asked for was drawn again since, so it is found
-   * anew and given it. Nothing was given to one that is gone.
+   * anew and given it. Nothing was given to one that is gone. Where others had the mouse and the keyboard first,
+   * the elements are looked at again, and one that would not take it now is found anew with the hands free.
    */
   const giving = async (
+    g: Gesture,
     at: (SNode | undefined)[],
     /** Where the input goes: the element, or what is drawn for it. */
     where: (n: SNode, i: number) => Aim,
-    give: (at: (Aim | undefined)[]) => Promise<void>,
+    give: (at: (Aim | undefined)[], waits?: MayWait) => Promise<void>,
   ): Promise<void> => {
     let nodes = at;
-    for (const end = Date.now() + timeout; ; ) {
+    const button = buttonGesture(g) ? g.pointer : undefined;
+    /** Whether each would take it as the page or the app is now; they are those of that look from here on. */
+    const ready = async (): Promise<boolean> => {
+      const still: (SNode | undefined)[] = [];
+      for (const n of nodes) {
+        const it = n && (await finding.takes(n, g));
+        if (n && !it) return false;
+        still.push(it);
+      }
+      nodes = still;
+      return true;
+    };
+    const giveNow = async (waits?: MayWait): Promise<void> => {
+      // A page's elements are followed while their input waits for them to be ready.
+      const follows = page && 'actThrough' in h.driver ? (h.driver as BrowserDriver) : undefined;
+      const at: { n: SNode; pin: Awaited<ReturnType<typeof followed>> }[] = [];
+      for (const [i, n] of nodes.entries())
+        if (n && follows) at.push({ n, pin: await followed(follows, h.last, where(n, i).ref, timeout) });
+      inputGiven(h);
+      await at.reduce<() => Promise<void>>(
+        (inner, { n, pin }) =>
+          () =>
+            givenTo(pin, inner, async () => {
+              const now = await finding.named(n);
+              return now && { snap: now.snap, node: now.snap.node(pressOn(now.snap, now.node).ref) };
+            }),
+        () =>
+          give(
+            nodes.map((n, i) => n && where(n, i)),
+            waits,
+          ),
+      )();
+    };
+    const end = Date.now() + timeout;
+    for (;;) {
       try {
-        // A page's elements are followed while their input waits for them to be ready.
-        const follows = page && 'actThrough' in h.driver ? (h.driver as BrowserDriver) : undefined;
-        const at: { n: SNode; pin: Awaited<ReturnType<typeof followed>> }[] = [];
-        for (const [i, n] of nodes.entries())
-          if (n && follows) at.push({ n, pin: await followed(follows, h.last, where(n, i).ref, timeout) });
-        await h.input(() => {
-          inputGiven(h);
-          const given = () => give(nodes.map((n, i) => n && where(n, i)));
-          return at.reduce<() => Promise<void>>(
-            (inner, { n, pin }) =>
-              () =>
-                givenTo(pin, inner, async () => {
-                  const now = await finding.named(n);
-                  return now && { snap: now.snap, node: now.snap.node(pressOn(now.snap, now.node).ref) };
-                }),
-            given,
-          )();
-        });
-        return workedHere();
+        const given = await h.input(
+          (hands) => (Date.now() < end ? givenInTurn(hands, ready, giveNow) : giveNow().then(() => true)),
+          button,
+        );
+        if (given) return workedHere();
       } catch (e) {
         if ((e as PbError).code !== 'E_STALE_REF' || !nodes.some(Boolean) || Date.now() >= end) throw e;
-        const found: (SNode | undefined)[] = [];
-        for (const n of nodes) found.push(n && (await finding.same(n)));
-        nodes = found;
       }
+      const found: (SNode | undefined)[] = [];
+      for (const n of nodes) found.push(n && (await finding.ready(await finding.same(n), g)));
+      nodes = found;
     }
   };
   const controls: PageControls | undefined = page && {
@@ -168,12 +201,12 @@ export function driverSurface(
       // A press on a control the page draws itself goes to its drawing.
       const to = (x: SNode): Aim => ('pointer' in g && away === undefined ? pressed(x) : nowOf(x));
       const give = (more?: Pick<Extract<Gesture, { text: string }>, 'untold' | 'noted'>) =>
-        giving([n], to, ([at]) =>
-          h.driver.act(at?.ref ?? 'page', {
-            ...aimed(g, at?.spot),
-            ...(away === undefined ? {} : { away }),
-            ...more,
-          }),
+        giving(g, [n], to, ([at], waits) =>
+          h.driver.act(
+            at?.ref ?? 'page',
+            { ...aimed(g, at?.spot), ...(away === undefined ? {} : { away }), ...more },
+            waits,
+          ),
         );
       const where = page ? { page } : { app: { key: appOf(h), read: () => h.snap() } };
       wentTo(page ?? appOf(h), n);
@@ -189,6 +222,7 @@ export function driverSurface(
       const away = awayNow(from) ?? (onto && awayNow(onto));
       if (away !== undefined) throw noPointer(away);
       await giving(
+        { pointer: 'move' },
         onto ? [from, onto] : [from],
         // It is let go over the thing itself, where a press on it would go.
         (x, i) => (i ? { ref: x.ref, ...(nowOf(x).press ? {} : { spot: pressed(x).spot }) } : pressed(x)),

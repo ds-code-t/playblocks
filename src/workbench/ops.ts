@@ -15,6 +15,7 @@ import {
   viewSentence,
 } from '../agent/index.ts';
 import { yaml } from '../data/index.ts';
+import { withHands } from '../driver/index.ts';
 import { livePicture } from '../driver-browser/index.ts';
 import {
   assetIn,
@@ -2136,6 +2137,9 @@ const wbMirror = defineOp({
         throw new PbError('E_INPUT', `${i.action} needs x and y (the point on the page)`);
       return { x: i.x, y: i.y };
     };
+    // The person's own input: in turn with what a line gives the page.
+    const give = (fn: () => Promise<void>) => withHands(p, fn);
+    const { key } = i;
     switch (i.action) {
       case 'frame': {
         // Answered when the screen changes; with nothing new in a few seconds, the same seq again.
@@ -2145,23 +2149,24 @@ const wbMirror = defineOp({
       case 'click':
       case 'dblclick': {
         const { x, y } = at();
-        await p.mouse[i.action](x, y, { button: i.button ?? 'left' });
+        const press = i.action;
+        await give(() => p.mouse[press](x, y, { button: i.button ?? 'left' }));
         return { done: i.action, x, y };
       }
       case 'move': {
         const { x, y } = at();
-        await p.mouse.move(x, y);
+        await give(() => p.mouse.move(x, y));
         return { done: 'move' };
       }
       case 'wheel':
-        await p.mouse.wheel(i.dx ?? 0, i.dy ?? 0);
+        await give(() => p.mouse.wheel(i.dx ?? 0, i.dy ?? 0));
         return { done: 'wheel' };
       case 'key':
-        if (!i.key) throw new PbError('E_INPUT', 'key needs --key');
-        await p.keyboard.press(i.key);
-        return { done: 'key', key: i.key };
+        if (!key) throw new PbError('E_INPUT', 'key needs --key');
+        await give(() => p.keyboard.press(key));
+        return { done: 'key', key };
       case 'type':
-        await p.keyboard.type(i.text ?? '');
+        await give(() => p.keyboard.type(i.text ?? ''));
         return { done: 'type' };
       case 'front':
         await p.bringToFront();

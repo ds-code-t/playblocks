@@ -7,6 +7,7 @@
 import { data, EndSignal, lookUp, parsePath, tellRun, useRow, ValueMap } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError, valueShort } from '../registry/index.ts';
+import { inLine } from '../driver/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { type Operand, rangeOf, saysOne, standsFor, type Value } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -21,7 +22,7 @@ import {
   truthy,
 } from '../template/index.ts';
 import { noDialog } from './answers.ts';
-import { isCheck, listOf, said, type StepAction } from './grammar.ts';
+import { goesOn, isCheck, listOf, said, type StepAction } from './grammar.ts';
 import { onlyPlaces } from './itvalue.ts';
 import type { IfItFails } from './modes.ts';
 import { onEachHeld } from './inownwords.ts';
@@ -408,12 +409,21 @@ function manyContext(a: StepAction): Description | Operand | undefined {
  * pass of a loop, only where a condition holds, and a mode word covers them. `follows` is what comes
  * after them, where they are a phrase or a gesture taken out of its line.
  */
-export async function runPlan<C>(
+export const runPlan = <C>(
   actions: StepAction[],
   side: LoopSide<C>,
   c: C,
   nested = false,
   follows?: Follows,
+): Promise<unknown> => inLine((begins) => runPhrases(actions, side, c, nested, follows, begins));
+
+async function runPhrases<C>(
+  actions: StepAction[],
+  side: LoopSide<C>,
+  c: C,
+  nested: boolean,
+  follows: Follows | undefined,
+  begins: (goesOn: boolean, nextDoes: boolean) => void,
 ): Promise<unknown> {
   let result: unknown;
   /** The last action ran the nested steps itself, at its own end. */
@@ -430,6 +440,7 @@ export async function runPlan<C>(
   };
   for (let i = 0; i < actions.length; i++) {
     let a = actions[i] === unopened ? { ...actions[i], unopened: true as const } : actions[i];
+    begins(goesOn(a), !!actions[i + 1] && goesOn(actions[i + 1]!));
     /** The phrase after gave its answer, so it is done, or no Dialog came for it. */
     const goOn = (after?: Follows) => {
       if (after) i += after.done;

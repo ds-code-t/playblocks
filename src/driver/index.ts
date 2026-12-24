@@ -8,6 +8,7 @@ export {
 } from './attributes.ts';
 export { clipsAll } from './clip.ts';
 export { holdsFixed, type HoldingStyle } from './fixed.ts';
+export { type Hands, inLine, inOneGo, withHands } from './hands.ts';
 export { inksOf, strengthOf, type WordsStyle } from './ink.ts';
 export { blanksIn } from './blanks.ts';
 export { contentWords, styledLetters } from './letters.ts';
@@ -19,6 +20,7 @@ export {
   type Gesture,
   gestureKind,
   humanGesture,
+  type MayWait,
   type MousePath,
   type OverlayItem,
   type WaitCondition,

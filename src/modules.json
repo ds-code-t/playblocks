@@ -150,7 +150,10 @@
   },
   "driver": {
     "side": "library",
-    "deps": ["registry", "snapshot"]
+    "deps": ["registry", "snapshot"],
+    "shared": {
+      "about": "The turn with the one mouse and the one keyboard of a page or a desktop: whoever gives input there gives it in `withHands`, one input of several parts in `inOneGo`, and a line runs in `inLine`, so inputs that come at once are each given whole, one after the other. And the rules every reader of a page keeps: which attributes stay in the markup, which fields hold a secret, what ink shows."
+    }
   },
   "driver-browser": {
     "side": "library",

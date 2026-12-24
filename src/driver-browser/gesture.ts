@@ -2,7 +2,7 @@
 // Playwright. The browser driver (by ref) and the steps' page adapter (by locator) both give their
 // input here.
 import type { ElementHandle, Locator, Page } from '@playwright/test';
-import { buttonGesture, type Gesture, gestureKind, styledLetters } from '../driver/index.ts';
+import { buttonGesture, type Gesture, gestureKind, type MayWait, styledLetters } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import { norm } from '../snapshot/index.ts';
 import { HANDS_PACE, heldNow, type PressedField, pageTime, pressForText, toItsPlace } from './caret.ts';
@@ -121,6 +121,30 @@ async function extraFunctionKey(page: Page, chord: string): Promise<void> {
 /** The field each page was last pressed at for a text (`toType`), till the text is in it. */
 const forText = new WeakMap<Page, PressedField>();
 
+/** A press or a move was called off while it waited for its element: nothing was given. */
+export class CalledOff extends Error {}
+
+/** What Playwright's log says last of a call whose mouse did its part: no try after it. */
+const DID = /performing \w+ action(?![\s\S]*retrying \w+ action)/;
+
+/**
+ * A call of Playwright's that gives the mouse to an element, and may be called off while it waits for that one to be
+ * ready (`waits`), where Playwright can be told to (1.62 and later). Where the mouse did its part by then, it was
+ * given: a press goes to the browser as one, all of it.
+ */
+export function orCalledOff(
+  waits: MayWait | undefined,
+  act: (o: { signal?: AbortSignal }) => Promise<void>,
+): Promise<void> {
+  if (!waits) return act({});
+  return waits((signal) =>
+    act({ signal }).catch((e: Error) => {
+      if (!signal.aborted || e.name === 'TimeoutError') throw e;
+      if (!DID.test(e.message)) throw new CalledOff(e.message);
+    }),
+  );
+}
+
 /** Whether a locator's field takes a text letter by letter, not a value of its own kind (a date, a colour). */
 async function takesText(at: Locator): Promise<boolean> {
   if (!('locator' in at)) return false;
@@ -149,7 +173,8 @@ const pressEvents = (g: Extract<Gesture, { pointer: 'press' }>): string[] =>
 
 /**
  * Give one gesture at an element (a locator, or a handle after a read in the page), or at the page
- * itself. `node` tells the element as DevTools knows it, for a field whose parts are read from outside.
+ * itself. `node` tells the element as DevTools knows it, for a field whose parts are read from outside. The
+ * mouse's first part waits for the element in `waits`, which may call it off (`CalledOff`).
  */
 export async function giveGesture(
   page: Page,
@@ -157,9 +182,10 @@ export async function giveGesture(
   g: Gesture,
   timeout?: number,
   node?: () => Promise<OutsideNode | undefined>,
+  waits?: MayWait,
 ): Promise<void> {
   const { away } = g;
-  if (away === undefined) return giving(page, el, g, timeout, node);
+  if (away === undefined) return giving(page, el, g, timeout, node, waits);
   await giving(page, el, g, timeout, node).catch((e: Error) => {
     throw e.name === 'TimeoutError' ? noPointer(away) : e;
   });
@@ -181,6 +207,7 @@ async function giving(
   g: Gesture,
   timeout?: number,
   node?: () => Promise<OutsideNode | undefined>,
+  waits?: MayWait,
 ): Promise<void> {
   // A handle and a locator take the same calls.
   const at = el as Locator | undefined;
@@ -310,11 +337,14 @@ async function giving(
     throw new PbError('E_INPUT', `a ${gestureKind(g)} needs an element, or a point on the page`);
   }
   if ('pointer' in g) {
-    if (g.pointer === 'move') return at.hover(mouse);
+    if (g.pointer === 'move') return orCalledOff(waits, (o) => at.hover({ ...mouse, ...o }));
     const modifiers = g.hold?.map(browserKey) as ('Alt' | 'Control' | 'Meta' | 'Shift')[] | undefined;
     const o = { button: g.button ?? 'left', ...mouse, ...(modifiers?.length ? { modifiers } : {}) } as const;
+    // Keys held round a press would stay down were it called off.
+    const press = (give: (o: { signal?: AbortSignal }) => Promise<void>) =>
+      orCalledOff(modifiers?.length ? undefined : waits, give);
     if (g.toType) {
-      await toItsPlace(page, await pressField(() => at.click(o)));
+      await toItsPlace(page, await pressField(() => press((off) => at.click({ ...o, ...off }))));
       return;
     }
     if (g.away !== undefined) {
@@ -332,7 +362,7 @@ async function giving(
       if ('locator' in at) await one.dispose();
       return;
     }
-    return g.count === 2 ? at.dblclick(o) : at.click(o);
+    return press((off) => (g.count === 2 ? at.dblclick({ ...o, ...off }) : at.click({ ...o, ...off })));
   }
   if ('focus' in g) return focus();
   if ('keys' in g) {
@@ -368,7 +398,7 @@ async function giving(
       const digits = (d: string) => type(d, g.signal);
       return typeInParts(page, at, kind, g.text, outer, digits, timeout, g.noted);
     }
-    const pressed = await pressField(() => at.click(mouse));
+    const pressed = await pressField(() => orCalledOff(waits, (o) => at.click({ ...mouse, ...o })));
     if (g.how === 'paste') return pasteThere(g.text);
     if (g.how === 'type') return type(g.text, g.signal);
     return typeThere(g, await emptied(pressed, keys));

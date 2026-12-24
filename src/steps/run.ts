@@ -1,5 +1,6 @@
 // Running reusable steps on a Playwright page. pb() is an ordinary function call that
 // wraps the plan in test.step, so reports show the sentence.
+import { withHands } from '../driver/index.ts';
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import './ofkind.ts';
@@ -3642,7 +3643,8 @@ async function attachPartScreenshot(
       });
     // The wheel turned by what brings it to the middle of the window, then the page let settle.
     const b = at.box;
-    await page.mouse.wheel(b.x + b.width / 2 - at.win.width / 2, b.y + b.height / 2 - at.win.height / 2);
+    const [dx, dy] = [b.x + b.width / 2 - at.win.width / 2, b.y + b.height / 2 - at.win.height / 2];
+    await withHands(page, () => page.mouse.wheel(dx, dy));
     for (let i = 0; i < 20; i++) {
       await new Promise((r) => setTimeout(r, 50));
       const now = await read();

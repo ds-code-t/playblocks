@@ -9,6 +9,7 @@ import { chromium } from '@playwright/test';
 import { freshProject, tempDir } from '../../scripts/testkit.ts';
 import { detectBrowsers, runTests } from '../config/index.ts';
 import { runInScope, Scope } from '../data/index.ts';
+import { withHands } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
 import type { DriverHost } from './finder.ts';
@@ -211,7 +212,7 @@ test('the same on a live session, which has no step before', async (t) => {
     cwd: process.cwd(),
     page,
     snap: async () => (h.last = new Snapshot(await driver.snapshot())),
-    input: (fn) => fn(),
+    input: (fn) => withHands(page, fn),
   };
   const session = new Scope('worker', 'a session');
   const run = (line: string) =>

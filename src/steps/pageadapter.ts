@@ -6,16 +6,30 @@
 // kept here, for a mouse path that starts where the last gesture left it.
 import type { Locator, Page } from '@playwright/test';
 import type { NamedElement } from '../data/index.ts';
-import { aimed, type MousePath } from '../driver/index.ts';
+import {
+  aimed,
+  buttonGesture,
+  type Gesture,
+  type MayWait,
+  type MousePath,
+  withHands,
+} from '../driver/index.ts';
 import { goneSaid, readsMember, saidRead, WHY_GONE } from '../lexicon/index.ts';
-import { dragIt, giveGesture, goInHistory, noPointer, turnWheel } from '../driver-browser/index.ts';
+import {
+  dragIt,
+  giveGesture,
+  goInHistory,
+  noPointer,
+  orCalledOff,
+  turnWheel,
+} from '../driver-browser/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { mayRun, PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
 import { type LookMode, unreached } from '../snapshot/index.ts';
 import { pageFrame } from './capture.ts';
 import { isStandIn } from './canvasfind.ts';
-import { switchedOff, usesEnabled } from './finder.ts';
+import { inReach, switchedOff, usesEnabled } from './finder.ts';
 import { type StepAction, type Target, targetLabel } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
 import {
@@ -24,16 +38,19 @@ import {
   foundNow,
   givenHeld,
   holdSame,
+  isHeld,
   nodeLeft,
   nodeNow,
   pressedAt,
   ready,
   readyBy,
   spotNow,
+  wasOff,
 } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { OwnDialog, Seen, Surface } from './surface.ts';
 import { workedHere } from './turns.ts';
+import { givenInTurn } from './whenfree.ts';
 import { openAsks } from '../watch/index.ts';
 import { stepInput } from './watching.ts';
 
@@ -133,13 +150,48 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     const n = (await nodeOn(l))?.node;
     return switchedOff(called.get(l) ?? (n ? `${n.role} "${n.name}"` : 'it'));
   };
-  /** A drop-down the page draws is waited for until it is switched on, as Playwright waits for the page's own. */
+  /** Whether one is switched off now: a drop-down as the page draws it, any other as the browser has it too. */
+  const isOff = async (l: Locator): Promise<boolean> =>
+    !!(await nodeOn(l))?.node.states.includes('disabled') &&
+    (drawnOff(l) || !(await l.isEnabled({ timeout })));
+  /** One that is switched off is waited for with the hands free: another line may be what switches it on. */
   const enabled = async (l: Locator): Promise<void> => {
     const until = Date.now() + (timeout ?? 5000);
-    while ((await nodeOn(l))?.node.states.includes('disabled')) {
+    while (await isOff(l)) {
       if (Date.now() >= until) throw await off(l);
       await page.waitForTimeout(GAP);
     }
+  };
+  /** Whether one would take an input as it stands now: it is there, in reach and switched on. */
+  const takes = async (l: Locator, g: Gesture): Promise<boolean> => {
+    if (!isHeld(l)) return true;
+    const at = await nodeOn(l);
+    return !!at && (full || inReach(at.node, true)) && !(usesEnabled(g) && (await isOff(l)));
+  };
+  /**
+   * Give an input once the page's mouse and keyboard are free. Where another line had them first the page may be
+   * another by then, so what the input goes to is asked again, and waited for with the hands free.
+   */
+  const whenFree = async (
+    to: Locator[],
+    g: Gesture,
+    give: (waits?: MayWait) => Promise<void>,
+  ): Promise<void> => {
+    const ready = async () => {
+      for (const l of to) if (!(await takes(l, g))) return false;
+      return true;
+    };
+    const button = buttonGesture(g) ? g.pointer : undefined;
+    const now = (waits?: MayWait) => stepInput(page, () => give(waits));
+    const first = await withHands(page, (hands) => givenInTurn(hands, ready, now), button);
+    if (first) return;
+    const until = Date.now() + (timeout ?? 5000);
+    while (Date.now() < until) {
+      if (!(await ready())) await page.waitForTimeout(GAP);
+      else if (await withHands(page, (hands) => givenInTurn(hands, ready, now))) return;
+    }
+    // Its time is up: Playwright says what it waited for.
+    await withHands(page, () => now());
   };
   /** Its pin is set first: one the page draws away before that is waited for, as its input is after it. */
   const there = async (l: Locator) => {
@@ -153,14 +205,20 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   };
   const giveInput: Surface<Locator>['input'] = async (to, given) => {
     if (to) await there(to);
+    if (to && side.once && usesEnabled(given) && !(await to.first().isEnabled({ timeout })))
+      throw new PbError('E_STATE', 'it is disabled now');
+    if (to && usesEnabled(given) && (wasOff(to) || (await awayNow(to)) !== undefined)) await enabled(to);
+    await whenFree(to ? [to] : [], given, (waits) => giveNow(to, given, waits));
+  };
+  /** The same with the hands on the page: where it goes is told as the page is now. */
+  const giveNow = async (to: Locator | undefined, given: Gesture, waits?: MayWait): Promise<void> => {
+    // Keys go one by one: some may be in where the rest find nothing.
+    if (!('pointer' in given)) workedHere();
     // What full mode reaches where no pointer does is given its press itself, never silently one that lands
     // on another thing, or on what is drawn for it.
     const away = to && (await awayNow(to));
     const aim = to ? aimed(given, await spotNow(to)) : given;
     const g = away === undefined ? aim : { ...aim, away };
-    if (to && side.once && usesEnabled(g) && !(await to.first().isEnabled({ timeout })))
-      throw new PbError('E_STATE', 'it is disabled now');
-    if (to && usesEnabled(g) && (drawnOff(to) || away !== undefined)) await enabled(to);
     if (to) wentTo(page, foundNow(to)?.node);
     const at = to && 'pointer' in g && away === undefined ? pressedAt(to) : to;
     if ('pointer' in g && g.pointer === 'move' && g.by) {
@@ -175,7 +233,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       return found?.driver.outsideNode(found.node.ref);
     };
     const give = (what: typeof g) => {
-      const giving = () => giveGesture(page, at, what, timeout, node);
+      const giving = () => giveGesture(page, at, what, timeout, node, waits);
       return at && at === to ? givenHeld(at, giving) : giving();
     };
     if ('text' in g) {
@@ -188,8 +246,6 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   };
   /** Input on an element that Playwright waited for in vain, since it is switched off, says so. */
   const given: Surface<Locator>['input'] = async (to, g) => {
-    // Keys go one by one: some may be in where the rest find nothing.
-    if (!('pointer' in g)) workedHere();
     await giveInput(to, g).catch(async (e: Error) => {
       throw to && e.name === 'TimeoutError' && /is not enabled/.test(e.message) ? await off(to) : e;
     });
@@ -198,6 +254,16 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   const giveDrag: NonNullable<Surface<Locator>['drag']> = async (what, to, path) => {
     await there(what);
     if (!('by' in to)) await there(to);
+    await whenFree('by' in to ? [what] : [what, to], { pointer: 'move' }, (waits) =>
+      dragNow(what, to, path, waits),
+    );
+  };
+  const dragNow = async (
+    what: Locator,
+    to: Locator | { by: { x: number; y: number } },
+    path: MousePath,
+    waits?: MayWait,
+  ): Promise<void> => {
     // Said before the button goes down: nothing would let it go.
     const away = (await awayNow(what)) ?? ('by' in to ? undefined : await awayNow(to));
     if (away !== undefined) throw noPointer(away);
@@ -237,13 +303,56 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     // What is dragged waits to be ready, as for a press; where it goes was found in sight, and what is in the hand
     // may lie over it. A list that is dragged by hand wants more than one move on the way.
     await drag(
-      async () => from.hover({ timeout, position: (await placeOn(from, on)).position }),
+      async () => {
+        const { position } = await placeOn(from, on);
+        await orCalledOff(waits, (o) => from.hover({ timeout, position, ...o }));
+      },
       async () => {
         const { box, position } = await placeOn(to.first(), over);
         if (box) await page.mouse.move(box.x + position!.x, box.y + position!.y, { steps: 8 });
         await to.hover({ timeout, force: true, position });
       },
     );
+  };
+  const showNow = async (l: Locator): Promise<void> => {
+    if (full) {
+      const at = await ready(l, full);
+      return stepInput(page, () => at.scrollIntoViewIfNeeded({ timeout }));
+    }
+    // A person turns the wheel over each box that keeps it out of view, from the page inwards, until
+    // it shows: the frame says over which (the page, a list, a frame's window) and how far.
+    let before: string | undefined;
+    for (let k = 0; k < 30; k++) {
+      const at = await nodeNow(l);
+      const turn = at?.node.reveal?.find((r) => r.action === 'scroll');
+      if (!at?.node.box || !turn) return;
+      const stands = `${at.node.box.x},${at.node.box.y}`;
+      const box = turn.target === 'page' ? undefined : at.snap.byRef.get(turn.target);
+      const over = box?.box;
+      if (over) {
+        // The middle of what shows of the box.
+        const [w, h] = [at.snap.viewport.w, at.snap.viewport.h];
+        const middle = (from: number, size: number, end: number) =>
+          (Math.max(0, from) + Math.min(end, from + size)) / 2;
+        const to = { x: middle(over.x, over.w, w), y: middle(over.y, over.h, h) };
+        await page.mouse.move(to.x, to.y);
+        mouseAt.set(page, to);
+      } else if (stands === before) {
+        // The mouse is over a box that takes the wheel for itself: at the page's edge, the page has it.
+        await page.mouse.move(2, 2);
+        mouseAt.set(page, { x: 2, y: 2 });
+      }
+      before = stands;
+      const own =
+        turn.own && box
+          ? (await holdSame(page, { ...at, node: box }, Date.now() + (timeout ?? 0))).loc
+          : undefined;
+      // A page may load what comes into view: that is the step's, as what any input brings is.
+      await stepInput(page, async () => {
+        await turnWheel(page, turn.dx ?? 0, turn.dy ?? 0, own);
+        await page.waitForTimeout(30);
+      });
+    }
   };
   return {
     // Found in the frame, acted on through Playwright, whose checks run in its own isolated world.
@@ -282,11 +391,11 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     // The step's input: the rows and requests it causes are the step's on the test's watch.
     input(at, g) {
       side.gives();
-      return stepInput(page, () => given(at, g));
+      return given(at, g);
     },
     drag(from, to, path) {
       side.gives();
-      return stepInput(page, () => giveDrag(from, to, path).then(workedHere));
+      return giveDrag(from, to, path).then(workedHere);
     },
     async look(l) {
       const at = await nodeOn(l);
@@ -303,46 +412,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       );
     },
     asks: (counts) => openAsks(page, counts),
-    async show(l) {
-      if (full) {
-        const at = await ready(l, full);
-        return stepInput(page, () => at.scrollIntoViewIfNeeded({ timeout }));
-      }
-      // A person turns the wheel over each box that keeps it out of view, from the page inwards, until
-      // it shows: the frame says over which (the page, a list, a frame's window) and how far.
-      let before: string | undefined;
-      for (let k = 0; k < 30; k++) {
-        const at = await nodeNow(l);
-        const turn = at?.node.reveal?.find((r) => r.action === 'scroll');
-        if (!at?.node.box || !turn) return;
-        const stands = `${at.node.box.x},${at.node.box.y}`;
-        const box = turn.target === 'page' ? undefined : at.snap.byRef.get(turn.target);
-        const over = box?.box;
-        if (over) {
-          // The middle of what shows of the box.
-          const [w, h] = [at.snap.viewport.w, at.snap.viewport.h];
-          const middle = (from: number, size: number, end: number) =>
-            (Math.max(0, from) + Math.min(end, from + size)) / 2;
-          const to = { x: middle(over.x, over.w, w), y: middle(over.y, over.h, h) };
-          await page.mouse.move(to.x, to.y);
-          mouseAt.set(page, to);
-        } else if (stands === before) {
-          // The mouse is over a box that takes the wheel for itself: at the page's edge, the page has it.
-          await page.mouse.move(2, 2);
-          mouseAt.set(page, { x: 2, y: 2 });
-        }
-        before = stands;
-        const own =
-          turn.own && box
-            ? (await holdSame(page, { ...at, node: box }, Date.now() + (timeout ?? 0))).loc
-            : undefined;
-        // A page may load what comes into view: that is the step's, as what any input brings is.
-        await stepInput(page, async () => {
-          await turnWheel(page, turn.dx ?? 0, turn.dy ?? 0, own);
-          await page.waitForTimeout(30);
-        });
-      }
-    },
+    show: (l) => withHands(page, () => showNow(l)),
     async here() {
       // The context's element, when it takes text.
       const root = side.root();

@@ -1,6 +1,6 @@
 // Playwright browser driver. Actions with human input use real mouse and keyboard input.
 import type { CDPSession, ElementHandle, Frame, Locator, Page } from '@playwright/test';
-import type { DragTo, Driver, Gesture, WaitCondition } from '../driver/index.ts';
+import type { DragTo, Driver, Gesture, MayWait, WaitCondition } from '../driver/index.ts';
 import { keptShort, mayRun, PbError, type Reach } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
 import { backendOf, documentOf, framePrefix, iframeOf, ownerOf, processOf, publishRefs } from './refs.ts';
@@ -882,10 +882,10 @@ export class BrowserDriver implements Driver {
     return frame.locator(selector);
   }
 
-  async act(ref: string, g: Gesture): Promise<void> {
+  async act(ref: string, g: Gesture, waits?: MayWait): Promise<void> {
     const at = ref === 'page' ? undefined : await this.#at(ref);
     const timeout = this.#through.get(ref)?.timeout ?? this.timeout;
-    return giveGesture(this.page, at, g, timeout, () => this.outsideNode(ref));
+    return giveGesture(this.page, at, g, timeout, () => this.outsideNode(ref), waits);
   }
 
   /**

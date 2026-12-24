@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { withHands } from '../driver/index.ts';
 import type { OpContext } from '../registry/index.ts';
 import { dialogOp, stepOp } from './drivestep.ts';
 import { Answers } from '../steps/index.ts';
@@ -115,7 +116,7 @@ test('a step whose click opens a dialog replies at once with the blocking line, 
       s.last = page;
       return page;
     },
-    input: (_s: unknown, fn: () => Promise<unknown>) => fn(),
+    input: (_s: unknown, fn: Parameters<typeof withHands>[1]) => withHands(s, fn),
     cwd: '.',
   };
   const ctx = { services: { sessions: m }, cwd: '.', mode: 'human' } as unknown as OpContext;
@@ -179,7 +180,7 @@ test('"click …, then dismiss the Dialog" answers the confirm the click opens a
       s.last = page;
       return page;
     },
-    input: (_s: unknown, fn: () => Promise<unknown>) => fn(),
+    input: (_s: unknown, fn: Parameters<typeof withHands>[1]) => withHands(s, fn),
     cwd: '.',
   };
   const ctx = { services: { sessions: m }, cwd: '.', mode: 'human' } as unknown as OpContext;

@@ -4,7 +4,7 @@
 // sessions, so a phrase means the same thing in both places (AGENTS.md principle 17).
 import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
-import { type Driver, resolveKeys } from '../driver/index.ts';
+import { type Driver, inOneGo, resolveKeys, withHands } from '../driver/index.ts';
 import type { BrowserDriver } from '../driver-browser/index.ts';
 import { later, mayRun, PbError, valueReplied } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
@@ -199,7 +199,7 @@ export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): Dr
           latest: () => h.last,
         })
       : read,
-    input: (fn) => fn(),
+    input: (fn, button) => withHands(page ?? driver, fn, button),
   };
   return h;
 }
@@ -281,7 +281,7 @@ const surfaceOn = (
 export async function chooseOn(h: DriverHost, n: SNode, values: string[]): Promise<void> {
   const timeout = currentSettings().waitTime ?? 5000;
   const find = finder(h, { mode: 'human', timeout, state: () => ({}) });
-  await chooseIn(n, values, { surface: surfaceOn(h, find, () => ({}), timeout), timeout });
+  await inOneGo(() => chooseIn(n, values, { surface: surfaceOn(h, find, () => ({}), timeout), timeout }));
 }
 
 /** A phrase of a line that ran, by its number in the line; an if or an else, and whether it held. */
@@ -1117,8 +1117,10 @@ function onDriver(
           break;
         }
         if (a.kind === 'tab') {
-          if (saysTab(a)) await toTab(a);
-          await key(resolveKeys('Close tab') ?? 'Control+W');
+          await inOneGo(async () => {
+            if (saysTab(a)) await toTab(a);
+            await key(resolveKeys('Close tab') ?? 'Control+W');
+          });
           break;
         }
         if (a.kind !== 'window' || h.kind !== 'desktop') throw oneBrowser(`"${said(a)}"`);
@@ -1202,8 +1204,10 @@ function onDriver(
     const end = Date.now() + Math.min(wait, opts.timeout ?? Number.POSITIVE_INFINITY);
     for (;;) {
       if (query(await h.snap(), 'Dialog', { mode }).length) {
-        if (typed !== undefined) await surface.input(undefined, { text: typed, how: 'type' });
-        await key(action === 'accept' ? 'Enter' : 'Escape');
+        await inOneGo(async () => {
+          if (typed !== undefined) await surface.input(undefined, { text: typed, how: 'type' });
+          await key(action === 'accept' ? 'Enter' : 'Escape');
+        });
         return true;
       }
       if (Date.now() > end) return false;

@@ -78,6 +78,30 @@ test('drag, tabs and dialogs on a desktop app', async () => {
   assert.ok(b.calls.some((c) => c.fn === 'click'));
 });
 
+test('lines at once in one app share its mouse and keyboard: what one gives in parts stands together', async () => {
+  const { b, d } = await notepad();
+  // Each a host of its own, as each line of a test has, on the one app; each input takes a moment.
+  const line = (sentence: string) => runOnDriver(driverHost(d), sentence);
+  for (const name of ['click', 'keys', 'type'] as const) {
+    const was = b[name].bind(b) as (...a: unknown[]) => Promise<void>;
+    Object.assign(b, {
+      [name]: async (...a: unknown[]) => {
+        await new Promise((r) => setTimeout(r, 5));
+        await was(...a);
+      },
+    });
+  }
+  await Promise.all([
+    line('enter "hello" into the "Text Editor" Textbox'),
+    line('click the "File" Menu Item'),
+    line('enter "more" into the "Text Editor" Textbox; press "Enter"'),
+  ]);
+  const given = b.calls.map(({ fn, args }) => (fn === 'type' || fn === 'keys' ? `${fn} ${args[0]}` : fn));
+  assert.equal(given.length, 9);
+  for (const whole of ['click,keys End,type hello', 'click,keys End,type more,keys Enter'])
+    assert.ok(given.join().includes(whole), given.join());
+});
+
 test('apps: open, find by title, switch, close; launched ones close at the end, found ones stay', async () => {
   const made: { t: object; closed: boolean }[] = [];
   setDesktopDriverFactory(async (t) => {

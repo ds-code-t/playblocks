@@ -105,6 +105,12 @@ export function gestureKind(
   return 'files';
 }
 
+/**
+ * Runs the part of an input that waits for its element to be ready, which may be called off by its signal: nothing
+ * was given then.
+ */
+export type MayWait = (act: (off: AbortSignal) => Promise<void>) => Promise<void>;
+
 export type WaitCondition =
   | { ms: number }
   | { text: string; gone?: boolean }
@@ -137,8 +143,11 @@ export interface Driver {
   snapshot(recipe?: Recipe): Promise<SnapshotFile>;
   /** Count live matches of a native locator (CSS or XPath for browsers, native path for desktops). */
   find(locator: string): Promise<number>;
-  /** Give a gesture at an element by ref from the latest snapshot, or at `page` itself. */
-  act(ref: string, gesture: Gesture): Promise<void>;
+  /**
+   * Give a gesture at an element by ref from the latest snapshot, or at `page` itself. A driver that waits for the
+   * element to be ready for it does so in `waits`.
+   */
+  act(ref: string, gesture: Gesture, waits?: MayWait): Promise<void>;
   /**
    * Press on an element and move to another element (to.ref) or by an offset (to.dx, to.dy), then
    * let go, the way a person drags. `from` and `on`: where on the one and on the other, when that is not
