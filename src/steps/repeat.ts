@@ -49,7 +49,7 @@ export interface RepeatOptions {
   context?: boolean;
   /** Where the slot is checked: top (before each pass, the default) or bottom (after each pass). */
   check?: 'top' | 'bottom';
-  /** The name the pass number (from 1, `{{$loop}}` in every loop) is saved under, for the steps inside (default "pass"). */
+  /** The name the pass number (from 1, of elements the place among them, `{{$loop}}` in every loop) is saved under, for the steps inside (default "pass"). */
   counter?: string;
   /** Safety limit: the most passes (default 1000). */
   max?: number;
@@ -142,7 +142,7 @@ export async function repeat(
   const over = o.forEvery ?? o.forAny;
   if (over !== undefined) {
     list = await itemsOf(over);
-    if (!list.at) list.items = list.items.filter(switchedOn);
+    if (!list.turns) list.items = list.items.filter(switchedOn);
     if (o.forEvery !== undefined && !list.items.length)
       throw new PbError('E_NOT_FOUND', `${await slotText(o)}: there is nothing to repeat for`, {
         possibleCause: 'this may be because forEvery needs at least one (forAny allows none)',
@@ -160,13 +160,23 @@ export async function repeat(
       throw new PbError('E_INPUT', `repeat needs a number of times, got ${JSON.stringify(o.times)}`);
     left = Math.floor(n);
   }
-  const bottom = o.check === 'bottom';
+  // Elements have turns: those away at theirs come again once the rest are done.
+  const turns = o.context ? list?.turns?.(o.forAny !== undefined) : undefined;
+  const order = turns?.order(list!.items.length)[Symbol.asyncIterator]();
+  /** Which element the pass is for. */
+  let one: number | undefined;
+  const bottom = o.check === 'bottom' && !order;
   const counter = o.counter ?? 'pass';
   const title = o.title ?? (await slotText(o));
   // The slot: a number is decremented each time it is reached, and the loop ends at zero. At the
   // top it is checked before the decrement (2 runs twice, 0 never); at the bottom after it (2 runs
   // twice, 0 once).
   const go = async (): Promise<boolean> => {
+    if (order) {
+      const next = await order.next();
+      one = next.value;
+      return !next.done;
+    }
     if (left !== undefined) {
       if (bottom) return --left > 0;
       if (left <= 0) return false;
@@ -179,8 +189,9 @@ export async function repeat(
     // "Remember within the loop" finds this scope.
     markLoop(currentScope());
     if (o.profile) await startProfile(currentScope(), o.profile);
-    let pass = 0;
-    let gone = 0;
+    /** How many passes ran. */
+    let ran = 0;
+    let gone = false;
     const started = Date.now();
     // The loop limit is PlayBlocks' default whenever row "loop limit", switched off by name
     // (whenever: { 'loop limit': 'off' }). The block's own max and maxTime still win.
@@ -196,10 +207,10 @@ export async function repeat(
           : (lim?.over ?? MAX_TIME));
     for (;;) {
       if (!bottom && !(await go())) break;
-      if (pass >= max || Date.now() > until)
+      if (ran >= max || Date.now() > until)
         throw new PbError(
           'E_TIMEOUT',
-          `${title} ran out: ${pass} passes${Date.now() > until ? ', out of time' : ''}`,
+          `${title} ran out: ${ran} passes${Date.now() > until ? ', out of time' : ''}`,
           {
             possibleCause: 'this may be because the condition never ended the loop before its max or maxTime',
           },
@@ -214,9 +225,7 @@ export async function repeat(
           const [name, d] = e;
           if (name === 'loop limit' || d === 'off' || d.on !== 'loop') return false;
           const over = d.over !== undefined && Date.now() - started > d.over;
-          return (
-            ((d.passes !== undefined && pass >= d.passes) || over) && mayFire(currentTestInfo(), name, d)
-          );
+          return ((d.passes !== undefined && ran >= d.passes) || over) && mayFire(currentTestInfo(), name, d);
         },
       );
       if (dog) {
@@ -226,7 +235,8 @@ export async function repeat(
         if (cleanup) await pb(cleanup, names ? { defines: names } : {});
         break;
       }
-      pass++;
+      // An element's pass is numbered by its place among them.
+      const pass = (one ?? ran) + 1;
       // Per-pass caching in definitions sees the pass.
       setLoopPass(currentScope(), pass);
       // The condition reads the counter too; a pass is a group of its own, which its row and what is
@@ -236,16 +246,20 @@ export async function repeat(
       await withScope('step', `pass ${pass}`, async () => {
         if (rows) startPass(rows[pass - 1], pass, true);
         const item = list?.items[pass - 1];
-        if (list) startPass(item, pass, !!o.context && !list.at);
-        if (o.context && list?.at) {
-          const here = await list.at(pass - 1);
-          if (here) await inPlace(here, () => fn({ pass, item }));
-          else gone++;
+        if (list) startPass(item, pass, !!o.context && !turns);
+        if (turns) {
+          const here = await turns.at(pass - 1);
+          if (!here) {
+            gone = true;
+            return;
+          }
+          await inPlace(here, () => fn({ pass, item }));
         } else await fn({ pass, item: item ?? rows?.[pass - 1] });
+        ran++;
       });
       if (bottom && !(await go())) break;
     }
-    if (o.forEvery !== undefined && gone && gone === pass) noneForEvery(`${o.forEvery}`, title, gone);
-    return pass;
+    if (o.forEvery !== undefined && gone && !ran) noneForEvery(`${o.forEvery}`, title, list!.items.length);
+    return ran;
   });
 }

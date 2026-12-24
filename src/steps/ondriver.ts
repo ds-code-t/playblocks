@@ -801,9 +801,11 @@ function onDriver(
       };
       if ('kind' in many) {
         // A how-many word says itself how many there are to be; `any` takes what there is.
-        const got = await members(many, needOf(many) === 'every');
+        const need = needOf(many);
+        const got = await members(many, need === 'every');
         const nodes = got && 'nodes' in got ? got.nodes : [];
-        const done = nodes.length && (await eachMember(many, nodes, (n, k) => visit(n, { of: many, k })));
+        const inOne = (n: PageNode, k: number) => visit(n, { of: many, k });
+        const done = nodes.length && (await eachMember(many, nodes, need === 'any', inOne));
         if (done) return;
         doneInNone(many, written, nodes.length);
         recordEvent({ type: 'noAction', text: written, why: 'empty' });
@@ -847,7 +849,7 @@ function onDriver(
         const ref = itself(n);
         await body({ ...c, ...(e.context || e.as ? { scope: ref } : {}), prev: ref, gave: undefined });
       };
-      const passes = await eachMember(a.lex!.query!, nodes, pass, first);
+      const passes = await eachMember(a.lex!.query!, nodes, e.need === 'any', pass, first);
       if (e.need === 'every' && !passes) noneForEvery(e.what, e.written, first);
     },
     pass: (k) => data.scope.set('$loop', k),
@@ -972,25 +974,20 @@ function onDriver(
   async function eachMember(
     q: Operand,
     nodes: PageNode[],
+    any: boolean,
     visit: (n: PageNode, k: number) => Promise<unknown>,
     first = nodes.length,
   ): Promise<number> {
     const held = nodes.map((n) => new HeldNode(h, n.snap, n.node));
-    const turns = heldTurns(h, held, timeout);
     // They are asked for where the loop stands, not in the pass that is over.
     const here = st;
-    const goes = {
-      what: 'repeat: item',
-      level: 'warn',
-      found: nodes.map((n) => n.node),
-      now() {
-        st = here;
-        return membersNow(q, ev);
-      },
-    } as const;
+    const turns = heldTurns(h, held, timeout, () => {
+      st = here;
+      return membersNow(q, ev);
+    });
     let done = 0;
-    for (let i = 0; i < first; i++) {
-      const at = await inTurn(turns, i, goes);
+    for await (const i of turns.order(first)) {
+      const at = await inTurn(turns, i, { what: 'repeat: item', any });
       if (!at) continue;
       await turns.during(() => visit({ snap: at.snap, node: at.node }, i));
       done++;

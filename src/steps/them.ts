@@ -79,15 +79,16 @@ export async function eachOfThem<M, H>(
   }
   const on: M[] = [];
   const inOrder = new Turns(turns, side);
-  for (const [i, m] of turns.entries()) {
+  for await (const i of inOrder.order()) {
     const s = await inOrder.at(i, !i);
     if (s === 'hidden') throw outOfSight(1);
-    if (s === 'gone') {
+    if (typeof s === 'object') {
+      on.push(turns[i]!);
+      await inOrder.during(() => visit(s.at));
+    } else if (s !== 'later') {
+      if (s === 'with its place') inOrder.leaveOut(i, `${said(a)}: one of them`);
       left++;
-      continue;
     }
-    on.push(m);
-    await inOrder.during(() => visit(s.at));
   }
   if (!on.length) throw itRemoved(a);
   if (left)

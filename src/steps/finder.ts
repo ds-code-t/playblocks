@@ -962,28 +962,23 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       }
       const places = new Map(all.map((n, i) => [n, i]));
       const held = nodes.map((n) => holdOn(n, q, places.get(n)!));
-      const turns = heldTurns(h, held, timeout);
-      const goes = {
-        what: 'every: element',
-        level: 'info',
-        found: nodes,
-        now: () => matchAll(h.last!, q),
-      } as const;
+      const named = async () => {
+        const snap = h.last!;
+        return (await matchAll(snap, q)).map((node) => ({ snap, node }));
+      };
+      const turns = heldTurns(h, held, timeout, named);
       const given = inputsTo(h);
       const done = together(itIn(h, o.state));
-      for (const [i, x] of held.entries()) {
+      for await (const i of turns.order()) {
         const place = places.get(nodes[i]!)!;
         // A set a phrase only reads is told from one frame: nothing was done, and nothing looked at, since it.
-        if (!h.keepsFrames && a.word !== 'in' && h.last === first && inputsTo(h) === given) {
-          await seen(nodes[i]!, place);
-          done.turn();
-          continue;
-        }
-        const byLooks = i > 0 && !!x.known.fallback;
-        const now = await inTurn(turns, i, { ...goes, looked: !i });
+        const still = !h.keepsFrames && a.word !== 'in' && h.last === first && inputsTo(h) === given;
+        const looked = !i || still;
+        const byLooks = !looked && !!held[i]!.known.fallback;
+        const now = await inTurn(turns, i, { what: 'every: element', any, looked });
         if (!now) continue;
         if (byLooks) identityFallback(`every: element ${i + 1} of ${held.length}`);
-        foundBy.set(now.node, { held: x, snap: now.snap, q, i: place });
+        foundBy.set(now.node, { held: now.held, snap: now.snap, q, i: place });
         await turns.during(() => seen(now.node, place));
         done.turn();
       }
@@ -1026,9 +1021,12 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     return node && { snap, node };
   };
   const named = async (n: SNode) => {
-    const q = namedNow.get(n);
-    if (!q) return undefined;
+    const [q, itself] = [namedNow.get(n), foundBy.get(n)?.held];
+    if (!q && !itself) return undefined;
     const snap = await look();
+    const still = itself?.in(snap)[0];
+    if (still) return { snap, node: still };
+    if (!q) return undefined;
     const [node, more] = picked(q, await matchAll(snap, q));
     if (!node || more) return undefined;
     const held = foundBy.get(n)?.held ?? new HeldNode(h, snap, node);

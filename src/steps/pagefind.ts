@@ -68,6 +68,13 @@ function pageHost(page: Page): DriverHost {
   return h;
 }
 
+/** A page to hold elements on, with its frame of now. */
+export async function hostOf(page: Page): Promise<DriverHost> {
+  const h = pageHost(page);
+  await h.snap();
+  return h;
+}
+
 /** The finder on a page, in the place `state` gives (what a context scoped, what `it` is). */
 export function pageFinder(page: Page, o: FinderOptions): { find: Finder; host: DriverHost } {
   const host = pageHost(page);
@@ -284,23 +291,23 @@ interface Pinned {
   driver(): Promise<BrowserDriver>;
 }
 
-/** The same for an element of a test's page, by what the phrase that found it names. */
+/** The same for an element of a test's page: itself, or what the phrase that found it names. */
 export async function givenHeld<T>(l: Locator, give: () => Promise<T>): Promise<T> {
-  const [id, named] = [pinOf(l), byWords.get(l)];
-  if (id === undefined || !named) return give();
+  const id = pinOf(l);
+  if (id === undefined) return give();
   const driver = async () => (await pageFrame(l.page())).driver;
-  return givenTo({ id, loc: l, driver }, give, named);
+  return givenTo({ id, loc: l, driver }, give, async () => (await nodeNow(l)) ?? byWords.get(l)?.());
 }
 
 /** How often, in ms, an element that waits for its input is looked for, and how many looks without it say that it is gone. */
 const GONE = { every: 100, looks: 2 };
 
 /**
- * Give a pinned element its input. One the page draws away while the input waits for it, with nothing that tells
- * which one it is now, is what the phrase's own words name then (`named`), and its pin holds that one from there
- * on: nothing was given to the one that is gone.
+ * Give a pinned element its input. One the page draws away while the input waits for it is what `now` gives: itself
+ * in the next page, which its pin does not go into, or, with nothing that tells which one it is, what the phrase's
+ * own words name then. Its pin holds that one from there on: nothing was given to the one that is gone.
  */
-export async function givenTo<T>(at: Pinned, give: () => Promise<T>, named: Named): Promise<T> {
+export async function givenTo<T>(at: Pinned, give: () => Promise<T>, now: Named): Promise<T> {
   let given = false;
   let wake = () => {};
   let gone = 0;
@@ -313,13 +320,13 @@ export async function givenTo<T>(at: Pinned, give: () => Promise<T>, named: Name
       if (given) return;
       gone = (await at.loc.count()) ? 0 : gone + 1;
       if (given || gone < GONE.looks) continue;
-      const now = await named();
-      if (given || !now) continue;
+      const it = await now();
+      if (given || !it) continue;
       const driver = await at.driver();
-      const is = identityNow({ ...now, driver });
-      await driver.ask(now.node.ref, pinEngine(), pinSetter(at.id, is, ++pinSeq));
+      const is = identityNow({ ...it, driver });
+      await driver.ask(it.node.ref, pinEngine(), pinSetter(at.id, is, ++pinSeq));
       const kept = HELD.get(at.loc.page())?.get(at.id);
-      if (kept) keep(at.id, { ...kept, ref: now.node.ref, id: is, acted: false });
+      if (kept) keep(at.id, { ...kept, ref: it.node.ref, id: is, acted: false });
       gone = 0;
     }
   };
@@ -409,7 +416,7 @@ async function couldBeAny(h: Held): Promise<number> {
 export const heldAt = ({ snap, node, driver }: NodeNow): HeldNode =>
   new HeldNode({ driver, last: snap }, snap, node);
 
-/** What a phrase's own words name now, of an element it found that nothing tells any more. */
+/** An element as it is now, or, where nothing tells it any more, what the words of the phrase that found it name. */
 export type Named = () => Promise<Pick<NodeNow, 'snap' | 'node'> | undefined>;
 
 /** The elements a phrase named that its words may name again, while nothing was done to them. */

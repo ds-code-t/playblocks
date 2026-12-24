@@ -1238,7 +1238,7 @@ export async function lexMembers(
 }
 
 /** The elements a set's words name now, with no wait: none of those a name keeps, which no words name. */
-export async function membersNow(q: Operand, ev: Evaluator<PageNode | DataNode>): Promise<SNode[]> {
+export async function membersNow(q: Operand, ev: Evaluator<PageNode | DataNode>): Promise<PageNode[]> {
   const all = q.kind === 'thing' && (await lexMembers({ ...q, count: undefined }, ev));
-  return all && 'nodes' in all ? all.nodes.map((x) => x.node) : [];
+  return all && 'nodes' in all ? all.nodes : [];
 }

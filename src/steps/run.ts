@@ -104,6 +104,7 @@ import {
   holdLater,
   holdSame,
   hides,
+  hostOf,
   mayBeNow,
   type Named,
   isHeld,
@@ -403,7 +404,7 @@ import { nameElement } from './naming.ts';
 import { operates, refuseOutOfView, staysStill, withoutScroll } from './still.ts';
 import { isMany, needsOne, refusePluralOfOne, tooFew } from './tally.ts';
 import { eachOfThem, itRemoved, itUntold, type Stands } from './them.ts';
-import { heldTurns, inTurn, Turns } from './turns.ts';
+import { heldTurns, inTurn } from './turns.ts';
 
 import {
   type StepMode,
@@ -767,12 +768,6 @@ export function inPlace<T>(place: Place, fn: () => T | Promise<T>): Promise<T> {
   return place.loop ? place.loop.during(run) : run();
 }
 
-/** An element of the page as a place: found in the frame now, or none where it is gone. */
-async function placeOnPage(page: Page, loc: Locator): Promise<(OnPage & { node: SNode }) | undefined> {
-  const now = await nodeNow(loc);
-  return now && { page, loc, node: now.node, state: { scope: heldQuery(heldAt(now)) } };
-}
-
 interface EachOptions {
   /**
    * every: at least one item, else the step fails; any (the default): none is fine; count: the set
@@ -853,12 +848,18 @@ async function itemsNow(what: string | LexOperand | Description, ctxIn?: RunCtx)
     : items();
 }
 
-/** What a repeat goes through; `at` gives an element's place at its turn, undefined when it is gone, which the log says. */
+/** The turns a repeat has with elements: whose it is, one after the other, and its place, undefined where it is not there (`inTurn`). */
+interface ItemTurns {
+  order(first: number): AsyncIterable<number>;
+  at(k: number): Promise<Place | undefined>;
+}
+
+/** What a repeat goes through; elements have turns, in which `any` takes those that are there. */
 interface Items {
   items: unknown[];
   /** Values of what may still come (a list that loads). */
   live?: boolean;
-  at?: (k: number) => Promise<Place | undefined>;
+  turns?: (any: boolean) => ItemTurns;
   /** Each by a reference of its own, where they are kept elements. */
   named?: LexOperand[];
 }
@@ -876,7 +877,7 @@ async function lexItems(q: LexOperand, ctxIn?: RunCtx): Promise<Items | undefine
 async function loopItems(
   found: NonNullable<Awaited<ReturnType<typeof lexMembers>>>,
   ctx: RunCtx,
-  now?: () => Promise<SNode[]>,
+  now?: () => Promise<PageNode[]>,
 ): Promise<Items> {
   if ('values' in found) return { items: found.values, ...('live' in found ? { live: found.live } : {}) };
   return { ...(await elementItems(found.nodes, ctx, now)), ...(found.named ? { named: found.named } : {}) };
@@ -888,48 +889,42 @@ async function loopItems(
  * its ids and its row's text keys point to; one that stays away is skipped, or stops the line (`inTurn`).
  * `now` asks for them anew.
  */
-async function elementItems(nodes: PageNode[], ctx: RunCtx, now?: () => Promise<SNode[]>): Promise<Items> {
+async function elementItems(nodes: PageNode[], ctx: RunCtx, now?: () => Promise<PageNode[]>): Promise<Items> {
   const items = nodes.map((n) => copyOf(n.snap, n.node));
-  const goes = {
-    what: 'repeat: item',
-    level: 'warn' as const,
-    found: nodes.map((n) => n.node),
-    now,
-  };
-  const timeout = waitOf(ctx);
   const app = appInFocus(ctx);
-  if (app) {
-    const held = nodes.map((n) => new HeldNode(app.host, n.snap, n.node));
-    const loop = heldTurns(app.host, held, timeout);
-    return {
-      items,
-      async at(k) {
-        const x = await inTurn(loop, k, goes);
-        const itself = heldQuery(held[k]);
-        return x && { app, node: x, loop, state: { scope: itself, prev: itself } };
-      },
-    };
-  }
   const { page } = ctx;
-  const locs = await Promise.all(nodes.map((n) => holdFound(ctx, n)));
-  const loop = new Turns(locs, {
-    timeout,
-    stands: async (loc) => (await placeOnPage(page, loc)) ?? ((await hides(loc)) ? 'hidden' : 'gone'),
-  });
+  const host = app ? app.host : await hostOf(page);
+  const held = nodes.map((n) => new HeldNode(host, n.snap, n.node));
   return {
     items,
-    async at(k) {
-      const place = await inTurn(loop, k, goes);
-      return place && { ...place, loop };
+    turns(any) {
+      const loop = heldTurns(host, held, waitOf(ctx), now);
+      return {
+        order: (first) => loop.order(first),
+        async at(k) {
+          for (let until = 0; ; ) {
+            const x = await inTurn(loop, k, { what: 'repeat: item', any });
+            if (!x) return undefined;
+            const itself = heldQuery(x.held);
+            if (app) return { app, node: x, loop, state: { scope: itself, prev: itself } };
+            until ||= Date.now() + waitOf(ctx);
+            try {
+              const loc = await hold(page, x.snap, host.driver as BrowserDriver, x.node);
+              return { page, loc, loop, state: { scope: itself } };
+            } catch (e) {
+              // The page drew it away since that look: its turn is still to come.
+              if ((e as PbError).code !== 'E_STALE_REF' || Date.now() >= until) throw e;
+            }
+          }
+        },
+      };
     },
   };
 }
 
 /** What a described thing names now, as a repeat's items. */
 const describedItems = async (t: Target, ctx: RunCtx): Promise<Items> =>
-  elementItems((await nodesNow(t, ctx)).nodes, ctx, async () =>
-    (await nodesNow(t, ctx)).nodes.map((n) => n.node),
-  );
+  elementItems((await nodesNow(t, ctx)).nodes, ctx, async () => (await nodesNow(t, ctx)).nodes);
 
 /** The elements a thing names now where the phrases are, on the page or in the app in focus. */
 async function nodesNow(t: Target, ctx: RunCtx): Promise<{ snap: Snapshot; nodes: PageNode[] }> {
@@ -974,25 +969,26 @@ async function forEachItem(
   const end = Date.now() + (ctx?.timeout ?? currentSettings().waitTime ?? 5000);
   const needed = o.need === 'every' && needsOne();
   const few = () => o.need === 'every' && tooFew(what, got.items.length, needed);
-  while ((got.at || got.live) && few() && Date.now() < end) {
+  while ((got.turns || got.live) && few() && Date.now() < end) {
     await sleep(200);
     got = await itemsOf(what, ctx);
   }
   if (few()) refusePluralOfOne(what, got.items.length);
-  const { at, named } = got;
+  const { named } = got;
   const shown =
     o.shown ?? (typeof what === 'string' ? what : Array.isArray(what) ? 'the list' : 'what it names');
-  const items = firstOf(at ? got.items : got.items.filter(switchedOn), o.first, shown);
+  const items = firstOf(got.turns ? got.items : got.items.filter(switchedOn), o.first, shown);
   if (o.need === 'every' && !items.length) noneForEvery(shown, o.written);
-  const from = ctx && at && focusHere(ctx.ti);
+  const from = ctx && got.turns && focusHere(ctx.ti);
+  const turns = o.context ? got.turns?.(o.need === 'any') : undefined;
   let passes = 0;
-  for (let k = 0; k < items.length; k++) {
+  for await (const k of turns?.order(items.length) ?? items.keys()) {
     const item = items[k];
     // A pass looks in its own element, wherever a step of the pass before went and stayed.
-    if (from && k) await returnTo(ctx, from);
-    startPass(item, k + 1, !!o.context && !at);
-    if (o.context && at) {
-      const here = await at(k);
+    if (from && passes) await returnTo(ctx, from);
+    startPass(item, k + 1, !!o.context && !turns);
+    if (turns) {
+      const here = await turns.at(k);
       if (!here) continue;
       await inPlace(here, () => body(item, here, k, named?.[k]));
     } else await body(item, undefined, k, undefined);
@@ -2729,11 +2725,9 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     const thing = 'kind' in many ? (many.kind === 'thing' ? many : undefined) : undefined;
     const written = said(a);
     let passes = 0;
-    // A how-many word says itself how many there are to be; `any` takes what there is.
-    const need = needOf(many) === 'every' ? 'every' : 'any';
     const found = await forEachItem(
       many,
-      { need, context: true, shown: placeWords(written), written },
+      { need: needOf(many), context: true, shown: placeWords(written), written },
       async (item, at, k) => {
         passes++;
         if (a.nameAs) await nameMember(a.nameAs.name, item, undefined, at, thing && { of: thing, k }, ctx);

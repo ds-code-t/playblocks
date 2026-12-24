@@ -35,7 +35,7 @@ interface Finding {
   ready(n: SNode, g: Gesture): Promise<SNode>;
   /** The same element found anew: the page drew it again since it was found. */
   same(n: SNode): Promise<SNode>;
-  /** What the phrase that found an element names now, where nothing tells which one it is since. */
+  /** The same element now, or what the phrase that found it names, where nothing tells which one it is since. */
   named(n: SNode): Promise<{ snap: Snapshot; node: SNode } | undefined>;
   /** How many elements a thing names in a fresh snapshot. */
   count(a: StepAction, thing: Target): Promise<number>;
