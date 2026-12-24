@@ -1,3 +1,3 @@
 chat: build-6d10-1223
 since: 2026-12-24T06:42:36Z
-touches: docs/review/2026-12-23-6d4-second-pass.md findings 1, 2, 3, 6, 7, 8, 9: src/steps: finder.ts, run.ts, pageadapter.ts (exact functions follow by touches); docs/plan.md, docs/open-items.md (6d-10's lines)
+touches: docs/review/2026-12-23-6d4-second-pass.md findings 1, 2, 3, 6, 7, 8, 9: src/snapshot: query.ts (query, matchDescription's places and its human flag), select.ts, snapshot.ts (one function: what a pointer reaches); src/steps: finder.ts (matchAll, findWaiting, FinderOptions), run.ts (inModeInForce, inFullMode, looksFor, listsOn's one and first, finderFor, notFoundSaid, eachOnPage's it only where one is hidden), pageadapter.ts (giveInput), naming.ts (one call); src/settings/table.ts (humanMode's words, comparison and signals); src/agent: ops.ts, sessions.ts (what a session says it does not read); their tests, modefallback.e2e.ts, READMEs, guide; docs/plan.md, docs/open-items.md (6d-10's lines)
