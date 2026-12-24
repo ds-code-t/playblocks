@@ -2411,7 +2411,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by the pass of 6c-9 (`docs/review/2026-12-23-6c9-second-pass.md`): 1 to 6, step 6c-14's, urgent for 1 to 4.
 - Found by the pass of 6d-6 (`docs/review/2026-12-23-6d6-second-pass.md`), what is left of its small points, each older, small leftovers for Dan's later review: on Playwright 1.50, in a module, a file that a spec and a flow both import is run twice, and a data file that imports one with `import.meta` stops, as do the flows after it (no test runs an older Playwright); no file of a project can give `is` a meaning, since `is` is another kind of word too, and only code does; a search of 4,800 cells by `containing` takes some 270 ms; and no guard notices put back the profile of the variables given (`launchProfile(env)` in `layersOf`), the profiles handed on for a place (`matchDescription`) and a type of a profile not in force (`typesSaying`), which may be spare.
 - Found by the pass of 6d-4 (`docs/review/2026-12-23-6d4-second-pass.md`): its small points (10), none urgent, all but the second warning for one press.
-- Left by step 6d-10:
+- Left by step 6d-10, a small leftover for Dan's later review:
   - `wait for 3 "Go" Buttons` in a test waits 5 seconds where nothing sets the time, and `wait for the "Go" Button` 30: what the evaluator reads asks the kit's time (`lexWait` in `src/steps/lexrun.ts`), a plain thing the wait's own (`waitForThings` in `src/steps/run.ts`).
 - Found by the pass of 5ca (`docs/review/2026-12-23-5ca-second-pass.md`): 1 to 5 and 7, step 6b-12's, urgent for 1 and 3; 6, step 5dh's.
 - Left by step 5es, small points of the pass of 5dj, all older than it:
