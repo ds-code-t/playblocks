@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5fj of docs/plan.md: the second pass of step 5dv (a kept thing, and it, is itself or nothing)
 started: 2026-12-24T07:12:48Z
-last seen: 2026-12-24T09:17:00Z
+last seen: 2026-12-24T09:17:02Z
 inbox mark: 2026-12-24T09:12:44Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-24T09:12:44Z
 - 2026-12-24T08:21:02Z All finds stand on main at e3839baea; mends narrowed, their guards run again; then the timing, the page and the check
 - 2026-12-24T08:53:20Z Timing done but for the loop over 1,000 rows; then the page and the check
 - 2026-12-24T09:00:56Z The page is written; the last put-backs and the check run, then it goes to main
+- 2026-12-24T09:17:02Z released step-5fj: The pass of 5dv: guards and put-backs hold; five urgent finds with mends tried, on docs/review/2026-12-23-5dv-second-pass.md
