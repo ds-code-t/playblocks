@@ -6,7 +6,7 @@
 import type { NamedElement } from '../data/index.ts';
 import type { Gesture, MousePath } from '../driver/index.ts';
 import { PbError, type Level } from '../registry/index.ts';
-import type { Snapshot } from '../snapshot/index.ts';
+import type { LookMode, Snapshot } from '../snapshot/index.ts';
 import type { WentIn } from '../watch/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 
@@ -126,7 +126,7 @@ export interface Surface<H = unknown> {
    * The elements a thing names now, without waiting or revealing (none is an answer); hidden ones
    * too in `full`. The first is `it` for the phrase after.
    */
-  now(a: StepAction, thing: Target, mode?: 'human' | 'full'): Promise<H[]>;
+  now(a: StepAction, thing: Target, mode?: LookMode): Promise<H[]>;
   /**
    * What a check found: `it` and `them` for the phrase after are these elements, one or a group
    * (none leaves nothing to refer to).

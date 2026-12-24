@@ -104,6 +104,7 @@ export { type Change, changesBetween, sameDocument, snapshotChanges } from './di
 export {
   isOfType,
   isRowByWords,
+  type LookMode,
   matchDescription,
   outlineCut,
   placesFor,
@@ -134,7 +135,7 @@ export {
 export { isItsWords, labelTied, opensOf } from './belongs.ts';
 export { type NumberPart, partKinds } from './drawndate.ts';
 export { goesOn, wordsDrawn } from './drawnlist.ts';
-export { pressOn } from './faces.ts';
+export { pressOn, unreached } from './faces.ts';
 export { byIdFrom } from './ids.ts';
 export { byBoxes, nearestFirst, placedBy } from './places.ts';
 export { markedBy, type Platforms, platformsOf } from './platforms.ts';

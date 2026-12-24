@@ -127,11 +127,51 @@ async function takesText(at: Locator): Promise<boolean> {
   return !(await at.locator(`xpath=self::input[contains("${kinds}", concat("|", @type, "|"))]`).count());
 }
 
+/** Chained on an element: itself where the focus is on it or in it. */
+const FOCUSED = worldEngine(
+  'pb-focused',
+  `(() => {
+  const all = (root) => (root.contains(root.getRootNode().activeElement) ? [root] : []);
+  return { queryAll: all, query: (root) => all(root)[0] || null };
+})()`,
+);
+
+/** The events a press is where no pointer gets to the element. */
+const pressEvents = (g: Extract<Gesture, { pointer: 'press' }>): string[] =>
+  g.button === 'right'
+    ? ['contextmenu']
+    : g.button === 'middle'
+      ? ['auxclick']
+      : g.count === 2
+        ? ['click', 'click', 'dblclick']
+        : ['click'];
+
 /**
  * Give one gesture at an element (a locator, or a handle after a read in the page), or at the page
  * itself. `node` tells the element as DevTools knows it, for a field whose parts are read from outside.
  */
 export async function giveGesture(
+  page: Page,
+  el: ElementHandle | Locator | undefined,
+  g: Gesture,
+  timeout?: number,
+  node?: () => Promise<OutsideNode | undefined>,
+): Promise<void> {
+  const { away } = g;
+  if (away === undefined) return giving(page, el, g, timeout, node);
+  await giving(page, el, g, timeout, node).catch((e: Error) => {
+    throw e.name === 'TimeoutError' ? outOfReach('no pointer gets to it', away) : e;
+  });
+}
+
+/** The refusal of what cannot be given to an element that is not where a person, or a pointer, gets to it. */
+const outOfReach = (what: string, away: string): PbError =>
+  new PbError('E_STATE', `${what} (${away}), in full mode either`, {
+    possibleCause:
+      'this may be because it shows only after something else is done: a step that does that first brings it there',
+  });
+
+async function giving(
   page: Page,
   el: ElementHandle | Locator | undefined,
   g: Gesture,
@@ -175,6 +215,21 @@ export async function giveGesture(
       await page.keyboard.type(chars.slice(i, i + 256).join(''));
     }
   };
+  /** The focus put on the element; where no pointer gets there, it has to take it. */
+  const focus = async (): Promise<void> => {
+    await at!.focus();
+    if (g.away === undefined) return;
+    const frame = page.mainFrame();
+    const there = await withEngines(frame, [FOCUSED], () => {
+      const asked = `${engineIn(FOCUSED, frame)}=here`;
+      return 'locator' in at!
+        ? at.locator(asked).count()
+        : (at as unknown as ElementHandle).$$(asked).then((all) => all.length);
+    });
+    if (!there) throw outOfReach('it cannot take the focus, so no key or text gets to it', g.away);
+  };
+  /** The mouse pressed on a field a text goes into, or, where no pointer gets there, the focus put on it. */
+  const pressField = (press: () => Promise<void>) => pressToType(g.away === undefined ? press : focus);
   const empty = async () => {
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
     await page.keyboard.press('Backspace');
@@ -239,14 +294,28 @@ export async function giveGesture(
     const modifiers = g.hold?.map(browserKey) as ('Alt' | 'Control' | 'Meta' | 'Shift')[] | undefined;
     const o = { button: g.button ?? 'left', ...mouse, ...(modifiers?.length ? { modifiers } : {}) } as const;
     if (g.toType) {
-      await toItsPlace(page, await pressToType(() => at.click(o)));
+      await toItsPlace(page, await pressField(() => at.click(o)));
+      return;
+    }
+    if (g.away !== undefined) {
+      const held = (key: string) => !!modifiers?.includes(key as 'Alt');
+      const keys = {
+        altKey: held('Alt'),
+        ctrlKey: held('Control'),
+        metaKey: held('Meta'),
+        shiftKey: held('Shift'),
+      };
+      // Playwright gives an event in the page's own world, which knows nothing of what holds the element.
+      const one = 'locator' in at ? await at.elementHandle({ timeout }) : (at as unknown as ElementHandle);
+      for (const type of pressEvents(g)) await one.dispatchEvent(type, keys);
+      if ('locator' in at) await one.dispose();
       return;
     }
     return g.count === 2 ? at.dblclick(o) : at.click(o);
   }
-  if ('focus' in g) return at.focus();
+  if ('focus' in g) return focus();
   if ('keys' in g) {
-    await at.focus();
+    await focus();
     return press(g.keys);
   }
   if ('text' in g) {
@@ -257,6 +326,12 @@ export async function giveGesture(
       if (outer) return typeInParts(page, at, undefined, g.text, outer, digits, timeout, g.noted);
     }
     if (g.how === 'set') {
+      // Playwright fills no field that has no size or is not drawn: the text goes where the focus does.
+      if (g.away !== undefined && (await takesText(at))) {
+        await focus();
+        await empty();
+        return insert(g.text);
+      }
       // What Playwright does for a field that takes text, in steps: the text goes in untold. A field
       // of another kind (a date, a colour) takes its value in one call, whose title is masked later.
       if (!untold || !(await takesText(at))) return at.fill(g.text, { timeout });
@@ -272,7 +347,7 @@ export async function giveGesture(
       const digits = (d: string) => type(d, g.signal);
       return typeInParts(page, at, kind, g.text, outer, digits, timeout, g.noted);
     }
-    const pressed = await pressToType(() => at.click(mouse));
+    const pressed = await pressField(() => at.click(mouse));
     if (g.how === 'paste') return paste(g.text);
     if (g.how === 'type') return type(g.text, g.signal);
     return typeThere(g, await emptied(pressed, keys));

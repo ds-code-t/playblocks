@@ -396,10 +396,10 @@ async function hidNow(h: Held, look?: PageLook): Promise<NodeNow | undefined> {
   return node && { snap, node, driver };
 }
 
-/** The node a held locator stands for, one that hid since too: what a check of the past looks back from. */
-export async function nodeLeft(l: Locator): Promise<NodeNow | undefined> {
+/** The node a held locator stands for, one that hid since too: what full mode has, and a check of the past looks back from. */
+export async function nodeLeft(l: Locator, look?: PageLook): Promise<NodeNow | undefined> {
   const h = heldOf(l);
-  return h && ((await nodeOf(l, h)) ?? hidNow(h));
+  return h && ((await nodeOf(l, h, look)) ?? hidNow(h, look));
 }
 
 /** Of how many on the page now a held element could be any, where nothing tells which; 0 where it is told, or gone. */

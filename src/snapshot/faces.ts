@@ -33,6 +33,25 @@ export function pressOn(snap: Pick<Tree, 'byRef' | 'byEl'>, n: SNode): { ref: st
   return { ref: n.press, spot: n.pressAt ?? snap.byRef.get(n.press)?.spot };
 }
 
+/** What hides an element by how it looks where it stands, or lies over it: a pointer gets there. */
+const STANDS_THERE = /^(?:transparent|no ink|too small to read|covered)/;
+
+/**
+ * Why no pointer gets to an element a person sees nothing of (`display none`, `off the page`); undefined where
+ * one does, or where the element shows.
+ */
+export function unreached(n: SNode): string | undefined {
+  if (n.level !== 'hidden') return undefined;
+  if (!STANDS_THERE.test(n.why ?? '')) return n.why ?? 'never drawn';
+  // Of one that is see-through as well, that says nothing of where it is.
+  if ((n.el.closest(`[${ATTR.clipped}]`)?.getAttribute(ATTR.clipped) ?? '0') !== '0')
+    return 'clipped to nothing';
+  if (!n.box || n.box.w < 1 || n.box.h < 1) return 'no size';
+  const scrolled = n.el.closest('html')?.getAttribute(ATTR.pageScroll) ?? '';
+  const [sx = 0, sy = 0] = scrolled.split(',').map(Number);
+  return n.box.x + n.box.w + sx <= 0 || n.box.y + n.box.h + sy <= 0 ? 'off the page' : undefined;
+}
+
 /**
  * Where a row of a table is pressed, when not in its middle: the browser gives it no pointer between its
  * cells, and what stands in one (a button, a link, a field) takes the press for itself. It is the middle of

@@ -84,10 +84,18 @@ function aboutQuery(q: Query): {
   return { said: q, ...(name ? { name } : {}), ...(typeOnly && typeOnly !== q.trim() ? { typeOnly } : {}) };
 }
 
-type QueryMode = 'human' | 'full';
+/**
+ * What a look sees: what a person does, everything (`full`), or (`fallback`) each thing the query names as a
+ * person sees it, and everything only of one they see nothing of.
+ */
+export type LookMode = 'human' | 'full' | 'fallback';
+
+/** The elements a look goes over. */
+export const inLook = (snap: Snapshot, mode: LookMode): SNode[] =>
+  snap.inView(mode === 'human' ? 'human' : 'full');
 
 interface QueryOptions {
-  mode?: QueryMode;
+  mode?: LookMode;
   /** Only nodes at this level. */
   level?: Level;
 }
@@ -560,6 +568,28 @@ function shownOk(snap: Snapshot, n: SNode, d: Description, cat: Category | undef
 }
 
 /**
+ * All that the number of a thing counts (`the 3rd "Go" Button`, `a Row in the 2nd Group`); undefined where it says
+ * none. A look that falls back asks for them: of fewer than the number a person sees some, so one they do not
+ * see is no 3rd of the two they do.
+ */
+function uncounted(d: Description): Description | undefined {
+  const context = d.context.filter((c) => c.target.group === undefined);
+  if (d.ordinal === undefined && context.length === d.context.length) return undefined;
+  return { ...d, ordinal: undefined, plural: true, context };
+}
+
+/** The same of what a query names. */
+function countless(q: Query): Query | undefined {
+  if (typeof q === 'string') return undefined;
+  if (q.op === 'within') {
+    const inner = countless(q.inner) as typeof q | undefined;
+    return inner && { ...q, inner };
+  }
+  const all = q.op === 'operand' && q.thing !== undefined && uncounted(q.thing as Description);
+  return all ? thingQuery(all) : undefined;
+}
+
+/**
  * What a description matches in a pool. What it is placed by (`in the 2nd Row`, `below the "Total" Text`)
  * is looked for in the place the description is (`place`: a context, the Main Area), so that its order counts
  * there, and where that holds none, among all (`ctxPool`).
@@ -569,10 +599,11 @@ export function matchDescription(
   d: Description,
   pool: SNode[],
   ctxPool: SNode[] = pool,
-  human = false,
+  mode: LookMode = 'full',
   line?: Line['holds'],
   place?: SNode[],
 ): SNode[] {
+  const human = mode === 'human';
   if (d.held) {
     const there = new Set(d.held.in(snap));
     return pool.filter((n) => there.has(n));
@@ -589,11 +620,11 @@ export function matchDescription(
       { ...d, item: undefined, ordinal: undefined },
       pool,
       ctxPool,
-      human,
+      mode,
       undefined,
       place,
     );
-    const picked = matchDescription(snap, { ...d, item: undefined }, pool, ctxPool, human, undefined, place);
+    const picked = matchDescription(snap, { ...d, item: undefined }, pool, ctxPool, mode, undefined, place);
     return picked.map((n) => {
       let top = n.el;
       for (
@@ -614,10 +645,10 @@ export function matchDescription(
   // A row it is in, on a page that marks no row of those words: a line of the page that says them. A row with
   // markup is named by its label cell (on a clue) or its whole text, never guessed.
   const rowCtx = line ? undefined : d.context.find((x) => x.rel === 'in' && isRowByWords(x.target));
-  if (rowCtx && !rowsMarked(snap, rowCtx.target, ctxPool, human)) {
+  if (rowCtx && !rowsMarked(snap, rowCtx.target, ctxPool, mode)) {
     const row = rowCtx.target;
     const rest = { ...d, context: d.context.filter((x) => x !== rowCtx) };
-    const lines = linesFor(snap, row, ctxPool, human, {
+    const lines = linesFor(snap, row, ctxPool, mode, {
       place,
       said: rest.context.some((c) => c.rel === 'in'),
     });
@@ -627,7 +658,7 @@ export function matchDescription(
     );
     if (!lines.length) return [];
     const found = (of: Description) =>
-      matchDescription(snap, of, pool, ctxPool, human, (n) => lines.some((l) => l.holds(n)), place);
+      matchDescription(snap, of, pool, ctxPool, mode, (n) => lines.some((l) => l.holds(n)), place);
     if (lines.length > 1 && !row.plural && !row.every) {
       // Two lines say the words, and what is asked for stands in both: which of them is the row, nothing tells.
       const all = found({ ...rest, ordinal: undefined, plural: true });
@@ -680,7 +711,7 @@ export function matchDescription(
           },
           ctxPool,
           ctxPool,
-          human,
+          mode,
         );
   if (holders) {
     const { text: _t, match: _m, adverb: _a, byName: _b, ...rest } = d;
@@ -823,7 +854,7 @@ export function matchDescription(
   if (cat?.look && looksThrough(d) && list.length) {
     const bare = { ...d, text: undefined, match: undefined, pattern: undefined, so: undefined };
     const look = { ...bare, exact: true, every: true, ordinal: undefined, states: [], context: [] };
-    const looks = new Set(matchDescription(snap, look, pool, ctxPool, human));
+    const looks = new Set(matchDescription(snap, look, pool, ctxPool, mode));
     list = list.filter((n) => looks.has(n));
   }
   if (cat?.wordless) list = list.filter((n) => !hasWords(n.el));
@@ -852,6 +883,16 @@ export function matchDescription(
       .filter((n) => n.role !== 'main' || !all.some((o) => o !== n && n.el.contains(o.el)))
       .sort((a, b) => a.order - b.order);
   }
+  /** What another thing it is placed by, or holds, is among these. */
+  const others = (t: Description, from: SNode[], at?: SNode[]): SNode[] => {
+    const look = (of: Description, how: LookMode, pool = from, all = ctxPool, here = at) =>
+      matchDescription(snap, of, pool, all, how, undefined, here);
+    if (mode !== 'fallback') return look(t, 'full');
+    const shown = (all: SNode[]) => all.filter((n) => n.level !== 'hidden');
+    const seen = (of: Description) => look(of, 'full', shown(from), shown(ctxPool), at && shown(at));
+    const [found, some] = [seen(t), uncounted(t)];
+    return found.length || (some && seen(some).length) ? found : look(t, mode);
+  };
   let sortByDistance: SNode[] | undefined;
   for (const c of d.context) {
     if (c.rel === 'in' && c.target.group !== undefined) {
@@ -864,12 +905,12 @@ export function matchDescription(
       const itself = holdsItself(c.target);
       list = list.filter((n) => {
         const inside = ctxPool.filter((o) => (itself || o !== n) && n.el.contains(o.el));
-        return matchDescription(snap, c.target, inside, ctxPool, false, undefined, inside).length > 0;
+        return others(c.target, inside, inside).length > 0;
       });
       continue;
     }
-    const there = place && matchDescription(snap, c.target, place, ctxPool, false, undefined, place);
-    const targets = there?.length ? there : matchDescription(snap, c.target, ctxPool);
+    const there = place && others(c.target, place, place);
+    const targets = there?.length ? there : others(c.target, ctxPool);
     placesOn(snap).set(c.target, targets);
     if (!targets.length) return [];
     // The one answer to where a thing stands (`places.ts`), which a check asks too.
@@ -915,13 +956,13 @@ export const isRowByWords = (d: Description): boolean =>
   !d.held && !!d.category && categoryWord(d.category)?.own === 'row' && d.text !== undefined;
 
 /** Whether anything there is marked as a row, whatever it says. */
-const anyRow = (snap: Snapshot, { category }: Description, pool: SNode[], human: boolean): boolean =>
-  !!matchDescription(snap, { category, exact: true, states: [], context: [], every: true }, pool, pool, human)
+const anyRow = (snap: Snapshot, { category }: Description, pool: SNode[], mode: LookMode): boolean =>
+  !!matchDescription(snap, { category, exact: true, states: [], context: [], every: true }, pool, pool, mode)
     .length;
 
 /** Whether the page marks a row of those words. */
-const rowsMarked = (snap: Snapshot, row: Description, pool: SNode[], human: boolean): boolean =>
-  !!matchDescription(snap, { ...row, exact: false, match: undefined, every: true }, pool, pool, human).length;
+const rowsMarked = (snap: Snapshot, row: Description, pool: SNode[], mode: LookMode): boolean =>
+  !!matchDescription(snap, { ...row, exact: false, match: undefined, every: true }, pool, pool, mode).length;
 
 /**
  * The lines of a page that are a row by its words, where nothing marks one: each where the row is said to be,
@@ -933,14 +974,14 @@ function linesFor(
   snap: Snapshot,
   row: Description,
   pool: SNode[],
-  human: boolean,
+  mode: LookMode,
   { place, said }: { place?: SNode[]; said: boolean },
 ): Line[] {
   const fits = asRead(row);
   const says = (n: SNode) => textsOn(n.el).some((t) => fits(t.replace(/\s+/g, ' ').trim()));
   const shows = stateWay(snap, row.category);
   const things = (c: Description, among: SNode[]) =>
-    matchDescription(snap, c, among, pool, human, undefined, among);
+    matchDescription(snap, c, among, pool, mode, undefined, among);
   const stands = row.context
     .filter((c) => c.rel !== 'contains')
     .map(
@@ -966,7 +1007,7 @@ function linesFor(
     ? here
     : among(
         pool,
-        said || row.context.some((c) => c.rel === 'in') ? 'anywhere' : !anyRow(snap, row, pool, human),
+        said || row.context.some((c) => c.rel === 'in') ? 'anywhere' : !anyRow(snap, row, pool, mode),
       );
   if (row.ordinal === undefined) return lines;
   const at = atPlace(lines, row.ordinal);
@@ -1141,7 +1182,12 @@ const ROLE_RE = /^role=([\w-]+)(?:\[name(\*?)=["']([^"']*)["']\])?$/;
  */
 export function query(snap: Snapshot, q: Query, opts: QueryOptions = {}): Match[] {
   const mode = opts.mode ?? 'human';
-  const allowed = new Set(snap.inView(mode));
+  if (mode === 'fallback') {
+    const seen = (of: Query) => query(snap, of, { ...opts, mode: 'human' });
+    const [found, some] = [seen(q), countless(q)];
+    if (found.length || (some && seen(some).length)) return found;
+  }
+  const allowed = new Set(inLook(snap, mode));
   const keep = (nodes: SNode[]) =>
     nodes.filter((n) => allowed.has(n) && (!opts.level || n.level === opts.level)).map(toMatch);
   if (typeof q !== 'string') {
@@ -1153,7 +1199,7 @@ export function query(snap: Snapshot, q: Query, opts: QueryOptions = {}): Match[
         return matchDescription(snap, d, snap.nodes)
           .filter((n) => !opts.level || n.level === opts.level)
           .map(toMatch);
-      return keep(matchDescription(snap, d, [...allowed], undefined, mode === 'human'));
+      return keep(matchDescription(snap, d, [...allowed], undefined, mode));
     }
     return keep(select(snapshotBackend(snap, { mode, level: opts.level }), q).nodes);
   }
@@ -1204,7 +1250,7 @@ export function queryOne(snap: Snapshot, q: Query, opts: QueryOptions = {}): Mat
   const m = query(snap, q, opts);
   if (m.length === 1) return m[0];
   // Full mode: one match a person can see among hidden ones is the one meant.
-  if (m.length > 1 && opts.mode === 'full') {
+  if (m.length > 1 && (opts.mode ?? 'human') !== 'human') {
     const shown = m.filter((x) => x.level === 'visible');
     const reach = m.filter((x) => x.level === 'reachable');
     if (shown.length === 1) return shown[0];
@@ -1425,15 +1471,16 @@ function askedFor(
 export function unmarkedRow(
   snap: Snapshot,
   q: Query,
-  mode: QueryMode = 'human',
+  mode: LookMode = 'human',
 ): { said: string; possibleCause: string; candidates: string[] } | undefined {
   const { d, place: within } = askedFor(snap, q) ?? {};
   if (!d || !isRowByWords(d)) return undefined;
   const place = within?.();
-  const human = mode === 'human';
-  const pool = place ? place.filter((n) => !human || n.level !== 'hidden') : [...snap.inView(mode)];
-  if (anyRow(snap, d, pool, human)) return undefined;
-  const lines = linesFor(snap, d, pool, human, { place, said: false });
+  const pool = place
+    ? place.filter((n) => mode !== 'human' || n.level !== 'hidden')
+    : [...inLook(snap, mode)];
+  if (anyRow(snap, d, pool, mode)) return undefined;
+  const lines = linesFor(snap, d, pool, mode, { place, said: false });
   if (!lines.length) return undefined;
   return {
     said: `whether ${thingLabel(d)} is there cannot be told`,

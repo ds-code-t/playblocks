@@ -10,7 +10,7 @@ import { later, mayRun, PbError, valueReplied } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { allOfIt, type Operand, textOf } from '../lexicon/index.ts';
 import { currentSettings, reachOf, runReachOf, setSettings, type SettingsPatch } from '../settings/index.ts';
-import { applyOverrides, type Query, query, type SNode, Snapshot } from '../snapshot/index.ts';
+import { applyOverrides, type LookMode, type Query, query, type SNode, Snapshot } from '../snapshot/index.ts';
 import { recordEvent, unfilledDetail } from '../records/index.ts';
 import { currentScope, data, EndSignal, maskError, runInScope, type Scope } from '../data/index.ts';
 import { maskText, maskValue } from '../template/index.ts';
@@ -146,6 +146,8 @@ type LookElsewhere = NonNullable<Parameters<typeof stepEvaluator>[4]>;
 
 interface DriverRunOptions {
   mode?: 'human' | 'full';
+  /** How its phrases look for a thing, where that is not as the mode says: one that falls back. */
+  looks?: LookMode;
   /** ms for waits and checks; none: the setting waitTime, 5000 where nothing sets it. */
   timeout?: number;
   /** The scope that runs the line: its saves go there and its references are read from there (the one in force when not given). */
@@ -259,6 +261,7 @@ const surfaceOn = (
   place: () => DriverState,
   timeout: number,
   noted?: (said: string) => void,
+  full?: boolean,
 ) =>
   driverSurface(
     h,
@@ -269,6 +272,7 @@ const surfaceOn = (
     },
     timeout,
     noted,
+    full,
   );
 
 /** Choose options of the list an element is, or opens, as the step `select` does. */
@@ -370,6 +374,7 @@ function onDriver(
   line: LineSoFar = { done: [], saved: {} },
 ): OnDriver {
   const mode = opts.mode ?? 'human';
+  const looks = opts.looks ?? mode;
   /** How long its phrases wait: as the line says, else as the setting stands when the line, or a phrase of it, begins. */
   const timeNow = () => opts.timeout ?? currentSettings().waitTime ?? 5000;
   const timeout = timeNow();
@@ -398,7 +403,7 @@ function onDriver(
   /** The phrase in progress. */
   let doing: StepAction | undefined;
   const find = finder(h, {
-    mode,
+    mode: looks,
     timeout,
     state: () => st,
     fill: T,
@@ -429,6 +434,7 @@ function onDriver(
       recordEvent({ type: 'log', level: 'info', msg });
       tell(msg);
     },
+    mode === 'full',
   );
   /** What the phrase in progress said in the log, and what it says of itself in the reply. */
   let logged = '';
@@ -578,8 +584,8 @@ function onDriver(
       const snap = await h.snap();
       return firstShown(ts, !!every, itHere, async (thing, keep) => {
         const q = words(thing);
-        // What shows to a person, whatever the mode.
-        const nodes = picked(q, await matchAll(snap, q, 'human'));
+        // What is to go is gone once no person sees it, whatever the mode.
+        const nodes = picked(q, await matchAll(snap, q, keep ? looks : 'human'));
         if ('it' in thing) return !!nodes.length && !find.gone(nodes);
         if (keep) oneMeant(thing, nodes.length);
         if (keep && nodes.length) find.them(nodes);
@@ -600,7 +606,7 @@ function onDriver(
           st = here;
         }
       }
-      const there = finder(h, { mode, timeout: wait, state: () => place, fill: T });
+      const there = finder(h, { mode: looks, timeout: wait, state: () => place, fill: T });
       const node = await there.target(there.desc(finding(what), what));
       return { snap: h.last!, node };
     };

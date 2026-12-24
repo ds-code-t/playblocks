@@ -12,6 +12,7 @@ import { dragIt, giveGesture, goInHistory, turnWheel } from '../driver-browser/i
 import { recordEvent } from '../records/index.ts';
 import { mayRun, PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
+import { type LookMode, unreached } from '../snapshot/index.ts';
 import { closedInside, pageFrame } from './capture.ts';
 import { isStandIn } from './canvasfind.ts';
 import { switchedOff, usesEnabled } from './finder.ts';
@@ -24,6 +25,7 @@ import {
   foundNow,
   givenHeld,
   holdSame,
+  nodeLeft,
   nodeNow,
   pressedAt,
   ready,
@@ -82,7 +84,7 @@ interface PageSide {
   /** How many elements a thing names now. */
   count(thing: Target): Promise<number>;
   /** The elements a thing names now, in the mode given (the first is `it` after). */
-  now(thing: Target, mode?: 'human' | 'full'): Promise<Locator[]>;
+  now(thing: Target, mode?: LookMode): Promise<Locator[]>;
   /** Why a thing not found may stand somewhere else. */
   elsewhere(thing: Target): Promise<string | undefined>;
   /** What a check found, as `it` and `them` for the phrase after. */
@@ -99,6 +101,8 @@ interface PageSide {
   isA(l: Locator, types: readonly string[]): Promise<string | undefined>;
   /** The browser's own last dialog. */
   dialog(): OwnDialog | undefined;
+  /** Told as an input is given to the page. */
+  gives(): void;
   /** The context's element (`in the "Notes" Textbox, …`), if any. */
   root(): Locator | undefined;
   mode: 'human' | 'full';
@@ -138,12 +142,17 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   };
   const giveInput: Surface<Locator>['input'] = async (to, given) => {
     if (to) await there(to);
-    const g = to ? aimed(given, await spotNow(to)) : given;
+    // What full mode reaches where no pointer does is given its press itself, never silently one that lands
+    // on another thing, or on what is drawn for it.
+    const hidden = to && mode === 'full' ? (await nodeLeft(to))?.node : undefined;
+    const away = hidden && unreached(hidden);
+    const aim = to ? aimed(given, await spotNow(to)) : given;
+    const g = away === undefined ? aim : { ...aim, away };
     if (to && side.once && usesEnabled(g) && !(await to.first().isEnabled({ timeout })))
       throw new PbError('E_STATE', 'it is disabled now');
-    if (to && usesEnabled(g) && drawnOff(to)) await enabled(to);
+    if (to && usesEnabled(g) && (drawnOff(to) || away !== undefined)) await enabled(to);
     if (to) wentTo(page, foundNow(to)?.node);
-    const at = to && 'pointer' in g ? pressedAt(to) : to;
+    const at = to && 'pointer' in g && away === undefined ? pressedAt(to) : to;
     if ('pointer' in g && g.pointer === 'move' && g.by) {
       const from = (await mousePoint(page)) ?? { x: 0, y: 0 };
       return moveAlong(page, { x: from.x + g.by.x, y: from.y + g.by.y }, 'straight');
@@ -151,14 +160,6 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     if (at && 'pointer' in g && g.pointer === 'move' && !g.at && turns(g.path ?? 'straight')) {
       if (await moveTurning(page, at, g.path ?? 'straight', timeout)) return;
     }
-    // Full access presses what a person cannot see with an event of its own, never silently a
-    // press that lands elsewhere.
-    if (at && mode === 'full' && 'pointer' in g && g.pointer === 'press' && !g.count && !g.button && !g.hold)
-      if (!(await at.isVisible().catch(() => true)) || (await nodeNow(to!))?.node.why === 'off the page') {
-        const el = await at.first().elementHandle({ timeout });
-        await el.dispatchEvent('click');
-        return el.dispose();
-      }
     const node = async () => {
       const found = at && (await nodeNow(at));
       return found?.driver.outsideNode(found.node.ref);
@@ -177,7 +178,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       if (secret && closedInside(page)) maskedFile((await pageFrame(page)).snap.file);
     } else await give(g);
     // Where the mouse ends up, for a mouse path that starts here.
-    if (at && 'pointer' in g) mouseAt.set(page, at);
+    if (at && 'pointer' in g && away === undefined) mouseAt.set(page, at);
   };
   /** Input on an element that Playwright waited for in vain, since it is switched off, says so. */
   const given: Surface<Locator>['input'] = async (to, g) => {
@@ -258,8 +259,14 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     where: async () => ({ url: page.url(), title: await page.title() }),
     isA: (l, types) => side.isA(l, types),
     // The step's input: the rows and requests it causes are the step's on the test's watch.
-    input: (at, g) => stepInput(page, () => given(at, g)),
-    drag: (from, to, path) => stepInput(page, () => giveDrag(from, to, path).then(workedHere)),
+    input(at, g) {
+      side.gives();
+      return stepInput(page, () => given(at, g));
+    },
+    drag(from, to, path) {
+      side.gives();
+      return stepInput(page, () => giveDrag(from, to, path).then(workedHere));
+    },
     async look(l) {
       const at = await nodeNow(l);
       wentTo(page, at?.node);

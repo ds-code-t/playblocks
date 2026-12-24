@@ -414,7 +414,7 @@ export const SETTINGS = {
   },
   humanMode: {
     about:
-      'Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (a step that looks for what a person sees nothing of finds it in full mode, with a warning in the log; whatever a person sees some of is as in strict), or full (full mode throughout; the blocks show an outline).',
+      'Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (a thing a step names that a person sees nothing of is found in full mode, each by itself, with a warning in the log; whatever a person sees some of is as in strict, and counted as they see it, so of three Buttons with one out of sight there is no 3rd; a loop and `wait for` go by what a person sees), or full (full mode throughout, a loop and a wait too: what no pointer gets to is pressed by an event of its own, a key goes only where a thing takes the focus, and what a wait is to see gone is gone once no person sees it; the blocks show an outline).',
     example: "humanMode: 'fallback'",
     session: { why: 'each call says how it sees (--mode full)' },
     value: choice(['strict', 'fallback', 'full'], {

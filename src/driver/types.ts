@@ -26,9 +26,11 @@ export type MousePath = string;
  *
  * `at` is a point on the page (CSS pixels from its top left) for a press or a move at the page
  * itself: what is drawn rather than listed (a canvas) is reached this way. `on` is where on the element
- * the mouse goes, from the corner inside its border, when that is not its middle (`aimed`).
+ * the mouse goes, from the corner inside its border, when that is not its middle (`aimed`). `away` says why
+ * no pointer gets to the element (`display none`), which full mode gives something all the same: its press is
+ * an event of its own on that very element, and a key or a text goes there only where it takes the focus.
  */
-export type Gesture = { on?: Spot } & (
+export type Gesture = { on?: Spot; away?: string } & (
   | {
       pointer: 'press';
       button?: 'left' | 'right' | 'middle';

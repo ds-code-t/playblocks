@@ -68,6 +68,7 @@ import {
   sourceLevel,
   isOfType,
   thingQuery,
+  type LookMode,
   type Query,
   type RevealAction,
   type SNode,
@@ -234,7 +235,7 @@ import {
 } from './apps.ts';
 import { type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
 import { asMeantNow, coverOn, type DriverHost, type DriverState, noIt, picked } from './finder.ts';
-import { frameOn, HeldNode, heldQuery, heldThing, placesStay } from './held.ts';
+import { frameOn, HeldNode, heldQuery, heldThing, inputsTo, placesStay } from './held.ts';
 import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondriver.ts';
 import {
   doesNotHold,
@@ -1102,9 +1103,21 @@ interface RunCtx {
   gave?: Gave;
   /** What comes to the pages the line works, where a phrase of it waits for some of that. */
   arrivals?: LineArrivals;
-  /** What the phrase in progress looked for that a person sees nothing of and full mode finds (`humanMode: 'fallback'`). */
-  unseen?: Set<string>;
+  /** What the phrase in progress looked for that a person sees nothing of (`humanMode: 'fallback'`). */
+  unseen?: Unseen;
+  /** It goes on in full mode for that (`inModeInForce`): of all else it names a person decides. */
+  falls?: true;
 }
+
+/** What a phrase that may go on in full mode looked for as a person, and found there for full mode alone. */
+interface Unseen {
+  what: Set<string>;
+  /** It has given an input: what was done is never done again. */
+  acted?: true;
+}
+
+/** How a phrase looks for things here. */
+const looksIn = (ctx: RunCtx): LookMode => (ctx.falls && ctx.mode === 'full' ? 'fallback' : ctx.mode);
 
 /**
  * What `it` is for the next phrase as a value: what the phrase before gave, else what the line is nested
@@ -1181,7 +1194,7 @@ async function meantElement(a: StepAction, ctx: RunCtx): Promise<Locator | undef
 async function finderFor<T extends Target>(
   ctx: RunCtx,
   t0: T,
-  mode: StepMode = ctx.mode,
+  mode: LookMode = looksIn(ctx),
   reveal?: RevealAllow,
 ) {
   if (!ctx.page) throw noBrowser(ctx);
@@ -1220,10 +1233,35 @@ async function finderFor<T extends Target>(
 
 /** What a finder tells a phrase that may go on in full mode: what is there, and a person sees nothing of. */
 const notesUnseen = ({ unseen }: RunCtx) =>
-  unseen && { unseen: (what: string, is: boolean) => void (is ? unseen.add(what) : unseen.delete(what)) };
+  unseen && {
+    unseen: (what: string, is: boolean) => void (is ? unseen.what.add(what) : unseen.what.delete(what)),
+  };
+
+/** A held element in the frame now; in full mode one that hid since too. */
+const nodeIn = (ctx: RunCtx) => (ctx.mode === 'full' ? nodeLeft : nodeNow);
 
 /** The element a name stands for, on the page in focus: itself, or what its description finds where it was looked for. */
-const namedOnPage = (ref: NamedTarget, ctx: RunCtx, { wait, alone }: FindingNamed = {}): Promise<Locator> =>
+async function namedOnPage(ref: NamedTarget, ctx: RunCtx, how: FindingNamed = {}): Promise<Locator> {
+  const outOfSight = async () => {
+    const at = await namedLeft(ref, ctx.page);
+    return at?.node.level === 'hidden' ? at : undefined;
+  };
+  const hidden = ctx.mode === 'full' ? await outOfSight() : undefined;
+  if (hidden) return (await holdSame(ctx.page, hidden, Date.now() + waitOf(ctx))).loc;
+  try {
+    return await shownByName(ref, ctx, how);
+  } catch (e) {
+    const at = (e as PbError).code === 'E_NOT_FOUND' ? await outOfSight() : undefined;
+    if (!at) throw e;
+    ctx.unseen?.what.add(`{{${ref.$named}}}`);
+    throw new PbError(
+      'E_NOT_FOUND',
+      `{{${ref.$named}}} is hidden (${at.node.why ?? 'never drawn'}): a person cannot see it`,
+      { possibleCause: 'this may be because the page hid it since it was named, or it is still coming in' },
+    );
+  }
+}
+const shownByName = (ref: NamedTarget, ctx: RunCtx, { wait, alone }: FindingNamed): Promise<Locator> =>
   findNamedLocator(
     ref,
     ctx.page,
@@ -1238,7 +1276,7 @@ const namedOnPage = (ref: NamedTarget, ctx: RunCtx, { wait, alone }: FindingName
 
 /** The same, held by its identity in the frame now. */
 async function holdNamed(ref: NamedTarget, ctx: RunCtx, wait?: number): Promise<HeldNode> {
-  const now = (await namedSeen(ref, ctx.page)) ?? (await nodeNow(await namedOnPage(ref, ctx, { wait })));
+  const now = (await namedSeen(ref, ctx.page)) ?? (await nodeIn(ctx)(await namedOnPage(ref, ctx, { wait })));
   if (!now)
     throw new PbError('E_NOT_FOUND', `{{${ref.$named}}}: the named element was not found`, {
       possibleCause: 'this may be because the element it names is no longer on the page',
@@ -1271,7 +1309,7 @@ const holdAll = (ctx: RunCtx, host: DriverHost, nodes: SNode[]): Promise<Locator
   Promise.all(nodes.map(async (n) => (await holdOn(ctx, host, n)).loc));
 
 /** The elements a thing names now, each held for input (none is an answer); `it` is the element the step before acted on. */
-async function findNow(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promise<Locator[]> {
+async function findNow(t: Target, ctx: RunCtx, mode: LookMode = looksIn(ctx)): Promise<Locator[]> {
   if ('it' in t) return pinned(await itNow(ctx));
   const { find, host, t: own } = await finderFor(ctx, t, mode);
   const [first, ...rest] = await find.now(finding(own), own, mode);
@@ -1289,12 +1327,12 @@ async function findNow(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promi
  * The one element a thing names, waited for and brought into view as a person would; `it` is the
  * element the step before acted on.
  */
-async function findOne(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promise<Locator> {
+async function findOne(t: Target, ctx: RunCtx): Promise<Locator> {
   if ('it' in t) {
     if (!ctx.prev) throw noIt();
     return ctx.prev;
   }
-  const { find, host, t: own } = await finderFor(ctx, t, mode);
+  const { find, host, t: own } = await finderFor(ctx, t);
   const n = await notFoundSaid(finding(t), ctx, () => find.target(find.desc(finding(own), own)));
   return (await holdOn(ctx, host, n)).loc;
 }
@@ -1310,6 +1348,33 @@ async function findPlace(t: Target, ctx: RunCtx): Promise<{ place: HeldNode; hel
   const { find, host, t: own } = await finderFor(ctx, t);
   const { place, node } = await notFoundSaid(finding(t), ctx, () => find.place(own));
   return { place, held: (await holdOn(ctx, host, node)).loc };
+}
+
+/** The refusal of a thing that is there and that a person cannot see (see-through, not displayed, out of the window's size), as the line calls it. */
+function notSeen(a: StepAction, called: string, n: SNode): PbError {
+  if (n.why === 'transparent') {
+    let o = 1;
+    for (let e: Element | null = n.el; e; e = e.parentElement) {
+      const v = e.getAttribute('data-pb-opacity');
+      if (v !== null) o *= Number(v);
+    }
+    return new PbError(
+      'E_STATE',
+      `${called} is transparent (opacity ${Math.round(o * 1000) / 1000}): a person cannot see it to ${a.word} it`,
+      {
+        possibleCause:
+          'this may be because it is still fading in, or it is hidden on purpose (full mode acts on hidden elements)',
+      },
+    );
+  }
+  return new PbError(
+    'E_STATE',
+    `${said(a)}: ${n.ref} (${n.role}${n.name ? ` "${n.name}"` : ''}) is ${n.level === 'reachable' ? 'not shown yet' : 'hidden'}${n.why ? ` (${n.why})` : ''}: a person cannot see it to ${a.word} it`,
+    {
+      possibleCause:
+        'this may be because it shows only at another window size, after something else is done, or not at all (full mode acts on hidden elements)',
+    },
+  );
 }
 
 /**
@@ -1328,31 +1393,8 @@ async function notFoundSaid<T>(a: StepAction, ctx: RunCtx, fn: () => Promise<T>)
     const full =
       ctx.mode === 'human' ? await foundSet(d, { ...ctx, mode: 'full' }).catch(() => undefined) : undefined;
     const n = full?.nodes[0];
-    if (n && n.why === 'transparent') {
-      let o = 1;
-      for (let e: Element | null = n.el; e; e = e.parentElement) {
-        const v = e.getAttribute('data-pb-opacity');
-        if (v !== null) o *= Number(v);
-      }
-      throw new PbError(
-        'E_STATE',
-        `${targetLabel(d)} is transparent (opacity ${Math.round(o * 1000) / 1000}): a person cannot see it to ${a.word} it`,
-        {
-          possibleCause:
-            'this may be because it is still fading in, or it is hidden on purpose (full mode acts on hidden elements)',
-        },
-      );
-    }
-    // There, but not drawn for a person (not displayed, out of the window's size): say which it is.
-    if (n && n.level !== 'visible')
-      throw new PbError(
-        'E_STATE',
-        `${said(a)}: ${n.ref} (${n.role}${n.name ? ` "${n.name}"` : ''}) is ${n.level === 'reachable' ? 'not shown yet' : 'hidden'}${n.why ? ` (${n.why})` : ''}: a person cannot see it to ${a.word} it`,
-        {
-          possibleCause:
-            'this may be because it shows only at another window size, after something else is done, or not at all (full mode acts on hidden elements)',
-        },
-      );
+    // There, but not for a person: say which it is.
+    if (n && n.level !== 'visible') throw notSeen(a, targetLabel(d), n);
     // It is there for a person: what was not found is something else (an option of its list).
     if (n && (await foundSet(d, ctx).catch(() => undefined))?.nodes.length) throw e;
     const hiddenName = !!n;
@@ -1376,7 +1418,7 @@ function listsOn(ctx: RunCtx): ListPlace {
   return {
     ...itOn(ctx),
     timeout: waitOf(ctx),
-    one: (a) => runAction(a, ctx),
+    one: (a) => inModeInForce(a, ctx),
     async holds(a) {
       // One look; `it` after it is the thing it holds for.
       const look: RunCtx = { ...ctx, timeout: 0 };
@@ -1389,17 +1431,21 @@ function listsOn(ctx: RunCtx): ListPlace {
       if (look.prev) ctx.prev = look.prev;
       return true;
     },
-    first: (ts, every) =>
-      firstShown(ts, !!every, itOn(ctx), async (thing, keep) => {
+    async first(ts, every) {
+      const i = await firstShown(ts, !!every, itOn(ctx), async (thing, keep) => {
+        // What is to go is gone once no person sees it, whatever the mode.
+        const mode = keep ? looksIn(ctx) : 'human';
         if ('it' in thing) {
           // As any thing shows: what is over it does not take it away.
           const { there, gone } = await itThereNow(ctx);
-          return !gone && !!there.length && there.every(({ node }) => node.level !== 'hidden');
+          return (
+            !gone && !!there.length && there.every(({ node }) => mode !== 'human' || node.level !== 'hidden')
+          );
         }
-        const { find, host, t: own } = await finderFor(ctx, thing, 'human');
+        const { find, host, t: own } = await finderFor(ctx, thing, mode);
         const snap = await host.snap();
         const q = find.words(own);
-        const nodes = picked(q, await find.matchAll(snap, q, 'human'));
+        const nodes = picked(q, await find.matchAll(snap, q, mode));
         if (keep) oneMeant(thing, nodes.length);
         if (keep && nodes.length) {
           if (isMany(thing))
@@ -1410,7 +1456,11 @@ function listsOn(ctx: RunCtx): ListPlace {
           else setPrev(ctx, (await holdOn(ctx, host, nodes[0])).loc);
         }
         return !!nodes.length;
-      }),
+      });
+      // One of them is there for a person: that they see nothing of another decides nothing.
+      if (i !== undefined) ctx.unseen?.what.clear();
+      return i;
+    },
     failSoftly: (a, err) => kitOf(ctx).failSoftly(a, err),
   };
 }
@@ -1467,13 +1517,14 @@ async function itNow(ctx: RunCtx): Promise<OfIt[]> {
 }
 
 /** What `it` holds of what is there now, in the frame now, an element named twice once, and how many are not. */
-async function itThereNow(ctx: RunCtx, find = nodeNow): Promise<{ there: NodeNow[]; gone: number }> {
+async function itThereNow(ctx: RunCtx, find = nodeIn(ctx)): Promise<{ there: NodeNow[]; gone: number }> {
   const there = new Map<string, NodeNow>();
   let gone = 0;
   for (const x of await itNow(ctx)) {
     const now = x instanceof HeldNode ? undefined : await find(x);
     if (now) there.set(now.node.ref, now);
     else if (x instanceof HeldNode || isHeld(x)) gone++;
+    if (!now && ctx.unseen && !(x instanceof HeldNode) && (await nodeLeft(x))) ctx.unseen.what.add('it');
   }
   return { there: [...there.values()], gone };
 }
@@ -2094,6 +2145,7 @@ const inAppOptions = (app: App, ctx: RunCtx, state: DriverState) => ({
     return from.there || from.inApp || (home && !atHome(home, ctx)) ? runAction(from, ctx) : undefined;
   },
   mode: ctx.mode,
+  looks: looksIn(ctx),
   ...notesUnseen(ctx),
   timeout: timeOf(ctx),
   kit: testKit(ctx, app.key),
@@ -2145,12 +2197,14 @@ async function keepFailedApp(app: App, e: unknown, ti: TestInfo | undefined): Pr
 /** Run one phrase in a desktop app, through its driver (src/steps/ondriver.ts). */
 async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState): Promise<unknown> {
   const before = app.host.last;
+  const given = inputsTo(app.host);
   try {
     return await phraseOnDriver(app.host, a, {
       ...inAppOptions(app, ctx, state),
       acts: (found) => ctx.keeps?.(found, app),
     });
   } catch (e) {
+    if (ctx.unseen && inputsTo(app.host) !== given) ctx.unseen.acted = true;
     if (a.target || a.lex || app.host.last !== before) await keepFailedApp(app, e, ctx.ti);
     throw e;
   }
@@ -3070,7 +3124,7 @@ const pageEvaluator = (ctx: RunCtx) =>
     () => itAsked(ctx),
     async (v, alone) => {
       const ref = namedBy(v);
-      const found = async () => nodeNow(await namedOnPage(ref!, ctx, { wait: ONCE_MS, alone }));
+      const found = async () => nodeIn(ctx)(await namedOnPage(ref!, ctx, { wait: ONCE_MS, alone }));
       return ref && namedNow(ref, async () => (await namedSeen(ref, ctx.page)) ?? (await found()));
     },
     outsideOf({
@@ -3178,6 +3232,7 @@ function lexOn(a: StepAction, ctx: RunCtx): LexPlace {
     kept: async (n, words, member, type) =>
       keptLocator(await holdFound(ctx, n), words, keepPlace(ctx.at, member), type),
     idle: (why) => noActionLabel(a, why),
+    byItself: (run) => inModeInForce(a, ctx, run),
   };
 }
 
@@ -3201,18 +3256,20 @@ async function inHumanMode(a: StepAction, ctx: RunCtx): Promise<unknown> {
  * person could not do stays undone. `full`: full mode throughout. A project's playblocksMode or a step's own
  * mode still decides when given.
  */
-async function inModeInForce(a: StepAction, ctx: RunCtx): Promise<unknown> {
+async function inModeInForce(a: StepAction, ctx: RunCtx, run = () => runAction(a, ctx)): Promise<unknown> {
   const how = currentSettings().humanMode;
-  if (ctx.mode === 'full' || how === 'strict' || !looksFor(a)) return runAction(a, ctx);
-  if (how === 'full') return inFullMode(a, ctx);
-  const unseen = new Set<string>();
+  if (ctx.mode === 'full' || how === 'strict') return run();
+  if (how === 'full') return looksFor(a) || waitsForThings(a) ? inFullMode(ctx, run) : run();
+  if (!looksFor(a)) return run();
+  const unseen: Unseen = { what: new Set() };
   const around = ctx.unseen;
   ctx.unseen = unseen;
   try {
-    return await runAction(a, ctx);
+    return await run();
   } catch (e) {
-    if (!unseen.size) throw e;
-    const r = await inFullMode(a, ctx);
+    if (!unseen.what.size || unseen.acted) throw e;
+    ctx.falls = true;
+    const r = await inFullMode(ctx, run);
     const why = (e as Error).message.split('\n')[0];
     recordEvent({ type: 'humanFallback', phrase: phraseText(a), reason: why });
     recordEvent({
@@ -3222,14 +3279,16 @@ async function inModeInForce(a: StepAction, ctx: RunCtx): Promise<unknown> {
     });
     return r;
   } finally {
+    ctx.falls = undefined;
     ctx.unseen = around;
+    if (unseen.acted && around) around.acted = true;
   }
 }
 
-async function inFullMode(a: StepAction, ctx: RunCtx): Promise<unknown> {
+async function inFullMode(ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   ctx.mode = 'full';
   try {
-    return await runAction(a, ctx);
+    return await run();
   } finally {
     ctx.mode = 'human';
   }
@@ -3268,6 +3327,9 @@ const listedIn = (ctx: RunCtx): RunCtx =>
 /** Whether a phrase looks for things of the page or the app: to act on them, check or read them, or to go on in them. */
 const looksFor = (a: StepAction): boolean =>
   actsOnElement(a) || isCheck(a) || readsValue(a) || (!!a.target && a.word === word('in'));
+
+/** Whether a phrase waits for things to be there. A wait never falls back: when one comes is what a person sees. */
+const waitsForThings = (a: StepAction): boolean => a.word === word('wait for') && (!!a.target || !!a.lex);
 
 /** What a past check is about: `it` and an element kept under a name are that element, held. */
 async function pastThing(a: StepAction, ctx: RunCtx): Promise<Target | undefined> {
@@ -4008,15 +4070,23 @@ const coveredFor = (a: StepAction, ctx: RunCtx, at: NodeNow): PbError | undefine
   ctx.mode === 'human' && operates(a.word) ? coverOn(at, waitOf(ctx)) : undefined;
 
 /**
- * Wait for the element `it` holds, and for what is over it to go; when it never comes back, fail saying it was
- * removed.
+ * Wait for the element `it` holds, for what is over it to go, and, for a phrase that acts on it, until a person
+ * sees it, which full mode does not need. One that never comes back was removed; one still on the page, out of
+ * sight, is a thing a person sees nothing of, as one a line names is.
  */
-async function itThere(loc: Locator, a: StepAction, ctx: RunCtx): Promise<void> {
+async function itThere(loc: Locator, a: StepAction, ctx: RunCtx): Promise<SNode> {
+  const any = ctx.mode === 'full' || !operates(a.word);
   for (const end = Date.now() + waitOf(ctx); ; await sleep(100)) {
-    const now = await nodeNow(loc);
-    const covered = now && coveredFor(a, ctx, now);
-    if (now && !covered) return;
-    if (Date.now() >= end) throw covered ?? itRemoved(a);
+    const now = await nodeIn(ctx)(loc);
+    const seen = now && (any || now.node.level !== 'hidden');
+    const covered = seen && coveredFor(a, ctx, now);
+    if (seen && !covered) return now.node;
+    if (Date.now() < end) continue;
+    if (covered) throw covered;
+    const hid = now ?? (await nodeLeft(loc));
+    if (!hid) throw itRemoved(a);
+    ctx.unseen?.what.add('it');
+    throw notSeen(a, 'it', hid.node);
   }
 }
 
@@ -4031,9 +4101,10 @@ function looksAtThem(ctx: RunCtx) {
     async now(x: OfIt): Promise<NodeNow | 'hidden' | 'gone'> {
       const { snap, driver } = seen;
       const held = x instanceof HeldNode ? x.in(frameOn({ driver, last: snap }, snap))[0] : undefined;
-      const at = x instanceof HeldNode ? held && { snap, node: held, driver } : await nodeNow(x, seen);
+      const at = x instanceof HeldNode ? held && { snap, node: held, driver } : await nodeIn(ctx)(x, seen);
       if (at && (ctx.mode === 'full' || at.node.level !== 'hidden')) return at;
       const hid = at || (x instanceof HeldNode ? x.hides(snap) : await hides(x, seen));
+      if (hid && !(x instanceof HeldNode)) ctx.unseen?.what.add('them');
       return hid ? 'hidden' : 'gone';
     },
     mayBe: async (x: OfIt) => (x instanceof HeldNode ? x.mayBe(seen.snap) : mayBeNow(x)),
@@ -4571,7 +4642,7 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
       return find.elsewhere(t);
     },
     async now(thing, m) {
-      const locs = await findNow(thing, ctx, m ?? ctx.mode);
+      const locs = await findNow(thing, ctx, m);
       if (locs[0] && !('it' in thing)) ctx.prev = locs[0];
       return locs;
     },
@@ -4600,6 +4671,9 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
       return types.find((type) => isOfType(at.snap, at.node, type));
     },
     dialog: () => ownDialog(ctx.ti, ctx.session),
+    gives() {
+      if (ctx.unseen) ctx.unseen.acted = true;
+    },
     root: () => ctx.root,
     mode: ctx.mode,
     // What a phrase that looks once found takes the time its input needs.
@@ -4693,7 +4767,8 @@ async function eachOnPage(
         },
       );
     // Full mode may act on what a person cannot see, never silently.
-    if (n && acts && ctx.mode === 'full' && n.level !== 'visible')
+    // One that fell back says so once, for all it does.
+    if (n && acts && ctx.mode === 'full' && !ctx.falls && n.level !== 'visible')
       recordEvent({
         type: 'log',
         level: 'warn',
@@ -4738,9 +4813,9 @@ async function eachOnPage(
       if (on.length < all.length) setThem(ctx, first, rest.length ? () => Promise.resolve(rest) : undefined);
       return;
     }
-    if (isHeld(prev!)) await itThere(prev!, a, ctx);
+    const now = isHeld(prev!) ? await itThere(prev!, a, ctx) : undefined;
     if (still) await inView(prev!);
-    await asAPerson(prev!, (await nodeNow(prev!))?.node);
+    await asAPerson(prev!, now ?? (await nodeNow(prev!))?.node);
     ctx.prev = prev;
     return;
   }
@@ -4750,7 +4825,7 @@ async function eachOnPage(
       possibleCause:
         'this may be because "no" is for checks (ensure no Buttons are visible); an action needs something to act on',
     });
-  const { find, host, t: own } = await finderFor(ctx, thing, ctx.mode, still ? withoutScroll : undefined);
+  const { find, host, t: own } = await finderFor(ctx, thing, undefined, still ? withoutScroll : undefined);
   if (still) refuseOutOfView(a, await find.now(a, own), host);
   const them = together(itOn(ctx));
   let found = false;

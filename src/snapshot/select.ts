@@ -9,7 +9,7 @@ import { isItsWords } from './belongs.ts';
 import type { Box, Level, SNode } from './model.ts';
 import { applyBox, type Transform } from './frame.ts';
 import { cssIn, refuseDropped } from './framecss.ts';
-import { matchDescription } from './query.ts';
+import { inLook, type LookMode, matchDescription } from './query.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
 import { severityOf, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import type { Snapshot } from './snapshot.ts';
@@ -17,7 +17,7 @@ import { xpath } from './xpath.ts';
 import { xpath3 } from './xpathfull.ts';
 
 interface BackendOptions {
-  mode?: 'human' | 'full';
+  mode?: LookMode;
   level?: Level;
   /** The screenshot taken with the snapshot (viewport coordinates), for picture operands. */
   screenshot?: Image;
@@ -177,7 +177,7 @@ const ROLE_RE = /^role=([\w-]+)(?:\[name(\*?)=["']([^"']*)["']\])?$/;
 
 export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Backend<SNode> {
   const mode = opts.mode ?? 'human';
-  const all = snap.inView(mode).filter((n) => !opts.level || n.level === opts.level);
+  const all = inLook(snap, mode).filter((n) => !opts.level || n.level === opts.level);
   const inScope = (scope: SNode[], list: Iterable<SNode>) => {
     const set = new Set(scope);
     return [...list].filter((n) => set.has(n));
@@ -201,15 +201,7 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
       // A description the grammar read, held as it is.
       if (thing !== undefined)
         return {
-          nodes: matchDescription(
-            snap,
-            thing as Description,
-            scope,
-            all,
-            mode === 'human',
-            undefined,
-            hints?.place,
-          ),
+          nodes: matchDescription(snap, thing as Description, scope, all, mode, undefined, hints?.place),
           engine: 'description',
         };
       const s = src.trim();
@@ -359,15 +351,7 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
       if (kind !== 'desc')
         throw new PbError('E_INPUT', `a ${operandKind(s).label} operand does not run on a snapshot: ${s}`);
       return {
-        nodes: matchDescription(
-          snap,
-          thingReader()(s),
-          scope,
-          all,
-          mode === 'human',
-          undefined,
-          hints?.place,
-        ),
+        nodes: matchDescription(snap, thingReader()(s), scope, all, mode, undefined, hints?.place),
         engine: 'description',
       };
     },

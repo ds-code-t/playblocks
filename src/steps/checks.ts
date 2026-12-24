@@ -434,7 +434,7 @@ async function one(a: StepAction, t: Target, v: Against | undefined, k: DoKit): 
   const s = k.surface;
   const not = !!a.not;
   // `invisible` and `hidden` look for what is present but not shown, so they look in full.
-  const mode = a.expect && !not && seeksUnseen(a.expect) ? 'full' : k.mode;
+  const mode = a.expect && !not && seeksUnseen(a.expect) ? 'full' : undefined;
   const presence = aboutPresence(a.expect);
   const type = typeOf(t);
   // `it` has no type in the line: what it is matters where a type says the comparing word its own way.

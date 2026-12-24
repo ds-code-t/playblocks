@@ -633,6 +633,8 @@ export interface LexPlace extends ItPlace {
   kept(n: PageNode, words: string, member: Member | undefined, type?: string): Promise<NamedElement>;
   /** The phrase names nothing to act on (`click no Button`): nothing is done, and the log says so. */
   idle(why: 'no' | 'not' | 'empty'): void;
+  /** Runs the phrase on one of the things it names, in the mode in force for that one. */
+  byItself?(run: () => Promise<unknown>): Promise<unknown>;
 }
 
 /** The words whose value the evaluator reads: a save, a log at any level, a get, a return, a replace. */
@@ -1009,15 +1011,16 @@ async function lexWait(a: StepAction, awaited: Operand, p: LexPlace): Promise<tr
   const q = await thingInSlot(awaited, p);
   const timeout = a.timeout ?? p.kit.timeout;
   const end = Date.now() + timeout;
-  const shows: Claim = { kind: 'state', state: 'visible' };
+  const [there, shows]: Claim[] = [{ kind: 'exists' }, { kind: 'state', state: 'visible' }];
   const several = q.kind === 'list' && !q.how;
   const asks = (several ? q.items : [q]).map((o) => {
     const gone = !!a.gone || (o.kind === 'thing' && (o.quant === 'no' || awaitedGone(o.type)));
     return {
       gone,
       of: gone ? ({ ...o, article: undefined, count: undefined, quant: 'no' } as Operand) : o,
-      // What is made or found in a text is there; only a thing shows.
-      comes: o.kind === 'found' || o.kind === 'sum' ? ({ kind: 'exists' } as Claim) : shows,
+      // What is made or found in a text is there; only a thing shows. In full mode one that is there has come,
+      // and what is to go is gone, as in any, once no person sees it.
+      comes: o.kind === 'found' || o.kind === 'sum' || (p.kit.mode === 'full' && !gone) ? there! : shows!,
     };
   });
   const any = several && q.by === 'or';
@@ -1112,7 +1115,10 @@ export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Prom
   if (a.word === word('wait for')) return lexWait(a, lx.query!, p);
   // Several things are taken in turn, each as it says itself, on the page as the one before left it.
   if (lx.query!.kind === 'list' && !lx.to && lx.query!.by === 'and' && !lx.query!.how)
-    return onEach(a, lx.query!.items, p, (query) => lexPhrase({ ...a, lex: { ...lx, query } }, p, query));
+    return onEach(a, lx.query!.items, p, (query) => {
+      const run = () => lexPhrase({ ...a, lex: { ...lx, query } }, p, query);
+      return p.byItself ? p.byItself(run) : run();
+    });
   if (lx.to) return lexDrag(a, lx.query!, lx.to, p, end);
   // An action waits for its members to appear, as Playwright's actions do.
   const { items, noAction } = await waitedTargets(lx.query!, p.ev, end, true);

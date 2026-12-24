@@ -6,7 +6,7 @@ import { type BrowserDriver, goInHistory } from '../driver-browser/index.ts';
 import type { NamedElement } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { pressOn, type Snapshot, type SNode } from '../snapshot/index.ts';
+import { type LookMode, pressOn, type Snapshot, type SNode, unreached } from '../snapshot/index.ts';
 import { openAsks } from '../watch/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
@@ -45,7 +45,7 @@ interface Finding {
   /** The context's element (`in the "Notes" Textbox, …`), if any. */
   root(): Promise<SNode | undefined>;
   /** The elements a thing names in a fresh snapshot, in the mode given. */
-  now(a: StepAction, thing: Target, mode?: 'human' | 'full'): Promise<SNode[]>;
+  now(a: StepAction, thing: Target, mode?: LookMode): Promise<SNode[]>;
   /** Why a thing not found may stand somewhere else. */
   elsewhere(thing: Target): Promise<string | undefined>;
   /** What a check found, as `it` and `them` for the phrase after. */
@@ -71,13 +71,15 @@ type Aim = Pick<SNode, 'ref' | 'spot'>;
 
 /**
  * The driver's surface; `timeout` is how long an element is waited for to take its input (ms), `noted`
- * hears what a page did with one that nothing there tells afterwards.
+ * hears what a page did with one that nothing there tells afterwards; `full`: a page's element that no
+ * pointer gets to is given its press all the same.
  */
 export function driverSurface(
   h: DriverSide,
   finding: Finding,
   timeout: number,
   noted?: (said: string) => void,
+  full = false,
 ): Surface<SNode> {
   const page = h.page;
   /** An element as the last frame has it, and where a press on it goes there. */
@@ -161,10 +163,17 @@ export function driverSurface(
       // than a press reported that did nothing (the form behind an open message box is disabled).
       const n = at && (await finding.ready(at, g));
       noteInput(h.kind, g, n?.box);
+      const away = n && page && full ? unreached(nowOf(n)) : undefined;
       // A press on a control the page draws itself goes to its drawing.
-      const to = (x: SNode): Aim => ('pointer' in g ? pressed(x) : nowOf(x));
+      const to = (x: SNode): Aim => ('pointer' in g && away === undefined ? pressed(x) : nowOf(x));
       const give = (more?: Pick<Extract<Gesture, { text: string }>, 'untold' | 'noted'>) =>
-        giving([n], to, ([at]) => h.driver.act(at?.ref ?? 'page', { ...aimed(g, at?.spot), ...more }));
+        giving([n], to, ([at]) =>
+          h.driver.act(at?.ref ?? 'page', {
+            ...aimed(g, at?.spot),
+            ...(away === undefined ? {} : { away }),
+            ...more,
+          }),
+        );
       const where = page ? { page } : { app: { key: appOf(h), read: () => h.snap() } };
       wentTo(page ?? appOf(h), n);
       // Keys go one by one: some may be in where the rest find nothing.

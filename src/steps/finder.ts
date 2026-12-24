@@ -11,6 +11,7 @@ import {
   evidence,
   evidenceLine,
   mergeRecords,
+  type LookMode,
   type Query,
   query,
   cutName,
@@ -196,11 +197,7 @@ function asked(snap: Snapshot, q: Query): Query {
 }
 
 /** Where a thing that names no place is looked for, when that is the Main Area, and whether it stands outside it. */
-function lookedIn(
-  snap: Snapshot,
-  q: Query,
-  mode: 'human' | 'full',
-): { place: string; outside?: string } | undefined {
+function lookedIn(snap: Snapshot, q: Query, mode: LookMode): { place: string; outside?: string } | undefined {
   const main = typeof q === 'object' && unplaced.has(q) ? mainAreaOf(snap) : undefined;
   if (!main) return undefined;
   const place = `in the Main Area (${main.ref}, ${main.tag})`;
@@ -216,7 +213,7 @@ function lookedIn(
 }
 
 /** Nothing found in the Main Area: the failure says that is where the step looked, and what stands outside it. */
-function notInMain(snap: Snapshot, q: Query, mode: 'human' | 'full', e: unknown): unknown {
+function notInMain(snap: Snapshot, q: Query, mode: LookMode, e: unknown): unknown {
   if (!(e instanceof PbError) || e.code !== 'E_NOT_FOUND') return e;
   const at = lookedIn(snap, q, mode);
   return new PbError('E_NOT_FOUND', `nothing matches ${saidOf(q)}${at ? ` ${at.place}` : ''}`, {
@@ -228,12 +225,7 @@ function notInMain(snap: Snapshot, q: Query, mode: 'human' | 'full', e: unknown)
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Every node a query with a picture operand (image=, paint~) matches, scored on the window's picture. */
-async function pictureMatches(
-  h: DriverHost,
-  snap: Snapshot,
-  q: Query,
-  mode: 'human' | 'full',
-): Promise<SNode[]> {
+async function pictureMatches(h: DriverHost, snap: Snapshot, q: Query, mode: LookMode): Promise<SNode[]> {
   const { decodePng, select } = await later(() => import('../select/index.ts'));
   const { snapshotBackend } = await later(() => import('../snapshot/index.ts'));
   // Of a page as it stood there is no picture: an XPath 3 needs none, and what does need one says so.
@@ -318,12 +310,7 @@ const lasts = (t: Target): boolean => {
 };
 
 /** The words a place was found by: none of an element held, nor where a picture is part of them, which is scored on the screen of the moment. */
-function placeWords(
-  q: Query,
-  t: Target,
-  kind: DriverHost['kind'],
-  mode: 'human' | 'full',
-): PlaceWords | undefined {
+function placeWords(q: Query, t: Target, kind: DriverHost['kind'], mode: LookMode): PlaceWords | undefined {
   if ('it' in t || (t as Description).held || pictured(q)) return undefined;
   return {
     said: saidOf(q),
@@ -352,7 +339,7 @@ function pickOrdinal(all: SNode[], ordinal: number, target: Query): SNode {
 export async function locateOn(
   h: DriverHost,
   target: Query,
-  mode: 'human' | 'full',
+  mode: LookMode,
   ordinal?: number,
 ): Promise<{ snap: Snapshot; node: SNode }> {
   const isRef = typeof target === 'string' && /^(w\d+)?(f\d+)*n\d+$/.test(target);
@@ -409,7 +396,7 @@ async function ocrFallback(
   h: DriverHost,
   snap: Snapshot,
   target: Query,
-  mode: 'human' | 'full',
+  mode: LookMode,
 ): Promise<{ snap: Snapshot; node: SNode } | undefined> {
   const d = h.driver as unknown as {
     ocrRecords?: () => Promise<SourceRecord[] | undefined>;
@@ -638,7 +625,7 @@ function goneFrom(snap: Snapshot | undefined, q: Query): PbError | undefined {
 
 /** How a finder runs: the mode, the step's time and the place it finds in (what a context scoped, what `it` is). */
 export interface FinderOptions {
-  mode: 'human' | 'full';
+  mode: LookMode;
   /** ms a description waits to match. */
   timeout: number;
   /** The place the phrase in progress finds in; it sets `prev` as it finds. */
@@ -649,7 +636,7 @@ export interface FinderOptions {
   opened?(said: string): void;
   /** A description's words with their references filled, when the step runs (lazily, as a value is). */
   fill?(text: string): string;
-  /** Told at each look as a person of what it looked for, and whether that is there for full mode alone. */
+  /** Told at each look as a person of what it looked for, and whether a look that falls back finds it. */
   unseen?(what: string, is: boolean): void;
 }
 
@@ -699,7 +686,7 @@ export interface Finder {
   /** The query a phrase's thing names, kept as `it` for the phrase after. */
   desc(a: StepAction, t?: Target): Query;
   /** Every node a query matches, in order (picture operands scored on the window's picture). */
-  matchAll(snap: Snapshot, q: Query, m?: 'human' | 'full'): Promise<SNode[]>;
+  matchAll(snap: Snapshot, q: Query, m?: LookMode): Promise<SNode[]>;
   /** The one element a query names, waited for and revealed. */
   target(q: Query): Promise<SNode>;
   /**
@@ -726,7 +713,7 @@ export interface Finder {
   /** How many elements a thing names now. */
   count(a: StepAction, thing: Target): Promise<number>;
   /** The elements a thing names now, without waiting or revealing. */
-  now(a: StepAction, thing: Target, m?: 'human' | 'full'): Promise<SNode[]>;
+  now(a: StepAction, thing: Target, m?: LookMode): Promise<SNode[]>;
   /** Why a thing not found may stand somewhere else: it names no place, so it is looked for in the Main Area. */
   elsewhere(thing: Target): Promise<string | undefined>;
   /** The same element in a fresh frame, and that frame; undefined when it is gone. */
@@ -817,7 +804,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     return q;
   };
   const look = async () => frameOn(h, await h.snap());
-  const matchAll = (snap: Snapshot, q: Query, m: 'human' | 'full' = mode): Promise<SNode[]> =>
+  const matchAll = (snap: Snapshot, q: Query, m: LookMode = mode): Promise<SNode[]> =>
     own('find', async () => {
       const placed = asked(frameOn(h, snap), q);
       const nodes = pictured(q)
@@ -826,7 +813,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       if (m === 'human')
         o.unseen?.(
           saidOf(q),
-          !nodes.length && !pictured(q) && !!query(snap, placed, { mode: 'full' }).length,
+          !nodes.length && !pictured(q) && !!query(snap, placed, { mode: 'fallback' }).length,
         );
       if (nodes.length) wasFound(q);
       else {

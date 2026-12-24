@@ -1,7 +1,7 @@
 // What a page draws over an input it leaves in sight: the input's own drawing, or something that covers it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pressOn, Snapshot, type SnapshotFile } from './index.ts';
+import { pressOn, Snapshot, type SnapshotFile, unreached } from './index.ts';
 
 const file = (body: string): SnapshotFile => ({
   v: 1,
@@ -114,4 +114,24 @@ test('a row is pressed where nothing that stands in it takes the press', () => {
   const drawn =
     '<label data-pb-box="70,4,39,16"><input type="checkbox" data-pb-box="70,4,0,0" data-pb-hidden="opacity"><i data-pb-box="80,4,16,16"></i></label>';
   assert.deepEqual(halves(drawn), { x: 150.5, y: 10 });
+});
+
+test('no pointer gets to what is not drawn, cut away or off the page; to what only looks like nothing one does', () => {
+  const why = (more: string, at = '20,10,80,20') =>
+    unreached(
+      new Snapshot(file(`<div><button data-pb-id="b" data-pb-box="${at}" ${more}>Go</button></div>`)).node(
+        'b',
+      ),
+    );
+  assert.equal(why(''), undefined);
+  assert.equal(why('data-pb-display="none"'), 'display none');
+  assert.equal(why('data-pb-hidden="1"'), 'visibility hidden');
+  assert.equal(why('data-pb-clipped="1"'), 'clipped to nothing');
+  assert.equal(why('', '20,10,0,0'), 'no size');
+  assert.equal(why('', '-900,10,80,20'), 'off the page');
+  assert.equal(why('data-pb-opacity="0"'), undefined);
+  // See-through as well, it is where it is.
+  assert.equal(why('data-pb-opacity="0" data-pb-clipped="1"'), 'clipped to nothing');
+  assert.equal(why('data-pb-opacity="0"', '20,10,0,0'), 'no size');
+  assert.equal(why('data-pb-opacity="0"', '-900,10,80,20'), 'off the page');
 });

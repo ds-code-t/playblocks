@@ -217,7 +217,7 @@ class Naming {
       kinds = this.types.filter((t) => {
         if (!mayBe(t, n, this.snap)) return false;
         const d = aThing({ category: t.name, every: true });
-        return matchDescription(this.snap, d, [n], undefined, this.mode === 'human').length > 0;
+        return matchDescription(this.snap, d, [n], undefined, this.mode).length > 0;
       });
       // Of two types told by the same roles, the one that is that role first (Table before Grid).
       const first = (t: TypeInForce) => t.def.roles.indexOf(n.role);
