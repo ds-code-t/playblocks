@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5fp of docs/plan.md: the second pass of step 5dx (a table's titles name its cells wherever its rows have gone)
 started: 2026-12-24T09:20:20Z
-last seen: 2026-12-24T10:39:25Z
+last seen: 2026-12-24T10:59:08Z
 inbox mark: 2026-12-24T10:37:10Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-24T10:37:10Z
 - 2026-12-24T09:20:22Z claimed step-5fp
 - 2026-12-24T09:31:27Z guards of 5dx green on main; some 40 put-backs running, 22 grid libraries bundled and being asked
 - 2026-12-24T10:28:48Z findings 1 to 3 with the lead; now grids with a stuck column in tables of its own (Kendo, layui, View UI, jqGrid: no title names a cell), mends of all tried together
+- 2026-12-24T10:59:08Z all sweeps through (some 9,000 answers), mends tried together, their neighbours running; the page is being written
