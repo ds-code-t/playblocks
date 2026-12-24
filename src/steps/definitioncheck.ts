@@ -25,25 +25,16 @@ import { type Variants, variantList } from '../element-types/index.ts';
 import { CUSTOM_STEP, customLine, type CustomStepSays } from './customstep.ts';
 import { codeIn } from './definitioncode.ts';
 import type { FunctionSays } from './functions.ts';
-import { parseSentence, readClaim, type StepAction } from './grammar.ts';
+import { parseSentence, type Plan, readClaim, type StepAction } from './grammar.ts';
 import { ofKind } from './ofkind.ts';
 import { isValueOf, leadsOf, namesNoType, nearest, orLike } from './leadsto.ts';
 import { layersOf, type OwnDefinition, profileFiles, ROOT_PROFILE } from './profilefiles.ts';
 import { underProfile } from './profiles.ts';
-
-/** A verb's way as its lines. */
-const linesOf = (way: string): string[] =>
-  way
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-/** A line that is no step: the usual way, a flow or a step by its key. */
-const NO_STEP = /^(?:usual|do the usual|off|run\s+\S+)$/i;
+import { isUsual, linesOfWay } from './ways.ts';
 
 /** The first line of a verb's way that the grammar does not read, and why; undefined when it reads them all. */
 function unreadLine(way: string, engine?: Engine): { line: string; why: string } | undefined {
-  for (const line of linesOf(way)) {
-    if (NO_STEP.test(line)) continue;
+  for (const line of linesOfWay(way)) {
     try {
       parseSentence(line, engine);
     } catch (e) {
@@ -139,7 +130,7 @@ function roundTo(verb: string, engine: Engine): string[] | undefined {
   const wayOf = (key: string) => engine.defs.words.find((w) => w.kind === 'verb' && w.key === key)?.way;
   const seen = new Set<string>();
   const from = (key: string, path: string[]): string[] | undefined => {
-    for (const line of linesOf(wayOf(key) ?? '')) {
+    for (const line of linesOfWay(wayOf(key) ?? '')) {
       let does: string[];
       try {
         does = always(parseSentence(line, engine).actions);
@@ -169,10 +160,15 @@ const typeWays = (d: Record<string, unknown>): [string, unknown][] => [
  * What only a step would show of the definitions the last profile of a chain gives, each by its own.
  * Where one leads is asked with the profile in force, so not while it cannot be put in force: that
  * says so itself. `written`: the file that is being written, whose steps in code are asked too (`check` reads
- * those of every file with the tests' and the flows').
+ * those of every file with the tests' and the flows'). `runs`: what a line of a way gets wrong of what it runs,
+ * asked by who has read the project's flows.
  */
-export function quietProblems(cwd: string, chain: string[], written?: string): QuietProblem[] {
-  const look = (inForce: boolean) => readingUnder(chain, () => problemsOf(cwd, chain, inForce, written));
+export function quietProblems(
+  cwd: string,
+  chain: string[],
+  more: { written?: string; runs?: (plan: Plan) => Said[] } = {},
+): QuietProblem[] {
+  const look = (inForce: boolean) => readingUnder(chain, () => problemsOf(cwd, chain, inForce, more));
   const last = chain.at(-1);
   try {
     return underProfile(cwd, last === ROOT_PROFILE ? '' : last, () => look(true));
@@ -182,14 +178,21 @@ export function quietProblems(cwd: string, chain: string[], written?: string): Q
   }
 }
 
-interface QuietProblem {
-  own: OwnDefinition;
+interface Said {
   problem: string;
   /** Nothing need be wrong: the check asks. */
   asks?: true;
 }
+interface QuietProblem extends Said {
+  own: OwnDefinition;
+}
 
-function problemsOf(cwd: string, chain: string[], inForce: boolean, written?: string): QuietProblem[] {
+function problemsOf(
+  cwd: string,
+  chain: string[],
+  inForce: boolean,
+  { written, runs }: NonNullable<Parameters<typeof quietProblems>[2]>,
+): QuietProblem[] {
   const { held = [], waiting = [] } = layersOf(cwd, chain).at(-1) ?? {};
   const out: QuietProblem[] = [];
   if (!held.length && !waiting.length) return out;
@@ -236,12 +239,17 @@ function problemsOf(cwd: string, chain: string[], inForce: boolean, written?: st
         );
         continue;
       }
+      if (kind !== 'verb' && isUsual(steps)) continue;
       const bad = unreadLine(steps, engine);
       if (bad) says(`the way to ${verb} has a line the grammar does not read: "${bad.line}" (${bad.why})`);
       else
-        for (const line of linesOf(steps)) {
-          for (const why of unread(line))
+        for (const line of linesOfWay(steps)) {
+          const cannot = (why: string) =>
             says(`the way to ${verb} has a line that no step can do: "${line}" (${why})`);
+          unread(line).forEach(cannot);
+          for (const { problem, asks } of runs?.(parseSentence(line, engine)) ?? [])
+            if (asks) out.push({ own, problem: `the way to ${verb} ${problem}`, asks });
+            else cannot(problem);
           out.push(
             ...namesNoType(line, engine).map((l) => ({
               own,
@@ -326,6 +334,6 @@ export const unexported = (cwd: string, profile: string): { file: string; line: 
 
 /** The first of them that a definition's own file says, as the error of writing it. */
 export function needNoQuietProblem(cwd: string, chain: string[], path: string): void {
-  const bad = quietProblems(cwd, chain, path).find((p) => p.own.path === path && !p.asks);
+  const bad = quietProblems(cwd, chain, { written: path }).find((p) => p.own.path === path && !p.asks);
   if (bad) throw new PbError('E_CONFIG', `${bad.own.file}: ${bad.problem}`);
 }

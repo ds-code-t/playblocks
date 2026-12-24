@@ -49,6 +49,7 @@ import {
   chainTo,
   copiedFrom,
   type DefinitionLayer,
+  definitionsMark,
   definitionsOf,
   type HeldDefinition,
   innermost,
@@ -311,12 +312,15 @@ const schemaOp = defineOp({
   // One word that is wrong takes the menus from no other: the page opens, and says which it is.
   run: (_i, ctx) =>
     withoutWrong(ctx.cwd, async () => {
+      const defined = definitionsMark(ctx.cwd);
       const refused = loadDefinitions(ctx.cwd);
       const here = kindsHere(ctx.cwd);
       // The kinds whose entries a step writes, as a word or as a quoted name.
       const stepKinds = new Set(here.filter((k) => k.step).map((k) => k.id));
       return {
         ...schema(),
+        // Which definitions this was read of: a window that stays open asks for them again once they are others.
+        defined,
         // The project's definitions that are refused, each with why: the Workbench says so, and opens the rest.
         ...(refused.length ? { refused: refused.map((r) => r.error.message) } : {}),
         // One example of each sentence form, for the add-step picker.

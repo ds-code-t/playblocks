@@ -27,8 +27,14 @@ export { type RepeatOptions, repeat } from './repeat.ts';
 export { keyOf } from './keys.ts';
 export { fillsOf } from './ofkind.ts';
 export { parked } from './parked.ts';
-export { fileDefines, flowFiles, flowTests, flowTestsFile } from './flows.ts';
-export { type DeclaredProblem, declaredProblems, type FlowDeclared, runProblems } from './runcheck.ts';
+export { fileDefines, flowFiles, flowTests, flowTestsFile, isPathRef } from './flows.ts';
+export {
+  type DeclaredProblem,
+  declaredProblems,
+  type FlowDeclared,
+  runProblems,
+  runsNothing,
+} from './runcheck.ts';
 export { runPartsOf, runWords } from './runline.ts';
 export type { RunParts } from './runtext.ts';
 export { checkPage, frozenStore, keptFrame, maskedFile, toldPage } from './frames.ts';
@@ -101,6 +107,7 @@ export {
 export {
   chainTo,
   copiedFrom,
+  definitionsMark,
   definitionsOf,
   innermost,
   layersOf,

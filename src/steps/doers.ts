@@ -16,6 +16,7 @@ import { intoField, lastTypeOf, textReadAs, valueReadAs } from './readas.ts';
 import { changeSetting } from './settingline.ts';
 import type { Gave } from './itvalue.ts';
 import type { Surface } from './surface.ts';
+import { linesOfWay } from './ways.ts';
 
 /** What a doer is given: the surface in force and how values are read there. */
 export interface DoKit {
@@ -103,11 +104,7 @@ export function defineDoer(key: string, d: Doer, takes?: (a: StepAction) => bool
 
 /** The step lines a verb's own way is: one or several, `{{value}}` the value the step gives. */
 export const wayLines = (way: string, value: string): string[] =>
-  way
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) => mapReferences(l, (raw) => (raw === 'value' ? value : undefined)));
+  linesOfWay(way).map((l) => mapReferences(l, (raw) => (raw === 'value' ? value : undefined)));
 
 /** The verbs of the project's own being done, outermost first: a way may do another verb, or its own on what is inside. */
 const doing = new AsyncLocalStorage<string[]>();

@@ -2,12 +2,12 @@
 // running it. It finds the project's flows and plain functions, with their parameters and help, and
 // lists with them the template functions its profiles define, so the Workbench can show them as blocks
 // with argument pills and open their real TypeScript.
-import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { parse as parseBabel } from '@babel/parser';
 import { catalogEntry, type Inputs, plainValue, treeValue } from '../data/index.ts';
 import { editDistance, PbError } from '../registry/index.ts';
-import { chainTo, type FlowDeclared, innermost, layersOf, profileChain } from '../steps/index.ts';
+import { chainTo, type FlowDeclared, innermost, isPathRef, layersOf, profileChain } from '../steps/index.ts';
 import { toPosix } from '../paths/index.ts';
 
 const SKIP = new Set(['node_modules', 'dist', 'results', 'test-results', 'playwright-report', 'coverage']);
@@ -126,6 +126,8 @@ export interface FlowsDeclared {
    * sets are worked out when the file runs.
    */
   declared: Map<string, FlowDeclared>;
+  /** Whether a file gives a flow of a name, or by a path, or (not `flowAlone`) a step, a call or data. */
+  gives(name: string, flowAlone?: boolean): boolean;
   /** The flow a name was probably meant as that no file gives to a flow, a step, a call or data. */
   meant(name: string): string | undefined;
 }
@@ -184,13 +186,26 @@ export function flowsDeclared(cwd: string): FlowsDeclared {
       more.length || !inputs || !sets ? [] : [[title, { inputs, sets }]],
     ),
   );
+  const gives = (name: string, flowAlone = false): boolean => {
+    if (found.has(name)) return true;
+    if (isPathRef(name)) {
+      const ref = toPosix(name);
+      const file = ref.split(' > ')[0];
+      // Of a file that writes its flows out, one it has not is none; what is in any other shows as it runs.
+      const listed =
+        !/\.(?:spec|test)\./.test(file) && [...found.keys()].some((k) => k.startsWith(`${file} > `));
+      return found.has(ref) || (!listed && existsSync(resolve(cwd, file)));
+    }
+    const [head] = name.split('.');
+    return !flowAlone && (titles.has(head) || others.has(head) || keptAsData(head, cwd));
+  };
   return {
     declared,
+    gives,
     meant(name) {
       const [head] = name.split('.');
       // A short name is near to many; a path says a file, which the run itself looks for.
-      if (head.length < 4 || found.has(name) || titles.has(head) || others.has(head)) return undefined;
-      if (/[/\\>]/.test(name) || keptAsData(head, cwd)) return undefined;
+      if (head.length < 4 || /[/\\>]/.test(name) || gives(name)) return undefined;
       const off = (t: string) => editDistance(t.toLowerCase(), head.toLowerCase(), 2);
       return [...titles].filter((t) => off(t) <= 2).sort((a, b) => off(a) - off(b))[0];
     },

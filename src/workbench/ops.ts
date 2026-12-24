@@ -83,6 +83,7 @@ import {
   type FlowDeclared,
   fillsOf,
   runProblems,
+  runsNothing,
   nameProblems,
   namesKept,
   unknownActing,
@@ -772,7 +773,14 @@ function checkSpecText(
  * or example the grammar does not read or that leads nowhere, and (as questions) a name in one that
  * nothing gives and what stands in its file beside it, which nothing reads.
  */
-function definitionProblems(cwd: string): (SpecProblem & { file: string })[] {
+function definitionProblems(cwd: string, flows: FlowsDeclared): (SpecProblem & { file: string })[] {
+  const runs = (plan: Plan) => [
+    ...runProblems(plan, (name) => flows.declared.get(name), flows.meant).map((problem) => ({ problem })),
+    // What was probably meant is said by the line above.
+    ...runsNothing(plan, (name, flowAlone) => !!flows.meant(name) || flows.gives(name, flowAlone)).map(
+      (problem) => ({ problem, asks: true as const }),
+    ),
+  ];
   const out: (SpecProblem & { file: string })[] = strayDefinitions(cwd).map((file) => ({
     file,
     line: 0,
@@ -799,7 +807,7 @@ function definitionProblems(cwd: string): (SpecProblem & { file: string })[] {
       stepDefinitions(cwd, chain);
       // One only the tools read stops no step where it is wrong.
       for (const l of layersOf(cwd, chain)) for (const r of l.refused) wrong(r.error, r.own.file);
-      for (const p of quietProblems(cwd, chain))
+      for (const p of quietProblems(cwd, chain, { runs }))
         out.push({
           file: p.own.file,
           line: 0,
@@ -833,7 +841,7 @@ const checkOp = defineOp({
   name: 'check',
   group: 'sentences',
   summary:
-    "Check every spec, every flow and every definition: pb() sentences the grammar does not read (those in a definition's code too, under its profile), a line that runs a flow with inputs it does not declare or names a user there is none of, a flow whose declaration its own runs would refuse, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, leads nowhere (a query, a role, a value type), or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is, a {{name}} that nothing in the project saves or that was another line's own, a selector, a type or a picture that nothing gives, and what stands beside a definition in its file",
+    "Check every spec, every flow and every definition: pb() sentences the grammar does not read (those in a definition's code too, under its profile), a line that runs a flow with inputs it does not declare or names a user there is none of, a flow whose declaration its own runs would refuse, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, leads nowhere (a query, a role, a value type), or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is, a {{name}} that nothing in the project saves or that was another line's own, a selector, a type or a picture that nothing gives, what a verb's way runs that nothing gives, and what stands beside a definition in its file",
   tags: SPEC_READ,
   params: { file: { type: 'string', pos: 0, desc: 'one file (default: all)' } },
   async run(i: { file?: string }, ctx) {
@@ -861,7 +869,7 @@ const checkOp = defineOp({
         checkSpecText(read(file), ctx.cwd, flows, kept, told, profile).map((p) => ({ file, ...p })),
       ),
       // A word a run stops at hides none of the others: the project is read without it, as the panel reads it.
-      ...(i.file ? [] : withoutWrong(ctx.cwd, () => definitionProblems(ctx.cwd))),
+      ...(i.file ? [] : withoutWrong(ctx.cwd, () => definitionProblems(ctx.cwd, flows))),
       // Word forms still guessed in the project's definitions: unsure until confirmed.
       ...(i.file
         ? []

@@ -9,12 +9,15 @@ import { createHost, Hub, hostFile, hubMounts, readHost, SessionManager } from '
 import { openWorkbenchLaunch } from '../config/index.ts';
 import type { Registry } from '../registry/index.ts';
 import { queryOne } from '../snapshot/index.ts';
-import { parseSentence, runSentence } from '../steps/index.ts';
+import { definitionsMark, parseSentence, runSentence } from '../steps/index.ts';
 import { openWindow } from './window.ts';
 import { Collab } from './collab.ts';
 import { isInside } from './ops.ts';
 import { browserFile } from '../views/index.ts';
 import { pageTables } from './tables.ts';
+
+/** How often the open window looks whether a definition changed (ms). */
+const LOOK_EVERY = 500;
 
 const SITE = join(dirname(import.meta.filename), 'site');
 
@@ -79,6 +82,16 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
     palette: collab.palette,
   }));
   collab.on('error', () => {});
+  // A definition may change outside the window: an agent's call runs in a process of its own, a person
+  // saves the file in an editor, Git brings another. The page reads them again when it is told.
+  let defined = definitionsMark(o.cwd);
+  const looking = setInterval(() => {
+    const now = definitionsMark(o.cwd);
+    if (now === defined) return;
+    defined = now;
+    hub.publish('gui', 'definitions', { defined });
+  }, LOOK_EVERY);
+  looking.unref();
   // Live steps typed in the overlay run right away on the page; a bare element
   // description is found and highlighted instead.
   collab.live = async (s, sentence) => {
@@ -182,6 +195,7 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
   const stop = (): Promise<void> =>
     (stopping ??= (async () => {
       try {
+        clearInterval(looking);
         closeLaunch();
         collab.close();
         hub.close();

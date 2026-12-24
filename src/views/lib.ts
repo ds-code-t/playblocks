@@ -1,11 +1,12 @@
 // The files a page of PlayBlocks' own loads from the program itself, never a copy: the drawn
 // components of this module (`site/`, the one Lit among them), and the browser-safe files of other
 // modules they and the two sites ask: the template module's reader of a reference, the moments of a
-// run, what a cost is and how it is said, how a line that runs a flow is put together, and the dashboard's questions about business entities. Both
-// sites get the same files at `lib/<module>/<name>.js`: the hub serves them, and a hosted dashboard's
-// build copies them (`copyBrowserFiles`). From the built package they are tsc's own .js output; from
-// source (PlayBlocks' own development) the types are stripped by Node's type stripping, the same thing
-// Node does when it runs the .ts. A served file imports served files alone, so nothing of the Node side
+// run, what a cost is and how it is said, how a line that runs a flow is put together, how the way a
+// verb is done is written, and the dashboard's questions about business entities. Both sites get the
+// same files at `lib/<module>/<name>.js`: the hub serves them, and a hosted dashboard's build copies
+// them (`copyBrowserFiles`). From the built package they are tsc's own .js output; from source
+// (PlayBlocks' own development) the types are stripped by Node's type stripping, the same thing Node
+// does when it runs the .ts. A served file imports served files alone, so nothing of the Node side
 // reaches a page (`lib.test.ts`).
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,7 +17,7 @@ export const BROWSER_SAFE: Readonly<Record<string, readonly string[]>> = {
   backbone: ['slottext'],
   records: ['moments'],
   own: ['cost'],
-  steps: ['runtext'],
+  steps: ['runtext', 'ways'],
   dashboard: ['entities'],
 };
 

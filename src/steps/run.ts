@@ -438,6 +438,7 @@ import {
   withLock,
 } from './session.ts';
 import { actAs, groupOf, needActing, userActing } from './users.ts';
+import { isUsual } from './ways.ts';
 import { withWorkedOut } from './workedout.ts';
 export type { StepMode };
 
@@ -4042,7 +4043,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
     }
   }
   const name = hit ? variantName(hit.v, hit.i) : '(none)';
-  const usual = (w?: string) => !w || /^(usual|do the usual)$/i.test(w.trim());
+  const usual = (w?: string) => !w || isUsual(w);
   // A variant's "usual" hands back to the click in force: the type's, else the profile's, else the
   // built-in one.
   const own = hit?.v.verbs?.[a.word]?.trim();

@@ -398,6 +398,65 @@ test('a definition of PlayBlocks copied as it is has nothing wrong with it', asy
   );
 });
 
+test('a way whose line is no step is refused, and what a way runs that nothing gives is told by check', async (t) => {
+  const { dir, add, define, told } = project(t);
+  mkdirSync(join(dir, 'flows'));
+  writeFileSync(
+    join(dir, 'flows/pay.ts'),
+    `import { flow } from 'playblocks';
+export const pay = flow('Pay', { inputs: { card: { kind: 'text', default: 'visa' } } }, async () => {});
+export const refund = flow('Refund', async () => {});
+`,
+  );
+  mkdirSync(join(dir, 'tests'));
+  writeFileSync(
+    join(dir, 'tests/a.spec.ts'),
+    `import { pb, test } from 'playblocks';
+test('a', async () => {
+  await pb('log "hello"', { name: 'greeting' });
+});
+`,
+  );
+  const way = (click: string) => css({ verbs: { click } });
+  // A flow is run by its name in quotes, and the usual is a whole way of a verb there is.
+  for (const no of ['run nosuch', 'run pay', 'off', 'hover over it\nusual'])
+    assert.match(
+      (await add('type', 'Card', way(no))).err?.msg ?? 'written',
+      /the way to click has a line the grammar does not read: "(?:run nosuch|run pay|off|usual)"/,
+      no,
+    );
+  const uses = [{ template: 'action.do', accepts: { Obj: 'ActThing' } }];
+  assert.match(
+    (await add('verb', 'zap', { about: 'x', uses, way: 'usual' })).err?.msg ?? 'written',
+    /the way to zap has a line the grammar does not read: "usual"/,
+  );
+  for (const usual of ['usual', 'Do the usual']) assert.ok((await add('type', 'Card', way(usual))).ok, usual);
+
+  const says: [string, RegExp?][] = [
+    ['run "Pay"'],
+    ['run "flows/pay.ts > Pay", then run "greeting"'],
+    ['run flow "Refund"'],
+    ['run "tests/a.spec.ts > a"'],
+    ['run "{{which}}"'],
+    [
+      'run "nosuch"',
+      /^\? the way to click runs "nosuch", and no file .* gives a flow, a step, a call or data/,
+    ],
+    ['hover over it\nrun flow "greeting"', /^\? the way to click runs "greeting", .* gives a flow of that/],
+    ['run "flows/none.ts > Pay"', /^\? the way to click runs "flows\/none\.ts > Pay"/],
+    ['run "flows/pay.ts > Return"', /^\? the way to click runs "flows\/pay\.ts > Return"/],
+    ['run "Refnd"', /^the way to click has a line that no step can do: "run "Refnd"" \(.*"Refund"\?\)/],
+    ['run "Pay" passing "cart" set to "x"', /^the way to click has a line that no step can do: .* no input/],
+  ];
+  for (const [n, [line]] of says.entries()) define('element type', `Card ${n}`, way(line));
+  const all = await told();
+  for (const [n, [line, why]] of says.entries()) {
+    const said = all[`card-${n}.ts`] ?? [];
+    if (why) assert.match(said.join('\n'), why, line);
+    assert.equal(said.length, why ? 1 : 0, `${line}: ${said.join(' | ')}`);
+  }
+});
+
 test('what is taken away and still named is said by the change, and by check', async (t) => {
   const { run, define, told } = project(t);
   define('named selector', 'icons.save', { query: 'role=img' });

@@ -691,8 +691,8 @@ window.pbSentence = (() => {
    * Lines read by the grammar under the profile of the block they belong to, or are to stand after (`{ after }`),
    * so the types of that profile's folder (and their accepts) count, as they do when the lines run.
    */
-  const readLines = async (lines, at) =>
-    call('sentence.read', { lines, ...(await window.pbProfiles?.under(at)) });
+  const readLines = async (lines, at) => call('sentence.read', { lines, ...(await profileOf(at)) });
+  const profileOf = async (at) => (await window.pbProfiles?.under(at)) ?? {};
   /**
    * A value that is one true-or-false reference (`{{true}}`, `"{{false}}"`) is a switch: whether it
    * is on and the other one as written, from the reference reader (`pbPills.switchOf`).
@@ -1682,6 +1682,15 @@ window.pbSentence = (() => {
 
   // ---- checking with the grammar ----
   const pending = new Map();
+  /** Whether the definitions changed since the page loaded: what a file's own line was read with may be gone. */
+  let redefined = false;
+  /** What the grammar says of a line, shown on it: why it does not read, or how it is drawn. */
+  function tell(line, r, text) {
+    line.setWarningText(r.ok ? null : `The grammar does not read this line: ${r.message}`);
+    line.getSvgRoot?.()?.classList.toggle('sb-unread', !r.ok);
+    if (r.ok) applyLooks(line, r.pieces);
+    line.read_?.(r, text);
+  }
   /** A line changed: read it again (debounced); a line that does not read is marked with the reason. */
   function lineChanged(b) {
     const line = lineOf(b);
@@ -1695,7 +1704,7 @@ window.pbSentence = (() => {
         if (line.isDeadOrDying?.() || !line.workspace) return;
         const text = line.sentence_();
         // A line as the file has it was read when the file opened.
-        if (line.settled_ ? line.settled_(text) : text === data(line).sentence) {
+        if (!redefined && (line.settled_ ? line.settled_(text) : text === data(line).sentence)) {
           line.setWarningText(null);
           line.warn_?.();
           line.getSvgRoot?.()?.classList.remove('sb-unread');
@@ -1703,13 +1712,50 @@ window.pbSentence = (() => {
           return;
         }
         try {
-          const [r] = await readLines([text], line);
-          line.setWarningText(r.ok ? null : `The grammar does not read this line: ${r.message}`);
-          line.getSvgRoot?.()?.classList.toggle('sb-unread', !r.ok);
-          if (r.ok) applyLooks(line, r.pieces);
-          line.read_?.(r, text);
+          const at = await profileOf(line);
+          const was = line.told_;
+          const [r] =
+            was?.text === text && was.profile === at.profile
+              ? [was.r]
+              : await call('sentence.read', { lines: [text], ...at });
+          tell(line, r, text);
         } catch {}
       }, 350),
+    );
+  }
+  /**
+   * The definitions changed: every line of a canvas is read with them as they are now, and each says whether it
+   * reads (`told_`: what was said, so a line that has only been drawn since is not asked about again). A step
+   * kept as text because it did not read stays text.
+   */
+  async function readAgain(ws) {
+    redefined = true;
+    const textOf = (b) => (holdsLine(b) ? b.sentence_() : b.getFieldValue('SENTENCE'));
+    const under = new Map();
+    for (const b of ws.getAllBlocks(false)) {
+      // Its menus are asked about anew when they open.
+      b.asked_ = undefined;
+      if (b.isInFlyout || !(holdsLine(b) || b.type === 'pb_step') || !textOf(b).trim()) continue;
+      const { profile } = await profileOf(b);
+      if (!under.has(profile)) under.set(profile, []);
+      under.get(profile).push({ b, text: textOf(b) });
+    }
+    await Promise.all(
+      [...under].map(async ([profile, lines]) => {
+        let said;
+        try {
+          said = await call('sentence.read', { lines: lines.map((x) => x.text), profile });
+        } catch (e) {
+          // Definitions that do not load read no line, and the refusal says why; a server that is gone says nothing.
+          if (!e.code) return;
+          said = lines.map(() => ({ ok: false, message: e.message }));
+        }
+        lines.forEach(({ b, text }, i) => {
+          if (b.isDeadOrDying() || textOf(b) !== text) return;
+          if (holdsLine(b)) tell(b, (b.told_ = { text, profile, r: said[i] }).r, text);
+          else b.setWarningText(said[i].ok ? null : said[i].message);
+        });
+      }),
     );
   }
   const later = (fn) => setTimeout(fn, 0);
@@ -2719,6 +2765,7 @@ window.pbSentence = (() => {
     zoom,
     watch,
     lineChanged,
+    readAgain,
     starterPieces,
     appendPhrase,
     optionsMenu: openOptionsMenu,

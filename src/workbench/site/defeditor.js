@@ -693,8 +693,8 @@
       b.id,
       setTimeout(async () => {
         const line = String(b.getFieldValue('S') ?? '').trim();
-        if (!line || /^(usual|do the usual|off)$/i.test(line) || /^run\s+\S+$/i.test(line))
-          return b.setWarningText?.(null);
+        const alone = b.getPreviousBlock()?.type !== b.type && !b.getNextBlock();
+        if (!line || (alone && window.pbWays.isUsual(line))) return b.setWarningText?.(null);
         const [r] = await call('sentence.read', { lines: [line] }).catch((err) => [err]);
         b.setWarningText?.(r.ok ? null : `The grammar does not read this line: ${r.message}`);
       }, 300),
@@ -844,7 +844,7 @@
         current.changed = false;
         window.pbTabs.docChanged(current.key);
       }
-      await window.pbProfiles?.refresh();
+      await window.pbReadDefinitions();
     } catch (e) {
       $('#def-note').textContent = e.message;
       status(e.message, true);
@@ -1035,9 +1035,8 @@
       });
       at.parts = parts;
       // What a menu offers and a line reads with may be this one.
-      await window.pbReloadSchema?.();
+      await window.pbReadDefinitions();
       saved(`Saved ${key}${e.profile ? ` in ${e.profile}` : ''}`);
-      await window.pbProfiles?.refresh();
       if (e.isNew) {
         await window.pbTabs.close(current.key);
         await openEntry({ ...e, isNew: undefined, key });
@@ -1177,7 +1176,7 @@
       }
       // What was saved is what is stored now: untouched parts compare against it next time.
       at.raw = definition();
-      await window.pbProfiles?.refresh();
+      await window.pbReadDefinitions();
     } catch (e) {
       // The check refused it: the file is as it was; the blocks keep the edit to fix.
       $('#def-note').textContent = e.message;

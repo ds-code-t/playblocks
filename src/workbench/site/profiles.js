@@ -131,14 +131,15 @@
     // A profile inside another (Pega/Claims) is a folder of its top profile's folder.
     if (S.at !== SHIPPED && S.at !== ROOT && !S.names.includes(nameOf(S.at).split('/')[0])) S.at = ROOT;
   }
-  async function loadGroups() {
-    const [r] = await call('defs.tree', { at: S.at });
-    S.groups = r.nodes.filter((n) => n.kind === 'group');
+  /** What is asked of the profile shown, unless another is shown by the time it is answered. */
+  async function ofShown(input, keep) {
+    const { at } = S;
+    const [r] = await call('defs.tree', { at, ...input });
+    if (S.at === at) keep(r.nodes);
   }
-  async function loadAll() {
-    const [r] = await call('defs.tree', { at: S.at, inherited: true, all: true });
-    S.all = r.nodes.filter((n) => n.kind === 'entry');
-  }
+  const loadGroups = () => ofShown({}, (all) => (S.groups = all.filter((n) => n.kind === 'group')));
+  const loadAll = () =>
+    ofShown({ inherited: true, all: true }, (all) => (S.all = all.filter((n) => n.kind === 'entry')));
   /** The project profile's locale (none to start: nothing is guessed from the machine). */
   async function loadLocale() {
     if (S.at !== ROOT) return;
@@ -186,6 +187,24 @@
   async function refresh() {
     if (!host()) return;
     return show(S.at, S.kind);
+  }
+  /**
+   * The profile shown, after its definitions changed elsewhere. What a person has open stays: the entry in the
+   * details, as it is now, and a question, a form or a field in the middle of being answered.
+   */
+  async function readAgain() {
+    if (!host()) return;
+    try {
+      await loadProfiles();
+      await Promise.all([loadGroups(), loadAll(), loadLocale()]);
+    } catch (err) {
+      status(err.message, true);
+    }
+    const { pick } = S;
+    if (pick?.defKind) S.pick = S.all.find((n) => n.defKind === pick.defKind && n.name === pick.name);
+    draw();
+    if (!$('#defs-inspector')?.querySelector('.pf-confirm, .pf-copyfrom, input:focus')) drawInspector();
+    if (mapDoc?.section.classList.contains('on')) drawMap();
   }
   /** The tab and the group a kind is shown in. */
   function placeOf(k) {
@@ -545,8 +564,7 @@
             value: { menus: e.target.checked },
             keep: true,
           });
-          await window.pbReloadSchema?.();
-          await refresh();
+          await window.pbReadDefinitions();
         } catch (err) {
           status(err.message, true);
           e.target.checked = !e.target.checked;
@@ -1020,7 +1038,7 @@
   async function run(fn) {
     try {
       const changed = await fn();
-      if (changed !== false) await refresh();
+      if (changed !== false) await window.pbReadDefinitions();
     } catch (err) {
       status(err.message, true);
     }
@@ -1237,7 +1255,7 @@
       for (const p of asked) if (v[p.key] !== '') value[p.key] = partValue(p, v[p.key]);
       await call('defs.add', { at: S.at, kind: kind.id, key: v.key, value });
       status(`Added ${v.key} to ${labelOf(S.at)}`);
-      await refresh();
+      await window.pbReadDefinitions();
       const n = kindEntries().find((x) => x.name === v.key);
       if (n) select(n);
     } catch (err) {
@@ -1332,8 +1350,7 @@
       );
       await call('defs.add', { at: v.at, kind: v.kind, key: v.key, value });
       status(`Defined ${v.key} in ${labelOf(v.at)}`);
-      await window.pbReloadSchema?.();
-      await refresh();
+      await window.pbReadDefinitions();
       return true;
     } catch (err) {
       status(err.message, true);
@@ -1594,7 +1611,7 @@
     try {
       await call('profile.include', { name: nameOf(S.at), from: v.from.trim() });
       status(`${labelOf(S.at)} inherits from ${v.from} too`);
-      await refresh();
+      await window.pbReadDefinitions();
     } catch (err) {
       status(err.message, true);
     }
@@ -1694,7 +1711,7 @@
                 : `Copied ${ticked.size} into ${labelOf(S.at)}`,
               !!bad.length,
             );
-            await refresh();
+            await window.pbReadDefinitions();
           }}>Copy ${ticked.size || ''}</button></div>
       </section>`);
     S.pick = undefined;
@@ -1962,6 +1979,7 @@
   window.pbProfiles = {
     show,
     refresh,
+    readAgain,
     reveal,
     revealBlock,
     openDetails,

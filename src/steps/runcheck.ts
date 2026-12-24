@@ -107,6 +107,26 @@ function wrongWith(a: StepAction, name: string, { inputs, sets }: FlowDeclared):
   return undefined;
 }
 
+/** The phrases of a line that run a flow, or whatever else has the name, where the line writes the name out. */
+const runsIn = (plan: Plan): (StepAction & { value: string })[] =>
+  allActions(plan.actions).filter(
+    (a): a is StepAction & { value: string } =>
+      (a.word === 'run' || a.word === 'run flow') && a.value !== undefined && !hasReference(a.value),
+  );
+
+/**
+ * What a line runs that nothing the project's files say has the name of (`gives`), each as it is said after who
+ * runs it. A test's own code may still give it, so it is asked about.
+ */
+export const runsNothing = (plan: Plan, gives: (name: string, flowAlone: boolean) => boolean): string[] =>
+  runsIn(plan).flatMap(({ word, value }) =>
+    gives(value, word === 'run flow')
+      ? []
+      : [
+          `runs ${JSON.stringify(value)}, and no file of the project gives ${word === 'run flow' ? 'a flow' : 'a flow, a step, a call or data'} of that name`,
+        ],
+  );
+
 /**
  * What a line gets wrong of the flows it runs by their names; `declared` gives each as its file says it, and
  * `meant` the flow that a name nothing has was probably meant as.
@@ -116,9 +136,8 @@ export function runProblems(
   declared: (name: string) => FlowDeclared | undefined,
   meant: (name: string) => string | undefined = () => undefined,
 ): string[] {
-  return allActions(plan.actions).flatMap((a) => {
+  return runsIn(plan).flatMap((a) => {
     const { word, value } = a;
-    if ((word !== 'run' && word !== 'run flow') || value === undefined || hasReference(value)) return [];
     const flow = declared(value);
     if (flow) return wrongWith(a, value, flow)?.message ?? [];
     const near = meant(value);

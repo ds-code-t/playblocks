@@ -10,6 +10,7 @@
 // is what every reader of a kind's definitions asks. The element types a profile takes from others
 // (its settings block's `includes`) stand right under its own.
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { DEFINITIONS } from '../backbone/index.ts';
@@ -149,6 +150,9 @@ export const profileFiles = (cwd: string, name: string): string[] =>
 
 /** What every file of every profile was when it was last looked at. */
 export const profilesStamp = (cwd: string): string => layout(cwd).stamp;
+/** The same as one short word, for a page that only asks whether the definitions are those it read. */
+export const definitionsMark = (cwd: string): string =>
+  createHash('sha256').update(profilesStamp(cwd)).digest('base64url').slice(0, 12);
 
 /** The layers a profile stands in: the project's own, then each profile around it, down to it. */
 export function chainTo(cwd: string, name: string | undefined): string[] {

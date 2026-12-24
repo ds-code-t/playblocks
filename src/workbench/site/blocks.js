@@ -1137,7 +1137,7 @@ window.pbBlocks = (() => {
       this.setColour(role('verb-way'));
       this.appendDummyInput().appendField(new B.FieldTextInput('click it'), 'S');
       this.setTooltip(
-        'A step: "it" is the element, {{value}} what the step typed or chose; "run <key>" runs a flow; "usual" does it the usual way. Read by the grammar when saved.',
+        'A step: "it" is the element, {{value}} what the step typed or chose; run "Pay" runs the flow Pay; "usual" by itself does it the usual way. Read by the grammar when saved.',
       );
     },
   };

@@ -3010,8 +3010,7 @@
         const name = fam.written ?? d.name;
         await writeType(name, { variants });
         status(said);
-        await loadFamily();
-        listCategories();
+        await window.pbReadDefinitions();
         openType(d.name);
       } catch (e) {
         status(e.message, true);
@@ -3040,7 +3039,7 @@
                       plural: fix.toLowerCase(),
                       formsConfirmed: true,
                     });
-                    await loadFamily();
+                    await window.pbReadDefinitions();
                     openType(d.name);
                   } catch (e) {
                     status(e.message, true);
@@ -3111,8 +3110,7 @@
                 value: { usual: d.name },
               });
               status(`${n.trim()} builds on ${capName(d.name)}: everything is inherited until you change it`);
-              await loadFamily();
-              listCategories();
+              await window.pbReadDefinitions();
               openType(n.trim());
             } catch (e) {
               status(e.message, true);
@@ -3134,7 +3132,7 @@
         try {
           await writeType(c.name, { query: q, where });
           status(`Saved the category ${c.name} (${where === 'anywhere' ? 'anywhere' : 'here only'})`);
-          listCategories();
+          await window.pbReadDefinitions();
         } catch (e) {
           status(e.message, true);
         }
@@ -3254,6 +3252,7 @@
     window.pbSelection.keepFor(viewKey());
     state.test = pickTest(state.full, name);
     await showView();
+    if (redefined) await linesAgain();
     await window.pbTabs?.opened(state.file, true);
     window.pbSelection.restoreFor(viewKey());
     await Blockly.renderManagement?.finishQueuedRenders?.();
@@ -3269,6 +3268,7 @@
     state.trailer = model.trailer;
     state.test = TV.pick(model, name) ?? TV.pick(model);
     await showView();
+    if (redefined) await linesAgain();
   }
   /**
    * Open a test of a file (its first when none is named). The file already open keeps its edits:
@@ -5864,6 +5864,29 @@
     },
     true,
   );
+  // ---- what the definitions say ----
+  /** Reading the definitions, one at a time: the page's first reading, then each change of them. */
+  let reading = Promise.resolve();
+  const inTurn = (fn) => (reading = reading.catch(() => {}).then(fn));
+  /** Whether they changed since the page loaded: a file's model from before may say what no longer reads. */
+  let redefined = false;
+  /** The lines on the canvases read again, and then their hints. */
+  async function linesAgain() {
+    await Promise.all(
+      [ws, window.pbScratch?.ws()].filter(Boolean).map((w) => window.pbSentence.readAgain(w)),
+    );
+    // Where the definitions do not load, the lines have said so.
+    await hints.refresh().catch(() => {});
+  }
+  /** What the page took from the definitions, as they are now: the types, the menus' words, the panel (`panel`), the lines. */
+  async function definitionsAgain(panel) {
+    redefined = true;
+    await Promise.all([loadFamily(), loadSchema().catch((e) => status(e.message, true))]);
+    await panel?.();
+    await linesAgain();
+  }
+  /** One was changed in this window: read again, for what comes after it. */
+  window.pbReadDefinitions = () => inTurn(() => definitionsAgain(window.pbProfiles?.refresh));
   // ---- chat and live events ----
   const chat = window.pbApi.chat(document);
   events((e) => {
@@ -5885,6 +5908,9 @@
       }
     }
     if (e.type === 'wb' && e.id && !window.pbPane) onGui(e);
+    // A definition changed, here or elsewhere (an agent, an editor, Git): read again, but for what this page read itself.
+    if (e.type === 'definitions')
+      inTurn(() => window.pbSchema?.defined !== e.defined && definitionsAgain(window.pbProfiles?.readAgain));
     // A question card in this window goes when its question is answered (here or in Chat).
     if (e.type === 'answered' && e.qid) window.pbGuide?.answered(e.qid);
     if (e.type === 'palette') {
@@ -5940,9 +5966,8 @@
       if (sc.refused) status(sc.refused.join(' · '), true);
       return sc;
     });
-  window.pbReloadSchema = loadSchema;
   // The reference reader (the template module's) is in before anything draws a pill.
-  Promise.resolve(window.pbRefReady)
+  reading = Promise.resolve(window.pbRefReady)
     .then(loadFamily)
     .then(loadSchema)
     .then(() => {
