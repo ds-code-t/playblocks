@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5eg of docs/plan.md, urgent, to completion
 started: 2026-12-23T18:44:49Z
-last seen: 2026-12-24T03:24:38Z
+last seen: 2026-12-24T03:47:30Z
 inbox mark: 2026-12-24T03:34:06Z
 
 ## Log
@@ -31,3 +31,4 @@ inbox mark: 2026-12-24T03:34:06Z
 - 2026-12-24T02:16:59Z rebased on 5ec (9a4c0e3a1); its guards run there; takes the turn after 5fh's line
 - 2026-12-24T02:41:22Z rebased on 5ec (9a4c0e3a1), its guards green there, the whole check runs; takes the turn after 5fh's line
 - 2026-12-24T03:24:38Z 5eg is on main; a second, small commit mends a drag of each row of a list that reloads (dragged.ts): 72 of 72 right, wider runs go
+- 2026-12-24T03:47:30Z 5eg is on main; its second, small commit (a drag of each row of a list that reloads: dragged.ts, drawnaway.e2e.ts) is written, neighbours run; goes at a free turn after 6d-8
