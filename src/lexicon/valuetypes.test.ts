@@ -362,6 +362,8 @@ test('a colour a browser writes is read as the one it draws', () => {
     'color(display-p3 1 0 0)': '255,0,0 1',
     'color(xyz-d65 0.5 0.5 0.5)': '204,183,180 1',
     'color(xyz-d50 0.5 0.5 0.5)': '190,185,207 1',
+    'hsl(none 0% 50%)': '128,128,128 1',
+    'rgb(none 128 none / none)': '0,128,0 0',
   };
   for (const [written, as] of Object.entries(drawn)) {
     const c = parseColor(written);
@@ -379,6 +381,18 @@ test('colours: RGB with transparency, compared by how different they look, writt
   assert.equal(await check('"rgba(255, 0, 0, 0.5)" color equals "red"'), false, 'transparency counts');
   assert.equal(await check('"transparent" color equals "rgba(1, 2, 3, 0)"'), true);
   assert.throws(() => as('color', 'greater than', 'red', 'blue'), /have no order/);
+  // In a line and in a text, each function a browser writes one by.
+  for (const red of [
+    'oklch(0.628 0.2577 29.23)',
+    'oklab(0.628 0.2249 0.1258)',
+    'lab(54.29 80.8 69.89)',
+    'lch(54.29 106.84 40.86)',
+    'color(srgb 1 0 0)',
+  ]) {
+    assert.equal(await check(`"${red}" color equals "red"`), true, red);
+    assert.equal(await check(`"red" color equals "${red}"`), true, red);
+    assert.deepEqual(valuesIn(`from ${red} to the lab(room 3), collab(1 2 3)`, 'color'), [red]);
+  }
   // Converting: a colour already written in the form asked for stays exactly as it came.
   assert.equal(String(convert('rgb(255, 0, 0)', 'hex')), '#ff0000');
   assert.equal(String(convert('#FF0000', 'hex')), '#FF0000');

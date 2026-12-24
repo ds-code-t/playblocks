@@ -16,7 +16,7 @@ export { setWatchMasker } from './masker.ts';
 export { type FeedStamp, feedMarksSource, feedOf, type WentIn } from './feed.ts';
 export { turnedIn, type Turns, turnsIn } from './turning.ts';
 export type { HolderName } from './observer.ts';
-export type { ChangeEntry } from './observer.ts';
+export type { ChangeEntry, PlacedEntry } from './observer.ts';
 export { lettersOf, type Sought } from './past.ts';
 export { IsolatedWorld, type WorldAt } from './world.ts';
 export { counterDelta, readSample, type StepCounters, watchTimeline } from './counters.ts';

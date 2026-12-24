@@ -195,6 +195,10 @@ export function parseColor(text: unknown): Rgba | undefined {
   if (m[1] === 'color') return a && spaceRgb(a[0], a.slice(1));
   if (!a || a.length < 3 || a.length > 4) return undefined;
   if (m[1] !== 'rgb' && m[1] !== 'hsl') return spaceRgb(m[1], a);
+  // `none` is nothing of a part.
+  a.forEach((part, k) => {
+    if (part === 'none') a[k] = m[1] === 'hsl' && k ? '0%' : '0';
+  });
   const op = alpha(a[3]);
   if (op === undefined) return undefined;
   if (m[1] === 'rgb') {

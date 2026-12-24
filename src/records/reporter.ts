@@ -42,7 +42,7 @@ import {
   maskText,
   WORD,
 } from '../template/index.ts';
-import { type ErrorScope, eventsFile, type StampedEvent, shortHash, stepId } from './events.ts';
+import { type ErrorScope, eventsFile, type StampedEvent, shortHash, stepId, type TextRow } from './events.ts';
 import { type BlobRow, blobReports, maskBlob, type Note } from './blob.ts';
 import { gitInfo } from './git.ts';
 import type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
@@ -53,7 +53,7 @@ import { type History, openHistory } from './logindex.ts';
 import { maskedJson, maskedRecord } from './masked.ts';
 import { maskedPerfTrace } from './perftrace.ts';
 import { changedFile, changedText } from './textfile.ts';
-import { cutInPage, cutInTexts, ShownParts } from './shownparts.ts';
+import { cutInPage, cutInRow, ShownParts } from './shownparts.ts';
 import {
   hashSecret,
   lettersToldOf,
@@ -100,6 +100,9 @@ const RUNNERS_NOTE = /^(?:skip|fixme|fail|slow)$/;
 
 /** Of how many letters a value is that no row of a run's own files holds by chance. */
 const SURE = 6;
+
+/** A row of a test's events that says what stood round what changed (`onTextRows`). */
+const AROUND = /^\{"type":"around"/;
 
 /** One grey dot, in the place of a picture that may show a masked value. */
 const GREY = encodePng({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
@@ -687,35 +690,38 @@ export default class PlayBlocksReporter implements Reporter {
    * Whether a text of a run's own files holds a value told by now. A shorter one stands in any row of numbers
    * by chance: it is looked for in what a test said itself alone.
    */
-  readonly #holds = (text: string): boolean =>
-    this.#secrets.stretchesIn(text).some(([from, to]) => to - from >= SURE);
+  readonly #holds = (text: string): boolean => this.#surely(text).length > 0;
+
+  /** Where a value of those told by now stands in a text, long enough that it is there by no chance. */
+  readonly #surely = (text: string): [from: number, to: number][] =>
+    this.#secrets.stretchesIn(text).filter(([from, to]) => to - from >= SURE);
+
+  /** The words a page or a window cut a value into are secrets of their own test: none holds it by itself. */
+  #learnWords(test: TestCase, words: string[]): boolean {
+    if (words.length) this.#learnPart(test, { hashes: [...new Set(words)].map(hashSecret), sums: [] });
+    return words.length > 0;
+  }
 
   /**
-   * The words into which a try's pages cut a value that only a later one told, by the pages kept of it and by
-   * what changed on them: none holds it by itself, so they are its own test's secrets now. Whether there are any.
+   * Those into which a try's pages cut a value that only a later one told, by the pages kept of it and by
+   * what stood round what changed on them. Whether there are any.
    */
   #learnCuts({ test, result, frames }: Over): boolean {
-    const stretches = (text: string) =>
-      this.#secrets.stretchesIn(text).filter(([from, to]) => to - from >= SURE);
     const words = frames.flatMap(({ of }) => {
       const { html = '' } = JSON.parse(gunzipSync(of.body!).toString('utf8')) as { html?: string };
-      return cutInPage(html, stretches);
+      return cutInPage(html, this.#surely);
     });
     const outDir = test.parent.project()?.outputDir;
     const file = outDir && eventsFile(outDir, test.id, result.retry);
     if (file && existsSync(file))
       for (const line of readFileSync(file, 'utf8').split('\n'))
-        if (line.startsWith('{"type":"delta"')) {
-          const { changes } = JSON.parse(line) as { changes: { text: string }[] };
-          words.push(
-            ...cutInTexts(
-              changes.map((c) => c.text),
-              stretches,
-            ),
-          );
-        }
-    if (words.length) this.#learnPart(test, { hashes: [...new Set(words)].map(hashSecret), sums: [] });
-    return words.length > 0;
+        if (AROUND.test(line)) words.push(...this.#cutIn((JSON.parse(line) as StampedEvent).around));
+    return this.#learnWords(test, words);
+  }
+
+  /** The words these rows of texts cut a value into. */
+  #cutIn(rows: TextRow[]): string[] {
+    return rows.flatMap((row) => cutInRow(row, this.#surely));
   }
 
   /** Whether one of these kept pages does. */
@@ -1254,6 +1260,7 @@ export default class PlayBlocksReporter implements Reporter {
     const file = eventsFile(outDir, test.id, result.retry);
     if (!existsSync(file)) return [];
     const events: StampedEvent[] = [];
+    const around: TextRow[] = [];
     this.#held.clear();
     const text = readFileSync(file, 'utf8');
     for (const line of text.split('\n')) {
@@ -1262,9 +1269,12 @@ export default class PlayBlocksReporter implements Reporter {
         const e = JSON.parse(line) as StampedEvent;
         if (e.type === 'secrets') this.#learnIn(test, result, e);
         else if (e.type === 'watched') this.#folders.set(result, String(e.in));
+        else if (e.type === 'around') around.push(...e.around);
         else events.push(e);
       } catch {}
     }
+    // What a later line of the test said is a secret may have been cut there before.
+    if (this.#secrets.size) this.#learnWords(test, this.#cutIn(around));
     // An event may be written before what it holds is known to be a secret (a step's own sentence): the
     // test's output folder keeps none in clear text, nor what was told of them, which is read by now.
     if (!this.#knowsNone) {

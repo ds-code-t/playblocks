@@ -36,7 +36,7 @@ import { nearestFirst, placedBy } from './places.ts';
 import { markedBy, type Pins, platformsOf } from './platforms.ts';
 import { asRead, hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
-import { behind, fieldWords, labelReadings, readings, showsNow } from './shown.ts';
+import { behind, fieldWords, labelReadings, readings, showsDots, showsNow } from './shown.ts';
 import { textsOn, wordsOn } from './stylewords.ts';
 import { cssIs, cssRead } from './framecss.ts';
 import { snapshotBackend, XPATH3_RE } from './select.ts';
@@ -480,7 +480,7 @@ export function wordsIn(snap: Snapshot, n: SNode): string[] {
     ...(shown === null ? [] : [shown, ...shown.split(' | ')]).filter((p) =>
       said.some((f) => f.includes(letters(p))),
     ),
-    snap.writtenValue(n) ?? n.value ?? '',
+    showsDots(n) ? '' : (snap.writtenValue(n) ?? n.value ?? ''),
     ...(n.list ? [n.list.chosen, n.list.prompt ?? ''] : []),
     ...(n.from?.name === 'override' ? [n.name] : []),
   ];

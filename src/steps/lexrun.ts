@@ -47,6 +47,7 @@ import { PbError, valueSaid, valueShort } from '../registry/index.ts';
 import { parseQuery } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
+  isItsWords,
   isOfType,
   isRowByWords,
   nearestFirst,
@@ -180,7 +181,7 @@ const inOrder = (nodes: PageNode[]): PageNode[] => {
 
 function pageAdapter(deps: PageDeps): Adapter<PageNode> {
   /** The words of an element: what is typed or chosen in a field, else its text. */
-  const words = (n: PageNode) => String(seenOf(n.snap, n.node).holds('contains') ?? '');
+  const words = (n: PageNode, type?: string) => String(seenOf(n.snap, n.node).holds('contains', type) ?? '');
   /** The rows a page marks of those words: none, too, where it marks nothing as one. */
   const rowsThere = (row: Description): Promise<number> =>
     deps.find({ ...row, every: true }).then(
@@ -195,12 +196,10 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     nests: (type) => nests(getCategory(type ?? '')),
     words(n, type, now) {
       if (now && !showsNow(n.node)) return [];
-      return [words(n), ...(getCategory(type ?? '')?.textOnly ? wordsIn(n.snap, n.node) : [])];
+      return [words(n, type), ...(isItsWords(type) ? wordsIn(n.snap, n.node) : [])];
     },
     called: (n, type) =>
-      getCategory(type ?? '')?.textOnly
-        ? [words(n), ...wordsIn(n.snap, n.node)]
-        : waysCalled(n.snap, n.node, type),
+      isItsWords(type) ? [words(n, type), ...wordsIn(n.snap, n.node)] : waysCalled(n.snap, n.node, type),
     saying(type, { within, by, query: named, first }) {
       const cat = getCategory(type ?? '');
       // A Text is told by each way its words are read.

@@ -6,7 +6,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { addSecret } from '../template/index.ts';
 import type { StampedEvent } from './events.ts';
 import { maskedPerfTrace } from './perftrace.ts';
-import { cutInPage, cutInTexts, ShownParts } from './shownparts.ts';
+import { cutInPage, cutInRow, ShownParts } from './shownparts.ts';
 import { hashSecret, toldOf } from './told.ts';
 
 const event = (e: object): StampedEvent => ({ type: 'secrets', at: 0, step: '', part: true, ...e });
@@ -46,7 +46,7 @@ test('a word a page cut a value into goes whole, whatever part of it is known by
   assert.equal(parts.maskIn('"retvault-W9xQz", ault-W9, ret, secret'), '"******", ******, ******, secret');
 });
 
-test('the words a value is cut into are known by its page, and by a text that holds it whole', () => {
+test('the words a value is cut into are known by its page, and by the texts it stands in one after the other', () => {
   const places = (text: string): [number, number][] =>
     [...text.matchAll(/Sekret-W9x|two ?words/g)].map((m) => [m.index, m.index + m[0].length]);
   const sorted = (words: string[]) => [...new Set(words)].sort();
@@ -60,9 +60,19 @@ test('the words a value is cut into are known by its page, and by a text that ho
   assert.deepEqual(page('<a>Se<u>kr<s>et-</s></u></a><br>W9x'), ['Sekret-', 'W9x', 'et-', 'kret-']);
   assert.deepEqual(page('<div>two</div><img><div>words</div></p>'), ['two', 'words']);
   assert.deepEqual(page('<p>Sek <b>ret</b>-W9x</p>'), []);
-  const texts = (...said: string[]) => sorted(cutInTexts(said, places));
-  assert.deepEqual(texts('for Sekret-W9x', 'kret', 'kret-W', 'for', 'or', 'ret-W9x now'), ['kret', 'kret-W']);
-  assert.deepEqual(texts('Sek', 'ret-W9x', 'secret'), []);
+  const row = (...texts: string[]) => sorted(cutInRow({ t: 0, texts }, places));
+  assert.deepEqual(row('it is a-Sek', 'ret', '-W9x now'), ['-W9x', 'a-Sek', 'ret']);
+  assert.deepEqual(row('a ', 'Sekret-W9x', ' ret'), [], 'whole in one of them');
+  assert.deepEqual(row('Sek ', 'ret', '-W9x'), []);
+  // The middle one in the letters a style draws, which are what a row of the log says.
+  const drawn = (as: string) =>
+    sorted(cutInRow({ t: 0, texts: ['a Se', 'kret', '-W9x'], drawn: { at: 1, as } }, places));
+  assert.deepEqual(drawn('KRET'), ['-W9x', 'KRET', 'kret']);
+  assert.deepEqual(
+    drawn('KR\u00c9ET'),
+    ['-W9x', 'kret'],
+    'with another letter in it nothing says which is which',
+  );
 });
 
 test("Chrome's trace of a failure is masked in the lines that hold a secret, and no other file is one", () => {

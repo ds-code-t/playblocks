@@ -20,7 +20,7 @@ import {
   withoutValue,
   withoutWords,
 } from '../template/index.ts';
-import { eventsAfter, onCutSecrets, recordEvent } from '../records/index.ts';
+import { eventsAfter, onCutSecrets, recordEvent, type TextRow } from '../records/index.ts';
 import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
 import { diagnose, setWatchMasker, Watch, type WatchRow, type WatchStep } from '../watch/index.ts';
 import { bellListens, startBell } from './bell.ts';
@@ -228,6 +228,7 @@ export function hearPagesAgain(ti: TestInfo): void {
   hearAgain(function* () {
     for (const e of eventsAfter(0).events)
       if (e.type === 'delta') for (const { t, ...said } of e.changes as { t: number }[]) yield [t, said];
+      else if (e.type === 'around') for (const { t, texts } of e.around as TextRow[]) yield [t, texts];
       else if (e.kind === 'noticed') yield [e.at as number, e.msg];
     for (const { at, ...row } of w?.rows ?? []) yield [Date.parse(at), row];
     yield* keptWords(ti);

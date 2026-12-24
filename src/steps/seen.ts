@@ -12,6 +12,7 @@ import {
   goesOn,
   holdsPointed,
   IN_LABEL,
+  isItsWords,
   labelTied,
   MARKER_TYPE,
   markersIn,
@@ -21,6 +22,7 @@ import {
   query,
   readings,
   refuseDropped,
+  showsDots,
   showsNow,
   type Snapshot,
   type SNode,
@@ -88,6 +90,9 @@ function holdsNow(snap: Snapshot, n: SNode, raw = false): string | undefined {
   return held;
 }
 
+/** Whether an element is asked for the words a person reads in it, and has none: dots stand for what a password box holds. */
+const dotsAlone = (n: SNode, type: string | undefined): boolean => isItsWords(type) && showsDots(n);
+
 /** An attribute of an element's markup; the value a secret field starts with is a secret, as what stands in it is. */
 function attributeOf(snap: Snapshot, n: SNode, name: string): string | undefined {
   refuseDropped(name, `the "${name}" attribute`);
@@ -130,6 +135,7 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
       return holdsNow(snap, n);
     },
     holds(word, type) {
+      if (dotsAlone(n, type)) return '';
       if (!asksPart(word) && (ticks(n) || getCategory(type ?? '')?.value === 'checked')) return ticked(n);
       // A control that is no field and shows no words (a color picker) holds the value the app has.
       const words = this.held ?? (this.text || (n.tag === 'input' && this.value) || '');
@@ -388,6 +394,7 @@ function given(snap: Snapshot, n: SNode, as: string): unknown {
  * gives; what is in the field now; its accessibility value; the words drawn on it. `by` says which.
  */
 function valueHeld(snap: Snapshot, n: SNode, type?: string): Read {
+  if (dotsAlone(n, type)) return { value: '', by: 'the text on it' };
   const own = type ? getCategory(type)?.value : undefined;
   if (own) return { value: given(snap, n, own), by: `its type (${own})` };
   const field = inField(snap, n);
@@ -402,6 +409,7 @@ function valueHeld(snap: Snapshot, n: SNode, type?: string): Read {
 
 /** The text of an element: what its type says it gives, else the words drawn on it. */
 function textOn(snap: Snapshot, n: SNode, type?: string): string {
+  if (dotsAlone(n, type)) return '';
   const own = type ? getCategory(type)?.text : undefined;
   return own ? String(given(snap, n, own)) : drawnOn(snap, n);
 }
@@ -542,17 +550,22 @@ export function readOn(snap: Snapshot, n: SNode, as?: string, type?: string): Re
   const m = readsMember(as);
   if (m) return { value: memberOn(snap, n, m.member, m.name, type) };
   if (as === 'text') return { value: textOn(snap, n, type) };
-  if (as === 'content') return { value: textOn(snap, n, type) || String(inField(snap, n) ?? '') };
+  if (as === 'content')
+    return { value: textOn(snap, n, type) || (dotsAlone(n, type) ? '' : String(inField(snap, n) ?? '')) };
   return valueHeld(snap, n, type);
 }
 
-/** What an element shows now, kept as a plain copy: its tag, text, value, whether it is ticked, and its attributes. */
+/**
+ * What an element shows now, kept as a plain copy: its tag, text, value, whether it is ticked, and its
+ * attributes. Of an app's password box, whose value nobody tells, there is no text and no value.
+ */
 export function copyOf(snap: Snapshot, n: SNode): Record<string, unknown> {
-  const holds = n.el.matches('input, textarea, select, button, option, output, data');
+  const told = snap.untoldValue(n) !== 'secret';
+  const holds = told && n.el.matches('input, textarea, select, button, option, output, data');
   const ticks = /^(checkbox|radio)$/.test(n.el.getAttribute('type') ?? '') && n.tag === 'input';
   return {
     tag: n.tag,
-    text: seenOf(snap, n).text,
+    text: told ? seenOf(snap, n).text : '',
     ...(holds ? { value: holdsNow(snap, n) ?? n.el.getAttribute('value') ?? '' } : {}),
     ...(ticks ? { checked: n.states.includes('checked') } : {}),
     attributes: attributesOf(snap, n),

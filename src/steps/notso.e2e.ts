@@ -232,6 +232,29 @@ pairs(
   TICKS,
 );
 
+pairs(
+  'a password box shows dots, which are the words of no Text, and holds what is typed in it',
+  [
+    ['ensure no Text contains "hunter2"', 'ensure any Text contains "hunter2"'],
+    ['ensure every Text is not "hunter2"', 'ensure any Text is "hunter2"'],
+    ['ensure no Text containing "hunter2" exists', 'ensure the Text containing "hunter2" is visible'],
+    ['ensure the "hunter2" Text does not exist', 'click the "hunter2" Text'],
+    ['wait for no "hunter2" Text', 'wait for the "hunter2" Text'],
+    ['ensure the "Password" Textbox is "hunter2"', 'ensure the "Password" Textbox is ""'],
+    ['ensure any Textbox contains "hunter2"', 'ensure no Textbox contains "hunter2"'],
+    [
+      'save every Text as "all", then ensure none of {{all}} contains "hunter2"',
+      'save every Text as "all", then ensure any of {{all}} contains "hunter2"',
+    ],
+    [
+      'save the 2nd Text text as "t", then ensure "{{t}}" is ""',
+      'save the 2nd Text text as "t", then ensure "{{t}}" is "hunter2"',
+    ],
+    ['ensure any Text contains "Ada"', 'ensure no Text contains "Ada"'],
+  ],
+  '<label>Name <input value="Ada"></label> <label>Password <input type="password" value="hunter2"></label>',
+);
+
 pairs('a value by itself is judged by its truth', [
   ['ensure {{yes}}', 'ensure {{no}}'],
   ['ensure "x"', 'ensure {{nobody}}'],

@@ -56,7 +56,7 @@ import {
   treeValue,
 } from '../element-types/index.ts';
 import { networkRootCause } from '../config/index.ts';
-import { flagsNow, recordEvent, type When } from '../records/index.ts';
+import { flagsNow, onTextRows, recordEvent, type When } from '../records/index.ts';
 import {
   isSnapshotFile,
   Snapshot,
@@ -3590,10 +3590,24 @@ export async function recordDeltas(page: Page | undefined): Promise<void> {
   if (!page || page.isClosed?.()) return;
   const since = lastDrain.get(page) ?? 0;
   const now = Date.now();
-  const changes = await changesSince(page, since).catch(() => []);
+  const placed = await changesSince(page, since).catch(() => []);
+  const changes = placed.map(({ beside, written, ...change }) => change);
   lastDrain.set(page, now);
   noteChanges(page, since, now, changes);
-  if (changes.length) recordEvent({ type: 'delta', tab: tabKey(info(), page), changes });
+  if (!changes.length) return;
+  recordEvent({ type: 'delta', tab: tabKey(info(), page), changes });
+  onTextRows(
+    placed.flatMap(({ t, text, written = text, beside: [before, after] = [[], []] }) =>
+      // White space on both sides cuts no word, and of fewer than three letters no mask takes one out.
+      /\S{3}/.test(written) && (/\S$/.test(before.at(-1) ?? '') || /^\S/.test(after[0] ?? ''))
+        ? {
+            t,
+            texts: [...before, written, ...after],
+            ...(written === text ? {} : { drawn: { at: before.length, as: text } }),
+          }
+        : [],
+    ),
+  );
 }
 
 export function attachScreenshot(page: Page | undefined, name: string | (() => string)): Promise<boolean> {

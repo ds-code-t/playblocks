@@ -257,7 +257,8 @@ for (const name of ['LINE', 'INSIDE'])
     return true;
   });
   const told = filesLeft(dir).flatMap(([p, text]) =>
-    [...text.matchAll(/Kv4.{0,12}/g)].map((m) => `${p}: ${m[0]}`),
+    // Any three letters stand somewhere in bytes written as text.
+    [...text.replace(/[\w+/=]{200,}/g, '').matchAll(/Kv4.{0,12}/g)].map((m) => `${p}: ${m[0]}`),
   );
   assert.deepEqual([...new Set(told)].slice(0, 20), []);
 });
@@ -265,6 +266,11 @@ for (const name of ['LINE', 'INSIDE'])
 test('a secret cut into elements one inside another, or on lines of their own, is in no file, told before the page shows it, after or by a later test', async (t) => {
   const words = ['Qzkvw', 'Xjbqp', 'Vfgxz'];
   const code = ['Wqj', 'zkxv9', 'Jwq'];
+  const pass = Array.from(
+    { length: 24 },
+    (_, i) => `${'QXJZ'[i % 4]}${'vkwzxjq'[i % 7]}${'bfghmp'[i % 6]}k${i % 10}`,
+  ).join('');
+  const long = 'and so on '.repeat(24);
   const [a, b, c] = words;
   const shows = [
     `Your ${a!.slice(0, 3)}<b>${a!.slice(3)} <i>${b} <u>${c!.slice(0, 3)}</u></i>${c!.slice(3, 4)}</b>${c!.slice(4)} key`,
@@ -272,6 +278,11 @@ test('a secret cut into elements one inside another, or on lines of their own, i
     `<div>${a}</div><div>${b!.slice(0, 1)}<b>${b!.slice(1)}</b></div><div>${c}</div>`,
     `<p>${words.join('<br>')}</p>`,
     `<a>${code[0]}<b>${code[1]!.slice(0, 1)}<i>${code[1]!.slice(1)}</i></b></a>${code[2]}`,
+    // In a text longer than a row of the log says, with nothing round the parts but that, and in capitals.
+    `${long}${code[0]}<b>${code[1]}</b>${code[2]} ${long}`,
+    `${long}<b style="text-transform: uppercase">${code[0]}${code[1]!.slice(0, 2)}</b>${code[1]!.slice(2)}${code[2]} ${long}`,
+    // One longer than what is kept of the words round a part.
+    `${long}<b>${pass.slice(0, 9)}</b>${pass.slice(9)} ${long}`,
   ];
   const url = await serve(
     t,
@@ -291,8 +302,9 @@ document.querySelector('button').onclick = () => {
 const tell = async () => {
   await pb('save "' + ${JSON.stringify(words)}.join(' ') + '" kept secret as "key"');
   await pb('save "' + ${JSON.stringify(code)}.join('') + '" kept secret as "code"');
+  await pb('save "' + ${JSON.stringify(pass.match(/.{1,3}/g))}.join('') + '" kept secret as "pass"');
 };
-const each = (when) => ['', '#0', '#1', '#2', '#3', '#4'].map((which) => [when, which]);
+const each = (when) => ['', ...${JSON.stringify(shows.map((_, i) => `#${i}`))}].map((which) => [when, which]);
 // The first of them tell of none.
 for (const [when, which] of [...each('later'), ...each('lightly').slice(1), ['before', ''], ...each('after')]) test(when + which, async ({ page }) => {
   if (when !== 'lightly') profile({ timeline: 'dense' });
@@ -310,13 +322,14 @@ for (const [when, which] of [...each('later'), ...each('lightly').slice(1), ['be
     // Any three letters stand somewhere in bytes written as text.
     .map(([p, text]): [string, string] => [p, text.replace(/[\w+/=]{200,}/g, '')]);
   // The page's own script has it written another way. No three letters of any word of it stand anywhere.
-  const parts = [...words, code.join('')].flatMap((word) =>
-    Array.from({ length: word.length - 2 }, (_, i) => word.slice(i, i + 3)),
-  );
-  assert.deepEqual(standsIn(files, new RegExp(parts.join('|'), 'g')).slice(0, 20), []);
+  const lettersOf = (word: string, many: number) =>
+    Array.from({ length: word.length - many + 1 }, (_, i) => word.slice(i, i + many));
+  // Of the long one six letters are asked for: so many threes stand somewhere in the bytes of a picture.
+  const parts = [...[...words, code.join('')].flatMap((word) => lettersOf(word, 3)), ...lettersOf(pass, 6)];
+  assert.deepEqual(standsIn(files, new RegExp([...parts, 'WQJZK'].join('|'), 'g')).slice(0, 20), []);
   // What changed on the page is told all the same.
   const logs = files.filter(([p]) => p.endsWith('/log.jsonl')).map(([, text]) => text);
-  assert.equal(logs.filter((text) => /"k":"delta".*"text":"\*{6}/.test(text)).length, 18);
+  assert.equal(logs.filter((text) => /"k":"delta".*"text":"\*{6}/.test(text)).length, 27);
 });
 
 test('a secret the page cuts in pieces with a tag is in no file, whole or in pieces', async (t) => {

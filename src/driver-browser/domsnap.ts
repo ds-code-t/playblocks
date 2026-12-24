@@ -348,6 +348,8 @@ const contrastOf = (fg: string, bg: string): number => {
 };
 /** Whether words of a colour hardly show on another. */
 const faint = (fg: string, bg: string): boolean => contrastOf(fg, bg) < 2;
+/** As strong as a see-through ground has to be at least to take words out of sight that show on what is under it. */
+const TINT = 0.25;
 const mix = (c: string, backdrop: string, f: (a: number, b: number) => number) => {
   const a = c.split(',').map(Number);
   const b = backdrop.split(',').map(Number);
@@ -480,7 +482,8 @@ interface Ground {
 
 /**
  * One of the things words stand on, over the others: a colour, as strong as it is drawn there; those of a
- * gradient, of which any may lie at a place, or none (`some`); none at all for a picture that tells none.
+ * gradient, of which any may lie at a place, or none (`some`), as of what a style cuts to a shape; none at all
+ * for a picture that tells none.
  */
 interface Layer {
   colours?: Rgba[];
@@ -1774,7 +1777,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     let { bg, image }: Ground = effectiveBg(el);
     const blend = blendOf(el);
     if (fg && blend) return { fg, ...groundUnder(el, fg, blend) };
-    if (fg && faint(fg, bg!)) ({ bg, image } = groundUnder(el, fg));
+    const lost = !!fg && faint(fg, bg!);
+    if (fg && (lost || mayLieOver(el, fg))) {
+      const under = groundUnder(el, fg);
+      if (lost || (under.bg && faint(fg, under.bg))) ({ bg, image } = under);
+    }
     if (bg) fg = shownIn(el, fg, bg);
     return fg ? { fg, bg, image } : undefined;
   };
@@ -2236,6 +2243,49 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     }
     return [...(grounds[di].get('all') ?? []), ...(grounds[di].get(row(y)) ?? [])];
   };
+  /** The window's own ground is under everything, wherever it ends. */
+  const isWindow = (n: Nd): boolean => n.name === 'HTML' || n.name === 'BODY';
+  /** Whether a box is at a place, by each part it is drawn in. */
+  const isAt = (n: Nd, x: number, y: number): boolean => {
+    const parts = partsOf(n);
+    return (parts?.length ? parts : [n.box!]).some((b) => within(b, x, y));
+  };
+  /** The lines an element's own words are drawn in, the first of them. */
+  const ownLines = (el: Nd): Box[] => {
+    // What a style draws holds its words itself; the page in a frame is all over it.
+    const runs: Box[] = el.pseudo
+      ? (el.runs ?? [])
+      : el.contentDoc !== undefined && el.box
+        ? [el.box]
+        : runsIn(el).flatMap(({ node, run }) => (node.parent === el ? [run] : []));
+    return runs.slice(0, 5);
+  };
+  /**
+   * What words of a colour hardly show on, by that colour and the row of the page: a ground of nearly the same, or
+   * one that shows some of what is under it, but for a tint, which takes no words out of sight that show without it.
+   */
+  const alike = new Map<string, Nd[]>();
+  /**
+   * Whether words that show on the boxes round them may lie on something of their own colour that is none of
+   * those: a sheet beside them, drawn between the two. Only then is it worked out what is under them.
+   */
+  const mayLieOver = (el: Nd, fg: string): boolean => {
+    // The reader in the page knows no layers, so not what is drawn between two others.
+    if (el.paint === undefined) return false;
+    const [line] = ownLines(el);
+    if (!line) return false;
+    const [x, y] = [line.x + line.w / 2, line.y + line.h / 2];
+    const key = `${el.doc} ${Math.floor(y / 256)} ${fg}`;
+    let near = alike.get(key);
+    if (!near) {
+      const hides = ({ colours }: Layer) =>
+        colours?.some((c) => c.a >= TINT && (c.a < 1 || faint(fg, plain(c))));
+      near = groundsAt(el.doc, y).filter((n) => !isWindow(n) && given.get(n)!.some(hides));
+      alike.set(key, near);
+    }
+    const order = orderOf(el.doc);
+    return near.some((n) => within(n.box!, x, y) && !order.holds(n, el));
+  };
   /**
    * What an element's words stand on: what is drawn last under them, which may be no box round them (a
    * button's own ::before, a box beside them, a photo), and what shows through that. Of several places,
@@ -2245,13 +2295,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     cutOff();
     const order = orderOf(el.doc);
     const inFrame = el.contentDoc !== undefined && !!el.box;
-    /** The window's own is under everything, wherever it ends. */
-    const window = (n: Nd) => n.name === 'HTML' || n.name === 'BODY';
     const last: Layer[] = [];
     let dialog: Nd | undefined;
     for (let e: Nd | undefined = el; e && !dialog; e = ofEl(e.parent))
       if (opts.topLayer?.has(e.backend)) dialog = e;
-      else if (window(e)) last.push(...layersOf(e));
+      else if (isWindow(e)) last.push(...layersOf(e));
     const frame = showsThrough(el.doc);
     // Nobody knows here what a frame read by itself stands on, nor how a dialog's backdrop dims the page under it.
     const { bg, image }: Ground = frame
@@ -2273,12 +2321,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         }
       return { much, some };
     };
-    const at = (x: number, y: number): Ground & { fg?: string } => {
+    const at = (near: Nd[], x: number, y: number): Ground & { fg?: string } => {
       const cut = (n: Nd) => !!n.clipTo && !within(n.clipTo, x, y);
       const away = cut(el);
-      const under = groundsAt(el.doc, y).filter((n) => {
-        const parts = partsOf(n);
-        if (window(n) || !(parts?.length ? parts : [n.box!]).some((b) => within(b, x, y))) return false;
+      const under = near.filter((n) => {
+        if (!isAt(n, x, y)) return false;
         // A box round it cuts it off there, and not the words; and what a dialog lies over shows through it as dimmed.
         if ((!away && cut(n)) || (dialog && !order.holds(dialog, n))) return false;
         // The reader in the page knows no layers: what is placed behind says so.
@@ -2314,13 +2361,15 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         fg: ink,
       };
     };
-    // What a style draws holds its words itself; the page in a frame is all over it.
-    const runs: Box[] = el.pseudo
-      ? (el.runs ?? [])
-      : inFrame
-        ? [el.box!]
-        : runsIn(el).flatMap(({ node, run }) => (node.parent === el ? [run] : []));
-    const places = runs.slice(0, 5).map((run) => at(run.x + run.w / 2, run.y + run.h / 2));
+    const places = ownLines(el).flatMap((line) => {
+      const [y, end] = [line.y + line.h / 2, line.x + line.w];
+      const near = groundsAt(el.doc, y).filter(
+        (n) => !isWindow(n) && n.box!.x < end && line.x < n.box!.x + n.box!.w,
+      );
+      // Where one of them ends in the line, both ends of it are looked at too.
+      const ends = near.some((n) => n.box!.x > line.x || n.box!.x + n.box!.w < end);
+      return (ends ? [0.5, 0.1, 0.9] : [0.5]).map((part) => at(near, line.x + line.w * part, y));
+    });
     if (!places.length) return { bg: effectiveBg(el).bg };
     const shows = (g: Ground & { fg?: string }) => contrastOf(g.fg ?? fg, g.bg!);
     return places.reduce((a, b) => (!a.bg || (b.bg && shows(b) <= shows(a)) ? a : b));

@@ -2,6 +2,7 @@
 // any other and converted to it without going through text.
 import {
   COLOR_NAMES,
+  COLOR_WRITTEN,
   colorDistance,
   colorHex,
   colorHsl,
@@ -15,6 +16,8 @@ import { refused, type ValueTypeDef } from '../valuetypes.ts';
 const HEX = String.raw`#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b`;
 const RGB = /rgba?\([^)]*\)/i;
 const HSL = /hsla?\([^)]*\)/i;
+/** Any of a browser's functions that write a colour, `rgb()` and `hsl()` among them. */
+const WRITTEN = new RegExp(`\\b${COLOR_WRITTEN.source}`, 'i');
 const NAME = new RegExp(
   `\\b(?:${[...COLOR_NAMES.keys()].sort((a, b) => b.length - a.length).join('|')})\\b`,
   'i',
@@ -32,8 +35,8 @@ export const COLORS: ValueTypeDef[] = [
   {
     name: 'color',
     about:
-      'A colour: red, green and blue with transparency, written as hex, rgb(), hsl() or a CSS colour name, and compared by how different it looks (a difference a person can just notice counts as the same).',
-    writings: [HEX, RGB, HSL, NAME],
+      'A colour: red, green and blue with transparency, written as hex, a function of CSS (rgb(), hsl(), oklch(), oklab(), lch(), lab(), color()) or a CSS colour name, and compared by how different it looks (a difference a person can just notice counts as the same).',
+    writings: [HEX, WRITTEN, NAME],
     read,
     write: (p) => colorRgb(p as Rgba),
     members: {
@@ -66,8 +69,10 @@ export const COLORS: ValueTypeDef[] = [
       '#d32f2f': 'rgb(211, 47, 47)',
       'rgb(0, 128, 0)': 'rgb(0, 128, 0)',
       rebeccapurple: 'rgb(102, 51, 153)',
+      'oklch(1 0 0)': 'rgb(255, 255, 255)',
+      'color(srgb 0 0 0 / 0.4)': 'rgba(0, 0, 0, 0.4)',
     },
-    refuses: { reddish: 'color', 'rgb(1, 2)': 'color' },
+    refuses: { reddish: 'color', 'rgb(1, 2)': 'color', 'lab(room 3)': 'color' },
     generate: () =>
       `#${Math.floor(Math.random() * 0xffffff)
         .toString(16)

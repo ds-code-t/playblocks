@@ -23,7 +23,7 @@ import {
   typeTags,
 } from '../element-types/index.ts';
 import { isNotComparable, leavesOpen } from '../lexicon/index.ts';
-import { type ChangeEntry, feedOf, type HolderName, lettersOf, type Sought } from '../watch/index.ts';
+import { feedOf, type HolderName, lettersOf, type PlacedEntry, type Sought } from '../watch/index.ts';
 import { PbError, reaches } from '../registry/index.ts';
 import { applyOverrides, holdRead, Snapshot, type SNode, sourceLevel } from '../snapshot/index.ts';
 import { reachOf } from '../settings/index.ts';
@@ -53,8 +53,8 @@ export async function recordChanges(page: Page | undefined): Promise<void> {
   }
 }
 
-/** The page's change log since a moment. */
-export async function changesSince(page: Page, since: number): Promise<ChangeEntry[]> {
+/** The page's change log since a moment, with the words round each change. */
+export async function changesSince(page: Page, since: number): Promise<PlacedEntry[]> {
   return feedOf(page).changes(since);
 }
 

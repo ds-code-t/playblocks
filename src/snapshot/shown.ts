@@ -23,14 +23,20 @@ export interface PageWords {
 /** Fields whose value is no words: ticked, dragged or picked. */
 const NO_WORDS = /^(checkbox|radio|range|color|file|image|hidden)$/;
 
+/** Whether an element is a password box of an app, which says to nobody what stands in it. */
+export const isUntold = (n: SNode): boolean => !!n.secret && n.el.hasAttribute(ATTR.path);
+
+/** Whether what stands in a field is drawn as dots, which tell nobody what it is: a password box, an app's too. */
+export const showsDots = (n: SNode): boolean =>
+  isUntold(n) || (n.tag === 'input' && (n.el.getAttribute('type') ?? '').toLowerCase() === 'password');
+
 /** What a field or a button that is an input shows, `value` standing in it; undefined for what is no such control. */
 export function fieldWords(n: SNode, value = n.value): string | undefined {
   if (n.tag !== 'input' && n.tag !== 'textarea' && n.tag !== 'select') return undefined;
   const type = n.tag === 'input' ? (n.el.getAttribute('type') ?? 'text').toLowerCase() : '';
   if (NO_WORDS.test(type)) return '';
   if (/^(submit|button|reset)$/.test(type)) return n.name;
-  // What is typed into a password box is dots.
-  if (value) return type === 'password' ? '' : value;
+  if (value) return showsDots(n) ? '' : value;
   if (NO_PROMPT.test(type)) return '';
   return n.el.getAttribute(ATTR.words) ?? n.el.getAttribute('placeholder') ?? '';
 }

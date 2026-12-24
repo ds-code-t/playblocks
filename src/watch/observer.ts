@@ -33,16 +33,22 @@ export interface ChangeEntry {
   value?: string;
 }
 
-/** An entry as the observer keeps it. */
-export interface KeptEntry extends ChangeEntry {
-  /** Its element, by number. */
-  el: number;
-  /** The page's words on either side of its own: a value may begin or go on there (`Sek<b>ret</b>`). */
-  beside?: [before: string, after: string];
+/** An entry with the words its own stood among. */
+export interface PlacedEntry extends ChangeEntry {
+  /** The page's texts on either side of its own, as they follow each other: a value may begin or go on there (`Sek<b>ret</b>`). */
+  beside?: [before: string[], after: string[]];
   /** The text as the page wrote it, where a style draws other letters: a mask looks for what was written. */
   written?: string;
+}
+
+/** An entry as the observer keeps it. */
+export interface KeptEntry extends PlacedEntry {
+  /** Its element, by number. */
+  el: number;
   /** When its element was taken out of the document, where it was. */
   gone?: number;
+  /** The page may not have answered a secret typed into it yet: words beside its own may tell how that begins. */
+  early?: true;
 }
 
 /** What the change log answers. */
@@ -631,7 +637,8 @@ export function feedObserver(
     if (words.length > 1) says.push(words.join(' '));
     if (styled.some((text, i) => text !== words[i])) says.push(styled.join(''), styled.join(' '));
     says.push(...new Set(said));
-    const beside = says[0].length < 100 ? { beside: wordsRound(el) } : {};
+    const beside =
+      says[0].length < 100 ? { beside: wordsRound(el).map((t) => t.join('')) as [string, string] } : {};
     const drawn = told ? { says, fields: fieldsRound(own), ...beside } : undefined;
     drawnThen.set(el, { any, drawn });
     return drawn;
@@ -775,34 +782,45 @@ export function feedObserver(
       if ((l as HTMLLabelElement).control === e) out.push(l as HTMLLabelElement);
     return out;
   };
-  /** So many letters are kept of what stands before an element's text, and as many of what comes after it. */
+  /** So many letters at least are kept of what stands before an element's text, and as many of what comes after it. */
   const LETTERS_ROUND = 80;
   /**
    * The page's words before an element's text and after it, whatever elements they stand in: a value the page
-   * cuts into elements, one inside another too, is whole there, and each of them says a part of it.
+   * cuts into elements, one inside another too, is whole there, and each of them says a part of it. The last of
+   * these texts goes on to the end of its word, however long: one cut there would keep a part of a secret, and
+   * nobody finds that by itself.
    */
-  const wordsRound = (el: Element): [before: string, after: string] => {
-    const texts = document.createTreeWalker(el.getRootNode(), NodeFilter.SHOW_TEXT);
-    const said = (next: () => Node | null, add: (out: string, text: string) => string): string => {
-      let out = '';
-      for (let i = 0, t = next(); t && i < 50 && out.length < LETTERS_ROUND; i++, t = next())
-        if (!/^(script|style|template|noscript)$/.test(t.parentElement?.localName ?? ''))
-          out = add(out, (t as Text).data.replace(/\s+/g, ' '));
-      return out;
+  const wordsRound = (el: Element): [before: string[], after: string[]] => {
+    const walker = document.createTreeWalker(el.getRootNode(), NodeFilter.SHOW_TEXT);
+    /** The texts on one side, the nearest first; `cut` gives of one no more than so many letters and the word there. */
+    const said = (next: () => Node | null, cut: (text: string, most: number) => string): string[] => {
+      const texts: string[] = [];
+      let letters = 0;
+      for (let i = 0, t = next(); t && i < 50 && letters < LETTERS_ROUND; i++, t = next()) {
+        if (/^(script|style|template|noscript)$/.test(t.parentElement?.localName ?? '')) continue;
+        const text = cut((t as Text).data.replace(/\s+/g, ' '), LETTERS_ROUND - letters);
+        letters += text.length;
+        if (text) texts.push(text);
+      }
+      return texts;
     };
-    texts.currentNode = el;
+    walker.currentNode = el;
     const before = said(
-      () => texts.previousNode(),
-      (out, text) => (text + out).slice(-LETTERS_ROUND),
+      () => walker.previousNode(),
+      (text, most) =>
+        text.length > most ? text.slice(text.lastIndexOf(' ', text.length - most - 1) + 1) : text,
     );
     let last: Node = el;
     while (last.lastChild) last = last.lastChild;
-    texts.currentNode = last;
+    walker.currentNode = last;
     const after = said(
-      () => texts.nextNode(),
-      (out, text) => (out + text).slice(0, LETTERS_ROUND),
+      () => walker.nextNode(),
+      (text, most) => {
+        const end = text.indexOf(' ', most);
+        return end < 0 ? text : text.slice(0, end);
+      },
     );
-    return [before, after];
+    return [before.reverse(), after];
   };
   const log: KeptEntry[] = [];
   const elOf = new WeakMap<KeptEntry, Element>();
@@ -899,6 +917,7 @@ export function feedObserver(
       t: Date.now(),
       el: numberOf(el),
       ...(noted && /\S/.test(text) ? { beside: wordsRound(el) } : {}),
+      ...(secrets.length ? { early: true as const } : {}),
       text: drawn ?? text,
       ...(drawn !== undefined ? { written: text } : {}),
       name,

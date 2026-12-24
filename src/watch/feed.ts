@@ -57,6 +57,7 @@ import {
   type LeftLog,
   type ObserverApi,
   type ObserverConfig,
+  type PlacedEntry,
   type Trail,
   type TurnRow,
 } from './observer.ts';
@@ -117,8 +118,8 @@ interface ChangeFeed {
   newRoots(): Promise<boolean>;
   /** Keep a part of the observer on this page from now on: the log, the input rows, the slow frames, the count. */
   keep(part: keyof FeedParts): Promise<void>;
-  /** What appeared, changed or went away since a moment (needs the log kept). */
-  changes(since: number): Promise<ChangeEntry[]>;
+  /** What appeared, changed or went away since a moment, with the words round each (needs the log kept). */
+  changes(since: number): Promise<PlacedEntry[]>;
   /**
    * What an element said or showed since a moment and no more (needs the log kept), each with how that element
    * stands now: none where it was taken out or hidden. With `standing`, what stood there already at that moment too.
@@ -562,12 +563,12 @@ class PageFeed implements ChangeFeed {
     return () => this.#rows.delete(fn);
   }
 
-  changes(since: number): Promise<ChangeEntry[]> {
+  changes(since: number): Promise<PlacedEntry[]> {
     return own('watch', async () =>
       (await this.#changes(since))
         .flat()
         .sort((a, b) => a.t - b.t)
-        .map(asTold),
+        .map(({ el, gone, early, ...e }) => e),
     );
   }
 
@@ -609,7 +610,7 @@ class PageFeed implements ChangeFeed {
       .filter((l) => !logs.some((log) => log?.doc === l.doc))
       .map(async ({ doc, entries, t }) =>
         seenIn(
-          maskedLog({ doc, entries: entries.map((e) => ({ ...e, gone: e.gone ?? t })) }).entries,
+          this.#masked({ doc, entries: entries.map((e) => ({ ...e, gone: e.gone ?? t })) }).entries,
           await this.#onShow(doc),
         ),
       );
@@ -681,6 +682,10 @@ class PageFeed implements ChangeFeed {
     return all.some((d) => d.top) ? new PastPage(all) : undefined;
   }
 
+  #masked(log: KeptLog): ReturnType<typeof maskedLog> {
+    return maskedLog(log, (text) => this.tells(text));
+  }
+
   /** What one document's observer kept since a moment, with what was not looked through yet, masked. */
   async #log(doc: Doc, since: number): Promise<KeptLog | undefined> {
     let kept: KeptLog;
@@ -689,7 +694,7 @@ class PageFeed implements ChangeFeed {
     } catch {
       return undefined;
     }
-    const { entries, secret } = maskedLog(kept);
+    const { entries, secret } = this.#masked(kept);
     // A field that held a known secret is a secret field from now on: what the log kept of it is
     // redacted there too, whatever was typed on the way to the secret.
     if (secret.size) await this.#ask(doc, 'secret', JSON.stringify([...secret]));
@@ -736,8 +741,14 @@ function withoutSecrets(states: Stood[]): Stood[] {
   );
 }
 
-/** What a document kept, with every known secret masked, and the elements that held one, by number. */
-function maskedLog({ doc, entries: kept }: KeptLog): { entries: KeptEntry[]; secret: Set<number> } {
+/**
+ * What a document kept, with every known secret masked, and the elements that held one, by number. `tells`: whether
+ * a text says how a secret begins that was typed into the page.
+ */
+function maskedLog(
+  { doc, entries: kept }: KeptLog,
+  tells: (text: string) => boolean,
+): { entries: KeptEntry[]; secret: Set<number> } {
   for (const { el, written, text, value } of kept)
     for (const said of [written ?? text, value]) if (said) masker.follow(said, `${doc}.${el}`);
   const secret = new Set(
@@ -747,10 +758,17 @@ function maskedLog({ doc, entries: kept }: KeptLog): { entries: KeptEntry[]; sec
   const entries = kept.map((e) => {
     // Where a style draws other letters, the mask looks for what the page wrote.
     const wrote = e.written ?? e.text;
-    const left = masked(e.beside ? masker.pieces([e.beside[0], wrote, e.beside[1]])[1] : wrote);
+    const [before, after] = e.beside ?? [[], []];
+    const texts = e.beside ? masker.pieces([...before, wrote, ...after]) : [wrote];
+    const own = masked(texts[before.length]!);
+    // An element beside it that still shows the first letter of a secret is noted once the page has answered, as any.
+    const told = texts.map((text) => (e.early && tells(text) ? '…' : text));
+    const beside: KeptEntry['beside'] = [told.slice(0, before.length), told.slice(before.length + 1)];
     return {
       ...e,
-      text: left !== wrote ? left : masked(e.text),
+      ...(e.beside ? { beside } : {}),
+      ...(e.written !== undefined ? { written: own } : {}),
+      text: own !== wrote ? own : masked(e.text),
       name: masked(e.name),
       ...(e.value !== undefined ? { value: secret.has(e.el) ? '[redacted]' : masked(e.value) } : {}),
     };
@@ -758,8 +776,8 @@ function maskedLog({ doc, entries: kept }: KeptLog): { entries: KeptEntry[]; sec
   return { entries, secret };
 }
 
-/** An entry of the log as whoever asks is told of it. */
-const asTold = ({ el, beside, written, gone, ...e }: KeptEntry): ChangeEntry => e;
+/** What an entry of the log says of its element alone. */
+const asTold = ({ el, beside, written, gone, early, ...e }: KeptEntry): ChangeEntry => e;
 
 /** What an observer says of its document's changes alone (`ObserverApi.at`): its count and its start. */
 const treeOf = (at: string): string => {

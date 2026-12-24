@@ -247,3 +247,46 @@ test('a frame of another site, a picture under words, and a ground with none on 
   assert.doesNotMatch(await why('the "Shade" Button'), /no ink/);
   assert.match(await why('the "Ghost" Button'), /no ink/);
 });
+
+test('words that show on the boxes round them are lost on a sheet of their colour drawn between the two', async (t) => {
+  const page = await open(t);
+  const host = driverHost(new BrowserDriver(page), process.cwd());
+  /** Each sheet by its style, on a white page: whether black words over it are in sight. */
+  const sheets: Record<string, [style: string, seen: boolean]> = {
+    'the colour of the words': ['inset: 0; background: #000', false],
+    'nearly it': ['inset: 0; background: rgba(0, 0, 0, 0.98)', false],
+    'another colour': ['inset: 0; background: #9cf', true],
+    'a tint of it': ['inset: 0; background: rgba(0, 0, 0, 0.1)', true],
+    'under the first half of the words and the middle': [
+      'inset: 0 auto 0 0; width: 100px; background: #000',
+      true,
+    ],
+    'beside them': ['inset: 0 0 0 200px; background: #000', true],
+    'cut off by a box round it': ['inset: 0; margin-left: 300px; width: 90px; background: #000', true],
+    'in a shape a style cuts': ['inset: 0; clip-path: inset(0 90% 0 0); background: #000', true],
+    'faded out': ['inset: 0; opacity: 0.02; background: #000', true],
+  };
+  const row = ([style]: [string, boolean], k: number) =>
+    `<div><i style="${style}"></i><b>row ${k} of words.</b></div>`;
+  await page.setContent(`<style>
+      body { margin: 0; background: #fff; color: #000; font: 16px monospace; }
+      div { position: relative; height: 24px; } i { position: absolute; } b { position: relative; }
+    </style>${Object.values(sheets).map(row).join('')}
+    <div style="width: 390px; overflow: hidden"><i style="left: 390px; width: 300px; height: 24px; background: #000"></i></div>
+    <div style="width: 390px; margin-top: -24px; left: 400px"><b>past a shut box.</b></div>`);
+  const wrong: string[] = [];
+  const said: [string, string, boolean][] = Object.entries(sheets).map(([name, [, seen]], k) => [
+    name,
+    `row ${k} of words.`,
+    seen,
+  ]);
+  for (const [name, words, seen] of [
+    ...said,
+    ['a box that cuts its sheet off', 'past a shut box.', true],
+  ] as const) {
+    const is = await holds(runSentence(page, `ensure the "${words}" Text is visible`, quick));
+    const none = await holds(runOnDriver(host, `ensure no Text contains "${words}"`, quick));
+    if (is !== seen || none === seen) wrong.push(`${name}: ${is ? 'seen' : 'not seen'}, ${none}`);
+  }
+  assert.deepEqual(wrong, []);
+});

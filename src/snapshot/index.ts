@@ -131,7 +131,7 @@ export {
   tickedPartly,
   UNNAMED_BUTTON,
 } from './roles.ts';
-export { labelTied, opensOf } from './belongs.ts';
+export { isItsWords, labelTied, opensOf } from './belongs.ts';
 export { type NumberPart, partKinds } from './drawndate.ts';
 export { goesOn, wordsDrawn } from './drawnlist.ts';
 export { pressOn } from './faces.ts';
@@ -155,6 +155,7 @@ export {
   type PageWords,
   pageWords,
   readings,
+  showsDots,
   showsNow,
   wordsRead,
 } from './shown.ts';

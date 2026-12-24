@@ -119,6 +119,9 @@ test('what stands in a password box of an app is told by nobody, so no check of 
       /cannot tell .*an app says to nobody what stands in its password box/,
       line,
     );
+  // Dots are no words, so every Text of the window can be asked, and a loop goes over the box.
+  await run('ensure no Text contains "hunter2", then ensure any Text contains "done"');
+  await run('ensure exactly 4 Textboxes are visible, then for every Textbox, click it');
   // It is there, it is a field, and a person types in it.
   await run(`ensure ${box} is visible`);
   await run(`ensure ${box} is enabled`);

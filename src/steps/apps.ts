@@ -20,10 +20,9 @@ import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import type { TestInfo } from '@playwright/test';
 import { currentTestInfo as currentInfo } from '../data/index.ts';
 import type { Driver } from '../driver/index.ts';
-import { recordEvent } from '../records/index.ts';
+import { onTextRows, recordEvent } from '../records/index.ts';
 import { later, PbError, toldShort } from '../registry/index.ts';
-import { applyOverrides, type SNode, Snapshot } from '../snapshot/index.ts';
-import { maskText } from '../template/index.ts';
+import { applyOverrides, Snapshot } from '../snapshot/index.ts';
 import type { AppRef } from './grammar.ts';
 import type { DriverHost } from './finder.ts';
 import { appOfFocus, focusHere, goTo, withApp } from './focus.ts';
@@ -265,24 +264,11 @@ async function noteDesktopChanges(
   read: () => Promise<Snapshot>,
   { key: tab, driver }: Pick<App, 'key' | 'driver'>,
 ): Promise<void> {
-  const key = (n: SNode) => `${n.role}\u0001${n.name}`;
-  const count = (s: Snapshot) => {
-    const m = new Map<string, SNode[]>();
-    for (const n of s.nodes) if (n.level !== 'hidden') m.set(key(n), [...(m.get(key(n)) ?? []), n]);
-    return m;
-  };
-  const a = count(prev);
-  const b = count(now);
-  const t = Date.now();
-  const changes: { t: number; kind: 'appear' | 'hide'; text: string; name: string; role: string }[] = [];
-  for (const [k, ns] of b)
-    for (const n of ns.slice((a.get(k) ?? []).length))
-      changes.push({ t, kind: 'appear', text: toldShort(n.text, 200), name: maskText(n.name), role: n.role });
-  for (const [k, ns] of a)
-    for (const n of ns.slice((b.get(k) ?? []).length))
-      changes.push({ t, kind: 'hide', text: toldShort(n.text, 200), name: maskText(n.name), role: n.role });
+  const { windowChanges } = await later(() => import('./appchanges.ts'));
+  const { changes, rows } = windowChanges(prev, now);
   if (!changes.length) return;
-  recordEvent({ type: 'delta', tab, changes: changes.slice(0, 200) });
+  recordEvent({ type: 'delta', tab, changes });
+  onTextRows(rows);
   const shown = changes.find((c) => c.kind === 'appear' && NOTABLE_DESKTOP.has(c.role));
   if (shown) {
     const { attachPicture } = await later(() => import('./run.ts'));

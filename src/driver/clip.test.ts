@@ -21,6 +21,9 @@ test('a clip that leaves nothing to paint is told from one that leaves something
     // Half of a picture beside its other half.
     'inset(0px 50% 0px 0px)',
     'inset(60% 20px 0px)',
+    // A bar filled in part, some of five stars; a rounding is no side.
+    'inset(0px 60% 0px 30px)',
+    'inset(0% round 100%)',
     'circle(40%)',
     'polygon(0px 0px, 100% 0px, 50% 100%)',
     'polygon(calc(10px + 1%) 0px, 100% 0px, 50% 100%)',

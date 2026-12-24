@@ -4,24 +4,31 @@
 // another key would stand in clear beside it, and nobody would find that key once a later test tells of it. And a
 // test that has no secret would lose words, styles and pictures to it.
 import { type Begun, MASK, maskAll, maskedValues, WORD } from '../template/index.ts';
-import type { StampedEvent } from './events.ts';
-import { hashSecret, ToldSecrets, type ToldValues } from './told.ts';
+import type { StampedEvent, TextRow } from './events.ts';
+import { hashSecret, partsAcross, ToldSecrets, type ToldValues } from './told.ts';
 
 type Stretch = [from: number, to: number];
 /** Where the values told of stand in a text. */
 type Stretches = (text: string) => Stretch[];
 
+/** The words of a text in which one of these stretches of it stands. */
+const wordsAt = (text: string, found: Stretch[]): string[] =>
+  found.length
+    ? [...text.matchAll(WORD)]
+        .filter(({ 0: word, index }) => found.some(([a, b]) => a < index + word.length && b > index))
+        .map(([word]) => word)
+    : [];
+
 /** The words of some parts of a text, by where they stand, in which one of these values goes on past its part. */
 const cutWords = (text: string, parts: Stretch[], found: Stretch[]): string[] =>
-  parts.flatMap(([from, to]) => {
-    const mine = found.filter(([a, b]) => a < to && b > from && (a < from || b > to));
-    return mine.length
-      ? [...text.slice(from, to).matchAll(WORD)]
-          .map((m) => ({ word: m[0], at: from + m.index }))
-          .filter(({ word, at }) => mine.some(([a, b]) => a < at + word.length && b > at))
-          .map(({ word }) => word)
-      : [];
-  });
+  parts.flatMap(([from, to]) =>
+    wordsAt(
+      text.slice(from, to),
+      found
+        .filter(([a, b]) => a < to && b > from && (a < from || b > to))
+        .map(([a, b]): Stretch => [a - from, b - from]),
+    ),
+  );
 
 /** The words that a page's elements and the texts in them cut a value into, by its markup. */
 export function cutInPage(html: string, stretches: Stretches): string[] {
@@ -45,21 +52,14 @@ export function cutInPage(html: string, stretches: Stretches): string[] {
   return found.length ? cutWords(text, parts, found) : [];
 }
 
-/** The same of texts of which one stands in another, as those of elements one inside another do. */
-export function cutInTexts(texts: string[], stretches: Stretches): string[] {
-  const each = [...new Set(texts)];
-  return each.flatMap((whole) => {
-    const found = stretches(whole);
-    if (!found.length) return [];
-    const parts = each.flatMap((part) => {
-      const at: Stretch[] = [];
-      if (part.trim().length >= 3 && part.length < whole.length)
-        for (let i = whole.indexOf(part); i >= 0; i = whole.indexOf(part, i + 1))
-          at.push([i, i + part.length]);
-      return at;
-    });
-    return cutWords(whole, parts, found);
-  });
+/** The same of texts that follow each other on a page or in a window, in the letters a style draws too. */
+export function cutInRow({ texts, drawn }: TextRow, stretches: Stretches): string[] {
+  const parts = partsAcross(texts, stretches);
+  const words = texts.flatMap((text, i) => wordsAt(text, parts[i]!));
+  // Each letter stands where it was written, but where a style makes two of one (`ß`).
+  return drawn && drawn.as.length === texts[drawn.at]!.length
+    ? [...words, ...wordsAt(drawn.as, parts[drawn.at]!)]
+    : words;
 }
 
 export class ShownParts {

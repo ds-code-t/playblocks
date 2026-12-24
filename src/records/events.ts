@@ -131,7 +131,7 @@ function append(ti: TestInfo, event: PbEvent, when = whenNow()): void {
   };
   appendFileSync(file, JSON.stringify(stamped) + '\n');
   // A block's live reporting sends the same event, as it happens.
-  const live = liveTargetNow();
+  const live = event.type === 'around' ? undefined : liveTargetNow();
   if (live)
     sendLive(
       {
@@ -272,6 +272,23 @@ export function onHeldSecrets(values: string[]): void {
 /** Report the words a page cuts a masked value into: its change feed and the runner's page of the failure tell of each. */
 export function onCutSecrets(words: string[]): void {
   if (words.length) reportSecrets({ hashes: words.map(hashSecret), sums: [] }, { part: true });
+}
+
+/** Texts that follow each other on a page or in a window, as it writes them, at a moment. */
+export interface TextRow {
+  t: number;
+  texts: string[];
+  /** The one of them that a style draws in other letters, by its place, and those letters. */
+  drawn?: { at: number; as: string };
+}
+
+/**
+ * Report what stood round what changed on a page or in a window. A value that only a later line, or a later
+ * test, says is a secret may be cut between these texts, and nobody finds it in a part of it: the reporter looks
+ * for it in the row. It is kept in the test's events alone, which no record shows and no live report is sent.
+ */
+export function onTextRows(rows: TextRow[]): void {
+  if (rows.length && process.env[RUN_KEY]) recordEvent({ type: 'around', around: rows });
 }
 
 /** Tell the reporter of values; with no reporter of ours in the run, nobody asks. */

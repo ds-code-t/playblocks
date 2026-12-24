@@ -12,12 +12,12 @@ const SECRET = 'ZQ7x-Vault9';
 const PAGE = `<!doctype html><title>Shop</title><body>
 <label>Card secret <input id="c"></label><button id="b">Pay</button>
 <p id="echo">nothing</p><div id="glued"><span>as</span><b></b></div><div id="made"></div><p id="now-and-then">-</p>
-<p id="late">-</p><p id="hint"></p><ul id="list"></ul>
+<p id="late">-</p><p id="slow">-</p><p id="hint"></p><ul id="list"></ul>
 <div role="status" id="status" style="display:none;position:fixed;right:10px;top:10px;width:300px;padding:9px;background:#222;color:#fff"></div>
 <script>
 const $ = (id) => document.getElementById(id);
 const c = $('c');
-let waiting;
+let waiting, slow;
 c.addEventListener('input', () => {
   const v = c.value;
   $('echo').textContent = 'typed ' + v;
@@ -27,6 +27,9 @@ c.addEventListener('input', () => {
     $('now-and-then').textContent = 'then ' + v;
     waiting = setTimeout(() => { waiting = 0; $('now-and-then').textContent = 'then ' + c.value; }, 150);
   }
+  if (!slow) $('slow').textContent = 'slow ' + v;
+  clearTimeout(slow);
+  slow = setTimeout(() => { $('slow').textContent = 'slow ' + c.value; }, 120);
   requestAnimationFrame(() => { $('late').textContent = 'late ' + v; });
   $('status').style.display = 'block';
   $('status').textContent = 'Looking for ' + v;
@@ -76,8 +79,8 @@ test('a run keeps no beginning of a secret the page repeats as it is typed', asy
   for (const [p, text] of files) {
     // A database holds bytes that are no text: one letter in them says nothing.
     const begins = p.endsWith('.db')
-      ? /(typed |then |late |for |Find |q=)ZQ?(?![\w])|ZQ7/g
-      : /(typed |then |late |for |Find |q=|"|as|made|>)ZQ?(?![\w])|ZQ7/g;
+      ? /(typed |then |late |slow |for |Find |q=)ZQ?(?![\w])|ZQ7/g
+      : /(typed |then |late |slow |for |Find |q=|"|as|made|>)ZQ?(?![\w])|ZQ7/g;
     for (const m of text.matchAll(begins))
       told.push(`${p}: ${text.slice(Math.max(0, m.index - 40), m.index + 30)}`);
   }
@@ -95,6 +98,7 @@ test('a run keeps no beginning of a secret the page repeats as it is typed', asy
     'made******',
     'then ******',
     'late ******',
+    'slow ******',
     'Long enough',
     'Paying',
     'Paid',

@@ -61,7 +61,7 @@ A value type: a kind of value, written as a literal, read and compared.
 | `boolean` | True or false; written true, yes or on, or false, no or off, in any case. | `ensure "{{done}}" boolean is "yes"` |
 | `calendar-span` | Calendar time: months and years. How long one is depends on the date it is added to, so it is no duration: one month after January 31 is the end of February. | `1 month` |
 | `code-amount` | Money written as its currency code, then the amount (EUR 12.50). | `EUR 40` |
-| `color` | A colour: red, green and blue with transparency, written as hex, rgb(), hsl() or a CSS colour name, and compared by how different it looks (a difference a person can just notice counts as the same). | `#d32f2f` |
+| `color` | A colour: red, green and blue with transparency, written as hex, a function of CSS (rgb(), hsl(), oklch(), oklab(), lch(), lab(), color()) or a CSS colour name, and compared by how different it looks (a difference a person can just notice counts as the same). | `#d32f2f` |
 | `color-name` | A colour written as a CSS colour name; converting to it gives the name that looks closest. | `red` |
 | `content` | Everything a thing holds as text: the words on it, else what is typed or chosen in it. | `log the "Terms" Section content` |
 | `data` | The root of the value types: a value exactly as it is written or stored, and what a query reads from stored data. Every other value type is a kind of it, so a place that takes data takes any value. Its own tags are what a written value carries when no type is named (it has a length); a type under it reads the writing as something else and takes only its own tags. | `save the "users" data as "users"` |

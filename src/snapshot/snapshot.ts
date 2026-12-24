@@ -8,7 +8,7 @@ import { CELL, columns, rowsApart, TABLE } from './columns.ts';
 import { drawnDate } from './drawndate.ts';
 import { drawnList, listBeside, pickedIn, pressedThrough } from './drawnlist.ts';
 import { faceOf } from './faces.ts';
-import { behind, showsNow } from './shown.ts';
+import { behind, isUntold, showsNow } from './shown.ts';
 import { onlyStyleWords, textsOn, wordsUnseen } from './stylewords.ts';
 import { type HeldRead, heldRead, withApart } from './held.ts';
 import { keepsItsWords, nearWords } from './nearwords.ts';
@@ -546,7 +546,7 @@ export class Snapshot {
    */
   untoldValue(n: SNode): 'cut' | 'secret' | undefined {
     if (n.valueLength !== undefined && !heldRead(this.file)?.values.has(n.ref)) return 'cut';
-    return n.secret && n.el.hasAttribute(ATTR.path) ? 'secret' : undefined;
+    return isUntold(n) ? 'secret' : undefined;
   }
 
   node(ref: string): SNode {

@@ -72,10 +72,10 @@ test('a field is read as it shows, and dots are no words', () => {
   const called = (value: string) => {
     const shown = value ? '' : 'Your password';
     const snap = taken(input(`${prompt} data-pb-value="${value}" data-pb-shown="${shown}"`));
-    return [pageWords(snap).text, wordsIn(snap, snap.node('n1')).includes('Your password')];
+    return [pageWords(snap).text, wordsIn(snap, snap.node('n1')).filter(Boolean)];
   };
-  assert.deepEqual(called(''), ['Your password', true]);
-  assert.deepEqual(called('******'), ['', false]);
+  assert.deepEqual(called(''), ['Your password', ['Your password', 'Your password']]);
+  assert.deepEqual(called('******'), ['', []]);
 });
 
 test("an app's control is read by its name, where a page's label for a screen reader is not", () => {
