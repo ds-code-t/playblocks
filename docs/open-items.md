@@ -2250,10 +2250,10 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by the pass of 5br (`docs/review/2026-12-23-5br-second-pass.md`): 4 to 7 and 9, step 5cq's.
 - Found by the pass of 5bb, its page (`docs/review/2026-12-23-5bb-second-pass.md`): 5, step 5bp's.
 - Small points of the same page that wait for a step: a native option that a class of the page's hides is given among a list's options, and chosen (`noLayoutKind` in `src/driver-browser/domsnap.ts`: Chrome's drawing of the page has no style for an option of a shut list, so the read would have to ask for each); and with no locale a number of three decimals (`7.742`) is typed as it is, which no check can read back (`it could be 7742 or 7.742`).
-- Left by step 5ew, all older than it, in no step:
+- Left by step 5ew, all older than it, step 5gb's, urgent:
   - A key that only a later test tells, cut into elements in a text of over 200 letters with no element of its own round it, stands in parts in the rows of the change log of a test that passed and kept no page: nothing the run kept holds it whole.
   - In an app, each control's text in the change log is asked for a secret by itself (`noteDesktopChanges` in `src/steps/apps.ts`): one that an app cuts into several controls stands there in parts.
-- Found by step 5dj, all older than it:
+- Found by step 5dj, all older than it, step 5gb's (urgent for the second):
   - Words in the colour of a box that is drawn over the boxes round them count as seen, where they would show on those (black words on a black sheet beside them, on a white page): what is right under words is asked only where the boxes round them hardly show them (`faint` in `src/driver-browser/domsnap.ts`). 16 of 2,280 random cases.
   - `ensure any Text contains "hunter2"` holds where that is typed into a password box, which shows dots, and `ensure no Text contains "hunter2"` fails (`wordsIn` in `src/snapshot/query.ts` and the value of a thing in `src/steps/lexrun.ts` give what the field holds).
   - The value type `color` reads no `oklch(…)`, `oklab(…)`, `lab(…)`, `lch(…)` or `color(…)` in a line, though `parseColor` does (`writings` in `src/lexicon/types/color.ts`).
