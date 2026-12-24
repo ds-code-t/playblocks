@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5en of docs/plan.md, urgent for 2 and 3: the rest of what the pass of 5cg found, to completion
 started: 2026-12-24T10:59:35Z
-last seen: 2026-12-24T14:40:08Z
+last seen: 2026-12-24T14:40:11Z
 inbox mark: 2026-12-24T14:35:38Z
 
 ## Log
@@ -17,3 +17,4 @@ inbox mark: 2026-12-24T14:35:38Z
 - 2026-12-24T12:28:45Z all of 5en's findings built and rebased on 6c-13 and 5gu; units, neighbours and docs now
 - 2026-12-24T12:41:21Z 5en: built and rebased on 5gu; its guards and neighbours run on Chrome one file at a time; then put-backs, then the push behind 6b-12
 - 2026-12-24T13:21:55Z 5en: neighbours nearly done; three of them showed something of mine, mended; put-backs seen to fail
+- 2026-12-24T14:40:11Z released step-5en: Built and on main (291e6964c): names that keep several are looked for together, a how-many word counts every save, Data is a data element of the evaluator, 200 kept rows in one second, thrown errors and compiled packages say their place
