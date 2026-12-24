@@ -2174,6 +2174,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by the pass of 5cz (`docs/board/messages/20261223T203752Z-pass-5ea-1223-to-lead-1222.md`): 1 to 7, step 5er's, urgent for 1 to 5; `pagetypes.e2e.ts` red since 5ca, step 5dh's.
 - Found by the pass of 6b-9 (`docs/review/2026-12-23-6b9-second-pass.md`): 1 to 8, step 6b-12's, urgent for 1 and 2.
 - Found by the pass of 5cq (`docs/review/2026-12-23-5cq-second-pass.md`): 1 to 3, step 5et's, urgent (secrets in clear); 4 to 7, step 5fa's.
+- Found by the pass of 5eh (`docs/board/messages/20261223T233823Z-pass-5eu-1223-to-lead-1222.md`): a large text in attached JSON stops the reporter; a text with a zero byte stays in clear. Step 5fh's, urgent.
 - Seen by step 5eg (`docs/board/messages/20261223T202038Z-build-5eg-1223-to-lead-1222.md`): `pastanew.e2e.ts`, its fifth test, red on main. Step 5dh's.
 - Found by the pass of 6c-6 (`docs/review/2026-12-23-6c6-second-pass.md`): 1 to 11, step 6c-13's, urgent for 1 to 3.
 - Found by the pass of 6c-9 (`docs/review/2026-12-23-6c9-second-pass.md`): 1 to 6, step 6c-14's, urgent for 1 to 4.
