@@ -50,6 +50,8 @@ export interface Value {
   filled?: { value: unknown };
   /** Its value type is not written: it is that of what it is held against (`the "Total" Text money is 10`). */
   held?: true;
+  /** It is among the words that say which thing is meant, so each reference in it has to find something. */
+  names?: true;
 }
 
 export interface ValueList {

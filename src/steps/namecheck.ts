@@ -22,7 +22,12 @@ export function namesGiven(actions: StepAction[]): { saves: string[]; own: strin
     made,
     saves: [
       ...made,
-      ...all.flatMap((a) => [...(a.saveAs ? [pathHead(a.saveAs)] : []), ...(a.as ? [a.as] : [])]),
+      ...all.flatMap((a) => [
+        ...(a.saveAs ? [pathHead(a.saveAs)] : []),
+        ...(a.as ? [a.as] : []),
+        // A given line's name is known to the rest of the test.
+        ...(a.define ? [pathHead(a.define.name)] : []),
+      ]),
     ],
     own: all.flatMap((a) => [...(a.nameAs ? [a.nameAs.name] : []), ...(a.each?.as ? [a.each.as] : [])]),
   };
@@ -45,7 +50,7 @@ function valueChecked(actions: StepAction[]): string[] {
 
 /** The names a line asks whether they have a value, or says what to take where they have none. */
 export function namesChecked(sentence: string, actions: StepAction[]): string[] {
-  const asked = valueChecked(actions).flatMap((text) => references(text).map((r) => pathHead(r.raw)));
+  const asked = valueChecked(actions).flatMap((text) => references(text).flatMap((r) => namesOf(r.raw)));
   const orElse = sentence.matchAll(
     /\$(?:default|hasValue|hasNoValue|ifEmpty|required)\(\s*(?:`([^`]+)`|([\p{L}_][\p{L}\p{N}_-]*))/gu,
   );
@@ -67,13 +72,16 @@ export function namesAsked(sentence: string): string[] {
 export const saidOver = (name: string): string =>
   `{{${name}}} is a name another line gave with \`as\`, and only that line and the steps nested under it know it: a line that saves it (save … as "${name}") keeps it for the steps after`;
 
-/** The step calls of a file whose sentence is written whole and read as it stands, with the names each gives. */
-function linesOf(text: string) {
-  return stepCalls(text).flatMap((c) => {
+/**
+ * The step calls of a file whose sentence is written whole and read as it stands, with the names each gives;
+ * `comments` hears where its comments are.
+ */
+function linesOf(text: string, comments?: (at: Range) => void) {
+  return stepCalls(text, comments ? { comments } : {}).flatMap((c) => {
     const { sentence } = c;
     if (sentence === undefined || c.dynamic) return [];
     // Only a line that says so gives a name; the others are not read.
-    if (!/\b(?:as|set|insert)\b/.test(sentence)) return [{ ...c, sentence, saves: [], own: [] }];
+    if (!/\b(?:as|set|insert|given)\b/.test(sentence)) return [{ ...c, sentence, saves: [], own: [] }];
     try {
       const { saves, own } = namesGiven(parseSentence(sentence).actions);
       // A whenever line saves as its step runs.
@@ -97,6 +105,12 @@ function checkedIn(sentence: string): string[] {
   }
 }
 
+/** A stretch of a file's text. */
+interface Range {
+  start: number;
+  end: number;
+}
+
 /** What gives the names of a project: lines that save, its data, and the code between its steps. */
 interface Kept {
   names: Set<string>;
@@ -112,11 +126,22 @@ const escaped = (text: string): string => text.replace(/[$()*+.?[\\\]^{|}]/g, '\
 const likeName = (pieces: string[]): RegExp[] =>
   pieces.some((p) => p.trim()) ? [new RegExp(`^${pieces.map(escaped).join('.+')}$`, 'u')] : [];
 
+/** The names code may put together as it runs: a text with holes in it, and one that something is put to. */
+function likeInCode(code: string): RegExp[] {
+  const texts = [...code.matchAll(/`([^`]*\$\{[^`]*)`/g)].map((m) => m[1]!.split(/\$\{[^}]*\}/));
+  const before = [...code.matchAll(/(['"])((?:(?!\1)[^\\\n])+)\1\s*\+/g)].map((m) => [m[2]!, '']);
+  const after = [...code.matchAll(/\+\s*(['"])((?:(?!\1)[^\\\n])+)\1/g)].map((m) => ['', m[2]!]);
+  return [...texts, ...before, ...after]
+    .filter((pieces) => pieces.some((p) => /[\p{L}\p{N}]/u.test(p)))
+    .flatMap(likeName);
+}
+
 /** What gives the names of a project, from the texts of all its scripts: a fixture and a helper save as a spec does. */
 export function namesKept(texts: string[], cwd?: string): Kept {
   const kept: Kept = { names: new Set([...treeNames(cwd), ...GIVEN]), like: [], own: new Set(), code: '' };
   for (const text of texts) {
-    const lines = linesOf(text);
+    const said: Range[] = [];
+    const lines = linesOf(text, (at) => said.push(at));
     for (const l of lines) {
       for (const n of l.saves)
         if (hasReference(n))
@@ -124,10 +149,13 @@ export function namesKept(texts: string[], cwd?: string): Kept {
         else kept.names.add(n);
       for (const n of l.own) kept.own.add(n);
     }
-    // The code with its steps taken out, from the last to the first.
-    const code = lines.reduceRight((t, l) => t.slice(0, l.text.start) + t.slice(l.text.end), text);
+    // The code with its steps and its comments taken out, from the last to the first.
+    const code = [...lines.map((l) => l.text), ...said]
+      .sort((a, b) => b.start - a.start)
+      .reduce((t, at) => t.slice(0, at.start) + t.slice(at.end), text);
     for (const m of code.matchAll(/\bas\s+"([^"\n]*\$\{[^"\n]*)"/g))
       kept.like.push(...likeName(m[1]!.split(/\$\{[^}]*\}/)));
+    kept.like.push(...likeInCode(code));
     kept.code += code;
   }
   return kept;

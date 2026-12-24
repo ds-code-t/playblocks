@@ -2,7 +2,7 @@
 // running it. It finds the project's flows and plain functions, with their parameters and help, and
 // lists with them the template functions its profiles define, so the Workbench can show them as blocks
 // with argument pills and open their real TypeScript.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse as parseBabel } from '@babel/parser';
 import { catalogEntry, type Inputs, plainValue, treeValue } from '../data/index.ts';
@@ -277,13 +277,19 @@ export function definitionsIn(src: string, file: string): Definition[] {
   return out;
 }
 
+/** A file of a script, by its ending. */
+const SCRIPT = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 /** Every script of the project, wherever it is. */
 export function sourceFiles(cwd: string): string[] {
   const out: string[] = [];
-  const walk = (dir: string, depth: number) => {
-    if (depth > 6) return;
+  const been = new Set<string>();
+  const walk = (dir: string) => {
     let names: string[];
     try {
+      // A link may lead back to a folder there has been.
+      const at = realpathSync(dir);
+      if (been.has(at)) return;
+      been.add(at);
       names = readdirSync(dir);
     } catch {
       return;
@@ -291,12 +297,12 @@ export function sourceFiles(cwd: string): string[] {
     for (const name of names) {
       if (SKIP.has(name) || name.startsWith('.')) continue;
       const full = join(dir, name);
-      const st = statSync(full);
-      if (st.isDirectory()) walk(full, depth + 1);
-      else if (/\.(ts|mts|js|mjs)$/.test(name) && !/\.d\.ts$/.test(name) && st.size < 512_000) out.push(full);
+      const st = statSync(full, { throwIfNoEntry: false });
+      if (st?.isDirectory()) walk(full);
+      else if (st && SCRIPT.test(name) && !/\.d\.[cm]?ts$/.test(name) && st.size < 512_000) out.push(full);
     }
   };
-  walk(cwd, 0);
+  walk(cwd);
   return out;
 }
 

@@ -31,7 +31,7 @@ import { HOOD_NAME, hoodName } from './hoodname.ts';
 import { ATTR, type Box, type Level, type RevealAction, type SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 import { isItsWords, isListOf, opensOf } from './belongs.ts';
-import { type Line, linesOn } from './lines.ts';
+import { inPieces, type Line, linesOn } from './lines.ts';
 import { nearestFirst, placedBy } from './places.ts';
 import { markedBy, type Pins, platformsOf } from './platforms.ts';
 import { asRead, hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
@@ -388,19 +388,17 @@ const mayGoOn = (snap: Snapshot, n: SNode, d: Description): boolean =>
     !beginningOf(n.value!) ||
     wordsFit({ ...d, text: n.value })(d.text));
 
-/** What a person reads on a line, as a message says it. */
-const lineSaid = (snap: Snapshot, { label, holds }: Line): string =>
-  JSON.stringify(
-    keptShort(
-      snap.nodes
-        .filter((n) => n.level !== 'hidden' && (n === label || holds(n)))
-        .flatMap((n) => textsOn(n.el))
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim(),
-      NAME_LENGTH,
-    ),
-  );
+/** What a person reads on a line. */
+const wordsOnLine = (snap: Snapshot, { label, holds }: Line): string =>
+  snap.nodes
+    .filter((n) => n.level !== 'hidden' && (n === label || holds(n)))
+    .flatMap((n) => textsOn(n.el))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+/** The same, as a message says it. */
+const lineSaid = (snap: Snapshot, line: Line): string =>
+  JSON.stringify(keptShort(wordsOnLine(snap, line), NAME_LENGTH));
 const eitherLine = (snap: Snapshot, row: Description, lines: Line[]): PbError =>
   new PbError(
     'E_AMBIGUOUS',
@@ -644,25 +642,30 @@ export function matchDescription(
   }
   // A row it is in, on a page that marks no row of those words: a line of the page that says them. A row with
   // markup is named by its label cell (on a clue) or its whole text, never guessed.
-  const rowCtx = line ? undefined : d.context.find((x) => x.rel === 'in' && isRowByWords(x.target));
-  if (rowCtx && !rowsMarked(snap, rowCtx.target, ctxPool, mode)) {
+  const rowCtx = line ? undefined : inRowByWords(d);
+  const all = rowCtx && rowLines(snap, rowCtx.target, ctxPool, mode, linesIn(d, place));
+  if (rowCtx && all) {
     const row = rowCtx.target;
     const rest = { ...d, context: d.context.filter((x) => x !== rowCtx) };
-    const lines = linesFor(snap, row, ctxPool, mode, {
-      place,
-      said: rest.context.some((c) => c.rel === 'in'),
-    });
+    const lines = all.filter((l) => l.told);
     placesOn(snap).set(
       row,
       lines.flatMap((l) => l.box ?? []),
     );
     if (!lines.length) return [];
-    const found = (of: Description) =>
-      matchDescription(snap, of, pool, ctxPool, mode, (n) => lines.some((l) => l.holds(n)), place);
-    if (lines.length > 1 && !row.plural && !row.every) {
+    const found = (of: Description, by = (n: SNode) => lines.some((l) => l.holds(n))) =>
+      matchDescription(snap, of, pool, ctxPool, mode, by, place);
+    if (!row.plural && !row.every) {
       // Two lines say the words, and what is asked for stands in both: which of them is the row, nothing tells.
-      const all = found({ ...rest, ordinal: undefined, plural: true });
-      const holding = lines.filter((l) => all.some(l.holds));
+      const any = { ...rest, ordinal: undefined, plural: true };
+      const things = lines.length > 1 || all.length > 1 ? found(any) : [];
+      const holding = lines.filter((l) => things.some(l.holds));
+      // One by itself is the row only where no other words have one of them close by.
+      if (holding.length && row.ordinal === undefined && !holding.some((l) => l.listed)) {
+        const others = all.filter((l) => !holding.includes(l));
+        const anywhere = others.length ? found(any, () => true) : [];
+        holding.push(...others.filter(mayHold(snap, anywhere, row, ctxPool, mode)));
+      }
       if (holding.length > 1) throw eitherLine(snap, row, holding);
     }
     return found(rest);
@@ -951,34 +954,91 @@ const placesOn = (snap: Snapshot): WeakMap<Description, SNode[]> => {
 /** The elements a place (`in the "Pears" Section`) was, where a thing was looked for in it. */
 export const placesFor = (snap: Snapshot, place: Description): SNode[] => placesOn(snap).get(place) ?? [];
 
+/** Whether a type is a Row, by whichever of its names. */
+export const isRow = (type: string | undefined): boolean => !!type && categoryWord(type)?.own === 'row';
 /** Whether a thing is a row told by words, its own or those it holds. */
-export const isRowByWords = (d: Description): boolean =>
-  !d.held && !!d.category && categoryWord(d.category)?.own === 'row' && d.text !== undefined;
+export const isRowByWords = (d: Description): boolean => !d.held && isRow(d.category) && d.text !== undefined;
 
-/** Whether anything there is marked as a row, whatever it says. */
-const anyRow = (snap: Snapshot, { category }: Description, pool: SNode[], mode: LookMode): boolean =>
-  !!matchDescription(snap, { category, exact: true, states: [], context: [], every: true }, pool, pool, mode)
-    .length;
+/** The row told by words that a thing is said to be in, or of. */
+const inRowByWords = (d: Description): Description['context'][number] | undefined =>
+  d.context.find((x) => (x.rel === 'in' || x.rel === 'of') && isRowByWords(x.target));
 
-/** Whether the page marks a row of those words. */
-const rowsMarked = (snap: Snapshot, row: Description, pool: SNode[], mode: LookMode): boolean =>
-  !!matchDescription(snap, { ...row, exact: false, match: undefined, every: true }, pool, pool, mode).length;
+/** What there is marked as a row among some elements, whatever it says, found once for them. */
+const marks = new WeakMap<SNode[], Map<string, SNode[]>>();
+function rowsIn(snap: Snapshot, { category }: Description, pool: SNode[], mode: LookMode): SNode[] {
+  const known = marks.get(pool) ?? new Map<string, SNode[]>();
+  marks.set(pool, known);
+  const key = `${category} ${mode}`;
+  const any: Description = { category, exact: true, states: [], context: [], every: true };
+  const rows = known.get(key) ?? matchDescription(snap, any, pool, pool, mode);
+  known.set(key, rows);
+  return rows;
+}
+
+/** The rows the page marks of those words. */
+const rowsSaying = (snap: Snapshot, row: Description, pool: SNode[], mode: LookMode): SNode[] =>
+  rowsIn(snap, row, pool, mode).length
+    ? matchDescription(snap, { ...row, exact: false, match: undefined, every: true }, pool, pool, mode)
+    : [];
+
+/** Where the lines of a row are looked for: where the thing in it is (`place`), and whether the step says a place for it (`said`). */
+interface LinesIn {
+  place?: SNode[];
+  said: boolean;
+}
+const linesIn = (d: Description, place: SNode[] | undefined): LinesIn => {
+  const row = inRowByWords(d);
+  return { place, said: d.context.some((c) => c !== row && c.rel === 'in') };
+};
 
 /**
- * The lines of a page that are a row by its words, where nothing marks one: each where the row is said to be,
- * with what it is said to hold, and of those the one at its place. They are looked for where the thing in the
- * row is (`place`), and where none is there, all over the page. A line by itself counts where the step says
- * that it looks there (`said`), or where nothing on the page is marked as a row.
+ * The lines of a page that are a row told by its words; undefined where the page marks a row of those words, which
+ * is the one meant. A place the step looks in that marks none, and round which none is marked, tells its own.
+ */
+function rowLines(
+  snap: Snapshot,
+  row: Description,
+  pool: SNode[],
+  mode: LookMode,
+  at: LinesIn,
+): Line[] | undefined {
+  const marked = rowsSaying(snap, row, pool, mode);
+  if (!marked.length) return linesFor(snap, row, pool, mode, at);
+  const { place } = at;
+  if (!place || marked.some((r) => place.some((n) => n === r || r.el.contains(n.el)))) return undefined;
+  const here = linesFor(snap, row, place, mode, at);
+  return here.some((l) => l.told) ? here : undefined;
+}
+
+/** Whether one of some things may be in the row of a line, though nothing tells it: close by, and in no other row. */
+function mayHold(
+  snap: Snapshot,
+  things: SNode[],
+  row: Description,
+  pool: SNode[],
+  mode: LookMode,
+): (line: Line) => boolean {
+  const marked = roundThem(things.length ? rowsIn(snap, row, pool, mode) : []);
+  const { inAnother } = linesOn(snap.byEl);
+  const free = things.filter((n) => !marked(n));
+  return ({ label, holds, near }) =>
+    things.some(holds) || (!!near && free.some((n) => near(n) && !inAnother(n, label)));
+}
+
+/**
+ * The lines of a page that say a row's words where nothing marks one: each where the row is said to be,
+ * with what it is said to hold, and of those that are told for a row the one at its place. They are looked for
+ * where the thing in the row is, and where none is there, all over the page. A line by itself is told where the
+ * step says that it looks there, or where nothing on the page is marked as a row; what is marked is none.
  */
 function linesFor(
   snap: Snapshot,
   row: Description,
   pool: SNode[],
   mode: LookMode,
-  { place, said }: { place?: SNode[]; said: boolean },
+  { place, said }: LinesIn,
 ): Line[] {
   const fits = asRead(row);
-  const says = (n: SNode) => textsOn(n.el).some((t) => fits(t.replace(/\s+/g, ' ').trim()));
   const shows = stateWay(snap, row.category);
   const things = (c: Description, among: SNode[]) =>
     matchDescription(snap, c, among, pool, mode, undefined, among);
@@ -989,29 +1049,67 @@ function linesFor(
         placedBy(rel, things(target, pool), { self: row.category, other: target.category })!,
     );
   const held = row.context.filter((c) => c.rel === 'contains');
-  const lineOf = linesOn(snap.byEl);
+  const { lineOf } = linesOn(snap.byEl);
+  const rows = roundThem(rowsIn(snap, row, pool, mode));
+  const may = (n: SNode): boolean =>
+    n.level !== 'hidden' &&
+    stands.every((so) => so(n)) &&
+    row.states.every((s) => stateOk(n, s, shows(s, n), snap) === true) &&
+    !rows(n);
   const among = (from: SNode[], alone: boolean | 'anywhere'): Line[] => {
     const lines: Line[] = [];
-    for (const n of from) {
-      if (n.level === 'hidden' || !says(n) || !stands.every((so) => so(n))) continue;
-      if (!row.states.every((s) => stateOk(n, s, shows(s, n), snap) === true)) continue;
+    for (const { n, so } of sayingWords(snap, row, from, fits, may)) {
       const line = lines.some((l) => l.holds(n)) ? undefined : lineOf(n, alone);
-      if (!line || lines.some((l) => line.holds(l.label))) continue;
+      if (!line || !so(line) || lines.some((l) => line.holds(l.label))) continue;
       const inside = held.length ? pool.filter(line.holds) : [];
       if (held.every((c) => things(c.target, inside).length)) lines.push(line);
     }
     return lines;
   };
   const here = place ? among(place, 'anywhere') : [];
-  const lines = here.length
-    ? here
-    : among(
-        pool,
-        said || row.context.some((c) => c.rel === 'in') ? 'anywhere' : !anyRow(snap, row, pool, mode),
-      );
+  const looks = said || row.context.some((c) => c.rel === 'in');
+  const lines = here.some((l) => l.told) ? here : [...here, ...among(pool, looks ? 'anywhere' : !rows.any)];
   if (row.ordinal === undefined) return lines;
-  const at = atPlace(lines, row.ordinal);
-  return at ? [at] : [];
+  const at = atPlace(
+    lines.filter((l) => l.told),
+    row.ordinal,
+  );
+  return [...lines.filter((l) => !l.told), ...(at ? [at] : [])];
+}
+
+/** Whether an element is one of these or stands in one. */
+function roundThem(them: SNode[]): ((n: SNode) => boolean) & { any: boolean } {
+  const els = new Set(them.map((n) => n.el));
+  const stands = (n: SNode): boolean => {
+    for (let e: Element | null = els.size ? n.el : null; e; e = e.parentElement) if (els.has(e)) return true;
+    return false;
+  };
+  return Object.assign(stands, { any: !!them.length });
+}
+
+/**
+ * The elements that say a row's words, each with whether a line it is in says them: in a text of its own, else in
+ * one that stands in pieces, else, of the words of several cells, the one that says the first of them.
+ */
+function sayingWords(
+  snap: Snapshot,
+  row: Description,
+  from: SNode[],
+  fits: (words: string) => boolean,
+  may: (n: SNode) => boolean,
+): { n: SNode; so: (line: Line) => boolean }[] {
+  const texts = (n: SNode): string[] => textsOn(n.el).map((t) => t.replace(/\s+/g, ' ').trim());
+  const shows = (e: Element): boolean => snap.byEl.get(e)?.level !== 'hidden';
+  const own = from.filter((n) => texts(n).some(fits) && may(n));
+  const holds = roundThese(own);
+  for (const n of own) holds.add(n.el);
+  const pieces = from.filter((n) => !holds.has(n.el) && inPieces(n.el, shows).some(fits) && may(n));
+  const saying = [...own, ...innermost(pieces)].sort((a, b) => a.order - b.order);
+  if (saying.length || row.pattern) return saying.map((n) => ({ n, so: () => true }));
+  const words = normText(row.text!);
+  return from
+    .filter((n) => texts(n).some((t) => t && words.startsWith(`${normText(t)} `)) && may(n))
+    .map((n) => ({ n, so: (line) => fits(wordsOnLine(snap, line)) }));
 }
 
 /** The matches in one group: those sharing their closest container (parent and grandparent: repeated). */
@@ -1464,27 +1562,85 @@ function askedFor(
   });
 }
 
+/** Why nothing tells what a line asks of a row: what is said of it, why, and the lines that say the row's words. */
+interface Untold {
+  said: string;
+  possibleCause: string;
+  candidates: string[];
+}
+
 /**
- * Why a row a query asks for by its words can be told neither there nor gone: the page marks nothing as a row,
- * and a line of it says the words. Undefined for every other query, and where a row is marked.
+ * Why what a query finds none of can be told neither there nor gone: a row asked for by its words, or what is placed
+ * by one, where the page marks nothing as a row and a line of it says them; or a thing in a row the page does not
+ * mark, where one stands beside the words and nothing tells whether it is in the same row. Undefined for every
+ * other query.
  */
-export function unmarkedRow(
-  snap: Snapshot,
-  q: Query,
-  mode: LookMode = 'human',
-): { said: string; possibleCause: string; candidates: string[] } | undefined {
+export function unmarkedRow(snap: Snapshot, q: Query, mode: LookMode = 'human'): Untold | undefined {
   const { d, place: within } = askedFor(snap, q) ?? {};
-  if (!d || !isRowByWords(d)) return undefined;
+  if (!d || !(isRowByWords(d) || byRow(d))) return undefined;
+  const all = [...inLook(snap, mode)];
   const place = within?.();
-  const pool = place
-    ? place.filter((n) => mode !== 'human' || n.level !== 'hidden')
-    : [...inLook(snap, mode)];
-  if (anyRow(snap, d, pool, mode)) return undefined;
-  const lines = linesFor(snap, d, pool, mode, { place, said: false });
+  const pool = place ? place.filter((n) => mode !== 'human' || n.level !== 'hidden') : all;
+  return isRowByWords(d) ? rowItself(snap, d, pool, mode, place) : besideRow(snap, d, all, pool, mode, place);
+}
+
+/** Whether a thing, or one it is placed by, is placed by a row told by words. */
+const byRow = (d: Description): boolean => d.context.some((c) => isRowByWords(c.target) || byRow(c.target));
+
+/** `unmarkedRow` of a row by itself. */
+function rowItself(
+  snap: Snapshot,
+  d: Description,
+  pool: SNode[],
+  mode: LookMode,
+  place?: SNode[],
+): Untold | undefined {
+  if (rowsIn(snap, d, pool, mode).length) return undefined;
+  const lines = linesFor(snap, d, pool, mode, { place, said: false }).filter((l) => l.told);
   if (!lines.length) return undefined;
   return {
     said: `whether ${thingLabel(d)} is there cannot be told`,
     possibleCause: `this may be because the page draws its rows with no markup that says so: a line of it says ${JSON.stringify(d.text)}, and that is a Row only in front of what is in it (no "Delete" Button in the Row containing ${JSON.stringify(d.text)})`,
+    candidates: lines.slice(0, 8).map((l) => lineSaid(snap, l)),
+  };
+}
+
+/** `unmarkedRow` of a thing in a row, or of one that a row places. */
+function besideRow(
+  snap: Snapshot,
+  d: Description,
+  all: SNode[],
+  pool: SNode[],
+  mode: LookMode,
+  place?: SNode[],
+): Untold | undefined {
+  const row = inRowByWords(d);
+  for (const c of d.context) {
+    if (c === row) continue;
+    const why = isRowByWords(c.target)
+      ? rowItself(snap, c.target, all, mode)
+      : byRow(c.target)
+        ? besideRow(snap, c.target, all, all, mode)
+        : undefined;
+    if (why) return why;
+  }
+  if (!row) return undefined;
+  const any: Description = { ...d, ordinal: undefined, plural: true };
+  const found = (of: Description, line?: Line['holds']) =>
+    matchDescription(snap, of, pool, all, mode, line, place);
+  const things = found({ ...any, context: d.context.filter((c) => c !== row) }, () => true);
+  if (!things.length || found(any).length) return undefined;
+  // Where a row the page marks says the words, that is the one: but one line of a list that says them too is as good.
+  const elsewhere = rowsSaying(snap, row.target, all, mode).length > 0;
+  const lines = linesFor(snap, row.target, all, mode, linesIn(d, place)).filter(
+    elsewhere ? (l) => l.listed && things.some(l.holds) : mayHold(snap, things, row.target, all, mode),
+  );
+  if (!lines.length) return undefined;
+  const words = JSON.stringify(row.target.text);
+  const what = thingLabel({ ...d, context: [], ordinal: undefined });
+  return {
+    said: `whether ${what} is in ${thingLabel(row.target)} cannot be told`,
+    possibleCause: `this may be because the page has no markup that says which row it is: a line of it says ${words} with ${what} beside it, and nothing tells whether they are one row. The place its list is in may tell it (in the Row containing ${words} in the "…" Section), or where it stands (right of the ${words} Text)`,
     candidates: lines.slice(0, 8).map((l) => lineSaid(snap, l)),
   };
 }

@@ -71,6 +71,7 @@ import { profilesOn } from './packs.ts';
 import { hasPicture } from './pagequery.ts';
 import { identityFallback } from './profiles.ts';
 import { needDefinitions } from './profiles.ts';
+import { refuseGap } from './slots.ts';
 import { isMany, needsOne, noneWillDo, notSeveral } from './tally.ts';
 import { eachOfThem, type Stands, themInLoop } from './them.ts';
 import type { LoopNodes, PageNode } from './lexrun.ts';
@@ -646,6 +647,7 @@ export interface FinderOptions {
  */
 function wordsFilled(d: Description, fill: (text: string) => string): string {
   const text = fill(d.text!);
+  refuseGap();
   const type = d.category ?? 'thing';
   const ref = onlyReference(d.text!);
   const holds = ref === undefined || d.category ? undefined : forUse(resolve(d.text!));

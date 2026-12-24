@@ -125,9 +125,14 @@ const drawn = (el: Element): { before: string; after: string; name: string } => 
   name: el.getAttribute('data-pb-glyph-name') ?? '',
 });
 
+/** The tags of what stands in a line of words as a part of it, and what makes one a thing of its own. */
+const PIECES = ['a', 'abbr', 'b', 'code', 'em', 'i', 'mark', 'small', 'span', 'strong', 'sub', 'sup', 'u'];
+const NO_PIECE = 'input, select, textarea, button';
 /** What stands in a line of words as a part of it: a link or a mark, with nothing in it but words. */
-const PIECE =
-  ':is(a, abbr, b, code, em, i, mark, small, span, strong, sub, sup, u):not(:has(input, select, textarea, button))';
+const PIECE = `:is(${PIECES.join(', ')}):not(:has(${NO_PIECE}))`;
+/** The same of one element, with no selector read for it: asked of every element of a page. */
+export const isPiece = (el: Element): boolean =>
+  PIECES.includes(el.localName) && !(el.children.length && el.querySelector(NO_PIECE));
 
 /** The texts in a part of the page, in its order. */
 function* textsIn(n: Node): Generator<Text> {

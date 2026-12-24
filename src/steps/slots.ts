@@ -167,6 +167,15 @@ export const text = (v?: string): string => {
   return filled;
 };
 
+/**
+ * Refuse words just filled that say which thing is meant, where a reference among them found nothing (a misspelt
+ * name): they say another thing than the line, and that none is there would hold whatever the page shows.
+ */
+export function refuseGap(): void {
+  const [hole] = takeHoles();
+  if (hole) throw foundNothing(hole);
+}
+
 /** A slot of the runner's own phrases (the network, the Clock, the Browser): what it holds, as the phrase uses it. */
 export const written = (a: StepAction, v = a.value ?? ''): unknown => forUse(valueReadAs(a, v, resolve(v)));
 /** The same as text. */

@@ -81,9 +81,24 @@ test('a loop over a reference, and a name nothing was saved as', async (t) => {
         // Among other words, on either side.
         'ensure "Hi {{nobody}}" is not "Zed"',
         'ensure "Hi" is not "{{nobody}} Zed"',
+        'ensure "Hi {{nobody}}" is not the 1st Row',
         'ensure the 1st Row does not contain "Hi {{nobody}}"',
         'ensure no Row contains "Hi {{nobody}}"',
         'ensure no Data Row in {{orders}} contains "Hi {{nobody}}"',
+        // In the words a thing is found by, and those of what it is placed by: it would be another thing.
+        'ensure no "Hi {{nobody}}" Button exists',
+        'ensure the "Hi {{nobody}}" Button is not visible',
+        'ensure no Row containing "Hi {{nobody}}" exists',
+        'ensure no "Pick" Button in the Row containing "Hi {{nobody}}" exists',
+        'ensure no Button whose name contains "Hi {{nobody}}" exists',
+        'ensure no Row containing ("Zed" or "Hi {{nobody}}") exists',
+        'ensure no Data Row in {{orders}} containing "Hi {{nobody}}" exists',
+        'ensure no "Hi {{nobody}}" Match in the Page',
+        'ensure no "Hi {{orders[0].paid}}" Button exists',
+        'if no "Hi {{nobody}}" Button exists, click the 1st "Pick" Button',
+        'if no Row containing "Hi {{nobody}}" exists, click the 1st "Pick" Button',
+        'click any "Hi {{nobody}}" Button',
+        'for any Row containing "Hi {{nobody}}", click the 1st "Pick" Button',
       ])
         await assert.rejects(
           run(line),
@@ -101,6 +116,8 @@ test('a loop over a reference, and a name nothing was saved as', async (t) => {
       await run('ensure {{orders[0].paid}} is empty');
       await run('ensure {{nobody}} has no value');
       await run('ensure {{$default(nobody, "")}} is empty');
+      await run('ensure no "Hi {{$default(nobody, 7)}}" Button exists');
+      await run('if {{nobody}} is not "Hi {{nobody}}", ensure {{names}} exists');
       await run('if {{nobody}} is not "Zed", ensure {{names}} exists');
       await run('if {{nobody}} does not exist, click the 3rd "Pick" Button');
       assert.equal(await pressed(), '001', where);
@@ -204,6 +221,7 @@ test('a loop over a reference, and a name nothing was saved as', async (t) => {
         }
       }
       await run('save "Ada" as "who"');
+      await run("ensure {{who}}'s count is 1");
       await run('save "Cy" as "who"');
       await run('for {{who}} as "x", click the "Pick" Button in the Row containing "{{x}}"');
       assert.equal(await pressed(), '101', where);
@@ -216,7 +234,7 @@ test('a loop over a reference, and a name nothing was saved as', async (t) => {
   }
 });
 
-const SPEC = `import { pb, test } from 'playblocks';
+const SPEC = `import { pb, step, test } from 'playblocks';
 const HTML = '<div role="dialog" aria-label="Saving"><h2>Saving</h2></div><button onclick="document.title = 1">OK</button>';
 const lines = [
   'ensure {{d}} does not exist',
@@ -232,6 +250,8 @@ const lines = [
   'ensure {{\`d\`}} does not exist',
   'save {{d}} as "kept"',
   'wait for {{d}}',
+  'ensure no "OK {{d}}" Button exists',
+  'if no Row containing "Hi {{d}}" exists, click the "OK" Button',
 ];
 for (const line of lines)
   test(line, async ({ page }) => {
@@ -254,6 +274,31 @@ test('pb.test asks no more than a line does', async ({ page }) => {
   test.expect(await pb.test('{{nobody}} exists')).toBe(false);
   test.expect(await pb.test('{{nobody}} does not exist')).toBe(true);
 });
+const ROWS = '<table>' + ['Ada', 'Bob', 'Cy'].map((n) => '<tr><td>' + n +
+  '</td><td><button onclick="document.title += \\' ' + n + '\\'">Pick</button></td></tr>').join('') + '</table>';
+for (const [ref, keys] of [['rows', []], ['pay.rows', ['pay']], ['shop.pay.rows', ['pay', 'shop']]] as const)
+  test('what is kept together is all of it under {{' + ref + '}}', async ({ page }) => {
+    await page.setContent(ROWS);
+    let save = () => pb('save every Row as "rows"');
+    for (const name of keys) {
+      const inner = save;
+      save = () => step('Group', inner, { name });
+    }
+    await save();
+    for (const [line, pressed] of [
+      ['click every "Pick" Button in {{' + ref + '}}', 'Ada Bob Cy'],
+      ['for every Row in {{' + ref + '}}, click the "Pick" Button in it', 'Ada Bob Cy'],
+      ['for {{' + ref + '}} as "r", click the "Pick" Button in {{r}}', 'Ada Bob Cy'],
+      ['click the "Pick" Button in {{' + ref + '[1]}}', 'Bob'],
+      ['ensure every Row in {{' + ref + '}} is visible', ''],
+      ["ensure {{" + ref + "}}'s count is 3", ''],
+    ]) {
+      await page.evaluate(() => (document.title = ''));
+      await pb(line);
+      test.expect((await page.title()).trim(), line).toBe(pressed);
+    }
+    await test.expect(pb('click the "Pick" Button in {{' + ref + '}}', { timeout: 300 })).rejects.toThrow(/3/);
+  });
 test('kept by a line of its own, and known to the steps nested under its line', async ({ page }) => {
   await page.setContent(HTML);
   await pb('ensure the "Saving" Dialog is visible as "d":', async () => {

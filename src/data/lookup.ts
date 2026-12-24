@@ -110,6 +110,18 @@ export function lookUp(name: string, from: Scope = currentScope(), o: LookIn = {
   return undefined;
 }
 
+/**
+ * What a path is a part of: the name it starts from, or, where that is a group that keeps names of its own
+ * (`pay.rows`), the name there; with what is left of the path past it.
+ */
+export function lookUpAlong(path: string, from?: Scope, o?: LookIn): { found?: NameFound; rest: PathPart[] } {
+  const [head, ...rest] = parsePath(path);
+  let found = lookUp(String(head), from, o);
+  while (found?.value instanceof ValueMap && typeof rest[0] === 'string' && found.value.has(rest[0]))
+    found = saved(found.value, String(rest.shift()), found.layer);
+  return { found, rest };
+}
+
 // What is read may hold a template: the template module hands in what fills it, which data cannot import. In
 // what was `saved`, `{{it}}` is what it was for the line that saved it, and never the reader's own.
 let fill: (value: unknown, where: string, saved: boolean) => unknown = (v) => v;

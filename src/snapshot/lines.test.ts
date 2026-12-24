@@ -160,3 +160,37 @@ test('a row nothing marks is told as that where it is asked for by itself', () =
     (e: { possibleCause?: string }) => !/no markup/.test(e.possibleCause ?? ''),
   );
 });
+
+test('what stands beside a list, or is drawn otherwise, is no line of it, on a page that marks its rows elsewhere', () => {
+  const thing = 'every Button in the Row containing "Di"';
+  const line = at('div', '0,60,400,24', at('span', '0,60,80,20', 'Di') + button('Pick Di', 100, 60));
+  const table = at('table', '0,500,400,20', at('tr', '0,500,400,20', at('td', '0,500,80,20', 'Ada')));
+  const other = (y: number, h: number, x: number, w: number) =>
+    at('div', `0,${y},400,${h}`, at('span', `${x},${y},${w},20`, 'About') + button('More', 100, y));
+  // The next line of a list, by its left edge, its middle or its right edge.
+  for (const [x, w] of [
+    [0, 50],
+    [20, 40],
+    [50, 30],
+  ] as const)
+    assert.deepEqual(found(page(line + other(90, 24, x, w) + table), thing), ['Pick Di'], `${x}`);
+  // One whose words stand elsewhere, and a tall part of the page.
+  assert.deepEqual(found(page(line + other(90, 24, 7, 50) + table), thing), []);
+  assert.deepEqual(found(page(line + other(90, 300, 0, 50) + table), thing), []);
+});
+
+test('a line by itself is asked its state, its place and what goes round the page', () => {
+  const line = at('div', '0,60,400,24', at('span', '0,60,80,20', 'Di') + button('Pick Di', 100, 60));
+  const table = at('table', '0,300,400,20', at('tr', '0,300,400,20', at('td', '0,300,80,20', 'Ada')));
+  assert.deepEqual(found(page(line), 'every Button in the selected Row containing "Di"'), []);
+  const section = at('section', '0,40,400,60', line, 'aria-label="People"');
+  assert.deepEqual(
+    found(page(section + table), 'every Button in the Row containing "Di" in the "People" Section'),
+    ['Pick Di'],
+  );
+  const menu = at('nav', '300,60,100,24', button('Home', 300, 60));
+  const beside = at('span', '0,60,80,20', 'Di') + button('Pick Di', 100, 60) + menu;
+  assert.deepEqual(found(page(at('div', '0,60,400,24', beside)), 'every Button in the Row containing "Di"'), [
+    'Pick Di',
+  ]);
+});

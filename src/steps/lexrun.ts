@@ -10,6 +10,7 @@ import {
   memberShows,
   nests,
   seeksUnseen,
+  thingLabel,
   typesWithMember,
 } from '../element-types/index.ts';
 import { NamedElement } from '../data/index.ts';
@@ -18,6 +19,8 @@ import {
   allOfIt,
   asksThing,
   type Claim,
+  type Filter,
+  ofWords,
   convert,
   DataNode,
   DEFAULT_MODIFIER,
@@ -50,6 +53,7 @@ import { currentSettings } from '../settings/index.ts';
 import {
   isItsWords,
   isOfType,
+  isRow,
   isRowByWords,
   nearestFirst,
   placedBy,
@@ -86,7 +90,7 @@ import { savedCount, savedEach, storedItems } from './loop.ts';
 import { nameElement, nth } from './naming.ts';
 import { readOn, seenOf } from './seen.ts';
 import type { PageControls } from './surface.ts';
-import { nameAsked, whyNothing } from './slots.ts';
+import { nameAsked, refuseGap, whyNothing } from './slots.ts';
 import { refuseFewer } from './tally.ts';
 import { inTurn, type turnsOn } from './turns.ts';
 import { refuseUnsaved } from './valuewait.ts';
@@ -131,7 +135,11 @@ function lexValue(v: Value): unknown {
   // A string that is one reference ("{{orders}}") is its value, resolved when reached; one among other
   // words ("Order {{id}}"), or several, is the text with each filled where it stands.
   if (v.quote === 'double' && hasReference(v.text)) {
-    if (!isReference(v.text)) return resolve(v.text);
+    if (!isReference(v.text)) {
+      const text = resolve(v.text);
+      if (v.names) refuseGap();
+      return text;
+    }
     const f = lazyValue(`"${v.text.trim()}"`).get();
     return f.missing ? undefined : f.value;
   }
@@ -158,14 +166,28 @@ function inFrameOf(n: PageNode, o: PageNode): SNode | undefined {
 const CONTROL =
   'input:not([type=hidden]), textarea, select, [role=checkbox], [role=switch], [role=radio], [role=combobox], [role=textbox], [contenteditable=""], [contenteditable=true]';
 
-/** Every element of a type, as the finder is asked for them: where the thing (`by`) says, or all over the place; by a named selector too. */
-const everyOf = ({ type, by, named }: { type?: string; by?: Thing; named?: string }): Description => ({
+/** The row a thing says it is in, as the finder takes one: by its words. */
+function rowOf(f: Filter): Description | undefined {
+  if (f.kind !== 'couple' || f.not || (f.word !== 'in' && f.word !== 'of')) return undefined;
+  const row = describeThing(f.object);
+  return row && isRowByWords(row) && !row.every && row.quantity === undefined ? row : undefined;
+}
+
+/** What the finder is asked for a type by: the thing that says where, a named selector, the row it is found with. */
+interface Asked {
+  type?: string;
+  by?: Thing;
+  named?: string;
+  row?: Filter;
+}
+/** Every element of a type, as the finder is asked for them: where the thing (`by`) says, or all over the place. */
+const everyOf = ({ type, by, named, row }: Asked): Description => ({
   ...(type ? { category: type } : {}),
   // A name no type has goes through Custom *.
   ...(type && !getCategory(type) && customCategory(type) ? { custom: true } : {}),
   exact: true,
   states: [],
-  context: [],
+  context: row ? [{ rel: 'in', target: rowOf(row)! }] : [],
   every: true,
   // Found by a named selector (under the hood).
   ...(named ? { selector: named.replace(/^@/, '') } : {}),
@@ -194,6 +216,25 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         return 0;
       },
     );
+  /**
+   * Refuse a thing placed by a Row that is said in other words (`in a Row not containing "Zed"`, `below the Row
+   * containing "Di"`), where the page marks no row: whether one is as said, nothing tells.
+   */
+  const rowTold = async (th: Thing, row: Operand): Promise<void> => {
+    if (row.kind !== 'thing' || !isRow(row.type)) return;
+    for (const f of row.filters) {
+      const other = f.kind === 'couple' ? describeThing(f.object) : undefined;
+      if (other && isRowByWords(other)) await deps.find({ ...other, every: true });
+    }
+    if (!row.filters.some((f) => f.kind === 'couple' && f.not && isValue(f.object))) return;
+    if ((await deps.find({ ...everyOf({ type: row.type }), everywhere: true })).length) return;
+    const thing = describeThing({ ...th, filters: [], quant: undefined, count: undefined });
+    if (thing && (await deps.find({ ...thing, every: true })).length)
+      throw new PbError('E_AMBIGUOUS', `whether ${thingLabel(thing)} is in such a Row cannot be told`, {
+        possibleCause:
+          'this may be because the page draws its rows with no markup that says so, and only the words of one tell it there (in the Row containing "…")',
+      });
+  };
   let gone = 0;
   return {
     nests: (type) => nests(getCategory(type ?? '')),
@@ -203,7 +244,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     },
     called: (n, type) =>
       isItsWords(type) ? [words(n, type), ...wordsIn(n.snap, n.node)] : waysCalled(n.snap, n.node, type),
-    saying(type, { within, by, query: named, first }) {
+    saying(type, { within, by, query: named, first, row }) {
       const cat = getCategory(type ?? '');
       // A Text is told by each way its words are read.
       if (cat?.textOnly || (nests(cat) && !first && !cat?.routes?.length)) return undefined;
@@ -222,7 +263,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
           if (!text.trim()) return undefined;
           const found = await deps.find(
             {
-              ...everyOf({ type, by, named }),
+              ...everyOf({ type, by, named, row }),
               text,
               ...(pattern ? { pattern } : {}),
               exact: false,
@@ -243,13 +284,15 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         };
       };
     },
-    async find(typed, { name, within, how, query: named, so, by }) {
+    async find(typed, { name, within, how, query: named, so, by, row }) {
       // A comparison word on the name (`whose name contains "Case"`) is the finder's
       // own name match in that mode, so the type's definition of what it is found by decides, as it
       // does for the text in front of a type; and so with a pattern (`the /^Case/ Field`).
       const match: Description['match'] =
         how === 'is' || how === 'equals' || how === 'starts with' || how === 'ends with' ? how : undefined;
-      const words = name && (name.quote === 'regex' ? new RegExp(name.text, name.flags) : lexValue(name));
+      const words =
+        name &&
+        (name.quote === 'regex' ? new RegExp(name.text, name.flags) : lexValue({ ...name, names: true }));
       const pattern = words instanceof RegExp ? words : undefined;
       const front = !!pattern && how === undefined;
       const loose = !!name && (how === undefined ? front : how !== 'is' && how !== 'equals');
@@ -257,7 +300,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       if (name && words === undefined)
         throw foundNothing(name, `the name of the ${typed ?? 'element'}`, whyNothing(name.text));
       const d: Description = {
-        ...everyOf({ type: typed, by, named }),
+        ...everyOf({ type: typed, by, named, row }),
         ...(pattern ? { text: pattern.source, pattern } : name ? { text: String(words) } : {}),
         ...(front ? { front: true } : {}),
         ...(loose ? { byName: true } : {}),
@@ -355,13 +398,15 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
             f.object.kind === 'thing' &&
             !f.object.vtype,
         );
-      const placed = th.filters.some((f) => f.kind === 'couple' && f.word === 'in');
-      if (!holds && !placed && th.type !== 'Item') return undefined;
+      if (!holds && th.type !== 'Item') return undefined;
       const d = describeThing({ ...th, vtype: undefined, quant: undefined, count: undefined });
-      // In a row the page marks with nothing: that is a line of it, which is found with what is in it alone.
-      const row = d?.context.find((c) => c.rel === 'in' && isRowByWords(c.target))?.target;
-      if (row && !(await rowsThere(row))) return deps.find({ ...d!, every: true });
       return d && (holds || d.item) ? deps.find({ ...d, every: true }) : undefined;
+    },
+    async inRow(th) {
+      const said = th.filters.find(rowOf);
+      if (said) return (await rowsThere(rowOf(said)!)) ? undefined : said;
+      for (const f of th.filters) if (f.kind === 'couple') await rowTold(th, f.object);
+      return undefined;
     },
     async it() {
       const its = await deps.it?.();
@@ -536,6 +581,25 @@ function namesAsked(a: StepAction, about: Operand, claim: Claim): void {
 }
 
 /**
+ * One look of a check. What a claim says of the Rows of a page that marks none is asked as `the Row containing …`
+ * is, which stops where a line of the page says it: nothing tells whether that is a Row.
+ */
+async function lookAt(ev: LexPlace['ev'], subject: Operand, claim: Claim, stood?: true) {
+  const r = await ev.check(subject, claim, undefined, stood);
+  if (r.members || subject.kind !== 'thing' || !isRow(subject.type)) return r;
+  const all = claim.kind === 'all' || claim.kind === 'any' ? claim.items : [claim];
+  const says = all.filter(ofWords) as Filter[];
+  for (const words of claim.kind === 'any' ? says.map((f) => [f]) : says.length ? [says] : [])
+    await ev.nodes({
+      ...subject,
+      quant: undefined,
+      count: undefined,
+      filters: [...subject.filters, ...words],
+    });
+  return r;
+}
+
+/**
  * A check in the grammar's words, asked again until it holds or the time is up: the elements it found
  * holding, or its failure.
  */
@@ -552,7 +616,7 @@ async function lexCheck(
   // what the claim is about while it changes: it is looked at again until the time is up.
   const live = isLive(subject, claim);
   const look = () =>
-    ev.check(subject, claim, undefined, stood).catch((e) => {
+    lookAt(ev, subject, claim, stood).catch((e) => {
       const maySettle = e.code === 'E_AMBIGUOUS' || (live && (isNotComparable(e) || isNotThere(e)));
       if (maySettle && Date.now() < end) return undefined;
       throw e;

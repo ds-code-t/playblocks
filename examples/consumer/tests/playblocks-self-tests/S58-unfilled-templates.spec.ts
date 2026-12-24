@@ -13,7 +13,7 @@ test.beforeEach(async () => {
 test('typing text with an unfilled template fails and names it where the block says error', async () => {
   // The default is a warning and a flag: the text is typed as written.
   await pb('enter "Hi {{nobody}}" into the "Full name" Textbox', { timeout: 500 });
-  await pb('ensure the "Full name" Textbox is "Hi {{nobody}}"', { profile: { unresolved: 'off' } });
+  await pb('ensure the "Full name" Textbox is /^Hi \\{\\{nobody\\}\\}$/');
   await pb('clear the "Full name" Textbox');
   await expect(
     pb('enter "Hi {{nobody}}" into the "Full name" Textbox', { timeout: 500, profile: { unresolved: 'error' } }),

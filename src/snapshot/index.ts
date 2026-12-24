@@ -103,6 +103,7 @@ export { nodeFp, useKeptWords } from './fp.ts';
 export { type Change, changesBetween, sameDocument, snapshotChanges } from './diff.ts';
 export {
   isOfType,
+  isRow,
   isRowByWords,
   type LookMode,
   matchDescription,

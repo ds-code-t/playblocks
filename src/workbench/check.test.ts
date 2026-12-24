@@ -541,7 +541,28 @@ export default define('custom step', 'mark (what: text)', {
 });
 `,
   );
+  write('ui/a/b/c/d/e/f/g/panel.tsx', `import { data } from 'playblocks';\ndata.set('byPanel', <b>1</b>);\n`);
+  write(
+    'names.ts',
+    `import { data, pb } from 'playblocks';
+// The coupon is given by hand; /* so is the voucher */
+export async function keep(n: number) {
+  data.set(\`made-\${n}\`, 1);
+  data.set('cat-' + n, 1);
+  await pb('click the "Go" Button as "zip"');
+}
+`,
+  );
   const given = [
+    'ensure {{byPanel}} is 1',
+    'ensure {{made-1}} is 1',
+    'ensure {{cat-1}} is 1',
+    'given "zip" is "85003"',
+    'ensure {{zip}} is "85003"',
+    // Whether one is there yet is asked, in whichever place it is looked for.
+    'wait for "{{run: later}}"',
+    'ensure {{run: sooner}} has a value',
+    'ensure {{(gone)}} has no value',
     'ensure {{byFixture}} is 1',
     'ensure {{byHelper}} is "x"',
     'ensure {{byBody}} is "w"',
@@ -558,7 +579,10 @@ export default define('custom step', 'mark (what: text)', {
     'ensure {{`zurück`}} is "x"',
     'ensure {{$default(`my-coupon`, "")}} is empty',
   ];
-  const slips = ['`byHelpr`', '$count(byHelpr)', '(byHelpr[id=1].x)', 'zurùck', 'test: byHelpr', 'raw-1'];
+  const slips = [
+    ...['`byHelpr`', '$count(byHelpr)', '(byHelpr[id=1].x)', 'zurùck', 'test: byHelpr', 'raw-1'],
+    ...['coupon', 'voucher'],
+  ];
   write(
     'a.spec.ts',
     `import { pb } from 'playblocks';
@@ -577,7 +601,10 @@ ${[...given, ...slips.map((s) => `ensure {{${s}}} is "x"`)].map((l) => `  await 
       p.line - 7 - given.length,
       /^nothing in the project saves "(.*?)"/.exec(p.problem)?.[1],
     ]),
-    ['byHelpr', 'byHelpr', 'byHelpr', 'zurùck', 'byHelpr', 'raw-1'].map((n, i) => [i, n]),
+    ['byHelpr', 'byHelpr', 'byHelpr', 'zurùck', 'byHelpr', 'raw-1', 'coupon', 'voucher'].map((n, i) => [
+      i,
+      n,
+    ]),
   );
 });
 

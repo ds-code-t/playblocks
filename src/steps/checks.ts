@@ -20,7 +20,7 @@ import {
 } from '../lexicon/index.ts';
 import { PbError, valueSaid, valueShort } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { HOOD_NAME, outlineCut } from '../snapshot/index.ts';
+import { HOOD_NAME, isRowByWords, outlineCut } from '../snapshot/index.ts';
 import { forUse, references, truthy } from '../template/index.ts';
 import { nameAsked } from './slots.ts';
 import { statusIs, stepStatus } from './background.ts';
@@ -580,6 +580,9 @@ async function tally(a: StepAction, d: Description, v: Against | undefined, k: D
     ok = [];
     dialog = n ? undefined : browserSaid(a, d, s);
     if (dialog !== undefined) return quantityHolds(d, 1, saysIt(dialog, a, v, d.category) === not ? 0 : 1);
+    // What the Rows of a page that marks none say is asked as `the Row containing …` is, which nothing tells.
+    const says = { ...d, text: v?.text, exact: false };
+    if (!n && a.expect === 'contains' && d.text === undefined && isRowByWords(says)) await s.now(a, says);
     for (const hit of hits) {
       const seen = await s.told(hit);
       if (seen && (await holdsOn(seen, a, v, d.category)) !== not) ok.push(hit);

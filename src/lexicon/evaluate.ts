@@ -94,8 +94,14 @@ export interface Adapter<N> {
       query?: string;
       so?: (n: N) => Promise<boolean>;
       by?: Thing;
+      row?: Filter;
     },
   ): Promise<N[]>;
+  /**
+   * What a thing says of the row it is in, where no element is that row (a page that marks none): the thing is
+   * found with it (`row`), and it is asked of nothing. Undefined where the row is one like any other.
+   */
+  inRow?(th: Thing): Promise<Filter | undefined>;
   /**
    * Whether elements of the type stand one in another and only the innermost is meant (the Text `Total 40`
    * and the Text `40` in it): which one that is hangs on what is said of its words, so that is asked first.
@@ -114,7 +120,13 @@ export interface Adapter<N> {
    */
   saying?(
     type: string | undefined,
-    opts: { within?: N; by?: Thing; query?: string; first?: true | ((n: N) => Promise<boolean>) },
+    opts: {
+      within?: N;
+      by?: Thing;
+      query?: string;
+      first?: true | ((n: N) => Promise<boolean>);
+      row?: Filter;
+    },
   ): Saying<N> | undefined;
   /** Each way an element is called or read, which a filter on its words looks through; `type`: of the one it is found by. */
   called?(n: N, type?: string): string[];
@@ -461,6 +473,14 @@ function innerFilters(c: Claim): Filter[] | undefined {
 
 /** A filter made of a claim: it asks what a thing holds, and not also what it is called (`innerFilters`). */
 const ofClaim = (f: object): boolean => 'held' in f;
+
+/** What a filter holds a thing's words against, as words that say which thing is meant; what a claim does is none of them. */
+function sayingWhich<F extends Filter>(f: F): F {
+  if (f.kind !== 'couple' || ofClaim(f)) return f;
+  const names = (o: Operand): Operand =>
+    o.kind === 'value' ? { ...o, names: true } : o.kind === 'list' ? { ...o, items: o.items.map(names) } : o;
+  return { ...f, object: names(f.object) };
+}
 
 /** What a value is held against by its words: a written one, a list, or a kept thing's as it was kept. */
 const readsWords = (o: Operand | Fixed<unknown>): boolean =>
@@ -832,7 +852,7 @@ export class Evaluator<N> {
   /** What is looked for in a text: a kind of value, a pattern, or the words themselves. */
   sought(o: FoundValue): Sought {
     if (o.what.quote === 'kind') return { type: o.what.text };
-    const what = plainValue(o.what, this.a);
+    const what = plainValue({ ...o.what, names: true }, this.a);
     if (what === undefined || what === null || what === '')
       throw foundNothing(o.what, 'what is looked for in a text');
     return what instanceof RegExp ? what : textOf(handedOff(what));
@@ -1232,7 +1252,7 @@ export class Evaluator<N> {
     if (given.elsewhere)
       return (await this.over(given)).nodes({ ...given, elsewhere: undefined }, undefined, now);
     const placed: Filter[] = [];
-    for (const f of given.filters) placed.push(await this.placedAt(f, true, given.type));
+    for (const f of given.filters) placed.push(await this.placedAt(sayingWhich(f), true, given.type));
     const th = { ...given, filters: placed };
     // An ordinal or a pick inside a quantifier works per member.
     if (th.position || th.pick !== undefined || th.nth) {
@@ -1275,7 +1295,8 @@ export class Evaluator<N> {
     // of the thing read as that type, or of the part named.
     const typed = filtersRead(th);
     let set: N[];
-    let filters = th.filters;
+    const row = scope === undefined && !th.among ? await this.a.inRow?.(th) : undefined;
+    let filters = row ? th.filters.filter((f) => f !== row) : th.filters;
     // whose name is "Name" on a thing with no name in front is that name: one search, the same one
     // `the "Name" Textbox` makes. So is `whose name contains "Case"` and a pattern in front: the
     // finder's own name match in that mode.
@@ -1323,6 +1344,7 @@ export class Evaluator<N> {
             ...(th.query ? { query: th.query } : {}),
             ...(scope !== undefined ? { within: scope } : {}),
             ...(so ? { so } : {}),
+            ...(row ? { row } : {}),
           });
         const all = await of(th.oneOf ? th.oneOf[0] : th.type);
         // One of several types: what two of them find alike is found once.
@@ -1342,7 +1364,7 @@ export class Evaluator<N> {
       const rest = f && !now ? await this.saidOf({ ...th, filters }, scope, now, f) : undefined;
       const asked =
         f && isAskable(f.object) && !(now && this.a.nests?.(th.type))
-          ? await this.wordsAsked(f.word, f.object, th, { scope, first: rest?.so ?? true })
+          ? await this.wordsAsked(f.word, f.object, th, { scope, row, first: rest?.so ?? true })
           : undefined;
       // Those `rest` asked of each are asked, but where none could be compared, which is said below.
       if (asked?.all) {
@@ -1482,7 +1504,8 @@ export class Evaluator<N> {
       scope,
       how = this.compareOpts(object, th.type),
       first,
-    }: { scope?: N; how?: CompareOptions; first?: true | ((n: N) => Promise<boolean>) },
+      row,
+    }: { scope?: N; how?: CompareOptions; first?: true | ((n: N) => Promise<boolean>); row?: Filter },
   ): Promise<{ all?: N[]; ask: Asks<N> } | undefined> {
     const kind = object.kind === 'value' && object.quote === 'kind' ? object : undefined;
     const ways = (kind ? [] : (th.oneOf ?? [th.type])).map((type) =>
@@ -1491,6 +1514,7 @@ export class Evaluator<N> {
         ...(th.query ? { query: th.query } : {}),
         ...(scope !== undefined ? { within: scope } : {}),
         ...(first ? { first } : {}),
+        ...(row ? { row } : {}),
       }),
     );
     const finds = ways.filter((x) => !!x);

@@ -54,6 +54,8 @@ interface Options {
   quoted?: boolean;
   /** Called when the text is not TypeScript: where the parser stopped and why. No call is returned then. */
   unread?: (at: { line: number; why: string }) => void;
+  /** Called with the place of each comment of the file, which is then read whether or not it has a step. */
+  comments?: (at: { start: number; end: number }) => void;
 }
 
 type Node = { type: string; start: number; end: number; loc: { start: { line: number } } } & Record<
@@ -219,10 +221,12 @@ const PARSER = {
  * in another's callback lies inside that call's `start` and `end`.
  */
 export function stepCalls(text: string, opts: Options = {}): StepCall[] {
-  if (!mentionsHolder(text)) return [];
+  if (!opts.comments && !mentionsHolder(text)) return [];
   let program: Node;
   try {
-    program = parse(text, PARSER as unknown as Parameters<typeof parse>[1]).program as unknown as Node;
+    const file = parse(text, PARSER as unknown as Parameters<typeof parse>[1]);
+    program = file.program as unknown as Node;
+    for (const c of file.comments ?? []) opts.comments?.({ start: c.start!, end: c.end! });
   } catch (e) {
     const at = (e as { loc?: { line?: number } }).loc?.line ?? 1;
     opts.unread?.({ line: at, why: (e as Error).message.replace(/\s*\(\d+:\d+\)$/, '') });

@@ -3,8 +3,8 @@
 import { PbError } from '../registry/index.ts';
 import { currentScope, withScope } from './context.ts';
 import { NamedElement, thingKept } from './element.ts';
-import { lookUp, mapHolding } from './lookup.ts';
-import { type PathPart, parsePath, pathHead, selectPath } from './path.ts';
+import { lookUpAlong, mapHolding } from './lookup.ts';
+import { type PathPart, pathHead, selectPath } from './path.ts';
 import type { Scope } from './scope.ts';
 import { copyKept } from './written.ts';
 
@@ -26,8 +26,7 @@ export function namedElement(
   from: Scope = currentScope(),
   layers?: readonly string[],
 ): NamedElement | undefined {
-  const [head, ...path] = parsePath(name);
-  const found = lookUp(String(head), from, { layers });
+  const { found, rest: path } = lookUpAlong(name, from, { layers });
   let v = found?.value;
   const [at] = path;
   if (typeof at === 'number') {
@@ -56,8 +55,7 @@ export function keptTogether(
   scope: Scope = currentScope(),
   layers?: readonly string[],
 ): { values: unknown[]; from: number } | undefined {
-  const [head, ...path] = parsePath(name);
-  const found = lookUp(String(head), scope, { layers });
+  const { found, rest: path } = lookUpAlong(name, scope, { layers });
   const value = within(found?.value, path);
   if (Array.isArray(value)) return { values: value, from: 0 };
   const from = path.length ? undefined : found?.together;
