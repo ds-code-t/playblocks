@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5er of docs/plan.md, urgent: rows with no markup, and what else the pass of 5cz found, to completion
 started: 2026-12-24T07:38:41Z
-last seen: 2026-12-24T08:50:47Z
+last seen: 2026-12-24T08:59:43Z
 inbox mark: 2026-12-24T08:57:53Z
 
 ## Log
