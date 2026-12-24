@@ -1325,11 +1325,18 @@ window.pbSentence = (() => {
         return k;
       })();
       const tight = ps.every(({ k }, i) => k === i) && lastK === ps.length;
-      // A line whose last phrase was dragged away, with nothing nested under it, goes too.
+      // A line whose last phrase was dragged away, with nothing nested under it, goes too, and with it the
+      // place it was the last to stand in, as part of its going: another that hears of it may be of no step.
       if (!ps.length && !this.getInputTargetBlock('THEN') && !this.isInFlyout) {
         later(() => {
-          if (!phrasesOf(this).length && !this.getInputTargetBlock('THEN') && !this.isDeadOrDying?.())
-            comesOf(e, () => this.dispose(true));
+          if (phrasesOf(this).length || this.getInputTargetBlock('THEN') || this.isDeadOrDying?.()) return;
+          const over = this.getSurroundParent();
+          comesOf(e, () => {
+            this.dispose(true);
+            if (!over?.getInput('THEN') || over.getInputTargetBlock('THEN')) return;
+            if (isLine(over)) over.refresh_();
+            else reshape(over, () => window.pbBlocks.holdUnder(over, false));
+          });
         });
         return;
       }
@@ -1910,10 +1917,11 @@ window.pbSentence = (() => {
       const line = newBlock(ws, T.line, {}, { sentence: '' });
       line.initSvg?.();
       line.render?.();
-      line.moveBy(xy.x - 14, xy.y);
       line.getInput('P0').connection.connect(b.outputConnection);
       line.refresh_();
       render(line);
+      // Drawn, it is pushed aside by what it came to stand near: it is the place it was let go at that counts.
+      line.moveTo(new B.utils.Coordinate(xy.x - 14, xy.y));
       const near = line.previousConnection.closest(48, { x: 0, y: 0 });
       if (near?.connection && !near.connection.targetBlock())
         near.connection.connect(line.previousConnection);

@@ -146,9 +146,7 @@
     host.remove();
     if (v === before || block.isDisposed?.()) return;
     window.pbBlocks.setData(block, { ...window.pbBlocks.getData(block), code: v });
-    block.setFieldValue(window.pbBlocks.firstLine(v), 'PREVIEW');
-    // The text lives in the block's data, which Blockly does not watch: the tab looks again.
-    window.pbTabs?.recheck();
+    block.setFieldValue(window.pbBlocks.titleOf(v), 'PREVIEW');
   }
   function editInline(block) {
     foldInline();
@@ -224,7 +222,6 @@
       d.text = v;
       window.pbBlocks.setData(block, d);
       block.setFieldValue(window.pbBlocks.firstLine(v), 'PREVIEW');
-      window.pbTabs?.recheck();
     };
   }
   Blockly.ContextMenuRegistry.registry.register({
@@ -1556,12 +1553,8 @@
       stmt.nextConnection.connect(b.previousConnection);
       if (next && b.nextConnection) b.nextConnection.connect(next.previousConnection);
     } else {
-      // Nothing selected: the end of the first test, else the end of the file.
-      const test = ws
-        .getTopBlocks(true)
-        .flatMap((x) => x.getDescendants(true))
-        .find((x) => x.type === 'pb_test');
-      let c = test?.getInput('BODY').connection;
+      // None it can stand behind: the end of what is open.
+      let c = window.pbBlocks.rootOf(ws)?.getInput('BODY')?.connection;
       while (c?.targetBlock()) c = c.targetBlock().nextConnection;
       if (c && b.previousConnection) c.connect(b.previousConnection);
     }
@@ -1590,16 +1583,14 @@
       .find((x) => x.type === 'pb_test');
     const c = test?.getInput('BODY').connection;
     if (!c) throw new Error('Open a test first');
-    const b = ws.newBlock('pb_code');
-    window.pbBlocks.setData(b, { code });
-    b.setFieldValue(window.pbBlocks.firstLine(code), 'PREVIEW');
-    b.initSvg();
-    b.render();
-    const first = c.targetBlock();
-    if (first) first.previousConnection.disconnect();
-    c.connect(b.previousConnection);
-    if (first) b.nextConnection.connect(first.previousConnection);
-    return b;
+    return window.pbSentence.asOne(() => {
+      const b = window.pbBlocks.fromModel(ws, { kind: 'code', code });
+      const first = c.targetBlock();
+      if (first) first.previousConnection.disconnect();
+      c.connect(b.previousConnection);
+      if (first) b.nextConnection.connect(first.previousConnection);
+      return b;
+    });
   }
   window.pbOpenPicker = openPicker;
   // One menu for adding to a block:
@@ -1645,7 +1636,7 @@
                 name === 'DONE'
                   ? 'Steps to run when the steps inside finish without failing.'
                   : 'Steps to run when one of the steps inside fails; {{$error.message}} says why.',
-              run: () => b.addHeld_?.(name, true),
+              run: () => b.addHeld_(name),
             },
           );
     if ((b?.previousConnection && b.getSurroundParent?.()) || b?.type === 'pb_test')
@@ -2498,10 +2489,8 @@
     3,
   );
   // Any block with steps, and any step, can carry a small table.
-  menu('pb_block_table', 'Table…', window.pbBlocks.withPart('table'), (b) => editTable(b, 'table'), 2);
-  window.pbEditTable = editTable;
+  menu('pb_block_table', 'Table…', window.pbBlocks.withPart('table'), (b) => editTable(b), 2);
 
-  /** slot: edit a block's own table (data.table) instead of a table block's rows. */
   /**
    * A table by name, for a repeat that names one: a keyed table in this
    * file, else a data key. Rows come back with the names along the top.
@@ -2577,8 +2566,6 @@
           const all = { ...window.pbBlocks.getData(b), table: { rows: window.pbBlocks.encodeRows(t.rows) } };
           window.pbBlocks.setData(b, all);
           b.setFieldValue("''", 'VALUE');
-          window.pbBlocks.showRefTable(b);
-          window.pbBlocks.showTable(b);
           changed(b);
           $('#table-dialog').close('cancel');
         }}>Make a local copy</button></p>`,
@@ -2588,16 +2575,35 @@
     $('#table-dialog').onclose = () => {};
   }
 
-  function editTable(b, slot) {
-    const key = slot === 'table' ? window.pbBlocks.refKey?.(b) : undefined;
-    if (key) {
-      viewRefTable(b, key);
-      return;
-    }
-    const d0 = window.pbBlocks.getData(b);
-    const d = slot ? (d0[slot] ?? {}) : d0;
-    let rows = window.pbBlocks.decodeRows(d.rows ?? [['name'], ['']]).map((r) => [...r]);
-    let header = d.header === 'side' ? 'side' : 'top';
+  /** Edit the rows of a table block, or the table any other block has of its own. */
+  const editTable = (b) => (b.type === 'pb_table' ? editRows(b) : editOwnTable(b));
+  function editRows(b) {
+    const d = window.pbBlocks.getData(b);
+    tableDialog(window.pbBlocks.decodeRows(d.rows ?? [['name'], ['']]), d.header, (rows, header) => {
+      const next = { ...window.pbBlocks.getData(b), rows: window.pbBlocks.encodeRows(rows) };
+      if (header) next.header = header;
+      else delete next.header;
+      window.pbBlocks.setData(b, next);
+      b.setFieldValue(window.pbBlocks.tablePreview(rows, header), 'PREVIEW');
+      changed(b);
+    });
+  }
+  /** A table named elsewhere is shown first. */
+  function editOwnTable(b) {
+    const key = window.pbBlocks.refKey(b);
+    if (key) return viewRefTable(b, key);
+    const t = window.pbBlocks.getData(b).table;
+    tableDialog(window.pbBlocks.decodeRows(t?.rows ?? [['name'], ['']]), t?.header, (rows, header) => {
+      const empty = rows.length < 2 && rows.every((r) => r.every((c) => c === undefined || c === ''));
+      const table = { rows: window.pbBlocks.encodeRows(rows), ...(header ? { header } : {}) };
+      window.pbBlocks.setData(b, { ...window.pbBlocks.getData(b), table: empty ? undefined : table });
+      changed(b);
+    });
+  }
+  /** The table editor over these rows (`side`: the names stand down the side); `keep` is given what OK leaves. */
+  function tableDialog(cells, side, keep) {
+    let rows = cells.map((r) => [...r]);
+    let header = side === 'side' ? 'side' : 'top';
     const width = () => Math.max(1, ...rows.map((r) => r.length));
     const shown = (v) => (v === undefined ? '' : v === null ? 'null' : v === '' ? 'empty' : String(v));
     const special = (v) => v === null || v === '';
@@ -2662,23 +2668,7 @@
         while (out.length && out.at(-1) === undefined) out.pop();
         return out;
       });
-      if (slot) {
-        const all = { ...window.pbBlocks.getData(b) };
-        const empty = rows.length < 2 && rows.every((r) => r.every((c) => c === undefined || c === ''));
-        all[slot] = empty
-          ? { rows: [] }
-          : { rows: window.pbBlocks.encodeRows(rows), ...(header === 'side' ? { header: 'side' } : {}) };
-        window.pbBlocks.setData(b, all);
-        window.pbBlocks.showTable(b);
-        changed(b);
-        return;
-      }
-      const next = { ...window.pbBlocks.getData(b), rows: window.pbBlocks.encodeRows(rows) };
-      if (header === 'side') next.header = 'side';
-      else delete next.header;
-      window.pbBlocks.setData(b, next);
-      b.setFieldValue(window.pbBlocks.tablePreview(rows, next.header), 'PREVIEW');
-      changed(b);
+      keep(rows, header === 'side' ? 'side' : undefined);
     };
   }
   window.pbEditTable = editTable;
@@ -2687,7 +2677,6 @@
   //  (pickleball's tagged example rows).
   function editSets(b) {
     const P = window.pbBlocks;
-    const d = P.getData(b);
     const sets = b.sets_() ?? {};
     // A column for each input the flow takes, and for what a set fills beside them (a user).
     const keys = [
@@ -2701,35 +2690,23 @@
       ...Object.entries(sets).map(([n, v]) => [n, ...keys.map((k) => v?.[k])]),
     ];
     if (rows.length === 1) rows.push(['']);
-    P.setData(b, { ...d, setsTable: { rows: P.encodeRows(rows) } });
-    editTable(b, 'setsTable');
-    const done = $('#table-dialog').onclose;
-    $('#table-dialog').onclose = () => {
-      const ok = $('#table-dialog').returnValue === 'ok';
-      done?.();
-      const nd = { ...P.getData(b) };
-      const r = P.decodeRows(nd.setsTable?.rows ?? []);
-      delete nd.setsTable;
-      if (ok) {
-        const names = r[0]?.slice(1) ?? [];
-        const out = {};
-        for (const row of r.slice(1)) {
-          if (row[0] === undefined || row[0] === '') continue;
-          const v = {};
-          names.forEach((n, k) => {
-            if (n && row[k + 1] !== undefined) v[n] = row[k + 1];
-          });
-          out[String(row[0])] = v;
-        }
-        if (Object.keys(out).length) nd.sets = b.keptSets_(out);
-        else delete nd.sets;
+    tableDialog(rows, undefined, ([names, ...list]) => {
+      const out = {};
+      for (const [set, ...values] of list) {
+        if (set === undefined || set === '') continue;
+        const v = {};
+        names.slice(1).forEach((n, k) => {
+          if (n && values[k] !== undefined) v[n] = values[k];
+        });
+        out[String(set)] = v;
       }
-      P.setData(b, nd);
-      if (b.getInput('TABLE')) b.removeInput('TABLE');
-      P.showFlowExtras(b);
+      const next = { ...P.getData(b) };
+      if (Object.keys(out).length) next.sets = b.keptSets_(out);
+      else delete next.sets;
+      P.setData(b, next);
       b.ask_();
       changed(b);
-    };
+    });
   }
   menu('pb_flow_sets', 'Sets of values…', ['pb_flow'], (b) => editSets(b), 2);
   Blockly.ContextMenuRegistry.registry.register({
@@ -2744,7 +2721,6 @@
       if (d.asTest) delete d.asTest;
       else d.asTest = true;
       window.pbBlocks.setData(b, d);
-      window.pbBlocks.showFlowExtras(b);
       changed(b);
       // The spec file that registers flows as tests (tests/flows.spec.ts) is kept up to date.
       try {
@@ -3271,10 +3247,11 @@
     return { file: state.file, test: viewName() };
   }
   window.pbSwitchTest = switchTest;
-  /** A file's whole model from elsewhere (a tab's kept edits): shown at the same test. */
+  /** A file's whole model from elsewhere (a tab's kept edits, code typed in the Code view): shown at the same test. */
   async function loadFull(model) {
     const name = viewName();
     state.full = model;
+    state.trailer = model.trailer;
     state.test = TV.pick(model, name) ?? TV.pick(model);
     await showView();
   }
@@ -3337,10 +3314,16 @@
     };
   }
   const currentModel = () => fullModel();
-  /** What the file's model has no place for, said with what is done: a value that lies in no slot. */
+  /** What a person may not know of the file as it is written: a value in no slot is left out, a line with no phrase stops a run. */
   function saidLeftOut() {
     const left = window.pbBlocks.leftOut(ws);
-    return left.length ? `; left out, in no slot: ${left.join(', ')}` : '';
+    const bare = window.pbBlocks.speechless(ws);
+    return [
+      left.length ? `; left out, in no slot: ${left.join(', ')}` : '',
+      bare.length
+        ? `; a step that says nothing stops the run: the one around ${bare.join(', and around ')}`
+        : '',
+    ].join('');
   }
   async function save() {
     const left = saidLeftOut();
@@ -3354,9 +3337,8 @@
   $('#save').addEventListener('click', () => save().catch((e) => status(e.message, true)));
   $('#code').addEventListener('click', () => setSubTab('code').catch((e) => status(e.message, true)));
   $('#code-apply').addEventListener('click', async () => {
-    const [model] = await call('spec.parse', { text: $('#code-text').value });
-    state.trailer = model.trailer;
-    await window.pbBlocks.load(ws, model);
+    const [model] = await call('spec.parse', { text: $('#code-text').value, file: state.file });
+    await loadFull(model);
     await setSubTab(window.pbLook.view);
     status('Code applied to blocks (save to write the file)');
   });
@@ -4914,26 +4896,25 @@
       }
     },
     apply(b, h) {
-      const nb = ws.newBlock('pb_step');
-      nb.setFieldValue(h.fix.sentence, 'SENTENCE');
-      nb.initSvg();
-      nb.render();
-      if (h.fix.insert === 'after') {
-        const next = b.nextConnection?.targetBlock();
-        if (next) b.nextConnection.disconnect();
-        b.nextConnection.connect(nb.previousConnection);
-        if (next) nb.nextConnection.connect(next.previousConnection);
-      } else {
-        const prev = b.previousConnection?.targetConnection;
-        if (prev) {
-          b.previousConnection.disconnect();
-          prev.connect(nb.previousConnection);
+      window.pbSentence.asOne(() => {
+        const nb = window.pbBlocks.fromModel(ws, { kind: 'step', sentence: h.fix.sentence });
+        if (h.fix.insert === 'after') {
+          const next = b.nextConnection?.targetBlock();
+          if (next) b.nextConnection.disconnect();
+          b.nextConnection.connect(nb.previousConnection);
+          if (next) nb.nextConnection.connect(next.previousConnection);
         } else {
-          const xy = b.getRelativeToSurfaceXY();
-          nb.moveBy(xy.x, xy.y - 40);
+          const prev = b.previousConnection?.targetConnection;
+          if (prev) {
+            b.previousConnection.disconnect();
+            prev.connect(nb.previousConnection);
+          } else {
+            const xy = b.getRelativeToSurfaceXY();
+            nb.moveBy(xy.x, xy.y - 40);
+          }
+          nb.nextConnection.connect(b.previousConnection);
         }
-        nb.nextConnection.connect(b.previousConnection);
-      }
+      });
       status(`Added: ${h.fix.sentence}`);
       this.schedule();
     },
@@ -5371,18 +5352,16 @@
       while (last.getNextBlock()) last = last.getNextBlock();
       conn = last.nextConnection;
     }
-    for (const r of state.recorded) {
-      const b = ws.newBlock(r.sentence ? 'pb_step' : 'pb_code');
-      if (r.sentence) b.setFieldValue(r.sentence, 'SENTENCE');
-      else {
-        window.pbBlocks.setData(b, { code: r.code });
-        b.setFieldValue(window.pbBlocks.firstLine(r.code), 'PREVIEW');
+    window.pbSentence.asOne(() => {
+      for (const { sentence, code } of state.recorded) {
+        const b = window.pbBlocks.fromModel(
+          ws,
+          sentence ? { kind: 'step', sentence } : { kind: 'code', code },
+        );
+        conn.connect(b.previousConnection);
+        conn = b.nextConnection;
       }
-      b.initSvg();
-      b.render();
-      conn.connect(b.previousConnection);
-      conn = b.nextConnection;
-    }
+    });
     state.recorded = [];
     drawRecorded();
   });

@@ -8,6 +8,8 @@ import type { Inputs } from '../data/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { type Block, emitSpec, importedFlows, parkedLines, parseSpec, splitStatements } from './index.ts';
 import { isInside } from './ops.ts';
+import { stepLists, twiceNamed } from './spec.ts';
+import { packageNames } from './structures.ts';
 import { yaml } from '../data/index.ts';
 import { parseSentence, savePlaces } from '../steps/index.ts';
 
@@ -1384,4 +1386,303 @@ test(
   const model = parseSpec(own);
   (every(model.blocks as Any[]).find((b) => b.sentence === 'log "1"') as Any).sentence = 'log "x"';
   assert.equal(emitSpec(model), own.replace('log "1"', 'log "x"'));
+});
+
+type Any = Block & Record<string, any>;
+/** Every block of a file, those that others hold in every place among them. */
+const everyOf = (blocks: Block[]): Any[] =>
+  blocks.flatMap((b) => [b as Any, ...stepLists(b).flatMap(everyOf)]);
+/** A file with a change made to its blocks. */
+const changed = (src: string, change: (all: Any[], blocks: Any[]) => void) => {
+  const model = parseSpec(src);
+  change(everyOf(model.blocks), model.blocks as Any[]);
+  return emitSpec(model);
+};
+const said = (all: Any[], text: string) => all.find((b) => b.sentence === text) as Any;
+const HEAD = `import { attempt, lock, log, pb, repeat, step, test, yaml } from 'playblocks';\n\n`;
+
+test('comments behind a statement are its own, one or several, and no step is written twice for them', () => {
+  const src = `${HEAD}test('t', async () => {
+  await pb('log "1"'); /* one */ await pb('log "2"'); await pb('log "3"'); /* two */
+  await pb('log "4"'); /* a */ /* b */ // c
+});
+`;
+  const { blocks } = parseSpec(src);
+  const all = everyOf(blocks);
+  assert.deepEqual(
+    all.filter((b) => b.kind === 'step').map((b) => b.sentence),
+    ['log "1"', 'log "2"', 'log "3"', 'log "4"'],
+  );
+  assert.equal(emitSpec(parseSpec(src)), src);
+  // Each goes with what it is said of.
+  assert.equal(
+    changed(src, (_, [, t]) => t.body.splice(2, 1)),
+    src.replace(` await pb('log "3"'); /* two */`, ''),
+  );
+  assert.equal(
+    changed(src, (_, [, t]) => t.body.splice(3, 1)),
+    src.replace(`\n  await pb('log "4"'); /* a */ /* b */ // c`, ''),
+  );
+});
+
+test('a text in backticks keeps its lines where the code around it is edited or moved', () => {
+  for (const unit of ['  ', '\t']) {
+    const laid = (x: string) => x.replace(/^(?: {2})+/gm, (w) => unit.repeat(w.length / 2));
+    const text = '`{\n  "a": 1\n      b\n}`';
+    const src = laid(`${HEAD}test('t', async () => {
+  const body = TEXT,
+    n = 1;
+  await log('l', async () => {
+    await pb('log "1"');
+  }, { done: async () => {
+    await pb('log "2"', { with: { t: TEXT } });
+  } });
+  if (await attempt('q', async () => {
+    await pb('log "3"', { with: { t: TEXT } });
+  })) {
+    await pb('log "4"');
+  }
+  await pb('log "5"', { with: { t: TEXT } }, async () => {
+    await pb('log "6"');
+  });
+  await step('g', async () => {
+    await pb('log "7"');
+  });
+});
+`).replaceAll('TEXT', text);
+    assert.equal(emitSpec(parseSpec(src)), src);
+    // Edited in place, in the text's own statement.
+    assert.equal(
+      changed(src, (all) => {
+        const code = all.find((b) => b.kind === 'code' && /body/.test(b.code)) as Any;
+        code.code = code.code.replace('n = 1', 'n = 2');
+      }),
+      src.replace('n = 1', 'n = 2'),
+    );
+    // Put one deeper with a step in it changed or taken out: its code moves, the texts do not.
+    for (const [holds, step] of [
+      ['log', '1'],
+      ['if', '4'],
+      ['step', '6'],
+    ]) {
+      const now = changed(src, (all, [, t]) => {
+        const at = t.body.findIndex((b: Any) => b.kind === holds && b.body?.length);
+        const [moved] = t.body.splice(at, 1);
+        (all.find((b) => b.title === 'g') as Any).body.push(moved);
+        said(all, `log "${step}"`).sentence = 'log "x"';
+      });
+      assert.equal(now.split(text).length, src.split(text).length, `${holds}: each text as it was`);
+      assert.ok(now.includes(`\n${unit.repeat(3)}await pb('log "x"');`), `${holds}: its step one deeper`);
+    }
+    // New code is put at its place by the line that stands least far in, its texts left alone.
+    const fresh = changed(src, (all) => {
+      (all.find((b) => b.title === 'g') as Any).body.push({
+        kind: 'code',
+        code: `const o = {\n      a: ${text},\n    };`,
+      });
+    });
+    assert.ok(
+      fresh.includes(`\n${unit.repeat(2)}const o = {\n${unit.repeat(2)}  a: ${text},\n${unit.repeat(2)}};`),
+    );
+  }
+});
+
+test('what is said around the steps of a place stays there, whatever its block says now', () => {
+  const src = `${HEAD}test('t', async () => { // eslint-disable-line
+  await pb('log "1"');
+
+  // await pb('log "later"');
+});
+
+test('u', async () => {
+  await step('g', async () => {
+    await pb('log "2"');
+    /* at the end
+     * of the group */
+  });
+  if (x) {
+    // nothing yet
+  } else { // or
+    await pb('log "3"');
+    // of the else
+  }
+  if (await attempt('q', async () => { // asked
+    await pb('log "4"');
+    // of the question
+  })) {
+    await pb('log "5"');
+
+  }
+  await log('l', async () => {
+    await pb('log "6"');
+    // of the log
+  }, { done: async () => {
+    await pb('log "7"');
+    // of its end
+  }, failed: async () => {
+    // of its failure
+  } });
+  await repeat(3, async () => {
+    // of the repeat
+  });
+  await lock({ key: 'k' }, async () => { await pb('log "8"'); });
+  for (const x of [1]) {
+    await pb('log "9"');
+    // of the loop
+  }
+});
+`;
+  assert.equal(emitSpec(parseSpec(src)), src);
+  const edits: [string, (all: Any[]) => void, [string, string]][] = [
+    ['a test', (all) => (all.find((b) => b.title === 't')!.title = 'v'), [`test('t'`, `test('v'`]],
+    ['a group', (all) => (all.find((b) => b.title === 'g')!.title = 'h'), [`step('g'`, `step('h'`]],
+    ['an if', (all) => (all.find((b) => b.cond === 'x')!.cond = 'y'), ['if (x)', 'if (y)']],
+    ['a question', (all) => (all.find((b) => b.title === 'q')!.title = 'r'), [`attempt('q'`, `attempt('r'`]],
+    ['a log block', (all) => (all.find((b) => b.kind === 'log')!.message = 'm'), [`log('l'`, `log('m'`]],
+    ['a repeat', (all) => (all.find((b) => b.kind === 'repeat')!.value = '4'), ['repeat(3', 'repeat(4']],
+    ['a lock', (all) => (all.find((b) => b.kind === 'lock')!.key = 'j'), [`key: 'k'`, `key: 'j'`]],
+    ['a loop', (all) => (all.find((b) => b.kind === 'loop')!.head_ = 'const x of [2]'), ['[1]', '[2]']],
+  ];
+  for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9'])
+    edits.push([
+      `step ${k}`,
+      (all) => (said(all, `log "${k}"`).sentence = 'log "x"'),
+      [`log "${k}"`, 'log "x"'],
+    ]);
+  for (const [name, edit, [was, now]] of edits) assert.equal(changed(src, edit), src.replace(was, now), name);
+  // The comment behind the brace is no step's: it stays where the first one is taken out.
+  assert.equal(
+    changed(src, (_, [, t]) => t.body.splice(0, 1)),
+    src.replace(`\n  await pb('log "1"');`, ''),
+  );
+  // In a call laid out over several lines the title is written anew with its steps one step in.
+  const laid = `${HEAD}test(
+  'a title',
+  async () => {
+    await pb('log "1"');
+    // the end
+  },
+);
+`;
+  assert.equal(emitSpec(parseSpec(laid)), laid);
+  assert.equal(parseSpec(laid).blocks[1].kind, 'test', 'with a comma behind its last argument');
+  assert.equal(
+    changed(laid, (all) => (all.find((b) => b.kind === 'test')!.title = 'b')),
+    `${HEAD}test('b', async () => {\n  await pb('log "1"');\n  // the end\n});\n`,
+  );
+});
+
+test('a file without semicolons keeps so: a sign a line begins with is of that line', () => {
+  const src = `import { log, pb, test } from 'playblocks'
+
+test('t', async () => {
+  await pb('log "1"')
+  await pb('log "2"') // two
+  ;[1, 2].forEach((x) => console.log(x))
+  await pb('log "3"')
+})
+`;
+  assert.equal(emitSpec(parseSpec(src)), src);
+  assert.equal(parseSpec(src).blocks.length, 2);
+  // The one in front of it taken out, and moved: the line keeps its sign.
+  assert.equal(
+    changed(src, (_, [, t]) => t.body.splice(1, 1)),
+    src.replace(`\n  await pb('log "2"') // two`, ''),
+  );
+  assert.equal(
+    changed(src, (_, [, t]) => t.body.push(...t.body.splice(1, 1))),
+    src.replace(`\n  await pb('log "2"') // two`, '').replace(`"3"')`, `"3"')\n  await pb('log "2"') // two`),
+  );
+  // What is new, or says something else, ends as the lines beside it do.
+  assert.equal(
+    changed(src, (all, [, t]) => {
+      said(all, 'log "3"').sentence = 'log "x"';
+      t.body.splice(2, 0, { kind: 'step', sentence: 'log "new"' });
+      t.body.push({ kind: 'log', message: 'l', body: [{ kind: 'step', sentence: 'log "4"' }] });
+    }),
+    src
+      .replace(' // two', ` // two\n  await pb('log "new"')`)
+      .replace('"3"\')', `"x"')\n  await log('l', async () => {\n    await pb('log "4"')\n  })`),
+  );
+  // One that begins with such a sign and had nothing in front of it is given its own where it needs one.
+  const first = `import { pb, test } from 'playblocks'
+
+test('t', async () => {
+  (go)()
+  await pb('log "1"')
+})
+`;
+  assert.equal(
+    changed(first, (_, [, t]) => t.body.push(...t.body.splice(0, 1))),
+    first.replace('  (go)()\n', '').replace(`"1"')`, `"1"')\n  ;(go)()`),
+  );
+});
+
+test('an edited file gains the names it needs in its import, and nothing else of the import changes', () => {
+  const body = (more = '') => `\n\ntest('t', async () => {${more}\n  await pb('log "1"');\n});\n`;
+  const added = (src: string) =>
+    changed(src, (_, blocks) => {
+      const t = blocks.find((b) => b.kind === 'test')!;
+      t.body.push(
+        { kind: 'group', title: 'g', body: [] },
+        { kind: 'data', format: 'yaml', name: 'y', text: 'a: 1' },
+        { kind: 'if', cond: 'hasValue(x)', body: [] },
+        { kind: 'log', message: 'l', body: [] },
+      );
+    }).split('\n\ntest')[0];
+  const more = packageNames().filter((n) => ['step', 'yaml', 'hasValue', 'log'].includes(n));
+  const names = more.join(', ');
+  const lines = more.map((n) => `  ${n}`).join(',\n');
+  const other = `// import { log } from 'playblocks';\nimport type { Block } from 'playblocks';\n`;
+  for (const [was, now] of [
+    [`import { pb, test } from 'playblocks';`, `import { pb, test, ${names} } from 'playblocks';`],
+    [`import { pb, test } from "playblocks"`, `import { pb, test, ${names} } from "playblocks"`],
+    [
+      `import {\n  pb,\n  test, // the runner\n} from 'playblocks';`,
+      `import {\n  pb,\n  test, // the runner\n${lines},\n} from 'playblocks';`,
+    ],
+    [
+      `import {\n  pb,\n  test // the runner\n} from 'playblocks';`,
+      `import {\n  pb,\n  test, // the runner\n${lines}\n} from 'playblocks';`,
+    ],
+    [
+      `${other}import { pb, test } from 'playblocks';`,
+      `${other}import { pb, test, ${names} } from 'playblocks';`,
+    ],
+    [
+      `import * as p from 'playblocks';\nconst { pb, test } = p;`,
+      `import { ${names} } from 'playblocks';\nimport * as p from 'playblocks';\nconst { pb, test } = p;`,
+    ],
+  ] as const)
+    assert.equal(added(was + body()), now);
+  // A step commented out is no use of a name; a name the file has of its own is left alone.
+  const off = `import { pb, test } from 'playblocks';${body(`\n  // await log('x', async () => {});`)}`;
+  assert.equal(added(off), `import { pb, test, ${names} } from 'playblocks';`);
+  const own = (names: string[]) =>
+    `import { ${['pb', 'test', ...names].join(', ')} } from 'playblocks';\nconst log = (x: string) => x;`;
+  assert.equal(added(own([]) + body()), own(more.filter((n) => n !== 'log')));
+  // Where the file cannot be read whole, its import still is.
+  const broken = `import { pb, test } from 'playblocks';\nconst broken = ;`;
+  assert.equal(added(broken + body()), broken.replace('test }', `test, ${names} }`));
+});
+
+test('the first statement of a file and its parked comments are saved as they stand', () => {
+  for (const src of [
+    `import { pb,\n  test } from 'playblocks';\n\ntest('t', async () => {\n  await pb('log "1"');\n});\n`,
+    `${HEAD}test('t', async () => {\n  await pb('log "1"');\n});\n\n// for later\nparked(async () => {\n  // await pb('log "2"');\n});\n`,
+  ]) {
+    assert.equal(emitSpec(parseSpec(src)), src);
+    assert.equal(
+      changed(src, (all) => (said(all, 'log "1"').sentence = 'log "x"')),
+      src.replace('log "1"', 'log "x"'),
+    );
+  }
+  const parked = parseSpec(`parked(async () => {\n  // nothing\n});\n`).blocks[0];
+  assert.equal(parked.kind, 'code', 'one that holds no step is the code it is');
+});
+
+test('two things of one name in one place are told; one in a place of its own is not', () => {
+  assert.equal(twiceNamed(`const a = await pb('x');\nconst b = 1;\nconst a = await pb('x');`), 'a');
+  assert.equal(twiceNamed(`const a = 1;\nif (x) {\n  const a = 2;\n}`), undefined);
+  assert.equal(twiceNamed(`const = `), undefined);
 });

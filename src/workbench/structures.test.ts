@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { loadRegistry } from '../cli/index.ts';
 import { emitSpec, parseSpec } from './spec.ts';
-import { GROUPS, STRUCTURES, WORD_SETS } from './structures.ts';
+import { GROUPS, packageNames, STRUCTURES, WORD_SETS } from './structures.ts';
 import { ROLES } from './tables.ts';
 
 const site = (f: string) => readFileSync(join(import.meta.dirname, 'site', f), 'utf8');
@@ -19,6 +19,15 @@ test("each structure's example is read as its kind and written back byte for byt
     assert.equal(blocks[0].kind, s.kind, `${s.name}: ${s.example}`);
     assert.equal(emitSpec({ blocks, trailer }), src, s.name);
   }
+});
+
+test("each name of the package a structure's example uses is one an edited file imports", () => {
+  const names = new Set(readFileSync(join(import.meta.dirname, '..', 'index.ts'), 'utf8').match(/\w+/g));
+  const imported = packageNames();
+  for (const s of STRUCTURES)
+    for (const [, name] of s.example.matchAll(/(?<![.\w$'"])(\w+)(?=[(\x60.])/g))
+      if (names.has(name)) assert.ok(imported.includes(name), `${s.name}: ${name}`);
+  for (const name of ['pb', 'step', 'test', 'flow', 'yaml']) assert.ok(imported.includes(name), name);
 });
 
 test('every kind of the spec model has a structure, and each names a group, a role and a block that exist', () => {

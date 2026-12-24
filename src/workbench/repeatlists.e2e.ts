@@ -78,7 +78,7 @@ test('repeat over a list, its pills, and a named table shown read-only', async (
   ]);
 
   // The table's view is not editable, with a warning; a local copy makes it the block's own table.
-  await run(page, `const [, b] = ${repeats}; window.pbEditTable(b, 'table');`);
+  await run(page, `const [, b] = ${repeats}; window.pbEditTable(b);`);
   await page.waitForSelector('#ref-table-note');
   assert.equal(await page.locator('#table-grid input:not([disabled])').count(), 0);
   await page.click('#ref-table-copy');

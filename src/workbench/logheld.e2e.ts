@@ -59,7 +59,7 @@ test('a log block holds steps for when it fails; Add gives it steps for when it 
   // Add ▸ when done: steps: an empty C before "when it fails:", written as a function.
   await page.evaluate(() => {
     const lg = (window as any).pbWorkspace.getAllBlocks(true).find((b: any) => b.type === 'pb_log');
-    lg.addHeld_('DONE', true);
+    lg.addHeld_('DONE');
   });
   const order = await page.evaluate(() => {
     const lg = (window as any).pbWorkspace.getAllBlocks(true).find((b: any) => b.type === 'pb_log');

@@ -254,7 +254,7 @@ window.pbBlocks = (() => {
       };
       this.setOnChange((e) => {
         if (e.type !== B.Events.BLOCK_CHANGE || e.blockId !== this.id) return;
-        if ((e.name === 'DONE' || e.name === 'FAILED') && !e.newValue) this.showEnd_(e.name, false);
+        if (e.name === 'DONE' || e.name === 'FAILED') this.showEnd_(e.name, !!e.newValue);
       });
       setTimeout(() => {
         if (this.isDisposed?.() || !this.workspace) return;
@@ -264,18 +264,14 @@ window.pbBlocks = (() => {
   if (!B.Extensions.isRegistered?.('pb_if_starts_true'))
     B.Extensions.register('pb_if_starts_true', function () {
       this.data = JSON.stringify({ trueWhen: 'isTrue' });
-      setTimeout(() => {
-        if (!this.isDisposed?.() && this.workspace) showTrueWhen(this);
-      });
+      dress(this);
     });
   // Switching the form: try and verify ask with steps (a "when these work" slot, the text naming
   // the question); if asks a condition. Each form keeps its own text when switched back.
   if (!B.Extensions.isRegistered?.('pb_if_form'))
     B.Extensions.register('pb_if_form', function () {
       this.getField('FORM').setValidator((v) => {
-        setTimeout(() => {
-          if (!this.isDisposed?.() && this.workspace) setForm(this, v);
-        });
+        afterwards(this, () => setForm(this, v));
         return v;
       });
     });
@@ -290,65 +286,58 @@ window.pbBlocks = (() => {
       holdUnder(this, !!st?.under);
     },
   };
-  // The if block's else is there only when asked for; it is saved with the block.
-  {
-    const base = B.Blocks.pb_if;
-    B.Blocks.pb_if = {
-      ...base,
-      addElse_() {
-        if (!this.getInput('ELSE')) this.appendStatementInput('ELSE').appendField('else');
-      },
-      removeElse_() {
-        if (this.getInput('ELSE') && !this.getInputTargetBlock('ELSE')) this.removeInput('ELSE');
-      },
-      saveExtraState() {
-        return { else: !!this.getInput('ELSE') };
-      },
-      loadExtraState(st) {
-        if (st?.else) this.addElse_();
-      },
-    };
+  /** Give a block a place for steps (its words, and the one it stands in front of), or take off one that holds none. */
+  function placeFor(b, name, on, word, before) {
+    if (on && !b.getInput(name)) {
+      b.appendStatementInput(name).appendField(word);
+      if (before && b.getInput(before)) b.moveInputBefore(name, before);
+    } else if (!on && b.getInput(name) && !b.getInputTargetBlock(name)) b.removeInput(name);
+    if (b.rendered) b.render();
   }
+  /** Lay a block out by another state of its own, as one change to undo. */
+  const layOut = (b, state) =>
+    window.pbSentence.reshape(b, () => b.loadExtraState({ ...b.saveExtraState(), ...state }));
+  // The if block's else is there only when asked for, and the place for its question where its form asks
+  // with steps; both are saved with the block.
+  B.Blocks.pb_if = {
+    ...B.Blocks.pb_if,
+    addElse_() {
+      layOut(this, { else: true });
+    },
+    removeElse_() {
+      layOut(this, { else: false });
+    },
+    saveExtraState() {
+      return { else: !!this.getInput('ELSE'), question: !!this.getInput('QUESTION') };
+    },
+    loadExtraState(st) {
+      placeFor(this, 'QUESTION', !!st?.question, 'when these work', 'BODY');
+      placeFor(this, 'ELSE', !!st?.else, 'else');
+    },
+  };
 
   // The log block's "when done:" and "when it fails:" with a colon hold steps to run then (a C under
   // the block); without, they are messages. One or the other for each moment, saved with the block.
-  {
-    const base = B.Blocks.pb_log;
-    const HELD = { DONE: 'when done:', FAILED: 'when it fails:' };
-    B.Blocks.pb_log = {
-      ...base,
-      /** Add the C for steps; `asked`: a person's edit, one undoable change. */
-      addHeld_(name, asked = false) {
-        if (this.getInput(`${name}_STEPS`)) return;
-        const was = asked ? JSON.stringify(this.saveExtraState()) : '';
+  B.Blocks.pb_log = {
+    ...B.Blocks.pb_log,
+    /** Hold steps for a moment, in the place of its message. */
+    addHeld_(name) {
+      window.pbSentence.asOne(() => {
         this.setFieldValue('', name);
-        this.showEnd_?.(name, false);
-        this.appendStatementInput(`${name}_STEPS`).appendField(HELD[name]);
-        // When done comes before when it fails.
-        if (name === 'DONE' && this.getInput('FAILED_STEPS'))
-          this.moveInputBefore('DONE_STEPS', 'FAILED_STEPS');
-        if (asked) {
-          B.Events.fire(
-            new B.Events.BlockChange(this, 'mutation', null, was, JSON.stringify(this.saveExtraState())),
-          );
-          if (this.rendered) this.render();
-        }
-      },
-      removeHeld_(name) {
-        if (this.getInput(`${name}_STEPS`) && !this.getInputTargetBlock(`${name}_STEPS`))
-          this.removeInput(`${name}_STEPS`);
-      },
-      saveExtraState() {
-        const done = !!this.getInput('DONE_STEPS');
-        const failed = !!this.getInput('FAILED_STEPS');
-        return done || failed ? { ...(done ? { done } : {}), ...(failed ? { failed } : {}) } : null;
-      },
-      loadExtraState(st) {
-        if (st?.done) this.addHeld_('DONE');
-        if (st?.failed) this.addHeld_('FAILED');
-      },
-    };
-  }
+        layOut(this, { [name.toLowerCase()]: true });
+      });
+    },
+    saveExtraState() {
+      const done = !!this.getInput('DONE_STEPS');
+      const failed = !!this.getInput('FAILED_STEPS');
+      return done || failed ? { ...(done ? { done } : {}), ...(failed ? { failed } : {}) } : null;
+    },
+    loadExtraState(st) {
+      // When done comes before when it fails.
+      placeFor(this, 'DONE_STEPS', !!st?.done, 'when done:', 'FAILED_STEPS');
+      placeFor(this, 'FAILED_STEPS', !!st?.failed, 'when it fails:');
+    },
+  };
 
   // ---- what the grammar's words mean (phrases.schema), for block info and the add-step picker ----
   // A step is a line of phrase blocks (sentence.js); its words come from the grammar's own schema.
@@ -394,25 +383,65 @@ window.pbBlocks = (() => {
       },
     },
   );
-  /** Show or hide the small label that says a block does not stop the test when it fails. */
-  function showFails(b) {
-    const v = getData(b).ifItFails;
-    let inp = b.getInput('FAILS');
-    if (!v || !FAILS[v]) {
-      if (inp) b.removeInput('FAILS');
-      return;
-    }
-    if (!inp) inp = b.appendDummyInput('FAILS');
-    if (!b.getField('FAILSLABEL')) inp.appendField(new B.FieldLabelSerializable(''), 'FAILSLABEL');
-    b.setFieldValue(FAILS[v], 'FAILSLABEL');
+  /**
+   * What a block's data says and no field of its own holds, each a line of its own on the block (and the places it
+   * stands in front of): that it does not stop the test when it fails, when its condition is true, the
+   * profile it names, a flow's sets and that it runs as a test, its own table, the name code has what it
+   * gives back by.
+   */
+  const UNDER = ['FOLD', 'THEN', 'DONE_STEPS', 'FAILED_STEPS'];
+  const LINES = [
+    { name: 'FAILS', says: (d) => FAILS[d.ifItFails], before: ['TABLE', ...UNDER] },
+    { name: 'WHEN', on: 'pb_if', says: (d) => TRUE_WHEN[d.trueWhen], before: ['BODY'] },
+    {
+      name: 'PROFILE',
+      on: 'pb_log',
+      says: (d) => d.profileName && usingHead(d.profileName),
+      before: ['BODY'],
+    },
+    { name: 'EXTRAS', on: 'pb_flow', says: flowExtras, before: ['BODY'] },
+    { name: 'TABLE', says: (d) => tableLine(d.table), before: UNDER },
+    { name: 'KEPT', says: (d, b) => !b.getField('SAVEAS') && d.saveAs && `→ ${d.saveAs}`, before: UNDER },
+  ];
+  /**
+   * Draw on a block the lines its data says, and the given lines above it. How it looks alone changes, so that
+   * is no step to undo.
+   */
+  function dress(b) {
+    const d = getData(b);
+    window.pbSentence.untold(() => {
+      let drawn = showFused(b, d);
+      for (const { name, on, says, before } of LINES) {
+        const text = (!on || b.type === on) && says(d, b);
+        const label = b.getField(`${name}LABEL`);
+        if (text ? label?.getValue() === text : !label) continue;
+        if (!text) b.removeInput(name);
+        else if (label) label.setValue(text);
+        else {
+          b.appendDummyInput(name).appendField(new B.FieldLabel(text), `${name}LABEL`);
+          const place = before.find((x) => b.getInput(x));
+          if (place) b.moveInputBefore(name, place);
+        }
+        drawn = true;
+      }
+      if (drawn && b.rendered) b.render();
+    });
+    if (b.type === 'pb_repeat') showRefTable(b);
+  }
+  /** Once a field has taken its value: what that brings about, in the same step to undo. What is loaded or undone brings its own. */
+  function afterwards(b, fn) {
+    const S = window.pbSentence;
+    if (!S.making()) return;
+    const group = S.openStep();
+    setTimeout(() => {
+      if (!b.isDisposed?.() && b.workspace) S.inGroup(group, true, fn);
+    });
   }
   function setFails(b, v) {
     const d = getData(b);
     if (v && v !== 'stop') d.ifItFails = v;
     else delete d.ifItFails;
     setData(b, d);
-    showFails(b);
-    b.render?.();
   }
   /** When a code condition is true, in words: the library's TRUE_WHEN (src/steps/modes.ts). */
   const TRUE_WHEN = new Proxy(
@@ -445,6 +474,13 @@ window.pbBlocks = (() => {
     if (!h) return inner;
     return h.form === 'await' ? `await ${how}(() => ${inner})` : `${how}(${inner})`;
   }
+  /** An if's condition: as it was written where it says the same. */
+  function condOf(d, inner) {
+    const [how, was] = readCond(d.cond ?? '');
+    return d.cond !== undefined && how === (d.trueWhen ?? '') && was === inner
+      ? d.cond
+      : writeCond(d.trueWhen, inner);
+  }
   function balanced(t) {
     let depth = 0;
     let q = '';
@@ -461,20 +497,6 @@ window.pbBlocks = (() => {
     }
     return depth === 0 && !q;
   }
-  function showTrueWhen(b) {
-    const v = getData(b).trueWhen;
-    let inp = b.getInput('WHEN');
-    if (!v) {
-      if (inp) b.removeInput('WHEN');
-      return;
-    }
-    if (!inp) {
-      inp = b.appendDummyInput('WHEN');
-      b.moveInputBefore('WHEN', 'BODY');
-    }
-    if (!b.getField('WHENLABEL')) inp.appendField(new B.FieldLabelSerializable(''), 'WHENLABEL');
-    b.setFieldValue(TRUE_WHEN[v], 'WHENLABEL');
-  }
   function setForm(b, form) {
     const d = getData(b);
     const was = d.form ?? 'if';
@@ -484,29 +506,23 @@ window.pbBlocks = (() => {
     const next = form === 'if' ? d.condText : d.titleText;
     if (form === 'if') {
       delete d.form;
-      if (b.getInput('QUESTION')) b.removeInput('QUESTION');
       d.trueWhen = d.trueWhenWas ?? 'isTrue';
+      // The steps it asked with lie loose, for a person to put elsewhere.
+      b.getInputTargetBlock('QUESTION')?.unplug(false);
     } else {
       d.form = form;
-      if (!b.getInput('QUESTION')) {
-        b.appendStatementInput('QUESTION').appendField('when these work');
-        b.moveInputBefore('QUESTION', 'BODY');
-      }
       if (d.trueWhen) d.trueWhenWas = d.trueWhen;
       delete d.trueWhen;
     }
+    layOut(b, { question: form !== 'if' });
     setData(b, d);
     b.setFieldValue(next ?? (form === 'if' ? 'condition' : 'the steps work'), 'COND');
-    showTrueWhen(b);
-    b.render?.();
   }
   function setTrueWhen(b, v) {
     const d = getData(b);
     if (v) d.trueWhen = v;
     else delete d.trueWhen;
     setData(b, d);
-    showTrueWhen(b);
-    b.render?.();
   }
 
   // ---- tables: rows of cells; a blank cell is nothing, null and empty text are special values ----
@@ -626,22 +642,18 @@ window.pbBlocks = (() => {
       const slotOf = (id) => repeatSlots().find((x) => x.slot === id);
       const over = slotOf(mode)?.over;
       const list = !!over;
+      // What the row is laid out for: its menu says another a moment before it is laid out anew.
+      this.slot_ = mode;
+      this.bottom_ = !list && !!bottom;
       const row = this.appendDummyInput('SLOT')
-        .appendField(bottom ? 'repeat again' : 'repeat')
+        .appendField(this.bottom_ ? 'repeat again' : 'repeat')
         .appendField(
           new ServedDropdown(SERVED[partAt('pb_repeat', 'MODE').forms], (v) => {
-            const was = this.getFieldValue('MODE');
             // Setting the mode while the slot is being built is not a change.
-            if (v === was || this.slotting_) return v;
-            setTimeout(() => {
-              this.addSlot_(
-                this.bottom_,
-                v,
-                slotOf(v).example,
-                this.getField('CONTEXT')?.getValueBoolean?.(),
-              );
-              window.pbBlocks?.showRefTable?.(this);
-            });
+            if (v !== this.getFieldValue('MODE') && !this.slotting_)
+              afterwards(this, () => {
+                layOut(this, { slot: v, value: slotOf(v).example });
+              });
             return v;
           }),
           'MODE',
@@ -665,39 +677,37 @@ window.pbBlocks = (() => {
               ['checked at the bottom', 'bottom'],
             ],
             (v) => {
-              const want = v === 'bottom';
-              if (want !== this.bottom_)
-                setTimeout(() =>
-                  this.addSlot_(want, this.getFieldValue('MODE'), this.getFieldValue('VALUE')),
-                );
+              const bottom = v === 'bottom';
+              if (bottom !== this.bottom_ && !this.slotting_)
+                afterwards(this, () => layOut(this, { bottom }));
               return v;
             },
           ),
           'AT',
         );
-      this.bottom_ = list ? false : bottom;
       this.slotting_ = true;
       try {
         this.setFieldValue(mode, 'MODE');
+        if (!list) this.setFieldValue(this.bottom_ ? 'bottom' : 'top', 'AT');
       } finally {
         this.slotting_ = false;
       }
-      if (!list) this.setFieldValue(this.bottom_ ? 'bottom' : 'top', 'AT');
       if (!this.bottom_) this.moveInputBefore('SLOT', 'BODY');
       if (this.rendered) this.render();
       return row;
     },
+    /** Its slot: where it stands, what it takes and what that is. */
     saveExtraState() {
-      return { bottom: !!this.bottom_ };
+      return {
+        bottom: !!this.bottom_,
+        slot: this.slot_,
+        value: this.getFieldValue('VALUE'),
+        context: !!this.getField('CONTEXT')?.getValueBoolean(),
+      };
     },
     loadExtraState(st) {
-      if (!!st.bottom !== !!this.bottom_)
-        this.addSlot_(
-          !!st.bottom,
-          this.getFieldValue('MODE'),
-          this.getFieldValue('VALUE'),
-          this.getField('CONTEXT')?.getValueBoolean?.(),
-        );
+      this.addSlot_(st.bottom, st.slot, st.value, st.context);
+      showRefTable(this);
     },
   };
 
@@ -711,13 +721,18 @@ window.pbBlocks = (() => {
       this.setTooltip(helpOf('pb_call'));
       this.updateShape_('flow', 'page', '');
     },
+    /** What it calls and is given: that says which fields it has. */
     saveExtraState() {
-      return { params: this.params_, ...(this.map_ ? { map: true } : {}) };
+      return {
+        name: this.getFieldValue('NAME'),
+        args: this.args_(),
+        params: this.params_,
+        saveAs: this.getFieldValue('SAVEAS'),
+        ...(this.map_ ? { map: true } : {}),
+      };
     },
     loadExtraState(st) {
-      this.params_ = st.params ?? null;
-      this.map_ = !!st.map;
-      this.updateShape_(this.getFieldValue('NAME'), this.args_(), this.getFieldValue('SAVEAS'));
+      this.setCall_(st.name, st.args, st.params, st.saveAs, st.map);
     },
     /** The arguments as written: the argument fields joined, or the one field. A flow's are one map. */
     args_() {
@@ -731,13 +746,10 @@ window.pbBlocks = (() => {
           if (v) parts.push(v === this.keys_[k] ? v : `${this.keys_[k]}: ${v}`);
         }
         const how = this.getField('HOW') ? this.getFieldValue('HOW').trim() : '';
-        // No keys: as the file had it, an empty map or nothing.
-        const map = parts.length
-          ? `{ ${parts.join(', ')} }`
-          : how || this.args0_?.trim() === '{}'
-            ? '{}'
-            : '';
-        return how ? `${map}, ${how}` : map;
+        const map = parts.length ? `{ ${parts.join(', ')} }` : how ? '{}' : '';
+        const now = how ? `${map}, ${how}` : map;
+        // As it was written where its fields say the same (an empty map, its keys in another order).
+        return this.said_?.now === now ? this.said_.args : now;
       }
       const out = [];
       for (let k = 0; this.getField(`A${k}`); k++) out.push(this.getFieldValue(`A${k}`));
@@ -745,10 +757,11 @@ window.pbBlocks = (() => {
       return out.join(', ');
     },
     setCall_(name, args, params, saveAs, map) {
-      this.args0_ = args;
       this.params_ = params ?? null;
       this.map_ = !!map;
+      this.said_ = undefined;
       this.updateShape_(name, args, saveAs ?? '');
+      this.said_ = { args, now: this.args_() };
     },
     updateShape_(name, args, saveAs) {
       for (const inp of [...this.inputList]) this.removeInput(inp.name);
@@ -1350,11 +1363,18 @@ window.pbBlocks = (() => {
   /** The work area's root: says what it holds; it and the blocks it sits in cannot be deleted. */
   function setRoot(ws, root, label) {
     if (label !== undefined && root.getField('LABEL')) root.setFieldValue(label, 'LABEL');
-    root.setDeletable(false);
+    // What a root holds stands in it: a line let go right under it or right above it, or a group it sits in,
+    // lies loose.
+    const closed = (b) => {
+      b.setDeletable(false);
+      if (b.nextConnection && !b.getNextBlock()) b.setNextStatement(false);
+      if (b.previousConnection && !b.getParent()) b.setPreviousStatement(false);
+    };
+    closed(root);
     root.pbRoot_ = true;
     (ws.pbRoots ??= new Set()).add(root);
     for (let p = root.getParent(); p && p.type !== 'pb_master'; p = p.getParent()) {
-      p.setDeletable(false);
+      closed(p);
       p.setMovable(false);
     }
     // A test stays in the master block's body, where the canvas frames it.
@@ -1432,6 +1452,12 @@ window.pbBlocks = (() => {
         const b = ws.getBlockById(e.blockId);
         if (S?.isPhrase(b) && !b.getParent()) S.comesOf(e, () => S.dropLoose(b));
       }
+      // One made anew (pasted, brought back) has its fields: what its data says is drawn on it again.
+      if (e.type === B.Events.BLOCK_CREATE) {
+        const made = (e.ids ?? []).map((id) => ws.getBlockById(id)).filter(Boolean);
+        for (const b of made) dress(b);
+        if (e.recordUndo) S?.comesOf(e, () => nameFreely(ws, made));
+      }
       if (e.type === B.Events.BLOCK_DRAG && e.isStart) lay = new Set(values().map((t) => t.id));
       if (e.type === B.Events.BLOCK_DRAG && !e.isStart) {
         const b = ws.getBlockById(e.blockId);
@@ -1454,6 +1480,33 @@ window.pbBlocks = (() => {
       }, 0);
     });
   }
+  /** The part of a block that is its name in code: in a field of its own, or in its data. */
+  const nameParts = () =>
+    new Map(structures().flatMap((x) => (x.block ? [[x.block, x.parts.find((p) => p.inCode)]] : [])));
+  const nameInCode = (b, part) =>
+    (part && (part.field ? b.getFieldValue(part.field) : getData(b)[part.key])) ?? '';
+  /** Give each of these blocks, made just now, a name in code no other has: two of one name stop the whole file. */
+  function nameFreely(ws, blocks) {
+    const parts = nameParts();
+    for (const b of blocks) {
+      const part = parts.get(b.type);
+      const name = nameInCode(b, part);
+      if (!name) continue;
+      const others = ws.getAllBlocks(false).filter((x) => x !== b);
+      const taken = new Set(others.map((x) => nameInCode(x, parts.get(x.type))));
+      if (!taken.has(name)) continue;
+      let n = 2;
+      while (taken.has(`${name}${n}`)) n++;
+      if (part.field) b.setFieldValue(`${name}${n}`, part.field);
+      else setData(b, { ...getData(b), [part.key]: `${name}${n}` });
+    }
+  }
+  /** The lines that hold steps and say nothing themselves, each by the first step under it: a run stops at one. */
+  const speechless = (ws) =>
+    ws
+      .getAllBlocks(true)
+      .filter((b) => b.sentence_ && !b.sentence_().trim() && !b.isInFlyout)
+      .map((b) => String(b.getInputTargetBlock('THEN') ?? ''));
   /** What a save leaves out, as a value lives in a slot alone: each value block that lies in none, as a line writes it. */
   const leftOut = (ws) =>
     ws
@@ -1462,8 +1515,7 @@ window.pbBlocks = (() => {
       .map(String);
   /** A loose stack as the file keeps it: parked(async () => { ... }), its text kept when it came from the file. */
   function parkedModel(top) {
-    const d = getData(top).parked;
-    return { kind: 'parked', ...(d ?? {}), body: listFrom(top) };
+    return { kind: 'parked', ...keptOf(getData(top).parked ?? {}), body: listFrom(top) };
   }
 
   // One setting as a block of one field: a toggle, a number, a drop-down or text; a value that is a
@@ -1599,6 +1651,8 @@ window.pbBlocks = (() => {
     const size = sizes.find((u) => (ms ? ms % u === 0 : u === 1000)) ?? 1;
     return [ms / size, String(size)];
   };
+  /** What a new whenever row says. */
+  const FIRST_ROW = { on: 'page load', step: 'log "loaded"' };
   B.Blocks.pb_whenever = {
     init() {
       this.setColour(roleOf('pb_whenever'));
@@ -1608,10 +1662,17 @@ window.pbBlocks = (() => {
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.rows_ = 0;
-      // A new block from the toolbox starts with one row; one opened from a file gets its own rows.
-      setTimeout(() => {
-        if (!this.rows_ && !this.isDisposed?.()) this.addRow_({ on: 'page load', step: 'log "loaded"' });
-      });
+      // A new block starts with one row; one opened from a file or brought back has its own.
+      this.addRow_(FIRST_ROW);
+    },
+    /** Its rows: how many there are says which fields it has. */
+    saveExtraState() {
+      return { rows: Array.from({ length: this.rows_ }, (_, i) => this.readRow_(i)) };
+    },
+    loadExtraState({ rows }) {
+      while (this.rows_ > rows.length) this.removeInput(`ROW_${--this.rows_}`);
+      for (const w of rows.slice(this.rows_)) this.addRow_(w);
+      if (this.rendered) this.render();
     },
     /** Collapsed: how many triggers it holds. */
     toString(max, empty) {
@@ -1667,7 +1728,7 @@ window.pbBlocks = (() => {
       options.push({
         text: 'Add a whenever row',
         enabled: true,
-        callback: () => this.addRow_({ on: 'page load', step: 'log "loaded"' }),
+        callback: () => layOut(this, { rows: [...this.saveExtraState().rows, FIRST_ROW] }),
       });
     },
   };
@@ -1759,51 +1820,28 @@ window.pbBlocks = (() => {
     d.table
       ? { table: { rows: decodeRows(d.table.rows ?? []), ...(d.table.header ? { header: 'side' } : {}) } }
       : {};
-  /**
-   * A block's table hangs off its bottom: a row with its column names and
-   * how many rows it has; "Table…" in the block's menu edits it.
-   */
-  function showTable(b) {
-    const t = getData(b).table;
-    const rows = t ? decodeRows(t.rows ?? []) : [];
-    if (b.getInput('TABLE')) b.removeInput('TABLE');
-    if (!rows.length) return;
+  /** A block's own table as a line at its bottom: its column names and how many rows it has; "Table…" in the block's menu edits it. */
+  function tableLine(t) {
+    const rows = decodeRows(t?.rows);
+    if (!rows.length) return '';
     const names = t.header === 'side' ? rows.map((r) => r[0]) : rows[0];
     const n = t.header === 'side' ? Math.max(0, ...rows.map((r) => r.length)) - 1 : rows.length - 1;
-    b.appendDummyInput('TABLE').appendField(
-      new B.FieldLabelSerializable(`▦ table: ${(names ?? []).join(', ')} · ${n} ${n === 1 ? 'row' : 'rows'}`),
-      'TABLELABEL',
-    );
-    b.render?.();
+    return `▦ table: ${names.join(', ')} · ${n} ${n === 1 ? 'row' : 'rows'}`;
+  }
+  /** A flow's named sets of values and that it runs as a test, as a line under its head: "▤ sets of values: admin, guest · runs as a test". */
+  function flowExtras(d) {
+    const names = Object.keys(d.sets ?? {});
+    const parts = [
+      names.length ? `sets of values: ${names.join(', ')}` : '',
+      d.asTest ? 'runs as a test' : '',
+    ].filter(Boolean);
+    return parts.length ? `▤ ${parts.join(' · ')}` : '';
   }
   /**
    * A repeat for every row of a named table shows that table greyed out
    * and read-only under the block; "Table…" offers to edit the original (with a warning) or make
    * a local copy.
    */
-  /**
-   * A flow's named sets of values and its "runs as a test" mark, shown
-   * as one line under its head: "▤ sets: admin, guest · runs as a test".
-   */
-  function showFlowExtras(b) {
-    // Called a moment after the block is made: the work area may have been cleared since.
-    if (b.type !== 'pb_flow' || b.isDisposed?.() || b.disposed) return;
-    const d = getData(b);
-    if (b.getInput('EXTRAS')) b.removeInput('EXTRAS');
-    const names = Object.keys(d.sets ?? {});
-    const parts = [
-      names.length ? `sets of values: ${names.join(', ')}` : '',
-      d.asTest ? 'runs as a test' : '',
-    ].filter(Boolean);
-    if (parts.length) {
-      b.appendDummyInput('EXTRAS').appendField(
-        new B.FieldLabelSerializable(`▤ ${parts.join(' · ')}`),
-        'EXTRASLABEL',
-      );
-      if (b.getInput('BODY')) b.moveInputBefore('EXTRAS', 'BODY');
-    }
-    b.render?.();
-  }
   function refKey(b) {
     if (b.type !== 'pb_repeat' || b.getFieldValue('MODE') !== 'rows') return undefined;
     if (getData(b).table?.rows?.length) return undefined;
@@ -1824,7 +1862,7 @@ window.pbBlocks = (() => {
     const names = rows[0] ?? [];
     const n = Math.max(0, rows.length - 1);
     b.appendDummyInput('REFTABLE').appendField(
-      new B.FieldLabelSerializable(
+      new B.FieldLabel(
         t
           ? `▦ ${key} (read-only, from ${t.from}): ${names.join(', ')} · ${n} ${n === 1 ? 'row' : 'rows'}`
           : `▦ ${key}: no table by that name yet`,
@@ -1836,9 +1874,31 @@ window.pbBlocks = (() => {
   }
   const decodeRows = (rows) =>
     (rows ?? []).map((r) => r.map((v) => (v && typeof v === 'object' && v.blank ? undefined : v)));
-  const setData = (b, d) => {
-    b.data = JSON.stringify(d);
-  };
+  /** A block's data was changed: undone and done again as the value of a field is. */
+  class DataChange extends B.Events.BlockChange {
+    constructor(b, was) {
+      super(b, 'data', undefined, was, b.data);
+    }
+    run(forward) {
+      const b = this.getEventWorkspace_().getBlockById(this.blockId);
+      if (b) putData(b, forward ? this.newValue : this.oldValue);
+    }
+  }
+  function putData(b, text) {
+    const was = b.data;
+    b.data = text;
+    if (was !== text && B.Events.isEnabled()) {
+      // What the change brings about is of the same step to undo.
+      if (window.pbSentence.making()) window.pbSentence.openStep();
+      B.Events.fire(new DataChange(b, was));
+    }
+    dress(b);
+  }
+  const setData = (b, d) => putData(b, JSON.stringify(d));
+
+  /** What of the file's own text a block keeps, for a save that leaves it as it was. */
+  const KEPT = ['raw', 'sig', 'head', 'close', 'around', 'elseHead'];
+  const keptOf = (d) => Object.fromEntries(KEPT.filter((k) => d[k] !== undefined).map((k) => [k, d[k]]));
 
   /** The head a profile wrapper says, from the profile's name. */
   const usingHead = (name) => `using the "${name}" Profile`;
@@ -1882,15 +1942,11 @@ window.pbBlocks = (() => {
             : `pb_${m.kind}`;
     const b = ws.newBlock(type);
     const extra = {
-      raw: m.raw,
-      sig: m.sig,
-      head: m.head,
-      tail: m.tail,
-      close: m.close,
-      elseHead: m.elseHead,
-      elseTail: m.elseTail,
+      ...keptOf(m),
       mod: m.mod,
       exported: m.exported,
+      // The first of a loose stack says how the file keeps it.
+      parked: m.parked,
       // Given lines: those just above this step, kept whole and written back as their own lines on save.
       ...(m.fusedTop ? { fusedTop: m.fusedTop } : {}),
     };
@@ -1943,7 +1999,6 @@ window.pbBlocks = (() => {
         if (m.opts) extra.opts = m.opts;
         if (m.sets) extra.sets = b.keptSets_(m.sets);
         if (m.asTest) extra.asTest = true;
-        setTimeout(() => showFlowExtras(b));
         break;
       case 'call':
         b.setCall_(m.name, m.args, m.params, m.saveAs || '', m.map);
@@ -1963,6 +2018,7 @@ window.pbBlocks = (() => {
         const [how, inner] = readCond(m.cond);
         b.setFieldValue(inner, 'COND');
         extra.trueWhen = how || undefined;
+        extra.cond = m.cond;
         break;
       }
       case 'lock':
@@ -1987,7 +2043,6 @@ window.pbBlocks = (() => {
         if (m.settings) extra.settings = m.settings;
         if (m.table)
           extra.table = { rows: encodeRows(m.table.rows), ...(m.table.header ? { header: 'side' } : {}) };
-        setTimeout(() => showRefTable(b));
         break;
       case 'log':
         if (type === 'pb_using') {
@@ -2003,6 +2058,7 @@ window.pbBlocks = (() => {
         if (m.table)
           extra.table = { rows: encodeRows(m.table.rows), ...(m.table.header ? { header: 'side' } : {}) };
         extra.ifItFails = m.ifItFails;
+        extra.profileName = m.profileName;
         extra.name = m.name;
         extra.saveAs = m.saveAs;
         break;
@@ -2026,16 +2082,13 @@ window.pbBlocks = (() => {
       // Whenever lines fused into one block: each row's line kept whole, its fields drawn from its row.
       case 'whenever':
         extra.rows = m.rows;
-        for (const r of m.rows) b.addRow_(r.phrase.actions[0].whenever);
+        b.loadExtraState({ rows: [] });
+        b.loadExtraState({ rows: m.rows.map((r) => r.phrase.actions[0].whenever) });
         break;
     }
     setData(b, extra);
     // Disabled in the code (skip: true, test.skip): faded and skipped.
     if (m.skip || (m.kind === 'test' && m.mod === 'skip')) setDisabled(b, true);
-    if (extra.table) showTable(b);
-    if (extra.ifItFails) showFails(b);
-    if (extra.trueWhen || m.kind === 'if') showTrueWhen(b);
-    showFused(b, extra);
     // Its words are measured while it stands alone: the browser works out the look of each one anew, at a
     // cost that grows with how deep it stands (a step stands inside the one before it).
     for (const d of b.getDescendants(false)) {
@@ -2063,8 +2116,7 @@ window.pbBlocks = (() => {
         connectList(ws, b.getInput(`${name}_STEPS`).connection, list);
       }
     if (m.kind === 'if' && m.form) {
-      b.appendStatementInput('QUESTION').appendField('when these work');
-      b.moveInputBefore('QUESTION', 'BODY');
+      layOut(b, { question: true });
       if (m.question?.length) connectList(ws, b.getInput('QUESTION').connection, m.question);
     }
     return b;
@@ -2170,16 +2222,17 @@ window.pbBlocks = (() => {
    */
   function showFused(b, d) {
     const rows = window.pbFused?.rows(d.fusedTop) ?? [];
-    if (!rows.length) return;
+    if (!rows.length || b.inputList.some((x) => /^FUSED_/.test(x.name))) return false;
     const first = b.inputList[0]?.name;
     rows.forEach((r, i) => {
       const name = `FUSED_${r.where}_${i}`;
       b.appendDummyInput(name).appendField(
-        new B.FieldLabelSerializable(`▼ given ${r.name}: ${r.sentence}`, `pb-fused pb-fused-${r.where}`),
+        new B.FieldLabel(`▼ given ${r.name}: ${r.sentence}`, `pb-fused pb-fused-${r.where}`),
         `${name}_LABEL`,
       );
       if (r.where === 'top' && first) b.moveInputBefore(name, first);
     });
+    return true;
   }
 
   function connectList(ws, conn, list) {
@@ -2208,11 +2261,7 @@ window.pbBlocks = (() => {
   /** Blockly block -> model block (recursively). */
   function toModel(b) {
     const d = getData(b);
-    const keep = (m) => {
-      for (const k of ['raw', 'sig', 'head', 'tail', 'close', 'elseHead', 'elseTail'])
-        if (d[k] !== undefined) m[k] = d[k];
-      return m;
-    };
+    const keep = (m) => Object.assign(m, keptOf(d));
     const f = (n) => b.getFieldValue(n);
     const body = () => listFrom(b.getInputTargetBlock('BODY'));
     switch (b.type) {
@@ -2388,6 +2437,7 @@ window.pbBlocks = (() => {
           ...(f('TYPE') !== 'log' ? { type: f('TYPE') } : {}),
           ...(d.screenshot ? { screenshot: d.screenshot } : {}),
           ...(d.settings ? { settings: d.settings } : {}),
+          ...(d.profileName ? { profileName: d.profileName } : {}),
           ...blockTable(d),
           ...(b.getInput('DONE_STEPS')
             ? { doneSteps: listFrom(b.getInputTargetBlock('DONE_STEPS')) }
@@ -2426,7 +2476,7 @@ window.pbBlocks = (() => {
                 cond: '',
                 body: body(),
               }
-            : { kind: 'if', cond: writeCond(d.trueWhen, f('COND')), body: body() };
+            : { kind: 'if', cond: condOf(d, f('COND')), body: body() };
         if (b.getInput('ELSE')) m.else = listFrom(elseFirst);
         return keep(m);
       }
@@ -2450,26 +2500,23 @@ window.pbBlocks = (() => {
     // The file header (imports, comments) is not a block: kept aside, put back on save.
     const { header, body } = window.pbHeader.split(model.blocks);
     ws.pbHeader = header;
-    const tops = [];
-    for (const m of window.pbFused ? window.pbFused.fold(body) : body) {
-      if (m.kind !== 'parked') {
-        tops.push(fromModel(ws, m));
-        continue;
-      }
-      // A parked block is a loose stack again, greyed; its text is kept for an unchanged save.
-      let first = null;
-      let last = null;
-      for (const x of window.pbFused ? window.pbFused.fold(m.body ?? []) : (m.body ?? [])) {
-        const b = fromModel(ws, x);
-        if (last) last.nextConnection.connect(b.previousConnection);
-        else first = b;
-        last = b;
-      }
-      if (!first) continue;
-      const { raw, sig, head, tail, close } = m;
-      setData(first, { ...getData(first), parked: { raw, sig, head, tail, close } });
-      tops.push(first);
-    }
+    const fold = (list) => (window.pbFused ? window.pbFused.fold(list) : list);
+    // What is loaded is no act to undo.
+    const tops = window.pbSentence.inGroup('', false, () =>
+      fold(body).map((m) => {
+        if (m.kind !== 'parked') return fromModel(ws, m);
+        // A parked block is a loose stack again, greyed; its text is kept for an unchanged save.
+        const [first, ...more] = fold(m.body).map((x, k) =>
+          fromModel(ws, k ? x : { ...x, parked: keptOf(m) }),
+        );
+        let last = first;
+        for (const b of more) {
+          last.nextConnection.connect(b.previousConnection);
+          last = b;
+        }
+        return first;
+      }),
+    );
     // Wait for rendering, then lay top-level blocks out in source order.
     if (Blockly.renderManagement?.finishQueuedRenders) await Blockly.renderManagement.finishQueuedRenders();
     let y = 20;
@@ -2483,12 +2530,13 @@ window.pbBlocks = (() => {
 
   /** The model of one file: `file` picks a split file's blocks, null the main file's (untagged). */
   function save(ws, trailer) {
-    // Top-level blocks keep file order (creation order); new ones go to the end.
+    // Top-level blocks keep file order (creation order); new ones go to the end. Loose stacks go as they
+    // lie, from the top: one taken out and brought back is made anew.
     // A loose value block (dragged out of its slot) is not a statement of the spec.
-    const tops = ws.getTopBlocks(false).filter((t) => !t.outputConnection);
+    const tops = ws.getTopBlocks(false).filter((t) => !t.outputConnection && !isLoose(ws, t));
     const header = ws.pbHeader ?? [];
     return {
-      blocks: [...header, ...tops.flatMap((t) => (isLoose(ws, t) ? [parkedModel(t)] : listFrom(t)))],
+      blocks: [...header, ...tops.flatMap(listFrom), ...looseOf(ws).map(parkedModel)],
       trailer,
     };
   }
@@ -2767,6 +2815,7 @@ window.pbBlocks = (() => {
     rootsOf,
     isLoose,
     leftOut,
+    speechless,
     looseOf,
     refreshParked,
     placeLoose,
@@ -2777,6 +2826,7 @@ window.pbBlocks = (() => {
     getData,
     setData,
     firstLine,
+    titleOf,
     QUERY_TOOLBOX,
     TYPE_PARTS,
     VALUE_PARTS,
@@ -2793,9 +2843,6 @@ window.pbBlocks = (() => {
     TRUE_WHEN,
     tablePreview,
     encodeRows,
-    showTable,
-    showRefTable,
-    showFlowExtras,
     enableNesting,
     holdUnder,
     holders,

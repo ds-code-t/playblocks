@@ -1889,6 +1889,8 @@
   function profileAt(block) {
     for (let b = block; b; b = b.getSurroundParent?.()) {
       if (b.type === 'pb_using') return b.getFieldValue('NAME');
+      const own = b.type === 'pb_log' && window.pbBlocks.getData(b).profileName;
+      if (own) return own;
       if (b.type === 'pb_group' || b.type === 'pb_test' || b.type === 'pb_describe') {
         const name = profileLineOf(b);
         if (name) return name;

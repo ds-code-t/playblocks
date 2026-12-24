@@ -125,7 +125,13 @@ function placeLines(src: string, blocks: Block[]): Map<Block, number> {
   };
   const walk = (list: Block[]) => {
     for (const b of list) {
-      const c = b as { head?: string; raw?: string; body?: Block[]; tail?: string; close?: string };
+      const c = b as {
+        head?: string;
+        raw?: string;
+        body?: Block[];
+        close?: string;
+        around?: { body?: { tail: string } };
+      };
       const lead = c.body ? (c.head ?? c.raw) : c.raw;
       if (lead) {
         const pos = src.indexOf(lead, cursor);
@@ -141,7 +147,7 @@ function placeLines(src: string, blocks: Block[]): Map<Block, number> {
           walk(b.doneSteps ?? []);
           walk(b.failedSteps ?? []);
         }
-        for (const t of [c.tail, c.close]) {
+        for (const t of [c.around?.body?.tail, c.close]) {
           if (!t) continue;
           const pos = src.indexOf(t, cursor);
           if (pos >= 0) cursor = pos + t.length;

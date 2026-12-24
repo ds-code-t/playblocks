@@ -413,7 +413,6 @@
     dialogTab,
     opened,
     renamed,
-    recheck,
     holdActive,
     close,
     select,

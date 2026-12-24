@@ -68,7 +68,7 @@ test("a flow's sets of values and its run-as-a-test mark", async (t) => {
   await run(
     page,
     `const b = ${flowBlock}; const d = { ...window.pbBlocks.getData(b), sets: { admin: { who: 'Alice' }, guest: { who: 'Guest' } }, asTest: true };
-     window.pbBlocks.setData(b, d); window.pbBlocks.showFlowExtras(b);`,
+     window.pbBlocks.setData(b, d);`,
   );
   assert.equal(
     await run(page, `return ${flowBlock}.getFieldValue('EXTRASLABEL');`),

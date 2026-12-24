@@ -58,6 +58,7 @@ import {
   type RunShown,
   type SpecModel,
   stepLists,
+  twiceNamed,
 } from './spec.ts';
 import { blockCatalog, MENUS, styleDictionary, windowValues } from './tables.ts';
 import {
@@ -486,6 +487,16 @@ const sentenceFits = defineOp({
   },
 });
 
+/** A spec file's text as blocks; `read`: each step as the grammar reads it there. */
+function openedAs(name: string, text: string, cwd: string, read = true): SpecModel {
+  const model = parseSpec(text, { flows: projectFlows(cwd, safePath(cwd, name)) });
+  loadDefinitions(cwd);
+  if (!read) return model;
+  annotateSteps(model, cwd, text);
+  annotateCalls(model, cwd);
+  return model;
+}
+
 const specOpen = defineOp({
   name: 'spec.open',
   group: 'sentences',
@@ -497,15 +508,9 @@ const specOpen = defineOp({
     outline: { type: 'boolean', desc: 'labels only' },
   },
   async run(i: { file: string; outline?: boolean }, ctx) {
-    const file = safePath(ctx.cwd, i.file);
-    const text = readFileSync(file, 'utf8');
-    const model = parseSpec(text, { flows: projectFlows(ctx.cwd, file) });
-    loadDefinitions(ctx.cwd);
-    if (!i.outline) {
-      annotateSteps(model, ctx.cwd, text);
-      annotateCalls(model, ctx.cwd);
-      return model;
-    }
+    const text = readFileSync(safePath(ctx.cwd, i.file), 'utf8');
+    const model = openedAs(i.file, text, ctx.cwd, !i.outline);
+    if (!i.outline) return model;
     const lines: string[] = [];
     const walk = (bs: SpecModel['blocks'], d: number) => {
       for (const b of bs) {
@@ -604,11 +609,14 @@ const specSave = defineOp({
       for (const b of bs) {
         const bad = notAName(b);
         if (bad) throw new PbError('E_INPUT', `${blockLabel(b)}: ${bad}`);
-        if (b.kind === 'data' && b.format === 'yaml') {
+        if (b.kind === 'data' && b.format !== 'xml') {
           try {
-            yaml(b.text);
+            (b.format === 'yaml' ? yaml : JSON.parse)(b.text);
           } catch (e) {
-            throw new PbError('E_INPUT', `YAML data "${b.name}": ${(e as Error).message}`);
+            throw new PbError(
+              'E_INPUT',
+              `${b.format.toUpperCase()} data "${b.name}": ${(e as Error).message}`,
+            );
           }
         }
         for (const list of stepLists(b)) check(list);
@@ -625,6 +633,12 @@ const specSave = defineOp({
     const text = emitSpec(i.model);
     const p = safePath(ctx.cwd, i.file);
     const before = existsSync(p) ? readFileSync(p, 'utf8') : '';
+    const twice = before === text ? undefined : twiceNamed(text);
+    if (twice)
+      throw new PbError(
+        'E_INPUT',
+        `"${twice}" is the name of two things in one place, and no test of the file would load: give one of them another name`,
+      );
     writeFileSync(p, text);
     return { file: i.file, changed: before !== text, bytes: text.length };
   },
@@ -1897,8 +1911,10 @@ const specParse = defineOp({
   params: {
     text: { type: 'string', required: true },
     flows: { type: 'strings', desc: 'names of flows defined elsewhere' },
+    file: { type: 'string', desc: 'the spec file it is the text of: its steps are read as they are there' },
   },
-  run: (i: { text: string; flows?: string[] }) => parseSpec(i.text, { flows: i.flows }),
+  run: (i: { text: string; flows?: string[]; file?: string }, ctx) =>
+    i.file ? openedAs(i.file, i.text, ctx.cwd) : parseSpec(i.text, { flows: i.flows }),
 });
 
 async function sessionWithOverlay(

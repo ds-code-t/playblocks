@@ -371,6 +371,32 @@ test('a phrase, the steps under a line and a value are each one act, by the mous
   assert.equal(readFileSync(join(dir, FILE), 'utf8'), spec, 'all of it taken back, the file stays as it was');
 });
 
+test('the only step under a line dragged off by its phrase beside a run line is one act', async (t) => {
+  const lines = (over: string) => `import { pb, test } from 'playblocks';
+
+test('p', async () => {
+  await pb('${over}', async () => {
+    await pb('click the "E" Button');
+  });
+  await pb('run "tests/x.spec.ts > X"');
+});
+`;
+  // Under a line of phrases, under a typed step and under a run line.
+  for (const over of ['click the "D" Button', 'clack the "D" Butt on', 'run "tests/y.spec.ts > Y"']) {
+    const { page, dir } = await open(t, lines(over));
+    await focus(page, `stepOf('X')`);
+    await eachWay(page, [
+      [
+        over,
+        () => drop(page, `stepOf('"E"').getInputTargetBlock('P0').getField('W0')`, 400, 300),
+        /X\\""\},\{"sentence":"click the \\"E\\" Button"\}\]$/,
+      ],
+    ]);
+    assert.match(await save(page), /^No changes/);
+    assert.equal(readFileSync(join(dir, FILE), 'utf8'), lines(over));
+  }
+});
+
 test('a line taken back to what the file says is drawn as it was, without being read again', async (t) => {
   const { page } = await open(t);
   const quiet = () =>

@@ -68,6 +68,8 @@ interface PartBase {
   text?: string;
   /** Its name in the options the call is given, when it is written there. */
   option?: string;
+  /** It is the name the block has in code: one that code can have, and that nothing else of its place has. */
+  inCode?: true;
 }
 /**
  * One part of a structure: a value of a kind; one of its own choices; one of the grammar's words,
@@ -137,6 +139,7 @@ const SAVE_AS: Part = {
   label: 'save as',
   about: 'The name its result is kept under in code (`const x = await …`).',
   kind: 'text',
+  inCode: true,
 };
 const IF_IT_FAILS: Part = {
   key: 'ifItFails',
@@ -208,7 +211,7 @@ export const STRUCTURES: readonly Structure[] = [
       about: 'The step, read by the grammar: its phrases side by side.',
       kind: 'sentence',
     }),
-    imports: ['table'],
+    imports: ['pb', 'table'],
     view: true,
   },
   {
@@ -382,6 +385,7 @@ export const STRUCTURES: readonly Structure[] = [
       SKIP,
       BODY,
     ],
+    imports: ['step'],
     view: true,
   },
   {
@@ -403,7 +407,7 @@ export const STRUCTURES: readonly Structure[] = [
       },
       { ...SAVE_AS, field: 'SAVEAS' },
     ),
-    imports: ['table'],
+    imports: ['pb', 'table'],
     view: true,
   },
   {
@@ -544,7 +548,7 @@ export const STRUCTURES: readonly Structure[] = [
         kind: 'table',
       },
     ],
-    imports: ['table'],
+    imports: ['pb', 'table'],
   },
   {
     block: 'pb_data',
@@ -568,10 +572,15 @@ export const STRUCTURES: readonly Structure[] = [
           { value: 'yaml', label: 'YAML' },
         ],
       },
-      text('name', 'name', 'The name the value is read by.', { field: 'NAME', text: 'payload' }),
+      text('name', 'name', 'The name the value is read by.', {
+        field: 'NAME',
+        text: 'payload',
+        inCode: true,
+      }),
       { key: 'text', label: 'value', about: 'The value as written.', kind: 'code' },
       { key: 'exported', label: 'exported', about: 'Other files may import it.', kind: 'flag' },
     ],
+    imports: ['yaml'],
   },
   {
     block: 'pb_step',
@@ -594,7 +603,7 @@ export const STRUCTURES: readonly Structure[] = [
       },
       { ...SAVE_AS, field: 'SAVEAS' },
     ),
-    imports: ['table'],
+    imports: ['pb', 'table'],
     view: true,
   },
   {
@@ -722,6 +731,7 @@ export const STRUCTURES: readonly Structure[] = [
     ],
     add: { label: 'Add a test', title: 'new test', in: 'tests' },
     view: true,
+    imports: ['test'],
   },
   {
     block: 'pb_describe',
@@ -750,6 +760,7 @@ export const STRUCTURES: readonly Structure[] = [
     ],
     add: { label: 'Add a group of tests', title: 'group', in: 'tests' },
     view: true,
+    imports: ['test'],
   },
   {
     block: 'pb_flow',
@@ -762,7 +773,7 @@ export const STRUCTURES: readonly Structure[] = [
     group: 'file',
     role: 'flow',
     parts: [
-      text('name', 'name', 'Its name in code.', { field: 'NAME', text: 'flow' }),
+      text('name', 'name', 'Its name in code.', { field: 'NAME', text: 'flow', inCode: true }),
       text('title', 'title', 'The name a step runs it by.', { field: 'TITLE', text: 'Flow' }),
       {
         key: 'inputs',
@@ -804,6 +815,7 @@ export const STRUCTURES: readonly Structure[] = [
       BODY,
     ],
     add: { label: 'Add a flow', title: 'New flow', in: 'flows' },
+    imports: ['flow'],
   },
   {
     name: 'parked blocks',
@@ -831,6 +843,12 @@ function partOf(kind: Block['kind'], key: string): Part {
   if (!p) throw new Error(`no part ${key} of ${kind}`);
   return p;
 }
+
+/** The key a kind's name in code is kept under in the spec model; none for a kind that has no name there. */
+export const nameKey = (kind: Block['kind']): string | undefined =>
+  structuresOf(kind)
+    .flatMap((s) => s.parts)
+    .find((p) => p.inCode)?.key;
 
 /** The values a part with its own choices offers. */
 export function choicesOf(kind: Block['kind'], key: string): string[] {
