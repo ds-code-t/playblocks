@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5en of docs/plan.md, urgent for 2 and 3: the rest of what the pass of 5cg found, to completion
 started: 2026-12-24T10:59:35Z
-last seen: 2026-12-24T11:20:41Z
+last seen: 2026-12-24T11:38:28Z
 inbox mark: 2026-12-24T11:27:11Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-24T11:27:11Z
 - 2026-12-24T10:59:38Z claimed step-5en
 - 2026-12-24T11:04:52Z changed what step-5en touches
 - 2026-12-24T11:20:41Z finding 3 and Data built (the evaluator reads Data everywhere; the runner's own get is gone); next: 2, 4, 6, 5, 8, 9, 11
+- 2026-12-24T11:38:28Z finding 2 and 5fw's find built (what a name keeps is looked for together until a few looks agree); testing on lists drawn anew
