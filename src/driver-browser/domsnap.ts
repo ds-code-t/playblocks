@@ -1929,14 +1929,14 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   };
   const clippedAway = ({ style: st }: Nd): boolean => !!st && clipsAll(st.clip, st['clip-path']);
   /**
-   * Whether a column's title only went off with its rows: a box that no person scrolls cuts it off there,
+   * Whether a column's title only went off with its rows: a box that no person scrolls sideways cuts it off there,
    * wherever on the page that box stands, and the page brings it back with them, by whatever way it moves it.
    */
   const alongRows = (el: Nd, at: Box): boolean => {
     let title: Nd | undefined = el;
     while (title && title.name !== 'TH' && attr(title, 'role') !== 'columnheader') title = ofEl(title.parent);
     for (let e = title && ofEl(title.parent); e; e = ofEl(e.parent))
-      if (e.box && STILL.test(overflowOf(e)) && nothing(intersect(at, e.box)!)) return true;
+      if (e.box && STILL.test(overflowOf(e).split(' ')[0]) && nothing(intersect(at, e.box)!)) return true;
     return false;
   };
   /** Whether an element's own words stand out of its box where nobody sees them (`text-indent: -999px`), as a picture in their place has it. */

@@ -182,9 +182,9 @@ test("a table in another's cell keeps its own columns, and titles in a table of 
     ['totals', rows(totals)],
   ])
     assert.deepEqual(ids(page(`<div>${head}${html}</div>`), 'every "Qty" Cell'), ['q1', 'q2', 'q3'], what);
-  // Not where another table stands there too, or the columns are not as many.
+  // Whatever else stands there; not where the columns are not as many.
   const other = '<table><tr><td>x</td><td>y</td></tr></table>';
-  assert.deepEqual(ids(page(`<div>${head}${rows(other)}</div>`), 'the 1st "Qty" Cell'), []);
+  assert.deepEqual(ids(page(`<div>${head}${rows(other.repeat(3))}</div>`), 'the 1st "Qty" Cell'), ['q1']);
   assert.deepEqual(
     ids(page(`<div>${head}${rows()}</div>`.replaceAll(/<td id="q.*?<\/td>/g, '')), 'every "Item" Cell'),
     [],
@@ -287,7 +287,39 @@ test('a table whose cells hold only fields has rows of its own, and one further 
   assert.deepEqual(read(none + sums(0, 200)), []);
   assert.deepEqual(read(table('A', 0, { rows: 0, x: 200 }) + sums(0)), []);
   assert.deepEqual(read(none + sums(22)), ['sum'], 'right under them, their rows');
+  // Ten pixels are room enough to be another.
+  assert.deepEqual(read(none + sums(30)), []);
   assert.deepEqual(read('<table><tr><th></th></tr></table><table></table>'), [], 'one with nothing in it');
+});
+
+test('what is typed or left empty in the one line of a table is a row of it, and a head may be filtered from and to', () => {
+  const at = (tag: string, id: string, i: number, y: number, holds: string) =>
+    `<${tag} id="${id}" data-pb-box="${i * 80},${y},80,20">${holds}</${tag}>`;
+  const titles = `<tr>${at('th', 'Item', 0, 0, 'Item')}${at('th', 'Qty', 1, 0, 'Qty')}</tr>`;
+  const field = (id: string) => `<input id="${id}">`;
+  const sums = (y: number) =>
+    `<table><tr>${at('td', 's0', 0, y, 'Sum')}${at('td', 'sum', 1, y, '3')}</tr></table>`;
+  const read = (table: string) => ids(page(`<div>${table}</div>`), 'every "Qty" Cell');
+  const order = (line: string) =>
+    `<div><table><tbody>${titles}<tr>${line}</tr></tbody></table></div>${sums(40)}`;
+  assert.deepEqual(
+    read(order(at('td', 'i0', 0, 20, field('item')) + at('td', 'q0', 1, 20, `${field('qty')} pcs`))),
+    ['q0'],
+    'with words beside the field',
+  );
+  assert.deepEqual(
+    read(order(at('td', 'i0', 0, 20, '') + at('td', 'q0', 1, 20, ''))),
+    ['q0'],
+    'a line left empty',
+  );
+  const filters = [20, 40]
+    .map((y) => `<tr>${[0, 1].map((i) => at('td', `f${i}${y}`, i, y, field(`by${i}${y}`))).join('')}</tr>`)
+    .join('');
+  assert.deepEqual(
+    read(`<div><table><thead>${titles}${filters}</thead></table></div><div>${sums(60)}</div>`),
+    ['sum'],
+    'two rows of fields in the head',
+  );
 });
 
 test('the tables of a page are looked through once, however many there are', () => {
@@ -394,6 +426,26 @@ test('a title that its box cuts off comes with its rows as they scroll, and a ro
   assert.deepEqual(cut(0, 'A'), ['visible', undefined]);
   assert.equal(level(grid(160), 'head'), 'visible', 'all of the head, which is wider than its box');
   assert.deepEqual(cut(20, 'A', true), ['reachable', [-20]]);
+  // With something else in the title a press goes to its words, and these are what has to show; one wider than
+  // its box is pressed where it shows.
+  const pressed = (x: number, id: string, more: string, wider = 0) => {
+    const html = grid(x).file.html;
+    const box = `${'ABCD'.indexOf(id) * 80 - x},0,80,20`;
+    const own = `<th id="${id}" data-pb-box="${box}"`;
+    assert.ok(html.includes(own));
+    const wide = `<th id="${id}" data-pb-box="${box.replace(',80,20', `,${80 + wider},20`)}"`;
+    const n = ((s) => s.byEl.get(s.doc.querySelector(`#${id}`)!)!)(
+      page(html.replace(own, `${wide} ${more}`)),
+    );
+    return [n.level, n.spot, n.reveal?.map((r) => r.dx)];
+  };
+  const words = 'data-pb-spot="10,10"';
+  assert.deepEqual(pressed(20, 'A', words), ['reachable', { x: 10, y: 10 }, [-20]]);
+  assert.deepEqual(pressed(5, 'A', words), ['visible', { x: 10, y: 10 }, undefined]);
+  assert.deepEqual(pressed(60, 'C', words), ['visible', { x: 10, y: 10 }, undefined]);
+  assert.deepEqual(pressed(20, 'A', '', 120), ['visible', { x: 100, y: 10 }, undefined]);
+  assert.deepEqual(pressed(120, 'A', '', 120), ['visible', { x: 160, y: 10 }, undefined]);
+  assert.deepEqual(pressed(120, 'A', words, 120), ['reachable', { x: 10, y: 10 }, [-120]]);
 });
 
 test('a Header Row is one that holds a title of a column, not one whose title is its own', () => {

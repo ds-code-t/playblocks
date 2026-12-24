@@ -42,10 +42,20 @@ test('totals marked up as titles stand in a table of their own after the rows', 
   const s = grid(totals(['3', 'sum', '99']));
   assert.deepEqual(ids(s, 'every "Town" Cell'), ['t1', 't2', 't3']);
   assert.deepEqual(ids(s, 'the Column Header of the Cell containing "t2"'), ['Town']);
-  // The same titles again, one title fewer, and a line of values are of another table.
-  assert.deepEqual(ids(grid(totals(TITLES)), 'every "Town" Cell'), []);
-  assert.deepEqual(ids(grid(totals(['3'])), 'every "Town" Cell'), []);
-  assert.deepEqual(ids(grid(totals(['3', 'sum', '99']).replaceAll('th', 'td')), 'every "Town" Cell'), []);
+  // So whatever they say, or what else stands there: the rows are what is drawn right under the titles.
+  for (const after of [TITLES, ['3']].map(totals))
+    assert.deepEqual(ids(grid(after), 'every "Town" Cell'), ['t1', 't2', 't3']);
+  const values = totals(['3', 'sum', '99']).replaceAll('th', 'td');
+  assert.deepEqual(ids(grid(values), 'every "Town" Cell'), ['t1', 't2', 't3']);
+  // A foot that stands in front of the rows in the page is drawn after them (DataTables).
+  const foot = `<tfoot>${row('td', ['x', 'y', 'z'], 80)}</tfoot>`;
+  const footed = grid(totals(['3', 'sum', '99'])).file.html.replace('<tbody>', `${foot}<tbody>`);
+  assert.deepEqual(ids(page(footed), 'every "Town" Cell'), ['y', 't1', 't2', 't3']);
+  // Rows that scroll go on behind the totals, which are no titles of theirs.
+  const behind = grid(totals(['3', 'sum', '99']).replaceAll(',200,', ',40,'));
+  assert.deepEqual(ids(behind, 'every "Town" Cell'), ['t1', 't2', 't3']);
+  assert.deepEqual(ids(behind, 'every "sum" Cell'), []);
+  assert.deepEqual(ids(behind, 'every Column Header of the Cell containing "t3"'), ['Town']);
 });
 
 test('what a column is filtered by is under its title and no cell or title of it', () => {
@@ -127,4 +137,213 @@ test('what shows of a thing at the edge of a box says that the box cuts it off',
   const node = (id: string) => s.byEl.get(s.doc.querySelector(`#${id}`)!)!;
   assert.equal(node('b').level, 'hidden');
   assert.equal(node('b').why, `all but an edge of it is outside the clipping box ${node('box').ref}`);
+});
+
+/** What an element of a page is, by its id. */
+const nodeIn = (s: Snapshot) => (id: string) => s.byEl.get(s.doc.querySelector(`#${id}`)!)!;
+/** A box that cuts off what is in it: where it is, how it scrolls and how far it went. */
+const boxed = (id: string, at: string, how: string, scroll: string, holds: string) =>
+  `<div id="${id}" data-pb-box="${at}" data-pb-ov="${how}" data-pb-scroll="${scroll}">${holds}</div>`;
+
+test('a head goes along sideways with its rows, whatever box holds it', () => {
+  const tableAt = (id: string, h: number, y: number, holds: string) =>
+    `<table id="${id}" data-pb-box="0,${y},240,${h}">${holds}</table>`;
+  const body = boxed('body', '0,20,160,40', 'auto', '0,0,240,60,160,40', tableAt('rows', 60, 20, rowsAt(20)));
+  // One that scrolls up and down, to keep the room of the scrollbar, holds still sideways (Semi Design).
+  for (const how of ['hidden', 'hidden scroll']) {
+    const head = boxed(
+      'h',
+      '0,0,160,20',
+      how,
+      '0,0,240,20,160,20',
+      tableAt('head', 20, 0, `<thead>${titles}</thead>`),
+    );
+    const s = page(`<div>${head}${body}</div>`);
+    const { ref } = nodeIn(s)('body');
+    assert.deepEqual(nodeIn(s)('Age').reveal, [{ action: 'scroll', target: ref, dx: 80, dy: 0 }], how);
+    assert.deepEqual(ids(s, 'every "Age" Cell'), ['a1', 'a2', 'a3'], how);
+  }
+  // Titles in a box of their own in the same grid (Tabulator, SlickGrid), also beside what filters them.
+  const line = (role: string, cells: string[], y: number, holds = (c: string) => c) =>
+    `<div role="row">${cells.map((c, i) => cell('div', c, i, y, holds(c), `role="${role}"`)).join('')}</div>`;
+  const filters = line('gridcell', ['f0', 'f1', 'f2'], 20, (c) => `<input id="by${c}">`);
+  const lines = (y: number) =>
+    [1, 2, 3]
+      .map((n) =>
+        line(
+          'gridcell',
+          ['w', 't', 'a'].map((c) => c + n),
+          y + (n - 1) * 20,
+        ),
+      )
+      .join('');
+  for (const [what, more, y] of [
+    ['titles', '', 20],
+    ['titles and filters', filters, 40],
+  ] as const) {
+    const head = boxed(
+      'h',
+      `0,0,160,${y}`,
+      'hidden',
+      `0,0,240,${y},160,${y}`,
+      line('columnheader', TITLES, 0) + more,
+    );
+    const grid = (at: number) =>
+      page(
+        `<div role="grid">${head}${boxed('body', `0,${y},160,40`, 'auto', `${at},0,240,60,160,40`, lines(y))}</div>`,
+      );
+    const s = grid(0);
+    const { ref } = nodeIn(s)('body');
+    assert.deepEqual(nodeIn(s)('Age').reveal, [{ action: 'scroll', target: ref, dx: 80, dy: 0 }], what);
+    assert.deepEqual(ids(s, 'every "Age" Cell'), ['a1', 'a2', 'a3'], what);
+    // Not where they stand over other columns than their rows.
+    const off = page(
+      s.file.html.replace(
+        /id="(\w)(\d)"([^>]*)data-pb-box="(\d+),/g,
+        (_, a, b, c, x) => `id="${a}${b}"${c}data-pb-box="${Number(x) - 80},`,
+      ),
+    );
+    assert.equal(nodeIn(off)('Age').level, 'hidden', what);
+  }
+});
+
+test('titles drawn over the rows by a table after them are the ones of those rows', () => {
+  // The rows' own titles stand behind them, where nobody sees them (Handsontable, with this many boxes round each).
+  const own = titles.replaceAll('<th id="', '<th data-pb-hidden="1" id="own');
+  const round = (table: string) => `<div><div><div><div>${table}</div></div></div></div>`;
+  const grid = (say = own) =>
+    page(
+      `<div>${round(`<table data-pb-box="0,0,240,80"><thead>${say}</thead><tbody>${rowsAt(20)}</tbody></table>`)}${round(`<table data-pb-box="0,0,240,20"><thead>${titles}</thead></table>`)}</div>`,
+    );
+  assert.deepEqual(ids(grid(), 'every "Town" Cell'), ['t1', 't2', 't3']);
+  assert.deepEqual(ids(grid(), 'the Column Header of the Cell containing "t2"'), ['Town']);
+  // A head drawn once more in the same place has the same rows, and is none of them.
+  const again = `<div><table data-pb-box="0,0,240,20"><thead>${titles.replaceAll('id="', 'id="again')}</thead></table></div>`;
+  const twice = page(grid().file.html.replace('<div>', `<div>${again}`));
+  assert.deepEqual(ids(twice, 'every "Town" Cell'), ['t1', 't2', 't3']);
+  // Other titles are of another table.
+  assert.deepEqual(ids(grid(own.replace('>Age<', '>Plan<')), 'every "Town" Cell'), []);
+});
+
+test('a title that says so in a cell of the head is that title, and the cell round it none', () => {
+  const inner = TITLES.map((t, i) =>
+    cell(
+      'th',
+      `c${t}`,
+      i,
+      0,
+      `<div id="${t}" role="columnheader" data-pb-box="${i * 80},0,80,20">${t}</div>`,
+    ),
+  ).join('');
+  // Each field to filter by stands beside signs to press, in a cell marked up as a title (jqGrid).
+  const sign = (s: string) => `<a>${s}</a>`;
+  const filters = TITLES.map((t, i) =>
+    cell('th', `f${t}`, i, 20, `${sign('~')}<input id="by${t}">${sign('x')}`),
+  ).join('');
+  const s = page(
+    `<table role="presentation"><thead><tr>${inner}</tr><tr>${filters}</tr></thead><tbody>${rows}</tbody></table>`,
+  );
+  assert.deepEqual(ids(s, 'every "Town" Column Header'), ['Town']);
+  assert.deepEqual(ids(s, 'every Column Header of the Cell containing "t2"'), ['Town']);
+  assert.deepEqual(ids(s, 'every "Town" Cell'), ['t1', 't2', 't3']);
+});
+
+test('columns that stay in tables of their own go along with the rows beside them, and are there once', () => {
+  /** A head and rows in boxes of their own: the columns from `from` on, `x` to the left, in a box of `wide`. */
+  const part = (
+    id: string,
+    names: string[],
+    x: number,
+    left: number,
+    wide: number,
+    how: string,
+    says = (c: string) => c,
+  ) => {
+    const at = (tag: string, name: string, i: number, y: number) =>
+      `<${tag} id="${id}${name}" data-pb-box="${left + i * 80 - x},${y},80,20">${says(name)}</${tag}>`;
+    const table = (h: number, y: number, tag: string, lines: string[][]) =>
+      `<table data-pb-box="${left - x},${y},${names.length * 80},${h}">${lines.map((l, k) => `<tr data-pb-box="${left - x},${y + k * 20},${names.length * 80},20">${l.map((c, i) => at(tag, c, i, y + k * 20)).join('')}</tr>`).join('')}</table>`;
+    const cells = [1, 2, 3].map((n) => names.map((t) => t.toLowerCase() + n));
+    const all = names.length * 80;
+    return `${boxed(`${id}head`, `${left},0,${wide},20`, 'hidden', `${x},0,${all},20,${wide},20`, table(20, 0, 'th', [names]))}${boxed(`${id}body`, `${left},20,${wide},40`, how, `${x},0,${all},60,${wide},40`, table(60, 20, 'td', cells))}`;
+  };
+  // The page holds the column that stays in one place alone (Kendo), or shows it there alone (View UI).
+  const locked = page(
+    `<div>${part('l', ['A'], 0, 0, 80, 'hidden')}${part('m', ['B', 'C', 'D'], 0, 80, 160, 'auto')}</div>`,
+  );
+  assert.deepEqual(ids(locked, 'every "A" Cell'), ['la1', 'la2', 'la3']);
+  assert.deepEqual(ids(locked, 'every "C" Cell'), ['mc1', 'mc2', 'mc3']);
+  assert.deepEqual(ids(locked, 'every "D" Cell'), ['md1', 'md2', 'md3']);
+  // Of two parts with as many columns, one gone partly behind the other, each keeps its own.
+  const [stays, goes] = [
+    part('l', ['A', 'B'], 0, 0, 160, 'hidden'),
+    part('m', ['C', 'D'], 80, 160, 80, 'auto'),
+  ];
+  for (const html of [stays + goes, goes + stays]) {
+    const s = page(`<div>${html}</div>`);
+    assert.deepEqual(ids(s, 'every "B" Cell'), ['lb1', 'lb2', 'lb3']);
+    assert.deepEqual(ids(s, 'every "D" Cell'), ['md1', 'md2', 'md3']);
+  }
+  const wheel = (s: Snapshot, dy: number, dx = 0) => [
+    { action: 'scroll', target: nodeIn(s)('mbody').ref, dx, dy },
+  ];
+  assert.deepEqual(nodeIn(locked)('la3').reveal, wheel(locked, 20));
+  const names = ['A', 'B', 'C', 'D'];
+  const hides = (c: string) => (/a/i.test(c) ? `<span data-pb-hidden="1">${c}</span>` : c);
+  const once = page(
+    `<div>${part('m', names, 0, 0, 240, 'auto', hides)}${part('l', ['A'], 0, 0, 80, 'hidden')}</div>`,
+  );
+  assert.deepEqual(nodeIn(once)('la3').reveal, wheel(once, 20));
+  // Drawn a second time over the table, it is there once: in its row, and seen and pressed where it is drawn again.
+  for (const x of [0, 80]) {
+    const s = page(
+      `<div>${part('m', names, x, 0, 240, 'auto')}${part('l', ['A'], 0, 0, 80, 'hidden')}</div>`,
+    );
+    const at = nodeIn(s);
+    assert.deepEqual(ids(s, 'every "A" Cell'), ['ma1', 'ma2', 'ma3'], `${x}`);
+    assert.deepEqual(ids(s, 'every "A" Column Header'), ['mA'], `${x}`);
+    assert.deepEqual(ids(s, 'the "B" Cell in the Row containing "a2"'), ['mb2'], `${x}`);
+    assert.equal(query(s, 'every Row').length, 4, `${x}`);
+    assert.deepEqual(
+      [at('ma2').level, at('ma2').press, at('ma2').box],
+      ['visible', at('la2').ref, at('la2').box],
+    );
+    assert.deepEqual(at('ma3').reveal, wheel(s, 20));
+    assert.equal(at('la2').level, 'hidden');
+  }
+  // The last columns too, under a head with one more title over the scrollbar of the rows.
+  const last = part('m', names, 0, 0, 240, 'auto').replace(
+    /(<th id="mD".*?<\/th>)/,
+    '$1<th data-pb-box="320,0,20,20"></th>',
+  );
+  const right = page(`<div>${last}${part('r', ['D'], 0, 160, 80, 'hidden')}</div>`);
+  assert.deepEqual(ids(right, 'every "D" Column Header'), ['mD']);
+  assert.deepEqual(nodeIn(right)('md2').press, nodeIn(right)('rd2').ref);
+  // One beside another that says the same is a table of its own, and so is one that nobody sees.
+  const twice = (left: number, more = '') =>
+    query(
+      page(
+        `<div>${part('m', ['A'], 0, 0, 80, 'auto')}<div ${more}>${part('l', ['A'], 0, left, 80, 'hidden')}</div></div>`,
+      ),
+      'every "A" Cell',
+    ).length;
+  assert.equal(twice(100), 6);
+  // Nor is one a copy that lies behind the other.
+  const behind = page(
+    `<div>${part('m', ['A'], 0, 0, 80, 'auto').replace('id="ma1"', 'id="ma1" data-pb-id="top"')}${part('l', ['A'], 0, 0, 80, 'hidden').replace('id="la1"', 'id="la1" data-pb-cover="top" data-pb-veil="1" data-pb-hit="0"')}</div>`,
+  );
+  assert.equal(nodeIn(behind)('ma1').press, undefined);
+  assert.equal(twice(0, 'data-pb-opacity="0"'), 3);
+});
+
+test('rows that a grid moves by a style are counted, listed and gone through as a person sees them', () => {
+  const line = (n: number, at: number) =>
+    `<div role="row" aria-rowindex="${at + 2}" style="transform: translateY(${at * 20}px)" data-pb-box="0,${20 + at * 20},240,20">${['w', 't', 'a'].map((c, i) => cell('div', c + n, i, 20 + at * 20, c + n, 'role="gridcell"')).join('')}</div>`;
+  const s = page(
+    `<div role="grid"><div role="row">${TITLES.map((t, i) => cell('div', t, i, 0, t, 'role="columnheader"')).join('')}</div><div>${line(1, 2)}${line(2, 0)}${line(3, 1)}</div></div>`,
+  );
+  assert.deepEqual(ids(s, 'every "Town" Cell'), ['t2', 't3', 't1']);
+  assert.deepEqual(ids(s, 'the 1st "Town" Cell'), ['t2']);
+  assert.deepEqual(ids(s, 'the last Row'), ['div']);
+  assert.deepEqual(ids(s, 'the "Who" Cell in the last Row'), ['w1']);
 });

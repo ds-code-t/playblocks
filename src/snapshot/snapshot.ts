@@ -5,9 +5,10 @@ import type * as Linkedom from 'linkedom';
 import { pointedNumber } from '../lexicon/index.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
 import { isListOf, opensOf } from './belongs.ts';
-import { CELL, columns, rowsApart, TABLE } from './columns.ts';
+import { CELL, columns, movedTogether, TABLE } from './columns.ts';
 import { drawnDate } from './drawndate.ts';
 import { drawnList, listBeside, pickedIn, pressedThrough } from './drawnlist.ts';
+import { inSight } from './order.ts';
 import { faceOf } from './faces.ts';
 import { behind, isUntold, showsNow } from './shown.ts';
 import { onlyStyleWords, textsOn, wordsUnseen } from './stylewords.ts';
@@ -231,6 +232,11 @@ interface Range {
   max: { x: number; y: number };
 }
 const STILL: Range = { min: { x: 0, y: 0 }, max: { x: 0, y: 0 } };
+/** How far what a box cuts off goes one way with another box, which is what a person scrolls. */
+interface Along extends Range {
+  target: string;
+  axis: 'x' | 'y';
+}
 
 /**
  * The range of a box by how far it has scrolled, the size of what it holds and its own, and by its
@@ -248,6 +254,9 @@ const numbers = (s: string | null | undefined): number[] => (s ? s.split(',').ma
 
 /** A box that lets no person scroll what is in it, either way. */
 const holdsStill = (how: string): boolean => how.split(' ').every((o) => /^(hidden|clip)$/.test(o));
+/** One that lets no person scroll it sideways, or up and down, whatever it does the other way. */
+const stillAcross = (how: string): boolean => /^(hidden|clip)\b/.test(how);
+const stillDown = (how: string): boolean => /\b(hidden|clip)$/.test(how);
 
 /** How an element cuts off what is in it: by its own overflow, or as the window of a frame's page. */
 function cutOf(node: SNode, out: Cut | undefined, fixed: boolean | undefined): Cut | undefined {
@@ -347,6 +356,8 @@ export function scrollDelta(
 
 /** As wide as a scrollbar is at most: how far a head and its rows may stand apart at the end of their way. */
 const SCROLLBAR = 20;
+/** How far a head may stand higher or lower than the box round it: a border. */
+const BORDER = 1.5;
 
 /** What a person scrolls: the page, a list, a frame's window, with how far it goes each way. */
 interface Scroller extends Range {
@@ -669,8 +680,7 @@ export class Snapshot {
       if (LANDMARKS.has(role)) inside.landmark = n;
       inside.cuts = cutOf(n, at.cuts, at.fixed);
       if (inside.cuts?.frame && inside.cuts !== at.cuts) inside.fixed = false;
-      for (let c: Element | null = el.firstElementChild; c; c = c.nextElementSibling)
-        walk(c, n, depth + 1, inside);
+      for (const c of inSight(el)) walk(c, n, depth + 1, inside);
     };
     walk(this.root, undefined, 0, NOTHING_AROUND);
     this.nodes.forEach((n, k) => {
@@ -894,31 +904,47 @@ export class Snapshot {
     return undefined;
   }
 
-  /** The table with the rows of each head that stands in a table of its own. */
-  readonly #rowsOf = rowsApart();
-  readonly #along = new Map<Element, (Range & { target: string }) | undefined>();
+  /** What a page moves together: a head with its rows, and columns that stay with the rows of the others. */
+  readonly #together = movedTogether();
+  readonly #along = new Map<Element, Along | undefined>();
+  /** The tables a page draws over another for the columns that stay, each cell with the one it says again. */
+  readonly #again = new Map<Element, [Element, Element][]>();
 
   /**
-   * How far a head that stands in a table of its own goes sideways in the box that cuts it off, which no
-   * person scrolls: the page moves it along with the box its rows scroll in. Only where it stands over them.
+   * How far a head goes sideways, and columns that stay up and down, in the box that cuts them off, which no
+   * person scrolls: the page moves them along with the box the rows scroll in. A head stands in a table of its
+   * own, or alone in that box of its grid; and only where it stands over its rows.
    */
-  #movedAlong(n: SNode, box: SNode): (Range & { target: string }) | undefined {
-    const head = n.el.closest(TABLE);
-    if (!head || !box.el.contains(head)) return undefined;
-    if (!this.#along.has(head)) this.#along.set(head, this.#rowsBox(head, box));
-    return this.#along.get(head);
+  #movedAlong(n: SNode, { node: box, how }: Cut): Along | undefined {
+    const table = stillAcross(how) ? n.el.closest(TABLE) : undefined;
+    if (!table) return undefined;
+    const part = box.el.contains(table) ? table : box.el;
+    if (!this.#along.has(part)) {
+      const head = this.#together.across(table, box.el);
+      const [over, under] = [head?.still, head?.goes].map((e) => e && this.byEl.get(e)?.box);
+      let along =
+        over && under && Math.abs(over.x - under.x) <= SCROLLBAR
+          ? this.#scrolls(head!.goes, box, 'x')
+          : undefined;
+      if (part === table && holdsStill(how)) {
+        const { rows, again } = this.#together.beside(table);
+        for (const r of head ? [] : rows) along ??= this.#scrolls(r, box, 'y');
+        if (again) this.#again.set(table, again);
+      }
+      this.#along.set(part, along);
+    }
+    return this.#along.get(part);
   }
 
-  #rowsBox(head: Element, box: SNode): (Range & { target: string }) | undefined {
-    const rows = this.#rowsOf(head);
-    const [over, under] = [head, rows].map((e) => e && this.byEl.get(e)?.box);
-    if (!rows || !over || !under || Math.abs(over.x - under.x) > SCROLLBAR) return undefined;
-    for (let e = rows.parentElement; e && !e.contains(box.el); e = e.parentElement) {
+  /** The box round an element, beside another, that a person scrolls one way. */
+  #scrolls(rows: Element, beside: SNode, axis: 'x' | 'y'): Along | undefined {
+    for (let e = rows.parentElement; e && !e.contains(beside.el); e = e.parentElement) {
       const how = e.getAttribute(ATTR.overflow);
       const at = this.byEl.get(e);
-      if (!how || !at || holdsStill(how)) continue;
+      if (!how || !at || (axis === 'x' ? stillAcross(how) : stillDown(how))) continue;
       const { min, max } = rangeOf(numbers(e.getAttribute(ATTR.scroll)), how);
-      return { target: at.ref, min: { x: min.x, y: 0 }, max: { x: max.x, y: 0 } };
+      const only = (p: Range['min']) => ({ ...STILL.min, [axis]: p[axis] });
+      return { target: at.ref, axis, min: only(min), max: only(max) };
     }
     return undefined;
   }
@@ -1022,19 +1048,26 @@ export class Snapshot {
           : part;
       for (let c = at.cuts; c; c = c.out) {
         const a = c.node as SNode & { box: Box };
-        const along = holdsStill(c.how) ? this.#movedAlong(n, a) : undefined;
+        const along = this.#movedAlong(n, c);
         const still = holdsStill(c.how) && !along;
         const part = shown(intersect(cur, a.box));
         const stays = fixed && c.frame;
         if (c.frame) fixed = c.fixed;
-        // What a head cuts off at its edge is pressed where it stands while its middle shows. Else, and for a
-        // field, which goes where its text does, the rows are scrolled for it first: the browser would move
-        // the head alone, and each title would stand over another column.
-        const cut = along && part && part.w < cur.w - 1 && cur.w <= a.box.w;
-        const [middle, edge] = [cur.x + cur.w / 2, a.box.x + a.box.w];
-        const moves = cut && (CONTROLS.has(n.role) || middle <= a.box.x || middle >= edge);
-        if (cut && !moves) n.spot ??= { x: b.w / 2, y: b.h / 2 };
+        // What a head cuts off at its edge is pressed where it stands while the place of a press shows (its middle,
+        // or its words beside something else it holds). Else, and for a field, which goes where its text does, the
+        // rows are scrolled for it first: the browser would move the head alone, and each title would stand over
+        // another column. A title that no scroll brings in whole is pressed in the middle of what shows of it. So
+        // is what stands in columns that stay, cut off above or below.
+        const [at, size] = along?.axis === 'y' ? (['y', 'h'] as const) : (['x', 'w'] as const);
+        const cut = along && part && part[size] < cur[size] - 1;
+        const press = cur[at] + (n.spot?.[at] ?? b[size] / 2);
+        const shows = press > a.box[at] && press < a.box[at] + a.box[size];
+        const middle = { x: b.w / 2, y: b.h / 2 };
+        const inPart = part && { ...middle, [at]: part[at] + part[size] / 2 - cur[at] };
+        const field = CONTROLS.has(n.role);
+        const moves = cut && (field || (!shows && (!!n.spot || cur[size] <= a.box[size])));
         if (part && !moves && (still || a.box.w < least || a.box.h < least || !strip(part))) {
+          if (cut) n.spot ??= shows ? middle : inPart;
           if (still && strip(part)) cutBy ??= a.ref;
           continue;
         }
@@ -1050,17 +1083,22 @@ export class Snapshot {
           return;
         }
         const { min, max } = along ?? rangeOf(numbers(c.scroll), c.how);
-        // The last title may stay cut at its edge: a head is a little wider than its rows (their borders).
-        const dx = scrollDelta(cur, a.box, 'x', min.x, max.x, along ? Math.min(SCROLLBAR, cur.w / 2) : least);
-        // Titles that go along sideways go nowhere else, and may stand a border higher or lower than their box.
-        const off = scrollDelta(cur, a.box, 'y', min.y, max.y, along ? 1.5 : least);
-        const dy = along && off !== undefined ? 0 : off;
+        // The last title may stay cut at its edge: a head is a little wider than its rows (their borders). What goes
+        // along one way goes nowhere the other way, and may stand a border further there than its box.
+        const go = (axis: 'x' | 'y') => {
+          const goes = !along || axis === along.axis;
+          const enough = !along ? least : goes ? Math.min(SCROLLBAR, cur[size] / 2) : BORDER;
+          const d = scrollDelta(cur, a.box, axis, min[axis], max[axis], enough);
+          return goes || d === undefined ? d : 0;
+        };
+        const [dx, dy] = [go('x'), go('y')];
         if (dx === undefined || dy === undefined) {
           if (part) continue;
           hide(along ? `outside the clipping box ${a.ref}` : `out of reach in ${a.ref}`);
           return;
         }
         if (dx || dy) reveal.unshift(this.#turn(along?.target ?? a.ref, dx, dy));
+        else if (moves && !field && !shows) n.spot = inPart;
         cur = { ...cur, x: cur.x - dx, y: cur.y - dy };
       }
       // A window of its own the app owns is placed by Windows on the screen: what is inside it is
@@ -1319,6 +1357,35 @@ export class Snapshot {
     return there >= from - 1 && there <= to - least ? scroll : 0;
   }
 
+  /**
+   * What a page draws a second time, over its table, for the columns that stay is there once: in its row, seen and
+   * pressed where it is drawn again.
+   */
+  #seenAgain(): void {
+    const all = (e: Element) => [e, ...e.querySelectorAll('*')].flatMap((x) => this.byEl.get(x) ?? []);
+    for (const [table, cells] of this.#again) {
+      const under = cells[0]?.[1].closest(TABLE);
+      const unseen = (t: Element | null) => !t || this.byEl.get(t)?.level === 'hidden';
+      const covered = (c: Element) =>
+        under?.contains(this.byRef.get(this.byEl.get(c)?.cover ?? '')?.el ?? null);
+      // Of two in one place that are never seen at once (a slide faded out over the next), neither is a copy.
+      if (!under || unseen(table) || unseen(under) || cells.some(([c]) => covered(c))) continue;
+      for (const [cell, own] of cells) {
+        const [drawn, there] = [all(cell), all(own)];
+        const alike = drawn.length === there.length && drawn.every((d, i) => d.tag === there[i].tag);
+        for (const [i, n] of (alike ? there : there.slice(0, 1)).entries()) {
+          const { level, reveal, why, cover, taker, box, ref, press = ref, pressAt } = drawn[i];
+          Object.assign(n, { level, reveal: reveal && [...reveal], why, cover, taker, box, press, pressAt });
+        }
+      }
+      for (const n of all(table)) {
+        n.level = 'hidden';
+        n.why = 'drawn a second time, over the table it stands in';
+        n.reveal = undefined;
+      }
+    }
+  }
+
   /** A control the page draws itself is seen, and pressed, where its drawing is. */
   #faces(known: Known): void {
     if (!this.hasGeometry) return;
@@ -1360,6 +1427,7 @@ export class Snapshot {
       else n.box = drawn.box;
       if (!face.own) n.press = drawn.ref;
     }
+    this.#seenAgain();
     const boxes = this.nodes.filter((n) => n.role === 'combobox' && n.level !== 'hidden');
     const open = boxes.filter((n) => n.states.includes('expanded'));
     if (!open.length) return;

@@ -154,8 +154,10 @@ export const NAME_FROM_CONTENT = new Set([
 /**
  * Whether a `<th>` titles its row or its column: as its scope says; in the table's head its column;
  * else its row where a value stands beside it (a cell with something in it), as a browser tells it.
+ * One that holds what says that it is a title is the cell round that (jqGrid).
  */
 function headerRole(th: Element): string {
+  if (th.querySelector('[role=columnheader], [role=rowheader]')) return 'generic';
   const scope = th.getAttribute('scope')?.trim().toLowerCase();
   if (scope) return scope.startsWith('row') ? 'rowheader' : 'columnheader';
   if (th.closest('thead')) return 'columnheader';

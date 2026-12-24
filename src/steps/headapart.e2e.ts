@@ -1,8 +1,9 @@
 // A table whose titles stay while its rows scroll under them, drawn as two: the titles in a box that cuts
 // them off, which the page's script moves along with the rows. Each cell is called by its title, also where
 // that title is out of sight at the moment, and a title is reached as a person reaches it. The browser shows
-// its scrollbars, as in a window a person watches, and a head may hold more than its titles, as the grids of
-// the libraries do. On a page and on a live session alike.
+// its scrollbars, as in a window a person watches, and a head may hold more than its titles, or be drawn another
+// way, as the grids of the libraries do. So with the columns that stay while the others scroll under them, and
+// with rows that a grid moves by a style. On a page and on a live session alike.
 import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
 import { chromium } from '@playwright/test';
@@ -16,26 +17,39 @@ import { runSentence } from './run.ts';
 
 const TITLES = ['Name', 'Town', 'Age', 'Plan', 'Score'];
 const cols = `<colgroup>${TITLES.map(() => '<col style="width:160px">').join('')}</colgroup>`;
-const titles = TITLES.map((t) => `<th onclick="told.textContent = this.textContent">${t}</th>`).join('');
+const titlesOf = (more = '') =>
+  TITLES.map((t) => `<th onclick="told.textContent = this.textContent">${t}${more}</th>`).join('');
+const titles = titlesOf();
 const measure = `<tr aria-hidden="true" style="height:0">${'<th style="height:0;padding:0"><div style="height:0;overflow:hidden">&nbsp;</div></th>'.repeat(5)}</tr>`;
 const undrawn = `<tr style="display:none">${'<td></td>'.repeat(7)}</tr>`;
+const lineOf = (cell: (t: string, i: number) => string) =>
+  Array.from({ length: 12 }, (_, i) => `<tr>${TITLES.map((t) => cell(t, i + 1)).join('')}</tr>`).join('');
+const lines = lineOf((t, i) => `<td>${t}-${i}</td>`);
+const STYLE =
+  '<style>table { table-layout: fixed; width: 800px; border-collapse: collapse } td, th { padding: 4px; text-align: left }</style>';
 
 /**
- * Such a table: what its head holds beside the titles, what its rows' table begins with, what is round that,
- * and how the page's script moves the head along.
+ * Such a table: what its titles and its head hold beside them, how the head's box treats what overflows it, what
+ * its rows' table begins with, what is round that, what follows it, and how the page's script moves the head along.
  */
 const grid = ({
+  title = '',
   head = '',
+  still = 'hidden',
+  after = '',
   first = `<tbody>${measure}`,
   attrs = '',
   round = (rows: string) => rows,
   along = 'titles.scrollLeft = scrollLeft',
 } = {}) =>
-  `<style>table { table-layout: fixed; width: 800px; border-collapse: collapse } td, th { padding: 4px; text-align: left }</style>
-<div style="width:400px"><div id="titles" style="overflow:hidden"><table>${cols}<thead><tr>${titles}</tr>${head}</thead></table></div>
+  `${STYLE}<div style="width:400px"><div id="titles" style="overflow:${still}"><table>${cols}<thead><tr>${titlesOf(title)}</tr>${head}</thead></table></div>
 <div id="rows" style="height:120px;overflow:auto" onscroll="${along}">${round(
-    `<table ${attrs}>${cols}${first}${Array.from({ length: 12 }, (_, i) => `<tr>${TITLES.map((t) => `<td>${t}-${i + 1}</td>`).join('')}</tr>`).join('')}</tbody></table>`,
-  )}</div></div><p id="told"></p>`;
+    `<table ${attrs}>${cols}${first}${lines}</tbody></table>`,
+  )}</div>${after}</div><p id="told"></p>`;
+/** A line of totals, in a table of its own under the rows; and one kept in theirs, in front of them, for its width alone. */
+const total = (tag: string) =>
+  `<div style="overflow:hidden"><table>${cols}<tr>${TITLES.map((t) => `<${tag}>sum ${t}</${tag}>`).join('')}</tr></table></div>`;
+const foot = `<tfoot>${measure.replace(' aria-hidden="true"', '')}</tfoot><tbody>`;
 
 const GRIDS: Record<string, string> = {
   'titles alone': grid(),
@@ -63,11 +77,64 @@ const GRIDS: Record<string, string> = {
     first: `<thead><tr>${titles}</tr></thead><tbody>`,
     attrs: 'style="margin-top:-26.5px"',
   }),
+  'a foot in front of the rows, and totals under them': grid({ first: foot, after: total('th') }),
+  'a line of values under them': grid({ after: total('td') }),
+  'a button beside the words of a title': grid({
+    title: ' <button type="button" style="float:right;width:20px;height:16px"></button>',
+  }),
+  'a head that keeps the room of the scrollbar': grid({ still: 'hidden scroll' }),
+  'titles in a box of the grid their rows are in': `<style>[role=row] { display: flex; width: 800px } [role=row] > * { flex: none; box-sizing: border-box; width: 160px; padding: 4px }</style>
+    <div role="grid" style="width:400px"><div id="titles" style="overflow:hidden"><div role="row">${TITLES.map((t) => `<div role="columnheader" onclick="told.textContent = this.textContent">${t}</div>`).join('')}</div></div>
+    <div id="rows" style="height:120px;overflow:auto" onscroll="titles.scrollLeft = scrollLeft">${Array.from({ length: 12 }, (_, i) => `<div role="row">${TITLES.map((t) => `<div role="gridcell">${t}-${i + 1}</div>`).join('')}</div>`).join('')}</div></div><p id="told"></p>`,
+  'titles drawn over the rows by a table after them': `${STYLE}<div style="position:relative;width:400px">
+    <div id="rows" style="height:146px;overflow:auto" onscroll="titles.scrollLeft = scrollLeft"><table>${cols}<thead style="visibility:hidden"><tr>${titles}</tr></thead><tbody>${lines}</tbody></table></div>
+    <div id="titles" style="position:absolute;left:0;top:0;width:380px;overflow:hidden;background:white"><table>${cols}<thead><tr>${titles}</tr></thead></table></div></div><p id="told"></p>`,
 };
+
+/**
+ * Such a table whose first column stays, in tables of its own over it: `how` the table itself holds that column.
+ * Each of its cells is pressed on its button.
+ */
+const stuck = (how: 'shown' | 'hidden' | 'left out') => {
+  const go = (i: number) =>
+    `<button type="button" onclick="told.textContent = this.closest('tr').textContent">Go ${i}</button>`;
+  const first = (html: string) =>
+    how === 'left out' ? '' : how === 'shown' ? html : html.replace('>', ' style="visibility:hidden">');
+  const [name, ...rest] = [...titles.matchAll(/<th.*?<\/th>/g)].map(String);
+  const row = (i: number) => `<td>Name-${i} ${go(i)}</td>`;
+  const own = how === 'left out' ? 'width:640px' : '';
+  const of = (table: string) => (how === 'left out' ? table.replace('<col style="width:160px">', '') : table);
+  const over = 'position:absolute;left:0;width:160px;overflow:hidden;background:white';
+  return `${STYLE}<style>tr { height: 30px }</style><div style="position:relative;width:400px${how === 'left out' ? ';padding-left:160px;box-sizing:border-box' : ''}">
+    <div id="titles" style="overflow:hidden">${of(`<table style="${own}">${cols}<tr>${first(name!)}${rest.join('')}</tr></table>`)}</div>
+    <div id="rows" style="height:120px;overflow:auto" onscroll="titles.scrollLeft = scrollLeft; stays.scrollTop = scrollTop">${of(`<table style="${own}">${cols}${lineOf((t, i) => (t === 'Name' ? first(row(i)) : `<td>${t}-${i}</td>`))}</table>`)}</div>
+    <div style="${over};top:0"><table style="width:160px"><tr>${name}</tr></table></div>
+    <div id="stays" style="${over};top:30px;height:104px"><table style="width:160px">${Array.from({ length: 12 }, (_, i) => `<tr>${row(i + 1)}</tr>`).join('')}</table></div></div><p id="told"></p>`;
+};
+
+/** A grid that moves its rows by a style as it sorts them, and leaves them in the page where they first came. */
+const moved = `<style>[role=row] { display: flex; width: 320px; height: 24px } [role=row] > * { width: 160px }</style>
+  <div role="grid"><div role="row" aria-rowindex="1"><div role="columnheader" onclick="sorted()">Name</div><div role="columnheader">Town</div></div>
+  <div id="all" style="position:relative;height:300px"></div></div><p id="told"></p><script>
+    const names = ['Dora', 'Ada', 'Cleo', 'Bo'];
+    all.innerHTML = names.map((n) => '<div role="row" style="position:absolute;transition:transform .3s"><div role="gridcell">' + n + '</div><div role="gridcell" onclick="told.textContent = this.textContent">of ' + n + '</div></div>').join('');
+    const place = (order) => order.forEach((n, i) => {
+      const row = all.children[names.indexOf(n)];
+      row.style.transform = 'translateY(' + i * 24 + 'px)';
+      row.setAttribute('aria-rowindex', i + 2);
+    });
+    const sorted = () => place([...names].sort());
+    place(names);
+  </script>`;
 
 /** Whether each title stands over its own column, but for what a scrollbar is wide. */
 const together = () => {
-  const [head, rows] = [...document.querySelectorAll('table')].map((t) => t.getBoundingClientRect().left);
+  const cells = [
+    ...document.querySelectorAll('#titles th, #titles [role=columnheader], #rows td, #rows [role=gridcell]'),
+  ];
+  const [head, rows] = ['Town', 'Town-1'].map(
+    (t) => cells.find((c) => c.textContent!.trim() === t)!.getBoundingClientRect().left,
+  );
   return Math.abs(head! - rows!) <= 20;
 };
 
@@ -98,9 +165,10 @@ for (const how of ['page', 'session'] as const) {
     const wrong: string[] = [];
     for (const [kind, html] of Object.entries(GRIDS)) {
       const plain = kind === 'titles alone';
+      const button = kind.startsWith('a button');
       // At 60 a title is cut at each edge, its middle in sight; at 100 `Score` shows a little of itself; at 240
-      // the letters of `Town` are all beyond the page's edge.
-      const cut = plain ? [60, 240] : /^(fields|a head)/.test(kind) ? [100, 240] : [];
+      // the letters of `Town` are all beyond the page's edge, and beside a button at 200, where its middle shows.
+      const cut = plain ? [60, 240] : button ? [200, 240] : /^(fields|a head)/.test(kind) ? [100, 240] : [];
       for (const x of [0, ...cut, 400])
         for (const title of plain ? TITLES : ['Town', 'Score']) {
           await page.setContent(html);
@@ -114,12 +182,13 @@ for (const how of ['page', 'session'] as const) {
             [`save (the Column Header of the Cell containing "${title}-9") text as "v"`, title],
             [`click the "${title}" Column Header`, 'done'],
           ];
+          if (button) lines.splice(5, 0, [`hover over the "${title}" Column Header`, 'done']);
           if (kind.startsWith('fields')) lines.push([`enter "Bo" into the "${title}" Header Filter`, 'done']);
           for (const [line, want] of lines) {
             const got = await gives(line);
             if (got !== want) wrong.push(`${kind}, scrolled by ${x}, ${line}: ${got}`);
           }
-          const told = await page.locator('#told').textContent();
+          const told = (await page.locator('#told').textContent())?.trim();
           if (told !== title)
             wrong.push(`${kind}, scrolled by ${x}, the title pressed: ${told}, not ${title}`);
           if (!(await page.evaluate(together)))
@@ -153,6 +222,56 @@ for (const how of ['page', 'session'] as const) {
       '<table><tr><th>Item</th><th>Price</th></tr><tr><td>Tea</td><td>3</td></tr></table><table><tr><th>Who</th><th>Town</th></tr><tr><td>Ada</td><td>Rome</td></tr></table>',
     );
     assert.equal(await gives('save (a Column Header of the Cell containing "Rome") text as "v"'), 'Town');
+  });
+
+  test(`a column that stays in tables of its own goes with its rows, and is there once (${how})`, async (t) => {
+    const { page, gives } = await opened(t, how);
+    for (const own of ['shown', 'hidden', 'left out'] as const)
+      for (const x of [0, 240]) {
+        const at = `${own}, scrolled by ${x}`;
+        const pressed = async (line: string) => {
+          assert.equal(await gives(line), 'done', `${at}, ${line}`);
+          const inLine = () => {
+            const [a, b] = ['rows', 'stays'].map((id) => document.getElementById(id)!.scrollTop);
+            return a === b;
+          };
+          assert.ok(await page.evaluate(inLine), `${at}, ${line}: the column went another way than its rows`);
+          return page.locator('#told').textContent();
+        };
+        await page.setContent(stuck(own));
+        await page.locator('#rows').evaluate((e, x) => (e.scrollLeft = x), x);
+        await page.waitForFunction(together);
+        assert.equal(await gives('save the "Name" Cells\' count as "v"'), 12, at);
+        assert.match(String(await gives('ensure no Cell contains "Name-11"')), /holds for 1 of/, at);
+        assert.equal(await pressed('click the "Name" Column Header'), 'Name', at);
+        assert.equal(await pressed('click the "Go 11" Button'), 'Name-11 Go 11', at);
+        // The row that holds the rest says the name too, where the table does.
+        if (own === 'shown') {
+          assert.equal(
+            await gives('save the "Town" Cell text in the Row containing "Name-7" as "v"'),
+            'Town-7',
+            at,
+          );
+          assert.match(
+            (await pressed('click the Button in the Row containing "Town-3"'))!,
+            /^Name-3 Go 3/,
+            at,
+          );
+        }
+      }
+  });
+
+  test(`a place among rows that a style moves is the one a person sees (${how})`, async (t) => {
+    const { page, gives } = await opened(t, how);
+    await page.setContent(moved);
+    assert.equal(await gives('save the 3rd "Name" Cell text as "v"'), 'Cleo');
+    assert.equal(await gives('click the "Name" Column Header'), 'done');
+    assert.equal(await gives('save the 1st "Name" Cell text as "v"'), 'Ada', 'also on their way');
+    assert.equal(await gives('save the last "Name" Cell text as "v"'), 'Dora');
+    assert.equal(await gives('click the "Town" Cell in the 3rd Row'), 'done');
+    assert.equal(await page.locator('#told').textContent(), 'of Bo', 'the 1st Row is that of the titles');
+    assert.equal(await gives('click the 3rd "Town" Cell'), 'done');
+    assert.equal(await page.locator('#told').textContent(), 'of Cleo');
   });
 
   test(`words that stand in no sight at the page's edge name nothing, in a title too (${how})`, async (t) => {
