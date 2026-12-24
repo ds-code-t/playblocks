@@ -1,3 +1,0 @@
-chat: build-5dx-1223
-since: 2026-12-23T18:44:33Z
-touches: findings 1, 2, 3 and 6 of docs/review/2026-12-23-5ch-second-pass.md, and how far a box scrolls in an element with a zoom or a scale: src/snapshot: columns.ts (rowsOf and its filters, beside read once, titled, titlesOver), snapshot.ts (#level: a head cut at its edge, two places in the loop over its boxes; scrollDelta: short is 1.5 px), called.test.ts, snapshot.test.ts; src/driver-browser/domsnap.ts (wordsMoved, a new alongRows and goes beside it; offPage and data-pb-scroll ask goes); src/steps/headapart.e2e.ts; READMEs of both; docs/plan.md, docs/open-items.md (5dx's lines)
