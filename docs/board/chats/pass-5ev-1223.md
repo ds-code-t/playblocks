@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 5ev of docs/plan.md: the second pass of 5dm (a secret in Playwright's trace)
 started: 2026-12-23T23:30:10Z
-last seen: 2026-12-23T23:46:47Z
+last seen: 2026-12-24T00:40:22Z
 inbox mark: 2026-12-24T00:00:13Z
 
 ## Log
 - 2026-12-23T23:30:10Z started: Take step 5ev of docs/plan.md: the second pass of 5dm (a secret in Playwright's trace)
 - 2026-12-23T23:30:12Z claimed step-5ev
 - 2026-12-23T23:46:47Z guards and the 21 put-backs hold; 469 traces of 67 ways searched, reading what is left
+- 2026-12-24T00:40:22Z labs on Playwright 1.50 and 1.66 done, eight finds, mends tried together; costs and the page next
