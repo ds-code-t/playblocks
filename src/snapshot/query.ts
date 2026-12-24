@@ -817,7 +817,7 @@ export function matchDescription(
     // Nothing else says them: whether one of these does is told where one is what the rest of the line asks for.
     const asked = { ...d, text: undefined, match: undefined, pattern: undefined };
     const so = (n: unknown) => goOn.has(n);
-    const [may] = matchDescription(snap, { ...asked, so }, pool, ctxPool, human, line, place);
+    const [may] = matchDescription(snap, { ...asked, so }, pool, ctxPool, mode, line, place);
     if (may) throw saysMore(may, d.text!);
     return [];
   }
