@@ -263,7 +263,7 @@ A function a template may call, as $name(...), beside JSONata's own.
 | `xmlToData` | XML text as data ("@name" attributes, "#text" text, repeated elements as lists). | `$xmlToData(text)` |
 | `yamlToData` | YAML text as data. | `$yamlToData(text)` |
 
-## Sources (7)
+## Sources (8)
 
 Where a template reads a value from by a prefix: {{env: HOME}}.
 
@@ -273,6 +273,7 @@ Where a template reads a value from by a prefix: {{env: HOME}}.
 | `env:` | An environment variable of the run. | `{{env: HOME}}` |
 | `file:` | A file by its path from the data root, read strictly; a path after # reaches into it. | `{{file: apps/crm.yaml#prod.url}}` |
 | `key:` | A key a file declares for itself with $key, found anywhere in the project. | `{{key: createOrder}}` |
+| `ledger:` | The ledger, which outlives the run: the latest entry a save `to the ledger` made under a name, in this run or an earlier one, or on another machine once its runs were published. | `{{ledger: account service}}` |
 | `secret:` | A secret by name, from a secret provider or the environment; masked in logs and records. | `{{secret: apiToken}}` |
 | `settings:` | A setting in force where the line stands, nearest block first; a part by its path (visibility.opacity). A setting nothing sets has no value: $default gives one. | `{{settings: waitTime}}` |
 | `suite:` | In an ordered suite, the suite map: each test with its status, and the counts. | `{{suite: tests.Login.status}}` |

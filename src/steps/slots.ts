@@ -11,6 +11,7 @@ import {
   runWithNoKey,
   savePlain,
   type Scope,
+  saveToLedger,
   saveToRun,
   saveValue,
   setValue,
@@ -27,6 +28,7 @@ import {
   hasValue,
   isReference,
   isThing,
+  keepsSaved,
   lazyValue,
   namesOf,
   onlyReference,
@@ -147,13 +149,19 @@ function ranWithNoKey(ref: string): string | undefined {
   return `this may be because "${name}" ran with no key${saves}: run "${name}" as "${key}" keeps what it saves and how it went under one ({{${key}${rest ? `.${rest}` : ''}}})`;
 }
 
+/** Why the ledger may have nothing under a name. */
+export const NOT_IN_LEDGER =
+  'this may be because no run on this computer saved it (save … to the ledger), or it was another machine, whose entries come once its run is published';
+
 /** The refusal of a slot whose one template found nothing. */
 export function foundNothing(src: string, needs = 'the step'): PbError {
   const ref = onlyReference(src.trim()) ?? '';
+  const { layers, source } = reference.readHead(ref);
   return new PbError('E_TEMPLATE', `${needs} needs a value, and ${src.trim()} found nothing`, {
     possibleCause:
       whyNothing(ref) ??
-      (reference.readHead(ref).layers?.join() === 'run'
+      (keepsSaved(source) ? NOT_IN_LEDGER : undefined) ??
+      (layers?.join() === 'run'
         ? "this may be because the test that saves it ran in another worker, and workers run in no fixed order (a step with reuse: 'run' is shared)"
         : 'this may be because nothing saved that value before this step, and it has no default ({{$default(x, "...")}})'),
   });
@@ -269,6 +277,7 @@ export function saveIt(places: SavePlaces, a: StepAction, v: unknown, read?: Cam
   };
   if (h.mode === 'set') setValue(data.scope, a.saveAs!, v, QUERY, read ? { read } : {});
   else if (a.saveTo === 'run') saveToRun(a.saveAs!, v, opts);
+  else if (a.saveTo === 'ledger') saveToLedger(a.saveAs!, v, opts);
   else if (a.saveTo) saveValue(saveScope(places, a.saveTo), a.saveAs!, v, opts);
   else if (h.mode === 'insert') changeValue(data.scope, a.saveAs!, v, opts);
   else savePlain(data.scope, a.saveAs!, v, opts);
@@ -289,7 +298,10 @@ export function nameFilled(a: StepAction, k: Pick<DoKit, 'text' | 'unfilled'>): 
 const QUERY = { run: runQuery, roots: (q: string): string[] => rootNames(q).map((r) => r.name) };
 
 /** The scope a save goes to, by the place its line names. */
-function saveScope({ line, group }: SavePlaces, to: Exclude<StepAction['saveTo'], 'run' | undefined>): Scope {
+function saveScope(
+  { line, group }: SavePlaces,
+  to: Exclude<StepAction['saveTo'], 'run' | 'ledger' | undefined>,
+): Scope {
   if (to === 'step') return line;
   return to === 'parent' ? group : (line.find('test') ?? rootOf(line));
 }

@@ -14,6 +14,7 @@ import {
   forUse,
   isExpression,
   isReference,
+  keepsSaved,
   onlyReference,
   reference,
   resolve,
@@ -77,11 +78,12 @@ export function storedItems(what: string): unknown[] | undefined {
 /** A reference that is names alone, as a path (`rows`, `` `my-rows` ``, `run: page.rows`): its place, and all that was saved there. */
 function namesAlone(ref: string): string | undefined {
   const { layers, source, bad, rest } = reference.readHead(ref);
-  if (source || bad || isExpression(rest) || /^\$/.test(rest)) return undefined;
+  if ((source && !keepsSaved(source)) || bad || isExpression(rest) || /^\$/.test(rest)) return undefined;
+  const from = layers?.join(',') ?? source;
   try {
     const names = parsePath(rest);
     if (!names.every((n) => typeof n === 'string')) return undefined;
-    return `{{${layers ? `${layers.join(',')}:` : ''}$all(${names.map((n) => `\`${n}\``).join('.')})}}`;
+    return `{{${from ? `${from}:` : ''}$all(${names.map((n) => `\`${n}\``).join('.')})}}`;
   } catch {
     return undefined;
   }

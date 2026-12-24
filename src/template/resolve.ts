@@ -34,6 +34,7 @@ import {
   walk,
   useStoredSecrets,
   fromJson,
+  inLedger,
 } from '../data/index.ts';
 import {
   isOf,
@@ -92,7 +93,7 @@ import {
   runQuery,
 } from './query.ts';
 import { hasValue, isExpression, sourceName, toQuery, truthy } from './reading.ts';
-import { addSource, HISTORY_PICKS, LAYERS, readHead, SOURCES, scan } from './reference.ts';
+import { addSource, HISTORY_PICKS, LAYERS, mapReferences, readHead, SOURCES, scan } from './reference.ts';
 import { type Parts, useParts } from './reserved.ts';
 import { textsIn, withoutRare } from './written.ts';
 
@@ -122,6 +123,14 @@ export interface ResolveOptions {
 
 /** A source returns the value for a key, or undefined when it has none. */
 type Source = (key: string, opts: ResolveOptions) => unknown;
+/**
+ * A source that is a map of saved names (the ledger): a reference is read in it as in the test's own maps, by a
+ * path, an index or a history pick (`{{ledger: $all(service)}}`). What an entry says is another run's words, so
+ * nothing in it is filled.
+ */
+interface SavedNames {
+  saved(name: string): Omit<Found, 'layer'> | undefined;
+}
 /** What a source is, and a reference that reads from it. */
 interface SourceSaid {
   about: string;
@@ -137,7 +146,7 @@ interface SourceSaid {
   steady?: true;
 }
 
-const sources = new Map<string, Source>();
+const sources = new Map<string, Source | SavedNames>();
 /** What each source says of itself. */
 const sourcesSaid = new Map<string, SourceSaid>();
 const secretProviders: ((name: string) => string | undefined)[] = [];
@@ -149,7 +158,7 @@ export function registerName(name: string, fn: () => unknown): void {
 }
 
 /** Add a source, read as {{prefix: key}}, with what it is and a reference that reads from it. */
-export function registerSource(prefix: string, said: SourceSaid, fn: Source): void {
+export function registerSource(prefix: string, said: SourceSaid, fn: Source | SavedNames): void {
   if (!/^[a-z][a-z0-9-]*$/.test(prefix)) throw new PbError('E_INPUT', `bad source prefix "${prefix}"`);
   sources.set(prefix, fn);
   sourcesSaid.set(prefix, said);
@@ -850,6 +859,34 @@ function typedData(
 // What a saved value or a data file's holds is filled as it is read, by `data.get` as by a reference.
 useFill((v, where, saved) => (holdsTemplate(v) ? resolveData(v, { saved }, where) : v));
 
+registerSource(
+  'ledger',
+  {
+    about:
+      'The ledger, which outlives the run: the latest entry a save `to the ledger` made under a name, in this run or an earlier one, or on another machine once its runs were published.',
+    example: '{{ledger: account service}}',
+  },
+  { saved: inLedger },
+);
+
+/** Whether a source keeps what is saved to it, so that it can be asked when something was saved. */
+export const keepsSaved = (source: string | undefined): boolean =>
+  source !== undefined && typeof sources.get(source) === 'object';
+
+/** Why a reference is no name that something could be saved under; undefined where it is one. */
+export function whyNeverSaved(ref: string): string | undefined {
+  const { source, layers, bad, rest } = readHead(mapReferences(ref, () => 'x'));
+  if (bad) return undefined;
+  const from = source ?? layers?.join(',');
+  if ((source && !keepsSaved(source)) || layers?.every((l) => l === 'data' || l === 'override'))
+    return `no step saves what {{${from}: …}} gives`;
+  const names = rest.replace(/`[^`]+`/g, 'x').trim();
+  if (names === 'it') return 'what the phrase before gave has no name';
+  return isExpression(rest) || !names || /^\$|[[\](){}*%]/.test(names)
+    ? 'a place or an expression gives a value, and has no name ({{order}}, {{checkout.total}} and {{ledger: service}} are names)'
+    : undefined;
+}
+
 /**
  * A secret by name, as `secret:name` reads it: registered providers first, then
  * PLAYBLOCKS_SECRET_<NAME> (camelCase as SNAKE_CASE), then the environment variable `name`.
@@ -899,6 +936,8 @@ interface Found {
   writers?: string[];
   layer: string;
   secret?: boolean;
+  /** It is taken as it is: a template in it is words. */
+  asIs?: boolean;
 }
 
 interface ResolveEvent {
@@ -930,6 +969,10 @@ export function onResolve(fn: (e: ResolveEvent) => void): void {
 /** What a source gives for a key. */
 function askSource(source: string, key: string, o: ResolveOptions): Found | undefined {
   const fn = sources.get(source);
+  if (typeof fn === 'object') {
+    const found = fn.saved(key);
+    return found && { ...found, layer: source, asIs: true };
+  }
   if (!fn && SOURCES.has(source))
     throw new PbError('E_TEMPLATE', `{{${source}: …}} is read where a step runs, not in a value on its own`, {
       possibleCause: `this may be because {{${source}: …}} stands outside a step's own value (a step fills it before its phrase runs)`,
@@ -1180,7 +1223,7 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
     return f;
   };
   /** Values handed in by the caller (request bodies, step data) and overrides are taken as they are. */
-  const asWritten = (f: Found): boolean => f.layer === 'values' || f.layer === 'override';
+  const asWritten = (f: Found): boolean => !!f.asIs || f.layer === 'values' || f.layer === 'override';
   /** Everything resolves: a template held in a value resolves when JSONata reads it. */
   const inner = o.asKept ? { ...o, asKept: false } : o;
   const filledAs = (saved: boolean) => (v: unknown, where: string) =>
@@ -1434,7 +1477,7 @@ export function unreadable(raw: string): string | undefined {
       if (h.rest) compileQuery(h.rest);
     } else if (h.source === 'step') {
       // A sentence: the grammar checks it when the step runs.
-    } else if (h.layers) compileQuery(toQuery(h.rest));
+    } else if (h.layers || keepsSaved(h.source)) compileQuery(toQuery(h.rest));
     else if (h.source && /^[($]/.test(h.rest)) compileQuery(h.rest);
     else if (h.source) sourceName(h.source, h.rest);
     else compileQuery(toQuery(head));
@@ -1572,6 +1615,9 @@ function treeSpelling(inner: string, o: ResolveOptions): string {
   return out.map((n) => (/[^\w]/.test(n) ? `\`${n}\`` : n)).join('.') + inner.slice(m[0].length);
 }
 
+/** A reference with those among its names filled, as it is read (`run: {{which}}` is `run: token`), told to nobody. */
+export const namesFilled = (raw: string): string => apart(() => prepareRef(raw, {}));
+
 /** Expressions prepared before JSONata parses them, for the trace: [before, after]. */
 let prepared: [string, string] | undefined;
 
@@ -1617,13 +1663,15 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
   optsStack[optsStack.length - 1] = by;
   v = h.layers
     ? evaluateQuery(toQuery(h.rest), by, h.layers)
-    : // A source with an expression after it reads every name from that source:
-      // {{key:$default(appSettings.nickname, "Guest")}}.
-      h.source && /^[($]/.test(h.rest)
-      ? evaluateQuery(h.rest, by, undefined, h.source)
-      : h.source
-        ? readSource(h.source, h.rest, by)
-        : evaluateQuery(toQuery(treeSpelling(inner, by)), by);
+    : keepsSaved(h.source)
+      ? evaluateQuery(toQuery(h.rest), by, undefined, h.source)
+      : // A source with an expression after it reads every name from that source:
+        // {{key:$default(appSettings.nickname, "Guest")}}.
+        h.source && /^[($]/.test(h.rest)
+        ? evaluateQuery(h.rest, by, undefined, h.source)
+        : h.source
+          ? readSource(h.source, h.rest, by)
+          : evaluateQuery(toQuery(treeSpelling(inner, by)), by);
   // {{order}} alone gives a kept element's value, and nothing where it has none; its parts by path.
   const is = v.value instanceof KeptThing && !o.whole && !o.asLine ? standsFor(v.value) : v.value;
   if (is === undefined) v.missing ??= inner;

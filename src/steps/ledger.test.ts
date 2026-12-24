@@ -1,73 +1,37 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
+import { flow, LEDGER_DIR, ledgerQuery } from '../data/index.ts';
 import { addSecret } from '../template/index.ts';
-import {
-  closeLedgerFile,
-  LEDGER_DIR,
-  ledgerKeys,
-  ledgerQuery,
-  ledgerWrite,
-  recordIfFails,
-} from './ledger.ts';
+import { parseSentence } from './grammar.ts';
+import { hintsFor } from './hints.ts';
+import { recordIfFails } from './ledger.ts';
+import { namesChecked, namesGiven } from './namecheck.ts';
 import { interruptedLaunches, recoverInterrupted } from './runrecover.ts';
 
-test('the ledger: text entries with who, where and when; keys shared; asked by key and time', async (t) => {
+test('a failure is recorded once, where it happens, and stays the failure it is', async (t) => {
   const root = tempDir(t, 'pb-ledger-');
-  const was = process.env.PLAYBLOCKS_LAUNCH_ID;
-  process.env.PLAYBLOCKS_LAUNCH_ID = 'L1';
-  t.after(() => {
-    if (was === undefined) delete process.env.PLAYBLOCKS_LAUNCH_ID;
-    else process.env.PLAYBLOCKS_LAUNCH_ID = was;
-  });
-  const e = ledgerWrite('account service', 'down: 503', { root, test: 'pays', flow: 'checkout/pay' });
-  assert.equal(e.launch, 'L1');
-  assert.ok(e.initiator.host && e.initiator.user && e.machine.name);
-  assert.equal(e.machine.remote, false);
-  assert.deepEqual(ledgerKeys(root), ['account service']);
-  // Written as it happens (crash-safe), then one file per run at its end.
-  assert.ok(existsSync(join(root, LEDGER_DIR, 'open', 'L1.jsonl')));
-  assert.equal(ledgerQuery({ key: 'account service', since: '1h' }, root).length, 1);
-  assert.equal(ledgerQuery({ key: 'account service', since: '1h' }, root, Date.now() + 2 * 3.6e6).length, 0);
-  assert.equal(ledgerQuery({ text: '503' }, root).length, 1);
-  closeLedgerFile(root, 'L1');
-  assert.ok(existsSync(join(root, LEDGER_DIR, 'runs', 'L1.jsonl')));
-  assert.equal(ledgerQuery({}, root).length, 1);
-  // How long ago, or when, is read as a step reads an amount of time and a date.
-  for (const since of ['90 minutes', '1h30m', '2 days', '1w'])
-    assert.equal(ledgerQuery({ since }, root).length, 1, since);
-  assert.equal(ledgerQuery({ since: '30 minutes' }, root, Date.now() + 1.9e6).length, 0);
-  assert.equal(ledgerQuery({ since: '2020-01-01' }, root).length, 1);
-  assert.equal(ledgerQuery({ since: '2999-01-01T10:00Z' }, root).length, 0);
-  assert.throws(() => ledgerQuery({ since: '12/10/2026' }, root), /it could be 2026-12-10 or 2026-10-12/);
-  assert.throws(() => ledgerQuery({ since: '2026-02-30' }, root), /no calendar has month 2, day 30/);
-  assert.throws(() => ledgerQuery({ since: 'lately' }, root), /since: "lately" cannot be read as date/);
-  // Recorded once where it fails, not again at each level it passes through.
+  const cwd = process.cwd();
+  process.chdir(root);
+  t.after(() => process.chdir(cwd));
+  const boom = () => Promise.reject(new Error('boom'));
   await assert.rejects(
-    recordIfFails(
-      'payments',
-      () => recordIfFails('payments', async () => Promise.reject(new Error('boom')), { root } as never),
-      { root } as never,
-    ),
+    recordIfFails('payments', () => recordIfFails('payments', boom, { flow: 'Pay' })),
+    /^Error: boom$/,
   );
-  assert.throws(() => ledgerWrite('', 'x', { root }));
-});
-
-test('the ledger holds no secret, and a long entry says it was cut', (t) => {
-  const root = tempDir(t, 'pb-ledger-');
-  const card = 'ZQ7x-Vault9';
-  addSecret(card);
-  ledgerWrite(`card ${card}`, `declined for ${card}`, { root, test: `pays ${card}`, flow: `pay/${card}` });
-  // The secret stands where the cut falls: masked first, so no part of it is left.
-  const long = ledgerWrite('long', `${'x'.repeat(1996)}${card}${'y'.repeat(100)}`, { root });
-  assert.equal(long.text, `${'x'.repeat(1996)}****… (cut: 2,000 of 2,102 characters)`);
-  const dir = join(root, LEDGER_DIR);
-  for (const f of (readdirSync(dir, { recursive: true }) as string[]).filter((x) => /\.jsonl?$/.test(x)))
-    assert.ok(!readFileSync(join(dir, f), 'utf8').includes('ZQ7'), f);
-  // Asked with the secret itself, it is found: what is asked is masked as what was written.
-  assert.equal(ledgerQuery({ key: `card ${card}`, text: `for ${card}` }, root).length, 1);
+  assert.deepEqual(
+    ledgerQuery({ key: 'payments' }).map((e) => e.text),
+    ['Pay failed: boom'],
+  );
+  await assert.rejects(flow('Ship', { ledger: 'shipping' }, boom)(), /boom/);
+  assert.equal(ledgerQuery({ key: 'shipping' })[0].text, 'Ship failed: boom');
+  // What the ledger refuses takes nothing from the failure.
+  addSecret('ZQ7x-Vault9');
+  await assert.rejects(flow('Bill', { ledger: { key: 'bills', text: 'ZQ7x-Vault9' } }, boom)(), /boom/);
+  await assert.rejects(recordIfFails('ZQ7x-Vault9', boom), /boom/);
+  assert.equal(ledgerQuery({ key: 'bills' }).length, 0);
 });
 
 test('crash-safe: a run that died is found by the next run on this machine and marked interrupted', async (t) => {
@@ -92,4 +56,64 @@ test('crash-safe: a run that died is found by the next run on this machine and m
   assert.ok(l.endedAt);
   assert.match(readFileSync(join(root, LEDGER_DIR, 'runs', 'dead.jsonl'), 'utf8'), /"interrupted":true/);
   assert.deepEqual(interruptedLaunches(results, 'now'), []);
+});
+
+test('a line names the ledger, which only adds, and asks a name whether it was saved', () => {
+  const act = (line: string) => {
+    const [{ reading: _, ...a }] = parseSentence(line).actions;
+    return a;
+  };
+  assert.deepEqual(act('save "down" to the ledger as "account service"'), {
+    word: 'save',
+    value: 'down',
+    saveHow: {},
+    saveTo: 'ledger',
+    saveAs: 'account service',
+  });
+  assert.deepEqual(act('ensure "{{ledger: account service}}" was not saved in the last 1 hour'), {
+    word: 'ensure',
+    expect: 'saved',
+    subject: '{{ledger: account service}}',
+    tense: 'past',
+    within: 3.6e6,
+    not: true,
+  });
+  assert.deepEqual(act('ensure "{{a}}" and {{b}} are saved').chain, {
+    by: 'and',
+    items: ['{{a}}', '{{b}}'].map((subject) => ({ cond: { word: 'ensure', expect: 'saved', subject } })),
+  });
+  const refused: [line: string, why: RegExp][] = [
+    ['save "x" to the ledger kept secret as "a"', /the ledger keeps no secret/],
+    ['save "x" to the ledger kept single as "a"', /the ledger only adds entries/],
+    ['save "x" to the ledger kept constant as "a"', /the ledger only adds entries/],
+    ['save "x" to the ledger kept per writer as "a"', /the ledger only adds entries/],
+    ['save "x" to the ledger keeping the last 3 as "a"', /the ledger only adds entries/],
+    ['save "x" to the ledger as "order.status"', /is a path, and the ledger keeps whole entries/],
+    ['save "x" to the run to the ledger as "a"', /a save goes to one place/],
+    ['set {{ledger: a}} to "5"', /the ledger only adds entries, and none is changed or let go/],
+    ['insert "5" into {{ledger: a}}', /the ledger only adds entries, and none is changed or let go/],
+    ['forget {{ledger: a}}', /the ledger only adds entries, and none is changed or let go/],
+    ...['"x"', '"Hi {{a}}"', 'it', '{{it}}', '"{{a}}" date', '"{{a[0]}}"', '"{{$count(a)}}"'].map(
+      (x): [string, RegExp] => [`ensure ${x} is saved`, /`saved` is asked of a name/],
+    ),
+    ...['env: HOME', 'data: users', 'file: a.yaml'].map((x): [string, RegExp] => [
+      `ensure "{{${x}}}" is saved`,
+      /`saved` is asked of a name/,
+    ]),
+    ['ensure the "Name" Textbox is saved', /`saved` has no meaning for a Textbox/],
+  ];
+  for (const [line, why] of refused) assert.throws(() => parseSentence(line), why, line);
+});
+
+test('a name in the ledger is none of the test, to a hint and to the check of names', () => {
+  const save = 'save "down" to the ledger as "service"';
+  assert.deepEqual(namesGiven(parseSentence(save).actions).saves, []);
+  assert.deepEqual(hintsFor([save]), []);
+  assert.deepEqual(hintsFor([save, 'ensure "{{ledger: service}}" is "down"']), []);
+  // Asked whether it is saved, a name nothing gives is no slip.
+  const asks = 'ensure "{{token}}" is not saved';
+  assert.deepEqual(namesChecked(asks, parseSentence(asks).actions), ['token']);
+  assert.deepEqual(hintsFor(['save "1" as "one"', 'ensure "{{one}}" is "1"', asks]), []);
+  const reads = ['save "1" as "one"', 'ensure "{{one}}" is "1"', save, 'log "{{service}}"'];
+  assert.match(hintsFor(reads)[0]?.message ?? '', /\{\{service\}\} is not saved before this step/);
 });

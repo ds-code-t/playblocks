@@ -87,7 +87,7 @@ export { type ValuePlace, valueMap } from './valuemap.ts';
 export { type Tracked, type TrackRole, track, trackedValues } from './tracked.ts';
 export { acquire, type LockOptions, lock, machineName } from './lock.ts';
 export { canvasTextRecorder, recordCanvasText } from './canvastext.ts';
-export { type LedgerEntry, ledgerQuery, ledgerWrite, recordIfFails } from './ledger.ts';
+export { recordIfFails } from './ledger.ts';
 import './desktopscan.ts';
 export { registerHealthCheck } from './health.ts';
 export {

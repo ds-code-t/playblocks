@@ -26,9 +26,11 @@ import { forUse, references, truthy } from '../template/index.ts';
 import { nameAsked } from './slots.ts';
 import { statusIs, stepStatus } from './background.ts';
 import { type DoKit, defineDoer } from './doers.ts';
+import { nameWasSaved } from './savedasked.ts';
 import {
   type Joined,
   listOf,
+  looksBack,
   said as stepSaid,
   type StepAction,
   type Target,
@@ -129,8 +131,10 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
   const not = !!a.not;
   if (a.chain) return chain(a, k);
   if (asksStep(a.target)) return ofStep(a, a.target, k);
-  if (a.tense) throw noPast(a);
+  if (looksBack(a)) throw noPast(a);
   switch (a.expect) {
+    case 'saved':
+      return nameWasSaved(a);
     case 'compare':
       return a.truth ? holdsTrue(a, k) : compare(a, k);
     case 'resolved': {

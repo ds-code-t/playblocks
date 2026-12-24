@@ -299,7 +299,8 @@ defineHint({
   check(steps, i) {
     const names = new Set<string>();
     for (const a of allActions(steps[i]!.actions)) {
-      if (a.saveAs) names.add(a.saveAs);
+      // What goes to the ledger is for later runs.
+      if (a.saveAs && a.saveTo !== 'ledger') names.add(a.saveAs);
       const each = (a as { each?: { as?: string } }).each;
       if (each?.as) names.add(each.as);
     }
@@ -485,8 +486,8 @@ defineHint({
 
 // A key read but never saved or checked (unfilled templates): a typo there quietly
 // reads as null, or stays unfilled in text. Saved earlier in the same list, a data file's key, a
-// named step, a reserved $ value, a source (env:, data:, ...) or a check (has a value, $default,
-// is fully resolved) all count as known. A reference that cannot be read names nothing.
+// named step, a reserved $ value, a source (env:, ledger:, ...) or a check (has a value, $default,
+// is resolved, is saved) all count as known. A reference that cannot be read names nothing.
 defineHint({
   id: 'unknown-key',
   about: 'a {{key}} that nothing saves, and nothing checks',
@@ -526,7 +527,7 @@ defineHint({
       return {
         message: `{{${ran}}} is the name of what ran, and it ran with no key: as "…" on its run gives it one, which what it saves is read by`,
       };
-    if (!steps.some((st) => st.actions.some((a) => a.saveAs))) return undefined;
+    if (!steps.some((st) => st.actions.some((a) => a.saveAs && a.saveTo !== 'ledger'))) return undefined;
     return {
       message: `${unknown.map((u) => `{{${u}}}`).join(', ')} ${unknown.length > 1 ? 'are' : 'is'} not saved before this step and not checked: a typo reads as nothing`,
     };

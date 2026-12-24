@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every value type and every state PlayBlocks ships. A project adds one as a definition of a profile (`define('value type', 'case-id', { … })`, `define('state', 'archived', { … })`). `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## States (41)
+## States (42)
 
 A state: something that is or is not true of a thing or a value now.
 
@@ -41,6 +41,7 @@ A state: something that is or is not true of a thing or a value now.
 | `required` | Must be filled in before the form is sent. | `ensure the "Email" Textbox is required` |
 | `resolved` | A value with every template filled. | `ensure "Hi {{name}}" is resolved` |
 | `running` | A step or a flow still running. | `ensure the "Watch prices" Step is running` |
+| `saved` | Something was saved under the name, an empty text too; `was saved` asks whether that was since the last step or in the time the line says. | `ensure "{{ledger: account service}}" was not saved in the last 1 hour` |
 | `selected` | Chosen. | `ensure the "Express" Option is selected` |
 | `true` | A value that is true. | `ensure "{{done}}" is true` |
 | `truthy` | A value that counts as true: not empty, not zero, not false. | `ensure "{{token}}" is truthy` |

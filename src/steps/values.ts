@@ -12,7 +12,7 @@ import { defineDoer, type DoKit } from './doers.ts';
 import type { StepAction } from './grammar.ts';
 import { foundBy, wordsFound } from './nameas.ts';
 import { underName } from './named.ts';
-import { nameAsked, nameFilled } from './slots.ts';
+import { nameAsked, nameFilled, refuseGap } from './slots.ts';
 import { isMany, notSeveral } from './tally.ts';
 import { track } from './tracked.ts';
 
@@ -46,7 +46,11 @@ async function thingOf(a: StepAction, k: Pick<DoKit, 'surface'>): Promise<NamedE
 async function valueRead(a: StepAction, k: DoKit): Promise<unknown> {
   if (a.get) return collect(a, k);
   if (a.fromIt) return k.it();
-  return a.target ? thingOf(a, k) : k.value(a.value ?? '', a.whole);
+  if (a.target) return thingOf(a, k);
+  const v = k.value(a.value ?? '', a.whole);
+  // What goes to the ledger leaves the test, which alone could fill a gap in it later.
+  if (a.saveTo === 'ledger') refuseGap();
+  return v;
 }
 
 /** Keep a value by the phrase's saving rules. A name that is over is none to keep: it gives nothing now, nor later. */

@@ -130,6 +130,7 @@ import {
   ready,
   retake,
 } from './pagefind.ts';
+import { lastBlockStart, noteBlockStart } from './blockstart.ts';
 import { phraseAt } from './branch.ts';
 import { ensureProfile, profileDefinitions, profileHere, warnIfDistrusted } from './profiles.ts';
 import {
@@ -277,8 +278,6 @@ import {
   clock,
   heldSince,
   placesAsked,
-  lastBlockStart,
-  noteBlockStart,
   recordChanges,
 } from './tense.ts';
 import { feedOf, IsolatedWorld } from '../watch/index.ts';
@@ -303,6 +302,7 @@ import {
   isCheck,
   leads,
   listOf,
+  looksBack,
   movesOnPage,
   type Plan,
   parseSentence,
@@ -4456,7 +4456,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     );
   const each = onEachHeld(a);
   if (each) return onPage(each, ctx);
-  if (a.tense) return runTensedCheck(a, ctx);
+  if (looksBack(a)) return runTensedCheck(a, ctx);
   // A named element as the target: {{order}} or {{order.live}} by identity,
   // {{order.query}} by its description again.
   const named = a.word === 'in' ? undefined : namedTarget(a.target);

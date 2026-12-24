@@ -1,5 +1,5 @@
-// Where a save goes: the test, whatever it is nested in; under the name of a group that has one; and the
-// run, one map for every test and worker in it, read in a later test.
+// Where a save goes: the test, whatever it is nested in; under the name of a group that has one; the run, one
+// map for every test and worker in it, read in a later test; and the ledger, which later runs read too.
 import { pb, step, test } from 'playblocks';
 
 test('a value saved in an if or a loop is there after it', async () => {
@@ -38,4 +38,13 @@ test('saving to the run: one map for every test and worker in this run', async (
 test('what is saved to the run is read in a later test', async () => {
   // Saved by the test above; the map is cleared when the next run starts.
   await pb('ensure "{{run:sharedOrder}}" is "R-1"');
+});
+
+test('what goes to the ledger is there for later runs, and is read only by its name', async () => {
+  await pb('save "slow at noon" to the ledger as "account service"');
+  await pb('ensure "{{ledger: account service}}" is "slow at noon"');
+  await pb('ensure "{{account service}}" is not saved');
+  // Any run asks whether something was said there lately.
+  await pb('if "{{ledger: account service}}" was saved in the last 1 hour, warn "{{ledger: account service}}"');
+  await pb('ensure "{{ledger: payment service}}" was not saved in the last 1 hour');
 });

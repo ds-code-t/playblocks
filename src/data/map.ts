@@ -2,7 +2,7 @@
 // flow or group with a key, a group, one line and the run each keep what is saved in one of these, and a
 // value's history, when and where it was saved, and who wrote it are facts of its entry, never a list
 // beside it. A map with a key is itself an entry of the map around it, under that key: `{{checkout.total}}`
-// is the name `total` in the map `checkout`.
+// is the name `total` in the map `checkout`. The ledger is one too (`ledger.ts`), and outlives the run.
 import { randomUUID } from 'node:crypto';
 import { isLargeRef, keepLarge, openAll, openLarge } from './large.ts';
 import { pathName } from './path.ts';
@@ -39,6 +39,7 @@ export interface MarkSet extends Mark {
 export interface WrittenMap {
   names?: Record<string, { id: string; entries: Entry[] }>;
   marks?: Record<string, MarkSet>;
+  gone?: Record<string, string>;
 }
 
 /** What a run's record says of its times, worked out when it is read, from when it started and ended. */
@@ -62,6 +63,8 @@ export class ValueMap {
   readonly of?: ValueMap;
   /** What names (and paths under them) were marked as when they were saved. */
   readonly marks: Map<string, MarkSet>;
+  /** When each name that was let go was saved last: a question about when it was saved has its answer still. */
+  readonly gone: Map<string, string>;
   readonly #names = new Map<string, { id: string; entries: Entry[] }>();
 
   constructor(kind: ScopeKind, under?: ValueMap['under'], of?: ValueMap) {
@@ -69,6 +72,7 @@ export class ValueMap {
     this.under = under;
     this.of = of;
     this.marks = of?.marks ?? new Map();
+    this.gone = of?.gone ?? new Map();
   }
 
   /** A copy of what a group or a line holds, for a run that goes on when it holds something else. */
@@ -145,6 +149,11 @@ export class ValueMap {
       : undefined;
   }
 
+  /** What it keeps of the values of one save, each as it was given; a map that keeps no more than words says so here. */
+  takes(values: unknown[]): unknown[] {
+    return values;
+  }
+
   /**
    * Give a name its entries. A bound on what its history holds in memory: every entry but the last that
    * is binary or larger than the limit is kept as a reference to its file.
@@ -185,6 +194,7 @@ export class ValueMap {
         ]),
       ),
       ...(this.marks.size ? { marks: Object.fromEntries(this.marks) } : {}),
+      ...(this.gone.size ? { gone: Object.fromEntries(this.gone) } : {}),
     };
   }
 
@@ -197,6 +207,7 @@ export class ValueMap {
         entries: n.entries.map((e) => ({ ...e, value: isLargeRef(e.value) ? e.value : readKept(e.value) })),
       });
     for (const [p, m] of Object.entries(w.marks ?? {})) map.marks.set(p, m);
+    for (const [k, at] of Object.entries(w.gone ?? {})) map.gone.set(k, at);
     return map;
   }
 }

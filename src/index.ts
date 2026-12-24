@@ -48,14 +48,10 @@ export {
 } from './settings/index.ts';
 // A settings block of its own: the profile builder's catalog map.
 export { catalogMap, type SettingsBlock } from './data/index.ts';
-// The ledger: a light store tests read and write, shared across runs and machines.
-export {
-  type LedgerEntry,
-  ledgerQuery as ledger,
-  ledgerWrite as recordInLedger,
-  recordIfFails,
-  registerHealthCheck,
-} from './steps/index.ts';
+// The ledger: a light store shared across runs and machines, written by a save (`data.ledger.set`, or `to the
+// ledger` in a step), and asked across its names.
+export { type LedgerEntry, ledgerQuery as ledger } from './data/index.ts';
+export { recordIfFails, registerHealthCheck } from './steps/index.ts';
 // The values there are where a step stands: around it, in the test, in the run.
 export { type ValuePlace, valueMap } from './steps/index.ts';
 // The tracked map: IDs and anything worth following, across the run.

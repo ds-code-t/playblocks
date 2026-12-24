@@ -320,7 +320,8 @@ const gathering = new AsyncLocalStorage<Gathering>();
 /** What stays in a group or a line ends with it, and is no part of what a step leaves. */
 const staysThere = (map: ValueMap): boolean => map.kind === 'step' && !map.under;
 onSave((e) => {
-  if (!e.entry || staysThere(e.map)) return;
+  // What is saved to the ledger is read there alone.
+  if (!e.entry || staysThere(e.map) || e.map.kind === 'ledger') return;
   for (let g = gathering.getStore(); g; g = g.around) {
     for (const map of g.own) link(map, e, g.saved);
     g.saved.push(e);

@@ -61,6 +61,9 @@ export function word(key: string): Word {
  */
 export const isCheck = (a: { word: Word }): boolean => a.word === 'ensure';
 
+/** Whether a check looks back over what the page did: when a name was saved is kept with what was saved. */
+export const looksBack = (a: StepAction): boolean => !!a.tense && a.expect !== 'saved';
+
 /** Whether a phrase waits for a value (`wait for "{{run: token}}"`), and not for a thing, a time or what comes under a name. */
 export const waitsForValue = (a: StepAction): boolean =>
   a.word === 'wait for' && a.value !== undefined && !a.download && !a.stepState && !a.net;
@@ -242,12 +245,16 @@ export interface StepAction {
   values?: string[];
   /**
    * What is checked: a state, by its key; whether it `exists`; what it says (`contains`, or `shows`, that
-   * it is the value); a value (`compare`), or that its references are filled (`resolved`).
+   * it is the value); a value (`compare`), that its references are filled (`resolved`), or that something was
+   * saved under the name it is (`saved`).
    */
   expect?: string;
   /** Negated check (is not, does not contain, does not exist). */
   not?: boolean;
-  /** The check's tense, when it is past (was, had): the runner looks back over what the page did. */
+  /**
+   * The check's tense, when it is past (was, had): the runner looks back over what the page did, or, where it is
+   * asked whether a name was `saved`, over the times that is kept with (`looksBack`).
+   */
   tense?: Tense;
   /** A past check's time window in ms ("in the last 5 seconds"); default: since the last block. */
   within?: number;
@@ -307,7 +314,7 @@ export interface StepAction {
     mode?: 'insert' | 'set';
   };
   /** Where a save goes by its words; without them, a plain save: the nearest flow or group with a name, else the test. */
-  saveTo?: 'step' | 'parent' | 'test' | 'run';
+  saveTo?: 'step' | 'parent' | 'test' | 'run' | 'ledger';
   direction?: 'up' | 'down' | 'left' | 'right';
   /** press ... N times */
   times?: number;

@@ -2,7 +2,7 @@
 // opposite and the tag it needs); this table is the shipped default of how it is told, one row per
 // state, with its rule in the frame (`snapshot`, on a stored node), which a step on a page and a
 // step on a driver both read, as a filter and as a check alike. A row also says what the state
-// may be asked of: an element unless it says otherwise; a value, a step or a kept picture is told by
+// may be asked of: an element unless it says otherwise; a value, a name, a step or a kept picture is told by
 // what holds those (the runner and the evaluator), and the row says so. Every default is overridable,
 // found nearest first: a variant's `states` part, its type's, the type it is a kind of, a profile's
 // or the project's meaning (`state:<word>` in a grammar file), then the row here (`stateShows` in
@@ -29,7 +29,7 @@ interface StoredNode {
 }
 
 /** What a state may be asked of. */
-type StateSubject = 'element' | 'value' | 'step' | 'picture';
+type StateSubject = 'element' | 'value' | 'name' | 'step' | 'picture';
 
 interface StateRow {
   /** What the state may be asked of: an element when unsaid. The rules here tell it of an element. */
@@ -209,6 +209,8 @@ export const STATE_TABLE: Record<string, StateRow> = {
   truthy: { of: ON_VALUE },
   falsy: { of: ON_VALUE },
   resolved: { of: ON_VALUE },
+  // ----- asked of the name a value is saved under: what was saved there answers
+  saved: { of: ['name'] },
   // ----- asked of a step: the run's record of it answers
   running: { of: ON_STEP },
   finished: { of: ON_STEP },

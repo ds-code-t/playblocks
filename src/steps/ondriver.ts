@@ -453,7 +453,7 @@ function onDriver(
     it: () => currentIt(),
     keep(a, v, read) {
       const save = () => slots.keep(a, v, read);
-      if (a.saveHow?.mode || a.saveTo === 'step') save();
+      if (a.saveHow?.mode || a.saveTo === 'step' || a.saveTo === 'ledger') save();
       else savingOver(a.saveAs!, save);
       noteSaved(a.saveAs!, v);
     },

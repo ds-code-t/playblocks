@@ -8,7 +8,7 @@ import { highest, type Level } from '../registry/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';
 import { WORDS } from '../backbone/index.ts';
 import { customLevel } from './customrun.ts';
-import type { StepAction } from './grammar.ts';
+import { looksBack, type StepAction } from './grammar.ts';
 
 /** The shipped grammar's verbs by key, for what each word is tagged and takes. */
 const VERB_DEFS = new Map(WORDS.filter((w) => w.kind === 'verb').map((w) => [w.key, w]));
@@ -44,7 +44,7 @@ export function browserNeeds(a: StepAction): Level {
   return highest(
     ownWay(a),
     a.target ? sourceLevel('locators') : 'outside',
-    a.tense ? sourceLevel('feed-observer') : 'outside',
+    looksBack(a) ? sourceLevel('feed-observer') : 'outside',
   );
 }
 

@@ -1,6 +1,7 @@
 import { editDistance, PbError } from '../registry/index.ts';
 import { currentScope, getRunScope, getTestScope, getWorkerScope } from './context.ts';
-import { namesSeen } from './lookup.ts';
+import { saveToLedger } from './ledger.ts';
+import { namesSeen, readLedger } from './lookup.ts';
 import { pathHead } from './path.ts';
 import { forgetValue, savePlain } from './place.ts';
 import type { Scope } from './scope.ts';
@@ -23,6 +24,12 @@ export interface DataHandle {
    * the step, the run's. A definition and a data file are saved by nobody, and are read when they are asked for.
    */
   all(): Record<string, unknown>;
+  /**
+   * The ledger, which outlives the run and only grows: `set` adds an entry under a name, as `save … to the
+   * ledger` does, its text with every secret masked, and `get` gives the latest one (`service[0]` the first).
+   * No other look-up reads it.
+   */
+  readonly ledger: { set(name: string, value: unknown): void; get(name: string): unknown };
   /** The current innermost scope. */
   readonly scope: Scope;
   readonly step: Scope;
@@ -64,6 +71,12 @@ export const data: DataHandle = {
     savePlain(currentScope(), path, value, { oneEntry: true });
   },
   all: () => currentScope().all(),
+  ledger: {
+    set: (name, value) => {
+      saveToLedger(name, value, { oneEntry: true });
+    },
+    get: readLedger,
+  },
   get scope() {
     return currentScope();
   },

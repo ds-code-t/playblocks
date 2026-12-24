@@ -121,13 +121,14 @@ const NO_COPIES: Record<string, string[]> = {
   'records/prune.ts': ['Date.parse(l.startedAt)'],
   'sandbox/sandbox.ts': ['Date.parse(m.createdAt)'],
   // A time, and an entry masked in the line above, which says how much of it was cut.
-  'steps/ledger.ts': ['Date.parse(e.at)', '`${t.slice(0, LONGEST)}… (cut: '],
+  'data/ledger.ts': ['Date.parse(e.at)', '`${t.slice(0, LONGEST)}… (cut: '],
   // A time as code counts it: milliseconds.
   'dashboard/fakerecords.ts': ['new Date(t)', 'new Date(startMs)'],
   'dashboard/query.ts': ['new Date(ms)'],
   'steps/health.ts': ['new Date(t0)'],
   'steps/run.ts': ["if (typeof v === 'number') return new Date(v)"],
   'steps/runrecover.ts': ['new Date(last)'],
+  'steps/savedasked.ts': ['new Date(t)', 'Date.parse(was.at)'],
   'steps/tense.ts': ['new Date(t)'],
   'steps/watching.ts': ['Date.parse(at)'],
   'template/times.ts': ['return onCalendar(new Date(v))'],

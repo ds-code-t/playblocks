@@ -15,7 +15,7 @@ export function useLookUp(fns: typeof read): void {
   read = fns;
 }
 
-export type ScopeKind = 'run' | 'worker' | 'test' | 'step';
+export type ScopeKind = 'ledger' | 'run' | 'worker' | 'test' | 'step';
 
 /** Set by context.ts: the step or flow a save is made from, and the current test's title. */
 let savingFrom: () => { from: string; test?: string } = () => ({ from: '' });
@@ -76,6 +76,8 @@ export function onForget(fn: (map: ValueMap, name: string) => void): void {
  */
 export function letGo(map: ValueMap, name: string, given = false): boolean {
   if (map.of?.has(name)) letGo(map.of, name);
+  const last = map.latest(name)?.at;
+  if (last) map.gone.set(name, last);
   const was = map.forget(name) || given;
   if (was) for (const fn of forgetListeners) fn(map, name);
   return was;

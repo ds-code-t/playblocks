@@ -91,7 +91,7 @@ The reasons behind the design that are not part of the program itself. Everythin
 
 - Run records are immutable and always kept locally, whether or not anything is published.
 - There is never a default publish target. A publish only adds to what the target holds, and a failed publish is noted, never failing the run.
-- The dashboard is a passive record with no search index; the ledger is the store tests may read and write.
+- The dashboard is a passive record with no search index; the ledger is the store tests may read and write: it is always named, in the save and in the reference.
 - Cleaning up old records is housekeeping, not part of running a test.
 - PlayBlocks never writes into the consumer's `.git`; its working state lives under `.playblocks/`. Nothing temporary (a run's environment, the person's Workbench choices) leaks into project files.
 - PlayBlocks is never a store for other systems' logs.

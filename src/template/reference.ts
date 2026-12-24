@@ -339,7 +339,12 @@ export const KINDS: readonly { kind: string; label: string; about: string; offer
     offered: true,
   },
   { kind: 'mixed', label: 'mixed', about: 'Text with references inside it.', offered: false },
-  { kind: 'source', label: 'source', about: 'A value from a source (env, secret, config).', offered: false },
+  {
+    kind: 'source',
+    label: 'source',
+    about: 'A value from a source (env, secret, config, ledger).',
+    offered: false,
+  },
 ];
 
 /** The options a reference carries, each with what it does (the pill editor's ⓘ). */

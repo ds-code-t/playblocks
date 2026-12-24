@@ -33,7 +33,7 @@ import type {
   TestResult,
   TestStep,
 } from '@playwright/test/reporter';
-import { isOwnCode, stepRefs, tellsTitles } from '../data/index.ts';
+import { isOwnCode, ledgerFiles, stepRefs, tellsTitles } from '../data/index.ts';
 import {
   askedOnce,
   fieldsTogether,
@@ -1715,6 +1715,7 @@ export default class PlayBlocksReporter implements Reporter {
       this.#maskTraces(o);
       this.#maskOwn(o);
     }
+    this.#maskLedger();
     // The report that reads these files now finds them where it was told, without the secrets in them: one that
     // lost its name twice under each it had.
     for (const { was, now } of this.#oldNames.toReversed()) if (existsSync(now)) copyFileSync(now, was);
@@ -1767,6 +1768,18 @@ export default class PlayBlocksReporter implements Reporter {
     if (this.#localDashboard) this.#queueCli({ to: 'local dashboard', level: 'run' }, ['dashboard', 'build']);
     await this.#publishing;
     if (this.#launch.publish?.length) this.#writeLaunch();
+  }
+
+  /**
+   * What the run added to the ledger, asked once more: a later line may have told that a secret stands in it, and
+   * it outlives the run and goes where that is published.
+   */
+  #maskLedger(): void {
+    if (this.#knowsNone) return;
+    for (const file of ledgerFiles(this.#launch.id)) {
+      const masked = this.#maskedFile(file, { path: file });
+      if (masked) writeOver(file, masked);
+    }
   }
 
   /** Every report is written now, and each secret of the run told. */

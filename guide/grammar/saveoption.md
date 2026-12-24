@@ -29,6 +29,7 @@ Says which values a save keeps or requires.
 
 Says how long a saved value lasts: where it is kept.
 
+- `to the ledger`: An entry is added to the ledger, which outlives the run: later runs read it by `{{ledger: …}}`, and other machines once this run is published. It keeps the text, with every secret masked. `save "service down" to the ledger as "account service"`
 - `to the parent`: The saved value lasts until the group around the step ends: a pass of a loop, what is nested under an `if`, a block of steps. `save the "Total" Text to the parent as "total"`
 - `to the run`: The saved value lasts for the whole run, across tests. `save the "Token" Text to the run as "token"`
 - `to the step`: Only the steps nested under this one read the saved value. `save the "Total" Text to the step as "total"`

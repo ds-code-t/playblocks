@@ -255,7 +255,7 @@ function saveAt(
   const rules = [...new Set([...ms.flatMap((m) => m.rules ?? []), ...ignored])];
   const items =
     Array.isArray(value) && !opts.oneEntry && opts.how !== 'insert' && !part.length ? value : [value];
-  const kept = items.filter((v) => {
+  const fit = items.filter((v) => {
     const broken = rules.find((r) => !fitsRule(v, r));
     if (!broken) return true;
     if (!ignored.has(broken))
@@ -269,7 +269,8 @@ function saveAt(
     if (tell) for (const fn of skipListeners) fn({ key: path, value: v, rule: broken, scope: scope.name });
     return false;
   });
-  if (!kept.length) return [];
+  if (!fit.length) return [];
+  const kept = map.takes(fit);
   const secret = ms.some((m) => m.secret);
   if (secret) {
     const owner = scope.find('test');

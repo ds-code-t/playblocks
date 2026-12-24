@@ -1,15 +1,15 @@
 {
-  "hash": "2dfc23fe1213c0f20befbd766f1040838210a0c955693190d1a096efd9ca8583",
+  "hash": "4e1c7e8a174d46d6b19ccc6cc637a0b48fc31593048f02ed2949ce12685e3737",
   "engine": "backbone-8",
   "mode": "lalr",
   "counts": {
     "kinds": 24,
     "templates": 178,
-    "words": 430,
-    "forms": 987,
-    "productions": 1484,
-    "terminals": 285,
-    "states": 2569
+    "words": 432,
+    "forms": 989,
+    "productions": 1485,
+    "terminals": 286,
+    "states": 2570
   },
   "examples": 322,
   "refused": 49

@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
-import { closeLedgerFile, LEDGER_DIR } from './ledger.ts';
+import { closeLedgerFile, LEDGER_DIR } from '../data/index.ts';
 import { runSettings } from '../settings/index.ts';
 
 /** Whether a process is still running (on this machine). */

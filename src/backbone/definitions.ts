@@ -2376,6 +2376,10 @@ export const WORDS: WordDef[] = [
         'The saved value lasts for the whole run, across tests.',
         'save the "Token" Text to the run as "token"',
       ],
+      'to the ledger': [
+        'An entry is added to the ledger, which outlives the run: later runs read it by `{{ledger: …}}`, and other machines once this run is published. It keeps the text, with every secret masked.',
+        'save "service down" to the ledger as "account service"',
+      ],
     },
     (k) => word('saveoption', k, { tags: ['where'] }),
   ),
@@ -3227,6 +3231,10 @@ export const WORDS: WordDef[] = [
         { opposite: 'truthy' },
       ],
       resolved: ['A value with every template filled.', 'ensure "Hi {{name}}" is resolved'],
+      saved: [
+        'Something was saved under the name, an empty text too; `was saved` asks whether that was since the last step or in the time the line says.',
+        'ensure "{{ledger: account service}}" was not saved in the last 1 hour',
+      ],
     },
     (k) => word('state', k, { tags: ['value'] }),
   ),

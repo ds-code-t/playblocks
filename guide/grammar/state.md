@@ -70,5 +70,6 @@ A state of a value on its own, with nothing to compare it with.
 - `false`: A value that is false. `ensure "{{done}}" is false`
 - `falsy`: A value that counts as false: empty, zero or false. `ensure "{{error}}" is falsy`
 - `resolved`: A value with every template filled. `ensure "Hi {{name}}" is resolved`
+- `saved`: Something was saved under the name, an empty text too; `was saved` asks whether that was since the last step or in the time the line says. `ensure "{{ledger: account service}}" was not saved in the last 1 hour`
 - `true`: A value that is true. `ensure "{{done}}" is true`
 - `truthy`: A value that counts as true: not empty, not zero, not false. `ensure "{{token}}" is truthy`

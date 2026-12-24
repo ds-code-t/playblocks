@@ -58,14 +58,14 @@ Every word of the shipped grammar, one page for each kind (`agents guide grammar
 - **Context words** (`grammar/relation`, 12 words): Relates what is on its left to what is on its right; `is` makes it a claim. `click the "Edit" Button in the "Address" Section`
 - **Comparisons** (`grammar/claimverb`, 7 words): Claims something about what is on its left, as a verb of its own. `ensure the "Basket" Section contains "Red Shoes"`
 - **Adverbs** (`grammar/adverb`, 11 words): Says how something is done or compared. `ensure the "Name" Text loosely equals "ada lovelace"`
-- **Save options** (`grammar/saveoption`, 17 words): Says where a saved value goes and how it is kept. `save the "Token" Text to the run as "token"`
+- **Save options** (`grammar/saveoption`, 18 words): Says where a saved value goes and how it is kept. `save the "Token" Text to the run as "token"`
 - **Run options** (`grammar/runoption`, 5 words): Says how a flow or a test is run. `run "Checkout" in the background`
 - **End options** (`grammar/endoption`, 2 words): Says how a step that ends the test or a flow ends it. `pass the test anyway`
 - **Tracking options** (`grammar/trackoption`, 4 words): Says what happened to a tracked value. `track "{{orderId}}" under "order" that was created`
 - **Units** (`grammar/unit`, 6 words): The unit of an amount of time. `wait for 2 seconds`
 - **Measures** (`grammar/measure`, 18 words): The unit of an amount that is no duration: a size, a length, a share, money, or months and years. `ensure the "Upload" Text size is less than 2 megabytes`
 - **Actions** (`grammar/verb`, 76 words): The step does something. `click the "Save" Button`
-- **States** (`grammar/state`, 41 words): A state: something that is or is not true of a thing or a value now. `ensure the "Pay" Button is enabled`
+- **States** (`grammar/state`, 42 words): A state: something that is or is not true of a thing or a value now. `ensure the "Pay" Button is enabled`
 - **Value types** (`grammar/valuetype`, 50 words): A value type: a kind of value, written as a literal, read and compared. `ensure the "Name" Textbox value is "Ada"`
 - **Members** (`grammar/member`, 50 words): A part that a thing or a value names, read off it with a possessive. `ensure the "Email" Textbox's label is "Email address"`
 - **Element types** (`grammar/type`, 150 words): An element type: a kind of thing on the screen, found in a context. `click the "Save" Button`

@@ -23,7 +23,8 @@ export function namesGiven(actions: StepAction[]): { saves: string[]; own: strin
     saves: [
       ...made,
       ...all.flatMap((a) => [
-        ...(a.saveAs ? [pathHead(a.saveAs)] : []),
+        // An entry of the ledger is read by the ledger's name alone.
+        ...(a.saveAs && a.saveTo !== 'ledger' ? [pathHead(a.saveAs)] : []),
         ...(a.as ? [a.as] : []),
         // A given line's name is known to the rest of the test.
         ...(a.define ? [pathHead(a.define.name)] : []),
@@ -33,14 +34,14 @@ export function namesGiven(actions: StepAction[]): { saves: string[]; own: strin
   };
 }
 
-/** The values a step checks for having a value (`has a value`, `has no value`, `is resolved`), as its plan says. */
+/** The values a step checks for having a value (`has a value`, `has no value`, `is resolved`, `is saved`), as its plan says. */
 function valueChecked(actions: StepAction[]): string[] {
   const out: string[] = [];
   for (const a of allActions(actions)) {
     const c = a.lex?.check;
     if (c?.claim.kind === 'valued' && c.subject.kind === 'value')
       out.push(c.subject.quote === 'template' ? `{{${c.subject.text}}}` : c.subject.text);
-    if (a.expect === 'resolved' && a.subject !== undefined) out.push(a.subject);
+    if ((a.expect === 'resolved' || a.expect === 'saved') && a.subject !== undefined) out.push(a.subject);
     if (a.truth && !/^(?:itself|true|false)$/.test(a.truth) && a.value !== undefined) out.push(a.value);
     // One that is waited for comes from somewhere else: another test, or a run in the background.
     if (waitsForValue(a)) out.push(a.value!);

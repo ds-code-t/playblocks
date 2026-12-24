@@ -19,8 +19,8 @@ export default profile({
 });
 `;
 
-// The ledger is the library's calls and a flow's option.
-const SPEC = `import { data, flow, ledger, pb, recordInLedger, test } from 'playblocks';
+// The ledger is written by a save, in a line and in code, and by a flow's option.
+const SPEC = `import { data, flow, ledger, pb, test } from 'playblocks';
 const CARD = ['4111', 'Q9z7'].join('-');
 const pay = flow('Pay', { ledger: 'payments' }, async () => {
   await pb('save "' + CARD + '" kept secret as "card"');
@@ -29,7 +29,8 @@ const pay = flow('Pay', { ledger: 'payments' }, async () => {
 test('writes and reads the ledger', async ({ page }) => {
   await page.setContent('<p>hi</p>');
   await pb('save "' + CARD + '" kept secret as "card"');
-  recordInLedger('account service', 'service down: 503 for ' + CARD);
+  await pb('save "service down: 503 for {{card}}" to the ledger as "account service"');
+  data.ledger.set('from code', { card: CARD, ok: false });
   if (!ledger({ key: 'account service', since: '1h' }).length) throw new Error('not in the ledger');
 });
 test('a failing flow records once', async () => {
@@ -37,8 +38,11 @@ test('a failing flow records once', async () => {
 });
 `;
 
-const SPEC2 = `import { ledger, test } from 'playblocks';
+const SPEC2 = `import { ledger, pb, test } from 'playblocks';
 test('a later run reads what the first wrote', async () => {
+  await pb('ensure "{{ledger: payments}}" was saved in the last 1 hour');
+  await pb('ensure "{{ledger: payments}}" contains "Pay failed: card declined"');
+  await pb('ensure "{{ledger: nothing like this}}" is not saved');
   if (!ledger({ key: 'payments', since: '1h' }).length) throw new Error('payments not in the ledger');
   if (ledger({ key: 'nothing like this', since: '1h' }).length) throw new Error('unexpected entry');
 });
@@ -91,7 +95,9 @@ test('launch names, health checks with the run summary, the ledger and crash-saf
     .trim()
     .split('\n')
     .map((l) => JSON.parse(l));
-  assert.deepEqual(lines.map((l) => l.key).sort(), ['account service', 'payments']);
+  assert.deepEqual(lines.map((l) => l.key).sort(), ['account service', 'from code', 'payments']);
+  assert.equal(lines.find((l) => l.key === 'account service').test, 'writes and reads the ledger');
+  assert.equal(lines.find((l) => l.key === 'from code').text, '{"card":"******","ok":false}');
   // What a test keeps secret is masked in it, so publishing (a copy of this file) shares none.
   assert.equal(lines.find((l) => l.key === 'payments').text, 'Pay failed: card declined ******');
   assert.equal(lines.find((l) => l.key === 'account service').text, 'service down: 503 for ******');

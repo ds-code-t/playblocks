@@ -1,11 +1,14 @@
 // The one look-up of a name, which everything that reads one asks: a reference in a template, `data.get`
 // and the value panel. A name is looked for in the override layer; in the maps around the step, the
 // nearest first, out to the test's; in the worker's and the run's, among the project's definitions, and in
-// the data files. The first that has it answers, and an index picks among that map's entries alone.
+// the data files. The first that has it answers, and an index picks among that map's entries alone. The
+// ledger is none of these: it is asked only where it is named (`{{ledger: service}}`, `data.ledger`).
+import { masked } from '../registry/index.ts';
 import { currentScope } from './context.ts';
 import { catalogKeys, fileValue } from './catalog.ts';
 import { definitionNames, globalDefinition, scopeDefinition, useDefinition } from './definitions.ts';
 import { overrideNames, overrideValue } from './layers.ts';
+import { ledgerMap } from './ledger.ts';
 import { returned, ValueMap } from './map.ts';
 import { isMissing, MISSING, parsePath, type PathPart, walk } from './path.ts';
 import { runMap } from './runstore.ts';
@@ -14,7 +17,7 @@ import { canonicalTreeNames, strictRoot, treeNameKey, treeNames, treeValue } fro
 import { copyKept } from './written.ts';
 
 /** Where a name was found, as a reference pins it: `{{test: total}}`. */
-type Layer = 'override' | 'step' | 'test' | 'run' | 'data';
+type Layer = 'override' | 'step' | 'test' | 'run' | 'data' | 'ledger';
 
 /** What a name is. */
 interface NameFound {
@@ -67,13 +70,72 @@ function around(name: string, from: Scope, only?: string): NameFound | undefined
   return undefined;
 }
 
-/** The map that a saved name is read from, where nothing nearer defines it. */
-export function mapHolding(name: string, from: Scope): ValueMap | undefined {
+/** The map that a saved name is read from, where nothing nearer defines it; `layers`: those it is looked up in alone. */
+export function mapHolding(name: string, from: Scope, layers?: readonly string[]): ValueMap | undefined {
   for (let s: Scope | undefined = from; s; s = s.parent) {
+    if (layers && !layers.includes(layerOf(s.kind))) continue;
     if (s.map.has(name)) return s.map;
     if (scopeDefinition(s, name)) return undefined;
   }
-  return runMap().has(name) ? runMap() : undefined;
+  return (!layers || layers.includes('run')) && runMap().has(name) ? runMap() : undefined;
+}
+
+/** What the ledger holds under a name. It never fills a template in an entry: that is what another run said. */
+export const inLedger = (name: string): NameFound | undefined => saved(ledgerMap(), masked(name), 'ledger');
+
+/** What a path gives in the ledger: the latest entry under a name, or by an index (`service[0]`) another one. */
+export function readLedger(path: string): unknown {
+  const [name, ...rest] = parsePath(path);
+  const found = inLedger(String(name));
+  const v = found && walk(typeof rest[0] === 'number' ? found.entries : found.value, rest);
+  return isMissing(v) ? undefined : v;
+}
+
+/** When a name was saved last. */
+interface WhenSaved {
+  at: string;
+  /** What it holds; none where it was let go since. A step's own map, where the name is its key. */
+  holds?: { value: unknown };
+  /** It is a part of what was saved then (`order.status`), and nothing keeps when that part was. */
+  part?: true;
+}
+
+/**
+ * When what a path names was saved last, in the maps a reference to it would read, or in the ledger; undefined
+ * for what nobody saved: a definition, a data file and an override are none's save.
+ */
+export function whenSaved(
+  path: string,
+  {
+    layers,
+    ledger,
+    from = currentScope(),
+  }: { layers?: readonly string[]; ledger?: boolean; from?: Scope } = {},
+): WhenSaved | undefined {
+  const [head, ...rest] = parsePath(path).map(String);
+  let name = ledger ? masked(head) : head;
+  let map = ledger ? ledgerMap() : (mapHolding(name, from, layers) ?? mapLeft(name, from, layers));
+  while (rest.length) {
+    const inside: unknown = map?.latest(name)?.value;
+    if (!(inside instanceof ValueMap)) break;
+    [map, name] = [inside, rest.shift()!];
+  }
+  const at = map?.latest(name)?.at ?? map?.gone.get(name);
+  if (!map || !at) return undefined;
+  const part = rest.length ? { part: true as const } : {};
+  if (!map.has(name)) return { at, ...part };
+  const value = walk(map.read(name), rest);
+  return isMissing(value) ? undefined : { at, holds: { value }, ...part };
+}
+
+/** The map a name was let go in, where nothing has it now. */
+function mapLeft(name: string, from: Scope, layers?: readonly string[]): ValueMap | undefined {
+  for (let s: Scope | undefined = from; s; s = s.parent) {
+    if (layers && !layers.includes(layerOf(s.kind))) continue;
+    if (s.map.gone.has(name)) return s.map;
+    if (scopeDefinition(s, name)) return undefined;
+  }
+  return !layers || layers.includes('run') ? runMap() : undefined;
 }
 
 /** What the run holds past its scopes: what is saved to it by any test, then the project's definitions. */

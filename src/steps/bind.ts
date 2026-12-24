@@ -90,6 +90,7 @@ import {
 import { editDistance, PbError, withArticle } from '../registry/index.ts';
 import { isSetting, refusal, settingFrom, unknownSetting } from '../settings/index.ts';
 import { byBoxes } from '../snapshot/index.ts';
+import { ledgerName } from '../data/index.ts';
 import {
   type Plan,
   type PlanParts,
@@ -112,9 +113,11 @@ import {
   isExpression,
   isReference,
   isSteady,
+  keepsSaved,
   onlyReference,
   quotedWords,
   reference,
+  whyNeverSaved,
 } from '../template/index.ts';
 
 // ---------- the reading tree ----------
@@ -1638,6 +1641,8 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     if (subject.kind !== 'thing') throw cannot(r, c.line, 'a place narrows a thing, not a value');
     subject = { ...subject, filters: [...subject.filters, ...b.where] };
   }
+  // Whether a name was saved is told by what was saved under it, on a page or on none.
+  if (asksSaved(b.claim)) return savedOf(base, subject, b, r, c);
   // A written text with a state only an element has (`"Save" is enabled`): the thing called that
   // (`the "Save" Element`). The state table says what each state may be asked of.
   if (
@@ -1795,6 +1800,58 @@ export function checkOn(base: StepAction, subject: Operand, claim: Claim): StepA
     }
   }
   return { ...base, lex: { check: { subject, claim } as Check } };
+}
+
+/** Whether a claim asks if something was saved (`is saved`, `is saved and is not empty`). */
+const asksSaved = (cl: Claim): boolean =>
+  cl.kind === 'all' || cl.kind === 'any'
+    ? cl.items.some(asksSaved)
+    : cl.kind === 'state' && cl.state === 'saved';
+
+/** A check of whether names were saved: one each, joined as the line joins them, and with what else it claims. */
+function savedOf(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx): StepAction {
+  const { claim: cl } = b;
+  const chain = (by: 'and' | 'or', items: StepAction[]): StepAction => ({
+    ...base,
+    chain: { by, items: items.map((cond) => ({ cond })) },
+  });
+  const plain: StepAction = { word: base.word };
+  if (subject.kind === 'list' && !subject.how)
+    return chain(
+      subject.by,
+      subject.items.map((x) => savedOf(plain, x, b, at, c)),
+    );
+  if (cl.kind === 'all' || cl.kind === 'any')
+    return chain(
+      // Not (A or B) is not A and not B.
+      (cl.kind === 'any') === !cl.not ? 'or' : 'and',
+      cl.items
+        .map((x) => (cl.not ? { ...x, not: !('not' in x && x.not) } : x) as Claim)
+        .map((claim) =>
+          asksSaved(claim) ? savedOf(plain, subject, { ...b, claim }, at, c) : checkOn(plain, subject, claim),
+        ),
+    );
+  const name =
+    subject.kind === 'value' && asText(subject) && !subject.vtype && !subject.modifier && !subject.slot
+      ? valueText(subject)
+      : undefined;
+  const ref = onlyReference(name);
+  const why = ref === undefined ? undefined : whyNeverSaved(ref);
+  if (ref === undefined || why)
+    throw cannot(
+      at,
+      c.line,
+      '`saved` is asked of a name',
+      `this may be because ${why ?? 'the name it is saved under is meant ("{{total}}" is saved), or what it says (is resolved, has a value)'}`,
+    );
+  return {
+    ...base,
+    expect: 'saved',
+    subject: name,
+    ...(b.past ? { tense: 'past' as const } : {}),
+    ...(b.within === undefined ? {} : { within: b.within }),
+    ...('not' in cl && cl.not ? { not: true } : {}),
+  };
 }
 
 /** States joined and asked of a step (`the "Upload" Step is passed or failed`): the runner's own chain of checks. */
@@ -1994,6 +2051,13 @@ function savedName(r: Reading | undefined, v: VerbInput): string {
     if (o.quote === 'double' || o.quote === 'single') return nameWritten(o.text, v.ctx.line);
     // A bare reference is what is kept under its name, or at its path.
     const { source, layers, rest } = reference.readHead(o.text);
+    if (o.quote === 'template' && keepsSaved(source))
+      throw cannot(
+        v.node,
+        v.ctx.line,
+        'the ledger only adds entries, and none is changed or let go',
+        `this may be because a new entry is meant: save … to the ledger as ${JSON.stringify(rest)}`,
+      );
     const named = o.quote === 'template' && !source && !layers && !isExpression(rest);
     if (named && o.text.trim() !== IT) return o.text.trim();
   }
@@ -2428,14 +2492,34 @@ defineBinder('save', (v) => {
   if (typeOf(a) === 'Passkey') return { passkey: 'save' };
   const out: Unworded = { ...readWhole(a, v) };
   for (const o of many(v.node.options)) applySaveOption(out, o, v);
+  if (out.saveTo === 'ledger') refuseLedger(out, v);
   return out;
 });
+/** The refusal of what the ledger never does: it only adds, for every run to read, and keeps no secret. */
+function refuseLedger({ saveHow: how = {} }: Unworded, v: VerbInput): void {
+  const { secret, single, constant, linked, keep } = how;
+  if (secret)
+    throw cannot(
+      v.node,
+      v.ctx.line,
+      'the ledger keeps no secret',
+      'this may be because the value is for this run alone: … to the run kept secret as "token"',
+    );
+  if (single || constant || linked || keep !== undefined)
+    throw cannot(
+      v.node,
+      v.ctx.line,
+      'the ledger only adds entries, so nothing says how many a name keeps or which one is replaced',
+      'this may be because the latest is meant, which is what {{ledger: service}} gives; {{ledger: $all(service)}} gives every one',
+    );
+}
 /** Where a save goes, by the grammar's save option that says it. */
 const SAVE_PLACES: Record<string, StepAction['saveTo']> = {
   'to the step': 'step',
   'to the parent': 'parent',
   'to the test': 'test',
   'to the run': 'run',
+  'to the ledger': 'ledger',
 };
 
 function applySaveOption(out: Unworded, o: Reading, v: VerbInput): void {
@@ -2447,8 +2531,16 @@ function applySaveOption(out: Unworded, o: Reading, v: VerbInput): void {
   }
   const w = str(o) ?? '';
   const to = SAVE_PLACES[w];
-  if (to) out.saveTo = to;
-  else if (w === 'kept whole') how.oneEntry = true;
+  if (to) {
+    if (out.saveTo && out.saveTo !== to)
+      throw cannot(
+        v.node,
+        v.ctx.line,
+        'a save goes to one place',
+        'this may be because each needs a save of its own',
+      );
+    out.saveTo = to;
+  } else if (w === 'kept whole') how.oneEntry = true;
   else if (w === 'kept constant') how.constant = true;
   else if (w === 'kept secret') how.secret = true;
   else if (w === 'kept per writer') how.linked = true;
@@ -2958,6 +3050,15 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
   return out;
 }
 
+/** Refuse a name that is a path (`order.status`): an entry of the ledger is whole. */
+function ledgerNamed(name: string, at: N, c: BindCtx): void {
+  try {
+    ledgerName(name);
+  } catch (e) {
+    throw cannot(at, c.line, (e as PbError).message, (e as PbError).possibleCause);
+  }
+}
+
 /** Actions joined by `or`: the first that works; the rest run only when it fails. */
 function orElse(xs: StepAction[]): StepAction {
   return xs.reduceRight((rest, x) => ({ ...x, orElse: rest }));
@@ -2978,8 +3079,10 @@ function findsOne(s: StepAction): boolean {
 function keepName(s: StepAction, naming: N, step: N, c: BindCtx, whole?: boolean): void {
   const name = textOf(naming.name as string);
   const saves = s.word === 'save' || s.word === 'replace';
-  if (saves) s.saveAs = nameWritten(name, c.line);
-  else if (s.word === 'get' || s.custom !== undefined || waitsForValue(s) || waitsForArrival(s))
+  if (saves) {
+    s.saveAs = nameWritten(name, c.line);
+    if (s.saveTo === 'ledger' && !hasReference(name)) ledgerNamed(name, naming, c);
+  } else if (s.word === 'get' || s.custom !== undefined || waitsForValue(s) || waitsForArrival(s))
     s.nameAs = { name: plainName(naming, c.line), whole: true };
   else if (wordsTagged(c.engine.defs, 'keyed').includes(s.word)) s.as = plainName(naming, c.line);
   // A Browser opened `as "Tokyo"` is known by that name.

@@ -5,7 +5,7 @@
 import { currentTestInfo, followRunMap, holdsElement, parsePath, refuseLeftOver } from '../data/index.ts';
 import { cameSaid, isBareNumber, type Operand, readAsOf, readValue, textOf } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
-import { lookFor, onlyReference, reference, resolve } from '../template/index.ts';
+import { keepsSaved, lookFor, onlyReference, reference, resolve } from '../template/index.ts';
 import { backgroundEnd } from './background.ts';
 import type { StepAction } from './grammar.ts';
 import { until } from './lists.ts';
@@ -113,12 +113,14 @@ function runRead(ref: string): string | undefined {
 
 /** Whether a reference reads what is saved to the run, where nothing nearer has it: what another test can give. */
 function ofTheRun(ref: string): boolean {
-  const { layers } = reference.readHead(ref);
-  return !layers || layers.includes('run');
+  const { layers, source } = reference.readHead(ref);
+  return !source && (!layers || layers.includes('run'));
 }
 
 /** Why a value has not come, as far as it can be told. */
 function whyNot(ref: string): string {
+  if (keepsSaved(reference.readHead(ref).source))
+    return 'this may be because nothing on this computer saved it to the ledger meanwhile; what another machine saves comes once its run is published';
   const workers = currentTestInfo()?.config.workers;
   if (workers === undefined) return 'this may be because nothing has saved it';
   if (!ofTheRun(ref))

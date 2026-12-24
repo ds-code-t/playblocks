@@ -78,7 +78,18 @@ export {
   wrongNames,
 } from './inputs.ts';
 export { beginRun, onStepRecord, putBack, rootOf, type Run, runAround, runAs } from './keyed.ts';
-export { lookUp, useFill } from './lookup.ts';
+export { inLedger, lookUp, useFill, whenSaved } from './lookup.ts';
+export {
+  addToLedger,
+  closeLedgerFile,
+  LEDGER_DIR,
+  type LedgerEntry,
+  ledgerFiles,
+  ledgerName,
+  ledgerQuery,
+  onLedgerUse,
+  saveToLedger,
+} from './ledger.ts';
 export { keyedOf, recordOf, returned, ValueMap, type WrittenMap } from './map.ts';
 export { changeValue, savePlain, setValue } from './place.ts';
 export { type DataFixtures, expect, test } from './fixture.ts';

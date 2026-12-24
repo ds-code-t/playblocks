@@ -177,7 +177,8 @@ function isName(ref: string): boolean {
 
 /** The element a reference's own words name (`order`, `order.live`, `rows[1]`, `order.buyer`), when they name one. */
 export function namedIn(ref: string | undefined): NamedTarget | undefined {
-  const { layers, rest } = reference.readHead(ref ?? '');
+  const { layers, source, rest } = reference.readHead(ref ?? '');
+  if (source) return undefined;
   // One of all that was saved under a name is that name's, by its place (`$all(rows)[1]`).
   const said = rest.replace(/^\$all\((`[^`]+`|[^()`]+)\)(?=\[)/, '$1');
   const [, name = '', way = 'live'] = /^(.*?)(?:\.(live|query))?$/s.exec(said)!;
@@ -188,8 +189,8 @@ export function namedIn(ref: string | undefined): NamedTarget | undefined {
 
 /** What the name a reference is keeps together (`save every Row as "rows"`, a list); undefined for any other reference. */
 export function underName(ref: string | undefined): ReturnType<typeof keptTogether> {
-  const { layers, rest } = reference.readHead(ref ?? '');
-  return isName(rest) ? keptTogether(rest, undefined, layers) : undefined;
+  const { layers, source, rest } = reference.readHead(ref ?? '');
+  return !source && isName(rest) ? keptTogether(rest, undefined, layers) : undefined;
 }
 
 /** Each of what a reference's name keeps together, by a reference of its own. */

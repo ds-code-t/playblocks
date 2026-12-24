@@ -115,13 +115,17 @@ function stateSaysNothing(key: string, said: SaidOf): Why | undefined {
   const row = stateRow(key);
   if (row) {
     // A state a value has (`true`, `resolved`) is asked of a value, not of what is on the screen.
-    const ofValue = stateAskedOf(key).includes('value') && !stateAskedOf(key).includes('element');
+    const asked = stateAskedOf(key);
+    const ofName = asked.includes('name');
+    const ofValue = ofName || (asked.includes('value') && !asked.includes('element'));
     const onScreen =
       !!type && said.is === 'thing' && (!getCategory(type) || typeTags(type).includes('placed'));
     return ofValue && onScreen
       ? nothing(
           key,
-          `\`${key}\` is asked of a value, and ${withArticle(type)} is a thing on the page; a value read from it can be asked (the ${type} text is ${key})`,
+          ofName
+            ? `\`${key}\` is asked of a name ("{{total}}" is ${key}), and ${withArticle(type)} is a thing on the page`
+            : `\`${key}\` is asked of a value, and ${withArticle(type)} is a thing on the page; a value read from it can be asked (the ${type} text is ${key})`,
           `for ${withArticle(type)} `,
         )
       : undefined;
