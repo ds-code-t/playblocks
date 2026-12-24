@@ -74,3 +74,49 @@ test("a phrase's menu offers the adverbs and options the grammar reads there", a
       .some((b: any) => b.type === 'pb_line' && b.sentence_() === 'save "1" kept constant as "a"'),
   );
 });
+
+/** What a pick makes of a line; `undefined`: it is not offered. */
+const PICKS: [line: string, picked: string, made?: string][] = [
+  ['save "1" kept secret as "a"', 'to the run', 'save "1" to the run kept secret as "a"'],
+  ['save "1" to the run as "a"', 'kept secret', 'save "1" kept secret to the run as "a"'],
+  [
+    'save "1" keeping non-blank only as "a"',
+    'to the run',
+    'save "1" to the run keeping non-blank only as "a"',
+  ],
+  ['save "1" kept secret as "a"', 'kept whole', 'save "1" kept whole kept secret as "a"'],
+  ['save "1" kept secret as "a"', 'to the ledger'],
+  ['save "1" to the ledger as "a"', 'kept secret'],
+  ['save "1" to the ledger as "a"', 'to the run', 'save "1" to the run as "a"'],
+  ['save "1" to the run kept secret as "a"', 'to the test', 'save "1" to the test kept secret as "a"'],
+  ['save "1" to the run kept secret as "a"', 'to the ledger'],
+  ['straight hover over the "A" Button', 'vertically', 'vertically hover over the "A" Button'],
+  ['straight hover over the "A" Button', 'immediately'],
+];
+
+test('an option that is picked stands beside the others, and in place of one that says the same sort of thing', async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'o.spec.ts': `import { pb, test } from 'playblocks';\n\ntest('o', async () => {\n${PICKS.map(([line]) => `  await pb('${line}');\n`).join('')}});\n`,
+  });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(`${wb.url}&file=o.spec.ts`);
+  await page.waitForSelector('body[data-opened="o.spec.ts"]');
+  const made: typeof PICKS = [];
+  for (const [line, picked] of PICKS) {
+    const offered = await page.evaluate(
+      async ([said, word]): Promise<string | undefined> => {
+        const w = window as any;
+        const line = w.pbWorkspace.getAllBlocks(true).find((b: any) => b.sentence_?.() === said);
+        const offers = await w.pbSentence.optionOffers(line.getInputTargetBlock('P0'));
+        return offers.find((o: any) => o.word === word)?.line;
+      },
+      [line, picked],
+    );
+    made.push(offered === undefined ? [line, picked] : [line, picked, offered]);
+  }
+  assert.deepEqual(made, PICKS);
+});

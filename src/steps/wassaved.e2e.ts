@@ -118,6 +118,24 @@ test('when it was saved', async () => {
   await pb('ensure "{{order.status}}" was not saved in the last 1 second');
 });
 
+test('several names in one question are looked at once', async () => {
+  await pb('save "a" as "one", then save "b" as "two"');
+  const refused = async (line, why) => {
+    const e = await pb(line).then(() => undefined, (x) => x);
+    expect(e?.message ?? 'it held', line).toMatch(why);
+  };
+  await refused('ensure "{{one}}" and "{{two}}" were not saved in the last 2 seconds', /: 2 of 2 did not hold$/m);
+  await refused('ensure "{{none}}" or "{{nobody}}" is saved', /: none of them held$/m);
+  setTimeout(() => void pb('save "T-3" as "later"'), 400);
+  await refused('ensure "{{later}}" and "{{one}}" are saved', /: 1 of 2 did not hold$/m);
+  await later(500);
+  await pb('ensure "{{later}}" and "{{one}}" are saved');
+  // What stands beside it is waited for.
+  setTimeout(() => void pb('save "c" as "one"'), 400);
+  await pb('ensure "{{one}}" is saved and is "c"');
+  await refused('ensure "{{one}}" is not saved and is "c"', /did not hold$/m);
+});
+
 test('in a condition and a loop', async () => {
   expect(await pb('if "{{flag}}" is saved, return "yes", else return "no"')).toBe('no');
   await pb('save "" as "flag"');
@@ -228,6 +246,10 @@ test('the same on a live session, which has no step before', async (t) => {
     /as "Down: 503"/,
   );
   await assert.rejects(run('ensure "{{ledger: service}}" was saved'), /no test runs here/);
+  await assert.rejects(
+    run('ensure "{{ledger: service}}" and "{{ledger: service}}" were not saved in the last 1 second'),
+    /2 of 2 did not hold$/m,
+  );
   // A name a line gave stays what it is where the ledger has one spelt the same.
   await run('ensure the "Note" Textbox is visible as "note"');
   await run('save "x" to the ledger as "note"');

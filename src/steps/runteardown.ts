@@ -1,11 +1,12 @@
 // The run's own end (Playwright's global teardown, added by PlayBlocks' default config): the
-// master block's end checks (a post-mortem that can read the run's signal counts), the run
-// summary above the test results, and the run's ledger file. The reporter folds them into the
-// launch record when it writes it last.
+// master block's end checks (a post-mortem that can read the run's signal counts), an end to what
+// its tests shared, the run summary above the test results, and the run's ledger file. The reporter
+// folds them into the launch record when it writes it last.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FullConfig } from '@playwright/test';
 import { healthLine, type HealthResult, runHealth, runSummary, signalCounts } from './health.ts';
+import { endRunFolder } from '../data/index.ts';
 import { closeRunLedger } from './ledger.ts';
 import { resultsOf, rootOf } from './runsetup.ts';
 import { runSettings } from '../settings/index.ts';
@@ -43,6 +44,8 @@ export default async function runTeardown(config: FullConfig): Promise<void> {
   } catch (e) {
     end = (e as { results?: HealthResult[] }).results ?? [];
   }
+  // Its last test is over and its last check told, so nobody reads again what its tests saved to it.
+  endRunFolder();
   for (const r of end)
     if (r.level !== 'pass' || process.env.PLAYBLOCKS_HEALTH_VERBOSE)
       console.log(`PlayBlocks health ${healthLine(r)}`);

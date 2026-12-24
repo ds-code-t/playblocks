@@ -1,11 +1,18 @@
 // Live sessions: one browser page (or, later, desktop window) per session, with its
 // latest snapshot, console logs, and network log.
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { currentScope, getWorkerScope, ownRunFolder, runInScope, Scope } from '../data/index.ts';
+import {
+  currentScope,
+  folderOfProcess,
+  getWorkerScope,
+  ownRunFolder,
+  runInScope,
+  Scope,
+} from '../data/index.ts';
 import { type Driver, type Hands, withHands } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -188,18 +195,8 @@ onBeginnings(() =>
 );
 
 /** Where this process's sessions keep what their steps save to the run; what one that was ended left goes. */
-function holdRun(cwd: string): void {
-  const all = join(cwd, '.playblocks', 'sessions-run');
-  for (const pid of existsSync(all) ? readdirSync(all) : []) {
-    try {
-      process.kill(Number(pid), 0);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ESRCH')
-        rmSync(join(all, pid), { recursive: true, force: true });
-    }
-  }
-  ownRunFolder(join(all, String(process.pid)));
-}
+const holdRun = (cwd: string): void =>
+  ownRunFolder(folderOfProcess(join(cwd, '.playblocks', 'sessions-run')));
 
 export class SessionManager {
   readonly sessions = new Map<string, Session>();

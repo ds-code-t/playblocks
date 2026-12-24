@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
@@ -49,6 +49,11 @@ test('crash-safe: a run that died is found by the next run on this machine and m
     join(root, LEDGER_DIR, 'open', 'dead.jsonl'),
     '{"id":"dead/1","key":"k","text":"t","at":"2026-12-06T10:00:00Z"}\n',
   );
+  // What no run held is closed with it: nothing of it was interrupted.
+  writeFileSync(
+    join(root, LEDGER_DIR, 'open', 'local.jsonl'),
+    '{"id":"local/1","key":"k","text":"s","at":"2026-12-06T11:00:00Z"}\n',
+  );
   assert.deepEqual(interruptedLaunches(results, 'now'), ['dead']);
   assert.deepEqual(await recoverInterrupted(results, root, 'now'), ['dead']);
   const l = JSON.parse(readFileSync(join(results, 'dead', 'launch.json'), 'utf8'));
@@ -56,6 +61,14 @@ test('crash-safe: a run that died is found by the next run on this machine and m
   assert.ok(l.endedAt);
   assert.match(readFileSync(join(root, LEDGER_DIR, 'runs', 'dead.jsonl'), 'utf8'), /"interrupted":true/);
   assert.deepEqual(interruptedLaunches(results, 'now'), []);
+  assert.deepEqual(readdirSync(join(root, LEDGER_DIR, 'open')), []);
+  assert.deepEqual(
+    ledgerQuery({ key: 'k' }, root).map((e) => [e.text, e.interrupted]),
+    [
+      ['s', undefined],
+      ['t', true],
+    ],
+  );
 });
 
 test('a line names the ledger, which only adds, and asks a name whether it was saved', () => {

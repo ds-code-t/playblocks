@@ -2189,12 +2189,13 @@ window.pbSentence = (() => {
 
   /** The relation words as a small menu at the pointer, each greyed when the grammar refuses it. */
   /** The kinds of word that say how a phrase is done: comparison adverbs and the options. */
-  /** The kinds of option a phrase may take, each with its word (the grammar's KIND_LABELS). */
+  /** The kinds of option a phrase may take, each with its word and what each of its options says. */
   const OPTION_KINDS = () => window.pbSchema?.optionKinds ?? [];
   /**
-   * Every way a phrase could take one of these words, each a line the grammar is asked about: the
-   * word in place of one of its kind already there, or put in at each gap between the phrase's
-   * pieces; and, for a word already there, the line without it. Only what the grammar reads is offered.
+   * Every way a phrase could take one of these words, each a line the grammar is asked about: put in
+   * at each gap between the phrase's pieces, beside what is there; else, where the grammar takes no
+   * two of them, in place of one that says the same sort of thing, and of no other; and, for a word
+   * already there, the line without it. Only what the grammar reads is offered.
    */
   async function optionOffers(block) {
     const line = lineOf(block);
@@ -2213,7 +2214,7 @@ window.pbSentence = (() => {
     const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const has = (piece, w) => new RegExp(`(^|\\s)${esc(w)}(?=\\s|$)`).test(piece);
     const cands = [];
-    for (const [kind, group] of OPTION_KINDS()) {
+    for (const [kind, group, sorts] of OPTION_KINDS()) {
       const list = words(kind);
       const here = list.filter((w) => parts.some((p, k) => isWord[k] && has(p, w)));
       for (const w of list) {
@@ -2229,20 +2230,20 @@ window.pbSentence = (() => {
           cands.push({ group, word: w, on: true, lines: tries.map(inLine) });
           continue;
         }
-        // In place of a word of its kind already there.
-        for (const o of here)
-          parts.forEach((p, k) => {
-            if (!isWord[k] || !has(p, o)) return;
-            const next = [...parts];
-            next[k] = p.replace(new RegExp(`(^|\\s)${esc(o)}(?=\\s|$)`), `$1${w}`);
-            tries.push(next.join(''));
-          });
         // Put in at each gap after the phrase's first word.
         for (let k = 1; k <= parts.length; k++) {
           const left = parts.slice(0, k).join('');
           const right = parts.slice(k).join('');
           tries.push(`${left.replace(/\s*$/, '')} ${w}${right ? ` ${right.replace(/^\s*/, '')}` : ''}`);
         }
+        // In place of one already there that says the same sort of thing.
+        for (const o of here.filter((x) => sorts[x] === sorts[w]))
+          parts.forEach((p, k) => {
+            if (!isWord[k] || !has(p, o)) return;
+            const next = [...parts];
+            next[k] = p.replace(new RegExp(`(^|\\s)${esc(o)}(?=\\s|$)`), `$1${w}`);
+            tries.push(next.join(''));
+          });
         cands.push({ group, word: w, on: false, lines: [...new Set(tries)].map(inLine) });
       }
     }

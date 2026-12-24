@@ -97,6 +97,8 @@ test('launch names, health checks with the run summary, the ledger and crash-saf
     .map((l) => JSON.parse(l));
   assert.deepEqual(lines.map((l) => l.key).sort(), ['account service', 'from code', 'payments']);
   assert.equal(lines.find((l) => l.key === 'account service').test, 'writes and reads the ledger');
+  const failure = lines.find((l) => l.key === 'payments');
+  assert.deepEqual([failure.test, failure.flow], ['a failing flow records once', 'Pay']);
   assert.equal(lines.find((l) => l.key === 'from code').text, '{"card":"******","ok":false}');
   // What a test keeps secret is masked in it, so publishing (a copy of this file) shares none.
   assert.equal(lines.find((l) => l.key === 'payments').text, 'Pay failed: card declined ******');

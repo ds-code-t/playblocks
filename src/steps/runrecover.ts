@@ -6,19 +6,8 @@ import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
-import { closeLedgerFile, LEDGER_DIR } from '../data/index.ts';
+import { alive, closeLedgerFile, LEDGER_DIR } from '../data/index.ts';
 import { runSettings } from '../settings/index.ts';
-
-/** Whether a process is still running (on this machine). */
-function alive(pid: number | undefined): boolean {
-  if (!pid) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
 
 /** Launches on this machine that never ended and whose process is gone. */
 export function interruptedLaunches(results: string, current?: string): string[] {
@@ -58,6 +47,8 @@ export async function recoverInterrupted(results: string, root: string, current:
     } catch {}
     closeLedgerFile(root, id, true);
   }
+  // What no run held: an entry of a live session, or of a test under a config of Playwright's own.
+  closeLedgerFile(root);
   // Ledger files of runs that died before their records folder existed.
   const open = join(root, LEDGER_DIR, 'open');
   if (existsSync(open))

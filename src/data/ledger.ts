@@ -7,17 +7,21 @@
 // - Entries are text only. Each records its time, the initiator with its user, the machine, local
 //   or remote, and the run, test and flow it came from (a flow by its folder path).
 // - It only adds: an entry is never changed, replaced or let go by a test.
-// - Names are registered globally and reused: a new one joins the shared list.
 // - Writing is mostly "if this flow fails, record it", recorded once where the failure happens,
 //   never again at each level it bubbles through.
 // - Crash-safe: entries go to a local file as they happen (`open/<launch>.jsonl`); at the run's
 //   end that file becomes the run's one new file (`runs/<launch>.jsonl`). A run that dies is
 //   closed by the next run on that machine, marked interrupted (runrecover.ts of the steps module).
+//   What no run holds (a line on a live session, a test under a config of Playwright's own) is in
+//   `open/local.jsonl`, which the next run closes.
+// - A closed file is never written again, and its name is its own on every machine, so publishing
+//   copies one over another only where they are the same.
 // - It holds no secret: what an entry says is masked as it is written, so the run's file, and what
 //   publishing copies from it, never had one in clear text; a value that is a secret is refused.
 // - Shared through the dashboard's own publishing path: publishing adds the run files to the
 //   target's `ledger/` and brings the target's files back into `shared/`, so every machine reads
 //   all of them. Live sharing within a run is the run's map.
+import { randomBytes } from 'node:crypto';
 import {
   appendFileSync,
   existsSync,
@@ -41,7 +45,7 @@ import { Scope } from './scope.ts';
 export const LEDGER_DIR = '.playblocks/ledger';
 
 export interface LedgerEntry {
-  /** Unique: <launch>/<n>. */
+  /** Its own on every machine: <launch>/<process>-<n>. */
   id: string;
   key: string;
   /** What it says: masked, and cut at 2,000 characters, saying so. */
@@ -94,24 +98,14 @@ function sinceOf(text: string, now: number): number {
   return dateOf(plainOf(text, 'date')).getTime();
 }
 
-/** The keys every run has used: the shared list. */
-export function ledgerKeys(root = process.cwd()): string[] {
-  const f = join(dirOf(root), 'keys.json');
-  try {
-    return JSON.parse(readFileSync(f, 'utf8')) as string[];
-  } catch {
-    return [];
-  }
-}
-
-function registerKey(root: string, key: string): void {
-  const keys = ledgerKeys(root);
-  if (keys.includes(key)) return;
-  mkdirSync(dirOf(root), { recursive: true });
-  writeFileSync(join(dirOf(root), 'keys.json'), JSON.stringify([...keys, key].sort(), null, 1));
-}
-
+/** A word nobody else has: processes of two machines, or of two containers, have one number. */
+const own = (): string => randomBytes(6).toString('hex');
+/** This process, as its entries are numbered. */
+const WRITER = own();
 let seq = 0;
+
+/** What stands for the launch where no run holds an entry. */
+const NO_RUN = 'local';
 
 /** The longest text an entry keeps. */
 const LONGEST = 2000;
@@ -152,9 +146,9 @@ function write(
 ): LedgerEntry {
   const root = where.root ?? process.cwd();
   told(root);
-  const launch = process.env.PLAYBLOCKS_LAUNCH_ID ?? 'local';
+  const launch = process.env.PLAYBLOCKS_LAUNCH_ID ?? NO_RUN;
   const e: LedgerEntry = {
-    id: `${launch}/${process.pid}-${++seq}`,
+    id: `${launch}/${WRITER}-${++seq}`,
     key,
     text,
     at: where.at,
@@ -168,7 +162,6 @@ function write(
   const open = join(dirOf(root), 'open');
   mkdirSync(open, { recursive: true });
   appendFileSync(join(open, `${launch}.jsonl`), `${JSON.stringify(e)}\n`);
-  registerKey(root, e.key);
   return e;
 }
 
@@ -257,23 +250,23 @@ function readJsonl(file: string): LedgerEntry[] {
   }
 }
 
+/** The entries in one of the ledger's folders, a file after the other. */
+function entriesIn(root: string, part: 'open' | 'runs' | 'shared'): LedgerEntry[] {
+  const d = join(dirOf(root), part);
+  return (existsSync(d) ? readdirSync(d) : [])
+    .filter((f) => f.endsWith('.jsonl'))
+    .sort()
+    .flatMap((f) => readOnce(join(d, f)));
+}
+
 /** Every entry this machine knows: its runs, the run going on, and what publishing brought back. */
 function ledgerAll(root = process.cwd()): LedgerEntry[] {
-  const seen = new Set<string>();
-  const out: LedgerEntry[] = [];
-  for (const part of ['runs', 'open', 'shared']) {
-    const d = join(dirOf(root), part);
-    if (!existsSync(d)) continue;
-    for (const f of readdirSync(d)
-      .filter((x) => x.endsWith('.jsonl'))
-      .sort())
-      for (const e of readOnce(join(d, f)))
-        if (!seen.has(e.id)) {
-          seen.add(e.id);
-          out.push(e);
-        }
-  }
-  return out.sort((a, b) => a.at.localeCompare(b.at));
+  // The open files first: one that is closed meanwhile is among the runs' then.
+  const open = entriesIn(root, 'open');
+  const known = new Map<string, LedgerEntry>();
+  for (const e of [...entriesIn(root, 'runs'), ...open, ...entriesIn(root, 'shared')])
+    if (!known.has(e.id)) known.set(e.id, e);
+  return [...known.values()].sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /** The ledger as one more map: each name with its entries, the oldest first. */
@@ -326,23 +319,36 @@ export function ledgerQuery(q: LedgerQuery = {}, root = process.cwd(), now = Dat
     .slice(0, q.limit ?? 100);
 }
 
-/** The files a run's entries stand in, with the list of names: a secret that is told late is masked in them as the run ends. */
+/** The files a run's entries stand in: a secret that is told late is masked in them as the run ends. */
 export const ledgerFiles = (launch: string, root = process.cwd()): string[] =>
-  [join('open', `${launch}.jsonl`), join('runs', `${launch}.jsonl`), 'keys.json']
-    .map((f) => join(dirOf(root), f))
-    .filter(existsSync);
+  ['open', 'runs'].flatMap((part) => {
+    const d = join(dirOf(root), part);
+    return (existsSync(d) ? readdirSync(d) : [])
+      .filter((f) => f.startsWith(`${launch}.`))
+      .map((f) => join(d, f));
+  });
 
-/** The run's open file becomes its one new file (the run's end, or a later run after a crash). */
-export function closeLedgerFile(root: string, launch: string, interrupted = false): string | undefined {
+/**
+ * The run's open file becomes its one new file (the run's end, or a later run after a crash); with no run
+ * named, what none holds becomes a file. One with no run's name, or whose name is taken, has a name of its own.
+ */
+export function closeLedgerFile(root: string, launch = NO_RUN, interrupted = false): string | undefined {
   const open = join(dirOf(root), 'open', `${launch}.jsonl`);
   if (!existsSync(open)) return undefined;
   const runs = join(dirOf(root), 'runs');
   mkdirSync(runs, { recursive: true });
-  const dest = join(runs, `${launch}.jsonl`);
+  const its = join(runs, `${launch}.jsonl`);
+  const dest = launch === NO_RUN || existsSync(its) ? join(runs, `${launch}.${own()}.jsonl`) : its;
   if (interrupted) {
     const lines = readJsonl(open).map((e) => JSON.stringify({ ...e, interrupted: true }));
     writeFileSync(open, lines.length ? `${lines.join('\n')}\n` : '');
   }
-  renameSync(open, dest);
+  try {
+    renameSync(open, dest);
+  } catch (e) {
+    // Two runs that start at once both find it, and one of them has closed it.
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw e;
+  }
   return dest;
 }

@@ -1,7 +1,7 @@
 // The run's map: one map for the whole run, shared by all
 // tests and all parallel workers. Workers are separate processes, so it is a small file with a
-// lock, not memory. Any test can save to it, read it and change it; the next run starts without
-// it (the reporter deletes it when a run starts). Using it is always opt-in (principle 15).
+// lock, not memory. Any test can save to it, read it and change it; it goes with the run
+// (runfolder.ts). Using it is always opt-in (principle 15).
 import {
   closeSync,
   existsSync,
@@ -16,8 +16,8 @@ import {
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
-import { runFolder } from './large.ts';
 import { ValueMap, type WrittenMap } from './map.ts';
+import { runFolder } from './runfolder.ts';
 import { type SaveOptions, saveValue } from './save.ts';
 import { Scope } from './scope.ts';
 import { openPost, syncPost } from './syncpost.ts';
@@ -97,7 +97,7 @@ const secretsBeside = (d: RunFile, put: unknown[]): StoredSecrets => {
   };
 };
 
-/** Where the run's map is kept: the run's folder in the results (PLAYBLOCKS_RESULTS_DIR), or the live sessions' own. */
+/** Where the run's map is kept: a file of the run's folder. */
 export const runStoreFile = (): string => join(runFolder(), 'store.json');
 
 let cache: { file: string; stamp: string; map: ValueMap } | undefined;

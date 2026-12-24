@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { test } from 'node:test';
+import { folderOfProcess } from '../data/index.ts';
 import { decodePng } from '../select/index.ts';
 import { filesLeft, tempDir } from '../../scripts/testkit.ts';
 import { type Envelope, invoke, Registry } from '../registry/index.ts';
@@ -314,8 +315,9 @@ test('what a field holds, what a page makes of a secret there, and what a step s
   assert.match(JSON.stringify(replies.at(-1)), /for \*{6}/);
   // The store of the run holds a value as it is, as long as a session may read it, and in no run's folder.
   const left = () => filesLeft(cwd).filter(([, text]) => secret.test(text));
+  const own = basename(folderOfProcess(join(cwd, '.playblocks', 'sessions-run')));
   assert.deepEqual(
-    left().filter(([f]) => !f.startsWith(`.playblocks/sessions-run/${process.pid}/`)),
+    left().filter(([f]) => !f.startsWith(`.playblocks/sessions-run/${own}/`)),
     [],
   );
   await start();

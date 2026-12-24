@@ -5,7 +5,7 @@
 // Real VDIs, a GitHub organisation check with a real token and a Selenium Grid machine are attended.
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { freePort, freshProject, REPO, tempDir } from '../../scripts/testkit.ts';
@@ -272,6 +272,8 @@ test('saves', async () => {
   t.after(() => {
     going = false;
   });
+  // What was saved here before it is none of that run's.
+  saveToRun('token', 'T-0');
   const held = holdRunMap(seen, 'held', async () => going);
   const there = freshProject(t, {
     ...files,
@@ -285,6 +287,11 @@ test('another', async () => {
   going = false;
   assert.equal(s.failed, 0);
   await held;
+  assert.deepEqual(
+    readdirSync(join(process.env.PLAYBLOCKS_RESULTS_DIR!, '.run-store')),
+    [],
+    'and it is over',
+  );
   // It looked ten times a second for three seconds, and read the map only as it began and as it changed.
   const reads = asked.filter((op) => op === 'read').length;
   assert.ok(reads < 10, `${reads} reads: ${asked.join(' ')}`);

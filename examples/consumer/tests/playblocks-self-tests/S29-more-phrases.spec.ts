@@ -183,8 +183,8 @@ test('a navigate step opens a browser when none is open; others say there is non
   await expect(pb('fail the step with "this fails the step"')).rejects.toThrow(/this fails the step/);
 });
 
-// A named step reused within the run keeps its result in the public output folder.
+// A named step reused within the run keeps its result in the run's folder, for every worker.
 test('the reused step left its saved result for later tests', async () => {
   const { existsSync } = await import('node:fs');
-  expect(existsSync('playblocks-results/.reuse/aliceLogin.json')).toBe(true);
+  expect(existsSync(`${process.env.PLAYBLOCKS_RUN_FOLDER}/reuse/aliceLogin.json`)).toBe(true);
 });

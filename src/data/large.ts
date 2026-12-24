@@ -2,16 +2,17 @@
 // value is a file on disk named by a fingerprint of its content, and what is kept in its place is a
 // small reference to it. Binary values always go to a file; text and parsed data go to a file when
 // they are larger than the limit (1 MB unless set). The files sit in the run's own folder, beside
-// the run's map, and are cleared with it when the next run starts. The same content is one file,
-// however many names, tests or workers hold it.
+// the run's map, and go with it (runfolder.ts). The same content is one file, however many names,
+// tests or workers hold it.
 //
 // Every earlier entry of a name's save history goes to a file this way, and every value in the run
 // store's file. The latest value of a name stays in memory, unless the heap safety valve (valve.ts)
 // moves it when memory runs low; it is read back from its file when a step reads it.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
+import { runFolder } from './runfolder.ts';
 import { copyKept, fromJson, holdsElement, toJson } from './written.ts';
 
 /** What is kept in place of a large value. */
@@ -31,22 +32,6 @@ export function useLargeLimit(fn: () => number | undefined): void {
 function largeLimit(): number {
   const env = Number(process.env.PLAYBLOCKS_LARGE_VALUE_BYTES);
   return limit() ?? (Number.isFinite(env) && env > 0 ? env : LARGE_DEFAULT_BYTES);
-}
-
-let ownFolder: string | undefined;
-/**
- * Live sessions are no run's: what they save to the run is held in a folder of their own, so no run
- * reads it or clears it, for as long as one is open. With none it goes, with every value in it.
- */
-export function ownRunFolder(folder: string | undefined): void {
-  if (ownFolder && ownFolder !== folder) rmSync(ownFolder, { recursive: true, force: true });
-  ownFolder = folder;
-}
-
-/** Where what is saved to the run is: a folder of the results, cleared as a run starts and as it ends. */
-export function runFolder(): string {
-  const results = process.env.PLAYBLOCKS_RESULTS_DIR ?? join(process.cwd(), 'playblocks-results');
-  return ownFolder ?? join(results, '.run-store');
 }
 
 /** Where the files are: beside the run's map. */
@@ -139,7 +124,7 @@ export function openLarge(v: unknown): unknown {
   if (!existsSync(file))
     throw new PbError('E_NOT_FOUND', `a large saved value is no longer on disk (${file})`, {
       possibleCause:
-        "this may be because the run it was saved in is over: large values are kept as files in the run's folder and cleared when the next run starts",
+        "this may be because the run it was saved in is over: large values are kept as files in the run's folder, which goes with the run",
     });
   const body = readFileSync(file);
   const value =

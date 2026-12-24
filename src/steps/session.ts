@@ -3,6 +3,7 @@
 // cookies and tabs). Steps act in the browser in focus. A browser remembers which user and step opened it, so
 // it can be found by name, title, order, or by who opened it (the "Alice" Browser), but nothing requires that.
 import { playwrightProxy } from '../config/index.ts';
+import { runFolder } from '../data/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { closeSync, mkdirSync, openSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -476,12 +477,9 @@ export async function closeBrowser(
 
 // ---------- reuse within a run ----------
 
-function reuseDir(): string {
-  return join(process.env.PLAYBLOCKS_RESULTS_DIR ?? join(process.cwd(), 'playblocks-results'), '.reuse');
-}
-
+/** Where what a step left is kept for the tests after it: beside the run's map, and gone with it. */
 export function reuseFile(name: string): string {
-  return join(reuseDir(), `${name.replace(/[^\w.-]+/g, '_')}.json`);
+  return join(runFolder(), 'reuse', `${name.replace(/[^\w.-]+/g, '_')}.json`);
 }
 
 /** Run fn holding a lock on file, so parallel workers take turns (stale locks expire). */

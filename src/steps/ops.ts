@@ -386,8 +386,11 @@ const schemaOp = defineOp({
         // and group it is listed in, what one is made of (the form of a new one draws exactly these
         // parts), and whether one can be added or switched off. The profile editor reads only this.
         kinds: here.map(servedKind),
-        // The option word of each kind of option a phrase may take.
-        optionKinds: Object.entries(KIND_LABELS).flatMap(([k, v]) => (v.option ? [[k, v.option]] : [])),
+        // The option word of each kind of option a phrase may take, and what each of its words says (its
+        // tags): one word stands in place of another that says the same sort of thing.
+        optionKinds: Object.entries(KIND_LABELS).flatMap(([k, v]) =>
+          v.option ? [[k, v.option, optionSorts(ctx.cwd, k)]] : [],
+        ),
         // The quotes the grammar reads: a text in the first, any other value in the second.
         quotes: [QUOTES.text, QUOTES.value],
         // How two phrases of a line may be joined, as written: every way the grammar's step and
@@ -455,6 +458,12 @@ function offeredSavePlaces(cwd: string): string[] {
   const off = wordsOffMenus(stepDefinitions(cwd));
   return savePlaces(cwd).filter((w) => !off.has(w));
 }
+
+/** What each option word of a kind says, by its tags in the project's grammar. */
+const optionSorts = (cwd: string, kind: string): Record<string, string> =>
+  Object.fromEntries(
+    stepEngine(cwd).defs.words.flatMap((w) => (w.kind === kind ? [[w.key, (w.tags ?? []).join(' ')]] : [])),
+  );
 
 /** The words of the project's grammar by kind, without those a tag keeps out of the menus. */
 function grammarWords(cwd: string): Record<string, string[]> {

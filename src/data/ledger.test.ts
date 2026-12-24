@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
+import { setTimeout as later } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
 import { tempDir } from '../../scripts/testkit.ts';
 import { useTextMask } from '../registry/index.ts';
 import {
@@ -11,6 +14,7 @@ import {
   flow,
   gather,
   LEDGER_DIR,
+  ledgerFiles,
   ledgerQuery,
   mapNamed,
   onSave,
@@ -21,7 +25,6 @@ import {
   whenSaved,
   withScope,
 } from './index.ts';
-import { ledgerKeys } from './ledger.ts';
 
 afterEach(() => useTextMask((text) => text));
 
@@ -43,13 +46,12 @@ function project(t: { after(fn: () => void): void }, launch = 'L1'): string {
   return root;
 }
 
-test('the ledger: text entries with who, where and when; names shared; asked by name and time', (t) => {
+test('the ledger: text entries with who, where and when; asked by name and time', (t) => {
   const root = project(t);
   const e = addToLedger('account service', 'down: 503', { test: 'pays', flow: 'checkout/pay' });
   assert.equal(e.launch, 'L1');
   assert.ok(e.initiator.host && e.initiator.user && e.machine.name);
   assert.equal(e.machine.remote, false);
-  assert.deepEqual(ledgerKeys(root), ['account service']);
   // Written as it happens (crash-safe), then one file per run at its end.
   assert.ok(existsSync(join(root, LEDGER_DIR, 'open', 'L1.jsonl')));
   assert.equal(ledgerQuery({ key: 'account service', since: '1h' }).length, 1);
@@ -119,6 +121,57 @@ test('a save to the ledger adds an entry, which a later run reads by its name', 
   assert.equal(data.ledger.get('account service[0]'), 'slow');
   assert.equal(data.ledger.get('account service'), 'up again');
   assert.equal(whenSaved('account service', { ledger: true })?.holds?.value, 'up again');
+});
+
+test('what no run holds is there after any run, on every machine', async (t) => {
+  const root = project(t);
+  delete process.env.PLAYBLOCKS_LAUNCH_ID;
+  const runs = join(root, LEDGER_DIR, 'runs');
+  const texts = () => ledgerQuery({ key: 'sess' }).map((e) => e.text);
+  // A session that goes on while runs come: each closes what was saved until then, as a file of its own.
+  for (const text of ['1', '2', '3']) {
+    await later(2);
+    data.ledger.set('sess', text);
+    assert.deepEqual(texts()[0], text);
+    assert.ok(closeLedgerFile(root));
+  }
+  assert.equal(closeLedgerFile(root), undefined);
+  assert.deepEqual(texts(), ['3', '2', '1']);
+  assert.equal(readdirSync(runs).length, 3);
+  // Publishing copies files by their names: another machine's session, in a process of this one's number.
+  const there = tempDir(t, 'pb-ledger-');
+  const code = `Object.defineProperty(process, 'pid', { value: ${process.pid} });
+    const { data, closeLedgerFile } = await import(${JSON.stringify(pathToFileURL(join(import.meta.dirname, 'index.ts')).href)});
+    for (let n = 0; n < 60; n++) data.ledger.set('far', n);
+    closeLedgerFile(process.cwd());`;
+  const far = spawnSync(process.execPath, ['--input-type=module', '-e', code], {
+    cwd: there,
+    encoding: 'utf8',
+  });
+  assert.equal(far.status, 0, far.stderr);
+  cpSync(join(there, LEDGER_DIR, 'runs'), join(root, LEDGER_DIR, 'shared'), { recursive: true });
+  for (const f of readdirSync(join(root, LEDGER_DIR, 'shared'))) assert.ok(!existsSync(join(runs, f)), f);
+  assert.deepEqual(texts(), ['3', '2', '1']);
+  assert.equal(ledgerQuery({ key: 'far' }).length, 60);
+});
+
+test('a file that is closed is never written over', async (t) => {
+  const root = project(t);
+  for (const text of ['1', '2']) {
+    await later(2);
+    addToLedger('late', text);
+    assert.ok(closeLedgerFile(root, 'L1'));
+  }
+  assert.deepEqual(
+    ledgerQuery({ key: 'late' }).map((e) => e.text),
+    ['2', '1'],
+  );
+  // A secret that is told late is masked in every file of the run, and in no other's.
+  addToLedger('late', '3');
+  process.env.PLAYBLOCKS_LAUNCH_ID = 'L11';
+  addToLedger('late', '4');
+  assert.equal(ledgerFiles('L1', root).length, 3);
+  assert.ok(ledgerFiles('L1', root).every((f) => !f.includes('L11')));
 });
 
 test('the ledger keeps what a value says, whole, and never a part of one', (t) => {

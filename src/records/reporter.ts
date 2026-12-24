@@ -33,7 +33,14 @@ import type {
   TestResult,
   TestStep,
 } from '@playwright/test/reporter';
-import { isOwnCode, ledgerFiles, stepRefs, tellsTitles } from '../data/index.ts';
+import {
+  beginRunFolder,
+  endRunFolder,
+  isOwnCode,
+  ledgerFiles,
+  stepRefs,
+  tellsTitles,
+} from '../data/index.ts';
 import {
   askedOnce,
   fieldsTogether,
@@ -277,7 +284,6 @@ export default class PlayBlocksReporter implements Reporter {
   #launch!: LaunchRecord;
   #dir = '';
   #root = '';
-  #shared: string[] = [];
   readonly #specText = new Map<string, string>();
   readonly #attempts = new Map<TestResult, AttemptState>();
   readonly #over: Over[] = [];
@@ -1141,9 +1147,8 @@ export default class PlayBlocksReporter implements Reporter {
     // Those the reporter knows itself, by their letters too.
     this.#secrets.add({ letters: lettersToldOf(maskedValues().map((m) => m.value)) });
     process.env.PLAYBLOCKS_RUN_TESTS = String(suite.allTests().length);
-    // Every test starts clean: nothing a run kept for reuse carries to the next run.
-    this.#shared = ['.reuse', '.run-store'].map((d) => join(resolve(this.#root, out), d));
-    this.#dropShared();
+    // Every test starts clean: the run's own setup saw to it, before a setup of the project's saved to the run.
+    if (id !== prepared) beginRunFolder(resolve(this.#root, out));
     this.#dir = join(resolve(this.#root, out), id);
     mkdirSync(this.#dir, { recursive: true });
     const gitAt = Date.now();
@@ -1699,14 +1704,9 @@ export default class PlayBlocksReporter implements Reporter {
     }
   }
 
-  /** What the run's tests hand each other through files: values and logins as they are, secrets too. */
-  #dropShared(): void {
-    for (const d of this.#shared) rmSync(d, { recursive: true, force: true });
-  }
-
   async onEnd(result: FullResult): Promise<void> {
-    // Its last test is over, so nobody reads it again.
-    this.#dropShared();
+    // Its last test is over, so nobody reads again what its tests saved to it.
+    endRunFolder();
     this.#standBack(this.#standIns.keys());
     this.#maskEarlier();
     // A trace holds more than its test's record says.

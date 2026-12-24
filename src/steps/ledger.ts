@@ -1,7 +1,7 @@
 // The ledger as a run uses it: "if this flow fails, record it", its file closed at the run's end, and what
 // runs left cleaned up as it is used. What it holds, and how it is written and read, is the data module's
 // (`src/data/ledger.ts`): a save writes it (`to the ledger`) and a reference reads it (`{{ledger: …}}`).
-import { addToLedger, closeLedgerFile, onFlowFail, onLedgerUse } from '../data/index.ts';
+import { addToLedger, closeLedgerFile, currentTestInfo, onFlowFail, onLedgerUse } from '../data/index.ts';
 import { cleanUp, localResults, recordEvent } from '../records/index.ts';
 
 onLedgerUse((root) => {
@@ -22,7 +22,7 @@ function record(error: unknown, key: string, text: string, where: Parameters<typ
   recorded.add(error);
   let msg: string;
   try {
-    const e = addToLedger(key, text, where);
+    const e = addToLedger(key, text, { test: currentTestInfo()?.title, ...where });
     msg = `ledger: ${e.key}: ${e.text}`;
   } catch (why) {
     msg = `ledger: nothing is recorded as ${JSON.stringify(key)}: ${(why as Error).message}`;

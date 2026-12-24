@@ -1,11 +1,12 @@
 // The run's own start (Playwright's global setup, added by PlayBlocks' default config): it gives
-// the run its id and name before anything else, runs the master block's health checks at the
-// start and launch moments, and publishes what an earlier run on this machine left unpublished
-// when it died (crash-safe publishing). It runs once, in the main process, before any worker.
+// the run its id, its name and the folder its tests share values in before anything else, runs the
+// master block's health checks at the start and launch moments, and publishes what an earlier run on
+// this machine left unpublished when it died (crash-safe publishing). It runs once, in the main
+// process, before any worker.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { FullConfig } from '@playwright/test';
-import { checkTreeNames } from '../data/index.ts';
+import { beginRunFolder, checkTreeNames } from '../data/index.ts';
 import { newLaunchId, RESULTS_DIR } from '../records/index.ts';
 import { healthLine, type HealthResult, runHealth } from './health.ts';
 import { launchNameOf, runSettings } from '../settings/index.ts';
@@ -39,6 +40,8 @@ export default async function runSetup(config: FullConfig): Promise<void> {
   process.env[RUN_PREPARED] = id;
   const dir = join(results, id);
   mkdirSync(dir, { recursive: true });
+  // Every test starts clean: nothing that was saved to a run is there in the next.
+  beginRunFolder(results);
   // Remote machines: the initiator's facts, and the run map in whole-run mode.
   await prepareRunForMachines().catch(() => undefined);
   const all: HealthResult[] = [];

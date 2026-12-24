@@ -8,7 +8,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
-import { runMapChanged, runMapToSend, runStoreFile } from '../data/index.ts';
+import { beginRunFolder, endRunFolder, runMapChanged, runMapToSend, runStoreFile } from '../data/index.ts';
+import { localResults } from '../records/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import {
   MachineClient,
@@ -336,7 +337,7 @@ export function answerMap(
 
 /**
  * Hold the run's map for a machine for as long as `going` says: its requests are answered from this
- * computer's own map. Gives how many there were.
+ * computer's own map, which begins and ends with it, as with a run here. Gives how many there were.
  */
 export async function holdRunMap(
   c: Pick<MachineClient, 'call'>,
@@ -346,6 +347,7 @@ export async function holdRunMap(
   const locks = new Map<string, { token: string; at: number }>();
   let served = 0;
   let holding = true;
+  beginRunFolder(localResults(process.cwd()));
   const answer = async (req: { id: string } & Record<string, unknown>): Promise<void> => {
     try {
       const result = await answerMap(req, locks, () => holding);
@@ -354,26 +356,30 @@ export async function holdRunMap(
       await c.call('map.answer', { id: req.id, error: (e as Error).message }).catch(() => undefined);
     }
   };
-  while (await going()) {
-    const got = await c
-      .call<{ requests: ({ id: string } & Record<string, unknown>)[] }>(
-        'map.serve',
-        { run, ms: 10_000 },
-        40_000,
-      )
-      .catch(async () => {
-        // One that cannot be reached is not asked again at once.
-        await new Promise((r) => setTimeout(r, 500));
-        return { requests: [] };
-      });
-    for (const req of got.requests) {
-      served++;
-      // One that waits for a change keeps no other waiting.
-      if (req.op === 'wait') void answer(req);
-      else await answer(req);
+  try {
+    while (await going()) {
+      const got = await c
+        .call<{ requests: ({ id: string } & Record<string, unknown>)[] }>(
+          'map.serve',
+          { run, ms: 10_000 },
+          40_000,
+        )
+        .catch(async () => {
+          // One that cannot be reached is not asked again at once.
+          await new Promise((r) => setTimeout(r, 500));
+          return { requests: [] };
+        });
+      for (const req of got.requests) {
+        served++;
+        // One that waits for a change keeps no other waiting.
+        if (req.op === 'wait') void answer(req);
+        else await answer(req);
+      }
     }
+  } finally {
+    holding = false;
+    endRunFolder();
   }
-  holding = false;
   return served;
 }
 

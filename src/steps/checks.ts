@@ -238,21 +238,35 @@ async function ofStep(a: StepAction, d: Description, k: DoKit): Promise<void> {
   throw new PbError('E_ASSERT', `the "${name}" Step is ${stepStatus(name)}; expected ${stepSaid(a)}`);
 }
 
-/** `ensure A and B`, `ensure A or B`: each a condition, looked at again until the chain holds. */
+/**
+ * `ensure A and B`, `ensure A or B`: each a condition, looked at again until the chain holds. Whether a name was
+ * saved is told once, as where it is asked alone: looked at again, the time that goes by would answer it.
+ */
 async function chain(a: StepAction, k: DoKit): Promise<void> {
   const ch = a.chain!;
+  const once = ch.items.map((item) => item.cond?.expect === 'saved');
+  const told: boolean[] = [];
   let seen: boolean[] = [];
-  const ok = await lookUntil(k, async () => {
+  let looks = 0;
+  const holds = () => (ch.by === 'or' ? seen.some(Boolean) : seen.every(Boolean));
+  // No look tells more where none is asked again, or where one of those that all have to hold does not.
+  const settled = () => once.every(Boolean) || (ch.by === 'and' && told.includes(false));
+  await lookUntil(k, async () => {
+    looks++;
     seen = [];
-    for (const item of ch.items) seen.push(await k.holds({ word: a.word, ...item } as StepAction));
-    return ch.by === 'or' ? seen.some(Boolean) : seen.every(Boolean);
+    for (const [i, item] of ch.items.entries()) {
+      const now = told[i] ?? (await k.holds({ word: a.word, ...item } as StepAction));
+      if (once[i]) told[i] = now;
+      seen.push(now);
+    }
+    return holds() || settled();
   });
-  if (ok) return;
+  if (holds()) return;
   const text = stepSaid(a).replace(/^\S+\s+/, '');
-  const failed = ch.items.filter((_x, i) => !seen[i]).length;
+  const failed = seen.filter((h) => !h).length;
   throw new PbError(
     'E_ASSERT',
-    `${text}: ${ch.by === 'or' ? 'none of them held' : `${failed} of ${ch.items.length} did not hold`} after ${k.timeout} ms`,
+    `${text}: ${ch.by === 'or' ? 'none of them held' : `${failed} of ${ch.items.length} did not hold`}${looks > 1 ? ` after ${k.timeout} ms` : ''}`,
   );
 }
 

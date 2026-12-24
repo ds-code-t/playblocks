@@ -238,7 +238,15 @@ export {
   onNamedFallback,
   useNamedFallback,
 } from './named.ts';
-export { isLargeRef, ownRunFolder } from './large.ts';
+export { isLargeRef } from './large.ts';
+export {
+  alive,
+  beginRunFolder,
+  endRunFolder,
+  folderOfProcess,
+  ownRunFolder,
+  runFolder,
+} from './runfolder.ts';
 export {
   HEAP_VALVE_DEFAULT,
   heapUse,

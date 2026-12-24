@@ -5712,8 +5712,8 @@ interface KeptStep {
  * A named step that opts in to running once per run (reuse is an option on any named step). The
  * first test in the run runs it and keeps what it left: the browser's cookies and storage, and the
  * values it saved. Later tests (in any worker) restore those instead of running it again, after the
- * optional check passes. Workers take turns through a lock; the reporter deletes kept results when
- * a run starts, so nothing carries to the next run.
+ * optional check passes. Workers take turns through a lock; what is kept goes with the run, so nothing
+ * carries to the next.
  */
 async function reuseStep(name: string, line: ReadLine): Promise<unknown> {
   const { sentence, opts, ctx } = line;
