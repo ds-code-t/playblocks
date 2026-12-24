@@ -1,3 +1,0 @@
-chat: build-6d7-1223
-since: 2026-12-24T00:08:35Z
-touches: docs/review/2026-12-23-6d5-second-pass.md findings 1 to 10: src/settings: master.ts, settings.ts (Marks, layersOf's blocks and named, change, startProfile, profile), index.ts, README, profilechosen.e2e.ts, settings.test.ts; src/steps: triggers.ts, blocked.ts, fixture.ts (its start), repeat.ts, background.ts, session.ts (onPageBlocked alone), settingline.ts (refuseOutside), run.ts (runPhraseCounted's first lines and last, addWhenever, useBodyRunner, fireTriggers, reuseStep and lineStep around it, lineAsked), README's whenever lines; src/data: context.ts (a scope that has ended, the hook now); src/workbench/ops.ts (launch.set); a new e2e; docs/plan.md, docs/open-items.md (6d-7's lines)
