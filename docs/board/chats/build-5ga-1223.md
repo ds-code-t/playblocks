@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ga of docs/plan.md, urgent for 1 and 2: secrets in an app's pictures (the pass of 5dr), to completion
 started: 2026-12-24T04:51:58Z
-last seen: 2026-12-24T05:32:35Z
+last seen: 2026-12-24T05:41:43Z
 inbox mark: 2026-12-24T04:51:58Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-24T04:51:58Z
 - 2026-12-24T04:56:14Z changed what step-5ga touches
 - 2026-12-24T05:12:21Z findings 1 to 5 mended and measured, guards next; an open drop-down's own line leaked too
 - 2026-12-24T05:32:35Z built with guards; full check and the app and limit files on Chrome run now
+- 2026-12-24T05:41:43Z the unit tests of the whole check run; the browser files after them
