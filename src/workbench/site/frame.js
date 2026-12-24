@@ -35,7 +35,10 @@
     const said = (list) =>
       list
         .slice(0, 3)
-        .map((r) => `${r.key} ${typeof r.value === 'object' ? '…' : r.value}`)
+        .map(
+          (r) =>
+            `${r.key} ${typeof r.value === 'object' ? '…' : r.value}${r.atStart ? ' (as a test starts)' : ''}`,
+        )
         .join(', ') + (list.length > 3 ? ` +${list.length - 3}` : '');
     bar.hidden = !document.body.dataset.opened;
     bar.append(

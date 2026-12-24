@@ -3785,7 +3785,7 @@
           .map(
             (
               r,
-            ) => html`<tr data-launch=${r.key}><td>${r.key}</td><td><b>${typeof r.value === 'object' ? JSON.stringify(r.value) : String(r.value)}</b></td>
+            ) => html`<tr data-launch=${r.key}><td>${r.key}</td><td><b>${typeof r.value === 'object' ? JSON.stringify(r.value) : String(r.value)}</b>${r.by || r.atStart ? html` <span class="muted">${r.by ?? 'worked out as a test starts'}</span>` : ''}</td>
               <td><span class=${`tag from-${r.from}`}>${r.from}</span></td>
               <td class="muted">${r.layers
                 .slice(0, -1)
@@ -3795,6 +3795,7 @@
                 )}</td></tr>`,
           )}</tbody></table>
         ${launch.rows.some((r) => r.from !== 'default') ? '' : html`<p class="muted">Every setting has its default value.</p>`}
+        ${launch.bodies?.length ? html`<p class="muted">The body of ${launch.bodies.join(' and of ')} runs as each test starts, and may set more.</p>` : ''}
       </fieldset>
       <fieldset class="upgrade-check"><legend>After a PlayBlocks upgrade (a tool, never part of a plain run)</legend>
         <button type="button" id="upgrade-check" @click=${runUpgradeCheck} title="What changed in the built-in types and built-in profiles since the last check, the tests that use them rerun, each catalog map rerun (upgrade.check)">Upgrade check</button>

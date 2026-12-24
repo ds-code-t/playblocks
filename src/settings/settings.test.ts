@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import {
   currentScope,
@@ -23,6 +23,7 @@ import {
   holdSettings,
   LAUNCH_ENV,
   launchProfile,
+  launchBodies,
   launchRows,
   masterSettings,
   profile,
@@ -1245,6 +1246,51 @@ test("the launch's rows say what a run goes by: a named profile's settings, and 
       [chosen.phrasePause, chosen.comparison],
       ['Workbench, the launch', 'profile Shop, the launch'],
     );
+  });
+});
+
+test("a launch's row given by a reference says what that gives, and the reference; one only a test can fill says so", (t) => {
+  inProject(t, (dir) => {
+    const file = (name: string, text: string) => {
+      mkdirSync(dirname(join(dir, name)), { recursive: true });
+      writeFileSync(join(dir, name), text);
+    };
+    file('data/pace.yaml', 'slow: 44\nfocus: never\n');
+    file(
+      'profiles/default/profile.ts',
+      "export default profile({ profile: 'Shop', phrasePause: '{{pace.slow}}', stepPause: '{{later}}', dialogWait: 4000 }, async () => {});\n",
+    );
+    file(
+      'profiles/Shop/profile.ts',
+      "export default profile({ phrasePause: 21, focus: { normal: '{{pace.focus}}' }, waitTime: '{{setting:phrasePause}}' });\n",
+    );
+    const said = (key: string, env = {}) => {
+      const row = launchRows(dir, { ...process.env, ...env }).find((r) => r.key === key)!;
+      return { ...row, layers: row.layers.filter((l) => l.layer !== 'default') };
+    };
+    const slow = { value: 44, by: '{{pace.slow}}' };
+    assert.deepEqual(said('focus.normal'), {
+      key: 'focus.normal',
+      from: 'profile Shop',
+      value: 'never',
+      by: '{{pace.focus}}',
+      layers: [{ layer: 'profile Shop', value: 'never', by: '{{pace.focus}}' }],
+    });
+    assert.deepEqual(said('phrasePause').layers, [
+      { layer: 'profile Shop', value: 21 },
+      { layer: 'master', ...slow },
+    ]);
+    assert.deepEqual(said('phrasePause', { PLAYBLOCKS_PHRASE_PAUSE: '7' }).value, 7);
+    assert.deepEqual(said('stepPause'), {
+      key: 'stepPause',
+      from: 'master',
+      value: '{{later}}',
+      atStart: true,
+      layers: [{ layer: 'master', value: '{{later}}', atStart: true }],
+    });
+    assert.equal('by' in said('dialogWait'), false);
+    // What the bodies set as a test starts is in no row: which run is said.
+    assert.deepEqual(launchBodies(dir), ['profiles/default/profile.ts']);
   });
 });
 

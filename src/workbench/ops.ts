@@ -275,7 +275,14 @@ import {
 } from './wbguide.ts';
 import { makeCall, makeFlow, makeTest, type SeenRequest, type StepValue, stepValues } from './makeinto.ts';
 import { relativePosix, toPosix } from '../paths/index.ts';
-import { checkSettings, FROM_OUTSIDE, LAUNCH_ENV, launchRows, currentSettings } from '../settings/index.ts';
+import {
+  checkSettings,
+  FROM_OUTSIDE,
+  LAUNCH_ENV,
+  launchBodies,
+  launchRows,
+  currentSettings,
+} from '../settings/index.ts';
 
 const SPEC_READ: OpTags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' };
 const SPEC_WRITE: OpTags = { ...SPEC_READ, effect: 'write' };
@@ -1123,7 +1130,7 @@ const launchShow = defineOp({
   name: 'launch.show',
   group: 'running',
   summary:
-    "The launch block: each setting's value for the next Workbench run with the layer it comes from (master, a named profile, environment, Workbench), whether this launch alone sets it, and every layer underneath, plus your own choices for Workbench runs (projects, headed, base URL, workers)",
+    "The launch block: each setting's value for the next Workbench run with the layer it comes from (master, a named profile, environment, Workbench), whether this launch alone sets it, the reference that gives it (`by`, or `atStart` where only a test can work it out), and every layer underneath; the profiles' files whose body may set more as a test starts (bodies); plus your own choices for Workbench runs (projects, headed, base URL, workers)",
   // The choices live where the Workbench runs.
   host: 'session',
   tags: { ...SPEC_READ, level: 'outside' },
@@ -1136,7 +1143,7 @@ const launchShow = defineOp({
       PLAYBLOCKS_RUN_KIND: 'workbench',
       ...(own.settings ? { [LAUNCH_ENV]: JSON.stringify(own.settings) } : {}),
     };
-    return { rows: launchRows(ctx.cwd, env), own };
+    return { rows: launchRows(ctx.cwd, env), bodies: launchBodies(ctx.cwd, env), own };
   },
 });
 

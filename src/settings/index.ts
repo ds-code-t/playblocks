@@ -22,6 +22,7 @@ export {
   LAUNCH_ENV,
   type LineChange,
   launchNameOf,
+  launchBodies,
   launchRows,
   masterSettings,
   neededSetting,

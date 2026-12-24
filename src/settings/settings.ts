@@ -24,7 +24,7 @@ import {
   useKeepDeep,
   useLiveTarget,
 } from '../records/index.ts';
-import { refreshReserved, registerSource, settling, useMaskShort } from '../template/index.ts';
+import { maskValue, refreshReserved, registerSource, settling, useMaskShort } from '../template/index.ts';
 import {
   aboveTests,
   blockAround,
@@ -1119,39 +1119,70 @@ function joinLayers(
   };
 }
 
+/** What one layer gives a setting: its value, the reference that gave it, or that only a test can work it out. */
+interface LaunchLayer {
+  layer: string;
+  value: unknown;
+  by?: string;
+  atStart?: true;
+}
+interface LaunchRow extends Omit<LaunchLayer, 'layer'> {
+  key: string;
+  from: string;
+  layers: LaunchLayer[];
+  launch?: true;
+}
+
 /**
  * The launch block as rows (the Workbench shows it between the master block and the tests): each
  * setting's final value before any test changes it (each piece of one that is set piece by piece),
  * the layer it came from, every layer's own value in order (the overridden ones are those before the
- * last), and whether it is the launch's choice, for this run alone.
+ * last), and whether it is the launch's choice, for this run alone. One given by a reference has the value
+ * that gives now, and the reference (`by`); where only a test can fill it, it is the reference itself, worked
+ * out as a test starts (`atStart`).
  */
-export function launchRows(
-  root = process.cwd(),
-  env: NodeJS.ProcessEnv = process.env,
-): {
-  key: string;
-  value: unknown;
-  from: string;
-  layers: { layer: string; value: unknown }[];
-  launch?: true;
-}[] {
-  const rows = new Map<string, { layer: string; value: unknown; launch?: true }[]>();
+export function launchRows(root = process.cwd(), env: NodeJS.ProcessEnv = process.env): LaunchRow[] {
+  const rows = new Map<string, (LaunchLayer & Pick<LaunchRow, 'launch'>)[]>();
   let pin: readonly string[] = [];
-  const add = ({ patch, from, launch }: Layer): void => {
+  const add = ({ patch = {}, from, file, launch }: Layer): void => {
+    const filled = file && holdsReference(patch) ? fillFile(patch, file, currentScope(), root) : undefined;
+    const late = new Set(filled?.problems.map((p) => p.key));
+    const given = (path: string): string =>
+      filled?.by[path] ??
+      Object.keys(filled?.by ?? {})
+        .filter((x) => x.startsWith(`${path}.`))
+        .map((x) => filled!.by[x])
+        .join(', ');
     // What a layer above pins is held, whatever this one says.
-    const own = unheld(patch ?? {}, pin);
+    const own = unheld(patch, pin);
     pin = [...pin, ...[own.pin ?? []].flat()];
-    for (const [k, v] of Object.entries(own))
-      for (const [key, value] of v === undefined ? [] : piecesOf(k, v))
-        rows.set(key, [...(rows.get(key) ?? []), { layer: from, value, launch }]);
+    for (const [k, v] of Object.entries(own)) {
+      const now = filled && !late.has(k) ? filled.patch[k as keyof SettingsPatch] : v;
+      for (const [key, value] of now === undefined ? [] : piecesOf(k, now)) {
+        const by = late.has(k) ? '' : given(key);
+        const row = {
+          layer: from,
+          value: by ? maskValue(value) : value,
+          ...(by ? { by } : late.has(k) && holdsReference(value) ? { atStart: true as const } : {}),
+        };
+        rows.set(key, [...(rows.get(key) ?? []), { ...row, ...(launch ? { launch } : {}) }]);
+      }
+    }
   };
   add({ patch: SETTINGS_DEFAULTS as SettingsPatch, from: 'default' });
   for (const layer of layersOf([], root, 'launch', [], false, env)) add(layer);
   return [...rows].map(([key, has]) => {
-    const { value, layer: from, launch } = has.at(-1)!;
-    const layers = has.map(({ layer, value }) => ({ layer, value }));
-    return { key, value, from, layers, ...(launch ? { launch } : {}) };
+    const { layer: from, ...last } = has.at(-1)!;
+    return { key, from, ...last, layers: has.map(({ launch: _, ...layer }) => layer) };
   });
+}
+
+/** The profiles' files a run so launched goes by whose body runs as each test starts, which may set more than their rows say. */
+export function launchBodies(root = process.cwd(), env: NodeJS.ProcessEnv = process.env): string[] {
+  const names: string[] = [];
+  for (const _ of layersOf([], root, 'launch', names, false, env));
+  const files = [{ file: masterPath(root), rel: MASTER_FILE }, ...names.map((n) => profileFile(root, n))];
+  return files.filter((f) => (readBlockFile(f.file, 'profile', f.rel)?.args ?? 0) > 1).map((f) => f.rel);
 }
 
 /**
