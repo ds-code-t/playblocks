@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 6b-3b of docs/plan.md: the ledger as a map, to completion
 started: 2026-12-24T12:08:36Z
-last seen: 2026-12-24T12:47:02Z
+last seen: 2026-12-24T12:50:05Z
 inbox mark: 2026-12-24T12:44:47Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-24T12:44:47Z
 - 2026-12-24T12:08:39Z claimed step-6b-3b
 - 2026-12-24T12:14:55Z changed what step-6b-3b touches
 - 2026-12-24T12:30:38Z the ledger as a map and the state saved are built; unit tests pass, the browser test runs; docs next
+- 2026-12-24T12:50:05Z put-backs of the browser guard run; unit put-backs all noticed
