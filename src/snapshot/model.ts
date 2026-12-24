@@ -210,6 +210,8 @@ export const ATTR = {
   opacity: 'data-pb-opacity',
   /** Its own clip or clip-path leaves nothing to paint. */
   clipped: 'data-pb-clipped',
+  /** An app says that it stands on the screen, and not where. */
+  unplaced: 'data-pb-unplaced',
   /** Its back is turned to the viewer, and is not drawn: a card's other side, with all that is on it. */
   away: 'data-pb-away',
   /** Hidden content shown by hovering this ref (a :hover style rule). */

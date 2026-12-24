@@ -3,6 +3,7 @@
 // form's, as `+`; and one stands in another (JSON in an attribute: `\&quot;`, in an address: `%5C%22`).
 // The test's own mask knows its values and looks for each letter in every writing (`letter`). The reporter
 // knows only their hashes, so it reads the text back (`readings`) and looks for them there.
+import { alphabet, ALPHABETS, bytesFor, WESTERN } from './alphabets.ts';
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
@@ -40,26 +41,27 @@ const AMP = `${sign('&')}(?:(?:amp|${HASH}(?:38|[xX]26))${END})*`;
 const entity = (names: string, numbers: string) =>
   `${AMP}(?:${names && `${names}|`}${HASH}(?:${numbers}))${END}`;
 
-/** The letters past ASCII of the alphabet that a form of an old page writes an address in, each by its byte. */
-const OLD_LETTERS = new TextDecoder('windows-1252').decode(
-  Uint8Array.from({ length: 128 }, (_, i) => 128 + i),
-);
-/** The byte such an address has for a letter, 128 and more; less for one it has none for. */
-const oldByte = (c: string): number => 128 + (c < '\u0080' ? -1 : OLD_LETTERS.indexOf(c));
+/** A byte as an address writes it, one in another too. */
+const byte = (b: number): string => `%(?:25)*${hex(b, 2)}`;
+/** A letter's bytes in an old alphabet, as the address of an old page has them: the second may be a letter of ASCII, and stands there as that. */
+const inOld = (bytes: number): string => {
+  const second = bytes & 255;
+  if (bytes < 256) return byte(bytes);
+  return byte(bytes >> 8) + (second < 128 ? letter(String.fromCharCode(second)) : byte(second));
+};
 
-/** What markup, JSON and an address write for any of these letters, and each as it is. */
-function written(letters: string[]): string {
+/** What markup, JSON and an address write for any of these letters, those of an `old` page by these bytes, and each as it is. */
+function written(letters: string[], old: number[] = letters.flatMap(bytesFor)): string {
   const code = (c: string) => c.codePointAt(0)!;
   const units = letters.map((c) => Array.from({ length: c.length }, (_, i) => hex(c.charCodeAt(i), 4)));
-  const old = letters.map(oldByte).filter((byte) => byte >= 128);
   return [
     entity(
       letters.flatMap((c) => NAMES[c] ?? []).join('|'),
       letters.map((c) => `0*${code(c)}|[xX]0*${hex(code(c), 1)}`).join('|'),
     ),
     `${SLASH}{1,2}u(?:${units.map((of) => of.join(`${SLASH}{1,2}u`)).join('|')})`,
-    ...letters.map((c) => [...Buffer.from(c, 'utf8')].map((b) => `%(?:25)*${hex(b, 2)}`).join('')),
-    ...old.map((byte) => `%(?:25)*${hex(byte, 2)}`),
+    ...letters.map((c) => [...Buffer.from(c, 'utf8')].map(byte).join('')),
+    ...old.map(inOld),
     ...letters.map(escapeRe),
   ].join('|');
 }
@@ -87,8 +89,8 @@ export const WHITE = `(?:\\n-(?=\\s)|[^\\S\\ufeff]|[\\u21b5\\u21c6]|\\+|${SLASH}
 /** What a page writes between two letters and nobody sees: a soft hyphen, spaces and joiners of no width. */
 const UNSEEN = '\u00ad\u200b\u200c\u200d\u2060\ufeff';
 export const UNSEEN_CHAR = new RegExp(`[${UNSEEN}]`, 'g');
-/** The same, as each file writes it. */
-export const UNSEEN_WRITTEN = `(?:${written([...UNSEEN])})`;
+/** The same, as each file writes it; and of an old page's bytes the soft hyphen. */
+export const UNSEEN_WRITTEN = `(?:${written([...UNSEEN], [0xad])})`;
 
 /** A text without what nobody sees in it, and where each of its letters stood; itself where there is none. */
 export function seenLetters(text: string): { text: string; at?: number[] } {
@@ -146,12 +148,34 @@ export const asSeen = (said: ReadBack): ReadBack | undefined => readAs(said, UNS
 const RARE = String.raw`\\(?:x1b|u001b)\[[\d;]*m|\\(?:x[\da-f]{2}|[2-7][\da-f] | )`;
 /** The same in a text, and a colour's code as a terminal is given it. */
 const RARE_HERE = new RegExp(String.raw`\u001b\[[\d;]*m|${RARE}`, 'gi');
-/** What an address, markup and a text in quotes write for a letter. */
+/** What markup and a text in quotes write for a letter. */
+const IN_QUOTES = String.raw`&(?:#\d{1,7}|#x[\da-f]{1,6}|[a-z]{2,14});|${RARE}|\\(?:u[\da-f]{4}|[nrtfv]|[^\w\s])|(?<!\\)''`;
+/** And what an address does, a letter's bytes one after the other; one that is none of these is an old page's. */
 const WRITTEN = new RegExp(
-  String.raw`%[0-7][\da-f]|%[cd][\da-f]%[89ab][\da-f]|%e[\da-f](?:%[89ab][\da-f]){2}|%f[0-7](?:%[89ab][\da-f]){3}|%[89a-f][\da-f]|&(?:#\d{1,7}|#x[\da-f]{1,6}|[a-z]{2,14});|${RARE}|\\(?:u[\da-f]{4}|[nrtfv]|[^\w\s])|(?<!\\)''`,
+  String.raw`%[0-7][\da-f]|%[cd][\da-f]%[89ab][\da-f]|%e[\da-f](?:%[89ab][\da-f]){2}|%f[0-7](?:%[89ab][\da-f]){3}|%[89a-f][\da-f]|${IN_QUOTES}`,
   'gi',
 );
+const inOldOnes = new Map<string, RegExp>();
+/** The same where all of an address is in one old alphabet: the second byte of a letter may stand there as a letter of ASCII. */
+function writtenIn(name: string): RegExp {
+  let made = inOldOnes.get(name);
+  if (!made) {
+    const pairs = alphabet(name).firsts.map((a) => String.raw`%${a.toString(16)}(?:%[4-9a-f][\da-f]|[@-~])|`);
+    made = new RegExp(String.raw`%[0-7][\da-f]|${pairs.join('')}%[89a-f][\da-f]|${IN_QUOTES}`, 'gi');
+    inOldOnes.set(name, made);
+  }
+  return made;
+}
 const BREAKS: Record<string, string> = { n: '\n', r: '\r', t: '\t', f: '\f', v: '\v' };
+
+/** The letter that one or two bytes of an address stand for in an old alphabet; they themselves where they are none. */
+function letterIn(name: string, part: string): string {
+  const first = Number.parseInt(part.slice(1, 3), 16);
+  if (first < 128) return String.fromCharCode(first);
+  const second = part[3] === '%' ? Number.parseInt(part.slice(4), 16) : part.charCodeAt(3);
+  const code = alphabet(name).codes[part.length > 3 ? first * 256 + second : first];
+  return code ? String.fromCodePoint(code) : part;
+}
 
 /** The letter a part of a text stands for; the part itself where it stands for none. */
 function letterOf(part: string): string {
@@ -159,7 +183,7 @@ function letterOf(part: string): string {
     try {
       return decodeURIComponent(part);
     } catch {
-      return part.length > 3 ? part : OLD_LETTERS[Number.parseInt(part.slice(1), 16) - 128];
+      return part.length > 3 ? part : letterIn(WESTERN, part);
     }
   }
   if (part.startsWith('&')) {
@@ -207,25 +231,63 @@ const HALF_LETTER =
 /** How deep one writing is read in another: JSON in JSON in an attribute, in quotes, is four. */
 const DEEPEST = 5;
 
-/**
- * A text as it was before it was written into an address, into markup or into quotes, and before that
- * into another of these, as long as something in it is written so. A value that looks written itself
- * (`50%41`) is read on too: it is looked for as the last of its own readings as well (`readThrough`). `cut`: a
- * letter that was cut in two at its end is none.
- */
-export function* readings(text: string, cut = false): Generator<ReadBack> {
-  let said: ReadBack | undefined = { text };
+/** A text read back, and that again, for as long as something in it is written; an address of it in one old alphabet, where that is named. */
+function* readOn(from: ReadBack, cut: boolean, old?: string): Generator<ReadBack> {
+  const [parts, as] = old
+    ? [writtenIn(old), (part: string) => (part[0] === '%' ? letterIn(old, part) : letterOf(part))]
+    : [WRITTEN, letterOf];
+  let said: ReadBack | undefined = from;
   for (let depth = 0; depth < DEEPEST; depth++) {
-    if (cut) said = { ...said, text: said.text.replace(HALF_LETTER, '') };
-    said = readAs(said, WRITTEN, letterOf);
+    if (cut && !old) said = { ...said, text: said.text.replace(HALF_LETTER, '') };
+    said = readAs(said, parts, as);
     if (!said) return;
     yield said;
   }
 }
 
+/** Letters past ASCII in an address, each byte as it is written, in an address in another too. */
+const BYTES = /(?:%(?:25)*[89a-f][\da-f])+/gi;
+/** So much of a long text is read in every old alphabet, on each side of what an old page wrote. */
+const ROUND = 1 << 12;
+/** What of a text to read in the old alphabets: nothing where all its addresses are as a page of today writes them. */
+function roundOld(text: string, all: boolean): ReadBack | undefined {
+  const near: [from: number, to: number][] = [];
+  for (const m of text.matchAll(BYTES)) {
+    try {
+      decodeURIComponent(m[0].replace(/%(?:25)+/g, '%'));
+    } catch {
+      if (all || text.length < 4 * ROUND) return { text };
+      const [from, to] = [Math.max(0, m.index - ROUND), m.index + m[0].length + ROUND];
+      const last = near.at(-1);
+      if (last && from <= last[1]) last[1] = to;
+      else near.push([from, to]);
+    }
+  }
+  if (!near.length) return undefined;
+  const parts = near.map(([from, to]) => ({ from, words: `${text.slice(from, to)}\n` }));
+  const at = new Int32Array(parts.reduce((n, p) => n + p.words.length, 1));
+  let n = 0;
+  for (const { from, words } of parts) for (let i = 0; i < words.length; i++) at[n++] = from + i;
+  at[n] = text.length;
+  return { text: parts.map((p) => p.words).join(''), at };
+}
+
+/**
+ * A text as it was before it was written into an address, into markup or into quotes, and before that
+ * into another of these, as long as something in it is written so. A value that looks written itself
+ * (`50%41`) is read on too: it is looked for as the last of its own readings as well (`readThrough`). Where an
+ * address was written by an old page, whose alphabet nothing tells, it is read in each of them. `cut`: a
+ * letter that was cut in two at its end is none.
+ */
+export function* readings(text: string, cut = false): Generator<ReadBack> {
+  yield* readOn({ text }, cut);
+  const old = roundOld(text, cut);
+  for (const name of old ? ALPHABETS : []) if (name !== WESTERN) yield* readOn(old!, cut, name);
+}
+
 /** A value as it is where nothing in it can be read back any more; a `\\` at its end would go with the sign after it. */
 export const readThrough = (value: string): string =>
-  ([...readings(value)].at(-1)?.text ?? value).replace(/\\+$/, '');
+  ([...readOn({ text: value }, false)].at(-1)?.text ?? value).replace(/\\+$/, '');
 
 /** Any white space and a form's `+`. */
 const SPACED = /[\s\u21b5\u21c6+]+/g;

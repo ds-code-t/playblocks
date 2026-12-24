@@ -65,6 +65,7 @@ import {
   mapTold,
   MASK,
   maskAll,
+  maskCompared,
   maskCut,
   type Masked,
 } from './masking.ts';
@@ -233,6 +234,9 @@ interface MaskOptions {
 const secretName = (name: string): boolean =>
   name.length >= 4 && /\d|[^\s@]@[^\s@]/.test(name.replace(/(?<=\p{L}[ _-]?)\d{1,2}$/u, ''));
 
+/** The lines of a value, without the white space at their ends. */
+const linesOf = (value: string): string[] => value.split(/[\r\n]+/).map((line) => line.trim());
+
 /** Put a value in the mask map (lists and maps are walked down: each single value goes in, and each name that is a secret itself). */
 export function addSecret(value: unknown, o: MaskOptions = {}): void {
   const added: string[] = [];
@@ -264,7 +268,7 @@ export function addSecret(value: unknown, o: MaskOptions = {}): void {
       const inOne = text.replace(/[\r\n]+/g, '');
       if (inOne === text) return;
       // And a comparison, a log or a page may show a line of it alone: a long one with a digit is a secret too.
-      for (const part of [inOne, ...text.split(/[\r\n]+/).filter((line) => knownApart(bareOf(line)))]) {
+      for (const part of [inOne, ...linesOf(text).filter((line) => knownApart(bareOf(line)))]) {
         add(part.trim());
         (masks.get(text)!.written ??= new Set()).add(part.trim());
       }
@@ -513,6 +517,8 @@ interface MaskedNow {
   begun: readonly Begun[];
   /** The values alone. */
   values: ReadonlySet<string>;
+  /** Of each of several lines, these. */
+  several: readonly string[][];
   /** Whether one of them begins so, and where a text shows one in part at its ends, each made once something asks. */
   begins?: ReturnType<typeof beginningOf>;
   edges?: ReturnType<typeof edgesOf>;
@@ -537,6 +543,9 @@ function maskedNow(): MaskedNow {
         begun ? [{ value, anyCase, least: begun.least }] : [],
       ),
       values: new Set(whole.map((m) => m.value)),
+      several: whole
+        .map((m) => linesOf(m.value).filter((line) => line.length >= 3))
+        .filter((lines) => lines.length > 1),
     };
   }
   return made;
@@ -571,7 +580,7 @@ export const maskKnown = (text: string): string => {
   const edges = (now.edges ??= edgesOf(now.whole));
   const mask = (said: string) =>
     maskCut(
-      maskAll(withoutParts(said, edges(said, 'said')), now.whole, now.begun),
+      maskCompared(maskAll(withoutParts(said, edges(said, 'said')), now.whole, now.begun), now.several),
       (words, at) => begins()(words, at),
       (cut) => begins().inGroups(cut),
     );

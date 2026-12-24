@@ -139,6 +139,24 @@ test('a text is masked by what is told of secrets however a file writes one, and
     assert.equal(secrets.maskIn(text), want);
 });
 
+test('a secret in the address of an old page is known in whatever alphabet that writes, beside others too', () => {
+  const secrets = told('ключ-7Ж', '密码模式9', 'パスワード7');
+  for (const [text, want] of [
+    ['/a?q=%EA%EB%FE%F7-7%C6&n=%C6', '/a?q=******&n=%C6'],
+    ['"/a?q=%C3%DC%C2%EB%C4%A3%CA%BD9"', '"/a?q=******"'],
+    [
+      `/a?q=%83p%83X%83%8F%81%5B%83h7 ${'/a?n=1 '.repeat(9000)}/b/%25cb%25cc%25c0%25de-7%25f6`,
+      `/a?q=****** ${'/a?n=1 '.repeat(9000)}/b/******`,
+    ],
+  ])
+    assert.equal(secrets.maskIn(text), want);
+  // Where Playwright cut it: how it begins, and no letter that was cut in two.
+  assert.equal(
+    secrets.maskIn('waiting for response "https://shop.test/orders?q=%83p%83X%83%8F%8\u2026"'),
+    'waiting for response "https://shop.test/orders?q=******\u2026"',
+  );
+});
+
 test('how a secret begins is masked where Playwright cut a text inside it, however that writes it', () => {
   const secrets = told(
     'Fjordkelp & Vexquill99 zorbat',

@@ -25,15 +25,15 @@ test('how a secret begins is masked from the letter on that a test told, and wha
 test('of a value this process knows itself how it begins is found between tags and in groups too', () => {
   addSecret('4539148803436467');
   const parts = new ShownParts();
-  const said = 'Card <b>4539</b>148, 4539 1488 03';
+  const said = 'Card <b>4539</b>148, 4539 14, 45 39 1';
   assert.equal(parts.maskIn(said), said);
   const begun = (least: number) =>
     parts.learn(event({ ...toldOf([]), begun: { of: hashSecret('4539148803436467'), least } }));
   begun(6);
-  assert.equal(parts.maskIn(said), 'Card <b>******</b>, 4539 1488 03');
+  assert.equal(parts.maskIn(said), 'Card <b>******</b>, ******, 45 39 1');
   // One that is told again from fewer letters on is masked from there.
   begun(4);
-  assert.equal(parts.maskIn(said), 'Card <b>******</b>, ******');
+  assert.equal(parts.maskIn(said), 'Card <b>******</b>, ******, ******');
   begun(5);
   assert.equal(parts.maskIn('ends in 4539'), 'ends in ******', 'it stays the fewest');
 });

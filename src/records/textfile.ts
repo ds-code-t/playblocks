@@ -6,6 +6,7 @@
 // changed; nor in a file longer than one text may be, half a gigabyte.
 import { constants, isUtf8 } from 'node:buffer';
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
+import { alphabet, ALPHABETS } from '../template/index.ts';
 
 /** The kinds that say of themselves that they are a text, whatever stands in it. An `openxml` is a packed file. */
 const SAYS_TEXT = /^text\/|json|markdown|[-/+]xml/;
@@ -34,36 +35,71 @@ const saysText = (bytes: Buffer, kind: string): boolean =>
   (bytes[0] === 0xff && bytes[1] === 0xfe) ||
   (bytes[0] === 0xfe && bytes[1] === 0xff);
 
-/** Bytes as a text, and that text, once it is changed, as bytes: those that are no letter come back as they were. */
-type Way = (bytes: Buffer) => { text: string; back: (text: string) => Buffer };
+/** Bytes as a text, and that text, once it is changed, as bytes: those that are no letter come back as they were; nothing where they are no such text. */
+type Way = (bytes: Buffer) => { text: string; back: (text: string) => Buffer } | undefined;
 
 const inUtf8: Way = (bytes) => ({ text: bytes.toString('utf8'), back: (text) => Buffer.from(text, 'utf8') });
 
-/** The alphabets an older program writes in, each letter a byte: of Western Europe, Central Europe, Russia, Greece, Turkey and the Baltic. */
-const ALPHABETS = [
-  ...['windows-1252', 'windows-1250', 'windows-1251', 'koi8-r', 'ibm866'],
-  ...['windows-1253', 'windows-1254', 'windows-1257'],
-];
 /** Letters nobody writes in stand for the bytes an alphabet has none for. */
 const NOBODYS = 0xf700;
-
-/** One of them, which a text is read in and written back in. */
-const inAlphabet = (name: string): Way => {
-  const read = new TextDecoder(name);
-  const letters = Array.from({ length: 128 }, (_, i) => {
-    const letter = read.decode(Uint8Array.of(128 + i));
-    return letter === '\ufffd' ? String.fromCharCode(NOBODYS + i) : letter;
-  });
-  const byteOf = new Map(letters.map((letter, i) => [letter, String.fromCharCode(128 + i)]));
-  return (bytes) => ({
-    text: bytes.toString('latin1').replace(/[\x80-\xff]/g, (c) => letters[c.charCodeAt(0) - 128]),
-    back: (text) =>
-      Buffer.from(
-        text.replace(/[^\0-\x7f]/g, (c) => byteOf.get(c) ?? '?'),
-        'latin1',
-      ),
-  });
-};
+/**
+ * An older program's alphabet, which a text is read in and written back in. One of two bytes a letter has a letter
+ * for most of what another one has: a text is written in it where next to none of its bytes are left over.
+ */
+const inAlphabet =
+  (name: string): Way =>
+  (bytes) => {
+    const { codes, bytesOf, firsts, twice } = alphabet(name);
+    const isFirst = Uint8Array.from({ length: 256 }, (_, b) => (firsts.includes(b) ? 1 : 0));
+    const letters = new Uint16Array(bytes.length);
+    /** Of a letter that is there twice, how this text writes it. */
+    const own = new Map<number, number>();
+    let to = 0;
+    let past = 0;
+    let none = 0;
+    for (let i = 0; i < bytes.length; i++) {
+      const b = bytes[i];
+      if (b < 128) {
+        letters[to++] = b;
+        continue;
+      }
+      past++;
+      const pair = isFirst[b] ? b * 256 + bytes[i + 1] : 0;
+      const it = codes[pair] ? pair : b;
+      const code = codes[it];
+      if (code && twice.has(it) && !own.has(code)) own.set(code, it);
+      if (code && (own.get(code) ?? it) === it) {
+        if (it > 255) i++;
+        if (code > 0xffff) letters[to++] = 0xd800 + ((code - 0x10000) >> 10);
+        letters[to++] = code > 0xffff ? 0xdc00 + (code & 0x3ff) : code;
+        continue;
+      }
+      if (!code) none++;
+      // The other of two would not come back as it was: its bytes stay, both of them.
+      for (const loose of it > 255 ? [b, bytes[++i]] : [b])
+        letters[to++] = loose < 128 ? loose : NOBODYS + loose - 128;
+    }
+    if (firsts.length && none > 1 + past / 25) return undefined;
+    return {
+      text: Buffer.from(letters.buffer, 0, to * 2).toString('utf16le'),
+      back(text) {
+        const out = Buffer.allocUnsafe(text.length * 2);
+        let end = 0;
+        for (const c of text) {
+          const code = c.codePointAt(0)!;
+          const as =
+            code < 128
+              ? code
+              : code >= NOBODYS && code < NOBODYS + 128
+                ? code - NOBODYS + 128
+                : (own.get(code) ?? bytesOf.get(code));
+          if (as !== undefined && as > 255) out[end++] = as >> 8;
+          out[end++] = as === undefined ? 63 : as & 255;
+        }
+        return out.subarray(0, end);
+      },
+    };
+  };
 
 /** Two bytes a letter, the low one first or last; a last byte alone is half a letter. */
 const inPairs =
@@ -130,7 +166,7 @@ const NO_LETTER = /[\0-\x06\x0e-\x1a\x1c-\x1f\x7f-\x9f]|[\p{Cs}\p{Co}\p{Cn}]/gu;
 function pairsIn(bytes: Buffer): Way[] {
   const head = bytes.subarray(0, HEAD);
   return [inPairs(false), inPairs(true)].filter((way) => {
-    const { text } = way(head);
+    const { text } = way(head)!;
     return text.length > 1 && (text.match(NO_LETTER)?.length ?? 0) <= text.length / 25;
   });
 }
@@ -157,9 +193,9 @@ function waysOf(bytes: Buffer, kind: string): Way[] {
 export function changedText(bytes: Buffer, change: (text: string) => string, kind = ''): Buffer | undefined {
   let now = bytes;
   for (const way of waysOf(bytes, kind)) {
-    const { text, back } = way(now);
-    const as = change(text);
-    if (as !== text) now = back(as);
+    const said = way(now);
+    const as = said && change(said.text);
+    if (said && as !== said.text) now = said.back(as!);
   }
   return now === bytes ? undefined : now;
 }

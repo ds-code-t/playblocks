@@ -303,7 +303,7 @@ export function uiaToMarkup(root: UiaNode, ids: RuntimeRefs = new RuntimeRefs())
       // Offscreen but laid out (scrolled away): keep the box so reveal can scroll to it.
       rects.set(ref, n.rect);
       a.push(`data-pb-box="${n.rect[0] - ox},${n.rect[1] - oy},${n.rect[2]},${n.rect[3]}"`);
-    }
+    } else if (!n.offscreen && !n.rect?.some(Boolean)) a.push('data-pb-unplaced="1"');
     if (n.enabled === false) a.push('disabled');
     if (n.focused) a.push('data-pb-focused="1"');
     if (n.toggle) {

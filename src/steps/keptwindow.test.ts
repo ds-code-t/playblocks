@@ -8,9 +8,11 @@ import { test } from 'node:test';
 import type { TestInfo } from '@playwright/test';
 import { paintedOver } from '../driver-browser/index.ts';
 import { RecordedUiaBackend, WindowsDriver } from '../driver-windows/index.ts';
+import { withScope } from '../data/index.ts';
 import { decodePng, encodePng } from '../select/index.ts';
+import { profile } from '../settings/index.ts';
 import { addSecret, screenMasks } from '../template/index.ts';
-import { keptWindow, sought } from './maskshot.ts';
+import { keptPart, keptWindow, sought } from './maskshot.ts';
 import { driverHost } from './ondriver.ts';
 import { finishPictures, holdPicture, ofWindow } from './pictured.ts';
 
@@ -92,6 +94,33 @@ const ASTRAY: Record<string, [way: number[], slides?: number[]]> = {
   'the window slides over the screen': [[200], [0, 40, 80, 120]],
   'the window is away and back': [[200], [0, 40, 0]],
 };
+
+test('a picture of one element holds the whole of it, also where it glides as it is pictured', async () => {
+  const { rect } = named(tree(), 'Due');
+  /** The picture's red, all of it and what of it is in the box that is told, and how high that is. */
+  const partOf = async (...how: Parameters<typeof gliding>) => {
+    const host = await gliding(...how);
+    const read = await host.snap();
+    const { ref } = read.nodes.find((n) => n.name === 'Due by hand')!;
+    const { pic, box } = await keptPart(host, read, ref);
+    const { data } = decodePng(pic.png);
+    let inside = 0;
+    for (let y = Math.max(0, box!.y); y < Math.min(H, box!.y + box!.h); y++)
+      for (let x = Math.max(0, box!.x); x < Math.min(W, box!.x + box!.w); x++)
+        inside += Number(data[(y * W + x) * 4 + 1] !== 255);
+    return { all: pixels(pic.png).red, inside, high: box!.h };
+  };
+  const still = await partOf([200]);
+  assert.deepEqual([still.inside, still.high], [still.all, rect[3]]);
+  assert.ok(still.all > 0);
+  for (const how of [[GLIDES], ASTRAY['pushed down and back'], ASTRAY['still on its way there']] as const) {
+    const moved = await partOf(...(how as Parameters<typeof gliding>));
+    assert.equal(moved.inside, moved.all, String(how));
+    assert.ok(moved.all > 0 && moved.high < H / 2, `${how}: ${moved.high}`);
+  }
+  // One that comes to rest is told where it rests.
+  assert.equal((await partOf([420, 380, 340, 320, 300, 260])).high, rect[3]);
+});
 
 test('a value that is found later to be a secret is told where it stood on its way', async () => {
   const later = async (...how: Parameters<typeof gliding>) => {
@@ -181,20 +210,32 @@ const HELD: Record<string, [holds: (key: string) => Uia, drawn: Rect[]]> = {
     [LINE],
   ],
   'a button': [(key) => el('Button', key, LINE, {}, el('Text', key, undefined, AWAY)), [LINE]],
+  // The app has it on the screen and does not say where: it stands in what is next round it.
+  'a text with no place of its own': [
+    (key) =>
+      el(
+        'Pane',
+        '',
+        [50, 50, 400, 300],
+        {},
+        el('Group', 'Notes', LINE, {}, el('Pane', '', undefined, {}, el('Text', key))),
+      ),
+    [LINE],
+  ],
   'a cell': [
     (key) => el('DataItem', 'Row 1', LINE, {}, el('Cell', '', LINE, { value: key }, el('Text', key))),
     [LINE],
   ],
 };
 /** A drop-down that holds it and shows another. */
-const SHOWS_ANOTHER = (key: string): Uia =>
+const SHOWS_ANOTHER = (key: string, how: Partial<Uia> = AWAY): Uia =>
   el(
     'ComboBox',
     'Account',
     LINE,
     { value: 'Other', expand: 'Collapsed' },
-    el('ListItem', key, undefined, AWAY),
-    el('ListItem', 'Other', undefined, { selected: true, ...AWAY }),
+    el('ListItem', key, undefined, how),
+    el('ListItem', 'Other', undefined, { selected: true, ...how }),
   );
 
 test('what draws a masked value itself is painted over, though what is in it says the same', async () => {
@@ -223,8 +264,13 @@ test('what draws a masked value itself is painted over, though what is in it say
     }
     assert.ok(covered, what);
   }
-  const other = await kept(SHOWS_ANOTHER('Kx9QzTr4-secret-0'), []);
-  assert.equal(other.covered, false, 'a drop-down that shows another');
+  const key = 'Kx9QzTr4-secret-0';
+  for (const how of [AWAY, {}]) {
+    const other = await kept(SHOWS_ANOTHER(key, how), []);
+    assert.equal(other.covered, false, 'a drop-down that shows another');
+  }
+  const away = await kept(el('Group', 'Notes', LINE, {}, el('Text', key, undefined, AWAY)), []);
+  assert.equal(away.covered, false, 'one that the app says is off the screen');
 });
 
 test("a masked value in an app's window is painted over, and nothing else is", async () => {
@@ -244,6 +290,21 @@ test("a masked value in an app's window is painted over, and nothing else is", a
   // Nothing of it is anywhere: the picture is as it came.
   const none = await keptWindow(await gliding([undefined]));
   assert.deepEqual([none.covered, pixels(none.png).over], [false, 0]);
+});
+
+test('where pictures hide nothing a window is pictured once, as it is, and never read for that', async () => {
+  const host = await gliding([200]);
+  let [read, taken] = [0, 0];
+  const [snap, take] = [host.snap.bind(host), host.driver.screenshot.bind(host.driver)];
+  host.snap = () => (read++, snap());
+  host.driver.screenshot = () => (taken++, take());
+  const pic = await withScope('test', 'nothing is hidden', () => {
+    profile({ maskScreenshots: false });
+    return keptWindow(host);
+  });
+  assert.deepEqual([read, taken, pic.covered, pic.looks], [0, 1, false, []]);
+  assert.deepEqual(pixels(pic.png).over, 0);
+  assert.ok(pixels(pic.png).red > 0);
 });
 
 test('nor does it show where the window glides as it is pictured', async () => {

@@ -100,6 +100,8 @@ export function stoodKeeper(
   roots: () => ShadowRoot[],
   /** The shadow root of an element, a closed one that was taken up too. */
   rootIn: (el: Element) => ShadowRoot | null,
+  /** Told of each animation it sees run. */
+  runs: (a: Animation) => void,
   contentWords: (el: Element, content: string) => string | undefined,
   clipsAll: (clip: string, clipPath: string) => boolean,
   /** Whether words drawn so are seen (`src/driver/ink.ts`). */
@@ -703,6 +705,7 @@ export function stoodKeeper(
       const el = (a.effect as KeyframeEffect | null)?.target;
       if (!el || a.playState === 'finished') continue;
       moving = true;
+      runs(a);
       if (keptOf(el)) shown(el);
       ran.add(el);
     }

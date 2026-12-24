@@ -9,8 +9,8 @@
 // A view transition is told as one that may have moved anything, on another leg at each moment: while it
 // runs the page shows a picture of how it was. So is what a style moves by a property of the page's own
 // (`--x`), which whatever reads that property goes with, and an accordion that opens or shuts, whose move the
-// browser lists nowhere. Told of nobody, so not told here: such a property where its `@keyframes` stand in a
-// sheet of another site.
+// browser lists nowhere. Where the `@keyframes` stand in a sheet of another site, which nobody can read, it is
+// told so until each part of its way was seen with no such property changed.
 
 /** One thing that turns, at one moment. */
 export interface Turning {

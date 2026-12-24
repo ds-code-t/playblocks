@@ -211,6 +211,105 @@ export function goesOn(
   return { end: to, tags: (text.slice(end, to).match(TAGS) ?? []).join('') };
 }
 
+/** So many letters of how a value begins, in groups, are no words of the page's own though no digit is among them. */
+const NO_WORDS = 6;
+/** How a long value begins, as it is looked for in groups. */
+interface Head {
+  value: string;
+  flags: string;
+  /** Its first letters and digits, as many as tell it, in small letters: a shorter word of them is a first group. */
+  letters: string;
+  /** A pattern of these in groups, and how many signs of the value they are. */
+  source: string;
+  many: number;
+}
+const headsMade = new Map<string, Head | null>();
+/** That of one value, made once: from `least` letters on, four at the fewest with a digit among them; none for a short one. */
+function headOf({ value, anyCase, least }: Begun): Head | null {
+  const key = `${least} ${anyCase} ${value}`;
+  let made = headsMade.get(key);
+  if (made === undefined) {
+    if (headsMade.size > 1000) headsMade.clear();
+    made = null;
+    if (knownApart(bareOf(value))) {
+      const chars = [...seenLetters(value).text];
+      const at = [...chars.keys()].filter((i) => LETTER.test(chars[i]));
+      const digit = at.findIndex((i) => /\p{N}/u.test(chars[i]));
+      const first = at.slice(0, Math.max(least, LEAST_GROUP, Math.min(digit + 1, NO_WORDS)));
+      made = {
+        value,
+        flags: anyCase ? 'yi' : 'y',
+        letters: bareOf(first.map((i) => chars[i]).join('')),
+        source: first.map((i) => letter(chars[i])).join(GROUPS),
+        many: first.at(-1)! + 1,
+      };
+    }
+    headsMade.set(key, made);
+  }
+  return made;
+}
+
+/** What a file writes for a sign that parts words (`%20`, `\\n`): the letters in it begin no word. */
+const CODED = /%[0-9a-f]{2}|\\(?:u[0-9a-f]{4}|[nrtbf])/iy;
+/** The words of a text, each from and up to, that are shorter than so many letters. */
+function* shortWords(text: string, most: number): Generator<[from: number, to: number]> {
+  let from = -1;
+  for (let i = 0; i <= text.length; i++) {
+    const code = text.charCodeAt(i);
+    const small = code | 32;
+    const plain = (small >= 97 && small <= 122) || (code >= 48 && code <= 57);
+    if (plain || (code > 127 && LETTER.test(text[i]))) {
+      if (from < 0) from = i;
+      continue;
+    }
+    if (from >= 0 && i - from < most) yield [from, i];
+    from = -1;
+    if (code !== 37 && code !== 92) continue;
+    CODED.lastIndex = i;
+    if (CODED.test(text)) i = CODED.lastIndex - 1;
+  }
+}
+
+/**
+ * A text with how long values begin masked where their first letters stand in groups (`S7 MD`): from the start of
+ * a word on. Its short words are looked through once, however many values there are.
+ */
+function maskGroupsBegun(text: string, begun: readonly Begun[]): string {
+  const by = new Map<string, Head[]>();
+  let most = 0;
+  for (const m of begun) {
+    const head = headOf(m);
+    if (!head) continue;
+    most = Math.max(most, head.letters.length);
+    for (let n = 1; n < head.letters.length; n++) {
+      const group = head.letters.slice(0, n);
+      const like = by.get(group);
+      if (like) like.push(head);
+      else by.set(group, [head]);
+    }
+  }
+  let out = '';
+  let done = 0;
+  for (const [from, to] of by.size ? shortWords(text, most) : []) {
+    const heads = from < done ? undefined : by.get(text.slice(from, to).toLowerCase());
+    let end = 0;
+    let tags = '';
+    for (const { value, flags, source, many } of heads ?? []) {
+      const start = pattern(source, flags);
+      start.lastIndex = from;
+      const m = start.exec(text);
+      const got = m && goesOn(text, value, many, start.lastIndex, flags);
+      if (!got || got.end <= end || LETTER.test(text.charAt(got.end))) continue;
+      end = got.end;
+      tags = (m[0].match(TAGS) ?? []).join('') + got.tags;
+    }
+    if (!end) continue;
+    out += text.slice(done, from) + MASK + tags;
+    done = end;
+  }
+  return done ? out + text.slice(done) : text;
+}
+
 /** The letters of a value that stand in a text from `at` on: how many, where they end, and the tags between. */
 function run(
   text: string,
@@ -356,19 +455,13 @@ export interface Begun extends Masked {
 }
 
 /** A text with each beginning of a secret masked, as many of its letters as stand there; `own`: PlayBlocks wrote it, and its own words stay. */
-export function maskBegun(
-  text: string,
-  { value, anyCase, least }: Begun,
-  shown = bare(text),
-  own = false,
-): string {
+function maskBegun(text: string, { value, anyCase, least }: Begun, shown = bare(text), own = false): string {
   const letters = lettersOf(value);
   if (letters.length <= least) return text;
   const leaves = own ? inOwnWord(text) : undefined;
+  if (!knownApart(bareOf(value))) return maskFrom(text, letters, least, anyCase, MASK, shown, leaves);
   // A page writes a long one in groups as it is typed (`4539 148`).
-  const until = knownApart(bareOf(value))
-    ? (many: number, end: number) => goesOn(text, value, many, end, anyCase ? 'yi' : 'y')
-    : undefined;
+  const until = (many: number, end: number) => goesOn(text, value, many, end, anyCase ? 'yi' : 'y');
   return maskFrom(text, letters, least, anyCase, MASK, shown, leaves, until);
 }
 
@@ -384,7 +477,51 @@ export function maskAll(
   const shown = bare(out);
   for (const m of whole) out = maskWhole(out, m, MASK, shown);
   for (const m of begun) out = maskBegun(out, m, shown, own);
-  return out;
+  return maskGroupsBegun(out, begun);
+}
+
+/** A colour's code in a text for a terminal, and all of them at a line's ends. */
+const COLOUR = String.raw`\u001b\[[\d;]*m`;
+const IN_COLOUR = new RegExp(`^((?:${COLOUR})*)(.*?)((?:${COLOUR})*)$`, 's');
+/** How a line begins where two texts are compared, and that one is among these: what was expected, what came, or both. */
+const COMPARED = /^[-+ ] /;
+const IS_COMPARED = new RegExp(`^(?:${COLOUR})*[-+] `, 'm');
+/** From where on a line says these words and nothing beside them, but for what stands in front of a quote or behind one. */
+function saysAlone(line: string, words: string): number {
+  for (let at = line.indexOf(words); at >= 0; at = line.indexOf(words, at + 1)) {
+    const [before, after] = [line.slice(0, at), line.charAt(at + words.length)];
+    if ((!before.trim() || /["'`]$/.test(before)) && /^["'`]?$/.test(after)) return at;
+  }
+  return -1;
+}
+/**
+ * A text without the lines of a value of several where it compares two texts line by line, which sets others
+ * between them (`- first line`, `+ other`, `- last line`). `several` are the lines of each; a word that is one
+ * may be the page's own, so one of them stays where no other is there, nor one that was masked by itself.
+ */
+export function maskCompared(text: string, several: readonly (readonly string[])[]): string {
+  if (!several.length || !IS_COMPARED.test(text)) return text;
+  const lines = text.split('\n').map((line) => {
+    const [, before, words, after] = IN_COLOUR.exec(line)!;
+    // One that a colour parts is told without that.
+    const plain = words.replace(new RegExp(COLOUR, 'g'), '');
+    return { line, before, said: COMPARED.test(plain) ? plain : '', after };
+  });
+  const gone = lines.some((l) => l.said && saysAlone(l.said.slice(2), MASK) >= 0);
+  for (const own of several) {
+    const found = lines.flatMap((l) => {
+      const words = l.said && own.find((one) => saysAlone(l.said.slice(2), one) >= 0);
+      return words ? [{ l, words }] : [];
+    });
+    const others = gone && own.some((one) => knownApart(bareOf(one))) ? 1 : 0;
+    if (new Set(found.map((f) => f.words)).size + others < 2) continue;
+    for (const { l, words } of found) {
+      const at = saysAlone(l.said.slice(2), words) + 2;
+      l.said = l.said.slice(0, at) + MASK + l.said.slice(at + words.length);
+      l.line = l.before + l.said + l.after;
+    }
+  }
+  return lines.map((l) => l.line).join('\n');
 }
 
 /** The fewest letters of a beginning that are masked where a text was cut: fewer tell next to nothing. */

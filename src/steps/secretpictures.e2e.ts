@@ -341,6 +341,11 @@ test.describe('cleared since', () => {
     expect(1).toBe(2);
   });
 });
+// So does one that a script moves by an animation of its own, again and again, and that stands still by then.
+test.describe('stopped since', () => {
+  test.afterEach(({ page }) => page.evaluate('clearInterval(window.go); document.getAnimations().forEach((a) => a.cancel())'));
+  test('by a script of animations', ({ page }) => light(page, pages.animated.replace('setInterval', 'window.go = setInterval').replace('], 70)', '], 180)')));
+});
 test.describe('turned since', () => {
   test.afterEach(({ page }) => page.evaluate('document.getAnimations()[0].currentTime = 16000'));
   test('by a style', ({ page }) => light(page, pages.turning.replace('260ms', '20s')));
@@ -349,12 +354,12 @@ test.describe('turned since', () => {
   });
   await assert.rejects(
     runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: SECRET }),
-    /4 failed, 16 passed/,
+    /5 failed, 16 passed/,
   );
   const pictures = (await picturesOf(t, dir)).filter((p) =>
     /^test-results\/.*test-(finished|failed)-/.test(p.name),
   );
-  assert.equal(pictures.length, 20);
+  assert.equal(pictures.length, 21);
   assert.deepEqual(
     pictures.filter((p) => p.red),
     [],

@@ -258,6 +258,13 @@ const wordsIn = (row: object): [string, unknown][] =>
   Object.entries(row).filter(
     ([k, v]) => !OWN_FIELDS.has(k) && (typeof v === 'string' || typeof v === 'object'),
   );
+/**
+ * What a row says, before it is masked, is followed as what one element does: a page may write a secret letter by
+ * letter in its console, or in what it asks a server, alone.
+ */
+function followWords(row: { kind: WatchKind }): void {
+  for (const [k, v] of wordsIn(row)) if (typeof v === 'string') masker.follow(v, `${row.kind} ${k}`);
+}
 /** A row, or a part of one, whose page's words are masked in place. */
 function maskWords(row: Record<string, unknown>, less?: (text: string) => string): void {
   for (const [k, v] of wordsIn(row)) row[k] = words(v, less);
@@ -537,6 +544,7 @@ export class Watch {
       ...(step ? { step: step.title, stepRef: step.ref } : {}),
     } as WatchRow;
     for (const [k, v] of Object.entries(row)) if (v === undefined || v === '') delete row[k];
+    followWords(row);
     maskWords(row);
     if (from) this.#from.set(row, from);
     this.rows.push(row);
@@ -559,7 +567,10 @@ export class Watch {
    * alone, and other files of the run hold what it said.
    */
   hearAgain(): void {
-    for (const row of this.rows) for (const [, v] of wordsIn(row)) masker.withoutTyped(v);
+    for (const row of this.rows) {
+      followWords(row);
+      for (const [, v] of wordsIn(row)) masker.withoutTyped(v);
+    }
   }
 
   /**

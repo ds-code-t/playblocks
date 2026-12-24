@@ -1,5 +1,5 @@
 // A key that a page says in groups in one place alone, where a person sees it last or not at all: its address, a
-// style, what it asks a server, an element out of sight, a line that is cut in its middle. Each test knows
+// style, what it asks a server, an element out of sight, its console letter by letter, a line that is cut in its middle. Each test knows
 // its key only from its last line, or from its first, and no file of the run holds a group of it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -10,6 +10,10 @@ const CONFIG = `import { defineConfig } from 'playblocks';
 export default defineConfig({ workers: 2, reporter: [['playblocks/reporter'], ['json', { outputFile: 'own.json' }],
   ['html', { open: 'never', outputFolder: 'html' }], ['blob', { outputDir: 'blob' }]] });
 `;
+
+/** The same with one letter more each time, as a page that types it by itself does, and says it nowhere else. */
+const byLetters = (does: string) =>
+  `{ let n = 0; const go = setInterval(() => { n++; ${does}; if (n > 11) clearInterval(go) }, 25) }`;
 
 /** What each page does with its key, in groups (`g`), as a script of its own. */
 const PLACES: Record<string, string> = {
@@ -33,6 +37,8 @@ const PLACES: Record<string, string> = {
   'one wrong': "console.error('word '.repeat(23) + g + ' end')",
   written:
     "{ const p = add('<p></p>'); let n = 0; const go = setInterval(() => { p.textContent = 'Typing ' + g.slice(0, ++n); if (n > 11) { clearInterval(go); p.remove() } }, 25) }",
+  'told so far': byLetters("console.log('Typing ' + g.slice(0, n))"),
+  'asked so far': byLetters("fetch('/find?q=' + encodeURIComponent(g.slice(0, n))).catch(() => {})"),
 };
 
 const LETTERS = '23456789ABCDEFGHJKMNPQRSTVWXYZ';

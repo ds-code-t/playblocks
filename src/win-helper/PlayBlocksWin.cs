@@ -649,6 +649,23 @@ namespace PlayBlocks.Win {
       if (type == "Text") { string t = Msaa.Text(new IntPtr(hwnd)); if (!string.IsNullOrEmpty(t) && !Same(t, name)) n["winText"] = t; }
     }
 
+    // A list of thousands gives the first of its elements, and past them those that stand in it on the screen: a
+    // person sees and presses these, and a picture of the window shows them.
+    const int FirstOf = 2000, MostOf = 4000;
+    static bool InSight(AutomationElement.AutomationElementInformation c, System.Windows.Rect list) {
+      System.Windows.Rect r = c.BoundingRectangle;
+      return !c.IsOffscreen && !r.IsEmpty && r.Width > 0 && r.Height > 0 && !list.IsEmpty && r.IntersectsWith(list);
+    }
+    static void PastFirst(AutomationElement e, System.Windows.Rect list, List<object> kids, int depth) {
+      HashSet<string> had = new HashSet<string>();
+      foreach (object k in kids) had.Add((string)((Dictionary<string, object>)k)["runtimeId"]);
+      Condition shows = new AndCondition(Automation.ControlViewCondition, new PropertyCondition(AutomationElement.IsOffscreenProperty, false));
+      foreach (AutomationElement ch in e.FindAll(TreeScope.Children, shows)) {
+        if (kids.Count >= MostOf) return;
+        if (!had.Contains(Rid(ch)) && InSight(ch.Current, list)) kids.Add(Dump(ch, depth));
+      }
+    }
+
     static Dictionary<string, object> Dump(AutomationElement e, int depth) {
       AutomationElement.AutomationElementInformation c = e.Current;
       Dictionary<string, object> n = new Dictionary<string, object>();
@@ -675,8 +692,8 @@ namespace PlayBlocks.Win {
       if (depth < 40) {
         List<object> kids = new List<object>();
         AutomationElement ch = w.GetFirstChild(e);
-        while (ch != null && kids.Count < 2000) { kids.Add(Dump(ch, depth + 1)); ch = w.GetNextSibling(ch); }
-        if (ch != null) n["cut"] = "children";
+        while (ch != null && kids.Count < FirstOf) { kids.Add(Dump(ch, depth + 1)); ch = w.GetNextSibling(ch); }
+        if (ch != null) { n["cut"] = "children"; PastFirst(e, c.BoundingRectangle, kids, depth + 1); }
         if (kids.Count > 0) n["children"] = kids;
       } else if (w.GetFirstChild(e) != null) n["cut"] = "children";
       return n;
@@ -740,7 +757,11 @@ namespace PlayBlocks.Win {
       AutomationElementCollection children = e.CachedChildren;
       if (depth < 40) {
         List<object> kids = new List<object>();
-        foreach (AutomationElement ch in children) { if (kids.Count >= 2000) { n["cut"] = "children"; break; } kids.Add(DumpCached(ch, depth + 1)); }
+        foreach (AutomationElement ch in children) {
+          if (kids.Count >= FirstOf) n["cut"] = "children";
+          if (kids.Count >= MostOf) break;
+          if (kids.Count < FirstOf || InSight(ch.Cached, c.BoundingRectangle)) kids.Add(DumpCached(ch, depth + 1));
+        }
         if (kids.Count > 0) n["children"] = kids;
       } else if (children.Count > 0) n["cut"] = "children";
       return n;

@@ -115,6 +115,18 @@ test('led elsewhere', async ({ page, context }) => {
     await pb('click the "Save" Button');
   });
 });
+test('led elsewhere, from a phrase that fails', async ({ page }) => {
+  await web(page);
+  await pb('open the "Orders" App');
+  await pb('switch to the 1st Browser');
+  // The line that leads the test away goes first, and the one round it asks where the phrase was.
+  await pb('whenever a phrase ends, save the title as "after"', async () => {
+    await pb('whenever a phrase ends, switch to the "Orders" App', async () => {
+      await pb('try click the "Nope" Button', { timeout: 200 });
+    });
+  });
+  await pb('ensure "{{after}}" is "Web"');
+});
 test('hooks', async ({ page, context }) => {
   await web(page);
   const other = await context.newPage();
@@ -127,6 +139,11 @@ test('hooks', async ({ page, context }) => {
     await pb('click the "Save" Button in the "Orders" App');
   });
   await pb('ensure "{{at}}" is "Web"');
+  // A timer that is due as a phrase ends runs its line where that phrase was done.
+  await pb('whenever every 1 millisecond, save the title as "due" once', async () => {
+    await pb('click the "Two" Button, then click the "Save" Button in the "Orders" App');
+  });
+  await pb('ensure "{{due}}" is "Orders"');
   await pb('click {{there}}');
   await pb('whenever a phrase ends, save the 1st Button text as "first"', async () => {
     await pb('in the "Lines" Group in the "Orders" App:', async () => {
@@ -166,7 +183,7 @@ test('what a run keeps beside a line is of the place it was done in', async (t) 
     JSON.stringify({ states: [orders, { ...orders, children: [...orders.children, dialog] }] }),
   );
   const env = { ...process.env, PLAYBLOCKS_UIA_FIXTURE: window };
-  await assert.rejects(runTests(dir, {}, env), /1 failed, 8 passed/);
+  await assert.rejects(runTests(dir, {}, env), /1 failed, 9 passed/);
   const cli = async (...argv: string[]): Promise<string[]> => {
     const e: Envelope = await main(argv, { out: () => {}, cwd: dir, env: {} });
     assert.ok(e.ok, `${argv.join(' ')}: ${JSON.stringify(e.err)}`);
@@ -253,6 +270,18 @@ test('what a run keeps beside a line is of the place it was done in', async (t) 
       ['phrase', 't2'],
     ],
   );
+
+  // The flip book as text names the tab or the app of each picture where there are several.
+  const told = async (title: string) =>
+    (await cli('shots.timeline', run(title))).filter((line) => /^ *step /.test(line));
+  const tabs = log('hooks')
+    .filter((e) => e.k === 'shot')
+    .map(tabOf);
+  assert.ok(new Set(tabs).size === 3, String(tabs));
+  for (const line of await told('hooks')) assert.match(line, / in (?:t1|t2|a1): /);
+  const alone = await told('fails');
+  assert.ok(alone.length > 0);
+  for (const line of alone) assert.doesNotMatch(line, / in a1/);
 
   // What appeared in the app and what failed there are pictures of it, and each picture the log names opens.
   const shots = log('fails').filter((e) => e.k === 'shot');

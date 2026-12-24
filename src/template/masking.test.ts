@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { beginningOf, holdsValue, maskAll, maskBegun, maskCut, maskWhole } from './masking.ts';
+import { beginningOf, type Begun, holdsValue, maskAll, maskCut, maskWhole } from './masking.ts';
+
+/** A text with how one value begins masked. */
+const maskBegun = (text: string, begun: Begun) => maskAll(text, [], [begun]);
 
 const HARD = `P&s"7<w 0>r'd\\é/€`;
 const html = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -91,6 +94,19 @@ test('how a value begins is masked, as many of its letters as stand there', () =
       'a group ends where a word does, and a tag may part two',
     );
   assert.equal(begun('hun ter', 'hunter'), '****** ter', 'a word is in no groups');
+  // In groups of two its first three letters stand in none together.
+  for (const [text, value, want] of [
+    ['is S7 MD, S7-MD-4S and S7 MD 4S Q2!', 'S7MD4SQ2', 'is ******, ****** and ******!'],
+    ['is S7 M of S7 May', 'S7MD4SQ2', 'is S7 M of S7 May'],
+    ['is S7 MDX, S7 MD-4SX', 'S7MD4SQ2', 'is S7 MDX, ******-4SX'],
+    ['XS7 MD, S7 MD4 but, S7, MD', 'S7MD4SQ2', 'XS7 MD, ****** but, S7, MD'],
+    ['<i>S7</i><i>MD</i> /a?k=S7%20MD%204S', 'S7MD4SQ2', '<i>******</i><i></i> /a?k=******'],
+    ['/a?k=key%20S7%20MD and \\nS7 MD', 'S7MD4SQ2', '/a?k=key%20****** and \\n******'],
+    // Of letters alone six are no words of the page's own.
+    ['go to, go to ma, go to ma t4', 'gotomat4', 'go to, ******, ******'],
+    ['45 39 14, 45 3', '4539148803436467', '******, 45 3'],
+  ])
+    assert.equal(begun(text, value), want, 'in groups of two');
   assert.equal(maskBegun('found ZQ7X-v', { value: 'zq7x-vault9', anyCase: true, least: 3 }), 'found ******');
   // A long one (a token of some thousand letters) costs one walk over the text.
   const token = Array.from({ length: 4000 }, (_, i) => (i * 7919).toString(36)).join('');

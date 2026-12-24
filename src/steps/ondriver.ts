@@ -96,7 +96,7 @@ import { actAs, needActing } from './users.ts';
 import type { IfItFails } from './modes.ts';
 import { windowHolds } from './given.ts';
 import { ofWindow, somewhereIn } from './pictured.ts';
-import { keptWindow } from './maskshot.ts';
+import { keptPart, keptWindow } from './maskshot.ts';
 import { nthOf, numberPhrases } from './nth.ts';
 import { keepNamed, type NamePlace, namesPlace, type ToName, toName, wordsAfter } from './nameas.ts';
 import {
@@ -1157,12 +1157,15 @@ function onDriver(
       case 'take a screenshot': {
         const { picture } = testSide(kit, a.word, 'kept with the run');
         const caption = a.value !== undefined ? T(a.value) : a.target ? targetLabel(a.target) : 'screenshot';
-        let box: SNode['box'];
+        let ref: string | undefined;
         if (a.target)
           await surface.each(a, a.target, async (hit) => {
-            box = hit.box;
+            ref = hit.ref;
           });
-        const pic = await keptWindow(h, a.target && h.last);
+        const found = ref && h.last;
+        const { pic, box } = found
+          ? await keptPart(h, found, ref!)
+          : { pic: await keptWindow(h), box: undefined };
         const was = ofWindow(pic);
         if (box)
           await picture(`screenshot: ${caption}`, await partOf(pic.png, box, a.around ?? 0), {

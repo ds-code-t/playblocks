@@ -42,7 +42,8 @@ interface EdgePart {
 }
 type Between = [from: number, to: number];
 
-const casedOf = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, '');
+/** A text's letters and digits alone, in the case they have. */
+export const casedOf = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, '');
 
 /** The parts of these values at the ends of a text; the whole of one is no part. */
 export function edgesOf(values: readonly Masked[]): (text: string, telling: Telling) => EdgePart[] {

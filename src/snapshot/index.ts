@@ -167,6 +167,7 @@ export {
   pageWords,
   readings,
   showsDots,
+  behind,
   showsNow,
   wordsRead,
 } from './shown.ts';

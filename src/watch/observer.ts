@@ -157,6 +157,8 @@ export interface ObserverApi {
   trails(ago: number): string;
   /** So many ms ago something was last written or scrolled here, or a style's move ended. */
   changedAgo(): number;
+  /** What a script moved by an animation of its own since so many ms ago, as JSON (`Turning`): nothing tells of the end of one. */
+  ran(ago: number): string;
   /**
    * Whether the field that has the focus in this document holds a secret, by the definitions of who asks; undefined where no field that takes text has it, or it is where nothing here sees (a closed
    * shadow root nobody took up).
@@ -185,6 +187,7 @@ export function feedObserver(
     styledLetters: (text: string, transform: string) => string,
     roots: () => ShadowRoot[],
     rootIn: (el: Element) => ShadowRoot | null,
+    runs: (a: Animation) => void,
   ) => StoodKeeper,
 ): void {
   const g = globalThis as unknown as Record<string, unknown>;
@@ -553,13 +556,14 @@ export function feedObserver(
     (/^cubic-bezier\((.+)\)$/.exec(easing)?.[1] ?? '')
       .split(',')
       .some((n, i) => i % 2 === 1 && (Number(n) < 0 || Number(n) > 1));
+  /** The page's `@keyframes`, by name, and those of them that set a property of its own; looked for again once there are more rules or fewer. */
+  let keyframes = { rules: -1, all: new Set<string>(), own: new Set<string>() };
   /**
-   * The page's `@keyframes` that set a property of its own (`--x`), by name: an effect leaves that out of
-   * what it says it draws, and whatever reads the property moves by it. Looked for again once there are
-   * more rules or fewer; those of a sheet from elsewhere that the browser lets nobody read are not known.
+   * Whether the `@keyframes` of a name set a property of the page's own (`--x`): an effect leaves that out of what
+   * it says it draws, and whatever reads the property moves by it. Undefined where they stand in a sheet from
+   * elsewhere, which the browser lets nobody read.
    */
-  let ownProperties: { rules: number; names: Set<string> } = { rules: -1, names: new Set() };
-  const setsOwnProperty = (name: string): boolean => {
+  const setsOwnProperty = (name: string): boolean | undefined => {
     const rulesOf = (of: { cssRules: CSSRuleList } | null | undefined): CSSRule[] => {
       try {
         return Array.from(of?.cssRules ?? []);
@@ -570,25 +574,62 @@ export function feedObserver(
     const top = [document, ...rootsHere()]
       .flatMap((r) => [...Array.from(r.styleSheets), ...Array.from(r.adoptedStyleSheets ?? [])])
       .flatMap(rulesOf);
-    if (top.length !== ownProperties.rules) {
-      const names = new Set<string>();
+    if (top.length !== keyframes.rules) {
+      const [all, own] = [new Set<string>(), new Set<string>()];
       const look = (rule: CSSRule): void => {
         if (rule instanceof CSSKeyframesRule) {
+          all.add(rule.name);
           const sets = rulesOf(rule).flatMap((k) => Array.from((k as CSSKeyframeRule).style));
-          if (sets.some((property) => property.startsWith('--'))) names.add(rule.name);
+          if (sets.some((property) => property.startsWith('--'))) own.add(rule.name);
         } else if (rule instanceof CSSImportRule) rulesOf(rule.styleSheet).forEach(look);
         else if (rule instanceof CSSGroupingRule) rulesOf(rule).forEach(look);
       };
       top.forEach(look);
-      ownProperties = { rules: top.length, names };
+      keyframes = { rules: top.length, all, own };
     }
-    return ownProperties.names.has(name);
+    return keyframes.own.has(name) || (keyframes.all.has(name) ? false : undefined);
   };
   /**
-   * For each animation's effect: where its keyframes stand, whether it moves its element alone, and
-   * whether it goes one way from each to the next.
+   * Of `@keyframes` that nobody can read, by name: the element they are followed on, what the properties of the
+   * page's own were there, how each part of its way from one keyframe to the next began and ended, and whether
+   * these change on it.
    */
-  const framed = new WeakMap<AnimationEffect, { stops: number[]; alone: boolean; oneWay: boolean }>();
+  const unread = new Map<string, { on: WeakRef<Element>; was: string; ends: Set<number>; sets?: boolean }>();
+  /**
+   * Whether these may set such a property, asked of an element they move as it is now: they do where one changed,
+   * and do not where each stayed on all of the way.
+   */
+  const maySetOwn = (el: Element, name: string, stops: number[], progress: number | null): boolean => {
+    let u = unread.get(name);
+    if (u?.sets !== undefined) return u.sets;
+    if (progress === null || (u?.on.deref()?.isConnected && u.on.deref() !== el)) return true;
+    const own: string[] = [];
+    for (const [property, value] of (el as HTMLElement).computedStyleMap?.() ?? [])
+      if (property.startsWith('--')) own.push(`${property}:${value}`);
+    const now = own.join();
+    if (u?.on.deref() !== el)
+      unread.set(name, (u = { on: new WeakRef(el), was: now, ends: new Set<number>() }));
+    if (now !== u.was) return (u.sets = true);
+    // A value that is put in place at once is so in the middle, wherever an easing has that.
+    const i = stops.filter((at) => at <= progress).length;
+    const [from, to] = [stops[i - 1] ?? 0, stops[i] ?? 1];
+    const part = (progress - from) / (to - from || 1);
+    if (part < 0.25 || part >= 0.75) u.ends.add(2 * i + Number(part >= 0.75));
+    if (u.ends.size >= 2 * Math.max(1, stops.length - 1)) u.sets = false;
+    return u.sets ?? true;
+  };
+  /** What a keyframe says of an element's size, which pushes what stands round it. */
+  const SIZE =
+    /^((min|max)?(width|height|inlineSize|blockSize)|padding.*|fontSize|lineHeight|letterSpacing|wordSpacing)$/i;
+  /**
+   * For each animation's effect: where its keyframes stand, whether it moves its element alone, or changes its
+   * size and nothing else, whether it goes one way from each to the next, and whether it sets a property of the
+   * page's own (`setsOwnProperty`).
+   */
+  const framed = new WeakMap<
+    AnimationEffect,
+    { stops: number[]; alone: boolean; grows: boolean; oneWay: boolean; own: boolean | undefined }
+  >();
   const framesOf = (effect: KeyframeEffect, name: string | undefined) => {
     let f = framed.get(effect);
     if (!f) {
@@ -598,15 +639,39 @@ export function feedObserver(
       f = {
         stops: frames.map((k) => k.computedOffset),
         // One that says nothing of what it draws sets a property of the page's own.
-        alone: drawn.length > 0 && drawn.every((p) => ALONE.test(p)) && !(name && setsOwnProperty(name)),
+        alone: drawn.length > 0 && drawn.every((p) => ALONE.test(p)),
+        grows: drawn.length > 0 && drawn.every((p) => ALONE.test(p) || SIZE.test(p)),
         oneWay:
           !easings.some(goesBeyond) &&
           !drawn.some((p) => /^(rotate|offset)/.test(p)) &&
           !frames.some((k) => goesRound(String(k.transform ?? ''))),
+        own: name ? setsOwnProperty(name) : false,
       };
       framed.set(effect, f);
     }
     return f;
+  };
+  /**
+   * What an element that changes its size moves at most: the nearest thing round it whose own size and place are
+   * none of its doing, so nothing beside that moves (a bar in its track, dots in a line of a fixed height). None
+   * where that is not told, by a style that lets something round it take its size or its place from what it holds.
+   */
+  const pushedIn = (el: Element): Element | undefined => {
+    if (getComputedStyle(el).float !== 'none') return undefined;
+    let held: Element | undefined;
+    const upOf = (e: Element) => e.parentElement ?? (e.getRootNode() as ShadowRoot).host;
+    for (let at: Element | undefined = upOf(el); at; at = upOf(at)) {
+      const { position, display, float } = getComputedStyle(at);
+      // One out of the flow moves nothing round it, whatever its size.
+      if (/^(absolute|fixed)$/.test(position)) return held ?? at;
+      if (float !== 'none' || (held && !/^(block|flow-root|list-item)$/.test(display))) return undefined;
+      const said = (at as HTMLElement).computedStyleMap?.();
+      if (!held && /^(block|flow-root|list-item|flex|grid)$/.test(display))
+        if ((said?.get('height') as CSSUnitValue | undefined)?.unit === 'px') held = at;
+      if (held && /content/.test(String(said?.get('width')))) return undefined;
+      if (at === document.body) return held;
+    }
+    return undefined;
   };
   /** What a style writes in front of an element, or behind it. */
   const writtenBy = (el: Element, pseudo: string): string =>
@@ -780,6 +845,30 @@ export function feedObserver(
       !target.ownerSVGElement && /^(width|height|style|class)$/.test(e.getAttribute('attributeName') ?? '');
     return { leg: `${numberOf(e)}.${began}.${oneWay ? pass : now}`, ...(grows ? {} : drawnIn(target)) };
   };
+  /** What is drawn in all that an animation moves, as it stands now; none where that may be anything. */
+  const drawnWith = (a: Animation, effect: KeyframeEffect, el: Element): Drawn | undefined => {
+    const name = (a as CSSAnimation).animationName;
+    const { stops, alone, grows, own } = framesOf(effect, name);
+    const { pseudoElement } = effect;
+    const sets =
+      own ?? ((alone || grows) && maySetOwn(el, name, stops, effect.getComputedTiming().progress ?? null));
+    // One out of the flow moves nothing around it, whatever of it changes.
+    const flies = /^(absolute|fixed)$/.test(getComputedStyle(el, pseudoElement).position);
+    const moved =
+      flies || (alone && !sets) ? el : grows && !sets && !pseudoElement ? pushedIn(el) : undefined;
+    return moved && (pseudoElement ? { says: [writtenBy(el, pseudoElement)] } : drawnIn(moved));
+  };
+  /** What scripts moved lately, each seen as it ran: no event of the document says that one of these is over. */
+  let ranLately: { t: number; drawn: Drawn }[] = [];
+  const RAN = 2000;
+  const runs = (a: Animation) => {
+    const effect = a.effect as KeyframeEffect | null;
+    if (!effect?.target || a instanceof CSSAnimation || a instanceof CSSTransition || ours(effect.target))
+      return;
+    const t = performance.now();
+    ranLately = ranLately.filter((r) => t - r.t < RAN).slice(-200);
+    ranLately.push({ t, drawn: drawnWith(a, effect, effect.target) ?? {} });
+  };
   const turning = () => {
     const out: Turning[] = [];
     /** Whether so many are told already; the last then says that the page may have moved anything. */
@@ -809,12 +898,10 @@ export function feedObserver(
         const effect = a.effect as KeyframeEffect | null;
         const el = effect?.target;
         if (!effect || !el || a.playState === 'finished' || ours(el)) continue;
-        const { stops, alone, oneWay } = framesOf(effect, (a as CSSAnimation).animationName);
+        const { stops, oneWay } = framesOf(effect, (a as CSSAnimation).animationName);
         const { pseudoElement } = effect;
-        // One out of the flow moves nothing around it, whatever of it changes.
-        const inPlace = alone || /^(absolute|fixed)$/.test(getComputedStyle(el, pseudoElement).position);
-        const drawn = inPlace && (pseudoElement ? { says: [writtenBy(el, pseudoElement)] } : drawnIn(el));
         const { currentIteration, progress } = effect.getComputedTiming();
+        const drawn = drawnWith(a, effect, el);
         const stop = stops.filter((at) => at <= (progress ?? -1)).length;
         // One that goes by a scroll, or stands still until a script goes on with it, is where it is.
         const clocked = oneWay && a.playState === 'running' && a.timeline === document.timeline;
@@ -1193,6 +1280,7 @@ export function feedObserver(
       styledLetters,
       rootsHere,
       rootIn,
+      runs,
     );
     stood.goes();
     if (!document.body) return;
@@ -1608,6 +1696,11 @@ export function feedObserver(
       upToDate();
       folding();
       return performance.now() - changedAt;
+    },
+    ran(ago) {
+      const since = performance.now() - ago;
+      const seen = ranLately.filter((r) => r.t >= since);
+      return JSON.stringify(seen.map(({ t, drawn }): Turning => ({ leg: `${doc}.${t}`, ...drawn })));
     },
     begins() {
       into = undefined;

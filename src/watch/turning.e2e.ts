@@ -28,6 +28,9 @@ const said = async (page: Page) => (await turns(page)).map((t) => t.says?.[0] ??
 
 const GO = '@keyframes go { 0%, 49.9% { transform: none } 50%, 100% { transform: translateY(90px) } }';
 
+const GROW =
+  '@keyframes w { to { width: 90px; height: 90px } } i { display: inline-block; width: 1px; height: 1px; animation: w 9s infinite }';
+
 const TOLD: Record<string, { html: string; says: string[] }> = {
   'nothing moves': { html: '<p>Hello</p>', says: [] },
   'a thing with words': {
@@ -46,6 +49,31 @@ const TOLD: Record<string, { html: string; says: string[] }> = {
     html: '<style>@keyframes w { to { height: 90px } } i { display: block; animation: w 9s infinite }</style><i></i><p>Key</p>',
     says: ['?'],
   },
+  'one that grows in something of a height of its own, which moves nothing beside that': {
+    html: `<style>${GROW} div { height: 9px }</style><div><b><i></i> Wait</b></div><p>Key</p>`,
+    says: [' Wait'],
+  },
+  'one in a part that is out of the flow': {
+    html: `<style>${GROW} div { position: absolute }</style><div><i></i><b>Wait</b></div><p>Key</p>`,
+    says: ['Wait'],
+  },
+  'one in a component of such a height': {
+    html: `<div id="h" style="height: 9px"></div><p>Key</p><script>h.attachShadow({ mode: 'open' }).innerHTML = '<style>${GROW}</style><i></i>Wait'</script>`,
+    says: ['Wait'],
+  },
+  ...Object.fromEntries(
+    Object.entries({
+      'one whose line takes its height from it': 'div { min-height: 9px }',
+      'one whose line takes its width from it': 'div { height: 9px; width: fit-content }',
+      'one whose line stands in a line of others': 'div { height: 9px; display: inline-block }',
+      'one whose line stands beside others': 'div { height: 9px } main { display: flex }',
+      'one that other words flow round': 'div { height: 9px } i { float: left }',
+      'one that pushes by its margin': 'div { height: 9px } @keyframes w { to { margin-top: 90px } }',
+    }).map(([what, css]) => [
+      what,
+      { html: `<style>${GROW} ${css}</style><main><div><i></i></div><p>Key</p></main>`, says: ['?'] },
+    ]),
+  ),
   'one out of the flow, which moves nothing else': {
     html: '<style>@keyframes w { to { height: 90px } } p { position: absolute; animation: w 9s infinite }</style><p>Key</p>',
     says: ['Key'],
@@ -152,6 +180,26 @@ test('the stamp says what turns by itself on the page, in its frames and its ope
   );
   await page.goto('https://shop.test/');
   assert.deepEqual(await said(page), ['?']);
+  // Of one that says something else it draws, that is told once it was seen on all of its way.
+  const OTHER = `@property --far { syntax: '<length>'; inherits: true; initial-value: 0px }
+    @keyframes own { from { opacity: 1; --near: 0px } to { opacity: .9; --near: 90px } }
+    @keyframes typed { from { opacity: 1; --far: 0px } to { opacity: .9; --far: 90px } }
+    @keyframes plain { from { opacity: 1 } 50% { opacity: .5 } to { opacity: .9 } }`;
+  await page.context().route('https://*.test/**', (r) =>
+    r.request().url().endsWith('.css')
+      ? r.fulfill({ contentType: 'text/css', body: OTHER })
+      : r.fulfill({
+          contentType: 'text/html',
+          body: `<link rel="stylesheet" href="https://cdn.test/a.css"><style>p { --size: 3px; animation-duration: .4s; animation-iteration-count: infinite }</style>
+            ${['own', 'typed', 'plain', 'plain'].map((name, i) => `<p style="--size: ${i}px; animation-name: ${name}">${name}</p>`).join('')}`,
+        }),
+  );
+  await page.unroute('https://*.test/**');
+  await page.goto('https://shop.test/');
+  assert.deepEqual(await said(page), ['?', '?', '?', '?'], 'nothing is known of it yet');
+  for (let i = 0; i < 60 && (await said(page)).includes('plain') === false; i++)
+    await page.waitForTimeout(23);
+  assert.deepEqual(await said(page), ['?', '?', 'plain', 'plain']);
   // In the letters a style draws too, whatever says them.
   const capitals = await open(
     `<style>${GO} div { animation: go 9s infinite; text-transform: uppercase } input { text-transform: inherit }</style><div>Your <b>key</b><input value="a-1"></div>`,

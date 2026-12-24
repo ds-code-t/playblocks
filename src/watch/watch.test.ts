@@ -90,3 +90,26 @@ test("the agent's own input is left out of a read unless asked for", () => {
   );
   assert.equal(w.read({ agent: true }).rows.length, 3);
 });
+
+test('what each kind of row says is followed as what one element says, before it is masked, and once more later', (t) => {
+  const none = masker;
+  const heard: [string, string][] = [];
+  setWatchMasker({
+    ...none,
+    mask: (text) => text.replaceAll('Zq7', '******'),
+    follow: (...said) => void heard.push(said),
+  });
+  t.after(() => setWatchMasker(none));
+  const w = new Watch();
+  w.push({ kind: 'console', sub: 'log', level: 'info', text: 'Typing Zq7' });
+  w.push({ kind: 'net', sub: 'request', id: 1, method: 'GET', url: 'https://shop.test/?q=Z' });
+  assert.deepEqual(heard, [
+    ['Typing Zq7', 'console text'],
+    ['https://shop.test/?q=Z', 'net url'],
+  ]);
+  w.hearAgain();
+  assert.deepEqual(heard.slice(2), [
+    ['Typing ******', 'console text'],
+    ['https://shop.test/?q=Z', 'net url'],
+  ]);
+});

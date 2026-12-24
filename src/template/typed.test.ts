@@ -211,7 +211,7 @@ test('a text that shows signs for the letters to come, or the rest of a value at
   assert.equal(maskText('Key: Wf8-orch'), 'Key: Wf8-orch', "as it may be a word of the page's own");
 });
 
-test('one that an element writes in groups letter by letter is followed too, in capitals, and by a test that knows it only later', () => {
+test('one that an element writes in groups letter by letter is followed too, in capitals, and by a test that knows it only later', async () => {
   const writes = (said: string, element: string) => {
     for (let n = 1; n <= said.length; n++) followKnown(`Typing ${said.slice(0, n)}`, element);
   };
@@ -219,6 +219,12 @@ test('one that an element writes in groups letter by letter is followed too, in 
   writes('S7MD 4S', 'p');
   assert.equal(maskText('Typing S7MD 4SS2 X'), 'Typing ******');
   assert.equal(maskText('S7MD 4SS2, s7m'), '******, ******', 'as each writes it');
+  // In groups of two its first three letters stand in none together; and one that was typed there is followed so too.
+  addSecret(['w3tg6xk2pd8n', 'q5hc7rz4vb2m']);
+  await typed('q5hc7rz4vb2m', async () => undefined);
+  writes('W3 TG 6X', 'two');
+  writes('Q5 HC 7R', 'twos');
+  assert.equal(maskText('Typing W3 TG 6, Q5 HC'), 'Typing ******, ******');
   // One known only after the page wrote it is found in what the element said last.
   writes('B4RW-9TQ2-HX', 'q');
   writes('E6JN 3V', 'r');
@@ -319,6 +325,29 @@ test('a secret of two lines is one as each of them parts it, and without its lin
   assert.equal(maskText('first part, + Tk4m-Xq9z-77'), 'first part, + ******');
   pageSays(() => 'for TK4M XQ9Z 77');
   assert.equal(maskText('for TK4M XQ9Z 77'), 'for ******');
+  // Where two texts are compared others stand between its lines, and a word that is one of them goes too.
+  const GREEN = (line: string) => `\u001b[32m${line}\u001b[39m`;
+  addSecret('xVqzjxkw\nzWhistrel\nqKestmoor');
+  for (const [text, want] of [
+    ['- Expected\n  xVqzjxkw\n+ other\n- zWhistrel', '- Expected\n  ******\n+ other\n- ******'],
+    [
+      `${GREEN('- first part')}\n+ and\n${GREEN('- Tk4m-Xq9z-77')}`,
+      `${GREEN('- ******')}\n+ and\n${GREEN('- ******')}`,
+    ],
+    [
+      '+   "a": "xVqzjxkw\n- y\n  qKestmoor",\n+     "zWhistrel",',
+      '+   "a": "******\n- y\n  ******",\n+     "******",',
+    ],
+    [
+      `- x\u001b[7mVqzjxkw\u001b[27m\n- a\n${GREEN('+ qKestmoor')}`,
+      `- ******\u001b[27m\n- a\n${GREEN('+ ******')}`,
+    ],
+    // One of them alone, a line that says more, and a page that is no comparison.
+    ['- xVqzjxkw\n+ last', '- xVqzjxkw\n+ last'],
+    ['- the xVqzjxkw\n+ zWhistrel too', '- the xVqzjxkw\n+ zWhistrel too'],
+    ['  xVqzjxkw\n  and\n  zWhistrel', '  xVqzjxkw\n  and\n  zWhistrel'],
+  ])
+    assert.equal(maskText(text), want);
 });
 
 test('a long secret that a page says again in groups is it in an address too, as that writes a space', async () => {

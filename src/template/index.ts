@@ -71,6 +71,7 @@ export {
   setResolveDepthLimit,
   t,
 } from './resolve.ts';
+export { alphabet, ALPHABETS } from './alphabets.ts';
 export { apartAt, bareIn } from './apart.ts';
 export { edgesOf } from './edges.ts';
 export { packedIn } from './packed.ts';

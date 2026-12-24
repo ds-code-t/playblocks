@@ -147,6 +147,7 @@ test('a consumer can only ask the feed, and say what it types', () => {
     'passed',
     'past',
     'perf',
+    'ranSince',
     'secretFocus',
     'stamp',
     'tells',

@@ -31,7 +31,7 @@ import {
 import { recordEvent, RUNNERS_PICTURE } from '../records/index.ts';
 import { decodePng, whereUnlike } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { showsNow, type Snapshot, useKeptWords } from '../snapshot/index.ts';
+import { ATTR, behind, showsNow, type SNode, type Snapshot, useKeptWords } from '../snapshot/index.ts';
 import {
   bareOf,
   edgesOf,
@@ -98,6 +98,8 @@ interface WindowPart {
   box?: PictureBox;
   /** It shows now: nothing need be opened to see it. */
   shows: boolean;
+  /** The app says that it stands on the screen, and not where. */
+  unplaced?: true;
   /** What it is in, by its place among them. */
   in?: number;
 }
@@ -125,6 +127,7 @@ function lookAt(snap: Snapshot): WindowLook {
       text,
       ...(box ? { box: { x: box.x + corner.x, y: box.y + corner.y, width: box.w, height: box.h } } : {}),
       shows: showsNow(n),
+      ...(n.el.hasAttribute(ATTR.unplaced) && !behind(n) ? { unplaced: true } : {}),
       ...(around === undefined ? {} : { in: around }),
     };
   });
@@ -140,22 +143,31 @@ const middleIn = (a: PictureBox, b: PictureBox): boolean => {
 /**
  * Where on the screen a window shows what is sought: the innermost of its elements that do. One that holds it in
  * an element with no place, or one that is closed, draws it itself (a closed drop-down, a tab), and so does one
- * that is called so or holds it where the element in it stands beside it (an open drop-down over its list).
+ * that is called so or holds it where the element in it stands beside it (an open drop-down over its list). Of one
+ * that the app has on the screen without saying where, all of what is next round it: it stands in that.
  */
 function windowBoxes({ parts }: WindowLook, sought: Sought): PictureBox[] {
   const holds = (text: string) => !!text && sought.holds(text);
   const together = new Set(sought.together?.(parts.map((p) => p.value)));
   const own = new Set(parts.filter((p, i) => holds(p.name) || holds(p.value) || together.has(i)));
   const all = parts.filter((p) => own.has(p) || holds(p.text));
+  /** What an element is in, from the nearest on. */
+  const round = (p: WindowPart): WindowPart[] => {
+    const out: WindowPart[] = [];
+    for (let at = p.in; at !== undefined; at = parts[at].in) out.push(parts[at]);
+    return out;
+  };
   const outer = new Set<WindowPart>();
-  for (const { box, shows, in: around } of all) {
+  for (const p of all) {
+    const { box, shows } = p;
     if (!box || !shows) continue;
-    for (let at = around; at !== undefined; at = parts[at].in) {
-      const round = parts[at];
-      if (!own.has(round) || (round.box && middleIn(box, round.box))) outer.add(round);
-    }
+    for (const r of round(p)) if (!own.has(r) || (r.box && middleIn(box, r.box))) outer.add(r);
   }
-  return all.flatMap((p) => (p.box && !outer.has(p) ? [p.box] : []));
+  const somewhere = all.flatMap((p) => {
+    const next = p.box || !p.unplaced ? undefined : round(p).find((r) => r.box);
+    return next?.box ? [next.box] : [];
+  });
+  return [...all.flatMap((p) => (p.box && !outer.has(p) ? [p.box] : [])), ...somewhere];
 }
 
 /** What an app's window is pictured through: its tree, and its pixels. */
@@ -179,6 +191,8 @@ interface WindowPicture extends WindowMoment {
   covered: boolean;
   /** Which masks were known just before it was taken (`maskStamp`): it is painted over for these. */
   masked: number;
+  /** The window as it was read after it; none where nothing is ever hidden in pictures. */
+  after?: Snapshot;
 }
 
 /** What differs between two pictures of a window: a box round all of it, nothing where they are the same. */
@@ -204,10 +218,11 @@ const setInto = ({ corner }: WindowLook, boxes: PictureBox[], stirred?: PictureB
 export async function keptWindow(app: AppWindow, read?: Snapshot): Promise<WindowPicture> {
   if (!masking())
     return { png: await app.driver.screenshot(), covered: false, masked: maskStamp(), looks: [] };
-  const asked: { look: WindowLook; masked: number }[] = [];
+  const asked: { look: WindowLook; masked: number; snap: Snapshot }[] = [];
   const cover = async (): Promise<Unshown> => {
-    const look = lookAt((!asked.length && read) || (await app.snap()));
-    asked.push({ look, masked: maskStamp() });
+    const snap = (!asked.length && read) || (await app.snap());
+    const look = lookAt(snap);
+    asked.push({ look, masked: maskStamp(), snap });
     const sought = hiding();
     return { boxes: sought ? windowBoxes(look, sought) : [], passed: false };
   };
@@ -224,8 +239,48 @@ export async function keptWindow(app: AppWindow, read?: Snapshot): Promise<Windo
     covered: boxes.length > 0,
     masked: before.masked,
     looks: [before.look, after.look],
+    after: after.snap,
     ...(stirred ? { stirred } : {}),
   };
+}
+
+type Box = NonNullable<SNode['box']>;
+/** Two boxes as one round both. */
+const roundBoth = (a: Box, b: Box): Box => {
+  const [x, y] = [Math.min(a.x, b.x), Math.min(a.y, b.y)];
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+};
+const NOTHING: PictureBox = { x: 0, y: 0, width: 0, height: 0 };
+/** So often an element that moves is pictured again. */
+const TRIES = 3;
+
+/**
+ * A picture of an app's window for the sake of one element, and where in it that stands, as the window was `read`
+ * a moment ago. Where it moved meanwhile, or anything was drawn otherwise a moment later (it may be on its way still
+ * where the tree has it at its end), it is pictured again; of one that never stands still all of its way is given,
+ * so that the whole of it is in there.
+ */
+export async function keptPart(
+  app: AppWindow,
+  read: Snapshot,
+  ref: string,
+): Promise<{ pic: WindowPicture; box?: Box }> {
+  for (let tries = 1, was = read; ; tries++) {
+    const pic = await keptWindow(app, was);
+    const then = pic.after ?? (await app.snap());
+    const [from, to] = [was, then].map((snap) => snap.byRef.get(ref)?.box);
+    if (!from || !to) return { pic, box: from ?? to };
+    const box = roundBoth(from, to);
+    const still = box.w === from.w && box.h === from.h;
+    // Of a window that is no more, or of another size, nothing says what stirred.
+    const stirred = pic.stirred === EVERYWHERE ? undefined : pic.stirred;
+    if ((still && !stirred) || pic.stirred === EVERYWHERE || tries === TRIES) {
+      const { x, y, width: w, height: h } = stirred ?? NOTHING;
+      const there = x < box.x + box.w && box.x < x + w && y < box.y + box.h && box.y < y + h;
+      return { pic, box: there ? roundBoth(box, { x, y, w, h }) : box };
+    }
+    was = then;
+  }
 }
 
 /**
@@ -500,6 +555,8 @@ async function paintedAs(png: Buffer, page: Page, written: number): Promise<Buff
     unseen ||
     unheard() ||
     (sought && turnsIn((await pageStamp(page))?.turns, sought)) ||
+    // One that a script moved by an animation of its own may be back by now, and nothing says that it was away.
+    (sought && turnsIn(await feedOf(page).ranSince(since), sought)) ||
     (!sure && (await feedOf(page).changedSince(since)))
   )
     asked.push({ boxes: [], passed: true, turned: true });

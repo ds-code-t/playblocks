@@ -1,6 +1,6 @@
 // A secret in a file that a test attaches, whatever the file is called: a record of the network, a `.env`, a
 // file with no ending, a log in two bytes a letter, cut in a letter or with a zero in it, one in an old
-// alphabet, an answer that holds it as a number, a record with a film in it. No report and no
+// alphabet, of two bytes a letter too, an answer that holds it as a number, a record with a film in it. No report and no
 // record of the run holds it, known from the first line or by the last alone, and what is no text is as it was.
 // A file of the project's own, attached where it stands, stays as it is: the reports show a copy. One that a test
 // writes into its own output folder and attaches is masked there too, once the test is over.
@@ -15,6 +15,10 @@ const KEY = 'Zqfhxk-7731-wmvtr';
 const CARD = '4929187655283071';
 /** One whose letters an old alphabet writes in other bytes. */
 const WORD = 'Grüvqz-wölp';
+/** One that an old alphabet of Japan writes in two bytes a letter: as a file has it, and an old page's address. */
+const DOOR = '合鍵7号';
+const DOOR_BYTES = [0x8d, 0x87, 0x8c, 0xae, 0x37, 0x8d, 0x86];
+const DOOR_ASKED = '%8D%87%8C%AE7%8D%86';
 
 const SPEC = `import { rmSync, writeFileSync } from 'node:fs';
 import { data, pb, test } from 'playblocks';
@@ -22,14 +26,16 @@ import { data, pb, test } from 'playblocks';
 const key = ${JSON.stringify([...KEY])}.join('');
 const card = ${JSON.stringify([...CARD])}.join('');
 const word = ${JSON.stringify([...WORD])}.join('');
+const door = ${JSON.stringify([...DOOR])}.join('');
 const order = '{"key":"' + key + '","card":' + card + ',"n":2}';
 for (const known of [true, false])
   test(known ? 'known' : 'late', async ({}, info) => {
     const keep = async () => {
-      data.set('raw', { key, card, word });
+      data.set('raw', { key, card, word, door });
       await pb('save {{raw.key}} kept secret as "key"');
       await pb('save {{raw.card}} kept secret as "card"');
       await pb('save {{raw.word}} kept secret as "word"');
+      await pb('save {{raw.door}} kept secret as "door"');
     };
     if (known) await keep();
     const attach = async (name, text) => {
@@ -47,6 +53,10 @@ for (const known of [true, false])
       await attach(name, Buffer.concat([Buffer.from('word is ' + word + ' '), Buffer.from([0xc3])]));
     for (const name of ['old.txt', 'old.properties'])
       await attach(name, Buffer.from('wört=' + word + '\\nkey=' + key, 'latin1'));
+    const bytes = ${JSON.stringify(DOOR_BYTES)};
+    for (const name of ['rooms.csv', 'rooms'])
+      await attach(name, Buffer.from([...bytes.slice(0, 4), 0x92, 0xa0, 0x3d, ...bytes, 0x0a, ...bytes.slice(0, 2)]));
+    await attach('old.har', JSON.stringify({ url: '/find?q=' + ${JSON.stringify([...DOOR_ASKED])}.join('') + '&n=%8D%87' }));
     await attach('loose.json', "{ key: '" + key + "', card: " + card + ' }');
     await attach('order.json', order);
     await attach('film.bin', Buffer.concat([Buffer.from([1, 0, 255]), Buffer.from('as it was')]));
@@ -101,6 +111,9 @@ test('a secret is in no file a test attaches, whatever that is called, nor is on
     ['cut.out', 'word is ****** \ufffd'],
     ['old.txt', 'w\ufffdrt=******\nkey=******'],
     ['old.properties', 'w\ufffdrt=******\nkey=******'],
+    ['rooms.csv', `${'\ufffd'.repeat(6)}=******\n\ufffd\ufffd`],
+    ['rooms', `${'\ufffd'.repeat(6)}=******\n\ufffd\ufffd`],
+    ['old.har', '{"url":"/find?q=******&n=%8D%87"}'],
   ] as const)
     assert.deepEqual(
       kept(name).map(([, said]) => said),

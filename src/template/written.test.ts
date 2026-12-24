@@ -100,6 +100,33 @@ test('a value is known as few write it: made into a pattern or a selector, in th
       const read = readIn(`x: ${written}, y`, VALUE) || readIn(`x: ${written}, y`, plain);
       assert.equal(read, written, `${way}, read back`);
     }
+  // An alphabet nothing names: of Russia, Greece, Japan, China, Taiwan and Korea.
+  const pages = [
+    [
+      'Ключ 7Ж',
+      ['%CA%EB%FE%F7%207%C6', '%eb%cc%c0%de+7%f6', '%8A%AB%EE%E7+7%86', '%25CA%25EB%25FE%25F7%25207%25C6'],
+    ],
+    ['κλειδί-3', ['%EA%EB%E5%E9%E4%DF-3']],
+    // The second byte of a letter may be one of ASCII, as `X` is here, and is written as that.
+    ['パスワード7鍵', ['%83p%83X%83%8F%81%5B%83h7%8C%AE', '%A5%D1%A5%B9%A5%EF%A1%BC%A5%C97%B8%B0']],
+    ['密码模式9', ['%C3%DC%C2%EB%C4%A3%CA%BD9', '%25C3%25DC%25C2%25EB%25C4%25A3%25CA%25BD9']],
+    ['密碼9功', ['%B1K%BDX9%A5%5C', '%B1K%BDX9%A5\\']],
+    ['비밀7번호', ['%BA%F1%B9%D07%B9%F8%C8%A3']],
+  ] as const;
+  for (const [value, all] of pages) {
+    addSecret(value);
+    for (const written of [encodeURIComponent(value), ...all]) {
+      const text = `/a?q=${written}&n=%C6%D0`;
+      assert.equal(maskText(text), '/a?q=******&n=%C6%D0', `${value}: ${written}`);
+      assert.equal(readIn(text, value), written, `${value}, read back`);
+    }
+    // In a long text what stands far from any such address is read once alone.
+    const far = `${'/a?n=1 '.repeat(9000)}`;
+    const long = `${far}/a?q=${all[0]}&n=2 ${far}${all[0]} ${far}`;
+    const read = [...readings(long)].map((said) => said.text.length);
+    assert.equal(readIn(long, value), all[0]);
+    assert.ok(read.length > 12 && read.slice(3).every((n) => n < 20_000), String(read));
+  }
   const page = 'C:\\x41 y, \\37 up, \\41 and \\x1b[7m, of %FC';
   assert.equal(maskText(page), page, 'a text with none of it stays as it is written');
 });

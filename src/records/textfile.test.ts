@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
+import { ALPHABETS } from '../template/index.ts';
 import { changedFile, changedText } from './textfile.ts';
 
 const change = (text: string) =>
@@ -76,4 +77,97 @@ test('a text is changed in the letters it is written in, and bytes that are none
   // Nor is one that is no text looked through, which takes its time by its length.
   for (const [what, bytes, kind] of cases.filter(([name]) => /^a (?:sound|long film|film behind)/.test(name)))
     changedText(bytes, () => assert.fail(`${what} is read`), kind);
+});
+
+/** Texts as programs of Japan, China, Taiwan and Korea write them, `**` where the secret stood. */
+const PAIRS: Record<string, [text: number[], secret: number[]]> = {
+  // \u540d=\u9d5d7\u9ad9.
+  shift_jis: [
+    [0x96, 0xbc],
+    [0x8c, 0xae, 0x37, 0xfb, 0xfc],
+  ],
+  // \u540d=\u9d5d7\u9ce5.
+  'euc-jp': [
+    [0xcc, 0xbe],
+    [0xb8, 0xb0, 0x37, 0xc4, 0xbb],
+  ],
+  // \u540d=\u5bc67\u7801.
+  gbk: [
+    [0xc3, 0xfb],
+    [0xc3, 0xdc, 0x37, 0xc2, 0xeb],
+  ],
+  // \u540d=\u5bc67\u78bc.
+  big5: [
+    [0xa6, 0x57],
+    [0xb1, 0x4b, 0x37, 0xbd, 0x58],
+  ],
+  // \uba85=\ube447\ubc88.
+  'euc-kr': [
+    [0xb8, 0xed],
+    [0xba, 0xf1, 0x37, 0xb9, 0xf8],
+  ],
+};
+
+test('a text of two bytes a letter in an old alphabet is read in it, and what stays is written back byte for byte', () => {
+  const secret = /\u9375(?:7\u9ad9|7\u9ce5)|\u5bc67(?:\u7801|\u78bc)|\ube447\ubc88/g;
+  for (const [name, [word, key]] of Object.entries(PAIRS)) {
+    const line = [...word, 0x3d, ...word, 0x20, 0x0a];
+    const bytes = (...parts: number[][]) => Buffer.from([...Array(40).fill(line).flat(), ...parts.flat()]);
+    // Bytes that are no letter come back too: a first one with no second, one that no alphabet has.
+    for (const [ends, kind] of [
+      [[], undefined],
+      [[0x20, word[0]], 'text/csv'],
+      [[0x20, 0xff, 0x0a], ''],
+    ] as const)
+      assert.deepEqual(
+        changedText(bytes(word, key, [...ends]), (text) => text.replaceAll(secret, '**'), kind),
+        bytes(word, [0x2a, 0x2a], [...ends]),
+        `${name}, ${ends}`,
+      );
+  }
+  // A letter that Shift JIS has twice is known whichever of the two a program writes, and comes back as it stood.
+  const twice = (of: number[], n = [0x96, 0xbc]) => Buffer.from([...n, ...of, ...n]);
+  for (const of of [
+    [0xed, 0xe4],
+    [0xfb, 0x43],
+  ]) {
+    assert.deepEqual(
+      changedText(twice(of), (text) => text.replaceAll('\u540d', 'n')),
+      twice(of, [0x6e]),
+    );
+    assert.deepEqual(
+      changedText(twice(of), (text) => text.replaceAll('\u6df8', '*')),
+      twice([0x2a]),
+    );
+  }
+  const both = [0xed, 0xe4, 0xfb, 0x43, 0xed, 0xe4];
+  assert.deepEqual(
+    changedText(twice(both), (text) => text.replaceAll('\u540d', 'n')),
+    twice(both, [0x6e]),
+  );
+  // So does one that an alphabet of China has once as a byte and once as two, in either order.
+  const euro = [0x80, 0xa2, 0xe3, 0x41, 0xa2, 0xe3, 0x80];
+  for (const these of [euro, euro.slice(1), euro.slice(4)])
+    assert.deepEqual(
+      changedText(Buffer.from([0xc3, 0xfb, ...these]), (text) => text.replaceAll('\u540d', 'n')),
+      Buffer.from([0x6e, ...these]),
+    );
+  // A text of Europe is read in none of them.
+  let read = 0;
+  const german = Buffer.from(
+    'Sch\xf6ne Gr\xfc\xdfe aus K\xf6ln, da\xdf es sp\xe4ter w\xe4rmer wird.\n'.repeat(20),
+    'latin1',
+  );
+  changedText(german, (text) => (read++, text));
+  assert.equal(read, 1 + ALPHABETS.length - Object.keys(PAIRS).length);
+});
+
+test('any bytes come back as they were in each way they are read', () => {
+  let of = 7;
+  const next = () => (of = (Math.imul(of, 1103515245) + 12345) >>> 0) >>> 16;
+  for (let n = 0; n < 200; n++) {
+    const bytes = Buffer.from(Array.from({ length: 300 }, next));
+    const back = changedText(bytes, (text) => `${text}.`, 'text/plain')!;
+    assert.deepEqual(back.subarray(0, 300), bytes);
+  }
 });

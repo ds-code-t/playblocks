@@ -141,6 +141,8 @@ interface ChangeFeed {
    * nobody counts that.
    */
   changedSince(at: number): Promise<boolean>;
+  /** What scripts moved by animations of their own since a moment, over by now too: nothing says that one ended. */
+  ranSince(at: number): Promise<Turning[]>;
   /** Each row the observer sends up from now on (needs the input kept); returns the way to stop. */
   onRow(fn: (row: FeedRow) => void): () => void;
   /** Slow frames, layout shifts and slow interactions so far (needs them kept). */
@@ -683,6 +685,11 @@ class PageFeed implements ChangeFeed {
     const said = await own('watch', () => this.#tell('changedAgo'));
     const ago = said.filter((n) => typeof n === 'number');
     return !ago.length || Math.min(...ago) < Date.now() - at;
+  }
+
+  async ranSince(at: number): Promise<Turning[]> {
+    const said = await own('watch', () => this.#tell('ran', String(Date.now() - at)));
+    return said.flatMap((s) => (typeof s === 'string' ? (JSON.parse(s) as Turning[]) : []));
   }
 
   async #past(since: number): Promise<PastPage | undefined> {
