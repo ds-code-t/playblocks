@@ -135,13 +135,13 @@ test('the words right in a place are a Text in it', async (t) => {
     ])
       await run(line);
     for (const [line, why] of [
-      ['in the "Note" Dialog, ensure no Text contains "Order kept"', /it holds for 1 of 1/],
-      ['ensure no Text in the "Note" Dialog contains "Order kept"', /it holds for 1 of 1/],
-      ['in the Alert, ensure no Text contains "Card declined"', /it holds for 1 of 1/],
-      ['in the "Sum" Section, ensure no Text contains "Total due"', /it holds for 1 of 1/],
+      ['in the "Note" Dialog, ensure no Text contains "Order kept"', /it holds for 1 of \d+/],
+      ['ensure no Text in the "Note" Dialog contains "Order kept"', /it holds for 1 of \d+/],
+      ['in the Alert, ensure no Text contains "Card declined"', /it holds for 1 of \d+/],
+      ['in the "Sum" Section, ensure no Text contains "Total due"', /it holds for 1 of \d+/],
       ['in the "Sum" Section, ensure the "Total due" Text does not exist', /it shows "Total due"/],
-      ['in the 2nd Item in the "Fruit" List, ensure no Text contains "Pears"', /it holds for 1 of 1/],
-      ['in the 1st Cell in the 2nd Row, ensure no Text contains "Ada"', /it holds for 1 of 1/],
+      ['in the 2nd Item in the "Fruit" List, ensure no Text contains "Pears"', /it holds for 1 of \d+/],
+      ['in the 1st Cell in the 2nd Row, ensure no Text contains "Ada"', /it holds for 1 of \d+/],
       ['ensure no Text contains "Welcome to"', /it holds for 1 of \d+/],
       ['ensure any Text not in the "Note" Dialog contains "Order kept"', /it holds for 0 of \d+/],
     ] as const)

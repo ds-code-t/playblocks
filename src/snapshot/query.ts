@@ -27,7 +27,7 @@ import {
 import type { MemberDef } from '../lexicon/index.ts';
 import { betweenWords, keptShort, nearBy, PbError, withArticle } from '../registry/index.ts';
 import { NAME_LENGTH, VALUE_LENGTH } from './clickable.ts';
-import { contentText, INTERACTIVE, NAME_FROM_CONTENT, norm } from './roles.ts';
+import { contentText, INTERACTIVE, NAME_FROM_CONTENT, norm, shut } from './roles.ts';
 import { HOOD_NAME, hoodName } from './hoodname.ts';
 import { ATTR, type Box, type Level, type RevealAction, type SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
@@ -38,7 +38,7 @@ import { markedBy, type Pins, platformsOf } from './platforms.ts';
 import { asRead, hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import { snapshotWordsEnv } from './wordsenv.ts';
 import { behind, fieldWords, labelReadings, readings, showsDots, showsNow } from './shown.ts';
-import { textsOn, wordsOn } from './stylewords.ts';
+import { styleWords, textsOn, wordsOn } from './stylewords.ts';
 import { beginningOf } from './written.ts';
 import { cssIs, cssRead } from './framecss.ts';
 import { snapshotBackend, XPATH3_RE } from './select.ts';
@@ -420,19 +420,19 @@ function roundThese(list: SNode[]): Set<Element> {
   return holds;
 }
 
-/** Keep only the innermost of nested matches (text found in a cell and its row), but for those that are each a thing of their own. */
-function innermost(list: SNode[], own?: Set<SNode>): SNode[] {
+/** Keep only the innermost of nested matches (text found in a cell and its row), but for those that are each a thing of their `own`. */
+function innermost(list: SNode[], own: (n: SNode) => boolean = () => false): SNode[] {
   const holds = roundThese(list);
-  return list.filter((n) => own?.has(n) || !holds.has(n.el));
+  return list.filter((n) => own(n) || !holds.has(n.el));
 }
 
 /**
  * The innermost that say something: one that shows its words is not passed over for one in it that does not,
  * and what a list shut shows as chosen is said by the list, not once more by the option in it.
  */
-function innermostSaying(list: SNode[], own?: Set<SNode>): SNode[] {
+function innermostSaying(list: SNode[], own: (n: SNode) => boolean): SNode[] {
   const [any, shown] = [roundThese(list), roundThese(list.filter(showsNow))];
-  const saying = list.filter((n) => own?.has(n) || !(showsNow(n) ? shown : any).has(n.el));
+  const saying = list.filter((n) => own(n) || !(showsNow(n) ? shown : any).has(n.el));
   const lists = new Set(saying.filter((n) => n.tag === 'select').map((n) => n.el));
   return saying.filter((n) => n.tag !== 'option' || showsNow(n) || !lists.has(n.el.closest('select')!));
 }
@@ -471,6 +471,12 @@ const CONTAINERS = new Set([
 /** Whether words stand right in an element, in no other it holds. */
 const saysItself = (el: Element): boolean =>
   [...el.childNodes].some((c) => c.nodeType === 3 && !!(c as Text).data.trim());
+
+/** Whether a person reads words right in an element, in no other it holds: its own, or what its style draws there. */
+const saysRight = (el: Element): boolean => {
+  const { before, after } = styleWords(el);
+  return !shut(el) && [before, ...textsOn(el), after].some((words) => !!words.trim());
+};
 
 /** What an element says by its own words: its text, its label, its name. */
 const ownWords = (n: SNode): string[] => [n.text, n.label?.text ?? '', n.name];
@@ -776,7 +782,13 @@ export function matchDescription(
     if ((human || cat?.textOnly) && !readsHeld && !shownOk(snap, n, d, cat)) return false;
     return fits(n);
   });
-  if (nests(cat) && !relative) list = (cat?.textOnly ? innermostSaying : innermost)(list, marked);
+  // Where the line asks nothing of a Text's words, or an Element's, each with words right in it is one, whatever it
+  // holds beside them (a label round its field, `Payment failed` beside a link): passed over, `every Text does not
+  // contain "failed"` would hold with those words in sight.
+  const anyThing = !cat || kind === 'element';
+  const each = (cat?.textOnly || anyThing) && d.text === undefined && !d.so && !holding.length;
+  const alone = (n: SNode): boolean => !!marked?.has(n) || (each && saysRight(n.el));
+  if (nests(cat) && !relative) list = (cat?.textOnly ? innermostSaying : innermost)(list, alone);
   // Words first: the type's routes from the quoted words join the set, page order (not where the
   // words are compared with what the element holds).
   if (cat && !readsHeld) {
@@ -820,7 +832,7 @@ export function matchDescription(
           : [...new Set([...list, ...got])];
       list = all.sort((a, b) => a.order - b.order);
       // Of an icon in a box in a box, each called so by its class, the innermost is the thing.
-      if (cat.innermost && d.text !== undefined) list = innermost(list, marked);
+      if (cat.innermost && d.text !== undefined) list = innermost(list, (n) => !!marked?.has(n));
     }
   }
   if (line) list = list.filter(line);

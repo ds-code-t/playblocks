@@ -227,20 +227,25 @@ export function readInPage(opts: InPageOptions): string {
     return Array.from(range.getClientRects()).filter((r) => r.width > 0);
   };
   // The letters a style draws: the same function as src/driver/letters.ts, whose test compares the two.
-  const styledLetters = (text: string, transform: string): string => {
-    if (/uppercase/.test(transform)) return text.toUpperCase();
-    if (/lowercase/.test(transform)) return text.toLowerCase();
-    if (!/capitalize/.test(transform)) return text;
+  const styledLetters = (text: string, as: string): string => {
+    const dot = /disc/.test(as) ? '•' : /circle/.test(as) ? '◦' : /square/.test(as) ? '■' : '';
+    if (dot) return text.replace(/\P{M}\p{M}*/gu, dot);
+    if (/uppercase/.test(as)) return text.toUpperCase();
+    if (/lowercase/.test(as)) return text.toLowerCase();
+    if (!/capitalize/.test(as)) return text;
     return text.replace(/(^|[^\p{L}\p{M}\p{N}'’])(\p{L})/gu, (_m, a, b) => a + b.toUpperCase());
   };
+  /** What a style says of the letters in it: their case, and the dots it draws in their place. */
+  const lettersBy = (css: CSSStyleDeclaration): string =>
+    `${css.textTransform} ${css.getPropertyValue('-webkit-text-security')}`.trim();
   /** A text in the letters its style draws, and its first letter in those of `::first-letter`. */
   const drawnLetters = (t: Text, css: CSSStyleDeclaration): string => {
-    const drawn = styledLetters(t.data, css.textTransform);
+    const drawn = styledLetters(t.data, lettersBy(css));
     let block = t.parentElement;
     while (block && getComputedStyle(block).display === 'inline') block = block.parentElement;
     if (!block) return drawn;
-    const first = getComputedStyle(block, '::first-letter').textTransform;
-    if (!first || first === getComputedStyle(block).textTransform) return drawn;
+    const first = lettersBy(getComputedStyle(block, '::first-letter'));
+    if (!first || first === lettersBy(getComputedStyle(block))) return drawn;
     // Only the text the block begins with holds its first letter.
     range.setStart(block, 0);
     range.setEnd(t, 0);
@@ -293,7 +298,7 @@ export function readInPage(opts: InPageOptions): string {
         textBoxes.layoutIndex.push(li);
         textBoxes.bounds.push(boundsOf(box));
         textBoxes.start.push(at);
-        textBoxes.length.push(styledLetters(v.slice(at, end), css.textTransform).length);
+        textBoxes.length.push(styledLetters(v.slice(at, end), lettersBy(css)).length);
       }
       from = to;
     }
@@ -374,7 +379,7 @@ export function readInPage(opts: InPageOptions): string {
       for (const kind of ['before', 'after'] as const) {
         const p = getComputedStyle(el, `::${kind}`);
         if (p.content === 'none' || p.content === 'normal' || p.display === 'none') continue;
-        const text = styledLetters(contentWords(el, p.content) ?? '', p.textTransform);
+        const text = styledLetters(contentWords(el, p.content) ?? '', lettersBy(p));
         // One with no words is a sheet laid over the element, where it is placed so.
         if (text || p.position === 'absolute') pseudo(i, el, kind, text, bounds);
       }

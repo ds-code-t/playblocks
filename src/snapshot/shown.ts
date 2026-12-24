@@ -26,9 +26,14 @@ const NO_WORDS = /^(checkbox|radio|range|color|file|image|hidden)$/;
 /** Whether an element is a password box of an app, which says to nobody what stands in it. */
 export const isUntold = (n: SNode): boolean => !!n.secret && n.el.hasAttribute(ATTR.path);
 
-/** Whether what stands in a field is drawn as dots, which tell nobody what it is: a password box, an app's too. */
+/**
+ * Whether what stands in a field is drawn as dots, which tell nobody what it is: a password box, an app's too, and
+ * one whose style draws it so.
+ */
 export const showsDots = (n: SNode): boolean =>
-  isUntold(n) || (n.tag === 'input' && (n.el.getAttribute('type') ?? '').toLowerCase() === 'password');
+  isUntold(n) ||
+  n.el.hasAttribute(ATTR.dots) ||
+  (n.tag === 'input' && (n.el.getAttribute('type') ?? '').toLowerCase() === 'password');
 
 /** What a field or a button that is an input shows, `value` standing in it; undefined for what is no such control. */
 export function fieldWords(n: SNode, value = n.value): string | undefined {

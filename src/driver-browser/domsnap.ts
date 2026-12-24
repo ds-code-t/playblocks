@@ -88,6 +88,8 @@ export const STYLES = [
   'border-left-width',
   'border-left-color',
   'text-transform',
+  // Dots in the place of the letters, as a password box has them.
+  '-webkit-text-security',
   'white-space-collapse',
   'float',
   'z-index',
@@ -325,6 +327,9 @@ function gradientOf(image: string): string[] | undefined {
   if (/url\(|image-set\(|element\(/.test(image)) return undefined;
   return image.match(COLOR_WRITTEN) ?? undefined;
 }
+/** Whether one of a background's gradients is as large as its box, as a gradient is that says no size. */
+const fillsBox = (size: string): boolean =>
+  size.split(', ').some((s) => /^(?:auto|cover|contain|100%)(?: (?:auto|100%))?$/.test(s));
 /**
  * How much of what is under it a background's picture hides: a gradient as much as its strongest
  * colour, any other picture all of it, since the reply does not say where it is see-through.
@@ -1495,12 +1500,17 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       linedBy(st) || hasGround(same ? { ...st, 'background-color': 'rgba(0, 0, 0, 0)' } : st) || drawsIn(el)
     );
   };
-  /** A text in the letters a style draws: the nearest style's round it, since letters are inherited. */
-  const styled = (n: Nd, text: string): string => {
+  /** The style that says how the letters in a node are drawn: the nearest round it, since that is inherited. */
+  const lettersOn = (n: Nd): Nd['style'] => {
     let e = ofEl(n);
     while (e && !e.style) e = ofEl(e.parent);
-    return e ? styledLetters(text, e.style!['text-transform']) : text;
+    return e?.style;
   };
+  /** The dots a style draws in the place of the letters in a node (`disc`), as in a password box; else nothing. */
+  const dotsIn = (n: Nd): string => (lettersOn(n)?.['-webkit-text-security'] ?? '').replace('none', '');
+  /** A text in the letters a style draws. */
+  const styled = (n: Nd, text: string): string =>
+    styledLetters(text, `${lettersOn(n)?.['text-transform']} ${dotsIn(n)}`);
   /**
    * The first line of a block whose style draws it in letters of its own (`::first-line`): its texts and
    * their runs are written as drawn there. A box of its own in the line (an inline block, a float) is no
@@ -1582,14 +1592,15 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   };
   /**
    * A text node's words in the letters a person reads: what the browser drew of it (a style's
-   * capitals), or what its style would. A text that holds a masked value stays as the page wrote it,
-   * so the mask, which looks for the value, finds it.
+   * capitals, dots), or what its style would. A text that holds a masked value stays as the page wrote it,
+   * so the mask, which looks for the value, finds it, but for one that shows dots alone.
    */
   const words = (n: Nd): string => {
-    // What a text area holds is a value, whatever its style.
-    if (n.ltext === n.value || n.parent?.name === 'TEXTAREA') return n.value;
+    // What a text area began with is a value, whatever its style: of one that holds a secret its mask alone.
+    if (n.parent?.name === 'TEXTAREA') return n.value && secret(n.parent) ? '******' : n.value;
+    if (n.ltext === n.value) return n.value;
     const drawn = n.ltext === undefined ? styled(n, n.value) : letterApart(n) + n.ltext;
-    return drawn !== n.value && inMasked(n) ? n.value : drawn;
+    return drawn !== n.value && !dotsIn(n) && inMasked(n) ? n.value : drawn;
   };
   /** Whether a field has a placeholder that no person sees: faded out or in no colour, alone or with the field. */
   const unprompted = (n: Nd): boolean =>
@@ -1607,8 +1618,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           ? attr(n, 'placeholder')
           : '';
     if (!text) return '';
-    const own = text === attr(n, 'placeholder') ? opts.fields?.letters?.get(n.backend) : undefined;
-    const drawn = own === undefined ? styled(n, text) : styledLetters(text, own);
+    // A placeholder is never drawn as dots, though what is typed over it is.
+    const drawn =
+      text === attr(n, 'placeholder')
+        ? styledLetters(text, opts.fields?.letters?.get(n.backend) ?? lettersOn(n)?.['text-transform'] ?? '')
+        : styled(n, text);
     return drawn !== text && holdsMasked(text) ? text : drawn;
   };
   const textIn = (n: Nd, of: (text: Nd) => string): string =>
@@ -1928,6 +1942,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     getAttribute: (a: string) => attr(n, a),
     labels: labelsOf(n).map((l) => ({ textContent: writtenText(l) })),
     ownerDocument: {
+      defaultView: {
+        getComputedStyle: () => ({ getPropertyValue: (name: string) => n.style?.[name as StyleName] ?? '' }),
+      },
       getElementById: (id: string) => {
         const t = byId[n.doc].get(idKey(n, id));
         return t ? { textContent: writtenText(t) } : null;
@@ -2228,7 +2245,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const layers: Layer[] = [];
     if (pictureTint(picture) >= THRESHOLDS.opacity) {
       const colours = gradientOf(picture!)?.map(rgb);
-      layers.push(colours?.every((c) => c) ? { colours: colours as Rgba[], some: true } : {});
+      // Where each of its colours is solid and it fills its box, nothing under it shows.
+      const some = !colours?.every((c) => c?.a === 1) || !fillsBox(n.style!['background-size']);
+      layers.push(colours?.every((c) => c) ? { colours: colours as Rgba[], some } : {});
     }
     const own = filled(n);
     if (own) layers.push({ colours: [own] });
@@ -2295,11 +2314,10 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const alike = new Map<string, Nd[]>();
   /**
    * Whether words that show on the boxes round them may lie on something of their own colour that is none of
-   * those: a sheet beside them, drawn between the two. Only then is it worked out what is under them.
+   * those: a sheet beside them, drawn between the two, or a gradient, which the colour of a box round them says
+   * nothing of. Only then is it worked out what is under them.
    */
   const mayLieOver = (el: Nd, fg: string): boolean => {
-    // The reader in the page knows no layers, so not what is drawn between two others.
-    if (el.paint === undefined) return false;
     const [line] = ownLines(el);
     if (!line) return false;
     const [x, y] = [line.x + line.w / 2, line.y + line.h / 2];
@@ -2312,7 +2330,10 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       alike.set(key, near);
     }
     const order = orderOf(el.doc);
-    return near.some((n) => within(n.box!, x, y) && !order.holds(n, el));
+    // The reader in the page knows no layers, so not what is drawn between two others.
+    const over = (n: Nd) =>
+      order.holds(n, el) ? given.get(n)!.some((l) => (l.colours?.length ?? 0) > 1) : el.paint !== undefined;
+    return near.some((n) => within(n.box!, x, y) && over(n));
   };
   /**
    * What an element's words stand on: what is drawn last under them, which may be no box round them (a
@@ -3255,7 +3276,10 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             holds(ref, picked, parts);
           } else {
             const v =
-              el.inputValue ?? el.textValue ?? (tag === 'textarea' ? textOf(el) : (attr(el, 'value') ?? ''));
+              el.inputValue ??
+              el.textValue ??
+              (tag === 'textarea' ? writtenText(el) : (attr(el, 'value') ?? ''));
+            if (dotsIn(el)) parts.push(' data-pb-dots="1"');
             // The step's read holds the value in full; the kept frame masks a secret and cuts a long one.
             const hides = secret(el);
             if (hides) parts.push(' data-pb-secret="1"');

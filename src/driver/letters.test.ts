@@ -12,6 +12,9 @@ test('a text reads as its style draws it', () => {
   assert.equal(styledLetters("one two-three don't élan 3rd", 'capitalize'), "One Two-Three Don't Élan 3rd");
   assert.equal(styledLetters('Pay now', 'none'), 'Pay now');
   assert.equal(styledLetters('Pay now', ''), 'Pay now');
+  // A dot for each letter a person counts, whatever case the style gives it.
+  assert.equal(styledLetters('4e\u0301 9', 'uppercase disc'), '••••');
+  assert.equal(styledLetters('ab', 'none circle') + styledLetters('ab', 'none square'), '◦◦■■');
 });
 
 test('the words a style draws are those its `content` says, where a script can tell', () => {

@@ -494,8 +494,8 @@ test('the words right in a place are a Text in it, and no other thing is in itse
   assert.deepEqual(ids(s, 'the Alert >> (the "Card declined" Text AND NOT the "Paid" Text)'), ['a']);
   assert.deepEqual(ids(s, 'the Text of the 1st Item'), ['i1']);
   assert.deepEqual(ids(s, 'the "Ada" Text in the "Ada" Cell'), ['c']);
-  // The innermost, as anywhere: the item itself says what no part of it says alone.
-  assert.deepEqual(ids(s, 'every Text in the 2nd Item'), ['b']);
+  // Each with words right in it, where nothing is asked of them; the item itself says what no part of it says alone.
+  assert.deepEqual(ids(s, 'every Text in the 2nd Item'), ['i2', 'b']);
   assert.deepEqual(ids(s, 'the "Pears ripe" Text in the 2nd Item'), ['i2']);
   assert.deepEqual(ids(s, 'the Item containing the "Apples" Text'), ['i1']);
   assert.deepEqual(ids(s, 'the Row containing the "Ada" Text'), ['r']);

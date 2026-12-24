@@ -39,6 +39,19 @@ const GROUNDS: Record<string, [ground: string, words: string, seen: boolean]> = 
   unread: ['background: color(rec2020 0.1 0.1 0.1)', '#fff', true],
   gradient: ['background: linear-gradient(rgba(0, 0, 0, 0.4), oklch(0 0 0 / 0.3))', '#fff', true],
   'light gradient': ['background: linear-gradient(rgba(255, 255, 255, 0.4), #fff)', '#fff', false],
+  // Solid all over, it shows nothing of what is under it; a line of it, or one that ends clear, does.
+  'solid gradient': ['background: linear-gradient(#fff, #fafafa) #222', '#fff', false],
+  'line of a gradient': [
+    'background: linear-gradient(#fff, #fafafa) 0 0 / 100% 2px no-repeat #222',
+    '#fff',
+    true,
+  ],
+  'gradient that ends clear': [
+    'background: linear-gradient(#fff, rgba(255, 255, 255, 0)) #222',
+    '#fff',
+    true,
+  ],
+  'gradient that ends dark': ['background: linear-gradient(#fff, #222)', '#fff', true],
   faded: ['background: #000; opacity: 0.4', '#fff', true],
   // Taken for a solid colour, or for none, the first two would be told the other way round.
   'weak dark': ['background: rgba(0, 0, 0, 0.1)', 'rgb(230, 230, 230)', false],
@@ -171,6 +184,13 @@ const PLACES: Record<string, [page: string, seen: string[], lost?: string[]]> = 
       word('as black', '#000; mix-blend-mode: difference'),
     ['as black'],
     ['as white'],
+  ],
+  'on a gradient of a box round them': [
+    `<style>div { background-color: #222; color: #fff; }</style><div style="background-image: linear-gradient(#fff, #fafafa)"><p>${word('lost', '#fff')}</p></div>
+     <div style="background-image: linear-gradient(#fff, #fafafa); background-size: 100% 100%">${word('lost at full size', '#fff')}<b style="background: #024">on their own</b></div>
+     <div style="background-image: linear-gradient(#fff, #fafafa); background-size: 40px 100%; background-repeat: no-repeat; padding-left: 60px">${word('beside it', '#fff')}</div>`,
+    ['on their own', 'beside it'],
+    ['lost', 'lost at full size'],
   ],
   'under a sheet that ends beside them': [
     `${SHEETS}<div>${DARK}<div style="position: absolute; left: -300px; top: 0; overflow: hidden"><i style="width: 600px; background: #fff"></i></div><b style="color: #fff">cut off</b></div>

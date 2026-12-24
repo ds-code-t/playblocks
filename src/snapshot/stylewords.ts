@@ -20,9 +20,12 @@ export function styleWords(el: Element): { before: string; after: string } {
 /** Whether what a style draws says something: a letter or a number, not a sign alone (a dot, an arrow). */
 export const saysWords = (drawn: string): boolean => /[\p{L}\p{N}]/u.test(drawn);
 
-/** Whether nobody sees the texts right on an element, whether or not it shows: they are in no colour, or out of its box. */
+/**
+ * Whether nobody sees the texts right on an element, whether or not it shows: they are in no colour, or out of its
+ * box, or what a text area began with, which shows as its value alone, while nothing else is typed there.
+ */
 export const wordsUnseen = (el: Element): boolean =>
-  el.hasAttribute(ATTR.inkless) || el.hasAttribute(ATTR.moved);
+  el.hasAttribute(ATTR.inkless) || el.hasAttribute(ATTR.moved) || el.localName === 'textarea';
 
 /** The texts right on an element that a person reads. */
 export const textsOn = (el: Element): string[] =>

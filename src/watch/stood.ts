@@ -50,6 +50,7 @@ export interface StoodRules {
     | 'words'
     | 'value'
     | 'secret'
+    | 'dots'
     | 'checked'
     | 'modal'
     | 'before'
@@ -139,6 +140,8 @@ export function stoodKeeper(
     state: Stood;
     /** The marks that say how it shows. */
     says: string;
+    /** What its style said of the letters in it (`lettersBy`) when it last showed: its words are written in those. */
+    letters?: string;
   }
   const here = new Map<number, Kept>();
   let over: Stood[] = [];
@@ -244,6 +247,10 @@ export function stoodKeeper(
   const placedOff = new Set<Element>();
   /** What the page's own two cut off goes to the window; a picture has its size as it comes, and holds nothing. */
   const HOLDS_NOTHING = /^(?:html|body|img|video|canvas|embed|object)$/;
+  /** What a style says of the letters in it: their case, and the dots it draws in their place. */
+  const lettersBy = (css: CSSStyleDeclaration): string => `${css.textTransform} ${dotsBy(css)}`;
+  const dotsBy = (css: CSSStyleDeclaration): string =>
+    css.getPropertyValue('-webkit-text-security').replace('none', '');
   /** What cuts an element away, of what cuts away what it stands in and what its own style does. */
   const cutsOn = (el: Element, css: CSSStyleDeclaration, around: readonly Cut[]): readonly Cut[] => {
     const { position } = css;
@@ -282,7 +289,7 @@ export function stoodKeeper(
       if (css.display === 'none' || css.visibility !== 'visible' || Number(css.opacity) === 0) continue;
       const words = contentWords(el, content);
       if (words?.trim() && !putAway(css) && inInk(stylesRound(el, css)))
-        out += ` ${marks[at]}="${safe(styledLetters(words, css.textTransform))}"`;
+        out += ` ${marks[at]}="${safe(styledLetters(words, lettersBy(css)))}"`;
     }
     return out;
   };
@@ -312,7 +319,11 @@ export function stoodKeeper(
     return seen ? '' : ` ${marks.words}=""`;
   };
   /** How an element shows, by the styles, in what it stands in, and what they draw in it. */
-  const showing = (el: Element, up: Around): Around & { says: string } => {
+  const showing = (
+    el: Element,
+    { on, unseen, cuts: around }: Around,
+  ): Around & Pick<Kept, 'says' | 'letters'> => {
+    const up: Around = { on, unseen, cuts: around };
     if (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true) {
       const css = getComputedStyle(el);
       const cuts = cutsOn(el, css, up.cuts);
@@ -325,13 +336,15 @@ export function stoodKeeper(
           cutMark(cuts, up.cuts) +
           drawn(el) +
           wordsUnseen(el, css) +
-          unprompted(el),
+          unprompted(el) +
+          (/^(input|textarea)$/.test(el.localName) && dotsBy(css) ? ` ${marks.dots}="1"` : ''),
+        letters: lettersBy(css),
       };
     }
     if (!up.on) return { ...up, says: '' };
     const style = getComputedStyle(el);
     if (style.display === 'contents')
-      return { ...up, says: up.unseen ? '' : drawn(el) + wordsUnseen(el, style) };
+      return { ...up, says: up.unseen ? '' : drawn(el) + wordsUnseen(el, style), letters: lettersBy(style) };
     if (style.display !== 'none') {
       const instead = style.visibility === 'visible' || Number(style.opacity) === 0 ? '' : drawn(el);
       // Hidden itself, with words its style draws in the place of its own: they are seen, and so is it.
@@ -360,8 +373,11 @@ export function stoodKeeper(
     if (tag === 'input' && /^(checkbox|radio)$/.test(field.type))
       return ` ${marks.checked}="${field.indeterminate ? 'mixed' : field.checked}"`;
     // The words on a button, and a prompt, in the letters its style draws.
-    const own = tag === 'select' ? '' : BUTTONS.test(field.type) ? field.value : field.placeholder;
-    const inLetters = own && styledLetters(own, getComputedStyle(el).textTransform);
+    const button = BUTTONS.test(field.type);
+    const own = tag === 'select' ? '' : button ? field.value : field.placeholder;
+    const css = own ? getComputedStyle(el) : undefined;
+    // A prompt is never drawn as dots, though what is typed over it is.
+    const inLetters = css ? styledLetters(own, button ? lettersBy(css) : css.textTransform) : own;
     const words = inLetters === own ? '' : ` ${marks.words}="${safe(inLetters)}"`;
     const chosen =
       tag === 'select'
@@ -458,8 +474,10 @@ export function stoodKeeper(
         kids.push(n);
       } else if (n.nodeType === 3) {
         const { data } = n as Text;
-        if (/\S/.test(data)) {
-          letters ??= getComputedStyle(el).textTransform;
+        // What a text area began with is its value.
+        if (el.localName === 'textarea' && data && isSecret(el)) has.push('******');
+        else if (/\S/.test(data)) {
+          letters ??= lettersBy(getComputedStyle(el));
           has.push(safe(styledLetters(data, letters)));
         } else has.push(' ');
       }
@@ -499,17 +517,16 @@ export function stoodKeeper(
     el: Element | undefined,
     is: string,
     has: Stood['has'],
-    how: Around,
-    says = '',
+    how: Around & Partial<Pick<Kept, 'says' | 'letters'>>,
   ) => {
     const kept = here.get(k);
     const was = kept?.state;
+    const { on, unseen, cuts, says = '', letters = kept?.letters } = how;
     if (kept && was!.is === is && was!.has.length === has.length && has.every((x, i) => x === was!.has[i]))
-      return Object.assign(kept, { on: how.on, unseen: how.unseen, cuts: how.cuts, says });
+      return Object.assign(kept, { on, unseen, cuts, says, letters });
     if (was) ends(was);
     const own = was?.is === is ? { own: was.own ?? was.t } : {};
-    const { on, unseen, cuts } = how;
-    const next = { el, state: { el: k, t: now, is, has, ...own }, on, unseen, cuts, says };
+    const next = { el, state: { el: k, t: now, is, has, ...own }, on, unseen, cuts, says, letters };
     here.set(k, next);
     return next;
   };
@@ -517,7 +534,7 @@ export function stoodKeeper(
   const write = (el: Element, up: Around, whole = false): void => {
     const how = showing(el, up);
     const { has, kids } = contents(el);
-    const kept = stands(numberOf(el), el, markup(el, how.says), has, how, how.says);
+    const kept = stands(numberOf(el), el, markup(el, how.says), has, how);
     for (const n of kids) if (whole || !keptOf(n)) write(n, kept, whole);
   };
   /** Look how an element and all in it show; the number of those looked at, or none where they are too many for now. */
@@ -527,7 +544,10 @@ export function stoodKeeper(
     const how = showing(kept.el, up);
     // What is in one that shows no more, as before, shows no more either.
     const same = kept.on === how.on && kept.unseen === how.unseen && kept.says === how.says;
-    if (!same) stands(k, kept.el, markup(kept.el, how.says), kept.state.has, how, how.says);
+    // A style that draws its words in other letters, or as dots, writes nothing on it.
+    const other = how.letters !== undefined && how.letters !== kept.letters;
+    if (!same || other)
+      stands(k, kept.el, markup(kept.el, how.says), other ? contents(kept.el).has : kept.state.has, how);
     kept.cuts = how.cuts;
     let n = 1;
     if (same && !how.on) return n;

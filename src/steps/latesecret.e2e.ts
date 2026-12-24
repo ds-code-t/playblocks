@@ -267,7 +267,7 @@ test('a secret cut into elements one inside another, or on lines of their own, i
   const words = ['Qzkvw', 'Xjbqp', 'Vfgxz'];
   const code = ['Wqj', 'zkxv9', 'Jwq'];
   const pass = Array.from(
-    { length: 24 },
+    { length: 48 },
     (_, i) => `${'QXJZ'[i % 4]}${'vkwzxjq'[i % 7]}${'bfghmp'[i % 6]}k${i % 10}`,
   ).join('');
   const long = 'and so on '.repeat(24);
@@ -281,8 +281,12 @@ test('a secret cut into elements one inside another, or on lines of their own, i
     // In a text longer than a row of the log says, with nothing round the parts but that, and in capitals.
     `${long}${code[0]}<b>${code[1]}</b>${code[2]} ${long}`,
     `${long}<b style="text-transform: uppercase">${code[0]}${code[1]!.slice(0, 2)}</b>${code[1]!.slice(2)}${code[2]} ${long}`,
-    // One longer than what is kept of the words round a part.
+    // One longer than what is kept of the words round a part, in two and in lines of its own.
     `${long}<b>${pass.slice(0, 9)}</b>${pass.slice(9)} ${long}`,
+    `${long}${pass
+      .match(/.{1,20}/g)!
+      .map((line) => `<div>${line}</div>`)
+      .join('')}${long}`,
   ];
   const url = await serve(
     t,
@@ -319,8 +323,11 @@ for (const [when, which] of [...each('later'), ...each('lightly').slice(1), ['be
   await runTests(dir, {});
   const files = filesLeft(dir)
     .filter(([p]) => !p.endsWith('/spec.ts'))
-    // Any three letters stand somewhere in bytes written as text.
-    .map(([p, text]): [string, string] => [p, text.replace(/[\w+/=]{200,}/g, '')]);
+    // Any three letters stand somewhere in bytes written as text, or read as it.
+    .map(([p, text]): [string, string] => [
+      p,
+      text.replace(/[\w+/=]{200,}/g, '').replace(/\uFFFD[^\uFFFD]{0,40}(?=\uFFFD)/g, ''),
+    ]);
   // The page's own script has it written another way. No three letters of any word of it stand anywhere.
   const lettersOf = (word: string, many: number) =>
     Array.from({ length: word.length - many + 1 }, (_, i) => word.slice(i, i + many));
@@ -329,7 +336,7 @@ for (const [when, which] of [...each('later'), ...each('lightly').slice(1), ['be
   assert.deepEqual(standsIn(files, new RegExp([...parts, 'WQJZK'].join('|'), 'g')).slice(0, 20), []);
   // What changed on the page is told all the same.
   const logs = files.filter(([p]) => p.endsWith('/log.jsonl')).map(([, text]) => text);
-  assert.equal(logs.filter((text) => /"k":"delta".*"text":"\*{6}/.test(text)).length, 27);
+  assert.equal(logs.filter((text) => /"k":"delta".*"text":"\*{6}/.test(text)).length, 30);
 });
 
 test('a secret the page cuts in pieces with a tag is in no file, whole or in pieces', async (t) => {

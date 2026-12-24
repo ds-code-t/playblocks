@@ -76,6 +76,11 @@ test('a field is read as it shows, and dots are no words', () => {
   };
   assert.deepEqual(called(''), ['Your password', ['Your password', 'Your password']]);
   assert.deepEqual(called('******'), ['', []]);
+  // One whose style draws them so holds what it does, and shows as little.
+  const card =
+    '<input data-pb-id="n1" data-pb-box="0,0,90,20" data-pb-dots="1" data-pb-value="4111" data-pb-shown="">';
+  const snap = taken(card);
+  assert.deepEqual([pageWords(snap).text, wordsIn(snap, snap.node('n1')).filter(Boolean)], ['', []]);
 });
 
 test("an app's control is read by its name, where a page's label for a screen reader is not", () => {

@@ -109,12 +109,12 @@ test('a Text whose words run over elements is found by them wherever a line says
     ] as const)
       await assert.rejects(run(line), why, `${way}: ${line}`);
   }
-  // Read off every one, each is the innermost that says so; with nothing said, those no other is in.
+  // Read off every one, each is the innermost that says so; with nothing said, each with words right in it.
   for (const [line, texts] of [
     ['get (every Text containing "o" in the 1st List) text', ['Two y']],
-    ['get (every Text in the 1st List) text', ['x', 'y']],
+    ['get (every Text in the 1st List) text', ['One x', 'x', 'Two y', 'y']],
     ['get (every Text containing "Supercali") text', ['Supercalifragilistic']],
-    ['get (every Text not containing "x" in the 1st List) text', ['y']],
+    ['get (every Text not containing "x" in the 1st List) text', ['Two y', 'y']],
   ] as const)
     assert.deepEqual(await runSentence(page, line), texts, line);
 });

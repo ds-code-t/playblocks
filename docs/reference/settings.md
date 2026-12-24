@@ -138,13 +138,14 @@ A settings block for a service the project uses, with typed fields.
 | --- | --- | --- |
 | `reportPortal` | Results to a ReportPortal server through its own Playwright agent: pictures as ordinary attachments and a link back to the run in the dashboard. Its values are the setting reportPortal. | `reportPortal: { endpoint: 'https://rp.example.com/api/v1', project: 'shop', launch: 'nightly' }` |
 
-## Secret fields (4)
+## Secret fields (5)
 
 A rule for which fields count as secret, so their values are hidden.
 
 | Name | What it is | Example |
 | --- | --- | --- |
 | `card` | A payment card field: the number, the expiry date or the security code. | `The "Card number" box of a checkout.` |
+| `drawn as dots` | A field whose style shows a dot for each letter typed (`-webkit-text-security`), as a password box does. | `The "Member number" box of a kiosk that shows '••••'.` |
 | `named secret` | A field whose name, label or placeholder says it holds a secret: a token, an API key, a PIN. | `The "API key" box of a settings page.` |
 | `one-time code` | A one-time code field, such as a code sent by text message. | `The "Verification code" box after a sign-in.` |
 | `password` | A password field: an input of type password, or one the page names as a password. | `The "Password" box of a sign-in form.` |

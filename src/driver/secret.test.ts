@@ -138,6 +138,25 @@ test('words of one source never run into the next; aria-labelledby inside a shad
   assert.equal(isSecret(f({ 'aria-labelledby': 'l1' }, root)), true);
 });
 
+test('a field that its style draws as dots holds a secret, whatever it is called', () => {
+  const drawnAs = (dots: string, defs = SECRET_FIELD_DEFAULTS) => {
+    const css = { getPropertyValue: (name: string) => (name === '-webkit-text-security' ? dots : '') };
+    const ownerDocument = { getElementById: () => null, defaultView: { getComputedStyle: () => css } };
+    return isSecretField({ ...field({ name: 'member' }), ownerDocument }, defs);
+  };
+  assert.deepEqual(
+    ['disc', 'circle', 'square', 'none', ''].map((d) => drawnAs(d)),
+    [true, true, true, false, false],
+  );
+  assert.equal(
+    drawnAs(
+      'disc',
+      SECRET_FIELD_DEFAULTS.filter((d) => d.usual !== 'drawn as dots'),
+    ),
+    false,
+  );
+});
+
 test('the definitions in force: the built-ins, less those switched off, and those the profiles add', () => {
   const f = (a: Record<string, string>) => ({
     nodeType: 1,

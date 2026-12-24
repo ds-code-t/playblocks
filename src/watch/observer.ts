@@ -615,7 +615,8 @@ export function feedObserver(
   /** What a field shows; nothing of one that shows dots, or none. */
   const shownBy = (e: Element): string => {
     const { value, type } = e as HTMLInputElement;
-    return typeof value !== 'string' || /^(password|hidden)$/.test(type) ? '' : value;
+    if (typeof value !== 'string' || /^(password|hidden)$/.test(type)) return '';
+    return dotsBy(getComputedStyle(e)) ? '' : value;
   };
   /** What the fields of an element hold, among the nearest of those before and after it. */
   const fieldsRound = (mine: Element[]): Turning['fields'] => {
@@ -878,8 +879,9 @@ export function feedObserver(
   /**
    * The page's words before an element's text and after it, whatever elements they stand in: a value the page
    * cuts into elements, one inside another too, is whole there, and each of them says a part of it. The last of
-   * these texts goes on to the end of its word, however long: one cut there would keep a part of a secret, and
-   * nobody finds that by itself.
+   * these texts goes on to the end of its word, however long, and so do they together where all of them are one
+   * word (a long key in lines of its own): one cut there would keep a part of a secret, and nobody finds that by
+   * itself.
    */
   const wordsRound = (el: Element): [before: string[], after: string[]] => {
     const walker = document.createTreeWalker(el.getRootNode(), NodeFilter.SHOW_TEXT);
@@ -887,10 +889,13 @@ export function feedObserver(
     const said = (next: () => Node | null, cut: (text: string, most: number) => string): string[] => {
       const texts: string[] = [];
       let letters = 0;
-      for (let i = 0, t = next(); t && i < 50 && letters < LETTERS_ROUND; i++, t = next()) {
-        if (/^(script|style|template|noscript)$/.test(t.parentElement?.localName ?? '')) continue;
-        const text = cut((t as Text).data.replace(/\s+/g, ' '), LETTERS_ROUND - letters);
+      let oneWord = true;
+      for (let i = 0, t = next(); t && i < 50 && (letters < LETTERS_ROUND || oneWord); i++, t = next()) {
+        if (/^(script|style|template|noscript|textarea)$/.test(t.parentElement?.localName ?? '')) continue;
+        const words = (t as Text).data.replace(/\s+/g, ' ');
+        const text = cut(words, Math.max(0, LETTERS_ROUND - letters));
         letters += text.length;
+        oneWord &&= !words.includes(' ');
         if (text) texts.push(text);
       }
       return texts;
@@ -931,30 +936,50 @@ export function feedObserver(
     DIALOG: 'dialog',
   };
   // The same text as src/driver/letters.ts (in-page code cannot import it; a test there checks they match).
-  const styledLetters = (text: string, transform: string): string => {
-    if (/uppercase/.test(transform)) return text.toUpperCase();
-    if (/lowercase/.test(transform)) return text.toLowerCase();
-    if (!/capitalize/.test(transform)) return text;
+  const styledLetters = (text: string, as: string): string => {
+    const dot = /disc/.test(as) ? '•' : /circle/.test(as) ? '◦' : /square/.test(as) ? '■' : '';
+    if (dot) return text.replace(/\P{M}\p{M}*/gu, dot);
+    if (/uppercase/.test(as)) return text.toUpperCase();
+    if (/lowercase/.test(as)) return text.toLowerCase();
+    if (!/capitalize/.test(as)) return text;
     return text.replace(/(^|[^\p{L}\p{M}\p{N}'’])(\p{L})/gu, (_m, a, b) => a + b.toUpperCase());
   };
-  /** An element's text where its styles draw other letters than the page wrote, else nothing: styles only, no layout. */
-  const drawnLetters = (el: Element): string | undefined => {
+  /** The dots a style draws in the place of the letters in it (`disc`), as in a password box; else nothing. */
+  const dotsBy = (css: CSSStyleDeclaration): string =>
+    css.getPropertyValue('-webkit-text-security').replace('none', '');
+  /**
+   * An element's text where its styles draw other letters than the page wrote, else nothing: styles only, no layout.
+   * With it, as the page wrote it, but for what stands there as dots: no mask has to find that.
+   */
+  const drawnLetters = (el: Element): { drawn: string; written: string } | undefined => {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let [drawn, written] = ['', ''];
+    let other = false;
+    for (let t = w.nextNode(); t && drawn.length < 1000; t = w.nextNode()) {
+      const { data } = t as Text;
+      if (t.parentElement?.localName === 'textarea') continue;
+      const css = data.trim() ? getComputedStyle(t.parentElement ?? el) : undefined;
+      const dots = css && dotsBy(css);
+      const as = css ? styledLetters(data, dots || css.textTransform) : data;
+      other ||= as !== data;
+      drawn += as;
+      written += dots ? as : data;
+    }
+    return other ? { drawn, written } : undefined;
+  };
+  /** The words in an element as the page wrote them, less what a text area began with, which is its value. */
+  const wordsOf = (el: Element): string => {
+    const areas = el.localName === 'textarea' ? [el] : Array.from(el.getElementsByTagName('textarea'));
+    if (!areas.some((area) => area.textContent)) return el.textContent ?? '';
     const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     let out = '';
-    let other = false;
-    for (let t = w.nextNode(); t && out.length < 1000; t = w.nextNode()) {
-      const { data } = t as Text;
-      const drawn = data.trim()
-        ? styledLetters(data, getComputedStyle(t.parentElement ?? el).textTransform)
-        : data;
-      other ||= drawn !== data;
-      out += drawn;
-    }
-    return other ? out : undefined;
+    for (let t = w.nextNode(); t; t = w.nextNode())
+      if (t.parentElement?.localName !== 'textarea') out += (t as Text).data;
+    return out;
   };
   const letters = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, '');
   /** What an element read as when it was last noted on show, where its styles draw other letters. */
-  const lastDrawn = new WeakMap<Element, string>();
+  const lastDrawn = new WeakMap<Element, { drawn: string; written: string }>();
   const visible = (el: Element) =>
     (el as Element & { checkVisibility?: (o?: object) => boolean }).checkVisibility?.({
       visibilityProperty: true,
@@ -969,7 +994,7 @@ export function feedObserver(
         : undefined;
     // textContent, not innerText: no layout is forced for the log.
     const said = (t: string) => cutShort(t.replace(/\s+/g, ' '), 200, 2000);
-    const own = el.textContent ?? '';
+    const own = wordsOf(el);
     const text = said(worded.has(el) ? `${writtenBy(el, '::before')}${own}${writtenBy(el, '::after')}` : own);
     const name =
       el.getAttribute('aria-label') ||
@@ -1000,8 +1025,9 @@ export function feedObserver(
     const now = visible(el);
     let drawn = lastDrawn.get(el);
     if (now) {
-      drawn = drawnLetters(el);
-      if (drawn !== undefined) lastDrawn.set(el, (drawn = said(drawn)));
+      const as = drawnLetters(el);
+      drawn = as && { drawn: said(as.drawn), written: said(as.written) };
+      if (drawn) lastDrawn.set(el, drawn);
       else lastDrawn.delete(el);
     }
     /** Whether it is an entry of the log: most of what is looked at says what it said. */
@@ -1011,8 +1037,8 @@ export function feedObserver(
       el: numberOf(el),
       ...(noted && /\S/.test(text) ? { beside: wordsRound(el) } : {}),
       ...(secrets.length ? { early: true as const } : {}),
-      text: drawn ?? text,
-      ...(drawn !== undefined ? { written: text } : {}),
+      text: drawn?.drawn ?? text,
+      ...(drawn ? { written: drawn.written } : {}),
       name,
       role: el.getAttribute('role') ?? ROLE[el.tagName] ?? 'generic',
       ...(value !== undefined ? { value } : {}),
@@ -1228,10 +1254,10 @@ export function feedObserver(
     const labels = (el as HTMLInputElement).labels;
     const label =
       el.getAttribute('aria-label') ||
-      labels?.[0]?.textContent ||
+      (labels?.[0] && wordsOf(labels[0])) ||
       el.getAttribute('placeholder') ||
       el.getAttribute('name') ||
-      (holding || telling(el) ? '' : (el.textContent || '').trim());
+      (holding || telling(el) ? '' : wordsOf(el).trim());
     const role = el.getAttribute('role') || el.tagName.toLowerCase();
     return role + (label ? ` "${cutShort(String(label), 60)}"` : '') + (el.id ? ` #${el.id}` : '');
   };

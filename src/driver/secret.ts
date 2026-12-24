@@ -1,5 +1,5 @@
 // The one rule for which form fields hold secrets: passwords, card numbers and security codes, one-time
-// codes, PINs, and what a project's profiles add. The capture never shows their values, the watch stream
+// codes, PINs, what a page shows as dots, and what a project's profiles add. The capture never shows their values, the watch stream
 // writes [redacted], the recorder writes {{secret:value}}, and what a step types into one is a secret
 // before its first letter is sent. A script in the page cannot import: it is handed the rule's own text
 // and the definitions in force.
@@ -11,7 +11,11 @@ interface FieldLike {
   getAttribute(name: string): string | null;
   /** A form field's <label> elements. */
   labels?: ArrayLike<{ textContent: string | null }> | null;
-  ownerDocument?: { getElementById(id: string): { textContent: string | null } | null } | null;
+  ownerDocument?: {
+    getElementById(id: string): { textContent: string | null } | null;
+    /** How the field is drawn, where the reader knows: a page's source says nothing of it. */
+    defaultView?: { getComputedStyle?(el: never): { getPropertyValue(name: string): string } | null } | null;
+  } | null;
   getRootNode?(): unknown;
 }
 
@@ -22,7 +26,7 @@ interface FieldLike {
  * value).
  */
 export interface SecretFieldDef {
-  usual?: 'password' | 'card' | 'one-time code' | 'named secret';
+  usual?: 'password' | 'card' | 'one-time code' | 'named secret' | 'drawn as dots';
   /** What it counts as secret. */
   about?: string;
   /** A field it counts. */
@@ -54,6 +58,12 @@ export const SECRET_FIELD_DEFAULTS: SecretFieldDef[] = [
     usual: 'named secret',
     about: 'A field whose name, label or placeholder says it holds a secret: a token, an API key, a PIN.',
     example: 'The "API key" box of a settings page.',
+  },
+  {
+    usual: 'drawn as dots',
+    about:
+      'A field whose style shows a dot for each letter typed (`-webkit-text-security`), as a password box does.',
+    example: 'The "Member number" box of a kiosk that shows `••••`.',
   },
 ];
 
@@ -134,6 +144,10 @@ export const isSecretField = (el: FieldLike | null | undefined, defs: readonly S
     if (d.usual === 'card') return /\bcc-(number|csc|exp[a-z-]*)\b/.test(ac);
     if (d.usual === 'one-time code') return /\bone-time-code\b/.test(ac);
     if (d.usual === 'named secret') return hasWords(SECRET_WORDS);
+    if (d.usual === 'drawn as dots') {
+      const css = el.ownerDocument?.defaultView?.getComputedStyle?.(el as never);
+      return /^(disc|circle|square)$/.test(css?.getPropertyValue('-webkit-text-security') ?? '');
+    }
     if (d.type && attr('type') === d.type.toLowerCase()) return true;
     if (d.autocomplete?.some((t) => ac.split(/\s+/).includes(t.toLowerCase()))) return true;
     if (d.words?.length && hasWords(d.words.map(esc).join('|'))) return true;

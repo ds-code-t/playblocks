@@ -247,12 +247,34 @@ pairs(
       'save every Text as "all", then ensure any of {{all}} contains "hunter2"',
     ],
     [
-      'save the 2nd Text text as "t", then ensure "{{t}}" is ""',
-      'save the 2nd Text text as "t", then ensure "{{t}}" is "hunter2"',
+      'save the 4th Text text as "t", then ensure "{{t}}" is ""',
+      'save the 4th Text text as "t", then ensure "{{t}}" is "hunter2"',
     ],
     ['ensure any Text contains "Ada"', 'ensure no Text contains "Ada"'],
   ],
   '<label>Name <input value="Ada"></label> <label>Password <input type="password" value="hunter2"></label>',
+);
+
+pairs(
+  'words beside a link, a field, a star or an icon are asked where every Text is, as where none is',
+  [
+    ['ensure any Text contains "failed"', 'ensure every Text does not contain "failed"'],
+    ['ensure any Element contains "failed"', 'ensure every Element does not contain "failed"'],
+    [
+      'ensure the 1st Text is "Payment failed. Try again"',
+      'for every Text, ensure it does not contain "failed"',
+    ],
+    ['ensure the 2nd Text is "Try again"', 'ensure every visible Text does not contain "failed"'],
+    ['ensure exactly 1 Text contains "again"', 'ensure every Text does not contain "Name"'],
+    ["ensure the Texts' count is 10", 'ensure every Text does not contain "City"'],
+    // What is still to be opened says nothing yet.
+    ['ensure every Text does not contain "Shut"', "ensure the Texts' count is 11"],
+    ['ensure every Text does not contain "Paris"', 'ensure every Text does not contain "Rome"'],
+    ['ensure any Text is "Save"', 'ensure every Text does not contain "Save"'],
+  ],
+  `<p>Payment failed. <a href="#">Try again</a></p><label>Name <input></label>
+   <label>City <b>*</b> <input value="Rome"></label><button><img alt="" width="9" height="9">Save</button>
+   <details><summary>More</summary>Shut <b>words</b></details>`,
 );
 
 pairs('a value by itself is judged by its truth', [
