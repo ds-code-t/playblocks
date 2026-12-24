@@ -1,0 +1,10 @@
+# Chat "build-5hg-1224"
+
+status: active
+purpose: Take step 5hg of docs/plan.md, urgent: a rebase's conflict marks that npm run check lets through, to completion
+started: 2026-12-24T13:50:24Z
+last seen: 2026-12-24T13:50:24Z
+inbox mark: 2026-12-24T13:50:24Z
+
+## Log
+- 2026-12-24T13:50:24Z started: Take step 5hg of docs/plan.md, urgent: a rebase's conflict marks that npm run check lets through, to completion
