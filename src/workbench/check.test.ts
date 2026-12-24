@@ -658,7 +658,7 @@ test('check names what the settings of a profile say that there is none of', asy
     /default\/profile\.ts: no comparison is called "losely"; did you mean "loosely"\?/,
   );
   assert.match(wrong.join('\n'), /default\/profile\.ts: .*there is no signal "page-not-fond"/);
-  assert.match(wrong.join('\n'), /Shop\/profile\.ts: .*"composite" in profiles\/Shop\/profile\.ts/);
+  assert.match(wrong.join('\n'), /Shop\/profile\.ts: there is no composite recipe "nosuch": light, step/);
   profile('default', "{ comparison: 'loosely', signals: { 'page-not-found': 'off' } }");
   profile('Shop', "{ composite: 'light', waitTime: '{{pause}}' }");
   assert.deepEqual(await problems(), []);

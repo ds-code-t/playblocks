@@ -66,7 +66,7 @@ const lineWords = (change: SettingChange, block: Scope, line: 'set' | 'clear'): 
 /** Refuse a composite recipe there is none of; `where`: what names it. */
 function needRecipe(given: Settings['composite'] | undefined, where = ''): void {
   const name = typeof given === 'string' ? given : given?.recipe;
-  if (name === undefined || name in RECIPES) return;
+  if (name === undefined || Object.hasOwn(RECIPES, name)) return;
   const all = Object.keys(RECIPES);
   throw new PbError('E_INPUT', `${where}there is no composite recipe "${name}": ${all.join(', ')}`);
 }
