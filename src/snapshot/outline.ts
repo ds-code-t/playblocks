@@ -14,9 +14,10 @@ import { nodeFp } from './fp.ts';
 import { hoodName } from './hoodname.ts';
 import { ATTR, type RevealAction, type SNode } from './model.ts';
 import { query, queryOne } from './query.ts';
-import { contentText, INTERACTIVE, tickedPartly } from './roles.ts';
+import { contentText, INTERACTIVE, tickedPartly, wholeName } from './roles.ts';
 import { REF_FORM, type Snapshot } from './snapshot.ts';
 import { wordsOn } from './stylewords.ts';
+import { beginningOf } from './written.ts';
 
 /** What of a page its outline lists, and how each line is written. */
 export interface Slice {
@@ -215,18 +216,22 @@ export function saidOfNode(snap: Snapshot, n: SNode, mode: 'human' | 'full' = 'h
  * past which letter, and of what. Undefined where nothing did.
  */
 export function changedPast(was: SNode, n: SNode): string | undefined {
+  const after = (what: string, letters: number) =>
+    `${what} changed${letters ? ` after its first ${letters} letters` : ''}`;
   const other = (what: string, a: string, b: string) => {
     if (a === b) return undefined;
     let i = 0;
     while (i < a.length && a[i] === b[i]) i++;
-    return `${what} changed after its first ${i} letters`;
+    return after(what, i);
   };
   const held = (x: SNode) => x.el.getAttribute(ATTR.valueHash) ?? x.value;
+  // Of one long word the page keeps `…` alone.
+  const value = (x: SNode) => beginningOf(x.value ?? '');
   return (
-    other('its value', was.value ?? '', n.value ?? '') ??
-    (held(was) === held(n) ? undefined : `its value changed after its first ${n.value!.length} letters`) ??
+    other('its value', value(was), value(n)) ??
+    (held(was) === held(n) ? undefined : after('its value', value(n).length)) ??
     other('its text', ownText(was), ownText(n)) ??
-    other('its name', was.name, n.name)
+    other('its name', wholeName(was), wholeName(n))
   );
 }
 

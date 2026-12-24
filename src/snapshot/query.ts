@@ -38,6 +38,7 @@ import { asRead, hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor 
 import { snapshotWordsEnv } from './wordsenv.ts';
 import { behind, fieldWords, labelReadings, readings, showsDots, showsNow } from './shown.ts';
 import { textsOn, wordsOn } from './stylewords.ts';
+import { beginningOf } from './written.ts';
 import { cssIs, cssRead } from './framecss.ts';
 import { snapshotBackend, XPATH3_RE } from './select.ts';
 import { noElementIn } from './tagnames.ts';
@@ -364,8 +365,20 @@ const couldBeEither = (n: SNode, means: string[]): PbError =>
 const saysMore = (n: SNode, words: string): PbError =>
   new PbError(
     'E_UNSUPPORTED',
-    `cannot tell whether what stands in ${n.ref} says ${JSON.stringify(betweenWords(words, NAME_LENGTH))}: the page as it was stored keeps the first ${n.value!.length} of its ${n.valueLength} letters`,
+    `cannot tell whether what stands in ${n.ref} says ${JSON.stringify(betweenWords(words, NAME_LENGTH))}: the page as it was stored keeps the first ${beginningOf(n.value!).length} of its ${n.valueLength} letters`,
   );
+
+/**
+ * Whether a long value may say the words a line looks for past the beginning a stored page keeps of it, which says
+ * them not. How it starts is told by that, but of words that go on as it does.
+ */
+const mayGoOn = (snap: Snapshot, n: SNode, d: Description): boolean =>
+  looksThrough(d) &&
+  snap.untoldValue(n) === 'cut' &&
+  (!!d.pattern ||
+    d.match !== 'starts with' ||
+    !beginningOf(n.value!) ||
+    wordsFit({ ...d, text: n.value })(d.text));
 
 /** What a person reads on a line, as a message says it. */
 const lineSaid = (snap: Snapshot, { label, holds }: Line): string =>
@@ -708,21 +721,19 @@ export function matchDescription(
   const boxes = round ? markedBy(snap, round) : undefined;
   // A Text is called by each way its words are read: pieces that touch as one word, what styles draw, a prompt.
   const readsSo = (n: SNode): boolean => !!cat?.textOnly && wordsIn(snap, n).some(wordsFit(d));
-  /** Fields of a stored page that may say the words past the beginning it keeps of them. */
-  const goOn: SNode[] = [];
+  /** What may say the words past what a stored page keeps of it. */
+  const goOn = new Set<unknown>();
   let list = pool.filter((n) => {
     if (isPage(n)) return false;
     if (!marked?.has(n) && !byItself(n)) return false;
     if (d.text !== undefined && !nodeTextMatches(n, d, snap, readsHeld) && !readsSo(n)) {
-      if (readsHeld && d.match !== 'is' && d.match !== 'equals' && snap.untoldValue(n) === 'cut' && fits(n))
-        goOn.push(n);
+      if (mayGoOn(snap, n, d) && fits(n)) goOn.add(n);
       return false;
     }
     // What a field holds is what a person sees in it.
     if ((human || cat?.textOnly) && !readsHeld && !shownOk(snap, n, d, cat)) return false;
     return fits(n);
   });
-  if (!list.length && goOn.length) throw saysMore(goOn[0]!, d.text!);
   if (nests(cat) && !relative) list = (cat?.textOnly ? innermostSaying : innermost)(list, marked);
   // Words first: the type's routes from the quoted words join the set, page order (not where the
   // words are compared with what the element holds).
@@ -771,6 +782,14 @@ export function matchDescription(
     }
   }
   if (line) list = list.filter(line);
+  if (!list.length && goOn.size) {
+    // Nothing else says them: whether one of these does is told where one is what the rest of the line asks for.
+    const asked = { ...d, text: undefined, match: undefined, pattern: undefined };
+    const so = (n: unknown) => goOn.has(n);
+    const [may] = matchDescription(snap, { ...asked, so }, pool, ctxPool, human, line, place);
+    if (may) throw saysMore(may, d.text!);
+    return [];
+  }
   // What a platform draws round an element of the type (a list round its text box) is that same thing:
   // the inner one is it, whichever of the two the words led to.
   if (boxes?.size) {

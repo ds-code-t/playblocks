@@ -517,6 +517,8 @@ type InGroups = (cut: string) => number | undefined;
 export function beginningOf(values: readonly Masked[]): Begins & { inGroups: InGroups } {
   const by = new Map<string, { words: string; anyCase: boolean }[]>();
   const long = new Map<string, { letters: string; value: string }[]>();
+  /** The letters of the longest of those: no more of a text is how one begins. */
+  let most = 0;
   const put = <T>(map: Map<string, T[]>, key: string, one: T) => {
     const like = map.get(key);
     if (like) like.push(one);
@@ -526,8 +528,9 @@ export function beginningOf(values: readonly Masked[]): Begins & { inGroups: InG
   for (const { value, anyCase } of values) {
     for (const words of cutForms(value)) put(by, first(words), { words, anyCase });
     const letters = bareOf(value);
-    if (knownApart(letters))
-      put(long, letters.slice(0, LEAST_GROUP), { letters, value: value.toLowerCase() });
+    if (!knownApart(letters)) continue;
+    put(long, letters.slice(0, LEAST_GROUP), { letters, value: value.toLowerCase() });
+    most = Math.max(most, letters.length);
   }
   const begins: Begins = (begun, at) =>
     !!by
@@ -541,7 +544,7 @@ export function beginningOf(values: readonly Masked[]): Begins & { inGroups: InG
     let found: number | undefined;
     let said = '';
     let apart = 0;
-    for (let k = cut.length - 1; long.size && k >= 0 && apart <= GROUP_APART; k--) {
+    for (let k = cut.length - 1; said.length < most && k >= 0 && apart <= GROUP_APART; k--) {
       if (!LETTER.test(cut[k])) {
         apart++;
         continue;

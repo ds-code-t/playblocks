@@ -4,7 +4,7 @@
 // and a body of its own, so `body > ul` finds what stands so in the tab's page and in each frame's. What it
 // does not know is refused, so that nothing is told as "none there" that was never looked for.
 import { PbError } from '../registry/index.ts';
-import { isRoot, tagOf, type Written } from './written.ts';
+import { type AskedOf, Begun, isRoot, tagOf, type Written } from './written.ts';
 
 /** What a word of a moment (`:checked`) comes to, and what cannot be asked: `framecss.ts` says both. */
 export interface CssWords {
@@ -45,18 +45,6 @@ const plain = (s: string): string =>
   s.replace(/\\(?:([0-9a-f]{1,6})\s?|(\n)|([\s\S]))/gi, (_, code?: string, line?: string, letter?: string) =>
     code ? String.fromCodePoint(Number.parseInt(code, 16) || 0xfffd) : line ? '' : (letter ?? ''),
   );
-
-/** What the beginning of a value tells of all of it; undefined where the rest decides. */
-function toldBy(begins: string, how: string, v: string): boolean | undefined {
-  if (!v || (how === '~=' && /\s/.test(v))) return false;
-  if (how === '*=') return begins.includes(v) || undefined;
-  // Its last word may go on.
-  if (how === '~=') return begins.split(/\s+/).slice(0, -1).includes(v) || undefined;
-  if (how === '$=') return undefined;
-  const start = how === '|=' ? `${v}-` : v;
-  if (how !== '=' && begins.startsWith(start)) return true;
-  return start.startsWith(begins) ? undefined : false;
-}
 
 /** Whether what stands before an element is there, by what joins the two. */
 function stands(
@@ -201,7 +189,7 @@ class Reader {
     this.words.refuse({ attribute: name });
     this.space();
     if (this.eat(']')) return (el) => el.hasAttribute(name);
-    const how = this.take(/[~|^$*]?=/y)?.[0];
+    const how = this.take(/[~|^$*]?=/y)?.[0] as AskedOf | undefined;
     if (!how) this.wrong(`"${this.css.slice(this.at)}" after [${name}`);
     this.space();
     const text = this.take(TEXT);
@@ -214,7 +202,7 @@ class Reader {
     const letters = (s: string) => (either ? s.toLowerCase() : s);
     const v = letters(said);
     const word = !!v && !/\s/.test(v);
-    const is: Record<string, (has: string) => boolean> = {
+    const is: Record<AskedOf, (has: string) => boolean> = {
       '=': (has) => has === v,
       '~=': (has) => word && has.split(/\s+/).includes(v),
       '|=': (has) => has === v || has.startsWith(`${v}-`),
@@ -223,12 +211,8 @@ class Reader {
       '*=': (has) => !!v && has.includes(v),
     };
     return (el, page) => {
-      const begins = page.beginning(el, name);
-      // Where no more than its beginning is kept, that may tell it all the same; else the line stops.
-      const told = begins === undefined ? undefined : toldBy(letters(begins), how, v);
-      if (told !== undefined) return told;
-      const has = page.attribute(el, name);
-      return has !== null && is[how]!(letters(has));
+      const has = page.asked(el, name);
+      return has instanceof Begun ? has.is(how, v, letters) : has !== null && is[how](letters(has));
     };
   }
 

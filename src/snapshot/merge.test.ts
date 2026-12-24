@@ -103,7 +103,7 @@ test('merge: a value the markup cut is still held whole, and a correction of it 
   const whole = `${'word '.repeat(200)}done`;
   const file = holdRead(
     desktop(`<pb-window aria-label="App" data-pb-id="n0" data-pb-box="0,0,400,300">
-      <input data-pb-id="n1" aria-label="Log" data-pb-box="10,10,80,30" data-pb-value="word word" data-pb-value-length="1004">
+      <input data-pb-id="n1" aria-label="Log" data-pb-box="10,10,80,30" data-pb-value="word word…" data-pb-value-length="1004" data-pb-value-hash="0123456789ab">
     </pb-window>`),
     { values: new Map([['n1', whole]]), drawn: new Map() },
   );
@@ -114,7 +114,9 @@ test('merge: a value the markup cut is still held whole, and a correction of it 
   const read = [{ source: 'ocr', key: 'w1', name: 'Save', box: { x: 200, y: 200, w: 70, h: 26 } }];
   assert.equal(holds(mergeRecords(file, read).file), whole);
   assert.equal(holds(applyOverrides(file, [{ find: 'css=input', name: 'Diary' }])), whole);
-  assert.equal(holds(applyOverrides(file, [{ find: 'css=input', value: 'none' }])), 'none');
+  const corrected = applyOverrides(file, [{ find: 'css=input', value: 'none' }]);
+  assert.equal(holds(corrected), 'none');
+  assert.doesNotMatch(new Snapshot(corrected).root.outerHTML, /value-(?:length|hash)/);
 });
 
 test('iou', () => {

@@ -6,7 +6,7 @@
 // page wrote there (`written.ts`), and a set of attributes, texts or elements compares by any of its members,
 // so one with none compares with nothing. A path from the root starts at the tab's page and at each frame's.
 import { PbError } from '../registry/index.ts';
-import { tagOf, type Written, writtenOf } from './written.ts';
+import { Begun, tagOf, type Written, writtenOf } from './written.ts';
 
 type Tok = { t: string; v?: string };
 
@@ -197,11 +197,12 @@ function parseXPath(src: string): Expr {
 }
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
-/** A member of a set: an element, or the text of an attribute or of a piece of text. */
-type Member = Element | string;
+/** A member of a set: an element, or the text of an attribute or of a piece of text; of a long one how it begins, on a page that was kept. */
+type Member = Element | string | Begun;
 type Val = string | number | boolean | Member[];
 
-const textOf = (m: Member): string => (typeof m === 'string' ? m : (m.textContent ?? ''));
+const textOf = (m: Member): string =>
+  typeof m === 'string' ? m : m instanceof Begun ? m.whole() : (m.textContent ?? '');
 
 function str(v: Val): string {
   if (Array.isArray(v)) return v.length ? textOf(v[0]) : '';
@@ -222,15 +223,34 @@ function compares(op: string, a: Val, b: Val): boolean {
   // An empty text is no number, where JavaScript makes it 0.
   const plain = (v: string | number) =>
     asNumber && String(v).trim() ? Number(v) : asNumber ? Number.NaN : v;
-  const each = (v: Val) => (Array.isArray(v) ? v.map(textOf) : [v as string | number]).map(plain);
-  return each(a).some((x) => each(b).some((y) => holds(x === y)));
+  const each = (v: Val) =>
+    Array.isArray(v) ? v.map((m) => (m instanceof Begun ? m : textOf(m))) : [v as string | number];
+  let untold: Begun | undefined;
+  for (const x of each(a))
+    for (const y of each(b)) {
+      const [begun, with_] = x instanceof Begun ? [x, y] : y instanceof Begun ? [y, x] : [];
+      const same = !begun
+        ? plain(x as string | number) === plain(y as string | number)
+        : typeof with_ === 'string' && !asNumber
+          ? begun.tells('=', with_)
+          : undefined;
+      if (same === undefined) untold ??= begun;
+      else if (holds(same)) return true;
+    }
+  // Any of them would do, so what is not told of one matters where no other does.
+  return untold ? untold.untold() : false;
+}
+
+/** Whether a text has some words in it (`*=`), or in front (`^=`), which the beginning of a long one may tell. */
+function says(v: Val, how: '*=' | '^=', words: string): boolean {
+  const first = Array.isArray(v) ? v[0] : v;
+  if (first instanceof Begun) return !words || first.is(how, words);
+  return how === '^=' ? str(v).startsWith(words) : str(v).includes(words);
 }
 
 /** The attributes of an element the page wrote. */
-const written = (el: Element, page: Written): string[] =>
-  [...el.attributes]
-    .filter((a) => !a.name.startsWith('data-pb-'))
-    .map((a) => page.beginning(el, a.name) ?? page.attribute(el, a.name) ?? '');
+const written = (el: Element, page: Written): Member[] =>
+  [...el.attributes].filter((a) => !a.name.startsWith('data-pb-')).map((a) => page.asked(el, a.name) ?? '');
 
 /** A kept page, and how it was written. */
 interface Page {
@@ -248,8 +268,8 @@ interface Ctx {
 const FUNCTIONS: Record<string, (c: Ctx, arg: (i: number) => Val) => Val> = {
   last: (c) => c.size,
   position: (c) => c.pos,
-  contains: (_c, arg) => str(arg(0)).includes(str(arg(1))),
-  'starts-with': (_c, arg) => str(arg(0)).startsWith(str(arg(1))),
+  contains: (_c, arg) => says(arg(0), '*=', str(arg(1))),
+  'starts-with': (_c, arg) => says(arg(0), '^=', str(arg(1))),
   'normalize-space': (_c, arg) => norm(str(arg(0))),
   'string-length': (_c, arg) => str(arg(0)).length,
   not: (_c, arg) => !truthy(arg(0)),
@@ -266,9 +286,11 @@ function evalExpr(e: Expr, c: Ctx, root: Page): Val {
       return c.el.textContent ?? '';
     case 'text':
       return [...c.el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '');
-    case 'attr':
+    case 'attr': {
       if (e.name === '*') return written(c.el, root.page);
-      return c.el.hasAttribute(e.name) ? [root.page.attribute(c.el, e.name) ?? ''] : [];
+      const has = root.page.asked(c.el, e.name);
+      return has === null ? [] : [has];
+    }
     case 'path':
     case 'union':
       return evalNodes(e, [c.el], root);

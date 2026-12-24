@@ -65,6 +65,15 @@ export function changesBetween(earlier: Snapshot, later: Snapshot, slice: Slice 
   const c = changedRefs(earlier.file, later.file);
   const moved = new Set(c?.moved);
   const changed = c && new Set(c.changed);
+  /** Those in which something changed, came or went: a name of theirs may go on another way past what a line says. */
+  const round = new Set<string>();
+  const addRound = (snap: Snapshot, refs: string[] = []) => {
+    for (const ref of refs)
+      for (let up = snap.byRef.get(ref)?.parent; up && !round.has(up); up = snap.byRef.get(up)?.parent)
+        round.add(up);
+  };
+  addRound(earlier, [...(c?.gone ?? []), ...moved]);
+  addRound(later, [...(c?.changed ?? []), ...(c?.added ?? []), ...moved]);
   const out: Change[] = [];
   for (const [ref, n] of b) {
     const was = a.get(ref);
@@ -72,7 +81,9 @@ export function changesBetween(earlier: Snapshot, later: Snapshot, slice: Slice 
     else if (moved.has(ref)) out.push({ kind: 'moved', n, was });
     // Markup that cannot be taken apart is compared line by line.
     else if (
-      changed && !changed.has(ref) ? saidOfNode(earlier, was) !== saidOfNode(later, n) : differs(was, n)
+      changed && !changed.has(ref)
+        ? saidOfNode(earlier, was) !== saidOfNode(later, n) || (round.has(ref) && !!changedPast(was, n))
+        : differs(was, n)
     )
       out.push({ kind: 'changed', n, was });
   }

@@ -67,6 +67,11 @@ test('a change past what a line or a frame shows of a long value or text is a ch
   assert.deepEqual(changed(digest(`${log}done`), digest(`${log}done`)), []);
   const long = 'the terms of the order '.repeat(10);
   assert.deepEqual(changed(digest('a', `${long}3`), digest('a', `${long}2`)), ['page:text']);
+  // So is one of what stands in a thing past the letters its name has.
+  const card = (price: string) =>
+    shownDigest(page(`<a href="/a" ${box}><p ${box}>${long}${long}</p><b ${box}>${price}</b></a>`));
+  assert.deepEqual(changed(card('$19'), card('$29')), ['page:text']);
+  assert.deepEqual(changed(card('$19'), card('$19')), []);
 });
 
 test('state.digest and state.diff name storage that appeared and never the value', () => {

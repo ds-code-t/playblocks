@@ -236,7 +236,8 @@ async function pictureMatches(
 ): Promise<SNode[]> {
   const { decodePng, select } = await later(() => import('../select/index.ts'));
   const { snapshotBackend } = await later(() => import('../snapshot/index.ts'));
-  const shot = decodePng(await h.driver.screenshot({ measured: true }));
+  // Of a page as it stood there is no picture: an XPath 3 needs none, and what does need one says so.
+  const shot = h.past ? undefined : decodePng(await h.driver.screenshot({ measured: true }));
   return select(snapshotBackend(snap, { mode, screenshot: shot, cwd: h.cwd }), q).nodes;
 }
 

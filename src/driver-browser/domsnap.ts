@@ -32,7 +32,7 @@ import {
   WHOLE_ATTRIBUTE,
 } from '../driver/index.ts';
 import { COLOR_WRITTEN, parseColor, type Rgba } from '../lexicon/index.ts';
-import { keptShort, PbError } from '../registry/index.ts';
+import { KEPT_LETTERS, keptBegun, PbError } from '../registry/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
 import {
   apartMark,
@@ -2533,8 +2533,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       const more = (way: 'x' | 'y') => STILL.test(n.style?.[`overflow-${way}`] ?? '') && holdsMore(n, way);
       const [x, y] = [more('x'), more('y')];
       // A scrollbar stands in the box, or beside it in what is round the two, which holds little else.
-      const beside = [n.parent, ofEl(n.parent)?.parent].flatMap((p) => p?.kids ?? []);
-      const around = x || y ? [n, ...(beside.length <= BESIDE ? beside : [])] : [];
+      const beside = x || y ? [n.parent, ofEl(n.parent)?.parent].flatMap((p) => p?.kids ?? []) : [];
+      const around = [n, ...(beside.length <= BESIDE ? beside : [])];
       bars = { x: x && around.some((e) => hasBar(n, e, 'x')), y: y && around.some((e) => hasBar(n, e, 'y')) };
       barsOf.set(n, bars);
     }
@@ -2838,7 +2838,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     if (marks.length > 1) held.values.set(ref, value);
     for (const [mark, v] of marks) parts.push(` ${mark}="${escA(v)}"`);
   };
-  const kept = attributeKept(WHOLE_ATTRIBUTE, ADDRESS_ATTRIBUTE, (v) => keptShort(v, 500));
+  const kept = attributeKept(WHOLE_ATTRIBUTE, ADDRESS_ATTRIBUTE, KEPT_LETTERS, keptBegun);
   /** An attribute's value as the markup writes it, or undefined where it is left out. */
   const written = (el: Nd, k: string, v: string): string | undefined => {
     if (DROPPED_ATTRIBUTE.test(k)) return undefined;

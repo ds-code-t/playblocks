@@ -374,6 +374,13 @@ export class ToldSecrets {
     );
   }
 
+  /** Whether a text was cut in one of the values, with so many letters of it or more in front of the `…`. */
+  cutIn(text: string, least: number): boolean {
+    let cut = false;
+    maskCut(text, (words) => words.length >= least && this.begins(words) && (cut = true));
+    return cut;
+  }
+
   /** Which fields in a row hold one of the values together, a group or a letter of it in each. */
   acrossFields(fields: readonly string[]): number[] {
     const letters = this.#letters;

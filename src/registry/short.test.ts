@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import {
   betweenWords,
+  keptBegun,
   keptShort,
   lettersIn,
   toldShort,
@@ -91,6 +92,17 @@ test('what is kept to be looked for again stands whole where it holds a secret, 
   useTextMask((text) => text.replaceAll('correct horse', '******'));
   assert.equal(keptShort(name, 80), name);
   assert.equal(keptShort(words(70), 80), words(70));
+});
+
+test('what a page keeps of a long value says that it goes on', () => {
+  useTextMask((text) => text);
+  assert.equal(keptBegun(words(500)), words(500));
+  const kept = keptBegun(`${words(495)}correct horse battery`);
+  assert.equal(kept, `${words(495).trimEnd()}…`);
+  assert.equal(keptBegun(`${KEY.repeat(200)} next`), '…');
+  // Whole where it holds a secret, which is masked where the page is written.
+  useTextMask((text) => text.replaceAll('correct horse', '******'));
+  assert.match(keptBegun(`${words(495)}correct horse battery`), /battery$/);
 });
 
 test('a value is said as JSON says it, cut between its parts', () => {

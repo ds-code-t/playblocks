@@ -83,6 +83,19 @@ function cut(texts: string[], drawn: boolean): Stretch[][] {
 /** The fewest letters and digits of a value that fields are known to hold together: fewer stand in two fields by chance. */
 const LEAST_TOGETHER = 4;
 
+/**
+ * Those of some values whose letters and digits stand in a text, whatever parts them there: nearly
+ * every text has none, and a long one is not taken apart for nothing.
+ */
+function lettersThere(text: string, values: readonly { value: string }[]): string[] {
+  if (!values.length) return [];
+  const row = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  return values.flatMap(({ value }) => {
+    const sought = bareOf(value);
+    return sought.length >= LEAST_TOGETHER && row.includes(sought) ? [value] : [];
+  });
+}
+
 /** What a field holds of a masked value. */
 interface Held {
   value: string;
@@ -99,13 +112,14 @@ export function fieldsTogether(
   fields: readonly string[],
   only: readonly { value: string }[] = maskedValues(),
 ): Map<number, Held> {
+  const there = lettersThere(fields.join(' '), only);
+  if (!there.length) return new Map();
   return fieldsAcross(fields, (row) =>
-    only.flatMap(({ value }) => {
+    there.flatMap((value) => {
       const sought = bareOf(value);
       const at: Across[] = [];
-      if (sought.length >= LEAST_TOGETHER)
-        for (let i = row.indexOf(sought); i >= 0; i = row.indexOf(sought, i + 1))
-          at.push([i, i + sought.length, value]);
+      for (let i = row.indexOf(sought); i >= 0; i = row.indexOf(sought, i + 1))
+        at.push([i, i + sought.length, value]);
       return at;
     }),
   );
@@ -147,6 +161,7 @@ export function fieldsAcross(
 
 /** What a person reads on a page as one text, without the words that hold a masked value together: what such fields hold is there too. */
 export function withoutTogether(text: string): string {
+  if (!lettersThere(text, maskedValues()).length) return text;
   const words = text.split(/(\s+)/);
   // White space is in the list too, and holds no letter: it goes with the words around it.
   const together = fieldsTogether(words);

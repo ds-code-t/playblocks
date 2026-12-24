@@ -3,7 +3,7 @@
 // selector counts otherwise, over every element the page wrote, where the page wrote it. So an element whose
 // own children are others than those that stand in it says so in a mark (`ATTR.wrote`), and this puts them
 // back for whoever asks a selector. A page with no such mark is asked as it stands, at no cost.
-import { PbError } from '../registry/index.ts';
+import { KEPT_LETTERS, PbError } from '../registry/index.ts';
 import type { HeldRead } from './held.ts';
 import { ATTR } from './model.ts';
 
@@ -107,8 +107,59 @@ export const isRoot = (el: Element): boolean =>
 
 const NONE: readonly Element[] = [];
 
-/** What the markup writes of a file that stands in an attribute as its address. */
-const FILE = 'data:…';
+/** How a value that is not all here begins, without the `…` that says it goes on. */
+export const beginningOf = (kept: string): string => kept.replace(/…$/, '');
+
+/** What is asked of an attribute's value, by its signs in CSS. */
+export type AskedOf = '=' | '~=' | '|=' | '^=' | '$=' | '*=';
+
+/**
+ * An attribute a kept page has no more of than its beginning (`cut`: it is longer than `KEPT_LETTERS`), what kind of
+ * file it is (`picture`, one written as text: nobody asks how it goes on, but who says how one begins), or that it
+ * is `there`.
+ */
+export class Begun {
+  /** What the page keeps of it, `…` at its end. */
+  readonly kept: string;
+  readonly #of: 'cut' | 'picture' | 'there';
+  readonly #why: string;
+  constructor(kept: string, of: 'cut' | 'picture' | 'there', why: string) {
+    this.kept = `${beginningOf(kept)}…`;
+    this.#of = of;
+    this.#why = why;
+  }
+
+  /** Whether all of it is so, by its beginning; undefined where the rest decides. */
+  tells(how: AskedOf, v: string, letters = (s: string) => s): boolean | undefined {
+    if (this.#of === 'there') return undefined;
+    if (!v || (how === '~=' && /\s/.test(v))) return false;
+    const begins = letters(beginningOf(this.kept));
+    const start = how === '|=' ? `${v}-` : v;
+    if (how === '=' || how === '|=' || how === '^=') {
+      if (how !== '=' && begins.startsWith(start)) return true;
+      if (how === '=' && this.#of === 'cut' && v.length <= KEPT_LETTERS) return false;
+      return start.startsWith(begins) ? undefined : false;
+    }
+    if (how === '*=' && begins.includes(v)) return true;
+    // Its last word may go on.
+    if (how === '~=' && begins.split(/\s+/).slice(0, -1).includes(v)) return true;
+    return this.#of === 'picture' ? false : undefined;
+  }
+
+  /** The same, where nothing tells it an error. */
+  is(how: AskedOf, v: string, letters?: (s: string) => string): boolean {
+    return this.tells(how, v, letters) ?? this.untold();
+  }
+
+  /** All of it, which nobody has: of a picture, what is kept. */
+  whole(): string {
+    return this.#of === 'picture' ? this.kept : this.untold();
+  }
+
+  untold(): never {
+    throw new PbError('E_INPUT', this.#why);
+  }
+}
 
 /** What the markup of a page cuts of its attributes, in full, where the page was read just now. */
 const wholes = new WeakMap<Document, NonNullable<HeldRead['attributes']>>();
@@ -315,44 +366,36 @@ export class Written {
     return all;
   }
 
-  /** An attribute the markup cuts: in full where the read holds it (`whole`), and how it begins. */
-  #cut(el: Element, name: string): { whole?: string; begins: string } | undefined {
-    if (!el.getAttribute(ATTR.short)?.split(' ').includes(name)) return undefined;
-    const kept = el.getAttribute(name) ?? '';
+  /** The value of an element's attribute, or what this page has of it; null where it has none. */
+  asked(el: Element, name: string): string | Begun | null {
+    // The tree's own reader puts a class together anew from its parts each time.
+    const value = name === 'class' ? (el.getAttributeNode('class')?.value ?? null) : el.getAttribute(name);
+    if (value === null) return null;
+    if (this.#untold.size && this.#untold.get(el)?.has(name))
+      return new Begun(
+        '…',
+        'there',
+        `[${name}] of a <${el.localName}> cannot be asked of a page as it is kept: of an element nobody sees it keeps no address and no long value`,
+      );
+    if (!el.getAttribute(ATTR.short)?.split(' ').includes(name)) return value;
     const whole = wholes
       .get(this.#doc)
       ?.get(el.getAttribute(ATTR.id) ?? '')
       ?.get(name);
-    return { ...(whole === undefined ? {} : { whole }), begins: kept === FILE ? 'data:' : kept };
-  }
-
-  /** How an attribute begins of which this page holds no more; undefined where it holds all of it. */
-  beginning(el: Element, name: string): string | undefined {
-    const cut = this.#cut(el, name);
-    return cut?.whole === undefined ? cut?.begins : undefined;
-  }
-
-  /**
-   * The value of an element's attribute, null where it has none. One this page holds no more than the beginning
-   * of cannot be told, but of a picture written as text that it is one; one of an element left out may not be kept.
-   */
-  attribute(el: Element, name: string): string | null {
-    if (this.#untold.size && this.#untold.get(el)?.has(name))
-      throw new PbError(
-        'E_INPUT',
-        `[${name}] of a <${el.localName}> cannot be asked of a page as it is kept: of an element nobody sees it keeps no address and no long value`,
-      );
-    // The tree's own reader puts a class together anew from its parts each time.
-    if (name === 'class') return el.getAttributeNode('class')?.value ?? null;
-    const value = el.getAttribute(name);
-    const cut = value === null ? undefined : this.#cut(el, name);
-    if (!cut) return value;
-    if (cut.whole === undefined && !(name === 'src' && value === FILE))
-      throw new PbError(
-        'E_INPUT',
+    return (
+      whole ??
+      new Begun(
+        value,
+        name === 'src' ? 'picture' : 'cut',
         `cannot tell the "${name}" attribute of this <${el.localName}>: the page as it is kept has no more than its beginning`,
-      );
-    return cut.whole ?? value;
+      )
+    );
+  }
+
+  /** The value of an element's attribute, null where it has none. One this page has the beginning of cannot be told. */
+  attribute(el: Element, name: string): string | null {
+    const has = this.asked(el, name);
+    return has instanceof Begun ? has.whole() : has;
   }
 
   /** Whether an element was written with nothing in it, not even a blank. */

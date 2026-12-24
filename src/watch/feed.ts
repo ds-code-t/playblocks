@@ -34,7 +34,7 @@ import {
   WHOLE_ATTRIBUTE,
 } from '../driver/index.ts';
 import { keptSessions, own } from '../own/index.ts';
-import { betweenWords, cutBy } from '../registry/index.ts';
+import { betweenWords, cutBy, KEPT_LETTERS, LONGEST_KEPT } from '../registry/index.ts';
 import {
   ATTR,
   DROPPED_ATTRIBUTE,
@@ -188,7 +188,7 @@ const sourceOf = (parts: FeedParts, fields: readonly SecretFieldDef[]): string =
     },
     parts,
   };
-  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, (${cutBy.toString()})(${betweenWords.toString()}), (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}, ${clipsAll.toString()}, (styles) => (${inksOf.toString()})(styles, ${THRESHOLDS.opacity}, ${strengthOf.toString()}).length > 0, ${wroteIn.toString()}, ${holdsFixed.toString()}, (${attributeKept.toString()})(${WHOLE_ATTRIBUTE}, ${ADDRESS_ATTRIBUTE}, (v) => (${betweenWords.toString()})(v, 500, 2000))))`;
+  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, (${cutBy.toString()})(${betweenWords.toString()}), (...from) => (${stoodKeeper.toString()})(...from, ${contentWords.toString()}, ${clipsAll.toString()}, (styles) => (${inksOf.toString()})(styles, ${THRESHOLDS.opacity}, ${strengthOf.toString()}).length > 0, ${wroteIn.toString()}, ${holdsFixed.toString()}, (${attributeKept.toString()})(${WHOLE_ATTRIBUTE}, ${ADDRESS_ATTRIBUTE}, ${KEPT_LETTERS}, (v) => (${cutBy.toString()})(${betweenWords.toString()})(v, ${KEPT_LETTERS}, ${LONGEST_KEPT}))))`;
 };
 const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.${call}(${arg})`;
 /**

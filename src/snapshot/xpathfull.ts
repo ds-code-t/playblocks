@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import type { IDomFacade } from 'fontoxpath';
 import { PbError } from '../registry/index.ts';
-import { tagOf, type Written, writtenOf } from './written.ts';
+import { Begun, tagOf, type Written, writtenOf } from './written.ts';
 
 let fontoxpath: typeof import('fontoxpath') | undefined;
 
@@ -53,9 +53,20 @@ class Named {
   }
 }
 
-/** The page as fontoxpath asks it; undefined where it stands as it was written, all of it, which the package reads itself. */
-function pageFor(page: Written, named: Named): IDomFacade | undefined {
+/**
+ * The page as fontoxpath asks it; undefined where it stands as it was written, all of it, which the package reads
+ * itself. `texts`: those the path says.
+ */
+function pageFor(page: Written, named: Named, texts: readonly string[]): IDomFacade | undefined {
   if (page.asItStands && !page.cuts && page.roots.length < 2) return undefined;
+  /** An attribute's value; a picture written as text is told by its kind, but where the path says how one goes on. */
+  const toldOf = (el: Element, name: string): string | null => {
+    const has = page.asked(el, name);
+    if (!(has instanceof Begun)) return has;
+    return texts.some((t) => t.startsWith('data:') && has.tells('^=', t) === undefined)
+      ? has.untold()
+      : has.whole();
+  };
   const held = new Map<Node, { nodes: Node[]; at: Map<Node, number> }>();
   // A shadow root is a document of its own in its component, after what the page wrote there: no element, so it
   // takes no place, and what stands in it is found inside.
@@ -115,10 +126,10 @@ function pageFor(page: Written, named: Named): IDomFacade | undefined {
   const kids = (n: Node) => inside(named.real(n)).nodes;
   const facade = {
     getAllAttributes: (n: Element) => [...named.real(n).attributes],
-    getAttribute: (n: Element, name: string) => page.attribute(named.real(n), name),
+    getAttribute: (n: Element, name: string) => toldOf(named.real(n), name),
     getChildNodes: (n: Node) => kids(n).map((k) => named.as(k)),
     getData: (n: Attr | CharacterData) =>
-      ('data' in n ? n.data : n.ownerElement ? page.attribute(n.ownerElement, n.name) : n.value) ?? '',
+      ('data' in n ? n.data : n.ownerElement ? toldOf(n.ownerElement, n.name) : n.value) ?? '',
     getFirstChild: (n: Node) => named.as(kids(n)[0] ?? null),
     getLastChild: (n: Node) => named.as(kids(n).at(-1) ?? null),
     getNextSibling: (n: Node) => named.as(beside(named.real(n), 1)),
@@ -145,8 +156,9 @@ export function xpath3(doc: Document, expr: string): Element[] {
   const asked = page.roots.length > 1 ? fromEachRoot(expr) : expr;
   const q = `declare default element namespace "http://www.w3.org/1999/xhtml"; ${asked}`;
   const named = new Named();
+  const texts = Array.from(expr.matchAll(/"([^"]*)"|'([^']*)'/g), (m) => m[1] ?? m[2] ?? '');
   try {
-    const found = fx.evaluateXPathToNodes(q, doc, pageFor(page, named) ?? null, null, {
+    const found = fx.evaluateXPathToNodes(q, doc, pageFor(page, named, texts) ?? null, null, {
       language: fx.evaluateXPath.XQUERY_3_1_LANGUAGE,
     }) as unknown as Element[];
     return found.map((n) => named.real(n));

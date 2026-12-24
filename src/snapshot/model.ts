@@ -300,7 +300,7 @@ export const ATTR = {
   /** A value the kept frame cut (past 500 characters): its full length, and what tells it from another as long. */
   valueLength: 'data-pb-value-length',
   valueHash: 'data-pb-value-hash',
-  /** The attributes the kept frame cut, by name: it holds how each begins (`data:…` of a file written as an address). */
+  /** The attributes the kept frame cut, by name: it holds how each begins (of a file written as an address its kind, `data:image/gif;base64…`). */
   short: 'data-pb-short',
   /**
    * Every source's claim per field, when a second source spoke: JSON

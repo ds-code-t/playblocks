@@ -41,7 +41,7 @@ test('a page is told with a secret masked before a line is cut, its other texts 
 
 test('a long value and a long attribute are asked whole of a page as it is told, a secret in them masked', () => {
   const [log, key] = ['one more line of the log, '.repeat(40), 'Wren-5521'];
-  const fields = `<textarea data-pb-id="n7" data-pb-box="0,80,100,20" aria-label="Log" data-pb-value="one" data-pb-value-length="1100"></textarea><i data-pb-id="n8" data-pb-short="data-note" data-note="one">x</i><input data-pb-id="n9" data-pb-box="0,99,100,20" type="password" data-pb-secret="1" data-pb-value="******">`;
+  const fields = `<textarea data-pb-id="n7" data-pb-box="0,80,100,20" aria-label="Log" data-pb-value="one…" data-pb-value-length="1100"></textarea><i data-pb-id="n8" data-pb-short="data-note" data-note="one…">x</i><input data-pb-id="n9" data-pb-box="0,99,100,20" type="password" data-pb-secret="1" data-pb-value="******">`;
   const file = page(key).file;
   const read = new Snapshot(
     holdRead(

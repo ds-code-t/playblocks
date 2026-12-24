@@ -90,8 +90,11 @@ export { type Params, type ParamSpec, validate } from './schema.ts';
 export {
   betweenWords,
   cutBy,
+  KEPT_LETTERS,
+  keptBegun,
   keptShort,
   lettersIn,
+  LONGEST_KEPT,
   masked,
   saidTo,
   toldShort,

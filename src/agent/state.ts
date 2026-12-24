@@ -54,8 +54,8 @@ export function shownDigest(sn: Snapshot): Pick<StateDigest, 'page' | 'fields'> 
         .join(' '),
     )
     .join('\n');
-  // A line says how a long text begins; the hash is of all of it.
-  const words = listed(sn).map((n) => `${n.name}\n${wordsOn(n.el)}`);
+  // A line says how a long text begins, and a name is how the words in a thing do; the hash is of all of them.
+  const words = listed(sn).map((n) => `${n.name}\n${n.text}\n${wordsOn(n.el)}`);
   const page = [
     ...(meta?.url ? [named('url', meta.url)] : []),
     named('title', meta?.title ?? ''),

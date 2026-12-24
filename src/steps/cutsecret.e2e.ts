@@ -113,6 +113,22 @@ each('logged', async (page, key) => {
   throw new Error(pad(285) + key);
 });
 `,
+    // A page is kept with the first letters of what a field and an attribute hold, whoever tells of the key: a
+    // line before it, one after it, and a test after it alone.
+    'page.spec.ts': `${HEAD}
+const held = async (page, key) => {
+  const at = (n) => pad(n) + key + ' ' + pad(90);
+  await open(page, '<button>Go</button>' + [475, 485, 495].map((n) => '<textarea aria-label="A' + n + '">' + at(n) + '</textarea><b data-note="' + at(n) +
+    '">b</b><input type="hidden" value="' + at(n) + '">').join(''));
+  await pb('click the "Go" Button');
+};
+each('held', held);
+for (const way of ['late', 'late words'])
+  test(way + ' held and told by another', ({ page }) => held(page, KEYS[way].join('') + '7'));
+test('late told', async () => {
+  for (const way of ['late', 'late words']) await pb('save "' + KEYS[way].join('') + '7" kept secret as "key"');
+});
+`,
     // Playwright's own calls, as the record tells them, with what each waited for from its trace.
     'called.spec.ts': `${HEAD}
 test.use({ trace: 'on' });
@@ -127,7 +143,7 @@ each('called', async (page, key) => {
     () => 'passed',
     (e: Error) => e.message,
   );
-  assert.match(said, /^36 failed, 0 passed/);
+  assert.match(said, /^36 failed, 7 passed/);
   // Playwright's trace is its own, and holds what the test did as it was done.
   const files = filesLeft(dir).filter(([p]) => !p.includes('trace.zip!'));
   // Five letters of a key in a row, wherever they stand: a word of it is a piece of one of several words.

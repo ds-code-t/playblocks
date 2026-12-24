@@ -12,7 +12,7 @@ import { behind, isUntold, showsNow } from './shown.ts';
 import { onlyStyleWords, textsOn, wordsUnseen } from './stylewords.ts';
 import { type HeldRead, heldRead, withApart } from './held.ts';
 import { keepsItsWords, nearWords } from './nearwords.ts';
-import { holdWhole } from './written.ts';
+import { beginningOf, holdWhole } from './written.ts';
 import {
   ATTR,
   type Box,
@@ -101,6 +101,8 @@ function provenance(n: SNode, el: Element): void {
   if (length) {
     n.valueLength = Number(length);
     n.cut ??= 'value';
+    // Its beginning alone, but for one long word, of which it is all that is known.
+    if (n.value !== '…') n.value = n.value && beginningOf(n.value);
   }
   const claims = el.getAttribute(ATTR.claims);
   if (claims) {

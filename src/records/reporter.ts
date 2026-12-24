@@ -687,10 +687,11 @@ export default class PlayBlocksReporter implements Reporter {
   }
 
   /**
-   * Whether a text of a run's own files holds a value told by now. A shorter one stands in any row of numbers
-   * by chance: it is looked for in what a test said itself alone.
+   * Whether a text of a run's own files holds a value told by now, or how one begins where the text was cut. A
+   * shorter one stands in any row of numbers by chance: it is looked for in what a test said itself alone.
    */
-  readonly #holds = (text: string): boolean => this.#surely(text).length > 0;
+  readonly #holds = (text: string): boolean =>
+    this.#surely(text).length > 0 || this.#secrets.cutIn(text, SURE);
 
   /** Where a value of those told by now stands in a text, long enough that it is there by no chance. */
   readonly #surely = (text: string): [from: number, to: number][] =>

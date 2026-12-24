@@ -5,7 +5,7 @@
 import type { SNode } from './model.ts';
 import { Known, wholeName } from './roles.ts';
 import type { Snapshot } from './snapshot.ts';
-import { type Written, writtenOf } from './written.ts';
+import { Begun, beginningOf, type Written, writtenOf } from './written.ts';
 
 interface ElementData {
   ref: string;
@@ -36,18 +36,15 @@ interface SnapshotData {
   tree: ElementData[];
 }
 
-/** What is not all there says so at its end: a page that was stored keeps the beginning of a long value alone. */
-const goesOn = (begins: string): string => (begins.endsWith('…') ? begins : `${begins}…`);
-
-/** An element's own attributes, without the marks PlayBlocks' capture writes (data-pb-*). */
+/** An element's own attributes, without the marks PlayBlocks' capture writes (data-pb-*); one that is not all there ends with `…`. */
 function attributesOf(n: SNode, page: Written): Record<string, string> {
   const out: Record<string, string> = {};
   const el = n.el as Element | undefined;
   if (!el?.getAttributeNames) return out;
   for (const k of el.getAttributeNames()) {
     if (k.startsWith('data-pb-')) continue;
-    const begins = page.beginning(el, k);
-    out[k] = begins === undefined ? (page.attribute(el, k) ?? '') : goesOn(begins);
+    const has = page.asked(el, k);
+    out[k] = has instanceof Begun ? has.kept : (has ?? '');
   }
   return out;
 }
@@ -55,7 +52,8 @@ function attributesOf(n: SNode, page: Written): Record<string, string> {
 /** What an element holds, all of it; a secret field's says its mask alone. */
 function heldIn(snap: Snapshot, n: SNode): string | undefined {
   if (n.secret || n.value === undefined) return n.value;
-  return snap.untoldValue(n) ? goesOn(n.value) : snap.heldValue(n);
+  // What is not all there says so at its end: a page that was stored keeps the beginning of a long value alone.
+  return snap.untoldValue(n) ? `${beginningOf(n.value)}…` : snap.heldValue(n);
 }
 
 /**

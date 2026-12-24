@@ -34,13 +34,16 @@ export const betweenWords = (text: string, n: number, longest = n): string => {
   return /[!-~]$/.test(head) && /^[!-~]/.test(start.slice(n)) ? head.replace(/[!-~]+$/, '') : head;
 };
 
+/** The most letters of a first word that is kept whole of a page: a longer one is `…`. */
+export const LONGEST_KEPT = 2000;
+
 /**
  * The beginning of a text that is looked for again as it stands (an element's name, a kept page's words),
  * so that nothing may stand in it in place of a secret: cut between two words, and whole where it holds
  * a secret, which is masked where the text is told.
  */
 export const keptShort = (text: string, most: number): string =>
-  text.length > most && masked(text) === text ? betweenWords(text, most, 2000) : text;
+  text.length > most && masked(text) === text ? betweenWords(text, most, LONGEST_KEPT) : text;
 
 /**
  * How a text cut by `betweenWords` says that it goes on: `…` after it, by which a mask knows that a secret
@@ -53,6 +56,12 @@ export const cutBy =
     return said === text.trim() || said.endsWith('…') ? said : `${said}…`;
   };
 const cutShort = cutBy(betweenWords);
+
+/** How many letters of a long value a page's markup keeps, in the page and out of it (`keptBegun`). */
+export const KEPT_LETTERS = 500;
+/** What a page's markup keeps of a long value: `keptShort`, with `…` where it goes on. */
+export const keptBegun = (text: string): string =>
+  text.length > KEPT_LETTERS && masked(text) === text ? cutShort(text, KEPT_LETTERS, LONGEST_KEPT) : text;
 
 /** The longest first word a message says whole: an address is, a picture written as text is not. */
 const LONGEST_WORD = 300;
