@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 5ft of docs/plan.md, urgent for 1 and 2: each of several at its turn, where a list moves under it (the pass of 5em), to completion
 started: 2026-12-24T02:58:18Z
-last seen: 2026-12-24T03:37:59Z
+last seen: 2026-12-24T04:37:26Z
 inbox mark: 2026-12-24T04:31:46Z
 
 ## Log
 - 2026-12-24T02:58:18Z started: Take step 5ft of docs/plan.md, urgent for 1 and 2: each of several at its turn, where a list moves under it (the pass of 5em), to completion
 - 2026-12-24T02:58:21Z claimed step-5ft
 - 2026-12-24T03:33:58Z changed what step-5ft touches
+- 2026-12-24T04:37:26Z 1 to 6 built, unit and browser guards green, some 30 neighbours green on Chrome; a last round of neighbours, the cost of a still list and the whole check follow
