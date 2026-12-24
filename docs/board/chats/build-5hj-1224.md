@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5hj of docs/plan.md: what the pass of 6b-8 found (inputs of flows and sets, the unsaved mark, a broken flow file), to completion
 started: 2026-12-24T16:50:29Z
-last seen: 2026-12-24T17:05:06Z
+last seen: 2026-12-24T17:18:21Z
 inbox mark: 2026-12-24T16:50:29Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-24T16:50:29Z
 - 2026-12-24T16:50:35Z claimed step-5hj
 - 2026-12-24T17:00:13Z changed what step-5hj touches
 - 2026-12-24T17:05:06Z 2 to 5 built with their tests; the unsaved mark (1) and the browser tests next
+- 2026-12-24T17:18:21Z 1 to 5 built, each with tests that notice its put-back; docs, checks and the touched browser files next
