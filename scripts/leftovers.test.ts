@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import {
   checkLeftovers,
+  conflictMarks,
   missingFiles,
   historyWords,
   missingOperations,
@@ -209,5 +210,85 @@ test('rule 6: a page that calls an operation there is none of, or with an option
     'docs/reference/grammar-backbone-math.md:1: `grammar.shelve file.json`: there is no operation grammar.shelve',
     'guide/writing.md:1: `grammar.prove --nothing`: grammar.prove takes no --nothing',
     'guide/writing.md:2: `keys.burn users`: there is no operation keys.burn',
+  ]);
+});
+
+/** A plan both sides of a rebase add a step to, stopped where they meet; Git writes the marks. */
+function stoppedRebase(t: Parameters<typeof tempDir>[0], name: string, style: string, eol = '\n'): string {
+  const plan = (step: string) =>
+    ['# The plan', '', '- **1. A step.** It waits on nothing.', step, ''].join(eol);
+  const dir = repo(t, { ...CLEAN, [name]: plan('') });
+  const git = (...args: string[]) =>
+    spawnSync(
+      'git',
+      ['-c', 'user.name=a', '-c', 'user.email=a@example.com', '-c', `merge.conflictStyle=${style}`, ...args],
+      { cwd: dir, encoding: 'utf8' },
+    );
+  const commit = (step: string) => {
+    writeFileSync(join(dir, ...name.split('/')), plan(step));
+    git('add', '-A');
+    assert.equal(git('commit', '-q', '-m', 'A step').status, 0);
+  };
+  git('config', 'core.autocrlf', 'false');
+  commit('');
+  git('branch', 'ours');
+  commit('- **2. Theirs.** It waits on nothing.');
+  git('branch', 'theirs');
+  git('checkout', '-q', 'ours');
+  commit('- **2. Ours.** It waits on nothing.');
+  assert.notEqual(git('rebase', 'theirs').status, 0, 'the rebase stops at the conflict');
+  return dir;
+}
+
+test('rule 7: the marks of a rebase that stopped, in a page whose two sides are both plan steps', async (t) => {
+  const dir = stoppedRebase(t, 'docs/plan.md', 'merge');
+  const marks = ['docs/plan.md:4: <<<<<<<', 'docs/plan.md:6: =======', 'docs/plan.md:8: >>>>>>>'];
+  assert.deepEqual(conflictMarks(dir), marks);
+  // Taken as resolved with the marks left in, as for a commit, they are told as before.
+  execFileSync('git', ['add', '-A'], { cwd: dir });
+  assert.deepEqual(
+    (await checkLeftovers(dir)).rules.flatMap((r) => r.problems),
+    marks,
+  );
+});
+
+test('rule 7: with what both sides came from shown, lines that end as Windows ends them, and a name in another alphabet', (t) => {
+  const dir = stoppedRebase(t, 'docs/план.md', 'diff3', '\r\n');
+  assert.deepEqual(conflictMarks(dir), [
+    'docs/план.md:4: <<<<<<<',
+    'docs/план.md:6: |||||||',
+    'docs/план.md:8: =======',
+    'docs/план.md:10: >>>>>>>',
+  ]);
+});
+
+test('rule 7: every file is asked, one that is not whole code too; a line that only looks like a mark is none', async (t) => {
+  const mark = (c: string) => c.repeat(7);
+  const dir = repo(t, {
+    ...CLEAN,
+    'src/site/vendor/lib.js': `a();\n${mark('=')}\nb();\n`,
+    'docs/board/messages/m.md': `${mark('>')} a commit\n`,
+    'examples/shop/tests/b.spec.ts': `${mark('<')} HEAD\nawait pb('click it');\n`,
+    LICENSE: `The licence\n${mark('=')}`,
+    'docs/looks.md': [
+      'A heading',
+      '='.repeat(8),
+      '='.repeat(6),
+      `${mark('<')}HEAD`,
+      ` ${mark('=')}`,
+      `${mark('>')}>`,
+      `a ${mark('=')}`,
+      '',
+    ].join('\n'),
+  });
+  mkdirSync(join(dir, 'other'));
+  execFileSync('git', ['init', '-q'], { cwd: join(dir, 'other') });
+  writeFileSync(join(dir, 'other', 'a.md'), 'A repository of its own.\n');
+  const { rules } = await checkLeftovers(dir);
+  assert.deepEqual(rules.flatMap((r) => r.problems).sort(), [
+    'LICENSE:2: =======',
+    'docs/board/messages/m.md:1: >>>>>>>',
+    'examples/shop/tests/b.spec.ts:1: <<<<<<<',
+    'src/site/vendor/lib.js:2: =======',
   ]);
 });

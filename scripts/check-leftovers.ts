@@ -44,10 +44,14 @@
 // 6. An operation a teaching page shows a call of (`grammar.prove --force`, `keys.show users`) is one
 //    there is, and takes the options the page gives it. A name alone may be another thing's (an event, a
 //    template, a file), and is left alone.
+// 7. No file holds a conflict mark of Git's: a line that begins with seven `<`, `=` or `>`, or with the
+//    seven `|` before what both sides came from, and then a space or the line's end. Every file Git
+//    knows is asked, whatever its kind, the vendored code and the board among them. Where there is one,
+//    it alone is told: the other rules read files that are whole.
 //
 // Usage: node scripts/check-leftovers.ts [root]. Exits non-zero and lists each problem.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -70,14 +74,16 @@ const posix = (p: string): string => p.split(sep).join('/');
 
 /** Every file of the repository Git knows (tracked, or new and not ignored), as POSIX paths. */
 function repoFiles(root: string): string[] {
-  return execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
+  // -z gives a name as it is (one with a letter outside ASCII is quoted without it). A file in conflict
+  // is listed once for each side, and a folder with a repository of its own as a folder.
+  const names = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
-  })
-    .split('\n')
-    .map((f) => f.trim())
-    .filter((f) => f && existsSync(join(root, f)));
+  }).split('\0');
+  return [...new Set(names)].filter(
+    (f) => f && statSync(join(root, f), { throwIfNoEntry: false })?.isFile() === true,
+  );
 }
 
 /** Folders whose files are not ours to check: the board's chat logs and messages, vendored and built code. */
@@ -88,6 +94,22 @@ const NOT_OURS = (f: string): boolean =>
   f.includes('/vendor/') ||
   f.startsWith('dist/') ||
   f.includes('node_modules/');
+
+// ---------- 7. conflict marks ----------
+
+/** A mark Git writes where two sides of a merge or a rebase meet, up to the space or the line's end after it. */
+const CONFLICT_MARK = /^(?:<{7}|={7}|>{7}|\|{7})(?= |$)/gm;
+
+/** The conflict marks in any file, by file and line. */
+export function conflictMarks(root: string, files: string[] = repoFiles(root)): string[] {
+  return files.flatMap((f) => {
+    // The marks are ASCII: read a byte a letter, any file can be asked, in any alphabet.
+    const text = readFileSync(join(root, f), 'latin1');
+    return [...text.matchAll(CONFLICT_MARK)].map(
+      (m) => `${f}:${text.slice(0, m.index).split('\n').length}: ${m[0]}`,
+    );
+  });
+}
 
 // ---------- 1. paths ----------
 
@@ -739,6 +761,12 @@ export async function checkLeftovers(
   root: string,
 ): Promise<{ rules: { rule: string; problems: string[] }[]; read: Read['count'] }> {
   const files = repoFiles(root);
+  const marks = conflictMarks(root, files);
+  if (marks.length)
+    return {
+      rules: [{ rule: "a file holds a conflict mark of Git's", problems: marks }],
+      read: { sentences: 0, pieces: 0 },
+    };
   const read = await readRepository(root, files);
   return {
     rules: [
