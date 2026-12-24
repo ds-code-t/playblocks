@@ -22,7 +22,7 @@ import { PbError } from '../registry/index.ts';
 import { changesOf, type FrameChanges, withChanges } from './changes.ts';
 import { ATTR, type Drawing, type SnapshotFile } from './model.ts';
 import { parseMarkup } from './snapshot.ts';
-import { Written } from './written.ts';
+import { bodyOf, Written } from './written.ts';
 
 /** An asset's name: 24 hex characters of its content's hash and a short extension. */
 const ASSET_NAME = /^[0-9a-f]{24}\.[a-z0-9]{1,5}$/;
@@ -461,6 +461,19 @@ function putBack(doc: Document): void {
   }
 }
 
+/** A page of frames as a page that holds each where it stood: as HTML is read, a set of frames holds no picture. */
+function framesApart(doc: Document): void {
+  const set = bodyOf(doc);
+  if (set?.localName !== 'frameset') return;
+  const body = doc.createElement('body');
+  for (const frame of set.querySelectorAll('frame')) {
+    const [x, y] = (frame.getAttribute(ATTR.box) ?? '0,0').split(',');
+    frame.setAttribute('style', `position:absolute;left:${x}px;top:${y}px`);
+    body.append(frame);
+  }
+  set.replaceWith(body);
+}
+
 const CSS_URL = /url\(\s*(['"]?)([^'")]+)\1\s*\)/g;
 
 /**
@@ -497,6 +510,7 @@ export function drawFrame(frame: SnapshotFile, asset: (name: string) => Uint8Arr
   const doc = parseMarkup(html);
   for (const el of [...doc.querySelectorAll('pb-frame, pb-canvas-text')]) el.remove();
   putBack(doc);
+  framesApart(doc);
   for (const el of [...doc.querySelectorAll('*')]) {
     const tag = el.tagName.toLowerCase();
     const ref = el.getAttribute('data-pb-id');

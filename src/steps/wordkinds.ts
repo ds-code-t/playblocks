@@ -17,20 +17,23 @@ export const MEANING_OF: Record<string, 'modifier' | 'coupling' | 'quantifier' |
   state: 'state',
 };
 
-const MEANS: Record<(typeof MEANING_OF)[string], Pick<KindPart, 'about' | 'example'>> = {
+const MEANS: Record<(typeof MEANING_OF)[string], Pick<KindPart, 'about' | 'example' | 'runs'>> = {
   modifier: {
     about:
       'How it compares: `like` another adverb, or `compare`, code given both sides as text, the comparing word and the plain test.',
     example: { like: 'loosely' },
+    runs: ['compare'],
   },
   coupling: {
     about:
       'What it asks of two values: `compare`, code given both sides. `holds` (text, number, regex, element) keeps it to what stands on its right.',
+    runs: ['compare'],
   },
   quantifier: {
     about:
       'How the members tally: `like` another how-many word, `atLeast` and `atMost`, or `check` and `act`, code given how many passed of how many, and the items an action takes.',
     example: { atLeast: 2 },
+    runs: ['check', 'act'],
   },
   mode: {
     about: "What the failure of its step does to the test: `ifItFails` is 'stop', 'soft' or 'ignore'.",

@@ -15,8 +15,8 @@ const OWN: Route[] = ['on it'];
 const NAMED: Route[] = ['linked name'];
 /** Containers: named so, or by the heading just before them. */
 const LINKED_NAME: Route[] = [...NAMED, 'heading before'];
-/** The page a tab shows: a frame's page in it has a body of its own. */
-const TAB_PAGE = 'body:not(iframe *, frame *)';
+/** The page a tab shows, a page of frames with all of them: that of a frame, of its own root and body, stands in it. */
+const TAB_PAGE = 'html > :is(body, frameset):not(html html *)';
 /** Buttons a person names by their look: glyph, icon name, attributes, then the picture. */
 const LOOK: Route[] = ['glyph', 'icon name', 'attributes', 'picture'];
 
@@ -604,10 +604,10 @@ export const CATALOG: Record<string, Category> = {
   // A frame: by its title, name or id (cleaned), by the tab or heading that names it,
   // or by position.
   frame: {
-    about: 'A page inside the page (an iframe).',
+    about: 'A page inside the page (an iframe, a frame of a page of frames, an object that shows a page).',
     example: 'in the "Payment" Frame, enter "4242" into the "Card" Textbox',
     roles: [],
-    css: 'iframe, frame',
+    css: 'iframe, frame, :is(object, embed):has(> html)',
     aliases: ['iframe'],
     routes: [...LINKED_NAME, 'attributes'],
     // A person sees no name on a frame: it is named by what its tab or its attributes say, in every mode.

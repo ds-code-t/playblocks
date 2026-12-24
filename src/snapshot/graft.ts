@@ -7,7 +7,7 @@ import type * as Linkedom from 'linkedom';
 import { lazyModule } from '../registry/index.ts';
 import { apartMark, type HeldRead, heldRead, holdRead, withApart } from './held.ts';
 import { ATTR, type SnapshotFile } from './model.ts';
-import { wroteAs } from './written.ts';
+import { bodyOf, wroteAs } from './written.ts';
 
 const linkedom = lazyModule<typeof Linkedom>('linkedom');
 
@@ -65,9 +65,10 @@ export function graftPage(
   root.setAttribute('aria-label', page.meta?.title ?? 'web content');
   root.setAttribute('role', 'document');
   if (page.meta?.url) root.setAttribute('data-pb-url', page.meta.url);
-  root.innerHTML = p.body.innerHTML;
+  const shown = bodyOf(p as unknown as Document);
+  root.innerHTML = shown?.innerHTML ?? '';
   for (const a of [ATTR.wrote, ATTR.root, ATTR.left]) {
-    const v = p.body.getAttribute(a);
+    const v = shown?.getAttribute(a);
     if (v) root.setAttribute(a, v);
   }
   if (at.host) {

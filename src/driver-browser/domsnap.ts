@@ -292,7 +292,7 @@ const LABELLED = /^(button|input|select|textarea)$/i;
 /** What holds a page of its own, or another program's drawing: a press on it goes in there. */
 const HOLDS_PAGE = /^(iframe|frame|object|embed)$/i;
 /** What says words that are no part of the document it is in: a page's own, or a drawing's. */
-const SAYS_APART = /^(iframe|frame|canvas)$/i;
+const SAYS_APART = /^(iframe|frame|object|embed|canvas)$/i;
 /** What says the words written in it only where the browser cannot show the thing itself. */
 const INSTEAD = /^(audio|canvas|iframe|meter|object|progress|video)$/i;
 /** What `content-visibility` does nothing on: a part of a line, a table and its rows. */
@@ -761,15 +761,15 @@ export async function fieldRoots(
  * What the reply does not say of the page's fields: which a person left invalid, which boxes the
  * page ticks partly, and what stands on a button with no value. The browser matches the selectors,
  * from outside, with no script in the page: in the top document while the reply is on its way, then
- * in each frame's document and each shadow root that holds a field (`others`); a button is asked what
- * it draws. Best effort: a failure leaves a field untold.
+ * in each frame's document and each shadow root that holds a field (`others`, of `fieldRoots`); a
+ * button is asked what it draws. Best effort: a failure leaves a field untold.
  */
 export async function fieldsTold(
   cdp: CDPSession,
   reply: DsReply | Promise<DsReply>,
   closedRoots: boolean,
   root: Promise<number | undefined>,
-  others = fieldRoots(cdp, reply, closedRoots, root),
+  others: Promise<number[]>,
 ): Promise<FieldsTold> {
   const told: FieldsTold = { invalid: new Set(), partly: new Set(), words: new Map() };
   const match = async (nodeId: number, selector: string) =>
@@ -1202,11 +1202,15 @@ interface HoverRule {
   host: string;
   /** It turns it round (a card that flips): what shows is its other side. */
   turns?: true;
+  /** The element that holds its sheet, by its backend id: the rule is of that one's document. */
+  owner?: number;
 }
 
 /** Rules that show content on hover ("menu:hover .items { display: block }") in the page's sheets. */
 export function hoverRulesOfSheets(sheets: SheetText[]): HoverRule[] {
-  return sheets.flatMap((s) => hoverRulesIn(s.text));
+  return sheets.flatMap(({ text, owner }) =>
+    hoverRulesIn(text).map((r) => (owner === undefined ? r : { ...r, owner })),
+  );
 }
 
 /**
@@ -1244,6 +1248,9 @@ export function documentSheets(reply: DsReply, sheets: SheetText[]): string[] {
       }),
     );
 }
+
+/** The document a ref is of, by the prefix it has there. */
+const docIn = (ref: string): string => ref.replace(/n\d+$/, '');
 
 /** The hover-reveal rules in one style sheet's text (comments and at-rule wrappers ignored). */
 export function hoverRulesIn(css: string): HoverRule[] {
@@ -2910,8 +2917,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   };
 
   // One walk for both: reading (`write` false) gathers the lists, writing gives the markup.
+  /** The prefix of the refs of each document. */
+  const prefixes = new Map<number, string>();
   const serDoc = (di: number, prefix: string, off: { x: number; y: number }, write: boolean): string => {
     const list = docs[di];
+    prefixes.set(di, prefix);
     const htmlNode = list.find((n) => n.type === 1 && n.name === 'HTML');
     if (!htmlNode) return '';
     const out: string[] = [];
@@ -3258,7 +3268,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         if (opts.focused?.id === el.backend)
           parts.push(` data-pb-focused="1"${opts.focused.ring ? ' data-pb-ring="1"' : ''}`);
         if (opts.fields?.invalid.has(el.backend)) parts.push(' data-pb-user-invalid="1"');
-        if (tag === 'iframe' || tag === 'frame') parts.push(` data-pb-frame="${ref}"`);
+        if (HOLDS_PAGE.test(tag)) parts.push(` data-pb-frame="${ref}"`);
         if (tag === 'html') {
           const pw = d.contentWidth !== undefined ? d.contentWidth / scale : dvw;
           const ph = d.contentHeight !== undefined ? d.contentHeight / scale : dvh;
@@ -3276,9 +3286,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         parts.push(wrote(el), '>');
         out.push(parts.join(''));
       }
-      for (const k of el.kids) serNode(k, hidden, unpaintedHere || leftOut);
-      // A same-process frame's document, laid in place; an out-of-process one is left to the driver.
-      if ((tag === 'iframe' || tag === 'frame') && !hidden && b) {
+      // A same-process frame's document, laid in place, in front of what an object says instead of it;
+      // an out-of-process one is left to the driver.
+      if (HOLDS_PAGE.test(tag) && !hidden && b) {
         const [cx, cy, cw, ch] = el.clientR ?? [0, 0, b.w, b.h];
         const own = opts.framed?.get(el.backend) ?? { x: cx, y: cy, w: cw, h: ch };
         const at = { x: b.x + off.x + own.x, y: b.y + off.y + own.y };
@@ -3294,6 +3304,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             inner: { ...at, w: own.w, h: own.h },
           });
       }
+      for (const k of el.kids) serNode(k, hidden, unpaintedHere || leftOut);
       // Text drawn on a canvas (steps/canvastext.ts): filled in by the driver, which asks the page.
       if (tag === 'canvas' && !hidden && b) {
         if (!write) canvases.push({ ref, box: { x: b.x + off.x, y: b.y + off.y, w: b.w, h: b.h } });
@@ -3406,7 +3417,18 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       const turned = new Set(
         docs.flatMap((list, di) => list.filter((n) => backs[di].back.has(n)).map((n) => n.ref)),
       );
-      html = markHoverBy(html, opts.hoverRules, (r, ref) => !r.turns || !turned.has(ref));
+      const owners = new Set(opts.hoverRules.map((r) => r.owner));
+      const docOf = new Map(
+        docs.flatMap((list, di) =>
+          list.filter((n) => owners.has(n.backend)).map((n) => [n.backend, prefixes.get(di)] as const),
+        ),
+      );
+      html = markHoverBy(html, opts.hoverRules, (r, ref, host) => {
+        const at = docIn(ref);
+        // A sheet that a script made has no element, and may be any document's.
+        const its = r.owner === undefined ? at : docOf.get(r.owner);
+        return at === its && docIn(host) === at && (!r.turns || !turned.has(ref));
+      });
     }
     runsMemo.clear();
     partsMemo.clear();
@@ -3715,7 +3737,7 @@ export function frameMarkup(html: string): string {
 function markHoverBy(
   html: string,
   rules: HoverRule[],
-  counts: (rule: HoverRule, ref: string) => boolean,
+  counts: (rule: HoverRule, ref: string, host: string) => boolean,
 ): string {
   const doc = parseMarkup(html);
   const marks = new Map<string, string>();
@@ -3723,9 +3745,9 @@ function markHoverBy(
     try {
       for (const e of cssIn(doc, r.full)) {
         const ref = e.getAttribute(ATTR.id);
-        if (!ref || marks.has(ref) || !counts(r, ref)) continue;
+        if (!ref || marks.has(ref)) continue;
         const host = cssRound(e, r.host)?.getAttribute(ATTR.id);
-        if (host) marks.set(ref, host);
+        if (host && counts(r, ref, host)) marks.set(ref, host);
       }
     } catch (e) {
       // What a style draws beside an element (`::after`), or a word no kept page is asked by.

@@ -7,6 +7,10 @@ import { type HeldSecret, heldSecrets, told } from './heldsecrets.ts';
 
 const CAP = 20_000;
 
+/** What a page tells a screen reader, as Playwright writes it: of its body, or of the set of a page of frames. */
+export const ariaOf = (page: Page): Promise<string> =>
+  page.locator('html > :is(body, frameset)').ariaSnapshot({ timeout: 3000 });
+
 interface AxNode {
   nodeId: string;
   ignored?: boolean;

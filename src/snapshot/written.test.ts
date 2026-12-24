@@ -6,10 +6,13 @@ import { test } from 'node:test';
 import { select } from '../select/index.ts';
 import { graftPage } from './graft.ts';
 import {
+  isBody,
   parseMarkup,
+  query,
   Snapshot,
   snapshotBackend,
   type SnapshotFile,
+  thingQuery,
   withWords,
   wroteIn,
   type Writes,
@@ -156,4 +159,31 @@ test('one writer says what was written in an element, whatever the page is read 
   assert.deepEqual(wroteIn(given.getElementById('a')!, unseen, ATTR, /^on/).slice(0, 1), [
     [ATTR.wrote, '- ( - ( - ) ) -'],
   ]);
+  // PlayBlocks' own in it is nothing the page wrote.
+  const ours = parseMarkup('<x-a id="a"><x-b><b class="ours"></b><p></p></x-b></x-a>');
+  const kind = (el: Element) => (el.className === 'ours' ? 'none' : 'out');
+  const told = wroteIn(ours.getElementById('a')!, { ...unseen, kind }, ATTR, /^on/);
+  assert.deepEqual(told[0], [ATTR.wrote, '- ( - )']);
+});
+
+test('a page of frames is read as one that holds the page of each in its frame', () => {
+  const inner = (id: string, words: string) =>
+    `<pb-frame data-pb-id="${id}n1"><pb-body data-pb-id="${id}n2"><p id="${id}">${words}</p></pb-body></pb-frame>`;
+  const html = `<html data-pb-id="n1"><head></head><frameset id="all" data-pb-id="n2"><frame id="menu" data-pb-id="n3">${inner('f3', 'Shop')}<frameset data-pb-id="n4"><frame id="list" data-pb-id="n5">${inner('f5', 'Late')}<frame id="bare" data-pb-id="n6"></frameset></frameset></html>`;
+  const page = new Snapshot(file(html));
+  const asked = finds(page);
+  assert.equal(asked('css=#menu p'), 'f3');
+  assert.equal(asked('css=#list > html > body > p'), 'f5');
+  assert.equal(asked('css=#bare *'), '');
+  assert.equal(asked('css=frame + frame'), 'bare');
+  // Looked through by words, it is given no body of its own.
+  const field = thingQuery({ category: 'Textbox', text: 'Late', exact: true, states: [], context: [] });
+  assert.deepEqual(query(page, field, { mode: 'full' }), []);
+  assert.equal(page.doc.querySelector('body'), null);
+  // Written out and read once more, it is the same page.
+  assert.equal(finds(new Snapshot(file(page.doc.documentElement.outerHTML)))('css=#list p'), 'f5');
+  assert.deepEqual(
+    page.nodes.filter((n) => isBody(n.el)).map((n) => n.ref),
+    ['n2'],
+  );
 });

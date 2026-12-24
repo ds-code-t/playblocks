@@ -24,6 +24,7 @@ import {
 import { PbError } from '../registry/index.ts';
 import {
   INTERACTIVE,
+  isBody,
   markedBy,
   matchDescription,
   type Query,
@@ -317,7 +318,7 @@ function neighbours(o: Naming, n: SNode, scope?: SNode): { word: string; thing: 
  */
 export function nameElement(snap: Snapshot, n: SNode, opts: NamingOptions = {}): NamedElement {
   const o = new Naming(snap, opts);
-  const all = o.main && !o.main.el.contains(n.el) ? snap.nodes.find((x) => x.tag === 'body') : undefined;
+  const all = o.main && !o.main.el.contains(n.el) ? snap.nodes.find((x) => isBody(x.el)) : undefined;
   if (!all) return nameBy(o, n, opts.scope);
   const at = nameBy(o, n);
   if (at.thing) return at;

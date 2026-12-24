@@ -159,3 +159,37 @@ test('frames in frames are read and pressed whichever sites they are of', async 
     await page.close();
   }
 });
+
+test('a frame of another site is asked what the tab is: its rules by the mouse, and the words of its fields', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const inner = `<style>
+      .row button { display: none } .row:hover button { display: inline }
+      .faded::placeholder { opacity: 0 } .loud::placeholder { text-transform: uppercase }
+    </style><p class="row" id="row">Ada <button>Edit</button></p>
+    <input class="faded" placeholder="Not seen"><input class="loud" placeholder="Find a town">`;
+  await page.route('**/*', (r) => {
+    const { hostname, pathname } = new URL(r.request().url());
+    const own = pathname === '/' && hostname === 'shop.test';
+    const [, site] = /site=(\w+)/.exec(r.request().url()) ?? [];
+    const body = own ? `<iframe src="http://${site}.test/in" width="600" height="200"></iframe>` : inner;
+    return r.fulfill({ contentType: 'text/html', body });
+  });
+  const told = async (site: string) => {
+    await page.goto(`http://shop.test/?site=${site}`, { waitUntil: 'networkidle' });
+    const snap = new Snapshot(await new BrowserDriver(page).snapshot());
+    const edit = snap.nodes.find((n) => n.el.textContent === 'Edit')!;
+    return {
+      frames: snap.nodes.filter((n) => n.tag === 'pb-frame').length,
+      by: snap.byRef.get(edit.el.getAttribute('data-pb-hover-by') ?? '')?.el.id,
+      fields: snap.nodes.filter((n) => n.tag === 'input').map((n) => n.el.getAttribute('data-pb-words')),
+    };
+  };
+  const own = await told('shop');
+  assert.deepEqual(own, { frames: 1, by: 'row', fields: ['', 'FIND A TOWN'] });
+  assert.deepEqual(await told('bank'), own);
+});

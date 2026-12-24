@@ -20,6 +20,7 @@ import { type Impact, type Level, mayRun, PbError, type Where } from '../registr
 import { defineBuiltIn } from '../template/index.ts';
 import { fires, mayFire } from './triggers.ts';
 import { auditSnapshot } from './auditblock.ts';
+import { ariaOf } from './axtree.ts';
 import {
   currentSettings,
   type HookItem,
@@ -268,7 +269,7 @@ async function runItem(name: string, item: HookItem, info: HookInfo, kit: HookKi
       return;
     case 'accessibility snapshot': {
       if (!kit.page || !kit.ti || kit.page.isClosed?.()) return;
-      const text = await kit.page.locator('body').ariaSnapshot({ timeout: 3000 });
+      const text = await ariaOf(kit.page);
       await kit.ti.attach(`accessibility: ${label}`, { body: text, contentType: 'text/yaml' });
       return;
     }

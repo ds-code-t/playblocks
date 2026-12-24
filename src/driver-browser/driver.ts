@@ -37,6 +37,7 @@ import {
   lettersApart,
   promptSeen,
   readDomTree,
+  type SheetText,
   type Sought,
   STYLES,
   topLayerOf,
@@ -75,6 +76,35 @@ interface PageRead {
 interface BaseChoice {
   base: 'domsnapshot' | 'walker';
   why: string;
+}
+
+/**
+ * What a page tells beside its tree, asked of the process that draws it, all at once: its style sheets, and what
+ * its reader wants to know that the reply does not say. The tab's page and a frame of another site are asked alike.
+ */
+function besideTree(cdp: CDPSession, reply: Promise<DsReply>, closedRoots: boolean) {
+  const sheets = styleSheetsOf(cdp).catch((): SheetText[] => []);
+  const root = domRoot(cdp);
+  const scopes = fieldRoots(cdp, reply, closedRoots, root);
+  const told = Promise.all([
+    focusedNode(cdp, reply, closedRoots, root),
+    fieldsTold(cdp, reply, closedRoots, root, scopes),
+    reply.then((r) => framesTold(cdp, r)),
+    reply.then((r) => givenTold(cdp, r)),
+    sheets,
+  ]).then(async ([focused, fields, framed, given, texts]) => {
+    const [letters, lines, unprompted] = await Promise.all([
+      lettersApart(cdp, root, scopes, texts, 'placeholder').catch(() => undefined),
+      lettersApart(cdp, root, scopes, texts, 'first-line').catch(() => undefined),
+      unpromptedFields(cdp, root, scopes, texts).catch(() => undefined),
+    ]);
+    const hoverRules = hoverRulesOfSheets(texts);
+    return { focused, fields: { ...fields, letters, lines, unprompted }, framed, given, hoverRules };
+  });
+  // Whoever waits for the reply hears that the page closed, and waits for nothing else then.
+  scopes.catch(() => undefined);
+  told.catch(() => undefined);
+  return { root, sheets, told };
 }
 
 /** A document of a page, read: its tree, the <iframe> it is laid in, and what the page said its hit tests meet. */
@@ -268,20 +298,12 @@ export class BrowserDriver implements Driver {
     // of them; DevTools' DOM and the style sheets for the questions after it.
     const shownAsked = documentOf(cdp);
     const replied = captureDomSnapshot(cdp);
-    const asked = Promise.all([shownAsked, replied, screenScale(cdp), styleSheetsOf(cdp).catch(() => [])]);
-    const dom = domRoot(cdp);
-    const scopes = fieldRoots(cdp, replied, recipe.closedRoots, dom);
-    const elsewhere = Promise.all([
-      topLayerOf(cdp, dom),
-      focusedNode(cdp, replied, recipe.closedRoots, dom),
-      fieldsTold(cdp, replied, recipe.closedRoots, dom, scopes),
-      replied.then((r) => framesTold(cdp, r)),
-      replied.then((r) => givenTold(cdp, r)),
-    ]);
+    const scaled = screenScale(cdp);
+    const beside = besideTree(cdp, replied, recipe.closedRoots);
+    const onTop = topLayerOf(cdp, beside.root);
     // A page that closes meanwhile fails the read here, once: nobody waits for the rest then.
-    elsewhere.catch(() => undefined);
-    scopes.catch(() => undefined);
-    const [shown, reply, px, sheetTexts] = await asked;
+    onTop.catch(() => undefined);
+    const [shown, reply, px, sheetTexts] = await Promise.all([shownAsked, replied, scaled, beside.sheets]);
     try {
       const root = reply.documents[0]?.layout;
       const rootBox = root?.bounds[root.nodeIndex.indexOf(0)];
@@ -293,13 +315,7 @@ export class BrowserDriver implements Driver {
           height: 720,
         };
       scale = px;
-      const [topLayer, focused, fields, framed, given] = await elsewhere;
-      const [letters, lines, unprompted] = await Promise.all([
-        lettersApart(cdp, dom, scopes, sheetTexts, 'placeholder').catch(() => undefined),
-        lettersApart(cdp, dom, scopes, sheetTexts, 'first-line').catch(() => undefined),
-        unpromptedFields(cdp, dom, scopes, sheetTexts).catch(() => undefined),
-      ]);
-      const hoverRules = hoverRulesOfSheets(sheetTexts);
+      const [topLayer, told] = await Promise.all([onTop, beside.told]);
       sheets = documentSheets(reply, sheetTexts);
       this.lastSheets = sheets;
       const imageBg = await this.#behindText(reply);
@@ -309,11 +325,7 @@ export class BrowserDriver implements Driver {
         viewport: vp,
         px,
         topLayer,
-        focused,
-        fields: { ...fields, letters, lines, unprompted },
-        framed,
-        given,
-        hoverRules,
+        ...told,
         imageBg,
       });
       for (const ref of top.refs) refs.add(ref);
@@ -385,23 +397,14 @@ export class BrowserDriver implements Driver {
           const prefix = framePrefix(process, f.at.backend);
           try {
             const replied = captureDomSnapshot(own);
-            const root = domRoot(own);
-            const [reply, focused, fields, framed, given] = await Promise.all([
-              replied,
-              focusedNode(own, replied, recipe.closedRoots, root),
-              fieldsTold(own, replied, recipe.closedRoots, root),
-              replied.then((r) => framesTold(own, r)),
-              replied.then((r) => givenTold(own, r)),
-            ]);
+            const { told: beside } = besideTree(own, replied, recipe.closedRoots);
+            const [reply, told] = await Promise.all([replied, beside]);
             const sub = readDomTree(reply, {
               maxHits: 500,
               closedRoots: recipe.closedRoots,
               viewport: { width: owner.inner.w, height: owner.inner.h },
               px: scale,
-              focused,
-              fields,
-              framed,
-              given,
+              ...told,
               prefix,
               offset: { x: owner.inner.x, y: owner.inner.y },
             });
@@ -625,7 +628,7 @@ export class BrowserDriver implements Driver {
       };
       let html = withNames(markupOf(g.top), g.named);
       for (const o of g.others) {
-        const marker = new RegExp(`(<iframe\\b[^>]*data-pb-frame="${o.owner}"[^>]*>)`);
+        const marker = new RegExp(`(<(?:i?frame|object|embed)\\b[^>]*data-pb-frame="${o.owner}"[^>]*>)`);
         html = html.replace(marker, (m) => `${m}${frameMarkup(markupOf(o))}`);
       }
       const ms = Math.round(readMs + performance.now() - w0);

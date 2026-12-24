@@ -50,7 +50,7 @@ An element type PlayBlocks ships.
 - `File Upload`: A place that takes a file: a file input or a drop zone. `attach "report.pdf" to the File Upload`
 - `Filter Button`: The button, often a funnel, that filters. `click the Filter Button`
 - `Form`: A set of fields sent together. `in the "Sign up" Form, click the Submit Button`
-- `Frame`: A page inside the page (an iframe). `in the "Payment" Frame, enter "4242" into the "Card" Textbox`
+- `Frame`: A page inside the page (an iframe, a frame of a page of frames, an object that shows a page). `in the "Payment" Frame, enter "4242" into the "Card" Textbox`
 - `Grid`: A table a person moves around in and edits, cell by cell. `click the Cell in the 2nd Row of the Grid`
 - `Group`: Controls grouped under one name, such as a set of radios. `click the "Express" Radio in the "Delivery" Group`
 - `Hamburger Button`: The button with three lines that opens the menu. `click the Hamburger Button`

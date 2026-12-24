@@ -646,11 +646,13 @@ const defsAdd = defineOp({
       parts,
       code.filter((c) => !ofParked(c)),
     );
-    const text = partsOfKind(kind).find((p) => p.runs && typeof parts[p.key] === 'string');
-    if (text)
+    const asText = partsOfKind(kind)
+      .flatMap(({ key, runs }) => (runs === true ? [key] : (runs ?? []).map((k) => `${key}.${k}`)))
+      .find((path) => typeof path.split('.').reduce<any>((v, k) => v?.[k], parts) === 'string');
+    if (asText)
       throw new PbError(
         'E_INPUT',
-        `"${text.key}" is code, which a value cannot hold: it is given beside it, --code '{"${text.key}":"…"}'`,
+        `"${asText}" is code, which a value cannot hold: it is given beside it, --code '{"${asText}":"…"}'`,
       );
     // The code of the parked parts comes with them (`parked.0.run`); without them, those there stay.
     const { parked } = i;
@@ -834,7 +836,7 @@ const defsCopy = defineOp({
     if (lost !== undefined)
       throw new PbError(
         'E_INPUT',
-        `a step in the code of "${e.key}" reads {{${lost}}}, and "${key}" has no slot of that name`,
+        `the code of "${e.key}" reads its slot "${lost}", and "${key}" has none of that name`,
         {
           possibleCause:
             'this may be because the copy calls its slots otherwise: its words may be others, and a slot its code reads keeps its name',

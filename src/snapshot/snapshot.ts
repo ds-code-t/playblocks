@@ -12,7 +12,7 @@ import { behind, isUntold, showsNow } from './shown.ts';
 import { onlyStyleWords, textsOn, wordsUnseen } from './stylewords.ts';
 import { type HeldRead, heldRead, withApart } from './held.ts';
 import { keepsItsWords, nearWords } from './nearwords.ts';
-import { beginningOf, holdWhole } from './written.ts';
+import { beginningOf, FRAMED, holdWhole, isBody, isFrame } from './written.ts';
 import {
   ATTR,
   type Box,
@@ -73,7 +73,14 @@ export function parseMarkup(html: string): Document {
   }
   Object.setPrototypeOf(listening.node, NoListeners);
   try {
-    return linkedom.parseHTML(html).document as unknown as Document;
+    const doc = linkedom.parseHTML(html).document as unknown as Document;
+    // Some hold nothing as HTML is read, so the page in one stands behind it there.
+    if (/<(?:frame|embed)\b/i.test(html))
+      for (const frame of doc.querySelectorAll('frame, embed')) {
+        const page = frame.nextElementSibling;
+        if (page?.localName === FRAMED.html) frame.append(page);
+      }
+    return doc;
   } finally {
     Object.setPrototypeOf(listening.node, listening.events);
   }
@@ -223,7 +230,7 @@ const holdsStill = (how: string): boolean => how.split(' ').every((o) => /^(hidd
 function cutOf(node: SNode, out: Cut | undefined, fixed: boolean | undefined): Cut | undefined {
   const { el, tag } = node;
   if (!node.box || tag === 'html' || tag === 'pb-frame') return out;
-  if (tag === 'iframe' || tag === 'frame') {
+  if (isFrame(el)) {
     const page = el.firstElementChild;
     const still = /^(no|off|noscroll)$/i.test(el.getAttribute('scrolling') ?? '');
     return {
@@ -421,7 +428,7 @@ export class Snapshot {
       (n) =>
         n.box &&
         n.tag !== 'html' &&
-        n.tag !== 'body' &&
+        !isBody(n.el) &&
         (opts.all || n.level === 'visible') &&
         x >= n.box.x - b &&
         x <= n.box.x + n.box.w + b &&
@@ -635,7 +642,7 @@ export class Snapshot {
       within.push(at);
       if (!el.firstElementChild) return;
       const inside: Within = { ...at };
-      if (n.tag === 'iframe' || n.tag === 'frame') inside.frame = n;
+      if (isFrame(n.el)) inside.frame = n;
       if (LANDMARKS.has(role)) inside.landmark = n;
       inside.cuts = cutOf(n, at.cuts, at.fixed);
       if (inside.cuts?.frame && inside.cuts !== at.cuts) inside.fixed = false;
@@ -702,7 +709,8 @@ export class Snapshot {
         const at = this.byRef.get(ref);
         if (!at || !(behind(n) ? at.level !== 'hidden' : showsNow(at))) return '';
         const page = at.el.firstElementChild;
-        return (page?.localName === 'pb-frame' ? this.byEl.get(page)! : at).text;
+        if (page?.localName === FRAMED.html) return this.byEl.get(page)!.text;
+        return at.tag === 'object' ? '' : at.text;
       });
       if (said !== n.text) n.text = norm(said);
     }
@@ -958,7 +966,7 @@ export class Snapshot {
     if (this.hasGeometry && !collapsed.actions.length) {
       const b = n.box;
       if (!b || b.w < this.#cut.size || b.h < this.#cut.size) {
-        if (n.tag === 'html' || n.tag === 'body') n.level = 'visible';
+        if (n.tag === 'html' || isBody(n.el)) n.level = 'visible';
         else hide('no size');
         return;
       }

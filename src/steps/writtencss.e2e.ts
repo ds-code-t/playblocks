@@ -125,6 +125,23 @@ test('what no slot of a component takes is in it all the same, now and a moment 
   await pb('ensure the "Cy" Order was overdue in the last 20 seconds');
 });
 
+test('one of a type that goes by its place was one while it stood there, though it has gone down since', async ({ page }) => {
+  const list = '<ul><li>Ada</li><li>Di</li></ul>';
+  for (const html of [list, \`<iframe srcdoc="\${list}"></iframe>\`]) {
+    await page.setContent(html);
+    await pb('ensure the "Ada" Lead Item is visible');
+    await page.waitForTimeout(300);
+    const li = page.frames().at(-1)!.locator('ul');
+    await li.evaluate((ul) => ul.insertAdjacentHTML('afterbegin', '<li>Cy</li>'));
+    await pb('ensure the "Cy" Lead Item is visible, and ensure no "Ada" Lead Item exists, and ensure the "Ada" Item is visible');
+    for (const was of ['the Lead Item was "Ada"', 'the "Ada" Lead Item was visible', 'the "Ada" Lead Item existed'])
+      await pb(\`ensure \${was} in the last 20 seconds\`);
+    for (const never of ['no "Ada" Lead Item was visible', 'the "Di" Lead Item was visible'])
+      expect(await said(\`ensure \${never} in the last 20 seconds\`), never).not.toBe('it held');
+    await pb('ensure no "Di" Lead Item was visible in the last 20 seconds');
+  }
+});
+
 test('an attribute for the scripts of a page is not told as missing', async ({ page }) => {
   await page.setContent(\`<ul><li>Ada \${pick('Ada')}</li></ul>\`);
   await pb('ensure the "Pick" Button exists');
@@ -152,6 +169,7 @@ test('a selector finds what the page wrote, in a plain run', async (t) => {
   selector('root.full', 'xpath3=/html/body/ul/li[1]/button');
   selector('tab.pick', 'css=body > ul:not(iframe *) button');
   type('Main List', 'body > ul');
+  type('Lead Item', 'li:first-child');
   type('Order', 'x-order');
   type('Overdue Order', 'x-order:has(p > .late)');
   type('Marked Item', 'style + li');
@@ -167,7 +185,7 @@ test('a selector finds what the page wrote, in a plain run', async (t) => {
   state('overdue', 'x-order:has(> p > .late)');
   state('midmost', 'x-list > x-item:nth-child(2)');
   const { passed } = await runTests(dir, {});
-  assert.equal(passed, 8);
+  assert.equal(passed, 9);
 
   defineIn(dir, 'element type', 'Knob', {
     css: '.knob',

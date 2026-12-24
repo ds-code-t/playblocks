@@ -160,6 +160,29 @@ test('the Drawable copy: no scripts, the state written as values, every address 
   assert.match(html, /style="margin: 0"/);
 });
 
+test('a copy puts back what the markup leaves out, but in a component, which draws what shows in it', () => {
+  const left = (tags: string[]) => JSON.stringify(tags.map((t) => [t])).replaceAll('"', '&quot;');
+  const row = (n: number) => `<b data-pb-id="n${n}">Row ${n}</b>`;
+  const html = `<html data-pb-id="n0"><body data-pb-id="n1"><div data-pb-id="n2" data-pb-wrote="1 - 1" data-pb-left="${left(['script'])}">${row(3)}${row(4)}</div><x-list data-pb-id="n5" data-pb-wrote="1 - 1" data-pb-root="2" data-pb-left="${left(['script'])}">${row(6)}${row(7)}</x-list></body></html>`;
+  const copy = drawFrame(frameOf({ ...capture, html }), () => undefined);
+  assert.match(copy, /Row 3<\/b><template><\/template><b[^>]*>Row 4/);
+  assert.match(copy, /Row 6<\/b><b[^>]*>Row 7/);
+});
+
+test('a page of frames is drawn with the picture of each where it stood', () => {
+  const frame = (n: number, box: string) => `<frame data-pb-id="n${n}" data-pb-box="${box}">`;
+  const html = `<html data-pb-id="n0"><head data-pb-id="n1"></head><frameset data-pb-id="n2" data-pb-box="0,0,800,600">${frame(3, '0,0,300,600')}<pb-frame data-pb-id="f3n1"><pb-body>Shop</pb-body></pb-frame><frameset data-pb-id="n4">${frame(12, '305,40,495,560')}</frameset></frameset></html>`;
+  const copy = drawFrame(
+    frameOf({ ...capture, html }, { ...drawing, pictures: { n3: png, n12: png } }),
+    () => PNG,
+  );
+  assert.doesNotMatch(copy, /frameset|Shop/);
+  const drawn = [...copy.matchAll(/<img [^>]*>/g)].map(([img]) => img);
+  assert.equal(drawn.length, 2);
+  assert.match(drawn[1]!, /left:305px;top:40px/);
+  assert.match(drawn[1]!, /width="495"/);
+});
+
 test('a frame is stored as its changes against the frame before it, read back whole, and whole on navigation', (t) => {
   const store = tempDir(t, 'pb-frames-');
   const rows = (ticked: number, url = 'https://app.test/rows') =>

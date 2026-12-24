@@ -11,6 +11,7 @@ import { main } from '../cli/index.ts';
 import type { Driver } from '../driver/index.ts';
 import { codeText, define, type PbError } from '../registry/index.ts';
 import { stepEngine } from './core.ts';
+import { slotLost } from './customstep.ts';
 import { parseSentence } from './grammar.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 
@@ -144,12 +145,22 @@ test('a copy under other words has the slots that the steps in its code read', a
   const why = async (key: string) => String((await copied(key)).err?.msg);
   assert.match(
     await why('take (r: Row) for (who: data)'),
-    /a step in the code of "pick .*" reads \{\{row\}\}, and "take .*" has no slot of that name/,
+    /the code of "pick .*" reads its slot "row", and "take .*" has none of that name/,
   );
-  assert.match(await why('take (row: Row) for (whom: data)'), /reads \{\{who\}\}/);
+  assert.match(await why('take (row: Row) for (whom: data)'), /reads its slot "who"/);
   const right = await copied('take (row: Row) for (who: data) now');
   assert.ok(right.ok, JSON.stringify(right.err));
   for (const f of [kept, join(dir, (right.items as [{ file: string }])[0].file)]) rmSync(f);
+  // A name is read off the argument too; one in a comment, or that the code saves itself, is no slot.
+  for (const [code, lost] of [
+    ['async (inputs, { page }) => { await page.title(); return inputs.row; }', 'row'],
+    [`async (it) => it['row']`, 'row'],
+    ['(all) => { const { row: r } = all; return r; }', 'row'],
+    ['async () => { /* {{row}} */ await pb("click it"); // {{row}}\n }', undefined],
+    [`async () => { await pb('save the 1st Row as "row"'); await pb('click {{row}}'); }`, undefined],
+    [`async () => { await pb('open "https://{{row}}"'); }`, 'row'],
+  ] as const)
+    assert.equal(slotLost('pick (row: Row)', 'take (line: Row)', { run: codeText(code) }), lost, code);
 });
 
 test('code given as a value is told where it belongs, and a file that holds it as a text is wrong', async () => {
@@ -159,6 +170,17 @@ test('code given as a value is told where it belongs, and a file that holds it a
     assert.match(
       String((await run('defs.add', 'project', ...as)).err?.msg),
       /"run" is code, which a value cannot hold: it is given beside it, --code '\{"run":"…"\}'/,
+    );
+  }
+  for (const [kind, key, of] of [
+    ['comparing word', 'roughly', 'compare'],
+    ['adverb', 'nearly', 'compare'],
+    ['how-many word', 'most of', 'check'],
+  ]) {
+    const means = JSON.stringify({ meaning: { [of!]: '(a, b) => a > b' } });
+    assert.match(
+      String((await run('defs.add', 'project', '--kind', kind!, '--key', key!, '--value', means)).err?.msg),
+      new RegExp(`"meaning\\.${of}" is code, .* --code '\\{"meaning\\.${of}":"…"\\}'`),
     );
   }
   const file = defineIn(dir, 'custom step', 'later', { run: '() => 1' });

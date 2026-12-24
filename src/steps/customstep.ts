@@ -69,10 +69,31 @@ export function customLine(name: string): string {
   return `'(${customText(step.pieces.map((p) => ('name' in p ? `({{${p.name}}})` : p.words)))})'`;
 }
 
-/** A slot of a custom step that a step in its code reads (`{{row}}`) and that it would not have under other words. */
+/** A comment in code, or a text in quotes, which holds none. */
+const COMMENT = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
+
+/**
+ * The names that a step's code reads of what it is given: in a reference (`{{row}}`), but for one that it saves
+ * itself, and off its first argument (`inputs.row`). What it takes apart there (`({ row }) =>`) is asked of every
+ * custom step (`definitioncheck.ts`).
+ */
+function namesRead(written: string): string[] {
+  const code = written.replace(COMMENT, (_comment, quoted?: string) => quoted ?? ' ');
+  const saves = new Set([...code.matchAll(/\bas\s+\\?["'](\w+)\\?["']/g)].map((m) => m[1]));
+  const inputs = /^(?:async\s+)?(?:function\b\s*)?\w*\s*\(?\s*([A-Za-z_]\w*)\s*(?:[:,)]|=>)/.exec(code)?.[1];
+  const off = [
+    `(?<![\\w$.])${inputs}(?:\\??\\.|\\s*\\[\\s*["'])(\\w+)`,
+    `\\{([^{}]*)\\}\\s*=\\s*${inputs}\\b`,
+  ]
+    .flatMap((read) => (inputs ? [...code.matchAll(new RegExp(read, 'g'))] : []))
+    .flatMap((m) => m[1]!.match(/\w+/g) ?? []);
+  return [...referenceRoots(code).filter((name) => !saves.has(name)), ...off];
+}
+
+/** A slot of a custom step that its code reads by its name and that it would not have under other words. */
 export function slotLost(from: string, to: string, parts: Record<string, unknown>): string | undefined {
   const [had, has] = [from, to].map((name) => Object.keys(customInputs(name, {})));
-  const reads = new Set(codeIn(parts.run).flatMap(({ code }) => referenceRoots(code)));
+  const reads = new Set(codeIn(parts.run).flatMap(({ code }) => namesRead(code)));
   return had!.find((slot) => !has!.includes(slot) && reads.has(slot));
 }
 

@@ -17,7 +17,7 @@ import { query, queryOne } from './query.ts';
 import { contentText, INTERACTIVE, tickedPartly, wholeName } from './roles.ts';
 import { REF_FORM, type Snapshot } from './snapshot.ts';
 import { wordsOn } from './stylewords.ts';
-import { beginningOf } from './written.ts';
+import { beginningOf, isBody } from './written.ts';
 
 /** What of a page its outline lists, and how each line is written. */
 export interface Slice {
@@ -127,7 +127,7 @@ export function listed(snap: Snapshot, slice: Slice = {}): SNode[] {
   let nodes = (slice.reading ? snap.readingOrder(seen) : seen).filter(
     (n) =>
       n.tag !== 'html' &&
-      n.tag !== 'body' &&
+      !isBody(n.el) &&
       (KEEP_ROLES.has(n.role) || isClickable(snap, n) || (!!ownText(n) && !insideControl(n))) &&
       !(n.role === 'cell' && !ownText(n) && !isClickable(snap, n)) &&
       !(n.role === 'img' && !n.name && insideControl(n)),

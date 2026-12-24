@@ -61,7 +61,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Filter Button` | The button, often a funnel, that filters. | `click the Filter Button` | src/element-types/catalog.ts |
 | `Footer` | A project's own element type, used by the example sentences. | `ensure the Footer contains "Contact"` | src/backbone/definitions.ts |
 | `Form` | A set of fields sent together. | `in the "Sign up" Form, click the Submit Button` | src/element-types/catalog.ts |
-| `Frame` | A page inside the page (an iframe). | `in the "Payment" Frame, enter "4242" into the "Card" Textbox` | src/element-types/catalog.ts |
+| `Frame` | A page inside the page (an iframe, a frame of a page of frames, an object that shows a page). | `in the "Payment" Frame, enter "4242" into the "Card" Textbox` | src/element-types/catalog.ts |
 | `Frozen Page` | A copy of the page kept at a moment, to compare with later. | `ensure the "Basket" Frozen Page is alike` | src/backbone/definitions.ts |
 | `Grid` | A table a person moves around in and edits, cell by cell. | `click the Cell in the 2nd Row of the Grid` | src/element-types/catalog.ts |
 | `Group` | Controls grouped under one name, such as a set of radios. | `click the "Express" Radio in the "Delivery" Group` | src/element-types/catalog.ts |

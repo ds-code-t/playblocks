@@ -38,6 +38,7 @@ import { byIdFrom, naming } from './ids.ts';
 import { ATTR } from './model.ts';
 import { pageOrder } from './order.ts';
 import { INPUT_ROLES, OPENS_LIST, TAG_ROLES } from './roles.ts';
+import { bodyOf } from './written.ts';
 
 interface WordsQuery {
   /** The quoted words (absent for a type named by its look alone, or a column with no words). */
@@ -263,8 +264,8 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       hits.set(el, had);
     };
     for (const r of roots) {
-      const doc = (r as Document).body ? (r as Document) : (r as ShadowRoot).ownerDocument;
-      const start = (r as Document).body ?? r;
+      const doc = 'documentElement' in r ? r : r.ownerDocument;
+      const start = 'documentElement' in r ? (bodyOf(r) ?? r) : r;
       const w = doc.createTreeWalker(start, 4);
       for (let n = w.nextNode(); n; n = w.nextNode()) {
         const p = (n as Text).parentElement;

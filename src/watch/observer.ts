@@ -1059,7 +1059,7 @@ export function feedObserver(
   const onShow = new WeakMap<Element, boolean>();
   const noteFrames = () => {
     if (!window.length) return;
-    for (const tag of ['iframe', 'frame'])
+    for (const tag of ['iframe', 'frame', 'object', 'embed'])
       for (const el of Array.from(document.getElementsByTagName(tag))) {
         const on = visible(el);
         if (onShow.get(el) === on) continue;

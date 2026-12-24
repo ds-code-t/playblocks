@@ -34,7 +34,7 @@ import {
   type SignalDef,
 } from '../records/index.ts';
 import type { HookItem, TriggerItem, Triggers } from '../settings/index.ts';
-import { pageWords } from '../snapshot/index.ts';
+import { isBody, pageWords } from '../snapshot/index.ts';
 import { pageFrame } from './capture.ts';
 import { tabOpenedAt } from './session.ts';
 import { TriggerStop } from './triggerstop.ts';
@@ -268,7 +268,7 @@ async function pageNow(page: Page | undefined): Promise<{ text: string; print: s
   if (!page || page.isClosed()) return undefined;
   try {
     const { snap } = await pageFrame(page);
-    const text = snap.nodes.find((n) => n.tag === 'body')?.text ?? '';
+    const text = snap.nodes.find((n) => isBody(n.el))?.text ?? '';
     return { text, print: `${snap.file.meta?.title ?? ''}|${snap.nodes.length}|${text}` };
   } catch {
     return undefined;

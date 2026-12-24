@@ -105,6 +105,18 @@ export function tagOf(el: Element): string {
 export const isRoot = (el: Element): boolean =>
   el.localName === FRAMED.html || el === el.ownerDocument.documentElement;
 
+/** Whether an element holds a page of its own: a frame, or an object that shows one. */
+export const isFrame = (el: Element): boolean =>
+  el.localName === 'iframe' || el.localName === 'frame' || el.firstElementChild?.localName === FRAMED.html;
+
+/** Whether an element holds all that the tab's page shows: its body, or in a page of frames the set round them all. */
+export const isBody = (el: Element): boolean =>
+  (el.localName === 'body' || el.localName === 'frameset') &&
+  el.parentElement === el.ownerDocument.documentElement;
+
+/** That element of a page. */
+export const bodyOf = (doc: Document): Element | undefined => kidsOf(doc.documentElement).find(isBody);
+
 const NONE: readonly Element[] = [];
 
 /** How a value that is not all here begins, without the `…` that says it goes on. */

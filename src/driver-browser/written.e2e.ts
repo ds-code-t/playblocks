@@ -193,6 +193,54 @@ test('a selector from the root starts at the page of the tab and at that of each
   }
 });
 
+test('a page of frames holds the page of each frame in its frame, of another site too', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const inner = (id: string) =>
+    `<html id="${id}-html"><head><meta name="m"></head><body id="${id}-body"><p></p><ul id="${id}"><li id="${id}-1">1</li><li id="${id}-2">2</li></ul></body></html>`;
+  const frame = (id: string, site = 'shop') => `<frame id="${id}-frame" src="http://${site}.test/${id}">`;
+  const PAGES: Record<string, string> = {
+    '/': `<html id="top"><head></head><frameset id="all" cols="*,*,*">${frame('menu')}<frameset id="rows" rows="*,*">${frame('list')}${frame('bank', 'bank')}</frameset>${frame('more', 'bank')}<noframes id="none"><body><ul id="lost"></ul></body></noframes></frameset></html>`,
+    '/more': `<html id="more-html"><head></head><frameset id="deep" rows="*,*">${frame('one')}${frame('two', 'bank')}</frameset></html>`,
+  };
+  await page.route('**/*', (r) => {
+    const { pathname } = new URL(r.request().url());
+    return r.fulfill({ contentType: 'text/html', body: PAGES[pathname] ?? inner(pathname.slice(1)) });
+  });
+  await page.goto('http://shop.test/', { waitUntil: 'networkidle' });
+  assert.equal(page.frames().length, 7);
+  const queries = [
+    ...['body > ul', 'html > body > ul:nth-child(2) > li:last-child', ':root > body', 'frame + frame'],
+    ...['html > frameset', 'frameset > frame', 'frameset > frameset', 'html:has(> frameset)', 'ul, frame'],
+    ...[
+      'frame:nth-child(2)',
+      'frame:last-of-type',
+      'frameset:has(> frame + frameset)',
+      'frameset:not(:has(ul))',
+    ],
+    ...['/html/body/ul', '/html/frameset/frame[1]', '//frameset/frame[last()]', '//frame[2]', '/*/*[2]'],
+  ];
+  for (const [how, recipe] of Object.entries(READERS)) {
+    const snap = new Snapshot(await new BrowserDriver(page).snapshot(recipe));
+    const kept = new Set(snap.nodes.map((n) => n.el.id));
+    const backend = snapshotBackend(snap, { mode: 'full' });
+    const found = (q: string) => ids(select(backend, q).nodes.map((n) => snap.node(n.ref).el.id));
+    for (const query of queries) {
+      const each = await Promise.all(page.frames().map((f) => inChrome(f, query)));
+      // What stands in a frame is in the set round it here, as a person sees it.
+      const theirs = ids(query.includes('not(:has(ul))') ? [] : each.flat().filter((id) => kept.has(id)));
+      for (const q of query.startsWith('/') ? [query, `xpath3=${query}`] : [`css=${query}`])
+        assert.equal(found(q), theirs, `${q}, ${how}`);
+    }
+    for (const id of ['menu', 'list', 'bank'])
+      assert.equal(found(`css=#${id}-frame ul`), id, `${id}, ${how}`);
+    assert.equal(found('css=#more-frame ul'), 'one two', how);
+    assert.equal(found('the Page'), 'all', how);
+    assert.equal(found('the "2" Item in the Page'), 'bank-2 list-2 menu-2 one-2 two-2', how);
+  }
+});
+
 test('selectors made at random find on pages made at random what Chrome finds', async (t) => {
   const browser = await launch();
   t.after(() => browser.close());

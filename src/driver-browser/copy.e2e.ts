@@ -221,11 +221,13 @@ test("the page's own style rules count its elements in a copy, and by the mouse,
       tr:nth-child(even) td { background: rgb(200, 220, 255) }
       style + tr td, .tpl + tr td { color: rgb(150, 0, 0) }
       li b { display: none } li:nth-child(3):hover b { display: inline }
+      p s { display: none } body > p:hover u { display: inline }
     </style></head><body><script></script>
     <table><tbody><tr id="ada"><td>Ada</td></tr><style class="theme"></style><tr id="bo"><td>Bo</td></tr>
       <template class="tpl"><i></i></template><tr id="cy"><td>Cy</td></tr><tr id="di"><td>Di</td></tr></tbody></table>
     <ul><li id="l1">One <b>first</b></li><script></script><li id="l2">Two <b>second</b></li><li id="l3">Three <b>third</b></li></ul>
-    <iframe srcdoc="<style>body > p i { display: none } body > p:hover i { display: inline }</style><p id='in'>In <i>a frame</i></p>"></iframe>
+    <iframe srcdoc="<style>body > p i, u { display: none } body > p:hover i, p:hover s { display: inline }</style><p id='in'>In <i>a frame</i><u>the tab's rule</u></p>"></iframe>
+    <p>Out <s>the frame's rule</s></p>
   </body></html>`);
   await page.frameLocator('iframe').locator('#in').waitFor();
   const { frame, html } = await drawn(page);
@@ -253,4 +255,6 @@ test("the page's own style rules count its elements in a copy, and by the mouse,
     return snap.byRef.get(el.getAttribute('data-pb-hover-by') ?? '')?.el.id;
   };
   assert.deepEqual(['first', 'second', 'third', 'a frame'].map(by), [undefined, 'l2', undefined, 'in']);
+  // A rule is of its own page alone: a frame's says nothing of the tab's page, nor the other way round.
+  assert.deepEqual(["the tab's rule", "the frame's rule"].map(by), [undefined, undefined]);
 });

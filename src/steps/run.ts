@@ -104,6 +104,7 @@ import {
   holdInside,
   holdLater,
   holdSame,
+  holdSeen,
   hides,
   hostOf,
   mayBeNow,
@@ -1308,7 +1309,10 @@ const holdOn = (ctx: RunCtx, host: DriverHost, node: SNode, named?: (n: SNode) =
 const holdAll = (ctx: RunCtx, host: DriverHost, nodes: SNode[]): Promise<Locator[]> =>
   Promise.all(nodes.map(async (n) => (await holdOn(ctx, host, n)).loc));
 
-/** The elements a thing names now, each held for input (none is an answer); `it` is the element the step before acted on. */
+/**
+ * The elements a thing names now, each held for input (none is an answer); `it` is the element the step before
+ * acted on. Where one goes as it is taken hold of, what is there then is the answer, and no wait for that one.
+ */
 async function findNow(t: Target, ctx: RunCtx, mode: LookMode = looksIn(ctx)): Promise<Locator[]> {
   if ('it' in t) {
     // What of it hid since is noted, where the phrase may go on in full mode.
@@ -1316,15 +1320,23 @@ async function findNow(t: Target, ctx: RunCtx, mode: LookMode = looksIn(ctx)): P
     return pinned(await itNow(ctx));
   }
   const { find, host, t: own } = await finderFor(ctx, t, mode);
-  const [first, ...rest] = await find.now(finding(own), own, mode);
-  if (!first) return [];
-  // The first is `it` after; of the others most are only read.
-  const snap = host.last!;
-  const driver = host.driver as BrowserDriver;
-  return Promise.all([
-    holdOn(ctx, host, first).then((h) => h.loc),
-    ...rest.map((n) => holdLater(ctx.page, snap, driver, n)),
-  ]);
+  const end = Date.now() + waitOf(ctx);
+  for (let looks = 1; ; looks++) {
+    const [first, ...rest] = await find.now(finding(own), own, mode);
+    if (!first) return [];
+    // The first is `it` after; of the others most are only read.
+    const snap = host.last!;
+    const driver = host.driver as BrowserDriver;
+    try {
+      return await Promise.all([
+        hold(ctx.page, snap, driver, first),
+        ...rest.map((n) => holdLater(ctx.page, snap, driver, n)),
+      ]);
+    } catch (e) {
+      if ((e as PbError).code !== 'E_STALE_REF' || (looks > 3 && Date.now() >= end)) throw e;
+    }
+    await sleep(40);
+  }
 }
 
 /**
@@ -1457,7 +1469,10 @@ function listsOn(ctx: RunCtx): ListPlace {
               ctx,
               nodes.map((node) => ({ snap, node })),
             );
-          else setPrev(ctx, (await holdOn(ctx, host, nodes[0])).loc);
+          else {
+            const driver = host.driver as BrowserDriver;
+            setPrev(ctx, await holdSeen(ctx.page, { snap, node: nodes[0], driver }));
+          }
         }
         return !!nodes.length;
       });
@@ -1564,7 +1579,7 @@ async function setFound(ctx: RunCtx, found: PageNode[]): Promise<void> {
   const locs: Locator[] = [];
   setThem(
     ctx,
-    await holdFound(ctx, first),
+    await holdSeen(page, { ...first, driver }),
     more.length
       ? async () => {
           const { snap, driver: now } = await pageFrame(page);
@@ -3444,7 +3459,8 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       async unseen() {
         const { find, t: own } = await finderFor(ctx, t!, 'full');
         const all = await find.now(finding(own), own, 'full');
-        return all.every((n) => n.level === 'hidden' && n.why !== 'covered');
+        // None of its type there now, though its words are, says nothing: it may have been one then.
+        return !!all.length && all.every((n) => n.level === 'hidden' && n.why !== 'covered');
       },
     }));
   if (held !== none) return;

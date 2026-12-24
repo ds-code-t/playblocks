@@ -210,12 +210,42 @@ export async function spotNow(l: Locator): Promise<SNode['spot']> {
 export function holdLater(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
   if (!/^n\d+$/.test(n.ref) || n.press || n.el.hasAttribute('data-pb-canvas'))
     return hold(page, snap, driver, n);
-  const id = `p${++pinSeq}`;
+  return Promise.resolve(byItself(page, { snap, driver, node: n }));
+}
+
+/** An element held by its identity alone, in the frame it was found in: nothing is set on the page. */
+function byItself(page: Page, later: NodeNow): Locator {
   const frame = page.mainFrame();
-  const loc = frame.locator(pinSelector(frame, id));
-  LATER.set(loc, { page, frame, ref: n.ref, later: { snap, node: n, driver } });
-  found.set(loc, { frame: () => snap, ref: n.ref });
-  return Promise.resolve(loc);
+  const loc = frame.locator(pinSelector(frame, `p${++pinSeq}`));
+  const { snap, node } = later;
+  LATER.set(loc, { page, frame, ref: node.ref, later });
+  found.set(loc, { frame: () => snap, ref: node.ref });
+  return loc;
+}
+
+/**
+ * What a look found, held for the phrase after: where the page drew it anew right then, the same thing as it is
+ * now. One that went was there for that look all the same: it is held by its identity alone, and told as gone.
+ */
+export async function holdSeen(page: Page, found: NodeNow): Promise<Locator> {
+  const held = heldAt(found);
+  let at: NodeNow | undefined = found;
+  const loc = await heldThrough(
+    async () => {
+      const now = at;
+      at = undefined;
+      return now ?? sameNow(page, held);
+    },
+    (x) => hold(page, x.snap, x.driver, x.node),
+  );
+  return loc ?? ready(byItself(page, found));
+}
+
+/** The same thing in the page's frame now; undefined where it is gone. */
+async function sameNow(page: Page, held: HeldNode): Promise<NodeNow | undefined> {
+  const { snap, driver } = await pageFrame(page);
+  const node = held.in(frameOn({ driver, last: snap }, snap))[0];
+  return node && { snap, node, driver };
 }
 
 /** Where one held for later was found: a check reads each of a set in the frame it found the set in. */
@@ -443,10 +473,12 @@ export async function holdSame(
       if ((e as PbError).code !== 'E_STALE_REF' || (tries > 3 && Date.now() >= until)) throw e;
     }
     await new Promise((r) => setTimeout(r, 40));
-    const { snap, driver } = await pageFrame(page);
-    const node = held.in(frameOn({ driver, last: snap }, snap))[0];
-    const now = node ? { snap, node } : tries > 1 ? await named?.() : undefined;
-    if (now) at = { ...now, driver };
+    const same = await sameNow(page, held);
+    if (same) at = same;
+    else if (tries > 1) {
+      const now = await named?.();
+      if (now) at = { ...now, driver: (await pageFrame(page)).driver };
+    }
   }
 }
 

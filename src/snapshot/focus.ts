@@ -10,6 +10,7 @@
 import { PbError } from '../registry/index.ts';
 import { ATTR, type Box, type SnapshotFile } from './model.ts';
 import { parseBox, type Snapshot } from './snapshot.ts';
+import { isBody } from './written.ts';
 
 /** The link from a focused composite to its parent. */
 interface FocusLink {
@@ -75,7 +76,7 @@ export function focusOf(
   const drop: Element[] = [];
   origAll.forEach((o, i) => {
     const tag = o.tagName.toLowerCase();
-    if (tag === 'html' || tag === 'head' || tag === 'body' || keep.has(o)) return;
+    if (tag === 'html' || tag === 'head' || isBody(o) || keep.has(o)) return;
     // Inside a kept element's subtree nothing is dropped (the element is whole).
     if (root && root.contains(o)) return;
     drop.push(copyAll[i]);

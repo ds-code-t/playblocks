@@ -42,6 +42,7 @@ import { beginningOf } from './written.ts';
 import { cssIs, cssRead } from './framecss.ts';
 import { snapshotBackend, XPATH3_RE } from './select.ts';
 import { noElementIn } from './tagnames.ts';
+import { isBody } from './written.ts';
 import {
   formatQuery,
   looksLikeQuery,
@@ -687,9 +688,7 @@ export function matchDescription(
   // the words right on it.
   const page = relative || tags.includes('context');
   const isPage = (n: SNode) =>
-    n.tag === 'html' ||
-    n.tag === 'head' ||
-    (n.tag === 'body' && !page && !(cat?.textOnly && saysItself(n.el)));
+    n.tag === 'html' || n.tag === 'head' || (isBody(n.el) && !page && !(cat?.textOnly && saysItself(n.el)));
   // Called by the name of what it is in (a Dropdown Selection by its Dropdown): the words in front
   // name that one, and only what a comparison word reads is its own.
   const holder = d.text !== undefined && (d.exact || d.byName) ? cat?.namedBy : undefined;
