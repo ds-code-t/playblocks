@@ -440,4 +440,47 @@ for (const how of ['page', 'session'] as const)
     await page.evaluate('orders.shift(); write()');
     assert.equal(await held.count(), 0);
     await assert.rejects(hold(page, snap, driver, ok), { code: 'E_STALE_REF' });
+    // The next one of those beside it drawn with it, so too.
+    await page.setContent('<div><button>Edit</button><button>Copy</button><button>Delete</button></div>');
+    const bar = await pageFrame(page);
+    const copy = bar.snap.nodes.find((n) => n.name === 'Copy')!;
+    const kept = await hold(page, bar.snap, bar.driver, copy);
+    assert.equal(await kept.count(), 1);
+    await page.evaluate("[...document.querySelectorAll('button')][1].textContent = 'Delete'");
+    await page.evaluate("[...document.querySelectorAll('button')][2].remove()");
+    assert.equal(await kept.count(), 0);
+    await assert.rejects(hold(page, bar.snap, bar.driver, copy), { code: 'E_STALE_REF' });
+    // Of several that say the same the hold goes on with the one beside its label, also where its own element went.
+    const tag = (t: string) => `<span>${t} <button>x</button></span>`;
+    for (const [labels, now] of [
+      [
+        ['red', 'blue'],
+        ['pink', 'red', 'blue'],
+      ],
+      [['red', 'blue'], ['blue']],
+    ] as const) {
+      await page.setContent(`<div>${labels.map(tag).join('')}</div>`);
+      const tags = await pageFrame(page);
+      const blue = tags.snap.nodes.filter((n) => n.role === 'button')[1]!;
+      const its = await hold(page, tags.snap, tags.driver, blue);
+      await page.evaluate((all) => {
+        const [bar] = document.querySelectorAll('div');
+        for (const [i, t] of all.entries())
+          (bar!.children[i] ?? bar!.appendChild(bar!.children[0]!.cloneNode(true))).firstChild!.nodeValue =
+            `${t} `;
+        while (bar!.children.length > all.length) bar!.lastElementChild!.remove();
+      }, now);
+      assert.equal(
+        await its.evaluate((e) => e.previousSibling!.nodeValue, undefined, { timeout: 2000 }),
+        'blue ',
+      );
+    }
+    // Slots show what stands in another order in the page: each is itself all the same.
+    await page.setContent('<x-bar><button slot="a"></button><button></button></x-bar>');
+    await page.evaluate(
+      `document.querySelector('x-bar').attachShadow({ mode: 'open' }).innerHTML = '<p><slot></slot><slot name="a"></slot></p>'`,
+    );
+    const slots = await pageFrame(page);
+    for (const n of slots.snap.nodes.filter((x) => x.role === 'button'))
+      assert.equal(await (await hold(page, slots.snap, slots.driver, n)).count(), 1);
   });

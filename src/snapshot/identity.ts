@@ -7,6 +7,7 @@ import { getCategory } from '../element-types/index.ts';
 import { keptShort, PbError, toldShort } from '../registry/index.ts';
 import { ATTR, type Box, type SNode } from './model.ts';
 import {
+  type Amid,
   type Beside,
   type BookConfig,
   type Called,
@@ -65,8 +66,9 @@ interface Fingerprint {
   /** Those that say which it is whatever it is called now, and what it was called. */
   own: string[];
   called?: Called;
-  /** What it said, for the page may write another thing into it, and its member's live element. */
+  /** What it said and what stood round it, for the page may write another thing into it, and its member's live element. */
   told?: Told;
+  amid?: Amid;
   member?: string;
   /** The boxes it stood in that say which it is, and what a line said to find it. */
   stands: StandsIn[];
@@ -258,7 +260,7 @@ function takenIn(
   was?: WasTold,
   all?: boolean,
 ) {
-  const { memberEl, groupEl: _group, standEls, ...taken } = book.take(el, led, was, all);
+  const { memberEl, groupEl: _group, standEls, barEl, amid, ...taken } = book.take(el, led, was, all);
   const inLive = memberEl === el ? undefined : snap.byEl.get(memberEl);
   const member = inLive && liveOf?.(inLive.ref);
   const stands = taken.stands.map((s, i) => {
@@ -266,7 +268,14 @@ function takenIn(
     const live = n && liveOf(n.ref);
     return live === undefined ? s : { ...s, live };
   });
-  return { ...taken, stands, ...(member === undefined ? {} : { member }) };
+  const inBar = barEl && snap.byEl.get(barEl);
+  const bar = inBar && liveOf?.(inBar.ref);
+  return {
+    ...taken,
+    stands,
+    ...(amid ? { amid: { ...amid, ...(bar === undefined ? {} : { live: bar }) } } : {}),
+    ...(member === undefined ? {} : { member }),
+  };
 }
 
 /** What a line said to find an element, said of it in a frame it was found again in. */
@@ -306,6 +315,7 @@ export function reanchor(snap: Snapshot, id: Identity, ref: string, liveOf?: Liv
     group: _group,
     called: _called,
     told: _told,
+    amid: _amid,
     member: _member,
     led: _led,
     boxed: _boxed,
@@ -529,6 +539,16 @@ function asked(
     (n) => n.tag === f.tag || (want.live !== undefined && liveOf?.(n.ref) === want.live),
   );
   let facts = nodes.map(nowOf);
+  // One the page drew the next one with is told first by what stands round it.
+  const next = nodes[facts.findIndex((x) => x.over)];
+  const amongThose = (beside: ReturnType<typeof book.nowBeside>) =>
+    (beside?.of ?? [])
+      .map((e) => nodes.findIndex((n) => n.el === e))
+      .filter((i) => i >= 0 && !(facts[i]!.hidden && !want.hidden));
+  const beside = next && book.nowBeside(next.el, f, isThat);
+  const those = amongThose(beside);
+  const itsWords = (at: number) => ({ at, by: 'text' as const, via: 'text' });
+  if (beside?.it && those.length === 1) return { nodes, answer: itsWords(those[0]!) };
   if (f.keys.length) {
     const still = stillIn(snap, liveOf);
     const els = nodes.map((n) => n.el);
@@ -536,6 +556,13 @@ function asked(
     facts = facts.map((x, i) => ({ ...x, ...stand[i] }));
   }
   let answer = sameOf(want, facts, f.order);
+  if ('none' in answer && those.length) answer = { several: those };
+  // One whose element went as the ones beside it moved up stands in the bar it stood in.
+  if ('none' in answer && !next && f.amid?.live !== undefined && liveOf) {
+    const bar = snap.nodes.find((n) => liveOf(n.ref) === f.amid!.live)?.el;
+    const [at] = bar ? amongThose(book.nowBeside(undefined, f, isThat, bar)) : [];
+    if (at !== undefined) answer = itsWords(at);
+  }
   // The last link is the step's query as written, when the step gives it.
   if (opts.query && !('at' in answer)) {
     const q = opts.query.map((m) => {
@@ -591,19 +618,38 @@ function alikeIn(snap: Snapshot, book: Book, n: SNode, f: Kind, liveOf?: LiveOf)
 
 /**
  * Those on the page an element may be, where nobody can tell whether it is one of them: told by nothing any
- * more, or drawn anew where others stood that are just like it. None where it is told, and where it is gone.
+ * more, drawn anew where others stood that are just like it or stand by now, or called something else in part.
+ * None where it is told, and where it is gone.
  */
 export function mayBe(snap: Snapshot, id: Identity, opts: Looking = {}): SNode[] {
   const { is, may } = pointedTo(snap, id, opts);
+  if (is || may.length) return is ? [] : may;
   const f = id.fingerprint;
-  if (is || may.length || !f.alike) return is ? [] : may;
-  // One that stood beside it as another is another still.
-  const { whole, live } = f.alike;
+  const book = bookOf(snap, f.order, opts);
   const liveOf = ofThisDocument(snap, id) ? opts.liveOf : undefined;
-  return (byWhole(snap, f).get(whole) ?? []).filter((n) => {
+  const still = stillIn(snap, liveOf);
+  const could = (n: SNode, not: Alike['live']) => {
     const now = liveOf?.(n.ref);
-    return !(f.visible && n.level === 'hidden') && (now === undefined || !live.includes(now));
-  });
+    return !(f.visible && n.level === 'hidden') && (now === undefined || !not.includes(now));
+  };
+  // One that stood beside it as another is another still.
+  if (f.alike) return (byWhole(snap, f).get(f.alike.whole) ?? []).filter((n) => could(n, f.alike!.live));
+  // What has an id, or a key of its row, is told by that alone.
+  if (f.key || f.own.length) return [];
+  const group = book.groupBy(snap.doc, f.group);
+  // It said all of this as the only one: two that say it now, and either may be it.
+  const whole = f.keys.map((k) => /^.\|t:=(.*)/.exec(k)?.[1]).find((x) => x !== undefined);
+  const twins = (
+    whole !== undefined && (group || !f.group || f.keys.includes(`p|t:=${whole}`))
+      ? (byWhole(snap, f).get(whole) ?? [])
+      : []
+  ).filter((n) => could(n, []) && !book.isOther(book.placeOf(n.el).member, f, still));
+  if (twins.length > 1) return twins;
+  const mates = book.membersOf(snap.doc, f.kind, group);
+  return mates
+    .flatMap((m) => book.mayStand(m, mates, f, still))
+    .flatMap((e) => snap.byEl.get(e) ?? [])
+    .filter((n) => n.tag === f.tag && could(n, []));
 }
 
 /** Whether an element is called something else than one was, by its words or by those a line named it by. */

@@ -88,11 +88,14 @@ function engineSource(): string {
   function resolvePin(p, inside) {
     const el = p.el;
     useCfg(p.cfg);
-    // Still in the page, its row's key agreeing and nothing else written into it: the same element.
+    const isThat = (e, k) => e === (k === undefined ? p.was.memberEl : p.was.standEls[k]);
+    // Still in the page, its row's key agreeing and nothing else written into it: the same element. One the page
+    // drew the next one with is told first by what stands round it.
     if (!inside && el.isConnected) {
-      const isThat = (e, k) => e === (k === undefined ? p.was.memberEl : p.was.standEls[k]);
       const here = { ...factsOf(el, p.order), live: '0', over: book.isWrittenOver(el, p.was, isThat) };
       if ('at' in sameOf({ ...p.want, live: '0' }, [here], p.order)) return el;
+      const next = here.over && book.nowBeside(el, p.was, isThat);
+      if (next && next.it && next.of.length === 1) return next.of[0];
     }
     const top = inside || (p.top && p.top.isConnected ? p.top : document.documentElement);
     const cands = [...top.getElementsByTagName(p.tag)].slice(0, 20000);
@@ -105,7 +108,11 @@ function engineSource(): string {
       book.standIn(cands, home, p.was, groups, still, inside).forEach((x, i) => Object.assign(facts[i], x));
     }
     const r = sameOf(p.want, facts, p.order);
-    return 'at' in r ? cands[r.at] : null;
+    if ('at' in r) return cands[r.at];
+    // One whose element went as the ones beside it moved up stands in the bar it stood in.
+    const bar = !inside && !el.isConnected && p.was.barEl;
+    const now = 'none' in r && bar && bar.isConnected && book.nowBeside(undefined, p.was, isThat, bar);
+    return (now && now.of[0]) || null;
   }
   function pinGet(root, id) {
     const p = PINS.get(id);

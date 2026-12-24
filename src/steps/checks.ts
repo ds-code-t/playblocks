@@ -299,6 +299,7 @@ function holdsTrue(a: StepAction, k: DoKit): void {
 const comparesBy = (a: StepAction, type?: string) => ({
   adverb: a.compare ?? currentSettings().comparison,
   at: { ...(type ? { type } : {}), profiles: profilesInForce() },
+  ...(a.value && !a.valueList ? { called: a.value } : {}),
 });
 
 /** Two values compared (`"{{total}}" is greater than 5`), or one with a list of them. */

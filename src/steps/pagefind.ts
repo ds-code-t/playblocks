@@ -130,9 +130,10 @@ function pinSetter(id: string, is?: Identity, anew = 0): string {
 }
 
 /** What an element said in the frame it was found in: the page may have written another thing into it since. */
-const wasTold = ({ fingerprint: { own, told, stands } }: Identity): WasTold => ({
+const wasTold = ({ fingerprint: { own, told, amid, stands } }: Identity): WasTold => ({
   own,
   ...(told ? { told } : {}),
+  ...(amid ? { amid } : {}),
   stands: stands.map(({ kind, up, own, told }) => ({ kind, up, own, ...(told ? { told } : {}) })),
 });
 

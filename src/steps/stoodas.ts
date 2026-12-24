@@ -24,7 +24,7 @@ import { limits, trusted } from './held.ts';
 function whoIs(snap: Snapshot, ref: string, { as, all }: { as?: Identity; all?: true } = {}): Identity {
   const words = as?.fingerprint.led?.some((l) => l.up === 0 && l.words?.length);
   const id = identityOf(snap, ref, { ...trusted(), live: ref, all, ...(words ? { led: as } : {}) });
-  const { told: _told, ...is } = id.fingerprint;
+  const { told: _told, amid: _amid, ...is } = id.fingerprint;
   const stands = is.stands.map(({ told: _box, ...box }) => box);
   return { ...id, fingerprint: { ...is, stands, visible: false } };
 }

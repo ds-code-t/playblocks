@@ -32,6 +32,8 @@ export interface CompareOptions {
   because?: (why: () => string) => void;
   /** Only what PlayBlocks says the word means, whatever a project says of it. */
   shipped?: true;
+  /** What the line calls what it is held against (`{{names}}`), for a refusal to say. */
+  called?: string;
 }
 
 /** What each order word asks of how far the first value is above the second, by its key in the grammar. */
@@ -57,6 +59,20 @@ export function comparesValues(word: string): boolean {
 /** Whether a word asks for a part of a text (`contains`, `starts with`, `match`), where every other compares two values whole. */
 export const asksPart = (word: string): boolean =>
   word === 'match' || (word !== 'is' && word !== 'equals' && !!TEXT_WORDS[word]);
+
+/**
+ * The refusal of a word that looks for a list in a text. A list as it is written stands in no words, so a check of
+ * it would say the same whatever they are: a how-many word says which of the list are meant.
+ */
+export function noListInText(word: string, called = 'what is looked for'): PbError {
+  const each = (how: string) => `${word} ${how} of ${called}`;
+  return new PbError('E_INPUT', `${called} is a list, and no text ${word} a list`, {
+    possibleCause: `this may be because one of the list is meant, or each: ${each('any')}, ${each('all')}, ${each('none')}`,
+  });
+}
+/** Whether a value is words, or read as words are, and no list or map written out. */
+const isPlainText = (v: unknown): boolean =>
+  /^(string|number|boolean)$/.test(typeof v) && !/^\s*[[{]/.test(String(v));
 
 /** What `about` allows when a type says nothing: 5% of the value written. */
 const NEAR: { fraction?: number; by?: number } = { fraction: 0.05 };
@@ -307,6 +323,8 @@ export function compare(word: string, have: unknown, want: unknown, o: CompareOp
     );
   }
   if (want instanceof RegExp || w === 'match') return matches(w, have, want, o);
+  if (Array.isArray(standsFor(want)) && asksPart(w) && isPlainText(standsFor(have)))
+    throw noListInText(w, o.called);
   if (w === 'equals') {
     // An adverb that takes the text as it is written, only some of its signs, or by code, compares text; one
     // that says how letters count (`loosely`) says nothing of a number.

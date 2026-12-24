@@ -11,6 +11,7 @@ import {
   identityOf,
   KIND_ATTRS,
   keyBook,
+  mayBe,
   MEMBER_SEL,
   phraseIn,
   pointedTo,
@@ -435,6 +436,20 @@ test('one the page keeps is another once the next of its kind is written into it
   assert.equal(goesOn('Ann', rows('Ann', 'Bob', 'Cid'), rows('Bob', 'Cid')), false);
   assert.equal(goesOn('Ann', rows('Ann', 'Bob', 'Cid'), rows('Zoe', 'Ann', 'Bob')), false);
   assert.equal(goesOn('Ann', rows('Ann', 'Bob', 'Cid'), rows('Anna', 'Bob', 'Cid')), true);
+  // So it is where a word of its own stands in another column now.
+  const states = (...all: [string, string, string][]) =>
+    table(all.map((r, i) => `<tr${i === 1 ? ' data-pb-id="n9"' : ''}>${cells(...r)}</tr>`));
+  const [rice, bread, plums] = [
+    ['Rice', 'Shut', 'New'],
+    ['Bread', 'Shut', 'Shut'],
+    ['Plums', 'Held', 'Open'],
+  ] as [string, string, string][];
+  assert.equal(goesOn(undefined, states(rice!, bread!, plums!), states(plums!, rice!, bread!)), false);
+  assert.equal(
+    goesOn(undefined, states(rice!, bread!, plums!), states(['Salt', 'Held', 'Late'], rice!, bread!)),
+    false,
+  );
+  assert.equal(goesOn(undefined, states(rice!, bread!), states(rice!, ['Bread', 'Gone', 'Shut'])), true);
 });
 
 test('an element moved into another row is that element, whatever the row says', () => {
@@ -491,10 +506,18 @@ const inRow = (was: string, is: (n: SNode) => boolean, now: string): string => {
   const at = (cells: string) => page(`<table><tbody><tr><td>Milk</td>${cells}</tr></tbody></table>`);
   const [before, after] = [at(was), at(now)];
   const found = pointedTo(after, identityOf(before, before.nodes.find(is)!.ref));
-  const says = (n: SNode) => n.el.textContent || n.el.getAttribute('aria-label') || n.el.id;
+  const says = (n: SNode) =>
+    n.el.getAttribute('data-n') || n.el.textContent || n.el.getAttribute('aria-label') || n.el.id;
   return found.is ? says(found.is) : found.may.map((n) => `?${says(n)}`).join(' ');
 };
 const b = (...says: string[]) => says.map((t) => `<button>${t}</button>`).join(' ');
+/** Buttons that say the same, each with a label in front of it or behind it. */
+const x = (n: string) => `<button data-n="${n}">Remove</button>`;
+const front = (...labels: string[]) => labels.map((l) => `${l} ${x(l)}`).join(' ');
+const behind = (...labels: string[]) => labels.map((l) => `${x(l)} ${l}`).join(' ');
+/** A button with only a picture on it. */
+const icon = (pic: string, name = pic) => `<button data-n="${name}"><svg class="${pic}"></svg></button>`;
+const tick = (n: string) => `<label><input type="checkbox" data-n="${n}"> ${n}</label>`;
 const box = (...names: string[]) => names.map((n) => `<input type="checkbox" id="${n}">`).join('');
 const cells = (...all: string[]) => all.map((c) => `<td>${c}</td>`).join('');
 
@@ -504,6 +527,7 @@ test('in its row an element is told by what stands beside it: the next one in it
     return (n: SNode) => n.role === 'button' && n.name === name && k++ === nth;
   };
   const cell = (t: string) => (n: SNode) => n.role === 'cell' && n.text === t;
+  const at = (n: string) => (y: SNode) => y.el.getAttribute('data-n') === n;
   const wrong: string[] = [];
   for (const [was, which, now, so] of [
     // Gone, with the next one of its tag in its place.
@@ -523,7 +547,70 @@ test('in its row an element is told by what stands beside it: the next one in it
       cells(`<i>${b('Delete')}</i><i>${b('Undo')}</i>`),
       '',
     ],
+    [cells(b('Undo', 'Remove', 'Move', 'Copy')), button('Undo'), cells(b('Copy', 'Remove', 'Move')), ''],
+    // The label of each stands on one side of it, whatever stands on the other: it goes with its own.
+    [cells(front('red', 'blue', 'green')), at('blue'), cells(front('red', 'green')), ''],
+    [cells(front('red', 'blue', 'green')), at('green'), cells(front('red', 'green')), 'green'],
+    [cells(front('red', 'blue')), at('red'), cells(front('blue', 'red')), 'red'],
+    [cells(front('red', 'blue')), at('red'), cells(front('pink', 'red', 'blue')), 'red'],
+    [
+      cells(`<i>New</i> ${behind('red', 'blue', 'green')}`),
+      at('blue'),
+      cells(`<i>New</i> ${behind('red', 'green')}`),
+      '',
+    ],
+    [cells(`<i>New</i> ${behind('red', 'blue')}`), at('blue'), cells(`<i>New</i> ${behind('blue')}`), 'blue'],
+    [cells(front('red', 'blue')), at('blue'), cells(`red blue ${x('blue')}`), 'blue'],
+    [cells(front('red', 'blue')), at('red'), cells(`red blue ${x('blue')}`), '?blue'],
+    [cells(`red ${x('red')} blue ${x('blue')} green`), at('blue'), cells(`red ${x('red')} green`), '?red'],
+    // One with no words is told by its place, but for one that shows what the button beside it showed.
+    [cells(icon('pen') + icon('bin')), at('pen'), cells(icon('bin')), ''],
+    [cells(icon('pen') + icon('bin')), at('pen'), cells(icon('bin') + icon('back')), '?back'],
+    [cells(icon('star') + icon('bin')), at('star'), cells(icon('starred') + icon('bin')), 'starred'],
+    [cells(icon('off', 'a') + icon('on', 'b')), at('a'), cells(icon('on', 'a') + icon('off', 'b')), '?b'],
+    // A box is called what its label says.
+    [cells(tick('Red') + tick('Blue')), at('Red'), cells(tick('Blue') + tick('Red')), 'Red'],
+    // Figures, and words that give way to others, name none.
+    [cells(`Open ${x('1')} Shut ${x('2')}`), at('2'), cells(`Shut ${x('1')} Held ${x('2')}`), '?1 ?2'],
+    [cells(front('1', '2')), at('1'), cells(front('2', '3')), '2'],
+    // A cell that holds only a button is told as a button is; one with links, or a list to choose from, is data.
+    [
+      `${cells(b('Edit'))}${cells(b('Delete'))}`,
+      button('Edit'),
+      `${cells(b('Delete'))}${cells(b('Undo'))}`,
+      '',
+    ],
+    [
+      `${cells(b('Edit'))}${cells(b('Delete'))}`,
+      button('Edit'),
+      `${cells(b('Delete'))}${cells(b('Edit'))}`,
+      'Edit',
+    ],
+    [
+      cells('<a href="#a">Ada</a>', '<a href="#b">Bo</a>'),
+      (n) => n.role === 'link' && n.name === 'Ada',
+      cells('<a href="#b">Bo</a>', '<a href="#c">Cy</a>'),
+      'Bo',
+    ],
+    [
+      cells(...['Red', 'Blue'].map((t) => `<button aria-haspopup="listbox">${t}</button>`)),
+      button('Red'),
+      cells(...['Blue', 'Green'].map((t) => `<button aria-haspopup="listbox">${t}</button>`)),
+      'Blue',
+    ],
     // Moved, or with others beside it.
+    [
+      cells('<i>red</i> <i>blue</i> <i>green</i>'),
+      (n) => n.text === 'green',
+      cells('<i>red</i> <i>green</i>'),
+      'green',
+    ],
+    [
+      cells(`${b('Edit')}<button id="n"></button>${b('Delete')}`),
+      (n) => n.el.id === 'n',
+      cells(`${b('Delete')}<button id="m"></button>${b('Edit')}`),
+      'm',
+    ],
     [cells(b('Edit', 'Delete')), button('Edit'), cells(b('Delete', 'Edit')), 'Edit'],
     [cells(b('Edit')), button('Edit'), cells(b('Undo', 'Edit')), 'Edit'],
     [cells(b('Edit', 'Delete')), button('Delete'), cells(b('Delete')), 'Delete'],
@@ -571,4 +658,178 @@ test('in its row an element is told by what stands beside it: the next one in it
     if (got !== so) wrong.push(`${was}\n    ${now}\n    is "${got}", not "${so}"`);
   }
   assert.deepEqual(wrong, []);
+});
+
+/** Which element each of a page is: numbered as they stand, or, where the page used the ones it had again, as they stood. */
+const liveBy = (s: Snapshot, mark = 'a') => {
+  const way = (e: Element): string =>
+    e.parentElement
+      ? `${way(e.parentElement)}/${[...e.parentElement.children].indexOf(e)}${e.tagName}`
+      : mark;
+  return (ref: string) => way(s.node(ref).el);
+};
+
+test('one the page kept is another once the page drew the next one of those beside it with it', () => {
+  const wrong: string[] = [];
+  const bar = (inner: string) => `<div>${inner}</div>`;
+  const inRowOf = (inner: string) => `<table><tbody><tr><td>Milk</td><td>${inner}</td></tr></tbody></table>`;
+  const n = (says: string, name = says) => `<button data-n="${name}">${says}</button>`;
+  const l = (...says: string[]) => says.map((t) => n(t)).join('');
+  const tags = (...names: string[]) => names.map((t) => `<span>${t} ${x(t)}</span>`).join('');
+  for (const [was, which, now, so] of [
+    [l('Edit', 'Copy', 'Delete'), 'Copy', l('Edit', 'Delete'), ''],
+    [l('Edit', 'Copy'), 'Edit', l('Undo', 'Edit', 'Copy'), 'Edit'],
+    [l('Edit', 'Copy', 'Move'), 'Edit', l('Move', 'Edit', 'Copy'), 'Edit'],
+    [l('Edit', 'Copy', 'Move', 'Share'), 'Edit', l('Copy', 'Edit', 'Share', 'Move'), 'Edit'],
+    [front('red', 'blue'), 'blue', front('pink', 'red', 'blue'), 'blue'],
+    [front('red', 'blue', 'green'), 'blue', front('red', 'green'), ''],
+    [front('red', 'blue', 'green'), 'green', front('red', 'green'), 'green'],
+    [tags('red', 'blue', 'green'), 'blue', tags('red', 'green'), ''],
+    [tags('red', 'blue', 'green'), 'green', tags('blue', 'green'), 'green'],
+    [icon('pen') + icon('bin'), 'pen', icon('bin'), ''],
+    [icon('star', 'a') + icon('bin'), 'a', icon('starred', 'a') + icon('bin'), 'a'],
+    // It changed its words where it stands, or gave the word it had to another.
+    [n('Follow', 'a') + n('Mute'), 'a', n('Following', 'a') + n('Mute'), 'a'],
+    [n('Edit', 'a') + n('Delete'), 'a', n('Save', 'a') + n('Cancel'), 'a'],
+    [
+      n('Chosen', 'a') + n('Choose', 'b') + n('Choose', 'c'),
+      'a',
+      n('Choose', 'a') + n('Chosen', 'b') + n('Choose', 'c'),
+      'a',
+    ],
+    [
+      `Open ${n('Turn', 'a')} Shut ${n('Turn', 'b')}`,
+      'a',
+      `Shut ${n('Turn', 'a')} Open ${n('Turn', 'b')}`,
+      'a',
+    ],
+    [
+      `red ${n('Chosen', 'red')} blue ${n('Choose', 'blue')}`,
+      'red',
+      `blue ${n('Choose', 'blue')} red ${n('Chosen', 'red')}`,
+      'red',
+    ],
+    // Its own id says which it is, whatever stands beside it.
+    [
+      '<button id="a">Edit</button><button id="b">Copy</button>',
+      'a',
+      '<button id="a">Copy</button><button id="c">Move</button>',
+      'a',
+    ],
+  ] as [string, string, string, string][])
+    for (const place of [bar, inRowOf]) {
+      const [before, after] = [page(place(was)), page(place(now))];
+      const name = (y?: SNode) => y?.el.getAttribute('data-n') ?? y?.el.id ?? '';
+      const kept = before.nodes.find((y) => y.role === 'button' && name(y) === which)!;
+      const liveOf = liveBy(before);
+      const id = identityOf(before, kept.ref, { live: liveOf(kept.ref), liveOf });
+      const got = pointedTo(after, id, { liveOf: liveBy(after) });
+      const is = got.is ? name(got.is) : got.may.map((y) => `?${name(y)}`).join(' ');
+      if (is !== so) wrong.push(`${place('')} ${was}, ${which}\n    ${now}\n    is "${is}", not "${so}"`);
+    }
+  assert.deepEqual(wrong, []);
+});
+
+test('where nothing on the page is the one looked for, what may be it says that nobody can tell', () => {
+  const wrong: string[] = [];
+  const rows = (...all: string[]) =>
+    `<table aria-label="Orders"><tbody>${all.map((r) => `<tr>${cells(...r.split('|'))}</tr>`).join('')}</tbody></table>`;
+  const list = (...all: string[]) => `<ul aria-label="Todo">${all.map((t) => `<li>${t}</li>`).join('')}</ul>`;
+  const card = (...all: string[]) =>
+    all.map((c) => `<div class="card"><b>${c.replace('|', '</b> <i>')}</i> ${b('Drop')}</div>`).join('');
+  const first = (role: string) => (n: SNode) => n.role === role;
+  const OLD = '<ul aria-label="Old"><li>Milk</li><li>Milk</li></ul>';
+  for (const [was, which, now, so] of [
+    // Its state changed, or its number: it says its name still.
+    [rows('Milk|Open', 'Buns|Shut'), first('row'), rows('Milk|Gone', 'Buns|Shut'), 1],
+    [rows('Open|Milk', 'Shut|Buns'), first('row'), rows('Gone|Milk', 'Shut|Buns'), 1],
+    [rows('Milk × 2', 'Buns × 1'), first('row'), rows('Milk × 1', 'Buns × 1'), 1],
+    [rows('Milk|2'), first('row'), rows('Milk|1'), 1],
+    [
+      rows('Milk|Open|' + b('Drop'), 'Buns|Shut|' + b('Drop')),
+      first('button'),
+      rows('Milk|Gone|' + b('Drop'), 'Buns|Shut|' + b('Drop')),
+      1,
+    ],
+    [card('Milk|Open', 'Buns|Shut'), first('button'), card('Milk|Gone', 'Buns|Shut'), 1],
+    ['<ul><li><b>Milk</b> 2 pcs</li></ul>', first('listitem'), '<ul><li><b>Milk</b> 1 pcs</li></ul>', 1],
+    // Its name is that of others too: it says something else of its own still, or there are as many as there were.
+    [rows('Import|Open|12', 'Import|Held|14'), first('row'), rows('Import|Gone|12', 'Import|Held|14'), 1],
+    [rows('Import|Open|12', 'Import|Held|14'), first('row'), rows('Import|Held|14'), 0],
+    [rows('Import|Open|12', 'Import|Held|14'), first('row'), rows('Import|Gone|16', 'Import|Held|14'), 0],
+    [rows('Import|Open|12', 'Import|Held|14'), first('row'), rows('Export|Gone|12', 'Import|Held|14'), 0],
+    [rows('Import|Open', 'Import|Held'), first('row'), rows('Import|Gone', 'Import|Held'), 1],
+    [rows('Import|Open', 'Import|Held'), first('row'), rows('Import|Held', 'Import|Held'), 2],
+    [rows('Import|Open', 'Import|Held'), first('row'), rows('Import|Late'), 0],
+    [rows('Import|Open', 'Import|Held'), first('row'), rows('Import|Held', 'Export|Held'), 0],
+    [card('Import|Open', 'Import|Held'), first('button'), card('Import|Gone', 'Import|Held'), 1],
+    [card('Import|Open', 'Import|Held'), first('button'), card('Import|Held'), 0],
+    // It is gone, and what is there says another name.
+    [rows('Milk|Open', 'Buns|Shut'), first('row'), rows('Buns|Shut'), 0],
+    [rows('Order 1|Open', 'Order 2|Shut'), first('row'), rows('Order 2|Shut'), 0],
+    [rows('Milk|pink', 'Buns|pink teal'), first('row'), rows('Buns|pink teal'), 0],
+    [rows('Milk|Open'), first('row'), rows('Buns|Open'), 0],
+    [card('Milk|Open', 'Buns|Shut'), first('button'), card('Buns|Shut'), 0],
+    // An id tells it alone.
+    [
+      rows('Milk|Open').replace('<tr>', '<tr id="m">'),
+      first('row'),
+      rows('Milk|Gone').replace('<tr>', '<tr id="n">'),
+      0,
+    ],
+    [
+      card('Milk|Open', 'Buns|Shut').replace('class', 'id="m" class'),
+      first('button'),
+      card('Milk|Gone', 'Buns|Shut').replace('class', 'id="n" class'),
+      0,
+    ],
+    // Another like it came since, where it stood and not elsewhere, in sight and not out of it.
+    [list('Milk'), first('listitem'), list('Milk', 'Milk'), 2],
+    [
+      list('Milk').replace('<li', '<li data-testid="item"'),
+      first('listitem'),
+      list('Milk', 'Milk').replaceAll('<li', '<li data-testid="item"'),
+      2,
+    ],
+    [list('Milk').replace('<li', '<li id="m"'), first('listitem'), list('Milk', 'Milk'), 0],
+    [list('Milk') + OLD, first('listitem'), list('Buns') + OLD, 0],
+    [list('Milk') + OLD, first('listitem'), OLD, 0],
+    [list('Milk', 'Milk'), first('listitem'), list('Milk').replace('<li', '<li hidden'), 0],
+    [list('Milk', 'Milk'), first('listitem'), list('Milk'), 1],
+  ] as [string, (n: SNode) => boolean, string, number][]) {
+    const [before, after] = [page(was), page(now)];
+    const kept = before.nodes.find(which)!;
+    // Named by its place alone, and so is each box it was looked for in.
+    const led = [];
+    for (let e: Element | null = kept.el; e; e = e.parentElement)
+      if (e === kept.el || e.matches('tr, li, .card')) led.push({ el: e, words: [] });
+    const id = identityOf(before, kept.ref, { led });
+    const got = [pointedTo(after, id).is ? 'it' : 'none', mayBe(after, id).length];
+    if (got.join() !== `none,${so}`) wrong.push(`${was}\n    ${now}\n    is ${got}, not ${so}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('a button names its row only where nothing else of it does', () => {
+  const at = (more: string) =>
+    page(`<table><tbody><tr>${cells('Import', 'Held')}<td></td></tr><tr>${cells('Export', 'Open', more)}</tr>
+      <tr>${cells('Import', 'Open')}<td></td></tr></tbody></table>`);
+  const [before, after] = [at(b('Retry')), at('')];
+  const row2 = before.nodes.filter((n) => n.role === 'row')[1]!;
+  assert.match(pointedTo(after, identityOf(before, row2.ref)).is?.text ?? '', /Export/);
+});
+
+test('what holds a good part of the page is not read as a neighbour of a button', () => {
+  const beside = (n: number) => {
+    const s = page(`<div><button>Edit</button><button>Copy</button><p>${'<i>x</i>'.repeat(n)}</p></div>`);
+    const edit = s.nodes.find((y) => y.name === 'Edit')!;
+    return identityOf(s, edit.ref).fingerprint.amid!.steps[0]!.all.map((is) => /:$/.test(is));
+  };
+  assert.deepEqual(
+    [beside(9), beside(400)],
+    [
+      [false, false, false],
+      [false, false, true],
+    ],
+  );
 });

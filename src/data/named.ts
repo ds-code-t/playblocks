@@ -5,7 +5,7 @@ import { currentScope, withScope } from './context.ts';
 import { NamedElement, thingKept } from './element.ts';
 import { lookUpAlong, mapHolding } from './lookup.ts';
 import { ValueMap } from './map.ts';
-import { type PathPart, pathHead, selectPath } from './path.ts';
+import { type PathPart, selectPath } from './path.ts';
 import type { Scope } from './scope.ts';
 import { copyKept } from './written.ts';
 
@@ -75,20 +75,16 @@ export function keptTogether(
  */
 export function asTheyStand(names: readonly string[], from: Scope = currentScope()): <T>(fn: () => T) => T {
   const then = names.flatMap((name) => {
-    const map = mapHolding(name, from);
-    const entries = map?.entries(name)?.map((e) => ({ ...e, value: copyKept(e.value) }));
-    return entries
-      ? [{ name, entries, marks: [...map!.marks].filter(([path]) => pathHead(path) === name) }]
-      : [];
+    const entries = mapHolding(name, from)
+      ?.entries(name)
+      ?.map((e) => ({ ...e, value: copyKept(e.value) }));
+    return entries ? [{ name, entries }] : [];
   });
   if (!then.length) return (fn) => fn();
   return (fn) =>
     withScope('step', 'names as they stood', () => {
       const { map } = currentScope();
-      for (const { name, entries, marks } of then) {
-        map.keep(name, [...entries]);
-        for (const [path, mark] of marks) map.marks.set(path, mark);
-      }
+      for (const { name, entries } of then) map.keep(name, [...entries]);
       return fn();
     });
 }
