@@ -1,3 +1,0 @@
-chat: build-5gx-1224
-since: 2026-12-24T09:20:11Z
-touches: docs/review/2026-12-23-5dv-second-pass.md findings 1 to 6: src/snapshot: identity.ts (mayBe, asked, takenIn, reanchor), same.ts (sideBySide, stillBeside, isWrittenOver, what stands round a button, called), keys.test.ts; src/steps: pagefind.ts (wasTold: one line), pagequery.ts (resolvePin), stoodas.ts (one word), checks.ts (comparesBy: one line), keptbeside.e2e.ts; src/lexicon: compare.ts (a list in a text), evaluate.ts (asked, wordsAsked, compareOpts); src/data/named.ts (asTheyStand: fewer lines); READMEs; docs/plan.md, docs/open-items.md (5gx's lines)
