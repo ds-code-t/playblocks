@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5fw of docs/plan.md, urgent for the first: a loop over them by one look, the small points of the pass of 5cp, and what step 5ft left, to completion
 started: 2026-12-24T06:11:30Z
-last seen: 2026-12-24T08:53:35Z
+last seen: 2026-12-24T09:12:42Z
 inbox mark: 2026-12-24T09:03:01Z
 
 ## Log
@@ -20,3 +20,4 @@ inbox mark: 2026-12-24T09:03:01Z
 - 2026-12-24T07:26:48Z rebased on c130ca23c, docs written; neighbours and put-backs run
 - 2026-12-24T07:36:22Z put-backs hold, neighbours green so far
 - 2026-12-24T08:17:19Z rebased on 5es (01c932ebb); steps and lexicon unit tests green; the whole check runs
+- 2026-12-24T09:12:42Z released step-5fw: Done, on main as 119e58938: a loop and a context over them begin as a phrase on them, counts and narrowed sets have their turns, covers and one that goes while its press waits, a check joined by or, a wait for a covered it. Left: Found by step 5fw (5en's, urgent) and Left by step 5fw in docs/open-items.md
