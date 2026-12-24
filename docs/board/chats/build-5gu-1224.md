@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5gu of docs/plan.md, urgent for 1 and 2: words a style draws as dots, a label written round its field, and what else step 5gb left, to completion
 started: 2026-12-24T08:45:19Z
-last seen: 2026-12-24T08:49:31Z
+last seen: 2026-12-24T08:58:54Z
 inbox mark: 2026-12-24T08:55:24Z
 
 ## Log
 - 2026-12-24T08:45:19Z started: Take step 5gu of docs/plan.md, urgent for 1 and 2: words a style draws as dots, a label written round its field, and what else step 5gb left, to completion
 - 2026-12-24T08:45:22Z claimed step-5gu
+- 2026-12-24T08:58:54Z dots, the one rule of Texts (the lead's yes), a solid gradient and one long word round a change are built; tests next
