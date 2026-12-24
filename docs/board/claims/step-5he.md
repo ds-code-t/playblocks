@@ -1,3 +1,0 @@
-chat: build-5he-1224
-since: 2026-12-24T12:33:54Z
-touches: what a style draws beside a thing's own words, asked by every as by no: src/steps/seen.ts (says, new, beside holds), surface.ts (Seen.says), checks.ts (holdsOn, what a denied claim's failure shows), lexrun.ts (words, called, says), tense.ts (atSomeMoment: every … did not); src/lexicon/evaluate.ts (asked, the one line of couple that asks it, saw in check); src/snapshot/shown.ts (one function), query.ts (fieldsOf); drawnwords.e2e.ts, notso.e2e.ts, holds.test.ts; READMEs; docs/plan.md, docs/open-items.md (5he's lines). Beside 5gx in asked and checks.ts, 5en, 6b-12 and 5go in evaluate.ts: the second to push keeps both sides
