@@ -70,7 +70,7 @@ import {
 } from '../template/index.ts';
 import { profilesInForce } from './core.ts';
 import { describeThing } from './bind.ts';
-import { isAnyDialog, missing, noPast, refuseCut } from './checks.ts';
+import { hadDialog, isAnyDialog, missing, noPast, refuseCut, stillSaid } from './checks.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { isCheck, said, type StepAction, targetLabel, word } from './grammar.ts';
@@ -83,6 +83,7 @@ import { eachKept, type Member, thingsHeld } from './named.ts';
 import { savedCount, savedEach, storedItems } from './loop.ts';
 import { nameElement, nth } from './naming.ts';
 import { readOn, seenOf } from './seen.ts';
+import type { PageControls } from './surface.ts';
 import { nameAsked, whyNothing } from './slots.ts';
 import { refuseUnsaved } from './valuewait.ts';
 
@@ -112,8 +113,8 @@ interface PageDeps {
   outside?: Adapter<PageNode>['outside'];
   /** The evaluator of another place a thing says it is in; a run with one place alone has none. */
   elsewhere?: (at: readonly object[]) => Promise<Evaluator<PageNode | DataNode>>;
-  /** What the browser's own last dialog said, where the run keeps it. */
-  dialog?: () => string | undefined;
+  /** The browser's own last dialog, where the run keeps it. */
+  dialog?: PageControls['dialog'];
 }
 
 /**
@@ -243,33 +244,20 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     async find(typed, { name, within, how, query: named, so, by }) {
       // A comparison word on the name (`whose name contains "Case"`) is the finder's
       // own name match in that mode, so the type's definition of what it is found by decides, as it
-      // does for the text in front of a type. A pattern (`the /^Case/ Field`, `whose name is /Case/`)
-      // is the finder's regex match, anchored as the comparison word says.
-      const re = name?.quote === 'regex' ? name.text : undefined;
-      const match: Description['match'] = re
-        ? 'regex'
-        : how === 'is' || how === 'equals' || how === 'starts with' || how === 'ends with'
-          ? how
-          : undefined;
-      const loose = !!name && (how === undefined || how === 'is' || how === 'equals' ? !!re : true);
-      // (The finder's regex match is whole: ^(?:…)$.)
-      const anchored =
-        re === undefined
-          ? undefined
-          : how === undefined || how === 'equals' || how === 'is'
-            ? re
-            : how === 'starts with'
-              ? `(?:${re})[\\s\\S]*`
-              : how === 'ends with'
-                ? `[\\s\\S]*(?:${re})`
-                : `[\\s\\S]*(?:${re})[\\s\\S]*`;
-      const words = name && anchored === undefined ? lexValue(name) : undefined;
+      // does for the text in front of a type; and so with a pattern (`the /^Case/ Field`).
+      const match: Description['match'] =
+        how === 'is' || how === 'equals' || how === 'starts with' || how === 'ends with' ? how : undefined;
+      const words = name && (name.quote === 'regex' ? new RegExp(name.text, name.flags) : lexValue(name));
+      const pattern = words instanceof RegExp ? words : undefined;
+      const front = !!pattern && how === undefined;
+      const loose = !!name && (how === undefined ? front : how !== 'is' && how !== 'equals');
       // Every name holds an empty one: a reference that finds nothing names no element.
-      if (name && anchored === undefined && words === undefined)
+      if (name && words === undefined)
         throw foundNothing(name, `the name of the ${typed ?? 'element'}`, whyNothing(name.text));
       const d: Description = {
         ...everyOf({ type: typed, by, named }),
-        ...(anchored !== undefined ? { text: anchored } : name ? { text: String(words ?? '') } : {}),
+        ...(pattern ? { text: pattern.source, pattern } : name ? { text: String(words) } : {}),
+        ...(front ? { front: true } : {}),
         ...(loose ? { byName: true } : {}),
         ...(match ? { match } : {}),
         // A comparison goes by its adverb and by what the profiles say its word means, as anywhere.
@@ -291,7 +279,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     },
     saidLast(th) {
       const d = describeThing(th);
-      return d && isAnyDialog(d) ? deps.dialog?.() : undefined;
+      return d && isAnyDialog(d) ? stillSaid(deps.dialog?.()) : undefined;
     },
     state: async (n, s) => seenOf(n.snap, n.node).state(s),
     async relate(n, word, other, types) {
@@ -395,7 +383,7 @@ const warnedAt = new Map<string, number>();
  * finder for a description (the page it is on), `it` what the phrase before was on: one element, or
  * each of several (`it` and `them` alike), `named` the element a name was given to, `outside` what
  * stands outside the page, `elsewhere` the evaluator of another place, where a run has one, and `dialog`
- * what the browser's own last dialog said.
+ * the browser's own last dialog.
  */
 export function stepEvaluator(
   on: (d: Description) => Promise<{ find: Finder; host: DriverHost }>,
@@ -481,7 +469,11 @@ async function notThere(a: StepAction, kit: DoKit, lostIn?: string): Promise<PbE
   if (on.kind !== 'thing' || !on.type) return undefined;
   // A plain name is looked for once more, also where no person can see it; anything more said of the thing is not.
   if (!on.name || on.name.quote === 'regex' || on.filters.length)
-    return nothingFound(a, `no ${on.type} was found`, lostCause(lostIn) ?? inAllAtOnce(on));
+    return nothingFound(
+      a,
+      `no ${on.type} was found`,
+      lostCause(lostIn) ?? inAllAtOnce(on) ?? hadDialog(on.type, kit.surface),
+    );
   return missing(
     a,
     {

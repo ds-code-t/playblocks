@@ -31,6 +31,7 @@ import { forUse, hasReference, onlyReference, resolve } from '../template/index.
 import { own } from '../own/index.ts';
 import { currentSettings, timelineOf } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
+import type { LastDialog } from '../watch/index.ts';
 import { profilesInForce } from './core.ts';
 import type { StepAction, Target } from './grammar.ts';
 import type { Gave } from './itvalue.ts';
@@ -99,6 +100,8 @@ export interface DriverHost {
   settingChanged?(): Promise<unknown>;
   /** A dialog phrase on a desktop: the answer for the dialog that opens. */
   armed?: { action: 'accept' | 'dismiss'; text?: string };
+  /** The page's own last dialog, on a live session. */
+  lastDialog?: LastDialog;
   /** A dialog the step's host answered before the sentence ran (it was open already). */
   answeredEarly?: boolean;
 }

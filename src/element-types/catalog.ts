@@ -541,7 +541,8 @@ export const CATALOG: Record<string, Category> = {
   },
   dialog: {
     tags: ['dismissible'],
-    about: 'A window over the page that asks or tells something; found wherever it opens.',
+    about:
+      "A window over the page that asks or tells something; found wherever it opens. Where the page shows none, what a Dialog says is what the browser's own (an alert, a question) said last, until a phrase does something else.",
     example: 'in the "Confirm" Dialog, click the "OK" Button',
     roles: ['dialog', 'alertdialog'],
     where: 'anywhere',
@@ -690,7 +691,7 @@ export const CATALOG: Record<string, Category> = {
   },
   alert: {
     tags: ['dismissible'],
-    about: 'A message the page announces at once, often urgent.',
+    about: "A message the page announces at once, often urgent. An alert of the browser's own is a Dialog.",
     example: 'ensure the Alert contains "Session ends in 1 minute"',
     roles: ['alert', 'alertdialog'],
     where: 'anywhere',

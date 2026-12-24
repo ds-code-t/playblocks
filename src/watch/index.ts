@@ -3,6 +3,7 @@
 export {
   codeOf,
   diagnose,
+  type LastDialog,
   redactText,
   Watch,
   type WatchInput,

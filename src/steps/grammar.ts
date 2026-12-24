@@ -112,7 +112,7 @@ export const isGesture = (a: StepAction, verb: ReturnType<typeof verbRead>): boo
 
 /**
  * Whether a phrase may work the page, so that what comes to it next is of its doing: any but a check, what
- * leads to others, a word tagged `quiet`, a name given or set, and one that does nothing.
+ * leads to others, a word tagged `quiet`, a name given or set, a setting, and one that does nothing.
  */
 export const worksPage = (a: StepAction): boolean =>
   !isCheck(a) &&
@@ -120,7 +120,16 @@ export const worksPage = (a: StepAction): boolean =>
   !verbRead(a.word)?.tags?.includes('quiet') &&
   !a.define &&
   !a.noAction &&
+  a.setting === undefined &&
   !(a.word === 'set' && a.saveAs !== undefined);
+
+/**
+ * Whether a phrase is one of those after which a dialog of the browser's own is over, with what it said: any that
+ * may work the page, but for the answer to that dialog, and for what runs a flow or a test (tagged `runs`), whose
+ * own phrases say it. One done several times is one phrase: what a dialog said at any of them stands.
+ */
+export const endsDialog = (a: StepAction): boolean =>
+  worksPage(a) && !a.dialog && !a.again && !verbRead(a.word)?.tags?.includes('runs');
 
 /** The key of the word a reading holds, as the binder takes it from the line (the project's own verbs too). */
 export const wordRead = (key: string): Word => key as Word;

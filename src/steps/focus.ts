@@ -57,6 +57,8 @@ interface Strand {
   beside?: boolean;
   /** Where the strands in it that ran at once ended. */
   ends?: Focus[];
+  /** How many dialogs of each browser are over for its steps, which have done something else since. */
+  over: Map<Session, number>;
 }
 
 const strand = new AsyncLocalStorage<Strand>();
@@ -70,6 +72,7 @@ const begun = (of: object, at: Focus, around?: Strand): Strand => ({
   now: at,
   within: new Set(),
   running: new Set(),
+  over: new Map(around?.over),
 });
 
 /** The strand of a test that runs here: the innermost one, else the test's own. */
@@ -194,14 +197,18 @@ function lead(around: Strand, me: Strand, end: Focus): void {
   else around.now = end;
 }
 
+const letOver = (me: Strand, s: Session, n: number): void =>
+  void me.over.set(s, Math.max(n, me.over.get(s) ?? 0));
+
 /**
  * Run steps as a strand of their own. `at` is the place it is given, else it begins where the steps around
- * it are. One that runs in the `background` leaves those where they are.
+ * it are. One that runs in the `background` leaves those where they are. A dialog that is over for its steps is
+ * over for those around it too, but for one in the background or `aside` (a hook's, a trigger's).
  */
 export async function ownStrand<T>(
   info: TestInfo | undefined,
   fn: () => T | Promise<T>,
-  { at, background }: { at?: Focus; background?: boolean } = {},
+  { at, background, aside = background }: { at?: Focus; background?: boolean; aside?: boolean } = {},
 ): Promise<T> {
   const around = here(info);
   const since = nowIn(around);
@@ -217,11 +224,18 @@ export async function ownStrand<T>(
   } finally {
     around.within.delete(me);
     around.running.delete(me);
+    if (!aside) for (const [s, n] of me.over) letOver(around, s, n);
     const end = after(since, me.from, nowIn(me));
     // One given its place has no part in where the steps around it are, unless it went on from there.
     if (!background && !(at && end === since)) lead(around, me, end);
   }
 }
+
+/** So many dialogs of a browser are over for the steps here: they have done something else since. */
+export const endDialogs = (info: TestInfo | undefined, s: Session, n: number): void =>
+  letOver(here(info), s, n);
+/** How many are. */
+export const dialogsOver = (info: TestInfo | undefined, s: Session): number => here(info).over.get(s) ?? 0;
 
 /** The steps here begin at a place: getting there is no move of theirs. */
 export function beginAt(info: TestInfo | undefined, at: Focus): void {

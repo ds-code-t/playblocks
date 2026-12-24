@@ -35,7 +35,7 @@ import {
 } from './grammar.ts';
 import { carriesTag, profilesInForce, stepEngine, wordFormsOf } from './core.ts';
 import { saidValue } from './itvalue.ts';
-import type { Seen, Surface } from './surface.ts';
+import type { OwnDialog, Seen, Surface } from './surface.ts';
 import { isMany, quantityHolds } from './tally.ts';
 import { itRemoved, itUntold } from './them.ts';
 
@@ -395,20 +395,32 @@ const said = (seen: Seen): string =>
 
 /**
  * Whether a description is of a dialog with nothing that tells one on the page from another (`the Dialog`,
- * `no Dialog`). Where the page shows none, the browser's own (an alert, a question) is what it names, for a
- * claim of what a dialog says.
+ * `a Dialog`, `no Dialog`), but for the first or the last place, which one has. Where the page shows none, the
+ * browser's own (an alert, a question) is what it names, for a claim of what a dialog says.
  */
 export const isAnyDialog = (d: Description): boolean =>
   d.category === 'Dialog' &&
   d.text === undefined &&
-  d.ordinal === undefined &&
+  Math.abs(d.ordinal ?? 1) === 1 &&
   !d.elsewhere &&
   !d.states.length &&
   !d.context.length;
 
-/** What the browser's own last dialog said, where a claim asks that of a thing the page shows none of. */
+/** What the browser's own last dialog said, while that stands. */
+export const stillSaid = (own: OwnDialog | undefined): string | undefined =>
+  own?.over ? undefined : own?.said;
+
+/** The same where a claim asks it of a thing the page shows none of. */
 const browserSaid = (a: StepAction, t: Target, s: Surface): string | undefined =>
-  comparedBy(a) && !('it' in t) && !listOf(t) && isAnyDialog(t) ? s.page?.dialog?.() : undefined;
+  comparedBy(a) && !('it' in t) && !listOf(t) && isAnyDialog(t) ? stillSaid(s.page?.dialog?.()) : undefined;
+
+/** Why no Dialog, or no Alert, is there, where the browser has had a dialog of its own. */
+export function hadDialog(type: string | undefined, s: Surface): string | undefined {
+  const own = type === 'Dialog' || type === 'Alert' ? s.page?.dialog?.() : undefined;
+  if (!own || (type === 'Dialog' && !own.over)) return undefined;
+  const why = type === 'Alert' ? 'is a Dialog' : 'is over: a phrase since then has done something else';
+  return `the browser's own, which said ${valueShort(own.said)}, ${why}`;
+}
 
 /** The failure of a claim of what the browser's own last dialog said. */
 function dialogFailure(said: string, a: StepAction, v: Against | undefined, type?: string): PbError {
@@ -550,7 +562,7 @@ export async function missing(a: StepAction, t: Target, s: Surface, k: DoKit): P
       possibleCause: hiddenName
         ? HOOD_NAME
         : ((await s.elsewhere(t).catch(() => undefined)) ??
-          'this may be because nothing on the page matches the description yet'),
+          `this may be because ${hadDialog(d.category, s) ?? 'nothing on the page matches the description yet'}`),
     },
   );
 }

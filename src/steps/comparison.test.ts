@@ -22,16 +22,18 @@ const PAGE = {
     <div data-pb-box="10,160,300,20"><span data-pb-box="10,160,60,20">Ada B</span><button data-pb-box="100,160,60,20">Open</button></div>
     <div data-pb-box="10,190,300,20"><span data-pb-box="10,190,60,20">Di C</span><button data-pb-box="100,190,60,20">Open</button></div></body>`,
 };
-const browser = {
-  kind: 'browser',
-  snapshot: async () => PAGE,
-  reveal: async () => {},
-  act: async () => {},
-} as unknown as Driver;
+const on = (page: object) =>
+  ({
+    kind: 'browser',
+    snapshot: async () => page,
+    reveal: async () => {},
+    act: async () => {},
+  }) as unknown as Driver;
+const browser = on(PAGE);
 
 /** Whether a line holds; what fails in another way than a check does fails the test. */
-const holds = (line: string): Promise<boolean> =>
-  runOnDriver(driverHost(browser, process.cwd()), line, { timeout: 0 }).then(
+const holds = (line: string, driver = browser): Promise<boolean> =>
+  runOnDriver(driverHost(driver, process.cwd()), line, { timeout: 0 }).then(
     () => true,
     (e: { code?: string }) => {
       const codes = ['E_ASSERT', 'E_TIMEOUT', 'E_INPUT', 'E_NOT_FOUND'];
@@ -114,6 +116,7 @@ test('an adverb of a named profile compares by what that profile says, written a
       'ensure the Heading is @"order done"',
       'ensure the Heading that @contains "order" exists',
       'ensure the Heading whose name is @"order done" exists',
+      'ensure the Heading whose name @contains /order/ exists',
     ]) {
       assert.equal(await holds(line.replace('@', '')), false, line);
       assert.equal(await holds(line.replace('@', 'blindly ')), true, line);
@@ -143,6 +146,7 @@ test('a check and a filter of a thing compare by what its type says the word mea
     'ensure the Heading containing "@" exists',
     'ensure the Heading that tidily contains "@" exists',
     'ensure the Heading whose name contains "@" exists',
+    'ensure the Heading whose name contains /@/ exists',
     'get the Heading, then ensure it contains "@"',
     'get the Heading, then ensure it tidily contains "@"',
   ];
@@ -190,5 +194,49 @@ test('a name, and a pattern in front of a type, are no comparison: the setting l
     const lines = ['ensure the "@" Button exists', 'ensure the /@/ Button exists'];
     assert.deepEqual(await each(lines, 'Menu'), lines);
     assert.deepEqual(await each(lines, 'menu'), []);
+  });
+});
+
+test('a pattern after `whose name` is held against what a thing is called as a check holds one against its words', async () => {
+  await withScope('test', 'patterns', async () => {
+    profile({ conditionLook: 0 });
+    data.step.set('re', /ORDER/i);
+    const words = ['contains', 'starts with', 'ends with', 'is'];
+    const patterns = ['/order/', '/ORDER/i', '/D.*e/', '/order done/i', '/Order  DONE/', '{{re}}'];
+    for (const adverb of ['', ...modifierNames().map((m) => `${m} `)])
+      for (const word of words)
+        for (const pattern of patterns) {
+          const claim = word === 'is' ? `is ${adverb}${pattern}` : `${adverb}${word} ${pattern}`;
+          const said = await holds(`ensure the Heading ${claim}`);
+          assert.equal(await holds(`ensure the Heading whose name ${claim} exists`), said, claim);
+        }
+    // In front of a type it names a part of the name, with its flags.
+    for (const [line, is] of [
+      ['ensure the /menu/i Button exists', true],
+      ['ensure the /menu/ Button exists', false],
+    ] as const)
+      assert.equal(await holds(line), is, line);
+    // A line that a name breaks is a space there.
+    data.step.set('broken', 'Order\n  DONE');
+    assert.equal(await holds('ensure the "{{broken}}" Heading exists'), true);
+  });
+});
+
+test('a thing whose name is empty is one that is called nothing', async () => {
+  const nameless = on({
+    ...PAGE,
+    html: `<body data-pb-box="0,0,400,300"><h1 data-pb-box="10,10,200,30">Order</h1>
+      <button data-pb-box="10,90,80,30">Coffee</button><button data-pb-box="110,90,80,30"></button></body>`,
+  });
+  await withScope('test', 'no name', async () => {
+    data.step.set('none', '');
+    for (const line of [
+      'ensure exactly 1 Button whose name is "" exists',
+      'ensure exactly 1 Button whose name is "{{none}}" exists',
+      'ensure exactly 1 Button whose name is not "" exists',
+      'ensure exactly 2 Buttons whose name contains "" exist',
+      'ensure no Heading whose name is "" exists',
+    ])
+      assert.equal(await holds(line, nameless), true, line);
   });
 });

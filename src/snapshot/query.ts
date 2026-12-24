@@ -660,6 +660,8 @@ export function matchDescription(
             every: true,
             ...(d.byName ? { byName: true } : {}),
             ...(d.match ? { match: d.match } : {}),
+            ...(d.pattern ? { pattern: d.pattern } : {}),
+            ...(d.front ? { front: true } : {}),
             ...(d.adverb ? { adverb: d.adverb } : {}),
             ...(d.profiles ? { profiles: d.profiles } : {}),
           },

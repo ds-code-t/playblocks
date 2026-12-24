@@ -56,6 +56,7 @@ import {
   truthHere,
 } from './lexrun.ts';
 import {
+  endsDialog,
   isCheck,
   listOf,
   type Plan,
@@ -531,6 +532,7 @@ function onDriver(
     },
     outsideOf({ where: () => surface.where() }),
     elsewhere,
+    () => h.lastDialog?.now,
   );
   /** How the evaluator's lines run here. */
   const lexed = (a: StepAction): LexPlace => ({
@@ -669,7 +671,9 @@ function onDriver(
       warnIfDistrusted(hood);
     }
     const { prev } = st;
-    const gave = await inItsTime(a, does).catch(async (e) => {
+    const run = () => inItsTime(a, does);
+    const { lastDialog } = h;
+    const gave = await (lastDialog && endsDialog(a) ? lastDialog.moveOn(run) : run()).catch(async (e) => {
       // Where nothing it names is there, `it` is what it was, as in a test (`click the "Pay" Button or click it`).
       if (prev && st.prev !== prev && !(await find.held().catch(() => [])).length) st.prev = prev;
       // One that failed gave nothing, a check that it did not hold: what was given before it is no `it`.

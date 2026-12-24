@@ -8,7 +8,7 @@ An element type PlayBlocks ships.
 
 - `Active Element`: The one thing that has the keyboard focus now. `ensure the Active Element is the "Email" Textbox`
 - `Add Button`: The button, often a plus, that adds something. `click the Add Button in the "Tags" Section`
-- `Alert`: A message the page announces at once, often urgent. `ensure the Alert contains "Session ends in 1 minute"`
+- `Alert`: A message the page announces at once, often urgent. An alert of the browser's own is a Dialog. `ensure the Alert contains "Session ends in 1 minute"`
 - `Ancestor`: Any element that holds the one on its left, however far up. `ensure an Ancestor of the "Ada" Text is a Row`
 - `Avatar`: A person's picture or initials. `click the Avatar`
 - `Back Button`: The button that goes back, often an arrow to the left. `click the Back Button`
@@ -31,7 +31,7 @@ An element type PlayBlocks ships.
 - `Default Context`: The context a line starts in. `in the Default Context, click the "Save" Button`
 - `Delete Button`: The button, often a bin, that deletes something. `click the Delete Button in the Row containing "Old"`
 - `Descendant`: Any element inside the one on its left, however deep. `ensure no Descendant of the "Menu" List is focused`
-- `Dialog`: A window over the page that asks or tells something; found wherever it opens. `in the "Confirm" Dialog, click the "OK" Button`
+- `Dialog`: A window over the page that asks or tells something; found wherever it opens. Where the page shows none, what a Dialog says is what the browser's own (an alert, a question) said last, until a phrase does something else. `in the "Confirm" Dialog, click the "OK" Button`
 - `Dismiss Button`: The button that dismisses a message. `click the Dismiss Button in the Toast`
 - `Download Button`: The button that downloads a file. `click the Download Button in the Row containing "Invoice"`
 - `Drag Handle`: The grip that drags an item to a new place. `drag the Drag Handle in the Row containing "Ada" to the 1st Row`

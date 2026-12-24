@@ -285,6 +285,7 @@ import type { TriggerItem, Triggers } from '../settings/index.ts';
 import {
   actsOnElement,
   type AppRef,
+  endsDialog,
   failureSlot,
   isCheck,
   leads,
@@ -409,6 +410,8 @@ import { heldTurns, inTurn } from './turns.ts';
 
 import {
   type StepMode,
+  moveOn,
+  ownDialog,
   registerTestSession,
   currentTab,
   pagePlace,
@@ -556,11 +559,9 @@ function emptiedBy(snap: Snapshot, t: Description, mode: StepMode = 'human'): st
         ? 'starting with'
         : t.match === 'ends with'
           ? 'ending with'
-          : t.match === 'regex'
-            ? 'matching'
-            : t.exact
-              ? 'named'
-              : 'containing';
+          : t.exact
+            ? 'named'
+            : 'containing';
     steps.push({ what: `${how} "${t.text}"`, d });
   }
   for (const st of t.states) {
@@ -3033,7 +3034,7 @@ const pageEvaluator = (ctx: RunCtx) =>
       browser: () => browserAt(ctx),
     }),
     (at) => evaluatorIn(at as StepAction[], ctx),
-    () => ctx.session?.lastDialog,
+    () => ownDialog(ctx.ti, ctx.session),
   );
 
 // A profile's own value types apply where it is in force.
@@ -3144,7 +3145,8 @@ async function inHumanMode(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // Leaning on an attribute the profile marks untrustworthy is a warning, in any mode.
   const named = hood ?? underTheHood(a);
   if (named) warnIfDistrusted(named);
-  return inModeInForce(a, ctx);
+  const run = () => inModeInForce(a, ctx);
+  return endsDialog(a) ? moveOn(ctx.ti, pageOfPhrase(a, ctx), run) : run();
 }
 
 /**
@@ -3443,7 +3445,7 @@ async function hookSentence(
   const place = insideOf.getStore();
   // In the app, wherever a colon there has scoped it, as on a page.
   const there = !app || (place && 'app' in place && place.app === app && !place.left);
-  return there ? run() : inPlace({ app, state: {} }, run);
+  return ownStrand(info(), () => (there ? run() : inPlace({ app, state: {} }, run)), { aside: true });
 }
 
 let shotN = 0;
@@ -4543,7 +4545,7 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
       if (!at) return undefined;
       return types.find((type) => isOfType(at.snap, at.node, type));
     },
-    dialog: () => ctx.session?.lastDialog,
+    dialog: () => ownDialog(ctx.ti, ctx.session),
     root: () => ctx.root,
     mode: ctx.mode,
     // What a phrase that looks once found takes the time its input needs.

@@ -1136,3 +1136,19 @@ test('a box on a session holds whether it is ticked, and a picture with no words
     await assert.rejects(run(fails!), { code: 'E_ASSERT' }, fails);
   }
 });
+
+test('a thing that is not there is a no to a condition, whatever word asks; a value read off it stops the line', async () => {
+  const driver = {
+    kind: 'browser',
+    snapshot: async () => SHOP,
+    reveal: async () => {},
+    act: async () => {},
+  } as unknown as Driver;
+  const run = (line: string) => runOnDriver(driverHost(driver, process.cwd()), line, { timeout: 0 });
+  const claims = ['contains "x"', 'ends with "x"', 'loosely contains "x"', 'does not end with "x"', 'is /x/'];
+  for (const claim of claims) {
+    const { done } = await run(`if the "Nobody" Heading ${claim}, get "yes"`);
+    assert.deepEqual(done, ['if:not held', 'skipped get'], claim);
+  }
+  await assert.rejects(run('if the "Nobody" Heading number is greater than 2, get "yes"'), /no Heading/);
+});

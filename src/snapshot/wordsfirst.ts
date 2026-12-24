@@ -1300,7 +1300,7 @@ const LONGEST_NAME = 10_000;
 
 /** Whether words with one space between each two are what a description says: a line it breaks is a space there. */
 export function asRead(d: Description): (words: string) => boolean {
-  if (d.match === 'regex') return wordsFit(d);
+  if (d.pattern) return wordsFit(d);
   const words = d.text!;
   if (words.length > LONGEST_NAME)
     throw new PbError(

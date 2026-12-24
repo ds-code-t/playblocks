@@ -11,6 +11,8 @@ import { canvasTextHere } from './canvastext.ts';
 import {
   appOfFocus,
   browserOf,
+  dialogsOver,
+  endDialogs,
   type Focus,
   focusHere,
   focusLeft,
@@ -23,6 +25,7 @@ import {
   withTab,
 } from './focus.ts';
 import { PbError } from '../registry/index.ts';
+import type { OwnDialog } from './surface.ts';
 import { userActing } from './users.ts';
 
 export type StepMode = 'human' | 'full';
@@ -124,6 +127,25 @@ function watch(page: Page, s: Session): void {
   page.on('close', () => {
     s.pages = s.pages.filter((p) => p !== page);
   });
+}
+
+/** The last dialog of a browser's own: what it said, which is over once the steps here did something else (`moveOn`). */
+export const ownDialog = (info: TestInfo | undefined, s: Session | undefined): OwnDialog | undefined =>
+  s?.dialogs ? { said: s.lastDialog!, over: s.dialogs <= dialogsOver(info, s) } : undefined;
+
+/** The steps here do something on a page: what a dialog of its browser said before is over once that is done. */
+export async function moveOn<T>(
+  info: TestInfo | undefined,
+  page: Page | undefined,
+  does: () => Promise<T>,
+): Promise<T> {
+  const s = page && stateOf(info).browsers.find((b) => b.context === page.context());
+  const before = s?.dialogs;
+  try {
+    return await does();
+  } finally {
+    if (before) endDialogs(info, s, before);
+  }
 }
 
 /** When a tab opened in a browser that was open already (a link that opens one); 0 for any other page. */

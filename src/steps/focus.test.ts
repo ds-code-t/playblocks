@@ -9,6 +9,8 @@ import {
   beginAt,
   browserOf,
   closing,
+  dialogsOver,
+  endDialogs,
   type Focus,
   focusHere,
   focusLeft,
@@ -527,4 +529,30 @@ test('a test stopped in a line was where that line was', async () => {
   });
   assert.equal(browserOf(focusLeft(ti)), alice);
   await stuck;
+});
+
+test('a dialog is over for the steps that did something since, and those around them, not for what stands beside a line', async () => {
+  const { ti, own, alice } = begin();
+  const over = () => [dialogsOver(ti, own), dialogsOver(ti, alice)];
+  const ends = (n: number, how?: Parameters<typeof ownStrand>[2]) =>
+    ownStrand(ti, () => ownStrand(ti, () => endDialogs(ti, own, n)), how);
+  await ends(2);
+  assert.deepEqual(over(), [2, 0], 'of each browser by itself');
+  await ends(1);
+  assert.deepEqual(over(), [2, 0], 'what is over stays so');
+  await ends(3, { background: true });
+  await ends(3, { aside: true });
+  assert.deepEqual(over(), [2, 0]);
+  await ownStrand(
+    ti,
+    async () => {
+      assert.deepEqual(over(), [2, 0], 'it begins with what is over around it');
+      await ends(4);
+      assert.deepEqual(over(), [4, 0]);
+    },
+    { aside: true },
+  );
+  assert.deepEqual(over(), [2, 0]);
+  await ends(3, { at: inPage(focusHere(ti), own, own.first) });
+  assert.deepEqual(over(), [3, 0], 'steps that are given their page too');
 });

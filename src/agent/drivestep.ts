@@ -125,6 +125,7 @@ async function runNoted(
       return base.input(fn);
     },
     settingChanged: base.settingChanged,
+    lastDialog: base.lastDialog,
     get armed() {
       return base.armed;
     },
@@ -203,6 +204,7 @@ export function sessionHost(m: SessionManager, s: Session): DriverHost {
     snap: () => m.snap(s),
     input: (fn) => m.input(s, fn),
     settingChanged: () => keepTimeline(s),
+    lastDialog: s.watch?.lastDialog,
     get armed() {
       return s.armed;
     },

@@ -557,6 +557,10 @@ export class SessionManager {
   }
 }
 
+/** Something is done on the session's page: what its own last dialog said before is over with it. */
+export const moveOn = <T>(s: Session, does: () => Promise<T>): Promise<T> =>
+  s.watch ? s.watch.lastDialog.moveOn(does) : does();
+
 /** The one line that names an open page dialog: `dialog alert "Leave?" [blocking]`. */
 export function dialogLine(s: Session): string | undefined {
   const d = s.watch?.openDialog;

@@ -13,7 +13,7 @@ import { giveText, wentTo } from './given.ts';
 import { appOf, inputGiven } from './held.ts';
 import { drawnAwayRef, followed, givenTo } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
-import type { PageControls, Surface } from './surface.ts';
+import type { OwnDialog, PageControls, Surface } from './surface.ts';
 
 /** What the adapter needs of the host a sentence runs on. */
 interface DriverSide {
@@ -24,6 +24,8 @@ interface DriverSide {
   session?: object;
   /** The latest snapshot. */
   last?: Snapshot;
+  /** The page's own last dialog. */
+  lastDialog?: { now?: OwnDialog };
   snap(): Promise<Snapshot>;
   input<T>(fn: () => Promise<T>): Promise<T>;
 }
@@ -124,6 +126,7 @@ export function driverSurface(
     back: () => goInHistory(page, 'back'),
     forward: () => goInHistory(page, 'forward'),
     reload: () => page.reload(),
+    dialog: () => h.lastDialog?.now,
   };
   return {
     level: 'outside',

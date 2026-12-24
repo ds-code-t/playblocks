@@ -31,7 +31,7 @@ import {
   spotNow,
 } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
-import type { Seen, Surface } from './surface.ts';
+import type { OwnDialog, Seen, Surface } from './surface.ts';
 import { openAsks } from '../watch/index.ts';
 import { stepInput } from './watching.ts';
 
@@ -96,8 +96,8 @@ interface PageSide {
   inside(l: Locator, q: string): Promise<Locator | undefined>;
   /** Whether an element is one of these types (the first that it is). */
   isA(l: Locator, types: readonly string[]): Promise<string | undefined>;
-  /** The last page dialog's message. */
-  dialog(): string | undefined;
+  /** The browser's own last dialog. */
+  dialog(): OwnDialog | undefined;
   /** The context's element (`in the "Notes" Textbox, …`), if any. */
   root(): Locator | undefined;
   mode: 'human' | 'full';

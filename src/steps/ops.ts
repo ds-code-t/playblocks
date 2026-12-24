@@ -183,14 +183,7 @@ function readableActions(actions: unknown): unknown {
       out[k] = walk(v);
     }
     if (isElement && typeof o.text === 'string') {
-      const how =
-        o.match === 'regex'
-          ? 'matches the pattern'
-          : typeof o.match === 'string'
-            ? o.match
-            : o.exact
-              ? 'whole text'
-              : 'contains';
+      const how = typeof o.match === 'string' ? o.match : o.exact ? 'whole text' : 'contains';
       out.value = {
         text: o.text,
         // The adverb it is compared by, as the lexicon says (the default when none is written).

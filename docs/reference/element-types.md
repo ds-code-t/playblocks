@@ -11,7 +11,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Active Element` | The one thing that has the keyboard focus now. | `ensure the Active Element is the "Email" Textbox` | src/element-types/catalog.ts |
 | `Add Button` | The button, often a plus, that adds something. | `click the Add Button in the "Tags" Section` | src/element-types/catalog.ts |
 | `Address` | A project's own element type, used by the example sentences. | `ensure the Address contains "Main Street"` | src/backbone/definitions.ts |
-| `Alert` | A message the page announces at once, often urgent. | `ensure the Alert contains "Session ends in 1 minute"` | src/element-types/catalog.ts |
+| `Alert` | A message the page announces at once, often urgent. An alert of the browser's own is a Dialog. | `ensure the Alert contains "Session ends in 1 minute"` | src/element-types/catalog.ts |
 | `Ancestor` | Any element that holds the one on its left, however far up. | `ensure an Ancestor of the "Ada" Text is a Row` | src/element-types/catalog.ts |
 | `App` | A desktop app or a named app of the project. | `open the "Notepad" App` | src/backbone/definitions.ts |
 | `Avatar` | A person's picture or initials. | `click the Avatar` | src/element-types/catalog.ts |
@@ -39,7 +39,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Default Context` | The context a line starts in. | `in the Default Context, click the "Save" Button` | src/element-types/catalog.ts |
 | `Delete Button` | The button, often a bin, that deletes something. | `click the Delete Button in the Row containing "Old"` | src/element-types/catalog.ts |
 | `Descendant` | Any element inside the one on its left, however deep. | `ensure no Descendant of the "Menu" List is focused` | src/element-types/catalog.ts |
-| `Dialog` | A window over the page that asks or tells something; found wherever it opens. | `in the "Confirm" Dialog, click the "OK" Button` | src/element-types/catalog.ts |
+| `Dialog` | A window over the page that asks or tells something; found wherever it opens. Where the page shows none, what a Dialog says is what the browser's own (an alert, a question) said last, until a phrase does something else. | `in the "Confirm" Dialog, click the "OK" Button` | src/element-types/catalog.ts |
 | `Dismiss Button` | The button that dismisses a message. | `click the Dismiss Button in the Toast` | src/element-types/catalog.ts |
 | `Download` | A file the browser downloaded, by its name. | `wait for the "report.csv" Download` | src/backbone/definitions.ts |
 | `Download Button` | The button that downloads a file. | `click the Download Button in the Row containing "Invoice"` | src/element-types/catalog.ts |

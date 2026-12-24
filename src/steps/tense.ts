@@ -202,7 +202,7 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
     ...things.map((d) => {
       const ref = held.get(d.held)?.ref;
       if (ref) return { ref };
-      return d.text === undefined || d.match === 'regex' ? '' : p.text(d.text);
+      return d.text === undefined || d.pattern ? '' : p.text(d.text);
     }),
     // The first words of a place with no name of its own are not all it says.
     ...placed.map(({ thing: { words: w }, ref }) => (ref ? { ref } : w.endsWith('…') ? '' : w)),

@@ -305,10 +305,26 @@ interface OpenDialog {
   answer: { accept(text?: string): Promise<void>; dismiss(): Promise<void> };
 }
 
+/** The browser's own last dialog: what it said stands until something else is done, and then it is over. */
+export class LastDialog {
+  now?: { readonly said: string; over?: true };
+
+  /** Something is done: a dialog that opened before is over once that is. */
+  async moveOn<T>(does: () => Promise<T>): Promise<T> {
+    const before = this.now;
+    try {
+      return await does();
+    } finally {
+      if (before) before.over = true;
+    }
+  }
+}
+
 export class Watch {
   readonly rows: WatchRow[] = [];
   /** The page's open dialog, while it waits for an answer. */
   openDialog?: OpenDialog;
+  readonly lastDialog = new LastDialog();
   /** PlayBlocks' own input running now (an agent's, or a step's), and when the last one ended. */
   #ownInputs = 0;
   #ownInputEnded = 0;
@@ -784,6 +800,7 @@ export class Watch {
       // session reports it as a blocking state until `dialog accept|dismiss` answers it.
       const row = push({ kind: 'dialog', sub: d.type(), text: cap(d.message()) });
       this.openDialog = { type: d.type(), message: cap(d.message()), seq: row?.seq ?? 0, answer: d };
+      this.lastDialog.now = { said: d.message() };
     });
     page.on('download', (d) =>
       push({ kind: 'download', sub: 'started', file: d.suggestedFilename(), url: d.url() }),

@@ -326,12 +326,14 @@ export function passable(e: unknown): boolean {
 }
 
 /**
- * Whether what a condition's claim threw means that it does not hold (it failed, or what it names is
- * not there), not that it is broken (an unknown type, a bad value).
+ * Whether what a condition's claim threw means that it does not hold (it failed, or the thing it is of is
+ * not there), not that it is broken (an unknown type, a bad value). A value read off a thing that is not there
+ * stops the line, as a value nothing gives does.
  */
 export function doesNotHold(claim: StepAction, e: unknown): boolean {
   const code = (e as PbError).code;
-  if (claim.lex?.check) return code === 'E_ASSERT';
+  const about = claim.lex?.check?.subject;
+  if (about && (about.kind !== 'thing' || about.vtype)) return code === 'E_ASSERT';
   return code === 'E_ASSERT' || code === 'E_TIMEOUT' || code === 'E_NOT_FOUND' || code === 'E_STALE_REF';
 }
 

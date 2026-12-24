@@ -63,6 +63,7 @@ import {
   dialogLine,
   giveSettings,
   keepTimeline,
+  moveOn,
   PROFILE_PARAM,
   type Session,
   type SessionManager,
@@ -313,8 +314,9 @@ const open = defineOp({
     const m = sessionsOf(ctx);
     const s = m.sessions.size ? m.get(i.session) : await m.startBrowser();
     if (!s.page) throw new PbError('E_UNSUPPORTED', 'open works on browser sessions');
-    const res = await s.page.goto(i.url);
-    return { session: s.id, url: s.page.url(), status: res?.status(), title: await s.page.title() };
+    const { page } = s;
+    const res = await moveOn(s, () => page.goto(i.url));
+    return { session: s.id, url: page.url(), status: res?.status(), title: await page.title() };
   },
 });
 
@@ -777,7 +779,7 @@ async function give(
   to: SNode | undefined,
   { signal, noted }: Heard = {},
 ): Promise<void> {
-  const act = (g: Gesture) => m.input(s, () => s.driver.act(ref, g), signal);
+  const act = (g: Gesture) => m.input(s, () => moveOn(s, () => s.driver.act(ref, g)), signal);
   wentTo(s.page ?? s, to);
   if (!('text' in gesture)) return act(gesture);
   const where = s.page ? { page: s.page } : { app: { key: s, read: () => m.snap(s) } };

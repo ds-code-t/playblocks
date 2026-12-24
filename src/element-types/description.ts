@@ -5,7 +5,7 @@
 //   the checked "Remember me" Checkbox
 //   the Textbox near the "Email" Label        the Button containing "Sav"
 // Nothing here reads text: a description in words is read by the grammar (`thingReader`).
-import { adverbDef, compare, seeText, textMatches } from '../lexicon/index.ts';
+import { compare, textMatches } from '../lexicon/index.ts';
 
 type Relation =
   | 'in'
@@ -40,11 +40,13 @@ export interface Description {
   exact: boolean;
   /**
    * The comparing word the line writes for its text, where `exact` alone does not say it (`whose name is "x"`,
-   * `starting with "x"`), or a written pattern matching the whole name.
+   * `starting with "x"`).
    */
-  match?: 'is' | 'equals' | 'starts with' | 'ends with' | 'regex';
-  /** A written pattern that its words are compared with by the comparing word, where `text` only says how it is written. */
+  match?: 'is' | 'equals' | 'starts with' | 'ends with';
+  /** A pattern that its words are compared with, where `text` only says how it is written. */
   pattern?: RegExp;
+  /** The pattern stands in front of the type: it names the thing by a part of its name, and is no comparison. */
+  front?: true;
   /**
    * The text is the identifier (what the type is found by) even though it is not the exact name:
    * `with the identifier containing "Case"`. Without this, text that is not
@@ -119,8 +121,7 @@ export function thingLabel(d: Description): string {
   if (d.group) return `parent of ${thingLabel({ ...d, group: (d.group - 1) as 0 | 1 })}`;
   const type = d.selector ? `@${d.selector}` : d.group === 0 ? 'Group' : (d.category ?? 'Element');
   let out = `${d.every ? 'every ' : ''}${type}`;
-  if (d.text !== undefined)
-    out += d.exact ? ` "${d.text}"` : ` ${d.match === 'regex' ? `/${d.text}/` : `~"${d.text}"`}`;
+  if (d.text !== undefined) out += d.pattern ? ` ${d.pattern}` : d.exact ? ` "${d.text}"` : ` ~"${d.text}"`;
   if (d.ordinal !== undefined) out += ` #${d.ordinal < 0 ? `${-d.ordinal} from last` : d.ordinal}`;
   if (d.states.length) out += ` (${d.states.join(', ')})`;
   for (const c of d.context) out += `, ${c.rel} ${thingLabel(c.target)}`;
@@ -130,14 +131,14 @@ export function thingLabel(d: Description): string {
 
 /** Whether a line compares the text of its thing by a comparing word, where a name in front of a type only names it. */
 export const compares = (d: Description): boolean =>
-  d.text !== undefined && d.match !== 'regex' && (!d.exact || !!d.match);
+  d.text !== undefined && !d.front && (!d.exact || !!d.match);
 
 const tests = new WeakMap<Description, (words: unknown) => boolean>();
 
 /**
  * The one test of whether words are what a description calls its element. A comparison means what its
- * adverb and the profiles in force say, as in a check; a name is the name, whatever they say; a written
- * pattern matches the whole, in any case when the adverb counts none.
+ * adverb and the profiles in force say, as in a check, with a text and with a pattern; a name is the name,
+ * whatever they say.
  */
 export function wordsFit(d: Description): (words: unknown) => boolean {
   let test = tests.get(d);
@@ -146,11 +147,8 @@ export function wordsFit(d: Description): (words: unknown) => boolean {
 }
 
 function testOf(d: Description): (words: unknown) => boolean {
-  if (d.match === 'regex') {
-    const re = new RegExp(`^(?:${d.text})$`, adverbDef(d.adverb).sees?.case === 'any' ? 'i' : '');
-    return (words) => re.test(seeText(words));
-  }
   const word = d.match ?? (d.exact ? 'equals' : 'contains');
+  if (d.front) return (words) => compare(word, words, d.pattern, { shipped: true });
   if (!compares(d)) return (words) => textMatches(words, d.text, d.adverb, word);
   const how = { adverb: d.adverb, at: { type: d.category, profiles: d.profiles } };
   return (words) => compare(word, words, d.pattern ?? d.text, how);

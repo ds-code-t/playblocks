@@ -80,7 +80,8 @@ export interface Adapter<N> {
   /** Every element of a type (any element when undefined), in page order, inside `within` when given. */
   /**
    * `how` is the comparison word the line writes for the name (`whose name contains "Case"`), by which it
-   * and its modifier are compared; with none, it is the name in front of a type. `so` is asked
+   * and its modifier are compared; with none, it is the name in front of a type, or a pattern there that
+   * a part of the name fits, and is no comparison. `so` is asked
    * of each before the innermost of those one in another is taken (`nests`). `by` is the thing asked for,
    * whose own words may say where it is looked for; with none, everything there is asked.
    */
@@ -119,7 +120,7 @@ export interface Adapter<N> {
   called?(n: N, type?: string): string[];
   /**
    * What a thing that is there no more said last, where something kept it (the browser's own dialog, for `the
-   * Dialog`): a claim of what the thing says is asked of that where there is none.
+   * Dialog`): where there is none, a claim of what the thing says is asked of that, and its words are read there.
    */
   saidLast?(th: Thing): string | undefined;
   /** A state of an element (checked, visible, red, empty, blank...). */
@@ -474,9 +475,11 @@ const asksWords = (c: Claim): boolean =>
 /** Of how many that a claim did not hold for it is told what they say. */
 const SAW = 6;
 
-/** Whether a claim asks nothing but how what a thing says compares. */
-const ofSaying = (c: Claim): boolean =>
-  c.kind === 'all' || c.kind === 'any' ? c.items.every(ofSaying) : c.kind === 'couple' && !asksThing(c);
+/** Whether a claim asks nothing but how what a thing says compares; `read`: of its words as a value, or whether that is empty. */
+const ofSaying = (c: Claim, read: boolean): boolean => {
+  if (c.kind === 'all' || c.kind === 'any') return c.items.every((x) => ofSaying(x, read));
+  return c.kind === 'couple' ? !asksThing(c) : read && c.kind === 'state' && ofValues(c.state);
+};
 
 /** What a thing is read as before its filters that compare a value are asked (`the Cell number containing "4"`). */
 const filtersRead = (th: Thing): string | undefined =>
@@ -762,6 +765,7 @@ export class Evaluator<N> {
         if (out) return [out];
         const nodes = await this.nodes(o, scope);
         if (isCount(o.vtype)) return [{ value: nodes.length }];
+        if (!nodes.length && o.vtype && !asked) return this.saidLast(o, member);
         // The words that found it are the line's own.
         if (m?.member === 'description' && o.said !== undefined) return nodes.map(() => ({ value: o.said }));
         if (o.vtype)
@@ -769,6 +773,19 @@ export class Evaluator<N> {
         return nodes.map((node) => ({ node }));
       }
     }
+  }
+
+  /**
+   * What a thing that is there no more said last, read as the kind of value the line names; none where nothing
+   * kept that. A part of the thing is read of one that is there.
+   */
+  private async saidLast(
+    { vtype, elsewhere, ...o }: Thing,
+    member: Parameters<Evaluator<N>['readItem']>[3],
+  ): Promise<Item<N>[]> {
+    if (elsewhere) return (await this.over({ ...o, elsewhere })).saidLast({ ...o, vtype }, member);
+    const value = isCount(vtype) || readsMember(vtype) ? undefined : this.a.saidLast?.(o);
+    return value === undefined ? [] : [await this.readItem({ value }, vtype, o.type, member)];
   }
 
   /**
@@ -824,7 +841,12 @@ export class Evaluator<N> {
   /** The values an operand gives to be looked in: a thing's words, or a value as it is. */
   async lookedIn(o: Operand, scope?: N): Promise<unknown[]> {
     const out: unknown[] = [];
-    for (const it of this.meant(o, await this.set(o, scope))) {
+    const there = this.meant(o, await this.set(o, scope));
+    const found =
+      !there.length && o.kind === 'thing' && !o.vtype
+        ? await this.saidLast(o, async (read) => ({ value: await read() }))
+        : there;
+    for (const it of found) {
       const v = 'node' in it ? await this.a.text(it.node) : it.value;
       if (v === undefined && o.kind === 'value') throw foundNothing(o, '"in"');
       out.push(v);
@@ -1289,7 +1311,7 @@ export class Evaluator<N> {
           (f) => f.kind === 'part' && !f.not && !f.claim.not && saysName(f)?.object.kind === 'value',
         );
         const said = k >= 0 ? saysName(filters[k]) : undefined;
-        if (said) {
+        if (said && !this.isEmpty(said.names[0])) {
           called = this.calledBy(said, said.names[0]);
           filters = filters.filter((_, j) => j !== k);
         }
@@ -1754,11 +1776,11 @@ export class Evaluator<N> {
    * A claim about something read off a thing or a value. What it is called is the finder's to say:
    * the adapter is asked which elements answer to the words, the way the words in front of a type
    * ask, so what a type is found by is the one place that decides. Anything else is read, and the
-   * claim is made of what was read.
+   * claim is made of what was read; so is a name held against an empty text, which finds nothing.
    */
   async partHolds(it: Item<N>, f: PartFilter, scope?: N, type?: string): Promise<boolean> {
     const said = 'node' in it ? saysName(f) : undefined;
-    if (said && 'node' in it) {
+    if (said && 'node' in it && !said.names.some((name) => this.isEmpty(name))) {
       const res: boolean[] = [];
       for (const name of said.names) {
         let hit = false;
@@ -1859,12 +1881,19 @@ export class Evaluator<N> {
     return r !== !!f.not;
   }
 
+  /** Whether a name is written as an empty text, or its reference holds one. */
+  private isEmpty(name: Value): boolean {
+    const x = name.quote === 'regex' ? undefined : plainValue(name, this.a);
+    return x !== undefined && x !== null && !textOf(x).trim();
+  }
+
   /**
    * What a filter says a thing is called, for the finder: by the line's word, and the modifier it writes or
    * the one in force. A pattern in front of a type only names it, as words there do.
    */
-  calledBy(by: { word: string; front?: true }, name: Value): { name: Value; how: string } {
-    const modifier = name.modifier ?? (by.front ? undefined : this.opts.modifier);
+  calledBy(by: { word: string; front?: true }, name: Value): { name: Value; how?: string } {
+    if (by.front) return { name };
+    const modifier = name.modifier ?? this.opts.modifier;
     return { name: { ...name, ...(modifier ? { modifier } : {}) }, how: by.word };
   }
 
@@ -2245,10 +2274,8 @@ export class Evaluator<N> {
     let found: Item<N>[] = ofElements
       ? (await this.nodes(inner as Thing, scope)).map((node) => ({ node }))
       : await this.set(kept ?? inner, scope, true);
-    if (!found.length && inner.kind === 'thing' && ofSaying(claim)) {
-      const said = this.a.saidLast?.(inner);
-      if (said !== undefined) found = [{ value: said }];
-    }
+    if (!found.length && inner.kind === 'thing' && ofSaying(claim, !!inner.vtype))
+      found = await this.saidLast(inner, orNone);
     /** Where nothing is as described, the thing that the description is held against, which is not there. */
     const lostIn = found.length ? undefined : (this.lostIn as string | undefined);
     this.#because = undefined;

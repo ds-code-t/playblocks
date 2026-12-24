@@ -94,8 +94,14 @@ export interface PageControls {
   back(): Promise<unknown>;
   forward(): Promise<unknown>;
   reload(): Promise<unknown>;
-  /** The last page dialog's message, where the browser keeps it. */
-  dialog?(): string | undefined;
+  /** The browser's own last dialog: what it said, and whether that is over. */
+  dialog?(): OwnDialog | undefined;
+}
+
+/** A dialog of the browser's own (an alert, a question); `over`: something else was done since. */
+export interface OwnDialog {
+  readonly said: string;
+  readonly over?: boolean;
 }
 
 /**

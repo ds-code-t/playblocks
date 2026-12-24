@@ -62,9 +62,7 @@ const adapter: Adapter<F> = {
     const named = (n: F) =>
       name === undefined ||
       (re
-        ? how === undefined
-          ? new RegExp(`^(?:${re.source})$`).test(n.label)
-          : re.test(n.label)
+        ? re.test(n.label)
         : how === 'contains'
           ? fold(n.label).includes(fold(name.text))
           : how === 'starts with'
