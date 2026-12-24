@@ -173,10 +173,10 @@ function rowsOn(html: string): string[][] {
 }
 
 /**
- * A page as it is kept: known secrets masked in its markup, its address and its title. A field that
- * says a typed secret another way (in a closed shadow root, say, where nothing else sees it) makes that
- * text one first, and so does any text of the page for a long one, typed or not, in an attribute or in cells
- * too, in its address and in its title, and what stands in a row there with a group of it in each.
+ * A page as it is kept: known secrets masked in its markup, its address and its title. A field that says a
+ * typed secret another way makes that text one first, and so does any text of the page for a long one, typed
+ * or not, in an attribute or in cells too, in its address and in its title, and what stands in a row there with
+ * a group of it in each.
  */
 export function maskedFile(file: SnapshotFile): SnapshotFile {
   for (const fields of fieldTexts(file.html)) fieldsHold(() => fields.map((f) => f.text));

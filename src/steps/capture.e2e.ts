@@ -124,7 +124,7 @@ test('a still page is read once while the stamp holds, and every change a check 
   // The cap is a safety net: past it the page is read again, changed or not.
   await page.waitForTimeout(3200);
   assert.equal((await pageRead(page)).reused, false, 'past the cap the page is read again');
-  // Nothing counts what changes in a closed shadow root: a page with one is kept as from outside alone.
+  // A closed shadow root is counted once a read has listed it.
   type Shut = { __closed: ShadowRoot };
   await page.evaluate(() => {
     const root = document.getElementById('closed')!.attachShadow({ mode: 'closed' });
@@ -133,7 +133,8 @@ test('a still page is read once while the stamp holds, and every change a check 
   });
   await page.waitForTimeout(150);
   await pageRead(page);
-  assert.equal((await pageRead(page)).reused, true, 'with a closed root the page is kept in its phrase');
+  assert.equal((await pageRead(page)).reused, false, 'what changed in it before that nobody counted');
+  assert.equal((await pageRead(page)).reused, true, 'from then on the page is kept');
   await page.evaluate(
     () => ((window as unknown as Shut).__closed.firstChild!.textContent = 'new, and longer'),
   );
@@ -142,10 +143,9 @@ test('a still page is read once while the stamp holds, and every change a check 
   await page.evaluate(() =>
     ((window as unknown as Shut).__closed.firstChild as Element).setAttribute('aria-describedby', 'y'),
   );
-  await page.waitForTimeout(800);
-  assert.equal((await pageRead(page)).reused, false, 'what nothing draws there is read a moment later');
+  assert.equal((await pageRead(page)).reused, false, 'what nothing draws there reads the page again too');
   newMoment();
-  assert.equal((await pageRead(page)).reused, false, 'and the next phrase reads the page for itself');
+  assert.equal((await pageRead(page)).reused, true, 'and the next phrase takes that read');
 });
 
 test('a change in an open shadow root made after its element is seen whenever it comes', async (t) => {

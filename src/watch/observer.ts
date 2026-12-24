@@ -31,6 +31,8 @@ export interface ChangeEntry {
   name: string;
   role: string;
   value?: string;
+  /** Its element is a password box: dots are drawn for what it holds. */
+  dots?: true;
 }
 
 /** An entry with the words its own stood among. */
@@ -86,10 +88,10 @@ export interface Trail {
   key: string;
   /** For so many ms it was looked at. */
   ago: number;
-  /** It stood at one place alone. */
+  /** It stood at one place alone, where it stood anywhere. */
   still: boolean;
-  /** Left, top, right and bottom. */
-  round: [number, number, number, number];
+  /** Left, top, right and bottom; none where it was put away all that time. */
+  round?: [number, number, number, number];
 }
 
 export interface ObserverConfig {
@@ -117,6 +119,8 @@ export interface ObserverApi {
   at(): string;
   /** Count the open shadow roots given to elements that stood there already; whether there was one. */
   roots(): boolean;
+  /** Take up a closed shadow root, which no script finds by itself: it is counted and kept as an open one is. Whether it was new here. */
+  closed(root: ShadowRoot): boolean;
   /**
    * The change log from a moment on, with what was never told before, as JSON (`KeptLog`): each entry
    * is told once at least, so each is looked through for a known secret whatever moment is asked from.
@@ -155,7 +159,7 @@ export interface ObserverApi {
   changedAgo(): number;
   /**
    * Whether the field that has the focus in this document holds a secret, by the definitions of who asks; undefined where no field that takes text has it, or it is where nothing here sees (a closed
-   * shadow root).
+   * shadow root nobody took up).
    */
   secretFocus(fields: readonly SecretFieldDef[]): boolean | undefined;
   /** The ring of slow frames, layout shifts and slow interactions, as JSON. */
@@ -180,6 +184,7 @@ export function feedObserver(
     isSecret: (el: Element) => boolean,
     styledLetters: (text: string, transform: string) => string,
     roots: () => ShadowRoot[],
+    rootIn: (el: Element) => ShadowRoot | null,
   ) => StoodKeeper,
 ): void {
   const g = globalThis as unknown as Record<string, unknown>;
@@ -327,9 +332,17 @@ export function feedObserver(
   };
   // A document still being read is not noted node by node: what it holds is read once it is whole.
   let ready = document.readyState !== 'loading';
+  /** The accordions opened or shut lately, each with when. */
+  const folded = new Map<Element, number>();
+  const folds = (list: MutationRecord[]) => {
+    for (const { type, attributeName, target } of list)
+      if (type === 'attributes' && attributeName === 'open' && (target as Element).localName === 'details')
+        folded.set(target as Element, performance.now());
+  };
   const changed = (list: MutationRecord[]) => {
     if (!list.length) return;
     count();
+    folds(list);
     if (followed.length) watchFor(written(list));
     let kids = false;
     let rewritten = false;
@@ -350,11 +363,13 @@ export function feedObserver(
   // Each open shadow root is counted too, found as its element comes in: a change there, an attribute
   // nothing draws included, moves the count as one in the document does. One given to an element that
   // stood there already (a component defined later) tells no one: it is looked for after a read of the
-  // page (`roots`). A closed root is out of this world's reach; what is drawn there moves Chrome's
-  // counters, which the stamp reads too.
+  // page (`roots`). A closed root no script finds: a read of the page names it, and it is taken up then
+  // (`closed`); until that what is drawn there moves Chrome's counters alone, which the stamp reads too.
   const rooted = new WeakSet<ShadowRoot>();
-  const openRoots: WeakRef<ShadowRoot>[] = [];
-  const rootsHere = () => openRoots.flatMap((r) => r.deref() ?? []);
+  const closedRoots = new WeakMap<Element, ShadowRoot>();
+  const rootIn = (el: Element): ShadowRoot | null => el.shadowRoot ?? closedRoots.get(el) ?? null;
+  const allRoots: WeakRef<ShadowRoot>[] = [];
+  const rootsHere = () => allRoots.flatMap((r) => r.deref() ?? []);
   let found = false;
   // What no mutation tells, though it changes what a read of the page holds: a list, a table or a
   // panel that scrolled (the window's own scroll is read with the stamp), and what no attribute says
@@ -394,30 +409,59 @@ export function feedObserver(
       el,
       /^delete/.test(how) ? 0 : data ? Array.from(data).length : breaks ? 1 : Number.POSITIVE_INFINITY,
     );
+    fills(el, e);
+  });
+  /** A field takes what is typed into it: the secret, or another text beside it. */
+  function fills(el: EventTarget | undefined, e: Event) {
+    if (!(el instanceof Element)) return;
     const got = given.get(el);
     if (holding) given.set(el, { typing: typingNow, all: 'value' in el, told: '' });
-    else if (got && (e.isTrusted || how === 'insertFromPaste')) got.all = false;
-  });
+    else if (got && (e.isTrusted || (e as InputEvent).inputType === 'insertFromPaste')) got.all = false;
+  }
   const UNSAID = ['input[type="checkbox" i]:indeterminate', ':is(input, select, textarea):user-invalid'];
   let fields = '';
   const held = new WeakMap<Element, string>();
+  /**
+   * How long after the fields were looked at they are looked at again in each frame (ms), so many of them: a value
+   * that a script sets is told by no event, and it may be gone again before anybody asks.
+   */
+  const FIELDS_FOR = 2000;
+  const FIELDS_MOST = 300;
+  let fieldsHere: Element[] = [];
+  let fieldsTo = 0;
+  const lookAtField = (e: Element) => {
+    const { value, checked } = e as HTMLInputElement;
+    const holds = checked ? `${value}\0` : value;
+    const was = held.get(e);
+    if (was === holds) return;
+    held.set(e, holds);
+    any++;
+    if (was !== undefined && parts.log && ready) {
+      pending.add(e);
+      later();
+    }
+    stood?.again(e);
+    // A page may write the secret into another field, one it puts in the place of the first among them.
+    const says = typedHere.length && !given.has(e) ? lettersOf(value) : '';
+    const of = says && typedHere.find((t) => t.letters && says.includes(t.letters));
+    if (of) given.set(e, { typing: of.typing, all: false, told: '' });
+  };
+  const fieldsEachFrame = () => {
+    if (performance.now() > fieldsTo) fieldsHere = [];
+    for (const e of fieldsHere) if (e.isConnected) lookAtField(e);
+    if (fieldsHere.length) requestAnimationFrame(fieldsEachFrame);
+  };
   const lookAtFields = () => {
     let now = '';
     const roots: ParentNode[] = [document, ...rootsHere()];
-    for (const r of roots)
-      for (const e of Array.from(r.querySelectorAll('input, textarea, select'))) {
-        const { value, checked } = e as HTMLInputElement;
-        const holds = checked ? `${value}\0` : value;
-        if (held.get(e) === holds) continue;
-        held.set(e, holds);
-        any++;
-        stood?.again(e);
-        // A page may write the secret into another field, one it puts in the place of the first among them.
-        const says = typedHere.length && !given.has(e) ? lettersOf(value) : '';
-        const of = says && typedHere.find((t) => t.letters && says.includes(t.letters));
-        if (of) given.set(e, { typing: of.typing, all: false, told: '' });
-      }
+    const all = roots.flatMap((r) => Array.from(r.querySelectorAll('input, textarea, select')));
+    for (const e of all) lookAtField(e);
     tellGiven();
+    if (parts.log && all.length) {
+      if (!fieldsHere.length) requestAnimationFrame(fieldsEachFrame);
+      fieldsHere = all.slice(0, FIELDS_MOST);
+      fieldsTo = performance.now() + FIELDS_FOR;
+    }
     for (const selector of UNSAID) {
       now += ';';
       try {
@@ -431,26 +475,36 @@ export function feedObserver(
     fields = now;
     any++;
   };
-  const inRoots = new MutationObserver((list) => {
+  const changedInRoots = (list: MutationRecord[]) => {
     if (!list.length) return;
     count();
+    folds(list);
     if (followed.length) watchFor(written(list));
     rootsIn(list);
     if (parts.log && ready) logged(list);
-  });
+  };
+  const inRoots = new MutationObserver(changedInRoots);
   const rootOf = (el: Element) => {
-    const r = el.shadowRoot;
+    const r = rootIn(el);
     if (!r) return;
     if (!rooted.has(r)) {
       rooted.add(r);
-      openRoots.push(new WeakRef(r));
+      allRoots.push(new WeakRef(r));
       inRoots.observe(r, every);
       r.addEventListener('scroll', scrolled, { capture: true, passive: true });
       for (const type of FADES) r.addEventListener(type, count, { capture: true, passive: true });
+      // Out here nobody is told which field in it an event is of.
+      if (r.mode === 'closed') r.addEventListener('input', (e) => fills(e.composedPath()[0], e), true);
       found = true;
       stood?.again(el);
     }
     for (const e of Array.from(r.querySelectorAll('*'))) rootOf(e);
+  };
+  /** The element that has the focus, in whichever root. */
+  const inFocus = (): Element | null => {
+    let el = document.activeElement;
+    for (let inner = el; inner; inner = rootIn(inner)?.activeElement ?? null) el = inner;
+    return el;
   };
   const rootsUnder = (n: Node) => {
     if (n.nodeType !== 1) return;
@@ -468,12 +522,7 @@ export function feedObserver(
   if (document.documentElement) rootsUnder(document.documentElement);
   /** Changes made in this very task are counted before anything is answered. */
   const upToDate = () => {
-    const inside = inRoots.takeRecords();
-    if (inside.length) {
-      count();
-      rootsIn(inside);
-      if (parts.log && ready) logged(inside);
-    }
+    changedInRoots(inRoots.takeRecords());
     const list = mo.takeRecords();
     rootsIn(list);
     changed(list);
@@ -626,7 +675,7 @@ export function feedObserver(
         if (e.localName !== 'select') return true;
       }
       const filled = e instanceof HTMLSlotElement ? e.assignedNodes() : [];
-      const inside = filled.length ? filled : Array.from((e.shadowRoot ?? e).childNodes);
+      const inside = filled.length ? filled : Array.from((rootIn(e) ?? e).childNodes);
       word(writtenBy(e, '::marker') + writtenBy(e, '::before'), by);
       const told = inside.every((k) => look(k, by));
       word(writtenBy(e, '::after'), by);
@@ -642,6 +691,46 @@ export function feedObserver(
     const drawn = told ? { says, fields: fieldsRound(own), ...beside } : undefined;
     drawnThen.set(el, { any, drawn });
     return drawn;
+  };
+  /** How long what a style moves there takes (ms), by its lists of times. */
+  const lasting = (css: CSSStyleDeclaration): number => {
+    const times = (list: string) =>
+      list.split(',').map((t) => Number.parseFloat(t) * (/\dms$/.test(t.trim()) ? 1 : 1000) || 0);
+    const longest = (takes: string, waits: string, rounds: string) => {
+      const [delays, many] = [times(waits), rounds.split(',').map(Number.parseFloat)];
+      return Math.max(
+        ...times(takes).map(
+          (ms, i) => ms && ms * (many[i % many.length] || Infinity) + delays[i % delays.length]!,
+        ),
+      );
+    };
+    return Math.max(
+      longest(css.transitionDuration, css.transitionDelay, '1'),
+      longest(css.animationDuration, css.animationDelay, css.animationIterationCount),
+    );
+  };
+  /** A frame or two until the browser begins such a move (ms). */
+  const BEGINS = 50;
+  /**
+   * Whether an accordion opens or shuts now: the browser lists no move of what stands in it
+   * (`::details-content`), nor tells its end, so it may have moved anything for as long as its style says.
+   */
+  const folding = (): boolean => {
+    let on = false;
+    for (const [el, at] of folded) {
+      const takes = el.isConnected ? lasting(getComputedStyle(el, '::details-content')) : 0;
+      const over = at + takes + BEGINS;
+      if (takes && performance.now() < over) {
+        on = true;
+        changedAt = performance.now();
+        continue;
+      }
+      folded.delete(el);
+      if (!takes) continue;
+      any++;
+      changedAt = Math.max(changedAt, over);
+    }
+    return on;
   };
   /** A view transition in a document: while it runs the page shows a picture of how it was. */
   const TRANSITION = ':active-view-transition';
@@ -703,6 +792,7 @@ export function feedObserver(
       });
       return false;
     };
+    if (folding()) add(performance.now(), {});
     for (const e of unlistedHere()) {
       const moves = ours(e) ? undefined : unlisted(e);
       if (moves && add(moves.leg, moves)) return out;
@@ -740,23 +830,24 @@ export function feedObserver(
   // ---- where what no picture may show stands, frame by frame ----
   /** How long a node is looked at after its trail was last asked for (ms). */
   const TRAILED = 1000;
-  type Placed = Trail['round'];
+  type Placed = NonNullable<Trail['round']>;
   const trailed = new Map<
     string,
-    { node: Node; of: Element | Range; began: number; been: { t: number; at: Placed }[] }
+    { node: Node; of: Element | Range; began: number; been: { t: number; at?: Placed }[] }
   >();
+  const isAt = (a: Placed | undefined, b: Placed | undefined) =>
+    a === b || (!!a && !!b && a.every((n, i) => n === b[i]));
   let trailedTo = 0;
   let trailing = false;
-  /** Where each of them stands now, noted where that is another place. */
+  /** Where each of them stands now, noted where that is another place, or none: it may be put away for a while. */
   const place = () => {
     for (const trail of trailed.values()) {
       const { node, of, been } = trail;
       if (!node.isConnected) continue;
       const { left, top, right, bottom } = of.getBoundingClientRect();
-      // Put away for a while, it stands nowhere.
-      if (left === right && top === bottom) continue;
-      const at: Placed = [left, top, right, bottom];
-      if (been.length && been[been.length - 1].at.every((n, i) => n === at[i])) continue;
+      const at: Placed | undefined =
+        left === right && top === bottom ? undefined : [left, top, right, bottom];
+      if (been.length && isAt(been[been.length - 1].at, at)) continue;
       been.push({ t: performance.now(), at });
       if (been.length > 200) trail.began = been.splice(0, 100)[99]!.t;
     }
@@ -869,7 +960,8 @@ export function feedObserver(
       visibilityProperty: true,
       opacityProperty: true,
     }) ?? !!(el as HTMLElement).offsetParent;
-  const note = (el: Element) => {
+  /** Note what an element says and shows, where that is another thing than before; `stood`: it did so before anybody looked. */
+  const note = (el: Element, stood = false) => {
     if (!(el instanceof HTMLElement) || el.id === 'pb-layer') return;
     const raw =
       'value' in el && typeof (el as HTMLInputElement).value === 'string'
@@ -877,7 +969,8 @@ export function feedObserver(
         : undefined;
     // textContent, not innerText: no layout is forced for the log.
     const said = (t: string) => cutShort(t.replace(/\s+/g, ' '), 200, 2000);
-    const text = said(el.textContent ?? '');
+    const own = el.textContent ?? '';
+    const text = said(worded.has(el) ? `${writtenBy(el, '::before')}${own}${writtenBy(el, '::after')}` : own);
     const name =
       el.getAttribute('aria-label') ||
       (el.getAttribute('aria-labelledby') || '')
@@ -923,11 +1016,16 @@ export function feedObserver(
       name,
       role: el.getAttribute('role') ?? ROLE[el.tagName] ?? 'generic',
       ...(value !== undefined ? { value } : {}),
+      ...((el as HTMLInputElement).type === 'password' ? { dots: true as const } : {}),
     };
     const add = (x: KeptEntry) => {
       elOf.set(x, el);
       log[log.length] = x;
     };
+    if (stood && was === undefined) {
+      if (now) shown.set(el, sig);
+      return;
+    }
     if (now && was === undefined) add({ ...entry, kind: 'appear' });
     else if (now && was !== sig) {
       // Typing changes a field once per key: typing on into the same field within a second is one
@@ -1025,6 +1123,11 @@ export function feedObserver(
   };
   // The attributes that can show, hide or change what an element holds.
   const LOGGED = new Set(['style', 'class', 'hidden', 'open', 'aria-hidden', 'value', 'disabled']);
+  /** Those a style makes words of (`content: attr(data-key)`): what stands in front of their text and after it is told with it. */
+  const worded = new WeakSet<Element>();
+  /** What a style may write of an element by an attribute that says something, and of so many elements in one go it is asked. */
+  const SAID_BY = /^(?:data-|title$|alt$|href$|aria-label$)/;
+  const SAID_MOST = 50;
   /** When an element was taken out of the document, with all it holds. */
   const taken = new WeakMap<Node, number>();
   const goneAt = (el: Element | undefined) =>
@@ -1035,10 +1138,17 @@ export function feedObserver(
     logChanges(list);
   };
   const logChanges = (list: MutationRecord[]) => {
+    let asked = 0;
     for (const m of list) {
       for (const n of m.removedNodes) taken.set(n, Date.now());
-      if (m.type === 'attributes' && !LOGGED.has(m.attributeName ?? '')) continue;
       const el = m.target.nodeType === 1 ? (m.target as Element) : m.target.parentElement;
+      if (m.type === 'attributes' && !LOGGED.has(m.attributeName ?? '')) {
+        if (!el || !SAID_BY.test(m.attributeName ?? '')) continue;
+        if (!worded.has(el)) {
+          if (++asked > SAID_MOST || !(writtenBy(el, '::before') || writtenBy(el, '::after'))) continue;
+          worded.add(el);
+        }
+      }
       if (el) pending.add(el);
       for (const n of m.addedNodes) if (n.nodeType === 1) pending.add(n as Element);
     }
@@ -1052,6 +1162,7 @@ export function feedObserver(
       (el) => secretEls.has(el) || isSecret(el),
       styledLetters,
       rootsHere,
+      rootIn,
     );
     stood.goes();
     if (!document.body) return;
@@ -1336,8 +1447,8 @@ export function feedObserver(
     at() {
       upToDate();
       lookAtFields();
-      const now = `${any}|${scrollX},${scrollY},${scrolls}|${innerWidth}x${innerHeight}|${performance.timeOrigin}`;
       const turns = turning();
+      const now = `${any}|${scrollX},${scrollY},${scrolls}|${innerWidth}x${innerHeight}|${performance.timeOrigin}`;
       return turns.length ? `${now}\n${JSON.stringify(turns)}` : now;
     },
     roots() {
@@ -1345,8 +1456,18 @@ export function feedObserver(
       found = false;
       rootsUnder(document.documentElement);
       // What changed in it so far went by unseen.
-      if (found) any++;
+      if (found) count();
       return found;
+    },
+    closed(root) {
+      if (rooted.has(root) || root.mode !== 'closed') return false;
+      upToDate();
+      closedRoots.set(root.host, root);
+      rootOf(root.host);
+      if (parts.log && ready && !holding)
+        for (const el of Array.from(root.querySelectorAll('*')).slice(0, 300)) note(el, true);
+      count();
+      return true;
     },
     log(since) {
       upToDate();
@@ -1390,8 +1511,7 @@ export function feedObserver(
         followed.push({ typing, secret, seen: new Map() });
         own.push(lettersIn(markup, secret));
       }
-      let el = document.activeElement;
-      while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+      const el = inFocus();
       const value = el && heldBy(el);
       before =
         el && value && !typedHere.some((t) => t.letters && lettersOf(value).includes(t.letters))
@@ -1439,19 +1559,24 @@ export function feedObserver(
       for (const [key, { node, began, been }] of trailed) {
         if (!node.isConnected) continue;
         // The place it stood at then, and each since.
-        const since = been.filter(({ t }, i) => t > now - ago || (been[i + 1]?.t ?? now) > now - ago);
-        const side = (i: number, of: (...n: number[]) => number) => of(...since.map(({ at }) => at[i]));
+        const since = been.flatMap(({ t, at }, i) =>
+          at && (t > now - ago || (been[i + 1]?.t ?? now) > now - ago) ? [at] : [],
+        );
+        const side = (i: number, of: (...n: number[]) => number) => of(...since.map((at) => at[i]));
         out.push({
           key,
           ago: now - began,
-          still: since.length < 2,
-          round: [side(0, Math.min), side(1, Math.min), side(2, Math.max), side(3, Math.max)],
+          still: since.every((at) => isAt(at, since[0])),
+          ...(since.length
+            ? { round: [side(0, Math.min), side(1, Math.min), side(2, Math.max), side(3, Math.max)] }
+            : {}),
         });
       }
       return JSON.stringify(out);
     },
     changedAgo() {
       upToDate();
+      folding();
       return performance.now() - changedAt;
     },
     begins() {
@@ -1469,8 +1594,7 @@ export function feedObserver(
     secretFocus(fields) {
       // A frame that had the focus once still names what had it.
       if (window !== window.top && !document.hasFocus()) return undefined;
-      let el = document.activeElement;
-      while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+      const el = inFocus();
       if (!el || !('value' in el || (el as HTMLElement).isContentEditable)) return undefined;
       return isSecretField(el, fields);
     },

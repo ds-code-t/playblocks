@@ -453,14 +453,15 @@ export function wordTitled(title: string): string | undefined {
   const [, call, text] = /^(Fill|Type|Insert|Press) "(.+?)"/.exec(title) ?? [];
   return call === 'Press' ? asKey(text) : asWord(text);
 }
-/** A key that is a letter, and no `Tab` or `Enter`. */
+/** A key that is a letter, by itself or with Shift, and no `Tab` or `Enter`. */
 const asKey = (key: unknown): string | undefined =>
-  typeof key === 'string' && [...key].length === 1 ? asWord(key) : undefined;
+  typeof key === 'string' ? asWord(/^(?:Shift\+)?(.)$/u.exec(key)?.[1]) : undefined;
 const asWord = (text: unknown): string | undefined =>
   typeof text === 'string' && text.length <= PART && /^[\p{L}\p{N}]+$/u.test(text) ? text : undefined;
 
 /** A text that says what such a call typed, without it. */
-export const withoutTyped = (said: string, part: string): string => said.replaceAll(`"${part}"`, `"${MASK}"`);
+export const withoutTyped = (said: string, part: string): string =>
+  said.replaceAll(`"${part}"`, `"${MASK}"`).replaceAll(`"Shift+${part}"`, `"${MASK}"`);
 
 /** A part of a trace, the test's own or a context's, with a clock of its own. */
 interface Part {
@@ -549,7 +550,8 @@ function withoutPart(said: Row['said'], part: string): Row['said'] {
           ? Object.fromEntries(Object.entries(v).map(([name, x]) => [name, walk(x)]))
           : v;
   const now = walk(said) as Row['said'];
-  for (const name of ['value', 'text', 'key']) if (now.params?.[name] === part) now.params[name] = MASK;
+  for (const name of ['value', 'text']) if (now.params?.[name] === part) now.params[name] = MASK;
+  if (asKey(now.params?.key) === part) now.params.key = MASK;
   return now;
 }
 

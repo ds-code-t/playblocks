@@ -94,7 +94,7 @@ test('how a secret begins is masked by value once a page repeats it', async () =
   typing.repeats();
   assert.equal(maskText(page), 'Password: found for ******, <b>******</b>, Passw');
   assert.ok(
-    screenMasks().some((m) => m.value === 'Password1'),
+    screenMasks().some((m) => m.value === 'Password123' && m.least === 9),
     'and painted over in pictures',
   );
   assert.deepEqual(told, [['Password123', 9, ['Password1', 'Password12']]]);
@@ -153,8 +153,8 @@ test('a known secret that an element writes letter by letter is followed, and on
   assert.equal(says('Your key: Jk8-Wa'), 'it is ******');
   assert.equal(maskText('Jk8'), '******', 'from three letters on');
   assert.deepEqual(
-    screenMasks(stamp).map((m) => m.value),
-    ['Jk8'],
+    screenMasks(stamp),
+    [{ value: 'Jk8-Walnut7', anyCase: false, least: 3 }],
     'pictures taken before are held to it too',
   );
   // A page that writes a word of its own that the secret begins with tells nothing, until it writes that too.
@@ -162,6 +162,53 @@ test('a known secret that an element writes letter by letter is followed, and on
   assert.equal(maskText('Sunshine all day'), 'Sunshine all day');
   followKnown('Sunshine1', 'p');
   assert.equal(maskText('Sunshine all day'), '****** all day');
+});
+
+test('one is followed whatever stands behind what has come of it, and where the whole follows a long part of it', () => {
+  const [DOTTED, DECODED, TWICE, ONCE] = [
+    'Vb4-harbor81x',
+    'Vc5-meadow72y',
+    'Vd6-lantern93z',
+    'Ve7-willow64w',
+  ];
+  addSecret([DOTTED, DECODED, TWICE, ONCE]);
+  for (const n of [3, 6, 9]) followKnown(`Key: ${DOTTED.slice(0, n).padEnd(13, '\u2022')}`, 'dots');
+  assert.equal(maskText('Vb4-ha'), '******');
+  for (const [n, rest] of [
+    [3, 'q8Zt1mKw0e'],
+    [6, 'pL2xv9T'],
+    [9, 'u3Yb'],
+  ] as const)
+    followKnown(`Key: ${DECODED.slice(0, n)}${rest}`, 'letters');
+  assert.equal(maskText('Vc5-me'), '******');
+  for (const n of [8, 11]) followKnown(TWICE.slice(0, n), 'twice');
+  assert.equal(maskText('Vd6-la'), '******');
+  // Where the text says itself that it is a part, one look is enough.
+  assert.equal(maskText('Vb4-ha of Wa3-copper'), '****** of Wa3-copper');
+  addSecret(['Wa3-copper51q', 'Wb9-silver40r', 'Wc2-bronze38s']);
+  followKnown('Wa3-c\u25cf\u25cf\u25cf\u25cf', 'field');
+  assert.equal(maskText('Wa3-copper'), '******');
+  followKnown('ver40r +++ Wb9-sil', 'ticker');
+  assert.equal(maskText('Go er40r, Wb9-si'), 'Go ******, ******');
+  // And one that is written from its end on.
+  for (const n of [4, 6, 8]) followKnown(`${'Wc2-bronze38s'.slice(-n)} is it`, 'end');
+  assert.equal(maskText('Go onze38s'), 'Go ******');
+  assert.equal(maskText('Wc2-bron'), 'Wc2-bron');
+  // Behind other words each time, or the whole of it with a word of the page's own, it is none.
+  for (const [n, front] of [
+    [6, 'One: '],
+    [8, 'Two: '],
+    [13, 'Three: '],
+  ] as const)
+    followKnown(front + ONCE.slice(0, n), 'once');
+  assert.equal(maskText('Ve7-wi'), 'Ve7-wi');
+});
+
+test('a text that shows signs for the letters to come, or the rest of a value at its other end, loses that part', () => {
+  addSecret('Wf8-orchard52v');
+  assert.equal(maskText('Key: Wf8-orch\u2022\u2022\u2022'), 'Key: ******\u2022\u2022\u2022');
+  assert.equal(maskText('chard52v Wf8-or'), '****** ******');
+  assert.equal(maskText('Key: Wf8-orch'), 'Key: Wf8-orch', "as it may be a word of the page's own");
 });
 
 test('one that an element writes in groups letter by letter is followed too, in capitals, and by a test that knows it only later', () => {

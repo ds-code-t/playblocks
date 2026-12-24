@@ -16,6 +16,12 @@ function unpacked(bytes: Buffer): string | undefined {
   }
 }
 
+/** Whether a packed file is such a trace, and a text in it is one of these. */
+export function perfTraceHolds(packed: Buffer, holds: (text: string) => boolean): boolean {
+  const text = unpacked(packed);
+  return !!text?.startsWith(BEGINS) && holds(text);
+}
+
 /**
  * The bytes of such a trace, each line in which a secret stands (`places`) as `mask` gives it; undefined for
  * one that holds none, and for any other file.

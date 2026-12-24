@@ -117,6 +117,8 @@ export interface Masked {
   value: string;
   /** Masked whatever its case. */
   anyCase: boolean;
+  /** It is a piece of a secret, as a page showed one. */
+  part?: true;
   /** Its longest stretch that every writing leaves as it is (`sureOf`), kept once it was asked. */
   sure?: string;
 }
@@ -252,9 +254,14 @@ const bare = (text: string): string | null => {
   return tags || unseen ? text.replace(pattern(unseen ? BETWEEN : TAG, 'g'), '') : null;
 };
 
+/** A masked value as something is looked through for it: with `least`, how it begins too, from so many of its letters on. */
+export type Hidden = Masked & { least?: number };
+
 /** Whether a text holds a masked value, in any way a file writes it. */
-export function holdsValue(said: string, m: Masked): boolean {
-  const { value, anyCase } = m;
+export function holdsValue(said: string, m: Hidden): boolean {
+  const { value, anyCase, least } = m;
+  // What holds a longer beginning, or the whole, holds the shortest.
+  if (least) return holdsValue(said, { value: value.slice(0, least), anyCase });
   const { text } = seenLetters(said);
   if (!value || !mayHold(text, m)) return false;
   if (!anyCase && /^[\w-]*$/.test(value)) return text.includes(value);

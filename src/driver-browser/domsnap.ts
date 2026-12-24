@@ -259,8 +259,8 @@ export interface DomTree {
   addresses: [string, string][];
   /** The elements a drawing cannot draw from the tree, with the box the markup gives them. */
   undrawable: DrawnPart[];
-  /** Whether anything stands in an open shadow root, and in a closed one. */
-  shadow: { open: boolean; closed: boolean };
+  /** Whether anything stands in an open shadow root, and a node in each closed one (`closedIn`). */
+  shadow: { open: boolean; closed: number[] };
   url: string;
   title: string;
   scroll: { x: number; y: number };
@@ -675,6 +675,27 @@ function unnamedButtons(reply: DsReply, closedRoots: boolean): number[] {
       const unnamed =
         type >= 0 && is(own[type * 2 + 1], /^(submit|reset)$/i) && !names.some((a) => is(a, /^value$/i));
       return unnamed ? [N.backendNodeId[i]] : [];
+    });
+  });
+}
+
+/**
+ * A node in each closed shadow root of the reply, by DevTools' number for it: which names the root, since the
+ * reply says that a node is in one and not in which. That is a root of the element around it: of one that is in no
+ * closed root itself, and in one, of a custom element.
+ */
+function closedIn(reply: DsReply): number[] {
+  return reply.documents.flatMap(({ nodes: N }) => {
+    const { index = [], value = [] } = N.shadowRootType ?? {};
+    const inside = new Set(index.filter((_, k) => reply.strings[value[k]!] === 'closed'));
+    const hosts = new Set<number>();
+    return [...inside].flatMap((i) => {
+      const host = N.parentIndex[i]!;
+      // What stands in a root comes before what its element is given.
+      if (hosts.has(host) || (inside.has(host) && !reply.strings[N.nodeName[host]!]?.includes('-')))
+        return [];
+      hosts.add(host);
+      return [N.backendNodeId[i]!];
     });
   });
 }
@@ -3392,7 +3413,6 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     return { html, skippedHits: skipped, held };
   };
   const d0 = reply.documents[0];
-  const inShadow = (kind: string) => docs.some((nodes) => nodes.some((n) => n.shadow === kind));
   return {
     points,
     write: (met) => (markup ??= writeMarkup(met)),
@@ -3404,7 +3424,10 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     canvases,
     addresses,
     undrawable,
-    shadow: { open: inShadow('open'), closed: inShadow('closed') },
+    shadow: {
+      open: docs.some((nodes) => nodes.some((n) => n.shadow === 'open')),
+      closed: closedIn(reply),
+    },
     url: str(d0?.documentURL),
     title: str(d0?.title),
     scroll: { x: (d0?.scrollOffsetX ?? 0) / scale, y: (d0?.scrollOffsetY ?? 0) / scale },
@@ -3453,6 +3476,9 @@ const DRAWN_ATTRIBUTES: Record<string, RegExp> = {
   label: /^(OPTION|OPTGROUP)$/,
 };
 
+/** What a text stands in that no style draws. */
+const NEVER_DRAWN = /^(?:SCRIPT|STYLE|TEMPLATE|NOSCRIPT|TITLE)$/i;
+
 /**
  * Where the reply's page draws a text or holds a typed value that shows what is sought: a text node
  * (the text as written, and as drawn, and texts in a row that show it together), a text box, a text
@@ -3460,17 +3486,25 @@ const DRAWN_ATTRIBUTES: Record<string, RegExp> = {
  * document of the reply is searched, shadow roots and same-process frames included. A hit is a box
  * in its own document's window, in the reply's pixels (the screen's). `frames` names, for each
  * further document, the frame element that holds it; `hosts` are the frame elements whose document
- * is not in the reply (another process).
+ * is not in the reply (another process), `closed` a node in each closed shadow root (`closedIn`), and
+ * `away` the texts that show it and are not drawn now.
  */
 export function textShowing(
   reply: DsReply,
   sought: Sought,
-): { hits: Hit[]; frames: Map<number, FrameElement>; hosts: FrameElement[] } {
+): {
+  hits: Hit[];
+  frames: Map<number, FrameElement>;
+  hosts: FrameElement[];
+  closed: number[];
+  away: FrameElement[];
+} {
   const S = reply.strings;
   const str = (i: number | undefined) => (i === undefined || i < 0 ? '' : (S[i] ?? ''));
   const hits: Hit[] = [];
   const frames = new Map<number, FrameElement>();
   const hosts: FrameElement[] = [];
+  const away: FrameElement[] = [];
   reply.documents.forEach((d, doc) => {
     const N = d.nodes;
     const L = d.layout;
@@ -3516,6 +3550,8 @@ export function textShowing(
       )
         p = N.parentIndex[p];
       if (p >= 0 && str(N.nodeName[p]) === 'SELECT') add(p);
+      else if (p >= 0 && !NEVER_DRAWN.test(str(N.nodeName[p])))
+        away.push({ backend: N.backendNodeId[ni], doc, zoom: zoomOf(p) });
     };
     const framed = new Set<number>();
     N.contentDocumentIndex?.index.forEach((ni, k) => {
@@ -3558,7 +3594,7 @@ export function textShowing(
           addDrawn(ni);
     });
   });
-  return { hits, frames, hosts };
+  return { hits, frames, hosts, closed: closedIn(reply), away };
 }
 
 /**

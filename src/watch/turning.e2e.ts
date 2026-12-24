@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
 import { chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
+import { boxesShowing } from '../driver-browser/index.ts';
 import { feedOf } from './index.ts';
 // Hands the feed the masking it is made for.
 import '../steps/index.ts';
@@ -112,6 +113,23 @@ const TOLD: Record<string, { html: string; says: string[] }> = {
   },
 };
 
+test('what turns in a closed shadow root is told once a read of the page has named that root', async (t) => {
+  const open = await pageOf(t);
+  const page = await open(
+    `<x-card></x-card><script>{
+      const r = document.querySelector('x-card').attachShadow({ mode: 'closed' });
+      r.innerHTML = '<style>${GO} p { animation: go 9s infinite }</style><p>Key</p><x-in></x-in>';
+      r.querySelector('x-in').attachShadow({ mode: 'closed' }).innerHTML = '<style>${GO} b { display: block; animation: go 9s infinite }</style><b>Inner</b>';
+    }</script>`,
+  );
+  assert.deepEqual(await said(page), []);
+  const { closed } = await boxesShowing(page, { holds: () => false });
+  assert.equal(closed.length, 2);
+  const names = () => feedOf(page).newRoots({ open: false, closed });
+  assert.deepEqual([await names(), await names()], [true, false], 'new once');
+  assert.deepEqual((await said(page)).sort(), ['Inner', 'Key']);
+});
+
 test('the stamp says what turns by itself on the page, in its frames and its open shadow roots', async (t) => {
   const open = await pageOf(t);
   for (const [what, { html, says }] of Object.entries(TOLD)) {
@@ -170,6 +188,54 @@ test('while a view transition runs, waiting for its page too, anything may have 
     await page.evaluate('over.then(() => {})');
     assert.deepEqual(await said(page), [], what);
   }
+});
+
+test('while an accordion opens or shuts, anything may have moved, and once it is over something has changed', async (t) => {
+  const open = await pageOf(t);
+  const page = await open(`<style>
+      details::details-content { height: 0; overflow: clip; transition: height .4s, content-visibility .4s allow-discrete }
+      details[open]::details-content { height: 90px }
+    </style><details id="d"><summary>More</summary>Words</details><details id="e" style="display: contents"><summary>Plain</summary>Words</details><p>Key</p>`);
+  assert.deepEqual(await said(page), []);
+  for (const does of ['d.open = true', 'd.open = false']) {
+    await page.evaluate(does);
+    const [first, then] = [await turns(page), await turns(page)];
+    assert.deepEqual([first.length, first[0]!.says], [1, undefined], does);
+    assert.notEqual(first[0]!.leg, then[0]!.leg);
+    const before = (await feedOf(page).stamp())!;
+    const at = Date.now();
+    await page.waitForTimeout(700);
+    assert.ok(await feedOf(page).changedSince(at), 'its end is a change');
+    const after = (await feedOf(page).stamp())!;
+    assert.deepEqual(after.turns, [], does);
+    assert.notEqual(after.content, before.content);
+  }
+  // One whose style takes no time moves nothing by itself.
+  await page.addStyleTag({ content: '#e::details-content { transition: none }' });
+  await page.evaluate('e.open = true');
+  assert.deepEqual(await said(page), []);
+});
+
+test('a page where many rows fade costs as much as its rows, not as their square', async (t) => {
+  const open = await pageOf(t);
+  const cost = async (rows: number): Promise<number> => {
+    const page = await open(
+      `<style>@keyframes f { to { opacity: .4 } } p { margin: 0; font-size: 2px; animation: f .4s infinite alternate }</style>${'<p>Row</p>'.repeat(rows)}`,
+    );
+    await feedOf(page).keep('log');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Performance.enable');
+    const spent = async () =>
+      (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'ScriptDuration')!.value;
+    await page.waitForTimeout(500);
+    const from = await spent();
+    await page.waitForTimeout(1500);
+    const took = (await spent()) - from;
+    await page.close();
+    return took;
+  };
+  const [few, many] = [await cost(100), await cost(1000)];
+  assert.ok(many < 25 * few, `${few} s for 100 rows, ${many} s for 1000`);
 });
 
 test('of a page where more turns than is told of, anything may have moved', async (t) => {

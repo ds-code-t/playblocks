@@ -234,7 +234,7 @@ test('a line that goes through rows does not read a still page for each, and one
   );
 });
 
-test('a look a line keeps stands three seconds at most, and not at all beside a closed shadow root', async (t) => {
+test('a look a line keeps stands three seconds at most, beside a closed shadow root too, and not over a change in it', async (t) => {
   const page = await newPage(t);
   await page.setContent('<p>Still</p><div id="host"></div>');
   const driver = new BrowserDriver(page);
@@ -263,9 +263,14 @@ test('a look a line keeps stands three seconds at most, and not at all beside a 
   t.mock.method(Date, 'now', () => now + 3500);
   assert.equal(await readsAfter(look, 1), 1);
   t.mock.restoreAll();
-  // No observer sees what changes in a closed root.
+  // What changes in a closed root is told once a read has listed that root, which is read once more then.
   await page.evaluate(
-    "document.getElementById('host').attachShadow({ mode: 'closed' }).innerHTML = '<p>In</p>'",
+    "window.inside = document.getElementById('host').attachShadow({ mode: 'closed' }); inside.innerHTML = '<p>In</p>'",
   );
-  assert.equal(await readsAfter(lineOf(), 9), 9);
+  const beside = lineOf();
+  assert.equal(await readsAfter(beside, 6), 6);
+  assert.equal(await readsAfter(beside, 4), 0);
+  await page.evaluate("inside.querySelector('p').textContent = 'In again'");
+  assert.equal(await readsAfter(beside, 1), 1);
+  assert.match(JSON.stringify(last), /In again/);
 });

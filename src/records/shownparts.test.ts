@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { addSecret } from '../template/index.ts';
 import type { StampedEvent } from './events.ts';
-import { maskedPerfTrace } from './perftrace.ts';
+import { maskedPerfTrace, perfTraceHolds } from './perftrace.ts';
 import { cutInPage, cutInRow, ShownParts } from './shownparts.ts';
 import { hashSecret, toldOf } from './told.ts';
 
@@ -105,4 +105,11 @@ test("Chrome's trace of a failure is masked in the lines that hold a secret, and
   const cut = gzipSync(trace).subarray(0, 60);
   for (const none of [Buffer.from(trace), cut])
     assert.equal(maskedPerfTrace(none, places, String), undefined);
+  const holds = (text: string) => text.includes('Kv7-abc');
+  assert.deepEqual(
+    [gzipSync(trace), gzipSync('{"k":"Kv7-abc"}'), Buffer.from(trace), cut].map((f) =>
+      perfTraceHolds(f, holds),
+    ),
+    [true, false, false, false],
+  );
 });

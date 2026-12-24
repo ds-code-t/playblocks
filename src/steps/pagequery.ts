@@ -38,7 +38,7 @@ function engineSource(): string {
     names: KIND_ATTRS,
   })};
   // A document's own tree is as it was while the feed's count stands; a shadow root's insides are read
-  // again in each task (the count holds no change in a closed root, nor in one made late and not looked for).
+  // again in each task (the count holds no change in a closed one or a late one until a read has named it).
   const book = (${fn(keyBook)})(BOOK, (root) => {
     const m = marksOf(root.nodeType === 9 ? root : root.ownerDocument || document);
     return root.nodeType === 9 ? m.any : 't' + m.turn;

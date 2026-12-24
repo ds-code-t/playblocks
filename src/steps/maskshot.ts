@@ -33,9 +33,13 @@ import { decodePng, whereUnlike } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { showsNow, type Snapshot, useKeptWords } from '../snapshot/index.ts';
 import {
+  bareOf,
+  edgesOf,
   fieldsTogether,
   halfTyped,
+  type Hidden,
   holdsValue,
+  knownApart,
   MASK,
   maskedStretches,
   maskStamp,
@@ -49,36 +53,39 @@ import { pageStamp } from './capture.ts';
 const maskedParts = (text: string, only?: Hidden[]) =>
   maskedStretches(text, false, only).map(([from, to]): [number, number] => [from, to]);
 
-type Hidden = ReturnType<typeof screenMasks>[number];
-
 const isOne = (a: ShownNode, b: ShownNode) => a.backend === b.backend && a.frame === b.frame;
 
-/** What a page's texts are looked through for: any of these values. */
-export const sought = (values: Hidden[]): Sought => ({
-  holds: (text) => values.some((m) => holdsValue(text, m)),
-  across: (texts) => maskedParts(texts, values),
-  together: (fields) => fieldsTogether(fields, values).keys(),
-});
+/**
+ * What a page's texts are looked through for: any of these values, a long one in groups or in capitals too, which
+ * nobody may have heard the page say yet, and a part of one that a text shows so far.
+ */
+export const sought = (values: Hidden[]): Sought => {
+  const edges = edgesOf(values);
+  const apart = [...new Set(values.map((m) => bareOf(m.value)))].filter(knownApart);
+  const inGroups = (text: string) => {
+    const letters = apart.length && /\p{N}/u.test(text) ? bareOf(text) : '';
+    return !!letters && apart.some((value) => letters.includes(value));
+  };
+  return {
+    holds: (text) =>
+      values.some((m) => holdsValue(text, m)) || inGroups(text) || edges(text, 'seen').length > 0,
+    across: (texts) => maskedParts(texts, values),
+    together: (fields) => fieldsTogether(fields, values).keys(),
+  };
+};
 
 /** What a page's texts are looked through for: a masked value, or the letters of one typed at this moment. */
 function hiding(): Sought | undefined {
-  const holds = holdsMasked();
-  return (
-    holds && {
-      holds,
-      across: (texts) => maskedParts(texts),
-      together: (fields) => fieldsTogether(fields, screenMasks()).keys(),
-    }
-  );
-}
-
-/** Whether a text shows a masked value; nothing to ask when no value is masked. */
-function holdsMasked(): ((text: string | undefined) => boolean) | undefined {
   const masks = screenMasks();
   if (!masks.length) return undefined;
+  const of = sought(masks);
   // A secret typed as the picture is taken: the letters that stand there so far.
   const half = halfTyped();
-  return (text) => !!text && (masks.some((m) => holdsValue(text, m)) || half(text));
+  return {
+    ...of,
+    holds: (text) => !!text && (of.holds(text) || half(text)),
+    across: (texts) => maskedParts(texts),
+  };
 }
 
 /** An element of an app's window as it was read, as far as a picture of the window asks. */
@@ -244,7 +251,10 @@ async function cameOrWent(
   since: number,
   standing = false,
 ): Promise<{ passed: boolean; unseen: boolean }> {
-  const told = (e?: ChangeEntry) => [e?.text, e?.name, e?.value].some((said) => said?.includes(MASK));
+  // Of a field that held one once no entry says what it holds.
+  const told = (e?: ChangeEntry) =>
+    [e?.text, e?.name, e?.value].some((said) => said?.includes(MASK)) ||
+    (e?.value === '[redacted]' && !e.dots);
   const feed = feedOf(page);
   const passed = (await feed.changes(since)).some(told);
   if (!passed && !standing) return NONE;
@@ -268,7 +278,8 @@ function moving(page: Page, at: number, boxes: PictureBox[]): boolean {
  * Where what shows a masked value stood in the frames since a moment, where that is not one place alone: a
  * script, a style, a drawing or a `<marquee>` may take it away and back between two asks. These nodes are
  * looked at from now on; in a frame, or where something is zoomed, nothing tells which part of the picture one
- * that moved was in. `sure`: each of them was looked at all that time.
+ * that moved was in. One that is not drawn at either ask stood somewhere all the same where a style showed it
+ * between them. `sure`: each of those drawn was looked at all that time.
  */
 async function strayed(
   page: Page,
@@ -277,10 +288,10 @@ async function strayed(
 ): Promise<{ been: PictureBox[]; sure: boolean }> {
   const ago = Date.now() - since;
   const trails = await feedOf(page).trails(nodes, since);
-  const sure = nodes.every((_, i) => (trails[i]?.ago ?? 0) >= ago);
+  const sure = nodes.every((n, i) => n.away || (trails[i]?.ago ?? 0) >= ago);
   const been = trails.flatMap((trail, i) => {
-    if (!trail || trail.still) return [];
-    const { out } = nodes[i];
+    const { out, away } = nodes[i];
+    if (!trail?.round || (trail.still && !away)) return [];
     if (!out) return [EVERYWHERE];
     const [left, top, right, bottom] = trail.round;
     return [
@@ -304,18 +315,27 @@ const TRAILS = 50;
  * where one stood meanwhile. An ask reads the page again when its change feed says something changed since the
  * last read, and always while a value shows or stands in what a style moves, which it may with nothing
  * changing; `shown` is how many boxes the last read found, and `nodes` what shows them. Of a picture that nobody
- * asked for, and that may be older than the ask before, it is told when it was `taken`.
+ * asked for, and that may be older than the ask before, it is told when it was `taken`: of one older than the first
+ * ask of all nothing tells where a value stood in it. A closed shadow root is followed from the first ask that finds
+ * it: until then what came and went there was told nobody (`unheard`).
  */
 export function maskCover(
   page: Page,
   on: boolean,
-): { cover: (taken?: number) => Promise<Unshown>; shown: () => number; nodes: () => ShownNode[] } {
+): {
+  cover: (taken?: number) => Promise<Unshown>;
+  shown: () => number;
+  nodes: () => ShownNode[];
+  unheard: () => boolean;
+} {
+  let unheard = false;
   let last:
     | { at: number; stamp: string | undefined; boxes: PictureBox[]; nodes: ShownNode[]; turns: Turns[] }
     | undefined;
   return {
     shown: () => last?.boxes.length ?? 0,
     nodes: () => last?.nodes ?? [],
+    unheard: () => unheard,
     cover: async (taken = Infinity) => {
       if (!on || !hiding()) return { boxes: [], passed: false };
       const at = Date.now();
@@ -324,12 +344,18 @@ export function maskCover(
       const now = await pageStamp(page).catch(() => undefined);
       const stamp = now?.any;
       const changed = !!last && (stamp === undefined || stamp !== last.stamp);
-      const { passed, unseen } = changed ? await cameOrWent(page, last!.at).catch(() => NONE) : NONE;
+      const older = !last && taken < at;
+      const { passed, unseen } =
+        changed || older ? await cameOrWent(page, last?.at ?? taken, older).catch(() => NONE) : NONE;
       const sought = hiding();
       if (!sought) return { boxes: [], passed: false };
       const turns = turnsIn(now?.turns, sought);
-      const { boxes, nodes } =
-        !last || changed || turns || last.boxes.length ? await boxesShowing(page, sought) : last;
+      const read =
+        !last || changed || turns || last.boxes.length ? await boxesShowing(page, sought) : undefined;
+      const { boxes, nodes } = read ?? last!;
+      const fresh =
+        !!read?.closed.length && (await feedOf(page).newRoots({ open: false, closed: read.closed }));
+      unheard ||= fresh;
       const then = last?.nodes ?? [];
       const both = [...then, ...nodes.slice(0, TRAILS).filter((n) => !then.some((t) => isOne(t, n)))];
       const since = Math.min(last?.at ?? at, taken);
@@ -341,13 +367,16 @@ export function maskCover(
       // What a style moves may end its way as it is read: which way it is on is asked again after it.
       const after = turns ? await pageStamp(page).catch(() => undefined) : now;
       const seen = [now?.turns, after?.turns];
-      const turned = unseen || turnedIn([...(last?.turns ?? []), ...seen], sought);
+      const turned =
+        unseen ||
+        (older && (passed || turns || boxes.length > 0)) ||
+        turnedIn([...(last?.turns ?? []), ...seen], sought);
       const how = {
         ...(turned ? { turned } : {}),
         ...(last && been.length ? { been, ...(before ? { before } : {}) } : {}),
       };
       last = { at, stamp, boxes, nodes: nodes.slice(0, TRAILS), turns: seen };
-      return { boxes, passed: moving(page, at, boxes) || passed, ...how };
+      return { boxes, passed: moving(page, at, boxes) || passed || fresh, ...how };
     },
   };
 }
@@ -455,7 +484,7 @@ async function paintedAs(png: Buffer, page: Page, written: number): Promise<Buff
   if (px === undefined) return undefined;
   // What a page writes letter by letter is found to be a secret by its log, read first.
   const { passed, unseen } = await cameOrWent(page, since, true);
-  const { cover, nodes } = maskCover(page, true);
+  const { cover, nodes, unheard } = maskCover(page, true);
   const asked = [await cover(), await cover()];
   // Where it stood in the picture before, it may be no more: something of the test's end may have cleared a field.
   const stands = (box: PictureBox) => asked.some((a) => a.boxes.some((b) => samePlaces([b], [box])));
@@ -463,11 +492,13 @@ async function paintedAs(png: Buffer, page: Page, written: number): Promise<Buff
   if (left.length) asked.push({ boxes: left, passed: false });
   if (passed || (await openedSince(page, since))) asked.push({ boxes: [], passed: true });
   // Which way a style moved it when that picture was taken, nobody asked. Nor is it known where one stood that
-  // something may have moved since, unless it was looked at from then on.
+  // something may have moved since, unless it was looked at from then on, nor what came and went in a closed
+  // shadow root that nobody followed.
   const sought = hiding();
   const { been, sure } = await strayed(page, nodes(), since);
   if (
     unseen ||
+    unheard() ||
     (sought && turnsIn((await pageStamp(page))?.turns, sought)) ||
     (!sure && (await feedOf(page).changedSince(since)))
   )

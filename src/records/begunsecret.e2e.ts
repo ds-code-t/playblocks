@@ -182,6 +182,20 @@ test('page', async ({ page }, info) => {
   throw new Error('over');
 });
 test('page told', () => keep(keys.page));
+// A picture written as a text: no page kept, nor anything else of the test but Chrome's trace, has what it says.
+const drawn = ${apart('Kv7-drawn-quokka-6')};
+test('drawn', async ({ page }, info) => {
+  if (info.retry) return;
+  await open(page, '<button>Go</button>');
+  await page.evaluate((key) => {
+    const img = document.createElement('img');
+    img.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"><text y="20">' + key + '</text></svg>';
+    document.body.append(img);
+  }, drawn);
+  await pb('click the "Go" Button');
+  throw new Error('over');
+});
+test('drawn told', () => keep(drawn));
 for (const n of ${JSON.stringify(AT)}) {
   const key = ${apart('Kv7-long-')} + n + ${apart('-quokka')};
   test('long ' + n, async ({}, info) => {

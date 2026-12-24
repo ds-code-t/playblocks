@@ -535,7 +535,10 @@ test('a secret that a test types in parts goes from its calls, and from the fiel
   assert.deepEqual(filled.left, [6, 7, 8], 'the page after the last call has none');
 
   // A key at a time into one field, with others between: a key that is a name is no letter.
-  const keys: [string, Record<string, string>][] = [...'Kv7-abc-qZ'].map((key) => ['keyboardPress', { key }]);
+  const keys: [string, Record<string, string>][] = [...'Kv7-abc-qZ'].map((key) => [
+    'keyboardPress',
+    { key: key === 'K' ? 'Shift+K' : key },
+  ]);
   keys.splice(4, 0, ['keyboardPress', { key: 'Shift' }]);
   const pressed = masked(
     t,

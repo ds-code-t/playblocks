@@ -61,6 +61,14 @@ test('fields that hold a value together are known by what they hold in a row, an
   assert.deepEqual(at('Ada', 'LIC-TR4V', 'Q9ZK', '2MW7 (new)'), [1, 2, 3], 'words of their own beside it');
   assert.deepEqual(at('tr4v', '3', 'q9zk', '2mw7'), [], 'something else between two');
   assert.deepEqual([...fieldsTogether(['4', '1'], [{ value: '41' }])], [], 'too few letters to tell');
+  // How one begins that its page writes letter by letter, as far as it has come.
+  const begun = [{ ...key[0]!, least: 3 }];
+  assert.deepEqual(
+    ['TR4V|q9|', 'TR4V|q9z|', 'TR4V||', 'TR|4||', 'TR|4V|'].map((row) => [
+      ...fieldsTogether(row.split('|'), begun).keys(),
+    ]),
+    [[0, 1], [0, 1], [], [], [0, 1]],
+  );
   assert.deepEqual(
     [...fieldsTogether(['LIC-TR4V', '', 'q9zk/2', 'MW7.'], key).values()].map(({ part }) => part),
     ['TR4V', '', 'q9zk/2', 'MW7'],

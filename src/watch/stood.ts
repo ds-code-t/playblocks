@@ -93,6 +93,8 @@ export function stoodKeeper(
   isSecret: (el: Element) => boolean,
   styledLetters: (text: string, transform: string) => string,
   roots: () => ShadowRoot[],
+  /** The shadow root of an element, a closed one that was taken up too. */
+  rootIn: (el: Element) => ShadowRoot | null,
   contentWords: (el: Element, content: string) => string | undefined,
   clipsAll: (clip: string, clipPath: string) => boolean,
   /** Whether words drawn so are seen (`src/driver/ink.ts`). */
@@ -150,9 +152,16 @@ export function stoodKeeper(
   const isElement = (n: Node): n is Element => n.nodeType === 1;
   const keptOf = (el: Element) => here.get(numberOf(el));
 
+  /** The slot that something is given to; that of a closed root it does not say itself. */
+  const slotOf = (n: Element | Text): HTMLSlotElement | null => {
+    if (n.assignedSlot) return n.assignedSlot;
+    const root = n.parentElement && rootIn(n.parentElement);
+    if (root?.mode !== 'closed') return null;
+    return Array.from(root.querySelectorAll('slot')).find((s) => s.assignedNodes().includes(n)) ?? null;
+  };
   /** The element something stands in as a person sees it: its shadow root's host, the slot it is given to. */
   const around = (n: Node): Element | null => {
-    const slot = (n as Element | Text).assignedSlot;
+    const slot = slotOf(n as Element | Text);
     const up = n.parentNode;
     return slot ?? (up && isElement(up) ? up : ((up as ShadowRoot | null)?.host ?? null));
   };
@@ -379,18 +388,18 @@ export function stoodKeeper(
   };
   const hasFocus = (el: Element): boolean => {
     let at = document.activeElement;
-    while (at && at !== el && at.shadowRoot) at = at.shadowRoot.activeElement;
+    for (let inner = at; inner && at !== el; inner = rootIn(inner)?.activeElement ?? null) at = inner;
     return at === el && el !== document.body;
   };
   /** PlayBlocks' own, which no page wrote. */
   const ours = (el: Element): boolean => el.id === 'pb-layer' || el.hasAttribute('data-pb-overlay');
   const writes: Writes<Element> = {
-    inner: (el) => (el.localName === 'slot' && assigned(el).length ? [] : (el.shadowRoot ?? el).children),
-    given: (el) => (el.shadowRoot ? el.children : undefined),
+    inner: (el) => (el.localName === 'slot' && assigned(el).length ? [] : (rootIn(el) ?? el).children),
+    given: (el) => (rootIn(el) ? el.children : undefined),
     kind(el) {
       if (ours(el)) return 'none';
       if (el.localName === 'slot') return 'slot';
-      return LEFT_OUT.has(el.localName) || (el.parentElement?.shadowRoot && !el.assignedSlot)
+      return LEFT_OUT.has(el.localName) || (el.parentElement && rootIn(el.parentElement) && !slotOf(el))
         ? 'out'
         : 'kept';
     },
@@ -402,8 +411,8 @@ export function stoodKeeper(
   };
   /** The marks of an element in which the page wrote others than those that stand in it here. */
   const wrote = (el: Element): string => {
-    let others = !!el.shadowRoot;
-    for (let c = (el.shadowRoot ?? el).firstElementChild; c && !others; c = c.nextElementSibling)
+    let others = !!rootIn(el);
+    for (let c = (rootIn(el) ?? el).firstElementChild; c && !others; c = c.nextElementSibling)
       others = c.localName === 'slot' || LEFT_OUT.has(c.localName);
     if (!others) return '';
     return wroteIn(el, writes, marks, DROPPED)
@@ -457,7 +466,7 @@ export function stoodKeeper(
     };
     const given = el.localName === 'slot' ? assigned(el) : [];
     if (given.length) for (const n of given) add(n);
-    else for (let n = (el.shadowRoot ?? el).firstChild; n; n = n.nextSibling) add(n);
+    else for (let n = (rootIn(el) ?? el).firstChild; n; n = n.nextSibling) add(n);
     return { has, kids };
   };
 
@@ -641,9 +650,11 @@ export function stoodKeeper(
       if (keptOf(el)) shown(el);
       ran.add(el);
     }
-    // One that has ended leaves its element as its styles have it.
+    // One that has ended leaves its element as its styles have it: the browser looks through all of the page's for
+    // each element it is asked of, so the list just taken is asked.
+    const has = new Set(all.map((a) => (a.effect as KeyframeEffect | null)?.target));
     for (const el of ran) {
-      if (el.getAnimations().length) continue;
+      if (has.has(el)) continue;
       ran.delete(el);
       if (keptOf(el)) shown(el);
     }
@@ -667,7 +678,7 @@ export function stoodKeeper(
       };
       /** What is given to a component now shows in its slots, and what a slot shows by itself only where it is given nothing. */
       const slotsOf = (host: Element | null) => {
-        for (const s of host?.shadowRoot?.querySelectorAll('slot') ?? []) {
+        for (const s of (host && rootIn(host))?.querySelectorAll('slot') ?? []) {
           rewrite.add(s);
           if (s.firstElementChild) rewrite.add(s.parentElement ?? host!);
         }

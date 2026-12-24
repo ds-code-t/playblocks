@@ -35,8 +35,17 @@ import {
   type Masked,
   maskAll,
 } from './masking.ts';
+import { edgesOf } from './edges.ts';
 import { fieldsTogether } from './pieces.ts';
-import { maskAs, maskBeginnings, maskedBeginnings, maskedValues, maskStamp, onSecret } from './resolve.ts';
+import {
+  maskAs,
+  maskBeginnings,
+  maskedBeginnings,
+  maskedValues,
+  maskEndings,
+  maskStamp,
+  onSecret,
+} from './resolve.ts';
 
 /** A page still answers the last key this long after it, when it asked nothing (ms). */
 const TAIL_MS = 300;
@@ -147,8 +156,19 @@ function follow(text: string): void {
 const KNOWN = 6;
 /** Those the test knows that no page was seen to write letter by letter, by its masks as they are now. */
 let known:
-  | { stamp: number; owner?: object; all: { value: string; as: string; apart: boolean }[] }
+  | {
+      stamp: number;
+      owner?: object;
+      all: { value: string; as: string; way: Way; ends: boolean }[];
+      edges: ReturnType<typeof edgesOf>;
+    }
   | undefined;
+/** A value is looked for as it is written, a long one by its letters and digits alone too (`knownApart`). */
+type Way = 'written' | 'apart';
+/** Those whose endings are masked too, since a page writes them from their end on, or lets them go round. */
+const ended = new Set<string>();
+/** A text from its end on. */
+const turned = (text: string): string => [...text].reverse().join('');
 /** The words that held letters of each in one element, and how many each time. */
 const knownSeen = new Map<string, Map<string, number[]>>();
 /** What each element that says one thing after the other said last, for a secret the test knows only later. */
@@ -158,9 +178,11 @@ const LATELY = { texts: 12, elements: 300, letters: 300 };
 
 /**
  * What an element of a page says, before it is masked: a secret the test knows that the page writes letter by
- * letter by itself. It is told by three different beginnings in the same words of that element, the longest of
- * them the whole of it, or six letters with a digit among them: fewer, or a word, may be the page's own
- * (`Welcome`, of `Welcome1`), and so may be what each row of a list says (`item-1`, `item-12`). From then on how
+ * letter by itself. It is told by three different beginnings behind the same words of that element, the longest of
+ * them the whole of it, or six letters with a digit among them; or by two such long ones, more than half of it.
+ * Fewer, or a word, may be the page's own (`Welcome`, of `Welcome1`), and so may be what each row of a list says
+ * (`item-1`, `item-12`). One look is enough where the text itself says that it is a part (`edgesOf`: dots for the
+ * letters to come, a key that goes round). So is one told that is written from its end on. From then on how
  * it begins is masked too, in what was kept before as well. A long one is told by its letters and digits, since
  * a page may write it in groups or in capitals; one it says whole so is that secret at once (`pageSays`).
  */
@@ -182,8 +204,26 @@ export function followAgain(): void {
   for (const [element, texts] of lately)
     for (const text of texts) {
       pageSays(() => text);
-      if (texts.length > 2) followIn(text, element);
+      if (texts.length > 1) followIn(text, element);
     }
+}
+
+/**
+ * How many of a value's first letters an element said so far, each number once, where most of them stand behind the
+ * same words: what stands behind them may be other signs each time (dots for those to come, a cursor, any letters).
+ */
+function begunHere(text: string, letters: string, seen: Map<string, number[]>): number[] {
+  let most = 0;
+  let at = 0;
+  for (let i = text.indexOf(letters[0]!); i >= 0; i = text.indexOf(letters[0]!, i + 1)) {
+    let n = 1;
+    while (n < letters.length && text[i + n] === letters[n]) n++;
+    if (n > most) [most, at] = [n, i];
+  }
+  const front = text.slice(0, at).replace(/\d+/g, '0');
+  const had = seen.get(front) ?? [];
+  if (most && !had.includes(most)) seen.set(front, [...had, most]);
+  return seen.get(front) ?? [];
 }
 
 function followIn(text: string, element: string): void {
@@ -191,40 +231,63 @@ function followIn(text: string, element: string): void {
     const owner = getTestScope();
     if (known?.owner !== owner) knownSeen.clear();
     const begun = new Set(maskedBeginnings().map((m) => m.value));
-    const all = maskedValues()
-      .filter(({ value }) => value.length >= KNOWN && !begun.has(value))
-      .flatMap(({ value }) => {
-        const [as, letters] = [value.toLowerCase(), bareOf(value)];
-        return [
-          { value, as, apart: false },
-          ...(knownApart(letters) ? [{ value, as: letters, apart: true }] : []),
-        ];
-      });
-    known = { stamp: maskStamp(), owner, all };
+    const values = maskedValues().filter(({ value, part }) => value.length >= KNOWN && !part);
+    const all = values.flatMap(({ value }) => {
+      const [written, letters] = [value.toLowerCase(), bareOf(value)];
+      const ways: Way[] = knownApart(letters) ? ['written', 'apart'] : ['written'];
+      const sides = [...(begun.has(value) ? [] : [false]), ...(ended.has(value) ? [] : [true])];
+      return sides.flatMap((ends) =>
+        ways.map((way) => {
+          const as = way === 'apart' ? letters : written;
+          return { value, as: ends ? turned(as) : as, way, ends };
+        }),
+      );
+    });
+    known = { stamp: maskStamp(), owner, all, edges: edgesOf(values) };
   }
-  const { all, owner } = known;
+  const { all, owner, edges } = known;
   if (!all.length) return;
-  const said = { as: text.toLowerCase(), apart: bareOf(text) };
-  for (const { value, as, apart } of all) {
-    const words = apart ? said.apart : said.as;
+  // What says itself that it is a part of one is one at the first look.
+  const parts = edges(text, 'said');
+  for (const { from, to, value, ends } of parts) {
+    if (ends) tellEnds(value, owner);
+    else if (parts.length > 1 || /\p{N}/u.test(text.slice(from, to))) maskBeginnings(value, 3, owner, true);
+  }
+  if (parts.length) return;
+  const said = { written: text.toLowerCase(), apart: bareOf(text) };
+  const back = { written: turned(said.written), apart: turned(said.apart) };
+  for (const { value, as, way, ends } of all) {
+    const words = (ends ? back : said)[way];
     if (followed.has(value) || !words.includes(as.slice(0, 3))) continue;
-    const at = `${element} ${apart} ${value}`;
+    const at = `${element} ${way} ${ends} ${value}`;
     let seen = knownSeen.get(at);
     if (!seen) knownSeen.set(at, (seen = new Map()));
-    const letters = repeated(words, as, seen);
-    if (!letters || letters.length < 3) continue;
+    const letters = begunHere(words, as, seen);
     const most = Math.max(...letters);
     const digit = as.search(/\p{N}/u);
-    if (most < as.length && (most < KNOWN || digit < 0 || digit >= most)) continue;
+    const longs = letters.filter((n) => n >= KNOWN && digit >= 0 && digit < n);
+    if (letters.length < 3 && !(longs.length > 1 && most * 2 > as.length)) continue;
+    if (most < as.length && !longs.length) continue;
+    if (ends) {
+      tellEnds(value, owner);
+      continue;
+    }
     // As the page writes it: in capitals or in small letters, and in groups so far.
     const begun = [...(lately.get(element) ?? []), text]
       .map((one) => begunAs(one, as))
       .reduce((a, b) => (b.length > a.length ? b : a));
-    for (const written of apart ? [value.toUpperCase(), value.toLowerCase()] : [])
+    for (const written of way === 'apart' ? [value.toUpperCase(), value.toLowerCase()] : [])
       if (!value.startsWith(begun.slice(0, 3)) && written.startsWith(begun.slice(0, 3)))
         maskAs(value, written, owner);
     maskBeginnings(value, 3, owner, true, begun);
   }
+}
+
+/** A page writes a value from its end on: that is masked too, once. */
+function tellEnds(value: string, owner?: object): void {
+  if (ended.has(value)) return;
+  ended.add(value);
+  maskEndings(value, 3, owner);
 }
 
 /** A text's letters and digits, their case aside, each with where it stands. */
@@ -465,6 +528,7 @@ export function forgetTyped(owner: object): void {
     for (const [text, typed] of kept) if (typed.owner === owner) kept.delete(text);
   apartNow = { all: [] };
   known = undefined;
+  ended.clear();
   knownSeen.clear();
   lately.clear();
 }

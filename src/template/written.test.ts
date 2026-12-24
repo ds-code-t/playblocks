@@ -68,6 +68,8 @@ test('a value is known in each way a file writes it, one in another too: letter 
 /** What the browser's own `RegExp.escape` and `CSS.escape` make of a text of these letters. */
 const patternOf = (s: string) =>
   s.replace(/^[a-z\d]|[^\w.]/gi, (c) => `\\x${c.charCodeAt(0).toString(16)}`).replaceAll('.', '\\.');
+/** Any sign as a style may write it, by its number. */
+const styleOf = (s: string) => s.replace(/[&\s]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `);
 const selectorOf = (s: string) =>
   s.replace(/^\d|[^\w\u0080-\uffff-]/g, (c) => (/\d/.test(c) ? `\\3${c} ` : `\\${c}`));
 
@@ -85,6 +87,7 @@ test('a value is known as few write it: made into a pattern or a selector, in th
     ],
     'a pattern': [patternOf(plain), JSON.stringify(patternOf(plain)).slice(1, -1)],
     'a selector': [selectorOf(VALUE), JSON.stringify(selectorOf(VALUE)).slice(1, -1)],
+    'a style': [styleOf(VALUE), JSON.stringify(styleOf(VALUE)).slice(1, -1)],
     colours: [VALUE.replace('Vex', '\\x1b[7mVex\\x1b[27m'), VALUE.replace('Vex', '\\u001b[7mVex\\u001b[27m')],
     'colours themselves': [VALUE.replace('Vex', '\u001b[7mVex\u001b[27m')],
   };
@@ -97,7 +100,7 @@ test('a value is known as few write it: made into a pattern or a selector, in th
       const read = readIn(`x: ${written}, y`, VALUE) || readIn(`x: ${written}, y`, plain);
       assert.equal(read, written, `${way}, read back`);
     }
-  const page = 'C:\\x41 y, \\37 up and \\x1b[7m, of %FC';
+  const page = 'C:\\x41 y, \\37 up, \\41 and \\x1b[7m, of %FC';
   assert.equal(maskText(page), page, 'a text with none of it stays as it is written');
 });
 

@@ -15,7 +15,7 @@ const SECRET = 'Sekret-W9x';
 const RED = 'color:#f00;font:bold 90px sans-serif;margin:0';
 const PAGE = `<!doctype html><title>Shop</title><body style="margin:0">
 <div style="width:300px;height:60px;background:#00f"></div>
-<label>Code <input id="c" style="color:#f00;font:bold 30px sans-serif"></label><button id="b">Pay</button>
+<label>Code <input id="c" style="color:#f00;caret-color:#000;font:bold 30px sans-serif"></label><button id="b">Pay</button>
 <label>Pin <input type="password" id="p"></label>
 <div id="out"></div>
 <script>

@@ -13,10 +13,9 @@ import { recordEvent } from '../records/index.ts';
 import { mayRun, PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
 import { type LookMode, unreached } from '../snapshot/index.ts';
-import { closedInside, pageFrame } from './capture.ts';
+import { pageFrame } from './capture.ts';
 import { isStandIn } from './canvasfind.ts';
 import { switchedOff, usesEnabled } from './finder.ts';
-import { maskedFile } from './frames.ts';
 import { type StepAction, type Target, targetLabel } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
 import {
@@ -176,13 +175,9 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       return at && at === to ? givenHeld(at, giving) : giving();
     };
     if ('text' in g) {
-      const secret = await giveText(
-        g.text,
-        { page, to: to && g.text ? (await nodeOn(to))?.node : undefined },
-        (untold) => give({ ...g, untold, noted: logs }),
+      await giveText(g.text, { page, to: to && g.text ? (await nodeOn(to))?.node : undefined }, (untold) =>
+        give({ ...g, untold, noted: logs }),
       );
-      // Nothing else sees what a field in a closed shadow root makes of a secret.
-      if (secret && closedInside(page)) maskedFile((await pageFrame(page)).snap.file);
     } else await give(g);
     // Where the mouse ends up, for a mouse path that starts here.
     if (at && 'pointer' in g && away === undefined) mouseAt.set(page, at);

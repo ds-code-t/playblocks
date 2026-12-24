@@ -63,8 +63,8 @@ interface PageRead {
   sheets: string[];
   /** How many elements it holds (what holding it unwritten costs). */
   elements: number;
-  /** Whether anything stands in an open shadow root, and in a closed one. */
-  shadow: DomTree['shadow'];
+  /** Whether anything stands in an open shadow root, and a node in each closed one, by DevTools' number for it in its process. */
+  shadow: { open: boolean; closed: { backend: number; frame?: Frame }[] };
   /** The snapshot; its markup is written the first time it is asked for. */
   file(): SnapshotFile;
   /** Where the page showed what is sought as it was read, in its window (`boxesRead`). */
@@ -80,6 +80,8 @@ interface BaseChoice {
 /** A document of a page, read: its tree, the <iframe> it is laid in, and what the page said its hit tests meet. */
 interface Laid extends ReadReply {
   tree: DomTree;
+  /** Of a frame in another process: that frame, and the ref of its element. */
+  frame?: Frame;
   owner?: string;
   met?: Met[];
 }
@@ -175,7 +177,7 @@ export class BrowserDriver implements Driver {
   #document?: string;
   /** How the last snapshot was built. */
   lastBase?: BaseChoice;
-  /** Whether anything stood in a shadow root of the page the last snapshot is of. */
+  /** The shadow roots of the page the last snapshot is of. */
   lastShadow?: PageRead['shadow'];
   /** The style sheets the last capture's page applies, as text, in order (for a frame's drawing). */
   lastSheets: string[] = [];
@@ -418,7 +420,7 @@ export class BrowserDriver implements Driver {
       for (const { frame, prefix, owner, tree, reply, inner } of read) {
         for (const ref of tree.refs) refs.add(ref);
         this.#frames.set(prefix, frame);
-        others.push({ tree, owner: owner.ref, reply, px: scale, within: windowBox(owner.box) });
+        others.push({ tree, frame, owner: owner.ref, reply, px: scale, within: windowBox(owner.box) });
         frames.push(
           { prefix, ref: owner.ref, offset: { x: owner.inner.x, y: owner.inner.y }, scale: 1 },
           ...tree.frames,
@@ -670,7 +672,12 @@ export class BrowserDriver implements Driver {
       },
       sheets: g.sheets,
       elements: nodes,
-      shadow: { open: trees.some((t) => t.shadow.open), closed: trees.some((t) => t.shadow.closed) },
+      shadow: {
+        open: trees.some((t) => t.shadow.open),
+        closed: [g.top, ...g.others].flatMap(({ tree, frame }) =>
+          tree.shadow.closed.map((backend) => ({ backend, ...(frame ? { frame } : {}) })),
+        ),
+      },
       file: () => (file ??= write()),
       shows: (sought) => boxesRead([g.top, ...g.others], sought),
     };

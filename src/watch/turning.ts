@@ -8,8 +8,9 @@
 //
 // A view transition is told as one that may have moved anything, on another leg at each moment: while it
 // runs the page shows a picture of how it was. So is what a style moves by a property of the page's own
-// (`--x`), which whatever reads that property goes with. Told of nobody, so not told here: what turns in a
-// closed shadow root, and such a property where its `@keyframes` stand in a sheet of another site.
+// (`--x`), which whatever reads that property goes with, and an accordion that opens or shuts, whose move the
+// browser lists nowhere. Told of nobody, so not told here: such a property where its `@keyframes` stand in a
+// sheet of another site.
 
 /** One thing that turns, at one moment. */
 export interface Turning {

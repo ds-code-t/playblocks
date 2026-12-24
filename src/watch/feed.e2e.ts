@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { freshProject, tempDir } from '../../scripts/testkit.ts';
 import { detectBrowsers, runTests } from '../config/index.ts';
+import { boxesShowing } from '../driver-browser/index.ts';
 import { feedOf, Watch } from './index.ts';
 // Hands the feed the masking it is made for.
 import '../steps/index.ts';
@@ -557,6 +558,72 @@ test('what fades in, and what a frame that fades in tells, is in the log though 
   const texts = (await feed.changes(from)).map((e) => e.text);
   for (const text of ['Saved', 'Hello', 'Waiting']) assert.ok(texts.includes(text), `${text}: ${texts}`);
   assert.ok(!texts.includes('Out of sight'), String(texts));
+});
+
+test('a value that a script sets, what a style writes of an element, and what is in a closed shadow root are in the log', async (t) => {
+  const browser = await chromium.launch({ channel: detectBrowsers()[0]?.channel });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const feed = feedOf(page);
+  await feed.keep('log');
+  await page.setContent(`<style>#s::before { content: "Key " attr(data-key) } #s::after { content: "!" }</style>
+    <input id="f" value="One"><p id="s" data-key="A-1" data-n="1">is it</p><p id="n" data-n="1">Plain</p><div id="h"></div>
+    <script>window.r = h.attachShadow({ mode: 'closed' }); r.innerHTML = '<p>Inside</p><input value="In">'</script>`);
+  const { closed } = await boxesShowing(page, { holds: () => false });
+  assert.equal(await feed.newRoots({ open: true, closed }), true);
+  const since = Date.now();
+  assert.deepEqual(await feed.changes(since), [], 'what stood in the root did not appear then');
+  const before = await feed.stamp();
+  await page.evaluate(() => {
+    const { f, s, n, r } = window as unknown as Record<string, HTMLInputElement>;
+    f!.value = 'Two';
+    s!.dataset.key = 'B-2';
+    n!.dataset.n = '2';
+    r!.querySelector('p')!.textContent = 'New inside';
+    r!.querySelector('input')!.value = 'Set';
+  });
+  const told = (await feed.changes(since)).map(({ kind, text, value }) => [kind, value ?? text]);
+  assert.deepEqual(told.sort(), [
+    ['change', 'Key B-2is it!'],
+    ['change', 'New inside'],
+    ['change', 'Set'],
+    ['change', 'Two'],
+  ]);
+  assert.ok(before!.exact && (await feed.stamp())!.any !== before!.any);
+  // How the page stood has it too, in the element that holds the root.
+  const past = (await feed.past(since))!;
+  const [first, last] = [past.moments(since)[0]!, past.moments(since).at(-1)!];
+  const html = (at: number) => past.at(at);
+  assert.match(html(first), /<div[^>]*id="h"[^>]*><p[^>]*>Inside<\/p>/);
+  assert.match(html(last), /<div[^>]*id="h"[^>]*><p[^>]*>New inside<\/p>/);
+});
+
+test('a node that is away and shown for a moment is told where it stood then', async (t) => {
+  const browser = await chromium.launch({ channel: detectBrowsers()[0]?.channel });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const feed = feedOf(page);
+  await feed.keep('log');
+  await page.setContent(
+    `<style id="s">.k { display: none }</style><body style="margin:0"><p class="k" style="position:absolute;left:40px;top:60px;margin:0">Kv7-key</p>`,
+  );
+  const { boxes, nodes } = await boxesShowing(page, { holds: (text) => text.includes('Kv7') });
+  assert.deepEqual([boxes, nodes.map((n) => n.away)], [[], [true]]);
+  assert.deepEqual(await feed.trails(nodes, Date.now()), [undefined], 'it is looked at from now on');
+  const at = Date.now();
+  const frames = (n: number) =>
+    page.evaluate(async (many) => {
+      for (let i = 0; i < many; i++) await new Promise((done) => requestAnimationFrame(done));
+    }, n);
+  await frames(3);
+  assert.deepEqual((await feed.trails(nodes, at))[0]!.round, undefined);
+  await page.evaluate('s.disabled = true');
+  await frames(3);
+  await page.evaluate('s.disabled = false');
+  await frames(3);
+  const [left, top] = (await feed.trails(nodes, at))[0]!.round!;
+  assert.deepEqual([left, top], [40, 60]);
+  assert.deepEqual((await feed.trails(nodes, Date.now()))[0]!.round, undefined, 'and is away again');
 });
 
 test('a page that writes a typed secret another way and goes at once tells what it made of it first', async (t) => {

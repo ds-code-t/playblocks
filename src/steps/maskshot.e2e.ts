@@ -356,6 +356,7 @@ for (const [what, comes, goes] of [
   ['an element', "at.innerHTML = '<p>Moving-W9x</p>'", "at.innerHTML = ''"],
   ['the words of one', "at.firstChild.textContent = 'Moving-W9x'", "at.firstChild.textContent = '-'"],
   ['one that is hidden again', 'at.hidden = false', 'at.hidden = true'],
+  ['what a script writes into a field', "at.lastChild.value = 'Moving-W9x'", "at.lastChild.value = ''"],
 ] as const)
   test(`no picture shows a masked value that comes and goes between two looks, beside one that stands still: ${what}`, async (t) => {
     const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
@@ -367,7 +368,7 @@ for (const [what, comes, goes] of [
     const hides = comes.includes('hidden');
     await page.setContent(
       `<body style="margin:0"><style>p { color: #f00; font: bold 40px sans-serif; margin: 0 }</style><p>Moving-W9x</p>
-       <div id="at" style="position:absolute;top:300px;left:200px" ${hides ? 'hidden' : ''}><p>${hides ? 'Moving-W9x' : '-'}</p></div>`,
+       <div id="at" style="position:absolute;top:300px;left:200px" ${hides ? 'hidden' : ''}><p>${hides ? 'Moving-W9x' : '-'}</p>${comes.includes('value') ? '<input style="color: #f00; font: bold 40px sans-serif">' : ''}</div>`,
     );
     const now = async (does: string) => {
       await page.evaluate(does);
@@ -415,14 +416,18 @@ test('a read under the very stamp of a picture does not say where what a style m
     still.every((boxes) => boxes.length === 1 && boxes[0]!.width <= 800),
     JSON.stringify(still),
   );
-  // Nothing tells what turns in a closed shadow root, so of one that shows it no read says where it stood.
+  // One in a closed shadow root is told as any other, once a read has listed that root.
   await page.setContent(
     `<div id="h"></div><script>h.attachShadow({ mode: 'closed' }).innerHTML = '<p>Moving-W9x</p>'</script>`,
   );
   await pageRead(page);
+  await pageRead(page);
   const closed = await besidePage({} as TestInfo, page);
   await closed.taken(false);
-  assert.deepEqual(closed.shown.boxes(text), [EVERYWHERE]);
+  assert.deepEqual(
+    closed.shown.boxes(text).map(({ width }) => width < 800),
+    [true],
+  );
   const turning = await told(
     '@keyframes go { to { transform: translateY(300px) } } p { animation: go 1s linear infinite alternate }',
   );

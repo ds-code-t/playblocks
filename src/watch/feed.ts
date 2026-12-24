@@ -10,9 +10,9 @@
 //
 // One observer, as an isolated script, where something needs what cannot be read from outside: what
 // was on show between two moments, the person's trusted input, and every change of the document
-// and its open shadow roots counted exactly (an attribute nothing draws moves no counter of
-// Chrome's): a stamp with it is exact. What it cannot count is a closed shadow root, which only a
-// read of the page lists. A page carries it only
+// and its shadow roots counted exactly (an attribute nothing draws moves no counter of
+// Chrome's): a stamp with it is exact. A closed shadow root no script finds by itself: a read of the
+// page lists it, and hands it over (`newRoots`). A page carries it only
 // once a part of it is kept. Which form of it a browser gets is the source registry's answer
 // (src/snapshot/sources.ts): an isolated script in Chrome, the same script in the page elsewhere.
 //
@@ -112,10 +112,11 @@ interface ChangeFeed {
   /** The page's stamp now; nothing when it cannot be told (the page is gone, the browser has no way). */
   stamp(): Promise<FeedStamp | undefined>;
   /**
-   * After a read of a page that has shadow roots: those that elements were given where they stood are
-   * counted from now on. Whether there was one: its changes so far went by unseen.
+   * After a read of a page that has shadow roots: those that elements were given where they stood, and the
+   * closed ones it names by a node in each, are counted from now on and kept in the log. Whether there was one:
+   * its changes so far went by unseen, or go on doing so where it cannot be taken up.
    */
-  newRoots(): Promise<boolean>;
+  newRoots(read: { open: boolean; closed: readonly NodeAt[] }): Promise<boolean>;
   /** Keep a part of the observer on this page from now on: the log, the input rows, the slow frames, the count. */
   keep(part: keyof FeedParts): Promise<void>;
   /** What appeared, changed or went away since a moment, with the words round each (needs the log kept). */
@@ -197,6 +198,9 @@ const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.
  */
 const HOLDER = `function (el) { const e = el ?? this; return e.ownerDocument === document ? ${ask('holder', 'e')} : undefined; }`;
 
+/** Asked of a node, as `HOLDER` is of an element: whether the closed shadow root it stands in is new to the observer. */
+const CLOSED = `function () { return this.ownerDocument === document ? ${ask('closed', 'this.getRootNode()')} : undefined; }`;
+
 /** Asked of a node, as `HOLDER` is of an element: it is looked at in each frame from now on, under this key. */
 const trailOf = (key: string): string =>
   `function () { if (this.ownerDocument !== document) return; ${ask('trail', `this, ${JSON.stringify(key)}`)}; return true; }`;
@@ -256,6 +260,8 @@ class PageFeed implements ChangeFeed {
   /** A number for each frame in a process of its own, whose nodes DevTools numbers anew. */
   readonly #processes = new WeakMap<Frame, number>();
   #lastProcess = 0;
+  /** The nodes by which the last read named the closed shadow roots that the observers have. */
+  #closed = new Set<string>();
   /** How many of them the page may still answer. */
   #unanswered = 0;
   /** What the observers go by to tell a field that holds a secret, and the definitions that brought it. */
@@ -459,8 +465,30 @@ class PageFeed implements ChangeFeed {
     return Promise.all((await this.#docs()).map((d) => this.#ask(d, call, arg)));
   }
 
-  newRoots(): Promise<boolean> {
-    return own('watch', async () => (await this.#tell('roots')).includes(true));
+  newRoots({ open, closed }: { open: boolean; closed: readonly NodeAt[] }): Promise<boolean> {
+    return own('watch', async () => {
+      const world = this.#world;
+      const had = this.#closed;
+      const now = new Set<string>();
+      this.#closed = now;
+      const took = async (root: NodeAt) => {
+        const key = this.#keyOf(root);
+        const isNew = had.has(key)
+          ? false
+          : await (world as IsolatedWorld).askElement(root.backend, CLOSED, root.frame);
+        if (isNew !== undefined) now.add(key);
+        return isNew;
+      };
+      const said = await Promise.all(world instanceof IsolatedWorld ? closed.map(took) : []);
+      // One that nobody could take up changes unseen still.
+      return said.some((isNew) => isNew !== false) || (open && (await this.#tell('roots')).includes(true));
+    });
+  }
+
+  /** A node of the page by a name of its own, whichever process it is in. */
+  #keyOf({ backend, frame }: NodeAt): string {
+    if (frame && !this.#processes.has(frame)) this.#processes.set(frame, ++this.#lastProcess);
+    return `${(frame && this.#processes.get(frame)) ?? 0}.${backend}`;
   }
 
   tells(text: string): boolean {
@@ -639,11 +667,10 @@ class PageFeed implements ChangeFeed {
           .map((trail) => [trail.key, trail]),
       );
       return Promise.all(
-        nodes.map(async ({ backend, frame }) => {
-          if (frame && !this.#processes.has(frame)) this.#processes.set(frame, ++this.#lastProcess);
-          const key = `${(frame && this.#processes.get(frame)) ?? 0}.${backend}`;
+        nodes.map(async (node) => {
+          const key = this.#keyOf(node);
           const trail = trails.get(key);
-          if (!trail) await world.askElement(backend, trailOf(key), frame);
+          if (!trail) await world.askElement(node.backend, trailOf(key), node.frame);
           return trail;
         }),
       );

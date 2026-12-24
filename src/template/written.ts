@@ -140,9 +140,10 @@ export const asSeen = (said: ReadBack): ReadBack | undefined => readAs(said, UNS
 
 /**
  * What few write for a letter, each a sign with a `\` in front: a pattern and a selector made of a text by the
- * browser's own means (`\x46`; `\ ` and `\37 `), and a colour's code that is told as a text, which is none.
+ * browser's own means (`\x46`; `\ ` and `\37 `), a style's own way to write any sign (`\22 `), and a colour's code
+ * that is told as a text, which is none.
  */
-const RARE = String.raw`\\(?:x1b|u001b)\[[\d;]*m|\\(?:x[\da-f]{2}|3\d | )`;
+const RARE = String.raw`\\(?:x1b|u001b)\[[\d;]*m|\\(?:x[\da-f]{2}|[2-7][\da-f] | )`;
 /** The same in a text, and a colour's code as a terminal is given it. */
 const RARE_HERE = new RegExp(String.raw`\u001b\[[\d;]*m|${RARE}`, 'gi');
 /** What an address, markup and a text in quotes write for a letter. */
@@ -169,7 +170,7 @@ function letterOf(part: string): string {
   }
   if (part.endsWith('m')) return '';
   const c = part[1];
-  if (c === '3') return part[2];
+  if (part.length === 4 && part.endsWith(' ')) return String.fromCharCode(Number.parseInt(part.slice(1), 16));
   if (part.length > 2) return String.fromCharCode(Number.parseInt(part.slice(2), 16));
   return BREAKS[c] ?? (/\w/.test(c) ? part : c);
 }
@@ -196,7 +197,7 @@ export const withoutCutSign = ({ text, at }: ReadBack): ReadBack => ({
 export function withoutRare(text: string): string {
   if (text.search(RARE_HERE) < 0) return text;
   // A text in quotes has two of each `\`.
-  return text.replace(/\\{2,8}(?=x[\da-f]{2}|u001b|3\d | )/gi, '\\').replace(RARE_HERE, letterOf);
+  return text.replace(/\\{2,8}(?=x[\da-f]{2}|u001b|[2-7][\da-f] | )/gi, '\\').replace(RARE_HERE, letterOf);
 }
 
 /** The first bytes of a letter whose others a cut took, as an address writes them: by themselves each may be read as another letter. */

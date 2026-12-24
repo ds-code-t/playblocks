@@ -28,27 +28,22 @@ export function wentTo(where: object, node: SNode | undefined): void {
   if (node) entered.set(where, { ref: node.ref, secret: node.secret });
 }
 
-/** Give a text to a field; `give` is told whether it holds a secret, which no title may tell. Whether it did. */
+/** Give a text to a field; `give` is told whether it holds a secret, which no title may tell. */
 export async function giveText(
   text: string,
   { page, app, to }: Into,
   give: (secret: boolean) => Promise<void>,
-): Promise<boolean> {
+): Promise<void> {
   const last = to ?? entered.get(page ?? app!.key);
   const field =
     last ?? (app && (await app.read()).nodes.findLast((n) => n.el.hasAttribute('data-pb-focused')));
   // A page says what has the focus now; a press may have led it elsewhere.
   const focus = page && !to && text.trim() ? await feedOf(page).secretFocus() : undefined;
   if (text.trim() && (focus ?? field?.secret)) addSecret(text, { owner: getTestScope() });
-  let held = false;
-  const giving = (secret: boolean) => {
-    held = secret;
-    return give(secret);
-  };
-  if (page) await feedOf(page).whileTyping(text, giving);
+  if (page) await feedOf(page).whileTyping(text, give);
   else
     await typed(text, async (typing) => {
-      await giving(!!typing);
+      await give(!!typing);
       if (!app) return;
       const fields = given.get(app.key) ?? new Map<string, Given>();
       given.set(app.key, fields);
@@ -58,7 +53,6 @@ export async function giveText(
       // Its window is read once the text is in, and says what the field made of it (`windowHolds`).
       if (typing) await app.read();
     });
-  return held;
 }
 
 /** An app's field a secret was typed into. */

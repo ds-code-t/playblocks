@@ -52,12 +52,14 @@ import {
 } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
 import { PbError, useTextMask } from '../registry/index.ts';
+import { edgesOf } from './edges.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
 import {
   askedOnce,
   bareOf,
   beginningOf,
   type Begun,
+  type Hidden,
   holdsValue,
   knownApart,
   mapTold,
@@ -183,6 +185,8 @@ interface MaskEntry {
   screens: boolean;
   /** Masked whatever its case ("Hunter2" and "HUNTER2"). */
   anyCase: boolean;
+  /** It is a piece of a secret (`MaskOptions.part`). */
+  part?: true;
   /** The test it belongs to; none: the whole run. */
   owner?: object;
   /** How it begins is masked too, from so many letters on, while this test runs (`maskBeginnings`). */
@@ -286,6 +290,10 @@ function addText(value: string, o: MaskOptions): boolean {
   if (had) {
     // Once masked for the run, it stays masked for the run.
     if (!o.owner) had.owner = undefined;
+    if (!o.part && had.part) {
+      had.part = undefined;
+      maskTimes++;
+    }
     if (o.anyCase && !had.anyCase) {
       had.anyCase = true;
       maskTimes++;
@@ -305,6 +313,7 @@ function addText(value: string, o: MaskOptions): boolean {
     screens: o.screens !== false,
     ...(o.screens !== false ? { hiddenAt: maskTimes } : {}),
     anyCase: !!o.anyCase,
+    ...(o.part ? { part: true } : {}),
     ...(o.owner ? { owner: o.owner } : {}),
   });
   return true;
@@ -409,6 +418,18 @@ export function maskAs(value: string, written: string, owner?: object): void {
   if (m.begun) maskBeginnings(as, m.begun.least, m.begun.owner);
 }
 
+/** The most letters of an ending that are masked: a page writes no more of a long token so. */
+const ENDS_MOST = 64;
+
+/**
+ * A page writes a masked value from its end on, or lets it go round: how it ends is masked too, from `least` letters
+ * on, wherever the value is and while the test runs, in what was kept before as well.
+ */
+export function maskEndings(value: string, least: number, owner?: object): void {
+  for (let n = Math.min(value.length - 1, ENDS_MOST); n >= least; n--)
+    addSecret(value.slice(-n), { ...(owner ? { owner } : {}), part: true });
+}
+
 /** The mask map without its values: id, length, and the two attributes. */
 export function maskMap(): {
   id: string;
@@ -427,17 +448,20 @@ export function maskMap(): {
 }
 
 /**
- * The values to blank on the page for a screenshot (only inside this process; never logged); of those
- * known only `since` a stamp, what a picture taken then may show in clear.
+ * The values to blank on the page for a screenshot (only inside this process; never logged), each with how much
+ * of its beginning is masked too, where that is; of those known only `since` a stamp, what a picture taken then may
+ * show in clear.
  */
-export function screenMasks(since = -1): { value: string; anyCase: boolean }[] {
+export function screenMasks(since = -1): Hidden[] {
   const short = maskShort();
-  return (
-    [...masks.values()]
-      .filter((m) => m.screens && (short || m.value.length >= 3) && (m.hiddenAt ?? 0) > since)
-      // A text with a longer beginning, or the whole, holds the shortest one masked.
-      .map((m) => ({ value: m.begun ? m.value.slice(0, m.begun.least) : m.value, anyCase: m.anyCase }))
-  );
+  return [...masks.values()]
+    .filter((m) => m.screens && (short || m.value.length >= 3) && (m.hiddenAt ?? 0) > since)
+    .map(({ value, anyCase, part, begun }) => ({
+      value,
+      anyCase,
+      ...(part ? { part } : {}),
+      ...(begun ? { least: begun.least } : {}),
+    }));
 }
 
 /** A test ended: its own masked values leave the map (a run's stay). */
@@ -489,8 +513,9 @@ interface MaskedNow {
   begun: readonly Begun[];
   /** The values alone. */
   values: ReadonlySet<string>;
-  /** Whether one of them begins so, made once something asks. */
+  /** Whether one of them begins so, and where a text shows one in part at its ends, each made once something asks. */
   begins?: ReturnType<typeof beginningOf>;
+  edges?: ReturnType<typeof edgesOf>;
 }
 function maskedNow(): MaskedNow {
   const short = maskShort();
@@ -499,7 +524,8 @@ function maskedNow(): MaskedNow {
     const whole = all
       .filter((m) => short || m.value.length >= 3)
       .map((m) => {
-        if (m.sought?.anyCase !== m.anyCase) m.sought = { value: m.value, anyCase: m.anyCase };
+        if (m.sought?.anyCase !== m.anyCase || m.sought.part !== m.part)
+          m.sought = { value: m.value, anyCase: m.anyCase, ...(m.part ? { part: m.part } : {}) };
         return m.sought!;
       })
       .sort((a, b) => b.value.length - a.value.length);
@@ -522,14 +548,30 @@ export const maskedValues = (): readonly Masked[] => maskedNow().whole;
 /** The values whose beginnings are masked too, each from so many of its letters on. */
 export const maskedBeginnings = (): readonly Begun[] => maskedNow().begun;
 
-/** Replace every masked value in text with ******, what Playwright left of one too, and nothing else: a tag in it stays as it is written. */
+/** A text with each of these parts of it masked. */
+function withoutParts(text: string, parts: { from: number; to: number }[]): string {
+  let out = '';
+  let done = 0;
+  for (const { from, to } of parts) {
+    if (from < done) continue;
+    out += text.slice(done, from) + MASK;
+    done = to;
+  }
+  return done ? out + text.slice(done) : text;
+}
+
+/**
+ * Replace every masked value in text with ******, how one begins or ends where the text shows it in part, what
+ * Playwright left of one too, and nothing else: a tag in it stays as it is written.
+ */
 export const maskKnown = (text: string): string => {
   const now = maskedNow();
   if (!now.whole.length) return text;
   const begins = () => (now.begins ??= beginningOf(now.whole));
+  const edges = (now.edges ??= edgesOf(now.whole));
   const mask = (said: string) =>
     maskCut(
-      maskAll(said, now.whole, now.begun),
+      maskAll(withoutParts(said, edges(said, 'said')), now.whole, now.begun),
       (words, at) => begins()(words, at),
       (cut) => begins().inGroups(cut),
     );

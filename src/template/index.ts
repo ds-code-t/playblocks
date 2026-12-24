@@ -72,6 +72,7 @@ export {
   t,
 } from './resolve.ts';
 export { apartAt, bareIn } from './apart.ts';
+export { edgesOf } from './edges.ts';
 export { packedIn } from './packed.ts';
 export {
   askedOnce,
@@ -79,6 +80,7 @@ export {
   type Begun,
   cutForms,
   decoded,
+  type Hidden,
   holdsValue,
   knownApart,
   LEAST_CUT,

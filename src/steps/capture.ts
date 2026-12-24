@@ -5,8 +5,9 @@
 // waiting on a still page reads it once. Where the level in force lets the feed's observer run, the
 // read keeps it counting, and the stamp is exact: every change a check can depend on moves it
 // (`src/steps/capture.e2e.ts` shows each), so the phrases after it take the same read, for at most a
-// few seconds, a safety net. From outside alone, and in a closed shadow root, an attribute nothing draws
-// moves no counter, so a read is kept for at most a moment there, and never into the next phrase.
+// few seconds, a safety net. From outside alone an attribute nothing draws moves no counter, so a read is
+// kept for at most a moment there, and never into the next phrase. A closed shadow root is counted once a
+// read of the page has listed it (`newRoots`).
 import type { Page } from '@playwright/test';
 import type { BrowserDriver, DrawnParts, PictureBox, Sought } from '../driver-browser/index.ts';
 import { own } from '../own/index.ts';
@@ -41,7 +42,7 @@ export interface Look {
   read: StepRead;
   /** When it was read. */
   at: number;
-  /** Whether every change of the page was counted then, and so is in its change log: none in a closed shadow root is. */
+  /** Whether every change of the page was counted then, and so is in its change log. */
   exact: boolean;
   /** The page's stamp just before it was read, and just after; none where it changed meanwhile. */
   from?: string;
@@ -54,8 +55,6 @@ export interface Look {
 
 interface Kept {
   look: Look;
-  /** It found a closed shadow root. */
-  closed: boolean;
   /** The page's stamp after it was read (`FeedStamp.any`). */
   stamp: string;
   /** The phrase it was read in. */
@@ -262,14 +261,10 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
   // The reading lays the page out, which moves Chrome's counters, so it is kept under the stamp after it;
   // where the page's content moved meanwhile, or a shadow root was not counted, under none, so the next look
   // reads again: a page scrolled away and back has the stamp it had before.
-  const [after, late] = await Promise.all([
-    pageStamp(page),
-    raw.shadow?.open ? feedOf(page).newRoots() : false,
-  ]);
+  const [after, late] = await Promise.all([pageStamp(page), feedOf(page).newRoots(raw.shadow)]);
   const still = !late && before?.content === after?.content;
   const stands = still ? after : before;
-  // Nothing counts what changes in a closed shadow root: no stamp is exact there.
-  const counted = !!after?.exact && raw.shadow?.closed === false;
+  const counted = !!after?.exact;
   const look: Look = {
     read,
     at: Date.now(),
@@ -282,7 +277,6 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
   if (after && stands)
     kept.set(page, {
       look,
-      closed: !!raw.shadow?.closed,
       stamp: still ? stands.any : '',
       exact,
       ...(exact ? { tree: stands.tree } : {}),
@@ -365,10 +359,10 @@ export function stillLooks({ page, read, shadow, latest, aside = (fn) => fn() }:
       return last.snap;
     const snap = await read();
     // As in `readOnce`: it stands under the stamp after it, where nothing but the reading moved one.
-    const { open, closed } = shadow() ?? { closed: true };
+    const roots = shadow();
     const after = await pageStamp(page);
-    const still = before?.content === after?.content && !(open && (await feedOf(page).newRoots()));
-    last = after?.exact && still && !closed ? { snap, stamp: after.any, under, at: Date.now() } : undefined;
+    const still = roots && before?.content === after?.content && !(await feedOf(page).newRoots(roots));
+    last = after?.exact && still ? { snap, stamp: after.any, under, at: Date.now() } : undefined;
     return snap;
   };
 }
@@ -378,9 +372,6 @@ export function lastFrame(page: Page): Snapshot | undefined {
   const k = kept.get(page);
   return k && snapshots.get(k.look.read);
 }
-
-/** Whether the page's last read found a closed shadow root, whose insides no observer sees. */
-export const closedInside = (page: Page): boolean => !!kept.get(page)?.closed;
 
 /** The visibility cut-offs in force (setting "visibility"), written into the file when not the defaults. */
 export function withThresholds(file: SnapshotFile, v = currentSettings().visibility): SnapshotFile {

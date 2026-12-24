@@ -218,11 +218,7 @@ const under = ({ stamp, still, before, after }: Moment): HeldLook | undefined =>
 /** Where a picture of a page's window at a moment shows a text (see the head of this file). */
 function shownAt(page: Page, m: Moment, text: Sought): PictureBox[] {
   const same = under(m);
-  if (same && ![...m.turns, ...same.turns].some((t) => turnsIn(t, text))) {
-    const at = showsIn(same, text);
-    // Nothing tells what turns in a closed shadow root, where it may stand.
-    if (same.exact || !at.length) return at;
-  }
+  if (same && ![...m.turns, ...same.turns].some((t) => turnsIn(t, text))) return showsIn(same, text);
   /** Whether it stood in a change between two moments, by the readings of the log from one to another. */
   const passed = (from: number, to: number, first = 0, last?: number) =>
     drainsOf(page)

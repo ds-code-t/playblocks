@@ -96,6 +96,7 @@ const NO_COPIES: Record<string, string[]> = {
     'letters.slice(0, LEAST_GROUP)',
     'said.slice(0, LEAST_GROUP)',
   ],
+  'template/edges.ts': ['text.slice(0, room)', 'said.slice(0, FEW)'],
   // The most a page sends of an element, which is masked where it is kept, and cut short after.
   'workbench/ops.ts': ['a.value.slice(0, 5000)', 'v.slice(0, 5000)'],
   // What Chrome says of its own protocol, of a trace and of a page's styles; a certificate's number.
@@ -139,6 +140,11 @@ const NO_COPIES: Record<string, string[]> = {
   'watch/stood.ts': [
     ".split(',').map(Number.parseFloat)",
     '(v: string): number => Number.parseFloat(v) || 0',
+  ],
+  // How long a style's moves take, as the browser worked it out (`0.3s, 1s`).
+  'watch/observer.ts': [
+    'Number.parseFloat(t) * (/\\dms$/.test(t.trim()) ? 1 : 1000) || 0',
+    "rounds.split(',').map(Number.parseFloat)",
   ],
   'driver-browser/inpage.ts': [
     'Number.parseFloat(css.getPropertyValue(name))',

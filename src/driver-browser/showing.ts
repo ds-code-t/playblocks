@@ -103,21 +103,25 @@ export interface ShownNode {
    * none in a frame, or where something is zoomed.
    */
   out?: { left: number; top: number; right: number; bottom: number };
+  /** It is not drawn now, and a style may show it at any moment with nothing written. */
+  away?: true;
 }
 
 /**
  * The boxes, in the window's CSS pixels, of every text and typed value the page draws that shows what
- * is sought: in the page, its shadow roots (closed ones too) and its frames; and the nodes that show it, the
- * frames round them too. Empty in a browser without DevTools.
+ * is sought: in the page, its shadow roots (closed ones too) and its frames; the nodes that show it, the
+ * frames round them too, then those that would and are not drawn now; and a node in each closed shadow root there. Empty in a browser without DevTools.
  */
 export async function boxesShowing(
   page: Page,
   sought: Sought,
-): Promise<{ boxes: PictureBox[]; nodes: ShownNode[] }> {
+): Promise<{ boxes: PictureBox[]; nodes: ShownNode[]; closed: { backend: number; frame?: Frame }[] }> {
   const cdp = await outside(page);
   const boxes: PictureBox[] = [];
   const nodes: ShownNode[] = [];
-  if (!cdp) return { boxes, nodes };
+  const closed: { backend: number; frame?: Frame }[] = [];
+  const away: ShownNode[] = [];
+  if (!cdp) return { boxes, nodes, closed };
   /** Each session's frame, the element that holds it, and those that hold its further documents. */
   const seen = new Map<
     CDPSession,
@@ -147,6 +151,12 @@ export async function boxesShowing(
     roots.set(session, root);
     const found = textShowing(await captureBoxes(session), sought);
     seen.set(session, { frame, host, frames: found.frames });
+    for (const backend of found.closed) closed.push({ backend, ...(frame ? { frame } : {}) });
+    for (const { backend, doc, zoom } of found.away) {
+      const inWindow = session === cdp && !doc && zoom === 1;
+      const out = { left: 0, top: 0, right: 0, bottom: 0 };
+      away.push({ backend, ...(frame ? { frame } : {}), ...(inWindow ? { out } : {}), away: true });
+    }
     if (!found.hits.length && !found.hosts.length) return;
     // Each session's own, where a frame counts what zooms it: under an emulated screen a frame of another
     // site has another than the page.
@@ -210,7 +220,7 @@ export async function boxesShowing(
       // A frame that navigated or closed meanwhile shows nothing to cover.
     }
   }
-  return { boxes, nodes };
+  return { boxes, nodes: [...nodes, ...away], closed };
 }
 
 /** One reply of a page's read, kept to be asked later. */

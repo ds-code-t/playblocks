@@ -51,7 +51,7 @@ import { Templates } from './entries.ts';
 import { keepLogAgain, writeEvidence } from './evidence.ts';
 import { type History, openHistory } from './logindex.ts';
 import { maskedJson, maskedRecord } from './masked.ts';
-import { maskedPerfTrace } from './perftrace.ts';
+import { maskedPerfTrace, perfTraceHolds } from './perftrace.ts';
 import { changedFile, changedText } from './textfile.ts';
 import { cutInPage, cutInRow, ShownParts } from './shownparts.ts';
 import {
@@ -743,7 +743,10 @@ export default class PlayBlocksReporter implements Reporter {
         return text;
       };
       try {
-        if (existsSync(file)) changedFile(file, look, type);
+        if (!existsSync(file)) return false;
+        // Chrome's performance trace has what nothing else of the test tells: the address of a drawn picture.
+        if (file.endsWith('.gz')) return perfTraceHolds(readFileSync(file), this.#holds);
+        changedFile(file, look, type);
       } catch {
         // One too long to look through is left out as the try is masked again.
         return true;
