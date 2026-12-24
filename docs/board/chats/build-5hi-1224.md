@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5hi of docs/plan.md: the ledger and the run's map across runs and machines, to completion
 started: 2026-12-24T16:50:04Z
-last seen: 2026-12-24T19:18:31Z
+last seen: 2026-12-24T19:18:34Z
 inbox mark: 2026-12-24T17:58:43Z
 
 ## Log
