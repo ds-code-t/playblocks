@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dv of docs/plan.md: what is left of what the pass of 5cf found, to completion
 started: 2026-12-24T13:11:36Z
-last seen: 2026-12-24T13:52:29Z
+last seen: 2026-12-24T13:59:44Z
 inbox mark: 2026-12-24T13:51:33Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-24T13:51:33Z
 - 2026-12-24T13:17:48Z changed what step-5dv touches
 - 2026-12-24T13:42:46Z finding 6 is built (a kept thing that is gone is asked of the past as it was last found; with it, older: 'did not contain any of {{$all(rows)}}' of the past held whatever stood there), past.e2e green; next the value asked before its phrase, the two guards of 8, the rest of 9
 - 2026-12-24T13:52:29Z building: a value of the project's own is asked once a phrase whether it is a kept thing, and read as that
+- 2026-12-24T13:59:44Z changed what step-5dv touches
