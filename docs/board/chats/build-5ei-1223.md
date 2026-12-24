@@ -1,9 +1,9 @@
 # Chat "build-5ei-1223"
 
-status: active
+status: ended
 purpose: Take step 5ei of docs/plan.md, urgent: them as the pass of 5cp found (findings 1 to 5, and a drop-down in its own label), to completion
 started: 2026-12-23T18:45:03Z
-last seen: 2026-12-24T03:15:22Z
+last seen: 2026-12-24T03:15:25Z
 inbox mark: 2026-12-24T02:58:23Z
 
 ## Log
@@ -25,3 +25,4 @@ inbox mark: 2026-12-24T02:58:23Z
 - 2026-12-24T02:00:24Z rebased on 5dz; holds for its turn, after 5eg
 - 2026-12-24T02:35:48Z rebased on 5ec; holds for its turn, after 5eg
 - 2026-12-24T03:15:22Z released step-5ei: them where the page goes on changing: findings 1 to 5 of the pass of 5cp and a drop-down in its own label, with guards; on main d8a27882a
+- 2026-12-24T03:15:25Z ended: Step 5ei is on main (d8a27882a), checks green
