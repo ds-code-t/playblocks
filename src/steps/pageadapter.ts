@@ -123,26 +123,29 @@ const logs = (msg: string): void => void recordEvent({ type: 'log', level: 'info
 /** The page's surface. */
 export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   const { mode, timeout } = side;
+  const full = mode === 'full';
+  // Full mode has one that hid since too.
+  const nodeOn = full ? nodeLeft : nodeNow;
   const off = async (l: Locator): Promise<PbError> => {
-    const n = (await nodeNow(l))?.node;
+    const n = (await nodeOn(l))?.node;
     return switchedOff(called.get(l) ?? (n ? `${n.role} "${n.name}"` : 'it'));
   };
   /** A drop-down the page draws is waited for until it is switched on, as Playwright waits for the page's own. */
   const enabled = async (l: Locator): Promise<void> => {
     const until = Date.now() + (timeout ?? 5000);
-    while ((await nodeNow(l))?.node.states.includes('disabled')) {
+    while ((await nodeOn(l))?.node.states.includes('disabled')) {
       if (Date.now() >= until) throw await off(l);
       await page.waitForTimeout(GAP);
     }
   };
   /** Its pin is set first: one the page draws away before that is waited for, as its input is after it. */
   const there = async (l: Locator) => {
-    if (!(await readyBy(l, Date.now() + (timeout ?? 5000))))
+    if (!(await readyBy(l, Date.now() + (timeout ?? 5000), full)))
       throw new PbError('E_STALE_REF', goneSaid(1, 1), { possibleCause: WHY_GONE });
   };
   /** Why no pointer gets to one that full mode has all the same; undefined of any other. */
   const awayNow = async (l: Locator): Promise<string | undefined> => {
-    const n = mode === 'full' ? (await nodeLeft(l))?.node : undefined;
+    const n = full ? (await nodeOn(l))?.node : undefined;
     return n && unreached(n);
   };
   const giveInput: Surface<Locator>['input'] = async (to, given) => {
@@ -165,7 +168,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       if (await moveTurning(page, at, g.path ?? 'straight', timeout)) return;
     }
     const node = async () => {
-      const found = at && (await nodeNow(at));
+      const found = at && (await nodeOn(at));
       return found?.driver.outsideNode(found.node.ref);
     };
     const give = (what: typeof g) => {
@@ -175,7 +178,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     if ('text' in g) {
       const secret = await giveText(
         g.text,
-        { page, to: to && g.text ? (await nodeNow(to))?.node : undefined },
+        { page, to: to && g.text ? (await nodeOn(to))?.node : undefined },
         (untold) => give({ ...g, untold, noted: logs }),
       );
       // Nothing else sees what a field in a closed shadow root makes of a secret.
@@ -247,16 +250,16 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     gone: () => side.gone(),
     mayBe: () => side.mayBe(),
     elsewhere: (thing) => side.elsewhere(thing),
-    seen: (l) => seenOnPage(l),
+    seen: (l) => seenOnPage(l, nodeOn),
     // One of a set is read where it was found until it is acted on, the page's frame being the same for all.
-    told: (l) => seenOnPage(l),
+    told: (l) => seenOnPage(l, nodeOn),
     kept: (l, words, type) => side.kept(l, words, type),
     inside: (l, q) => side.inside(l, q),
     // A dialog's own show() or close() is a script in the page's own world.
     async own(l, how) {
       mayRun(`${how === 'show' ? 'showing' : 'closing'} a dialog its own way`, 'page', reachOf('steps'));
       // The element as a handle (found in Playwright's isolated world), the script in the page's own.
-      const el = await (await ready(l)).first().elementHandle({ timeout });
+      const el = await (await ready(l, full)).first().elementHandle({ timeout });
       await el.evaluate(
         (d, h) => (h === 'show' ? (d as HTMLDialogElement).show() : (d as HTMLDialogElement).close()),
         how,
@@ -275,13 +278,13 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       return stepInput(page, () => giveDrag(from, to, path).then(workedHere));
     },
     async look(l) {
-      const at = await nodeNow(l);
+      const at = await nodeOn(l);
       wentTo(page, at?.node);
       return at ? lookOf(at.node, at.snap) : { role: '', states: [] };
     },
     drawnAway,
     async list(l) {
-      const at = await nodeNow(l);
+      const at = await nodeOn(l);
       const until = () => Date.now() + (timeout ?? 0);
       return (
         at &&
@@ -290,7 +293,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     },
     asks: (counts) => openAsks(page, counts),
     async show(l) {
-      if (mode === 'full') return (await ready(l)).scrollIntoViewIfNeeded({ timeout });
+      if (full) return (await ready(l, full)).scrollIntoViewIfNeeded({ timeout });
       // A person turns the wheel over each box that keeps it out of view, from the page inwards, until
       // it shows: the frame says over which (the page, a list, a frame's window) and how far.
       let before: string | undefined;
@@ -341,9 +344,9 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
 }
 
 /** What a person sees of an element on the page now, read from the frame; undefined when it is not there. */
-async function seenOnPage(l: Locator): Promise<Seen | undefined> {
+async function seenOnPage(l: Locator, nodeOn: typeof nodeNow): Promise<Seen | undefined> {
   if (isStandIn(l)) return standIn(l);
-  const at = foundNow(l) ?? (await nodeNow(l));
+  const at = foundNow(l) ?? (await nodeOn(l));
   return at && seenOf(at.snap, at.node);
 }
 

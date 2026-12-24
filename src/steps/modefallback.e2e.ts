@@ -22,7 +22,8 @@ ${button('None', 'display:none')}${button('Unseen', 'visibility:hidden')}
 <section aria-label="Sum">4</section><section aria-label="Sum" style="opacity:0">5</section>
 <div inert>${button('Inert')}</div>${button('Seen')}<label>Name <input></label>
 <input aria-label="Nick" placeholder="Nick" style="opacity:0">
-<table>${row('Ada')}${row('Bo', 'display:none')}${row('Cy')}</table>`;
+<table>${row('Ada')}${row('Bo', 'display:none')}${row('Cy')}</table>
+<script>onkeydown = (e) => { if (e.key === 'F9') for (const b of document.querySelectorAll('button')) if (b.textContent === 'Seen') b.style.display = 'none'; }</script>`;
 
 /** Each line, and what it presses, or how it fails; `null`: it passes and presses nothing. */
 const LINES: [line: string, comes: string | null | RegExp][] = [
@@ -49,6 +50,12 @@ const LINES: [line: string, comes: string | null | RegExp][] = [
   // `it`, a kept thing, and several of them, as what a line names.
   ['ensure the "Off" Button exists, then click it', 'Off'],
   ['ensure the "Seen" Button and the "None" Button exist, then click them', 'Seen None'],
+  ['click the "Seen" Button, then press "F9", then click it', 'Seen Seen'],
+  ['click the "Seen" Button, then press "F9", then ensure it exists', 'Seen'],
+  [
+    'ensure the "Hood" Button and the "Seen" Button are visible, then press "F9", then click them',
+    'Hood Seen',
+  ],
   ['click the "Hid" Button in the 2nd Row', 'Cy Hid'],
   ['click the "Hid" Button in the Row containing "Bo"', 'Bo Hid'],
 ];

@@ -303,11 +303,10 @@ for (const how of ['page', 'session'] as const)
         wrong.push(`${line}\n    pressed "${pressed}", not "${want}": ${failed ?? 'it passed'}`);
     }
     assert.equal(wrong.length, 0, `${wrong.length} wrong:\n  ${wrong.join('\n  ')}`);
-    // A wait is for what a person sees, in full mode too.
-    assert.match(
-      (await run(how, MIXED, 'wait for the "Ghost" Button', 'full')).failed ?? '',
-      /did not appear/,
-    );
+    // A wait is for what a person sees; in full mode for what is there, but what is to go is gone once no one sees it.
+    assert.match((await run(how, MIXED, 'wait for the "Ghost" Button')).failed ?? '', /did not appear/);
+    for (const wait of ['wait for the "Ghost" Button', 'wait for no "Ghost" Button'])
+      assert.equal((await run(how, MIXED, wait, 'full')).failed, undefined, wait);
   });
 
 test('what is left out of them is said in the log', async (t) => {

@@ -972,7 +972,7 @@ async function foundSet(
   ctx: RunCtx,
 ): Promise<{ snap: Snapshot; nodes: SNode[]; locs: Locator[] }> {
   if ('it' in t) {
-    const now = ctx.prev ? await nodeNow(ctx.prev) : undefined;
+    const now = ctx.prev ? await nodeIn(ctx)(ctx.prev) : undefined;
     return now
       ? { snap: now.snap, nodes: [now.node], locs: [ctx.prev!] }
       : { snap: (await pageFrame(ctx.page)).snap, nodes: [], locs: [] };
@@ -1310,7 +1310,11 @@ const holdAll = (ctx: RunCtx, host: DriverHost, nodes: SNode[]): Promise<Locator
 
 /** The elements a thing names now, each held for input (none is an answer); `it` is the element the step before acted on. */
 async function findNow(t: Target, ctx: RunCtx, mode: LookMode = looksIn(ctx)): Promise<Locator[]> {
-  if ('it' in t) return pinned(await itNow(ctx));
+  if ('it' in t) {
+    // What of it hid since is noted, where the phrase may go on in full mode.
+    if (ctx.unseen) await itThereNow(ctx);
+    return pinned(await itNow(ctx));
+  }
   const { find, host, t: own } = await finderFor(ctx, t, mode);
   const [first, ...rest] = await find.now(finding(own), own, mode);
   if (!first) return [];
@@ -1341,7 +1345,7 @@ async function findOne(t: Target, ctx: RunCtx): Promise<Locator> {
 async function findPlace(t: Target, ctx: RunCtx): Promise<{ place: HeldNode; held: Locator }> {
   if ('it' in t) {
     const held = await findOne(t, ctx);
-    const now = await nodeNow(held);
+    const now = await nodeIn(ctx)(held);
     if (!now) throw new PbError('E_STALE_REF', '"it" was removed');
     return { place: heldAt(now), held };
   }
@@ -1535,7 +1539,7 @@ async function itMayBe(ctx: RunCtx): Promise<number> {
     const n =
       x instanceof HeldNode
         ? await pageFrame(ctx.page).then(({ snap, driver }) => x.mayBe(frameOn({ driver, last: snap }, snap)))
-        : (await nodeNow(x))
+        : (await nodeIn(ctx)(x))
           ? 0
           : await mayBeNow(x);
     if (n) return n;
@@ -3182,7 +3186,7 @@ const namingOn = (ctx: RunCtx, a: StepAction, acted?: { loc: Locator } & PageNod
     if (acted) return { held: acted.loc, now: async () => acted };
     // A context phrase made its thing the place the next phrases look in; anything else left it in prev.
     const loc = x.word === 'in' ? ctx.root : (ctx.prev ?? (await findOne(x.target!, ctx)));
-    return loc && { held: loc, now: () => nodeNow(loc) };
+    return loc && { held: loc, now: () => nodeIn(ctx)(loc) };
   },
   every: (t: Description) => foundSet({ ...t, every: true }, { ...ctx, prev: undefined }),
   hold: (n: PageNode) => holdFound(ctx, n),
@@ -3990,7 +3994,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   if (variants.some(({ v }) => v.verbs?.[a.word])) {
     // Which variant the element matched, in the frame now: its `when` and `unless` hold on the
     // page, and its own query matches the element.
-    const at = await nodeNow(loc);
+    const at = await nodeIn(ctx)(loc);
     const matches = (q: string) => (at ? query(at.snap, q, { mode: ctx.mode }) : []);
     for (const x of variants) {
       if (x.v.when && !matches(x.v.when).length) continue;
@@ -4649,8 +4653,8 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
     async them([first, ...rest]) {
       setThem(
         ctx,
-        first && (await ready(first)),
-        rest.length ? () => Promise.all(rest.map(ready)) : undefined,
+        first && (await ready(first, ctx.mode === 'full')),
+        rest.length ? () => Promise.all(rest.map((l) => ready(l, ctx.mode === 'full'))) : undefined,
       );
     },
     async gone() {
@@ -4666,7 +4670,7 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
         return hit && snap.node(hit.ref);
       }),
     async isA(l, types) {
-      const at = await nodeNow(l);
+      const at = await nodeIn(ctx)(l);
       if (!at) return undefined;
       return types.find((type) => isOfType(at.snap, at.node, type));
     },

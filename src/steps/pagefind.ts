@@ -225,12 +225,12 @@ export const foundNow = (l: Locator): NodeNow | undefined => heldOf(l)?.later;
  * A held locator with its pin set, so that Playwright finds its element. One that is not there now has none: it
  * is held by its identity alone, and its pin is set once it is asked for again and is there.
  */
-export async function ready(l: Locator): Promise<Locator> {
+export async function ready(l: Locator, left = false): Promise<Locator> {
   const h = LATER.get(l);
   if (!h) return l;
   const id = pinOf(l)!;
   const set = await heldThrough(
-    () => nodeOf(l, h),
+    async () => (await nodeOf(l, h)) ?? (left ? hidNow(h) : undefined),
     (at) => own('hold', () => pin(at.driver, at.node.ref, keysOf(h), id)),
   );
   h.id = keysOf(h);
@@ -242,9 +242,9 @@ export async function ready(l: Locator): Promise<Locator> {
 }
 
 /** The same for one that is given its input: waited for until it is there. False where the time is up. */
-export async function readyBy(l: Locator, until: number): Promise<boolean> {
+export async function readyBy(l: Locator, until: number, left = false): Promise<boolean> {
   for (;;) {
-    await ready(l);
+    await ready(l, left);
     if (!LATER.has(l)) return true;
     if (Date.now() >= until) return false;
     await new Promise((r) => setTimeout(r, 40));
