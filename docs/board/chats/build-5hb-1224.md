@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5hb of docs/plan.md, urgent: a file a test writes into its own output folder keeps a secret in clear, to completion
 started: 2026-12-24T11:42:45Z
 last seen: 2026-12-24T12:26:39Z
-inbox mark: 2026-12-24T11:57:50Z
+inbox mark: 2026-12-24T12:33:29Z
 
 ## Log
 - 2026-12-24T11:42:45Z started: Take step 5hb of docs/plan.md, urgent: a file a test writes into its own output folder keeps a secret in clear, to completion
