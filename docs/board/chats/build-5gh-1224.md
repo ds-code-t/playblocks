@@ -1,9 +1,9 @@
 # Chat "build-5gh-1224"
 
-status: active
+status: ended
 purpose: Take step 5gh of docs/plan.md: rare writings of a secret, what steps 5fo and 5de and the pass of 5dr left, to completion
 started: 2026-12-24T09:36:33Z
-last seen: 2026-12-24T13:51:35Z
+last seen: 2026-12-24T14:00:56Z
 inbox mark: 2026-12-24T13:59:46Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-24T13:59:46Z
 - 2026-12-24T10:58:26Z rebased on 5gd (93dd9ba8b), units green; its guards on Chrome now, then the whole check
 - 2026-12-24T12:35:05Z every unit test and static part green on 5gu's tree; one guard (apartsecret) red once in five on one file, looked at now before the push
 - 2026-12-24T13:51:35Z released step-5gh: Rare writings of a secret, a secret an app tells no place of, and what moves in a page: on main (3cf8c65a5). Nine calls for review in docs/open-items.md; one line waits on a Windows run.
+- 2026-12-24T14:00:56Z ended: 5gh is done and on main (3cf8c65a5): old alphabets of two bytes a letter, keys in groups of two letters, a page's console and addresses, lines of a secret in a comparison, a secret an app tells no place of, and what moves in a page. Nine calls for review; one line waits on a Windows run.
