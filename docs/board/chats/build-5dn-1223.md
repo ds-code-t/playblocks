@@ -1,9 +1,9 @@
 # Chat "build-5dn-1223"
 
-status: active
+status: ended
 purpose: Take step 5dn of docs/plan.md, urgent: a paste where a person types, and what else the pass of 5cd found (findings 3, 5 to 9), to completion
 started: 2026-12-23T19:12:23Z
-last seen: 2026-12-24T00:23:43Z
+last seen: 2026-12-24T00:23:46Z
 inbox mark: 2026-12-23T23:59:17Z
 
 ## Log
@@ -20,3 +20,4 @@ inbox mark: 2026-12-23T23:59:17Z
 - 2026-12-23T23:13:17Z holds, green, for its turn after 6c-12
 - 2026-12-23T23:39:34Z holds, green, for its turn after 6c-12
 - 2026-12-24T00:23:43Z released step-5dn: on main (e942ed11c): a paste stands as a person's does and fails where the page keeps it out; a full-access enter is no paste; soft hyphens in lists and texts; groups of a secret over several elements; the guards
+- 2026-12-24T00:23:46Z ended: Step 5dn is on main whole; its calls are listed in docs/open-items.md, its line stands under Second pass
