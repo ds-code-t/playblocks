@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5fm of docs/plan.md, urgent for 1, 3 and 4: secrets in Playwright's trace, and what else the pass of 5dm found, to completion
 started: 2026-12-24T01:24:06Z
-last seen: 2026-12-24T04:24:21Z
+last seen: 2026-12-24T04:52:59Z
 inbox mark: 2026-12-24T04:31:46Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-24T04:31:46Z
 - 2026-12-24T02:51:36Z rebased on 5fh; its guards green, each of some eighty put-backs noticed; now the neighbours on Chrome, docs, then the whole check
 - 2026-12-24T03:38:20Z rebased on 5ei (d8a27882a); the whole check runs on that tree
 - 2026-12-24T04:11:14Z green on 6d-7; waiting for 5et to land, then rebase, the whole check and push
+- 2026-12-24T04:52:59Z 5fm green on 5et's main (backbone, tsc, whole check exit 0 at 20:42; its guard and eight neighbours on Chrome); waits for 5ew, then rebases
