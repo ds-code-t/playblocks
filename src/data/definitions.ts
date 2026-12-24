@@ -430,10 +430,13 @@ export function scopeDefinition(scope: Scope, name: string): Definition | undefi
   return scopeDefs.get(scope)?.get(name);
 }
 
+/** The names of the definitions a scope itself holds. */
+export const namesGiven = (scope: Scope): string[] => [...(scopeDefs.get(scope)?.keys() ?? [])];
+
 /** The names of the definitions read from a scope: its own, those of the steps around it, the project's. */
 export function definitionNames(from: Scope): string[] {
   const own: string[] = [];
-  for (let s: Scope | undefined = from; s; s = s.parent) own.push(...(scopeDefs.get(s)?.keys() ?? []));
+  for (let s: Scope | undefined = from; s; s = s.parent) own.push(...namesGiven(s));
   return [...own, ...globalDefs.keys()];
 }
 

@@ -38,19 +38,21 @@ let stepping = false;
 
 /**
  * Called before each step: when it is a breakpoint (or the run is stepping), say where the run is
- * and wait for the Workbench's answer. Stop ends the test.
+ * and wait for the Workbench's answer. Stop ends the test. `own` is what the step is given for itself
+ * (`given` lines above it, `defines`), and comes back as the person's edits leave it.
  */
 export async function maybePause(
   sentence: string,
   ti: TestInfo | undefined,
   page: Page | undefined,
   force = false,
-): Promise<void> {
+  own?: Record<string, unknown>,
+): Promise<Record<string, unknown> | undefined> {
   const list = breakpoints();
-  if (!force && !list.length && !stepping) return;
+  if (!force && !list.length && !stepping) return own;
   const title = ti?.title;
   const hit = force || stepping || list.some((b) => b.sentence === sentence && (!b.test || b.test === title));
-  if (!hit) return;
+  if (!hit) return own;
   stepping = false;
   const cwd = process.cwd();
   mkdirSync(join(cwd, '.playblocks'), { recursive: true });
@@ -59,7 +61,7 @@ export async function maybePause(
   // ones masked, and the Workbench shows them as a tree.
   let values: ReturnType<typeof valueMap> | undefined;
   try {
-    values = valueMap();
+    values = valueMap(undefined, Object.keys(own ?? {}));
   } catch {
     values = undefined;
   }
@@ -97,9 +99,11 @@ export async function maybePause(
   }
   // The person's edits ride along in the resume file: each value is changed in the place it names, else
   // where the step reads it, before the step goes on, and logged as the person's own.
+  let now = own;
   for (const e of edits) {
     if (!e || typeof e.key !== 'string') continue;
-    editValue(e);
+    if (own && e.in === undefined && Object.hasOwn(own, e.key)) now = { ...now, [e.key]: e.value };
+    else editValue(e);
     recordEvent({ type: 'personEdit', key: e.key, sentence });
   }
   rmSync(resumeFile(cwd), { force: true });
@@ -109,6 +113,7 @@ export async function maybePause(
     throw new PbError('E_STATE', `stopped at a breakpoint: ${sentence}`, {
       possibleCause: 'this may be because the run stops at a breakpoint by design',
     });
+  return now;
 }
 
 // ---- Play from a block, play a selection, pause and stop from outside, the execution trail ----

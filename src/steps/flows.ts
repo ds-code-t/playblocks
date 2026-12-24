@@ -9,7 +9,8 @@ import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import { runTests } from '../config/index.ts';
 import { allFlows, type Flow, flowsIn, fromJson, toJson } from '../data/index.ts';
 import { importFile, later, PbError } from '../registry/index.ts';
-import { testTitlesIn } from './appfolders.ts';
+import { recordEvent } from '../records/index.ts';
+import { flowNamesIn, testTitlesIn } from './appfolders.ts';
 import { test } from './fixture.ts';
 import { testFiles } from './upgrade.ts';
 import { relativePosix } from '../paths/index.ts';
@@ -74,17 +75,48 @@ export function flowFiles(cwd = process.cwd(), withTests = false): string[] {
   return out;
 }
 
-const loaded = new Set<string>();
+/** A file that defines flows and does not load: where it is, the names its text gives them, and why. */
+interface NotLoaded {
+  file: string;
+  names: string[];
+  why: string;
+}
+
+async function loadAll(root: string): Promise<NotLoaded[]> {
+  const out: NotLoaded[] = [];
+  for (const f of flowFiles(root))
+    try {
+      await importFile(f);
+    } catch (e) {
+      const file = relativePosix(root, f);
+      const why = (e instanceof Error ? e.message : String(e)).trim().split('\n')[0]!;
+      out.push({ file, names: flowNamesIn(f), why });
+      recordEvent({ type: 'log', level: 'warn', msg: `${file} does not load: ${why}` });
+    }
+  return out;
+}
+
+/** The loading of each project's flow files, for everyone who asks while it goes on and after. */
+const loading = new Map<string, Promise<NotLoaded[]>>();
 
 /**
  * Load every file of the project that defines a flow, once per process, so a flow runs by its name
- * wherever it is. Flows defined in a test file are there while that test file runs.
+ * wherever it is. Flows defined in a test file are there while that test file runs. A file that does not
+ * load takes no other along: it is given back, for who finds no flow of a name (`unfound`).
  */
-export async function loadFlows(cwd = process.cwd()): Promise<void> {
+export function loadFlows(cwd = process.cwd()): Promise<NotLoaded[]> {
   const root = resolvePath(cwd);
-  if (loaded.has(root)) return;
-  loaded.add(root);
-  for (const f of flowFiles(root)) await importFile(f);
+  const all = loading.get(root) ?? loadAll(root);
+  loading.set(root, all);
+  return all;
+}
+
+/** Why nothing has a name, where that may be since a flow file does not load: the one that defines it, else `usual` and each that does not. */
+export async function unfound(name: string, usual: string, cwd = process.cwd()): Promise<string> {
+  const not = await loadFlows(cwd);
+  const its = not.find((x) => x.names.includes(name));
+  if (its) return `this may be because ${its.file}, which defines "${name}", does not load: ${its.why}`;
+  return [usual, ...not.map((x) => `${x.file} does not load: ${x.why}`)].join('; ');
 }
 
 /** True when a run step names a file ("flows/checkout.ts > Checkout", "tests/a.spec.ts > Pay"). */

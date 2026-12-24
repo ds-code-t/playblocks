@@ -58,6 +58,7 @@ import {
   profilesAt,
   quote,
   type RunShown,
+  SAID_BY_READER,
   type SpecModel,
   stepLists,
   twiceNamed,
@@ -248,11 +249,7 @@ function writeEditedSteps(model: SpecModel): void {
   eachStep(model.blocks, (b) => {
     const row = b.phrase?.row as Parameters<typeof wheneverLine>[0] | undefined;
     if (row) b.sentence = wheneverLine(row, b.sentence || undefined);
-    delete b.phrase;
-    delete b.run;
-    delete b.pieces;
-    delete b.hood;
-    delete b.invalid;
+    for (const said of SAID_BY_READER) delete b[said];
   });
 }
 import {
@@ -1874,7 +1871,7 @@ export const pauseValues = defineOp({
   name: 'pause.values',
   group: 'collab',
   summary:
-    'While a test is paused: the names of the values it holds, by the place that holds each (around the step, the test, the run) and with how many saves it had; with keys, those values and their saves, a key of a run giving what it saved (masked ones stay masked). A name that a place nearer the step has too is `covered` by that one, which is what the step reads. Change them with pause.resume --edits',
+    'While a test is paused: the names of the values it holds, by the place that holds each (around the step, the test, the run) and with how many saves it had; with keys, those values and their saves, a key of a run giving what it saved (masked ones stay masked). A name that something nearer the step has too is `covered` by that: another place, what a `given` line or the `defines` of a step gives, an override of the run; that is what the step reads. Change them with pause.resume --edits',
   tags: SPEC_READ,
   params: {
     keys: { type: 'strings', pos: 0, desc: 'the names to read, as a step reads them (checkout.total)' },

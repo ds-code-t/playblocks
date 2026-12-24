@@ -81,7 +81,9 @@ test('holds values', async () => {
   await pb('run "Add up" passing "size" set to "Small" as "first"');
   await pb('save "hunter2" kept secret as "pin"');
   await pb('save "90210" as "zip"');
-  await pb('log "stop here"');
+  await pb('save "loud" as "tone"');
+  await pb('given "tone" is "quiet"');
+  await pb('log "stop here, {{tone}}"');
   await pb('ensure "{{note}} {{first.total}}" is "three Huge"');
   await pb('run "Add up" passing "size" set to {{zip}}, then ensure "{{total}}" is "90211"');
 });
@@ -126,6 +128,10 @@ test('while it stops, the values are one tree: a branch for a key, each save wit
       total: value('first.total'),
       pin: value('pin'),
       zip: value('zip'),
+      tone: value('tone'),
+      reads:
+        text(at('tone')).includes('(not the one the step reads)') &&
+        at('tone').querySelector('.vt-name')!.getAttribute('title'),
     };
   });
   assert.deepEqual(tree.places, ['the test']);
@@ -137,6 +143,9 @@ test('while it stops, the values are one tree: a branch for a key, each save wit
   assert.deepEqual(tree.pin, ['******', true, []]);
   // A text of digits is told from a number, and is a text still once it is changed.
   assert.deepEqual(tree.zip, ['"90210"', false, []]);
+  // The step reads what the line above it gives.
+  assert.deepEqual(tree.tone, ['loud', false, []]);
+  assert.equal(tree.reads, '{{tone}} reads another there: that of what the step is given');
   await page.fill('#pause-tree input[data-key="zip"]', '"90211"');
   await page.fill('#pause-tree input[data-key="note"]', 'three');
   await page.fill('#pause-tree input[data-key="first.total"]', 'Huge');

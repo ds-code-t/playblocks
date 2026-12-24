@@ -74,12 +74,14 @@ export {
   type Inputs,
   type InputSets,
   matching,
+  namedIn,
   noSet,
   onInput,
+  onWrittenInput,
   wrongNames,
 } from './inputs.ts';
 export { beginRun, onStepRecord, putBack, rootOf, type Run, runAround, runAs } from './keyed.ts';
-export { inLedger, lookUp, useFill, whenSaved } from './lookup.ts';
+export { filledNow, inLedger, lookUp, useFill, whenSaved } from './lookup.ts';
 export {
   addToLedger,
   closeLedgerFile,
@@ -116,7 +118,7 @@ export {
   resetCatalog,
 } from './catalog.ts';
 export { renameKeyAt, renameOwnKey } from './ownkey.ts';
-export { resetLayers, setOverride } from './layers.ts';
+export { overrideNames, resetLayers, setOverride } from './layers.ts';
 export {
   dataFile,
   dataRoot,
@@ -198,6 +200,7 @@ export {
   globalDefinition,
   onGives,
   onDefinitionUse,
+  namesGiven,
   scopeDefinition,
   settleDefinition,
   definitionsWait,

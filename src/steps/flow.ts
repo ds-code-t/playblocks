@@ -9,11 +9,13 @@ import {
   data,
   EndSignal,
   enclosingBlocks,
+  filledNow,
   type Flow,
   flowNamed,
   flowNames,
   matching,
   onFlowCall,
+  onWrittenInput,
   runInScope,
   runOf,
   type Scope,
@@ -23,10 +25,10 @@ import { standsFor } from '../lexicon/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { later, PbError, withArticle } from '../registry/index.ts';
 import { currentSettings, setSettings } from '../settings/index.ts';
-import { lookFor, onlyReference, resolve } from '../template/index.ts';
+import { apart, lookFor, namesOf, onlyReference, references, resolve, settling } from '../template/index.ts';
 import { inBackground } from './background.ts';
 import { defineDoer, type DoKit, type TestSide, testSide } from './doers.ts';
-import { isPathRef, loadFlows, pathTarget, runTestByPath, testNamed } from './flows.ts';
+import { isPathRef, loadFlows, pathTarget, runTestByPath, testNamed, unfound } from './flows.ts';
 import type { StepAction } from './grammar.ts';
 import { handedBack } from './itvalue.ts';
 import { endTest, softFail } from './outcome.ts';
@@ -41,10 +43,12 @@ function notA(want: 'test' | 'flow', key: string, got: string): PbError {
 }
 
 /** run flow "…": no flow has the name (a named step is not a flow). */
-function noFlow(key: string): PbError {
-  return new PbError('E_NOT_FOUND', `no flow called "${key}"`, {
-    possibleCause:
+async function noFlow(key: string, why = ''): Promise<PbError> {
+  return new PbError('E_NOT_FOUND', `no flow called "${key}"${why}`, {
+    possibleCause: await unfound(
+      key,
       'this may be because no flow (flow("Name", ...)) in the project has this name, or it is defined only in a test file that is not running; a path reaches a flow anywhere (run flow "flows/checkout.ts > Checkout")',
+    ),
     candidates: flowNames().slice(0, 20),
   });
 }
@@ -87,8 +91,10 @@ async function keyed(
   const v = resolve(`{{key:${ref}}}`);
   if (v === null)
     throw new PbError('E_NOT_FOUND', `nothing to run called "${head}"`, {
-      possibleCause:
+      possibleCause: await unfound(
+        head,
         'this may be because no flow (flow("Name", ...)), named step (pb(..., { name })), call in calls/ or file with that $key has this name, or it has another name, or it is not loaded yet',
+      ),
       candidates: [...flowNames(), ...side.namedKeys()].slice(0, 20),
     });
   return async () => v;
@@ -106,6 +112,41 @@ interface Passed {
   around: Record<string, unknown>;
 }
 
+/** An input that may be left out is nothing where its reference finds nothing, and the run goes on: a misspelt name would show nowhere. */
+async function tellNothing(input: string, what: string, written: unknown): Promise<void> {
+  const ref = onlyReference(written);
+  if (ref !== undefined && (await lookFor(ref, false)).missing)
+    recordEvent({
+      type: 'log',
+      level: 'warn',
+      msg: `the ${input} of ${what} is nothing: {{${ref.trim()}}} found nothing`,
+    });
+}
+
+/** The references a default or a set's value holds, in a map or a list as far as it is plain data. */
+function heldIn(v: unknown, seen = new Set<unknown>()): string[] {
+  if (typeof v === 'string') return references(v).map((r) => r.raw);
+  if (!v || typeof v !== 'object' || seen.has(v)) return [];
+  if (!Array.isArray(v) && Object.getPrototypeOf(v) !== Object.prototype) return [];
+  seen.add(v);
+  return Object.values(v).flatMap((x) => heldIn(x, seen));
+}
+
+// One reference alone is what it names, a thing itself, as where a line passes it; in a map or a list each is
+// filled as in any data.
+onWrittenInput({
+  names(v) {
+    const refs = heldIn(v);
+    return refs.length ? refs.flatMap(namesOf) : undefined;
+  },
+  async fill(v, { name, what }) {
+    const fill = () => (typeof v === 'string' ? resolve(v, { whole: true }) : filledNow(v, name));
+    const is = await settling(() => apart(fill));
+    if (is === null) await tellNothing(name, what, v);
+    return is;
+  },
+});
+
 async function passedBy(a: StepAction, k: DoKit, key: string): Promise<Passed> {
   // A kept date or element is one value, and no map.
   const map = a.input !== undefined ? standsFor(k.value(a.input)) : {};
@@ -117,14 +158,7 @@ async function passedBy(a: StepAction, k: DoKit, key: string): Promise<Passed> {
   for (const { name, from } of a.passing ?? []) {
     const input = k.text(name);
     named[input] = await k.handed(from);
-    // An input that may be left out is nothing then, and the run goes on: a misspelt name would show nowhere.
-    const ref = named[input] === null ? onlyReference(from.value) : undefined;
-    if (ref !== undefined && (await lookFor(ref, false)).missing)
-      recordEvent({
-        type: 'log',
-        level: 'warn',
-        msg: `the ${input} of "${key}" is nothing: {{${ref.trim()}}} found nothing`,
-      });
+    if (named[input] === null) await tellNothing(input, `"${key}"`, from.value);
   }
   const around = a.passContext ? testSide(k, a.word, 'passing the current context').parent() : {};
   return { map: map as Record<string, unknown>, named, around };
@@ -231,11 +265,8 @@ async function found(
   if (!flowNamed(key)) await loadFlows();
   const f = flowNamed(key);
   if (f) return aFlow(f);
-  if (a.runs === 'flow') throw noFlow(key);
-  if (set !== undefined)
-    throw new PbError('E_NOT_FOUND', `no flow called "${key}" (a named set of values belongs to a flow)`, {
-      candidates: flowNames().slice(0, 20),
-    });
+  if (a.runs === 'flow') throw await noFlow(key);
+  if (set !== undefined) throw await noFlow(key, ' (a named set of values belongs to a flow)');
   // Anything else a key names: a named step, a finished one, a service call, a value.
   const named = side.named(key);
   const go = named ?? (await keyed(key, side, together(passed)));

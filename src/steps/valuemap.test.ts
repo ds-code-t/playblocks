@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { data, flow, getWorkerScope, resetScopes, runInScope, Scope, step } from '../data/index.ts';
+import {
+  data,
+  defines,
+  flow,
+  getWorkerScope,
+  resetLayers,
+  resetScopes,
+  runInScope,
+  Scope,
+  setOverride,
+  step,
+} from '../data/index.ts';
 import { addSecret } from '../template/index.ts';
 import { type ValuePlace, valueMap } from './index.ts';
 import { editValue } from './valuemap.ts';
@@ -98,6 +109,40 @@ test('in a run with a key, what it saved is a place of its own, by the names its
     });
     assert.equal(await change({}, { as: 'mine' }), 2);
     assert.deepEqual([data.get('mine.total'), data.get('total')], [2, 'of the test']);
+  });
+});
+
+test('what is given over a value covers it: by a step around, by the step itself, by an override of the run', async (t) => {
+  t.after(resetLayers);
+  const covered = (own: string[] = []) => {
+    const all = valueMap(undefined, own);
+    return Object.fromEntries(all.flatMap((p) => p.values.map((n) => [`${p.in} ${n.key}`, n.covered])));
+  };
+  await inTest(async () => {
+    for (const name of ['a', 'b', 'c']) data.set(name, 'of the test');
+    await step('a group', async () => {
+      data.step.set('b', 'of the group');
+      defines({ a: 'given', b: 'given' });
+      // What the group saved under a name it is given is what is read there.
+      assert.deepEqual([data.get('a'), data.get('b')], ['given', 'of the group']);
+      assert.deepEqual(covered(), {
+        '1 b': undefined,
+        'test a': 'what is given in a group',
+        'test b': 'a group',
+        'test c': undefined,
+      });
+      assert.deepEqual(covered(['b', 'c']), {
+        '1 b': 'what the step is given',
+        'test a': 'what is given in a group',
+        'test b': 'what the step is given',
+        'test c': 'what the step is given',
+      });
+      // A flow in isolation reads none of it: what is given there covers nothing here.
+      await flow('Alone', async () => assert.equal(covered()['test a'], undefined))({}, { isolated: true });
+      setOverride('a', 'of the run');
+      assert.equal(covered()['test a'], 'an override of the run');
+      assert.equal(data.get('a'), 'of the run');
+    });
   });
 });
 

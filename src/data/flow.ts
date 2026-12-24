@@ -28,7 +28,8 @@ export interface FlowOptions extends Pick<StepOptions, 'box' | 'id' | 'kind' | '
   /**
    * Named sets of values for its inputs: { admin: { who: 'Alice' }, guest: { who: 'Guest' } }. A call picks
    * one by its name (run "Greet" using the "admin" Profile); with none, the first is used. The set goes
-   * over the inputs' defaults, and what the call gives over both.
+   * over the inputs' defaults, and what the call gives over both. A value of a set, as a default, may name a
+   * reference ('{{who}}'), filled where the flow's steps stand.
    */
   sets?: InputSets;
   /** The flow's own profile, for every step in it (the step library reads it): a map ({ phrasePause: 200 }) or a named profile ('Pega'). */
@@ -156,7 +157,7 @@ const notAMap = (name: string): PbError =>
 function setOf(name: string, sets: InputSets, set: string | undefined): Readonly<Record<string, unknown>> {
   const names = Object.keys(sets);
   if (set === undefined) return names.length ? sets[names[0]] : {};
-  if (set in sets) return sets[set];
+  if (Object.hasOwn(sets, set)) return sets[set];
   throw noSet(`"${name}"`, sets, set);
 }
 
@@ -183,19 +184,20 @@ export function flow<R>(
   const run = async (passed: FlowInput | PlainStep = {}, call: FlowCall = {}): Promise<R> => {
     const input: FlowInput = isPlainStep(passed) ? {} : passed;
     const caller = currentScope();
-    /** What it is given: what the call says, over what the context it is passed has, over its set's values. */
+    /** What it is given: what the call says, over what the context it is passed has. */
     const given = async (): Promise<Record<string, unknown>> => {
       if (input === null || typeof input !== 'object' || Array.isArray(input)) throw notAMap(name);
-      const known: Record<string, unknown> = {};
+      const said = Object.entries(input).filter(([, v]) => v !== undefined);
+      const known: [string, unknown][] = [];
       for (const k of Object.keys(call.context ? inputs : {}))
-        if (input[k] === undefined) known[k] = await handedAs(k, caller);
-      const all = [setOf(name, sets, call.set), known, input].flatMap((from) => Object.entries(from));
-      return Object.fromEntries(all.filter(([, v]) => v !== undefined));
+        if (!said.some(([n]) => n === k)) known.push([k, await handedAs(k, caller)]);
+      return Object.fromEntries([...known.filter(([, v]) => v !== undefined), ...said]);
     };
     const body = async (): Promise<R> => {
       const scope = currentScope();
-      const values = await filledInputs(`"${name}"`, inputs, await given());
-      for (const [k, v] of Object.entries(values)) scope.set(k, v);
+      const called = await given();
+      const set = setOf(name, sets, call.set);
+      const values = await filledInputs(`"${name}"`, inputs, set, called, (k, v) => scope.set(k, v));
       for (const h of flowHooks) await h(scope, opts);
       try {
         const out = await fn(values);

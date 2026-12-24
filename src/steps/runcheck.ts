@@ -1,7 +1,7 @@
 // What a line that runs a flow gets wrong of it, as far as the flow's declaration tells before anything
 // runs: an input it does not take, one that is left out, a value that is not of its kind, a set it has not.
 // And what a flow's declaration itself gets wrong, for which its runs are refused.
-import { declarationWrongs, type Inputs, type InputSets, noSet, wrongNames } from '../data/index.ts';
+import { declarationWrongs, type Inputs, type InputSets, namedIn, noSet, wrongNames } from '../data/index.ts';
 import { readThrough } from '../lexicon/index.ts';
 import type { PbError } from '../registry/index.ts';
 import { hasReference } from '../template/index.ts';
@@ -74,7 +74,8 @@ export function declaredProblems(name: string, { inputs, sets }: FlowDeclared): 
       if (no) out.push({ input, ...(set === undefined ? {} : { set }), problem: `${no.message} (${where})` });
     };
     tell(usual, 'its default');
-    for (const [set, values] of Object.entries(sets)) tell(values[input], `in its set "${set}"`, set);
+    for (const [set, values] of Object.entries(sets))
+      tell(namedIn(values, input), `in its set "${set}"`, set);
   }
   return out;
 }
@@ -82,7 +83,8 @@ export function declaredProblems(name: string, { inputs, sets }: FlowDeclared): 
 /** What one run of a flow gets wrong. */
 function wrongWith(a: StepAction, name: string, { inputs, sets }: FlowDeclared): PbError | undefined {
   const what = JSON.stringify(name);
-  if (a.set !== undefined && !hasReference(a.set) && !(a.set in sets)) return noSet(what, sets, a.set);
+  if (a.set !== undefined && !hasReference(a.set) && !Object.hasOwn(sets, a.set))
+    return noSet(what, sets, a.set);
   // What a reference names is known only when the line runs: a map, a set, the name of an input.
   const passed = (a.passing ?? []).filter((p) => !hasReference(p.name));
   const byName = Object.fromEntries(passed.map((p) => [p.name, p.from]));
@@ -97,9 +99,9 @@ function wrongWith(a: StepAction, name: string, { inputs, sets }: FlowDeclared):
   const wrong = wrongNames(what, inputs, given);
   if (wrong) return wrong;
   for (const [n, { kind, default: usual }] of Object.entries(inputs)) {
-    const from = byName[n];
+    const from = namedIn(byName, n);
     if (!from && unknown) continue;
-    const value = from ? written(from) : declaredValue(set && n in set ? set[n] : usual);
+    const value = from ? written(from) : declaredValue(set && Object.hasOwn(set, n) ? set[n] : usual);
     if (value === undefined) continue;
     const no = refusal(() => inputOf(value, { name: n, kind, what }));
     if (no) return no;

@@ -9,7 +9,7 @@ interface InputDef {
   kind: string;
   /** What it is. */
   help?: string;
-  /** What it is where a call does not fill it; without one, a call has to. With null it may be left out, and is nothing then. */
+  /** What it is where a call does not fill it; without one, a call has to. With null it may be left out, and is nothing then. One that names a reference ('{{who}}') is filled as the flow runs. */
   default?: unknown;
 }
 
@@ -25,6 +25,22 @@ let readInput: ReadInput = (v) => v;
 export function onInput(read: ReadInput): void {
   readInput = read;
 }
+
+/** What fills a default or a set's value that names a reference: the steps module's, which reads templates. */
+interface FillsWritten {
+  /** The names such a value reads; undefined for one that holds no reference. */
+  names(v: unknown): readonly string[] | undefined;
+  /** What it is where the flow's steps stand. */
+  fill(v: unknown, input: { name: string; what: string }): Promise<unknown>;
+}
+let asWritten: FillsWritten = { names: () => undefined, fill: async (v) => v };
+export function onWrittenInput(fills: FillsWritten): void {
+  asWritten = fills;
+}
+
+/** What a map of named values has under a name of its own: an input may be called as every object has something (`constructor`). */
+export const namedIn = <T>(map: Readonly<Record<string, T>>, name: string): T | undefined =>
+  Object.hasOwn(map, name) ? map[name] : undefined;
 
 const written = (names: readonly string[]): string => names.map((n) => JSON.stringify(n)).join(', ');
 
@@ -55,7 +71,7 @@ export function declarationWrongs(what: string, inputs: Inputs, sets: InputSets)
       });
   }
   for (const [set, values] of Object.entries(sets)) {
-    const extra = Object.keys(values).filter((n) => !(n in inputs));
+    const extra = Object.keys(values).filter((n) => !Object.hasOwn(inputs, n));
     if (extra.length)
       out.push({
         set,
@@ -97,7 +113,7 @@ export function noSet(what: string, sets: InputSets, set: string): PbError {
 /** The declared input a name was probably meant as: the nearest one that is not filled. */
 const meant = (name: string, inputs: Inputs, filled: Readonly<Record<string, unknown>>): string | undefined =>
   Object.keys(inputs)
-    .filter((n) => filled[n] === undefined)
+    .filter((n) => namedIn(filled, n) === undefined)
     .map((n) => ({ n, d: editDistance(n.toLowerCase(), name.toLowerCase(), 2) }))
     .filter((x) => x.d <= 2 && x.d < x.n.length)
     .sort((a, b) => a.d - b.d)[0]?.n;
@@ -111,9 +127,9 @@ export function matching(
   map: Readonly<Record<string, unknown>>,
 ): { given: Record<string, unknown>; left: { name: string; meant?: string }[] } {
   const names = Object.keys(map).filter((n) => !n.startsWith('$'));
-  const given = Object.fromEntries(names.filter((n) => n in inputs).map((n) => [n, map[n]]));
+  const given = Object.fromEntries(names.filter((n) => Object.hasOwn(inputs, n)).map((n) => [n, map[n]]));
   const left = names
-    .filter((n) => !(n in inputs))
+    .filter((n) => !Object.hasOwn(inputs, n))
     .map((name) => ({ name, meant: meant(name, inputs, given) }));
   return { given, left };
 }
@@ -128,7 +144,7 @@ export function wrongNames(
   given: Readonly<Record<string, unknown>>,
 ): PbError | undefined {
   const names = Object.keys(inputs);
-  const extra = Object.keys(given).filter((n) => given[n] !== undefined && !(n in inputs));
+  const extra = Object.keys(given).filter((n) => given[n] !== undefined && !Object.hasOwn(inputs, n));
   if (extra.length) {
     const near = meant(extra[0], inputs, given);
     return new PbError('E_INPUT', `${what} takes no input ${written(extra)}`, {
@@ -138,25 +154,57 @@ export function wrongNames(
         : `this may be because ${names.length ? `it takes ${written(names)} alone` : 'it declares no inputs'} (its flow declares each: inputs: { ${extra[0]}: { kind: 'text' } })`,
     });
   }
-  const left = names.find((n) => given[n] === undefined && inputs[n].default === undefined);
+  const left = names.find((n) => namedIn(given, n) === undefined && inputs[n].default === undefined);
   if (left === undefined) return undefined;
   return new PbError('E_INPUT', `${what} needs its input ${JSON.stringify(left)} (${inputs[left].kind})`, {
     possibleCause: `this may be because the call does not fill it, and it has no default (run ${what} passing ${JSON.stringify(left)} set to …)`,
   });
 }
 
-/** The value of each input: what the call gives it, else its default, read as its kind. */
+/** The refusal of defaults that name one another in a ring, none of which the call fills. */
+const inARing = (what: string, names: string[]): PbError =>
+  new PbError('E_INPUT', `${what}: its inputs ${written(names)} are each filled with another of them`, {
+    candidates: names,
+    possibleCause: `this may be because the default of each names the next, and the call fills none (run ${what} passing ${JSON.stringify(names[0])} set to …)`,
+  });
+
+/**
+ * The value of each input, read as its kind: what the call gives it, else what the set it picks says, else its
+ * default. One of the last two that names a reference is filled where the flow's steps stand (`keep` puts each
+ * value there), after the inputs it names; its own name is the one the flow would read without that input.
+ */
 export async function filledInputs(
   what: string,
   inputs: Inputs,
+  set: Readonly<Record<string, unknown>>,
   given: Readonly<Record<string, unknown>>,
+  keep: (name: string, value: unknown) => void,
 ): Promise<Record<string, unknown>> {
-  const wrong = wrongNames(what, inputs, given);
+  const wrong = wrongNames(what, inputs, { ...set, ...given });
   if (wrong) throw wrong;
-  const out: Record<string, unknown> = {};
-  for (const [name, { kind, default: usual }] of Object.entries(inputs)) {
-    const v = given[name] === undefined ? usual : given[name];
-    out[name] = v === null && usual === null ? null : await readInput(v, { name, kind, what });
+  const values = new Map<string, unknown>();
+  const take = async (name: string, v: unknown): Promise<void> => {
+    const { kind, default: usual } = inputs[name];
+    const value = v === null && usual === null ? null : await readInput(v, { name, kind, what });
+    values.set(name, value);
+    keep(name, value);
+  };
+  /** The inputs still to be filled, each with the others it names. */
+  const left = new Map<string, { says: unknown; names: string[] }>();
+  for (const name of Object.keys(inputs)) {
+    const called = namedIn(given, name);
+    const picked = namedIn(set, name);
+    const says = called !== undefined ? called : picked !== undefined ? picked : inputs[name].default;
+    const names = called === undefined ? asWritten.names(says) : undefined;
+    if (names) left.set(name, { says, names: names.filter((n) => n !== name) });
+    else await take(name, says);
   }
-  return out;
+  while (left.size) {
+    const next = [...left].find(([, { names }]) => !names.some((n) => left.has(n)));
+    if (!next) throw inARing(what, [...left.keys()]);
+    const [name, { says }] = next;
+    left.delete(name);
+    await take(name, await asWritten.fill(says, { name, what }));
+  }
+  return Object.fromEntries(Object.keys(inputs).map((n) => [n, values.get(n)]));
 }

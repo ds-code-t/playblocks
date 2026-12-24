@@ -3613,7 +3613,9 @@ function phraseKit(a: StepAction, ctx: RunCtx, where: () => Where): HookKit {
         ctx.kept = await keepStepFrame(page, ti, sentence, name, target);
     },
     sentence: (t, ifItFails, title, names) => hookSentence(t, ifItFails, title, where(), names),
-    pause: () => maybePause(ctx.sentence ?? phraseText(a), ti, where().page, true),
+    pause: async () => {
+      await maybePause(ctx.sentence ?? phraseText(a), ti, where().page, true);
+    },
   };
 }
 
@@ -5385,7 +5387,8 @@ async function lineStep(
       throw new PbError('E_STATE', `stopped from the Workbench before: ${sentence}`, {
         possibleCause: 'this may be because the person or the agent pressed Stop',
       });
-    await maybePause(sentence, ti, whereNow(ctx).page, asked === 'pause');
+    const defines = await maybePause(sentence, ti, whereNow(ctx).page, asked === 'pause', opts.defines);
+    if (defines !== opts.defines) opts = { ...opts, defines };
   }
   if (opts.reuse === 'run') {
     const name = opts.name ?? runs[0]?.as;

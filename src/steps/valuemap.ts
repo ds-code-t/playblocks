@@ -8,6 +8,8 @@ import {
   changeValue,
   currentScope,
   isLargeRef,
+  namesGiven,
+  overrideNames,
   pathName,
   runMap,
   saveToRun,
@@ -36,7 +38,7 @@ interface ValueNode extends Partial<Shown> {
   name: string;
   /** What it is read by in its place: `checkout.total` for one in the map of a key. */
   key: string;
-  /** The place nearer the step that has the name too: that one is what the step reads by it. */
+  /** What has the name nearer the step, and is what the step reads by it: another place, what is given there or to the step, an override. */
   covered?: string;
   /** Its fixed id. */
   id: string;
@@ -165,18 +167,29 @@ function places(from: Scope): (Omit<ValuePlace, 'values'> & { scope?: Scope; map
   ];
 }
 
-/** The values there are where a step stands, by the place that holds them: those that hold any. */
-export function valueMap(from: Scope = currentScope()): ValuePlace[] {
-  /** The place the step reads each name in. */
+/**
+ * The values there are where a step stands, by the place that holds them: those that hold any. `own`: the names
+ * that a step about to run is given for itself, by the lines above it or its own `defines`.
+ */
+export function valueMap(from: Scope = currentScope(), own: readonly string[] = []): ValuePlace[] {
+  /** What the step reads each name from. */
   const read = new Map<string, string>();
-  return places(from).flatMap(({ map, scope: _s, ...place }) => {
+  const reads = (names: readonly string[], where: string): void => {
+    for (const n of names) if (!read.has(n)) read.set(n, where);
+  };
+  reads(overrideNames(), 'an override of the run');
+  reads(own, 'what the step is given');
+  return places(from).flatMap(({ map, scope, ...place }) => {
     const values = nodesOf(map);
-    if (!place.unread)
+    if (!place.unread) {
       for (const n of values) {
         const covered = read.get(n.name);
-        if (covered === undefined) read.set(n.name, place.title);
-        else n.covered = covered;
+        if (covered !== undefined) n.covered = covered;
       }
+      // What was saved in a place comes before what is given there.
+      reads(map.names(), place.title);
+      reads(scope ? namesGiven(scope) : [], `what is given in ${place.title}`);
+    }
     return values.length ? [{ ...place, values }] : [];
   });
 }

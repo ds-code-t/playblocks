@@ -8,6 +8,7 @@ import { runInNewContext } from 'node:vm';
 import { defineIn, tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { kinds } from '../registry/index.ts';
+import { SAID_BY_READER } from './spec.ts';
 import { STRUCTURES } from './structures.ts';
 import {
   blockCatalog,
@@ -88,6 +89,7 @@ test('the page is served the same tables as the program holds', () => {
     'pbCommands',
     'pbTutorialList',
     'pbWindowChoices',
+    'pbSaidByReader',
   ]);
   assert.deepEqual((w.pbBlockCatalog as { blocks: unknown[] }).blocks, BLOCKS);
   assert.deepEqual(w.pbStructures, JSON.parse(JSON.stringify(STRUCTURES)));
@@ -95,6 +97,7 @@ test('the page is served the same tables as the program holds', () => {
   assert.deepEqual(w.pbCommands, COMMANDS);
   assert.deepEqual(w.pbTutorialList, tutorials());
   assert.deepEqual(w.pbWindowChoices, JSON.parse(JSON.stringify(WINDOW_CHOICES)));
+  assert.deepEqual(w.pbSaidByReader, SAID_BY_READER);
 });
 
 test('blocks, styles and commands are kinds of the registry: grammar.words lists each, explained', async () => {

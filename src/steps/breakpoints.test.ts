@@ -38,3 +38,36 @@ test('what is written of a paused run and of its trail holds no secret, in an ad
   });
   assert.equal(JSON.parse(readFileSync(file('trail.json'), 'utf8')).trail[0].sentence, `log "${MASK}"`);
 });
+
+test('a value the waiting step is given for itself is told as what it reads, and changed there', async (t) => {
+  const cwd = process.cwd();
+  const dir = tempDir(t, 'pb-paused-');
+  process.chdir(dir);
+  t.after(() => process.chdir(cwd));
+  const file = (name: string) => join(dir, '.playblocks', name);
+  await withScope('test', 't', async () => {
+    data.set('a', 'of the test');
+    data.set('b', 'of the test');
+    const own = { a: 'given' };
+    const paused = maybePause('log "{{a}}"', undefined, undefined, true, own);
+    while (!existsSync(file('paused.json'))) await new Promise((r) => setTimeout(r, 10));
+    const [{ values }] = JSON.parse(readFileSync(file('paused.json'), 'utf8')).values;
+    assert.deepEqual(
+      values.map((n: { name: string; covered?: string }) => [n.name, n.covered]),
+      [
+        ['a', 'what the step is given'],
+        ['b', undefined],
+      ],
+    );
+    const edits = [
+      { key: 'a', value: 'mine' },
+      { key: 'a', value: 'theirs', in: 'test' },
+      { key: 'b', value: 'new' },
+    ];
+    writeFileSync(file('resume.json'), JSON.stringify({ action: 'continue', edits }));
+    assert.deepEqual(await paused, { a: 'mine' });
+    assert.deepEqual([own.a, data.get('a'), data.get('b')], ['given', 'theirs', 'new']);
+    // A step that nobody stops is given what it was.
+    assert.equal(await maybePause('log "{{a}}"', undefined, undefined, false, own), own);
+  });
+});

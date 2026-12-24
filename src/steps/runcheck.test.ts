@@ -20,6 +20,9 @@ const FLOWS: Record<string, FlowDeclared> = {
     sets: { few: { count: 2 }, some: { count: 'some' }, worked: { count: null } as never },
   },
   Plain: { inputs: {}, sets: {} },
+  // An input called as every object has something, which nobody fills.
+  Named: { inputs: { constructor: { kind: 'text' } } as never, sets: { few: {} } },
+  Usual: { inputs: { valueOf: { kind: 'number', default: 'many' } } as never, sets: { few: {} } },
   // What only running its file tells is there, and no more is known of it.
   Worked: { inputs: { day: { kind: 'date', default: null } }, sets: {} },
 };
@@ -121,6 +124,17 @@ test('what the flow itself declares is of its kinds, and a set fills what has no
   ]);
   assert.deepEqual(wrong('run "Greet" using the "none" Profile'), ['"Greet" needs its input "who" (text)']);
   right('run "Greet" passing "who" set to "Bo" using the "none" Profile');
+});
+
+test('a name that every object has is no input and no set', () => {
+  assert.deepEqual(wrong('run "Named"'), ['"Named" needs its input "constructor" (text)']);
+  assert.deepEqual(wrong('run "Plain" passing "toString" set to "x"'), ['"Plain" takes no input "toString"']);
+  assert.deepEqual(wrong('run "Named" passing "constructor" set to "x" using the "valueOf" Profile'), [
+    'flow "Named" has no set of values named "valueOf"',
+  ]);
+  right('run "Named" passing "constructor" set to "x"');
+  assert.deepEqual(wrong('run "Usual"'), ['the valueOf of "Usual" is a number, and this is "many"']);
+  assert.deepEqual(declaredProblems('Named', FLOWS.Named!), []);
 });
 
 test('a set of a flow that has none, in the words of the run', () => {

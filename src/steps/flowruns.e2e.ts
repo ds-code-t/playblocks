@@ -39,6 +39,15 @@ flow('See', async () => ({ test: data.has('mine'), run: data.has('ofRun'), group
 const logIn = flow('Log in', { inputs: { user: { kind: 'text' }, password: { kind: 'text' } } }, async () => {
   await pb('enter "{{password}}" into the "Password" Textbox');
 });
+flow('Order', {
+  inputs: {
+    count: { kind: 'number', default: '{{many}}' },
+    buyer: { kind: 'Row', default: '{{row}}' },
+    note: { kind: 'text', default: null },
+    line: { kind: 'text', default: '{{count}} for {{buyer.text}}' },
+  },
+  sets: { usual: {}, few: { count: '{{some}}', note: '{{nobody}}' } },
+}, async () => pb('return "{{line}}, {{note}}"'));
 flow('Slow', async () => {
   await new Promise((r) => setTimeout(r, 300));
   await pb('save "slow" as "came"');
@@ -132,6 +141,18 @@ test('a row passed is the row: the flow finds it again, kept before or found by 
   is('text', ['Ada Edited', 1]);
 });
 
+test('a default and a value of a set that name a reference', async ({ page }) => {
+  await page.setContent(HTML);
+  await pb('save "3" as "many", then save "2" as "some", then save the 1st Row as "row"');
+  expect(await pb('run "Order"')).toBe('3 for Ada Edit, ');
+  expect(await pb('run "Order" using the "few" Profile')).toBe('2 for Ada Edit, ');
+  expect(await pb('run "Order" passing "count" set to 7 and "buyer" set to the 2nd Row')).toBe('7 for Bo Edit, ');
+  expect(await fails('run "Order" in isolation')).toMatch(/the count of "Order" is a number, and this is nothing/);
+  // As where the line passes it: a number is no text.
+  await pb('save 5 as "five"');
+  expect(await fails('run "Order" passing "line" set to "{{five}}"')).toMatch(/the line of "Order" is a text, and this is the number 5/);
+});
+
 test('a row of an app, passed', async () => {
   await pb('open the "Orders" App');
   expect(await pb('run "Take" passing "what" set to the 2nd Row')).toBe('Row');
@@ -209,7 +230,7 @@ test('a flow, run: its inputs, its key, isolation, and what is told of it', asyn
   // The app is a recorded window (a tree of UI Automation), so this runs on every machine.
   const window = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
   const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_UIA_FIXTURE: window });
-  assert.deepEqual([s.passed, s.failed, s.flaky], [10, 0, 0], JSON.stringify(s.failures, null, 1));
+  assert.deepEqual([s.passed, s.failed, s.flaky], [11, 0, 0], JSON.stringify(s.failures, null, 1));
   const results = join(dir, 'playblocks-results');
   const files = readdirSync(results, { recursive: true, encoding: 'utf8' });
   const rows = files
@@ -220,10 +241,51 @@ test('a flow, run: its inputs, its key, isolation, and what is told of it', asyn
   assert.equal(said('"Take" takes no input "colour" of the map it is passed'), 'debug');
   assert.equal(said('"Take" takes no input "nite" of the map it is passed (did you mean "note"'), 'warn');
   assert.equal(said('the price of "Bill" is nothing: {{ordr.price}} found nothing'), 'warn');
+  assert.equal(said('the note of "Order" is nothing: {{nobody}} found nothing'), 'warn');
   assert.equal(said('"See" runs without isolation: the setting "isolated" is pinned around it'), 'warn');
   // What the line, the input and the field were given is in no file.
   const all = files
     .filter((f) => /\.(jsonl?|md)$/.test(f))
     .map((f) => readFileSync(join(results, f), 'utf8'));
   assert.ok(all.length > 9 && !all.some((x) => /hunter[23]/.test(x)));
+});
+
+test('a flow file that does not load takes no other along, whichever line asks first', async (t) => {
+  const named = (name: string, options = '') =>
+    `import { flow } from 'playblocks';\nflow('${name}', ${options}async () => '${name}');\n`;
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'flows/AA.ts': named('Bad', "{ inputs: { 'a.b': { kind: 'text' } } }, "),
+    'flows/B.ts': named('Flow B'),
+    'flows/C.ts': named('Flow C'),
+    'tests/loads.spec.ts': `import { expect } from '@playwright/test';
+import { pb, test } from 'playblocks';
+const why = (line) => pb(line).then(() => 'it passed', (e) => e.message.replaceAll('\\n', ' '));
+test('three at once, as the first of a worker', async () => {
+  const ran = await Promise.all(['C', 'B', 'C'].map((x) => pb('run "Flow ' + x + '"')));
+  expect(ran).toEqual(['Flow C', 'Flow B', 'Flow C']);
+});
+test('the one in it, and one that is nowhere', async () => {
+  const no = 'flows/AA.ts, which defines "Bad", does not load: flow "Bad": "a.b" is no name of an input';
+  expect(await why('run "Bad"')).toBe('nothing to run called "Bad" Possible cause: this may be because ' + no);
+  expect(await why('run flow "Bad"')).toBe('no flow called "Bad" Possible cause: this may be because ' + no);
+  expect(await why('run "Nowhere"')).toMatch(/^nothing to run called "Nowhere" Possible cause: this may be because no flow .*; flows[/]AA.ts does not load: flow "Bad"/);
+  expect(await pb('run "Flow B"')).toBe('Flow B');
+});
+`,
+  });
+  const s = await runTests(dir, {}, { ...process.env });
+  assert.deepEqual([s.passed, s.failed], [2, 0], JSON.stringify(s.failures, null, 1));
+  const results = join(dir, 'playblocks-results');
+  const rows = readdirSync(results, { recursive: true, encoding: 'utf8' })
+    .filter((f) => f.endsWith('log.jsonl'))
+    .flatMap((f) => readLog(join(results, dirname(f))));
+  const warned = rows.filter((e) => e.k === 'log' && String(e.msg).startsWith('flows/AA.ts does not load: '));
+  assert.deepEqual(
+    warned.map((e) => e.lvl),
+    ['warn'],
+    'said once, by the test that loads them',
+  );
 });

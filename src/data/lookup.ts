@@ -196,6 +196,8 @@ let fill: (value: unknown, where: string, saved: boolean) => unknown = (v) => v;
 export function useFill(fn: typeof fill): void {
   fill = fn;
 }
+/** Data with each template in it filled now, as what is saved is where it is read; `where` names it. */
+export const filledNow = (value: unknown, where: string): unknown => fill(value, where, false);
 
 /**
  * What a path leads to in what a name is, `kept` by a save or not: an index right after a name saved more than

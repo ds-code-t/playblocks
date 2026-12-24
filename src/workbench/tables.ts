@@ -15,6 +15,7 @@ import { parseHTML } from 'linkedom';
 import { type KindEntry, moreOfKind } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { keyOf, toolDefinitions } from '../steps/index.ts';
+import { SAID_BY_READER } from './spec.ts';
 import { type Draws, GROUPS, type GroupId, STRUCTURES } from './structures.ts';
 
 /**
@@ -756,8 +757,8 @@ export const windowValues = (of: keyof typeof WINDOW_CHOICES): string[] =>
 
 /**
  * The tables as the page is served them (`tables.js`, before every other page script): the block
- * catalog, the table of structures, the style dictionary, the commands, the tutorials and what the
- * window's arrangement is chosen from.
+ * catalog, the table of structures, the style dictionary, the commands, the tutorials, what the
+ * window's arrangement is chosen from and what of a step's model the reader says.
  */
 export function pageTables(cwd?: string): string {
   const set = (name: string, value: unknown) => `window.${name} = ${JSON.stringify(value)};`;
@@ -769,6 +770,7 @@ export function pageTables(cwd?: string): string {
     set('pbCommands', commandsHere(cwd)),
     set('pbTutorialList', tutorials(cwd)),
     set('pbWindowChoices', WINDOW_CHOICES),
+    set('pbSaidByReader', SAID_BY_READER),
     '',
   ].join('\n');
 }

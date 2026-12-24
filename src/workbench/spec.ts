@@ -474,6 +474,12 @@ const STR = String.raw`('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\x60(?:\\.|[^\x60\\]
 
 // ---------- parsing ----------
 
+/**
+ * What the reader says of a step beside what its file says (`spec.open`): nothing of it is written, so nothing of
+ * it makes a file unsaved. One thing the blocks say in it, a whenever row edited in its block (`phrase.row`).
+ */
+export const SAID_BY_READER = ['phrase', 'run', 'pieces', 'hood', 'invalid'] as const;
+
 function sigOf(b: Block): string {
   const {
     raw: _r,
@@ -482,16 +488,12 @@ function sigOf(b: Block): string {
     close: _c,
     around: _a,
     elseHead: _eh,
-    phrase: _p,
-    run: _ru,
-    pieces: _pc,
-    hood: _ho,
-    invalid: _i,
     params: _pa,
     // What the flow a call names says of its inputs (spec.open), not the call.
     map: _m,
     ...own
   } = b as unknown as Record<string, unknown>;
+  for (const said of SAID_BY_READER) delete own[said];
   // The steps it holds are not its own fields, nor is a condition that is written from them.
   if (own.question) delete own.cond;
   for (const place of STEP_PLACES) delete own[place];

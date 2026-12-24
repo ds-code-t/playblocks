@@ -16,6 +16,7 @@ import {
   flow,
   flowAround,
   getWorkerScope,
+  matching,
   onSave,
   onStepRecord,
   resetScopes,
@@ -400,6 +401,31 @@ test('an input whose default is null may be left out, or given nothing', async (
     assert.deepEqual(await note({ note: null }), [null, null]);
     assert.deepEqual(await note({ note: 'hi' }), ['hi', 'hi']);
   });
+});
+
+test('an input and a set may be called as every object has something', async () => {
+  const inputs = { constructor: { kind: 'text', default: 'usual' }, valueOf: { kind: 'text' } };
+  const odd = flow('Odd', { inputs, sets: { toString: { valueOf: 'of the set' } } }, async (given) => [
+    given.constructor,
+    data.get('constructor'),
+    given.valueOf,
+  ]);
+  const plain = flow('Plain', { inputs }, async (given) => given.valueOf);
+  await inTest(async () => {
+    assert.deepEqual(await odd(), ['usual', 'usual', 'of the set']);
+    assert.deepEqual(await odd({ constructor: 'x' }, { set: 'toString' }), ['x', 'x', 'of the set']);
+    await assert.rejects(plain(), /"Plain" needs its input "valueOf" \(text\)/);
+    await assert.rejects(plain({ toString: 'x', valueOf: 'y' }), /"Plain" takes no input "toString"/);
+    await assert.rejects(odd({}, { set: 'constructor' }), /no set of values named "constructor"/);
+    assert.deepEqual(matching(inputs, { valueOf: 1, toString: 2 }), {
+      given: { valueOf: 1 },
+      left: [{ name: 'toString', meant: undefined }],
+    });
+  });
+  assert.throws(
+    () => flow('Bad', { inputs: { a: { kind: 'text' } }, sets: { one: { toString: 1 } } }, async () => {}),
+    /the set "one" fills "toString", which it does not take/,
+  );
 });
 
 test('two runs at once each keep to their own', async () => {

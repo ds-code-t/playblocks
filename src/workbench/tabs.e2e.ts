@@ -38,12 +38,13 @@ test('three', async () => {
 });
 `;
 
-async function open(t: { after(f: () => unknown): void }) {
+async function open(t: { after(f: () => unknown): void }, more: Record<string, string> = {}) {
   const dir = freshProject(t as never, {
     'package.json': '{ "type": "module" }\n',
     'tests/m.spec.ts': SPEC,
     'data/users/ada.yaml': 'name: Ada\n',
     'go.cmd': '@echo off\r\ncall npm run go\r\n',
+    ...more,
   });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -116,6 +117,70 @@ test('a tab is unsaved only while its text differs from the file; the close ques
     () => document.querySelector('#tabs [data-tab="code:go.cmd"] .dot')?.textContent === '',
   );
   assert.equal(readFileSync(join(dir, 'go.cmd'), 'utf8'), '@echo off\r\ncall npm run go\r\npause');
+});
+
+/** Lines of which the blocks give back less than the reader says of them. */
+const READ = `import { flow, pb, test } from 'playblocks';
+
+flow('Greet', { inputs: { who: { kind: 'text', default: 'Ada' } } }, async () => {
+  await pb('log "{{who}}"');
+});
+
+test('runs one', async () => {
+  await pb('run "Greet" passing "who" set to "Bo"');
+  await pb('clik the "A" Button now');
+  await pb('whenever every 5 seconds, log "loaded"');
+});
+
+test('plain', async () => {
+  await pb('click the "B" Button');
+});
+`;
+
+test('a file is not unsaved for another of its tests being opened, and is for an edit of a line that says more', async (t) => {
+  const { dir, page } = await open(t, { 'tests/r.spec.ts': READ });
+  const dirty = () => page.textContent('#status-dirty');
+  const show = (test: string) =>
+    page.evaluate((n) => (window as any).pbApp.open('tests/r.spec.ts', true, n), test);
+  const settled = () => page.waitForTimeout(400);
+  for (const name of ['plain', 'runs one', 'setup', 'plain', 'runs one']) {
+    await show(name);
+    await settled();
+    assert.equal(await dirty(), '', name);
+  }
+  assert.deepEqual(await page.$$eval('#tabs .dot', (ds) => ds.map((d) => d.textContent)), ['', '', '']);
+  // An agent may close its tabs, the last one too: nothing in them is the person's to decide.
+  await page.evaluate(async () => {
+    const w = window as any;
+    for (const t of w.pbTabs.state().tabs) await w.pbTabs.close(t.key ?? t.file, true);
+  });
+  assert.deepEqual(await tabKeys(page), []);
+  // A whenever row and the key of a run line are edited in their blocks: an edit, till it is taken back.
+  await show('plain');
+  await show('runs one');
+  const edited = (type: string, field: string, value: string) =>
+    page.evaluate(
+      ([type, field, value]) => {
+        const all = (window as any).pbWorkspace.getAllBlocks(true);
+        const b = all.find((x: any) => x.type === type && x.getField(field));
+        const was = String(b.getFieldValue(field));
+        b.setFieldValue(value, field);
+        return was;
+      },
+      [type, field, value],
+    );
+  for (const [type, field, value] of [
+    ['pb_whenever', 'N_0', '7'],
+    ['pb_run', 'AS', 'greeted'],
+  ] as const) {
+    const was = await edited(type, field, value);
+    await settled();
+    assert.equal(await dirty(), 'unsaved: tests/r.spec.ts', type);
+    await edited(type, field, was);
+    await settled();
+    assert.equal(await dirty(), '', type);
+  }
+  assert.equal(readFileSync(join(dir, 'tests/r.spec.ts'), 'utf8'), READ);
 });
 
 test('Page and Record is one tool in a tab: no page open says so, with Open', async (t) => {

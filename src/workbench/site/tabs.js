@@ -26,17 +26,24 @@
     return files.get(f);
   };
   let active = '';
-  /** The model as text with its keys in order, so a test laid out again from its blocks compares equal. */
-  const sorted = (v) =>
-    Array.isArray(v)
-      ? v.map(sorted)
-      : v && typeof v === 'object'
-        ? Object.fromEntries(
-            Object.keys(v)
-              .sort()
-              .map((k) => [k, sorted(v[k])]),
-          )
-        : v;
+  /**
+   * The model as text with its keys in order, so a test laid out again from its blocks compares equal. What
+   * the reader says of a step is none of the file's, and a block may give less of it back than the reader
+   * said; of that, only a whenever row edited in its block is an edit.
+   */
+  const sorted = (v) => {
+    if (Array.isArray(v)) return v.map(sorted);
+    if (!v || typeof v !== 'object') return v;
+    const said = v.kind === 'step' ? window.pbSaidByReader : [];
+    const row = v.kind === 'step' && v.phrase?.row;
+    return Object.fromEntries([
+      ...Object.keys(v)
+        .filter((k) => !said.includes(k))
+        .sort()
+        .map((k) => [k, sorted(v[k])]),
+      ...(row ? [['row', sorted(row)]] : []),
+    ]);
+  };
   const modelText = () => {
     try {
       return JSON.stringify(sorted(app().currentModel()));
