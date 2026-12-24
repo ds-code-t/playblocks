@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5fh of docs/plan.md, urgent: the reporter stopped by a large text, and a text with a zero byte or in an old charset kept in clear, to completion
 started: 2026-12-24T00:55:41Z
-last seen: 2026-12-24T01:50:04Z
+last seen: 2026-12-24T02:04:19Z
 inbox mark: 2026-12-24T01:52:54Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-24T01:52:54Z
 - 2026-12-24T00:55:43Z claimed step-5fh
 - 2026-12-24T01:10:34Z changed what step-5fh touches
 - 2026-12-24T01:22:01Z built: maskedJson and maskJson walk the texts in quotes with no pattern; a text cut, with zeros or in an old alphabet is read each way it may be and written back byte for byte; now the e2e files that touch it
+- 2026-12-24T02:04:19Z green on 5dx's tree but for its unit tests, which run now; goes right after 5ec's line, as the lead's row has it
