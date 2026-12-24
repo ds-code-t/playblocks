@@ -131,6 +131,16 @@ export class PastPage {
     return i < 0 ? undefined : refOf(i, el);
   }
 
+  /**
+   * The last moment an element stood there: `Infinity` of one that does still, undefined where nothing that is
+   * kept says that it ever did.
+   */
+  lastOf({ doc, el }: HolderName): number | undefined {
+    const at = this.#docs.find((d) => d.doc.doc === doc);
+    const last = at?.states.get(el)?.findLast((s) => s.t < (s.gone ?? Infinity));
+    return last && Math.max(last.t, Math.min(last.gone ?? Infinity, at!.doc.until ?? Infinity) - 1);
+  }
+
   /** The markup of the page as it stood at a moment. */
   at(t: number): string {
     return this.#page(t).html;

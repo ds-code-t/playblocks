@@ -8,6 +8,7 @@ import {
   type Identity,
   identityOf,
   isCalledElse,
+  mayBe,
   pointedTo,
   type Snapshot,
   type SNode,
@@ -29,22 +30,33 @@ function whoIs(snap: Snapshot, ref: string, { as, all }: { as?: Identity; all?: 
   return { ...id, fingerprint: { ...is, stands, visible: false } };
 }
 
-const pointed = (snap: Snapshot, id: Identity) => pointedTo(snap, id, { ...limits(), liveOf: (ref) => ref });
+/** An element has one ref in every page put together. */
+const itself = (ref: string): string => ref;
+const pointed = (snap: Snapshot, id: Identity) => pointedTo(snap, id, { ...limits(), liveOf: itself });
 
-/** The elements of the page now, looked for in the pages before it. */
+/**
+ * The elements of one page, looked for in the pages before it and after: the page now, or the last one that has an
+ * element which is gone since.
+ */
 export class StoodAs {
   readonly #now: () => Snapshot;
   readonly #between: (snap: Snapshot) => Iterable<Snapshot>;
+  readonly #after: (snap: Snapshot) => boolean;
   readonly #who = new Map<string, Identity | undefined>();
 
-  /** `between`: the pages after an earlier one and before the page now, in their order. */
-  constructor(now: () => Snapshot, between: (snap: Snapshot) => Iterable<Snapshot> = () => []) {
+  /** `between`: the pages after an earlier one and before this one, in their order; `after`: whether one came after it. */
+  constructor(
+    now: () => Snapshot,
+    between: (snap: Snapshot) => Iterable<Snapshot> = () => [],
+    after: (snap: Snapshot) => boolean = () => false,
+  ) {
     this.#now = now;
     this.#between = between;
+    this.#after = after;
   }
 
   /**
-   * The elements of an earlier page this one was or could have been: one where that is told, as many as may
+   * The elements of another page this one was or could have been: one where that is told, as many as may
    * be it where it is not, and none where nothing of its kind stood where it stands. `as` is how the line that
    * found it knows it.
    */
@@ -57,16 +69,19 @@ export class StoodAs {
     if (!id) return { told: snap.byRef.get(ref), perhaps: [] };
     const { is, may } = pointed(snap, id);
     if (is) return { told: is, perhaps: [] };
+    // On a page after it, one that is none of them is gone, as on the page now.
+    if (this.#after(snap)) return { perhaps: mayBe(snap, id, { ...limits(), liveOf: itself }) };
     return { perhaps: may.length ? may : couldBe(snap, id, limits()) };
   }
 
   /**
    * Whether one of an earlier page is another than this one now: on a page in between both stood, each told from
-   * the page next to it.
+   * the page next to it. One of a later page is where it stood beside this one.
    */
   isAnother(snap: Snapshot, node: SNode, ref: string): boolean {
     let mine = this.#who.get(ref);
     if (!mine || node.ref === ref) return false;
+    if (this.#after(snap)) return this.#now().byRef.has(node.ref);
     const pages = [...this.#between(snap)];
     // From now back: where this one stood on each.
     const stood = new Map<Snapshot, SNode>();

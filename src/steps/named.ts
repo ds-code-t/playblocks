@@ -33,7 +33,7 @@ import {
 import { PbError, toldShort } from '../registry/index.ts';
 import { flagStep, recordEvent } from '../records/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { onlyReference, reference, referenceRoots, references } from '../template/index.ts';
+import { onlyReference, reference, referenceRoots, references, resolve } from '../template/index.ts';
 import type { DriverHost, DriverState } from './finder.ts';
 import { listOf, type StepAction, type Target, word } from './grammar.ts';
 import { frameOn, HeldNode, heldThing, heldThings, placesOf } from './held.ts';
@@ -212,6 +212,16 @@ export function eachKept(v: Value): Value[] | undefined {
   }));
 }
 
+/** Each of all that was ever saved under a name (`$all(rows)`), as `eachKept` gives them. */
+export function everyKept(v: Value): Value[] | undefined {
+  if (v.quote !== 'template' || v.filled) return undefined;
+  if (!/^\$all\((?:`[^`]+`|[^()`]+)\)$/.test(reference.readHead(v.text).rest)) return undefined;
+  const all = resolve(`{{${v.text}}}`);
+  return Array.isArray(all)
+    ? all.map((value, k) => ({ ...v, text: `${v.text}[${k}]`, filled: { value } }))
+    : undefined;
+}
+
 /** The element a reference names, as the evaluator reads one: by its words, or the very one it is filled with. */
 export function namedBy(v: Value): NamedTarget | undefined {
   if (v.quote !== 'template') return undefined;
@@ -370,7 +380,7 @@ export async function keptLocator(
   return new NamedElement({
     type,
     description: words,
-    key: new NamedBy(new KeptOnPage(loc), from, asKept),
+    key: new NamedBy(new KeptOnPage(loc, now), from, asKept),
     ...has,
   });
 }
@@ -676,6 +686,11 @@ export async function namedSeen(ref: NamedTarget, page: Page): ReturnType<KeptOn
 /** The same, one that hid since too: what a check of the past looks back from. */
 export async function namedLeft(ref: NamedTarget, page: Page): ReturnType<KeptOnPage['left']> {
   return keptHere(ref)?.left(page);
+}
+/** One that is not on this page now, for a check of the past; undefined where nothing says where it stood. */
+export async function namedGone(ref: NamedTarget, page: Page): ReturnType<KeptOnPage['gone']> {
+  const held = keptHere(ref);
+  return held?.page === page ? held.gone() : undefined;
 }
 function keptHere(ref: NamedTarget): KeptOnPage | undefined {
   const held = ref.via === 'live' ? keyOfNamed(ref)?.held : undefined;

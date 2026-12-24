@@ -129,7 +129,10 @@ interface ChangeFeed {
   passed(since: number, standing?: boolean): Promise<{ was: ChangeEntry; now?: ChangeEntry }[]>;
   /** How the page stood at each moment since then (needs the log kept); undefined where nobody kept it. */
   past(since: number): Promise<PastPage | undefined>;
-  /** An element there now, by DevTools' number for it, as the past page knows it (`PastPage.refOf`). */
+  /**
+   * An element there now, by DevTools' number for it, as the past page knows it (`PastPage.refOf`), once it is
+   * gone too; undefined where nobody keeps the log.
+   */
   nameOf(backend: number): Promise<HolderName | undefined>;
   /**
    * Where each of these nodes stood in every frame since a moment, for as long as it was looked at: it is from
@@ -655,7 +658,7 @@ class PageFeed implements ChangeFeed {
 
   async nameOf(backend: number): Promise<HolderName | undefined> {
     const world = this.#world;
-    if (!(world instanceof IsolatedWorld)) return undefined;
+    if (!this.#parts.log || !(world instanceof IsolatedWorld)) return undefined;
     const said = await own('watch', () => world.askElement(backend, HOLDER));
     return typeof said === 'string' ? (JSON.parse(said) as HolderName) : undefined;
   }

@@ -116,6 +116,13 @@ export class HeldNode implements Held {
     this.#stands({ snap, node });
   }
 
+  /** One that is gone: as it stood in the frame it was last found in, told by the identity it had there. */
+  static gone(h: ReadBy, { snap, node }: Stood, id: Identity): HeldNode {
+    const held = new HeldNode(h, snap, node);
+    held.#id = id;
+    return held;
+  }
+
   #stands(at: Stood): void {
     this.#at = at;
     this.#led = ledOf(at.node);

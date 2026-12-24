@@ -110,6 +110,7 @@ import { causeLine, possibleCauses } from './causes.ts';
 import { newFile } from './newfile.ts';
 import { registerEngine } from './pagequery.ts';
 import {
+  type GoneNow,
   heldAt,
   hold,
   holdInside,
@@ -331,6 +332,7 @@ import {
   plainOf,
   referencesToThings,
   type Operand as LexOperand,
+  type Value,
   BLANKS,
   useBlanks,
   useLocale,
@@ -384,6 +386,7 @@ import { actedOnWords, keepNamed, nameFound, namesPlace, toldByIt, toName, words
 import {
   atKept,
   eachKept,
+  everyKept,
   type FindsKept,
   type FindingNamed,
   findNamedLocator,
@@ -397,6 +400,7 @@ import {
   namedBy,
   namesKept,
   namedInApp,
+  namedGone,
   namedLeft,
   namedSeen,
   namedNow,
@@ -406,7 +410,6 @@ import {
   keptNode,
   nameKept,
   type NamedTarget,
-  thingsHeld,
   typeOfNamed,
 } from './named.ts';
 import { nameElement } from './naming.ts';
@@ -3331,23 +3334,50 @@ async function inFullMode(ctx: RunCtx, run: () => Promise<unknown>): Promise<unk
 const stoodNowhere = (a: StepAction, words: string): PbError =>
   new PbError('E_INPUT', `${said(a)}: a past check looks back at an element, and ${words} is a value`);
 
-/** A kept thing for a check of the past: one that is hidden by now stood there all the same. */
-async function holdThen(ref: NamedTarget, ctx: RunCtx, wait?: number): Promise<HeldNode> {
-  const at = await namedLeft(ref, ctx.page);
-  return at ? heldAt(at) : holdNamed(ref, ctx, wait);
+/** What holds a kept thing for a check of the past, and those of them that are gone, by what holds them. */
+interface Then {
+  hold(ref: NamedTarget, wait?: number): Promise<HeldNode>;
+  gone: Map<HeldNode, GoneNow>;
+}
+
+/**
+ * Kept things for a check of the past: one that is hidden or gone by now stood there all the same. One that is
+ * gone is what stands in for it now, as for any phrase, and with nothing that does itself, as it was last found.
+ */
+function holdingThen(ctx: RunCtx): Then {
+  const gone: Then['gone'] = new Map();
+  return {
+    gone,
+    async hold(ref, wait) {
+      const at = await namedLeft(ref, ctx.page);
+      if (at) return heldAt(at);
+      const was = await namedGone(ref, ctx.page);
+      if (!was) return holdNamed(ref, ctx, wait);
+      try {
+        return await holdNamed(ref, ctx, 1);
+      } catch (e) {
+        if (!passable(e)) throw e;
+        gone.set(was.held, was);
+        return was.held;
+      }
+    },
+  };
 }
 
 /** The elements kept under a name that the evaluator is asked of, each held, by its reference. */
-async function keptThings(a: StepAction, ctx: RunCtx): Promise<Map<string, HeldNode>> {
+async function keptThings(a: StepAction, { hold }: Then): Promise<Map<string, HeldNode>> {
   const held = new Map<string, HeldNode>();
-  for (const v of a.lex?.check ? referencesToThings({ ...a.lex, names: namesKept }) : []) {
+  const names = (v: Value) => namesKept(v) || !!everyKept(v)?.some(namedBy);
+  for (const v of a.lex?.check ? referencesToThings({ ...a.lex, names }) : []) {
     const ref = namedBy(v);
-    if (ref) held.set(v.text, await holdThen(ref, ctx));
-    else if (!v.slot?.things && !thingsHeld(v)) throw stoodNowhere(a, `{{${v.text}}}`);
+    const each = eachKept(v) ?? everyKept(v);
+    if (ref) held.set(v.text, await hold(ref));
+    else if (!v.slot?.things && !(each?.length && each.every(namedBy)))
+      throw stoodNowhere(a, `{{${v.text}}}`);
     // Several kept together are looked in, each held by the name it goes by there.
-    for (const one of eachKept(v) ?? []) {
+    for (const one of each ?? []) {
       const el = namedBy(one);
-      if (el) held.set(one.text, await holdThen(el, ctx));
+      if (el) held.set(one.text, await hold(el));
     }
   }
   return held;
@@ -3365,14 +3395,14 @@ const looksFor = (a: StepAction): boolean =>
 const waitsForThings = (a: StepAction): boolean => a.word === word('wait for') && (!!a.target || !!a.lex);
 
 /** What a past check is about: `it` and an element kept under a name are that element, held. */
-async function pastThing(a: StepAction, ctx: RunCtx): Promise<Target | undefined> {
+async function pastThing(a: StepAction, ctx: RunCtx, { hold }: Then): Promise<Target | undefined> {
   const t = a.target;
   if (!t || listOf(t)) return t;
   const kept = namedTarget(t);
-  if (kept) return heldThing(await holdThen(kept, ctx), typeOfNamed(kept));
+  if (kept) return heldThing(await hold(kept), typeOfNamed(kept));
   const { category, text: words } = t as Description;
   if (!category && words && isReference(words)) throw stoodNowhere(a, words);
-  if (!('it' in t)) return atKept(t, { ...findsKept(ctx), named: (ref, wait) => holdThen(ref, ctx, wait) });
+  if (!('it' in t)) return atKept(t, { ...findsKept(ctx), named: hold });
   const { there, gone } = await itThereNow(ctx, nodeLeft);
   const now = there.length === 1 && !gone ? there[0] : undefined;
   if (!now)
@@ -3429,11 +3459,12 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     if (off ?? no) throw off ?? no;
     return;
   }
-  const t = await pastThing(a, ctx);
+  const then = holdingThen(ctx);
+  const t = await pastThing(a, ctx, then);
   const it = a.lex?.check && toldByIt(a.lex.check) ? await itThereNow(ctx, nodeLeft) : undefined;
   if (it && (it.gone || !it.there.length))
     throw new PbError('E_STATE', `${said(a)}: a past check looks back at what is there, and \`it\` is gone`);
-  const kept = await keptThings(a, ctx);
+  const kept = await keptThings(a, then);
   const since = a.within !== undefined ? Date.now() - a.within : lastBlockStart(ctx.ti);
   const { some, none } = atSomeMoment({ ...a, target: t });
   const asked: StepAction = {
@@ -3464,11 +3495,14 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       text,
       none,
       compared,
-      async nameOf(held) {
+      async known(held) {
+        const was = then.gone.get(held);
+        if (was) return was;
         const { host } = await finderFor(ctx, t ?? heldThing(held));
         const now = await held.now(host);
         const id = now && (host.driver as BrowserDriver).numberOnPage(now.node.ref);
-        return id === undefined ? undefined : feedOf(page).nameOf(id);
+        const name = id === undefined ? undefined : await feedOf(page).nameOf(id);
+        return name && { name };
       },
       async unseen() {
         const { find, t: own } = await finderFor(ctx, t!, 'full');

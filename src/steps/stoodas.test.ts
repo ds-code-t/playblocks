@@ -118,3 +118,29 @@ test('of two that share a name one is not taken for the other by a state that ha
   assert.equal(were.isAnother(first, perhaps[0]!, 'n1001'), false);
   assert.equal(were.became(first, perhaps[0]!, 'n1001'), undefined);
 });
+
+test('one that is gone, on a page after the last that had it: drawn anew, gone, or nobody can tell', () => {
+  const last = page('n1001 Bob: Idle', 'n1002 Ann: Idle');
+  const were = (then: Snapshot, from = last) =>
+    new StoodAs(
+      () => from,
+      undefined,
+      () => true,
+    ).on(then, 'n1001');
+  const { told, perhaps } = were(page('n1011 Bob: Idle', 'n1012 Ann: Idle'));
+  assert.equal(told?.ref, 'n1011');
+  assert.deepEqual(perhaps, []);
+  // What moved up into its place is none of it, though it is of its kind and stands where it stood.
+  assert.deepEqual(were(page('n1002 Ann: Idle')), { perhaps: [] });
+  assert.deepEqual(were(page('n1012 Ann: Idle')), { perhaps: [] });
+  const alike = page('n1001 Bob: Idle', 'n1002 Bob: Idle');
+  assert.deepEqual(refs(were(page('n1011 Bob: Idle', 'n1012 Bob: Idle'), alike).perhaps), ['n1011', 'n1012']);
+  const one = page('n1002 Bob: Idle');
+  const after = new StoodAs(
+    () => alike,
+    undefined,
+    () => true,
+  );
+  after.on(one, 'n1001');
+  assert.equal(after.became(one, one.node('n1002'), 'n1001'), false, 'it stood beside it');
+});

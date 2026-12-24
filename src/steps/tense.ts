@@ -159,8 +159,11 @@ interface AskedOf {
   text(t: string): string;
   /** Whether it must hold at no moment. */
   none: boolean;
-  /** An element held, as the past page knows it; undefined where it is gone from the page. */
-  nameOf(held: HeldNode): Promise<HolderName | undefined>;
+  /**
+   * What the past page knows an element held by, and of one that is gone when it was there still; undefined where
+   * nothing tells.
+   */
+  known(held: HeldNode): Promise<{ name: HolderName; at?: number } | undefined>;
   /** Whether no person can see what the claim names now, and not because something lies over it. */
   unseen(): Promise<boolean>;
   /** Whether what it compares could be compared at any moment, and why not where it could not. */
@@ -181,33 +184,39 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
       possibleCause:
         'this may be because nothing keeps where things stood; `in`, `before` and `after` are told',
     });
-  const past = await feedOf(p.page).past(since);
-  const moments = past?.moments(since) ?? [];
-  if (!past || !moments.length)
-    throw new PbError('E_STATE', `${said(a)}: nothing tells how the page stood since ${clock(since)}`, {
-      possibleCause: 'this may be because the page was closed, or its log was not kept at the level in force',
-    });
   const target = a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description) : undefined;
   const things = [
     ...(target ? placedIn(target) : []),
     ...[...p.it, ...p.kept.values()].map((x) => heldThing(x)),
   ];
-  const held = new Map<unknown, Stood>();
+  const known = new Map<HeldNode, Awaited<ReturnType<AskedOf['known']>>>();
+  for (const { held } of things)
+    if (held instanceof HeldNode && !known.has(held)) known.set(held, await p.known(held));
+  for (const [thing, open] of p.places) if (!open) known.set(thing, await p.known(thing));
+  // One that is gone may have gone, or been drawn anew, before the time that is asked of.
+  const past = await feedOf(p.page).past(Math.min(since, ...[...known.values()].map((x) => x?.at ?? since)));
+  const moments = past?.moments(since) ?? [];
+  if (!past || !moments.length)
+    throw new PbError('E_STATE', `${said(a)}: nothing tells how the page stood since ${clock(since)}`, {
+      possibleCause: 'this may be because the page was closed, or its log was not kept at the level in force',
+    });
+  const held = new Map<unknown, Asked>();
   for (const d of things) {
     if (!(d.held instanceof HeldNode)) continue;
-    const name = await p.nameOf(d.held);
-    const ref = name && past.refOf(name);
-    if (!ref)
+    const is = known.get(d.held);
+    const ref = is && past.refOf(is.name);
+    const until = is?.at === undefined ? Infinity : past.lastOf(is.name);
+    if (!ref || until === undefined)
       throw new PbError('E_STATE', `${said(a)}: cannot tell where ${thingLabel(d)} stood`, {
-        possibleCause: 'this may be because it is gone from the page, or stands in a frame of another site',
+        possibleCause:
+          'this may be because it is gone and the page has changed too much since, or it stands in a frame of another site',
       });
-    held.set(d.held, { thing: d.held, ref });
+    held.set(d.held, { thing: d.held, ref, until });
   }
-  const placed: Stood[] = [];
-  for (const [thing, open] of p.places) {
-    const name = open ? undefined : await p.nameOf(thing);
-    placed.push({ thing, open: open ?? 'gone', ref: name && past.refOf(name) });
-  }
+  const placed: Asked[] = p.places.map(([thing, open]) => {
+    const is = known.get(thing);
+    return { thing, open: open ?? 'gone', ref: is && past.refOf(is.name), until: Infinity };
+  });
   // An element held is told by itself: what it says now is not what it said then.
   const sought: Sought[] = [
     ...things.map((d) => {
@@ -229,24 +238,42 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
   const pageAt = (t: number) => asStood(past.at(t), p.page);
   let latest: Snapshot | undefined;
   const now = () => (latest ??= pageAt(moments.at(-1)!));
-  /** The pages after one of them, up to the last but one, each as it stood: none twice that is alike. */
-  function* between(snap: Snapshot): Iterable<Snapshot> {
-    let was = '';
-    for (const t of moments.slice(moments.indexOf(whenOf.get(snap)!) + 1, -1)) {
-      const html = past!.at(t);
-      if (html !== was) yield asStood(html, p.page);
-      was = html;
-      if (Date.now() > end) return;
-    }
-  }
   const whenOf = new WeakMap<Snapshot, number>();
   const standing = (t: number) => {
     const snap = t === moments.at(-1) ? now() : pageAt(t);
     whenOf.set(snap, t);
     return snap;
   };
-  const were = new StoodAs(now, between);
-  const stood = [...held.values(), ...placed];
+  /** The pages between one of them and the last one that has an element, each as it stood: none twice that is alike. */
+  function* between(snap: Snapshot, until: number): Iterable<Snapshot> {
+    let was = '';
+    const last = moments.findLastIndex((t) => t <= until);
+    for (const t of moments.slice(moments.indexOf(whenOf.get(snap)!) + 1, Math.max(last, 0))) {
+      const html = past!.at(t);
+      if (html !== was) yield asStood(html, p.page);
+      was = html;
+      if (Date.now() > end) return;
+    }
+  }
+  const stoodAs = new Map<number, StoodAs>();
+  /** The pages up to a moment, for what stood on the page of then. */
+  const pagesTo = (until: number): StoodAs => {
+    let were = stoodAs.get(until);
+    if (!were) {
+      let then: Snapshot | undefined;
+      const page = until === Infinity ? now : () => (then ??= pageAt(until));
+      were = new StoodAs(
+        page,
+        (snap) => between(snap, until),
+        (snap) => whenOf.get(snap)! > until,
+      );
+      stoodAs.set(until, were);
+    }
+    return were;
+  };
+  const stood = [...held.values(), ...placed].map(
+    ({ until, ...x }): Stood => ({ ...x, were: pagesTo(until) }),
+  );
   const asked = new Set<string>();
   /** The moments when the claim holds of one that could have been the one that is held. */
   const unsure: number[] = [];
@@ -274,11 +301,11 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
       );
     }
     const snap = standing(t);
-    const missing = stood.flatMap((x) => standsThen(x, snap, were) ?? []);
+    const missing = stood.flatMap((x) => standsThen(x, snap) ?? []);
     try {
       if (await holdsOn(snap, a, p)) {
         // It holds of the one its words point to then, which may have stood beside it since: that is another.
-        const others = stood.filter(({ thing, ref }) => {
+        const others = stood.filter(({ thing, ref, were }) => {
           const [at] = ref ? thing.in(snap) : [];
           return !!at && were.isAnother(snap, at, ref!);
         });
@@ -301,8 +328,8 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
   // Where nobody can tell which it was, and the claim holds of one it could have been, nobody can say no.
   for (const t of unsure) {
     const snap = standing(t);
-    const missing = stood.flatMap((x) => standsThen(x, snap, were) ?? []);
-    const which = await inDoubt(missing, snap, were, end, () => holdsOn(snap, a, p));
+    const missing = stood.flatMap((x) => standsThen(x, snap) ?? []);
+    const which = await inDoubt(missing, snap, end, () => holdsOn(snap, a, p));
     if (which === 'it') return true;
     if (which)
       throw new PbError('E_STATE', `${said(a)}: cannot tell which was ${which} at ${clock(t)}`, {
@@ -324,27 +351,33 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
 }
 
 /** An element held, or a place the line looks in, as the page as it stood knows it. */
-interface Stood {
+interface Asked {
   thing: HeldNode;
   /** Its ref there. */
   ref?: string;
   /** Of a place: the words that say which it is, or that none do any more. */
   open?: PlaceWords | 'gone';
+  /** The last moment it stood there: `Infinity` of one that does still. */
+  until: number;
 }
 
-/** One nothing tells on an earlier page, and the elements there it could have been. */
-interface Missing {
-  thing: HeldNode;
+/** The same, with the pages it is looked for in. */
+interface Stood extends Omit<Asked, 'until'> {
+  were: StoodAs;
+}
+
+/** One nothing tells on a page of then, and the elements there it could have been. */
+interface Missing extends Pick<Stood, 'thing' | 'were'> {
   ref: string;
   perhaps: SNode[];
 }
 
-/** Say where one held stood on an earlier page; one that nothing tells, with those it could have been. */
-function standsThen({ thing, ref, open }: Stood, snap: Snapshot, were: StoodAs): Missing | undefined {
+/** Say where one held stood on a page of then; one that nothing tells, with those it could have been. */
+function standsThen({ thing, ref, open, were }: Stood, snap: Snapshot): Missing | undefined {
   const { told, perhaps } = ref ? were.on(snap, ref, thing.known) : { told: undefined, perhaps: [] };
   if (open) thing.placedIn(snap, told, open === 'gone' ? undefined : open);
   else thing.standsIn(snap, told ? [told] : []);
-  return ref && perhaps.length && !thing.in(snap).length ? { thing, ref, perhaps } : undefined;
+  return ref && perhaps.length && !thing.in(snap).length ? { thing, ref, were, perhaps } : undefined;
 }
 
 /** Whether a claim holds of any of several, asked in one go. */
@@ -389,13 +422,12 @@ async function mayHold(
 async function inDoubt(
   missing: Missing[],
   snap: Snapshot,
-  were: StoodAs,
   end: number,
   holds: () => Promise<boolean>,
 ): Promise<string | undefined> {
   const [first, more] = missing;
   if (!first) return undefined;
-  const { thing, ref, perhaps } = first;
+  const { thing, ref, were, perhaps } = first;
   const called = thingLabel({ ...heldThing(thing), ...thing.called() });
   // Which of several stood for which is no question that ends.
   if (more) return called;

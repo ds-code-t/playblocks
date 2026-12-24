@@ -417,10 +417,59 @@ test('an element that is held', async ({ page }) => {
   await expect(pb('ensure the 2nd Cell in the 1st Row is visible, then in the last minute, ensure it was "Saving"')).rejects.toThrow(/: no/);
   await pb('save "Ann" as "word"');
   await expect(pb('ensure {{word}} was not visible')).rejects.toThrow(/{{word}} is a value/);
-  // Gone, it stood somewhere nobody can tell now.
+  // Gone, each is still the one it was.
   await press('Wipe');
-  await expect(pb('in the last minute, ensure {{bob}} was not visible')).rejects.toThrow(/{{bob}} is there no more/);
+  await was('{{bob}}');
+  await was('the "Saving" Text in {{bob}}');
+  await wasNot('the "Saving" Text in {{twin}}');
   await was('the "Saving" Text in the Row containing "Bob"');
+});
+test('a kept thing that is gone', async ({ page }) => {
+  await pb('save the "Task A" List Item as "task", then save the 3rd Row as "bob", then save every Row as "rows"');
+  await press('Move');
+  await page.evaluate(() => document.getElementById('a')!.remove());
+  await page.waitForTimeout(1500);
+  for (const list of ['Todo', 'Done']) {
+    await was('{{task}}', 'in the "' + list + '" List');
+    await pb('in the last minute, ensure the "' + list + '" List contained {{task}}');
+    await expect(pb('in the last minute, ensure the "' + list + '" List did not contain {{task}}')).rejects.toThrow(/no, it did/);
+  }
+  await was('{{task}}');
+  await wasNot('{{task}}', 'visible', '1 second');
+  await wasNot('{{task}}', 'in the "Done" List', '1 second');
+  await pb('ensure {{task}} does not exist');
+  // Of several kept together, each.
+  await press('Wipe');
+  await pb('in the last minute, ensure the "Staff" Table contained all of {{$all(rows)}}');
+  await expect(pb('in the last minute, ensure the "Staff" Table did not contain any of {{$all(rows)}}')).rejects.toThrow(/no, it did/);
+  await was('the "Ann" Cell in {{rows[0]}}');
+  await wasNot('the "Ann" Cell in {{bob}}');
+  // Gone with its page.
+  await page.goto('https://shop.test/next');
+  await was('{{task}}');
+  await was('the "Idle" Cell in {{bob}}');
+});
+test('a kept thing drawn anew, and gone after', async ({ page }) => {
+  const write = (...items) =>
+    page.evaluate((items) => { document.getElementById('todo')!.innerHTML = items.map((x) => '<li>' + x + '</li>').join(''); }, items);
+  await write('Milk', 'Bread');
+  await pb('save the "Milk" List Item as "milk"');
+  await write('Milk', 'Bread', 'Tea');
+  await page.waitForTimeout(1500);
+  await write('Bread', 'Tea');
+  // Its own element went long before: it stood there in the one drawn for it.
+  await was('{{milk}}', 'visible', '1 second');
+  await page.waitForTimeout(1200);
+  await wasNot('{{milk}}', 'visible', '1 second');
+  await was('{{milk}}');
+  // Of two alike that are drawn anew nobody can tell which it was, and before that it is told.
+  await write('Milk', 'Bread', 'Milk');
+  await pb('save the 2nd "Milk" List Item as "second"');
+  await write('Milk', 'Bread', 'Milk');
+  await page.waitForTimeout(1200);
+  for (const not of ['', 'not '])
+    await expect(pb('in the last 1 second, ensure {{second}} was ' + not + 'visible')).rejects.toThrow(/cannot tell which/);
+  await was('{{second}}');
 });
 test('what a field held', async ({ page }) => {
   await pb('select "Large" from the "Size" Dropdown');

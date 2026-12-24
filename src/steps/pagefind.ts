@@ -31,7 +31,7 @@ import {
   pressOn,
   type WasTold,
 } from '../snapshot/index.ts';
-import { feedOf, type WentIn } from '../watch/index.ts';
+import { feedOf, type HolderName, type WentIn } from '../watch/index.ts';
 import { onlyScrolled, pageFrame } from './capture.ts';
 import { pinEngine } from './pagequery.ts';
 import { standInFor } from './canvasfind.ts';
@@ -630,6 +630,14 @@ export function retake(l: Locator, drop?: Locator): Promise<void> {
   return h.taking;
 }
 
+/** A kept element that is gone: as it was last found, what the page's log knows it by, and when it was there. */
+export interface GoneNow {
+  held: HeldNode;
+  name: HolderName;
+  /** ms */
+  at: number;
+}
+
 /**
  * An element kept under a name: the one a held locator stands for, for as long as the name is, however
  * many pins the run has made since. Found, it is held anew, so what a step does to it is followed. It
@@ -638,11 +646,30 @@ export function retake(l: Locator, drop?: Locator): Promise<void> {
 export class KeptOnPage {
   #loc: Locator;
   #held: Held | undefined;
+  /** Where it was as it was found, and what the page's log knows it by: once it is gone, nobody can ask. */
+  #logged:
+    | { ref: string; frame: () => Snapshot; at: number; name: Promise<HolderName | undefined> }
+    | undefined;
 
-  constructor(loc: Locator) {
+  /** `now`: where it is as it is kept; none where the step that found it took it away. */
+  constructor(loc: Locator, now?: NodeNow) {
     this.#loc = loc;
     this.#held = heldOf(loc);
     this.#settle();
+    if (now) this.#stood(now);
+  }
+
+  #stood({ snap, node: { ref }, driver }: NodeNow): void {
+    if (!this.#held || this.#logged?.ref === ref) return;
+    const number = driver.numberOnPage(ref);
+    if (number === undefined) {
+      this.#logged = undefined;
+      return;
+    }
+    const name = feedOf(this.page)
+      .nameOf(number)
+      .catch(() => undefined);
+    this.#logged = { ref, frame: holdFrame(snap), at: Date.now(), name };
   }
 
   /** The page it is on. */
@@ -663,13 +690,30 @@ export class KeptOnPage {
   async seen(page: Page): Promise<NodeNow | undefined> {
     const held = this.#held;
     const at = held?.page === page ? await nodeOf(this.#loc, held) : undefined;
-    if (at) held!.id = identityNow(at);
+    if (at) {
+      held!.id = identityNow(at);
+      this.#stood(at);
+    }
     return at;
   }
   /** The same where it hid since: only the past is asked of it then. */
   async left(page: Page): Promise<NodeNow | undefined> {
     const held = this.#held;
     return (await this.seen(page)) ?? (held?.page === page ? hidNow(held) : undefined);
+  }
+
+  /**
+   * One that is not there now, for a check of the past: as it was last found, with what the page's log knows it by.
+   * Undefined where nobody asked the log then.
+   */
+  async gone(): Promise<GoneNow | undefined> {
+    const [is, logged] = [this.#held, this.#logged];
+    const name = await logged?.name;
+    if (!is || !logged || !name) return undefined;
+    const { snap: last, driver } = await pageFrame(this.page);
+    const snap = logged.frame();
+    const held = HeldNode.gone({ driver, last }, { snap, node: snap.node(logged.ref) }, keysOf(is));
+    return { held, name, at: logged.at };
   }
 
   /** Of how many on the page now it could be any, where nothing tells which; 0 where it is told, or gone. */
@@ -689,13 +733,14 @@ export class KeptOnPage {
     if (!this.#held) return this.#loc.page() === page ? this.#loc : undefined;
     const [was, held] = [this.#loc, this.#held];
     if (held.page !== page) return undefined;
-    const loc = await heldThrough(
+    const it = await heldThrough(
       () => nodeOf(was, held),
-      (at) => hold(page, at.snap, at.driver, at.node),
+      async (at) => ({ at, loc: await hold(page, at.snap, at.driver, at.node) }),
     );
-    if (!loc) return undefined;
-    this.#loc = loc;
-    this.#held = heldOf(loc);
+    if (!it) return undefined;
+    this.#loc = it.loc;
+    this.#held = heldOf(it.loc);
+    this.#stood(it.at);
     this.#settle();
     return this.#loc;
   }

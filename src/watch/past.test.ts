@@ -55,6 +55,20 @@ test('each moment gives the page as it stood then', () => {
   );
 });
 
+test('the last moment an element stood there', () => {
+  const p = new PastPage([
+    page('was', [state(0, 1, '', [1]), state(1, 1, '<html', ['Shop'])], { until: 5 }),
+    SHOP,
+  ]);
+  const last = (doc: string, el: number) => p.lastOf({ doc, el });
+  assert.equal(last('shop', 3), 29);
+  assert.match(at(p, 29), /Loading/);
+  assert.equal(last('shop', 4), Infinity, 'it stands there still');
+  assert.equal(last('was', 1), 4, 'gone with its page');
+  assert.equal(last('shop', 9), undefined);
+  assert.equal(last('other', 1), undefined);
+});
+
 test('a frame stands in the element that held it, for as long as both were there', () => {
   const top = page('top', [
     state(0, 1, '', [1]),
