@@ -140,13 +140,6 @@ export const wordRead = (key: string): Word => key as Word;
 
 export type Target = Description | { it: true };
 
-/** What a get or a save reads out of data: what a query finds. */
-interface GetSpec {
-  query: string;
-  /** The data it is read out of; none means `it`. */
-  from?: string;
-}
-
 import { modeWordFor } from './modes.ts';
 import type { WheneverOn } from './whenon.ts';
 
@@ -287,8 +280,6 @@ export interface StepAction {
   /** track "X" as an "order" [that was created]: the tracked map's kind and the value's role. */
   trackKind?: string;
   trackRole?: 'created' | 'reused' | 'modified' | 'closed';
-  /** get or save every … Match, … Data: what is collected and where from. */
-  get?: GetSpec;
   /**
    * How a save goes in: oneEntry keeps a list whole; single replaces every time;
    * constant never changes; rules skip values that do not fit; insert adds one item to a list;

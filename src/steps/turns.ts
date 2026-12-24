@@ -35,9 +35,9 @@ interface Side<M, T extends object> {
   mayStand?(k: number, last: boolean): Promise<boolean>;
 }
 
-/** How long between two looks, and how many in a row have to say the same of those beside one. */
-const GAP = 100;
-const STILL = 3;
+/** How long between two looks, and how many in a row have to say the same of which of several are there. */
+export const GAP = 100;
+export const STILL = 3;
 /** How many beside one are asked, on each side of it. */
 const NEAR = 3;
 

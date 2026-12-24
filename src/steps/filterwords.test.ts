@@ -49,7 +49,7 @@ async function both() {
   const find = finder(host, { mode: 'human', timeout: 0, state: () => state });
   const snap = await host.snap();
   const nothing = async () => ({ there: [], gone: 0 });
-  const ev = stepEvaluator(async () => ({ find, host }), nothing, undefined);
+  const ev = stepEvaluator(async () => ({ find, host }), nothing, {});
   const engine = stepEngine();
   const ids = (nodes: { el: Element; ref: string }[]) =>
     nodes.map((n) => n.el.getAttribute('id') ?? n.el.localName).join(' ');

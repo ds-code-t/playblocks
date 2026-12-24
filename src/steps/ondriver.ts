@@ -55,6 +55,7 @@ import {
   type PageNode,
   stepEvaluator,
   truthHere,
+  withGiven,
 } from './lexrun.ts';
 import {
   endsDialog,
@@ -103,6 +104,7 @@ import {
   atKept,
   findNamedNode,
   type FindingNamed,
+  type FindsKept,
   heldInApp,
   keepPlace,
   lookedFrom,
@@ -531,20 +533,24 @@ function onDriver(
       if (may) throw itUntold(may);
       return { there, gone: find.gone(nodes) };
     },
-    async (v, alone) => {
-      const ref = namedBy(v);
-      if (!ref) return undefined;
-      const { stood } = opts;
-      if (!stood) return namedNow(ref, () => named(ref, { wait: 0, alone }));
-      const snap = h.last!;
-      return namedNow(
-        ref,
-        async () =>
-          stood
-            .get(v.text)
-            ?.in(snap)
-            .map((node) => ({ snap, node }))[0],
-      );
+    {
+      // In a page as it stood one that is not there never comes.
+      timeout: () => (opts.stood ? 0 : timeout),
+      async named(v, alone) {
+        const ref = namedBy(v);
+        if (!ref) return undefined;
+        const { stood } = opts;
+        if (!stood) return namedNow(ref, () => named(ref, { wait: 0, alone }));
+        const snap = h.last!;
+        return namedNow(
+          ref,
+          async () =>
+            stood
+              .get(v.text)
+              ?.in(snap)
+              .map((node) => ({ snap, node }))[0],
+        );
+      },
     },
     outsideOf({ where: () => surface.where() }),
     elsewhere,
@@ -616,6 +622,7 @@ function onDriver(
     const n = await named(ref, { wait });
     return new HeldNode(h, n.snap, n.node);
   };
+  const keptHere: FindsKept = { timeout, named: holdNamed };
   /** A phrase, wherever its thing is named: a list, a named element, what the evaluator reads, or plain words. */
   async function does(a: StepAction): Promise<unknown> {
     // It runs nothing: nothing is looked for yet.
@@ -661,7 +668,7 @@ function onDriver(
       return does({ ...a, target: { it: true } });
     }
     // One it is placed by (`click the "OK" Button in {{d}}`): that same element.
-    const placed = a.target && (await atKept(a.target, holdNamed));
+    const placed = a.target && (await atKept(a.target, keptHere));
     if (placed !== a.target) return does({ ...a, target: placed });
     if (a.lex && a.word !== 'in') return lexPhrase(a, lexed(a));
     // Accepting, dismissing and answering a Dialog are its answers, done one way.
@@ -841,7 +848,7 @@ function onDriver(
         return;
       }
       const each1 = { word: 'in', target: many } as StepAction;
-      const placed = await atKept(many, holdNamed);
+      const placed = await atKept(many, keptHere);
       await each(each1, { ...placed, every: true, plural: false }, (n) => visit({ snap: h.last!, node: n }));
     },
     async repeatEach(a, c, body) {
@@ -990,8 +997,9 @@ function onDriver(
   return { side, ev, every, it, theirs: find.theirs, name, done, saved };
 
   /** What a loop goes through: elements, the first waited for where it needs one, or values; undefined when it is no set. */
-  async function members(q: Operand, need: boolean): ReturnType<typeof lexMembers> {
+  async function members(what: Operand, need: boolean): ReturnType<typeof lexMembers> {
     const end = Date.now() + timeout;
+    const q = await withGiven(what, kit.gave());
     for (;;) {
       const got = await lexMembers(q, ev, end, find.theirs);
       const n = !got ? 0 : 'values' in got ? got.values.length : got.nodes.length;
@@ -1073,7 +1081,7 @@ function onDriver(
         // The anchor is there (waited for as any step waits), or the context fails here.
         const { state } = await contextsOf(a.contexts ?? { by: 'and', items: [a] }, st, {
           at: async (t) => ({ place: (await find.place(t)).place, held: undefined }),
-          named: holdNamed,
+          ...keptHere,
           read: async (item) =>
             (await lexFound(item, ev, timeout)).map((n) => new HeldNode(h, n.snap, n.node)),
           first: (ts) => waitShown(ts, lists, timeout),

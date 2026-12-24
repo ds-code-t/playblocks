@@ -43,6 +43,7 @@ export {
   onScopeEnd,
   type StepOptions,
   step,
+  placeThrown,
   stepsFailed,
   withScope,
   gather,

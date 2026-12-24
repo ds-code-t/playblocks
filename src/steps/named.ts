@@ -22,7 +22,14 @@ import {
   useNamedFallback,
 } from '../data/index.ts';
 import { categoryWord, type Description, thingReader, titled } from '../element-types/index.ts';
-import { isPlural, type Operand, placesThing, referencesToThings, type Value } from '../lexicon/index.ts';
+import {
+  isPlural,
+  notEachAThing,
+  type Operand,
+  placesThing,
+  referencesToThings,
+  type Value,
+} from '../lexicon/index.ts';
 import { PbError, toldShort } from '../registry/index.ts';
 import { flagStep, recordEvent } from '../records/index.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -33,7 +40,7 @@ import { frameOn, HeldNode, heldThing, heldThings, placesOf } from './held.ts';
 import { lexMembers, type PageNode, readsValue } from './lexrun.ts';
 import { KeptOnPage, nodeNow, whenFound } from './pagefind.ts';
 import { nameElement as thingOfNode } from './naming.ts';
-import { untold } from './them.ts';
+import { onceSettled, untold } from './them.ts';
 import { elementHeld } from './seen.ts';
 
 useNamedFallback(() => {
@@ -188,7 +195,7 @@ export function namedIn(ref: string | undefined): NamedTarget | undefined {
 }
 
 /** What the name a reference is keeps together (`save every Row as "rows"`, a list); undefined for any other reference. */
-export function underName(ref: string | undefined): ReturnType<typeof keptTogether> {
+function underName(ref: string | undefined): ReturnType<typeof keptTogether> {
   const { layers, source, rest } = reference.readHead(ref ?? '');
   return !source && isName(rest) ? keptTogether(rest, undefined, layers) : undefined;
 }
@@ -220,48 +227,61 @@ export function thingsHeld(v: Value): Value[] | undefined {
 }
 
 /** The elements a reference's words keep together; undefined for one that keeps one by itself, or values. */
-export function namedTogether(ref: string | undefined): NamedTarget[] | undefined {
+function namedTogether(ref: string | undefined): NamedTarget[] | undefined {
   if (ref === undefined) return undefined;
   const each = eachKept({ kind: 'value', quote: 'template', text: ref.trim() })?.map(namedBy) ?? [];
   return each.length && each.every((x) => x !== undefined) ? each : undefined;
 }
 
+/** How a side finds the elements that names keep. */
+export interface FindsKept {
+  /** How long they are waited for (ms). */
+  timeout: number;
+  /** One of them, held; waited for as long as `wait` says, else as a phrase waits. */
+  named(ref: NamedTarget, wait?: number): Promise<HeldNode>;
+}
+
+/** The same, to look in: undefined for a name that keeps one by itself, or values. Values beside things are no place. */
+export function togetherToLookIn(ref: string | undefined): NamedTarget[] | undefined {
+  const each = namedTogether(ref);
+  const all = each ? [] : (underName(ref)?.values ?? []);
+  if (all.length > 1 && all.some((x) => x instanceof NamedElement)) throw notEachAThing(ref!.trim());
+  return each;
+}
+
 /**
- * Those of several kept elements that are there now, held, each with its type. Where none is, the first is
- * waited for as one kept by itself is, and says why it is not there.
+ * Those of several kept elements that are there, held, each with its type. Where none is they are waited for, as one
+ * kept by itself is, and the first says why it is not there.
  */
 export async function thoseThere(
   refs: readonly NamedTarget[],
-  find: (ref: NamedTarget, wait?: number) => Promise<HeldNode>,
+  { timeout, named }: FindsKept,
 ): Promise<{ held: HeldNode; type: string }[]> {
-  const there = async (ref: NamedTarget, wait?: number) => ({
-    held: await find(ref, wait),
-    type: typeOfNamed(ref),
+  const there = async (ref: NamedTarget) => ({ held: await named(ref, 1), type: typeOfNamed(ref) });
+  const seen = await onceSettled({ timeout, noneYet: true }, async () => {
+    const out: Awaited<ReturnType<typeof there>>[] = [];
+    for (const ref of refs)
+      try {
+        out.push(await there(ref));
+      } catch (e) {
+        if ((e as PbError).code !== 'E_NOT_FOUND') throw e;
+      }
+    return { there: out, gone: refs.length - out.length };
   });
-  const out: Awaited<ReturnType<typeof there>>[] = [];
-  for (const ref of refs)
-    try {
-      out.push(await there(ref, 1));
-    } catch (e) {
-      if ((e as PbError).code !== 'E_NOT_FOUND') throw e;
-    }
-  return out.length ? out : [await there(refs[0]!)];
+  return seen.there.length ? seen.there : [await there(refs[0]!)];
 }
 
 /**
  * A thing with every kept element it is told by ({{order}} after `in`, `near`, `with` …) held as itself, and
  * what it is in as all that the name keeps together; the same thing back where it is told by none.
  */
-export async function atKept<T extends Target>(
-  t: T,
-  find: (ref: NamedTarget, wait?: number) => Promise<HeldNode>,
-): Promise<T> {
+export async function atKept<T extends Target>(t: T, find: FindsKept): Promise<T> {
   if ('it' in t) return t;
   const d = t as Description;
   let any = false;
   const context: Description['context'] = [];
   for (const c of d.context) {
-    const each = c.rel === 'in' ? togetherIn(c.target) : undefined;
+    const each = c.rel === 'in' ? togetherToLookIn(referenceOf(c.target)) : undefined;
     const ref = each ? undefined : namedTarget(c.target);
     const there = each && (await thoseThere(each, find));
     const target = there
@@ -270,7 +290,7 @@ export async function atKept<T extends Target>(
           there[0]!.type,
         )
       : ref
-        ? heldThing(await find(ref), typeOfNamed(ref))
+        ? heldThing(await find.named(ref), typeOfNamed(ref))
         : await atKept(c.target, find);
     any ||= target !== c.target;
     context.push(any ? { ...c, target } : c);

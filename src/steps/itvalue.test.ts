@@ -24,7 +24,6 @@ const TAKES: [string, (a: StepAction) => unknown][] = [
   ['select "Red" and $ from the "Colours" Listbox', (a) => a.values?.[1]],
   ['attach $ to the "Upload" File Upload', (a) => a.value],
   ['attach a new "a.txt" File containing $ to the "Upload" File Upload', (a) => a.input],
-  ['insert $ into "basket"', (a) => a.value],
   ['scroll down by $', (a) => a.value],
   ['navigate to $', (a) => a.value],
   ['pause the Clock at $', (a) => a.value],
@@ -43,9 +42,10 @@ test('it stands where a value stands, for every verb that takes one', () => {
     assert.equal(slot(a), '{{it}}', line);
     assert.equal(a.reads, undefined, line);
   }
-  // What a save, a log, a track and a return take is what was given, as it is.
+  // What a save, an insert, a log, a track and a return take is what was given, as it is.
   for (const line of [
     'save it as "x"',
+    'insert it into "x"',
     'log it',
     'warn them',
     'track it under "order"',
@@ -66,6 +66,11 @@ test('a slot that names a part of a thing is read for its verb, never dropped', 
       ['.label'],
       line,
     );
+  }
+  // An insert keeps what it reads, as a save does.
+  for (const line of ['save $ as "x"', 'insert $ into "x"']) {
+    const { lex } = last(line.replace('$', 'the "Name" Textbox\'s label'));
+    assert.equal((lex!.query as { vtype?: string }).vtype, '.label', line);
   }
   assert.equal(last('enter 2 megabytes into the "Amount" Textbox').reads?.length, 1);
   assert.equal(last('enter its label into the "Amount" Textbox').reads?.length, 1);

@@ -1,9 +1,10 @@
 // Data elements: Data Table (a list of maps), Data Row (one map, keyed by the headers), Data Cell
-// (one value of a row, named by its header). They live in the global profile beside the element
-// types and answer the same query words: `the Data Row containing "Ada" in {{users}}`, `the "Price"
-// Data Cell of the 2nd Data Row in {{orders}}`. The whole defines its split (a container type says
-// how it divides into its parts; a project overrides it), and a data element turns into its value
-// where text is expected.
+// (one value of a row, named by its header), and Data (each value a query finds, the query standing where
+// a name does: `every '**.id' Data in {{orders}}`; with none, each item of a list). They live in the global
+// profile beside the element types and answer the same query words: `the Data Row containing "Ada" in
+// {{users}}`, `the "Price" Data Cell of the 2nd Data Row in {{orders}}`. The whole defines its split (a
+// container type says how it divides into its parts; a project overrides it), and a data element turns into
+// its value where text is expected.
 //
 // The core: plain values, no pages (principle 21). `withData` wraps any adapter so a query can mix
 // data and elements; the evaluator finds data members inside a value named by `in` or `of`.
@@ -14,7 +15,7 @@ import { Kept } from './kept.ts';
 import { readsMember } from './members.ts';
 import { memberOf } from './reading.ts';
 
-const DATA_TYPES = ['Data Table', 'Data Row', 'Data Cell'] as const;
+const DATA_TYPES = ['Data Table', 'Data Row', 'Data Cell', 'Data'] as const;
 
 const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -26,6 +27,9 @@ const isMap = (v: unknown): v is Record<string, unknown> =>
 export function isDataType(type: string | undefined): boolean {
   return !!type && DATA_TYPES.some((t) => key(t) === key(type));
 }
+
+/** Is this `Data`, what a query finds? One and several of it are written alike: it names as many as there are. */
+export const isQueried = (type: string | undefined): boolean => !!type && key(type) === 'data';
 
 /**
  * Is this the type of anything at all (`Thing`)? In a stored value it is each item the value holds:
@@ -100,7 +104,8 @@ export const countsAs = (v: unknown, state: string, truth: (v: unknown) => boole
 function dataFind(type: string, root: unknown, within?: DataNode): DataNode[] {
   const t = key(type);
   const tableOf = (v: unknown, parent?: DataNode) => new DataNode('Data Table', v, 0, parent);
-  const top = within ?? tableOf(root);
+  // What a query found is looked in as the value it is.
+  const top = !within ? tableOf(root) : isQueried(within.type) ? tableOf(within.value, within) : within;
   const rowsOf = (n: DataNode): DataNode[] =>
     key(n.type) === 'data table'
       ? (splitOf('data table')?.(n.value) ?? []).map(
@@ -142,8 +147,12 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
       if (isDataType(type) || (isAnyThing(type) && isData(opts.within))) {
         const root = opts.within;
         if (!isData(root)) return [];
-        let got = dataFind(type!, undefined, root);
-        if (opts.name) {
+        const queried = isQueried(type);
+        const asked = opts.name && String(inner.value?.(opts.name) ?? opts.name.text);
+        let got = queried
+          ? (inner.query?.(asked ?? '$', root.value) ?? []).map((v, i) => new DataNode('Data', v, i, root))
+          : dataFind(type!, undefined, root);
+        if (opts.name && !queried) {
           const { quote, text, flags, modifier } = opts.name;
           const pattern = quote === 'regex' ? new RegExp(text, flags) : undefined;
           const want = pattern ?? String(inner.value?.(opts.name) ?? text);
@@ -238,9 +247,12 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
     value: inner.value?.bind(inner),
     holdsReference: inner.holdsReference?.bind(inner),
     nothing: inner.nothing?.bind(inner),
+    query: inner.query?.bind(inner),
     saved: inner.saved?.bind(inner),
+    saves: inner.saves?.bind(inner),
     truth: inner.truth?.bind(inner),
     named: inner.named?.bind(inner),
+    allNamed: inner.allNamed?.bind(inner),
     together: inner.together?.bind(inner),
     things: inner.things?.bind(inner),
     it: inner.it?.bind(inner),

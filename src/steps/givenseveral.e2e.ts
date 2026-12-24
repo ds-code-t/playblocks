@@ -180,7 +180,7 @@ both('all of, any of and none of a name are of each that was saved under it', as
   for (const keeps of [
     'get every Textbox as "z"',
     'get every Textbox text as "z"',
-    'save "Ada" and "Rome" as "z"',
+    'forget "z", then save "Ada" and "Rome" as "z"',
   ]) {
     await on(keeps, 'ensure any of {{z}} is "Ada"');
     await on(keeps, 'ensure none of {{z}} are "Bo"');

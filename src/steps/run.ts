@@ -191,7 +191,6 @@ import './page.ts';
 import './fields.ts';
 import './customrun.ts';
 import { runKeyed } from './flow.ts';
-import { collect } from './values.ts';
 import { inItsTime, lengthSaid, refuseUnsaved, waitForValue } from './valuewait.ts';
 import type { Surface } from './surface.ts';
 import { checkPage, keepFrame, keepStepFrame } from './frames.ts';
@@ -322,16 +321,7 @@ import {
 import { givenDefinition, givesName, workOutGiven } from './givenline.ts';
 import { onEachHeld } from './inownwords.ts';
 import { WHENEVER_ON } from './whenon.ts';
-import {
-  allActions,
-  asksWhichOne,
-  isAway,
-  comparedValues,
-  readAt,
-  readQuery,
-  readsDataValues,
-  readsPage,
-} from './bind.ts';
+import { allActions, asksWhichOne, isAway, comparedValues, readAt, readQuery, readsPage } from './bind.ts';
 import {
   allOfIt,
   coreOverrides,
@@ -354,7 +344,6 @@ import {
   lexFound,
   lexMembers,
   membersNow,
-  listMembers,
   lexPhrase,
   type LexPlace,
   type LoopNodes,
@@ -362,6 +351,7 @@ import {
   readsValue,
   stepEvaluator,
   truthHere,
+  withGiven,
 } from './lexrun.ts';
 import {
   firstShown,
@@ -393,6 +383,7 @@ import { actedOnWords, keepNamed, nameFound, namesPlace, toldByIt, toName, words
 import {
   atKept,
   eachKept,
+  type FindsKept,
   type FindingNamed,
   findNamedLocator,
   heldOnPage,
@@ -830,39 +821,23 @@ async function itemsNow(what: string | LexOperand | Description, ctxIn?: RunCtx)
   const src = what.trim();
   const stored = storedItems(src);
   if (stored) return { items: stored };
-  // Elements: the description read by the grammar, found by the evaluator, each held as its own
-  // element. Values read out of data are the runner's get, as the grammar binds `get`.
+  // Elements and data: the description read by the grammar, found by the evaluator, each element held as its own.
   let q: LexOperand | undefined;
   try {
     const { stepEngine } = await later(() => import('./core.ts'));
     q = readQuery(src, stepEngine());
   } catch {}
-  const read = q && !readsDataValues(q) ? await lexItems(q, ctxIn) : undefined;
+  const read = q && (await lexItems(q, ctxIn));
   if (read) return read;
-  const plan = parseSentence(`get ${src}`);
-  const a = plan.actions[0];
-  const of = a.target;
-  if (plan.actions.length !== 1 || !(a.get || of))
+  const { actions } = parseSentence(`get ${src}`);
+  const of = actions[0].target;
+  if (actions.length !== 1 || !of)
     throw new PbError('E_INPUT', `cannot read what to repeat for: ${what}`, {
       possibleCause:
         'this may be because it is none of what repeat reads: a list ({{orders}}), a saved key (buyers), elements (the "Order" Rows), or what a get reads',
     });
-  const ctx = ctxIn ?? (await newCtx({}, info()));
-  if (of) {
-    const all: Target = 'it' in of ? of : { ...of, every: true, ordinal: undefined };
-    return describedItems(all, ctx);
-  }
-  // `it` in it is what the phrase before gave, as in any phrase: the thing it was on, and no note of the step.
-  ctx.gave ??= gaveAtStart(ctx);
-  const items = async (): Promise<Items> =>
-    loopItems(await listMembers(src, await collect(a, kitOf(ctx)), lexEvaluator(ctx)), ctx);
-  return asksValues(a)
-    ? withValues(
-        a,
-        askingOn(a, gaveHere(ctx), () => lexOn(a, ctx)),
-        items,
-      )
-    : items();
+  const all: Target = 'it' in of ? of : { ...of, every: true, ordinal: undefined };
+  return describedItems(all, ctxIn ?? (await newCtx({}, info())));
 }
 
 /**
@@ -888,9 +863,11 @@ interface Items {
 }
 
 /** The members of a set of elements or of data, or undefined when the description is not one. */
-async function lexItems(q: LexOperand, ctxIn?: RunCtx): Promise<Items | undefined> {
-  if (q.kind !== 'thing' && q.kind !== 'it' && !isValue(q)) return undefined;
+async function lexItems(what: LexOperand, ctxIn?: RunCtx): Promise<Items | undefined> {
+  if (what.kind !== 'thing' && what.kind !== 'it' && !isValue(what)) return undefined;
   const ctx = ctxIn ?? (await newCtx({}, info()));
+  ctx.gave ??= gaveAtStart(ctx);
+  const q = await withGiven(what, gaveHere(ctx));
   const found = await lexMembers(q, lexEvaluator(ctx), Date.now() + waitOf(ctx), () => theirsHere(ctx));
   // Data elements go through as their values: `for every Data Row in {{orders}}:`.
   return found && loopItems(found, ctx, () => membersNow(q, lexEvaluator(ctx)));
@@ -1225,7 +1202,7 @@ async function finderFor<T extends Target>(
   if (!ctx.page) throw noBrowser(ctx);
   // A named element it is placed by (`click the "OK" Button in {{d}}`): that same element, found the way
   // a named target is.
-  const t = await atKept(t0, (ref, wait) => holdNamed(ref, ctx, wait));
+  const t = await atKept(t0, findsKept(ctx));
   const state: DriverState = {
     get scope(): Query | undefined {
       return ctx.at.scope;
@@ -1308,6 +1285,12 @@ async function holdNamed(ref: NamedTarget, ctx: RunCtx, wait?: number): Promise<
     });
   return heldAt(now);
 }
+
+/** How the elements that names keep are found on this page. */
+const findsKept = (ctx: RunCtx): FindsKept => ({
+  timeout: waitOf(ctx),
+  named: (ref, wait) => holdNamed(ref, ctx, wait),
+});
 
 /**
  * The time a phrase has: the step's own where it gives one, else the setting `waitTime` as it stands when
@@ -2616,7 +2599,7 @@ async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: Run
   const { state, area } = await contextsOf(list, ctx.at, {
     at: (t) => findPlace(t, ctx),
     first: (ts) => waitShown(ts, lists, lists.timeout),
-    named: (ref, wait) => holdNamed(ref, ctx, wait),
+    ...findsKept(ctx),
     async read(item) {
       const found = await lexFound(item, pageEvaluator(ctx), waitOf(ctx));
       const { driver } = await pageFrame(ctx.page);
@@ -3167,10 +3150,13 @@ const pageEvaluator = (ctx: RunCtx) =>
   stepEvaluator(
     (d) => finderFor(ctx, d),
     () => itAsked(ctx),
-    async (v, alone) => {
-      const ref = namedBy(v);
-      const found = async () => nodeIn(ctx)(await namedOnPage(ref!, ctx, { wait: ONCE_MS, alone }));
-      return ref && namedNow(ref, async () => (await namedSeen(ref, ctx.page)) ?? (await found()));
+    {
+      timeout: () => waitOf(ctx),
+      async named(v, alone) {
+        const ref = namedBy(v);
+        const found = async () => nodeIn(ctx)(await namedOnPage(ref!, ctx, { wait: ONCE_MS, alone }));
+        return ref && namedNow(ref, async () => (await namedSeen(ref, ctx.page)) ?? (await found()));
+      },
     },
     outsideOf({
       where: () => openSurface(ctx).where(),
@@ -3384,7 +3370,7 @@ async function pastThing(a: StepAction, ctx: RunCtx): Promise<Target | undefined
   if (kept) return heldThing(await holdThen(kept, ctx), typeOfNamed(kept));
   const { category, text: words } = t as Description;
   if (!category && words && isReference(words)) throw stoodNowhere(a, words);
-  if (!('it' in t)) return atKept(t, (ref, wait) => holdThen(ref, ctx, wait));
+  if (!('it' in t)) return atKept(t, { ...findsKept(ctx), named: (ref, wait) => holdThen(ref, ctx, wait) });
   const { there, gone } = await itThereNow(ctx, nodeLeft);
   const now = there.length === 1 && !gone ? there[0] : undefined;
   if (!now)

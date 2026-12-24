@@ -40,8 +40,8 @@ async function through(them: Record<string, string>, timeout = 1000, did: string
 test('each that is there is acted on in turn, one named twice once, and one that has left is left out', async () => {
   assert.deepEqual(await through({ A: 'a', B: 'b', C: 'c' }), { on: 'A B C', did: 'A B C', looks: 3 });
   assert.deepEqual(await through({ A: 'a', B: 'a', C: 'c' }), { on: 'A C', did: 'A C', looks: 2 });
-  // With one there, those that are gone are not waited for, but looked for once more.
-  assert.deepEqual(await through({ A: '.', B: 'b', C: '.' }), { on: 'B', did: 'B', looks: 2 });
+  // With one there, those that are gone are not waited for, but looked for a few times more.
+  assert.deepEqual(await through({ A: '.', B: 'b', C: '.' }), { on: 'B', did: 'B', looks: 3 });
 });
 
 test('one that is out of sight is waited for, and so are all while none is there', async () => {
@@ -52,6 +52,8 @@ test('one that is out of sight is waited for, and so are all while none is there
   // Drawn again while they were looked at one by one: the first were not there yet, the last was.
   assert.deepEqual(await through({ A: '.a', B: '.b', C: 'c' }), { on: 'A B C', did: 'A B C', looks: 4 });
   assert.deepEqual(await through({ A: '..a', B: '..b', C: '.c' }), { on: 'A B C', did: 'A B C', looks: 5 });
+  // Drawn one after the other, slower than they are looked at.
+  assert.deepEqual(await through({ A: 'a', B: '..b', C: '....c' }), { on: 'A B C', did: 'A B C', looks: 7 });
 });
 
 test('one that goes by its turn is waited for; once one did not come back, the next that is gone is not', async () => {

@@ -187,8 +187,20 @@ export interface Adapter<N> {
    * is gone, undefined where it names no element. `itself`: no other element stands in for one that is gone.
    */
   named?(v: Value, itself: boolean): Promise<{ nodes: N[]; type: string } | undefined>;
+  /**
+   * The same of several references that belong together, each by itself: the page may draw them again while they are
+   * asked, so that some of them are gone is told once a few looks in a row say it.
+   */
+  allNamed?(all: Value[]): Promise<({ nodes: N[]; type: string } | undefined)[]>;
   /** Each of what a reference's name keeps together (`save every Row as "rows"`), filled; undefined where it keeps one by itself. */
   together?(v: Value): Value[] | undefined;
+  /**
+   * Each of all that was saved under a reference's name, filled, as a loop over the name goes through them; undefined
+   * where it was saved once, and where its last value is a list, which is what is gone through.
+   */
+  saves?(v: Value): Value[] | undefined;
+  /** What a query finds in a stored value (`every '**.id' Data in {{orders}}`), one after the other. */
+  query?(src: string, of: unknown): unknown[];
   /** The kept things a reference stands for on its own, where it holds a list of them, each filled; undefined for any other. */
   things?(v: Value): Value[] | undefined;
   /** What a thing finds that no type finds by itself (`the Item of the 3rd "Open" Button`); undefined for every other. */
@@ -297,6 +309,18 @@ class NotThere extends PbError {
 /** Whether an error says that something a value is made of is not there: on a page it may come. */
 export const isNotThere = (e: unknown): boolean => e instanceof NotThere;
 
+/** The refusal to look in what a name keeps together, where that is not things alone. */
+export const notEachAThing = (name: string): PbError =>
+  new PbError('E_INPUT', `{{${name}}} keeps several, and not each of them is a thing on the page`, {
+    possibleCause: `this may be because a value was kept there too; {{${name}[0]}} is the first of them, and "for all of {{${name}}}, …" goes through each`,
+  });
+
+/** The refusal of data that is looked for in nothing, or in a thing of the page. */
+const noDataIn = (type = 'Data'): PbError =>
+  new PbError('E_INPUT', `the ${type} is looked for in no stored value`, {
+    possibleCause: `this may be because what holds it goes after \`in\` (the ${type} in {{orders}}), or is what the phrase before gives (get {{orders}}, then …)`,
+  });
+
 /** What is looked for, as a failure names it: the kind of value, the pattern or the text. */
 export const foundName = (o: FoundValue): string =>
   o.what.quote === 'kind'
@@ -319,7 +343,10 @@ export const nounName = (o: Thing | FoundValue): string =>
 export function inAllAtOnce(o: Operand): string | undefined {
   if (o.kind !== 'thing' || o.position || o.nth || o.pick !== undefined) return undefined;
   for (const f of o.filters) {
-    if (f.kind !== 'couple' || f.not || f.word !== 'in' || f.object.kind !== 'thing') continue;
+    if (f.kind !== 'couple' || f.not || f.word !== 'in') continue;
+    if (f.object.kind === 'list' && f.object.how?.word === 'every')
+      return `it says that one ${o.type ?? 'element'} is in all of several things at once; "in any of" is in one or another of them`;
+    if (f.object.kind !== 'thing') continue;
     const how = quantityIn(f.object);
     if (!how || (how.row.word !== 'every' && howManyTaken(how, Number(how.n)).atLeast < 2)) continue;
     const it = `${o.type ?? 'element'}`;
@@ -1082,8 +1109,9 @@ export class Evaluator<N> {
   }
 
   /**
-   * What the how-many word of a list counts (`none of {{l}}`, `any of ("a" and {{l}})`): a name that holds a
-   * list is its items there, as in a loop. With no such word, each of the list is what it is written as.
+   * What the how-many word of a list counts (`none of {{l}}`, `any of ("a" and {{l}})`): a name is all that was
+   * saved under it, and one that holds a list its items, as in a loop. With no such word, each of the list is what
+   * it is written as.
    */
   async counted(o: ValueList): Promise<Operand[]> {
     if (!o.how || o.counted) return o.items;
@@ -1099,7 +1127,7 @@ export class Evaluator<N> {
           out.push({ kind: 'value', quote: 'template', text: '', filled: { value } });
         continue;
       }
-      const kept = this.eachUnder(x, this.a.together);
+      const kept = this.eachUnder(x, this.a.saves) ?? this.eachUnder(x, this.a.together);
       if (kept || (x.kind === 'value' && readsMember(x.via?.[0] ?? x.vtype))) {
         for (const one of kept ?? [x as Value]) out.push(...(await this.listOff(one)));
         continue;
@@ -1137,14 +1165,19 @@ export class Evaluator<N> {
     const o = given.kind === 'value' && given.slot ? ((await this.inSlot(given, true, itself)) as O) : given;
     if (o.kind === 'list') {
       const items: Operand[] = [];
-      for (const x of o.items) items.push(await this.thingOf(x, itself));
-      return { ...o, items };
+      const all = await this.counted(o);
+      for (const x of itself ? all : await this.heldNow(all))
+        items.push(await this.thingOf(x as Operand, itself));
+      if (!o.how) return { ...o, items };
+      // Each of what a name keeps is one of several things named together, so a thing is in it by being it, too.
+      const named = (items as (Operand | Fixed<N>)[]).map((x) =>
+        x.kind === 'fixed' && x.by?.kind === 'thing' ? { ...x, by: { ...x.by, plural: true } } : x,
+      );
+      return { ...o, items: named as Operand[], counted: true };
     }
     if (o.kind !== 'value' || o.vtype) return o;
     const kept = await this.a.named?.(o, itself);
-    if (!kept) return o;
-    const by: Thing = { kind: 'thing', type: kept.type, states: [], filters: [] };
-    return { kind: 'fixed', nodes: kept.nodes, by } satisfies Fixed<N> as unknown as O;
+    return kept ? (this.asFixed(kept) as unknown as O) : o;
   }
 
   /**
@@ -1169,6 +1202,23 @@ export class Evaluator<N> {
     if (c.kind !== 'couple' || !looksInside(c.word)) return false;
     const all = c.object.kind === 'list' ? c.object.items : [c.object];
     return all.some((x) => (x as Operand | Fixed<N>).kind === 'fixed');
+  }
+
+  /** Of several things to act on or to be in, those that one name keeps as the elements they are now, looked for together. */
+  private async heldNow(items: Operand[]): Promise<(Operand | Fixed<N>)[]> {
+    const kept = items.filter((x): x is Value => x.kind === 'value' && !!x.filled && !x.vtype && !x.slot);
+    const now = kept.length > 1 ? await this.a.allNamed?.(kept) : undefined;
+    if (!now) return items;
+    return items.map((x) => {
+      const at = now[kept.indexOf(x as Value)];
+      return at ? this.asFixed(at) : x;
+    });
+  }
+
+  /** Elements a name keeps, as what a relation is to; `plural`: several that are named together. */
+  private asFixed({ nodes, type }: { nodes: N[]; type: string }, plural?: true): Fixed<N> {
+    const by: Thing = { kind: 'thing', type, ...(plural ? { plural } : {}), states: [], filters: [] };
+    return { kind: 'fixed', nodes, by };
   }
 
   /** The elements a reference names; undefined for one that holds a value. */
@@ -1234,15 +1284,12 @@ export class Evaluator<N> {
     if (!each) return undefined;
     if (isDataType(type) || isAnyThing(type))
       return { ...(o as Value), filled: { value: each.map((x) => x.filled!.value) } };
-    const nodes: N[] = [];
-    let by: Thing | undefined;
-    for (const x of each) {
-      const kept = await this.a.named?.(x, false);
-      if (!kept) return undefined;
-      nodes.push(...kept.nodes);
-      by ??= { kind: 'thing', type: kept.type, plural: true, states: [], filters: [] };
-    }
-    return by && ({ kind: 'fixed', nodes, by } satisfies Fixed<N> as unknown as Operand);
+    const kept = (await this.a.allNamed?.(each)) ?? [];
+    const things = kept.filter((x) => x !== undefined);
+    if (!things.length) return undefined;
+    if (things.length < kept.length) throw notEachAThing((o as Value).text);
+    const nodes = things.flatMap((x) => x.nodes);
+    return this.asFixed({ nodes, type: things[0].type }, true) as unknown as Operand;
   }
 
   /**
@@ -1265,9 +1312,12 @@ export class Evaluator<N> {
     if (f.kind === 'same') return { ...f, object: await this.filled(f.object, true) };
     if (f.kind !== 'couple') return f;
     const places = placesThing(f.word, described);
+    const isRoot = isDataType(type) && (f.word === 'in' || f.word === 'of');
     const to = async (o: Operand): Promise<Operand> => {
       const all = f.word === 'in' ? await this.allOf(o, type) : undefined;
       if (all) return all;
+      // Data is looked for in what a name holds, also where that is a thing.
+      if (isRoot && o.kind === 'value') return this.filled(o);
       if (looksInside(f.word) && !read) return this.heldIn(o);
       if (places && this.a.named) return this.thingOf(o);
       // A list a value is held against is its value; what is read off the things in it, that of each.
@@ -1358,17 +1408,17 @@ export class Evaluator<N> {
         (isDataType(th.type) || (isAnyThing(th.type) && stored(f.object))),
     );
     if (dataRoot >= 0) {
-      const f = filters[dataRoot] as Extract<Filter, { kind: 'couple' }>;
+      const { object } = filters[dataRoot] as Extract<Filter, { kind: 'couple' }>;
       filters = filters.filter((_, j) => j !== dataRoot);
+      if (!stored(object)) throw noDataIn(th.type);
       const roots: unknown[] =
-        f.object.kind === 'value'
-          ? [new DataNode('Data Table', plainValue(f.object, this.a), 0)]
-          : f.object.kind === 'thing'
-            ? await this.nodes(f.object, scope)
-            : [];
+        object.kind === 'value'
+          ? [new DataNode('Data Table', plainValue(object, this.a), 0)]
+          : await this.nodes(object as Thing, scope);
       set = [];
       for (const r of roots) set.push(...(await this.a.find(th.type, { ...called, within: r as N })));
     } else {
+      if (isDataType(th.type) && scope === undefined && !th.among) throw noDataIn(th.type);
       const find = async (so?: (n: N) => Promise<boolean>): Promise<N[]> => {
         const of = (type: string | undefined): Promise<N[]> =>
           this.a.find(type, {
@@ -2499,15 +2549,17 @@ export class Evaluator<N> {
     let idle: 'no' | 'empty' | undefined;
     let late = false;
     const gone: string[] = [];
-    for (const x of await this.counted(o)) {
-      const got = await this.targets(x, scope, asked, acts).catch((e) => {
+    const all = await this.counted(o);
+    for (const [k, x] of (await this.heldNow(all)).entries()) {
+      const was = all[k]!;
+      const got = await this.targets(x as Operand, scope, asked, acts).catch((e) => {
         if (every || (e as PbError).code !== 'E_NOT_FOUND') throw e;
         return { items: [], noAction: undefined };
       });
       if (!every && got.items.length) return got;
       items.push(...got.items);
       if (got.noAction) idle ??= got.noAction;
-      else if (!got.items.length && x.kind === 'value' && x.filled) gone.push(`{{${x.text}}}`);
+      else if (!got.items.length && was.kind === 'value' && was.filled) gone.push(`{{${was.text}}}`);
       else late ||= !got.items.length;
     }
     if (gone.length && !items.length && !late) throw nothingLeft(gone);

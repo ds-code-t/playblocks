@@ -110,6 +110,24 @@ test('evaluate: what an operand finds in a place may be the place itself, where 
   assert.deepEqual(w('(a >> b) >> c'), [4]);
 });
 
+test('evaluate: what a thing is called is for a message, and worked out for none', () => {
+  const held = {
+    op: 'operand' as const,
+    thing: 4,
+    get src(): string {
+      throw new Error('asked what it is called');
+    },
+  };
+  const things: Backend<number> = {
+    ...backend,
+    itself: (_, thing) => thing !== undefined,
+    operand: (src, scope, hints, thing) =>
+      thing === undefined ? backend.operand(src, scope, hints) : { nodes: scope.filter((n) => n === thing) },
+  };
+  const { nodes } = select(things, { op: 'within', scope: held, inner: { op: 'or', args: [held, held] } });
+  assert.deepEqual(nodes, [4]);
+});
+
 test('evaluate: AND runs the cheapest part first and stops when empty', () => {
   calls.length = 0;
   q('c AND b AND a');

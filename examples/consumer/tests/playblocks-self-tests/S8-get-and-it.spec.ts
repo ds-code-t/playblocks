@@ -25,7 +25,8 @@ test('it is what the phrase just before gave: save keeps it, and a get alone kee
   await pb('get every \'**.id\' Data in "{{order}}", then save it as "ids"');
   expect(resolve('{{ids}}')).toBe('O-7');
   await pb('get every /O-(\\d+)/ Match in "{{order.id}}", then set "number" to it');
-  expect(resolve('{{number}}')).toBe('7');
+  // A set keeps what it is given as one value: here a list, since `every` may find several.
+  expect(resolve('{{number}}')).toEqual(['7']);
   await pb('get every \'**.total\' Data in "{{order}}" as "sum", then log "{{sum}}"');
   expect(resolve('{{$default(sum, "none")}}')).toBe('none');
   // A phrase that returned nothing has nothing to save.

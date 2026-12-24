@@ -8,7 +8,7 @@ import { data, EndSignal, lookUp, parsePath, tellRun, useRow, ValueMap } from '.
 import { recordEvent } from '../records/index.ts';
 import { PbError, valueShort } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
-import { type Operand, rangeOf, saysOne, standsFor } from '../lexicon/index.ts';
+import { type Operand, rangeOf, saysOne, standsFor, type Value } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
   forUse,
@@ -102,6 +102,17 @@ export function savedEach(ref: string): unknown[] | undefined {
   const all = resolve(each);
   return Array.isArray(all) && all.length > 1 ? all : undefined;
 }
+
+/** The same of a reference the evaluator reads, each by a reference of its own. */
+export const eachSaved = (v: Value): Value[] | undefined =>
+  v.quote !== 'template' || v.filled
+    ? undefined
+    : savedEach(v.text)?.map((value, k) => ({
+        kind: 'value',
+        quote: 'template',
+        text: `${v.text}[${k}]`,
+        filled: { value },
+      }));
 
 /**
  * How many are saved under a name (`{{rows}}'s count`): each of what a loop over it goes through. Undefined

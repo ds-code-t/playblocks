@@ -1,11 +1,10 @@
-// repeat over what a get reads: values read out of data are the runner's get, as the grammar binds
-// `get`, and the loop's title keeps the description's own how-many word.
+// repeat over what a query finds in data, with no page: the loop's title keeps the description's own how-many word.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { data } from '../data/index.ts';
 import { repeat } from './index.ts';
 
-test("repeat for every value a get reads out of data, titled with the description's own word", async () => {
+test("repeat for every value a query finds in data, titled with the description's own word", async () => {
   data.set('response', { orders: [{ id: 'X' }, { id: 'Y' }] });
   const got: unknown[] = [];
   const n = await repeat({ forEvery: `every '**.id' Data in "{{response}}"` }, ({ item }) => {

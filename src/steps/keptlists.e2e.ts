@@ -2,13 +2,15 @@
 // parentheses, a list kept whole. A loop goes through them as the things they are, a thing is in the name
 // where it is one of them or in one, and a name saved again with one thing is that one alone. Several that a
 // `get`, a `save` or a given line names are each itself, and `them`. On a page and on a live session alike; in a
-// test, what a flow or a custom step is handed, and things kept in another tab too.
+// test, what a flow or a custom step is handed, and things kept in another tab too. A list that is drawn anew as a
+// line begins, or at each press, is waited for as one thing is. What a query finds in stored data is asked and
+// gone through as things are.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { detectBrowsers, runTests } from '../config/index.ts';
-import { withScope } from '../data/index.ts';
+import { currentScope, withScope } from '../data/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
@@ -119,6 +121,64 @@ const LINES: [keeps: string, line: string, pressed: string][] = [
     [BOB_CY, `get the "Ada" Row, then save ${what} as "k", then click every "Pick" Button in them`, pressed],
     [`${BOB_CY}; save ${what} as "k"`, 'click every "Pick" Button in {{k}}', pressed],
   ]),
+  // By itself, as a place beside another is, a name is its last.
+  ['save (the "Cy" Row and the "Ada" Row) as "two"', 'below {{two}}, click the 1st "Pick" Button', '0100'],
+  [
+    'save (the "Cy" Row and the "Ada" Row) as "two"',
+    'for every Thing in {{two}}, click the "Pick" Button in it',
+    '1010',
+  ],
+  // After a word that says how many, it is all that was saved under it.
+  ['for every Row, save it as "row"', 'click every "Pick" Button in any of {{row}}', '1111'],
+  ['save (the "Cy" Row and the "Ada" Row) as "two"', 'click every "Pick" Button in any of {{two}}', '1010'],
+  // The names of things in a group are the things they name.
+  [
+    'save the "Cy" Row as "a"; save the "Ada" Row as "b"; save ({{a}} and {{b}}) as "ab"',
+    'click every "Pick" Button in {{ab}}',
+    '1010',
+  ],
+  // What is put to those a name keeps is a thing too, and each of several.
+  [
+    'save (the "Cy" Row and the "Ada" Row) as "two"; insert (the "Bob" Row) into {{two}}',
+    'click every "Pick" Button in {{two}}',
+    '1110',
+  ],
+  [
+    'save (the "Cy" Row and the "Ada" Row) as "two"; insert (every Row containing "i") into {{two}}',
+    'click every "Pick" Button in {{two}}',
+    '1111',
+  ],
+  [
+    'save (the "Cy" Row and the "Ada" Row) as "two"; insert {{two[0]}} into {{two}}',
+    'for all of {{two}}, click the "Pick" Button in it',
+    '1020',
+  ],
+  [
+    'save (the "Cy" Row and the "Ada" Row) kept whole as "all"; insert (the "Bob" Row) into {{all}}',
+    'for all of {{all}}, click the "Pick" Button in it',
+    '1110',
+  ],
+];
+
+const NAMES = 'for every Row, save its label as "names"';
+const MIX = 'save (the "Cy" Row and "hello" and the "Ada" Row) as "mix"';
+const NOT_EACH = '{{mix}} keeps several, and not each of them is a thing on the page';
+
+const ORDERS = `set "orders" to {{$eval('[{"id":1,"tag":"a"},{"id":2,"tag":"b"}]')}}`;
+/** What lines over stored data keep. */
+const DATA: [keeps: string, line: string, kept: string][] = [
+  ['save ("a" and "b") as "n"', 'get the 1st Data in {{n}}, then save it as "got"', 'a'],
+  ['save ("a" and "b") as "n"', 'get the last Data in {{n}}, then save it as "got"', 'b'],
+  ['save ("a" and "b") as "n"', 'for every Data in {{n}}, save it as "got"', 'a b'],
+  [ORDERS, `for every '**.id' Data in {{orders}}, save it as "got"`, '1 2'],
+  [ORDERS, `for '**.id' Data in {{orders}} that is greater than 1, save it as "got"`, '2'],
+  [ORDERS, `get {{orders}}, then for every '**.tag' Data, save it as "got"`, 'a b'],
+  [
+    ORDERS,
+    `get {{orders}}, then get the "tag" Data Cell of the 2nd Data Row in it, then save it as "got"`,
+    'b',
+  ],
+  [ORDERS, `for any '**.nix' Data in {{orders}}, save it as "got"`, ''],
 ];
 
 const HOLDS: [keeps: string, line: string, no: string][] = [
@@ -140,6 +200,41 @@ const HOLDS: [keeps: string, line: string, no: string][] = [
     'it shows "Cy Pick"',
   ],
   [`${BOB_CY}; given "both" is ({{bob}} and {{cy}})`, 'ensure {{both}} contain "Bob"', 'it holds for 1 of 2'],
+  // Every save of a name counts after a word that says how many, on either side.
+  [NAMES, 'ensure none of {{names}} is "Ada"', 'it holds for 1 of 4'],
+  [NAMES, 'ensure all of {{names}} contains "Di"', 'it holds for 1 of 4'],
+  [NAMES, 'ensure exactly 1 of {{names}} is "Ada"', ''],
+  [NAMES, 'ensure none of \'text: {{names}}\' is "Ada"', 'it holds for 1 of 4'],
+  [NAMES, 'ensure "Ada" is none of {{names}}', 'none of ("Ada", "Bob", "Cy", "Di")'],
+  [NAMES, 'ensure "Ada" is any of {{names}}', ''],
+  [NAMES, 'ensure {{names}} is "Di"', ''],
+  ['for every Row, save it as "row"', 'ensure exactly 4 of {{row}} are visible', ''],
+  ['save the "Cy" Row and the "Ada" Row as "two"', 'ensure the "Cy" Row is in none of {{two}}', '0 of 1'],
+  ['save the "Cy" Row and the "Ada" Row as "two"', 'ensure the "Bob" Row is in none of {{two}}', ''],
+  // Several that are not things alone are no place.
+  [MIX, 'click every "Pick" Button in {{mix}}', NOT_EACH],
+  [MIX, 'in {{mix}}, click every "Pick" Button', NOT_EACH],
+  [MIX, 'for every Row in {{mix}}, click the "Pick" Button in it', NOT_EACH],
+  [MIX, 'ensure the "Cy" Row is not in {{mix}}', NOT_EACH],
+  // Data that is found is asked as things are, and where nothing says what it is in, the line stops.
+  ['save ("a" and "b") as "n"', 'ensure no Data in {{n}} is "a"', 'it holds for 1 of 2'],
+  ['save ("a" and "b") as "n"', 'ensure any Data in {{n}} is "a"', ''],
+  ['save ("a" and "b") kept whole as "n"', 'ensure no Data in {{n}} is "a"', 'it holds for 1 of 2'],
+  [ORDERS, `ensure no '**.id' Data in {{orders}} is 1`, 'it holds for 1 of 2'],
+  [ORDERS, `ensure every '**.id' Data in {{orders}} is less than 3`, ''],
+  ['', 'ensure no Data Row in the "People" Table contains "Ada"', 'looked for in no stored value'],
+  ['', `get '**.nix' Data in {{$json('{}')}}`, 'nothing was found'],
+  ['save ("a" and "b") as "n"', 'get the 1st Data in {{n}}, then ensure it is "a"', ''],
+  // Of the things that `it` stands for each is one.
+  ['', 'get every Row, then ensure any Data in it contains "Bob"', ''],
+  ['', 'get every Row, then ensure no Data in it contains "Bob"', 'it holds for 1 of 4'],
+  ['', 'click the 2nd Button, then ensure no Data in it is "Pick"', 'it holds for 1 of 1'],
+  ['', 'wait for 1 millisecond, then ensure no Data in it is "Pick"', 'returned nothing'],
+  [
+    '',
+    'get the "People" Table, then ensure no Data Row in it contains "Bob"',
+    'looked for in no stored value',
+  ],
   // One of them that is not there is never left out unsaid.
   ['', 'save (the "Ada" Row and the "Nobody" Row) as "two"', 'no Row "Nobody" was found'],
   ['', 'log (the "Ada" Row and the "Nobody" Row)', 'no Row "Nobody" was found'],
@@ -179,6 +274,12 @@ test('things kept together are gone through, and are a place', async (t) => {
         );
         assert.ok(no ? said.includes(no) : !said, `${where}: ${line}: ${said || 'it ran'}`);
       });
+    for (const [keeps, line, want] of DATA)
+      await withScope('test', `${where}: ${line}`, async () => {
+        await run(keeps);
+        await run(line);
+        assert.equal(currentScope().map.all('got').join(' '), want, `${where}: ${line}`);
+      });
     await withScope('test', where, async () => {
       await page.setContent(PAGE);
       for (const l of BOB_CY.split('; ')) await run(l);
@@ -204,6 +305,101 @@ test('things kept together are gone through, and are a place', async (t) => {
       await assert.rejects(run('click every "Pick" Button in {{rows}}'), /\{\{rows\[0\]\}\}/, where);
     });
   }
+});
+
+/** A list that is taken away and drawn anew, whole or one row after the other; `o.each`: at each press, too. */
+const DRAWN = `<main><table aria-label="People"><tbody></tbody></table></main><script>
+  const names = ['Ada', 'Bob', 'Cy', 'Di'];
+  const o = { each: undefined };
+  const pressed = [];
+  let nth = 0;
+  const row = (n) => {
+    const tr = document.createElement('tr');
+    tr.setAttribute('aria-label', n);
+    tr.innerHTML = '<td>' + n + '</td><td><button>Pick</button></td>';
+    tr.onclick = () => { pressed.push(n); if (o.each) draw(...o.each); };
+    return tr;
+  };
+  const body = document.querySelector('tbody');
+  const draw = (gap, step) => {
+    const mine = ++nth;
+    const put = (k) => {
+      if (mine !== nth || !names[k]) return;
+      body.append(row(names[k]));
+      step ? setTimeout(put, step, k + 1) : put(k + 1);
+    };
+    body.replaceChildren();
+    setTimeout(put, gap, 0);
+  };
+  body.append(...names.map(row));
+</script>`;
+declare const o: { each?: number[] };
+declare const pressed: string[];
+declare const draw: (gap: number, step: number) => void;
+
+test('things kept together are waited for together, where the page draws them anew', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const TWO = 'save (the "Cy" Row and the "Ada" Row) as "k"';
+  const lines: [keeps: string, line: string, on: string][] = [
+    ['save every Row as "k"', 'click every "Pick" Button in {{k}}', 'Ada Bob Cy Di'],
+    ['save every Row as "k"', 'in all of {{k}}, click every "Pick" Button', 'Ada Bob Cy Di'],
+    ['save every Row as "k"', 'for every Row in {{k}}, click the "Pick" Button in it', 'Ada Bob Cy Di'],
+    ['save every Row as "k"', 'for all of {{k}}, click the "Pick" Button in it', 'Ada Bob Cy Di'],
+    ['save every Row kept whole as "k"', 'click {{k}}', 'Ada Bob Cy Di'],
+    [TWO, 'click every "Pick" Button in {{k}}', 'Ada Cy'],
+    [TWO, 'click every "Pick" Button in any of {{k}}', 'Ada Cy'],
+    [TWO, 'click all of {{k}}', 'Ada Cy'],
+  ];
+  for (const where of ['a page', 'a live session'])
+    for (const [gap, step, each] of [
+      [60, 0],
+      [300, 0],
+      [120, 70],
+      [150, 0, true],
+    ] as [number, number, true?][])
+      for (const [keeps, line, on] of lines) {
+        const page = await browser.newPage();
+        const host = driverHost(new BrowserDriver(page), process.cwd(), page);
+        const run = (l: string) =>
+          where === 'a page'
+            ? runSentence(page, l, { timeout: 3000 })
+            : runOnDriver(host, l, { timeout: 3000 });
+        const what = `${where}, away for ${gap} ms, ${step} a row${each ? ', at each press' : ''}: ${line}`;
+        await withScope('test', what, async () => {
+          await page.setContent(DRAWN);
+          await run(keeps);
+          await page.evaluate(([gap, step, each]) => (each ? (o.each = [gap, step]) : draw(gap, step)), [
+            gap,
+            step,
+            each,
+          ] as const);
+          await run(line);
+          assert.equal((await page.evaluate(() => pressed)).sort().join(' '), on, what);
+        });
+        await page.close();
+      }
+});
+
+test('a line that looks in many kept rows costs about what one in their table does', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await withScope('test', 'two hundred rows', async () => {
+    const names = Array.from({ length: 200 }, (_, k) => `Row ${k}`);
+    await page.setContent(`<table><tbody>${names.map(row).join('')}</tbody></table>`);
+    await runSentence(page, 'save every Row as "rows"');
+    const from = Date.now();
+    await runSentence(page, 'in {{rows}}, click the 3rd "Pick" Button', { timeout: 60_000 });
+    const took = Date.now() - from;
+    assert.ok(took < 8000, `it took ${took} ms`);
+  });
 });
 
 const SPEC = `import { expect } from '@playwright/test';

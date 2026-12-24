@@ -145,6 +145,9 @@ export function selector(name: string, fn: () => string, opts: { threshold?: num
   return fn;
 }
 
+/** What an operand says. A thing is read as it is: its label is for a message, and worked out for one. */
+const srcOf = (n: Extract<Node, { op: 'operand' }>): string => (n.thing === undefined ? n.src : '');
+
 /** Evaluate a query (text or tree) with a backend. */
 export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOptions = {}): Result<N> {
   const tree = typeof q === 'string' ? parseQuery(q) : q;
@@ -158,7 +161,7 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
   let round = new Set<N>();
   const mayBe = (n: Node): boolean =>
     n.op === 'operand'
-      ? !!backend.itself?.(n.src, n.thing)
+      ? !!backend.itself?.(srcOf(n), n.thing)
       : (n.op === 'and' || n.op === 'or') && n.args.some(mayBe);
 
   const costOf = (n: Node): number => {
@@ -200,9 +203,7 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
           engine = `@${named[1]}`;
           break;
         }
-        // A thing is read as it is: its label is for a message, and worked out for one.
-        const src = n.thing === undefined ? n.src : '';
-        const r = backend.operand(src, scope, { threshold: thresholds.at(-1), place }, n.thing);
+        const r = backend.operand(srcOf(n), scope, { threshold: thresholds.at(-1), place }, n.thing);
         out = r.nodes;
         engine = r.engine;
         if (r.scores?.size)

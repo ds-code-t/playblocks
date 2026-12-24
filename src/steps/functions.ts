@@ -3,10 +3,11 @@
 // in and what comes back are read as those kinds: a value that is none stops the step, naming the
 // function and the input. Its code is imported when a run first needs it; a tool reads it and never
 // runs it.
-import type { Inputs } from '../data/index.ts';
+import { AsyncDefinitionNeeded, type Inputs } from '../data/index.ts';
 import { standsFor } from '../lexicon/index.ts';
 import { ofProfiles, PbError } from '../registry/index.ts';
 import { useProjectFunctions } from '../template/index.ts';
+import { errorThrown, tellThrown } from './adderror.ts';
 import { liveCode } from './definitioncode.ts';
 import type { HeldDefinition } from './profilefiles.ts';
 
@@ -82,9 +83,20 @@ function callOf(h: HeldDefinition, { inputs = {}, gives }: FunctionSays): (...ar
         return [name, asKind(v, kind, `the ${name} of ${said} is`)];
       }),
     );
-    const out = run(given);
-    if (gives === undefined) return out;
-    const read = (v: unknown) => asKind(v, gives, `${said} gives`, true);
-    return out instanceof Promise ? out.then(read) : read(out);
+    const failed = (thrown: unknown): never => {
+      // Code that is not here yet is waited for.
+      if (thrown instanceof AsyncDefinitionNeeded) throw thrown;
+      const e = errorThrown(thrown);
+      tellThrown(e, `the function ${said}`);
+      throw e;
+    };
+    const read = (v: unknown) => (gives === undefined ? v : asKind(v, gives, `${said} gives`, true));
+    let out: unknown;
+    try {
+      out = run(given);
+    } catch (e) {
+      failed(e);
+    }
+    return out instanceof Promise ? out.then(read, failed) : read(out);
   };
 }

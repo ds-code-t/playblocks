@@ -1,5 +1,8 @@
 // A line added to an error where every report reads it: in its message, and in its stack, which is what
 // the test runner reports from (Playwright reads the stack's first lines as the message).
+import { relative } from 'node:path';
+import { EndSignal, onFlowFail, placeThrown, stepsFailed } from '../data/index.ts';
+import { toPosix } from '../paths/index.ts';
 import { valueSaid } from '../registry/index.ts';
 
 /** Whether lines can be added to an error, and marks: some have a message that is worked out, and some take no change. */
@@ -43,3 +46,20 @@ export function addToError(e: Error, line: string, first = false): void {
   if (stack?.includes(old)) e.stack = stack.replace(old, () => e.message);
   else if (stack) e.stack = `${stack.split('\n')[0]}\n${line}\n${stack.split('\n').slice(1).join('\n')}`;
 }
+
+/** The errors that say where they were thrown. */
+const placed = new WeakSet<Error>();
+
+/**
+ * Say where the project's code threw an error, once: the step around that code is reported where the test calls
+ * it, and one that threw between its own steps has no step that says its line.
+ */
+export function tellThrown(e: unknown, whose: string): void {
+  if (!(e instanceof Error) || e instanceof EndSignal) return;
+  if (placed.has(e) || stepsFailed(e).length) return;
+  const at = placeThrown(e);
+  if (!at) return;
+  placed.add(e);
+  addToError(e, `Thrown at ${toPosix(relative(process.cwd(), at.file))}:${at.line}, in ${whose}`);
+}
+onFlowFail((name, _, e) => tellThrown(e, `the flow "${name}"`));

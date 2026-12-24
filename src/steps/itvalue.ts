@@ -166,7 +166,7 @@ export const asWritten = (a: StepAction, text: string): string =>
   );
 
 /** Whether an object is only its fields: what a phrase and a file of data are made of, and no thing kept. */
-const isPlain = (x: object): boolean => {
+export const isPlain = (x: object): boolean => {
   const proto = Object.getPrototypeOf(x) as unknown;
   return proto === Object.prototype || proto === null;
 };
@@ -234,6 +234,16 @@ const whyNothing = (value: unknown): string => {
     : 'it is a thing with nothing in it or on it (a picture)';
 };
 
+/** The refusal of a phrase that needs `it` where the one before gave nothing, or a thing with no value. */
+export const gaveNothing = (value: unknown, gave: Gave | undefined, phrase = ''): PbError =>
+  new PbError(
+    'E_INPUT',
+    isNothing(value)
+      ? `${phrase}the phrase before${gave?.by ? ` (${said(gave.by)})` : ''} returned nothing, so there is no "it" here`
+      : `${phrase}what "it" is holds no value`,
+    { possibleCause: `this may be because ${whyNothing(value)}` },
+  );
+
 /** Do a phrase with what it asks for read first, from left to right: `it`, then what its value slots name. */
 export async function withValues<T>(a: StepAction, p: Asking, run: () => Promise<T>): Promise<T> {
   const texts = phraseTexts(a);
@@ -242,13 +252,7 @@ export async function withValues<T>(a: StepAction, p: Asking, run: () => Promise
   const value = gave?.thing ? await gave.thing() : gave?.value;
   // A thing with no value is kept as the thing it is, and has nothing to type or to compare.
   if (needsIt(a, texts, p.check) && isNothing(a.fromIt ? value : standsFor(value)))
-    throw new PbError(
-      'E_INPUT',
-      isNothing(value)
-        ? `${p.said}: the phrase before${gave?.by ? ` (${said(gave.by)})` : ''} returned nothing, so there is no "it" here`
-        : `${p.said}: what "it" is holds no value`,
-      { possibleCause: `this may be because ${whyNothing(value)}` },
-    );
+    throw gaveNothing(value, gave, `${p.said}: `);
   const slots: unknown[] = [];
   const now = { by: readingOf(a), scope: data.scope, ...(wants ? { it: { value } } : {}), reads: slots };
   return asked.run(now, async () => {

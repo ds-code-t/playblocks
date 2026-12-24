@@ -22,7 +22,7 @@ import {
 import { PbError, valueSaid, valueShort } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { HOOD_NAME, isRowByWords, outlineCut } from '../snapshot/index.ts';
-import { forUse, references, truthy } from '../template/index.ts';
+import { forUse, onlyReference, references, truthy } from '../template/index.ts';
 import { nameAsked } from './slots.ts';
 import { statusIs, stepStatus } from './background.ts';
 import { type DoKit, defineDoer } from './doers.ts';
@@ -38,6 +38,7 @@ import {
 } from './grammar.ts';
 import { carriesTag, profilesInForce, stepEngine, wordFormsOf } from './core.ts';
 import { saidValue } from './itvalue.ts';
+import { savedEach } from './loop.ts';
 import type { OwnDialog, Seen, Surface } from './surface.ts';
 import { isMany, quantityHolds } from './tally.ts';
 import { itRemoved, itUntold } from './them.ts';
@@ -323,9 +324,10 @@ function compare(a: StepAction, k: DoKit, given?: { value: unknown }): void {
   for (const r of given ? [] : references(a.subject)) nameAsked(r.raw, a.asked);
   const left = comparedAs(given ? given.value : k.value(a.subject ?? ''));
   // A list of values (5 is greater than (6, 5, or 4)): each compared, joined by and or or. After a word
-  // that says how many of them, a name that holds a list is its items.
+  // that says how many of them, a name is all that was saved under it, and one that holds a list its items.
   const rights = (a.valueList?.values ?? [a.value ?? '']).flatMap((x) => {
-    const items = a.valueList?.how && itemsHeld(k.value(x));
+    const ref = a.valueList?.how && onlyReference(x);
+    const items = a.valueList?.how && ((ref && savedEach(ref)) ?? itemsHeld(k.value(x)));
     return items ? items.map(comparedAs) : [heldAgainst(x, a.asked, k).value];
   });
   const by = comparesBy(a);

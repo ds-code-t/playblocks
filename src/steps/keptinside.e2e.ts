@@ -224,6 +224,7 @@ test('a thing kept in another tab is asked for there alone, where the line says 
   for (const [line, says] of [
     // The same words stand in this tab's 2nd Row, and the thing in the other's.
     ['ensure the 2nd Row contains {{k}}', /nothing says that both are in one place/],
+    ['get "a value", then ensure the 2nd Row contains {{k}}', /nothing says that both are in one place/],
     ['ensure the 2nd Row does not contain {{k}}', /nothing says that both are in one place/],
     ['save the 2nd Row as "r", then ensure {{r}} contains {{k}}', /are kept in two browsers or apps/],
     ['enter the 1st Cell text in the Row with {{k}} into the "Email" Textbox', undefined],

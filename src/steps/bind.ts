@@ -73,6 +73,7 @@ import {
   isBareNumber,
   ORDER_WORDS,
   isDataType,
+  isQueried,
   isKindOfValue,
   memberRead,
   readValue,
@@ -1079,6 +1080,8 @@ function thingOf(r: N, c: BindCtx): Operand {
   }
   const type = str(r.type);
   if (type) t.type = type;
+  // `the 1st Data` is one, though the word is that of several too.
+  if (isQueried(type) && t.position && !t.position.to) delete t.plural;
   if (r.pick !== undefined) Object.assign(t, pickOf(String(r.pick)));
   if (isNode(r.within)) {
     if (!t.count)
@@ -2553,29 +2556,13 @@ function applySaveOption(out: Unworded, o: Reading, v: VerbInput): void {
     else (how.rules ??= []).push(r);
   }
 }
-/**
- * Whether a description reads values out of data (`every '**.id' Data in "{{response}}"`): the
- * runner's own get, never a set of elements. The one rule for `get`, `save` and a `for` opener.
- */
-export const readsDataValues = (o: Operand): o is Thing => o.kind === 'thing' && o.type === 'Data';
-
-/** What a save or a get reads out of data by a query; undefined for anything else, which is read as the thing or the value it is. */
-function collected(o: Operand): Pick<StepAction, 'get' | 'fromIt'> | undefined {
-  if (!readsDataValues(o)) return undefined;
-  const query = o.name?.kind === 'value' ? o.name.text : '$';
-  const root = o.filters.find((f) => f.kind === 'couple' && f.word === 'in');
-  return root?.kind === 'couple' && root.object.kind === 'value'
-    ? { get: { query, from: valueText(root.object) } }
-    : { get: { query }, fromIt: true };
-}
-
 defineBinder('get', (v) => readWhole(need(v.a, v, 'what it gets'), v));
 /**
- * What a get reads and a save keeps. A name with no quotes stands for what it names, one of several too: a kept
- * thing is that thing, as in `click {{row}}`.
+ * What a get reads and a save or an insert keeps. A name with no quotes stands for what it names, one of several
+ * too: a kept thing is that thing, as in `click {{row}}`.
  */
 function readWhole(a: Reading, v: VerbInput): Partial<StepAction> {
-  const got: Partial<StepAction> = collected(operand(a, v.ctx)) ?? readSlot(a, v);
+  const got = readSlot(a, v);
   return got.lex || (typeof a === 'string' && isReference(a)) ? { ...got, whole: true } : got;
 }
 // `replace every zip-code in "{{note}}" with "XXXXX"`: a new value, made of the one it looks in.
@@ -2605,7 +2592,7 @@ defineBinder('replace', (v) => {
   return { lex: { query, by } };
 });
 defineBinder('insert', (v) => ({
-  value: keptSlot(v.a, v),
+  ...readWhole(need(v.a, v, 'what it inserts'), v),
   saveAs: savedName(v.b, v),
   saveHow: { mode: 'insert' },
 }));
@@ -3693,8 +3680,7 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
         ...(name ? { as: name } : {}),
         ...(colon ? { colon: true } : {}),
       },
-      // Values read out of data are the runner's get (as `get` binds them), not a set of elements.
-      ...(readsDataValues(what) ? {} : { lex: { query: what } }),
+      lex: { query: what },
     };
   }
   // A context: what follows is looked for in what it names.

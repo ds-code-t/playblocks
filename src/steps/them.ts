@@ -6,7 +6,7 @@ import { PbError } from '../registry/index.ts';
 import { goneSaid, WHY_GONE } from '../lexicon/index.ts';
 import { said, type StepAction } from './grammar.ts';
 import type { LoopNodes, PageNode } from './lexrun.ts';
-import { Turns } from './turns.ts';
+import { GAP, STILL, Turns } from './turns.ts';
 
 /** `it` is the element the step before acted on: never found again by position or likeness. */
 export const itRemoved = (a: StepAction): PbError =>
@@ -45,7 +45,35 @@ interface Looks<M, H> {
   mayBe?(m: M): Promise<number>;
 }
 
-const GAP = 100;
+/** What a look at several things found. */
+interface SeveralSeen<T> {
+  there: T[];
+  /** How many are not there. */
+  gone: number;
+  /** What stops the line, if it stays so. */
+  stops?: PbError;
+}
+
+/**
+ * Several things looked for one by one, by one rule wherever that is done (`them`, what a name keeps): while they are
+ * asked the page may be drawing them again, one part after the other, so that some are gone is so once a few looks
+ * in a row (`STILL`) say how many. `noneYet`: where none is there, they are waited for; else that is told at once, to
+ * who waits for them.
+ */
+export async function onceSettled<T>(
+  { timeout, noneYet }: { timeout: number; noneYet: boolean },
+  look: (again: boolean) => Promise<SeveralSeen<T>>,
+): Promise<SeveralSeen<T>> {
+  const end = Date.now() + timeout;
+  for (let gone = -1, same = 0; ; ) {
+    const now = await look(gone >= 0);
+    same = now.gone === gone ? same + 1 : 1;
+    gone = now.gone;
+    const wait = end - Date.now();
+    if (wait <= 0 || (!now.stops && (now.there.length ? !gone || same >= STILL : !noneYet))) return now;
+    await new Promise((r) => setTimeout(r, Math.min(GAP, wait)));
+  }
+}
 
 /** Some of them are on the page and out of sight; `what`: the phrase or the loop on them, as a message says it. */
 const outOfSight = (what: string, n: number): PbError =>
@@ -64,36 +92,30 @@ async function thoseThere<M, H>(
   them: readonly M[],
   side: Looks<M, H>,
 ): Promise<{ there: { m: M; at: H }[]; gone: number }> {
-  await side.look(false);
-  let gone = 0;
-  for (const end = Date.now() + side.timeout; ; ) {
-    const there = new Map<unknown, { m: M; at: H }>();
-    const not = { hidden: 0, gone: 0 };
-    let stopped: PbError | undefined;
-    for (const m of them) {
-      const s = await side.stands(m);
-      if (typeof s === 'string') {
-        not[s]++;
-        const may = s === 'gone' && ((await side.mayBe?.(m)) ?? 0);
-        if (may) stopped ??= itUntold(may);
-        continue;
+  const { there, gone, stops } = await onceSettled(
+    { timeout: side.timeout, noneYet: true },
+    async (again) => {
+      await side.look(again);
+      const seen = new Map<unknown, { m: M; at: H }>();
+      const not = { hidden: 0, gone: 0 };
+      let stopped: PbError | undefined;
+      for (const m of them) {
+        const s = await side.stands(m);
+        if (typeof s === 'string') {
+          not[s]++;
+          const may = s === 'gone' && ((await side.mayBe?.(m)) ?? 0);
+          if (may) stopped ??= itUntold(may);
+          continue;
+        }
+        stopped ??= s.covered;
+        if (!seen.has(s.key)) seen.set(s.key, { m, at: s.at });
       }
-      stopped ??= s.covered;
-      if (!there.has(s.key)) there.set(s.key, { m, at: s.at });
-    }
-    // While none is there the page may be drawing them again, and while they are looked at one by one it may be
-    // done with it: that some are gone is so once two looks in a row say it.
-    const sure = !not.gone || not.gone === gone;
-    gone = not.gone;
-    const wait = end - Date.now();
-    if ((there.size && !not.hidden && !stopped && sure) || wait <= 0) {
-      if (not.hidden) throw outOfSight(what, not.hidden);
-      if (stopped) throw stopped;
-      return { there: [...there.values()], gone };
-    }
-    await new Promise((r) => setTimeout(r, Math.min(GAP, wait)));
-    await side.look(true);
-  }
+      const why = not.hidden ? outOfSight(what, not.hidden) : stopped;
+      return { there: [...seen.values()], gone: not.gone, ...(why ? { stops: why } : {}) };
+    },
+  );
+  if (stops) throw stops;
+  return { there, gone };
 }
 
 /** Those of them a loop goes through: each has its turn there (`heldTurns`). */

@@ -21,6 +21,12 @@ const none: Adapter<never> = {
   relate: async () => false,
   text: async () => '',
   same: () => false,
+  query: (src, of) =>
+    src === '$'
+      ? (of as unknown[])
+      : (of as Record<string, unknown>[])
+          .map((x) => x[src.replace('**.', '')])
+          .filter((x) => x !== undefined),
   value: (v) => ({ orders: ORDERS, one: { a: 1 }, names: ['Ada', 'Bo'] })[v.text as 'orders'],
 };
 const P = {};
@@ -135,4 +141,23 @@ test("what a value counts as goes by the data side's one rule, a Data Cell's too
     const c = parseCheck('{{yes}} is true', P);
     await ev().check(c.subject, c.claim);
   }, /"true" is a state of elements, not of values/);
+});
+
+test('what a query finds is asked and counted as things are, and one of it is told from several', async () => {
+  const q = (s: string) => ev().set(parseQuery(s, P).query);
+  const values = async (s: string) =>
+    (await q(s)).map((x) => ('node' in x ? (x.node as { value: unknown }).value : x));
+  assert.deepEqual(await values("every '**.price' Data in {{orders}}"), [5, 12, '']);
+  assert.deepEqual(await values("the 2nd '**.buyer' Data in {{orders}}"), ['Bo']);
+  assert.deepEqual(await values('Data in {{names}} containing "A"'), ['Ada']);
+  assert.deepEqual(await values("every Data Cell of every Data Row in the 1st '$' Data in {{orders}}"), [
+    'O-1',
+    'Ada',
+    5,
+  ]);
+  assert.equal((await check('no \'**.buyer\' Data in {{orders}} is "Bo"')).pass, false);
+  assert.equal((await check('exactly 2 Data in {{names}} exist')).pass, true);
+  assert.equal((await check('Data in {{names}} exist')).pass, true);
+  // Looked for in nothing, it would never be there.
+  await assert.rejects(check('no Data Row contains "Ada"'), /the Data Row is looked for in no stored value/);
 });

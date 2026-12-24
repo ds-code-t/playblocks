@@ -565,8 +565,14 @@ interface Place {
 export const isOwnCode = (file: string): boolean => file.startsWith(OWN + sep);
 
 /** Where the test code called into PlayBlocks: the first stack frame outside PlayBlocks. */
-export function callerLocation(): Place | undefined {
-  for (const l of (new Error().stack ?? '').split('\n').slice(1)) {
+export const callerLocation = (): Place | undefined => placeIn(new Error().stack);
+
+/** Where the project's code threw an error; undefined where its stack is in no file of the project's. */
+export const placeThrown = (e: Error): Place | undefined => placeIn(e.stack);
+
+/** The first place in a stack that is the project's own. */
+function placeIn(stack = ''): Place | undefined {
+  for (const l of stack.split('\n').filter((x) => /^\s+at /.test(x))) {
     const m = /\(?((?:file:\/\/)?[^\s()]+?):(\d+):(\d+)\)?$/.exec(l.trim());
     if (!m || m[1].startsWith('node:')) continue;
     let file = m[1];

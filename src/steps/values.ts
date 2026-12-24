@@ -7,11 +7,11 @@ import type { Description } from '../element-types/index.ts';
 import { NamedElement, thingKept } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { forUse, isKey, onlyReference, references, runQuery } from '../template/index.ts';
+import { forUse, isKey, references } from '../template/index.ts';
 import { defineDoer, type DoKit } from './doers.ts';
 import type { StepAction } from './grammar.ts';
+import { elementsIn } from './itvalue.ts';
 import { foundBy, wordsFound } from './nameas.ts';
-import { underName } from './named.ts';
 import { nameAsked, nameFilled, refuseGap } from './slots.ts';
 import { isMany, notSeveral } from './tally.ts';
 import { track } from './tracked.ts';
@@ -42,9 +42,8 @@ async function thingOf(a: StepAction, k: Pick<DoKit, 'surface'>): Promise<NamedE
   return many || kept.length > 1 ? kept : kept[0]!;
 }
 
-/** What a save or a get reads: what it collects, what the phrase before gave, an element, or a value. */
+/** What a save or a get reads: what the phrase before gave, an element, or a value. */
 async function valueRead(a: StepAction, k: DoKit): Promise<unknown> {
-  if (a.get) return collect(a, k);
   if (a.fromIt) return k.it();
   if (a.target) return thingOf(a, k);
   const v = k.value(a.value ?? '', a.whole);
@@ -58,24 +57,15 @@ for (const w of ['save', 'insert', 'replace'])
   defineDoer(w, async (a, k) => {
     for (const r of references(a.value)) nameAsked(r.raw, true);
     const v = await valueRead(a, k);
+    // Several things are put to those a name keeps each by itself; a list of values is one of them.
+    const things = a.saveHow?.mode === 'insert' && Array.isArray(v) ? elementsIn(v) : [];
     // A key is kept as the name it is; what the phrase gives stays a key, which `it` passes over.
-    k.keep(nameFilled(a, k), isKey(v) ? v.name : v, a.value === undefined ? undefined : k.came?.(a.value));
+    for (const one of things.length ? things : [isKey(v) ? v.name : v])
+      k.keep(nameFilled(a, k), one, a.value === undefined ? undefined : k.came?.(a.value));
     return v;
   });
 // A get keeps nothing: what it read is what the phrase gives, and its `as` names that for the line.
 defineDoer('get', valueRead);
-
-/** What a query finds in data, as one flat list. It is given no way to keep anything. */
-export async function collect(a: StepAction, k: Pick<DoKit, 'value' | 'it'>): Promise<unknown[]> {
-  const { query, from } = a.get!;
-  // `Data in {{names}}` is each of what a line saved as several things together.
-  const all = query === '$' ? underName(onlyReference(from ?? ''))?.values : undefined;
-  const r = runQuery(
-    query,
-    (all ?? (from === undefined ? k.it() : k.value(from))) as Record<string, unknown>,
-  );
-  return r === undefined ? [] : Array.isArray(r) ? r : [r];
-}
 
 // A line in the run log; at the error level it also fails the step with its message.
 for (const w of ['log', 'trace', 'debug', 'warn', 'fail the step'])

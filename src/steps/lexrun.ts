@@ -32,6 +32,7 @@ import {
   isNotThere,
   isCount,
   isDataType,
+  isQueried,
   isNotComparable,
   isValue,
   eachNamed,
@@ -72,6 +73,7 @@ import {
   lazyValue,
   references,
   resolve,
+  runQuery,
   truthy,
 } from '../template/index.ts';
 import { profilesInForce } from './core.ts';
@@ -80,18 +82,28 @@ import { comparedSaid, hadDialog, isAnyDialog, missing, noPast, refuseCut, still
 import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { isCheck, said, type StepAction, targetLabel, word } from './grammar.ts';
-import { type Asking, asksValues, type Gave, IT, saidValue, withValues } from './itvalue.ts';
+import {
+  type Asking,
+  asksValues,
+  type Gave,
+  gaveNothing,
+  IT,
+  isPlain,
+  saidValue,
+  withValues,
+} from './itvalue.ts';
 import { awaitedGone, type ItPlace, onEach, together } from './lists.ts';
 import { thingSaysWhere } from './lookin.ts';
 import { truthOf } from './slots.ts';
 import { foundBy, type FoundBy, foundByOne, toldByIt, wordsFound, wordsRead } from './nameas.ts';
 import { eachKept, type Member, namesKept, thingsHeld } from './named.ts';
-import { savedCount, savedEach, storedItems } from './loop.ts';
+import { eachSaved, savedCount, savedEach, storedItems } from './loop.ts';
 import { nameElement, nth } from './naming.ts';
 import { isTicked, readOn, seenOf } from './seen.ts';
 import type { PageControls } from './surface.ts';
 import { nameAsked, refuseGap, whyNothing } from './slots.ts';
 import { refuseFewer } from './tally.ts';
+import { onceSettled } from './them.ts';
 import { inTurn, type turnsOn } from './turns.ts';
 import { refuseUnsaved } from './valuewait.ts';
 
@@ -107,6 +119,12 @@ interface Its {
   gone: number;
 }
 
+/** What a reference that names an element finds of it, and the type it was kept as. */
+interface NamedHere {
+  nodes: PageNode[];
+  type: string;
+}
+
 interface PageDeps {
   /**
    * Every element a description names now, inside `within` when given (else where the step looks). `so` is
@@ -116,7 +134,9 @@ interface PageDeps {
   /** What `it` and `them` stand for of what is there now, and how many of them are not. */
   it?(): Promise<Its>;
   /** The element a reference's words name, there now; none when it is gone, undefined when they name no element. */
-  named?(v: Value, itself: boolean): Promise<{ nodes: PageNode[]; type: string } | undefined>;
+  named?(v: Value, itself: boolean): Promise<NamedHere | undefined>;
+  /** How long a phrase waits here (ms). */
+  timeout?: () => number;
   /** A member of what stands outside the page (`outside.ts`). */
   outside?: Adapter<PageNode>['outside'];
   /** The evaluator of another place a thing says it is in; a run with one place alone has none. */
@@ -236,6 +256,16 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       });
   };
   let gone = 0;
+  const allNamed = async (all: Value[]) => {
+    let each: (NamedHere | undefined)[] = [];
+    await onceSettled({ timeout: deps.timeout?.() ?? 0, noneYet: false }, async () => {
+      each = [];
+      for (const v of all) each.push(await deps.named!(v, false));
+      const there = each.filter((x) => x?.nodes.length);
+      return { there, gone: each.filter((x) => x).length - there.length };
+    });
+    return each;
+  };
   return {
     nests: (type) => nests(getCategory(type ?? '')),
     words(n, type, now) {
@@ -407,8 +437,13 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       return its?.there;
     },
     gone: () => gone,
-    ...(deps.named ? { named: deps.named } : {}),
+    ...(deps.named ? { named: deps.named, allNamed } : {}),
     saved: savedCount,
+    saves: eachSaved,
+    query(src, of) {
+      const found = runQuery(src, of as Record<string, unknown>);
+      return found === undefined ? [] : Array.isArray(found) ? found : [found];
+    },
     together: eachKept,
     things: thingsHeld,
     ...(deps.elsewhere ? { elsewhere: deps.elsewhere as Adapter<PageNode>['elsewhere'] } : {}),
@@ -421,14 +456,14 @@ const warnedAt = new Map<string, number>();
 /**
  * The lexicon's evaluator over what a finder finds, on a page and a desktop alike: `on` gives the
  * finder for a description (the page it is on), `it` what the phrase before was on: one element, or
- * each of several (`it` and `them` alike), `named` the element a name was given to, `outside` what
- * stands outside the page, `elsewhere` the evaluator of another place, where a run has one, and `dialog`
- * the browser's own last dialog.
+ * each of several (`it` and `them` alike), `kept` the element a name was given to, and how long a phrase waits
+ * for one, `outside` what stands outside the page, `elsewhere` the evaluator of another place, where a run has
+ * one, and `dialog` the browser's own last dialog.
  */
 export function stepEvaluator(
   on: (d: Description) => Promise<{ find: Finder; host: DriverHost }>,
   it: () => Promise<Its>,
-  named: PageDeps['named'],
+  kept: Pick<PageDeps, 'named' | 'timeout'>,
   outside?: PageDeps['outside'],
   elsewhere?: PageDeps['elsewhere'],
   dialog?: PageDeps['dialog'],
@@ -453,7 +488,7 @@ export function stepEvaluator(
       return (await named({ ...d, so: (n) => held.has(n) })).map((node) => ({ snap, node }));
     },
     it,
-    named,
+    ...kept,
     ...(outside ? { outside } : {}),
     ...(elsewhere ? { elsewhere } : {}),
     ...(dialog ? { dialog } : {}),
@@ -694,9 +729,9 @@ export interface LexPlace extends ItPlace {
   byItself?(run: () => Promise<unknown>): Promise<unknown>;
 }
 
-/** The words whose value the evaluator reads: a save, a log at any level, a get, a return, a replace. */
+/** The words whose value the evaluator reads: a save, an insert, a log at any level, a get, a return, a replace. */
 export const readsValue = (a: StepAction): boolean =>
-  a.level !== undefined || ['save', 'get', 'return', 'replace'].includes(a.word);
+  a.level !== undefined || ['save', 'insert', 'get', 'return', 'replace'].includes(a.word);
 
 const pause = () => new Promise((ok) => setTimeout(ok, 200));
 
@@ -722,7 +757,7 @@ async function lexRead(
   nodes: PageNode[] = [],
 ): Promise<unknown> {
   const end = Date.now() + p.kit.timeout;
-  const given = withGiven(what, p.kit.gave());
+  const given = await withGiven(what, p.kit.gave());
   const filled = await thingInSlot(given, p);
   const q = await eachRead(filled, p);
   // What `it` tells, and what fills a slot, is no thing by the line's own words.
@@ -730,15 +765,23 @@ async function lexRead(
   // What the words name is waited for, each of several; what a written or a saved value holds, and what stands
   // in data, is there or not.
   const live = isLive(q) && !(q.kind === 'thing' && isDataType(q.type));
-  const look = async () =>
-    (found && filled !== given ? await heldHere(a, q, p, found) : undefined) ??
-    (await readHere(a, q, p, found));
-  let here = await look();
+  let here!: ReadHere;
+  const look = async () => {
+    await onceSettled({ timeout: end - Date.now(), noneYet: false }, async () => {
+      here =
+        (found && filled !== given ? await heldHere(a, q, p, found) : undefined) ??
+        (await readHere(a, q, p, found));
+      return { there: here.items, gone: here.gone?.length ?? 0 };
+    });
+    return here;
+  };
+  await look();
   while (here.late && live && Date.now() < end) {
     await pause();
-    here = await look();
+    await look();
   }
   here.late?.();
+  if (here.gone) p.ev.warn(`${here.gone.join(', ')} gone; left out`);
   const { items } = here;
   const many = namesSeveral(q);
   const values: unknown[] = [];
@@ -791,6 +834,8 @@ interface ReadHere {
   items: ReadOne[];
   /** Something it names is not there: what is said of that once it is waited for no more. */
   late?: () => void;
+  /** Those of what one name holds that are gone while others are there: they are left out, as of `them`. */
+  gone?: string[];
 }
 
 /**
@@ -830,9 +875,7 @@ async function readHere(
       if (q.by === 'and') items.push(...each);
       if (got.late) late.push(got.late);
     }
-    // Of what one name holds, what is gone is left out while others are there, as of `them`.
-    if (gone.length && items.length) p.ev.warn(`${gone.join(', ')} gone; left out`);
-    else if (gone.length && q.by === 'and')
+    if (gone.length && !items.length && q.by === 'and')
       late.push(() => {
         throw nothingLeft(gone);
       });
@@ -841,7 +884,11 @@ async function readHere(
       if (q.by === 'or') throw nothingFound(a, 'none of them was found');
       for (const say of late) say();
     };
-    return { items, ...(late.length ? { late: said } : {}) };
+    return {
+      items,
+      ...(late.length ? { late: said } : {}),
+      ...(gone.length && items.length ? { gone } : {}),
+    };
   }
   try {
     const { items, late } = await foundHere(a, q, p, one);
@@ -877,7 +924,7 @@ async function foundHere(a: StepAction, q: Operand, p: LexPlace, one: boolean) {
   if (q.kind === 'thing' && (q.count || rangeOf(q))) return { items: (await p.ev.targets(q)).items };
   const items = p.ev.meant(q, await p.ev.set(q));
   if (q.kind !== 'thing' || (q.quant && q.quant !== 'every')) return { items };
-  const several = namesSeveral(q) && !q.quant && !eachNamed(q);
+  const several = namesSeveral(q) && !q.quant && !eachNamed(q) && !isQueried(q.type);
   if (items.length >= (several ? 2 : 1)) return { items };
   const late = () => {
     const type = q.type ?? 'element';
@@ -914,7 +961,7 @@ const isGone = async (o: Operand, p: LexPlace): Promise<boolean> =>
   !!o.filled &&
   (await p.ev.kept({ ...o, vtype: undefined, via: undefined }))?.length === 0;
 
-/** A kept thing that a `get` names with no quotes among several, as the thing it is; anything else as it is. */
+/** A kept thing that a `get`, a `save` or an `insert` names with no quotes among several, as the thing it is; anything else as it is. */
 function asItself(o: Operand, p: LexPlace): Operand {
   if (o.kind !== 'value' || o.vtype || o.slot || o.filled || o.quote !== 'template' || !namesKept(o))
     return o;
@@ -959,34 +1006,103 @@ export const truthHere = async (a: StepAction, asking: Asking): Promise<boolean>
 /**
  * What the evaluator reads, with `it` as the value the phrase before gave where it gave one: it stands in
  * its place as a stored value does (`get "{{total}}" money, then ensure it is less than "$10"`). Where only
- * a thing can stand (`the Button in it`, `it is visible`) it stays the thing.
+ * a thing can stand (`the Button in it`, `it is visible`) it stays the thing. Data that says no place is
+ * looked for in it, and where it is things, each of them is one `Data`.
  */
-function withGiven<T>(tree: T, gave: Gave | undefined): T {
+export async function withGiven<T>(tree: T, gave: Gave | undefined): Promise<T> {
   const given = saidValue(gave);
-  if (!given) return tree;
-  const it: Value = { kind: 'value', quote: 'template', text: IT, filled: given };
-  /** `described`: inside what a thing is told by; `asThing`: only a thing can stand here. */
-  const swap = (x: unknown, described: boolean, asThing: boolean): unknown => {
-    if (Array.isArray(x)) return x.map((y) => swap(y, described, asThing));
+  const things = given ? undefined : await thingsAsData(tree, gave);
+  if (!given && !things) return tree;
+  const valued = (filled: { value: unknown }): Value => ({
+    kind: 'value',
+    quote: 'template',
+    text: IT,
+    filled,
+  });
+  /**
+   * `described`: inside what a thing is told by; `asThing`: only a thing can stand here; `held`: inside what a
+   * thing holds, which is looked for there.
+   */
+  type Where = { described?: boolean; asThing?: boolean; held?: boolean };
+  const swap = (x: unknown, at: Where): unknown => {
+    if (Array.isArray(x)) return x.map((y) => swap(y, at));
     if (!x || typeof x !== 'object') return x;
-    const node = x as { kind?: string; word?: string; object?: { kind?: string }; claim?: Claim };
-    if (node.kind === 'it') return asThing ? x : it;
+    let node = x as {
+      kind?: string;
+      type?: string;
+      word?: string;
+      among?: unknown;
+      filled?: unknown;
+      filters?: Filter[];
+      object?: { kind?: string };
+      claim?: Claim;
+    };
+    if (isFound(node)) return x;
+    if (node.kind === 'it') return at.asThing || !given ? x : valued(given);
+    const data = node.kind === 'thing' && isDataType(node.type) && !node.among;
+    const holds = data ? (given ?? (isQueried(node.type) ? things : undefined)) : undefined;
+    if (holds) {
+      const { filters = [] } = node;
+      const it = valued(holds);
+      const inIt = filters.map((f) => (saysPlace(f) && f.object.kind === 'it' ? { ...f, object: it } : f));
+      if (!at.held && !filters.some(saysPlace)) inIt.push({ kind: 'couple', word: 'in', object: it });
+      node = { ...node, filters: inIt };
+    }
     // `is it`: the same value, not the same thing.
-    const same = node.kind === 'same' && node.object?.kind === 'it';
+    const same = !!given && node.kind === 'same' && node.object?.kind === 'it';
+    const placed = (k: string): boolean => node.kind === 'couple' && /^(object|and)$/.test(k);
     const thing = (k: string): boolean =>
       k === 'among' ||
-      (k === 'items' && asThing) ||
+      (k === 'items' && !!at.asThing) ||
       (k === 'subject' && !!node.claim && asksThing(node.claim)) ||
-      (node.kind === 'couple' && /^(object|and)$/.test(k) && placesThing(node.word ?? '', described));
+      (placed(k) && placesThing(node.word ?? '', !!at.described));
     return Object.fromEntries(
-      Object.entries(same ? { ...x, kind: 'couple', word: 'equals', is: true } : x).map(([k, v]) => [
+      Object.entries(same ? { ...node, kind: 'couple', word: 'equals', is: true } : node).map(([k, v]) => [
         k,
-        swap(v, k === 'filters' || (described && k !== 'claim'), thing(k)),
+        swap(v, {
+          described: k === 'filters' || (at.described && k !== 'claim'),
+          asThing: thing(k),
+          held: at.held || (placed(k) && !saysPlace(node as Filter)),
+        }),
       ]),
     );
   };
-  return swap(tree, false, false) as T;
+  return swap(tree, {}) as T;
 }
+
+/**
+ * The things `it` stands for, each as the value that `Data` is, where some is looked for in it: by its name, or
+ * because the line says no place (`get every Cell, then for every Data in it, …`).
+ */
+async function thingsAsData(tree: unknown, gave: Gave | undefined): Promise<{ value: unknown } | undefined> {
+  let [named, asked] = [false, false];
+  const walk = (x: unknown): void => {
+    if (!x || typeof x !== 'object' || isFound(x)) return;
+    const { kind, type, among, filters } = x as Partial<Extract<Operand, { kind: 'thing' }>>;
+    if (kind === 'thing' && isQueried(type) && !among) {
+      const places = filters?.filter(saysPlace) ?? [];
+      const byName = places.some((f) => f.object.kind === 'it');
+      named ||= byName;
+      asked ||= byName || !places.length;
+    }
+    Object.values(x).forEach(walk);
+  };
+  walk(tree);
+  if (!asked) return undefined;
+  const value = gave?.thing ? await gave.thing() : gave?.value;
+  if (value === undefined || value === null) {
+    if (named) throw gaveNothing(value, gave);
+    return undefined;
+  }
+  return { value };
+}
+
+/** Whether a part of what is read is found already: a value that is worked out, elements, or a thing that is kept. */
+const isFound = (x: { kind?: string; filled?: unknown }): boolean =>
+  !!x.filled || x.kind === 'fixed' || !(Array.isArray(x) || isPlain(x));
+/** Whether what is said of a thing is what it is in (`in {{orders}}`). */
+const saysPlace = (f: Filter): f is Extract<Filter, { kind: 'couple' }> =>
+  f.kind === 'couple' && (f.word === 'in' || f.word === 'of');
 
 /**
  * Asked again while a thing it reads is not there yet, or not all of it, and there is time; where the phrase
@@ -1145,7 +1261,7 @@ async function lexWait(a: StepAction, awaited: Operand, p: LexPlace): Promise<tr
  */
 export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Promise<unknown> {
   if (a.tense) throw noPast(a);
-  const lx = withGiven(a.lex!, p.kit.gave());
+  const lx = await withGiven(a.lex!, p.kit.gave());
   const end = Date.now() + p.kit.timeout;
   if (lx.check) {
     const r = await lexCheck({ ...a, lex: lx }, p, end).catch((e) => {
@@ -1162,7 +1278,7 @@ export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Prom
   }
   if (readsValue(a)) {
     const { query, by, as } = lx;
-    const keeps = a.word === 'save' || a.word === 'get';
+    const keeps = a.word === 'save' || a.word === 'insert' || a.word === 'get';
     const nodes: PageNode[] = [];
     const v =
       query?.kind === 'found' && a.word === 'replace'
@@ -1180,9 +1296,12 @@ export async function lexPhrase(a: StepAction, p: LexPlace, one?: Operand): Prom
           'nothing has set it, or it was cleared (a check with "exists" asks whether it is there)',
         );
       // Kept as the phrase before's value is: the save's own rules (its name, its place, its marks).
-      const kit: DoKit = Object.create(p.kit, { it: { value: () => v } });
       const kept: StepAction = { ...a, word: word('save'), lex: undefined, fromIt: true };
-      return doerOf(kept)!(kept, kit);
+      // Several that are named are put in one by one (`insert ("a" and "b") into {{names}}`).
+      const each = a.word === 'insert' && Array.isArray(v) && namesSeveral(query!) ? v : [v];
+      for (const one of each)
+        await doerOf(kept)!(kept, Object.create(p.kit, { it: { value: () => one } }) as DoKit);
+      return v;
     }
     if (a.level !== undefined) {
       const msg = v === undefined ? 'nothing' : textOf(v);
@@ -1297,7 +1416,7 @@ async function namedMembers(
 }
 
 /** What a loop over the items of a list goes through (`name`: the list's): each element, held as itself, where they are kept ones; else each as it is. */
-export async function listMembers(
+async function listMembers(
   name: string,
   values: unknown[],
   ev: Evaluator<PageNode | DataNode>,
@@ -1305,9 +1424,17 @@ export async function listMembers(
   if (!values.length || !values.every((v) => v instanceof NamedElement)) return { values };
   const out = { nodes: [] as PageNode[], named: [] as Value[] };
   const gone: string[] = [];
-  for (const [k, value] of values.entries()) {
-    const one: Value = { kind: 'value', quote: 'template', text: `${name}[${k}]`, filled: { value } };
-    const nodes = ((await ev.kept(one)) ?? []) as PageNode[];
+  const each = values.map(
+    (value, k): Value => ({
+      kind: 'value',
+      quote: 'template',
+      text: `${name}[${k}]`,
+      filled: { value },
+    }),
+  );
+  const now = (await ev.a.allNamed?.(each)) ?? [];
+  for (const [k, one] of each.entries()) {
+    const nodes = (now[k]?.nodes ?? []) as PageNode[];
     if (!nodes.length) gone.push(`{{${one.text}}}`);
     out.nodes.push(...nodes);
     out.named.push(...nodes.map(() => one));
@@ -1352,7 +1479,9 @@ export async function lexMembers(
   const found = many
     ? (await waitedTargets(all, ev, end)).items
     : await ev.set(all.kind === 'thing' ? { ...all, count: undefined } : all);
-  if (found.some((x) => 'node' in x && x.node instanceof DataNode)) {
+  // Data that finds nothing is no elements either.
+  const isData = all.kind === 'thing' && isDataType(all.type);
+  if (isData || found.some((x) => 'node' in x && x.node instanceof DataNode)) {
     const values = found.map((x) => ('node' in x ? (x.node as DataNode).value : x.value));
     const [name] = (all.kind === 'thing' ? all.filters : []).flatMap((f) =>
       f.kind === 'couple' && f.object.kind === 'value' ? [f.object.text] : [],

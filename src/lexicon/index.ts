@@ -47,6 +47,7 @@ export {
   foundNothing,
   goneSaid,
   inAllAtOnce,
+  notEachAThing,
   isNotThere,
   leavesOpen,
   itemsHeld,
@@ -110,6 +111,7 @@ export {
   dataText,
   defineDataSplit,
   isDataType,
+  isQueried,
   withData,
 } from './data.ts';
 export {

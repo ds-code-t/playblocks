@@ -1,3 +1,4 @@
+import { isQueried } from './data.ts';
 import { memberRead } from './members.ts';
 import { quantityOf } from './quantity.ts';
 import type { Slot } from './slot.ts';
@@ -278,9 +279,14 @@ export const rangeOf = (o: Operand): number | undefined => {
   return p?.to && !p.fromEnd === !p.to.fromEnd ? Math.abs(p.n - p.to.n) + 1 : undefined;
 };
 
-/** Is it a plural alone (`the Rows`), which says that there are several, and neither how many nor which? */
+/**
+ * Is it a plural alone (`the Rows`), which says that there are several, and neither how many nor which? One Data
+ * and several are written alike, so it says nothing of how many.
+ */
 export const isPluralAlone = (o: Operand): o is Thing | FoundValue =>
-  (o.kind === 'thing' || o.kind === 'found') && !!o.plural && meansOne({ ...o, plural: undefined });
+  (o.kind === 'found' || (o.kind === 'thing' && !isQueried(o.type))) &&
+  !!o.plural &&
+  meansOne({ ...o, plural: undefined });
 
 /** A thing taken from what is named already, all of which it means: each of `them`, or, of a group joined by `or`, one. */
 export const eachNamed = (o: Operand): boolean =>

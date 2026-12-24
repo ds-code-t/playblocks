@@ -3,10 +3,10 @@
 // scope: the steps in its code read a slot by its name (`{{row}}`) until it ends, and what they save goes
 // where the line's own would. Running code belongs to a test, so on a live session it is refused.
 import { customKey } from '../backbone/index.ts';
-import { data, fileKey, partOfLine, stepsFailed } from '../data/index.ts';
+import { data, fileKey, partOfLine, placeThrown, stepsFailed } from '../data/index.ts';
 import { type CustomStepKit, type Level, PbError } from '../registry/index.ts';
 import { isReference } from '../template/index.ts';
-import { addToError, errorThrown } from './adderror.ts';
+import { addToError, errorThrown, tellThrown } from './adderror.ts';
 import { customStepsNow } from './core.ts';
 import { customInputs, type CustomStepSays, USUAL_LEVEL } from './customstep.ts';
 import { importCode, liveCode } from './definitioncode.ts';
@@ -63,9 +63,12 @@ async function withNames<T>(names: Record<string, unknown>, fn: () => Promise<T>
 
 /** Say on an error which custom step it came from, where that is, and the step in its code that failed. */
 function tellWhere(e: Error, h: HeldDefinition): void {
-  // The step that failed right under this one is the last the error came through.
+  // The step that failed right under this one is the last the error came through; with none, its code threw.
   const inner = stepsFailed(e).at(-1);
-  const line = inner && fileKey(inner.at.file) === fileKey(h.own.path) ? inner.at.line : h.own.line;
+  const at = inner?.at ?? placeThrown(e);
+  const isIts = !!at && fileKey(at.file) === fileKey(h.own.path);
+  if (!isIts) tellThrown(e, `the custom step "${h.key}"`);
+  const line = isIts ? at.line : h.own.line;
   addToError(
     e,
     `In the custom step "${h.key}" (${h.own.file}${line === undefined ? '' : `:${line}`})${inner ? `, at: ${inner.title}` : ''}`,

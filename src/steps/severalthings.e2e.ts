@@ -84,7 +84,11 @@ both('set keeps every one of several under the name, and save the last', async (
   await run('insert "x" into "s"');
   assert.equal(has('s'), 'x');
   assert.deepEqual(all('s'), ['85003', '10001', 'x']);
-  await fails('insert ("a" and "b") into "z"', /one value stands here/);
+  // Several are put in one by one, whichever of the two it holds.
+  await run('insert ("a" and "b") into "z"');
+  assert.deepEqual(has('z'), ['85003', '10001', 'x', 'a', 'b']);
+  await run('insert ("a" and "b") into "s"');
+  assert.deepEqual(all('s'), ['85003', '10001', 'x', 'a', 'b']);
 });
 
 both('a given line of several things or values is all of them', async () => {
