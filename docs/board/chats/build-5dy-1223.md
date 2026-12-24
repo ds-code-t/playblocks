@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5dy of docs/plan.md, urgent: a typed text read back in a field whose script hears its keys, to completion
 started: 2026-12-23T18:45:15Z
-last seen: 2026-12-23T23:46:39Z
+last seen: 2026-12-24T00:21:52Z
 inbox mark: 2026-12-23T22:24:29Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-23T22:24:29Z
 - 2026-12-23T22:36:21Z rebased on 5dr (a219edcd3), its put-backs all noticed; its browser neighbours run here
 - 2026-12-23T23:11:28Z green and waiting for its turn
 - 2026-12-23T23:46:39Z green and waiting for its turn
+- 2026-12-24T00:21:52Z green and waiting for its turn
