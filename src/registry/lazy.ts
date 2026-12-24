@@ -18,11 +18,11 @@ const require = createRequire(import.meta.url);
  */
 const outsideTests = AsyncLocalStorage.snapshot();
 
-/** The module's exports, loaded the first time one of them is read. */
-export function lazyModule<T extends object>(name: string): T {
+/** The module's exports, loaded the first time one of them is read; `of`: the package that brings it along. */
+export function lazyModule<T extends object>(name: string, of?: string): T {
   let mod: T | undefined;
   const load = (): T => {
-    mod ??= outsideTests(() => require(name) as T);
+    mod ??= outsideTests(() => (of ? createRequire(require.resolve(of)) : require)(name) as T);
     return mod;
   };
   return new Proxy({} as T, {

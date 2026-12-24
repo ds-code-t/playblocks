@@ -33,6 +33,9 @@ export interface InPageReply {
   /** The fields a person left invalid, and the checkboxes the page ticks partly. */
   invalid: number[];
   partly: number[];
+  /** The components that wait for their definition, and those that are a field of a form. */
+  waiting: number[];
+  formed: number[];
   /** The letters a placeholder has of its own, by its field. */
   letters: [number, string][];
   /** How each placeholder is drawn, by its field: its visibility, its opacity and its colour. */
@@ -105,6 +108,8 @@ export function readInPage(opts: InPageOptions): string {
   const topLayer: number[] = [];
   const invalid: number[] = [];
   const partly: number[] = [];
+  const waiting: number[] = [];
+  const formed: number[] = [];
   const letters: [number, string][] = [];
   const prompts: InPageReply['prompts'] = [];
   const canvases: [string, CanvasNotes][] = [];
@@ -326,8 +331,11 @@ export function readInPage(opts: InPageOptions): string {
     const i = add(parent, 1, el.nodeName, '', kind);
     numbers.set(el, i);
     for (const a of Array.from(el.attributes)) nodes.attributes[i].push(str(a.name), str(a.value));
-    // A sheet's element is kept, since it holds the sheet; what stands in it is no text of the page.
-    if (/^(script|style|noscript|template)$/i.test(el.nodeName)) return;
+    // A sheet's element is kept, since it holds the sheet; of what stands in it no more than that there is something.
+    if (/^(script|style|noscript|template)$/i.test(el.nodeName)) {
+      if (el.textContent) add(i, 3, '#text', '', kind);
+      return;
+    }
     const ref = `${opts.prefix}n${i}`;
     store.byRef.set(ref, el);
     store.byEl.set(el, ref);
@@ -350,6 +358,10 @@ export function readInPage(opts: InPageOptions): string {
     if (typeof el.onclick === 'function' || el.isContentEditable) nodes.isClickable.index.push(i);
     if (matches(el, ':modal') || matches(el, ':popover-open') || matches(el, ':fullscreen')) topLayer.push(i);
     if (matches(el, ':user-invalid')) invalid.push(i);
+    if (el.localName.includes('-')) {
+      if (!matches(el, ':defined')) waiting.push(i);
+      if (matches(el, ':is(:enabled, :disabled)')) formed.push(i);
+    }
     if (el.getAttribute('placeholder')) {
       const css = getComputedStyle(el, '::placeholder');
       const own = css.textTransform;
@@ -422,14 +434,25 @@ export function readInPage(opts: InPageOptions): string {
     const attributes = Array.from(el.attributes, ({ name, value }): [string, string] => [name, value]);
     const at = numbers.get(el);
     if (at !== undefined) return [at, el.nodeName, attributes];
-    const inner = Array.from(el.children, writtenAs);
+    const inner = writtenIn(el);
     return inner.length ? [-1, el.nodeName, attributes, inner] : [-1, el.nodeName, attributes];
   };
+  const writtenIn = (el: Element): Written[] =>
+    Array.from(el.childNodes).flatMap((n): Written[] =>
+      n.nodeType === 1
+        ? [writtenAs(n as Element)]
+        : n.nodeType === 3 && (n as Text).data
+          ? [[-1, '#text', []]]
+          : [],
+    );
+  /** Whether a component stands in the shadow root of another; an element with a root and no such name is told by neither reader. */
+  const inAnother = (host: Element): boolean =>
+    host.localName.includes('-') && host.getRootNode() !== document;
   const given: InPageReply['given'] = [];
   for (const { host } of roots) {
-    // That it has a root is told by what stands in it, but where a fieldset may switch that off.
-    if (host.firstElementChild || host.closest('fieldset[disabled]'))
-      given.push([numbers.get(host)!, Array.from(host.children, writtenAs)]);
+    // That it has a root is told by what stands in it, but where a fieldset may switch that off, and in another's root.
+    if (host.firstChild || host.closest('fieldset[disabled]') || inAnother(host))
+      given.push([numbers.get(host)!, writtenIn(host)]);
   }
 
   const sheets: SheetText[] = [];
@@ -492,6 +515,8 @@ export function readInPage(opts: InPageOptions): string {
     topLayer,
     invalid,
     partly,
+    waiting,
+    formed,
     letters,
     prompts,
     lines,

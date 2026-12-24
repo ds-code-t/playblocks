@@ -11,9 +11,10 @@ const doc = parseMarkup(`<html lang="en-GB"><body id="body">
   <ul id="list" class="menu wide"><li id="a" class="row on">A</li><li id="b" class="row">B<b id="b1">x</b></li><li id="c"
     class="row
  last" data-kind="two words" lang="de">C</li><li id="d"> </li><li id="e"></li></ul>
-  <div id="box" class="wide"><p id="p1" title="it's">1</p><span id="s1">2</span><p id="p2" class="row">3</p><span id="s2" class="on">4</span></div>
+  <div id="box" class="wide"><p id="p1" title="it's" data-in="english">1</p><span id="s1" data-in="en-GB">2</span><p id="p2" class="row">3</p><span id="s2" class="on" data-in="en">4</span></div>
   <input id="mail" type="EMAIL" name="Mail"><label id="after" for="mail">Mail</label>
-  <svg id="svg"><linearGradient id="shade"></linearGradient></svg>
+  <a id="go" href="#">Go</a><a id="gone">Gone</a>
+  <svg id="svg" viewBox="0 0 24 24"><linearGradient id="shade"></linearGradient></svg>
   <i id="1st" class="md:w-[3px]">y</i>
 </body></html>`);
 const found = (css: string): string =>
@@ -56,7 +57,12 @@ test('a selector finds what a browser finds by it', () => {
     ['[data-kind^="two"][data-kind$=words]', 'c'],
     ['[data-kind="TWO words" i]', 'c'],
     ['[data-kind="TWO words"]', ''],
+    ['li[class^="row"][class$=" last"]', 'c'],
     ['[type=email]', 'mail'],
+    ['[data-in|=en]', 's1 s2'],
+    ['a:link, a:any-link', 'go'],
+    ['svg[viewBox="0 0 24 24"]', 'svg'],
+    ['[viewbox], [DATA-KIND]', 'c svg'],
     ['[type="email" s]', ''],
     ['[name=mail]', ''],
     ["[title='it\\'s']", 'p1'],

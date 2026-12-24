@@ -3,13 +3,10 @@
 // driver's, with roles, names, hit tests and boxes) replaces the accessibility tree's copy of the
 // web content inside the desktop snapshot, at the host element, scaled and moved into the window.
 // Pure: no driver, no Playwright.
-import type * as Linkedom from 'linkedom';
-import { lazyModule } from '../registry/index.ts';
 import { apartMark, type HeldRead, heldRead, holdRead, withApart } from './held.ts';
 import { ATTR, type SnapshotFile } from './model.ts';
+import { parseMarkup } from './snapshot.ts';
 import { bodyOf, wroteAs } from './written.ts';
-
-const linkedom = lazyModule<typeof Linkedom>('linkedom');
 
 interface GraftPlace {
   /** The desktop node that shows the web content (a Document or a pane); none: the window itself. */
@@ -34,10 +31,10 @@ export function graftPage(
   prefix: string,
   at: GraftPlace,
 ): SnapshotFile {
-  const { document: d } = linkedom.parseHTML(
+  const d = parseMarkup(
     /<html[\s>]/i.test(desktop.html) ? desktop.html : `<html><body>${desktop.html}</body></html>`,
   );
-  const { document: p } = linkedom.parseHTML(page.html);
+  const p = parseMarkup(page.html);
   const host = at.host ? d.querySelector(`[${ATTR.id}="${at.host}"]`) : d.body.firstElementChild;
   if (!host) return desktop;
   const box = (v: string) =>
@@ -65,9 +62,9 @@ export function graftPage(
   root.setAttribute('aria-label', page.meta?.title ?? 'web content');
   root.setAttribute('role', 'document');
   if (page.meta?.url) root.setAttribute('data-pb-url', page.meta.url);
-  const shown = bodyOf(p as unknown as Document);
-  root.innerHTML = shown?.innerHTML ?? '';
-  for (const a of [ATTR.wrote, ATTR.root, ATTR.left]) {
+  const shown = bodyOf(p);
+  root.append(...(shown?.childNodes ?? []));
+  for (const a of [ATTR.id, ATTR.wrote, ATTR.root, ATTR.left]) {
     const v = shown?.getAttribute(a);
     if (v) root.setAttribute(a, v);
   }
@@ -117,12 +114,16 @@ export function graftPage(
       },
     ],
   };
+  const attributes = both((read) => read.attributes);
+  // What the page's body has marks of stands under the ref of the element that took its place.
+  const left = attributes.get(shown?.getAttribute(ATTR.id) ?? '');
+  if (left) attributes.set(root.getAttribute(ATTR.id) ?? '', left);
   return holdRead(
     grafted,
     (ours || its) && {
       values: both((read) => read.values),
       drawn: both((read) => read.drawn, placed),
-      attributes: both((read) => read.attributes),
+      attributes,
       ...(ours?.less || its?.less ? { less } : {}),
     },
   );

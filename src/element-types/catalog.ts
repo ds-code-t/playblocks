@@ -170,7 +170,8 @@ export const CATALOG: Record<string, Category> = {
     about: 'The one thing that has the keyboard focus now.',
     example: 'ensure the Active Element is the "Email" Textbox',
     roles: [],
-    css: ':focus',
+    // A component is in focus too where a part of it is.
+    css: ':focus:not(:has(:focus))',
   },
   'password box': {
     tags: ['typeable', 'settable'],

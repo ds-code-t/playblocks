@@ -153,7 +153,7 @@ class Parser {
       this.i++;
       const n = this.peek();
       this.i++;
-      return { k: 'attr', name: n?.t === '*' ? '*' : n!.v!.toLowerCase() };
+      return { k: 'attr', name: n?.t === '*' ? '*' : n!.v! };
     }
     if (tk.t === '.' && !this.peek(1)?.t.startsWith('/')) {
       this.i++;
@@ -195,6 +195,15 @@ function parseXPath(src: string): Expr {
     });
   }
 }
+
+/** Whether an expression names a place among the things it is asked of. */
+const namesPlace = (e: Expr): boolean =>
+  e.k === 'bin'
+    ? namesPlace(e.a) || namesPlace(e.b)
+    : e.k === 'fn' && (/^(?:last|position)$/.test(e.name) || e.args.some(namesPlace));
+/** The same of a predicate, where a number alone is a place. */
+const asksPlace = (e: Expr): boolean =>
+  e.k === 'num' || (e.k === 'fn' && e.name === 'string-length') || namesPlace(e);
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
 /** A member of a set: an element, or the text of an attribute or of a piece of text; of a long one how it begins, on a page that was kept. */
@@ -264,15 +273,23 @@ interface Ctx {
   size: number;
 }
 
-/** The functions it reads, each given what its arguments come to: the words of the element where it has none. */
-const FUNCTIONS: Record<string, (c: Ctx, arg: (i: number) => Val) => Val> = {
+/** Elements whose finding is no matter to who asks for them. */
+type Spare = (el: Element) => boolean;
+/** Those the markup leaves out: no line ever finds one. */
+const leftOut =
+  ({ page }: Page): Spare =>
+  (el) =>
+    page.isLeftOut(el);
+
+/** The functions it reads, each given what its arguments come to, and whether they hold: the words of the element where it has none. */
+const FUNCTIONS: Record<string, (c: Ctx, arg: (i: number) => Val, holds: (i: number) => boolean) => Val> = {
   last: (c) => c.size,
   position: (c) => c.pos,
   contains: (_c, arg) => says(arg(0), '*=', str(arg(1))),
   'starts-with': (_c, arg) => says(arg(0), '^=', str(arg(1))),
   'normalize-space': (_c, arg) => norm(str(arg(0))),
   'string-length': (_c, arg) => str(arg(0)).length,
-  not: (_c, arg) => !truthy(arg(0)),
+  not: (_c, _arg, holds) => !holds(0),
   string: (_c, arg) => str(arg(0)),
 };
 
@@ -288,30 +305,54 @@ function evalExpr(e: Expr, c: Ctx, root: Page): Val {
       return [...c.el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '');
     case 'attr': {
       if (e.name === '*') return written(c.el, root.page);
-      const has = root.page.asked(c.el, e.name);
+      // A drawing's names are asked as they are written (`viewBox`), any other's in small letters.
+      const has = root.page.asked(c.el, c.el.hasAttribute(e.name) ? e.name : e.name.toLowerCase());
       return has === null ? [] : [has];
     }
     case 'path':
     case 'union':
       return evalNodes(e, [c.el], root);
     case 'bin': {
-      if (e.op === 'and') return truthy(evalExpr(e.a, c, root)) && truthy(evalExpr(e.b, c, root));
-      if (e.op === 'or') return truthy(evalExpr(e.a, c, root)) || truthy(evalExpr(e.b, c, root));
+      if (e.op === 'and') return holds(e.a, c, root) && holds(e.b, c, root);
+      if (e.op === 'or') return holds(e.a, c, root) || holds(e.b, c, root);
       return compares(e.op, evalExpr(e.a, c, root), evalExpr(e.b, c, root));
     }
-    case 'fn':
-      return FUNCTIONS[e.name](c, (i) =>
-        e.args[i] ? evalExpr(e.args[i], c, root) : (c.el.textContent ?? ''),
+    case 'fn': {
+      const at = (i: number): Expr => e.args[i] ?? { k: 'self' };
+      return FUNCTIONS[e.name](
+        c,
+        (i) => evalExpr(at(i), c, root),
+        (i) => holds(at(i), c, root),
       );
+    }
   }
 }
 
-function applyPreds(list: Element[], preds: Expr[], root: Page): Element[] {
+/**
+ * Whether an expression holds. A path does by any element it finds, so what is not told of one the markup leaves
+ * out stops the line only where it finds no other.
+ */
+function holds(e: Expr, c: Ctx, root: Page): boolean {
+  if (e.k !== 'path' && e.k !== 'union') return truthy(evalExpr(e, c, root));
+  try {
+    return evalNodes(e, [c.el], root).length > 0;
+  } catch (untold) {
+    if (evalNodes(e, [c.el], root, leftOut(root)).length) return true;
+    throw untold;
+  }
+}
+
+/** Those that each predicate in its turn holds for; a `spare` one is asked nothing once no place hangs on it. */
+function applyPreds(list: Element[], preds: Expr[], root: Page, spare?: Spare): Element[] {
   let cur = list;
-  for (const p of preds) {
+  const placed = spare ? preds.findLastIndex(asksPlace) : preds.length;
+  for (const [k, p] of preds.entries()) {
+    if (spare && k === placed + 1) cur = cur.filter((el) => !spare(el));
+    const { length: size } = cur;
     cur = cur.filter((el, i) => {
-      const v = evalExpr(p, { el, pos: i + 1, size: cur.length }, root);
-      return typeof v === 'number' ? v === i + 1 : truthy(v);
+      const c = { el, pos: i + 1, size };
+      const v = asksPlace(p) ? evalExpr(p, c, root) : holds(p, c, root);
+      return typeof v === 'number' ? v === c.pos : truthy(v);
     });
   }
   return cur;
@@ -345,13 +386,29 @@ function withInside(nodes: Iterable<Element | Document>, root: Page): Set<Elemen
   return all;
 }
 
-function selectPath(e: Extract<Expr, { k: 'path' }>, ctx: Element[], root: Page): Element[] {
-  let cur: Iterable<Element | Document> = e.group
-    ? applyPreds(evalNodes(e.group, ctx, root), e.preds ?? [], root)
-    : e.abs
+function selectPath(
+  { group, preds = [], abs, steps }: Extract<Expr, { k: 'path' }>,
+  ctx: Element[],
+  root: Page,
+  spare?: Spare,
+): Element[] {
+  /** Those that are spare in front of a step: from one that is left out the steps go to none that is not, but up, or through a slot. */
+  const spareAt = (step: number): Spare | undefined => {
+    const rest = steps.slice(step);
+    if (!spare || !rest.length) return spare;
+    return rest.some((s) => s.axis === 'parent') ? undefined : (el) => spare(el) && el.localName !== 'slot';
+  };
+  let cur: Iterable<Element | Document> = group
+    ? applyPreds(
+        evalNodes(group, ctx, root, preds.some(asksPlace) ? undefined : spareAt(0)),
+        preds,
+        root,
+        spareAt(0),
+      )
+    : abs
       ? [root.doc]
       : ctx;
-  for (const s of e.steps) {
+  for (const [k, s] of steps.entries()) {
     // `//` is every thing inside and the thing itself, and the step is taken from each of them.
     const from = s.inside ? withInside(cur, root) : cur;
     if (s.axis === 'self') {
@@ -359,6 +416,7 @@ function selectPath(e: Extract<Expr, { k: 'path' }>, ctx: Element[], root: Page)
       continue;
     }
     const next = new Set<Element | Document>();
+    const spared = spareAt(k + 1);
     for (const n of from) {
       if (s.axis === 'parent') {
         // From inside, the parent of a text counts too: a thing with words in it is one.
@@ -369,7 +427,7 @@ function selectPath(e: Extract<Expr, { k: 'path' }>, ctx: Element[], root: Page)
       }
       const take = (list: readonly Element[], here?: ReadonlySet<Element>) => {
         const kids = list.filter((c) => s.test === '*' || tagOf(c) === s.test);
-        for (const c of applyPreds(kids, s.preds, root)) if (!here || here.has(c)) next.add(c);
+        for (const c of applyPreds(kids, s.preds, root, spared)) if (!here || here.has(c)) next.add(c);
       };
       const { page } = root;
       if (n.nodeType !== 1) {
@@ -387,13 +445,15 @@ function selectPath(e: Extract<Expr, { k: 'path' }>, ctx: Element[], root: Page)
   return inOrder(new Set([...cur].filter((n): n is Element => n.nodeType === 1)), root);
 }
 
-function evalNodes(e: Expr, ctx: Element[], root: Page): Element[] {
-  if (e.k === 'union') return inOrder(new Set(e.parts.flatMap((p) => evalNodes(p, ctx, root))), root);
+function evalNodes(e: Expr, ctx: Element[], root: Page, spare?: Spare): Element[] {
+  if (e.k === 'union') return inOrder(new Set(e.parts.flatMap((p) => evalNodes(p, ctx, root, spare))), root);
   if (e.k !== 'path') throw new PbError('E_INPUT', 'XPath: the expression does not select elements');
-  return selectPath(e, ctx, root);
+  return selectPath(e, ctx, root, spare);
 }
 
-/** Evaluate an XPath against a document; elements in document order. */
+/** Evaluate an XPath against a document; elements in document order, none that the markup leaves out. */
 export function xpath(doc: Document, src: string, context?: Element): Element[] {
-  return evalNodes(parseXPath(src), [context ?? doc.documentElement], { doc, page: writtenOf(doc) });
+  const root: Page = { doc, page: writtenOf(doc) };
+  const found = evalNodes(parseXPath(src), [context ?? doc.documentElement], root, leftOut(root));
+  return found.filter((el) => !root.page.isLeftOut(el));
 }

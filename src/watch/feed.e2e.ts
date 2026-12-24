@@ -166,7 +166,7 @@ test('the stamp tells every change from outside, and exactly with the observer',
     <input id="a"><input id="c" type="checkbox"><p id="p" aria-selected="false">text</p>
     <div id="menu">Menu<ul><li>Open</li></ul></div><select id="s"><option>One</option><option>Two</option></select>
     <div id="list" style="height:50px;overflow:auto"><p style="height:300px">long</p></div>
-    <div id="open"></div><div id="closed"></div><div style="height:3000px"></div>
+    <div id="open"></div><div id="closed"></div><x-late></x-late><div style="height:3000px"></div>
     <script>
       document.getElementById('open').attachShadow({ mode: 'open' }).innerHTML = '<p>inside</p><input type="checkbox">';
       window.__closed = document.getElementById('closed').attachShadow({ mode: 'closed' });
@@ -193,6 +193,11 @@ test('the stamp tells every change from outside, and exactly with the observer',
     [
       'a list scrolled by a script',
       (p) => p.evaluate(() => (document.getElementById('list')!.scrollTop = 40)),
+      false,
+    ],
+    [
+      'a definition that comes for a component that waits for it',
+      (p) => p.evaluate(() => customElements.define('x-late', class extends HTMLElement {})),
       false,
     ],
     ['a menu opened by hover', (p) => p.locator('#menu').hover(), true],

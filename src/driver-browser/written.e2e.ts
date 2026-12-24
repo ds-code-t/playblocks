@@ -3,6 +3,8 @@
 // the page wrote it, and a state is asked of a neighbour as of what is inside. Both readers of a page are
 // asked, on a page written for it and on pages and selectors made at random (the same ones each time).
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { chromium, type Frame, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
@@ -12,9 +14,9 @@ import { BrowserDriver } from './index.ts';
 // The grammar the queries read descriptions with is put together by the steps module.
 import '../steps/index.ts';
 
-const launch = () => {
+const launch = (args: string[] = []) => {
   const ch = detectBrowsers()[0];
-  return chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+  return chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined, args });
 };
 /** The two ways a page is read: from outside through DevTools, and in the page. */
 const READERS = { outside: RECIPES.step, 'in the page': { ...RECIPES.step, base: 'walker' as const } };
@@ -29,15 +31,21 @@ const COMPONENTS = `<script>
   component('x-mute', 'open', '<h6>Nobody</h6>');
   component('x-void', 'open', '');
   component('x-pay', 'open', '<button class="paying">Pay</button><slot></slot>');
-  component('x-desk', 'open', '<fieldset disabled><x-pay></x-pay><x-plain><button class="plain">Plain</button></x-plain></fieldset>');
+  component('x-desk', 'open', '<fieldset disabled><x-key></x-key><x-soon></x-soon><x-pay></x-pay><x-plain><button class="plain">Plain</button></x-plain></fieldset>');
   component('x-inner', 'closed', '<h6><slot></slot></h6><slot name="late"></slot>');
+  customElements.define('x-knob', class extends HTMLElement {
+    static formAssociated = true;
+    constructor() { super(); this.attachShadow({ mode: 'open', delegatesFocus: true }).innerHTML = '<u></u><x-dot></x-dot>'; }
+  });
+  customElements.define('x-key', class extends HTMLElement { static formAssociated = true; });
+  component('x-dot', 'open', '<u tabindex="0"></u>');
   component('x-page', 'open', '<h4><x-inner><slot></slot><slot name="late" slot="late"></slot></x-inner></h4>');
 </script>`;
 
 /** What the page's own browser finds, by id, less what the kept page has not. */
 const inChrome = (page: Page | Frame, query: string): Promise<string[]> =>
   page.evaluate((q) => {
-    if (!q.startsWith('/')) return [...document.querySelectorAll(q)].map((e) => e.id);
+    if (!/^[(/]/.test(q)) return [...document.querySelectorAll(q)].map((e) => e.id);
     const r = document.evaluate(q, document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
     return Array.from({ length: r.snapshotLength }, (_, i) => (r.snapshotItem(i) as Element).id);
   }, query);
@@ -56,9 +64,25 @@ test('a selector finds on a page of components what Chrome finds, whichever way 
     <x-desk id="desk"></x-desk>
     <x-mute id="mute"><x-list><p class="lost"><s></s></p><em></em></x-list></x-mute><x-mute id="empty"></x-mute>
     <x-void id="void"><p><s class="lost"></s></p></x-void>
+    <button id="one-of"><input type="radio" id="tick"> One</button><button id="other"><input type="radio" id="tack" checked> Two<select><option>A</option></select></button>
+    <x-knob id="knob"></x-knob><x-knob id="off" disabled></x-knob><fieldset disabled><x-knob id="shut-knob"></x-knob></fieldset><x-list id="blank"> </x-list>
+    <x-late id="late-one"></x-late><x-mute id="said">words</x-mute><svg id="icon" viewBox="0 0 24 24"></svg><a id="orders" href="/orders">Orders</a>
+    <link href="/${'x'.repeat(120)}/logo"><link id="linked" href="/orders"><script src="/logo-app.js"></script><img id="logo" src="/logo.png" alt="Logo">
     <label id="mail" class="t">Mail</label><input id="mailed" type="checkbox" checked><label id="post" class="t">Post</label><input id="posted" type="checkbox" disabled>
   </body>`);
   await page.locator('#mailed').click();
+  // As a script nests them, which no markup can: each stands in the other.
+  await page.evaluate(() => {
+    const put = (into: string, html: string, id: string) => {
+      const el = document.querySelector(into)!.appendChild(document.createElement(html));
+      el.id = id;
+      return el;
+    };
+    put('#three', 'div', 'in-p').append(put('#three', 'p', 'p-in-p'));
+    put('#ada', 'li', 'li-in-li').append('Ada too');
+    put('#pay-bo', 'button', 'in-button').append('Pay now');
+  });
+  await page.locator('#knob').evaluate((e) => (e as HTMLElement).focus());
   await page.locator('#posted').evaluate((e) => ((e as HTMLInputElement).checked = true));
   const queries = [
     'li:nth-child(2)',
@@ -91,6 +115,19 @@ test('a selector finds on a page of components what Chrome finds, whichever way 
     '.t:has(~ :disabled)',
     '.t:has(+ :not(:checked))',
     '.t:not(:has(+ input:checked))',
+    'button:has(input:checked)',
+    'button > select, button > button',
+    'li li, li > li:first-of-type, p div > p, p > div',
+    'x-knob:disabled',
+    ':enabled',
+    'x-knob:not(:disabled), x-mute:enabled',
+    ':not(:defined)',
+    'x-knob:defined, x-late:defined',
+    ':focus',
+    ':empty',
+    'x-knob:empty, x-mute:not(:empty)',
+    'svg[viewBox="0 0 24 24"], [viewbox]',
+    'body:has([href="/orders"], [src*="logo"])',
     '//ul/*[3]/button',
     '//x-list/*[2]/button',
     '//x-list/x-row[4]/button',
@@ -99,6 +136,14 @@ test('a selector finds on a page of components what Chrome finds, whichever way 
     '//ul[style]/li[2]',
     '//x-list[x-row/b/u]',
     '//x-mute[x-list/*[2]]',
+    '//button[input[@checked]]',
+    '//li/li | //p/div/p',
+    '//*[@href="/orders"]',
+    '(//*[@href="/orders"])[1]',
+    '//*[contains(@src, "logo")]',
+    '//*[@viewBox] | //*[@viewbox]',
+    '(//*[contains(@src, "logo")])[2]',
+    '//link[contains(@href, "logo")]/../ul',
   ];
   // On a page that holds much more, the components are asked one by one.
   const large = async () => {
@@ -118,9 +163,10 @@ test('a selector finds on a page of components what Chrome finds, whichever way 
     const kept = new Set(snap.nodes.map((n) => n.el.id));
     const backend = snapshotBackend(snap, { mode: 'full' });
     const found = (q: string) => ids(select(backend, q).nodes.map((n) => snap.node(n.ref).el.id));
+    const count = (q: string) => select(backend, q).nodes.length;
     for (const query of queries) {
       const theirs = ids((await inChrome(page, query)).filter((id) => kept.has(id)));
-      const ours = query.startsWith('/') ? [query, `xpath3=${query}`] : [`css=${query}`];
+      const ours = /^[(/]/.test(query) ? [query, `xpath3=${query}`] : [`css=${query}`];
       for (const q of ours) assert.equal(found(q), theirs, `${q}, read ${how}`);
     }
     // What stands in a shadow root is found too, where Chrome finds nothing: each root counts its own.
@@ -128,15 +174,73 @@ test('a selector finds on a page of components what Chrome finds, whichever way 
     assert.equal(found('css=#late button'), 'pick-flo', how);
     assert.equal(found('//x-list/h5'), 'late', how);
     assert.equal(found('xpath3=//x-list//h5'), 'late', how);
+    // In XPath 3 a root is a page in its component, which holds it and no element of it.
+    assert.deepEqual([count('xpath3=//x-knob//x-dot//u'), count('xpath3=//x-knob//x-dot/u')], [3, 0], how);
     // A fieldset that is off reaches into no component, and the state of a thing says what the selector does.
     const offOf = (css: string) =>
       select(backend, `css=${css}`).nodes.map((n) => n.states.includes('disabled'));
     assert.deepEqual(offOf('.paying'), [false, false, false], how);
     assert.deepEqual(offOf('.plain'), [true], how);
+    // A component that stands in a shadow root alone is asked there whether it is a field, and defined yet.
+    assert.deepEqual([count('css=x-key:disabled'), count('css=x-soon:not(:defined)')], [1, 1], how);
     for (const n of select(backend, 'css=button, input').nodes) {
       const off = select(backend, 'css=:disabled').nodes.includes(n);
       assert.equal(n.states.includes('disabled'), off, `${n.ref} ${n.name}, read ${how}`);
     }
+  }
+  // A ring is drawn round what a key got to, and a closed root that the read leaves out is none of the page.
+  await page.locator('#card').focus();
+  await page.keyboard.press('Shift+Tab');
+  const ringed = ids(await inChrome(page, ':focus-visible'));
+  assert.ok(ringed);
+  for (const [how, r] of Object.entries(READERS)) {
+    const snap = new Snapshot(await new BrowserDriver(page).snapshot(r));
+    const found = select(snapshotBackend(snap, { mode: 'full' }), 'css=:focus-visible').nodes;
+    assert.equal(ids(found.map((n) => snap.node(n.ref).el.id)), ringed, how);
+  }
+  const shut = new Snapshot(
+    await new BrowserDriver(page).snapshot({ ...READERS.outside, closedRoots: false }),
+  );
+  const held = (q: string) => select(snapshotBackend(shut, { mode: 'full' }), q).nodes.length;
+  assert.deepEqual([held('css=x-page:has(h4)'), held('css=x-inner:has(h6)')], [1, 0]);
+});
+
+test("what stands in a frame of another site is asked as in the page, and what is PlayBlocks' own counts nowhere", async (t) => {
+  const inner = `<body>${COMPONENTS}<x-list id="list"><style></style><p id="ada">Ada</p><p id="bo" slot="late">Bo</p></x-list>
+    <x-knob id="off" disabled></x-knob><x-late id="late-one"></x-late><button id="one"><input id="tick" type="checkbox" checked></button>
+    <section id="layer"><i data-pb-overlay="1"></i><b id="after">B</b><style></style></section></body>`;
+  const server = createServer((req, res) => {
+    res.setHeader('content-type', 'text/html');
+    const { port } = server.address() as AddressInfo;
+    res.end(
+      req.url === '/in'
+        ? inner
+        : `<iframe src="http://localhost:${port}/in" width="600" height="400"></iframe>`,
+    );
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const browser = await launch(['--site-per-process']);
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+  const frame = page.frames()[1]!;
+  await frame.locator('#tick').waitFor();
+  const queries = [
+    ...['style + p', 'x-list > p:nth-child(3)', 'x-list > p:last-child', 'button:has(input:checked)'],
+    ...['x-knob:disabled', ':not(:defined)', 'x-list:not(:empty)', '//x-list/p[2]', '//button[input]'],
+  ];
+  for (const [how, recipe] of Object.entries(READERS)) {
+    const snap = new Snapshot(await new BrowserDriver(page).snapshot(recipe));
+    const backend = snapshotBackend(snap, { mode: 'full' });
+    const found = (q: string) => ids(select(backend, q).nodes.map((n) => snap.node(n.ref).el.id));
+    for (const query of queries) {
+      const theirs = ids(await inChrome(frame, query));
+      assert.ok(theirs, query);
+      assert.equal(found(query.startsWith('/') ? query : `css=${query}`), theirs, `${query}, ${how}`);
+    }
+    assert.equal(found('css=#layer > b:first-child'), 'after', how);
+    assert.equal(found('css=#layer:has(i)'), '', how);
   }
 });
 
@@ -252,8 +356,8 @@ test('selectors made at random find on pages made at random what Chrome finds', 
   };
   const pick = <T>(all: readonly T[]): T => all.find((_, i) => chance(1 / (all.length - i))) ?? all[0]!;
   const TAGS = [
-    ...['div', 'p', 'b', 'i', 'input', 'style', 'template', 'fieldset'],
-    ...['x-list', 'x-card', 'x-page', 'x-mute'],
+    ...['div', 'p', 'b', 'i', 'input', 'style', 'template', 'fieldset', 'button'],
+    ...['x-list', 'x-card', 'x-page', 'x-mute', 'x-knob', 'x-late'],
   ];
   const CLASSES = ['k', 'm', 'n'];
   let made = 0;
@@ -279,7 +383,7 @@ test('selectors made at random find on pages made at random what Chrome finds', 
       `:nth-${pick(['', 'last-'])}child(${place()})`,
       `:nth-${pick(['', 'last-'])}of-type(${place()})`,
       `:nth-child(${place()} of .${pick(CLASSES)})`,
-      `:${pick(['first-child', 'last-child', 'only-of-type', 'checked', 'disabled', 'enabled'])}`,
+      `:${pick(['first-child', 'last-child', 'only-of-type', 'checked', 'disabled', 'enabled', 'defined'])}`,
     ]);
   const JOINS = [' ', ' > ', ' + ', ' ~ '];
   const one = () => named() + asked();
@@ -292,11 +396,22 @@ test('selectors made at random find on pages made at random what Chrome finds', 
   const xpath = () => `//${step()}${chance(0.6) ? `${pick(['/', '//'])}${step()}` : ''}`;
 
   let met = 0;
-  for (let round = 0; round < 4; round++) {
+  for (let round = 0; round < 6; round++) {
     made = 0;
     await page.goto('about:blank');
     await page.setContent(
       `<body>${COMPONENTS}${Array.from({ length: 6 }, () => element(0)).join('')}</body>`,
+    );
+    // A script puts any in any other, where a parser would end the one at the other.
+    const all = Array.from({ length: made }, (_, i) => `e${i + 1}`);
+    await page.evaluate(
+      (moves) => {
+        for (const [what, into] of moves) {
+          const [a, b] = [document.getElementById(what!), document.getElementById(into!)];
+          if (a && b && !a.contains(b) && !/^(?:INPUT|STYLE|TEMPLATE)$/.test(b.nodeName)) b.append(a);
+        }
+      },
+      Array.from({ length: 12 }, () => [pick(all), pick(all)]),
     );
     const snap = new Snapshot(await new BrowserDriver(page).snapshot(Object.values(READERS)[round % 2]));
     const kept = new Set(snap.nodes.map((n) => n.el.id));

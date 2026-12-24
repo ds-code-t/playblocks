@@ -418,7 +418,11 @@ export function feedObserver(
     if (holding) given.set(el, { typing: typingNow, all: 'value' in el, told: '' });
     else if (got && (e.isTrusted || (e as InputEvent).inputType === 'insertFromPaste')) got.all = false;
   }
-  const UNSAID = ['input[type="checkbox" i]:indeterminate', ':is(input, select, textarea):user-invalid'];
+  const UNSAID = [
+    'input[type="checkbox" i]:indeterminate',
+    ':is(input, select, textarea):user-invalid',
+    ':not(:defined)',
+  ];
   let fields = '';
   const held = new WeakMap<Element, string>();
   /**

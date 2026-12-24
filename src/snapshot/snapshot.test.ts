@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
@@ -11,6 +12,7 @@ import {
   identityOf,
   loadSnapshot,
   lineOf,
+  markersIn,
   outline,
   query,
   queryOne,
@@ -723,6 +725,48 @@ test('a missing control always has a possible cause: what the page has of that t
     () => queryOne(behind, 'the "Missing" Link'),
     (e: { possibleCause: string }) => /a dialog "Sign in" is open/.test(e.possibleCause),
   );
+});
+
+test('an element stands in the markup where it stands in the page, whatever a parser would close for it', () => {
+  // The tags a parser ends where another begins; a page has the one in the other by a script, a field in a button by its markup alone.
+  const pairs = [
+    ...['input', 'button', 'select'].flatMap((tag) => [
+      ['button', tag],
+      ['select', tag],
+      ['option', tag],
+    ]),
+    ...['p', 'div', 'ul', 'form', 'h1', 'table', 'section', 'hr'].map((tag) => ['p', tag]),
+    ...['li', 'td', 'tr', 'dd', 'option', 'optgroup', 'tbody'].map((tag) => [tag, tag]),
+  ] as [string, string][];
+  for (const [around, tag] of pairs) {
+    const inner = `<${tag} id="in">${/^(?:input|hr)$/.test(tag) ? '' : `x</${tag}>`}`;
+    const doc = parseMarkup(
+      `<html><body><div><${around} id="round"><i></i>${inner}y</${around}><b id="after"></b></div></body></html>`,
+    );
+    const at = (id: string) => doc.getElementById(id)!.parentElement;
+    assert.equal(at('in'), doc.getElementById('round'), `<${tag}> in a <${around}>`);
+    assert.equal(at('after')!.localName, 'div', `after a <${around}> with a <${tag}>`);
+  }
+  // Whoever parses a page's own source beside it has the parser as it is.
+  const { parseHTML } = createRequire(import.meta.url)('linkedom') as typeof import('linkedom');
+  const { document } = parseHTML('<p>a<div>b</div></p>');
+  assert.equal(document.querySelector('p > div'), null);
+});
+
+test('a marker whose look is no selector stops, with none on the page too', () => {
+  const html = '<label>Mail <input id="mail"></label>';
+  const snap = new Snapshot({ v: 1, kind: 'browser', viewport: { width: 800, height: 600 }, html });
+  const mail = snap.nodes.find((n) => n.tag === 'input')!;
+  assert.deepEqual(markersIn(snap, mail, 'error').words, []);
+  assert.throws(() => markersIn(snap, mail, 'error', '.wrong['), { message: /^bad CSS selector: / });
+  // One that names its message is asked for no other.
+  const told = new Snapshot({
+    ...snap.file,
+    html: '<input id="mail" aria-errormessage="e"><p id="e">Bad</p>',
+  });
+  const named = told.nodes.find((n) => n.tag === 'input')!;
+  assert.deepEqual(markersIn(told, named, 'error').words, ['Bad']);
+  assert.throws(() => markersIn(told, named, 'error', '.wrong['), { message: /^bad CSS selector: / });
 });
 
 test('a tree parsed for a snapshot keeps no listeners; what is made after it does', () => {

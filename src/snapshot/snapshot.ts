@@ -1,5 +1,6 @@
 // The Snapshot: canonical tree plus its pure projections (node list, levels,
 // sections, labels, colors). Same input, same output.
+import type * as HtmlParser from 'htmlparser2';
 import type * as Linkedom from 'linkedom';
 import { pointedNumber } from '../lexicon/index.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
@@ -46,6 +47,8 @@ import {
 
 // Loaded on first use: importing PlayBlocks stays light.
 const linkedom = lazyModule<typeof Linkedom>('linkedom');
+/** What reads markup for it. */
+const htmlparser = lazyModule<typeof HtmlParser>('htmlparser2', 'linkedom');
 
 /**
  * The form of an element's ref, unanchored: `n12` (the page's own or a desktop window's), each frame
@@ -62,7 +65,17 @@ export const REF_FORM = /(?:w\d+)?(?:f\d+)*n\d+/;
 let listening: { node: object; events: object } | undefined;
 class NoListeners {}
 
-/** The snapshot engine's DOM parser, for drivers that match selectors on captured markup. */
+/** A tag that opens, to the parser: it closes those it is not to stand in, of the `stack` of those open, the last first. */
+interface Opens {
+  stack: string[];
+  emitOpenTag(name: string): void;
+}
+
+/**
+ * The snapshot engine's DOM parser, for whoever reads a page's markup. That closes each element itself, and has one
+ * in the other as the page does: a box to tick in a button, or by a script a `<div>` in a `<p>`. So a tag that opens
+ * closes nothing here, where the parser by itself would end a button at an `<input>`.
+ */
 export function parseMarkup(html: string): Document {
   if (!listening) {
     let node: object = linkedom.parseHTML('<p></p>').document.createElement('p').constructor;
@@ -71,6 +84,15 @@ export function parseMarkup(html: string): Document {
       node = Object.getPrototypeOf(node);
     listening = { node, events: Object.getPrototypeOf(node) };
   }
+  const opens = htmlparser.Parser.prototype as unknown as Opens;
+  const { emitOpenTag } = opens;
+  opens.emitOpenTag = function (name) {
+    const { stack } = this;
+    this.stack = [];
+    emitOpenTag.call(this, name);
+    stack.unshift(...this.stack);
+    this.stack = stack;
+  };
   Object.setPrototypeOf(listening.node, NoListeners);
   try {
     const doc = linkedom.parseHTML(html).document as unknown as Document;
@@ -82,6 +104,7 @@ export function parseMarkup(html: string): Document {
       }
     return doc;
   } finally {
+    opens.emitOpenTag = emitOpenTag;
     Object.setPrototypeOf(listening.node, listening.events);
   }
 }

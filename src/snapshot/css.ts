@@ -71,6 +71,20 @@ export function cssFits(css: Css, el: Element, page: Written): boolean {
   return false;
 }
 
+/** Whether one of them is so. What a kept page does not tell of one stops the line only where no other is. */
+function oneIs<T>(all: Iterable<T>, is: (one: T) => boolean): boolean {
+  let untold: unknown;
+  for (const one of all) {
+    try {
+      if (is(one)) return true;
+    } catch (e) {
+      untold ??= e;
+    }
+  }
+  if (untold) throw untold;
+  return false;
+}
+
 /** How many come before an element among those beside it, of those that count. */
 const counted = (el: Element, page: Written, last: boolean, counts: (e: Element) => boolean): number => {
   const all = page.beside(el);
@@ -188,7 +202,7 @@ class Reader {
     const name = this.name('[').toLowerCase();
     this.words.refuse({ attribute: name });
     this.space();
-    if (this.eat(']')) return (el) => el.hasAttribute(name);
+    if (this.eat(']')) return (el, page) => el.hasAttribute(page.named(el, name));
     const how = this.take(/[~|^$*]?=/y)?.[0] as AskedOf | undefined;
     if (!how) this.wrong(`"${this.css.slice(this.at)}" after [${name}`);
     this.space();
@@ -211,7 +225,7 @@ class Reader {
       '*=': (has) => !!v && has.includes(v),
     };
     return (el, page) => {
-      const has = page.asked(el, name);
+      const has = page.asked(el, page.named(el, name));
       return has instanceof Begun ? has.is(how, v, letters) : has !== null && is[how](letters(has));
     };
   }
@@ -233,7 +247,6 @@ class Reader {
       const any = readCss(told, { told: {}, refuse: () => {} });
       return [(el, page) => cssFits(any, el, page), true];
     }
-    const every = () => true;
     const like = (el: Element) => (e: Element) => tagOf(e) === tagOf(el);
     switch (name) {
       case 'root':
@@ -256,8 +269,6 @@ class Reader {
       case 'link':
       case 'any-link':
         return [(el) => /^(?:a|area)$/.test(tagOf(el)) && el.hasAttribute('href'), false];
-      case 'defined':
-        return [every, false];
     }
     return this.wrong(`:${name} is no word a page as it is kept is asked by`);
   }
@@ -277,7 +288,7 @@ class Reader {
         const itself: Part = { tests: [(el, _page, from) => el === from] };
         const any = this.list(itself);
         return [
-          (el, page) => any.some((p) => looked(p, itself, el, page).some((e) => fits(p, e, page, el))),
+          (el, page) => oneIs(any, (p) => oneIs(looked(p, itself, el, page), (e) => fits(p, e, page, el))),
           true,
         ];
       }

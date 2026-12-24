@@ -18,14 +18,19 @@ export const DROPPED_ATTRIBUTE =
   /^(?:on(?!(?:e|ce|ly|line|going|set|to|wards?|board\w*)$)[a-z]+|nonce|integrity|srcdoc|data-pb-[\w-]*)$/i;
 
 const FOCUSED = `[${ATTR.focused}="1"]`;
+const hasFocus = (el: Element, page: Written): boolean =>
+  el.hasAttribute(ATTR.focused) || page.focusRound.has(el);
 const TICKED = `[${ATTR.checked}="true"]`;
 /** Markup no capture wrote says what is ticked as a page is written with it. */
 const AS_WRITTEN = `:is(input[type="checkbox" i], input[type="radio" i]):not([${ATTR.checked}])[checked]`;
 
-/** Whether a field, an option or a group of them is off, by itself or by what it is in; undefined of anything else. */
+/**
+ * Whether a field, an option or a group of them is off, by itself or by what it is in; undefined of anything else.
+ * A component is a field where its page says so, which its mark tells.
+ */
 function isOff(el: Element, page: Written): boolean | undefined {
   const tag = el.localName.toLowerCase();
-  if (/^(?:button|input|select|textarea|fieldset)$/.test(tag))
+  if (/^(?:button|input|select|textarea|fieldset)$/.test(tag) || el.hasAttribute(ATTR.field))
     return el.hasAttribute('disabled') || offByFieldset(el, page);
   if (tag !== 'option' && tag !== 'optgroup') return undefined;
   const list = el.closest('select');
@@ -45,12 +50,19 @@ const REQUIRED = `:is(select, textarea, input:not(${[
   .map((t) => `[type="${t}" i]`)
   .join(', ')}))[required]`;
 
+/** Refuses a component that no slot of the one it was given to takes: no mark says what it is. */
+const refuseLeft = (el: Element, page: Written, word: string): void => {
+  if (page.isLeftOut(el) && el.localName.includes('-'))
+    throw refused(`:${word} of a <${el.localName}>`, 'it stands where no slot shows it');
+};
+
 /** What a selector asks of the moment, as the marks of the capture say it. */
 const TOLD: CssWords['told'] = {
   checked: `:is(${TICKED}, ${AS_WRITTEN}, option[selected])`,
-  disabled: (el, page) => isOff(el, page) === true,
-  enabled: (el, page) => isOff(el, page) === false,
-  focus: FOCUSED,
+  disabled: (el, page) => (refuseLeft(el, page, 'disabled'), isOff(el, page) === true),
+  enabled: (el, page) => (refuseLeft(el, page, 'enabled'), isOff(el, page) === false),
+  focus: hasFocus,
+  defined: (el, page) => (refuseLeft(el, page, 'defined'), !el.hasAttribute(ATTR.waiting)),
   'focus-visible': `[${ATTR.ring}="1"]`,
   'focus-within': `:is(${FOCUSED}, :has(${FOCUSED}))`,
   required: REQUIRED,

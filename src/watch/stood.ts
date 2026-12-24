@@ -56,6 +56,8 @@ export interface StoodRules {
     | 'before'
     | 'after'
     | 'ring'
+    | 'waiting'
+    | 'field'
     | 'wrote'
     | 'root'
     | 'left'
@@ -68,6 +70,8 @@ export interface StoodRules {
   framed: Record<string, string>;
   /** Letters drawn smaller than this (px) nobody reads. */
   least: number;
+  /** So many letters of a value are kept at most of what is left out (`LEFT_LETTERS`). */
+  left: number;
 }
 
 /** What the observer of the page asks of its keeper. */
@@ -169,6 +173,8 @@ export function stoodKeeper(
     return slot ?? (up && isElement(up) ? up : ((up as ShadowRoot | null)?.host ?? null));
   };
 
+  /** The component whose shadow root something stands in. */
+  const hostOf = (n: Node): Element | null => (n.getRootNode() as ShadowRoot).host ?? null;
   /** What a slot is given to show. */
   const assigned = (el: Element): Node[] => (el as HTMLSlotElement).assignedNodes?.() ?? [];
   const OPEN: Around = { on: true, unseen: false, cuts: [] };
@@ -409,15 +415,33 @@ export function stoodKeeper(
   };
   /** PlayBlocks' own, which no page wrote. */
   const ours = (el: Element): boolean => el.id === 'pb-layer' || el.hasAttribute('data-pb-overlay');
+  /** Whether nothing shows an element where it stands: no slot of its component takes it, or it is a slot's own and that is given something. */
+  const hasNoPlace = (el: Element): boolean => {
+    const up = el.parentElement;
+    return !slotOf(el) && !!up && (!!rootIn(up) || (up.localName === 'slot' && !!assigned(up).length));
+  };
+  /** Whether the markup leaves an element out, by itself or with what it stands in. */
+  const isLeftOut = (el: Element): boolean => {
+    for (let at: Element | null = el; at; at = around(at))
+      if (LEFT_OUT.has(at.localName) || ours(at) || hasNoPlace(at)) return true;
+    return false;
+  };
+  /** The same of each slot, asked once for all it is given while one element is written. */
+  let slotsOut = new Map<Element, boolean>();
+  const isSlotOut = (slot: Element): boolean => {
+    let out = slotsOut.get(slot);
+    if (out === undefined) slotsOut.set(slot, (out = isLeftOut(slot)));
+    return out;
+  };
   const writes: Writes<Element> = {
     inner: (el) => (el.localName === 'slot' && assigned(el).length ? [] : (rootIn(el) ?? el).children),
     given: (el) => (rootIn(el) ? el.children : undefined),
+    words: (el) => Array.from(el.childNodes).some((n) => n.nodeType === 3 && (n as Text).data),
     kind(el) {
       if (ours(el)) return 'none';
       if (el.localName === 'slot') return 'slot';
-      return LEFT_OUT.has(el.localName) || (el.parentElement && rootIn(el.parentElement) && !slotOf(el))
-        ? 'out'
-        : 'kept';
+      const slot = slotOf(el);
+      return LEFT_OUT.has(el.localName) || hasNoPlace(el) || (slot && isSlotOut(slot)) ? 'out' : 'kept';
     },
     ref: (el) => `n${numberOf(el)}`,
     said: (el) => [
@@ -431,10 +455,13 @@ export function stoodKeeper(
     for (let c = (rootIn(el) ?? el).firstElementChild; c && !others; c = c.nextElementSibling)
       others = c.localName === 'slot' || LEFT_OUT.has(c.localName);
     if (!others) return '';
-    return wroteIn(el, writes, marks, DROPPED)
+    slotsOut = new Map();
+    return wroteIn(el, writes, marks, DROPPED, rules.left)
       .map(([mark, value]) => ` ${mark}="${safe(value)}"`)
       .join('');
   };
+  /** The components that wait for their definition, whose coming nothing tells of. */
+  const waiting = new Set<Element>();
   /** An element's own markup, with the marks that say how it shows. */
   const markup = (el: Element, says: string): string => {
     const tag = el.localName;
@@ -460,7 +487,11 @@ export function stoodKeeper(
     if (host) out += ` ${rules.scope}="h${numberOf(host)}"`;
     const focus = hasFocus(el) ? ' data-pb-focused="1"' : '';
     const ring = focus && el.matches(':focus-visible') ? ` ${marks.ring}="1"` : '';
-    return out + says + focus + ring + holds(el) + wrote(el);
+    const isComponent = tag.includes('-');
+    const waits = isComponent && !el.matches(':defined') ? ` ${marks.waiting}="1"` : '';
+    if (waits) waiting.add(el);
+    const field = isComponent && el.matches(':is(:enabled, :disabled)') ? ` ${marks.field}="1"` : '';
+    return out + says + focus + ring + waits + field + holds(el) + wrote(el);
   };
   /** What stands in an element: as its state says it, and the elements of it. */
   const contents = (el: Element): { has: Stood['has']; kids: Element[] } => {
@@ -662,6 +693,11 @@ export function stoodKeeper(
       lookSoon(0);
     }
     lookOff();
+    for (const el of waiting) {
+      if (el.isConnected && !el.matches(':defined')) continue;
+      waiting.delete(el);
+      again(el);
+    }
     const all = [document, ...roots()].flatMap((r) => r.getAnimations?.() ?? []);
     for (const a of all.slice(0, 100)) {
       const el = (a.effect as KeyframeEffect | null)?.target;
@@ -690,19 +726,31 @@ export function stoodKeeper(
       const rewrite = new Set<Element>();
       const mayShow = new Set<Element>();
       const gone: Element[] = [];
-      /** Of one that is left out (a `<style>`, what no slot takes), what it stands in: that one's marks speak of it. */
-      const toldBy = (el: Element): Element => {
+      /** An element is written anew; of a slot and of one that is left out (a `<style>`, what no slot takes) the marks of what it stands in speak. */
+      const anew = (el: Element) => {
+        rewrite.add(el);
         let at: Element | null = el;
-        while (at && !keptOf(at) && !ours(at)) at = at.parentElement;
-        return at ?? el;
+        while (at && (at.localName === 'slot' || isLeftOut(at))) at = at.parentElement ?? hostOf(at);
+        if (at) rewrite.add(at);
       };
-      /** What is given to a component now shows in its slots, and what a slot shows by itself only where it is given nothing. */
-      const slotsOf = (host: Element | null) => {
-        for (const s of (host && rootIn(host))?.querySelectorAll('slot') ?? []) {
-          rewrite.add(s);
-          if (s.firstElementChild) rewrite.add(s.parentElement ?? host!);
+      /**
+       * What is given to a component now shows in its slots, which its own marks tell, and what a slot shows by itself
+       * only where it is given nothing. `others`: the slots are others, and may show what they are given another way.
+       */
+      const slotsOf = (host: Element | null, others = false) => {
+        const inner = host && rootIn(host);
+        if (!inner) return;
+        anew(host);
+        for (const s of inner.querySelectorAll('slot')) {
+          if (s.firstChild) anew(s);
+          else rewrite.add(s);
+          if (others) mayShow.add(s);
         }
+        // A slot that stands in it hands on what the component round it was given.
+        if (host.querySelector('slot')) slotsOf(hostOf(host), true);
       };
+      const hasSlot = (n: Node): boolean =>
+        isElement(n) && (n.localName === 'slot' || !!n.querySelector('slot'));
       let sheets = false;
       let root = false;
       for (const m of list) {
@@ -715,18 +763,18 @@ export function stoodKeeper(
         if (m.type === 'attributes') {
           const name = m.attributeName ?? '';
           const kept = keptOf(el);
-          if (name !== 'style') rewrite.add(toldBy(el));
+          if (name !== 'style') anew(el);
           else if (kept) kept.state.own = now;
           if (!SAYS_ONLY.has(name)) mayShow.add(el);
-          if (name === 'slot' && el.parentElement) {
-            rewrite.add(toldBy(el.parentElement));
-            slotsOf(el.parentElement);
-          }
+          if (name === 'slot') slotsOf(el.parentElement);
+          if (name === 'name' && el.localName === 'slot') slotsOf(hostOf(el), true);
           continue;
         }
-        rewrite.add(toldBy(el));
+        anew(el);
         // What is given to an element with a root of its own shows in the root's slots.
         if (at === el) slotsOf(el);
+        const host = at === el ? hostOf(el) : at.nodeType === 11 ? el : null;
+        if (host && [...m.removedNodes, ...m.addedNodes].some(hasSlot)) slotsOf(host, true);
         for (const n of [...m.removedNodes, ...m.addedNodes]) sheets ||= /^(?:STYLE|LINK)$/.test(n.nodeName);
         // One that was put elsewhere may show there.
         for (const n of m.addedNodes) if (isElement(n) && keptOf(n)) mayShow.add(n);

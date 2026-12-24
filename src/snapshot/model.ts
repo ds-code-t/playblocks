@@ -291,6 +291,9 @@ export const ATTR = {
   wrote: 'data-pb-wrote',
   root: 'data-pb-root',
   left: 'data-pb-left',
+  /** A component whose definition has not come yet (`:not(:defined)`), and one that is a field of a form, which is `:enabled` or `:disabled`. */
+  waiting: 'data-pb-waiting',
+  field: 'data-pb-field',
   /** A field a person left invalid (the browser's `:user-invalid`). */
   userInvalid: 'data-pb-user-invalid',
   src: 'data-pb-src',

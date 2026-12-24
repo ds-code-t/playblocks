@@ -147,7 +147,16 @@ export { withPointers } from './pointers.ts';
 export { cssIn, cssRound, DROPPED_ATTRIBUTE, isDropped, refuseDropped } from './framecss.ts';
 export { deltaE, parseColor, snapshotBackend, xpathEngine } from './select.ts';
 export { xpath } from './xpath.ts';
-export { FRAMED, isBody, type Writes, writtenOf, wroteAs, wroteIn } from './written.ts';
+export {
+  FRAMED,
+  isBody,
+  LEFT_LETTERS,
+  leftName,
+  type Writes,
+  writtenOf,
+  wroteAs,
+  wroteIn,
+} from './written.ts';
 export { learnStructure, mergeFindings } from './structure.ts';
 export { focusOf } from './focus.ts';
 export { parseMarkup } from './snapshot.ts';

@@ -40,6 +40,7 @@ import {
   DROPPED_ATTRIBUTE,
   FRAMED,
   ID_SCOPED,
+  LEFT_LETTERS,
   pickSources,
   SCOPE_ATTR,
   wroteIn,
@@ -186,6 +187,7 @@ const sourceOf = (parts: FeedParts, fields: readonly SecretFieldDef[]): string =
       marks: ATTR,
       framed: FRAMED,
       least: THRESHOLDS.text,
+      left: LEFT_LETTERS,
     },
     parts,
   };

@@ -142,6 +142,94 @@ test('one of a type that goes by its place was one while it stood there, though 
   }
 });
 
+test('a thing in a thing is in it, whatever a parser would end at it', async ({ page }) => {
+  await page.setContent(\`<head><script>
+    customElements.define('x-card', class extends HTMLElement {
+      constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<p><slot></slot></p>'; }
+    });
+  </script></head><button><input type="radio" name="x"> One</button><button><input type="radio" name="x" checked> Two</button>
+    <x-card id="c1">Ada</x-card><x-card id="c2"><div>Bo \${pick('Bo')}</div></x-card><ul><li id="outer">Rows </li></ul>\`);
+  await page.evaluate(() => {
+    const tile = document.body.appendChild(document.createElement('button'));
+    tile.append('Tile ');
+    tile.appendChild(document.createElement('button')).append('Delete');
+    for (const n of ['Cy', 'Di']) document.querySelector('#outer')!.appendChild(document.createElement('li')).append(n);
+  });
+  await pb('ensure the Radio in the 2nd Button is checked, and ensure the Radio in the 1st Button is not checked');
+  expect(await said('ensure no Radio exists in the 2nd Button')).not.toBe('it held');
+  await pb('click the "Pick" Button in the 2nd Card');
+  await expect(page).toHaveTitle('Bo');
+  expect(await said('ensure no "Pick" Button exists in the 2nd Card')).not.toBe('it held');
+  expect(await said('ensure no "Delete" Button exists in the 4th Button')).not.toBe('it held');
+  await pb('ensure exactly 2 Items in the 1st Item are visible');
+  await page.waitForTimeout(300);
+  await page.locator('#c2 div').evaluate((e) => e.remove());
+  await pb('ensure no "Pick" Button exists in the 2nd Card');
+  await pb('ensure the 2nd Card contained "Bo" in the last 20 seconds');
+});
+
+test('an address is asked of what a line can find, whatever stands in the head of the page', async ({ page }) => {
+  const long = 'x'.repeat(120);
+  await page.setContent(\`<head><link rel="preload" as="image" href="/\${long}.png"><link rel="alternate" href="/feed"><script src="/logo-\${long}.js"></script><meta name="m" content="/orders"></head>
+    <nav><a href="/orders" onclick="document.title += 'Orders'; return false">Orders</a></nav><img src="/logo.png" alt="Shop" width="20" height="20" onclick="document.title += 'Logo'">
+    <button><svg viewBox="0 0 24 24" width="20" height="20"><path d="M0 0h24v24z"></path></svg></button>\`);
+  await pb('click the @orders.path, then click the @orders.first, then click the @logo.path');
+  await expect(page).toHaveTitle('OrdersOrdersLogo');
+  await pb('ensure the @icon.css is visible, and ensure the @icon.path is visible');
+  expect(await said('ensure no Order Bar exists')).not.toBe('it held');
+  await page.waitForTimeout(300);
+  await page.locator('a').evaluate((e) => e.setAttribute('href', '/other'));
+  await pb('ensure the "Orders" Link is not ordering, and ensure the "Orders" Link was ordering in the last 20 seconds');
+});
+
+test('a check of the past counts what a component shows once its slot comes, goes or has another name', async ({ page }) => {
+  const rows = async (id: string) => {
+    await pb(\`ensure the "Ada \${id}" Line is marked, and ensure the "Bo \${id}" Line is not marked\`);
+    await pb(\`ensure the "Ada \${id}" Line was marked in the last 20 seconds\`);
+    expect(await said(\`ensure the "Bo \${id}" Line was marked in the last 20 seconds\`), id).not.toBe('it held');
+  };
+  await page.setContent(\`<script>
+    customElements.define('x-acc', class extends HTMLElement {
+      constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<h3>Rows</h3><div class="body"></div><section><slot name="aside"></slot></section>'; }
+    });
+  </script>\${['come', 'named'].map((id) => \`<x-acc id="\${id}"><style></style><p class="line">Ada \${id}</p><p class="line">Bo \${id}</p></x-acc>\`).join('')}\`);
+  await pb('ensure the 1st "Rows" Heading exists');
+  await page.waitForTimeout(300);
+  await page.locator('#come').evaluate((e) => { e.shadowRoot!.querySelector('.body')!.innerHTML = '<slot></slot>'; });
+  await page.waitForTimeout(300);
+  await rows('come');
+  await page.locator('#named').evaluate((e) => { (e.shadowRoot!.querySelector('slot') as HTMLSlotElement).name = ''; });
+  await page.waitForTimeout(300);
+  await rows('named');
+  // One that is taken out of sight leaves its place to nobody, and so does a class of what nobody sees.
+  await page.locator('#come p').first().evaluate((e) => { e.slot = 'nowhere'; });
+  await page.locator('#named style').evaluate((e) => { e.className = 'look'; });
+  await page.waitForTimeout(300);
+  await pb('ensure the "Bo come" Line is not marked, and ensure the "Ada named" Line is dressed');
+  expect(await said('ensure the "Bo come" Line was marked in the last 20 seconds')).not.toBe('it held');
+  await page.locator('#named style').evaluate((e) => { e.className = ''; });
+  await page.waitForTimeout(300);
+  await pb('ensure the "Ada named" Line is not dressed, and ensure the "Ada named" Line was dressed in the last 20 seconds');
+});
+
+test('a component that waits for its definition, one that is a field, and one that hands on the focus', async ({ page }) => {
+  await page.setContent(\`<script>
+    customElements.define('x-knob', class extends HTMLElement {
+      static formAssociated = true;
+      constructor() { super(); this.attachShadow({ mode: 'open', delegatesFocus: true }).innerHTML = '<button>Turn</button><slot></slot>'; }
+    });
+  </script><x-knob disabled>Off</x-knob><x-knob id="on">On</x-knob><x-late>Soon</x-late>\`);
+  expect(await said('ensure no Waiting Part exists')).not.toBe('it held');
+  expect(await said('ensure no Off Knob exists')).not.toBe('it held');
+  await pb('ensure the Off Knob contains "Off", and ensure exactly 1 Off Knob is visible');
+  await page.waitForTimeout(300);
+  await page.evaluate(() => customElements.define('x-late', class extends HTMLElement {}));
+  await pb('ensure no Waiting Part exists');
+  await pb('ensure a Waiting Part existed in the last 20 seconds');
+  await page.locator('#on').evaluate((e) => (e as HTMLElement).focus());
+  await pb('ensure the Knob In Focus contains "On", and ensure the Active Element is the 2nd "Turn" Button');
+});
+
 test('an attribute for the scripts of a page is not told as missing', async ({ page }) => {
   await page.setContent(\`<ul><li>Ada \${pick('Ada')}</li></ul>\`);
   await pb('ensure the "Pick" Button exists');
@@ -162,6 +250,11 @@ test('a selector finds what the page wrote, in a plain run', async (t) => {
   selector('third.path', '//ul/*[3]/button');
   selector('second.pick', 'css=x-item:nth-child(2) button');
   selector('second.path', '//x-list/*[2]/button');
+  selector('orders.path', '//*[@href="/orders"]');
+  selector('orders.first', '(//*[@href="/orders"])[1]');
+  selector('logo.path', '//*[contains(@src, "logo")]');
+  selector('icon.css', 'css=svg[viewBox="0 0 24 24"]');
+  selector('icon.path', '//*[@viewBox]');
   const type = (name: string, css: string) =>
     defineIn(dir, 'element type', name, { css, routes: ['on it'], formsConfirmed: true });
   selector('root.pick', 'css=body > ul:first-child button');
@@ -176,6 +269,12 @@ test('a selector finds what the page wrote, in a plain run', async (t) => {
   type('Listed Item', 'x-list > x-item');
   type('Toggle', '.t');
   type('Lit Toggle', '.t:has(+ input:checked)');
+  type('Card', 'x-card');
+  type('Line', 'p.line');
+  type('Order Bar', 'html:has([href="/orders"]) nav');
+  type('Waiting Part', ':not(:defined)');
+  type('Off Knob', 'x-knob:disabled');
+  type('Knob In Focus', 'x-knob:focus');
   const state = (name: string, shows: string) =>
     defineIn(dir, 'state', name, { about: 'It is so.', meaning: { shows } });
   state('lit', '.t:has(+ input:checked)');
@@ -184,8 +283,11 @@ test('a selector finds what the page wrote, in a plain run', async (t) => {
   state('on top', 'body > ul > li:first-child');
   state('overdue', 'x-order:has(> p > .late)');
   state('midmost', 'x-list > x-item:nth-child(2)');
+  state('marked', 'p.line:nth-child(2)');
+  state('dressed', '.look + p.line');
+  state('ordering', '[href="/orders"]');
   const { passed } = await runTests(dir, {});
-  assert.equal(passed, 9);
+  assert.equal(passed, 13);
 
   defineIn(dir, 'element type', 'Knob', {
     css: '.knob',

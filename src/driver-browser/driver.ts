@@ -26,6 +26,7 @@ import {
   fieldsTold,
   framesTold,
   givenTold,
+  componentsTold,
   focusedNode,
   documentSheets,
   frameMarkup,
@@ -91,15 +92,17 @@ function besideTree(cdp: CDPSession, reply: Promise<DsReply>, closedRoots: boole
     fieldsTold(cdp, reply, closedRoots, root, scopes),
     reply.then((r) => framesTold(cdp, r)),
     reply.then((r) => givenTold(cdp, r)),
+    reply.then((r) => componentsTold(cdp, r, root)),
     sheets,
-  ]).then(async ([focused, fields, framed, given, texts]) => {
+  ]).then(async ([focused, fields, framed, given, components, texts]) => {
     const [letters, lines, unprompted] = await Promise.all([
       lettersApart(cdp, root, scopes, texts, 'placeholder').catch(() => undefined),
       lettersApart(cdp, root, scopes, texts, 'first-line').catch(() => undefined),
       unpromptedFields(cdp, root, scopes, texts).catch(() => undefined),
     ]);
     const hoverRules = hoverRulesOfSheets(texts);
-    return { focused, fields: { ...fields, letters, lines, unprompted }, framed, given, hoverRules };
+    const all = { ...fields, ...components, letters, lines, unprompted };
+    return { focused, fields: all, framed, given, hoverRules };
   });
   // Whoever waits for the reply hears that the page closed, and waits for nothing else then.
   scopes.catch(() => undefined);
@@ -482,6 +485,8 @@ export class BrowserDriver implements Driver {
         fields: {
           invalid: new Set(got.invalid),
           partly: new Set(got.partly),
+          waiting: new Set(got.waiting),
+          formed: new Set(got.formed),
           words: new Map(),
           unprompted: new Set(got.prompts.flatMap(([i, says]) => (promptSeen(says) ? [] : [i]))),
           letters: new Map(got.letters),

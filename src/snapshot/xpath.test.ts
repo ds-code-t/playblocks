@@ -12,7 +12,7 @@ const page = new Snapshot({
     <tbody id="rows"><tr id="ada"><td id="a1">Ada</td><td id="a2"><button id="pay-ada" type="submit">Pay</button></td></tr>
     <tr id="bo"><td id="b1">Bo<b id="new">new</b>gone</td><td id="b2"><button id="pay-bo">Pay</button></td></tr></tbody></table>
     <ul id="one"><li id="x1">1</li><li id="x2">2</li></ul>
-    <div id="box"><i id="late-in"><b id="b-in">in</b></i><b id="b-after">after</b></div>
+    <div id="box"><i id="late-in"><b id="b-in">in</b></i><b id="b-after">after</b></div><svg id="icon" viewBox="0 0 24 24"></svg>
     <ul id="two"><li id="y1" class="on">1</li><li id="y2"><ul id="three"><li id="z1">1</li></ul></li></ul></body></html>`,
 });
 const found = (path: string, on = page): string =>
@@ -56,6 +56,10 @@ test('a path finds what a browser finds by it', () => {
     ['//ul[@id="three"]//.', 'three z1'],
     ['//tr[.//button[@type]]', 'ada'],
     ['//ul[./li[@class]]', 'two'],
+    // The names of a drawing's attributes keep their capitals, any other's are read in either.
+    ['//*[@viewBox="0 0 24 24"]', 'icon'],
+    ['//*[@viewbox]', ''],
+    ['//button[@TYPE="submit"]', 'pay-ada'],
     ['//li[@class]|//td[1]', 'a1 b1 y1'],
     ['/html/body/ul[2]/li[2]/ul/li', 'z1'],
   ];

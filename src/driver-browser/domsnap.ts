@@ -50,6 +50,8 @@ import {
   SCOPE_ATTR,
   THRESHOLDS,
   UNNAMED_BUTTON,
+  LEFT_LETTERS,
+  leftName,
   type Writes,
   wroteIn,
 } from '../snapshot/index.ts';
@@ -167,6 +169,9 @@ interface FieldsTold {
   invalid: Set<number>;
   /** Checkboxes the page ticks partly (`:indeterminate`): a dash, neither ticked nor not. */
   partly: Set<number>;
+  /** The components that wait for their definition, and those that are a field of a form (`componentsTold`). */
+  waiting?: Set<number>;
+  formed?: Set<number>;
   /** What the browser draws, in its own language, on a submit or reset button the page gives no value. */
   words: Map<number, string>;
   /** The letters (`text-transform`) a placeholder has of its own, where a style gives it some. */
@@ -224,7 +229,10 @@ export interface Focused {
   ring: boolean;
 }
 
-/** An element as its page wrote it: its backend id, its tag and its attributes; of one drawn nowhere, what is in it. */
+/**
+ * An element as its page wrote it: its backend id, its tag and its attributes; of one drawn nowhere, what is in it.
+ * A text among them says no more than that it is one (`#text`).
+ */
 export type Written = [id: number, tag: string, attributes: [string, string][], inner?: Written[]];
 
 /**
@@ -814,6 +822,101 @@ export async function fieldsTold(
   return told;
 }
 
+/** What the browser said of the components of a document: the names it knows, each with whether it is a field of a form. */
+const knownNames = new WeakMap<CDPSession, Map<number, Map<string, boolean>>>();
+
+/**
+ * Which components of the page wait for their definition, and which are a field of a form: no attribute says so. Each
+ * name is asked of once in a document, where one so called stands, since a component is what its name was defined to
+ * be; one that is defined stays so. Best effort: what is not told is defined, and no field.
+ */
+export async function componentsTold(
+  cdp: CDPSession,
+  reply: DsReply,
+  root: Promise<number | undefined>,
+): Promise<Required<Pick<FieldsTold, 'waiting' | 'formed'>>> {
+  const told = { waiting: new Set<number>(), formed: new Set<number>() };
+  const known = knownNames.get(cdp) ?? new Map<number, Map<string, boolean>>();
+  knownNames.set(cdp, known);
+  const documents = new Set(reply.documents.map((d) => d.nodes.backendNodeId[0]!));
+  for (const id of known.keys()) if (!documents.has(id)) known.delete(id);
+  const pushed = async (backendNodeIds: number[]): Promise<number[]> =>
+    ((await cdp.send('DOM.pushNodesByBackendIdsToFrontend', { backendNodeIds })) as { nodeIds: number[] })
+      .nodeIds;
+  await Promise.all(
+    reply.documents.map(async ({ nodes: N }, di) => {
+      const called = new Map<string, number[]>();
+      N.nodeName.forEach((s, i) => {
+        const name = reply.strings[s]!;
+        if (N.nodeType[i] !== 1 || !/^[^:].*-/.test(name)) return;
+        const all = called.get(name);
+        if (all) all.push(i);
+        else called.set(name, [i]);
+      });
+      if (!called.size) return;
+      const page = N.backendNodeId[0]!;
+      const names = known.get(page) ?? new Map<string, boolean>();
+      known.set(page, names);
+      const inRoot = new Set(N.shadowRootType?.index);
+      /** Where to look for one of each name: the document, or what may hold the shadow root one stands in. */
+      const at = new Map<number, string[]>();
+      for (const [name, all] of called) {
+        if (names.has(name)) continue;
+        const add = (place: number) => at.set(place, [...(at.get(place) ?? []), name]);
+        const plain = all.find((i) => !inRoot.has(i));
+        if (plain !== undefined) {
+          add(-1);
+          continue;
+        }
+        for (let up = N.parentIndex[all[0]!]!; up >= 0; up = N.parentIndex[up]!) {
+          const outermost = !inRoot.has(up);
+          if (outermost || reply.strings[N.nodeName[up]!]!.includes('-')) add(N.backendNodeId[up]!);
+          if (outermost) break;
+        }
+      }
+      const scopes = async (place: number): Promise<number[]> => {
+        if (place < 0) return di ? pushed([page]) : [(await root) ?? 0];
+        const { node } = await cdp.send('DOM.describeNode', { backendNodeId: place });
+        const roots = ((node as Told).shadowRoots ?? []).filter((r) => r.shadowRootType !== 'user-agent');
+        return roots.length ? pushed(roots.map((r) => r.backendNodeId)) : [];
+      };
+      const waits = new Set<string>();
+      const answered = new Map<string, boolean>();
+      await Promise.all(
+        [...at].map(async ([place, some]) => {
+          for (const nodeId of (await scopes(place)).filter(Boolean)) {
+            const one = async (of: string[], is: string): Promise<boolean> => {
+              const tags = of.map((name) => name.toLowerCase().replace(/[^\w-]/g, '\\$&')).join(', ');
+              const selector = `:is(${tags})${is}`;
+              return !!(await cdp.send('DOM.querySelector', { nodeId, selector })).nodeId;
+            };
+            // Most pages wait for none, and few components are fields: one question for all of them first.
+            const which = async (is: string): Promise<string[]> => {
+              if (!(await one(some, is))) return [];
+              const each = await Promise.all(some.map((name) => one([name], is)));
+              return some.filter((_, k) => each[k]);
+            };
+            const [waiting, formed, here] = await Promise.all([
+              which(':not(:defined)'),
+              which(':is(:enabled, :disabled)'),
+              which(''),
+            ]);
+            for (const name of waiting) waits.add(name);
+            for (const name of here) answered.set(name, answered.get(name) || formed.includes(name));
+          }
+        }),
+      ).catch(() => undefined);
+      for (const [name, isField] of answered) if (!waits.has(name)) names.set(name, isField);
+      for (const [name, all] of called)
+        for (const i of all) {
+          if (waits.has(name)) told.waiting.add(N.backendNodeId[i]!);
+          else if (names.get(name)) told.formed.add(N.backendNodeId[i]!);
+        }
+    }),
+  );
+  return told;
+}
+
 /**
  * Where the page of each frame of the reply stands in the box of its element, by backend id: inside
  * its border and its padding, which the reply does not tell. A frame that went away is left out.
@@ -857,7 +960,7 @@ const NODES_AN_ASK = 25;
  * What the page wrote in each component, by backend id: the reply has every element where it is drawn, and none
  * that no slot takes. Asked is whatever may have a shadow root, since the reply does not always say: one by one, or
  * the page as a whole where that is sooner. What no slot takes is told with all that stands in it. Best effort:
- * what is not told counts where it is drawn.
+ * what is not told counts where it is drawn, and a blank that no slot shows is not told.
  */
 export async function givenTold(cdp: CDPSession, reply: DsReply): Promise<Map<number, Written[]>> {
   const told = new Map<number, Written[]>();
@@ -886,19 +989,22 @@ export async function givenTold(cdp: CDPSession, reply: DsReply): Promise<Map<nu
       () => undefined,
     );
   const elementsIn = (n: Told): Told[] => n.children?.filter((c) => c.nodeType === 1) ?? [];
+  const writtenIn = (n: Told): Written[] =>
+    n.children?.flatMap((c): Written[] =>
+      c.nodeType === 1 ? [writtenAs(c)] : c.nodeType === 3 ? [[-1, '#text', []]] : [],
+    ) ?? [];
   const writtenAs = (n: Told): Written => {
     const { backendNodeId, nodeName, attributes = [] } = n;
     const said = attributes.flatMap((name, k): [string, string][] =>
       k % 2 ? [] : [[name, attributes[k + 1] ?? '']],
     );
-    const inner = drawn.has(backendNodeId) ? [] : elementsIn(n).map(writtenAs);
+    const inner = drawn.has(backendNodeId) ? [] : writtenIn(n);
     return inner.length ? [backendNodeId, nodeName, said, inner] : [backendNodeId, nodeName, said];
   };
   const tell = (n: Told): Told[] => {
     const inner = n.shadowRoots?.filter((r) => r.shadowRootType !== 'user-agent') ?? [];
-    const written = elementsIn(n);
-    if (inner.length) told.set(n.backendNodeId, written.map(writtenAs));
-    return [...inner, ...written, ...(n.contentDocument ? [n.contentDocument] : [])];
+    if (inner.length) told.set(n.backendNodeId, writtenIn(n));
+    return [...inner, ...elementsIn(n), ...(n.contentDocument ? [n.contentDocument] : [])];
   };
   if (hosts.size * NODES_AN_ASK > drawn.size) {
     const page = await ask(reply.documents[0]!.nodes.backendNodeId[0]!, -1, true);
@@ -2551,7 +2657,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
    * is only its lines: the block is hit as itself, and so is what floats.
    */
   const landing = (n: Nd): Box[] => {
-    if (!roundBlock(n)) return partsOf(n) ?? [n.box!];
+    if (!roundBlock(n)) return partsOf(n) ?? (n.box ? [n.box] : []);
     const boxes = (m: Nd): Box[] =>
       m.kids.flatMap((k) =>
         k.type === 3
@@ -2905,7 +3011,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const nowhere = ([backend, name, attrs, inner = []]: Written): Nd => ({
     i: -1,
     doc: -1,
-    type: 1,
+    type: name === '#text' ? 3 : 1,
     name,
     value: '',
     attrs,
@@ -2916,10 +3022,27 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   /** The reply says of what stands in a root only that it does: one in another kind of root than what holds it is in that one's. */
   const hasRoot = (n: Nd): boolean =>
     n.kids.some((k) => !!k.shadow && k.shadow !== 'user-agent' && k.shadow !== n.shadow);
+  /** Whether a slot shows a text by what its component was given: it stands in no shadow root, as the slot does. */
+  const isGiven = (text: Nd, slot: Nd): boolean => text.shadow !== slot.shadow;
+  /** The components whose slots show a text they were given, a blank too, which nothing else tells of. */
+  const blanksTo = new Set(
+    docs.flatMap((list) =>
+      list.flatMap((n) => {
+        if (n.name !== 'SLOT' || !n.kids.some((k) => k.type === 3 && isGiven(k, n))) return [];
+        let host = n.parent;
+        while (host && host.shadow === n.shadow) host = host.parent;
+        return host ? [host] : [];
+      }),
+    ),
+  );
+  const givenBy = (n: Nd): Nd[] | undefined =>
+    givenIn.get(n.backend)?.map((w) => byBackend.get(w[0]) ?? nowhere(w)) ?? (hasRoot(n) ? [] : undefined);
   const writes: Writes<Nd> = {
     inner: (n) => n.kids.filter((k) => k.type === 1 && !givenTo.has(k.backend)),
-    given: (n) =>
-      givenIn.get(n.backend)?.map((w) => byBackend.get(w[0]) ?? nowhere(w)) ?? (hasRoot(n) ? [] : undefined),
+    given: (n) => givenBy(n)?.filter((g) => g.type === 1),
+    words: (n) =>
+      blanksTo.has(n) ||
+      (givenBy(n) ?? n.kids).some((k) => k.type === 3 && (n.name !== 'SLOT' || !isGiven(k, n))),
     kind(n) {
       if (n.pseudo || n.shadow === 'user-agent' || attr(n, 'data-pb-overlay') !== null) return 'none';
       if (n.shadow === 'closed' && !opts.closedRoots) return 'none';
@@ -2932,9 +3055,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const wrote = (el: Nd): string => {
     const others = (k: Nd) => k.name === 'SLOT' || SKIP.has(k.name.toUpperCase());
     if (!givenIn.has(el.backend) && !el.kids.some(others) && !hasRoot(el)) return '';
-    return wroteIn(el, writes, ATTR, DROPPED_ATTRIBUTE)
-      .map(([mark, value]) => ` ${mark}="${escA(value)}"`)
-      .join('');
+    const whole = new Map(held.attributes!.get(el.ref!));
+    const holds = (at: number, name: string, value: string) => void whole.set(leftName(at, name), value);
+    const marks = wroteIn(el, writes, ATTR, DROPPED_ATTRIBUTE, LEFT_LETTERS, holds);
+    if (whole.size) held.attributes!.set(el.ref!, whole);
+    return marks.map(([mark, value]) => ` ${mark}="${escA(value)}"`).join('');
   };
 
   // One walk for both: reading (`write` false) gathers the lists, writing gives the markup.
@@ -3292,6 +3417,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         if (opts.focused?.id === el.backend)
           parts.push(` data-pb-focused="1"${opts.focused.ring ? ' data-pb-ring="1"' : ''}`);
         if (opts.fields?.invalid.has(el.backend)) parts.push(' data-pb-user-invalid="1"');
+        if (opts.fields?.waiting?.has(el.backend)) parts.push(' data-pb-waiting="1"');
+        if (opts.fields?.formed?.has(el.backend)) parts.push(' data-pb-field="1"');
         if (HOLDS_PAGE.test(tag)) parts.push(` data-pb-frame="${ref}"`);
         if (tag === 'html') {
           const pw = d.contentWidth !== undefined ? d.contentWidth / scale : dvw;
