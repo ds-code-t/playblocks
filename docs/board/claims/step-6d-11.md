@@ -1,3 +1,3 @@
 chat: build-6d11-1223
 since: 2026-12-24T06:50:00Z
-touches: docs/review/2026-12-23-6d4-second-pass.md findings 4 and 5: src/workbench: site/app.js, site/blocks.js (exact functions follow by touches), their tests; docs/plan.md, docs/open-items.md (6d-11's lines)
+touches: docs/review/2026-12-23-6d4-second-pass.md findings 4 and 5: src/workbench: site/fused.js (foldWhenever, unfold), site/blocks.js (fromModel case whenever, toModel case pb_whenever, setDisabled and disabledOf exported), site/app.js (stepsAround, blockTitle, inherited's whence, stylesOf, one menu item: Switch off), site/tabs.js (holdActive: held edits keep their order), structures.ts (parts of pb_whenever and pb_using), whenever.e2e.ts, settingmenu.e2e.ts, fused.test.ts, README; guide/blocks.md, guide/workbench.md; docs/plan.md, docs/open-items.md (6d-11's lines)
